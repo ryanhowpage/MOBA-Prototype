@@ -4,6 +4,7 @@ extends Node
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
 ##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
 ## Options: --address=<server>  --port=N  --champion=res://data/x.tres  --stay=SECONDS
+##   --fx  build ability and recall effects even headless (they're checked too)
 ## It joins like the main menu does, opens the real client scene and plays a
 ## little through the same objects the mouse and keyboard use (NetChampion
 ## orders, the shop): it checks the HUD and puppets appear, a move order moves
@@ -11,7 +12,8 @@ extends Node
 ## fountain, a Plasma Ampoule bought there and drunk outside after a cast
 ## syncs its stack, restore and cooldown, moving an item between slots syncs,
 ## shots from the server are drawn (with a window, so are the ability
-## effects), and every champion is listed.
+## effects), every champion is listed, and B recalls us to the fountain (with
+## the recall animation, from the server's state and events, given effects).
 ## It takes Sprint Jets and Barrier Pulse in the draft and checks it plays
 ## with them, that F reaches the server, and that everyone's spells arrive.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -24,6 +26,8 @@ var _world: ClientWorld = null
 var _effects_seen := 0
 ## Ability effects drawn from the server's events (only with a display).
 var _fx_drawn := 0
+## Effect roots, kept to read their names later (names are set after adding).
+var _fx_nodes: Array = []
 const SPELLS := ["sprint_jets", "barrier_pulse"]
 
 
@@ -43,6 +47,8 @@ func _start() -> void:
 			_champion = a.get_slice("=", 1)
 		elif a.begins_with("--stay="):
 			_stay = a.get_slice("=", 1).to_float()
+		elif a == "--fx":
+			AbilityFx.force = true
 	# Never hang a test run: give up after two minutes (plus any --stay).
 	get_tree().create_timer(120.0 + _stay).timeout.connect(func() -> void:
 		_check(false, "finished in time")
@@ -57,7 +63,8 @@ func _start() -> void:
 	_net.effects_received.connect(func(fx): _effects_seen += fx.size())
 	get_tree().node_added.connect(func(n: Node) -> void:
 		if n.is_in_group("ability_fx"):
-			_fx_drawn += 1)
+			_fx_drawn += 1
+			_fx_nodes.append(n))
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
 	_run()
 
@@ -260,10 +267,52 @@ func _run() -> void:
 			listed += 1
 	_check(listed == 2 * int(_net.lobby.get("team_size", 1)), "every champion is listed for the scoreboard (%d)" % listed)
 
+	await _test_recall(me)
+
 	if _stay > 0.0:
 		print("Staying %.0f s..." % _stay)
 		await _wait(_stay)
 	_finish()
+
+
+## B: the server channels the recall, our champion shows it (recall_left
+## from the private state, the animation on it) and lands in the fountain,
+## where the arrival flash comes from the server's event. Minions or towers
+## hitting us cancel it, so it gets a few tries.
+func _test_recall(me) -> void:
+	if not me.alive or me.at_fountain():
+		print("SKIP  recall (dead or already home)")
+		return
+	var shown := false
+	var home := false
+	for attempt in 3:
+		me.start_recall()
+		var t := 0.0
+		while not me.is_recalling() and t < 3.0:
+			await _wait(0.1)
+			t += 0.1
+		if attempt == 0:
+			_check(me.is_recalling(), "B reaches the server and we start recalling")
+		var r = me.get_node_or_null("RecallFx")
+		t = 0.0
+		while me.is_recalling() and t < 10.0:
+			if r != null and r.showing() and r.progress() > 0.0:
+				shown = true
+			await _wait(0.2)
+			t += 0.2
+		await _wait(0.5)
+		if me.at_fountain():
+			home = true
+			break
+		print("NOTE  recall %d was canceled; trying again" % (attempt + 1))
+	_check(home, "the recall takes us to the fountain")
+	if AbilityFx.enabled():
+		_check(shown, "the recall animation charges on our champion")
+		var names := []
+		for n in _fx_nodes:
+			if is_instance_valid(n):
+				names.append(String(n.name).rstrip("0123456789"))
+		_check(names.has("RecallArrive"), "the server's event draws the arrival flash at the fountain")
 
 
 func _cheapest_buyable(c) -> ItemData:
