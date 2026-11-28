@@ -51,7 +51,8 @@ func _ready() -> void:
 	_minimap = Minimap.new()
 	_minimap.champ = champ
 	add_child(_minimap)
-	_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -362, -136, -16, -16)
+	# 270 px wide so it clears the champion panel at 1280 x 720.
+	_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
 
 	_feed = KillFeed.new()
 	add_child(_feed)

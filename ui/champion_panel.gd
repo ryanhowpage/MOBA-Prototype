@@ -128,7 +128,7 @@ func _draw_ability(font: Font, i: int) -> void:
 		var shade_h: float = r.size.y * clampf(left / full, 0.0, 1.0)
 		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.72))
 		draw_rect(Rect2(r.position + Vector2(0, shade_h), Vector2(r.size.x, r.size.y - shade_h)), Color(0, 0, 0, 0.25))
-		var t := ("%.1f" % left) if left < 1.0 else str(int(ceilf(left)))
+		var t := ("%.1f" % maxf(left, 0.1)) if left < 1.0 else str(int(ceilf(left)))
 		_text(font, Vector2(r.position.x, r.position.y + 48), t, 24, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		border = Color(0.35, 0.37, 0.42)
 	elif no_mana:
