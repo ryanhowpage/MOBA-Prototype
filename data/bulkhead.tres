@@ -53,6 +53,7 @@ color_tint = Color(0.5, 0.56, 0.72, 1)
 title = "Living blast door"
 faction = "Halcyon"
 lore = "A construction frame built to seal hull breaches, piloted by a colonist who refused to evacuate. Bulkhead closes the gap so others don't have to."
+description = "Peeling warden. Knock divers off your carry with Blast Door, shield them with Seal Off, and slow the whole fight with Lockdown."
 max_hp = 660.0
 hp_per_level = 100.0
 hp_regen = 1.7

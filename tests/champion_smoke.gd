@@ -127,6 +127,7 @@ func _test_champion(d: ChampionData) -> void:
 		for k in p.ability_order:
 			var tip: String = hud._panel._ability_tooltip(p.abilities[k])
 			_check(tip.begins_with("[%s] %s" % [k, p.abilities[k].display_name]), "HUD tooltip for %s: %s" % [k, tip.get_slice("\n", 0)])
+			_check(tip.get_slice_count("\n") >= 3 and not tip.get_slice("\n", 1).begins_with(p.abilities[k].kind), "HUD tooltip for %s explains it: %s" % [k, tip.get_slice("\n", 1)])
 
 	# Freeze the bots so they don't interfere, then line up a target.
 	for n in main.get_children():

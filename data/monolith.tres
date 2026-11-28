@@ -51,6 +51,7 @@ color_tint = Color(0.48, 0.44, 0.55, 1)
 title = "Walking station core"
 faction = "Kestrel"
 lore = "A derelict station's gravity core that woke up and walked to Kestrel. Monolith bends space around itself and doesn't say why it came."
+description = "Durable tank. Slow everyone near you with Grav Well, absorb damage with Mass Shell, and Displacement to throw enemies off your team."
 max_hp = 720.0
 hp_per_level = 112.0
 hp_regen = 2.0

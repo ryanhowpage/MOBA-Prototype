@@ -50,6 +50,7 @@ color_tint = Color(0.7, 0.55, 1.0, 1)
 title = "Signal pirate"
 faction = "Drifter"
 lore = "Hijacks relay buoys to sell passage to whoever pays most. Ion's suit is wired to discharge, and the static never quite leaves the air around it."
+description = "Disruptive mage. Arc Pulse stuns the first enemy hit, Ion Storm slows a whole area, and Phase Hop gets you out when they close in."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.4

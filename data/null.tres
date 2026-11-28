@@ -43,6 +43,7 @@ color_tint = Color(0.42, 0.4, 0.55, 1)
 title = "Void stalker"
 faction = "Drifter"
 lore = "Nobody has seen Null without the helmet, and no station has a record of them. They step through the dark as if it were a door."
+description = "Melee assassin. Blink onto a wounded target, finish them with Void Edge, and Fade away before their team reacts."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.5

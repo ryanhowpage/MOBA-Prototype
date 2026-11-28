@@ -51,6 +51,7 @@ color_tint = Color(0.82, 0.82, 1.0, 1)
 title = "Sentry gunner"
 faction = "Halcyon"
 lore = "Spent eleven years alone on Halcyon's outer gun platform watching the nebula. Vesper has seen things in there move, and shoots before asking what they are."
+description = "Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and Overclock to shred anyone who reaches you."
 max_hp = 600.0
 hp_per_level = 95.0
 hp_regen = 1.5

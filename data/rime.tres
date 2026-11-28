@@ -53,6 +53,7 @@ color_tint = Color(0.75, 0.9, 1.0, 1)
 title = "Cryo-pod survivor"
 faction = "Drifter"
 lore = "Thawed out of a cryo pod found drifting in the corridor, with no record of which ship it came from. Rime is still cold to the touch."
+description = "Slowing tank. Ice Lance and Cryo Field make enemies crawl, and Frost Shell keeps you up while your team catches them."
 max_hp = 700.0
 hp_per_level = 112.0
 hp_regen = 2.0

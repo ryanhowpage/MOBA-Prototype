@@ -53,6 +53,7 @@ color_tint = Color(0.6, 0.75, 0.7, 1)
 title = "Station security officer"
 faction = "Halcyon"
 lore = "Swore to protect Halcyon's colonists before the station was stranded, and has not let a single one go undefended since."
+description = "Protective melee warden. Tether Line slows a target for your team, Hard-Light Barrier shields you and an ally, and Stand Firm stuns anyone who stays close."
 max_hp = 620.0
 hp_per_level = 100.0
 hp_regen = 1.7

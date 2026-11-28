@@ -52,6 +52,7 @@ color_tint = Color(0.6, 1.0, 0.75, 1)
 title = "Drone handler"
 faction = "Drifter"
 lore = "Flies a swarm of scavenged survey drones and never stands still long enough to be hit. Kite was Dart's wingmate before the relay went dark."
+description = "Hit-and-run marksman. Slow with Drone Volley, keep your distance with Afterburn, and knock divers away with Recoil Blast."
 max_hp = 600.0
 hp_per_level = 95.0
 hp_regen = 1.5

@@ -48,6 +48,7 @@ color_tint = Color(1.0, 0.45, 0.55, 1)
 title = "Hull-cutter"
 faction = "Kestrel"
 lore = "Cuts salvage out of wrecks with a plasma saw. Shear works fast because air runs out, and finishes what's already broken."
+description = "Melee finisher. Slow a crowd with Spin Cut, dash in with Cutting Torch Dash, and execute wounded targets with Finishing Cut."
 max_hp = 640.0
 hp_per_level = 100.0
 hp_regen = 1.8

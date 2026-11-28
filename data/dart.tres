@@ -46,6 +46,7 @@ color_tint = Color(0.55, 0.85, 1, 1)
 title = "Courier pilot"
 faction = "Drifter"
 lore = "Runs the relay corridor solo, carrying parts and messages for whichever station pays. The railgun was a salvage find; the aim is all practice."
+description = "Mobile ranged damage. Poke with Rail Spike, reposition with Thruster Burst, and use Charged Slug to finish a trade or a last hit."
 max_hp = 600.0
 hp_per_level = 95.0
 hp_regen = 1.5
