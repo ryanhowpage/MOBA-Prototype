@@ -1,7 +1,7 @@
 class_name KillFeed
 extends VBoxContainer
 ## Short announcements on the right of the screen when a champion dies or a
-## tower falls ("Dart killed Flashpoint", "Red tower destroyed"). Each line fades
+## tower falls ("Beepis killed Flashpoint", "Red tower destroyed"). Each line fades
 ## after a few seconds. Listens to Game.unit_died; never changes game state.
 
 const SHOW_TIME := 6.0

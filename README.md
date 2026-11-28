@@ -64,7 +64,7 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 
 | Champion | Ultimate (R) | Passive |
 | --- | --- | --- |
-| Dart | Long Haul: very long skillshot that goes through every enemy in the line and slows | Courier's Rhythm: every 4th auto-attack deals bonus damage |
+| Beepis | Long Haul: very long skillshot that goes through every enemy in the line and slows | Courier's Rhythm: every 4th auto-attack deals bonus damage |
 | Flashpoint | Core Meltdown: big delayed circle that stuns | Residual Heat: hitting an enemy champion with an ability deals bonus damage (3 s cooldown) |
 | Regolith | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
 | Cordon | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy champion with an ability shields you and nearby allies (8 s cooldown) |
@@ -74,7 +74,7 @@ The other 18 champions get their ultimates and passives next, in the same format
 
 ## What's in the match
 
-Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your champion and team size on the champion select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
+Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your champion and team size on the champion select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
 | Champion | Class | Home | Q | W | E |
 | --- | --- | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot agai
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
 | Coil | Fighter (melee) | Drifter | Magnet Grab: hook that pulls and slows the first enemy hit | Repel: knock nearby enemies away | Charged Fist: empowered next attack |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
-| Dart | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack, resets your attack timer |
+| Beepis | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
 | Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, stun everyone where you land | Seismic Charge: slow everyone around you | Ore Plating: shield yourself |
@@ -156,14 +156,14 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 
 **Salvager's Kit quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Relay Beacon in your ward slot.
 
-Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Dart's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor still reduces all damage, abilities included: there is no magic resist yet.
+Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Beepis's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor still reduces all damage, abilities included: there is no magic resist yet.
 
 ## Tuning
 
 Everything balance-related lives in data, not code:
 
 - `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
-- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor. Three files keep their pre-Dark Relay names: `ember.tres` is Flashpoint, `gravel.tres` is Regolith and `ironvow.tres` is Cordon.
+- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor. Four files keep their old names: `dart.tres` is Beepis, `ember.tres` is Flashpoint, `gravel.tres` is Regolith and `ironvow.tres` is Cordon.
 - `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.

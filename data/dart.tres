@@ -75,12 +75,12 @@ ad_ratio = 0.3
 
 [resource]
 script = ExtResource("1_champ")
-display_name = "Dart"
+display_name = "Beepis"
 champion_class = "Marksman"
 color_tint = Color(0.55, 0.85, 1, 1)
 title = "Courier pilot"
 faction = "Drifter"
-lore = "Runs the relay corridor solo, carrying parts and messages for whichever station pays. The railgun was a salvage find; the aim is all practice."
+lore = "Runs the relay corridor solo, carrying parts and messages for whichever station pays. Every station dockhand knows Beepis by the three-note beep the courier's ship sends on approach, and by the railgun that follows it if anyone shoots first."
 description = "Mobile ranged damage. Poke with Rail Spike, reposition with Thruster Burst, and use Charged Slug to finish a trade or a last hit."
 max_hp = 600.0
 hp_per_level = 95.0
