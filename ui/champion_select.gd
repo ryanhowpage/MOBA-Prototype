@@ -288,3 +288,9 @@ func _refresh() -> void:
 	_lineup.text = "[center][color=#%s][b]Blue:[/b] %s[/color]     vs     [color=#%s][b]Red:[/b] %s[/color][/center]" % [
 		COL_BLUE.lightened(0.25).to_html(false), ", ".join(names),
 		COL_RED.lightened(0.25).to_html(false), ", ".join(foes)]
+	# Pair synergies your team would have (data/synergies/).
+	var bonds := PackedStringArray()
+	for s in Synergies.bonds_for(blue):
+		bonds.append("%s (%s + %s)" % [s.display_name, s.champion_a.display_name, s.champion_b.display_name])
+	if not bonds.is_empty():
+		_lineup.text += "\n[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
