@@ -53,7 +53,7 @@ static func run(caster, s: SpellData, point: Vector3, on_done: Callable) -> Stri
 			caster.face_point(t.global_position)
 			Game.emit_fx("spell_hit", t, null, {"ability": s, "source": caster})
 			t.take_damage(s.amount_at(caster.level), caster, s.damage_type_id())
-			caster.heal(caster.max_hp * s.heal_max_hp_pct)
+			caster.heal(caster.max_hp * s.heal_max_hp_pct, caster)
 		"transit":
 			why = _start_transit(caster, s, point, on_done)
 			return why
@@ -85,7 +85,7 @@ static func _medkit(caster, s: SpellData) -> void:
 	if worst != null:
 		who.append(worst)
 	for u in who:
-		u.heal(amount)
+		u.heal(amount, caster)
 		u.apply_haste(s.move_speed_pct, 0.0, s.duration)
 		Relics.on_support(caster, u, "heal")
 		Game.emit_fx("healed", u, null, {"ability": s, "source": caster})

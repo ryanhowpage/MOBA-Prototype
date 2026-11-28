@@ -150,8 +150,7 @@ static func _guard_land(caster, t, a: AbilityData) -> void:
 
 
 static func _give_shield(t, amount: float, duration: float, caster = null) -> void:
-	t.shield = maxf(t.shield, amount)
-	t.shield_time = maxf(t.shield_time, duration)
+	t.grant_shield(amount, duration, caster)
 	if caster != null:
 		Relics.on_support(caster, t, "shield")
 
@@ -230,8 +229,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.empower_time = a.duration
 			caster._attack_cooldown = 0.0
 		"shield":
+			var before: float = caster.shield
 			caster.shield = scaled_damage(caster, a)
 			caster.shield_time = a.duration
+			MatchStats.record_shield(caster, caster, caster.shield - before)
 			Relics.on_support(caster, caster, "shield")
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
@@ -244,9 +245,9 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
 				var given: float = ally_amount(caster, u, amount)
 				if a.duration > 0.0 and u.has_method("apply_heal_over_time"):
-					u.apply_heal_over_time(given, a.duration)
+					u.apply_heal_over_time(given, a.duration, caster)
 				else:
-					u.heal(given)
+					u.heal(given, caster)
 				Relics.on_support(caster, u, "heal")
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
