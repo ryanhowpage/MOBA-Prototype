@@ -121,7 +121,7 @@ func _run() -> void:
 			cores += 1
 		elif u.is_champion and u.team == me.team:
 			allies += 1
-	_check(towers >= 4 and cores == 2, "structures come from the server (%d towers, %d cores)" % [towers, cores])
+	_check(towers >= 4 and cores == int(_net.lobby.get("team_count", 2)), "structures come from the server (%d towers, %d cores)" % [towers, cores])
 	_check(allies == int(_net.lobby.get("team_size", 1)), "our whole team is drawn (%d)" % allies)
 	_check(me.gold > 0 and me.max_mana >= 0.0, "private state applied (gold %d)" % me.gold)
 
@@ -177,7 +177,7 @@ func _run() -> void:
 	for u in Game.units:
 		if u.is_champion and u.spells.size() == 2:
 			with_spells += 1
-	_check(with_spells == 2 * int(_net.lobby.get("team_size", 1)), "every champion's spells arrive for the scoreboard (%d)" % with_spells)
+	_check(with_spells == int(_net.lobby.get("team_count", 2)) * int(_net.lobby.get("team_size", 1)), "every champion's spells arrive for the scoreboard (%d)" % with_spells)
 
 	# Consumables: buy a Plasma Ampoule at the fountain (if a bot playing this
 	# seat before us left the gold). It is drunk later, away from the fountain.
@@ -270,7 +270,7 @@ func _run() -> void:
 	for u in Game.units:
 		if u.is_champion:
 			listed += 1
-	_check(listed == 2 * int(_net.lobby.get("team_size", 1)), "every champion is listed for the scoreboard (%d)" % listed)
+	_check(listed == int(_net.lobby.get("team_count", 2)) * int(_net.lobby.get("team_size", 1)), "every champion is listed for the scoreboard (%d)" % listed)
 
 	await _test_recall(me)
 	if int(_net.lobby.get("team_size", 1)) >= 5:

@@ -371,7 +371,8 @@ func _lobby_size() -> int:
 ## pickers snap back to the server's choice when it says no).
 func _send_settings(map: String, size: int) -> void:
 	if _is_leader() and _phase() == DedicatedServer.PHASE_LOBBY:
-		net.send_lobby_settings(map, size)
+		# The Delta takes at most three a team: a bigger size comes down to fit.
+		net.send_lobby_settings(map, mini(size, MatchSetup.max_size_on(map)))
 	_refresh.call_deferred()
 
 
@@ -402,8 +403,8 @@ func _draw_settings() -> void:
 		var n: int = _size_pick.get_item_metadata(i)
 		if n == size:
 			_size_pick.select(i)
-		# Too small for everyone in the lobby.
-		_size_pick.set_item_disabled(i, n * teams < humans)
+		# Too small for everyone in the lobby, or too big for the map.
+		_size_pick.set_item_disabled(i, n * teams < humans or n > MatchSetup.max_size_on(map))
 	_map_pick.disabled = not leader
 	_next_map_btn.visible = leader
 	_size_pick.disabled = not leader

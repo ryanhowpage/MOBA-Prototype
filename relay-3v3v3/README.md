@@ -3,9 +3,10 @@
 > **This folder is the 3v3v3 project**, kept apart from the main game so it
 > can't break it. It is its own Godot project (open `relay-3v3v3/project.godot`);
 > the main game's editor and exports skip this folder because it has its own
-> `project.godot`. It started as a copy of the main game at commit `b436207`
-> (main, 2026-11-28). To merge back later, diff this folder against the repo
-> root at that commit: every difference is 3v3v3 work. The build plan is the
+> `project.godot`. It was last brought up to date with the main game at main
+> commit `c7c4958` (2026-11-28, the online map picker). To take in newer main
+> work, three-way merge main's changes since that commit into this folder; to
+> see the 3v3v3 work, diff this folder against the repo root at that commit. The build plan is the
 > "3v3v3 mode handoff" doc. Progress:
 >
 > 1. Three teams in the core: done (`tests/three_teams_core_smoke.tscn`)
@@ -14,6 +15,9 @@
 > 4. Objectives: done (`tests/three_team_objectives_smoke.tscn`)
 > 5. Bots: done (`tests/three_team_bots_soak.tscn`: a bots-only match reaches a winner)
 > 6. UI: done (`tests/three_team_ui_smoke.tscn`)
+> 7. Online: done. The dedicated server plays The Delta with three teams
+>    (`--map=delta`), and Host game and the lobby can pick it
+>    (`tests/delta_online_smoke.tscn`)
 >
 > **To play 3v3v3:** open this folder's `project.godot`, start single player,
 > and click **3v3v3** next to the team sizes on champion select (or set `mode`
@@ -70,6 +74,10 @@ everyone goes back to the lobby (same seats) for the next draft.
   with fewer players; click any bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **The Delta online:** pick The Delta in Host game or in the lobby (or start
+  a server with `--map=delta`) for three teams of up to three. Newcomers
+  join the team with the fewest players, so three friends land on three
+  different teams; anyone can move to a free seat on any team.
 - **Changing the map:** the lobby leader picks the next match's map and team
   size at the top of the lobby (or presses M, or Next map, to step to the
   next map). Everyone's Ready clears when they change, and players keep their
@@ -93,9 +101,10 @@ everyone goes back to the lobby (same seats) for the next draft.
 - **Dedicated server:** from the project folder
   `godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2`,
   or from an exported game `MOBA.console.exe --headless -- --server --port=7777 --map=prime --team-size=5`.
-  Options: `--port`, `--map` (`prime` for Relay Prime or `spire` for The
-  Spire; without it 5v5 plays Relay Prime and smaller matches The Spire),
-  `--team-size` (1 to 5 champions per team, on either map), `--max-players`, `--tick-rate`,
+  Options: `--port`, `--map` (`prime` for Relay Prime, `spire` for The
+  Spire or `delta` for The Delta; without it 5v5 plays Relay Prime and
+  smaller matches The Spire), `--team-size` (1 to 5 champions per team on
+  Relay Prime and The Spire, 1 to 3 on The Delta, which defaults to 3), `--max-players`, `--tick-rate`,
   `--quick-draft` (short countdowns and instant bot picks, for testing). UDP port
   forwarding or Tailscale is needed for friends outside your network.
 
@@ -119,6 +128,11 @@ Map choice: start a server with `--map=spire --team-size=5 --quick-draft`
 and run `res://tests/map_choice_smoke.tscn -- --port=7777 --expect-map=spire
 --expect-size=5`. It checks the lobby leader can switch map and team size,
 bad choices are ignored, and the match is built on the chosen map.
+The Delta: start a server with `--map=delta --quick-draft` and run
+`res://tests/delta_online_smoke.tscn -- --port=7777`: three teams of three
+in the lobby, switching to Relay Prime and back, and a match with all three
+teams. `server_smoke`, `client_smoke` and `restart_smoke` also pass against a
+Delta server.
 
 The test clients ready up and draft on their own (`tests/draft_autopilot.gd`).
 `tests/draft_smoke.tscn` tests the draft rules with no network at all.

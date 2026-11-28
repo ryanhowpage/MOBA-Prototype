@@ -134,6 +134,10 @@ func _build() -> void:
 		_host_map.add_item(MatchSetup.map_title(id))
 		_host_map.set_item_metadata(_host_map.item_count - 1, id)
 	host_row.add_child(_host_map)
+	# The Delta is three teams of up to three: picking it sets 3v3v3.
+	_host_map.item_selected.connect(func(_i: int) -> void:
+		if _host_map_id() == MatchSetup.MAP_DELTA:
+			_host_size.value = MatchSetup.THREE_TEAM_SIZE)
 	_host_size = SpinBox.new()
 	_host_size.min_value = 1
 	_host_size.max_value = SETUP.max_team_size()
@@ -276,7 +280,8 @@ func _host_map_id() -> String:
 
 func _on_host() -> void:
 	var port := int(_port.value)
-	if _net.host_local_server(port, int(_host_size.value), _host_map_id()) == 0:
+	var size := mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))
+	if _net.host_local_server(port, size, _host_map_id()) == 0:
 		_status.text = "Couldn't start a server."
 		return
 	_address.text = "127.0.0.1"

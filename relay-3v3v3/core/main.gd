@@ -94,8 +94,9 @@ func _start_match() -> void:
 	if mine.size() == 3:
 		player.relic_loadout = mine
 	# Utility spells: yours from champion select, bots by class.
-	for c in blue + red:
-		give_spells(c)
+	for team_list in rosters:
+		for c in team_list:
+			give_spells(c)
 	give_spells(player, Game.picked_spells)
 
 	for team_list in rosters:
