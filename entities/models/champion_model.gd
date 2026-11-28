@@ -16,7 +16,7 @@ extends Node3D
 
 const MODEL_DIR := "res://entities/models/"
 
-## Signature tint from the champion data, and the team colour for edges.
+## Signature tint from the champion data, and the team color for edges.
 var tint := Color.WHITE
 var team_color := Color.WHITE
 
@@ -40,9 +40,9 @@ var stunned := false
 ## Shared materials, made in setup() so every part of one model shares them.
 var mat_hull: StandardMaterial3D   ## Dark body with the glowing team edge.
 var mat_trim: StandardMaterial3D   ## Dark body without an edge (inner parts).
-var mat_tint: StandardMaterial3D   ## Softly lit signature colour.
+var mat_tint: StandardMaterial3D   ## Softly lit signature color.
 var mat_core: StandardMaterial3D   ## Bright core light (eyes, visors, cells).
-var mat_team: StandardMaterial3D   ## Team-coloured glow strips.
+var mat_team: StandardMaterial3D   ## Team-colored glow strips.
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a

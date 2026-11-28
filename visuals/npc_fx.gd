@@ -23,7 +23,7 @@ static var _smoke: Texture2D
 # ------------------------------------------------------------------ idle
 
 ## Idle particles for one model, added under `model` (built at radius 1.0, so
-## they scale with it). `id` is an effect id; `c` its glow colour.
+## they scale with it). `id` is an effect id; `c` its glow color.
 static func add_idle(model: Node3D, id: String, c: Color) -> void:
 	match id:
 		"melee":
@@ -93,7 +93,7 @@ static func hit(parent: Node, pos: Vector3, c: Color, size := 0.5) -> void:
 
 
 ## The death burst for effect `id` at `pos`, sized by the unit's `size` (its
-## radius). Team units pass their team colour; neutrals can pass NEBULA.
+## radius). Team units pass their team color; neutrals can pass NEBULA.
 static func death(parent: Node, pos: Vector3, id: String, c: Color, size := 0.5) -> void:
 	var root := Node3D.new()
 	var flash_col := c.lightened(0.4)
@@ -228,7 +228,7 @@ static func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 		p.angle_max = 360.0
 		p.angular_velocity_min = -540.0
 		p.angular_velocity_max = 540.0
-	# Colour: full at birth, fading out.
+	# Color: full at birth, fading out.
 	var col: Color = s.get("col", DarkRelay.SIGNAL)
 	var ramp := Gradient.new()
 	ramp.set_color(0, col)

@@ -1,13 +1,13 @@
 """Generate Ryan's Relay item icons as SVG (neon nebula style)."""
 import sys, os, json
 
-# One colour per class theme. None of them is a team colour (cyan, amber, blue, red).
+# One color per class theme. None of them is a team color (cyan, amber, blue, red).
 ACC = {"marksman": "#C4F25A", "fighter": "#5FF0D2", "assassin": "#9C7BFF", "mage": "#E36BFF",
        "enchanter": "#FF8CC6", "tank": "#4FE07A", "engage": "#FFE45C", "warden": "#DCE3F2", "shared": "#F2E2C4"}
 VOID, HULL, LINE, WHITE = "#0B0F1A", "#141D30", "#2A3550", "#F2F6FF"
 
 def fill_of(a):
-    """Body colour: the theme colour mixed 38% into the void, so shapes read as solid."""
+    """Body color: the theme color mixed 38% into the void, so shapes read as solid."""
     r, g, b = (int(a[i:i + 2], 16) for i in (1, 3, 5))
     v = (0x0B, 0x0F, 0x1A)
     mix = [round(v[j] + (c - v[j]) * 0.38) for j, c in enumerate((r, g, b))]

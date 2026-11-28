@@ -1,11 +1,11 @@
 class_name Minimap
 extends Control
 ## Top-down map of the lane in the corner of the screen: towers, cores,
-## minions, champions and wards as team-coloured marks, and a box showing what
+## minions, champions and wards as team-colored marks, and a box showing what
 ## the camera sees. Enemy units hidden by the fog of war are left off (once the
 ## fog exists; until then everything is shown). Read-only.
 
-## Margin around the playable ground that the minimap also shows (metres).
+## Margin around the playable ground that the minimap also shows (meters).
 const MARGIN := Vector2(4.0, 4.0)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)

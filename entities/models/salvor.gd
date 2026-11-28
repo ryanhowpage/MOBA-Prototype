@@ -20,7 +20,7 @@ func _build() -> void:
 	part(torus(0.22, 0.25, 18), mat_tint, Vector3(0, 0.04, 0.02), Vector3(70, 0, 20), Vector3(1, 1, 0.4), head)
 	part(sphere(0.025, 6), mat_core, Vector3(0, -0.02, 0.13), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.57, 0.05, 0.37), mat_team, Vector3(0, 0.3, 0), Vector3.ZERO, Vector3.ONE, torso)
-	# Magnetised boots.
+	# Magnetized boots.
 	for leg in [leg_l, leg_r]:
 		part(box(0.22, 0.04, 0.34), mat_tint, Vector3(0, -0.74, 0.06), Vector3.ZERO, Vector3.ONE, leg)
 	# Winch drum across the back.

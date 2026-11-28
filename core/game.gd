@@ -204,7 +204,7 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 			continue
 		var n := d / dl if dl > 0.001 else (Vector2(from.x, from.z) - c).normalized()
 		var q := c + n * rr
-		# Walking straight at the rock's centre: step around it instead of stalling.
+		# Walking straight at the rock's center: step around it instead of stalling.
 		if mv.length() > 0.0001 and n.dot(mv.normalized()) < -0.92:
 			q += Vector2(-n.y, n.x) * mv.length()
 		p = Vector3(q.x, p.y, q.y)
@@ -240,7 +240,7 @@ func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
 	fx.emit(kind, unit, p, info)
 
 
-## Colour for a team (blue, red, or neutral gold for monsters).
+## Color for a team (blue, red, or neutral gold for monsters).
 func team_color(t: int) -> Color:
 	match t:
 		TEAM_BLUE:

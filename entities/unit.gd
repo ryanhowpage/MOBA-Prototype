@@ -356,7 +356,7 @@ func apply_haste(move_pct: float, attack_pct: float, duration: float) -> void:
 	haste_time = maxf(haste_time, duration)
 
 
-## Slides the unit to `dest` at `spd` metres per second. It can't move, attack
+## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
 func knock_to(dest: Vector3, spd: float) -> void:
 	if not alive or is_structure or is_ward or move_speed <= 0.0:

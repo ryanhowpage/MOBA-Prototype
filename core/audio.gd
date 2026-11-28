@@ -31,7 +31,7 @@ const AUDIO_EXT := ["ogg", "wav", "mp3"]
 const BUSES := ["Master", "SFX", "UI", "Music", "Voice"]
 const DEFAULT_VOLUME := {"Master": 0.8, "SFX": 1.0, "UI": 0.8, "Music": 0.6, "Voice": 1.0}
 
-## Full volume within this many metres of the listener, then it falls off.
+## Full volume within this many meters of the listener, then it falls off.
 const NEAR_DISTANCE := 11.0
 ## Sounds farther away than this are not played at all.
 const MAX_DISTANCE := 42.0

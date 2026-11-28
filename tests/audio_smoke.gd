@@ -200,7 +200,7 @@ func _run() -> void:
 	var ch: int = Audio._channel_players.size()
 	me.cancel_recall()
 	await _frames(2)
-	_check(ch == 1 and Audio._channel_players.is_empty(), "cancelling recall stops its sound (%d, %d)" % [ch, Audio._channel_players.size()])
+	_check(ch == 1 and Audio._channel_players.is_empty(), "canceling recall stops its sound (%d, %d)" % [ch, Audio._channel_players.size()])
 
 	heard = await _listen(func():
 		me.inventory.ward_charges = maxi(me.inventory.ward_charges, 1)

@@ -45,10 +45,10 @@ say which shared files you touched and why.
 - New classes get `class_name` and a `##` doc comment explaining what they do.
 - Use `Game.flat_dist` for distances on the ground plane; the lane runs along X.
 - Per-frame simulation runs in `_process` (via `Unit._simulate`), not `_physics_process`.
-- Colours: blue team `Color(0.3, 0.55, 1.0)`, red team `Color(1.0, 0.32, 0.28)`.
+- Colors: blue team `Color(0.3, 0.55, 1.0)`, red team `Color(1.0, 0.32, 0.28)`.
 - Look: the "Ryan's Relay" neon nebula style. Palette constants and material helpers
   (dark hull bodies, glowing team rims, glow materials, chamfered UI panels) live in
-  `core/dark_relay.gd`; use them for new visuals instead of new hard-coded colours.
+  `core/dark_relay.gd`; use them for new visuals instead of new hard-coded colors.
   The class is still named `DarkRelay` (the game's old working title) so open
   branches keep compiling; rename it once they have merged.
 - Input actions are registered at runtime in `Game._setup_input()`. Add new ones there.

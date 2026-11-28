@@ -9,13 +9,13 @@ extends RefCounted
 ## - Unit models are built for radius 1.0, standing at the origin and facing +Z
 ##   (the way Unit.face_point turns a unit). Scale the returned node by the
 ##   unit's radius.
-## - Ruins are built in real metres, to fit TowerRuin's 1.5 m pad.
+## - Ruins are built in real meters, to fit TowerRuin's 1.5 m pad.
 ## - The root animates itself (idle bob, spin, sway). A child named "Body" holds
 ##   the main shape; glow parts are named "Eye" or "Core" so gameplay can flash
 ##   them on a hit.
 ## - Each model carries its idle particles (see NpcFx); call NpcFx.hit and
 ##   NpcFx.death from gameplay for the one-shot bursts.
-## - Team units glow in their team colour. Neutrals glow in DarkRelay.NEBULA, so
+## - Team units glow in their team color. Neutrals glow in DarkRelay.NEBULA, so
 ##   they never read as either team. Salvage loot glows in LOOT.
 
 ## Gold glow of the Salvage drone that carries the payout.
@@ -97,7 +97,7 @@ static func _siege_crawler(tc: Color) -> Node3D:
 	rig.anim(body, "bob", 0.03, 5.0)
 	var hull := _hull(tc.darkened(0.7), tc, 0.04, 2.4)
 	var dark := _hull(DarkRelay.HULL, tc, 0.035, 1.8)
-	# Chassis with an armoured nose.
+	# Chassis with an armored nose.
 	_mi(body, _box(1.3, 0.5, 1.6), hull)
 	_mi(body, _box(1.1, 0.35, 0.5), dark, Vector3(0, -0.05, 0.9), Vector3(20, 0, 0))
 	# Legs: hip blocks and feet splayed to the corners.
@@ -124,7 +124,7 @@ static func _siege_crawler(tc: Color) -> Node3D:
 ## A neutral jungle monster. `model_id` comes from CampData.model_id:
 ## "minor_a" (shardback mites), "minor_b" (drift jellies), "minor_c" (scrap
 ## hounds) or "major" (the hollow warden). `leader` is the big first monster of
-## a minor camp: same creature, more crystal and armour.
+## a minor camp: same creature, more crystal and armor.
 static func jungle(model_id: String, leader := false) -> Node3D:
 	var m: Node3D
 	match model_id:
@@ -317,7 +317,7 @@ static func salvage_drone(is_last := false) -> Node3D:
 	rig.anim(body, "bob", 0.12, 1.2)
 	var hull := _hull(DarkRelay.HULL.lerp(Color("3A2E22"), 0.35), accent, 0.04, 2.0)
 	var dark := _hull(DarkRelay.HULL, accent, 0.03, 1.6)
-	# Hex hull with a darker band and armour cap.
+	# Hex hull with a darker band and armor cap.
 	_mi(body, _cyl(0.8, 0.9, 0.7, 6), hull)
 	_mi(body, _cyl(0.5, 0.78, 0.3, 6), dark, Vector3(0, 0.5, 0))
 	_mi(body, _cyl(0.9, 0.7, 0.25, 6), dark, Vector3(0, -0.47, 0))
@@ -384,12 +384,12 @@ static func relay_gate() -> Node3D:
 	# The field: layered translucent discs turning at different speeds.
 	var field := _pivot(ring, "Core", Vector3.ZERO)
 	field.rotation_degrees.x = 90
-	var colours := [DarkRelay.NEBULA, RELAY, DarkRelay.SIGNAL]
+	var colors := [DarkRelay.NEBULA, RELAY, DarkRelay.SIGNAL]
 	for i in 3:
 		var disc := _pivot(field, "", Vector3(0, (i - 1) * 0.05, 0))
-		var m := DarkRelay.glow_mat(colours[i], 1.4 + i * 0.6)
+		var m := DarkRelay.glow_mat(colors[i], 1.4 + i * 0.6)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(colours[i], 0.32 - i * 0.07)
+		m.albedo_color = Color(colors[i], 0.32 - i * 0.07)
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mi(disc, _cyl(1.95 - i * 0.55, 1.95 - i * 0.55, 0.02, 5 + i * 2), m)
@@ -449,7 +449,7 @@ static func relay_beast() -> Node3D:
 	return rig
 
 
-## A tower ruin, in metres for TowerRuin's 1.5 m pad. "destroyed": a broken
+## A tower ruin, in meters for TowerRuin's 1.5 m pad. "destroyed": a broken
 ## stump with scattered debris and dying embers, no team. "recaptured": the
 ## pad rebuilt with fresh team rims and scaffold struts, to sit under a Tower.
 static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
