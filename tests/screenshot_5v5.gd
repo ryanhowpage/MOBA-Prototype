@@ -42,6 +42,17 @@ func _start() -> void:
 	Game.player._last_pos = Game.player.global_position
 	await _frames(20)
 	await _shot("jungle.png")
+	# The Relay gate in its pit, then a fight in the arena.
+	var ts: TeamSystems = Game.team_systems
+	ts.drone_packs_spawned = 2
+	Game.player.global_position = ts.gate_exit_point(Game.TEAM_BLUE)
+	Game.player._last_pos = Game.player.global_position
+	await _frames(20)
+	await _shot("relay_gate.png")
+	Game.pool.gold[Game.TEAM_BLUE] = 1000.0
+	ts._finish_enter(Game.player)
+	await _frames(40)
+	await _shot("arena.png")
 	var cam: CameraRig = Game.camera
 	cam.follow = null
 	cam.locked = false

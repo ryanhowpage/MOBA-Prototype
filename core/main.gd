@@ -45,6 +45,8 @@ func _ready() -> void:
 func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) -> void:
 	Game.picked_champion = pick
 	Game.picked_team_size = team_size
+	var ids = select.get("relic_ids")
+	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
 	select.queue_free()
 	_start_match()
 
@@ -66,6 +68,12 @@ func _start_match() -> void:
 	var player: Champion = blue[0]
 	player.is_player = true
 	Game.player = player
+	# Relay gate relic loadouts: yours from champion select, bots by class.
+	for c in blue + red:
+		c.relic_loadout = Relics.default_loadout(c.data.champion_class)
+	var mine: Array = Game.picked_relics.map(func(id): return Relics.by_id(id)).filter(func(r): return r != null)
+	if mine.size() == 3:
+		player.relic_loadout = mine
 
 	for team_list in [blue, red]:
 		for i in team_list.size():
