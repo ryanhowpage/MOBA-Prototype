@@ -44,11 +44,8 @@ func _height() -> float:
 
 
 func _draw() -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.06, 0.07, 0.1, 0.92)
-	box.border_color = Color(0.4, 0.42, 0.5, 0.8)
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(8)
+	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.7), 2, 14)
+	box.bg_color.a = 0.94
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
 	var headers := ["Champion", "Level", "K / D", "CS", "Gold", "Items"]
@@ -107,7 +104,7 @@ func _draw_items(font: Font, c, at: Vector2) -> void:
 		if slot == Inventory.WARD_SLOT:
 			x += 8
 		var r := Rect2(x, at.y, w, ROW_H - 10)
-		draw_rect(r, Color(0.16, 0.17, 0.22))
+		draw_rect(r, DarkRelay.HULL)
 		var it: ItemData = inv.get_slot(slot)
 		if it != null:
 			draw_string(font, Vector2(r.position.x + 2, r.position.y + 16), _short(it.display_name), HORIZONTAL_ALIGNMENT_CENTER, w - 4, 11, Color(1, 1, 1))

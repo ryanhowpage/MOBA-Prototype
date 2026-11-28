@@ -21,12 +21,9 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.06, 0.07, 0.1, 0.85)
-	box.border_color = Color(0.4, 0.42, 0.5, 0.6)
-	box.set_border_width_all(1)
-	box.corner_radius_bottom_left = 10
-	box.corner_radius_bottom_right = 10
+	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.55), 1, 12)
+	box.corner_radius_top_left = 0
+	box.corner_radius_top_right = 0
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
 	var kills := [0, 0]

@@ -38,7 +38,7 @@ func _ready() -> void:
 	m.albedo_color = col
 	m.emission_enabled = true
 	m.emission = col
-	m.emission_energy_multiplier = 2.0
+	m.emission_energy_multiplier = 3.0
 	mi.material_override = m
 	add_child(mi)
 	rotation.y = atan2(dir.x, dir.z)

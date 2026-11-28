@@ -110,9 +110,22 @@ func _build_visual() -> void:
 	cap.height = 2.0
 	body.mesh = cap
 	body.position.y = 1.0
-	_body_mat = make_mat(team_color.lerp(data.color_tint, 0.35))
+	# Dark Relay: the champion's own tint, darkened, with a glowing team edge
+	# and a team-lit band so both sides read apart at a glance.
+	_body_mat = DarkRelay.hull_mat(data.color_tint.darkened(0.55))
+	DarkRelay.add_rim(_body_mat, team_color, 0.06, 2.4)
 	body.material_override = _body_mat
 	add_child(body)
+
+	var band := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = radius * 0.98
+	torus.outer_radius = radius * 1.1
+	band.mesh = torus
+	band.position.y = 1.15
+	band.scale.y = 0.6
+	band.material_override = DarkRelay.glow_mat(team_color, 2.6)
+	add_child(band)
 
 	# A nose so you can see which way the champion faces.
 	var nose := MeshInstance3D.new()

@@ -11,8 +11,8 @@ const ABILITY_GAP := 12.0
 const ABILITY_X := 108.0
 const BARS_RIGHT := 548.0
 
-const COL_BG := Color(0.07, 0.08, 0.11, 0.88)
-const COL_BORDER := Color(0.3, 0.55, 1.0, 0.7)
+const COL_BG := DarkRelay.UI_BG
+const COL_BORDER := Color(DarkRelay.UI_LINE, 0.7)
 const COL_HP := Color(0.33, 0.8, 0.36)
 const COL_HP_BACK := Color(0.25, 0.08, 0.08)
 const COL_SHIELD := Color(0.92, 0.92, 0.92)
@@ -75,12 +75,7 @@ func _has_champ() -> bool:
 
 
 func _draw() -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = COL_BG
-	box.border_color = COL_BORDER
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(8)
-	draw_style_box(box, Rect2(Vector2.ZERO, size))
+	draw_style_box(DarkRelay.panel_style(COL_BORDER, 2, 14), Rect2(Vector2.ZERO, size))
 	if not _has_champ():
 		return
 	var font := get_theme_default_font()
@@ -96,8 +91,8 @@ func _draw() -> void:
 
 func _draw_level(font: Font) -> void:
 	var c := Vector2(52, 52)
-	draw_circle(c, 36.0, Color(0.12, 0.13, 0.18))
-	draw_arc(c, 36.0, 0.0, TAU, 48, Color(0.25, 0.25, 0.32), 5.0, true)
+	draw_circle(c, 36.0, DarkRelay.VOID)
+	draw_arc(c, 36.0, 0.0, TAU, 48, DarkRelay.HULL_EDGE, 5.0, true)
 	var frac := 1.0
 	if champ.level < Champion.MAX_LEVEL:
 		frac = clampf(champ.xp / maxf(champ.xp_to_next(), 1.0), 0.0, 1.0)
@@ -117,7 +112,7 @@ func _draw_ability(font: Font, i: int) -> void:
 	var no_mana: bool = champ.mana < a.mana_cost
 	var empowered: bool = a.kind == "empower" and champ.empower_time > 0.0
 
-	draw_rect(r, Color(0.16, 0.18, 0.24))
+	draw_rect(r, DarkRelay.HULL)
 	# Name centred in the box (one or two lines), under the key badge.
 	var name_h := font.get_multiline_string_size(a.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8, 12).y
 	_text(font, Vector2(r.position.x + 4, r.position.y + (r.size.y - name_h) / 2.0 + 18), a.display_name, 12, COL_TEXT, r.size.x - 8, HORIZONTAL_ALIGNMENT_CENTER, true)

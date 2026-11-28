@@ -385,7 +385,9 @@ func _build_visual() -> void:
 	cap.height = radius * 3.0
 	mi.mesh = cap
 	mi.position.y = cap.height * 0.5
-	mi.material_override = make_mat(team_color)
+	var body := DarkRelay.hull_mat()
+	DarkRelay.add_rim(body, team_color)
+	mi.material_override = body
 	add_child(mi)
 
 
