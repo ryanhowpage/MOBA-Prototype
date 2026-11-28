@@ -399,7 +399,7 @@ func _draw_stats(font: Font) -> void:
 		var p := Vector2(x + col * 68, 22 + row * 17)
 		_text(font, p, rows[i][0], 12, COL_DIM, 40, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(font, p, rows[i][1], 14, COL_TEXT, 62, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(font, Vector2(x, 92), "CS %d   K/D %d / %d" % [champ.cs, champ.kills, champ.deaths], 13, COL_TEXT, 136, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(font, Vector2(x, 92), "CS %d   K/D/A %d/%d/%d" % [champ.cs, champ.kills, champ.deaths, champ.assists], 13, COL_TEXT, 136, HORIZONTAL_ALIGNMENT_LEFT)
 	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0:
 		var extra := PackedStringArray()
 		if champ.lifesteal > 0.0:

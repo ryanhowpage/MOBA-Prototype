@@ -67,7 +67,7 @@ signal disconnected
 ## 7: consumables, item slot keys and moving items between slots.
 ## 8: effect recipes and events, status flags; see visuals/fx_director.gd.
 ## 9: flat armor and energy pen and their items).
-const PROTOCOL_VERSION := 10
+const PROTOCOL_VERSION := 11
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -748,7 +748,7 @@ func _private_state(c) -> Dictionary:
 	return {
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
 		"cooldowns": c.cooldowns.duplicate(), "respawn_left": c.respawn_left,
-		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "cs": c.cs,
+		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
 		"talents": c.talent_picks.duplicate(), "target": _id_of(c.attack_target),
 		"ward_charges": inv.ward_charges if inv != null else 0,
@@ -809,7 +809,7 @@ func _roster_rows() -> Array:
 				seen_cd[slot] = u.spell_cooldown(slot)
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
-				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd])
+				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists])
 	return out
 
 

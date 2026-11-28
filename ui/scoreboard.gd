@@ -13,7 +13,7 @@ const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_DIM := Color(0.72, 0.74, 0.8)
-## Column x positions: champion, level, K/D, CS, gold, spells, items.
+## Column x positions: champion, level, K/D/A, CS, gold, spells, items.
 const COLS := [16.0, 250.0, 310.0, 390.0, 450.0, 530.0, 646.0]
 
 var champ = null
@@ -49,7 +49,7 @@ func _draw() -> void:
 	box.bg_color.a = 0.94
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
-	var headers := ["Champion", "Level", "K / D", "CS", "Gold", "Spells", "Items"]
+	var headers := ["Champion", "Level", "K/D/A", "CS", "Gold", "Spells", "Items"]
 	for i in headers.size():
 		draw_string(font, Vector2(COLS[i], 21), headers[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	var y := HEADER_H
@@ -90,7 +90,7 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	var sub: String = c.data.champion_class if c.alive else "respawn %d" % int(ceilf(c.respawn_left))
 	draw_string(font, Vector2(COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10, base), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
 	draw_string(font, Vector2(COLS[1], base), str(c.level), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
-	draw_string(font, Vector2(COLS[2], base), "%d / %d" % [c.kills, c.deaths], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
+	draw_string(font, Vector2(COLS[2], base), "%d/%d/%d" % [c.kills, c.deaths, c.assists], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(COLS[3], base), str(c.cs), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(COLS[4], base), str(c.gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COL_GOLD)
 	_draw_spells(font, c, Vector2(COLS[5], y + 5))

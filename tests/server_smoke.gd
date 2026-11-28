@@ -109,5 +109,13 @@ func _run() -> void:
 	var now := Vector2(row[1], row[2]) if row.size() > 2 else start
 	_check(now.distance_to(start) > 3.0, "a move order moves our champion (%.1f units)" % now.distance_to(start))
 
+	# Passive gold is paid by the server and arrives with the private state.
+	_check(_me.has("assists"), "private state carries assists")
+	var gold0: int = int(_me.get("gold", 0))
+	var interval := Shop.rules().passive_gold_interval
+	await _wait(interval + 1.5)
+	var gained: int = int(_me.get("gold", 0)) - gold0
+	_check(gained >= int(Shop.rules().passive_gold), "the server pays passive gold (+%d in %.0f s)" % [gained, interval + 1.5])
+
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
