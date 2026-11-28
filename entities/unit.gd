@@ -247,6 +247,7 @@ func _release_attack(t) -> void:
 	var dmg := _attack_damage_against(t) + bonus_next_attack
 	if bonus_next_attack > 0.0 and bonus_missing_hp_ratio > 0.0:
 		dmg += bonus_missing_hp_ratio * maxf(0.0, t.max_hp - t.hp)
+	Game.emit_fx("attack", self, null, {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0})
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	if projectile_speed <= 0.0:
@@ -271,11 +272,13 @@ func take_damage(amount: float, source) -> float:
 	else:
 		dmg = amount * 100.0 / (100.0 + armor)
 	var dealt := dmg
+	var had_shield := shield > 0.0
 	if shield > 0.0:
 		var absorbed := minf(shield, dmg)
 		shield -= absorbed
 		dmg -= absorbed
 	hp -= dmg
+	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "shield_broke": had_shield and shield <= 0.0})
 	if is_champion and source != null and is_instance_valid(source) and source.is_champion and source.team != team:
 		source.call_for_help_time = 2.0
 	_on_damaged(dmg, source)

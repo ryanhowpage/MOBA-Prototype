@@ -92,6 +92,7 @@ a match and the next one.
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
 | F1 | Back to champion select (restarts the match) |
+| F10 | Audio settings (volume per bus, mute) |
 
 **Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. "Suggested next" points at the next item on your class's suggested build; it's only a suggestion.
 
@@ -232,6 +233,18 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 
 Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Beepis's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor still reduces all damage, abilities included: there is no magic resist yet.
 
+## Audio
+
+Every sound is synthesized from scratch by scripts in `tools/sfx_gen/` (numpy only, no samples), in a neon space style: clean sine and FM tones, filtered-noise plasma, a little digital crunch and a dark echo.
+
+- **Effects** (`audio/sfx/`, made by `gen.py`): one cast sound per ability kind, an ultimate layer, hits, deaths, towers, minions, gold, level-up, items, recall, wards, Salvage drones, ruins, the Relay gate (waiting for that objective), kill alerts, win and lose, and UI clicks.
+- **Champions** (`audio/sfx/champions/<id>_<slot>.wav`, made by `champions.py`): every champion has its own Q, W, E and R casts, auto-attack and death. Each has a profile (pitch, timbre, noise colour, grit) and a signature motif: Ballast's cargo chains, Rime's ice, Kite's drone rotors, Lumen's medical beeps, Salvor's tug engine and so on. Ability kinds are read from `data/<id>.tres`, so after a kit change run `python3 tools/sfx_gen/champions.py .` again. The per-kind sounds are the fallback.
+- **Audio manager** (`core/audio.gd`, autoload `Audio`): buses Master, SFX, UI, Music and Voice; volumes saved in `user://audio_settings.cfg` and edited with F10 or the main menu's Audio settings button. World sounds play in 3D from where they happen, heard from the ground under the middle of the screen. Enemy sounds hidden in the fog of war are silent. Each sound's volume, pitch spread and how many copies can overlap is in `Audio.MIX`.
+- **Events:** the simulation reports what happened through `Game.fx` (`Game.emit_fx("cast", champ, ...)`) and never waits on sound; the audio manager listens. A dedicated server runs without sound.
+- **Music and voice** are hooks: drop files in `audio/music/` and `audio/voice/` (see the README in each) and they play.
+
+To retune a sound, edit its recipe and run `python3 tools/sfx_gen/gen.py . <name>` (or `champions.py . <id>`). Test: `godot --headless --path . res://tests/audio_smoke.tscn`.
+
 ## Tuning
 
 Everything balance-related lives in data, not code:
@@ -258,6 +271,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
 | `ui/` | Main menu, HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
+| `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked champion (`net_champion.gd`) |
 
 ## Phase 2: what to try and tell me
