@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "scout_ward"
+display_name = "Scout Ward"
+tier = "starter"
+cost = 0
+identity = "Vision (Phase 2, inactive)"
+description = "NOT FUNCTIONAL YET. Reserves the ward slot; placing wards arrives with vision in Phase 2."
+unique = true
+ward_slot = true
+effect = "ward_stub"

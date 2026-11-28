@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "storm_bow"
+display_name = "Storm Bow"
+tier = "completed"
+cost = 1800
+recipe = ["quick_gloves", "quick_gloves", "iron_edge"]
+identity = "Attack much faster"
+unique = true
+attack_speed_pct = 0.5
+attack_damage = 15.0

@@ -1,0 +1,103 @@
+class_name ItemData
+extends Resource
+## One item. Every number lives in the .tres files under data/items/, so items
+## can be rebalanced without code changes. Stat fields add to the champion's
+## stats through Champion.recalculate_stats(); `effect` names a passive that
+## Inventory runs, tuned by `effect_params`.
+##
+## Effects:
+##   utility_quest: earns gold from hitting enemy champions and from enemy
+##                  minions that die near you without your last hit; at
+##                  `gold_to_upgrade` it turns into `upgrades_to` in the ward slot.
+##                  Params: gold_per_champion_hit, hit_cooldown, gold_per_minion,
+##                  radius, gold_to_upgrade.
+##   wounds:        your damage to enemy champions cuts their healing.
+##                  Params: heal_reduction (0-1), duration.
+##   last_stand:    dropping below a health share grants a shield.
+##                  Params: hp_threshold (0-1), shield, shield_per_level,
+##                  duration, cooldown.
+##   none:          no passive.
+##   ward_stub:     placeholder for vision items. Does nothing until Phase 2.
+
+## Stat fields summed by Inventory.stat_totals(), in display order.
+const STAT_FIELDS := [
+	"attack_damage", "attack_speed_pct", "armor_pen", "lifesteal",
+	"ability_power", "ability_haste", "max_hp", "armor", "max_mana",
+	"hp_regen", "mana_regen", "move_speed",
+]
+const TIERS := ["starter", "component", "completed"]
+
+@export var id := ""
+@export var display_name := "Item"
+@export_enum("starter", "component", "completed") var tier: String = "component"
+## Total price. Buying with owned components charges only the difference.
+@export var cost := 0
+## Ids of the items this one is built from. Repeat an id to need two.
+@export var recipe: Array = []
+## What the item is for, in five words or fewer.
+@export var identity := ""
+## Longer text for the shop panel, mainly to explain the effect.
+@export_multiline var description := ""
+## A champion can hold only one copy.
+@export var unique := false
+## Goes in the ward slot instead of one of the six item slots.
+@export var ward_slot := false
+## False for items you can only get another way (quest rewards).
+@export var purchasable := true
+
+@export_group("Stats")
+@export var attack_damage := 0.0
+## Bonus attack speed as a share of base: 0.12 means +12%.
+@export var attack_speed_pct := 0.0
+## Share of the target's armor ignored: 0.3 means 30%.
+@export var armor_pen := 0.0
+## Share of auto-attack damage healed: 0.05 means 5%.
+@export var lifesteal := 0.0
+@export var ability_power := 0.0
+@export var ability_haste := 0.0
+@export var max_hp := 0.0
+@export var armor := 0.0
+@export var max_mana := 0.0
+## Per second.
+@export var hp_regen := 0.0
+## Per second.
+@export var mana_regen := 0.0
+## Flat, in metres per second.
+@export var move_speed := 0.0
+
+@export_group("Effect")
+@export_enum("none", "utility_quest", "wounds", "last_stand", "ward_stub") var effect: String = "none"
+@export var effect_params: Dictionary = {}
+## Item id this one turns into when its quest completes.
+@export var upgrades_to := ""
+
+
+func stat(field: String) -> float:
+	return float(get(field))
+
+
+func param(key: String, fallback: float) -> float:
+	return float(effect_params.get(key, fallback))
+
+
+## Stats as short readable text, for example "+15 AD, +50% attack speed".
+func stat_text() -> String:
+	var parts := PackedStringArray()
+	for f in STAT_FIELDS:
+		var v := stat(f)
+		if v == 0.0:
+			continue
+		match f:
+			"attack_damage": parts.append("+%d AD" % int(v))
+			"attack_speed_pct": parts.append("+%d%% attack speed" % roundi(v * 100.0))
+			"armor_pen": parts.append("%d%% armor pen" % roundi(v * 100.0))
+			"lifesteal": parts.append("+%d%% lifesteal" % roundi(v * 100.0))
+			"ability_power": parts.append("+%d AP" % int(v))
+			"ability_haste": parts.append("+%d ability haste" % int(v))
+			"max_hp": parts.append("+%d health" % int(v))
+			"armor": parts.append("+%d armor" % int(v))
+			"max_mana": parts.append("+%d mana" % int(v))
+			"hp_regen": parts.append("+%.1f health/s" % v)
+			"mana_regen": parts.append("+%.1f mana/s" % v)
+			"move_speed": parts.append("+%.2f move speed" % v)
+	return ", ".join(parts)

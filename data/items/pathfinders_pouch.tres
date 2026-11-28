@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "pathfinders_pouch"
+display_name = "Pathfinder's Pouch"
+tier = "starter"
+cost = 400
+identity = "Share a lane, still earn"
+description = "Quest: earn 12 gold when you damage an enemy champion (once every 8 s) and 4 gold when an enemy minion dies near you without your last hit. After earning 500 gold it upgrades into Scout's Lantern in your ward slot and frees this slot."
+unique = true
+max_hp = 50.0
+hp_regen = 0.5
+effect = "utility_quest"
+effect_params = {"gold_per_champion_hit": 12.0, "hit_cooldown": 8.0, "gold_per_minion": 4.0, "radius": 12.0, "gold_to_upgrade": 500.0}
+upgrades_to = "scouts_lantern"

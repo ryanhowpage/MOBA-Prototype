@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "last_stand_aegis"
+display_name = "Last Stand Aegis"
+tier = "completed"
+cost = 1700
+recipe = ["ruby_shard", "ruby_shard", "cloth_vest"]
+identity = "Shield when nearly dead"
+description = "Dropping below 30% health grants a shield of 150 (+15 per level) for 3 s. 60 s cooldown."
+unique = true
+max_hp = 300.0
+armor = 15.0
+effect = "last_stand"
+effect_params = {"hp_threshold": 0.3, "shield": 150.0, "shield_per_level": 15.0, "duration": 3.0, "cooldown": 60.0}

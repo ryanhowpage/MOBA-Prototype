@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "scouts_lantern"
+display_name = "Scout's Lantern"
+tier = "completed"
+cost = 0
+identity = "Free wards (Phase 2)"
+description = "Reward from Pathfinder's Pouch. Will hand out free wards once vision arrives in Phase 2 (NOT FUNCTIONAL YET); for now it only gives its stats."
+unique = true
+ward_slot = true
+purchasable = false
+max_hp = 75.0
+hp_regen = 1.0
+effect = "ward_stub"

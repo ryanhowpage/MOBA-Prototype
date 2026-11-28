@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShopRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://items/shop_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+starting_gold = 500
+sell_ratio = 0.7
+recommended_builds = {
+"Mage": ["apprentice_tome", "chrono_charm", "blazing_codex", "last_stand_aegis", "bulwark_plate"],
+"Marksman": ["duelists_blade", "storm_bow", "armor_breaker", "rending_edge", "last_stand_aegis"],
+"default": ["iron_buckler", "bulwark_plate", "last_stand_aegis", "rending_edge", "storm_bow"]
+}

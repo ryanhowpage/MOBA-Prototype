@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "iron_edge"
+display_name = "Iron Edge"
+tier = "component"
+cost = 350
+identity = "Attack damage"
+attack_damage = 10.0
