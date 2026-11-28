@@ -3,7 +3,7 @@ extends CanvasLayer
 ## On-screen info. Builds and lays out the HUD pieces: the top bar (clock,
 ## kills, towers), your champion panel (level, abilities, health, mana, gold,
 ## stats), the item bar, the minimap, the kill feed, the Tab scoreboard, the
-## recall bar, the respawn timer, the shop window, the end-of-match banner and
+## recall bar, the talent picker, the respawn timer, the shop window, the end-of-match banner and
 ## a controls reminder. Every piece only reads game state.
 
 var champ = null
@@ -22,6 +22,7 @@ var _recall: ProgressBar
 var _help: Label
 var _items: InventoryBar
 var _shop: ShopPanel
+var _talents: TalentPicker
 
 
 func _ready() -> void:
@@ -35,6 +36,12 @@ func _ready() -> void:
 	add_child(_panel)
 	var pw := ChampionPanel.PANEL_SIZE.x / 2.0
 	_anchor(_panel, 0.5, 1.0, 0.5, 1.0, -pw, -8 - ChampionPanel.PANEL_SIZE.y, pw, -8)
+
+	# Talent choice, bottom left (clear of the panel at 1280 x 720).
+	_talents = TalentPicker.new()
+	_talents.champ = champ
+	add_child(_talents)
+	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -8 - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -8)
 
 	_items = InventoryBar.new()
 	_items.champ = champ
@@ -82,7 +89,7 @@ func _ready() -> void:
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -560, 12, -16, 140)
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E: abilities at cursor   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)   Tab (hold): scoreboard\nF1: champion select (restarts the match)"
+	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E R: abilities at cursor   Ctrl + key: learn a rank   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)   Tab (hold): scoreboard\nF1: champion select (restarts the match)"
 
 	# Added last so it draws over everything else.
 	_shop = ShopPanel.new()
@@ -144,7 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items, _panel, _minimap]:
+	for c in [_shop, _items, _panel, _minimap, _talents]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	return false
