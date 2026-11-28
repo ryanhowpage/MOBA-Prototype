@@ -68,6 +68,7 @@ func _ready() -> void:
 	_feed = KillFeed.new()
 	add_child(_feed)
 	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, 130, -16, 300)
+	_connect_team_systems()
 
 	_respawn = _label(Vector2.ZERO, 40)
 	_respawn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -142,6 +143,16 @@ func _process(_delta: float) -> void:
 	elif champ.is_channeling():
 		_recall.max_value = maxf(champ.channel_time, 0.01)
 		_recall.value = champ.channel_time - champ.channel_left
+
+
+## 5v5: announce Salvage drone events in the feed.
+func _connect_team_systems() -> void:
+	var ts = Game.team_systems
+	if ts == null:
+		return
+	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
+	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % ["Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
+	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
 
 
 ## Short message in the feed (top right), e.g. why G did nothing.

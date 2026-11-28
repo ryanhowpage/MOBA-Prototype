@@ -152,3 +152,75 @@ func _run() -> void:
 	ruin.flips = 2
 	# A recaptured tower never re-gates: the inner tower behind stays hittable.
 	_check(top.structures[Game.TEAM_BLUE][1].targetable, "blue's inner tower stays open even with a tower back at the outer ruin")
+
+	print("\n== Salvage drones")
+	var ts = Game.team_systems
+	_check(ts.drone_timer > 300.0, "first pack is scheduled for 6:00 (%.0f s left)" % ts.drone_timer)
+	ts.drone_timer = 0.05
+	await _wait(0.2)
+	var pit: Vector3 = Game.map_info["pits"]["salvage"]
+	_check(ts.drones_alive() == rules.drone_count and ts.drone_packs_spawned == 1, "%d drones spawn" % ts.drones_alive())
+	_check(ts.drones.all(func(d): return Game.flat_dist(d.global_position, pit) < 4.0), "they sit in the Salvage pit")
+	_teleport(me, pit + Vector3(3.5, 0, 0))
+	await _frames()
+	me.order_attack(ts.drones[0])
+	await _wait(1.5)
+	var shooting := 0
+	for d in ts.drones:
+		if is_instance_valid(d) and d.attack_target == me:
+			shooting += 1
+	_check(shooting == rules.drone_count, "the whole pack fights back (%d shooting)" % shooting)
+	me.stop()
+	var gold_me := me.gold
+	for i in rules.drone_count - 1:
+		ts.drones[i].take_damage(99999.0, me)
+	await _frames()
+	_check(ts.drones_alive() == 1 and ts.drop == null and me.gold == gold_me, "earlier drones drop nothing")
+	_check(ts.drones[rules.drone_count - 1].is_last, "the final drone is marked")
+	ts.drones[rules.drone_count - 1].take_damage(99999.0, me)
+	await _frames()
+	_check(ts.drop != null, "the last drone drops salvage")
+	# Red steals it.
+	var reds := []
+	for u in Game.units:
+		if u.is_champion and u.team == Game.TEAM_RED:
+			reds.append(u)
+	var before := reds.map(func(c): return c.gold)
+	var pool_before := pool.available(Game.TEAM_RED)
+	_teleport(me, me.spawn_point)
+	_teleport(red_champ, ts.drop.global_position + Vector3(1, 0, 0))
+	await _frames()
+	_check(ts.interact(red_champ) == "" and red_champ.is_channeling(), "red starts picking it up")
+	await _wait(rules.drop_channel + 0.3)
+	var each_ok := true
+	for i in reds.size():
+		if reds[i].gold - before[i] != rules.drop_gold_each:
+			each_ok = false
+	_check(each_ok, "every red champion gets %d gold" % rules.drop_gold_each)
+	_check(pool.available(Game.TEAM_RED) - pool_before == rules.drop_gold_pool, "red's pool gets %d" % rules.drop_gold_pool)
+	_check(ts.packs_taken[Game.TEAM_RED] == 1 and ts.drop == null, "red has taken 1 pack")
+	_check(absf(ts.drone_timer - rules.drones_respawn) < 1.0, "next pack in 5 minutes")
+	# Third pack for blue unlocks pool items now; red gets them 2:30 later.
+	ts.packs_taken[Game.TEAM_BLUE] = rules.packs_to_unlock - 1
+	ts.drone_timer = 0.05
+	await _wait(0.2)
+	_check(ts.drone_packs_spawned == 2, "second pack spawns")
+	for d in ts.drones.duplicate():
+		d.take_damage(99999.0, me)
+	await _frames()
+	_teleport(me, ts.drop.global_position + Vector3(1, 0, 0))
+	await _frames()
+	ts.interact(me)
+	await _wait(rules.drop_channel + 0.3)
+	await _frames(2)
+	_check(pool.items_unlocked[Game.TEAM_BLUE], "blue's third pack unlocks pool items for blue")
+	_check(not pool.items_unlocked[Game.TEAM_RED] and absf(ts.pool_unlock_in(Game.TEAM_RED) - rules.unlock_delay) < 2.0, "red unlocks %.0f s later" % ts.pool_unlock_in(Game.TEAM_RED))
+	# A drop nobody takes fades and the timer restarts.
+	ts.drone_timer = 0.05
+	await _wait(0.2)
+	for d in ts.drones.duplicate():
+		d.take_damage(99999.0, me)
+	await _frames()
+	ts.drop.time_left = 0.05
+	await _wait(0.2)
+	_check(ts.drop == null and absf(ts.drone_timer - rules.drones_respawn) < 1.0, "unclaimed salvage fades and the next pack is scheduled")
