@@ -1,9 +1,15 @@
 extends Node3D
-## Phase 1 match setup: builds the lane, spawns both champions, the camera,
-## the HUD and the player's controls, and sends a minion wave every 30 seconds.
+## Match setup: builds the lane, spawns both teams (who plays is set in
+## data/match_setup.tres), the camera, the HUD and the player's controls, and
+## sends a minion wave every 30 seconds. The first blue champion is the player;
+## every other champion gets a BotAI.
 
-const PLAYER_CHAMPION = preload("res://data/dart.tres")
-const BOT_CHAMPION = preload("res://data/ember.tres")
+const SETUP: MatchSetup = preload("res://data/match_setup.tres")
+## Hold positions (offset across the lane) for bots on the same team, so a
+## shared lane doesn't stack them on one spot.
+const BOT_HOLD_Z := [1.5, -1.5, 3.0, -3.0, 0.0]
+## Spacing across the lane between teammates at the fountain.
+const SPAWN_SPACING := 2.0
 
 const FIRST_WAVE_DELAY := 5.0
 const WAVE_INTERVAL := 30.0
@@ -21,15 +27,19 @@ func _ready() -> void:
 	_build_environment()
 	map_info = LaneMap.build(self)
 
-	var player := _spawn_champion(PLAYER_CHAMPION, Game.TEAM_BLUE)
+	var blue := _spawn_team(Game.TEAM_BLUE)
+	var red := _spawn_team(Game.TEAM_RED)
+
+	var player: Champion = blue[0]
 	player.is_player = true
 	Game.player = player
 
-	var bot := _spawn_champion(BOT_CHAMPION, Game.TEAM_RED)
-	var ai := BotAI.new()
-	ai.champ = bot
-	ai.enemy = player
-	add_child(ai)
+	for team_list in [blue.slice(1), red]:
+		for i in team_list.size():
+			var ai := BotAI.new()
+			ai.champ = team_list[i]
+			ai.hold_z = BOT_HOLD_Z[i % BOT_HOLD_Z.size()]
+			add_child(ai)
 
 	var cam := CameraRig.new()
 	cam.follow = player
@@ -43,7 +53,7 @@ func _ready() -> void:
 
 	var hud := Hud.new()
 	hud.champ = player
-	hud.enemy = bot
+	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 
 
@@ -56,10 +66,20 @@ func _physics_process(delta: float) -> void:
 		_spawn_wave()
 
 
-func _spawn_champion(d: ChampionData, team: int) -> Champion:
+## Spawns every champion on `team`'s roster, spread across the fountain.
+func _spawn_team(team: int) -> Array:
+	var out := []
+	var list := SETUP.roster(team)
+	for i in list.size():
+		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
+		out.append(_spawn_champion(list[i], team, Vector3(0, 0, z)))
+	return out
+
+
+func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Champion:
 	var c := Champion.new()
 	c.apply_data(d, team)
-	var spawn: Vector3 = map_info[team]["fountain"]
+	var spawn: Vector3 = map_info[team]["fountain"] + offset
 	c.spawn_point = spawn
 	add_child(c)
 	c.global_position = spawn

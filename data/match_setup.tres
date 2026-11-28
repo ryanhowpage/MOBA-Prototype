@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MatchSetup" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/match_setup.gd" id="1_setup"]
+[ext_resource type="Resource" path="res://data/dart.tres" id="2_dart"]
+[ext_resource type="Resource" path="res://data/ember.tres" id="3_ember"]
+
+[resource]
+script = ExtResource("1_setup")
+team_size = 2
+blue_team = [ExtResource("2_dart"), ExtResource("3_ember"), ExtResource("2_dart")]
+red_team = [ExtResource("3_ember"), ExtResource("2_dart"), ExtResource("3_ember")]
