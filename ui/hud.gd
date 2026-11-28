@@ -10,6 +10,9 @@ var champ = null
 ## The opponent, set by main.gd. The scoreboard lists every champion, so the
 ## HUD itself no longer needs it.
 var enemy = null
+## Set by net/client_world.gd in an online match: the server restarts the
+## match itself, so the R and F1 hints change.
+var online := false
 
 var _top: TopBar
 var _panel: ChampionPanel
@@ -89,7 +92,7 @@ func _ready() -> void:
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -560, 12, -16, 140)
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E R: abilities at cursor   Ctrl + key: learn a rank   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)   Tab (hold): scoreboard\nF1: champion select (restarts the match)"
+	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E R: abilities at cursor   Ctrl + key: learn a rank   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)   Tab (hold): scoreboard\n" + ("Esc: leave the match" if online else "F1: champion select (restarts the match)   Esc: main menu")
 
 	# Added last so it draws over everything else.
 	_shop = ShopPanel.new()
@@ -180,5 +183,6 @@ func _on_match_ended(winner_team: int) -> void:
 	# Move the banner up so the scoreboard fits under it.
 	_anchor(_banner, 0.5, 0.5, 0.5, 0.5, -400, -340, 400, -110)
 	var won: bool = champ != null and winner_team == champ.team
-	_banner.text = ("Victory" if won else "Defeat") + "\nR: play again   F1: other champion"
+	var hint := "Next match starts in a few seconds   Esc: leave" if online else "R: play again   F1: other champion   Esc: main menu"
+	_banner.text = ("Victory" if won else "Defeat") + "\n" + hint
 	_banner.modulate = Color(0.6, 0.85, 1.0) if won else Color(1.0, 0.55, 0.5)
