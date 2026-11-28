@@ -8,13 +8,14 @@ extends Node
 ## S: stop   Q/W/E: cast at the cursor   B: recall   C: show attack range
 ## 4: place a ward at the cursor (uses a charge of your ward-slot item)
 ## Only enemies your team can see (fog of war) can be clicked.
-## P (temporary, at your fountain): buy the next suggested item;
-##   Shift+P sells your last item, Ctrl+P undoes the last buy or sell.
+## (P, the shop window, is handled by the HUD.)
 
 const PICK_SLACK := 0.7
 
 var champ = null
 var cam: CameraRig = null
+## Set by main.gd; asked whether the mouse is over a HUD panel.
+var hud: Hud = null
 var _awaiting_attack_move := false
 var _show_range := false
 
@@ -52,8 +53,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.start_recall()
 	elif event.is_action_pressed("toggle_last_hit_helper"):
 		Game.last_hit_helper = not Game.last_hit_helper
-	elif event.is_action_pressed("test_buy"):
-		_test_shop()
 	elif event.is_action_pressed("toggle_range"):
 		_show_range = not _show_range
 		champ.set_range_ring_visible(_show_range)
@@ -64,24 +63,11 @@ func _process(_delta: float) -> void:
 		return
 	# Holding right mouse on open ground keeps steering toward the cursor.
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and champ.attack_target == null:
+		if hud != null and hud.mouse_over_ui():
+			return
 		var p := cam.mouse_ground_point()
 		if _enemy_at(p) == null:
 			champ.order_move(p)
-
-
-## Temporary shop test hook until the ui agent's shop panel exists.
-func _test_shop() -> void:
-	if Input.is_key_pressed(KEY_CTRL):
-		champ.order_undo()
-	elif Input.is_key_pressed(KEY_SHIFT):
-		for i in range(Inventory.ITEM_SLOTS - 1, -1, -1):
-			if champ.inventory.get_slot(i) != null:
-				champ.order_sell(i)
-				return
-	else:
-		var item := Shop.next_purchase(champ)
-		if item != null:
-			champ.order_buy(item.id)
 
 
 func _right_click() -> void:

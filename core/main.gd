@@ -60,6 +60,7 @@ func _ready() -> void:
 	hud.champ = player
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
+	controller.hud = hud
 
 
 func _physics_process(delta: float) -> void:

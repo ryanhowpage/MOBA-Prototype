@@ -31,11 +31,11 @@ The first import takes a few seconds while Godot indexes the scripts.
 | Y | Lock / unlock camera (unlocked: pan at screen edges) |
 | Mouse wheel | Zoom |
 | R | Play again after the match ends |
-| P | *Temporary, at your fountain:* buy the next item on your suggested build |
-| Shift + P | *Temporary, at your fountain:* sell your last item (70% back) |
-| Ctrl + P | *Temporary, at your fountain:* undo your last buy or sell (full refund) |
+| P | Open / close the shop (Esc also closes it) |
 
-The P keys are a stand-in until the shop panel exists. Your items show on the HUD under your gold.
+**Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. "Suggested next" points at the next item on your class's suggested build; it's only a suggestion.
+
+**Item bar** (bottom centre): your six item slots plus the ward slot. Hover a slot for its stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Pathfinder's Pouch shows its quest progress as a gold strip.
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy ability cooldowns appear under their health bar once you've seen the ability used.
@@ -67,7 +67,7 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 
 ## Items
 
-Six item slots plus one ward slot. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot and the P key follow.
+Six item slots plus one ward slot. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at.
 
 | Item | Tier | Cost | Built from | Stats | What it's for |
 | --- | --- | --- | --- | --- | --- |

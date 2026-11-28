@@ -151,8 +151,7 @@ func _setup_input() -> void:
 	_add_key("toggle_range", KEY_C)
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
-	# Temporary shop test key until the shop panel exists (see PlayerController).
-	_add_key("test_buy", KEY_P)
+	_add_key("toggle_shop", KEY_P)
 	_add_key("place_ward", KEY_4)
 
 
