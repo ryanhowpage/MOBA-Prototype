@@ -32,6 +32,9 @@ var is_structure := false
 var is_ward := false
 var is_monster := false
 var gold_value := 0
+## Online client only: this unit mirrors one on the server (net/client_world.gd
+## sets its state from snapshots), so it never runs the simulation itself.
+var puppet := false
 
 # Vision. Units with sight_radius > 0 reveal enemies around them for their
 # team (see core/vision.gd). Stealthed units are only revealed within
@@ -107,9 +110,9 @@ func _exit_tree() -> void:
 ## The simulation runs every rendered frame (not on the fixed physics tick)
 ## so movement looks smooth on any monitor refresh rate.
 func _process(delta: float) -> void:
-	if is_structure:
+	if is_structure and not puppet:
 		targetable = prerequisites_cleared()
-	if not Game.game_over:
+	if not Game.game_over and not puppet:
 		_simulate(delta)
 	_update_bar()
 	_apply_fog()

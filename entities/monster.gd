@@ -10,12 +10,16 @@ var leash_radius := 9.0
 ## The camp it belongs to (entities/jungle_camp.gd); camp-mates aggro together.
 var camp = null
 var _resetting := false
+var _model_id := "minor_a"
+var _lead := false
 
 
 func configure(d: CampData, lead: bool) -> void:
 	team = Game.TEAM_NEUTRAL
 	is_monster = true
 	unit_name = d.display_name
+	_model_id = d.model_id
+	_lead = lead
 	var mult := d.lead_scale if lead else 1.0
 	max_hp = d.max_hp * mult
 	hp = max_hp
@@ -35,25 +39,22 @@ func configure(d: CampData, lead: bool) -> void:
 
 
 func _build_visual() -> void:
-	var mi := MeshInstance3D.new()
-	var body := SphereMesh.new()
-	body.radius = radius
-	body.height = radius * 1.4
-	mi.mesh = body
-	mi.position.y = radius * 0.7
-	var mat := DarkRelay.hull_mat(team_color.darkened(0.7))
-	DarkRelay.add_rim(mat, team_color, 0.05, 2.2)
-	mi.material_override = mat
-	add_child(mi)
-	for side in [-1.0, 1.0]:
-		var eye := MeshInstance3D.new()
-		var sph := SphereMesh.new()
-		sph.radius = radius * 0.16
-		sph.height = radius * 0.32
-		eye.mesh = sph
-		eye.position = Vector3(side * radius * 0.35, radius * 0.95, radius * 0.75)
-		eye.material_override = DarkRelay.glow_mat(team_color, 3.0)
-		add_child(eye)
+	# Model per camp (see visuals/npc_models.gd); a camp can override its data's.
+	var id := _model_id
+	if camp != null and camp.model_id != "":
+		id = camp.model_id
+	var model := NpcModels.jungle(id, _lead and id != "major")
+	model.scale = Vector3.ONE * radius
+	add_child(model)
+
+
+## Visual only: the death burst for this camp's creature (visuals/npc_fx.gd).
+func _on_death(killer) -> void:
+	var id := _model_id
+	if camp != null and camp.model_id != "":
+		id = camp.model_id
+	NpcFx.death(get_parent(), global_position, id, DarkRelay.NEBULA, radius)
+	super(killer)
 
 
 func _think(delta: float) -> void:
@@ -83,6 +84,7 @@ func _think(delta: float) -> void:
 
 
 func _on_damaged(_amount: float, source) -> void:
+	NpcFx.hit(get_parent(), global_position, DarkRelay.NEBULA, radius)
 	if source == null or not is_instance_valid(source) or source.team == team:
 		return
 	if _resetting:

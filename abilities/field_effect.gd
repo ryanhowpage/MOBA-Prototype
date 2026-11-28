@@ -15,6 +15,8 @@ var _time := 0.0
 var _next_tick := 0.0
 var _stunned := {}
 var _mat: StandardMaterial3D
+## Online clients draw the zone; the server deals its damage.
+var visual_only := false
 
 
 func setup(c, damage_per_second: float, ab: AbilityData) -> void:
@@ -52,6 +54,8 @@ func _process(delta: float) -> void:
 
 
 func _tick() -> void:
+	if visual_only:
+		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward or not e.alive:

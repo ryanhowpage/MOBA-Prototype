@@ -83,12 +83,12 @@ max_hp_ratio = 0.03
 
 [resource]
 script = ExtResource("1_champ")
-display_name = "Ironvow"
+display_name = "Cordon"
 champion_class = "Warden"
 color_tint = Color(0.6, 0.75, 0.7, 1)
 title = "Station security officer"
 faction = "Halcyon"
-lore = "Swore to protect Halcyon's colonists before the station was stranded, and has not let a single one go undefended since."
+lore = "Swore to protect Halcyon's colonists before the station was stranded. When Cordon seals off a corridor, nothing gets through."
 description = "Protective melee warden. Tether Line slows a target for your team, Hard-Light Barrier shields you and an ally, and Stand Firm stuns anyone who stays close."
 max_hp = 620.0
 hp_per_level = 100.0

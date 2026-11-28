@@ -8,6 +8,8 @@ var target = null
 var damage := 0.0
 var speed := 20.0
 var color := Color.WHITE
+## Online clients draw the shot but the server deals the damage.
+var visual_only := false
 
 
 func setup(s, t, dmg: float, spd: float, c: Color) -> void:
@@ -42,6 +44,9 @@ func _process(delta: float) -> void:
 	var d := to.length()
 	var step := speed * delta
 	if d <= step + 0.1:
+		if visual_only:
+			queue_free()
+			return
 		var src = source if (source != null and is_instance_valid(source)) else null
 		var dealt: float = target.take_damage(damage, src)
 		if src != null:

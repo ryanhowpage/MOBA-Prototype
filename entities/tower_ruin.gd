@@ -18,43 +18,16 @@ var tower: Tower = null
 ## What the current tower cost (for its kill gold).
 var paid := 0
 var _label: Label3D
-var _rim_mat: StandardMaterial3D
+var _ruin_model: Node3D
+var _base_model: Node3D
+var _base_team := -1
 
 
 func _ready() -> void:
-	var stump_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	for i in 3:
-		var shard := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		var h := 0.6 + 0.35 * i
-		box.size = Vector3(0.5, h, 0.5)
-		shard.mesh = box
-		var a := TAU * i / 3.0
-		shard.position = Vector3(cos(a) * 0.55, h * 0.5, sin(a) * 0.55)
-		shard.rotation = Vector3(0.15 * (i - 1), a, 0.2)
-		shard.material_override = stump_mat
-		add_child(shard)
-	var pad := MeshInstance3D.new()
-	var hex := CylinderMesh.new()
-	hex.radial_segments = 6
-	hex.top_radius = 1.5
-	hex.bottom_radius = 1.3
-	hex.height = 0.2
-	pad.mesh = hex
-	pad.position.y = 0.1
-	var pad_mat := DarkRelay.hull_mat(DarkRelay.HULL)
-	pad.material_override = pad_mat
-	add_child(pad)
-	var rim := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 1.45
-	ring.outer_radius = 1.6
-	rim.mesh = ring
-	rim.scale.y = 0.3
-	rim.position.y = 0.22
-	_rim_mat = DarkRelay.glow_mat(Color(0.6, 0.6, 0.7), 1.2)
-	rim.material_override = _rim_mat
-	add_child(rim)
+	# Broken stump while empty; a rebuilt base under a recaptured tower
+	# (models in visuals/npc_models.gd).
+	_ruin_model = NpcModels.tower_ruin("destroyed")
+	add_child(_ruin_model)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.font_size = 40
@@ -157,9 +130,15 @@ func _refresh() -> void:
 	if _label == null:
 		return
 	var standing := has_tower()
-	for c in get_children():
-		if c != _label:
-			c.visible = not standing
+	_ruin_model.visible = not standing
+	if standing and _base_team != holder:
+		if _base_model != null:
+			_base_model.queue_free()
+		_base_model = NpcModels.tower_ruin("recaptured", Game.team_color(holder))
+		add_child(_base_model)
+		_base_team = holder
+	if _base_model != null:
+		_base_model.visible = standing
 	_label.visible = not standing
 	_label.text = "RUIN  %d g  [G]" % next_cost()
 	_label.modulate = Color(0.85, 0.85, 0.9, 0.85)

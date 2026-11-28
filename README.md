@@ -8,17 +8,65 @@ both can win.
 
 ## Run it
 
-1. Install **Godot 4.3 or newer** (the standard build, not .NET): https://godotengine.org/download
+1. Install **Godot 4.7 or newer** (the standard build, not .NET): https://godotengine.org/download
 2. Open Godot, click **Import**, and select `project.godot` in this folder.
 3. Press **F5** (or the Play button, top right).
 
 The first import takes a few seconds while Godot indexes the scripts.
 
-**Champion select:** the game opens on a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1, 2v2 or 3v3, and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
+**Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)) and **Quit**. Esc in a match asks, then goes back to the menu.
+
+**Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1, 2v2 or 3v3, and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
+
+## Online play
+
+Matches can also run on a dedicated server that friends join. The server runs
+the whole simulation; each game only draws what the server says its team can
+see, and sends orders. Empty slots are bots, and a bot takes over from anyone
+who leaves. After a match ends the server starts the next one 10 seconds later
+and everyone keeps their pick.
+
+- **Join:** Multiplayer, type the server's address (LAN IP or Tailscale
+  address) and port (default 7777), press Join, pick a champion. You join the
+  team with fewer players, in a bot's slot. If you pick a different champion
+  from that bot's, you start at the fountain with the slot's level (and a skill
+  point per level to spend), score, and its gold plus the price of its items.
+- **Host game:** Multiplayer > Host game starts a server in the background on
+  that port with the team size beside the button, and joins it. Friends join
+  your address. Leaving the match or closing the game stops the server.
+  Windows asks to allow the game through the firewall the first time.
+- **Dedicated server:** from the project folder
+  `godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2`,
+  or from an exported game `MOBA.console.exe --headless -- --server --port=7777`.
+  Options: `--port`, `--team-size`, `--max-players`, `--tick-rate`. UDP port
+  forwarding or Tailscale is needed for friends outside your network.
+
+**Windows executable:** `export_presets.cfg` has Windows and Linux presets.
+Install the export templates once (Editor > Manage Export Templates), then
+Project > Export > Windows Desktop, or from a terminal:
+`godot --headless --path . --export-release "Windows Desktop" build/windows/MOBA.exe`.
+That writes a single `MOBA.exe` (game) and `MOBA.console.exe` (same game with a
+console window, handy for running a server). `build/` is not committed.
+
+**Network smoke tests (optional):** start a server, then run as many clients
+as you like:
+
+```
+godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2 &
+godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
+godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
+```
+
+`server_smoke` checks the protocol and fog of war (add `--address=` to test a
+server on another computer). `client_smoke` opens the real client scene and
+buys, levels, casts and walks through the same calls the mouse and shop use.
+`tests/menu_smoke.tscn` presses Host game in the real menu and joins;
+`tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the end of
+a match and the next one.
 
 ## Controls
 
@@ -65,16 +113,16 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 | Champion | Ultimate (R) | Passive |
 | --- | --- | --- |
 | Dart | Long Haul: very long skillshot that goes through every enemy in the line and slows | Courier's Rhythm: every 4th auto-attack deals bonus damage |
-| Ember | Core Meltdown: big delayed circle that stuns | Residual Heat: hitting an enemy champion with an ability deals bonus damage (3 s cooldown) |
-| Gravel | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
-| Ironvow | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy champion with an ability shields you and nearby allies (8 s cooldown) |
+| Flashpoint | Core Meltdown: big delayed circle that stuns | Residual Heat: hitting an enemy champion with an ability deals bonus damage (3 s cooldown) |
+| Regolith | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
+| Cordon | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy champion with an ability shields you and nearby allies (8 s cooldown) |
 | Lumen | Mass Reboot: heal yourself and every ally within 12 m over 3 s | Triage Protocol: every ability you cast heals you and allies within 6 m |
 
 The other 18 champions get their ultimates and passives next, in the same format.
 
 ## What's in the match
 
-Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot against an Ember bot and a Gravel bot. The default rosters go up to 5v5. Pick your champion and team size on the champion select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
+Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your champion and team size on the champion select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
 | Champion | Class | Home | Q | W | E |
 | --- | --- | --- | --- | --- | --- |
@@ -86,11 +134,11 @@ Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot agai
 | Coil | Fighter (melee) | Drifter | Magnet Grab: hook that pulls and slows the first enemy hit | Repel: knock nearby enemies away | Charged Fist: empowered next attack |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
 | Dart | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack, resets your attack timer |
-| Ember | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
+| Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
-| Gravel | Engage (melee) | Kestrel | Ram Boost: dash in, stun everyone where you land | Seismic Charge: slow everyone around you | Ore Plating: shield yourself |
+| Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, stun everyone where you land | Seismic Charge: slow everyone around you | Ore Plating: shield yourself |
 | Ion | Mage | Drifter | Arc Pulse: skillshot that stuns | Ion Storm: lingering zone that slows | Phase Hop: instant teleport |
-| Ironvow | Warden (melee) | Halcyon | Tether Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
+| Cordon | Warden (melee) | Halcyon | Tether Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
 | Keel | Warden (melee) | Halcyon | Escort Burn: speed up an ally and yourself | Brace: shield an ally and yourself | Anchor Drop: delayed circle that stuns |
 | Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Afterburn: speed boost | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
@@ -163,7 +211,7 @@ Stat notes: ability power adds to abilities, heals and shields through each abil
 Everything balance-related lives in data, not code:
 
 - `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
-- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor.
+- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor. Three files keep their pre-Dark Relay names: `ember.tres` is Flashpoint, `gravel.tres` is Regolith and `ironvow.tres` is Cordon.
 - `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.
@@ -183,14 +231,13 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `data/` | Champion and match setup resource files; `data/items/` holds item and shop resource files |
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
-| `ui/` | HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window |
-
-`net/` comes in Phase 3, when the game moves to a dedicated server.
+| `ui/` | Main menu, HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
+| `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked champion (`net_champion.gd`) |
 
 ## Phase 2: what to try and tell me
 
 - Does 2v2 feel like a shared lane, or like two 1v1s? Try `team_size = 3` too.
-- Do Gravel's Ram Boost stun and Ironvow's Stand Firm read clearly before they hit?
+- Do Regolith's Ram Boost stun and Cordon's Stand Firm read clearly before they hit?
 - Is Lumen's healing and shielding noticeable on you? Too strong?
 - Leveling: does reaching level 6 (your ultimate) take about the right time? Is putting points in with Ctrl + key comfortable? Are ultimates strong enough to feel like a turning point, but not so strong one decides the match?
 - Does the fog make the lane feel tense? Is it too dark or too light?

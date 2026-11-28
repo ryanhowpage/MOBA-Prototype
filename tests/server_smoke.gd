@@ -1,0 +1,100 @@
+extends Node
+## Smoke test for the dedicated server. Start a server first, then run:
+##   godot --headless --path . res://net/server.tscn -- --port=7777 &
+##   godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
+## Add --address=<server address> to test a server on another computer
+## (for example its Tailscale address), to check friends can reach it.
+## It joins as a client, picks a champion (--champion=res://data/x.tres,
+## default Ember) and checks: it is given that champion, it sees its own
+## team and the structures but not enemy champions across the map (fog of war),
+## its private state arrives, and a move order moves its champion.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+var _failures := 0
+var _net: DedicatedServer
+var _known := {}      ## net id -> spawn description
+var _rows := {}       ## net id -> latest snapshot row
+var _me := {}
+var _snapshots := 0
+var _champion := "res://data/ember.tres"
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	var port := DedicatedServer.DEFAULT_PORT
+	var address := "127.0.0.1"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--champion="):
+			_champion = a.get_slice("=", 1)
+		if a.begins_with("--port="):
+			port = a.get_slice("=", 1).to_int()
+		elif a.begins_with("--address="):
+			address = a.get_slice("=", 1)
+	_net = DedicatedServer.instance(get_tree())
+	_net.units_spawned.connect(func(s): for d in s: _known[d.id] = d)
+	_net.units_gone.connect(func(ids): for id in ids: _known.erase(id))
+	_net.snapshot_received.connect(_on_snapshot)
+	_net.lobby_received.connect(func(_info): _net.send_pick(_champion))
+	_net.rejected.connect(func(reason): print("FAIL  server rejected us: " + reason))
+	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
+	_run()
+
+
+func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
+	# Private state comes in its own messages, with no rows.
+	if not me.is_empty():
+		_me = me
+		return
+	_snapshots += 1
+	for r in rows:
+		_rows[r[0]] = r
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _run() -> void:
+	var t := 0.0
+	while _net.my_champ_id == 0 and t < 5.0:
+		await _wait(0.1)
+		t += 0.1
+	_check(_net.my_champ_id != 0, "server gives us a champion")
+	await _wait(1.0)
+	_check(_snapshots > 10, "snapshots arrive (%d in about a second)" % _snapshots)
+	_check(_known.has(_net.my_champ_id), "our champion was spawned on the client")
+	var mine: Dictionary = _known.get(_net.my_champ_id, {})
+	_check(mine.get("data", "") == _champion, "we play the champion we picked (%s)" % mine.get("data", "?"))
+	var enemy_champs := 0
+	var structures := 0
+	for id in _known:
+		var d: Dictionary = _known[id]
+		if d.team != _net.my_team and d.kind == "champion":
+			enemy_champs += 1
+		if d.kind == "tower" or d.kind == "core":
+			structures += 1
+	_check(enemy_champs == 0, "enemy champions at their fountain are hidden by fog")
+	_check(structures >= 4, "towers and cores are always visible (%d)" % structures)
+	_check(_me.has("gold") and _me.has("cooldowns"), "private state arrives (gold %s)" % _me.get("gold"))
+	_check(_me.get("items", []).has("scout_ward"), "the free Scout Ward is in our ward slot")
+
+	var row: Array = _rows.get(_net.my_champ_id, [])
+	var start := Vector2(row[1], row[2]) if row.size() > 2 else Vector2.ZERO
+	var dest := Vector3(0.0, 0.0, start.y)
+	_net.send_move(dest)
+	await _wait(2.0)
+	row = _rows.get(_net.my_champ_id, [])
+	var now := Vector2(row[1], row[2]) if row.size() > 2 else start
+	_check(now.distance_to(start) > 3.0, "a move order moves our champion (%.1f units)" % now.distance_to(start))
+
+	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
+	get_tree().quit(1 if _failures > 0 else 0)
