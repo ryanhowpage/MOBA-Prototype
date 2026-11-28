@@ -32,10 +32,13 @@ The first import takes a few seconds while Godot indexes the scripts.
 | Mouse wheel | Zoom |
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
+| Tab (hold) | Scoreboard |
 
 **Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. "Suggested next" points at the next item on your class's suggested build; it's only a suggestion.
 
-**Item bar** (bottom centre): your six item slots plus the ward slot. Hover a slot for its stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Pathfinder's Pouch shows its quest progress as a gold strip.
+**Item bar** (bottom centre): your six item slots plus the ward slot. Hover a slot for its stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Pathfinder's Pouch shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
+
+**HUD:** the bottom panel shows your level (the purple ring is XP), Q/W/E with cooldowns (blue means not enough mana, gold means Loaded Round is primed; hover for numbers), health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy ability cooldowns appear under their health bar once you've seen the ability used.
@@ -128,7 +131,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `data/` | Champion and match setup resource files; `data/items/` holds item and shop resource files |
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
-| `ui/` | HUD |
+| `ui/` | HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window |
 
 `net/` comes in Phase 3, when the game moves to a dedicated server.
 
