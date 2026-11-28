@@ -61,6 +61,12 @@ func _play(group: Array) -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 	for f in 5:
 		await get_tree().process_frame
+	# Abilities start unlearned (one skill point per level), so start everyone
+	# at level 4 to give the bots one rank in each basic ability to play with.
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion:
+			while u.level < 4:
+				u.gain_xp(u.xp_to_next())
 	Engine.time_scale = SPEED
 	await get_tree().create_timer(GAME_SECONDS / SPEED, true, false, true).timeout
 	Engine.time_scale = 1.0
