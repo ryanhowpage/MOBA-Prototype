@@ -24,7 +24,7 @@ effect_params = {
 "max_active": 3,
 "place_range": 7.0,
 "recharge_time": 60.0,
-"reveal_radius": 4.0,
+"reveal_radius": 5.0,
 "sight_radius": 10.0,
 "start_charges": 2
 }

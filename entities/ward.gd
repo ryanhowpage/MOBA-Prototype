@@ -21,7 +21,7 @@ func configure(t: int, placer, item: ItemData) -> void:
 	life = max_life
 	sight_radius = item.param("sight_radius", 9.0)
 	stealthed = true
-	reveal_radius = item.param("reveal_radius", 4.0)
+	reveal_radius = item.param("reveal_radius", 5.0)
 	max_hp = item.param("hits_to_kill", 3.0)
 	hp = max_hp
 	gold_value = int(item.param("kill_gold", 15.0))
