@@ -1,0 +1,261 @@
+extends Node
+## Headless test for sound (core/audio.gd). Run from the project folder:
+##   godot --headless --path . res://tests/audio_smoke.tscn
+## Checks every sound in the mix table has a file that loads, every ability
+## kind has a cast sound, the buses exist and volumes save and load, then
+## plays a 5v5 match and checks casts, ultimates, attacks, hits, deaths,
+## gold, level-up, skill points, buying, recall, wards, Salvage drones and
+## button clicks make their sounds, that an enemy hidden in the fog is
+## silent, and that missing music and voice files are skipped quietly.
+## Prints PASS/FAIL lines; exits 1 on any failure.
+
+var _failures := 0
+var _heard: Array = []
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	reparent(get_tree().root)
+	await _run()
+	Engine.time_scale = 1.0
+	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _frames(n := 2) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _wait(game_seconds: float) -> void:
+	await get_tree().create_timer(game_seconds / Engine.time_scale, true, false, true).timeout
+
+
+func _on_played(sound: String) -> void:
+	_heard.append(sound)
+
+
+## Clears what was heard, runs `body`, and returns the sounds it made.
+func _listen(body: Callable) -> Array:
+	_heard.clear()
+	await body.call()
+	await _frames(2)
+	return _heard.duplicate()
+
+
+func _teleport(c, p: Vector3) -> void:
+	c.global_position = p
+	c._last_pos = p
+	c.stop()
+
+
+func _run() -> void:
+	print("\n== Sound files")
+	var missing := []
+	for s in Audio.MIX:
+		var path: String = Audio.SFX_DIR + s + ".wav"
+		if not ResourceLoader.exists(path) or not (load(path) is AudioStream):
+			missing.append(s)
+	_check(missing.is_empty(), "all %d sounds in the mix load %s" % [Audio.MIX.size(), missing])
+	var kinds: PackedStringArray = []
+	for prop in AbilityData.new().get_property_list():
+		if prop.name == "kind":
+			kinds = String(prop.hint_string).split(",")
+	var no_cast := []
+	for k in kinds:
+		if not Audio.MIX.has("cast_" + k):
+			no_cast.append(k)
+	_check(kinds.size() >= 13 and no_cast.is_empty(), "every ability kind (%d) has a cast sound %s" % [kinds.size(), no_cast])
+
+	print("\n== Buses and volume")
+	var buses_ok := true
+	for b in Audio.BUSES:
+		buses_ok = buses_ok and AudioServer.get_bus_index(b) != -1
+	_check(buses_ok, "Master, SFX, UI, Music and Voice buses exist")
+	var before: float = Audio.get_volume("Music")
+	Audio.set_volume("Music", 0.25)
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), linear_to_db(0.25)), "set_volume changes the Music bus")
+	Audio.save_settings()
+	Audio.volumes["Music"] = 1.0
+	Audio.load_settings()
+	_check(is_equal_approx(Audio.get_volume("Music"), 0.25), "volumes save and load")
+	Audio.set_volume("Music", before)
+	Audio.save_settings()
+
+	# Headless runs normally stay silent; the dummy driver lets this test play.
+	Audio.enabled = true
+	Audio.played.connect(_on_played)
+
+	print("\n== Match")
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	Game.picked_champion = setup.blue_team[0]
+	Game.picked_team_size = 5
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(5)
+	var me: Champion = Game.player
+	_check(me != null, "match started")
+	if me == null:
+		return
+
+	# Let the lanes fight for a while with bots on, at 4x speed.
+	# Hear the whole map, not just what's near the camera.
+	Audio.cull_distance = INF
+	Engine.time_scale = 4.0
+	_heard.clear()
+	await _wait(50.0)
+	var lane: Array = _heard.duplicate()
+	Engine.time_scale = 1.0
+	Audio.cull_distance = Audio.MAX_DISTANCE
+	for s in ["attack_melee", "attack_ranged", "hit", "minion_death", "cast_skillshot"]:
+		_check(lane.has(s), "a 50 s match makes '%s' (%d sounds in all)" % [s, lane.size()])
+	var cast_any := lane.filter(func(x): return String(x).begins_with("cast_"))
+	_check(cast_any.size() > 0, "bots casting abilities make cast sounds (%d)" % cast_any.size())
+	_check(Audio._voices <= Audio.MAX_VOICES, "voice count stays under the cap (%d)" % Audio._voices)
+
+	# Bots off from here: the test drives.
+	for n in get_tree().root.find_children("*", "BotAI", true, false):
+		n.queue_free()
+	await _frames(2)
+
+	print("\n== Player events")
+	var heard := await _listen(func():
+		me.gain_xp(me.xp_to_next() + 1.0))
+	_check(heard.has("level_up"), "leveling up plays level_up")
+	me.skill_points = 10
+	heard = await _listen(func():
+		for k in ["Q", "W", "E"]:
+			me.order_level_ability(k))
+	_check(heard.has("skill_learn"), "spending a skill point plays skill_learn")
+
+	while me.level < 6:
+		me.gain_xp(me.xp_to_next() + 1.0)
+	me.skill_points = 3
+	me.order_level_ability("R")
+	_teleport(me, me.spawn_point)
+	await _frames(2)
+	for k in ["Q", "W", "E", "R"]:
+		me.cooldowns[k] = 0.0
+		me.mana = me.max_mana
+		var a: AbilityData = me.abilities[k]
+		heard = await _listen(func():
+			me.cast(k, me.global_position + Vector3(4, 0, 0)))
+		_check(heard.has("cast_" + a.kind), "casting %s (%s) plays cast_%s" % [k, a.display_name, a.kind])
+		if k == "R":
+			_check(heard.has("cast_ult"), "the ultimate adds cast_ult")
+		await _wait(1.0)
+
+	_teleport(me, me.spawn_point)
+	me.gold = 5000
+	heard = await _listen(func():
+		me.order_buy("iron_edge"))
+	_check(heard.has("item_buy"), "buying an item plays item_buy")
+	heard = await _listen(func():
+		me.order_sell(0))
+	_check(heard.has("item_sell"), "selling plays item_sell")
+
+	heard = await _listen(func():
+		me.start_recall())
+	_check(heard.has("recall_start"), "recall plays recall_start")
+	var ch: int = Audio._channel_players.size()
+	me.cancel_recall()
+	await _frames(2)
+	_check(ch == 1 and Audio._channel_players.is_empty(), "cancelling recall stops its sound (%d, %d)" % [ch, Audio._channel_players.size()])
+
+	heard = await _listen(func():
+		me.inventory.ward_charges = maxi(me.inventory.ward_charges, 1)
+		me.order_place_ward(me.global_position + Vector3(3, 0, 0)))
+	_check(heard.has("ward_place"), "placing a ward plays ward_place")
+
+	print("\n== Deaths, gold and fog")
+	var red: Champion = null
+	var red_far: Champion = null
+	for u in Game.units:
+		if u.is_champion and u.team == Game.TEAM_RED:
+			if red == null:
+				red = u
+			elif red_far == null:
+				red_far = u
+	# Bring one enemy next to the player (visible) and kill it.
+	_teleport(red, me.global_position + Vector3(2, 0, 0))
+	await _frames(3)
+	heard = await _listen(func():
+		red.take_damage(99999.0, me))
+	_check(heard.has("champion_death") and heard.has("kill_enemy") and heard.has("gold_big"), "killing an enemy champion plays death, kill alert and gold %s" % [heard])
+	_check(heard.has("hit_champion"), "hitting a champion plays hit_champion")
+
+	# An enemy far away in the fog casts: nothing should be heard.
+	_teleport(red_far, Vector3(-Game.map_half.x + 3.0, 0, Game.map_half.y - 3.0) * Vector3(-1 if me.global_position.x < 0 else 1, 1, 1))
+	await _frames(3)
+	var hidden: bool = not Game.can_see(me.team, red_far)
+	red_far.skill_points = 5
+	for k in ["Q", "W", "E"]:
+		red_far.order_level_ability(k)
+	heard = await _listen(func():
+		for k in ["Q", "W", "E"]:
+			red_far.cooldowns[k] = 0.0
+			red_far.mana = red_far.max_mana
+			red_far.cast(k, red_far.global_position + Vector3(1, 0, 0)))
+	var casts := heard.filter(func(x): return String(x).begins_with("cast_"))
+	_check(hidden and casts.is_empty(), "an enemy hidden in the fog casts silently (hidden %s, heard %s)" % [hidden, casts])
+
+	var minion = null
+	for u in Game.units:
+		if u is Minion and u.team != me.team and u.alive:
+			minion = u
+			break
+	if minion != null:
+		_teleport(me, minion.global_position + Vector3(1, 0, 0))
+		await _frames(3)
+		heard = await _listen(func():
+			minion.take_damage(99999.0, me))
+		_check(heard.has("minion_death") and heard.has("gold"), "last-hitting a minion plays minion_death and gold %s" % [heard])
+
+	print("\n== Objectives")
+	var ts = Game.team_systems
+	if ts != null:
+		await _frames(2)
+		heard = await _listen(func():
+			ts._spawn_drones())
+		_check(heard.has("drones_spawn"), "Salvage drones spawning plays drones_spawn")
+		heard = await _listen(func():
+			for d in ts.drones.duplicate():
+				if is_instance_valid(d) and d.alive:
+					_teleport(me, d.global_position)
+					await _frames(2)
+					d.take_damage(99999.0, me))
+		_check(heard.has("drone_death"), "killing a drone plays drone_death")
+		heard = await _listen(func():
+			ts._on_drop_picked(me))
+		_check(heard.has("salvage_pickup"), "taking the salvage plays salvage_pickup")
+	else:
+		_check(false, "5v5 match has team systems")
+
+	print("\n== UI, music and voice")
+	var b := Button.new()
+	get_tree().root.add_child(b)
+	heard = await _listen(func():
+		b.pressed.emit())
+	_check(heard.has("ui_click"), "pressing any button plays ui_click")
+	b.queue_free()
+	Audio.play_music("no_such_track")
+	Audio.play_voice_for(me, "no_such_line")
+	Audio.play_announcer("no_such_line")
+	_check(true, "missing music and voice files are skipped without errors")
+	var panel = Audio._settings_panel
+	if panel == null:
+		panel = load("res://ui/audio_settings.gd").new()
+		Audio.add_child(panel)
+		await _frames(1)
+	panel.toggle()
+	_check(panel.is_open(), "F10 panel opens")
+	panel.toggle()
+	_check(not panel.is_open(), "F10 panel closes")

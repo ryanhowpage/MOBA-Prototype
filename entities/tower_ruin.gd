@@ -98,6 +98,7 @@ func _finish_recapture(champ) -> void:
 	holder = champ.team
 	paid = cost
 	flips += 1
+	Game.emit_fx("ruin_recapture", champ, global_position, {"team": champ.team})
 
 
 ## Called when the recaptured tower here is destroyed: pays the destroying

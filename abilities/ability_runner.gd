@@ -38,6 +38,7 @@ static func pull(caster, target, a: AbilityData) -> void:
 	var to := Vector3(caster.global_position.x - target.global_position.x, 0.0, caster.global_position.z - target.global_position.z)
 	var gap: float = to.length() - (caster.radius + target.radius + 0.3)
 	var dist := minf(a.pull_distance, gap)
+	Game.emit_fx("hooked", target, null, {"ability": a})
 	if dist <= 0.05:
 		return
 	target.knock_to(target.global_position + to.normalized() * dist, maxf(a.speed, 12.0))
@@ -49,6 +50,7 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 		return
 	if a.stun_duration > 0.0:
 		target.apply_stun(a.stun_duration)
+		Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
 		target.apply_slow(a.slow_pct, a.slow_duration)
 	if a.silence_duration > 0.0:

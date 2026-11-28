@@ -5,6 +5,12 @@ extends Node
 
 signal unit_died(unit, killer)
 signal match_ended(winner_team)
+## Something happened that players should see or hear (core/audio.gd listens).
+## `kind` names it ("cast", "attack", "hit", "level_up", "recall_start" ...),
+## `unit` is who it happened to or who did it (may be null), `pos` is where.
+## `info` carries details, e.g. {"ability": AbilityData} for "cast". The
+## simulation only reports; it never waits on presentation. See emit_fx().
+signal fx(kind: String, unit, pos: Vector3, info: Dictionary)
 
 const TEAM_BLUE := 0
 const TEAM_RED := 1
@@ -146,6 +152,17 @@ func award_gold(champ, amount: float, skim := true) -> void:
 	champ.gold_carry -= whole
 
 
+## Reports a presentation event (sound, later effects and replication).
+## Cheap when nothing listens.
+func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
+	var p: Vector3 = Vector3.ZERO
+	if pos != null:
+		p = pos
+	elif unit != null and is_instance_valid(unit):
+		p = unit.global_position
+	fx.emit(kind, unit, p, info)
+
+
 ## Colour for a team (blue, red, or neutral gold for monsters).
 func team_color(t: int) -> Color:
 	match t:
@@ -250,6 +267,7 @@ func _setup_input() -> void:
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)
 	_add_key("main_menu", KEY_ESCAPE)
+	_add_key("audio_settings", KEY_F10)
 
 
 func _add_key(action: String, key: Key, ctrl := false) -> void:

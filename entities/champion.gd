@@ -288,6 +288,7 @@ func _simulate(delta: float) -> void:
 			recall_left = -1.0
 			global_position = spawn_point
 			_last_pos = spawn_point
+			Game.emit_fx("recall_done", self)
 		return
 
 	if channel_left >= 0.0:
@@ -339,11 +340,15 @@ func stop() -> void:
 ## so the UI and the bot both go through here.
 func order_buy(item_id: String) -> bool:
 	var item := Shop.get_item(item_id)
-	return item != null and Shop.buy(self, item)
+	var ok := item != null and Shop.buy(self, item)
+	Game.emit_fx("item_buy" if ok else "order_failed", self)
+	return ok
 
 
 func order_sell(slot: int) -> bool:
-	return Shop.sell(self, slot)
+	var ok := Shop.sell(self, slot)
+	Game.emit_fx("item_sell" if ok else "order_failed", self)
+	return ok
 
 
 func order_undo() -> bool:
@@ -368,6 +373,7 @@ func order_place_ward(p: Vector3) -> bool:
 	w.configure(team, self, it)
 	Game.world.add_child(w)
 	w.global_position = dest
+	Game.emit_fx("ward_place", w)
 	placed_wards = placed_wards.filter(func(x): return is_instance_valid(x) and x.alive)
 	placed_wards.append(w)
 	while placed_wards.size() > int(it.param("max_active", 2.0)):
@@ -382,9 +388,12 @@ func start_recall() -> void:
 		return
 	stop()
 	recall_left = RECALL_TIME
+	Game.emit_fx("recall_start", self)
 
 
 func cancel_recall() -> void:
+	if recall_left >= 0.0 or channel_left >= 0.0:
+		Game.emit_fx("channel_cancel", self)
 	recall_left = -1.0
 	channel_left = -1.0
 	_channel_done = Callable()
@@ -399,6 +408,7 @@ func start_channel(seconds: float, label: String, on_done: Callable) -> bool:
 	channel_left = seconds
 	channel_time = seconds
 	channel_label = label
+	Game.emit_fx("channel_start", self, null, {"label": label})
 	_channel_done = on_done
 	return true
 
@@ -431,6 +441,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	mana -= a.mana_cost
 	cooldowns[key] = a.cooldown * 100.0 / (100.0 + ability_haste)
 	seen_abilities[key] = true
+	Game.emit_fx("cast", self, null, {"ability": a, "key": key})
 	AbilityRunner.execute(self, a, target_point)
 	_passive_event("ability_cast", null)
 	return true
@@ -473,6 +484,7 @@ func order_level_ability(key: String) -> bool:
 	skill_points -= 1
 	ranks[key] += 1
 	_refresh_ability(key)
+	Game.emit_fx("skill_learn", self, null, {"key": key})
 	return true
 
 
@@ -512,6 +524,7 @@ func order_pick_talent(index: int) -> bool:
 		return false
 	skill_points -= 1
 	talent_picks[t.level] = index
+	Game.emit_fx("skill_learn", self, null, {"talent": t.level})
 	var opt: TalentOption = t.options[index]
 	if opt.ability_key != "":
 		_refresh_ability(opt.ability_key)
@@ -678,6 +691,7 @@ func _level_up() -> void:
 	level += 1
 	skill_points += 1
 	recalculate_stats()
+	Game.emit_fx("level_up", self)
 
 
 # ------------------------------------------------------------------ stats
@@ -805,3 +819,4 @@ func _respawn() -> void:
 	global_position = spawn_point
 	_last_pos = spawn_point
 	visible = true
+	Game.emit_fx("respawn", self)

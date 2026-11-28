@@ -69,6 +69,7 @@ func _explode() -> void:
 	_mat.albedo_color = Color(1.0, 0.85, 0.4, 0.75)
 	if visual_only:
 		return
+	Game.emit_fx("area_land", caster, global_position, {"ability": ability})
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward:
 			continue

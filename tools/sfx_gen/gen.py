@@ -1,0 +1,532 @@
+"""Generate every Dark Relay sound effect into audio/sfx/<name>.wav.
+
+Run from anywhere:  python3 tools/sfx_gen/gen.py <repo root> [name ...]
+Needs numpy. All sounds are synthesized here from scratch (no samples), in
+the neon space style: clean sine and FM tones, filtered noise "plasma",
+short digital crunch, and a dark echo tail. Change a recipe below and run
+again to retune it; the game picks the new file up on the next import.
+"""
+import os
+import sys
+import numpy as np
+from synth import *  # noqa: F401,F403
+
+S = {}
+
+
+def sfx(fn):
+    S[fn.__name__] = fn
+    return fn
+
+
+# ------------------------------------------------------------ ability casts
+# One cast sound per AbilityData.kind. Ultimates layer `cast_ult` on top.
+
+@sfx
+def cast_skillshot():
+    d = 0.32
+    f = sweep(1900, 420, d)
+    zap = fm(f, 1.5, 3.0 * perc(len(f), decay=0.08)) * perc(len(f), decay=0.12)
+    hiss = bandpass(noise(d), 2500, 7000) * perc(int(SR * d), decay=0.05) * 0.5
+    return space(mix(zap, hiss), 0.18)
+
+
+@sfx
+def cast_dash():
+    d = 0.38
+    n = int(SR * d)
+    whoosh = lp2(noise(d), sweep(600, 5000, d) * np.sin(np.linspace(0, np.pi, n)) + 300)
+    whoosh *= np.sin(np.linspace(0, np.pi, n)) ** 1.5
+    thr = osc(sweep(90, 220, d), shape="saw") * env(n, 0.02, 0.2, 0.3, 0.12) * 0.25
+    return mix(whoosh * 1.4, lp2(thr, 900))
+
+
+@sfx
+def cast_area():
+    d = 0.55
+    n = int(SR * d)
+    rise = fm(sweep(220, 660, d), 2.0, 1.5 * np.linspace(0, 1, n)) * env(n, 0.3, 0.2, 0.0, 0.05)
+    hum = osc(110, d, "saw") * env(n, 0.05, 0.4, 0.2, 0.1) * 0.3
+    return space(mix(rise, lp2(hum, 700)), 0.25)
+
+
+@sfx
+def cast_empower():
+    d = 0.42
+    n = int(SR * d)
+    charge = osc(sweep(300, 1500, d), shape="square", pw=0.3) * env(n, 0.01, 0.3, 0.2, 0.1)
+    charge = lp2(charge, 2500) * 0.6
+    ping = osc(1500, 0.2) * perc(int(SR * 0.2), decay=0.06)
+    return space(mix(charge, at(ping, 0.32)), 0.2)
+
+
+@sfx
+def cast_shield():
+    d = 0.7
+    n = int(SR * d)
+    chord = sum(osc(f, d, "sine") * (0.7 ** i) for i, f in enumerate([330, 495, 660, 990]))
+    shimmer = 1 + 0.25 * np.sin(phase(np.full(n, 11.0)))
+    body = chord * shimmer * env(n, 0.02, 0.25, 0.35, 0.35)
+    click = highpass(noise(0.03), 3000) * perc(int(SR * 0.03), decay=0.006)
+    return space(mix(body, click * 0.6), 0.3)
+
+
+@sfx
+def cast_ally_shield():
+    d = 0.75
+    n = int(SR * d)
+    notes = [392, 587, 784]
+    parts = [at(osc(f, 0.5) * env(int(SR * 0.5), 0.01, 0.2, 0.3, 0.25), i * 0.06) for i, f in enumerate(notes)]
+    glass = fm(1568, 3.01, 2.0, 0.4) * perc(int(SR * 0.4), decay=0.1) * 0.3
+    return space(mix(*parts, at(glass, 0.12)), 0.3)
+
+
+@sfx
+def cast_ally_heal():
+    d = 0.9
+    parts = []
+    for i, f in enumerate([523, 659, 784, 1047]):
+        tone = osc(f, 0.5, "tri") * env(int(SR * 0.5), 0.02, 0.2, 0.3, 0.25)
+        parts.append(at(tone * 0.6, i * 0.07))
+    sparkle = bandpass(noise(d), 5000, 9000) * env(int(SR * d), 0.2, 0.3, 0.2, 0.4) * 0.15
+    return space(mix(*parts, sparkle), 0.35)
+
+
+@sfx
+def cast_engage_dash():
+    d = 0.5
+    n = int(SR * d)
+    roar = lp2(noise(d), sweep(400, 3000, d)) * env(n, 0.05, 0.2, 0.6, 0.15)
+    eng = drive(osc(sweep(60, 160, d), shape="saw"), 3) * env(n, 0.02, 0.2, 0.6, 0.15)
+    return mix(roar * 1.2, lp2(eng, 1200) * 0.6)
+
+
+@sfx
+def cast_hook():
+    d = 0.45
+    n = int(SR * d)
+    chain = np.zeros(n)
+    for k in range(9):
+        tick = bandpass(noise(0.02), 1500, 6000) * perc(int(SR * 0.02), decay=0.004)
+        chain = mix(chain, at(tick * (1 - k / 12), 0.03 + k * 0.035))
+    launch = osc(sweep(900, 300, 0.25), shape="square", pw=0.25) * perc(int(SR * 0.25), decay=0.1)
+    return mix(lp2(launch, 3000) * 0.5, chain[:n] * 0.8)
+
+
+@sfx
+def cast_field():
+    d = 0.9
+    n = int(SR * d)
+    wob = 1 + 0.6 * np.sin(phase(np.full(n, 6.0)))
+    drone = lp2(osc(82, d, "saw") + osc(82.6, d, "saw"), 400 + 500 * wob) * env(n, 0.1, 0.3, 0.5, 0.3)
+    bloom = fm(sweep(160, 320, d), 0.5, 2.0, None) * env(n, 0.2, 0.3, 0.3, 0.3) * 0.4
+    return space(mix(drone * 0.7, bloom), 0.3)
+
+
+@sfx
+def cast_haste():
+    d = 0.45
+    n = int(SR * d)
+    up = osc(sweep(400, 1600, d), shape="tri") * env(n, 0.01, 0.3, 0.3, 0.1)
+    arp = mix(*[at(osc(f, 0.08, "square", 0.3) * perc(int(SR * 0.08), decay=0.03), i * 0.05)
+                for i, f in enumerate([660, 880, 1100, 1320, 1760])])
+    return space(mix(up * 0.6, lp2(arp, 4000) * 0.4), 0.2)
+
+
+@sfx
+def cast_repulse():
+    d = 0.6
+    n = int(SR * d)
+    thump = osc(sweep(140, 38, d), shape="sine") * perc(n, decay=0.18)
+    blast = lp2(noise(d), sweep(5000, 300, d)) * perc(n, decay=0.12)
+    ring = fm(220, 1.41, 3.0, d) * perc(n, decay=0.2) * 0.25
+    return space(mix(drive(thump, 2), blast * 0.8, ring), 0.25)
+
+
+@sfx
+def cast_blink():
+    d = 0.35
+    out = osc(sweep(2400, 200, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.05)
+    inn = osc(sweep(200, 2400, 0.14), shape="sine") * env(int(SR * 0.14), 0.1, 0.02, 0.0, 0.02)
+    sh = crush(mix(out, at(inn, 0.12)), 5, 3) * 0.7
+    return space(mix(sh, at(bandpass(noise(0.08), 3000, 9000) * perc(int(SR * 0.08), decay=0.02) * 0.4, 0.24)), 0.3)
+
+
+@sfx
+def cast_ult():
+    """Layered on top of any R cast: a deep power-up swell."""
+    d = 1.1
+    n = int(SR * d)
+    sub = osc(sweep(45, 90, d), shape="sine") * env(n, 0.3, 0.4, 0.4, 0.4)
+    pad = lp2(osc(sweep(110, 220, d), shape="saw") + osc(sweep(111, 222, d), shape="saw"), sweep(300, 3000, d)) * env(n, 0.4, 0.3, 0.4, 0.4)
+    return space(mix(sub, pad * 0.35), 0.4, 1.4)
+
+
+# ------------------------------------------------------------ ability impacts
+
+@sfx
+def area_land():
+    d = 0.8
+    n = int(SR * d)
+    boom = osc(sweep(120, 30, d), shape="sine") * perc(n, decay=0.25)
+    crack = lp2(noise(d), sweep(8000, 400, d)) * perc(n, decay=0.1)
+    return space(mix(drive(boom, 2.5), crack), 0.3)
+
+
+@sfx
+def stun_hit():
+    d = 0.6
+    n = int(SR * d)
+    zap = crush(osc(sweep(1200, 900, d), shape="square", pw=0.5), 4, 4) * perc(n, decay=0.25)
+    buzz = osc(60, d, "saw") * (osc(30, d, "square") > 0) * perc(n, decay=0.3) * 0.4
+    return space(mix(lp2(zap, 3000) * 0.6, lp2(buzz, 900)), 0.2)
+
+
+@sfx
+def hook_hit():
+    d = 0.35
+    n = int(SR * d)
+    clang = fm(310, 2.76, 4 * perc(n, decay=0.05), d) * perc(n, decay=0.15)
+    reel = mix(*[at(bandpass(noise(0.015), 2000, 6000) * perc(int(SR * 0.015), decay=0.004), 0.06 + k * 0.025) for k in range(8)])
+    return mix(clang, reel * 0.5)
+
+
+@sfx
+def shield_break():
+    d = 0.5
+    parts = [at(fm(f, 3.5, 2.0, 0.25) * perc(int(SR * 0.25), decay=0.06), i * 0.025)
+             for i, f in enumerate([1800, 1400, 2300, 1100])]
+    return space(mix(*parts, bandpass(noise(d), 3000, 9000) * perc(int(SR * d), decay=0.08) * 0.5), 0.25)
+
+
+# ------------------------------------------------------------ combat
+
+@sfx
+def attack_melee():
+    d = 0.18
+    n = int(SR * d)
+    swish = bandpass(noise(d), 800, sweep(2000, 6000, d)) * np.sin(np.linspace(0, np.pi, n)) ** 2
+    hum = osc(sweep(260, 140, d), shape="saw") * perc(n, decay=0.06) * 0.3
+    return mix(swish, lp2(hum, 1500))
+
+
+@sfx
+def attack_ranged():
+    d = 0.2
+    n = int(SR * d)
+    pew = osc(sweep(1600, 500, d), shape="square", pw=0.4) * perc(n, decay=0.05)
+    return lp2(pew, 3500)
+
+
+@sfx
+def hit():
+    d = 0.14
+    n = int(SR * d)
+    body = osc(sweep(220, 90, d), shape="sine") * perc(n, decay=0.04)
+    tick = bandpass(noise(d), 1500, 5000) * perc(n, decay=0.015)
+    return mix(body, tick * 0.7)
+
+
+@sfx
+def hit_champion():
+    d = 0.2
+    n = int(SR * d)
+    body = drive(osc(sweep(260, 70, d), shape="sine"), 2) * perc(n, decay=0.06)
+    snap = crush(bandpass(noise(d), 1200, 6000), 6, 2) * perc(n, decay=0.02)
+    return mix(body, snap * 0.8)
+
+
+@sfx
+def hit_structure():
+    d = 0.25
+    n = int(SR * d)
+    clank = fm(180, 1.73, 5 * perc(n, decay=0.03), d) * perc(n, decay=0.08)
+    return mix(clank, lp2(noise(d), 1500) * perc(n, decay=0.03) * 0.5)
+
+
+@sfx
+def tower_shot():
+    d = 0.5
+    n = int(SR * d)
+    charge = osc(sweep(300, 900, 0.12), shape="sine") * env(int(SR * 0.12), 0.1, 0.01, 0, 0.01)
+    beam = fm(sweep(700, 180, d - 0.1), 1.0, 2.5, None) * perc(int(SR * (d - 0.1)), decay=0.15)
+    return space(mix(charge * 0.4, at(drive(beam, 2), 0.1)), 0.25)
+
+
+@sfx
+def minion_death():
+    d = 0.3
+    n = int(SR * d)
+    pop = crush(osc(sweep(900, 120, d), shape="square", pw=0.5), 5, 3) * perc(n, decay=0.08)
+    sizzle = bandpass(noise(d), 2000, 7000) * perc(n, decay=0.1) * 0.4
+    return lp2(mix(pop * 0.6, sizzle), 5000)
+
+
+@sfx
+def champion_death():
+    d = 1.4
+    n = int(SR * d)
+    fall = osc(sweep(440, 55, d), shape="saw") + osc(sweep(445, 56, d), shape="saw")
+    fall = lp2(fall, sweep(3000, 200, d)) * env(n, 0.01, 0.6, 0.3, 0.6)
+    burst = lp2(noise(0.5), sweep(6000, 300, 0.5)) * perc(int(SR * 0.5), decay=0.12)
+    return space(mix(fall * 0.5, burst), 0.4, 1.3)
+
+
+@sfx
+def structure_destroyed():
+    d = 2.2
+    n = int(SR * d)
+    boom = drive(osc(sweep(80, 25, d), shape="sine"), 3) * perc(n, decay=0.5)
+    rumble = lp2(noise(d), sweep(2500, 120, d)) * perc(n, decay=0.6)
+    debris = mix(*[at(fm(f, 2.3, 3, 0.2) * perc(int(SR * 0.2), decay=0.05) * 0.25, t)
+                   for f, t in [(900, 0.25), (1300, 0.4), (700, 0.6), (1100, 0.8)]])
+    return space(mix(boom, rumble * 0.9, debris), 0.35, 1.6)
+
+
+@sfx
+def ward_place():
+    d = 0.5
+    blips = mix(*[at(osc(f, 0.09) * perc(int(SR * 0.09), decay=0.04), i * 0.09) for i, f in enumerate([880, 1320])])
+    ping = fm(1760, 2.0, 1.0, 0.4) * perc(int(SR * 0.4), decay=0.15) * 0.4
+    return space(mix(blips, at(ping, 0.18)), 0.35)
+
+
+@sfx
+def ward_destroyed():
+    d = 0.4
+    n = int(SR * d)
+    fizz = crush(osc(sweep(1320, 220, d), shape="square", pw=0.5), 4, 4) * perc(n, decay=0.12)
+    return lp2(fizz, 3000)
+
+
+# ------------------------------------------------------------ economy, progress
+
+@sfx
+def gold():
+    a = osc(1318, 0.12, "sine") * perc(int(SR * 0.12), decay=0.05)
+    b = osc(1976, 0.25, "sine") * perc(int(SR * 0.25), decay=0.09)
+    return space(mix(a, at(b, 0.05)) * 0.8, 0.15)
+
+
+@sfx
+def gold_big():
+    notes = [988, 1318, 1568, 1976]
+    parts = [at(fm(f, 2.0, 0.6, 0.3) * perc(int(SR * 0.3), decay=0.1), i * 0.05) for i, f in enumerate(notes)]
+    return space(mix(*parts), 0.25)
+
+
+@sfx
+def level_up():
+    notes = [392, 523, 659, 784, 1047]
+    parts = []
+    for i, f in enumerate(notes):
+        tone = (osc(f, 0.6, "saw") + osc(f * 1.005, 0.6, "saw")) * 0.5
+        tone = lp2(tone, 2500) * env(int(SR * 0.6), 0.01, 0.2, 0.3, 0.3)
+        parts.append(at(tone, i * 0.07))
+    swell = osc(sweep(196, 392, 1.0), shape="sine") * env(int(SR * 1.0), 0.2, 0.3, 0.3, 0.4) * 0.5
+    return space(mix(*parts, swell), 0.35, 1.2)
+
+
+@sfx
+def skill_learn():
+    a = osc(784, 0.1, "tri") * perc(int(SR * 0.1), decay=0.05)
+    b = osc(1175, 0.25, "tri") * perc(int(SR * 0.25), decay=0.1)
+    return space(mix(a, at(b, 0.06)), 0.2)
+
+
+@sfx
+def item_buy():
+    clunk = lp2(noise(0.05), 1500) * perc(int(SR * 0.05), decay=0.01)
+    ding = mix(osc(1047, 0.35) * perc(int(SR * 0.35), decay=0.12),
+               osc(1568, 0.35) * perc(int(SR * 0.35), decay=0.12) * 0.6)
+    return space(mix(clunk, at(ding, 0.04)), 0.2)
+
+
+@sfx
+def item_sell():
+    ding = mix(osc(1047, 0.3) * perc(int(SR * 0.3), decay=0.1),
+               at(osc(784, 0.3) * perc(int(SR * 0.3), decay=0.1), 0.07))
+    return space(ding, 0.2)
+
+
+@sfx
+def recall_start():
+    d = 1.2
+    n = int(SR * d)
+    hum = fm(sweep(150, 300, d), 2.0, 1.0 + np.linspace(0, 2, n), None) * env(n, 0.3, 0.3, 0.5, 0.4)
+    return space(hum * 0.8, 0.35, 1.2)
+
+
+@sfx
+def recall_done():
+    d = 0.7
+    n = int(SR * d)
+    up = osc(sweep(300, 2400, 0.25), shape="sine") * env(int(SR * 0.25), 0.05, 0.1, 0.5, 0.1)
+    bloom = lp2(noise(d), sweep(6000, 400, d)) * perc(n, decay=0.15) * 0.5
+    chime = osc(1568, 0.5) * perc(int(SR * 0.5), decay=0.15) * 0.4
+    return space(mix(up * 0.6, at(bloom, 0.2), at(chime, 0.22)), 0.35)
+
+
+@sfx
+def respawn():
+    d = 0.9
+    n = int(SR * d)
+    sweep_up = (osc(sweep(110, 440, d), shape="saw") + osc(sweep(111, 444, d), shape="saw")) * 0.5
+    sweep_up = lp2(sweep_up, sweep(300, 4000, d)) * env(n, 0.2, 0.2, 0.6, 0.3)
+    return space(sweep_up, 0.35)
+
+
+# ------------------------------------------------------------ objectives
+
+@sfx
+def drones_spawn():
+    d = 1.4
+    n = int(SR * d)
+    beeps = mix(*[at(osc(f, 0.12, "square", 0.3) * perc(int(SR * 0.12), decay=0.05), t)
+                  for f, t in [(660, 0.0), (660, 0.18), (990, 0.36)]])
+    hover = lp2(osc(sweep(70, 110, d), shape="saw") * (1 + 0.5 * np.sin(phase(np.full(n, 9.0)))), 600) * env(n, 0.4, 0.3, 0.5, 0.5)
+    return space(mix(lp2(beeps, 3000) * 0.6, hover * 0.5), 0.4, 1.3)
+
+
+@sfx
+def drone_death():
+    d = 0.5
+    n = int(SR * d)
+    spin = osc(sweep(1400, 200, d), shape="saw") * perc(n, decay=0.15)
+    zap = crush(bandpass(noise(d), 1500, 6000), 5, 3) * perc(n, decay=0.06)
+    return lp2(mix(spin * 0.5, zap * 0.7), 5000)
+
+
+@sfx
+def salvage_pickup():
+    notes = [523, 784, 1047, 1568]
+    parts = [at(fm(f, 1.5, 0.8, 0.45) * perc(int(SR * 0.45), decay=0.15), i * 0.08) for i, f in enumerate(notes)]
+    coins = mix(*[at(osc(2093, 0.08) * perc(int(SR * 0.08), decay=0.03) * 0.3, 0.35 + k * 0.06) for k in range(4)])
+    return space(mix(*parts, coins), 0.35, 1.2)
+
+
+@sfx
+def pool_unlock():
+    d = 1.5
+    n = int(SR * d)
+    chord = sum(lp2(osc(f, d, "saw"), 2000) * 0.25 for f in [262, 330, 392, 523])
+    chord *= env(n, 0.3, 0.4, 0.5, 0.6)
+    bell = fm(1047, 3.5, 1.5, 1.0) * perc(int(SR * 1.0), decay=0.3) * 0.5
+    return space(mix(chord, at(bell, 0.1)), 0.4, 1.4)
+
+
+@sfx
+def ruin_recapture():
+    d = 1.3
+    n = int(SR * d)
+    build = mix(*[at(fm(220 * (1 + k * 0.25), 2.0, 1.5, 0.15) * perc(int(SR * 0.15), decay=0.05), k * 0.12) for k in range(5)])
+    lock = drive(osc(sweep(160, 80, 0.5), shape="sine"), 2) * perc(int(SR * 0.5), decay=0.15)
+    hum = lp2(osc(110, 0.7, "saw"), 800) * env(int(SR * 0.7), 0.05, 0.3, 0.3, 0.3) * 0.4
+    return space(mix(build * 0.6, at(lock, 0.6), at(hum, 0.6)), 0.35, 1.3)
+
+
+@sfx
+def relay_gate_spawn():
+    d = 2.4
+    n = int(SR * d)
+    sub = osc(sweep(30, 55, d), shape="sine") * env(n, 0.8, 0.5, 0.5, 0.8)
+    pad = lp2(osc(55, d, "saw") + osc(55.4, d, "saw") + osc(82.5, d, "saw"), sweep(200, 1800, d)) * env(n, 0.8, 0.5, 0.5, 0.8)
+    beacon = mix(*[at(fm(880, 1.5, 1.0, 0.35) * perc(int(SR * 0.35), decay=0.12) * 0.35, t) for t in (0.9, 1.4)])
+    return space(mix(sub, pad * 0.3, beacon), 0.45, 1.6)
+
+
+@sfx
+def relay_gate_taken():
+    d = 2.0
+    n = int(SR * d)
+    blast = space(drive(osc(sweep(90, 30, 0.8), shape="sine"), 3) * perc(int(SR * 0.8), decay=0.3), 0.3)
+    choir = sum(lp2(osc(f, d, "saw") + osc(f * 1.004, d, "saw"), 2500) * 0.15 for f in [262, 392, 523, 659])
+    choir *= env(n, 0.15, 0.6, 0.4, 0.8)
+    return space(mix(blast, at(choir, 0.1)), 0.4, 1.6)
+
+
+@sfx
+def objective_alert():
+    """A team-wide heads-up ping (enemy took an objective, etc.)."""
+    blips = mix(*[at(osc(f, 0.16, "sine") * perc(int(SR * 0.16), decay=0.07), t)
+                  for f, t in [(1175, 0.0), (880, 0.14), (1175, 0.28)]])
+    return space(blips, 0.3)
+
+
+# ------------------------------------------------------------ announcements
+
+@sfx
+def kill_enemy():
+    notes = [659, 988]
+    parts = [at(lp2(osc(f, 0.35, "saw"), 3000) * env(int(SR * 0.35), 0.005, 0.15, 0.3, 0.15), i * 0.09) for i, f in enumerate(notes)]
+    return space(mix(*parts), 0.3)
+
+
+@sfx
+def kill_ally():
+    notes = [494, 370]
+    parts = [at(lp2(osc(f, 0.4, "saw"), 1800) * env(int(SR * 0.4), 0.005, 0.15, 0.3, 0.2), i * 0.12) for i, f in enumerate(notes)]
+    return space(mix(*parts), 0.3)
+
+
+@sfx
+def match_victory():
+    seq = [(523, 0.0), (659, 0.15), (784, 0.3), (1047, 0.45)]
+    parts = [at(lp2(osc(f, 1.4 - t, "saw") + osc(f * 1.005, 1.4 - t, "saw"), 3000) * env(int(SR * (1.4 - t)), 0.01, 0.3, 0.5, 0.7) * 0.4, t)
+             for f, t in seq]
+    return space(mix(*parts), 0.4, 1.5)
+
+
+@sfx
+def match_defeat():
+    seq = [(392, 0.0), (349, 0.25), (311, 0.5), (262, 0.75)]
+    parts = [at(lp2(osc(f, 1.6 - t, "saw") + osc(f * 0.995, 1.6 - t, "saw"), 1500) * env(int(SR * (1.6 - t)), 0.02, 0.4, 0.4, 0.7) * 0.4, t)
+             for f, t in seq]
+    return space(mix(*parts), 0.4, 1.5)
+
+
+# ------------------------------------------------------------ UI
+
+@sfx
+def ui_click():
+    return osc(sweep(1800, 1200, 0.05), shape="sine") * perc(int(SR * 0.05), decay=0.012)
+
+
+@sfx
+def ui_hover():
+    return osc(2400, 0.03, "sine") * perc(int(SR * 0.03), decay=0.006)
+
+
+@sfx
+def ui_open():
+    d = 0.18
+    return lp2(osc(sweep(500, 1400, d), shape="tri"), 4000) * env(int(SR * d), 0.01, 0.1, 0.2, 0.06)
+
+
+@sfx
+def ui_close():
+    d = 0.16
+    return lp2(osc(sweep(1400, 500, d), shape="tri"), 4000) * env(int(SR * d), 0.01, 0.1, 0.2, 0.05)
+
+
+@sfx
+def ui_error():
+    d = 0.22
+    a = lp2(osc(196, 0.09, "square"), 1200) * env(int(SR * 0.09), 0.003, 0.04, 0.5, 0.03)
+    return mix(a, at(a, 0.11))
+
+
+def main():
+    root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
+    only = set(sys.argv[2:])
+    out = os.path.join(root, "audio", "sfx")
+    os.makedirs(out, exist_ok=True)
+    for name, fn in S.items():
+        if only and name not in only:
+            continue
+        write(os.path.join(out, name + ".wav"), fn())
+        print("wrote", name)
+
+
+if __name__ == "__main__":
+    main()
