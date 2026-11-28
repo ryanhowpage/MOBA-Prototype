@@ -152,8 +152,11 @@ func _draw() -> void:
 	if champ != null and is_instance_valid(champ) and champ.alive:
 		_champ_mark(champ, true)
 
-	if show_teleports and Game.team_systems != null and champ != null and is_instance_valid(champ):
-		for d in Game.team_systems.teleport_destinations(champ.team):
+	if show_teleports and champ != null and is_instance_valid(champ):
+		# Online the server sends the destinations (NetChampion.teleport_dests).
+		var dests: Array = Game.team_systems.teleport_destinations(champ.team) if Game.team_systems != null \
+			else champ.get("teleport_dests") if champ.get("teleport_dests") != null else []
+		for d in dests:
 			draw_arc(to_map(d["pos"]), 6.0, 0.0, TAU, 16, Color(1, 1, 1, 0.9), 2.0)
 	_draw_camera_box()
 	_draw_sweep()

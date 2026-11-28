@@ -81,8 +81,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.start_recall()
 	elif event.is_action_pressed("base_teleport"):
 		# 5v5: T, then left-click near a destination on the map or minimap.
-		if Game.team_systems != null:
-			var why: String = Game.team_systems.why_cannot_teleport(champ)
+		# Online the server sends why it can't start (NetChampion.teleport_why).
+		if Game.team_systems != null or champ.has_method("order_base_teleport"):
+			var why: String = Game.team_systems.why_cannot_teleport(champ) if Game.team_systems != null else champ.teleport_why
 			if why != "":
 				teleport_picking = false
 				if hud != null:
@@ -195,6 +196,11 @@ func _pick_teleport(p: Vector3) -> void:
 	if not teleport_picking:
 		return
 	teleport_picking = false
+	if Game.team_systems == null and champ.has_method("order_base_teleport"):
+		champ.order_base_teleport(p)  # online: the server answers with a notice
+		return
+	if Game.team_systems == null:
+		return
 	var why: String = Game.team_systems.start_teleport(champ, p)
 	if hud != null:
 		hud.notice(why)

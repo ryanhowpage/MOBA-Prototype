@@ -370,6 +370,11 @@ func _apply_private(me: Dictionary) -> void:
 	c.channel_left = me.channel_left
 	c.channel_time = me.channel_time
 	c.channel_label = me.channel_label
+	var tp: Dictionary = me.get("teleport", {})
+	c.teleport_why = tp.get("why", "")
+	c.teleport_dests.clear()
+	for d in tp.get("dests", []):
+		c.teleport_dests.append({"pos": Vector3(d[0], 0.0, d[1]), "label": d[2]})
 	if Game.pool != null:
 		Game.pool.gold[c.team] = me.pool_gold
 		Game.pool.items_unlocked[c.team] = me.pool_unlocked
