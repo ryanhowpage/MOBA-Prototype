@@ -140,9 +140,18 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 			return "Ward slot is full"
 	elif inv.free_slot_count() + used.size() < 1:
 		return "Inventory is full"
-	if champ.gold < price:
+	if spendable_gold(champ) < price:
 		return "Not enough gold"
 	return ""
+
+
+## Gold `champ` can spend on items: their own, plus their team's pool once
+## Salvage drones have unlocked pool-funded items (5v5).
+static func spendable_gold(champ) -> int:
+	var g: int = champ.gold
+	if Game.pool != null and champ.team <= Game.TEAM_RED and Game.pool.items_unlocked[champ.team]:
+		g += Game.pool.available(champ.team)
+	return g
 
 
 static func can_buy(champ, item: ItemData) -> bool:
@@ -156,11 +165,18 @@ static func buy(champ, item: ItemData) -> bool:
 	var inv: Inventory = champ.inventory
 	var used := []
 	var price := item.cost - _plan(inv, item, used)
-	inv.record_undo(-price)
+	# Once unlocked, the team pool pays first and the player covers the rest.
+	var from_pool := 0
+	if spendable_gold(champ) > champ.gold:
+		from_pool = mini(price, Game.pool.available(champ.team))
+	inv.record_undo(-(price - from_pool), -from_pool)
 	for i in used:
 		inv.slots[i] = null
 	inv.add(item)
-	champ.gold -= price
+	if from_pool > 0:
+		Game.pool.gold[champ.team] -= from_pool
+		Game.pool.changed.emit(champ.team)
+	champ.gold -= price - from_pool
 	inv.notify_changed()
 	return true
 

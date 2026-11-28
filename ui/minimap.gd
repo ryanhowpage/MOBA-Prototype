@@ -5,8 +5,8 @@ extends Control
 ## the camera sees. Enemy units hidden by the fog of war are left off (once the
 ## fog exists; until then everything is shown). Read-only.
 
-## Ground area the minimap covers (world units, the lane runs along X).
-const WORLD_HALF := Vector2(52.0, 15.0)
+## Margin around the playable ground that the minimap also shows (metres).
+const MARGIN := Vector2(4.0, 4.0)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_GROUND := Color(0.06, 0.06, 0.12)
@@ -14,11 +14,14 @@ const COL_LANE := Color("222C42")
 const SWEEP_SECONDS := 4.0
 
 var champ = null
+## Ground area the minimap covers (half-extents in x and z), from the map in play.
+var world_half := Vector2(52.0, 15.0)
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
+	world_half = Game.map_half + MARGIN
 
 
 func _process(_delta: float) -> void:
@@ -28,12 +31,12 @@ func _process(_delta: float) -> void:
 ## World position on the ground -> minimap pixel.
 func to_map(p: Vector3) -> Vector2:
 	return Vector2(
-		(p.x + WORLD_HALF.x) / (WORLD_HALF.x * 2.0) * size.x,
-		(p.z + WORLD_HALF.y) / (WORLD_HALF.y * 2.0) * size.y)
+		(p.x + world_half.x) / (world_half.x * 2.0) * size.x,
+		(p.z + world_half.y) / (world_half.y * 2.0) * size.y)
 
 
 func _team_color(t: int) -> Color:
-	return COL_BLUE if t == Game.TEAM_BLUE else COL_RED
+	return Game.team_color(t)
 
 
 ## Duck-typed so the minimap works with or without the fog of war.
@@ -46,18 +49,43 @@ func _visible(u) -> bool:
 
 
 func _draw() -> void:
-	var scale_x := size.x / (WORLD_HALF.x * 2.0)
-	var scale_z := size.y / (WORLD_HALF.y * 2.0)
+	var scale_x := size.x / (world_half.x * 2.0)
 	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
-	# Lane strip (92 x 7 in the world) and centre line.
-	var lane_tl := to_map(Vector3(-46, 0, -3.5))
-	draw_rect(Rect2(lane_tl, Vector2(92 * scale_x, 7 * scale_z)), COL_LANE)
-	var mid_top := to_map(Vector3(0, 0, -3.5))
-	draw_line(mid_top, mid_top + Vector2(0, 7 * scale_z), Color(DarkRelay.SIGNAL, 0.6), 1.0)
+	var pits: Dictionary = Game.map_info.get("pits", {})
+	# River (three-lane map): corner to corner.
+	if not pits.is_empty():
+		var h := Game.map_half.x
+		var layout = Game.map_info.get("layout")
+		var rw: float = layout.river_width if layout != null else 10.0
+		draw_line(to_map(Vector3(-h, 0, -h)), to_map(Vector3(h, 0, h)), Color(DarkRelay.NEBULA, 0.35), rw * scale_x)
+	# Lanes, drawn along their paths.
+	for l in Game.lanes:
+		var pts := PackedVector2Array()
+		for p in l.points:
+			pts.append(to_map(p))
+		draw_polyline(pts, COL_LANE, maxf(2.0, l.width * scale_x))
+		for p in pts:
+			draw_circle(p, maxf(1.0, l.width * scale_x * 0.5), COL_LANE)
+	# Objective pits.
+	for key in ["salvage", "relay"]:
+		if pits.has(key):
+			var c := to_map(pits[key])
+			draw_arc(c, pits["radius"] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
+	# Jungle camps: a gold dot while the camp is up, a hollow ring while it waits.
+	for camp in Game.map_info.get("camps", []):
+		if not is_instance_valid(camp):
+			continue
+		var c := to_map(camp.global_position)
+		var r := 3.0 if camp.is_major else 2.0
+		if camp.is_alive():
+			draw_circle(c, r, Color(Game.NEUTRAL_COLOR, 0.75))
+		else:
+			draw_arc(c, r, 0.0, TAU, 10, Color(Game.NEUTRAL_COLOR, 0.35), 1.0)
 	# Fountains.
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		var fx := -LaneMap.FOUNTAIN_X if t == Game.TEAM_BLUE else LaneMap.FOUNTAIN_X
-		draw_circle(to_map(Vector3(fx, 0, 0)), Champion.FOUNTAIN_RADIUS * scale_x, Color(_team_color(t), 0.25))
+		var info: Dictionary = Game.map_info.get(t, {})
+		if info.has("fountain"):
+			draw_circle(to_map(info["fountain"]), Champion.FOUNTAIN_RADIUS * scale_x, Color(_team_color(t), 0.25))
 
 	var champs := []
 	for u in Game.units:
@@ -66,7 +94,7 @@ func _draw() -> void:
 		if u.is_champion:
 			champs.append(u)
 			continue
-		if not _visible(u):
+		if not _visible(u) or u.is_monster:
 			continue
 		var p := to_map(u.global_position)
 		var col := _team_color(u.team)
