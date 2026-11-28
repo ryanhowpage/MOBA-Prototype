@@ -5,7 +5,8 @@ extends CanvasLayer
 ## champion shows up here as soon as its .tres file exists. Bots fill every
 ## other slot from the rosters in data/match_setup.tres, unless you pick a
 ## champion for a bot slot in the Bots rows below the team size (and, in 5v5,
-## the lane that bot plays or the jungle). Read-only: it only reports the
+## the lane that bot plays or the jungle). Each champion plays once per match:
+## one that you or another bot slot picked is greyed out in the Bots rows. Read-only: it only reports the
 ## choice through `confirmed` and `bot_champions` / `bot_lanes`; core/main.gd
 ## starts the match.
 ##
@@ -549,11 +550,6 @@ func _on_bot_lane(index: int, button: OptionButton, team: int, slot: int) -> voi
 	_refresh()
 
 
-## Bot champion picks as an override list for MatchSetup.lineup_for().
-func _overrides(team: int) -> Array:
-	return bot_champions[team] if team < bot_champions.size() else []
-
-
 func _confirm() -> void:
 	if _champions.is_empty():
 		return
@@ -599,13 +595,15 @@ func _refresh() -> void:
 		_lineup.text = "[center]%dv%d match on %s in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0))), humans[0], humans[1]]
 		return
-	# You can't also be a bot on your own team: a blue bot pick of your champion goes back to Auto.
-	for i in bot_champions[Game.TEAM_BLUE].size():
-		var d = bot_champions[Game.TEAM_BLUE][i]
-		if d != null and (d == pick or d.resource_path == pick.resource_path):
-			bot_champions[Game.TEAM_BLUE][i] = null
-	var blue := setup.lineup_for(Game.TEAM_BLUE, pick, _team_size, _overrides(Game.TEAM_BLUE))
-	var red := setup.lineup_for(Game.TEAM_RED, null, _team_size, _overrides(Game.TEAM_RED))
+	# Each champion plays once per match: a bot pick of a champion that you or
+	# an earlier bot slot (on either team) already has goes back to Auto.
+	var allowed := setup.allowed_overrides(pick, bot_champions, _team_size)
+	for t in 2:
+		for i in mini(bot_champions[t].size(), allowed[t].size()):
+			bot_champions[t][i] = allowed[t][i]
+	var lineups := setup.match_lineups(pick, _team_size, bot_champions, _champions)
+	var blue: Array = lineups[Game.TEAM_BLUE]
+	var red: Array = lineups[Game.TEAM_RED]
 	_sync_bot_controls(Game.TEAM_BLUE, blue)
 	_sync_bot_controls(Game.TEAM_RED, red)
 	var names := PackedStringArray()
@@ -626,6 +624,8 @@ func _refresh() -> void:
 
 
 ## Shows each bot slot's resolved champion: "Auto: Name" when left on Auto.
+## Champions you or another bot slot (either team) picked are greyed out and
+## marked "(taken)", since each champion plays once per match.
 func _sync_bot_controls(team: int, list: Array) -> void:
 	for slot in mini(_bot_controls[team].size(), list.size()):
 		var c = _bot_controls[team][slot]
@@ -633,8 +633,24 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 			continue
 		var b: OptionButton = c["champ"]
 		b.set_item_text(0, "Auto: %s" % list[slot].display_name)
+		for j in _champions.size():
+			var taken := _taken_elsewhere(_champions[j], team, slot)
+			b.set_item_text(j + 1, _champions[j].display_name + (" (taken)" if taken else ""))
+			b.set_item_disabled(j + 1, taken)
 		var cur = bot_champions[team][slot]
 		b.select(_index_of(cur) + 1 if cur != null else 0)
+
+
+## True if `d` is your champion or another bot slot's pick (either team).
+func _taken_elsewhere(d: ChampionData, team: int, slot: int) -> bool:
+	if _index_of(d) == _selected:
+		return true
+	for t in bot_champions.size():
+		for i in mini(bot_champions[t].size(), _team_size):
+			var o = bot_champions[t][i]
+			if (t != team or i != slot) and o != null and (o == d or o.resource_path == d.resource_path):
+				return true
+	return false
 
 
 ## ", Jungle" etc. after a bot's name in the lineup when its lane was picked (5v5).

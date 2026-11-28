@@ -220,8 +220,9 @@ func _bot_lane(team: int, slot: int):
 ## Spawns every champion on `team`'s roster, spread across the fountain.
 func _spawn_team(team: int) -> Array:
 	var out := []
-	var overrides: Array = Game.picked_bot_champions[team] if team < Game.picked_bot_champions.size() else []
-	var list := SETUP.lineup_for(team, Game.picked_champion, Game.picked_team_size, overrides)
+	# Every champion plays at most once per match, across both teams.
+	var list: Array = SETUP.match_lineups(Game.picked_champion, Game.picked_team_size,
+		Game.picked_bot_champions, ChampionSelect.find_champions())[team]
 	for i in list.size():
 		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
 		out.append(_spawn_champion(list[i], team, Vector3(0, 0, z)))

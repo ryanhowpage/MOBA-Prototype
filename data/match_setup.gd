@@ -6,7 +6,8 @@ extends Resource
 ## The champion select screen (ui/champion_select.gd) can swap in a different
 ## champion for you and a different team size; see roster_for(). It can also
 ## pick each bot's champion and, on the 5v5 map, the lane each bot plays (or
-## the jungle); see lineup_for().
+## the jungle); see lineup_for(). Every champion plays at most once per
+## match, across both teams; see match_lineups().
 
 ## Bot lane choices (5v5 map). Lane indexes follow the map's lane order
 ## (data/map/three_lane.tres: top, middle, bottom). Positionless: a lane is
@@ -85,6 +86,64 @@ func lineup_for(team: int, pick: ChampionData = null, size := 0, overrides: Arra
 			list[at] = list[i]
 		list[i] = o
 	return list
+
+
+## Both teams' lineups for a single player match, as [blue, red], with every
+## champion in the match at most once (no mirror picks). `overrides` is
+## [blue, red] bot picks as for lineup_for(). Your champion comes first, then
+## bot picks (blue, then red, in slot order); see allowed_overrides(). A slot
+## left on Auto whose roster champion is already in the match takes the next
+## free champion from the rosters, then from `pool` (every champion there is).
+func match_lineups(pick: ChampionData = null, size := 0, overrides: Array = [], pool: Array = []) -> Array:
+	var clean := allowed_overrides(pick, overrides, size if size > 0 else team_size)
+	var lists: Array = [
+		lineup_for(Game.TEAM_BLUE, pick, size, clean[Game.TEAM_BLUE]),
+		lineup_for(Game.TEAM_RED, null, size, clean[Game.TEAM_RED]),
+	]
+	var used: Array = []
+	var fixed := {}
+	if pick != null and not lists[Game.TEAM_BLUE].is_empty():
+		used.append(lists[Game.TEAM_BLUE][0])
+		fixed["0:0"] = true
+	for t in 2:
+		for i in mini(lists[t].size(), clean[t].size()):
+			if clean[t][i] != null and _find([lists[t][i]], clean[t][i]) == 0:
+				used.append(lists[t][i])
+				fixed["%d:%d" % [t, i]] = true
+	var spare: Array = blue_team + red_team + pool
+	for t in 2:
+		for i in lists[t].size():
+			if fixed.has("%d:%d" % [t, i]):
+				continue
+			if _find(used, lists[t][i]) >= 0:
+				for c in spare:
+					if c != null and _find(used, c) < 0:
+						lists[t][i] = c
+						break
+			used.append(lists[t][i])
+	return lists
+
+
+## `overrides` ([blue, red] bot picks) with every pick of a champion that is
+## already taken set back to null (Auto). Your champion is taken first, then
+## bot picks in order: blue's slots, then red's. Slots past `size` (0 for
+## all) are kept as they are but don't take anything. Returns [blue, red].
+func allowed_overrides(pick: ChampionData = null, overrides: Array = [], size := 0) -> Array:
+	var used: Array = [pick] if pick != null else []
+	var out: Array = []
+	for t in 2:
+		var row: Array = (overrides[t] if t < overrides.size() and overrides[t] is Array else []).duplicate()
+		for i in row.size():
+			if size > 0 and i >= size:
+				continue
+			if row[i] == null or (t == Game.TEAM_BLUE and i == 0):
+				row[i] = null
+			elif _find(used, row[i]) >= 0:
+				row[i] = null
+			else:
+				used.append(row[i])
+		out.append(row)
+	return out
 
 
 static func _find(list: Array, d) -> int:
