@@ -10,7 +10,9 @@ extends Control
 ## grid. Click a champion to hover it (teammates see that), then Lock in (or
 ## double-click, or Enter) on your turn. Hovering a champion card shows its
 ## 3D model and abilities beside it (ui/champion_hover_card.gd); the mouse
-## wheel steps through the passive and Q/W/E/R.
+## wheel steps through the passive and Q/W/E/R. Under the grid, pick your
+## two utility spells (D and F) any time until the draft ends; teammates see
+## them on your seat.
 ##
 ## Read-only: every choice goes to the server through DedicatedServer, and
 ## the screen redraws from the `_lobby` and `_draft` messages it sends back.
@@ -46,6 +48,7 @@ var _scroll: ScrollContainer
 ## card beside it.
 var _hover := ""
 var _hover_card: ChampionHoverCard
+var _spell_picker: SpellPicker
 
 
 func _ready() -> void:
@@ -204,6 +207,12 @@ func _build() -> void:
 	_detail.scroll_active = false
 	_detail.add_theme_font_size_override("normal_font_size", 15)
 	mid.add_child(_detail)
+	_spell_picker = SpellPicker.new()
+	_spell_picker.columns = 5
+	_spell_picker.hint_below = true
+	_spell_picker.button_width = 118.0
+	_spell_picker.changed.connect(func(ids: Array) -> void: net.send_spells(ids))
+	mid.add_child(_spell_picker)
 
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -388,6 +397,7 @@ func _refresh() -> void:
 	_title.text = ("Champion draft  ·  %dv%d" if drafting else "Lobby  ·  %dv%d") % [size, size]
 	_grid.get_parent().get_parent().visible = drafting
 	_detail.visible = drafting
+	_spell_picker.visible = drafting and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting
 	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY
 	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and l.get("leader", 0) == l.get("you", -1)
@@ -405,6 +415,7 @@ func _refresh() -> void:
 		_draw_bans()
 		_draw_cards()
 		_draw_detail()
+		_draw_spells()
 	_update_banner()
 
 
@@ -442,6 +453,9 @@ func _draw_teams(drafting: bool) -> void:
 					line = _name_of(ds.hover) + "?"
 				else:
 					line = "..."
+				var sp: Array = ds.get("spells", [])
+				if not sp.is_empty():
+					line += "  ·  " + " / ".join(sp.map(func(id): return Spells.by_id(id).short_name if Spells.by_id(id) != null else id))
 				if active.has("%d:%d" % [t, s]):
 					line += "   « banning" if active["%d:%d" % [t, s]] >= 0 else "   « picking"
 			elif seat.peer != 0:
@@ -450,6 +464,9 @@ func _draw_teams(drafting: bool) -> void:
 			b.text = "%s\n%s" % [who, line]
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.custom_minimum_size = Vector2(230, 56)
+			# Long lines (spells, turn marker) trim instead of widening the column.
+			b.clip_text = true
+			b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			b.focus_mode = Control.FOCUS_NONE
 			b.add_theme_font_size_override("font_size", 16)
 			if you:
@@ -506,6 +523,21 @@ func _draw_detail() -> void:
 	_detail.text = "[center][b]%s[/b], %s  ·  %s\n%s\n[color=#%s]%s[/color][/center]" % [
 		d.display_name, d.title.to_lower() if d.title != "" else d.champion_class.to_lower(),
 		d.champion_class, d.description, COL_DIM.to_html(false), "   ".join(abilities)]
+
+
+## Our spells as the server has them, and the class to suggest for: our pick,
+## else our hover, else the card we clicked.
+func _draw_spells() -> void:
+	var st := net.draft_state
+	var t: int = net.lobby.get("team", -1)
+	var s: int = net.lobby.get("seat", -1)
+	if t < 0 or s < 0 or t >= st.get("teams", []).size() or s >= st.teams[t].size():
+		return
+	var seat: Dictionary = st.teams[t][s]
+	var path: String = seat.pick if seat.pick != "" else (seat.hover if seat.hover != "" else _selected)
+	var d = _by_path.get(path)
+	_spell_picker.set_class(d.champion_class if d != null else "")
+	_spell_picker.show_ids(seat.get("spells", []))
 
 
 func _update_banner() -> void:

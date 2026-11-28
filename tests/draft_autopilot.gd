@@ -3,13 +3,17 @@ extends Node
 ## Test helper: plays the online lobby and draft for a test client. Add it as
 ## a child once DedicatedServer exists. It presses Ready in the lobby, bans
 ## the first free champion, and locks `champion` (or the first free one if
-## that's taken) when it's our turn to pick.
+## that's taken) when it's our turn to pick. With `spells` set, it sends
+## those two utility spell ids once the draft starts.
 
 var net: DedicatedServer
 ## Resource path of the champion to pick.
 var champion := "res://data/ember.tres"
 ## Press Start as well as Ready (only works for the lobby leader).
 var press_start := true
+## Utility spell ids to take (empty: leave the class pair).
+var spells: Array = []
+var _spells_sent := false
 
 
 func _ready() -> void:
@@ -29,6 +33,11 @@ func _on_lobby(info: Dictionary) -> void:
 
 func _on_draft(state: Dictionary) -> void:
 	var lobby := net.lobby
+	if state.is_empty():
+		_spells_sent = false
+	elif not spells.is_empty() and not _spells_sent:
+		_spells_sent = true
+		net.send_spells(spells)
 	for a in state.get("active", []):
 		if a[0] != lobby.get("team", -1) or a[1] != lobby.get("seat", -1):
 			continue

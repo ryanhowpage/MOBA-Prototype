@@ -97,7 +97,8 @@ func _run() -> void:
 			kinds = String(prop.hint_string).split(",")
 	var no_cast := []
 	for k in kinds:
-		if not Audio.MIX.has("cast_" + k):
+		# Utility spell kinds borrow another sound (Audio.SPELL_SOUNDS).
+		if not Audio.MIX.has(Audio.SPELL_SOUNDS.get(k, "cast_" + k)):
 			no_cast.append(k)
 	_check(kinds.size() >= 13 and no_cast.is_empty(), "every ability kind (%d) has a cast sound %s" % [kinds.size(), no_cast])
 	var champs := 0

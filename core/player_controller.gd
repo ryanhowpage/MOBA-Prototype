@@ -9,6 +9,8 @@ extends Node
 ## Ctrl + Q/W/E/R: spend a skill point on that ability
 ## Ctrl + 1 / Ctrl + 2: take the left or right talent when one is open
 ## Z / X: use the first / second item active, aimed at the cursor
+## D / F: use your first / second utility spell, aimed at the cursor (Revive
+##        works while you're dead)
 ## 4: place a ward at the cursor (uses a charge of your ward-slot item)
 ## F5..F8 (5v5): start a team buff, paid from the team pool first
 ## 5: use your relic's active (Relay gate relics)
@@ -65,6 +67,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.use_active(0, cam.mouse_ground_point())
 	elif event.is_action_pressed("item_active_2"):
 		champ.use_active(1, cam.mouse_ground_point())
+	elif event.is_action_pressed("spell_1"):
+		_use_spell(0)
+	elif event.is_action_pressed("spell_2"):
+		_use_spell(1)
 	elif event.is_action_pressed("attack_move"):
 		_awaiting_attack_move = true
 	elif event.is_action_pressed("stop"):
@@ -117,6 +123,15 @@ func _process(_delta: float) -> void:
 		var p := cam.mouse_ground_point()
 		if _enemy_at(p) == null:
 			champ.order_move(p)
+
+
+## Uses utility spell `index` at the cursor; says why on the HUD if it can't.
+func _use_spell(index: int) -> void:
+	if champ.use_spell(index, cam.mouse_ground_point()):
+		return
+	var why: String = champ.last_spell_error
+	if hud != null and why != "":
+		hud.notice(why)
 
 
 func _team_buff_key(event: InputEvent) -> int:
