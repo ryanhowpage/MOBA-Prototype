@@ -316,6 +316,10 @@ func _apply_private(me: Dictionary) -> void:
 		restat = true
 	inv.ward_charges = me.ward_charges
 	inv.active_cooldowns = me.get("active_cooldowns", {})
+	_set_spells(c, me.get("spells", []))
+	var spell_cd: Array = me.get("spell_cooldowns", [])
+	for i in mini(spell_cd.size(), c.spell_cooldowns.size()):
+		c.spell_cooldowns[i] = spell_cd[i]
 	inv.quest_gold = me.quest_gold
 	# Shop.can_undo only asks whether there is history; the server keeps the real one.
 	inv._undo = [{}] if me.can_undo else []
@@ -340,6 +344,15 @@ func _apply_private(me: Dictionary) -> void:
 		if _attack_cleared_at > 0.4:
 			c.attack_target = null
 			_attack_cleared_at = 0.0
+
+
+## Gives `c` the utility spells with these ids (D then F) if they changed.
+func _set_spells(c, ids: Array) -> void:
+	if ids.is_empty() or Spells.ids_of(c.spells) == ids:
+		return
+	var seen: Dictionary = c.seen_spells.duplicate()
+	c.set_spells(Spells.from_ids(ids))
+	c.seen_spells = seen
 
 
 ## Puts the items with these ids in `c`'s slots (ward slot last). Returns true
@@ -380,6 +393,14 @@ func _apply_roster(rows: Array) -> void:
 		c.kills = r[4]
 		c.deaths = r[5]
 		c.cs = r[6]
+		if r.size() > 11:
+			_set_spells(c, r[10])
+			# Spells that have been used: everyone sees their cooldown.
+			var seen: Dictionary = r[11]
+			for slot in seen:
+				c.seen_spells[int(slot)] = true
+				if c != player and int(slot) < c.spell_cooldowns.size():
+					c.spell_cooldowns[int(slot)] = seen[slot]
 		if c != player:
 			c.gold = r[7]
 			if _set_items(c, r[8]):
