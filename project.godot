@@ -15,8 +15,8 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="MOBA Prototype"
-config/description="Phase 2: shared-lane prototype (offline, with and against bots)."
-run/main_scene="res://main.tscn"
+config/description="Positionless 5v5 MOBA prototype: offline testing with bots, and online matches on a dedicated server."
+run/main_scene="res://menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]

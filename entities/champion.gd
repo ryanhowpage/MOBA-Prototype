@@ -748,6 +748,8 @@ func _on_damage_dealt(target, amount: float) -> void:
 
 
 func _on_any_unit_died(u, killer) -> void:
+	if puppet:
+		return
 	if inventory != null and u != self:
 		inventory.on_unit_died(u, killer)
 
