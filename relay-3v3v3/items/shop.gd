@@ -3,15 +3,21 @@ extends RefCounted
 ## Shop rules and the item catalog. All functions are static.
 ##
 ## Rules: you can only buy, sell or undo while standing in your own fountain
-## (Champion.at_fountain()). Buying an item uses the components you already
+## or while dead and waiting to respawn (Champion.can_shop()). Buying an item uses the components you already
 ## own and charges only the difference. Selling returns ShopRules.sell_ratio
 ## (70%) of the item's total cost. Undo reverts the last buy or sell of the
-## current fountain visit with a full refund.
+## current fountain visit (or death) with a full refund.
 ##
 ## Game code and the UI should go through the champion's orders
 ## (order_buy, order_sell, order_undo) so a server can validate them later;
 ## the query functions here (can_buy, why_cannot_buy, buy_price, sell_price,
 ## items_by_tier, builds_into, ...) are safe to call from anywhere.
+##
+## Consumables (tier "consumable") take an item slot as one stack per item,
+## up to the item's max_stack; buying more adds to the stack. Selling a stack
+## sells one at a time. They are not part of builds: recommended paths, saved
+## builds and Suggested next ignore them (bots buy them from
+## ShopRules.starting_consumables).
 ##
 ## Items are every ItemData .tres in data/items/; adding an item needs no code.
 
@@ -123,9 +129,18 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 		return "The match is over"
 	if not item.purchasable:
 		return "Cannot be bought"
-	if not champ.at_fountain():
-		return "Only at your fountain"
+	if not champ.can_shop():
+		return "Only at your fountain or while dead"
 	var inv: Inventory = champ.inventory
+	if item.is_consumable():
+		var held := inv.consumable_count(item.id)
+		if held >= item.max_stack:
+			return "You can carry only %d" % item.max_stack
+		if held == 0 and inv.free_slot_count() < 1:
+			return "Inventory is full"
+		if spendable_gold(champ) < item.cost:
+			return "Not enough gold"
+		return ""
 	if item.unique and inv.has_item(item.id):
 		return "Already owned"
 	var used := []
@@ -182,7 +197,7 @@ static func buy(champ, item: ItemData) -> bool:
 		return false
 	var inv: Inventory = champ.inventory
 	var used := []
-	var price := item.cost - _plan(inv, item, used)
+	var price := item.cost - (0 if item.is_consumable() else _plan(inv, item, used))
 	# Once unlocked, the team pool pays first and the player covers the rest.
 	var from_pool := 0
 	if spendable_gold(champ) > champ.gold:
@@ -219,6 +234,7 @@ static func _plan(inv: Inventory, item: ItemData, used: Array) -> int:
 
 # ------------------------------------------------------- selling and undo
 
+## For a consumable, the price of one from the stack.
 static func sell_price(item: ItemData) -> int:
 	if item == null:
 		return 0
@@ -228,7 +244,7 @@ static func sell_price(item: ItemData) -> int:
 static func can_sell(champ, slot: int) -> bool:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null or Game.game_over:
 		return false
-	return champ.at_fountain() and champ.inventory.get_slot(slot) != null
+	return champ.can_shop() and champ.inventory.get_slot(slot) != null
 
 
 ## Sells the item in `slot` (0-5, or Inventory.WARD_SLOT). Prefer Champion.order_sell(slot).
@@ -238,7 +254,7 @@ static func sell(champ, slot: int) -> bool:
 	var inv: Inventory = champ.inventory
 	var value := sell_price(inv.get_slot(slot))
 	inv.record_undo(value)
-	inv.clear_slot(slot)
+	inv.take_one(slot)
 	champ.gold += value
 	inv.notify_changed()
 	return true
@@ -247,10 +263,10 @@ static func sell(champ, slot: int) -> bool:
 static func can_undo(champ) -> bool:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null or Game.game_over:
 		return false
-	return champ.at_fountain() and champ.inventory.can_undo()
+	return champ.can_shop() and champ.inventory.can_undo()
 
 
-## Reverts the last buy or sell of this fountain visit. Prefer Champion.order_undo().
+## Reverts the last buy or sell of this fountain visit or death. Prefer Champion.order_undo().
 static func undo(champ) -> bool:
 	if not can_undo(champ):
 		return false
@@ -260,10 +276,46 @@ static func undo(champ) -> bool:
 # ---------------------------------------------------- suggested builds
 
 ## Suggested item ids for the champion's class (a suggestion, never a restriction).
+## Armor items turn into their energy resist twins when the enemy team deals
+## mostly energy damage, and back when it deals mostly kinetic damage
+## (ShopRules energy_swaps / kinetic_swaps). Bots follow this list.
 static func recommended_build(champ) -> Array:
 	var builds: Dictionary = rules().recommended_builds
 	var cls: String = champ.data.champion_class if champ.data != null else ""
-	return builds.get(cls, builds.get("default", []))
+	var ids: Array = builds.get(cls, builds.get("default", []))
+	var share := enemy_energy_share(champ)
+	if share < 0.0:
+		return ids
+	var r := rules()
+	if share >= r.energy_threat_share:
+		return swap_items(ids, r.energy_swaps)
+	if share <= r.kinetic_threat_share:
+		return swap_items(ids, r.kinetic_swaps)
+	return ids
+
+
+## Average energy share of the damage the champion's living-or-dead enemy
+## champions deal (0 = all kinetic, 1 = all energy), or -1 with no enemies.
+static func enemy_energy_share(champ) -> float:
+	if champ == null or not is_instance_valid(champ):
+		return -1.0
+	var total := 0.0
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team != champ.team and u.get("data") is ChampionData:
+			total += u.data.energy_damage_share()
+			n += 1
+	return total / n if n > 0 else -1.0
+
+
+## `ids` with each id found in `swaps` replaced, unless the replacement is
+## already in the list (no item is suggested twice).
+static func swap_items(ids: Array, swaps: Dictionary) -> Array:
+	var out := []
+	for id in ids:
+		var to: String = swaps.get(id, id)
+		out.append(id if (to != id and (ids.has(to) or out.has(to))) else to)
+	return out
 
 
 ## Build paths for this champion: the player's own saved builds first
@@ -287,6 +339,25 @@ static func recommended_paths(data: Resource) -> Array:
 	return _champion_builds.paths_for(data)
 
 
+## The consumables bots buy alongside their starter, as item ids in buy order
+## (repeated for more than one): the class's list in
+## ShopRules.starting_consumables, cut to what the starting gold covers after
+## `starter` (an ItemData, or null for the whole list).
+static func starting_consumables(data: Resource, starter: ItemData) -> Array:
+	var lists: Dictionary = rules().starting_consumables
+	var cls: String = data.champion_class if data != null and "champion_class" in data else ""
+	var wanted: Array = lists.get(cls, lists.get("default", []))
+	var budget := rules().starting_gold - (starter.cost if starter != null else 0)
+	var out := []
+	for id in wanted:
+		var it := get_item(str(id))
+		if it == null or not it.is_consumable() or it.cost > budget:
+			continue
+		budget -= it.cost
+		out.append(it.id)
+	return out
+
+
 ## The next item on the suggested build that the champion does not own yet.
 ## Starters are skipped once a component or completed item is owned.
 static func next_build_target(champ) -> ItemData:
@@ -295,11 +366,12 @@ static func next_build_target(champ) -> ItemData:
 
 ## The next item in `ids` (a build in buy order) that the champion does not
 ## own yet. Starters are skipped once a component or completed item is owned.
+## Consumables are never part of a build and are skipped.
 static func next_in_build(champ, ids: Array) -> ItemData:
 	var inv: Inventory = champ.inventory
 	for id in ids:
 		var item := get_item(id)
-		if item == null or inv.has_item(item.id):
+		if item == null or item.is_consumable() or inv.has_item(item.id):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
 			continue

@@ -2,18 +2,19 @@ class_name ShopPanel
 extends PanelContainer
 ## The shop window. P opens and closes it, Escape closes it.
 ##
-## Items are grouped by tier. Left-click an item to see its stats, recipe and
+## Items are grouped by tier. Consumables stack in one item slot; their tiles
+## show how many you hold. Left-click an item to see its stats, recipe and
 ## what it builds into; right-click it (or press Buy) to buy it. Prices shown
 ## are what you would pay now, after components you already own.
 ##
 ## This panel never changes game state itself: buying, selling and undo go
 ## through the champion's orders (order_buy, order_sell, order_undo), and the
-## Shop rules decide what is allowed (own fountain only, gold, free slots).
+## Shop rules decide what is allowed (own fountain or dead, gold, free slots).
 
 const TILE_SIZE := Vector2(190, 30)
 const DETAILS_WIDTH := 236
 const DETAIL_ICON := 72
-const TIER_TITLES := {"starter": "Starter", "component": "Components", "completed": "Completed"}
+const TIER_TITLES := {"consumable": "Consumables", "starter": "Starter", "component": "Components", "completed": "Completed"}
 const COL_OK := Color(0.55, 1.0, 0.55)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_BAD := Color(1.0, 0.45, 0.4)
@@ -212,6 +213,8 @@ func _make_tile(it: ItemData) -> Button:
 		tip += "\n" + it.stat_text()
 	if it.identity != "":
 		tip += "\n" + it.identity
+	if it.restore_text() != "":
+		tip += "\n" + it.restore_text()
 	b.tooltip_text = tip
 
 	# One line per tile: name on the left, price on the right.
@@ -305,7 +308,7 @@ func _build_details() -> void:
 	row.add_child(_sell)
 
 	_undo = _button("Undo last buy or sell")
-	_undo.tooltip_text = "Full refund. Only during this fountain visit."
+	_undo.tooltip_text = "Full refund. Only during this fountain visit or death."
 	_undo.pressed.connect(_on_undo_pressed)
 	_d_box.add_child(_undo)
 
@@ -352,10 +355,12 @@ func _show_details() -> void:
 		info += " (ward slot)"
 	if selected.unique:
 		info += ", limit one"
+	if selected.is_consumable():
+		info += ", stacks to %d in one slot" % selected.max_stack
 	if selected.identity != "":
 		info += "\n" + selected.identity
 	_d_info.text = info
-	_d_stats.text = selected.stat_text()
+	_d_stats.text = selected.stat_text() if not selected.is_consumable() else selected.restore_text()
 	_d_stats.visible = _d_stats.text != ""
 	_d_desc.text = selected.description
 	_d_desc.visible = selected.description != ""
@@ -402,7 +407,10 @@ func _refresh() -> void:
 	_gold.text = "Gold %d" % champ.gold
 	if Shop.spendable_gold(champ) > champ.gold:
 		_gold.text += "  + pool %d" % Game.pool.available(champ.team)
-	if champ.at_fountain():
+	if not champ.alive:
+		_status.text = "Shopping while you respawn"
+		_status.add_theme_color_override("font_color", COL_OK)
+	elif champ.at_fountain():
 		_status.text = "At your fountain"
 		_status.add_theme_color_override("font_color", COL_OK)
 	else:
@@ -415,6 +423,9 @@ func _refresh() -> void:
 		var price_label: Label = t["price"]
 		var price := Shop.buy_price(champ, it)
 		var name_label: Label = t["name"]
+		if it.is_consumable():
+			var held: int = champ.inventory.consumable_count(it.id)
+			name_label.text = it.display_name if held <= 0 else "%s x%d" % [it.display_name, held]
 		if it.unique and champ.inventory.has_item(it.id):
 			# Owned: green name, no price (the details say "Already owned").
 			price_label.text = ""
@@ -458,7 +469,7 @@ func _refresh() -> void:
 			and champ.inventory.get_slot(selected_slot) == selected
 	_sell.visible = can_sell
 	if can_sell:
-		_sell.text = "Sell for %d" % Shop.sell_price(selected)
+		_sell.text = ("Sell one for %d" if selected.is_consumable() else "Sell for %d") % Shop.sell_price(selected)
 		_sell.disabled = not Shop.can_sell(champ, selected_slot)
 
 

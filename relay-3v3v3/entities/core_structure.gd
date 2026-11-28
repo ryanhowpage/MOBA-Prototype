@@ -16,6 +16,7 @@ func configure(t: int) -> void:
 	max_hp = 4000.0
 	hp = max_hp
 	armor = 20.0
+	energy_resist = 20.0
 	attack_damage = 0.0
 	attack_range = 0.0
 	move_speed = 0.0

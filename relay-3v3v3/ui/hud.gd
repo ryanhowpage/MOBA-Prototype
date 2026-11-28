@@ -8,6 +8,8 @@ extends CanvasLayer
 
 ## A team buff row was clicked (5v5); main.gd passes it to the controller.
 signal team_buff_pressed(index)
+## Right-click (or right-drag) on the minimap: move to world point `p`.
+signal minimap_move(p, fresh)
 
 var champ = null
 ## The opponent, set by main.gd. The scoreboard lists every champion, so the
@@ -78,6 +80,7 @@ func _ready() -> void:
 	_minimap = Minimap.new()
 	_minimap.champ = champ
 	add_child(_minimap)
+	_minimap.move_ordered.connect(func(p, fresh): minimap_move.emit(p, fresh))
 	# 270 px wide so it clears the champion panel at 1280 x 720.
 	if Game.lanes.size() > 1:
 		# Square map: a square minimap.
@@ -123,6 +126,7 @@ func _ready() -> void:
 	_items.alignment = BoxContainer.ALIGNMENT_CENTER
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
+	_items.slot_dropped.connect(_on_slot_dropped)
 
 	_banner = _label(Vector2.ZERO, 64)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -171,12 +175,14 @@ func _set_help_expanded(on: bool) -> void:
 	_help.text = "\n".join([
 		"Right-click: move / attack   A + left-click: attack-move   S: stop",
 		"Q W E R: abilities at cursor   Ctrl + Q/W/E/R: learn a rank",
-		"D/F: utility spells   Z/X: item actives   4: ward   Ctrl + 1/2: talent",
+		"1-6: use the item in that slot (drag items to rearrange)   7: ward",
+		"D/F: utility spells   Z/X: item actives   Ctrl + 1/2: talent",
 		"B: recall   T: base teleport",
 		"G: recapture / pick up / use cell   H: last-hit helper",
-		"F5-F8 (or click the strip): team buffs from pool gold   5: relic",
-		"P: shop (at your fountain)   Tab (hold): scoreboard   C: attack range",
+		"F5-F8 (or click the strip): team buffs from pool gold   8: relic",
+		"P: shop (at your fountain or while dead)   Tab (hold): scoreboard   C: attack range",
 		"Space: center camera   Y: camera lock   Wheel: zoom",
+		"Minimap: left-click / drag to look   right-click to move",
 		menu_keys + "   F10: audio",
 		"F2: hide controls",
 	])
@@ -336,6 +342,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## True while a button pressed on the minimap is still held (looking or
+## steering from it), even if the mouse has since left it.
+func minimap_busy() -> bool:
+	return _minimap != null and _minimap.is_busy()
+
+
 ## True while the mouse is over a HUD panel that takes clicks, so the player
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
@@ -361,6 +373,13 @@ func _on_slot_right_clicked(slot: int) -> void:
 		_shop.sell_slot(slot)
 	else:
 		_shop.open_slot(slot)
+
+
+## An item was dragged onto another slot: swap them (an order, so it reaches
+## the server online). Number keys follow the item.
+func _on_slot_dropped(from: int, to: int) -> void:
+	if champ != null and is_instance_valid(champ) and not Game.game_over:
+		champ.order_swap_slots(from, to)
 
 
 func _on_match_ended(winner_team: int) -> void:

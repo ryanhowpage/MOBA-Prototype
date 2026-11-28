@@ -111,5 +111,5 @@ func on_ability_hit(caster, target) -> void:
 			continue
 		bond.ready_at = Game.match_time + s.combo_cooldown
 		var dmg: float = s.combo_damage + s.combo_damage_per_level * (caster.level - 1)
-		target.take_damage(dmg, caster)
+		target.take_damage(dmg, caster, Unit.damage_type_from(s.combo_damage_type))
 		combo_fired.emit(bond, caster, target, dmg)

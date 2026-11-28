@@ -15,4 +15,5 @@ description = "A wrist-mounted shield emitter that soaks the first hits of a fig
 unique = true
 max_hp = 100.0
 armor = 6.0
+energy_resist = 6.0
 hp_regen = 1.2

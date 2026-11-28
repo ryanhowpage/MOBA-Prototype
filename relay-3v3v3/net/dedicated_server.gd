@@ -13,7 +13,9 @@ extends Node
 ##
 ## Phases: the server cycles lobby -> draft -> match -> results -> lobby.
 ##   Lobby: players join a seat on the team with fewer players (they can move
-##     to any free seat) and press Ready. When every player is ready, or the
+##     to any free seat) and press Ready. The lobby leader can change the map
+##     and team size here (rpc_lobby_settings) between matches, so nobody
+##     has to restart the server to play a different map. When every player is ready, or the
 ##     lobby leader (the player who joined first) presses Start, a short
 ##     countdown starts the draft.
 ##   Draft: net/draft.gd runs the champion draft (blind bans, then snake
@@ -36,9 +38,13 @@ extends Node
 ## machine, and it survives scene reloads between matches.
 ##
 ## Run a server from the project folder:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2
-## or from an exported game:  MOBA.exe --headless -- --server --port=7777
-## Options (all optional): --port=7777  --max-players=10  --team-size=N  --tick-rate=30
+##   godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2
+## or from an exported game:  MOBA.exe --headless -- --server --port=7777 --map=prime
+## Options (all optional): --port=7777  --max-players=10  --map=prime|spire
+##   --team-size=N  --tick-rate=30
+##   --map picks the first map (default: Relay Prime for 5v5, otherwise The
+##   Spire) and --team-size the champions per team on it; the lobby leader
+##   can change both between matches.
 ##   --quick-draft (short lobby countdown, instant bot picks: for testing)
 
 signal connected_to_server
@@ -61,8 +67,15 @@ signal notice_received(text: String, color: Color)
 signal match_over(winner_team: int)
 signal disconnected
 
-## Bump whenever an RPC signature or the snapshot layout changes.
-const PROTOCOL_VERSION := 5
+## Bump whenever an RPC signature or the snapshot layout changes, or when
+## client and server must agree on new game data (6: energy damage, energy
+## resist and its items; an older client would order items this server lacks.
+## 7: consumables, item slot keys and moving items between slots.
+## 8: effect recipes and events, status flags; see visuals/fx_director.gd.
+## 9: flat armor and energy pen and their items.
+## 10: recall animations. 11: teleport animations and assist gold.
+## 12: base teleport online. 13: map choice and the leader's lobby settings).
+const PROTOCOL_VERSION := 13
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -84,6 +97,8 @@ const STATS_INTERVAL := 10.0
 ## Seconds between roster updates (every champion's level, score and items).
 const ROSTER_INTERVAL := 1.0
 const MAX_ITEM_ID_LENGTH := 64
+## Largest team size the lobby leader can choose.
+const MAX_TEAM_SIZE := 5
 const CHAMPION_DIR := "res://data/"
 
 ## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level],
@@ -116,6 +131,8 @@ var max_players := 10
 var tick_rate := 30
 ## Champions per team, 0 = match_setup.tres default.
 var team_size := 0
+## The map (a MatchSetup.MAP_* id), "" = the default for the team size.
+var map_id := ""
 ## Lobby and draft timers (data/draft_rules.tres; --quick-draft shortens them).
 var draft_rules: DraftRules = DRAFT_RULES
 
@@ -155,6 +172,8 @@ var _roster_left := 0.0
 var _restart_left := -1.0
 ## Effect nodes (shots, zones) added to the world since the last tick.
 var _new_effects: Array = []
+## Ability effect events (FxDirector.describe) since the last tick.
+var _new_fx_events: Array = []
 
 ## Client state ----------------------------------------------------------
 var my_champ_id := 0
@@ -207,8 +226,9 @@ func start_server() -> Error:
 	# The simulation runs in _process, so cap frames to the tick rate. Without
 	# this a headless server spins as fast as it can and uses a whole core.
 	Engine.max_fps = tick_rate
-	print("DedicatedServer: listening on UDP %d, up to %d players, %d ticks/s, protocol %d"
-		% [port, max_players, tick_rate, PROTOCOL_VERSION])
+	print("DedicatedServer: listening on UDP %d, up to %d players, %d ticks/s, protocol %d, %s %dv%d"
+		% [port, max_players, tick_rate, PROTOCOL_VERSION, MatchSetup.map_title(current_map()),
+		seats_per_team(), seats_per_team()])
 	return OK
 
 
@@ -232,6 +252,11 @@ func _read_args() -> void:
 				max_players = clampi(value.to_int(), 1, 32)
 			"team-size":
 				team_size = clampi(value.to_int(), 0, 5)
+			"map":
+				map_id = value.strip_edges().to_lower()
+				if map_id != "" and not map_id in MatchSetup.MAPS:
+					push_warning("DedicatedServer: unknown map '%s' (try %s); using the default" % [value, ", ".join(MatchSetup.MAPS)])
+					map_id = ""
 			"tick-rate":
 				tick_rate = clampi(value.to_int(), 10, 60)
 			"quick-draft":
@@ -249,6 +274,7 @@ func world_ready(w) -> void:
 	world = null
 	_units_by_id.clear()
 	_new_effects.clear()
+	_new_fx_events.clear()
 	_restart_left = -1.0
 	if _seats.is_empty():
 		_build_seats()
@@ -260,6 +286,11 @@ func world_ready(w) -> void:
 ## Champions per team in this server's matches.
 func seats_per_team() -> int:
 	return clampi(team_size if team_size > 0 else SETUP.team_size, 1, 5)
+
+
+## The map the next match plays on (a MatchSetup.MAP_* id).
+func current_map() -> String:
+	return MatchSetup.checked_map(map_id, seats_per_team())
 
 
 func _build_seats() -> void:
@@ -283,6 +314,9 @@ func attach_world(w) -> void:
 		Game.match_ended.connect(_on_match_ended)
 	if not Game.unit_died.is_connected(_on_unit_died):
 		Game.unit_died.connect(_on_unit_died)
+	if not Game.fx.is_connected(_on_game_fx):
+		Game.fx.connect(_on_game_fx)
+	_new_fx_events.clear()
 	w.child_entered_tree.connect(_on_world_child)
 	var ts = Game.team_systems
 	if ts != null:
@@ -400,6 +434,7 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		rows.append(row)
 	var p: Dictionary = _peers.get(peer_id, {})
 	return {"phase": phase, "team_size": seats_per_team(), "team_count": TEAM_COUNT,
+		"map": current_map(), "maps": MatchSetup.MAPS.duplicate(), "max_team_size": MAX_TEAM_SIZE,
 		"seats": rows, "leader": _leader, "you": peer_id,
 		"team": p.get("team", -1), "seat": p.get("seat", -1),
 		"countdown": _countdown, "in_match": phase == PHASE_MATCH}
@@ -530,12 +565,12 @@ func _on_draft_finished() -> void:
 	draft = null
 	phase = PHASE_MATCH
 	_broadcast_lobby()
-	_scene.start_drafted_match(seats_per_team(), picks, spells)
+	_scene.start_drafted_match(seats_per_team(), picks, spells, current_map())
 	if _human_count() > 0:
 		# Hold the world still until every player has loaded the match.
 		world.process_mode = Node.PROCESS_MODE_DISABLED
 		_load_left = draft_rules.load_timeout
-	print("DedicatedServer: draft done, match starts")
+	print("DedicatedServer: draft done, match starts on %s" % MatchSetup.map_title(current_map()))
 
 
 func _all_loaded() -> bool:
@@ -628,7 +663,8 @@ func _send_view(peer_id: int, effects: Array) -> void:
 		_gone.rpc_id(peer_id, gone)
 	var seen_fx := []
 	for e in effects:
-		if e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)):
+		if e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
+				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))):
 			seen_fx.append(e.fx)
 	if not seen_fx.is_empty():
 		_effects.rpc_id(peer_id, seen_fx)
@@ -657,6 +693,9 @@ func _describe(u) -> Dictionary:
 		d.kind = "champion"
 		d.data = u.data.resource_path if u.data != null else ""
 		d.spawn = Vector2(u.spawn_point.x, u.spawn_point.z)
+		# Seconds of recall left (-1: none), so a champion that comes into
+		# sight mid-recall shows how far it has charged.
+		d.rl = u.recall_left
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
@@ -709,6 +748,7 @@ func _flags(u) -> int:
 		f |= FLAG_STASIS
 	if u is ScanProbe and u.sight_radius > 0.0:
 		f |= FLAG_SCANNING
+	f |= StatusFx.extra_flags(u)
 	if u.is_champion:
 		if u.is_recalling():
 			f |= FLAG_RECALLING
@@ -733,11 +773,13 @@ func _private_state(c) -> Dictionary:
 	return {
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
 		"cooldowns": c.cooldowns.duplicate(), "respawn_left": c.respawn_left,
-		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "cs": c.cs,
+		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
 		"talents": c.talent_picks.duplicate(), "target": _id_of(c.attack_target),
 		"ward_charges": inv.ward_charges if inv != null else 0,
 		"active_cooldowns": inv.active_cooldowns.duplicate() if inv != null else {},
+		"counts": inv.counts.duplicate() if inv != null else [],
+		"restores": _restores_state(inv),
 		"spells": Spells.ids_of(c.spells), "spell_cooldowns": c.spell_cooldowns.duplicate(),
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
 		"can_undo": inv != null and inv.can_undo(),
@@ -745,7 +787,29 @@ func _private_state(c) -> Dictionary:
 		"channel_left": c.channel_left, "channel_time": c.channel_time, "channel_label": c.channel_label,
 		"pool_gold": Game.pool.gold[c.team] if Game.pool != null else 0.0,
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
+		"teleport": _teleport_state(c),
 	}
+
+
+## What the client needs for T (5v5): why it can't base-teleport now ("" if
+## it can) and the destinations it would pick from, as [x, z, label].
+func _teleport_state(c) -> Dictionary:
+	var ts = Game.team_systems
+	if ts == null:
+		return {"why": "Base teleport is only on the 5v5 map", "dests": []}
+	var dests := []
+	for d in ts.teleport_destinations(c.team):
+		dests.append([d.pos.x, d.pos.z, d.label])
+	return {"why": ts.why_cannot_teleport(c), "dests": dests}
+
+
+## The consumables working on a champion: item id -> seconds left (for the HUD).
+static func _restores_state(inv: Inventory) -> Dictionary:
+	var out := {}
+	if inv != null:
+		for r in inv.restores:
+			out[r.id] = r.left
+	return out
 
 
 ## 5v5: where the tower ruins are (and whether a tower stands on each), and
@@ -783,8 +847,14 @@ func _roster_rows() -> Array:
 				seen_cd[slot] = u.spell_cooldown(slot)
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
-				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd])
+				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists])
 	return out
+
+
+## Casts, hits, buffs and passives clients draw effects for (visuals/fx_director.gd).
+func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	if is_server and world != null and kind in FxDirector.KINDS:
+		_new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
 
 
 func _on_world_child(node: Node) -> void:
@@ -792,7 +862,7 @@ func _on_world_child(node: Node) -> void:
 		_new_effects.append(node)
 
 
-## Turns the effect nodes added since the last tick into messages:
+## Turns the effect nodes and effect events since the last tick into messages:
 ## {team, x, z, fx} where fx is what the client needs to draw it.
 ## Positions are read now, a tick after they were added, once they are placed.
 func _collect_effects() -> Array:
@@ -815,19 +885,36 @@ func _collect_effects() -> Array:
 			team = n.team
 			fx = {"k": "shot", "team": team, "x": pos.x, "y": pos.y, "z": pos.z,
 				"dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
-				"range": maxf(0.0, n.max_range - n._traveled), "width": n.width}
+				"range": maxf(0.0, n.max_range - n._traveled), "width": n.width,
+				"st": n.fx_style, "src": _id_of(n.caster)}
 		elif n is AreaEffect:
 			team = n.team
 			var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0
 			fx = {"k": "area", "x": pos.x, "z": pos.z, "r": n.radius,
-				"delay": maxf(0.0, n.delay - n._time), "stun": stuns}
+				"delay": maxf(0.0, n.delay - n._time), "stun": stuns, "st": n.fx_style}
 		elif n is FieldEffect:
 			team = n.team
 			fx = {"k": "field", "x": pos.x, "z": pos.z, "r": n.ability.radius,
 				"delay": maxf(0.0, n.ability.delay - n._time),
-				"dur": n.ability.duration}
+				"dur": n.ability.duration, "st": n.fx_style}
 		out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx})
 	_new_effects.clear()
+	for ev in _new_fx_events:
+		var u = ev.get("unit")
+		var team := -1
+		if u != null and is_instance_valid(u):
+			team = u.team
+		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
+		if ev.e.begins_with("teleport_"):
+			if ev.get("tk", "") == "base":
+				# A base teleport's landing marker shows to both teams (counterplay).
+				e["all"] = true
+			elif ev.has("px"):
+				# Relay Transit: seen where the champion stands or where it lands.
+				e["x2"] = ev.px
+				e["z2"] = ev.pz
+		out.append(e)
+	_new_fx_events.clear()
 	return out
 
 
@@ -1007,6 +1094,76 @@ func rpc_lobby_start() -> void:
 	_broadcast_lobby()
 
 
+## The lobby leader picks the next match's map (a MatchSetup.MAP_* id) and
+## champions per team. Everyone's Ready clears, so nobody starts a match they
+## didn't agree to; players keep their team, and their seat where it still
+## exists. A team size too small for the players in the lobby is refused.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_lobby_settings(map: String, size: int) -> void:
+	var peer_id := _lobby_sender()
+	if peer_id == 0 or peer_id != _leader or phase != PHASE_LOBBY:
+		return
+	if apply_lobby_settings(map, size):
+		var text := "%s changed the next match to %dv%d on %s" % [_peers[peer_id].name,
+			seats_per_team(), seats_per_team(), MatchSetup.map_title(current_map())]
+		for id in _peers:
+			_notice.rpc_id(id, text, DarkRelay.UI_LINE)
+
+
+## Sets the next match's map and team size (see rpc_lobby_settings). Returns
+## true if anything changed.
+func apply_lobby_settings(map: String, size: int) -> bool:
+	if not map in MatchSetup.MAPS or size < 1 or size > MAX_TEAM_SIZE:
+		return false
+	if size * TEAM_COUNT < _human_count():
+		return false
+	if map == current_map() and size == seats_per_team():
+		return false
+	map_id = map
+	if size != seats_per_team():
+		team_size = size
+		_reseat()
+	_forced_start = false
+	for id in _peers:
+		_peers[id].ready = false
+	_update_countdown()
+	_broadcast_lobby()
+	print("DedicatedServer: next match is %dv%d on %s" % [size, size, MatchSetup.map_title(current_map())])
+	return true
+
+
+## Rebuilds the seats for a new team size. Players keep their seat if it
+## still exists, else move to a free seat on their team, else to the team
+## with fewest players.
+func _reseat() -> void:
+	_build_seats()
+	var moved: Array = []
+	var order: Array = _peers.keys()
+	order.sort_custom(func(a, b): return _peers[a].joined_at < _peers[b].joined_at)
+	for id in order:
+		var p: Dictionary = _peers[id]
+		if p.team >= 0 and p.team < _seats.size() and p.seat >= 0 and p.seat < _seats[p.team].size() \
+				and _seats[p.team][p.seat] == 0:
+			_seats[p.team][p.seat] = id
+		else:
+			moved.append(id)
+	for id in moved:
+		var p: Dictionary = _peers[id]
+		var seat := -1
+		if p.team >= 0 and p.team < _seats.size():
+			seat = _seats[p.team].find(0)
+		if seat >= 0:
+			_seats[p.team][seat] = id
+			p.seat = seat
+		else:
+			var spot := _free_seat_for_newcomer()
+			if spot.is_empty():
+				continue
+			_seats[spot[0]][spot[1]] = id
+			p.team = spot[0]
+			p.seat = spot[1]
+
+
 ## Show teammates which champion we're thinking of ("" clears it).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_draft_hover(path: String) -> void:
@@ -1129,6 +1286,21 @@ func rpc_place_ward(pos: Vector2) -> void:
 		c.order_place_ward(_ground(pos))
 
 
+## T then a click (5v5): base teleport to the destination nearest `pos`.
+## The server checks everything (open, in the fountain, no cell, a
+## destination) and answers with a notice if it didn't start.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_base_teleport(pos: Vector2) -> void:
+	var c = _order_champ()
+	if c == null or not _ok_pos(pos):
+		return
+	var why := "Base teleport is only on the 5v5 map"
+	if Game.team_systems != null:
+		why = Game.team_systems.start_teleport(c, _ground(pos))
+	if why != "":
+		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_recall() -> void:
 	var c = _order_champ()
@@ -1150,6 +1322,22 @@ func rpc_sell(slot: int) -> void:
 		c.order_sell(slot)
 
 
+## Number key on a consumable's slot: drink one.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_use_consumable(item_id: String) -> void:
+	var c = _order_champ()
+	if c != null and item_id.length() <= MAX_ITEM_ID_LENGTH:
+		c.order_use_consumable(item_id)
+
+
+## Dragging an item on the item bar: swap two item slots (0-5).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_swap_slots(a: int, b: int) -> void:
+	var c = _order_champ()
+	if c != null and a >= 0 and b >= 0 and a < Inventory.ITEM_SLOTS and b < Inventory.ITEM_SLOTS:
+		c.order_swap_slots(a, b)
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_undo() -> void:
 	var c = _order_champ()
@@ -1162,12 +1350,15 @@ func rpc_undo() -> void:
 ## "Host game": starts a dedicated server in the background, as a second copy
 ## of this game (headless, so no window). The host then joins it on 127.0.0.1
 ## like everyone else. Returns the process id, or 0 if it couldn't start.
-func host_local_server(server_port: int, size: int) -> int:
+## `map` is a MatchSetup.MAP_* id ("" picks by team size).
+func host_local_server(server_port: int, size: int, map := "") -> int:
 	stop_local_server()
 	var args := PackedStringArray()
 	if OS.has_feature("editor") or not OS.has_feature("template"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	args.append_array(["--headless", "--", "--server", "--port=%d" % server_port, "--team-size=%d" % size])
+	if map != "":
+		args.append("--map=" + map)
 	var pid := OS.create_process(OS.get_executable_path(), args)
 	hosted_pid = maxi(pid, 0)
 	return hosted_pid
@@ -1239,6 +1430,7 @@ func _on_server_gone() -> void:
 func send_seat(team: int, seat: int) -> void: rpc_lobby_seat.rpc_id(1, team, seat)
 func send_ready(on: bool) -> void: rpc_lobby_ready.rpc_id(1, on)
 func send_start() -> void: rpc_lobby_start.rpc_id(1)
+func send_lobby_settings(map: String, size: int) -> void: rpc_lobby_settings.rpc_id(1, map, size)
 func send_hover(champion_path: String) -> void: rpc_draft_hover.rpc_id(1, champion_path)
 func send_lock(champion_path: String) -> void: rpc_draft_lock.rpc_id(1, champion_path)
 func send_spells(ids: Array) -> void: rpc_draft_spells.rpc_id(1, ids)
@@ -1254,9 +1446,12 @@ func send_pick_talent(index: int) -> void: rpc_pick_talent.rpc_id(1, index)
 func send_interact() -> void: rpc_interact.rpc_id(1)
 func send_place_ward(p: Vector3) -> void: rpc_place_ward.rpc_id(1, Vector2(p.x, p.z))
 func send_recall() -> void: rpc_recall.rpc_id(1)
+func send_base_teleport(p: Vector3) -> void: rpc_base_teleport.rpc_id(1, Vector2(p.x, p.z))
 func send_buy(item_id: String) -> void: rpc_buy.rpc_id(1, item_id)
 func send_sell(slot: int) -> void: rpc_sell.rpc_id(1, slot)
 func send_undo() -> void: rpc_undo.rpc_id(1)
+func send_use_consumable(item_id: String) -> void: rpc_use_consumable.rpc_id(1, item_id)
+func send_swap_slots(a: int, b: int) -> void: rpc_swap_slots.rpc_id(1, a, b)
 
 
 ## D / F: utility spell `index` (0 or 1). Revive works while dead. The

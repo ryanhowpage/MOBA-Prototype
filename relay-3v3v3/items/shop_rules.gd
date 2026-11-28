@@ -5,6 +5,24 @@ extends Resource
 
 ## Gold each champion starts the match with.
 @export var starting_gold := 500
+
+@export_group("Income")
+## Every champion, players and bots alike, earns `passive_gold` every
+## `passive_gold_interval` seconds of match time, alive or dead. Paid by the
+## simulation (the server online) and never skimmed into the team pool.
+@export var passive_gold := 5.0
+@export var passive_gold_interval := 10.0
+## Gold for the champion who lands the killing blow on an enemy champion.
+@export var kill_gold := 300.0
+## Enemies of the victim who damaged, stunned or slowed them in the last
+## `assist_window` seconds, or healed or shielded one of those champions (or
+## the killer) in that time, earn an assist.
+@export var assist_window := 10.0
+## Assisters split this share of kill_gold evenly (0.5 of 300: one assister
+## gets 150, three get 50 each). Paid on top of the killer's kill_gold, and
+## also when a tower or minion lands the last hit.
+@export var assist_gold_share := 0.5
+@export_group("")
 ## Share of an item's total cost returned when selling it.
 @export var sell_ratio := 0.7
 ## Items with an active (ItemData.active) one champion can hold at once. The
@@ -14,3 +32,22 @@ extends Resource
 ## shop window's "Suggested next" button. A suggestion only: anyone can buy any item.
 ## "default" covers classes without their own list.
 @export var recommended_builds: Dictionary = {}
+## Consumables bots buy with their starter, per champion class: item ids in
+## buy order, repeated for more than one. Bots buy what their gold covers
+## after the starter and restock later. Not shown in builds: consumables
+## never affect item builds. "default" covers classes without their own list.
+@export var starting_consumables: Dictionary = {}
+## Bots keep buying consumables back up to their starting list on each
+## fountain visit until they own this many completed items.
+@export var bot_restock_until_completed := 2
+
+@export_group("Resist swaps")
+## When the enemy team's average ChampionData.energy_damage_share() is at
+## least this, recommended_build() swaps items with `energy_swaps` (armor item
+## id -> energy resist item id), so bots buy energy resist against casters.
+@export var energy_threat_share := 0.55
+@export var energy_swaps: Dictionary = {}
+## When it is at most this (mostly kinetic damage), `kinetic_swaps` turns
+## energy resist items back into their armor twins.
+@export var kinetic_threat_share := 0.3
+@export var kinetic_swaps: Dictionary = {}

@@ -4,7 +4,8 @@ extends Control
 ## ring (a gold badge shows unspent skill points), the passive, the Q/W/E/R
 ## ability boxes with cooldowns and rank pips, the D and F utility spell
 ## boxes, health (with any shield) and mana bars, gold, CS, K/D and a compact
-## stats grid. Hover a spell for its numbers. Hover an ability or the
+## stats grid. Abilities, the passive and spells show their icons
+## (AbilityIcons), or their names when they have none. Hover a spell for its numbers. Hover an ability or the
 ## passive for its numbers. An ability that can take a skill point shows a
 ## gold +; clicking it (or Ctrl + its key) learns the next rank through
 ## Champion.order_level_ability. Otherwise it only reads game state.
@@ -39,6 +40,8 @@ const COL_TEXT := Color(1, 1, 1)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 
 var champ = null
+## The icon shown beside the tooltip text (set by _get_tooltip).
+var _tip_icon: Texture2D = null
 
 
 func _ready() -> void:
@@ -61,19 +64,37 @@ func _spell_rect(i: int) -> Rect2:
 
 
 func _get_tooltip(at_position: Vector2) -> String:
+	_tip_icon = null
 	if not _has_champ():
 		return ""
 	for i in champ.spells.size():
 		if _spell_rect(i).has_point(at_position):
+			_tip_icon = AbilityIcons.spell(champ.spells[i])
 			return Spells.describe(champ.spells[i], champ.level, Spells.KEYS[i] if i < Spells.KEYS.size() else "")
 	for i in champ.ability_order.size():
 		if _ability_rect(i).has_point(at_position):
+			_tip_icon = AbilityIcons.champion(champ.data, champ.abilities[champ.ability_order[i]])
 			return _ability_tooltip(champ.abilities[champ.ability_order[i]])
 	if PASSIVE_RECT.has_point(at_position):
+		_tip_icon = AbilityIcons.champion(champ.data, champ.data.passive)
 		return _passive_tooltip()
 	if Vector2(52, 52).distance_to(at_position) <= 40.0:
 		return _level_tooltip()
 	return ""
+
+
+## Ability, passive and spell tooltips show the icon beside the text; others
+## (the level badge) use the default tooltip.
+func _make_custom_tooltip(for_text: String) -> Object:
+	if _tip_icon == null:
+		return null
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.add_child(AbilityIcons.rect(_tip_icon, 56))
+	var l := Label.new()
+	l.text = for_text
+	row.add_child(l)
+	return row
 
 
 ## Left-click an ability with a gold + to learn its next rank.
@@ -176,8 +197,13 @@ func _draw_passive(font: Font) -> void:
 	if p == null:
 		draw_rect(r, Color(0.3, 0.3, 0.35), false, 1.0)
 		return
-	var name_h := font.get_multiline_string_size(p.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4, 10).y
-	_text(font, Vector2(r.position.x + 2, r.position.y + (r.size.y - name_h) / 2.0 + 14), p.display_name, 10, COL_TEXT, r.size.x - 4, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var icon := AbilityIcons.champion(champ.data, p)
+	if icon != null:
+		# Square icon in the tall box, under the P badge and above the attack pips.
+		draw_texture_rect(icon, Rect2(r.position.x, r.position.y + (r.size.y - r.size.x) / 2.0, r.size.x, r.size.x), false)
+	else:
+		var name_h := font.get_multiline_string_size(p.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4, 10).y
+		_text(font, Vector2(r.position.x + 2, r.position.y + (r.size.y - name_h) / 2.0 + 14), p.display_name, 10, COL_TEXT, r.size.x - 4, HORIZONTAL_ALIGNMENT_CENTER, true)
 	var left: float = champ.passive_cooldown_left
 	var border := COL_PASSIVE
 	if left > 0.0 and p.cooldown > 0.0:
@@ -208,9 +234,13 @@ func _draw_ability(font: Font, i: int) -> void:
 	var learnable: bool = champ.can_level_ability(key)
 
 	draw_rect(r, DarkRelay.HULL if not a.is_ultimate() else DarkRelay.HULL.lerp(COL_PASSIVE, 0.15))
-	# Name centered in the box (one or two lines), under the key badge.
-	var name_h := font.get_multiline_string_size(a.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6, 11).y
-	_text(font, Vector2(r.position.x + 3, r.position.y + (r.size.y - name_h) / 2.0 + 16), a.display_name, 11, COL_TEXT, r.size.x - 6, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var icon := AbilityIcons.champion(champ.data, a)
+	if icon != null:
+		draw_texture_rect(icon, r, false)
+	else:
+		# Name centered in the box (one or two lines), under the key badge.
+		var name_h := font.get_multiline_string_size(a.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6, 11).y
+		_text(font, Vector2(r.position.x + 3, r.position.y + (r.size.y - name_h) / 2.0 + 16), a.display_name, 11, COL_TEXT, r.size.x - 6, HORIZONTAL_ALIGNMENT_CENTER, true)
 	_draw_rank_pips(r, key, rank, learnable)
 
 	var border := COL_READY
@@ -246,8 +276,11 @@ func _draw_ability(font: Font, i: int) -> void:
 	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(16, 16)), Color(0, 0, 0, 0.75))
 	_text(font, r.position + Vector2(2, 15), key, 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	if a.mana_cost > 0.0 and rank > 0:
-		_text(font, r.position + Vector2(r.size.x - 44, r.size.y - 4), str(int(a.mana_cost)), 11,
-			Color(0.6, 0.75, 1.0) if not no_mana else Color(1.0, 0.5, 0.45), 40, HORIZONTAL_ALIGNMENT_RIGHT)
+		# Bottom left over an icon, whose damage badge sits bottom right.
+		var mana_x := 4.0 if icon != null else r.size.x - 44.0
+		_text(font, r.position + Vector2(mana_x, r.size.y - 4), str(int(a.mana_cost)), 11,
+			Color(0.6, 0.75, 1.0) if not no_mana else Color(1.0, 0.5, 0.45), 40,
+			HORIZONTAL_ALIGNMENT_LEFT if icon != null else HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## A utility spell box: its key, short name and a fixed cooldown that drains
@@ -259,8 +292,12 @@ func _draw_spell(font: Font, i: int) -> void:
 		return
 	var left: float = champ.spell_cooldown(i)
 	draw_rect(r, DarkRelay.HULL.lerp(s.color, 0.12))
-	var name_h := font.get_multiline_string_size(s.short_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4, 11).y
-	_text(font, Vector2(r.position.x + 2, r.position.y + (r.size.y - name_h) / 2.0 + 18), s.short_name, 11, COL_TEXT, r.size.x - 4, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var icon := AbilityIcons.spell(s)
+	if icon != null:
+		draw_texture_rect(icon, r, false)
+	else:
+		var name_h := font.get_multiline_string_size(s.short_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4, 11).y
+		_text(font, Vector2(r.position.x + 2, r.position.y + (r.size.y - name_h) / 2.0 + 18), s.short_name, 11, COL_TEXT, r.size.x - 4, HORIZONTAL_ALIGNMENT_CENTER, true)
 	var border := Color(s.color, 0.9)
 	var locked: float = s.usable_from - Game.match_time
 	var unusable: bool = (s.kind == "revive") == champ.alive
@@ -352,23 +389,36 @@ func _draw_stats(font: Font) -> void:
 	var x := BARS_RIGHT + 12
 	var rows := [
 		["AD", str(int(champ.attack_damage))], ["AP", str(int(champ.ability_power))],
-		["Armor", str(int(champ.armor))], ["AS", "%.2f" % champ.attack_speed],
-		["Haste", str(int(champ.ability_haste))], ["Move", "%.1f" % champ.move_speed],
+		["Armor", str(int(champ.armor))], ["E.Res", str(int(champ.energy_resist))],
+		["AS", "%.2f" % champ.attack_speed], ["Haste", str(int(champ.ability_haste))],
+		["Move", "%.1f" % champ.move_speed],
 	]
 	for i in rows.size():
 		var col := i % 2
 		var row := i / 2
-		var p := Vector2(x + col * 68, 24 + row * 22)
+		var p := Vector2(x + col * 68, 22 + row * 17)
 		_text(font, p, rows[i][0], 12, COL_DIM, 40, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(font, p, rows[i][1], 14, COL_TEXT, 62, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(font, Vector2(x, 92), "CS %d   K/D %d / %d" % [champ.cs, champ.kills, champ.deaths], 13, COL_TEXT, 136, HORIZONTAL_ALIGNMENT_LEFT)
-	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0:
+	_text(font, Vector2(x, 92), "CS %d   K/D/A %d/%d/%d" % [champ.cs, champ.kills, champ.deaths, champ.assists], 13, COL_TEXT, 136, HORIZONTAL_ALIGNMENT_LEFT)
+	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0:
 		var extra := PackedStringArray()
 		if champ.lifesteal > 0.0:
 			extra.append("LS %d%%" % int(champ.lifesteal * 100.0))
-		if champ.armor_pen > 0.0:
-			extra.append("Pen %d%%" % int(champ.armor_pen * 100.0))
+		if champ.armor_pen > 0.0 or champ.flat_armor_pen > 0.0:
+			extra.append("Pen " + _pen_text(champ.armor_pen, champ.flat_armor_pen))
+		if champ.energy_pen > 0.0 or champ.flat_energy_pen > 0.0:
+			extra.append("EPen " + _pen_text(champ.energy_pen, champ.flat_energy_pen))
 		_text(font, Vector2(x, 112), "  ".join(extra), 12, COL_DIM, 132, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+## "30%", "12" or "30%+12": percent pen, flat pen or both.
+func _pen_text(pct: float, flat: float) -> String:
+	var parts := PackedStringArray()
+	if pct > 0.0:
+		parts.append("%d%%" % int(pct * 100.0))
+	if flat > 0.0:
+		parts.append(str(int(flat)))
+	return "+".join(parts)
 
 
 ## Outlined text. `pos` is the baseline-left of a box `width` wide.

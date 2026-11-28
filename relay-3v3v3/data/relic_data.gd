@@ -14,7 +14,7 @@ extends Resource
 ## tier's `amount`, `amount_b` and `duration`.
 @export_multiline var description := ""
 @export var color := Color(0.75, 0.6, 1.0)
-## True if the relic has an active (key 5) instead of a passive effect.
+## True if the relic has an active (key 8) instead of a passive effect.
 @export var active := false
 ## Per-tier numbers (meaning depends on the relic, see core/relics.gd).
 @export var amount := PackedFloat32Array([0.0, 0.0, 0.0])

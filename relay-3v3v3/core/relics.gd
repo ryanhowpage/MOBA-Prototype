@@ -82,6 +82,9 @@ static func _tier_of(champ, id: String) -> int:
 
 ## `caster` shielded or healed `target` (`kind` is "shield" or "heal").
 static func on_support(caster, target, kind: String) -> void:
+	# Healing or shielding an ally counts toward assists on kills they join.
+	if target != null and is_instance_valid(target) and caster != null and is_instance_valid(caster) and target.team == caster.team:
+		target.note_assist(caster)
 	var t := _tier_of(caster, "resonance_prism")
 	if t > 0 and target != null and is_instance_valid(target) and target.alive:
 		var r: RelicData = caster.relic
@@ -134,7 +137,7 @@ static func on_attack(champ, target) -> void:
 			best_d = d
 			best = e
 	if best != null:
-		best.take_damage(champ.attack_damage * r.at(r.amount, t) / 100.0, champ)
+		best.take_damage(champ.attack_damage * r.at(r.amount, t) / 100.0, champ, champ.attack_damage_type)
 		Game.emit_fx("relic_pierce", best, null, {"source": champ})
 
 
@@ -163,7 +166,7 @@ static func on_takedown(champ) -> void:
 		champ.start_phase(r.at(r.duration, t))
 
 
-## Key 5: use an active relic. Returns "" on success, otherwise why not.
+## Key 8: use an active relic. Returns "" on success, otherwise why not.
 static func use_active(champ) -> String:
 	if champ.relic == null:
 		return "No relic yet: win one at the Relay gate"

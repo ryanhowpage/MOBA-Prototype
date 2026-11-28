@@ -21,7 +21,7 @@ const DETAILS_WIDTH := 262
 const BUILD_WIDTH := 352
 const DETAIL_ICON := 64
 const ROW_ICON := 28
-const TIER_TITLES := {"starter": "Starter", "component": "Component", "completed": "Completed"}
+const TIER_TITLES := {"consumable": "Consumable", "starter": "Starter", "component": "Component", "completed": "Completed"}
 const COL_OK := Color(0.55, 1.0, 0.55)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_BAD := Color(1.0, 0.45, 0.4)
@@ -31,12 +31,14 @@ const RELICS_DIR := "res://data/relics/"
 ## [label, filter]. The filter is an ItemData stat field, or "active" / "boots".
 const STAT_FILTERS := [
 	["Any stat", ""], ["Attack damage", "attack_damage"],
-	["Attack speed", "attack_speed_pct"], ["Armor pen", "armor_pen"],
+	["Attack speed", "attack_speed_pct"], ["Armor pen %", "armor_pen"], ["Armor pen", "flat_armor_pen"],
 	["Lifesteal", "lifesteal"], ["Ability power", "ability_power"],
-	["Ability haste", "ability_haste"], ["Health", "max_hp"], ["Armor", "armor"],
+	["Energy pen %", "energy_pen"], ["Energy pen", "flat_energy_pen"], ["Ability haste", "ability_haste"],
+	["Health", "max_hp"], ["Armor", "armor"], ["Energy resist", "energy_resist"],
 	["Mana", "max_mana"], ["Health regen", "hp_regen"],
 	["Mana regen", "mana_regen"], ["Move speed", "move_speed"],
 	["Has an active", "active"], ["Boots", "boots"],
+	["Restores over time", "restore"],
 ]
 
 var selected: ItemData = null
@@ -402,6 +404,7 @@ func _apply_filters() -> void:
 			match stat:
 				"active": ok = it.active != null
 				"boots": ok = it.unique_group == "boots"
+				"restore": ok = it.effect == "restore"
 				_: ok = it.stat(stat) != 0.0
 		if ok and query != "":
 			var hay := ("%s %s %s" % [it.display_name, it.identity, it.description]).to_lower()
@@ -446,12 +449,14 @@ func _show_details() -> void:
 		info += "\nGoes in the ward slot"
 	if selected.unique:
 		info += "\nLimit one"
+	if selected.is_consumable():
+		info += "\nStacks to %d in one item slot; not part of builds" % selected.max_stack
 	if selected.unique_group != "":
 		info += "\nOnly one %s item at a time" % selected.unique_group
 	if selected.identity != "":
 		info += "\n" + selected.identity
 	_d_info.text = info
-	_d_stats.text = selected.stat_text()
+	_d_stats.text = selected.stat_text() if not selected.is_consumable() else selected.restore_text()
 	_d_stats.visible = _d_stats.text != ""
 	_d_active.visible = selected.active != null
 	if selected.active != null:
@@ -491,6 +496,8 @@ func _refresh_add_button() -> void:
 func _why_cannot_add(it: ItemData) -> String:
 	if not it.purchasable:
 		return "Not sold in the shop"
+	if it.is_consumable():
+		return "Consumables aren't part of builds"
 	if build_ids.has(it.id):
 		return "Already in the build"
 	if build_ids.size() >= SavedBuilds.MAX_ITEMS:

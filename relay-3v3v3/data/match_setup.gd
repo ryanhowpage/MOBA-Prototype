@@ -6,7 +6,8 @@ extends Resource
 ## The champion select screen (ui/champion_select.gd) can swap in a different
 ## champion for you and a different team size; see roster_for(). It can also
 ## pick each bot's champion and, on the 5v5 map, the lane each bot plays (or
-## the jungle); see lineup_for().
+## the jungle); see lineup_for(). Every champion plays at most once per
+## match, across both teams; see match_lineups().
 
 ## Bot lane choices (5v5 map). Lane indexes follow the map's lane order
 ## (data/map/three_lane.tres: top, middle, bottom). Positionless: a lane is
@@ -23,19 +24,58 @@ enum Mode { CLASSIC, THREE_TEAMS }
 ## Champions per team in 3v3v3.
 const THREE_TEAM_SIZE := 3
 
-## The maps' names, as players see them: the single lane (1v1 to 4v4), the
-## three-lane 5v5 map, and the 3v3v3 triangle.
-const MAP_SPIRE := "The Spire"
-const MAP_PRIME := "Relay Prime"
-const MAP_DELTA := "The Delta"
+## Maps. Each has an id (used on the command line, `--map=prime`, and in
+## online messages) and a player-facing name: The Spire (the single lane),
+## Relay Prime (three lanes, with the team systems) and The Delta (the 3v3v3
+## triangle, three teams). The Spire and Relay Prime take any team size;
+## The Delta up to THREE_TEAM_SIZE a team. Without a map choice, single
+## player picks by mode and size (core/main.gd, _build_map).
+const MAP_PRIME := "prime"
+const MAP_SPIRE := "spire"
+const MAP_DELTA := "delta"
+## Every map, in the order the map pickers cycle through them.
+const MAPS: Array[String] = [MAP_PRIME, MAP_SPIRE, MAP_DELTA]
+const MAP_TITLES := {MAP_PRIME: "Relay Prime", MAP_SPIRE: "The Spire", MAP_DELTA: "The Delta"}
+const THREE_LANE_SIZE := 5
 
 
-## The name of the map a match plays: The Delta (3v3v3), Relay Prime (5v5)
-## or The Spire (smaller sizes, one lane).
-static func map_name(three: bool, size: int) -> String:
-	if three:
-		return MAP_DELTA
-	return MAP_PRIME if size >= 5 else MAP_SPIRE
+## The map a match with `size` champions per team plays on when nobody chose
+## one: Relay Prime for 5v5, otherwise The Spire.
+static func default_map(size: int) -> String:
+	return MAP_PRIME if size >= THREE_LANE_SIZE else MAP_SPIRE
+
+
+## `id` if it names a map, otherwise the default map for `size`.
+static func checked_map(id: String, size: int) -> String:
+	return id if id in MAPS else default_map(size)
+
+
+## The player-facing name of map `id` ("" or unknown: the default for `size`).
+static func map_title(id: String, size := THREE_LANE_SIZE) -> String:
+	return MAP_TITLES[checked_map(id, size)]
+
+
+## The name of the map a match with `size` champions per team plays on, on
+## map `id` if given (otherwise the default for that size).
+static func map_name(size: int, id := "") -> String:
+	return map_title(id, size)
+
+
+## The map after `id` in MAPS, wrapping around (for "next map" buttons).
+static func next_map(id: String) -> String:
+	var at := MAPS.find(id)
+	return MAPS[(at + 1) % MAPS.size()]
+
+
+## How many teams play on map `id`: three on The Delta, otherwise two.
+static func teams_on(id: String) -> int:
+	return 3 if id == MAP_DELTA else 2
+
+
+## Most champions per team map `id` takes.
+static func max_size_on(id: String) -> int:
+	return THREE_TEAM_SIZE if id == MAP_DELTA else 5
+
 
 ## Champions per team. Uses the first `team_size` entries of each roster.
 @export_range(1, 5) var team_size := 2

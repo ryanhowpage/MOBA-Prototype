@@ -16,6 +16,7 @@ extends Resource
 @export_group("Monster stats")
 @export var max_hp := 600.0
 @export var armor := 10.0
+@export var energy_resist := 10.0
 @export var attack_damage := 20.0
 @export var attack_range := 0.5
 @export var attack_speed := 0.8

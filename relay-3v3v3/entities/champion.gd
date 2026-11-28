@@ -19,6 +19,7 @@ const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
 const MAX_ATTACK_SPEED := 2.5
 const MAX_ARMOR_PEN := 0.9
+const MAX_ENERGY_PEN := 0.9
 
 var data: ChampionData
 var is_player := false
@@ -30,6 +31,8 @@ var gold_carry := 0.0
 var cs := 0
 var kills := 0
 var deaths := 0
+## Enemy champion kills this champion helped with (see Game._assisters).
+var assists := 0
 
 var mana := 0.0
 var max_mana := 0.0
@@ -76,6 +79,7 @@ var last_spell_error := ""
 var burn_dps := 0.0
 var burn_time := 0.0
 var burn_source = null
+var burn_damage_type := DMG_KINETIC
 var _burn_tick := 0.0
 
 ## Wards this champion has placed that are still standing, oldest first.
@@ -114,6 +118,9 @@ var phase_until := 0.0
 var carried_cell = null
 var channel_time := 0.0
 var channel_label := ""
+## "base" (base teleport) or "transit" (Relay Transit) while the channel is a
+## teleport, else "". Effects and the online client use it (visuals/recall_fx.gd).
+var channel_teleport := ""
 var _channel_done := Callable()
 var empower_time := 0.0
 ## Amplifier Array and similar: bonus damage on each attack and ability hit
@@ -346,9 +353,12 @@ func _status_text() -> String:
 	return ""
 
 
-## Enemy cooldowns are shown once you have seen the ability used,
-## so cooldown trading can be learned instead of guessed.
+## Enemy cooldowns over their heads: hidden unless the 1v1 single player
+## practice option is on (Game.show_enemy_cooldowns). Then an ability or spell
+## shows once you have seen it used, so cooldown trading can be practiced.
 func _seen_cooldown_text() -> String:
+	if not Game.show_enemy_cooldowns:
+		return ""
 	var p = Game.player
 	if p == null or not is_instance_valid(p) or p.team == team:
 		return ""
@@ -419,6 +429,7 @@ func _simulate(delta: float) -> void:
 		recall_left -= delta
 		if recall_left <= 0.0:
 			recall_left = -1.0
+			Game.emit_fx("recall_depart", self)
 			global_position = spawn_point
 			_last_pos = spawn_point
 			Game.emit_fx("recall_done", self)
@@ -428,6 +439,7 @@ func _simulate(delta: float) -> void:
 		channel_left -= delta
 		if channel_left <= 0.0:
 			channel_left = -1.0
+			channel_teleport = ""
 			var done := _channel_done
 			_channel_done = Callable()
 			if done.is_valid():
@@ -447,6 +459,12 @@ func current_move_speed() -> float:
 
 func at_fountain() -> bool:
 	return Game.flat_dist(global_position, spawn_point) <= FOUNTAIN_RADIUS
+
+
+## True when the shop lets this champion buy, sell and undo: inside their own
+## fountain, or anywhere while dead and waiting to respawn.
+func can_shop() -> bool:
+	return not alive or at_fountain()
 
 
 # ---------------------------------------------------------------- orders
@@ -477,7 +495,7 @@ func stop() -> void:
 	move_target = null
 
 
-## Shop orders. Shop enforces the rules (own fountain only, gold, free slots),
+## Shop orders. Shop enforces the rules (own fountain or dead, gold, free slots),
 ## so the UI and the bot both go through here.
 func order_buy(item_id: String) -> bool:
 	var item := Shop.get_item(item_id)
@@ -494,6 +512,21 @@ func order_sell(slot: int) -> bool:
 
 func order_undo() -> bool:
 	return Shop.undo(self)
+
+
+## Swaps item slots `a` and `b` (0-5): dragging an item on the item bar.
+## Works anywhere, any time; the number keys follow the item.
+func order_swap_slots(a: int, b: int) -> bool:
+	return inventory != null and inventory.swap_slots(a, b)
+
+
+## Uses one of consumable `item_id` from its item slot. It doesn't interrupt
+## attacks, recall or channels.
+func order_use_consumable(item_id: String) -> bool:
+	var it := Shop.get_item(item_id)
+	var ok := inventory != null and it != null and inventory.use_consumable(it)
+	Game.emit_fx("consumable_use" if ok else "order_failed", self, null, {"item": it})
+	return ok
 
 
 ## Places a ward at `p` (pulled in to the item's place_range) using one charge
@@ -535,21 +568,30 @@ func start_recall() -> void:
 func cancel_recall() -> void:
 	if recall_left >= 0.0 or channel_left >= 0.0:
 		Game.emit_fx("channel_cancel", self)
+	if channel_left >= 0.0 and channel_teleport != "":
+		Game.emit_fx("teleport_cancel", self, null, {"kind": channel_teleport})
 	recall_left = -1.0
 	channel_left = -1.0
+	channel_teleport = ""
 	_channel_done = Callable()
 
 
 ## Starts a channel of `seconds`; `on_done` runs if nothing interrupts it
 ## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
-func start_channel(seconds: float, label: String, on_done: Callable) -> bool:
+## A teleport passes `teleport` ("base" or "transit") and where it lands
+## (`dest`), so its animation can play there too.
+func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
 	if not alive or dashing or is_recalling() or is_channeling():
 		return false
 	stop()
 	channel_left = seconds
 	channel_time = seconds
 	channel_label = label
+	channel_teleport = teleport
 	Game.emit_fx("channel_start", self, null, {"label": label})
+	if teleport != "":
+		Game.emit_fx("teleport_start", self, null, {"kind": teleport, "dur": seconds,
+			"point": dest if dest is Vector3 else global_position})
 	_channel_done = on_done
 	return true
 
@@ -582,7 +624,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	mana -= a.mana_cost
 	cooldowns[key] = a.cooldown * 100.0 / (100.0 + ability_haste)
 	seen_abilities[key] = true
-	Game.emit_fx("cast", self, null, {"ability": a, "key": key})
+	Game.emit_fx("cast", self, null, {"ability": a, "key": key, "point": target_point})
 	if model != null:
 		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
@@ -625,7 +667,7 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	var a: AbilityData = it.active
 	cancel_recall()
 	inventory.start_active_cooldown(it)
-	Game.emit_fx("cast", self, null, {"ability": a, "key": "item", "item": it})
+	Game.emit_fx("cast", self, null, {"ability": a, "key": "item", "item": it, "point": target_point})
 	if model != null:
 		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
@@ -729,7 +771,7 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	if last_spell_error != "":
 		return false
 	seen_spells[index] = true
-	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index})
+	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index, "point": target_point})
 	if model != null and alive:
 		model.on_cast(s.kind)
 	return true
@@ -742,14 +784,16 @@ func start_spell_cooldown(index: int) -> void:
 		spell_cooldowns[index] = s.cooldown
 
 
-## Thermite Tag: `total` damage over `duration` seconds from `src`, dealt in
-## half-second ticks. A new burn replaces the old one.
-func apply_burn(total: float, duration: float, src) -> void:
+## Thermite Tag: `total` damage of type `kind` (kinetic unless given) over
+## `duration` seconds from `src`, dealt in half-second ticks. A new burn
+## replaces the old one.
+func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> void:
 	if not alive or duration <= 0.0:
 		return
 	burn_dps = total / duration
 	burn_time = duration
 	burn_source = src
+	burn_damage_type = kind
 	_burn_tick = 0.0
 
 
@@ -761,7 +805,7 @@ func _tick_burn(delta: float) -> void:
 		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
 		var amount := burn_dps * _burn_tick
 		_burn_tick = 0.0
-		take_damage(amount, src)
+		take_damage(amount, src, burn_damage_type)
 
 
 ## Revive: back to life in the fountain at once.
@@ -899,12 +943,13 @@ func _passive_event(trigger: String, target) -> void:
 
 func _fire_passive(p: PassiveData, target) -> void:
 	passive_cooldown_left = p.cooldown
+	Game.emit_fx("passive", self, null, {"target": target})
 	var amt := p.amount_for(self)
 	var t_ok: bool = target != null and is_instance_valid(target) and target.alive and target.team != team
 	match p.effect:
 		"bonus_damage":
 			if t_ok:
-				target.take_damage(amt, self)
+				target.take_damage(amt, self, p.damage_type_id())
 		"slow_target":
 			if t_ok:
 				target.apply_slow(p.slow_pct, p.duration)
@@ -988,6 +1033,7 @@ func _release_attack(t) -> void:
 				# Rides on this attack instead of landing separately.
 				bonus_next_attack += p.amount_for(self)
 				passive_cooldown_left = p.cooldown
+				Game.emit_fx("passive", self, null, {"target": t})
 	super._release_attack(t)
 	Relics.on_attack(self, t)
 	empower_time = 0.0
@@ -1095,6 +1141,7 @@ func recalculate_stats() -> void:
 	max_mana = data.max_mana + data.mana_per_level * lv + float(b.get("max_mana", 0.0))
 	attack_damage = data.attack_damage + data.ad_per_level * lv + float(b.get("attack_damage", 0.0))
 	armor = data.armor + data.armor_per_level * lv + float(b.get("armor", 0.0))
+	energy_resist = data.energy_resist + data.energy_resist_per_level * lv + float(b.get("energy_resist", 0.0))
 	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
 	move_speed = data.move_speed + float(b.get("move_speed", 0.0))
 	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
@@ -1104,6 +1151,9 @@ func recalculate_stats() -> void:
 	lifesteal = float(b.get("lifesteal", 0.0))
 	heal_shield_power = float(b.get("heal_shield_power", 0.0))
 	armor_pen = clampf(float(b.get("armor_pen", 0.0)), 0.0, MAX_ARMOR_PEN)
+	energy_pen = clampf(float(b.get("energy_pen", 0.0)), 0.0, MAX_ENERGY_PEN)
+	flat_armor_pen = maxf(0.0, float(b.get("flat_armor_pen", 0.0)))
+	flat_energy_pen = maxf(0.0, float(b.get("flat_energy_pen", 0.0)))
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)

@@ -3,7 +3,8 @@ extends Node3D
 ## A zone on the ground that stays for its ability's `duration` once `delay`
 ## has passed. Every tick it damages and slows each enemy minion and champion
 ## inside it; the ability's `damage` is per second. A stun applies only once
-## per enemy, so a field can't stun-lock. Violet while it lasts.
+## per enemy, so a field can't stun-lock. AbilityFx draws it in its
+## ability's own pattern, rimmed in the caster's team color.
 
 const TICK := 0.5
 
@@ -11,10 +12,11 @@ var caster = null
 var team := 0
 var dps := 0.0
 var ability: AbilityData = null
+## Which effect recipe draws it (FxCatalog key); see Skillshot.fx_style.
+var fx_style := ""
 var _time := 0.0
 var _next_tick := 0.0
 var _stunned := {}
-var _mat: StandardMaterial3D
 ## Online clients draw the zone; the server deals its damage.
 var visual_only := false
 
@@ -28,24 +30,16 @@ func setup(c, damage_per_second: float, ab: AbilityData) -> void:
 
 
 func _ready() -> void:
-	var mi := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = ability.radius
-	disc.bottom_radius = ability.radius
-	disc.height = 0.04
-	mi.mesh = disc
-	mi.position.y = 0.05
-	_mat = Unit.make_ground_mat(Color(0.6, 0.45, 1.0, 0.15))
-	mi.material_override = _mat
-	add_child(mi)
+	if fx_style == "":
+		fx_style = FxCatalog.key_for(caster, ability)
+	if AbilityFx.enabled():
+		AbilityFx.dress_field(self)
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	if _time < ability.delay:
-		_mat.albedo_color.a = 0.15 + 0.15 * _time / maxf(ability.delay, 0.01)
 		return
-	_mat.albedo_color.a = 0.4
 	while _time >= _next_tick and _next_tick <= ability.delay + ability.duration + 0.001:
 		_tick()
 		_next_tick += TICK
@@ -65,7 +59,7 @@ func _tick() -> void:
 		if dps > 0.0:
 			if Game.synergies != null and not _stunned.has(e):
 				Game.synergies.on_ability_hit(src, e)
-			e.take_damage(AbilityRunner.damage_against(dps * TICK, e, ability), src)
+			e.take_damage(AbilityRunner.damage_against(dps * TICK, e, ability), src, AbilityRunner.damage_type_of(ability))
 			AbilityRunner.notify_hit(src, e)
 			Relics.on_ability_hit(src, e, ability)
 		if ability.slow_pct > 0.0:

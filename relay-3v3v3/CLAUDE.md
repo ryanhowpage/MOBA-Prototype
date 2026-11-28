@@ -63,6 +63,12 @@ say which shared files you touched and why.
   (shots, zones) need a `visual_only` mode and a line in
   `DedicatedServer._collect_effects` / `ClientWorld._on_effects`. Bump
   `DedicatedServer.PROTOCOL_VERSION` whenever messages change.
+- Effects: every champion ability and passive, item active and utility spell
+  has a recipe line in `visuals/fx_catalog.gd` (its colors, particle motif,
+  ground pattern, cast flash and projectile shape). Add one for anything new;
+  `tests/ability_fx_smoke.gd` fails without it and checks no two match. Status
+  effects live in `visuals/status_fx.gd`; a new status needs a look there and,
+  if the snapshot doesn't carry it yet, a flag bit.
 
 ## Testing
 

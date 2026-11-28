@@ -5,7 +5,8 @@ extends CanvasLayer
 ## champion shows up here as soon as its .tres file exists. Bots fill every
 ## other slot from the rosters in data/match_setup.tres, unless you pick a
 ## champion for a bot slot in the Bots rows below the team size (and, in 5v5,
-## the lane that bot plays or the jungle). Read-only: it only reports the
+## the lane that bot plays or the jungle). Each champion plays once per match:
+## one that you or another bot slot picked is greyed out in the Bots rows. Read-only: it only reports the
 ## choice through `confirmed` and `bot_champions` / `bot_lanes`; core/main.gd
 ## starts the match.
 ##
@@ -27,6 +28,10 @@ const CARD_SIZE := Vector2(178, 0)
 const GRID_COLUMNS := 8
 ## Rows of cards the champion window shows before it scrolls.
 const GRID_VISIBLE_ROWS := 2
+## Space kept free on each side of the Bots rows.
+const BOTS_MARGIN := 16.0
+## Windows shorter than this get tighter gaps between sections.
+const SHORT_WINDOW_H := 800.0
 const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85)}
 const COL_BG := DarkRelay.VOID
 const COL_CARD := Color(DarkRelay.HULL, 0.95)
@@ -42,15 +47,19 @@ var setup: MatchSetup = null
 var online := false
 var lobby := {}
 var server_name := ""
+## 1v1 practice option: enemy cooldowns over their heads. Off by default; the
+## checkbox only shows for 1v1 single player.
+var show_enemy_cooldowns := false
 
 var _champions: Array = []
 var _cards: Array = []
 var _size_buttons: Array = []
 var _three_button: Button
-## "Map: Relay Prime" etc. after the team size buttons.
-var _map_label: Label
+var _enemy_cd_box: CheckBox
 var _selected := 0
 var _team_size := 2
+## "on Relay Prime" / "on The Spire" next to the team size buttons.
+var _map_label: Label
 var _lineup: RichTextLabel
 var _detail: RichTextLabel
 var _grid_scroll: ScrollContainer
@@ -58,6 +67,10 @@ var _grid: GridContainer
 var _col: VBoxContainer
 ## Bot pickers stack champion over lane in narrow windows (see _layout()).
 var _bots_stacked := false
+## Measured width of the widest side-by-side Bots row (5v5, with lane
+## pickers), so _layout() stacks them when they would run off screen. 0 until
+## measured.
+var _bots_wide_w := 0.0
 ## Rows of cards the champion window shows (GRID_VISIBLE_ROWS, or 1 in a
 ## short window).
 var _visible_rows := GRID_VISIBLE_ROWS
@@ -102,6 +115,7 @@ func _ready() -> void:
 	if not Game.picked_spells.is_empty():
 		spell_ids = Spells.checked_ids(Game.picked_spells)
 		_spells_custom = true
+	show_enemy_cooldowns = Game.picked_enemy_cooldowns
 	bot_champions = Game.picked_bot_champions.duplicate(true)
 	bot_lanes = Game.picked_bot_lanes.duplicate(true)
 	for t in 3:
@@ -214,6 +228,7 @@ func _build() -> void:
 	for n in range(1, max_size + 1):
 		var b := Button.new()
 		b.text = "%dv%d" % [n, n]
+		b.tooltip_text = "%dv%d on %s" % [n, n, MatchSetup.map_name(n)]
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(64, 34)
 		b.focus_mode = Control.FOCUS_NONE
@@ -222,7 +237,7 @@ func _build() -> void:
 		_size_buttons.append(b)
 	# The 3v3v3 project: three teams of three on the triangle map.
 	_three_button = Button.new()
-	_three_button.text = "%s (3v3v3)" % MatchSetup.MAP_DELTA
+	_three_button.text = "%s (3v3v3)" % MatchSetup.map_title(MatchSetup.MAP_DELTA)
 	_three_button.tooltip_text = "Three teams of three on a triangle map"
 	_three_button.toggle_mode = true
 	_three_button.custom_minimum_size = Vector2(80, 34)
@@ -232,6 +247,13 @@ func _build() -> void:
 	_map_label = _label("", 16)
 	_map_label.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	size_row.add_child(_map_label)
+	_enemy_cd_box = CheckBox.new()
+	_enemy_cd_box.text = "Show enemy cooldowns"
+	_enemy_cd_box.tooltip_text = "1v1 practice: an enemy's ability and spell cooldowns show over its head once you have seen them used."
+	_enemy_cd_box.focus_mode = Control.FOCUS_NONE
+	_enemy_cd_box.button_pressed = show_enemy_cooldowns
+	_enemy_cd_box.toggled.connect(func(on: bool) -> void: show_enemy_cooldowns = on)
+	size_row.add_child(_enemy_cd_box)
 
 	_bots_box = VBoxContainer.new()
 	_bots_box.visible = not online
@@ -305,14 +327,18 @@ func _layout() -> void:
 	var usable := win.x - 40.0 - 14.0
 	_grid.columns = clampi(int((usable + gap_x) / (card_w + gap_x)), 1, mini(GRID_COLUMNS, _cards.size()))
 	_detail.custom_minimum_size.x = minf(1200.0, win.x - 60.0)
-	# Bot rows: champion and lane side by side need about 270 px a slot.
+	# Bot rows: champion and lane side by side, unless the measured row (or,
+	# before it is measured, about 280 px a slot) is wider than the window.
 	# (3v3v3 has three slots a team, so it fits side by side on narrower screens.)
 	var slots := MatchSetup.THREE_TEAM_SIZE if _three() else 5
-	var stacked := not online and win.x < 120.0 + slots * 280.0
+	var need := _bots_wide_w if _bots_wide_w > 0.0 else 120.0 + slots * 280.0
+	var stacked := not online and win.x < need + 2 * BOTS_MARGIN
 	if stacked != _bots_stacked:
 		_bots_stacked = stacked
 		_build_bots()
 		_refresh()
+	# Short windows (720p): tighter gaps between sections so Start stays on screen.
+	_col.add_theme_constant_override("separation", 6 if win.y < SHORT_WINDOW_H else 10)
 	_size_grid_window(card_w, card_h)
 	# Too tall for the window with two rows of cards: show one.
 	await get_tree().process_frame
@@ -548,6 +574,8 @@ func _build_bots() -> void:
 			lane_pick.item_selected.connect(_on_bot_lane.bind(lane_pick, team, slot))
 			cell.add_child(lane_pick)
 			_bot_controls[team].append({"champ": champ_pick, "lane": lane_pick})
+		if lanes and not _bots_stacked:
+			_bots_wide_w = maxf(_bots_wide_w if team == Game.TEAM_RED else 0.0, row.get_combined_minimum_size().x)
 
 
 func _on_bot_champion(index: int, team: int, slot: int) -> void:
@@ -613,7 +641,9 @@ func _refresh() -> void:
 	if _three_button != null:
 		_three_button.button_pressed = _three()
 	if _map_label != null:
-		_map_label.text = "Map: " + MatchSetup.map_name(_three(), _team_size)
+		_map_label.text = "Map: " + MatchSetup.map_name(_team_size, MatchSetup.MAP_DELTA if _three() else "")
+	if _enemy_cd_box != null:
+		_enemy_cd_box.visible = Game.enemy_cooldowns_allowed(_team_size, online) and not _three()
 	if setup == null or _champions.is_empty():
 		return
 	var pick: ChampionData = _champions[_selected]
@@ -633,8 +663,8 @@ func _refresh() -> void:
 		fc.to_html(false), pick.faction, pick.description, COL_DIM.to_html(false), pick.lore]
 	if online:
 		var humans: Array = lobby.get("humans", [0, 0])
-		_lineup.text = "[center]%dv%d match in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
-			lobby.get("team_size", 0), lobby.get("team_size", 0), humans[0], humans[1]]
+		_lineup.text = "[center]%dv%d match on %s in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
+			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
 		return
 	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
 	for t in bot_champions.size():
@@ -687,6 +717,8 @@ func _lineup_three(blue: Array, red: Array, green: Array) -> void:
 
 
 ## Shows each bot slot's resolved champion: "Auto: Name" when left on Auto.
+## Champions you or another bot slot (either team) picked are greyed out and
+## marked "(taken)", since each champion plays once per match.
 func _sync_bot_controls(team: int, list: Array) -> void:
 	for slot in mini(_bot_controls[team].size(), list.size()):
 		var c = _bot_controls[team][slot]
@@ -694,8 +726,24 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 			continue
 		var b: OptionButton = c["champ"]
 		b.set_item_text(0, "Auto: %s" % list[slot].display_name)
+		for j in _champions.size():
+			var taken := _taken_elsewhere(_champions[j], team, slot)
+			b.set_item_text(j + 1, _champions[j].display_name + (" (taken)" if taken else ""))
+			b.set_item_disabled(j + 1, taken)
 		var cur = bot_champions[team][slot]
 		b.select(_index_of(cur) + 1 if cur != null else 0)
+
+
+## True if `d` is your champion or another bot slot's pick (either team).
+func _taken_elsewhere(d: ChampionData, team: int, slot: int) -> bool:
+	if _index_of(d) == _selected:
+		return true
+	for t in bot_champions.size():
+		for i in mini(bot_champions[t].size(), _team_size):
+			var o = bot_champions[t][i]
+			if (t != team or i != slot) and o != null and (o == d or o.resource_path == d.resource_path):
+				return true
+	return false
 
 
 ## ", Jungle" etc. after a bot's name in the lineup when its lane was picked (5v5).

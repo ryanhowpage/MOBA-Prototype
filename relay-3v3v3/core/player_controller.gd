@@ -4,6 +4,8 @@ extends Node
 ##
 ## Right-click ground: move (hold to keep moving toward the cursor)
 ## Right-click enemy:  attack it
+## Right-click minimap: move there (hold and drag to steer); left-click or
+##                      drag on it moves the camera (core/camera_rig.gd)
 ## A, then left-click: attack the enemy nearest the cursor, or move there
 ## S: stop   Q/W/E/R: cast at the cursor   B: recall   C: show attack range
 ## Ctrl + Q/W/E/R: spend a skill point on that ability
@@ -61,6 +63,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.order_pick_talent(0)
 	elif event.is_action_pressed("talent_2", false, true):
 		champ.order_pick_talent(1)
+	elif _slot_key(event) >= 0:
+		use_slot(_slot_key(event))
 	elif event.is_action_pressed("place_ward"):
 		champ.order_place_ward(cam.mouse_ground_point())
 	elif event.is_action_pressed("item_active_1"):
@@ -79,8 +83,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.start_recall()
 	elif event.is_action_pressed("base_teleport"):
 		# 5v5: T, then left-click near a destination on the map or minimap.
-		if Game.team_systems != null:
-			var why: String = Game.team_systems.why_cannot_teleport(champ)
+		# Online the server sends why it can't start (NetChampion.teleport_why).
+		if Game.team_systems != null or champ.has_method("order_base_teleport"):
+			var why: String = Game.team_systems.why_cannot_teleport(champ) if Game.team_systems != null else champ.teleport_why
 			if why != "":
 				teleport_picking = false
 				if hud != null:
@@ -111,6 +116,43 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.set_range_ring_visible(_show_range)
 
 
+## Item slot (0-5) whose key `event` presses, or -1. Exact match, so
+## Ctrl + 1 / Ctrl + 2 still pick talents.
+func _slot_key(event: InputEvent) -> int:
+	for i in Inventory.ITEM_SLOTS:
+		if event.is_action_pressed("item_slot_%d" % (i + 1), false, true):
+			return i
+	return -1
+
+
+## Number keys 1-6: use the item in that slot. A consumable is drunk; an
+## item with an active fires it at the cursor (like Z / X). Says why in the
+## HUD when nothing happens.
+func use_slot(slot: int) -> void:
+	if champ == null or champ.inventory == null:
+		return
+	var it: ItemData = champ.inventory.get_slot(slot)
+	var why := ""
+	if it == null:
+		return
+	if it.is_consumable():
+		why = champ.inventory.why_cannot_use(it)
+		if why == "":
+			champ.order_use_consumable(it.id)
+			return
+	elif it.active != null:
+		var index: int = champ.inventory.active_items().find(it)
+		if index >= 0 and champ.use_active(index, cam.mouse_ground_point()):
+			return
+		why = "not ready" if index >= 0 and not champ.can_use_active(index) \
+				else champ.why_active_fails(index, cam.mouse_ground_point())
+	else:
+		why = "nothing to use"
+	if hud != null and why != "":
+		hud.notice("%s: %s" % [it.display_name, why])
+	Game.emit_fx("order_failed", champ)
+
+
 func _process(_delta: float) -> void:
 	if hud != null:
 		hud.set_teleport_preview(teleport_picking)
@@ -118,7 +160,7 @@ func _process(_delta: float) -> void:
 		return
 	# Holding right mouse on open ground keeps steering toward the cursor.
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and champ.attack_target == null:
-		if hud != null and hud.mouse_over_ui():
+		if hud != null and (hud.mouse_over_ui() or hud.minimap_busy()):
 			return
 		var p := cam.mouse_ground_point()
 		if _enemy_at(p) == null:
@@ -156,6 +198,11 @@ func _pick_teleport(p: Vector3) -> void:
 	if not teleport_picking:
 		return
 	teleport_picking = false
+	if Game.team_systems == null and champ.has_method("order_base_teleport"):
+		champ.order_base_teleport(p)  # online: the server answers with a notice
+		return
+	if Game.team_systems == null:
+		return
 	var why: String = Game.team_systems.start_teleport(champ, p)
 	if hud != null:
 		hud.notice(why)
@@ -169,6 +216,18 @@ func _right_click() -> void:
 	else:
 		champ.order_move(p)
 		_spawn_click_marker(p, Color(0.5, 1.0, 0.5))
+
+
+## Hud.minimap_move: a right-click on the minimap (`fresh`) or a drag while it's
+## held. Goes through order_move, so online it's sent to the server.
+func minimap_move(p: Vector3, fresh: bool) -> void:
+	if champ == null or not is_instance_valid(champ) or Game.game_over:
+		return
+	if fresh:
+		_awaiting_attack_move = false
+		teleport_picking = false
+		_spawn_click_marker(p, Color(0.5, 1.0, 0.5))
+	champ.order_move(p)
 
 
 func _attack_move() -> void:

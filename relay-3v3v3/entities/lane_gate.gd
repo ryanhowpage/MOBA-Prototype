@@ -17,6 +17,7 @@ func configure(t: int, hp_value: float, armor_value: float) -> void:
 	max_hp = hp_value
 	hp = max_hp
 	armor = armor_value
+	energy_resist = armor_value  # gates resist both damage types equally
 	attack_damage = 0.0
 	attack_range = 0.0
 	move_speed = 0.0

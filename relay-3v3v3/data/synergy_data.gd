@@ -22,6 +22,8 @@ extends Resource
 @export_group("Combo")
 @export var combo_damage := 60.0
 @export var combo_damage_per_level := 8.0
+## How enemies resist the combo damage.
+@export_enum("kinetic", "energy", "true") var combo_damage_type: String = "energy"
 @export var combo_cooldown := 8.0
 ## Count slows as well as stuns as champion_a's setup.
 @export var combo_any_cc := false

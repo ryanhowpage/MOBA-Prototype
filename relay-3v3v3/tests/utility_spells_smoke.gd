@@ -279,8 +279,8 @@ func _run() -> void:
 	_check(Game.can_see(blue, foe), "revealed far away")
 	await _seconds(5.3)
 	var dealt := hp0 - foe.hp
-	var expected := tt.amount_at(me.level) * 100.0 / (100.0 + foe.armor)
-	_check(absf(dealt - expected) < expected * 0.08, "%d damage over 5 s after armor (%.1f)" % [int(expected), dealt])
+	var expected := tt.amount_at(me.level) * 100.0 / (100.0 + foe.energy_resist)
+	_check(absf(dealt - expected) < expected * 0.08, "%d energy damage over 5 s after energy resist (%.1f)" % [int(expected), dealt])
 	_check(foe.revealed_until <= Game.match_time, "the reveal ends with the burn")
 
 	print("\n== Jammer")
@@ -419,7 +419,10 @@ func _run() -> void:
 	foe.set_spells(Spells.from_ids(["jammer", "revive"]))
 	foe.seen_spells[0] = true
 	foe.spell_cooldowns[0] = 50.0
-	_check(foe._seen_cooldown_text().contains("Jammer 50"), "an enemy's seen spell shows under its bar (%s)" % foe._seen_cooldown_text())
+	_check(foe._seen_cooldown_text() == "", "enemy cooldowns stay hidden over heads by default")
+	Game.show_enemy_cooldowns = true
+	_check(foe._seen_cooldown_text().contains("Jammer 50"), "with the 1v1 practice option, an enemy's seen spell shows under its bar (%s)" % foe._seen_cooldown_text())
+	Game.show_enemy_cooldowns = false
 
 	print("\n== Bots")
 	await _start_match([], true)

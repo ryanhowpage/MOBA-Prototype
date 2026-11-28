@@ -5,6 +5,16 @@ def cell(extra):
     return S('<rect x="42" y="30" width="44" height="72" rx="8"/><rect x="54" y="22" width="20" height="10" rx="3"/>') + HALO(64, 66, 26) + extra
 
 GLYPHS = {
+# ---- consumables
+"nanogel_injector": ("consumable", "tank",
+  S('<rect x="46" y="34" width="36" height="62" rx="7"/><rect x="56" y="22" width="16" height="12" rx="3"/><path d="M60,96 L68,96 L66,112 L62,112 Z"/>')
+  + L('<rect x="52" y="44" width="24" height="42" rx="3"/>', 1.6, "ACC")
+  + HALO(64, 65, 20) + L('<path d="M64,54 L64,76 M53,65 L75,65"/>', 5)
+  + L('<path d="M40,28 L48,36 M88,28 L80,36"/>', 2, "ACC")),
+"plasma_ampoule": ("consumable", "mage",
+  S('<path d="M54,22 L74,22 L74,30 L70,30 L70,46 Q92,56 92,78 Q92,106 64,106 Q36,106 36,78 Q36,56 58,46 L58,30 L54,30 Z"/>')
+  + L('<path d="M42,80 Q53,72 64,80 T86,80"/>', 1.8, "ACC")
+  + HALO(64, 82, 22) + L('<path d="M68,60 L58,82 L67,82 L61,98 L74,76 L65,76 Z"/>', 2.6)),
 # ---- starters
 "duelists_blade": ("starter", "marksman",
   S('<path d="M40,86 L88,30 L102,24 L96,40 L50,96 Z"/><path d="M30,78 L36,72 L58,94 L52,100 Z"/><path d="M38,92 L44,98 L30,112 L24,106 Z"/>')
@@ -182,4 +192,60 @@ GLYPHS = {
   + L('<path d="M44,74 L32,104 M84,74 L96,104"/>', 1.6, "ACC")
   + L('<path d="M36,104 L92,104"/>', 2.4, "ACC")
   + DOT(64, 54, 5) + HALO(64, 54, 18)),
+# ---- energy resist (Faraday mesh motif: a grid catching lightning)
+"faraday_weave": ("component", "warden",
+  S('<rect x="32" y="32" width="64" height="64" rx="10"/>')
+  + L('<path d="M48,32 L48,96 M64,32 L64,96 M80,32 L80,96 M32,48 L96,48 M32,64 L96,64 M32,80 L96,80"/>', 1.4, "ACC")
+  + L('<path d="M70,14 L60,30 L70,30 L62,44"/>', 2.6)
+  + DOT(64, 64, 4) + HALO(64, 64, 18)),
+"insulated_greaves": ("completed", "warden",
+  boot(L('<path d="M60,40 L66,40 L66,62 L60,62 Z M50,48 L56,48 M70,48 L76,48 M50,56 L56,56 M70,56 L76,56"/>', 1.4, "ACC")
+  + L('<path d="M98,16 L84,38 L96,38 L82,60"/>', 2.6)
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+"faraday_shroud": ("completed", "tank",
+  S('<path d="M64,18 Q92,22 96,52 L104,108 L24,108 L32,52 Q36,22 64,18 Z"/>')
+  + L('<path d="M44,60 L84,60 M40,76 L88,76 M36,92 L92,92 M52,44 L48,108 M64,36 L64,108 M76,44 L80,108"/>', 1.4, "ACC")
+  + L('<path d="M58,40 Q64,34 70,40"/>', 2.4)
+  + L('<path d="M110,20 L100,36 L108,36 L98,52 M18,20 L28,36 L20,36 L30,52"/>', 2.2)
+  + HALO(64, 70, 22)),
+"nebula_veil": ("completed", "mage",
+  S('<path d="M28,30 Q64,18 100,30 L96,96 Q80,108 64,98 Q48,108 32,96 Z"/>')
+  + L('<path d="M40,50 Q64,40 88,50 M38,70 Q64,60 90,70"/>', 1.6, "ACC")
+  + L('<path d="M64,64 m-14,0 a14,8 0 1,0 28,0 a14,8 0 1,0 -28,0"/>', 2.2)
+  + '<g fill="WHT" filter="url(#g1)"><circle cx="46" cy="86" r="2"/><circle cx="84" cy="84" r="2.5"/><circle cx="72" cy="40" r="1.8"/></g>'
+  + DOT(64, 64, 4) + HALO(64, 64, 20)),
+"polarity_edge": ("completed", "fighter",
+  S('<path d="M30,100 L82,32 L94,26 L90,40 L40,108 Z"/><path d="M22,92 L28,86 L50,108 L44,114 Z"/>')
+  + L('<path d="M86,62 L102,62 M94,54 L94,70"/>', 3.4, "ACC")
+  + L('<path d="M26,40 L42,40"/>', 3.4, "ACC")
+  + L('<path d="M46,46 Q60,58 56,76"/>', 2)
+  + HALO(64, 66, 16)),
+# ---- penetration (a sharp point driving through a plate line)
+"tungsten_slug": ("component", "assassin",
+  S('<path d="M40,96 L40,56 Q40,30 64,22 Q88,30 88,56 L88,96 Z"/><rect x="36" y="96" width="56" height="10" rx="3"/>')
+  + L('<path d="M48,62 L80,62 M48,74 L80,74"/>', 1.6, "ACC")
+  + L('<path d="M64,30 L64,50"/>', 2.4) + HALO(64, 40, 14)),
+"phase_lens": ("component", "mage",
+  S('<ellipse cx="54" cy="64" rx="18" ry="34"/>')
+  + L('<ellipse cx="54" cy="64" rx="9" ry="22"/>', 1.6, "ACC")
+  + L('<path d="M14,64 L40,64 M70,64 L114,64 M96,52 L114,64 L96,76"/>', 2.6)
+  + DOT(54, 64, 4) + HALO(54, 64, 18)),
+"quantum_shiv": ("completed", "assassin",
+  '<g opacity="0.45">' + L('<path d="M46,96 L92,30 L98,26 L96,34 L54,102 Z" transform="translate(-10,6)"/>', 1.6, "ACC") + '</g>'
+  + S('<path d="M46,96 L92,30 L102,24 L98,36 L54,104 Z"/><path d="M34,88 L40,82 L62,104 L56,110 Z"/>')
+  + L('<path d="M20,58 L44,58 M84,58 L108,58"/>', 2.2, "ACC")
+  + L('<path d="M64,72 L82,46"/>', 2) + HALO(76, 56, 14)),
+"sabot_greaves": ("completed", "assassin",
+  boot(S('<path d="M76,30 L96,22 L104,30 L96,38 Z"/>')
+  + L('<path d="M70,30 L60,30 M72,38 L60,44 M72,22 L60,16"/>', 2.2, "ACC")
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+"pulsar_focus": ("completed", "mage",
+  S('<circle cx="64" cy="64" r="22"/>')
+  + L('<path d="M64,14 L64,40 M64,88 L64,114 M14,64 L40,64 M88,64 L114,64"/>', 2.6)
+  + L('<path d="M30,30 L46,46 M98,98 L82,82 M98,30 L82,46 M30,98 L46,82"/>', 1.6, "ACC")
+  + L('<circle cx="64" cy="64" r="11"/>', 2, "ACC") + DOT(64, 64, 5) + HALO(64, 64, 26)),
+"overcharge_greaves": ("completed", "mage",
+  boot(L('<path d="M74,16 L88,28 L74,40 M88,16 L102,28 L88,40"/>', 2.8)
+  + L('<path d="M48,64 L62,64"/>', 2, "ACC")
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
 }
