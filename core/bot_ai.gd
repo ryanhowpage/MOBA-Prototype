@@ -46,6 +46,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _think() -> void:
+	if champ.skill_points > 0:
+		_spend_skill_points()
 	if champ.is_recalling() or champ.dashing:
 		return
 	if champ.at_fountain():
@@ -108,8 +110,60 @@ func _think() -> void:
 			champ.order_attack(push)
 
 
+## Spends skill points: R whenever it can be ranked, then an open talent,
+## then one rank in each basic ability, then ChampionData.skill_priority
+## (Q, W, E order if empty).
+func _spend_skill_points() -> void:
+	for _i in 8:
+		if champ.skill_points <= 0 or not _spend_one_point():
+			return
+
+
+func _spend_one_point() -> bool:
+	for k in champ.ability_order:
+		if champ.base_abilities[k].is_ultimate() and champ.order_level_ability(k):
+			return true
+	var tier: TalentTier = champ.pending_talent_tier()
+	if tier != null and champ.order_pick_talent(_pick_talent(tier)):
+		return true
+	for k in champ.ability_order:
+		if champ.ability_rank(k) == 0 and champ.order_level_ability(k):
+			return true
+	var order: Array = Array(champ.data.skill_priority) if not champ.data.skill_priority.is_empty() else champ.ability_order
+	for k in order:
+		if champ.order_level_ability(k):
+			return true
+	return false
+
+
+## The talent option that best fits how this champion's kit scales: ability
+## power for spell casters, attack damage and speed for attackers, health and
+## armor for classes that start fights or protect allies.
+func _pick_talent(tier: TalentTier) -> int:
+	var ad := 0.0
+	var ap := 0.0
+	for k in champ.ability_order:
+		ad += champ.base_abilities[k].ad_ratio
+		ap += champ.base_abilities[k].ap_ratio
+	var weights := {"ability_power": 1.0, "ability_haste": 0.6, "max_mana": 0.3} if ap > ad else {"attack_damage": 1.0, "attack_speed_pct": 1.0, "armor_pen": 0.8}
+	if champ.data.champion_class in ["Engage", "Warden", "Tank"]:
+		weights = {"max_hp": 1.0, "armor": 1.0, "ability_haste": 0.6, "move_speed": 0.5}
+	var best := 0
+	var best_score := -1.0
+	for i in tier.options.size():
+		var score := 0.0
+		for st in tier.options[i].stats:
+			score += weights.get(st, 0.1)
+		if tier.options[i].ability_key != "":
+			score += 0.9
+		if score > best_score:
+			best_score = score
+			best = i
+	return best
+
+
 ## Buys along the suggested build until nothing more is affordable, and
-## picks up the free Scout Ward if its ward slot is empty.
+## picks up the free Sensor Buoy if its ward slot is empty.
 func _shop() -> void:
 	if champ.inventory.ward == null:
 		champ.order_buy("scout_ward")
@@ -352,11 +406,11 @@ func _try_support() -> bool:
 		var a: AbilityData = champ.abilities[k]
 		match a.kind:
 			"ally_heal":
-				var t = _hurt_ally(a.cast_range, 0.6)
+				var t = _hurt_ally(maxf(a.cast_range, a.ally_radius), 0.6)
 				if t != null:
 					return champ.cast(k, t.global_position)
 			"ally_shield":
-				var t = _threatened_ally(a.cast_range)
+				var t = _threatened_ally(maxf(a.cast_range, a.ally_radius))
 				if t != null:
 					return champ.cast(k, t.global_position)
 	return false

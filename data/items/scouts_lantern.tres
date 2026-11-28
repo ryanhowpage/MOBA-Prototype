@@ -1,15 +1,17 @@
-[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/scouts_lantern.png" id="2_icon"]
 
 [resource]
 script = ExtResource("1_item")
 id = "scouts_lantern"
-display_name = "Scout's Lantern"
+display_name = "Relay Beacon"
+icon = ExtResource("2_icon")
 tier = "completed"
 cost = 0
 identity = "More wards, longer vision"
-description = "Reward from Pathfinder's Pouch. Press 4 to place a ward: 3 charges, one back every 60 s, each ward lasts 90 s and sees a little farther. Up to 3 of your wards stand at once."
+description = "A rebuilt relay node: more buoys, longer signal.\n\nReward from Salvager's Kit. Press 4 to place a ward: 3 charges, one back every 60 s, each ward lasts 90 s and sees a little farther. Up to 3 of your wards stand at once."
 unique = true
 ward_slot = true
 purchasable = false

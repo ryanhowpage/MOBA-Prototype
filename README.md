@@ -16,7 +16,7 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Champion select:** the game opens on a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1, 2v2 or 3v3, and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
-**Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, casts Q, W and E, checks they hit, dash, shield or heal, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
+**Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
 
@@ -28,7 +28,9 @@ The first import takes a few seconds while Godot indexes the scripts.
 | Right-click enemy | Attack it |
 | A, then left-click | Attack-move (nearest enemy to the cursor) |
 | S | Stop |
-| Q / W / E | Cast at the cursor |
+| Q / W / E / R | Cast at the cursor (R is your ultimate) |
+| Ctrl + Q / W / E / R | Spend a skill point on that ability (or click its gold +) |
+| Ctrl + 1 / Ctrl + 2 | Take the left or right talent when one is open |
 | B | Recall (8 s, cancelled by moving, casting, taking damage or being stunned) |
 | 4 | Place a ward at the cursor (uses a charge of your ward-slot item) |
 | C | Show your attack range |
@@ -43,12 +45,32 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. "Suggested next" points at the next item on your class's suggested build; it's only a suggestion.
 
-**Item bar** (bottom centre): your six item slots plus the ward slot. Hover a slot for its stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Pathfinder's Pouch shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
+**Item bar** (bottom centre): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
 
-**HUD:** the bottom panel shows your level (the purple ring is XP), Q/W/E with cooldowns (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
+**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy ability cooldowns appear under their health bar once you've seen the ability used.
+
+## Leveling, ultimates and passives
+
+Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
+
+- **Level cap 25.** XP needed per level rises from 200 (level 1 to 2) to 2550 (24 to 25); the table is in `data/leveling.tres`. XP comes from minions dying near you (shared between nearby enemies, with a small bonus for sharing) and from champion kills (150 + 25 per victim level).
+- **Skill points.** Every level, including level 1, gives one skill point. You start with nothing learned: press Ctrl + the ability's key (or click its gold +) to learn a rank. Q, W and E have 4 ranks, learnable at levels 1, 3, 5 and 7; your ultimate R has 3, at levels 6, 12 and 18. Each rank raises damage, healing or shielding and can shorten cooldowns or lengthen stuns. Abilities no longer grow with champion level, only with rank.
+- **Talents.** At levels 10, 15, 20 and 25 a talent choice opens (bottom left): spend a skill point to take one of two bonuses, such as +10 attack damage or +20 ability power. The choice lasts the match. Hover your level badge to see the talents you've taken.
+- **Passives** work on their own, with no button. Hover the P box for what it does.
+- **Bots** learn R whenever they can, then a talent, then one rank of each basic ability, then their champion's skill order. They pick the talent that suits how their kit scales.
+
+| Champion | Ultimate (R) | Passive |
+| --- | --- | --- |
+| Dart | Long Haul: very long skillshot that goes through every enemy in the line and slows | Courier's Rhythm: every 4th auto-attack deals bonus damage |
+| Ember | Core Meltdown: big delayed circle that stuns | Residual Heat: hitting an enemy champion with an ability deals bonus damage (3 s cooldown) |
+| Gravel | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
+| Ironvow | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy champion with an ability shields you and nearby allies (8 s cooldown) |
+| Lumen | Mass Reboot: heal yourself and every ally within 12 m over 3 s | Triage Protocol: every ability you cast heals you and allies within 6 m |
+
+The other 18 champions get their ultimates and passives next, in the same format.
 
 ## What's in the match
 
@@ -80,15 +102,15 @@ Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot agai
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that deals more damage to wounded targets | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
 
-Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
+Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
 
 **Setting: Dark Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
 
-**Bots** play on both teams. They focus the closest, most hurt enemy champion they can see, trade harder when their side outnumbers yours, heal and shield hurt allies, and only engage when healthy and not outnumbered. A bot holding Pathfinder's Pouch leaves last hits to a nearby ally (the pouch pays it for those).
+**Bots** play on both teams. They focus the closest, most hurt enemy champion they can see, trade harder when their side outnumbers yours, heal and shield hurt allies, and only engage when healthy and not outnumbered. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those).
 
 **Fog of war:** your team sees what its champions, minions, towers and wards see. Everything else is darkened, and enemies in it disappear and can't be clicked. Skillshots and circles still hit what you can't see. Towers and cores are always visible.
 
-**Wards:** everyone starts with a free Scout Ward in the ward slot. Press 4 to place a ward at the cursor (up to 6 m away). It reveals the fog around it, and enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it); minions, towers and abilities ignore wards. Bots ward the sides of the lane ahead of them.
+**Wards:** everyone starts with a free Sensor Buoy in the ward slot. Press 4 to place a ward at the cursor (up to 6 m away). It reveals the fog around it, and enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it); minions, towers and abilities ignore wards. Bots ward the sides of the lane ahead of them.
 - Waves every 30 s (first at 0:05): 3 melee, 3 casters, plus a cannon every third wave.
 - Two towers and a core per side. Inner tower and core can't be hit until the structure in front falls.
 - Towers and minions switch to you if you hit the enemy champion near them.
@@ -97,49 +119,52 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 
 ## Items
 
-Six item slots plus one ward slot. You can carry one pair of boots (Swift Boots or any Greaves); upgrading Swift Boots into Greaves is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at.
+Items use the Dark Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, coloured by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
+
+Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at.
 
 | Item | Tier | Cost | Built from | Stats | What it's for |
 | --- | --- | --- | --- | --- | --- |
-| Duelist's Blade | Starter | 450 | | +8 AD, +60 health, +3% lifesteal | Win early auto-attack trades |
-| Apprentice Tome | Starter | 450 | | +15 AP, +60 health, +0.8 mana/s | Early spell poke and mana |
-| Iron Buckler | Starter | 450 | | +100 health, +6 armor, +1.2 health/s | Survive the early lane |
-| Pathfinder's Pouch | Starter (quest) | 400 | | +50 health, +0.5 health/s | Share a lane, still earn |
-| Scout Ward | Starter (ward slot) | 0 | | 2 charges (start with 1, one back every 90 s), 75 s wards, 2 standing at once | Place wards for vision |
-| Iron Edge | Component | 350 | | +10 AD | Attack damage |
-| Quick Gloves | Component | 300 | | +12% attack speed | Attack speed |
-| Amplifying Shard | Component | 400 | | +20 AP | Ability power |
-| Focus Crystal | Component | 300 | | +10 ability haste | Ability haste |
-| Cloth Vest | Component | 300 | | +15 armor | Armor |
-| Ruby Shard | Component | 400 | | +150 health | Health |
-| Swift Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
-| Sapphire Shard | Component | 350 | | +250 mana | Mana |
-| Leech Fang | Component | 400 | | +7% lifesteal | Heal from attacks |
-| Storm Bow | Completed | 1800 | Quick Gloves x2, Iron Edge | +50% attack speed, +15 AD | Attack much faster |
-| Armor Breaker | Completed | 2000 | Iron Edge x2 | +30 AD, ignore 30% armor | Pierce through enemy armor |
-| Rending Edge | Completed | 1700 | Iron Edge, Ruby Shard | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
-| Blazing Codex | Completed | 1800 | Amplifying Shard x2 | +75 AP | Make spells hit harder |
-| Chrono Charm | Completed | 1600 | Focus Crystal, Amplifying Shard | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
-| Bulwark Plate | Completed | 1800 | Cloth Vest x2, Ruby Shard | +55 armor, +200 health | Shrug off incoming damage |
-| Last Stand Aegis | Completed | 1700 | Ruby Shard x2, Cloth Vest | +300 health, +15 armor; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
-| Fleet Greaves | Completed (boots) | 950 | Swift Boots, Quick Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
-| Plated Greaves | Completed (boots) | 900 | Swift Boots, Cloth Vest | +0.7 move speed, +20 armor | Fast feet, hard to hurt |
-| Focus Greaves | Completed (boots) | 900 | Swift Boots, Focus Crystal | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
-| Roaming Greaves | Completed (boots) | 1000 | Swift Boots, Ruby Shard | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
-| Crimson Reaver | Completed | 1700 | Leech Fang, Iron Edge | +25 AD, +16% lifesteal | Heal big from attacks |
-| Wellspring Orb | Completed | 1600 | Sapphire Shard, Amplifying Shard | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
-| Scout's Lantern | Quest reward (ward slot) | not sold | Pathfinder's Pouch | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
+| Arc Cutter | Starter | 450 | | +8 AD, +60 health, +3% lifesteal | Win early auto-attack trades |
+| Cadet Datapad | Starter | 450 | | +15 AP, +60 health, +0.8 mana/s | Early spell poke and mana |
+| Deflector Disc | Starter | 450 | | +100 health, +6 armor, +1.2 health/s | Survive the early lane |
+| Salvager's Kit | Starter (quest) | 400 | | +50 health, +0.5 health/s | Share a lane, still earn |
+| Sensor Buoy | Starter (ward slot) | 0 | | 2 charges (start with 1, one back every 90 s), 75 s wards, 2 standing at once | Place wards for vision |
+| Vibro Knife | Component | 350 | | +10 AD | Attack damage |
+| Servo Gloves | Component | 300 | | +12% attack speed | Attack speed |
+| Flux Cell | Component | 400 | | +20 AP | Ability power |
+| Tempo Chip | Component | 300 | | +10 ability haste | Ability haste |
+| Flak Vest | Component | 300 | | +15 armor | Armor |
+| Vital Cell | Component | 400 | | +150 health | Health |
+| Mag Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
+| Charge Cell | Component | 350 | | +250 mana | Mana |
+| Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
+| Pulse Repeater | Completed | 1800 | Servo Gloves x2, Vibro Knife | +50% attack speed, +15 AD | Attack much faster |
+| Hull Piercer | Completed | 2000 | Vibro Knife x2 | +30 AD, ignore 30% armor | Pierce through enemy armor |
+| Scrambler Blade | Completed | 1700 | Vibro Knife, Vital Cell | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
+| Singularity Core | Completed | 1800 | Flux Cell x2 | +75 AP | Make spells hit harder |
+| Chrono Spindle | Completed | 1600 | Tempo Chip, Flux Cell | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
+| Hullplate Armor | Completed | 1800 | Flak Vest x2, Vital Cell | +55 armor, +200 health | Shrug off incoming damage |
+| Failsafe Barrier | Completed | 1700 | Vital Cell x2, Flak Vest | +300 health, +15 armor; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
+| Strafe Thrusters | Completed (boots) | 950 | Mag Boots, Servo Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
+| Armored Thrusters | Completed (boots) | 900 | Mag Boots, Flak Vest | +0.7 move speed, +20 armor | Fast feet, hard to hurt |
+| Vector Thrusters | Completed (boots) | 900 | Mag Boots, Tempo Chip | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
+| Drift Thrusters | Completed (boots) | 1000 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
+| Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 AD, +16% lifesteal | Heal big from attacks |
+| Fusion Lattice | Completed | 1600 | Charge Cell, Flux Cell | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
+| Relay Beacon | Quest reward (ward slot) | not sold | Salvager's Kit | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
 
-**Pathfinder's Pouch quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Scout's Lantern in your ward slot.
+**Salvager's Kit quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Relay Beacon in your ward slot.
 
-Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Dart's abilities don't use it). Healing reduction from Rending Edge also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor still reduces all damage, abilities included: there is no magic resist yet.
+Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Dart's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor still reduces all damage, abilities included: there is no magic resist yet.
 
 ## Tuning
 
 Everything balance-related lives in data, not code:
 
 - `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
-- `data/dart.tres`, `data/ember.tres`, `data/gravel.tres`, `data/ironvow.tres`, `data/lumen.tres`: champion stats, sight radius and abilities (damage, cooldowns, stun and slow durations). Open in Godot's inspector or any text editor.
+- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor.
+- `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.
 - `entities/minion.gd` (`configure`): minion stats.
@@ -167,6 +192,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 - Does 2v2 feel like a shared lane, or like two 1v1s? Try `team_size = 3` too.
 - Do Gravel's Ram Boost stun and Ironvow's Stand Firm read clearly before they hit?
 - Is Lumen's healing and shielding noticeable on you? Too strong?
+- Leveling: does reaching level 6 (your ultimate) take about the right time? Is putting points in with Ctrl + key comfortable? Are ultimates strong enough to feel like a turning point, but not so strong one decides the match?
 - Does the fog make the lane feel tense? Is it too dark or too light?
 - Do wards help? Is 5 m too close or too far for enemies to spot them?
 - Any errors in Godot's Output panel.

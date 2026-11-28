@@ -43,6 +43,9 @@ const TIERS := ["starter", "component", "completed"]
 @export var recipe: Array = []
 ## What the item is for, in five words or fewer.
 @export var identity := ""
+## Square picture shown in the shop and the item bar (art/items/<id>.png).
+## Without one the UI falls back to the item's name.
+@export var icon: Texture2D
 ## Longer text for the shop panel, mainly to explain the effect.
 @export_multiline var description := ""
 ## A champion can hold only one copy.

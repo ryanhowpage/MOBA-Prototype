@@ -4,7 +4,8 @@ extends RefCounted
 
 
 static func scaled_damage(caster, a: AbilityData) -> float:
-	return a.damage * (1.0 + 0.08 * (caster.level - 1)) + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
+	# Abilities grow through ranks (AbilityData.at_rank), not champion level.
+	return a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
 
 
 ## The damage one hit of `a` deals to `target`: `base` (from scaled_damage)
@@ -20,6 +21,13 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	target.take_damage(damage_against(base, target, a), src)
 	apply_on_hit(target, a)
+	notify_hit(src, target)
+
+
+## Tells the caster one of its abilities damaged `target` (for passives).
+static func notify_hit(caster, target) -> void:
+	if caster != null and is_instance_valid(caster) and caster.has_method("on_ability_hit"):
+		caster.on_ability_hit(target)
 
 
 ## Pulls `target` toward the caster by the hook's pull_distance, stopping at
@@ -43,6 +51,23 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 		target.apply_stun(a.stun_duration)
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
 		target.apply_slow(a.slow_pct, a.slow_duration)
+	if a.silence_duration > 0.0:
+		target.apply_silence(a.silence_duration)
+
+
+## Who an ally ability lands on: the chosen ally `t`, the caster too with
+## also_caster, and every allied champion within ally_radius of `t`.
+static func ally_recipients(caster, t, a: AbilityData) -> Array:
+	var out := [t]
+	if a.also_caster and t != caster:
+		out.append(caster)
+	if a.ally_radius > 0.0:
+		for u in Game.units:
+			if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team) or out.has(u):
+				continue
+			if Game.flat_dist(u.global_position, t.global_position) <= a.ally_radius + u.radius:
+				out.append(u)
+	return out
 
 
 ## The living allied champion nearest `point` within `max_range` of the caster,
@@ -136,15 +161,17 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.shield = scaled_damage(caster, a)
 			caster.shield_time = a.duration
 		"ally_shield":
-			var t = ally_target(caster, point, a.cast_range)
-			_give_shield(t, scaled_damage(caster, a), a.duration)
-			if a.also_caster and t != caster:
-				_give_shield(caster, scaled_damage(caster, a), a.duration)
+			var amount := scaled_damage(caster, a)
+			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
+				_give_shield(u, amount, a.duration)
 		"ally_heal":
-			var t = ally_target(caster, point, a.cast_range)
-			t.heal(scaled_damage(caster, a))
-			if a.also_caster and t != caster:
-				caster.heal(scaled_damage(caster, a))
+			# With a duration, the heal is spread over that time.
+			var amount := scaled_damage(caster, a)
+			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
+				if a.duration > 0.0 and u.has_method("apply_heal_over_time"):
+					u.apply_heal_over_time(amount, a.duration)
+				else:
+					u.heal(amount)
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
 			caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner._engage_land(caster, a))
@@ -168,9 +195,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var t = caster
 			if a.cast_range > 0.0:
 				t = ally_target(caster, point, a.cast_range)
-			t.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
-			if a.also_caster and t != caster:
-				caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
+			for u in ally_recipients(caster, t, a):
+				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
 		"repulse":
 			_repulse(caster, a)
 		"blink":

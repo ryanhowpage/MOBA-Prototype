@@ -1,15 +1,18 @@
-[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/wellspring_orb.png" id="2_icon"]
 
 [resource]
 script = ExtResource("1_item")
 id = "wellspring_orb"
-display_name = "Wellspring Orb"
+display_name = "Fusion Lattice"
+icon = ExtResource("2_icon")
 tier = "completed"
 cost = 1600
 recipe = ["sapphire_shard", "amplifying_shard"]
 identity = "Never run out of mana"
+description = "A small fusion lattice that keeps your energy topped up."
 unique = true
 max_mana = 450.0
 mana_regen = 2.0

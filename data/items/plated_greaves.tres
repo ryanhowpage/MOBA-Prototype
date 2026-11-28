@@ -1,16 +1,18 @@
-[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/plated_greaves.png" id="2_icon"]
 
 [resource]
 script = ExtResource("1_item")
 id = "plated_greaves"
-display_name = "Plated Greaves"
+display_name = "Armored Thrusters"
+icon = ExtResource("2_icon")
 tier = "completed"
 cost = 900
 recipe = ["swift_boots", "cloth_vest"]
 identity = "Fast feet, hard to hurt"
-description = "Boots. You can carry one pair."
+description = "Heavy boot thrusters wrapped in plating.\n\nBoots. You can carry one pair."
 unique = true
 unique_group = "boots"
 move_speed = 0.7

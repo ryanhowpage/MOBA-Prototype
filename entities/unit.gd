@@ -59,6 +59,8 @@ var bonus_missing_hp_ratio := 0.0
 var stun_time := 0.0
 var slow_time := 0.0
 var slow_pct := 0.0
+## A silenced unit can move and attack but not cast. Apply through apply_silence.
+var silence_time := 0.0
 
 # Haste: a timed move and attack speed boost. Apply through apply_haste.
 var haste_time := 0.0
@@ -124,6 +126,8 @@ func _simulate(delta: float) -> void:
 			shield = 0.0
 	if slow_time > 0.0:
 		slow_time = maxf(0.0, slow_time - delta)
+	if silence_time > 0.0:
+		silence_time = maxf(0.0, silence_time - delta)
 	if haste_time > 0.0:
 		haste_time = maxf(0.0, haste_time - delta)
 	if knocked:
@@ -285,6 +289,17 @@ func apply_slow(pct: float, duration: float) -> void:
 		return
 	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.9)
 	slow_time = maxf(slow_time, duration)
+
+
+## Stops the unit casting abilities for `duration` seconds. The longer silence wins.
+func apply_silence(duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	silence_time = maxf(silence_time, duration)
+
+
+func is_silenced() -> bool:
+	return silence_time > 0.0
 
 
 func is_stunned() -> bool:

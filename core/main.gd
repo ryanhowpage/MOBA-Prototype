@@ -143,7 +143,7 @@ func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Cham
 	c.global_position = spawn
 	c._last_pos = spawn
 	c.face_point(Vector3.ZERO)
-	# Everyone starts with the free Scout Ward in the ward slot.
+	# Everyone starts with the free Sensor Buoy in the ward slot.
 	c.order_buy("scout_ward")
 	return c
 

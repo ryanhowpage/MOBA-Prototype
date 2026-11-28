@@ -10,8 +10,9 @@ extends PanelContainer
 ## through the champion's orders (order_buy, order_sell, order_undo), and the
 ## Shop rules decide what is allowed (own fountain only, gold, free slots).
 
-const TILE_SIZE := Vector2(166, 30)
+const TILE_SIZE := Vector2(190, 30)
 const DETAILS_WIDTH := 236
+const DETAIL_ICON := 72
 const TIER_TITLES := {"starter": "Starter", "component": "Components", "completed": "Completed"}
 const COL_OK := Color(0.55, 1.0, 0.55)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
@@ -32,6 +33,7 @@ var _suggest: Button
 
 var _d_box: VBoxContainer
 var _d_empty: Label
+var _d_icon: TextureRect
 var _d_name: Label
 var _d_info: Label
 var _d_stats: Label
@@ -205,8 +207,17 @@ func _make_tile(it: ItemData) -> Button:
 	box.add_theme_constant_override("separation", 4)
 	b.add_child(box)
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 6
+	box.offset_left = 3
 	box.offset_right = -6
+	if it.icon != null:
+		var icon := TextureRect.new()
+		icon.texture = it.icon
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(TILE_SIZE.y - 4, TILE_SIZE.y - 4)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		box.add_child(icon)
 	var name_label := _text(it.display_name, 14)
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -231,6 +242,12 @@ func _build_details() -> void:
 	_d_empty.add_theme_color_override("font_color", COL_DIM)
 	_d_box.add_child(_d_empty)
 
+	_d_icon = TextureRect.new()
+	_d_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_d_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	_d_icon.custom_minimum_size = Vector2(DETAIL_ICON, DETAIL_ICON)
+	_d_icon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_d_box.add_child(_d_icon)
 	_d_name = _wrapped(20)
 	_d_box.add_child(_d_name)
 	_d_info = _wrapped(14)
@@ -311,9 +328,11 @@ func _show_details() -> void:
 	for c in [_d_name, _d_info, _d_stats, _d_desc, _d_recipe_title, _d_recipe,
 			_d_builds_title, _d_builds, _d_price, _d_reason, _buy, _sell]:
 		c.visible = has
+	_d_icon.visible = has and selected.icon != null
 	if not has:
 		return
 
+	_d_icon.texture = selected.icon
 	_d_name.text = selected.display_name
 	var info := "%s item" % TIER_TITLES.get(selected.tier, selected.tier).trim_suffix("s")
 	if selected.ward_slot:

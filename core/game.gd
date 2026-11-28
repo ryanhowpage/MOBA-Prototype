@@ -156,7 +156,10 @@ func _on_unit_died(u, killer) -> void:
 	if u.is_champion:
 		if killer_champ != null:
 			killer_champ.gold += 300
-			killer_champ.gain_xp(150.0 + 25.0 * u.level)
+			var rules := LevelingRules.get_rules()
+			killer_champ.gain_xp(rules.kill_xp_base + rules.kill_xp_per_level * u.level)
+			if killer_champ.team != u.team:
+				killer_champ.on_takedown(u)
 		return
 
 	if u.is_monster:
@@ -199,6 +202,10 @@ func _setup_input() -> void:
 	_add_key("ability_q", KEY_Q)
 	_add_key("ability_w", KEY_W)
 	_add_key("ability_e", KEY_E)
+	_add_key("ability_r", KEY_R)
+	# Ctrl + Q/W/E/R spends a skill point on that ability (see PlayerController).
+	_add_key("talent_1", KEY_1, true)
+	_add_key("talent_2", KEY_2, true)
 	_add_key("attack_move", KEY_A)
 	_add_key("stop", KEY_S)
 	_add_key("recall", KEY_B)
@@ -213,10 +220,11 @@ func _setup_input() -> void:
 	_add_key("champion_select", KEY_F1)
 
 
-func _add_key(action: String, key: Key) -> void:
+func _add_key(action: String, key: Key, ctrl := false) -> void:
 	if InputMap.has_action(action):
 		return
 	InputMap.add_action(action)
 	var ev := InputEventKey.new()
 	ev.physical_keycode = key
+	ev.ctrl_pressed = ctrl
 	InputMap.action_add_event(action, ev)

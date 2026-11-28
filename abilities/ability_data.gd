@@ -28,13 +28,18 @@ extends Resource
 ## repulse) also applies `stun_duration` and `slow_pct` / `slow_duration` to
 ## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too).
 ## With cast_range 0, an area lands on the caster itself.
+##
+## Ranks: champions put skill points into abilities (see data/leveling.tres).
+## Rank 1 uses the numbers below; each rank above 1 adds the *_per_rank
+## fields. Key "R" is the ultimate. Champion keeps a ranked copy made by
+## at_rank(), so the rest of the code just reads damage, cooldown and so on.
 
 @export var key := "Q"
 @export var display_name := "Ability"
 @export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
-## Base damage (or shield or heal amount). Grows 8% per champion level.
+## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
 @export var damage := 50.0
 ## Extra damage as a share of the caster's attack damage.
 @export var ad_ratio := 0.0
@@ -55,6 +60,13 @@ extends Resource
 @export var slow_duration := 0.0
 ## ally_shield / ally_heal: the caster also gets it when it targets someone else.
 @export var also_caster := false
+## ally_shield / ally_heal / haste: also every other allied champion within
+## this many metres of the chosen target (0 = only the target, 99 = whole team).
+@export var ally_radius := 0.0
+## Seconds each enemy hit can't cast abilities (it can still move and attack).
+@export var silence_duration := 0.0
+## skillshot / hook: keeps flying through enemies, hitting each one once.
+@export var pierce := false
 
 @export_group("Movement and buffs")
 ## hook: how far the enemy hit is pulled toward the caster, in metres.
@@ -69,3 +81,39 @@ extends Resource
 ## (0.1 = 10% of missing health). Works on empower and on every ability that
 ## hits enemies.
 @export var missing_hp_ratio := 0.0
+
+@export_group("Ranks")
+## Added per rank above 1. Leave at 0 for values that don't change.
+@export var damage_per_rank := 0.0
+## Negative shortens the cooldown at higher ranks.
+@export var cooldown_per_rank := 0.0
+@export var mana_cost_per_rank := 0.0
+@export var duration_per_rank := 0.0
+@export var stun_per_rank := 0.0
+@export var slow_pct_per_rank := 0.0
+@export var radius_per_rank := 0.0
+## Champion levels at which each rank can be learned. Empty = the defaults
+## in data/leveling.tres (basic abilities 1/3/5/7, ultimate 6/12/18).
+@export var rank_levels: PackedInt32Array = PackedInt32Array()
+
+
+func is_ultimate() -> bool:
+	return key == "R"
+
+
+## A copy of this ability with rank `r` applied (rank 0 is shown as rank 1).
+## Talent modifiers (field -> amount) are added on top.
+func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
+	var c: AbilityData = duplicate()
+	var n := float(maxi(r, 1) - 1)
+	c.damage = damage + damage_per_rank * n
+	c.cooldown = maxf(0.0, cooldown + cooldown_per_rank * n)
+	c.mana_cost = maxf(0.0, mana_cost + mana_cost_per_rank * n)
+	c.duration = maxf(0.0, duration + duration_per_rank * n)
+	c.stun_duration = maxf(0.0, stun_duration + stun_per_rank * n)
+	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.9)
+	c.radius = maxf(0.1, radius + radius_per_rank * n)
+	for f in mods:
+		if f in c and typeof(c.get(f)) in [TYPE_FLOAT, TYPE_INT]:
+			c.set(f, c.get(f) + mods[f])
+	return c
