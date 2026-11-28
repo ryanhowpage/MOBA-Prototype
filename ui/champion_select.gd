@@ -607,7 +607,7 @@ func _refresh() -> void:
 	if online:
 		var humans: Array = lobby.get("humans", [0, 0])
 		_lineup.text = "[center]%dv%d match on %s in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
-			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0))), humans[0], humans[1]]
+			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
 		return
 	# Each champion plays once per match: a bot pick of a champion that you or
 	# an earlier bot slot (on either team) already has goes back to Auto.

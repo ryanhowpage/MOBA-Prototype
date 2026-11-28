@@ -4,7 +4,9 @@ extends Control
 ## joining a server and the match, and again after every match.
 ##
 ## Lobby: both teams' seats (players and bots). Click a bot seat to move
-## there, press Ready; the lobby leader can Start without waiting. Draft: bans
+## there, press Ready; the lobby leader can Start without waiting. The leader
+## also picks the next match's map and team size above the seats (M steps to
+## the next map); everyone else sees the choice there. Draft: bans
 ## across the top, each team's picks down the sides (teammates' hovers in
 ## italics), whose turn it is and the timer in the middle, and the champion
 ## grid. Click a champion to hover it (teammates see that), then Lock in (or
@@ -43,6 +45,11 @@ var _detail: RichTextLabel
 var _ready_btn: Button
 var _start_btn: Button
 var _lock_btn: Button
+## Lobby settings row: map and team size (the leader can change them).
+var _settings_row: HBoxContainer
+var _map_pick: OptionButton
+var _size_pick: OptionButton
+var _next_map_btn: Button
 var _scroll: ScrollContainer
 ## Path of the champion card under the mouse ("" for none), and the floating
 ## card beside it.
@@ -132,6 +139,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_lock()
 		elif _phase() == DedicatedServer.PHASE_LOBBY:
 			_toggle_ready()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M:
+		get_viewport().set_input_as_handled()
+		_cycle_map()
 
 
 # ------------------------------------------------------------ building
@@ -158,6 +168,40 @@ func _build() -> void:
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_color_override("font_color", COL_WARN)
 	col.add_child(_status)
+
+	_settings_row = HBoxContainer.new()
+	_settings_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_settings_row.add_theme_constant_override("separation", 10)
+	col.add_child(_settings_row)
+	_settings_row.add_child(_label("Map", 18))
+	_map_pick = OptionButton.new()
+	_map_pick.custom_minimum_size = Vector2(200, 40)
+	_map_pick.add_theme_font_size_override("font_size", 18)
+	_map_pick.focus_mode = Control.FOCUS_NONE
+	for id in MatchSetup.MAPS:
+		_map_pick.add_item(MatchSetup.map_title(id))
+		_map_pick.set_item_metadata(_map_pick.item_count - 1, id)
+	_map_pick.item_selected.connect(func(i: int) -> void:
+		_send_settings(_map_pick.get_item_metadata(i), _lobby_size()))
+	_settings_row.add_child(_map_pick)
+	_next_map_btn = Button.new()
+	_next_map_btn.text = "Next map  (M)"
+	_next_map_btn.custom_minimum_size = Vector2(0, 40)
+	_next_map_btn.add_theme_font_size_override("font_size", 16)
+	_next_map_btn.focus_mode = Control.FOCUS_NONE
+	_next_map_btn.pressed.connect(_cycle_map)
+	_settings_row.add_child(_next_map_btn)
+	_settings_row.add_child(_label("   Team size", 18))
+	_size_pick = OptionButton.new()
+	_size_pick.custom_minimum_size = Vector2(96, 40)
+	_size_pick.add_theme_font_size_override("font_size", 18)
+	_size_pick.focus_mode = Control.FOCUS_NONE
+	for n in range(1, DedicatedServer.MAX_TEAM_SIZE + 1):
+		_size_pick.add_item("%dv%d" % [n, n])
+		_size_pick.set_item_metadata(_size_pick.item_count - 1, n)
+	_size_pick.item_selected.connect(func(i: int) -> void:
+		_send_settings(_lobby_map(), _size_pick.get_item_metadata(i)))
+	_settings_row.add_child(_size_pick)
 
 	_bans = RichTextLabel.new()
 	_bans.bbcode_enabled = true
@@ -311,6 +355,63 @@ func _lock() -> void:
 		net.send_lock(_selected)
 
 
+func _is_leader() -> bool:
+	return net != null and net.lobby.get("leader", 0) == net.lobby.get("you", -1)
+
+
+func _lobby_map() -> String:
+	return str(net.lobby.get("map", MatchSetup.default_map(_lobby_size())))
+
+
+func _lobby_size() -> int:
+	return int(net.lobby.get("team_size", 1))
+
+
+## Asks the server for a new map and team size (lobby leader only; the
+## pickers snap back to the server's choice when it says no).
+func _send_settings(map: String, size: int) -> void:
+	if _is_leader() and _phase() == DedicatedServer.PHASE_LOBBY:
+		net.send_lobby_settings(map, size)
+	_refresh.call_deferred()
+
+
+## The leader's M key: the next map in the list, same team size.
+func _cycle_map() -> void:
+	if _is_leader() and _phase() == DedicatedServer.PHASE_LOBBY:
+		_send_settings(MatchSetup.next_map(_lobby_map()), _lobby_size())
+
+
+func _draw_settings() -> void:
+	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
+	_settings_row.visible = lobby_phase
+	if not lobby_phase:
+		return
+	var leader := _is_leader()
+	var map := _lobby_map()
+	for i in _map_pick.item_count:
+		if _map_pick.get_item_metadata(i) == map:
+			_map_pick.select(i)
+	var size := _lobby_size()
+	var humans := 0
+	for row in net.lobby.get("seats", []):
+		for seat in row:
+			if seat.peer != 0:
+				humans += 1
+	var teams: int = net.lobby.get("team_count", 2)
+	for i in _size_pick.item_count:
+		var n: int = _size_pick.get_item_metadata(i)
+		if n == size:
+			_size_pick.select(i)
+		# Too small for everyone in the lobby.
+		_size_pick.set_item_disabled(i, n * teams < humans)
+	_map_pick.disabled = not leader
+	_next_map_btn.visible = leader
+	_size_pick.disabled = not leader
+	var tip := "Next match's %s (lobby leader: change it here%s)" 
+	_map_pick.tooltip_text = tip % ["map", ", or press M for the next map"] if leader else "The lobby leader picks the map"
+	_size_pick.tooltip_text = tip % ["team size", ""] if leader else "The lobby leader picks the team size"
+
+
 func _toggle_ready() -> void:
 	var me := _my_seat()
 	if not me.is_empty():
@@ -394,7 +495,8 @@ func _refresh() -> void:
 	var l := net.lobby
 	var drafting := phase == DedicatedServer.PHASE_DRAFT and not net.draft_state.is_empty()
 	var size: int = l.get("team_size", 0)
-	_title.text = ("Champion draft  ·  %dv%d  ·  %s" if drafting else "Lobby  ·  %dv%d  ·  %s") % [size, size, MatchSetup.map_name(size)]
+	_title.text = ("Champion draft  ·  %dv%d  ·  %s" if drafting else "Lobby  ·  %dv%d  ·  %s") % [size, size, MatchSetup.map_name(size, str(l.get("map", "")))]
+	_draw_settings()
 	_grid.get_parent().get_parent().visible = drafting
 	_detail.visible = drafting
 	_spell_picker.visible = drafting and net.draft_state.get("phase", "") != Draft.PHASE_DONE
@@ -572,6 +674,6 @@ func _update_banner() -> void:
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
 					_status.text = "Draft complete. The match loads in %d s" % secs
 		DedicatedServer.PHASE_MATCH:
-			_status.text = "Loading %s..." % MatchSetup.map_name(int(l.get("team_size", 0)))
+			_status.text = "Loading %s..." % MatchSetup.map_name(int(l.get("team_size", 0)), str(l.get("map", "")))
 		DedicatedServer.PHASE_RESULTS:
 			_status.text = "The last match is ending. The lobby opens in a few seconds."

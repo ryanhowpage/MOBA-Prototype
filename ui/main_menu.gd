@@ -11,9 +11,10 @@ extends Control
 ## already in progress skips the lobby: the server hands us a bot's champion.
 ## Champions opens the champion browser (ui/champion_browser.gd) over the menu.
 ## Host game starts a dedicated server in the background (a headless copy of
-## this game) and joins it; friends join the host's address. Going back to the
-## menu or quitting stops it. The last address and port are remembered in
-## user://client.cfg.
+## this game) on the map and team size picked beside it, and joins it;
+## friends join the host's address. In the lobby the host can change both
+## for the next match. Going back to the menu or quitting stops it. The last
+## address, port, host map and team size are remembered in user://client.cfg.
 ##
 ## Started with `-- --server` (for example `MOBA.exe --headless -- --server
 ## --port=7777`), it skips the menu and runs a dedicated server instead.
@@ -38,6 +39,7 @@ var _port: SpinBox
 var _connect: Button
 var _host: Button
 var _host_size: SpinBox
+var _host_map: OptionButton
 var _status: Label
 var _connect_left := -1.0
 var _menu_center: CenterContainer
@@ -117,23 +119,32 @@ func _build() -> void:
 	_join_box.add_child(_port)
 	_connect = _button("Join", _on_connect)
 	_join_box.add_child(_connect)
+	# Host game: map and team size, then the button.
+	_join_box.add_child(_caption("Host a game: map and team size"))
 	var host_row := HBoxContainer.new()
 	host_row.add_theme_constant_override("separation", 8)
 	_join_box.add_child(host_row)
-	_host = _button("Host game on this port", _on_host)
-	_host.custom_minimum_size = Vector2(250, 48)
-	host_row.add_child(_host)
+	_host_map = OptionButton.new()
+	_host_map.custom_minimum_size = Vector2(0, 44)
+	_host_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_host_map.add_theme_font_size_override("font_size", 18)
+	_host_map.tooltip_text = "Map of the hosted match (you can change it in the lobby)"
+	for id in MatchSetup.MAPS:
+		_host_map.add_item(MatchSetup.map_title(id))
+		_host_map.set_item_metadata(_host_map.item_count - 1, id)
+	host_row.add_child(_host_map)
 	_host_size = SpinBox.new()
 	_host_size.min_value = 1
 	_host_size.max_value = SETUP.max_team_size()
 	_host_size.value = clampi(SETUP.team_size, 1, SETUP.max_team_size())
 	_host_size.suffix = "v" + str(int(_host_size.value))
-	_host_size.value_changed.connect(func(v: float) -> void:
-		_host_size.suffix = "v%d" % int(v)
-		_host_size.tooltip_text = "Team size of the hosted match (%s)" % MatchSetup.map_name(int(v)))
-	_host_size.tooltip_text = "Team size of the hosted match (%s)" % MatchSetup.map_name(int(_host_size.value))
-	_host_size.custom_minimum_size = Vector2(102, 48)
+	_host_size.value_changed.connect(func(v: float) -> void: _host_size.suffix = "v%d" % int(v))
+	_host_size.tooltip_text = "Champions per team in the hosted match (you can change it in the lobby)"
+	_host_size.custom_minimum_size = Vector2(102, 44)
 	host_row.add_child(_host_size)
+	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
+	_host = _button("Host game on this port", _on_host)
+	_join_box.add_child(_host)
 	_join_box.add_child(_button("Back", _show_main))
 
 	_status = Label.new()
@@ -238,9 +249,19 @@ func _on_connect() -> void:
 	_connect_left = CONNECT_TIMEOUT
 
 
+func _select_host_map(id: String) -> void:
+	for i in _host_map.item_count:
+		if _host_map.get_item_metadata(i) == id:
+			_host_map.select(i)
+
+
+func _host_map_id() -> String:
+	return str(_host_map.get_item_metadata(maxi(_host_map.selected, 0)))
+
+
 func _on_host() -> void:
 	var port := int(_port.value)
-	if _net.host_local_server(port, int(_host_size.value)) == 0:
+	if _net.host_local_server(port, int(_host_size.value), _host_map_id()) == 0:
 		_status.text = "Couldn't start a server."
 		return
 	_address.text = "127.0.0.1"
@@ -297,6 +318,8 @@ func _load_config() -> void:
 	if cfg.load(CONFIG_PATH) == OK:
 		_address.text = cfg.get_value("join", "address", "")
 		_port.value = cfg.get_value("join", "port", DedicatedServer.DEFAULT_PORT)
+		_host_size.value = clampi(int(cfg.get_value("host", "team_size", _host_size.value)), 1, int(_host_size.max_value))
+		_select_host_map(MatchSetup.checked_map(str(cfg.get_value("host", "map", "")), int(_host_size.value)))
 	if _address.text == "":
 		_address.text = "127.0.0.1"
 
@@ -305,4 +328,6 @@ func _save_config(address: String, port: int) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("join", "address", address)
 	cfg.set_value("join", "port", port)
+	cfg.set_value("host", "team_size", int(_host_size.value))
+	cfg.set_value("host", "map", _host_map_id())
 	cfg.save(CONFIG_PATH)
