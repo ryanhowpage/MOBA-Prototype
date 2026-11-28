@@ -7,10 +7,13 @@ script = ExtResource("1_rules")
 starting_gold = 500
 sell_ratio = 0.7
 recommended_builds = {
-"Mage": ["apprentice_tome", "chrono_charm", "focus_greaves", "wellspring_orb", "blazing_codex"],
-"Marksman": ["duelists_blade", "storm_bow", "fleet_greaves", "crimson_reaver", "armor_breaker"],
-"Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "last_stand_aegis", "rending_edge"],
-"Warden": ["pathfinders_pouch", "roaming_greaves", "last_stand_aegis", "bulwark_plate", "chrono_charm"],
-"Enchanter": ["pathfinders_pouch", "focus_greaves", "chrono_charm", "wellspring_orb", "blazing_codex"],
-"default": ["iron_buckler", "plated_greaves", "bulwark_plate", "last_stand_aegis", "rending_edge"]
+"Tank": ["iron_buckler", "plated_greaves", "bulwark_plate", "last_stand_aegis", "lifeline_rig", "signal_jammer"],
+"Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "last_stand_aegis", "signal_jammer", "lifeline_rig"],
+"Warden": ["pathfinders_pouch", "roaming_greaves", "last_stand_aegis", "lifeline_rig", "bulwark_plate", "chrono_charm"],
+"Enchanter": ["pathfinders_pouch", "focus_greaves", "chrono_charm", "wellspring_orb", "blazing_codex", "lifeline_rig"],
+"Mage": ["apprentice_tome", "chrono_charm", "focus_greaves", "wellspring_orb", "blazing_codex", "fracture_emitter"],
+"Marksman": ["duelists_blade", "fleet_greaves", "storm_bow", "crimson_reaver", "armor_breaker", "rending_edge"],
+"Fighter": ["duelists_blade", "plated_greaves", "riot_gauntlet", "rending_edge", "cycle_edge", "armor_breaker"],
+"Assassin": ["duelists_blade", "focus_greaves", "armor_breaker", "cycle_edge", "rending_edge", "last_stand_aegis"],
+"default": ["iron_buckler", "plated_greaves", "bulwark_plate", "last_stand_aegis", "lifeline_rig", "rending_edge"]
 }

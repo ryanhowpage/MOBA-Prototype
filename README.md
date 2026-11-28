@@ -209,7 +209,7 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 
 Items use the Dark Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, coloured by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
 
-Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at.
+Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at. Every class has its own suggested build of a starter, boots and four completed items, which fills all six slots.
 
 | Item | Tier | Cost | Built from | Stats | What it's for |
 | --- | --- | --- | --- | --- | --- |
@@ -240,6 +240,11 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Drift Thrusters | Completed (boots) | 1000 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
 | Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 AD, +16% lifesteal | Heal big from attacks |
 | Fusion Lattice | Completed | 1600 | Charge Cell, Flux Cell | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
+| Cycle Edge | Completed | 1700 | Vibro Knife, Tempo Chip x2 | +25 AD, +20 ability haste | Hit hard, cast often |
+| Riot Gauntlet | Completed | 1800 | Vibro Knife, Flak Vest, Vital Cell | +20 AD, +30 armor, +150 health | Hit back and hold ground |
+| Fracture Emitter | Completed | 2000 | Flux Cell x2 | +45 AP, ignore 25% armor | Spells pierce enemy armor |
+| Signal Jammer | Completed | 1700 | Flux Cell, Vital Cell | +35 AP, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut healing with spells |
+| Lifeline Rig | Completed | 1600 | Tempo Chip, Vital Cell | +20 ability haste, +200 health, +1.5 mana/s | Cast often, stay sturdy |
 | Relay Beacon | Quest reward (ward slot) | not sold | Salvager's Kit | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
 
 **Salvager's Kit quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Relay Beacon in your ward slot.
