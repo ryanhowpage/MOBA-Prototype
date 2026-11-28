@@ -7,7 +7,11 @@ extends Node
 ## 2. For every champion in res://data/: a match starts with you as that
 ##    champion, the HUD is wired to it, and Q, W and E each cast and do what
 ##    their kind says (hit an enemy, dash, shield, heal, empower).
+##    It also checks leveling: abilities start unlearned, Ctrl+Q learns Q,
+##    R unlocks at level 6, and the passive's trigger fires its effect.
 ## 3. R after the match keeps the pick; F1 goes back to the select screen.
+## 4. Leveling: talents open at level 10 and Ctrl+1 takes one; bots spend
+##    their skill points (R first) and pick talents.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -37,11 +41,12 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
-func _key(k: Key) -> void:
+func _key(k: Key, ctrl := false) -> void:
 	for pressed in [true, false]:
 		var ev := InputEventKey.new()
 		ev.physical_keycode = k
 		ev.keycode = k
+		ev.ctrl_pressed = ctrl
 		ev.pressed = pressed
 		Input.parse_input_event(ev)
 	Input.flush_buffered_events()
@@ -85,6 +90,9 @@ func _run() -> void:
 	await _key(KEY_F1)
 	await _frames(5)
 	_check(_find(get_tree().current_scene, "ChampionSelect") != null and game.player == null, "F1 returns to champion select")
+
+	# 4. Talents and bots spending points.
+	await _test_leveling(champions[0])
 
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -134,8 +142,106 @@ func _test_champion(d: ChampionData) -> void:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 	var ally = blue[1]
 	var enemy = red[0]
+
+	# Skill points: one at level 1, nothing learned, Ctrl+Q learns Q.
+	var first: String = p.ability_order[0]
+	_check(p.level == 1 and p.skill_points == 1 and p.ability_rank(first) == 0 and not p.can_cast(first), "starts at level 1 with 1 skill point and nothing learned")
+	if p.abilities.has("R"):
+		_check(not p.can_level_ability("R"), "R can't be learned at level 1")
+	else:
+		print("TODO  %s has no ultimate (R) yet" % d.display_name)
+	if d.passive == null:
+		print("TODO  %s has no passive yet" % d.display_name)
+	await _key(KEY_Q, true)
+	_check(p.ability_rank("Q") == 1 and p.skill_points == 0, "Ctrl+Q learns Q (rank %d)" % p.ability_rank("Q"))
+	_check(p.cooldowns["Q"] == 0.0, "Ctrl+Q does not cast Q")
+	while p.level < 6:
+		p.gain_xp(p.xp_to_next())
+	if p.abilities.has("R"):
+		_check(p.can_level_ability("R"), "R can be learned at level 6")
+	while p.level < 18:
+		p.gain_xp(p.xp_to_next())
+	p.skill_points = 20
+	for k in p.ability_order:
+		while p.order_level_ability(k):
+			pass
+		_check(p.ability_rank(k) == p.max_rank(k), "%s at max rank %d by level 18" % [k, p.ability_rank(k)])
+	var q0: AbilityData = p.base_abilities[first]
+	if q0.damage_per_rank != 0.0:
+		_check(p.abilities[first].damage > q0.damage, "%s grows with rank (%d -> %d)" % [first, int(q0.damage), int(p.abilities[first].damage)])
+	if hud != null:
+		_check(hud._panel._passive_tooltip() != "" and hud._panel._level_tooltip().begins_with("Level 18"), "HUD passive and level tooltips")
+
 	for k in p.ability_order:
 		await _test_ability(p, ally, enemy, p.abilities[k])
+	if d.passive != null:
+		await _test_passive(p, ally, enemy, d.passive)
+
+
+## Makes the passive's trigger happen and checks its effect lands.
+func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_place(ally, me + Vector3(0, 0, 2.0))
+	_place(enemy, me + Vector3(3, 0, 0))
+	enemy.hp = enemy.max_hp
+	enemy.shield = 0.0
+	enemy.slow_time = 0.0
+	enemy.stun_time = 0.0
+	ally.hp = ally.max_hp * 0.5
+	ally.shield = 0.0
+	p.shield = 0.0
+	p.hp = p.max_hp
+	p.mana = p.max_mana * 0.5
+	p.haste_time = 0.0
+	p.passive_cooldown_left = 0.0
+	p.attack_counter = 0
+	for k in p.cooldowns:
+		p.cooldowns[k] = 5.0
+	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana}
+	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
+	match pd.trigger:
+		"attack_count":
+			for i in pd.count:
+				p._release_attack(enemy)
+			await _wait(0.6)
+		"ability_hit":
+			p.on_ability_hit(enemy)
+		"ability_cast":
+			p._passive_event("ability_cast", null)
+		"low_health":
+			p.hp = p.max_hp * (pd.threshold + 0.02)
+			p.take_damage(p.max_hp * 0.1, null)
+		"takedown":
+			p.on_takedown(enemy)
+		"always":
+			pass
+	var ok := false
+	match pd.effect:
+		"bonus_damage":
+			ok = enemy.hp < before["enemy_hp"] - 1.0
+		"slow_target":
+			ok = enemy.slow_time > 0.0
+		"stun_target":
+			ok = enemy.stun_time > 0.0
+		"shield_self":
+			ok = p.shield > 0.0
+		"heal_self":
+			ok = p.hp > 0.0
+		"shield_allies":
+			ok = ally.shield > 0.0 and p.shield > 0.0
+		"heal_allies":
+			ok = ally.hp > before["ally_hp"]
+		"haste_self":
+			ok = p.haste_time > 0.0
+		"mana_restore":
+			ok = p.mana > before["mana"]
+		"cooldown_refund":
+			ok = p.cooldowns["Q"] < 5.0
+		"stats":
+			var st: Dictionary = pd.stats_at(p.level)
+			ok = st.size() > 0
+	_check(ok, label + ": works")
 
 
 func _place(u, pos: Vector3) -> void:
@@ -247,6 +353,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			if a.also_caster:
 				_check(p.shield > 0.0, label + ": shields you too")
 		"ally_heal":
+			if a.duration > 0.0:
+				await _wait(minf(a.duration, 1.0))
 			_check(ally.hp > ally_hp_before, label + ": heals the ally (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
 		_:
 			_check(false, label + ": unknown kind, not tested")
@@ -254,3 +362,44 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _test_leveling(d: ChampionData) -> void:
+	var game := _game()
+	print("\n== Leveling, talents and bots")
+	game.picked_champion = d
+	game.picked_team_size = 2
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(5)
+	var p = game.player
+	var rules := LevelingRules.get_rules()
+	_check(Champion.max_level() == rules.max_level and rules.max_level >= 20, "level cap %d" % Champion.max_level())
+	for i in 40:
+		p.gain_xp(p.xp_to_next())
+	_check(p.level == Champion.max_level() and p.xp == 0.0, "XP stops at the level cap")
+	_check(p.skill_points == Champion.max_level(), "one skill point per level (%d)" % p.skill_points)
+	var tier: TalentTier = p.pending_talent_tier()
+	_check(tier != null and tier.level == 10, "first talent opens at level 10")
+	var hud: Hud = _find(get_tree().current_scene, "Hud")
+	await _frames(2)
+	_check(hud != null and hud._talents.visible, "talent picker shows")
+	var stats_before: float = p.attack_damage + p.ability_power
+	await _key(KEY_1, true)
+	_check(p.talent_picks.get(10, -1) == 0 and p.attack_damage + p.ability_power > stats_before, "Ctrl+1 takes the left talent")
+	_check(p.skill_points == Champion.max_level() - 1, "the talent cost a skill point")
+
+	# Bots: level them and let them think.
+	var bots := []
+	for u in game.units:
+		if u.is_champion and not u.is_player:
+			u.gain_xp(4000.0)
+			bots.append(u)
+	await _wait(1.0)
+	for b in bots:
+		var spent := 0
+		for k in b.ability_order:
+			spent += b.ability_rank(k)
+		spent += b.talent_picks.size()
+		_check(not b.has_spendable_point() and spent == b.level - b.skill_points, "bot %s (level %d) spends its points: %d spent, %d left" % [b.data.display_name, b.level, spent, b.skill_points])
+		if b.abilities.has("R"):
+			_check(b.ability_rank("R") >= 1, "bot %s learned R" % b.data.display_name)

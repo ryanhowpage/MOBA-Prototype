@@ -2,6 +2,10 @@ class_name Champion
 extends Unit
 ## A player- or bot-controlled champion: levels, gold, mana, abilities,
 ## recall, death and respawn. Stats come from a ChampionData resource.
+## Leveling works like this (numbers in data/leveling.tres): each level gives
+## one skill point, spent through order_level_ability (an ability rank) or
+## order_pick_talent. Abilities start unlearned; R unlocks at level 6. The
+## passive (ChampionData.passive) fires from the hooks in this file.
 ## Current stats are always rebuilt by recalculate_stats() from base data,
 ## level growth and items, so levels and items never overwrite each other.
 
@@ -13,7 +17,6 @@ signal inventory_changed(champ)
 
 const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
-const MAX_LEVEL := 15
 const MAX_ATTACK_SPEED := 2.5
 const MAX_ARMOR_PEN := 0.9
 
@@ -44,8 +47,14 @@ var wound_strength := 0.0
 ## Six item slots and a ward slot. Buy and sell through order_buy / order_sell.
 var inventory: Inventory = null
 
-var abilities := {}       ## key -> AbilityData
-var ability_order := []   ## keys in Q, W, E order
+var abilities := {}       ## key -> AbilityData at its current rank (what casts use)
+var base_abilities := {}  ## key -> AbilityData from the champion's data (rank 1)
+var ability_order := []   ## keys in Q, W, E, R order
+var ranks := {}           ## key -> rank learned (0 = not learned yet)
+## Unspent skill points. One per level.
+var skill_points := 1
+## Talent tier level -> index of the option taken.
+var talent_picks := {}
 var cooldowns := {}       ## key -> seconds left
 var seen_abilities := {}  ## key -> true once the other team has seen it used
 
@@ -56,6 +65,13 @@ var spawn_point := Vector3.ZERO
 var respawn_left := 0.0
 var recall_left := -1.0
 var empower_time := 0.0
+
+## Passive state: internal cooldown left and auto-attacks counted.
+var passive_cooldown_left := 0.0
+var attack_counter := 0
+## Heal over time from abilities (ally_heal with a duration).
+var hot_rate := 0.0
+var hot_time := 0.0
 
 var dashing := false
 var _dash_target := Vector3.ZERO
@@ -93,9 +109,11 @@ func apply_data(d: ChampionData, t: int) -> void:
 	bar_width = 1.5
 	bar_height_offset = 2.7
 	for a in d.abilities:
-		abilities[a.key] = a
+		base_abilities[a.key] = a
+		ranks[a.key] = 0
 		ability_order.append(a.key)
 		cooldowns[a.key] = 0.0
+		_refresh_ability(a.key)
 
 
 func _ready() -> void:
@@ -194,6 +212,8 @@ func _status_text() -> String:
 		return ""
 	if is_stunned():
 		return "  STUNNED"
+	if is_silenced():
+		return "  SILENCED"
 	if is_slowed():
 		return "  slowed"
 	return ""
@@ -207,7 +227,7 @@ func _seen_cooldown_text() -> String:
 		return ""
 	var parts := PackedStringArray()
 	for k in ability_order:
-		if not seen_abilities.has(k):
+		if not seen_abilities.has(k) or ranks.get(k, 0) <= 0:
 			continue
 		var left: float = cooldowns[k]
 		parts.append("%s %s" % [k, ("ready" if left <= 0.0 else "%.0f" % ceilf(left))])
@@ -232,6 +252,10 @@ func _simulate(delta: float) -> void:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
+	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
+	if hot_time > 0.0:
+		heal(hot_rate * minf(delta, hot_time))
+		hot_time = maxf(0.0, hot_time - delta)
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
 
@@ -352,7 +376,9 @@ func is_recalling() -> bool:
 # ------------------------------------------------------------- abilities
 
 func can_cast(key: String) -> bool:
-	if not alive or dashing or knocked or is_stunned() or not abilities.has(key):
+	if not alive or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+		return false
+	if ranks.get(key, 0) <= 0:
 		return false
 	var a: AbilityData = abilities[key]
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
@@ -368,7 +394,181 @@ func cast(key: String, target_point: Vector3) -> bool:
 	cooldowns[key] = a.cooldown * 100.0 / (100.0 + ability_haste)
 	seen_abilities[key] = true
 	AbilityRunner.execute(self, a, target_point)
+	_passive_event("ability_cast", null)
 	return true
+
+
+# ---------------------------------------------------- skill points, talents
+
+func ability_rank(key: String) -> int:
+	return ranks.get(key, 0)
+
+
+func max_rank(key: String) -> int:
+	if not base_abilities.has(key):
+		return 0
+	return LevelingRules.get_rules().rank_levels_for(base_abilities[key]).size()
+
+
+## Champion level needed for the next rank of `key` (-1 at max rank).
+func next_rank_level(key: String) -> int:
+	if not base_abilities.has(key):
+		return -1
+	var lv := LevelingRules.get_rules().rank_levels_for(base_abilities[key])
+	var r: int = ranks.get(key, 0)
+	return lv[r] if r < lv.size() else -1
+
+
+## True if a skill point can go into `key` right now.
+func can_level_ability(key: String) -> bool:
+	if skill_points <= 0 or not base_abilities.has(key):
+		return false
+	var need := next_rank_level(key)
+	return need >= 0 and level >= need
+
+
+## Spends a skill point on the next rank of `key`. The new rank applies at
+## once, even to a cooldown already running.
+func order_level_ability(key: String) -> bool:
+	if not can_level_ability(key):
+		return false
+	skill_points -= 1
+	ranks[key] += 1
+	_refresh_ability(key)
+	return true
+
+
+## True if any skill point can be spent right now.
+func has_spendable_point() -> bool:
+	if skill_points <= 0:
+		return false
+	for k in ability_order:
+		if can_level_ability(k):
+			return true
+	return pending_talent_tier() != null
+
+
+func talent_tiers() -> Array:
+	if data != null and not data.talents.is_empty():
+		return data.talents
+	return LevelingRules.get_rules().default_talents
+
+
+## The lowest talent tier that is open (level reached) and not chosen yet.
+func open_talent_tier() -> TalentTier:
+	for t in talent_tiers():
+		if t.level <= level and not talent_picks.has(t.level):
+			return t
+	return null
+
+
+## The open talent tier, if a skill point is available to take it.
+func pending_talent_tier() -> TalentTier:
+	return open_talent_tier() if skill_points > 0 else null
+
+
+## Spends a skill point on option `index` of the open talent tier.
+func order_pick_talent(index: int) -> bool:
+	var t := pending_talent_tier()
+	if t == null or index < 0 or index >= t.options.size():
+		return false
+	skill_points -= 1
+	talent_picks[t.level] = index
+	var opt: TalentOption = t.options[index]
+	if opt.ability_key != "":
+		_refresh_ability(opt.ability_key)
+	recalculate_stats()
+	return true
+
+
+## The TalentOption taken at each tier, lowest tier first.
+func picked_talents() -> Array:
+	var out := []
+	for t in talent_tiers():
+		if talent_picks.has(t.level):
+			out.append(t.options[talent_picks[t.level]])
+	return out
+
+
+func _refresh_ability(key: String) -> void:
+	if not base_abilities.has(key):
+		return
+	var mods := {}
+	for opt in picked_talents():
+		if opt.ability_key == key and opt.ability_field != "":
+			mods[opt.ability_field] = float(mods.get(opt.ability_field, 0.0)) + opt.ability_amount
+	abilities[key] = base_abilities[key].at_rank(ranks.get(key, 0), mods)
+
+
+# ---------------------------------------------------------------- passive
+
+## Called by AbilityRunner when one of this champion's abilities damages `target`.
+func on_ability_hit(target) -> void:
+	if target != null and is_instance_valid(target) and target.is_champion:
+		_passive_event("ability_hit", target)
+
+
+## Called by Game when this champion kills an enemy champion.
+func on_takedown(victim) -> void:
+	_passive_event("takedown", victim)
+
+
+func _passive_event(trigger: String, target) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != trigger or not alive or passive_cooldown_left > 0.0:
+		return
+	_fire_passive(p, target)
+
+
+func _fire_passive(p: PassiveData, target) -> void:
+	passive_cooldown_left = p.cooldown
+	var amt := p.amount_for(self)
+	var t_ok: bool = target != null and is_instance_valid(target) and target.alive and target.team != team
+	match p.effect:
+		"bonus_damage":
+			if t_ok:
+				target.take_damage(amt, self)
+		"slow_target":
+			if t_ok:
+				target.apply_slow(p.slow_pct, p.duration)
+		"stun_target":
+			if t_ok:
+				target.apply_stun(p.duration)
+		"shield_self":
+			shield = maxf(shield, amt)
+			shield_time = maxf(shield_time, p.duration)
+		"heal_self":
+			heal(amt)
+		"shield_allies", "heal_allies":
+			for u in Game.units:
+				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+					continue
+				if Game.flat_dist(u.global_position, global_position) > p.radius:
+					continue
+				if p.effect == "heal_allies":
+					u.heal(amt)
+				else:
+					u.shield = maxf(u.shield, amt)
+					u.shield_time = maxf(u.shield_time, p.duration)
+		"haste_self":
+			apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
+		"mana_restore":
+			mana = minf(max_mana, mana + amt)
+		"cooldown_refund":
+			for k in cooldowns:
+				if not base_abilities.has(k) or not base_abilities[k].is_ultimate():
+					cooldowns[k] = maxf(0.0, cooldowns[k] - amt)
+
+
+## Heals `total` health spread over `duration` seconds. A stronger heal over
+## time replaces a weaker one.
+func apply_heal_over_time(total: float, duration: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	var rate := total / duration
+	if hot_time <= 0.0 or rate >= hot_rate:
+		hot_rate = rate
+	hot_time = maxf(hot_time, duration)
 
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
@@ -398,27 +598,47 @@ func _tick_dash(delta: float) -> void:
 
 
 func _release_attack(t) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	var fire := false
+	if p != null and p.trigger == "attack_count" and t != null and not t.is_structure:
+		attack_counter += 1
+		if attack_counter >= maxi(p.count, 1) and passive_cooldown_left <= 0.0:
+			attack_counter = 0
+			fire = true
+			if p.effect == "bonus_damage":
+				# Rides on this attack instead of landing separately.
+				bonus_next_attack += p.amount_for(self)
+				passive_cooldown_left = p.cooldown
 	super._release_attack(t)
 	empower_time = 0.0
+	if fire and p.effect != "bonus_damage":
+		_fire_passive(p, t)
 
 
 # --------------------------------------------------------- level and death
 
+static func max_level() -> int:
+	return LevelingRules.get_rules().max_level
+
+
 func xp_to_next() -> float:
-	return 180.0 + 100.0 * level
+	return LevelingRules.get_rules().xp_for_level(level)
 
 
 func gain_xp(amount: float) -> void:
-	if level >= MAX_LEVEL:
+	if level >= max_level():
 		return
 	xp += amount
-	while level < MAX_LEVEL and xp >= xp_to_next():
+	while level < max_level() and xp >= xp_to_next():
 		xp -= xp_to_next()
 		_level_up()
+	if level >= max_level():
+		xp = 0.0
 
 
 func _level_up() -> void:
 	level += 1
+	skill_points += 1
 	recalculate_stats()
 
 
@@ -432,6 +652,9 @@ func _level_up() -> void:
 func recalculate_stats() -> void:
 	var lv := float(level - 1)
 	var b := _item_bonuses()
+	_add_bonuses(b, data.passive.stats_at(level) if data.passive != null else {})
+	for opt in picked_talents():
+		_add_bonuses(b, opt.stats)
 	var old_max_hp := max_hp
 	var old_max_mana := max_mana
 	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0))
@@ -449,6 +672,11 @@ func recalculate_stats() -> void:
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
+
+
+func _add_bonuses(into: Dictionary, extra: Dictionary) -> void:
+	for k in extra:
+		into[k] = float(into.get(k, 0.0)) + float(extra[k])
 
 
 ## Summed stat bonuses from items, keyed by ItemData stat field names.
@@ -499,6 +727,8 @@ func _on_knocked() -> void:
 
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
+	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
+		_passive_event("low_health", _source)
 	if inventory != null:
 		inventory.on_damaged()
 
@@ -518,6 +748,8 @@ func _on_death(killer) -> void:
 	knocked = false
 	haste_time = 0.0
 	wounded_time = 0.0
+	silence_time = 0.0
+	hot_time = 0.0
 	respawn_left = 4.0 + 1.5 * level
 	visible = false
 

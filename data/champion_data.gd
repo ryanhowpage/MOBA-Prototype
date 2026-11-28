@@ -40,5 +40,13 @@ extends Resource
 @export var sight_radius := 10.0
 
 @export_group("Abilities")
-## AbilityData resources, in Q, W, E order.
+## AbilityData resources, in Q, W, E, R order. R is the ultimate.
 @export var abilities: Array = []
+## Always-on effect (PassiveData). Optional.
+@export var passive: PassiveData = null
+## Bots put skill points into abilities in this order once they have one
+## rank in each basic ability (R always comes first when it can be ranked).
+## Empty = Q, W, E order.
+@export var skill_priority: PackedStringArray = PackedStringArray()
+## TalentTier resources. Empty = the default talents in data/leveling.tres.
+@export var talents: Array = []

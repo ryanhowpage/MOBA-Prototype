@@ -2,7 +2,8 @@ class_name Skillshot
 extends Node3D
 ## A straight projectile that hits the first enemy minion or champion in its
 ## path, applying its ability's stun or slow. Structures are ignored. A hook
-## also pulls the enemy it hits toward the caster.
+## also pulls the enemy it hits toward the caster. With `pierce` it keeps
+## going and hits every enemy in its path once.
 
 var caster = null
 var team := 0
@@ -13,6 +14,8 @@ var max_range := 8.0
 var width := 0.6
 var ability: AbilityData = null
 var _travelled := 0.0
+## Enemies already hit (pierce only).
+var _hit := {}
 
 
 func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
@@ -51,11 +54,15 @@ func _process(delta: float) -> void:
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward:
 			continue
+		if _hit.has(e):
+			continue
 		if Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius:
 			AbilityRunner.hit(caster, e, damage, ability)
 			if ability != null and ability.kind == "hook" and e.alive:
 				AbilityRunner.pull(caster, e, ability)
-			queue_free()
-			return
+			if ability == null or not ability.pierce:
+				queue_free()
+				return
+			_hit[e] = true
 	if _travelled >= max_range:
 		queue_free()

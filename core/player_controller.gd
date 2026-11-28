@@ -5,7 +5,9 @@ extends Node
 ## Right-click ground: move (hold to keep moving toward the cursor)
 ## Right-click enemy:  attack it
 ## A, then left-click: attack the enemy nearest the cursor, or move there
-## S: stop   Q/W/E: cast at the cursor   B: recall   C: show attack range
+## S: stop   Q/W/E/R: cast at the cursor   B: recall   C: show attack range
+## Ctrl + Q/W/E/R: spend a skill point on that ability
+## Ctrl + 1 / Ctrl + 2: take the left or right talent when one is open
 ## 4: place a ward at the cursor (uses a charge of your ward-slot item)
 ## Only enemies your team can see (fog of war) can be clicked.
 ## (P, the shop window, is handled by the HUD.)
@@ -37,12 +39,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			_attack_move()
 		return
 
-	if event.is_action_pressed("ability_q"):
-		champ.cast("Q", cam.mouse_ground_point())
-	elif event.is_action_pressed("ability_w"):
-		champ.cast("W", cam.mouse_ground_point())
-	elif event.is_action_pressed("ability_e"):
-		champ.cast("E", cam.mouse_ground_point())
+	var key := ""
+	for k in ["Q", "W", "E", "R"]:
+		if event.is_action_pressed("ability_" + k.to_lower()):
+			key = k
+	if key != "" and event is InputEventKey and event.ctrl_pressed:
+		champ.order_level_ability(key)
+	elif key != "":
+		champ.cast(key, cam.mouse_ground_point())
+	elif event.is_action_pressed("talent_1", false, true):
+		champ.order_pick_talent(0)
+	elif event.is_action_pressed("talent_2", false, true):
+		champ.order_pick_talent(1)
 	elif event.is_action_pressed("place_ward"):
 		champ.order_place_ward(cam.mouse_ground_point())
 	elif event.is_action_pressed("attack_move"):

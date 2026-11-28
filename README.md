@@ -16,7 +16,7 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Champion select:** the game opens on a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1, 2v2 or 3v3, and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
-**Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, casts Q, W and E, checks they hit, dash, shield or heal, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
+**Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
 
@@ -28,7 +28,9 @@ The first import takes a few seconds while Godot indexes the scripts.
 | Right-click enemy | Attack it |
 | A, then left-click | Attack-move (nearest enemy to the cursor) |
 | S | Stop |
-| Q / W / E | Cast at the cursor |
+| Q / W / E / R | Cast at the cursor (R is your ultimate) |
+| Ctrl + Q / W / E / R | Spend a skill point on that ability (or click its gold +) |
+| Ctrl + 1 / Ctrl + 2 | Take the left or right talent when one is open |
 | B | Recall (8 s, cancelled by moving, casting, taking damage or being stunned) |
 | 4 | Place a ward at the cursor (uses a charge of your ward-slot item) |
 | C | Show your attack range |
@@ -45,10 +47,30 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Item bar** (bottom centre): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
 
-**HUD:** the bottom panel shows your level (the purple ring is XP), Q/W/E with cooldowns (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
+**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy ability cooldowns appear under their health bar once you've seen the ability used.
+
+## Leveling, ultimates and passives
+
+Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
+
+- **Level cap 25.** XP needed per level rises from 200 (level 1 to 2) to 2550 (24 to 25); the table is in `data/leveling.tres`. XP comes from minions dying near you (shared between nearby enemies, with a small bonus for sharing) and from champion kills (150 + 25 per victim level).
+- **Skill points.** Every level, including level 1, gives one skill point. You start with nothing learned: press Ctrl + the ability's key (or click its gold +) to learn a rank. Q, W and E have 4 ranks, learnable at levels 1, 3, 5 and 7; your ultimate R has 3, at levels 6, 12 and 18. Each rank raises damage, healing or shielding and can shorten cooldowns or lengthen stuns. Abilities no longer grow with champion level, only with rank.
+- **Talents.** At levels 10, 15, 20 and 25 a talent choice opens (bottom left): spend a skill point to take one of two bonuses, such as +10 attack damage or +20 ability power. The choice lasts the match. Hover your level badge to see the talents you've taken.
+- **Passives** work on their own, with no button. Hover the P box for what it does.
+- **Bots** learn R whenever they can, then a talent, then one rank of each basic ability, then their champion's skill order. They pick the talent that suits how their kit scales.
+
+| Champion | Ultimate (R) | Passive |
+| --- | --- | --- |
+| Dart | Long Haul: very long skillshot that goes through every enemy in the line and slows | Courier's Rhythm: every 4th auto-attack deals bonus damage |
+| Ember | Core Meltdown: big delayed circle that stuns | Residual Heat: hitting an enemy champion with an ability deals bonus damage (3 s cooldown) |
+| Gravel | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
+| Ironvow | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy champion with an ability shields you and nearby allies (8 s cooldown) |
+| Lumen | Mass Reboot: heal yourself and every ally within 12 m over 3 s | Triage Protocol: every ability you cast heals you and allies within 6 m |
+
+The other 18 champions get their ultimates and passives next, in the same format.
 
 ## What's in the match
 
@@ -80,7 +102,7 @@ Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot agai
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that deals more damage to wounded targets | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
 
-Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
+Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
 
 **Setting: Dark Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
 
@@ -141,7 +163,8 @@ Stat notes: ability power adds to abilities, heals and shields through each abil
 Everything balance-related lives in data, not code:
 
 - `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
-- `data/dart.tres`, `data/ember.tres`, `data/gravel.tres`, `data/ironvow.tres`, `data/lumen.tres`: champion stats, sight radius and abilities (damage, cooldowns, stun and slow durations). Open in Godot's inspector or any text editor.
+- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor.
+- `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.
 - `entities/minion.gd` (`configure`): minion stats.
@@ -169,6 +192,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 - Does 2v2 feel like a shared lane, or like two 1v1s? Try `team_size = 3` too.
 - Do Gravel's Ram Boost stun and Ironvow's Stand Firm read clearly before they hit?
 - Is Lumen's healing and shielding noticeable on you? Too strong?
+- Leveling: does reaching level 6 (your ultimate) take about the right time? Is putting points in with Ctrl + key comfortable? Are ultimates strong enough to feel like a turning point, but not so strong one decides the match?
 - Does the fog make the lane feel tense? Is it too dark or too light?
 - Do wards help? Is 5 m too close or too far for enemies to spot them?
 - Any errors in Godot's Output panel.
