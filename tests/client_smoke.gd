@@ -9,7 +9,7 @@ extends Node
 ## orders, the shop): it checks the HUD and puppets appear, a move order moves
 ## us, a skill point and a cast reach the server, an item can be bought at the
 ## fountain, a Plasma Ampoule bought there and drunk outside after a cast
-## syncs its stack, restore and cooldown, shots from the server are drawn,
+## syncs its stack, restore and cooldown, moving an item between slots syncs, shots from the server are drawn,
 ## and every champion is listed.
 ## It takes Sprint Jets and Barrier Pulse in the draft and checks it plays
 ## with them, that F reaches the server, and that everyone's spells arrive.
@@ -212,6 +212,24 @@ func _run() -> void:
 		_check(me.mana > mana_before, "mana climbs (%.0f -> %.0f)" % [mana_before, me.mana])
 	else:
 		print("SKIP  no Plasma Ampoule or ability to test with (a bot spent the gold)")
+
+	# Drag an item to another slot: the swap goes to the server and comes back.
+	var from_slot := -1
+	var to_slot := -1
+	for i in Inventory.ITEM_SLOTS:
+		if me.inventory.get_slot(i) != null and from_slot < 0:
+			from_slot = i
+		elif me.inventory.get_slot(i) == null:
+			to_slot = i
+	if from_slot >= 0 and to_slot >= 0:
+		var moving: ItemData = me.inventory.get_slot(from_slot)
+		var n := me.inventory.count_at(from_slot)
+		_check(me.order_swap_slots(from_slot, to_slot), "moving %s from slot %d to %d is sent" % [moving.display_name, from_slot + 1, to_slot + 1])
+		await _wait(0.6)
+		_check(me.inventory.get_slot(to_slot) == moving and me.inventory.get_slot(from_slot) == null and me.inventory.count_at(to_slot) == n,
+			"the server moved it (slot %d now holds %s)" % [to_slot + 1, me.inventory.get_slot(to_slot).display_name if me.inventory.get_slot(to_slot) else "nothing"])
+	else:
+		print("SKIP  no item and free slot to test moving")
 
 	# Minion waves start after 5 s: wait for their shots.
 	t = 0.0
