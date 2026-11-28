@@ -46,12 +46,114 @@ static func build(parent: Node3D) -> Dictionary:
 	return result
 
 
+## Size of the nebula floor. Bigger than the playable area so the camera
+## never sees its edge.
+const FLOOR_SIZE := Vector2(170, 90)
+
+## Off-lane: open nebula. Near-black space with slow violet haze and a few
+## faint stars.
+const NEBULA_SHADER := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+
+uniform vec3 void_col : source_color;
+uniform vec3 haze_col : source_color;
+varying vec3 world_pos;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p) {
+	float v = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+	return v;
+}
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 p = world_pos.xz * 0.06;
+	float t = TIME * 0.015;
+	float h = fbm(p + vec2(t, -t * 0.6) + fbm(p * 1.7 - t) * 0.8);
+	float haze = smoothstep(0.38, 0.85, h);
+	vec3 col = mix(void_col, haze_col, haze * 0.55);
+	// Sparse stars that twinkle slowly.
+	vec2 sp = world_pos.xz * 0.8;
+	vec2 cell = floor(sp);
+	float s = hash(cell);
+	vec2 centre = vec2(hash(cell + 7.1), hash(cell + 3.3)) * 0.8 + 0.1;
+	float dot_ = 1.0 - smoothstep(0.02, 0.06, length(fract(sp) - centre));
+	float star = step(0.9, s) * dot_ * (0.6 + 0.4 * sin(TIME * (1.0 + s * 3.0) + s * 40.0));
+	col += vec3(0.75, 0.8, 1.0) * star * 0.8;
+	ALBEDO = col;
+}
+"""
+
+## The lane: dark hull plating with panel seams, team-lit guide strips along
+## both edges (your colour on your half) and a faint signal-white centre line.
+const LANE_SHADER := """
+shader_type spatial;
+render_mode shadows_disabled;
+
+uniform vec3 hull_col : source_color;
+uniform vec3 seam_col : source_color;
+uniform vec3 blue_col : source_color;
+uniform vec3 red_col : source_color;
+uniform vec3 mid_col : source_color;
+uniform float half_width = 3.5;
+varying vec3 world_pos;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 w = world_pos.xz;
+	// Plates 2.5 m long, three across; each a slightly different shade (patched).
+	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
+	vec2 cell = floor(w / plate);
+	vec2 f = fract(w / plate);
+	float seam = 1.0 - step(0.025, f.x) * step(f.x, 0.975) * step(0.04, f.y) * step(f.y, 0.96);
+	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
+	col = mix(col, seam_col, seam * 0.8);
+	// Guide strips: thin glowing bands just inside each edge.
+	float edge = abs(w.y);
+	float strip = smoothstep(half_width - 0.3, half_width - 0.24, edge) * (1.0 - smoothstep(half_width - 0.18, half_width - 0.12, edge));
+	vec3 team = w.x < 0.0 ? blue_col : red_col;
+	float fade = smoothstep(0.0, 6.0, abs(w.x));
+	vec3 glow = team * strip * fade * 1.1;
+	// Centre line so you can read how far the wave has pushed.
+	float mid = 1.0 - smoothstep(0.05, 0.1, abs(w.x));
+	glow += mid_col * mid * 0.9;
+	ALBEDO = col;
+	ROUGHNESS = 0.55;
+	METALLIC = 0.3;
+	EMISSION = glow;
+}
+"""
+
+
 static func _ground(parent: Node3D) -> void:
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(110, 34)
+	plane.size = FLOOR_SIZE
 	ground.mesh = plane
-	ground.material_override = Unit.make_mat(Color(0.22, 0.36, 0.2))
+	var neb := ShaderMaterial.new()
+	neb.shader = Shader.new()
+	neb.shader.code = NEBULA_SHADER
+	neb.set_shader_parameter("void_col", DarkRelay.VOID)
+	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
+	ground.material_override = neb
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ground)
 
 	var lane := MeshInstance3D.new()
@@ -59,21 +161,21 @@ static func _ground(parent: Node3D) -> void:
 	strip.size = Vector2(92, 7)
 	lane.mesh = strip
 	lane.position.y = 0.01
-	lane.material_override = Unit.make_mat(Color(0.48, 0.4, 0.3))
+	var plating := ShaderMaterial.new()
+	plating.shader = Shader.new()
+	plating.shader.code = LANE_SHADER
+	plating.set_shader_parameter("hull_col", DarkRelay.HULL)
+	plating.set_shader_parameter("seam_col", DarkRelay.VOID)
+	plating.set_shader_parameter("blue_col", Color(0.3, 0.55, 1.0))
+	plating.set_shader_parameter("red_col", Color(1.0, 0.32, 0.28))
+	plating.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
+	plating.set_shader_parameter("half_width", 3.5)
+	lane.material_override = plating
 	parent.add_child(lane)
-
-	# Centre line so you can read how far the wave has pushed.
-	var mid := MeshInstance3D.new()
-	var line := PlaneMesh.new()
-	line.size = Vector2(0.15, 7)
-	mid.mesh = line
-	mid.position.y = 0.02
-	mid.material_override = Unit.make_mat(Color(0.62, 0.55, 0.42))
-	parent.add_child(mid)
 
 
 static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
-	var col := Color(0.3, 0.55, 1.0, 0.25) if t == Game.TEAM_BLUE else Color(1.0, 0.32, 0.28, 0.25)
+	var team_col := Color(0.3, 0.55, 1.0) if t == Game.TEAM_BLUE else Color(1.0, 0.32, 0.28)
 	var mi := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 6.0
@@ -81,5 +183,17 @@ static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
 	disc.height = 0.04
 	mi.mesh = disc
 	mi.position = pos + Vector3(0, 0.03, 0)
-	mi.material_override = Unit.make_ground_mat(col)
+	mi.material_override = Unit.make_ground_mat(Color(team_col, 0.08))
 	parent.add_child(mi)
+
+	# Glowing rim: the docking pad's edge lights.
+	var rim := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 5.9
+	ring.outer_radius = 6.05
+	rim.mesh = ring
+	rim.position = pos + Vector3(0, 0.05, 0)
+	rim.scale.y = 0.3
+	rim.material_override = DarkRelay.glow_mat(team_col, 2.0)
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(rim)

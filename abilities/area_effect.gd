@@ -2,7 +2,8 @@ class_name AreaEffect
 extends Node3D
 ## A circle on the ground that shows where it will land, then deals damage to
 ## every enemy minion and champion inside it after a short delay, applying
-## its ability's stun or slow. Stunning circles are yellow, others orange.
+## its ability's stun or slow. Stunning circles are yellow, others orange,
+## each with a solid edge so they stay readable on the dark lane.
 
 var caster = null
 var team := 0
@@ -36,6 +37,19 @@ func _ready() -> void:
 	_mat = Unit.make_ground_mat(Color(1.0, 0.85, 0.2, 0.25) if stuns else Color(1.0, 0.45, 0.2, 0.25))
 	mi.material_override = _mat
 	add_child(mi)
+
+	# A solid edge in the same colour, so the circle reads on the dark lane.
+	var edge := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = radius - 0.07
+	ring.outer_radius = radius + 0.03
+	edge.mesh = ring
+	edge.position.y = 0.06
+	edge.scale.y = 0.05
+	var edge_col: Color = _mat.albedo_color
+	edge_col.a = 0.9
+	edge.material_override = Unit.make_ground_mat(edge_col)
+	add_child(edge)
 
 
 func _process(delta: float) -> void:

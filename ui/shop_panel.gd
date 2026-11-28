@@ -49,11 +49,8 @@ var _undo: Button
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.09, 0.12, 0.97)
-	style.border_color = Color(0.3, 0.55, 1.0, 0.8)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
+	var style := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.8), 2, 14)
+	style.bg_color.a = 0.97
 	style.set_content_margin_all(10)
 	add_theme_stylebox_override("panel", style)
 

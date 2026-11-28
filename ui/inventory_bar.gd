@@ -37,6 +37,11 @@ func _make_slot(slot: int) -> Dictionary:
 	b.custom_minimum_size = SLOT_SIZE
 	b.focus_mode = Control.FOCUS_NONE
 	b.clip_contents = true
+	var normal := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.35), 1, 8)
+	var hover := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.8), 1, 8)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
 	add_child(b)
 	b.gui_input.connect(_on_slot_input.bind(slot))
 

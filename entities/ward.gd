@@ -10,6 +10,10 @@ var owner_champ = null
 var life := 90.0
 var max_life := 90.0
 var _ring: MeshInstance3D
+var _orb_mat: StandardMaterial3D
+## Seconds between sensor pings (visual only).
+const PING_EVERY := 2.5
+var _ping := 0.0
 
 
 func configure(t: int, placer, item: ItemData) -> void:
@@ -60,7 +64,7 @@ func _build_visual() -> void:
 	cyl.height = 0.8
 	stick.mesh = cyl
 	stick.position.y = 0.4
-	stick.material_override = make_mat(Color(0.35, 0.3, 0.25))
+	stick.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
 	add_child(stick)
 
 	var orb := MeshInstance3D.new()
@@ -69,11 +73,8 @@ func _build_visual() -> void:
 	sph.height = 0.4
 	orb.mesh = sph
 	orb.position.y = 0.95
-	var m := make_mat(team_color)
-	m.emission_enabled = true
-	m.emission = team_color
-	m.emission_energy_multiplier = 2.0
-	orb.material_override = m
+	_orb_mat = DarkRelay.glow_mat(team_color, 2.0)
+	orb.material_override = _orb_mat
 	add_child(orb)
 
 	# Your own team sees how far the ward reaches.
@@ -88,6 +89,16 @@ func _build_visual() -> void:
 		_ring.scale.y = 0.05
 		_ring.material_override = make_ground_mat(Color(team_color, 0.18))
 		add_child(_ring)
+
+
+## Visual only: the buoy's light flashes once every PING_EVERY seconds.
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _orb_mat == null:
+		return
+	_ping = fmod(_ping + delta, PING_EVERY)
+	var flash := maxf(0.0, 1.0 - _ping / 0.35)
+	_orb_mat.emission_energy_multiplier = 1.6 + 4.0 * flash
 
 
 ## The health bar shows time left instead of hits left, since hits are few.

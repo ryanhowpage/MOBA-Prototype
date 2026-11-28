@@ -12,9 +12,9 @@ signal confirmed(pick: ChampionData, team_size: int)
 
 const DATA_DIR := "res://data/"
 const CARD_SIZE := Vector2(210, 250)
-const COL_BG := Color(0.06, 0.07, 0.1)
-const COL_CARD := Color(0.1, 0.11, 0.15, 0.95)
-const COL_BORDER := Color(0.3, 0.32, 0.4, 0.8)
+const COL_BG := DarkRelay.VOID
+const COL_CARD := Color(DarkRelay.HULL, 0.95)
+const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_DIM := Color(0.72, 0.74, 0.8)
@@ -228,7 +228,8 @@ func _refresh() -> void:
 		sb.bg_color = COL_CARD.lightened(0.08) if on else COL_CARD
 		sb.border_color = _champions[i].color_tint if on else COL_BORDER
 		sb.set_border_width_all(4 if on else 1)
-		sb.set_corner_radius_all(8)
+		sb.set_corner_radius_all(14)
+		sb.corner_detail = 1
 		sb.set_content_margin_all(12)
 		_cards[i].add_theme_stylebox_override("panel", sb)
 	for i in _size_buttons.size():

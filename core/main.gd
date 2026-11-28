@@ -147,20 +147,29 @@ func _spawn_minion(kind: String, team: int) -> void:
 	m.global_position = spawn + Vector3(0, 0, m.lane_z)
 
 
+## Dark Relay lighting: near-black space, a cool dim key light and glow, so
+## anything self-lit (team edges, reactors, shots) blooms.
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
 	sun.shadow_enabled = true
-	sun.light_energy = 1.1
+	sun.light_color = Color(0.78, 0.84, 1.0)
+	sun.light_energy = 0.85
 	add_child(sun)
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.1, 0.12, 0.14)
+	env.background_color = DarkRelay.VOID
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.78, 0.85)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.55, 0.55, 0.85)
+	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.9
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)

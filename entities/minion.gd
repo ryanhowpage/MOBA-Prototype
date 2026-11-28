@@ -75,8 +75,20 @@ func _build_visual() -> void:
 			sph.height = radius * 2.0
 			mi.mesh = sph
 			mi.position.y = radius
-	mi.material_override = make_mat(team_color.darkened(0.15))
+	var body := DarkRelay.hull_mat(team_color.darkened(0.65))
+	DarkRelay.add_rim(body, team_color, 0.04, 3.0)
+	mi.material_override = body
 	add_child(mi)
+
+	# A team-lit sensor eye on the front, so drones read even in a crowd.
+	var eye := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = radius * 0.38
+	sph.height = radius * 0.76
+	eye.mesh = sph
+	eye.position = Vector3(0, mi.position.y + radius * 0.25, radius * 0.55)
+	eye.material_override = DarkRelay.glow_mat(team_color, 3.0)
+	add_child(eye)
 
 
 func _think(delta: float) -> void:

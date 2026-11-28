@@ -28,7 +28,7 @@ func _ready() -> void:
 	m.albedo_color = color.lightened(0.3)
 	m.emission_enabled = true
 	m.emission = color
-	m.emission_energy_multiplier = 1.5
+	m.emission_energy_multiplier = 3.0
 	mi.material_override = m
 	add_child(mi)
 

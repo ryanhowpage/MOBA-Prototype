@@ -33,8 +33,24 @@ func _build_visual() -> void:
 	box.size = Vector3(1.6, 4.2, 1.6)
 	base.mesh = box
 	base.position.y = 2.1
-	base.material_override = make_mat(team_color.darkened(0.35))
+	var hull := DarkRelay.hull_mat()
+	DarkRelay.add_rim(hull, team_color, 0.06, 2.0)
+	base.material_override = hull
 	add_child(base)
+
+	# Hex pad the turret stands on.
+	var pad := MeshInstance3D.new()
+	var hex := CylinderMesh.new()
+	hex.radial_segments = 6
+	hex.top_radius = 1.5
+	hex.bottom_radius = 1.3
+	hex.height = 0.25
+	pad.mesh = hex
+	pad.position.y = 0.15
+	var pad_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
+	DarkRelay.add_rim(pad_mat, team_color, 0.05, 1.6)
+	pad.material_override = pad_mat
+	add_child(pad)
 
 	var orb := MeshInstance3D.new()
 	var sph := SphereMesh.new()
@@ -42,10 +58,7 @@ func _build_visual() -> void:
 	sph.height = 1.0
 	orb.mesh = sph
 	orb.position.y = 4.7
-	var m := make_mat(team_color)
-	m.emission_enabled = true
-	m.emission = team_color
-	orb.material_override = m
+	orb.material_override = DarkRelay.glow_mat(team_color, 3.0)
 	add_child(orb)
 
 	# Faint ring on the ground showing the tower's reach.
@@ -57,7 +70,7 @@ func _build_visual() -> void:
 	_range_ring.mesh = ring
 	_range_ring.position.y = 0.03
 	_range_ring.scale.y = 0.05
-	_range_ring.material_override = make_ground_mat(Color(team_color, 0.35))
+	_range_ring.material_override = make_ground_mat(Color(team_color, 0.28))
 	add_child(_range_ring)
 
 

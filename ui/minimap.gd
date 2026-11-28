@@ -9,8 +9,9 @@ extends Control
 const WORLD_HALF := Vector2(52.0, 15.0)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
-const COL_GROUND := Color(0.13, 0.22, 0.13)
-const COL_LANE := Color(0.4, 0.34, 0.26)
+const COL_GROUND := Color(0.06, 0.06, 0.12)
+const COL_LANE := Color("222C42")
+const SWEEP_SECONDS := 4.0
 
 var champ = null
 
@@ -52,7 +53,7 @@ func _draw() -> void:
 	var lane_tl := to_map(Vector3(-46, 0, -3.5))
 	draw_rect(Rect2(lane_tl, Vector2(92 * scale_x, 7 * scale_z)), COL_LANE)
 	var mid_top := to_map(Vector3(0, 0, -3.5))
-	draw_line(mid_top, mid_top + Vector2(0, 7 * scale_z), Color(0.6, 0.53, 0.4), 1.0)
+	draw_line(mid_top, mid_top + Vector2(0, 7 * scale_z), Color(DarkRelay.SIGNAL, 0.6), 1.0)
 	# Fountains.
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		var fx := -LaneMap.FOUNTAIN_X if t == Game.TEAM_BLUE else LaneMap.FOUNTAIN_X
@@ -92,7 +93,8 @@ func _draw() -> void:
 		_champ_mark(champ, true)
 
 	_draw_camera_box()
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.3, 0.55, 1.0, 0.7), false, 2.0)
+	_draw_sweep()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(DarkRelay.UI_LINE, 0.7), false, 2.0)
 
 
 func champ_team() -> int:
@@ -130,3 +132,11 @@ func _draw_camera_box() -> void:
 		pts.append(to_map(g))
 	pts.append(pts[0])
 	draw_polyline(pts, Color(1, 1, 1, 0.8), 1.0)
+
+
+## Sensor-screen sweep: a faint line that crosses the map every few seconds.
+func _draw_sweep() -> void:
+	var x := fmod(Time.get_ticks_msec() / 1000.0, SWEEP_SECONDS) / SWEEP_SECONDS * size.x
+	for i in 6:
+		var a := 0.22 * (1.0 - i / 6.0)
+		draw_line(Vector2(x - i * 3.0, 0), Vector2(x - i * 3.0, size.y), Color(DarkRelay.UI_LINE, a), 2.0)
