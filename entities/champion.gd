@@ -454,6 +454,12 @@ func at_fountain() -> bool:
 	return Game.flat_dist(global_position, spawn_point) <= FOUNTAIN_RADIUS
 
 
+## True when the shop lets this champion buy, sell and undo: inside their own
+## fountain, or anywhere while dead and waiting to respawn.
+func can_shop() -> bool:
+	return not alive or at_fountain()
+
+
 # ---------------------------------------------------------------- orders
 
 func order_move(p: Vector3) -> void:
@@ -482,7 +488,7 @@ func stop() -> void:
 	move_target = null
 
 
-## Shop orders. Shop enforces the rules (own fountain only, gold, free slots),
+## Shop orders. Shop enforces the rules (own fountain or dead, gold, free slots),
 ## so the UI and the bot both go through here.
 func order_buy(item_id: String) -> bool:
 	var item := Shop.get_item(item_id)

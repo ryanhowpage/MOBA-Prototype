@@ -9,7 +9,7 @@ extends PanelContainer
 ##
 ## This panel never changes game state itself: buying, selling and undo go
 ## through the champion's orders (order_buy, order_sell, order_undo), and the
-## Shop rules decide what is allowed (own fountain only, gold, free slots).
+## Shop rules decide what is allowed (own fountain or dead, gold, free slots).
 
 const TILE_SIZE := Vector2(190, 30)
 const DETAILS_WIDTH := 236
@@ -308,7 +308,7 @@ func _build_details() -> void:
 	row.add_child(_sell)
 
 	_undo = _button("Undo last buy or sell")
-	_undo.tooltip_text = "Full refund. Only during this fountain visit."
+	_undo.tooltip_text = "Full refund. Only during this fountain visit or death."
 	_undo.pressed.connect(_on_undo_pressed)
 	_d_box.add_child(_undo)
 
@@ -407,7 +407,10 @@ func _refresh() -> void:
 	_gold.text = "Gold %d" % champ.gold
 	if Shop.spendable_gold(champ) > champ.gold:
 		_gold.text += "  + pool %d" % Game.pool.available(champ.team)
-	if champ.at_fountain():
+	if not champ.alive:
+		_status.text = "Shopping while you respawn"
+		_status.add_theme_color_override("font_color", COL_OK)
+	elif champ.at_fountain():
 		_status.text = "At your fountain"
 		_status.add_theme_color_override("font_color", COL_OK)
 	else:

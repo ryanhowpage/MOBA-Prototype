@@ -175,7 +175,7 @@ func _run() -> void:
 	_check(me.order_buy("nanogel_injector") and me.inventory.count_at(0) == 5, "but still adds to a stack you hold")
 	_clear(me)
 	_put(me, Vector3(0, me.global_position.y, 0))
-	_check(Shop.why_cannot_buy(me, vial) == "Only at your fountain", "away from the fountain: %s" % Shop.why_cannot_buy(me, vial))
+	_check(Shop.why_cannot_buy(me, vial) == "Only at your fountain or while dead", "away from the fountain: %s" % Shop.why_cannot_buy(me, vial))
 	_put(me, me.spawn_point)
 	me.gold = 20
 	_check(Shop.why_cannot_buy(me, vial) == "Not enough gold", "20 gold isn't enough")

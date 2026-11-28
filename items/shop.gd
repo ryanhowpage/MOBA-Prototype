@@ -3,10 +3,10 @@ extends RefCounted
 ## Shop rules and the item catalog. All functions are static.
 ##
 ## Rules: you can only buy, sell or undo while standing in your own fountain
-## (Champion.at_fountain()). Buying an item uses the components you already
+## or while dead and waiting to respawn (Champion.can_shop()). Buying an item uses the components you already
 ## own and charges only the difference. Selling returns ShopRules.sell_ratio
 ## (70%) of the item's total cost. Undo reverts the last buy or sell of the
-## current fountain visit with a full refund.
+## current fountain visit (or death) with a full refund.
 ##
 ## Game code and the UI should go through the champion's orders
 ## (order_buy, order_sell, order_undo) so a server can validate them later;
@@ -129,8 +129,8 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 		return "The match is over"
 	if not item.purchasable:
 		return "Cannot be bought"
-	if not champ.at_fountain():
-		return "Only at your fountain"
+	if not champ.can_shop():
+		return "Only at your fountain or while dead"
 	var inv: Inventory = champ.inventory
 	if item.is_consumable():
 		var held := inv.consumable_count(item.id)
@@ -244,7 +244,7 @@ static func sell_price(item: ItemData) -> int:
 static func can_sell(champ, slot: int) -> bool:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null or Game.game_over:
 		return false
-	return champ.at_fountain() and champ.inventory.get_slot(slot) != null
+	return champ.can_shop() and champ.inventory.get_slot(slot) != null
 
 
 ## Sells the item in `slot` (0-5, or Inventory.WARD_SLOT). Prefer Champion.order_sell(slot).
@@ -263,10 +263,10 @@ static func sell(champ, slot: int) -> bool:
 static func can_undo(champ) -> bool:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null or Game.game_over:
 		return false
-	return champ.at_fountain() and champ.inventory.can_undo()
+	return champ.can_shop() and champ.inventory.can_undo()
 
 
-## Reverts the last buy or sell of this fountain visit. Prefer Champion.order_undo().
+## Reverts the last buy or sell of this fountain visit or death. Prefer Champion.order_undo().
 static func undo(champ) -> bool:
 	if not can_undo(champ):
 		return false
