@@ -1,7 +1,7 @@
 class_name Skillshot
 extends Node3D
 ## A straight projectile that hits the first enemy minion or champion in its
-## path. Structures are ignored.
+## path, applying its ability's stun or slow. Structures are ignored.
 
 var caster = null
 var team := 0
@@ -10,10 +10,12 @@ var damage := 0.0
 var speed := 20.0
 var max_range := 8.0
 var width := 0.6
+var ability: AbilityData = null
 var _travelled := 0.0
 
 
-func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float) -> void:
+func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
+	ability = ab
 	caster = c
 	team = c.team
 	dir = d
@@ -51,6 +53,7 @@ func _process(delta: float) -> void:
 		if Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius:
 			var src = caster if (caster != null and is_instance_valid(caster)) else null
 			e.take_damage(damage, src)
+			AbilityRunner.apply_on_hit(e, ability)
 			queue_free()
 			return
 	if _travelled >= max_range:

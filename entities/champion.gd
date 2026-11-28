@@ -57,6 +57,8 @@ var empower_time := 0.0
 var dashing := false
 var _dash_target := Vector3.ZERO
 var _dash_speed := 0.0
+## Called once when the current dash reaches its destination (engage dashes).
+var _dash_arrive := Callable()
 
 ## Approximate movement per second, used by the bot to lead its skillshots.
 var velocity := Vector3.ZERO
@@ -161,12 +163,23 @@ func set_range_ring_visible(v: bool) -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	if _name_label != null:
-		_name_label.text = "%s  Lv %d" % [unit_name, level]
+		_name_label.text = "%s  Lv %d%s" % [unit_name, level, _status_text()]
 	if _cd_label != null:
 		_cd_label.text = _seen_cooldown_text()
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
+
+
+## Crowd control shown next to the name, so you can read why someone stopped.
+func _status_text() -> String:
+	if not alive:
+		return ""
+	if is_stunned():
+		return "  STUNNED"
+	if is_slowed():
+		return "  slowed"
+	return ""
 
 
 ## Enemy cooldowns are shown once you have seen the ability used,
@@ -294,7 +307,7 @@ func is_recalling() -> bool:
 # ------------------------------------------------------------- abilities
 
 func can_cast(key: String) -> bool:
-	if not alive or dashing or not abilities.has(key):
+	if not alive or dashing or is_stunned() or not abilities.has(key):
 		return false
 	var a: AbilityData = abilities[key]
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
@@ -313,10 +326,12 @@ func cast(key: String, target_point: Vector3) -> bool:
 	return true
 
 
-func start_dash(dest: Vector3, spd: float) -> void:
+## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
+func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
 	dashing = true
 	_dash_target = Game.clamp_to_map(dest)
 	_dash_speed = spd
+	_dash_arrive = on_arrive
 	attack_target = null
 	move_target = null
 
@@ -328,6 +343,10 @@ func _tick_dash(delta: float) -> void:
 	if d <= step:
 		global_position = _dash_target
 		dashing = false
+		if _dash_arrive.is_valid():
+			var cb := _dash_arrive
+			_dash_arrive = Callable()
+			cb.call()
 	else:
 		global_position += to / d * step
 		face_point(_dash_target)
@@ -422,6 +441,10 @@ func _on_any_unit_died(u, killer) -> void:
 		inventory.on_unit_died(u, killer)
 
 
+func _on_stunned() -> void:
+	cancel_recall()
+
+
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
 	if inventory != null:
@@ -433,6 +456,9 @@ func _on_death(killer) -> void:
 	if killer != null and is_instance_valid(killer) and killer.is_champion:
 		killer.kills += 1
 	dashing = false
+	_dash_arrive = Callable()
+	stun_time = 0.0
+	slow_time = 0.0
 	recall_left = -1.0
 	shield = 0.0
 	bonus_next_attack = 0.0

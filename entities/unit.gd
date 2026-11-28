@@ -1,8 +1,9 @@
 class_name Unit
 extends Node3D
 ## Base for everything that has health: champions, minions, towers, cores.
-## Handles health, armor, shields, the auto-attack cycle (wind-up, release,
-## cooldown), simple movement and the floating health bar.
+## Handles health, armor, shields, crowd control (stuns and slows), the
+## auto-attack cycle (wind-up, release, cooldown), simple movement and the
+## floating health bar.
 
 signal died(unit, killer)
 
@@ -38,6 +39,12 @@ var prerequisite = null
 var shield := 0.0
 var shield_time := 0.0
 var bonus_next_attack := 0.0
+
+# Crowd control. A stunned unit can't move, attack or cast; a slowed unit
+# moves `slow_pct` slower. Apply through apply_stun / apply_slow.
+var stun_time := 0.0
+var slow_time := 0.0
+var slow_pct := 0.0
 
 ## Seconds left during which this champion counts as having attacked an
 ## enemy champion. Nearby enemy minions and towers switch to it.
@@ -89,6 +96,11 @@ func _simulate(delta: float) -> void:
 		shield_time -= delta
 		if shield_time <= 0.0:
 			shield = 0.0
+	if slow_time > 0.0:
+		slow_time = maxf(0.0, slow_time - delta)
+	if stun_time > 0.0:
+		stun_time = maxf(0.0, stun_time - delta)
+		return
 	_think(delta)
 	_tick_combat(delta)
 
@@ -206,6 +218,43 @@ func _on_damaged(_amount: float, _source) -> void:
 	pass
 
 
+# --------------------------------------------------------- crowd control
+
+## Stops the unit from moving, attacking or casting for `duration` seconds.
+## A longer stun replaces a shorter one; they don't add up.
+func apply_stun(duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	stun_time = maxf(stun_time, duration)
+	cancel_attack()
+	_on_stunned()
+
+
+## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
+func apply_slow(pct: float, duration: float) -> void:
+	if not alive or is_structure or pct <= 0.0 or duration <= 0.0:
+		return
+	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.9)
+	slow_time = maxf(slow_time, duration)
+
+
+func is_stunned() -> bool:
+	return stun_time > 0.0
+
+
+func is_slowed() -> bool:
+	return slow_time > 0.0
+
+
+## Move speed after slows.
+func current_move_speed() -> float:
+	return move_speed * (1.0 - slow_pct) if slow_time > 0.0 else move_speed
+
+
+func _on_stunned() -> void:
+	pass
+
+
 ## Called on the attacker whenever any of its damage lands (attacks and abilities).
 func _on_damage_dealt(_target, _amount: float) -> void:
 	pass
@@ -239,7 +288,7 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	var d := to.length()
 	if d < 0.001:
 		return
-	var step := minf(d, move_speed * delta)
+	var step := minf(d, current_move_speed() * delta)
 	global_position += to / d * step
 	face_point(target)
 
