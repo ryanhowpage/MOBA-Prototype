@@ -65,16 +65,16 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 | Champion | Ultimate (R) | Passive |
 | --- | --- | --- |
 | Dart | Long Haul: very long skillshot that goes through every enemy in the line and slows | Courier's Rhythm: every 4th auto-attack deals bonus damage |
-| Ember | Core Meltdown: big delayed circle that stuns | Residual Heat: hitting an enemy champion with an ability deals bonus damage (3 s cooldown) |
-| Gravel | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
-| Ironvow | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy champion with an ability shields you and nearby allies (8 s cooldown) |
+| Flashpoint | Core Meltdown: big delayed circle that stuns | Residual Heat: hitting an enemy champion with an ability deals bonus damage (3 s cooldown) |
+| Regolith | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
+| Cordon | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy champion with an ability shields you and nearby allies (8 s cooldown) |
 | Lumen | Mass Reboot: heal yourself and every ally within 12 m over 3 s | Triage Protocol: every ability you cast heals you and allies within 6 m |
 
 The other 18 champions get their ultimates and passives next, in the same format.
 
 ## What's in the match
 
-Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot against an Ember bot and a Gravel bot. The default rosters go up to 5v5. Pick your champion and team size on the champion select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
+Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your champion and team size on the champion select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
 | Champion | Class | Home | Q | W | E |
 | --- | --- | --- | --- | --- | --- |
@@ -86,11 +86,11 @@ Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot agai
 | Coil | Fighter (melee) | Drifter | Magnet Grab: hook that pulls and slows the first enemy hit | Repel: knock nearby enemies away | Charged Fist: empowered next attack |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
 | Dart | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack, resets your attack timer |
-| Ember | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
+| Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
-| Gravel | Engage (melee) | Kestrel | Ram Boost: dash in, stun everyone where you land | Seismic Charge: slow everyone around you | Ore Plating: shield yourself |
+| Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, stun everyone where you land | Seismic Charge: slow everyone around you | Ore Plating: shield yourself |
 | Ion | Mage | Drifter | Arc Pulse: skillshot that stuns | Ion Storm: lingering zone that slows | Phase Hop: instant teleport |
-| Ironvow | Warden (melee) | Halcyon | Tether Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
+| Cordon | Warden (melee) | Halcyon | Tether Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
 | Keel | Warden (melee) | Halcyon | Escort Burn: speed up an ally and yourself | Brace: shield an ally and yourself | Anchor Drop: delayed circle that stuns |
 | Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Afterburn: speed boost | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
@@ -163,7 +163,7 @@ Stat notes: ability power adds to abilities, heals and shields through each abil
 Everything balance-related lives in data, not code:
 
 - `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
-- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor.
+- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor. Three files keep their pre-Dark Relay names: `ember.tres` is Flashpoint, `gravel.tres` is Regolith and `ironvow.tres` is Cordon.
 - `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.
@@ -190,7 +190,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 ## Phase 2: what to try and tell me
 
 - Does 2v2 feel like a shared lane, or like two 1v1s? Try `team_size = 3` too.
-- Do Gravel's Ram Boost stun and Ironvow's Stand Firm read clearly before they hit?
+- Do Regolith's Ram Boost stun and Cordon's Stand Firm read clearly before they hit?
 - Is Lumen's healing and shielding noticeable on you? Too strong?
 - Leveling: does reaching level 6 (your ultimate) take about the right time? Is putting points in with Ctrl + key comfortable? Are ultimates strong enough to feel like a turning point, but not so strong one decides the match?
 - Does the fog make the lane feel tense? Is it too dark or too light?

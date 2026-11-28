@@ -75,12 +75,12 @@ ap_ratio = 0.15
 
 [resource]
 script = ExtResource("1_champ")
-display_name = "Ember"
+display_name = "Flashpoint"
 champion_class = "Mage"
 color_tint = Color(1, 0.7, 0.45, 1)
 title = "Reactor technician"
 faction = "Kestrel"
-lore = "Kept Kestrel's reactor from melting down for six years by venting the excess. Now she vents it at people."
+lore = "Kept Kestrel's reactor from melting down for six years by venting the excess. The crew started calling them Flashpoint after the third time the vents caught fire."
 description = "Burst mage who wins lanes with poke. Land Plasma Bolt, follow with Vent Flare where the target is going, and Heat Shield when they dive you."
 max_hp = 560.0
 hp_per_level = 90.0
