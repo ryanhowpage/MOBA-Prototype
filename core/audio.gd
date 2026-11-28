@@ -430,6 +430,9 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"item_sell":
 			if _is_me(unit):
 				play_ui("item_sell")
+		"consumable_use":
+			if _heard(unit):
+				play_at("cast_ally_heal", pos, -4.0)
 		"order_failed":
 			if _is_me(unit):
 				play_ui("ui_error")

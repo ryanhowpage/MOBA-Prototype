@@ -9,6 +9,8 @@ extends Resource
 ##   name:   short name, for example "Burst poke"
 ##   tag:    one line on how the path plays
 ##   start:  [item id, reason]
+##   consumables: [[item id, reason], ...] bought with the starter (optional;
+##           Shop.recommended_paths fills it from ShopRules.starting_consumables)
 ##   boots:  [item id, reason]
 ##   core:   [[item id, reason], ...] in buy order
 ##   flex:   [[item id, reason], ...] picks for the last slots
@@ -26,12 +28,15 @@ func paths_for(data: Resource) -> Array:
 	return builds.get(data.resource_path.get_file().get_basename(), [])
 
 
-## Item ids of one path in buy order: starter, boots, core, then flex.
+## Item ids of one path in buy order: starter, consumables, boots, core, then flex.
 static func path_items(path: Dictionary) -> Array:
 	var out := []
-	for key in ["start", "boots"]:
-		if path.has(key):
-			out.append(path[key][0])
+	if path.has("start"):
+		out.append(path["start"][0])
+	for pick in path.get("consumables", []):
+		out.append(pick[0])
+	if path.has("boots"):
+		out.append(path["boots"][0])
 	for key in ["core", "flex"]:
 		for pick in path.get(key, []):
 			out.append(pick[0])

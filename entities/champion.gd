@@ -466,6 +466,15 @@ func order_undo() -> bool:
 	return Shop.undo(self)
 
 
+## Uses one consumable `item_id` from the consumable bar (keys 1 and 2). It
+## doesn't interrupt attacks, recall or channels.
+func order_use_consumable(item_id: String) -> bool:
+	var it := Shop.get_item(item_id)
+	var ok := inventory != null and it != null and inventory.use_consumable(it)
+	Game.emit_fx("consumable_use" if ok else "order_failed", self, null, {"item": it})
+	return ok
+
+
 ## Places a ward at `p` (pulled in to the item's place_range) using one charge
 ## of the ward-slot item. Placing more than its max_active removes the oldest.
 func order_place_ward(p: Vector3) -> bool:
