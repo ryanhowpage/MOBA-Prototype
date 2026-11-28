@@ -8,7 +8,8 @@ extends Node3D
 ## Damage types: kinetic damage is reduced by armor, energy damage by energy
 ## resist, and true damage by neither. Both resists work the same way: a unit
 ## with R resist takes 100 / (100 + R) of the damage, after the attacker's
-## penetration for that type.
+## penetration for that type: percent pen first (that share of R is ignored),
+## then flat pen (that many points are ignored, never going below 0).
 
 signal died(unit, killer)
 
@@ -29,6 +30,8 @@ var armor := 0.0
 var armor_pen := 0.0             ## Share of the target's armor this unit ignores (0-1).
 var energy_resist := 0.0         ## Reduces energy damage the way armor reduces kinetic.
 var energy_pen := 0.0            ## Share of the target's energy resist this unit ignores (0-1).
+var flat_armor_pen := 0.0        ## Points of armor ignored, after armor_pen.
+var flat_energy_pen := 0.0       ## Points of energy resist ignored, after energy_pen.
 ## Damage type of this unit's auto-attacks (DMG_KINETIC unless set).
 var attack_damage_type := DMG_KINETIC
 var attack_damage := 10.0
@@ -257,10 +260,10 @@ func in_attack_range(t) -> bool:
 func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC) -> float:
 	match kind:
 		DMG_ENERGY:
-			return Unit.mitigate(amount, t.energy_resist, energy_pen)
+			return Unit.mitigate(amount, t.energy_resist, energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
-	return Unit.mitigate(amount, t.armor, armor_pen)
+	return Unit.mitigate(amount, t.armor, armor_pen, flat_armor_pen)
 
 
 ## Kinetic damage after `t`'s armor. Kept for callers written before damage
@@ -269,10 +272,11 @@ func damage_after_armor(amount: float, t) -> float:
 	return damage_after_resist(amount, t, DMG_KINETIC)
 
 
-## `amount` after a resist (armor or energy resist) of `resist`, `pen` (0-1)
-## of which is ignored. Negative resist is treated as 0.
-static func mitigate(amount: float, resist: float, pen: float = 0.0) -> float:
-	return amount * 100.0 / (100.0 + maxf(0.0, resist * (1.0 - pen)))
+## `amount` after a resist (armor or energy resist) of `resist`: first `pen`
+## (0-1) of it is ignored, then `flat` more points. The resist left never goes
+## below 0, so pen can't make a target take extra damage.
+static func mitigate(amount: float, resist: float, pen: float = 0.0, flat: float = 0.0) -> float:
+	return amount * 100.0 / (100.0 + maxf(0.0, resist * (1.0 - pen) - flat))
 
 
 ## DMG_KINETIC, DMG_ENERGY or DMG_TRUE for a data name ("kinetic", "energy",
