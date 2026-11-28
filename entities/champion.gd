@@ -501,6 +501,21 @@ func order_undo() -> bool:
 	return Shop.undo(self)
 
 
+## Swaps item slots `a` and `b` (0-5): dragging an item on the item bar.
+## Works anywhere, any time; the number keys follow the item.
+func order_swap_slots(a: int, b: int) -> bool:
+	return inventory != null and inventory.swap_slots(a, b)
+
+
+## Uses one of consumable `item_id` from its item slot. It doesn't interrupt
+## attacks, recall or channels.
+func order_use_consumable(item_id: String) -> bool:
+	var it := Shop.get_item(item_id)
+	var ok := inventory != null and it != null and inventory.use_consumable(it)
+	Game.emit_fx("consumable_use" if ok else "order_failed", self, null, {"item": it})
+	return ok
+
+
 ## Places a ward at `p` (pulled in to the item's place_range) using one charge
 ## of the ward-slot item. Placing more than its max_active removes the oldest.
 func order_place_ward(p: Vector3) -> bool:

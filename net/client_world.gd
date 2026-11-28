@@ -327,6 +327,15 @@ func _apply_private(me: Dictionary) -> void:
 		restat = true
 	inv.ward_charges = me.ward_charges
 	inv.active_cooldowns = me.get("active_cooldowns", {})
+	var counts: Array = me.get("counts", [])
+	if counts.size() == Inventory.ITEM_SLOTS and counts != inv.counts:
+		inv.counts = counts
+		c.inventory_changed.emit(c)
+	# Only for display: the server runs the real restores.
+	var running: Dictionary = me.get("restores", {})
+	inv.restores = []
+	for id in running:
+		inv.restores.append({"id": id, "left": running[id], "hp_rate": 0.0, "mana_rate": 0.0})
 	_set_spells(c, me.get("spells", []))
 	var spell_cd: Array = me.get("spell_cooldowns", [])
 	for i in mini(spell_cd.size(), c.spell_cooldowns.size()):
