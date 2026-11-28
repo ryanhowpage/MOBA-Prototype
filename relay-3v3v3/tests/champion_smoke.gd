@@ -10,8 +10,9 @@ extends Node
 ##    It also checks leveling: abilities start unlearned, Ctrl+Q learns Q,
 ##    R unlocks at level 6, and the passive's trigger fires its effect.
 ## 3. R after the match keeps the pick; F1 goes back to the select screen.
-## 4. Leveling: talents open at level 10 and Ctrl+1 takes one; bots spend
-##    their skill points (R first) and pick talents.
+## 4. Leveling: talents open at level 10 and Ctrl+1 takes one; leftover
+##    points buy stats (Ctrl+1-4); bots spend their skill points (R first),
+##    pick talents and spend leftovers on stats.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -400,6 +401,34 @@ func _test_leveling(d: ChampionData) -> void:
 	_check(p.talent_picks.get(10, -1) == 0 and p.attack_damage + p.ability_power > stats_before, "Ctrl+1 takes the left talent")
 	_check(p.skill_points == Champion.max_level() - 1, "the talent cost a skill point")
 
+	# Stat points: only once nothing else can take the point.
+	_check(not p.has_leftover_point() and not p.order_stat_point(0), "no stat points while ranks can still be learned")
+	for _i in 40:
+		var spent_one := false
+		for k in p.ability_order:
+			if p.order_level_ability(k):
+				spent_one = true
+		var t: TalentTier = p.pending_talent_tier()
+		if t != null and p.order_pick_talent(0):
+			spent_one = true
+		if not spent_one:
+			break
+	var used: int = p.talent_picks.size()
+	for k in p.ability_order:
+		used += p.ability_rank(k)
+	_check(p.skill_points == Champion.max_level() - used and p.skill_points > 0, "%d leftover points after every rank and talent" % p.skill_points)
+	_check(p.has_leftover_point(), "leftover points can buy stats")
+	await _frames(2)
+	_check(hud._stat_points.visible and not hud._talents.visible, "stat point picker shows instead of the talent picker")
+	var left: int = p.skill_points
+	var hp_before: float = p.max_hp
+	await _key(KEY_2, true)
+	_check(p.stat_point_picks.get("health", 0) == 1 and p.skill_points == left - 1, "Ctrl+2 buys a health point")
+	_check(absf(p.max_hp - hp_before * 1.02) < 0.5, "a health point adds 2%% health (%d -> %d)" % [int(hp_before), int(p.max_hp)])
+	var ms_before: float = p.move_speed
+	p.order_stat_point(3)
+	_check(p.move_speed > ms_before, "a speed point adds move speed")
+
 	# Bots: level them and let them think.
 	var bots := []
 	for u in game.units:
@@ -411,7 +440,7 @@ func _test_leveling(d: ChampionData) -> void:
 		var spent := 0
 		for k in b.ability_order:
 			spent += b.ability_rank(k)
-		spent += b.talent_picks.size()
+		spent += b.talent_picks.size() + b.stat_points_spent()
 		_check(not b.has_spendable_point() and spent == b.level - b.skill_points, "bot %s (level %d) spends its points: %d spent, %d left" % [b.data.display_name, b.level, spent, b.skill_points])
 		if b.abilities.has("R"):
 			_check(b.ability_rank("R") >= 1, "bot %s learned R" % b.data.display_name)

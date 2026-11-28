@@ -156,6 +156,7 @@ a match, the return to the lobby and the next draft.
 | Q / W / E / R | Cast at the cursor (R is your ultimate) |
 | Ctrl + Q / W / E / R | Spend a skill point on that ability (or click its gold +) |
 | Ctrl + 1 / Ctrl + 2 | Take the left or right talent when one is open |
+| Ctrl + 1-4 | Buy a stat with a leftover skill point |
 | B | Recall (8 s, canceled by moving, casting, taking damage or being stunned; enemies who can see you see it charge) |
 | 1 to 6 | Use the item in that slot: drink a consumable, or fire an item's active at the cursor |
 | Drag an item | Move it to another item slot (swaps with what's there; the number key follows the item) |
@@ -222,8 +223,9 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 - **Level cap 25.** XP needed per level rises from 200 (level 1 to 2) to 2550 (24 to 25); the table is in `data/leveling.tres`. XP comes from minions dying near you (shared between nearby enemies, with a small bonus for sharing) and from champion kills (150 + 25 per victim level).
 - **Skill points.** Every level, including level 1, gives one skill point. You start with nothing learned: press Ctrl + the ability's key (or click its gold +) to learn a rank. Q, W and E have 4 ranks, learnable at levels 1, 3, 5 and 7; your ultimate R has 3, at levels 6, 12 and 18. Each rank raises damage, healing or shielding and can shorten cooldowns or lengthen stuns. Abilities no longer grow with champion level, only with rank.
 - **Talents.** At levels 10, 15, 20 and 25 a talent choice opens (bottom left): spend a skill point to take one of two bonuses, such as +10 attack damage or +20 ability power. The choice lasts the match. Hover your level badge to see the talents you've taken.
+- **Stat points.** By level 25 you have 6 more skill points than ranks and talents to spend them on. Once nothing else can take a point, a picker opens (bottom left): each point buys +2% attack damage and ability power, +2% health, +4 ability haste or +2% move speed. Hover your level badge to see what you've bought.
 - **Passives** work on their own, with no button. Hover the P box for what it does.
-- **Bots** learn R whenever they can, then a talent, then one rank of each basic ability, then their champion's skill order. They pick the talent that suits how their kit scales.
+- **Bots** learn R whenever they can, then a talent, then one rank of each basic ability, then their champion's skill order. They pick the talent that suits how their kit scales, and spread leftover points over stats (damage first, or health first for engage, warden and tank champions).
 
 | Champion | Ultimate (R) | Passive |
 | --- | --- | --- |
@@ -431,6 +433,7 @@ Everything balance-related lives in data, not code:
 - `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
 - `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor. Four files keep their old names: `dart.tres` is Beepis, `ember.tres` is Flashpoint, `gravel.tres` is Regolith and `ironvow.tres` is Cordon.
 - `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
+- `data/stat_points.tres`: what a leftover skill point buys (each option's flat `stats` and percent `stats_pct` per point) and an optional cap per option.
 - `data/spells/*.tres` and `data/spell_rules.tres`: utility spells and each class's default pair (see [Utility spells](#utility-spells)).
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.

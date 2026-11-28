@@ -466,6 +466,9 @@ func _setup_input() -> void:
 	# Ctrl + Q/W/E/R spends a skill point on that ability (see PlayerController).
 	_add_key("talent_1", KEY_1, true)
 	_add_key("talent_2", KEY_2, true)
+	# Ctrl + 1-4 also buy a stat with a leftover skill point.
+	_add_key("talent_3", KEY_3, true)
+	_add_key("talent_4", KEY_4, true)
 	_add_key("attack_move", KEY_A)
 	_add_key("stop", KEY_S)
 	_add_key("recall", KEY_B)

@@ -4,7 +4,8 @@ extends Unit
 ## recall, death and respawn. Stats come from a ChampionData resource.
 ## Leveling works like this (numbers in data/leveling.tres): each level gives
 ## one skill point, spent through order_level_ability (an ability rank) or
-## order_pick_talent. Abilities start unlearned; R unlocks at level 6. The
+## order_pick_talent, or once neither is possible order_stat_point (a small
+## stat boost from data/stat_points.tres). Abilities start unlearned; R unlocks at level 6. The
 ## passive (ChampionData.passive) fires from the hooks in this file.
 ## Current stats are always rebuilt by recalculate_stats() from base data,
 ## level growth and items, so levels and items never overwrite each other.
@@ -63,6 +64,9 @@ var ranks := {}           ## key -> rank learned (0 = not learned yet)
 var skill_points := 1
 ## Talent tier level -> index of the option taken.
 var talent_picks := {}
+## StatPointOption id -> points spent on it (leftover skill points, see
+## data/stat_points.tres).
+var stat_point_picks := {}
 var cooldowns := {}       ## key -> seconds left
 var seen_abilities := {}  ## key -> true once the other team has seen it used
 
@@ -861,10 +865,59 @@ func order_level_ability(key: String) -> bool:
 func has_spendable_point() -> bool:
 	if skill_points <= 0:
 		return false
+	return _has_rank_or_talent() or can_buy_stat_point()
+
+
+func _has_rank_or_talent() -> bool:
 	for k in ability_order:
 		if can_level_ability(k):
 			return true
 	return pending_talent_tier() != null
+
+
+## True if a skill point has nothing else to go into (no rank can be learned
+## and no talent is open) and data/stat_points.tres offers a stat for it.
+func has_leftover_point() -> bool:
+	return skill_points > 0 and not _has_rank_or_talent() and not StatPointRules.get_rules().options.is_empty()
+
+
+## True if a leftover point can buy option `index` right now.
+func can_buy_stat_point(index: int = -1) -> bool:
+	if not has_leftover_point():
+		return false
+	var rules := StatPointRules.get_rules()
+	if index < 0:
+		for i in rules.options.size():
+			if _stat_option_open(rules, i):
+				return true
+		return false
+	return _stat_option_open(rules, index)
+
+
+func _stat_option_open(rules: StatPointRules, index: int) -> bool:
+	if index < 0 or index >= rules.options.size():
+		return false
+	return rules.max_per_option <= 0 or int(stat_point_picks.get(rules.options[index].id, 0)) < rules.max_per_option
+
+
+## Spends a leftover skill point on option `index` of data/stat_points.tres.
+func order_stat_point(index: int) -> bool:
+	if not can_buy_stat_point(index):
+		return false
+	var opt: StatPointOption = StatPointRules.get_rules().options[index]
+	skill_points -= 1
+	stat_point_picks[opt.id] = int(stat_point_picks.get(opt.id, 0)) + 1
+	Game.emit_fx("skill_learn", self, null, {"stat": opt.id})
+	recalculate_stats()
+	return true
+
+
+## Total stat points spent.
+func stat_points_spent() -> int:
+	var n := 0
+	for id in stat_point_picks:
+		n += int(stat_point_picks[id])
+	return n
 
 
 func talent_tiers() -> Array:
@@ -1135,6 +1188,17 @@ func recalculate_stats() -> void:
 	_add_bonuses(b, buff_stats)
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
+	var pct := {}
+	var sp_rules := StatPointRules.get_rules()
+	for id in stat_point_picks:
+		var opt := sp_rules.find(id)
+		if opt == null:
+			continue
+		var n := float(stat_point_picks[id])
+		for k in opt.stats:
+			b[k] = float(b.get(k, 0.0)) + float(opt.stats[k]) * n
+		for k in opt.stats_pct:
+			pct[k] = float(pct.get(k, 0.0)) + float(opt.stats_pct[k]) * n
 	var old_max_hp := max_hp
 	var old_max_mana := max_mana
 	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0))
@@ -1154,6 +1218,14 @@ func recalculate_stats() -> void:
 	energy_pen = clampf(float(b.get("energy_pen", 0.0)), 0.0, MAX_ENERGY_PEN)
 	flat_armor_pen = maxf(0.0, float(b.get("flat_armor_pen", 0.0)))
 	flat_energy_pen = maxf(0.0, float(b.get("flat_energy_pen", 0.0)))
+	# Stat points' percent bonuses scale the totals above.
+	max_hp *= 1.0 + float(pct.get("max_hp", 0.0))
+	max_mana *= 1.0 + float(pct.get("max_mana", 0.0))
+	attack_damage *= 1.0 + float(pct.get("attack_damage", 0.0))
+	ability_power *= 1.0 + float(pct.get("ability_power", 0.0))
+	armor *= 1.0 + float(pct.get("armor", 0.0))
+	energy_resist *= 1.0 + float(pct.get("energy_resist", 0.0))
+	move_speed *= 1.0 + float(pct.get("move_speed", 0.0))
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
