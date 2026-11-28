@@ -14,7 +14,7 @@ extends Node
 
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
-	"guarded", "healed", "shielded"]
+	"guarded", "healed", "shielded", "recall_depart", "recall_done"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -46,14 +46,17 @@ func _process(delta: float) -> void:
 	_scan_left = SCAN_EVERY
 	for u in Game.units:
 		if is_instance_valid(u) and not u.is_structure and not u.has_meta("status_fx"):
-			dress_unit(u)
+			dress_unit(u, online)
 
 
-## Gives `u` its StatusFx (and, for a champion with an always-on passive, that
-## passive's idle shimmer).
-static func dress_unit(u) -> void:
+## Gives `u` its StatusFx, and a champion its RecallFx (and, with an
+## always-on passive, that passive's idle shimmer). `is_online`: on an online
+## client.
+static func dress_unit(u, is_online := false) -> void:
 	u.set_meta("status_fx", true)
 	u.add_child(StatusFx.for_unit(u))
+	if u.is_champion:
+		u.add_child(RecallFx.for_champion(u, is_online))
 	if u.is_champion and u.get("data") != null and u.data.passive != null and u.data.passive.trigger == "always":
 		AbilityFx.passive_idle(u, "passive:" + FxCatalog.champion_id(u))
 
@@ -72,7 +75,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
 	var caster = unit if kind == "cast" or kind == "passive" else src
-	if kind == "passive":
+	if kind == "passive" or kind == "recall_depart" or kind == "recall_done":
 		ev["st"] = "passive:" + FxCatalog.champion_id(unit)
 		ev["tgt"] = info.get("target")
 	elif a != null:
@@ -99,6 +102,10 @@ static func play(ev: Dictionary) -> void:
 			AbilityFx.impact(ev)
 		"passive":
 			AbilityFx.passive(ev)
+		"recall_depart":
+			RecallFx.depart(ev)
+		"recall_done":
+			RecallFx.arrive(ev)
 
 
 ## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit

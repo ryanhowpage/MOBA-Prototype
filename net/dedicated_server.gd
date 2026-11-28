@@ -67,7 +67,7 @@ signal disconnected
 ## 7: consumables, item slot keys and moving items between slots.
 ## 8: effect recipes and events, status flags; see visuals/fx_director.gd.
 ## 9: flat armor and energy pen and their items).
-const PROTOCOL_VERSION := 9
+const PROTOCOL_VERSION := 10
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -668,6 +668,9 @@ func _describe(u) -> Dictionary:
 		d.kind = "champion"
 		d.data = u.data.resource_path if u.data != null else ""
 		d.spawn = Vector2(u.spawn_point.x, u.spawn_point.z)
+		# Seconds of recall left (-1: none), so a champion that comes into
+		# sight mid-recall shows how far it has charged.
+		d.rl = u.recall_left
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind

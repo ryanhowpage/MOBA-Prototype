@@ -1,0 +1,353 @@
+class_name RecallFx
+extends Node3D
+## The recall (back-to-base) animation on one champion. Presentation only:
+## recall itself is Champion.start_recall() / cancel_recall() in the
+## simulation, and nothing here touches it.
+##
+## While the champion channels, a relay pad glows under it and fills from the
+## center, a segmented progress ring in its team color lights up clockwise,
+## its champion's particles (the passive recipe in visuals/fx_catalog.gd, so
+## Ember recalls in embers and Bloom in petals) rise around it in rings, and a
+## relay beam comes down from above, brightening as the recall charges. A
+## canceled recall fizzles out. A finished one leaves a departure flash where
+## the champion stood (depart()) and an arrival flash at the fountain
+## (arrive()).
+##
+## FxDirector.dress_unit() gives every champion one. The channel follows
+## Champion.is_recalling() and recall_left, so it works the same offline and
+## online: an online client's puppets get the recalling flag from snapshots,
+## recall_left from the spawn message when they come into sight mid-recall,
+## and count down locally (net/client_world.gd). The departure and arrival
+## arrive as "recall_depart" and "recall_done" effect events, which the
+## server only sends to teams that can see where they happen. Being a child
+## of the champion, the channel hides with it in the fog of war.
+##
+## Sound: offline, Audio plays recall_start, recall_depart and recall_done
+## from Game.fx. Online the client's puppets never emit Game.fx, so this node
+## plays them itself.
+
+## Seconds to wait, after the recalling flag drops, for a "recall_depart"
+## event before calling it a cancel (online, the event and the snapshot can
+## land in either order).
+const GRACE := 0.3
+## How fast the channel visuals fade in and out (per second).
+const FADE_RATE := 5.0
+## Height of the relay beam over the champion.
+const BEAM_HEIGHT := 7.0
+
+## The champion this rides on.
+var champ
+## True on an online client: play sounds here (see the class comment).
+var online := false
+## The champion's passive recipe (colors and particle motif).
+var rec: Dictionary
+var team_col := Color.WHITE
+
+var _on := false
+var _departed := false
+var _end_left := -1.0
+var _fade := 0.0
+var _progress := 0.0
+var _sc := 1.0
+var _built := false
+var _pad: ShaderMaterial
+var _ring: ShaderMaterial
+var _beam: MeshInstance3D
+var _beam_mat: ShaderMaterial
+var _core: MeshInstance3D
+var _core_mat: ShaderMaterial
+var _rings: CPUParticles3D
+var _motes: CPUParticles3D
+var _sound: Node
+
+
+## A RecallFx for champion `c`, ready to add as its child.
+static func for_champion(c, is_online := false) -> RecallFx:
+	var r := RecallFx.new()
+	r.name = "RecallFx"
+	r.champ = c
+	r.online = is_online
+	return r
+
+
+## The champion's recall recipe: its passive's colors and motif.
+static func recipe_for(c) -> Dictionary:
+	return FxCatalog.recipe("passive:" + FxCatalog.champion_id(c))
+
+
+func _ready() -> void:
+	rec = recipe_for(champ)
+	team_col = Game.team_color(champ.team)
+	_sc = AbilityFx._scale(champ)
+
+
+## How far the recall has charged, 0 to 1 (0 when not recalling).
+func progress() -> float:
+	if champ == null or not is_instance_valid(champ) or not champ.is_recalling():
+		return 0.0
+	return clampf(1.0 - champ.recall_left / Champion.RECALL_TIME, 0.0, 1.0)
+
+
+## True while the channel visuals are showing (fading in or on).
+func showing() -> bool:
+	return _built and _fade > 0.0
+
+
+func _process(delta: float) -> void:
+	if champ == null or not is_instance_valid(champ):
+		return
+	var now: bool = champ.alive and champ.is_recalling()
+	if now and not _on:
+		_start()
+	elif not now and _on:
+		_on = false
+		_stop_sound()
+		if not _departed:
+			_end_left = GRACE
+	if _end_left >= 0.0:
+		_end_left -= delta
+		if _end_left < 0.0:
+			_fizzle()
+	if _on and not _departed:
+		_progress = progress()
+	var target := 1.0 if _on and not _departed else 0.0
+	_fade = move_toward(_fade, target, FADE_RATE * delta)
+	if _built:
+		_draw()
+
+
+func _start() -> void:
+	_on = true
+	_departed = false
+	_end_left = -1.0
+	_progress = progress()
+	if not _built:
+		_build()
+	_rings.emitting = true
+	_motes.emitting = true
+	if online and champ.visible:
+		_sound = Audio.play_at("recall_start", champ.global_position)
+
+
+func _build() -> void:
+	_built = true
+	var sc := _sc
+	# The relay pad: the champion's color, rimmed in its team's, filling from
+	# the center as the recall charges.
+	_pad = AbilityFx.ground_decal(self, Vector3.ZERO, rec, 1.3 * sc, team_col, "hex")
+	_pad.set_shader_parameter("spin", 1.2)
+	# The progress ring around it.
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2, 2)
+	mi.mesh = pm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring = ShaderMaterial.new()
+	_ring.shader = preload("res://visuals/shaders/fx_progress_ring.gdshader")
+	_ring.set_shader_parameter("color", team_col)
+	_ring.set_shader_parameter("track_color", rec.color)
+	mi.material_override = _ring
+	mi.position = Vector3(0, 0.08, 0)
+	mi.scale = Vector3(1.6 * sc, 1.0, 1.6 * sc)
+	mi.name = "ProgressRing"
+	add_child(mi)
+	# The relay beam coming down from above, and a tighter bright core.
+	var beam_col: Color = rec.color.lerp(team_col, 0.35)
+	_beam = _column(0.62 * sc, beam_col, 2.5)
+	_beam_mat = _beam.material_override
+	_core = _column(0.22 * sc, rec.accent, 5.0)
+	_core_mat = _core.material_override
+	# Charging rings rising around the body, in the champion's accent color.
+	var s := AbilityFx.motif_spec(rec, "aura", sc, true)
+	s["tex"] = "ring"
+	s["ring"] = [0.75 * sc, 0.8 * sc]
+	s["amount"] = 10
+	s["speed"] = 1.4
+	s["spread"] = 0.0
+	s["life"] = 1.4
+	s["add"] = true
+	_rings = AbilityFx.particles(self, s)
+	# The champion's own particles drifting up (embers, petals, shards...).
+	var m := AbilityFx.motif_spec(rec, "aura", sc)
+	m["pos"] = Vector3(0, 0.15, 0)
+	m["amount"] = 18
+	_motes = AbilityFx.particles(self, m)
+	_draw()
+
+
+func _column(radius: float, col: Color, scroll: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius * 0.7
+	cyl.bottom_radius = radius
+	cyl.height = BEAM_HEIGHT
+	cyl.radial_segments = 16
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	mi.mesh = cyl
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = AbilityFx.BEAM_SHADER
+	m.set_shader_parameter("color", col)
+	m.set_shader_parameter("scroll", -scroll)
+	mi.material_override = m
+	mi.position = Vector3(0, BEAM_HEIGHT * 0.5, 0)
+	mi.name = "Beam"
+	add_child(mi)
+	return mi
+
+
+func _draw() -> void:
+	var p := _progress
+	var on := _fade > 0.0
+	for c in get_children():
+		if c is MeshInstance3D:
+			c.visible = on
+	if not on:
+		return
+	_pad.set_shader_parameter("progress", 0.25 + 0.75 * p)
+	_pad.set_shader_parameter("fade", _fade * 0.8)
+	_ring.set_shader_parameter("progress", p)
+	_ring.set_shader_parameter("alpha", _fade)
+	# The beam builds up as the recall charges and pulses near the end.
+	var pulse := 1.0 + (0.25 * sin(Time.get_ticks_msec() * 0.02) if p > 0.8 else 0.0)
+	_beam_mat.set_shader_parameter("alpha", _fade * (0.15 + 0.6 * p * p) * pulse)
+	_core_mat.set_shader_parameter("alpha", _fade * smoothstep(0.35, 1.0, p) * pulse)
+	var w := 1.0 - 0.45 * p
+	_beam.scale = Vector3(w, 1.0, w)
+	_rings.speed_scale = 1.0 + 1.5 * p
+
+
+func _stop_sound() -> void:
+	if _sound != null and is_instance_valid(_sound):
+		_sound.queue_free()
+	_sound = null
+
+
+func _stop_particles() -> void:
+	if _built:
+		_rings.emitting = false
+		_motes.emitting = false
+
+
+## A canceled recall: the pad's energy collapses inward and fades.
+func _fizzle() -> void:
+	_stop_particles()
+	if not champ.visible:
+		return
+	var root := AbilityFx.spawn_root(Vector3(champ.global_position.x, 0.0, champ.global_position.z), 0.9)
+	if root == null:
+		return
+	var s := {"tex": "ring", "col": Color(rec.color, 0.8), "amount": 8, "life": 0.4, "speed": 0.2,
+		"size": 0.35 * _sc, "once": true, "ring": [0.9 * _sc, 1.0 * _sc], "radial": -6.0,
+		"pos": Vector3(0, 0.3, 0)}
+	AbilityFx.particles(root, s)
+	AbilityFx.flash(root, Vector3(0, 0.9 * _sc, 0), rec.color.darkened(0.3), 0.8 * _sc, 0.2)
+
+
+## Called when the champion leaves: the channel visuals vanish at once.
+func _on_departed() -> void:
+	_departed = true
+	_end_left = -1.0
+	_fade = 0.0
+	_stop_particles()
+	_stop_sound()
+	if _built:
+		_draw()
+
+
+# ------------------------------------------------------------ teleport events
+
+## A finished recall leaving: a column of light shooting up where the
+## champion stood, a flash, a shell and a ring, and its particles bursting
+## out. `ev` is an FxDirector event (unit, x, z).
+static func depart(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	var r := _of(u)
+	if r != null:
+		r._on_departed()
+	var pos := Vector3(ev.get("x", 0.0), 0.0, ev.get("z", 0.0))
+	var is_online: bool = r != null and r.online
+	if not _seen_at(u, pos, is_online):
+		return
+	var rec := recipe_for(u) if AbilityFx._ok(u) else FxCatalog.recipe("")
+	var team_col: Color = Game.team_color(u.team) if AbilityFx._ok(u) else Color.WHITE
+	var sc := AbilityFx._scale(u)
+	var root := AbilityFx.spawn_root(pos, 1.6)
+	if root == null:
+		return
+	root.name = "RecallDepart"
+	var chest := Vector3(0, 1.0 * sc, 0)
+	AbilityFx.pillar(root, Vector3.ZERO, rec.color.lerp(team_col, 0.35).lightened(0.3), BEAM_HEIGHT + 2.0, 0.9 * sc, 0.55)
+	AbilityFx.flash(root, chest, rec.accent, 2.6 * sc, 0.35)
+	AbilityFx.nova(root, chest, rec.color, 1.6 * sc, 0.4, 1.0)
+	AbilityFx.shock_ring(root, Vector3.ZERO, team_col, 2.6 * sc, 0.5)
+	AbilityFx.burst(root, chest, rec, 1.2 * sc)
+	# Streaks of light flying up the column.
+	AbilityFx.particles(root, {"tex": "spark", "col": rec.accent, "amount": 24, "life": 0.6, "speed": 11.0,
+		"size": 0.12 * sc, "once": true, "ring": [0.2 * sc, 0.6 * sc], "dir": Vector3.UP, "spread": 4.0,
+		"pos": Vector3(0, 0.2, 0)})
+	if is_online:
+		Audio.play_at("recall_depart", pos)
+
+
+## A recall (or Relay Transit) landing: a beam slamming down from above,
+## the pad pattern flashing out on the ground, a shock ring and the
+## champion's particles. `ev` is an FxDirector event (unit, x, z).
+static func arrive(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	var r := _of(u)
+	if r != null:
+		r._on_departed()
+	var pos := Vector3(ev.get("x", 0.0), 0.0, ev.get("z", 0.0))
+	var is_online: bool = r != null and r.online
+	if not _seen_at(u, pos, is_online):
+		return
+	var rec := recipe_for(u) if AbilityFx._ok(u) else FxCatalog.recipe("")
+	var team_col: Color = Game.team_color(u.team) if AbilityFx._ok(u) else Color.WHITE
+	var sc := AbilityFx._scale(u)
+	var root := AbilityFx.spawn_root(pos, 1.8)
+	if root == null:
+		return
+	root.name = "RecallArrive"
+	var chest := Vector3(0, 1.0 * sc, 0)
+	AbilityFx.pillar(root, Vector3.ZERO, rec.accent, BEAM_HEIGHT + 2.0, 1.1 * sc, 0.6)
+	var pad := AbilityFx.ground_decal(root, Vector3.ZERO, rec, 2.2 * sc, team_col, "hex")
+	pad.set_shader_parameter("spin", 3.0)
+	var tw := root.create_tween()
+	tw.tween_method(func(v: float) -> void: pad.set_shader_parameter("fade", v), 1.0, 0.0, 0.9).set_ease(Tween.EASE_IN)
+	AbilityFx.shock_ring(root, Vector3.ZERO, team_col, 3.0 * sc, 0.55)
+	AbilityFx.shock_ring(root, Vector3.ZERO, rec.color, 1.8 * sc, 0.4)
+	AbilityFx.flash(root, chest, rec.color, 2.2 * sc, 0.3)
+	AbilityFx.burst(root, chest, rec, 1.0 * sc)
+	# Sparks falling in with the beam.
+	AbilityFx.particles(root, {"tex": "spark", "col": rec.accent, "amount": 20, "life": 0.45, "speed": 9.0,
+		"size": 0.1 * sc, "once": true, "ring": [0.3 * sc, 0.9 * sc], "dir": Vector3.DOWN, "spread": 6.0,
+		"pos": Vector3(0, 4.0, 0)})
+	if is_online:
+		Audio.play_at("recall_done", pos)
+
+
+## The RecallFx riding on `u`, or null.
+static func _of(u) -> RecallFx:
+	if u == null or not is_instance_valid(u):
+		return null
+	return u.get_node_or_null("RecallFx") as RecallFx
+
+
+## Whether the local player's team can see `pos`. Online the server already
+## left out what the team can't see, so anything that arrives is seen.
+static func _seen_at(u, pos: Vector3, is_online: bool) -> bool:
+	if is_online:
+		return true
+	var me = Game.player
+	if me == null or not is_instance_valid(me):
+		return true
+	if u != null and is_instance_valid(u) and u.team == me.team:
+		return true
+	if Game.vision == null:
+		return true
+	for s in Game.vision.sight_sources(me.team):
+		if Game.flat_dist(s.global_position, pos) <= s.sight_radius:
+			return true
+	return false

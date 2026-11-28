@@ -424,6 +424,7 @@ func _simulate(delta: float) -> void:
 		recall_left -= delta
 		if recall_left <= 0.0:
 			recall_left = -1.0
+			Game.emit_fx("recall_depart", self)
 			global_position = spawn_point
 			_last_pos = spawn_point
 			Game.emit_fx("recall_done", self)
