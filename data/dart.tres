@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
 [ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
@@ -77,6 +79,82 @@ amount_per_level = 4.0
 ad_ratio = 0.3
 damage_type = "kinetic"
 
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Barbed Spike"
+description = "Rail Spike also slows the enemy it hits by 30% for 1.5 s."
+ability_mods = {"Q": {"slow_pct": 0.3, "slow_duration": 1.5}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Reload"
+description = "Hitting an enemy champion with Rail Spike gives back half its cooldown."
+ability_mods = {"Q": {"refund_on_hit": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Twin Thrusters"
+description = "Thruster Burst holds 2 charges."
+ability_mods = {"W": {"charges": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Afterburners"
+description = "Thruster Burst also gives you 40% attack speed for 3 s."
+ability_mods = {"W": {"attack_speed_pct": 0.4, "buff_duration": 3.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Stun Slug"
+description = "Charged Slug also stuns its target for 0.75 s."
+ability_mods = {"E": {"stun_duration": 0.75}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Express Delivery"
+description = "Charged Slug's cooldown is 3 s shorter."
+ability_mods = {"E": {"cooldown": -3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Priority Mail"
+description = "Long Haul's cooldown is 25 s shorter."
+ability_mods = {"R": {"cooldown": -25.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Fragile Cargo"
+description = "Long Haul also deals 12% of each target's missing health."
+ability_mods = {"R": {"missing_hp_ratio": 0.12}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
 [resource]
 script = ExtResource("1_champ")
 display_name = "Beepis"
@@ -106,3 +184,4 @@ move_speed = 3.9
 abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
 passive = SubResource("Resource_passive")
 skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

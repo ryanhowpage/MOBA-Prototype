@@ -396,9 +396,11 @@ func _test_leveling(d: ChampionData) -> void:
 	var hud: Hud = _find(get_tree().current_scene, "Hud")
 	await _frames(2)
 	_check(hud != null and hud._talents.visible, "talent picker shows")
-	var stats_before: float = p.attack_damage + p.ability_power
+	var opt: TalentOption = tier.options[0]
+	var key: String = opt.ability_keys()[0] if not opt.ability_keys().is_empty() else ""
+	var before = p.abilities[key] if key != "" else null
 	await _key(KEY_1, true)
-	_check(p.talent_picks.get(10, -1) == 0 and p.attack_damage + p.ability_power > stats_before, "Ctrl+1 takes the left talent")
+	_check(p.talent_picks.get(10, -1) == 0 and key != "" and p.abilities[key] != before and p.talents_for(key).has(opt), "Ctrl+1 takes the left talent (%s, changes %s)" % [opt.display_name, key])
 	_check(p.skill_points == Champion.max_level() - 1, "the talent cost a skill point")
 
 	# Stat points: only once nothing else can take the point.

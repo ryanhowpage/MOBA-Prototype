@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless --path . res://tests/champion_browser_smoke.tscn
 ## Opens menu.tscn, checks the Champions button sits after Single player and
 ## Multiplayer, opens the browser and checks it lists every champion, shows
-## each one's name, class, lore, stats and model, steps through the passive
+## each one's name, class, lore, stats, model and talents, steps through the passive
 ## and Q / W / E / R with the keys and Shift + wheel, filters by class, fits
 ## inside 1280x720 and 1920x1080, and closes with Esc back to the menu.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -144,9 +144,14 @@ func _run() -> void:
 			problems.append("overview %d/%d" % [br._overview.get_child_count(), want])
 		if br._ability_title.text == "" or br._ability_body.text == "":
 			problems.append("ability text")
+		var want_talents := 0
+		for t in d.talents:
+			want_talents += 1 + t.options.size()
+		if d.talents.size() != 4 or br._talents.get_child_count() != want_talents:
+			problems.append("talents %d/%d" % [br._talents.get_child_count(), want_talents])
 		if not problems.is_empty():
 			bad.append("%s (%s)" % [d.display_name, ", ".join(problems)])
-	_check(bad.is_empty(), "each champion shows name, class, lore, stats, model and abilities%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
+	_check(bad.is_empty(), "each champion shows name, class, lore, stats, model, abilities and talents%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
 	var with_lore := all.filter(func(d) -> bool: return d.lore != "").size()
 	_check(with_lore == all.size(), "every champion has lore on file (%d of %d)" % [with_lore, all.size()])
 

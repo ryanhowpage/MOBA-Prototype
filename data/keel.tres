@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
 [ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
@@ -74,6 +76,82 @@ effect = "stats"
 stats = {"move_speed": 0.15, "armor": 4.0}
 stats_per_level = {"armor": 0.5}
 
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Afterburner Escort"
+description = "Escort Burn also gives 25% attack speed."
+ability_mods = {"Q": {"attack_speed_pct": 0.25}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Clear Skies"
+description = "Escort Burn also removes stuns, slows and silences from you and your ally."
+ability_mods = {"Q": {"cleanses": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Tandem Brace"
+description = "Brace holds 2 charges."
+ability_mods = {"W": {"charges": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Heavy Brace"
+description = "Brace absorbs 60 more damage and lasts 1 s longer."
+ability_mods = {"W": {"damage": 60.0, "duration": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Deep Anchor"
+description = "Anchor Drop covers 0.7 m more and stuns 0.25 s longer."
+ability_mods = {"E": {"radius": 0.7, "stun_duration": 0.25}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Anchor"
+description = "Anchor Drop lands 0.3 s sooner and can be cast 2 m farther away."
+ability_mods = {"E": {"delay": -0.3, "cast_range": 2.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Fleet Cleanse"
+description = "Full Escort also removes stuns, slows and silences from everyone it speeds up."
+ability_mods = {"R": {"cleanses": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Flank Speed"
+description = "Full Escort gives 20% more move speed and lasts 2 s longer."
+ability_mods = {"R": {"move_speed_pct": 0.2, "duration": 2.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
 [resource]
 script = ExtResource("1_champ")
 display_name = "Keel"
@@ -103,3 +181,4 @@ move_speed = 3.7
 abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
 passive = SubResource("Resource_passive")
 skill_priority = PackedStringArray("E", "Q", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]
