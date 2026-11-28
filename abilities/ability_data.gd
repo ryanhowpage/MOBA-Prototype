@@ -24,6 +24,11 @@ extends Resource
 ##             `knockback` metres straight away from it. A negative knockback
 ##             pulls them in toward the caster instead (stopping at melee range).
 ## blink:     teleports the caster toward the cursor, up to cast_range, at once.
+## ally_amplify: the allied champion nearest the cursor within cast_range (the
+##             caster if none, or if cast_range is 0) gets `attack_speed_pct`
+##             and `move_speed_pct` for `duration` seconds, and each of its
+##             attacks and ability hits deals bonus damage (damage + the
+##             caster's ratios, worked out when cast). Used by item actives.
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
 ## repulse) also applies `stun_duration` and `slow_pct` / `slow_duration` to
@@ -37,7 +42,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.

@@ -2,7 +2,8 @@ class_name Inventory
 extends RefCounted
 ## One champion's items: six item slots and one ward slot. Sums item stats for
 ## Champion.recalculate_stats() and runs item passives (the utility quest,
-## wounds, the low-health shield, ward charges). The buying and selling rules live in Shop;
+## wounds, the low-health shield, ward charges) and tracks item active
+## cooldowns. The buying and selling rules live in Shop;
 ## this class only holds the items and their per-match state.
 ##
 ## Every change ends in notify_changed(), which rebuilds the champion's stats
@@ -23,6 +24,9 @@ var quest_gold := 0.0
 var ward_charges := 0
 ## Seconds until the next ward charge comes back.
 var ward_recharge_left := 0.0
+## Item id -> seconds until its active is ready again. Kept by id, so selling
+## and rebuying an item does not reset its cooldown.
+var active_cooldowns := {}
 
 var _quest_hit_cooldown := 0.0
 var _last_stand_cooldown := 0.0
@@ -104,6 +108,31 @@ func find_slot_with(id: String, exclude: Array) -> int:
 ## The ward-slot item if it places wards (effect "ward"), otherwise null.
 func ward_item() -> ItemData:
 	return ward if ward != null and ward.effect == "ward" else null
+
+
+## Held items with an active, in slot order: index 0 fires with Z, 1 with X.
+## Never longer than ShopRules.max_active_items.
+func active_items() -> Array:
+	var out := []
+	for it in slots:
+		if it != null and it.active != null:
+			out.append(it)
+	return out.slice(0, Shop.rules().max_active_items)
+
+
+## The item whose active fires with button `index` (0 = Z, 1 = X), or null.
+func active_item(index: int) -> ItemData:
+	var list := active_items()
+	return list[index] if index >= 0 and index < list.size() else null
+
+
+## Seconds until `it`'s active is ready (0 = ready).
+func active_cooldown(it: ItemData) -> float:
+	return float(active_cooldowns.get(it.id, 0.0)) if it != null else 0.0
+
+
+func start_active_cooldown(it: ItemData) -> void:
+	active_cooldowns[it.id] = it.active.cooldown
 
 
 func find_effect(effect: String) -> ItemData:
@@ -202,6 +231,8 @@ func undo_last() -> bool:
 func tick(delta: float) -> void:
 	_quest_hit_cooldown = maxf(0.0, _quest_hit_cooldown - delta)
 	_last_stand_cooldown = maxf(0.0, _last_stand_cooldown - delta)
+	for id in active_cooldowns.keys():
+		active_cooldowns[id] = maxf(0.0, active_cooldowns[id] - delta)
 	_tick_ward_charges(delta)
 	_out_of_combat += delta
 	_update_roaming()
