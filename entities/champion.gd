@@ -102,6 +102,10 @@ var _nose_mat: StandardMaterial3D
 ## The champion's own model (entities/models/<name>.gd), or null when it has
 ## none yet and uses the plain capsule.
 var model: ChampionModel = null
+var _model_last_pos := Vector3.ZERO
+var _model_was_winding := false
+var _model_was_dashing := false
+var _model_primed := false
 
 
 func apply_data(d: ChampionData, t: int) -> void:
@@ -232,8 +236,32 @@ func _process(delta: float) -> void:
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
 	if model != null:
-		var moving := 0.0 if dashing or knocked else Vector2(velocity.x, velocity.z).length()
-		model.update_state(delta, moving, current_move_speed(), is_winding_up(), is_stunned())
+		_update_model(delta)
+
+
+## Feeds the model what it needs to animate. Speed comes from how far the
+## champion moved on screen, so it also works for online puppets that never
+## run the simulation; for those, the end of a wind-up stands in for the
+## attack release and the start of a dash for a cast.
+func _update_model(delta: float) -> void:
+	var pos := global_position
+	var moving := Vector2(pos.x - _model_last_pos.x, pos.z - _model_last_pos.z).length() / maxf(delta, 0.0001)
+	_model_last_pos = pos
+	# Ignore the first frame and teleports (spawn, respawn, recall).
+	if not _model_primed or moving > 30.0:
+		moving = 0.0
+	_model_primed = true
+	if dashing or knocked or not alive:
+		moving = 0.0
+	var winding := is_winding_up()
+	if puppet:
+		if _model_was_winding and not winding:
+			model.on_attack()
+		if dashing and not _model_was_dashing:
+			model.on_cast("dash")
+	_model_was_winding = winding
+	_model_was_dashing = dashing
+	model.update_state(delta, moving, current_move_speed(), winding, is_stunned())
 
 
 ## Crowd control shown next to the name, so you can read why someone stopped.
