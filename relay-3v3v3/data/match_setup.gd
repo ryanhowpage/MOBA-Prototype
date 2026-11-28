@@ -23,6 +23,20 @@ enum Mode { CLASSIC, THREE_TEAMS }
 ## Champions per team in 3v3v3.
 const THREE_TEAM_SIZE := 3
 
+## The maps' names, as players see them: the single lane (1v1 to 4v4), the
+## three-lane 5v5 map, and the 3v3v3 triangle.
+const MAP_SPIRE := "The Spire"
+const MAP_PRIME := "Relay Prime"
+const MAP_DELTA := "The Delta"
+
+
+## The name of the map a match plays: The Delta (3v3v3), Relay Prime (5v5)
+## or The Spire (smaller sizes, one lane).
+static func map_name(three: bool, size: int) -> String:
+	if three:
+		return MAP_DELTA
+	return MAP_PRIME if size >= 5 else MAP_SPIRE
+
 ## Champions per team. Uses the first `team_size` entries of each roster.
 @export_range(1, 5) var team_size := 2
 ## ChampionData resources for the blue team. The first one is the player.
@@ -108,3 +122,65 @@ static func _find(list: Array, d) -> int:
 		if list[i] == d or (list[i] != null and d != null and list[i].resource_path != "" and list[i].resource_path == d.resource_path):
 			return i
 	return -1
+
+
+## Every team's champions for one match, indexed by team (an empty list for a
+## team not in `teams`). Each champion plays at most once in the whole match:
+## no mirror picks, across two or three teams. Who keeps a contested champion:
+## the player's `pick` (first on blue), then bot picks (`overrides[team][slot]`,
+## earlier teams first), then the rosters. An "Auto" slot whose roster champion
+## already plays elsewhere takes the next free champion from the rosters, then
+## from `pool` (every champion), so balance stays in the data files.
+func match_lineups(teams: Array, pick: ChampionData, size: int, overrides: Array = [], pool: Array = []) -> Array:
+	var out := [[], [], []]
+	var fixed := [[], [], []]
+	for t in teams:
+		var o: Array = overrides[t] if t < overrides.size() and overrides[t] is Array else []
+		out[t] = lineup_for(t, pick if t == Game.TEAM_BLUE else null, size, o)
+		for i in out[t].size():
+			fixed[t].append((t == Game.TEAM_BLUE and i == 0 and pick != null) or (i < o.size() and o[i] != null and _same(o[i], out[t][i])))
+	var used := {}
+	# The player, then bot picks, claim their champions first.
+	if pick != null and teams.has(Game.TEAM_BLUE):
+		used[_key(pick)] = true
+	for t in teams:
+		for i in out[t].size():
+			if fixed[t][i] and not (t == Game.TEAM_BLUE and i == 0 and pick != null):
+				if used.has(_key(out[t][i])):
+					fixed[t][i] = false
+				else:
+					used[_key(out[t][i])] = true
+	# Auto slots keep their roster champion when it is still free.
+	var open := []
+	for t in teams:
+		for i in out[t].size():
+			if fixed[t][i]:
+				continue
+			if used.has(_key(out[t][i])):
+				open.append([t, i])
+			else:
+				used[_key(out[t][i])] = true
+	# The rest take the next free champion: own roster, other rosters, then everyone.
+	for slot in open:
+		var t: int = slot[0]
+		var spare: Array = _list(t).duplicate()
+		for other in Game.TEAMS:
+			if other != t:
+				spare.append_array(_list(other))
+		spare.append_array(pool)
+		for d in spare:
+			if d != null and not used.has(_key(d)):
+				out[t][slot[1]] = d
+				used[_key(d)] = true
+				break
+	return out
+
+
+static func _key(d) -> String:
+	if d == null:
+		return ""
+	return d.resource_path if d.resource_path != "" else str(d.get_instance_id())
+
+
+static func _same(a, b) -> bool:
+	return a != null and b != null and _key(a) == _key(b)

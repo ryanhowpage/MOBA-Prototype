@@ -47,6 +47,8 @@ var _champions: Array = []
 var _cards: Array = []
 var _size_buttons: Array = []
 var _three_button: Button
+## "Map: Relay Prime" etc. after the team size buttons.
+var _map_label: Label
 var _selected := 0
 var _team_size := 2
 var _lineup: RichTextLabel
@@ -220,12 +222,16 @@ func _build() -> void:
 		_size_buttons.append(b)
 	# The 3v3v3 project: three teams of three on the triangle map.
 	_three_button = Button.new()
-	_three_button.text = "3v3v3"
+	_three_button.text = "%s (3v3v3)" % MatchSetup.MAP_DELTA
+	_three_button.tooltip_text = "Three teams of three on a triangle map"
 	_three_button.toggle_mode = true
 	_three_button.custom_minimum_size = Vector2(80, 34)
 	_three_button.focus_mode = Control.FOCUS_NONE
 	_three_button.pressed.connect(_set_three_teams)
 	size_row.add_child(_three_button)
+	_map_label = _label("", 16)
+	_map_label.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	size_row.add_child(_map_label)
 
 	_bots_box = VBoxContainer.new()
 	_bots_box.visible = not online
@@ -546,11 +552,12 @@ func _build_bots() -> void:
 
 func _on_bot_champion(index: int, team: int, slot: int) -> void:
 	var d = _champions[index - 1] if index > 0 else null
-	# The same champion only once per team: another slot that had it goes back to Auto.
+	# Each champion once per match: another bot slot (any team) that had it goes back to Auto.
 	if d != null:
-		for i in bot_champions[team].size():
-			if i != slot and bot_champions[team][i] == d:
-				bot_champions[team][i] = null
+		for t in bot_champions.size():
+			for i in bot_champions[t].size():
+				if (t != team or i != slot) and bot_champions[t][i] == d:
+					bot_champions[t][i] = null
 	bot_champions[team][slot] = d
 	_refresh()
 
@@ -584,11 +591,6 @@ func _lane_choices(team: int) -> Dictionary:
 	return out
 
 
-## Bot champion picks as an override list for MatchSetup.lineup_for().
-func _overrides(team: int) -> Array:
-	return bot_champions[team] if team < bot_champions.size() else []
-
-
 func _confirm() -> void:
 	if _champions.is_empty():
 		return
@@ -610,6 +612,8 @@ func _refresh() -> void:
 		_size_buttons[i].button_pressed = i + 1 == _team_size and not _three()
 	if _three_button != null:
 		_three_button.button_pressed = _three()
+	if _map_label != null:
+		_map_label.text = "Map: " + MatchSetup.map_name(_three(), _team_size)
 	if setup == null or _champions.is_empty():
 		return
 	var pick: ChampionData = _champions[_selected]
@@ -632,17 +636,20 @@ func _refresh() -> void:
 		_lineup.text = "[center]%dv%d match in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), humans[0], humans[1]]
 		return
-	# You can't also be a bot on your own team: a blue bot pick of your champion goes back to Auto.
-	for i in bot_champions[Game.TEAM_BLUE].size():
-		var d = bot_champions[Game.TEAM_BLUE][i]
-		if d != null and (d == pick or d.resource_path == pick.resource_path):
-			bot_champions[Game.TEAM_BLUE][i] = null
-	var blue := setup.lineup_for(Game.TEAM_BLUE, pick, _team_size, _overrides(Game.TEAM_BLUE))
-	var red := setup.lineup_for(Game.TEAM_RED, null, _team_size, _overrides(Game.TEAM_RED))
+	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
+	for t in bot_champions.size():
+		for i in bot_champions[t].size():
+			var d = bot_champions[t][i]
+			if d != null and (d == pick or d.resource_path == pick.resource_path):
+				bot_champions[t][i] = null
+	# Each champion once per match: the same resolution main.gd spawns.
+	var lineups := setup.match_lineups(_teams(), pick, _team_size, bot_champions, _champions)
+	var blue: Array = lineups[Game.TEAM_BLUE]
+	var red: Array = lineups[Game.TEAM_RED]
 	_sync_bot_controls(Game.TEAM_BLUE, blue)
 	_sync_bot_controls(Game.TEAM_RED, red)
 	if _three():
-		_lineup_three(blue, red)
+		_lineup_three(blue, red, lineups[Game.TEAM_GREEN])
 		return
 	var names := PackedStringArray()
 	for i in blue.size():
@@ -662,8 +669,7 @@ func _refresh() -> void:
 
 
 ## 3v3v3 lineup line: all three teams.
-func _lineup_three(blue: Array, red: Array) -> void:
-	var green := setup.lineup_for(Game.TEAM_GREEN, null, _team_size, _overrides(Game.TEAM_GREEN))
+func _lineup_three(blue: Array, red: Array, green: Array) -> void:
 	_sync_bot_controls(Game.TEAM_GREEN, green)
 	var parts := PackedStringArray()
 	for pair in [[Game.TEAM_BLUE, blue], [Game.TEAM_RED, red], [Game.TEAM_GREEN, green]]:

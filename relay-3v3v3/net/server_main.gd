@@ -43,8 +43,10 @@ func _start_server_match(per_team: int, picks: Array = [], spells: Array = []) -
 	add_child(vision)
 	Game.vision = vision
 
+	# Without draft picks, the rosters fill in with each champion once per match.
+	var fallback := SETUP.match_lineups([Game.TEAM_BLUE, Game.TEAM_RED], null, per_team, [], ChampionSelect.find_champions())
 	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		var list: Array = picks[team] if team < picks.size() else SETUP.roster_for(team, null, per_team)
+		var list: Array = picks[team] if team < picks.size() else fallback[team]
 		for i in list.size():
 			var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
 			var c := _spawn_champion(list[i], team, Vector3(0, 0, z))

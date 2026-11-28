@@ -70,9 +70,12 @@ func _start_match() -> void:
 	Game.vision = vision
 	add_child(FogOverlay.new())
 
+	# Each champion plays once per match, across every team.
+	var lineups := SETUP.match_lineups(Game.teams(), Game.picked_champion, _team_size(),
+		Game.picked_bot_champions, ChampionSelect.find_champions())
 	var rosters := []
 	for t in Game.teams():
-		rosters.append(_spawn_team(t))
+		rosters.append(_spawn_team(t, lineups[t]))
 	var blue: Array = rosters[Game.TEAM_BLUE]
 	var red: Array = rosters[Game.TEAM_RED]
 
@@ -236,11 +239,10 @@ func _bot_lane(team: int, slot: int):
 	return Game.lanes[clampi(route, 0, Game.lanes.size() - 1)]
 
 
-## Spawns every champion on `team`'s roster, spread across the fountain.
-func _spawn_team(team: int) -> Array:
+## Spawns `list` (team's champions, from MatchSetup.match_lineups) spread
+## across `team`'s fountain.
+func _spawn_team(team: int, list: Array) -> Array:
 	var out := []
-	var overrides: Array = Game.picked_bot_champions[team] if team < Game.picked_bot_champions.size() else []
-	var list := SETUP.lineup_for(team, Game.picked_champion, _team_size(), overrides)
 	for i in list.size():
 		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
 		out.append(_spawn_champion(list[i], team, Vector3(0, 0, z)))
