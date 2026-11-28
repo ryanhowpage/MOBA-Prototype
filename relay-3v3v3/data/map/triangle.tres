@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_layout")
 display_name = "Triangle"
-map_half = 66.0
+map_half = 70.0
 floor_size = 220.0
 fountain = Vector2(-53.7, 31)
 core = Vector2(-46.8, 27)
@@ -37,5 +37,5 @@ rocks = PackedVector3Array()
 bot_lanes = PackedInt32Array(0, 1, 2)
 drone_pocket = Vector2(0, 18)
 corner_reach = 86.0
-corner_cut = 66.0
+corner_cut = 70.0
 alternate_cells = true

@@ -40,7 +40,10 @@ func _teams() -> Array:
 
 func _height() -> float:
 	var t := _teams()
-	return HEADER_H + 2 * TEAM_H + (t[0].size() + t[1].size()) * ROW_H + 12.0
+	var rows := 0
+	for team in Game.teams():
+		rows += t[team].size()
+	return HEADER_H + Game.team_count * TEAM_H + rows * ROW_H + 12.0
 
 
 func _draw() -> void:
@@ -53,13 +56,13 @@ func _draw() -> void:
 		draw_string(font, Vector2(COLS[i], 21), headers[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	var y := HEADER_H
 	var teams := _teams()
-	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		var col := COL_BLUE if t == Game.TEAM_BLUE else COL_RED
+	for t in Game.teams():
+		var col := Game.team_color(t)
 		var kills := 0
 		for c in teams[t]:
 			kills += c.kills
 		draw_rect(Rect2(6, y + 2, size.x - 12, TEAM_H - 4), Color(col, 0.22))
-		var title := ("Blue team" if t == Game.TEAM_BLUE else "Red team") + "   %d kills   %d towers left" % [kills, _towers_left(t)]
+		var title := Game.team_name(t) + " team" + "   %d kills   %d towers left" % [kills, _towers_left(t)]
 		draw_string(font, Vector2(16, y + 21), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col.lightened(0.3))
 		y += TEAM_H
 		for c in teams[t]:

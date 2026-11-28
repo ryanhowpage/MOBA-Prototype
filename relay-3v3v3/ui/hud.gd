@@ -47,8 +47,9 @@ const FEED_HEIGHT := 170.0
 func _ready() -> void:
 	_top = TopBar.new()
 	add_child(_top)
-	var half_w := TopBar.BAR_SIZE.x / 2.0
-	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -half_w, 0, half_w, TopBar.BAR_SIZE.y)
+	var bar := TopBar.bar_size()
+	var half_w := bar.x / 2.0
+	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -half_w, 0, half_w, bar.y)
 
 	_panel = ChampionPanel.new()
 	_panel.champ = champ
@@ -248,17 +249,17 @@ func _connect_team_systems() -> void:
 	var ts = Game.team_systems
 	if ts == null:
 		return
-	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
-	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % ["Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
-	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
+	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
+	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
+	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
 	ts.gate_ready.connect(func(): notice("The Relay gate is ready: G at the gate to start the fight", ThreeLaneMap.PIT_GLOW))
-	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): either team can follow" % [who.unit_name, "Blue" if t == Game.TEAM_BLUE else "Red"], Game.team_color(t)))
+	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): %s can follow" % [who.unit_name, Game.team_name(t), "either team" if Game.team_count == 2 else "any team"], Game.team_color(t)))
 	ts.gate_fight_ended.connect(func(w):
 		if w < 0:
 			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
 		else:
-			notice("%s won the Relay gate fight: relics for everyone who went in" % ("Blue" if w == Game.TEAM_BLUE else "Red"), Game.team_color(w)))
-	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, "Blue" if t == Game.TEAM_BLUE else "Red"], b.color))
+			notice("%s won the Relay gate fight: relics for everyone who went in" % Game.team_name(w), Game.team_color(w)))
+	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
 	ts.buff_ended.connect(func(t, b):
 		if champ != null and is_instance_valid(champ) and t == champ.team:
 			notice("%s has ended" % b.display_name, Color(b.color, 0.7)))
@@ -366,5 +367,9 @@ func _on_match_ended(winner_team: int) -> void:
 	_anchor(_banner, 0.5, 0.5, 0.5, 0.5, -400, -340, 400, -110)
 	var won: bool = champ != null and winner_team == champ.team
 	var hint := "Back to the lobby for the next draft in a few seconds   Esc: leave" if online else "R: play again   F1: other champion   Esc: main menu"
-	_banner.text = ("Victory" if won else "Defeat") + "\n" + hint
+	var title := "Victory" if won else "Defeat"
+	# 3v3v3: say who won, since losing doesn't tell you which team did.
+	if Game.team_count > 2:
+		title += ": %s team wins" % Game.team_name(winner_team) if Game.is_team(winner_team) else ": no winner"
+	_banner.text = title + "\n" + hint
 	_banner.modulate = Color(0.6, 0.85, 1.0) if won else Color(1.0, 0.55, 0.5)

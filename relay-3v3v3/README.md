@@ -10,10 +10,15 @@
 >
 > 1. Three teams in the core: done (`tests/three_teams_core_smoke.tscn`)
 > 2. Triangle map: done (`map/triangle_map.gd`, `data/map/triangle.tres`, `tests/triangle_map_smoke.tscn`)
-> 3. Spawning and waves: done (set `mode` in `data/match_setup.tres` to Three Teams to play it; `tests/three_team_waves_smoke.tscn`, `tests/screenshot_3v3v3.tscn`)
+> 3. Spawning and waves: done (`tests/three_team_waves_smoke.tscn`, `tests/screenshot_3v3v3.tscn`)
 > 4. Objectives: done (`tests/three_team_objectives_smoke.tscn`)
 > 5. Bots: done (`tests/three_team_bots_soak.tscn`: a bots-only match reaches a winner)
-> 6. UI
+> 6. UI: done (`tests/three_team_ui_smoke.tscn`)
+>
+> **To play 3v3v3:** open this folder's `project.godot`, start single player,
+> and click **3v3v3** next to the team sizes on champion select (or set `mode`
+> to Three Teams in `data/match_setup.tres` to start there). The other sizes
+> still play the two-team game.
 
 
 One lane, played offline with and against bots. Phase 1 asked whether laning

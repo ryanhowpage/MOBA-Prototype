@@ -80,10 +80,7 @@ func roster_for(team: int, pick: ChampionData = null, size := 0) -> Array:
 
 ## Most champions per team the rosters can fill.
 func max_team_size() -> int:
-	var n := mini(blue_team.size(), red_team.size())
-	if mode == Mode.THREE_TEAMS:
-		n = mini(n, green_team.size())
-	return maxi(1, n)
+	return maxi(1, mini(blue_team.size(), red_team.size()))
 
 
 ## Like roster_for(), but `overrides[slot]` (a ChampionData or null) replaces

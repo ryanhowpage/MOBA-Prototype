@@ -25,7 +25,7 @@ extends MapLayout
 @export var corner_reach := 86.0
 ## ... with each corner cut off this far from the centre, behind the fountain.
 ## Also the walkable bounds (Game.map_half).
-@export var corner_cut := 66.0
+@export var corner_cut := 70.0
 
 
 ## Turn angle (radians) for `team`: blue 0, red a third of a turn, green two thirds.

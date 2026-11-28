@@ -470,8 +470,13 @@ func _on_unit_died(u, killer) -> void:
 		_stop_channel(u)
 	elif u.is_structure:
 		play_ui("structure_destroyed")
+		# Our tower falling, or ours taking one; a fight between the other two
+		# teams (3v3v3) gets the plain sound only.
 		if Game.player != null:
-			_announce_for_team(1 - u.team, "tower_destroyed", "tower_lost")
+			if u.team == Game.player.team:
+				play_announcer("tower_lost")
+			elif Game.destroyer_team(u, killer) == Game.player.team or Game.team_count == 2:
+				play_announcer("tower_destroyed")
 	elif u.is_ward:
 		if _heard(u) or mine:
 			play_at("ward_destroyed", pos)

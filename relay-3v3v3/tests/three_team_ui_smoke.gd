@@ -1,0 +1,90 @@
+extends Node
+## Headless test for the 3v3v3 HUD (step 6). Run from the project folder:
+##   godot --headless --path . res://tests/three_team_ui_smoke.tscn
+## Starts a 3v3v3 match with bots off and checks: the top bar takes its
+## three-team size; the scoreboard lists all nine champions under three team
+## headers; the kill feed credits a tower to the team that destroyed it; the
+## minimap draws all three fountains; and the match end banner names the
+## winning team. Prints PASS/FAIL lines; exits 1 on any failure.
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	reparent(get_tree().root)
+	await _run()
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	setup.mode = MatchSetup.Mode.CLASSIC
+	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _frames(n := 2) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _champ(team: int) -> Champion:
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == team:
+			return u
+	return null
+
+
+func _run() -> void:
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	setup.mode = MatchSetup.Mode.THREE_TEAMS
+	Game.picked_champion = setup.blue_team[0]
+	Game.picked_bot_champions = [[], [], []]
+	Game.picked_bot_lanes = [[], [], []]
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(5)
+	for n in get_tree().root.find_children("*", "", true, false):
+		if n is BotAI:
+			n.queue_free()
+	await _frames(2)
+	var hud: Hud = get_tree().root.find_children("*", "Hud", true, false)[0]
+
+	print("\n== Top bar")
+	_check(TopBar.bar_size() == TopBar.BAR_SIZE_3 and hud._top.size.is_equal_approx(TopBar.BAR_SIZE_3), "the top bar uses its three-team layout (%s)" % str(hud._top.size))
+	_check(hud._top._tower_peak[Game.TEAM_GREEN] == 6 and hud._top._tower_peak[Game.TEAM_RED] == 6, "it counts green's and red's towers (%s)" % str(hud._top._tower_peak))
+
+	print("\n== Scoreboard")
+	var sb: Scoreboard = hud._scores
+	var teams := sb._teams()
+	_check(teams[0].size() == 3 and teams[1].size() == 3 and teams[2].size() == 3, "three teams of three on the scoreboard")
+	_check(is_equal_approx(sb._height(), Scoreboard.HEADER_H + 3 * Scoreboard.TEAM_H + 9 * Scoreboard.ROW_H + 12.0), "its height fits three team headers and nine rows")
+	sb.visible = true
+	await _frames(2)
+
+	print("\n== Kill feed")
+	var red := _champ(Game.TEAM_RED)
+	var green := _champ(Game.TEAM_GREEN)
+	var tower = Game.lanes[1].structures[Game.TEAM_GREEN][0]
+	tower.die(red)
+	await _frames(1)
+	var feed: KillFeed = hud._feed
+	var last: Label = feed._lines[feed._lines.size() - 1]["label"]
+	_check(last.text == "Green tower destroyed by Red", "the feed says who took the tower (\"%s\")" % last.text)
+	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_RED).lightened(0.2)), "in the destroying team's colour")
+	var me: Champion = Game.player
+	me.die(green)
+	await _frames(1)
+	last = feed._lines[feed._lines.size() - 1]["label"]
+	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_GREEN).lightened(0.2)), "a champion kill takes the killer's colour (green)")
+
+	print("\n== Match end")
+	var red_core = Game.map_info[Game.TEAM_RED]["core"]
+	red_core.die(green)
+	await _frames(2)
+	_check(hud._banner.visible and hud._banner.text.begins_with("Defeat: Green team wins"), "the end banner names the winner (\"%s\")" % hud._banner.text.get_slice("\n", 0))

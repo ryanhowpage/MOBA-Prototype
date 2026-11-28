@@ -1,8 +1,9 @@
 extends Node
 ## Takes screenshots of the 3v3v3 triangle map for review (needs a display, not --headless):
 ##   godot --path . res://tests/screenshot_3v3v3.tscn -- /tmp/shots
-## Saves base.png (start), lane.png (a lane fight) and overview.png (camera
-## pulled far back over the whole triangle) into the folder given.
+## Saves select.png (champion select in 3v3v3), base.png (start), lane.png (a
+## lane fight), scoreboard.png (Tab) and overview.png (camera pulled far back
+## over the whole triangle) into the folder given.
 
 var _dir := "user://"
 
@@ -17,9 +18,16 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
-	setup.mode = MatchSetup.Mode.THREE_TEAMS
-	Game.picked_champion = setup.blue_team[0]
+	# Start in the two-team game and pick 3v3v3 with the select screen's button.
+	setup.mode = MatchSetup.Mode.CLASSIC
+	Game.picked_champion = null
 	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(30)
+	var select: ChampionSelect = get_tree().root.find_children("*", "ChampionSelect", true, false)[0]
+	select._set_three_teams()
+	await _frames(5)
+	await _shot("select.png")
+	select._confirm()
 	await _frames(20)
 	await _shot("base.png")
 	Engine.time_scale = 6.0
@@ -30,6 +38,10 @@ func _start() -> void:
 	Game.player._last_pos = Game.player.global_position
 	await _frames(20)
 	await _shot("lane.png")
+	Input.action_press("scoreboard")
+	await _frames(5)
+	await _shot("scoreboard.png")
+	Input.action_release("scoreboard")
 	var cam: CameraRig = Game.camera
 	cam.follow = null
 	cam.locked = false
