@@ -1,7 +1,7 @@
 extends Node
 ## Smoke test for the online game client (net/client.tscn). Start a server
 ## first, then run one or more of these (each is a separate player):
-##   godot --headless --path . res://net/server.tscn -- --port=7777 &
+##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
 ##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
 ## Options: --address=<server>  --port=N  --champion=res://data/x.tres  --stay=SECONDS
 ## It joins like the main menu does, opens the real client scene and plays a
@@ -40,7 +40,10 @@ func _start() -> void:
 		_check(false, "finished in time")
 		_finish())
 	_net = DedicatedServer.instance(get_tree())
-	_net.lobby_received.connect(func(_info): _net.send_pick(_champion))
+	var pilot := DraftAutopilot.new()
+	pilot.net = _net
+	pilot.champion = _champion
+	add_child(pilot)
 	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
 	_net.effects_received.connect(func(fx): _effects_seen += fx.size())
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
@@ -64,11 +67,11 @@ func _finish() -> void:
 
 func _run() -> void:
 	var t := 0.0
-	while _net.my_champ_id == 0 and t < 6.0:
+	while _net.my_champ_id == 0 and t < 60.0:
 		await _wait(0.1)
 		t += 0.1
 	_check(not _net.lobby.is_empty(), "the server sent its lobby (team size %s)" % _net.lobby.get("team_size"))
-	_check(_net.my_champ_id != 0, "the server gave us a slot after our pick")
+	_check(_net.my_champ_id != 0, "the server gave us a champion after the draft")
 	if _net.my_champ_id == 0:
 		_finish()
 		return

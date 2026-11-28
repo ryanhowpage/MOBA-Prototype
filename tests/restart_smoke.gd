@@ -1,11 +1,12 @@
 extends Node
-## Smoke test for the end of an online match and the server's next match.
-## Start the test server (its match ends after 12 s), then run this:
-##   godot --headless --path . res://tests/quick_end_server.tscn -- --port=7802 --end-after=12 &
+## Smoke test for the end of an online match, the return to the lobby and the
+## next draft. Start the test server (its match ends 12 s after the draft),
+## then run this:
+##   godot --headless --path . res://tests/quick_end_server.tscn -- --port=7802 --end-after=12 --quick-draft &
 ##   godot --headless --path . res://tests/restart_smoke.tscn -- --port=7802
-## It joins, opens the online match as the current scene (like the menu
-## does), and checks: the match-over banner shows, the server's next match
-## welcomes us again, the scene reloads with our champion, and the kill feed
+## It joins, drafts through the lobby screen into the online match, and
+## checks: the match-over banner shows, the client goes back to the lobby,
+## the next draft opens a new match with our champion, and the kill feed
 ## code path (Game.unit_died on puppets) pays no rewards on the client.
 
 var _failures := 0
@@ -20,7 +21,7 @@ func _begin() -> void:
 	var tree := get_tree()
 	get_parent().remove_child(self)
 	tree.root.add_child(self)
-	tree.create_timer(90.0).timeout.connect(func() -> void:
+	tree.create_timer(150.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
 	var port := 7802
@@ -28,10 +29,14 @@ func _begin() -> void:
 		if a.begins_with("--port="):
 			port = a.get_slice("=", 1).to_int()
 	_net = DedicatedServer.instance(tree)
-	_net.lobby_received.connect(func(_i): _net.send_pick("res://data/gravel.tres"))
-	_net.welcomed.connect(func(_c, _t):
-		if not tree.current_scene is ClientWorld:
-			tree.change_scene_to_file("res://net/client.tscn"), CONNECT_ONE_SHOT)
+	var pilot := DraftAutopilot.new()
+	pilot.net = _net
+	pilot.champion = "res://data/gravel.tres"
+	add_child(pilot)
+	# Open the lobby screen like the menu does; it opens the match itself.
+	_net.lobby_received.connect(func(_i):
+		if not tree.current_scene is LobbyScreen and not tree.current_scene is ClientWorld:
+			tree.change_scene_to_file("res://net/lobby.tscn"), CONNECT_ONE_SHOT)
 	_check(_net.start_client("127.0.0.1", port) == OK, "client starts")
 	_run()
 
@@ -62,7 +67,7 @@ func _finish() -> void:
 func _run() -> void:
 	var tree := get_tree()
 	var ok: bool = await _until(func() -> bool:
-		return tree.current_scene is ClientWorld and tree.current_scene.player != null, 10.0)
+		return tree.current_scene is ClientWorld and tree.current_scene.player != null, 60.0)
 	_check(ok, "the online match opens with our champion")
 	if not ok:
 		_finish()
@@ -88,13 +93,15 @@ func _run() -> void:
 	_check(over, "the server's match-over reaches the client")
 	if over:
 		var hud: Hud = tree.current_scene._hud
-		_check(hud._banner.visible and "Next match" in hud._banner.text, "the banner says the next match is coming: " + hud._banner.text.replace("\n", " / "))
+		_check(hud._banner.visible and "lobby" in hud._banner.text, "the banner says the lobby is next: " + hud._banner.text.replace("\n", " / "))
+	var lobby: bool = await _until(func() -> bool: return tree.current_scene is LobbyScreen, 20.0)
+	_check(lobby, "after the results the client goes back to the lobby")
 	var next: bool = await _until(func() -> bool:
 		var s = tree.current_scene
-		return s is ClientWorld and s.get_instance_id() != first_world_id and s.player != null, 20.0)
-	_check(next, "the next match reloads the scene with our champion")
+		return s is ClientWorld and s.get_instance_id() != first_world_id and s.player != null, 60.0)
+	_check(next, "the next draft opens a new match with our champion")
 	if next:
 		_check(not Game.game_over, "the new match is running")
-		_check(tree.current_scene.player.data.resource_path == "res://data/gravel.tres", "we keep our pick in the next match")
+		_check(tree.current_scene.player.data.resource_path == "res://data/gravel.tres", "we drafted our champion again")
 		_check(_net.my_champ_id != first_id, "the server gave us a fresh champion (id %d -> %d)" % [first_id, _net.my_champ_id])
 	_finish()

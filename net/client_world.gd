@@ -18,6 +18,7 @@ extends "res://core/main.gd"
 ## us again and this scene reloads.
 
 const MENU_SCENE := "res://menu.tscn"
+const LOBBY_SCENE := "res://net/lobby.tscn"
 ## Puppets further than this from where the server says they are jump there
 ## (recall, blink, respawn) instead of sliding.
 const SNAP_DISTANCE := 6.0
@@ -75,6 +76,7 @@ func _boot() -> void:
 	net.match_over.connect(_on_match_over)
 	net.welcomed.connect(_on_welcomed)
 	net.disconnected.connect(_on_disconnected)
+	net.lobby_received.connect(_on_lobby)
 
 	# Catch up on what arrived before this scene started. Our own champion
 	# first, so Game.player is set before anything checks it.
@@ -85,6 +87,7 @@ func _boot() -> void:
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
 	_started = true
+	net.send_loaded()
 
 
 ## No waves and no bots here: the server runs the match.
@@ -483,6 +486,12 @@ func _on_match_over(winner_team: int) -> void:
 ## The server started the next match and gave us a champion again.
 func _on_welcomed(_champ_id: int, _team: int) -> void:
 	get_tree().reload_current_scene()
+
+
+## After the results, the server goes back to the lobby for the next draft.
+func _on_lobby(info: Dictionary) -> void:
+	if info.get("phase", "") == DedicatedServer.PHASE_LOBBY:
+		get_tree().change_scene_to_file.call_deferred(LOBBY_SCENE)
 
 
 func _on_disconnected() -> void:

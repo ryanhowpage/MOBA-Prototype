@@ -1,0 +1,42 @@
+class_name DraftRules
+extends Resource
+## Numbers for the online lobby and champion draft (net/draft.gd). Edit
+## data/draft_rules.tres to change timers or ban counts; nothing here needs a
+## code change.
+##
+## The draft runs in this order: every team bans at the same time (hidden
+## until all bans are in), then teams pick in snake order (for two teams:
+## 1, 2 2, 1 1, 2 2 ...; for three: A B C C B A A B C), then a short final look.
+## Every champion can be in a match only once, across all teams.
+
+@export_group("Lobby")
+## Seconds between everyone being ready and the draft starting.
+@export var lobby_countdown := 5.0
+## Most seconds the server waits for clients to load the match.
+@export var load_timeout := 15.0
+## Seconds the results stay up before everyone goes back to the lobby.
+@export var results_time := 10.0
+
+@export_group("Bans")
+## Bans per team, indexed by champions per team (index 0 unused). The
+## default gives 1 ban in 1v1 to 3v3 (and 3v3v3), 2 bans in 4v4 and 5v5.
+@export var bans_by_team_size := PackedInt32Array([0, 1, 1, 1, 2, 2])
+## Seconds for the (simultaneous) ban step.
+@export var ban_time := 25.0
+
+@export_group("Picks")
+## Seconds for each pick turn. A team picking two in a row shares one timer,
+## and each of its seats locks on its own.
+@export var pick_time := 30.0
+## Seconds everyone sees the finished draft before the match loads.
+@export var final_time := 10.0
+## Bots wait this long before locking, so their picks can be followed on
+## screen. 0 picks instantly.
+@export var bot_pick_delay := 1.0
+
+
+## Bans each team gets with `team_size` champions per team.
+func bans_for(team_size: int) -> int:
+	if bans_by_team_size.is_empty():
+		return 0
+	return maxi(0, bans_by_team_size[clampi(team_size, 0, bans_by_team_size.size() - 1)])

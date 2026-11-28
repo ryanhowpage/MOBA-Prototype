@@ -4,8 +4,9 @@ extends Control
 ##
 ## Single player opens today's offline match (core/main.gd) with its champion
 ## select and team size. Multiplayer asks for a server address and port,
-## connects, shows the champion select in online mode, sends the pick and
-## opens the online match (net/client.tscn) once the server welcomes us.
+## connects, and opens the lobby and draft (net/lobby.tscn), which opens the
+## online match (net/client.tscn) once the draft is done. Joining a match
+## already in progress skips the lobby: the server hands us a bot's champion.
 ## Host game starts a dedicated server in the background (a headless copy of
 ## this game) and joins it; friends join the host's address. Going back to the
 ## menu or quitting stops it. The last address and port are remembered in
@@ -16,6 +17,7 @@ extends Control
 
 const OFFLINE_SCENE := "res://main.tscn"
 const ONLINE_SCENE := "res://net/client.tscn"
+const LOBBY_SCENE := "res://net/lobby.tscn"
 const SERVER_SCENE := "res://net/server.tscn"
 const CONFIG_PATH := "user://client.cfg"
 const CONNECT_TIMEOUT := 8.0
@@ -34,7 +36,6 @@ var _connect: Button
 var _host: Button
 var _host_size: SpinBox
 var _status: Label
-var _select: ChampionSelect = null
 var _connect_left := -1.0
 
 
@@ -158,11 +159,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("main_menu"):
 		get_viewport().set_input_as_handled()
-		if _select != null:
-			_close_select()
-			_net.leave()
-			_show_join()
-		elif _join_box.visible:
+		if _join_box.visible:
 			_show_main()
 
 
@@ -222,22 +219,14 @@ func _on_connected() -> void:
 	_status.text = "Connected. Waiting for the server..."
 
 
+## The server seated us. Mid-match, `_welcome` follows straight away and
+## opens the match; otherwise the lobby and draft open.
 func _on_lobby(info: Dictionary) -> void:
-	_status.text = ""
-	_close_select()
-	_select = ChampionSelect.new()
-	_select.setup = SETUP
-	_select.online = true
-	_select.lobby = info
-	_select.server_name = "%s:%d" % [_address.text.strip_edges(), int(_port.value)]
-	_select.confirmed.connect(_on_pick)
-	add_child(_select)
-
-
-func _on_pick(pick: ChampionData, _team_size: int) -> void:
-	_net.send_pick(pick.resource_path)
-	_close_select()
-	_status.text = "Joining as %s..." % pick.display_name
+	_connect_left = -1.0
+	if info.get("phase", "") == DedicatedServer.PHASE_MATCH:
+		_status.text = "Joining the match in progress..."
+		return
+	get_tree().change_scene_to_file(LOBBY_SCENE)
 
 
 func _on_welcomed(_champ_id: int, _team: int) -> void:
@@ -249,13 +238,12 @@ func _on_rejected(reason: String) -> void:
 
 
 func _on_disconnected() -> void:
-	if _join_box.visible or _select != null:
+	if _join_box.visible:
 		_fail("Disconnected from the server.")
 
 
 func _fail(message: String) -> void:
 	_cancel_connect()
-	_close_select()
 	_show_join()
 	_status.text = message
 
@@ -265,12 +253,6 @@ func _cancel_connect() -> void:
 	if _net != null:
 		_net.leave()
 		_net.stop_local_server()
-
-
-func _close_select() -> void:
-	if _select != null:
-		_select.queue_free()
-		_select = null
 
 
 func _load_config() -> void:

@@ -11,10 +11,20 @@ extends Node
 ## units its team can see (Game.can_see), so fog of war can't be read off the wire.
 ## Empty champion slots are played by bots; a player who leaves is replaced by one.
 ##
-## Joining: the client says hello, the server answers with the lobby (team
-## size, champions per team), the client picks a champion and the server gives
-## it the bot slot on the team with fewer players, swapping that bot's champion
-## for the pick. Then it sends `_welcome` and the snapshots start.
+## Phases: the server cycles lobby -> draft -> match -> results -> lobby.
+##   Lobby: players join a seat on the team with fewer players (they can move
+##     to any free seat) and press Ready. When every player is ready, or the
+##     lobby leader (the player who joined first) presses Start, a short
+##     countdown starts the draft.
+##   Draft: net/draft.gd runs the champion draft (blind bans, then snake
+##     picks); bots draft for empty seats. Numbers are in data/draft_rules.tres.
+##   Match: the map is built with the drafted champions, each player gets
+##     their seat's champion (`_welcome`) and snapshots start. The world stays
+##     frozen until every player's client has loaded, or load_timeout passes.
+##   Results: the winner is shown for a few seconds, then back to the lobby
+##     with the same seats.
+## Every change in the lobby or draft is sent as `_lobby` / `_draft` messages.
+## A player who joins mid-match takes over a bot's seat, champion and all.
 ##
 ## Client: net/client_world.gd draws what the server sends. This node keeps the
 ## last lobby, roster and every unit description it was sent, so a scene that
@@ -27,9 +37,13 @@ extends Node
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2
 ## or from an exported game:  MOBA.exe --headless -- --server --port=7777
 ## Options (all optional): --port=7777  --max-players=10  --team-size=N  --tick-rate=30
+##   --quick-draft (short lobby countdown, instant bot picks: for testing)
 
 signal connected_to_server
+## The lobby changed: seats, ready flags, phase, countdown (see _lobby_state).
 signal lobby_received(info: Dictionary)
+## The draft changed (see Draft.state_for).
+signal draft_received(state: Dictionary)
 signal welcomed(champ_id: int, team: int)
 signal rejected(reason: String)
 signal units_spawned(spawns: Array)
@@ -46,14 +60,24 @@ signal match_over(winner_team: int)
 signal disconnected
 
 ## Bump whenever an RPC signature or the snapshot layout changes.
-const PROTOCOL_VERSION := 2
+const PROTOCOL_VERSION := 3
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
 ## Orders a client may send per second (token bucket), and the burst it may save up.
 const ORDER_RATE := 20.0
 const ORDER_BURST := 30.0
-const RESTART_DELAY := 10.0
+const DRAFT_RULES: DraftRules = preload("res://data/draft_rules.tres")
+const SETUP: MatchSetup = preload("res://data/match_setup.tres")
+const PHASE_LOBBY := "lobby"
+const PHASE_DRAFT := "draft"
+const PHASE_MATCH := "match"
+const PHASE_RESULTS := "results"
+## Teams in an online match. The draft handles more (3v3v3); the match itself
+## only knows blue and red so far.
+const TEAM_COUNT := 2
+## Seconds between draft messages when nothing changed, to keep timers in step.
+const DRAFT_SYNC_INTERVAL := 1.0
 const STATS_INTERVAL := 10.0
 ## Seconds between roster updates (every champion's level, score and items).
 const ROSTER_INTERVAL := 1.0
@@ -87,14 +111,35 @@ var max_players := 10
 var tick_rate := 30
 ## Champions per team, 0 = match_setup.tres default.
 var team_size := 0
+## Lobby and draft timers (data/draft_rules.tres; --quick-draft shortens them).
+var draft_rules: DraftRules = DRAFT_RULES
 
 ## Server state ----------------------------------------------------------
 ## The running match scene (net/server_main.gd), or null between matches.
 var world = null
-## peer id -> {champ, pick: ChampionData, known: Dictionary, last: Dictionary
-## (net id -> last row sent), tokens: float, joined_at: float}
-## champ is null while the player is still choosing a champion.
+## peer id -> {champ, team, seat, ready: bool, loaded: bool, name: String,
+## known: Dictionary, last: Dictionary (net id -> last row sent),
+## tokens: float, joined_at: float}. champ is null outside a match.
 var _peers := {}
+## Which phase the server is in (PHASE_*).
+var phase := PHASE_LOBBY
+## The server's match scene (net/server_main.gd), even between matches.
+var _scene = null
+## _seats[team][seat] = peer id, or 0 for a bot seat.
+var _seats: Array = []
+var _leader := 0
+## Seconds until the draft starts, or -1 when no countdown is running.
+var _countdown := -1.0
+## The leader pressed Start, so the countdown runs even if not all are ready.
+var _forced_start := false
+var draft: Draft = null
+var _draft_dirty := false
+var _draft_sync_left := 0.0
+## Team that picks first in the next draft (alternates every match).
+var _first_team := -1
+## Seconds left to wait for clients to load the match, or -1 once started.
+var _load_left := -1.0
+var _players_joined := 0
 ## peer ids that connected but haven't said hello yet -> seconds connected
 var _pending := {}
 var _units_by_id := {}
@@ -110,6 +155,7 @@ var _new_effects: Array = []
 var my_champ_id := 0
 var my_team := -1
 var lobby := {}
+var draft_state := {}
 ## net id -> spawn description, for every unit the server has told us about
 ## and not yet taken away.
 var known_units := {}
@@ -183,10 +229,45 @@ func _read_args() -> void:
 				team_size = clampi(value.to_int(), 0, 5)
 			"tick-rate":
 				tick_rate = clampi(value.to_int(), 10, 60)
+			"quick-draft":
+				# For testing: near-instant countdown, bots and final look.
+				draft_rules = DRAFT_RULES.duplicate()
+				draft_rules.lobby_countdown = 0.5
+				draft_rules.final_time = 0.5
+				draft_rules.bot_pick_delay = 0.0
 
 
-## Called by server_main.gd once a match's units exist. Players already
-## connected (from the last match) get their champion again.
+## Called by server_main.gd every time its scene is ready (at boot, and after
+## each reload between matches). The server is in the lobby then.
+func world_ready(w) -> void:
+	_scene = w
+	world = null
+	_units_by_id.clear()
+	_new_effects.clear()
+	_restart_left = -1.0
+	if _seats.is_empty():
+		_build_seats()
+	if phase != PHASE_LOBBY:
+		phase = PHASE_LOBBY
+	_broadcast_lobby()
+
+
+## Champions per team in this server's matches.
+func seats_per_team() -> int:
+	return clampi(team_size if team_size > 0 else SETUP.team_size, 1, 5)
+
+
+func _build_seats() -> void:
+	_seats.clear()
+	for t in TEAM_COUNT:
+		var row: Array = []
+		row.resize(seats_per_team())
+		row.fill(0)
+		_seats.append(row)
+
+
+## Called once a match's units exist (server_main.gd built the drafted
+## champions). Every seated player gets their seat's champion.
 func attach_world(w) -> void:
 	world = w
 	_units_by_id.clear()
@@ -210,8 +291,8 @@ func attach_world(w) -> void:
 		p.champ = null
 		p.known = {}
 		p.last = {}
-		if p.pick != null:
-			_assign_champion(peer_id)
+		p.loaded = false
+		_assign_champion(peer_id)
 
 
 func _physics_process(delta: float) -> void:
@@ -221,13 +302,25 @@ func _physics_process(delta: float) -> void:
 	for peer_id in _peers:
 		var p: Dictionary = _peers[peer_id]
 		p.tokens = minf(ORDER_BURST, p.tokens + ORDER_RATE * delta)
-	if _restart_left >= 0.0:
-		_restart_left -= delta
-		if _restart_left < 0.0:
-			_restart_match()
-		return
+	match phase:
+		PHASE_LOBBY:
+			_lobby_process(delta)
+			return
+		PHASE_DRAFT:
+			_draft_process(delta)
+			return
+		PHASE_RESULTS:
+			_restart_left -= delta
+			if _restart_left < 0.0:
+				_back_to_lobby()
+				return
 	if world == null or Game.world == null:
 		return
+	if _load_left >= 0.0:
+		_load_left -= delta
+		if _load_left < 0.0 or _all_loaded():
+			_load_left = -1.0
+			world.process_mode = Node.PROCESS_MODE_INHERIT
 	_tick += 1
 	_assign_ids()
 	var effects := _collect_effects()
@@ -258,12 +351,24 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_pending.erase(peer_id)
 	if not _peers.has(peer_id):
 		return
-	var champ = _peers[peer_id].champ
+	var p: Dictionary = _peers[peer_id]
+	var champ = p.champ
 	_peers.erase(peer_id)
+	_free_seat(p.team, p.seat, peer_id)
 	if champ != null and is_instance_valid(champ) and world != null:
 		champ.stop()
 		world.give_bot(champ)
-	print("DedicatedServer: peer %d left; a bot takes over their champion" % peer_id)
+	if draft != null and phase == PHASE_DRAFT:
+		draft.set_human(p.team, p.seat, false)
+		if _human_count() == 0:
+			print("DedicatedServer: everyone left the draft; back to the lobby")
+			draft = null
+			phase = PHASE_LOBBY
+	if peer_id == _leader:
+		_pick_leader()
+	_update_countdown()
+	_broadcast_lobby()
+	print("DedicatedServer: peer %d left; a bot takes their seat" % peer_id)
 
 
 func _kick_silent_peers(delta: float) -> void:
@@ -275,51 +380,185 @@ func _kick_silent_peers(delta: float) -> void:
 			multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 
 
-## What a joining player needs to choose a champion.
-func _lobby_info() -> Dictionary:
-	var counts := [0, 0]
-	var humans := [0, 0]
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion:
-			counts[u.team] += 1
+# ------------------------------------------------------------ lobby
+
+## What `peer_id` sees of the lobby. seats[team][seat] is {peer, name, ready}
+## (peer 0 = bot).
+func _lobby_state(peer_id: int) -> Dictionary:
+	var rows: Array = []
+	for t in _seats.size():
+		var row: Array = []
+		for seat in _seats[t].size():
+			var id: int = _seats[t][seat]
+			var p: Dictionary = _peers.get(id, {})
+			row.append({"peer": id, "name": p.get("name", ""), "ready": p.get("ready", false)})
+		rows.append(row)
+	var p: Dictionary = _peers.get(peer_id, {})
+	return {"phase": phase, "team_size": seats_per_team(), "team_count": TEAM_COUNT,
+		"seats": rows, "leader": _leader, "you": peer_id,
+		"team": p.get("team", -1), "seat": p.get("seat", -1),
+		"countdown": _countdown, "in_match": phase == PHASE_MATCH}
+
+
+func _broadcast_lobby() -> void:
+	for peer_id in _peers:
+		_lobby.rpc_id(peer_id, _lobby_state(peer_id))
+
+
+## A free seat for a newcomer: on the team with fewest players, lowest seat.
+## Returns [team, seat], or [] when every seat has a player.
+func _free_seat_for_newcomer() -> Array:
+	var best: Array = []
+	var best_humans := 999
+	for t in _seats.size():
+		var humans := 0
+		var free := -1
+		for seat in _seats[t].size():
+			if _seats[t][seat] != 0:
+				humans += 1
+			elif free < 0:
+				free = seat
+		if free >= 0 and humans < best_humans:
+			best = [t, free]
+			best_humans = humans
+	return best
+
+
+func _take_seat(peer_id: int, team: int, seat: int) -> void:
+	var p: Dictionary = _peers[peer_id]
+	_free_seat(p.team, p.seat, peer_id)
+	_seats[team][seat] = peer_id
+	p.team = team
+	p.seat = seat
+
+
+func _free_seat(team: int, seat: int, peer_id: int) -> void:
+	if team >= 0 and team < _seats.size() and seat >= 0 and seat < _seats[team].size() \
+			and _seats[team][seat] == peer_id:
+		_seats[team][seat] = 0
+
+
+func _human_count() -> int:
+	return _peers.size()
+
+
+func _pick_leader() -> void:
+	_leader = 0
+	var first := INF
 	for id in _peers:
-		var c = _peers[id].champ
-		if c != null and is_instance_valid(c):
-			humans[c.team] += 1
-	return {"team_size": maxi(counts[0], counts[1]), "humans": humans,
-		"in_match": world != null and not Game.game_over}
+		if _peers[id].joined_at < first:
+			first = _peers[id].joined_at
+			_leader = id
 
 
-## Gives `peer_id` a bot's slot on the team with fewer humans, playing the
-## champion they picked.
-func _assign_champion(peer_id: int) -> void:
-	if world == null:
+## Starts or cancels the lobby countdown to match who is ready.
+func _update_countdown() -> void:
+	if phase != PHASE_LOBBY:
+		_countdown = -1.0
 		return
-	var humans := [0, 0]
-	var taken := {}
+	var all_ready := _human_count() > 0
 	for id in _peers:
-		var c = _peers[id].champ
-		if c != null and is_instance_valid(c):
-			humans[c.team] += 1
-			taken[c] = true
-	var best = null
+		if not _peers[id].ready:
+			all_ready = false
+	if _human_count() == 0:
+		_forced_start = false
+	if (all_ready or _forced_start) and _human_count() > 0:
+		if _countdown < 0.0:
+			_countdown = draft_rules.lobby_countdown
+	else:
+		_countdown = -1.0
+
+
+func _lobby_process(delta: float) -> void:
+	if _countdown < 0.0:
+		return
+	_countdown -= delta
+	if _countdown < 0.0:
+		_start_draft()
+
+
+# ------------------------------------------------------------ draft
+
+func _start_draft() -> void:
+	_countdown = -1.0
+	_forced_start = false
+	if _first_team < 0:
+		_first_team = randi() % TEAM_COUNT
+	draft = Draft.new()
+	draft.setup(draft_rules, TEAM_COUNT, seats_per_team(), ChampionSelect.find_champions(), _first_team)
+	_first_team = (_first_team + 1) % TEAM_COUNT
+	for id in _peers:
+		var p: Dictionary = _peers[id]
+		draft.set_human(p.team, p.seat, true, id, p.name)
+	draft.changed.connect(func() -> void: _draft_dirty = true)
+	draft.finished.connect(_on_draft_finished, CONNECT_DEFERRED)
+	phase = PHASE_DRAFT
+	print("DedicatedServer: draft starts (%d players)" % _human_count())
+	_broadcast_lobby()
+	draft.start()
+	_send_draft()
+
+
+func _draft_process(delta: float) -> void:
+	if draft == null:
+		return
+	draft.tick(delta)
+	_draft_sync_left -= delta
+	if _draft_dirty or _draft_sync_left <= 0.0:
+		_send_draft()
+
+
+func _send_draft() -> void:
+	_draft_dirty = false
+	_draft_sync_left = DRAFT_SYNC_INTERVAL
+	if draft == null:
+		return
+	for id in _peers:
+		_draft.rpc_id(id, draft.state_for(_peers[id].team))
+
+
+func _on_draft_finished() -> void:
+	if draft == null or phase != PHASE_DRAFT:
+		return
+	var picks := draft.picks()
+	draft = null
+	phase = PHASE_MATCH
+	_broadcast_lobby()
+	_scene.start_drafted_match(seats_per_team(), picks)
+	if _human_count() > 0:
+		# Hold the world still until every player has loaded the match.
+		world.process_mode = Node.PROCESS_MODE_DISABLED
+		_load_left = draft_rules.load_timeout
+	print("DedicatedServer: draft done, match starts")
+
+
+func _all_loaded() -> bool:
+	for id in _peers:
+		if not _peers[id].loaded:
+			return false
+	return true
+
+
+# ------------------------------------------------------------ match
+
+## Gives `peer_id` the champion in their seat, taking it over from its bot.
+func _assign_champion(peer_id: int) -> void:
+	if world == null or not _peers.has(peer_id):
+		return
+	var p: Dictionary = _peers[peer_id]
+	var champ = null
 	for u in Game.units:
-		if not is_instance_valid(u) or not u.is_champion or taken.has(u):
-			continue
-		if best == null or humans[u.team] < humans[best.team]:
-			best = u
-	if best == null:
+		if is_instance_valid(u) and u.is_champion and u.team == p.team \
+				and u.get_meta("bot_slot", -1) == p.seat:
+			champ = u
+			break
+	if champ == null:
 		_reject.rpc_id(peer_id, "The match is full.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
-		_peers.erase(peer_id)
 		return
-	var pick: ChampionData = _peers[peer_id].pick
-	var champ = best
-	if pick != null and (best.data == null or best.data.resource_path != pick.resource_path):
-		champ = world.replace_champion(best, pick)
 	world.take_bot(champ)
 	champ.stop()
-	_peers[peer_id].champ = champ
+	p.champ = champ
 	_assign_ids()
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
@@ -583,20 +822,29 @@ func _on_unit_died(u, killer) -> void:
 
 
 func _on_match_ended(team: int) -> void:
-	if not is_server:
+	if not is_server or phase != PHASE_MATCH:
 		return
-	print("DedicatedServer: %s team wins; next match in %d s"
-		% ["Blue" if team == Game.TEAM_BLUE else "Red", int(RESTART_DELAY)])
+	print("DedicatedServer: %s team wins; back to the lobby in %d s"
+		% ["Blue" if team == Game.TEAM_BLUE else "Red", int(draft_rules.results_time)])
 	_match_over.rpc(team)
-	_restart_left = RESTART_DELAY
+	phase = PHASE_RESULTS
+	_restart_left = draft_rules.results_time
 
 
-func _restart_match() -> void:
+## Ends the results screen: everyone keeps their seat, ready flags clear, and
+## the scene reloads (server_main.gd then calls world_ready).
+func _back_to_lobby() -> void:
 	world = null
+	_load_left = -1.0
+	phase = PHASE_LOBBY
 	for peer_id in _peers:
-		_peers[peer_id].champ = null
-		_peers[peer_id].known = {}
-		_peers[peer_id].last = {}
+		var p: Dictionary = _peers[peer_id]
+		p.champ = null
+		p.known = {}
+		p.last = {}
+		p.ready = false
+		p.loaded = false
+	_update_countdown()
 	get_tree().reload_current_scene()
 
 
@@ -632,7 +880,7 @@ func _order_champ():
 	if not is_server:
 		return null
 	var peer_id := multiplayer.get_remote_sender_id()
-	if not _peers.has(peer_id) or _restart_left >= 0.0 or Game.game_over:
+	if not _peers.has(peer_id) or phase != PHASE_MATCH or Game.game_over:
 		return null
 	var p: Dictionary = _peers[peer_id]
 	if p.tokens < 1.0:
@@ -664,23 +912,108 @@ func rpc_hello(version: int) -> void:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
-	_peers[peer_id] = {"champ": null, "pick": null, "known": {}, "last": {}, "tokens": ORDER_BURST, "joined_at": Time.get_ticks_msec()}
-	_lobby.rpc_id(peer_id, _lobby_info())
+	var seat := _free_seat_for_newcomer()
+	if seat.is_empty():
+		_reject.rpc_id(peer_id, "The match is full.")
+		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		return
+	_players_joined += 1
+	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
+		"name": "Player %d" % _players_joined, "known": {}, "last": {}, "tokens": ORDER_BURST,
+		"joined_at": Time.get_ticks_msec()}
+	_take_seat(peer_id, seat[0], seat[1])
+	if _leader == 0:
+		_leader = peer_id
+	print("DedicatedServer: peer %d joins the %s team, seat %d (%s)" % [peer_id,
+		"blue" if seat[0] == Game.TEAM_BLUE else "red", seat[1] + 1, phase])
+	_update_countdown()
+	_broadcast_lobby()
+	match phase:
+		PHASE_DRAFT:
+			draft.set_human(seat[0], seat[1], true, peer_id, _peers[peer_id].name)
+			_send_draft()
+		PHASE_MATCH:
+			_peers[peer_id].loaded = true
+			_assign_champion(peer_id)
+
+
+## The sender if they are a known player with an order token to spend, else 0.
+func _lobby_sender() -> int:
+	if not is_server:
+		return 0
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peers.has(peer_id) or _peers[peer_id].tokens < 1.0:
+		return 0
+	_peers[peer_id].tokens -= 1.0
+	return peer_id
+
+
+## Move to a free seat (lobby only).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_lobby_seat(team: int, seat: int) -> void:
+	var peer_id := _lobby_sender()
+	if peer_id == 0 or phase != PHASE_LOBBY:
+		return
+	if team < 0 or team >= _seats.size() or seat < 0 or seat >= _seats[team].size():
+		return
+	if _seats[team][seat] != 0:
+		return
+	_take_seat(peer_id, team, seat)
+	_broadcast_lobby()
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_pick(path: String) -> void:
+func rpc_lobby_ready(on: bool) -> void:
+	var peer_id := _lobby_sender()
+	if peer_id == 0 or phase != PHASE_LOBBY:
+		return
+	_peers[peer_id].ready = on
+	_update_countdown()
+	_broadcast_lobby()
+
+
+## The lobby leader starts the countdown without waiting for everyone.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_lobby_start() -> void:
+	var peer_id := _lobby_sender()
+	if peer_id == 0 or peer_id != _leader or phase != PHASE_LOBBY:
+		return
+	_forced_start = true
+	_update_countdown()
+	_broadcast_lobby()
+
+
+## Show teammates which champion we're thinking of ("" clears it).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_draft_hover(path: String) -> void:
+	var peer_id := _lobby_sender()
+	if peer_id == 0 or phase != PHASE_DRAFT or draft == null:
+		return
+	var champ: ChampionData = null if path == "" else load_champion(path)
+	if path != "" and champ == null:
+		return
+	draft.hover(_peers[peer_id].team, _peers[peer_id].seat, champ)
+
+
+## Lock a ban or a pick, whichever the draft asks of us now.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_draft_lock(path: String) -> void:
+	var peer_id := _lobby_sender()
+	if peer_id == 0 or phase != PHASE_DRAFT or draft == null:
+		return
+	var why := draft.lock(_peers[peer_id].team, _peers[peer_id].seat, load_champion(path))
+	if why != "":
+		_notice.rpc_id(peer_id, why, Color(1.0, 0.8, 0.6))
+
+
+## The client has loaded the match scene.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_loaded() -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
-	if not _peers.has(peer_id) or _peers[peer_id].champ != null:
-		return
-	var pick := load_champion(path)
-	if pick == null:
-		_reject.rpc_id(peer_id, "The server doesn't have that champion. Update the game.")
-		return
-	_peers[peer_id].pick = pick
-	_assign_champion(peer_id)
+	if _peers.has(peer_id):
+		_peers[peer_id].loaded = true
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -812,8 +1145,8 @@ func _notification(what: int) -> void:
 
 # ===================================================================== client
 
-## Connects to a server. Listen for `lobby_received`, call send_pick, then
-## wait for `welcomed`.
+## Connects to a server. Listen for `lobby_received` and `draft_received`
+## (send_ready, send_lock...), then wait for `welcomed`.
 func start_client(address: String, server_port := DEFAULT_PORT) -> Error:
 	leave()
 	var peer := ENetMultiplayerPeer.new()
@@ -842,6 +1175,7 @@ func _clear_client_state() -> void:
 	my_champ_id = 0
 	my_team = -1
 	lobby = {}
+	draft_state = {}
 	known_units.clear()
 	last_roster = []
 	winner_team = -1
@@ -859,7 +1193,12 @@ func _on_server_gone() -> void:
 
 ## Order helpers for client code (NetChampion). Positions are on the ground
 ## plane: x along the lane, y = world z.
-func send_pick(champion_path: String) -> void: rpc_pick.rpc_id(1, champion_path)
+func send_seat(team: int, seat: int) -> void: rpc_lobby_seat.rpc_id(1, team, seat)
+func send_ready(on: bool) -> void: rpc_lobby_ready.rpc_id(1, on)
+func send_start() -> void: rpc_lobby_start.rpc_id(1)
+func send_hover(champion_path: String) -> void: rpc_draft_hover.rpc_id(1, champion_path)
+func send_lock(champion_path: String) -> void: rpc_draft_lock.rpc_id(1, champion_path)
+func send_loaded() -> void: rpc_loaded.rpc_id(1)
 func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
 func send_stop() -> void: rpc_stop.rpc_id(1)
@@ -879,7 +1218,19 @@ func send_undo() -> void: rpc_undo.rpc_id(1)
 @rpc("authority", "call_remote", "reliable")
 func _lobby(info: Dictionary) -> void:
 	lobby = info
+	if info.get("phase", "") == PHASE_LOBBY:
+		# Back in the lobby: the last match and draft are over.
+		my_champ_id = 0
+		draft_state = {}
+		known_units.clear()
+		winner_team = -1
 	lobby_received.emit(info)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _draft(state: Dictionary) -> void:
+	draft_state = state
+	draft_received.emit(state)
 
 
 @rpc("authority", "call_remote", "reliable")

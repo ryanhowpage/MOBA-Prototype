@@ -28,15 +28,25 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 Matches can also run on a dedicated server that friends join. The server runs
 the whole simulation; each game only draws what the server says its team can
-see, and sends orders. Empty slots are bots, and a bot takes over from anyone
-who leaves. After a match ends the server starts the next one 10 seconds later
-and everyone keeps their pick.
+see, and sends orders. Empty seats are bots, and a bot takes over from anyone
+who leaves. Each match starts with a lobby and a champion draft; after a match
+everyone goes back to the lobby (same seats) for the next draft.
 
 - **Join:** Multiplayer, type the server's address (LAN IP or Tailscale
-  address) and port (default 7777), press Join, pick a champion. You join the
-  team with fewer players, in a bot's slot. If you pick a different champion
-  from that bot's, you start at the fountain with the slot's level (and a skill
-  point per level to spend), score, and its gold plus the price of its items.
+  address) and port (default 7777), press Join. You get a seat on the team
+  with fewer players; click any bot seat to move there.
+- **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
+  (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **Draft:** both teams ban at the same time (1 ban each up to 3v3, 2 in
+  4v4 and 5v5), hidden until all bans are in. Then teams pick in snake order
+  (1, 2 2, 1 1, 2 2 ... so the second team gets two in a row). Click a
+  champion to show your team what you want, and Lock in (Enter or
+  double-click) on your turn. Every champion can be in a match once. Bots draft
+  for empty seats; when your timer runs out you get the champion you were
+  hovering, or a random one. Timers and ban counts are in
+  `data/draft_rules.tres`.
+- **Joining mid-match:** you skip the draft and take over a bot's seat as it
+  is: its champion, level, gold and items.
 - **Host game:** Multiplayer > Host game starts a server in the background on
   that port with the team size beside the button, and joins it. Friends join
   your address. Leaving the match or closing the game stops the server.
@@ -44,7 +54,8 @@ and everyone keeps their pick.
 - **Dedicated server:** from the project folder
   `godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2`,
   or from an exported game `MOBA.console.exe --headless -- --server --port=7777`.
-  Options: `--port`, `--team-size`, `--max-players`, `--tick-rate`. UDP port
+  Options: `--port`, `--team-size`, `--max-players`, `--tick-rate`,
+  `--quick-draft` (short countdowns and instant bot picks, for testing). UDP port
   forwarding or Tailscale is needed for friends outside your network.
 
 **Windows executable:** `export_presets.cfg` has Windows and Linux presets.
@@ -58,17 +69,19 @@ console window, handy for running a server). `build/` is not committed.
 as you like:
 
 ```
-godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2 &
+godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2 --quick-draft &
 godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
 godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
 ```
 
+The test clients ready up and draft on their own (`tests/draft_autopilot.gd`).
+`tests/draft_smoke.tscn` tests the draft rules with no network at all.
 `server_smoke` checks the protocol and fog of war (add `--address=` to test a
 server on another computer). `client_smoke` opens the real client scene and
 buys, levels, casts and walks through the same calls the mouse and shop use.
 `tests/menu_smoke.tscn` presses Host game in the real menu and joins;
 `tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the end of
-a match and the next one.
+a match, the return to the lobby and the next draft.
 
 ## Controls
 

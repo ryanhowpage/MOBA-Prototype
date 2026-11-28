@@ -1,11 +1,12 @@
 extends Node
 ## Smoke test for the dedicated server. Start a server first, then run:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 &
+##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
 ##   godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
 ## Add --address=<server address> to test a server on another computer
 ## (for example its Tailscale address), to check friends can reach it.
-## It joins as a client, picks a champion (--champion=res://data/x.tres,
-## default Ember) and checks: it is given that champion, it sees its own
+## It joins as a client, readies up and drafts a champion (--champion=
+## res://data/x.tres, default Ember) and checks: the lobby seats us, the draft
+## runs, it is given that champion, it sees its own
 ## team and the structures but not enemy champions across the map (fog of war),
 ## its private state arrives, and a move order moves its champion.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -17,6 +18,7 @@ var _rows := {}       ## net id -> latest snapshot row
 var _me := {}
 var _snapshots := 0
 var _champion := "res://data/ember.tres"
+var _drafts := 0
 
 
 func _ready() -> void:
@@ -37,7 +39,13 @@ func _start() -> void:
 	_net.units_spawned.connect(func(s): for d in s: _known[d.id] = d)
 	_net.units_gone.connect(func(ids): for id in ids: _known.erase(id))
 	_net.snapshot_received.connect(_on_snapshot)
-	_net.lobby_received.connect(func(_info): _net.send_pick(_champion))
+	var pilot := DraftAutopilot.new()
+	pilot.net = _net
+	pilot.champion = _champion
+	add_child(pilot)
+	_net.draft_received.connect(func(_s): _drafts += 1)
+	# We stand in for the client scene, which reports when it has loaded.
+	_net.welcomed.connect(func(_c, _t): _net.send_loaded())
 	_net.rejected.connect(func(reason): print("FAIL  server rejected us: " + reason))
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
 	_run()
@@ -65,10 +73,15 @@ func _wait(seconds: float) -> void:
 
 func _run() -> void:
 	var t := 0.0
-	while _net.my_champ_id == 0 and t < 5.0:
+	while _net.lobby.is_empty() and t < 5.0:
 		await _wait(0.1)
 		t += 0.1
-	_check(_net.my_champ_id != 0, "server gives us a champion")
+	_check(_net.lobby.get("team", -1) >= 0, "the lobby seats us (team %d, seat %d)" % [_net.lobby.get("team", -1), _net.lobby.get("seat", -1)])
+	while _net.my_champ_id == 0 and t < 60.0:
+		await _wait(0.1)
+		t += 0.1
+	_check(_drafts > 0, "draft messages arrive (%d)" % _drafts)
+	_check(_net.my_champ_id != 0, "server gives us our drafted champion after the draft (%.1f s)" % t)
 	await _wait(1.0)
 	_check(_snapshots > 10, "snapshots arrive (%d in about a second)" % _snapshots)
 	_check(_known.has(_net.my_champ_id), "our champion was spawned on the client")
