@@ -98,6 +98,11 @@ var bar_height_offset := 2.0
 var _bar_root: Node3D
 var _bar_fill: MeshInstance3D
 var _bar_fill_mat: StandardMaterial3D
+## Walking round lane walls (see _route_aim).
+const ROUTE_RECHECK := 0.75
+var _route_goal := Vector3.INF
+var _route_point = null
+var _route_age := 0.0
 var _shield_fill: MeshInstance3D
 
 
@@ -120,7 +125,7 @@ func _process(delta: float) -> void:
 	if not Game.game_over and not puppet:
 		_simulate(delta)
 		# Landing from a dash, blink or knockback inside a rock: step out of it.
-		if alive and not is_structure and move_speed > 0.0 and not knocked and not Game.obstacles.is_empty() and get("dashing") != true:
+		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null) and get("dashing") != true:
 			global_position = Game.push_out_of_rocks(global_position, radius)
 	_update_bar()
 	_apply_fog()
@@ -418,7 +423,9 @@ func _on_death(_killer) -> void:
 
 func _move_toward(target: Vector3, delta: float) -> void:
 	# A spot inside a rock is reached at the rock's edge.
-	target = Game.push_out_of_rocks(target, radius)
+	target = Game.push_out_of_rocks(target, radius, global_position)
+	# Behind a lane wall: head for the entryway first.
+	target = _route_aim(target, delta)
 	var to := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
 	var d := to.length()
 	if d < 0.001:
@@ -426,6 +433,26 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	var step := minf(d, current_move_speed() * delta)
 	global_position = Game.slide_past_rocks(global_position, global_position + to / d * step, radius)
 	face_point(target)
+
+
+## Where to walk this frame to reach `target`: the target itself, or a
+## waypoint round a lane wall (Game.walls). The answer is kept until the
+## target moves, the waypoint is reached, or a moment passes, so the check
+## costs almost nothing on most frames.
+func _route_aim(target: Vector3, delta: float) -> Vector3:
+	if Game.walls == null:
+		return target
+	_route_age += delta
+	if _route_age < ROUTE_RECHECK and _route_goal.distance_to(target) < 1.0:
+		if _route_point == null:
+			return target
+		if Game.flat_dist(global_position, _route_point) > 0.6:
+			return _route_point
+	_route_age = 0.0
+	_route_goal = target
+	var aim: Vector3 = Game.walls.aim(global_position, target)
+	_route_point = null if aim == target else aim
+	return aim
 
 
 func face_point(p: Vector3) -> void:

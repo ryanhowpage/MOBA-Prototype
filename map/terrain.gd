@@ -3,11 +3,14 @@ extends RefCounted
 ## Terrain and surface detail for the 5v5 map, in the Ryan's Relay style: the
 ## playable square is a plated deck floating in the nebula, with a low rim
 ## wall, team plazas around the bases, darkened banks along the river, and
-## asteroid rocks in the jungle that shape the paths between camps.
+## asteroid rocks in the jungle that shape the paths between camps, and
+## plated walls along the lanes with entryways into the jungle.
 ##
 ## The rocks block walking (their footprints go into Game.obstacles, which the
-## simulation uses), everything else is decoration. Positions come from the
-## MapLayout (data/map/three_lane.tres): rocks are given for blue's west
+## simulation uses), and so do the walls lining the jungle side of each lane
+## (Game.walls, see map/lane_walls.gd); the gaps between wall segments are the
+## entryways into the jungle. Everything else is decoration. Positions come from the
+## MapLayout (data/map/three_lane.tres): rocks and walls are given for blue's west
 ## quadrant and reflected into the other three, so the map stays fair.
 ##
 ## Readability: the floor is darker than the lanes and has no strong color,
@@ -238,14 +241,68 @@ void fragment() {
 """
 
 
+## Lane wall: a run of hull plates with seams, bolts and a recessed band,
+## a lighter top with a violet glow line along each edge, darkening under
+## the fog of war like the rocks.
+const WALL_SHADER := """
+shader_type spatial;
+
+uniform vec3 hull_col : source_color;
+uniform vec3 seam_col : source_color;
+uniform vec3 glow_col : source_color;
+uniform float height = 1.0;
+uniform float half_thick = 0.4;
+varying vec3 world_pos;
+varying vec3 local_pos;
+varying vec3 wnormal;
+#NOISE
+#FOG
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	local_pos = VERTEX;
+	wnormal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	float y = local_pos.y + height * 0.5;
+	float top = step(0.5, wnormal.y);
+	// Plates 2.4 m long along the wall, in world space so runs line up.
+	float along = dot(world_pos.xz, normalize((MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xz));
+	float f = fract(along / 2.4);
+	float plate_id = floor(along / 2.4);
+	float seam = (1.0 - smoothstep(0.008, 0.02, min(f, 1.0 - f))) * (1.0 - top);
+	vec3 col = hull_col * (0.85 + 0.25 * hash(vec2(plate_id, 3.1)));
+	col *= 0.8 + 0.3 * noise(world_pos.xz * 0.9 + vec2(0.0, y * 3.0));
+	// Recessed band low on the side, and bolts above it.
+	float band = (1.0 - smoothstep(0.05, 0.07, abs(y - height * 0.32))) * (1.0 - top);
+	col *= 1.0 - 0.45 * band;
+	float fb = abs(f - 0.5) * 2.4;
+	float bolt = (1.0 - smoothstep(0.035, 0.05, length(vec2(fb - 1.05, y - height * 0.62)))) * (1.0 - top);
+	col = mix(col, hull_col * 2.0, bolt);
+	col = mix(col, seam_col, seam * 0.85);
+	// Lighter top plate with a glowing line along each edge.
+	col = mix(col, hull_col * 1.45, top);
+	float edge = top * (1.0 - smoothstep(0.03, 0.07, half_thick - abs(local_pos.z)));
+	float lip = (1.0 - top) * (1.0 - smoothstep(0.02, 0.045, abs(y - (height - 0.1))));
+	float fog = fog_amount(world_pos.xz);
+	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ROUGHNESS = 0.6;
+	METALLIC = 0.45;
+	EMISSION = glow_col * (edge * 1.6 + lip * 0.7) * (1.0 - fog * 0.9);
+}
+"""
+
+
 static func _shader(code: String) -> Shader:
 	var s := Shader.new()
 	s.code = code.replace("#NOISE", NOISE_GLSL).replace("#FOG", FOG_GLSL)
 	return s
 
 
-## Builds the deck, rim, rocks, scrap, crystals, outer asteroids and lights,
-## and fills Game.obstacles with the rocks' footprints.
+## Builds the deck, rim, rocks, lane walls, scrap, crystals, outer asteroids
+## and lights, and fills Game.obstacles with the rocks' footprints and
+## Game.walls with the walls.
 static func build(parent: Node3D, layout: MapLayout) -> void:
 	FogOverlay.tinted.clear()
 	var rng := RandomNumberGenerator.new()
@@ -270,6 +327,11 @@ static func build(parent: Node3D, layout: MapLayout) -> void:
 		_rock(root, rng, meshes, rock_mat, crystal_mat, Vector3(r.x, 0, r.y), r.z, i)
 	Game.obstacles = obstacles
 
+	var walls := _mirrored_walls(layout)
+	if not walls.is_empty():
+		Game.walls = LaneWalls.new(walls, layout.wall_thickness, obstacles, layout.map_half)
+		_walls(root, layout, walls)
+
 	_scrap(root, rng, layout, rocks, meshes, rock_mat)
 	_outer_asteroids(root, rng, layout, meshes)
 	_lights(root, layout)
@@ -282,6 +344,17 @@ static func _mirrored_rocks(layout: MapLayout) -> PackedVector3Array:
 	for r in layout.rocks:
 		for q in _quadrants(Vector2(r.x, r.y)):
 			out.append(Vector3(q.x, q.y, r.z))
+	return out
+
+
+## Every lane wall segment (ax, az, bx, bz) on the map, mirrored like the rocks.
+static func _mirrored_walls(layout: MapLayout) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	for w in layout.walls:
+		var qa := _quadrants(Vector2(w.x, w.y))
+		var qb := _quadrants(Vector2(w.z, w.w))
+		for i in qa.size():
+			out.append(Vector4(qa[i].x, qa[i].y, qb[i].x, qb[i].y))
 	return out
 
 
@@ -407,6 +480,55 @@ static func _rim(root: Node3D, layout: MapLayout) -> void:
 			root.add_child(tip)
 
 
+## The lane walls: a plated hull run per segment, with a pylon at each end
+## whose tip glows, so every entryway is marked by a pair of lights.
+static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -> void:
+	var h := layout.wall_height
+	var t := layout.wall_thickness
+	var m := ShaderMaterial.new()
+	m.shader = _shader(WALL_SHADER)
+	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(0.08))
+	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
+	m.set_shader_parameter("height", h)
+	m.set_shader_parameter("half_thick", t * 0.5)
+	_register_fog(m)
+	var post_mat := _prop_material(DarkRelay.HULL_EDGE)
+	var tip_mat := _prop_material(DarkRelay.NEBULA.darkened(0.3), DarkRelay.NEBULA, 3.0)
+	var post_mesh := CylinderMesh.new()
+	post_mesh.radial_segments = 6
+	post_mesh.top_radius = t * 0.5 + 0.02
+	post_mesh.bottom_radius = t * 0.5 + 0.12
+	post_mesh.height = h + 0.5
+	var tip_mesh := SphereMesh.new()
+	tip_mesh.radius = 0.14
+	tip_mesh.height = 0.28
+	for w in walls:
+		var a := Vector3(w.x, 0, w.y)
+		var b := Vector3(w.z, 0, w.w)
+		var d := b - a
+		var seg := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(d.length(), h, t)
+		seg.mesh = box
+		seg.material_override = m
+		seg.position = (a + b) * 0.5 + Vector3(0, h * 0.5, 0)
+		seg.rotation.y = atan2(-d.z, d.x)
+		root.add_child(seg)
+		for e in [a, b]:
+			var post := MeshInstance3D.new()
+			post.mesh = post_mesh
+			post.material_override = post_mat
+			post.position = e + Vector3(0, (h + 0.5) * 0.5, 0)
+			root.add_child(post)
+			var tip := MeshInstance3D.new()
+			tip.mesh = tip_mesh
+			tip.material_override = tip_mat
+			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tip.position = e + Vector3(0, h + 0.6, 0)
+			root.add_child(tip)
+
+
 ## A lumpy, faceted asteroid of radius about 1, flattened on the bottom.
 static func _asteroid_mesh(rng: RandomNumberGenerator, roughness: float) -> ArrayMesh:
 	var noise := FastNoiseLite.new()
@@ -499,6 +621,14 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 		tries += 1
 		var p := Vector2(rng.randf_range(-layout.map_half, 0), rng.randf_range(-layout.map_half, layout.map_half))
 		if not _in_west_jungle(p, layout, 1.0):
+			continue
+		# Not on or against a lane wall.
+		var on_wall := false
+		for w in layout.walls:
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(w.x, w.y), Vector2(w.z, w.w))) < layout.wall_thickness * 0.5 + 0.9:
+				on_wall = true
+				break
+		if on_wall:
 			continue
 		var ok := true
 		for c in camps:
