@@ -67,7 +67,7 @@ signal disconnected
 ## 7: consumables, item slot keys and moving items between slots.
 ## 8: effect recipes and events, status flags; see visuals/fx_director.gd.
 ## 9: flat armor and energy pen and their items).
-const PROTOCOL_VERSION := 10
+const PROTOCOL_VERSION := 11
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -639,7 +639,8 @@ func _send_view(peer_id: int, effects: Array) -> void:
 		_gone.rpc_id(peer_id, gone)
 	var seen_fx := []
 	for e in effects:
-		if e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)):
+		if e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
+				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))):
 			seen_fx.append(e.fx)
 	if not seen_fx.is_empty():
 		_effects.rpc_id(peer_id, seen_fx)
@@ -866,7 +867,16 @@ func _collect_effects() -> Array:
 		var team := -1
 		if u != null and is_instance_valid(u):
 			team = u.team
-		out.append({"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)})
+		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
+		if ev.e.begins_with("teleport_"):
+			if ev.get("tk", "") == "base":
+				# A base teleport's landing marker shows to both teams (counterplay).
+				e["all"] = true
+			elif ev.has("px"):
+				# Relay Transit: seen where the champion stands or where it lands.
+				e["x2"] = ev.px
+				e["z2"] = ev.pz
+		out.append(e)
 	_new_fx_events.clear()
 	return out
 
