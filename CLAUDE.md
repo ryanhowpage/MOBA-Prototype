@@ -1,0 +1,59 @@
+# MOBA Prototype: project guide
+
+A positionless 5v5 MOBA built in Godot 4.3+ with GDScript. The design document
+lives in Claude ("MOBA Game Design Document" in the MOBA Project folder). This
+file holds the rules every contributor, human or agent, follows in the code.
+
+## Design rules that code must respect
+
+- **Positionless.** No role select, no role-locked items, spells or economy. Never
+  write code that assumes a champion is a "support", "jungler" or "carry".
+  Champion *classes* (engage, warden, enchanter, mage, marksman, fighter, tank,
+  assassin) exist; positions do not.
+- **Data-driven.** Champion, ability and item numbers live in resource files under
+  `data/`, not in code. Balance changes should never need a code change.
+- **Readable combat.** Wind-ups, cooldowns and wave state should be visible. No
+  last-hit marker by default (an optional practice helper exists, toggled with H).
+- **No persistent power.** Gold, XP and items reset every match.
+- **Server-ready.** Game state changes go through the simulation in `entities/`
+  and `core/game.gd`, never directly from UI or input code. Phase 3 moves the
+  simulation to a dedicated server, so keep presentation and input separate from it.
+
+## Layout and ownership
+
+| Folder | Holds | Owner |
+| --- | --- | --- |
+| `core/game.gd` | Registry, rewards, match rules, input actions | Shared: change with care |
+| `core/main.gd` | Match setup, wave spawning | Shared |
+| `core/camera_rig.gd`, `core/player_controller.gd` | Camera, input to orders | game-client agent |
+| `core/bot_ai.gd` | Bot opponent | Shared |
+| `entities/` | Unit, champion, minion, tower, core, projectile | Simulation (shared). Visual-only methods belong to game-client |
+| `abilities/` | Ability data, runner, skillshot, area effect | Shared |
+| `data/` | Champion and (later) item resources | items agent owns item resources |
+| `items/` | Item data, effects, shop logic (to be created) | items agent |
+| `ui/` | HUD, shop panel, scoreboard, menus | ui agent |
+| `map/` | Lane, towers, fountains | Shared |
+
+Work outside your area only when the task needs it, keep those edits minimal, and
+say which shared files you touched and why.
+
+## Conventions
+
+- GDScript with tabs. Typed variables where the type is known; untyped for values
+  that come from other units (duck typing through `Game.units`).
+- New classes get `class_name` and a `##` doc comment explaining what they do.
+- Use `Game.flat_dist` for distances on the ground plane; the lane runs along X.
+- Per-frame simulation runs in `_process` (via `Unit._simulate`), not `_physics_process`.
+- Colours: blue team `Color(0.3, 0.55, 1.0)`, red team `Color(1.0, 0.32, 0.28)`.
+- Input actions are registered at runtime in `Game._setup_input()`. Add new ones there.
+
+## Testing
+
+Godot may not be installed where an agent runs. If you cannot run the project:
+check the code carefully by reading it, say plainly that it is untested, and list
+what the user should try in-game. Never claim something works without running it.
+
+## Commits
+
+One logical change per commit, with a message that says what changed for the
+player ("Shop opens with P at the fountain"), not just which files moved.
