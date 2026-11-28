@@ -40,6 +40,12 @@ var game_over := false
 var first_blood_taken := false
 ## Fog of war (core/vision.gd). Null means everyone sees everything.
 var vision = null
+## Per team: the enemy units that team could see at the last Vision.rebuild,
+## and which rebuild that was (see visible_enemies_of). Visibility only
+## changes when Vision rebuilds, so the list is worked out once per rebuild
+## instead of on every call (towers, minions and bots ask many times a frame).
+var _visible_cache: Array = [[], []]
+var _visible_key: Array = [-1, -1]
 ## Chosen on the champion select screen. Kept across restarts (R) so you
 ## replay as the same champion; null shows the select screen again.
 var picked_champion: ChampionData = null
@@ -115,6 +121,8 @@ func reset() -> void:
 	camera = null
 	world = null
 	vision = null
+	_visible_cache = [[], []]
+	_visible_key = [-1, -1]
 	match_time = 0.0
 	_next_passive_gold = 0.0
 	game_over = false
@@ -145,10 +153,12 @@ func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
 func register(u) -> void:
 	if not units.has(u):
 		units.append(u)
+		_visible_key = [-1, -1]
 
 
 func unregister(u) -> void:
 	units.erase(u)
+	_visible_key = [-1, -1]
 
 
 ## Living, targetable units that are not on `team`.
@@ -171,8 +181,21 @@ func can_see(team: int, u) -> bool:
 ## choosing targets; abilities already in flight still hit hidden units.
 func visible_enemies_of(team: int) -> Array:
 	var out := []
-	for u in enemies_of(team):
-		if can_see(team, u):
+	if not vision is Vision or team < 0 or team >= _visible_cache.size():
+		for u in enemies_of(team):
+			if can_see(team, u):
+				out.append(u)
+		return out
+	var key: int = vision.serial
+	if _visible_key[team] != key:
+		var seen := []
+		for u in units:
+			if is_instance_valid(u) and u.team != team and vision.is_visible_to(team, u):
+				seen.append(u)
+		_visible_cache[team] = seen
+		_visible_key[team] = key
+	for u in _visible_cache[team]:
+		if is_instance_valid(u) and u.alive and u.targetable:
 			out.append(u)
 	return out
 
