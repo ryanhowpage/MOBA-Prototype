@@ -163,7 +163,7 @@ static func on_takedown(champ) -> void:
 		champ.start_phase(r.at(r.duration, t))
 
 
-## Key 5: use an active relic. Returns "" on success, otherwise why not.
+## Key 8: use an active relic. Returns "" on success, otherwise why not.
 static func use_active(champ) -> String:
 	if champ.relic == null:
 		return "No relic yet: win one at the Relay gate"

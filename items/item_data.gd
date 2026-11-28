@@ -16,7 +16,7 @@ extends Resource
 ##   last_stand:    dropping below a health share grants a shield.
 ##                  Params: hp_threshold (0-1), shield, shield_per_level,
 ##                  duration, cooldown.
-##   ward:          ward-slot item that places wards (key 4). Charges refill
+##   ward:          ward-slot item that places wards (key 7). Charges refill
 ##                  over time. Params: charges, start_charges, recharge_time,
 ##                  duration, sight_radius, reveal_radius (how close an enemy
 ##                  must be to see it), place_range, max_active (oldest is
@@ -26,6 +26,11 @@ extends Resource
 ##   roaming:       bonus move speed after a while without dealing or taking
 ##                  damage, lost as soon as you fight.
 ##                  Params: out_of_combat_delay, bonus_move_speed.
+##   restore:       a consumable (tier "consumable"). Using it (the number
+##                  key of its item slot) spends one from the stack and restores
+##                  health and/or mana over time. Params: hp, mana (totals
+##                  restored), duration, cooldown (seconds before another of
+##                  the same item can be used).
 ##   none:          no passive.
 ##
 ## Actives: an item with `active` set has a button (Z for the first active
@@ -34,6 +39,10 @@ extends Resource
 ## cooldown (ability haste does not shorten it). The cooldown starts ready
 ## when the item is bought. ShopRules.max_active_items caps how many a
 ## champion can hold.
+##
+## Consumables: tier "consumable" items take one item slot as a stack
+## (Inventory.counts) of up to `max_stack`. They give no stats while held and
+## are never part of item builds.
 
 ## Stat fields summed by Inventory.stat_totals(), in display order.
 const STAT_FIELDS := [
@@ -42,11 +51,11 @@ const STAT_FIELDS := [
 	"energy_resist", "max_mana",
 	"hp_regen", "mana_regen", "move_speed", "heal_shield_power",
 ]
-const TIERS := ["starter", "component", "completed"]
+const TIERS := ["consumable", "starter", "component", "completed"]
 
 @export var id := ""
 @export var display_name := "Item"
-@export_enum("starter", "component", "completed") var tier: String = "component"
+@export_enum("consumable", "starter", "component", "completed") var tier: String = "component"
 ## Total price. Buying with owned components charges only the difference.
 @export var cost := 0
 ## Ids of the items this one is built from. Repeat an id to need two.
@@ -67,6 +76,8 @@ const TIERS := ["starter", "component", "completed"]
 @export var ward_slot := false
 ## False for items you can only get another way (quest rewards).
 @export var purchasable := true
+## Consumables only: how many one champion can carry.
+@export var max_stack := 1
 
 @export_group("Stats")
 @export var attack_damage := 0.0
@@ -97,13 +108,34 @@ const TIERS := ["starter", "component", "completed"]
 @export var heal_shield_power := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
 ## The item's active, or null for a passive-only item. Its `cooldown` is
 ## fixed; `mana_cost` is ignored. See "Actives" above.
 @export var active: AbilityData = null
+
+
+func is_consumable() -> bool:
+	return tier == "consumable"
+
+
+## Consumables: what using one does, for example "Restores 120 health over 10 s".
+func restore_text() -> String:
+	if effect != "restore":
+		return ""
+	var parts := PackedStringArray()
+	if param("hp", 0.0) > 0.0:
+		parts.append("%d health" % roundi(param("hp", 0.0)))
+	if param("mana", 0.0) > 0.0:
+		parts.append("%d mana" % roundi(param("mana", 0.0)))
+	return "Restores %s over %s s (%s s cooldown)" % [" and ".join(parts),
+			_num(param("duration", 10.0)), _num(param("cooldown", 10.0))]
+
+
+static func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
 
 
 func stat(field: String) -> float:

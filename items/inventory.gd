@@ -1,6 +1,9 @@
 class_name Inventory
 extends RefCounted
-## One champion's items: six item slots and one ward slot. Sums item stats for
+## One champion's items: six item slots and one ward slot. A consumable takes
+## an item slot like any item, as a stack of up to its max_stack. Items can be
+## rearranged between the six slots (swap_slots); number keys 1-6 use the
+## item in that slot. Sums item stats for
 ## Champion.recalculate_stats() and runs item passives (the utility quest,
 ## wounds, the low-health shield, ward charges) and tracks item active
 ## cooldowns. The buying and selling rules live in Shop;
@@ -27,6 +30,12 @@ var ward_recharge_left := 0.0
 ## Item id -> seconds until its active is ready again. Kept by id, so selling
 ## and rebuying an item does not reset its cooldown.
 var active_cooldowns := {}
+## How many are stacked in each item slot. Only read for consumables; any
+## other item counts as 1.
+var counts: Array = []
+## Consumables working right now: [{id, hp_rate, mana_rate, left}]. Their
+## cooldowns live in active_cooldowns, keyed by item id like the actives.
+var restores: Array = []
 
 var _quest_hit_cooldown := 0.0
 var _last_stand_cooldown := 0.0
@@ -42,6 +51,8 @@ var _undo: Array = []
 func _init(owner_champ) -> void:
 	champ = owner_champ
 	slots.resize(ITEM_SLOTS)
+	counts.resize(ITEM_SLOTS)
+	counts.fill(0)
 
 
 # ---------------------------------------------------------------- queries
@@ -76,7 +87,7 @@ func has_item(id: String) -> bool:
 ## True if any item slot (not the ward slot) holds a component or completed item.
 func has_non_starter() -> bool:
 	for it in slots:
-		if it != null and it.tier != "starter":
+		if it != null and it.tier != "starter" and not it.is_consumable():
 			return true
 	return false
 
@@ -142,6 +153,40 @@ func find_effect(effect: String) -> ItemData:
 	return null
 
 
+## How many items the stack in `slot` holds (1 for a non-consumable, 0 if empty).
+func count_at(slot: int) -> int:
+	var it := get_slot(slot)
+	if it == null:
+		return 0
+	if slot == WARD_SLOT or not it.is_consumable():
+		return 1
+	return maxi(1, int(counts[slot]))
+
+
+## How many of consumable `id` are held (it keeps one stack).
+func consumable_count(id: String) -> int:
+	var i := find_slot_with(id, [])
+	return count_at(i) if i >= 0 else 0
+
+
+## Consumable id -> count, for every consumable held.
+func consumable_counts() -> Dictionary:
+	var out := {}
+	for i in ITEM_SLOTS:
+		var it: ItemData = slots[i]
+		if it != null and it.is_consumable():
+			out[it.id] = count_at(i)
+	return out
+
+
+## Seconds left on the restore from consumable `id` (0 if it isn't working).
+func restore_left(id: String) -> float:
+	for r in restores:
+		if r.id == id:
+			return r.left
+	return 0.0
+
+
 ## Summed stats of every held item, keyed by ItemData.STAT_FIELDS.
 func stat_totals() -> Dictionary:
 	var out := {}
@@ -159,14 +204,46 @@ func stat_totals() -> Dictionary:
 
 # --------------------------------------------------------------- changes
 
-## Puts `item` in the ward slot or the first free item slot. Shop checks space first.
+## Puts `item` in the ward slot, on its consumable stack, or in the first free
+## item slot. Shop checks space first.
 func add(item: ItemData) -> void:
+	if item.is_consumable():
+		var held := find_slot_with(item.id, [])
+		if held >= 0:
+			counts[held] = count_at(held) + 1
+			return
 	if item.ward_slot:
 		ward = item
 	else:
 		var i := first_free_slot()
 		if i >= 0:
 			slots[i] = item
+			counts[i] = 1
+
+
+## Swaps the contents of item slots `a` and `b` (0-5); either may be empty.
+## Prefer Champion.order_swap_slots(a, b).
+func swap_slots(a: int, b: int) -> bool:
+	if a == b or a < 0 or b < 0 or a >= ITEM_SLOTS or b >= ITEM_SLOTS:
+		return false
+	if slots[a] == null and slots[b] == null:
+		return false
+	var it = slots[a]
+	slots[a] = slots[b]
+	slots[b] = it
+	var n = counts[a]
+	counts[a] = counts[b]
+	counts[b] = n
+	notify_changed()
+	return true
+
+
+## Removes one item from the stack in `slot` (clearing the slot at zero).
+func take_one(slot: int) -> void:
+	if count_at(slot) > 1:
+		counts[slot] = count_at(slot) - 1
+	else:
+		clear_slot(slot)
 
 
 func clear_slot(slot: int) -> void:
@@ -179,6 +256,7 @@ func clear_slot(slot: int) -> void:
 		ward = null
 	else:
 		slots[slot] = null
+		counts[slot] = 0
 
 
 func notify_changed() -> void:
@@ -197,6 +275,7 @@ func record_undo(gold_change: int, pool_change := 0) -> void:
 		"slots": slots.duplicate(),
 		"ward": ward,
 		"quest_gold": quest_gold,
+		"counts": counts.duplicate(),
 		"gold_change": gold_change,
 		"pool_change": pool_change,
 	})
@@ -216,6 +295,7 @@ func undo_last() -> bool:
 	slots = snap["slots"]
 	ward = snap["ward"]
 	quest_gold = snap["quest_gold"]
+	counts = snap.get("counts", counts)
 	champ.gold = maxi(0, champ.gold - int(snap["gold_change"]))
 	var pool_change: int = snap.get("pool_change", 0)
 	if pool_change != 0 and Game.pool != null:
@@ -233,12 +313,77 @@ func tick(delta: float) -> void:
 	_last_stand_cooldown = maxf(0.0, _last_stand_cooldown - delta)
 	for id in active_cooldowns.keys():
 		active_cooldowns[id] = maxf(0.0, active_cooldowns[id] - delta)
+	_tick_restores(delta)
 	_tick_ward_charges(delta)
 	_out_of_combat += delta
 	_update_roaming()
 	# Undo only lasts for the current fountain visit.
 	if not _undo.is_empty() and not champ.at_fountain():
 		_undo.clear()
+
+
+# ------------------------------------------------------------ consumables
+
+## Why consumable `it` can't be used now, or "" if it can. Consumables work
+## while silenced, not while stunned, knocked, dashing or in stasis, and not
+## when everything they restore is already full.
+func why_cannot_use(it: ItemData) -> String:
+	if it == null or not it.is_consumable():
+		return "Not a consumable"
+	if consumable_count(it.id) <= 0:
+		return "None left"
+	if not champ.alive or champ.in_stasis() or champ.dashing or champ.knocked or champ.is_stunned():
+		return "Can't use that now"
+	if active_cooldown(it) > 0.0:
+		return "Cooling down"
+	var wants_hp: bool = it.param("hp", 0.0) > 0.0 and champ.hp < champ.max_hp
+	var wants_mana: bool = it.param("mana", 0.0) > 0.0 and champ.mana < champ.max_mana
+	if not wants_hp and not wants_mana:
+		return "Already full"
+	return ""
+
+
+## Spends one of consumable `it` and starts its restore and cooldown. A
+## second use of the same item while one runs replaces it (the cooldown
+## normally prevents that). Prefer Champion.order_use_consumable(id).
+func use_consumable(it: ItemData) -> bool:
+	if why_cannot_use(it) != "":
+		return false
+	take_one(find_slot_with(it.id, []))
+	var duration := maxf(0.1, it.param("duration", 10.0))
+	restores = restores.filter(func(r): return r.id != it.id)
+	restores.append({
+		"id": it.id, "left": duration,
+		"hp_rate": it.param("hp", 0.0) / duration,
+		"mana_rate": it.param("mana", 0.0) / duration,
+	})
+	active_cooldowns[it.id] = it.param("cooldown", 10.0)
+	_undo.clear()
+	notify_changed()
+	return true
+
+
+## Restores tick health (through Champion.heal, so wounds cut it) and mana.
+func _tick_restores(delta: float) -> void:
+	if restores.is_empty():
+		return
+	if not champ.alive:
+		restores.clear()
+		champ.inventory_changed.emit(champ)
+		return
+	var ended := false
+	for r in restores:
+		var step := minf(delta, r.left)
+		r.left -= delta
+		if r.hp_rate > 0.0:
+			champ.heal(r.hp_rate * step)
+		if r.mana_rate > 0.0:
+			champ.mana = minf(champ.max_mana, champ.mana + r.mana_rate * step)
+		if r.left <= 0.0:
+			ended = true
+	if ended:
+		restores = restores.filter(func(r): return r.left > 0.0)
+		champ.inventory_changed.emit(champ)
 
 
 ## Ward charges refill one at a time up to the item's `charges`.

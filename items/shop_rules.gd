@@ -14,6 +14,14 @@ extends Resource
 ## shop window's "Suggested next" button. A suggestion only: anyone can buy any item.
 ## "default" covers classes without their own list.
 @export var recommended_builds: Dictionary = {}
+## Consumables bots buy with their starter, per champion class: item ids in
+## buy order, repeated for more than one. Bots buy what their gold covers
+## after the starter and restock later. Not shown in builds: consumables
+## never affect item builds. "default" covers classes without their own list.
+@export var starting_consumables: Dictionary = {}
+## Bots keep buying consumables back up to their starting list on each
+## fountain visit until they own this many completed items.
+@export var bot_restock_until_completed := 2
 
 @export_group("Resist swaps")
 ## When the enemy team's average ChampionData.energy_damage_share() is at

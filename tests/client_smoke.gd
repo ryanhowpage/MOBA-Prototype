@@ -8,7 +8,9 @@ extends Node
 ## little through the same objects the mouse and keyboard use (NetChampion
 ## orders, the shop): it checks the HUD and puppets appear, a move order moves
 ## us, a skill point and a cast reach the server, an item can be bought at the
-## fountain, shots from the server are drawn, and every champion is listed.
+## fountain, a Plasma Ampoule bought there and drunk outside after a cast
+## syncs its stack, restore and cooldown, moving an item between slots syncs, shots from the server are drawn,
+## and every champion is listed.
 ## It takes Sprint Jets and Barrier Pulse in the draft and checks it plays
 ## with them, that F reaches the server, and that everyone's spells arrive.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -159,6 +161,16 @@ func _run() -> void:
 			with_spells += 1
 	_check(with_spells == 2 * int(_net.lobby.get("team_size", 1)), "every champion's spells arrive for the scoreboard (%d)" % with_spells)
 
+	# Consumables: buy a Plasma Ampoule at the fountain (if a bot playing this
+	# seat before us left the gold). It is drunk later, away from the fountain.
+	var vial := Shop.get_item("plasma_ampoule")
+	var held := me.inventory.consumable_count(vial.id)
+	if held < vial.max_stack and me.gold >= vial.cost:
+		me.order_buy(vial.id)
+		await _wait(0.6)
+		_check(me.inventory.consumable_count(vial.id) == held + 1, "bought a Plasma Ampoule: stack %d -> %d" % [held, me.inventory.consumable_count(vial.id)])
+		held = me.inventory.consumable_count(vial.id)
+
 	# G at the fountain: the server answers why nothing happened.
 	var notices := []
 	_net.notice_received.connect(func(text, _c): notices.append(text))
@@ -175,6 +187,49 @@ func _run() -> void:
 	await _wait(1.5)
 	var moved := Game.flat_dist(start, me.global_position)
 	_check(moved > 3.0, "move orders move us (%.1f units)" % moved)
+
+	# Out of the fountain: cast again to spend mana, drink the ampoule and
+	# watch the server's answer come back in our private state.
+	if held > 0 and key != "":
+		var waited := 0.0
+		while me.at_fountain() and waited < 4.0:
+			me.order_move(dest)
+			await _wait(0.2)
+			waited += 0.2
+		waited = 0.0
+		while not me.can_cast(key) and waited < 8.0:
+			await _wait(0.2)
+			waited += 0.2
+		me.cast(key, me.global_position + Vector3(4.0, 0.0, 0.0))
+		await _wait(0.5)
+		var mana_before := me.mana
+		_check(not me.at_fountain() and me.mana < me.max_mana, "out of the fountain with mana spent (%.0f / %.0f)" % [me.mana, me.max_mana])
+		_check(me.order_use_consumable(vial.id), "drinking a Plasma Ampoule is sent to the server")
+		await _wait(1.0)
+		_check(me.inventory.consumable_count(vial.id) == held - 1, "the stack drops to %d" % me.inventory.consumable_count(vial.id))
+		_check(me.inventory.restore_left(vial.id) > 0.0 and me.inventory.active_cooldown(vial) > 0.0,
+			"its restore (%.1f s) and cooldown (%.1f s) arrive from the server" % [me.inventory.restore_left(vial.id), me.inventory.active_cooldown(vial)])
+		_check(me.mana > mana_before, "mana climbs (%.0f -> %.0f)" % [mana_before, me.mana])
+	else:
+		print("SKIP  no Plasma Ampoule or ability to test with (a bot spent the gold)")
+
+	# Drag an item to another slot: the swap goes to the server and comes back.
+	var from_slot := -1
+	var to_slot := -1
+	for i in Inventory.ITEM_SLOTS:
+		if me.inventory.get_slot(i) != null and from_slot < 0:
+			from_slot = i
+		elif me.inventory.get_slot(i) == null:
+			to_slot = i
+	if from_slot >= 0 and to_slot >= 0:
+		var moving: ItemData = me.inventory.get_slot(from_slot)
+		var n := me.inventory.count_at(from_slot)
+		_check(me.order_swap_slots(from_slot, to_slot), "moving %s from slot %d to %d is sent" % [moving.display_name, from_slot + 1, to_slot + 1])
+		await _wait(0.6)
+		_check(me.inventory.get_slot(to_slot) == moving and me.inventory.get_slot(from_slot) == null and me.inventory.count_at(to_slot) == n,
+			"the server moved it (slot %d now holds %s)" % [to_slot + 1, me.inventory.get_slot(to_slot).display_name if me.inventory.get_slot(to_slot) else "nothing"])
+	else:
+		print("SKIP  no item and free slot to test moving")
 
 	# Minion waves start after 5 s: wait for their shots.
 	t = 0.0
@@ -206,6 +261,6 @@ func _run() -> void:
 func _cheapest_buyable(c) -> ItemData:
 	var best: ItemData = null
 	for it in Shop.all_items():
-		if it.cost > 0 and Shop.can_buy(c, it) and (best == null or it.cost < best.cost):
+		if it.cost > 0 and not it.is_consumable() and Shop.can_buy(c, it) and (best == null or it.cost < best.cost):
 			best = it
 	return best

@@ -70,6 +70,7 @@ func _think_common() -> bool:
 	if not champ.dashing and not champ.at_fountain():
 		enemy = _pick_enemy()
 		_try_item_actives(champ.hp / champ.max_hp)
+		_try_consumables()
 	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
 		return true
 	if champ.at_fountain():
@@ -209,15 +210,91 @@ func _pick_talent(tier: TalentTier) -> int:
 	return best
 
 
-## Buys along the suggested build until nothing more is affordable, and
-## picks up the free Sensor Buoy if its ward slot is empty.
+## Buys along the suggested build until nothing more is affordable, picks
+## up the free Sensor Buoy if its ward slot is empty, then restocks
+## consumables with what is left. Consumables are sold off when the build
+## needs their slot.
 func _shop() -> void:
 	if champ.inventory.ward == null:
 		champ.order_buy("scout_ward")
 	for _i in Inventory.ITEM_SLOTS + 1:
 		var item := Shop.next_purchase(champ)
+		if item == null and _sell_consumables_for_build():
+			item = Shop.next_purchase(champ)
 		if item == null or not champ.order_buy(item.id):
-			return
+			break
+	_restock_consumables()
+
+
+## When the next build item is affordable but the slots are full, sells a
+## consumable stack to make room. Returns true if it sold one.
+func _sell_consumables_for_build() -> bool:
+	var inv: Inventory = champ.inventory
+	var target := Shop.next_build_target(champ)
+	if target == null or target.ward_slot or inv.free_slot_count() > 0:
+		return false
+	for i in Inventory.ITEM_SLOTS:
+		var it: ItemData = inv.slots[i]
+		if it == null or not it.is_consumable():
+			continue
+		var refund := Shop.sell_price(it) * inv.count_at(i)
+		if Shop.spendable_gold(champ) + refund < Shop.buy_price(champ, target):
+			return false
+		while inv.get_slot(i) == it:
+			if not champ.order_sell(i):
+				return false
+		return true
+	return false
+
+
+## Tops consumables back up to the class's starting list
+## (ShopRules.starting_consumables) until the bot owns
+## bot_restock_until_completed completed items.
+func _restock_consumables() -> void:
+	var completed := 0
+	for it in champ.inventory.items():
+		if it.tier == "completed":
+			completed += 1
+	if completed >= Shop.rules().bot_restock_until_completed:
+		return
+	# Never take a slot the build still needs: only stack, or use a free slot
+	# while the build leaves at least one open.
+	var build_left := 0
+	for id in Shop.recommended_build(champ):
+		var b := Shop.get_item(id)
+		if b != null and not b.ward_slot and b.tier != "starter" and not champ.inventory.has_item(id):
+			build_left += 1
+	var wanted := {}
+	for id in Shop.starting_consumables(champ.data, null):
+		wanted[id] = int(wanted.get(id, 0)) + 1
+		if champ.inventory.consumable_count(id) < wanted[id]:
+			var it := Shop.get_item(id)
+			var new_slot: bool = champ.inventory.consumable_count(id) == 0
+			if new_slot and champ.inventory.free_slot_count() <= 1 and build_left > 0:
+				continue
+			if not Shop.can_buy(champ, it) or not champ.order_buy(id):
+				return
+
+
+## Drinks a health consumable when hurt and a mana one when low, one of each
+## at a time. Never at the fountain or while recalling (both refill anyway).
+func _try_consumables() -> bool:
+	if champ.is_recalling() or champ.inventory == null:
+		return false
+	for it: ItemData in champ.inventory.items():
+		if not it.is_consumable():
+			continue
+		if champ.inventory.restore_left(it.id) > 0.0 or champ.inventory.why_cannot_use(it) != "":
+			continue
+		var hp_gain := it.param("hp", 0.0)
+		var mana_gain := it.param("mana", 0.0)
+		var hurt: bool = hp_gain > 0.0 and champ.hp < champ.max_hp * 0.6 \
+				and champ.max_hp - champ.hp >= hp_gain * 0.8
+		var dry: bool = mana_gain > 0.0 and champ.mana < champ.max_mana * 0.35 \
+				and champ.max_mana - champ.mana >= mana_gain * 0.8
+		if (hurt or dry) and champ.order_use_consumable(it.id):
+			return true
+	return false
 
 
 func _wants_to_shop() -> bool:
@@ -226,7 +303,8 @@ func _wants_to_shop() -> bool:
 		return false
 	var price := Shop.buy_price(champ, target)
 	# Needs a free slot unless the purchase uses up owned components.
-	var fits: bool = target.ward_slot or champ.inventory.free_slot_count() > 0 or price < target.cost
+	var fits: bool = target.ward_slot or champ.inventory.free_slot_count() > 0 or price < target.cost \
+			or not champ.inventory.consumable_counts().is_empty()
 	if Shop.spendable_gold(champ) < price or not fits:
 		return false
 	return not _enemy_valid() or Game.flat_dist(champ.global_position, enemy.global_position) > 10.0

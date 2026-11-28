@@ -4,11 +4,18 @@ extends HBoxContainer
 ## the ward slot. Hover a slot for the item's stats. The bar only reads the
 ## inventory; clicks are reported through signals and the HUD decides what
 ## they do (open the item in the shop, or sell it while the shop is open).
-## Items with an active show their key (Z or X) in the top-left corner and
-## darken with a countdown while the active recharges.
+## Each slot shows its number key (1-6, 7 for the ward slot) in the top-left
+## corner; items with an active add their Z or X and darken with a countdown
+## while the active recharges. A consumable shows its stack count, its
+## cooldown, and a strip that drains while it restores.
+##
+## Drag an item onto another item slot to swap them (slot_dropped); the HUD
+## turns that into Champion.order_swap_slots, so it works online too.
 
 signal slot_left_clicked(slot: int)
 signal slot_right_clicked(slot: int)
+## An item was dragged from item slot `from` onto item slot `to` (both 0-5).
+signal slot_dropped(from: int, to: int)
 
 const SLOT_SIZE := Vector2(96, 60)
 const WARD_GAP := 14
@@ -16,6 +23,7 @@ const COL_EMPTY := Color(1, 1, 1, 0.35)
 const COL_QUEST := Color(1.0, 0.85, 0.35)
 const COL_WARD := Color(0.55, 1.0, 0.6)
 const ACTIVE_KEYS := ["Z", "X"]
+const COL_RESTORE := Color(0.55, 1.0, 0.75)
 
 var champ = null
 
@@ -48,6 +56,8 @@ func _make_slot(slot: int) -> Dictionary:
 	b.add_theme_stylebox_override("pressed", hover)
 	add_child(b)
 	b.gui_input.connect(_on_slot_input.bind(slot))
+	if slot < Inventory.ITEM_SLOTS:
+		b.set_drag_forwarding(_drag_data.bind(slot, b), _can_drop.bind(slot), _drop.bind(slot))
 
 	# Item picture, centered in the slot. The name moves to the tooltip.
 	var icon := TextureRect.new()
@@ -144,9 +154,15 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	icon.texture = it.icon if it != null else null
 	icon.visible = icon.texture != null
 	var active_index := inv.active_items().find(it) if it != null and it.active != null else -1
-	var cd_left := inv.active_cooldown(it) if active_index >= 0 else 0.0
-	(s["key"] as Label).visible = active_index >= 0
-	(s["key"] as Label).text = ACTIVE_KEYS[active_index] if active_index >= 0 and active_index < ACTIVE_KEYS.size() else ""
+	var consumable: bool = it != null and it.is_consumable()
+	var cd_left := inv.active_cooldown(it) if active_index >= 0 or consumable else 0.0
+	var key_text := str(slot + 1)
+	if active_index >= 0 and active_index < ACTIVE_KEYS.size():
+		key_text += " " + ACTIVE_KEYS[active_index]
+	# Empty slots show their key too, dimmed, so the 1-6 layout is always visible.
+	(s["key"] as Label).visible = true
+	(s["key"] as Label).text = key_text
+	(s["key"] as Label).modulate = Color.WHITE if it != null else Color(1, 1, 1, 0.45)
 	(s["cd_shade"] as ColorRect).visible = cd_left > 0.0
 	(s["cd_label"] as Label).text = "%d" % int(ceilf(cd_left))
 	# With a picture, the label only carries ward charges, in the bottom corner.
@@ -169,10 +185,15 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 		tip += "\n" + it.identity
 	if active_index >= 0:
 		var key_name: String = ACTIVE_KEYS[active_index] if active_index < ACTIVE_KEYS.size() else "?"
-		tip += "\nActive (%s): %s" % [key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
-	if slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
+		tip += "\nActive (%d or %s): %s" % [slot + 1, key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
+	if consumable:
+		_show_stack(s, inv, it, slot)
+		tip += "\n%d / %d   %d: drink one\n%s" % [inv.count_at(slot), it.max_stack, slot + 1, it.restore_text()]
+		if inv.restore_left(it.id) > 0.0:
+			tip += "\nRestoring: %d s left" % int(ceilf(inv.restore_left(it.id)))
+	elif slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
 		_show_ward_charges(s, inv, it)
-		tip += "\nCharges %d / %d  (4 places a ward at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0))]
+		tip += "\nCharges %d / %d  (7 places a ward at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0))]
 		if inv.ward_charges < int(it.param("charges", 2.0)):
 			tip += "\nNext charge in %d s" % int(ceilf(inv.ward_recharge_left))
 	elif it.effect == "utility_quest":
@@ -184,8 +205,54 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	else:
 		bg.visible = false
 	if it.purchasable:
-		tip += "\nSells for %d (right-click with the shop open)" % Shop.sell_price(it)
+		tip += "\n%s for %d (right-click with the shop open)" % ["Sells one" if consumable else "Sells", Shop.sell_price(it)]
+	if slot < Inventory.ITEM_SLOTS:
+		tip += "\nDrag to another slot to move it"
 	b.tooltip_text = tip
+
+
+## Consumable slot: the stack count in the bottom corner, and a strip that
+## drains while its restore runs (reuses the quest strip).
+func _show_stack(s: Dictionary, inv: Inventory, it: ItemData, slot: int) -> void:
+	var l: Label = s["label"]
+	var n := inv.count_at(slot)
+	l.text = str(n) if it.icon != null else "%s\n%d" % [it.display_name, n]
+	var left := inv.restore_left(it.id)
+	var bg: ColorRect = s["quest_bg"]
+	bg.visible = left > 0.0
+	(s["quest_fill"] as ColorRect).color = COL_RESTORE
+	(s["quest_fill"] as ColorRect).anchor_right = clampf(left / maxf(it.param("duration", 10.0), 0.01), 0.0, 1.0)
+
+
+# ------------------------------------------------------------ drag and drop
+
+## Starts dragging the item in `slot`, with its picture under the cursor.
+func _drag_data(_at: Vector2, slot: int, b: Button) -> Variant:
+	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
+		return null
+	var it: ItemData = champ.inventory.get_slot(slot)
+	if it == null:
+		return null
+	var preview := TextureRect.new()
+	preview.texture = it.icon
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.size = Vector2(SLOT_SIZE.y, SLOT_SIZE.y)
+	preview.modulate = Color(1, 1, 1, 0.8)
+	if b.get_viewport().gui_is_dragging():
+		b.set_drag_preview(preview)
+	else:
+		preview.free()
+	return {"inventory_slot": slot}
+
+
+func _can_drop(_at: Vector2, data: Variant, slot: int) -> bool:
+	return data is Dictionary and data.has("inventory_slot") and int(data["inventory_slot"]) != slot
+
+
+func _drop(_at: Vector2, data: Variant, slot: int) -> void:
+	if _can_drop(_at, data, slot):
+		slot_dropped.emit(int(data["inventory_slot"]), slot)
 
 
 ## Ward slot: "Sensor Buoy  2/2" and a strip that fills as the next charge
@@ -207,10 +274,12 @@ func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
 	fill.anchor_right = clampf(1.0 - inv.ward_recharge_left / recharge, 0.0, 1.0)
 
 
+## Left-click acts on release, so pressing to start a drag doesn't also open
+## the item in the shop (a finished drag's release goes to the drop target).
 func _on_slot_input(event: InputEvent, slot: int) -> void:
-	if not (event is InputEventMouseButton and event.pressed):
+	if not event is InputEventMouseButton:
 		return
-	if event.button_index == MOUSE_BUTTON_LEFT:
+	if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		slot_left_clicked.emit(slot)
-	elif event.button_index == MOUSE_BUTTON_RIGHT:
+	elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		slot_right_clicked.emit(slot)

@@ -7,6 +7,12 @@ script = ExtResource("1_rules")
 starting_gold = 500
 sell_ratio = 0.7
 max_active_items = 2
+starting_consumables = {
+"Enchanter": ["plasma_ampoule", "nanogel_injector", "plasma_ampoule"],
+"Mage": ["plasma_ampoule", "nanogel_injector", "plasma_ampoule"],
+"default": ["nanogel_injector", "nanogel_injector", "plasma_ampoule"]
+}
+bot_restock_until_completed = 2
 recommended_builds = {
 "Tank": ["iron_buckler", "plated_greaves", "bulwark_plate", "faraday_shroud", "last_stand_aegis", "signal_jammer"],
 "Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "faraday_shroud", "interceptor_harness", "last_stand_aegis"],

@@ -13,6 +13,12 @@ extends RefCounted
 ## the query functions here (can_buy, why_cannot_buy, buy_price, sell_price,
 ## items_by_tier, builds_into, ...) are safe to call from anywhere.
 ##
+## Consumables (tier "consumable") take an item slot as one stack per item,
+## up to the item's max_stack; buying more adds to the stack. Selling a stack
+## sells one at a time. They are not part of builds: recommended paths, saved
+## builds and Suggested next ignore them (bots buy them from
+## ShopRules.starting_consumables).
+##
 ## Items are every ItemData .tres in data/items/; adding an item needs no code.
 
 const ITEMS_DIR := "res://data/items/"
@@ -126,6 +132,15 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 	if not champ.at_fountain():
 		return "Only at your fountain"
 	var inv: Inventory = champ.inventory
+	if item.is_consumable():
+		var held := inv.consumable_count(item.id)
+		if held >= item.max_stack:
+			return "You can carry only %d" % item.max_stack
+		if held == 0 and inv.free_slot_count() < 1:
+			return "Inventory is full"
+		if spendable_gold(champ) < item.cost:
+			return "Not enough gold"
+		return ""
 	if item.unique and inv.has_item(item.id):
 		return "Already owned"
 	var used := []
@@ -182,7 +197,7 @@ static func buy(champ, item: ItemData) -> bool:
 		return false
 	var inv: Inventory = champ.inventory
 	var used := []
-	var price := item.cost - _plan(inv, item, used)
+	var price := item.cost - (0 if item.is_consumable() else _plan(inv, item, used))
 	# Once unlocked, the team pool pays first and the player covers the rest.
 	var from_pool := 0
 	if spendable_gold(champ) > champ.gold:
@@ -219,6 +234,7 @@ static func _plan(inv: Inventory, item: ItemData, used: Array) -> int:
 
 # ------------------------------------------------------- selling and undo
 
+## For a consumable, the price of one from the stack.
 static func sell_price(item: ItemData) -> int:
 	if item == null:
 		return 0
@@ -238,7 +254,7 @@ static func sell(champ, slot: int) -> bool:
 	var inv: Inventory = champ.inventory
 	var value := sell_price(inv.get_slot(slot))
 	inv.record_undo(value)
-	inv.clear_slot(slot)
+	inv.take_one(slot)
 	champ.gold += value
 	inv.notify_changed()
 	return true
@@ -323,6 +339,25 @@ static func recommended_paths(data: Resource) -> Array:
 	return _champion_builds.paths_for(data)
 
 
+## The consumables bots buy alongside their starter, as item ids in buy order
+## (repeated for more than one): the class's list in
+## ShopRules.starting_consumables, cut to what the starting gold covers after
+## `starter` (an ItemData, or null for the whole list).
+static func starting_consumables(data: Resource, starter: ItemData) -> Array:
+	var lists: Dictionary = rules().starting_consumables
+	var cls: String = data.champion_class if data != null and "champion_class" in data else ""
+	var wanted: Array = lists.get(cls, lists.get("default", []))
+	var budget := rules().starting_gold - (starter.cost if starter != null else 0)
+	var out := []
+	for id in wanted:
+		var it := get_item(str(id))
+		if it == null or not it.is_consumable() or it.cost > budget:
+			continue
+		budget -= it.cost
+		out.append(it.id)
+	return out
+
+
 ## The next item on the suggested build that the champion does not own yet.
 ## Starters are skipped once a component or completed item is owned.
 static func next_build_target(champ) -> ItemData:
@@ -331,11 +366,12 @@ static func next_build_target(champ) -> ItemData:
 
 ## The next item in `ids` (a build in buy order) that the champion does not
 ## own yet. Starters are skipped once a component or completed item is owned.
+## Consumables are never part of a build and are skipped.
 static func next_in_build(champ, ids: Array) -> ItemData:
 	var inv: Inventory = champ.inventory
 	for id in ids:
 		var item := get_item(id)
-		if item == null or inv.has_item(item.id):
+		if item == null or item.is_consumable() or inv.has_item(item.id):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
 			continue

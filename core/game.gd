@@ -365,7 +365,11 @@ func _setup_input() -> void:
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
 	_add_key("toggle_shop", KEY_P)
-	_add_key("place_ward", KEY_4)
+	# Item slots 1-6 (drink a consumable or fire an item's active). Each slot
+	# is its own action so a keybind menu can remap them later.
+	for i in Inventory.ITEM_SLOTS:
+		_add_key("item_slot_%d" % (i + 1), KEY_1 + i)
+	_add_key("place_ward", KEY_7)
 	_add_key("item_active_1", KEY_Z)
 	_add_key("item_active_2", KEY_X)
 	# Utility spells (data/spells/), picked at champion select.
@@ -379,7 +383,7 @@ func _setup_input() -> void:
 	_add_key("team_buff_2", KEY_F6)
 	_add_key("team_buff_3", KEY_F7)
 	_add_key("team_buff_4", KEY_F8)
-	_add_key("relic_active", KEY_5)
+	_add_key("relic_active", KEY_8)
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)

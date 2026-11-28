@@ -5,6 +5,16 @@ def cell(extra):
     return S('<rect x="42" y="30" width="44" height="72" rx="8"/><rect x="54" y="22" width="20" height="10" rx="3"/>') + HALO(64, 66, 26) + extra
 
 GLYPHS = {
+# ---- consumables
+"nanogel_injector": ("consumable", "tank",
+  S('<rect x="46" y="34" width="36" height="62" rx="7"/><rect x="56" y="22" width="16" height="12" rx="3"/><path d="M60,96 L68,96 L66,112 L62,112 Z"/>')
+  + L('<rect x="52" y="44" width="24" height="42" rx="3"/>', 1.6, "ACC")
+  + HALO(64, 65, 20) + L('<path d="M64,54 L64,76 M53,65 L75,65"/>', 5)
+  + L('<path d="M40,28 L48,36 M88,28 L80,36"/>', 2, "ACC")),
+"plasma_ampoule": ("consumable", "mage",
+  S('<path d="M54,22 L74,22 L74,30 L70,30 L70,46 Q92,56 92,78 Q92,106 64,106 Q36,106 36,78 Q36,56 58,46 L58,30 L54,30 Z"/>')
+  + L('<path d="M42,80 Q53,72 64,80 T86,80"/>', 1.8, "ACC")
+  + HALO(64, 82, 22) + L('<path d="M68,60 L58,82 L67,82 L61,98 L74,76 L65,76 Z"/>', 2.6)),
 # ---- starters
 "duelists_blade": ("starter", "marksman",
   S('<path d="M40,86 L88,30 L102,24 L96,40 L50,96 Z"/><path d="M30,78 L36,72 L58,94 L52,100 Z"/><path d="M38,92 L44,98 L30,112 L24,106 Z"/>')
