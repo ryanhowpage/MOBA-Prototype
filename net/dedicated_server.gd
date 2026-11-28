@@ -67,7 +67,7 @@ signal disconnected
 ## 7: consumables, item slot keys and moving items between slots.
 ## 8: effect recipes and events, status flags; see visuals/fx_director.gd.
 ## 9: flat armor and energy pen and their items).
-const PROTOCOL_VERSION := 11
+const PROTOCOL_VERSION := 12
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -763,7 +763,20 @@ func _private_state(c) -> Dictionary:
 		"channel_left": c.channel_left, "channel_time": c.channel_time, "channel_label": c.channel_label,
 		"pool_gold": Game.pool.gold[c.team] if Game.pool != null else 0.0,
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
+		"teleport": _teleport_state(c),
 	}
+
+
+## What the client needs for T (5v5): why it can't base-teleport now ("" if
+## it can) and the destinations it would pick from, as [x, z, label].
+func _teleport_state(c) -> Dictionary:
+	var ts = Game.team_systems
+	if ts == null:
+		return {"why": "Base teleport is only on the 5v5 map", "dests": []}
+	var dests := []
+	for d in ts.teleport_destinations(c.team):
+		dests.append([d.pos.x, d.pos.z, d.label])
+	return {"why": ts.why_cannot_teleport(c), "dests": dests}
 
 
 ## The consumables working on a champion: item id -> seconds left (for the HUD).
@@ -1179,6 +1192,21 @@ func rpc_place_ward(pos: Vector2) -> void:
 		c.order_place_ward(_ground(pos))
 
 
+## T then a click (5v5): base teleport to the destination nearest `pos`.
+## The server checks everything (open, in the fountain, no cell, a
+## destination) and answers with a notice if it didn't start.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_base_teleport(pos: Vector2) -> void:
+	var c = _order_champ()
+	if c == null or not _ok_pos(pos):
+		return
+	var why := "Base teleport is only on the 5v5 map"
+	if Game.team_systems != null:
+		why = Game.team_systems.start_teleport(c, _ground(pos))
+	if why != "":
+		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_recall() -> void:
 	var c = _order_champ()
@@ -1320,6 +1348,7 @@ func send_pick_talent(index: int) -> void: rpc_pick_talent.rpc_id(1, index)
 func send_interact() -> void: rpc_interact.rpc_id(1)
 func send_place_ward(p: Vector3) -> void: rpc_place_ward.rpc_id(1, Vector2(p.x, p.z))
 func send_recall() -> void: rpc_recall.rpc_id(1)
+func send_base_teleport(p: Vector3) -> void: rpc_base_teleport.rpc_id(1, Vector2(p.x, p.z))
 func send_buy(item_id: String) -> void: rpc_buy.rpc_id(1, item_id)
 func send_sell(slot: int) -> void: rpc_sell.rpc_id(1, slot)
 func send_undo() -> void: rpc_undo.rpc_id(1)
