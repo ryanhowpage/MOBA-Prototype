@@ -84,6 +84,8 @@ godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champio
 
 The test clients ready up and draft on their own (`tests/draft_autopilot.gd`).
 `tests/draft_smoke.tscn` tests the draft rules with no network at all.
+`tests/unique_champions_smoke.tscn` checks that each champion plays at most
+once per match, in single player (your pick, bot picks, Auto bots) and online.
 `server_smoke` checks the protocol and fog of war (add `--address=` to test a
 server on another computer). `client_smoke` opens the real client scene and
 buys, levels, casts and walks through the same calls the mouse and shop use.
