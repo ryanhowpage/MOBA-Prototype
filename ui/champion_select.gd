@@ -10,9 +10,12 @@ extends CanvasLayer
 ## starts the match.
 ##
 ## Click a card or press 1-9 (or the arrow keys) to pick. Enter or Start begins.
-## Cards wrap into a grid of GRID_COLUMNS, so the whole roster fits on screen.
+## Cards wrap into a grid of up to GRID_COLUMNS (fewer in a narrow window)
+## inside a scrolling window GRID_VISIBLE_ROWS tall (one row in a short
+## window; mouse wheel or the scroll bar), so the bot rows, relics and Start
+## have room below it from 1280x720 up.
 ## Hovering a card shows that champion's 3D model turning beside it, with its
-## passive and abilities (ui/champion_hover_card.gd; scroll the mouse wheel to
+## passive and abilities (ui/champion_hover_card.gd; Shift + mouse wheel to
 ## step through them).
 
 signal confirmed(pick: ChampionData, team_size: int)
@@ -20,6 +23,8 @@ signal confirmed(pick: ChampionData, team_size: int)
 const DATA_DIR := "res://data/"
 const CARD_SIZE := Vector2(178, 0)
 const GRID_COLUMNS := 8
+## Rows of cards the champion window shows before it scrolls.
+const GRID_VISIBLE_ROWS := 2
 const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85)}
 const COL_BG := DarkRelay.VOID
 const COL_CARD := Color(DarkRelay.HULL, 0.95)
@@ -43,6 +48,14 @@ var _selected := 0
 var _team_size := 2
 var _lineup: RichTextLabel
 var _detail: RichTextLabel
+var _grid_scroll: ScrollContainer
+var _grid: GridContainer
+var _col: VBoxContainer
+## Bot pickers stack champion over lane in narrow windows (see _layout()).
+var _bots_stacked := false
+## Rows of cards the champion window shows (GRID_VISIBLE_ROWS, or 1 in a
+## short window).
+var _visible_rows := GRID_VISIBLE_ROWS
 ## Bot picks, per team ([blue, red]) and team slot: a ChampionData (null =
 ## the roster's usual champion) and a MatchSetup lane choice. core/main.gd
 ## copies them to Game when the match starts.
@@ -86,6 +99,8 @@ func _ready() -> void:
 				bot_lanes[t][i] = MatchSetup.LANE_AUTO
 	_build()
 	_refresh()
+	_layout.call_deferred()
+	get_viewport().size_changed.connect(_layout)
 
 
 ## Every ChampionData resource in res://data/, sorted by name.
@@ -130,6 +145,7 @@ func _build() -> void:
 	scroll.add_child(center)
 
 	var col := VBoxContainer.new()
+	_col = col
 	col.add_theme_constant_override("separation", 10)
 	center.add_child(col)
 
@@ -147,13 +163,18 @@ func _build() -> void:
 	row.columns = mini(GRID_COLUMNS, maxi(1, _champions.size()))
 	row.add_theme_constant_override("h_separation", 10)
 	row.add_theme_constant_override("v_separation", 8)
+	_grid_scroll = ScrollContainer.new()
+	_grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_grid_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_grid_scroll.add_child(row)
 	var grid_center := CenterContainer.new()
-	grid_center.add_child(row)
+	grid_center.add_child(_grid_scroll)
 	col.add_child(grid_center)
 	for i in _champions.size():
 		var card := _make_card(i, _champions[i])
 		row.add_child(card)
 		_cards.append(card)
+	_grid = row
 
 	_detail = RichTextLabel.new()
 	_detail.bbcode_enabled = true
@@ -227,7 +248,59 @@ func _build() -> void:
 	start_row.add_child(start)
 	col.add_child(start_row)
 	_hover_card = ChampionHoverCard.new()
+	_hover_card.hint = "Shift + scroll to see each ability"
 	add_child(_hover_card)
+
+
+## Fits the screen to the window (1280x720 and up): as many card columns
+## as fit across (up to GRID_COLUMNS), bot pickers side by side or stacked,
+## and the champion window two rows tall, or one if the screen is short.
+## Runs on start and whenever the window is resized.
+func _layout() -> void:
+	if _grid == null or _cards.is_empty():
+		return
+	var win: Vector2 = get_viewport().get_visible_rect().size
+	var gap_x: float = _grid.get_theme_constant("h_separation")
+	var card_w := 0.0
+	var card_h := 0.0
+	for c in _cards:
+		var m: Vector2 = c.get_combined_minimum_size()
+		card_w = maxf(card_w, m.x)
+		card_h = maxf(card_h, m.y)
+	var usable := win.x - 40.0 - 14.0
+	_grid.columns = clampi(int((usable + gap_x) / (card_w + gap_x)), 1, mini(GRID_COLUMNS, _cards.size()))
+	_detail.custom_minimum_size.x = minf(1200.0, win.x - 60.0)
+	# Bot rows: champion and lane side by side need about 270 px a slot.
+	var stacked := not online and win.x < 120.0 + 5 * 280.0
+	if stacked != _bots_stacked:
+		_bots_stacked = stacked
+		_build_bots()
+		_refresh()
+	_size_grid_window(card_w, card_h)
+	# Too tall for the window with two rows of cards: show one.
+	await get_tree().process_frame
+	var tall: float = _col.get_combined_minimum_size().y
+	var rows := _visible_rows
+	if _visible_rows > 1 and tall > win.y:
+		rows = 1
+	elif _visible_rows == 1 and tall + card_h + _grid.get_theme_constant("v_separation") <= win.y:
+		rows = GRID_VISIBLE_ROWS
+	if rows != _visible_rows:
+		_visible_rows = rows
+		_size_grid_window(card_w, card_h)
+
+
+## Sizes the champion window to the grid's width (plus the scroll bar) and
+## _visible_rows rows of cards, and keeps the picked card in view.
+func _size_grid_window(card_w: float, card_h: float) -> void:
+	var cols := _grid.columns
+	var rows := ceili(_cards.size() / float(cols))
+	var shown := mini(rows, _visible_rows)
+	var gap_x: float = _grid.get_theme_constant("h_separation")
+	var gap_y: float = _grid.get_theme_constant("v_separation")
+	_grid_scroll.custom_minimum_size = Vector2(cols * card_w + (cols - 1) * gap_x + (14.0 if rows > shown else 0.0), shown * card_h + (shown - 1) * gap_y)
+	if _selected < _cards.size():
+		_grid_scroll.ensure_control_visible.call_deferred(_cards[_selected])
 
 
 func _make_card(i: int, d: ChampionData) -> PanelContainer:
@@ -292,9 +365,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif k == KEY_RIGHT:
 		_select(wrapi(_selected + 1, 0, _champions.size()))
 	elif k == KEY_UP:
-		_select(wrapi(_selected - GRID_COLUMNS, 0, _champions.size()))
+		_select(wrapi(_selected - _grid.columns, 0, _champions.size()))
 	elif k == KEY_DOWN:
-		_select(wrapi(_selected + GRID_COLUMNS, 0, _champions.size()))
+		_select(wrapi(_selected + _grid.columns, 0, _champions.size()))
 	elif k == KEY_ENTER or k == KEY_KP_ENTER:
 		_confirm()
 	else:
@@ -305,8 +378,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	var at := -1
 	var mouse := get_viewport().get_mouse_position()
+	var in_window := _grid_scroll != null and _grid_scroll.get_global_rect().has_point(mouse)
 	for i in _cards.size():
-		if _cards[i].is_visible_in_tree() and _cards[i].get_global_rect().has_point(mouse):
+		if in_window and _cards[i].is_visible_in_tree() and _cards[i].get_global_rect().has_point(mouse):
 			at = i
 			break
 	if at != _hover:
@@ -321,9 +395,10 @@ func _set_hover(i: int) -> void:
 		_hover_card.show_for(_champions[i], _cards[i].get_global_rect())
 
 
-## Mouse wheel over a card steps through its passive and abilities.
+## Shift + mouse wheel over a card steps through its passive and abilities
+## (the plain wheel scrolls the champion window).
 func _input(event: InputEvent) -> void:
-	if _hover < 0 or not (event is InputEventMouseButton and event.pressed):
+	if _hover < 0 or not (event is InputEventMouseButton and event.pressed and event.shift_pressed):
 		return
 	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 		_hover_card.cycle(1)
@@ -349,6 +424,8 @@ func _toggle_relic(id: String) -> void:
 
 func _select(i: int) -> void:
 	_selected = i
+	if _grid_scroll != null and i < _cards.size():
+		_grid_scroll.ensure_control_visible(_cards[i])
 	_refresh()
 
 
@@ -356,6 +433,7 @@ func _set_team_size(n: int) -> void:
 	_team_size = n
 	_build_bots()
 	_refresh()
+	_layout()
 
 
 ## The Bots rows: per team, one column per slot with a champion picker and,
@@ -377,12 +455,12 @@ func _build_bots() -> void:
 		head.add_theme_color_override("font_color", (COL_BLUE if team == Game.TEAM_BLUE else COL_RED).lightened(0.25))
 		row.add_child(head)
 		for slot in _team_size:
-			var cell := HBoxContainer.new()
+			var cell: BoxContainer = VBoxContainer.new() if _bots_stacked else HBoxContainer.new()
 			cell.add_theme_constant_override("separation", 2)
 			row.add_child(cell)
 			if team == Game.TEAM_BLUE and slot == 0:
 				var you := _label("You", 14)
-				you.custom_minimum_size = Vector2(150 + (112 if lanes else 0), 0)
+				you.custom_minimum_size = Vector2(150 + (112 if lanes and not _bots_stacked else 0), 0)
 				you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 				cell.add_child(you)
 				_bot_controls[team].append(null)
@@ -403,7 +481,7 @@ func _build_bots() -> void:
 			lane_pick.focus_mode = Control.FOCUS_NONE
 			lane_pick.add_theme_font_size_override("font_size", 13)
 			lane_pick.visible = lanes
-			lane_pick.custom_minimum_size = Vector2(110, 0)
+			lane_pick.custom_minimum_size = Vector2(150 if _bots_stacked else 110, 0)
 			lane_pick.tooltip_text = "Where this bot plays (5v5)"
 			var keys: Array = MatchSetup.LANE_CHOICES.keys()
 			for i in keys.size():
