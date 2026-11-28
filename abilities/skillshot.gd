@@ -15,6 +15,9 @@ var speed := 20.0
 var max_range := 8.0
 var width := 0.6
 var ability: AbilityData = null
+## Which effect recipe draws it (FxCatalog key). Worked out from the caster
+## and ability when left empty; online clients get it from the server.
+var fx_style := ""
 var _traveled := 0.0
 ## Online clients draw the shot flying its full range; the server decides hits.
 var visual_only := false
@@ -34,21 +37,17 @@ func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: Abil
 
 
 func _ready() -> void:
-	var mi := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = width * 0.4
-	cap.height = width * 2.2
-	mi.mesh = cap
-	mi.rotation_degrees.x = 90.0
-	var col := Color(0.6, 0.85, 1.0) if team == Game.TEAM_BLUE else Color(1.0, 0.6, 0.35)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.emission_enabled = true
-	m.emission = col
-	m.emission_energy_multiplier = 3.0
-	mi.material_override = m
-	add_child(mi)
 	rotation.y = atan2(dir.x, dir.z)
+	if fx_style == "":
+		fx_style = FxCatalog.key_for(caster, ability)
+	if AbilityFx.enabled():
+		# Once the caster has placed it (right after add_child).
+		_dress.call_deferred()
+
+
+func _dress() -> void:
+	if is_inside_tree() and not is_queued_for_deletion():
+		AbilityFx.dress_shot(self)
 
 
 func _process(delta: float) -> void:

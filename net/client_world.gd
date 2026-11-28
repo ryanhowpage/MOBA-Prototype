@@ -49,6 +49,7 @@ func _boot() -> void:
 		_back_to_menu("Not connected to a server.")
 		return
 	Game.world = self
+	FxDirector.attach(self, true)
 	_build_environment()
 	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false)
 	# The server owns towers, cores and gates (they arrive as puppets like any
@@ -281,6 +282,7 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 		u.silence_time = 1.0 if flags & DedicatedServer.FLAG_SILENCED else 0.0
 		u.blind_time = 1.0 if flags & DedicatedServer.FLAG_BLINDED else 0.0
 		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
+		StatusFx.apply_extra_flags(u, flags)
 		if u is ScanProbe:
 			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_SCANNING else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
@@ -452,6 +454,8 @@ func _on_effects(effects: Array) -> void:
 				s.speed = fx.speed
 				s.max_range = fx.range
 				s.width = fx.width
+				s.fx_style = fx.get("st", "")
+				s.caster = _units.get(fx.get("src", 0))
 				s.visual_only = true
 				add_child(s)
 				s.global_position = Vector3(fx.x, fx.y, fx.z)
@@ -459,6 +463,7 @@ func _on_effects(effects: Array) -> void:
 				var a := AreaEffect.new()
 				a.radius = fx.r
 				a.delay = fx.delay
+				a.fx_style = fx.get("st", "")
 				a.visual_only = true
 				if fx.stun:
 					a.ability = AbilityData.new()
@@ -471,9 +476,12 @@ func _on_effects(effects: Array) -> void:
 				f.ability.radius = fx.r
 				f.ability.delay = fx.delay
 				f.ability.duration = fx.dur
+				f.fx_style = fx.get("st", "")
 				f.visual_only = true
 				add_child(f)
 				f.global_position = Vector3(fx.x, 0.0, fx.z)
+			"ev":
+				FxDirector.play(FxDirector.decode(fx, func(id: int): return _units.get(id)))
 
 
 ## Tower ruins (recapture with G) and the salvage drop, drawn with the offline

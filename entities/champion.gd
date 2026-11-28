@@ -602,7 +602,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	mana -= a.mana_cost
 	cooldowns[key] = a.cooldown * 100.0 / (100.0 + ability_haste)
 	seen_abilities[key] = true
-	Game.emit_fx("cast", self, null, {"ability": a, "key": key})
+	Game.emit_fx("cast", self, null, {"ability": a, "key": key, "point": target_point})
 	if model != null:
 		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
@@ -645,7 +645,7 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	var a: AbilityData = it.active
 	cancel_recall()
 	inventory.start_active_cooldown(it)
-	Game.emit_fx("cast", self, null, {"ability": a, "key": "item", "item": it})
+	Game.emit_fx("cast", self, null, {"ability": a, "key": "item", "item": it, "point": target_point})
 	if model != null:
 		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
@@ -749,7 +749,7 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	if last_spell_error != "":
 		return false
 	seen_spells[index] = true
-	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index})
+	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index, "point": target_point})
 	if model != null and alive:
 		model.on_cast(s.kind)
 	return true
@@ -921,6 +921,7 @@ func _passive_event(trigger: String, target) -> void:
 
 func _fire_passive(p: PassiveData, target) -> void:
 	passive_cooldown_left = p.cooldown
+	Game.emit_fx("passive", self, null, {"target": target})
 	var amt := p.amount_for(self)
 	var t_ok: bool = target != null and is_instance_valid(target) and target.alive and target.team != team
 	match p.effect:
@@ -1010,6 +1011,7 @@ func _release_attack(t) -> void:
 				# Rides on this attack instead of landing separately.
 				bonus_next_attack += p.amount_for(self)
 				passive_cooldown_left = p.cooldown
+				Game.emit_fx("passive", self, null, {"target": t})
 	super._release_attack(t)
 	Relics.on_attack(self, t)
 	empower_time = 0.0

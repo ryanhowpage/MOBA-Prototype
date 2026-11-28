@@ -1,0 +1,137 @@
+class_name FxDirector
+extends Node
+## Turns presentation events into ability effects (visuals/ability_fx.gd) and
+## gives every unit its status effects (visuals/status_fx.gd). Presentation
+## only. One lives in each match world that has a display: core/main.gd adds
+## it offline, net/client_world.gd online. A headless server never makes one.
+##
+## Offline it listens to Game.fx. Online the client's units are puppets that
+## never emit events, so the server sends them instead: describe() turns an
+## event into a plain dictionary, DedicatedServer packs its units as net ids
+## (encode()), and the client unpacks them (decode()) and calls play(). Both
+## paths end in play() with the same dictionary, so an online client draws
+## exactly what an offline game draws.
+
+## The Game.fx kinds that have an effect.
+const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
+	"guarded", "healed", "shielded"]
+## Seconds between looking for units that still need their status effects.
+const SCAN_EVERY := 0.25
+
+## True on an online client: effects come from the server, not from Game.fx.
+var online := false
+var _scan_left := 0.0
+
+
+## Adds a director to `world`, unless effects are off (headless). Returns it.
+static func attach(world: Node, is_online := false) -> FxDirector:
+	if not AbilityFx.enabled():
+		return null
+	var d := FxDirector.new()
+	d.name = "FxDirector"
+	d.online = is_online
+	world.add_child(d)
+	return d
+
+
+func _ready() -> void:
+	if not online:
+		Game.fx.connect(_on_fx)
+
+
+func _process(delta: float) -> void:
+	_scan_left -= delta
+	if _scan_left > 0.0:
+		return
+	_scan_left = SCAN_EVERY
+	for u in Game.units:
+		if is_instance_valid(u) and not u.is_structure and not u.has_meta("status_fx"):
+			dress_unit(u)
+
+
+## Gives `u` its StatusFx (and, for a champion with an always-on passive, that
+## passive's idle shimmer).
+static func dress_unit(u) -> void:
+	u.set_meta("status_fx", true)
+	u.add_child(StatusFx.for_unit(u))
+	if u.is_champion and u.get("data") != null and u.data.passive != null and u.data.passive.trigger == "always":
+		AbilityFx.passive_idle(u, "passive:" + FxCatalog.champion_id(u))
+
+
+func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	if kind in KINDS:
+		play(describe(kind, unit, pos, info))
+
+
+## The effect for a Game.fx event as a plain dictionary: e (kind), unit, src
+## (who it came from), tgt (passive target), x/z (where), st (recipe key), ak
+## (ability kind), px/pz (aim point), dur, rng, dl (duration, range, delay).
+## Units stay objects here; encode() turns them into net ids.
+static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dictionary:
+	var a = info.get("ability")
+	var src = info.get("source", info.get("guard"))
+	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
+	var caster = unit if kind == "cast" or kind == "passive" else src
+	if kind == "passive":
+		ev["st"] = "passive:" + FxCatalog.champion_id(unit)
+		ev["tgt"] = info.get("target")
+	elif a != null:
+		ev["st"] = FxCatalog.key_for(caster, a, info)
+		ev["ak"] = a.kind
+		ev["dur"] = a.duration
+		ev["rng"] = a.cast_range
+		ev["dl"] = a.delay
+	var p = info.get("point")
+	if p is Vector3:
+		ev["px"] = p.x
+		ev["pz"] = p.z
+	return ev
+
+
+## Draws event `ev` (from describe() or decode()).
+static func play(ev: Dictionary) -> void:
+	match ev.get("e", ""):
+		"cast":
+			AbilityFx.cast(ev)
+		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
+			AbilityFx.buff(ev)
+		"ability_hit", "spell_hit":
+			AbilityFx.impact(ev)
+		"passive":
+			AbilityFx.passive(ev)
+
+
+## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit
+## to its id, 0 for none), ready to send. Keys: k "ev", u/s/t unit ids.
+static func encode(ev: Dictionary, id_of: Callable) -> Dictionary:
+	var out := {"k": "ev"}
+	for key in ev:
+		match key:
+			"unit":
+				out["u"] = id_of.call(ev[key])
+			"src":
+				out["s"] = id_of.call(ev[key])
+			"tgt":
+				out["t"] = id_of.call(ev[key])
+			_:
+				out[key] = ev[key]
+	return out
+
+
+## Client side: the event back from encode(), units looked up with `unit_of`
+## (net id -> unit or null).
+static func decode(msg: Dictionary, unit_of: Callable) -> Dictionary:
+	var ev := {}
+	for key in msg:
+		match key:
+			"k":
+				pass
+			"u":
+				ev["unit"] = unit_of.call(msg[key])
+			"s":
+				ev["src"] = unit_of.call(msg[key])
+			"t":
+				ev["tgt"] = unit_of.call(msg[key])
+			_:
+				ev[key] = msg[key]
+	return ev

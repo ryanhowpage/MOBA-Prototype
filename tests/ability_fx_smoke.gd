@@ -1,0 +1,453 @@
+extends Node
+## Headless test for ability, item, spell and status effects. Run from the
+## project folder:
+##   godot --headless --path . res://tests/ability_fx_smoke.tscn
+## 1. Every champion ability (Q/W/E/R) and passive, every item active and
+##    every utility spell has its own recipe in FxCatalog, all different,
+##    using motifs, grounds, forms and shapes that exist; every sprite draws.
+## 2. A headless server builds no effects (no FxDirector).
+## 3. For every champion: casting each ability names the right recipe and
+##    builds its effect (shot heads, telegraphs, zones, cast flashes); the
+##    passive's effect plays.
+## 4. Every item active and every spell builds its effect with its recipe.
+## 5. Every status (stun, slow, silence, stasis, shield, burn, wounds,
+##    jammed, haste, revealed, empowered, amplified, guarded, immune, regen,
+##    blinded) shows its own effect while it lasts and hides after.
+## 6. Online: statuses survive the trip through the snapshot flags, and an
+##    effect event survives encode() / decode() unchanged.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+var _failures := 0
+## Effect events seen this test, from FxDirector.describe().
+var _events: Array = []
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	reparent(get_tree().root)
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	if kind in FxDirector.KINDS:
+		_events.append(FxDirector.describe(kind, unit, pos, info))
+
+
+func _run() -> void:
+	_test_catalog()
+	_test_headless_off()
+	AbilityFx.force = true
+	Game.fx.connect(_on_fx)
+	get_tree().node_added.connect(_on_node_added)
+	# FX_ONLY=items skips the champion pass (handy while working on actives).
+	if OS.get_environment("FX_ONLY") != "items":
+		for d in ChampionSelect.find_champions():
+			await _test_champion(d)
+	await _test_items_and_spells()
+	await _test_statuses()
+	await _test_online()
+	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+# ----------------------------------------------------------------- catalog
+
+func _test_catalog() -> void:
+	print("\n== Catalog")
+	var wanted := []
+	for d in ChampionSelect.find_champions():
+		var id: String = d.resource_path.get_file().get_basename()
+		for a in d.abilities:
+			wanted.append("%s:%s" % [id, a.key])
+		if d.passive != null:
+			wanted.append("passive:" + id)
+	for it in Shop.all_items():
+		if it.active != null:
+			wanted.append("item:" + it.id)
+	for s in Spells.all():
+		wanted.append("spell:" + s.id)
+	var missing := []
+	for k in wanted:
+		if not FxCatalog.RECIPES.has(k):
+			missing.append(k)
+	_check(missing.is_empty(), "every ability, passive, item active and spell has a recipe (%d; missing %s)" % [wanted.size(), missing])
+	var seen := {}
+	var dupes := []
+	var bad := []
+	for k in FxCatalog.RECIPES:
+		var r: Array = FxCatalog.RECIPES[k]
+		var sig := str(r)
+		if seen.has(sig):
+			dupes.append("%s = %s" % [k, seen[sig]])
+		seen[sig] = k
+		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not AbilityFx.GROUNDS.has(r[3])) \
+				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not r[5] in AbilityFx.SHAPES):
+			bad.append(k)
+	_check(dupes.is_empty(), "all %d recipes are different %s" % [FxCatalog.RECIPES.size(), dupes])
+	_check(bad.is_empty(), "every recipe uses a known motif, ground, form and shape %s" % [bad])
+	var used := {}
+	for k in FxCatalog.RECIPES:
+		used[FxCatalog.RECIPES[k][2]] = true
+	_check(used.size() == AbilityFx.MOTIFS.size(), "every motif is used (%d of %d)" % [used.size(), AbilityFx.MOTIFS.size()])
+	var blank := []
+	for kind in AbilityFx.SPRITES:
+		var img: Image = AbilityFx.tex(kind).get_image()
+		var solid := 0
+		for y in range(0, 64, 2):
+			for x in range(0, 64, 2):
+				if img.get_pixel(x, y).a > 0.9:
+					solid += 1
+		if solid < 20 or img.get_pixel(0, 0).a > 0.5:
+			blank.append(kind)
+	_check(blank.is_empty(), "every sprite draws a shape on a clear background %s" % [blank])
+	var fb := FxCatalog.recipe("newchamp:Q", "skillshot")
+	_check(fb.shape != "" and fb.motif != "" and fb == FxCatalog.recipe("newchamp:Q", "skillshot"), "an unknown ability gets a stable fallback recipe")
+
+
+func _test_headless_off() -> void:
+	print("\n== Headless server")
+	AbilityFx.force = false
+	var holder := Node.new()
+	add_child(holder)
+	_check(FxDirector.attach(holder) == null, "no effects are built without a display")
+	holder.free()
+
+
+# --------------------------------------------------------------- champions
+
+func _start_match(d: ChampionData) -> Node:
+	Game.picked_champion = d
+	Game.picked_team_size = 2
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(5)
+	var main := get_tree().current_scene
+	for n in main.get_children():
+		if n is BotAI:
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+	return main
+
+
+func _place(u, at: Vector3) -> void:
+	if not u.alive and u.has_method("revive_now"):
+		u.revive_now()
+	u.global_position = Vector3(at.x, u.global_position.y, at.z)
+	if "_last_pos" in u:
+		u._last_pos = u.global_position
+	u.move_target = null
+	u.attack_target = null
+
+
+## Effect roots made so far (counted as they enter the tree; they free
+## themselves, so counting the live ones would miss fast effects).
+var _made := 0
+
+
+func _on_node_added(n: Node) -> void:
+	if n.is_in_group("ability_fx"):
+		_made += 1
+
+
+func _fx_count() -> int:
+	return _made
+
+
+func _test_champion(d: ChampionData) -> void:
+	var id: String = d.resource_path.get_file().get_basename()
+	print("\n== %s (%s)" % [d.display_name, id])
+	var main: Node = await _start_match(d)
+	_check(main.get_node_or_null("FxDirector") != null, "the match has an effect director")
+	var p = Game.player
+	var ally = null
+	var enemy = null
+	for u in Game.units:
+		if u.is_champion and u != p:
+			if u.team == p.team and ally == null:
+				ally = u
+			elif u.team != p.team and enemy == null:
+				enemy = u
+	while p.level < 18:
+		p.gain_xp(p.xp_to_next())
+	p.skill_points = 20
+	for k in p.ability_order:
+		while p.order_level_ability(k):
+			pass
+	for k in p.ability_order:
+		var a: AbilityData = p.abilities[k]
+		var me := Vector3(-6, 0, 0)
+		_place(p, me)
+		_place(ally, me + Vector3(0, 0, 2.5))
+		_place(enemy, me + Vector3(4, 0, 0))
+		enemy.hp = enemy.max_hp
+		ally.hp = ally.max_hp * 0.5
+		p.mana = p.max_mana
+		p.stun_time = 0.0
+		p.cooldowns[k] = 0.0
+		p.dashing = false
+		await _frames(2)
+		_events.clear()
+		var before := _fx_count()
+		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
+		var ok: bool = p.cast(k, aim)
+		await _frames(3)
+		var cast_ev := _event("cast", p)
+		_check(ok and cast_ev.get("st", "") == "%s:%s" % [id, k], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
+		var what := _ability_fx(a)
+		_check(_fx_count() > before and what != "", "%s draws its effect (%d effect nodes%s)" % [k, _fx_count() - before, what])
+		await _wait(0.6)
+		if not p.alive:
+			p.revive_now()
+	if d.passive != null:
+		_events.clear()
+		var before := _fx_count()
+		p._fire_passive(d.passive, enemy)
+		await _frames(2)
+		var ev := _event("passive", p)
+		_check(ev.get("st", "") == "passive:" + id and _fx_count() > before, "passive %s plays with recipe %s" % [d.passive.display_name, ev.get("st", "none")])
+
+
+## What extra node `a`'s kind should have built, as text ("" if missing).
+func _ability_fx(a: AbilityData) -> String:
+	match a.kind:
+		"skillshot", "hook", "grapple":
+			for n in Game.world.get_children():
+				if n is Skillshot and n.get_node_or_null("FxHead") != null:
+					return ", shot head %s" % FxCatalog.recipe(n.fx_style).shape
+			# A fast shot may already have hit: its hit burst counts.
+			return ", hit burst" if _event("ability_hit", null).size() > 0 else ""
+		"area":
+			for n in Game.world.get_children():
+				if n is AreaEffect and n.fx_style != "":
+					return ", telegraph %s" % FxCatalog.recipe(n.fx_style).ground
+			return ""
+		"field":
+			for n in Game.world.get_children():
+				if n is FieldEffect and n.get_child_count() > 0:
+					return ", zone %s" % FxCatalog.recipe(n.fx_style).ground
+			return ""
+		"ally_heal", "ally_shield", "haste":
+			return ", buff" if _event("buffed", null).size() > 0 else ""
+	return ", %s" % FxCatalog.recipe(_event("cast", null).get("st", "")).form
+
+
+## The first effect event of `kind` (on unit `u`, or any unit with null).
+func _event(kind: String, u) -> Dictionary:
+	for ev in _events:
+		if ev.e == kind and (u == null or ev.unit == u):
+			return ev
+	return {}
+
+
+# ---------------------------------------------------------- items, spells
+
+func _test_items_and_spells() -> void:
+	print("\n== Item actives and spells")
+	await _start_match(ChampionSelect.find_champions()[0])
+	var p = Game.player
+	var ally = null
+	var enemy = null
+	for u in Game.units:
+		if u.is_champion and u != p:
+			if u.team == p.team and ally == null:
+				ally = u
+			elif u.team != p.team and enemy == null:
+				enemy = u
+	for it in Shop.all_items():
+		if it.active == null:
+			continue
+		var me := Vector3(-6, 0, 0)
+		_place(p, me)
+		_place(ally, me + Vector3(0, 0, 2.5))
+		_place(enemy, me + Vector3(4, 0, 0))
+		p.stasis_time = 0.0
+		p.targetable = true
+		p.dashing = false
+		for i in p.inventory.slots.size():
+			p.inventory.slots[i] = null
+		p.inventory.add(it)
+		p.inventory.active_cooldowns = {}
+		p.inventory.notify_changed()
+		await _frames(2)
+		_events.clear()
+		var before := _fx_count()
+		var aim: Vector3 = ally.global_position if it.active.kind in ["ally_stasis", "ally_dash", "ally_amplify"] else enemy.global_position
+		var ok: bool = p.use_active(0, aim)
+		await _frames(3)
+		var ev := _event("cast", p)
+		_check(ok and ev.get("st", "") == "item:" + it.id and _fx_count() > before, "%s (%s) plays recipe %s" % [it.display_name, it.active.kind, ev.get("st", "none")])
+		await _wait(0.5)
+	for s in Spells.all():
+		var me := Vector3(-6, 0, 0)
+		if not p.alive:
+			p.revive_now()
+		_place(p, me)
+		_place(enemy, me + Vector3(4, 0, 0))
+		p.stasis_time = 0.0
+		p.cc_immune_time = 0.0
+		if p.has_method("cancel_channel"):
+			p.cancel_channel()
+		p.set_spells([s])
+		p.hp = p.max_hp * 0.5
+		var aim: Vector3 = enemy.global_position
+		if s.kind == "salvage_claw":
+			for u in Game.units:
+				if u is Minion and u.team != p.team and u.alive:
+					_place(u, me + Vector3(3, 0, 1))
+					aim = u.global_position
+					break
+		if s.kind == "revive":
+			p.die(null)
+		if s.kind == "transit":
+			aim = p.spawn_point
+		Game.match_time = maxf(Game.match_time, s.usable_from + 1.0)
+		await _frames(2)
+		_events.clear()
+		var before := _fx_count()
+		var ok: bool = p.use_spell(0, aim)
+		await _frames(3)
+		var ev := _event("cast", p)
+		_check(ok and ev.get("st", "") == "spell:" + s.id and _fx_count() > before, "%s (%s) plays recipe %s (%d effect nodes)%s" % [s.display_name, s.kind, ev.get("st", "none"), _fx_count() - before, "" if ok else " (" + p.last_spell_error + ")"])
+		if s.kind in ["burn", "jammer", "salvage_claw"]:
+			_check(_event("spell_hit", null).get("st", "") == "spell:" + s.id, "%s draws its beam to the target" % s.display_name)
+		await _wait(0.4)
+
+
+# ---------------------------------------------------------------- statuses
+
+func _test_statuses() -> void:
+	print("\n== Statuses")
+	await _start_match(ChampionSelect.find_champions()[1])
+	var u = null
+	for v in Game.units:
+		if v.is_champion and v.team != Game.player.team:
+			u = v
+			break
+	_place(u, Vector3(-4, 0, 0))
+	await _wait(0.4)
+	var sfx: StatusFx = u.get_node_or_null("StatusFx")
+	_check(sfx != null, "units get their status effects")
+	if sfx == null:
+		return
+	for id in StatusFx.IDS:
+		_clear(u)
+		await _frames(2)
+		_set_status(u, id, true)
+		await _frames(2)
+		var n: Node = sfx.get_node_or_null(id)
+		var others := []
+		for other in StatusFx.IDS:
+			var on := sfx.get_node_or_null(other)
+			if other != id and on != null and on.get_meta("on", false):
+				others.append(other)
+		_check(n != null and n.get_meta("on", false) and n.get_child_count() > 0 and others.is_empty(),
+			"%s shows its own effect%s" % [id, (" (also showing %s)" % [others]) if not others.is_empty() else ""])
+		_set_status(u, id, false)
+		await _frames(2)
+		_check(n != null and not n.get_meta("on", true), "%s hides when it ends" % id)
+	_clear(u)
+
+
+func _clear(u) -> void:
+	for id in StatusFx.IDS:
+		_set_status(u, id, false)
+
+
+## Turns status `id` on or off on `u` the way the simulation would.
+func _set_status(u, id: String, on: bool) -> void:
+	var t := 3.0 if on else 0.0
+	match id:
+		"stun":
+			u.stun_time = t
+		"slow":
+			u.slow_time = t
+			u.slow_pct = 0.3
+		"silence":
+			u.silence_time = t
+		"stasis":
+			u.stasis_time = t
+		"shield":
+			u.shield = 100.0 if on else 0.0
+			u.shield_time = t
+		"burn":
+			u.burn_time = t
+		"wounds":
+			u.wounded_time = t
+		"jammed":
+			u.jam_time = t
+		"haste":
+			u.haste_time = t
+		"revealed":
+			u.revealed_until = Game.match_time + t
+		"empowered":
+			u.empower_time = t
+		"amplified":
+			u.amplify_time = t
+		"guarded":
+			u.guard_time = t
+		"immune":
+			u.cc_immune_time = t
+		"regen":
+			u.hot_time = t
+		"blinded":
+			u.blind_time = t
+
+
+# ------------------------------------------------------------------ online
+
+func _test_online() -> void:
+	print("\n== Online")
+	var champs := []
+	for v in Game.units:
+		if v.is_champion:
+			champs.append(v)
+	var u = champs[0]
+	var puppet = champs[1]
+	var server := DedicatedServer.new()
+	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen"]
+	for id in extra:
+		_clear(u)
+		_set_status(u, id, true)
+		var flags: int = server._flags(u)
+		StatusFx.apply_extra_flags(puppet, flags)
+		var got := StatusFx.active(puppet)
+		var shown := []
+		for e in extra:
+			if got.has(e):
+				shown.append(e)
+		_check(shown == [id], "%s reaches online clients through the snapshot flags (client shows %s)" % [id, shown])
+	_clear(u)
+	StatusFx.apply_extra_flags(puppet, 0)
+	server.free()
+	# An effect event, as the server sends it and the client reads it.
+	_events.clear()
+	var p = Game.player
+	p.mana = p.max_mana
+	for k in p.ability_order:
+		p.cooldowns[k] = 0.0
+		if p.ranks.get(k, 0) <= 0:
+			p.skill_points = maxi(p.skill_points, 1)
+			p.order_level_ability(k)
+	p.cast(p.ability_order[0], p.global_position + Vector3(3, 0, 0))
+	var ev := _event("cast", p)
+	var ids := {p: 7}
+	var msg := FxDirector.encode(ev, func(x): return ids.get(x, 0))
+	var back := FxDirector.decode(msg, func(i: int): return p if i == 7 else null)
+	_check(msg.get("u") == 7 and not msg.values().any(func(v): return v is Object), "the server sends effect events with net ids only")
+	_check(back == ev, "the client reads back the same event (%s)" % ev.get("st", ""))
