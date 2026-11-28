@@ -10,6 +10,10 @@ const MAX_SOURCES := 128
 @export var fog_alpha := 0.6
 
 var _mat: ShaderMaterial
+## Materials of things that stand above the ground (rocks, scrap; see
+## map/terrain.gd). They take the same sight circles so they darken in the
+## fog too. Each needs fog_sources, fog_count and fog_alpha uniforms.
+static var tinted: Array = []
 
 const SHADER := """
 shader_type spatial;
@@ -71,6 +75,9 @@ func _process(_delta: float) -> void:
 	var p = Game.player
 	if Game.vision == null or p == null or not is_instance_valid(p):
 		_mat.set_shader_parameter("source_count", 0)
+		for m in tinted:
+			if is_instance_valid(m):
+				m.set_shader_parameter("fog_alpha", 0.0)
 		return
 	var pts := PackedVector3Array()
 	for u in Game.vision.sight_sources(p.team):
@@ -81,3 +88,8 @@ func _process(_delta: float) -> void:
 	pts.resize(MAX_SOURCES)
 	_mat.set_shader_parameter("sources", pts)
 	_mat.set_shader_parameter("source_count", count)
+	for m in tinted:
+		if is_instance_valid(m):
+			m.set_shader_parameter("fog_sources", pts)
+			m.set_shader_parameter("fog_count", count)
+			m.set_shader_parameter("fog_alpha", fog_alpha)

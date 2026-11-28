@@ -119,6 +119,9 @@ func _process(delta: float) -> void:
 		targetable = prerequisites_cleared()
 	if not Game.game_over and not puppet:
 		_simulate(delta)
+		# Landing from a dash, blink or knockback inside a rock: step out of it.
+		if alive and not is_structure and move_speed > 0.0 and not knocked and not Game.obstacles.is_empty() and get("dashing") != true:
+			global_position = Game.push_out_of_rocks(global_position, radius)
 	_update_bar()
 	_apply_fog()
 
@@ -411,12 +414,14 @@ func _on_death(_killer) -> void:
 # -------------------------------------------------------------- movement
 
 func _move_toward(target: Vector3, delta: float) -> void:
+	# A spot inside a rock is reached at the rock's edge.
+	target = Game.push_out_of_rocks(target, radius)
 	var to := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
 	var d := to.length()
 	if d < 0.001:
 		return
 	var step := minf(d, current_move_speed() * delta)
-	global_position += to / d * step
+	global_position = Game.slide_past_rocks(global_position, global_position + to / d * step, radius)
 	face_point(target)
 
 

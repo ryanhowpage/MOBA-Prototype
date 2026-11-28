@@ -45,6 +45,10 @@ var floor_size := Vector2(170, 90)
 var lanes: Array = []
 ## What the map built: fountains, cores, pits, camps (see the map scripts).
 var map_info := {}
+## Rocks that block walking, as (x, z, radius) on the ground plane. Filled by
+## the map (map/terrain.gd); empty on the single lane. Dashes, blinks and
+## knockbacks fly over them, and anyone left inside one is pushed out.
+var obstacles := PackedVector3Array()
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
 var tower_early_seconds := 0.0
@@ -80,6 +84,7 @@ func reset() -> void:
 	floor_size = Vector2(170, 90)
 	lanes = []
 	map_info = {}
+	obstacles = PackedVector3Array()
 	tower_early_damage_taken = 1.0
 	tower_early_seconds = 0.0
 	pool = null
@@ -129,6 +134,42 @@ func flat_dist(a: Vector3, b: Vector3) -> float:
 
 func clamp_to_map(p: Vector3) -> Vector3:
 	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
+
+
+## `p` moved to the edge of any rock it is inside, for a unit of `radius`.
+## Use it on destinations so nobody is sent into a rock.
+func push_out_of_rocks(p: Vector3, radius := 0.0) -> Vector3:
+	for o in obstacles:
+		var d := Vector2(p.x - o.x, p.z - o.y)
+		var rr := o.z + radius
+		var dl := d.length()
+		if dl < rr:
+			var n := d / dl if dl > 0.001 else Vector2(1, 0)
+			p = Vector3(o.x + n.x * rr, p.y, o.y + n.y * rr)
+	return p
+
+
+## One step of walking from `from` to `to` for a unit of `radius`, sliding
+## along any rock in the way instead of stopping at it.
+func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
+	if obstacles.is_empty():
+		return to
+	var mv := Vector2(to.x - from.x, to.z - from.z)
+	var p := to
+	for o in obstacles:
+		var c := Vector2(o.x, o.y)
+		var rr := o.z + radius
+		var d := Vector2(p.x, p.z) - c
+		var dl := d.length()
+		if dl >= rr:
+			continue
+		var n := d / dl if dl > 0.001 else (Vector2(from.x, from.z) - c).normalized()
+		var q := c + n * rr
+		# Walking straight at the rock's centre: step around it instead of stalling.
+		if mv.length() > 0.0001 and n.dot(mv.normalized()) < -0.92:
+			q += Vector2(-n.y, n.x) * mv.length()
+		p = Vector3(q.x, p.y, q.y)
+	return push_out_of_rocks(p, radius)
 
 
 ## Gives `champ` gold they earned. With the team pool on, a small share
