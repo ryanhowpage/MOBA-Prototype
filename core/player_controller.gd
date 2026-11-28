@@ -9,6 +9,7 @@ extends Node
 ## Ctrl + Q/W/E/R: spend a skill point on that ability
 ## Ctrl + 1 / Ctrl + 2: take the left or right talent when one is open
 ## 4: place a ward at the cursor (uses a charge of your ward-slot item)
+## F5..F8 (5v5): start a team buff, paid from the team pool first
 ## Only enemies your team can see (fog of war) can be clicked.
 ## (P, the shop window, is handled by the HUD.)
 
@@ -85,6 +86,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.notice(why)
 		elif champ.has_method("order_interact"):
 			champ.order_interact()  # online: the server answers with a notice
+	elif _team_buff_key(event) >= 0:
+		start_team_buff(_team_buff_key(event))
 	elif event.is_action_pressed("toggle_last_hit_helper"):
 		Game.last_hit_helper = not Game.last_hit_helper
 	elif event.is_action_pressed("toggle_range"):
@@ -104,6 +107,24 @@ func _process(_delta: float) -> void:
 		var p := cam.mouse_ground_point()
 		if _enemy_at(p) == null:
 			champ.order_move(p)
+
+
+func _team_buff_key(event: InputEvent) -> int:
+	for i in 4:
+		if event.is_action_pressed("team_buff_%d" % (i + 1)):
+			return i
+	return -1
+
+
+## 5v5: start the team buff in HUD slot `index` (F5 = 0). Also used by the
+## HUD's buff buttons.
+func start_team_buff(index: int) -> void:
+	var ts = Game.team_systems
+	if ts == null or index < 0 or index >= ts.buffs.size():
+		return
+	var why: String = ts.activate_buff(champ, ts.buffs[index])
+	if hud != null and why != "":
+		hud.notice(why)
 
 
 func _pick_teleport(p: Vector3) -> void:

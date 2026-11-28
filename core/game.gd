@@ -311,6 +311,10 @@ func _setup_input() -> void:
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)
 	_add_key("base_teleport", KEY_T)
+	_add_key("team_buff_1", KEY_F5)
+	_add_key("team_buff_2", KEY_F6)
+	_add_key("team_buff_3", KEY_F7)
+	_add_key("team_buff_4", KEY_F8)
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 

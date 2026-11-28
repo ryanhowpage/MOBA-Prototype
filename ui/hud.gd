@@ -6,6 +6,9 @@ extends CanvasLayer
 ## recall bar, the talent picker, the respawn timer, the shop window, the end-of-match banner and
 ## a controls reminder. Every piece only reads game state.
 
+## A team buff row was clicked (5v5); main.gd passes it to the controller.
+signal team_buff_pressed(index)
+
 var champ = null
 ## The opponent, set by main.gd. The scoreboard lists every champion, so the
 ## HUD itself no longer needs it.
@@ -29,6 +32,8 @@ var _help: Label
 var _items: InventoryBar
 var _shop: ShopPanel
 var _talents: TalentPicker
+## 5v5: team buff strip (F5..F8) on the left edge.
+var _buffs: TeamBuffBar
 
 
 func _ready() -> void:
@@ -75,6 +80,12 @@ func _ready() -> void:
 	add_child(_feed)
 	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, 130, -16, 300)
 	_connect_team_systems()
+	if Game.team_systems != null:
+		_buffs = TeamBuffBar.new()
+		_buffs.champ = champ
+		add_child(_buffs)
+		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y + 18)
+		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
 	_bonds = Label.new()
 	_bonds.add_theme_font_size_override("font_size", 14)
 	_bonds.add_theme_color_override("font_outline_color", Color(0, 0, 0))
@@ -118,6 +129,7 @@ Q W E R: abilities at cursor   Ctrl + key: learn a rank   B: recall   C: attack 
 Space: centre camera   Y: lock/unlock camera   Wheel: zoom
 H: last-hit helper (practice aid, off by default)
 P: shop (buy at your fountain)   Tab (hold): scoreboard   G: recapture / pick up / use cell   T: base teleport
+F5-F8: team buffs (pool gold)
 " + ("Esc: leave the match" if online else "F1: champion select (restarts the match)   Esc: main menu")
 
 	# Added last so it draws over everything else.
@@ -178,6 +190,10 @@ func _connect_team_systems() -> void:
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % ["Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
+	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, "Blue" if t == Game.TEAM_BLUE else "Red"], b.color))
+	ts.buff_ended.connect(func(t, b):
+		if champ != null and is_instance_valid(champ) and t == champ.team:
+			notice("%s has ended" % b.display_name, Color(b.color, 0.7)))
 
 
 var _minimap_listener := Callable()
@@ -248,7 +264,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items, _panel, _minimap, _talents]:
+	for c in [_shop, _items, _panel, _minimap, _talents, _buffs]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	return false

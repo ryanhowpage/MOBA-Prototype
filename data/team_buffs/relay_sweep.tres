@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TeamBuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/team_buff_data.gd" id="1_buff"]
+
+[resource]
+script = ExtResource("1_buff")
+id = "relay_sweep"
+display_name = "Relay Sweep"
+description = "Information: reveals the whole map for 8 s and shows enemy wards for 60 s."
+order = 2
+effect = "sweep"
+duration = 60.0
+color = Color(0.55, 1, 0.6, 1)
+reveal_seconds = 8.0
+ward_reveal_seconds = 60.0

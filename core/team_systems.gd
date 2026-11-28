@@ -12,6 +12,10 @@ signal drones_spawned(count)
 signal drones_taken(team, packs)
 ## A team can now buy items with pool gold.
 signal pool_items_unlocked(team)
+## `champ` started team buff `buff` (TeamBuffData) for `team`.
+signal buff_started(team, buff, champ)
+## `team`'s buff ran out.
+signal buff_ended(team, buff)
 
 var rules: TeamRules
 var ruins: Array = []
@@ -33,11 +37,23 @@ var teleports_done := 0
 ## Match time at which each team's pool items unlock (INF until known).
 var _unlock_at := [INF, INF]
 
+## Team buffs (data/team_buffs/), in HUD / F5..F8 order.
+var buffs: Array = []
+## Per team: the running TeamBuffData, or null.
+var active_buff: Array = [null, null]
+## Per team: match time the running buff ends.
+var buff_ends_at := [0.0, 0.0]
+## Per team: buff id -> match time it can be bought again.
+var buff_ready_at: Array = [{}, {}]
+## Per team: reinforced waves still to spawn (Reinforced Wave).
+var reinforced_waves := [0, 0]
+
 
 func _ready() -> void:
 	Game.unit_died.connect(_on_unit_died)
 	drone_timer = rules.drones_first_spawn
 	_unlock_at = [rules.unlock_fallback, rules.unlock_fallback]
+	buffs = load_buffs()
 
 
 func _process(delta: float) -> void:
@@ -52,6 +68,8 @@ func _process(delta: float) -> void:
 		if not Game.pool.items_unlocked[t] and Game.match_time >= _unlock_at[t]:
 			Game.pool.items_unlocked[t] = true
 			pool_items_unlocked.emit(t)
+		if active_buff[t] != null and Game.match_time >= buff_ends_at[t]:
+			_end_buff(t)
 
 
 # ---------------------------------------------------------- Salvage drones
@@ -362,3 +380,132 @@ func _finish_plant(champ, cell) -> void:
 ## Beacons `team` has standing (base-teleport destinations).
 func team_beacons(team: int) -> Array:
 	return beacons.filter(func(b): return is_instance_valid(b) and b.alive and b.team == team)
+
+
+# -------------------------------------------------------------- team buffs
+
+const BUFF_DIR := "res://data/team_buffs/"
+
+
+## Every TeamBuffData in data/team_buffs/, sorted by `order`.
+static func load_buffs() -> Array:
+	var out := []
+	var dir := DirAccess.open(BUFF_DIR)
+	if dir == null:
+		return out
+	for f in dir.get_files():
+		var file := f.trim_suffix(".remap")
+		if file.ends_with(".tres"):
+			var res = load(BUFF_DIR + file)
+			if res is TeamBuffData:
+				out.append(res)
+	out.sort_custom(func(a, b): return a.order < b.order)
+	return out
+
+
+func buff_by_id(id: String) -> TeamBuffData:
+	for b in buffs:
+		if b.id == id:
+			return b
+	return null
+
+
+## Seconds left on `team`'s running buff (0 if none).
+func buff_time_left(team: int) -> float:
+	if active_buff[team] == null:
+		return 0.0
+	return maxf(0.0, buff_ends_at[team] - Game.match_time)
+
+
+## Seconds until `team` may buy `buff` again after it last ran (0 if ready).
+func buff_cooldown_left(team: int, buff: TeamBuffData) -> float:
+	return maxf(0.0, float(buff_ready_at[team].get(buff.id, 0.0)) - Game.match_time)
+
+
+## Why `champ` can't start `buff` now, or "".
+func why_cannot_buff(champ, buff: TeamBuffData) -> String:
+	if buff == null:
+		return "No such buff"
+	if not champ.alive:
+		return "Can't start a team buff while dead"
+	var t: int = champ.team
+	if active_buff[t] != null:
+		return "%s is already running (one team buff at a time)" % active_buff[t].display_name
+	var cd := buff_cooldown_left(t, buff)
+	if cd > 0.0:
+		return "%s is on cooldown (%d s)" % [buff.display_name, ceili(cd)]
+	if not Game.pool.can_afford(champ, rules.buff_cost):
+		return "Not enough gold: %s costs %d (pool first, then yours)" % [buff.display_name, rules.buff_cost]
+	return ""
+
+
+## Pays for and starts `buff` for `champ`'s team. Returns "" on success,
+## otherwise why not (nothing is paid).
+func activate_buff(champ, buff: TeamBuffData) -> String:
+	var why := why_cannot_buff(champ, buff)
+	if why != "":
+		return why
+	if not Game.pool.pay(champ, rules.buff_cost):
+		return "Not enough gold"
+	var t: int = champ.team
+	active_buff[t] = buff
+	buff_ends_at[t] = Game.match_time + buff.duration
+	match buff.effect:
+		"stats":
+			for c in _team_champions(t):
+				c.buff_stats = buff.stats.duplicate()
+				c.recalculate_stats()
+		"lattice":
+			for c in _team_champions(t):
+				if c.alive:
+					var amt: float = buff.shield_base + buff.shield_per_level * (c.level - 1)
+					c.shield = maxf(c.shield, amt)
+					c.shield_time = maxf(c.shield_time, buff.duration)
+		"sweep":
+			if Game.vision != null:
+				Game.vision.reveal_all_until[t] = Game.match_time + buff.reveal_seconds
+				Game.vision.reveal_wards_until[t] = Game.match_time + buff.ward_reveal_seconds
+		"wave":
+			reinforced_waves[t] = buff.waves
+	buff_started.emit(t, buff, champ)
+	return ""
+
+
+func _end_buff(t: int) -> void:
+	var buff: TeamBuffData = active_buff[t]
+	active_buff[t] = null
+	buff_ready_at[t][buff.id] = Game.match_time + rules.buff_cooldown
+	if buff.effect == "stats":
+		for c in _team_champions(t):
+			c.buff_stats = {}
+			c.recalculate_stats()
+	if buff.effect == "wave":
+		reinforced_waves[t] = 0
+	buff_ended.emit(t, buff)
+
+
+## Damage multiplier for `team`'s towers and recaptured ruins (Shield Lattice).
+func structure_damage_mult(team: int) -> float:
+	if team < 0 or team > 1:
+		return 1.0
+	var b = active_buff[team]
+	if b != null and b.effect == "lattice":
+		return b.structure_damage_taken
+	return 1.0
+
+
+## Called once per wave per team by the wave spawner: true (and one fewer
+## left) if this wave spawns reinforced. Fills `mults` with the hp and damage
+## multipliers.
+func take_reinforced_wave(team: int, mults: Dictionary) -> bool:
+	var b = active_buff[team]
+	if reinforced_waves[team] <= 0 or b == null or b.effect != "wave":
+		return false
+	reinforced_waves[team] -= 1
+	mults["hp"] = b.minion_hp_mult
+	mults["damage"] = b.minion_damage_mult
+	return true
+
+
+func _team_champions(t: int) -> Array:
+	return Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == t)

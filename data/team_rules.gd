@@ -72,6 +72,13 @@ extends Resource
 @export var beacon_sight := 16.0
 @export var beacon_hp := 400.0
 
+@export_group("Team buffs")
+## Every team buff (data/team_buffs/) costs this much, pool gold first.
+@export var buff_cost := 400
+## After a buff ends, that same buff can't be bought again for this long.
+## Only one buff per team runs at a time either way.
+@export var buff_cooldown := 180.0
+
 @export_group("Base teleport")
 ## Channel time inside your fountain before you arrive.
 @export var teleport_channel := 3.0

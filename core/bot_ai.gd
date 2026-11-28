@@ -26,6 +26,7 @@ var _decide := 0.0
 var _ability_delay := 2.0
 var _ward_delay := 20.0
 var _ward_side := 1.0
+var _buff_delay := 5.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -39,6 +40,7 @@ func _physics_process(delta: float) -> void:
 	_decide -= delta
 	_ability_delay -= delta
 	_ward_delay -= delta
+	_buff_delay -= delta
 	if _decide > 0.0:
 		return
 	_decide = 0.2
@@ -70,6 +72,11 @@ func _think() -> void:
 
 	if _ward_delay <= 0.0 and not champ.at_fountain() and _try_ward():
 		_ward_delay = _rng.randf_range(20.0, 35.0)
+
+	if _buff_delay <= 0.0:
+		_buff_delay = _rng.randf_range(2.5, 4.0)
+		if _try_team_buff(hp_ratio):
+			_buff_delay = 30.0
 
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
@@ -241,6 +248,34 @@ func _ally_near(max_dist: float):
 
 func _enemy_valid() -> bool:
 	return enemy != null and is_instance_valid(enemy) and enemy.alive
+
+
+## 5v5: starts a team buff when the moment fits, paid only from pool gold
+## (bots never top up from their own). Shield Lattice when a fight goes badly,
+## Overcharge when its side outnumbers the enemy in a fight, and with a rich
+## pool late on, Reinforced Wave or Relay Sweep. Returns true if one started.
+func _try_team_buff(hp_ratio: float) -> bool:
+	var ts = Game.team_systems
+	if ts == null or ts.active_buff[champ.team] != null:
+		return false
+	var cost: int = Game.rules.buff_cost
+	var pool: int = Game.pool.available(champ.team)
+	if pool < cost:
+		return false
+	var pick := ""
+	if _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) <= 10.0:
+		if hp_ratio < 0.6 and _numbers_advantage() <= 0:
+			pick = "shield_lattice"
+		elif _numbers_advantage() >= 1:
+			pick = "overcharge"
+	elif pool >= cost * 2 and Game.match_time > 900.0:
+		pick = "reinforced_wave" if _rng.randf() < 0.6 else "relay_sweep"
+	if pick == "":
+		return false
+	var b = ts.buff_by_id(pick)
+	if b == null or ts.why_cannot_buff(champ, b) != "":
+		return false
+	return ts.activate_buff(champ, b) == ""
 
 
 ## Teleports to the destination nearest its hold point if that saves a long
