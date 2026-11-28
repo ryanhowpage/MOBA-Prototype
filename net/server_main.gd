@@ -26,13 +26,14 @@ func _boot() -> void:
 
 
 ## Builds the match: `picks[team][seat]` is the ChampionData drafted for that
-## seat (bot_slot = seat, so the server can find each player's champion).
-func start_drafted_match(per_team: int, picks: Array) -> void:
-	_start_server_match(per_team, picks)
+## seat (bot_slot = seat, so the server can find each player's champion), and
+## `spells[team][seat]` its two utility spell ids (empty: the class pair).
+func start_drafted_match(per_team: int, picks: Array, spells: Array = []) -> void:
+	_start_server_match(per_team, picks, spells)
 	DedicatedServer.instance(get_tree()).attach_world(self)
 
 
-func _start_server_match(per_team: int, picks: Array = []) -> void:
+func _start_server_match(per_team: int, picks: Array = [], spells: Array = []) -> void:
 	Game.reset()
 	Game.world = self
 	_build_environment()
@@ -49,6 +50,8 @@ func _start_server_match(per_team: int, picks: Array = []) -> void:
 			var c := _spawn_champion(list[i], team, Vector3(0, 0, z))
 			c.set_meta("hold_z", BOT_HOLD_Z[i % BOT_HOLD_Z.size()])
 			c.set_meta("bot_slot", i)
+			var row: Array = spells[team] if team < spells.size() else []
+			give_spells(c, row[i] if i < row.size() and row[i] is Array else [])
 			give_bot(c)
 	_started = true
 

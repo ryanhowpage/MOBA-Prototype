@@ -49,6 +49,8 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	Game.picked_bot_lanes = select.bot_lanes.duplicate(true)
 	var ids = select.get("relic_ids")
 	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
+	var spell_ids = select.get("spell_ids")
+	Game.picked_spells = spell_ids.duplicate() if spell_ids is Array else []
 	select.queue_free()
 	_start_match()
 
@@ -76,6 +78,10 @@ func _start_match() -> void:
 	var mine: Array = Game.picked_relics.map(func(id): return Relics.by_id(id)).filter(func(r): return r != null)
 	if mine.size() == 3:
 		player.relic_loadout = mine
+	# Utility spells: yours from champion select, bots by class.
+	for c in blue + red:
+		give_spells(c)
+	give_spells(player, Game.picked_spells)
 
 	for team_list in [blue, red]:
 		for i in team_list.size():
@@ -158,6 +164,13 @@ func _build_map(size: int, systems := true) -> void:
 
 func _team_size() -> int:
 	return Game.picked_team_size if Game.picked_team_size > 0 else SETUP.team_size
+
+
+## Gives `champ` the utility spells `ids` (D then F), filling any gap with
+## its class's pair (Spells.default_ids). Empty `ids`: the class pair.
+static func give_spells(champ, ids: Array = []) -> void:
+	var fallback := Spells.default_ids(champ.data.champion_class if champ.data != null else "")
+	champ.set_spells(Spells.from_ids(Spells.checked_ids(ids if not ids.is_empty() else fallback, fallback)))
 
 
 ## The bot for `champ` in team slot `slot`: a JungleAI if that slot plays the

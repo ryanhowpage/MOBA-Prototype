@@ -18,6 +18,8 @@ extends Node
 ##     countdown starts the draft.
 ##   Draft: net/draft.gd runs the champion draft (blind bans, then snake
 ##     picks); bots draft for empty seats. Numbers are in data/draft_rules.tres.
+##     Players also choose their two utility spells (rpc_draft_spells) until
+##     the draft ends; anyone who doesn't gets their class's pair.
 ##   Match: the map is built with the drafted champions, each player gets
 ##     their seat's champion (`_welcome`) and snapshots start. The world stays
 ##     frozen until every player's client has loaded, or load_timeout passes.
@@ -524,10 +526,11 @@ func _on_draft_finished() -> void:
 	if draft == null or phase != PHASE_DRAFT:
 		return
 	var picks := draft.picks()
+	var spells := draft.spells()
 	draft = null
 	phase = PHASE_MATCH
 	_broadcast_lobby()
-	_scene.start_drafted_match(seats_per_team(), picks)
+	_scene.start_drafted_match(seats_per_team(), picks, spells)
 	if _human_count() > 0:
 		# Hold the world still until every player has loaded the match.
 		world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -737,6 +740,7 @@ func _private_state(c) -> Dictionary:
 		"active_cooldowns": inv.active_cooldowns.duplicate() if inv != null else {},
 		"consumables": inv.consumables.duplicate() if inv != null else {},
 		"restores": _restores_state(inv),
+		"spells": Spells.ids_of(c.spells), "spell_cooldowns": c.spell_cooldowns.duplicate(),
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
 		"can_undo": inv != null and inv.can_undo(),
 		"match_time": Game.match_time,
@@ -778,14 +782,19 @@ func _notice_all(text: String, color: Color) -> void:
 
 
 ## Every champion's public score line, for the scoreboard and top bar. Sent
-## to everyone, including champions hidden in the fog.
+## to everyone, including champions hidden in the fog. Utility spells are
+## public (the scoreboard shows them); a spell's cooldown is sent once it has
+## been used (seen_spells), as {slot: seconds left}.
 func _roster_rows() -> Array:
 	var out := []
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u.has_meta("net_id"):
+			var seen_cd := {}
+			for slot in u.seen_spells:
+				seen_cd[slot] = u.spell_cooldown(slot)
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
-				Vector2(u.spawn_point.x, u.spawn_point.z)])
+				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd])
 	return out
 
 
@@ -1032,6 +1041,17 @@ func rpc_draft_lock(path: String) -> void:
 		_notice.rpc_id(peer_id, why, Color(1.0, 0.8, 0.6))
 
 
+## Our two utility spells (ids, D then F), any time until the draft ends.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_draft_spells(ids: Array) -> void:
+	var peer_id := _lobby_sender()
+	if peer_id == 0 or phase != PHASE_DRAFT or draft == null or ids.size() > 4:
+		return
+	var why := draft.set_spells(_peers[peer_id].team, _peers[peer_id].seat, ids)
+	if why != "":
+		_notice.rpc_id(peer_id, why, Color(1.0, 0.8, 0.6))
+
+
 ## The client has loaded the match scene.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_loaded() -> void:
@@ -1240,12 +1260,14 @@ func send_ready(on: bool) -> void: rpc_lobby_ready.rpc_id(1, on)
 func send_start() -> void: rpc_lobby_start.rpc_id(1)
 func send_hover(champion_path: String) -> void: rpc_draft_hover.rpc_id(1, champion_path)
 func send_lock(champion_path: String) -> void: rpc_draft_lock.rpc_id(1, champion_path)
+func send_spells(ids: Array) -> void: rpc_draft_spells.rpc_id(1, ids)
 func send_loaded() -> void: rpc_loaded.rpc_id(1)
 func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
 func send_stop() -> void: rpc_stop.rpc_id(1)
 func send_cast(key: String, p: Vector3) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z))
 func send_use_active(index: int, p: Vector3) -> void: rpc_use_active.rpc_id(1, index, Vector2(p.x, p.z))
+func send_use_spell(index: int, p: Vector3) -> void: rpc_use_spell.rpc_id(1, index, Vector2(p.x, p.z))
 func send_level_ability(key: String) -> void: rpc_level_ability.rpc_id(1, key)
 func send_pick_talent(index: int) -> void: rpc_pick_talent.rpc_id(1, index)
 func send_interact() -> void: rpc_interact.rpc_id(1)
@@ -1255,6 +1277,17 @@ func send_buy(item_id: String) -> void: rpc_buy.rpc_id(1, item_id)
 func send_sell(slot: int) -> void: rpc_sell.rpc_id(1, slot)
 func send_undo() -> void: rpc_undo.rpc_id(1)
 func send_use_consumable(item_id: String) -> void: rpc_use_consumable.rpc_id(1, item_id)
+
+
+## D / F: utility spell `index` (0 or 1). Revive works while dead. The
+## server says why if the spell did nothing.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_use_spell(index: int, pos: Vector2) -> void:
+	var c = _order_champ()
+	if c == null or not _ok_pos(pos) or index < 0 or index >= c.spells.size():
+		return
+	if not c.use_spell(index, _ground(pos)) and c.last_spell_error != "":
+		_notice.rpc_id(multiplayer.get_remote_sender_id(), c.last_spell_error, Color(1.0, 0.8, 0.6))
 
 
 # ------------------------------------------------- server -> client messages

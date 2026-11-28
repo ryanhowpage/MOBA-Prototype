@@ -5,7 +5,9 @@ extends Node
 ## team's living units (champions, minions, towers, cores, wards).
 ## Structures are always visible. Stealthed units (wards) are only seen
 ## within their reveal_radius, except by a source with true_sight (Survey
-## Drone's probe). A blinded unit (Unit.blind_time) reveals nothing. Ask through Game.can_see / Game.visible_enemies_of.
+## Drone's probe). A blinded unit (Unit.blind_time) reveals nothing. A unit
+## marked by Thermite Tag (revealed_until) is seen by every enemy team until
+## then. Ask through Game.can_see / Game.visible_enemies_of.
 ## Kept separate from rendering (core/fog_overlay.gd) so a server can run it.
 
 ## Per team: instance id -> true for each enemy unit that team sees.
@@ -38,7 +40,7 @@ func rebuild() -> void:
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			if t == u.team:
 				continue
-			if u.is_structure or _swept(u, t) or _spotted(u, sources[t]):
+			if u.is_structure or u.revealed_until > Game.match_time or _swept(u, t) or _spotted(u, sources[t]):
 				seen[t][u.get_instance_id()] = true
 	_seen = seen
 

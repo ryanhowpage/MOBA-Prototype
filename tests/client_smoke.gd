@@ -9,7 +9,10 @@ extends Node
 ## orders, the shop): it checks the HUD and puppets appear, a move order moves
 ## us, a skill point and a cast reach the server, an item can be bought at the
 ## fountain, a Plasma Ampoule bought there and drunk outside after a cast
-## syncs its stack, restore and cooldown, shots from the server are drawn, and every champion is listed.
+## syncs its stack, restore and cooldown, shots from the server are drawn,
+## and every champion is listed.
+## It takes Sprint Jets and Barrier Pulse in the draft and checks it plays
+## with them, that F reaches the server, and that everyone's spells arrive.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -18,6 +21,7 @@ var _champion := "res://data/ember.tres"
 var _stay := 0.0
 var _world: ClientWorld = null
 var _effects_seen := 0
+const SPELLS := ["sprint_jets", "barrier_pulse"]
 
 
 func _ready() -> void:
@@ -44,6 +48,7 @@ func _start() -> void:
 	var pilot := DraftAutopilot.new()
 	pilot.net = _net
 	pilot.champion = _champion
+	pilot.spells = SPELLS
 	add_child(pilot)
 	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
 	_net.effects_received.connect(func(fx): _effects_seen += fx.size())
@@ -143,6 +148,18 @@ func _run() -> void:
 		me.cast(key, me.global_position + Vector3(4.0, 0.0, 0.0))
 		await _wait(0.5)
 		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s put it on cooldown (%.1f s)" % [key, me.cooldowns.get(key, 0.0)])
+
+	# Utility spells chosen in the draft; F (Barrier Pulse) goes to the server.
+	await _wait(0.5)
+	_check(Spells.ids_of(me.spells) == SPELLS, "we play the spells we drafted (%s)" % [Spells.ids_of(me.spells)])
+	_check(me.use_spell(1, me.global_position), "Barrier Pulse is sent")
+	await _wait(0.6)
+	_check(me.spell_cooldown(1) > 200.0, "the server started its cooldown (%.0f s)" % me.spell_cooldown(1))
+	var with_spells := 0
+	for u in Game.units:
+		if u.is_champion and u.spells.size() == 2:
+			with_spells += 1
+	_check(with_spells == 2 * int(_net.lobby.get("team_size", 1)), "every champion's spells arrive for the scoreboard (%d)" % with_spells)
 
 	# Consumables: buy a Plasma Ampoule at the fountain (if a bot playing this
 	# seat before us left the gold). It is drunk later, away from the fountain.

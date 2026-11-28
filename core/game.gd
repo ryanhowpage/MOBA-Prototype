@@ -49,6 +49,9 @@ var picked_bot_lanes: Array = [[], []]
 ## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty
 ## means the default for the champion's class.
 var picked_relics: Array = []
+## Utility spells chosen on champion select: two spell ids (data/spells/), D
+## then F. Empty means the pair for the champion's class (Spells.default_ids).
+var picked_spells: Array = []
 
 ## Set by the map when a match starts.
 ## Half-extents of the playable ground (x, z).
@@ -355,6 +358,9 @@ func _setup_input() -> void:
 	_add_key("place_ward", KEY_4)
 	_add_key("item_active_1", KEY_Z)
 	_add_key("item_active_2", KEY_X)
+	# Utility spells (data/spells/), picked at champion select.
+	_add_key("spell_1", KEY_D)
+	_add_key("spell_2", KEY_F)
 	_add_key("scoreboard", KEY_TAB)
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)

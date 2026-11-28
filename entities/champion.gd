@@ -63,6 +63,21 @@ var talent_picks := {}
 var cooldowns := {}       ## key -> seconds left
 var seen_abilities := {}  ## key -> true once the other team has seen it used
 
+## Utility spells (data/spells/): two SpellData, on D (0) and F (1). Set
+## through set_spells. Cooldowns are seconds left, per slot, and tick while
+## dead too. seen_spells[slot] is true once the spell has been used where
+## anyone could see (enemies then see its cooldown, as with abilities).
+var spells: Array = []
+var spell_cooldowns: Array = [0.0, 0.0]
+var seen_spells := {}
+## Why the last use_spell call did nothing ("" if it worked), for the HUD.
+var last_spell_error := ""
+## Thermite Tag: damage per second, seconds left, and who placed it.
+var burn_dps := 0.0
+var burn_time := 0.0
+var burn_source = null
+var _burn_tick := 0.0
+
 ## Wards this champion has placed that are still standing, oldest first.
 var placed_wards: Array = []
 
@@ -324,6 +339,10 @@ func _status_text() -> String:
 		return "  slowed"
 	if is_guarded():
 		return "  guarded"
+	if is_jammed():
+		return "  jammed"
+	if burn_time > 0.0:
+		return "  burning"
 	return ""
 
 
@@ -339,6 +358,11 @@ func _seen_cooldown_text() -> String:
 			continue
 		var left: float = cooldowns[k]
 		parts.append("%s %s" % [k, ("ready" if left <= 0.0 else "%.0f" % ceilf(left))])
+	for i in spells.size():
+		if not seen_spells.has(i) or spells[i] == null:
+			continue
+		var cd := spell_cooldown(i)
+		parts.append("%s %s" % [spells[i].short_name, ("ready" if cd <= 0.0 else "%.0f" % ceilf(cd))])
 	return "   ".join(parts)
 
 
@@ -347,6 +371,8 @@ func _simulate(delta: float) -> void:
 		return
 	if inventory != null:
 		inventory.tick(delta)
+	for i in spell_cooldowns.size():
+		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
 	if not alive:
 		respawn_left -= delta
 		if respawn_left <= 0.0:
@@ -367,6 +393,10 @@ func _simulate(delta: float) -> void:
 		hot_time = maxf(0.0, hot_time - delta)
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
+	if burn_time > 0.0:
+		_tick_burn(delta)
+		if not alive:
+			return
 
 	if amplify_time > 0.0:
 		amplify_time = maxf(0.0, amplify_time - delta)
@@ -640,6 +670,115 @@ func amplify_bonus() -> float:
 
 func _attack_damage_against(t) -> float:
 	return super._attack_damage_against(t) + amplify_bonus()
+
+
+# ---------------------------------------------------------- utility spells
+
+## Gives this champion its two utility spells (SpellData, D then F). Fresh
+## cooldowns: spells start ready (Relay Transit waits for its usable_from).
+func set_spells(list: Array) -> void:
+	spells = list.duplicate()
+	spell_cooldowns = []
+	spell_cooldowns.resize(spells.size())
+	spell_cooldowns.fill(0.0)
+	seen_spells.clear()
+
+
+## The spell on slot `index` (0 = D, 1 = F), or null.
+func spell(index: int) -> SpellData:
+	return spells[index] if index >= 0 and index < spells.size() else null
+
+
+func spell_cooldown(index: int) -> float:
+	return spell_cooldowns[index] if index >= 0 and index < spell_cooldowns.size() else 0.0
+
+
+## Why spell `index` can't be used now, or "" if it can. Spells are not
+## abilities: silence doesn't stop them, and System Purge works while
+## stunned. Revive works only while dead; every other spell only while alive.
+func why_cannot_spell(index: int) -> String:
+	var s := spell(index)
+	if s == null:
+		return "No spell on that key"
+	if spell_cooldown(index) > 0.0:
+		return "%s is cooling down (%d s)" % [s.display_name, ceili(spell_cooldown(index))]
+	if Game.match_time < s.usable_from:
+		return "%s unlocks at %d:%02d" % [s.display_name, int(s.usable_from) / 60, int(s.usable_from) % 60]
+	if s.kind == "revive":
+		return "" if not alive else "Revive works only while you're dead"
+	if not alive:
+		return "You're dead"
+	if dashing or knocked:
+		return "Busy"
+	if in_stasis():
+		return "In stasis"
+	if is_stunned() and s.kind != "cleanse":
+		return "Stunned"
+	if is_channeling() and s.kind == "transit":
+		return "Already channeling"
+	return ""
+
+
+func can_use_spell(index: int) -> bool:
+	return why_cannot_spell(index) == ""
+
+
+## Uses spell `index` aimed at `target_point`. Returns true if it went off
+## (Relay Transit: if its channel started; the cooldown starts when it lands).
+## A spell that finds no target costs nothing; last_spell_error says why.
+func use_spell(index: int, target_point: Vector3) -> bool:
+	last_spell_error = why_cannot_spell(index)
+	if last_spell_error != "":
+		return false
+	var s := spell(index)
+	if s.kind != "revive" and s.kind != "transit":
+		cancel_recall()
+	var done := func() -> void: start_spell_cooldown(index)
+	last_spell_error = SpellRunner.run(self, s, target_point, done)
+	if last_spell_error != "":
+		return false
+	seen_spells[index] = true
+	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index})
+	if model != null and alive:
+		model.on_cast(s.kind)
+	return true
+
+
+## Starts slot `index`'s fixed cooldown (ability haste doesn't shorten it).
+func start_spell_cooldown(index: int) -> void:
+	var s := spell(index)
+	if s != null:
+		spell_cooldowns[index] = s.cooldown
+
+
+## Thermite Tag: `total` damage over `duration` seconds from `src`, dealt in
+## half-second ticks. A new burn replaces the old one.
+func apply_burn(total: float, duration: float, src) -> void:
+	if not alive or duration <= 0.0:
+		return
+	burn_dps = total / duration
+	burn_time = duration
+	burn_source = src
+	_burn_tick = 0.0
+
+
+func _tick_burn(delta: float) -> void:
+	var step := minf(delta, burn_time)
+	burn_time = maxf(0.0, burn_time - delta)
+	_burn_tick += step
+	if _burn_tick >= 0.5 or burn_time <= 0.0:
+		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
+		var amount := burn_dps * _burn_tick
+		_burn_tick = 0.0
+		take_damage(amount, src)
+
+
+## Revive: back to life in the fountain at once.
+func revive_now() -> void:
+	if alive:
+		return
+	respawn_left = 0.0
+	_respawn()
 
 
 # ---------------------------------------------------- skill points, talents
@@ -1067,6 +1206,12 @@ func _on_death(killer) -> void:
 	wounded_time = 0.0
 	silence_time = 0.0
 	hot_time = 0.0
+	burn_time = 0.0
+	burn_source = null
+	jam_time = 0.0
+	cc_immune_time = 0.0
+	revealed_until = 0.0
+	haste_fade_total = 0.0
 	respawn_left = 4.0 + 1.5 * level
 	visible = false
 

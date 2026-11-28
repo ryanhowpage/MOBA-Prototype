@@ -2,8 +2,9 @@ class_name ChampionPanel
 extends Control
 ## The player's panel at the bottom of the screen: level badge with an XP
 ## ring (a gold badge shows unspent skill points), the passive, the Q/W/E/R
-## ability boxes with cooldowns and rank pips, health (with any shield) and
-## mana bars, gold, CS, K/D and a compact stats grid. Hover an ability or the
+## ability boxes with cooldowns and rank pips, the D and F utility spell
+## boxes, health (with any shield) and mana bars, gold, CS, K/D and a compact
+## stats grid. Hover a spell for its numbers. Hover an ability or the
 ## passive for its numbers. An ability that can take a skill point shows a
 ## gold +; clicking it (or Ctrl + its key) learns the next rank through
 ## Champion.order_level_ability. Otherwise it only reads game state.
@@ -13,6 +14,10 @@ const ABILITY_SIZE := 60.0
 const ABILITY_GAP := 8.0
 const ABILITY_X := 144.0
 const PASSIVE_RECT := Rect2(98, 6, 40, 60)
+## Utility spell boxes (D, F), right of R.
+const SPELL_SIZE := 52.0
+const SPELL_GAP := 6.0
+const SPELL_X := ABILITY_X + 4 * (ABILITY_SIZE + ABILITY_GAP) + 4
 ## Left edge of the health and mana bars.
 const BARS_X := 98.0
 const BARS_RIGHT := 548.0
@@ -51,9 +56,16 @@ func _ability_rect(i: int) -> Rect2:
 	return Rect2(ABILITY_X + i * (ABILITY_SIZE + ABILITY_GAP), 6, ABILITY_SIZE, ABILITY_SIZE)
 
 
+func _spell_rect(i: int) -> Rect2:
+	return Rect2(SPELL_X + i * (SPELL_SIZE + SPELL_GAP), 6, SPELL_SIZE, SPELL_SIZE)
+
+
 func _get_tooltip(at_position: Vector2) -> String:
 	if not _has_champ():
 		return ""
+	for i in champ.spells.size():
+		if _spell_rect(i).has_point(at_position):
+			return Spells.describe(champ.spells[i], champ.level, Spells.KEYS[i] if i < Spells.KEYS.size() else "")
 	for i in champ.ability_order.size():
 		if _ability_rect(i).has_point(at_position):
 			return _ability_tooltip(champ.abilities[champ.ability_order[i]])
@@ -124,11 +136,17 @@ func _draw() -> void:
 	_draw_passive(font)
 	for i in champ.ability_order.size():
 		_draw_ability(font, i)
+	for i in mini(champ.spells.size(), Spells.KEYS.size()):
+		_draw_spell(font, i)
 	_draw_bars(font)
 	_draw_economy(font)
 	_draw_stats(font)
 	if not champ.alive:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.1, 0.1, 0.55))
+		# Revive still works while dead: draw its box again on top.
+		for i in mini(champ.spells.size(), Spells.KEYS.size()):
+			if champ.spells[i] != null and champ.spells[i].kind == "revive":
+				_draw_spell(font, i)
 
 
 func _draw_level(font: Font) -> void:
@@ -232,6 +250,38 @@ func _draw_ability(font: Font, i: int) -> void:
 			Color(0.6, 0.75, 1.0) if not no_mana else Color(1.0, 0.5, 0.45), 40, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
+## A utility spell box: its key, short name and a fixed cooldown that drains
+## like an ability's. Spells that unlock later show the unlock time.
+func _draw_spell(font: Font, i: int) -> void:
+	var r := _spell_rect(i)
+	var s: SpellData = champ.spells[i]
+	if s == null:
+		return
+	var left: float = champ.spell_cooldown(i)
+	draw_rect(r, DarkRelay.HULL.lerp(s.color, 0.12))
+	var name_h := font.get_multiline_string_size(s.short_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4, 11).y
+	_text(font, Vector2(r.position.x + 2, r.position.y + (r.size.y - name_h) / 2.0 + 18), s.short_name, 11, COL_TEXT, r.size.x - 4, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var border := Color(s.color, 0.9)
+	var locked: float = s.usable_from - Game.match_time
+	var unusable: bool = (s.kind == "revive") == champ.alive
+	if left > 0.0:
+		var shade_h: float = r.size.y * clampf(left / maxf(s.cooldown, 0.01), 0.0, 1.0)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.72))
+		draw_rect(Rect2(r.position + Vector2(0, shade_h), Vector2(r.size.x, r.size.y - shade_h)), Color(0, 0, 0, 0.25))
+		_text(font, Vector2(r.position.x, r.position.y + 44), str(int(ceilf(left))), 20, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		border = Color(0.35, 0.37, 0.42)
+	elif locked > 0.0:
+		draw_rect(r, Color(0, 0, 0, 0.6))
+		_text(font, Vector2(r.position.x, r.position.y + 46), "%d:%02d" % [int(s.usable_from) / 60, int(s.usable_from) % 60], 12, COL_DIM, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		border = Color(0.3, 0.3, 0.35)
+	elif unusable:
+		draw_rect(r, Color(0, 0, 0, 0.45))
+		border = Color(0.35, 0.37, 0.42)
+	draw_rect(r, border, false, 2.0)
+	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(16, 16)), Color(0, 0, 0, 0.75))
+	_text(font, r.position + Vector2(2, 15), Spells.KEYS[i], 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
+
+
 ## One pip per rank under the box: gold when learned, outlined when the
 ## next rank can be learned now.
 func _draw_rank_pips(r: Rect2, key: String, rank: int, learnable: bool) -> void:
@@ -291,12 +341,11 @@ func _ticks(r: Rect2, total: float) -> void:
 		x += step
 
 
+## Gold under the spell boxes; CS and K/D in the stats column (_draw_stats).
 func _draw_economy(font: Font) -> void:
-	var x := ABILITY_X + 4 * (ABILITY_SIZE + ABILITY_GAP) + 2
+	var x := SPELL_X
 	var w := BARS_RIGHT - x
-	_text(font, Vector2(x, 32), "%d g" % champ.gold, 26, COL_GOLD, w, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(font, Vector2(x, 54), "CS %d" % champ.cs, 15, COL_TEXT, w, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(font, Vector2(x, 74), "K/D %d / %d" % [champ.kills, champ.deaths], 15, COL_TEXT, w, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(font, Vector2(x, 77), "%d g" % champ.gold, 18, COL_GOLD, w, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_stats(font: Font) -> void:
@@ -312,13 +361,14 @@ func _draw_stats(font: Font) -> void:
 		var p := Vector2(x + col * 68, 24 + row * 22)
 		_text(font, p, rows[i][0], 12, COL_DIM, 40, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(font, p, rows[i][1], 14, COL_TEXT, 62, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(font, Vector2(x, 92), "CS %d   K/D %d / %d" % [champ.cs, champ.kills, champ.deaths], 13, COL_TEXT, 136, HORIZONTAL_ALIGNMENT_LEFT)
 	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0:
 		var extra := PackedStringArray()
 		if champ.lifesteal > 0.0:
 			extra.append("LS %d%%" % int(champ.lifesteal * 100.0))
 		if champ.armor_pen > 0.0:
 			extra.append("Pen %d%%" % int(champ.armor_pen * 100.0))
-		_text(font, Vector2(x, 90), "  ".join(extra), 12, COL_DIM, 132, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(font, Vector2(x, 112), "  ".join(extra), 12, COL_DIM, 132, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## Outlined text. `pos` is the baseline-left of a box `width` wide.

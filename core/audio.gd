@@ -77,6 +77,10 @@ const MIX := {
 	"ui_hover": [-18.0, 0.04, 2], "ui_open": [-10.0, 0.0, 2],
 	"ui_close": [-10.0, 0.0, 2], "ui_error": [-10.0, 0.0, 1],
 }
+## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
+const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",
+	"burn": "cast_skillshot", "jammer": "cast_hook", "cleanse": "cast_shield",
+	"salvage_claw": "cast_empower", "transit": "recall_start", "revive": "respawn"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -356,7 +360,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_at(own, pos, 0.0, "cast_" + (a.kind if a != null else "skillshot"))
 			else:
 				if a != null:
-					play_at("cast_" + a.kind, pos)
+					play_at(SPELL_SOUNDS.get(a.kind, "cast_" + a.kind), pos)
 				if key == "R":
 					play_at("cast_ult", pos)
 			if key == "R":

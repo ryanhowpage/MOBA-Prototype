@@ -72,6 +72,15 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	return true
 
 
+## D / F: the server checks again and answers with a notice if it did nothing.
+func use_spell(index: int, target_point: Vector3) -> bool:
+	last_spell_error = why_cannot_spell(index)
+	if last_spell_error != "":
+		return false
+	net.send_use_spell(index, target_point)
+	return true
+
+
 func order_level_ability(key: String) -> bool:
 	if not can_level_ability(key):
 		return false

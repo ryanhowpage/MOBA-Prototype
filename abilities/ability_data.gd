@@ -43,6 +43,8 @@ extends Resource
 ## reveal:    a scan probe flies to the cursor (up to cast_range) and, after
 ##             `delay`, reveals a `radius` circle for `duration` seconds, enemy
 ##             wards included; those wards are blinded (reveal nothing) as long.
+## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
+##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
 ## repulse) also applies `stun_duration` and `slow_pct` / `slow_duration` to
@@ -56,7 +58,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
