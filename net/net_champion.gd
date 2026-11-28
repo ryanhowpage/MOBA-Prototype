@@ -108,6 +108,15 @@ func order_undo() -> bool:
 	return true
 
 
+func order_use_consumable(item_id: String) -> bool:
+	var it := Shop.get_item(item_id)
+	if it == null or inventory == null or inventory.why_cannot_use(it) != "":
+		return false
+	net.send_use_consumable(item_id)
+	Game.emit_fx("consumable_use", self, null, {"item": it})
+	return true
+
+
 func order_place_ward(p: Vector3) -> bool:
 	if not alive or inventory == null or inventory.ward_item() == null or inventory.ward_charges <= 0:
 		return false

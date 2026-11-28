@@ -243,6 +243,7 @@ func _build_player_view() -> void:
 	_hud.online = true
 	add_child(_hud)
 	controller.hud = _hud
+	_hud.consumable_pressed.connect(controller.use_consumable)
 
 
 func _on_gone(ids: PackedInt32Array) -> void:
@@ -325,6 +326,15 @@ func _apply_private(me: Dictionary) -> void:
 		restat = true
 	inv.ward_charges = me.ward_charges
 	inv.active_cooldowns = me.get("active_cooldowns", {})
+	var counts: Dictionary = me.get("consumables", {})
+	if counts != inv.consumables:
+		inv.consumables = counts
+		c.inventory_changed.emit(c)
+	# Only for display: the server runs the real restores.
+	var running: Dictionary = me.get("restores", {})
+	inv.restores = []
+	for id in running:
+		inv.restores.append({"id": id, "left": running[id], "hp_rate": 0.0, "mana_rate": 0.0})
 	inv.quest_gold = me.quest_gold
 	# Shop.can_undo only asks whether there is history; the server keeps the real one.
 	inv._undo = [{}] if me.can_undo else []

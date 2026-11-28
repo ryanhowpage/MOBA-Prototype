@@ -60,7 +60,7 @@ signal match_over(winner_team: int)
 signal disconnected
 
 ## Bump whenever an RPC signature or the snapshot layout changes.
-const PROTOCOL_VERSION := 5
+const PROTOCOL_VERSION := 6
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -735,6 +735,8 @@ func _private_state(c) -> Dictionary:
 		"talents": c.talent_picks.duplicate(), "target": _id_of(c.attack_target),
 		"ward_charges": inv.ward_charges if inv != null else 0,
 		"active_cooldowns": inv.active_cooldowns.duplicate() if inv != null else {},
+		"consumables": inv.consumables.duplicate() if inv != null else {},
+		"restores": _restores_state(inv),
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
 		"can_undo": inv != null and inv.can_undo(),
 		"match_time": Game.match_time,
@@ -742,6 +744,15 @@ func _private_state(c) -> Dictionary:
 		"pool_gold": Game.pool.gold[c.team] if Game.pool != null else 0.0,
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 	}
+
+
+## The consumables working on a champion: item id -> seconds left (for the HUD).
+static func _restores_state(inv: Inventory) -> Dictionary:
+	var out := {}
+	if inv != null:
+		for r in inv.restores:
+			out[r.id] = r.left
+	return out
 
 
 ## 5v5: where the tower ruins are (and whether a tower stands on each), and
@@ -1130,6 +1141,14 @@ func rpc_sell(slot: int) -> void:
 		c.order_sell(slot)
 
 
+## 1 / 2: use one consumable from the consumable bar.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_use_consumable(item_id: String) -> void:
+	var c = _order_champ()
+	if c != null and item_id.length() <= MAX_ITEM_ID_LENGTH:
+		c.order_use_consumable(item_id)
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_undo() -> void:
 	var c = _order_champ()
@@ -1235,6 +1254,7 @@ func send_recall() -> void: rpc_recall.rpc_id(1)
 func send_buy(item_id: String) -> void: rpc_buy.rpc_id(1, item_id)
 func send_sell(slot: int) -> void: rpc_sell.rpc_id(1, slot)
 func send_undo() -> void: rpc_undo.rpc_id(1)
+func send_use_consumable(item_id: String) -> void: rpc_use_consumable.rpc_id(1, item_id)
 
 
 # ------------------------------------------------- server -> client messages
