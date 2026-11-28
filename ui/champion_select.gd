@@ -6,12 +6,15 @@ extends CanvasLayer
 ## other slot from the rosters in data/match_setup.tres. Read-only: it only
 ## reports the choice through `confirmed`; core/main.gd starts the match.
 ##
-## Click a card or press 1-9 (or Left / Right) to pick. Enter or Start begins.
+## Click a card or press 1-9 (or the arrow keys) to pick. Enter or Start begins.
+## Cards wrap into a grid of GRID_COLUMNS, so the whole roster fits on screen.
 
 signal confirmed(pick: ChampionData, team_size: int)
 
 const DATA_DIR := "res://data/"
-const CARD_SIZE := Vector2(210, 250)
+const CARD_SIZE := Vector2(178, 0)
+const GRID_COLUMNS := 8
+const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85)}
 const COL_BG := Color(0.06, 0.07, 0.1)
 const COL_CARD := Color(0.1, 0.11, 0.15, 0.95)
 const COL_BORDER := Color(0.3, 0.32, 0.4, 0.8)
@@ -28,6 +31,7 @@ var _size_buttons: Array = []
 var _selected := 0
 var _team_size := 2
 var _lineup: RichTextLabel
+var _detail: RichTextLabel
 
 
 func _ready() -> void:
@@ -83,19 +87,33 @@ func _build() -> void:
 	var title := _label("Choose your champion", 40)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	var sub := _label("Testing setup: bots fill every other slot. 1-%d or Left / Right to pick, Enter to start." % _champions.size(), 16)
+	var sub := _label("Testing setup: bots fill every other slot. Click, 1-9 or the arrow keys to pick, Enter to start.", 16)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", COL_DIM)
 	col.add_child(sub)
 
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
-	col.add_child(row)
+	var row := GridContainer.new()
+	row.columns = mini(GRID_COLUMNS, maxi(1, _champions.size()))
+	row.add_theme_constant_override("h_separation", 10)
+	row.add_theme_constant_override("v_separation", 10)
+	var grid_center := CenterContainer.new()
+	grid_center.add_child(row)
+	col.add_child(grid_center)
 	for i in _champions.size():
 		var card := _make_card(i, _champions[i])
 		row.add_child(card)
 		_cards.append(card)
+
+	_detail = RichTextLabel.new()
+	_detail.bbcode_enabled = true
+	_detail.fit_content = true
+	_detail.scroll_active = false
+	_detail.custom_minimum_size = Vector2(1100, 48)
+	_detail.add_theme_font_size_override("normal_font_size", 16)
+	_detail.add_theme_font_size_override("bold_font_size", 18)
+	var detail_center := CenterContainer.new()
+	detail_center.add_child(_detail)
+	col.add_child(detail_center)
 
 	var size_row := HBoxContainer.new()
 	size_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -141,31 +159,31 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	card.gui_input.connect(_on_card_input.bind(i))
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 2)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(box)
 
 	var swatch := ColorRect.new()
 	swatch.color = d.color_tint
-	swatch.custom_minimum_size = Vector2(0, 44)
+	swatch.custom_minimum_size = Vector2(0, 16)
 	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(swatch)
 
-	var name_label := _label("%d  %s" % [i + 1, d.display_name], 24)
+	var name_label := _label(("%d  %s" % [i + 1, d.display_name]) if i < 9 else d.display_name, 19)
 	box.add_child(name_label)
-	var cls := _label(d.champion_class, 15)
+	var cls := _label("%s · %s" % [d.champion_class, d.faction], 13)
 	cls.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(cls)
 
 	for a in d.abilities:
 		if a == null:
 			continue
-		var l := _label("%s  %s" % [a.key, a.display_name], 15)
+		var l := _label("%s  %s" % [a.key, a.display_name], 13)
 		l.tooltip_text = "%s (%s)" % [a.display_name, a.kind]
 		box.add_child(l)
 
 	var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
-	var stats := _label("%d HP   %d AD   %s" % [int(d.max_hp), int(d.attack_damage), ranged], 13)
+	var stats := _label("%d HP  %d AD  %s" % [int(d.max_hp), int(d.attack_damage), ranged], 12)
 	stats.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(stats)
 	return card
@@ -198,6 +216,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select(wrapi(_selected - 1, 0, _champions.size()))
 	elif k == KEY_RIGHT:
 		_select(wrapi(_selected + 1, 0, _champions.size()))
+	elif k == KEY_UP:
+		_select(wrapi(_selected - GRID_COLUMNS, 0, _champions.size()))
+	elif k == KEY_DOWN:
+		_select(wrapi(_selected + GRID_COLUMNS, 0, _champions.size()))
 	elif k == KEY_ENTER or k == KEY_KP_ENTER:
 		_confirm()
 	else:
@@ -229,13 +251,17 @@ func _refresh() -> void:
 		sb.border_color = _champions[i].color_tint if on else COL_BORDER
 		sb.set_border_width_all(4 if on else 1)
 		sb.set_corner_radius_all(8)
-		sb.set_content_margin_all(12)
+		sb.set_content_margin_all(8)
 		_cards[i].add_theme_stylebox_override("panel", sb)
 	for i in _size_buttons.size():
 		_size_buttons[i].button_pressed = i + 1 == _team_size
 	if setup == null or _champions.is_empty():
 		return
 	var pick: ChampionData = _champions[_selected]
+	var fc: Color = FACTION_COLORS.get(pick.faction, COL_DIM)
+	_detail.text = "[center][b]%s[/b], %s  [color=#%s](%s)[/color]\n[color=#%s]%s[/color][/center]" % [
+		pick.display_name, pick.title.to_lower() if pick.title != "" else pick.champion_class.to_lower(),
+		fc.to_html(false), pick.faction, COL_DIM.to_html(false), pick.lore]
 	var blue := setup.roster_for(Game.TEAM_BLUE, pick, _team_size)
 	var red := setup.roster_for(Game.TEAM_RED, null, _team_size)
 	var names := PackedStringArray()

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MatchSetup" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="MatchSetup" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://data/match_setup.gd" id="1_setup"]
 [ext_resource type="Resource" path="res://data/dart.tres" id="2_dart"]
@@ -6,9 +6,13 @@
 [ext_resource type="Resource" path="res://data/gravel.tres" id="4_gravel"]
 [ext_resource type="Resource" path="res://data/ironvow.tres" id="5_ironvow"]
 [ext_resource type="Resource" path="res://data/lumen.tres" id="6_lumen"]
+[ext_resource type="Resource" path="res://data/vesper.tres" id="7_vesper"]
+[ext_resource type="Resource" path="res://data/breach.tres" id="8_breach"]
+[ext_resource type="Resource" path="res://data/salvor.tres" id="9_salvor"]
+[ext_resource type="Resource" path="res://data/corona.tres" id="10_corona"]
 
 [resource]
 script = ExtResource("1_setup")
 team_size = 2
-blue_team = [ExtResource("2_dart"), ExtResource("6_lumen"), ExtResource("5_ironvow")]
-red_team = [ExtResource("3_ember"), ExtResource("4_gravel"), ExtResource("6_lumen")]
+blue_team = [ExtResource("2_dart"), ExtResource("6_lumen"), ExtResource("5_ironvow"), ExtResource("7_vesper"), ExtResource("8_breach")]
+red_team = [ExtResource("3_ember"), ExtResource("4_gravel"), ExtResource("6_lumen"), ExtResource("9_salvor"), ExtResource("10_corona")]

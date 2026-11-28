@@ -18,6 +18,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, casts Q, W and E, checks they hit, dash, shield or heal, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
+**Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
+
 ## Controls
 
 | Input | Action |
@@ -43,24 +45,44 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Item bar** (bottom centre): your six item slots plus the ward slot. Hover a slot for its stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Pathfinder's Pouch shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
 
-**HUD:** the bottom panel shows your level (the purple ring is XP), Q/W/E with cooldowns (blue means not enough mana, gold means Loaded Round is primed; hover for numbers), health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
+**HUD:** the bottom panel shows your level (the purple ring is XP), Q/W/E with cooldowns (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy ability cooldowns appear under their health bar once you've seen the ability used.
 
 ## What's in the match
 
-Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot against an Ember bot and a Gravel bot. Pick your champion and team size on the champion select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
+Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot against an Ember bot and a Gravel bot. The default rosters go up to 5v5. Pick your champion and team size on the champion select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
-| Champion | Class | Q | W | E |
-| --- | --- | --- | --- | --- |
-| Dart | Marksman | Piercing Shot: skillshot | Quickstep: dash | Loaded Round: empowered next attack, resets your attack timer |
-| Ember | Mage | Flare: delayed circle | Cinder Bolt: skillshot | Ash Veil: shield yourself |
-| Gravel | Engage (melee) | Rockslide: dash in, stun everyone where you land | Tremor: slow everyone around you | Stone Skin: shield yourself |
-| Ironvow | Warden (melee) | Shackle: skillshot that slows 50% | Interpose: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
-| Lumen | Enchanter | Glint: skillshot that slows | Mend: heal an ally | Halo: shield an ally |
+| Champion | Class | Home | Q | W | E |
+| --- | --- | --- | --- | --- | --- |
+| Ballast | Tank (melee) | Drifter | Heave: dash in, hits where you land; slows | Ballast Plating: shield yourself | Dead Weight: lingering zone around you that slows |
+| Bloom | Enchanter | Kestrel | Graft: heal an ally | Spore Cloud: lingering zone that slows | Bark Weave: shield an ally |
+| Breach | Engage (melee) | Kestrel | Breaching Charge: dash in, hits where you land; stuns | Shockwave: knock nearby enemies away | Assault Plating: shield yourself |
+| Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Lockdown: lingering zone that slows |
+| Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
+| Coil | Fighter (melee) | Drifter | Magnet Grab: hook that pulls and slows the first enemy hit | Repel: knock nearby enemies away | Charged Fist: empowered next attack |
+| Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
+| Dart | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack, resets your attack timer |
+| Ember | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
+| Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
+| Gravel | Engage (melee) | Kestrel | Ram Boost: dash in, stun everyone where you land | Seismic Charge: slow everyone around you | Ore Plating: shield yourself |
+| Ion | Mage | Drifter | Arc Pulse: skillshot that stuns | Ion Storm: lingering zone that slows | Phase Hop: instant teleport |
+| Ironvow | Warden (melee) | Halcyon | Tether Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
+| Keel | Warden (melee) | Halcyon | Escort Burn: speed up an ally and yourself | Brace: shield an ally and yourself | Anchor Drop: delayed circle that stuns |
+| Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Afterburn: speed boost | Recoil Blast: knock nearby enemies away |
+| Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
+| Monolith | Tank (melee) | Kestrel | Grav Well: circle around you that slows | Mass Shell: shield yourself | Displacement: knock nearby enemies away |
+| Null | Assassin (melee) | Drifter | Blink: instant teleport | Void Edge: empowered next attack that deals more damage to wounded targets | Fade: speed boost |
+| Rime | Tank (melee) | Drifter | Ice Lance: skillshot that slows | Cryo Field: lingering zone that slows | Frost Shell: shield yourself |
+| Rivet | Fighter (melee) | Kestrel | Rivet Slam: empowered next attack | Shoulder Check: dash in, hits where you land; slows | Second Wind: speed boost |
+| Salvor | Engage (melee) | Drifter | Tow Line: hook that pulls the first enemy hit | Magclamp: circle around you that stuns | Hull Patch: shield yourself |
+| Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that deals more damage to wounded targets | Cutting Torch Dash: dash |
+| Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
 
-Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow.
+Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
+
+**Setting: Dark Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
 
 **Bots** play on both teams. They focus the closest, most hurt enemy champion they can see, trade harder when their side outnumbers yours, heal and shield hurt allies, and only engage when healthy and not outnumbered. A bot holding Pathfinder's Pouch leaves last hits to a nearby ally (the pouch pays it for those).
 
@@ -143,7 +165,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 ## Phase 2: what to try and tell me
 
 - Does 2v2 feel like a shared lane, or like two 1v1s? Try `team_size = 3` too.
-- Do Gravel's Rockslide stun and Ironvow's Stand Firm read clearly before they hit?
+- Do Gravel's Ram Boost stun and Ironvow's Stand Firm read clearly before they hit?
 - Is Lumen's healing and shielding noticeable on you? Too strong?
 - Does the fog make the lane feel tense? Is it too dark or too light?
 - Do wards help? Is 5 m too close or too far for enemies to spot them?
