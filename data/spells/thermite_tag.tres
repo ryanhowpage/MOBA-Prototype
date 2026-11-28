@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/spell_data.gd" id="1_spell"]
+
+[resource]
+script = ExtResource("1_spell")
+key = "spell"
+display_name = "Thermite Tag"
+kind = "burn"
+cooldown = 180.0
+mana_cost = 0.0
+damage = 70.0
+cast_range = 6.0
+duration = 5.0
+id = "thermite_tag"
+short_name = "Thermite"
+purpose = "Finish a kill, beat healing"
+color = Color(1, 0.55, 0.25, 1)
+damage_per_level = 14.0
+wound_pct = 0.4
+reveal = true

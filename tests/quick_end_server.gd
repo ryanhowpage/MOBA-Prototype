@@ -14,8 +14,8 @@ func _boot() -> void:
 	super._boot()
 
 
-func start_drafted_match(per_team: int, picks: Array) -> void:
-	super.start_drafted_match(per_team, picks)
+func start_drafted_match(per_team: int, picks: Array, spells: Array = []) -> void:
+	super.start_drafted_match(per_team, picks, spells)
 	get_tree().create_timer(_end_after).timeout.connect(func() -> void:
 		if is_inside_tree() and not Game.game_over:
 			Game.end_match(Game.TEAM_BLUE))

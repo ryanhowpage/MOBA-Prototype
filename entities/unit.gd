@@ -74,6 +74,19 @@ var silence_time := 0.0
 var haste_time := 0.0
 var haste_move_pct := 0.0
 var haste_attack_pct := 0.0
+## Seconds the current haste lasted when given, if it fades (Sprint Jets);
+## 0 for a flat boost.
+var haste_fade_total := 0.0
+
+# Jammed (Jammer spell): deals jam_dealt_cut less damage and takes
+# jam_taken_pct more while jam_time lasts. Apply through apply_jam.
+var jam_time := 0.0
+var jam_dealt_cut := 0.0
+var jam_taken_pct := 0.0
+## Seconds of immunity to new stuns, slows and silences (System Purge).
+var cc_immune_time := 0.0
+## Match time until which every enemy team sees this unit (Thermite Tag).
+var revealed_until := 0.0
 
 # Knockback and pulls: the unit slides to knock_target and can't act until it
 # arrives. Apply through knock_to.
@@ -141,6 +154,10 @@ func _simulate(delta: float) -> void:
 		silence_time = maxf(0.0, silence_time - delta)
 	if haste_time > 0.0:
 		haste_time = maxf(0.0, haste_time - delta)
+	if jam_time > 0.0:
+		jam_time = maxf(0.0, jam_time - delta)
+	if cc_immune_time > 0.0:
+		cc_immune_time = maxf(0.0, cc_immune_time - delta)
 	if knocked:
 		_tick_knock(delta)
 		return
@@ -266,6 +283,11 @@ func take_damage(amount: float, source) -> float:
 	if not alive:
 		return 0.0
 	var src = source if (source != null and is_instance_valid(source)) else null
+	# Jammer: a jammed source deals less, a jammed target takes more.
+	if src != null and src.jam_time > 0.0:
+		amount *= 1.0 - src.jam_dealt_cut
+	if jam_time > 0.0:
+		amount *= 1.0 + jam_taken_pct
 	var dmg: float
 	if src != null:
 		dmg = src.damage_after_armor(amount, self)
@@ -299,7 +321,7 @@ func _on_damaged(_amount: float, _source) -> void:
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
 ## A longer stun replaces a shorter one; they don't add up.
 func apply_stun(duration: float) -> void:
-	if not alive or is_structure or duration <= 0.0:
+	if not alive or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
 	stun_time = maxf(stun_time, duration)
 	cancel_attack()
@@ -308,7 +330,7 @@ func apply_stun(duration: float) -> void:
 
 ## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
 func apply_slow(pct: float, duration: float) -> void:
-	if not alive or is_structure or pct <= 0.0 or duration <= 0.0:
+	if not alive or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
 		return
 	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.9)
 	slow_time = maxf(slow_time, duration)
@@ -316,7 +338,7 @@ func apply_slow(pct: float, duration: float) -> void:
 
 ## Stops the unit casting abilities for `duration` seconds. The longer silence wins.
 func apply_silence(duration: float) -> void:
-	if not alive or is_structure or duration <= 0.0:
+	if not alive or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
 	silence_time = maxf(silence_time, duration)
 
@@ -337,8 +359,17 @@ func is_slowed() -> bool:
 func current_move_speed() -> float:
 	var s := move_speed * (1.0 - slow_pct) if slow_time > 0.0 else move_speed
 	if haste_time > 0.0:
-		s *= 1.0 + haste_move_pct
+		s *= 1.0 + current_haste_move_pct()
 	return s
+
+
+## The haste move bonus right now: a fading haste shrinks as it runs out.
+func current_haste_move_pct() -> float:
+	if haste_time <= 0.0:
+		return 0.0
+	if haste_fade_total > 0.0:
+		return haste_move_pct * clampf(haste_time / haste_fade_total, 0.0, 1.0)
+	return haste_move_pct
 
 
 ## Attacks per second after haste.
@@ -346,14 +377,54 @@ func current_attack_speed() -> float:
 	return attack_speed * (1.0 + haste_attack_pct) if haste_time > 0.0 else attack_speed
 
 
-## Speeds the unit up for `duration` seconds. The stronger boost of each kind wins.
-func apply_haste(move_pct: float, attack_pct: float, duration: float) -> void:
+## Speeds the unit up for `duration` seconds. The stronger boost of each kind
+## wins. With `fades`, the move bonus shrinks to nothing over the duration
+## (it replaces the current haste when it is the stronger move boost now).
+func apply_haste(move_pct: float, attack_pct: float, duration: float, fades := false) -> void:
 	if not alive or is_structure or duration <= 0.0:
 		return
 	var active := haste_time > 0.0
+	if fades:
+		if not active or move_pct >= current_haste_move_pct():
+			haste_move_pct = move_pct
+			haste_attack_pct = maxf(attack_pct, haste_attack_pct if active else 0.0)
+			haste_time = duration
+			haste_fade_total = duration
+		return
+	if haste_fade_total > 0.0 and active:
+		# A flat boost over a fading one: keep the fading one's current strength flat.
+		haste_move_pct = current_haste_move_pct()
+		haste_fade_total = 0.0
 	haste_move_pct = maxf(move_pct, haste_move_pct if active else 0.0)
 	haste_attack_pct = maxf(attack_pct, haste_attack_pct if active else 0.0)
 	haste_time = maxf(haste_time, duration)
+	if not active:
+		haste_fade_total = 0.0
+
+
+## Jammer: deals `dealt_cut` less damage and takes `taken_pct` more for
+## `duration` seconds. The stronger of each wins while both last.
+func apply_jam(dealt_cut: float, taken_pct: float, duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	var active := jam_time > 0.0
+	jam_dealt_cut = clampf(maxf(dealt_cut, jam_dealt_cut if active else 0.0), 0.0, 0.9)
+	jam_taken_pct = maxf(taken_pct, jam_taken_pct if active else 0.0)
+	jam_time = maxf(jam_time, duration)
+
+
+func is_jammed() -> bool:
+	return jam_time > 0.0
+
+
+## Removes stuns, slows and silences, then ignores new ones for `immunity` seconds.
+func cleanse(immunity: float) -> void:
+	if not alive:
+		return
+	stun_time = 0.0
+	slow_time = 0.0
+	silence_time = 0.0
+	cc_immune_time = maxf(cc_immune_time, immunity)
 
 
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
