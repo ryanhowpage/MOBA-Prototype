@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/phase_lens.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "phase_lens"
+display_name = "Phase Lens"
+icon = ExtResource("2_icon")
+tier = "component"
+cost = 450
+identity = "Ability power and energy pen"
+description = "A lens ground to slip a beam between the strands of a shield.\n\nFlat energy pen ignores that many points of the target's energy resist on your energy damage, after percent pen."
+ability_power = 15.0
+flat_energy_pen = 6.0
