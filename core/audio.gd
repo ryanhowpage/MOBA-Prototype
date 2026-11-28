@@ -180,6 +180,12 @@ func save_settings() -> void:
 	cfg.save(SETTINGS_PATH)
 
 
+## Opens the F10 volume panel (the main menu's Audio button uses this).
+func open_settings() -> void:
+	if _settings_panel != null:
+		_settings_panel.set_open(true)
+
+
 # --------------------------------------------------------------- playing
 
 ## Plays `sound` in 3D at `pos` on the SFX bus. Returns the player or null.

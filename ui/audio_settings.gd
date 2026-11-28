@@ -97,6 +97,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("audio_settings"):
 		toggle()
 		get_viewport().set_input_as_handled()
-	elif _panel.visible and event.is_action_pressed("ui_cancel"):
+
+
+## Esc closes the panel before anything else (the leave-match prompt) sees it.
+func _input(event: InputEvent) -> void:
+	if _panel.visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu")):
 		set_open(false)
 		get_viewport().set_input_as_handled()
