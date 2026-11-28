@@ -66,6 +66,10 @@ func _think() -> void:
 		champ.stop()
 		return
 
+	if _ability_delay <= 0.0 and _try_support():
+		_ability_delay = _rng.randf_range(0.6, 1.4)
+		return
+
 	if _ability_delay <= 0.0 and _enemy_valid() and not _in_enemy_tower_range(enemy.global_position, 1.0):
 		if _try_abilities(hp_ratio):
 			_ability_delay = _rng.randf_range(0.8, 2.0)
@@ -251,8 +255,16 @@ func _try_abilities(hp_ratio: float) -> bool:
 					var lead := dist / maxf(a.speed, 0.1)
 					return champ.cast(k, _predict(lead))
 			"area":
-				if dist <= a.cast_range + a.radius * 0.5:
+				if a.cast_range <= 0.0:
+					# Lands on itself: only worth it with the enemy already close.
+					if dist <= a.radius + enemy.radius - 0.3:
+						return champ.cast(k, champ.global_position)
+				elif dist <= a.cast_range + a.radius * 0.5:
 					return champ.cast(k, _predict(a.delay * 0.8))
+			"engage_dash":
+				# Go in only when healthy, not outnumbered, and the target isn't under its tower.
+				if dist <= a.cast_range and dist > 2.0 and hp_ratio > 0.5 and _numbers_advantage() >= 0:
+					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
 			"shield":
 				if hp_ratio < 0.65 and dist < 8.0:
 					return champ.cast(k, champ.global_position)
@@ -262,6 +274,53 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"dash":
 				pass
 	return false
+
+
+## Heals and shields for allies (or itself). Returns true if it cast one.
+func _try_support() -> bool:
+	for k in champ.ability_order:
+		if not champ.can_cast(k):
+			continue
+		var a: AbilityData = champ.abilities[k]
+		match a.kind:
+			"ally_heal":
+				var t = _hurt_ally(a.cast_range, 0.6)
+				if t != null:
+					return champ.cast(k, t.global_position)
+			"ally_shield":
+				var t = _threatened_ally(a.cast_range)
+				if t != null:
+					return champ.cast(k, t.global_position)
+	return false
+
+
+## The most hurt allied champion (itself included) within `max_range`
+## whose health share is below `below`.
+func _hurt_ally(max_range: float, below: float):
+	var best = null
+	var best_ratio := below
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > max_range:
+			continue
+		var r: float = u.hp / u.max_hp
+		if r < best_ratio:
+			best_ratio = r
+			best = u
+	return best
+
+
+## An allied champion (itself included) within `max_range` that is below 75%
+## health with an enemy champion close to it.
+func _threatened_ally(max_range: float):
+	var best = _hurt_ally(max_range, 0.75)
+	if best == null:
+		return null
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(e.global_position, best.global_position) <= 6.0:
+			return best
+	return null
 
 
 func _predict(seconds: float) -> Vector3:
