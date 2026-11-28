@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Glint"
+kind = "skillshot"
+cooldown = 6.0
+mana_cost = 45.0
+damage = 60.0
+ap_ratio = 0.5
+cast_range = 9.0
+speed = 20.0
+width = 0.6
+slow_pct = 0.25
+slow_duration = 1.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Mend"
+kind = "ally_heal"
+cooldown = 10.0
+mana_cost = 70.0
+damage = 70.0
+ap_ratio = 0.4
+cast_range = 7.0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Halo"
+kind = "ally_shield"
+cooldown = 13.0
+mana_cost = 60.0
+damage = 80.0
+ap_ratio = 0.5
+cast_range = 7.0
+duration = 2.5
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Lumen"
+champion_class = "Enchanter"
+color_tint = Color(0.95, 0.9, 0.6, 1)
+max_hp = 520.0
+hp_per_level = 85.0
+hp_regen = 1.4
+max_mana = 400.0
+mana_per_level = 25.0
+mana_regen = 4.5
+attack_damage = 48.0
+ad_per_level = 2.5
+attack_speed = 0.65
+attack_range = 5.0
+windup_fraction = 0.14
+projectile_speed = 22.0
+armor = 18.0
+armor_per_level = 3.5
+move_speed = 3.8
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e")]

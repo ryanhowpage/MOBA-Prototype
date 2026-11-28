@@ -24,6 +24,8 @@ var match_time := 0.0
 ## Highlights minions your next auto-attack would kill. Off by default (H toggles).
 var last_hit_helper := false
 var game_over := false
+## Fog of war (core/vision.gd). Null means everyone sees everything.
+var vision = null
 
 
 func _ready() -> void:
@@ -41,6 +43,7 @@ func reset() -> void:
 	player = null
 	camera = null
 	world = null
+	vision = null
 	match_time = 0.0
 	game_over = false
 
@@ -59,6 +62,23 @@ func enemies_of(team: int) -> Array:
 	var out := []
 	for u in units:
 		if is_instance_valid(u) and u.alive and u.targetable and u.team != team:
+			out.append(u)
+	return out
+
+
+## True if `team` can see `u` through the fog of war. A team always sees its own units.
+func can_see(team: int, u) -> bool:
+	if vision == null or u.team == team:
+		return true
+	return vision.is_visible_to(team, u)
+
+
+## Like enemies_of, but only the ones `team` can currently see. Use this for
+## choosing targets; abilities already in flight still hit hidden units.
+func visible_enemies_of(team: int) -> Array:
+	var out := []
+	for u in enemies_of(team):
+		if can_see(team, u):
 			out.append(u)
 	return out
 
@@ -87,6 +107,11 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			killer_champ.gold += 300
 			killer_champ.gain_xp(150.0 + 25.0 * u.level)
+		return
+
+	if u.is_ward:
+		if killer_champ != null and killer_champ.team != u.team:
+			killer_champ.gold += u.gold_value
 		return
 
 	if u.is_structure:
@@ -127,6 +152,7 @@ func _setup_input() -> void:
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
 	_add_key("toggle_shop", KEY_P)
+	_add_key("place_ward", KEY_4)
 
 
 func _add_key(action: String, key: Key) -> void:

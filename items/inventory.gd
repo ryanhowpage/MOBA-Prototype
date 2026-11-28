@@ -2,7 +2,7 @@ class_name Inventory
 extends RefCounted
 ## One champion's items: six item slots and one ward slot. Sums item stats for
 ## Champion.recalculate_stats() and runs item passives (the utility quest,
-## wounds, the low-health shield). The buying and selling rules live in Shop;
+## wounds, the low-health shield, ward charges). The buying and selling rules live in Shop;
 ## this class only holds the items and their per-match state.
 ##
 ## Every change ends in notify_changed(), which rebuilds the champion's stats
@@ -19,9 +19,15 @@ var slots: Array = []
 var ward: ItemData = null
 ## Gold the utility quest item has earned so far. Resets if it is sold.
 var quest_gold := 0.0
+## Wards the ward-slot item can place right now (Champion.order_place_ward).
+var ward_charges := 0
+## Seconds until the next ward charge comes back.
+var ward_recharge_left := 0.0
 
 var _quest_hit_cooldown := 0.0
 var _last_stand_cooldown := 0.0
+## The ward item the charges belong to; a new ward item starts fresh.
+var _charged_ward: ItemData = null
 ## Snapshots taken before each buy or sell at the fountain, newest last.
 var _undo: Array = []
 
@@ -90,6 +96,11 @@ func find_slot_with(id: String, exclude: Array) -> int:
 		if it != null and it.id == id and not exclude.has(i):
 			return i
 	return -1
+
+
+## The ward-slot item if it places wards (effect "ward"), otherwise null.
+func ward_item() -> ItemData:
+	return ward if ward != null and ward.effect == "ward" else null
 
 
 func find_effect(effect: String) -> ItemData:
@@ -177,9 +188,31 @@ func undo_last() -> bool:
 func tick(delta: float) -> void:
 	_quest_hit_cooldown = maxf(0.0, _quest_hit_cooldown - delta)
 	_last_stand_cooldown = maxf(0.0, _last_stand_cooldown - delta)
+	_tick_ward_charges(delta)
 	# Undo only lasts for the current fountain visit.
 	if not _undo.is_empty() and not champ.at_fountain():
 		_undo.clear()
+
+
+## Ward charges refill one at a time up to the item's `charges`.
+func _tick_ward_charges(delta: float) -> void:
+	var it := ward_item()
+	if it != _charged_ward:
+		_charged_ward = it
+		ward_charges = int(it.param("start_charges", 1.0)) if it != null else 0
+		ward_recharge_left = it.param("recharge_time", 90.0) if it != null else 0.0
+		champ.inventory_changed.emit(champ)
+	if it == null:
+		return
+	var max_charges := int(it.param("charges", 2.0))
+	if ward_charges >= max_charges:
+		ward_recharge_left = it.param("recharge_time", 90.0)
+		return
+	ward_recharge_left -= delta
+	if ward_recharge_left <= 0.0:
+		ward_charges += 1
+		ward_recharge_left = it.param("recharge_time", 90.0)
+		champ.inventory_changed.emit(champ)
 
 
 ## The champion dealt `amount` damage to `target` (attacks and abilities).
@@ -212,7 +245,7 @@ func on_damaged() -> void:
 ## Any unit died. Enemy minions dying near the champion without its last hit
 ## pay the utility quest item.
 func on_unit_died(u, killer) -> void:
-	if not champ.alive or u.is_champion or u.is_structure or u.team == champ.team:
+	if not champ.alive or u.is_champion or u.is_structure or u.is_ward or u.team == champ.team:
 		return
 	if killer == champ:
 		return

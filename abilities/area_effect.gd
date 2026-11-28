@@ -1,19 +1,22 @@
 class_name AreaEffect
 extends Node3D
 ## A circle on the ground that shows where it will land, then deals damage to
-## every enemy minion and champion inside it after a short delay.
+## every enemy minion and champion inside it after a short delay, applying
+## its ability's stun or slow. Stunning circles are yellow, others orange.
 
 var caster = null
 var team := 0
 var damage := 0.0
 var radius := 2.0
 var delay := 0.6
+var ability: AbilityData = null
 var _time := 0.0
 var _fired := false
 var _mat: StandardMaterial3D
 
 
-func setup(c, dmg: float, r: float, d: float) -> void:
+func setup(c, dmg: float, r: float, d: float, ab: AbilityData = null) -> void:
+	ability = ab
 	caster = c
 	team = c.team
 	damage = dmg
@@ -29,7 +32,8 @@ func _ready() -> void:
 	disc.height = 0.04
 	mi.mesh = disc
 	mi.position.y = 0.05
-	_mat = Unit.make_ground_mat(Color(1.0, 0.45, 0.2, 0.25))
+	var stuns := ability != null and ability.stun_duration > 0.0
+	_mat = Unit.make_ground_mat(Color(1.0, 0.85, 0.2, 0.25) if stuns else Color(1.0, 0.45, 0.2, 0.25))
 	mi.material_override = _mat
 	add_child(mi)
 
@@ -49,7 +53,8 @@ func _explode() -> void:
 	_mat.albedo_color = Color(1.0, 0.85, 0.4, 0.75)
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	for e in Game.enemies_of(team):
-		if e.is_structure:
+		if e.is_structure or e.is_ward:
 			continue
 		if Game.flat_dist(global_position, e.global_position) <= radius + e.radius:
 			e.take_damage(damage, src)
+			AbilityRunner.apply_on_hit(e, ability)

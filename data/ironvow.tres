@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Shackle"
+kind = "skillshot"
+cooldown = 9.0
+mana_cost = 50.0
+damage = 50.0
+ap_ratio = 0.4
+cast_range = 8.0
+speed = 16.0
+width = 0.9
+slow_pct = 0.5
+slow_duration = 2.0
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Interpose"
+kind = "ally_shield"
+cooldown = 12.0
+mana_cost = 55.0
+damage = 90.0
+ap_ratio = 0.3
+cast_range = 8.0
+duration = 2.5
+also_caster = true
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Stand Firm"
+kind = "area"
+cooldown = 15.0
+mana_cost = 60.0
+damage = 40.0
+ap_ratio = 0.3
+cast_range = 0.0
+radius = 2.4
+delay = 0.6
+stun_duration = 1.0
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Ironvow"
+champion_class = "Warden"
+color_tint = Color(0.6, 0.75, 0.7, 1)
+max_hp = 620.0
+hp_per_level = 100.0
+hp_regen = 1.7
+max_mana = 320.0
+mana_per_level = 22.0
+mana_regen = 3.4
+attack_damage = 55.0
+ad_per_level = 3.0
+attack_speed = 0.65
+attack_range = 1.5
+windup_fraction = 0.2
+projectile_speed = 0.0
+armor = 30.0
+armor_per_level = 4.5
+move_speed = 3.7
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e")]

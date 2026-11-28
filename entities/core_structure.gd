@@ -8,6 +8,7 @@ func configure(t: int) -> void:
 	team = t
 	unit_name = "Core"
 	is_structure = true
+	sight_radius = 9.0
 	max_hp = 4000.0
 	hp = max_hp
 	armor = 20.0

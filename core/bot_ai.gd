@@ -1,18 +1,29 @@
 class_name BotAI
 extends Node
-## A simple laning opponent: it farms with last hits, stands behind its own
-## minion wave, avoids your tower, trades when it is healthier than you,
-## uses its abilities on you, and recalls when low. It shops along the
-## suggested build for its class whenever it stands in its fountain, and
-## recalls to shop once it can afford its next item.
+## A simple laning bot, usable on either team: it farms with last hits, stands
+## behind its own minion wave, avoids the enemy tower, trades when its side is
+## healthier or outnumbers the enemy, uses its abilities, and recalls when low.
+## It shops along the suggested build for its class whenever it stands in its
+## fountain, and recalls to shop once it can afford its next item.
+##
+## In a shared lane it picks its target among every enemy champion it can
+## see, and it leaves last hits to a nearby ally while it holds a utility
+## quest item (which pays it for minions it doesn't last-hit).
 
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
 
 var champ = null
+## The enemy champion it is currently focused on, re-picked every decision.
 var enemy = null
+## Offset across the lane where it holds behind its wave, so teammates spread out.
+var hold_z := 1.5
+## How far away it notices enemy champions.
+var awareness_range := 16.0
 var _decide := 0.0
 var _ability_delay := 2.0
+var _ward_delay := 20.0
+var _ward_side := 1.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -25,6 +36,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_decide -= delta
 	_ability_delay -= delta
+	_ward_delay -= delta
 	if _decide > 0.0:
 		return
 	_decide = 0.2
@@ -36,6 +48,7 @@ func _think() -> void:
 		return
 	if champ.at_fountain():
 		_shop()
+	enemy = _pick_enemy()
 	var hp_ratio: float = champ.hp / champ.max_hp
 
 	# Low health: back off, then recall when no one is close.
@@ -51,9 +64,16 @@ func _think() -> void:
 		champ.start_recall()
 		return
 
+	if _ward_delay <= 0.0 and not champ.at_fountain() and _try_ward():
+		_ward_delay = _rng.randf_range(20.0, 35.0)
+
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
 		champ.stop()
+		return
+
+	if _ability_delay <= 0.0 and _try_support():
+		_ability_delay = _rng.randf_range(0.6, 1.4)
 		return
 
 	if _ability_delay <= 0.0 and _enemy_valid() and not _in_enemy_tower_range(enemy.global_position, 1.0):
@@ -68,7 +88,8 @@ func _think() -> void:
 
 	if _enemy_valid() and champ.in_attack_range(enemy) and not _in_enemy_tower_range(enemy.global_position, 1.0):
 		var enemy_ratio: float = enemy.hp / enemy.max_hp
-		if hp_ratio >= enemy_ratio - 0.05:
+		# Each extra ally nearby makes it braver; each extra enemy more careful.
+		if hp_ratio + 0.15 * _numbers_advantage() >= enemy_ratio - 0.05:
 			champ.order_attack(enemy)
 			return
 
@@ -85,8 +106,11 @@ func _think() -> void:
 			champ.order_attack(push)
 
 
-## Buys along the suggested build until nothing more is affordable.
+## Buys along the suggested build until nothing more is affordable, and
+## picks up the free Scout Ward if its ward slot is empty.
 func _shop() -> void:
+	if champ.inventory.ward == null:
+		champ.order_buy("scout_ward")
 	for _i in Inventory.ITEM_SLOTS + 1:
 		var item := Shop.next_purchase(champ)
 		if item == null or not champ.order_buy(item.id):
@@ -103,6 +127,56 @@ func _wants_to_shop() -> bool:
 	if champ.gold < price or not fits:
 		return false
 	return not _enemy_valid() or Game.flat_dist(champ.global_position, enemy.global_position) > 10.0
+
+
+## The enemy champion to focus: close and hurt beats far and healthy.
+func _pick_enemy():
+	var best = null
+	var best_score := INF
+	for e in _visible_enemies():
+		if not e.is_champion:
+			continue
+		var d: float = Game.flat_dist(champ.global_position, e.global_position)
+		if d > awareness_range:
+			continue
+		var score: float = d + 6.0 * (e.hp / e.max_hp)
+		if e == enemy:
+			score -= 1.0
+		if score < best_score:
+			best_score = score
+			best = e
+	return best
+
+
+## Enemy units this bot's team can currently see through the fog of war.
+func _visible_enemies() -> Array:
+	return Game.visible_enemies_of(champ.team)
+
+
+## Allied champions near this bot minus enemy champions near its target.
+func _numbers_advantage() -> int:
+	var n := 0
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion) or u == champ:
+			continue
+		if u.team == champ.team and Game.flat_dist(u.global_position, champ.global_position) <= 10.0:
+			n += 1
+		elif u.team != champ.team and u != enemy and _enemy_valid() and Game.flat_dist(u.global_position, enemy.global_position) <= 10.0:
+			n -= 1
+	return n
+
+
+## Nearest living allied champion other than itself, within `max_dist`.
+func _ally_near(max_dist: float):
+	var best = null
+	var best_d := max_dist
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u != champ:
+			var d: float = Game.flat_dist(u.global_position, champ.global_position)
+			if d <= best_d:
+				best_d = d
+				best = u
+	return best
 
 
 func _enemy_valid() -> bool:
@@ -127,7 +201,7 @@ func _hold_position() -> Vector3:
 		x = front.global_position.x - dir * 2.5
 	else:
 		x = -dir * (LaneMap.OUTER_X + 2.0)
-	var p := Vector3(x, 0.0, 1.5)
+	var p := Vector3(x, 0.0, hold_z)
 	for t in Game.enemies_of(champ.team):
 		if t is Tower:
 			var safe: float = t.attack_range + t.radius + champ.radius + 1.0
@@ -144,9 +218,13 @@ func _in_enemy_tower_range(p: Vector3, margin: float) -> bool:
 
 
 func _last_hit_target():
+	# Holding a utility quest item, it earns more by letting a nearby ally
+	# take the last hit than by stealing it.
+	if champ.inventory.find_effect("utility_quest") != null and _ally_near(10.0) != null:
+		return null
 	var best = null
 	var best_hp := INF
-	for e in Game.enemies_of(champ.team):
+	for e in _visible_enemies():
 		if not (e is Minion):
 			continue
 		if Game.flat_dist(champ.global_position, e.global_position) > champ.attack_range + champ.radius + e.radius + 1.5:
@@ -166,7 +244,7 @@ func _last_hit_target():
 func _push_target():
 	var best = null
 	var best_hp := INF
-	for e in Game.enemies_of(champ.team):
+	for e in _visible_enemies():
 		if e is Minion and champ.in_attack_range(e) and not _in_enemy_tower_range(e.global_position, 0.5):
 			if e.hp < best_hp:
 				best = e
@@ -186,8 +264,16 @@ func _try_abilities(hp_ratio: float) -> bool:
 					var lead := dist / maxf(a.speed, 0.1)
 					return champ.cast(k, _predict(lead))
 			"area":
-				if dist <= a.cast_range + a.radius * 0.5:
+				if a.cast_range <= 0.0:
+					# Lands on itself: only worth it with the enemy already close.
+					if dist <= a.radius + enemy.radius - 0.3:
+						return champ.cast(k, champ.global_position)
+				elif dist <= a.cast_range + a.radius * 0.5:
 					return champ.cast(k, _predict(a.delay * 0.8))
+			"engage_dash":
+				# Go in only when healthy, not outnumbered, and the target isn't under its tower.
+				if dist <= a.cast_range and dist > 2.0 and hp_ratio > 0.5 and _numbers_advantage() >= 0:
+					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
 			"shield":
 				if hp_ratio < 0.65 and dist < 8.0:
 					return champ.cast(k, champ.global_position)
@@ -197,6 +283,64 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"dash":
 				pass
 	return false
+
+
+## Drops a ward off to the side of the lane ahead of it, where enemies
+## could walk up unseen. Alternates sides. Returns true if it placed one.
+func _try_ward() -> bool:
+	if champ.inventory.ward_charges <= 0:
+		return false
+	var spot: Vector3 = champ.global_position + Vector3(_lane_dir() * 4.0, 0.0, 0.0)
+	spot.z = _ward_side * 6.5
+	_ward_side = -_ward_side
+	return champ.order_place_ward(spot)
+
+
+## Heals and shields for allies (or itself). Returns true if it cast one.
+func _try_support() -> bool:
+	for k in champ.ability_order:
+		if not champ.can_cast(k):
+			continue
+		var a: AbilityData = champ.abilities[k]
+		match a.kind:
+			"ally_heal":
+				var t = _hurt_ally(a.cast_range, 0.6)
+				if t != null:
+					return champ.cast(k, t.global_position)
+			"ally_shield":
+				var t = _threatened_ally(a.cast_range)
+				if t != null:
+					return champ.cast(k, t.global_position)
+	return false
+
+
+## The most hurt allied champion (itself included) within `max_range`
+## whose health share is below `below`.
+func _hurt_ally(max_range: float, below: float):
+	var best = null
+	var best_ratio := below
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > max_range:
+			continue
+		var r: float = u.hp / u.max_hp
+		if r < best_ratio:
+			best_ratio = r
+			best = u
+	return best
+
+
+## An allied champion (itself included) within `max_range` that is below 75%
+## health with an enemy champion close to it.
+func _threatened_ally(max_range: float):
+	var best = _hurt_ally(max_range, 0.75)
+	if best == null:
+		return null
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(e.global_position, best.global_position) <= 6.0:
+			return best
+	return null
 
 
 func _predict(seconds: float) -> Vector3:

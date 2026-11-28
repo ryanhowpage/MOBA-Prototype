@@ -16,8 +16,12 @@ extends Resource
 ##   last_stand:    dropping below a health share grants a shield.
 ##                  Params: hp_threshold (0-1), shield, shield_per_level,
 ##                  duration, cooldown.
+##   ward:          ward-slot item that places wards (key 4). Charges refill
+##                  over time. Params: charges, start_charges, recharge_time,
+##                  duration, sight_radius, reveal_radius (how close an enemy
+##                  must be to see it), place_range, max_active (oldest is
+##                  removed past this), hits_to_kill, kill_gold.
 ##   none:          no passive.
-##   ward_stub:     placeholder for vision items. Does nothing until Phase 2.
 
 ## Stat fields summed by Inventory.stat_totals(), in display order.
 const STAT_FIELDS := [
@@ -66,7 +70,7 @@ const TIERS := ["starter", "component", "completed"]
 @export var move_speed := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "ward_stub") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "ward") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""

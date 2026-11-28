@@ -9,5 +9,8 @@ sell_ratio = 0.7
 recommended_builds = {
 "Mage": ["apprentice_tome", "chrono_charm", "blazing_codex", "last_stand_aegis", "bulwark_plate"],
 "Marksman": ["duelists_blade", "storm_bow", "armor_breaker", "rending_edge", "last_stand_aegis"],
+"Engage": ["pathfinders_pouch", "bulwark_plate", "last_stand_aegis", "rending_edge"],
+"Warden": ["pathfinders_pouch", "last_stand_aegis", "bulwark_plate", "chrono_charm"],
+"Enchanter": ["pathfinders_pouch", "chrono_charm", "blazing_codex", "last_stand_aegis"],
 "default": ["iron_buckler", "bulwark_plate", "last_stand_aegis", "rending_edge", "storm_bow"]
 }
