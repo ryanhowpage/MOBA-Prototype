@@ -15,6 +15,17 @@ const LANE_AUTO := -1
 const LANE_JUNGLE := 3
 const LANE_CHOICES := {LANE_AUTO: "Auto", 0: "Top", 1: "Mid", 2: "Bottom", LANE_JUNGLE: "Jungle"}
 
+## Player-facing map names. 5v5 plays on the three-lane map, smaller matches on
+## the single lane (core/main.gd, _build_map). Internal ids stay as they are.
+const MAP_THREE_LANE := "Relay Prime"
+const MAP_SINGLE_LANE := "The Spire"
+const THREE_LANE_SIZE := 5
+
+
+## The name of the map a match with `size` champions per team plays on.
+static func map_name(size: int) -> String:
+	return MAP_THREE_LANE if size >= THREE_LANE_SIZE else MAP_SINGLE_LANE
+
 ## Champions per team. Uses the first `team_size` entries of each roster.
 @export_range(1, 5) var team_size := 2
 ## ChampionData resources for the blue team. The first one is the player.

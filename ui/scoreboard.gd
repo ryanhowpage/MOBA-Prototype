@@ -3,7 +3,7 @@ extends Control
 ## Hold Tab to see every champion in the match, grouped by team: level, K/D,
 ## CS, gold, utility spells (dimmed with a countdown once a spell has been
 ## seen used) and items. Also shown when the match ends. Works for any number of
-## champions per team. Read-only.
+## champions per team, with the map's name in the header. Read-only.
 
 const WIDTH := 1080.0
 const ROW_H := 34.0
@@ -54,6 +54,9 @@ func _draw() -> void:
 		draw_string(font, Vector2(COLS[i], 21), headers[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	var y := HEADER_H
 	var teams := _teams()
+	# Map name, top right. Bots fill every slot, so the bigger team is the team size.
+	var map := MatchSetup.map_name(maxi(teams[0].size(), teams[1].size()))
+	draw_string(font, Vector2(0, 21), map, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		var col := COL_BLUE if t == Game.TEAM_BLUE else COL_RED
 		var kills := 0

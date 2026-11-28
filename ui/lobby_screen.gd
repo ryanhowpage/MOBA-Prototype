@@ -394,7 +394,7 @@ func _refresh() -> void:
 	var l := net.lobby
 	var drafting := phase == DedicatedServer.PHASE_DRAFT and not net.draft_state.is_empty()
 	var size: int = l.get("team_size", 0)
-	_title.text = ("Champion draft  ·  %dv%d" if drafting else "Lobby  ·  %dv%d") % [size, size]
+	_title.text = ("Champion draft  ·  %dv%d  ·  %s" if drafting else "Lobby  ·  %dv%d  ·  %s") % [size, size, MatchSetup.map_name(size)]
 	_grid.get_parent().get_parent().visible = drafting
 	_detail.visible = drafting
 	_spell_picker.visible = drafting and net.draft_state.get("phase", "") != Draft.PHASE_DONE
@@ -572,6 +572,6 @@ func _update_banner() -> void:
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
 					_status.text = "Draft complete. The match loads in %d s" % secs
 		DedicatedServer.PHASE_MATCH:
-			_status.text = "Loading the match..."
+			_status.text = "Loading %s..." % MatchSetup.map_name(int(l.get("team_size", 0)))
 		DedicatedServer.PHASE_RESULTS:
 			_status.text = "The last match is ending. The lobby opens in a few seconds."

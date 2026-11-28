@@ -111,6 +111,7 @@ func _start_match() -> void:
 	add_child(hud)
 	controller.hud = hud
 	hud.team_buff_pressed.connect(controller.start_team_buff)
+	hud.notice("Welcome to " + MatchSetup.map_name(_team_size()), DarkRelay.UI_LINE)
 	_started = true
 
 
