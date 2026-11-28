@@ -14,7 +14,7 @@ both can win.
 
 The first import takes a few seconds while Godot indexes the scripts.
 
-**Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)), **Settings** (windowed or fullscreen, volume; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
+**Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)), **Champions** (browse every champion: its 3D model, title, class, faction, base stats, lore, how it plays, and its passive and Q / W / E / R with every rank's numbers; Up / Down change champion, Left / Right or Shift + mouse wheel step through abilities, a class filter narrows the list, Esc goes back), **Settings** (windowed or fullscreen, volume; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
 
 **Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or the arrow keys) in the champion window, which shows two rows at a time (scroll with the mouse wheel; hover a champion for its model and abilities, Shift + wheel steps through them), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The **Bots** rows under the team size let you pick each bot's champion ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a champion already on that team swaps the two. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
@@ -27,6 +27,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 **Display check (optional):** `godot --path . res://tests/display_fit_screenshot.tscn -- /tmp/shots` switches fullscreen with F11 / Alt+Enter and the Settings panel, checks the choice is saved, then screenshots champion select at 1280x720 and 1600x900. It needs a window.
 
 **Hover card check (optional):** `godot --path . res://tests/hover_preview_screenshot.tscn -- /tmp/shots` hovers champions in single player select and in a hosted draft, scrolls through their abilities, checks the hover card (3D model, passive, Q/W/E/R) and saves screenshots to the folder given. It needs a window, so it doesn't run with `--headless`.
+
+**Champion browser check (optional):** `godot --headless --path . res://tests/champion_browser_smoke.tscn` opens the main menu's Champions screen, checks every champion is listed with its name, class, lore, stats, model and abilities, steps through abilities and champions with the keys and Shift + wheel, tries the class filter, checks it fills and fits 1280x720 and 1920x1080, and closes it with Esc. `godot --path . res://tests/champion_browser_screenshot.tscn -- /tmp/shots` saves screenshots of the menu and the browser at both sizes (it needs a window).
 
 **Model showcase (optional):** `godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=dart,gravel,lumen` renders champion models (leave out `names=` for all of them) on both teams and in every animation state, writes `lineup.png` and `poses.png` to `out`, and quits. It needs a window, so it doesn't run with `--headless`.
 
@@ -312,7 +314,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `data/` | Champion and match setup resource files; `data/items/` holds item and shop resource files |
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
-| `ui/` | Main menu, HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
+| `ui/` | Main menu, champion browser, HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
 | `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked champion (`net_champion.gd`) |
 
