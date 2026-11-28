@@ -16,7 +16,7 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)), **Settings** (windowed or fullscreen, volume; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
 
-**Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or the arrow keys) in the champion window, which shows two rows at a time (scroll with the mouse wheel; hover a champion for its model and abilities, Shift + wheel steps through them), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The **Bots** rows under the team size let you pick each bot's champion ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a champion already on that team swaps the two. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
+**Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or the arrow keys) in the champion window, which shows two rows at a time (scroll with the mouse wheel; hover a champion for its model and abilities, Shift + wheel steps through them), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The **Bots** rows under the team size let you pick each bot's champion ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a champion already on that team swaps the two. Under the bots, **Spells** picks your two utility spells (D and F; see [Utility spells](#utility-spells)): click D or F, then a spell. They follow your champion's class pair until you change them. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
@@ -103,6 +103,7 @@ a match, the return to the lobby and the next draft.
 | B | Recall (8 s, canceled by moving, casting, taking damage or being stunned) |
 | 4 | Place a ward at the cursor (uses a charge of your ward-slot item) |
 | Z / X | Use your first / second item active at the cursor |
+| D / F | Use your first / second utility spell at the cursor (Revive works while dead) |
 | C | Show your attack range |
 | H | Last-hit helper on/off (off by default) |
 | Space (hold) | Center camera on your champion |
@@ -123,7 +124,7 @@ a match, the return to the lobby and the next draft.
 
 **Item bar** (bottom center): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
 
-**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
+**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy ability cooldowns appear under their health bar once you've seen the ability used.
@@ -221,6 +222,29 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 - Gold only for last hits. XP is shared between enemy champions within range of a dying minion.
 - Both champions start with 500 gold. You can only shop inside your own fountain. The bot buys its suggested build whenever it is there, and recalls to shop once it can afford its next item.
 
+## Utility spells
+
+Every player takes two utility spells, on **D** and **F**, from a pool of ten open to every champion. Pick them on champion select (single player) or in the online draft, any time until the match starts; teammates see your picks in the draft, and everyone sees them on the scoreboard. If you don't choose, you get your class's pair, which is also what bots take and what the pick screen suggests. Positionless: a class pair is only a default.
+
+| Spell | What it does | Cooldown |
+| --- | --- | --- |
+| Jump Drive | Instant 4 m teleport toward the cursor | 300 s |
+| Sprint Jets | +45% move speed, fading over 3 s (units never block you) | 180 s |
+| Field Medkit | Heals you and the most hurt allied champion within 8 m for 90 + 15 per level after 1; both get +25% move speed for 2 s | 210 s |
+| Barrier Pulse | Shields you and every allied champion within 8 m for 70 + 10 per level after 1, for 2.5 s | 210 s |
+| Thermite Tag | The enemy champion nearest the cursor within 6 m burns for 70 + 14 per level after 1 over 5 s, is revealed and heals 40% less | 180 s |
+| Jammer | The enemy champion nearest the cursor within 6 m is slowed 30%, deals 20% less damage and takes 12% more for 2.5 s | 210 s |
+| System Purge | Removes stuns, slows and silences on you, then 1 s of immunity to new ones. Works while stunned | 210 s |
+| Salvage Claw | 400 + 30 per level after 1 damage to the monster, Salvage drone or enemy minion nearest the cursor within 5 m (never a champion); heals you 10% of max health | 90 s |
+| Relay Transit | 4 s channel, then you arrive at the allied tower (recaptured ruins too) or allied ward nearest the cursor. Damage cancels it at no cost; the cooldown starts when you land. Usable from 6:00 | 300 s |
+| Revive | Only while dead: respawn at once in your fountain | 360 s |
+
+**Rules.** Cooldowns are fixed (ability haste doesn't touch them) and start ready, except Relay Transit, which unlocks at 6:00. Spells aren't abilities: they cost no mana and work while silenced, but not while stunned (except System Purge). A spell that finds no target (Thermite Tag, Jammer, Salvage Claw, Relay Transit) does nothing and costs nothing; the HUD says why. The bottom panel shows D and F beside R with their cooldowns (hover for numbers). Once an enemy uses a spell, its cooldown shows under their health bar next to their abilities, and on the scoreboard.
+
+**Bots** use theirs on simple triggers: heal, shield or escape when low with an enemy close, Field Medkit or Barrier Pulse for a hurt teammate, Thermite Tag on a hurt enemy, Jammer on an enemy hitting their team, System Purge out of a stun, Jump Drive or Sprint Jets to finish a kill, Salvage Claw to finish a monster or big minion, Relay Transit from the fountain toward a far lane, and Revive when the respawn wait is over 12 s.
+
+**Tuning:** `data/spells/<id>.tres` (one file per spell; a `SpellData`, which is an `AbilityData` with a few spell fields) and `data/spell_rules.tres` (which spells are in the pool, in what order, and each class's pair). Test: `godot --headless --path . res://tests/utility_spells_smoke.tscn`.
+
 ## Items
 
 Items use the Ryan's Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, colored by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
@@ -292,6 +316,7 @@ Everything balance-related lives in data, not code:
 - `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
 - `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor. Four files keep their old names: `dart.tres` is Beepis, `ember.tres` is Flashpoint, `gravel.tres` is Regolith and `ironvow.tres` is Cordon.
 - `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
+- `data/spells/*.tres` and `data/spell_rules.tres`: utility spells and each class's default pair (see [Utility spells](#utility-spells)).
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.
 - `data/items/champion_builds.tres`: recommended build paths per champion, shown in the shop (bots use the class builds above).
@@ -307,7 +332,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | --- | --- |
 | `core/` | Game rules and registry (`game.gd`), match setup, bot AI, camera, player input, vision (`vision.gd`) and fog drawing (`fog_overlay.gd`) |
 | `entities/` | Unit base class, champion, minion, tower, core, projectile, ward |
-| `abilities/` | Ability data, the runner that executes abilities, skillshot and area effects |
+| `abilities/` | Ability data, the runner that executes abilities, skillshot and area effects, utility spells (`spells.gd`, `spell_runner.gd`) |
 | `data/` | Champion and match setup resource files; `data/items/` holds item and shop resource files |
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
