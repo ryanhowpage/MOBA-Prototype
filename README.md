@@ -22,6 +22,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
 
+**Benchmarks (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bench_match.tscn -- --minutes=20` plays a 5v5 with ten bots as fast as the machine allows and prints frame time (average, p95, p99, max), memory, node and unit counts per game minute, load time and leftovers after the match is freed. Leave out `--headless` (and `--fixed-fps`) to include rendering and see draw calls. `tests/bench_server.tscn` runs the real dedicated server (same options as `net/server.tscn`, plus `--bench-seconds=N`) and prints simulation and networking time per tick, memory and bandwidth once a match starts; connect `client_smoke` clients with `--stay=SECONDS` to fill seats. Both print a `BENCH_JSON` line and take `--out=file.json`.
+
 **Select screen check (optional):** `godot --path . res://tests/select_screenshot.tscn -- /tmp/shots` screenshots single player select at 1v1 and 5v5 and checks the champion window, bot pickers and Start fit the window. It needs a window too.
 
 **Display check (optional):** `godot --path . res://tests/display_fit_screenshot.tscn -- /tmp/shots` switches fullscreen with F11 / Alt+Enter and the Settings panel, checks the choice is saved, then screenshots champion select at 1280x720 and 1600x900. It needs a window.
