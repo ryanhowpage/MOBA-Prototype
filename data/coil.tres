@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
@@ -18,6 +19,8 @@ width = 0.6
 slow_pct = 0.3
 slow_duration = 1.0
 pull_distance = 3.5
+damage_per_rank = 20.0
+cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -32,6 +35,8 @@ cast_range = 0.0
 speed = 16.0
 radius = 2.2
 knockback = 2.5
+damage_per_rank = 15.0
+cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
@@ -43,6 +48,36 @@ mana_cost = 35.0
 damage = 55.0
 ad_ratio = 0.5
 duration = 4.0
+damage_per_rank = 20.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Magnetic Collapse"
+kind = "repulse"
+cooldown = 90.0
+mana_cost = 100.0
+damage = 120.0
+ad_ratio = 0.6
+cast_range = 0.0
+speed = 18.0
+radius = 6.0
+stun_duration = 1.0
+knockback = -5.0
+damage_per_rank = 60.0
+cooldown_per_rank = -10.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Polarity"
+description = "Every 3rd auto-attack charges a small shield on you."
+trigger = "attack_count"
+effect = "shield_self"
+count = 3.0
+amount = 30.0
+amount_per_level = 8.0
+duration = 2.0
 
 [resource]
 script = ExtResource("1_champ")
@@ -68,4 +103,6 @@ projectile_speed = 0.0
 armor = 28.0
 armor_per_level = 4.2
 move_speed = 3.75
-abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e")]
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("E", "Q", "W")

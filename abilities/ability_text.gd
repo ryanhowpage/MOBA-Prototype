@@ -9,8 +9,9 @@ const WRAP := 64
 
 
 ## Full tooltip: "[Q] Name  (kind)", the effect sentence(s), then mana and
-## cooldown. `champ` (optional) adds the damage it would deal right now;
-## `rank` (optional, 1-based) marks the current rank.
+## cooldown. Pass the rank-1 data (champion's base_abilities) so every rank
+## can be listed. `champ` (optional) adds the damage its learned rank deals
+## right now; `rank` (optional, 1-based) marks the current rank.
 static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 	var lines := PackedStringArray()
 	var head := "[%s] %s" % [a.key, a.display_name]
@@ -23,7 +24,13 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 		cost += " (before %d haste)" % int(champ.ability_haste)
 	lines.append(cost)
 	if champ != null and _deals_damage(a) and a.damage > 0.0:
-		lines.append("Right now: %d damage%s" % [int(AbilityRunner.scaled_damage(champ, a)), " per second" if a.kind == "field" else ""])
+		var now: AbilityData = a
+		if champ.get("abilities") is Dictionary and champ.abilities.has(a.key):
+			now = champ.abilities[a.key]
+		if rank > 0:
+			lines.append("Right now: %d damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), " per second" if a.kind == "field" else ""])
+		else:
+			lines.append("Not learned yet")
 	return "\n".join(lines)
 
 
@@ -87,7 +94,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"repulse":
 			s = "Hits every enemy within %s m of you" % rad
 			s += (" for %s damage" % dmg) if a.damage > 0.0 else ""
-			s += " and knocks them %s m away." % _n(a.knockback)
+			if a.knockback < 0.0:
+				s += " and pulls them up to %s m in to you." % _n(-a.knockback)
+			else:
+				s += " and knocks them %s m away." % _n(a.knockback)
 		_:
 			s = a.kind
 	var extra := _cc_text(a, rank)

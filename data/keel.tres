@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
@@ -14,6 +15,8 @@ cast_range = 7.0
 duration = 3.0
 also_caster = true
 move_speed_pct = 0.35
+duration_per_rank = 0.5
+cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -27,6 +30,8 @@ ap_ratio = 0.4
 cast_range = 7.0
 duration = 2.5
 also_caster = true
+damage_per_rank = 25.0
+cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
@@ -41,6 +46,32 @@ cast_range = 6.0
 radius = 1.8
 delay = 0.6
 stun_duration = 1.0
+damage_per_rank = 20.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Full Escort"
+kind = "haste"
+cooldown = 90.0
+mana_cost = 100.0
+cast_range = 0.0
+duration = 4.0
+move_speed_pct = 0.4
+attack_speed_pct = 0.2
+ally_radius = 10.0
+cooldown_per_rank = -10.0
+duration_per_rank = 1.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Escort Rig"
+description = "Permanently +0.15 move speed and extra armour that grows with level."
+trigger = "always"
+effect = "stats"
+stats = {"move_speed": 0.15, "armor": 4.0}
+stats_per_level = {"armor": 0.5}
 
 [resource]
 script = ExtResource("1_champ")
@@ -66,4 +97,6 @@ projectile_speed = 0.0
 armor = 30.0
 armor_per_level = 4.5
 move_speed = 3.7
-abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e")]
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("E", "Q", "W")

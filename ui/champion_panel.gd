@@ -108,7 +108,8 @@ func _level_tooltip() -> String:
 
 
 func _ability_tooltip(a: AbilityData) -> String:
-	return AbilityText.describe(a, champ)
+	var base: AbilityData = champ.base_abilities.get(a.key, a)
+	return AbilityText.describe(base, champ, champ.ability_rank(a.key))
 
 func _has_champ() -> bool:
 	return champ != null and is_instance_valid(champ)

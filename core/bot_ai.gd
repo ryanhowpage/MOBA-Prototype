@@ -336,7 +336,10 @@ func _try_abilities(hp_ratio: float) -> bool:
 					return champ.cast(k, enemy.global_position)
 			"hook":
 				# Pull only when healthy and not outnumbered, and not out from under its tower.
-				if dist <= a.cast_range and dist > 2.5 and hp_ratio > 0.45 and _numbers_advantage() >= 0 and not _in_enemy_tower_range(enemy.global_position, 0.0):
+				# Healthy enough, it also pulls when outnumbered by one or the target is low.
+				var enemy_low: bool = enemy.hp < enemy.max_hp * 0.4
+				var odds_ok: bool = _numbers_advantage() >= 0 or (_numbers_advantage() >= -1 and (hp_ratio > 0.7 or enemy_low))
+				if dist <= a.cast_range and dist > 2.5 and hp_ratio > 0.45 and odds_ok and not _in_enemy_tower_range(enemy.global_position, 0.0):
 					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
 			"field":
 				if a.cast_range <= 0.0:
@@ -345,6 +348,11 @@ func _try_abilities(hp_ratio: float) -> bool:
 				elif dist <= a.cast_range + a.radius * 0.5:
 					return champ.cast(k, _predict(a.delay + 0.3))
 			"repulse":
+				if a.knockback < 0.0:
+					# A pull: drag in an enemy who is in reach but not yet in melee.
+					if dist > 2.5 and dist <= a.radius + enemy.radius - 0.3 and hp_ratio > 0.5:
+						return champ.cast(k, champ.global_position)
+					continue
 				# Peel when hurt, or knock away an enemy already on top of it.
 				if dist <= a.radius + enemy.radius - 0.2 and (hp_ratio < 0.6 or a.damage > 0.0):
 					return champ.cast(k, champ.global_position)

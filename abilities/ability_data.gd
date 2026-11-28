@@ -21,7 +21,8 @@ extends Resource
 ##             on the allied champion nearest the cursor within cast_range
 ##             (cast_range 0: the caster only). `also_caster` works as for shields.
 ## repulse:   hits every enemy within `radius` of the caster and knocks them
-##             `knockback` metres straight away from it.
+##             `knockback` metres straight away from it. A negative knockback
+##             pulls them in toward the caster instead (stopping at melee range).
 ## blink:     teleports the caster toward the cursor, up to cast_range, at once.
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
