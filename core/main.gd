@@ -102,6 +102,7 @@ func _start_match() -> void:
 	add_child(hud)
 	controller.hud = hud
 	hud.team_buff_pressed.connect(controller.start_team_buff)
+	hud.consumable_pressed.connect(controller.use_consumable)
 	_started = true
 
 

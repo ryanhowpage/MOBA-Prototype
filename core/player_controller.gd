@@ -59,6 +59,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.order_pick_talent(0)
 	elif event.is_action_pressed("talent_2", false, true):
 		champ.order_pick_talent(1)
+	elif event.is_action_pressed("consumable_1", false, true):
+		use_consumable(0)
+	elif event.is_action_pressed("consumable_2", false, true):
+		use_consumable(1)
 	elif event.is_action_pressed("place_ward"):
 		champ.order_place_ward(cam.mouse_ground_point())
 	elif event.is_action_pressed("item_active_1"):
@@ -103,6 +107,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_range"):
 		_show_range = not _show_range
 		champ.set_range_ring_visible(_show_range)
+
+
+## Keys 1 and 2: the consumable at `index` on the consumable bar. Says why
+## in the HUD when it can't be used.
+func use_consumable(index: int) -> void:
+	var bar := Inventory.consumable_bar()
+	if index < 0 or index >= bar.size() or champ == null or champ.inventory == null:
+		return
+	var it: ItemData = bar[index]
+	var why: String = champ.inventory.why_cannot_use(it)
+	if why != "":
+		if hud != null:
+			hud.notice("%s: %s" % [it.display_name, why])
+		Game.emit_fx("order_failed", champ)
+		return
+	champ.order_use_consumable(it.id)
 
 
 func _process(_delta: float) -> void:

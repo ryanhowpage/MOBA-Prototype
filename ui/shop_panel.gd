@@ -2,7 +2,8 @@ class_name ShopPanel
 extends PanelContainer
 ## The shop window. P opens and closes it, Escape closes it.
 ##
-## Items are grouped by tier. Left-click an item to see its stats, recipe and
+## Items are grouped by tier. Consumables stack on the consumable bar (keys
+## 1 and 2); their tiles show how many you hold. Left-click an item to see its stats, recipe and
 ## what it builds into; right-click it (or press Buy) to buy it. Prices shown
 ## are what you would pay now, after components you already own.
 ##
@@ -13,7 +14,7 @@ extends PanelContainer
 const TILE_SIZE := Vector2(190, 30)
 const DETAILS_WIDTH := 236
 const DETAIL_ICON := 72
-const TIER_TITLES := {"starter": "Starter", "component": "Components", "completed": "Completed"}
+const TIER_TITLES := {"consumable": "Consumables", "starter": "Starter", "component": "Components", "completed": "Completed"}
 const COL_OK := Color(0.55, 1.0, 0.55)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_BAD := Color(1.0, 0.45, 0.4)
@@ -212,6 +213,8 @@ func _make_tile(it: ItemData) -> Button:
 		tip += "\n" + it.stat_text()
 	if it.identity != "":
 		tip += "\n" + it.identity
+	if it.restore_text() != "":
+		tip += "\n" + it.restore_text()
 	b.tooltip_text = tip
 
 	# One line per tile: name on the left, price on the right.
@@ -352,10 +355,12 @@ func _show_details() -> void:
 		info += " (ward slot)"
 	if selected.unique:
 		info += ", limit one"
+	if selected.is_consumable():
+		info += ", stacks to %d (no item slot)" % selected.max_stack
 	if selected.identity != "":
 		info += "\n" + selected.identity
 	_d_info.text = info
-	_d_stats.text = selected.stat_text()
+	_d_stats.text = selected.stat_text() if not selected.is_consumable() else selected.restore_text()
 	_d_stats.visible = _d_stats.text != ""
 	_d_desc.text = selected.description
 	_d_desc.visible = selected.description != ""
@@ -415,6 +420,9 @@ func _refresh() -> void:
 		var price_label: Label = t["price"]
 		var price := Shop.buy_price(champ, it)
 		var name_label: Label = t["name"]
+		if it.is_consumable():
+			var held: int = champ.inventory.consumable_count(it.id)
+			name_label.text = it.display_name if held <= 0 else "%s x%d" % [it.display_name, held]
 		if it.unique and champ.inventory.has_item(it.id):
 			# Owned: green name, no price (the details say "Already owned").
 			price_label.text = ""
@@ -427,6 +435,8 @@ func _refresh() -> void:
 
 	for pick in _rec_picks:
 		var owned: bool = champ.inventory.has_item(pick["item"].id)
+		if pick["item"].is_consumable():
+			owned = champ.inventory.consumable_count(pick["item"].id) >= int(pick["need"])
 		(pick["button"] as Button).modulate = Color(0.55, 1.0, 0.55) if owned else Color.WHITE
 		(pick["button"] as Button).set_pressed_no_signal(pick["item"] == selected)
 
@@ -555,6 +565,14 @@ func _show_path(index: int) -> void:
 	_rec_tag.text = "%s: %s" % [path.get("name", "Path %d" % (_rec_index + 1)), path.get("tag", "")]
 	if path.has("start"):
 		_add_pick("Start", path["start"], COL_DIM)
+	# Consumables bought with the starter: one pick per item, captioned "x2".
+	var counts := {}
+	var reasons := {}
+	for pick in path.get("consumables", []):
+		counts[pick[0]] = int(counts.get(pick[0], 0)) + 1
+		reasons[pick[0]] = pick[1] if pick.size() > 1 else ""
+	for id in counts:
+		_add_pick("x%d" % counts[id], [id, reasons[id]], COL_DIM, counts[id])
 	if path.has("boots"):
 		_add_pick("Boots", path["boots"], COL_DIM)
 	var core: Array = path.get("core", [])
@@ -573,7 +591,8 @@ func _show_path(index: int) -> void:
 
 
 ## One pick: a small caption over the item's icon. `pick` is [item id, reason].
-func _add_pick(caption: String, pick: Array, col: Color) -> void:
+## `need` is how many a consumable pick wants before it shows as owned.
+func _add_pick(caption: String, pick: Array, col: Color, need := 1) -> void:
 	var it := Shop.get_item(str(pick[0]))
 	if it == null:
 		return
@@ -596,11 +615,13 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 		tip += "\n" + str(pick[1])
 	if it.stat_text() != "":
 		tip += "\n" + it.stat_text()
+	if it.restore_text() != "":
+		tip += "\n" + it.restore_text()
 	b.tooltip_text = tip
 	b.pressed.connect(_select.bind(it, -1))
 	b.gui_input.connect(_on_tile_input.bind(it))
 	box.add_child(b)
-	_rec_picks.append({"item": it, "button": b})
+	_rec_picks.append({"item": it, "button": b, "need": need})
 
 
 ## Next item to buy on the shown recommended path, or on the class build when
