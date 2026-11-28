@@ -99,6 +99,9 @@ var _cd_label: Label3D
 var _range_ring: MeshInstance3D
 var _body_mat: StandardMaterial3D
 var _nose_mat: StandardMaterial3D
+## The champion's own model (entities/models/<name>.gd), or null when it has
+## none yet and uses the plain capsule.
+var model: ChampionModel = null
 
 
 func apply_data(d: ChampionData, t: int) -> void:
@@ -133,6 +136,17 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
+	model = ChampionModel.create(data, team_color)
+	if model != null:
+		add_child(model)
+	else:
+		_build_capsule()
+	_build_overlays()
+
+
+## Fallback body for champions without a model: a capsule with a team band
+## and a nose that shows which way it faces.
+func _build_capsule() -> void:
 	var body := MeshInstance3D.new()
 	var cap := CapsuleMesh.new()
 	cap.radius = radius
@@ -171,6 +185,8 @@ func _build_visual() -> void:
 	nose.material_override = _nose_mat
 	add_child(nose)
 
+
+func _build_overlays() -> void:
 	_name_label = _make_label(Vector3(0, bar_height_offset + 0.35, 0), 40)
 	_cd_label = _make_label(Vector3(0, bar_height_offset - 0.35, 0), 34)
 	_cd_label.modulate = Color(1, 0.85, 0.5)
@@ -215,6 +231,9 @@ func _process(delta: float) -> void:
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
+	if model != null:
+		var moving := 0.0 if dashing or knocked else Vector2(velocity.x, velocity.z).length()
+		model.update_state(delta, moving, current_move_speed(), is_winding_up(), is_stunned())
 
 
 ## Crowd control shown next to the name, so you can read why someone stopped.
@@ -441,6 +460,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	mana -= a.mana_cost
 	cooldowns[key] = a.cooldown * 100.0 / (100.0 + ability_haste)
 	seen_abilities[key] = true
+	if model != null:
+		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
 	_passive_event("ability_cast", null)
 	return true
@@ -661,6 +682,8 @@ func _release_attack(t) -> void:
 	empower_time = 0.0
 	if fire and p.effect != "bonus_damage":
 		_fire_passive(p, t)
+	if model != null:
+		model.on_attack()
 
 
 # --------------------------------------------------------- level and death
