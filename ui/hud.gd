@@ -213,6 +213,6 @@ func _on_match_ended(winner_team: int) -> void:
 	# Move the banner up so the scoreboard fits under it.
 	_anchor(_banner, 0.5, 0.5, 0.5, 0.5, -400, -340, 400, -110)
 	var won: bool = champ != null and winner_team == champ.team
-	var hint := "Next match starts in a few seconds   Esc: leave" if online else "R: play again   F1: other champion   Esc: main menu"
+	var hint := "Back to the lobby for the next draft in a few seconds   Esc: leave" if online else "R: play again   F1: other champion   Esc: main menu"
 	_banner.text = ("Victory" if won else "Defeat") + "\n" + hint
 	_banner.modulate = Color(0.6, 0.85, 1.0) if won else Color(1.0, 0.55, 0.5)
