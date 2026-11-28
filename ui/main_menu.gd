@@ -1,12 +1,15 @@
 class_name MainMenu
 extends Control
-## The first screen (menu.tscn): Single player / Testing, Multiplayer, Quit.
+## The first screen (menu.tscn): Single player / Testing, Multiplayer,
+## Champions, Items and builds, Settings, Feedback / Report bug
+## (ui/feedback_form.gd), Quit.
 ##
 ## Single player opens today's offline match (core/main.gd) with its champion
 ## select and team size. Multiplayer asks for a server address and port,
 ## connects, and opens the lobby and draft (net/lobby.tscn), which opens the
 ## online match (net/client.tscn) once the draft is done. Joining a match
 ## already in progress skips the lobby: the server hands us a bot's champion.
+## Champions opens the champion browser (ui/champion_browser.gd) over the menu.
 ## Host game starts a dedicated server in the background (a headless copy of
 ## this game) and joins it; friends join the host's address. Going back to the
 ## menu or quitting stops it. The last address and port are remembered in
@@ -37,6 +40,8 @@ var _host: Button
 var _host_size: SpinBox
 var _status: Label
 var _connect_left := -1.0
+var _menu_center: CenterContainer
+var _browser: ChampionBrowser = null
 
 
 func _ready() -> void:
@@ -70,6 +75,7 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
+	_menu_center = center
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	center.add_child(col)
@@ -86,7 +92,10 @@ func _build() -> void:
 	col.add_child(_main_box)
 	_main_box.add_child(_button("Single player / Testing", _on_single_player))
 	_main_box.add_child(_button("Multiplayer", _show_join))
+	_main_box.add_child(_button("Champions", open_champions))
+	_main_box.add_child(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())))
 	_main_box.add_child(_button("Settings (F10)", func() -> void: Audio.open_settings()))
+	_main_box.add_child(_button("Feedback / Report bug", _open_feedback))
 	_main_box.add_child(_button("Quit", func() -> void: get_tree().quit()))
 
 	_join_box = VBoxContainer.new()
@@ -166,6 +175,32 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_single_player() -> void:
 	Game.picked_champion = null
 	get_tree().change_scene_to_file(OFFLINE_SCENE)
+
+
+## Opens the champion browser over the menu; Back or Esc closes it.
+func open_champions() -> void:
+	if _browser == null:
+		_browser = ChampionBrowser.new()
+		_browser.name = "ChampionBrowser"
+		_browser.closed.connect(close_champions)
+		add_child(_browser)
+	_browser.visible = true
+	_menu_center.visible = false
+
+
+## Closes the champion browser and shows the menu buttons again.
+func close_champions() -> void:
+	if _browser != null:
+		_browser.visible = false
+	_menu_center.visible = true
+
+
+## The Feedback / Report bug form (ui/feedback_form.gd), on top of the menu.
+func _open_feedback() -> void:
+	if get_node_or_null("FeedbackForm") == null:
+		var form := FeedbackForm.new()
+		form.name = "FeedbackForm"
+		add_child(form)
 
 
 func _show_main() -> void:

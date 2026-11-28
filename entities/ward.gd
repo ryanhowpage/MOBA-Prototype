@@ -51,6 +51,8 @@ func take_damage(_amount: float, source) -> float:
 func _simulate(delta: float) -> void:
 	if not alive:
 		return
+	if blind_time > 0.0:
+		blind_time = maxf(0.0, blind_time - delta)
 	life -= delta
 	if life <= 0.0:
 		die(null)

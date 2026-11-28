@@ -31,4 +31,5 @@ unique = true
 ability_power = 30.0
 ability_haste = 15.0
 mana_regen = 1.0
+heal_shield_power = 0.08
 active = SubResource("Resource_active")

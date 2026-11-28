@@ -158,4 +158,28 @@ GLYPHS = {
   + L('<path d="M56,69 L84,42"/>', 2.6)
   + L('<path d="M88,26 A20,20 0 0 1 100,38 M92,14 A34,34 0 0 1 112,34"/>', 2.2, "ACC")
   + DOT(86, 40, 4.5) + HALO(86, 40, 16)),
+"stasis_projector": ("completed", "enchanter",
+  S('<rect x="34" y="84" width="60" height="20" rx="6"/><path d="M50,84 L56,70 L72,70 L78,84 Z"/>')
+  + L('<circle cx="64" cy="44" r="24"/>', 3, "ACC")
+  + L('<path d="M52,44 L76,44 M64,32 L64,56 M56,36 L72,52 M72,36 L56,52"/>', 2)
+  + HALO(64, 44, 22)),
+"hardlight_cocoon": ("completed", "mage",
+  S('<path d="M64,18 L94,40 L94,80 L64,110 L34,80 L34,40 Z"/>')
+  + L('<path d="M64,18 L64,110 M34,40 L94,80 M94,40 L34,80"/>', 1.6, "ACC")
+  + L('<circle cx="64" cy="64" r="12"/>', 2.6) + DOT(64, 64, 4) + HALO(64, 64, 22)),
+"interceptor_harness": ("completed", "warden",
+  S('<path d="M30,36 L58,36 L58,96 Q44,104 30,96 Z"/><path d="M70,36 L98,36 L98,96 Q84,104 70,96 Z"/>')
+  + L('<path d="M58,56 L70,56 M58,72 L70,72"/>', 3)
+  + L('<path d="M22,22 L36,30 M106,22 L92,30"/>', 2.4, "ACC")
+  + HALO(64, 64, 16)),
+"grapnel_launcher": ("completed", "fighter",
+  S('<rect x="22" y="70" width="40" height="24" rx="6"/><path d="M62,76 L70,76 L70,88 L62,88 Z"/>')
+  + L('<path d="M70,82 Q86,76 92,52"/>', 2, "ACC")
+  + S('<path d="M92,52 L84,36 M92,52 L104,40 M92,52 L94,30" fill="none"/>')
+  + DOT(92, 52, 4) + HALO(92, 48, 14)),
+"survey_drone": ("completed", "warden",
+  S('<ellipse cx="64" cy="54" rx="18" ry="12"/><rect x="22" y="44" width="22" height="6" rx="3"/><rect x="84" y="44" width="22" height="6" rx="3"/>')
+  + L('<path d="M44,74 L32,104 M84,74 L96,104"/>', 1.6, "ACC")
+  + L('<path d="M36,104 L92,104"/>', 2.4, "ACC")
+  + DOT(64, 54, 5) + HALO(64, 54, 18)),
 }

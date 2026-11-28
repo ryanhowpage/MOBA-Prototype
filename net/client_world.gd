@@ -174,6 +174,11 @@ func _make_unit(d: Dictionary):
 		"gate":
 			u = LaneGate.new()
 			u.configure(team, d.max_hp, 0.0)
+		"probe":
+			u = ScanProbe.new()
+			u.configure(team, d.scan, 0.0, d.max_life)
+			u.life = d.life
+			u.sight_radius = 0.0
 		"ward":
 			var item := ItemData.new()
 			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}
@@ -274,6 +279,10 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 		u.stun_time = 1.0 if flags & DedicatedServer.FLAG_STUNNED else 0.0
 		u.slow_time = 1.0 if flags & DedicatedServer.FLAG_SLOWED else 0.0
 		u.silence_time = 1.0 if flags & DedicatedServer.FLAG_SILENCED else 0.0
+		u.blind_time = 1.0 if flags & DedicatedServer.FLAG_BLINDED else 0.0
+		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
+		if u is ScanProbe:
+			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_SCANNING else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
 		if u.is_champion:
 			u.level = maxi(1, r[8])

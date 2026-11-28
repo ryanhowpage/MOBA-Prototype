@@ -41,6 +41,9 @@ var ability_power := 0.0
 var ability_haste := 0.0
 ## Share of auto-attack damage dealt that heals this champion.
 var lifesteal := 0.0
+## Heals and shields this champion gives other champions are this much
+## stronger (0.08 = 8%). From items.
+var heal_shield_power := 0.0
 
 ## Wounds cut healing (regen and lifesteal) by wound_strength while they last.
 var wounded_time := 0.0
@@ -138,6 +141,8 @@ var _last_pos := Vector3.ZERO
 var _name_label: Label3D
 var _cd_label: Label3D
 var _range_ring: MeshInstance3D
+## Gold shell shown while in stasis.
+var _stasis_shell: MeshInstance3D
 var _body_mat: StandardMaterial3D
 var _nose_mat: StandardMaterial3D
 ## The champion's own model (entities/models/<name>.gd), or null when it has
@@ -248,6 +253,19 @@ func _build_overlays() -> void:
 	_range_ring.visible = false
 	add_child(_range_ring)
 
+	_stasis_shell = MeshInstance3D.new()
+	var shell := SphereMesh.new()
+	shell.radius = radius + 0.45
+	shell.height = (radius + 0.45) * 2.0
+	_stasis_shell.mesh = shell
+	_stasis_shell.position.y = 1.0
+	var shell_mat := DarkRelay.glow_mat(Color(1.0, 0.86, 0.45), 1.6)
+	shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell_mat.albedo_color.a = 0.35
+	_stasis_shell.material_override = shell_mat
+	_stasis_shell.visible = false
+	add_child(_stasis_shell)
+
 
 func _make_label(pos: Vector3, size: int) -> Label3D:
 	var l := Label3D.new()
@@ -273,6 +291,8 @@ func _process(delta: float) -> void:
 		_name_label.text = "%s  Lv %d%s" % [unit_name, level, _status_text()]
 	if _cd_label != null:
 		_cd_label.text = _seen_cooldown_text()
+	if _stasis_shell != null:
+		_stasis_shell.visible = alive and in_stasis()
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
@@ -309,12 +329,16 @@ func _update_model(delta: float) -> void:
 func _status_text() -> String:
 	if not alive:
 		return ""
+	if in_stasis():
+		return "  STASIS"
 	if is_stunned():
 		return "  STUNNED"
 	if is_silenced():
 		return "  SILENCED"
 	if is_slowed():
 		return "  slowed"
+	if is_guarded():
+		return "  guarded"
 	if is_jammed():
 		return "  jammed"
 	if burn_time > 0.0:
@@ -541,7 +565,7 @@ func is_recalling() -> bool:
 # ------------------------------------------------------------- abilities
 
 func can_cast(key: String) -> bool:
-	if not alive or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
 		return false
 	if ranks.get(key, 0) <= 0:
 		return false
@@ -577,15 +601,25 @@ func active_item(index: int) -> ItemData:
 ## dead, stunned, knocked or dashing.
 func can_use_active(index: int) -> bool:
 	var it := active_item(index)
-	if it == null or not alive or dashing or knocked or is_stunned():
+	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned():
 		return false
 	return inventory.active_cooldown(it) <= 0.0
+
+
+## Why the active on button `index` would do nothing aimed at `target_point`
+## (for example an ally-only active with no ally in range), or "" if it can
+## go. Checked before the cooldown is spent.
+func why_active_fails(index: int, target_point: Vector3) -> String:
+	var it := active_item(index)
+	if it == null:
+		return "No item active"
+	return AbilityRunner.why_no_target(self, it.active, target_point)
 
 
 ## Fires the active of the item on button `index` at `target_point`. It does
 ## not interrupt an auto-attack, but it does cancel recall and channels.
 func use_active(index: int, target_point: Vector3) -> bool:
-	if not can_use_active(index):
+	if not can_use_active(index) or why_active_fails(index, target_point) != "":
 		return false
 	var it := active_item(index)
 	var a: AbilityData = it.active
@@ -597,6 +631,18 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	AbilityRunner.execute(self, a, target_point)
 	inventory_changed.emit(self)
 	return true
+
+
+## Gives back `share` of the cooldown of the held item whose active is `a`
+## (Grapnel Launcher refunds half when it misses).
+func refund_active_cooldown(a: AbilityData, share: float) -> void:
+	if inventory == null:
+		return
+	for it in inventory.active_items():
+		if it.active == a:
+			inventory.active_cooldowns[it.id] = inventory.active_cooldown(it) * (1.0 - share)
+			inventory_changed.emit(self)
+			return
 
 
 ## Gives this champion `amount` bonus damage on each attack and ability hit
@@ -655,6 +701,8 @@ func why_cannot_spell(index: int) -> String:
 		return "You're dead"
 	if dashing or knocked:
 		return "Busy"
+	if in_stasis():
+		return "In stasis"
 	if is_stunned() and s.kind != "cleanse":
 		return "Stunned"
 	if is_channeling() and s.kind == "transit":
@@ -1054,6 +1102,7 @@ func recalculate_stats() -> void:
 	ability_power = float(b.get("ability_power", 0.0))
 	ability_haste = float(b.get("ability_haste", 0.0))
 	lifesteal = float(b.get("lifesteal", 0.0))
+	heal_shield_power = float(b.get("heal_shield_power", 0.0))
 	armor_pen = clampf(float(b.get("armor_pen", 0.0)), 0.0, MAX_ARMOR_PEN)
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
@@ -1104,6 +1153,12 @@ func _on_any_unit_died(u, killer) -> void:
 
 func _on_stunned() -> void:
 	cancel_recall()
+
+
+func _on_stasis() -> void:
+	cancel_recall()
+	dashing = false
+	_dash_arrive = Callable()
 
 
 func _on_knocked() -> void:
