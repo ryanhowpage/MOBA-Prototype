@@ -38,7 +38,7 @@ func configure(t: int, placer, item: ItemData) -> void:
 
 
 ## Each hit takes away one point, whatever its damage.
-func take_damage(_amount: float, source) -> float:
+func take_damage(_amount: float, source, _kind: int = DMG_KINETIC) -> float:
 	if not alive:
 		return 0.0
 	hp -= 1.0

@@ -1,11 +1,23 @@
 class_name Unit
 extends Node3D
 ## Base for everything that has health: champions, minions, towers, cores.
-## Handles health, armor, shields, crowd control (stuns and slows), the
-## auto-attack cycle (wind-up, release, cooldown), simple movement and the
-## floating health bar.
+## Handles health, armor and energy resist, shields, crowd control (stuns and
+## slows), the auto-attack cycle (wind-up, release, cooldown), simple movement
+## and the floating health bar.
+##
+## Damage types: kinetic damage is reduced by armor, energy damage by energy
+## resist, and true damage by neither. Both resists work the same way: a unit
+## with R resist takes 100 / (100 + R) of the damage, after the attacker's
+## penetration for that type.
 
 signal died(unit, killer)
+
+## Damage types (see the class doc). Data files name them "kinetic", "energy"
+## and "true"; damage_type_from() turns a name into one of these.
+const DMG_KINETIC := 0
+const DMG_ENERGY := 1
+const DMG_TRUE := 2
+const DAMAGE_TYPE_NAMES := ["kinetic", "energy", "true"]
 
 var team := 0
 var unit_name := "Unit"
@@ -15,6 +27,10 @@ var max_hp := 100.0
 var hp := 100.0
 var armor := 0.0
 var armor_pen := 0.0             ## Share of the target's armor this unit ignores (0-1).
+var energy_resist := 0.0         ## Reduces energy damage the way armor reduces kinetic.
+var energy_pen := 0.0            ## Share of the target's energy resist this unit ignores (0-1).
+## Damage type of this unit's auto-attacks (DMG_KINETIC unless set).
+var attack_damage_type := DMG_KINETIC
 var attack_damage := 10.0
 var attack_range := 1.0          ## Edge-to-edge distance.
 var attack_speed := 1.0          ## Attacks per second.
@@ -235,11 +251,35 @@ func in_attack_range(t) -> bool:
 	return Game.flat_dist(global_position, t.global_position) <= attack_range + radius + t.radius
 
 
-## Damage `amount` from this unit would deal to `t` after `t`'s armor,
-## minus this unit's armor penetration.
+## Damage `amount` of type `kind` from this unit would deal to `t` after
+## `t`'s armor (kinetic) or energy resist (energy), minus this unit's
+## penetration for that type. True damage is not reduced.
+func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC) -> float:
+	match kind:
+		DMG_ENERGY:
+			return Unit.mitigate(amount, t.energy_resist, energy_pen)
+		DMG_TRUE:
+			return amount
+	return Unit.mitigate(amount, t.armor, armor_pen)
+
+
+## Kinetic damage after `t`'s armor. Kept for callers written before damage
+## types; same as damage_after_resist(amount, t, DMG_KINETIC).
 func damage_after_armor(amount: float, t) -> float:
-	var effective_armor: float = maxf(0.0, t.armor * (1.0 - armor_pen))
-	return amount * 100.0 / (100.0 + effective_armor)
+	return damage_after_resist(amount, t, DMG_KINETIC)
+
+
+## `amount` after a resist (armor or energy resist) of `resist`, `pen` (0-1)
+## of which is ignored. Negative resist is treated as 0.
+static func mitigate(amount: float, resist: float, pen: float = 0.0) -> float:
+	return amount * 100.0 / (100.0 + maxf(0.0, resist * (1.0 - pen)))
+
+
+## DMG_KINETIC, DMG_ENERGY or DMG_TRUE for a data name ("kinetic", "energy",
+## "true"). Anything else counts as kinetic.
+static func damage_type_from(type_name: String) -> int:
+	var i := DAMAGE_TYPE_NAMES.find(type_name.to_lower())
+	return i if i >= 0 else DMG_KINETIC
 
 
 ## Cancels an attack that is still winding up. The attack can restart at once.
@@ -300,18 +340,20 @@ func _release_attack(t) -> void:
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	if projectile_speed <= 0.0:
-		var dealt: float = t.take_damage(dmg, self)
+		var dealt: float = t.take_damage(dmg, self, attack_damage_type)
 		_on_attack_landed(t, dealt)
 	else:
 		var p := Projectile.new()
 		p.setup(self, t, dmg, projectile_speed, team_color)
+		p.damage_type = attack_damage_type
 		Game.world.add_child(p)
 		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
 
 
-## Applies damage and returns how much landed after armor (shields included).
-## The source's armor penetration counts, and the source is told about the hit.
-func take_damage(amount: float, source) -> float:
+## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and
+## returns how much landed after armor or energy resist (shields included).
+## The source's penetration counts, and the source is told about the hit.
+func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if not alive or in_stasis():
 		return 0.0
 	var src = source if (source != null and is_instance_valid(source)) else null
@@ -326,13 +368,15 @@ func take_damage(amount: float, source) -> float:
 		var moved := amount * guard_share
 		amount -= moved
 		guard_by._taking_redirect = true
-		guard_by.take_damage(moved, source)
+		guard_by.take_damage(moved, source, kind)
 		guard_by._taking_redirect = false
 	var dmg: float
 	if src != null:
-		dmg = src.damage_after_armor(amount, self)
+		dmg = src.damage_after_resist(amount, self, kind)
+	elif kind == DMG_TRUE:
+		dmg = amount
 	else:
-		dmg = amount * 100.0 / (100.0 + armor)
+		dmg = Unit.mitigate(amount, energy_resist if kind == DMG_ENERGY else armor)
 	var dealt := dmg
 	var had_shield := shield > 0.0
 	if shield > 0.0:
@@ -340,7 +384,7 @@ func take_damage(amount: float, source) -> float:
 		shield -= absorbed
 		dmg -= absorbed
 	hp -= dmg
-	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "shield_broke": had_shield and shield <= 0.0})
+	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0})
 	if is_champion and source != null and is_instance_valid(source) and source.is_champion and source.team != team:
 		source.call_for_help_time = 2.0
 	_on_damaged(dmg, source)
@@ -382,7 +426,7 @@ func _on_stasis() -> void:
 
 
 ## For `duration` seconds, `share` (0-1) of the damage this unit takes goes
-## to `guardian` instead (after the guardian's own armor).
+## to `guardian` instead (after the guardian's own armor or energy resist).
 func set_guard(guardian, share: float, duration: float) -> void:
 	if not alive or guardian == null or guardian == self or duration <= 0.0:
 		return

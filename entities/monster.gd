@@ -24,6 +24,7 @@ func configure(d: CampData, lead: bool) -> void:
 	max_hp = d.max_hp * mult
 	hp = max_hp
 	armor = d.armor
+	energy_resist = d.energy_resist
 	attack_damage = d.attack_damage * mult
 	attack_range = d.attack_range
 	attack_speed = d.attack_speed

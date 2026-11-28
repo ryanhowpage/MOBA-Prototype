@@ -10,6 +10,7 @@ count = 1
 lead_scale = 1.0
 max_hp = 1900.0
 armor = 20.0
+energy_resist = 15.0
 attack_damage = 45.0
 attack_range = 0.8
 attack_speed = 0.7

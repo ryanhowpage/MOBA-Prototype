@@ -38,7 +38,8 @@ extends Resource
 ## Stat fields summed by Inventory.stat_totals(), in display order.
 const STAT_FIELDS := [
 	"attack_damage", "attack_speed_pct", "armor_pen", "lifesteal",
-	"ability_power", "ability_haste", "max_hp", "armor", "max_mana",
+	"ability_power", "energy_pen", "ability_haste", "max_hp", "armor",
+	"energy_resist", "max_mana",
 	"hp_regen", "mana_regen", "move_speed", "heal_shield_power",
 ]
 const TIERS := ["starter", "component", "completed"]
@@ -76,9 +77,14 @@ const TIERS := ["starter", "component", "completed"]
 ## Share of auto-attack damage healed: 0.05 means 5%.
 @export var lifesteal := 0.0
 @export var ability_power := 0.0
+## Share of the target's energy resist ignored: 0.25 means 25%.
+@export var energy_pen := 0.0
 @export var ability_haste := 0.0
 @export var max_hp := 0.0
+## Reduces kinetic damage taken.
 @export var armor := 0.0
+## Reduces energy damage taken.
+@export var energy_resist := 0.0
 @export var max_mana := 0.0
 ## Per second.
 @export var hp_regen := 0.0
@@ -121,9 +127,11 @@ func stat_text() -> String:
 			"armor_pen": parts.append("%d%% armor pen" % roundi(v * 100.0))
 			"lifesteal": parts.append("+%d%% lifesteal" % roundi(v * 100.0))
 			"ability_power": parts.append("+%d AP" % int(v))
+			"energy_pen": parts.append("%d%% energy pen" % roundi(v * 100.0))
 			"ability_haste": parts.append("+%d ability haste" % int(v))
 			"max_hp": parts.append("+%d health" % int(v))
 			"armor": parts.append("+%d armor" % int(v))
+			"energy_resist": parts.append("+%d energy resist" % int(v))
 			"max_mana": parts.append("+%d mana" % int(v))
 			"hp_regen": parts.append("+%.1f health/s" % v)
 			"mana_regen": parts.append("+%.1f mana/s" % v)

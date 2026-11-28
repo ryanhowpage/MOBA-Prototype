@@ -15,6 +15,7 @@ func configure(t: int, r: TeamRules) -> void:
 	max_hp = r.beacon_hp
 	hp = max_hp
 	armor = 0.0
+	energy_resist = 0.0
 	attack_damage = 0.0
 	attack_range = 0.0
 	move_speed = 0.0
