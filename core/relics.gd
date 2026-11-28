@@ -1,0 +1,193 @@
+class_name Relics
+extends RefCounted
+## Relics won at the Relay gate (5v5): loading the eight data files, default
+## loadouts for bots, awarding and upgrading, and every relic's effect. The
+## simulation calls the on_* hooks below (ability hits, shields and heals
+## given, attacks, damage taken, takedowns); each does nothing unless the
+## champion holds the matching relic. Numbers live in data/relics/*.tres.
+
+const DIR := "res://data/relics/"
+const MAX_TIER := 3
+
+static var _cache: Array = []
+
+
+## All eight relics, in a fixed order (by class, as in the design doc).
+static func all() -> Array:
+	if not _cache.is_empty():
+		return _cache
+	var order := ["Engage", "Warden", "Enchanter", "Mage", "Marksman", "Fighter", "Tank", "Assassin"]
+	var dir := DirAccess.open(DIR)
+	if dir == null:
+		return []
+	for f in dir.get_files():
+		var file := f.trim_suffix(".remap")
+		if file.ends_with(".tres"):
+			var res = load(DIR + file)
+			if res is RelicData:
+				_cache.append(res)
+	_cache.sort_custom(func(a, b): return order.find(a.champion_class) < order.find(b.champion_class))
+	return _cache
+
+
+static func by_id(id: String) -> RelicData:
+	for r in all():
+		if r.id == id:
+			return r
+	return null
+
+
+## The loadout a bot (or a player who picks none) takes: its own class's
+## relic first, then the next two in the list.
+static func default_loadout(champion_class: String) -> Array:
+	var list := all()
+	if list.is_empty():
+		return []
+	var start := 0
+	for i in list.size():
+		if list[i].champion_class == champion_class:
+			start = i
+			break
+	var out := []
+	for k in mini(3, list.size()):
+		out.append(list[(start + k) % list.size()])
+	return out
+
+
+## A win at the Relay gate for `champ`: upgrades the relic they hold, or
+## (with none yet) offers their loadout to pick from. Bots pick their first.
+static func award(champ, pick_seconds: float) -> void:
+	if champ.relic != null:
+		champ.relic_tier = mini(MAX_TIER, champ.relic_tier + 1)
+		Game.emit_fx("relic_upgraded", champ, null, {"relic": champ.relic, "tier": champ.relic_tier})
+		return
+	if champ.relic_loadout.is_empty():
+		champ.relic_loadout = default_loadout(champ.data.champion_class)
+	if champ != Game.player:
+		champ.order_pick_relic(0)
+		return
+	champ.relic_choice_pending = true
+	champ.relic_choice_until = Game.match_time + pick_seconds
+
+
+# ------------------------------------------------------------------ hooks
+
+static func _tier_of(champ, id: String) -> int:
+	if champ == null or not is_instance_valid(champ) or not champ.is_champion:
+		return 0
+	if champ.relic == null or champ.relic.id != id:
+		return 0
+	return champ.relic_tier
+
+
+## `caster` shielded or healed `target` (`kind` is "shield" or "heal").
+static func on_support(caster, target, kind: String) -> void:
+	var t := _tier_of(caster, "resonance_prism")
+	if t > 0 and target != null and is_instance_valid(target) and target.alive:
+		var r: RelicData = caster.relic
+		target.apply_haste(r.at(r.amount, t) / 100.0, 0.0, r.at(r.duration, t))
+	t = _tier_of(caster, "bastion_field")
+	if t > 0 and kind == "shield":
+		var r: RelicData = caster.relic
+		for u in Game.units:
+			if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team:
+				if Game.flat_dist(u.global_position, caster.global_position) <= r.radius + u.radius:
+					u.add_timed_stats("bastion_field", {"armor": r.at(r.amount, t)}, r.at(r.duration, t))
+
+
+## One of `caster`'s abilities hit `target`.
+static func on_ability_hit(caster, target, a: AbilityData) -> void:
+	var t := _tier_of(caster, "singularity_lens")
+	if t <= 0 or a == null or target == null or not is_instance_valid(target) or not target.alive:
+		return
+	if a.kind in ["area", "field", "engage_dash", "repulse"]:
+		var r: RelicData = caster.relic
+		target.apply_slow(r.at(r.amount, t) / 100.0, r.at(r.duration, t))
+
+
+## `champ` released an attack at `target` (Railcharge counts them).
+static func on_attack(champ, target) -> void:
+	var t := _tier_of(champ, "railcharge")
+	if t <= 0 or target == null or not is_instance_valid(target) or target.is_structure:
+		return
+	champ.relic_counter += 1
+	if champ.relic_counter < 5:
+		return
+	champ.relic_counter = 0
+	var r: RelicData = champ.relic
+	var dir: Vector3 = target.global_position - champ.global_position
+	dir.y = 0.0
+	if dir.length() < 0.01:
+		return
+	dir = dir.normalized()
+	var best = null
+	var best_d := r.radius
+	for e in Game.enemies_of(champ.team):
+		if e == target or not e.alive or e.is_structure or e.is_ward:
+			continue
+		var off: Vector3 = e.global_position - target.global_position
+		off.y = 0.0
+		if off.dot(dir) <= 0.0:
+			continue  # only behind the target
+		var d := off.length()
+		if d <= best_d + e.radius:
+			best_d = d
+			best = e
+	if best != null:
+		best.take_damage(champ.attack_damage * r.at(r.amount, t) / 100.0, champ)
+		Game.emit_fx("relic_pierce", best, null, {"source": champ})
+
+
+## `champ` took `amount` damage (after armor and shields).
+static func on_damaged(champ, amount: float) -> void:
+	if amount <= 0.0 or not champ.alive:
+		return
+	var t := _tier_of(champ, "momentum_core")
+	if t > 0:
+		var r: RelicData = champ.relic
+		champ.relic_stack = minf(r.at(r.amount, t), champ.relic_stack + amount / maxf(1.0, r.at(r.amount_b, t)))
+		champ.add_timed_stats("momentum_core", {"attack_damage": floorf(champ.relic_stack)}, r.at(r.duration, t))
+	t = _tier_of(champ, "hull_plating")
+	if t > 0:
+		var r: RelicData = champ.relic
+		var cap: float = champ.max_hp * r.at(r.amount_b, t) / 100.0
+		champ.shield = minf(maxf(champ.shield, cap), champ.shield + amount * r.at(r.amount, t) / 100.0)
+		champ.shield_time = maxf(champ.shield_time, r.at(r.duration, t))
+
+
+## `champ` took part in a takedown.
+static func on_takedown(champ) -> void:
+	var t := _tier_of(champ, "phase_drive")
+	if t > 0:
+		var r: RelicData = champ.relic
+		champ.start_phase(r.at(r.duration, t))
+
+
+## Key 5: use an active relic. Returns "" on success, otherwise why not.
+static func use_active(champ) -> String:
+	if champ.relic == null:
+		return "No relic yet: win one at the Relay gate"
+	if not champ.relic.active:
+		return "%s is passive" % champ.relic.display_name
+	if not champ.alive or champ.is_stunned():
+		return "Can't use it right now"
+	var left: float = champ.relic_ready_at - Game.match_time
+	if left > 0.0:
+		return "%s is on cooldown (%d s)" % [champ.relic.display_name, ceili(left)]
+	var r: RelicData = champ.relic
+	var t: int = champ.relic_tier
+	match r.id:
+		"gravity_anchor":
+			var c: Vector3 = champ.global_position
+			for e in Game.enemies_of(champ.team):
+				if not e.alive or e.is_structure or e.is_ward:
+					continue
+				var to := Vector3(c.x - e.global_position.x, 0.0, c.z - e.global_position.z)
+				if to.length() > r.radius + e.radius:
+					continue
+				var dist := minf(r.at(r.amount, t), to.length() - (champ.radius + e.radius + 0.3))
+				if dist > 0.05:
+					e.knock_to(e.global_position + to.normalized() * dist, 14.0)
+			Game.emit_fx("relic_active", champ, null, {"relic": r})
+	champ.relic_ready_at = Game.match_time + r.at(r.cooldown, t)
+	return ""

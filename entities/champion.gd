@@ -74,6 +74,24 @@ var channel_left := -1.0
 var synergy_stats := {}
 ## Team buff stat bonus while one runs (e.g. Overcharge), see core/team_systems.gd.
 var buff_stats := {}
+## Short stat bonuses by name -> {"stats": {}, "until": match time} (relics).
+var timed_stats := {}
+
+## Relay gate relics (5v5, core/relics.gd). The 3 RelicData chosen before the
+## match, the one held (null until a win) and its tier (1-3).
+var relic_loadout: Array = []
+var relic = null
+var relic_tier := 0
+## Match time an active relic is ready again.
+var relic_ready_at := 0.0
+## True after a first win until the player picks from their loadout.
+var relic_choice_pending := false
+var relic_choice_until := 0.0
+## Relic bookkeeping: Railcharge's attack count, Momentum Core's stack.
+var relic_counter := 0
+var relic_stack := 0.0
+## Phase Drive: hidden until this match time (0 when not hidden).
+var phase_until := 0.0
 ## The relay cell this champion carries (5v5), or null. Slows, blocks recall.
 var carried_cell = null
 var channel_time := 0.0
@@ -309,6 +327,7 @@ func _simulate(delta: float) -> void:
 
 	velocity = (global_position - _last_pos) / maxf(delta, 0.0001)
 	_last_pos = global_position
+	_tick_relic_state()
 
 	for k in cooldowns.keys():
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
@@ -625,6 +644,7 @@ func on_ability_hit(target) -> void:
 ## Called by Game when this champion kills an enemy champion.
 func on_takedown(victim) -> void:
 	_passive_event("takedown", victim)
+	Relics.on_takedown(self)
 
 
 func _passive_event(trigger: String, target) -> void:
@@ -651,6 +671,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"shield_self":
 			shield = maxf(shield, amt)
 			shield_time = maxf(shield_time, p.duration)
+			Relics.on_support(self, self, "shield")
 		"heal_self":
 			heal(amt)
 		"shield_allies", "heal_allies":
@@ -664,6 +685,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 				else:
 					u.shield = maxf(u.shield, amt)
 					u.shield_time = maxf(u.shield_time, p.duration)
+				Relics.on_support(self, u, "heal" if p.effect == "heal_allies" else "shield")
 		"haste_self":
 			apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
 		"mana_restore":
@@ -724,6 +746,7 @@ func _release_attack(t) -> void:
 				bonus_next_attack += p.amount_for(self)
 				passive_cooldown_left = p.cooldown
 	super._release_attack(t)
+	Relics.on_attack(self, t)
 	empower_time = 0.0
 	if fire and p.effect != "bonus_damage":
 		_fire_passive(p, t)
@@ -759,6 +782,52 @@ func _level_up() -> void:
 	Game.emit_fx("level_up", self)
 
 
+# ----------------------------------------------------------------- relics
+
+## Adds a short stat bonus under `key` (a newer one with the same key
+## replaces it) for `seconds` of match time.
+func add_timed_stats(key: String, stats: Dictionary, seconds: float) -> void:
+	timed_stats[key] = {"stats": stats, "until": Game.match_time + seconds}
+	recalculate_stats()
+
+
+## Phase Drive: hidden from enemies (except up close) for `seconds`.
+func start_phase(seconds: float) -> void:
+	phase_until = Game.match_time + seconds
+	stealthed = true
+	reveal_radius = 2.5
+
+
+## Takes relic `index` (0-2) from the loadout after a first Relay gate win.
+func order_pick_relic(index: int) -> bool:
+	if relic != null or relic_loadout.is_empty():
+		return false
+	relic = relic_loadout[clampi(index, 0, relic_loadout.size() - 1)]
+	relic_tier = 1
+	relic_choice_pending = false
+	Game.emit_fx("relic_won", self, null, {"relic": relic})
+	return true
+
+
+func _tick_relic_state() -> void:
+	if not timed_stats.is_empty():
+		var expired := false
+		for k in timed_stats.keys():
+			if Game.match_time >= timed_stats[k]["until"]:
+				timed_stats.erase(k)
+				expired = true
+				if k == "momentum_core":
+					relic_stack = 0.0
+		if expired:
+			recalculate_stats()
+	if phase_until > 0.0 and Game.match_time >= phase_until:
+		phase_until = 0.0
+		stealthed = false
+		reveal_radius = 0.0
+	if relic_choice_pending and Game.match_time >= relic_choice_until:
+		order_pick_relic(0)
+
+
 # ------------------------------------------------------------------ stats
 
 ## The one place current stats are set: base data + level growth + item
@@ -775,6 +844,8 @@ func recalculate_stats() -> void:
 	for k in synergy_stats:
 		_add_bonuses(b, synergy_stats[k])
 	_add_bonuses(b, buff_stats)
+	for k in timed_stats:
+		_add_bonuses(b, timed_stats[k]["stats"])
 	var old_max_hp := max_hp
 	var old_max_mana := max_mana
 	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0))
@@ -849,6 +920,7 @@ func _on_knocked() -> void:
 
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
+	Relics.on_damaged(self, _amount)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		_passive_event("low_health", _source)
 	if inventory != null:
@@ -861,6 +933,8 @@ func _on_death(killer) -> void:
 		killer.kills += 1
 	dashing = false
 	_dash_arrive = Callable()
+	phase_until = 0.0
+	stealthed = false
 	stun_time = 0.0
 	slow_time = 0.0
 	cancel_recall()

@@ -34,6 +34,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var has_follow: bool = follow != null and is_instance_valid(follow)
+	# Jumping between the map and the Relay gate arena takes the camera along.
+	if has_follow and Game.in_arena(follow.global_position) != Game.in_arena(_focus):
+		_focus = follow.global_position
 	if has_follow and (locked or Input.is_action_pressed("center_camera")):
 		_focus = follow.global_position
 	elif not locked:

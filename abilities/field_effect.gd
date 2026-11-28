@@ -67,6 +67,7 @@ func _tick() -> void:
 				Game.synergies.on_ability_hit(src, e)
 			e.take_damage(AbilityRunner.damage_against(dps * TICK, e, ability), src)
 			AbilityRunner.notify_hit(src, e)
+			Relics.on_ability_hit(src, e, ability)
 		if ability.slow_pct > 0.0:
 			e.apply_slow(ability.slow_pct, maxf(ability.slow_duration, TICK + 0.1))
 			if e.cc_by != src or not e.cc_was_stun:

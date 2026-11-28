@@ -10,6 +10,7 @@ extends Node
 ## Ctrl + 1 / Ctrl + 2: take the left or right talent when one is open
 ## 4: place a ward at the cursor (uses a charge of your ward-slot item)
 ## F5..F8 (5v5): start a team buff, paid from the team pool first
+## 5: use your relic's active (Relay gate relics)
 ## Only enemies your team can see (fog of war) can be clicked.
 ## (P, the shop window, is handled by the HUD.)
 
@@ -86,6 +87,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.notice(why)
 		elif champ.has_method("order_interact"):
 			champ.order_interact()  # online: the server answers with a notice
+	elif event.is_action_pressed("relic_active"):
+		var why_relic := Relics.use_active(champ)
+		if hud != null:
+			hud.notice(why_relic)
 	elif _team_buff_key(event) >= 0:
 		start_team_buff(_team_buff_key(event))
 	elif event.is_action_pressed("toggle_last_hit_helper"):

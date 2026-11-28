@@ -23,6 +23,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		Game.synergies.on_ability_hit(src, target)
 	target.take_damage(damage_against(base, target, a), src)
 	apply_on_hit(target, a)
+	Relics.on_ability_hit(src, target, a)
 	if a != null and target != null and is_instance_valid(target):
 		if a.stun_duration > 0.0:
 			target.mark_cc(src, a.stun_duration, true)
@@ -96,9 +97,11 @@ static func ally_target(caster, point: Vector3, max_range: float):
 	return best
 
 
-static func _give_shield(t, amount: float, duration: float) -> void:
+static func _give_shield(t, amount: float, duration: float, caster = null) -> void:
 	t.shield = maxf(t.shield, amount)
 	t.shield_time = maxf(t.shield_time, duration)
+	if caster != null:
+		Relics.on_support(caster, t, "shield")
 
 
 ## Where an engage dash lands: one instant hit around the caster.
@@ -176,10 +179,11 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"shield":
 			caster.shield = scaled_damage(caster, a)
 			caster.shield_time = a.duration
+			Relics.on_support(caster, caster, "shield")
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
 			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
-				_give_shield(u, amount, a.duration)
+				_give_shield(u, amount, a.duration, caster)
 		"ally_heal":
 			# With a duration, the heal is spread over that time.
 			var amount := scaled_damage(caster, a)
@@ -188,6 +192,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					u.apply_heal_over_time(amount, a.duration)
 				else:
 					u.heal(amount)
+				Relics.on_support(caster, u, "heal")
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
 			caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner._engage_land(caster, a))
