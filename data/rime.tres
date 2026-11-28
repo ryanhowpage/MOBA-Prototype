@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Ice Lance"
+kind = "skillshot"
+cooldown = 8.0
+mana_cost = 50.0
+damage = 70.0
+ap_ratio = 0.4
+cast_range = 8.0
+speed = 18.0
+width = 0.8
+slow_pct = 0.5
+slow_duration = 2.0
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Cryo Field"
+kind = "field"
+cooldown = 14.0
+mana_cost = 60.0
+damage = 20.0
+ap_ratio = 0.2
+cast_range = 7.0
+radius = 2.4
+delay = 0.5
+duration = 3.0
+slow_pct = 0.4
+slow_duration = 0.6
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Frost Shell"
+kind = "shield"
+cooldown = 15.0
+mana_cost = 50.0
+damage = 160.0
+ap_ratio = 0.3
+duration = 3.0
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Rime"
+champion_class = "Tank"
+color_tint = Color(0.75, 0.9, 1.0, 1)
+title = "Cryo-pod survivor"
+faction = "Drifter"
+lore = "Thawed out of a cryo pod found drifting in the corridor, with no record of which ship it came from. Rime is still cold to the touch."
+max_hp = 700.0
+hp_per_level = 112.0
+hp_regen = 2.0
+max_mana = 300.0
+mana_per_level = 20.0
+mana_regen = 3.2
+attack_damage = 56.0
+ad_per_level = 3.0
+attack_speed = 0.6
+attack_range = 1.3
+windup_fraction = 0.22
+projectile_speed = 0.0
+armor = 36.0
+armor_per_level = 5.0
+move_speed = 3.6
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e")]
