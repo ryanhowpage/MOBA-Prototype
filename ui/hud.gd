@@ -8,6 +8,8 @@ extends CanvasLayer
 
 ## A team buff row was clicked (5v5); main.gd passes it to the controller.
 signal team_buff_pressed(index)
+## Right-click (or right-drag) on the minimap: move to world point `p`.
+signal minimap_move(p, fresh)
 
 var champ = null
 ## The opponent, set by main.gd. The scoreboard lists every champion, so the
@@ -77,6 +79,7 @@ func _ready() -> void:
 	_minimap = Minimap.new()
 	_minimap.champ = champ
 	add_child(_minimap)
+	_minimap.move_ordered.connect(func(p, fresh): minimap_move.emit(p, fresh))
 	# 270 px wide so it clears the champion panel at 1280 x 720.
 	if Game.lanes.size() > 1:
 		# Square map: a square minimap.
@@ -176,6 +179,7 @@ func _set_help_expanded(on: bool) -> void:
 		"F5-F8 (or click the strip): team buffs from pool gold   8: relic",
 		"P: shop (at your fountain or while dead)   Tab (hold): scoreboard   C: attack range",
 		"Space: center camera   Y: camera lock   Wheel: zoom",
+		"Minimap: left-click / drag to look   right-click to move",
 		menu_keys + "   F10: audio",
 		"F2: hide controls",
 	])
@@ -333,6 +337,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and _shop.visible:
 		_shop.hide()
 		get_viewport().set_input_as_handled()
+
+
+## True while a button pressed on the minimap is still held (looking or
+## steering from it), even if the mouse has since left it.
+func minimap_busy() -> bool:
+	return _minimap != null and _minimap.is_busy()
 
 
 ## True while the mouse is over a HUD panel that takes clicks, so the player

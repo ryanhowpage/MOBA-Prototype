@@ -20,6 +20,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
+**Minimap test (optional):** `godot --headless --path . res://tests/minimap_smoke.tscn` clicks and drags on the minimap in a 1v1 and a 5v5 and checks the camera follows, snaps back when locked, and that right-click walks your champion there. Add `-- --port=N` with a server running (`res://net/server.tscn -- --port=N --quick-draft`) to check the same online.
+
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
 
 **Benchmarks (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bench_match.tscn -- --minutes=20` plays a 5v5 with ten bots as fast as the machine allows and prints frame time (average, p95, p99, max), memory, node and unit counts per game minute, load time and leftovers after the match is freed. Leave out `--headless` (and `--fixed-fps`) to include rendering and see draw calls. `tests/bench_server.tscn` runs the real dedicated server (same options as `net/server.tscn`, plus `--bench-seconds=N`) and prints simulation and networking time per tick, memory and bandwidth once a match starts; connect `client_smoke` clients with `--stay=SECONDS` to fill seats. Both print a `BENCH_JSON` line and take `--out=file.json`.
@@ -117,6 +119,8 @@ a match, the return to the lobby and the next draft.
 | Space (hold) | Center camera on your champion |
 | Y | Lock / unlock camera (unlocked: pan at screen edges) |
 | Mouse wheel | Zoom |
+| Left-click / drag on the minimap | Move the camera there (locked: it goes back to your champion when you let go; unlocked: it stays) |
+| Right-click on the minimap | Move your champion there (hold and drag to steer) |
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
