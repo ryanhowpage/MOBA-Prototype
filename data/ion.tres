@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Arc Pulse"
+kind = "skillshot"
+cooldown = 8.0
+mana_cost = 55.0
+damage = 70.0
+ap_ratio = 0.5
+cast_range = 9.0
+speed = 26.0
+width = 0.5
+stun_duration = 0.6
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Ion Storm"
+kind = "field"
+cooldown = 12.0
+mana_cost = 65.0
+damage = 25.0
+ap_ratio = 0.2
+cast_range = 8.0
+radius = 2.4
+delay = 0.3
+duration = 3.5
+slow_pct = 0.35
+slow_duration = 0.6
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Phase Hop"
+kind = "blink"
+cooldown = 14.0
+mana_cost = 50.0
+cast_range = 4.5
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Ion"
+champion_class = "Mage"
+color_tint = Color(0.7, 0.55, 1.0, 1)
+title = "Signal pirate"
+faction = "Drifter"
+lore = "Hijacks relay buoys to sell passage to whoever pays most. Ion's suit is wired to discharge, and the static never quite leaves the air around it."
+max_hp = 560.0
+hp_per_level = 90.0
+hp_regen = 1.4
+max_mana = 380.0
+mana_per_level = 25.0
+mana_regen = 4.0
+attack_damage = 52.0
+ad_per_level = 3.0
+attack_speed = 0.68
+attack_range = 5.0
+windup_fraction = 0.13
+projectile_speed = 24.0
+armor = 20.0
+armor_per_level = 4.0
+move_speed = 3.8
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e")]

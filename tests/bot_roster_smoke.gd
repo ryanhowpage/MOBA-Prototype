@@ -1,0 +1,73 @@
+extends Node
+## Headless bot soak test for the whole roster. Run from the project folder:
+##   godot --headless --path . res://tests/bot_roster_smoke.tscn
+## Plays 3v3 bot matches at 4x speed, rotating every champion in res://data/
+## through the bot slots, and checks that every bot casts at least one ability,
+## nobody ends up off the map or with broken health, and the match keeps going.
+## Watch the output for SCRIPT ERROR lines too.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+const GAME_SECONDS := 70.0
+const SPEED := 4.0
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	reparent(get_tree().root)
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _run() -> void:
+	var champions := ChampionSelect.find_champions()
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	var old_blue := setup.blue_team.duplicate()
+	var old_red := setup.red_team.duplicate()
+	# Five bots per match (two allies, three enemies); the player idles.
+	var i := 0
+	while i < champions.size():
+		var group: Array = []
+		for j in 5:
+			group.append(champions[(i + j) % champions.size()])
+		i += 5
+		setup.blue_team = [champions[(i + 7) % champions.size()], group[0], group[1]]
+		setup.red_team = [group[2], group[3], group[4]]
+		await _play(group)
+	setup.blue_team = old_blue
+	setup.red_team = old_red
+	Engine.time_scale = 1.0
+	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _play(group: Array) -> void:
+	var names := PackedStringArray()
+	for d in group:
+		names.append(d.display_name)
+	print("\n== Bots: %s" % ", ".join(names))
+	Game.picked_champion = load("res://data/match_setup.tres").blue_team[0]
+	Game.picked_team_size = 3
+	Engine.time_scale = 1.0
+	get_tree().change_scene_to_file("res://main.tscn")
+	for f in 5:
+		await get_tree().process_frame
+	Engine.time_scale = SPEED
+	await get_tree().create_timer(GAME_SECONDS / SPEED, true, false, true).timeout
+	Engine.time_scale = 1.0
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.is_champion) or u.is_player:
+			continue
+		var cast: int = u.seen_abilities.size()
+		_check(cast > 0, "%s (%s) cast %d of 3 abilities" % [u.data.display_name, "blue" if u.team == Game.TEAM_BLUE else "red", cast])
+		var p: Vector3 = u.global_position
+		_check(absf(p.x) <= Game.MAP_HALF_X + 0.01 and absf(p.z) <= Game.MAP_HALF_Z + 0.01 and is_finite(u.hp) and u.hp <= u.max_hp + 0.01, "%s stays on the map with sane health" % u.data.display_name)

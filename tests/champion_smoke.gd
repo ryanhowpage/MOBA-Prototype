@@ -159,7 +159,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind in ["area", "field", "repulse"] and a.cast_range <= 0.0:
+	if a.kind == "repulse" or (a.kind in ["area", "field"] and a.cast_range <= 0.0):
 		dist = 1.0
 	if a.kind == "hook":
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
