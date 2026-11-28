@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = "wellspring_orb"
+display_name = "Wellspring Orb"
+tier = "completed"
+cost = 1600
+recipe = ["sapphire_shard", "amplifying_shard"]
+identity = "Never run out of mana"
+unique = true
+max_mana = 450.0
+mana_regen = 2.0
+ability_power = 35.0

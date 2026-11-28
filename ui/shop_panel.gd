@@ -10,7 +10,7 @@ extends PanelContainer
 ## through the champion's orders (order_buy, order_sell, order_undo), and the
 ## Shop rules decide what is allowed (own fountain only, gold, free slots).
 
-const TILE_SIZE := Vector2(166, 44)
+const TILE_SIZE := Vector2(166, 30)
 const DETAILS_WIDTH := 236
 const TIER_TITLES := {"starter": "Starter", "component": "Components", "completed": "Completed"}
 const COL_OK := Color(0.55, 1.0, 0.55)
@@ -105,7 +105,7 @@ func _ready() -> void:
 		var grid := GridContainer.new()
 		grid.columns = 3
 		grid.add_theme_constant_override("h_separation", 6)
-		grid.add_theme_constant_override("v_separation", 6)
+		grid.add_theme_constant_override("v_separation", 4)
 		catalog.add_child(grid)
 		for it in items:
 			grid.add_child(_make_tile(it))
@@ -130,7 +130,7 @@ func _ready() -> void:
 	var spacer2 := Control.new()
 	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer2)
-	var hint := _text("Left-click: details   Right-click: buy   Esc: close", 14)
+	var hint := _text("Green: owned   Left-click: details   Right-click: buy", 14)
 	hint.add_theme_color_override("font_color", COL_DIM)
 	footer.add_child(hint)
 
@@ -202,18 +202,24 @@ func _make_tile(it: ItemData) -> Button:
 		tip += "\n" + it.identity
 	b.tooltip_text = tip
 
-	var box := VBoxContainer.new()
+	# One line per tile: name on the left, price on the right.
+	var box := HBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 0)
+	box.add_theme_constant_override("separation", 4)
 	b.add_child(box)
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 6
+	box.offset_right = -6
 	var name_label := _text(it.display_name, 14)
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.size_flags_vertical = Control.SIZE_FILL
 	name_label.clip_text = true
 	box.add_child(name_label)
 	var price_label := _text("", 14)
-	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	price_label.size_flags_vertical = Control.SIZE_FILL
 	box.add_child(price_label)
 
 	b.pressed.connect(_select.bind(it, -1))
@@ -377,10 +383,13 @@ func _refresh() -> void:
 		var it: ItemData = t["item"]
 		var price_label: Label = t["price"]
 		var price := Shop.buy_price(champ, it)
+		var name_label: Label = t["name"]
 		if it.unique and champ.inventory.has_item(it.id):
-			price_label.text = "Owned"
-			price_label.add_theme_color_override("font_color", COL_DIM)
+			# Owned: green name, no price (the details say "Already owned").
+			price_label.text = ""
+			name_label.add_theme_color_override("font_color", COL_OK)
 		else:
+			name_label.remove_theme_color_override("font_color")
 			price_label.text = "Free" if price <= 0 else str(price)
 			price_label.add_theme_color_override("font_color", COL_GOLD if champ.gold >= price else COL_BAD)
 		(t["button"] as Button).set_pressed_no_signal(it == selected)

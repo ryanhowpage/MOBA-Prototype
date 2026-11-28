@@ -28,6 +28,9 @@ var _quest_hit_cooldown := 0.0
 var _last_stand_cooldown := 0.0
 ## The ward item the charges belong to; a new ward item starts fresh.
 var _charged_ward: ItemData = null
+## Seconds since the champion last dealt or took damage (for "roaming").
+var _out_of_combat := 0.0
+var _roaming_active := false
 ## Snapshots taken before each buy or sell at the fountain, newest last.
 var _undo: Array = []
 
@@ -118,6 +121,10 @@ func stat_totals() -> Dictionary:
 	for it in items():
 		for f in ItemData.STAT_FIELDS:
 			out[f] += it.stat(f)
+	if _roaming_active:
+		var roam := find_effect("roaming")
+		if roam != null:
+			out["move_speed"] += roam.param("bonus_move_speed", 0.8)
 	return out
 
 
@@ -189,6 +196,8 @@ func tick(delta: float) -> void:
 	_quest_hit_cooldown = maxf(0.0, _quest_hit_cooldown - delta)
 	_last_stand_cooldown = maxf(0.0, _last_stand_cooldown - delta)
 	_tick_ward_charges(delta)
+	_out_of_combat += delta
+	_update_roaming()
 	# Undo only lasts for the current fountain visit.
 	if not _undo.is_empty() and not champ.at_fountain():
 		_undo.clear()
@@ -217,6 +226,8 @@ func _tick_ward_charges(delta: float) -> void:
 
 ## The champion dealt `amount` damage to `target` (attacks and abilities).
 func on_damage_dealt(target, amount: float) -> void:
+	if amount > 0.0:
+		_enter_combat()
 	if amount <= 0.0 or not target.is_champion or target.team == champ.team:
 		return
 	for it in items():
@@ -231,6 +242,7 @@ func on_damage_dealt(target, amount: float) -> void:
 
 ## The champion took damage; its health has already dropped.
 func on_damaged() -> void:
+	_enter_combat()
 	if not champ.alive or champ.hp <= 0.0 or _last_stand_cooldown > 0.0:
 		return
 	var it := find_effect("last_stand")
@@ -255,6 +267,21 @@ func on_unit_died(u, killer) -> void:
 	if Game.flat_dist(champ.global_position, u.global_position) > it.param("radius", 12.0):
 		return
 	_earn_quest_gold(it, it.param("gold_per_minion", 4.0))
+
+
+func _enter_combat() -> void:
+	_out_of_combat = 0.0
+	_update_roaming()
+
+
+## Turns the roaming speed bonus on or off; stats rebuild only when it changes.
+func _update_roaming() -> void:
+	var roam := find_effect("roaming")
+	var active: bool = roam != null and champ.alive \
+			and _out_of_combat >= roam.param("out_of_combat_delay", 5.0)
+	if active != _roaming_active:
+		_roaming_active = active
+		champ.recalculate_stats()
 
 
 func _earn_quest_gold(it: ItemData, amount: float) -> void:

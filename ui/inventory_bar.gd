@@ -12,6 +12,7 @@ const SLOT_SIZE := Vector2(96, 60)
 const WARD_GAP := 14
 const COL_EMPTY := Color(1, 1, 1, 0.35)
 const COL_QUEST := Color(1.0, 0.85, 0.35)
+const COL_WARD := Color(0.55, 1.0, 0.6)
 
 var champ = null
 
@@ -107,16 +108,38 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 		tip += "\n" + stats
 	if it.identity != "":
 		tip += "\n" + it.identity
-	if it.effect == "utility_quest":
+	if slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
+		_show_ward_charges(s, inv, it)
+		tip += "\nCharges %d / %d  (4 places a ward at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0))]
+		if inv.ward_charges < int(it.param("charges", 2.0)):
+			tip += "\nNext charge in %d s" % int(ceilf(inv.ward_recharge_left))
+	elif it.effect == "utility_quest":
 		var goal := it.param("gold_to_upgrade", 500.0)
 		tip += "\nQuest: %d / %d gold" % [int(inv.quest_gold), int(goal)]
 		bg.visible = true
+		(s["quest_fill"] as ColorRect).color = COL_QUEST
 		(s["quest_fill"] as ColorRect).anchor_right = clampf(inv.quest_gold / maxf(goal, 1.0), 0.0, 1.0)
 	else:
 		bg.visible = false
 	if it.purchasable:
 		tip += "\nSells for %d (right-click with the shop open)" % Shop.sell_price(it)
 	b.tooltip_text = tip
+
+
+## Ward slot: "Scout Ward  2/2" and a strip that fills as the next charge
+## comes back (hidden when full). Reuses the quest strip.
+func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
+	var max_charges := int(it.param("charges", 2.0))
+	var l: Label = s["label"]
+	l.text = "%s\n%d / %d" % [it.display_name, inv.ward_charges, max_charges]
+	if inv.ward_charges <= 0:
+		l.add_theme_color_override("font_color", COL_EMPTY)
+	var bg: ColorRect = s["quest_bg"]
+	var fill: ColorRect = s["quest_fill"]
+	bg.visible = inv.ward_charges < max_charges
+	fill.color = COL_WARD
+	var recharge := maxf(it.param("recharge_time", 90.0), 0.01)
+	fill.anchor_right = clampf(1.0 - inv.ward_recharge_left / recharge, 0.0, 1.0)
 
 
 func _on_slot_input(event: InputEvent, slot: int) -> void:

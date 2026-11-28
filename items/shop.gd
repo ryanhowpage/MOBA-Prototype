@@ -128,6 +128,13 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 		return "Already owned"
 	var used := []
 	var price := item.cost - _plan(inv, item, used)
+	if item.unique_group != "":
+		for i in Inventory.ITEM_SLOTS:
+			var held: ItemData = inv.slots[i]
+			if held != null and held.unique_group == item.unique_group and not used.has(i):
+				return "You already have %s" % held.display_name
+		if inv.ward != null and inv.ward.unique_group == item.unique_group:
+			return "You already have %s" % inv.ward.display_name
 	if item.ward_slot:
 		if inv.ward != null:
 			return "Ward slot is full"
