@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="TriangleLayout" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/triangle_layout.gd" id="1_layout"]
+[ext_resource type="Resource" path="res://data/map/minor_camp.tres" id="2_minor"]
+[ext_resource type="Resource" path="res://data/map/major_camp.tres" id="3_major"]
+
+[resource]
+script = ExtResource("1_layout")
+display_name = "Triangle"
+map_half = 66.0
+floor_size = 220.0
+fountain = Vector2(-53.7, 31)
+core = Vector2(-46.8, 27)
+core_towers = PackedVector2Array(-40.8, 27, -43.8, 21.8)
+lane_names = PackedStringArray("Blue-Red", "Red-Green", "Green-Blue")
+lane_paths = Array[PackedVector2Array]([PackedVector2Array(-40, 33, -20, 35, 20, 35, 40, 33)])
+lane_width = 9.0
+lane_tower_distances = Array[PackedFloat32Array]([PackedFloat32Array(30, 17), PackedFloat32Array(30, 17), PackedFloat32Array(30, 17)])
+gate_distance = 5.0
+minion_spawn_distance = 1.5
+gate_hp = 3000.0
+gate_armor = 30.0
+tower_early_damage_taken = 0.5
+tower_early_seconds = 360.0
+super_minion_hp_mult = 1.6
+super_minion_damage_mult = 1.5
+river_width = 10.0
+salvage_pit = Vector2(0, 18)
+relay_pit = Vector2(0, 0)
+pit_radius = 6.0
+minor_camps = PackedVector2Array(-30, 20, -28, 4, -14, 22)
+major_camps = PackedVector2Array(-18, 10)
+minor_camp = ExtResource("2_minor")
+major_camp = ExtResource("3_major")
+major_camp_cells = PackedStringArray("power")
+rocks = PackedVector3Array()
+bot_lanes = PackedInt32Array(0, 1, 2)
+drone_pocket = Vector2(0, 18)
+corner_reach = 86.0
+corner_cut = 66.0

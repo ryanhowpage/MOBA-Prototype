@@ -9,7 +9,7 @@
 > "3v3v3 mode handoff" doc. Progress:
 >
 > 1. Three teams in the core: done (`tests/three_teams_core_smoke.tscn`)
-> 2. Triangle map
+> 2. Triangle map: done (`map/triangle_map.gd`, `data/map/triangle.tres`, `tests/triangle_map_smoke.tscn`)
 > 3. Spawning and waves
 > 4. Objectives
 > 5. Bots
