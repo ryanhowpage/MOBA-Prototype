@@ -1,0 +1,187 @@
+class_name BotAI
+extends Node
+## A simple laning opponent: it farms with last hits, stands behind its own
+## minion wave, avoids your tower, trades when it is healthier than you,
+## uses its abilities on you, and recalls when low.
+
+## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
+@export var miss_last_hit_chance := 0.15
+
+var champ = null
+var enemy = null
+var _decide := 0.0
+var _ability_delay := 2.0
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+
+
+func _physics_process(delta: float) -> void:
+	if champ == null or not is_instance_valid(champ) or not champ.alive or Game.game_over:
+		return
+	_decide -= delta
+	_ability_delay -= delta
+	if _decide > 0.0:
+		return
+	_decide = 0.2
+	_think()
+
+
+func _think() -> void:
+	if champ.is_recalling() or champ.dashing:
+		return
+	var hp_ratio: float = champ.hp / champ.max_hp
+
+	# Low health: back off, then recall when no one is close.
+	if hp_ratio < 0.3:
+		if _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0:
+			_retreat()
+		elif not champ.at_fountain():
+			champ.start_recall()
+		return
+
+	# Heal up fully before walking back to lane.
+	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
+		champ.stop()
+		return
+
+	if _ability_delay <= 0.0 and _enemy_valid() and not _in_enemy_tower_range(enemy.global_position, 1.0):
+		if _try_abilities(hp_ratio):
+			_ability_delay = _rng.randf_range(0.8, 2.0)
+			return
+
+	var lh = _last_hit_target()
+	if lh != null:
+		champ.order_attack(lh)
+		return
+
+	if _enemy_valid() and champ.in_attack_range(enemy) and not _in_enemy_tower_range(enemy.global_position, 1.0):
+		var enemy_ratio: float = enemy.hp / enemy.max_hp
+		if hp_ratio >= enemy_ratio - 0.05:
+			champ.order_attack(enemy)
+			return
+
+	# Keep attacking whatever it is already hitting if that is a minion
+	# that will die soon, otherwise hold position behind the wave.
+	if champ.is_winding_up():
+		return
+	var hold := _hold_position()
+	if Game.flat_dist(champ.global_position, hold) > 0.6:
+		champ.order_move(hold)
+	elif champ.attack_target == null:
+		var push = _push_target()
+		if push != null:
+			champ.order_attack(push)
+
+
+func _enemy_valid() -> bool:
+	return enemy != null and is_instance_valid(enemy) and enemy.alive
+
+
+func _lane_dir() -> float:
+	return 1.0 if champ.team == Game.TEAM_BLUE else -1.0
+
+
+## Stand a little behind the most advanced allied minion, and never inside
+## the enemy tower's reach.
+func _hold_position() -> Vector3:
+	var dir := _lane_dir()
+	var front = null
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team:
+			if front == null or u.global_position.x * dir > front.global_position.x * dir:
+				front = u
+	var x: float
+	if front != null:
+		x = front.global_position.x - dir * 2.5
+	else:
+		x = -dir * (LaneMap.OUTER_X + 2.0)
+	var p := Vector3(x, 0.0, 1.5)
+	for t in Game.enemies_of(champ.team):
+		if t is Tower:
+			var safe: float = t.attack_range + t.radius + champ.radius + 1.0
+			if absf(p.x - t.global_position.x) < safe:
+				p.x = t.global_position.x - dir * safe
+	return p
+
+
+func _in_enemy_tower_range(p: Vector3, margin: float) -> bool:
+	for t in Game.enemies_of(champ.team):
+		if t is Tower and Game.flat_dist(p, t.global_position) <= t.attack_range + t.radius + margin:
+			return true
+	return false
+
+
+func _last_hit_target():
+	var best = null
+	var best_hp := INF
+	for e in Game.enemies_of(champ.team):
+		if not (e is Minion):
+			continue
+		if Game.flat_dist(champ.global_position, e.global_position) > champ.attack_range + champ.radius + e.radius + 1.5:
+			continue
+		if _in_enemy_tower_range(e.global_position, 0.5):
+			continue
+		var dmg: float = champ.damage_after_armor(champ.attack_damage, e)
+		if e.hp <= dmg and e.hp < best_hp:
+			best = e
+			best_hp = e.hp
+	if best != null and best != champ.attack_target and _rng.randf() < miss_last_hit_chance:
+		return null
+	return best
+
+
+## With nothing better to do, slowly push: hit the lowest-health minion in range.
+func _push_target():
+	var best = null
+	var best_hp := INF
+	for e in Game.enemies_of(champ.team):
+		if e is Minion and champ.in_attack_range(e) and not _in_enemy_tower_range(e.global_position, 0.5):
+			if e.hp < best_hp:
+				best = e
+				best_hp = e.hp
+	return best
+
+
+func _try_abilities(hp_ratio: float) -> bool:
+	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+	for k in champ.ability_order:
+		if not champ.can_cast(k):
+			continue
+		var a: AbilityData = champ.abilities[k]
+		match a.kind:
+			"skillshot":
+				if dist <= a.cast_range:
+					var lead := dist / maxf(a.speed, 0.1)
+					return champ.cast(k, _predict(lead))
+			"area":
+				if dist <= a.cast_range + a.radius * 0.5:
+					return champ.cast(k, _predict(a.delay * 0.8))
+			"shield":
+				if hp_ratio < 0.65 and dist < 8.0:
+					return champ.cast(k, champ.global_position)
+			"empower":
+				if champ.in_attack_range(enemy):
+					return champ.cast(k, enemy.global_position)
+			"dash":
+				pass
+	return false
+
+
+func _predict(seconds: float) -> Vector3:
+	var p: Vector3 = enemy.global_position + enemy.velocity * seconds
+	return Game.clamp_to_map(p)
+
+
+func _retreat() -> void:
+	var home: Vector3 = champ.spawn_point
+	for k in champ.ability_order:
+		var a: AbilityData = champ.abilities[k]
+		if a.kind == "dash" and champ.can_cast(k):
+			champ.cast(k, home)
+			return
+		if a.kind == "shield" and champ.can_cast(k):
+			champ.cast(k, champ.global_position)
+	champ.order_move(home)

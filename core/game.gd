@@ -1,0 +1,137 @@
+extends Node
+## Global registry and match rules. Autoloaded as "Game".
+## Every unit registers here so others can find enemies, and rewards
+## (gold, XP) are handed out from one place when something dies.
+
+signal unit_died(unit, killer)
+signal match_ended(winner_team)
+
+const TEAM_BLUE := 0
+const TEAM_RED := 1
+
+## Map bounds (the lane runs along X).
+const MAP_HALF_X := 48.0
+const MAP_HALF_Z := 11.0
+
+## Radius around a dying minion in which enemy champions earn XP.
+const XP_SHARE_RADIUS := 12.0
+
+var units: Array = []
+var player = null
+var camera: Camera3D = null
+var world: Node3D = null
+var match_time := 0.0
+## Highlights minions your next auto-attack would kill. Off by default (H toggles).
+var last_hit_helper := false
+var game_over := false
+
+
+func _ready() -> void:
+	_setup_input()
+	unit_died.connect(_on_unit_died)
+
+
+func _process(delta: float) -> void:
+	if not game_over:
+		match_time += delta
+
+
+func reset() -> void:
+	units.clear()
+	player = null
+	camera = null
+	world = null
+	match_time = 0.0
+	game_over = false
+
+
+func register(u) -> void:
+	if not units.has(u):
+		units.append(u)
+
+
+func unregister(u) -> void:
+	units.erase(u)
+
+
+## Living, targetable units that are not on `team`.
+func enemies_of(team: int) -> Array:
+	var out := []
+	for u in units:
+		if is_instance_valid(u) and u.alive and u.targetable and u.team != team:
+			out.append(u)
+	return out
+
+
+func flat_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func clamp_to_map(p: Vector3) -> Vector3:
+	return Vector3(clampf(p.x, -MAP_HALF_X, MAP_HALF_X), 0.0, clampf(p.z, -MAP_HALF_Z, MAP_HALF_Z))
+
+
+func end_match(winner_team: int) -> void:
+	if game_over:
+		return
+	game_over = true
+	match_ended.emit(winner_team)
+
+
+func _on_unit_died(u, killer) -> void:
+	var killer_champ = null
+	if killer != null and is_instance_valid(killer) and killer.is_champion:
+		killer_champ = killer
+
+	if u.is_champion:
+		if killer_champ != null:
+			killer_champ.gold += 300
+			killer_champ.gain_xp(150.0 + 25.0 * u.level)
+		return
+
+	if u.is_structure:
+		for c in units:
+			if is_instance_valid(c) and c.is_champion and c.team != u.team:
+				c.gold += u.gold_value
+		return
+
+	# Minion: gold only for the last hit.
+	if killer_champ != null and killer_champ.team != u.team:
+		killer_champ.gold += u.gold_value
+		killer_champ.cs += 1
+
+	# XP is split between enemy champions nearby. Sharing a lane costs XP,
+	# with a small bonus so it is a trade-off rather than a pure loss.
+	var near := []
+	for c in units:
+		if is_instance_valid(c) and c.is_champion and c.alive and c.team != u.team:
+			if flat_dist(c.global_position, u.global_position) <= XP_SHARE_RADIUS:
+				near.append(c)
+	if near.size() > 0:
+		var bonus := 1.0 if near.size() == 1 else 1.15
+		var share: float = float(u.xp_value) / near.size() * bonus
+		for c in near:
+			c.gain_xp(share)
+
+
+func _setup_input() -> void:
+	_add_key("ability_q", KEY_Q)
+	_add_key("ability_w", KEY_W)
+	_add_key("ability_e", KEY_E)
+	_add_key("attack_move", KEY_A)
+	_add_key("stop", KEY_S)
+	_add_key("recall", KEY_B)
+	_add_key("center_camera", KEY_SPACE)
+	_add_key("toggle_camera_lock", KEY_Y)
+	_add_key("toggle_range", KEY_C)
+	_add_key("restart", KEY_R)
+	_add_key("toggle_last_hit_helper", KEY_H)
+
+
+func _add_key(action: String, key: Key) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action)
+	var ev := InputEventKey.new()
+	ev.physical_keycode = key
+	InputMap.action_add_event(action, ev)

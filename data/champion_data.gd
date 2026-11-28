@@ -1,0 +1,33 @@
+class_name ChampionData
+extends Resource
+## Stats for one champion. Edit the .tres files in this folder (in the Godot
+## inspector or a text editor) to rebalance without touching code.
+
+@export var display_name := "Champion"
+@export var champion_class := "Marksman"
+@export var color_tint := Color(1, 1, 1)
+
+@export_group("Health and mana")
+@export var max_hp := 600.0
+@export var hp_per_level := 95.0
+@export var hp_regen := 1.5
+@export var max_mana := 300.0
+@export var mana_per_level := 20.0
+@export var mana_regen := 3.0
+
+@export_group("Attack")
+@export var attack_damage := 58.0
+@export var ad_per_level := 3.0
+@export var attack_speed := 0.68
+@export var attack_range := 5.5
+@export var windup_fraction := 0.18
+@export var projectile_speed := 22.0
+
+@export_group("Defense and movement")
+@export var armor := 25.0
+@export var armor_per_level := 4.0
+@export var move_speed := 3.4
+
+@export_group("Abilities")
+## AbilityData resources, in Q, W, E order.
+@export var abilities: Array = []

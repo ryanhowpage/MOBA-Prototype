@@ -1,0 +1,57 @@
+class_name Skillshot
+extends Node3D
+## A straight projectile that hits the first enemy minion or champion in its
+## path. Structures are ignored.
+
+var caster = null
+var team := 0
+var dir := Vector3.FORWARD
+var damage := 0.0
+var speed := 20.0
+var max_range := 8.0
+var width := 0.6
+var _travelled := 0.0
+
+
+func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float) -> void:
+	caster = c
+	team = c.team
+	dir = d
+	damage = dmg
+	speed = spd
+	max_range = rng
+	width = w
+
+
+func _ready() -> void:
+	var mi := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = width * 0.4
+	cap.height = width * 2.2
+	mi.mesh = cap
+	mi.rotation_degrees.x = 90.0
+	var col := Color(0.6, 0.85, 1.0) if team == Game.TEAM_BLUE else Color(1.0, 0.6, 0.35)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = 2.0
+	mi.material_override = m
+	add_child(mi)
+	rotation.y = atan2(dir.x, dir.z)
+
+
+func _process(delta: float) -> void:
+	var step := speed * delta
+	global_position += dir * step
+	_travelled += step
+	for e in Game.enemies_of(team):
+		if e.is_structure:
+			continue
+		if Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius:
+			var src = caster if (caster != null and is_instance_valid(caster)) else null
+			e.take_damage(damage, src)
+			queue_free()
+			return
+	if _travelled >= max_range:
+		queue_free()

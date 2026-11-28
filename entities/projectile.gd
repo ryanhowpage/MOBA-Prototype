@@ -1,0 +1,49 @@
+class_name Projectile
+extends Node3D
+## Homing auto-attack projectile. Damage is dealt when it reaches the target,
+## so travel time matters for last-hitting.
+
+var source = null
+var target = null
+var damage := 0.0
+var speed := 20.0
+var color := Color.WHITE
+
+
+func setup(s, t, dmg: float, spd: float, c: Color) -> void:
+	source = s
+	target = t
+	damage = dmg
+	speed = spd
+	color = c
+
+
+func _ready() -> void:
+	var mi := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.15
+	sphere.height = 0.3
+	mi.mesh = sphere
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color.lightened(0.3)
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = 1.5
+	mi.material_override = m
+	add_child(mi)
+
+
+func _process(delta: float) -> void:
+	if target == null or not is_instance_valid(target) or not target.alive:
+		queue_free()
+		return
+	var aim: Vector3 = target.global_position + Vector3(0, 1.0, 0)
+	var to := aim - global_position
+	var d := to.length()
+	var step := speed * delta
+	if d <= step + 0.1:
+		var src = source if (source != null and is_instance_valid(source)) else null
+		target.take_damage(damage, src)
+		queue_free()
+	else:
+		global_position += to / d * step
