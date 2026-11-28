@@ -41,6 +41,11 @@ var vision = null
 var picked_champion: ChampionData = null
 ## Champions per team chosen on the select screen (0 = data/match_setup.tres).
 var picked_team_size := 0
+## Bot picks from the select screen, per team ([blue, red]), indexed by team
+## slot. Champions: a ChampionData or null (the roster's usual champion).
+## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
+var picked_bot_champions: Array = [[], []]
+var picked_bot_lanes: Array = [[], []]
 ## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty
 ## means the default for the champion's class.
 var picked_relics: Array = []
@@ -335,6 +340,8 @@ func _setup_input() -> void:
 	_add_key("toggle_last_hit_helper", KEY_H)
 	_add_key("toggle_shop", KEY_P)
 	_add_key("place_ward", KEY_4)
+	_add_key("item_active_1", KEY_Z)
+	_add_key("item_active_2", KEY_X)
 	_add_key("scoreboard", KEY_TAB)
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)

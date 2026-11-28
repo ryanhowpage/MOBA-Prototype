@@ -74,9 +74,11 @@ extends Resource
 @export var terrain_seed := 7
 
 @export_group("Bots")
-## Lane index for each team slot (slot 0 on blue is you). Positionless: this
-## is only where bots head first, never a role.
-@export var bot_lanes := PackedInt32Array([0, 1, 2, 2, 0])
+## Lane index for each team slot (slot 0 on blue is you), used for bots left
+## on "Auto" on the select screen. A value past the last lane (3 on this
+## map) sends that bot to the jungle (core/jungle_ai.gd). Positionless: this
+## is only where bots play, never a role.
+@export var bot_lanes := PackedInt32Array([0, 1, 2, 0, 3])
 
 
 ## Blue-side (x, z) to a world point for `team` (red is turned half a turn).

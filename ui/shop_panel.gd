@@ -18,6 +18,8 @@ const COL_OK := Color(0.55, 1.0, 0.55)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_BAD := Color(1.0, 0.45, 0.4)
 const COL_DIM := Color(0.7, 0.7, 0.7)
+const COL_FLEX := Color(1.0, 0.7, 0.42)
+const REC_ICON := 40
 
 var champ = null
 var selected: ItemData = null
@@ -47,6 +49,16 @@ var _d_reason: Label
 var _buy: Button
 var _sell: Button
 var _undo: Button
+
+## Recommended build for the current champion (Shop.champion_paths).
+var _rec_paths: Array = []
+var _rec_index := 0
+var _rec_tag: Label
+var _rec_row: HBoxContainer
+var _rec_relic: Label
+var _rec_path_buttons: Array = []
+## [{item, button}] for the picks of the shown path.
+var _rec_picks: Array = []
 
 
 func _ready() -> void:
@@ -94,6 +106,7 @@ func _ready() -> void:
 	var catalog := VBoxContainer.new()
 	catalog.add_theme_constant_override("separation", 4)
 	cat_scroll.add_child(catalog)
+	_build_recommended(catalog)
 	for tier in ItemData.TIERS:
 		var items := Shop.items_by_tier(tier)
 		if items.is_empty():
@@ -123,7 +136,7 @@ func _ready() -> void:
 	var footer := HBoxContainer.new()
 	root.add_child(footer)
 	_suggest = _button("")
-	_suggest.tooltip_text = "Next item on the suggested build for your champion's class. Only a suggestion: buy anything."
+	_suggest.tooltip_text = "Next item on the recommended build for your champion. Only a suggestion: buy anything."
 	_suggest.pressed.connect(_on_suggest_pressed)
 	footer.add_child(_suggest)
 	var spacer2 := Control.new()
@@ -412,7 +425,12 @@ func _refresh() -> void:
 			price_label.add_theme_color_override("font_color", COL_GOLD if Shop.spendable_gold(champ) >= price else COL_BAD)
 		(t["button"] as Button).set_pressed_no_signal(it == selected)
 
-	var next := Shop.next_build_target(champ)
+	for pick in _rec_picks:
+		var owned: bool = champ.inventory.has_item(pick["item"].id)
+		(pick["button"] as Button).modulate = Color(0.55, 1.0, 0.55) if owned else Color.WHITE
+		(pick["button"] as Button).set_pressed_no_signal(pick["item"] == selected)
+
+	var next := _suggested_next()
 	_suggest.disabled = next == null
 	_suggest.text = ("Suggested next: %s" % next.display_name) if next != null else "Suggested build complete"
 
@@ -468,7 +486,7 @@ func _on_undo_pressed() -> void:
 
 
 func _on_suggest_pressed() -> void:
-	var next := Shop.next_build_target(champ)
+	var next := _suggested_next()
 	if next != null:
 		_select(next, -1)
 
@@ -484,3 +502,106 @@ func _on_inventory_changed(_c) -> void:
 func _on_visibility_changed() -> void:
 	if visible:
 		_show_details()
+
+
+# --------------------------------------------------- recommended build
+
+## "Recommended for <champion>": the shown path's picks in buy order (starter,
+## boots, core, flex) as icon buttons, one button per path to switch, and the
+## path's relic. Left-click a pick for details, right-click to buy.
+func _build_recommended(parent: VBoxContainer) -> void:
+	_rec_paths = Shop.champion_paths(champ)
+	if _rec_paths.is_empty():
+		return
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	parent.add_child(head)
+	var title := _text("Recommended for %s" % champ.data.display_name, 14)
+	title.add_theme_color_override("font_color", COL_DIM)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	for i in _rec_paths.size():
+		var pb := _button(str(i + 1))
+		pb.toggle_mode = true
+		pb.custom_minimum_size = Vector2(28, 0)
+		pb.tooltip_text = "%s\n%s" % [_rec_paths[i].get("name", ""), _rec_paths[i].get("tag", "")]
+		pb.pressed.connect(_show_path.bind(i))
+		head.add_child(pb)
+		_rec_path_buttons.append(pb)
+	_rec_tag = _wrapped(13)
+	_rec_tag.add_theme_color_override("font_color", COL_DIM)
+	parent.add_child(_rec_tag)
+	_rec_row = HBoxContainer.new()
+	_rec_row.add_theme_constant_override("separation", 6)
+	parent.add_child(_rec_row)
+	_rec_relic = _wrapped(13)
+	_rec_relic.add_theme_color_override("font_color", COL_DIM)
+	parent.add_child(_rec_relic)
+	_show_path(0)
+
+
+func _show_path(index: int) -> void:
+	_rec_index = clampi(index, 0, _rec_paths.size() - 1)
+	for i in _rec_path_buttons.size():
+		(_rec_path_buttons[i] as Button).set_pressed_no_signal(i == _rec_index)
+	for c in _rec_row.get_children():
+		c.queue_free()
+	_rec_picks.clear()
+	var path: Dictionary = _rec_paths[_rec_index]
+	_rec_tag.text = "%s: %s" % [path.get("name", "Path %d" % (_rec_index + 1)), path.get("tag", "")]
+	if path.has("start"):
+		_add_pick("Start", path["start"], COL_DIM)
+	if path.has("boots"):
+		_add_pick("Boots", path["boots"], COL_DIM)
+	var core: Array = path.get("core", [])
+	for i in core.size():
+		_add_pick("Core %d" % (i + 1), core[i], COL_DIM)
+	for pick in path.get("flex", []):
+		_add_pick("Flex", pick, COL_FLEX)
+	_rec_relic.text = ""
+	if path.has("relic"):
+		var relic_path := "res://data/relics/%s.tres" % path["relic"][0]
+		var relic = load(relic_path) if ResourceLoader.exists(relic_path) else null
+		var relic_name: String = relic.display_name if relic != null else str(path["relic"][0])
+		_rec_relic.text = "Relic: %s. %s" % [relic_name, path["relic"][1]]
+	if _suggest != null and champ != null and champ.inventory != null:
+		_refresh()
+
+
+## One pick: a small caption over the item's icon. `pick` is [item id, reason].
+func _add_pick(caption: String, pick: Array, col: Color) -> void:
+	var it := Shop.get_item(str(pick[0]))
+	if it == null:
+		return
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	_rec_row.add_child(box)
+	var cap := _text(caption, 12)
+	cap.add_theme_color_override("font_color", col)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(cap)
+	var b := _button("" if it.icon != null else it.display_name.left(3))
+	b.toggle_mode = true
+	b.custom_minimum_size = Vector2(REC_ICON + 6, REC_ICON + 6)
+	if it.icon != null:
+		b.icon = it.icon
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var tip := "%s: %s" % [caption, it.display_name]
+	if pick.size() > 1 and str(pick[1]) != "":
+		tip += "\n" + str(pick[1])
+	if it.stat_text() != "":
+		tip += "\n" + it.stat_text()
+	b.tooltip_text = tip
+	b.pressed.connect(_select.bind(it, -1))
+	b.gui_input.connect(_on_tile_input.bind(it))
+	box.add_child(b)
+	_rec_picks.append({"item": it, "button": b})
+
+
+## Next item to buy on the shown recommended path, or on the class build when
+## the champion has no recommended paths.
+func _suggested_next() -> ItemData:
+	if not _rec_paths.is_empty():
+		return Shop.next_in_build(champ, ChampionBuilds.path_items(_rec_paths[_rec_index]))
+	return Shop.next_build_target(champ)

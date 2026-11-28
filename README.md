@@ -16,11 +16,13 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)) and **Quit**. Esc in a match asks, then goes back to the menu.
 
-**Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
+**Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The **Bots** rows under the team size let you pick each bot's champion ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a champion already on that team swaps the two. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
+
+**Hover card check (optional):** `godot --path . res://tests/hover_preview_screenshot.tscn -- /tmp/shots` hovers champions in single player select and in a hosted draft, scrolls through their abilities, checks the hover card (3D model, passive, Q/W/E/R) and saves screenshots to the folder given. It needs a window, so it doesn't run with `--headless`.
 
 **Model showcase (optional):** `godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=dart,gravel,lumen` renders champion models (leave out `names=` for all of them) on both teams and in every animation state, writes `lineup.png` and `poses.png` to `out`, and quits. It needs a window, so it doesn't run with `--headless`.
 
@@ -96,6 +98,7 @@ a match, the return to the lobby and the next draft.
 | Ctrl + 1 / Ctrl + 2 | Take the left or right talent when one is open |
 | B | Recall (8 s, cancelled by moving, casting, taking damage or being stunned) |
 | 4 | Place a ward at the cursor (uses a charge of your ward-slot item) |
+| Z / X | Use your first / second item active at the cursor |
 | C | Show your attack range |
 | H | Last-hit helper on/off (off by default) |
 | Space (hold) | Centre camera on your champion |
@@ -111,7 +114,7 @@ a match, the return to the lobby and the next draft.
 | F10 | Audio settings (volume per bus, mute) |
 | F2 | Show or hide the controls reminder (top right) |
 
-**Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. "Suggested next" points at the next item on your class's suggested build; it's only a suggestion.
+**Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. At the top, "Recommended for <champion>" shows that champion's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
 
 **Item bar** (bottom centre): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
 
@@ -124,7 +127,7 @@ Enemy ability cooldowns appear under their health bar once you've seen the abili
 
 Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on the single lane.
 
-**Map.** A mirrored square: blue bottom-left, red top-right. Three lanes (top, middle, bottom), each with two towers and a gate per team, then two core towers and the core. A gate opens once the inner tower in front of it falls; destroying it makes the other team's minions on that lane spawn as super minions, and opens the core towers (any one gate is enough). Towers take half damage for the first 6 minutes. A river runs corner to corner, with the **Salvage drone** pit on one side and the **Relay gate** pit on the other. Four jungle quadrants each hold three minor camps and one major camp; anyone can clear them, monsters fight back and walk home if you pull them too far. Bots spread across the lanes (they don't clear camps or take objectives yet).
+**Map.** A mirrored square: blue bottom-left, red top-right. Three lanes (top, middle, bottom), each with two towers and a gate per team, then two core towers and the core. A gate opens once the inner tower in front of it falls; destroying it makes the other team's minions on that lane spawn as super minions, and opens the core towers (any one gate is enough). Towers take half damage for the first 6 minutes. A river runs corner to corner, with the **Salvage drone** pit on one side and the **Relay gate** pit on the other. Four jungle quadrants each hold three minor camps and one major camp; anyone can clear them, monsters fight back and walk home if you pull them too far. Bots spread across the lanes, and a bot set to Jungle plays the jungle instead (see below).
 
 **Team gold pool** (top bar, under the clock): 3% of every gold gain goes to your team's pool. It pays for ruin recaptures, team buffs, and for items once your team has unlocked that with Salvage drones.
 
@@ -142,7 +145,9 @@ Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on t
 
 **Tuning:** `data/map/three_lane.tres` (layout, structures, super minions, which major camp drops which cell), `data/map/minor_camp.tres` and `major_camp.tres` (monsters), `data/team_rules.tres` (pool, ruins, drones, relay cells, teleport, team buff cost and cooldown, Relay gate costs, timers, arena and creature), `data/team_buffs/*.tres` (one file per buff), `data/relics/*.tres` (one file per relic, numbers per tier), `data/synergies/*.tres` (one file per bond).
 
-**Tests:** `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (Relay gate, arena, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds), `tests/minion_lane_smoke.tscn` (minions stay in their lanes).
+**Jungle bots.** A bot on Jungle clears the minor camps on its side (the far side from level 6), takes the major camps from level 4 once it reckons it can win the fight alone, and uses their relay cell: it plants a Signal Cell where it is, and takes a Power Cell to the nearest allied tower to overload it (or to the fountain to cash in). It takes the Salvage drones from level 9, or level 6 with an ally at the pit, and picks up the salvage. From level 3 it ganks an enemy champion it can see near it when that enemy is hurt or already fighting one of its allies and its side isn't outnumbered, and gives up after 10 s or at an enemy tower. While it's still too weak for a camp, or nothing respawns soon, it helps the nearest lane. Its thresholds are exports on `core/jungle_ai.gd`.
+
+**Tests:** `tests/jungle_bot_smoke.tscn` (bot picks, lanes, jungle bots), `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (Relay gate, arena, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds), `tests/minion_lane_smoke.tscn` (minions stay in their lanes).
 
 ## Leveling, ultimates and passives
 
@@ -252,6 +257,11 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Signal Jammer | Completed | 1700 | Flux Cell, Vital Cell | +35 AP, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut healing with spells |
 | Lifeline Rig | Completed | 1600 | Tempo Chip, Vital Cell | +20 ability haste, +200 health, +1.5 mana/s | Cast often, stay sturdy |
 | Relay Beacon | Quest reward (ward slot) | not sold | Salvager's Kit | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
+| Amplifier Array | Completed (active) | 1800 | Flux Cell, Tempo Chip, Servo Gloves | +30 AP, +15 ability haste, +1.0 mana/s; active: you or an ally within 8 m gets +25% attack speed for 5 s and 20 + 25% of your AP bonus damage on each attack and ability hit (75 s) | Power up an ally's attacks |
+| Ion Lance | Completed (active) | 1900 | Flux Cell x2, Charge Cell | +55 AP, +250 mana; active: a 12 m bolt, 80 + 40% AP damage and a 35% slow for 1.5 s (60 s) | Spell power with a ranged bolt |
+| Burst Capacitor | Completed (active) | 1900 | Servo Gloves, Vibro Knife, Siphon Needle | +20 AD, +25% attack speed, +5% lifesteal; active: +40% attack speed and +10% move speed for 4 s (75 s) | Attack speed on demand |
+
+**Item actives:** items with an active get a button. The first one you hold fires with Z, the second with X, aimed at the cursor; the item bar shows the key and the cooldown. You can hold at most two (`max_active_items` in `shop_rules.tres`). Active cooldowns are fixed (ability haste doesn't shorten them), start ready when you buy the item, and keep running if you sell and rebuy it. Actives work while silenced, not while stunned. Bots use them too. An active is an `AbilityData` on the item (`active`), so a new one needs no code if its kind already exists. Test: `godot --headless --path . res://tests/active_items_smoke.tscn`.
 
 **Salvager's Kit quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Relay Beacon in your ward slot.
 
@@ -278,6 +288,7 @@ Everything balance-related lives in data, not code:
 - `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.
+- `data/items/champion_builds.tres`: recommended build paths per champion, shown in the shop (bots use the class builds above).
 - `entities/minion.gd` (`configure`): minion stats.
 - `entities/tower.gd` (`configure`): tower stats.
 - `core/main.gd`: wave timing. `core/bot_ai.gd`: `miss_last_hit_chance` makes the bot easier or harder.

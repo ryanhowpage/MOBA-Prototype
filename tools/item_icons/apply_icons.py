@@ -10,6 +10,7 @@ for f in sorted(os.listdir(f"{root}/data/items")):
         continue
     s = s.replace("load_steps=2", "load_steps=3")
     s = s.replace('id="1_item"]\n', f'id="1_item"]\n[ext_resource type="Texture2D" path="res://art/items/{iid}.png" id="2_icon"]\n', 1)
-    s = re.sub(r'(^display_name = .*\n)', r'\1icon = ExtResource("2_icon")\n', s, count=1, flags=re.M)
+    # The item's own display_name, after [resource] (an active's sub-resource has one too).
+    s = re.sub(r'(^\[resource\]\n(?:.*\n)*?display_name = .*\n)', r'\1icon = ExtResource("2_icon")\n', s, count=1, flags=re.M)
     open(p, "w").write(s)
     print("icon ->", iid)
