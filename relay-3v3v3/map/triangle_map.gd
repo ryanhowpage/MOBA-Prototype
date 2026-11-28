@@ -23,7 +23,8 @@ extends RefCounted
 ## indexes the team plays (its own end first: [outgoing, incoming]);
 ## map_info[team]["minion_spawns"] is indexed by lane and holds null for the
 ## lane the team doesn't play; map_info["pits"]["pockets"] holds the three
-## drone pockets in visiting order.
+## drone pockets (pocket i between team i's and team i + 1's jungles) and
+## "pocket_order" the order packs visit them (clockwise on screen).
 
 const PIT_GLOW := ThreeLaneMap.PIT_GLOW
 
@@ -124,8 +125,9 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		var p := layout.pocket(i)
 		pockets.append(p)
 		_pit(parent, p, layout.pit_radius, "SALVAGE")
-	# "salvage" is where the first pack lands; team systems rotate through "pockets".
-	result["pits"] = {"salvage": pockets[0], "relay": relay, "radius": layout.pit_radius, "pockets": pockets}
+	# "salvage" is where the first pack lands. Team systems move each new pack
+	# to the next pocket clockwise on screen: "pocket_order" lists them so.
+	result["pits"] = {"salvage": pockets[0], "relay": relay, "radius": layout.pit_radius, "pockets": pockets, "pocket_order": [0, 2, 1]}
 
 	# Jungle: one zone per team, blue's as laid out, the others turned.
 	var camps: Array = []
@@ -138,6 +140,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		for i in layout.major_camps.size():
 			var c := ThreeLaneMap._camp(parent, layout.world(layout.major_camps[i], t), layout.major_camp, true)
 			c.cell_kind = layout.major_camp_cells[i] if i < layout.major_camp_cells.size() else ""
+			c.alternate_cells = layout.alternate_cells
 			camps.append(c)
 	result["camps"] = camps
 

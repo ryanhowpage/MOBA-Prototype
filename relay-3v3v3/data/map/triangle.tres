@@ -38,3 +38,4 @@ bot_lanes = PackedInt32Array(0, 1, 2)
 drone_pocket = Vector2(0, 18)
 corner_reach = 86.0
 corner_cut = 66.0
+alternate_cells = true

@@ -16,9 +16,13 @@ func setup(r: TeamRules) -> void:
 
 
 ## Where `team` arrives in the arena (its own side), and where its exit portal stands.
+## With three teams the sides are a third of a turn apart.
 func spawn_point(team: int) -> Vector3:
-	var s := -1.0 if team == Game.TEAM_BLUE else 1.0
 	var off := rules.arena_half * 0.7
+	if Game.team_count > 2 and Game.is_team(team):
+		var d := Vector2(-1.0, 1.0).normalized().rotated(-TAU / 3.0 * team) * off
+		return center + Vector3(d.x, 0.0, d.y)
+	var s := -1.0 if team == Game.TEAM_BLUE else 1.0
 	return center + Vector3(s * off, 0.0, -s * off)
 
 

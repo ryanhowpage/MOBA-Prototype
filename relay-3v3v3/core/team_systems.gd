@@ -98,8 +98,16 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------- Salvage drones
 
+## Where the current drone pack sits. On the 3v3v3 triangle each new pack
+## moves to the next pocket clockwise, so no pair of teams always has the
+## nearer one; elsewhere every pack uses the one salvage pit.
 func _pit() -> Vector3:
-	return Game.map_info.get("pits", {}).get("salvage", Vector3.ZERO)
+	var pits: Dictionary = Game.map_info.get("pits", {})
+	var pockets: Array = pits.get("pockets", [])
+	if not pockets.is_empty():
+		var order: Array = pits.get("pocket_order", range(pockets.size()))
+		return pockets[order[posmod(drone_packs_spawned - 1, order.size())]]
+	return pits.get("salvage", Vector3.ZERO)
 
 
 func _spawn_drones() -> void:
@@ -581,7 +589,7 @@ func gate_status_text() -> String:
 			return "Relay gate ready\nG: start the fight (%d per player)" % rules.gate_start_cost
 		"fight":
 			var who := Game.team_name(gate_starting_team)
-			return "%s fight: %d s\nG: enter (%s %d, other team %d)" % [who, ceili(gate_fight_ends_at - Game.match_time), who.to_lower(), rules.gate_start_cost, rules.gate_follow_cost]
+			return "%s fight: %d s\nG: enter (%s %d, %s %d)" % [who, ceili(gate_fight_ends_at - Game.match_time), who.to_lower(), rules.gate_start_cost, "other teams" if Game.team_count > 2 else "other team", rules.gate_follow_cost]
 		"reforming":
 			return "Relay gate\nreforms in %d s" % ceili(gate_reform_at - Game.match_time)
 	return ""

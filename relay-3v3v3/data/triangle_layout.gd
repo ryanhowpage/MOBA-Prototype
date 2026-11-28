@@ -17,6 +17,9 @@ extends MapLayout
 ## Salvage drone pocket between blue's and red's jungles. The other two
 ## pockets are this point turned like the bases. Packs visit them in turn.
 @export var drone_pocket := Vector2(0, 18)
+## One major camp per team: when true it drops a Power Cell and a Signal Cell
+## in turn (starting with major_camp_cells[0]), so every team gets both kinds.
+@export var alternate_cells := true
 ## The deck is a triangle whose corners would reach this far from the
 ## centre (its edges sit at half this distance, outside the lanes) ...
 @export var corner_reach := 86.0
