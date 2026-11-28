@@ -96,6 +96,7 @@ a match, the return to the lobby and the next draft.
 | Ctrl + 1 / Ctrl + 2 | Take the left or right talent when one is open |
 | B | Recall (8 s, cancelled by moving, casting, taking damage or being stunned) |
 | 4 | Place a ward at the cursor (uses a charge of your ward-slot item) |
+| Z / X | Use your first / second item active at the cursor |
 | C | Show your attack range |
 | H | Last-hit helper on/off (off by default) |
 | Space (hold) | Centre camera on your champion |
@@ -252,6 +253,11 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Signal Jammer | Completed | 1700 | Flux Cell, Vital Cell | +35 AP, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut healing with spells |
 | Lifeline Rig | Completed | 1600 | Tempo Chip, Vital Cell | +20 ability haste, +200 health, +1.5 mana/s | Cast often, stay sturdy |
 | Relay Beacon | Quest reward (ward slot) | not sold | Salvager's Kit | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
+| Amplifier Array | Completed (active) | 1800 | Flux Cell, Tempo Chip, Servo Gloves | +30 AP, +15 ability haste, +1.0 mana/s; active: you or an ally within 8 m gets +25% attack speed for 5 s and 20 + 25% of your AP bonus damage on each attack and ability hit (75 s) | Power up an ally's attacks |
+| Ion Lance | Completed (active) | 1900 | Flux Cell x2, Charge Cell | +55 AP, +250 mana; active: a 12 m bolt, 80 + 40% AP damage and a 35% slow for 1.5 s (60 s) | Spell power with a ranged bolt |
+| Burst Capacitor | Completed (active) | 1900 | Servo Gloves, Vibro Knife, Siphon Needle | +20 AD, +25% attack speed, +5% lifesteal; active: +40% attack speed and +10% move speed for 4 s (75 s) | Attack speed on demand |
+
+**Item actives:** items with an active get a button. The first one you hold fires with Z, the second with X, aimed at the cursor; the item bar shows the key and the cooldown. You can hold at most two (`max_active_items` in `shop_rules.tres`). Active cooldowns are fixed (ability haste doesn't shorten them), start ready when you buy the item, and keep running if you sell and rebuy it. Actives work while silenced, not while stunned. Bots use them too. An active is an `AbilityData` on the item (`active`), so a new one needs no code if its kind already exists. Test: `godot --headless --path . res://tests/active_items_smoke.tscn`.
 
 **Salvager's Kit quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Relay Beacon in your ward slot.
 
