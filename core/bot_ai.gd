@@ -185,16 +185,16 @@ func _spend_one_point() -> bool:
 
 ## The talent option that best fits how this champion's kit scales: ability
 ## power for spell casters, attack damage and speed for attackers, health and
-## armor for classes that start fights or protect allies.
+## armor or energy resist for classes that start fights or protect allies.
 func _pick_talent(tier: TalentTier) -> int:
 	var ad := 0.0
 	var ap := 0.0
 	for k in champ.ability_order:
 		ad += champ.base_abilities[k].ad_ratio
 		ap += champ.base_abilities[k].ap_ratio
-	var weights := {"ability_power": 1.0, "ability_haste": 0.6, "max_mana": 0.3} if ap > ad else {"attack_damage": 1.0, "attack_speed_pct": 1.0, "armor_pen": 0.8}
+	var weights := {"ability_power": 1.0, "ability_haste": 0.6, "max_mana": 0.3, "energy_pen": 0.8} if ap > ad else {"attack_damage": 1.0, "attack_speed_pct": 1.0, "armor_pen": 0.8}
 	if champ.data.champion_class in ["Engage", "Warden", "Tank"]:
-		weights = {"max_hp": 1.0, "armor": 1.0, "ability_haste": 0.6, "move_speed": 0.5}
+		weights = {"max_hp": 1.0, "armor": 1.0, "energy_resist": 1.0, "ability_haste": 0.6, "move_speed": 0.5}
 	var best := 0
 	var best_score := -1.0
 	for i in tier.options.size():
@@ -448,7 +448,7 @@ func _last_hit_target():
 			continue
 		if _in_enemy_tower_range(e.global_position, 0.5):
 			continue
-		var dmg: float = champ.damage_after_armor(champ.attack_damage, e)
+		var dmg: float = champ.damage_after_resist(champ.attack_damage, e, champ.attack_damage_type)
 		if e.hp <= dmg and e.hp < best_hp:
 			best = e
 			best_hp = e.hp

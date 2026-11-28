@@ -51,6 +51,12 @@ extends Resource
 ## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too).
 ## With cast_range 0, an area lands on the caster itself.
 ##
+## Damage type: `damage_type` says how enemies resist the damage. Kinetic is
+## reduced by armor, energy by energy resist, true by neither. "auto" picks
+## energy when ap_ratio is above ad_ratio, kinetic otherwise; champion and item
+## abilities that deal damage name their type. Empower bonus damage rides on
+## the auto-attack, so it uses the attack's type (kinetic for champions).
+##
 ## Ranks: champions put skill points into abilities (see data/leveling.tres).
 ## Rank 1 uses the numbers below; each rank above 1 adds the *_per_rank
 ## fields. Key "R" is the ultimate. Champion keeps a ranked copy made by
@@ -67,6 +73,8 @@ extends Resource
 @export var ad_ratio := 0.0
 ## Extra damage (or shield) as a share of the caster's ability power (from items).
 @export var ap_ratio := 0.0
+## How enemies resist this ability's damage (see "Damage type" above).
+@export_enum("auto", "kinetic", "energy", "true") var damage_type: String = "auto"
 @export var cast_range := 8.0
 @export var speed := 20.0
 @export var width := 0.6
@@ -123,6 +131,24 @@ extends Resource
 
 func is_ultimate() -> bool:
 	return key == "R"
+
+
+## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for this ability's damage.
+func damage_type_id() -> int:
+	if damage_type == "auto":
+		return Unit.DMG_ENERGY if ap_ratio > ad_ratio else Unit.DMG_KINETIC
+	return Unit.damage_type_from(damage_type)
+
+
+## True for kinds that damage enemies (when damage or a ratio is above 0).
+func deals_damage() -> bool:
+	return kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse"] \
+		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
+
+
+## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.
+func damage_type_name() -> String:
+	return Unit.DAMAGE_TYPE_NAMES[damage_type_id()]
 
 
 ## A copy of this ability with rank `r` applied (rank 0 is shown as rank 1).

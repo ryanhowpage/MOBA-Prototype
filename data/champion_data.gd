@@ -35,8 +35,14 @@ extends Resource
 @export var projectile_speed := 22.0
 
 @export_group("Defense and movement")
+## Reduces kinetic damage (auto-attacks, most attack damage abilities).
 @export var armor := 25.0
 @export var armor_per_level := 4.0
+## Reduces energy damage (ability power abilities, towers, caster minions).
+## Class defaults: Tank 32 +2.0, Engage 32 +1.75, Fighter 32 +1.5, Warden 30
+## +1.75, Assassin 30 +1.25, Mage and Enchanter 30 +1.0, Marksman 28 +1.0.
+@export var energy_resist := 30.0
+@export var energy_resist_per_level := 1.25
 @export var move_speed := 3.4
 ## How far this champion reveals enemies through the fog of war.
 @export var sight_radius := 10.0
@@ -52,3 +58,18 @@ extends Resource
 @export var skill_priority: PackedStringArray = PackedStringArray()
 ## TalentTier resources. Empty = the default talents in data/leveling.tres.
 @export var talents: Array = []
+
+
+## Share of this champion's damage sources that are energy, from 0 to 1:
+## each damaging ability counts once, and auto-attacks count once as kinetic.
+## Bots use it to pick armor or energy resist (Shop.recommended_build).
+func energy_damage_share() -> float:
+	var energy := 0.0
+	var total := 1.0
+	for a in abilities:
+		if not (a is AbilityData) or not a.deals_damage():
+			continue
+		total += 1.0
+		if a.damage_type_id() == Unit.DMG_ENERGY:
+			energy += 1.0
+	return energy / total

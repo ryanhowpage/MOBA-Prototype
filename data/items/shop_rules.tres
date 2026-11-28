@@ -8,13 +8,25 @@ starting_gold = 500
 sell_ratio = 0.7
 max_active_items = 2
 recommended_builds = {
-"Tank": ["iron_buckler", "plated_greaves", "bulwark_plate", "last_stand_aegis", "interceptor_harness", "signal_jammer"],
-"Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "interceptor_harness", "last_stand_aegis", "survey_drone"],
+"Tank": ["iron_buckler", "plated_greaves", "bulwark_plate", "faraday_shroud", "last_stand_aegis", "signal_jammer"],
+"Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "faraday_shroud", "interceptor_harness", "last_stand_aegis"],
 "Warden": ["pathfinders_pouch", "roaming_greaves", "interceptor_harness", "survey_drone", "last_stand_aegis", "lifeline_rig"],
 "Enchanter": ["pathfinders_pouch", "focus_greaves", "amplifier_array", "stasis_projector", "chrono_charm", "wellspring_orb"],
 "Mage": ["apprentice_tome", "chrono_charm", "focus_greaves", "ion_lance", "blazing_codex", "hardlight_cocoon"],
 "Marksman": ["duelists_blade", "fleet_greaves", "burst_capacitor", "storm_bow", "crimson_reaver", "armor_breaker"],
-"Fighter": ["duelists_blade", "plated_greaves", "riot_gauntlet", "grapnel_launcher", "rending_edge", "cycle_edge"],
+"Fighter": ["duelists_blade", "plated_greaves", "riot_gauntlet", "grapnel_launcher", "rending_edge", "polarity_edge"],
 "Assassin": ["duelists_blade", "focus_greaves", "grapnel_launcher", "armor_breaker", "cycle_edge", "last_stand_aegis"],
-"default": ["iron_buckler", "plated_greaves", "bulwark_plate", "last_stand_aegis", "lifeline_rig", "rending_edge"]
+"default": ["iron_buckler", "plated_greaves", "bulwark_plate", "faraday_shroud", "last_stand_aegis", "rending_edge"]
+}
+energy_threat_share = 0.55
+energy_swaps = {
+"bulwark_plate": "faraday_shroud",
+"plated_greaves": "insulated_greaves",
+"riot_gauntlet": "polarity_edge"
+}
+kinetic_threat_share = 0.3
+kinetic_swaps = {
+"faraday_shroud": "bulwark_plate",
+"insulated_greaves": "plated_greaves",
+"polarity_edge": "riot_gauntlet"
 }

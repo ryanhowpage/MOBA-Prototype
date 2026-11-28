@@ -132,7 +132,7 @@ func _run() -> void:
 			problems.append("lore")
 		if br._blurb.text != d.description:
 			problems.append("description")
-		if br._stats.get_child_count() != 12:
+		if br._stats.get_child_count() != 16:
 			problems.append("stats")
 		if br._preview.champion() != d:
 			problems.append("model")

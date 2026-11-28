@@ -28,7 +28,7 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 		if champ.get("abilities") is Dictionary and champ.abilities.has(a.key):
 			now = champ.abilities[a.key]
 		if rank > 0:
-			lines.append("Right now: %d damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), " per second" if a.kind == "field" else ""])
+			lines.append("Right now: %d %s damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), a.damage_type_name(), " per second" if a.kind == "field" else ""])
 		else:
 			lines.append("Not learned yet")
 	return "\n".join(lines)
@@ -100,6 +100,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " and knocks them %s m away." % _n(a.knockback)
 		_:
 			s = a.kind
+	if _deals_damage(a):
+		# "80 damage" -> "80 energy damage" (kinetic, energy or true).
+		var kind := a.damage_type_name()
+		s = s.replace(dmg + " damage", "%s %s damage" % [dmg, kind]).replace(dmg + " bonus damage", "%s bonus %s damage" % [dmg, kind])
 	var extra := _cc_text(a, rank)
 	if extra != "":
 		s += " " + extra
@@ -115,10 +119,22 @@ static func describe_passive(p) -> String:
 	var d: String = p.get("description") if p.get("description") != null else ""
 	if d != "":
 		lines.append(wrap_text(d))
+	var dmg_line := passive_damage_line(p)
+	if dmg_line != "":
+		lines.append(dmg_line)
 	var cd = p.get("cooldown")
 	if cd != null and cd > 0.0:
 		lines.append("Cooldown %s s" % _n(cd))
 	return "\n".join(lines)
+
+
+## "Deals energy damage." for a bonus_damage passive ("" otherwise). On
+## attack_count the bonus rides on the auto-attack, so it is kinetic.
+static func passive_damage_line(p) -> String:
+	if not (p is PassiveData) or p.effect != "bonus_damage":
+		return ""
+	var kind: String = "kinetic" if p.trigger == "attack_count" else Unit.DAMAGE_TYPE_NAMES[p.damage_type_id()]
+	return "Deals %s damage." % kind
 
 
 ## Breaks `text` into lines of at most WRAP characters, at spaces.

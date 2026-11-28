@@ -134,7 +134,7 @@ static func on_attack(champ, target) -> void:
 			best_d = d
 			best = e
 	if best != null:
-		best.take_damage(champ.attack_damage * r.at(r.amount, t) / 100.0, champ)
+		best.take_damage(champ.attack_damage * r.at(r.amount, t) / 100.0, champ, champ.attack_damage_type)
 		Game.emit_fx("relic_pierce", best, null, {"source": champ})
 
 

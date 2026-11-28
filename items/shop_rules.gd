@@ -14,3 +14,14 @@ extends Resource
 ## shop window's "Suggested next" button. A suggestion only: anyone can buy any item.
 ## "default" covers classes without their own list.
 @export var recommended_builds: Dictionary = {}
+
+@export_group("Resist swaps")
+## When the enemy team's average ChampionData.energy_damage_share() is at
+## least this, recommended_build() swaps items with `energy_swaps` (armor item
+## id -> energy resist item id), so bots buy energy resist against casters.
+@export var energy_threat_share := 0.55
+@export var energy_swaps: Dictionary = {}
+## When it is at most this (mostly kinetic damage), `kinetic_swaps` turns
+## energy resist items back into their armor twins.
+@export var kinetic_threat_share := 0.3
+@export var kinetic_swaps: Dictionary = {}

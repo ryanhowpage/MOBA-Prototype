@@ -61,11 +61,13 @@ func configure(k: String, t: int) -> void:
 			projectile_speed = 14.0
 			move_speed = 3.2
 			radius = 0.4
+			attack_damage_type = DMG_ENERGY
 			gold_value = 14
 			xp_value = 30
 		"cannon":
 			max_hp = 900.0
 			armor = 15.0
+			energy_resist = 15.0
 			attack_damage = 40.0
 			attack_range = 5.5
 			attack_speed = 0.7
@@ -234,6 +236,6 @@ func _ally_champion_near(p: Vector3) -> bool:
 func _bar_color() -> Color:
 	var p = Game.player
 	if Game.last_hit_helper and p != null and is_instance_valid(p) and p.team != team:
-		if hp <= p.damage_after_armor(p.attack_damage + p.bonus_next_attack, self):
+		if hp <= p.damage_after_resist(p.attack_damage + p.bonus_next_attack, self, p.attack_damage_type):
 			return Color(1, 1, 1)
 	return team_color.lightened(0.15)

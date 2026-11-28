@@ -333,11 +333,24 @@ func _fill_stats(d: ChampionData) -> void:
 	var pairs := [
 		["Health", str(int(d.max_hp))], ["Mana", str(int(d.max_mana)) if d.max_mana > 0.0 else "None"],
 		["Attack", str(int(d.attack_damage))], ["Range", ranged],
-		["Armor", str(int(d.armor))], ["Speed", AbilityText._n(d.move_speed)],
+		["Armor", str(int(d.armor))], ["Energy resist", str(int(d.energy_resist))],
+		["Speed", AbilityText._n(d.move_speed)], ["Damage", damage_profile(d)],
 	]
 	for p in pairs:
 		_stats.add_child(_label(p[0], 13, COL_DIM))
 		_stats.add_child(_label(p[1], 14))
+
+
+## "Kinetic", "Energy" or "Mixed": what the champion's abilities mostly deal
+## (auto-attacks are kinetic), so players know whether armor or energy resist
+## stops them.
+static func damage_profile(d: ChampionData) -> String:
+	var share := d.energy_damage_share()
+	if share >= 0.55:
+		return "Energy"
+	if share <= 0.3:
+		return "Kinetic"
+	return "Mixed"
 
 
 ## The champion on show.
@@ -428,7 +441,8 @@ func _draw_ability() -> void:
 		_ability_cost.text = "Mana %s    Cooldown %s s" % [AbilityText._ranked(a, "mana_cost", "mana_cost_per_rank", 0), AbilityText._ranked(a, "cooldown", "cooldown_per_rank", 0)]
 	else:
 		_ability_title.text = "Passive  %s" % e.display_name
-		_ability_body.text = e.description
+		var dmg_line := AbilityText.passive_damage_line(e)
+		_ability_body.text = e.description + ("\n" + dmg_line if dmg_line != "" else "")
 		_ability_cost.text = "Cooldown %s s" % AbilityText._n(e.cooldown) if e.cooldown > 0.0 else ""
 	_ability_title.add_theme_color_override("font_color", tint)
 	var sb := DarkRelay.panel_style(Color(tint, 0.5), 1, 6)
