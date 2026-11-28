@@ -51,7 +51,7 @@ func _boot() -> void:
 	Game.world = self
 	FxDirector.attach(self, true)
 	_build_environment()
-	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false)
+	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any
 	# unit) and spawns the jungle; our camps only draw their rings.
 	for n in get_children():
@@ -257,7 +257,8 @@ func _build_player_view() -> void:
 	_hud.online = true
 	add_child(_hud)
 	controller.hud = _hud
-	_hud.notice("Welcome to " + MatchSetup.map_name(int(net.lobby.get("team_size", SETUP.team_size))), DarkRelay.UI_LINE)
+	_hud.minimap_move.connect(controller.minimap_move)
+	_hud.notice("Welcome to " + MatchSetup.map_title(Game.map_id), DarkRelay.UI_LINE)
 
 
 func _on_gone(ids: PackedInt32Array) -> void:
@@ -370,6 +371,11 @@ func _apply_private(me: Dictionary) -> void:
 	c.channel_left = me.channel_left
 	c.channel_time = me.channel_time
 	c.channel_label = me.channel_label
+	var tp: Dictionary = me.get("teleport", {})
+	c.teleport_why = tp.get("why", "")
+	c.teleport_dests.clear()
+	for d in tp.get("dests", []):
+		c.teleport_dests.append({"pos": Vector3(d[0], 0.0, d[1]), "label": d[2]})
 	if Game.pool != null:
 		Game.pool.gold[c.team] = me.pool_gold
 		Game.pool.items_unlocked[c.team] = me.pool_unlocked

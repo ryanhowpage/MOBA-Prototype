@@ -7,8 +7,9 @@ extends Node3D
 ## Esc goes back to the main menu (menu.tscn).
 
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
-## The 5v5 three-lane map. Used when the match is 5v5 (see FIVE_V_FIVE_SIZE);
-## smaller matches play on the single lane.
+## The three-lane map (Relay Prime). Single player uses it for 5v5 (see
+## FIVE_V_FIVE_SIZE) and the single lane for smaller matches; online, the
+## server's map choice decides (see _build_map).
 const THREE_LANE: MapLayout = preload("res://data/map/three_lane.tres")
 const FIVE_V_FIVE_SIZE := 5
 ## Team pool, ruins, Salvage drones and base teleport numbers (5v5 only).
@@ -110,8 +111,9 @@ func _start_match() -> void:
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
+	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
-	hud.notice("Welcome to " + MatchSetup.map_name(_team_size()), DarkRelay.UI_LINE)
+	hud.notice("Welcome to " + MatchSetup.map_title(Game.map_id), DarkRelay.UI_LINE)
 	_started = true
 
 
@@ -147,12 +149,15 @@ func _physics_process(delta: float) -> void:
 		_spawn_wave()
 
 
-## Builds the map for a match of `size` per team: the three-lane map with the
-## team systems for 5v5, otherwise the single lane. Also used by the dedicated
-## server, and by the online client with `systems` false (it only draws the map;
-## the server runs camps, ruins and drones).
-func _build_map(size: int, systems := true) -> void:
-	if size >= FIVE_V_FIVE_SIZE:
+## Builds the map for a match of `size` per team on map `map` (a
+## MatchSetup.MAP_* id; "" picks by size: Relay Prime for 5v5, otherwise The
+## Spire). Relay Prime is the three-lane map with the team systems, The Spire
+## the single lane. Also used by the dedicated server, and by the online
+## client with `systems` false (it only draws the map; the server runs camps,
+## ruins and drones).
+func _build_map(size: int, systems := true, map := "") -> void:
+	Game.map_id = MatchSetup.checked_map(map, size)
+	if Game.map_id == MatchSetup.MAP_PRIME:
 		map_info = ThreeLaneMap.build(self, THREE_LANE)
 		Game.rules = TEAM_RULES
 		Game.pool = TeamPool.new(TEAM_RULES)

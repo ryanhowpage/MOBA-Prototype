@@ -4,6 +4,8 @@ extends Node
 ##
 ## Right-click ground: move (hold to keep moving toward the cursor)
 ## Right-click enemy:  attack it
+## Right-click minimap: move there (hold and drag to steer); left-click or
+##                      drag on it moves the camera (core/camera_rig.gd)
 ## A, then left-click: attack the enemy nearest the cursor, or move there
 ## S: stop   Q/W/E/R: cast at the cursor   B: recall   C: show attack range
 ## Ctrl + Q/W/E/R: spend a skill point on that ability
@@ -81,8 +83,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.start_recall()
 	elif event.is_action_pressed("base_teleport"):
 		# 5v5: T, then left-click near a destination on the map or minimap.
-		if Game.team_systems != null:
-			var why: String = Game.team_systems.why_cannot_teleport(champ)
+		# Online the server sends why it can't start (NetChampion.teleport_why).
+		if Game.team_systems != null or champ.has_method("order_base_teleport"):
+			var why: String = Game.team_systems.why_cannot_teleport(champ) if Game.team_systems != null else champ.teleport_why
 			if why != "":
 				teleport_picking = false
 				if hud != null:
@@ -157,7 +160,7 @@ func _process(_delta: float) -> void:
 		return
 	# Holding right mouse on open ground keeps steering toward the cursor.
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and champ.attack_target == null:
-		if hud != null and hud.mouse_over_ui():
+		if hud != null and (hud.mouse_over_ui() or hud.minimap_busy()):
 			return
 		var p := cam.mouse_ground_point()
 		if _enemy_at(p) == null:
@@ -195,6 +198,11 @@ func _pick_teleport(p: Vector3) -> void:
 	if not teleport_picking:
 		return
 	teleport_picking = false
+	if Game.team_systems == null and champ.has_method("order_base_teleport"):
+		champ.order_base_teleport(p)  # online: the server answers with a notice
+		return
+	if Game.team_systems == null:
+		return
 	var why: String = Game.team_systems.start_teleport(champ, p)
 	if hud != null:
 		hud.notice(why)
@@ -208,6 +216,18 @@ func _right_click() -> void:
 	else:
 		champ.order_move(p)
 		_spawn_click_marker(p, Color(0.5, 1.0, 0.5))
+
+
+## Hud.minimap_move: a right-click on the minimap (`fresh`) or a drag while it's
+## held. Goes through order_move, so online it's sent to the server.
+func minimap_move(p: Vector3, fresh: bool) -> void:
+	if champ == null or not is_instance_valid(champ) or Game.game_over:
+		return
+	if fresh:
+		_awaiting_attack_move = false
+		teleport_picking = false
+		_spawn_click_marker(p, Color(0.5, 1.0, 0.5))
+	champ.order_move(p)
 
 
 func _attack_move() -> void:

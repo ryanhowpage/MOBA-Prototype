@@ -13,7 +13,8 @@ extends Node
 ## syncs its stack, restore and cooldown, moving an item between slots syncs,
 ## shots from the server are drawn (with a window, so are the ability
 ## effects), every champion is listed, and B recalls us to the fountain (with
-## the recall animation, from the server's state and events, given effects).
+## the recall animation, from the server's state and events, given effects);
+## on a 5v5 server, T then a click base-teleports us from the fountain.
 ## It takes Sprint Jets and Barrier Pulse in the draft and checks it plays
 ## with them, that F reaches the server, and that everyone's spells arrive.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -272,6 +273,8 @@ func _run() -> void:
 	_check(listed == 2 * int(_net.lobby.get("team_size", 1)), "every champion is listed for the scoreboard (%d)" % listed)
 
 	await _test_recall(me)
+	if int(_net.lobby.get("team_size", 1)) >= 5:
+		await _test_base_teleport(me)
 	if AbilityFx.enabled() and int(_net.lobby.get("team_size", 1)) >= 5:
 		# 5v5: bots take the opening base teleport to far lanes; their markers
 		# and channels come from the server's events.
@@ -321,6 +324,54 @@ func _test_recall(me) -> void:
 			if is_instance_valid(n):
 				names.append(String(n.name).rstrip("0123456789"))
 		_check(names.has("RecallArrive"), "the server's event draws the arrival flash at the fountain")
+
+
+## T then a click (5v5): the server sends the destinations and whether we
+## can go, a pick outside the fountain gets a notice back, and from the
+## fountain we channel and land at the destination (with its marker, given
+## effects).
+func _test_base_teleport(me) -> void:
+	await _wait(0.5)
+	_check(me.teleport_dests.size() >= 3, "the server sends our base teleport destinations (%d)" % me.teleport_dests.size())
+	if me.teleport_why != "":
+		print("SKIP  base teleport closed right now (%s)" % me.teleport_why)
+		return
+	var dest: Vector3 = me.teleport_dests[0].pos
+	var notices: Array = []
+	var on_notice := func(text, _color): notices.append(text)
+	_net.notice_received.connect(on_notice)
+	var markers_before := _teleport_markers
+	# Press T the way a player does, then pick the destination.
+	var pc: PlayerController = _world.find_children("*", "PlayerController", true, false)[0]
+	var key := InputEventKey.new()
+	key.keycode = KEY_T
+	key.physical_keycode = KEY_T
+	key.pressed = true
+	Input.parse_input_event(key)
+	await _wait(0.1)
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	await _wait(0.1)
+	_check(pc.teleport_picking, "T in the fountain starts picking a destination")
+	pc._pick_teleport(dest)
+	var t := 0.0
+	while not me.is_channeling() and t < 3.0:
+		await _wait(0.1)
+		t += 0.1
+	_check(me.is_channeling() and me.channel_label == "Teleporting", "T reaches the server and the base teleport channels (%s)" % [notices])
+	t = 0.0
+	while Game.flat_dist(me.global_position, dest) > 1.0 and t < 6.0:
+		await _wait(0.2)
+		t += 0.2
+	_check(Game.flat_dist(me.global_position, dest) < 1.0, "we land at the destination (%.1f m off)" % Game.flat_dist(me.global_position, dest))
+	if AbilityFx.enabled():
+		_check(_teleport_markers > markers_before, "our landing marker was drawn")
+	notices.clear()
+	me.order_base_teleport(dest)
+	await _wait(1.0)
+	_check(not me.is_channeling() and notices.size() > 0, "outside the fountain the server says why not (\"%s\")" % (notices[0] if notices.size() > 0 else ""))
+	_net.notice_received.disconnect(on_notice)
 
 
 func _cheapest_buyable(c) -> ItemData:

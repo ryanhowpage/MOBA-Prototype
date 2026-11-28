@@ -13,6 +13,11 @@ extends Champion
 const MOVE_SEND_RATE := 10.0
 
 var net: DedicatedServer = null
+## Base teleport (T, 5v5), from the server's private state: why it can't
+## start now ("" if it can) and the destinations ({"pos", "label"}) to light
+## on the minimap while picking.
+var teleport_why := "Base teleport is only on the 5v5 map"
+var teleport_dests: Array = []
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
 var _move_wait := 0.0
 
@@ -145,6 +150,13 @@ func order_place_ward(p: Vector3) -> bool:
 func start_recall() -> void:
 	if alive and not is_recalling():
 		net.send_recall()
+
+
+## T then a click (5v5): base teleport to the destination nearest `p`. The
+## server checks it and answers with a notice if it didn't start.
+func order_base_teleport(p: Vector3) -> void:
+	if alive:
+		net.send_base_teleport(p)
 
 
 ## G (5v5): recapture a ruin or pick up the salvage. The server checks range

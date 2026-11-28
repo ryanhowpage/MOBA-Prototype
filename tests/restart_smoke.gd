@@ -5,7 +5,7 @@ extends Node
 ##   godot --headless --path . res://tests/quick_end_server.tscn -- --port=7802 --end-after=12 --quick-draft &
 ##   godot --headless --path . res://tests/restart_smoke.tscn -- --port=7802
 ## It joins, drafts through the lobby screen into the online match, and
-## checks: the match-over banner shows, the client goes back to the lobby,
+## checks: the post-game screen shows the server's stats and MVP, the client goes back to the lobby,
 ## the next draft opens a new match with our champion, and the kill feed
 ## code path (Game.unit_died on puppets) pays no rewards on the client.
 
@@ -93,7 +93,15 @@ func _run() -> void:
 	_check(over, "the server's match-over reaches the client")
 	if over:
 		var hud: Hud = tree.current_scene._hud
-		_check(hud._banner.visible and "lobby" in hud._banner.text, "the banner says the lobby is next: " + hud._banner.text.replace("\n", " / "))
+		var pg: PostGameScreen = hud._post_game
+		_check(pg != null and pg.visible, "the post-game screen shows")
+		if pg != null:
+			var expect := 2 * int(_net.lobby.get("team_size", 1))
+			_check(pg.rows.size() == expect and pg.rows == _net.final_stats, "it lists the server's stats for every champion (%d of %d)" % [pg.rows.size(), expect])
+			_check(not MatchStats.mvp_of(pg.rows).is_empty(), "the server named an MVP: " + str(MatchStats.mvp_of(pg.rows).get("name", "")))
+			_check(pg.next_draft_in > 0.0, "it counts down to the next draft (%.0f s)" % pg.next_draft_in)
+			var mine := pg.rows.filter(func(r) -> bool: return int(r.id) == _net.my_champ_id)
+			_check(mine.size() == 1, "our own row is marked")
 	var lobby: bool = await _until(func() -> bool: return tree.current_scene is LobbyScreen, 20.0)
 	_check(lobby, "after the results the client goes back to the lobby")
 	var next: bool = await _until(func() -> bool:

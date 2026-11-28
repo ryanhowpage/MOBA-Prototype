@@ -20,6 +20,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
+**Minimap test (optional):** `godot --headless --path . res://tests/minimap_smoke.tscn` clicks and drags on the minimap in a 1v1 and a 5v5 and checks the camera follows, snaps back when locked, and that right-click walks your champion there. Add `-- --port=N` with a server running (`res://net/server.tscn -- --port=N --quick-draft`) to check the same online.
+
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
 
 **Benchmarks (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bench_match.tscn -- --minutes=20` plays a 5v5 with ten bots as fast as the machine allows and prints frame time (average, p95, p99, max), memory, node and unit counts per game minute, load time and leftovers after the match is freed. Leave out `--headless` (and `--fixed-fps`) to include rendering and see draw calls. `tests/bench_server.tscn` runs the real dedicated server (same options as `net/server.tscn`, plus `--bench-seconds=N`) and prints simulation and networking time per tick, memory and bandwidth once a match starts; connect `client_smoke` clients with `--stay=SECONDS` to fill seats. Both print a `BENCH_JSON` line and take `--out=file.json`.
@@ -47,6 +49,12 @@ everyone goes back to the lobby (same seats) for the next draft.
   with fewer players; click any bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **Changing the map:** the lobby leader picks the next match's map and team
+  size at the top of the lobby (or presses M, or Next map, to step to the
+  next map). Everyone's Ready clears when they change, and players keep their
+  team. This works on a dedicated server too, so nobody has to restart it to
+  play a different map. A team size too small for the players in the lobby
+  can't be picked.
 - **Draft:** both teams ban at the same time (1 ban each up to 3v3, 2 in
   4v4 and 5v5), hidden until all bans are in. Then teams pick in snake order
   (1, 2 2, 1 1, 2 2 ... so the second team gets two in a row). Click a
@@ -58,13 +66,15 @@ everyone goes back to the lobby (same seats) for the next draft.
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its champion, level, gold and items.
 - **Host game:** Multiplayer > Host game starts a server in the background on
-  that port with the team size beside the button, and joins it. Friends join
+  that port with the map and team size picked above the button, and joins it. Friends join
   your address. Leaving the match or closing the game stops the server.
   Windows asks to allow the game through the firewall the first time.
 - **Dedicated server:** from the project folder
-  `godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2`,
-  or from an exported game `MOBA.console.exe --headless -- --server --port=7777`.
-  Options: `--port`, `--team-size`, `--max-players`, `--tick-rate`,
+  `godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2`,
+  or from an exported game `MOBA.console.exe --headless -- --server --port=7777 --map=prime --team-size=5`.
+  Options: `--port`, `--map` (`prime` for Relay Prime or `spire` for The
+  Spire; without it 5v5 plays Relay Prime and smaller matches The Spire),
+  `--team-size` (1 to 5 champions per team, on either map), `--max-players`, `--tick-rate`,
   `--quick-draft` (short countdowns and instant bot picks, for testing). UDP port
   forwarding or Tailscale is needed for friends outside your network.
 
@@ -84,6 +94,11 @@ godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
 godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
 ```
 
+Map choice: start a server with `--map=spire --team-size=5 --quick-draft`
+and run `res://tests/map_choice_smoke.tscn -- --port=7777 --expect-map=spire
+--expect-size=5`. It checks the lobby leader can switch map and team size,
+bad choices are ignored, and the match is built on the chosen map.
+
 The test clients ready up and draft on their own (`tests/draft_autopilot.gd`).
 `tests/draft_smoke.tscn` tests the draft rules with no network at all.
 `tests/unique_champions_smoke.tscn` checks that each champion plays at most
@@ -93,7 +108,8 @@ server on another computer). `client_smoke` opens the real client scene and
 buys, levels, casts and walks through the same calls the mouse and shop use.
 `tests/menu_smoke.tscn` presses Host game in the real menu and joins;
 `tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the end of
-a match, the return to the lobby and the next draft.
+a match (the post-game screen gets the server's stats), the return to the
+lobby and the next draft.
 
 ## Controls
 
@@ -117,6 +133,8 @@ a match, the return to the lobby and the next draft.
 | Space (hold) | Center camera on your champion |
 | Y | Lock / unlock camera (unlocked: pan at screen edges) |
 | Mouse wheel | Zoom |
+| Left-click / drag on the minimap | Move the camera there (locked: it goes back to your champion when you let go; unlocked: it stays) |
+| Right-click on the minimap | Move your champion there (hold and drag to steer) |
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
@@ -132,7 +150,7 @@ a match, the return to the lobby and the next draft.
 
 **Item bar** (bottom center): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Each slot shows its number key (1 to 6, and 7 for the ward slot); press it to use that item. Drag an item onto another slot to swap them, online too. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one. A consumable shows how many are in its stack, its cooldown, and a strip that drains while it restores.
 
-**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D/A and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
+**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D/A and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard. When the match ends, the post-game screen takes over (see [Post-game stats and MVP](#post-game-stats-and-mvp)).
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy cooldowns don't show over their heads. In 1v1 single player you can turn on **Show enemy cooldowns** on champion select (off by default) to practice cooldown trading: an enemy's ability and spell cooldowns then appear under its health bar once you've seen them used. Test: `godot --headless --path . res://tests/enemy_cooldowns_smoke.tscn`.
@@ -150,7 +168,7 @@ Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on t
 - **Recapturable ruins.** A destroyed tower leaves a ruin. Stand next to it and press G to bring it back for your team (pool gold first, then your own; damage cancels the channel). Each flip costs more and comes back stronger: 300 / 450 / 675 gold at 40 / 50 / 60% strength, then x1.5 cost and +10% strength each time, no cap. Destroying a recaptured tower pays a third of what it cost. A recaptured tower never re-gates what's behind it.
 - **Salvage drones.** At 6:00 four drones spawn in their pit and fight back as a pack. Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 150 gold each and 250 to the pool. The next pack comes 5 minutes after one is taken. The first team to take three can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
 - **Relay cells.** Each side has a major camp that drops a **Power Cell** and one that drops a **Signal Cell** (3-minute respawn). Pick one up with G. Carriers are 10% slower, show on the enemy minimap and can't recall or base-teleport; the cell drops if they die and fades 60 s after it first dropped. Power Cell: G at an empty ruin recaptures it free, G at an allied tower overloads it (+50% damage and range for 90 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it.
-- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: your furthest standing tower in each lane, any ruin your team holds, or a beacon. 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good.
+- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: your furthest standing tower in each lane, any ruin your team holds, or a beacon. 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good. Works the same online: the server sends your destinations and checks the teleport, and says why if it can't start.
 - **Team buffs.** F5 to F8, or click one in the strip on the left. Each costs 400 (pool gold first, then your own), only one runs per team at a time, and each has its own 3-minute cooldown after it ends. **Overcharge** (F5): +10% attack speed and +10 ability haste for every ally, 60 s. **Shield Lattice** (F6): every ally gets a 150 + 15 per level shield, and your towers and ruins take 25% less damage, 60 s. **Relay Sweep** (F7): the whole map is revealed for 8 s and enemy wards for 60 s. **Reinforced Wave** (F8): your next 3 waves in every lane get +30% health and damage. The strip also shows the enemy's running buff. Bots use them too, from pool gold only.
 - **Relay gate.** The gate in the river pit forms its creature when the 2nd Salvage drone pack spawns. Stand next to it and press G (1 s channel) to enter a separate arena: the first team in pays 300 per player and starts a 90 s fight, the other team can follow for 150 each (pool gold first, then your own). You can't enter while carrying a relay cell. Inside, the Relay creature (9000 health) attacks the nearest champion and every 7 s winds up a slam you can see on the ground and step out of. Leave any time through an exit portal (G). The team that lands the kill wins; every champion of that team who entered gets a relic. If nobody kills it in 90 s, no one wins. Either way everyone is moved back out and the gate reforms 3 minutes later. Bots use the gate too, from pool gold only.
 - **Relics.** Each champion brings three relics: by default their own class's relic and the next two, or pick three yourself in the "Relics (pick 3)" row on champion select (5v5 offline). Winning a gate fight lets you pick one of them (20 s, the first is chosen if time runs out); winning again with the same relic upgrades it, up to tier 3. The relic shows under the team buff strip. **Gravity Anchor** (Engage, active on 8): pull nearby enemies toward you. **Bastion Field** (Warden): when you shield anyone, allies near you get bonus armor. **Resonance Prism** (Enchanter): your heals and shields also give move speed. **Singularity Lens** (Mage): your area abilities slow. **Railcharge** (Marksman): every fifth attack pierces to an enemy behind the target. **Momentum Core** (Fighter): damage taken builds attack damage. **Hull Plating** (Tank): part of the damage you take comes back as a shield. **Phase Drive** (Assassin): a takedown hides you for a moment. Tier numbers are in each relic's tooltip.
@@ -231,6 +249,76 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 - **Passive gold:** every champion, players and bots, earns 5 gold every 10 seconds, alive or dead (paid by the server online; never skimmed into the team pool).
 - **Kills and assists:** a champion kill pays the killer 300 gold. Enemies of the victim who damaged, stunned or slowed them in the last 10 seconds, or healed or shielded the killer or one of those champions in that time, split 150 (half the kill gold) and earn an assist, also when a tower or minion landed the last hit. The scoreboard and your panel show K/D/A. All of these numbers are in `data/items/shop_rules.tres` (Income group). Test: `godot --headless --path . res://tests/gold_income_smoke.tscn`.
 - Both champions start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
+
+## Post-game stats and MVP
+
+When a match ends, single player or online, the post-game screen shows the
+result, the map and match length, the MVP and a table of every champion
+grouped by team. Hold Tab to swap to the classic scoreboard (items and
+spells); hover a row for its full breakdown. In single player, R plays again,
+F1 goes back to champion select and Esc to the main menu. Online, the screen
+stays up for `results_time` (30 s, in `data/draft_rules.tres`) before
+everyone goes back to the lobby.
+
+**Columns:** level, K/D/A, KDA ((kills + assists) / deaths, deaths counted as
+at least 1), CS (minions and jungle monsters), gold earned (during the match,
+not what's left), damage to champions with a bar split by type (orange
+kinetic, violet energy, white true), damage taken, damage mitigated (what
+armor and energy resist stopped), healing, shielding, crowd control (seconds
+of stun and slow on enemy champions), tower and gate takedowns, objective
+takedowns (Relay creature, the salvage drone that drops the reward), wards
+(placed plus enemy wards destroyed) and MVP score. The best value in each
+column is gold. The hover breakdown adds kinetic, energy and true damage
+taken, total damage and damage to structures, healing and shielding on allies,
+largest killing spree, largest multi-kill (kills less than 10 s apart), time
+dead and first blood.
+
+**How stats count:** damage is what landed, overkill left out, and a hit a
+shield soaks up still counts. Healing counts health actually restored by your
+abilities, spells, items (potions too) and lifesteal, on anyone; regeneration
+and the fountain don't count. Shielding counts how much a shield went up by,
+so a small shield over a bigger one adds nothing. A takedown goes to the
+champion who landed the last hit and to every champion whose damage landed on
+the tower or objective in the last 10 seconds, so a minion's last hit still
+credits the champions who were pushing.
+
+**MVP formula** (weights in `data/mvp_rules.tres`): for each metric, a
+player's value is divided by the best value anyone reached that match, so the
+leader gets 1.0 and everyone else a share. Each share is multiplied by its
+weight and the results are added. Kill participation is already a share
+((kills + assists) / the team's kills, capped at 1), so it isn't divided
+again. Winners get +10% on top. Highest score is MVP; ties go to the better
+KDA, then more damage to champions.
+
+| Metric | Weight | What it measures |
+| --- | --- | --- |
+| KDA | 25 | (kills + assists) / max(1, deaths) |
+| Kill participation | 10 | (kills + assists) / team kills |
+| Damage | 15 | damage to enemy champions, all types |
+| Frontline | 10 | damage taken from enemies + damage mitigated |
+| Support | 10 | healing and shielding on allied champions (not yourself) |
+| Objectives | 10 | tower and gate takedowns + 2 x objective takedowns |
+| Gold | 8 | gold earned |
+| Farm | 5 | minions + jungle monsters |
+| Crowd control | 5 | seconds of stun and slow on enemy champions |
+| Vision | 2 | wards placed + enemy wards destroyed |
+
+The weights add up to 100, so leading every metric on the losing team scores
+100, and on the winning team 110. KDA carries the most weight, but a player
+can't win MVP on KDA alone: a 3/0/0 who did nothing else scores well below a
+support who kept the team alive, soaked damage and took the objectives. The
+MVP card lists the three metrics that gave the MVP the most points.
+
+**Online:** the server tracks every stat (`core/match_stats.gd`, one
+`MatchStats` per champion), scores the MVP once, and sends the rows with the
+match result (protocol 14), so every client shows the same numbers.
+
+Tests: `godot --headless --path . res://tests/post_game_smoke.tscn` (stats,
+the formula and the screen, on The Spire and Relay Prime);
+`tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the
+online screen gets the server's stats. `godot --path . --resolution 1280x720
+res://tests/post_game_screenshot.tscn -- /tmp/shots 5 90` screenshots it
+after a 90-second bot match (needs a window).
 
 ## Utility spells
 
@@ -380,6 +468,7 @@ Everything balance-related lives in data, not code:
 
 - `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
 - `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor. Four files keep their old names: `dart.tres` is Beepis, `ember.tres` is Flashpoint, `gravel.tres` is Regolith and `ironvow.tres` is Cordon.
+- `data/mvp_rules.tres`: MVP score weights and the winners' bonus (see [Post-game stats and MVP](#post-game-stats-and-mvp)).
 - `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
 - `data/spells/*.tres` and `data/spell_rules.tres`: utility spells and each class's default pair (see [Utility spells](#utility-spells)).
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
@@ -401,7 +490,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `data/` | Champion and match setup resource files; `data/items/` holds item and shop resource files |
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
-| `ui/` | Main menu, champion browser, feedback form (`feedback_form.gd`, `feedback_report.gd`), HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
+| `ui/` | Main menu, champion browser, feedback form (`feedback_form.gd`, `feedback_report.gd`), HUD pieces (champion panel, minimap, scoreboard, post-game screen, top bar, kill feed), item bar, shop window, leave prompt |
 | `visuals/` | Effects: ability, item and spell effects (`ability_fx.gd`, recipes in `fx_catalog.gd`), status effects (`status_fx.gd`), the director that plays them (`fx_director.gd`), shaders, NPC models and particles |
 | `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked champion (`net_champion.gd`) |
