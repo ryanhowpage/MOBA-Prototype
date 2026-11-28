@@ -67,7 +67,7 @@ duration_per_rank = 1.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Escort Rig"
-description = "Permanently +0.15 move speed and extra armour that grows with level."
+description = "Permanently +0.15 move speed and extra armor that grows with level."
 trigger = "always"
 effect = "stats"
 stats = {"move_speed": 0.15, "armor": 4.0}

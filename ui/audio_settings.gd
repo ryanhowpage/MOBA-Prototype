@@ -117,7 +117,7 @@ func set_open(open: bool) -> void:
 			_sliders[bus].set_value_no_signal(Audio.get_volume(bus))
 		_mute.set_pressed_no_signal(Audio.muted)
 		_display_mode.select(Display.mode)
-		# Centre it on the screen (anchors alone keep its top-left corner there).
+		# Center it on the screen (anchors alone keep its top-left corner there).
 		_panel.reset_size()
 		_panel.position = (_panel.get_viewport_rect().size - _panel.size) * 0.5
 	else:

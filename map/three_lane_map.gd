@@ -21,7 +21,7 @@ extends RefCounted
 const PIT_GLOW := Color("9B7BFF")
 
 ## Lane plating, as on the single lane, but laid along each segment. Team
-## edge strips take the colour of the half of the map they are on (split by
+## edge strips take the color of the half of the map they are on (split by
 ## the river), with a signal-white line where the lane crosses the river.
 const LANE_SHADER := """
 shader_type spatial;

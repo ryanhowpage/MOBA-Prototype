@@ -4,7 +4,7 @@ Run from anywhere:  python3 tools/sfx_gen/champions.py <repo root> [id ...]
 Slots: q, w, e, r (the ability casts), attack, death.
 
 Every champion has a profile: a pitch, a base timbre (sine, saw, square,
-triangle or FM), a noise colour, optional digital grit, and a motif: a
+triangle or FM), a noise color, optional digital grit, and a motif: a
 short layer that sounds like who they are (Ballast's cargo chains, Rime's
 ice, Kite's drone rotors, Lumen's medical beeps...). Each ability is the
 recipe for its kind (skillshot, dash, shield...) voiced through that
@@ -196,7 +196,7 @@ def m_sentry(P, s):  # Vesper: sentry servo and click-clack
 
 # ------------------------------------------------------------------ profiles
 # pitch: multiplies every tone; wave: base timbre; fmr: FM ratio when wave is
-# "fm"; grit: bit depth for digital crunch (0 = clean); band: noise colour;
+# "fm"; grit: bit depth for digital crunch (0 = clean); band: noise color;
 # tail: echo amount; motif: signature layer; mg: motif level.
 
 PROFILES = {

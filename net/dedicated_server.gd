@@ -792,7 +792,7 @@ func _collect_effects() -> Array:
 			team = n.team
 			fx = {"k": "shot", "team": team, "x": pos.x, "y": pos.y, "z": pos.z,
 				"dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
-				"range": maxf(0.0, n.max_range - n._travelled), "width": n.width}
+				"range": maxf(0.0, n.max_range - n._traveled), "width": n.width}
 		elif n is AreaEffect:
 			team = n.team
 			var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0

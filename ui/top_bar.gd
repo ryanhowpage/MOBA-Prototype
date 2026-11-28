@@ -1,6 +1,6 @@
 class_name TopBar
 extends Control
-## Strip at the top centre: the match clock between each team's kill count,
+## Strip at the top center: the match clock between each team's kill count,
 ## with a tower pip for every tower each team still has. Read-only.
 
 const COL_BLUE := Color(0.3, 0.55, 1.0)

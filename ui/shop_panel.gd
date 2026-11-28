@@ -197,7 +197,7 @@ func _wrapped(font_size: int) -> Label:
 func _button(t: String) -> Button:
 	var b := Button.new()
 	b.text = t
-	# No keyboard focus: Space (centre camera) must never press a shop button.
+	# No keyboard focus: Space (center camera) must never press a shop button.
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 14)
 	return b
