@@ -53,6 +53,7 @@ color_tint = Color(0.62, 0.52, 0.36, 1)
 title = "Cargo hauler"
 faction = "Drifter"
 lore = "Hauls freight between the stations on foot when the shuttles won't fly. Ballast has never dropped a crate, or a grudge."
+description = "Sticky tank. Heave into a target to slow them, stand in your own Dead Weight zone, and outlast them behind Ballast Plating."
 max_hp = 700.0
 hp_per_level = 112.0
 hp_regen = 2.0

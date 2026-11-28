@@ -49,6 +49,7 @@ color_tint = Color(0.85, 0.65, 0.95, 1)
 title = "Comms-array AI"
 faction = "Halcyon"
 lore = "Halcyon's communications intelligence, now running on a walking antenna. Chorus speaks on every frequency at once and hums when it heals."
+description = "Tempo enchanter. Uplink speeds an ally up to chase or escape, Patch Note heals, and Feedback slows from range."
 max_hp = 520.0
 hp_per_level = 85.0
 hp_regen = 1.4

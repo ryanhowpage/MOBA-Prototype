@@ -52,6 +52,7 @@ color_tint = Color(0.4, 0.55, 0.95, 1)
 title = "Magnetic brawler"
 faction = "Drifter"
 lore = "Wears a salvaged containment coil wrapped around both arms. Coil drags people in, hits them, and throws them back out."
+description = "Push-and-pull brawler. Drag a target in with Magnet Grab, punch with Charged Fist, and Repel them (or their friends) back out."
 max_hp = 640.0
 hp_per_level = 100.0
 hp_regen = 1.8

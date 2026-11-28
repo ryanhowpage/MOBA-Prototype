@@ -15,6 +15,8 @@ extends Resource
 @export_enum("Halcyon", "Kestrel", "Drifter") var faction: String = "Drifter"
 ## One or two sentences of background.
 @export_multiline var lore := ""
+## How the champion plays, in a sentence or two, for the pick screen.
+@export_multiline var description := ""
 
 @export_group("Health and mana")
 @export var max_hp := 600.0

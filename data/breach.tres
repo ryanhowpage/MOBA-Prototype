@@ -50,6 +50,7 @@ color_tint = Color(0.7, 0.28, 0.25, 1)
 title = "Boarding juggernaut"
 faction = "Kestrel"
 lore = "Kestrel's boarding crews used to cut into derelicts for parts. Breach was the one who went through the hole first, and still does."
+description = "Front-line engage. Breaching Charge stuns everyone where you land, Shockwave scatters a crowd, and Assault Plating lets you survive the dive."
 max_hp = 660.0
 hp_per_level = 105.0
 hp_regen = 1.8

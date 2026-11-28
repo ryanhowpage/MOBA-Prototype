@@ -1,0 +1,219 @@
+class_name AbilityText
+extends RefCounted
+## Writes player-facing tooltip text for abilities and passives straight from
+## their data, so the numbers on screen always match the numbers in play.
+## Values that grow with rank show every rank ("80 / 110 / 140 / 170"), with
+## the current rank in brackets when a rank is given. Read-only.
+
+const WRAP := 64
+
+
+## Full tooltip: "[Q] Name  (kind)", the effect sentence(s), then mana and
+## cooldown. `champ` (optional) adds the damage it would deal right now;
+## `rank` (optional, 1-based) marks the current rank.
+static func describe(a: AbilityData, champ = null, rank := 0) -> String:
+	var lines := PackedStringArray()
+	var head := "[%s] %s" % [a.key, a.display_name]
+	if a.key == "R":
+		head += "  (ultimate)"
+	lines.append(head)
+	lines.append(wrap_text(effect(a, rank)))
+	var cost := "Mana %s    Cooldown %s s" % [_ranked(a, "mana_cost", "mana_cost_per_rank", rank), _ranked(a, "cooldown", "cooldown_per_rank", rank)]
+	if champ != null and champ.get("ability_haste") != null and champ.ability_haste > 0.0:
+		cost += " (before %d haste)" % int(champ.ability_haste)
+	lines.append(cost)
+	if champ != null and _deals_damage(a) and a.damage > 0.0:
+		lines.append("Right now: %d damage%s" % [int(AbilityRunner.scaled_damage(champ, a)), " per second" if a.kind == "field" else ""])
+	return "\n".join(lines)
+
+
+## One short line for cards: the effect without numbers' rank lists.
+static func summary(a: AbilityData) -> String:
+	return wrap_text(effect(a, 0, true))
+
+
+## The sentence(s) saying what the ability does, with its numbers.
+static func effect(a: AbilityData, rank := 0, short := false) -> String:
+	var dmg := _damage_text(a, rank, short)
+	var rng := _n(a.cast_range)
+	var rad := _ranked(a, "radius", "radius_per_rank", rank)
+	var dur := _ranked(a, "duration", "duration_per_rank", rank)
+	var s := ""
+	match a.kind:
+		"skillshot":
+			if _field(a, "pierce", false):
+				s = "Fires a shot up to %s m that hits every enemy in its line for %s damage." % [rng, dmg]
+			else:
+				s = "Fires a shot up to %s m that hits the first enemy for %s damage." % [rng, dmg]
+		"hook":
+			var who := "every enemy in its line" if _field(a, "pierce", false) else "the first enemy hit"
+			s = "Throws a hook up to %s m. It deals %s damage to %s and pulls them %s m toward you." % [rng, dmg, who, _n(a.pull_distance)]
+		"area":
+			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
+			if a.delay > 0.05:
+				s = "After %s s, blasts a %s m circle %s for %s damage." % [_n(a.delay), rad, where, dmg]
+			else:
+				s = "Blasts a %s m circle %s for %s damage." % [rad, where, dmg]
+		"field":
+			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
+			s = "Creates a %s m zone %s that lasts %s s." % [rad, where, dur]
+			if a.damage > 0.0:
+				s += " Enemies inside take %s damage per second." % dmg
+		"engage_dash":
+			s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
+		"dash":
+			s = "Dashes up to %s m toward the cursor." % rng
+		"blink":
+			s = "Teleports you up to %s m toward the cursor, instantly." % rng
+		"empower":
+			s = "Your next attack within %s s deals %s bonus damage and comes out at once." % [dur, dmg]
+		"shield":
+			s = "Shields you for %s for %s s." % [dmg, dur]
+		"ally_shield":
+			s = "Shields %s for %s for %s s." % [_ally_target(a), dmg, dur]
+		"ally_heal":
+			if a.duration > 0.0:
+				s = "Heals %s for %s over %s s." % [_ally_target(a), dmg, dur]
+			else:
+				s = "Heals %s for %s." % [_ally_target(a), dmg]
+		"haste":
+			var parts := PackedStringArray()
+			if a.move_speed_pct > 0.0:
+				parts.append("%d%% move speed" % roundi(a.move_speed_pct * 100.0))
+			if a.attack_speed_pct > 0.0:
+				parts.append("%d%% attack speed" % roundi(a.attack_speed_pct * 100.0))
+			var who := "you" if a.cast_range <= 0.0 else _ally_target(a)
+			s = "Gives %s +%s for %s s." % [who, " and +".join(parts), dur]
+		"repulse":
+			s = "Hits every enemy within %s m of you" % rad
+			s += (" for %s damage" % dmg) if a.damage > 0.0 else ""
+			s += " and knocks them %s m away." % _n(a.knockback)
+		_:
+			s = a.kind
+	var extra := _cc_text(a, rank)
+	if extra != "":
+		s += " " + extra
+	return s
+
+
+## Tooltip for a PassiveData (or anything with display_name / description).
+static func describe_passive(p) -> String:
+	if p == null:
+		return ""
+	var lines := PackedStringArray()
+	lines.append("[Passive] %s" % p.display_name)
+	var d: String = p.get("description") if p.get("description") != null else ""
+	if d != "":
+		lines.append(wrap_text(d))
+	var cd = p.get("cooldown")
+	if cd != null and cd > 0.0:
+		lines.append("Cooldown %s s" % _n(cd))
+	return "\n".join(lines)
+
+
+## Breaks `text` into lines of at most WRAP characters, at spaces.
+static func wrap_text(text: String, width := WRAP) -> String:
+	var out := PackedStringArray()
+	var line := ""
+	for word in text.split(" ", false):
+		if line != "" and line.length() + 1 + word.length() > width:
+			out.append(line)
+			line = word
+		else:
+			line = word if line == "" else line + " " + word
+	if line != "":
+		out.append(line)
+	return "\n".join(out)
+
+
+# ------------------------------------------------------------------ helpers
+
+static func _deals_damage(a: AbilityData) -> bool:
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse"]
+
+
+static func _ally_target(a: AbilityData) -> String:
+	var t := "the ally nearest the cursor within %s m (or you)" % _n(a.cast_range)
+	var r = _field(a, "ally_radius", 0.0)
+	if r >= 99.0:
+		return "every allied champion"
+	if r > 0.0:
+		t += ", and every ally within %s m of them" % _n(r)
+	if a.also_caster:
+		t += ", and you too"
+	return t
+
+
+static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
+	var t := _n(a.damage) if short else _ranked(a, "damage", "damage_per_rank", rank)
+	var ratios := PackedStringArray()
+	if a.ad_ratio > 0.0:
+		ratios.append("%d%% AD" % roundi(a.ad_ratio * 100.0))
+	if a.ap_ratio > 0.0:
+		ratios.append("%d%% AP" % roundi(a.ap_ratio * 100.0))
+	if ratios.size() > 0:
+		t += " (+%s)" % " +".join(ratios)
+	return t
+
+
+static func _cc_text(a: AbilityData, rank: int) -> String:
+	var parts := PackedStringArray()
+	if a.stun_duration > 0.0:
+		parts.append("Stuns for %s s." % _ranked(a, "stun_duration", "stun_per_rank", rank))
+	var silence = _field(a, "silence_duration", 0.0)
+	if silence > 0.0:
+		parts.append("Silences for %s s (no casting)." % _n(silence))
+	if a.slow_pct > 0.0:
+		if a.kind == "field":
+			parts.append("Slows enemies inside by %s%%." % _ranked_pct(a, rank))
+		else:
+			parts.append("Slows by %s%% for %s s." % [_ranked_pct(a, rank), _n(a.slow_duration)])
+	if a.missing_hp_ratio > 0.0:
+		parts.append("Deals +%s%% of the target's missing health." % _n(a.missing_hp_ratio * 100.0))
+	return " ".join(parts)
+
+
+static func _ranked_pct(a: AbilityData, rank: int) -> String:
+	var per = _field(a, "slow_pct_per_rank", 0.0)
+	if per == 0.0:
+		return str(roundi(a.slow_pct * 100.0))
+	var vals := PackedStringArray()
+	for r in _rank_count(a):
+		vals.append(_mark(str(roundi((a.slow_pct + per * r) * 100.0)), r, rank))
+	return " / ".join(vals)
+
+
+## "80" or, when the ability grows with rank, "80 / 110 / 140 / 170".
+static func _ranked(a: AbilityData, field: String, per_field: String, rank: int) -> String:
+	var base: float = a.get(field)
+	var per = _field(a, per_field, 0.0)
+	if per == 0.0:
+		return _n(base)
+	var vals := PackedStringArray()
+	for r in _rank_count(a):
+		vals.append(_mark(_n(base + per * r), r, rank))
+	return " / ".join(vals)
+
+
+static func _mark(text: String, r: int, rank: int) -> String:
+	return "[%s]" % text if rank > 0 and r == rank - 1 else text
+
+
+static func _rank_count(a: AbilityData) -> int:
+	var levels = _field(a, "rank_levels", null)
+	if levels != null and levels.size() > 0:
+		return levels.size()
+	return 3 if a.key == "R" else 4
+
+
+## A property that may not exist yet (fields added by later systems).
+static func _field(a, field: String, fallback):
+	var v = a.get(field)
+	return fallback if v == null else v
+
+
+## 3.0 -> "3", 2.5 -> "2.5".
+static func _n(x: float) -> String:
+	if is_equal_approx(x, roundf(x)):
+		return str(int(roundf(x)))
+	return ("%.2f" % x).rstrip("0").rstrip(".")

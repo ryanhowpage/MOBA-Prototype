@@ -52,6 +52,7 @@ color_tint = Color(1.0, 0.85, 0.35, 1)
 title = "Solar physicist"
 faction = "Kestrel"
 lore = "Was studying the dead star at the nebula's heart when the station went dark. Corona caught one of its last flares in a magnetic bottle and has been letting it out a little at a time."
+description = "Zone-control mage. Burn an area with Sunspot, then land the big, slow Coronal Drop stun on anyone still standing in it."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.4

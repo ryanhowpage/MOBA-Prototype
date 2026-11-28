@@ -50,6 +50,7 @@ color_tint = Color(0.4, 0.75, 0.85, 1)
 title = "Escort captain"
 faction = "Halcyon"
 lore = "Captained the escort ship that brought Halcyon's colonists out, until the ship was lost in the nebula. Keel still fights like there's a convoy behind them."
+description = "Speed and protection for a partner. Escort Burn and Brace boost you and an ally together, and Anchor Drop stuns whoever you chase."
 max_hp = 620.0
 hp_per_level = 100.0
 hp_regen = 1.7
