@@ -1,0 +1,434 @@
+class_name ClientWorld
+extends "res://core/main.gd"
+## The online match scene (net/client.tscn). It draws what the server sends and
+## nothing more: the same lane, lighting and fog as an offline match, plus a
+## puppet unit (Unit.puppet = true) for every unit the server says this team
+## can see. Snapshots set each puppet's position, health and status; puppets
+## never run the simulation. The player's champion is a NetChampion, so the
+## usual PlayerController, HUD and shop work unchanged and their orders go to
+## the server.
+##
+## Enemy champions stay as hidden puppets while out of sight, so the
+## scoreboard and top bar always list everyone (from the roster message).
+## Shots and zones arrive as effect messages and are drawn with the offline
+## classes in visual-only mode. Deaths of champions and structures are replayed
+## through Game.unit_died for the kill feed (Game pays no rewards for puppets).
+##
+## Esc asks before leaving. When the server starts the next match it welcomes
+## us again and this scene reloads.
+
+const MENU_SCENE := "res://menu.tscn"
+## Puppets further than this from where the server says they are jump there
+## (recall, blink, respawn) instead of sliding.
+const SNAP_DISTANCE := 6.0
+## How quickly puppets catch up with the newest snapshot (1/s).
+const SMOOTHING := 18.0
+
+var net: DedicatedServer = null
+var player: NetChampion = null
+## net id -> puppet unit
+var _units := {}
+## net id -> Vector3 position from the newest snapshot
+var _targets := {}
+var _hud: Hud = null
+var _attack_cleared_at := 0.0
+
+
+func _ready() -> void:
+	Game.reset()
+	_boot.call_deferred()
+
+
+func _boot() -> void:
+	net = DedicatedServer.instance(get_tree())
+	if not net.is_client() or net.my_champ_id == 0:
+		_back_to_menu("Not connected to a server.")
+		return
+	Game.world = self
+	_build_environment()
+	map_info = LaneMap.build(self)
+	# The server owns the towers and cores; ours arrive as puppets like any unit.
+	for n in get_children():
+		if n is Unit:
+			n.free()
+	var vision := ClientVision.new()
+	add_child(vision)
+	Game.vision = vision
+	add_child(FogOverlay.new())
+
+	net.units_spawned.connect(_on_spawned)
+	net.units_gone.connect(_on_gone)
+	net.snapshot_received.connect(_on_snapshot)
+	net.roster_received.connect(_apply_roster)
+	net.effects_received.connect(_on_effects)
+	net.unit_died.connect(_on_died)
+	net.match_over.connect(_on_match_over)
+	net.welcomed.connect(_on_welcomed)
+	net.disconnected.connect(_on_disconnected)
+
+	# Catch up on what arrived before this scene started. Our own champion
+	# first, so Game.player is set before anything checks it.
+	var spawns: Array = net.known_units.values()
+	spawns.sort_custom(func(a, b) -> bool: return a.id == net.my_champ_id and b.id != net.my_champ_id)
+	_on_spawned(spawns)
+	_apply_roster(net.last_roster)
+	if net.winner_team >= 0:
+		_on_match_over(net.winner_team)
+	_started = true
+
+
+## No waves and no bots here: the server runs the match.
+func _physics_process(_delta: float) -> void:
+	pass
+
+
+func _input(event: InputEvent) -> void:
+	# R restarts an offline match; online the server starts the next one.
+	if Game.game_over and event.is_action_pressed("restart"):
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("main_menu") and _leave == null:
+		get_viewport().set_input_as_handled()
+		_leave = LeavePrompt.new()
+		_leave.message = "Leave the online match?\n" + ("This stops the server you are hosting." if net.hosted_pid > 0 else "A bot takes over your champion.")
+		_leave.confirmed.connect(func() -> void: _back_to_menu(""))
+		_leave.tree_exited.connect(func() -> void: _leave = null)
+		add_child(_leave)
+
+
+func _process(delta: float) -> void:
+	var k := 1.0 - exp(-SMOOTHING * delta)
+	for id in _targets:
+		var u = _units.get(id)
+		if u == null or not is_instance_valid(u):
+			continue
+		var t: Vector3 = _targets[id]
+		if Game.flat_dist(u.global_position, t) > SNAP_DISTANCE:
+			u.global_position = t
+		else:
+			u.global_position = u.global_position.lerp(t, k)
+		if u is Ward:
+			u.life = maxf(0.0, u.life - delta)
+
+
+# ------------------------------------------------------------------ units
+
+func _on_spawned(spawns: Array) -> void:
+	for d in spawns:
+		var id: int = d.id
+		var u = _units.get(id)
+		if u != null and is_instance_valid(u):
+			# A champion coming back into sight.
+			u.set_meta("net_seen", true)
+			_targets[id] = Vector3(d.x, 0.0, d.z)
+			u.global_position = _targets[id]
+			continue
+		u = _make_unit(d)
+		if u != null:
+			u.set_meta("net_seen", true)
+
+
+func _make_unit(d: Dictionary):
+	var u = null
+	var team: int = d.team
+	match d.kind:
+		"champion":
+			var spawn: Vector2 = d.get("spawn", Vector2(d.x, d.z))
+			return _make_champion(d.id, team, d.get("data", ""), spawn, Vector3(d.x, 0.0, d.z))
+		"minion":
+			u = Minion.new()
+			u.configure(d.minion, team)
+		"tower":
+			u = Tower.new()
+			u.configure(team)
+		"core":
+			u = CoreStructure.new()
+			u.configure(team)
+		"ward":
+			var item := ItemData.new()
+			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}
+			u = Ward.new()
+			u.configure(team, null, item)
+			u.life = d.life
+		_:
+			# A kind this client doesn't know yet: a plain capsule with a bar.
+			u = Unit.new()
+			u.radius = d.get("radius", 0.5)
+			u.max_hp = d.get("max_hp", 100.0)
+			u.hp = u.max_hp
+			u.team = team
+	u.unit_name = d.name
+	return _add_puppet(u, d.id, Vector3(d.x, 0.0, d.z))
+
+
+func _make_champion(id: int, team: int, path: String, spawn: Vector2, pos: Vector3):
+	var data := DedicatedServer.load_champion(path)
+	if data == null:
+		push_warning("ClientWorld: unknown champion %s" % path)
+		return null
+	var mine := id == net.my_champ_id
+	var c: Champion = NetChampion.new() if mine else Champion.new()
+	c.apply_data(data, team)
+	c.spawn_point = Vector3(spawn.x, 0.0, spawn.y)
+	if mine:
+		player = c
+		player.net = net
+		player.is_player = true
+		Game.player = player
+	_add_puppet(c, id, pos)
+	if mine:
+		_build_player_view()
+	return c
+
+
+func _add_puppet(u, id: int, pos: Vector3):
+	u.puppet = true
+	u.set_meta("net_id", id)
+	u.set_meta("net_seen", false)
+	add_child(u)
+	u.global_position = pos
+	_units[id] = u
+	_targets[id] = pos
+	return u
+
+
+func _build_player_view() -> void:
+	var cam := CameraRig.new()
+	cam.follow = player
+	add_child(cam)
+	Game.camera = cam
+
+	var controller := PlayerController.new()
+	controller.champ = player
+	controller.cam = cam
+	add_child(controller)
+
+	_hud = Hud.new()
+	_hud.champ = player
+	_hud.online = true
+	add_child(_hud)
+	controller.hud = _hud
+
+
+func _on_gone(ids: PackedInt32Array) -> void:
+	for id in ids:
+		var u = _units.get(id)
+		if u == null or not is_instance_valid(u):
+			_units.erase(id)
+			_targets.erase(id)
+			continue
+		if u.is_champion:
+			# Out of sight: keep it (hidden) for the scoreboard.
+			u.set_meta("net_seen", false)
+		else:
+			_units.erase(id)
+			_targets.erase(id)
+			u.queue_free()
+
+
+func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
+	if player != null and is_instance_valid(player):
+		_apply_private(me)
+	for r in rows:
+		var u = _units.get(r[0])
+		if u == null or not is_instance_valid(u):
+			continue
+		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
+		u.rotation.y = r[3]
+		var flags: int = r[6]
+		u.max_hp = r[5]
+		u.hp = r[4]
+		u.shield = r[7]
+		u.alive = flags & DedicatedServer.FLAG_ALIVE != 0
+		u.targetable = flags & DedicatedServer.FLAG_TARGETABLE != 0
+		u.stun_time = 1.0 if flags & DedicatedServer.FLAG_STUNNED else 0.0
+		u.slow_time = 1.0 if flags & DedicatedServer.FLAG_SLOWED else 0.0
+		u.silence_time = 1.0 if flags & DedicatedServer.FLAG_SILENCED else 0.0
+		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
+		if u.is_champion:
+			u.level = maxi(1, r[8])
+			u.dashing = flags & DedicatedServer.FLAG_DASHING != 0
+			if u != player:
+				u.recall_left = 1.0 if flags & DedicatedServer.FLAG_RECALLING else -1.0
+		# Our own team's units are always drawn while alive; enemies follow the fog.
+		if u.team == net.my_team:
+			u.visible = u.alive
+
+
+## Our champion's private state: gold, mana, cooldowns, ranks, items...
+func _apply_private(me: Dictionary) -> void:
+	if me.is_empty():
+		return
+	var c := player
+	var restat := false
+	c.gold = me.gold
+	c.xp = me.xp
+	c.kills = me.kills
+	c.deaths = me.deaths
+	c.cs = me.cs
+	c.respawn_left = me.respawn_left
+	c.recall_left = me.recall_left
+	c.skill_points = me.skill_points
+	Game.match_time = me.match_time
+	for k in me.cooldowns:
+		c.cooldowns[k] = me.cooldowns[k]
+	if c.level != me.level:
+		c.level = me.level
+		restat = true
+	if c.ranks != me.ranks or c.talent_picks != me.talents:
+		c.ranks = me.ranks
+		c.talent_picks = me.talents
+		for k in c.base_abilities:
+			c._refresh_ability(k)
+		restat = true
+	var inv: Inventory = c.inventory
+	if _set_items(c, me.items):
+		restat = true
+	inv.ward_charges = me.ward_charges
+	inv.quest_gold = me.quest_gold
+	# Shop.can_undo only asks whether there is history; the server keeps the real one.
+	inv._undo = [{}] if me.can_undo else []
+	if restat:
+		c.recalculate_stats()
+		c.inventory_changed.emit(c)
+	c.max_mana = me.max_mana
+	c.mana = me.mana
+	var target: int = me.target
+	if target != 0:
+		c.attack_target = _units.get(target)
+		_attack_cleared_at = 0.0
+	elif c.attack_target != null:
+		# Give a click time to reach the server before dropping it.
+		_attack_cleared_at += get_process_delta_time()
+		if _attack_cleared_at > 0.4:
+			c.attack_target = null
+			_attack_cleared_at = 0.0
+
+
+## Puts the items with these ids in `c`'s slots (ward slot last). Returns true
+## if anything changed.
+func _set_items(c, ids: Array) -> bool:
+	var inv: Inventory = c.inventory
+	var changed := false
+	for slot in mini(ids.size(), Inventory.ITEM_SLOTS + 1):
+		var id: String = ids[slot]
+		var have = inv.get_slot(slot)
+		if (have == null and id == "") or (have != null and have.id == id):
+			continue
+		var item = Shop.get_item(id) if id != "" else null
+		if slot == Inventory.WARD_SLOT:
+			inv.ward = item
+		else:
+			inv.slots[slot] = item
+		changed = true
+	return changed
+
+
+## Every champion's level, score and items, once a second. Creates puppets for
+## champions we have never seen, and drops ones the server replaced.
+func _apply_roster(rows: Array) -> void:
+	if rows.is_empty():
+		return
+	var ids := {}
+	for r in rows:
+		var id: int = r[0]
+		ids[id] = true
+		var c = _units.get(id)
+		if c == null or not is_instance_valid(c):
+			var spawn: Vector2 = r[9]
+			c = _make_champion(id, r[1], r[2], spawn, Vector3(spawn.x, 0.0, spawn.y))
+			if c == null:
+				continue
+		c.level = r[3]
+		c.kills = r[4]
+		c.deaths = r[5]
+		c.cs = r[6]
+		if c != player:
+			c.gold = r[7]
+			if _set_items(c, r[8]):
+				c.inventory_changed.emit(c)
+	for id in _units.keys():
+		var u = _units[id]
+		if is_instance_valid(u) and u.is_champion and not ids.has(id) and u != player:
+			_units.erase(id)
+			_targets.erase(id)
+			u.queue_free()
+
+
+# ---------------------------------------------------------------- effects
+
+func _on_effects(effects: Array) -> void:
+	for fx in effects:
+		match fx.k:
+			"proj":
+				var t = _units.get(fx.dst)
+				if t == null or not is_instance_valid(t):
+					continue
+				var p := Projectile.new()
+				p.setup(_units.get(fx.src), t, 0.0, fx.speed, fx.col)
+				p.visual_only = true
+				add_child(p)
+				p.global_position = Vector3(fx.x, fx.y, fx.z)
+			"shot":
+				var s := Skillshot.new()
+				s.team = fx.team
+				s.dir = Vector3(fx.dx, 0.0, fx.dz)
+				s.speed = fx.speed
+				s.max_range = fx.range
+				s.width = fx.width
+				s.visual_only = true
+				add_child(s)
+				s.global_position = Vector3(fx.x, fx.y, fx.z)
+			"area":
+				var a := AreaEffect.new()
+				a.radius = fx.r
+				a.delay = fx.delay
+				a.visual_only = true
+				if fx.stun:
+					a.ability = AbilityData.new()
+					a.ability.stun_duration = 1.0
+				add_child(a)
+				a.global_position = Vector3(fx.x, 0.0, fx.z)
+			"field":
+				var f := FieldEffect.new()
+				f.ability = AbilityData.new()
+				f.ability.radius = fx.r
+				f.ability.delay = fx.delay
+				f.ability.duration = fx.dur
+				f.visual_only = true
+				add_child(f)
+				f.global_position = Vector3(fx.x, 0.0, fx.z)
+
+
+func _on_died(victim_id: int, killer_id: int) -> void:
+	var victim = _units.get(victim_id)
+	if victim == null or not is_instance_valid(victim):
+		return
+	var killer = _units.get(killer_id)
+	if killer != null and not is_instance_valid(killer):
+		killer = null
+	Game.unit_died.emit(victim, killer)
+
+
+# ------------------------------------------------------------ match flow
+
+func _on_match_over(winner_team: int) -> void:
+	Game.end_match(winner_team)
+
+
+## The server started the next match and gave us a champion again.
+func _on_welcomed(_champ_id: int, _team: int) -> void:
+	get_tree().reload_current_scene()
+
+
+func _on_disconnected() -> void:
+	_back_to_menu("Lost connection to the server.")
+
+
+func _back_to_menu(notice: String) -> void:
+	if net != null:
+		net.leave()
+	MainMenu.notice = notice
+	get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
