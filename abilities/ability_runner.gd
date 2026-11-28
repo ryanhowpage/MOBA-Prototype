@@ -100,6 +100,49 @@ static func ally_target(caster, point: Vector3, max_range: float):
 	return best
 
 
+## `amount` for a heal or shield the caster gives `t`: raised by the caster's
+## heal and shield power when `t` is another champion.
+static func ally_amount(caster, t, amount: float) -> float:
+	if t != caster and caster != null and "heal_shield_power" in caster:
+		return amount * (1.0 + caster.heal_shield_power)
+	return amount
+
+
+## Why `a` would do nothing for `caster` aimed at `point`, or "" if it can go.
+## Ally-only kinds need an ally in range.
+static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
+	if a == null:
+		return "Nothing to use"
+	if a.kind in ["ally_stasis", "ally_dash"] and ally_target(caster, point, a.cast_range) == caster:
+		return "No ally in range"
+	return ""
+
+
+## The caster dashes to just short of `t`, from where it stands now.
+static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void:
+	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
+	if to.length() < 0.05:
+		to = Vector3(1, 0, 0)
+	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + 0.3)
+	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), spd, on_arrive)
+
+
+## Grapple hit: the caster dashes to the enemy it caught.
+static func grapple_to(caster, t, a: AbilityData) -> void:
+	if caster == null or not is_instance_valid(caster) or not caster.alive or not t.alive:
+		return
+	Game.emit_fx("hooked", t, null, {"ability": a})
+	dash_to_unit(caster, t, maxf(a.speed, 12.0))
+
+
+## Interceptor Harness arrival: the ally's damage is shared with the caster.
+static func _guard_land(caster, t, a: AbilityData) -> void:
+	if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
+		return
+	t.set_guard(caster, a.guard_share, a.duration)
+	Game.emit_fx("guarded", t, null, {"ability": a, "guard": caster})
+
+
 static func _give_shield(t, amount: float, duration: float, caster = null) -> void:
 	t.shield = maxf(t.shield, amount)
 	t.shield_time = maxf(t.shield_time, duration)
@@ -186,20 +229,21 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
 			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
-				_give_shield(u, amount, a.duration, caster)
+				_give_shield(u, ally_amount(caster, u, amount), a.duration, caster)
 		"ally_heal":
 			# With a duration, the heal is spread over that time.
 			var amount := scaled_damage(caster, a)
 			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
+				var given: float = ally_amount(caster, u, amount)
 				if a.duration > 0.0 and u.has_method("apply_heal_over_time"):
-					u.apply_heal_over_time(amount, a.duration)
+					u.apply_heal_over_time(given, a.duration)
 				else:
-					u.heal(amount)
+					u.heal(given)
 				Relics.on_support(caster, u, "heal")
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
 			caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner._engage_land(caster, a))
-		"hook":
+		"hook", "grapple":
 			var s := Skillshot.new()
 			s.setup(caster, dir, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)
 			Game.world.add_child(s)
@@ -233,6 +277,27 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				if u.has_method("apply_amplify"):
 					u.apply_amplify(bonus, a.duration)
 				Game.emit_fx("amplified", u, null, {"ability": a})
+		"stasis":
+			caster.enter_stasis(a.duration)
+			Game.emit_fx("stasis", caster, null, {"ability": a})
+		"ally_stasis":
+			var t = ally_target(caster, point, a.cast_range)
+			if t != caster:
+				t.enter_stasis(a.duration)
+				Game.emit_fx("stasis", t, null, {"ability": a})
+		"ally_dash":
+			var t = ally_target(caster, point, a.cast_range)
+			if t != caster:
+				dash_to_unit(caster, t, a.speed, func(): AbilityRunner._guard_land(caster, t, a))
+		"reveal":
+			var target := Vector3(point.x, 0.0, point.z)
+			if Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			var probe := ScanProbe.new()
+			probe.configure(caster.team, a.radius, a.delay, a.duration)
+			Game.world.add_child(probe)
+			probe.global_position = Game.clamp_to_map(target)
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			var dest := Game.clamp_near(origin, origin + dir * dist)

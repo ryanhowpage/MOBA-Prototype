@@ -2,8 +2,10 @@ class_name Skillshot
 extends Node3D
 ## A straight projectile that hits the first enemy minion or champion in its
 ## path, applying its ability's stun or slow. Structures are ignored. A hook
-## also pulls the enemy it hits toward the caster. With `pierce` it keeps
-## going and hits every enemy in its path once.
+## also pulls the enemy it hits toward the caster. A grapple flies past
+## minions; the first enemy champion it hits pulls the caster to it, and a
+## miss refunds half its item cooldown. With `pierce` it keeps going and hits
+## every enemy in its path once.
 
 var caster = null
 var team := 0
@@ -56,15 +58,22 @@ func _process(delta: float) -> void:
 	for e in ([] if visual_only else Game.enemies_of(team)):
 		if e.is_structure or e.is_ward:
 			continue
+		if ability != null and ability.kind == "grapple" and not e.is_champion:
+			continue
 		if _hit.has(e):
 			continue
 		if Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius:
 			AbilityRunner.hit(caster, e, damage, ability)
 			if ability != null and ability.kind == "hook" and e.alive:
 				AbilityRunner.pull(caster, e, ability)
+			if ability != null and ability.kind == "grapple" and e.alive:
+				AbilityRunner.grapple_to(caster, e, ability)
 			if ability == null or not ability.pierce:
 				queue_free()
 				return
 			_hit[e] = true
 	if _traveled >= max_range:
+		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
+				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
+			caster.refund_active_cooldown(ability, 0.5)
 		queue_free()

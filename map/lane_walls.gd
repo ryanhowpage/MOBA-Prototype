@@ -1,0 +1,184 @@
+class_name LaneWalls
+extends RefCounted
+## The walls that line the lanes on the 5v5 map, as straight segments on the
+## ground plane, and the small amount of pathfinding they need.
+##
+## Like the asteroid rocks, walls only block walking: shots, dashes, blinks and
+## knockbacks pass over them, and anyone who lands inside one is pushed out to
+## the nearer face (Game.push_out_of_rocks). Units slide along a wall's face
+## (Game.slide_past_rocks).
+##
+## A unit whose straight line to its goal crosses a wall walks to a waypoint
+## next to a wall end first (an entryway, the river mouth or the base mouth),
+## chosen by `aim`. Waypoints sit just outside each wall end; the shortest
+## distances between them are worked out once when the map is built, so a
+## query only has to check which waypoints the unit and its goal can see.
+
+## Waypoints sit this far out from a wall's end, along it and to each side.
+const NODE_OUT := 1.6
+
+## Each wall as (ax, az, bx, bz).
+var segments := PackedVector4Array()
+## Half the walls' thickness: units keep this plus their radius from the
+## centre line.
+var half := 0.4
+
+var _nodes := PackedVector2Array()
+## Shortest walking distance between every pair of waypoints (INF if none),
+## row-major.
+var _dist := PackedFloat32Array()
+
+
+func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, rocks := PackedVector3Array(), map_half := 58.0) -> void:
+	segments = segs
+	half = thickness * 0.5
+	_build_nodes(rocks, map_half)
+
+
+func is_empty() -> bool:
+	return segments.is_empty()
+
+
+## `p` moved out of any wall it is inside, for a unit of `radius`. `from`, if
+## given, decides which face a point exactly on a wall's centre line goes to.
+func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
+	var q := Vector2(p.x, p.z)
+	var rr := half + radius
+	for s in segments:
+		var a := Vector2(s.x, s.y)
+		var b := Vector2(s.z, s.w)
+		var c := Geometry2D.get_closest_point_to_segment(q, a, b)
+		var d := q - c
+		var dl := d.length()
+		if dl >= rr:
+			continue
+		var n: Vector2
+		if dl > 0.001:
+			n = d / dl
+		else:
+			n = (b - a).orthogonal().normalized()
+			if from != null and n.dot(Vector2(from.x, from.z) - c) < 0.0:
+				n = -n
+		q = c + n * rr
+	return Vector3(q.x, p.y, q.y)
+
+
+## True if walking straight from `a` to `b` would cross a wall (ends included).
+func crosses(a: Vector2, b: Vector2) -> bool:
+	for s in segments:
+		var s0 := Vector2(s.x, s.y)
+		var s1 := Vector2(s.z, s.w)
+		var u := (s1 - s0).normalized() * half
+		if Geometry2D.segment_intersects_segment(a, b, s0 - u, s1 + u) != null:
+			return true
+	return false
+
+
+## Where a unit at `from` should head to reach `to`: `to` itself when the way
+## is clear of walls, otherwise the first waypoint of the shortest way round.
+func aim(from: Vector3, to: Vector3) -> Vector3:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	if not crosses(a, b):
+		return to
+	var n := _nodes.size()
+	var to_goal := PackedFloat32Array()
+	to_goal.resize(n)
+	var any_goal := false
+	for j in n:
+		if crosses(_nodes[j], b):
+			to_goal[j] = INF
+		else:
+			to_goal[j] = _nodes[j].distance_to(b)
+			any_goal = true
+	if not any_goal:
+		return to
+	var best := INF
+	var best_i := -1
+	for i in n:
+		var ni := _nodes[i]
+		var d0 := a.distance_to(ni)
+		# Already standing on this waypoint: aim past it.
+		if d0 < 0.5 or crosses(a, ni):
+			continue
+		var row := i * n
+		for j in n:
+			if to_goal[j] == INF:
+				continue
+			var total := d0 + _dist[row + j] + to_goal[j]
+			if total < best:
+				best = total
+				best_i = i
+	if best_i < 0:
+		return to
+	return Vector3(_nodes[best_i].x, to.y, _nodes[best_i].y)
+
+
+## The waypoints (for tests and debugging).
+func nodes() -> PackedVector2Array:
+	return _nodes
+
+
+func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
+	_nodes = PackedVector2Array()
+	for s in segments:
+		var a := Vector2(s.x, s.y)
+		var b := Vector2(s.z, s.w)
+		var u := (b - a).normalized()
+		var side := u.orthogonal()
+		for end in [[a, -u], [b, u]]:
+			var e: Vector2 = end[0]
+			var out: Vector2 = end[1]
+			for k in [-1.0, 1.0]:
+				var p: Vector2 = e + out * NODE_OUT + side * k * (half + NODE_OUT - 0.4)
+				p = _clear_of_rocks(p, rocks)
+				if absf(p.x) > map_half - 0.8 or absf(p.y) > map_half - 0.8:
+					continue
+				if _near_wall(p, half + 0.6):
+					continue
+				var dup := false
+				for q in _nodes:
+					if q.distance_to(p) < 0.8:
+						dup = true
+						break
+				if not dup:
+					_nodes.append(p)
+	# All-pairs shortest distances (Floyd-Warshall; a few dozen waypoints).
+	var n := _nodes.size()
+	_dist.resize(n * n)
+	for i in n:
+		for j in n:
+			if i == j:
+				_dist[i * n + j] = 0.0
+			elif j < i:
+				_dist[i * n + j] = _dist[j * n + i]
+			else:
+				_dist[i * n + j] = INF if crosses(_nodes[i], _nodes[j]) else _nodes[i].distance_to(_nodes[j])
+	for k in n:
+		var rk := k * n
+		for i in n:
+			var ik := _dist[i * n + k]
+			if ik == INF:
+				continue
+			var ri := i * n
+			for j in n:
+				var v := ik + _dist[rk + j]
+				if v < _dist[ri + j]:
+					_dist[ri + j] = v
+
+
+func _near_wall(p: Vector2, r: float) -> bool:
+	for s in segments:
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(s.x, s.y), Vector2(s.z, s.w))) < r:
+			return true
+	return false
+
+
+static func _clear_of_rocks(p: Vector2, rocks: PackedVector3Array) -> Vector2:
+	for o in rocks:
+		var c := Vector2(o.x, o.y)
+		var d := p - c
+		var rr := o.z + 1.0
+		if d.length() < rr:
+			p = c + (d.normalized() if d.length() > 0.001 else Vector2(1, 0)) * rr
+	return p

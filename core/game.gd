@@ -63,6 +63,10 @@ var map_info := {}
 ## the map (map/terrain.gd); empty on the single lane. Dashes, blinks and
 ## knockbacks fly over them, and anyone left inside one is pushed out.
 var obstacles := PackedVector3Array()
+## Walls lining the lanes (map/lane_walls.gd, filled by map/terrain.gd), or
+## null. Like the rocks they block walking only; units walking to a point
+## behind one go round through an entryway (Unit._move_toward).
+var walls = null
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
 ## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
@@ -103,6 +107,7 @@ func reset() -> void:
 	lanes = []
 	map_info = {}
 	obstacles = PackedVector3Array()
+	walls = null
 	tower_early_damage_taken = 1.0
 	arena_rect = Rect2()
 	tower_early_seconds = 0.0
@@ -175,9 +180,13 @@ func in_arena(p: Vector3) -> bool:
 	return arena_rect.grow(ARENA_MARGIN).has_point(Vector2(p.x, p.z))
 
 
-## `p` moved to the edge of any rock it is inside, for a unit of `radius`.
-## Use it on destinations so nobody is sent into a rock.
-func push_out_of_rocks(p: Vector3, radius := 0.0) -> Vector3:
+## `p` moved to the edge of any rock or lane wall it is inside, for a unit of
+## `radius`. Use it on destinations so nobody is sent into a rock. `from`
+## (where the unit stands), if given, picks the wall face a point on a wall's
+## centre line goes to.
+func push_out_of_rocks(p: Vector3, radius := 0.0, from = null) -> Vector3:
+	if walls != null:
+		p = walls.push_out(p, radius, from)
 	for o in obstacles:
 		var d := Vector2(p.x - o.x, p.z - o.y)
 		var rr := o.z + radius
@@ -189,10 +198,12 @@ func push_out_of_rocks(p: Vector3, radius := 0.0) -> Vector3:
 
 
 ## One step of walking from `from` to `to` for a unit of `radius`, sliding
-## along any rock in the way instead of stopping at it.
+## along any rock or lane wall in the way instead of stopping at it.
 func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
-	if obstacles.is_empty():
+	if obstacles.is_empty() and walls == null:
 		return to
+	if walls != null:
+		to = walls.push_out(to, radius, from)
 	var mv := Vector2(to.x - from.x, to.z - from.z)
 	var p := to
 	for o in obstacles:

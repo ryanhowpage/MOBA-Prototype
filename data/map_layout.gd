@@ -68,6 +68,13 @@ extends Resource
 ## quadrants get the same rocks reflected, so every side plays the same.
 ## Keep gaps of 2 m or more between rocks so nobody gets wedged.
 @export var rocks := PackedVector3Array()
+## Walls along the jungle side of the lanes, as (ax, az, bx, bz) segments
+## in blue's west quadrant; reflected into the other three quadrants like the
+## rocks. The gaps between segments are the entryways into the jungle. Keep
+## walls clear of the lane strips, camps and pits, and 2 m or more from rocks.
+@export var walls := PackedVector4Array()
+@export var wall_thickness := 0.8
+@export var wall_height := 1.1
 ## Loose scrap scattered over the jungle floor, per quadrant (decoration only).
 @export var debris_per_quadrant := 70
 ## Seed for where the scrap and the rocks' shapes fall, so the map looks the same every match.

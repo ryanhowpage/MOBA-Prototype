@@ -60,6 +60,11 @@ func _think() -> void:
 func _think_common() -> bool:
 	if champ.skill_points > 0:
 		_spend_skill_points()
+	# Item actives never interrupt an attack, so using one doesn't end the
+	# think. Checked first so a stasis can still save a bot that is recalling.
+	if not champ.dashing and not champ.at_fountain():
+		enemy = _pick_enemy()
+		_try_item_actives(champ.hp / champ.max_hp)
 	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
 		return true
 	if champ.at_fountain():
@@ -102,9 +107,6 @@ func _think_common() -> bool:
 	# 5v5: base-teleport toward its lane when that beats the walk.
 	if champ.at_fountain() and _try_base_teleport():
 		return true
-
-	# Item actives never interrupt an attack, so using one doesn't end the think.
-	_try_item_actives()
 
 	if _ability_delay <= 0.0 and _try_support():
 		_ability_delay = _rng.randf_range(0.6, 1.4)
@@ -520,7 +522,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 
 ## Uses item actives (Z / X) when their simple trigger is met. Returns true
 ## if it used one.
-func _try_item_actives() -> bool:
+func _try_item_actives(hp_ratio: float) -> bool:
 	for i in champ.inventory.active_items().size():
 		if not champ.can_use_active(i):
 			continue
@@ -543,7 +545,68 @@ func _try_item_actives() -> bool:
 				var ally = _ally_fighting_champion(a.cast_range)
 				if ally != null:
 					return champ.use_active(i, ally.global_position)
+			"stasis":
+				# Last resort: nearly dead with an enemy champion on top of it.
+				if hp_ratio < 0.2 and _enemy_champion_near(champ, 7.0):
+					return champ.use_active(i, champ.global_position)
+			"ally_stasis":
+				var ally = _ally_in_danger(a.cast_range, 0.25, 6.0)
+				if ally != null:
+					return champ.use_active(i, ally.global_position)
+			"ally_dash":
+				# Only while healthy enough to soak some of the damage.
+				var ally = _ally_in_danger(a.cast_range, 0.4, 4.0)
+				if ally != null and hp_ratio > 0.5:
+					return champ.use_active(i, ally.global_position)
+			"grapple":
+				# Chase down a low enemy champion that is just out of reach.
+				if not _enemy_valid() or not enemy.is_champion or _in_enemy_tower_range(enemy.global_position, 0.0):
+					continue
+				var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+				if dist >= 5.0 and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.4 and hp_ratio > 0.5:
+					return champ.use_active(i, _predict(dist / maxf(a.speed, 0.1)))
+			"reveal":
+				var spot = _scan_spot(a.cast_range)
+				if spot != null:
+					return champ.use_active(i, spot)
 	return false
+
+
+## True if a visible enemy champion is within `dist` of `u`.
+func _enemy_champion_near(u, dist: float) -> bool:
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(e.global_position, u.global_position) <= dist:
+			return true
+	return false
+
+
+## Another allied champion within `max_range` below `below` health share
+## with a visible enemy champion within `enemy_dist` of it, or null.
+func _ally_in_danger(max_range: float, below: float, enemy_dist: float):
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team) or u == champ:
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > max_range + u.radius:
+			continue
+		if u.hp < u.max_hp * below and _enemy_champion_near(u, enemy_dist):
+			return u
+	return null
+
+
+## Where to send a scan: a spot up the lane in the fog, out of combat, with
+## no allied sight source near it. Null when there is none or it's fighting.
+func _scan_spot(max_range: float):
+	if champ.at_fountain() or champ.is_recalling() or champ.is_channeling() or (_enemy_valid() and enemy.is_champion):
+		return null
+	var l = _lane()
+	if l == null:
+		return null
+	var ts: float = l.team_progress(champ.team, champ.global_position) + minf(max_range * 0.6, 14.0)
+	var p: Vector3 = Game.clamp_to_map(l.team_point(champ.team, ts))
+	for s in Game.vision.sight_sources(champ.team):
+		if s != champ and Game.flat_dist(s.global_position, p) < 8.0:
+			return null
+	return p
 
 
 ## An allied champion within `max_range` (others before itself) that is
