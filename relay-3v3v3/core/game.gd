@@ -279,6 +279,13 @@ func team_name(t: int) -> String:
 	return TEAM_NAMES[t] if t >= 0 and t < TEAM_NAMES.size() else "Neutral"
 
 
+## The name of the map this match plays (The Delta, Relay Prime or The Spire).
+func map_name() -> String:
+	if team_count == 3:
+		return MatchSetup.MAP_DELTA
+	return MatchSetup.MAP_PRIME if lanes.size() > 1 else MatchSetup.MAP_SPIRE
+
+
 ## The teams in play this match, in id order.
 func teams() -> Array:
 	return TEAMS.slice(0, team_count)

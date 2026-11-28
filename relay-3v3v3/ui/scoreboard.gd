@@ -55,6 +55,8 @@ func _draw() -> void:
 	var headers := ["Champion", "Level", "K / D", "CS", "Gold", "Spells", "Items"]
 	for i in headers.size():
 		draw_string(font, Vector2(COLS[i], 21), headers[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
+	# The map's name, at the right of the Champion column.
+	draw_string(font, Vector2(COLS[0], 21), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, COLS[1] - COLS[0] - 16, 13, DarkRelay.UI_LINE)
 	var y := HEADER_H
 	var teams := _teams()
 	for t in Game.teams():

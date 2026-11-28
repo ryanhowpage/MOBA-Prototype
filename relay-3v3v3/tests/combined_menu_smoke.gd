@@ -1,8 +1,8 @@
 extends Node
 ## Smoke test for the combined client's menu:
 ##   godot --headless --path . res://tests/combined_menu_smoke.tscn
-## Presses "Single player 3v3v3" and checks champion select opens with three
-## teams of three, then goes back to the menu, presses "Single player 5v5" and
+## Presses "Single player: The Delta (3v3v3)" and checks champion select opens with three
+## teams of three, then goes back to the menu, presses "Single player: Relay Prime (5v5)" and
 ## checks the select is back to two teams.
 ## With a display and a folder after "--", also saves menu.png and
 ## select_3v3v3.png / select_5v5.png there.
@@ -34,7 +34,7 @@ func _run() -> void:
 			break
 		var menu: MainMenu = get_tree().current_scene
 		await _shot("menu.png")
-		var label := "Single player 3v3v3" if pass_mode == MatchSetup.Mode.THREE_TEAMS else "Single player 5v5"
+		var label := "Single player: The Delta (3v3v3)" if pass_mode == MatchSetup.Mode.THREE_TEAMS else "Single player: Relay Prime (5v5)"
 		var button := _find_button(menu, label)
 		_check(button != null, "menu has a \"%s\" button" % label)
 		if button == null:

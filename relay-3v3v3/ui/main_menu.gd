@@ -1,6 +1,6 @@
 class_name MainMenu
 extends Control
-## The first screen (menu.tscn): Single player 5v5, Single player 3v3v3, Multiplayer,
+## The first screen (menu.tscn): Single player: Relay Prime (5v5), Single player: The Delta (3v3v3), Multiplayer,
 ## Champions, Items and builds, Settings, Feedback / Report bug
 ## (ui/feedback_form.gd), Quit.
 ##
@@ -90,8 +90,8 @@ func _build() -> void:
 	_main_box = VBoxContainer.new()
 	_main_box.add_theme_constant_override("separation", 12)
 	col.add_child(_main_box)
-	_main_box.add_child(_button("Single player 5v5", _on_single_player))
-	_main_box.add_child(_button("Single player 3v3v3", _on_three_teams))
+	_main_box.add_child(_button("Single player: %s (5v5)" % MatchSetup.MAP_PRIME, _on_single_player))
+	_main_box.add_child(_button("Single player: %s (3v3v3)" % MatchSetup.MAP_DELTA, _on_three_teams))
 	_main_box.add_child(_button("Multiplayer", _show_join))
 	_main_box.add_child(_button("Champions", open_champions))
 	_main_box.add_child(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())))
@@ -177,7 +177,7 @@ func _on_single_player() -> void:
 	_open_offline(MatchSetup.Mode.CLASSIC)
 
 
-## Opens champion select set to 3v3v3 (three teams of three, triangle map).
+## Opens champion select set to The Delta (3v3v3: three teams of three, triangle map).
 func _on_three_teams() -> void:
 	_open_offline(MatchSetup.Mode.THREE_TEAMS)
 
@@ -185,7 +185,7 @@ func _on_three_teams() -> void:
 func _open_offline(mode: MatchSetup.Mode) -> void:
 	var setup: MatchSetup = SETUP
 	setup.mode = mode
-	# "Single player 5v5" opens at 5v5; the size buttons still change it.
+	# "Single player: Relay Prime" opens at 5v5; the size buttons still change it.
 	if mode == MatchSetup.Mode.CLASSIC:
 		Game.picked_team_size = mini(5, setup.max_team_size())
 	Game.picked_champion = null

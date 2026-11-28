@@ -158,6 +158,8 @@ func _ready() -> void:
 		_place_feed())
 
 	Game.match_ended.connect(_on_match_ended)
+	# Name the map in the feed as the match starts.
+	(func() -> void: notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)).call_deferred()
 
 
 func _set_help_expanded(on: bool) -> void:
