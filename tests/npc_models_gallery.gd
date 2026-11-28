@@ -2,6 +2,7 @@ extends Node3D
 ## Gallery of the creep, jungle and objective models, for review screenshots
 ## (needs a display, not --headless):
 ##   godot --path . res://tests/npc_models_gallery.tscn -- /tmp/shots
+## (add `fx` after the folder to render only the death bursts)
 ## Lays every model out at its in-game size under the match lighting, then
 ## saves one screenshot per group into the folder given and quits.
 ## Also checks every builder returns a model with a "Body" node, and exits
@@ -27,6 +28,13 @@ func _ready() -> void:
 
 func _run() -> void:
 	await _frames(10)
+	if OS.get_cmdline_user_args().has("fx"):
+		get_window().size = Vector2i(1200, 1200)
+		for n in get_tree().get_nodes_in_group("model"):
+			n.visible = false
+		await _death_shots()
+		get_tree().quit(0)
+		return
 	# Match camera angle (steep), then low three-quarter close-ups.
 	await _shot("creeps_game.png", Vector3(0, 0, -1.5), 9.0, 57.0)
 	await _shot("jungle_game.png", Vector3(-1, 0, 13.5), 12.0, 57.0)
@@ -40,6 +48,7 @@ func _run() -> void:
 	await _shot("relay_beast.png", Vector3(16, 0, 38), 5.5, 32.0, "beast", 2.5)
 	await _shot("ruins.png", Vector3(0, 0, 46), 5.0, 26.0, "ruins")
 	await _portraits()
+	await _death_shots()
 	print("gallery done, %d failures" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -100,7 +109,7 @@ func _portraits() -> void:
 		add_child(m)
 		m.position = Vector3(0, 0, -15)
 		m.rotation_degrees.y = 35.0
-		await _frames(2)
+		await get_tree().create_timer(1.5).timeout  # let idle particles fill in
 		var box := _bounds(m)
 		var r := box.size.length() * 0.5
 		var c := box.get_center()
@@ -112,6 +121,31 @@ func _portraits() -> void:
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("portraits/%s.png" % spec[0]))
 		print("saved portrait ", spec[0])
 		m.queue_free()
+
+
+## One shot per death burst, taken mid-explosion, into fx/ in the folder.
+func _death_shots() -> void:
+	DirAccess.make_dir_recursive_absolute(_dir.path_join("fx"))
+	# Warm-up burst off camera, so shader compiles don't eat the first shot.
+	NpcFx.death(self, Vector3(0, 0, 100), "melee", BLUE, 0.5)
+	await get_tree().create_timer(1.5).timeout
+	var specs := [["melee", BLUE, 0.45], ["caster", RED, 0.4], ["cannon", BLUE, 0.6],
+		["minor_a", DarkRelay.NEBULA, 0.6], ["minor_b", DarkRelay.NEBULA, 0.6], ["minor_c", DarkRelay.NEBULA, 0.6],
+		["major", DarkRelay.NEBULA, 1.1], ["salvage", DarkRelay.NEBULA.lightened(0.25), 1.0],
+		["salvage_last", NpcModels.LOOT, 1.0], ["relay_beast", NpcModels.RELAY, 1.4], ["tower", DarkRelay.SIGNAL, 1.0]]
+	for spec in specs:
+		var at := Vector3(0, 0, -15)
+		NpcFx.death(self, at, spec[0], spec[1], spec[2])
+		NpcFx.hit(self, at + Vector3(0.8, 0, 0) * spec[2], spec[1], spec[2])
+		var r: float = 1.7 * spec[2] + 0.4
+		var p := deg_to_rad(20.0)
+		var c := at + Vector3(0, 1.2 * spec[2], 0)
+		_cam.global_position = c + Vector3(0, sin(p), cos(p)) * r / sin(deg_to_rad(_cam.fov * 0.5))
+		_cam.look_at(c)
+		await get_tree().create_timer(0.12).timeout
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("fx/death_%s.png" % spec[0]))
+		print("saved fx ", spec[0])
+		await get_tree().create_timer(2.8).timeout
 
 
 func _bounds(root: Node3D) -> AABB:
