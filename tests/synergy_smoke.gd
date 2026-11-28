@@ -1,7 +1,7 @@
 extends Node
 ## Headless test for pair synergies. Run from the project folder:
 ##   godot --headless --path . res://tests/synergy_smoke.tscn
-## Plays 3v3 (Dart, Lumen, Cordon vs Flashpoint, Regolith, Lumen) and checks
+## Plays 3v3 (Beepis, Lumen, Cordon vs Flashpoint, Regolith, Lumen) and checks
 ## the bonds that form, a passive bond's stats, a proximity bond switching on
 ## and off, and a combo bond firing once per cooldown only on the partner's
 ## stun. Prints PASS/FAIL lines; exits 1 on any failure.
@@ -48,7 +48,7 @@ func _run() -> void:
 	print("\n== Pick screen")
 	var names := Synergies.bonds_for([dart, lumen, cordon]).map(func(s): return s.display_name)
 	names.sort()
-	_check(names == ["Sanctuary", "Tailwind"], "Dart, Lumen and Cordon are bonded: %s" % str(names))
+	_check(names == ["Sanctuary", "Tailwind"], "Beepis, Lumen and Cordon are bonded: %s" % str(names))
 	_check(Synergies.bonds_for([dart, flash]).is_empty(), "unbonded champions show no bonds")
 
 	var old_blue := setup.blue_team.duplicate()
@@ -73,8 +73,8 @@ func _run() -> void:
 	var c_cordon = _champ(Game.TEAM_BLUE, "ironvow.tres")
 	var c_flash = _champ(Game.TEAM_RED, "ember.tres")
 	var c_rego = _champ(Game.TEAM_RED, "gravel.tres")
-	_check(absf(c_dart.move_speed - (dart.move_speed + 0.15)) < 0.001 and absf(c_lumen.move_speed - (lumen.move_speed + 0.15)) < 0.001, "Tailwind (passive): Dart and Lumen move faster all match")
-	_check(_champ(Game.TEAM_RED, "lumen.tres").synergy_stats.is_empty(), "red's Lumen has no bond with blue's Dart")
+	_check(absf(c_dart.move_speed - (dart.move_speed + 0.15)) < 0.001 and absf(c_lumen.move_speed - (lumen.move_speed + 0.15)) < 0.001, "Tailwind (passive): Beepis and Lumen move faster all match")
+	_check(_champ(Game.TEAM_RED, "lumen.tres").synergy_stats.is_empty(), "red's Lumen has no bond with blue's Beepis")
 
 	# Sanctuary: proximity.
 	c_cordon.global_position = Vector3(0, 0, 8)
