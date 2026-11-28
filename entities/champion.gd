@@ -496,8 +496,14 @@ func order_undo() -> bool:
 	return Shop.undo(self)
 
 
-## Uses one consumable `item_id` from the consumable bar (keys 1 and 2). It
-## doesn't interrupt attacks, recall or channels.
+## Swaps item slots `a` and `b` (0-5): dragging an item on the item bar.
+## Works anywhere, any time; the number keys follow the item.
+func order_swap_slots(a: int, b: int) -> bool:
+	return inventory != null and inventory.swap_slots(a, b)
+
+
+## Uses one of consumable `item_id` from its item slot. It doesn't interrupt
+## attacks, recall or channels.
 func order_use_consumable(item_id: String) -> bool:
 	var it := Shop.get_item(item_id)
 	var ok := inventory != null and it != null and inventory.use_consumable(it)

@@ -8,8 +8,6 @@ extends CanvasLayer
 
 ## A team buff row was clicked (5v5); main.gd passes it to the controller.
 signal team_buff_pressed(index)
-## A consumable on the item bar was clicked; the controller uses it.
-signal consumable_pressed(index)
 
 var champ = null
 ## The opponent, set by main.gd. The scoreboard lists every champion, so the
@@ -67,7 +65,7 @@ func _ready() -> void:
 	_items = InventoryBar.new()
 	_items.champ = champ
 	add_child(_items)
-	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -450, -200, 450, -140)
+	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -370, -200, 370, -140)
 
 	_recall = ProgressBar.new()
 	_recall.max_value = Champion.RECALL_TIME
@@ -124,7 +122,7 @@ func _ready() -> void:
 	_items.alignment = BoxContainer.ALIGNMENT_CENTER
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
-	_items.consumable_clicked.connect(func(i): consumable_pressed.emit(i))
+	_items.slot_dropped.connect(_on_slot_dropped)
 
 	_banner = _label(Vector2.ZERO, 64)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -171,10 +169,11 @@ func _set_help_expanded(on: bool) -> void:
 	_help.text = "\n".join([
 		"Right-click: move / attack   A + left-click: attack-move   S: stop",
 		"Q W E R: abilities at cursor   Ctrl + Q/W/E/R: learn a rank",
-		"D/F: utility spells   Z/X: item actives   4: ward   Ctrl + 1/2: talent",
-		"1/2: health / mana consumable   B: recall   T: base teleport",
+		"1-6: use the item in that slot (drag items to rearrange)   7: ward",
+		"D/F: utility spells   Z/X: item actives   Ctrl + 1/2: talent",
+		"B: recall   T: base teleport",
 		"G: recapture / pick up / use cell   H: last-hit helper",
-		"F5-F8 (or click the strip): team buffs from pool gold   5: relic",
+		"F5-F8 (or click the strip): team buffs from pool gold   8: relic",
 		"P: shop (at your fountain)   Tab (hold): scoreboard   C: attack range",
 		"Space: center camera   Y: camera lock   Wheel: zoom",
 		menu_keys + "   F10: audio",
@@ -361,6 +360,13 @@ func _on_slot_right_clicked(slot: int) -> void:
 		_shop.sell_slot(slot)
 	else:
 		_shop.open_slot(slot)
+
+
+## An item was dragged onto another slot: swap them (an order, so it reaches
+## the server online). Number keys follow the item.
+func _on_slot_dropped(from: int, to: int) -> void:
+	if champ != null and is_instance_valid(champ) and not Game.game_over:
+		champ.order_swap_slots(from, to)
 
 
 func _on_match_ended(winner_team: int) -> void:

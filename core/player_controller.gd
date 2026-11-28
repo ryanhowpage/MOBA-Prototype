@@ -61,10 +61,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.order_pick_talent(0)
 	elif event.is_action_pressed("talent_2", false, true):
 		champ.order_pick_talent(1)
-	elif event.is_action_pressed("consumable_1", false, true):
-		use_consumable(0)
-	elif event.is_action_pressed("consumable_2", false, true):
-		use_consumable(1)
+	elif _slot_key(event) >= 0:
+		use_slot(_slot_key(event))
 	elif event.is_action_pressed("place_ward"):
 		champ.order_place_ward(cam.mouse_ground_point())
 	elif event.is_action_pressed("item_active_1"):
@@ -115,20 +113,41 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.set_range_ring_visible(_show_range)
 
 
-## Keys 1 and 2: the consumable at `index` on the consumable bar. Says why
-## in the HUD when it can't be used.
-func use_consumable(index: int) -> void:
-	var bar := Inventory.consumable_bar()
-	if index < 0 or index >= bar.size() or champ == null or champ.inventory == null:
+## Item slot (0-5) whose key `event` presses, or -1. Exact match, so
+## Ctrl + 1 / Ctrl + 2 still pick talents.
+func _slot_key(event: InputEvent) -> int:
+	for i in Inventory.ITEM_SLOTS:
+		if event.is_action_pressed("item_slot_%d" % (i + 1), false, true):
+			return i
+	return -1
+
+
+## Number keys 1-6: use the item in that slot. A consumable is drunk; an
+## item with an active fires it at the cursor (like Z / X). Says why in the
+## HUD when nothing happens.
+func use_slot(slot: int) -> void:
+	if champ == null or champ.inventory == null:
 		return
-	var it: ItemData = bar[index]
-	var why: String = champ.inventory.why_cannot_use(it)
-	if why != "":
-		if hud != null:
-			hud.notice("%s: %s" % [it.display_name, why])
-		Game.emit_fx("order_failed", champ)
+	var it: ItemData = champ.inventory.get_slot(slot)
+	var why := ""
+	if it == null:
 		return
-	champ.order_use_consumable(it.id)
+	if it.is_consumable():
+		why = champ.inventory.why_cannot_use(it)
+		if why == "":
+			champ.order_use_consumable(it.id)
+			return
+	elif it.active != null:
+		var index: int = champ.inventory.active_items().find(it)
+		if index >= 0 and champ.use_active(index, cam.mouse_ground_point()):
+			return
+		why = "not ready" if index >= 0 and not champ.can_use_active(index) \
+				else champ.why_active_fails(index, cam.mouse_ground_point())
+	else:
+		why = "nothing to use"
+	if hud != null and why != "":
+		hud.notice("%s: %s" % [it.display_name, why])
+	Game.emit_fx("order_failed", champ)
 
 
 func _process(_delta: float) -> void:
