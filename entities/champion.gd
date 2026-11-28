@@ -31,6 +31,8 @@ var gold_carry := 0.0
 var cs := 0
 var kills := 0
 var deaths := 0
+## Enemy champion kills this champion helped with (see Game._assisters).
+var assists := 0
 
 var mana := 0.0
 var max_mana := 0.0

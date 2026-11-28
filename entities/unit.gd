@@ -55,6 +55,11 @@ var is_monster := false
 var cc_by = null
 var cc_until := 0.0
 var cc_was_stun := false
+## Champions who took part in a fight around this unit, for assist gold:
+## champion -> match_time they last did. Enemies land here when they damage,
+## stun or slow it; allies when they heal or shield it. See note_assist() and
+## Game._assisters().
+var assist_marks := {}
 var gold_value := 0
 ## Online client only: this unit mirrors one on the server (net/client_world.gd
 ## sets its state from snapshots), so it never runs the simulation itself.
@@ -219,10 +224,25 @@ func _simulate(delta: float) -> void:
 	_tick_combat(delta)
 
 
+## Remembers that champion `src` just fought over this champion (damage, crowd
+## control, a heal or a shield), for assist gold. Only champions keep marks.
+func note_assist(src) -> void:
+	if not is_champion or src == null or src == self or not is_instance_valid(src) or not src.is_champion:
+		return
+	assist_marks[src] = Game.match_time
+	if assist_marks.size() > 12:
+		var cutoff := Game.match_time - 60.0
+		for k in assist_marks.keys():
+			if not is_instance_valid(k) or assist_marks[k] < cutoff:
+				assist_marks.erase(k)
+
+
 ## Records that `src` just stunned or slowed this unit for `duration`.
 func mark_cc(src, duration: float, was_stun: bool) -> void:
 	if src == null or duration <= 0.0:
 		return
+	if is_instance_valid(src) and src.team != team:
+		note_assist(src)
 	cc_by = src
 	cc_until = Game.match_time + duration + 0.25
 	cc_was_stun = was_stun
@@ -391,6 +411,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0})
 	if is_champion and source != null and is_instance_valid(source) and source.is_champion and source.team != team:
 		source.call_for_help_time = 2.0
+		if dealt > 0.0:
+			note_assist(source)
 	_on_damaged(dmg, source)
 	if src != null:
 		src._on_damage_dealt(self, dealt)
