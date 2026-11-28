@@ -81,10 +81,10 @@ func _build() -> void:
 	add_child(center)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 16)
+	col.add_theme_constant_override("separation", 10)
 	center.add_child(col)
 
-	var title := _label("Choose your champion", 40)
+	var title := _label("Choose your champion", 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	var sub := _label("Testing setup: bots fill every other slot. Click, 1-9 or the arrow keys to pick, Enter to start.", 16)
@@ -95,7 +95,7 @@ func _build() -> void:
 	var row := GridContainer.new()
 	row.columns = mini(GRID_COLUMNS, maxi(1, _champions.size()))
 	row.add_theme_constant_override("h_separation", 10)
-	row.add_theme_constant_override("v_separation", 10)
+	row.add_theme_constant_override("v_separation", 8)
 	var grid_center := CenterContainer.new()
 	grid_center.add_child(row)
 	col.add_child(grid_center)

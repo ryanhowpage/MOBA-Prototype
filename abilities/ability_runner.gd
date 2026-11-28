@@ -113,7 +113,7 @@ static func _repulse(caster, a: AbilityData) -> void:
 		if Game.flat_dist(c, e.global_position) > a.radius + e.radius:
 			continue
 		hit(caster, e, base, a)
-		if not e.alive or a.knockback <= 0.0:
+		if not e.alive or a.knockback == 0.0:
 			continue
 		var away := Vector3(e.global_position.x - c.x, 0.0, e.global_position.z - c.z)
 		var dist := a.knockback
