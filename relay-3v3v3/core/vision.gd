@@ -8,12 +8,12 @@ extends Node
 ## Kept separate from rendering (core/fog_overlay.gd) so a server can run it.
 
 ## Per team: instance id -> true for each enemy unit that team sees.
-var _seen: Array = [{}, {}]
+var _seen: Array = [{}, {}, {}]
 ## Per team: until this match time every enemy is visible (Relay Sweep),
 ## stealthed wards excepted.
-var reveal_all_until := [0.0, 0.0]
+var reveal_all_until := [0.0, 0.0, 0.0]
 ## Per team: until this match time enemy wards are visible (Relay Sweep).
-var reveal_wards_until := [0.0, 0.0]
+var reveal_wards_until := [0.0, 0.0, 0.0]
 
 
 func _ready() -> void:
@@ -26,15 +26,15 @@ func _process(_delta: float) -> void:
 
 
 func rebuild() -> void:
-	var sources: Array = [[], []]
+	var sources: Array = [[], [], []]
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.sight_radius > 0.0 and u.team < sources.size():
 			sources[u.team].append(u)
-	var seen: Array = [{}, {}]
+	var seen: Array = [{}, {}, {}]
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
 			continue
-		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		for t in Game.teams():
 			if t == u.team:
 				continue
 			if u.is_structure or _swept(u, t) or _spotted(u, sources[t]):

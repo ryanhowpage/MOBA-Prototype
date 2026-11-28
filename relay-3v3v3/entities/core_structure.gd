@@ -69,6 +69,8 @@ func _process(delta: float) -> void:
 	_crystal_mat.emission_energy_multiplier = 2.0 + 2.5 * damage + (0.5 + 1.5 * damage) * sin(_pulse)
 
 
-func _on_death(_killer) -> void:
-	Game.end_match(Game.TEAM_RED if team == Game.TEAM_BLUE else Game.TEAM_BLUE)
+## The team that destroyed the core wins (3v3v3: the first core to fall ends
+## the match). See Game.destroyer_team for kills with no clear killer.
+func _on_death(killer) -> void:
+	Game.end_match(Game.destroyer_team(self, killer))
 	visible = false

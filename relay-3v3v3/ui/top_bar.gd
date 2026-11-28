@@ -9,7 +9,7 @@ const COL_GOLD := Color(1.0, 0.82, 0.35)
 const BAR_SIZE := Vector2(300, 58)
 
 ## Most towers each team has had, so destroyed ones still show as hollow pips.
-var _tower_peak := [0, 0]
+var _tower_peak := [0, 0, 0]
 
 
 func _ready() -> void:
@@ -27,8 +27,8 @@ func _draw() -> void:
 	box.corner_radius_top_right = 0
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
-	var kills := [0, 0]
-	var towers := [0, 0]
+	var kills := [0, 0, 0]
+	var towers := [0, 0, 0]
 	for u in Game.units:
 		if not is_instance_valid(u):
 			continue

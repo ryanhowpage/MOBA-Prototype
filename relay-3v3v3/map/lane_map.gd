@@ -186,7 +186,7 @@ static func _ground(parent: Node3D) -> void:
 
 
 static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
-	var team_col := Color(0.3, 0.55, 1.0) if t == Game.TEAM_BLUE else Color(1.0, 0.32, 0.28)
+	var team_col := Game.team_color(t)
 	var mi := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 6.0

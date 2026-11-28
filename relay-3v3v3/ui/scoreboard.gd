@@ -31,7 +31,7 @@ func _process(_delta: float) -> void:
 
 
 func _teams() -> Array:
-	var out := [[], []]
+	var out := [[], [], []]
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion:
 			out[u.team].append(u)

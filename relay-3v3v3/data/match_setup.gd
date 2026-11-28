@@ -15,17 +15,44 @@ const LANE_AUTO := -1
 const LANE_JUNGLE := 3
 const LANE_CHOICES := {LANE_AUTO: "Auto", 0: "Top", 1: "Mid", 2: "Bottom", LANE_JUNGLE: "Jungle"}
 
+## Which mode the match plays. CLASSIC is two teams (the single lane, or
+## the 5v5 map at five per team); THREE_TEAMS is three teams of three on the
+## triangle map. Pick it here so both stay playable.
+enum Mode { CLASSIC, THREE_TEAMS }
+@export var mode: Mode = Mode.CLASSIC
+## Champions per team in 3v3v3.
+const THREE_TEAM_SIZE := 3
+
 ## Champions per team. Uses the first `team_size` entries of each roster.
 @export_range(1, 5) var team_size := 2
 ## ChampionData resources for the blue team. The first one is the player.
 @export var blue_team: Array = []
 ## ChampionData resources for the red team.
 @export var red_team: Array = []
+## ChampionData resources for the green team (3v3v3 only).
+@export var green_team: Array = []
+
+
+## How many teams play in this mode (Game.team_count).
+func team_count() -> int:
+	return 3 if mode == Mode.THREE_TEAMS else 2
+
+
+## The roster list for `team` (blue, red or green).
+func _list(team: int) -> Array:
+	match team:
+		Game.TEAM_BLUE:
+			return blue_team
+		Game.TEAM_RED:
+			return red_team
+		Game.TEAM_GREEN:
+			return green_team
+	return []
 
 
 ## The champions that actually play for `team`, capped at team_size.
 func roster(team: int) -> Array:
-	var list: Array = blue_team if team == Game.TEAM_BLUE else red_team
+	var list: Array = _list(team)
 	return list.slice(0, mini(team_size, list.size()))
 
 
@@ -34,7 +61,7 @@ func roster(team: int) -> Array:
 ## your teammates, the roster's usual first champion takes that teammate's place,
 ## so the same champion is never on your team twice.
 func roster_for(team: int, pick: ChampionData = null, size := 0) -> Array:
-	var list: Array = (blue_team if team == Game.TEAM_BLUE else red_team).duplicate()
+	var list: Array = _list(team).duplicate()
 	if team == Game.TEAM_BLUE and pick != null:
 		var at := -1
 		for i in list.size():
@@ -53,7 +80,10 @@ func roster_for(team: int, pick: ChampionData = null, size := 0) -> Array:
 
 ## Most champions per team the rosters can fill.
 func max_team_size() -> int:
-	return maxi(1, mini(blue_team.size(), red_team.size()))
+	var n := mini(blue_team.size(), red_team.size())
+	if mode == Mode.THREE_TEAMS:
+		n = mini(n, green_team.size())
+	return maxi(1, n)
 
 
 ## Like roster_for(), but `overrides[slot]` (a ChampionData or null) replaces

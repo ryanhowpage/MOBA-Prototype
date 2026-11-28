@@ -12,10 +12,10 @@ var points: PackedVector3Array = PackedVector3Array()
 ## Width of the lane strip, in metres.
 var width := 7.0
 ## Towers and gates standing on this lane, per team (filled by the map).
-var structures := [[], []]
+var structures := [[], [], []]
 ## Per team: true once that team's gate on this lane is destroyed, so the
 ## other team's minions spawn stronger here.
-var gate_down := [false, false]
+var gate_down := [false, false, false]
 
 var _cum: PackedFloat32Array = PackedFloat32Array()
 

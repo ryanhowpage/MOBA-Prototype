@@ -1,5 +1,21 @@
 # Ryan's Relay: Phase 2 (in progress)
 
+> **This folder is the 3v3v3 project**, kept apart from the main game so it
+> can't break it. It is its own Godot project (open `relay-3v3v3/project.godot`);
+> the main game's editor and exports skip this folder because it has its own
+> `project.godot`. It started as a copy of the main game at commit `b436207`
+> (main, 2026-11-28). To merge back later, diff this folder against the repo
+> root at that commit: every difference is 3v3v3 work. The build plan is the
+> "3v3v3 mode handoff" doc. Progress:
+>
+> 1. Three teams in the core: done (`tests/three_teams_core_smoke.tscn`)
+> 2. Triangle map
+> 3. Spawning and waves
+> 4. Objectives
+> 5. Bots
+> 6. UI
+
+
 One lane, played offline with and against bots. Phase 1 asked whether laning
 feels good: auto-attacks, last-hitting, trading and wave control. Phase 2 asks
 whether **sharing a lane** works: 2v2 or 3v3 in one lane, utility champions,

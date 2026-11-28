@@ -43,7 +43,7 @@ static func bonds_for(champs: Array) -> Array:
 func _ready() -> void:
 	Game.synergies = self
 	var all := load_all()
-	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+	for t in Game.teams():
 		var team_champs := []
 		for u in Game.units:
 			if is_instance_valid(u) and u.is_champion and u.team == t:

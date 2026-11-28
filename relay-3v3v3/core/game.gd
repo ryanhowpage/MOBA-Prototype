@@ -14,14 +14,26 @@ signal fx(kind: String, unit, pos: Vector3, info: Dictionary)
 
 const TEAM_BLUE := 0
 const TEAM_RED := 1
-## Jungle monsters and other neutral units: enemies of both teams.
-const TEAM_NEUTRAL := 2
+## The third team, only in play in 3v3v3 (see team_count).
+const TEAM_GREEN := 2
+## Jungle monsters and other neutral units: enemies of every team.
+const TEAM_NEUTRAL := 3
+## Every player team, in id order. Per-team arrays are sized to this, so they
+## work in either mode; loops over the teams in play use teams() instead.
+const TEAMS := [TEAM_BLUE, TEAM_RED, TEAM_GREEN]
+const TEAM_NAMES := ["Blue", "Red", "Green"]
+## Team colours by id. Neutral uses NEUTRAL_COLOR.
+const TEAM_COLORS := [Color(0.3, 0.55, 1.0), Color(1.0, 0.32, 0.28), Color(0.45, 0.9, 0.5)]
 
 ## Map bounds of the single-lane map (the lane runs along X). The map in
 ## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
 const MAP_HALF_X := 48.0
 const MAP_HALF_Z := 11.0
 const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
+
+## Teams in play this match: 2 (5v5 and the small modes) or 3 (3v3v3). Set
+## by the match setup before anything spawns.
+var team_count := 2
 
 ## Radius around a dying minion in which enemy champions earn XP.
 const XP_SHARE_RADIUS := 12.0
@@ -44,8 +56,8 @@ var picked_team_size := 0
 ## Bot picks from the select screen, per team ([blue, red]), indexed by team
 ## slot. Champions: a ChampionData or null (the roster's usual champion).
 ## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
-var picked_bot_champions: Array = [[], []]
-var picked_bot_lanes: Array = [[], []]
+var picked_bot_champions: Array = [[], [], []]
+var picked_bot_lanes: Array = [[], [], []]
 ## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty
 ## means the default for the champion's class.
 var picked_relics: Array = []
@@ -98,6 +110,7 @@ func reset() -> void:
 	vision = null
 	match_time = 0.0
 	game_over = false
+	team_count = 2
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
 	floor_size = Vector2(170, 90)
 	lanes = []
@@ -219,7 +232,7 @@ func award_gold(champ, amount: float, skim := true) -> void:
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
 		return
 	var keep := amount
-	if skim and pool != null and champ.team <= TEAM_RED:
+	if skim and pool != null and is_team(champ.team):
 		var cut := amount * rules.pool_skim
 		pool.add(champ.team, cut)
 		keep -= cut
@@ -240,14 +253,43 @@ func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
 	fx.emit(kind, unit, p, info)
 
 
-## Colour for a team (blue, red, or neutral gold for monsters).
+## Colour for a team (blue, red, green, or neutral gold for monsters).
 func team_color(t: int) -> Color:
-	match t:
-		TEAM_BLUE:
-			return Color(0.3, 0.55, 1.0)
-		TEAM_RED:
-			return Color(1.0, 0.32, 0.28)
+	if t >= 0 and t < TEAM_COLORS.size():
+		return TEAM_COLORS[t]
 	return NEUTRAL_COLOR
+
+
+## "Blue", "Red" or "Green" ("Neutral" for anything else).
+func team_name(t: int) -> String:
+	return TEAM_NAMES[t] if t >= 0 and t < TEAM_NAMES.size() else "Neutral"
+
+
+## The teams in play this match, in id order.
+func teams() -> Array:
+	return TEAMS.slice(0, team_count)
+
+
+## True if `t` is a player team (not neutral, not -1).
+func is_team(t: int) -> bool:
+	return t >= 0 and t < TEAMS.size()
+
+
+## The other teams in play, from `t`'s point of view.
+func enemy_teams(t: int) -> Array:
+	return teams().filter(func(o): return o != t)
+
+
+## The team credited with destroying `u`: the killer's team when the killer
+## is on a player team other than `u`'s. With two teams in play an unclear
+## kill (no killer, or a neutral one) goes to the only other team, as it
+## always did; with three it goes to nobody (-1).
+func destroyer_team(u, killer) -> int:
+	if killer != null and is_instance_valid(killer) and is_team(killer.team) and killer.team != u.team:
+		return killer.team
+	if team_count == 2 and is_team(u.team):
+		return 1 - u.team
+	return -1
 
 
 ## The lane closest to `p`, or null on a map without lanes.
@@ -297,9 +339,12 @@ func _on_unit_died(u, killer) -> void:
 			award_gold(killer_champ, u.gold_value)
 		return
 
+	# Structures pay every champion of the team that destroyed them, and only
+	# that team (3v3v3: the third team gets nothing).
+	var credited := destroyer_team(u, killer)
 	if u.is_structure:
 		for c in units:
-			if is_instance_valid(c) and c.is_champion and c.team != u.team:
+			if is_instance_valid(c) and c.is_champion and c.team == credited:
 				award_gold(c, u.gold_value)
 		return
 
@@ -308,11 +353,12 @@ func _on_unit_died(u, killer) -> void:
 		award_gold(killer_champ, u.gold_value)
 		killer_champ.cs += 1
 
-	# XP is split between enemy champions nearby. Sharing a lane costs XP,
-	# with a small bonus so it is a trade-off rather than a pure loss.
+	# XP is split between nearby champions of the team that killed the minion.
+	# Sharing a lane costs XP, with a small bonus so it is a trade-off rather
+	# than a pure loss.
 	var near := []
 	for c in units:
-		if is_instance_valid(c) and c.is_champion and c.alive and c.team != u.team:
+		if is_instance_valid(c) and c.is_champion and c.alive and c.team == credited:
 			if flat_dist(c.global_position, u.global_position) <= XP_SHARE_RADIUS:
 				near.append(c)
 	if near.size() > 0:

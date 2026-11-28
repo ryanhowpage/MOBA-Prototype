@@ -45,7 +45,12 @@ say which shared files you touched and why.
 - New classes get `class_name` and a `##` doc comment explaining what they do.
 - Use `Game.flat_dist` for distances on the ground plane; the lane runs along X.
 - Per-frame simulation runs in `_process` (via `Unit._simulate`), not `_physics_process`.
-- Colours: blue team `Color(0.3, 0.55, 1.0)`, red team `Color(1.0, 0.32, 0.28)`.
+- Colours: blue team `Color(0.3, 0.55, 1.0)`, red team `Color(1.0, 0.32, 0.28)`,
+  green team (3v3v3) `Color(0.45, 0.9, 0.5)`. Use `Game.team_color(t)`.
+- Teams: `Game.TEAMS` is every team (blue 0, red 1, green 2; neutral is 3).
+  Loop over `Game.teams()` (the teams in play) instead of `[TEAM_BLUE, TEAM_RED]`,
+  size per-team arrays for three teams, and credit kills with
+  `Game.destroyer_team(u, killer)`, never "the other team".
 - Look: the "Ryan's Relay" neon nebula style. Palette constants and material helpers
   (dark hull bodies, glowing team rims, glow materials, chamfered UI panels) live in
   `core/dark_relay.gd`; use them for new visuals instead of new hard-coded colours.

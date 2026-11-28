@@ -60,7 +60,7 @@ signal match_over(winner_team: int)
 signal disconnected
 
 ## Bump whenever an RPC signature or the snapshot layout changes.
-const PROTOCOL_VERSION := 4
+const PROTOCOL_VERSION := 5
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

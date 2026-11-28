@@ -46,8 +46,8 @@ var _detail: RichTextLabel
 ## Bot picks, per team ([blue, red]) and team slot: a ChampionData (null =
 ## the roster's usual champion) and a MatchSetup lane choice. core/main.gd
 ## copies them to Game when the match starts.
-var bot_champions: Array = [[], []]
-var bot_lanes: Array = [[], []]
+var bot_champions: Array = [[], [], []]
+var bot_lanes: Array = [[], [], []]
 var _bots_box: VBoxContainer
 ## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
 var _bot_controls: Array = [[], []]

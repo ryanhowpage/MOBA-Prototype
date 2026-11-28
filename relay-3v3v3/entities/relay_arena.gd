@@ -55,7 +55,7 @@ func _ready() -> void:
 	light.light_energy = 1.4
 	add_child(light)
 	light.global_position = center + Vector3(0, 6, 0)
-	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+	for t in Game.teams():
 		var p := spawn_point(t)
 		var portal := NpcModels.relay_gate()
 		portal.scale = Vector3.ONE * 0.45

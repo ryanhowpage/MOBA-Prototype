@@ -5,6 +5,9 @@ extends Node3D
 ## also pulls the enemy it hits toward the caster. With `pierce` it keeps
 ## going and hits every enemy in its path once.
 
+## Shot colour per team (blue, red, green): paler than the team colour.
+const SHOT_COLORS := [Color(0.6, 0.85, 1.0), Color(1.0, 0.6, 0.35), Color(0.6, 1.0, 0.65)]
+
 var caster = null
 var team := 0
 var dir := Vector3.FORWARD
@@ -38,7 +41,7 @@ func _ready() -> void:
 	cap.height = width * 2.2
 	mi.mesh = cap
 	mi.rotation_degrees.x = 90.0
-	var col := Color(0.6, 0.85, 1.0) if team == Game.TEAM_BLUE else Color(1.0, 0.6, 0.35)
+	var col: Color = SHOT_COLORS[team] if Game.is_team(team) else Color(1.0, 0.6, 0.35)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.emission_enabled = true
