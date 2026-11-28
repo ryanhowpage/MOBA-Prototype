@@ -34,7 +34,7 @@ const COLORS := {
 	"stun": Color("FFE04A"), "slow": Color("3FD6E8"), "silence": Color("B07CFF"), "stasis": Color("FFD873"),
 	"shield": Color("DDF3FF"), "burn": Color("FF6A1F"), "wounds": Color("B3122E"), "jammed": Color("FF3FD0"),
 	"haste": Color("6CFFB4"), "revealed": Color("FF8A3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
-	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("5A5F80"),
+	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
 }
 
 var unit: Node3D
@@ -263,7 +263,7 @@ func _build(id: String) -> Node3D:
 				"life": 0.6, "speed": 2.0, "dir": Vector3.UP, "spread": 5.0, "size": 0.1})
 		"regen":
 			_emit(n, {"tex": "plus", "col": c, "box": Vector3(0.4, 0.3, 0.4) * sc, "pos": chest, "amount": 12, "life": 1.0,
-				"speed": 0.8, "dir": Vector3.UP, "size": 0.42})
+				"speed": 0.8, "dir": Vector3.UP, "size": 0.5})
 		"blinded":
 			_emit(n, {"tex": "smoke", "col": Color(c, 0.7), "sphere": 0.4 * sc, "pos": chest, "amount": 10,
 				"life": 1.4, "speed": 0.2, "size": 0.8, "grow": 1.6})
