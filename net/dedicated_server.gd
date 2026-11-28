@@ -38,6 +38,10 @@ signal snapshot_received(tick: int, units: Array, me: Dictionary)
 signal roster_received(rows: Array)
 signal effects_received(effects: Array)
 signal unit_died(victim_id: int, killer_id: int)
+## 5v5 map objects that aren't units: tower ruins and the salvage drop.
+signal props_received(props: Dictionary)
+## A line for the HUD feed (team system events, or why G did nothing).
+signal notice_received(text: String, color: Color)
 signal match_over(winner_team: int)
 signal disconnected
 
@@ -65,6 +69,9 @@ const ROW_SIZE := 9
 const ROWS_PER_PACKET := 24
 ## Private state (gold, cooldowns...) goes out every this many ticks.
 const PRIVATE_EVERY := 3
+## Rows that haven't changed are skipped, but every unit is sent at least
+## this often (ticks), in case an unreliable packet was lost.
+const FULL_EVERY := 15
 const FLAG_ALIVE := 1
 const FLAG_WINDING_UP := 2
 const FLAG_STUNNED := 4
@@ -84,7 +91,8 @@ var team_size := 0
 ## Server state ----------------------------------------------------------
 ## The running match scene (net/server_main.gd), or null between matches.
 var world = null
-## peer id -> {champ, pick: ChampionData, known: Dictionary, tokens: float, joined_at: float}
+## peer id -> {champ, pick: ChampionData, known: Dictionary, last: Dictionary
+## (net id -> last row sent), tokens: float, joined_at: float}
 ## champ is null while the player is still choosing a champion.
 var _peers := {}
 ## peer ids that connected but haven't said hello yet -> seconds connected
@@ -190,10 +198,18 @@ func attach_world(w) -> void:
 	if not Game.unit_died.is_connected(_on_unit_died):
 		Game.unit_died.connect(_on_unit_died)
 	w.child_entered_tree.connect(_on_world_child)
+	var ts = Game.team_systems
+	if ts != null:
+		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
+		ts.drones_taken.connect(func(t, n): _notice_all("%s took the salvage (%d / %d)" % [
+			"Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
+		ts.pool_items_unlocked.connect(func(t): _notice_all("%s can now buy items with pool gold"
+			% ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
 	for peer_id in _peers.keys():
 		var p: Dictionary = _peers[peer_id]
 		p.champ = null
 		p.known = {}
+		p.last = {}
 		if p.pick != null:
 			_assign_champion(peer_id)
 
@@ -220,10 +236,13 @@ func _physics_process(delta: float) -> void:
 	if _roster_left <= 0.0:
 		_roster_left = ROSTER_INTERVAL
 		roster = _roster_rows()
+	var props := _props_state() if not roster.is_empty() else {}
 	for peer_id in _peers:
 		_send_view(peer_id, effects)
 		if not roster.is_empty() and _peers[peer_id].champ != null:
 			_roster.rpc_id(peer_id, roster)
+			if not props.is_empty():
+				_props.rpc_id(peer_id, props)
 	_stats_left -= delta
 	if _stats_left <= 0.0:
 		_stats_left = STATS_INTERVAL
@@ -335,6 +354,7 @@ func _send_view(peer_id: int, effects: Array) -> void:
 		return
 	var team: int = champ.team
 	var rows := PackedFloat32Array()
+	var full := _tick % FULL_EVERY == 0
 	var now_known := {}
 	var spawns := []
 	for u in Game.units:
@@ -346,12 +366,16 @@ func _send_view(peer_id: int, effects: Array) -> void:
 		now_known[id] = true
 		if not p.known.has(id):
 			spawns.append(_describe(u))
-		rows.append_array([id, u.global_position.x, u.global_position.z, u.rotation.y,
+		var row := PackedFloat32Array([id, u.global_position.x, u.global_position.z, u.rotation.y,
 			u.hp, u.max_hp, _flags(u), u.shield, u.level if u.is_champion else 0])
+		if full or p.last.get(id) != row:
+			rows.append_array(row)
+			p.last[id] = row
 	var gone := PackedInt32Array()
 	for id in p.known:
 		if not now_known.has(id):
 			gone.append(id)
+			p.last.erase(id)
 	p.known = now_known
 	if not spawns.is_empty():
 		_spawn.rpc_id(peer_id, spawns)
@@ -395,6 +419,15 @@ func _describe(u) -> Dictionary:
 		d.kind = "tower"
 	elif u is CoreStructure:
 		d.kind = "core"
+	elif u is SalvageDrone:
+		d.kind = "drone"
+	elif u is Monster:
+		d.kind = "monster"
+		d.radius = u.radius
+		d.max_hp = u.max_hp
+	elif u is LaneGate:
+		d.kind = "gate"
+		d.max_hp = u.max_hp
 	elif u is Ward:
 		d.kind = "ward"
 		d.life = u.life
@@ -451,7 +484,32 @@ func _private_state(c) -> Dictionary:
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
 		"can_undo": inv != null and inv.can_undo(),
 		"match_time": Game.match_time,
+		"channel_left": c.channel_left, "channel_time": c.channel_time, "channel_label": c.channel_label,
+		"pool_gold": Game.pool.gold[c.team] if Game.pool != null else 0.0,
+		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 	}
+
+
+## 5v5: where the tower ruins are (and whether a tower stands on each), and
+## the salvage drop if one is on the ground. Empty on the single lane.
+func _props_state() -> Dictionary:
+	var ts = Game.team_systems
+	if ts == null:
+		return {}
+	var ruins := []
+	for r in ts.ruins:
+		if is_instance_valid(r):
+			ruins.append([r.global_position.x, r.global_position.z, r.flips, r.has_tower()])
+	var drop := []
+	if ts.drop != null and is_instance_valid(ts.drop):
+		drop = [ts.drop.global_position.x, ts.drop.global_position.z, ts.drop.time_left]
+	return {"ruins": ruins, "drop": drop}
+
+
+func _notice_all(text: String, color: Color) -> void:
+	for peer_id in _peers:
+		if _peers[peer_id].champ != null:
+			_notice.rpc_id(peer_id, text, color)
 
 
 ## Every champion's public score line, for the scoreboard and top bar. Sent
@@ -538,6 +596,7 @@ func _restart_match() -> void:
 	for peer_id in _peers:
 		_peers[peer_id].champ = null
 		_peers[peer_id].known = {}
+		_peers[peer_id].last = {}
 	get_tree().reload_current_scene()
 
 
@@ -605,7 +664,7 @@ func rpc_hello(version: int) -> void:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
-	_peers[peer_id] = {"champ": null, "pick": null, "known": {}, "tokens": ORDER_BURST, "joined_at": Time.get_ticks_msec()}
+	_peers[peer_id] = {"champ": null, "pick": null, "known": {}, "last": {}, "tokens": ORDER_BURST, "joined_at": Time.get_ticks_msec()}
 	_lobby.rpc_id(peer_id, _lobby_info())
 
 
@@ -671,6 +730,20 @@ func rpc_pick_talent(index: int) -> void:
 	var c = _order_champ()
 	if c != null:
 		c.order_pick_talent(index)
+
+
+## G: recapture a ruin or pick up the salvage (5v5). The answer comes back
+## as a notice when it didn't work.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_interact() -> void:
+	var c = _order_champ()
+	if c == null:
+		return
+	var why := "Nothing to interact with here"
+	if Game.team_systems != null:
+		why = Game.team_systems.interact(c)
+	if why != "":
+		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -793,6 +866,7 @@ func send_stop() -> void: rpc_stop.rpc_id(1)
 func send_cast(key: String, p: Vector3) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z))
 func send_level_ability(key: String) -> void: rpc_level_ability.rpc_id(1, key)
 func send_pick_talent(index: int) -> void: rpc_pick_talent.rpc_id(1, index)
+func send_interact() -> void: rpc_interact.rpc_id(1)
 func send_place_ward(p: Vector3) -> void: rpc_place_ward.rpc_id(1, Vector2(p.x, p.z))
 func send_recall() -> void: rpc_recall.rpc_id(1)
 func send_buy(item_id: String) -> void: rpc_buy.rpc_id(1, item_id)
@@ -874,6 +948,16 @@ func _effects(effects: Array) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _died(victim_id: int, killer_id: int) -> void:
 	unit_died.emit(victim_id, killer_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _props(props: Dictionary) -> void:
+	props_received.emit(props)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _notice(text: String, color: Color) -> void:
+	notice_received.emit(text, color)
 
 
 @rpc("authority", "call_remote", "reliable")

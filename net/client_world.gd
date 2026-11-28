@@ -32,6 +32,9 @@ var _units := {}
 var _targets := {}
 var _hud: Hud = null
 var _attack_cleared_at := 0.0
+## 5v5 props drawn from the server's props message.
+var _ruins: Array = []
+var _drop: SalvageDrop = null
 
 
 func _ready() -> void:
@@ -46,11 +49,14 @@ func _boot() -> void:
 		return
 	Game.world = self
 	_build_environment()
-	map_info = LaneMap.build(self)
-	# The server owns the towers and cores; ours arrive as puppets like any unit.
+	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false)
+	# The server owns towers, cores and gates (they arrive as puppets like any
+	# unit) and spawns the jungle; our camps only draw their rings.
 	for n in get_children():
 		if n is Unit:
 			n.free()
+		elif n is JungleCamp:
+			n.data = null
 	var vision := ClientVision.new()
 	add_child(vision)
 	Game.vision = vision
@@ -62,6 +68,10 @@ func _boot() -> void:
 	net.roster_received.connect(_apply_roster)
 	net.effects_received.connect(_on_effects)
 	net.unit_died.connect(_on_died)
+	net.props_received.connect(_on_props)
+	net.notice_received.connect(func(text: String, col: Color) -> void:
+		if _hud != null:
+			_hud.notice(text, col))
 	net.match_over.connect(_on_match_over)
 	net.welcomed.connect(_on_welcomed)
 	net.disconnected.connect(_on_disconnected)
@@ -146,6 +156,21 @@ func _make_unit(d: Dictionary):
 		"core":
 			u = CoreStructure.new()
 			u.configure(team)
+		"drone":
+			u = SalvageDrone.new()
+			u.configure_drone(TEAM_RULES)
+		"monster":
+			u = Monster.new()
+			u.team = Game.TEAM_NEUTRAL
+			u.is_monster = true
+			u.radius = d.radius
+			u.max_hp = d.max_hp
+			u.hp = u.max_hp
+			u.bar_width = 1.0 + u.radius
+			u.bar_height_offset = u.radius * 2.4 + 0.6
+		"gate":
+			u = LaneGate.new()
+			u.configure(team, d.max_hp, 0.0)
 		"ward":
 			var item := ItemData.new()
 			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}
@@ -295,6 +320,12 @@ func _apply_private(me: Dictionary) -> void:
 		c.inventory_changed.emit(c)
 	c.max_mana = me.max_mana
 	c.mana = me.mana
+	c.channel_left = me.channel_left
+	c.channel_time = me.channel_time
+	c.channel_label = me.channel_label
+	if Game.pool != null:
+		Game.pool.gold[c.team] = me.pool_gold
+		Game.pool.items_unlocked[c.team] = me.pool_unlocked
 	var target: int = me.target
 	if target != 0:
 		c.attack_target = _units.get(target)
@@ -400,6 +431,37 @@ func _on_effects(effects: Array) -> void:
 				f.visual_only = true
 				add_child(f)
 				f.global_position = Vector3(fx.x, 0.0, fx.z)
+
+
+## Tower ruins (recapture with G) and the salvage drop, drawn with the offline
+## classes. Their logic runs on the server; here they only show where they are.
+func _on_props(props: Dictionary) -> void:
+	var ruins: Array = props.get("ruins", [])
+	while _ruins.size() > ruins.size():
+		_ruins.pop_back().queue_free()
+	for i in ruins.size():
+		var r: Array = ruins[i]
+		if i >= _ruins.size():
+			var ruin := TowerRuin.new()
+			ruin.rules = TEAM_RULES
+			add_child(ruin)
+			_ruins.append(ruin)
+		var node: TowerRuin = _ruins[i]
+		node.global_position = Vector3(r[0], 0.0, r[1])
+		node.flips = r[2]
+		node.visible = not r[3]
+	var drop: Array = props.get("drop", [])
+	if drop.is_empty():
+		if _drop != null and is_instance_valid(_drop):
+			_drop.queue_free()
+		_drop = null
+	else:
+		if _drop == null or not is_instance_valid(_drop):
+			_drop = SalvageDrop.new()
+			_drop.rules = TEAM_RULES
+			add_child(_drop)
+		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
+		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
 
 
 func _on_died(victim_id: int, killer_id: int) -> void:

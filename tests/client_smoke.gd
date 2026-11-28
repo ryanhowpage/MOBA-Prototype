@@ -140,6 +140,13 @@ func _run() -> void:
 		await _wait(0.5)
 		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s put it on cooldown (%.1f s)" % [key, me.cooldowns.get(key, 0.0)])
 
+	# G at the fountain: the server answers why nothing happened.
+	var notices := []
+	_net.notice_received.connect(func(text, _c): notices.append(text))
+	me.order_interact()
+	await _wait(0.5)
+	_check(not notices.is_empty(), "G reaches the server and it answers (\"%s\")" % (notices[0] if notices.size() > 0 else ""))
+
 	# Walk toward the middle, steering every frame like a held right-click.
 	var start := me.global_position
 	var dest := Vector3(0.0, 0.0, start.z)

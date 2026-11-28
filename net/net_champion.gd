@@ -111,3 +111,10 @@ func order_place_ward(p: Vector3) -> bool:
 func start_recall() -> void:
 	if alive and not is_recalling():
 		net.send_recall()
+
+
+## G (5v5): recapture a ruin or pick up the salvage. The server checks range
+## and gold and answers with a notice if it didn't work.
+func order_interact() -> void:
+	if alive:
+		net.send_interact()

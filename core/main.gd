@@ -53,16 +53,7 @@ func _start_match() -> void:
 	Game.reset()
 	Game.world = self
 	_build_environment()
-	if _team_size() >= FIVE_V_FIVE_SIZE:
-		map_info = ThreeLaneMap.build(self, THREE_LANE)
-		Game.rules = TEAM_RULES
-		Game.pool = TeamPool.new(TEAM_RULES)
-		var systems := TeamSystems.new()
-		systems.rules = TEAM_RULES
-		add_child(systems)
-		Game.team_systems = systems
-	else:
-		map_info = LaneMap.build(self)
+	_build_map(_team_size())
 
 	var vision := Vision.new()
 	add_child(vision)
@@ -134,6 +125,24 @@ func _physics_process(delta: float) -> void:
 	if _wave_timer <= 0.0:
 		_wave_timer = WAVE_INTERVAL
 		_spawn_wave()
+
+
+## Builds the map for a match of `size` per team: the three-lane map with the
+## team systems for 5v5, otherwise the single lane. Also used by the dedicated
+## server, and by the online client with `systems` false (it only draws the map;
+## the server runs camps, ruins and drones).
+func _build_map(size: int, systems := true) -> void:
+	if size >= FIVE_V_FIVE_SIZE:
+		map_info = ThreeLaneMap.build(self, THREE_LANE)
+		Game.rules = TEAM_RULES
+		Game.pool = TeamPool.new(TEAM_RULES)
+		if systems:
+			var ts := TeamSystems.new()
+			ts.rules = TEAM_RULES
+			add_child(ts)
+			Game.team_systems = ts
+	else:
+		map_info = LaneMap.build(self)
 
 
 func _team_size() -> int:

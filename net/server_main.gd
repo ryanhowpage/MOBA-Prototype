@@ -28,7 +28,8 @@ func _start_server_match(size: int) -> void:
 	Game.reset()
 	Game.world = self
 	_build_environment()
-	map_info = LaneMap.build(self)
+	var per_team := size if size > 0 else SETUP.team_size
+	_build_map(mini(per_team, SETUP.max_team_size()))
 
 	var vision := Vision.new()
 	add_child(vision)
@@ -40,6 +41,7 @@ func _start_server_match(size: int) -> void:
 			var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
 			var c := _spawn_champion(list[i], team, Vector3(0, 0, z))
 			c.set_meta("hold_z", BOT_HOLD_Z[i % BOT_HOLD_Z.size()])
+			c.set_meta("bot_slot", i)
 			give_bot(c)
 	_started = true
 
@@ -51,6 +53,7 @@ func give_bot(champ) -> void:
 	var ai := BotAI.new()
 	ai.champ = champ
 	ai.hold_z = champ.get_meta("hold_z", 0.0)
+	ai.lane = _bot_lane(champ.get_meta("bot_slot", 0))
 	add_child(ai)
 	_bots[champ] = ai
 
@@ -71,6 +74,7 @@ func replace_champion(old, pick: ChampionData):
 	c.apply_data(pick, old.team)
 	c.spawn_point = old.spawn_point
 	c.set_meta("hold_z", old.get_meta("hold_z", 0.0))
+	c.set_meta("bot_slot", old.get_meta("bot_slot", 0))
 	add_child(c)
 	c.global_position = c.spawn_point
 	c._last_pos = c.spawn_point
