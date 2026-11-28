@@ -106,6 +106,7 @@ a match, the return to the lobby and the next draft.
 | Tab (hold) | Scoreboard |
 | F1 | Back to champion select (restarts the match) |
 | F10 | Audio settings (volume per bus, mute) |
+| F2 | Show or hide the controls reminder (top right) |
 
 **Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. "Suggested next" points at the next item on your class's suggested build; it's only a suggestion.
 

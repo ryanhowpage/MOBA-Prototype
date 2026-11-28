@@ -313,6 +313,7 @@ func _setup_input() -> void:
 	_add_key("base_teleport", KEY_T)
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
+	_add_key("toggle_controls", KEY_F2)
 
 
 func _add_key(action: String, key: Key, ctrl := false) -> void:
