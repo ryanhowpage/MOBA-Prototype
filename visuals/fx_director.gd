@@ -14,7 +14,7 @@ extends Node
 
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
-	"guarded", "healed", "shielded", "recall_depart", "recall_done"]
+	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -75,8 +75,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
 	var caster = unit if kind == "cast" or kind == "passive" else src
-	if kind == "passive" or kind == "recall_depart" or kind == "recall_done":
+	if kind == "passive" or kind.begins_with("recall_") or kind.begins_with("teleport_"):
 		ev["st"] = "passive:" + FxCatalog.champion_id(unit)
+		if kind.begins_with("teleport_"):
+			ev["tk"] = info.get("kind", "base")
+			if info.has("dur"):
+				ev["dur"] = info["dur"]
 		ev["tgt"] = info.get("target")
 	elif a != null:
 		ev["st"] = FxCatalog.key_for(caster, a, info)
@@ -106,6 +110,10 @@ static func play(ev: Dictionary) -> void:
 			RecallFx.depart(ev)
 		"recall_done":
 			RecallFx.arrive(ev)
+		"teleport_start":
+			RecallFx.teleport_start(ev)
+		"teleport_cancel":
+			RecallFx.teleport_cancel(ev)
 
 
 ## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit

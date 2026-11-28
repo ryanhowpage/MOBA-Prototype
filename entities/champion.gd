@@ -116,6 +116,9 @@ var phase_until := 0.0
 var carried_cell = null
 var channel_time := 0.0
 var channel_label := ""
+## "base" (base teleport) or "transit" (Relay Transit) while the channel is a
+## teleport, else "". Effects and the online client use it (visuals/recall_fx.gd).
+var channel_teleport := ""
 var _channel_done := Callable()
 var empower_time := 0.0
 ## Amplifier Array and similar: bonus damage on each attack and ability hit
@@ -434,6 +437,7 @@ func _simulate(delta: float) -> void:
 		channel_left -= delta
 		if channel_left <= 0.0:
 			channel_left = -1.0
+			channel_teleport = ""
 			var done := _channel_done
 			_channel_done = Callable()
 			if done.is_valid():
@@ -562,21 +566,30 @@ func start_recall() -> void:
 func cancel_recall() -> void:
 	if recall_left >= 0.0 or channel_left >= 0.0:
 		Game.emit_fx("channel_cancel", self)
+	if channel_left >= 0.0 and channel_teleport != "":
+		Game.emit_fx("teleport_cancel", self, null, {"kind": channel_teleport})
 	recall_left = -1.0
 	channel_left = -1.0
+	channel_teleport = ""
 	_channel_done = Callable()
 
 
 ## Starts a channel of `seconds`; `on_done` runs if nothing interrupts it
 ## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
-func start_channel(seconds: float, label: String, on_done: Callable) -> bool:
+## A teleport passes `teleport` ("base" or "transit") and where it lands
+## (`dest`), so its animation can play there too.
+func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
 	if not alive or dashing or is_recalling() or is_channeling():
 		return false
 	stop()
 	channel_left = seconds
 	channel_time = seconds
 	channel_label = label
+	channel_teleport = teleport
 	Game.emit_fx("channel_start", self, null, {"label": label})
+	if teleport != "":
+		Game.emit_fx("teleport_start", self, null, {"kind": teleport, "dur": seconds,
+			"point": dest if dest is Vector3 else global_position})
 	_channel_done = on_done
 	return true
 

@@ -82,7 +82,7 @@ static func enabled() -> bool:
 # ------------------------------------------------------------------ events
 
 ## A cast: the form flash at the caster plus what its kind adds (dash trails,
-## blink arrival, self-buff auras, transit channel...). `ev` is an FxDirector
+## blink arrival, self-buff auras...; Relay Transit's channel is RecallFx's). `ev` is an FxDirector
 ## event: {unit, st (recipe key), ak (ability kind), px/pz (aim), dur, rng, dl}.
 static func cast(ev: Dictionary) -> void:
 	var u = ev.get("unit")
@@ -115,8 +115,6 @@ static func cast(ev: Dictionary) -> void:
 			var land := spawn_root(aim, 1.0)
 			if land != null:
 				shock_ring(land, Vector3.ZERO, rec.color, 2.0, 0.5)
-		"transit":
-			channel(u, rec, ev.get("dl", 3.0))
 		"revive":
 			pillar(root, Vector3.ZERO, rec.accent, 6.0, 1.0, 0.9)
 
@@ -653,23 +651,6 @@ static func aura(u, rec: Dictionary, life: float, ak := "") -> void:
 	if ak == "shield" or ak == "stasis":
 		nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.5, 1.0)
 	root.add_child(StopAfter.new(life))
-
-
-## Relay Transit's channel: rings rising around the caster for `seconds`.
-static func channel(u, rec: Dictionary, seconds: float) -> void:
-	var root := attach_root(u, seconds + 0.6)
-	if root == null:
-		return
-	var s := motif_spec(rec, "aura", _scale(u), true)
-	s["tex"] = "ring"
-	s["ring"] = [0.8, 0.85]
-	s["amount"] = 12
-	s["speed"] = 1.6
-	s["spread"] = 0.0
-	s["life"] = 1.2
-	particles(root, s)
-	ground_decal(root, Vector3.ZERO, rec, 1.4, rec.accent, rec.ground if rec.ground != "" else "sigil")
-	root.add_child(StopAfter.new(seconds))
 
 
 ## A particle spec in the recipe's motif for `mode`: "burst" (one shot,

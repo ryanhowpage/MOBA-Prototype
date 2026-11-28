@@ -113,7 +113,8 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 		Game.emit_fx("recall_done", caster)
 		if on_done.is_valid():
 			on_done.call()
-	if not caster.start_channel(s.delay, "Relay Transit", arrive):
+	var landing: Vector3 = arrival_spot(caster, dest)
+	if not caster.start_channel(s.delay, "Relay Transit", arrive, "transit", landing):
 		return "Busy"
 	return ""
 

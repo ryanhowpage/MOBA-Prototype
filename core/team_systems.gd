@@ -300,31 +300,27 @@ func why_cannot_teleport(champ) -> String:
 
 
 ## Starts a base teleport to the destination nearest `p`. While it channels,
-## an arrival marker that both teams can see shows where you'll land.
+## an arrival marker that both teams can see shows where you'll land
+## (TeleportMarker, drawn from the "teleport_start" effect event).
 func start_teleport(champ, p: Vector3) -> String:
 	var why := why_cannot_teleport(champ)
 	if why != "":
 		return why
 	var dest := nearest_destination(champ.team, p)
-	var marker := TeleportMarker.new()
-	marker.champ = champ
-	marker.team_color = Game.team_color(champ.team)
-	if not champ.start_channel(rules.teleport_channel, "Teleporting", _finish_teleport.bind(champ, dest["pos"], marker)):
-		marker.free()
+	if not champ.start_channel(rules.teleport_channel, "Teleporting", _finish_teleport.bind(champ, dest["pos"]),
+			"base", dest["pos"]):
 		return "Can't teleport right now"
-	Game.world.add_child(marker)
-	marker.global_position = dest["pos"]
 	return ""
 
 
-func _finish_teleport(champ, dest: Vector3, marker) -> void:
-	if is_instance_valid(marker):
-		marker.queue_free()
+func _finish_teleport(champ, dest: Vector3) -> void:
 	if not is_instance_valid(champ) or not champ.alive:
 		return
+	Game.emit_fx("recall_depart", champ)
 	champ.global_position = dest
 	champ._last_pos = dest
 	champ.stop()
+	Game.emit_fx("recall_done", champ)
 	teleports_done += 1
 
 
