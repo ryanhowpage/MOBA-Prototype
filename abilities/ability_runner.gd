@@ -19,8 +19,15 @@ static func damage_against(base: float, target, a: AbilityData) -> float:
 ## Damages one enemy with an ability hit and applies its stun and slow.
 static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if Game.synergies != null:
+		Game.synergies.on_ability_hit(src, target)
 	target.take_damage(damage_against(base, target, a), src)
 	apply_on_hit(target, a)
+	if a != null and target != null and is_instance_valid(target):
+		if a.stun_duration > 0.0:
+			target.mark_cc(src, a.stun_duration, true)
+		elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
+			target.mark_cc(src, a.slow_duration, false)
 	notify_hit(src, target)
 
 

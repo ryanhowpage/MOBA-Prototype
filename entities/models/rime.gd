@@ -1,0 +1,52 @@
+extends ChampionModel
+## Rime, Tank: asymmetric, with ice crystals grown over the left shoulder and
+## arm only and a curved cryo-pod lid worn as a shield on the right arm. Pale
+## ice light glows from the chest seam and eyes, and frost breath trails from
+## the helmet. The lid bashes on an attack; on a cast the crystals flare and
+## grow.
+
+var _lid: Node3D
+var _crystals: Node3D
+var _crystal_mat: StandardMaterial3D
+var _breath: Array[MeshInstance3D] = []
+var _breath_mat: StandardMaterial3D
+
+
+func _build() -> void:
+	humanoid({"hip": 0.9, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.36, "head_r": 0.16, "arm_w": 0.15, "arm_len": 0.6})
+	stride = 0.45
+	step_rate = 9.0
+	for s in [-1.0, 1.0]:
+		part(sphere(0.025, 6), mat_core, Vector3(0.06 * s, 0.02, 0.14), Vector3.ZERO, Vector3.ONE, head)
+	part(box(0.04, 0.5, 0.02), mat_core, Vector3(0, 0.45, 0.185), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(0.57, 0.04, 0.37), mat_team, Vector3(0, 0.3, 0), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(0.2, 0.16, 0.36), mat_trim, Vector3(-0.3, 0.74, 0), Vector3.ZERO, Vector3.ONE, torso)
+	# Ice crystals on the left shoulder and down the left arm.
+	_crystal_mat = DarkRelay.glow_mat(tint, 1.0)
+	_crystals = pivot(Vector3(0.3, 0.74, 0), torso)
+	var spots := [Vector3(0, 0.12, 0), Vector3(0.1, 0.05, 0.08), Vector3(0.06, 0.1, -0.1), Vector3(0.14, -0.05, 0)]
+	for i in spots.size():
+		part(prism(0.12, 0.34 - i * 0.05, 0.12), _crystal_mat, spots[i], Vector3(10 * i, 25 * i, -25 - 12 * i), Vector3.ONE, _crystals)
+	for i in 3:
+		part(prism(0.08, 0.2, 0.08), _crystal_mat, Vector3(0.08, -0.15 - i * 0.16, 0.02), Vector3(0, 40 * i, -60), Vector3.ONE, arm_l)
+	# Cryo-pod lid on the right arm: a curved shell.
+	_lid = pivot(Vector3(-0.14, -0.3, 0.12), arm_r)
+	part(sphere(0.42, 12), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(0.18, 1.0, 0.75), _lid)
+	part(box(0.04, 0.5, 0.04), mat_tint, Vector3(-0.07, 0, 0), Vector3.ZERO, Vector3.ONE, _lid)
+	# Frost breath.
+	_breath_mat = glass_mat(tint, 0.5)
+	for i in 3:
+		_breath.append(part(sphere(0.05, 6), _breath_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head))
+
+
+func _pose(_delta: float) -> void:
+	pose_humanoid()
+	arm_r.rotation = Vector3(-0.6 - windup_blend * 0.2 - attack_kick * 0.6, 0.6, -0.2)
+	var g := 1.0 + cast_pulse * 0.5
+	_crystals.scale = Vector3.ONE * g
+	_crystal_mat.emission_energy_multiplier = 1.0 + cast_pulse * 1.8
+	for i in _breath.size():
+		var t := fmod(time * 0.6 + i / 3.0, 1.0)
+		_breath[i].position = Vector3(0, -0.05 + t * 0.15, 0.2 + t * 0.35)
+		_breath[i].scale = Vector3.ONE * (0.6 + t * 1.2)
+	_breath_mat.albedo_color.a = 0.4

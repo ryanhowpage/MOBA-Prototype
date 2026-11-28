@@ -20,6 +20,9 @@ var _minimap: Minimap
 var _feed: KillFeed
 var _scores: Scoreboard
 var _respawn: Label
+## Pair synergies of the player's champion: lit while active.
+var _bonds: Label
+var _combo_flash := 0.0
 var _banner: Label
 var _recall: ProgressBar
 var _help: Label
@@ -72,6 +75,19 @@ func _ready() -> void:
 	add_child(_feed)
 	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, 130, -16, 300)
 	_connect_team_systems()
+	_bonds = Label.new()
+	_bonds.add_theme_font_size_override("font_size", 14)
+	_bonds.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_bonds.add_theme_constant_override("outline_size", 4)
+	_bonds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bonds)
+	_anchor(_bonds, 0.5, 1.0, 0.5, 1.0, -300, -250, 300, -230)
+	_bonds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if Game.synergies != null:
+		Game.synergies.combo_fired.connect(func(bond, who, _t, _d):
+			if who == champ or bond.a == champ:
+				_combo_flash = 1.2
+				notice("%s!" % bond.data.display_name, Color(1.0, 0.82, 0.35)))
 
 	_respawn = _label(Vector2.ZERO, 40)
 	_respawn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -101,7 +117,7 @@ func _ready() -> void:
 Q W E R: abilities at cursor   Ctrl + key: learn a rank   B: recall   C: attack range
 Space: centre camera   Y: lock/unlock camera   Wheel: zoom
 H: last-hit helper (practice aid, off by default)
-P: shop (buy at your fountain)   Tab (hold): scoreboard   G: recapture ruin / pick up
+P: shop (buy at your fountain)   Tab (hold): scoreboard   G: recapture / pick up / use cell   T: base teleport
 " + ("Esc: leave the match" if online else "F1: champion select (restarts the match)   Esc: main menu")
 
 	# Added last so it draws over everything else.
@@ -141,6 +157,7 @@ func _process(_delta: float) -> void:
 	_scores.visible = Game.game_over or Input.is_action_pressed("scoreboard")
 	if champ == null or not is_instance_valid(champ):
 		return
+	_update_bonds(_delta)
 	_respawn.visible = not champ.alive and not Game.game_over
 	if _respawn.visible:
 		_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
@@ -161,6 +178,53 @@ func _connect_team_systems() -> void:
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % ["Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
+
+
+var _minimap_listener := Callable()
+
+
+## Lights base teleport destinations on the minimap while picking one.
+func set_teleport_preview(on: bool) -> void:
+	if _minimap != null:
+		_minimap.show_teleports = on
+
+
+## Routes the next minimap left-click to `cb` (a world point), e.g. for
+## picking a base teleport destination.
+func listen_minimap_clicks(cb: Callable) -> void:
+	_minimap_listener = cb
+	if not _minimap.world_clicked.is_connected(_on_minimap_clicked):
+		_minimap.world_clicked.connect(_on_minimap_clicked)
+
+
+func _on_minimap_clicked(p: Vector3) -> void:
+	if _minimap_listener.is_valid():
+		var cb := _minimap_listener
+		_minimap_listener = Callable()
+		cb.call(p)
+
+
+## Bond names over the ability bar: gold while active (or flashing when a
+## combo fires), dim otherwise.
+func _update_bonds(delta: float) -> void:
+	if _bonds == null:
+		return
+	if Game.synergies == null:
+		_bonds.visible = false
+		return
+	var mine: Array = Game.synergies.bonds_of(champ)
+	_bonds.visible = not mine.is_empty()
+	if mine.is_empty():
+		return
+	_combo_flash = maxf(0.0, _combo_flash - delta)
+	var parts := PackedStringArray()
+	var any_on := false
+	for b in mine:
+		var on: bool = b.on or (b.data.trigger == "combo" and _combo_flash > 0.0)
+		any_on = any_on or on
+		parts.append(("◆ " if on else "◇ ") + b.data.display_name)
+	_bonds.text = "   ".join(parts)
+	_bonds.modulate = Color(1.0, 0.82, 0.35) if any_on else Color(0.7, 0.72, 0.78, 0.8)
 
 
 ## Short message in the feed (top right), e.g. why G did nothing.

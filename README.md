@@ -16,11 +16,13 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)) and **Quit**. Esc in a match asks, then goes back to the menu.
 
-**Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1, 2v2 or 3v3, and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
+**Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
+
+**Model showcase (optional):** `godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=dart,gravel,lumen` renders champion models (leave out `names=` for all of them) on both teams and in every animation state, writes `lineup.png` and `poses.png` to `out`, and quits. It needs a window, so it doesn't run with `--headless`.
 
 ## Online play
 
@@ -101,6 +103,28 @@ a match and the next one.
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy ability cooldowns appear under their health bar once you've seen the ability used.
 
+## 5v5 mode: map and team systems
+
+Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on the single lane.
+
+**Map.** A mirrored square: blue bottom-left, red top-right. Three lanes (top, middle, bottom), each with two towers and a gate per team, then two core towers and the core. A gate opens once the inner tower in front of it falls; destroying it makes the other team's minions on that lane spawn as super minions, and opens the core towers (any one gate is enough). Towers take half damage for the first 6 minutes. A river runs corner to corner, with the **Salvage drone** pit on one side and the **Relay gate** pit on the other. Four jungle quadrants each hold three minor camps and one major camp; anyone can clear them, monsters fight back and walk home if you pull them too far. Bots spread across the lanes (they don't clear camps or take objectives yet).
+
+**Team gold pool** (top bar, under the clock): 3% of every gold gain goes to your team's pool. It pays for ruin recaptures, and for items once your team has unlocked that with Salvage drones.
+
+**G** interacts with what's next to you: recapture a ruin, pick up salvage, pick up a relay cell, or use the cell you carry. **T** in your fountain starts a base teleport.
+
+- **Recapturable ruins.** A destroyed tower leaves a ruin. Stand next to it and press G to bring it back for your team (pool gold first, then your own; damage cancels the channel). Each flip costs more and comes back stronger: 300 / 450 / 675 gold at 40 / 50 / 60% strength, then x1.5 cost and +10% strength each time, no cap. Destroying a recaptured tower pays a third of what it cost. A recaptured tower never re-gates what's behind it.
+- **Salvage drones.** At 6:00 four drones spawn in their pit and fight back as a pack. Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 150 gold each and 250 to the pool. The next pack comes 5 minutes after one is taken. The first team to take three can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
+- **Relay cells.** Each side has a major camp that drops a **Power Cell** and one that drops a **Signal Cell** (3-minute respawn). Pick one up with G. Carriers are 10% slower, show on the enemy minimap and can't recall or base-teleport; the cell drops if they die and fades 60 s after it first dropped. Power Cell: G at an empty ruin recaptures it free, G at an allied tower overloads it (+50% damage and range for 90 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it.
+- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: your furthest standing tower in each lane, any ruin your team holds, or a beacon. 3 s channel; the enemy sees a marker where you'll land. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good.
+- **Pair synergies.** Some champion pairs on the same team are bonded (shown under the teams on champion select, and over your ability bar in a match, lit while active). Sanctuary (Cordon + Lumen): +10 armor while within 6 m. Tailwind (Beepis + Lumen): a little extra move speed all match. Aftershock (Regolith + Flashpoint): Flashpoint's abilities deal 60 + 8 per level extra to a target Regolith stunned, every 8 s. Bonds work in every team size.
+
+Not built yet: the Relay gate fight and team buffs (being redesigned).
+
+**Tuning:** `data/map/three_lane.tres` (layout, structures, super minions, which major camp drops which cell), `data/map/minor_camp.tres` and `major_camp.tres` (monsters), `data/team_rules.tres` (pool, ruins, drones, relay cells, teleport), `data/synergies/*.tres` (one file per bond).
+
+**Tests:** `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/synergy_smoke.tscn` (bonds).
+
 ## Leveling, ultimates and passives
 
 Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
@@ -152,6 +176,8 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
 
 Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
+
+**Champion models.** Every champion has its own low-poly body in the Dark Relay style, built in code in `entities/models/<name>.gd` from the champion dossier: a dark hull with a glowing team-coloured edge and the champion's signature colour on its key features. They animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A champion without a model file falls back to the plain capsule.
 
 **Setting: Dark Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
 

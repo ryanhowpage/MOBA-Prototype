@@ -65,29 +65,40 @@ func has_tower() -> bool:
 	return tower != null and is_instance_valid(tower) and tower.alive
 
 
-## Why `champ` can't start a recapture here, or "" if they can.
-func why_cannot_recapture(champ) -> String:
+## Why `champ` can't start a recapture here, or "" if they can. `free` is a
+## Power Cell recapture (no gold).
+func why_cannot_recapture(champ, free := false) -> String:
 	if has_tower():
 		return "A tower already stands here"
 	if Game.flat_dist(champ.global_position, global_position) > rules.recapture_range + champ.radius:
 		return "Too far from the ruin"
+	if free:
+		return ""
 	if Game.pool == null or not Game.pool.can_afford(champ, next_cost()):
 		return "Not enough gold (%d)" % next_cost()
 	return ""
 
 
 ## Starts the recapture channel for `champ`. Returns true if it started.
-func start_recapture(champ) -> bool:
-	if why_cannot_recapture(champ) != "":
+## `cell`: a Power Cell the champion carries; the recapture is free and
+## uses the cell up.
+func start_recapture(champ, cell = null) -> bool:
+	if why_cannot_recapture(champ, cell != null) != "":
 		return false
-	return champ.start_channel(rules.recapture_channel, "Recapturing", _finish_recapture.bind(champ))
+	return champ.start_channel(rules.recapture_channel, "Recapturing", _finish_recapture.bind(champ, cell))
 
 
-func _finish_recapture(champ) -> void:
+func _finish_recapture(champ, cell = null) -> void:
 	if not is_instance_valid(champ) or has_tower():
 		return
 	var cost := next_cost()
-	if not Game.pool.pay(champ, cost):
+	if cell != null:
+		# Power Cell: free at this flip's tier; the flip count still goes up.
+		if not is_instance_valid(cell) or cell.carrier != champ:
+			return
+		cell.consume()
+		cost = 0
+	elif not Game.pool.pay(champ, cost):
 		return
 	var t := Tower.new()
 	t.configure(champ.team)

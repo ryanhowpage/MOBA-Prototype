@@ -49,6 +49,29 @@ extends Resource
 @export var unlock_delay := 150.0
 @export var unlock_fallback := 1800.0
 
+@export_group("Relay cells (major camps)")
+## Each major camp drops a cell when cleared. Picked up with a channel (G).
+@export var cell_pickup_channel := 1.0
+@export var cell_pickup_range := 2.5
+## A cell fades this long after it drops unless used (carried or not).
+@export var cell_lifetime := 60.0
+## Carriers move this much slower and can't recall or base-teleport.
+@export var carrier_slow := 0.1
+## Power Cell: overload an allied tower or held ruin.
+@export var overload_seconds := 90.0
+@export var overload_damage_mult := 1.5
+@export var overload_range_mult := 1.5
+## Power Cell: cash in at your own fountain for this much team pool gold.
+@export var cell_cash_pool := 150
+## How close to a ruin or tower you must be to use a Power Cell on it.
+@export var cell_use_range := 4.0
+## Signal Cell: planted as a beacon that reveals an area and is a teleport
+## destination. Enemies can destroy it.
+@export var plant_channel := 1.0
+@export var beacon_seconds := 90.0
+@export var beacon_sight := 16.0
+@export var beacon_hp := 400.0
+
 @export_group("Base teleport")
 ## Channel time inside your fountain before you arrive.
 @export var teleport_channel := 3.0

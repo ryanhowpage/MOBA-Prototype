@@ -60,6 +60,8 @@ var pool: TeamPool = null
 var rules: TeamRules = null
 ## Ruins, Salvage drones and base teleport on the map (core/team_systems.gd).
 var team_systems = null
+## Pair synergies this match (core/synergies.gd).
+var synergies = null
 
 
 func _ready() -> void:
@@ -89,6 +91,7 @@ func reset() -> void:
 	pool = null
 	rules = null
 	team_systems = null
+	synergies = null
 
 
 func register(u) -> void:
@@ -266,6 +269,7 @@ func _setup_input() -> void:
 	_add_key("scoreboard", KEY_TAB)
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)
+	_add_key("base_teleport", KEY_T)
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 

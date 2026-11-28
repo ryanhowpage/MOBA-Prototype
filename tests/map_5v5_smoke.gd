@@ -80,6 +80,7 @@ func _run() -> void:
 	Engine.time_scale = SPEED
 	print("\n== Waves and bots")
 	await _wait(38.0)
+	_check(Game.team_systems.teleports_done > 0, "bots use the opening base teleport to reach far lanes (%d teleports)" % Game.team_systems.teleports_done)
 	for l in Game.lanes:
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			var furthest := 0.0

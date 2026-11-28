@@ -70,6 +70,10 @@ var recall_left := -1.0
 ## teleport): stand still for `channel_time`, then `_channel_done` runs.
 ## Anything that cancels recall cancels it too.
 var channel_left := -1.0
+## Pair synergy stat bonuses currently on (bond name -> stats), see core/synergies.gd.
+var synergy_stats := {}
+## The relay cell this champion carries (5v5), or null. Slows, blocks recall.
+var carried_cell = null
 var channel_time := 0.0
 var channel_label := ""
 var _channel_done := Callable()
@@ -97,6 +101,13 @@ var _cd_label: Label3D
 var _range_ring: MeshInstance3D
 var _body_mat: StandardMaterial3D
 var _nose_mat: StandardMaterial3D
+## The champion's own model (entities/models/<name>.gd), or null when it has
+## none yet and uses the plain capsule.
+var model: ChampionModel = null
+var _model_last_pos := Vector3.ZERO
+var _model_was_winding := false
+var _model_was_dashing := false
+var _model_primed := false
 
 
 func apply_data(d: ChampionData, t: int) -> void:
@@ -131,6 +142,17 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
+	model = ChampionModel.create(data, team_color)
+	if model != null:
+		add_child(model)
+	else:
+		_build_capsule()
+	_build_overlays()
+
+
+## Fallback body for champions without a model: a capsule with a team band
+## and a nose that shows which way it faces.
+func _build_capsule() -> void:
 	var body := MeshInstance3D.new()
 	var cap := CapsuleMesh.new()
 	cap.radius = radius
@@ -169,6 +191,8 @@ func _build_visual() -> void:
 	nose.material_override = _nose_mat
 	add_child(nose)
 
+
+func _build_overlays() -> void:
 	_name_label = _make_label(Vector3(0, bar_height_offset + 0.35, 0), 40)
 	_cd_label = _make_label(Vector3(0, bar_height_offset - 0.35, 0), 34)
 	_cd_label.modulate = Color(1, 0.85, 0.5)
@@ -213,6 +237,33 @@ func _process(delta: float) -> void:
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
+	if model != null:
+		_update_model(delta)
+
+
+## Feeds the model what it needs to animate. Speed comes from how far the
+## champion moved on screen, so it also works for online puppets that never
+## run the simulation; for those, the end of a wind-up stands in for the
+## attack release and the start of a dash for a cast.
+func _update_model(delta: float) -> void:
+	var pos := global_position
+	var moving := Vector2(pos.x - _model_last_pos.x, pos.z - _model_last_pos.z).length() / maxf(delta, 0.0001)
+	_model_last_pos = pos
+	# Ignore the first frame and teleports (spawn, respawn, recall).
+	if not _model_primed or moving > 30.0:
+		moving = 0.0
+	_model_primed = true
+	if dashing or knocked or not alive:
+		moving = 0.0
+	var winding := is_winding_up()
+	if puppet:
+		if _model_was_winding and not winding:
+			model.on_attack()
+		if dashing and not _model_was_dashing:
+			model.on_cast("dash")
+	_model_was_winding = winding
+	_model_was_dashing = dashing
+	model.update_state(delta, moving, current_move_speed(), winding, is_stunned())
 
 
 ## Crowd control shown next to the name, so you can read why someone stopped.
@@ -304,6 +355,14 @@ func _simulate(delta: float) -> void:
 	super._simulate(delta)
 
 
+## Carrying a relay cell slows you (TeamRules.carrier_slow).
+func current_move_speed() -> float:
+	var s := super.current_move_speed()
+	if carried_cell != null and Game.rules != null:
+		s *= 1.0 - Game.rules.carrier_slow
+	return s
+
+
 func at_fountain() -> bool:
 	return Game.flat_dist(global_position, spawn_point) <= FOUNTAIN_RADIUS
 
@@ -384,7 +443,7 @@ func order_place_ward(p: Vector3) -> bool:
 
 
 func start_recall() -> void:
-	if not alive or dashing or recall_left >= 0.0:
+	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
 	stop()
 	recall_left = RECALL_TIME
@@ -442,6 +501,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	cooldowns[key] = a.cooldown * 100.0 / (100.0 + ability_haste)
 	seen_abilities[key] = true
 	Game.emit_fx("cast", self, null, {"ability": a, "key": key})
+	if model != null:
+		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
 	_passive_event("ability_cast", null)
 	return true
@@ -664,6 +725,8 @@ func _release_attack(t) -> void:
 	empower_time = 0.0
 	if fire and p.effect != "bonus_damage":
 		_fire_passive(p, t)
+	if model != null:
+		model.on_attack()
 
 
 # --------------------------------------------------------- level and death
@@ -707,6 +770,8 @@ func recalculate_stats() -> void:
 	_add_bonuses(b, data.passive.stats_at(level) if data.passive != null else {})
 	for opt in picked_talents():
 		_add_bonuses(b, opt.stats)
+	for k in synergy_stats:
+		_add_bonuses(b, synergy_stats[k])
 	var old_max_hp := max_hp
 	var old_max_mana := max_mana
 	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0))
