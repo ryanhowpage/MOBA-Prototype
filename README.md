@@ -281,7 +281,8 @@ Every sound is synthesized from scratch by scripts in `tools/sfx_gen/` (numpy on
 - **Display** (`core/display.gd`, autoload `Display`): windowed or borderless fullscreen, switched with F11, Alt+Enter or the Settings panel and saved in `user://display_settings.cfg`.
 - **Audio manager** (`core/audio.gd`, autoload `Audio`): buses Master, SFX, UI, Music and Voice; volumes saved in `user://audio_settings.cfg` and edited with F10 or the main menu's Settings button. World sounds play in 3D from where they happen, heard from the ground under the middle of the screen. Enemy sounds hidden in the fog of war are silent. Each sound's volume, pitch spread and how many copies can overlap is in `Audio.MIX`.
 - **Events:** the simulation reports what happened through `Game.fx` (`Game.emit_fx("cast", champ, ...)`) and never waits on sound; the audio manager listens. A dedicated server runs without sound.
-- **Music and voice** are hooks: drop files in `audio/music/` and `audio/voice/` (see the README in each) and they play.
+- **Music:** original 8-bit tracks made by `tools/music_gen/tracks.py`: Relay Drift on the main menu, Clone Bay on champion select, Corridor Run in a match, and short victory and defeat stingers. They loop seamlessly and cross-fade (see `audio/music/README.md`).
+- **Voice** is a hook: drop files in `audio/voice/` (see its README) and they play.
 
 To retune a sound, edit its recipe and run `python3 tools/sfx_gen/gen.py . <name>` (or `champions.py . <id>`). Test: `godot --headless --path . res://tests/audio_smoke.tscn`.
 
