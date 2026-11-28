@@ -257,6 +257,7 @@ func _build_player_view() -> void:
 	_hud.online = true
 	add_child(_hud)
 	controller.hud = _hud
+	_hud.minimap_move.connect(controller.minimap_move)
 	_hud.notice("Welcome to " + MatchSetup.map_name(int(net.lobby.get("team_size", SETUP.team_size))), DarkRelay.UI_LINE)
 
 

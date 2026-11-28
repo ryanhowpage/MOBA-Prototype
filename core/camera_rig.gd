@@ -3,6 +3,8 @@ extends Camera3D
 ## Fixed-angle camera. Locked to the player by default (Y toggles).
 ## When unlocked, move the mouse to a screen edge to pan. Hold Space to
 ## center on your champion. Mouse wheel zooms.
+## Left-click or drag on the minimap to look somewhere else: while locked the
+## camera goes back to your champion when you let go; while unlocked it stays.
 
 const BASE_OFFSET := Vector3(0, 17, 11)
 const EDGE_PAN_MARGIN := 12.0
@@ -12,6 +14,8 @@ var follow = null
 var locked := true
 var zoom := 1.0
 var _focus := Vector3.ZERO
+## Ground point the minimap is holding the camera on (left button down), or null.
+var _peek = null
 
 
 func _ready() -> void:
@@ -34,6 +38,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var has_follow: bool = follow != null and is_instance_valid(follow)
+	if _peek != null:
+		_focus = _peek
+		_apply()
+		return
 	# Jumping between the map and the Relay gate arena takes the camera along.
 	if has_follow and Game.in_arena(follow.global_position) != Game.in_arena(_focus):
 		_focus = follow.global_position
@@ -60,6 +68,21 @@ func _process(delta: float) -> void:
 func _apply() -> void:
 	position = _focus + BASE_OFFSET * zoom
 	look_at_from_position(position, _focus, Vector3.UP)
+
+
+## Minimap left-click / drag: look at ground point `p` until end_peek().
+func peek_at(p: Vector3) -> void:
+	_peek = Game.clamp_to_map(p)
+
+
+## Minimap button released. Unlocked, the camera stays where it was looking;
+## locked, it goes back to following the champion on the next frame.
+func end_peek() -> void:
+	_peek = null
+
+
+func is_peeking() -> bool:
+	return _peek != null
 
 
 ## Point on the ground (y = 0) under the mouse cursor.

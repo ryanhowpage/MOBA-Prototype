@@ -3,7 +3,12 @@ extends Control
 ## Top-down map of the lane in the corner of the screen: towers, cores,
 ## minions, champions and wards as team-colored marks, and a box showing what
 ## the camera sees. Enemy units hidden by the fog of war are left off (once the
-## fog exists; until then everything is shown). Read-only.
+## fog exists; until then everything is shown).
+##
+## Left-click or drag: move the camera there (CameraRig.peek_at).
+## Right-click (hold and drag to steer): move your champion there. The minimap
+## only emits move_ordered; the player controller turns it into an order, which
+## online goes to the server like any other move.
 
 ## Margin around the playable ground that the minimap also shows (meters).
 const MARGIN := Vector2(4.0, 4.0)
@@ -12,15 +17,24 @@ const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_GROUND := Color(0.06, 0.06, 0.12)
 const COL_LANE := Color("222C42")
 const SWEEP_SECONDS := 4.0
+## How long the ring marking a minimap move order stays (seconds).
+const MOVE_MARK_SECONDS := 0.6
 
 var champ = null
 ## Emitted with the world point under a left-click (used to pick a base
 ## teleport destination).
 signal world_clicked(p)
+## Emitted with the world point under a right-click, and again as the mouse
+## moves while the right button is held (`fresh` is false for those).
+signal move_ordered(p, fresh)
 ## Set while the player is picking a teleport destination: lights them up.
 var show_teleports := false
 ## Ground area the minimap covers (half-extents in x and z), from the map in play.
 var world_half := Vector2(52.0, 15.0)
+var _dragging_camera := false
+var _steering := false
+var _move_mark := Vector2.ZERO
+var _move_mark_left := 0.0
 
 
 func _ready() -> void:
@@ -29,14 +43,71 @@ func _ready() -> void:
 	world_half = Game.map_half + MARGIN
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_move_mark_left = maxf(0.0, _move_mark_left - delta)
+	# A release outside the window (or a lost focus) never reaches _gui_input.
+	if _dragging_camera and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_end_camera_drag()
+	if _steering and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_steering = false
 	queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		world_clicked.emit(from_map(event.position))
-		accept_event()
+	if event is InputEventMouseButton:
+		var p := from_map(_inside(event.position))
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				world_clicked.emit(p)
+				# Picking a teleport destination: the click is the pick, not a look.
+				if not show_teleports:
+					_dragging_camera = true
+					_peek(p)
+			else:
+				_end_camera_drag()
+			accept_event()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_steering = event.pressed
+			if event.pressed:
+				_order_move(event.position, true)
+			accept_event()
+	elif event is InputEventMouseMotion:
+		# Godot keeps sending motion here while a button pressed on the minimap
+		# is held, even past its edge; points are clamped to the map.
+		if _dragging_camera:
+			_peek(from_map(_inside(event.position)))
+		if _steering:
+			_order_move(event.position, false)
+
+
+## A left or right press that started on the minimap is still held.
+func is_busy() -> bool:
+	return _dragging_camera or _steering
+
+
+## `m` (minimap pixels) pulled inside the minimap.
+func _inside(m: Vector2) -> Vector2:
+	return Vector2(clampf(m.x, 0.0, size.x), clampf(m.y, 0.0, size.y))
+
+
+func _peek(p: Vector3) -> void:
+	var cam = Game.camera
+	if cam != null and is_instance_valid(cam) and cam.has_method("peek_at"):
+		cam.peek_at(p)
+
+
+func _end_camera_drag() -> void:
+	_dragging_camera = false
+	var cam = Game.camera
+	if cam != null and is_instance_valid(cam) and cam.has_method("end_peek"):
+		cam.end_peek()
+
+
+func _order_move(m: Vector2, fresh: bool) -> void:
+	m = _inside(m)
+	_move_mark = m
+	_move_mark_left = MOVE_MARK_SECONDS
+	move_ordered.emit(from_map(m), fresh)
 
 
 ## Minimap pixel -> world position on the ground.
@@ -159,6 +230,9 @@ func _draw() -> void:
 		for d in dests:
 			draw_arc(to_map(d["pos"]), 6.0, 0.0, TAU, 16, Color(1, 1, 1, 0.9), 2.0)
 	_draw_camera_box()
+	if _move_mark_left > 0.0:
+		var f := _move_mark_left / MOVE_MARK_SECONDS
+		draw_arc(_move_mark, 3.0 + 5.0 * f, 0.0, TAU, 16, Color(0.5, 1.0, 0.5, f), 1.5)
 	_draw_sweep()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(DarkRelay.UI_LINE, 0.7), false, 2.0)
 

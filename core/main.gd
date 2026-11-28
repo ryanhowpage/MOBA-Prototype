@@ -110,6 +110,7 @@ func _start_match() -> void:
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
+	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
 	hud.notice("Welcome to " + MatchSetup.map_name(_team_size()), DarkRelay.UI_LINE)
 	_started = true
