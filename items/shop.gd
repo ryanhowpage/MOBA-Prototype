@@ -266,16 +266,25 @@ static func recommended_build(champ) -> Array:
 	return builds.get(cls, builds.get("default", []))
 
 
-## Recommended build paths for this champion (data/items/champion_builds.tres),
-## best first. Empty if the champion has none. Shown in the shop; bots use
-## recommended_build() instead.
+## Build paths for this champion: the player's own saved builds first
+## (SavedBuilds, made in the build creator), then the recommended paths from
+## data/items/champion_builds.tres, best first. Empty if there are none. Shown
+## in the shop; bots use recommended_build() instead.
 static func champion_paths(champ) -> Array:
+	if champ == null:
+		return []
+	return SavedBuilds.paths_for(champ.data) + recommended_paths(champ.data)
+
+
+## The recommended paths for a champion's data (data/items/champion_builds.tres),
+## without the player's saved builds.
+static func recommended_paths(data: Resource) -> Array:
 	if _champion_builds == null:
 		if ResourceLoader.exists(CHAMPION_BUILDS_PATH):
 			_champion_builds = load(CHAMPION_BUILDS_PATH) as ChampionBuilds
 		if _champion_builds == null:
 			_champion_builds = ChampionBuilds.new()
-	return _champion_builds.paths_for(champ.data) if champ != null else []
+	return _champion_builds.paths_for(data)
 
 
 ## The next item on the suggested build that the champion does not own yet.
