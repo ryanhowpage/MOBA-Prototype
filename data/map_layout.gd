@@ -58,6 +58,10 @@ extends Resource
 @export var major_camps := PackedVector2Array()
 @export var minor_camp: CampData
 @export var major_camp: CampData
+## Relay cell each major camp drops, in the same order as major_camps
+## ("power" or "signal"). Red's mirrored camps drop the same kinds, so each
+## side has one of each.
+@export var major_camp_cells := PackedStringArray(["power", "signal"])
 @export_group("Terrain")
 ## Asteroid rocks that block walking, as (x, z, radius), in blue's west
 ## jungle quadrant (between the top and middle lanes). The other three

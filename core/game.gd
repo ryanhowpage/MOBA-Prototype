@@ -290,6 +290,7 @@ func _setup_input() -> void:
 	_add_key("scoreboard", KEY_TAB)
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)
+	_add_key("base_teleport", KEY_T)
 	_add_key("main_menu", KEY_ESCAPE)
 
 

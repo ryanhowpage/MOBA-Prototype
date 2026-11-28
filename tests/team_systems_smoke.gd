@@ -224,3 +224,165 @@ func _run() -> void:
 	ts.drop.time_left = 0.05
 	await _wait(0.2)
 	_check(ts.drop == null and absf(ts.drone_timer - rules.drones_respawn) < 1.0, "unclaimed salvage fades and the next pack is scheduled")
+
+	print("\n== Base teleport")
+	Game.match_time = 30.0
+	ts.drone_packs_spawned = 0
+	_check(ts.teleport_available(), "open at the start of the match")
+	Game.match_time = rules.teleport_opening_window + 10.0
+	ts.drone_packs_spawned = 1
+	_check(not ts.teleport_available(), "closed after the opening until the second drone pack")
+	ts.drone_packs_spawned = 2
+	_check(ts.teleport_available(), "open for good once the second pack has spawned")
+	var dests: Array = ts.teleport_destinations(Game.TEAM_BLUE)
+	_check(dests.size() >= 3, "a destination per lane (%d destinations)" % dests.size())
+	_teleport(me, me.spawn_point + Vector3(8, 0, -8))
+	await _frames()
+	_check(ts.start_teleport(me, dests[1]["pos"]) != "", "can't teleport from outside the fountain")
+	_teleport(me, me.spawn_point)
+	await _frames()
+	var mid_dest: Vector3 = ts.nearest_destination(Game.TEAM_BLUE, Game.lanes[1].point_at(Game.lanes[1].length() * 0.5))["pos"]
+	_check(ts.start_teleport(me, mid_dest) == "" and me.is_channeling(), "teleport channel starts from the fountain")
+	await _frames()
+	var markers := get_tree().root.find_children("*", "TeleportMarker", true, false)
+	_check(markers.size() == 1 and Game.flat_dist(markers[0].global_position, mid_dest) < 0.1, "an arrival marker shows where you'll land")
+	me.take_damage(5.0, red_champ)
+	await _frames(3)
+	_check(not me.is_channeling() and get_tree().root.find_children("*", "TeleportMarker", true, false).is_empty() and me.at_fountain(), "damage cancels the teleport and the marker goes")
+	ts.start_teleport(me, mid_dest)
+	await _wait(rules.teleport_channel + 0.3)
+	_check(Game.flat_dist(me.global_position, mid_dest) < 0.5, "you arrive behind your middle tower after the channel")
+	# Held ruins are destinations too.
+	var blue_ruin = null
+	for r in ts.ruins:
+		if r.holder == Game.TEAM_BLUE:
+			blue_ruin = r
+	if blue_ruin == null:
+		var r0: TowerRuin = ts.ruins[0]
+		if r0.has_tower():
+			r0.tower.take_damage(99999.0, me)
+			await _frames()
+		_teleport(me, r0.global_position + Vector3(1.5, 0, 0))
+		me.gold = 5000
+		await _frames()
+		ts.interact(me)
+		await _wait(rules.recapture_channel + 0.3)
+		blue_ruin = r0
+	var has_ruin: bool = ts.teleport_destinations(Game.TEAM_BLUE).any(func(d): return d["label"] == "Ruin" and Game.flat_dist(d["pos"], blue_ruin.global_position) < 4.0)
+	_check(has_ruin, "a ruin your team holds is a teleport destination")
+
+	print("\n== Relay cells")
+	var camps: Array = Game.map_info["camps"]
+	var power_camp: JungleCamp = null
+	var signal_camp: JungleCamp = null
+	for c in camps:
+		if c.is_major and c.global_position.x - c.global_position.z < 0:
+			if c.cell_kind == "power":
+				power_camp = c
+			elif c.cell_kind == "signal":
+				signal_camp = c
+	_check(power_camp != null and signal_camp != null, "blue's side has a Power Cell camp and a Signal Cell camp")
+	var red_kinds := []
+	for c in camps:
+		if c.is_major and c.global_position.x - c.global_position.z > 0:
+			red_kinds.append(c.cell_kind)
+	red_kinds.sort()
+	_check(red_kinds == ["power", "signal"], "red's side has one of each too %s" % str(red_kinds))
+	_check(is_equal_approx(power_camp.data.respawn_seconds, 180.0), "major camps respawn every 3 minutes")
+	if not power_camp.is_alive():
+		power_camp._timer = 0.05
+		await _wait(0.2)
+	for m in power_camp.monsters:
+		if is_instance_valid(m) and m.alive:
+			m.take_damage(99999.0, me)
+	await _frames()
+	_check(ts.cells.size() == 1 and ts.cells[0].kind == "power", "clearing the camp drops a Power Cell")
+	var cell: RelayCell = ts.cells[0]
+	_teleport(me, cell.global_position + Vector3(1, 0, 0))
+	await _frames()
+	var speed_before := me.current_move_speed()
+	_check(ts.interact(me) == "" and me.is_channeling(), "G starts picking it up")
+	await _wait(rules.cell_pickup_channel + 0.3)
+	_check(me.carried_cell == cell and cell.carrier == me, "you carry it")
+	_check(absf(me.current_move_speed() - speed_before * (1.0 - rules.carrier_slow)) < 0.01, "carriers are 10%% slower (%.2f -> %.2f)" % [speed_before, me.current_move_speed()])
+	me.start_recall()
+	_check(not me.is_recalling(), "carriers can't recall")
+	# Drop on death, someone else picks it up.
+	me.take_damage(99999.0, red_champ)
+	await _frames(3)
+	_check(cell.carrier == null and is_instance_valid(cell), "it drops when the carrier dies")
+	_teleport(red_champ, cell.global_position + Vector3(1, 0, 0))
+	await _frames()
+	ts.interact(red_champ)
+	await _wait(rules.cell_pickup_channel + 0.3)
+	_check(cell.carrier == red_champ, "an enemy can pick up the dropped cell")
+	# Cash in at the fountain.
+	var red_pool0 := pool.available(Game.TEAM_RED)
+	_teleport(red_champ, red_champ.spawn_point)
+	await _frames()
+	_check(ts.why_cannot_teleport(red_champ) != "", "carriers can't base-teleport")
+	_check(ts.interact(red_champ) == "" and pool.available(Game.TEAM_RED) - red_pool0 == rules.cell_cash_pool, "a Power Cell cashes in at your fountain for %d pool gold" % rules.cell_cash_pool)
+	_check(not is_instance_valid(cell) or cell.is_queued_for_deletion(), "the cell is used up")
+	await _frames()
+	# Wait for the respawned (blue) player before carrying on.
+	if not me.alive:
+		me._respawn()
+		await _frames()
+	# Power Cell on an empty ruin: free recapture, flip count goes up.
+	var empty_ruin: TowerRuin = null
+	for r in ts.ruins:
+		if not r.has_tower():
+			empty_ruin = r
+	if empty_ruin == null:
+		var rr: TowerRuin = ts.ruins[0]
+		rr.tower.take_damage(99999.0, red_champ)
+		await _frames()
+		empty_ruin = rr
+	var c2: RelayCell = ts.spawn_cell("power", empty_ruin.global_position + Vector3(2, 0, 0))
+	_teleport(me, c2.global_position)
+	await _frames()
+	ts.interact(me)
+	await _wait(rules.cell_pickup_channel + 0.3)
+	var flips0 := empty_ruin.flips
+	var strength := empty_ruin.next_strength()
+	var gold0 := me.gold
+	var pool0 := pool.available(Game.TEAM_BLUE)
+	_check(ts.interact(me) == "" and me.is_channeling(), "G at an empty ruin starts a free recapture")
+	await _wait(rules.recapture_channel + 0.3)
+	_check(empty_ruin.holder == Game.TEAM_BLUE and empty_ruin.flips == flips0 + 1 and me.gold == gold0 and pool.available(Game.TEAM_BLUE) == pool0, "free recapture at the current tier, flip count up, no gold spent")
+	_check(is_equal_approx(empty_ruin.tower.max_hp, 2500.0 * strength), "at that flip's strength (%.0f%%)" % (strength * 100.0))
+	# Power Cell on an allied tower: overload.
+	var mid_outer: Tower = Game.lanes[1].structures[Game.TEAM_BLUE][0]
+	var c3: RelayCell = ts.spawn_cell("power", mid_outer.global_position + Vector3(2, 0, 0))
+	_teleport(me, c3.global_position)
+	await _frames()
+	ts.interact(me)
+	await _wait(rules.cell_pickup_channel + 0.3)
+	var dmg0 := mid_outer.attack_damage
+	var rng0 := mid_outer.attack_range
+	_check(ts.interact(me) == "", "G next to an allied tower uses the cell")
+	_check(is_equal_approx(mid_outer.attack_damage, dmg0 * 1.5) and is_equal_approx(mid_outer.attack_range, rng0 * 1.5) and mid_outer.overload_time > 80.0, "the tower is overloaded: +50%% damage and range for 90 s")
+	mid_outer.overload_time = 0.05
+	await _wait(0.2)
+	_check(is_equal_approx(mid_outer.attack_damage, dmg0) and is_equal_approx(mid_outer.attack_range, rng0), "the overload wears off")
+	# Signal Cell: plant a beacon, which is a teleport destination.
+	var plant_at := Vector3(-10, 0, 10)
+	var c4: RelayCell = ts.spawn_cell("signal", plant_at)
+	_teleport(me, plant_at + Vector3(1, 0, 0))
+	await _frames()
+	ts.interact(me)
+	await _wait(rules.cell_pickup_channel + 0.3)
+	_check(ts.interact(me) == "" and me.is_channeling(), "G with a Signal Cell starts planting it")
+	await _wait(rules.plant_channel + 0.3)
+	var beacons: Array = ts.team_beacons(Game.TEAM_BLUE)
+	_check(beacons.size() == 1 and beacons[0].sight_radius >= 15.0, "a beacon stands and reveals a wide area")
+	_check(ts.teleport_destinations(Game.TEAM_BLUE).any(func(d): return d["label"] == "Beacon"), "the beacon is a base-teleport destination")
+	_check(beacons[0] in Game.enemies_of(Game.TEAM_RED), "enemies can attack the beacon")
+	beacons[0].life = 0.05
+	await _wait(0.2)
+	_check(ts.team_beacons(Game.TEAM_BLUE).is_empty(), "the beacon expires")
+	# Unused cells fade.
+	var c5: RelayCell = ts.spawn_cell("signal", plant_at)
+	c5.time_left = 0.05
+	await _wait(0.2)
+	_check(not is_instance_valid(c5) and not ts.cells.has(c5), "an unused cell fades")

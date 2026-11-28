@@ -51,8 +51,12 @@ func _run() -> void:
 	for f in 5:
 		await get_tree().process_frame
 
-	var layout: MapLayout = Game.map_info["layout"]
 	print("\n== Layout")
+	_check(Game.map_info.has("layout") and Game.player != null, "the 5v5 map loaded")
+	if not Game.map_info.has("layout") or Game.player == null:
+		return
+	var layout: MapLayout = Game.map_info["layout"]
+	_check(not layout.rocks.is_empty(), "the map has rocks (%d per quadrant)" % layout.rocks.size())
 	_check(Game.obstacles.size() == layout.rocks.size() * 4, "rocks mirrored into four quadrants (%d)" % Game.obstacles.size())
 	var clear := true
 	for o in Game.obstacles:

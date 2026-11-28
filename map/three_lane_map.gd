@@ -211,8 +211,10 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 			var c := _camp(parent, layout.world(layout.minor_camps[i], t), layout.minor_camp, false)
 			c.model_id = variants[i % variants.size()]  # each minor camp gets its own creature
 			camps.append(c)
-		for p in layout.major_camps:
-			camps.append(_camp(parent, layout.world(p, t), layout.major_camp, true))
+		for i in layout.major_camps.size():
+			var c := _camp(parent, layout.world(layout.major_camps[i], t), layout.major_camp, true)
+			c.cell_kind = layout.major_camp_cells[i] if i < layout.major_camp_cells.size() else ""
+			camps.append(c)
 	result["camps"] = camps
 
 	Game.map_info = result

@@ -14,6 +14,11 @@ const COL_LANE := Color("222C42")
 const SWEEP_SECONDS := 4.0
 
 var champ = null
+## Emitted with the world point under a left-click (used to pick a base
+## teleport destination).
+signal world_clicked(p)
+## Set while the player is picking a teleport destination: lights them up.
+var show_teleports := false
 ## Ground area the minimap covers (half-extents in x and z), from the map in play.
 var world_half := Vector2(52.0, 15.0)
 
@@ -26,6 +31,17 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		world_clicked.emit(from_map(event.position))
+		accept_event()
+
+
+## Minimap pixel -> world position on the ground.
+func from_map(m: Vector2) -> Vector3:
+	return Vector3(m.x / size.x * world_half.x * 2.0 - world_half.x, 0.0, m.y / size.y * world_half.y * 2.0 - world_half.y)
 
 
 ## World position on the ground -> minimap pixel.
@@ -42,6 +58,9 @@ func _team_color(t: int) -> Color:
 ## Duck-typed so the minimap works with or without the fog of war.
 func _visible(u) -> bool:
 	if champ == null or not is_instance_valid(champ):
+		return true
+	# A relay cell carrier shows on the enemy minimap.
+	if "carried_cell" in u and u.carried_cell != null:
 		return true
 	if Game.has_method("can_see"):
 		return Game.can_see(champ.team, u)
@@ -74,6 +93,11 @@ func _draw() -> void:
 		if pits.has(key):
 			var c := to_map(pits[key])
 			draw_arc(c, pits["radius"] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
+	# Relay cells on the ground.
+	if Game.team_systems != null:
+		for cell in Game.team_systems.cells:
+			if is_instance_valid(cell) and cell.carrier == null:
+				_diamond(to_map(cell.global_position), 4.0, cell.color())
 	# Jungle camps: a gold dot while the camp is up, a hollow ring while it waits.
 	for camp in Game.map_info.get("camps", []):
 		if not is_instance_valid(camp):
@@ -123,6 +147,9 @@ func _draw() -> void:
 	if champ != null and is_instance_valid(champ) and champ.alive:
 		_champ_mark(champ, true)
 
+	if show_teleports and Game.team_systems != null and champ != null and is_instance_valid(champ):
+		for d in Game.team_systems.teleport_destinations(champ.team):
+			draw_arc(to_map(d["pos"]), 6.0, 0.0, TAU, 16, Color(1, 1, 1, 0.9), 2.0)
 	_draw_camera_box()
 	_draw_sweep()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(DarkRelay.UI_LINE, 0.7), false, 2.0)
@@ -134,6 +161,8 @@ func champ_team() -> int:
 
 func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
+	if c.carried_cell != null and is_instance_valid(c.carried_cell):
+		draw_arc(p, 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 	draw_circle(p, 5.0, _team_color(c.team))
 	var font := get_theme_default_font()
