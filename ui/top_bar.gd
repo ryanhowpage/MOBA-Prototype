@@ -5,6 +5,7 @@ extends Control
 
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
+const COL_GOLD := Color(1.0, 0.82, 0.35)
 const BAR_SIZE := Vector2(300, 58)
 
 ## Most towers each team has had, so destroyed ones still show as hollow pips.
@@ -33,7 +34,7 @@ func _draw() -> void:
 			continue
 		if u.is_champion:
 			kills[u.team] += u.kills
-		elif u is Tower:
+		elif u is Tower and not u.is_recaptured:
 			towers[u.team] += 1
 	# Destroyed towers are freed, so remember the most each team has had.
 	for team in [0, 1]:
@@ -46,16 +47,26 @@ func _draw() -> void:
 	_outlined(font, Vector2(14, 32), str(kills[0]), 28, COL_BLUE.lightened(0.2), 70, HORIZONTAL_ALIGNMENT_LEFT)
 	_outlined(font, Vector2(size.x - 84, 32), str(kills[1]), 28, COL_RED.lightened(0.2), 70, HORIZONTAL_ALIGNMENT_RIGHT)
 
-	# Tower pips: filled while standing, hollow once destroyed.
+	# Tower pips: filled while standing, hollow once destroyed. Smaller when
+	# there are many (the 5v5 map has 11 per team).
+	var many: bool = _tower_peak[0] > 8 or _tower_peak[1] > 8
+	var step := 9.0 if many else 14.0
+	var pip := 7.0 if many else 10.0
 	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		var col := COL_BLUE if team == Game.TEAM_BLUE else COL_RED
 		for i in _tower_peak[team]:
-			var x: float = 16 + i * 14 if team == Game.TEAM_BLUE else size.x - 26 - i * 14
-			var r := Rect2(x, 40, 10, 10)
+			var x: float = 16 + i * step if team == Game.TEAM_BLUE else size.x - 16 - pip - i * step
+			var r := Rect2(x, 40 + (10 - pip) * 0.5, pip, pip)
 			if i < towers[team]:
 				draw_rect(r, col)
 			draw_rect(r, col, false, 1.0)
-	_outlined(font, Vector2(cx - 60, 50), "towers", 11, Color(0.7, 0.72, 0.78), 120, HORIZONTAL_ALIGNMENT_CENTER)
+	# 5v5: your team's gold pool (the enemy's stays hidden) instead of the label.
+	var me = Game.player
+	if Game.pool != null and me != null and is_instance_valid(me):
+		var pool_text := "pool %d g" % Game.pool.available(me.team)
+		_outlined(font, Vector2(cx - 60, 51), pool_text, 12, COL_GOLD, 120, HORIZONTAL_ALIGNMENT_CENTER)
+	else:
+		_outlined(font, Vector2(cx - 60, 50), "towers", 11, Color(0.7, 0.72, 0.78), 120, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _outlined(font: Font, pos: Vector2, s: String, fs: int, col: Color, w: float, align: HorizontalAlignment) -> void:

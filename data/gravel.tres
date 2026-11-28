@@ -88,6 +88,7 @@ color_tint = Color(0.75, 0.65, 0.5, 1)
 title = "Asteroid-mining mech"
 faction = "Kestrel"
 lore = "A mining frame salvaged from the belt and rebuilt for the corridor. Nobody is sure whether the pilot is still inside."
+description = "Tanky engage. Ram Boost into a group to stun everyone, slow them with Seismic Charge, and soak the return fire behind Ore Plating."
 max_hp = 660.0
 hp_per_level = 105.0
 hp_regen = 1.8

@@ -4,6 +4,22 @@ extends Unit
 ## one of its allied champions inside its range.
 
 var _range_ring: MeshInstance3D
+## Set on a tower brought back online at a ruin (core/team_systems.gd). A
+## recaptured tower never gates the structures behind it.
+var is_recaptured := false
+var ruin = null
+
+
+## Turns this into a recaptured tower at `strength` (share of a fresh
+## tower's health and damage; can go above 1). Call after configure().
+func make_recaptured(r, strength: float) -> void:
+	is_recaptured = true
+	ruin = r
+	unit_name = "Recaptured tower"
+	max_hp *= strength
+	hp = max_hp
+	attack_damage *= strength
+	gold_value = 0
 
 
 func configure(t: int) -> void:
@@ -85,7 +101,7 @@ func _think(_delta: float) -> void:
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(team):
-		if e.is_ward or not in_attack_range(e):
+		if e.is_ward or e.is_monster or not in_attack_range(e):
 			continue
 		var score: float = Game.flat_dist(global_position, e.global_position)
 		if e.is_champion:
@@ -104,6 +120,13 @@ func _help_target():
 					if Game.flat_dist(a.global_position, global_position) <= attack_range + radius + 3.0:
 						return e
 	return null
+
+
+## Early in the match towers take reduced damage (Game.tower_early_damage_taken).
+func take_damage(amount: float, source) -> float:
+	if Game.match_time < Game.tower_early_seconds:
+		amount *= Game.tower_early_damage_taken
+	return super.take_damage(amount, source)
 
 
 ## Towers deal a share of a minion's health instead of flat damage.

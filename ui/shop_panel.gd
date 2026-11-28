@@ -387,6 +387,8 @@ func _refresh() -> void:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
 		return
 	_gold.text = "Gold %d" % champ.gold
+	if Shop.spendable_gold(champ) > champ.gold:
+		_gold.text += "  + pool %d" % Game.pool.available(champ.team)
 	if champ.at_fountain():
 		_status.text = "At your fountain"
 		_status.add_theme_color_override("font_color", COL_OK)
@@ -407,7 +409,7 @@ func _refresh() -> void:
 		else:
 			name_label.remove_theme_color_override("font_color")
 			price_label.text = "Free" if price <= 0 else str(price)
-			price_label.add_theme_color_override("font_color", COL_GOLD if champ.gold >= price else COL_BAD)
+			price_label.add_theme_color_override("font_color", COL_GOLD if Shop.spendable_gold(champ) >= price else COL_BAD)
 		(t["button"] as Button).set_pressed_no_signal(it == selected)
 
 	var next := Shop.next_build_target(champ)

@@ -108,22 +108,8 @@ func _level_tooltip() -> String:
 
 
 func _ability_tooltip(a: AbilityData) -> String:
-	var cd: float = a.cooldown * 100.0 / (100.0 + champ.ability_haste)
-	var lines := PackedStringArray()
-	lines.append("[%s] %s  (%s)" % [a.key, a.display_name, a.kind])
-	lines.append("Mana %d    Cooldown %.1fs" % [int(a.mana_cost), cd])
-	if a.damage > 0.0:
-		var what := "Shield" if a.kind == "shield" else "Damage"
-		var ratios := ""
-		if a.ad_ratio > 0.0:
-			ratios += "  +%d%% AD" % int(a.ad_ratio * 100.0)
-		if a.ap_ratio > 0.0:
-			ratios += "  +%d%% AP" % int(a.ap_ratio * 100.0)
-		lines.append("%s %d%s" % [what, int(a.damage), ratios])
-	if a.cast_range > 0.0 and a.kind in ["skillshot", "dash", "area", "hook", "field", "blink"]:
-		lines.append("Range %.0f" % a.cast_range)
-	return "\n".join(lines)
-
+	var base: AbilityData = champ.base_abilities.get(a.key, a)
+	return AbilityText.describe(base, champ, champ.ability_rank(a.key))
 
 func _has_champ() -> bool:
 	return champ != null and is_instance_valid(champ)

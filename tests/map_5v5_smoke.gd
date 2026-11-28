@@ -1,0 +1,183 @@
+extends Node
+## Headless test for the 5v5 three-lane map. Run from the project folder:
+##   godot --headless --path . res://tests/map_5v5_smoke.tscn
+## Starts a 5v5 match and checks the layout (three lanes, towers, gates, core
+## towers, pits, sixteen jungle camps), that waves walk all three lanes and
+## bots spread across them, that jungle camps spawn, fight back, leash home
+## and pay gold, and that structure gating works (gate after inner tower,
+## core towers after any gate, core after both core towers, super minions
+## behind a fallen gate). Prints PASS/FAIL lines; exits 1 on any failure.
+
+const SPEED := 8.0
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	reparent(get_tree().root)
+	await _run()
+	Engine.time_scale = 1.0
+	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _wait(game_seconds: float) -> void:
+	await get_tree().create_timer(game_seconds / Engine.time_scale, true, false, true).timeout
+
+
+func _run() -> void:
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	Game.picked_champion = setup.blue_team[0]
+	Game.picked_team_size = 5
+	get_tree().change_scene_to_file("res://main.tscn")
+	for f in 5:
+		await get_tree().process_frame
+
+	print("\n== Layout")
+	_check(Game.lanes.size() == 3, "three lanes (%d)" % Game.lanes.size())
+	var champs := _units(func(u): return u.is_champion)
+	_check(champs.size() == 10, "ten champions (%d)" % champs.size())
+	for l in Game.lanes:
+		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+			var s: Array = l.structures[t]
+			_check(s.size() == 3 and s[0] is Tower and s[1] is Tower and s[2] is LaneGate, "%s lane: %s has two towers and a gate" % [l.name, _tn(t)])
+			_check(s[0].targetable and not s[1].targetable and not s[2].targetable, "%s lane: only %s outer tower can be hit at the start" % [l.name, _tn(t)])
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		var info: Dictionary = Game.map_info[t]
+		_check(info["core_towers"].size() == 2, "%s has two core towers" % _tn(t))
+		_check(not info["core"].targetable and not info["core_towers"][0].targetable, "%s core and core towers start protected" % _tn(t))
+	var pits: Dictionary = Game.map_info["pits"]
+	_check(pits.has("salvage") and pits.has("relay"), "both objective pits exist")
+	var river_off: float = absf(pits["salvage"].x - pits["salvage"].z) + absf(pits["relay"].x - pits["relay"].z)
+	_check(river_off < 0.01 and pits["salvage"].distance_to(pits["relay"]) > 30.0, "pits sit on the river, on opposite sides of the map")
+	var camps: Array = Game.map_info["camps"]
+	var majors := camps.filter(func(c): return c.is_major).size()
+	_check(camps.size() == 16 and majors == 4, "16 jungle camps, 4 of them major (%d, %d)" % [camps.size(), majors])
+	# Every quadrant (split by the river x = z and the middle lane x = -z) gets 3 + 1.
+	var quads := {}
+	for c in camps:
+		var p: Vector3 = c.global_position
+		var key := "%s%s" % ["B" if p.x - p.z < 0 else "R", "T" if p.x + p.z < 0 else "D"]
+		quads[key] = quads.get(key, 0) + 1
+	_check(quads.size() == 4 and quads.values().all(func(n): return n == 4), "four quadrants with four camps each %s" % str(quads))
+	var clear := true
+	for c in camps:
+		for l in Game.lanes:
+			if l.distance_to(c.global_position) < l.width * 0.5 + 2.0:
+				clear = false
+	_check(clear, "no camp sits on a lane")
+
+	Engine.time_scale = SPEED
+	print("\n== Waves and bots")
+	await _wait(38.0)
+	for l in Game.lanes:
+		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+			var furthest := 0.0
+			for m in _units(func(u): return u is Minion and u.team == t and u.lane == l):
+				furthest = maxf(furthest, l.team_progress(t, m.global_position))
+			_check(furthest > 20.0, "%s lane: %s minions walk the lane (furthest %.0f m of %.0f)" % [l.name, _tn(t), furthest, l.length()])
+	# Sample for 20 s: a bot can be dead or recalling at any one moment.
+	var used := [{}, {}]
+	for i in 5:
+		await _wait(4.0)
+		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+			for c in _units(func(u): return u.is_champion and u.team == t and not u.is_player and u.alive):
+				var l = Game.nearest_lane(c.global_position)
+				if l != null and l.distance_to(c.global_position) < 8.0:
+					used[t][l.name] = true
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		_check(used[t].size() == 3, "%s bots are spread over all three lanes %s" % [_tn(t), str(used[t].keys())])
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive:
+			var p: Vector3 = u.global_position
+			if absf(p.x) > Game.map_half.x + 0.01 or absf(p.z) > Game.map_half.y + 0.01 or not is_finite(u.hp):
+				_check(false, "%s is off the map or has broken health" % u.unit_name)
+
+	print("\n== Jungle")
+	await _wait(35.0)  # Past the major camps' first spawn at 1:30.
+	var all_up := camps.all(func(c): return c.is_alive())
+	_check(all_up, "every camp has spawned by 1:35")
+	var player: Champion = Game.player
+	var camp: JungleCamp = null
+	for c in camps:
+		if not c.is_major and c.global_position.x - c.global_position.z < 0:
+			camp = c
+			break
+	var mon: Monster = camp.monsters[0]
+	player.global_position = mon.home + Vector3(2.0, 0, 0)
+	player._last_pos = player.global_position
+	# Let the fog of war catch up with the teleport before ordering the attack.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	player.order_attack(mon)
+	await _wait(2.0)
+	_check(mon.hp < mon.max_hp, "the player's attacks hurt a monster (%.0f / %.0f)" % [mon.hp, mon.max_hp])
+	var mates_aggro := true
+	for m in camp.monsters:
+		if is_instance_valid(m) and m.alive and m.attack_target != player:
+			mates_aggro = false
+	_check(mates_aggro, "the whole camp turns on the player")
+	# Walk away: the monsters give up at the leash and heal on the way home.
+	player.stop()
+	player.order_move(mon.home + Vector3(0, 0, 25.0).rotated(Vector3.UP, 0.0) * (1.0 if mon.home.z < 0 else -1.0))
+	await _wait(8.0)
+	_check(is_instance_valid(mon) and mon.alive and Game.flat_dist(mon.global_position, mon.home) < 1.0 and mon.hp >= mon.max_hp - 1.0, "monsters leash home and heal (%.1f m away, %.0f hp)" % [Game.flat_dist(mon.global_position, mon.home), mon.hp])
+	var gold_before := player.gold
+	for m in camp.monsters:
+		if is_instance_valid(m) and m.alive:
+			m.take_damage(99999.0, player)
+	await get_tree().process_frame
+	_check(player.gold > gold_before, "killing the camp pays gold (%d -> %d)" % [gold_before, player.gold])
+	_check(not camp.is_alive() and camp.time_to_spawn() > 100.0, "the camp waits about 2 minutes to respawn (%.0f s)" % camp.time_to_spawn())
+
+	print("\n== Structure gating")
+	var top: Lane = Game.lanes[0]
+	var blue_top: Array = top.structures[Game.TEAM_BLUE]
+	var red_info: Dictionary = Game.map_info[Game.TEAM_RED]
+	var blue_info: Dictionary = Game.map_info[Game.TEAM_BLUE]
+	blue_top[0].take_damage(99999.0, null)
+	await get_tree().process_frame
+	_check(blue_top[1].targetable and not blue_top[2].targetable, "outer tower down: inner tower can be hit, gate still protected")
+	blue_top[1].take_damage(99999.0, null)
+	await get_tree().process_frame
+	_check(blue_top[2].targetable, "inner tower down: gate can be hit")
+	_check(not blue_info["core_towers"][0].targetable, "core towers still protected while every gate stands")
+	blue_top[2].take_damage(99999.0, null)
+	await get_tree().process_frame
+	_check(top.gate_down[Game.TEAM_BLUE], "gate down is recorded on the lane")
+	_check(blue_info["core_towers"][0].targetable and blue_info["core_towers"][1].targetable, "a gate down opens both core towers")
+	_check(not blue_info["core"].targetable, "core still protected while a core tower stands")
+	blue_info["core_towers"][0].take_damage(99999.0, null)
+	await get_tree().process_frame
+	_check(not blue_info["core"].targetable, "core still protected with one core tower left")
+	blue_info["core_towers"][1].take_damage(99999.0, null)
+	await get_tree().process_frame
+	_check(blue_info["core"].targetable, "both core towers down: core can be hit")
+	_check(not red_info["core"].targetable, "red core unaffected")
+	# Next red wave on the top lane spawns as super minions.
+	await _wait(32.0)
+	var supers := _units(func(u): return u is Minion and u.team == Game.TEAM_RED and u.lane == top and u.is_super)
+	var other := _units(func(u): return u is Minion and u.lane != top and u.is_super)
+	_check(supers.size() > 0 and other.is_empty(), "red's next top-lane wave is super minions, other lanes normal (%d super)" % supers.size())
+
+
+func _units(f: Callable) -> Array:
+	var out := []
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and f.call(u):
+			out.append(u)
+	return out
+
+
+func _tn(t: int) -> String:
+	return "blue" if t == Game.TEAM_BLUE else "red"

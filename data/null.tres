@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
@@ -11,6 +12,7 @@ kind = "blink"
 cooldown = 11.0
 mana_cost = 45.0
 cast_range = 5.0
+cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -23,6 +25,8 @@ damage = 40.0
 ad_ratio = 0.4
 duration = 4.0
 missing_hp_ratio = 0.15
+damage_per_rank = 15.0
+cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
@@ -34,6 +38,32 @@ mana_cost = 40.0
 cast_range = 0.0
 duration = 3.0
 move_speed_pct = 0.4
+duration_per_rank = 0.5
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Event Void"
+kind = "engage_dash"
+cooldown = 80.0
+mana_cost = 100.0
+damage = 120.0
+ad_ratio = 0.8
+cast_range = 7.0
+speed = 40.0
+radius = 1.5
+missing_hp_ratio = 0.25
+damage_per_rank = 60.0
+cooldown_per_rank = -10.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Reset"
+description = "Killing an enemy champion takes 5 s off your Q, W and E cooldowns."
+trigger = "takedown"
+effect = "cooldown_refund"
+amount = 5.0
 
 [resource]
 script = ExtResource("1_champ")
@@ -43,6 +73,7 @@ color_tint = Color(0.42, 0.4, 0.55, 1)
 title = "Void stalker"
 faction = "Drifter"
 lore = "Nobody has seen Null without the helmet, and no station has a record of them. They step through the dark as if it were a door."
+description = "Melee assassin. Blink onto a wounded target, finish them with Void Edge, and Fade away before their team reacts."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.5
@@ -58,4 +89,6 @@ projectile_speed = 0.0
 armor = 22.0
 armor_per_level = 3.8
 move_speed = 3.95
-abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e")]
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("W", "Q", "E")

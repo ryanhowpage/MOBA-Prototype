@@ -1,0 +1,310 @@
+class_name ThreeLaneMap
+extends RefCounted
+## Builds the 5v5 map from a MapLayout (data/map/three_lane.tres): a mirrored
+## square with blue's base in the bottom-left corner and red's in the top-right,
+## three lanes (top, middle, bottom) with two towers and a gate per team on
+## each, two core towers and a core per base, a river from corner to corner
+## with the Salvage drone pit on one side and the Relay gate pit on the other,
+## and four jungle quadrants of three minor camps and one major camp each.
+##
+##   (-z is up on screen)       red base
+##        top lane ┌───────────────●
+##                 │ ╲ relay   ╱   │
+##                 │   ╲     ╱ mid │
+##                 │  river╳       │
+##                 │   ╱     ╲     │
+##                 │ ╱ salvage ╲   │ bottom lane
+##        blue base●───────────────┘
+##
+## Returns map info and fills Game.lanes / Game.map_info.
+
+const PIT_GLOW := Color("9B7BFF")
+
+## Lane plating, as on the single lane, but laid along each segment. Team
+## edge strips take the colour of the half of the map they are on (split by
+## the river), with a signal-white line where the lane crosses the river.
+const LANE_SHADER := """
+shader_type spatial;
+render_mode shadows_disabled;
+
+uniform vec3 hull_col : source_color;
+uniform vec3 seam_col : source_color;
+uniform vec3 blue_col : source_color;
+uniform vec3 red_col : source_color;
+uniform vec3 mid_col : source_color;
+uniform float seg_len = 10.0;
+uniform float half_width = 4.5;
+varying vec3 world_pos;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 l = (UV - 0.5) * vec2(seg_len, half_width * 2.0);
+	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
+	vec2 cell = floor(l / plate);
+	vec2 f = fract(l / plate);
+	float seam = 1.0 - step(0.025, f.x) * step(f.x, 0.975) * step(0.04, f.y) * step(f.y, 0.96);
+	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
+	col = mix(col, seam_col, seam * 0.8);
+	float edge = abs(l.y);
+	float strip = smoothstep(half_width - 0.3, half_width - 0.24, edge) * (1.0 - smoothstep(half_width - 0.18, half_width - 0.12, edge));
+	float side = (world_pos.x - world_pos.z) * 0.7071;
+	vec3 team = side < 0.0 ? blue_col : red_col;
+	float fade = smoothstep(0.0, 6.0, abs(side));
+	vec3 glow = team * strip * fade * 1.1;
+	float mid = 1.0 - smoothstep(0.06, 0.12, abs(side));
+	glow += mid_col * mid * 0.9;
+	ALBEDO = col;
+	ROUGHNESS = 0.55;
+	METALLIC = 0.3;
+	EMISSION = glow;
+}
+"""
+
+## The river: a slow current of violet light through the void.
+const RIVER_SHADER := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled;
+
+uniform vec3 deep_col : source_color;
+uniform vec3 flow_col : source_color;
+uniform float river_len = 100.0;
+uniform float half_width = 5.0;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+void fragment() {
+	vec2 l = (UV - 0.5) * vec2(river_len, half_width * 2.0);
+	float n = noise(vec2(l.x * 0.25 - TIME * 0.6, l.y * 0.8)) * 0.6 + noise(vec2(l.x * 0.6 - TIME * 1.1, l.y * 1.7)) * 0.4;
+	float bank = smoothstep(half_width, half_width - 0.6, abs(l.y));
+	vec3 col = mix(deep_col, flow_col, 0.22 + n * 0.4);
+	float edge = smoothstep(half_width - 0.5, half_width - 0.2, abs(l.y)) * bank;
+	col += flow_col * edge * 0.9;
+	ALBEDO = col;
+	ALPHA = bank * 0.9;
+}
+"""
+
+
+static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
+	Game.map_half = Vector2(layout.map_half, layout.map_half)
+	Game.floor_size = Vector2(layout.floor_size, layout.floor_size)
+	Game.tower_early_damage_taken = layout.tower_early_damage_taken
+	Game.tower_early_seconds = layout.tower_early_seconds
+
+	_ground(parent, layout)
+
+	# Lanes (shared by both teams; paths run blue end to red end).
+	var lanes: Array = []
+	for i in layout.lane_paths.size():
+		var pts := PackedVector3Array()
+		for p in layout.lane_paths[i]:
+			pts.append(layout.world(p, Game.TEAM_BLUE))
+		var lane_name: String = layout.lane_names[i] if i < layout.lane_names.size() else "Lane %d" % (i + 1)
+		var lane := Lane.new(lane_name, pts, layout.lane_width)
+		lanes.append(lane)
+		_lane_strip(parent, lane)
+	Game.lanes = lanes
+
+	var result := {"layout": layout, "lanes": lanes}
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		var gates: Array = []
+		var spawns: Array = []
+		for i in lanes.size():
+			var lane: Lane = lanes[i]
+			var dists: PackedFloat32Array = layout.lane_tower_distances[i] if i < layout.lane_tower_distances.size() else PackedFloat32Array([40.0, 20.0])
+			var outer := Tower.new()
+			outer.configure(t)
+			parent.add_child(outer)
+			outer.global_position = lane.team_point(t, dists[0])
+
+			var inner := Tower.new()
+			inner.configure(t)
+			inner.prerequisite = outer
+			parent.add_child(inner)
+			inner.global_position = lane.team_point(t, dists[1])
+
+			var gate := LaneGate.new()
+			gate.configure(t, layout.gate_hp, layout.gate_armor)
+			gate.prerequisite = inner
+			gate.lane = lane
+			parent.add_child(gate)
+			gate.global_position = lane.team_point(t, layout.gate_distance)
+			gate.face_point(lane.team_point(t, layout.gate_distance + 5.0))
+			gates.append(gate)
+
+			lane.structures[t] = [outer, inner, gate]
+			spawns.append(lane.team_point(t, layout.minion_spawn_distance))
+
+		var core_towers: Array = []
+		for p in layout.core_towers:
+			var ct := Tower.new()
+			ct.configure(t)
+			ct.prerequisite = gates
+			ct.prerequisite_any = true
+			parent.add_child(ct)
+			ct.global_position = layout.world(p, t)
+			core_towers.append(ct)
+
+		var core := CoreStructure.new()
+		core.configure(t)
+		core.prerequisite = core_towers
+		parent.add_child(core)
+		core.global_position = layout.world(layout.core, t)
+
+		var fountain := layout.world(layout.fountain, t)
+		LaneMap._fountain(parent, fountain, t)
+		result[t] = {
+			"fountain": fountain,
+			"core": core,
+			"core_towers": core_towers,
+			"gates": gates,
+			"minion_spawns": spawns,
+		}
+
+	# Objective pits on the river (neutral: same spot for both teams).
+	var salvage := layout.world(layout.salvage_pit, Game.TEAM_BLUE)
+	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
+	_pit(parent, salvage, layout.pit_radius, "SALVAGE DRONES")
+	_pit(parent, relay, layout.pit_radius, "RELAY GATE")
+	result["pits"] = {"salvage": salvage, "relay": relay, "radius": layout.pit_radius}
+
+	# Jungle camps: blue's two quadrants as laid out, red's mirrored.
+	var camps: Array = []
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		for p in layout.minor_camps:
+			camps.append(_camp(parent, layout.world(p, t), layout.minor_camp, false))
+		for p in layout.major_camps:
+			camps.append(_camp(parent, layout.world(p, t), layout.major_camp, true))
+	result["camps"] = camps
+
+	Game.map_info = result
+	return result
+
+
+static func _camp(parent: Node3D, pos: Vector3, d: CampData, major: bool) -> JungleCamp:
+	var c := JungleCamp.new()
+	c.setup(d, major)
+	parent.add_child(c)
+	c.global_position = pos
+	return c
+
+
+static func _ground(parent: Node3D, layout: MapLayout) -> void:
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Game.floor_size
+	ground.mesh = plane
+	var neb := ShaderMaterial.new()
+	neb.shader = Shader.new()
+	neb.shader.code = LaneMap.NEBULA_SHADER
+	neb.set_shader_parameter("void_col", DarkRelay.VOID)
+	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
+	ground.material_override = neb
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(ground)
+
+	# Playable area: a faint hull-coloured square so the edge of the map reads.
+	var deck := MeshInstance3D.new()
+	var deck_plane := PlaneMesh.new()
+	deck_plane.size = Game.map_half * 2.0
+	deck.mesh = deck_plane
+	deck.position.y = 0.002
+	deck.material_override = Unit.make_ground_mat(Color(DarkRelay.HULL, 0.25))
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(deck)
+
+	# River from the top-left corner to the bottom-right corner.
+	var river := MeshInstance3D.new()
+	var rlen := layout.map_half * 2.0 * sqrt(2.0)
+	var rplane := PlaneMesh.new()
+	rplane.size = Vector2(rlen, layout.river_width)
+	river.mesh = rplane
+	river.position.y = 0.005
+	river.rotation.y = atan2(-1.0, 1.0)
+	var rmat := ShaderMaterial.new()
+	rmat.shader = Shader.new()
+	rmat.shader.code = RIVER_SHADER
+	rmat.set_shader_parameter("deep_col", DarkRelay.VOID.lightened(0.04))
+	rmat.set_shader_parameter("flow_col", DarkRelay.NEBULA)
+	rmat.set_shader_parameter("river_len", rlen)
+	rmat.set_shader_parameter("half_width", layout.river_width * 0.5)
+	river.material_override = rmat
+	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(river)
+
+
+static func _lane_strip(parent: Node3D, lane: Lane) -> void:
+	for i in range(1, lane.points.size()):
+		var a := lane.points[i - 1]
+		var b := lane.points[i]
+		var d := b - a
+		var seg := d.length()
+		# Each segment runs half a lane width past both ends so corners are covered.
+		var full := seg + lane.width
+		var mi := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(full, lane.width)
+		mi.mesh = plane
+		mi.position = (a + b) * 0.5 + Vector3(0, 0.01 + 0.002 * i, 0)
+		mi.rotation.y = atan2(-d.z, d.x)
+		var mat := ShaderMaterial.new()
+		mat.shader = Shader.new()
+		mat.shader.code = LANE_SHADER
+		mat.set_shader_parameter("hull_col", DarkRelay.HULL)
+		mat.set_shader_parameter("seam_col", DarkRelay.VOID)
+		mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
+		mat.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
+		mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
+		mat.set_shader_parameter("seg_len", full)
+		mat.set_shader_parameter("half_width", lane.width * 0.5)
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+
+
+## An objective pit: a sunken hex pad with a glowing neutral rim and a label.
+static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:
+	var pad := MeshInstance3D.new()
+	var hex := CylinderMesh.new()
+	hex.radial_segments = 6
+	hex.top_radius = r
+	hex.bottom_radius = r
+	hex.height = 0.04
+	pad.mesh = hex
+	pad.position = pos + Vector3(0, 0.02, 0)
+	pad.material_override = Unit.make_ground_mat(Color(DarkRelay.HULL_EDGE, 0.85))
+	parent.add_child(pad)
+
+	var rim := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.ring_segments = 6
+	ring.rings = 6
+	ring.inner_radius = r - 0.12
+	ring.outer_radius = r + 0.05
+	rim.mesh = ring
+	rim.position = pos + Vector3(0, 0.05, 0)
+	rim.scale.y = 0.3
+	rim.material_override = DarkRelay.glow_mat(PIT_GLOW, 2.2)
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(rim)
+
+	var l := Label3D.new()
+	l.text = label
+	l.font_size = 64
+	l.pixel_size = 0.01
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.modulate = Color(PIT_GLOW, 0.8)
+	l.outline_size = 8
+	l.position = pos + Vector3(0, 0.6, r + 0.8)
+	parent.add_child(l)

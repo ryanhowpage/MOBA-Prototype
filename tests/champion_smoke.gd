@@ -135,6 +135,7 @@ func _test_champion(d: ChampionData) -> void:
 		for k in p.ability_order:
 			var tip: String = hud._panel._ability_tooltip(p.abilities[k])
 			_check(tip.begins_with("[%s] %s" % [k, p.abilities[k].display_name]), "HUD tooltip for %s: %s" % [k, tip.get_slice("\n", 0)])
+			_check(tip.get_slice_count("\n") >= 3 and not tip.get_slice("\n", 1).begins_with(p.abilities[k].kind), "HUD tooltip for %s explains it: %s" % [k, tip.get_slice("\n", 1)])
 
 	# Freeze the bots so they don't interfere, then line up a target.
 	for n in main.get_children():
@@ -183,6 +184,7 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 	var me := Vector3(-6, 0, 0)
 	_place(p, me)
 	_place(ally, me + Vector3(0, 0, 2.0))
+	_revive(enemy)
 	_place(enemy, me + Vector3(3, 0, 0))
 	enemy.hp = enemy.max_hp
 	enemy.shield = 0.0
@@ -257,6 +259,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	var me := Vector3(-6, 0, 0)
 	_place(p, me)
 	_place(ally, me + Vector3(0, 0, 2.0))
+	_revive(enemy)
 	enemy.hp = enemy.max_hp
 	enemy.stun_time = 0.0
 	enemy.slow_time = 0.0
@@ -269,6 +272,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		dist = 1.0
 	if a.kind == "hook":
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
+	if a.kind == "repulse" and a.knockback < 0.0:
+		dist = clampf(a.radius - 1.0, 2.5, 6.0)
 	_place(enemy, me + fwd * dist)
 	ally.hp = ally.max_hp * 0.5
 	ally.shield = 0.0
@@ -288,7 +293,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	_check(ok, label + ": casts")
 	if not ok:
 		return
-	_check(p.cooldowns[a.key] > 0.0 and is_equal_approx(p.mana, mana_before - a.mana_cost), label + ": cooldown starts, mana spent")
+	# A mana-refund passive (Chorus) gives some back on cast.
+	var refund := 0.0
+	if p.data.passive != null and p.data.passive.trigger == "ability_cast" and p.data.passive.effect == "mana_restore":
+		refund = p.data.passive.amount_for(p)
+	_check(p.cooldowns[a.key] > 0.0 and absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": cooldown starts, mana spent")
 	match a.kind:
 		"skillshot", "area", "engage_dash":
 			# Watch every frame, since a stun can wear off before the wait ends.
@@ -332,7 +341,10 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			if a.damage > 0.0:
 				_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			var gap_after := _flat(p.global_position, enemy.global_position)
-			_check(gap_after > gap_before + 0.5, label + ": knocks the enemy away (%.1f -> %.1f m)" % [gap_before, gap_after])
+			if a.knockback < 0.0:
+				_check(gap_after < gap_before - 0.5, label + ": pulls the enemy in (%.1f -> %.1f m)" % [gap_before, gap_after])
+			else:
+				_check(gap_after > gap_before + 0.5, label + ": knocks the enemy away (%.1f -> %.1f m)" % [gap_before, gap_after])
 		"haste":
 			var who = ally if a.cast_range > 0.0 else p
 			_check(who.haste_time > 0.0 and who.current_move_speed() > who.move_speed, label + ": speeds up %s (%.1f -> %.1f)" % ["the ally" if who == ally else "you", who.move_speed, who.current_move_speed()])
@@ -403,3 +415,9 @@ func _test_leveling(d: ChampionData) -> void:
 		_check(not b.has_spendable_point() and spent == b.level - b.skill_points, "bot %s (level %d) spends its points: %d spent, %d left" % [b.data.display_name, b.level, spent, b.skill_points])
 		if b.abilities.has("R"):
 			_check(b.ability_rank("R") >= 1, "bot %s learned R" % b.data.display_name)
+
+
+## Brings a champion that a previous check killed back to life where it stands.
+func _revive(u) -> void:
+	if not u.alive:
+		u._respawn()

@@ -102,7 +102,8 @@ static func _engage_land(caster, a: AbilityData) -> void:
 	zone.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 
 
-## Hits every enemy near the caster and knocks each one straight away from it.
+## Hits every enemy near the caster and knocks each one straight away from it
+## (or, with a negative knockback, pulls each one in to melee range).
 static func _repulse(caster, a: AbilityData) -> void:
 	var base := scaled_damage(caster, a)
 	var c: Vector3 = caster.global_position
@@ -112,12 +113,18 @@ static func _repulse(caster, a: AbilityData) -> void:
 		if Game.flat_dist(c, e.global_position) > a.radius + e.radius:
 			continue
 		hit(caster, e, base, a)
-		if not e.alive or a.knockback <= 0.0:
+		if not e.alive or a.knockback == 0.0:
 			continue
 		var away := Vector3(e.global_position.x - c.x, 0.0, e.global_position.z - c.z)
+		var dist := a.knockback
+		if dist < 0.0:
+			# Negative knockback pulls in, stopping at melee range.
+			dist = -minf(-dist, away.length() - (caster.radius + e.radius + 0.3))
+			if dist >= -0.05:
+				continue
 		if away.length() < 0.05:
 			away = Vector3(sin(caster.rotation.y), 0.0, cos(caster.rotation.y))
-		e.knock_to(e.global_position + away.normalized() * a.knockback, maxf(a.speed, 12.0))
+		e.knock_to(e.global_position + away.normalized() * dist, maxf(a.speed, 12.0))
 	var ring := AreaEffect.new()
 	ring.setup(caster, 0.0, a.radius, 0.0, null)
 	ring.visual_only = true

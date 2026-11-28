@@ -2,12 +2,20 @@ class_name Minion
 extends Unit
 ## Lane minion. Walks toward the enemy core and fights whatever is closest,
 ## preferring minions over champions, unless an enemy champion has just
-## attacked one of its allied champions nearby.
+## attacked one of its allied champions nearby. On a map with several lanes
+## it follows its lane's path (`lane`); it never fights jungle monsters.
 
 var kind := "melee"
 var lane_dir := 1.0
 var lane_z := 0.0
 var acquire_range := 6.0
+## The lane it walks (map/lane.gd). Null on the old straight lane, where it
+## simply walks along X.
+var lane = null
+## Spawned behind a fallen enemy gate: tougher and harder hitting.
+var is_super := false
+var _path: PackedVector3Array = PackedVector3Array()
+var _path_index := 0
 var _retarget_time := 0.0
 
 
@@ -54,6 +62,23 @@ func configure(k: String, t: int) -> void:
 	bar_height_offset = radius * 3.0 + 0.4
 
 
+## Puts the minion on `l`, walking from its own team's end. Call after configure().
+func set_lane(l) -> void:
+	lane = l
+	_path = l.path_for(team)
+	_path_index = 1 if _path.size() > 1 else 0
+
+
+## Makes this a super minion (`hp_mult` health, `dmg_mult` damage).
+func make_super(hp_mult: float, dmg_mult: float) -> void:
+	is_super = true
+	max_hp *= hp_mult
+	hp = max_hp
+	attack_damage *= dmg_mult
+	unit_name = "Super " + unit_name.to_lower()
+	gold_value = int(gold_value * 1.5)
+
+
 func _build_visual() -> void:
 	# Model per kind (bulwark, lancet, siege crawler): see visuals/npc_models.gd.
 	var model := NpcModels.lane_creep(kind, team_color)
@@ -77,14 +102,37 @@ func _think(delta: float) -> void:
 		_retarget_time = 0.4
 		attack_target = _pick_target()
 	if attack_target == null:
-		move_target = Vector3(global_position.x + lane_dir * 4.0, 0.0, lane_z)
+		if _path.size() > 1:
+			move_target = _next_path_point()
+		else:
+			move_target = Vector3(global_position.x + lane_dir * 4.0, 0.0, lane_z)
+
+
+## Next point along its lane path, offset sideways by lane_z. Skips
+## waypoints it has already reached or walked past while fighting.
+func _next_path_point() -> Vector3:
+	while _path_index < _path.size() - 1:
+		var wp := _path[_path_index]
+		var nxt := _path[_path_index + 1]
+		if Game.flat_dist(global_position, wp) < 1.5 or Game.flat_dist(global_position, nxt) < Game.flat_dist(wp, nxt):
+			_path_index += 1
+		else:
+			break
+	var target := _path[_path_index]
+	var prev := _path[maxi(_path_index - 1, 0)]
+	var d := (target - prev).normalized()
+	var side := Vector3(d.z, 0.0, -d.x)
+	# Aim a little past the last waypoint so the wave keeps walking into the base.
+	if _path_index == _path.size() - 1:
+		target += d * 6.0
+	return target + side * lane_z
 
 
 func _pick_target():
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(team):
-		if e.is_ward:
+		if e.is_ward or e.is_monster:
 			continue
 		var d: float = Game.flat_dist(global_position, e.global_position)
 		if d > acquire_range + e.radius:

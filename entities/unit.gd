@@ -30,6 +30,7 @@ var targetable := true
 var is_champion := false
 var is_structure := false
 var is_ward := false
+var is_monster := false
 var gold_value := 0
 
 # Vision. Units with sight_radius > 0 reveal enemies around them for their
@@ -41,7 +42,10 @@ var reveal_radius := 0.0
 var xp_value := 0
 
 ## Structures stay untargetable until this unit (the tower in front) is dead.
+## Can also be an Array of units: then all of them must be dead, or any one
+## of them if `prerequisite_any` is true.
 var prerequisite = null
+var prerequisite_any := false
 
 # Shields and empowered attacks
 var shield := 0.0
@@ -90,7 +94,7 @@ var _shield_fill: MeshInstance3D
 
 
 func _ready() -> void:
-	team_color = Color(0.3, 0.55, 1.0) if team == Game.TEAM_BLUE else Color(1.0, 0.32, 0.28)
+	team_color = Game.team_color(team)
 	Game.register(self)
 	_build_visual()
 	_build_bar()
@@ -104,7 +108,7 @@ func _exit_tree() -> void:
 ## so movement looks smooth on any monitor refresh rate.
 func _process(delta: float) -> void:
 	if is_structure:
-		targetable = prerequisite == null or not is_instance_valid(prerequisite) or not prerequisite.alive
+		targetable = prerequisites_cleared()
 	if not Game.game_over:
 		_simulate(delta)
 	_update_bar()
@@ -134,6 +138,21 @@ func _simulate(delta: float) -> void:
 		return
 	_think(delta)
 	_tick_combat(delta)
+
+
+## True once the structures in front of this one are down (see `prerequisite`).
+func prerequisites_cleared() -> bool:
+	if prerequisite == null:
+		return true
+	if prerequisite is Array:
+		if prerequisite.is_empty():
+			return true
+		var down := 0
+		for u in prerequisite:
+			if u == null or not is_instance_valid(u) or not u.alive:
+				down += 1
+		return down > 0 if prerequisite_any else down == prerequisite.size()
+	return not is_instance_valid(prerequisite) or not prerequisite.alive
 
 
 ## Subclasses pick targets and destinations here.

@@ -76,4 +76,4 @@ func _play(group: Array) -> void:
 		var cast: int = u.seen_abilities.size()
 		_check(cast > 0, "%s (%s) cast %d of 3 abilities" % [u.data.display_name, "blue" if u.team == Game.TEAM_BLUE else "red", cast])
 		var p: Vector3 = u.global_position
-		_check(absf(p.x) <= Game.MAP_HALF_X + 0.01 and absf(p.z) <= Game.MAP_HALF_Z + 0.01 and is_finite(u.hp) and u.hp <= u.max_hp + 0.01, "%s stays on the map with sane health" % u.data.display_name)
+		_check(absf(p.x) <= Game.map_half.x + 0.01 and absf(p.z) <= Game.map_half.y + 0.01 and is_finite(u.hp) and u.hp <= u.max_hp + 0.01, "%s stays on the map with sane health" % u.data.display_name)

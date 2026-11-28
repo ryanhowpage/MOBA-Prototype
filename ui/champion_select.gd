@@ -81,10 +81,10 @@ func _build() -> void:
 	add_child(center)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 22)
+	col.add_theme_constant_override("separation", 10)
 	center.add_child(col)
 
-	var title := _label("Choose your champion", 40)
+	var title := _label("Choose your champion", 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	var sub := _label("Testing setup: bots fill every other slot. Click, 1-9 or the arrow keys to pick, Enter to start.", 16)
@@ -95,7 +95,7 @@ func _build() -> void:
 	var row := GridContainer.new()
 	row.columns = mini(GRID_COLUMNS, maxi(1, _champions.size()))
 	row.add_theme_constant_override("h_separation", 10)
-	row.add_theme_constant_override("v_separation", 10)
+	row.add_theme_constant_override("v_separation", 8)
 	var grid_center := CenterContainer.new()
 	grid_center.add_child(row)
 	col.add_child(grid_center)
@@ -108,7 +108,7 @@ func _build() -> void:
 	_detail.bbcode_enabled = true
 	_detail.fit_content = true
 	_detail.scroll_active = false
-	_detail.custom_minimum_size = Vector2(1100, 48)
+	_detail.custom_minimum_size = Vector2(1200, 72)
 	_detail.add_theme_font_size_override("normal_font_size", 16)
 	_detail.add_theme_font_size_override("bold_font_size", 18)
 	var detail_center := CenterContainer.new()
@@ -179,7 +179,8 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 		if a == null:
 			continue
 		var l := _label("%s  %s" % [a.key, a.display_name], 13)
-		l.tooltip_text = "%s (%s)" % [a.display_name, a.kind]
+		l.tooltip_text = AbilityText.describe(a)
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		box.add_child(l)
 
 	var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
@@ -260,9 +261,9 @@ func _refresh() -> void:
 		return
 	var pick: ChampionData = _champions[_selected]
 	var fc: Color = FACTION_COLORS.get(pick.faction, COL_DIM)
-	_detail.text = "[center][b]%s[/b], %s  [color=#%s](%s)[/color]\n[color=#%s]%s[/color][/center]" % [
+	_detail.text = "[center][b]%s[/b], %s  [color=#%s](%s)[/color]\n%s\n[i][color=#%s]%s[/color][/i][/center]" % [
 		pick.display_name, pick.title.to_lower() if pick.title != "" else pick.champion_class.to_lower(),
-		fc.to_html(false), pick.faction, COL_DIM.to_html(false), pick.lore]
+		fc.to_html(false), pick.faction, pick.description, COL_DIM.to_html(false), pick.lore]
 	var blue := setup.roster_for(Game.TEAM_BLUE, pick, _team_size)
 	var red := setup.roster_for(Game.TEAM_RED, null, _team_size)
 	var names := PackedStringArray()
