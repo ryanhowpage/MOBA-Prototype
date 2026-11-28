@@ -86,14 +86,17 @@ func _run() -> void:
 			for m in _units(func(u): return u is Minion and u.team == t and u.lane == l):
 				furthest = maxf(furthest, l.team_progress(t, m.global_position))
 			_check(furthest > 20.0, "%s lane: %s minions walk the lane (furthest %.0f m of %.0f)" % [l.name, _tn(t), furthest, l.length()])
-	await _wait(20.0)
+	# Sample for 20 s: a bot can be dead or recalling at any one moment.
+	var used := [{}, {}]
+	for i in 5:
+		await _wait(4.0)
+		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+			for c in _units(func(u): return u.is_champion and u.team == t and not u.is_player and u.alive):
+				var l = Game.nearest_lane(c.global_position)
+				if l != null and l.distance_to(c.global_position) < 8.0:
+					used[t][l.name] = true
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		var used := {}
-		for c in _units(func(u): return u.is_champion and u.team == t and not u.is_player and u.alive):
-			var l = Game.nearest_lane(c.global_position)
-			if l != null and l.distance_to(c.global_position) < 8.0:
-				used[l.name] = true
-		_check(used.size() == 3, "%s bots are spread over all three lanes %s" % [_tn(t), str(used.keys())])
+		_check(used[t].size() == 3, "%s bots are spread over all three lanes %s" % [_tn(t), str(used[t].keys())])
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive:
 			var p: Vector3 = u.global_position
