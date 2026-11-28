@@ -1,15 +1,18 @@
 class_name AudioSettings
 extends CanvasLayer
-## Volume settings, opened and closed with F10 (Esc also closes it). One
-## slider per bus (Master, Effects, Interface, Music, Voice) and a mute box.
-## Changes apply at once and are saved when the panel closes. Owned by the
-## Audio autoload (core/audio.gd), so it works on every screen.
+## The Settings panel, opened and closed with F10 (Esc also closes it).
+## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
+## switch). Audio: one slider per bus (Master, Effects, Interface, Music,
+## Voice) and a mute box. Changes apply at once; the display mode saves
+## straight away and volumes when the panel closes. Owned by the Audio
+## autoload (core/audio.gd), so it works on every screen.
 
 const LABELS := {"Master": "Master", "SFX": "Effects", "UI": "Interface", "Music": "Music", "Voice": "Voice"}
 
 var _panel: PanelContainer
 var _sliders := {}
 var _mute: CheckBox
+var _display_mode: OptionButton
 
 
 func _ready() -> void:
@@ -30,10 +33,30 @@ func _ready() -> void:
 	_panel.add_child(margin)
 
 	var title := Label.new()
-	title.text = "AUDIO"
+	title.text = "SETTINGS"
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
+
+	box.add_child(_heading("Display"))
+	var display_row := HBoxContainer.new()
+	display_row.add_theme_constant_override("separation", 14)
+	box.add_child(display_row)
+	var mode_label := Label.new()
+	mode_label.text = "Window"
+	mode_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	display_row.add_child(mode_label)
+	_display_mode = OptionButton.new()
+	for i in Display.MODE_NAMES.size():
+		_display_mode.add_item(Display.MODE_NAMES[i], i)
+	_display_mode.select(Display.mode)
+	_display_mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_display_mode.tooltip_text = "Fullscreen is borderless and covers the whole screen. F11 or Alt+Enter switches."
+	_display_mode.item_selected.connect(func(i: int) -> void: Display.set_mode(i))
+	display_row.add_child(_display_mode)
+	Display.mode_changed.connect(func(m: int) -> void: _display_mode.select(m))
+
+	box.add_child(_heading("Audio"))
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -61,12 +84,20 @@ func _ready() -> void:
 	box.add_child(_mute)
 
 	var hint := Label.new()
-	hint.text = "F10 or Esc to close"
+	hint.text = "F11 or Alt+Enter: fullscreen.  F10 or Esc to close"
 	hint.add_theme_color_override("font_color", Color(DarkRelay.SIGNAL, 0.55))
 	hint.add_theme_font_size_override("font_size", 12)
 	box.add_child(hint)
 
 	_panel.visible = false
+
+
+func _heading(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", Color(DarkRelay.UI_LINE, 0.8))
+	l.add_theme_font_size_override("font_size", 15)
+	return l
 
 
 func is_open() -> bool:
@@ -85,6 +116,7 @@ func set_open(open: bool) -> void:
 		for bus in _sliders:
 			_sliders[bus].set_value_no_signal(Audio.get_volume(bus))
 		_mute.set_pressed_no_signal(Audio.muted)
+		_display_mode.select(Display.mode)
 		# Centre it on the screen (anchors alone keep its top-left corner there).
 		_panel.reset_size()
 		_panel.position = (_panel.get_viewport_rect().size - _panel.size) * 0.5
