@@ -414,6 +414,16 @@ def recall_start():
 
 
 @sfx
+def recall_depart():
+    d = 0.6
+    n = int(SR * d)
+    zap = fm(sweep(200, 1800, 0.35), 1.5, 2.0 * perc(int(SR * 0.35), decay=0.2)) * env(int(SR * 0.35), 0.01, 0.15, 0.3, 0.12)
+    rush = lp2(noise(d), sweep(800, 9000, d)) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.6
+    thump = osc(sweep(120, 50, 0.2)) * perc(int(SR * 0.2), decay=0.08) * 0.7
+    return space(mix(thump, zap * 0.7, rush), 0.3)
+
+
+@sfx
 def recall_done():
     d = 0.7
     n = int(SR * d)
