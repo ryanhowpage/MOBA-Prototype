@@ -13,6 +13,7 @@ var unit_name := "Unit"
 var max_hp := 100.0
 var hp := 100.0
 var armor := 0.0
+var armor_pen := 0.0             ## Share of the target's armor this unit ignores (0-1).
 var attack_damage := 10.0
 var attack_range := 1.0          ## Edge-to-edge distance.
 var attack_speed := 1.0          ## Attacks per second.
@@ -103,8 +104,11 @@ func in_attack_range(t) -> bool:
 	return Game.flat_dist(global_position, t.global_position) <= attack_range + radius + t.radius
 
 
+## Damage `amount` from this unit would deal to `t` after `t`'s armor,
+## minus this unit's armor penetration.
 func damage_after_armor(amount: float, t) -> float:
-	return amount * 100.0 / (100.0 + t.armor)
+	var effective_armor: float = maxf(0.0, t.armor * (1.0 - armor_pen))
+	return amount * 100.0 / (100.0 + effective_armor)
 
 
 ## Cancels an attack that is still winding up. The attack can restart at once.
@@ -161,7 +165,8 @@ func _release_attack(t) -> void:
 	var dmg := _attack_damage_against(t) + bonus_next_attack
 	bonus_next_attack = 0.0
 	if projectile_speed <= 0.0:
-		t.take_damage(dmg, self)
+		var dealt: float = t.take_damage(dmg, self)
+		_on_attack_landed(t, dealt)
 	else:
 		var p := Projectile.new()
 		p.setup(self, t, dmg, projectile_speed, team_color)
@@ -169,10 +174,18 @@ func _release_attack(t) -> void:
 		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
 
 
-func take_damage(amount: float, source) -> void:
+## Applies damage and returns how much landed after armor (shields included).
+## The source's armor penetration counts, and the source is told about the hit.
+func take_damage(amount: float, source) -> float:
 	if not alive:
-		return
-	var dmg := damage_after_armor(amount, self)
+		return 0.0
+	var src = source if (source != null and is_instance_valid(source)) else null
+	var dmg: float
+	if src != null:
+		dmg = src.damage_after_armor(amount, self)
+	else:
+		dmg = amount * 100.0 / (100.0 + armor)
+	var dealt := dmg
 	if shield > 0.0:
 		var absorbed := minf(shield, dmg)
 		shield -= absorbed
@@ -181,12 +194,25 @@ func take_damage(amount: float, source) -> void:
 	if is_champion and source != null and is_instance_valid(source) and source.is_champion and source.team != team:
 		source.call_for_help_time = 2.0
 	_on_damaged(dmg, source)
+	if src != null:
+		src._on_damage_dealt(self, dealt)
 	if hp <= 0.0:
 		hp = 0.0
 		die(source)
+	return dealt
 
 
 func _on_damaged(_amount: float, _source) -> void:
+	pass
+
+
+## Called on the attacker whenever any of its damage lands (attacks and abilities).
+func _on_damage_dealt(_target, _amount: float) -> void:
+	pass
+
+
+## Called on the attacker when one of its auto-attacks lands.
+func _on_attack_landed(_target, _amount: float) -> void:
 	pass
 
 

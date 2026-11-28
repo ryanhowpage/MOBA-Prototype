@@ -4,7 +4,7 @@ extends RefCounted
 
 
 static func scaled_damage(caster, a: AbilityData) -> float:
-	return a.damage * (1.0 + 0.08 * (caster.level - 1)) + a.ad_ratio * caster.attack_damage
+	return a.damage * (1.0 + 0.08 * (caster.level - 1)) + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
 
 
 static func execute(caster, a: AbilityData, point: Vector3) -> void:

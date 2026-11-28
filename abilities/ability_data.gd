@@ -16,6 +16,8 @@ extends Resource
 @export var damage := 50.0
 ## Extra damage as a share of the caster's attack damage.
 @export var ad_ratio := 0.0
+## Extra damage (or shield) as a share of the caster's ability power (from items).
+@export var ap_ratio := 0.0
 @export var cast_range := 8.0
 @export var speed := 20.0
 @export var width := 0.6

@@ -43,7 +43,9 @@ func _process(delta: float) -> void:
 	var step := speed * delta
 	if d <= step + 0.1:
 		var src = source if (source != null and is_instance_valid(source)) else null
-		target.take_damage(damage, src)
+		var dealt: float = target.take_damage(damage, src)
+		if src != null:
+			src._on_attack_landed(target, dealt)
 		queue_free()
 	else:
 		global_position += to / d * step

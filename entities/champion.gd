@@ -2,10 +2,14 @@ class_name Champion
 extends Unit
 ## A player- or bot-controlled champion: levels, gold, mana, abilities,
 ## recall, death and respawn. Stats come from a ChampionData resource.
+## Current stats are always rebuilt by recalculate_stats() from base data,
+## level growth and items, so levels and items never overwrite each other.
 
 const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
 const MAX_LEVEL := 15
+const MAX_ATTACK_SPEED := 2.5
+const MAX_ARMOR_PEN := 0.9
 
 var data: ChampionData
 var is_player := false
@@ -20,6 +24,16 @@ var mana := 0.0
 var max_mana := 0.0
 var mana_regen := 0.0
 var hp_regen := 0.0
+## Added to ability damage and shields through AbilityData.ap_ratio.
+var ability_power := 0.0
+## Cooldowns are divided by (1 + ability_haste / 100).
+var ability_haste := 0.0
+## Share of auto-attack damage dealt that heals this champion.
+var lifesteal := 0.0
+
+## Wounds cut healing (regen and lifesteal) by wound_strength while they last.
+var wounded_time := 0.0
+var wound_strength := 0.0
 
 var abilities := {}       ## key -> AbilityData
 var ability_order := []   ## keys in Q, W, E order
@@ -51,19 +65,12 @@ func apply_data(d: ChampionData, t: int) -> void:
 	team = t
 	is_champion = true
 	unit_name = d.display_name
-	max_hp = d.max_hp
-	hp = max_hp
-	hp_regen = d.hp_regen
-	max_mana = d.max_mana
-	mana = max_mana
-	mana_regen = d.mana_regen
-	attack_damage = d.attack_damage
-	attack_speed = d.attack_speed
 	attack_range = d.attack_range
 	windup_fraction = d.windup_fraction
 	projectile_speed = d.projectile_speed
-	armor = d.armor
-	move_speed = d.move_speed
+	recalculate_stats()
+	hp = max_hp
+	mana = max_mana
 	radius = 0.6
 	projectile_origin_height = 1.3
 	bar_width = 1.5
@@ -176,7 +183,9 @@ func _simulate(delta: float) -> void:
 	for k in cooldowns.keys():
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
-	hp = minf(max_hp, hp + hp_regen * delta)
+	heal(hp_regen * delta)
+	if wounded_time > 0.0:
+		wounded_time = maxf(0.0, wounded_time - delta)
 
 	if empower_time > 0.0:
 		empower_time -= delta
@@ -265,7 +274,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	cancel_recall()
 	cancel_attack()
 	mana -= a.mana_cost
-	cooldowns[key] = a.cooldown
+	cooldowns[key] = a.cooldown * 100.0 / (100.0 + ability_haste)
 	seen_abilities[key] = true
 	AbilityRunner.execute(self, a, target_point)
 	return true
@@ -313,12 +322,61 @@ func gain_xp(amount: float) -> void:
 
 func _level_up() -> void:
 	level += 1
-	max_hp += data.hp_per_level
-	hp += data.hp_per_level
-	max_mana += data.mana_per_level
-	mana += data.mana_per_level
-	attack_damage += data.ad_per_level
-	armor += data.armor_per_level
+	recalculate_stats()
+
+
+# ------------------------------------------------------------------ stats
+
+## The one place current stats are set: base data + level growth + item
+## bonuses. Call it after anything that changes level or items. When max
+## health or mana goes up, current health or mana goes up by the same amount
+## (buying a health item heals you for its health); when it goes down, the
+## current value is only clamped to the new maximum.
+func recalculate_stats() -> void:
+	var lv := float(level - 1)
+	var b := _item_bonuses()
+	var old_max_hp := max_hp
+	var old_max_mana := max_mana
+	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0))
+	max_mana = data.max_mana + data.mana_per_level * lv + float(b.get("max_mana", 0.0))
+	attack_damage = data.attack_damage + data.ad_per_level * lv + float(b.get("attack_damage", 0.0))
+	armor = data.armor + data.armor_per_level * lv + float(b.get("armor", 0.0))
+	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
+	move_speed = data.move_speed + float(b.get("move_speed", 0.0))
+	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
+	mana_regen = data.mana_regen + float(b.get("mana_regen", 0.0))
+	ability_power = float(b.get("ability_power", 0.0))
+	ability_haste = float(b.get("ability_haste", 0.0))
+	lifesteal = float(b.get("lifesteal", 0.0))
+	armor_pen = clampf(float(b.get("armor_pen", 0.0)), 0.0, MAX_ARMOR_PEN)
+	if alive:
+		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
+		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
+
+
+## Summed stat bonuses from items, keyed by ItemData stat field names.
+func _item_bonuses() -> Dictionary:
+	return {}
+
+
+## Restores health, reduced while wounded. Fountain healing bypasses this.
+func heal(amount: float) -> void:
+	if not alive or amount <= 0.0:
+		return
+	if wounded_time > 0.0:
+		amount *= 1.0 - wound_strength
+	hp = minf(max_hp, hp + amount)
+
+
+## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
+func apply_wounds(strength: float, duration: float) -> void:
+	wound_strength = maxf(strength, wound_strength if wounded_time > 0.0 else 0.0)
+	wounded_time = maxf(wounded_time, duration)
+
+
+func _on_attack_landed(_target, amount: float) -> void:
+	if lifesteal > 0.0:
+		heal(amount * lifesteal)
 
 
 func _on_damaged(_amount: float, _source) -> void:
@@ -333,6 +391,7 @@ func _on_death(killer) -> void:
 	recall_left = -1.0
 	shield = 0.0
 	bonus_next_attack = 0.0
+	wounded_time = 0.0
 	respawn_left = 4.0 + 1.5 * level
 	visible = false
 
