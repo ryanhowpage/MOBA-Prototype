@@ -89,7 +89,7 @@ func _ready() -> void:
 	_shop.champ = champ
 	_shop.visible = false
 	add_child(_shop)
-	_anchor(_shop, 1.0, 0.0, 1.0, 0.0, -816, 48, -16, 576)
+	_anchor(_shop, 1.0, 0.0, 1.0, 0.0, -890, 48, -16, 576)
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(func() -> void: _help.visible = not _shop.visible)
 

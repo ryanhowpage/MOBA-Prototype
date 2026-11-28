@@ -106,7 +106,10 @@ func _draw_items(font: Font, c, at: Vector2) -> void:
 		var r := Rect2(x, at.y, w, ROW_H - 10)
 		draw_rect(r, DarkRelay.HULL)
 		var it: ItemData = inv.get_slot(slot)
-		if it != null:
+		if it != null and it.icon != null:
+			var side := minf(r.size.x, r.size.y) - 2.0
+			draw_texture_rect(it.icon, Rect2(r.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		elif it != null:
 			draw_string(font, Vector2(r.position.x + 2, r.position.y + 16), _short(it.display_name), HORIZONTAL_ALIGNMENT_CENTER, w - 4, 11, Color(1, 1, 1))
 		draw_rect(r, Color(0.35, 0.37, 0.45), false, 1.0)
 		x += w + 4

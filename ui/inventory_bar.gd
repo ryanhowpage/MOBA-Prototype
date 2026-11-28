@@ -16,7 +16,7 @@ const COL_WARD := Color(0.55, 1.0, 0.6)
 
 var champ = null
 
-## One entry per slot (0-5, then the ward slot): {button, label, quest_bg, quest_fill}.
+## One entry per slot (0-5, then the ward slot): {button, label, icon, quest_bg, quest_fill}.
 var _slots: Array = []
 
 
@@ -44,6 +44,17 @@ func _make_slot(slot: int) -> Dictionary:
 	b.add_theme_stylebox_override("pressed", hover)
 	add_child(b)
 	b.gui_input.connect(_on_slot_input.bind(slot))
+
+	# Item picture, centred in the slot. The name moves to the tooltip.
+	var icon := TextureRect.new()
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	b.add_child(icon)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	icon.offset_top = 3
+	icon.offset_bottom = -3
+	icon.visible = false
 
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,7 +92,7 @@ func _make_slot(slot: int) -> Dictionary:
 	fill.anchor_right = 0.0
 	bg.visible = false
 
-	return {"button": b, "label": l, "quest_bg": bg, "quest_fill": fill}
+	return {"button": b, "label": l, "icon": icon, "quest_bg": bg, "quest_fill": fill}
 
 
 func _process(_delta: float) -> void:
@@ -98,6 +109,12 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	var l: Label = s["label"]
 	var b: Button = s["button"]
 	var bg: ColorRect = s["quest_bg"]
+	var icon: TextureRect = s["icon"]
+	icon.texture = it.icon if it != null else null
+	icon.visible = icon.texture != null
+	# With a picture, the label only carries ward charges, in the bottom corner.
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if icon.visible else HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if icon.visible else VERTICAL_ALIGNMENT_CENTER
 	if it == null:
 		l.text = "Ward" if slot == Inventory.WARD_SLOT else ""
 		l.add_theme_color_override("font_color", COL_EMPTY)
@@ -105,7 +122,7 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 		bg.visible = false
 		return
 
-	l.text = it.display_name
+	l.text = "" if icon.visible else it.display_name
 	l.add_theme_color_override("font_color", Color(1, 1, 1))
 	var tip := it.display_name
 	var stats := it.stat_text()
@@ -136,7 +153,10 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
 	var max_charges := int(it.param("charges", 2.0))
 	var l: Label = s["label"]
-	l.text = "%s\n%d / %d" % [it.display_name, inv.ward_charges, max_charges]
+	if it.icon != null:
+		l.text = "%d/%d" % [inv.ward_charges, max_charges]
+	else:
+		l.text = "%s\n%d / %d" % [it.display_name, inv.ward_charges, max_charges]
 	if inv.ward_charges <= 0:
 		l.add_theme_color_override("font_color", COL_EMPTY)
 	var bg: ColorRect = s["quest_bg"]
