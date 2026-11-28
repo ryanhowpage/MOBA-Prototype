@@ -3,7 +3,7 @@ extends RefCounted
 ## One lane as a path on the ground: a polyline from one team's end
 ## (team_a, blue by default) to the other's (team_b, red by default). On the
 ## 3v3v3 triangle each lane joins a different pair of teams. Minions walk it, bots measure how far a wave has pushed along it, and
-## the minimap draws it. Distances along the lane ("progress") are in metres
+## the minimap draws it. Distances along the lane ("progress") are in meters
 ## from the blue end; the team helpers flip them so that, for either team,
 ## a bigger number means closer to the enemy base.
 
@@ -13,7 +13,7 @@ var team_a := Game.TEAM_BLUE
 var team_b := Game.TEAM_RED
 ## Waypoints from the blue end to the red end (y = 0).
 var points: PackedVector3Array = PackedVector3Array()
-## Width of the lane strip, in metres.
+## Width of the lane strip, in meters.
 var width := 7.0
 ## Towers and gates standing on this lane, per team (filled by the map).
 var structures := [[], [], []]
@@ -40,7 +40,7 @@ func length() -> float:
 	return _cum[_cum.size() - 1] if _cum.size() > 0 else 0.0
 
 
-## Point on the lane `s` metres from the blue end.
+## Point on the lane `s` meters from the blue end.
 func point_at(s: float) -> Vector3:
 	if points.size() == 1:
 		return points[0]
@@ -68,7 +68,7 @@ func normal_at(s: float) -> Vector3:
 	return Vector3(d.z, 0.0, -d.x)
 
 
-## Progress (metres from the blue end) of the lane point closest to `p`.
+## Progress (meters from the blue end) of the lane point closest to `p`.
 func progress(p: Vector3) -> float:
 	var best_s := 0.0
 	var best_d := INF
@@ -86,7 +86,7 @@ func progress(p: Vector3) -> float:
 	return best_s
 
 
-## Distance on the ground from `p` to the lane's centre line.
+## Distance on the ground from `p` to the lane's center line.
 func distance_to(p: Vector3) -> float:
 	return Game.flat_dist(p, point_at(progress(p)))
 
@@ -113,7 +113,7 @@ func _from_a(team: int) -> bool:
 	return team == team_a
 
 
-## The point `ts` metres from `team`'s end of the lane.
+## The point `ts` meters from `team`'s end of the lane.
 func team_point(team: int, ts: float) -> Vector3:
 	return point_at(ts if _from_a(team) else length() - ts)
 

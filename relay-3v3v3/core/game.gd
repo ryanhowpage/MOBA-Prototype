@@ -61,6 +61,9 @@ var picked_bot_lanes: Array = [[], [], []]
 ## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty
 ## means the default for the champion's class.
 var picked_relics: Array = []
+## Utility spells chosen on champion select: two spell ids (data/spells/), D
+## then F. Empty means the pair for the champion's class (Spells.default_ids).
+var picked_spells: Array = []
 
 ## Set by the map when a match starts.
 ## Half-extents of the playable ground (x, z).
@@ -75,6 +78,10 @@ var map_info := {}
 ## the map (map/terrain.gd); empty on the single lane. Dashes, blinks and
 ## knockbacks fly over them, and anyone left inside one is pushed out.
 var obstacles := PackedVector3Array()
+## Walls lining the lanes (map/lane_walls.gd, filled by map/terrain.gd), or
+## null. Like the rocks they block walking only; units walking to a point
+## behind one go round through an entryway (Unit._move_toward).
+var walls = null
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
 ## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
@@ -116,6 +123,7 @@ func reset() -> void:
 	lanes = []
 	map_info = {}
 	obstacles = PackedVector3Array()
+	walls = null
 	tower_early_damage_taken = 1.0
 	arena_rect = Rect2()
 	tower_early_seconds = 0.0
@@ -188,9 +196,13 @@ func in_arena(p: Vector3) -> bool:
 	return arena_rect.grow(ARENA_MARGIN).has_point(Vector2(p.x, p.z))
 
 
-## `p` moved to the edge of any rock it is inside, for a unit of `radius`.
-## Use it on destinations so nobody is sent into a rock.
-func push_out_of_rocks(p: Vector3, radius := 0.0) -> Vector3:
+## `p` moved to the edge of any rock or lane wall it is inside, for a unit of
+## `radius`. Use it on destinations so nobody is sent into a rock. `from`
+## (where the unit stands), if given, picks the wall face a point on a wall's
+## centre line goes to.
+func push_out_of_rocks(p: Vector3, radius := 0.0, from = null) -> Vector3:
+	if walls != null:
+		p = walls.push_out(p, radius, from)
 	for o in obstacles:
 		var d := Vector2(p.x - o.x, p.z - o.y)
 		var rr := o.z + radius
@@ -202,10 +214,12 @@ func push_out_of_rocks(p: Vector3, radius := 0.0) -> Vector3:
 
 
 ## One step of walking from `from` to `to` for a unit of `radius`, sliding
-## along any rock in the way instead of stopping at it.
+## along any rock or lane wall in the way instead of stopping at it.
 func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
-	if obstacles.is_empty():
+	if obstacles.is_empty() and walls == null:
 		return to
+	if walls != null:
+		to = walls.push_out(to, radius, from)
 	var mv := Vector2(to.x - from.x, to.z - from.z)
 	var p := to
 	for o in obstacles:
@@ -217,7 +231,7 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 			continue
 		var n := d / dl if dl > 0.001 else (Vector2(from.x, from.z) - c).normalized()
 		var q := c + n * rr
-		# Walking straight at the rock's centre: step around it instead of stalling.
+		# Walking straight at the rock's center: step around it instead of stalling.
 		if mv.length() > 0.0001 and n.dot(mv.normalized()) < -0.92:
 			q += Vector2(-n.y, n.x) * mv.length()
 		p = Vector3(q.x, p.y, q.y)
@@ -253,7 +267,7 @@ func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
 	fx.emit(kind, unit, p, info)
 
 
-## Colour for a team (blue, red, green, or neutral gold for monsters).
+## Color for a team (blue, red, green, or neutral gold for monsters).
 func team_color(t: int) -> Color:
 	if t >= 0 and t < TEAM_COLORS.size():
 		return TEAM_COLORS[t]
@@ -388,6 +402,9 @@ func _setup_input() -> void:
 	_add_key("place_ward", KEY_4)
 	_add_key("item_active_1", KEY_Z)
 	_add_key("item_active_2", KEY_X)
+	# Utility spells (data/spells/), picked at champion select.
+	_add_key("spell_1", KEY_D)
+	_add_key("spell_2", KEY_F)
 	_add_key("scoreboard", KEY_TAB)
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)
@@ -400,13 +417,20 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("toggle_fullscreen", KEY_F11)
+	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
 
 
-func _add_key(action: String, key: Key, ctrl := false) -> void:
-	if InputMap.has_action(action):
-		return
-	InputMap.add_action(action)
+## Binds `key` to `action`, registering the action if it's new. Call it again
+## with the same action to add a second key (F11 and Alt+Enter).
+func _add_key(action: String, key: Key, ctrl := false, alt := false) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
 	var ev := InputEventKey.new()
 	ev.physical_keycode = key
 	ev.ctrl_pressed = ctrl
+	ev.alt_pressed = alt
+	for old in InputMap.action_get_events(action):
+		if old is InputEventKey and old.physical_keycode == key and old.ctrl_pressed == ctrl and old.alt_pressed == alt:
+			return
 	InputMap.action_add_event(action, ev)

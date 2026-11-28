@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/spell_data.gd" id="1_spell"]
+
+[resource]
+script = ExtResource("1_spell")
+key = "spell"
+display_name = "Salvage Claw"
+kind = "salvage_claw"
+cooldown = 90.0
+mana_cost = 0.0
+damage = 400.0
+cast_range = 5.0
+id = "salvage_claw"
+short_name = "Claw"
+purpose = "Secure drones and camps, clear a wave"
+color = Color(1, 0.8, 0.35, 1)
+damage_per_level = 30.0
+heal_max_hp_pct = 0.1

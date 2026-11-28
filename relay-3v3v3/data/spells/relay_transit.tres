@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/spell_data.gd" id="1_spell"]
+
+[resource]
+script = ExtResource("1_spell")
+key = "spell"
+display_name = "Relay Transit"
+kind = "transit"
+cooldown = 300.0
+mana_cost = 0.0
+damage = 0.0
+cast_range = 0.0
+delay = 4.0
+id = "relay_transit"
+short_name = "Transit"
+purpose = "Join a fight across the map, defend a ruin"
+color = Color(0.4, 0.6, 1, 1)
+usable_from = 360.0

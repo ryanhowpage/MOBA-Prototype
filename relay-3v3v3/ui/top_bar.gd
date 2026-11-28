@@ -1,6 +1,6 @@
 class_name TopBar
 extends Control
-## Strip at the top centre: the match clock between each team's kill count,
+## Strip at the top center: the match clock between each team's kill count,
 ## with a tower pip for every tower each team still has. Read-only. With three
 ## teams (3v3v3) the clock sits on top and the teams share the row below it,
 ## blue, green and red, in the order their bases sit on the map.

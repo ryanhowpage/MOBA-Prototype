@@ -1,11 +1,11 @@
 class_name Minimap
 extends Control
 ## Top-down map of the lane in the corner of the screen: towers, cores,
-## minions, champions and wards as team-coloured marks, and a box showing what
+## minions, champions and wards as team-colored marks, and a box showing what
 ## the camera sees. Enemy units hidden by the fog of war are left off (once the
 ## fog exists; until then everything is shown). Read-only.
 
-## Margin around the playable ground that the minimap also shows (metres).
+## Margin around the playable ground that the minimap also shows (meters).
 const MARGIN := Vector2(4.0, 4.0)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
@@ -97,6 +97,11 @@ func _draw() -> void:
 	# Rocks that block walking (map/terrain.gd).
 	for o in Game.obstacles:
 		draw_circle(to_map(Vector3(o.x, 0, o.y)), maxf(1.5, o.z * scale_x), Color("2E2C40"))
+	# Lane walls (map/lane_walls.gd); the gaps between them are the jungle entries.
+	if Game.walls != null:
+		var ww := maxf(1.5, Game.walls.half * 2.0 * scale_x)
+		for w in Game.walls.segments:
+			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 	# Objective pits.
 	var pit_spots: Array = []
 	for key in ["salvage", "relay"]:

@@ -174,6 +174,11 @@ func _make_unit(d: Dictionary):
 		"gate":
 			u = LaneGate.new()
 			u.configure(team, d.max_hp, 0.0)
+		"probe":
+			u = ScanProbe.new()
+			u.configure(team, d.scan, 0.0, d.max_life)
+			u.life = d.life
+			u.sight_radius = 0.0
 		"ward":
 			var item := ItemData.new()
 			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}
@@ -274,6 +279,10 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 		u.stun_time = 1.0 if flags & DedicatedServer.FLAG_STUNNED else 0.0
 		u.slow_time = 1.0 if flags & DedicatedServer.FLAG_SLOWED else 0.0
 		u.silence_time = 1.0 if flags & DedicatedServer.FLAG_SILENCED else 0.0
+		u.blind_time = 1.0 if flags & DedicatedServer.FLAG_BLINDED else 0.0
+		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
+		if u is ScanProbe:
+			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_SCANNING else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
 		if u.is_champion:
 			u.level = maxi(1, r[8])
@@ -316,6 +325,10 @@ func _apply_private(me: Dictionary) -> void:
 		restat = true
 	inv.ward_charges = me.ward_charges
 	inv.active_cooldowns = me.get("active_cooldowns", {})
+	_set_spells(c, me.get("spells", []))
+	var spell_cd: Array = me.get("spell_cooldowns", [])
+	for i in mini(spell_cd.size(), c.spell_cooldowns.size()):
+		c.spell_cooldowns[i] = spell_cd[i]
 	inv.quest_gold = me.quest_gold
 	# Shop.can_undo only asks whether there is history; the server keeps the real one.
 	inv._undo = [{}] if me.can_undo else []
@@ -340,6 +353,15 @@ func _apply_private(me: Dictionary) -> void:
 		if _attack_cleared_at > 0.4:
 			c.attack_target = null
 			_attack_cleared_at = 0.0
+
+
+## Gives `c` the utility spells with these ids (D then F) if they changed.
+func _set_spells(c, ids: Array) -> void:
+	if ids.is_empty() or Spells.ids_of(c.spells) == ids:
+		return
+	var seen: Dictionary = c.seen_spells.duplicate()
+	c.set_spells(Spells.from_ids(ids))
+	c.seen_spells = seen
 
 
 ## Puts the items with these ids in `c`'s slots (ward slot last). Returns true
@@ -380,6 +402,14 @@ func _apply_roster(rows: Array) -> void:
 		c.kills = r[4]
 		c.deaths = r[5]
 		c.cs = r[6]
+		if r.size() > 11:
+			_set_spells(c, r[10])
+			# Spells that have been used: everyone sees their cooldown.
+			var seen: Dictionary = r[11]
+			for slot in seen:
+				c.seen_spells[int(slot)] = true
+				if c != player and int(slot) < c.spell_cooldowns.size():
+					c.spell_cooldowns[int(slot)] = seen[slot]
 		if c != player:
 			c.gold = r[7]
 			if _set_items(c, r[8]):

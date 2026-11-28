@@ -1,10 +1,11 @@
 class_name Scoreboard
 extends Control
 ## Hold Tab to see every champion in the match, grouped by team: level, K/D,
-## CS, gold and items. Also shown when the match ends. Works for any number of
+## CS, gold, utility spells (dimmed with a countdown once a spell has been
+## seen used) and items. Also shown when the match ends. Works for any number of
 ## champions per team. Read-only.
 
-const WIDTH := 960.0
+const WIDTH := 1080.0
 const ROW_H := 34.0
 const HEADER_H := 30.0
 const TEAM_H := 30.0
@@ -12,8 +13,8 @@ const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_DIM := Color(0.72, 0.74, 0.8)
-## Column x positions: champion, level, K/D, CS, gold, items.
-const COLS := [16.0, 250.0, 310.0, 390.0, 450.0, 530.0]
+## Column x positions: champion, level, K/D, CS, gold, spells, items.
+const COLS := [16.0, 250.0, 310.0, 390.0, 450.0, 530.0, 646.0]
 
 var champ = null
 
@@ -51,7 +52,7 @@ func _draw() -> void:
 	box.bg_color.a = 0.94
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
-	var headers := ["Champion", "Level", "K / D", "CS", "Gold", "Items"]
+	var headers := ["Champion", "Level", "K / D", "CS", "Gold", "Spells", "Items"]
 	for i in headers.size():
 		draw_string(font, Vector2(COLS[i], 21), headers[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	var y := HEADER_H
@@ -92,7 +93,25 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	draw_string(font, Vector2(COLS[2], base), "%d / %d" % [c.kills, c.deaths], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(COLS[3], base), str(c.cs), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(COLS[4], base), str(c.gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COL_GOLD)
-	_draw_items(font, c, Vector2(COLS[5], y + 5))
+	_draw_spells(font, c, Vector2(COLS[5], y + 5))
+	_draw_items(font, c, Vector2(COLS[6], y + 5))
+
+
+## The champion's two utility spells. A spell's cooldown shows once it has
+## been used (your own always), as with abilities under the health bar.
+func _draw_spells(font: Font, c, at: Vector2) -> void:
+	var w := 52.0
+	for i in c.spells.size():
+		var sp: SpellData = c.spells[i]
+		var r := Rect2(at.x + i * (w + 4), at.y, w, ROW_H - 10)
+		draw_rect(r, DarkRelay.HULL.lerp(sp.color, 0.15))
+		var left: float = c.spell_cooldown(i) if (c == champ or c.seen_spells.has(i)) else 0.0
+		if left > 0.0:
+			draw_rect(r, Color(0, 0, 0, 0.55))
+			draw_string(font, Vector2(r.position.x, r.position.y + 17), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, w, 13, COL_DIM)
+		else:
+			draw_string(font, Vector2(r.position.x, r.position.y + 16), sp.short_name, HORIZONTAL_ALIGNMENT_CENTER, w, 11, sp.color.lightened(0.3))
+		draw_rect(r, Color(sp.color, 0.6), false, 1.0)
 
 
 ## One small box per item slot (six, then the ward slot) with a short name.

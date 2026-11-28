@@ -1,6 +1,6 @@
 class_name AbilityData
 extends Resource
-## One ability. `kind` picks the behaviour; the other fields tune it.
+## One ability. `kind` picks the behavior; the other fields tune it.
 ## skillshot: a straight projectile that hits the first enemy unit it touches.
 ## dash:      moves the caster toward the cursor, up to cast_range.
 ## area:      a circle at the cursor that deals damage after `delay` seconds.
@@ -21,7 +21,7 @@ extends Resource
 ##             on the allied champion nearest the cursor within cast_range
 ##             (cast_range 0: the caster only). `also_caster` works as for shields.
 ## repulse:   hits every enemy within `radius` of the caster and knocks them
-##             `knockback` metres straight away from it. A negative knockback
+##             `knockback` meters straight away from it. A negative knockback
 ##             pulls them in toward the caster instead (stopping at melee range).
 ## blink:     teleports the caster toward the cursor, up to cast_range, at once.
 ## ally_amplify: the allied champion nearest the cursor within cast_range (the
@@ -29,6 +29,22 @@ extends Resource
 ##             and `move_speed_pct` for `duration` seconds, and each of its
 ##             attacks and ability hits deals bonus damage (damage + the
 ##             caster's ratios, worked out when cast). Used by item actives.
+## stasis:    the caster goes into stasis for `duration` seconds (untargetable,
+##             immune, can't act).
+## ally_stasis: the allied champion nearest the cursor within cast_range (never
+##             the caster) goes into stasis for `duration` seconds.
+## ally_dash: dashes to the allied champion nearest the cursor within
+##             cast_range (never the caster) at `speed`; on arrival, for
+##             `duration` seconds, `guard_share` of the damage that ally takes
+##             goes to the caster instead.
+## grapple:   a skillshot that passes through minions; the first enemy champion
+##             it hits is slowed and the caster dashes to it at `speed`. An item
+##             active that misses gets half its cooldown back.
+## reveal:    a scan probe flies to the cursor (up to cast_range) and, after
+##             `delay`, reveals a `radius` circle for `duration` seconds, enemy
+##             wards included; those wards are blinded (reveal nothing) as long.
+## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
+##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
 ## repulse) also applies `stun_duration` and `slow_pct` / `slow_duration` to
@@ -42,7 +58,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -67,7 +83,7 @@ extends Resource
 ## ally_shield / ally_heal: the caster also gets it when it targets someone else.
 @export var also_caster := false
 ## ally_shield / ally_heal / haste: also every other allied champion within
-## this many metres of the chosen target (0 = only the target, 99 = whole team).
+## this many meters of the chosen target (0 = only the target, 99 = whole team).
 @export var ally_radius := 0.0
 ## Seconds each enemy hit can't cast abilities (it can still move and attack).
 @export var silence_duration := 0.0
@@ -75,14 +91,16 @@ extends Resource
 @export var pierce := false
 
 @export_group("Movement and buffs")
-## hook: how far the enemy hit is pulled toward the caster, in metres.
+## hook: how far the enemy hit is pulled toward the caster, in meters.
 @export var pull_distance := 0.0
-## repulse: how far each enemy hit is knocked away, in metres.
+## repulse: how far each enemy hit is knocked away, in meters.
 @export var knockback := 0.0
 ## haste: bonus movement speed as a share (0.3 = 30% faster).
 @export var move_speed_pct := 0.0
 ## haste: bonus attack speed as a share (0.4 = 40% more attacks per second).
 @export var attack_speed_pct := 0.0
+## ally_dash: share of the ally's incoming damage taken by the caster (0.3 = 30%).
+@export var guard_share := 0.0
 ## Bonus damage on each hit as a share of the target's missing health
 ## (0.1 = 10% of missing health). Works on empower and on every ability that
 ## hits enemies.

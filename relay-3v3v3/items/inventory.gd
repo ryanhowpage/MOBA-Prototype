@@ -293,7 +293,8 @@ func on_damaged() -> void:
 
 
 ## Any unit died. Enemy minions dying near the champion without its last hit
-## pay the utility quest item.
+## pay the utility quest item, or once it is done, a little through the
+## ward-slot item's `trickle_gold` (Relay Beacon).
 func on_unit_died(u, killer) -> void:
 	if not champ.alive or u.is_champion or u.is_structure or u.is_ward or u.is_monster or u.team == champ.team:
 		return
@@ -301,6 +302,11 @@ func on_unit_died(u, killer) -> void:
 		return
 	var it := find_effect("utility_quest")
 	if it == null:
+		# After the quest: a ward-slot item with trickle_gold keeps paying a little.
+		var w := ward_item()
+		if w != null and w.param("trickle_gold", 0.0) > 0.0 \
+				and Game.flat_dist(champ.global_position, u.global_position) <= w.param("trickle_radius", 12.0):
+			Game.award_gold(champ, w.param("trickle_gold", 0.0))
 		return
 	if Game.flat_dist(champ.global_position, u.global_position) > it.param("radius", 12.0):
 		return

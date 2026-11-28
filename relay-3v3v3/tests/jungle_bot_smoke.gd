@@ -146,7 +146,7 @@ func _run() -> void:
 		var c = j.champ
 		var side := "blue" if c.team == Game.TEAM_BLUE else "red"
 		_check(_kills[c] >= 6, "%s jungle bot (%s) killed monsters (%d)" % [side, c.data.display_name, _kills[c]])
-		_check(c.level >= 4, "%s jungle bot levelled up from camps (level %d)" % [side, c.level])
+		_check(c.level >= 4, "%s jungle bot leveled up from camps (level %d)" % [side, c.level])
 	# Keep playing to 9:00 for the major camps (level 4+ and strong enough alone).
 	for j in junglers:
 		print("INFO  %s jungle bot could solo a major camp at 4:30: %s" % ["blue" if j.champ.team == 0 else "red", j._can_clear([], Game.map_info["layout"].major_camp)])

@@ -9,6 +9,8 @@ extends Node
 ## In a shared lane it picks its target among every enemy champion it can
 ## see, and it leaves last hits to a nearby ally while it holds a utility
 ## quest item (which pays it for minions it doesn't last-hit).
+## It uses its two utility spells (D / F, its class's pair from
+## data/spell_rules.tres) on simple triggers: see _try_spells.
 
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
@@ -41,7 +43,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if champ == null or not is_instance_valid(champ) or not champ.alive or Game.game_over:
+	if champ == null or not is_instance_valid(champ) or Game.game_over:
+		return
+	if not champ.alive:
+		_try_revive()
 		return
 	_decide -= delta
 	_ability_delay -= delta
@@ -66,6 +71,11 @@ func _think() -> void:
 func _think_common() -> bool:
 	if champ.skill_points > 0:
 		_spend_skill_points()
+	# Item actives never interrupt an attack, so using one doesn't end the
+	# think. Checked first so a stasis can still save a bot that is recalling.
+	if not champ.dashing and not champ.at_fountain():
+		enemy = _pick_enemy()
+		_try_item_actives(champ.hp / champ.max_hp)
 	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
 		return true
 	if champ.at_fountain():
@@ -78,6 +88,8 @@ func _think_common() -> bool:
 	if _try_relay_gate(hp_ratio):
 		return true
 	enemy = _pick_enemy()
+	# Spells never wait for an attack to finish, so they don't end the think.
+	_try_spells(hp_ratio)
 
 	# Low health: back off, then recall when no one is close.
 	if hp_ratio < 0.3:
@@ -108,9 +120,9 @@ func _think_common() -> bool:
 	# 5v5: base-teleport toward its lane when that beats the walk.
 	if champ.at_fountain() and _try_base_teleport():
 		return true
-
-	# Item actives never interrupt an attack, so using one doesn't end the think.
-	_try_item_actives()
+	# Relay Transit to a tower or ward near its lane when the walk is long.
+	if champ.at_fountain() and _try_transit():
+		return true
 
 	if _ability_delay <= 0.0 and _try_support():
 		_ability_delay = _rng.randf_range(0.6, 1.4)
@@ -650,7 +662,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 
 ## Uses item actives (Z / X) when their simple trigger is met. Returns true
 ## if it used one.
-func _try_item_actives() -> bool:
+func _try_item_actives(hp_ratio: float) -> bool:
 	for i in champ.inventory.active_items().size():
 		if not champ.can_use_active(i):
 			continue
@@ -673,7 +685,192 @@ func _try_item_actives() -> bool:
 				var ally = _ally_fighting_champion(a.cast_range)
 				if ally != null:
 					return champ.use_active(i, ally.global_position)
+			"stasis":
+				# Last resort: nearly dead with an enemy champion on top of it.
+				if hp_ratio < 0.2 and _enemy_champion_near(champ, 7.0):
+					return champ.use_active(i, champ.global_position)
+			"ally_stasis":
+				var ally = _ally_in_danger(a.cast_range, 0.25, 6.0)
+				if ally != null:
+					return champ.use_active(i, ally.global_position)
+			"ally_dash":
+				# Only while healthy enough to soak some of the damage.
+				var ally = _ally_in_danger(a.cast_range, 0.4, 4.0)
+				if ally != null and hp_ratio > 0.5:
+					return champ.use_active(i, ally.global_position)
+			"grapple":
+				# Chase down a low enemy champion that is just out of reach.
+				if not _enemy_valid() or not enemy.is_champion or _in_enemy_tower_range(enemy.global_position, 0.0):
+					continue
+				var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+				if dist >= 5.0 and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.4 and hp_ratio > 0.5:
+					return champ.use_active(i, _predict(dist / maxf(a.speed, 0.1)))
+			"reveal":
+				var spot = _scan_spot(a.cast_range)
+				if spot != null:
+					return champ.use_active(i, spot)
 	return false
+
+
+## True if a visible enemy champion is within `dist` of `u`.
+func _enemy_champion_near(u, dist: float) -> bool:
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(e.global_position, u.global_position) <= dist:
+			return true
+	return false
+
+
+## Another allied champion within `max_range` below `below` health share
+## with a visible enemy champion within `enemy_dist` of it, or null.
+func _ally_in_danger(max_range: float, below: float, enemy_dist: float):
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team) or u == champ:
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > max_range + u.radius:
+			continue
+		if u.hp < u.max_hp * below and _enemy_champion_near(u, enemy_dist):
+			return u
+	return null
+
+
+## Where to send a scan: a spot up the lane in the fog, out of combat, with
+## no allied sight source near it. Null when there is none or it's fighting.
+func _scan_spot(max_range: float):
+	if champ.at_fountain() or champ.is_recalling() or champ.is_channeling() or (_enemy_valid() and enemy.is_champion):
+		return null
+	var l = _lane()
+	if l == null:
+		return null
+	var ts: float = l.team_progress(champ.team, champ.global_position) + minf(max_range * 0.6, 14.0)
+	var p: Vector3 = Game.clamp_to_map(l.team_point(champ.team, ts))
+	for s in Game.vision.sight_sources(champ.team):
+		if s != champ and Game.flat_dist(s.global_position, p) < 8.0:
+			return null
+	return p
+
+
+# ---------------------------------------------------------- utility spells
+
+## Slot (0 or 1) of the bot's ready spell of `kind`, or -1.
+func _spell_slot(kind: String) -> int:
+	for i in champ.spells.size():
+		var sp = champ.spells[i]
+		if sp != null and sp.kind == kind and champ.can_use_spell(i):
+			return i
+	return -1
+
+
+## Uses a utility spell when its simple trigger is met. Returns true if it used one.
+## Escapes and heals when low with an enemy close, finishers on a hurt enemy,
+## Jammer on an enemy hitting its team, System Purge out of a stun, and
+## Salvage Claw to finish a monster or minion it can kill outright.
+func _try_spells(hp_ratio: float) -> bool:
+	if champ.spells.is_empty():
+		return false
+	var near: bool = _enemy_valid() and enemy.is_champion
+	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position) if near else INF
+	var threat: bool = near and dist < 7.0
+	var i := -1
+	# Out of a stun, slow or silence while an enemy is on it.
+	i = _spell_slot("cleanse")
+	if i >= 0 and (champ.stun_time > 0.5 or (threat and hp_ratio < 0.6 and (champ.is_slowed() or champ.is_silenced()))):
+		return champ.use_spell(i, champ.global_position)
+	# Low and in danger: heal, shield, then run.
+	if threat and hp_ratio < 0.35:
+		i = _spell_slot("medkit")
+		if i >= 0:
+			return champ.use_spell(i, champ.global_position)
+		i = _spell_slot("team_shield")
+		if i >= 0:
+			return champ.use_spell(i, champ.global_position)
+	if threat and hp_ratio < 0.25:
+		i = _spell_slot("blink")
+		if i >= 0:
+			return champ.use_spell(i, champ.spawn_point)
+		i = _spell_slot("haste")
+		if i >= 0:
+			champ.use_spell(i, champ.global_position)
+			champ.order_move(champ.spawn_point)
+			return true
+	# A teammate in trouble next to it.
+	i = _spell_slot("medkit")
+	if i >= 0 and threat and _hurt_ally_near(champ.spells[i].radius, 0.3):
+		return champ.use_spell(i, champ.global_position)
+	i = _spell_slot("team_shield")
+	if i >= 0 and threat and _hurt_ally_near(champ.spells[i].radius, 0.4):
+		return champ.use_spell(i, champ.global_position)
+	if near:
+		var enemy_ratio: float = enemy.hp / maxf(enemy.max_hp, 1.0)
+		# Finish a hurt enemy champion.
+		i = _spell_slot("burn")
+		if i >= 0 and dist <= champ.spells[i].cast_range + champ.radius + enemy.radius and enemy_ratio < 0.35:
+			return champ.use_spell(i, enemy.global_position)
+		# Jam an enemy that is hitting its team.
+		i = _spell_slot("jammer")
+		if i >= 0 and dist <= champ.spells[i].cast_range + champ.radius + enemy.radius:
+			var t = enemy.attack_target
+			if t != null and is_instance_valid(t) and t.is_champion and t.team == champ.team:
+				return champ.use_spell(i, enemy.global_position)
+		# Close the gap on a nearly dead enemy just out of reach.
+		if enemy_ratio < 0.2 and hp_ratio > 0.4 and not _in_enemy_tower_range(enemy.global_position, 1.0):
+			var reach: float = champ.attack_range + champ.radius + enemy.radius
+			i = _spell_slot("blink")
+			if i >= 0 and dist > reach and dist <= reach + champ.spells[i].cast_range:
+				champ.use_spell(i, enemy.global_position)
+				champ.order_attack(enemy)
+				return true
+			i = _spell_slot("haste")
+			if i >= 0 and dist > reach and dist < 9.0:
+				champ.use_spell(i, champ.global_position)
+				champ.order_attack(enemy)
+				return true
+	# Salvage Claw: finish a monster, drone or big minion (cannon, super) it
+	# can kill outright; small minions aren't worth a 90 s cooldown.
+	i = _spell_slot("salvage_claw")
+	if i >= 0:
+		var sp: SpellData = champ.spells[i]
+		var t = SpellRunner.claw_target(champ, champ.global_position, sp.cast_range)
+		var mine = champ.attack_target
+		if mine != null and is_instance_valid(mine) and mine.alive and (mine.is_monster or mine is Minion) and mine.team != champ.team:
+			t = mine
+		if t != null and Game.flat_dist(champ.global_position, t.global_position) <= sp.cast_range + champ.radius + t.radius \
+				and t.hp <= champ.damage_after_armor(sp.amount_at(champ.level), t) and (t.is_monster or t.max_hp >= 400.0):
+			return champ.use_spell(i, t.global_position)
+	return false
+
+
+## True if an allied champion other than this one, within `r`, is below `ratio` health.
+func _hurt_ally_near(r: float, ratio: float) -> bool:
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team) or u == champ:
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) <= r + u.radius and u.hp < u.max_hp * ratio:
+			return true
+	return false
+
+
+## Revive when the respawn wait is long (sieges and late fights).
+func _try_revive() -> void:
+	if champ.respawn_left < 12.0:
+		return
+	var i := _spell_slot("revive")
+	if i >= 0:
+		champ.use_spell(i, champ.spawn_point)
+
+
+## Relay Transit from the fountain to the allied tower or ward nearest its
+## hold spot, when that saves a long walk. Returns true if the channel started.
+func _try_transit() -> bool:
+	var i := _spell_slot("transit")
+	if i < 0 or champ.hp < champ.max_hp * 0.9:
+		return false
+	var hold := _hold_position()
+	if Game.flat_dist(champ.global_position, hold) < 40.0:
+		return false
+	var dest = SpellRunner.transit_destination(champ, hold)
+	if dest == null or Game.flat_dist(dest.global_position, hold) > Game.flat_dist(champ.global_position, hold) * 0.5:
+		return false
+	return champ.use_spell(i, hold)
 
 
 ## An allied champion within `max_range` (others before itself) that is

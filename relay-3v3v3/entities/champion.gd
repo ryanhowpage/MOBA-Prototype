@@ -41,6 +41,9 @@ var ability_power := 0.0
 var ability_haste := 0.0
 ## Share of auto-attack damage dealt that heals this champion.
 var lifesteal := 0.0
+## Heals and shields this champion gives other champions are this much
+## stronger (0.08 = 8%). From items.
+var heal_shield_power := 0.0
 
 ## Wounds cut healing (regen and lifesteal) by wound_strength while they last.
 var wounded_time := 0.0
@@ -59,6 +62,21 @@ var skill_points := 1
 var talent_picks := {}
 var cooldowns := {}       ## key -> seconds left
 var seen_abilities := {}  ## key -> true once the other team has seen it used
+
+## Utility spells (data/spells/): two SpellData, on D (0) and F (1). Set
+## through set_spells. Cooldowns are seconds left, per slot, and tick while
+## dead too. seen_spells[slot] is true once the spell has been used where
+## anyone could see (enemies then see its cooldown, as with abilities).
+var spells: Array = []
+var spell_cooldowns: Array = [0.0, 0.0]
+var seen_spells := {}
+## Why the last use_spell call did nothing ("" if it worked), for the HUD.
+var last_spell_error := ""
+## Thermite Tag: damage per second, seconds left, and who placed it.
+var burn_dps := 0.0
+var burn_time := 0.0
+var burn_source = null
+var _burn_tick := 0.0
 
 ## Wards this champion has placed that are still standing, oldest first.
 var placed_wards: Array = []
@@ -123,6 +141,8 @@ var _last_pos := Vector3.ZERO
 var _name_label: Label3D
 var _cd_label: Label3D
 var _range_ring: MeshInstance3D
+## Gold shell shown while in stasis.
+var _stasis_shell: MeshInstance3D
 var _body_mat: StandardMaterial3D
 var _nose_mat: StandardMaterial3D
 ## The champion's own model (entities/models/<name>.gd), or null when it has
@@ -233,6 +253,19 @@ func _build_overlays() -> void:
 	_range_ring.visible = false
 	add_child(_range_ring)
 
+	_stasis_shell = MeshInstance3D.new()
+	var shell := SphereMesh.new()
+	shell.radius = radius + 0.45
+	shell.height = (radius + 0.45) * 2.0
+	_stasis_shell.mesh = shell
+	_stasis_shell.position.y = 1.0
+	var shell_mat := DarkRelay.glow_mat(Color(1.0, 0.86, 0.45), 1.6)
+	shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell_mat.albedo_color.a = 0.35
+	_stasis_shell.material_override = shell_mat
+	_stasis_shell.visible = false
+	add_child(_stasis_shell)
+
 
 func _make_label(pos: Vector3, size: int) -> Label3D:
 	var l := Label3D.new()
@@ -258,6 +291,8 @@ func _process(delta: float) -> void:
 		_name_label.text = "%s  Lv %d%s" % [unit_name, level, _status_text()]
 	if _cd_label != null:
 		_cd_label.text = _seen_cooldown_text()
+	if _stasis_shell != null:
+		_stasis_shell.visible = alive and in_stasis()
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
@@ -294,12 +329,20 @@ func _update_model(delta: float) -> void:
 func _status_text() -> String:
 	if not alive:
 		return ""
+	if in_stasis():
+		return "  STASIS"
 	if is_stunned():
 		return "  STUNNED"
 	if is_silenced():
 		return "  SILENCED"
 	if is_slowed():
 		return "  slowed"
+	if is_guarded():
+		return "  guarded"
+	if is_jammed():
+		return "  jammed"
+	if burn_time > 0.0:
+		return "  burning"
 	return ""
 
 
@@ -315,6 +358,11 @@ func _seen_cooldown_text() -> String:
 			continue
 		var left: float = cooldowns[k]
 		parts.append("%s %s" % [k, ("ready" if left <= 0.0 else "%.0f" % ceilf(left))])
+	for i in spells.size():
+		if not seen_spells.has(i) or spells[i] == null:
+			continue
+		var cd := spell_cooldown(i)
+		parts.append("%s %s" % [spells[i].short_name, ("ready" if cd <= 0.0 else "%.0f" % ceilf(cd))])
 	return "   ".join(parts)
 
 
@@ -323,6 +371,8 @@ func _simulate(delta: float) -> void:
 		return
 	if inventory != null:
 		inventory.tick(delta)
+	for i in spell_cooldowns.size():
+		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
 	if not alive:
 		respawn_left -= delta
 		if respawn_left <= 0.0:
@@ -343,6 +393,10 @@ func _simulate(delta: float) -> void:
 		hot_time = maxf(0.0, hot_time - delta)
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
+	if burn_time > 0.0:
+		_tick_burn(delta)
+		if not alive:
+			return
 
 	if amplify_time > 0.0:
 		amplify_time = maxf(0.0, amplify_time - delta)
@@ -511,7 +565,7 @@ func is_recalling() -> bool:
 # ------------------------------------------------------------- abilities
 
 func can_cast(key: String) -> bool:
-	if not alive or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
 		return false
 	if ranks.get(key, 0) <= 0:
 		return false
@@ -547,15 +601,25 @@ func active_item(index: int) -> ItemData:
 ## dead, stunned, knocked or dashing.
 func can_use_active(index: int) -> bool:
 	var it := active_item(index)
-	if it == null or not alive or dashing or knocked or is_stunned():
+	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned():
 		return false
 	return inventory.active_cooldown(it) <= 0.0
+
+
+## Why the active on button `index` would do nothing aimed at `target_point`
+## (for example an ally-only active with no ally in range), or "" if it can
+## go. Checked before the cooldown is spent.
+func why_active_fails(index: int, target_point: Vector3) -> String:
+	var it := active_item(index)
+	if it == null:
+		return "No item active"
+	return AbilityRunner.why_no_target(self, it.active, target_point)
 
 
 ## Fires the active of the item on button `index` at `target_point`. It does
 ## not interrupt an auto-attack, but it does cancel recall and channels.
 func use_active(index: int, target_point: Vector3) -> bool:
-	if not can_use_active(index):
+	if not can_use_active(index) or why_active_fails(index, target_point) != "":
 		return false
 	var it := active_item(index)
 	var a: AbilityData = it.active
@@ -567,6 +631,18 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	AbilityRunner.execute(self, a, target_point)
 	inventory_changed.emit(self)
 	return true
+
+
+## Gives back `share` of the cooldown of the held item whose active is `a`
+## (Grapnel Launcher refunds half when it misses).
+func refund_active_cooldown(a: AbilityData, share: float) -> void:
+	if inventory == null:
+		return
+	for it in inventory.active_items():
+		if it.active == a:
+			inventory.active_cooldowns[it.id] = inventory.active_cooldown(it) * (1.0 - share)
+			inventory_changed.emit(self)
+			return
 
 
 ## Gives this champion `amount` bonus damage on each attack and ability hit
@@ -585,6 +661,115 @@ func amplify_bonus() -> float:
 
 func _attack_damage_against(t) -> float:
 	return super._attack_damage_against(t) + amplify_bonus()
+
+
+# ---------------------------------------------------------- utility spells
+
+## Gives this champion its two utility spells (SpellData, D then F). Fresh
+## cooldowns: spells start ready (Relay Transit waits for its usable_from).
+func set_spells(list: Array) -> void:
+	spells = list.duplicate()
+	spell_cooldowns = []
+	spell_cooldowns.resize(spells.size())
+	spell_cooldowns.fill(0.0)
+	seen_spells.clear()
+
+
+## The spell on slot `index` (0 = D, 1 = F), or null.
+func spell(index: int) -> SpellData:
+	return spells[index] if index >= 0 and index < spells.size() else null
+
+
+func spell_cooldown(index: int) -> float:
+	return spell_cooldowns[index] if index >= 0 and index < spell_cooldowns.size() else 0.0
+
+
+## Why spell `index` can't be used now, or "" if it can. Spells are not
+## abilities: silence doesn't stop them, and System Purge works while
+## stunned. Revive works only while dead; every other spell only while alive.
+func why_cannot_spell(index: int) -> String:
+	var s := spell(index)
+	if s == null:
+		return "No spell on that key"
+	if spell_cooldown(index) > 0.0:
+		return "%s is cooling down (%d s)" % [s.display_name, ceili(spell_cooldown(index))]
+	if Game.match_time < s.usable_from:
+		return "%s unlocks at %d:%02d" % [s.display_name, int(s.usable_from) / 60, int(s.usable_from) % 60]
+	if s.kind == "revive":
+		return "" if not alive else "Revive works only while you're dead"
+	if not alive:
+		return "You're dead"
+	if dashing or knocked:
+		return "Busy"
+	if in_stasis():
+		return "In stasis"
+	if is_stunned() and s.kind != "cleanse":
+		return "Stunned"
+	if is_channeling() and s.kind == "transit":
+		return "Already channeling"
+	return ""
+
+
+func can_use_spell(index: int) -> bool:
+	return why_cannot_spell(index) == ""
+
+
+## Uses spell `index` aimed at `target_point`. Returns true if it went off
+## (Relay Transit: if its channel started; the cooldown starts when it lands).
+## A spell that finds no target costs nothing; last_spell_error says why.
+func use_spell(index: int, target_point: Vector3) -> bool:
+	last_spell_error = why_cannot_spell(index)
+	if last_spell_error != "":
+		return false
+	var s := spell(index)
+	if s.kind != "revive" and s.kind != "transit":
+		cancel_recall()
+	var done := func() -> void: start_spell_cooldown(index)
+	last_spell_error = SpellRunner.run(self, s, target_point, done)
+	if last_spell_error != "":
+		return false
+	seen_spells[index] = true
+	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index})
+	if model != null and alive:
+		model.on_cast(s.kind)
+	return true
+
+
+## Starts slot `index`'s fixed cooldown (ability haste doesn't shorten it).
+func start_spell_cooldown(index: int) -> void:
+	var s := spell(index)
+	if s != null:
+		spell_cooldowns[index] = s.cooldown
+
+
+## Thermite Tag: `total` damage over `duration` seconds from `src`, dealt in
+## half-second ticks. A new burn replaces the old one.
+func apply_burn(total: float, duration: float, src) -> void:
+	if not alive or duration <= 0.0:
+		return
+	burn_dps = total / duration
+	burn_time = duration
+	burn_source = src
+	_burn_tick = 0.0
+
+
+func _tick_burn(delta: float) -> void:
+	var step := minf(delta, burn_time)
+	burn_time = maxf(0.0, burn_time - delta)
+	_burn_tick += step
+	if _burn_tick >= 0.5 or burn_time <= 0.0:
+		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
+		var amount := burn_dps * _burn_tick
+		_burn_tick = 0.0
+		take_damage(amount, src)
+
+
+## Revive: back to life in the fountain at once.
+func revive_now() -> void:
+	if alive:
+		return
+	respawn_left = 0.0
+	_respawn()
 
 
 # ---------------------------------------------------- skill points, talents
@@ -917,6 +1102,7 @@ func recalculate_stats() -> void:
 	ability_power = float(b.get("ability_power", 0.0))
 	ability_haste = float(b.get("ability_haste", 0.0))
 	lifesteal = float(b.get("lifesteal", 0.0))
+	heal_shield_power = float(b.get("heal_shield_power", 0.0))
 	armor_pen = clampf(float(b.get("armor_pen", 0.0)), 0.0, MAX_ARMOR_PEN)
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
@@ -969,6 +1155,12 @@ func _on_stunned() -> void:
 	cancel_recall()
 
 
+func _on_stasis() -> void:
+	cancel_recall()
+	dashing = false
+	_dash_arrive = Callable()
+
+
 func _on_knocked() -> void:
 	cancel_recall()
 	dashing = false
@@ -1005,6 +1197,12 @@ func _on_death(killer) -> void:
 	wounded_time = 0.0
 	silence_time = 0.0
 	hot_time = 0.0
+	burn_time = 0.0
+	burn_source = null
+	jam_time = 0.0
+	cc_immune_time = 0.0
+	revealed_until = 0.0
+	haste_fade_total = 0.0
 	respawn_left = 4.0 + 1.5 * level
 	visible = false
 

@@ -99,8 +99,8 @@ void fragment() {
 	vec2 sp = world_pos.xz * 0.8;
 	vec2 cell = floor(sp);
 	float s = hash(cell);
-	vec2 centre = vec2(hash(cell + 7.1), hash(cell + 3.3)) * 0.8 + 0.1;
-	float dot_ = 1.0 - smoothstep(0.02, 0.06, length(fract(sp) - centre));
+	vec2 center = vec2(hash(cell + 7.1), hash(cell + 3.3)) * 0.8 + 0.1;
+	float dot_ = 1.0 - smoothstep(0.02, 0.06, length(fract(sp) - center));
 	float star = step(0.9, s) * dot_ * (0.6 + 0.4 * sin(TIME * (1.0 + s * 3.0) + s * 40.0));
 	col += vec3(0.75, 0.8, 1.0) * star * 0.8;
 	ALBEDO = col;
@@ -108,7 +108,7 @@ void fragment() {
 """
 
 ## The lane: dark hull plating with panel seams, team-lit guide strips along
-## both edges (your colour on your half) and a faint signal-white centre line.
+## both edges (your color on your half) and a faint signal-white center line.
 const LANE_SHADER := """
 shader_type spatial;
 render_mode shadows_disabled;
@@ -142,7 +142,7 @@ void fragment() {
 	vec3 team = w.x < 0.0 ? blue_col : red_col;
 	float fade = smoothstep(0.0, 6.0, abs(w.x));
 	vec3 glow = team * strip * fade * 1.1;
-	// Centre line so you can read how far the wave has pushed.
+	// Center line so you can read how far the wave has pushed.
 	float mid = 1.0 - smoothstep(0.05, 0.1, abs(w.x));
 	glow += mid_col * mid * 0.9;
 	ALBEDO = col;

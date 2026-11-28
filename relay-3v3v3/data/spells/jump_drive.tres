@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SpellData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/spell_data.gd" id="1_spell"]
+
+[resource]
+script = ExtResource("1_spell")
+key = "spell"
+display_name = "Jump Drive"
+kind = "blink"
+cooldown = 300.0
+mana_cost = 0.0
+damage = 0.0
+cast_range = 4.0
+id = "jump_drive"
+short_name = "Jump"
+purpose = "Escape, or close the gap for a kill"
+color = Color(0.45, 0.75, 1, 1)

@@ -197,7 +197,7 @@ func _wrapped(font_size: int) -> Label:
 func _button(t: String) -> Button:
 	var b := Button.new()
 	b.text = t
-	# No keyboard focus: Space (centre camera) must never press a shop button.
+	# No keyboard focus: Space (center camera) must never press a shop button.
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 14)
 	return b
@@ -522,6 +522,10 @@ func _build_recommended(parent: VBoxContainer) -> void:
 	head.add_child(title)
 	for i in _rec_paths.size():
 		var pb := _button(str(i + 1))
+		# Your own saved builds (SavedBuilds) come first, numbered in gold.
+		if _rec_paths[i].get("custom", false):
+			pb.add_theme_color_override("font_color", COL_GOLD)
+			pb.add_theme_color_override("font_pressed_color", COL_GOLD)
 		pb.toggle_mode = true
 		pb.custom_minimum_size = Vector2(28, 0)
 		pb.tooltip_text = "%s\n%s" % [_rec_paths[i].get("name", ""), _rec_paths[i].get("tag", "")]

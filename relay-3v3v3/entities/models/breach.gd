@@ -1,5 +1,5 @@
 extends ChampionModel
-## Breach, Engage: a huge hunched juggernaut in boarding armour, head sitting
+## Breach, Engage: a huge hunched juggernaut in boarding armor, head sitting
 ## low between massive shoulders, a breaching ram on the left arm ringed with
 ## coral charge rings. The chest vent glows as an attack winds up and blazes
 ## on a cast, and the ram punches forward.

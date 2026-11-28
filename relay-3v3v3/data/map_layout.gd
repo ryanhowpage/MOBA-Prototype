@@ -3,11 +3,11 @@ extends Resource
 ## Where everything sits on the 5v5 three-lane map, and the numbers that come
 ## with it. Positions are given for the blue team (bottom-left base) on the
 ## ground plane as (x, z); the red team gets the same layout turned half a
-## turn around the map's centre, so the map is mirrored. Edit
+## turn around the map's center, so the map is mirrored. Edit
 ## data/map/three_lane.tres to move things or retune them.
 
 @export var display_name := "Three lanes"
-## Half the side of the playable square, in metres.
+## Half the side of the playable square, in meters.
 @export var map_half := 58.0
 ## Size of the nebula floor and fog plane (bigger than the playable square).
 @export var floor_size := 220.0
@@ -25,7 +25,7 @@ extends Resource
 @export var lane_paths: Array[PackedVector2Array] = []
 @export var lane_width := 9.0
 ## Per lane, how far from your own end of the lane your [outer, inner]
-## towers stand, in metres along the path.
+## towers stand, in meters along the path.
 @export var lane_tower_distances: Array[PackedFloat32Array] = []
 ## How far from your own end each lane's gate stands.
 @export var gate_distance := 5.0
@@ -68,6 +68,13 @@ extends Resource
 ## quadrants get the same rocks reflected, so every side plays the same.
 ## Keep gaps of 2 m or more between rocks so nobody gets wedged.
 @export var rocks := PackedVector3Array()
+## Walls along the jungle side of the lanes, as (ax, az, bx, bz) segments
+## in blue's west quadrant; reflected into the other three quadrants like the
+## rocks. The gaps between segments are the entryways into the jungle. Keep
+## walls clear of the lane strips, camps and pits, and 2 m or more from rocks.
+@export var walls := PackedVector4Array()
+@export var wall_thickness := 0.8
+@export var wall_height := 1.1
 ## Loose scrap scattered over the jungle floor, per quadrant (decoration only).
 @export var debris_per_quadrant := 70
 ## Seed for where the scrap and the rocks' shapes fall, so the map looks the same every match.

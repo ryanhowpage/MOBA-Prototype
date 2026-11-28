@@ -29,7 +29,7 @@ extends BotAI
 @export var gank_give_up := 10.0
 ## Pause between ganks (seconds).
 @export var gank_cooldown := 20.0
-## Camps on the enemy's side of the map count as this many metres further
+## Camps on the enemy's side of the map count as this many meters further
 ## away, and it only goes there from `far_side_level`.
 @export var far_side_penalty := 30.0
 @export var far_side_level := 6
@@ -60,7 +60,7 @@ func _think() -> void:
 		_hurt_at = Game.match_time
 	_last_hp = champ.hp
 	# Low and still taking hits (a camp, a tower, minions): walk away first,
-	# since a recall under fire only gets cancelled; BotAI recalls once clear.
+	# since a recall under fire only gets canceled; BotAI recalls once clear.
 	var under_fire := _monster_on_me() or Game.match_time - _hurt_at < 1.5
 	if hp_ratio < clear_health_margin and under_fire and not champ.at_fountain() and not champ.is_channeling() and not champ.dashing \
 			and not Game.in_arena(champ.global_position):

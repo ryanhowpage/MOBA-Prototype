@@ -1,0 +1,230 @@
+extends Node
+## Headless test for the main menu's Champions screen (ui/champion_browser.gd):
+##   godot --headless --path . res://tests/champion_browser_smoke.tscn
+## Opens menu.tscn, checks the Champions button sits after Single player and
+## Multiplayer, opens the browser and checks it lists every champion, shows
+## each one's name, class, lore, stats and model, steps through the passive
+## and Q / W / E / R with the keys and Shift + wheel, filters by class, fits
+## inside 1280x720 and 1920x1080, and closes with Esc back to the menu.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080)]
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_begin.call_deferred()
+
+
+func _begin() -> void:
+	var tree := get_tree()
+	get_parent().remove_child(self)
+	tree.root.add_child(self)
+	tree.create_timer(60.0).timeout.connect(func() -> void:
+		_check(false, "finished in time")
+		_finish())
+	tree.change_scene_to_file("res://menu.tscn")
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _finish() -> void:
+	var net := get_tree().root.get_node_or_null("DedicatedServer")
+	if net != null:
+		net.stop_local_server()
+	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _key(k: Key, shift := false) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = k
+	ev.keycode = k
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	var up := ev.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _wheel(down: bool) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_WHEEL_DOWN if down else MOUSE_BUTTON_WHEEL_UP
+	ev.shift_pressed = true
+	ev.pressed = true
+	ev.position = Vector2(900, 400)
+	ev.global_position = ev.position
+	Input.parse_input_event(ev)
+	var up := ev.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _set_window(size: Vector2i) -> void:
+	get_tree().root.size = size
+	get_tree().root.content_scale_size = Vector2i.ZERO
+	for i in 4:
+		await get_tree().process_frame
+
+
+func _inside(c: Control, win: Rect2) -> bool:
+	var r := c.get_global_rect()
+	return c.is_visible_in_tree() and win.grow(0.5).encloses(r) and r.size.x > 0.0 and r.size.y > 0.0
+
+
+func _run() -> void:
+	await _wait(0.5)
+	var menu = get_tree().current_scene
+	_check(menu is MainMenu, "the game opens on the main menu")
+	if not menu is MainMenu:
+		_finish()
+		return
+	var labels := []
+	for b in menu._main_box.get_children():
+		labels.append(b.text)
+	var at := labels.find("Champions")
+	_check(at >= 0, "the main menu has a Champions button (%s)" % ", ".join(labels))
+	_check(at > labels.find("Single player 3v3v3") and at > labels.find("Multiplayer") and at < labels.find("Quit"),
+		"Champions sits after Single player and Multiplayer")
+	menu._main_box.get_child(at).pressed.emit()
+	await _wait(0.2)
+	var br: ChampionBrowser = menu.get_node_or_null("ChampionBrowser")
+	_check(br != null and br.is_visible_in_tree(), "Champions opens the champion browser")
+	if br == null:
+		_finish()
+		return
+	_check(not menu._menu_center.visible, "the menu buttons are hidden behind it")
+
+	var all: Array = ChampionSelect.find_champions()
+	_check(all.size() > 0 and br.champions().size() == all.size(), "it lists every champion (%d of %d)" % [br.champions().size(), all.size()])
+	var visible_rows := 0
+	for r in br._rows:
+		if r.visible:
+			visible_rows += 1
+	_check(visible_rows == all.size(), "every champion has a row in the list")
+
+	# Every champion: name, class, lore, stats, model, passive and Q/W/E/R.
+	var bad := []
+	for i in all.size():
+		br.select(i)
+		await get_tree().process_frame
+		var d: ChampionData = all[i]
+		var problems := []
+		if br._name.text != d.display_name:
+			problems.append("name")
+		if not br._class.text.contains(d.champion_class) or not br._class.text.contains(d.faction):
+			problems.append("class")
+		if d.lore != "" and br._lore.text != d.lore:
+			problems.append("lore")
+		if br._blurb.text != d.description:
+			problems.append("description")
+		if br._stats.get_child_count() != 12:
+			problems.append("stats")
+		if br._preview.champion() != d:
+			problems.append("model")
+		var n := br._entries().size()
+		var want := (1 if d.passive != null else 0) + d.abilities.size()
+		if n != want or br._keys.get_child_count() != n:
+			problems.append("ability keys %d/%d" % [br._keys.get_child_count(), want])
+		if br._overview.get_child_count() != want:
+			problems.append("overview %d/%d" % [br._overview.get_child_count(), want])
+		if br._ability_title.text == "" or br._ability_body.text == "":
+			problems.append("ability text")
+		if not problems.is_empty():
+			bad.append("%s (%s)" % [d.display_name, ", ".join(problems)])
+	_check(bad.is_empty(), "each champion shows name, class, lore, stats, model and abilities%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
+	var with_lore := all.filter(func(d) -> bool: return d.lore != "").size()
+	_check(with_lore == all.size(), "every champion has lore on file (%d of %d)" % [with_lore, all.size()])
+
+	# Stepping through abilities: Right, Left, Shift + wheel; it wraps.
+	br.select(0)
+	var d0: ChampionData = all[0]
+	var n0 := br._entries().size()
+	br._show_slot(0)
+	_check(d0.passive == null or br.shown_entry() == d0.passive, "the first ability shown is the passive")
+	await _key(KEY_RIGHT)
+	_check(br.shown_entry() == br._entries()[1 % n0], "Right steps to the next ability (%s)" % br._ability_title.text)
+	await _key(KEY_LEFT)
+	await _key(KEY_LEFT)
+	_check(br.shown_entry() == br._entries()[n0 - 1], "Left wraps around to the ultimate (%s)" % br._ability_title.text)
+	_check(br._ability_title.text.contains("(ultimate)"), "the R ability is marked as the ultimate")
+	await _wheel(true)
+	_check(br.shown_entry() == br._entries()[0], "Shift + wheel down steps forward and wraps")
+	await _wheel(false)
+	_check(br.shown_entry() == br._entries()[n0 - 1], "Shift + wheel up steps back")
+	br._keys.get_child(2).pressed.emit()
+	await get_tree().process_frame
+	_check(br.shown_entry() == br._entries()[2], "clicking an ability key shows it")
+	var shown_before = br.shown_entry()
+	await _key(KEY_DOWN)
+	_check(br.champion() == all[1], "Down steps to the next champion (%s)" % br.champion().display_name)
+	_check(br.shown_entry() == br._entries()[2] and br.shown_entry() != shown_before, "the same ability slot stays on show for the next champion")
+	await _key(KEY_UP)
+	await _key(KEY_UP)
+	_check(br.champion() == all[all.size() - 1], "Up wraps to the last champion")
+
+	# Class filter.
+	var cls: String = all[0].champion_class
+	var idx := -1
+	for i in br._filter.item_count:
+		if br._filter.get_item_text(i) == cls:
+			idx = i
+	br._filter.select(idx)
+	br._filter.item_selected.emit(idx)
+	await get_tree().process_frame
+	var expect := all.filter(func(d) -> bool: return d.champion_class == cls).size()
+	var shown_rows := br._rows.filter(func(r) -> bool: return r.visible).size()
+	_check(shown_rows == expect and br.champion().champion_class == cls, "the class filter shows only %s champions (%d)" % [cls, shown_rows])
+	_check(br._count.text.begins_with(str(expect)), "the count follows the filter (%s)" % br._count.text)
+	br._filter.select(0)
+	br._filter.item_selected.emit(0)
+	await get_tree().process_frame
+	_check(br._rows.filter(func(r) -> bool: return r.visible).size() == all.size(), "All classes lists everyone again")
+
+	# Fits the window.
+	for size in SIZES:
+		await _set_window(size)
+		var win := Rect2(Vector2.ZERO, Vector2(size))
+		var tag := "%dx%d" % [size.x, size.y]
+		_check(get_viewport().get_visible_rect().size == Vector2(size), "%s: the window is that size" % tag)
+		_check(br.get_global_rect().is_equal_approx(win), "%s: the browser fills the window (%s)" % [tag, br.get_global_rect()])
+		_check(br._detail_panel.get_global_rect().end.x > size.x - 30.0 and br._detail_panel.get_global_rect().end.y > size.y - 30.0, "%s: the detail panel reaches the bottom right corner" % tag)
+		var parts := {"Back": br._back, "filter": br._filter, "list": br._list_scroll, "detail panel": br._detail_panel,
+			"model": br._preview, "name": br._name, "stats": br._stats, "ability text": br._text_scroll}
+		var outside := []
+		for k in parts:
+			if not _inside(parts[k], win):
+				outside.append("%s %s" % [k, parts[k].get_global_rect()])
+		_check(outside.is_empty(), "%s: everything fits on screen%s" % [tag, "" if outside.is_empty() else ": " + ", ".join(outside)])
+		_check(br._preview.size.y >= 200.0 and br._preview.size.x >= 280.0, "%s: the model has room (%s)" % [tag, br._preview.size])
+		# The longest text: every champion's abilities stay reachable (scrolls, never clipped off the panel).
+		_check(br._text_scroll.get_global_rect().end.y <= br._detail_panel.get_global_rect().end.y + 0.5, "%s: the text column stays inside the panel" % tag)
+	var small_preview: float
+	await _set_window(SIZES[0])
+	small_preview = br._preview.size.y
+	await _set_window(SIZES[1])
+	_check(br._preview.size.y > small_preview, "the model grows with the window (%d to %d px tall)" % [int(small_preview), int(br._preview.size.y)])
+
+	# Esc closes.
+	await _key(KEY_ESCAPE)
+	await get_tree().process_frame
+	_check(not br.visible and menu._menu_center.visible, "Esc closes the browser and shows the menu again")
+	menu.open_champions()
+	_check(br.visible, "it opens again")
+	br._back.pressed.emit()
+	_check(not br.visible and menu._menu_center.visible, "Back closes it too")
+	_finish()

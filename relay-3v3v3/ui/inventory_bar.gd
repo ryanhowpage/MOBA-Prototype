@@ -49,7 +49,7 @@ func _make_slot(slot: int) -> Dictionary:
 	add_child(b)
 	b.gui_input.connect(_on_slot_input.bind(slot))
 
-	# Item picture, centred in the slot. The name moves to the tooltip.
+	# Item picture, centered in the slot. The name moves to the tooltip.
 	var icon := TextureRect.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

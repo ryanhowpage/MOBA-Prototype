@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SpellRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/spell_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+pool = PackedStringArray("jump_drive", "sprint_jets", "field_medkit", "barrier_pulse", "thermite_tag", "jammer", "system_purge", "salvage_claw", "relay_transit", "revive")
+bot_defaults = {
+"Assassin": PackedStringArray("jump_drive", "thermite_tag"),
+"Enchanter": PackedStringArray("jammer", "system_purge"),
+"Engage": PackedStringArray("jump_drive", "relay_transit"),
+"Fighter": PackedStringArray("sprint_jets", "thermite_tag"),
+"Mage": PackedStringArray("jump_drive", "barrier_pulse"),
+"Marksman": PackedStringArray("jump_drive", "field_medkit"),
+"Tank": PackedStringArray("sprint_jets", "relay_transit"),
+"Warden": PackedStringArray("jammer", "field_medkit")
+}
+fallback = PackedStringArray("jump_drive", "field_medkit")
+picks = 2
