@@ -116,4 +116,31 @@ GLYPHS = {
 "roaming_greaves": ("completed", "warden",
   boot(L('<path d="M34,100 L4,100 M34,92 L12,92 M34,84 L18,84 M38,76 L24,76"/>', 4, "ACC")
   + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+# ---- added for item variety
+"cycle_edge": ("completed", "fighter",
+  S('<path d="M34,100 L80,40 L94,32 L90,46 L44,106 Z"/><path d="M26,92 L32,86 L50,104 L44,110 Z"/>')
+  + L('<path d="M70,22 A40,40 0 0 1 106,62"/><path d="M98,56 L106,64 L112,54"/>', 2.6, "ACC")
+  + L('<path d="M86,44 L52,88"/>', 2) + HALO(90, 40, 10)),
+"fracture_emitter": ("completed", "mage",
+  S('<path d="M64,18 L92,46 L64,110 L36,46 Z"/>')
+  + L('<path d="M36,46 L92,46"/>', 1.6, "ACC")
+  + L('<path d="M64,26 L58,48 L70,62 L60,80 L66,100"/>', 2.6)
+  + L('<path d="M98,30 L112,20 M102,52 L118,52 M26,30 L14,20 M24,52 L10,52"/>', 2.4, "ACC")
+  + HALO(64, 52, 18)),
+"signal_jammer": ("completed", "mage",
+  S('<path d="M50,108 L60,52 L68,52 L78,108 Z"/><circle cx="64" cy="42" r="10"/>')
+  + L('<path d="M40,26 A30,30 0 0 0 40,58 M88,26 A30,30 0 0 1 88,58"/>', 2.4, "ACC")
+  + L('<path d="M28,16 A46,46 0 0 0 28,68 M100,16 A46,46 0 0 1 100,68"/>', 1.6, "ACC")
+  + L('<path d="M30,96 L98,30"/>', 3.4) + DOT(64, 42, 4) + HALO(64, 42, 16)),
+"riot_gauntlet": ("completed", "fighter",
+  S('<path d="M36,58 L36,40 Q36,34 42,34 L86,34 Q92,34 92,40 L92,76 Q92,92 78,98 L50,98 Q36,92 36,78 Z"/><rect x="44" y="98" width="40" height="14" rx="3"/>')
+  + L('<path d="M50,34 L50,52 M64,34 L64,52 M78,34 L78,52 M36,58 L92,58"/>', 1.8, "ACC")
+  + '<g fill="WHT" filter="url(#g1)"><circle cx="50" cy="74" r="2.6"/><circle cx="64" cy="74" r="2.6"/><circle cx="78" cy="74" r="2.6"/></g>'
+  + HALO(64, 74, 16)),
+"lifeline_rig": ("completed", "enchanter",
+  S('<circle cx="64" cy="64" r="38"/>')
+  + L('<path d="M64,46 L64,82 M46,64 L82,64"/>', 4)
+  + L('<path d="M64,64 m0,-46 a46,46 0 1 1 -40,24"/>', 1.6, "ACC")
+  + L('<path d="M18,40 L26,46 L32,36"/>', 2, "ACC")
+  + HALO(64, 64, 20)),
 }
