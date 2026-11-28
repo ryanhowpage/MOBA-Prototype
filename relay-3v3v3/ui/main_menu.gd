@@ -1,0 +1,271 @@
+class_name MainMenu
+extends Control
+## The first screen (menu.tscn): Single player / Testing, Multiplayer, Quit.
+##
+## Single player opens today's offline match (core/main.gd) with its champion
+## select and team size. Multiplayer asks for a server address and port,
+## connects, and opens the lobby and draft (net/lobby.tscn), which opens the
+## online match (net/client.tscn) once the draft is done. Joining a match
+## already in progress skips the lobby: the server hands us a bot's champion.
+## Host game starts a dedicated server in the background (a headless copy of
+## this game) and joins it; friends join the host's address. Going back to the
+## menu or quitting stops it. The last address and port are remembered in
+## user://client.cfg.
+##
+## Started with `-- --server` (for example `MOBA.exe --headless -- --server
+## --port=7777`), it skips the menu and runs a dedicated server instead.
+
+const OFFLINE_SCENE := "res://main.tscn"
+const ONLINE_SCENE := "res://net/client.tscn"
+const LOBBY_SCENE := "res://net/lobby.tscn"
+const SERVER_SCENE := "res://net/server.tscn"
+const CONFIG_PATH := "user://client.cfg"
+const CONNECT_TIMEOUT := 8.0
+const SETUP: MatchSetup = preload("res://data/match_setup.tres")
+
+## A message to show when the menu opens (set before returning here, for
+## example "Lost connection to the server.").
+static var notice := ""
+
+var _net: DedicatedServer = null
+var _main_box: VBoxContainer
+var _join_box: VBoxContainer
+var _address: LineEdit
+var _port: SpinBox
+var _connect: Button
+var _host: Button
+var _host_size: SpinBox
+var _status: Label
+var _connect_left := -1.0
+
+
+func _ready() -> void:
+	if "--server" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred(SERVER_SCENE)
+		return
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_build()
+	_load_config()
+	_status.text = notice
+	notice = ""
+	_setup_net.call_deferred()
+
+
+func _setup_net() -> void:
+	_net = DedicatedServer.instance(get_tree())
+	_net.leave()
+	_net.stop_local_server()
+	_net.connected_to_server.connect(_on_connected)
+	_net.lobby_received.connect(_on_lobby)
+	_net.welcomed.connect(_on_welcomed)
+	_net.rejected.connect(_on_rejected)
+	_net.disconnected.connect(_on_disconnected)
+
+
+func _build() -> void:
+	var bg := ColorRect.new()
+	bg.color = DarkRelay.VOID
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 18)
+	center.add_child(col)
+
+	var title := Label.new()
+	title.text = ProjectSettings.get_setting("application/config/name", "MOBA")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 54)
+	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	col.add_child(title)
+
+	_main_box = VBoxContainer.new()
+	_main_box.add_theme_constant_override("separation", 12)
+	col.add_child(_main_box)
+	_main_box.add_child(_button("Single player / Testing", _on_single_player))
+	_main_box.add_child(_button("Multiplayer", _show_join))
+	_main_box.add_child(_button("Audio settings (F10)", func() -> void: Audio.open_settings()))
+	_main_box.add_child(_button("Quit", func() -> void: get_tree().quit()))
+
+	_join_box = VBoxContainer.new()
+	_join_box.add_theme_constant_override("separation", 12)
+	_join_box.visible = false
+	col.add_child(_join_box)
+	_join_box.add_child(_caption("Server address"))
+	_address = LineEdit.new()
+	_address.placeholder_text = "for example 192.168.1.20 or 100.101.102.103"
+	_address.custom_minimum_size = Vector2(360, 40)
+	_address.text_submitted.connect(func(_t: String) -> void: _on_connect())
+	_join_box.add_child(_address)
+	_join_box.add_child(_caption("Port"))
+	_port = SpinBox.new()
+	_port.min_value = 1
+	_port.max_value = 65535
+	_port.value = DedicatedServer.DEFAULT_PORT
+	_port.custom_minimum_size = Vector2(360, 40)
+	_join_box.add_child(_port)
+	_connect = _button("Join", _on_connect)
+	_join_box.add_child(_connect)
+	var host_row := HBoxContainer.new()
+	host_row.add_theme_constant_override("separation", 8)
+	_join_box.add_child(host_row)
+	_host = _button("Host game on this port", _on_host)
+	_host.custom_minimum_size = Vector2(250, 48)
+	host_row.add_child(_host)
+	_host_size = SpinBox.new()
+	_host_size.min_value = 1
+	_host_size.max_value = SETUP.max_team_size()
+	_host_size.value = clampi(SETUP.team_size, 1, SETUP.max_team_size())
+	_host_size.suffix = "v" + str(int(_host_size.value))
+	_host_size.value_changed.connect(func(v: float) -> void: _host_size.suffix = "v%d" % int(v))
+	_host_size.tooltip_text = "Team size of the hosted match"
+	_host_size.custom_minimum_size = Vector2(102, 48)
+	host_row.add_child(_host_size)
+	_join_box.add_child(_button("Back", _show_main))
+
+	_status = Label.new()
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size = Vector2(420, 0)
+	_status.add_theme_color_override("font_color", Color(1.0, 0.8, 0.6))
+	col.add_child(_status)
+
+
+func _button(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(360, 48)
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(cb)
+	return b
+
+
+func _caption(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", Color(0.72, 0.74, 0.8))
+	return l
+
+
+func _process(delta: float) -> void:
+	if _connect_left >= 0.0:
+		_connect_left -= delta
+		if _connect_left < 0.0:
+			_fail("Couldn't reach %s:%d. Check the address and port, and that the server is running." % [_address.text.strip_edges(), int(_port.value)])
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("main_menu"):
+		get_viewport().set_input_as_handled()
+		if _join_box.visible:
+			_show_main()
+
+
+func _on_single_player() -> void:
+	Game.picked_champion = null
+	get_tree().change_scene_to_file(OFFLINE_SCENE)
+
+
+func _show_main() -> void:
+	_cancel_connect()
+	_join_box.visible = false
+	_main_box.visible = true
+
+
+func _show_join() -> void:
+	_main_box.visible = false
+	_join_box.visible = true
+	_connect.disabled = false
+	_host.disabled = false
+	_address.grab_focus.call_deferred()
+
+
+# ------------------------------------------------------------ joining
+
+func _on_connect() -> void:
+	var address := _address.text.strip_edges()
+	if address == "":
+		_status.text = "Enter the server's address."
+		return
+	var port := int(_port.value)
+	_save_config(address, port)
+	var err := _net.start_client(address, port)
+	if err != OK:
+		_status.text = "Couldn't start connecting (error %d)." % err
+		return
+	_connect.disabled = true
+	_host.disabled = true
+	_status.text = "Connecting to %s:%d..." % [address, port]
+	_connect_left = CONNECT_TIMEOUT
+
+
+func _on_host() -> void:
+	var port := int(_port.value)
+	if _net.host_local_server(port, int(_host_size.value)) == 0:
+		_status.text = "Couldn't start a server."
+		return
+	_address.text = "127.0.0.1"
+	_save_config("127.0.0.1", port)
+	# The server takes a moment to open its port; ENet keeps retrying meanwhile.
+	await get_tree().create_timer(1.0).timeout
+	_on_connect()
+	_status.text = "Hosting on port %d. Friends join your address (LAN or Tailscale) and port %d.\nConnecting..." % [port, port]
+
+
+func _on_connected() -> void:
+	_connect_left = -1.0
+	_status.text = "Connected. Waiting for the server..."
+
+
+## The server seated us. Mid-match, `_welcome` follows straight away and
+## opens the match; otherwise the lobby and draft open.
+func _on_lobby(info: Dictionary) -> void:
+	_connect_left = -1.0
+	if info.get("phase", "") == DedicatedServer.PHASE_MATCH:
+		_status.text = "Joining the match in progress..."
+		return
+	get_tree().change_scene_to_file(LOBBY_SCENE)
+
+
+func _on_welcomed(_champ_id: int, _team: int) -> void:
+	get_tree().change_scene_to_file(ONLINE_SCENE)
+
+
+func _on_rejected(reason: String) -> void:
+	_fail("The server said: " + reason)
+
+
+func _on_disconnected() -> void:
+	if _join_box.visible:
+		_fail("Disconnected from the server.")
+
+
+func _fail(message: String) -> void:
+	_cancel_connect()
+	_show_join()
+	_status.text = message
+
+
+func _cancel_connect() -> void:
+	_connect_left = -1.0
+	if _net != null:
+		_net.leave()
+		_net.stop_local_server()
+
+
+func _load_config() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(CONFIG_PATH) == OK:
+		_address.text = cfg.get_value("join", "address", "")
+		_port.value = cfg.get_value("join", "port", DedicatedServer.DEFAULT_PORT)
+	if _address.text == "":
+		_address.text = "127.0.0.1"
+
+
+func _save_config(address: String, port: int) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("join", "address", address)
+	cfg.set_value("join", "port", port)
+	cfg.save(CONFIG_PATH)

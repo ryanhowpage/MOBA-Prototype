@@ -1,0 +1,174 @@
+extends Node
+## Tests for the champion draft state machine (net/draft.gd), no network.
+##   godot --headless --path . res://tests/draft_smoke.tscn
+## Runs 5v5 and 3v3v3 drafts with humans and bots and checks the pick order,
+## hidden bans, uniqueness, timeouts and a player leaving mid-turn.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+var _failures := 0
+var _rules: DraftRules
+var _pool: Array
+
+
+func _ready() -> void:
+	_rules = load("res://data/draft_rules.tres")
+	_pool = ChampionSelect.find_champions()
+	_check(_pool.size() >= 15, "enough champions for a 5v5 draft (%d)" % _pool.size())
+	_test_order()
+	_test_all_bots_5v5()
+	_test_humans_5v5()
+	_test_timeouts()
+	_test_leave_mid_turn()
+	_test_three_teams()
+	_test_double_turn()
+	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _new(teams: int, size: int, first := 0) -> Draft:
+	var d := Draft.new()
+	d.setup(_rules, teams, size, _pool, first, 1234)
+	return d
+
+
+func _run_out(d: Draft, max_seconds := 600.0) -> void:
+	var t := 0.0
+	while not d.is_done() and t < max_seconds:
+		d.tick(0.25)
+		t += 0.25
+
+
+func _all_unique(d: Draft) -> bool:
+	var seen := {}
+	for row in d.picks():
+		for c in row:
+			if c == null or seen.has(c.resource_path):
+				return false
+			seen[c.resource_path] = true
+	for row in d.bans:
+		for c in row:
+			if c != null and seen.has(c.resource_path):
+				return false
+	return true
+
+
+func _test_order() -> void:
+	_check(Draft.snake_order(2, 5) == PackedInt32Array([0, 1, 1, 0, 0, 1, 1, 0, 0, 1]), "5v5 snake order is 1-2-2-2-2-1")
+	_check(Draft.snake_order(3, 3) == PackedInt32Array([0, 1, 2, 2, 1, 0, 0, 1, 2]), "3v3v3 snake order is A B C C B A A B C")
+	var d := _new(2, 5, 1)
+	var teams := []
+	for tr in d.turns:
+		if tr.phase == Draft.PHASE_PICK:
+			teams.append([tr.team, tr.slots.size()])
+	_check(teams == [[1, 1], [0, 2], [1, 2], [0, 2], [1, 2], [0, 1]], "red first: turns group double picks (%s)" % str(teams))
+	_check(d.turns[0].phase == Draft.PHASE_BAN and d.turns[0].slots.size() == 4, "5v5 has one ban turn with 2 bans per team")
+
+
+func _test_all_bots_5v5() -> void:
+	var d := _new(2, 5)
+	d.start()
+	_run_out(d)
+	_check(d.is_done(), "an all-bot 5v5 draft finishes on its own")
+	_check(_all_unique(d), "every champion appears once")
+	var skipped := true
+	for row in d.bans:
+		for c in row:
+			if c != null:
+				skipped = false
+	_check(skipped, "bot teams don't ban")
+
+
+func _test_humans_5v5() -> void:
+	var d := _new(2, 5)
+	d.set_human(0, 0, true, 10, "Ryan")
+	d.set_human(1, 2, true, 11, "Friend")
+	d.start()
+	_check(d.phase == Draft.PHASE_BAN, "starts in the ban turn")
+	var a: ChampionData = _pool[0]
+	var b: ChampionData = _pool[1]
+	_check(d.lock(0, 1, a) != "", "a bot seat's player can't ban")
+	_check(d.lock(0, 0, a) == "", "blue's first human bans")
+	var st := d.state_for(1)
+	_check(st.bans[0][0] == "?", "red can't see blue's ban yet")
+	_check(d.state_for(0).bans[0][0] == a.resource_path, "blue sees its own ban")
+	_check(d.lock(0, 0, a) != "", "blue can't ban the same champion twice")
+	_check(d.lock(0, 0, b) == "", "blue's second ban goes to the same human")
+	_check(d.lock(1, 2, a) == "", "red may ban the same champion (bans are blind)")
+	_check(d.lock(1, 2, _pool[2]) == "", "red's second ban")
+	_check(d.phase == Draft.PHASE_PICK and d.turns[d.turn].team == 0, "picks start once all bans are in, blue first")
+	_check(d.state_for(1).bans[0][0] == a.resource_path, "bans are revealed to everyone")
+	_check(d.lock(0, 0, a) != "", "a banned champion can't be picked")
+	_check(d.lock(1, 2, _pool[3]) != "", "red can't pick on blue's turn")
+	_check(d.lock(0, 0, _pool[3]) == "", "blue's human picks")
+	_check(d.phase == Draft.PHASE_PICK and d.turns[d.turn].team == 1, "red's double turn starts")
+	_check(d.hover(1, 2, _pool[4]) == "", "red hovers")
+	_check(d.state_for(1).teams[1][2].hover == _pool[4].resource_path, "teammates see the hover")
+	_check(d.state_for(0).teams[1][2].hover == "", "enemies don't see the hover")
+	_run_out(d)
+	_check(d.is_done(), "the rest of the draft finishes")
+	_check(d.seats[1][2].pick == _pool[4], "a timed-out human gets their hovered champion")
+	_check(_all_unique(d), "no champion appears twice")
+
+
+func _test_timeouts() -> void:
+	var d := _new(2, 2)
+	d.set_human(0, 0, true, 10)
+	d.start()
+	_check(d.phase == Draft.PHASE_BAN, "2v2 has a ban turn")
+	d.tick(_rules.ban_time + 0.1)
+	_check(d.phase == Draft.PHASE_PICK, "the ban timer runs out and the ban is skipped")
+	d.tick(_rules.pick_time + 0.1)
+	_check(d.seats[0][0].pick != null, "a timed-out human with no hover gets a random champion")
+	_run_out(d)
+	_check(d.is_done() and _all_unique(d), "2v2 finishes with unique champions")
+
+
+func _test_leave_mid_turn() -> void:
+	var d := _new(2, 3)
+	d.set_human(0, 0, true, 10)
+	d.start()
+	d.lock(0, 0, _pool[0])
+	_check(d.phase == Draft.PHASE_PICK, "after blue's ban (red has no humans) picks start")
+	d.set_human(0, 0, false)
+	_check(d.seats[0][0].pick != null, "a player leaving on their turn is replaced by a bot that picks at once")
+
+
+func _test_three_teams() -> void:
+	var d := _new(3, 3, 2)
+	d.set_human(1, 1, true, 10)
+	d.start()
+	var first_pick := -1
+	for tr in d.turns:
+		if tr.phase == Draft.PHASE_PICK:
+			first_pick = tr.team
+			break
+	_check(first_pick == 2, "3v3v3: the chosen team picks first")
+	_run_out(d)
+	_check(d.is_done(), "3v3v3 draft finishes")
+	_check(_all_unique(d), "3v3v3: every champion appears once")
+	_check(d.picks().size() == 3 and d.picks()[2].size() == 3, "three teams of three picks")
+
+
+func _test_double_turn() -> void:
+	var d := _new(2, 5, 1)
+	d.set_human(0, 0, true, 10)
+	d.start()
+	d.lock(0, 0, _pool[0])
+	d.lock(0, 0, _pool[1])
+	d.tick(_rules.bot_pick_delay + 0.1)  # red's bot picks first
+	_check(d.phase == Draft.PHASE_PICK and d.turns[d.turn].team == 0 and d.turns[d.turn].slots.size() == 2, "blue's double turn after red's first pick")
+	var free: ChampionData = null
+	for c in _pool:
+		if d.is_free(c):
+			free = c
+			break
+	var why := d.lock(0, 0, free)
+	_check(why == "", "the human locks in a double turn " + why)
+	_check(d.seats[0][0].pick == free, "the human's lock goes to their own seat")
+	_check(d.seats[0][1].pick == null and d.turns[d.turn].team == 0, "the teammate bot still has its own pick to make")

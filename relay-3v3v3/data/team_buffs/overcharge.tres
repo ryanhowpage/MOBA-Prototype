@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TeamBuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/team_buff_data.gd" id="1_buff"]
+
+[resource]
+script = ExtResource("1_buff")
+id = "overcharge"
+display_name = "Overcharge"
+description = "Offense: +10% attack speed and +10 ability haste for every allied champion for 60 s."
+order = 0
+effect = "stats"
+duration = 60.0
+color = Color(1, 0.55, 0.25, 1)
+stats = {"ability_haste": 10.0, "attack_speed_pct": 0.1}

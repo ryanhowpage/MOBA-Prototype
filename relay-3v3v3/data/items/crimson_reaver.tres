@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/crimson_reaver.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "crimson_reaver"
+display_name = "Nanite Reaver"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1700
+recipe = ["leech_fang", "iron_edge"]
+identity = "Heal big from attacks"
+description = "A cutting edge seeded with repair swarms that feed on every strike."
+unique = true
+attack_damage = 25.0
+lifesteal = 0.16

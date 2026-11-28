@@ -1,0 +1,366 @@
+extends Node
+## Global registry and match rules. Autoloaded as "Game".
+## Every unit registers here so others can find enemies, and rewards
+## (gold, XP) are handed out from one place when something dies.
+
+signal unit_died(unit, killer)
+signal match_ended(winner_team)
+## Something happened that players should see or hear (core/audio.gd listens).
+## `kind` names it ("cast", "attack", "hit", "level_up", "recall_start" ...),
+## `unit` is who it happened to or who did it (may be null), `pos` is where.
+## `info` carries details, e.g. {"ability": AbilityData} for "cast". The
+## simulation only reports; it never waits on presentation. See emit_fx().
+signal fx(kind: String, unit, pos: Vector3, info: Dictionary)
+
+const TEAM_BLUE := 0
+const TEAM_RED := 1
+## Jungle monsters and other neutral units: enemies of both teams.
+const TEAM_NEUTRAL := 2
+
+## Map bounds of the single-lane map (the lane runs along X). The map in
+## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
+const MAP_HALF_X := 48.0
+const MAP_HALF_Z := 11.0
+const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
+
+## Radius around a dying minion in which enemy champions earn XP.
+const XP_SHARE_RADIUS := 12.0
+
+var units: Array = []
+var player = null
+var camera: Camera3D = null
+var world: Node3D = null
+var match_time := 0.0
+## Highlights minions your next auto-attack would kill. Off by default (H toggles).
+var last_hit_helper := false
+var game_over := false
+## Fog of war (core/vision.gd). Null means everyone sees everything.
+var vision = null
+## Chosen on the champion select screen. Kept across restarts (R) so you
+## replay as the same champion; null shows the select screen again.
+var picked_champion: ChampionData = null
+## Champions per team chosen on the select screen (0 = data/match_setup.tres).
+var picked_team_size := 0
+## Bot picks from the select screen, per team ([blue, red]), indexed by team
+## slot. Champions: a ChampionData or null (the roster's usual champion).
+## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
+var picked_bot_champions: Array = [[], []]
+var picked_bot_lanes: Array = [[], []]
+## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty
+## means the default for the champion's class.
+var picked_relics: Array = []
+
+## Set by the map when a match starts.
+## Half-extents of the playable ground (x, z).
+var map_half := Vector2(MAP_HALF_X, MAP_HALF_Z)
+## Size of the floor and fog planes.
+var floor_size := Vector2(170, 90)
+## Lanes on the map (map/lane.gd), for minions, bots and the minimap.
+var lanes: Array = []
+## What the map built: fountains, cores, pits, camps (see the map scripts).
+var map_info := {}
+## Rocks that block walking, as (x, z, radius) on the ground plane. Filled by
+## the map (map/terrain.gd); empty on the single lane. Dashes, blinks and
+## knockbacks fly over them, and anyone left inside one is pushed out.
+var obstacles := PackedVector3Array()
+## Towers take this share of damage until match_time reaches tower_early_seconds.
+var tower_early_damage_taken := 1.0
+## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
+## size when there is none. Units there are clamped to it (clamp_to_map).
+var arena_rect := Rect2()
+const ARENA_MARGIN := 12.0
+var tower_early_seconds := 0.0
+## 5v5 team systems (core/team_pool.gd, data/team_rules.tres). Null on the
+## single-lane map, where gold works as before.
+var pool: TeamPool = null
+var rules: TeamRules = null
+## Ruins, Salvage drones and base teleport on the map (core/team_systems.gd).
+var team_systems = null
+## Pair synergies this match (core/synergies.gd).
+var synergies = null
+
+
+func _ready() -> void:
+	_setup_input()
+	unit_died.connect(_on_unit_died)
+
+
+func _process(delta: float) -> void:
+	if not game_over:
+		match_time += delta
+
+
+func reset() -> void:
+	units.clear()
+	player = null
+	camera = null
+	world = null
+	vision = null
+	match_time = 0.0
+	game_over = false
+	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
+	floor_size = Vector2(170, 90)
+	lanes = []
+	map_info = {}
+	obstacles = PackedVector3Array()
+	tower_early_damage_taken = 1.0
+	arena_rect = Rect2()
+	tower_early_seconds = 0.0
+	pool = null
+	rules = null
+	team_systems = null
+	synergies = null
+
+
+func register(u) -> void:
+	if not units.has(u):
+		units.append(u)
+
+
+func unregister(u) -> void:
+	units.erase(u)
+
+
+## Living, targetable units that are not on `team`.
+func enemies_of(team: int) -> Array:
+	var out := []
+	for u in units:
+		if is_instance_valid(u) and u.alive and u.targetable and u.team != team:
+			out.append(u)
+	return out
+
+
+## True if `team` can see `u` through the fog of war. A team always sees its own units.
+func can_see(team: int, u) -> bool:
+	if vision == null or u.team == team or team == TEAM_NEUTRAL:
+		return true
+	return vision.is_visible_to(team, u)
+
+
+## Like enemies_of, but only the ones `team` can currently see. Use this for
+## choosing targets; abilities already in flight still hit hidden units.
+func visible_enemies_of(team: int) -> Array:
+	var out := []
+	for u in enemies_of(team):
+		if can_see(team, u):
+			out.append(u)
+	return out
+
+
+func flat_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func clamp_to_map(p: Vector3) -> Vector3:
+	# Points in or near the Relay gate arena stay inside the arena instead.
+	if in_arena(p):
+		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
+	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
+
+
+## Like clamp_to_map, but decided by where the unit is (`from`): a unit in the
+## Relay gate arena stays in it, a unit on the map stays on the map, however
+## far the point is.
+func clamp_near(from: Vector3, p: Vector3) -> Vector3:
+	if in_arena(from):
+		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
+	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
+
+
+## True if `p` is in (or within ARENA_MARGIN of) the Relay gate arena, the
+## separate fighting area off the edge of the 5v5 map.
+func in_arena(p: Vector3) -> bool:
+	if arena_rect.size == Vector2.ZERO:
+		return false
+	return arena_rect.grow(ARENA_MARGIN).has_point(Vector2(p.x, p.z))
+
+
+## `p` moved to the edge of any rock it is inside, for a unit of `radius`.
+## Use it on destinations so nobody is sent into a rock.
+func push_out_of_rocks(p: Vector3, radius := 0.0) -> Vector3:
+	for o in obstacles:
+		var d := Vector2(p.x - o.x, p.z - o.y)
+		var rr := o.z + radius
+		var dl := d.length()
+		if dl < rr:
+			var n := d / dl if dl > 0.001 else Vector2(1, 0)
+			p = Vector3(o.x + n.x * rr, p.y, o.y + n.y * rr)
+	return p
+
+
+## One step of walking from `from` to `to` for a unit of `radius`, sliding
+## along any rock in the way instead of stopping at it.
+func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
+	if obstacles.is_empty():
+		return to
+	var mv := Vector2(to.x - from.x, to.z - from.z)
+	var p := to
+	for o in obstacles:
+		var c := Vector2(o.x, o.y)
+		var rr := o.z + radius
+		var d := Vector2(p.x, p.z) - c
+		var dl := d.length()
+		if dl >= rr:
+			continue
+		var n := d / dl if dl > 0.001 else (Vector2(from.x, from.z) - c).normalized()
+		var q := c + n * rr
+		# Walking straight at the rock's centre: step around it instead of stalling.
+		if mv.length() > 0.0001 and n.dot(mv.normalized()) < -0.92:
+			q += Vector2(-n.y, n.x) * mv.length()
+		p = Vector3(q.x, p.y, q.y)
+	return push_out_of_rocks(p, radius)
+
+
+## Gives `champ` gold they earned. With the team pool on, a small share
+## (TeamRules.pool_skim) goes to their team's pool instead. `skim` false pays
+## the full amount (objective rewards, refunds). Fractions carry over so
+## small gains aren't rounded away.
+func award_gold(champ, amount: float, skim := true) -> void:
+	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
+		return
+	var keep := amount
+	if skim and pool != null and champ.team <= TEAM_RED:
+		var cut := amount * rules.pool_skim
+		pool.add(champ.team, cut)
+		keep -= cut
+	champ.gold_carry += keep
+	var whole := int(floor(champ.gold_carry + 0.0001))
+	champ.gold += whole
+	champ.gold_carry -= whole
+
+
+## Reports a presentation event (sound, later effects and replication).
+## Cheap when nothing listens.
+func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
+	var p: Vector3 = Vector3.ZERO
+	if pos != null:
+		p = pos
+	elif unit != null and is_instance_valid(unit):
+		p = unit.global_position
+	fx.emit(kind, unit, p, info)
+
+
+## Colour for a team (blue, red, or neutral gold for monsters).
+func team_color(t: int) -> Color:
+	match t:
+		TEAM_BLUE:
+			return Color(0.3, 0.55, 1.0)
+		TEAM_RED:
+			return Color(1.0, 0.32, 0.28)
+	return NEUTRAL_COLOR
+
+
+## The lane closest to `p`, or null on a map without lanes.
+func nearest_lane(p: Vector3):
+	var best = null
+	var best_d := INF
+	for l in lanes:
+		var d: float = l.distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = l
+	return best
+
+
+func end_match(winner_team: int) -> void:
+	if game_over:
+		return
+	game_over = true
+	match_ended.emit(winner_team)
+
+
+func _on_unit_died(u, killer) -> void:
+	# Online clients only replay deaths for the kill feed; the server pays rewards.
+	if u.puppet:
+		return
+	var killer_champ = null
+	if killer != null and is_instance_valid(killer) and killer.is_champion:
+		killer_champ = killer
+
+	if u.is_champion:
+		if killer_champ != null:
+			award_gold(killer_champ, 300)
+			var rules := LevelingRules.get_rules()
+			killer_champ.gain_xp(rules.kill_xp_base + rules.kill_xp_per_level * u.level)
+			if killer_champ.team != u.team:
+				killer_champ.on_takedown(u)
+		return
+
+	if u.is_monster:
+		if killer_champ != null:
+			award_gold(killer_champ, u.gold_value)
+			killer_champ.gain_xp(float(u.xp_value))
+		return
+
+	if u.is_ward:
+		if killer_champ != null and killer_champ.team != u.team:
+			award_gold(killer_champ, u.gold_value)
+		return
+
+	if u.is_structure:
+		for c in units:
+			if is_instance_valid(c) and c.is_champion and c.team != u.team:
+				award_gold(c, u.gold_value)
+		return
+
+	# Minion: gold only for the last hit.
+	if killer_champ != null and killer_champ.team != u.team:
+		award_gold(killer_champ, u.gold_value)
+		killer_champ.cs += 1
+
+	# XP is split between enemy champions nearby. Sharing a lane costs XP,
+	# with a small bonus so it is a trade-off rather than a pure loss.
+	var near := []
+	for c in units:
+		if is_instance_valid(c) and c.is_champion and c.alive and c.team != u.team:
+			if flat_dist(c.global_position, u.global_position) <= XP_SHARE_RADIUS:
+				near.append(c)
+	if near.size() > 0:
+		var bonus := 1.0 if near.size() == 1 else 1.15
+		var share: float = float(u.xp_value) / near.size() * bonus
+		for c in near:
+			c.gain_xp(share)
+
+
+func _setup_input() -> void:
+	_add_key("ability_q", KEY_Q)
+	_add_key("ability_w", KEY_W)
+	_add_key("ability_e", KEY_E)
+	_add_key("ability_r", KEY_R)
+	# Ctrl + Q/W/E/R spends a skill point on that ability (see PlayerController).
+	_add_key("talent_1", KEY_1, true)
+	_add_key("talent_2", KEY_2, true)
+	_add_key("attack_move", KEY_A)
+	_add_key("stop", KEY_S)
+	_add_key("recall", KEY_B)
+	_add_key("center_camera", KEY_SPACE)
+	_add_key("toggle_camera_lock", KEY_Y)
+	_add_key("toggle_range", KEY_C)
+	_add_key("restart", KEY_R)
+	_add_key("toggle_last_hit_helper", KEY_H)
+	_add_key("toggle_shop", KEY_P)
+	_add_key("place_ward", KEY_4)
+	_add_key("item_active_1", KEY_Z)
+	_add_key("item_active_2", KEY_X)
+	_add_key("scoreboard", KEY_TAB)
+	_add_key("champion_select", KEY_F1)
+	_add_key("interact", KEY_G)
+	_add_key("base_teleport", KEY_T)
+	_add_key("team_buff_1", KEY_F5)
+	_add_key("team_buff_2", KEY_F6)
+	_add_key("team_buff_3", KEY_F7)
+	_add_key("team_buff_4", KEY_F8)
+	_add_key("relic_active", KEY_5)
+	_add_key("main_menu", KEY_ESCAPE)
+	_add_key("audio_settings", KEY_F10)
+	_add_key("toggle_controls", KEY_F2)
+
+
+func _add_key(action: String, key: Key, ctrl := false) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action)
+	var ev := InputEventKey.new()
+	ev.physical_keycode = key
+	ev.ctrl_pressed = ctrl
+	InputMap.action_add_event(action, ev)

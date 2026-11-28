@@ -1,0 +1,195 @@
+extends Node
+## Smoke test for the online game client (net/client.tscn). Start a server
+## first, then run one or more of these (each is a separate player):
+##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
+##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
+## Options: --address=<server>  --port=N  --champion=res://data/x.tres  --stay=SECONDS
+## It joins like the main menu does, opens the real client scene and plays a
+## little through the same objects the mouse and keyboard use (NetChampion
+## orders, the shop): it checks the HUD and puppets appear, a move order moves
+## us, a skill point and a cast reach the server, an item can be bought at the
+## fountain, shots from the server are drawn, and every champion is listed.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+var _failures := 0
+var _net: DedicatedServer
+var _champion := "res://data/ember.tres"
+var _stay := 0.0
+var _world: ClientWorld = null
+var _effects_seen := 0
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	var port := DedicatedServer.DEFAULT_PORT
+	var address := "127.0.0.1"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--port="):
+			port = a.get_slice("=", 1).to_int()
+		elif a.begins_with("--address="):
+			address = a.get_slice("=", 1)
+		elif a.begins_with("--champion="):
+			_champion = a.get_slice("=", 1)
+		elif a.begins_with("--stay="):
+			_stay = a.get_slice("=", 1).to_float()
+	# Never hang a test run: give up after two minutes (plus any --stay).
+	get_tree().create_timer(120.0 + _stay).timeout.connect(func() -> void:
+		_check(false, "finished in time")
+		_finish())
+	_net = DedicatedServer.instance(get_tree())
+	var pilot := DraftAutopilot.new()
+	pilot.net = _net
+	pilot.champion = _champion
+	add_child(pilot)
+	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
+	_net.effects_received.connect(func(fx): _effects_seen += fx.size())
+	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _finish() -> void:
+	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _run() -> void:
+	var t := 0.0
+	while _net.my_champ_id == 0 and t < 60.0:
+		await _wait(0.1)
+		t += 0.1
+	_check(not _net.lobby.is_empty(), "the server sent its lobby (team size %s)" % _net.lobby.get("team_size"))
+	_check(_net.my_champ_id != 0, "the server gave us a champion after the draft")
+	if _net.my_champ_id == 0:
+		_finish()
+		return
+
+	_world = (load("res://net/client.tscn") as PackedScene).instantiate()
+	add_child(_world)
+	await _wait(1.0)
+	var me: NetChampion = _world.player
+	_check(me != null and is_instance_valid(me), "our champion is on screen")
+	if me == null:
+		_finish()
+		return
+	_check(me.data.resource_path == _champion, "it is the champion we picked (%s)" % me.unit_name)
+	_check(Game.player == me and me.puppet, "it is the player and a puppet (the server simulates)")
+	_check(_world._hud != null and Game.camera != null, "HUD and camera are up")
+	var towers := 0
+	var cores := 0
+	var allies := 0
+	for u in Game.units:
+		if u is Tower:
+			towers += 1
+		elif u is CoreStructure:
+			cores += 1
+		elif u.is_champion and u.team == me.team:
+			allies += 1
+	_check(towers >= 4 and cores == 2, "structures come from the server (%d towers, %d cores)" % [towers, cores])
+	_check(allies == int(_net.lobby.get("team_size", 1)), "our whole team is drawn (%d)" % allies)
+	_check(me.gold > 0 and me.max_mana >= 0.0, "private state applied (gold %d)" % me.gold)
+
+	# Shop at the fountain, through the same call the shop panel makes.
+	# (If a bot played this slot before us, it may have spent the gold and the
+	# first skill point already; then sell an item and cast a learned ability.)
+	var item := _cheapest_buyable(me)
+	if item != null:
+		var gold_before := me.gold
+		me.order_buy(item.id)
+		await _wait(0.6)
+		_check(me.inventory.has_item(item.id) and me.gold < gold_before,
+			"bought %s at the fountain (gold %d -> %d)" % [item.display_name, gold_before, me.gold])
+	else:
+		var slot := -1
+		for i in Inventory.ITEM_SLOTS:
+			if me.inventory.get_slot(i) != null:
+				slot = i
+		var gold_before := me.gold
+		_check(slot >= 0 and me.order_sell(slot), "nothing affordable, so sell an item instead")
+		await _wait(0.6)
+		_check(me.gold > gold_before, "selling at the fountain pays us (gold %d -> %d)" % [gold_before, me.gold])
+
+	var key := ""
+	for k in me.ability_order:
+		if me.can_level_ability(k):
+			key = k
+			break
+	if key != "":
+		var rank := me.ability_rank(key)
+		me.order_level_ability(key)
+		await _wait(0.5)
+		_check(me.ability_rank(key) == rank + 1, "learning %s reached the server (rank %d)" % [key, me.ability_rank(key)])
+	else:
+		for k in me.ability_order:
+			if me.ability_rank(k) > 0:
+				key = k
+		_check(key != "", "an ability is learned (by us or the bot before us)")
+	if key != "":
+		await _wait(0.2)
+		_check(me.can_cast(key), "%s is ready to cast (mana %.0f)" % [key, me.mana])
+		me.cast(key, me.global_position + Vector3(4.0, 0.0, 0.0))
+		await _wait(0.5)
+		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s put it on cooldown (%.1f s)" % [key, me.cooldowns.get(key, 0.0)])
+
+	# G at the fountain: the server answers why nothing happened.
+	var notices := []
+	_net.notice_received.connect(func(text, _c): notices.append(text))
+	me.order_interact()
+	await _wait(0.5)
+	_check(not notices.is_empty(), "G reaches the server and it answers (\"%s\")" % (notices[0] if notices.size() > 0 else ""))
+
+	# Walk toward the middle, steering every frame like a held right-click.
+	var start := me.global_position
+	var dest := Vector3(0.0, 0.0, start.z)
+	for i in 60:
+		me.order_move(dest)
+		await get_tree().process_frame
+	await _wait(1.5)
+	var moved := Game.flat_dist(start, me.global_position)
+	_check(moved > 3.0, "move orders move us (%.1f units)" % moved)
+
+	# Minion waves start after 5 s: wait for their shots.
+	t = 0.0
+	while _effects_seen == 0 and t < 25.0:
+		await _wait(0.5)
+		t += 0.5
+	var drawn := 0
+	for n in _world.get_children():
+		if n is Projectile or n is Skillshot or n is AreaEffect or n is FieldEffect:
+			drawn += 1
+	_check(_effects_seen > 0, "shots and zones arrive from the server (%d so far, %d on screen)" % [_effects_seen, drawn])
+	var minions := 0
+	for u in Game.units:
+		if u is Minion:
+			minions += 1
+	_check(minions > 0, "minions are drawn (%d)" % minions)
+	var listed := 0
+	for u in Game.units:
+		if u.is_champion:
+			listed += 1
+	_check(listed == 2 * int(_net.lobby.get("team_size", 1)), "every champion is listed for the scoreboard (%d)" % listed)
+
+	if _stay > 0.0:
+		print("Staying %.0f s..." % _stay)
+		await _wait(_stay)
+	_finish()
+
+
+func _cheapest_buyable(c) -> ItemData:
+	var best: ItemData = null
+	for it in Shop.all_items():
+		if it.cost > 0 and Shop.can_buy(c, it) and (best == null or it.cost < best.cost):
+			best = it
+	return best

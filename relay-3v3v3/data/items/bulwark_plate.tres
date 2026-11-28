@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/bulwark_plate.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "bulwark_plate"
+display_name = "Hullplate Armor"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1800
+recipe = ["cloth_vest", "cloth_vest", "ruby_shard"]
+identity = "Shrug off incoming damage"
+description = "Plating cut from a wrecked station's hull and worn like a coat.\n\nArmor currently reduces all damage, abilities included (no magic resist yet)."
+unique = true
+armor = 55.0
+max_hp = 200.0

@@ -1,0 +1,202 @@
+class_name Minimap
+extends Control
+## Top-down map of the lane in the corner of the screen: towers, cores,
+## minions, champions and wards as team-coloured marks, and a box showing what
+## the camera sees. Enemy units hidden by the fog of war are left off (once the
+## fog exists; until then everything is shown). Read-only.
+
+## Margin around the playable ground that the minimap also shows (metres).
+const MARGIN := Vector2(4.0, 4.0)
+const COL_BLUE := Color(0.3, 0.55, 1.0)
+const COL_RED := Color(1.0, 0.32, 0.28)
+const COL_GROUND := Color(0.06, 0.06, 0.12)
+const COL_LANE := Color("222C42")
+const SWEEP_SECONDS := 4.0
+
+var champ = null
+## Emitted with the world point under a left-click (used to pick a base
+## teleport destination).
+signal world_clicked(p)
+## Set while the player is picking a teleport destination: lights them up.
+var show_teleports := false
+## Ground area the minimap covers (half-extents in x and z), from the map in play.
+var world_half := Vector2(52.0, 15.0)
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
+	world_half = Game.map_half + MARGIN
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		world_clicked.emit(from_map(event.position))
+		accept_event()
+
+
+## Minimap pixel -> world position on the ground.
+func from_map(m: Vector2) -> Vector3:
+	return Vector3(m.x / size.x * world_half.x * 2.0 - world_half.x, 0.0, m.y / size.y * world_half.y * 2.0 - world_half.y)
+
+
+## World position on the ground -> minimap pixel.
+func to_map(p: Vector3) -> Vector2:
+	return Vector2(
+		(p.x + world_half.x) / (world_half.x * 2.0) * size.x,
+		(p.z + world_half.y) / (world_half.y * 2.0) * size.y)
+
+
+func _team_color(t: int) -> Color:
+	return Game.team_color(t)
+
+
+## Duck-typed so the minimap works with or without the fog of war.
+func _visible(u) -> bool:
+	if champ == null or not is_instance_valid(champ):
+		return true
+	# A relay cell carrier shows on the enemy minimap.
+	if "carried_cell" in u and u.carried_cell != null:
+		return true
+	if Game.has_method("can_see"):
+		return Game.can_see(champ.team, u)
+	return true
+
+
+func _draw() -> void:
+	var scale_x := size.x / (world_half.x * 2.0)
+	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
+	var pits: Dictionary = Game.map_info.get("pits", {})
+	# River (three-lane map): corner to corner.
+	if not pits.is_empty():
+		var h := Game.map_half.x
+		var layout = Game.map_info.get("layout")
+		var rw: float = layout.river_width if layout != null else 10.0
+		draw_line(to_map(Vector3(-h, 0, -h)), to_map(Vector3(h, 0, h)), Color(DarkRelay.NEBULA, 0.35), rw * scale_x)
+	# Lanes, drawn along their paths.
+	for l in Game.lanes:
+		var pts := PackedVector2Array()
+		for p in l.points:
+			pts.append(to_map(p))
+		draw_polyline(pts, COL_LANE, maxf(2.0, l.width * scale_x))
+		for p in pts:
+			draw_circle(p, maxf(1.0, l.width * scale_x * 0.5), COL_LANE)
+	# Rocks that block walking (map/terrain.gd).
+	for o in Game.obstacles:
+		draw_circle(to_map(Vector3(o.x, 0, o.y)), maxf(1.5, o.z * scale_x), Color("2E2C40"))
+	# Objective pits.
+	for key in ["salvage", "relay"]:
+		if pits.has(key):
+			var c := to_map(pits[key])
+			draw_arc(c, pits["radius"] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
+	# Relay cells on the ground.
+	if Game.team_systems != null:
+		for cell in Game.team_systems.cells:
+			if is_instance_valid(cell) and cell.carrier == null:
+				_diamond(to_map(cell.global_position), 4.0, cell.color())
+	# Jungle camps: a gold dot while the camp is up, a hollow ring while it waits.
+	for camp in Game.map_info.get("camps", []):
+		if not is_instance_valid(camp):
+			continue
+		var c := to_map(camp.global_position)
+		var r := 3.0 if camp.is_major else 2.0
+		if camp.is_alive():
+			draw_circle(c, r, Color(Game.NEUTRAL_COLOR, 0.75))
+		else:
+			draw_arc(c, r, 0.0, TAU, 10, Color(Game.NEUTRAL_COLOR, 0.35), 1.0)
+	# Fountains.
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		var info: Dictionary = Game.map_info.get(t, {})
+		if info.has("fountain"):
+			draw_circle(to_map(info["fountain"]), Champion.FOUNTAIN_RADIUS * scale_x, Color(_team_color(t), 0.25))
+
+	var champs := []
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.alive:
+			continue
+		if u.is_champion:
+			champs.append(u)
+			continue
+		if not _visible(u) or u.is_monster:
+			continue
+		var p := to_map(u.global_position)
+		var col := _team_color(u.team)
+		if u is CoreStructure:
+			_diamond(p, 8.0, col)
+		elif u.is_structure:
+			var r := Rect2(p - Vector2(5, 5), Vector2(10, 10))
+			draw_rect(r, col.darkened(0.2))
+			draw_rect(r, Color(0, 0, 0), false, 1.0)
+			# Health shown as a thin bar under the tower.
+			var f: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
+			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), Color(0.9, 0.9, 0.9))
+		elif "is_ward" in u and u.is_ward:
+			_diamond(p, 4.0, Color(1.0, 0.9, 0.4) if u.team == champ_team() else col)
+		else:
+			draw_circle(p, 2.2, col.lightened(0.15))
+
+	# Champions on top, the player last with a white ring.
+	for c in champs:
+		if c == champ or not _visible(c):
+			continue
+		_champ_mark(c, false)
+	if champ != null and is_instance_valid(champ) and champ.alive:
+		_champ_mark(champ, true)
+
+	if show_teleports and Game.team_systems != null and champ != null and is_instance_valid(champ):
+		for d in Game.team_systems.teleport_destinations(champ.team):
+			draw_arc(to_map(d["pos"]), 6.0, 0.0, TAU, 16, Color(1, 1, 1, 0.9), 2.0)
+	_draw_camera_box()
+	_draw_sweep()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(DarkRelay.UI_LINE, 0.7), false, 2.0)
+
+
+func champ_team() -> int:
+	return champ.team if champ != null and is_instance_valid(champ) else Game.TEAM_BLUE
+
+
+func _champ_mark(c, is_me: bool) -> void:
+	var p := to_map(c.global_position)
+	if c.carried_cell != null and is_instance_valid(c.carried_cell):
+		draw_arc(p, 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
+	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
+	draw_circle(p, 5.0, _team_color(c.team))
+	var font := get_theme_default_font()
+	draw_string(font, p + Vector2(-6, 4), c.unit_name.substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 12, 10, Color(1, 1, 1))
+
+
+func _diamond(p: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
+	draw_colored_polygon(pts, col)
+	pts.append(pts[0])
+	draw_polyline(pts, Color(0, 0, 0), 1.0)
+
+
+## Outline of the ground the camera can see.
+func _draw_camera_box() -> void:
+	var cam := Game.camera
+	if cam == null or not is_instance_valid(cam):
+		return
+	var vsize := get_viewport().get_visible_rect().size
+	var pts := PackedVector2Array()
+	for s in [Vector2.ZERO, Vector2(vsize.x, 0), vsize, Vector2(0, vsize.y)]:
+		var origin := cam.project_ray_origin(s)
+		var dir := cam.project_ray_normal(s)
+		if dir.y > -0.0001:
+			return
+		var g := origin + dir * (-origin.y / dir.y)
+		pts.append(to_map(g))
+	pts.append(pts[0])
+	draw_polyline(pts, Color(1, 1, 1, 0.8), 1.0)
+
+
+## Sensor-screen sweep: a faint line that crosses the map every few seconds.
+func _draw_sweep() -> void:
+	var x := fmod(Time.get_ticks_msec() / 1000.0, SWEEP_SECONDS) / SWEEP_SECONDS * size.x
+	for i in 6:
+		var a := 0.22 * (1.0 - i / 6.0)
+		draw_line(Vector2(x - i * 3.0, 0), Vector2(x - i * 3.0, size.y), Color(DarkRelay.UI_LINE, a), 2.0)

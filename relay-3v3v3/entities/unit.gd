@@ -1,0 +1,540 @@
+class_name Unit
+extends Node3D
+## Base for everything that has health: champions, minions, towers, cores.
+## Handles health, armor, shields, crowd control (stuns and slows), the
+## auto-attack cycle (wind-up, release, cooldown), simple movement and the
+## floating health bar.
+
+signal died(unit, killer)
+
+var team := 0
+var unit_name := "Unit"
+
+# Stats
+var max_hp := 100.0
+var hp := 100.0
+var armor := 0.0
+var armor_pen := 0.0             ## Share of the target's armor this unit ignores (0-1).
+var attack_damage := 10.0
+var attack_range := 1.0          ## Edge-to-edge distance.
+var attack_speed := 1.0          ## Attacks per second.
+var windup_fraction := 0.25      ## Share of the attack period spent winding up.
+var move_speed := 3.0
+var radius := 0.5
+var projectile_speed := 0.0      ## 0 = melee, damage lands at the end of the wind-up.
+var projectile_origin_height := 1.0
+
+# Flags
+var alive := true
+var targetable := true
+var is_champion := false
+var is_structure := false
+var is_ward := false
+var is_monster := false
+## Who last stunned or slowed this unit with an ability, until when, and
+## whether it was a stun (for pair synergy combos, core/synergies.gd).
+var cc_by = null
+var cc_until := 0.0
+var cc_was_stun := false
+var gold_value := 0
+## Online client only: this unit mirrors one on the server (net/client_world.gd
+## sets its state from snapshots), so it never runs the simulation itself.
+var puppet := false
+
+# Vision. Units with sight_radius > 0 reveal enemies around them for their
+# team (see core/vision.gd). Stealthed units are only revealed within
+# reveal_radius of an enemy. Structures are always visible.
+var sight_radius := 0.0
+var stealthed := false
+var reveal_radius := 0.0
+var xp_value := 0
+
+## Structures stay untargetable until this unit (the tower in front) is dead.
+## Can also be an Array of units: then all of them must be dead, or any one
+## of them if `prerequisite_any` is true.
+var prerequisite = null
+var prerequisite_any := false
+
+# Shields and empowered attacks
+var shield := 0.0
+var shield_time := 0.0
+var bonus_next_attack := 0.0
+## Extra damage on the empowered attack, as a share of the target's missing health.
+var bonus_missing_hp_ratio := 0.0
+
+# Crowd control. A stunned unit can't move, attack or cast; a slowed unit
+# moves `slow_pct` slower. Apply through apply_stun / apply_slow.
+var stun_time := 0.0
+var slow_time := 0.0
+var slow_pct := 0.0
+## A silenced unit can move and attack but not cast. Apply through apply_silence.
+var silence_time := 0.0
+
+# Haste: a timed move and attack speed boost. Apply through apply_haste.
+var haste_time := 0.0
+var haste_move_pct := 0.0
+var haste_attack_pct := 0.0
+
+# Knockback and pulls: the unit slides to knock_target and can't act until it
+# arrives. Apply through knock_to.
+var knocked := false
+var _knock_target := Vector3.ZERO
+var _knock_speed := 0.0
+
+## Seconds left during which this champion counts as having attacked an
+## enemy champion. Nearby enemy minions and towers switch to it.
+var call_for_help_time := 0.0
+
+# Orders and attack state
+var attack_target = null
+var move_target = null           ## Vector3 or null.
+var _attack_cooldown := 0.0
+var _windup_left := -1.0
+
+# Visuals
+var team_color := Color.WHITE
+var bar_width := 1.0
+var bar_height_offset := 2.0
+var _bar_root: Node3D
+var _bar_fill: MeshInstance3D
+var _bar_fill_mat: StandardMaterial3D
+var _shield_fill: MeshInstance3D
+
+
+func _ready() -> void:
+	team_color = Game.team_color(team)
+	Game.register(self)
+	_build_visual()
+	_build_bar()
+
+
+func _exit_tree() -> void:
+	Game.unregister(self)
+
+
+## The simulation runs every rendered frame (not on the fixed physics tick)
+## so movement looks smooth on any monitor refresh rate.
+func _process(delta: float) -> void:
+	if is_structure and not puppet:
+		targetable = prerequisites_cleared()
+	if not Game.game_over and not puppet:
+		_simulate(delta)
+		# Landing from a dash, blink or knockback inside a rock: step out of it.
+		if alive and not is_structure and move_speed > 0.0 and not knocked and not Game.obstacles.is_empty() and get("dashing") != true:
+			global_position = Game.push_out_of_rocks(global_position, radius)
+	_update_bar()
+	_apply_fog()
+
+
+func _simulate(delta: float) -> void:
+	if not alive:
+		return
+	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	call_for_help_time = maxf(0.0, call_for_help_time - delta)
+	if shield_time > 0.0:
+		shield_time -= delta
+		if shield_time <= 0.0:
+			shield = 0.0
+	if slow_time > 0.0:
+		slow_time = maxf(0.0, slow_time - delta)
+	if silence_time > 0.0:
+		silence_time = maxf(0.0, silence_time - delta)
+	if haste_time > 0.0:
+		haste_time = maxf(0.0, haste_time - delta)
+	if knocked:
+		_tick_knock(delta)
+		return
+	if stun_time > 0.0:
+		stun_time = maxf(0.0, stun_time - delta)
+		return
+	_think(delta)
+	_tick_combat(delta)
+
+
+## Records that `src` just stunned or slowed this unit for `duration`.
+func mark_cc(src, duration: float, was_stun: bool) -> void:
+	if src == null or duration <= 0.0:
+		return
+	cc_by = src
+	cc_until = Game.match_time + duration + 0.25
+	cc_was_stun = was_stun
+
+
+## True once the structures in front of this one are down (see `prerequisite`).
+func prerequisites_cleared() -> bool:
+	if prerequisite == null:
+		return true
+	if prerequisite is Array:
+		if prerequisite.is_empty():
+			return true
+		var down := 0
+		for u in prerequisite:
+			if u == null or not is_instance_valid(u) or not u.alive:
+				down += 1
+		return down > 0 if prerequisite_any else down == prerequisite.size()
+	return not is_instance_valid(prerequisite) or not prerequisite.alive
+
+
+## Subclasses pick targets and destinations here.
+func _think(_delta: float) -> void:
+	pass
+
+
+# ---------------------------------------------------------------- combat
+
+func in_attack_range(t) -> bool:
+	return Game.flat_dist(global_position, t.global_position) <= attack_range + radius + t.radius
+
+
+## Damage `amount` from this unit would deal to `t` after `t`'s armor,
+## minus this unit's armor penetration.
+func damage_after_armor(amount: float, t) -> float:
+	var effective_armor: float = maxf(0.0, t.armor * (1.0 - armor_pen))
+	return amount * 100.0 / (100.0 + effective_armor)
+
+
+## Cancels an attack that is still winding up. The attack can restart at once.
+func cancel_attack() -> void:
+	if _windup_left >= 0.0:
+		_windup_left = -1.0
+		_attack_cooldown = 0.0
+
+
+func is_winding_up() -> bool:
+	return _windup_left >= 0.0
+
+
+func _tick_combat(delta: float) -> void:
+	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable or not Game.can_see(team, attack_target)):
+		attack_target = null
+		_windup_left = -1.0
+
+	if _windup_left >= 0.0:
+		_windup_left -= delta
+		if attack_target == null:
+			_windup_left = -1.0
+		elif _windup_left <= 0.0:
+			_windup_left = -1.0
+			_release_attack(attack_target)
+		return
+
+	if attack_target != null:
+		if in_attack_range(attack_target):
+			face_point(attack_target.global_position)
+			if _attack_cooldown <= 0.0:
+				var period := 1.0 / current_attack_speed()
+				_windup_left = period * windup_fraction
+				_attack_cooldown = period
+			return
+		elif move_speed > 0.0:
+			_move_toward(attack_target.global_position, delta)
+			return
+		else:
+			attack_target = null
+
+	if move_target != null:
+		if Game.flat_dist(global_position, move_target) < 0.08:
+			move_target = null
+		else:
+			_move_toward(move_target, delta)
+
+
+func _attack_damage_against(_t) -> float:
+	return attack_damage
+
+
+func _release_attack(t) -> void:
+	var dmg := _attack_damage_against(t) + bonus_next_attack
+	if bonus_next_attack > 0.0 and bonus_missing_hp_ratio > 0.0:
+		dmg += bonus_missing_hp_ratio * maxf(0.0, t.max_hp - t.hp)
+	Game.emit_fx("attack", self, null, {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0})
+	bonus_next_attack = 0.0
+	bonus_missing_hp_ratio = 0.0
+	if projectile_speed <= 0.0:
+		var dealt: float = t.take_damage(dmg, self)
+		_on_attack_landed(t, dealt)
+	else:
+		var p := Projectile.new()
+		p.setup(self, t, dmg, projectile_speed, team_color)
+		Game.world.add_child(p)
+		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
+
+
+## Applies damage and returns how much landed after armor (shields included).
+## The source's armor penetration counts, and the source is told about the hit.
+func take_damage(amount: float, source) -> float:
+	if not alive:
+		return 0.0
+	var src = source if (source != null and is_instance_valid(source)) else null
+	var dmg: float
+	if src != null:
+		dmg = src.damage_after_armor(amount, self)
+	else:
+		dmg = amount * 100.0 / (100.0 + armor)
+	var dealt := dmg
+	var had_shield := shield > 0.0
+	if shield > 0.0:
+		var absorbed := minf(shield, dmg)
+		shield -= absorbed
+		dmg -= absorbed
+	hp -= dmg
+	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "shield_broke": had_shield and shield <= 0.0})
+	if is_champion and source != null and is_instance_valid(source) and source.is_champion and source.team != team:
+		source.call_for_help_time = 2.0
+	_on_damaged(dmg, source)
+	if src != null:
+		src._on_damage_dealt(self, dealt)
+	if hp <= 0.0:
+		hp = 0.0
+		die(source)
+	return dealt
+
+
+func _on_damaged(_amount: float, _source) -> void:
+	pass
+
+
+# --------------------------------------------------------- crowd control
+
+## Stops the unit from moving, attacking or casting for `duration` seconds.
+## A longer stun replaces a shorter one; they don't add up.
+func apply_stun(duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	stun_time = maxf(stun_time, duration)
+	cancel_attack()
+	_on_stunned()
+
+
+## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
+func apply_slow(pct: float, duration: float) -> void:
+	if not alive or is_structure or pct <= 0.0 or duration <= 0.0:
+		return
+	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.9)
+	slow_time = maxf(slow_time, duration)
+
+
+## Stops the unit casting abilities for `duration` seconds. The longer silence wins.
+func apply_silence(duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	silence_time = maxf(silence_time, duration)
+
+
+func is_silenced() -> bool:
+	return silence_time > 0.0
+
+
+func is_stunned() -> bool:
+	return stun_time > 0.0
+
+
+func is_slowed() -> bool:
+	return slow_time > 0.0
+
+
+## Move speed after slows and haste.
+func current_move_speed() -> float:
+	var s := move_speed * (1.0 - slow_pct) if slow_time > 0.0 else move_speed
+	if haste_time > 0.0:
+		s *= 1.0 + haste_move_pct
+	return s
+
+
+## Attacks per second after haste.
+func current_attack_speed() -> float:
+	return attack_speed * (1.0 + haste_attack_pct) if haste_time > 0.0 else attack_speed
+
+
+## Speeds the unit up for `duration` seconds. The stronger boost of each kind wins.
+func apply_haste(move_pct: float, attack_pct: float, duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	var active := haste_time > 0.0
+	haste_move_pct = maxf(move_pct, haste_move_pct if active else 0.0)
+	haste_attack_pct = maxf(attack_pct, haste_attack_pct if active else 0.0)
+	haste_time = maxf(haste_time, duration)
+
+
+## Slides the unit to `dest` at `spd` metres per second. It can't move, attack
+## or cast until it arrives. Structures and wards don't move.
+func knock_to(dest: Vector3, spd: float) -> void:
+	if not alive or is_structure or is_ward or move_speed <= 0.0:
+		return
+	_knock_target = Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z))
+	_knock_speed = maxf(spd, 1.0)
+	knocked = true
+	cancel_attack()
+	_on_knocked()
+
+
+func _tick_knock(delta: float) -> void:
+	var to := Vector3(_knock_target.x - global_position.x, 0.0, _knock_target.z - global_position.z)
+	var d := to.length()
+	var step := _knock_speed * delta
+	if d <= step:
+		global_position = Vector3(_knock_target.x, global_position.y, _knock_target.z)
+		knocked = false
+	else:
+		global_position += to / d * step
+
+
+## Subclasses cancel channels, dashes and so on here.
+func _on_knocked() -> void:
+	pass
+
+
+func _on_stunned() -> void:
+	pass
+
+
+## Called on the attacker whenever any of its damage lands (attacks and abilities).
+func _on_damage_dealt(_target, _amount: float) -> void:
+	pass
+
+
+## Called on the attacker when one of its auto-attacks lands.
+func _on_attack_landed(_target, _amount: float) -> void:
+	pass
+
+
+func die(killer) -> void:
+	if not alive:
+		return
+	alive = false
+	attack_target = null
+	move_target = null
+	_windup_left = -1.0
+	Game.unit_died.emit(self, killer)
+	died.emit(self, killer)
+	_on_death(killer)
+
+
+func _on_death(_killer) -> void:
+	queue_free()
+
+
+# -------------------------------------------------------------- movement
+
+func _move_toward(target: Vector3, delta: float) -> void:
+	# A spot inside a rock is reached at the rock's edge.
+	target = Game.push_out_of_rocks(target, radius)
+	var to := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
+	var d := to.length()
+	if d < 0.001:
+		return
+	var step := minf(d, current_move_speed() * delta)
+	global_position = Game.slide_past_rocks(global_position, global_position + to / d * step, radius)
+	face_point(target)
+
+
+func face_point(p: Vector3) -> void:
+	var dx := p.x - global_position.x
+	var dz := p.z - global_position.z
+	if absf(dx) + absf(dz) > 0.001:
+		rotation.y = atan2(dx, dz)
+
+
+# --------------------------------------------------------------- visuals
+
+func _build_visual() -> void:
+	var mi := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = radius
+	cap.height = radius * 3.0
+	mi.mesh = cap
+	mi.position.y = cap.height * 0.5
+	var body := DarkRelay.hull_mat()
+	DarkRelay.add_rim(body, team_color)
+	mi.material_override = body
+	add_child(mi)
+
+
+func _build_bar() -> void:
+	_bar_root = Node3D.new()
+	add_child(_bar_root)
+	_bar_root.position = Vector3(0, bar_height_offset, 0)
+
+	var bg := MeshInstance3D.new()
+	var bgq := QuadMesh.new()
+	bgq.size = Vector2(bar_width + 0.08, 0.2)
+	bg.mesh = bgq
+	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), 0)
+	_bar_root.add_child(bg)
+
+	_bar_fill = MeshInstance3D.new()
+	var fq := QuadMesh.new()
+	fq.size = Vector2(bar_width, 0.13)
+	_bar_fill.mesh = fq
+	_bar_fill_mat = make_overlay_mat(team_color.lightened(0.15), 1)
+	_bar_fill.material_override = _bar_fill_mat
+	_bar_root.add_child(_bar_fill)
+
+	_shield_fill = MeshInstance3D.new()
+	var sq := QuadMesh.new()
+	sq.size = Vector2(bar_width, 0.13)
+	_shield_fill.mesh = sq
+	_shield_fill.material_override = make_overlay_mat(Color(0.95, 0.95, 0.95, 0.9), 2)
+	_shield_fill.visible = false
+	_bar_root.add_child(_shield_fill)
+
+
+func _update_bar() -> void:
+	if _bar_root == null:
+		return
+	if Game.camera != null and is_instance_valid(Game.camera):
+		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis, _bar_root.global_transform.origin)
+	var r := clampf(hp / max_hp, 0.0, 1.0)
+	_bar_fill.scale.x = maxf(r, 0.001)
+	_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	_bar_fill_mat.albedo_color = _bar_color()
+	if shield > 0.0:
+		var s := clampf(shield / max_hp, 0.0, 1.0 - r)
+		_shield_fill.visible = s > 0.0
+		_shield_fill.scale.x = maxf(s, 0.001)
+		_shield_fill.position.x = -bar_width * 0.5 + bar_width * r + bar_width * s * 0.5
+	else:
+		_shield_fill.visible = false
+
+
+func _bar_color() -> Color:
+	return team_color.lightened(0.15)
+
+
+## Hides enemy units the player's team can't see. Presentation only: the
+## simulation keeps running for hidden units.
+func _apply_fog() -> void:
+	var p = Game.player
+	if p == null or not is_instance_valid(p) or p.team == team:
+		return
+	visible = _shown_when_seen() and Game.can_see(p.team, self)
+
+
+## Whether this unit would be drawn if it were in sight (dead champions aren't).
+func _shown_when_seen() -> bool:
+	return true
+
+
+static func make_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.8
+	return m
+
+
+static func make_overlay_mat(c: Color, priority: int) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = c
+	m.no_depth_test = true
+	m.render_priority = priority
+	return m
+
+
+static func make_ground_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = c
+	return m

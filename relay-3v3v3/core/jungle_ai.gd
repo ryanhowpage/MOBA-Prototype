@@ -1,0 +1,484 @@
+class_name JungleAI
+extends BotAI
+## A bot that plays the jungle on the 5v5 map instead of a lane. It clears
+## the minor camps on its own side (the far side's too once nothing closer is
+## up), takes the major camps once it is strong enough and uses the relay
+## cell they drop (Power Cell: overload an allied tower, or cash it in at the
+## fountain if no tower is left; Signal Cell: plant a beacon), takes the
+## Salvage drones when it is strong enough or has help, picks up the salvage
+## they leave, and ganks: it leaves the jungle to jump an enemy champion near
+## it when its side has the numbers or the enemy is hurt, and gives up the
+## chase after a while or at an enemy tower. With nothing up in the jungle
+## soon, or while it is still too weak to clear a camp alone (it estimates
+## the fight from both sides' damage and health), it helps out on the lane
+## nearest to it.
+##
+## The shared parts (shopping, recalling, skill points, team buffs, healing
+## allies) come from BotAI. Positionless: any champion can be sent to the
+## jungle from the select screen, and nothing here depends on its class.
+
+## Level from which it takes the major camps (relay cells).
+@export var major_camp_level := 4
+## Level from which it takes the Salvage drones on its own. With an allied
+## champion at the pit it starts at `drone_level_with_help`.
+@export var drone_level := 9
+@export var drone_level_with_help := 6
+## How far from itself it looks for an enemy champion to gank.
+@export var gank_range := 26.0
+## Longest it chases one gank before going back to the jungle (seconds).
+@export var gank_give_up := 10.0
+## Pause between ganks (seconds).
+@export var gank_cooldown := 20.0
+## Camps on the enemy's side of the map count as this many metres further
+## away, and it only goes there from `far_side_level`.
+@export var far_side_penalty := 30.0
+@export var far_side_level := 6
+## Level from which it ganks.
+@export var gank_level := 3
+## It walks to wait at a camp that respawns within this many seconds;
+## otherwise it helps the nearest lane.
+@export var wait_for_camp := 15.0
+## It only uses abilities on monsters while its mana is above this share.
+@export var clear_mana_floor := 0.35
+## It starts a camp only if it expects to finish it with at least this share
+## of its health left.
+@export var clear_health_margin := 0.3
+
+## The enemy champion it is ganking, or null.
+var gank_target = null
+## The camp it is clearing (entities/jungle_camp.gd), or null.
+var camp = null
+var _gank_until := 0.0
+var _next_gank_at := 0.0
+var _last_hp := 0.0
+var _hurt_at := -99.0
+
+
+func _think() -> void:
+	var hp_ratio: float = champ.hp / champ.max_hp
+	if champ.hp < _last_hp - 0.5:
+		_hurt_at = Game.match_time
+	_last_hp = champ.hp
+	# Low and still taking hits (a camp, a tower, minions): walk away first,
+	# since a recall under fire only gets cancelled; BotAI recalls once clear.
+	var under_fire := _monster_on_me() or Game.match_time - _hurt_at < 1.5
+	if hp_ratio < clear_health_margin and under_fire and not champ.at_fountain() and not champ.is_channeling() and not champ.dashing \
+			and not Game.in_arena(champ.global_position):
+		camp = null
+		champ.order_move(champ.spawn_point)
+		return
+	if _think_common():
+		return
+
+	# Caught alone in the jungle and losing: get out.
+	if _enemy_valid() and hp_ratio < 0.55 and _numbers_advantage() < 0 \
+			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0:
+		gank_target = null
+		_retreat()
+		return
+	# Jumped by an enemy champion: hit back if it is winning the trade, else leave.
+	if _enemy_valid() and enemy.attack_target == champ and gank_target == null:
+		if hp_ratio + 0.15 * _numbers_advantage() >= enemy.hp / enemy.max_hp - 0.05:
+			if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
+				_ability_delay = _rng.randf_range(0.6, 1.4)
+			else:
+				champ.order_attack(enemy)
+		else:
+			camp = null
+			_retreat()
+		return
+	if _use_carried_cell():
+		return
+	if _try_gank(hp_ratio):
+		return
+	if _try_pick_up():
+		return
+	var target = _jungle_target(hp_ratio)
+	if target != null:
+		_fight_monster(target)
+		return
+	# Too hurt for any camp that is up: go heal rather than wander into a lane.
+	if hp_ratio < 0.6 and not champ.at_fountain() and Game.match_time - _hurt_at > 2.0 and _camp_up():
+		champ.start_recall()
+		return
+	var next = _next_camp()
+	if next != null and next.time_to_spawn() <= wait_for_camp:
+		var spot: Vector3 = _waiting_spot(next)
+		if Game.flat_dist(champ.global_position, spot) > 0.8:
+			champ.order_move(spot)
+		else:
+			_think_lane_nearby(hp_ratio, true)
+		return
+	# Nothing to clear for a while: help out on the nearest lane.
+	_think_lane_nearby(hp_ratio, false)
+
+
+## Laning logic on the lane nearest to it. `stay` keeps it where it is
+## (waiting at a camp) and only lets it fight what comes close.
+func _think_lane_nearby(hp_ratio: float, stay: bool) -> void:
+	if stay:
+		if _enemy_valid() and champ.in_attack_range(enemy) and _numbers_advantage() >= 0:
+			champ.order_attack(enemy)
+		elif champ.attack_target == null:
+			champ.stop()
+		return
+	lane = Game.nearest_lane(champ.global_position)
+	_think_lane(hp_ratio)
+
+
+## Walking to a camp never needs a base teleport; lanes bots take care of towers.
+func _try_base_teleport() -> bool:
+	return false
+
+
+# -------------------------------------------------------------- camps
+
+func _camps() -> Array:
+	return Game.map_info.get("camps", [])
+
+
+func _own_side(p: Vector3) -> bool:
+	var own: Vector3 = Game.map_info[champ.team]["fountain"]
+	var other: Vector3 = Game.map_info[1 - champ.team]["fountain"]
+	return Game.flat_dist(p, own) <= Game.flat_dist(p, other)
+
+
+func _can_take(c) -> bool:
+	if c.is_major and champ.level < major_camp_level:
+		return false
+	if champ.level < far_side_level and not _own_side(c.global_position):
+		return false
+	return true
+
+
+## A monster is fighting it.
+func _monster_on_me() -> bool:
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_monster and u.attack_target == champ:
+			return true
+	return false
+
+
+## Whether it expects to clear `monsters` alone, hitting the weakest first,
+## and keep `clear_health_margin` of its health. When the camp hasn't spawned
+## yet, `data` (CampData) stands in for it.
+func _can_clear(monsters: Array, data: CampData = null) -> bool:
+	var hps: Array = []
+	var dps: Array = []
+	for m in monsters:
+		if is_instance_valid(m) and m.alive:
+			hps.append(m.hp)
+			dps.append(m.damage_after_armor(m.attack_damage, champ) * m.current_attack_speed())
+	if hps.is_empty() and data != null:
+		var mit: float = 100.0 / (100.0 + maxf(0.0, champ.armor))
+		for i in data.count:
+			var mult := data.lead_scale if i == 0 else 1.0
+			hps.append(data.max_hp * mult)
+			dps.append(data.attack_damage * mult * data.attack_speed * mit)
+	if hps.is_empty():
+		return false
+	var their_armor: float = data.armor if data != null and monsters.is_empty() else 0.0
+	for m in monsters:
+		if is_instance_valid(m) and m.alive:
+			their_armor = m.armor
+			break
+	var mine: float = champ.attack_damage * champ.current_attack_speed() * 100.0 / (100.0 + maxf(0.0, their_armor * (1.0 - champ.armor_pen)))
+	for k in champ.ability_order:
+		if champ.ability_rank(k) > 0:
+			mine *= 1.15
+	# Weakest first: each one takes hp / mine seconds while all still alive hit back.
+	var order: Array = range(hps.size())
+	order.sort_custom(func(a, b): return hps[a] < hps[b])
+	var incoming := 0.0
+	for x in dps:
+		incoming += x
+	var taken := 0.0
+	for i in order:
+		taken += incoming * hps[i] / maxf(mine, 1.0)
+		incoming -= dps[i]
+	return champ.hp - taken >= champ.max_hp * clear_health_margin
+
+
+## The monster to hit next: the current camp's weakest monster while it is
+## up, otherwise the best camp (or the Salvage drones) to start on.
+func _jungle_target(hp_ratio: float):
+	if camp != null and is_instance_valid(camp) and camp.is_alive() and not _contested(camp.global_position):
+		return _weakest(camp.monsters)
+	camp = null
+	var drones = _drone_target(hp_ratio)
+	var best = null
+	var best_score := INF
+	for c in _camps():
+		if not is_instance_valid(c) or not c.is_alive() or not _can_take(c):
+			continue
+		if _contested(c.global_position) or not _can_clear(c.monsters):
+			continue
+		var score: float = Game.flat_dist(champ.global_position, c.global_position)
+		if not _own_side(c.global_position):
+			score += far_side_penalty
+		if c.is_major:
+			score -= 10.0
+		if score < best_score:
+			best_score = score
+			best = c
+	if drones != null and (best == null or Game.flat_dist(champ.global_position, drones.global_position) - 15.0 < best_score):
+		return drones
+	if best == null:
+		return null
+	camp = best
+	return _weakest(best.monsters)
+
+
+## Enemy champions it can see near `p` outnumber its allies there.
+func _contested(p: Vector3) -> bool:
+	var foes := 0
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(e.global_position, p) <= 10.0:
+			foes += 1
+	if foes == 0:
+		return false
+	return foes > _allies_near(p, 12.0)
+
+
+## Allied champions (itself included) within `r` of `p`.
+func _allies_near(p: Vector3, r: float) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team:
+			if u == champ or Game.flat_dist(u.global_position, p) <= r:
+				n += 1
+	return n
+
+
+func _weakest(list: Array):
+	var best = null
+	for m in list:
+		if is_instance_valid(m) and m.alive and (best == null or m.hp < best.hp):
+			best = m
+	return best
+
+
+## A Salvage drone to hit, if it is strong enough (or has help at the pit)
+## and the enemy team isn't there in greater numbers.
+func _drone_target(hp_ratio: float):
+	var ts = Game.team_systems
+	if ts == null or ts.drones_alive() == 0:
+		return null
+	var pit: Vector3 = Game.map_info.get("pits", {}).get("salvage", Vector3.ZERO)
+	var helpers := _allies_near(pit, 14.0) - (1 if Game.flat_dist(champ.global_position, pit) > 14.0 else 0)
+	var need := drone_level_with_help if helpers >= 2 else drone_level
+	if champ.level < need or hp_ratio < 0.7 or _contested(pit):
+		return null
+	return _weakest(ts.drones)
+
+
+## A camp it may take is up (it just isn't healthy enough for it).
+func _camp_up() -> bool:
+	for c in _camps():
+		if is_instance_valid(c) and c.is_alive() and _can_take(c) and not _contested(c.global_position):
+			return true
+	return false
+
+
+## The camp that comes back soonest (on its own side first), or null.
+func _next_camp():
+	var best = null
+	var best_t := INF
+	for c in _camps():
+		if not is_instance_valid(c) or not _can_take(c) or not _can_clear([], c.data):
+			continue
+		var t: float = c.time_to_spawn() + (far_side_penalty * 0.5 if not _own_side(c.global_position) else 0.0)
+		if t < best_t:
+			best_t = t
+			best = c
+	return best
+
+
+## Just off the camp, on the side of its own base, so it is there on spawn.
+func _waiting_spot(c) -> Vector3:
+	var home: Vector3 = champ.spawn_point
+	var back := Vector3(home.x - c.global_position.x, 0.0, home.z - c.global_position.z).normalized()
+	return Game.clamp_to_map(c.global_position + back * 3.0)
+
+
+## Hits `m`, opening with damage abilities while mana allows. A monster
+## still hidden in the fog can't be targeted yet, so it walks up first.
+func _fight_monster(m) -> void:
+	if not Game.can_see(champ.team, m):
+		champ.order_move(m.global_position)
+		return
+	if _ability_delay <= 0.0 and champ.mana >= champ.max_mana * clear_mana_floor and _cast_on_monster(m):
+		_ability_delay = _rng.randf_range(0.6, 1.2)
+		return
+	champ.order_attack(m)
+
+
+func _cast_on_monster(m) -> bool:
+	var dist: float = Game.flat_dist(champ.global_position, m.global_position)
+	for k in champ.ability_order:
+		if not champ.can_cast(k):
+			continue
+		var a: AbilityData = champ.abilities[k]
+		if a.is_ultimate():
+			continue
+		match a.kind:
+			"skillshot":
+				if dist <= a.cast_range:
+					return champ.cast(k, m.global_position)
+			"area", "field":
+				if a.cast_range <= 0.0:
+					if dist <= a.radius + m.radius - 0.2:
+						return champ.cast(k, champ.global_position)
+				elif dist <= a.cast_range + a.radius * 0.5:
+					return champ.cast(k, m.global_position)
+			"empower":
+				if champ.in_attack_range(m):
+					return champ.cast(k, m.global_position)
+			"shield":
+				if champ.hp < champ.max_hp * 0.6 and dist < 4.0:
+					return champ.cast(k, champ.global_position)
+	return false
+
+
+# ------------------------------------------------- relay cells and salvage
+
+## Carrying a relay cell: plants a Signal Cell where it is (a base-teleport
+## beacon in its jungle), and takes a Power Cell to the nearest allied tower
+## to overload it, or to the fountain to cash in if no tower stands.
+func _use_carried_cell() -> bool:
+	var cell = champ.carried_cell
+	var ts = Game.team_systems
+	if cell == null or not is_instance_valid(cell) or ts == null:
+		return false
+	gank_target = null
+	if cell.kind == "signal":
+		ts.interact(champ)
+		return true
+	var tower = _nearest_allied_tower()
+	var dest: Vector3 = tower.global_position if tower != null else champ.spawn_point
+	var reach: float = (Game.rules.cell_use_range + tower.radius + champ.radius - 0.5) if tower != null else 1.0
+	if (tower != null and Game.flat_dist(champ.global_position, dest) <= reach) or (tower == null and champ.at_fountain()):
+		ts.interact(champ)
+	else:
+		champ.order_move(dest)
+	return true
+
+
+func _nearest_allied_tower():
+	var best = null
+	var best_d := INF
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u is Tower and u.team == champ.team:
+			var d: float = Game.flat_dist(u.global_position, champ.global_position)
+			if d < best_d:
+				best_d = d
+				best = u
+	return best
+
+
+## Walks to a relay cell or the salvage lying near it and picks it up (G).
+func _try_pick_up() -> bool:
+	var ts = Game.team_systems
+	if ts == null:
+		return false
+	var spot = null
+	var reach := 0.0
+	var cell = ts.nearest_cell(champ.global_position, 18.0)
+	if cell != null and not _contested(cell.global_position):
+		spot = cell
+		reach = Game.rules.cell_pickup_range
+	elif ts.drop != null and is_instance_valid(ts.drop) and Game.flat_dist(champ.global_position, ts.drop.global_position) <= 22.0 and not _contested(ts.drop.global_position):
+		spot = ts.drop
+		reach = Game.rules.drop_pickup_range
+	if spot == null:
+		return false
+	if Game.flat_dist(champ.global_position, spot.global_position) <= reach + champ.radius - 0.3:
+		ts.interact(champ)
+	else:
+		champ.order_move(spot.global_position)
+	return true
+
+
+# -------------------------------------------------------------- ganks
+
+## Keeps on a gank in progress, or starts one on the best enemy champion in
+## reach: not under an enemy tower, and either hurt or already fighting one
+## of its allies, with its own side not outnumbered there.
+func _try_gank(hp_ratio: float) -> bool:
+	if _gank_valid():
+		if Game.match_time > _gank_until or _in_enemy_tower_range(gank_target.global_position, 1.0) or hp_ratio < 0.45:
+			_end_gank()
+			return false
+		enemy = gank_target
+		if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
+			_ability_delay = _rng.randf_range(0.6, 1.4)
+			return true
+		champ.order_attack(gank_target)
+		return true
+	gank_target = null
+	if Game.match_time < _next_gank_at or hp_ratio < 0.7 or champ.level < gank_level:
+		return false
+	var best = null
+	var best_score := INF
+	for e in _visible_enemies():
+		if not e.is_champion:
+			continue
+		var d: float = Game.flat_dist(champ.global_position, e.global_position)
+		if d > gank_range or _in_enemy_tower_range(e.global_position, 3.0):
+			continue
+		var ratio: float = e.hp / e.max_hp
+		var foes := 0
+		for o in _visible_enemies():
+			if o.is_champion and Game.flat_dist(o.global_position, e.global_position) <= 10.0:
+				foes += 1
+		var allies_there := _allies_near(e.global_position, 10.0) - (1 if d > 10.0 else 0)
+		# Worth it if an ally is already on them, or they are hurt and it
+		# has more health left than they do.
+		if allies_there == 0 and (ratio > 0.55 or e.hp > champ.hp * 0.8):
+			continue
+		if allies_there + 1 < foes:
+			continue
+		var score := d + 20.0 * ratio
+		if score < best_score:
+			best_score = score
+			best = e
+	if best == null:
+		return false
+	gank_target = best
+	camp = null
+	_gank_until = Game.match_time + gank_give_up
+	return _try_gank(hp_ratio)
+
+
+func _gank_valid() -> bool:
+	return gank_target != null and is_instance_valid(gank_target) and gank_target.alive \
+			and Game.can_see(champ.team, gank_target)
+
+
+func _end_gank() -> void:
+	gank_target = null
+	_next_gank_at = Game.match_time + gank_cooldown
+	champ.stop()
+
+
+## Wards toward the nearest river objective pit when it is close to one, to
+## watch the way into its jungle.
+func _try_ward() -> bool:
+	if champ.inventory.ward_charges <= 0:
+		return false
+	var pits: Dictionary = Game.map_info.get("pits", {})
+	var best = null
+	var best_d := 25.0
+	for k in ["salvage", "relay"]:
+		if not pits.has(k):
+			continue
+		var d := Game.flat_dist(champ.global_position, pits[k])
+		if d < best_d:
+			best_d = d
+			best = pits[k]
+	if best == null:
+		return false
+	var to: Vector3 = best - champ.global_position
+	to.y = 0.0
+	var spot: Vector3 = champ.global_position + to.normalized() * minf(best_d - 4.0, 8.0)
+	return champ.order_place_ward(Game.clamp_to_map(spot))

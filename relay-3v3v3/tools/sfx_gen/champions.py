@@ -1,0 +1,404 @@
+"""Generate each champion's own sounds into audio/sfx/champions/<id>_<slot>.wav.
+
+Run from anywhere:  python3 tools/sfx_gen/champions.py <repo root> [id ...]
+Slots: q, w, e, r (the ability casts), attack, death.
+
+Every champion has a profile: a pitch, a base timbre (sine, saw, square,
+triangle or FM), a noise colour, optional digital grit, and a motif: a
+short layer that sounds like who they are (Ballast's cargo chains, Rime's
+ice, Kite's drone rotors, Lumen's medical beeps...). Each ability is the
+recipe for its kind (skillshot, dash, shield...) voiced through that
+profile, with the motif on top, so every champion's kit sounds like a set
+and no two champions sound alike. Ability kinds are read from
+data/<id>.tres, so a kit change only needs a re-run.
+"""
+import os
+import re
+import sys
+import numpy as np
+from synth import *  # noqa: F401,F403
+
+SLOTS = ["q", "w", "e", "r", "attack", "death"]
+
+
+# ------------------------------------------------------------------ motifs
+# Each takes the profile and a strength (0.5 for attacks, 1 for casts, 1.5
+# for ultimates and deaths) and returns a short layer.
+
+def m_chains(P, s):  # Ballast: heavy cargo chains
+    out = []
+    for k, t in enumerate([0.0, 0.07, 0.16]):
+        out.append(at(fm(170 + 40 * k, 2.76, 5 * perc(int(SR * 0.22), decay=0.03), 0.22) * perc(int(SR * 0.22), decay=0.07), t))
+    return mix(*out) * 0.7
+
+
+def m_bloom(P, s):  # Bloom: organic bloop, leafy rustle
+    d = 0.35
+    n = int(SR * d)
+    f = 420 * (1 + 0.35 * np.sin(np.linspace(0, 3 * np.pi, n))) * np.linspace(1.4, 0.9, n)
+    bloop = osc(f, shape="sine") * env(n, 0.01, 0.2, 0.2, 0.12)
+    leaf = bandpass(noise(d), 3000, 8000) * env(n, 0.05, 0.1, 0.3, 0.2) * 0.25
+    return mix(bloop, leaf)
+
+
+def m_charge(P, s):  # Breach: breaching-charge countdown beeps then crack
+    beeps = mix(*[at(osc(1760, 0.04, "square", 0.5) * perc(int(SR * 0.04), decay=0.015), t) for t in (0.0, 0.07, 0.12)])
+    crack = lp2(noise(0.25), sweep(7000, 500, 0.25)) * perc(int(SR * 0.25), decay=0.05)
+    return mix(lp2(beeps, 4000) * 0.4, at(crack, 0.16))
+
+
+def m_door(P, s):  # Bulkhead: pneumatic hiss and door thud
+    hiss = bandpass(noise(0.3), 2500, 9000) * env(int(SR * 0.3), 0.005, 0.25, 0.0, 0.04) * 0.5
+    thud = drive(osc(sweep(110, 45, 0.3), shape="sine"), 2.5) * perc(int(SR * 0.3), decay=0.08)
+    return mix(hiss, at(thud, 0.12))
+
+
+def m_chorus(P, s):  # Chorus: data chirps from a comms AI
+    rng_l = np.random.default_rng(11)
+    out = []
+    for k in range(7):
+        f = rng_l.choice([1320, 1760, 1980, 2640, 2200])
+        out.append(at(osc(f, 0.025, "sine") * perc(int(SR * 0.025), decay=0.01), k * 0.03))
+    vox = sum(osc(f, 0.3, "saw") for f in (440, 443, 660, 664))
+    vox = bandpass(vox, 600, 2400) * env(int(SR * 0.3), 0.03, 0.15, 0.3, 0.1) * 0.15
+    return mix(*out, vox)
+
+
+def m_magnet(P, s):  # Coil: magnetic hum with tremolo and a snap
+    d = 0.35
+    n = int(SR * d)
+    hum = osc(60, d, "saw") * (0.5 + 0.5 * np.sin(phase(np.full(n, 22.0)))) * env(n, 0.02, 0.2, 0.4, 0.1)
+    snap = crush(highpass(noise(0.04), 2000), 5, 2) * perc(int(SR * 0.04), decay=0.008)
+    return mix(lp2(hum, 900) * 0.7, at(snap, 0.2) * 0.6)
+
+
+def m_solar(P, s):  # Corona: solar roar and a high shimmer
+    d = 0.5
+    n = int(SR * d)
+    roar = lp2(noise(d), 900) * env(n, 0.12, 0.2, 0.4, 0.2)
+    shim = sum(osc(f, d, "sine") for f in (2637, 3136, 3951)) * env(n, 0.1, 0.2, 0.3, 0.2) * 0.07
+    return mix(roar * 0.8, shim)
+
+
+def m_rail(P, s):  # Dart: rail-gun chirp and courier engine whine
+    chirp = osc(sweep(4000, 1200, 0.06), shape="square", pw=0.3) * perc(int(SR * 0.06), decay=0.02)
+    whine = osc(sweep(900, 1400, 0.3), shape="saw") * env(int(SR * 0.3), 0.02, 0.2, 0.2, 0.08)
+    return mix(lp2(chirp, 6000) * 0.5, lp2(whine, 2500) * 0.18)
+
+
+def m_reactor(P, s):  # Flashpoint: reactor sizzle and crackle
+    d = 0.4
+    n = int(SR * d)
+    rng_l = np.random.default_rng(5)
+    clicks = np.zeros(n)
+    idx = rng_l.choice(n, 40, replace=False)
+    clicks[idx] = rng_l.uniform(-1, 1, 40)
+    clicks = highpass(clicks, 1500) * env(n, 0.005, 0.2, 0.3, 0.15) * 3
+    hum = lp2(osc(100, d, "saw") + osc(150, d, "saw"), 700) * env(n, 0.02, 0.2, 0.3, 0.15) * 0.3
+    return mix(clicks, hum)
+
+
+def m_glass(P, s):  # Glass: phase-knife glass shards
+    parts = [at(fm(f, 3.17, 2.5, 0.2) * perc(int(SR * 0.2), decay=0.05), t)
+             for f, t in [(2900, 0.0), (3700, 0.03), (2300, 0.07)]]
+    return mix(*parts) * 0.5
+
+
+def m_mech(P, s):  # Regolith: mining-mech servo and rock crunch
+    d = 0.35
+    servo = osc(sweep(180, 360, d), shape="square", pw=0.4) * env(int(SR * d), 0.03, 0.2, 0.3, 0.1)
+    crunch = crush(lp2(noise(0.18), 2000), 4, 6) * perc(int(SR * 0.18), decay=0.05)
+    return mix(lp2(servo, 1200) * 0.3, at(crunch, 0.15) * 0.8)
+
+
+def m_pirate(P, s):  # Ion: radio static and a tuning sweep
+    d = 0.35
+    n = int(SR * d)
+    gate = (np.sin(phase(np.full(n, 31.0))) > 0.3).astype(float)
+    static = bandpass(noise(d), 1500, 5000) * gate * env(n, 0.01, 0.2, 0.3, 0.1) * 0.5
+    tune = osc(sweep(600, 2400, d), shape="sine") * env(n, 0.01, 0.2, 0.3, 0.1) * 0.25
+    return mix(static, tune)
+
+
+def m_alarm(P, s):  # Cordon: security two-tone
+    a = osc(988, 0.09, "square", 0.5) * env(int(SR * 0.09), 0.003, 0.03, 0.6, 0.02)
+    b = osc(740, 0.09, "square", 0.5) * env(int(SR * 0.09), 0.003, 0.03, 0.6, 0.02)
+    return lp2(mix(a, at(b, 0.1)), 3000) * 0.35
+
+
+def m_horn(P, s):  # Keel: escort ship horn
+    d = 0.45
+    n = int(SR * d)
+    horn = lp2(osc(98, d, "saw") + osc(147, d, "saw") + osc(98.6, d, "saw"), 900) * env(n, 0.04, 0.2, 0.6, 0.15)
+    return horn * 0.45
+
+
+def m_rotor(P, s):  # Kite: drone rotor buzz
+    d = 0.4
+    n = int(SR * d)
+    buzz = osc(sweep(140, 210, d), shape="square", pw=0.2) * (0.6 + 0.4 * np.sin(phase(np.full(n, 45.0))))
+    return lp2(buzz, 1800) * env(n, 0.03, 0.2, 0.4, 0.12) * 0.35
+
+
+def m_medical(P, s):  # Lumen: medical monitor beeps
+    return mix(*[at(osc(1046, 0.07, "sine") * env(int(SR * 0.07), 0.003, 0.02, 0.7, 0.02), t) for t in (0.0, 0.12)]) * 0.45
+
+
+def m_core(P, s):  # Monolith: walking station core, deep sub hum
+    d = 0.6
+    n = int(SR * d)
+    sub = (osc(41, d, "sine") + 0.4 * osc(82, d, "sine") + 0.15 * osc(123, d, "tri")) * env(n, 0.06, 0.3, 0.5, 0.2)
+    return drive(sub, 1.8) * 0.8
+
+
+def m_void(P, s):  # Null: reversed void swell
+    d = 0.35
+    n = int(SR * d)
+    sw = lp2(noise(d), sweep(300, 5000, d)) * np.linspace(0, 1, n) ** 3
+    tone = osc(sweep(80, 160, d), shape="sine") * np.linspace(0, 1, n) ** 2 * 0.5
+    return mix(sw, tone)
+
+
+def m_ice(P, s):  # Rime: ice crackle and crystal pings
+    rng_l = np.random.default_rng(3)
+    pings = [at(fm(f, 4.0, 1.2, 0.18) * perc(int(SR * 0.18), decay=0.05), t)
+             for f, t in zip(rng_l.uniform(2500, 4200, 4), [0, 0.04, 0.09, 0.15])]
+    crack = crush(highpass(noise(0.12), 4000), 6, 2) * perc(int(SR * 0.12), decay=0.025)
+    return mix(*pings, crack * 0.6) * 0.5
+
+
+def m_rivet(P, s):  # Rivet: pneumatic rivet gun clatter
+    hits = [at(fm(420, 1.41, 3, 0.04) * perc(int(SR * 0.04), decay=0.01) + lp2(noise(0.04), 3000) * perc(int(SR * 0.04), decay=0.006), k * 0.045) for k in range(5)]
+    return mix(*hits) * 0.5
+
+
+def m_tug(P, s):  # Salvor: tug engine chug
+    d = 0.45
+    n = int(SR * d)
+    pulse = (np.sin(phase(np.full(n, 14.0))) > 0.0).astype(float)
+    eng = lp2(osc(55, d, "saw") * pulse, 500) * env(n, 0.03, 0.2, 0.5, 0.1)
+    return drive(eng, 2) * 0.55
+
+
+def m_torch(P, s):  # Shear: cutting-torch hiss and metal scrape
+    d = 0.35
+    n = int(SR * d)
+    hiss = bandpass(noise(d), 4000, 10000) * env(n, 0.02, 0.1, 0.6, 0.08) * 0.5
+    scrape = fm(sweep(1300, 900, d), 1.33, 3.0, None) * env(n, 0.02, 0.2, 0.2, 0.1) * 0.15
+    return mix(hiss, scrape)
+
+
+def m_sentry(P, s):  # Vesper: sentry servo and click-clack
+    whir = lp2(osc(sweep(300, 500, 0.15), shape="square", pw=0.3), 1500) * env(int(SR * 0.15), 0.01, 0.1, 0.3, 0.03) * 0.3
+    clack = mix(*[at(bandpass(noise(0.02), 1500, 5000) * perc(int(SR * 0.02), decay=0.004), t) for t in (0.17, 0.22)])
+    return mix(whir, clack)
+
+
+# ------------------------------------------------------------------ profiles
+# pitch: multiplies every tone; wave: base timbre; fmr: FM ratio when wave is
+# "fm"; grit: bit depth for digital crunch (0 = clean); band: noise colour;
+# tail: echo amount; motif: signature layer; mg: motif level.
+
+PROFILES = {
+    "ballast":  dict(pitch=0.6, wave="saw", band=(300, 2500), grit=0, tail=0.25, motif=m_chains, mg=0.8),
+    "bloom":    dict(pitch=1.1, wave="sine", band=(2000, 7000), grit=0, tail=0.35, motif=m_bloom, mg=0.8),
+    "breach":   dict(pitch=0.75, wave="square", band=(800, 5000), grit=6, tail=0.2, motif=m_charge, mg=0.9),
+    "bulkhead": dict(pitch=0.65, wave="tri", band=(500, 4000), grit=0, tail=0.3, motif=m_door, mg=0.8),
+    "chorus":   dict(pitch=1.2, wave="fm", fmr=1.5, band=(2500, 8000), grit=7, tail=0.35, motif=m_chorus, mg=0.8),
+    "coil":     dict(pitch=0.85, wave="fm", fmr=0.5, band=(600, 3500), grit=0, tail=0.2, motif=m_magnet, mg=0.8),
+    "corona":   dict(pitch=0.95, wave="saw", band=(400, 3000), grit=0, tail=0.4, motif=m_solar, mg=0.9),
+    "dart":     dict(pitch=1.3, wave="square", band=(2500, 8000), grit=0, tail=0.15, motif=m_rail, mg=0.8),
+    "ember":    dict(pitch=1.0, wave="saw", band=(1500, 6000), grit=5, tail=0.25, motif=m_reactor, mg=0.9),
+    "glass":    dict(pitch=1.5, wave="fm", fmr=3.17, band=(3000, 10000), grit=0, tail=0.3, motif=m_glass, mg=0.9),
+    "gravel":   dict(pitch=0.55, wave="square", band=(300, 2000), grit=5, tail=0.2, motif=m_mech, mg=0.9),
+    "ion":      dict(pitch=1.15, wave="fm", fmr=2.41, band=(1500, 5000), grit=5, tail=0.25, motif=m_pirate, mg=0.8),
+    "ironvow":  dict(pitch=0.8, wave="tri", band=(1000, 5000), grit=0, tail=0.25, motif=m_alarm, mg=0.8),
+    "keel":     dict(pitch=0.7, wave="saw", band=(400, 3000), grit=0, tail=0.35, motif=m_horn, mg=0.8),
+    "kite":     dict(pitch=1.25, wave="square", band=(1200, 5000), grit=6, tail=0.2, motif=m_rotor, mg=0.9),
+    "lumen":    dict(pitch=1.35, wave="sine", band=(3000, 9000), grit=0, tail=0.35, motif=m_medical, mg=0.8),
+    "monolith": dict(pitch=0.45, wave="fm", fmr=1.0, band=(200, 1500), grit=0, tail=0.4, motif=m_core, mg=0.9),
+    "null":     dict(pitch=0.9, wave="fm", fmr=0.71, band=(200, 2500), grit=4, tail=0.45, motif=m_void, mg=0.9),
+    "rime":     dict(pitch=1.4, wave="tri", band=(4000, 10000), grit=0, tail=0.35, motif=m_ice, mg=0.9),
+    "rivet":    dict(pitch=0.9, wave="square", band=(800, 4000), grit=0, tail=0.15, motif=m_rivet, mg=0.9),
+    "salvor":   dict(pitch=0.65, wave="saw", band=(300, 2500), grit=6, tail=0.2, motif=m_tug, mg=0.8),
+    "shear":    dict(pitch=1.05, wave="fm", fmr=1.33, band=(4000, 10000), grit=0, tail=0.2, motif=m_torch, mg=0.8),
+    "vesper":   dict(pitch=1.1, wave="tri", band=(1500, 6000), grit=0, tail=0.2, motif=m_sentry, mg=0.9),
+}
+
+
+# ------------------------------------------------------------------ voicing
+
+def V(P, f, dur=None):
+    """A tone at frequency `f` (scalar or sweep) in the champion's timbre."""
+    if np.isscalar(f):
+        f = np.full(int(SR * dur), float(f))
+    f = f * P["pitch"]
+    w = P["wave"]
+    if w == "fm":
+        x = fm(f, P.get("fmr", 2.0), 1.8)
+    elif w == "saw":
+        x = lp2(osc(f, shape="saw") + osc(f * 1.006, shape="saw"), 3500) * 0.6
+    elif w == "square":
+        x = lp2(osc(f, shape="square", pw=0.35), 4000) * 0.7
+    else:
+        x = osc(f, shape=w)
+    if P["grit"]:
+        x = crush(x, P["grit"], 2)
+    return x
+
+
+def N(P, dur):
+    lo, hi = P["band"]
+    return bandpass(noise(dur), lo, hi)
+
+
+def k_skillshot(P, d):
+    n = int(SR * d)
+    return mix(V(P, sweep(1600, 400, d)) * perc(n, decay=d * 0.35), N(P, d) * perc(n, decay=d * 0.15) * 0.5)
+
+
+def k_dash(P, d):
+    n = int(SR * d)
+    whoosh = lp2(noise(d), sweep(600, 5000, d) * np.sin(np.linspace(0, np.pi, n)) + 300) * np.sin(np.linspace(0, np.pi, n)) ** 1.5
+    return mix(whoosh * 1.2, V(P, sweep(90, 240, d)) * env(n, 0.02, d * 0.5, 0.3, d * 0.3) * 0.45)
+
+
+def k_area(P, d):
+    n = int(SR * d)
+    return mix(V(P, sweep(220, 660, d)) * env(n, d * 0.55, d * 0.3, 0.0, 0.05), V(P, 110, d) * env(n, 0.05, d * 0.7, 0.2, 0.1) * 0.3)
+
+
+def k_empower(P, d):
+    n = int(SR * d)
+    return mix(V(P, sweep(300, 1500, d)) * env(n, 0.01, d * 0.7, 0.2, 0.1) * 0.6,
+               at(V(P, 1500, 0.2) * perc(int(SR * 0.2), decay=0.06), d * 0.75))
+
+
+def k_shield(P, d):
+    n = int(SR * d)
+    chord = sum(V(P, f, d) * (0.7 ** i) for i, f in enumerate([330, 495, 660]))
+    return chord * (1 + 0.25 * np.sin(phase(np.full(n, 11.0)))) * env(n, 0.02, d * 0.35, 0.35, d * 0.45) * 0.6
+
+
+def k_heal(P, d):
+    parts = [at(V(P, f, 0.45) * env(int(SR * 0.45), 0.02, 0.2, 0.3, 0.2) * 0.5, i * 0.07)
+             for i, f in enumerate([523, 659, 784, 1047])]
+    return mix(*parts, N(P, d) * env(int(SR * d), 0.2, 0.3, 0.2, 0.3) * 0.12)
+
+
+def k_engage(P, d):
+    n = int(SR * d)
+    return mix(lp2(noise(d), sweep(400, 3000, d)) * env(n, 0.05, 0.2, 0.6, 0.15),
+               drive(V(P, sweep(60, 160, d)), 2.5) * env(n, 0.02, 0.2, 0.6, 0.15) * 0.6)
+
+
+def k_hook(P, d):
+    ticks = mix(*[at(N(P, 0.02) * perc(int(SR * 0.02), decay=0.004) * (1 - k / 12), 0.03 + k * 0.035) for k in range(9)])
+    return mix(V(P, sweep(900, 300, 0.25)) * perc(int(SR * 0.25), decay=0.1) * 0.5, ticks * 0.9)
+
+
+def k_field(P, d):
+    n = int(SR * d)
+    wob = 1 + 0.6 * np.sin(phase(np.full(n, 6.0)))
+    drone = lp2(V(P, 82, d) + V(P, 82.6, d), 400 + 500 * wob) * env(n, 0.1, 0.3, 0.5, 0.3)
+    return mix(drone * 0.6, V(P, sweep(160, 320, d)) * env(n, 0.2, 0.3, 0.3, 0.3) * 0.35)
+
+
+def k_haste(P, d):
+    n = int(SR * d)
+    arp = mix(*[at(V(P, f, 0.08) * perc(int(SR * 0.08), decay=0.03), i * 0.05) for i, f in enumerate([660, 880, 1100, 1320, 1760])])
+    return mix(V(P, sweep(400, 1600, d)) * env(n, 0.01, 0.3, 0.3, 0.1) * 0.5, arp * 0.45)
+
+
+def k_repulse(P, d):
+    n = int(SR * d)
+    thump = drive(osc(sweep(140 * P["pitch"], 38, d), shape="sine"), 2) * perc(n, decay=0.18)
+    return mix(thump, lp2(noise(d), sweep(5000, 300, d)) * perc(n, decay=0.12) * 0.8, V(P, 220, d) * perc(n, decay=0.2) * 0.3)
+
+
+def k_blink(P, d):
+    out = V(P, sweep(2400, 200, 0.12)) * perc(int(SR * 0.12), decay=0.05)
+    inn = V(P, sweep(200, 2400, 0.14)) * env(int(SR * 0.14), 0.1, 0.02, 0.0, 0.02)
+    return mix(crush(mix(out, at(inn, 0.12)), 5, 3) * 0.7, at(N(P, 0.08) * perc(int(SR * 0.08), decay=0.02) * 0.4, 0.24))
+
+
+KINDS = {
+    "skillshot": (k_skillshot, 0.34), "dash": (k_dash, 0.38), "area": (k_area, 0.55),
+    "empower": (k_empower, 0.42), "shield": (k_shield, 0.7), "ally_shield": (k_shield, 0.7),
+    "ally_heal": (k_heal, 0.8), "engage_dash": (k_engage, 0.5), "hook": (k_hook, 0.45),
+    "field": (k_field, 0.9), "haste": (k_haste, 0.45), "repulse": (k_repulse, 0.6), "blink": (k_blink, 0.35),
+}
+
+
+def ability(P, kind, ult=False):
+    fn, d = KINDS.get(kind, KINDS["skillshot"])
+    if ult:
+        d *= 1.4
+    core = fn(P, d)
+    motif = P["motif"](P, 1.5 if ult else 1.0) * P["mg"]
+    parts = [core, at(motif, 0.02)]
+    if ult:
+        n = int(SR * 1.1)
+        swell = osc(sweep(45 * P["pitch"] + 20, 90 * P["pitch"] + 40, 1.1), shape="sine") * env(n, 0.3, 0.4, 0.4, 0.3)
+        pad = lp2(V(P, sweep(110, 220, 1.1)), sweep(300, 3000, 1.1)) * env(n, 0.4, 0.3, 0.4, 0.3) * 0.3
+        parts += [swell * 0.8, pad, at(motif * 0.6, 0.35)]
+    return space(mix(*parts), P["tail"] + (0.1 if ult else 0.0), 1.3 if ult else 1.0)
+
+
+def attack(P, ranged):
+    if ranged:
+        d = 0.2
+        core = V(P, sweep(1600, 500, d)) * perc(int(SR * d), decay=0.05)
+    else:
+        d = 0.18
+        n = int(SR * d)
+        core = mix(bandpass(noise(d), 800, sweep(2000, 6000, d)) * np.sin(np.linspace(0, np.pi, n)) ** 2,
+                   V(P, sweep(260, 140, d)) * perc(n, decay=0.06) * 0.4)
+    m = P["motif"](P, 0.5)
+    m = m[: int(SR * 0.16)] * perc(min(len(m), int(SR * 0.16)), decay=0.05)
+    return space(mix(core, m * P["mg"] * 0.5), P["tail"] * 0.5)
+
+
+def death(P):
+    d = 1.3
+    n = int(SR * d)
+    fall = V(P, sweep(440, 55, d)) * env(n, 0.01, 0.6, 0.3, 0.5) * 0.6
+    burst = lp2(noise(0.5), sweep(6000, 300, 0.5)) * perc(int(SR * 0.5), decay=0.12)
+    m = P["motif"](P, 1.5) * P["mg"]
+    return space(mix(fall, burst, at(m, 0.05), at(m * 0.4, 0.3)), P["tail"] + 0.15, 1.3)
+
+
+# ------------------------------------------------------------------ data
+
+def read_kit(root, cid):
+    """{Q: kind, W: kind, ...} and whether the attack is ranged, from data/<id>.tres."""
+    s = open(os.path.join(root, "data", cid + ".tres")).read()
+    kit = {}
+    for block in re.split(r"\n\[", s):
+        k = re.search(r'^key = "(\w)"', block, re.M)
+        if k and block.startswith("sub_resource"):
+            kd = re.search(r'^kind = "(\w+)"', block, re.M)
+            kit[k.group(1)] = kd.group(1) if kd else "skillshot"
+    ps = re.search(r"^projectile_speed = ([\d.]+)", s, re.M)
+    ranged = ps is None or float(ps.group(1)) > 0.0
+    return kit, ranged
+
+
+def main():
+    root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
+    only = set(sys.argv[2:])
+    out = os.path.join(root, "audio", "sfx", "champions")
+    os.makedirs(out, exist_ok=True)
+    for cid, P in PROFILES.items():
+        if only and cid not in only:
+            continue
+        kit, ranged = read_kit(root, cid)
+        for key in "QWER":
+            write(os.path.join(out, f"{cid}_{key.lower()}.wav"), ability(P, kit.get(key, "skillshot"), key == "R"))
+        write(os.path.join(out, f"{cid}_attack.wav"), attack(P, ranged))
+        write(os.path.join(out, f"{cid}_death.wav"), death(P))
+        print("wrote", cid, kit, "ranged" if ranged else "melee")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,331 @@
+class_name ChampionPanel
+extends Control
+## The player's panel at the bottom of the screen: level badge with an XP
+## ring (a gold badge shows unspent skill points), the passive, the Q/W/E/R
+## ability boxes with cooldowns and rank pips, health (with any shield) and
+## mana bars, gold, CS, K/D and a compact stats grid. Hover an ability or the
+## passive for its numbers. An ability that can take a skill point shows a
+## gold +; clicking it (or Ctrl + its key) learns the next rank through
+## Champion.order_level_ability. Otherwise it only reads game state.
+
+const PANEL_SIZE := Vector2(700, 122)
+const ABILITY_SIZE := 60.0
+const ABILITY_GAP := 8.0
+const ABILITY_X := 144.0
+const PASSIVE_RECT := Rect2(98, 6, 40, 60)
+## Left edge of the health and mana bars.
+const BARS_X := 98.0
+const BARS_RIGHT := 548.0
+
+const COL_BG := DarkRelay.UI_BG
+const COL_BORDER := Color(DarkRelay.UI_LINE, 0.7)
+const COL_HP := Color(0.33, 0.8, 0.36)
+const COL_HP_BACK := Color(0.25, 0.08, 0.08)
+const COL_SHIELD := Color(0.92, 0.92, 0.92)
+const COL_MANA := Color(0.3, 0.52, 1.0)
+const COL_XP := Color(0.75, 0.45, 1.0)
+const COL_GOLD := Color(1.0, 0.85, 0.35)
+const COL_READY := Color(0.55, 0.8, 1.0)
+const COL_NO_MANA := Color(0.25, 0.35, 0.8)
+const COL_EMPOWER := Color(1.0, 0.8, 0.3)
+const COL_LEARN := Color(1.0, 0.78, 0.2)
+const COL_PASSIVE := Color(0.75, 0.55, 1.0)  ## Lighter than DarkRelay.NEBULA so it reads on the panel.
+const COL_TEXT := Color(1, 1, 1)
+const COL_DIM := Color(0.72, 0.74, 0.8)
+
+var champ = null
+
+
+func _ready() -> void:
+	custom_minimum_size = PANEL_SIZE
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	# A non-empty tooltip turns tooltips on; _get_tooltip picks the text.
+	tooltip_text = " "
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _ability_rect(i: int) -> Rect2:
+	return Rect2(ABILITY_X + i * (ABILITY_SIZE + ABILITY_GAP), 6, ABILITY_SIZE, ABILITY_SIZE)
+
+
+func _get_tooltip(at_position: Vector2) -> String:
+	if not _has_champ():
+		return ""
+	for i in champ.ability_order.size():
+		if _ability_rect(i).has_point(at_position):
+			return _ability_tooltip(champ.abilities[champ.ability_order[i]])
+	if PASSIVE_RECT.has_point(at_position):
+		return _passive_tooltip()
+	if Vector2(52, 52).distance_to(at_position) <= 40.0:
+		return _level_tooltip()
+	return ""
+
+
+## Left-click an ability with a gold + to learn its next rank.
+func _gui_input(event: InputEvent) -> void:
+	if not _has_champ() or not (event is InputEventMouseButton) or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	for i in champ.ability_order.size():
+		if _ability_rect(i).has_point(event.position):
+			if champ.order_level_ability(champ.ability_order[i]):
+				accept_event()
+			return
+
+
+func _passive_tooltip() -> String:
+	var p: PassiveData = champ.data.passive
+	if p == null:
+		return "No passive"
+	var lines := PackedStringArray()
+	lines.append("[Passive] %s" % p.display_name)
+	if p.description != "":
+		lines.append(p.description)
+	if p.effect != "stats" and p.effect != "cooldown_refund" and p.amount_for(champ) > 0.0:
+		lines.append("Now: %d" % int(p.amount_for(champ)))
+	if p.cooldown > 0.0:
+		lines.append("Cooldown %.0fs" % p.cooldown)
+	return "\n".join(lines)
+
+
+func _level_tooltip() -> String:
+	var lines := PackedStringArray()
+	if champ.level < Champion.max_level():
+		lines.append("Level %d   XP %d / %d" % [champ.level, int(champ.xp), int(champ.xp_to_next())])
+	else:
+		lines.append("Level %d (max)" % champ.level)
+	if champ.skill_points > 0:
+		lines.append("%d skill point%s: Ctrl + Q/W/E/R or click a gold +" % [champ.skill_points, "" if champ.skill_points == 1 else "s"])
+	var tier: TalentTier = champ.open_talent_tier()
+	if tier != null:
+		lines.append("Talent open (level %d): Ctrl+1 / Ctrl+2" % tier.level)
+	for t in champ.talent_tiers():
+		if champ.talent_picks.has(t.level):
+			lines.append("Lv %d talent: %s" % [t.level, t.options[champ.talent_picks[t.level]].display_name])
+	return "\n".join(lines)
+
+
+func _ability_tooltip(a: AbilityData) -> String:
+	var base: AbilityData = champ.base_abilities.get(a.key, a)
+	return AbilityText.describe(base, champ, champ.ability_rank(a.key))
+
+func _has_champ() -> bool:
+	return champ != null and is_instance_valid(champ)
+
+
+func _draw() -> void:
+	draw_style_box(DarkRelay.panel_style(COL_BORDER, 2, 14), Rect2(Vector2.ZERO, size))
+	if not _has_champ():
+		return
+	var font := get_theme_default_font()
+	_draw_level(font)
+	_draw_passive(font)
+	for i in champ.ability_order.size():
+		_draw_ability(font, i)
+	_draw_bars(font)
+	_draw_economy(font)
+	_draw_stats(font)
+	if not champ.alive:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.1, 0.1, 0.55))
+
+
+func _draw_level(font: Font) -> void:
+	var c := Vector2(52, 52)
+	draw_circle(c, 36.0, DarkRelay.VOID)
+	draw_arc(c, 36.0, 0.0, TAU, 48, DarkRelay.HULL_EDGE, 5.0, true)
+	var frac := 1.0
+	if champ.level < Champion.max_level():
+		frac = clampf(champ.xp / maxf(champ.xp_to_next(), 1.0), 0.0, 1.0)
+	if frac > 0.0:
+		draw_arc(c, 36.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, COL_XP, 5.0, true)
+	_text(font, Vector2(c.x - 40, c.y - 12), "LEVEL", 11, COL_DIM, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(font, Vector2(c.x - 40, c.y + 16), str(champ.level), 30, COL_TEXT, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(font, Vector2(4, 116), champ.unit_name, 13, COL_DIM, 96, HORIZONTAL_ALIGNMENT_CENTER)
+	# Unspent skill points: a gold badge on the ring.
+	if champ.skill_points > 0:
+		var b := c + Vector2(28, -28)
+		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)
+		draw_circle(b, 12.0, Color(COL_LEARN, pulse))
+		_text(font, b + Vector2(-12, 6), "+%d" % champ.skill_points, 14, Color(0.1, 0.07, 0), 24, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_passive(font: Font) -> void:
+	var r := PASSIVE_RECT
+	var p: PassiveData = champ.data.passive
+	draw_rect(r, DarkRelay.HULL.lerp(DarkRelay.NEBULA, 0.25))
+	if p == null:
+		draw_rect(r, Color(0.3, 0.3, 0.35), false, 1.0)
+		return
+	var name_h := font.get_multiline_string_size(p.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4, 10).y
+	_text(font, Vector2(r.position.x + 2, r.position.y + (r.size.y - name_h) / 2.0 + 14), p.display_name, 10, COL_TEXT, r.size.x - 4, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var left: float = champ.passive_cooldown_left
+	var border := COL_PASSIVE
+	if left > 0.0 and p.cooldown > 0.0:
+		var shade_h: float = r.size.y * clampf(left / p.cooldown, 0.0, 1.0)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.65))
+		_text(font, Vector2(r.position.x, r.position.y + 40), str(int(ceilf(left))), 18, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		border = Color(0.35, 0.37, 0.42)
+	elif p.trigger == "attack_count":
+		# Pips fill toward the empowered attack.
+		var n := maxi(p.count, 1)
+		for i in n:
+			var px := r.position.x + 4 + i * (r.size.x - 8) / n
+			draw_rect(Rect2(px, r.end.y - 7, (r.size.x - 8) / n - 2, 4), COL_PASSIVE if i < champ.attack_counter else Color(0.25, 0.22, 0.32))
+	draw_rect(r, border, false, 2.0)
+	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(14, 14)), Color(0, 0, 0, 0.75))
+	_text(font, r.position + Vector2(2, 14), "P", 12, COL_PASSIVE, 14, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _draw_ability(font: Font, i: int) -> void:
+	var r := _ability_rect(i)
+	var key: String = champ.ability_order[i]
+	var a: AbilityData = champ.abilities[key]
+	var left: float = champ.cooldowns[key]
+	var full: float = maxf(a.cooldown * 100.0 / (100.0 + champ.ability_haste), 0.01)
+	var no_mana: bool = champ.mana < a.mana_cost
+	var empowered: bool = a.kind == "empower" and champ.empower_time > 0.0
+	var rank: int = champ.ability_rank(key)
+	var learnable: bool = champ.can_level_ability(key)
+
+	draw_rect(r, DarkRelay.HULL if not a.is_ultimate() else DarkRelay.HULL.lerp(COL_PASSIVE, 0.15))
+	# Name centred in the box (one or two lines), under the key badge.
+	var name_h := font.get_multiline_string_size(a.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6, 11).y
+	_text(font, Vector2(r.position.x + 3, r.position.y + (r.size.y - name_h) / 2.0 + 16), a.display_name, 11, COL_TEXT, r.size.x - 6, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_draw_rank_pips(r, key, rank, learnable)
+
+	var border := COL_READY
+	if rank <= 0:
+		# Not learned yet: dimmed, with the level it unlocks at.
+		draw_rect(r, Color(0, 0, 0, 0.6))
+		var need: int = champ.next_rank_level(key)
+		if not learnable and need > 0:
+			_text(font, Vector2(r.position.x, r.position.y + 54), "Lv %d" % need, 12, COL_DIM, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		border = Color(0.3, 0.3, 0.35)
+	elif left > 0.0:
+		# Shade drains from the top as the cooldown runs out.
+		var shade_h: float = r.size.y * clampf(left / full, 0.0, 1.0)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.72))
+		draw_rect(Rect2(r.position + Vector2(0, shade_h), Vector2(r.size.x, r.size.y - shade_h)), Color(0, 0, 0, 0.25))
+		var t := ("%.1f" % maxf(left, 0.1)) if left < 1.0 else str(int(ceilf(left)))
+		_text(font, Vector2(r.position.x, r.position.y + 48), t, 24, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		border = Color(0.35, 0.37, 0.42)
+	elif no_mana:
+		draw_rect(r, Color(COL_NO_MANA, 0.45))
+		border = COL_NO_MANA
+	if empowered:
+		border = COL_EMPOWER
+	if learnable:
+		var pulse := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 160.0)
+		border = Color(COL_LEARN, pulse)
+	draw_rect(r, border, false, 3.0 if (empowered or learnable) else 2.0)
+	if learnable:
+		var plus := Rect2(r.end.x - 18, r.position.y + 2, 16, 16)
+		draw_rect(plus, COL_LEARN)
+		_text(font, plus.position + Vector2(0, 14), "+", 16, Color(0.1, 0.07, 0), 16, HORIZONTAL_ALIGNMENT_CENTER)
+
+	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(16, 16)), Color(0, 0, 0, 0.75))
+	_text(font, r.position + Vector2(2, 15), key, 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	if a.mana_cost > 0.0 and rank > 0:
+		_text(font, r.position + Vector2(r.size.x - 44, r.size.y - 4), str(int(a.mana_cost)), 11,
+			Color(0.6, 0.75, 1.0) if not no_mana else Color(1.0, 0.5, 0.45), 40, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## One pip per rank under the box: gold when learned, outlined when the
+## next rank can be learned now.
+func _draw_rank_pips(r: Rect2, key: String, rank: int, learnable: bool) -> void:
+	var n: int = champ.max_rank(key)
+	if n <= 0:
+		return
+	var w := (r.size.x - 4) / n
+	for i in n:
+		var pip := Rect2(r.position.x + 2 + i * w, r.end.y + 3, w - 3, 5)
+		if i < rank:
+			draw_rect(pip, COL_LEARN)
+		else:
+			draw_rect(pip, DarkRelay.HULL_EDGE)
+			if i == rank and learnable:
+				draw_rect(pip, COL_LEARN, false, 1.0)
+
+
+func _draw_bars(font: Font) -> void:
+	var x0 := BARS_X
+	var w := BARS_RIGHT - x0
+	# Health, with any shield drawn as a white segment after it.
+	var hp_r := Rect2(x0, 82, w, 18)
+	draw_rect(hp_r, COL_HP_BACK)
+	var shield: float = champ.shield if champ.shield_time > 0.0 else 0.0
+	var total: float = maxf(champ.max_hp, champ.hp + shield)
+	var hp_w: float = w * clampf(champ.hp / total, 0.0, 1.0)
+	draw_rect(Rect2(hp_r.position, Vector2(hp_w, hp_r.size.y)), COL_HP)
+	if shield > 0.0:
+		var sh_w: float = w * clampf(shield / total, 0.0, 1.0)
+		draw_rect(Rect2(hp_r.position + Vector2(hp_w, 0), Vector2(sh_w, hp_r.size.y)), COL_SHIELD)
+	_ticks(hp_r, total)
+	draw_rect(hp_r, Color(0, 0, 0, 0.8), false, 1.0)
+	var hp_text := "%d / %d" % [int(ceilf(champ.hp)), int(champ.max_hp)]
+	if shield > 0.0:
+		hp_text += "  (+%d)" % int(shield)
+	_text(font, Vector2(x0, 97), hp_text, 13, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
+
+	# Mana.
+	var mp_r := Rect2(x0, 104, w, 13)
+	draw_rect(mp_r, Color(0.06, 0.08, 0.2))
+	if champ.max_mana > 0.0:
+		draw_rect(Rect2(mp_r.position, Vector2(w * clampf(champ.mana / champ.max_mana, 0.0, 1.0), mp_r.size.y)), COL_MANA)
+	draw_rect(mp_r, Color(0, 0, 0, 0.8), false, 1.0)
+	_text(font, Vector2(x0, 115), "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Faint marks every 100 health so the bar reads at a glance.
+func _ticks(r: Rect2, total: float) -> void:
+	if total <= 0.0:
+		return
+	var step := 100.0
+	var x := step
+	while x < total:
+		var px: float = r.position.x + r.size.x * (x / total)
+		var big := int(x) % 1000 == 0
+		draw_line(Vector2(px, r.position.y), Vector2(px, r.position.y + (r.size.y if big else r.size.y * 0.45)), Color(0, 0, 0, 0.5), 1.0)
+		x += step
+
+
+func _draw_economy(font: Font) -> void:
+	var x := ABILITY_X + 4 * (ABILITY_SIZE + ABILITY_GAP) + 2
+	var w := BARS_RIGHT - x
+	_text(font, Vector2(x, 32), "%d g" % champ.gold, 26, COL_GOLD, w, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(font, Vector2(x, 54), "CS %d" % champ.cs, 15, COL_TEXT, w, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(font, Vector2(x, 74), "K/D %d / %d" % [champ.kills, champ.deaths], 15, COL_TEXT, w, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+func _draw_stats(font: Font) -> void:
+	var x := BARS_RIGHT + 12
+	var rows := [
+		["AD", str(int(champ.attack_damage))], ["AP", str(int(champ.ability_power))],
+		["Armor", str(int(champ.armor))], ["AS", "%.2f" % champ.attack_speed],
+		["Haste", str(int(champ.ability_haste))], ["Move", "%.1f" % champ.move_speed],
+	]
+	for i in rows.size():
+		var col := i % 2
+		var row := i / 2
+		var p := Vector2(x + col * 68, 24 + row * 22)
+		_text(font, p, rows[i][0], 12, COL_DIM, 40, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(font, p, rows[i][1], 14, COL_TEXT, 62, HORIZONTAL_ALIGNMENT_RIGHT)
+	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0:
+		var extra := PackedStringArray()
+		if champ.lifesteal > 0.0:
+			extra.append("LS %d%%" % int(champ.lifesteal * 100.0))
+		if champ.armor_pen > 0.0:
+			extra.append("Pen %d%%" % int(champ.armor_pen * 100.0))
+		_text(font, Vector2(x, 90), "  ".join(extra), 12, COL_DIM, 132, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+## Outlined text. `pos` is the baseline-left of a box `width` wide.
+func _text(font: Font, pos: Vector2, s: String, font_size: int, col: Color, width: float, align: HorizontalAlignment, wrap := false) -> void:
+	if wrap:
+		draw_multiline_string_outline(font, pos - Vector2(0, font_size), s, align, width, font_size, 2, 4, Color(0, 0, 0))
+		draw_multiline_string(font, pos - Vector2(0, font_size), s, align, width, font_size, 2, col)
+		return
+	draw_string_outline(font, pos, s, align, width, font_size, 4, Color(0, 0, 0))
+	draw_string(font, pos, s, align, width, font_size, col)

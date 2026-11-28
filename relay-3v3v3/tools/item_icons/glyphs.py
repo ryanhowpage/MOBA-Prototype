@@ -1,0 +1,161 @@
+BOOT = '<path d="M44,28 L66,28 L66,66 L94,76 Q100,80 98,88 L40,88 Z"/><rect x="36" y="88" width="66" height="10" rx="3"/>'
+def boot(extra):
+    return S(BOOT) + L('<path d="M48,44 L62,44 M48,54 L62,54"/>', 2) + extra
+def cell(extra):
+    return S('<rect x="42" y="30" width="44" height="72" rx="8"/><rect x="54" y="22" width="20" height="10" rx="3"/>') + HALO(64, 66, 26) + extra
+
+GLYPHS = {
+# ---- starters
+"duelists_blade": ("starter", "marksman",
+  S('<path d="M40,86 L88,30 L102,24 L96,40 L50,96 Z"/><path d="M30,78 L36,72 L58,94 L52,100 Z"/><path d="M38,92 L44,98 L30,112 L24,106 Z"/>')
+  + L('<path d="M92,36 L80,48 L86,51 L72,64 L78,67 L60,84"/>', 2) + HALO(92, 38, 10)),
+"apprentice_tome": ("starter", "mage",
+  S('<rect x="34" y="24" width="60" height="82" rx="8"/>')
+  + L('<rect x="42" y="34" width="44" height="50" rx="3"/>', 1.6, "ACC")
+  + L('<path d="M48,46 L70,46 M48,56 L78,56 M48,66 L64,66"/>', 2)
+  + DOT(64, 96, 3.5) + HALO(64, 58, 20)),
+"iron_buckler": ("starter", "tank",
+  S('<circle cx="64" cy="60" r="34"/><rect x="52" y="92" width="24" height="18" rx="4"/>')
+  + L('<path d="M42,46 A26,26 0 0 1 86,46"/><path d="M48,74 A20,20 0 0 0 80,74"/>', 2)
+  + DOT(64, 60, 6) + HALO(64, 60, 20)),
+"pathfinders_pouch": ("starter", "warden",
+  S('<rect x="26" y="48" width="76" height="54" rx="8"/><path d="M50,48 L50,36 Q50,32 54,32 L74,32 Q78,32 78,36 L78,48" fill="none"/>')
+  + L('<path d="M26,66 L102,66"/>', 1.6, "ACC")
+  + L('<path d="M54,84 L74,84 M64,74 L64,94"/>', 2.6) + HALO(64, 84, 14)),
+"scout_ward": ("starter", "warden",
+  S('<path d="M64,44 L80,70 L64,96 L48,70 Z"/><rect x="61" y="96" width="6" height="16"/>')
+  + DOT(64, 70, 6) + HALO(64, 70, 18)
+  + L('<path d="M44,40 A28,28 0 0 1 84,40 M34,30 A42,42 0 0 1 94,30"/>', 2, "ACC")),
+# ---- components
+"iron_edge": ("component", "fighter",
+  '<g transform="translate(128,0) scale(-1,1)">'
+  + S('<path d="M44,84 L84,28 L96,34 L58,94 Z"/><path d="M36,80 L60,98 L54,104 L30,86 Z"/><path d="M44,96 L52,102 L38,116 L30,110 Z"/>')
+  + L('<path d="M100,48 L92,58 M106,58 L98,66 M80,20 L72,28"/>', 3, "ACC") + '</g>'),
+"quick_gloves": ("component", "marksman",
+  S('<path d="M40,58 L40,36 Q40,30 46,30 Q52,30 52,36 L52,50 L52,28 Q52,22 58,22 Q64,22 64,28 L64,50 L64,30 Q64,24 70,24 Q76,24 76,30 L76,52 L76,40 Q76,34 82,34 Q88,34 88,40 L88,76 Q88,100 64,104 Q40,100 40,80 Z"/>')
+  + L('<circle cx="64" cy="76" r="10"/><path d="M64,62 L64,66 M64,86 L64,90 M50,76 L54,76 M74,76 L78,76"/>', 2)
+  + HALO(64, 76, 14)),
+"leech_fang": ("component", "fighter",
+  S('<path d="M50,30 L78,30 L78,38 L50,38 Z"/><rect x="54" y="38" width="20" height="46" rx="3"/><path d="M60,84 L68,84 L64,110 Z"/>')
+  + L('<path d="M58,48 L70,48 M58,58 L70,58 M58,68 L70,68"/>', 1.6, "ACC")
+  + DOT(64, 110, 3) + HALO(64, 62, 16)),
+"amplifying_shard": ("component", "mage",
+  cell(L('<path d="M68,42 L56,66 L66,66 L60,90 L74,60 L64,60 Z"/>', 2.5))),
+"focus_crystal": ("component", "enchanter",
+  S('<rect x="38" y="38" width="52" height="52" rx="6"/>')
+  + L('<path d="M46,30 L46,38 M58,30 L58,38 M70,30 L70,38 M82,30 L82,38 M46,90 L46,98 M58,90 L58,98 M70,90 L70,98 M82,90 L82,98 M30,46 L38,46 M30,58 L38,58 M30,70 L38,70 M30,82 L38,82 M90,46 L98,46 M90,58 L98,58 M90,70 L98,70 M90,82 L98,82"/>', 2, "ACC")
+  + L('<path d="M54,70 L64,56 L74,70 M54,80 L64,66 L74,80"/>', 2.6) + HALO(64, 64, 18)),
+"ruby_shard": ("component", "tank",
+  S('<circle cx="64" cy="68" r="36"/><rect x="54" y="22" width="20" height="12" rx="3"/>') + HALO(64, 68, 26)
+  + L('<path d="M64,50 L64,86 M46,68 L82,68"/>', 6)),
+"sapphire_shard": ("component", "mage",
+  S('<rect x="20" y="42" width="76" height="44" rx="8"/><rect x="96" y="54" width="12" height="20" rx="3"/>') + HALO(58, 64, 26)
+  + L('<path d="M34,54 L34,74 M48,54 L48,74 M62,54 L62,74 M76,54 L76,74"/>', 5)),
+"cloth_vest": ("component", "tank",
+  S('<path d="M44,24 L54,24 Q64,36 74,24 L84,24 L100,38 L92,54 L86,50 L86,104 L42,104 L42,50 L36,54 L28,38 Z"/>')
+  + L('<path d="M48,64 L80,64 M48,78 L80,78 M48,92 L80,92"/>', 1.8, "ACC")),
+"swift_boots": ("component", "shared",
+  boot(L('<path d="M40,108 L98,108 M46,116 L92,116"/>', 3, "ACC"))),
+# ---- completed
+"scouts_lantern": ("completed", "warden",
+  S('<path d="M56,58 L72,58 L80,112 L48,112 Z"/><rect x="58" y="44" width="12" height="14"/>')
+  + L('<path d="M54,84 L74,84 M51,100 L77,100"/>', 1.6, "ACC")
+  + DOT(64, 38, 7) + HALO(64, 38, 22)
+  + L('<path d="M44,24 A26,26 0 0 0 44,52 M84,24 A26,26 0 0 1 84,52 M34,16 A38,38 0 0 0 34,60 M94,16 A38,38 0 0 1 94,60"/>', 2, "ACC")),
+"armor_breaker": ("completed", "assassin",
+  S('<path d="M30,46 L70,30 L82,92 L42,108 Z"/>')
+  + L('<path d="M56,68 L44,58 M56,68 L46,84 M56,68 L70,62 M56,68 L66,82"/>', 1.8, "ACC")
+  + S('<path d="M70,60 L102,20 L108,26 L76,66 Z"/><path d="M50,78 L60,54 L80,70 Z"/>')
+  + DOT(56, 70, 4) + HALO(56, 70, 16)),
+"blazing_codex": ("completed", "mage",
+  HALO(64, 64, 40)
+  + L('<ellipse cx="64" cy="64" rx="46" ry="14" transform="rotate(-20 64 64)"/>', 3, "ACC")
+  + '<circle cx="64" cy="64" r="20" fill="VOID" stroke="WHT" stroke-width="3" filter="url(#g1)"/>'
+  + L('<path d="M30,76 A46,14 -20 0 0 98,52" transform="rotate(0)"/>', 3, "ACC")),
+"bulwark_plate": ("completed", "engage",
+  S('<path d="M30,30 L54,24 Q64,32 74,24 L98,30 L94,74 Q90,98 64,108 Q38,98 34,74 Z"/>')
+  + L('<path d="M64,34 L64,100 M40,56 L88,56"/>', 1.8, "ACC")
+  + '<g fill="WHT" filter="url(#g1)"><circle cx="44" cy="40" r="2.5"/><circle cx="84" cy="40" r="2.5"/><circle cx="44" cy="70" r="2.5"/><circle cx="84" cy="70" r="2.5"/></g>'),
+"chrono_charm": ("completed", "enchanter",
+  S('<circle cx="64" cy="64" r="40"/>')
+  + L('<path d="M64,64 L64,38 M64,64 L82,74"/>', 3)
+  + L('<path d="M64,28 L64,34 M100,64 L94,64 M64,100 L64,94 M28,64 L34,64"/>', 2.4, "ACC")
+  + L('<path d="M64,64 m0,-32 a32,32 0 1 1 -30,20"/>', 1.4, "ACC")
+  + L('<path d="M28,46 L34,52 L40,44"/>', 2, "ACC")
+  + DOT(64, 64, 4) + HALO(64, 64, 14)),
+"crimson_reaver": ("completed", "fighter",
+  S('<path d="M40,104 L56,60 Q62,30 96,22 Q76,36 72,62 L52,108 Z"/>')
+  + '<g fill="ACC" filter="url(#g1)"><circle cx="86" cy="46" r="2.5"/><circle cx="94" cy="58" r="2"/><circle cx="82" cy="66" r="2.5"/><circle cx="92" cy="76" r="2"/><circle cx="78" cy="84" r="2"/></g>'
+  + L('<path d="M62,58 Q66,40 88,28"/>', 2) + HALO(90, 30, 10)),
+"last_stand_aegis": ("completed", "warden",
+  S('<path d="M64,20 L100,36 L100,70 Q98,96 64,110 Q30,96 28,70 L28,36 Z"/>')
+  + L('<path d="M34,66 L50,66 L56,52 L64,82 L72,58 L78,66 L94,66"/>', 2.6)
+  + L('<path d="M64,30 L90,42 L90,70 Q88,90 64,100" />', 1.4, "ACC")),
+"rending_edge": ("completed", "assassin",
+  S('<path d="M30,100 L82,32 L94,26 L90,40 L40,108 Z"/>')
+  + L('<path d="M78,70 L78,98 M64,84 L92,84"/>', 4, "ACC")
+  + L('<path d="M62,102 L96,66"/>', 3) + HALO(78, 84, 14)),
+"storm_bow": ("completed", "marksman",
+  S('<path d="M18,58 L86,58 L96,52 L112,52 L112,64 L96,64 L90,70 L58,70 L50,92 L38,92 L42,70 L18,70 Z"/>')
+  + L('<path d="M100,40 L94,48 L100,48 L94,56 M112,76 L106,84 L112,84 L106,92"/>', 2)
+  + L('<path d="M26,64 L80,64"/>', 1.6, "ACC") + DOT(112, 58, 4) + HALO(112, 58, 14)),
+"wellspring_orb": ("completed", "mage",
+  S('<path d="M64,20 L102,42 L102,86 L64,108 L26,86 L26,42 Z"/>')
+  + L('<path d="M64,20 L64,108 M26,42 L102,86 M102,42 L26,86"/>', 1.4, "ACC")
+  + HALO(64, 64, 26) + '<circle cx="64" cy="64" r="14" fill="VOID" stroke="WHT" stroke-width="3" filter="url(#g1)"/>' + DOT(64, 64, 5)),
+"fleet_greaves": ("completed", "marksman",
+  boot(S('<path d="M44,34 L10,22 L20,50 L8,60 L44,66 Z"/>')
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+"plated_greaves": ("completed", "engage",
+  boot(S('<path d="M36,36 L76,36 L80,60 L98,66 L98,84 L36,84 Z"/>')
+  + '<g fill="WHT" filter="url(#g1)"><circle cx="46" cy="46" r="3"/><circle cx="66" cy="46" r="3"/><circle cx="46" cy="72" r="3"/><circle cx="88" cy="74" r="3"/></g>'
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+"focus_greaves": ("completed", "enchanter",
+  boot(S('<path d="M78,14 L112,14 L112,48 L102,38 L84,56 L74,46 L92,28 Z"/>')
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+"roaming_greaves": ("completed", "warden",
+  boot(L('<path d="M34,100 L4,100 M34,92 L12,92 M34,84 L18,84 M38,76 L24,76"/>', 4, "ACC")
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+# ---- added for item variety
+"cycle_edge": ("completed", "fighter",
+  S('<path d="M34,100 L80,40 L94,32 L90,46 L44,106 Z"/><path d="M26,92 L32,86 L50,104 L44,110 Z"/>')
+  + L('<path d="M70,22 A40,40 0 0 1 106,62"/><path d="M98,56 L106,64 L112,54"/>', 2.6, "ACC")
+  + L('<path d="M86,44 L52,88"/>', 2) + HALO(90, 40, 10)),
+"fracture_emitter": ("completed", "mage",
+  S('<path d="M64,18 L92,46 L64,110 L36,46 Z"/>')
+  + L('<path d="M36,46 L92,46"/>', 1.6, "ACC")
+  + L('<path d="M64,26 L58,48 L70,62 L60,80 L66,100"/>', 2.6)
+  + L('<path d="M98,30 L112,20 M102,52 L118,52 M26,30 L14,20 M24,52 L10,52"/>', 2.4, "ACC")
+  + HALO(64, 52, 18)),
+"signal_jammer": ("completed", "mage",
+  S('<path d="M50,108 L60,52 L68,52 L78,108 Z"/><circle cx="64" cy="42" r="10"/>')
+  + L('<path d="M40,26 A30,30 0 0 0 40,58 M88,26 A30,30 0 0 1 88,58"/>', 2.4, "ACC")
+  + L('<path d="M28,16 A46,46 0 0 0 28,68 M100,16 A46,46 0 0 1 100,68"/>', 1.6, "ACC")
+  + L('<path d="M30,96 L98,30"/>', 3.4) + DOT(64, 42, 4) + HALO(64, 42, 16)),
+"riot_gauntlet": ("completed", "fighter",
+  S('<path d="M36,58 L36,40 Q36,34 42,34 L86,34 Q92,34 92,40 L92,76 Q92,92 78,98 L50,98 Q36,92 36,78 Z"/><rect x="44" y="98" width="40" height="14" rx="3"/>')
+  + L('<path d="M50,34 L50,52 M64,34 L64,52 M78,34 L78,52 M36,58 L92,58"/>', 1.8, "ACC")
+  + '<g fill="WHT" filter="url(#g1)"><circle cx="50" cy="74" r="2.6"/><circle cx="64" cy="74" r="2.6"/><circle cx="78" cy="74" r="2.6"/></g>'
+  + HALO(64, 74, 16)),
+"lifeline_rig": ("completed", "enchanter",
+  S('<circle cx="64" cy="64" r="38"/>')
+  + L('<path d="M64,46 L64,82 M46,64 L82,64"/>', 4)
+  + L('<path d="M64,64 m0,-46 a46,46 0 1 1 -40,24"/>', 1.6, "ACC")
+  + L('<path d="M18,40 L26,46 L32,36"/>', 2, "ACC")
+  + HALO(64, 64, 20)),
+"ion_lance": ("completed", "mage",
+  S('<path d="M26,98 L84,40 L94,50 L36,108 Z"/><path d="M22,90 L34,102 L24,112 L12,100 Z"/>')
+  + L('<path d="M40,88 L80,48"/>', 1.6, "ACC")
+  + L('<path d="M92,36 L100,22 L104,32 L116,26 L108,40"/>', 2.6)
+  + DOT(96, 36, 5) + HALO(96, 36, 18)),
+"burst_capacitor": ("completed", "marksman",
+  S('<rect x="40" y="30" width="48" height="74" rx="10"/><rect x="52" y="20" width="10" height="12" rx="2"/><rect x="66" y="20" width="10" height="12" rx="2"/>')
+  + L('<path d="M70,40 L56,68 L68,68 L58,94"/>', 3.4)
+  + L('<path d="M40,52 L88,52 M40,84 L88,84"/>', 1.6, "ACC")
+  + HALO(64, 66, 22)),
+"amplifier_array": ("completed", "enchanter",
+  S('<path d="M30,52 A34,34 0 0 0 82,86 Z"/><rect x="52" y="86" width="12" height="20" rx="2"/><rect x="40" y="104" width="36" height="8" rx="3"/>')
+  + L('<path d="M56,69 L84,42"/>', 2.6)
+  + L('<path d="M88,26 A20,20 0 0 1 100,38 M92,14 A34,34 0 0 1 112,34"/>', 2.2, "ACC")
+  + DOT(86, 40, 4.5) + HALO(86, 40, 16)),
+}

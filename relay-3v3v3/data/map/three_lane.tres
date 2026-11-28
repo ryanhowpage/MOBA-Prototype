@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="MapLayout" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/map_layout.gd" id="1_layout"]
+[ext_resource type="Resource" path="res://data/map/minor_camp.tres" id="2_minor"]
+[ext_resource type="Resource" path="res://data/map/major_camp.tres" id="3_major"]
+
+[resource]
+script = ExtResource("1_layout")
+display_name = "Three lanes"
+map_half = 58.0
+floor_size = 220.0
+fountain = Vector2(-54, 54)
+core = Vector2(-47, 47)
+core_towers = PackedVector2Array(-44, 41, -41, 44)
+lane_names = PackedStringArray("Top", "Middle", "Bottom")
+lane_paths = Array[PackedVector2Array]([PackedVector2Array(-47, 38, -47, -47, 38, -47), PackedVector2Array(-39, 39, 39, -39), PackedVector2Array(-38, 47, 47, 47, 47, -38)])
+lane_width = 9.0
+lane_tower_distances = Array[PackedFloat32Array]([PackedFloat32Array(52, 26), PackedFloat32Array(36, 20), PackedFloat32Array(52, 26)])
+gate_distance = 5.0
+minion_spawn_distance = 1.5
+gate_hp = 3000.0
+gate_armor = 30.0
+tower_early_damage_taken = 0.5
+tower_early_seconds = 360.0
+super_minion_hp_mult = 1.6
+super_minion_damage_mult = 1.5
+river_width = 10.0
+salvage_pit = Vector2(24, 24)
+relay_pit = Vector2(-24, -24)
+pit_radius = 7.0
+minor_camps = PackedVector2Array(-36, -10, -22, -8, -22, 10, 10, 36, 8, 22, -10, 22)
+major_camps = PackedVector2Array(-30, 2, -2, 30)
+minor_camp = ExtResource("2_minor")
+major_camp = ExtResource("3_major")
+rocks = PackedVector3Array(-38.5, -1, 2, -37.5, -25, 2.2, -34, -17, 1.8, -36, 20, 2.6, -14, 1, 2.4, -31.5, 14.5, 1.6, -26.5, -3, 1)
+major_camp_cells = PackedStringArray("power", "signal")
+bot_lanes = PackedInt32Array(0, 1, 2, 0, 3)
