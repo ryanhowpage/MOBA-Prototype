@@ -161,7 +161,7 @@ func _build_capsule() -> void:
 	cap.height = 2.0
 	body.mesh = cap
 	body.position.y = 1.0
-	# Dark Relay: the champion's own tint, darkened, with a glowing team edge
+	# Ryan's Relay: the champion's own tint, darkened, with a glowing team edge
 	# and a team-lit band so both sides read apart at a glance.
 	_body_mat = DarkRelay.hull_mat(data.color_tint.darkened(0.55))
 	DarkRelay.add_rim(_body_mat, team_color, 0.06, 2.4)

@@ -34,6 +34,11 @@ var _shop: ShopPanel
 var _talents: TalentPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
+var _help_expanded := true
+
+## Width of the controls reminder box (top right). Long lines wrap inside it.
+const HELP_WIDTH := 430.0
+const FEED_HEIGHT := 170.0
 
 
 func _ready() -> void:
@@ -120,17 +125,16 @@ func _ready() -> void:
 	add_child(_scores)
 	_anchor(_scores, 0.5, 0.5, 0.5, 0.5, -Scoreboard.WIDTH / 2.0, -100, Scoreboard.WIDTH / 2.0, 100)
 
-	_help = _label(Vector2.ZERO, 14)
+	# Controls reminder, top right. It wraps inside a fixed-width box so it
+	# never runs off the screen as keys are added, and F2 folds it to one line.
+	_help = _label(Vector2.ZERO, 13)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -560, 12, -16, 140)
+	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 10)
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop
-Q W E R: abilities at cursor   Ctrl + key: learn a rank   B: recall   C: attack range
-Space: centre camera   Y: lock/unlock camera   Wheel: zoom
-H: last-hit helper (practice aid, off by default)
-P: shop (buy at your fountain)   Tab (hold): scoreboard   G: recapture / pick up / use cell   T: base teleport
-F5-F8: team buffs (pool gold)
-" + ("Esc: leave the match" if online else "F1: champion select (restarts the match)   Esc: main menu")
+	_help.resized.connect(_place_feed)
+	_set_help_expanded(true)
 
 	# Added last so it draws over everything else.
 	_shop = ShopPanel.new()
@@ -139,9 +143,40 @@ F5-F8: team buffs (pool gold)
 	add_child(_shop)
 	_anchor(_shop, 1.0, 0.0, 1.0, 0.0, -890, 48, -16, 576)
 	# The controls reminder sits under the shop; hide it while the shop is open.
-	_shop.visibility_changed.connect(func() -> void: _help.visible = not _shop.visible)
+	_shop.visibility_changed.connect(func() -> void:
+		_help.visible = not _shop.visible
+		_place_feed())
 
 	Game.match_ended.connect(_on_match_ended)
+
+
+func _set_help_expanded(on: bool) -> void:
+	_help_expanded = on
+	if not on:
+		_help.text = "F2: show controls"
+		return
+	var menu_keys := "Esc: leave the match" if online else "F1: champion select (restarts)   Esc: main menu"
+	_help.text = "\n".join([
+		"Right-click: move / attack   A + left-click: attack-move   S: stop",
+		"Q W E R: abilities at cursor   Ctrl + Q/W/E/R: learn a rank",
+		"Ctrl + 1/2: talent   B: recall   T: base teleport   4: ward",
+		"G: recapture / pick up / use cell   H: last-hit helper",
+		"F5-F8 (or click the strip): team buffs from pool gold",
+		"P: shop (at your fountain)   Tab (hold): scoreboard   C: attack range",
+		"Space: centre camera   Y: camera lock   Wheel: zoom",
+		menu_keys + "   F10: audio",
+		"F2: hide controls",
+	])
+
+
+## Keeps the kill feed just under the controls reminder, whatever its height.
+func _place_feed() -> void:
+	if _feed == null or _help == null:
+		return
+	var top := 64.0
+	if _help.visible:
+		top = maxf(top, _help.offset_top + _help.size.y + 10.0)
+	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, top, -16, top + FEED_HEIGHT)
 
 
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
@@ -250,6 +285,10 @@ func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_controls"):
+		_set_help_expanded(not _help_expanded)
+		get_viewport().set_input_as_handled()
+		return
 	if Game.game_over or champ == null or not is_instance_valid(champ):
 		return
 	if event.is_action_pressed("toggle_shop"):

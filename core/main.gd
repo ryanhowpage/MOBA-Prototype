@@ -224,7 +224,7 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	m.global_position = spawn + lane.normal_at(lane.progress(spawn)) * m.lane_z
 
 
-## Dark Relay lighting: near-black space, a cool dim key light and glow, so
+## Ryan's Relay lighting: near-black space, a cool dim key light and glow, so
 ## anything self-lit (team edges, reactors, shots) blooms.
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()

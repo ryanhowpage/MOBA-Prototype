@@ -1,4 +1,4 @@
-"""Generate Dark Relay item icons as SVG (neon nebula style)."""
+"""Generate Ryan's Relay item icons as SVG (neon nebula style)."""
 import sys, os, json
 
 # One colour per class theme. None of them is a team colour (cyan, amber, blue, red).

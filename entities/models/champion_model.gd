@@ -1,6 +1,6 @@
 class_name ChampionModel
 extends Node3D
-## A champion's low-poly body in the Dark Relay style, built from primitive
+## A champion's low-poly body in the Ryan's Relay style, built from primitive
 ## meshes in code, with simple procedural animation (idle, move, attack wind-up
 ## and release, cast). Presentation only: it reads the champion's state each
 ## frame and never changes the simulation.
