@@ -39,6 +39,7 @@ func _run() -> void:
 	await _shot("relay_gate.png", Vector3(7, 0, 26), 6.0, 16.0, "gate", 2.5)
 	await _shot("relay_beast.png", Vector3(16, 0, 38), 5.5, 32.0, "beast", 2.5)
 	await _shot("ruins.png", Vector3(0, 0, 46), 5.0, 26.0, "ruins")
+	await _portraits()
 	print("gallery done, %d failures" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -62,6 +63,66 @@ func _shot(file: String, target: Vector3, dist: float, pitch: float, solo := "",
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(_dir.path_join(file))
 	print("saved ", file)
+
+
+## One framed, square portrait per model, three-quarter front view.
+func _portraits() -> void:
+	DirAccess.make_dir_recursive_absolute(_dir.path_join("portraits"))
+	for n in get_tree().get_nodes_in_group("model"):
+		n.visible = false
+	for n in get_tree().get_nodes_in_group("label"):
+		n.visible = false
+	get_window().size = Vector2i(1200, 1200)
+	var specs := [
+		["creep_melee_blue", NpcModels.lane_creep("melee", BLUE)],
+		["creep_caster_blue", NpcModels.lane_creep("caster", BLUE)],
+		["creep_cannon_blue", NpcModels.lane_creep("cannon", BLUE)],
+		["creep_melee_red", NpcModels.lane_creep("melee", RED)],
+		["creep_caster_red", NpcModels.lane_creep("caster", RED)],
+		["creep_cannon_red", NpcModels.lane_creep("cannon", RED)],
+		["jungle_minor_a_shardback_leader", NpcModels.jungle("minor_a", true)],
+		["jungle_minor_a_shardback", NpcModels.jungle("minor_a")],
+		["jungle_minor_b_drift_jelly_leader", NpcModels.jungle("minor_b", true)],
+		["jungle_minor_b_drift_jelly", NpcModels.jungle("minor_b")],
+		["jungle_minor_c_scrap_hound_leader", NpcModels.jungle("minor_c", true)],
+		["jungle_minor_c_scrap_hound", NpcModels.jungle("minor_c")],
+		["jungle_major_hollow_warden", NpcModels.jungle("major")],
+		["salvage_drone", NpcModels.salvage_drone(false)],
+		["salvage_drone_last_gold", NpcModels.salvage_drone(true)],
+		["relay_gate", NpcModels.relay_gate()],
+		["relay_beast", NpcModels.relay_beast()],
+		["tower_ruin_destroyed", NpcModels.tower_ruin("destroyed")],
+		["tower_ruin_recaptured_blue", NpcModels.tower_ruin("recaptured", BLUE)],
+		["tower_ruin_recaptured_red", NpcModels.tower_ruin("recaptured", RED)],
+	]
+	for spec in specs:
+		var m: Node3D = spec[1]
+		add_child(m)
+		m.position = Vector3(0, 0, -15)
+		m.rotation_degrees.y = 35.0
+		await _frames(2)
+		var box := _bounds(m)
+		var r := box.size.length() * 0.5
+		var c := box.get_center()
+		var p := deg_to_rad(20.0)
+		var dist := r / sin(deg_to_rad(_cam.fov * 0.5)) * 0.85
+		_cam.global_position = c + Vector3(0, sin(p), cos(p)) * dist
+		_cam.look_at(c)
+		await _frames(6)
+		get_viewport().get_texture().get_image().save_png(_dir.path_join("portraits/%s.png" % spec[0]))
+		print("saved portrait ", spec[0])
+		m.queue_free()
+
+
+func _bounds(root: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var b := mi.global_transform * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
 
 
 func _place(model: Node3D, pos: Vector3, scale_by: float, label: String, yaw := 0.0, group := "") -> void:
@@ -153,7 +214,7 @@ func _build_environment() -> void:
 	add_child(we)
 	var ground := MeshInstance3D.new()
 	var p := PlaneMesh.new()
-	p.size = Vector2(80, 90)
+	p.size = Vector2(400, 400)
 	ground.mesh = p
 	ground.position = Vector3(0, 0, 22)
 	ground.material_override = DarkRelay.hull_mat(DarkRelay.HULL.darkened(0.3))
