@@ -2,8 +2,8 @@ extends Node
 ## Smoke test for the main menu's online flow, end to end in one process:
 ##   godot --headless --path . res://tests/menu_smoke.tscn
 ## It opens menu.tscn, presses Multiplayer > Host game (which starts a
-## dedicated server in the background on port 7801 and joins it), confirms the
-## champion select, checks the online match opens with our champion, then
+## dedicated server in the background on port 7801 and joins it), readies up
+## in the lobby, drafts, checks the online match opens with our champion, then
 ## leaves through the same path as Esc > Leave and checks we are back at the
 ## menu and the hosted server was stopped. Also opens Single player and checks
 ## the offline champion select appears.
@@ -70,14 +70,17 @@ func _run() -> void:
 	var net: DedicatedServer = DedicatedServer.instance(get_tree())
 	_check(net.hosted_pid > 0, "Host game starts a server process (pid %d)" % net.hosted_pid)
 	var pid := net.hosted_pid
-	var picking: bool = await _until(func() -> bool: return menu._select != null, 15.0)
-	_check(picking, "the champion select opens after joining our hosted server")
-	if not picking:
+	var pilot := DraftAutopilot.new()
+	pilot.net = net
+	pilot.champion = "res://data/ember.tres"
+	add_child(pilot)
+	var in_lobby: bool = await _until(func() -> bool: return get_tree().current_scene is LobbyScreen, 15.0)
+	_check(in_lobby, "the lobby opens after joining our hosted server")
+	if not in_lobby:
 		_finish()
 		return
-	menu._select._confirm()
-	var in_match: bool = await _until(func() -> bool: return get_tree().current_scene is ClientWorld, 10.0)
-	_check(in_match, "confirming the pick opens the online match")
+	var in_match: bool = await _until(func() -> bool: return get_tree().current_scene is ClientWorld, 90.0)
+	_check(in_match, "after the draft the online match opens")
 	if in_match:
 		var world: ClientWorld = get_tree().current_scene
 		var ready: bool = await _until(func() -> bool: return world.player != null, 5.0)

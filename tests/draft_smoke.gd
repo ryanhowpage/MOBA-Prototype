@@ -20,6 +20,7 @@ func _ready() -> void:
 	_test_timeouts()
 	_test_leave_mid_turn()
 	_test_three_teams()
+	_test_double_turn()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -152,3 +153,22 @@ func _test_three_teams() -> void:
 	_check(d.is_done(), "3v3v3 draft finishes")
 	_check(_all_unique(d), "3v3v3: every champion appears once")
 	_check(d.picks().size() == 3 and d.picks()[2].size() == 3, "three teams of three picks")
+
+
+func _test_double_turn() -> void:
+	var d := _new(2, 5, 1)
+	d.set_human(0, 0, true, 10)
+	d.start()
+	d.lock(0, 0, _pool[0])
+	d.lock(0, 0, _pool[1])
+	d.tick(_rules.bot_pick_delay + 0.1)  # red's bot picks first
+	_check(d.phase == Draft.PHASE_PICK and d.turns[d.turn].team == 0 and d.turns[d.turn].slots.size() == 2, "blue's double turn after red's first pick")
+	var free: ChampionData = null
+	for c in _pool:
+		if d.is_free(c):
+			free = c
+			break
+	var why := d.lock(0, 0, free)
+	_check(why == "", "the human locks in a double turn " + why)
+	_check(d.seats[0][0].pick == free, "the human's lock goes to their own seat")
+	_check(d.seats[0][1].pick == null and d.turns[d.turn].team == 0, "the teammate bot still has its own pick to make")

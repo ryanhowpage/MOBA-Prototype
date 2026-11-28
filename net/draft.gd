@@ -240,7 +240,8 @@ func active_slots() -> Array:
 
 
 ## What players on `team` may see, for sending over the network. Champions
-## are resource paths. Other teams' hovers are never included, and their bans
+## are resource paths. `active` lists who must act now as [team, seat, ban]
+## (ban is -1 for a pick; for a ban, seat is the human casting it). Other teams' hovers are never included, and their bans
 ## only once the ban turn is over.
 func state_for(team: int) -> Dictionary:
 	var rows: Array = []
@@ -265,7 +266,8 @@ func state_for(team: int) -> Dictionary:
 	var active: Array = []
 	for slot in active_slots():
 		if slot.team == team or phase == PHASE_PICK:
-			active.append([slot.team, slot.seat, slot.ban])
+			var who: int = slot.seat if slot.ban < 0 else _ban_seat(slot.team, slot.ban)
+			active.append([slot.team, who, slot.ban])
 	return {"phase": phase, "turn": turn, "turns": turns.size(),
 		"time_left": maxf(0.0, time_left), "teams": rows, "bans": shown_bans,
 		"active": active, "picking_team": turns[turn].team if phase == PHASE_PICK else -1}
