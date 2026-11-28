@@ -101,13 +101,22 @@ func _process(delta: float) -> void:
 ## Where the current drone pack sits. On the 3v3v3 triangle each new pack
 ## moves to the next pocket clockwise, so no pair of teams always has the
 ## nearer one; elsewhere every pack uses the one salvage pit.
-func _pit() -> Vector3:
+## `pack` counts from 1 (default: the latest pack).
+func _pit(pack := -1) -> Vector3:
+	if pack < 0:
+		pack = drone_packs_spawned
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	var pockets: Array = pits.get("pockets", [])
 	if not pockets.is_empty():
 		var order: Array = pits.get("pocket_order", range(pockets.size()))
-		return pockets[order[posmod(drone_packs_spawned - 1, order.size())]]
+		return pockets[order[posmod(pack - 1, order.size())]]
 	return pits.get("salvage", Vector3.ZERO)
+
+
+## Where the current pack sits (the first pack's spot before any has
+## spawned), for bots and the minimap.
+func drone_pit() -> Vector3:
+	return _pit(maxi(drone_packs_spawned, 1))
 
 
 func _spawn_drones() -> void:

@@ -89,6 +89,12 @@ func _think() -> void:
 		return
 	if _use_carried_cell():
 		return
+	# 3v3v3, late on: it joins its team on the group lane (BotAI._group_lane).
+	if _group_lane() != null:
+		camp = null
+		gank_target = null
+		_think_lane(hp_ratio)
+		return
 	if _try_gank(hp_ratio):
 		return
 	if _try_pick_up():
@@ -267,7 +273,7 @@ func _drone_target(hp_ratio: float):
 	var ts = Game.team_systems
 	if ts == null or ts.drones_alive() == 0:
 		return null
-	var pit: Vector3 = Game.map_info.get("pits", {}).get("salvage", Vector3.ZERO)
+	var pit: Vector3 = ts.drone_pit()
 	var helpers := _allies_near(pit, 14.0) - (1 if Game.flat_dist(champ.global_position, pit) > 14.0 else 0)
 	var need := drone_level_with_help if helpers >= 2 else drone_level
 	if champ.level < need or hp_ratio < 0.7 or _contested(pit):
@@ -472,13 +478,15 @@ func _try_ward() -> bool:
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	var best = null
 	var best_d := 25.0
+	var spots: Array = pits.get("pockets", []).duplicate()
 	for k in ["salvage", "relay"]:
-		if not pits.has(k):
-			continue
-		var d := Game.flat_dist(champ.global_position, pits[k])
+		if pits.has(k):
+			spots.append(pits[k])
+	for p in spots:
+		var d := Game.flat_dist(champ.global_position, p)
 		if d < best_d:
 			best_d = d
-			best = pits[k]
+			best = p
 	if best == null:
 		return false
 	var to: Vector3 = best - champ.global_position
