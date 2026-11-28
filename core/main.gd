@@ -60,6 +60,7 @@ func _start_match() -> void:
 	Game.reset()
 	Game.world = self
 	Game.show_enemy_cooldowns = Game.picked_enemy_cooldowns and Game.enemy_cooldowns_allowed(_team_size(), false)
+	FxDirector.attach(self)
 	_build_environment()
 	_build_map(_team_size())
 
