@@ -142,7 +142,7 @@ Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on t
 
 **Tuning:** `data/map/three_lane.tres` (layout, structures, super minions, which major camp drops which cell), `data/map/minor_camp.tres` and `major_camp.tres` (monsters), `data/team_rules.tres` (pool, ruins, drones, relay cells, teleport, team buff cost and cooldown, Relay gate costs, timers, arena and creature), `data/team_buffs/*.tres` (one file per buff), `data/relics/*.tres` (one file per relic, numbers per tier), `data/synergies/*.tres` (one file per bond).
 
-**Tests:** `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (Relay gate, arena, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds).
+**Tests:** `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (Relay gate, arena, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds), `tests/minion_lane_smoke.tscn` (minions stay in their lanes).
 
 ## Leveling, ultimates and passives
 

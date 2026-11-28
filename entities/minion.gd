@@ -4,6 +4,10 @@ extends Unit
 ## preferring minions over champions, unless an enemy champion has just
 ## attacked one of its allied champions nearby. On a map with several lanes
 ## it follows its lane's path (`lane`); it never fights jungle monsters.
+## It stays in its lane: it won't pick or keep a target more than
+## `leash_margin` past the lane's edge, gives up a chase after `chase_limit`
+## metres, and always walks toward a point on the lane just ahead of where it
+## stands, so after a fight or a knockback it heads straight back to the lane.
 
 var kind := "melee"
 var lane_dir := 1.0
@@ -16,9 +20,20 @@ var lane = null
 var is_super := false
 ## Spawned under the Reinforced Wave team buff.
 var is_reinforced := false
-var _path: PackedVector3Array = PackedVector3Array()
-var _path_index := 0
+## How far past its lane's edge it will fight, in metres. Structures and the
+## bases at either end of the lane are exempt.
+var leash_margin := 3.0
+## How far it follows one target before giving up, in metres from where the
+## chase started (it still finishes a target already in attack range).
+var chase_limit := 9.0
+## After giving up a chase it ignores targets out of attack range this long,
+## so it walks back to the lane instead of turning around at once.
+var regroup_time := 1.5
+## How far ahead along the lane it aims while walking, in metres.
+const LANE_LOOKAHEAD := 4.0
 var _retarget_time := 0.0
+var _chase_from = null          ## Vector3 where the current chase began, or null.
+var _regroup_left := 0.0
 
 
 func configure(k: String, t: int) -> void:
@@ -67,8 +82,6 @@ func configure(k: String, t: int) -> void:
 ## Puts the minion on `l`, walking from its own team's end. Call after configure().
 func set_lane(l) -> void:
 	lane = l
-	_path = l.path_for(team)
-	_path_index = 1 if _path.size() > 1 else 0
 
 
 ## Makes this a super minion (`hp_mult` health, `dmg_mult` damage).
@@ -109,35 +122,76 @@ func _on_death(killer) -> void:
 
 
 func _think(delta: float) -> void:
+	_regroup_left = maxf(0.0, _regroup_left - delta)
+	if attack_target != null and is_instance_valid(attack_target) and not _may_fight(attack_target):
+		# Leashed: drop the target and head back to the lane for a moment.
+		attack_target = null
+		_chase_from = null
+		_regroup_left = regroup_time
 	_retarget_time -= delta
 	if _retarget_time <= 0.0:
 		_retarget_time = 0.4
-		attack_target = _pick_target()
+		var picked = _pick_target()
+		if picked != attack_target:
+			_chase_from = null
+		attack_target = picked
 	if attack_target == null:
-		if _path.size() > 1:
-			move_target = _next_path_point()
+		_chase_from = null
+		if lane != null:
+			move_target = _lane_walk_point()
 		else:
 			move_target = Vector3(global_position.x + lane_dir * 4.0, 0.0, lane_z)
+	elif _chase_from == null:
+		_chase_from = global_position
 
 
-## Next point along its lane path, offset sideways by lane_z. Skips
-## waypoints it has already reached or walked past while fighting.
-func _next_path_point() -> Vector3:
-	while _path_index < _path.size() - 1:
-		var wp := _path[_path_index]
-		var nxt := _path[_path_index + 1]
-		if Game.flat_dist(global_position, wp) < 1.5 or Game.flat_dist(global_position, nxt) < Game.flat_dist(wp, nxt):
-			_path_index += 1
-		else:
-			break
-	var target := _path[_path_index]
-	var prev := _path[maxi(_path_index - 1, 0)]
-	var d := (target - prev).normalized()
-	var side := Vector3(d.z, 0.0, -d.x)
-	# Aim a little past the last waypoint so the wave keeps walking into the base.
-	if _path_index == _path.size() - 1:
-		target += d * 6.0
-	return target + side * lane_z
+## Whether it may go on fighting (or start fighting) `e` without leaving
+## its lane: `e` stands within the leash, the chase hasn't run past
+## `chase_limit`, and the minion itself hasn't been pushed out of the lane.
+## A target already in attack range is always fine while the minion is in
+## its lane, and structures are always fine (some stand off the lane's ends).
+func _may_fight(e) -> bool:
+	if lane == null or e.is_structure:
+		return true
+	var leash: float = lane.width * 0.5 + leash_margin
+	if _lane_offset(global_position) > leash:
+		return false
+	if in_attack_range(e):
+		return true
+	if _regroup_left > 0.0:
+		return false
+	if _lane_offset(e.global_position) > leash:
+		return false
+	if _chase_from != null and e == attack_target and Game.flat_dist(global_position, _chase_from) > chase_limit:
+		return false
+	return true
+
+
+## Distance from `p` to its lane's centre line, or 0 in the bases at either
+## end of the lane (minions walk off the lane's end to reach the core).
+func _lane_offset(p: Vector3) -> float:
+	var s: float = lane.progress(p)
+	if s <= 0.01 or s >= lane.length() - 0.01:
+		return 0.0
+	return lane.distance_to(p)
+
+
+## Where to walk next: a point on the lane a little ahead of the closest lane
+## point, shifted sideways by lane_z. The further off the lane it stands, the
+## shorter the look-ahead, so it walks back to the lane almost square-on
+## instead of cutting through the jungle toward a far waypoint. Past the
+## lane's end it aims a little beyond it so the wave keeps walking into the base.
+func _lane_walk_point() -> Vector3:
+	var end: float = lane.length()
+	var ts: float = lane.team_progress(team, global_position)
+	var off: float = lane.distance_to(global_position)
+	var ahead := clampf(LANE_LOOKAHEAD - off, 1.0, LANE_LOOKAHEAD)
+	if ts + ahead >= end:
+		var d: Vector3 = lane.team_dir(team, end)
+		var last: Vector3 = lane.team_point(team, end)
+		return last + d * 6.0 + lane.normal_at(lane.progress(last)) * lane_z
+	var target: Vector3 = lane.team_point(team, ts + ahead)
+	return target + lane.normal_at(lane.progress(target)) * lane_z
 
 
 func _pick_target():
@@ -148,6 +202,8 @@ func _pick_target():
 			continue
 		var d: float = Game.flat_dist(global_position, e.global_position)
 		if d > acquire_range + e.radius:
+			continue
+		if not _may_fight(e):
 			continue
 		var score := d
 		if e.is_champion:
