@@ -8,13 +8,13 @@ starting_gold = 500
 sell_ratio = 0.7
 max_active_items = 2
 recommended_builds = {
-"Tank": ["iron_buckler", "plated_greaves", "bulwark_plate", "last_stand_aegis", "lifeline_rig", "signal_jammer"],
-"Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "last_stand_aegis", "signal_jammer", "lifeline_rig"],
-"Warden": ["pathfinders_pouch", "roaming_greaves", "last_stand_aegis", "lifeline_rig", "bulwark_plate", "chrono_charm"],
-"Enchanter": ["pathfinders_pouch", "focus_greaves", "amplifier_array", "chrono_charm", "wellspring_orb", "lifeline_rig"],
-"Mage": ["apprentice_tome", "chrono_charm", "focus_greaves", "ion_lance", "blazing_codex", "fracture_emitter"],
+"Tank": ["iron_buckler", "plated_greaves", "bulwark_plate", "last_stand_aegis", "interceptor_harness", "signal_jammer"],
+"Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "interceptor_harness", "last_stand_aegis", "survey_drone"],
+"Warden": ["pathfinders_pouch", "roaming_greaves", "interceptor_harness", "survey_drone", "last_stand_aegis", "lifeline_rig"],
+"Enchanter": ["pathfinders_pouch", "focus_greaves", "amplifier_array", "stasis_projector", "chrono_charm", "wellspring_orb"],
+"Mage": ["apprentice_tome", "chrono_charm", "focus_greaves", "ion_lance", "blazing_codex", "hardlight_cocoon"],
 "Marksman": ["duelists_blade", "fleet_greaves", "burst_capacitor", "storm_bow", "crimson_reaver", "armor_breaker"],
-"Fighter": ["duelists_blade", "plated_greaves", "riot_gauntlet", "rending_edge", "cycle_edge", "armor_breaker"],
-"Assassin": ["duelists_blade", "focus_greaves", "armor_breaker", "cycle_edge", "rending_edge", "last_stand_aegis"],
+"Fighter": ["duelists_blade", "plated_greaves", "riot_gauntlet", "grapnel_launcher", "rending_edge", "cycle_edge"],
+"Assassin": ["duelists_blade", "focus_greaves", "grapnel_launcher", "armor_breaker", "cycle_edge", "last_stand_aegis"],
 "default": ["iron_buckler", "plated_greaves", "bulwark_plate", "last_stand_aegis", "lifeline_rig", "rending_edge"]
 }

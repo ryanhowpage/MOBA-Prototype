@@ -5,7 +5,10 @@ for f in sorted(os.listdir(f"{root}/data/items")):
     if not f.endswith(".tres") or f == "shop_rules.tres":
         continue
     p = f"{root}/data/items/{f}"; s = open(p).read()
-    iid = re.search(r'^id = "(.*)"', s, re.M).group(1)
+    m = re.search(r'^id = "(.*)"', s, re.M)
+    if m is None or 'script_class="ItemData"' not in s:
+        continue  # not an item (shop rules, champion builds)
+    iid = m.group(1)
     if not os.path.exists(f"{root}/art/items/{iid}.png") or 'id="2_icon"' in s:
         continue
     s = s.replace("load_steps=2", "load_steps=3")

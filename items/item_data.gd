@@ -20,7 +20,9 @@ extends Resource
 ##                  over time. Params: charges, start_charges, recharge_time,
 ##                  duration, sight_radius, reveal_radius (how close an enemy
 ##                  must be to see it), place_range, max_active (oldest is
-##                  removed past this), hits_to_kill, kill_gold.
+##                  removed past this), hits_to_kill, kill_gold. Optional:
+##                  trickle_gold, trickle_radius: gold when an enemy minion
+##                  dies that near you without your last hit (no quest item held).
 ##   roaming:       bonus move speed after a while without dealing or taking
 ##                  damage, lost as soon as you fight.
 ##                  Params: out_of_combat_delay, bonus_move_speed.
@@ -37,7 +39,7 @@ extends Resource
 const STAT_FIELDS := [
 	"attack_damage", "attack_speed_pct", "armor_pen", "lifesteal",
 	"ability_power", "ability_haste", "max_hp", "armor", "max_mana",
-	"hp_regen", "mana_regen", "move_speed",
+	"hp_regen", "mana_regen", "move_speed", "heal_shield_power",
 ]
 const TIERS := ["starter", "component", "completed"]
 
@@ -84,6 +86,9 @@ const TIERS := ["starter", "component", "completed"]
 @export var mana_regen := 0.0
 ## Flat, in meters per second.
 @export var move_speed := 0.0
+## Heals and shields you give other champions are this much stronger:
+## 0.08 means 8%. Does nothing for heals and shields on yourself.
+@export var heal_shield_power := 0.0
 
 @export_group("Effect")
 @export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward") var effect: String = "none"
@@ -123,4 +128,5 @@ func stat_text() -> String:
 			"hp_regen": parts.append("+%.1f health/s" % v)
 			"mana_regen": parts.append("+%.1f mana/s" % v)
 			"move_speed": parts.append("+%.2f move speed" % v)
+			"heal_shield_power": parts.append("+%d%% heal and shield power" % roundi(v * 100.0))
 	return ", ".join(parts)
