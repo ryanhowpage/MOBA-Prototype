@@ -95,6 +95,10 @@ var _channel_players := {}  # unit instance id -> AudioStreamPlayer3D
 var _team_systems = null
 var _was_in_match := false
 var _settings_panel = null
+var _music_found := false
+var _music_tweens: Array = []
+## The champion select screen while it's open (weak, so it can be freed).
+var _select_ref: WeakRef = null
 
 
 func _ready() -> void:
@@ -488,9 +492,10 @@ func _on_match_ended(winner: int) -> void:
 	if not enabled:
 		return
 	var won: bool = Game.player != null and winner == Game.player.team
-	play_ui("match_victory" if won else "match_defeat")
 	play_announcer("victory" if won else "defeat")
-	play_music("victory" if won else "defeat", 0.5, false)
+	# The music stinger replaces the short sound effect when it exists.
+	if not play_music("victory" if won else "defeat", 0.5, false):
+		play_ui("match_victory" if won else "match_defeat")
 
 
 ## Connects to the team systems (objectives) once a 5v5 match builds them.
@@ -536,6 +541,8 @@ func _announce_for_team(team: int, ours: String, theirs: String) -> void:
 
 ## Every button in the game clicks, without each UI script asking.
 func _on_node_added(n: Node) -> void:
+	if n is ChampionSelect:
+		_select_ref = weakref(n)
 	if n is ShopPanel:
 		n.visibility_changed.connect(func(): play_ui("ui_open" if n.visible else "ui_close"))
 	if n is BaseButton and not n.has_meta("no_click_sound"):
@@ -557,35 +564,46 @@ func _make_music_player() -> AudioStreamPlayer:
 ## Fades to the track res://audio/music/<track>.<ogg|wav|mp3>. If there is
 ## no such file, the current music fades out and nothing else happens.
 ## `loop` repeats it (ogg and mp3 files; wav files loop as imported).
-func play_music(track: String, fade := 1.5, loop := true) -> void:
+## Returns true if the track was found (or is already playing).
+func play_music(track: String, fade := 1.5, loop := true) -> bool:
 	if track == music_track:
-		return
+		return _music_found
 	music_track = track
+	_music_found = false
 	if not enabled:
-		return
+		return false
 	var path := _find_audio(MUSIC_DIR + track) if track != "" else ""
-	var old := _music_a if _music_a.playing else null
+	for t in _music_tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_music_tweens.clear()
+	# Fade out whatever is playing; the new track goes on the other player.
+	var old: AudioStreamPlayer = _music_a if _music_a.playing else (_music_b if _music_b.playing else null)
 	var new_p := _music_b if old == _music_a else _music_a
 	if old != null:
 		var t := create_tween()
 		t.tween_property(old, "volume_db", -80.0, fade)
 		t.tween_callback(old.stop)
+		_music_tweens.append(t)
 	if path == "":
-		return
+		return false
 	var s: AudioStream = load(path)
 	if s is AudioStreamOggVorbis or s is AudioStreamMP3:
 		s.loop = loop
 	new_p.stream = s
 	new_p.volume_db = -40.0
 	new_p.play()
-	create_tween().tween_property(new_p, "volume_db", 0.0, fade)
+	_music_tweens.append(create_tween())
+	_music_tweens[-1].tween_property(new_p, "volume_db", 0.0, fade)
+	_music_found = true
+	return true
 
 
 func stop_music(fade := 1.5) -> void:
 	play_music("", fade)
 
 
-## Menu music on champion select, match music in a match.
+## Menu, champion select or match music, whichever fits the screen.
 func _update_music() -> void:
 	var in_match: bool = Game.player != null and is_instance_valid(Game.player)
 	if in_match and not _was_in_match:
@@ -594,7 +612,18 @@ func _update_music() -> void:
 	_was_in_match = in_match
 	if Game.game_over:
 		return
-	play_music("match" if in_match else "menu")
+	play_music(current_music_track())
+
+
+## Which looping track fits the screen: "match" in a match, "champ_select"
+## while the pick screen is up, otherwise "menu".
+func current_music_track() -> String:
+	if Game.player != null and is_instance_valid(Game.player):
+		return "match"
+	var sel = _select_ref.get_ref() if _select_ref != null else null
+	if sel != null and is_instance_valid(sel) and sel.is_inside_tree() and sel.visible:
+		return "champ_select"
+	return "menu"
 
 
 # ---------------------------------------------------------- voice (hooks)
