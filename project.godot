@@ -14,7 +14,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
-config/name="MOBA Prototype"
+config/name="Ryan's Relay"
 config/description="Positionless 5v5 MOBA prototype: offline testing with bots, and online matches on a dedicated server."
 run/main_scene="res://menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")

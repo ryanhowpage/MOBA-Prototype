@@ -8,7 +8,7 @@ extends Monster
 
 var rules: TeamRules
 var _slam_left := 0.0
-var _windup_left := -1.0
+var _slam_windup_left := -1.0
 var _slam_at := Vector3.ZERO
 var _ring: MeshInstance3D = null
 
@@ -59,12 +59,12 @@ func _fighters() -> Array:
 
 
 func _think(delta: float) -> void:
-	if _windup_left >= 0.0:
+	if _slam_windup_left >= 0.0:
 		# Rooted while it winds up the slam, so the ring is honest.
 		move_target = null
 		attack_target = null
-		_windup_left -= delta
-		if _windup_left < 0.0:
+		_slam_windup_left -= delta
+		if _slam_windup_left < 0.0:
 			_land_slam()
 		return
 	var fighters := _fighters()
@@ -88,7 +88,7 @@ func _think(delta: float) -> void:
 
 func _start_slam(at: Vector3) -> void:
 	_slam_left = rules.beast_slam_every
-	_windup_left = rules.beast_slam_windup
+	_slam_windup_left = rules.beast_slam_windup
 	_slam_at = Vector3(at.x, 0.0, at.z)
 	cancel_attack()
 	face_point(_slam_at)
