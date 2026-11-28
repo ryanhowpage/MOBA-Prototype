@@ -4,7 +4,8 @@ extends PanelContainer
 ## champion under the mouse: the champion's 3D model turning on a pad
 ## (ChampionPreview), its name, class and description, and one of its abilities at a time.
 ## The mouse wheel steps through the passive, Q, W, E and R (the screen
-## that owns the card forwards wheel events to cycle()).
+## that owns the card forwards wheel events to cycle()). Screens where the
+## plain wheel scrolls a list set `hint` to say which wheel to use.
 ##
 ## It ignores the mouse, so it never blocks the cards underneath. Read-only:
 ## it only displays champion data.
@@ -15,6 +16,8 @@ const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_KEY_OFF := Color(0.45, 0.5, 0.6)
 
 var preview: ChampionPreview
+## How to step through the abilities, shown at the bottom of the card.
+var hint := "Scroll to see each ability"
 var _data: ChampionData
 ## Index into _entries() of the ability on show. Kept when the hover moves to
 ## another champion, so you can compare everyone's Q (or passive) quickly.
@@ -69,7 +72,7 @@ func _init() -> void:
 	box.add_child(_ability_cost)
 	_hint = _label(11, COL_KEY_OFF)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.text = "Scroll to see each ability"
+	_hint.text = hint
 	box.add_child(_hint)
 
 
@@ -161,7 +164,7 @@ func _draw_ability() -> void:
 		_ability_body.text = e.description
 		_ability_cost.text = "Cooldown %s s" % AbilityText._n(e.cooldown) if e.cooldown > 0.0 else ""
 	_ability_title.add_theme_color_override("font_color", tint)
-	_hint.text = "Scroll to see each ability  (%d / %d)" % [_slot + 1, entries.size()]
+	_hint.text = "%s  (%d / %d)" % [hint, _slot + 1, entries.size()]
 
 
 func _key_of(e) -> String:

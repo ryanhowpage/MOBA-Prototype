@@ -74,9 +74,10 @@ func _move_mouse(at: Vector2) -> void:
 	await _wait(0.6)
 
 
-func _wheel(down: bool) -> void:
+func _wheel(down: bool, shift := false) -> void:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_WHEEL_DOWN if down else MOUSE_BUTTON_WHEEL_UP
+	ev.shift_pressed = shift
 	ev.pressed = true
 	ev.position = get_viewport().get_mouse_position()
 	ev.global_position = ev.position
@@ -123,17 +124,20 @@ func _run() -> void:
 		await _move_mouse(sel._cards[mid].get_global_rect().get_center())
 		_check(hc._slot == 0 and hc._ability_title.text.begins_with("Passive"), "the hover card starts on the passive")
 		await _shot("select_hover_passive.png")
-		await _wheel(true)
-		_check(hc._ability_title.text.begins_with("Q "), "scrolling down shows Q")
-		await _wheel(true)
-		await _wheel(true)
-		await _wheel(true)
+		await _wheel(true, true)
+		_check(hc._ability_title.text.begins_with("Q "), "Shift + scrolling down shows Q")
+		await _wheel(true, true)
+		await _wheel(true, true)
+		await _wheel(true, true)
 		_check(hc._ability_title.text.begins_with("R "), "scrolling to the end shows R")
 		await _shot("select_hover_scrolled_r.png")
-		await _wheel(true)
+		await _wheel(true, true)
 		_check(hc._ability_title.text.begins_with("Passive"), "scrolling past R wraps to the passive")
-		await _wheel(false)
+		await _wheel(false, true)
 		_check(hc._ability_title.text.begins_with("R "), "scrolling up goes back")
+		var before: int = sel._grid_scroll.scroll_vertical
+		await _wheel(true)
+		_check(sel._grid_scroll.scroll_vertical > before and hc._ability_title.text.begins_with("R "), "the plain wheel scrolls the champion window, not the hover card")
 		await _move_mouse(Vector2(5, 5))
 		_check(not hc.visible, "moving off the cards hides the hover card")
 
