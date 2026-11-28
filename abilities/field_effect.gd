@@ -65,7 +65,7 @@ func _tick() -> void:
 		if dps > 0.0:
 			if Game.synergies != null and not _stunned.has(e):
 				Game.synergies.on_ability_hit(src, e)
-			e.take_damage(AbilityRunner.damage_against(dps * TICK, e, ability), src)
+			e.take_damage(AbilityRunner.damage_against(dps * TICK, e, ability), src, AbilityRunner.damage_type_of(ability))
 			AbilityRunner.notify_hit(src, e)
 			Relics.on_ability_hit(src, e, ability)
 		if ability.slow_pct > 0.0:

@@ -192,4 +192,32 @@ GLYPHS = {
   + L('<path d="M44,74 L32,104 M84,74 L96,104"/>', 1.6, "ACC")
   + L('<path d="M36,104 L92,104"/>', 2.4, "ACC")
   + DOT(64, 54, 5) + HALO(64, 54, 18)),
+# ---- energy resist (Faraday mesh motif: a grid catching lightning)
+"faraday_weave": ("component", "warden",
+  S('<rect x="32" y="32" width="64" height="64" rx="10"/>')
+  + L('<path d="M48,32 L48,96 M64,32 L64,96 M80,32 L80,96 M32,48 L96,48 M32,64 L96,64 M32,80 L96,80"/>', 1.4, "ACC")
+  + L('<path d="M70,14 L60,30 L70,30 L62,44"/>', 2.6)
+  + DOT(64, 64, 4) + HALO(64, 64, 18)),
+"insulated_greaves": ("completed", "warden",
+  boot(L('<path d="M60,40 L66,40 L66,62 L60,62 Z M50,48 L56,48 M70,48 L76,48 M50,56 L56,56 M70,56 L76,56"/>', 1.4, "ACC")
+  + L('<path d="M98,16 L84,38 L96,38 L82,60"/>', 2.6)
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+"faraday_shroud": ("completed", "tank",
+  S('<path d="M64,18 Q92,22 96,52 L104,108 L24,108 L32,52 Q36,22 64,18 Z"/>')
+  + L('<path d="M44,60 L84,60 M40,76 L88,76 M36,92 L92,92 M52,44 L48,108 M64,36 L64,108 M76,44 L80,108"/>', 1.4, "ACC")
+  + L('<path d="M58,40 Q64,34 70,40"/>', 2.4)
+  + L('<path d="M110,20 L100,36 L108,36 L98,52 M18,20 L28,36 L20,36 L30,52"/>', 2.2)
+  + HALO(64, 70, 22)),
+"nebula_veil": ("completed", "mage",
+  S('<path d="M28,30 Q64,18 100,30 L96,96 Q80,108 64,98 Q48,108 32,96 Z"/>')
+  + L('<path d="M40,50 Q64,40 88,50 M38,70 Q64,60 90,70"/>', 1.6, "ACC")
+  + L('<path d="M64,64 m-14,0 a14,8 0 1,0 28,0 a14,8 0 1,0 -28,0"/>', 2.2)
+  + '<g fill="WHT" filter="url(#g1)"><circle cx="46" cy="86" r="2"/><circle cx="84" cy="84" r="2.5"/><circle cx="72" cy="40" r="1.8"/></g>'
+  + DOT(64, 64, 4) + HALO(64, 64, 20)),
+"polarity_edge": ("completed", "fighter",
+  S('<path d="M30,100 L82,32 L94,26 L90,40 L40,108 Z"/><path d="M22,92 L28,86 L50,108 L44,114 Z"/>')
+  + L('<path d="M86,62 L102,62 M94,54 L94,70"/>', 3.4, "ACC")
+  + L('<path d="M26,40 L42,40"/>', 3.4, "ACC")
+  + L('<path d="M46,46 Q60,58 56,76"/>', 2)
+  + HALO(64, 66, 16)),
 }

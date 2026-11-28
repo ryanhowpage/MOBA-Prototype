@@ -53,7 +53,9 @@ func configure(t: int) -> void:
 	max_hp = 2500.0
 	hp = max_hp
 	armor = 40.0
+	energy_resist = 40.0
 	attack_damage = 150.0
+	attack_damage_type = DMG_ENERGY
 	attack_range = 6.5
 	attack_speed = 0.85
 	windup_fraction = 0.1
@@ -147,15 +149,17 @@ func _help_target():
 
 ## Early in the match towers take reduced damage (Game.tower_early_damage_taken),
 ## and less again while their team runs Shield Lattice.
-func take_damage(amount: float, source) -> float:
+func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if Game.match_time < Game.tower_early_seconds:
 		amount *= Game.tower_early_damage_taken
 	if Game.team_systems != null:
 		amount *= Game.team_systems.structure_damage_mult(team)
-	return super.take_damage(amount, source)
+	return super.take_damage(amount, source, kind)
 
 
-## Towers deal a share of a minion's health instead of flat damage.
+## Towers deal a share of a minion's health instead of flat damage. Their
+## shots are energy damage; the cannon share is scaled up to cancel its
+## energy resist.
 func _attack_damage_against(t) -> float:
 	if t is Minion:
 		match t.kind:
@@ -164,7 +168,7 @@ func _attack_damage_against(t) -> float:
 			"caster":
 				return t.max_hp * 0.7
 			_:
-				return t.max_hp * 0.14 * (100.0 + t.armor) / 100.0
+				return t.max_hp * 0.14 * (100.0 + t.energy_resist) / 100.0
 	return attack_damage
 
 

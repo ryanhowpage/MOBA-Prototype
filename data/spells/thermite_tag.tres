@@ -10,6 +10,7 @@ kind = "burn"
 cooldown = 180.0
 mana_cost = 0.0
 damage = 70.0
+damage_type = "energy"
 cast_range = 6.0
 duration = 5.0
 id = "thermite_tag"

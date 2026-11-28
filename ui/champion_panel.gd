@@ -352,22 +352,25 @@ func _draw_stats(font: Font) -> void:
 	var x := BARS_RIGHT + 12
 	var rows := [
 		["AD", str(int(champ.attack_damage))], ["AP", str(int(champ.ability_power))],
-		["Armor", str(int(champ.armor))], ["AS", "%.2f" % champ.attack_speed],
-		["Haste", str(int(champ.ability_haste))], ["Move", "%.1f" % champ.move_speed],
+		["Armor", str(int(champ.armor))], ["E.Res", str(int(champ.energy_resist))],
+		["AS", "%.2f" % champ.attack_speed], ["Haste", str(int(champ.ability_haste))],
+		["Move", "%.1f" % champ.move_speed],
 	]
 	for i in rows.size():
 		var col := i % 2
 		var row := i / 2
-		var p := Vector2(x + col * 68, 24 + row * 22)
+		var p := Vector2(x + col * 68, 22 + row * 17)
 		_text(font, p, rows[i][0], 12, COL_DIM, 40, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(font, p, rows[i][1], 14, COL_TEXT, 62, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(font, Vector2(x, 92), "CS %d   K/D %d / %d" % [champ.cs, champ.kills, champ.deaths], 13, COL_TEXT, 136, HORIZONTAL_ALIGNMENT_LEFT)
-	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0:
+	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0:
 		var extra := PackedStringArray()
 		if champ.lifesteal > 0.0:
 			extra.append("LS %d%%" % int(champ.lifesteal * 100.0))
 		if champ.armor_pen > 0.0:
 			extra.append("Pen %d%%" % int(champ.armor_pen * 100.0))
+		if champ.energy_pen > 0.0:
+			extra.append("EPen %d%%" % int(champ.energy_pen * 100.0))
 		_text(font, Vector2(x, 112), "  ".join(extra), 12, COL_DIM, 132, HORIZONTAL_ALIGNMENT_LEFT)
 
 

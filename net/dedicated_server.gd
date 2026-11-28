@@ -61,8 +61,11 @@ signal notice_received(text: String, color: Color)
 signal match_over(winner_team: int)
 signal disconnected
 
-## Bump whenever an RPC signature or the snapshot layout changes.
-const PROTOCOL_VERSION := 6
+## Bump whenever an RPC signature or the snapshot layout changes, or when
+## client and server must agree on new game data (6: energy damage, energy
+## resist and its items; an older client would order items this server lacks.
+## 7: consumables, item slot keys and moving items between slots).
+const PROTOCOL_VERSION := 7
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

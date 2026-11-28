@@ -36,7 +36,7 @@ func configure(t: int, reveal_radius_m: float, arm_delay: float, duration: float
 	bar_height_offset = 1.9
 
 
-func take_damage(_amount: float, _source) -> float:
+func take_damage(_amount: float, _source, _kind: int = DMG_KINETIC) -> float:
 	return 0.0
 
 

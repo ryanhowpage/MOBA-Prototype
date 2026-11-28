@@ -236,10 +236,10 @@ Every player takes two utility spells, on **D** and **F**, from a pool of ten op
 | Sprint Jets | +45% move speed, fading over 3 s (units never block you) | 180 s |
 | Field Medkit | Heals you and the most hurt allied champion within 8 m for 90 + 15 per level after 1; both get +25% move speed for 2 s | 210 s |
 | Barrier Pulse | Shields you and every allied champion within 8 m for 70 + 10 per level after 1, for 2.5 s | 210 s |
-| Thermite Tag | The enemy champion nearest the cursor within 6 m burns for 70 + 14 per level after 1 over 5 s, is revealed and heals 40% less | 180 s |
+| Thermite Tag | The enemy champion nearest the cursor within 6 m burns for 70 + 14 per level after 1 energy damage over 5 s, is revealed and heals 40% less | 180 s |
 | Jammer | The enemy champion nearest the cursor within 6 m is slowed 30%, deals 20% less damage and takes 12% more for 2.5 s | 210 s |
 | System Purge | Removes stuns, slows and silences on you, then 1 s of immunity to new ones. Works while stunned | 210 s |
-| Salvage Claw | 400 + 30 per level after 1 damage to the monster, Salvage drone or enemy minion nearest the cursor within 5 m (never a champion); heals you 10% of max health | 90 s |
+| Salvage Claw | 400 + 30 per level after 1 kinetic damage to the monster, Salvage drone or enemy minion nearest the cursor within 5 m (never a champion); heals you 10% of max health | 90 s |
 | Relay Transit | 4 s channel, then you arrive at the allied tower (recaptured ruins too) or allied ward nearest the cursor. Damage cancels it at no cost; the cooldown starts when you land. Usable from 6:00 | 300 s |
 | Revive | Only while dead: respawn at once in your fountain | 360 s |
 
@@ -261,7 +261,7 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Plasma Ampoule | Consumable (stacks to 5 in one slot) | 50 | | Restores 100 mana over 10 s (10 s cooldown) | Mana over time |
 | Arc Cutter | Starter | 450 | | +8 AD, +60 health, +3% lifesteal | Win early auto-attack trades |
 | Cadet Datapad | Starter | 450 | | +15 AP, +60 health, +0.8 mana/s | Early spell poke and mana |
-| Deflector Disc | Starter | 450 | | +100 health, +6 armor, +1.2 health/s | Survive the early lane |
+| Deflector Disc | Starter | 450 | | +100 health, +6 armor, +6 energy resist, +1.2 health/s | Survive the early lane |
 | Salvager's Kit | Starter (quest) | 400 | | +50 health, +0.5 health/s | Share a lane, still earn |
 | Sensor Buoy | Starter (ward slot) | 0 | | 2 charges (start with 1, one back every 90 s), 75 s wards, 2 standing at once | Place wards for vision |
 | Vibro Knife | Component | 350 | | +10 AD | Attack damage |
@@ -269,26 +269,31 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Flux Cell | Component | 400 | | +20 AP | Ability power |
 | Tempo Chip | Component | 300 | | +10 ability haste | Ability haste |
 | Flak Vest | Component | 300 | | +15 armor | Armor |
+| Faraday Weave | Component | 300 | | +15 energy resist | Energy resist |
 | Vital Cell | Component | 400 | | +150 health | Health |
 | Mag Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
 | Charge Cell | Component | 350 | | +250 mana | Mana |
 | Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
 | Pulse Repeater | Completed | 1800 | Servo Gloves x2, Vibro Knife | +50% attack speed, +15 AD | Attack much faster |
-| Hull Piercer | Completed | 2000 | Vibro Knife x2 | +30 AD, ignore 30% armor | Pierce through enemy armor |
+| Hull Piercer | Completed | 2000 | Vibro Knife x2 | +30 AD, kinetic damage ignores 30% armor | Pierce through enemy armor |
 | Scrambler Blade | Completed | 1700 | Vibro Knife, Vital Cell | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
 | Singularity Core | Completed | 1800 | Flux Cell x2 | +75 AP | Make spells hit harder |
 | Chrono Spindle | Completed | 1600 | Tempo Chip, Flux Cell | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
 | Hullplate Armor | Completed | 1800 | Flak Vest x2, Vital Cell | +55 armor, +200 health | Shrug off incoming damage |
-| Failsafe Barrier | Completed | 1700 | Vital Cell x2, Flak Vest | +300 health, +15 armor; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
+| Faraday Shroud | Completed | 1800 | Faraday Weave x2, Vital Cell | +55 energy resist, +200 health | Shrug off energy damage |
+| Failsafe Barrier | Completed | 1700 | Vital Cell x2, Flak Vest | +300 health, +10 armor, +10 energy resist; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
 | Strafe Thrusters | Completed (boots) | 950 | Mag Boots, Servo Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
 | Armored Thrusters | Completed (boots) | 900 | Mag Boots, Flak Vest | +0.7 move speed, +20 armor | Fast feet, hard to hurt |
+| Insulated Thrusters | Completed (boots) | 900 | Mag Boots, Faraday Weave | +0.7 move speed, +20 energy resist | Fast feet, shrug off spells |
 | Vector Thrusters | Completed (boots) | 900 | Mag Boots, Tempo Chip | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
 | Drift Thrusters | Completed (boots) | 1000 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
 | Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 AD, +16% lifesteal | Heal big from attacks |
 | Fusion Lattice | Completed | 1600 | Charge Cell, Flux Cell | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
 | Cycle Edge | Completed | 1700 | Vibro Knife, Tempo Chip x2 | +25 AD, +20 ability haste | Hit hard, cast often |
 | Riot Gauntlet | Completed | 1800 | Vibro Knife, Flak Vest, Vital Cell | +20 AD, +30 armor, +150 health | Hit back and hold ground |
-| Fracture Emitter | Completed | 2000 | Flux Cell x2 | +45 AP, ignore 25% armor | Spells pierce enemy armor |
+| Polarity Edge | Completed | 1800 | Vibro Knife, Faraday Weave, Vital Cell | +20 AD, +30 energy resist, +150 health | Hit back against spells |
+| Fracture Emitter | Completed | 2000 | Flux Cell x2 | +45 AP, ignore 25% energy resist | Spells pierce energy resist |
+| Nebula Veil | Completed | 1900 | Flux Cell, Faraday Weave x2 | +40 AP, +35 energy resist | Spell power that resists spells |
 | Signal Jammer | Completed | 1700 | Flux Cell, Vital Cell | +35 AP, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut healing with spells |
 | Lifeline Rig | Completed | 1600 | Tempo Chip, Vital Cell | +20 ability haste, +200 health, +1.5 mana/s | Cast often, stay sturdy |
 | Relay Beacon | Quest reward (ward slot) | not sold | Salvager's Kit | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
@@ -296,9 +301,9 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Ion Lance | Completed (active) | 1900 | Flux Cell x2, Charge Cell | +55 AP, +250 mana; active: a 12 m bolt, 80 + 40% AP damage and a 35% slow for 1.5 s (60 s) | Spell power with a ranged bolt |
 | Burst Capacitor | Completed (active) | 1900 | Servo Gloves, Vibro Knife, Siphon Needle | +20 AD, +25% attack speed, +5% lifesteal; active: +40% attack speed and +10% move speed for 4 s (75 s) | Attack speed on demand |
 | Survey Drone | Completed (active) | 1100 | Vital Cell, Tempo Chip | +150 health, +10 ability haste; active: a probe up to 25 m away reveals an 8 m circle for 4 s after 0.5 s, enemy wards included, and blinds those wards (60 s) | Scout ahead, find wards |
-| Interceptor Harness | Completed (active) | 1700 | Vital Cell, Flak Vest, Tempo Chip | +200 health, +20 armor, +10 ability haste, +8% heal and shield power; active: dash to an ally within 8 m, then take 30% of their damage for 3 s (90 s) | Dash in and take the hits |
+| Interceptor Harness | Completed (active) | 1700 | Vital Cell, Flak Vest, Tempo Chip | +200 health, +15 armor, +15 energy resist, +10 ability haste, +8% heal and shield power; active: dash to an ally within 8 m, then take 30% of their damage for 3 s (90 s) | Dash in and take the hits |
 | Grapnel Launcher | Completed (active) | 1800 | Vibro Knife, Vital Cell, Tempo Chip | +25 AD, +150 health, +10 ability haste; active: an 8 m grapple that flies past minions, pulls you to the enemy champion it hits and slows them 25% for 1 s; a miss refunds half (80 s) | Grapple onto a target |
-| Hardlight Cocoon | Completed (active) | 1900 | Flux Cell, Flak Vest x2 | +40 AP, +30 armor; active: stasis on yourself for 2 s (120 s) | Freeze yourself to survive |
+| Hardlight Cocoon | Completed (active) | 1900 | Flux Cell, Flak Vest, Faraday Weave | +40 AP, +20 armor, +20 energy resist; active: stasis on yourself for 2 s (120 s) | Freeze yourself to survive |
 | Stasis Projector | Completed (active) | 2000 | Flux Cell, Tempo Chip, Vital Cell | +30 AP, +15 ability haste, +150 health, +8% heal and shield power; active: stasis on an ally within 7 m for 1.5 s (120 s) | Freeze an ally out of danger |
 
 **Items and builds:** a main menu screen with an item browser and a build creator. The browser lists every item with a search box and tier and stat filters; left-click an item for its stats, active, recipe and what it builds into. The build creator picks a champion, starts empty or from one of its recommended paths or your saved builds, and takes a starter plus up to six items (right-click an item or press **Add to build**), in buy order, with an optional relic. It checks the shop's rules (one pair of boots, at most two actives, six slots). Saved builds live in `user://item_builds.cfg` on your computer (`items/saved_builds.gd`); in a match the shop lists them before the recommended paths, numbered in gold, and **Suggested next** follows the one shown. They are suggestions only. Test: `godot --headless --path . res://tests/items_screen_smoke.tscn` (add `-- /tmp/shots` without `--headless` to check it fits 1280x720 and 1600x900 and save screenshots).
@@ -309,7 +314,9 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 
 **Salvager's Kit quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Relay Beacon in your ward slot.
 
-Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Beepis's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor still reduces all damage, abilities included: there is no magic resist yet.
+Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Beepis's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor reduces kinetic damage and energy resist reduces energy damage (see Damage types below).
+
+**Damage types:** every hit is kinetic, energy or true. Kinetic damage (champion auto-attacks, melee and cannon minions, jungle monsters, attack damage abilities, Salvage Claw) is reduced by **armor**; energy damage (ability power abilities, towers, caster minions, the Relay Beast's slam, bond combos, Thermite Tag) by **energy resist**; true damage by neither (nothing deals it yet; it is there for future abilities). Both work the same way: with R resist you take 100 / (100 + R) of the damage, after the attacker's penetration (Hull Piercer for armor, Fracture Emitter for energy resist). Each ability names its type (`damage_type` in its `AbilityData`; "auto" picks energy when `ap_ratio` is above `ad_ratio`), and tooltips, the Champions screen and the hover card say which it is. Champions start with energy resist by class (Tank 32 +2.0 per level, Engage 32 +1.75, Fighter 32 +1.5, Warden 30 +1.75, Assassin 30 +1.25, Mage and Enchanter 30 +1.0, Marksman 28 +1.0). Towers, cores, gates, cannon minions, camps, drones and the Relay Beast have energy resist too. Bots swap armor items for their energy resist twins (Hullplate Armor to Faraday Shroud, Armored to Insulated Thrusters, Riot Gauntlet to Polarity Edge) when the enemy team deals mostly energy damage, and back when it deals mostly kinetic (`energy_swaps` / `kinetic_swaps` in `shop_rules.tres`). Test: `godot --headless --path . res://tests/damage_types_smoke.tscn`.
 
 ## Audio
 

@@ -6,6 +6,8 @@ extends Node3D
 var source = null
 var target = null
 var damage := 0.0
+## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE (the shooter's attack type).
+var damage_type := Unit.DMG_KINETIC
 var speed := 20.0
 var color := Color.WHITE
 ## Online clients draw the shot but the server deals the damage.
@@ -48,7 +50,7 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 		var src = source if (source != null and is_instance_valid(source)) else null
-		var dealt: float = target.take_damage(damage, src)
+		var dealt: float = target.take_damage(damage, src, damage_type)
 		if src != null:
 			src._on_attack_landed(target, dealt)
 		queue_free()

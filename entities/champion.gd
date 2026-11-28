@@ -19,6 +19,7 @@ const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
 const MAX_ATTACK_SPEED := 2.5
 const MAX_ARMOR_PEN := 0.9
+const MAX_ENERGY_PEN := 0.9
 
 var data: ChampionData
 var is_player := false
@@ -76,6 +77,7 @@ var last_spell_error := ""
 var burn_dps := 0.0
 var burn_time := 0.0
 var burn_source = null
+var burn_damage_type := DMG_KINETIC
 var _burn_tick := 0.0
 
 ## Wards this champion has placed that are still standing, oldest first.
@@ -757,14 +759,16 @@ func start_spell_cooldown(index: int) -> void:
 		spell_cooldowns[index] = s.cooldown
 
 
-## Thermite Tag: `total` damage over `duration` seconds from `src`, dealt in
-## half-second ticks. A new burn replaces the old one.
-func apply_burn(total: float, duration: float, src) -> void:
+## Thermite Tag: `total` damage of type `kind` (kinetic unless given) over
+## `duration` seconds from `src`, dealt in half-second ticks. A new burn
+## replaces the old one.
+func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> void:
 	if not alive or duration <= 0.0:
 		return
 	burn_dps = total / duration
 	burn_time = duration
 	burn_source = src
+	burn_damage_type = kind
 	_burn_tick = 0.0
 
 
@@ -776,7 +780,7 @@ func _tick_burn(delta: float) -> void:
 		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
 		var amount := burn_dps * _burn_tick
 		_burn_tick = 0.0
-		take_damage(amount, src)
+		take_damage(amount, src, burn_damage_type)
 
 
 ## Revive: back to life in the fountain at once.
@@ -919,7 +923,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 	match p.effect:
 		"bonus_damage":
 			if t_ok:
-				target.take_damage(amt, self)
+				target.take_damage(amt, self, p.damage_type_id())
 		"slow_target":
 			if t_ok:
 				target.apply_slow(p.slow_pct, p.duration)
@@ -1110,6 +1114,7 @@ func recalculate_stats() -> void:
 	max_mana = data.max_mana + data.mana_per_level * lv + float(b.get("max_mana", 0.0))
 	attack_damage = data.attack_damage + data.ad_per_level * lv + float(b.get("attack_damage", 0.0))
 	armor = data.armor + data.armor_per_level * lv + float(b.get("armor", 0.0))
+	energy_resist = data.energy_resist + data.energy_resist_per_level * lv + float(b.get("energy_resist", 0.0))
 	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
 	move_speed = data.move_speed + float(b.get("move_speed", 0.0))
 	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
@@ -1119,6 +1124,7 @@ func recalculate_stats() -> void:
 	lifesteal = float(b.get("lifesteal", 0.0))
 	heal_shield_power = float(b.get("heal_shield_power", 0.0))
 	armor_pen = clampf(float(b.get("armor_pen", 0.0)), 0.0, MAX_ARMOR_PEN)
+	energy_pen = clampf(float(b.get("energy_pen", 0.0)), 0.0, MAX_ENERGY_PEN)
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)

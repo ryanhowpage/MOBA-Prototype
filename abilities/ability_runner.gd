@@ -16,6 +16,11 @@ static func damage_against(base: float, target, a: AbilityData) -> float:
 	return base + a.missing_hp_ratio * maxf(0.0, target.max_hp - target.hp)
 
 
+## Unit.DMG_* type of an ability's damage (kinetic when there is no ability).
+static func damage_type_of(a: AbilityData) -> int:
+	return a.damage_type_id() if a != null else Unit.DMG_KINETIC
+
+
 ## Damages one enemy with an ability hit and applies its stun and slow.
 static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
@@ -24,7 +29,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	# An amplified caster (Amplifier Array) adds its bonus to every ability hit.
 	if src != null and src.has_method("amplify_bonus"):
 		base += src.amplify_bonus()
-	target.take_damage(damage_against(base, target, a), src)
+	target.take_damage(damage_against(base, target, a), src, damage_type_of(a))
 	apply_on_hit(target, a)
 	Relics.on_ability_hit(src, target, a)
 	if a != null and target != null and is_instance_valid(target):
