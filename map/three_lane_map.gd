@@ -37,6 +37,12 @@ uniform float half_width = 4.5;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -49,8 +55,19 @@ void fragment() {
 	vec2 f = fract(l / plate);
 	float seam = 1.0 - step(0.025, f.x) * step(f.x, 0.975) * step(0.04, f.y) * step(f.y, 0.96);
 	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
+	// Wear: worn grime in world space, and scuffs dragged along the lane.
+	float grime = noise(world_pos.xz * 0.11) * 0.6 + noise(world_pos.xz * 0.37) * 0.4;
+	col *= 0.78 + 0.34 * grime;
+	float scuff = noise(vec2(l.x * 0.12, l.y * 2.6) + 4.0);
+	col *= 1.0 - 0.18 * smoothstep(0.62, 0.85, scuff) * step(abs(l.y), half_width - 0.6);
+	col *= 0.93 + 0.12 * noise(world_pos.xz * 3.7);
+	// Bolts at each plate's corners and a raised lip along the lane edges.
+	vec2 fe = min(f, 1.0 - f) * plate;
+	float bolt = 1.0 - smoothstep(0.05, 0.08, length(fe - vec2(0.28)));
+	col = mix(col, hull_col * 1.8, bolt * step(fe.x, 0.5) * step(fe.y, 0.5));
 	col = mix(col, seam_col, seam * 0.8);
 	float edge = abs(l.y);
+	col *= 1.0 + 0.35 * smoothstep(half_width - 0.7, half_width - 0.45, edge) * (1.0 - smoothstep(half_width - 0.45, half_width - 0.35, edge));
 	float strip = smoothstep(half_width - 0.3, half_width - 0.24, edge) * (1.0 - smoothstep(half_width - 0.18, half_width - 0.12, edge));
 	float side = (world_pos.x - world_pos.z) * 0.7071;
 	vec3 team = side < 0.0 ? blue_col : red_col;
@@ -103,6 +120,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	Game.tower_early_seconds = layout.tower_early_seconds
 
 	_ground(parent, layout)
+	Terrain.build(parent, layout)
 
 	# Lanes (shared by both teams; paths run blue end to red end).
 	var lanes: Array = []
@@ -220,18 +238,10 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	neb.set_shader_parameter("void_col", DarkRelay.VOID)
 	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
 	ground.material_override = neb
+	# Far below the deck (map/terrain.gd), so the map floats over the nebula.
+	ground.position.y = Terrain.NEBULA_DEPTH
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ground)
-
-	# Playable area: a faint hull-coloured square so the edge of the map reads.
-	var deck := MeshInstance3D.new()
-	var deck_plane := PlaneMesh.new()
-	deck_plane.size = Game.map_half * 2.0
-	deck.mesh = deck_plane
-	deck.position.y = 0.002
-	deck.material_override = Unit.make_ground_mat(Color(DarkRelay.HULL, 0.25))
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(deck)
 
 	# River from the top-left corner to the bottom-right corner.
 	var river := MeshInstance3D.new()

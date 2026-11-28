@@ -58,6 +58,16 @@ extends Resource
 @export var major_camps := PackedVector2Array()
 @export var minor_camp: CampData
 @export var major_camp: CampData
+@export_group("Terrain")
+## Asteroid rocks that block walking, as (x, z, radius), in blue's west
+## jungle quadrant (between the top and middle lanes). The other three
+## quadrants get the same rocks reflected, so every side plays the same.
+## Keep gaps of 2 m or more between rocks so nobody gets wedged.
+@export var rocks := PackedVector3Array()
+## Loose scrap scattered over the jungle floor, per quadrant (decoration only).
+@export var debris_per_quadrant := 70
+## Seed for where the scrap and the rocks' shapes fall, so the map looks the same every match.
+@export var terrain_seed := 7
 
 @export_group("Bots")
 ## Lane index for each team slot (slot 0 on blue is you). Positionless: this

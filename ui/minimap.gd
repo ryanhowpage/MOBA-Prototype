@@ -66,6 +66,9 @@ func _draw() -> void:
 		draw_polyline(pts, COL_LANE, maxf(2.0, l.width * scale_x))
 		for p in pts:
 			draw_circle(p, maxf(1.0, l.width * scale_x * 0.5), COL_LANE)
+	# Rocks that block walking (map/terrain.gd).
+	for o in Game.obstacles:
+		draw_circle(to_map(Vector3(o.x, 0, o.y)), maxf(1.5, o.z * scale_x), Color("2E2C40"))
 	# Objective pits.
 	for key in ["salvage", "relay"]:
 		if pits.has(key):
