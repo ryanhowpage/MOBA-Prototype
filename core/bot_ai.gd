@@ -48,7 +48,7 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	if champ.skill_points > 0:
 		_spend_skill_points()
-	if champ.is_recalling() or champ.dashing:
+	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
 		return
 	if champ.at_fountain():
 		_shop()
@@ -180,7 +180,7 @@ func _wants_to_shop() -> bool:
 	var price := Shop.buy_price(champ, target)
 	# Needs a free slot unless the purchase uses up owned components.
 	var fits: bool = target.ward_slot or champ.inventory.free_slot_count() > 0 or price < target.cost
-	if champ.gold < price or not fits:
+	if Shop.spendable_gold(champ) < price or not fits:
 		return false
 	return not _enemy_valid() or Game.flat_dist(champ.global_position, enemy.global_position) > 10.0
 

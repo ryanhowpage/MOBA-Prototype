@@ -48,6 +48,12 @@ var map_info := {}
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
 var tower_early_seconds := 0.0
+## 5v5 team systems (core/team_pool.gd, data/team_rules.tres). Null on the
+## single-lane map, where gold works as before.
+var pool: TeamPool = null
+var rules: TeamRules = null
+## Ruins, Salvage drones and base teleport on the map (core/team_systems.gd).
+var team_systems = null
 
 
 func _ready() -> void:
@@ -74,6 +80,9 @@ func reset() -> void:
 	map_info = {}
 	tower_early_damage_taken = 1.0
 	tower_early_seconds = 0.0
+	pool = null
+	rules = null
+	team_systems = null
 
 
 func register(u) -> void:
@@ -119,6 +128,24 @@ func clamp_to_map(p: Vector3) -> Vector3:
 	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
 
 
+## Gives `champ` gold they earned. With the team pool on, a small share
+## (TeamRules.pool_skim) goes to their team's pool instead. `skim` false pays
+## the full amount (objective rewards, refunds). Fractions carry over so
+## small gains aren't rounded away.
+func award_gold(champ, amount: float, skim := true) -> void:
+	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
+		return
+	var keep := amount
+	if skim and pool != null and champ.team <= TEAM_RED:
+		var cut := amount * rules.pool_skim
+		pool.add(champ.team, cut)
+		keep -= cut
+	champ.gold_carry += keep
+	var whole := int(floor(champ.gold_carry + 0.0001))
+	champ.gold += whole
+	champ.gold_carry -= whole
+
+
 ## Colour for a team (blue, red, or neutral gold for monsters).
 func team_color(t: int) -> Color:
 	match t:
@@ -155,7 +182,7 @@ func _on_unit_died(u, killer) -> void:
 
 	if u.is_champion:
 		if killer_champ != null:
-			killer_champ.gold += 300
+			award_gold(killer_champ, 300)
 			var rules := LevelingRules.get_rules()
 			killer_champ.gain_xp(rules.kill_xp_base + rules.kill_xp_per_level * u.level)
 			if killer_champ.team != u.team:
@@ -164,24 +191,24 @@ func _on_unit_died(u, killer) -> void:
 
 	if u.is_monster:
 		if killer_champ != null:
-			killer_champ.gold += u.gold_value
+			award_gold(killer_champ, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
 		return
 
 	if u.is_ward:
 		if killer_champ != null and killer_champ.team != u.team:
-			killer_champ.gold += u.gold_value
+			award_gold(killer_champ, u.gold_value)
 		return
 
 	if u.is_structure:
 		for c in units:
 			if is_instance_valid(c) and c.is_champion and c.team != u.team:
-				c.gold += u.gold_value
+				award_gold(c, u.gold_value)
 		return
 
 	# Minion: gold only for the last hit.
 	if killer_champ != null and killer_champ.team != u.team:
-		killer_champ.gold += u.gold_value
+		award_gold(killer_champ, u.gold_value)
 		killer_champ.cs += 1
 
 	# XP is split between enemy champions nearby. Sharing a lane costs XP,
@@ -218,6 +245,7 @@ func _setup_input() -> void:
 	_add_key("place_ward", KEY_4)
 	_add_key("scoreboard", KEY_TAB)
 	_add_key("champion_select", KEY_F1)
+	_add_key("interact", KEY_G)
 
 
 func _add_key(action: String, key: Key, ctrl := false) -> void:

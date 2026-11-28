@@ -10,6 +10,8 @@ const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## smaller matches play on the single lane.
 const THREE_LANE: MapLayout = preload("res://data/map/three_lane.tres")
 const FIVE_V_FIVE_SIZE := 5
+## Team pool, ruins, Salvage drones and base teleport numbers (5v5 only).
+const TEAM_RULES: TeamRules = preload("res://data/team_rules.tres")
 ## Hold positions (offset across the lane) for bots on the same team, so a
 ## shared lane doesn't stack them on one spot.
 const BOT_HOLD_Z := [1.5, -1.5, 3.0, -3.0, 0.0]
@@ -51,6 +53,12 @@ func _start_match() -> void:
 	_build_environment()
 	if _team_size() >= FIVE_V_FIVE_SIZE:
 		map_info = ThreeLaneMap.build(self, THREE_LANE)
+		Game.rules = TEAM_RULES
+		Game.pool = TeamPool.new(TEAM_RULES)
+		var systems := TeamSystems.new()
+		systems.rules = TEAM_RULES
+		add_child(systems)
+		Game.team_systems = systems
 	else:
 		map_info = LaneMap.build(self)
 

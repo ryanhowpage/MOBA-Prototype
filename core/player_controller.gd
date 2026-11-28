@@ -59,6 +59,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.stop()
 	elif event.is_action_pressed("recall"):
 		champ.start_recall()
+	elif event.is_action_pressed("interact"):
+		# 5v5: recapture a ruin or pick up a drone drop (core/team_systems.gd).
+		if Game.team_systems != null:
+			var why: String = Game.team_systems.interact(champ)
+			if hud != null:
+				hud.notice(why)
 	elif event.is_action_pressed("toggle_last_hit_helper"):
 		Game.last_hit_helper = not Game.last_hit_helper
 	elif event.is_action_pressed("toggle_range"):

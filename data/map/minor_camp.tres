@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_camp")
+model_id = "minor_a"
 display_name = "Scrap mites"
 count = 3
 lead_scale = 1.6

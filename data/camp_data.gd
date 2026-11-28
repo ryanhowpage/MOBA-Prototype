@@ -5,6 +5,9 @@ extends Resource
 ## rebalance. Camps are neutral and open to anyone (no jungle-only items).
 
 @export var display_name := "Camp"
+## Which model visuals/npc_models.gd builds for it ("minor_a", "minor_b",
+## "minor_c" or "major"), once that file exists.
+@export var model_id := "minor_a"
 ## Monsters in the camp. The first one is the big one when `lead_scale` > 1.
 @export_range(1, 6) var count := 3
 ## The first monster's health and damage are multiplied by this.

@@ -161,12 +161,15 @@ func notify_changed() -> void:
 
 ## Called by Shop before a buy or sell. `gold_change` is what the
 ## transaction adds to the champion's gold (negative for a purchase).
-func record_undo(gold_change: int) -> void:
+## `pool_change` is the team pool's share of a purchase (5v5), refunded to
+## the pool on undo.
+func record_undo(gold_change: int, pool_change := 0) -> void:
 	_undo.append({
 		"slots": slots.duplicate(),
 		"ward": ward,
 		"quest_gold": quest_gold,
 		"gold_change": gold_change,
+		"pool_change": pool_change,
 	})
 	if _undo.size() > MAX_UNDO:
 		_undo.pop_front()
@@ -185,6 +188,10 @@ func undo_last() -> bool:
 	ward = snap["ward"]
 	quest_gold = snap["quest_gold"]
 	champ.gold = maxi(0, champ.gold - int(snap["gold_change"]))
+	var pool_change: int = snap.get("pool_change", 0)
+	if pool_change != 0 and Game.pool != null:
+		Game.pool.gold[champ.team] -= pool_change
+		Game.pool.changed.emit(champ.team)
 	notify_changed()
 	return true
 
@@ -285,7 +292,7 @@ func _update_roaming() -> void:
 
 
 func _earn_quest_gold(it: ItemData, amount: float) -> void:
-	champ.gold += int(amount)
+	Game.award_gold(champ, amount)
 	quest_gold += amount
 	if quest_gold >= it.param("gold_to_upgrade", 500.0):
 		_complete_quest(it)

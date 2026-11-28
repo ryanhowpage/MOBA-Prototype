@@ -4,6 +4,22 @@ extends Unit
 ## one of its allied champions inside its range.
 
 var _range_ring: MeshInstance3D
+## Set on a tower brought back online at a ruin (core/team_systems.gd). A
+## recaptured tower never gates the structures behind it.
+var is_recaptured := false
+var ruin = null
+
+
+## Turns this into a recaptured tower at `strength` (share of a fresh
+## tower's health and damage; can go above 1). Call after configure().
+func make_recaptured(r, strength: float) -> void:
+	is_recaptured = true
+	ruin = r
+	unit_name = "Recaptured tower"
+	max_hp *= strength
+	hp = max_hp
+	attack_damage *= strength
+	gold_value = 0
 
 
 func configure(t: int) -> void:
