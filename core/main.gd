@@ -87,6 +87,9 @@ func _start_match() -> void:
 	controller.cam = cam
 	add_child(controller)
 
+	# Pair synergies: bonds between champions on the same team.
+	add_child(Synergies.new())
+
 	var hud := Hud.new()
 	hud.champ = player
 	hud.enemy = red[0] if red.size() > 0 else null

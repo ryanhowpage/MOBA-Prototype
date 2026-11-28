@@ -54,6 +54,8 @@ var pool: TeamPool = null
 var rules: TeamRules = null
 ## Ruins, Salvage drones and base teleport on the map (core/team_systems.gd).
 var team_systems = null
+## Pair synergies this match (core/synergies.gd).
+var synergies = null
 
 
 func _ready() -> void:
@@ -83,6 +85,7 @@ func reset() -> void:
 	pool = null
 	rules = null
 	team_systems = null
+	synergies = null
 
 
 func register(u) -> void:

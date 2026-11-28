@@ -63,12 +63,17 @@ func _tick() -> void:
 		if Game.flat_dist(global_position, e.global_position) > ability.radius + e.radius:
 			continue
 		if dps > 0.0:
+			if Game.synergies != null and not _stunned.has(e):
+				Game.synergies.on_ability_hit(src, e)
 			e.take_damage(AbilityRunner.damage_against(dps * TICK, e, ability), src)
 			AbilityRunner.notify_hit(src, e)
 		if ability.slow_pct > 0.0:
 			e.apply_slow(ability.slow_pct, maxf(ability.slow_duration, TICK + 0.1))
+			if e.cc_by != src or not e.cc_was_stun:
+				e.mark_cc(src, maxf(ability.slow_duration, TICK + 0.1), false)
 		if ability.stun_duration > 0.0 and not _stunned.has(e):
 			_stunned[e] = true
 			e.apply_stun(ability.stun_duration)
+			e.mark_cc(src, ability.stun_duration, true)
 		if ability.silence_duration > 0.0:
 			e.apply_silence(maxf(ability.silence_duration, TICK + 0.1))

@@ -31,6 +31,11 @@ var is_champion := false
 var is_structure := false
 var is_ward := false
 var is_monster := false
+## Who last stunned or slowed this unit with an ability, until when, and
+## whether it was a stun (for pair synergy combos, core/synergies.gd).
+var cc_by = null
+var cc_until := 0.0
+var cc_was_stun := false
 var gold_value := 0
 ## Online client only: this unit mirrors one on the server (net/client_world.gd
 ## sets its state from snapshots), so it never runs the simulation itself.
@@ -141,6 +146,15 @@ func _simulate(delta: float) -> void:
 		return
 	_think(delta)
 	_tick_combat(delta)
+
+
+## Records that `src` just stunned or slowed this unit for `duration`.
+func mark_cc(src, duration: float, was_stun: bool) -> void:
+	if src == null or duration <= 0.0:
+		return
+	cc_by = src
+	cc_until = Game.match_time + duration + 0.25
+	cc_was_stun = was_stun
 
 
 ## True once the structures in front of this one are down (see `prerequisite`).
