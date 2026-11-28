@@ -21,7 +21,7 @@ slow_duration = 1.5
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Mend"
+display_name = "Nanite Mend"
 kind = "ally_heal"
 cooldown = 10.0
 mana_cost = 70.0
@@ -32,7 +32,7 @@ cast_range = 7.0
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Halo"
+display_name = "Halo Field"
 kind = "ally_shield"
 cooldown = 13.0
 mana_cost = 60.0
@@ -46,6 +46,9 @@ script = ExtResource("1_champ")
 display_name = "Lumen"
 champion_class = "Enchanter"
 color_tint = Color(0.95, 0.9, 0.6, 1)
+title = "Medical drone AI"
+faction = "Halcyon"
+lore = "A medical intelligence with thousands of running copies. Both stations print Lumen units, and every one of them believes it is the original."
 max_hp = 520.0
 hp_per_level = 85.0
 hp_regen = 1.4

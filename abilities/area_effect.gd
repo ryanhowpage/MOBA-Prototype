@@ -10,6 +10,8 @@ var damage := 0.0
 var radius := 2.0
 var delay := 0.6
 var ability: AbilityData = null
+## Only shows the flash (repulse uses it); deals no damage.
+var visual_only := false
 var _time := 0.0
 var _fired := false
 var _mat: StandardMaterial3D
@@ -51,10 +53,10 @@ func _process(delta: float) -> void:
 
 func _explode() -> void:
 	_mat.albedo_color = Color(1.0, 0.85, 0.4, 0.75)
-	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if visual_only:
+		return
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward:
 			continue
 		if Game.flat_dist(global_position, e.global_position) <= radius + e.radius:
-			e.take_damage(damage, src)
-			AbilityRunner.apply_on_hit(e, ability)
+			AbilityRunner.hit(caster, e, damage, ability)

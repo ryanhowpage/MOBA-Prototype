@@ -12,14 +12,26 @@ extends Resource
 ##             (or the caster). Wounds reduce it.
 ## engage_dash: dashes toward the cursor, up to cast_range, then hits every
 ##             enemy within `radius` of where it lands.
+## hook:      a skillshot that pulls the first enemy it hits `pull_distance`
+##             toward the caster (never closer than melee range).
+## field:     a zone at the cursor that lasts `duration` seconds once `delay`
+##             has passed. `damage` is per second, dealt in ticks; enemies
+##             inside are slowed each tick. A stun applies once per enemy.
+## haste:     `move_speed_pct` and `attack_speed_pct` for `duration` seconds,
+##             on the allied champion nearest the cursor within cast_range
+##             (cast_range 0: the caster only). `also_caster` works as for shields.
+## repulse:   hits every enemy within `radius` of the caster and knocks them
+##             `knockback` metres straight away from it.
+## blink:     teleports the caster toward the cursor, up to cast_range, at once.
 ##
-## Any ability that hits enemies (skillshot, area, engage_dash) also applies
-## `stun_duration` and `slow_pct` / `slow_duration` to each enemy it hits.
+## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
+## repulse) also applies `stun_duration` and `slow_pct` / `slow_duration` to
+## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too).
 ## With cast_range 0, an area lands on the caster itself.
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount). Grows 8% per champion level.
@@ -43,3 +55,17 @@ extends Resource
 @export var slow_duration := 0.0
 ## ally_shield / ally_heal: the caster also gets it when it targets someone else.
 @export var also_caster := false
+
+@export_group("Movement and buffs")
+## hook: how far the enemy hit is pulled toward the caster, in metres.
+@export var pull_distance := 0.0
+## repulse: how far each enemy hit is knocked away, in metres.
+@export var knockback := 0.0
+## haste: bonus movement speed as a share (0.3 = 30% faster).
+@export var move_speed_pct := 0.0
+## haste: bonus attack speed as a share (0.4 = 40% more attacks per second).
+@export var attack_speed_pct := 0.0
+## Bonus damage on each hit as a share of the target's missing health
+## (0.1 = 10% of missing health). Works on empower and on every ability that
+## hits enemies.
+@export var missing_hp_ratio := 0.0

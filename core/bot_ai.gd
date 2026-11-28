@@ -280,7 +280,27 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"empower":
 				if champ.in_attack_range(enemy):
 					return champ.cast(k, enemy.global_position)
-			"dash":
+			"hook":
+				# Pull only when healthy and not outnumbered, and not out from under its tower.
+				if dist <= a.cast_range and dist > 2.5 and hp_ratio > 0.45 and _numbers_advantage() >= 0 and not _in_enemy_tower_range(enemy.global_position, 0.0):
+					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
+			"field":
+				if a.cast_range <= 0.0:
+					if dist <= a.radius + enemy.radius - 0.3:
+						return champ.cast(k, champ.global_position)
+				elif dist <= a.cast_range + a.radius * 0.5:
+					return champ.cast(k, _predict(a.delay + 0.3))
+			"repulse":
+				# Peel when hurt, or knock away an enemy already on top of it.
+				if dist <= a.radius + enemy.radius - 0.2 and (hp_ratio < 0.6 or a.damage > 0.0):
+					return champ.cast(k, champ.global_position)
+			"haste":
+				# Speed up to chase, or to catch up an ally to the fight.
+				if dist <= 9.0 and not champ.in_attack_range(enemy) and hp_ratio > 0.4:
+					return champ.cast(k, champ.global_position)
+				if dist <= 6.0 and a.attack_speed_pct > 0.0 and champ.in_attack_range(enemy):
+					return champ.cast(k, champ.global_position)
+			"dash", "blink":
 				pass
 	return false
 
@@ -352,9 +372,11 @@ func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
-		if a.kind == "dash" and champ.can_cast(k):
+		if a.kind in ["dash", "blink"] and champ.can_cast(k):
 			champ.cast(k, home)
 			return
+		if a.kind == "haste" and champ.can_cast(k):
+			champ.cast(k, champ.global_position)
 		if a.kind == "shield" and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
 	champ.order_move(home)

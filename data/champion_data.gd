@@ -7,6 +7,15 @@ extends Resource
 @export var champion_class := "Marksman"
 @export var color_tint := Color(1, 1, 1)
 
+@export_group("Story")
+## Short descriptor shown under the name, e.g. "Courier pilot".
+@export var title := ""
+## Halcyon, Kestrel or Drifter (corridor freelancer). Story only: any
+## champion can play for either team.
+@export_enum("Halcyon", "Kestrel", "Drifter") var faction: String = "Drifter"
+## One or two sentences of background.
+@export_multiline var lore := ""
+
 @export_group("Health and mana")
 @export var max_hp := 600.0
 @export var hp_per_level := 95.0

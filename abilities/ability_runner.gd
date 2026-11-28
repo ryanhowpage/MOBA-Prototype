@@ -7,6 +7,34 @@ static func scaled_damage(caster, a: AbilityData) -> float:
 	return a.damage * (1.0 + 0.08 * (caster.level - 1)) + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
 
 
+## The damage one hit of `a` deals to `target`: `base` (from scaled_damage)
+## plus the ability's share of the target's missing health.
+static func damage_against(base: float, target, a: AbilityData) -> float:
+	if a == null or a.missing_hp_ratio <= 0.0 or target == null:
+		return base
+	return base + a.missing_hp_ratio * maxf(0.0, target.max_hp - target.hp)
+
+
+## Damages one enemy with an ability hit and applies its stun and slow.
+static func hit(caster, target, base: float, a: AbilityData) -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	target.take_damage(damage_against(base, target, a), src)
+	apply_on_hit(target, a)
+
+
+## Pulls `target` toward the caster by the hook's pull_distance, stopping at
+## melee range.
+static func pull(caster, target, a: AbilityData) -> void:
+	if caster == null or not is_instance_valid(caster) or not caster.alive or not target.alive:
+		return
+	var to := Vector3(caster.global_position.x - target.global_position.x, 0.0, caster.global_position.z - target.global_position.z)
+	var gap: float = to.length() - (caster.radius + target.radius + 0.3)
+	var dist := minf(a.pull_distance, gap)
+	if dist <= 0.05:
+		return
+	target.knock_to(target.global_position + to.normalized() * dist, maxf(a.speed, 12.0))
+
+
 ## Applies the ability's stun and slow to an enemy it just hit.
 static func apply_on_hit(target, a: AbilityData) -> void:
 	if a == null or target == null or not is_instance_valid(target) or not target.alive:
@@ -49,6 +77,29 @@ static func _engage_land(caster, a: AbilityData) -> void:
 	zone.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 
 
+## Hits every enemy near the caster and knocks each one straight away from it.
+static func _repulse(caster, a: AbilityData) -> void:
+	var base := scaled_damage(caster, a)
+	var c: Vector3 = caster.global_position
+	for e in Game.enemies_of(caster.team):
+		if e.is_structure or e.is_ward or not e.alive:
+			continue
+		if Game.flat_dist(c, e.global_position) > a.radius + e.radius:
+			continue
+		hit(caster, e, base, a)
+		if not e.alive or a.knockback <= 0.0:
+			continue
+		var away := Vector3(e.global_position.x - c.x, 0.0, e.global_position.z - c.z)
+		if away.length() < 0.05:
+			away = Vector3(sin(caster.rotation.y), 0.0, cos(caster.rotation.y))
+		e.knock_to(e.global_position + away.normalized() * a.knockback, maxf(a.speed, 12.0))
+	var ring := AreaEffect.new()
+	ring.setup(caster, 0.0, a.radius, 0.0, null)
+	ring.visual_only = true
+	Game.world.add_child(ring)
+	ring.global_position = Vector3(c.x, 0.0, c.z)
+
+
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	var origin: Vector3 = caster.global_position
 	var dir := Vector3(point.x - origin.x, 0.0, point.z - origin.z)
@@ -78,6 +129,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			zone.global_position = target
 		"empower":
 			caster.bonus_next_attack = scaled_damage(caster, a)
+			caster.bonus_missing_hp_ratio = a.missing_hp_ratio
 			caster.empower_time = a.duration
 			caster._attack_cooldown = 0.0
 		"shield":
@@ -96,3 +148,34 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
 			caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner._engage_land(caster, a))
+		"hook":
+			var s := Skillshot.new()
+			s.setup(caster, dir, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)
+			Game.world.add_child(s)
+			s.global_position = origin + Vector3(0, 1.0, 0)
+		"field":
+			var target := Vector3(point.x, 0.0, point.z)
+			if a.cast_range <= 0.0:
+				target = Vector3(origin.x, 0.0, origin.z)
+			elif Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			var field := FieldEffect.new()
+			field.setup(caster, scaled_damage(caster, a), a)
+			Game.world.add_child(field)
+			field.global_position = target
+		"haste":
+			var t = caster
+			if a.cast_range > 0.0:
+				t = ally_target(caster, point, a.cast_range)
+			t.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
+			if a.also_caster and t != caster:
+				caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
+		"repulse":
+			_repulse(caster, a)
+		"blink":
+			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
+			var dest := Game.clamp_to_map(origin + dir * dist)
+			caster.global_position = Vector3(dest.x, origin.y, dest.z)
+			caster._last_pos = caster.global_position
+			caster.move_target = null

@@ -226,6 +226,7 @@ func _simulate(delta: float) -> void:
 		empower_time -= delta
 		if empower_time <= 0.0:
 			bonus_next_attack = 0.0
+			bonus_missing_hp_ratio = 0.0
 
 	if at_fountain():
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
@@ -338,7 +339,7 @@ func is_recalling() -> bool:
 # ------------------------------------------------------------- abilities
 
 func can_cast(key: String) -> bool:
-	if not alive or dashing or is_stunned() or not abilities.has(key):
+	if not alive or dashing or knocked or is_stunned() or not abilities.has(key):
 		return false
 	var a: AbilityData = abilities[key]
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
@@ -476,6 +477,13 @@ func _on_stunned() -> void:
 	cancel_recall()
 
 
+func _on_knocked() -> void:
+	cancel_recall()
+	dashing = false
+	_dash_arrive = Callable()
+	move_target = null
+
+
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
 	if inventory != null:
@@ -493,6 +501,9 @@ func _on_death(killer) -> void:
 	recall_left = -1.0
 	shield = 0.0
 	bonus_next_attack = 0.0
+	bonus_missing_hp_ratio = 0.0
+	knocked = false
+	haste_time = 0.0
 	wounded_time = 0.0
 	respawn_left = 4.0 + 1.5 * level
 	visible = false

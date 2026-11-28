@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
 key = "Q"
-display_name = "Flare"
+display_name = "Vent Flare"
 kind = "area"
 cooldown = 5.0
 mana_cost = 50.0
@@ -19,7 +19,7 @@ delay = 0.7
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Cinder Bolt"
+display_name = "Plasma Bolt"
 kind = "skillshot"
 cooldown = 7.0
 mana_cost = 50.0
@@ -32,7 +32,7 @@ width = 0.8
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Ash Veil"
+display_name = "Heat Shield"
 kind = "shield"
 cooldown = 14.0
 mana_cost = 60.0
@@ -45,6 +45,9 @@ script = ExtResource("1_champ")
 display_name = "Ember"
 champion_class = "Mage"
 color_tint = Color(1, 0.7, 0.45, 1)
+title = "Reactor technician"
+faction = "Kestrel"
+lore = "Kept Kestrel's reactor from melting down for six years by venting the excess. Now she vents it at people."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.4

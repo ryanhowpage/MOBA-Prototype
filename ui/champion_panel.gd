@@ -65,7 +65,7 @@ func _ability_tooltip(a: AbilityData) -> String:
 		if a.ap_ratio > 0.0:
 			ratios += "  +%d%% AP" % int(a.ap_ratio * 100.0)
 		lines.append("%s %d%s" % [what, int(a.damage), ratios])
-	if a.cast_range > 0.0 and a.kind in ["skillshot", "dash", "area"]:
+	if a.cast_range > 0.0 and a.kind in ["skillshot", "dash", "area", "hook", "field", "blink"]:
 		lines.append("Range %.0f" % a.cast_range)
 	return "\n".join(lines)
 

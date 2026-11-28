@@ -47,12 +47,25 @@ var prerequisite = null
 var shield := 0.0
 var shield_time := 0.0
 var bonus_next_attack := 0.0
+## Extra damage on the empowered attack, as a share of the target's missing health.
+var bonus_missing_hp_ratio := 0.0
 
 # Crowd control. A stunned unit can't move, attack or cast; a slowed unit
 # moves `slow_pct` slower. Apply through apply_stun / apply_slow.
 var stun_time := 0.0
 var slow_time := 0.0
 var slow_pct := 0.0
+
+# Haste: a timed move and attack speed boost. Apply through apply_haste.
+var haste_time := 0.0
+var haste_move_pct := 0.0
+var haste_attack_pct := 0.0
+
+# Knockback and pulls: the unit slides to knock_target and can't act until it
+# arrives. Apply through knock_to.
+var knocked := false
+var _knock_target := Vector3.ZERO
+var _knock_speed := 0.0
 
 ## Seconds left during which this champion counts as having attacked an
 ## enemy champion. Nearby enemy minions and towers switch to it.
@@ -107,6 +120,11 @@ func _simulate(delta: float) -> void:
 			shield = 0.0
 	if slow_time > 0.0:
 		slow_time = maxf(0.0, slow_time - delta)
+	if haste_time > 0.0:
+		haste_time = maxf(0.0, haste_time - delta)
+	if knocked:
+		_tick_knock(delta)
+		return
 	if stun_time > 0.0:
 		stun_time = maxf(0.0, stun_time - delta)
 		return
@@ -161,7 +179,7 @@ func _tick_combat(delta: float) -> void:
 		if in_attack_range(attack_target):
 			face_point(attack_target.global_position)
 			if _attack_cooldown <= 0.0:
-				var period := 1.0 / attack_speed
+				var period := 1.0 / current_attack_speed()
 				_windup_left = period * windup_fraction
 				_attack_cooldown = period
 			return
@@ -184,7 +202,10 @@ func _attack_damage_against(_t) -> float:
 
 func _release_attack(t) -> void:
 	var dmg := _attack_damage_against(t) + bonus_next_attack
+	if bonus_next_attack > 0.0 and bonus_missing_hp_ratio > 0.0:
+		dmg += bonus_missing_hp_ratio * maxf(0.0, t.max_hp - t.hp)
 	bonus_next_attack = 0.0
+	bonus_missing_hp_ratio = 0.0
 	if projectile_speed <= 0.0:
 		var dealt: float = t.take_damage(dmg, self)
 		_on_attack_landed(t, dealt)
@@ -255,9 +276,55 @@ func is_slowed() -> bool:
 	return slow_time > 0.0
 
 
-## Move speed after slows.
+## Move speed after slows and haste.
 func current_move_speed() -> float:
-	return move_speed * (1.0 - slow_pct) if slow_time > 0.0 else move_speed
+	var s := move_speed * (1.0 - slow_pct) if slow_time > 0.0 else move_speed
+	if haste_time > 0.0:
+		s *= 1.0 + haste_move_pct
+	return s
+
+
+## Attacks per second after haste.
+func current_attack_speed() -> float:
+	return attack_speed * (1.0 + haste_attack_pct) if haste_time > 0.0 else attack_speed
+
+
+## Speeds the unit up for `duration` seconds. The stronger boost of each kind wins.
+func apply_haste(move_pct: float, attack_pct: float, duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	var active := haste_time > 0.0
+	haste_move_pct = maxf(move_pct, haste_move_pct if active else 0.0)
+	haste_attack_pct = maxf(attack_pct, haste_attack_pct if active else 0.0)
+	haste_time = maxf(haste_time, duration)
+
+
+## Slides the unit to `dest` at `spd` metres per second. It can't move, attack
+## or cast until it arrives. Structures and wards don't move.
+func knock_to(dest: Vector3, spd: float) -> void:
+	if not alive or is_structure or is_ward or move_speed <= 0.0:
+		return
+	_knock_target = Game.clamp_to_map(Vector3(dest.x, global_position.y, dest.z))
+	_knock_speed = maxf(spd, 1.0)
+	knocked = true
+	cancel_attack()
+	_on_knocked()
+
+
+func _tick_knock(delta: float) -> void:
+	var to := Vector3(_knock_target.x - global_position.x, 0.0, _knock_target.z - global_position.z)
+	var d := to.length()
+	var step := _knock_speed * delta
+	if d <= step:
+		global_position = Vector3(_knock_target.x, global_position.y, _knock_target.z)
+		knocked = false
+	else:
+		global_position += to / d * step
+
+
+## Subclasses cancel channels, dashes and so on here.
+func _on_knocked() -> void:
+	pass
 
 
 func _on_stunned() -> void:

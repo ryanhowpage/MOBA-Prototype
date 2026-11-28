@@ -155,9 +155,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	enemy.stun_time = 0.0
 	enemy.slow_time = 0.0
 	enemy.shield = 0.0
+	enemy.knocked = false
+	p.haste_time = 0.0
+	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind == "area" and a.cast_range <= 0.0:
+	if a.kind in ["area", "field", "repulse"] and a.cast_range <= 0.0:
 		dist = 1.0
+	if a.kind == "hook":
+		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
 	_place(enemy, me + fwd * dist)
 	ally.hp = ally.max_hp * 0.5
 	ally.shield = 0.0
@@ -167,7 +172,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield"]:
+	if a.kind in ["ally_heal", "ally_shield"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	var mana_before: float = p.mana
 	var hp_before: float = enemy.hp
@@ -193,6 +198,43 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(enemy.slow_time > 0.0, label + ": slows")
 			if a.kind == "engage_dash":
 				_check(_flat(p.global_position, me) > 1.0, label + ": dashes in")
+		"hook":
+			var gap_before := _flat(p.global_position, enemy.global_position)
+			await _wait(0.9)
+			_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			var gap_after := _flat(p.global_position, enemy.global_position)
+			_check(gap_after < gap_before - 0.5, label + ": pulls the enemy in (%.1f -> %.1f m)" % [gap_before, gap_after])
+			if a.slow_pct > 0.0:
+				_check(enemy.slow_time > 0.0, label + ": slows")
+		"field":
+			var was_slowed := false
+			var was_stunned := false
+			var until := Time.get_ticks_msec() + int((a.delay + 1.2) * 1000.0)
+			while Time.get_ticks_msec() < until:
+				was_slowed = was_slowed or enemy.slow_time > 0.0
+				was_stunned = was_stunned or enemy.stun_time > 0.0
+				await get_tree().process_frame
+			if a.damage > 0.0:
+				_check(enemy.hp < hp_before, label + ": burns the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.slow_pct > 0.0:
+				_check(was_slowed, label + ": slows")
+			if a.stun_duration > 0.0:
+				_check(was_stunned, label + ": stuns")
+		"repulse":
+			var gap_before := _flat(p.global_position, enemy.global_position)
+			await _wait(0.6)
+			if a.damage > 0.0:
+				_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			var gap_after := _flat(p.global_position, enemy.global_position)
+			_check(gap_after > gap_before + 0.5, label + ": knocks the enemy away (%.1f -> %.1f m)" % [gap_before, gap_after])
+		"haste":
+			var who = ally if a.cast_range > 0.0 else p
+			_check(who.haste_time > 0.0 and who.current_move_speed() > who.move_speed, label + ": speeds up %s (%.1f -> %.1f)" % ["the ally" if who == ally else "you", who.move_speed, who.current_move_speed()])
+			if a.also_caster and who != p:
+				_check(p.haste_time > 0.0, label + ": speeds you up too")
+		"blink":
+			await _frames(2)
+			_check(_flat(p.global_position, me) > 1.0, label + ": teleports you %.1f m" % _flat(p.global_position, me))
 		"dash":
 			await _wait(0.8)
 			_check(_flat(p.global_position, me) > 1.0, label + ": moves you %.1f m" % _flat(p.global_position, me))
