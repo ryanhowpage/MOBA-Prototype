@@ -190,7 +190,7 @@ func _draw_ability(font: Font, i: int) -> void:
 	var learnable: bool = champ.can_level_ability(key)
 
 	draw_rect(r, DarkRelay.HULL if not a.is_ultimate() else DarkRelay.HULL.lerp(COL_PASSIVE, 0.15))
-	# Name centred in the box (one or two lines), under the key badge.
+	# Name centered in the box (one or two lines), under the key badge.
 	var name_h := font.get_multiline_string_size(a.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6, 11).y
 	_text(font, Vector2(r.position.x + 3, r.position.y + (r.size.y - name_h) / 2.0 + 16), a.display_name, 11, COL_TEXT, r.size.x - 6, HORIZONTAL_ALIGNMENT_CENTER, true)
 	_draw_rank_pips(r, key, rank, learnable)

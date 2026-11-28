@@ -105,17 +105,17 @@ func _pit() -> Vector3:
 func _spawn_drones() -> void:
 	drone_packs_spawned += 1
 	drones.clear()
-	var centre := _pit()
+	var center := _pit()
 	for i in rules.drone_count:
 		var d := SalvageDrone.new()
 		d.configure_drone(rules)
 		var a := TAU * i / rules.drone_count
-		d.home = centre + Vector3(cos(a), 0.0, sin(a)) * 2.6
+		d.home = center + Vector3(cos(a), 0.0, sin(a)) * 2.6
 		d.camp = self
 		d.died.connect(_on_drone_died)
 		Game.world.add_child(d)
 		d.global_position = d.home
-		d.face_point(centre)
+		d.face_point(center)
 		drones.append(d)
 	drones_spawned.emit(drone_packs_spawned)
 

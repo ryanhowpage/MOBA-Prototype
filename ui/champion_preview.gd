@@ -13,7 +13,7 @@ const TURN_SPEED := 32.0
 ## Seconds between the little attack and cast flourishes.
 const FLOURISH_EVERY := 3.5
 
-## Team colour for the model's glowing edges.
+## Team color for the model's glowing edges.
 var team_color := Color(0.3, 0.55, 1.0)
 
 var _viewport: SubViewport
@@ -68,7 +68,7 @@ func _build_stage() -> void:
 	rim.light_energy = 0.8
 	_stage.add_child(rim)
 
-	# The pad: a dark disc with a glowing ring in the team colour.
+	# The pad: a dark disc with a glowing ring in the team color.
 	_pad = MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 1.0

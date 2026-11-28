@@ -52,7 +52,7 @@ func _build() -> void:
 	_flame_l.material_override = _flame_mat
 	_flame_r.material_override = _flame_mat
 
-	# Railgun held low across the body, muzzle forward-left of centre.
+	# Railgun held low across the body, muzzle forward-left of center.
 	_gun = pivot(Vector3(-0.12, 0.3, 0.2), _torso)
 	_gun.rotation_degrees = Vector3(0, 12, 0)
 	part(box(0.1, 0.12, 1.75), mat_hull, Vector3(0, 0, 0.35), Vector3.ZERO, Vector3.ONE, _gun)

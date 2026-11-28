@@ -82,7 +82,7 @@ const TIERS := ["starter", "component", "completed"]
 @export var hp_regen := 0.0
 ## Per second.
 @export var mana_regen := 0.0
-## Flat, in metres per second.
+## Flat, in meters per second.
 @export var move_speed := 0.0
 
 @export_group("Effect")

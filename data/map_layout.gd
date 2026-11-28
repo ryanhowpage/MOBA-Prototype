@@ -3,11 +3,11 @@ extends Resource
 ## Where everything sits on the 5v5 three-lane map, and the numbers that come
 ## with it. Positions are given for the blue team (bottom-left base) on the
 ## ground plane as (x, z); the red team gets the same layout turned half a
-## turn around the map's centre, so the map is mirrored. Edit
+## turn around the map's center, so the map is mirrored. Edit
 ## data/map/three_lane.tres to move things or retune them.
 
 @export var display_name := "Three lanes"
-## Half the side of the playable square, in metres.
+## Half the side of the playable square, in meters.
 @export var map_half := 58.0
 ## Size of the nebula floor and fog plane (bigger than the playable square).
 @export var floor_size := 220.0
@@ -25,7 +25,7 @@ extends Resource
 @export var lane_paths: Array[PackedVector2Array] = []
 @export var lane_width := 9.0
 ## Per lane, how far from your own end of the lane your [outer, inner]
-## towers stand, in metres along the path.
+## towers stand, in meters along the path.
 @export var lane_tower_distances: Array[PackedFloat32Array] = []
 ## How far from your own end each lane's gate stands.
 @export var gate_distance := 5.0

@@ -14,7 +14,7 @@ extends Resource
 @export var champion_a: ChampionData
 @export var champion_b: ChampionData
 @export_enum("proximity", "passive", "combo") var trigger: String = "proximity"
-## Proximity: how close the two must be, in metres.
+## Proximity: how close the two must be, in meters.
 @export var range := 6.0
 ## Proximity and passive: stat bonuses for both, keyed like item stats
 ## (armor, attack_speed_pct, move_speed, ability_haste, hp_regen, ...).

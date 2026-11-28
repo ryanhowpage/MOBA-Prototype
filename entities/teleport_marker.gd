@@ -2,7 +2,7 @@ class_name TeleportMarker
 extends Node3D
 ## Where a base teleport will land, shown to both teams while the champion
 ## channels (counterplay: the enemy can wait for you). Presentation only; it
-## removes itself when the channel ends or is cancelled.
+## removes itself when the channel ends or is canceled.
 
 var champ = null
 var team_color := Color.WHITE

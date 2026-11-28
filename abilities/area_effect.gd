@@ -40,7 +40,7 @@ func _ready() -> void:
 	mi.material_override = _mat
 	add_child(mi)
 
-	# A solid edge in the same colour, so the circle reads on the dark lane.
+	# A solid edge in the same color, so the circle reads on the dark lane.
 	var edge := MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = radius - 0.07
