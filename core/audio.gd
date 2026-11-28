@@ -63,6 +63,7 @@ const MIX := {
 	"structure_destroyed": [0.0, 0.0, 2], "ward_place": [-8.0, 0.03, 2],
 	"ward_destroyed": [-8.0, 0.05, 2], "drone_death": [-8.0, 0.08, 3],
 	"recall_start": [-9.0, 0.0, 4], "recall_done": [-6.0, 0.0, 3], "recall_depart": [-6.0, 0.03, 3],
+	"teleport_lock": [-7.0, 0.02, 2],
 	"ruin_recapture": [-3.0, 0.0, 2],
 	# UI bus (heard the same wherever the camera is).
 	"gold": [-12.0, 0.04, 3], "gold_big": [-6.0, 0.0, 2],
@@ -339,6 +340,11 @@ func _heard(u) -> bool:
 	return Game.can_see(me.team, u)
 
 
+## True if the player's team sees `pos` (or `u` is on it).
+func _heard_at(u, pos: Vector3) -> bool:
+	return RecallFx._seen_point(u, pos)
+
+
 func _is_me(u) -> bool:
 	return u != null and is_instance_valid(u) and u == Game.player
 
@@ -413,6 +419,12 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"channel_cancel":
 			if unit != null:
 				_stop_channel(unit)
+		"teleport_start":
+			# The landing locks on: heard there by anyone who would see the
+			# marker (everyone for a base teleport).
+			var land: Vector3 = info.get("point", pos)
+			if info.get("kind", "") == "base" or _heard_at(unit, land):
+				play_at("teleport_lock", land)
 		"recall_depart":
 			if unit != null:
 				_stop_channel(unit)
