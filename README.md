@@ -22,6 +22,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
 
+**Hover card check (optional):** `godot --path . res://tests/hover_preview_screenshot.tscn -- /tmp/shots` hovers champions in single player select and in a hosted draft, scrolls through their abilities, checks the hover card (3D model, passive, Q/W/E/R) and saves screenshots to the folder given. It needs a window, so it doesn't run with `--headless`.
+
 **Model showcase (optional):** `godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=dart,gravel,lumen` renders champion models (leave out `names=` for all of them) on both teams and in every animation state, writes `lineup.png` and `poses.png` to `out`, and quits. It needs a window, so it doesn't run with `--headless`.
 
 ## Online play

@@ -8,7 +8,9 @@ extends Control
 ## across the top, each team's picks down the sides (teammates' hovers in
 ## italics), whose turn it is and the timer in the middle, and the champion
 ## grid. Click a champion to hover it (teammates see that), then Lock in (or
-## double-click, or Enter) on your turn.
+## double-click, or Enter) on your turn. Hovering a champion card shows its
+## 3D model and abilities beside it (ui/champion_hover_card.gd); the mouse
+## wheel steps through the passive and Q/W/E/R.
 ##
 ## Read-only: every choice goes to the server through DedicatedServer, and
 ## the screen redraws from the `_lobby` and `_draft` messages it sends back.
@@ -39,6 +41,11 @@ var _detail: RichTextLabel
 var _ready_btn: Button
 var _start_btn: Button
 var _lock_btn: Button
+var _scroll: ScrollContainer
+## Path of the champion card under the mouse ("" for none), and the floating
+## card beside it.
+var _hover := ""
+var _hover_card: ChampionHoverCard
 
 
 func _ready() -> void:
@@ -71,10 +78,44 @@ func _process(delta: float) -> void:
 	if _time_left > 0.0:
 		_time_left = maxf(0.0, _time_left - delta)
 		_update_banner()
+	_update_hover()
 	var cd: float = net.lobby.get("countdown", -1.0) if net != null else -1.0
 	if cd >= 0.0 and _phase() == DedicatedServer.PHASE_LOBBY:
 		net.lobby.countdown = maxf(0.0, cd - delta)
 		_update_banner()
+
+
+## Mouse wheel over a champion card steps through its passive and abilities
+## (instead of scrolling the grid).
+func _input(event: InputEvent) -> void:
+	if _hover == "" or not (event is InputEventMouseButton and event.pressed):
+		return
+	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_hover_card.cycle(1)
+	elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_hover_card.cycle(-1)
+	else:
+		return
+	_hover_card.show_for(_by_path[_hover], _cards[_hover].get_global_rect())
+	get_viewport().set_input_as_handled()
+
+
+func _update_hover() -> void:
+	var at := ""
+	var mouse := get_viewport().get_mouse_position()
+	if _scroll.is_visible_in_tree() and _scroll.get_global_rect().has_point(mouse):
+		for path in _cards:
+			var card: PanelContainer = _cards[path]
+			if card.mouse_filter != Control.MOUSE_FILTER_IGNORE and card.get_global_rect().has_point(mouse):
+				at = path
+				break
+	if at == _hover:
+		return
+	_hover = at
+	if at == "":
+		_hover_card.show_for(null, Rect2())
+	else:
+		_hover_card.show_for(_by_path[at], _cards[at].get_global_rect())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -140,6 +181,7 @@ func _build() -> void:
 		_teams_row.add_child(_team_boxes[i + 1].panel)
 
 	var scroll := ScrollContainer.new()
+	_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	mid.add_child(scroll)
@@ -175,6 +217,8 @@ func _build() -> void:
 	_lock_btn = _button("Lock in  (Enter)", _lock)
 	buttons.add_child(_lock_btn)
 	buttons.add_child(_button("Leave  (Esc)", func() -> void: _back_to_menu("")))
+	_hover_card = ChampionHoverCard.new()
+	add_child(_hover_card)
 
 
 func _team_box() -> Dictionary:
@@ -204,7 +248,7 @@ func _make_card(d: ChampionData) -> PanelContainer:
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.gui_input.connect(_on_card_input.bind(d.resource_path))
-	card.tooltip_text = "%s\n%s" % [d.display_name, d.description]
+	# No tooltip: the hover card (ChampionHoverCard) shows the description.
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
