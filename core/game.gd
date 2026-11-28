@@ -41,6 +41,11 @@ var vision = null
 var picked_champion: ChampionData = null
 ## Champions per team chosen on the select screen (0 = data/match_setup.tres).
 var picked_team_size := 0
+## Bot picks from the select screen, per team ([blue, red]), indexed by team
+## slot. Champions: a ChampionData or null (the roster's usual champion).
+## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
+var picked_bot_champions: Array = [[], []]
+var picked_bot_lanes: Array = [[], []]
 ## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty
 ## means the default for the champion's class.
 var picked_relics: Array = []
@@ -210,7 +215,7 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 			continue
 		var n := d / dl if dl > 0.001 else (Vector2(from.x, from.z) - c).normalized()
 		var q := c + n * rr
-		# Walking straight at the rock's centre: step around it instead of stalling.
+		# Walking straight at the rock's center: step around it instead of stalling.
 		if mv.length() > 0.0001 and n.dot(mv.normalized()) < -0.92:
 			q += Vector2(-n.y, n.x) * mv.length()
 		p = Vector3(q.x, p.y, q.y)
@@ -246,7 +251,7 @@ func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
 	fx.emit(kind, unit, p, info)
 
 
-## Colour for a team (blue, red, or neutral gold for monsters).
+## Color for a team (blue, red, or neutral gold for monsters).
 func team_color(t: int) -> Color:
 	match t:
 		TEAM_BLUE:
@@ -346,6 +351,8 @@ func _setup_input() -> void:
 	_add_key("toggle_last_hit_helper", KEY_H)
 	_add_key("toggle_shop", KEY_P)
 	_add_key("place_ward", KEY_4)
+	_add_key("item_active_1", KEY_Z)
+	_add_key("item_active_2", KEY_X)
 	_add_key("scoreboard", KEY_TAB)
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)
@@ -358,13 +365,20 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("toggle_fullscreen", KEY_F11)
+	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
 
 
-func _add_key(action: String, key: Key, ctrl := false) -> void:
-	if InputMap.has_action(action):
-		return
-	InputMap.add_action(action)
+## Binds `key` to `action`, registering the action if it's new. Call it again
+## with the same action to add a second key (F11 and Alt+Enter).
+func _add_key(action: String, key: Key, ctrl := false, alt := false) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
 	var ev := InputEventKey.new()
 	ev.physical_keycode = key
 	ev.ctrl_pressed = ctrl
+	ev.alt_pressed = alt
+	for old in InputMap.action_get_events(action):
+		if old is InputEventKey and old.physical_keycode == key and old.ctrl_pressed == ctrl and old.alt_pressed == alt:
+			return
 	InputMap.action_add_event(action, ev)

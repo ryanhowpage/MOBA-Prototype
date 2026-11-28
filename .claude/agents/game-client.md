@@ -34,7 +34,7 @@ with GDScript. Read `CLAUDE.md` at the repository root first and follow it.
   proper interpolation scheme.
 - **Readability over spectacle.** Every effect should tell the player something (who
   is attacking, where an ability will land, what is on cooldown). Keep effects short
-  and team-coloured.
+  and team-colored.
 - **Server-ready.** Keep visuals and input separate from simulation logic so Phase 3
   can run the simulation headless on a server with no client code.
 - Placeholder art is primitive meshes. Keep new visuals cheap and consistent with

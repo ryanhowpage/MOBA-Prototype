@@ -65,6 +65,13 @@ func cast(key: String, target_point: Vector3) -> bool:
 	return true
 
 
+func use_active(index: int, target_point: Vector3) -> bool:
+	if not can_use_active(index):
+		return false
+	net.send_use_active(index, target_point)
+	return true
+
+
 func order_level_ability(key: String) -> bool:
 	if not can_level_ability(key):
 		return false

@@ -1,7 +1,7 @@
 extends ChampionModel
 ## Coil, Fighter: a heavy brawler with oversized magnetic gauntlets wrapped in
 ## stacked cobalt coil rings, a live arc of force jumping between the fists,
-## and scrap stuck to the armour. Punches alternate fists; a cast claps the
+## and scrap stuck to the armor. Punches alternate fists; a cast claps the
 ## gauntlets together and the arc blazes.
 
 var _arc: MeshInstance3D
@@ -18,7 +18,7 @@ func _build() -> void:
 	for s in [-1.0, 1.0]:
 		part(box(0.26, 0.2, 0.4), mat_hull, Vector3(0.3 * s, 0.68, 0), Vector3(0, 0, -15 * s), Vector3.ONE, torso)
 	part(box(0.62, 0.05, 0.37), mat_team, Vector3(0, 0.36, 0), Vector3.ZERO, Vector3.ONE, torso)
-	# Scrap stuck to the armour.
+	# Scrap stuck to the armor.
 	part(box(0.1, 0.06, 0.04), mat_trim, Vector3(0.12, 0.52, 0.19), Vector3(0, 0, 25), Vector3.ONE, torso)
 	part(box(0.07, 0.09, 0.04), mat_trim, Vector3(-0.15, 0.42, 0.19), Vector3(0, 0, -15), Vector3.ONE, torso)
 	_coil_mat = DarkRelay.glow_mat(tint, 1.4)

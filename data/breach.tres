@@ -69,7 +69,7 @@ stun_per_rank = 0.25
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Momentum"
-description = "Casting an ability braces your armour into a short shield (8 s cooldown)."
+description = "Casting an ability braces your armor into a short shield (8 s cooldown)."
 trigger = "ability_cast"
 effect = "shield_self"
 cooldown = 8.0

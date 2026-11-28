@@ -37,4 +37,4 @@ walls = PackedVector4Array(-41.3, -32, -41.3, -22, -41.3, -17.5, -41.3, 3.5, -41
 wall_thickness = 0.8
 wall_height = 1.1
 major_camp_cells = PackedStringArray("power", "signal")
-bot_lanes = PackedInt32Array(0, 1, 2, 2, 0)
+bot_lanes = PackedInt32Array(0, 1, 2, 0, 3)

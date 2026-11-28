@@ -3,17 +3,28 @@ extends CanvasLayer
 ## Pre-match screen for testing: pick which champion you play and the team
 ## size, then start. Lists every ChampionData resource in res://data/, so a new
 ## champion shows up here as soon as its .tres file exists. Bots fill every
-## other slot from the rosters in data/match_setup.tres. Read-only: it only
-## reports the choice through `confirmed`; core/main.gd starts the match.
+## other slot from the rosters in data/match_setup.tres, unless you pick a
+## champion for a bot slot in the Bots rows below the team size (and, in 5v5,
+## the lane that bot plays or the jungle). Read-only: it only reports the
+## choice through `confirmed` and `bot_champions` / `bot_lanes`; core/main.gd
+## starts the match.
 ##
 ## Click a card or press 1-9 (or the arrow keys) to pick. Enter or Start begins.
-## Cards wrap into a grid of GRID_COLUMNS, so the whole roster fits on screen.
+## Cards wrap into a grid of up to GRID_COLUMNS (fewer in a narrow window)
+## inside a scrolling window GRID_VISIBLE_ROWS tall (one row in a short
+## window; mouse wheel or the scroll bar), so the bot rows, relics and Start
+## have room below it from 1280x720 up.
+## Hovering a card shows that champion's 3D model turning beside it, with its
+## passive and abilities (ui/champion_hover_card.gd; Shift + mouse wheel to
+## step through them).
 
 signal confirmed(pick: ChampionData, team_size: int)
 
 const DATA_DIR := "res://data/"
 const CARD_SIZE := Vector2(178, 0)
 const GRID_COLUMNS := 8
+## Rows of cards the champion window shows before it scrolls.
+const GRID_VISIBLE_ROWS := 2
 const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85)}
 const COL_BG := DarkRelay.VOID
 const COL_CARD := Color(DarkRelay.HULL, 0.95)
@@ -37,6 +48,22 @@ var _selected := 0
 var _team_size := 2
 var _lineup: RichTextLabel
 var _detail: RichTextLabel
+var _grid_scroll: ScrollContainer
+var _grid: GridContainer
+var _col: VBoxContainer
+## Bot pickers stack champion over lane in narrow windows (see _layout()).
+var _bots_stacked := false
+## Rows of cards the champion window shows (GRID_VISIBLE_ROWS, or 1 in a
+## short window).
+var _visible_rows := GRID_VISIBLE_ROWS
+## Bot picks, per team ([blue, red]) and team slot: a ChampionData (null =
+## the roster's usual champion) and a MatchSetup lane choice. core/main.gd
+## copies them to Game when the match starts.
+var bot_champions: Array = [[], []]
+var bot_lanes: Array = [[], []]
+var _bots_box: VBoxContainer
+## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
+var _bot_controls: Array = [[], []]
 ## 5v5 relic loadout: the 3 relic ids picked (main.gd reads it on confirm).
 var relic_ids: Array = []
 ## True once the player has changed the loadout (otherwise it follows the
@@ -44,6 +71,9 @@ var relic_ids: Array = []
 var _relics_custom := false
 var _relic_row: HBoxContainer
 var _relic_buttons: Array = []
+## Card under the mouse (-1 for none) and the floating card beside it.
+var _hover := -1
+var _hover_card: ChampionHoverCard
 
 
 func _ready() -> void:
@@ -53,8 +83,24 @@ func _ready() -> void:
 		_team_size = clampi(setup.team_size, 1, setup.max_team_size())
 		if setup.blue_team.size() > 0:
 			_selected = maxi(0, _index_of(setup.blue_team[0]))
+	if Game.picked_team_size > 0 and setup != null:
+		_team_size = clampi(Game.picked_team_size, 1, setup.max_team_size())
+	bot_champions = Game.picked_bot_champions.duplicate(true)
+	bot_lanes = Game.picked_bot_lanes.duplicate(true)
+	for t in 2:
+		if bot_champions.size() <= t:
+			bot_champions.append([])
+		if bot_lanes.size() <= t:
+			bot_lanes.append([])
+		bot_champions[t].resize(5)
+		bot_lanes[t].resize(5)
+		for i in 5:
+			if bot_lanes[t][i] == null:
+				bot_lanes[t][i] = MatchSetup.LANE_AUTO
 	_build()
 	_refresh()
+	_layout.call_deferred()
+	get_viewport().size_changed.connect(_layout)
 
 
 ## Every ChampionData resource in res://data/, sorted by name.
@@ -88,11 +134,18 @@ func _build() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
+	# Scrolls if a small window can't fit everything (bots, relics, Start).
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 
 	var col := VBoxContainer.new()
+	_col = col
 	col.add_theme_constant_override("separation", 10)
 	center.add_child(col)
 
@@ -110,13 +163,18 @@ func _build() -> void:
 	row.columns = mini(GRID_COLUMNS, maxi(1, _champions.size()))
 	row.add_theme_constant_override("h_separation", 10)
 	row.add_theme_constant_override("v_separation", 8)
+	_grid_scroll = ScrollContainer.new()
+	_grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_grid_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_grid_scroll.add_child(row)
 	var grid_center := CenterContainer.new()
-	grid_center.add_child(row)
+	grid_center.add_child(_grid_scroll)
 	col.add_child(grid_center)
 	for i in _champions.size():
 		var card := _make_card(i, _champions[i])
 		row.add_child(card)
 		_cards.append(card)
+	_grid = row
 
 	_detail = RichTextLabel.new()
 	_detail.bbcode_enabled = true
@@ -146,6 +204,13 @@ func _build() -> void:
 		size_row.add_child(b)
 		_size_buttons.append(b)
 
+	_bots_box = VBoxContainer.new()
+	_bots_box.visible = not online
+	_bots_box.add_theme_constant_override("separation", 4)
+	var bots_center := CenterContainer.new()
+	bots_center.add_child(_bots_box)
+	col.add_child(bots_center)
+	_build_bots()
 	# Relay gate relic loadout (5v5 only): pick 3 of the 8.
 	_relic_row = HBoxContainer.new()
 	_relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -182,6 +247,60 @@ func _build() -> void:
 	var start_row := CenterContainer.new()
 	start_row.add_child(start)
 	col.add_child(start_row)
+	_hover_card = ChampionHoverCard.new()
+	_hover_card.hint = "Shift + scroll to see each ability"
+	add_child(_hover_card)
+
+
+## Fits the screen to the window (1280x720 and up): as many card columns
+## as fit across (up to GRID_COLUMNS), bot pickers side by side or stacked,
+## and the champion window two rows tall, or one if the screen is short.
+## Runs on start and whenever the window is resized.
+func _layout() -> void:
+	if _grid == null or _cards.is_empty():
+		return
+	var win: Vector2 = get_viewport().get_visible_rect().size
+	var gap_x: float = _grid.get_theme_constant("h_separation")
+	var card_w := 0.0
+	var card_h := 0.0
+	for c in _cards:
+		var m: Vector2 = c.get_combined_minimum_size()
+		card_w = maxf(card_w, m.x)
+		card_h = maxf(card_h, m.y)
+	var usable := win.x - 40.0 - 14.0
+	_grid.columns = clampi(int((usable + gap_x) / (card_w + gap_x)), 1, mini(GRID_COLUMNS, _cards.size()))
+	_detail.custom_minimum_size.x = minf(1200.0, win.x - 60.0)
+	# Bot rows: champion and lane side by side need about 270 px a slot.
+	var stacked := not online and win.x < 120.0 + 5 * 280.0
+	if stacked != _bots_stacked:
+		_bots_stacked = stacked
+		_build_bots()
+		_refresh()
+	_size_grid_window(card_w, card_h)
+	# Too tall for the window with two rows of cards: show one.
+	await get_tree().process_frame
+	var tall: float = _col.get_combined_minimum_size().y
+	var rows := _visible_rows
+	if _visible_rows > 1 and tall > win.y:
+		rows = 1
+	elif _visible_rows == 1 and tall + card_h + _grid.get_theme_constant("v_separation") <= win.y:
+		rows = GRID_VISIBLE_ROWS
+	if rows != _visible_rows:
+		_visible_rows = rows
+		_size_grid_window(card_w, card_h)
+
+
+## Sizes the champion window to the grid's width (plus the scroll bar) and
+## _visible_rows rows of cards, and keeps the picked card in view.
+func _size_grid_window(card_w: float, card_h: float) -> void:
+	var cols := _grid.columns
+	var rows := ceili(_cards.size() / float(cols))
+	var shown := mini(rows, _visible_rows)
+	var gap_x: float = _grid.get_theme_constant("h_separation")
+	var gap_y: float = _grid.get_theme_constant("v_separation")
+	_grid_scroll.custom_minimum_size = Vector2(cols * card_w + (cols - 1) * gap_x + (14.0 if rows > shown else 0.0), shown * card_h + (shown - 1) * gap_y)
+	if _selected < _cards.size():
+		_grid_scroll.ensure_control_visible.call_deferred(_cards[_selected])
 
 
 func _make_card(i: int, d: ChampionData) -> PanelContainer:
@@ -208,13 +327,8 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	cls.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(cls)
 
-	for a in d.abilities:
-		if a == null:
-			continue
-		var l := _label("%s  %s" % [a.key, a.display_name], 13)
-		l.tooltip_text = AbilityText.describe(a)
-		l.mouse_filter = Control.MOUSE_FILTER_PASS
-		box.add_child(l)
+	# Abilities are on the hover card (scroll to step through), which keeps
+	# the cards short enough for the bot and relic rows to fit below.
 
 	var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
 	var stats := _label("%d HP  %d AD  %s" % [int(d.max_hp), int(d.attack_damage), ranged], 12)
@@ -251,13 +365,48 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif k == KEY_RIGHT:
 		_select(wrapi(_selected + 1, 0, _champions.size()))
 	elif k == KEY_UP:
-		_select(wrapi(_selected - GRID_COLUMNS, 0, _champions.size()))
+		_select(wrapi(_selected - _grid.columns, 0, _champions.size()))
 	elif k == KEY_DOWN:
-		_select(wrapi(_selected + GRID_COLUMNS, 0, _champions.size()))
+		_select(wrapi(_selected + _grid.columns, 0, _champions.size()))
 	elif k == KEY_ENTER or k == KEY_KP_ENTER:
 		_confirm()
 	else:
 		return
+	get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	var at := -1
+	var mouse := get_viewport().get_mouse_position()
+	var in_window := _grid_scroll != null and _grid_scroll.get_global_rect().has_point(mouse)
+	for i in _cards.size():
+		if in_window and _cards[i].is_visible_in_tree() and _cards[i].get_global_rect().has_point(mouse):
+			at = i
+			break
+	if at != _hover:
+		_set_hover(at)
+
+
+func _set_hover(i: int) -> void:
+	_hover = i
+	if i < 0:
+		_hover_card.show_for(null, Rect2())
+	else:
+		_hover_card.show_for(_champions[i], _cards[i].get_global_rect())
+
+
+## Shift + mouse wheel over a card steps through its passive and abilities
+## (the plain wheel scrolls the champion window).
+func _input(event: InputEvent) -> void:
+	if _hover < 0 or not (event is InputEventMouseButton and event.pressed and event.shift_pressed):
+		return
+	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_hover_card.cycle(1)
+	elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_hover_card.cycle(-1)
+	else:
+		return
+	_hover_card.show_for(_champions[_hover], _cards[_hover].get_global_rect())
 	get_viewport().set_input_as_handled()
 
 
@@ -275,12 +424,95 @@ func _toggle_relic(id: String) -> void:
 
 func _select(i: int) -> void:
 	_selected = i
+	if _grid_scroll != null and i < _cards.size():
+		_grid_scroll.ensure_control_visible(_cards[i])
 	_refresh()
 
 
 func _set_team_size(n: int) -> void:
 	_team_size = n
+	_build_bots()
 	_refresh()
+	_layout()
+
+
+## The Bots rows: per team, one column per slot with a champion picker and,
+## on the 5v5 map, a lane picker (Top, Mid, Bottom or Jungle). "Auto" keeps
+## the roster's champion and the map's usual lane.
+func _build_bots() -> void:
+	if _bots_box == null:
+		return
+	for c in _bots_box.get_children():
+		c.queue_free()
+	_bot_controls = [[], []]
+	var lanes := _team_size >= 5
+	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		_bots_box.add_child(row)
+		var head := _label("Blue bots" if team == Game.TEAM_BLUE else "Red bots", 16)
+		head.custom_minimum_size = Vector2(90, 0)
+		head.add_theme_color_override("font_color", (COL_BLUE if team == Game.TEAM_BLUE else COL_RED).lightened(0.25))
+		row.add_child(head)
+		for slot in _team_size:
+			var cell: BoxContainer = VBoxContainer.new() if _bots_stacked else HBoxContainer.new()
+			cell.add_theme_constant_override("separation", 2)
+			row.add_child(cell)
+			if team == Game.TEAM_BLUE and slot == 0:
+				var you := _label("You", 14)
+				you.custom_minimum_size = Vector2(150 + (112 if lanes and not _bots_stacked else 0), 0)
+				you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				cell.add_child(you)
+				_bot_controls[team].append(null)
+				continue
+			var champ_pick := OptionButton.new()
+			champ_pick.focus_mode = Control.FOCUS_NONE
+			champ_pick.custom_minimum_size = Vector2(150, 0)
+			champ_pick.tooltip_text = "This bot's champion"
+			champ_pick.add_theme_font_size_override("font_size", 13)
+			champ_pick.add_item("Auto")
+			for d in _champions:
+				champ_pick.add_item(d.display_name)
+			var cur = bot_champions[team][slot]
+			champ_pick.select(_index_of(cur) + 1 if cur != null else 0)
+			champ_pick.item_selected.connect(_on_bot_champion.bind(team, slot))
+			cell.add_child(champ_pick)
+			var lane_pick := OptionButton.new()
+			lane_pick.focus_mode = Control.FOCUS_NONE
+			lane_pick.add_theme_font_size_override("font_size", 13)
+			lane_pick.visible = lanes
+			lane_pick.custom_minimum_size = Vector2(150 if _bots_stacked else 110, 0)
+			lane_pick.tooltip_text = "Where this bot plays (5v5)"
+			var keys: Array = MatchSetup.LANE_CHOICES.keys()
+			for i in keys.size():
+				lane_pick.add_item("Lane: " + MatchSetup.LANE_CHOICES[keys[i]])
+				lane_pick.set_item_metadata(i, keys[i])
+				if keys[i] == bot_lanes[team][slot]:
+					lane_pick.select(i)
+			lane_pick.item_selected.connect(_on_bot_lane.bind(lane_pick, team, slot))
+			cell.add_child(lane_pick)
+			_bot_controls[team].append({"champ": champ_pick, "lane": lane_pick})
+
+
+func _on_bot_champion(index: int, team: int, slot: int) -> void:
+	var d = _champions[index - 1] if index > 0 else null
+	# The same champion only once per team: another slot that had it goes back to Auto.
+	if d != null:
+		for i in bot_champions[team].size():
+			if i != slot and bot_champions[team][i] == d:
+				bot_champions[team][i] = null
+	bot_champions[team][slot] = d
+	_refresh()
+
+
+func _on_bot_lane(index: int, button: OptionButton, team: int, slot: int) -> void:
+	bot_lanes[team][slot] = button.get_item_metadata(index)
+	_refresh()
+
+
+## Bot champion picks as an override list for MatchSetup.lineup_for().
+func _overrides(team: int) -> Array:
+	return bot_champions[team] if team < bot_champions.size() else []
 
 
 func _confirm() -> void:
@@ -320,14 +552,21 @@ func _refresh() -> void:
 		_lineup.text = "[center]%dv%d match in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), humans[0], humans[1]]
 		return
-	var blue := setup.roster_for(Game.TEAM_BLUE, pick, _team_size)
-	var red := setup.roster_for(Game.TEAM_RED, null, _team_size)
+	# You can't also be a bot on your own team: a blue bot pick of your champion goes back to Auto.
+	for i in bot_champions[Game.TEAM_BLUE].size():
+		var d = bot_champions[Game.TEAM_BLUE][i]
+		if d != null and (d == pick or d.resource_path == pick.resource_path):
+			bot_champions[Game.TEAM_BLUE][i] = null
+	var blue := setup.lineup_for(Game.TEAM_BLUE, pick, _team_size, _overrides(Game.TEAM_BLUE))
+	var red := setup.lineup_for(Game.TEAM_RED, null, _team_size, _overrides(Game.TEAM_RED))
+	_sync_bot_controls(Game.TEAM_BLUE, blue)
+	_sync_bot_controls(Game.TEAM_RED, red)
 	var names := PackedStringArray()
 	for i in blue.size():
-		names.append(blue[i].display_name + (" (you)" if i == 0 else " (bot)"))
+		names.append(blue[i].display_name + (" (you)" if i == 0 else " (bot%s)" % _lane_note(Game.TEAM_BLUE, i)))
 	var foes := PackedStringArray()
-	for d in red:
-		foes.append(d.display_name + " (bot)")
+	for i in red.size():
+		foes.append(red[i].display_name + " (bot%s)" % _lane_note(Game.TEAM_RED, i))
 	_lineup.text = "[center][color=#%s][b]Blue:[/b] %s[/color]     vs     [color=#%s][b]Red:[/b] %s[/color][/center]" % [
 		COL_BLUE.lightened(0.25).to_html(false), ", ".join(names),
 		COL_RED.lightened(0.25).to_html(false), ", ".join(foes)]
@@ -337,3 +576,25 @@ func _refresh() -> void:
 		bonds.append("%s (%s + %s)" % [s.display_name, s.champion_a.display_name, s.champion_b.display_name])
 	if not bonds.is_empty():
 		_lineup.text += "\n[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
+
+
+## Shows each bot slot's resolved champion: "Auto: Name" when left on Auto.
+func _sync_bot_controls(team: int, list: Array) -> void:
+	for slot in mini(_bot_controls[team].size(), list.size()):
+		var c = _bot_controls[team][slot]
+		if c == null:
+			continue
+		var b: OptionButton = c["champ"]
+		b.set_item_text(0, "Auto: %s" % list[slot].display_name)
+		var cur = bot_champions[team][slot]
+		b.select(_index_of(cur) + 1 if cur != null else 0)
+
+
+## ", Jungle" etc. after a bot's name in the lineup when its lane was picked (5v5).
+func _lane_note(team: int, slot: int) -> String:
+	if _team_size < 5 or slot >= bot_lanes[team].size():
+		return ""
+	var l = bot_lanes[team][slot]
+	if l == null or l == MatchSetup.LANE_AUTO:
+		return ""
+	return ", " + MatchSetup.LANE_CHOICES.get(l, "?")

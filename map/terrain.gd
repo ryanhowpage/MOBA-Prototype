@@ -13,7 +13,7 @@ extends RefCounted
 ## MapLayout (data/map/three_lane.tres): rocks and walls are given for blue's west
 ## quadrant and reflected into the other three, so the map stays fair.
 ##
-## Readability: the floor is darker than the lanes and has no strong colour,
+## Readability: the floor is darker than the lanes and has no strong color,
 ## so the yellow stun and orange damage circles always stand out on it.
 ## Rocks, scrap and crystals darken under the fog of war like the ground does
 ## (see FogOverlay.tinted).
@@ -68,7 +68,7 @@ float fbm(vec2 p) {
 ## The deck: offset rows of hull plates with seams, bolts, worn grime,
 ## a few grating, hex-mesh and vent plates, faint pulsing traces in the
 ## seams, darkened banks with a lit lip along the river, and a lighter plaza
-## ringed in team colour around each base.
+## ringed in team color around each base.
 const DECK_SHADER := """
 shader_type spatial;
 
@@ -142,7 +142,7 @@ void fragment() {
 	col *= 1.0 - 0.55 * bank;
 	float rlip = smoothstep(river_half + 0.05, river_half + 0.2, rd) * (1.0 - smoothstep(river_half + 0.2, river_half + 0.45, rd));
 
-	// Base plazas: cleaner, lighter plating inside a team-coloured ring.
+	// Base plazas: cleaner, lighter plating inside a team-colored ring.
 	float db = distance(p, blue_base);
 	float dr = distance(p, red_base);
 	float in_b = 1.0 - smoothstep(plaza_radius - 0.6, plaza_radius, db);
@@ -207,7 +207,7 @@ void fragment() {
 }
 """
 
-## Props: scrap crates, plates, pipes and crystals. Flat colour with an
+## Props: scrap crates, plates, pipes and crystals. Flat color with an
 ## optional glow, and fog darkening.
 const PROP_SHADER := """
 shader_type spatial;
@@ -684,7 +684,7 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 
 
 ## True if blue-side point `p` is in the west jungle quadrant, at least
-## `margin` metres from the lanes and the river.
+## `margin` meters from the lanes and the river.
 static func _in_west_jungle(p: Vector2, layout: MapLayout, margin: float) -> bool:
 	var lane_half := layout.lane_width * 0.5 + margin
 	var river_half := layout.river_width * 0.5 + margin

@@ -168,11 +168,11 @@ func _set_help_expanded(on: bool) -> void:
 	_help.text = "\n".join([
 		"Right-click: move / attack   A + left-click: attack-move   S: stop",
 		"Q W E R: abilities at cursor   Ctrl + Q/W/E/R: learn a rank",
-		"Ctrl + 1/2: talent   B: recall   T: base teleport   4: ward",
+		"Ctrl + 1/2: talent   B: recall   T: base teleport   4: ward   Z/X: item actives",
 		"G: recapture / pick up / use cell   H: last-hit helper",
 		"F5-F8 (or click the strip): team buffs from pool gold   5: relic",
 		"P: shop (at your fountain)   Tab (hold): scoreboard   C: attack range",
-		"Space: centre camera   Y: camera lock   Wheel: zoom",
+		"Space: center camera   Y: camera lock   Wheel: zoom",
 		menu_keys + "   F10: audio",
 		"F2: hide controls",
 	])

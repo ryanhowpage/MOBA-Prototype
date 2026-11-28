@@ -17,10 +17,12 @@ extends RefCounted
 
 const ITEMS_DIR := "res://data/items/"
 const RULES_PATH := "res://data/items/shop_rules.tres"
+const CHAMPION_BUILDS_PATH := "res://data/items/champion_builds.tres"
 
 static var _items: Dictionary = {}   ## id -> ItemData
 static var _sorted: Array = []
 static var _rules: ShopRules = null
+static var _champion_builds: ChampionBuilds = null
 
 
 # ---------------------------------------------------------------- catalog
@@ -135,6 +137,8 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 				return "You already have %s" % held.display_name
 		if inv.ward != null and inv.ward.unique_group == item.unique_group:
 			return "You already have %s" % inv.ward.display_name
+	if active_limit_reached(inv, item, used):
+		return "You can carry only %d items with an active" % rules().max_active_items
 	if item.ward_slot:
 		if inv.ward != null:
 			return "Ward slot is full"
@@ -143,6 +147,20 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 	if spendable_gold(champ) < price:
 		return "Not enough gold"
 	return ""
+
+
+## True if `item` has an active and the inventory already holds the most
+## active items allowed (ShopRules.max_active_items), not counting the
+## slots in `used` (components the purchase would consume).
+static func active_limit_reached(inv: Inventory, item: ItemData, used: Array = []) -> bool:
+	if item == null or item.active == null:
+		return false
+	var held := 0
+	for i in Inventory.ITEM_SLOTS:
+		var it: ItemData = inv.slots[i]
+		if it != null and it.active != null and not used.has(i):
+			held += 1
+	return held >= rules().max_active_items
 
 
 ## Gold `champ` can spend on items: their own, plus their team's pool once
@@ -248,15 +266,35 @@ static func recommended_build(champ) -> Array:
 	return builds.get(cls, builds.get("default", []))
 
 
+## Recommended build paths for this champion (data/items/champion_builds.tres),
+## best first. Empty if the champion has none. Shown in the shop; bots use
+## recommended_build() instead.
+static func champion_paths(champ) -> Array:
+	if _champion_builds == null:
+		if ResourceLoader.exists(CHAMPION_BUILDS_PATH):
+			_champion_builds = load(CHAMPION_BUILDS_PATH) as ChampionBuilds
+		if _champion_builds == null:
+			_champion_builds = ChampionBuilds.new()
+	return _champion_builds.paths_for(champ.data) if champ != null else []
+
+
 ## The next item on the suggested build that the champion does not own yet.
 ## Starters are skipped once a component or completed item is owned.
 static func next_build_target(champ) -> ItemData:
+	return next_in_build(champ, recommended_build(champ))
+
+
+## The next item in `ids` (a build in buy order) that the champion does not
+## own yet. Starters are skipped once a component or completed item is owned.
+static func next_in_build(champ, ids: Array) -> ItemData:
 	var inv: Inventory = champ.inventory
-	for id in recommended_build(champ):
+	for id in ids:
 		var item := get_item(id)
 		if item == null or inv.has_item(item.id):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
+			continue
+		if active_limit_reached(inv, item):
 			continue
 		return item
 	return null

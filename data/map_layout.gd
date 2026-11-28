@@ -3,11 +3,11 @@ extends Resource
 ## Where everything sits on the 5v5 three-lane map, and the numbers that come
 ## with it. Positions are given for the blue team (bottom-left base) on the
 ## ground plane as (x, z); the red team gets the same layout turned half a
-## turn around the map's centre, so the map is mirrored. Edit
+## turn around the map's center, so the map is mirrored. Edit
 ## data/map/three_lane.tres to move things or retune them.
 
 @export var display_name := "Three lanes"
-## Half the side of the playable square, in metres.
+## Half the side of the playable square, in meters.
 @export var map_half := 58.0
 ## Size of the nebula floor and fog plane (bigger than the playable square).
 @export var floor_size := 220.0
@@ -25,7 +25,7 @@ extends Resource
 @export var lane_paths: Array[PackedVector2Array] = []
 @export var lane_width := 9.0
 ## Per lane, how far from your own end of the lane your [outer, inner]
-## towers stand, in metres along the path.
+## towers stand, in meters along the path.
 @export var lane_tower_distances: Array[PackedFloat32Array] = []
 ## How far from your own end each lane's gate stands.
 @export var gate_distance := 5.0
@@ -81,9 +81,11 @@ extends Resource
 @export var terrain_seed := 7
 
 @export_group("Bots")
-## Lane index for each team slot (slot 0 on blue is you). Positionless: this
-## is only where bots head first, never a role.
-@export var bot_lanes := PackedInt32Array([0, 1, 2, 2, 0])
+## Lane index for each team slot (slot 0 on blue is you), used for bots left
+## on "Auto" on the select screen. A value past the last lane (3 on this
+## map) sends that bot to the jungle (core/jungle_ai.gd). Positionless: this
+## is only where bots play, never a role.
+@export var bot_lanes := PackedInt32Array([0, 1, 2, 0, 3])
 
 
 ## Blue-side (x, z) to a world point for `team` (red is turned half a turn).

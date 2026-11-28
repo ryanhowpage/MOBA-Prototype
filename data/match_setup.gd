@@ -4,7 +4,16 @@ extends Resource
 ## (1v1, 2v2, 3v3 in the shared lane) or the champions, without touching code.
 ## The first champion on the blue team is yours; everyone else is a bot.
 ## The champion select screen (ui/champion_select.gd) can swap in a different
-## champion for you and a different team size; see roster_for().
+## champion for you and a different team size; see roster_for(). It can also
+## pick each bot's champion and, on the 5v5 map, the lane each bot plays (or
+## the jungle); see lineup_for().
+
+## Bot lane choices (5v5 map). Lane indexes follow the map's lane order
+## (data/map/three_lane.tres: top, middle, bottom). Positionless: a lane is
+## only where a bot plays, never a role.
+const LANE_AUTO := -1
+const LANE_JUNGLE := 3
+const LANE_CHOICES := {LANE_AUTO: "Auto", 0: "Top", 1: "Mid", 2: "Bottom", LANE_JUNGLE: "Jungle"}
 
 ## Champions per team. Uses the first `team_size` entries of each roster.
 @export_range(1, 5) var team_size := 2
@@ -45,3 +54,30 @@ func roster_for(team: int, pick: ChampionData = null, size := 0) -> Array:
 ## Most champions per team the rosters can fill.
 func max_team_size() -> int:
 	return maxi(1, mini(blue_team.size(), red_team.size()))
+
+
+## Like roster_for(), but `overrides[slot]` (a ChampionData or null) replaces
+## that slot's champion. The player's slot (0 on blue) is never replaced. A
+## champion moved in from another slot of the same team swaps places with it,
+## so nobody is on a team twice.
+func lineup_for(team: int, pick: ChampionData = null, size := 0, overrides: Array = []) -> Array:
+	var list := roster_for(team, pick, size)
+	var first := 1 if team == Game.TEAM_BLUE else 0
+	for i in range(first, mini(list.size(), overrides.size())):
+		var o = overrides[i]
+		if o == null:
+			continue
+		var at := _find(list, o)
+		if at == i or (at >= 0 and at < first):
+			continue
+		if at >= 0:
+			list[at] = list[i]
+		list[i] = o
+	return list
+
+
+static func _find(list: Array, d) -> int:
+	for i in list.size():
+		if list[i] == d or (list[i] != null and d != null and list[i].resource_path != "" and list[i].resource_path == d.resource_path):
+			return i
+	return -1

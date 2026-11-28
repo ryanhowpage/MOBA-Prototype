@@ -60,7 +60,7 @@ signal match_over(winner_team: int)
 signal disconnected
 
 ## Bump whenever an RPC signature or the snapshot layout changes.
-const PROTOCOL_VERSION := 3
+const PROTOCOL_VERSION := 4
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -720,6 +720,7 @@ func _private_state(c) -> Dictionary:
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
 		"talents": c.talent_picks.duplicate(), "target": _id_of(c.attack_target),
 		"ward_charges": inv.ward_charges if inv != null else 0,
+		"active_cooldowns": inv.active_cooldowns.duplicate() if inv != null else {},
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
 		"can_undo": inv != null and inv.can_undo(),
 		"match_time": Game.match_time,
@@ -791,7 +792,7 @@ func _collect_effects() -> Array:
 			team = n.team
 			fx = {"k": "shot", "team": team, "x": pos.x, "y": pos.y, "z": pos.z,
 				"dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
-				"range": maxf(0.0, n.max_range - n._travelled), "width": n.width}
+				"range": maxf(0.0, n.max_range - n._traveled), "width": n.width}
 		elif n is AreaEffect:
 			team = n.team
 			var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0
@@ -1051,6 +1052,14 @@ func rpc_cast(key: String, pos: Vector2) -> void:
 		c.cast(key, _ground(pos))
 
 
+## Z / X: the item active on button `index` (0 or 1).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_use_active(index: int, pos: Vector2) -> void:
+	var c = _order_champ()
+	if c != null and _ok_pos(pos) and index >= 0 and index < Shop.rules().max_active_items:
+		c.use_active(index, _ground(pos))
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_level_ability(key: String) -> void:
 	var c = _order_champ()
@@ -1203,6 +1212,7 @@ func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
 func send_stop() -> void: rpc_stop.rpc_id(1)
 func send_cast(key: String, p: Vector3) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z))
+func send_use_active(index: int, p: Vector3) -> void: rpc_use_active.rpc_id(1, index, Vector2(p.x, p.z))
 func send_level_ability(key: String) -> void: rpc_level_ability.rpc_id(1, key)
 func send_pick_talent(index: int) -> void: rpc_pick_talent.rpc_id(1, index)
 func send_interact() -> void: rpc_interact.rpc_id(1)

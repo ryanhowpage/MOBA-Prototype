@@ -2,7 +2,7 @@ class_name CameraRig
 extends Camera3D
 ## Fixed-angle camera. Locked to the player by default (Y toggles).
 ## When unlocked, move the mouse to a screen edge to pan. Hold Space to
-## centre on your champion. Mouse wheel zooms.
+## center on your champion. Mouse wheel zooms.
 
 const BASE_OFFSET := Vector3(0, 17, 11)
 const EDGE_PAN_MARGIN := 12.0

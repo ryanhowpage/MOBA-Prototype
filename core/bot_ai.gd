@@ -48,19 +48,29 @@ func _physics_process(delta: float) -> void:
 
 
 func _think() -> void:
+	if _think_common():
+		return
+	_think_lane(champ.hp / champ.max_hp)
+
+
+## The part every bot shares, wherever it plays: skill points, shopping,
+## backing off and recalling when low, wards, team buffs, healing up at the
+## fountain, base teleport and healing allies. Returns true if it gave an
+## order (or should wait), so the caller skips the rest of its turn.
+func _think_common() -> bool:
 	if champ.skill_points > 0:
 		_spend_skill_points()
 	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
-		return
+		return true
 	if champ.at_fountain():
 		_shop()
 	var hp_ratio: float = champ.hp / champ.max_hp
 	# 5v5 Relay gate: fight in the arena, or go through the gate.
 	if Game.in_arena(champ.global_position):
 		_arena_think(hp_ratio)
-		return
+		return true
 	if _try_relay_gate(hp_ratio):
-		return
+		return true
 	enemy = _pick_enemy()
 
 	# Low health: back off, then recall when no one is close.
@@ -69,12 +79,12 @@ func _think() -> void:
 			_retreat()
 		elif not champ.at_fountain():
 			champ.start_recall()
-		return
+		return true
 
 	# Go shopping once the next item on the build is affordable and it is safe.
 	if not champ.at_fountain() and _wants_to_shop():
 		champ.start_recall()
-		return
+		return true
 
 	if _ward_delay <= 0.0 and not champ.at_fountain() and _try_ward():
 		_ward_delay = _rng.randf_range(20.0, 35.0)
@@ -87,16 +97,24 @@ func _think() -> void:
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
 		champ.stop()
-		return
+		return true
 
 	# 5v5: base-teleport toward its lane when that beats the walk.
 	if champ.at_fountain() and _try_base_teleport():
-		return
+		return true
+
+	# Item actives never interrupt an attack, so using one doesn't end the think.
+	_try_item_actives()
 
 	if _ability_delay <= 0.0 and _try_support():
 		_ability_delay = _rng.randf_range(0.6, 1.4)
-		return
+		return true
+	return false
 
+
+## Laning: trade and use abilities on the focused enemy champion, last-hit,
+## and otherwise hold behind its own wave on its lane.
+func _think_lane(hp_ratio: float) -> void:
 	if _ability_delay <= 0.0 and _enemy_valid() and not _in_enemy_tower_range(enemy.global_position, 1.0):
 		if _try_abilities(hp_ratio):
 			_ability_delay = _rng.randf_range(0.8, 2.0)
@@ -498,6 +516,54 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"dash", "blink":
 				pass
 	return false
+
+
+## Uses item actives (Z / X) when their simple trigger is met. Returns true
+## if it used one.
+func _try_item_actives() -> bool:
+	for i in champ.inventory.active_items().size():
+		if not champ.can_use_active(i):
+			continue
+		var a: AbilityData = champ.active_item(i).active
+		match a.kind:
+			"skillshot":
+				# A poke at an enemy champion that isn't nearly dead already.
+				if not _enemy_valid() or not enemy.is_champion or _in_enemy_tower_range(enemy.global_position, 1.0):
+					continue
+				var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+				if dist <= a.cast_range and enemy.hp > enemy.max_hp * 0.3:
+					return champ.use_active(i, _predict(dist / maxf(a.speed, 0.1)))
+			"haste":
+				# Burst of attack speed on a champion or a tower it is already hitting.
+				var t = champ.attack_target
+				if t != null and is_instance_valid(t) and t.alive and (t.is_champion or t.is_structure) \
+						and t.team != champ.team and champ.in_attack_range(t):
+					return champ.use_active(i, champ.global_position)
+			"ally_amplify":
+				var ally = _ally_fighting_champion(a.cast_range)
+				if ally != null:
+					return champ.use_active(i, ally.global_position)
+	return false
+
+
+## An allied champion within `max_range` (others before itself) that is
+## attacking an enemy champion in its attack range, or null.
+func _ally_fighting_champion(max_range: float):
+	var self_ok = null
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > max_range + u.radius:
+			continue
+		var t = u.attack_target
+		if t == null or not is_instance_valid(t) or not t.alive or not t.is_champion or t.team == champ.team:
+			continue
+		if not u.in_attack_range(t):
+			continue
+		if u != champ:
+			return u
+		self_ok = u
+	return self_ok
 
 
 ## Drops a ward off to the side of the lane ahead of it, where enemies

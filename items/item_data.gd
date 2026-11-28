@@ -25,6 +25,13 @@ extends Resource
 ##                  damage, lost as soon as you fight.
 ##                  Params: out_of_combat_delay, bonus_move_speed.
 ##   none:          no passive.
+##
+## Actives: an item with `active` set has a button (Z for the first active
+## item held, X for the second). Pressing it runs that AbilityData through
+## AbilityRunner, like a champion ability, with no mana cost and a fixed
+## cooldown (ability haste does not shorten it). The cooldown starts ready
+## when the item is bought. ShopRules.max_active_items caps how many a
+## champion can hold.
 
 ## Stat fields summed by Inventory.stat_totals(), in display order.
 const STAT_FIELDS := [
@@ -75,7 +82,7 @@ const TIERS := ["starter", "component", "completed"]
 @export var hp_regen := 0.0
 ## Per second.
 @export var mana_regen := 0.0
-## Flat, in metres per second.
+## Flat, in meters per second.
 @export var move_speed := 0.0
 
 @export_group("Effect")
@@ -83,6 +90,9 @@ const TIERS := ["starter", "component", "completed"]
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
+## The item's active, or null for a passive-only item. Its `cooldown` is
+## fixed; `mana_cost` is ignored. See "Actives" above.
+@export var active: AbilityData = null
 
 
 func stat(field: String) -> float:

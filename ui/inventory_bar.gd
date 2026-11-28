@@ -4,6 +4,8 @@ extends HBoxContainer
 ## the ward slot. Hover a slot for the item's stats. The bar only reads the
 ## inventory; clicks are reported through signals and the HUD decides what
 ## they do (open the item in the shop, or sell it while the shop is open).
+## Items with an active show their key (Z or X) in the top-left corner and
+## darken with a countdown while the active recharges.
 
 signal slot_left_clicked(slot: int)
 signal slot_right_clicked(slot: int)
@@ -13,10 +15,12 @@ const WARD_GAP := 14
 const COL_EMPTY := Color(1, 1, 1, 0.35)
 const COL_QUEST := Color(1.0, 0.85, 0.35)
 const COL_WARD := Color(0.55, 1.0, 0.6)
+const ACTIVE_KEYS := ["Z", "X"]
 
 var champ = null
 
-## One entry per slot (0-5, then the ward slot): {button, label, icon, quest_bg, quest_fill}.
+## One entry per slot (0-5, then the ward slot): {button, label, icon,
+## quest_bg, quest_fill, key, cd_shade, cd_label}.
 var _slots: Array = []
 
 
@@ -45,7 +49,7 @@ func _make_slot(slot: int) -> Dictionary:
 	add_child(b)
 	b.gui_input.connect(_on_slot_input.bind(slot))
 
-	# Item picture, centred in the slot. The name moves to the tooltip.
+	# Item picture, centered in the slot. The name moves to the tooltip.
 	var icon := TextureRect.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -92,7 +96,34 @@ func _make_slot(slot: int) -> Dictionary:
 	fill.anchor_right = 0.0
 	bg.visible = false
 
-	return {"button": b, "label": l, "icon": icon, "quest_bg": bg, "quest_fill": fill}
+	# Item active: dark shade and seconds left while it recharges, key in the corner.
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.6)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.visible = false
+	var cd := Label.new()
+	cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cd.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cd.add_theme_font_size_override("font_size", 20)
+	cd.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	cd.add_theme_constant_override("outline_size", 4)
+	shade.add_child(cd)
+	cd.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var key := Label.new()
+	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key.add_theme_font_size_override("font_size", 13)
+	key.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	key.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	key.add_theme_constant_override("outline_size", 4)
+	b.add_child(key)
+	key.position = Vector2(5, 1)
+	key.visible = false
+
+	return {"button": b, "label": l, "icon": icon, "quest_bg": bg, "quest_fill": fill,
+			"key": key, "cd_shade": shade, "cd_label": cd}
 
 
 func _process(_delta: float) -> void:
@@ -112,6 +143,12 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	var icon: TextureRect = s["icon"]
 	icon.texture = it.icon if it != null else null
 	icon.visible = icon.texture != null
+	var active_index := inv.active_items().find(it) if it != null and it.active != null else -1
+	var cd_left := inv.active_cooldown(it) if active_index >= 0 else 0.0
+	(s["key"] as Label).visible = active_index >= 0
+	(s["key"] as Label).text = ACTIVE_KEYS[active_index] if active_index >= 0 and active_index < ACTIVE_KEYS.size() else ""
+	(s["cd_shade"] as ColorRect).visible = cd_left > 0.0
+	(s["cd_label"] as Label).text = "%d" % int(ceilf(cd_left))
 	# With a picture, the label only carries ward charges, in the bottom corner.
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if icon.visible else HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if icon.visible else VERTICAL_ALIGNMENT_CENTER
@@ -130,6 +167,9 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 		tip += "\n" + stats
 	if it.identity != "":
 		tip += "\n" + it.identity
+	if active_index >= 0:
+		var key_name: String = ACTIVE_KEYS[active_index] if active_index < ACTIVE_KEYS.size() else "?"
+		tip += "\nActive (%s): %s" % [key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
 	if slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
 		_show_ward_charges(s, inv, it)
 		tip += "\nCharges %d / %d  (4 places a ward at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0))]

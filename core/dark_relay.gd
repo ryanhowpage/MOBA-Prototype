@@ -5,7 +5,7 @@ extends RefCounted
 ## the material helpers every visual uses. Presentation only: nothing here
 ## touches the simulation.
 ##
-## Team colours stay the gameplay ones (blue and red, see CLAUDE.md), so they
+## Team colors stay the gameplay ones (blue and red, see CLAUDE.md), so they
 ## never clash with the yellow stun and orange damage circles.
 
 const VOID := Color("0B0F1A")      ## Space, off-lane, fog.

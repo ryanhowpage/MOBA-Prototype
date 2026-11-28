@@ -142,7 +142,7 @@ func _run() -> void:
 	me.order_move(c0)
 	await _wait(4.0)
 	var d := Game.flat_dist(me.global_position, c0)
-	_check(absf(d - (o0.z + me.radius)) < 0.15, "a move into a rock stops at its edge (%.2f m from centre, rock %.1f)" % [d, o0.z])
+	_check(absf(d - (o0.z + me.radius)) < 0.15, "a move into a rock stops at its edge (%.2f m from center, rock %.1f)" % [d, o0.z])
 
 	me.global_position = c0
 	me._last_pos = c0
