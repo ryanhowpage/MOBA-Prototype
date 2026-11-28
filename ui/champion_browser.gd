@@ -6,8 +6,10 @@ extends Control
 ## same way as champion select, so a new champion appears here as soon as its
 ## .tres file exists) and, for the champion picked, its 3D model turning on a
 ## pad (ChampionPreview), name, title, class and faction, base stats, lore,
-## how it plays, and its passive and Q / W / E / R with every rank's numbers
-## (AbilityText, the same text the in-match tooltips use).
+## how it plays, its passive and Q / W / E / R with every rank's numbers
+## (AbilityText, the same text the in-match tooltips use), and its talents
+## (the two choices at each talent level; the ones that change the ability on
+## show are listed under it too).
 ##
 ## Click a name or press Up / Down to change champion. Left / Right, the
 ## ability keys above the ability text, or Shift + mouse wheel (as on the
@@ -57,6 +59,8 @@ var _ability_cost: Label
 var _hint: Label
 ## Every ability at a glance, one short line each, under the one on show.
 var _overview: VBoxContainer
+## The champion's talent tiers, two options each.
+var _talents: VBoxContainer
 var _back: Button
 
 
@@ -210,6 +214,10 @@ func _build() -> void:
 	_overview = VBoxContainer.new()
 	_overview.add_theme_constant_override("separation", 6)
 	text.add_child(_overview)
+	text.add_child(_heading("Talents"))
+	_talents = VBoxContainer.new()
+	_talents.add_theme_constant_override("separation", 6)
+	text.add_child(_talents)
 
 
 ## Every champion class in the roster, sorted.
@@ -455,6 +463,8 @@ func _draw_ability() -> void:
 		var a: AbilityData = e
 		_ability_title.text = "%s  %s%s" % [a.key, a.display_name, "  (ultimate)" if a.key == "R" else ""]
 		_ability_body.text = AbilityText.effect(a)
+		for line in _talent_lines_for(a.key):
+			_ability_body.text += "\n" + line
 		_ability_cost.text = "Mana %s    Cooldown %s s" % [AbilityText._ranked(a, "mana_cost", "mana_cost_per_rank", 0), AbilityText._ranked(a, "cooldown", "cooldown_per_rank", 0)]
 	else:
 		_ability_title.text = "Passive  %s" % e.display_name
@@ -466,6 +476,39 @@ func _draw_ability() -> void:
 	sb.set_content_margin_all(12)
 	_ability_panel.add_theme_stylebox_override("panel", sb)
 	_fill_overview(entries, tint)
+	_fill_talents(tint)
+
+
+## The champion's talent tiers (its own, or the default tree in
+## data/leveling.tres), lowest level first.
+func talent_tiers() -> Array:
+	var d := champion()
+	if d == null:
+		return []
+	return d.talents if not d.talents.is_empty() else LevelingRules.get_rules().default_talents
+
+
+## "Talent (level 10) Name: what it does" for each talent that changes `key`.
+func _talent_lines_for(key: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for t in talent_tiers():
+		for opt in t.options:
+			if key in opt.ability_keys():
+				out.append("Talent (level %d) %s: %s" % [t.level, opt.display_name, opt.text()])
+	return out
+
+
+## One block per talent level: the level, then each option's name and text.
+func _fill_talents(tint: Color) -> void:
+	for c in _talents.get_children():
+		_talents.remove_child(c)
+		c.queue_free()
+	for t in talent_tiers():
+		_talents.add_child(_label("Level %d: pick one" % t.level, 14, tint))
+		for opt in t.options:
+			var line := _wrapped(13, COL_DIM)
+			line.text = "%s.  %s" % [opt.display_name, opt.description] if opt.description != "" else opt.display_name
+			_talents.add_child(line)
 
 
 ## One line per ability: key, name and the short effect (no rank lists).
