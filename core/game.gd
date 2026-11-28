@@ -374,6 +374,7 @@ func _on_unit_died(u, killer) -> void:
 			var helpers := _assisters(u, killer_champ)
 			for c in helpers:
 				c.assists += 1
+				c.refund_takedown_cooldowns()
 				award_gold(c, econ.kill_gold * econ.assist_gold_share / helpers.size())
 		u.assist_marks.clear()
 		return

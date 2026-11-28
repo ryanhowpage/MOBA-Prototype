@@ -196,7 +196,38 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 			parts.append("Slows by %s%% for %s s." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 	if a.missing_hp_ratio > 0.0:
 		parts.append("Deals +%s%% of the target's missing health." % _n(a.missing_hp_ratio * 100.0))
+	parts.append_array(_talent_effect_text(a))
 	return " ".join(parts)
+
+
+## Sentences for the "Talent effects" fields (normally switched on by talents).
+static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
+	var parts := PackedStringArray()
+	if _field(a, "burn_share", 0.0) > 0.0:
+		parts.append("Burns for %s%% of the hit over %s s." % [_n(a.burn_share * 100.0), _n(a.burn_duration)])
+	if _field(a, "heal_cut_pct", 0.0) > 0.0:
+		parts.append("Cuts champions' healing by %s%% for %s s." % [_n(a.heal_cut_pct * 100.0), _n(a.heal_cut_duration)])
+	if _field(a, "drain_pct", 0.0) > 0.0:
+		parts.append("Heals you for %s%% of its damage to champions." % _n(a.drain_pct * 100.0))
+	if _field(a, "cleanses", false):
+		parts.append("Removes stuns, slows and silences.")
+	if _field(a, "buff_duration", 0.0) > 0.0 and not (a.kind in ["haste", "ally_amplify"]):
+		var buff := PackedStringArray()
+		if a.move_speed_pct > 0.0:
+			buff.append("%d%% move speed" % roundi(a.move_speed_pct * 100.0))
+		if a.attack_speed_pct > 0.0:
+			buff.append("%d%% attack speed" % roundi(a.attack_speed_pct * 100.0))
+		if not buff.is_empty():
+			parts.append("Gives +%s for %s s." % [" and +".join(buff), _n(a.buff_duration)])
+	if _field(a, "self_shield_hp_ratio", 0.0) > 0.0:
+		parts.append("Shields you for %s%% of your max health." % _n(a.self_shield_hp_ratio * 100.0))
+	if _field(a, "refund_on_hit", 0.0) > 0.0:
+		parts.append("Hitting a champion gives back %s%% of the cooldown." % _n(a.refund_on_hit * 100.0))
+	if _field(a, "takedown_refund", 0.0) > 0.0:
+		parts.append("Kills and assists give back %s%% of the cooldown." % _n(a.takedown_refund * 100.0))
+	if _field(a, "charges", 1) > 1:
+		parts.append("Holds %d charges." % a.charges)
+	return parts
 
 
 static func _ranked_pct(a: AbilityData, rank: int) -> String:

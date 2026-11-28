@@ -114,6 +114,40 @@ extends Resource
 ## hits enemies.
 @export var missing_hp_ratio := 0.0
 
+@export_group("Talent effects")
+## These are usually 0 in a champion's data and switched on by talents
+## (TalentOption.ability_mods), but any ability can use them.
+## How many casts it holds. Above 1, each charge comes back on its own
+## cooldown, one at a time.
+@export var charges := 1
+## Heals the caster for this share of the damage its hits deal to enemy
+## champions (0.3 = 30%). Wounds reduce it.
+@export var drain_pct := 0.0
+## Each enemy hit also burns for this share of the hit's damage, dealt over
+## burn_duration seconds (same damage type as the ability).
+@export var burn_share := 0.0
+@export var burn_duration := 3.0
+## Each enemy champion hit has its healing cut by heal_cut_pct (0.4 = 40%) for
+## heal_cut_duration seconds.
+@export var heal_cut_pct := 0.0
+@export var heal_cut_duration := 3.0
+## Hitting an enemy champion gives back this share of the ability's cooldown,
+## once per cast (0.5 = half).
+@export var refund_on_hit := 0.0
+## A takedown on an enemy champion gives back this share of the ability's
+## cooldown (1.0 = a full reset).
+@export var takedown_refund := 0.0
+## For kinds other than haste and ally_amplify: casting also gives
+## `move_speed_pct` and `attack_speed_pct` for this many seconds, to the caster
+## (or, for ally_shield and ally_heal, to everyone it lands on).
+@export var buff_duration := 0.0
+## Casting also shields the caster for this share of its max health, for
+## 2.5 s (added to any shield the ability gives).
+@export var self_shield_hp_ratio := 0.0
+## ally_shield / ally_heal / haste: also removes stuns, slows and silences
+## from everyone it lands on.
+@export var cleanses := false
+
 @export_group("Ranks")
 ## Added per rank above 1. Leave at 0 for values that don't change.
 @export var damage_per_rank := 0.0
@@ -152,7 +186,8 @@ func damage_type_name() -> String:
 
 
 ## A copy of this ability with rank `r` applied (rank 0 is shown as rank 1).
-## Talent modifiers (field -> amount) are added on top.
+## Talent modifiers (field -> amount) are added on top: numbers add (an int
+## field stays an int), and a bool amount sets the field (pierce = true).
 func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	var c: AbilityData = duplicate()
 	var n := float(maxi(r, 1) - 1)
@@ -164,6 +199,18 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.9)
 	c.radius = maxf(0.1, radius + radius_per_rank * n)
 	for f in mods:
-		if f in c and typeof(c.get(f)) in [TYPE_FLOAT, TYPE_INT]:
-			c.set(f, c.get(f) + mods[f])
+		if not (f in c):
+			continue
+		var cur = c.get(f)
+		match typeof(cur):
+			TYPE_FLOAT:
+				c.set(f, cur + float(mods[f]))
+			TYPE_INT:
+				c.set(f, cur + int(mods[f]))
+			TYPE_BOOL:
+				c.set(f, bool(mods[f]))
+	c.charges = maxi(c.charges, 1)
+	c.slow_pct = clampf(c.slow_pct, 0.0, 0.9)
+	c.delay = maxf(c.delay, 0.0)
+	c.cooldown = maxf(c.cooldown, 0.0)
 	return c
