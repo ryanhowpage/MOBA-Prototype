@@ -260,10 +260,46 @@ static func undo(champ) -> bool:
 # ---------------------------------------------------- suggested builds
 
 ## Suggested item ids for the champion's class (a suggestion, never a restriction).
+## Armor items turn into their energy resist twins when the enemy team deals
+## mostly energy damage, and back when it deals mostly kinetic damage
+## (ShopRules energy_swaps / kinetic_swaps). Bots follow this list.
 static func recommended_build(champ) -> Array:
 	var builds: Dictionary = rules().recommended_builds
 	var cls: String = champ.data.champion_class if champ.data != null else ""
-	return builds.get(cls, builds.get("default", []))
+	var ids: Array = builds.get(cls, builds.get("default", []))
+	var share := enemy_energy_share(champ)
+	if share < 0.0:
+		return ids
+	var r := rules()
+	if share >= r.energy_threat_share:
+		return swap_items(ids, r.energy_swaps)
+	if share <= r.kinetic_threat_share:
+		return swap_items(ids, r.kinetic_swaps)
+	return ids
+
+
+## Average energy share of the damage the champion's living-or-dead enemy
+## champions deal (0 = all kinetic, 1 = all energy), or -1 with no enemies.
+static func enemy_energy_share(champ) -> float:
+	if champ == null or not is_instance_valid(champ):
+		return -1.0
+	var total := 0.0
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team != champ.team and u.get("data") is ChampionData:
+			total += u.data.energy_damage_share()
+			n += 1
+	return total / n if n > 0 else -1.0
+
+
+## `ids` with each id found in `swaps` replaced, unless the replacement is
+## already in the list (no item is suggested twice).
+static func swap_items(ids: Array, swaps: Dictionary) -> Array:
+	var out := []
+	for id in ids:
+		var to: String = swaps.get(id, id)
+		out.append(id if (to != id and (ids.has(to) or out.has(to))) else to)
+	return out
 
 
 ## Build paths for this champion: the player's own saved builds first
