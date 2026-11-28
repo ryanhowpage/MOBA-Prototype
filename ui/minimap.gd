@@ -88,6 +88,11 @@ func _draw() -> void:
 	# Rocks that block walking (map/terrain.gd).
 	for o in Game.obstacles:
 		draw_circle(to_map(Vector3(o.x, 0, o.y)), maxf(1.5, o.z * scale_x), Color("2E2C40"))
+	# Lane walls (map/lane_walls.gd); the gaps between them are the jungle entries.
+	if Game.walls != null:
+		var ww := maxf(1.5, Game.walls.half * 2.0 * scale_x)
+		for w in Game.walls.segments:
+			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 	# Objective pits.
 	for key in ["salvage", "relay"]:
 		if pits.has(key):

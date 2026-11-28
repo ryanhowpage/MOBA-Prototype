@@ -14,6 +14,6 @@ func is_visible_to(team: int, u) -> bool:
 func sight_sources(team: int) -> Array:
 	var out := []
 	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.team == team and u.sight_radius > 0.0:
+		if is_instance_valid(u) and u.alive and u.team == team and u.reveals_fog():
 			out.append(u)
 	return out

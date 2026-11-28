@@ -145,6 +145,51 @@ def cast_ally_amplify():
 
 
 @sfx
+def cast_stasis():
+    # A glassy freeze: a high shimmer that locks into a held chord.
+    d = 0.7
+    n = int(SR * d)
+    shimmer = mix(*[osc(f, d, "sine") * env(n, 0.02, 0.2, 0.5, 0.3) * 0.3 for f in (1320, 1660, 1980)])
+    crack = bandpass(noise(0.08), 3000, 9000) * perc(int(SR * 0.08), decay=0.02)
+    return space(mix(shimmer, crack * 0.6), 0.3)
+
+
+@sfx
+def cast_ally_stasis():
+    d = 0.7
+    n = int(SR * d)
+    beam = osc(sweep(600, 1400, 0.2), shape="tri") * perc(int(SR * 0.2), decay=0.08) * 0.4
+    shimmer = mix(*[osc(f, d, "sine") * env(n, 0.05, 0.2, 0.45, 0.3) * 0.25 for f in (990, 1320, 1760)])
+    return space(mix(beam, at(shimmer, 0.08)), 0.3)
+
+
+@sfx
+def cast_ally_dash():
+    d = 0.42
+    n = int(SR * d)
+    whoosh = lp2(noise(d), sweep(800, 4000, d) * np.sin(np.linspace(0, np.pi, n)) + 300) * np.sin(np.linspace(0, np.pi, n)) ** 1.5
+    clamp = osc(sweep(220, 110, 0.12), shape="square") * perc(int(SR * 0.12), decay=0.04) * 0.3
+    return space(mix(whoosh * 0.6, at(lp2(clamp, 1800), 0.3)), 0.2)
+
+
+@sfx
+def cast_grapple():
+    d = 0.4
+    n = int(SR * d)
+    launch = osc(sweep(300, 900, 0.1), shape="saw") * perc(int(SR * 0.1), decay=0.04) * 0.3
+    cable = bandpass(noise(d), 1500, 5000) * env(n, 0.01, 0.1, 0.4, 0.15) * 0.35
+    return space(mix(lp2(launch, 3000), cable), 0.15)
+
+
+@sfx
+def cast_reveal():
+    d = 0.8
+    beeps = mix(*[at(osc(1760, 0.06, "sine") * perc(int(SR * 0.06), decay=0.03), t) for t in (0.0, 0.18, 0.36)])
+    sweep_tone = osc(sweep(400, 1200, d), shape="sine") * env(int(SR * d), 0.1, 0.3, 0.3, 0.3) * 0.25
+    return space(mix(beeps * 0.5, sweep_tone), 0.35)
+
+
+@sfx
 def cast_repulse():
     d = 0.6
     n = int(SR * d)

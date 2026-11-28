@@ -75,6 +75,14 @@ func _darkest_spot(team: int) -> Vector3:
 	return best
 
 
+## True if one of the music players is playing audio/music/<track>.
+func _music_playing(track: String) -> bool:
+	for p in [Audio._music_a, Audio._music_b]:
+		if p.playing and p.stream != null and p.stream.resource_path.get_file().get_basename() == track:
+			return true
+	return false
+
+
 func _run() -> void:
 	print("\n== Sound files")
 	var missing := []
@@ -126,6 +134,22 @@ func _run() -> void:
 	Audio.enabled = true
 	Audio.played.connect(_on_played)
 
+	print("\n== Music")
+	var no_music := []
+	for t in ["menu", "champ_select", "match", "victory", "defeat"]:
+		var path: String = Audio.MUSIC_DIR + t + ".ogg"
+		if not ResourceLoader.exists(path) or not (load(path) is AudioStreamOggVorbis):
+			no_music.append(t)
+	_check(no_music.is_empty(), "menu, champ_select, match, victory and defeat music load %s" % [no_music])
+	get_tree().change_scene_to_file("res://menu.tscn")
+	await _frames(5)
+	_check(Audio.current_music_track() == "menu" and Audio.music_track == "menu", "the main menu plays menu music (%s)" % Audio.music_track)
+	_check(_music_playing("menu"), "menu music is actually playing")
+	Game.picked_champion = null
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(5)
+	_check(Audio.music_track == "champ_select" and _music_playing("champ_select"), "champion select plays its own music (%s)" % Audio.music_track)
+
 	print("\n== Match")
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
@@ -136,6 +160,7 @@ func _run() -> void:
 	_check(me != null, "match started")
 	if me == null:
 		return
+	_check(Audio.music_track == "match" and _music_playing("match"), "a match plays match music (%s)" % Audio.music_track)
 
 	# Let the lanes fight for a while with bots on, at 4x speed.
 	# Hear the whole map, not just what's near the camera.
@@ -271,6 +296,17 @@ func _run() -> void:
 		_check(heard.has("salvage_pickup"), "taking the salvage plays salvage_pickup")
 	else:
 		_check(false, "5v5 match has team systems")
+
+	print("\n== Match end")
+	heard = await _listen(func():
+		Game.end_match(me.team))
+	_check(Audio.music_track == "victory" and _music_playing("victory"), "winning plays the victory music (%s)" % Audio.music_track)
+	_check(not heard.has("match_victory"), "the victory music replaces the short victory sound")
+	var vic: AudioStream = null
+	for p in [Audio._music_a, Audio._music_b]:
+		if p.playing and p.stream != null and p.stream.resource_path.ends_with("victory.ogg"):
+			vic = p.stream
+	_check(vic is AudioStreamOggVorbis and not vic.loop, "the victory music plays once, not on a loop")
 
 	print("\n== UI, music and voice")
 	var b := Button.new()

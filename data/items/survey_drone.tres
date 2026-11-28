@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/survey_drone.png" id="2_icon"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="3_abil"]
+
+[sub_resource type="Resource" id="Resource_active"]
+script = ExtResource("3_abil")
+key = "item"
+display_name = "Survey Drone"
+kind = "reveal"
+cooldown = 60.0
+mana_cost = 0.0
+damage = 0.0
+cast_range = 25.0
+radius = 8.0
+delay = 0.5
+duration = 4.0
+
+[resource]
+script = ExtResource("1_item")
+id = "survey_drone"
+display_name = "Survey Drone"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1100
+recipe = ["ruby_shard", "focus_crystal"]
+identity = "Scout ahead, find wards"
+description = "A palm-sized probe that scans a patch of the corridor and jams any buoys it finds.\n\nActive (Z or X): send a probe to a spot within 25 m. After 0.5 s it reveals an 8 m circle for 4 s, enemy wards included, and those wards see nothing until it ends. 60 s cooldown."
+unique = true
+max_hp = 150.0
+ability_haste = 10.0
+active = SubResource("Resource_active")
