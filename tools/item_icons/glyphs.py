@@ -28,8 +28,9 @@ GLYPHS = {
   + L('<path d="M44,40 A28,28 0 0 1 84,40 M34,30 A42,42 0 0 1 94,30"/>', 2, "ACC")),
 # ---- components
 "iron_edge": ("component", "fighter",
-  S('<path d="M48,82 L86,30 L94,36 L60,90 Z"/><path d="M40,80 L60,96 L54,100 L36,86 Z"/><path d="M46,94 L52,98 L40,112 L34,108 Z"/>')
-  + L('<path d="M98,48 L90,58 M104,58 L96,66 M80,24 L72,32"/>', 2, "ACC")),
+  '<g transform="translate(128,0) scale(-1,1)">'
+  + S('<path d="M44,84 L84,28 L96,34 L58,94 Z"/><path d="M36,80 L60,98 L54,104 L30,86 Z"/><path d="M44,96 L52,102 L38,116 L30,110 Z"/>')
+  + L('<path d="M100,48 L92,58 M106,58 L98,66 M80,20 L72,28"/>', 3, "ACC") + '</g>'),
 "quick_gloves": ("component", "marksman",
   S('<path d="M40,58 L40,36 Q40,30 46,30 Q52,30 52,36 L52,50 L52,28 Q52,22 58,22 Q64,22 64,28 L64,50 L64,30 Q64,24 70,24 Q76,24 76,30 L76,52 L76,40 Q76,34 82,34 Q88,34 88,40 L88,76 Q88,100 64,104 Q40,100 40,80 Z"/>')
   + L('<circle cx="64" cy="76" r="10"/><path d="M64,62 L64,66 M64,86 L64,90 M50,76 L54,76 M74,76 L78,76"/>', 2)
@@ -45,14 +46,16 @@ GLYPHS = {
   + L('<path d="M46,30 L46,38 M58,30 L58,38 M70,30 L70,38 M82,30 L82,38 M46,90 L46,98 M58,90 L58,98 M70,90 L70,98 M82,90 L82,98 M30,46 L38,46 M30,58 L38,58 M30,70 L38,70 M30,82 L38,82 M90,46 L98,46 M90,58 L98,58 M90,70 L98,70 M90,82 L98,82"/>', 2, "ACC")
   + L('<path d="M54,70 L64,56 L74,70 M54,80 L64,66 L74,80"/>', 2.6) + HALO(64, 64, 18)),
 "ruby_shard": ("component", "tank",
-  cell(L('<path d="M64,52 L64,82 M49,67 L79,67"/>', 4))),
+  S('<circle cx="64" cy="68" r="36"/><rect x="54" y="22" width="20" height="12" rx="3"/>') + HALO(64, 68, 26)
+  + L('<path d="M64,50 L64,86 M46,68 L82,68"/>', 6)),
 "sapphire_shard": ("component", "mage",
-  cell(L('<path d="M52,88 L76,88 M52,78 L76,78 M52,68 L76,68 M52,58 L76,58"/>', 4))),
+  S('<rect x="20" y="42" width="76" height="44" rx="8"/><rect x="96" y="54" width="12" height="20" rx="3"/>') + HALO(58, 64, 26)
+  + L('<path d="M34,54 L34,74 M48,54 L48,74 M62,54 L62,74 M76,54 L76,74"/>', 5)),
 "cloth_vest": ("component", "tank",
   S('<path d="M44,24 L54,24 Q64,36 74,24 L84,24 L100,38 L92,54 L86,50 L86,104 L42,104 L42,50 L36,54 L28,38 Z"/>')
   + L('<path d="M48,64 L80,64 M48,78 L80,78 M48,92 L80,92"/>', 1.8, "ACC")),
 "swift_boots": ("component", "shared",
-  boot(L('<path d="M46,106 L46,114 M62,106 L62,116 M78,106 L78,114 M94,106 L94,112"/>', 2.5, "ACC"))),
+  boot(L('<path d="M40,108 L98,108 M46,116 L92,116"/>', 3, "ACC"))),
 # ---- completed
 "scouts_lantern": ("completed", "warden",
   S('<path d="M56,58 L72,58 L80,112 L48,112 Z"/><rect x="58" y="44" width="12" height="14"/>')
@@ -101,15 +104,16 @@ GLYPHS = {
   + L('<path d="M64,20 L64,108 M26,42 L102,86 M102,42 L26,86"/>', 1.4, "ACC")
   + HALO(64, 64, 26) + '<circle cx="64" cy="64" r="14" fill="VOID" stroke="WHT" stroke-width="3" filter="url(#g1)"/>' + DOT(64, 64, 5)),
 "fleet_greaves": ("completed", "marksman",
-  boot(L('<path d="M14,52 L24,60 L14,68 M22,52 L32,60 L22,68 M104,40 L114,48 L104,56"/>', 2.5, "ACC")
-  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 2.5, "ACC"))),
+  boot(S('<path d="M44,34 L10,22 L20,50 L8,60 L44,66 Z"/>')
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
 "plated_greaves": ("completed", "engage",
-  boot(S('<path d="M66,58 L94,62 L94,80 L66,86 Z"/>')
-  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 2.5, "ACC"))),
+  boot(S('<path d="M36,36 L76,36 L80,60 L98,66 L98,84 L36,84 Z"/>')
+  + '<g fill="WHT" filter="url(#g1)"><circle cx="46" cy="46" r="3"/><circle cx="66" cy="46" r="3"/><circle cx="46" cy="72" r="3"/><circle cx="88" cy="74" r="3"/></g>'
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
 "focus_greaves": ("completed", "enchanter",
-  boot(L('<path d="M84,22 L106,22 L106,44 M106,22 L82,46"/>', 2.6, "ACC")
-  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 2.5, "ACC"))),
+  boot(S('<path d="M78,14 L112,14 L112,48 L102,38 L84,56 L74,46 L92,28 Z"/>')
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
 "roaming_greaves": ("completed", "warden",
-  boot(L('<path d="M30,104 L8,104 M30,112 L14,112 M34,96 L18,96"/>', 2.5, "ACC")
-  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 2.5, "ACC"))),
+  boot(L('<path d="M34,100 L4,100 M34,92 L12,92 M34,84 L18,84 M38,76 L24,76"/>', 4, "ACC")
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
 }
