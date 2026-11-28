@@ -77,6 +77,7 @@ var last_spell_error := ""
 var burn_dps := 0.0
 var burn_time := 0.0
 var burn_source = null
+var burn_damage_type := DMG_KINETIC
 var _burn_tick := 0.0
 
 ## Wards this champion has placed that are still standing, oldest first.
@@ -743,14 +744,16 @@ func start_spell_cooldown(index: int) -> void:
 		spell_cooldowns[index] = s.cooldown
 
 
-## Thermite Tag: `total` damage over `duration` seconds from `src`, dealt in
-## half-second ticks. A new burn replaces the old one.
-func apply_burn(total: float, duration: float, src) -> void:
+## Thermite Tag: `total` damage of type `kind` (kinetic unless given) over
+## `duration` seconds from `src`, dealt in half-second ticks. A new burn
+## replaces the old one.
+func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> void:
 	if not alive or duration <= 0.0:
 		return
 	burn_dps = total / duration
 	burn_time = duration
 	burn_source = src
+	burn_damage_type = kind
 	_burn_tick = 0.0
 
 
@@ -762,7 +765,7 @@ func _tick_burn(delta: float) -> void:
 		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
 		var amount := burn_dps * _burn_tick
 		_burn_tick = 0.0
-		take_damage(amount, src)
+		take_damage(amount, src, burn_damage_type)
 
 
 ## Revive: back to life in the fountain at once.

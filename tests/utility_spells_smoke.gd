@@ -279,8 +279,8 @@ func _run() -> void:
 	_check(Game.can_see(blue, foe), "revealed far away")
 	await _seconds(5.3)
 	var dealt := hp0 - foe.hp
-	var expected := tt.amount_at(me.level) * 100.0 / (100.0 + foe.armor)
-	_check(absf(dealt - expected) < expected * 0.08, "%d damage over 5 s after armor (%.1f)" % [int(expected), dealt])
+	var expected := tt.amount_at(me.level) * 100.0 / (100.0 + foe.energy_resist)
+	_check(absf(dealt - expected) < expected * 0.08, "%d energy damage over 5 s after energy resist (%.1f)" % [int(expected), dealt])
 	_check(foe.revealed_until <= Game.match_time, "the reveal ends with the burn")
 
 	print("\n== Jammer")

@@ -122,13 +122,13 @@ static func effect(s: SpellData, champion_level := 0) -> String:
 				extra.append("revealed")
 			if s.wound_pct > 0.0:
 				extra.append("healing cut %d%%" % roundi(s.wound_pct * 100.0))
-			return "Marks the enemy champion nearest the cursor within %s m: %s damage over %s s%s." % [_n(s.cast_range), amt, _n(s.duration), (", " + ", ".join(extra)) if not extra.is_empty() else ""]
+			return "Marks the enemy champion nearest the cursor within %s m: %s %s damage over %s s%s." % [_n(s.cast_range), amt, s.damage_type_name(), _n(s.duration), (", " + ", ".join(extra)) if not extra.is_empty() else ""]
 		"jammer":
 			return "The enemy champion nearest the cursor within %s m is slowed %d%%, deals %d%% less damage and takes %d%% more damage for %s s." % [_n(s.cast_range), roundi(s.slow_pct * 100.0), roundi(s.damage_dealt_cut * 100.0), roundi(s.damage_taken_pct * 100.0), _n(s.duration)]
 		"cleanse":
 			return "Removes stuns, slows and silences on you, then %s s of immunity to new ones. Works while stunned." % _n(s.immunity)
 		"salvage_claw":
-			return "%s damage to the monster, Salvage drone or enemy minion nearest the cursor within %s m (never a champion). Heals you %d%% of your max health." % [amt, _n(s.cast_range), roundi(s.heal_max_hp_pct * 100.0)]
+			return "%s %s damage to the monster, Salvage drone or enemy minion nearest the cursor within %s m (never a champion). Heals you %d%% of your max health." % [amt, s.damage_type_name(), _n(s.cast_range), roundi(s.heal_max_hp_pct * 100.0)]
 		"transit":
 			return "Channel %s s, then arrive at the allied tower (recaptured ruins too) or allied ward nearest the cursor. Damage cancels it." % _n(s.delay)
 		"revive":

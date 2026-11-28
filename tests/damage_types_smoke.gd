@@ -138,6 +138,10 @@ func _check_math() -> void:
 	src.energy_pen = 0.0
 	src.armor_pen = 0.5
 	_check(_near(src.damage_after_resist(100.0, t, Unit.DMG_KINETIC), 100.0 / 1.5) and _near(src.damage_after_resist(100.0, t, Unit.DMG_ENERGY), 100.0 / 1.5), "armor pen only pierces armor")
+	for pair in [["thermite_tag", "energy"], ["salvage_claw", "kinetic"]]:
+		var sp := Spells.by_id(pair[0])
+		var text := Spells.describe(sp, 1) if sp != null else ""
+		_check(sp != null and sp.damage_type_name() == pair[1] and text.contains(pair[1] + " damage"), "%s deals %s damage and says so: %s" % [pair[0], pair[1], text.replace("\n", " ")])
 	_check(Unit.damage_type_from("energy") == Unit.DMG_ENERGY and Unit.damage_type_from("TRUE") == Unit.DMG_TRUE and Unit.damage_type_from("") == Unit.DMG_KINETIC, "damage type names map to types")
 	var auto := AbilityData.new()
 	auto.ap_ratio = 0.5
