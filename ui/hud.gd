@@ -34,6 +34,9 @@ var _shop: ShopPanel
 var _talents: TalentPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
+## 5v5: your relic and its active, under the buff strip; the pick window.
+var _relic: Label
+var _relic_picker: RelicPicker
 var _help_expanded := true
 
 ## Width of the controls reminder box (top right). Long lines wrap inside it.
@@ -91,6 +94,12 @@ func _ready() -> void:
 		add_child(_buffs)
 		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y + 18)
 		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
+		_relic = _label(Vector2.ZERO, 14)
+		_anchor(_relic, 0.0, 0.0, 0.0, 0.0, 18, 150 + TeamBuffBar.SIZE.y + 24, 18 + 400, 150 + TeamBuffBar.SIZE.y + 64)
+		_relic_picker = RelicPicker.new()
+		_relic_picker.champ = champ
+		add_child(_relic_picker)
+		_anchor(_relic_picker, 0.5, 0.5, 0.5, 0.5, -RelicPicker.SIZE.x / 2.0, 40, RelicPicker.SIZE.x / 2.0, 40 + RelicPicker.SIZE.y)
 	_bonds = Label.new()
 	_bonds.add_theme_font_size_override("font_size", 14)
 	_bonds.add_theme_color_override("font_outline_color", Color(0, 0, 0))
@@ -161,7 +170,7 @@ func _set_help_expanded(on: bool) -> void:
 		"Q W E R: abilities at cursor   Ctrl + Q/W/E/R: learn a rank",
 		"Ctrl + 1/2: talent   B: recall   T: base teleport   4: ward",
 		"G: recapture / pick up / use cell   H: last-hit helper",
-		"F5-F8 (or click the strip): team buffs from pool gold",
+		"F5-F8 (or click the strip): team buffs from pool gold   5: relic",
 		"P: shop (at your fountain)   Tab (hold): scoreboard   C: attack range",
 		"Space: centre camera   Y: camera lock   Wheel: zoom",
 		menu_keys + "   F10: audio",
@@ -215,6 +224,23 @@ func _process(_delta: float) -> void:
 	elif champ.is_channeling():
 		_recall.max_value = maxf(champ.channel_time, 0.01)
 		_recall.value = champ.channel_time - champ.channel_left
+	if _relic != null:
+		_relic.text = _relic_text()
+
+
+## "Relic: Railcharge II" plus the active's state, or the loadout before a win.
+func _relic_text() -> String:
+	if champ.relic == null:
+		var names := PackedStringArray()
+		for r in champ.relic_loadout:
+			names.append(r.display_name)
+		return "Relic loadout: %s\n(win a Relay gate fight to pick one)" % ", ".join(names)
+	var r: RelicData = champ.relic
+	var s := "Relic: %s %s" % [r.display_name, ["I", "II", "III"][clampi(champ.relic_tier - 1, 0, 2)]]
+	if r.active:
+		var left: float = champ.relic_ready_at - Game.match_time
+		s += "   5: %s" % ("ready" if left <= 0.0 else "%d s" % ceili(left))
+	return s + "\n" + r.text_at(champ.relic_tier)
 
 
 ## 5v5: announce Salvage drone events in the feed.
@@ -225,6 +251,13 @@ func _connect_team_systems() -> void:
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % ["Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
+	ts.gate_ready.connect(func(): notice("The Relay gate is ready: G at the gate to start the fight", ThreeLaneMap.PIT_GLOW))
+	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): either team can follow" % [who.unit_name, "Blue" if t == Game.TEAM_BLUE else "Red"], Game.team_color(t)))
+	ts.gate_fight_ended.connect(func(w):
+		if w < 0:
+			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
+		else:
+			notice("%s won the Relay gate fight: relics for everyone who went in" % ("Blue" if w == Game.TEAM_BLUE else "Red"), Game.team_color(w)))
 	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, "Blue" if t == Game.TEAM_BLUE else "Red"], b.color))
 	ts.buff_ended.connect(func(t, b):
 		if champ != null and is_instance_valid(champ) and t == champ.team:
@@ -303,7 +336,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items, _panel, _minimap, _talents, _buffs]:
+	for c in [_shop, _items, _panel, _minimap, _talents, _buffs, _relic_picker]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	return false

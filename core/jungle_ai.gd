@@ -62,7 +62,8 @@ func _think() -> void:
 	# Low and still taking hits (a camp, a tower, minions): walk away first,
 	# since a recall under fire only gets cancelled; BotAI recalls once clear.
 	var under_fire := _monster_on_me() or Game.match_time - _hurt_at < 1.5
-	if hp_ratio < clear_health_margin and under_fire and not champ.at_fountain() and not champ.is_channeling() and not champ.dashing:
+	if hp_ratio < clear_health_margin and under_fire and not champ.at_fountain() and not champ.is_channeling() and not champ.dashing \
+			and not Game.in_arena(champ.global_position):
 		camp = null
 		champ.order_move(champ.spawn_point)
 		return

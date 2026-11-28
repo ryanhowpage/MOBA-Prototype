@@ -64,8 +64,14 @@ func _think_common() -> bool:
 		return true
 	if champ.at_fountain():
 		_shop()
-	enemy = _pick_enemy()
 	var hp_ratio: float = champ.hp / champ.max_hp
+	# 5v5 Relay gate: fight in the arena, or go through the gate.
+	if Game.in_arena(champ.global_position):
+		_arena_think(hp_ratio)
+		return true
+	if _try_relay_gate(hp_ratio):
+		return true
+	enemy = _pick_enemy()
 
 	# Low health: back off, then recall when no one is close.
 	if hp_ratio < 0.3:
@@ -291,6 +297,55 @@ func _try_team_buff(hp_ratio: float) -> bool:
 	if b == null or ts.why_cannot_buff(champ, b) != "":
 		return false
 	return ts.activate_buff(champ, b) == ""
+
+
+## In the Relay gate arena: fight an enemy champion that's close and weaker,
+## otherwise the creature; leave through its exit portal when low.
+func _arena_think(hp_ratio: float) -> void:
+	var ts = Game.team_systems
+	if ts == null:
+		return
+	if hp_ratio < 0.25 or ts.beast == null or not is_instance_valid(ts.beast):
+		var exit: Vector3 = ts.arena.spawn_point(champ.team)
+		if ts.near_arena_exit(champ):
+			ts.use_gate(champ)
+		else:
+			champ.order_move(exit)
+		return
+	enemy = ts.beast
+	for e in _visible_enemies():
+		if e.is_champion and e.alive and Game.in_arena(e.global_position):
+			if Game.flat_dist(champ.global_position, e.global_position) < 6.0 and e.hp / e.max_hp < hp_ratio:
+				enemy = e
+	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
+		_ability_delay = _rng.randf_range(0.8, 1.6)
+		return
+	if champ.attack_target != enemy:
+		champ.order_attack(enemy)
+
+
+## 5v5: walks to the Relay gate and goes in when it's worth it, paying from
+## pool gold only. It starts a fight when the pool holds enough for a few
+## entries and it's close by, and follows any running fight when healthy and
+## near. Returns true while it is busy with the gate.
+func _try_relay_gate(hp_ratio: float) -> bool:
+	var ts = Game.team_systems
+	if ts == null or champ.carried_cell != null or hp_ratio < 0.6:
+		return false
+	var pool: int = Game.pool.available(champ.team)
+	var gate: Vector3 = ts.gate_exit_point(champ.team)
+	var d: float = Game.flat_dist(champ.global_position, gate)
+	var go := false
+	if ts.gate_state == "ready":
+		go = pool >= Game.rules.gate_start_cost * 3 and d < 35.0 and hp_ratio > 0.75
+	elif ts.gate_state == "fight":
+		go = pool >= ts.gate_entry_cost(champ) and d < 40.0
+	if not go:
+		return false
+	if ts.near_gate(champ):
+		return ts.use_gate(champ) == ""
+	champ.order_move(gate)
+	return true
 
 
 ## Teleports to the destination nearest its hold point if that saves a long
@@ -524,7 +579,8 @@ func _threatened_ally(max_range: float):
 
 
 func _predict(seconds: float) -> Vector3:
-	var p: Vector3 = enemy.global_position + enemy.velocity * seconds
+	var v = enemy.get("velocity")
+	var p: Vector3 = enemy.global_position + (v if v is Vector3 else Vector3.ZERO) * seconds
 	return Game.clamp_to_map(p)
 
 

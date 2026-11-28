@@ -46,6 +46,9 @@ var picked_team_size := 0
 ## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
 var picked_bot_champions: Array = [[], []]
 var picked_bot_lanes: Array = [[], []]
+## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty
+## means the default for the champion's class.
+var picked_relics: Array = []
 
 ## Set by the map when a match starts.
 ## Half-extents of the playable ground (x, z).
@@ -62,6 +65,10 @@ var map_info := {}
 var obstacles := PackedVector3Array()
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
+## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
+## size when there is none. Units there are clamped to it (clamp_to_map).
+var arena_rect := Rect2()
+const ARENA_MARGIN := 12.0
 var tower_early_seconds := 0.0
 ## 5v5 team systems (core/team_pool.gd, data/team_rules.tres). Null on the
 ## single-lane map, where gold works as before.
@@ -97,6 +104,7 @@ func reset() -> void:
 	map_info = {}
 	obstacles = PackedVector3Array()
 	tower_early_damage_taken = 1.0
+	arena_rect = Rect2()
 	tower_early_seconds = 0.0
 	pool = null
 	rules = null
@@ -144,7 +152,27 @@ func flat_dist(a: Vector3, b: Vector3) -> float:
 
 
 func clamp_to_map(p: Vector3) -> Vector3:
+	# Points in or near the Relay gate arena stay inside the arena instead.
+	if in_arena(p):
+		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
 	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
+
+
+## Like clamp_to_map, but decided by where the unit is (`from`): a unit in the
+## Relay gate arena stays in it, a unit on the map stays on the map, however
+## far the point is.
+func clamp_near(from: Vector3, p: Vector3) -> Vector3:
+	if in_arena(from):
+		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
+	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
+
+
+## True if `p` is in (or within ARENA_MARGIN of) the Relay gate arena, the
+## separate fighting area off the edge of the 5v5 map.
+func in_arena(p: Vector3) -> bool:
+	if arena_rect.size == Vector2.ZERO:
+		return false
+	return arena_rect.grow(ARENA_MARGIN).has_point(Vector2(p.x, p.z))
 
 
 ## `p` moved to the edge of any rock it is inside, for a unit of `radius`.
@@ -320,6 +348,7 @@ func _setup_input() -> void:
 	_add_key("team_buff_2", KEY_F6)
 	_add_key("team_buff_3", KEY_F7)
 	_add_key("team_buff_4", KEY_F8)
+	_add_key("relic_active", KEY_5)
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)

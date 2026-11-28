@@ -48,6 +48,13 @@ var bot_lanes: Array = [[], []]
 var _bots_box: VBoxContainer
 ## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
 var _bot_controls: Array = [[], []]
+## 5v5 relic loadout: the 3 relic ids picked (main.gd reads it on confirm).
+var relic_ids: Array = []
+## True once the player has changed the loadout (otherwise it follows the
+## picked champion's class default).
+var _relics_custom := false
+var _relic_row: HBoxContainer
+var _relic_buttons: Array = []
 
 
 func _ready() -> void:
@@ -171,6 +178,23 @@ func _build() -> void:
 	bots_center.add_child(_bots_box)
 	col.add_child(bots_center)
 	_build_bots()
+	# Relay gate relic loadout (5v5 only): pick 3 of the 8.
+	_relic_row = HBoxContainer.new()
+	_relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_relic_row.add_theme_constant_override("separation", 6)
+	col.add_child(_relic_row)
+	_relic_row.add_child(_label("Relics (pick 3)", 16))
+	for r in Relics.all():
+		var rb := Button.new()
+		rb.text = r.display_name
+		rb.toggle_mode = true
+		rb.focus_mode = Control.FOCUS_NONE
+		rb.tooltip_text = "%s (%s): %s" % [r.display_name, r.champion_class, r.text_at(1)]
+		rb.add_theme_font_size_override("font_size", 13)
+		rb.add_theme_color_override("font_pressed_color", r.color)
+		rb.pressed.connect(_toggle_relic.bind(r.id))
+		_relic_row.add_child(rb)
+		_relic_buttons.append(rb)
 
 	_lineup = RichTextLabel.new()
 	_lineup.bbcode_enabled = true
@@ -267,6 +291,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+func _toggle_relic(id: String) -> void:
+	_relics_custom = true
+	if relic_ids.has(id):
+		relic_ids.erase(id)
+	elif relic_ids.size() < 3:
+		relic_ids.append(id)
+	else:
+		relic_ids.pop_front()
+		relic_ids.append(id)
+	_refresh()
 
 
 func _select(i: int) -> void:
@@ -377,6 +413,12 @@ func _refresh() -> void:
 	if setup == null or _champions.is_empty():
 		return
 	var pick: ChampionData = _champions[_selected]
+	if not _relics_custom:
+		relic_ids = Relics.default_loadout(pick.champion_class).map(func(r): return r.id)
+	_relic_row.visible = _team_size >= 5 and not online
+	var all_relics := Relics.all()
+	for i in _relic_buttons.size():
+		_relic_buttons[i].button_pressed = relic_ids.has(all_relics[i].id)
 	var fc: Color = FACTION_COLORS.get(pick.faction, COL_DIM)
 	_detail.text = "[center][b]%s[/b], %s  [color=#%s](%s)[/color]\n%s\n[i][color=#%s]%s[/color][/i][/center]" % [
 		pick.display_name, pick.title.to_lower() if pick.title != "" else pick.champion_class.to_lower(),

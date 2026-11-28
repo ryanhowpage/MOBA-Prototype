@@ -79,6 +79,38 @@ extends Resource
 ## Only one buff per team runs at a time either way.
 @export var buff_cooldown := 180.0
 
+@export_group("Relay gate")
+## Per entry into the arena while a fight runs: the team that started it pays
+## `gate_start_cost`, the other team `gate_follow_cost`. Pool gold first.
+@export var gate_start_cost := 300
+@export var gate_follow_cost := 150
+## Entering or leaving takes a short channel next to the gate or the arena's
+## exit portal (damage cancels it).
+@export var gate_channel := 1.0
+@export var gate_use_range := 4.5
+## How long a fight lasts before everyone is sent back with nothing.
+@export var gate_fight_seconds := 90.0
+## After a fight ends (won or not) the creature reforms this much later.
+@export var gate_reform_seconds := 180.0
+## The arena: a separate area off the edge of the map.
+@export var arena_center := Vector2(95, 95)
+@export var arena_half := 13.0
+## The creature in the arena. Its health is fixed, whoever comes.
+@export var beast_hp := 9000.0
+@export var beast_armor := 40.0
+@export var beast_damage := 110.0
+@export var beast_attack_range := 4.5
+@export var beast_attack_speed := 0.6
+@export var beast_radius := 1.8
+## Its slam: a telegraphed ring on the ground, then damage inside it.
+@export var beast_slam_every := 7.0
+@export var beast_slam_windup := 1.4
+@export var beast_slam_radius := 5.0
+@export var beast_slam_damage := 160.0
+## After a win, a player has this long to pick a relic before the first of
+## their loadout is chosen for them.
+@export var relic_pick_seconds := 20.0
+
 @export_group("Base teleport")
 ## Channel time inside your fountain before you arrive.
 @export var teleport_channel := 3.0
