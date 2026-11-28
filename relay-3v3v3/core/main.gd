@@ -11,6 +11,9 @@ const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## smaller matches play on the single lane.
 const THREE_LANE: MapLayout = preload("res://data/map/three_lane.tres")
 const FIVE_V_FIVE_SIZE := 5
+## The 3v3v3 triangle map. Used when data/match_setup.tres sets mode to
+## THREE_TEAMS: three teams of MatchSetup.THREE_TEAM_SIZE.
+const TRIANGLE: TriangleLayout = preload("res://data/map/triangle.tres")
 ## Team pool, ruins, Salvage drones and base teleport numbers (5v5 only).
 const TEAM_RULES: TeamRules = preload("res://data/team_rules.tres")
 ## Hold positions (offset across the lane) for bots on the same team, so a
@@ -56,6 +59,7 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 func _start_match() -> void:
 	Game.reset()
 	Game.world = self
+	Game.team_count = SETUP.team_count()
 	_build_environment()
 	_build_map(_team_size())
 
@@ -64,20 +68,24 @@ func _start_match() -> void:
 	Game.vision = vision
 	add_child(FogOverlay.new())
 
-	var blue := _spawn_team(Game.TEAM_BLUE)
-	var red := _spawn_team(Game.TEAM_RED)
+	var rosters := []
+	for t in Game.teams():
+		rosters.append(_spawn_team(t))
+	var blue: Array = rosters[Game.TEAM_BLUE]
+	var red: Array = rosters[Game.TEAM_RED]
 
 	var player: Champion = blue[0]
 	player.is_player = true
 	Game.player = player
 	# Relay gate relic loadouts: yours from champion select, bots by class.
-	for c in blue + red:
-		c.relic_loadout = Relics.default_loadout(c.data.champion_class)
+	for team_list in rosters:
+		for c in team_list:
+			c.relic_loadout = Relics.default_loadout(c.data.champion_class)
 	var mine: Array = Game.picked_relics.map(func(id): return Relics.by_id(id)).filter(func(r): return r != null)
 	if mine.size() == 3:
 		player.relic_loadout = mine
 
-	for team_list in [blue, red]:
+	for team_list in rosters:
 		for i in team_list.size():
 			if team_list[i] == player:
 				continue
@@ -142,8 +150,11 @@ func _physics_process(delta: float) -> void:
 ## server, and by the online client with `systems` false (it only draws the map;
 ## the server runs camps, ruins and drones).
 func _build_map(size: int, systems := true) -> void:
-	if size >= FIVE_V_FIVE_SIZE:
-		map_info = ThreeLaneMap.build(self, THREE_LANE)
+	if Game.team_count == 3 or size >= FIVE_V_FIVE_SIZE:
+		if Game.team_count == 3:
+			map_info = TriangleMap.build(self, TRIANGLE)
+		else:
+			map_info = ThreeLaneMap.build(self, THREE_LANE)
 		Game.rules = TEAM_RULES
 		Game.pool = TeamPool.new(TEAM_RULES)
 		if systems:
@@ -156,6 +167,8 @@ func _build_map(size: int, systems := true) -> void:
 
 
 func _team_size() -> int:
+	if Game.team_count == 3:
+		return MatchSetup.THREE_TEAM_SIZE
 	return Game.picked_team_size if Game.picked_team_size > 0 else SETUP.team_size
 
 
@@ -180,8 +193,16 @@ func _bot_route(team: int, slot: int) -> int:
 	var picks: Array = Game.picked_bot_lanes[team] if team < Game.picked_bot_lanes.size() else []
 	var route: int = picks[slot] if slot < picks.size() and picks[slot] != null else MatchSetup.LANE_AUTO
 	if route == MatchSetup.LANE_AUTO:
-		var order: PackedInt32Array = THREE_LANE.bot_lanes
+		var order: PackedInt32Array = TRIANGLE.bot_lanes if Game.team_count == 3 else THREE_LANE.bot_lanes
 		route = order[slot % order.size()] if order.size() > 0 else slot
+		# Triangle: bot_lanes count the team's own lanes (0 outgoing, 1
+		# incoming, 2 or more the jungle), since every team plays different ones.
+		if Game.team_count == 3:
+			var own: Array = Game.map_info[team]["lanes"]
+			route = own[route] if route < own.size() else MatchSetup.LANE_JUNGLE
+	# A lane the team doesn't play (triangle) becomes its nearer own lane.
+	if route >= 0 and route < Game.lanes.size() and not Game.lanes[route].has_team(team):
+		route = Game.map_info[team]["lanes"][0]
 	if route >= Game.lanes.size():
 		route = MatchSetup.LANE_JUNGLE
 	if route == MatchSetup.LANE_JUNGLE and Game.map_info.get("camps", []).is_empty():
@@ -197,6 +218,8 @@ func _bot_lane(team: int, slot: int):
 	var route := _bot_route(team, slot)
 	if route == MatchSetup.LANE_JUNGLE:
 		route = Game.lanes.size() / 2
+		if Game.team_count == 3:
+			route = Game.map_info[team]["lanes"][0]
 	return Game.lanes[clampi(route, 0, Game.lanes.size() - 1)]
 
 
@@ -204,7 +227,7 @@ func _bot_lane(team: int, slot: int):
 func _spawn_team(team: int) -> Array:
 	var out := []
 	var overrides: Array = Game.picked_bot_champions[team] if team < Game.picked_bot_champions.size() else []
-	var list := SETUP.lineup_for(team, Game.picked_champion, Game.picked_team_size, overrides)
+	var list := SETUP.lineup_for(team, Game.picked_champion, _team_size(), overrides)
 	for i in list.size():
 		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
 		out.append(_spawn_champion(list[i], team, Vector3(0, 0, z)))
@@ -231,12 +254,15 @@ func _spawn_wave() -> void:
 	if _wave_count % CANNON_EVERY == 0:
 		kinds.append("cannon")
 	kinds.append_array(["caster", "caster", "caster"])
-	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+	for team in Game.teams():
 		# Reinforced Wave team buff: this whole wave (every lane) comes out stronger.
 		var mults := {}
 		if Game.team_systems != null:
 			Game.team_systems.take_reinforced_wave(team, mults)
 		for li in Game.lanes.size():
+			# Triangle: each base sends waves down its own two lanes only.
+			if not Game.lanes[li].has_team(team):
+				continue
 			for i in kinds.size():
 				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false)
 				timer.timeout.connect(_spawn_minion.bind(kinds[i], team, li, mults))
@@ -251,9 +277,10 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	m.lane_z = randf_range(-1.2, 1.2)
 	m.set_lane(lane)
 	# Behind a fallen enemy gate, this team's minions come out as super minions.
-	var enemy := Game.TEAM_RED if team == Game.TEAM_BLUE else Game.TEAM_BLUE
+	var enemy := lane.enemy_of(team)
+	var layout: MapLayout = TRIANGLE if Game.team_count == 3 else THREE_LANE
 	if lane.gate_down[enemy]:
-		m.make_super(THREE_LANE.super_minion_hp_mult, THREE_LANE.super_minion_damage_mult)
+		m.make_super(layout.super_minion_hp_mult, layout.super_minion_damage_mult)
 	if not mults.is_empty():
 		m.reinforce(mults["hp"], mults["damage"])
 	add_child(m)

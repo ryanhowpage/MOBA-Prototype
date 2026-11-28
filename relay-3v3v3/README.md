@@ -10,7 +10,7 @@
 >
 > 1. Three teams in the core: done (`tests/three_teams_core_smoke.tscn`)
 > 2. Triangle map: done (`map/triangle_map.gd`, `data/map/triangle.tres`, `tests/triangle_map_smoke.tscn`)
-> 3. Spawning and waves
+> 3. Spawning and waves: done (set `mode` in `data/match_setup.tres` to Three Teams to play it; `tests/three_team_waves_smoke.tscn`, `tests/screenshot_3v3v3.tscn`)
 > 4. Objectives
 > 5. Bots
 > 6. UI

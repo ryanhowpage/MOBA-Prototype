@@ -137,10 +137,13 @@ func _camps() -> Array:
 	return Game.map_info.get("camps", [])
 
 
+## True if `p` is nearer this bot's fountain than any enemy fountain.
 func _own_side(p: Vector3) -> bool:
-	var own: Vector3 = Game.map_info[champ.team]["fountain"]
-	var other: Vector3 = Game.map_info[1 - champ.team]["fountain"]
-	return Game.flat_dist(p, own) <= Game.flat_dist(p, other)
+	var d_own := Game.flat_dist(p, Game.map_info[champ.team]["fountain"])
+	for t in Game.enemy_teams(champ.team):
+		if Game.flat_dist(p, Game.map_info[t]["fountain"]) < d_own:
+			return false
+	return true
 
 
 func _can_take(c) -> bool:
