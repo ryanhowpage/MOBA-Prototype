@@ -8,6 +8,7 @@ extends Node
 ## S: stop   Q/W/E/R: cast at the cursor   B: recall   C: show attack range
 ## Ctrl + Q/W/E/R: spend a skill point on that ability
 ## Ctrl + 1 / Ctrl + 2: take the left or right talent when one is open
+## Z / X: use the first / second item active, aimed at the cursor
 ## 4: place a ward at the cursor (uses a charge of your ward-slot item)
 ## F5..F8 (5v5): start a team buff, paid from the team pool first
 ## 5: use your relic's active (Relay gate relics)
@@ -60,6 +61,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.order_pick_talent(1)
 	elif event.is_action_pressed("place_ward"):
 		champ.order_place_ward(cam.mouse_ground_point())
+	elif event.is_action_pressed("item_active_1"):
+		champ.use_active(0, cam.mouse_ground_point())
+	elif event.is_action_pressed("item_active_2"):
+		champ.use_active(1, cam.mouse_ground_point())
 	elif event.is_action_pressed("attack_move"):
 		_awaiting_attack_move = true
 	elif event.is_action_pressed("stop"):

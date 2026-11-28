@@ -335,6 +335,8 @@ func _setup_input() -> void:
 	_add_key("toggle_last_hit_helper", KEY_H)
 	_add_key("toggle_shop", KEY_P)
 	_add_key("place_ward", KEY_4)
+	_add_key("item_active_1", KEY_Z)
+	_add_key("item_active_2", KEY_X)
 	_add_key("scoreboard", KEY_TAB)
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)

@@ -315,6 +315,7 @@ func _apply_private(me: Dictionary) -> void:
 	if _set_items(c, me.items):
 		restat = true
 	inv.ward_charges = me.ward_charges
+	inv.active_cooldowns = me.get("active_cooldowns", {})
 	inv.quest_gold = me.quest_gold
 	# Shop.can_undo only asks whether there is history; the server keeps the real one.
 	inv._undo = [{}] if me.can_undo else []
