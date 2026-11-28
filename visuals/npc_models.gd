@@ -13,6 +13,8 @@ extends RefCounted
 ## - The root animates itself (idle bob, spin, sway). A child named "Body" holds
 ##   the main shape; glow parts are named "Eye" or "Core" so gameplay can flash
 ##   them on a hit.
+## - Each model carries its idle particles (see NpcFx); call NpcFx.hit and
+##   NpcFx.death from gameplay for the one-shot bursts.
 ## - Team units glow in their team colour. Neutrals glow in DarkRelay.NEBULA, so
 ##   they never read as either team. Salvage loot glows in LOOT.
 
@@ -28,13 +30,17 @@ const WILD_HULL := Color("221B36")
 
 ## A lane creep. `kind` matches Minion.kind: "melee", "caster" or "cannon".
 static func lane_creep(kind: String, team_color: Color) -> Node3D:
+	var m: Node3D
 	match kind:
 		"caster":
-			return _lancet(team_color)
+			m = _lancet(team_color)
 		"cannon":
-			return _siege_crawler(team_color)
+			m = _siege_crawler(team_color)
 		_:
-			return _bulwark(team_color)
+			kind = "melee"
+			m = _bulwark(team_color)
+	NpcFx.add_idle(m, kind, team_color)
+	return m
 
 
 ## Melee: a hovering wedge with a heavy front shield and two forward blades.
@@ -120,15 +126,19 @@ static func _siege_crawler(tc: Color) -> Node3D:
 ## hounds) or "major" (the hollow warden). `leader` is the big first monster of
 ## a minor camp: same creature, more crystal and armour.
 static func jungle(model_id: String, leader := false) -> Node3D:
+	var m: Node3D
 	match model_id:
 		"minor_b":
-			return _drift_jelly(leader)
+			m = _drift_jelly(leader)
 		"minor_c":
-			return _scrap_hound(leader)
+			m = _scrap_hound(leader)
 		"major":
-			return _hollow_warden()
+			m = _hollow_warden()
 		_:
-			return _shardback(leader)
+			model_id = "minor_a"
+			m = _shardback(leader)
+	NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)
+	return m
 
 
 ## Minor A: a flat crab-like crawler with glowing crystal shards on its back.
@@ -343,6 +353,7 @@ static func salvage_drone(is_last := false) -> Node3D:
 		_mi(body, _box(0.45, 0.3, 0.4), hull, Vector3(0.05, -0.8, 0.05), Vector3(10, 25, -8))
 		_mi(body, _box(0.25, 0.25, 0.3), dark, Vector3(-0.2, -0.85, -0.15), Vector3(-15, -10, 20))
 	_thruster(body, accent, Vector3(0, -0.62, 0), 0.4)
+	NpcFx.add_idle(rig, "salvage_last" if is_last else "salvage", accent)
 	return rig
 
 
@@ -385,6 +396,7 @@ static func relay_gate() -> Node3D:
 		rig.anim(disc, "spin", 0.0, (0.6 + i * 0.5) * (1.0 if i % 2 == 0 else -1.0))
 	var heart := _mi(field, _sph(0.3), DarkRelay.glow_mat(DarkRelay.SIGNAL, 5.0))
 	rig.anim(heart, "pulse", 0.25, 2.5)
+	NpcFx.add_idle(rig, "relay_gate", RELAY)
 	return rig
 
 
@@ -433,6 +445,7 @@ static func relay_beast() -> Node3D:
 		parent = seg
 		off = Vector3(0, 0, -r * 1.4)
 	_mi(parent, _cyl(0.0, 0.15, 0.7, 4), dark, Vector3(0, 0, -0.5), Vector3(-90, 0, 0), Vector3(2.2, 1, 0.3))
+	NpcFx.add_idle(rig, "relay_beast", glow)
 	return rig
 
 
@@ -458,6 +471,7 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 			var lamp := _mi(body, _sph(0.07), DarkRelay.glow_mat(team_color, 3.0), Vector3(cos(a) * 1.3, 1.68, sin(a) * 1.3))
 			if i == 0:
 				lamp.name = "Core"
+		NpcFx.add_idle(rig, "tower_recaptured", team_color)
 		return rig
 	# Destroyed: cracked pad in two tilted halves.
 	var scorched := _hull(DarkRelay.HULL.darkened(0.35), DarkRelay.HULL_EDGE, 0.04, 1.0)
@@ -483,6 +497,7 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 		_mi(body, _box(0.5 - i * 0.05, 0.12, 0.35), scorched, plates[i], Vector3(5 * i, 50 * i, 10 - 6 * i))
 	for i in 4:
 		_mi(body, _sph(0.05), ember, Vector3(-0.9 + i * 0.6, 0.12, 1.4 - i * 0.7))
+	NpcFx.add_idle(rig, "tower", team_color)
 	return rig
 
 
