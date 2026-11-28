@@ -324,6 +324,7 @@ func _apply_private(me: Dictionary) -> void:
 	c.xp = me.xp
 	c.kills = me.kills
 	c.deaths = me.deaths
+	c.assists = me.get("assists", 0)
 	c.cs = me.cs
 	c.respawn_left = me.respawn_left
 	c.recall_left = me.recall_left
@@ -431,6 +432,8 @@ func _apply_roster(rows: Array) -> void:
 		c.kills = r[4]
 		c.deaths = r[5]
 		c.cs = r[6]
+		if r.size() > 12:
+			c.assists = r[12]
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.

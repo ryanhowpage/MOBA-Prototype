@@ -82,6 +82,9 @@ static func _tier_of(champ, id: String) -> int:
 
 ## `caster` shielded or healed `target` (`kind` is "shield" or "heal").
 static func on_support(caster, target, kind: String) -> void:
+	# Healing or shielding an ally counts toward assists on kills they join.
+	if target != null and is_instance_valid(target) and caster != null and is_instance_valid(caster) and target.team == caster.team:
+		target.note_assist(caster)
 	var t := _tier_of(caster, "resonance_prism")
 	if t > 0 and target != null and is_instance_valid(target) and target.alive:
 		var r: RelicData = caster.relic

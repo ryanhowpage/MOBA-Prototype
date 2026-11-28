@@ -5,6 +5,11 @@
 [resource]
 script = ExtResource("1_rules")
 starting_gold = 500
+passive_gold = 5.0
+passive_gold_interval = 10.0
+kill_gold = 300.0
+assist_window = 10.0
+assist_gold_share = 0.5
 sell_ratio = 0.7
 max_active_items = 2
 starting_consumables = {
