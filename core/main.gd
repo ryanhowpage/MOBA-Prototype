@@ -45,6 +45,7 @@ func _ready() -> void:
 	hud.champ = player
 	hud.enemy = bot
 	add_child(hud)
+	controller.hud = hud
 
 
 func _physics_process(delta: float) -> void:

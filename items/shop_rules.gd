@@ -8,6 +8,6 @@ extends Resource
 ## Share of an item's total cost returned when selling it.
 @export var sell_ratio := 0.7
 ## Suggested build order per champion class (item ids), used by the bot and the
-## temporary P test key. A suggestion only: anyone can buy any item.
+## shop window's "Suggested next" button. A suggestion only: anyone can buy any item.
 ## "default" covers classes without their own list.
 @export var recommended_builds: Dictionary = {}
