@@ -49,6 +49,12 @@ everyone goes back to the lobby (same seats) for the next draft.
   with fewer players; click any bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **Changing the map:** the lobby leader picks the next match's map and team
+  size at the top of the lobby (or presses M, or Next map, to step to the
+  next map). Everyone's Ready clears when they change, and players keep their
+  team. This works on a dedicated server too, so nobody has to restart it to
+  play a different map. A team size too small for the players in the lobby
+  can't be picked.
 - **Draft:** both teams ban at the same time (1 ban each up to 3v3, 2 in
   4v4 and 5v5), hidden until all bans are in. Then teams pick in snake order
   (1, 2 2, 1 1, 2 2 ... so the second team gets two in a row). Click a
@@ -60,13 +66,15 @@ everyone goes back to the lobby (same seats) for the next draft.
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its champion, level, gold and items.
 - **Host game:** Multiplayer > Host game starts a server in the background on
-  that port with the team size beside the button, and joins it. Friends join
+  that port with the map and team size picked above the button, and joins it. Friends join
   your address. Leaving the match or closing the game stops the server.
   Windows asks to allow the game through the firewall the first time.
 - **Dedicated server:** from the project folder
-  `godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2`,
-  or from an exported game `MOBA.console.exe --headless -- --server --port=7777`.
-  Options: `--port`, `--team-size`, `--max-players`, `--tick-rate`,
+  `godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2`,
+  or from an exported game `MOBA.console.exe --headless -- --server --port=7777 --map=prime --team-size=5`.
+  Options: `--port`, `--map` (`prime` for Relay Prime or `spire` for The
+  Spire; without it 5v5 plays Relay Prime and smaller matches The Spire),
+  `--team-size` (1 to 5 champions per team, on either map), `--max-players`, `--tick-rate`,
   `--quick-draft` (short countdowns and instant bot picks, for testing). UDP port
   forwarding or Tailscale is needed for friends outside your network.
 
@@ -85,6 +93,11 @@ godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2 --q
 godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
 godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
 ```
+
+Map choice: start a server with `--map=spire --team-size=5 --quick-draft`
+and run `res://tests/map_choice_smoke.tscn -- --port=7777 --expect-map=spire
+--expect-size=5`. It checks the lobby leader can switch map and team size,
+bad choices are ignored, and the match is built on the chosen map.
 
 The test clients ready up and draft on their own (`tests/draft_autopilot.gd`).
 `tests/draft_smoke.tscn` tests the draft rules with no network at all.

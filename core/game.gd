@@ -43,6 +43,8 @@ var vision = null
 var picked_champion: ChampionData = null
 ## Champions per team chosen on the select screen (0 = data/match_setup.tres).
 var picked_team_size := 0
+## The map in play (a MatchSetup.MAP_* id), set when the map is built.
+var map_id := ""
 ## Bot picks from the select screen, per team ([blue, red]), indexed by team
 ## slot. Champions: a ChampionData or null (the roster's usual champion).
 ## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
@@ -128,6 +130,7 @@ func reset() -> void:
 	team_systems = null
 	synergies = null
 	show_enemy_cooldowns = false
+	map_id = ""
 
 
 ## Enemy cooldowns over heads are a practice aid for 1v1 single player only;
