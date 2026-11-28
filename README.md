@@ -14,6 +14,10 @@ both can win.
 
 The first import takes a few seconds while Godot indexes the scripts.
 
+**Champion select:** the game opens on a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1, 2v2 or 3v3, and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
+
+**Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, casts Q, W and E, checks they hit, dash, shield or heal, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
+
 ## Controls
 
 | Input | Action |
@@ -33,6 +37,7 @@ The first import takes a few seconds while Godot indexes the scripts.
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
+| F1 | Back to champion select (restarts the match) |
 
 **Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. "Suggested next" points at the next item on your class's suggested build; it's only a suggestion.
 
@@ -45,7 +50,7 @@ Enemy ability cooldowns appear under their health bar once you've seen the abili
 
 ## What's in the match
 
-Default is **2v2**: you (Dart) and a Lumen bot against an Ember bot and a Gravel bot. Change the format and champions in `data/match_setup.tres` (see Tuning).
+Default is **2v2**: you (Dart unless you pick someone else) and a Lumen bot against an Ember bot and a Gravel bot. Pick your champion and team size on the champion select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
 | Champion | Class | Q | W | E |
 | --- | --- | --- | --- | --- |
@@ -111,7 +116,7 @@ Stat notes: ability power adds to abilities, heals and shields through each abil
 
 Everything balance-related lives in data, not code:
 
-- `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you; everyone else is a bot.
+- `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
 - `data/dart.tres`, `data/ember.tres`, `data/gravel.tres`, `data/ironvow.tres`, `data/lumen.tres`: champion stats, sight radius and abilities (damage, cooldowns, stun and slow durations). Open in Godot's inspector or any text editor.
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.

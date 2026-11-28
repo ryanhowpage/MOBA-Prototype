@@ -1,0 +1,249 @@
+class_name ChampionSelect
+extends CanvasLayer
+## Pre-match screen for testing: pick which champion you play and the team
+## size, then start. Lists every ChampionData resource in res://data/, so a new
+## champion shows up here as soon as its .tres file exists. Bots fill every
+## other slot from the rosters in data/match_setup.tres. Read-only: it only
+## reports the choice through `confirmed`; core/main.gd starts the match.
+##
+## Click a card or press 1-9 (or Left / Right) to pick. Enter or Start begins.
+
+signal confirmed(pick: ChampionData, team_size: int)
+
+const DATA_DIR := "res://data/"
+const CARD_SIZE := Vector2(210, 250)
+const COL_BG := Color(0.06, 0.07, 0.1)
+const COL_CARD := Color(0.1, 0.11, 0.15, 0.95)
+const COL_BORDER := Color(0.3, 0.32, 0.4, 0.8)
+const COL_BLUE := Color(0.3, 0.55, 1.0)
+const COL_RED := Color(1.0, 0.32, 0.28)
+const COL_DIM := Color(0.72, 0.74, 0.8)
+
+## Set by main.gd before the screen is added.
+var setup: MatchSetup = null
+
+var _champions: Array = []
+var _cards: Array = []
+var _size_buttons: Array = []
+var _selected := 0
+var _team_size := 2
+var _lineup: RichTextLabel
+
+
+func _ready() -> void:
+	layer = 10
+	_champions = find_champions()
+	if setup != null:
+		_team_size = clampi(setup.team_size, 1, setup.max_team_size())
+		if setup.blue_team.size() > 0:
+			_selected = maxi(0, _index_of(setup.blue_team[0]))
+	_build()
+	_refresh()
+
+
+## Every ChampionData resource in res://data/, sorted by name.
+static func find_champions() -> Array:
+	var out := []
+	var dir := DirAccess.open(DATA_DIR)
+	if dir == null:
+		return out
+	for f in dir.get_files():
+		# Exported builds list "x.tres.remap"; load() still takes "x.tres".
+		var file := f.trim_suffix(".remap")
+		if not file.ends_with(".tres"):
+			continue
+		var res = load(DATA_DIR + file)
+		if res is ChampionData:
+			out.append(res)
+	out.sort_custom(func(a, b) -> bool: return a.display_name < b.display_name)
+	return out
+
+
+func _index_of(d) -> int:
+	for i in _champions.size():
+		if _champions[i] == d or (d != null and _champions[i].resource_path == d.resource_path):
+			return i
+	return -1
+
+
+func _build() -> void:
+	var bg := ColorRect.new()
+	bg.color = COL_BG
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 22)
+	center.add_child(col)
+
+	var title := _label("Choose your champion", 40)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var sub := _label("Testing setup: bots fill every other slot. 1-%d or Left / Right to pick, Enter to start." % _champions.size(), 16)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_color_override("font_color", COL_DIM)
+	col.add_child(sub)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	col.add_child(row)
+	for i in _champions.size():
+		var card := _make_card(i, _champions[i])
+		row.add_child(card)
+		_cards.append(card)
+
+	var size_row := HBoxContainer.new()
+	size_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	size_row.add_theme_constant_override("separation", 10)
+	col.add_child(size_row)
+	size_row.add_child(_label("Team size", 18))
+	var max_size := setup.max_team_size() if setup != null else 1
+	for n in range(1, max_size + 1):
+		var b := Button.new()
+		b.text = "%dv%d" % [n, n]
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(64, 34)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_set_team_size.bind(n))
+		size_row.add_child(b)
+		_size_buttons.append(b)
+
+	_lineup = RichTextLabel.new()
+	_lineup.bbcode_enabled = true
+	_lineup.fit_content = true
+	_lineup.scroll_active = false
+	_lineup.custom_minimum_size = Vector2(900, 30)
+	_lineup.add_theme_font_size_override("normal_font_size", 18)
+	_lineup.add_theme_font_size_override("bold_font_size", 18)
+	col.add_child(_lineup)
+
+	var start := Button.new()
+	start.text = "Start match  (Enter)"
+	start.custom_minimum_size = Vector2(260, 48)
+	start.add_theme_font_size_override("font_size", 20)
+	start.focus_mode = Control.FOCUS_NONE
+	start.pressed.connect(_confirm)
+	var start_row := CenterContainer.new()
+	start_row.add_child(start)
+	col.add_child(start_row)
+
+
+func _make_card(i: int, d: ChampionData) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = CARD_SIZE
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	card.gui_input.connect(_on_card_input.bind(i))
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(box)
+
+	var swatch := ColorRect.new()
+	swatch.color = d.color_tint
+	swatch.custom_minimum_size = Vector2(0, 44)
+	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(swatch)
+
+	var name_label := _label("%d  %s" % [i + 1, d.display_name], 24)
+	box.add_child(name_label)
+	var cls := _label(d.champion_class, 15)
+	cls.add_theme_color_override("font_color", COL_DIM)
+	box.add_child(cls)
+
+	for a in d.abilities:
+		if a == null:
+			continue
+		var l := _label("%s  %s" % [a.key, a.display_name], 15)
+		l.tooltip_text = "%s (%s)" % [a.display_name, a.kind]
+		box.add_child(l)
+
+	var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
+	var stats := _label("%d HP   %d AD   %s" % [int(d.max_hp), int(d.attack_damage), ranged], 13)
+	stats.add_theme_color_override("font_color", COL_DIM)
+	box.add_child(stats)
+	return card
+
+
+func _label(text: String, font_size: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", font_size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _on_card_input(event: InputEvent, i: int) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.double_click:
+			_select(i)
+			_confirm()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			_select(i)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	var k: Key = event.physical_keycode
+	if k >= KEY_1 and k <= KEY_9 and k - KEY_1 < _champions.size():
+		_select(k - KEY_1)
+	elif k == KEY_LEFT:
+		_select(wrapi(_selected - 1, 0, _champions.size()))
+	elif k == KEY_RIGHT:
+		_select(wrapi(_selected + 1, 0, _champions.size()))
+	elif k == KEY_ENTER or k == KEY_KP_ENTER:
+		_confirm()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _select(i: int) -> void:
+	_selected = i
+	_refresh()
+
+
+func _set_team_size(n: int) -> void:
+	_team_size = n
+	_refresh()
+
+
+func _confirm() -> void:
+	if _champions.is_empty():
+		return
+	confirmed.emit(_champions[_selected], _team_size)
+
+
+func _refresh() -> void:
+	for i in _cards.size():
+		var on := i == _selected
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = COL_CARD.lightened(0.08) if on else COL_CARD
+		sb.border_color = _champions[i].color_tint if on else COL_BORDER
+		sb.set_border_width_all(4 if on else 1)
+		sb.set_corner_radius_all(8)
+		sb.set_content_margin_all(12)
+		_cards[i].add_theme_stylebox_override("panel", sb)
+	for i in _size_buttons.size():
+		_size_buttons[i].button_pressed = i + 1 == _team_size
+	if setup == null or _champions.is_empty():
+		return
+	var pick: ChampionData = _champions[_selected]
+	var blue := setup.roster_for(Game.TEAM_BLUE, pick, _team_size)
+	var red := setup.roster_for(Game.TEAM_RED, null, _team_size)
+	var names := PackedStringArray()
+	for i in blue.size():
+		names.append(blue[i].display_name + (" (you)" if i == 0 else " (bot)"))
+	var foes := PackedStringArray()
+	for d in red:
+		foes.append(d.display_name + " (bot)")
+	_lineup.text = "[center][color=#%s][b]Blue:[/b] %s[/color]     vs     [color=#%s][b]Red:[/b] %s[/color][/center]" % [
+		COL_BLUE.lightened(0.25).to_html(false), ", ".join(names),
+		COL_RED.lightened(0.25).to_html(false), ", ".join(foes)]
