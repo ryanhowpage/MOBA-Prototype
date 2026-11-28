@@ -26,6 +26,9 @@ extends Resource
 ## `amount` = amount + amount_per_level * (level - 1) + ad_ratio * attack
 ## damage + ap_ratio * ability power + max_hp_ratio * max health.
 ## `cooldown` is an internal cooldown between triggers (0 = none).
+## bonus_damage uses `damage_type` ("auto": energy when ap_ratio is above
+## ad_ratio, kinetic otherwise). On trigger attack_count the bonus rides on the
+## auto-attack, so it uses the attack's type instead.
 
 @export var display_name := "Passive"
 @export_multiline var description := ""
@@ -46,6 +49,8 @@ extends Resource
 @export var ad_ratio := 0.0
 @export var ap_ratio := 0.0
 @export var max_hp_ratio := 0.0
+## bonus_damage: how enemies resist it (see the doc above).
+@export_enum("auto", "kinetic", "energy", "true") var damage_type: String = "auto"
 @export var duration := 0.0
 ## shield_allies / heal_allies: reach around you.
 @export var radius := 6.0
@@ -62,6 +67,13 @@ extends Resource
 func amount_for(champ) -> float:
 	return amount + amount_per_level * (champ.level - 1) + ad_ratio * champ.attack_damage \
 		+ ap_ratio * champ.ability_power + max_hp_ratio * champ.max_hp
+
+
+## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for bonus_damage.
+func damage_type_id() -> int:
+	if damage_type == "auto":
+		return Unit.DMG_ENERGY if ap_ratio > ad_ratio else Unit.DMG_KINETIC
+	return Unit.damage_type_from(damage_type)
 
 
 ## Stat bonuses at `level` (effect "stats" only).

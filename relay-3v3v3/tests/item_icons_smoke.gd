@@ -45,7 +45,7 @@ func _run() -> void:
 		var res = load("res://data/items/" + f.trim_suffix(".remap"))
 		if res is ItemData:
 			items.append(res)
-	_check(items.size() == 41, "found %d items" % items.size())
+	_check(items.size() == 54, "found %d items" % items.size())
 	for it in items:
 		var ok: bool = it.icon != null and it.icon.get_width() == it.icon.get_height() and it.icon.get_width() >= 64
 		_check(ok, "%s (%s) has a square icon" % [it.display_name, it.id])

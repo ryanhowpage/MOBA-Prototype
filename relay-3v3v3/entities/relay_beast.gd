@@ -22,6 +22,7 @@ func configure_beast(r: TeamRules) -> void:
 	max_hp = r.beast_hp
 	hp = max_hp
 	armor = r.beast_armor
+	energy_resist = r.beast_energy_resist
 	attack_damage = r.beast_damage
 	attack_range = r.beast_attack_range
 	attack_speed = r.beast_attack_speed
@@ -108,7 +109,7 @@ func _land_slam() -> void:
 	_clear_ring()
 	for f in _fighters():
 		if Game.flat_dist(f.global_position, _slam_at) <= rules.beast_slam_radius + f.radius:
-			f.take_damage(rules.beast_slam_damage, self)
+			f.take_damage(rules.beast_slam_damage, self, DMG_ENERGY)
 	NpcFx.death(get_parent(), _slam_at, "relay_beast", DarkRelay.NEBULA, 1.2)
 
 

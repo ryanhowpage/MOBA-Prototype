@@ -18,7 +18,12 @@ def frame(tier, a):
            f'<circle cx="64" cy="64" r="62" fill="url(#tint)"/>',
            f'<ellipse cx="30" cy="26" rx="44" ry="26" fill="url(#neb)" opacity="0.7"/>',
            '<g fill="#E8ECF4" opacity="0.7"><circle cx="22" cy="96" r="0.9"/><circle cx="104" cy="20" r="1.1"/><circle cx="92" cy="40" r="0.7"/><circle cx="18" cy="24" r="0.8"/><circle cx="60" cy="112" r="0.7"/></g>']
-    if tier == "starter":
+    if tier == "consumable":
+        # Consumables: a thin outline with a bright notch in each corner, like a stamped canister label.
+        out.append(f'<rect x="8" y="8" width="112" height="112" rx="14" fill="none" stroke="{a}" stroke-width="1.5" stroke-dasharray="2 5" opacity="0.6"/>')
+        for x, y in ((14, 14), (114, 14), (114, 114), (14, 114)):
+            out.append(f'<circle cx="{x}" cy="{y}" r="2.2" fill="{a}" opacity="0.85"/>')
+    elif tier == "starter":
         out.append(f'<rect x="8" y="8" width="112" height="112" rx="14" fill="none" stroke="{a}" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.55"/>')
     elif tier == "component":
         out.append(f'<rect x="8" y="8" width="112" height="112" rx="14" fill="none" stroke="{a}" stroke-width="1.5" opacity="0.5"/>')

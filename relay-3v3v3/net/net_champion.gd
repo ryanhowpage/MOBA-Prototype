@@ -13,6 +13,11 @@ extends Champion
 const MOVE_SEND_RATE := 10.0
 
 var net: DedicatedServer = null
+## Base teleport (T, 5v5), from the server's private state: why it can't
+## start now ("" if it can) and the destinations ({"pos", "label"}) to light
+## on the minimap while picking.
+var teleport_why := "Base teleport is only on the 5v5 map"
+var teleport_dests: Array = []
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
 var _move_wait := 0.0
 
@@ -117,6 +122,24 @@ func order_undo() -> bool:
 	return true
 
 
+func order_swap_slots(a: int, b: int) -> bool:
+	if inventory == null or a == b or a < 0 or b < 0 or a >= Inventory.ITEM_SLOTS or b >= Inventory.ITEM_SLOTS:
+		return false
+	if inventory.get_slot(a) == null and inventory.get_slot(b) == null:
+		return false
+	net.send_swap_slots(a, b)
+	return true
+
+
+func order_use_consumable(item_id: String) -> bool:
+	var it := Shop.get_item(item_id)
+	if it == null or inventory == null or inventory.why_cannot_use(it) != "":
+		return false
+	net.send_use_consumable(item_id)
+	Game.emit_fx("consumable_use", self, null, {"item": it})
+	return true
+
+
 func order_place_ward(p: Vector3) -> bool:
 	if not alive or inventory == null or inventory.ward_item() == null or inventory.ward_charges <= 0:
 		return false
@@ -127,6 +150,13 @@ func order_place_ward(p: Vector3) -> bool:
 func start_recall() -> void:
 	if alive and not is_recalling():
 		net.send_recall()
+
+
+## T then a click (5v5): base teleport to the destination nearest `p`. The
+## server checks it and answers with a notice if it didn't start.
+func order_base_teleport(p: Vector3) -> void:
+	if alive:
+		net.send_base_teleport(p)
 
 
 ## G (5v5): recapture a ruin or pick up the salvage. The server checks range

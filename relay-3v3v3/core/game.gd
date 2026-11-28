@@ -43,6 +43,8 @@ var player = null
 var camera: Camera3D = null
 var world: Node3D = null
 var match_time := 0.0
+## Match time of the next passive gold payout (see _tick_passive_gold).
+var _next_passive_gold := 0.0
 ## Highlights minions your next auto-attack would kill. Off by default (H toggles).
 var last_hit_helper := false
 var game_over := false
@@ -53,6 +55,8 @@ var vision = null
 var picked_champion: ChampionData = null
 ## Champions per team chosen on the select screen (0 = data/match_setup.tres).
 var picked_team_size := 0
+## The map in play (a MatchSetup.MAP_* id), set when the map is built.
+var map_id := ""
 ## Bot picks from the select screen, per team ([blue, red]), indexed by team
 ## slot. Champions: a ChampionData or null (the roster's usual champion).
 ## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
@@ -64,6 +68,11 @@ var picked_relics: Array = []
 ## Utility spells chosen on champion select: two spell ids (data/spells/), D
 ## then F. Empty means the pair for the champion's class (Spells.default_ids).
 var picked_spells: Array = []
+## Practice option from champion select: show enemy cooldowns over their heads.
+## Off by default. It only takes effect in 1v1 single player (see
+## enemy_cooldowns_allowed); show_enemy_cooldowns is whether it is on this match.
+var picked_enemy_cooldowns := false
+var show_enemy_cooldowns := false
 
 ## Set by the map when a match starts.
 ## Half-extents of the playable ground (x, z).
@@ -107,6 +116,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not game_over:
 		match_time += delta
+		_tick_passive_gold()
 
 
 func reset() -> void:
@@ -116,6 +126,7 @@ func reset() -> void:
 	world = null
 	vision = null
 	match_time = 0.0
+	_next_passive_gold = 0.0
 	game_over = false
 	team_count = 2
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
@@ -131,6 +142,14 @@ func reset() -> void:
 	rules = null
 	team_systems = null
 	synergies = null
+	show_enemy_cooldowns = false
+	map_id = ""
+
+
+## Enemy cooldowns over heads are a practice aid for 1v1 single player only;
+## every other mode (team matches, online) never shows them.
+func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
+	return team_size == 1 and not is_online
 
 
 func register(u) -> void:
@@ -256,6 +275,45 @@ func award_gold(champ, amount: float, skim := true) -> void:
 	champ.gold_carry -= whole
 
 
+## Passive income: every champion (players and bots, alive or dead) gets
+## ShopRules.passive_gold each passive_gold_interval seconds. Puppets on an
+## online client are skipped: the server pays and sends the gold.
+func _tick_passive_gold() -> void:
+	var r := Shop.rules()
+	if r.passive_gold <= 0.0 or r.passive_gold_interval <= 0.0:
+		return
+	if _next_passive_gold <= 0.0:
+		_next_passive_gold = r.passive_gold_interval
+	while match_time >= _next_passive_gold:
+		_next_passive_gold += r.passive_gold_interval
+		for u in units:
+			if is_instance_valid(u) and u.is_champion and not u.puppet:
+				award_gold(u, r.passive_gold, false)
+
+
+## Champions who earn an assist on `victim`'s death: enemies of the victim
+## (other than the killer) who damaged, stunned or slowed them within
+## ShopRules.assist_window seconds, plus allies who healed or shielded the
+## killer or one of those champions in that time.
+func _assisters(victim, killer_champ) -> Array:
+	var since := match_time - Shop.rules().assist_window
+	var fighters := []
+	if killer_champ != null:
+		fighters.append(killer_champ)
+	for c in victim.assist_marks:
+		if is_instance_valid(c) and c.team != victim.team and victim.assist_marks[c] >= since and not fighters.has(c):
+			fighters.append(c)
+	var out := []
+	for c in fighters:
+		if c != killer_champ and not out.has(c):
+			out.append(c)
+		for h in c.assist_marks:
+			if is_instance_valid(h) and h.team == c.team and h != killer_champ \
+					and c.assist_marks[h] >= since and not out.has(h):
+				out.append(h)
+	return out
+
+
 ## Reports a presentation event (sound, later effects and replication).
 ## Cheap when nothing listens.
 func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
@@ -281,9 +339,11 @@ func team_name(t: int) -> String:
 
 ## The name of the map this match plays (The Delta, Relay Prime or The Spire).
 func map_name() -> String:
+	if map_id != "":
+		return MatchSetup.map_title(map_id)
 	if team_count == 3:
-		return MatchSetup.MAP_DELTA
-	return MatchSetup.MAP_PRIME if lanes.size() > 1 else MatchSetup.MAP_SPIRE
+		return MatchSetup.map_title(MatchSetup.MAP_DELTA)
+	return MatchSetup.map_title(MatchSetup.MAP_PRIME if lanes.size() > 1 else MatchSetup.MAP_SPIRE)
 
 
 ## The teams in play this match, in id order.
@@ -341,12 +401,21 @@ func _on_unit_died(u, killer) -> void:
 		killer_champ = killer
 
 	if u.is_champion:
+		var econ := Shop.rules()
 		if killer_champ != null:
-			award_gold(killer_champ, 300)
+			award_gold(killer_champ, econ.kill_gold)
 			var rules := LevelingRules.get_rules()
 			killer_champ.gain_xp(rules.kill_xp_base + rules.kill_xp_per_level * u.level)
 			if killer_champ.team != u.team:
 				killer_champ.on_takedown(u)
+		# Assists: a share of the kill gold split between helpers, also when a
+		# tower or minion landed the last hit.
+		if killer_champ == null or killer_champ.team != u.team:
+			var helpers := _assisters(u, killer_champ)
+			for c in helpers:
+				c.assists += 1
+				award_gold(c, econ.kill_gold * econ.assist_gold_share / helpers.size())
+		u.assist_marks.clear()
 		return
 
 	if u.is_monster:
@@ -406,7 +475,11 @@ func _setup_input() -> void:
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
 	_add_key("toggle_shop", KEY_P)
-	_add_key("place_ward", KEY_4)
+	# Item slots 1-6 (drink a consumable or fire an item's active). Each slot
+	# is its own action so a keybind menu can remap them later.
+	for i in Inventory.ITEM_SLOTS:
+		_add_key("item_slot_%d" % (i + 1), KEY_1 + i)
+	_add_key("place_ward", KEY_7)
 	_add_key("item_active_1", KEY_Z)
 	_add_key("item_active_2", KEY_X)
 	# Utility spells (data/spells/), picked at champion select.
@@ -420,7 +493,7 @@ func _setup_input() -> void:
 	_add_key("team_buff_2", KEY_F6)
 	_add_key("team_buff_3", KEY_F7)
 	_add_key("team_buff_4", KEY_F8)
-	_add_key("relic_active", KEY_5)
+	_add_key("relic_active", KEY_8)
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)

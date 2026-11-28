@@ -33,6 +33,7 @@ extends Resource
 @export var drone_count := 4
 @export var drone_hp := 1100.0
 @export var drone_armor := 25.0
+@export var drone_energy_resist := 25.0
 @export var drone_damage := 40.0
 @export var drone_attack_range := 4.0
 @export var drone_attack_speed := 0.8
@@ -98,6 +99,7 @@ extends Resource
 ## The creature in the arena. Its health is fixed, whoever comes.
 @export var beast_hp := 9000.0
 @export var beast_armor := 40.0
+@export var beast_energy_resist := 40.0
 @export var beast_damage := 110.0
 @export var beast_attack_range := 4.5
 @export var beast_attack_speed := 0.6
@@ -106,6 +108,7 @@ extends Resource
 @export var beast_slam_every := 7.0
 @export var beast_slam_windup := 1.4
 @export var beast_slam_radius := 5.0
+## Energy damage.
 @export var beast_slam_damage := 160.0
 ## After a win, a player has this long to pick a relic before the first of
 ## their loadout is chosen for them.

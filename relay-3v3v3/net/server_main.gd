@@ -28,24 +28,26 @@ func _boot() -> void:
 ## Builds the match: `picks[team][seat]` is the ChampionData drafted for that
 ## seat (bot_slot = seat, so the server can find each player's champion), and
 ## `spells[team][seat]` its two utility spell ids (empty: the class pair).
-func start_drafted_match(per_team: int, picks: Array, spells: Array = []) -> void:
-	_start_server_match(per_team, picks, spells)
+## `map` is a MatchSetup.MAP_* id ("" picks by team size).
+func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "") -> void:
+	_start_server_match(per_team, picks, spells, map)
 	DedicatedServer.instance(get_tree()).attach_world(self)
 
 
-func _start_server_match(per_team: int, picks: Array = [], spells: Array = []) -> void:
+func _start_server_match(per_team: int, picks: Array = [], spells: Array = [], map := "") -> void:
 	Game.reset()
 	Game.world = self
 	_build_environment()
-	_build_map(per_team)
+	_build_map(per_team, true, map)
 
 	var vision := Vision.new()
 	add_child(vision)
 	Game.vision = vision
 
 	# Without draft picks, the rosters fill in with each champion once per match.
-	var fallback := SETUP.match_lineups([Game.TEAM_BLUE, Game.TEAM_RED], null, per_team, [], ChampionSelect.find_champions())
-	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+	# _build_map set Game.team_count for the map (three teams on The Delta).
+	var fallback := SETUP.match_lineups(Game.teams(), null, per_team, [], ChampionSelect.find_champions())
+	for team in Game.teams():
 		var list: Array = picks[team] if team < picks.size() else fallback[team]
 		for i in list.size():
 			var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING

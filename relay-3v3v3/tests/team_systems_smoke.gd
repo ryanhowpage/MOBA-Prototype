@@ -17,6 +17,8 @@ func _ready() -> void:
 
 func _start() -> void:
 	reparent(get_tree().root)
+	# The base teleport's arrival marker is an effect: build effects headless.
+	AbilityFx.force = true
 	await _run()
 	Engine.time_scale = 1.0
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -247,8 +249,8 @@ func _run() -> void:
 	var markers := get_tree().root.find_children("*", "TeleportMarker", true, false)
 	_check(markers.size() == 1 and Game.flat_dist(markers[0].global_position, mid_dest) < 0.1, "an arrival marker shows where you'll land")
 	me.take_damage(5.0, red_champ)
-	await _frames(3)
-	_check(not me.is_channeling() and get_tree().root.find_children("*", "TeleportMarker", true, false).is_empty() and me.at_fountain(), "damage cancels the teleport and the marker goes")
+	await _wait(0.6)
+	_check(not me.is_channeling() and get_tree().root.find_children("*", "TeleportMarker", true, false).is_empty() and me.at_fountain(), "damage cancels the teleport and the marker fades out")
 	ts.start_teleport(me, mid_dest)
 	await _wait(rules.teleport_channel + 0.3)
 	_check(Game.flat_dist(me.global_position, mid_dest) < 0.5, "you arrive behind your middle tower after the channel")

@@ -4,11 +4,17 @@ extends Node
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
 ##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
 ## Options: --address=<server>  --port=N  --champion=res://data/x.tres  --stay=SECONDS
+##   --fx  build ability and recall effects even headless (they're checked too)
 ## It joins like the main menu does, opens the real client scene and plays a
 ## little through the same objects the mouse and keyboard use (NetChampion
 ## orders, the shop): it checks the HUD and puppets appear, a move order moves
 ## us, a skill point and a cast reach the server, an item can be bought at the
-## fountain, shots from the server are drawn, and every champion is listed.
+## fountain, a Plasma Ampoule bought there and drunk outside after a cast
+## syncs its stack, restore and cooldown, moving an item between slots syncs,
+## shots from the server are drawn (with a window, so are the ability
+## effects), every champion is listed, and B recalls us to the fountain (with
+## the recall animation, from the server's state and events, given effects);
+## on a 5v5 server, T then a click base-teleports us from the fountain.
 ## It takes Sprint Jets and Barrier Pulse in the draft and checks it plays
 ## with them, that F reaches the server, and that everyone's spells arrive.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -19,6 +25,12 @@ var _champion := "res://data/ember.tres"
 var _stay := 0.0
 var _world: ClientWorld = null
 var _effects_seen := 0
+## Ability effects drawn from the server's events (only with a display).
+var _fx_drawn := 0
+## Effect roots, kept to read their names later (names are set after adding).
+var _fx_nodes: Array = []
+## Teleport landing markers drawn (5v5: bots' base teleports).
+var _teleport_markers := 0
 const SPELLS := ["sprint_jets", "barrier_pulse"]
 
 
@@ -38,6 +50,8 @@ func _start() -> void:
 			_champion = a.get_slice("=", 1)
 		elif a.begins_with("--stay="):
 			_stay = a.get_slice("=", 1).to_float()
+		elif a == "--fx":
+			AbilityFx.force = true
 	# Never hang a test run: give up after two minutes (plus any --stay).
 	get_tree().create_timer(120.0 + _stay).timeout.connect(func() -> void:
 		_check(false, "finished in time")
@@ -50,6 +64,12 @@ func _start() -> void:
 	add_child(pilot)
 	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
 	_net.effects_received.connect(func(fx): _effects_seen += fx.size())
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if n.is_in_group("ability_fx"):
+			_fx_drawn += 1
+			_fx_nodes.append(n)
+			if n is TeleportMarker:
+				_teleport_markers += 1)
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
 	_run()
 
@@ -101,7 +121,7 @@ func _run() -> void:
 			cores += 1
 		elif u.is_champion and u.team == me.team:
 			allies += 1
-	_check(towers >= 4 and cores == 2, "structures come from the server (%d towers, %d cores)" % [towers, cores])
+	_check(towers >= 4 and cores == int(_net.lobby.get("team_count", 2)), "structures come from the server (%d towers, %d cores)" % [towers, cores])
 	_check(allies == int(_net.lobby.get("team_size", 1)), "our whole team is drawn (%d)" % allies)
 	_check(me.gold > 0 and me.max_mana >= 0.0, "private state applied (gold %d)" % me.gold)
 
@@ -157,7 +177,17 @@ func _run() -> void:
 	for u in Game.units:
 		if u.is_champion and u.spells.size() == 2:
 			with_spells += 1
-	_check(with_spells == 2 * int(_net.lobby.get("team_size", 1)), "every champion's spells arrive for the scoreboard (%d)" % with_spells)
+	_check(with_spells == int(_net.lobby.get("team_count", 2)) * int(_net.lobby.get("team_size", 1)), "every champion's spells arrive for the scoreboard (%d)" % with_spells)
+
+	# Consumables: buy a Plasma Ampoule at the fountain (if a bot playing this
+	# seat before us left the gold). It is drunk later, away from the fountain.
+	var vial := Shop.get_item("plasma_ampoule")
+	var held := me.inventory.consumable_count(vial.id)
+	if held < vial.max_stack and me.gold >= vial.cost:
+		me.order_buy(vial.id)
+		await _wait(0.6)
+		_check(me.inventory.consumable_count(vial.id) == held + 1, "bought a Plasma Ampoule: stack %d -> %d" % [held, me.inventory.consumable_count(vial.id)])
+		held = me.inventory.consumable_count(vial.id)
 
 	# G at the fountain: the server answers why nothing happened.
 	var notices := []
@@ -176,6 +206,49 @@ func _run() -> void:
 	var moved := Game.flat_dist(start, me.global_position)
 	_check(moved > 3.0, "move orders move us (%.1f units)" % moved)
 
+	# Out of the fountain: cast again to spend mana, drink the ampoule and
+	# watch the server's answer come back in our private state.
+	if held > 0 and key != "":
+		var waited := 0.0
+		while me.at_fountain() and waited < 4.0:
+			me.order_move(dest)
+			await _wait(0.2)
+			waited += 0.2
+		waited = 0.0
+		while not me.can_cast(key) and waited < 8.0:
+			await _wait(0.2)
+			waited += 0.2
+		me.cast(key, me.global_position + Vector3(4.0, 0.0, 0.0))
+		await _wait(0.5)
+		var mana_before := me.mana
+		_check(not me.at_fountain() and me.mana < me.max_mana, "out of the fountain with mana spent (%.0f / %.0f)" % [me.mana, me.max_mana])
+		_check(me.order_use_consumable(vial.id), "drinking a Plasma Ampoule is sent to the server")
+		await _wait(1.0)
+		_check(me.inventory.consumable_count(vial.id) == held - 1, "the stack drops to %d" % me.inventory.consumable_count(vial.id))
+		_check(me.inventory.restore_left(vial.id) > 0.0 and me.inventory.active_cooldown(vial) > 0.0,
+			"its restore (%.1f s) and cooldown (%.1f s) arrive from the server" % [me.inventory.restore_left(vial.id), me.inventory.active_cooldown(vial)])
+		_check(me.mana > mana_before, "mana climbs (%.0f -> %.0f)" % [mana_before, me.mana])
+	else:
+		print("SKIP  no Plasma Ampoule or ability to test with (a bot spent the gold)")
+
+	# Drag an item to another slot: the swap goes to the server and comes back.
+	var from_slot := -1
+	var to_slot := -1
+	for i in Inventory.ITEM_SLOTS:
+		if me.inventory.get_slot(i) != null and from_slot < 0:
+			from_slot = i
+		elif me.inventory.get_slot(i) == null:
+			to_slot = i
+	if from_slot >= 0 and to_slot >= 0:
+		var moving: ItemData = me.inventory.get_slot(from_slot)
+		var n := me.inventory.count_at(from_slot)
+		_check(me.order_swap_slots(from_slot, to_slot), "moving %s from slot %d to %d is sent" % [moving.display_name, from_slot + 1, to_slot + 1])
+		await _wait(0.6)
+		_check(me.inventory.get_slot(to_slot) == moving and me.inventory.get_slot(from_slot) == null and me.inventory.count_at(to_slot) == n,
+			"the server moved it (slot %d now holds %s)" % [to_slot + 1, me.inventory.get_slot(to_slot).display_name if me.inventory.get_slot(to_slot) else "nothing"])
+	else:
+		print("SKIP  no item and free slot to test moving")
+
 	# Minion waves start after 5 s: wait for their shots.
 	t = 0.0
 	while _effects_seen == 0 and t < 25.0:
@@ -186,6 +259,8 @@ func _run() -> void:
 		if n is Projectile or n is Skillshot or n is AreaEffect or n is FieldEffect:
 			drawn += 1
 	_check(_effects_seen > 0, "shots and zones arrive from the server (%d so far, %d on screen)" % [_effects_seen, drawn])
+	if AbilityFx.enabled():
+		_check(_fx_drawn > 0, "the cast and spell effects are drawn from the server's events (%d)" % _fx_drawn)
 	var minions := 0
 	for u in Game.units:
 		if u is Minion:
@@ -195,7 +270,15 @@ func _run() -> void:
 	for u in Game.units:
 		if u.is_champion:
 			listed += 1
-	_check(listed == 2 * int(_net.lobby.get("team_size", 1)), "every champion is listed for the scoreboard (%d)" % listed)
+	_check(listed == int(_net.lobby.get("team_count", 2)) * int(_net.lobby.get("team_size", 1)), "every champion is listed for the scoreboard (%d)" % listed)
+
+	await _test_recall(me)
+	if int(_net.lobby.get("team_size", 1)) >= 5:
+		await _test_base_teleport(me)
+	if AbilityFx.enabled() and int(_net.lobby.get("team_size", 1)) >= 5:
+		# 5v5: bots take the opening base teleport to far lanes; their markers
+		# and channels come from the server's events.
+		_check(_teleport_markers > 0, "bots' base teleports are drawn from the server's events (%d markers)" % _teleport_markers)
 
 	if _stay > 0.0:
 		print("Staying %.0f s..." % _stay)
@@ -203,9 +286,97 @@ func _run() -> void:
 	_finish()
 
 
+## B: the server channels the recall, our champion shows it (recall_left
+## from the private state, the animation on it) and lands in the fountain,
+## where the arrival flash comes from the server's event. Minions or towers
+## hitting us cancel it, so it gets a few tries.
+func _test_recall(me) -> void:
+	if not me.alive or me.at_fountain():
+		print("SKIP  recall (dead or already home)")
+		return
+	var shown := false
+	var home := false
+	for attempt in 3:
+		me.start_recall()
+		var t := 0.0
+		while not me.is_recalling() and t < 3.0:
+			await _wait(0.1)
+			t += 0.1
+		if attempt == 0:
+			_check(me.is_recalling(), "B reaches the server and we start recalling")
+		var r = me.get_node_or_null("RecallFx")
+		t = 0.0
+		while me.is_recalling() and t < 10.0:
+			if r != null and r.showing() and r.progress() > 0.0:
+				shown = true
+			await _wait(0.2)
+			t += 0.2
+		await _wait(0.5)
+		if me.at_fountain():
+			home = true
+			break
+		print("NOTE  recall %d was canceled; trying again" % (attempt + 1))
+	_check(home, "the recall takes us to the fountain")
+	if AbilityFx.enabled():
+		_check(shown, "the recall animation charges on our champion")
+		var names := []
+		for n in _fx_nodes:
+			if is_instance_valid(n):
+				names.append(String(n.name).rstrip("0123456789"))
+		_check(names.has("RecallArrive"), "the server's event draws the arrival flash at the fountain")
+
+
+## T then a click (5v5): the server sends the destinations and whether we
+## can go, a pick outside the fountain gets a notice back, and from the
+## fountain we channel and land at the destination (with its marker, given
+## effects).
+func _test_base_teleport(me) -> void:
+	await _wait(0.5)
+	_check(me.teleport_dests.size() >= 3, "the server sends our base teleport destinations (%d)" % me.teleport_dests.size())
+	if me.teleport_why != "":
+		print("SKIP  base teleport closed right now (%s)" % me.teleport_why)
+		return
+	var dest: Vector3 = me.teleport_dests[0].pos
+	var notices: Array = []
+	var on_notice := func(text, _color): notices.append(text)
+	_net.notice_received.connect(on_notice)
+	var markers_before := _teleport_markers
+	# Press T the way a player does, then pick the destination.
+	var pc: PlayerController = _world.find_children("*", "PlayerController", true, false)[0]
+	var key := InputEventKey.new()
+	key.keycode = KEY_T
+	key.physical_keycode = KEY_T
+	key.pressed = true
+	Input.parse_input_event(key)
+	await _wait(0.1)
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	await _wait(0.1)
+	_check(pc.teleport_picking, "T in the fountain starts picking a destination")
+	pc._pick_teleport(dest)
+	var t := 0.0
+	while not me.is_channeling() and t < 3.0:
+		await _wait(0.1)
+		t += 0.1
+	_check(me.is_channeling() and me.channel_label == "Teleporting", "T reaches the server and the base teleport channels (%s)" % [notices])
+	t = 0.0
+	while Game.flat_dist(me.global_position, dest) > 1.0 and t < 6.0:
+		await _wait(0.2)
+		t += 0.2
+	_check(Game.flat_dist(me.global_position, dest) < 1.0, "we land at the destination (%.1f m off)" % Game.flat_dist(me.global_position, dest))
+	if AbilityFx.enabled():
+		_check(_teleport_markers > markers_before, "our landing marker was drawn")
+	notices.clear()
+	me.order_base_teleport(dest)
+	await _wait(1.0)
+	_check(not me.is_channeling() and notices.size() > 0, "outside the fountain the server says why not (\"%s\")" % (notices[0] if notices.size() > 0 else ""))
+	_net.notice_received.disconnect(on_notice)
+
+
 func _cheapest_buyable(c) -> ItemData:
 	var best: ItemData = null
 	for it in Shop.all_items():
-		if it.cost > 0 and Shop.can_buy(c, it) and (best == null or it.cost < best.cost):
+		if it.cost > 0 and not it.is_consumable() and Shop.can_buy(c, it) and (best == null or it.cost < best.cost):
 			best = it
 	return best

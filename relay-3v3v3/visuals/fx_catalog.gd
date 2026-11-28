@@ -1,0 +1,241 @@
+class_name FxCatalog
+extends RefCounted
+## Which effect every champion ability, passive, item active and utility spell
+## uses. Presentation only: nothing here touches the simulation.
+##
+## Each entry is a recipe for visuals/ability_fx.gd, keyed by:
+##   "<champion file>:<key>"  a champion ability, e.g. "ember:Q" (data/ember.tres)
+##   "passive:<champion file>" the champion's passive
+##   "item:<item id>"          an item active
+##   "spell:<spell id>"        a utility spell
+## A recipe is [color, accent, motif, ground, form, shape]:
+##   color, accent  hex colors. The effect's own colors; team color is added
+##                  by AbilityFx where it matters (shot halos, zone edges).
+##   motif          the particle family (see AbilityFx.MOTIFS).
+##   ground         the pattern drawn inside zones and sigils (AbilityFx.GROUNDS).
+##   form           the cast flash (AbilityFx.FORMS).
+##   shape          the projectile head, for skillshots and hooks (AbilityFx.SHAPES).
+## A champion shares one motif across its kit so it reads as one character;
+## colors, ground, form and shape tell its abilities apart. Every recipe is
+## different (tests/ability_fx_smoke.gd checks). Something missing here (a new
+## champion) still gets an effect, made up from its key by fallback().
+
+const RECIPES := {
+	"ballast:Q": ["D98A3A", "FFC27A", "rivets", "cracks", "ring", ""],
+	"ballast:W": ["B87333", "FFD9A0", "rivets", "hex", "pillar", ""],
+	"ballast:E": ["8A5A2B", "E0A060", "rivets", "grid", "sigil", ""],
+	"ballast:R": ["FF9A3C", "FFF0C0", "rivets", "spokes", "nova", ""],
+	"passive:ballast": ["C08040", "FFE0A0", "rivets", "", "crown", ""],
+
+	"bloom:Q": ["7CF29A", "FFB3D9", "petals", "petals", "spiral", ""],
+	"bloom:W": ["B6E35A", "7CF29A", "petals", "dots", "sigil", ""],
+	"bloom:E": ["9C7A4A", "B6F29A", "petals", "hex", "wings", ""],
+	"bloom:R": ["4CFF8A", "FF9AD5", "petals", "petals", "nova", ""],
+	"passive:bloom": ["8CFFB0", "FFFFFF", "petals", "", "crown", ""],
+
+	"breach:Q": ["FF6A2A", "FFE2B0", "blast", "cracks", "burst", ""],
+	"breach:W": ["FFAA55", "FFFFFF", "blast", "rings", "ring", ""],
+	"breach:E": ["FF8844", "FFD0A0", "blast", "hex", "pillar", ""],
+	"breach:R": ["FF4020", "FFB060", "blast", "cracks", "nova", ""],
+	"passive:breach": ["FFB070", "FFFFFF", "blast", "", "wings", ""],
+
+	"bulkhead:Q": ["8FB4D9", "FFC940", "panels", "grid", "ring", ""],
+	"bulkhead:W": ["6FA8DC", "FFE08A", "panels", "hex", "wings", ""],
+	"bulkhead:E": ["FFC940", "8FB4D9", "panels", "chevrons", "sigil", ""],
+	"bulkhead:R": ["FF5E3A", "FFC940", "panels", "sigil", "pillar", ""],
+	"passive:bulkhead": ["A8C8E8", "FFFFFF", "panels", "", "crown", ""],
+
+	"chorus:Q": ["7AE8FF", "C9A0FF", "notes", "waves", "wings", ""],
+	"chorus:W": ["C9A0FF", "FFFFFF", "notes", "waves", "spiral", ""],
+	"chorus:E": ["E070FF", "7AE8FF", "notes", "", "burst", "wave"],
+	"chorus:R": ["FF8AE0", "7AE8FF", "notes", "waves", "nova", ""],
+	"passive:chorus": ["8AB4FF", "E8D0FF", "notes", "", "crown", ""],
+
+	"coil:Q": ["FF4A5A", "5AA0FF", "magnet", "", "implode", "claw"],
+	"coil:W": ["5AA0FF", "FF4A5A", "magnet", "rings", "ring", ""],
+	"coil:E": ["FF6AD0", "9AE0FF", "magnet", "", "spiral", ""],
+	"coil:R": ["B04AFF", "FF4A5A", "magnet", "vortex", "implode", ""],
+	"passive:coil": ["9AB0FF", "FF8A9A", "magnet", "", "crown", ""],
+
+	"corona:Q": ["FFB020", "FF6A00", "stars", "spokes", "sigil", ""],
+	"corona:W": ["FFD040", "FF7A20", "stars", "rings", "pillar", ""],
+	"corona:E": ["FFE070", "FFFFFF", "stars", "hex", "nova", ""],
+	"corona:R": ["FFF0A0", "FF5A10", "stars", "spiral", "nova", ""],
+	"passive:corona": ["FFC860", "FFFFFF", "stars", "", "burst", ""],
+
+	"dart:Q": ["5AE0FF", "FFFFFF", "rails", "", "burst", "spear"],
+	"dart:W": ["3AC0FF", "FFE06A", "rails", "", "wings", ""],
+	"dart:E": ["7AF0FF", "FFE06A", "rails", "", "spiral", ""],
+	"dart:R": ["A0F8FF", "3A80FF", "rails", "", "pillar", "lance"],
+	"passive:dart": ["6AE8FF", "FFFFFF", "rails", "", "crown", ""],
+
+	"ember:Q": ["FF7A2E", "FFD45C", "embers", "rings", "pillar", ""],
+	"ember:W": ["FF9A3A", "FFF0A0", "embers", "", "burst", "orb"],
+	"ember:E": ["FF6020", "FFC060", "embers", "hex", "nova", ""],
+	"ember:R": ["FF3A10", "FFD45C", "embers", "cracks", "sigil", ""],
+	"passive:ember": ["FF8A40", "FFE0A0", "embers", "", "burst", ""],
+
+	"glass:Q": ["E0F0FF", "FF7AE0", "shards", "", "burst", "knife"],
+	"glass:W": ["B0E0FF", "FFFFFF", "shards", "", "wings", ""],
+	"glass:E": ["FF9AF0", "E0F0FF", "shards", "cracks", "ring", ""],
+	"glass:R": ["FFFFFF", "8AD0FF", "shards", "", "nova", "swarm"],
+	"passive:glass": ["D0B0FF", "FFFFFF", "shards", "", "crown", ""],
+
+	"gravel:Q": ["C08A50", "FF9A40", "debris", "cracks", "burst", ""],
+	"gravel:W": ["A07040", "FFB060", "debris", "rings", "ring", ""],
+	"gravel:E": ["D09050", "FFD080", "debris", "hex", "pillar", ""],
+	"gravel:R": ["FF7A30", "FFD090", "debris", "spiral", "nova", ""],
+	"passive:gravel": ["E0A060", "FFFFFF", "debris", "", "crown", ""],
+
+	"ion:Q": ["6AB8FF", "FFFFFF", "arcs", "", "burst", "bolt"],
+	"ion:W": ["4A80FF", "B0E0FF", "arcs", "cracks", "sigil", ""],
+	"ion:E": ["9AD0FF", "FFFFFF", "arcs", "", "implode", ""],
+	"ion:R": ["8A6AFF", "6AB8FF", "arcs", "vortex", "pillar", ""],
+	"passive:ion": ["B0D8FF", "FFFF9A", "arcs", "", "burst", ""],
+
+	"ironvow:Q": ["40F0D0", "FFFFFF", "hexes", "", "burst", "disc"],
+	"ironvow:W": ["40E0FF", "D0FFF8", "hexes", "hex", "wings", ""],
+	"ironvow:E": ["60FFD0", "FFFFFF", "hexes", "hex", "pillar", ""],
+	"ironvow:R": ["A0FFF0", "40C0FF", "hexes", "sigil", "nova", ""],
+	"passive:ironvow": ["70F0E0", "FFFFFF", "hexes", "", "crown", ""],
+
+	"keel:Q": ["3AD0C0", "E0FFFA", "wake", "chevrons", "wings", ""],
+	"keel:W": ["4AA0D0", "E0FFFA", "wake", "hex", "ring", ""],
+	"keel:E": ["2A80B0", "8AF0FF", "wake", "rings", "pillar", ""],
+	"keel:R": ["60F0E0", "FFFFFF", "wake", "chevrons", "nova", ""],
+	"passive:keel": ["50C0D0", "E0FFFA", "wake", "", "crown", ""],
+
+	"kite:Q": ["6AFFB0", "FFF06A", "drones", "", "burst", "swarm"],
+	"kite:W": ["40FFA0", "FFB040", "drones", "chevrons", "wings", ""],
+	"kite:E": ["B0FF6A", "FFFFFF", "drones", "rings", "ring", ""],
+	"kite:R": ["6AFFB0", "FFF06A", "drones", "dots", "sigil", ""],
+	"passive:kite": ["90FFC8", "FFFFFF", "drones", "", "spiral", ""],
+
+	"lumen:Q": ["FFF4C0", "9AF0FF", "nanites", "", "burst", "star"],
+	"lumen:W": ["C0FFE0", "FFF4C0", "nanites", "sigil", "spiral", ""],
+	"lumen:E": ["FFE890", "FFFFFF", "nanites", "rings", "crown", ""],
+	"lumen:R": ["FFFFFF", "9AF0FF", "nanites", "sigil", "pillar", ""],
+	"passive:lumen": ["D0FFF0", "FFF4C0", "nanites", "", "ring", ""],
+
+	"monolith:Q": ["8A5AFF", "C0B0FF", "gravity", "vortex", "implode", ""],
+	"monolith:W": ["6A5AB0", "D0C8FF", "gravity", "hex", "nova", ""],
+	"monolith:E": ["A08AFF", "FFFFFF", "gravity", "rings", "ring", ""],
+	"monolith:R": ["5A2AFF", "FF6AE0", "gravity", "spiral", "pillar", ""],
+	"passive:monolith": ["7A6AC0", "B0A0FF", "gravity", "", "crown", ""],
+
+	"null:Q": ["B04AFF", "FF4AD0", "void", "", "implode", ""],
+	"null:W": ["8A2AFF", "FF6AFF", "void", "", "spiral", ""],
+	"null:E": ["6A4AA0", "D0A0FF", "void", "chevrons", "wings", ""],
+	"null:R": ["FF2AD0", "8A2AFF", "void", "vortex", "nova", ""],
+	"passive:null": ["D06AFF", "FFFFFF", "void", "", "burst", ""],
+
+	"rime:Q": ["8AE0FF", "FFFFFF", "frost", "", "burst", "lance"],
+	"rime:W": ["6AC0FF", "D0F4FF", "frost", "cracks", "sigil", ""],
+	"rime:E": ["B0E8FF", "FFFFFF", "frost", "hex", "nova", ""],
+	"rime:R": ["4AA0FF", "E0FAFF", "frost", "spokes", "pillar", ""],
+	"passive:rime": ["A0E0FF", "FFFFFF", "frost", "", "burst", ""],
+
+	"rivet:Q": ["E0B050", "FFFFFF", "steam", "", "spiral", ""],
+	"rivet:W": ["D09A40", "FFE0A0", "steam", "cracks", "burst", ""],
+	"rivet:E": ["F0D080", "FFFFFF", "steam", "chevrons", "wings", ""],
+	"rivet:R": ["FFB030", "FFFFFF", "steam", "spokes", "pillar", ""],
+	"passive:rivet": ["E8C070", "FFFFFF", "steam", "", "crown", ""],
+
+	"salvor:Q": ["C07040", "A0FF70", "scrap", "", "implode", "claw"],
+	"salvor:W": ["A0FF70", "C07040", "scrap", "grid", "pillar", ""],
+	"salvor:E": ["B08060", "E0FFB0", "scrap", "hex", "ring", ""],
+	"salvor:R": ["FF8A40", "A0FF70", "scrap", "vortex", "implode", ""],
+	"passive:salvor": ["D09060", "FFFFFF", "scrap", "", "burst", ""],
+
+	"shear:Q": ["FF8A30", "FFFFFF", "molten", "spokes", "ring", ""],
+	"shear:W": ["FFB060", "FF4A20", "molten", "", "spiral", ""],
+	"shear:E": ["FFD0A0", "FF6A20", "molten", "", "wings", ""],
+	"shear:R": ["FF5A20", "FFE0C0", "molten", "", "burst", "wave"],
+	"passive:shear": ["FFA050", "FFFFFF", "molten", "", "crown", ""],
+
+	"vesper:Q": ["FF5A6A", "FFFFFF", "scope", "", "burst", "spear"],
+	"vesper:W": ["FF3A4A", "FFC040", "scope", "reticle", "sigil", ""],
+	"vesper:E": ["FF8AA0", "C08AFF", "scope", "chevrons", "wings", ""],
+	"vesper:R": ["FF2A50", "FFD0E0", "scope", "", "pillar", "lance"],
+	"passive:vesper": ["FF7A8A", "FFFFFF", "scope", "", "crown", ""],
+
+	"item:amplifier_array": ["FF5AD8", "FFE070", "hexes", "sigil", "crown", ""],
+	"item:burst_capacitor": ["FFE84A", "FFFFFF", "arcs", "chevrons", "wings", ""],
+	"item:grapnel_launcher": ["B0B8C8", "FFC040", "scrap", "", "burst", "claw"],
+	"item:hardlight_cocoon": ["FFD870", "FFFFFF", "hexes", "hex", "nova", ""],
+	"item:interceptor_harness": ["4AC0FF", "FFFFFF", "rails", "", "wings", ""],
+	"item:ion_lance": ["7A9AFF", "E0F0FF", "arcs", "", "burst", "lance"],
+	"item:stasis_projector": ["FFC850", "FFF4D0", "hexes", "sigil", "pillar", ""],
+	"item:survey_drone": ["7AFFD8", "FFFFFF", "drones", "reticle", "ring", ""],
+
+	"spell:barrier_pulse": ["8AD8FF", "FFFFFF", "hexes", "rings", "ring", ""],
+	"spell:field_medkit": ["5AFF8A", "FFFFFF", "nanites", "sigil", "crown", ""],
+	"spell:jammer": ["E04AFF", "5AFFEA", "arcs", "grid", "burst", ""],
+	"spell:jump_drive": ["6A9AFF", "E0E8FF", "rails", "", "implode", ""],
+	"spell:relay_transit": ["7A5CC2", "4FC3F7", "gravity", "sigil", "pillar", ""],
+	"spell:revive": ["FFF0B0", "8AE0FF", "stars", "sigil", "pillar", ""],
+	"spell:salvage_claw": ["FFB040", "A0FF70", "scrap", "", "burst", "claw"],
+	"spell:sprint_jets": ["6AF0FF", "FFFFFF", "wake", "chevrons", "wings", ""],
+	"spell:system_purge": ["FFFFFF", "8AE8FF", "nanites", "rings", "nova", ""],
+	"spell:thermite_tag": ["FF5A10", "FFD040", "embers", "", "burst", ""],
+}
+
+
+## The recipe key for ability `a` used by `caster`. `info` is the fx info of a
+## cast ({"item": ItemData} or {"spell": SpellData} for actives and spells).
+## Works for the ranked copies champions cast (Champion.abilities) and for the
+## AbilityData an effect node carries. "" if it can't tell.
+static func key_for(caster, a, info := {}) -> String:
+	if info.get("item") != null:
+		return "item:" + str(info["item"].id)
+	if a is SpellData:
+		return "spell:" + a.id
+	if a == null or caster == null or not is_instance_valid(caster):
+		return ""
+	if caster.get("abilities") is Dictionary:
+		var champ := champion_id(caster)
+		for k in caster.abilities:
+			if caster.abilities[k] == a:
+				return champ + ":" + str(k)
+		var inv = caster.get("inventory")
+		if inv != null:
+			for it in inv.active_items():
+				if it.active == a:
+					return "item:" + str(it.id)
+		# A copy from an earlier rank: match by name.
+		for k in caster.abilities:
+			if caster.abilities[k].display_name == a.display_name:
+				return champ + ":" + str(k)
+	return ""
+
+
+## "ember" for a champion built from res://data/ember.tres.
+static func champion_id(c) -> String:
+	var d = c.get("data") if c != null and is_instance_valid(c) else null
+	if d == null or d.resource_path == "":
+		return ""
+	return d.resource_path.get_file().get_basename()
+
+
+## The recipe for `key`, resolved: {key, color, accent, motif, ground, form,
+## shape}. Unknown keys get fallback(key, kind).
+static func recipe(key: String, kind := "") -> Dictionary:
+	var r: Array = RECIPES.get(key, [])
+	if r.is_empty():
+		return fallback(key, kind)
+	return {"key": key, "color": Color(r[0]), "accent": Color(r[1]), "motif": r[2],
+		"ground": r[3], "form": r[4], "shape": r[5]}
+
+
+## A stable made-up recipe for something the table doesn't list yet, so a new
+## ability still gets a distinct effect until someone gives it a real one.
+static func fallback(key: String, kind := "") -> Dictionary:
+	var h := absi(hash(key))
+	var motifs: Array = AbilityFx.MOTIFS.keys()
+	var grounds: Array = AbilityFx.GROUNDS.keys()
+	var forms: Array = AbilityFx.FORMS
+	var shapes: Array = AbilityFx.SHAPES
+	var c := Color.from_hsv(float(h % 360) / 360.0, 0.6, 1.0)
+	return {"key": key, "color": c, "accent": c.lightened(0.5), "motif": motifs[h % motifs.size()],
+		"ground": grounds[(h / 7) % grounds.size()], "form": forms[(h / 13) % forms.size()],
+		"shape": shapes[(h / 17) % shapes.size()] if kind in ["skillshot", "hook", "grapple"] else ""}

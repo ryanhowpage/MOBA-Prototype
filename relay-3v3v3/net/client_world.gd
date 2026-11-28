@@ -49,8 +49,9 @@ func _boot() -> void:
 		_back_to_menu("Not connected to a server.")
 		return
 	Game.world = self
+	FxDirector.attach(self, true)
 	_build_environment()
-	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false)
+	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any
 	# unit) and spawns the jungle; our camps only draw their rings.
 	for n in get_children():
@@ -124,6 +125,10 @@ func _process(delta: float) -> void:
 			u.global_position = u.global_position.lerp(t, k)
 		if u is Ward:
 			u.life = maxf(0.0, u.life - delta)
+		elif u is Champion and u.recall_left > 0.0:
+			# Puppets don't simulate: count recall down here between updates,
+			# held above 0 until the snapshot clears the recalling flag.
+			u.recall_left = maxf(0.0, u.recall_left - delta)
 
 
 # ------------------------------------------------------------------ units
@@ -137,10 +142,19 @@ func _on_spawned(spawns: Array) -> void:
 			u.set_meta("net_seen", true)
 			_targets[id] = Vector3(d.x, 0.0, d.z)
 			u.global_position = _targets[id]
+			_apply_recall(u, d)
 			continue
 		u = _make_unit(d)
 		if u != null:
 			u.set_meta("net_seen", true)
+			_apply_recall(u, d)
+
+
+## A champion's recall time from its spawn message (it may come into sight
+## mid-recall). Our own champion's comes from the private state instead.
+func _apply_recall(u, d: Dictionary) -> void:
+	if u is Champion and u != player and d.has("rl"):
+		u.recall_left = d.rl
 
 
 func _make_unit(d: Dictionary):
@@ -243,6 +257,8 @@ func _build_player_view() -> void:
 	_hud.online = true
 	add_child(_hud)
 	controller.hud = _hud
+	_hud.minimap_move.connect(controller.minimap_move)
+	_hud.notice("Welcome to " + MatchSetup.map_title(Game.map_id), DarkRelay.UI_LINE)
 
 
 func _on_gone(ids: PackedInt32Array) -> void:
@@ -281,6 +297,7 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 		u.silence_time = 1.0 if flags & DedicatedServer.FLAG_SILENCED else 0.0
 		u.blind_time = 1.0 if flags & DedicatedServer.FLAG_BLINDED else 0.0
 		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
+		StatusFx.apply_extra_flags(u, flags)
 		if u is ScanProbe:
 			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_SCANNING else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
@@ -288,7 +305,11 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 			u.level = maxi(1, r[8])
 			u.dashing = flags & DedicatedServer.FLAG_DASHING != 0
 			if u != player:
-				u.recall_left = 1.0 if flags & DedicatedServer.FLAG_RECALLING else -1.0
+				# Keep the local countdown going; a fresh recall starts full.
+				if flags & DedicatedServer.FLAG_RECALLING == 0:
+					u.recall_left = -1.0
+				elif u.recall_left < 0.0:
+					u.recall_left = Champion.RECALL_TIME
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive
@@ -304,6 +325,7 @@ func _apply_private(me: Dictionary) -> void:
 	c.xp = me.xp
 	c.kills = me.kills
 	c.deaths = me.deaths
+	c.assists = me.get("assists", 0)
 	c.cs = me.cs
 	c.respawn_left = me.respawn_left
 	c.recall_left = me.recall_left
@@ -325,6 +347,15 @@ func _apply_private(me: Dictionary) -> void:
 		restat = true
 	inv.ward_charges = me.ward_charges
 	inv.active_cooldowns = me.get("active_cooldowns", {})
+	var counts: Array = me.get("counts", [])
+	if counts.size() == Inventory.ITEM_SLOTS and counts != inv.counts:
+		inv.counts = counts
+		c.inventory_changed.emit(c)
+	# Only for display: the server runs the real restores.
+	var running: Dictionary = me.get("restores", {})
+	inv.restores = []
+	for id in running:
+		inv.restores.append({"id": id, "left": running[id], "hp_rate": 0.0, "mana_rate": 0.0})
 	_set_spells(c, me.get("spells", []))
 	var spell_cd: Array = me.get("spell_cooldowns", [])
 	for i in mini(spell_cd.size(), c.spell_cooldowns.size()):
@@ -340,6 +371,11 @@ func _apply_private(me: Dictionary) -> void:
 	c.channel_left = me.channel_left
 	c.channel_time = me.channel_time
 	c.channel_label = me.channel_label
+	var tp: Dictionary = me.get("teleport", {})
+	c.teleport_why = tp.get("why", "")
+	c.teleport_dests.clear()
+	for d in tp.get("dests", []):
+		c.teleport_dests.append({"pos": Vector3(d[0], 0.0, d[1]), "label": d[2]})
 	if Game.pool != null:
 		Game.pool.gold[c.team] = me.pool_gold
 		Game.pool.items_unlocked[c.team] = me.pool_unlocked
@@ -402,6 +438,8 @@ func _apply_roster(rows: Array) -> void:
 		c.kills = r[4]
 		c.deaths = r[5]
 		c.cs = r[6]
+		if r.size() > 12:
+			c.assists = r[12]
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.
@@ -443,6 +481,8 @@ func _on_effects(effects: Array) -> void:
 				s.speed = fx.speed
 				s.max_range = fx.range
 				s.width = fx.width
+				s.fx_style = fx.get("st", "")
+				s.caster = _units.get(fx.get("src", 0))
 				s.visual_only = true
 				add_child(s)
 				s.global_position = Vector3(fx.x, fx.y, fx.z)
@@ -450,6 +490,7 @@ func _on_effects(effects: Array) -> void:
 				var a := AreaEffect.new()
 				a.radius = fx.r
 				a.delay = fx.delay
+				a.fx_style = fx.get("st", "")
 				a.visual_only = true
 				if fx.stun:
 					a.ability = AbilityData.new()
@@ -462,9 +503,12 @@ func _on_effects(effects: Array) -> void:
 				f.ability.radius = fx.r
 				f.ability.delay = fx.delay
 				f.ability.duration = fx.dur
+				f.fx_style = fx.get("st", "")
 				f.visual_only = true
 				add_child(f)
 				f.global_position = Vector3(fx.x, 0.0, fx.z)
+			"ev":
+				FxDirector.play(FxDirector.decode(fx, func(id: int): return _units.get(id)))
 
 
 ## Tower ruins (recapture with G) and the salvage drop, drawn with the offline

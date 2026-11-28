@@ -16,6 +16,7 @@ static func run(caster, s: SpellData, point: Vector3, on_done: Callable) -> Stri
 			AbilityRunner.execute(caster, s, point)
 		"haste":
 			caster.apply_haste(s.move_speed_pct, s.attack_speed_pct, s.duration, s.haste_fades)
+			Game.emit_fx("buffed", caster, null, {"ability": s, "source": caster})
 		"medkit":
 			_medkit(caster, s)
 		"team_shield":
@@ -28,11 +29,12 @@ static func run(caster, s: SpellData, point: Vector3, on_done: Callable) -> Stri
 			if t == null:
 				return "No enemy champion within %d m" % int(s.cast_range)
 			caster.face_point(t.global_position)
-			t.apply_burn(s.amount_at(caster.level), s.duration, caster)
+			t.apply_burn(s.amount_at(caster.level), s.duration, caster, s.damage_type_id())
 			if s.wound_pct > 0.0:
 				t.apply_wounds(s.wound_pct, s.duration)
 			if s.reveal:
 				t.revealed_until = maxf(t.revealed_until, Game.match_time + s.duration)
+			Game.emit_fx("spell_hit", t, null, {"ability": s, "source": caster})
 		"jammer":
 			var t = enemy_champion_near(caster, point, s.cast_range)
 			if t == null:
@@ -41,6 +43,7 @@ static func run(caster, s: SpellData, point: Vector3, on_done: Callable) -> Stri
 			t.apply_slow(s.slow_pct, s.slow_duration)
 			t.apply_jam(s.damage_dealt_cut, s.damage_taken_pct, s.duration)
 			t.mark_cc(caster, s.slow_duration, false)
+			Game.emit_fx("spell_hit", t, null, {"ability": s, "source": caster})
 		"cleanse":
 			caster.cleanse(s.immunity)
 		"salvage_claw":
@@ -48,7 +51,8 @@ static func run(caster, s: SpellData, point: Vector3, on_done: Callable) -> Stri
 			if t == null:
 				return "No monster, drone or enemy minion within %d m" % int(s.cast_range)
 			caster.face_point(t.global_position)
-			t.take_damage(s.amount_at(caster.level), caster)
+			Game.emit_fx("spell_hit", t, null, {"ability": s, "source": caster})
+			t.take_damage(s.amount_at(caster.level), caster, s.damage_type_id())
 			caster.heal(caster.max_hp * s.heal_max_hp_pct)
 		"transit":
 			why = _start_transit(caster, s, point, on_done)
@@ -102,13 +106,15 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 		if d == null:
 			return
 		var spot: Vector3 = arrival_spot(caster, d)
+		Game.emit_fx("recall_depart", caster)
 		caster.global_position = Vector3(spot.x, caster.global_position.y, spot.z)
 		caster._last_pos = caster.global_position
 		caster.move_target = null
 		Game.emit_fx("recall_done", caster)
 		if on_done.is_valid():
 			on_done.call()
-	if not caster.start_channel(s.delay, "Relay Transit", arrive):
+	var landing: Vector3 = arrival_spot(caster, dest)
+	if not caster.start_channel(s.delay, "Relay Transit", arrive, "transit", landing):
 		return "Busy"
 	return ""
 

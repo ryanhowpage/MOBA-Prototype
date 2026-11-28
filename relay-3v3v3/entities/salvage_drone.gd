@@ -21,6 +21,7 @@ func configure_drone(r: TeamRules) -> void:
 	max_hp = r.drone_hp
 	hp = max_hp
 	armor = r.drone_armor
+	energy_resist = r.drone_energy_resist
 	attack_damage = r.drone_damage
 	attack_range = r.drone_attack_range
 	attack_speed = r.drone_attack_speed

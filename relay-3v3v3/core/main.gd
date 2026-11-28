@@ -7,8 +7,9 @@ extends Node3D
 ## Esc goes back to the main menu (menu.tscn).
 
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
-## The 5v5 three-lane map. Used when the match is 5v5 (see FIVE_V_FIVE_SIZE);
-## smaller matches play on the single lane.
+## The three-lane map (Relay Prime). Single player uses it for 5v5 (see
+## FIVE_V_FIVE_SIZE) and the single lane for smaller matches; online, the
+## server's map choice decides (see _build_map).
 const THREE_LANE: MapLayout = preload("res://data/map/three_lane.tres")
 const FIVE_V_FIVE_SIZE := 5
 ## The 3v3v3 triangle map. Used when data/match_setup.tres sets mode to
@@ -54,6 +55,7 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
 	var spell_ids = select.get("spell_ids")
 	Game.picked_spells = spell_ids.duplicate() if spell_ids is Array else []
+	Game.picked_enemy_cooldowns = select.get("show_enemy_cooldowns") == true
 	select.queue_free()
 	_start_match()
 
@@ -62,6 +64,8 @@ func _start_match() -> void:
 	Game.reset()
 	Game.world = self
 	Game.team_count = SETUP.team_count()
+	Game.show_enemy_cooldowns = Game.picked_enemy_cooldowns and Game.enemy_cooldowns_allowed(_team_size(), false)
+	FxDirector.attach(self)
 	_build_environment()
 	_build_map(_team_size())
 
@@ -90,8 +94,9 @@ func _start_match() -> void:
 	if mine.size() == 3:
 		player.relic_loadout = mine
 	# Utility spells: yours from champion select, bots by class.
-	for c in blue + red:
-		give_spells(c)
+	for team_list in rosters:
+		for c in team_list:
+			give_spells(c)
 	give_spells(player, Game.picked_spells)
 
 	for team_list in rosters:
@@ -118,7 +123,9 @@ func _start_match() -> void:
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
+	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
+	hud.notice("Welcome to " + MatchSetup.map_title(Game.map_id), DarkRelay.UI_LINE)
 	_started = true
 
 
@@ -154,13 +161,21 @@ func _physics_process(delta: float) -> void:
 		_spawn_wave()
 
 
-## Builds the map for a match of `size` per team: the three-lane map with the
-## team systems for 5v5, otherwise the single lane. Also used by the dedicated
-## server, and by the online client with `systems` false (it only draws the map;
-## the server runs camps, ruins and drones).
-func _build_map(size: int, systems := true) -> void:
-	if Game.team_count == 3 or size >= FIVE_V_FIVE_SIZE:
-		if Game.team_count == 3:
+## Builds the map for a match of `size` per team on map `map` (a
+## MatchSetup.MAP_* id; "" picks by size and mode: The Delta in 3v3v3, Relay
+## Prime for 5v5, otherwise The Spire). Relay Prime is the three-lane map with
+## the team systems, The Delta the triangle (three teams, with the same team
+## systems), The Spire the single lane. Sets Game.map_id, and Game.team_count
+## to the map's team count. Also used by the dedicated server, and by the
+## online client with `systems` false (it only draws the map; the server runs
+## camps, ruins and drones).
+func _build_map(size: int, systems := true, map := "") -> void:
+	if map == "" and Game.team_count == 3:
+		map = MatchSetup.MAP_DELTA
+	Game.map_id = MatchSetup.checked_map(map, size)
+	Game.team_count = MatchSetup.teams_on(Game.map_id)
+	if Game.map_id != MatchSetup.MAP_SPIRE:
+		if Game.map_id == MatchSetup.MAP_DELTA:
 			map_info = TriangleMap.build(self, TRIANGLE)
 		else:
 			map_info = ThreeLaneMap.build(self, THREE_LANE)

@@ -102,7 +102,7 @@ func _run() -> void:
 	# 2. Browser filters.
 	var all := Shop.all_items().size()
 	_check(_visible_tiles(screen) == all, "browser lists all %d items" % all)
-	screen._stat.select(ItemsScreen.STAT_FILTERS.size() - 1)  # "Boots"
+	screen._stat.select(ItemsScreen.STAT_FILTERS.find(["Boots", "boots"]))
 	screen._apply_filters()
 	var boots := 0
 	for it in Shop.all_items():

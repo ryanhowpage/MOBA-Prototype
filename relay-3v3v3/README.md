@@ -3,9 +3,10 @@
 > **This folder is the 3v3v3 project**, kept apart from the main game so it
 > can't break it. It is its own Godot project (open `relay-3v3v3/project.godot`);
 > the main game's editor and exports skip this folder because it has its own
-> `project.godot`. It started as a copy of the main game at commit `b436207`
-> (main, 2026-11-28). To merge back later, diff this folder against the repo
-> root at that commit: every difference is 3v3v3 work. The build plan is the
+> `project.godot`. It was last brought up to date with the main game at main
+> commit `c7c4958` (2026-11-28, the online map picker). To take in newer main
+> work, three-way merge main's changes since that commit into this folder; to
+> see the 3v3v3 work, diff this folder against the repo root at that commit. The build plan is the
 > "3v3v3 mode handoff" doc. Progress:
 >
 > 1. Three teams in the core: done (`tests/three_teams_core_smoke.tscn`)
@@ -14,6 +15,9 @@
 > 4. Objectives: done (`tests/three_team_objectives_smoke.tscn`)
 > 5. Bots: done (`tests/three_team_bots_soak.tscn`: a bots-only match reaches a winner)
 > 6. UI: done (`tests/three_team_ui_smoke.tscn`)
+> 7. Online: done. The dedicated server plays The Delta with three teams
+>    (`--map=delta`), and Host game and the lobby can pick it
+>    (`tests/delta_online_smoke.tscn`)
 >
 > **To play 3v3v3:** open this folder's `project.godot`, start single player,
 > and click **3v3v3** next to the team sizes on champion select (or set `mode`
@@ -41,7 +45,11 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
+**Minimap test (optional):** `godot --headless --path . res://tests/minimap_smoke.tscn` clicks and drags on the minimap in a 1v1 and a 5v5 and checks the camera follows, snaps back when locked, and that right-click walks your champion there. Add `-- --port=N` with a server running (`res://net/server.tscn -- --port=N --quick-draft`) to check the same online.
+
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
+
+**Benchmarks (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bench_match.tscn -- --minutes=20` plays a 5v5 with ten bots as fast as the machine allows and prints frame time (average, p95, p99, max), memory, node and unit counts per game minute, load time and leftovers after the match is freed. Leave out `--headless` (and `--fixed-fps`) to include rendering and see draw calls. `tests/bench_server.tscn` runs the real dedicated server (same options as `net/server.tscn`, plus `--bench-seconds=N`) and prints simulation and networking time per tick, memory and bandwidth once a match starts; connect `client_smoke` clients with `--stay=SECONDS` to fill seats. Both print a `BENCH_JSON` line and take `--out=file.json`.
 
 **Select screen check (optional):** `godot --path . res://tests/select_screenshot.tscn -- /tmp/shots` screenshots single player select at 1v1 and 5v5 and checks the champion window, bot pickers and Start fit the window. It needs a window too.
 
@@ -66,6 +74,16 @@ everyone goes back to the lobby (same seats) for the next draft.
   with fewer players; click any bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **The Delta online:** pick The Delta in Host game or in the lobby (or start
+  a server with `--map=delta`) for three teams of up to three. Newcomers
+  join the team with the fewest players, so three friends land on three
+  different teams; anyone can move to a free seat on any team.
+- **Changing the map:** the lobby leader picks the next match's map and team
+  size at the top of the lobby (or presses M, or Next map, to step to the
+  next map). Everyone's Ready clears when they change, and players keep their
+  team. This works on a dedicated server too, so nobody has to restart it to
+  play a different map. A team size too small for the players in the lobby
+  can't be picked.
 - **Draft:** both teams ban at the same time (1 ban each up to 3v3, 2 in
   4v4 and 5v5), hidden until all bans are in. Then teams pick in snake order
   (1, 2 2, 1 1, 2 2 ... so the second team gets two in a row). Click a
@@ -77,13 +95,16 @@ everyone goes back to the lobby (same seats) for the next draft.
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its champion, level, gold and items.
 - **Host game:** Multiplayer > Host game starts a server in the background on
-  that port with the team size beside the button, and joins it. Friends join
+  that port with the map and team size picked above the button, and joins it. Friends join
   your address. Leaving the match or closing the game stops the server.
   Windows asks to allow the game through the firewall the first time.
 - **Dedicated server:** from the project folder
-  `godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2`,
-  or from an exported game `MOBA.console.exe --headless -- --server --port=7777`.
-  Options: `--port`, `--team-size`, `--max-players`, `--tick-rate`,
+  `godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2`,
+  or from an exported game `MOBA.console.exe --headless -- --server --port=7777 --map=prime --team-size=5`.
+  Options: `--port`, `--map` (`prime` for Relay Prime, `spire` for The
+  Spire or `delta` for The Delta; without it 5v5 plays Relay Prime and
+  smaller matches The Spire), `--team-size` (1 to 5 champions per team on
+  Relay Prime and The Spire, 1 to 3 on The Delta, which defaults to 3), `--max-players`, `--tick-rate`,
   `--quick-draft` (short countdowns and instant bot picks, for testing). UDP port
   forwarding or Tailscale is needed for friends outside your network.
 
@@ -103,8 +124,20 @@ godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
 godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
 ```
 
+Map choice: start a server with `--map=spire --team-size=5 --quick-draft`
+and run `res://tests/map_choice_smoke.tscn -- --port=7777 --expect-map=spire
+--expect-size=5`. It checks the lobby leader can switch map and team size,
+bad choices are ignored, and the match is built on the chosen map.
+The Delta: start a server with `--map=delta --quick-draft` and run
+`res://tests/delta_online_smoke.tscn -- --port=7777`: three teams of three
+in the lobby, switching to Relay Prime and back, and a match with all three
+teams. `server_smoke`, `client_smoke` and `restart_smoke` also pass against a
+Delta server.
+
 The test clients ready up and draft on their own (`tests/draft_autopilot.gd`).
 `tests/draft_smoke.tscn` tests the draft rules with no network at all.
+`tests/unique_champions_smoke.tscn` checks that each champion plays at most
+once per match, in single player (your pick, bot picks, Auto bots) and online.
 `server_smoke` checks the protocol and fog of war (add `--address=` to test a
 server on another computer). `client_smoke` opens the real client scene and
 buys, levels, casts and walks through the same calls the mouse and shop use.
@@ -123,8 +156,10 @@ a match, the return to the lobby and the next draft.
 | Q / W / E / R | Cast at the cursor (R is your ultimate) |
 | Ctrl + Q / W / E / R | Spend a skill point on that ability (or click its gold +) |
 | Ctrl + 1 / Ctrl + 2 | Take the left or right talent when one is open |
-| B | Recall (8 s, canceled by moving, casting, taking damage or being stunned) |
-| 4 | Place a ward at the cursor (uses a charge of your ward-slot item) |
+| B | Recall (8 s, canceled by moving, casting, taking damage or being stunned; enemies who can see you see it charge) |
+| 1 to 6 | Use the item in that slot: drink a consumable, or fire an item's active at the cursor |
+| Drag an item | Move it to another item slot (swaps with what's there; the number key follows the item) |
+| 7 | Place a ward at the cursor (uses a charge of your ward-slot item) |
 | Z / X | Use your first / second item active at the cursor |
 | D / F | Use your first / second utility spell at the cursor (Revive works while dead) |
 | C | Show your attack range |
@@ -132,25 +167,27 @@ a match, the return to the lobby and the next draft.
 | Space (hold) | Center camera on your champion |
 | Y | Lock / unlock camera (unlocked: pan at screen edges) |
 | Mouse wheel | Zoom |
+| Left-click / drag on the minimap | Move the camera there (locked: it goes back to your champion when you let go; unlocked: it stays) |
+| Right-click on the minimap | Move your champion there (hold and drag to steer) |
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
 | G / T (5v5) | Interact (ruins, salvage, relay cells, Relay gate and arena exits) / base teleport from your fountain |
 | F5 to F8 (5v5) | Team buffs: Overcharge, Shield Lattice, Relay Sweep, Reinforced Wave |
-| 5 (5v5) | Use your relic's active (Gravity Anchor) |
+| 8 (5v5) | Use your relic's active (Gravity Anchor) |
 | F1 | Back to champion select (restarts the match) |
 | F10 | Settings: windowed or fullscreen, volume per bus, mute |
 | F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
 | F2 | Show or hide the controls reminder (top right) |
 
-**Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. At the top, "Recommended for <champion>" shows that champion's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
+**Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work inside your fountain or anywhere while you're dead and waiting to respawn; you can browse anywhere. (Tests: `godot --headless --path . res://tests/shop_while_dead_smoke.tscn` offline; online, start `res://tests/shop_dead_server.tscn -- --port=7777 --quick-draft` and run `res://tests/shop_dead_client.tscn -- --port=7777`.) Prices show what you'd pay now, after components you own. At the top, "Recommended for <champion>" shows that champion's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
 
-**Item bar** (bottom center): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
+**Item bar** (bottom center): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Each slot shows its number key (1 to 6, and 7 for the ward slot); press it to use that item. Drag an item onto another slot to swap them, online too. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one. A consumable shows how many are in its stack, its cooldown, and a strip that drains while it restores.
 
-**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
+**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D/A and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
-Enemy ability cooldowns appear under their health bar once you've seen the ability used.
+Enemy cooldowns don't show over their heads. In 1v1 single player you can turn on **Show enemy cooldowns** on champion select (off by default) to practice cooldown trading: an enemy's ability and spell cooldowns then appear under its health bar once you've seen them used. Test: `godot --headless --path . res://tests/enemy_cooldowns_smoke.tscn`.
 
 ## 5v5 mode: map and team systems
 
@@ -165,10 +202,10 @@ Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on t
 - **Recapturable ruins.** A destroyed tower leaves a ruin. Stand next to it and press G to bring it back for your team (pool gold first, then your own; damage cancels the channel). Each flip costs more and comes back stronger: 300 / 450 / 675 gold at 40 / 50 / 60% strength, then x1.5 cost and +10% strength each time, no cap. Destroying a recaptured tower pays a third of what it cost. A recaptured tower never re-gates what's behind it.
 - **Salvage drones.** At 6:00 four drones spawn in their pit and fight back as a pack. Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 150 gold each and 250 to the pool. The next pack comes 5 minutes after one is taken. The first team to take three can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
 - **Relay cells.** Each side has a major camp that drops a **Power Cell** and one that drops a **Signal Cell** (3-minute respawn). Pick one up with G. Carriers are 10% slower, show on the enemy minimap and can't recall or base-teleport; the cell drops if they die and fades 60 s after it first dropped. Power Cell: G at an empty ruin recaptures it free, G at an allied tower overloads it (+50% damage and range for 90 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it.
-- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: your furthest standing tower in each lane, any ruin your team holds, or a beacon. 3 s channel; the enemy sees a marker where you'll land. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good.
+- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: your furthest standing tower in each lane, any ruin your team holds, or a beacon. 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good. Works the same online: the server sends your destinations and checks the teleport, and says why if it can't start.
 - **Team buffs.** F5 to F8, or click one in the strip on the left. Each costs 400 (pool gold first, then your own), only one runs per team at a time, and each has its own 3-minute cooldown after it ends. **Overcharge** (F5): +10% attack speed and +10 ability haste for every ally, 60 s. **Shield Lattice** (F6): every ally gets a 150 + 15 per level shield, and your towers and ruins take 25% less damage, 60 s. **Relay Sweep** (F7): the whole map is revealed for 8 s and enemy wards for 60 s. **Reinforced Wave** (F8): your next 3 waves in every lane get +30% health and damage. The strip also shows the enemy's running buff. Bots use them too, from pool gold only.
 - **Relay gate.** The gate in the river pit forms its creature when the 2nd Salvage drone pack spawns. Stand next to it and press G (1 s channel) to enter a separate arena: the first team in pays 300 per player and starts a 90 s fight, the other team can follow for 150 each (pool gold first, then your own). You can't enter while carrying a relay cell. Inside, the Relay creature (9000 health) attacks the nearest champion and every 7 s winds up a slam you can see on the ground and step out of. Leave any time through an exit portal (G). The team that lands the kill wins; every champion of that team who entered gets a relic. If nobody kills it in 90 s, no one wins. Either way everyone is moved back out and the gate reforms 3 minutes later. Bots use the gate too, from pool gold only.
-- **Relics.** Each champion brings three relics: by default their own class's relic and the next two, or pick three yourself in the "Relics (pick 3)" row on champion select (5v5 offline). Winning a gate fight lets you pick one of them (20 s, the first is chosen if time runs out); winning again with the same relic upgrades it, up to tier 3. The relic shows under the team buff strip. **Gravity Anchor** (Engage, active on 5): pull nearby enemies toward you. **Bastion Field** (Warden): when you shield anyone, allies near you get bonus armor. **Resonance Prism** (Enchanter): your heals and shields also give move speed. **Singularity Lens** (Mage): your area abilities slow. **Railcharge** (Marksman): every fifth attack pierces to an enemy behind the target. **Momentum Core** (Fighter): damage taken builds attack damage. **Hull Plating** (Tank): part of the damage you take comes back as a shield. **Phase Drive** (Assassin): a takedown hides you for a moment. Tier numbers are in each relic's tooltip.
+- **Relics.** Each champion brings three relics: by default their own class's relic and the next two, or pick three yourself in the "Relics (pick 3)" row on champion select (5v5 offline). Winning a gate fight lets you pick one of them (20 s, the first is chosen if time runs out); winning again with the same relic upgrades it, up to tier 3. The relic shows under the team buff strip. **Gravity Anchor** (Engage, active on 8): pull nearby enemies toward you. **Bastion Field** (Warden): when you shield anyone, allies near you get bonus armor. **Resonance Prism** (Enchanter): your heals and shields also give move speed. **Singularity Lens** (Mage): your area abilities slow. **Railcharge** (Marksman): every fifth attack pierces to an enemy behind the target. **Momentum Core** (Fighter): damage taken builds attack damage. **Hull Plating** (Tank): part of the damage you take comes back as a shield. **Phase Drive** (Assassin): a takedown hides you for a moment. Tier numbers are in each relic's tooltip.
 - **Pair synergies.** Some champion pairs on the same team are bonded (shown under the teams on champion select, and over your ability bar in a match, lit while active). Sanctuary (Cordon + Lumen): +10 armor while within 6 m. Tailwind (Beepis + Lumen): a little extra move speed all match. Aftershock (Regolith + Flashpoint): Flashpoint's abilities deal 60 + 8 per level extra to a target Regolith stunned, every 8 s. Bonds work in every team size.
 
 
@@ -238,12 +275,14 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 
 **Fog of war:** your team sees what its champions, minions, towers and wards see. Everything else is darkened, and enemies in it disappear and can't be clicked. Skillshots and circles still hit what you can't see. Towers and cores are always visible.
 
-**Wards:** everyone starts with a free Sensor Buoy in the ward slot. Press 4 to place a ward at the cursor (up to 6 m away). It reveals the fog around it, and enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it); minions, towers and abilities ignore wards. Bots ward the sides of the lane ahead of them.
+**Wards:** everyone starts with a free Sensor Buoy in the ward slot. Press 7 to place a ward at the cursor (up to 6 m away). It reveals the fog around it, and enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it); minions, towers and abilities ignore wards. Bots ward the sides of the lane ahead of them.
 - Waves every 30 s (first at 0:05): 3 melee, 3 casters, plus a cannon every third wave.
 - Two towers and a core per side. Inner tower and core can't be hit until the structure in front falls.
 - Towers and minions switch to you if you hit the enemy champion near them.
 - Gold only for last hits. XP is shared between enemy champions within range of a dying minion.
-- Both champions start with 500 gold. You can only shop inside your own fountain. The bot buys its suggested build whenever it is there, and recalls to shop once it can afford its next item.
+- **Passive gold:** every champion, players and bots, earns 5 gold every 10 seconds, alive or dead (paid by the server online; never skimmed into the team pool).
+- **Kills and assists:** a champion kill pays the killer 300 gold. Enemies of the victim who damaged, stunned or slowed them in the last 10 seconds, or healed or shielded the killer or one of those champions in that time, split 150 (half the kill gold) and earn an assist, also when a tower or minion landed the last hit. The scoreboard and your panel show K/D/A. All of these numbers are in `data/items/shop_rules.tres` (Income group). Test: `godot --headless --path . res://tests/gold_income_smoke.tscn`.
+- Both champions start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
 
 ## Utility spells
 
@@ -255,14 +294,14 @@ Every player takes two utility spells, on **D** and **F**, from a pool of ten op
 | Sprint Jets | +45% move speed, fading over 3 s (units never block you) | 180 s |
 | Field Medkit | Heals you and the most hurt allied champion within 8 m for 90 + 15 per level after 1; both get +25% move speed for 2 s | 210 s |
 | Barrier Pulse | Shields you and every allied champion within 8 m for 70 + 10 per level after 1, for 2.5 s | 210 s |
-| Thermite Tag | The enemy champion nearest the cursor within 6 m burns for 70 + 14 per level after 1 over 5 s, is revealed and heals 40% less | 180 s |
+| Thermite Tag | The enemy champion nearest the cursor within 6 m burns for 70 + 14 per level after 1 energy damage over 5 s, is revealed and heals 40% less | 180 s |
 | Jammer | The enemy champion nearest the cursor within 6 m is slowed 30%, deals 20% less damage and takes 12% more for 2.5 s | 210 s |
 | System Purge | Removes stuns, slows and silences on you, then 1 s of immunity to new ones. Works while stunned | 210 s |
-| Salvage Claw | 400 + 30 per level after 1 damage to the monster, Salvage drone or enemy minion nearest the cursor within 5 m (never a champion); heals you 10% of max health | 90 s |
-| Relay Transit | 4 s channel, then you arrive at the allied tower (recaptured ruins too) or allied ward nearest the cursor. Damage cancels it at no cost; the cooldown starts when you land. Usable from 6:00 | 300 s |
+| Salvage Claw | 400 + 30 per level after 1 kinetic damage to the monster, Salvage drone or enemy minion nearest the cursor within 5 m (never a champion); heals you 10% of max health | 90 s |
+| Relay Transit | 4 s channel, then you arrive at the allied tower (recaptured ruins too) or allied ward nearest the cursor. Damage cancels it at no cost; the cooldown starts when you land. Usable from 6:00. Channels on a sigil relay pad with a marker at the landing (your team, and enemies who can see the spot) | 300 s |
 | Revive | Only while dead: respawn at once in your fountain | 360 s |
 
-**Rules.** Cooldowns are fixed (ability haste doesn't touch them) and start ready, except Relay Transit, which unlocks at 6:00. Spells aren't abilities: they cost no mana and work while silenced, but not while stunned (except System Purge). A spell that finds no target (Thermite Tag, Jammer, Salvage Claw, Relay Transit) does nothing and costs nothing; the HUD says why. The bottom panel shows D and F beside R with their cooldowns (hover for numbers). Once an enemy uses a spell, its cooldown shows under their health bar next to their abilities, and on the scoreboard.
+**Rules.** Cooldowns are fixed (ability haste doesn't touch them) and start ready, except Relay Transit, which unlocks at 6:00. Spells aren't abilities: they cost no mana and work while silenced, but not while stunned (except System Purge). A spell that finds no target (Thermite Tag, Jammer, Salvage Claw, Relay Transit) does nothing and costs nothing; the HUD says why. The bottom panel shows D and F beside R with their cooldowns (hover for numbers). Once an enemy uses a spell, its cooldown shows on the scoreboard (and under its health bar if the 1v1 practice option is on).
 
 **Bots** use theirs on simple triggers: heal, shield or escape when low with an enemy close, Field Medkit or Barrier Pulse for a hurt teammate, Thermite Tag on a hurt enemy, Jammer on an enemy hitting their team, System Purge out of a stun, Jump Drive or Sprint Jets to finish a kill, Salvage Claw to finish a monster or big minion, Relay Transit from the fountain toward a far lane, and Revive when the respawn wait is over 12 s.
 
@@ -272,40 +311,55 @@ Every player takes two utility spells, on **D** and **F**, from a pool of ten op
 
 Items use the Ryan's Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, colored by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
 
+Abilities and utility spells have icons too, in `art/abilities/` (`<champion file>_<q|w|e|r|passive>.png`, `spell_<id>.png`), drawn by `tools/ability_icons/` in the same style. Each champion's icons glow in that champion's color (spells in their own color); the passive has a dotted octagon frame, Q/W/E a plain rim and R a bright rim with white corners. A badge in the corner shows the damage type: an orange star for Kinetic, a violet bolt for Energy, none for shields, heals and buffs. They show on the HUD ability bar and spell boxes (and their tooltips), the champion select hover card, the spell picker and the Champions screen. `godot --headless --path . res://tests/ability_icons_smoke.tscn` checks every ability and spell has one and the UI shows it. To redraw: `python3 tools/ability_icons/gen.py . /tmp/svg`, then `node tools/ability_icons/render.js /tmp/svg art/abilities`.
+
 Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at. Every class has its own suggested build of a starter, boots and four completed items, which fills all six slots.
 
 | Item | Tier | Cost | Built from | Stats | What it's for |
 | --- | --- | --- | --- | --- | --- |
+| Nanogel Injector | Consumable (stacks to 5 in one slot) | 50 | | Restores 120 health over 10 s (10 s cooldown) | Heal over time |
+| Plasma Ampoule | Consumable (stacks to 5 in one slot) | 50 | | Restores 100 mana over 10 s (10 s cooldown) | Mana over time |
 | Arc Cutter | Starter | 450 | | +8 AD, +60 health, +3% lifesteal | Win early auto-attack trades |
 | Cadet Datapad | Starter | 450 | | +15 AP, +60 health, +0.8 mana/s | Early spell poke and mana |
-| Deflector Disc | Starter | 450 | | +100 health, +6 armor, +1.2 health/s | Survive the early lane |
+| Deflector Disc | Starter | 450 | | +100 health, +6 armor, +6 energy resist, +1.2 health/s | Survive the early lane |
 | Salvager's Kit | Starter (quest) | 400 | | +50 health, +0.5 health/s | Share a lane, still earn |
 | Sensor Buoy | Starter (ward slot) | 0 | | 2 charges (start with 1, one back every 90 s), 75 s wards, 2 standing at once | Place wards for vision |
 | Vibro Knife | Component | 350 | | +10 AD | Attack damage |
+| Tungsten Slug | Component | 450 | | +10 AD, +6 armor pen | Attack damage and armor pen |
 | Servo Gloves | Component | 300 | | +12% attack speed | Attack speed |
 | Flux Cell | Component | 400 | | +20 AP | Ability power |
+| Phase Lens | Component | 450 | | +15 AP, +6 energy pen | Ability power and energy pen |
 | Tempo Chip | Component | 300 | | +10 ability haste | Ability haste |
 | Flak Vest | Component | 300 | | +15 armor | Armor |
+| Faraday Weave | Component | 300 | | +15 energy resist | Energy resist |
 | Vital Cell | Component | 400 | | +150 health | Health |
 | Mag Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
 | Charge Cell | Component | 350 | | +250 mana | Mana |
 | Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
 | Pulse Repeater | Completed | 1800 | Servo Gloves x2, Vibro Knife | +50% attack speed, +15 AD | Attack much faster |
-| Hull Piercer | Completed | 2000 | Vibro Knife x2 | +30 AD, ignore 30% armor | Pierce through enemy armor |
+| Hull Piercer | Completed | 2000 | Vibro Knife, Tungsten Slug | +30 AD, 30% armor pen | Pierce through enemy armor |
+| Quantum Shiv | Completed | 1900 | Vibro Knife, Tungsten Slug, Tempo Chip | +30 AD, +15 armor pen, +10 ability haste | Cut through light armor |
 | Scrambler Blade | Completed | 1700 | Vibro Knife, Vital Cell | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
 | Singularity Core | Completed | 1800 | Flux Cell x2 | +75 AP | Make spells hit harder |
 | Chrono Spindle | Completed | 1600 | Tempo Chip, Flux Cell | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
 | Hullplate Armor | Completed | 1800 | Flak Vest x2, Vital Cell | +55 armor, +200 health | Shrug off incoming damage |
-| Failsafe Barrier | Completed | 1700 | Vital Cell x2, Flak Vest | +300 health, +15 armor; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
+| Faraday Shroud | Completed | 1800 | Faraday Weave x2, Vital Cell | +55 energy resist, +200 health | Shrug off energy damage |
+| Failsafe Barrier | Completed | 1700 | Vital Cell x2, Flak Vest | +300 health, +10 armor, +10 energy resist; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
 | Strafe Thrusters | Completed (boots) | 950 | Mag Boots, Servo Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
 | Armored Thrusters | Completed (boots) | 900 | Mag Boots, Flak Vest | +0.7 move speed, +20 armor | Fast feet, hard to hurt |
+| Insulated Thrusters | Completed (boots) | 900 | Mag Boots, Faraday Weave | +0.7 move speed, +20 energy resist | Fast feet, shrug off spells |
 | Vector Thrusters | Completed (boots) | 900 | Mag Boots, Tempo Chip | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
+| Sabot Thrusters | Completed (boots) | 1000 | Mag Boots, Tungsten Slug | +0.7 move speed, +5 AD, +10 armor pen | Fast feet, piercing hits |
+| Overcharge Thrusters | Completed (boots) | 1000 | Mag Boots, Phase Lens | +0.7 move speed, +10 AP, +10 energy pen | Fast feet, piercing spells |
 | Drift Thrusters | Completed (boots) | 1000 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
 | Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 AD, +16% lifesteal | Heal big from attacks |
 | Fusion Lattice | Completed | 1600 | Charge Cell, Flux Cell | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
 | Cycle Edge | Completed | 1700 | Vibro Knife, Tempo Chip x2 | +25 AD, +20 ability haste | Hit hard, cast often |
 | Riot Gauntlet | Completed | 1800 | Vibro Knife, Flak Vest, Vital Cell | +20 AD, +30 armor, +150 health | Hit back and hold ground |
-| Fracture Emitter | Completed | 2000 | Flux Cell x2 | +45 AP, ignore 25% armor | Spells pierce enemy armor |
+| Polarity Edge | Completed | 1800 | Vibro Knife, Faraday Weave, Vital Cell | +20 AD, +30 energy resist, +150 health | Hit back against spells |
+| Fracture Emitter | Completed | 2000 | Flux Cell, Phase Lens | +45 AP, 25% energy pen | Spells pierce energy resist |
+| Pulsar Focus | Completed | 1900 | Flux Cell, Phase Lens, Tempo Chip | +50 AP, +15 energy pen, +10 ability haste | Spells punch through shields |
+| Nebula Veil | Completed | 1900 | Flux Cell, Faraday Weave x2 | +40 AP, +35 energy resist | Spell power that resists spells |
 | Signal Jammer | Completed | 1700 | Flux Cell, Vital Cell | +35 AP, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut healing with spells |
 | Lifeline Rig | Completed | 1600 | Tempo Chip, Vital Cell | +20 ability haste, +200 health, +1.5 mana/s | Cast often, stay sturdy |
 | Relay Beacon | Quest reward (ward slot) | not sold | Salvager's Kit | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
@@ -313,18 +367,22 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Ion Lance | Completed (active) | 1900 | Flux Cell x2, Charge Cell | +55 AP, +250 mana; active: a 12 m bolt, 80 + 40% AP damage and a 35% slow for 1.5 s (60 s) | Spell power with a ranged bolt |
 | Burst Capacitor | Completed (active) | 1900 | Servo Gloves, Vibro Knife, Siphon Needle | +20 AD, +25% attack speed, +5% lifesteal; active: +40% attack speed and +10% move speed for 4 s (75 s) | Attack speed on demand |
 | Survey Drone | Completed (active) | 1100 | Vital Cell, Tempo Chip | +150 health, +10 ability haste; active: a probe up to 25 m away reveals an 8 m circle for 4 s after 0.5 s, enemy wards included, and blinds those wards (60 s) | Scout ahead, find wards |
-| Interceptor Harness | Completed (active) | 1700 | Vital Cell, Flak Vest, Tempo Chip | +200 health, +20 armor, +10 ability haste, +8% heal and shield power; active: dash to an ally within 8 m, then take 30% of their damage for 3 s (90 s) | Dash in and take the hits |
+| Interceptor Harness | Completed (active) | 1700 | Vital Cell, Flak Vest, Tempo Chip | +200 health, +15 armor, +15 energy resist, +10 ability haste, +8% heal and shield power; active: dash to an ally within 8 m, then take 30% of their damage for 3 s (90 s) | Dash in and take the hits |
 | Grapnel Launcher | Completed (active) | 1800 | Vibro Knife, Vital Cell, Tempo Chip | +25 AD, +150 health, +10 ability haste; active: an 8 m grapple that flies past minions, pulls you to the enemy champion it hits and slows them 25% for 1 s; a miss refunds half (80 s) | Grapple onto a target |
-| Hardlight Cocoon | Completed (active) | 1900 | Flux Cell, Flak Vest x2 | +40 AP, +30 armor; active: stasis on yourself for 2 s (120 s) | Freeze yourself to survive |
+| Hardlight Cocoon | Completed (active) | 1900 | Flux Cell, Flak Vest, Faraday Weave | +40 AP, +20 armor, +20 energy resist; active: stasis on yourself for 2 s (120 s) | Freeze yourself to survive |
 | Stasis Projector | Completed (active) | 2000 | Flux Cell, Tempo Chip, Vital Cell | +30 AP, +15 ability haste, +150 health, +8% heal and shield power; active: stasis on an ally within 7 m for 1.5 s (120 s) | Freeze an ally out of danger |
 
 **Items and builds:** a main menu screen with an item browser and a build creator. The browser lists every item with a search box and tier and stat filters; left-click an item for its stats, active, recipe and what it builds into. The build creator picks a champion, starts empty or from one of its recommended paths or your saved builds, and takes a starter plus up to six items (right-click an item or press **Add to build**), in buy order, with an optional relic. It checks the shop's rules (one pair of boots, at most two actives, six slots). Saved builds live in `user://item_builds.cfg` on your computer (`items/saved_builds.gd`); in a match the shop lists them before the recommended paths, numbered in gold, and **Suggested next** follows the one shown. They are suggestions only. Test: `godot --headless --path . res://tests/items_screen_smoke.tscn` (add `-- /tmp/shots` without `--headless` to check it fits 1280x720 and 1600x900 and save screenshots).
 
-**Item actives:** items with an active get a button. The first one you hold fires with Z, the second with X, aimed at the cursor; the item bar shows the key and the cooldown. You can hold at most two (`max_active_items` in `shop_rules.tres`). Active cooldowns are fixed (ability haste doesn't shorten them), start ready when you buy the item, and keep running if you sell and rebuy it. Actives work while silenced, not while stunned. Bots use them too. An active is an `AbilityData` on the item (`active`), so a new one needs no code if its kind already exists. **Stasis** (Stasis Projector on an ally, Hardlight Cocoon on yourself; you can carry only one of the two) freezes a champion in a gold shell: it can't be targeted, damaged or crowd-controlled, and can't move, attack or cast. **Heal and shield power** makes the heals and shields you give other champions stronger (not those on yourself). **Relay Beacon** keeps paying 2 gold when an enemy minion dies near you without your last hit. Tests: `godot --headless --path . res://tests/active_items_smoke.tscn` and `res://tests/active_items_2_smoke.tscn`.
+**Consumables:** Nanogel Injector (health) and Plasma Ampoule (mana) cost 50 gold each. Each takes one item slot as a stack of up to 5; buying more adds to the stack. Press the slot's number key to drink one: it restores its health or mana over 10 s and starts a 10 s cooldown. Heals from them are cut by wounds; dying ends them. They work while silenced, not while stunned, and won't drink at full health or mana. Selling a stack sells one at a time (35 gold), and undo at the fountain gives back one you just bought. They never affect item builds: recommended paths, the build creator and Suggested next leave them out. Bots buy them with their starter (`starting_consumables` per class in `shop_rules.tres`: Mages and Enchanters a Plasma Ampoule, everyone else Nanogel Injectors), restock until they own two completed items (`bot_restock_until_completed`), sell them when they need the slot, and drink them when hurt or low on mana. A new consumable is a `.tres` with tier `consumable` and effect `restore` (params `hp`, `mana`, `duration`, `cooldown`), no code. Test: `godot --headless --path . res://tests/consumables_smoke.tscn`.
+
+**Item actives:** items with an active get a button. The first one you hold fires with Z, the second with X, aimed at the cursor (its slot's number key works too); the item bar shows the key and the cooldown. You can hold at most two (`max_active_items` in `shop_rules.tres`). Active cooldowns are fixed (ability haste doesn't shorten them), start ready when you buy the item, and keep running if you sell and rebuy it. Actives work while silenced, not while stunned. Bots use them too. An active is an `AbilityData` on the item (`active`), so a new one needs no code if its kind already exists. **Stasis** (Stasis Projector on an ally, Hardlight Cocoon on yourself; you can carry only one of the two) freezes a champion in a gold shell: it can't be targeted, damaged or crowd-controlled, and can't move, attack or cast. **Heal and shield power** makes the heals and shields you give other champions stronger (not those on yourself). **Relay Beacon** keeps paying 2 gold when an enemy minion dies near you without your last hit. Tests: `godot --headless --path . res://tests/active_items_smoke.tscn` and `res://tests/active_items_2_smoke.tscn`.
 
 **Salvager's Kit quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Relay Beacon in your ward slot.
 
-Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Beepis's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor still reduces all damage, abilities included: there is no magic resist yet.
+Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Beepis's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor reduces kinetic damage and energy resist reduces energy damage (see Damage types below).
+
+**Damage types:** every hit is kinetic, energy or true. Kinetic damage (champion auto-attacks, melee and cannon minions, jungle monsters, attack damage abilities, Salvage Claw) is reduced by **armor**; energy damage (ability power abilities, towers, caster minions, the Relay Beast's slam, bond combos, Thermite Tag) by **energy resist**; true damage by neither (nothing deals it yet; it is there for future abilities). Both work the same way: with R resist you take 100 / (100 + R) of the damage, after the attacker's penetration. **Pen** comes in two kinds for each resist: percent pen ignores a share of it (Hull Piercer 30% armor pen, Fracture Emitter 25% energy pen; best against targets that stack resist) and flat pen then ignores a number of points (Tungsten Slug, Quantum Shiv and Sabot Thrusters for armor; Phase Lens, Pulsar Focus and Overcharge Thrusters for energy resist; best against squishy targets). Pen never takes a resist below 0, armor pen only helps kinetic damage and energy pen only energy damage. Test: `godot --headless --path . res://tests/penetration_smoke.tscn`. Each ability names its type (`damage_type` in its `AbilityData`; "auto" picks energy when `ap_ratio` is above `ad_ratio`), and tooltips, the Champions screen and the hover card say which it is. Champions start with energy resist by class (Tank 32 +2.0 per level, Engage 32 +1.75, Fighter 32 +1.5, Warden 30 +1.75, Assassin 30 +1.25, Mage and Enchanter 30 +1.0, Marksman 28 +1.0). Towers, cores, gates, cannon minions, camps, drones and the Relay Beast have energy resist too. Bots swap armor items for their energy resist twins (Hullplate Armor to Faraday Shroud, Armored to Insulated Thrusters, Riot Gauntlet to Polarity Edge) when the enemy team deals mostly energy damage, and back when it deals mostly kinetic (`energy_swaps` / `kinetic_swaps` in `shop_rules.tres`). Test: `godot --headless --path . res://tests/damage_types_smoke.tscn`.
 
 ## Audio
 
@@ -339,6 +397,20 @@ Every sound is synthesized from scratch by scripts in `tools/sfx_gen/` (numpy on
 - **Voice** is a hook: drop files in `audio/voice/` (see its README) and they play.
 
 To retune a sound, edit its recipe and run `python3 tools/sfx_gen/gen.py . <name>` (or `champions.py . <id>`). Test: `godot --headless --path . res://tests/audio_smoke.tscn`.
+
+## Visual effects
+
+Every champion ability (passive, Q, W, E and R), item active and utility spell has its own effect, built from Godot particles (`CPUParticles3D`) and four small shaders in `visuals/shaders/`: ground patterns, shockwave rings, fresnel shells and beams.
+
+- **Recipes** (`visuals/fx_catalog.gd`): one line per ability, item active and spell: two colors, a particle motif (Flashpoint's embers, Rime's snowflakes, Bloom's petals, Ion's arcs, Chorus's sound rings...), a ground pattern (rings, hex lattice, cracks, spokes, vortex, reticle...), a cast flash (ring, pillar, nova, spiral, sigil, implode, wings, crown, burst) and, for shots, a projectile head (orb, lance, knife, claw, swarm, disc...). A champion keeps one motif across its kit so it reads as one character; the rest tells its abilities apart. No two recipes are the same. Something without a recipe (a new champion) gets a stable made-up one until it has its own.
+- **What you see:** a flash at the caster on every cast; shots with their own head, a trail and a halo in the caster's team color (hooks and grapples draw their line back to the caster); circles that fill with their pattern before they land and burst when they do (the rim stays yellow for stuns and orange for damage, whoever cast it); lasting zones rimmed in the caster's team color; a burst on every enemy an ability hits; dash trails; blink arrivals; beams from the caster to allies it heals, shields or speeds up, and to the enemy a targeted spell marks; and a small burst when a passive fires (stat passives such as Keel's shimmer all the time).
+- **Statuses** (`visuals/status_fx.gd`): every status shows for as long as it lasts, each with its own look: stun (stars over the head), slow (teal drips and a dragging ring), silence (struck-out circle), stasis (gold hexes around the shell), shield (hex-lined shell), burn (flames and smoke), wounds (red crosses sinking), jammed, which deals less and takes more damage (magenta glitch pixels and static), haste (chevrons at the feet), revealed (an eye over the head), empowered attack (sparks circling the hands), amplified (pink rings rising), guarded (blue hexes), crowd-control immunity after System Purge (white ring and rising glints), healing over time (green crosses) and blinded wards (dark smoke).
+- **Recall** (`visuals/recall_fx.gd`): while a champion recalls, a relay pad glows under it and fills from the center, a segmented progress ring in its team color lights up clockwise, its own particles (its passive's colors and motif, so Flashpoint recalls in embers and Bloom in petals) rise in rings, and a relay beam comes down from above, brightening and pulsing as it charges. Canceling it makes the pad fizzle out. Finishing leaves a column of light and a flash where the champion stood (sound: `recall_depart`) and a beam slamming down at the fountain with a flash of the pad pattern (`recall_done`). Enemies see it only when they can see the champion (or that spot).
+- **Teleports** (`visuals/recall_fx.gd`, `visuals/teleport_marker.gd`): the base teleport and Relay Transit use the same channel, departure and arrival in the champion's style, on a chevron pad (base) or a sigil pad (Relay Transit), plus a marker charging where they will land, with a lock-on sound (`teleport_lock`). A base teleport's marker shows to both teams (counterplay); a Relay Transit's to your team and to enemies who can see the spot.
+- **Online:** clients draw exactly what an offline game draws. The server sends each shot, circle and zone with its recipe, sends casts, hits, buffs, passives, teleport starts and cancels, and recall and teleport departures and arrivals as effect events (`FxDirector.encode` / `decode`), and packs the statuses into its unit flags (`StatusFx.extra_flags`). A dedicated server builds no effects at all.
+- **Code:** `visuals/fx_director.gd` turns `Game.fx` events into effects and gives every unit its statuses; `visuals/ability_fx.gd` builds them. Skillshots, circles and zones (`abilities/`) call it to draw themselves.
+
+Tests: `godot --headless --path . res://tests/ability_fx_smoke.tscn` checks every ability, passive, item active and spell has its own recipe and draws it, every status shows and hides, and the online round trip. `godot --headless --path . res://tests/recall_fx_smoke.tscn` checks the recall animation: per-champion styles, the pad, ring and beam charging, cancel, departure and arrival with their sounds, fog of war, bots, and the online events and countdown. `godot --headless --path . res://tests/teleport_fx_smoke.tscn` does the same for the base teleport and Relay Transit on the 5v5 map, including the landing markers and who sees them. `client_smoke` (with `--fx`) also recalls online and checks the animation and the arrival flash, and against a 5v5 server checks bots' base teleports are drawn. `godot --path . res://tests/ability_fx_capture.tscn -- out=/tmp/fx names=ember,rime` saves contact sheets of every champion's effects (leave out `names=` for all of them, plus `items.png`, `spells.png` and `statuses.png`). It needs a window.
 
 ## Feedback and bug reports
 
@@ -380,6 +452,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
 | `ui/` | Main menu, champion browser, feedback form (`feedback_form.gd`, `feedback_report.gd`), HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
+| `visuals/` | Effects: ability, item and spell effects (`ability_fx.gd`, recipes in `fx_catalog.gd`), status effects (`status_fx.gd`), the director that plays them (`fx_director.gd`), shaders, NPC models and particles |
 | `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked champion (`net_champion.gd`) |
 

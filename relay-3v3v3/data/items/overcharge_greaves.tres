@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/overcharge_greaves.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "overcharge_greaves"
+display_name = "Overcharge Thrusters"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1000
+recipe = ["swift_boots", "phase_lens"]
+identity = "Fast feet, piercing spells"
+description = "Boot thrusters run past their rating; the excess charge rides on your spells.\n\nBoots. You can carry one pair."
+unique = true
+unique_group = "boots"
+ability_power = 10.0
+flat_energy_pen = 10.0
+move_speed = 0.7
