@@ -8,10 +8,14 @@ signal match_ended(winner_team)
 
 const TEAM_BLUE := 0
 const TEAM_RED := 1
+## Jungle monsters and other neutral units: enemies of both teams.
+const TEAM_NEUTRAL := 2
 
-## Map bounds (the lane runs along X).
+## Map bounds of the single-lane map (the lane runs along X). The map in
+## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
 const MAP_HALF_X := 48.0
 const MAP_HALF_Z := 11.0
+const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
 
 ## Radius around a dying minion in which enemy champions earn XP.
 const XP_SHARE_RADIUS := 12.0
@@ -32,6 +36,19 @@ var picked_champion: ChampionData = null
 ## Champions per team chosen on the select screen (0 = data/match_setup.tres).
 var picked_team_size := 0
 
+## Set by the map when a match starts.
+## Half-extents of the playable ground (x, z).
+var map_half := Vector2(MAP_HALF_X, MAP_HALF_Z)
+## Size of the floor and fog planes.
+var floor_size := Vector2(170, 90)
+## Lanes on the map (map/lane.gd), for minions, bots and the minimap.
+var lanes: Array = []
+## What the map built: fountains, cores, pits, camps (see the map scripts).
+var map_info := {}
+## Towers take this share of damage until match_time reaches tower_early_seconds.
+var tower_early_damage_taken := 1.0
+var tower_early_seconds := 0.0
+
 
 func _ready() -> void:
 	_setup_input()
@@ -51,6 +68,12 @@ func reset() -> void:
 	vision = null
 	match_time = 0.0
 	game_over = false
+	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
+	floor_size = Vector2(170, 90)
+	lanes = []
+	map_info = {}
+	tower_early_damage_taken = 1.0
+	tower_early_seconds = 0.0
 
 
 func register(u) -> void:
@@ -73,7 +96,7 @@ func enemies_of(team: int) -> Array:
 
 ## True if `team` can see `u` through the fog of war. A team always sees its own units.
 func can_see(team: int, u) -> bool:
-	if vision == null or u.team == team:
+	if vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true
 	return vision.is_visible_to(team, u)
 
@@ -93,7 +116,29 @@ func flat_dist(a: Vector3, b: Vector3) -> float:
 
 
 func clamp_to_map(p: Vector3) -> Vector3:
-	return Vector3(clampf(p.x, -MAP_HALF_X, MAP_HALF_X), 0.0, clampf(p.z, -MAP_HALF_Z, MAP_HALF_Z))
+	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
+
+
+## Colour for a team (blue, red, or neutral gold for monsters).
+func team_color(t: int) -> Color:
+	match t:
+		TEAM_BLUE:
+			return Color(0.3, 0.55, 1.0)
+		TEAM_RED:
+			return Color(1.0, 0.32, 0.28)
+	return NEUTRAL_COLOR
+
+
+## The lane closest to `p`, or null on a map without lanes.
+func nearest_lane(p: Vector3):
+	var best = null
+	var best_d := INF
+	for l in lanes:
+		var d: float = l.distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = l
+	return best
 
 
 func end_match(winner_team: int) -> void:
@@ -112,6 +157,12 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			killer_champ.gold += 300
 			killer_champ.gain_xp(150.0 + 25.0 * u.level)
+		return
+
+	if u.is_monster:
+		if killer_champ != null:
+			killer_champ.gold += u.gold_value
+			killer_champ.gain_xp(float(u.xp_value))
 		return
 
 	if u.is_ward:

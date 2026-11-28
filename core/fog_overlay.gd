@@ -53,7 +53,7 @@ void fragment() {
 func _ready() -> void:
 	process_priority = 60
 	var plane := PlaneMesh.new()
-	plane.size = LaneMap.FLOOR_SIZE
+	plane.size = Game.floor_size
 	mesh = plane
 	position.y = 0.08
 	var sh := Shader.new()

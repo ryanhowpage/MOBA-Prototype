@@ -18,6 +18,8 @@ var champ = null
 var enemy = null
 ## Offset across the lane where it holds behind its wave, so teammates spread out.
 var hold_z := 1.5
+## The lane it plays (map/lane.gd). Set by core/main.gd from the map data.
+var lane = null
 ## How far away it notices enemy champions.
 var awareness_range := 16.0
 var _decide := 0.0
@@ -187,27 +189,48 @@ func _lane_dir() -> float:
 	return 1.0 if champ.team == Game.TEAM_BLUE else -1.0
 
 
-## Stand a little behind the most advanced allied minion, and never inside
-## the enemy tower's reach.
+func _lane():
+	if lane != null:
+		return lane
+	return Game.nearest_lane(champ.global_position)
+
+
+## Stand a little behind the most advanced allied minion on its lane, and
+## never inside the enemy tower's reach. Distances are measured along the
+## lane from its own base, so this works on bent lanes too.
 func _hold_position() -> Vector3:
-	var dir := _lane_dir()
-	var front = null
+	var l = _lane()
+	if l == null:
+		return champ.global_position
+	var t: int = champ.team
+	var front_s := -INF
 	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team:
-			if front == null or u.global_position.x * dir > front.global_position.x * dir:
-				front = u
-	var x: float
-	if front != null:
-		x = front.global_position.x - dir * 2.5
+		if is_instance_valid(u) and u.alive and u is Minion and u.team == t and u.lane == l:
+			front_s = maxf(front_s, l.team_progress(t, u.global_position))
+	var s: float
+	if front_s > -INF:
+		s = front_s - 2.5
 	else:
-		x = -dir * (LaneMap.OUTER_X + 2.0)
-	var p := Vector3(x, 0.0, hold_z)
-	for t in Game.enemies_of(champ.team):
-		if t is Tower:
-			var safe: float = t.attack_range + t.radius + champ.radius + 1.0
-			if absf(p.x - t.global_position.x) < safe:
-				p.x = t.global_position.x - dir * safe
-	return p
+		s = _own_front_tower_progress(l) - 2.0
+	for e in Game.enemies_of(t):
+		if e is Tower and l.distance_to(e.global_position) < 8.0:
+			var safe: float = e.attack_range + e.radius + champ.radius + 1.0
+			var ts: float = l.team_progress(t, e.global_position)
+			if s > ts - safe and s < ts + safe:
+				s = ts - safe
+	s = clampf(s, 0.0, l.length())
+	var p: Vector3 = l.team_point(t, s)
+	var n: Vector3 = l.normal_at(l.progress(p))
+	return Game.clamp_to_map(p + n * hold_z)
+
+
+## How far along the lane its own furthest standing tower is (0 if none).
+func _own_front_tower_progress(l) -> float:
+	var best := 0.0
+	for u in l.structures[champ.team]:
+		if is_instance_valid(u) and u.alive and u is Tower:
+			best = maxf(best, l.team_progress(champ.team, u.global_position))
+	return best
 
 
 func _in_enemy_tower_range(p: Vector3, margin: float) -> bool:
@@ -310,8 +333,13 @@ func _try_abilities(hp_ratio: float) -> bool:
 func _try_ward() -> bool:
 	if champ.inventory.ward_charges <= 0:
 		return false
-	var spot: Vector3 = champ.global_position + Vector3(_lane_dir() * 4.0, 0.0, 0.0)
-	spot.z = _ward_side * 6.5
+	var l = _lane()
+	if l == null:
+		return false
+	var ts: float = l.team_progress(champ.team, champ.global_position) + 4.0
+	var p: Vector3 = l.team_point(champ.team, ts)
+	var n: Vector3 = l.normal_at(l.progress(p))
+	var spot: Vector3 = Game.clamp_to_map(p + n * _ward_side * (l.width * 0.5 + 2.5))
 	_ward_side = -_ward_side
 	return champ.order_place_ward(spot)
 

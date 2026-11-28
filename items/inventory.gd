@@ -257,7 +257,7 @@ func on_damaged() -> void:
 ## Any unit died. Enemy minions dying near the champion without its last hit
 ## pay the utility quest item.
 func on_unit_died(u, killer) -> void:
-	if not champ.alive or u.is_champion or u.is_structure or u.is_ward or u.team == champ.team:
+	if not champ.alive or u.is_champion or u.is_structure or u.is_ward or u.is_monster or u.team == champ.team:
 		return
 	if killer == champ:
 		return

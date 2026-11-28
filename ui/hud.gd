@@ -52,7 +52,11 @@ func _ready() -> void:
 	_minimap.champ = champ
 	add_child(_minimap)
 	# 270 px wide so it clears the champion panel at 1280 x 720.
-	_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
+	if Game.lanes.size() > 1:
+		# Square map: a square minimap.
+		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -246, -246, -16, -16)
+	else:
+		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
 
 	_feed = KillFeed.new()
 	add_child(_feed)
