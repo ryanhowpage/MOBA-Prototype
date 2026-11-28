@@ -75,8 +75,8 @@ signal disconnected
 ## 9: flat armor and energy pen and their items.
 ## 10: recall animations. 11: teleport animations and assist gold.
 ## 12: base teleport online. 13: map choice and the leader's lobby settings.
-## 14: post-game stats rows ride with the match result).
-const PROTOCOL_VERSION := 14
+## 14: post-game stats rows ride with the match result. 15: stat points).
+const PROTOCOL_VERSION := 15
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -782,7 +782,7 @@ func _private_state(c) -> Dictionary:
 		"cooldowns": c.cooldowns.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
-		"talents": c.talent_picks.duplicate(), "target": _id_of(c.attack_target),
+		"talents": c.talent_picks.duplicate(), "stat_points": c.stat_point_picks.duplicate(), "target": _id_of(c.attack_target),
 		"ward_charges": inv.ward_charges if inv != null else 0,
 		"active_cooldowns": inv.active_cooldowns.duplicate() if inv != null else {},
 		"counts": inv.counts.duplicate() if inv != null else [],
@@ -1274,6 +1274,14 @@ func rpc_pick_talent(index: int) -> void:
 		c.order_pick_talent(index)
 
 
+## Spends a leftover skill point on a stat (data/stat_points.tres).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_stat_point(index: int) -> void:
+	var c = _order_champ()
+	if c != null:
+		c.order_stat_point(index)
+
+
 ## G: recapture a ruin or pick up the salvage (5v5). The answer comes back
 ## as a notice when it didn't work.
 @rpc("any_peer", "call_remote", "reliable")
@@ -1453,6 +1461,7 @@ func send_use_active(index: int, p: Vector3) -> void: rpc_use_active.rpc_id(1, i
 func send_use_spell(index: int, p: Vector3) -> void: rpc_use_spell.rpc_id(1, index, Vector2(p.x, p.z))
 func send_level_ability(key: String) -> void: rpc_level_ability.rpc_id(1, key)
 func send_pick_talent(index: int) -> void: rpc_pick_talent.rpc_id(1, index)
+func send_stat_point(index: int) -> void: rpc_stat_point.rpc_id(1, index)
 func send_interact() -> void: rpc_interact.rpc_id(1)
 func send_place_ward(p: Vector3) -> void: rpc_place_ward.rpc_id(1, Vector2(p.x, p.z))
 func send_recall() -> void: rpc_recall.rpc_id(1)

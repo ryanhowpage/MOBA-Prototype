@@ -129,7 +129,9 @@ func _level_tooltip() -> String:
 		lines.append("Level %d   XP %d / %d" % [champ.level, int(champ.xp), int(champ.xp_to_next())])
 	else:
 		lines.append("Level %d (max)" % champ.level)
-	if champ.skill_points > 0:
+	if champ.has_leftover_point():
+		lines.append("%d stat point%s: Ctrl + 1-4 or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s"])
+	elif champ.skill_points > 0:
 		lines.append("%d skill point%s: Ctrl + Q/W/E/R or click a gold +" % [champ.skill_points, "" if champ.skill_points == 1 else "s"])
 	var tier: TalentTier = champ.open_talent_tier()
 	if tier != null:
@@ -137,6 +139,10 @@ func _level_tooltip() -> String:
 	for t in champ.talent_tiers():
 		if champ.talent_picks.has(t.level):
 			lines.append("Lv %d talent: %s" % [t.level, t.options[champ.talent_picks[t.level]].display_name])
+	for opt in StatPointRules.get_rules().options:
+		var n: int = champ.stat_point_picks.get(opt.id, 0)
+		if n > 0:
+			lines.append("Stat points: %s x%d" % [opt.display_name, n])
 	return "\n".join(lines)
 
 

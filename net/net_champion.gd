@@ -100,6 +100,13 @@ func order_pick_talent(index: int) -> bool:
 	return true
 
 
+func order_stat_point(index: int) -> bool:
+	if not can_buy_stat_point(index):
+		return false
+	net.send_stat_point(index)
+	return true
+
+
 func order_buy(item_id: String) -> bool:
 	var item := Shop.get_item(item_id)
 	if item == null or not Shop.can_buy(self, item):
