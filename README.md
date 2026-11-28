@@ -104,6 +104,8 @@ a match, the return to the lobby and the next draft.
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
+| G / T (5v5) | Interact (ruins, salvage, relay cells) / base teleport from your fountain |
+| F5 to F8 (5v5) | Team buffs: Overcharge, Shield Lattice, Relay Sweep, Reinforced Wave |
 | F1 | Back to champion select (restarts the match) |
 | F10 | Audio settings (volume per bus, mute) |
 | F2 | Show or hide the controls reminder (top right) |
@@ -123,7 +125,7 @@ Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on t
 
 **Map.** A mirrored square: blue bottom-left, red top-right. Three lanes (top, middle, bottom), each with two towers and a gate per team, then two core towers and the core. A gate opens once the inner tower in front of it falls; destroying it makes the other team's minions on that lane spawn as super minions, and opens the core towers (any one gate is enough). Towers take half damage for the first 6 minutes. A river runs corner to corner, with the **Salvage drone** pit on one side and the **Relay gate** pit on the other. Four jungle quadrants each hold three minor camps and one major camp; anyone can clear them, monsters fight back and walk home if you pull them too far. Bots spread across the lanes (they don't clear camps or take objectives yet).
 
-**Team gold pool** (top bar, under the clock): 3% of every gold gain goes to your team's pool. It pays for ruin recaptures, and for items once your team has unlocked that with Salvage drones.
+**Team gold pool** (top bar, under the clock): 3% of every gold gain goes to your team's pool. It pays for ruin recaptures, team buffs, and for items once your team has unlocked that with Salvage drones.
 
 **G** interacts with what's next to you: recapture a ruin, pick up salvage, pick up a relay cell, or use the cell you carry. **T** in your fountain starts a base teleport.
 
@@ -131,13 +133,14 @@ Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on t
 - **Salvage drones.** At 6:00 four drones spawn in their pit and fight back as a pack. Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 150 gold each and 250 to the pool. The next pack comes 5 minutes after one is taken. The first team to take three can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
 - **Relay cells.** Each side has a major camp that drops a **Power Cell** and one that drops a **Signal Cell** (3-minute respawn). Pick one up with G. Carriers are 10% slower, show on the enemy minimap and can't recall or base-teleport; the cell drops if they die and fades 60 s after it first dropped. Power Cell: G at an empty ruin recaptures it free, G at an allied tower overloads it (+50% damage and range for 90 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it.
 - **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: your furthest standing tower in each lane, any ruin your team holds, or a beacon. 3 s channel; the enemy sees a marker where you'll land. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good.
+- **Team buffs.** F5 to F8, or click one in the strip on the left. Each costs 400 (pool gold first, then your own), only one runs per team at a time, and each has its own 3-minute cooldown after it ends. **Overcharge** (F5): +10% attack speed and +10 ability haste for every ally, 60 s. **Shield Lattice** (F6): every ally gets a 150 + 15 per level shield, and your towers and ruins take 25% less damage, 60 s. **Relay Sweep** (F7): the whole map is revealed for 8 s and enemy wards for 60 s. **Reinforced Wave** (F8): your next 3 waves in every lane get +30% health and damage. The strip also shows the enemy's running buff. Bots use them too, from pool gold only.
 - **Pair synergies.** Some champion pairs on the same team are bonded (shown under the teams on champion select, and over your ability bar in a match, lit while active). Sanctuary (Cordon + Lumen): +10 armor while within 6 m. Tailwind (Beepis + Lumen): a little extra move speed all match. Aftershock (Regolith + Flashpoint): Flashpoint's abilities deal 60 + 8 per level extra to a target Regolith stunned, every 8 s. Bonds work in every team size.
 
-Not built yet: the Relay gate fight and team buffs (being redesigned).
+Not built yet: the Relay gate fight and relics.
 
-**Tuning:** `data/map/three_lane.tres` (layout, structures, super minions, which major camp drops which cell), `data/map/minor_camp.tres` and `major_camp.tres` (monsters), `data/team_rules.tres` (pool, ruins, drones, relay cells, teleport), `data/synergies/*.tres` (one file per bond).
+**Tuning:** `data/map/three_lane.tres` (layout, structures, super minions, which major camp drops which cell), `data/map/minor_camp.tres` and `major_camp.tres` (monsters), `data/team_rules.tres` (pool, ruins, drones, relay cells, teleport, team buff cost and cooldown), `data/team_buffs/*.tres` (one file per buff), `data/synergies/*.tres` (one file per bond).
 
-**Tests:** `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/synergy_smoke.tscn` (bonds).
+**Tests:** `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/synergy_smoke.tscn` (bonds).
 
 ## Leveling, ultimates and passives
 

@@ -145,10 +145,13 @@ func _help_target():
 	return null
 
 
-## Early in the match towers take reduced damage (Game.tower_early_damage_taken).
+## Early in the match towers take reduced damage (Game.tower_early_damage_taken),
+## and less again while their team runs Shield Lattice.
 func take_damage(amount: float, source) -> float:
 	if Game.match_time < Game.tower_early_seconds:
 		amount *= Game.tower_early_damage_taken
+	if Game.team_systems != null:
+		amount *= Game.team_systems.structure_damage_mult(team)
 	return super.take_damage(amount, source)
 
 

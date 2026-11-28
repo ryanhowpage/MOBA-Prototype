@@ -72,6 +72,8 @@ var recall_left := -1.0
 var channel_left := -1.0
 ## Pair synergy stat bonuses currently on (bond name -> stats), see core/synergies.gd.
 var synergy_stats := {}
+## Team buff stat bonus while one runs (e.g. Overcharge), see core/team_systems.gd.
+var buff_stats := {}
 ## The relay cell this champion carries (5v5), or null. Slows, blocks recall.
 var carried_cell = null
 var channel_time := 0.0
@@ -772,6 +774,7 @@ func recalculate_stats() -> void:
 		_add_bonuses(b, opt.stats)
 	for k in synergy_stats:
 		_add_bonuses(b, synergy_stats[k])
+	_add_bonuses(b, buff_stats)
 	var old_max_hp := max_hp
 	var old_max_mana := max_mana
 	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0))

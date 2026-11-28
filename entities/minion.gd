@@ -14,6 +14,8 @@ var acquire_range := 6.0
 var lane = null
 ## Spawned behind a fallen enemy gate: tougher and harder hitting.
 var is_super := false
+## Spawned under the Reinforced Wave team buff.
+var is_reinforced := false
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_index := 0
 var _retarget_time := 0.0
@@ -77,6 +79,16 @@ func make_super(hp_mult: float, dmg_mult: float) -> void:
 	attack_damage *= dmg_mult
 	unit_name = "Super " + unit_name.to_lower()
 	gold_value = int(gold_value * 1.5)
+
+
+## Reinforced Wave team buff: tougher and harder-hitting, and a touch larger
+## so the wave reads as reinforced. Call before the minion enters the tree.
+func reinforce(hp_mult: float, dmg_mult: float) -> void:
+	is_reinforced = true
+	max_hp *= hp_mult
+	hp = max_hp
+	attack_damage *= dmg_mult
+	radius *= 1.12
 
 
 func _build_visual() -> void:

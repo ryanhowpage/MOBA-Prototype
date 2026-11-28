@@ -95,6 +95,7 @@ func _start_match() -> void:
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
+	hud.team_buff_pressed.connect(controller.start_team_buff)
 	_started = true
 
 
@@ -193,13 +194,17 @@ func _spawn_wave() -> void:
 		kinds.append("cannon")
 	kinds.append_array(["caster", "caster", "caster"])
 	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		# Reinforced Wave team buff: this whole wave (every lane) comes out stronger.
+		var mults := {}
+		if Game.team_systems != null:
+			Game.team_systems.take_reinforced_wave(team, mults)
 		for li in Game.lanes.size():
 			for i in kinds.size():
 				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false)
-				timer.timeout.connect(_spawn_minion.bind(kinds[i], team, li))
+				timer.timeout.connect(_spawn_minion.bind(kinds[i], team, li, mults))
 
 
-func _spawn_minion(kind: String, team: int, lane_index := 0) -> void:
+func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> void:
 	if Game.game_over or lane_index >= Game.lanes.size():
 		return
 	var lane: Lane = Game.lanes[lane_index]
@@ -211,6 +216,8 @@ func _spawn_minion(kind: String, team: int, lane_index := 0) -> void:
 	var enemy := Game.TEAM_RED if team == Game.TEAM_BLUE else Game.TEAM_BLUE
 	if lane.gate_down[enemy]:
 		m.make_super(THREE_LANE.super_minion_hp_mult, THREE_LANE.super_minion_damage_mult)
+	if not mults.is_empty():
+		m.reinforce(mults["hp"], mults["damage"])
 	add_child(m)
 	var spawns: Array = map_info[team]["minion_spawns"]
 	var spawn: Vector3 = spawns[lane_index]

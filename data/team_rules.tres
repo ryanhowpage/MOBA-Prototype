@@ -45,3 +45,5 @@ beacon_hp = 400.0
 teleport_channel = 3.0
 teleport_opening_window = 90.0
 teleport_marker_seconds = 3.0
+buff_cost = 400
+buff_cooldown = 180.0

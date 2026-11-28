@@ -9,6 +9,11 @@ extends Node
 
 ## Per team: instance id -> true for each enemy unit that team sees.
 var _seen: Array = [{}, {}]
+## Per team: until this match time every enemy is visible (Relay Sweep),
+## stealthed wards excepted.
+var reveal_all_until := [0.0, 0.0]
+## Per team: until this match time enemy wards are visible (Relay Sweep).
+var reveal_wards_until := [0.0, 0.0]
 
 
 func _ready() -> void:
@@ -32,9 +37,15 @@ func rebuild() -> void:
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			if t == u.team:
 				continue
-			if u.is_structure or _spotted(u, sources[t]):
+			if u.is_structure or _swept(u, t) or _spotted(u, sources[t]):
 				seen[t][u.get_instance_id()] = true
 	_seen = seen
+
+
+func _swept(u, t: int) -> bool:
+	if u.stealthed:
+		return Game.match_time < reveal_wards_until[t]
+	return Game.match_time < reveal_all_until[t]
 
 
 func _spotted(u, srcs: Array) -> bool:
