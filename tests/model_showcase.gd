@@ -106,7 +106,7 @@ func _run() -> void:
 		var x := x0 + i * gap
 		_spawn(_names[i], blue, Vector3(x - 0.75, 0, 0), 25)
 		_spawn(_names[i], red, Vector3(x + 0.75, 0, 0), -25)
-		_label(_names[i].capitalize(), Vector3(x, 2.7, 0))
+		_label((load("res://data/%s.tres" % _names[i]) as ChampionData).display_name, Vector3(x, 2.7, 0))
 	_cam.position = Vector3(0, 3.6, 7.5 + _names.size() * 0.9)
 	_cam.look_at(Vector3(0, 1.0, 0))
 	await _tick_all(0.5, 0.0, false)

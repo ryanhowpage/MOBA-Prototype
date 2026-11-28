@@ -5,8 +5,9 @@ extends Node3D
 ## and release, cast). Presentation only: it reads the champion's state each
 ## frame and never changes the simulation.
 ##
-## One script per champion lives next to this file, named after the champion
-## (`dart.gd` for Dart). It extends ChampionModel and overrides `_build()` to
+## One script per champion lives next to this file, named after the
+## champion's data file (`dart.gd` for `data/dart.tres`), so renaming a
+## champion's display name keeps its model. It extends ChampionModel and overrides `_build()` to
 ## add parts and `_pose()` to move them. A champion without a model script
 ## keeps the plain capsule from Champion._build_visual().
 ##
@@ -68,7 +69,10 @@ var step := 0.0
 
 ## Returns the model for `data`, or null when that champion has no model yet.
 static func create(data: ChampionData, team_col: Color) -> ChampionModel:
-	var path := MODEL_DIR + data.display_name.to_lower() + ".gd"
+	var id := data.resource_path.get_file().get_basename()
+	if id.is_empty():
+		id = data.display_name.to_lower()
+	var path := MODEL_DIR + id + ".gd"
 	if not ResourceLoader.exists(path):
 		return null
 	var script: Script = load(path)
