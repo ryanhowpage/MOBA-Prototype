@@ -4,7 +4,8 @@ extends Node
 ##   godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
 ## Add --address=<server address> to test a server on another computer
 ## (for example its Tailscale address), to check friends can reach it.
-## It joins as a client and checks: it is given a champion, it sees its own
+## It joins as a client, picks a champion (--champion=res://data/x.tres,
+## default Ember) and checks: it is given that champion, it sees its own
 ## team and the structures but not enemy champions across the map (fog of war),
 ## its private state arrives, and a move order moves its champion.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -15,6 +16,7 @@ var _known := {}      ## net id -> spawn description
 var _rows := {}       ## net id -> latest snapshot row
 var _me := {}
 var _snapshots := 0
+var _champion := "res://data/ember.tres"
 
 
 func _ready() -> void:
@@ -25,6 +27,8 @@ func _start() -> void:
 	var port := DedicatedServer.DEFAULT_PORT
 	var address := "127.0.0.1"
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--champion="):
+			_champion = a.get_slice("=", 1)
 		if a.begins_with("--port="):
 			port = a.get_slice("=", 1).to_int()
 		elif a.begins_with("--address="):
@@ -33,16 +37,20 @@ func _start() -> void:
 	_net.units_spawned.connect(func(s): for d in s: _known[d.id] = d)
 	_net.units_gone.connect(func(ids): for id in ids: _known.erase(id))
 	_net.snapshot_received.connect(_on_snapshot)
+	_net.lobby_received.connect(func(_info): _net.send_pick(_champion))
+	_net.rejected.connect(func(reason): print("FAIL  server rejected us: " + reason))
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
 	_run()
 
 
 func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
+	# Private state comes in its own messages, with no rows.
+	if not me.is_empty():
+		_me = me
+		return
 	_snapshots += 1
-	_rows.clear()
 	for r in rows:
 		_rows[r[0]] = r
-	_me = me
 
 
 func _check(ok: bool, what: String) -> void:
@@ -64,6 +72,8 @@ func _run() -> void:
 	await _wait(1.0)
 	_check(_snapshots > 10, "snapshots arrive (%d in about a second)" % _snapshots)
 	_check(_known.has(_net.my_champ_id), "our champion was spawned on the client")
+	var mine: Dictionary = _known.get(_net.my_champ_id, {})
+	_check(mine.get("data", "") == _champion, "we play the champion we picked (%s)" % mine.get("data", "?"))
 	var enemy_champs := 0
 	var structures := 0
 	for id in _known:

@@ -62,6 +62,42 @@ func take_bot(champ) -> void:
 		_bots.erase(champ)
 
 
+## Swaps `old` for a new champion playing `pick` (a player joining with a
+## champion different from the bot's). The newcomer starts at the fountain and
+## keeps the slot's progress: level (with a skill point per level to spend),
+## XP, score, and gold plus the full price of the bot's items.
+func replace_champion(old, pick: ChampionData):
+	var c := Champion.new()
+	c.apply_data(pick, old.team)
+	c.spawn_point = old.spawn_point
+	c.set_meta("hold_z", old.get_meta("hold_z", 0.0))
+	add_child(c)
+	c.global_position = c.spawn_point
+	c._last_pos = c.spawn_point
+	c.face_point(Vector3.ZERO)
+	var refund := 0
+	if old.inventory != null:
+		for it in old.inventory.items():
+			refund += it.cost
+	c.gold = old.gold + refund
+	c.xp = old.xp
+	c.kills = old.kills
+	c.deaths = old.deaths
+	c.cs = old.cs
+	while c.level < old.level:
+		c._level_up()
+	c.hp = c.max_hp
+	c.mana = c.max_mana
+	c.order_buy("scout_ward")
+	if not old.alive:
+		c.alive = false
+		c.respawn_left = old.respawn_left
+		c.visible = false
+	take_bot(old)
+	old.queue_free()
+	return c
+
+
 ## The server has no keyboard: ignore main.gd's F1 handler.
 func _unhandled_input(_event: InputEvent) -> void:
 	pass
