@@ -1,4 +1,4 @@
-"""Tiny synth toolkit for the Dark Relay sound effects (numpy only).
+"""Tiny synth toolkit for the Ryan's Relay sound effects (numpy only).
 
 Every sound is built from oscillators, noise, envelopes, filters and a small
 echo, so nothing is sampled from anywhere: it is all original and can be

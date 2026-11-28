@@ -1,4 +1,4 @@
-"""Generate every Dark Relay sound effect into audio/sfx/<name>.wav.
+"""Generate every Ryan's Relay sound effect into audio/sfx/<name>.wav.
 
 Run from anywhere:  python3 tools/sfx_gen/gen.py <repo root> [name ...]
 Needs numpy. All sounds are synthesized here from scratch (no samples), in

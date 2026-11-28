@@ -1,4 +1,4 @@
-# MOBA Prototype: Phase 2 (in progress)
+# Ryan's Relay: Phase 2 (in progress)
 
 One lane, played offline with and against bots. Phase 1 asked whether laning
 feels good: auto-attacks, last-hitting, trading and wave control. Phase 2 asks
@@ -190,9 +190,9 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 
 Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
 
-**Champion models.** Every champion has its own low-poly body in the Dark Relay style, built in code in `entities/models/<name>.gd` from the champion dossier: a dark hull with a glowing team-coloured edge and the champion's signature colour on its key features. They animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A champion without a model file falls back to the plain capsule.
+**Champion models.** Every champion has its own low-poly body in the Ryan's Relay style, built in code in `entities/models/<name>.gd` from the champion dossier: a dark hull with a glowing team-coloured edge and the champion's signature colour on its key features. They animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A champion without a model file falls back to the plain capsule.
 
-**Setting: Dark Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
+**Setting: Ryan's Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
 
 **Bots** play on both teams. They focus the closest, most hurt enemy champion they can see, trade harder when their side outnumbers yours, heal and shield hurt allies, and only engage when healthy and not outnumbered. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those).
 
@@ -207,7 +207,7 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 
 ## Items
 
-Items use the Dark Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, coloured by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
+Items use the Ryan's Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, coloured by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
 
 Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at. Every class has its own suggested build of a starter, boots and four completed items, which fills all six slots.
 
