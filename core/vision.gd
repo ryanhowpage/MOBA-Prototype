@@ -17,6 +17,13 @@ var _seen: Array = [{}, {}]
 var reveal_all_until := [0.0, 0.0]
 ## Per team: until this match time enemy wards are visible (Relay Sweep).
 var reveal_wards_until := [0.0, 0.0]
+## Counts rebuilds, so Game.visible_enemies_of knows when its cached lists
+## are out of date. Unique across Vision nodes (a new match never reuses one).
+var serial := 0
+static var _rebuilds := 0
+## Grid cell size in metres for finding nearby sight sources. Any size works;
+## about the largest sight radius keeps the search to a few cells.
+const CELL := 16.0
 
 
 func _ready() -> void:
@@ -29,20 +36,45 @@ func _process(_delta: float) -> void:
 
 
 func rebuild() -> void:
-	var sources: Array = [[], []]
+	_rebuilds += 1
+	serial = _rebuilds
+	# Sight sources per team, packed into arrays and bucketed by grid cell so
+	# each unit only checks the sources in nearby cells, not every source.
+	var grids: Array = [{}, {}]
+	var pos: Array = [PackedVector2Array(), PackedVector2Array()]
+	var sight: Array = [PackedFloat32Array(), PackedFloat32Array()]
+	var size: Array = [PackedFloat32Array(), PackedFloat32Array()]
+	var true_sight: Array = [PackedByteArray(), PackedByteArray()]
+	var max_sight := [0.0, 0.0]
 	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.reveals_fog() and u.team < sources.size():
-			sources[u.team].append(u)
+		if is_instance_valid(u) and u.alive and u.reveals_fog() and u.team >= 0 and u.team < pos.size():
+			var t: int = u.team
+			var p := Vector2(u.global_position.x, u.global_position.z)
+			var cell := _cell_key(floori(p.x / CELL), floori(p.y / CELL))
+			var bucket: PackedInt32Array = grids[t].get(cell, PackedInt32Array())
+			bucket.append(pos[t].size())
+			grids[t][cell] = bucket
+			pos[t].append(p)
+			sight[t].append(u.sight_radius)
+			size[t].append(u.radius)
+			true_sight[t].append(1 if u.true_sight else 0)
+			max_sight[t] = maxf(max_sight[t], u.sight_radius)
 	var seen: Array = [{}, {}]
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
 			continue
+		var p := Vector2(u.global_position.x, u.global_position.z)
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			if t == u.team:
 				continue
-			if u.is_structure or u.revealed_until > Game.match_time or _swept(u, t) or _spotted(u, sources[t]):
+			if u.is_structure or u.revealed_until > Game.match_time or _swept(u, t) \
+					or _spotted(u, p, grids[t], pos[t], sight[t], size[t], true_sight[t], max_sight[t]):
 				seen[t][u.get_instance_id()] = true
 	_seen = seen
+
+
+static func _cell_key(cx: int, cz: int) -> int:
+	return cx * 65536 + cz
 
 
 func _swept(u, t: int) -> bool:
@@ -51,13 +83,30 @@ func _swept(u, t: int) -> bool:
 	return Game.match_time < reveal_all_until[t]
 
 
-func _spotted(u, srcs: Array) -> bool:
-	for s in srcs:
-		var reach: float = s.sight_radius + u.radius
-		if u.stealthed and not s.true_sight:
-			reach = minf(reach, u.reveal_radius + s.radius + u.radius)
-		if Game.flat_dist(s.global_position, u.global_position) <= reach:
-			return true
+## True if one of a team's sight sources sees `u` (at ground point `p`):
+## within the source's sight_radius plus u's radius, or for a stealthed unit
+## within its reveal_radius unless the source has true sight.
+func _spotted(u, p: Vector2, grid: Dictionary, pos: PackedVector2Array, sight: PackedFloat32Array,
+		size: PackedFloat32Array, true_sight: PackedByteArray, max_sight: float) -> bool:
+	if pos.is_empty():
+		return false
+	var radius: float = u.radius
+	var stealthed: bool = u.stealthed
+	var reveal: float = u.reveal_radius
+	var r := ceili((max_sight + radius) / CELL)
+	var cx := floori(p.x / CELL)
+	var cz := floori(p.y / CELL)
+	for x in range(cx - r, cx + r + 1):
+		for z in range(cz - r, cz + r + 1):
+			var cell := _cell_key(x, z)
+			if not grid.has(cell):
+				continue
+			for i in grid[cell]:
+				var reach: float = sight[i] + radius
+				if stealthed and true_sight[i] == 0:
+					reach = minf(reach, reveal + size[i] + radius)
+				if pos[i].distance_squared_to(p) <= reach * reach:
+					return true
 	return false
 
 
