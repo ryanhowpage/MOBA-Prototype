@@ -224,3 +224,49 @@ func _run() -> void:
 	ts.drop.time_left = 0.05
 	await _wait(0.2)
 	_check(ts.drop == null and absf(ts.drone_timer - rules.drones_respawn) < 1.0, "unclaimed salvage fades and the next pack is scheduled")
+
+	print("\n== Base teleport")
+	Game.match_time = 30.0
+	ts.drone_packs_spawned = 0
+	_check(ts.teleport_available(), "open at the start of the match")
+	Game.match_time = rules.teleport_opening_window + 10.0
+	ts.drone_packs_spawned = 1
+	_check(not ts.teleport_available(), "closed after the opening until the second drone pack")
+	ts.drone_packs_spawned = 2
+	_check(ts.teleport_available(), "open for good once the second pack has spawned")
+	var dests: Array = ts.teleport_destinations(Game.TEAM_BLUE)
+	_check(dests.size() >= 3, "a destination per lane (%d destinations)" % dests.size())
+	_teleport(me, me.spawn_point + Vector3(8, 0, -8))
+	await _frames()
+	_check(ts.start_teleport(me, dests[1]["pos"]) != "", "can't teleport from outside the fountain")
+	_teleport(me, me.spawn_point)
+	await _frames()
+	var mid_dest: Vector3 = ts.nearest_destination(Game.TEAM_BLUE, Game.lanes[1].point_at(Game.lanes[1].length() * 0.5))["pos"]
+	_check(ts.start_teleport(me, mid_dest) == "" and me.is_channeling(), "teleport channel starts from the fountain")
+	await _frames()
+	var markers := get_tree().root.find_children("*", "TeleportMarker", true, false)
+	_check(markers.size() == 1 and Game.flat_dist(markers[0].global_position, mid_dest) < 0.1, "an arrival marker shows where you'll land")
+	me.take_damage(5.0, red_champ)
+	await _frames(3)
+	_check(not me.is_channeling() and get_tree().root.find_children("*", "TeleportMarker", true, false).is_empty() and me.at_fountain(), "damage cancels the teleport and the marker goes")
+	ts.start_teleport(me, mid_dest)
+	await _wait(rules.teleport_channel + 0.3)
+	_check(Game.flat_dist(me.global_position, mid_dest) < 0.5, "you arrive behind your middle tower after the channel")
+	# Held ruins are destinations too.
+	var blue_ruin = null
+	for r in ts.ruins:
+		if r.holder == Game.TEAM_BLUE:
+			blue_ruin = r
+	if blue_ruin == null:
+		var r0: TowerRuin = ts.ruins[0]
+		if r0.has_tower():
+			r0.tower.take_damage(99999.0, me)
+			await _frames()
+		_teleport(me, r0.global_position + Vector3(1.5, 0, 0))
+		me.gold = 5000
+		await _frames()
+		ts.interact(me)
+		await _wait(rules.recapture_channel + 0.3)
+		blue_ruin = r0
+	var has_ruin: bool = ts.teleport_destinations(Game.TEAM_BLUE).any(func(d): return d["label"] == "Ruin" and Game.flat_dist(d["pos"], blue_ruin.global_position) < 4.0)
+	_check(has_ruin, "a ruin your team holds is a teleport destination")

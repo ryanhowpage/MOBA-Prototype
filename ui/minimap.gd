@@ -14,6 +14,11 @@ const COL_LANE := Color("222C42")
 const SWEEP_SECONDS := 4.0
 
 var champ = null
+## Emitted with the world point under a left-click (used to pick a base
+## teleport destination).
+signal world_clicked(p)
+## Set while the player is picking a teleport destination: lights them up.
+var show_teleports := false
 ## Ground area the minimap covers (half-extents in x and z), from the map in play.
 var world_half := Vector2(52.0, 15.0)
 
@@ -26,6 +31,17 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		world_clicked.emit(from_map(event.position))
+		accept_event()
+
+
+## Minimap pixel -> world position on the ground.
+func from_map(m: Vector2) -> Vector3:
+	return Vector3(m.x / size.x * world_half.x * 2.0 - world_half.x, 0.0, m.y / size.y * world_half.y * 2.0 - world_half.y)
 
 
 ## World position on the ground -> minimap pixel.
@@ -120,6 +136,9 @@ func _draw() -> void:
 	if champ != null and is_instance_valid(champ) and champ.alive:
 		_champ_mark(champ, true)
 
+	if show_teleports and Game.team_systems != null and champ != null and is_instance_valid(champ):
+		for d in Game.team_systems.teleport_destinations(champ.team):
+			draw_arc(to_map(d["pos"]), 6.0, 0.0, TAU, 16, Color(1, 1, 1, 0.9), 2.0)
 	_draw_camera_box()
 	_draw_sweep()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(DarkRelay.UI_LINE, 0.7), false, 2.0)

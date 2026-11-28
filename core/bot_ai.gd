@@ -76,6 +76,10 @@ func _think() -> void:
 		champ.stop()
 		return
 
+	# 5v5: base-teleport toward its lane when that beats the walk.
+	if champ.at_fountain() and _try_base_teleport():
+		return
+
 	if _ability_delay <= 0.0 and _try_support():
 		_ability_delay = _rng.randf_range(0.6, 1.4)
 		return
@@ -237,6 +241,22 @@ func _ally_near(max_dist: float):
 
 func _enemy_valid() -> bool:
 	return enemy != null and is_instance_valid(enemy) and enemy.alive
+
+
+## Teleports to the destination nearest its hold point if that saves a long
+## walk. Returns true if a teleport started.
+func _try_base_teleport() -> bool:
+	var ts = Game.team_systems
+	if ts == null or ts.why_cannot_teleport(champ) != "":
+		return false
+	var hold := _hold_position()
+	var walk: float = Game.flat_dist(champ.global_position, hold)
+	if walk < 35.0:
+		return false
+	var dest: Dictionary = ts.nearest_destination(champ.team, hold)
+	if dest.is_empty() or Game.flat_dist(dest["pos"], hold) > walk - 25.0:
+		return false
+	return ts.start_teleport(champ, dest["pos"]) == ""
 
 
 func _lane_dir() -> float:

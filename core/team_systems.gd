@@ -24,6 +24,8 @@ var drones: Array = []
 var drop: SalvageDrop = null
 ## Seconds until the next pack spawns; < 0 while a pack (or its drop) is up.
 var drone_timer := 0.0
+## Base teleports completed this match (for tests and stats).
+var teleports_done := 0
 ## Match time at which each team's pool items unlock (INF until known).
 var _unlock_at := [INF, INF]
 
@@ -178,3 +180,90 @@ func interact(champ) -> String:
 			r.start_recapture(champ)
 		return why
 	return "Nothing to interact with here"
+
+
+# ------------------------------------------------------------ base teleport
+
+## Base teleport is open at the start of the match (opening window), then off
+## until the second Salvage drone pack spawns, then on for good.
+func teleport_available() -> bool:
+	return Game.match_time < rules.teleport_opening_window or drone_packs_spawned >= 2
+
+
+## Where `team` can teleport to: the furthest standing allied tower on each
+## lane, and every ruin the team holds. Each is {"pos", "label"}.
+func teleport_destinations(team: int) -> Array:
+	var out := []
+	var fountain: Vector3 = Game.map_info[team]["fountain"]
+	for l in Game.lanes:
+		var best = null
+		var best_s := -INF
+		for u in l.structures[team]:
+			if is_instance_valid(u) and u.alive and u is Tower:
+				var s: float = l.team_progress(team, u.global_position)
+				if s > best_s:
+					best_s = s
+					best = u
+		if best != null:
+			out.append({"pos": _arrival_point(best.global_position, fountain), "label": "%s tower" % l.name})
+	for r in held_ruins(team):
+		out.append({"pos": _arrival_point(r.global_position, fountain), "label": "Ruin"})
+	return out
+
+
+## Lands you just behind a tower (on your base's side), not inside it.
+func _arrival_point(p: Vector3, fountain: Vector3) -> Vector3:
+	var back := Vector3(fountain.x - p.x, 0.0, fountain.z - p.z).normalized()
+	return Game.clamp_to_map(p + back * 2.5)
+
+
+## The destination for `team` closest to `p`, or {} if there is none.
+func nearest_destination(team: int, p: Vector3) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for d in teleport_destinations(team):
+		var dist := Game.flat_dist(p, d["pos"])
+		if dist < best_d:
+			best_d = dist
+			best = d
+	return best
+
+
+## Why `champ` can't base-teleport now, or "".
+func why_cannot_teleport(champ) -> String:
+	if not teleport_available():
+		return "Base teleport opens when the second Salvage drone pack spawns"
+	if not champ.at_fountain():
+		return "Teleport only from inside your fountain"
+	if teleport_destinations(champ.team).is_empty():
+		return "No teleport destination"
+	return ""
+
+
+## Starts a base teleport to the destination nearest `p`. While it channels,
+## an arrival marker that both teams can see shows where you'll land.
+func start_teleport(champ, p: Vector3) -> String:
+	var why := why_cannot_teleport(champ)
+	if why != "":
+		return why
+	var dest := nearest_destination(champ.team, p)
+	var marker := TeleportMarker.new()
+	marker.champ = champ
+	marker.team_color = Game.team_color(champ.team)
+	if not champ.start_channel(rules.teleport_channel, "Teleporting", _finish_teleport.bind(champ, dest["pos"], marker)):
+		marker.free()
+		return "Can't teleport right now"
+	Game.world.add_child(marker)
+	marker.global_position = dest["pos"]
+	return ""
+
+
+func _finish_teleport(champ, dest: Vector3, marker) -> void:
+	if is_instance_valid(marker):
+		marker.queue_free()
+	if not is_instance_valid(champ) or not champ.alive:
+		return
+	champ.global_position = dest
+	champ._last_pos = dest
+	champ.stop()
+	teleports_done += 1

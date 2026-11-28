@@ -94,7 +94,7 @@ func _ready() -> void:
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -560, 12, -16, 140)
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E R: abilities at cursor   Ctrl + key: learn a rank   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)   Tab (hold): scoreboard   G: recapture ruin / pick up\nF1: champion select (restarts the match)"
+	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E R: abilities at cursor   Ctrl + key: learn a rank   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)   Tab (hold): scoreboard   G: recapture ruin / pick up   T: base teleport\nF1: champion select (restarts the match)"
 
 	# Added last so it draws over everything else.
 	_shop = ShopPanel.new()
@@ -153,6 +153,30 @@ func _connect_team_systems() -> void:
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % ["Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
+
+
+var _minimap_listener := Callable()
+
+
+## Lights base teleport destinations on the minimap while picking one.
+func set_teleport_preview(on: bool) -> void:
+	if _minimap != null:
+		_minimap.show_teleports = on
+
+
+## Routes the next minimap left-click to `cb` (a world point), e.g. for
+## picking a base teleport destination.
+func listen_minimap_clicks(cb: Callable) -> void:
+	_minimap_listener = cb
+	if not _minimap.world_clicked.is_connected(_on_minimap_clicked):
+		_minimap.world_clicked.connect(_on_minimap_clicked)
+
+
+func _on_minimap_clicked(p: Vector3) -> void:
+	if _minimap_listener.is_valid():
+		var cb := _minimap_listener
+		_minimap_listener = Callable()
+		cb.call(p)
 
 
 ## Short message in the feed (top right), e.g. why G did nothing.
