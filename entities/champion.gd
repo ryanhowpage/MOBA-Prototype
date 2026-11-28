@@ -348,9 +348,12 @@ func _status_text() -> String:
 	return ""
 
 
-## Enemy cooldowns are shown once you have seen the ability used,
-## so cooldown trading can be learned instead of guessed.
+## Enemy cooldowns over their heads: hidden unless the 1v1 single player
+## practice option is on (Game.show_enemy_cooldowns). Then an ability or spell
+## shows once you have seen it used, so cooldown trading can be practiced.
 func _seen_cooldown_text() -> String:
+	if not Game.show_enemy_cooldowns:
+		return ""
 	var p = Game.player
 	if p == null or not is_instance_valid(p) or p.team == team:
 		return ""

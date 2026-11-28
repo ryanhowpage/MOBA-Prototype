@@ -52,6 +52,11 @@ var picked_relics: Array = []
 ## Utility spells chosen on champion select: two spell ids (data/spells/), D
 ## then F. Empty means the pair for the champion's class (Spells.default_ids).
 var picked_spells: Array = []
+## Practice option from champion select: show enemy cooldowns over their heads.
+## Off by default. It only takes effect in 1v1 single player (see
+## enemy_cooldowns_allowed); show_enemy_cooldowns is whether it is on this match.
+var picked_enemy_cooldowns := false
+var show_enemy_cooldowns := false
 
 ## Set by the map when a match starts.
 ## Half-extents of the playable ground (x, z).
@@ -118,6 +123,13 @@ func reset() -> void:
 	rules = null
 	team_systems = null
 	synergies = null
+	show_enemy_cooldowns = false
+
+
+## Enemy cooldowns over heads are a practice aid for 1v1 single player only;
+## every other mode (team matches, online) never shows them.
+func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
+	return team_size == 1 and not is_online
 
 
 func register(u) -> void:
