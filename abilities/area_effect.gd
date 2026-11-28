@@ -53,7 +53,7 @@ func _explode() -> void:
 	_mat.albedo_color = Color(1.0, 0.85, 0.4, 0.75)
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	for e in Game.enemies_of(team):
-		if e.is_structure:
+		if e.is_structure or e.is_ward:
 			continue
 		if Game.flat_dist(global_position, e.global_position) <= radius + e.radius:
 			e.take_damage(damage, src)

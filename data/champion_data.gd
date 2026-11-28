@@ -27,6 +27,8 @@ extends Resource
 @export var armor := 25.0
 @export var armor_per_level := 4.0
 @export var move_speed := 3.4
+## How far this champion reveals enemies through the fog of war.
+@export var sight_radius := 10.0
 
 @export_group("Abilities")
 ## AbilityData resources, in Q, W, E order.

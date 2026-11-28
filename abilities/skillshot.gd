@@ -48,7 +48,7 @@ func _process(delta: float) -> void:
 	global_position += dir * step
 	_travelled += step
 	for e in Game.enemies_of(team):
-		if e.is_structure:
+		if e.is_structure or e.is_ward:
 			continue
 		if Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius:
 			var src = caster if (caster != null and is_instance_valid(caster)) else null

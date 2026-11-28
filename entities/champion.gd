@@ -49,6 +49,9 @@ var ability_order := []   ## keys in Q, W, E order
 var cooldowns := {}       ## key -> seconds left
 var seen_abilities := {}  ## key -> true once the other team has seen it used
 
+## Wards this champion has placed that are still standing, oldest first.
+var placed_wards: Array = []
+
 var spawn_point := Vector3.ZERO
 var respawn_left := 0.0
 var recall_left := -1.0
@@ -79,6 +82,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	inventory = Inventory.new(self)
 	gold = Shop.starting_gold()
 	attack_range = d.attack_range
+	sight_radius = d.sight_radius
 	windup_fraction = d.windup_fraction
 	projectile_speed = d.projectile_speed
 	recalculate_stats()
@@ -289,6 +293,33 @@ func order_undo() -> bool:
 	return Shop.undo(self)
 
 
+## Places a ward at `p` (pulled in to the item's place_range) using one charge
+## of the ward-slot item. Placing more than its max_active removes the oldest.
+func order_place_ward(p: Vector3) -> bool:
+	if not alive or dashing or is_stunned() or inventory == null or Game.world == null:
+		return false
+	var it: ItemData = inventory.ward_item()
+	if it == null or inventory.ward_charges <= 0:
+		return false
+	var dest: Vector3 = Game.clamp_to_map(Vector3(p.x, 0.0, p.z))
+	var reach: float = it.param("place_range", 6.0)
+	var here := Vector3(global_position.x, 0.0, global_position.z)
+	if Game.flat_dist(here, dest) > reach:
+		dest = here + (dest - here).normalized() * reach
+	inventory.ward_charges -= 1
+	var w := Ward.new()
+	w.configure(team, self, it)
+	Game.world.add_child(w)
+	w.global_position = dest
+	placed_wards = placed_wards.filter(func(x): return is_instance_valid(x) and x.alive)
+	placed_wards.append(w)
+	while placed_wards.size() > int(it.param("max_active", 2.0)):
+		var oldest = placed_wards.pop_front()
+		oldest.die(null)
+	inventory_changed.emit(self)
+	return true
+
+
 func start_recall() -> void:
 	if not alive or dashing or recall_left >= 0.0:
 		return
@@ -465,6 +496,10 @@ func _on_death(killer) -> void:
 	wounded_time = 0.0
 	respawn_left = 4.0 + 1.5 * level
 	visible = false
+
+
+func _shown_when_seen() -> bool:
+	return alive
 
 
 func _respawn() -> void:

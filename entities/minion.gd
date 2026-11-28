@@ -15,6 +15,7 @@ func configure(k: String, t: int) -> void:
 	kind = k
 	team = t
 	lane_dir = 1.0 if t == Game.TEAM_BLUE else -1.0
+	sight_radius = 7.0
 	unit_name = k.capitalize() + " minion"
 	match k:
 		"melee":
@@ -90,7 +91,9 @@ func _think(delta: float) -> void:
 func _pick_target():
 	var best = null
 	var best_score := INF
-	for e in Game.enemies_of(team):
+	for e in Game.visible_enemies_of(team):
+		if e.is_ward:
+			continue
 		var d: float = Game.flat_dist(global_position, e.global_position)
 		if d > acquire_range + e.radius:
 			continue

@@ -8,11 +8,23 @@ id = "scouts_lantern"
 display_name = "Scout's Lantern"
 tier = "completed"
 cost = 0
-identity = "Free wards (Phase 2)"
-description = "Reward from Pathfinder's Pouch. Will hand out free wards once vision arrives in Phase 2 (NOT FUNCTIONAL YET); for now it only gives its stats."
+identity = "More wards, longer vision"
+description = "Reward from Pathfinder's Pouch. Press 4 to place a ward: 3 charges, one back every 60 s, each ward lasts 90 s and sees a little farther. Up to 3 of your wards stand at once."
 unique = true
 ward_slot = true
 purchasable = false
 max_hp = 75.0
 hp_regen = 1.0
-effect = "ward_stub"
+effect = "ward"
+effect_params = {
+"charges": 3,
+"duration": 90.0,
+"hits_to_kill": 3,
+"kill_gold": 15,
+"max_active": 3,
+"place_range": 7.0,
+"recharge_time": 60.0,
+"reveal_radius": 4.0,
+"sight_radius": 10.0,
+"start_charges": 2
+}

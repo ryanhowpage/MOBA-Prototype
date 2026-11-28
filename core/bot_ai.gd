@@ -22,6 +22,8 @@ var hold_z := 1.5
 var awareness_range := 16.0
 var _decide := 0.0
 var _ability_delay := 2.0
+var _ward_delay := 20.0
+var _ward_side := 1.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -34,6 +36,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_decide -= delta
 	_ability_delay -= delta
+	_ward_delay -= delta
 	if _decide > 0.0:
 		return
 	_decide = 0.2
@@ -60,6 +63,9 @@ func _think() -> void:
 	if not champ.at_fountain() and _wants_to_shop():
 		champ.start_recall()
 		return
+
+	if _ward_delay <= 0.0 and not champ.at_fountain() and _try_ward():
+		_ward_delay = _rng.randf_range(20.0, 35.0)
 
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
@@ -100,8 +106,11 @@ func _think() -> void:
 			champ.order_attack(push)
 
 
-## Buys along the suggested build until nothing more is affordable.
+## Buys along the suggested build until nothing more is affordable, and
+## picks up the free Scout Ward if its ward slot is empty.
 func _shop() -> void:
+	if champ.inventory.ward == null:
+		champ.order_buy("scout_ward")
 	for _i in Inventory.ITEM_SLOTS + 1:
 		var item := Shop.next_purchase(champ)
 		if item == null or not champ.order_buy(item.id):
@@ -139,9 +148,9 @@ func _pick_enemy():
 	return best
 
 
-## Enemy units this bot's team can currently see.
+## Enemy units this bot's team can currently see through the fog of war.
 func _visible_enemies() -> Array:
-	return Game.enemies_of(champ.team)
+	return Game.visible_enemies_of(champ.team)
 
 
 ## Allied champions near this bot minus enemy champions near its target.
@@ -274,6 +283,17 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"dash":
 				pass
 	return false
+
+
+## Drops a ward off to the side of the lane ahead of it, where enemies
+## could walk up unseen. Alternates sides. Returns true if it placed one.
+func _try_ward() -> bool:
+	if champ.inventory.ward_charges <= 0:
+		return false
+	var spot: Vector3 = champ.global_position + Vector3(_lane_dir() * 4.0, 0.0, 0.0)
+	spot.z = _ward_side * 6.5
+	_ward_side = -_ward_side
+	return champ.order_place_ward(spot)
 
 
 ## Heals and shields for allies (or itself). Returns true if it cast one.

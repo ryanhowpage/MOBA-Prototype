@@ -29,7 +29,15 @@ var alive := true
 var targetable := true
 var is_champion := false
 var is_structure := false
+var is_ward := false
 var gold_value := 0
+
+# Vision. Units with sight_radius > 0 reveal enemies around them for their
+# team (see core/vision.gd). Stealthed units are only revealed within
+# reveal_radius of an enemy. Structures are always visible.
+var sight_radius := 0.0
+var stealthed := false
+var reveal_radius := 0.0
 var xp_value := 0
 
 ## Structures stay untargetable until this unit (the tower in front) is dead.
@@ -85,6 +93,7 @@ func _process(delta: float) -> void:
 	if not Game.game_over:
 		_simulate(delta)
 	_update_bar()
+	_apply_fog()
 
 
 func _simulate(delta: float) -> void:
@@ -135,7 +144,7 @@ func is_winding_up() -> bool:
 
 
 func _tick_combat(delta: float) -> void:
-	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable):
+	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable or not Game.can_see(team, attack_target)):
 		attack_target = null
 		_windup_left = -1.0
 
@@ -362,6 +371,20 @@ func _update_bar() -> void:
 
 func _bar_color() -> Color:
 	return team_color.lightened(0.15)
+
+
+## Hides enemy units the player's team can't see. Presentation only: the
+## simulation keeps running for hidden units.
+func _apply_fog() -> void:
+	var p = Game.player
+	if p == null or not is_instance_valid(p) or p.team == team:
+		return
+	visible = _shown_when_seen() and Game.can_see(p.team, self)
+
+
+## Whether this unit would be drawn if it were in sight (dead champions aren't).
+func _shown_when_seen() -> bool:
+	return true
 
 
 static func make_mat(c: Color) -> StandardMaterial3D:

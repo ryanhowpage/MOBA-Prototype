@@ -8,8 +8,20 @@ id = "scout_ward"
 display_name = "Scout Ward"
 tier = "starter"
 cost = 0
-identity = "Vision (Phase 2, inactive)"
-description = "NOT FUNCTIONAL YET. Reserves the ward slot; placing wards arrives with vision in Phase 2."
+identity = "Place wards for vision"
+description = "Press 4 to place a ward at the cursor. It reveals the fog around it for 75 s and stays hidden from enemies unless they come close. Holds 2 charges; one returns every 90 s. Up to 2 of your wards stand at once."
 unique = true
 ward_slot = true
-effect = "ward_stub"
+effect = "ward"
+effect_params = {
+"charges": 2,
+"duration": 75.0,
+"hits_to_kill": 3,
+"kill_gold": 15,
+"max_active": 2,
+"place_range": 6.0,
+"recharge_time": 90.0,
+"reveal_radius": 4.0,
+"sight_radius": 9.0,
+"start_charges": 1
+}

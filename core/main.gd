@@ -1,7 +1,7 @@
 extends Node3D
 ## Match setup: builds the lane, spawns both teams (who plays is set in
 ## data/match_setup.tres), the camera, the HUD and the player's controls, and
-## sends a minion wave every 30 seconds. The first blue champion is the player;
+## sends a minion wave every 30 seconds. Also sets up the fog of war. The first blue champion is the player;
 ## every other champion gets a BotAI.
 
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
@@ -26,6 +26,11 @@ func _ready() -> void:
 	Game.world = self
 	_build_environment()
 	map_info = LaneMap.build(self)
+
+	var vision := Vision.new()
+	add_child(vision)
+	Game.vision = vision
+	add_child(FogOverlay.new())
 
 	var blue := _spawn_team(Game.TEAM_BLUE)
 	var red := _spawn_team(Game.TEAM_RED)
@@ -85,6 +90,8 @@ func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Cham
 	c.global_position = spawn
 	c._last_pos = spawn
 	c.face_point(Vector3.ZERO)
+	# Everyone starts with the free Scout Ward in the ward slot.
+	c.order_buy("scout_ward")
 	return c
 
 

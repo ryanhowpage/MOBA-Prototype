@@ -10,6 +10,7 @@ func configure(t: int) -> void:
 	team = t
 	unit_name = "Tower"
 	is_structure = true
+	sight_radius = 9.0
 	max_hp = 2500.0
 	hp = max_hp
 	armor = 40.0
@@ -70,8 +71,8 @@ func _think(_delta: float) -> void:
 	attack_target = null
 	var best = null
 	var best_score := INF
-	for e in Game.enemies_of(team):
-		if not in_attack_range(e):
+	for e in Game.visible_enemies_of(team):
+		if e.is_ward or not in_attack_range(e):
 			continue
 		var score: float = Game.flat_dist(global_position, e.global_position)
 		if e.is_champion:
@@ -83,7 +84,7 @@ func _think(_delta: float) -> void:
 
 
 func _help_target():
-	for e in Game.enemies_of(team):
+	for e in Game.visible_enemies_of(team):
 		if e.is_champion and e.call_for_help_time > 0.0 and in_attack_range(e):
 			for a in Game.units:
 				if is_instance_valid(a) and a.alive and a.is_champion and a.team == team:

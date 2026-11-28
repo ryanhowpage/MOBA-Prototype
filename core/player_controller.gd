@@ -6,6 +6,8 @@ extends Node
 ## Right-click enemy:  attack it
 ## A, then left-click: attack the enemy nearest the cursor, or move there
 ## S: stop   Q/W/E: cast at the cursor   B: recall   C: show attack range
+## 4: place a ward at the cursor (uses a charge of your ward-slot item)
+## Only enemies your team can see (fog of war) can be clicked.
 ## P (temporary, at your fountain): buy the next suggested item;
 ##   Shift+P sells your last item, Ctrl+P undoes the last buy or sell.
 
@@ -40,6 +42,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.cast("W", cam.mouse_ground_point())
 	elif event.is_action_pressed("ability_e"):
 		champ.cast("E", cam.mouse_ground_point())
+	elif event.is_action_pressed("place_ward"):
+		champ.order_place_ward(cam.mouse_ground_point())
 	elif event.is_action_pressed("attack_move"):
 		_awaiting_attack_move = true
 	elif event.is_action_pressed("stop"):
@@ -94,7 +98,9 @@ func _attack_move() -> void:
 	var p := cam.mouse_ground_point()
 	var best = null
 	var best_d := 4.0
-	for e in Game.enemies_of(champ.team):
+	for e in Game.visible_enemies_of(champ.team):
+		if e.is_ward:
+			continue
 		var d: float = Game.flat_dist(p, e.global_position)
 		if d < best_d:
 			best_d = d
@@ -109,7 +115,7 @@ func _attack_move() -> void:
 func _enemy_at(p: Vector3):
 	var best = null
 	var best_d := INF
-	for e in Game.enemies_of(champ.team):
+	for e in Game.visible_enemies_of(champ.team):
 		var d: float = Game.flat_dist(p, e.global_position)
 		if d <= e.radius + PICK_SLACK and d < best_d:
 			best_d = d
