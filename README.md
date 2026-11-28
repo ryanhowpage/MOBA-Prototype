@@ -67,7 +67,7 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 
 ## Items
 
-Six item slots plus one ward slot. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at.
+Six item slots plus one ward slot. You can carry one pair of boots (Swift Boots or any Greaves); upgrading Swift Boots into Greaves is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at.
 
 | Item | Tier | Cost | Built from | Stats | What it's for |
 | --- | --- | --- | --- | --- | --- |
@@ -82,6 +82,9 @@ Six item slots plus one ward slot. Recipes use the components you own, so you pa
 | Focus Crystal | Component | 300 | | +10 ability haste | Ability haste |
 | Cloth Vest | Component | 300 | | +15 armor | Armor |
 | Ruby Shard | Component | 400 | | +150 health | Health |
+| Swift Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
+| Sapphire Shard | Component | 350 | | +250 mana | Mana |
+| Leech Fang | Component | 400 | | +7% lifesteal | Heal from attacks |
 | Storm Bow | Completed | 1800 | Quick Gloves x2, Iron Edge | +50% attack speed, +15 AD | Attack much faster |
 | Armor Breaker | Completed | 2000 | Iron Edge x2 | +30 AD, ignore 30% armor | Pierce through enemy armor |
 | Rending Edge | Completed | 1700 | Iron Edge, Ruby Shard | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
@@ -89,6 +92,12 @@ Six item slots plus one ward slot. Recipes use the components you own, so you pa
 | Chrono Charm | Completed | 1600 | Focus Crystal, Amplifying Shard | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
 | Bulwark Plate | Completed | 1800 | Cloth Vest x2, Ruby Shard | +55 armor, +200 health | Shrug off incoming damage |
 | Last Stand Aegis | Completed | 1700 | Ruby Shard x2, Cloth Vest | +300 health, +15 armor; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
+| Fleet Greaves | Completed (boots) | 950 | Swift Boots, Quick Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
+| Plated Greaves | Completed (boots) | 900 | Swift Boots, Cloth Vest | +0.7 move speed, +20 armor | Fast feet, hard to hurt |
+| Focus Greaves | Completed (boots) | 900 | Swift Boots, Focus Crystal | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
+| Roaming Greaves | Completed (boots) | 1000 | Swift Boots, Ruby Shard | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
+| Crimson Reaver | Completed | 1700 | Leech Fang, Iron Edge | +25 AD, +16% lifesteal | Heal big from attacks |
+| Wellspring Orb | Completed | 1600 | Sapphire Shard, Amplifying Shard | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
 | Scout's Lantern | Quest reward (ward slot) | not sold | Pathfinder's Pouch | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
 
 **Pathfinder's Pouch quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Scout's Lantern in your ward slot.

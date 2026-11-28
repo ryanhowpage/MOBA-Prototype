@@ -21,6 +21,9 @@ extends Resource
 ##                  duration, sight_radius, reveal_radius (how close an enemy
 ##                  must be to see it), place_range, max_active (oldest is
 ##                  removed past this), hits_to_kill, kill_gold.
+##   roaming:       bonus move speed after a while without dealing or taking
+##                  damage, lost as soon as you fight.
+##                  Params: out_of_combat_delay, bonus_move_speed.
 ##   none:          no passive.
 
 ## Stat fields summed by Inventory.stat_totals(), in display order.
@@ -44,6 +47,9 @@ const TIERS := ["starter", "component", "completed"]
 @export_multiline var description := ""
 ## A champion can hold only one copy.
 @export var unique := false
+## A champion can hold only one item from each non-empty group (for example
+## "boots"). Upgrading an item into another of the same group is allowed.
+@export var unique_group := ""
 ## Goes in the ward slot instead of one of the six item slots.
 @export var ward_slot := false
 ## False for items you can only get another way (quest rewards).
@@ -70,7 +76,7 @@ const TIERS := ["starter", "component", "completed"]
 @export var move_speed := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "ward") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
