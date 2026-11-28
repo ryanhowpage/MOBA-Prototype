@@ -326,6 +326,18 @@ Every sound is synthesized from scratch by scripts in `tools/sfx_gen/` (numpy on
 
 To retune a sound, edit its recipe and run `python3 tools/sfx_gen/gen.py . <name>` (or `champions.py . <id>`). Test: `godot --headless --path . res://tests/audio_smoke.tscn`.
 
+## Visual effects
+
+Every champion ability (passive, Q, W, E and R), item active and utility spell has its own effect, built from Godot particles (`CPUParticles3D`) and four small shaders in `visuals/shaders/`: ground patterns, shockwave rings, fresnel shells and beams.
+
+- **Recipes** (`visuals/fx_catalog.gd`): one line per ability, item active and spell: two colors, a particle motif (Flashpoint's embers, Rime's snowflakes, Bloom's petals, Ion's arcs, Chorus's sound rings...), a ground pattern (rings, hex lattice, cracks, spokes, vortex, reticle...), a cast flash (ring, pillar, nova, spiral, sigil, implode, wings, crown, burst) and, for shots, a projectile head (orb, lance, knife, claw, swarm, disc...). A champion keeps one motif across its kit so it reads as one character; the rest tells its abilities apart. No two recipes are the same. Something without a recipe (a new champion) gets a stable made-up one until it has its own.
+- **What you see:** a flash at the caster on every cast; shots with their own head, a trail and a halo in the caster's team color (hooks and grapples draw their line back to the caster); circles that fill with their pattern before they land and burst when they do (the rim stays yellow for stuns and orange for damage, whoever cast it); lasting zones rimmed in the caster's team color; a burst on every enemy an ability hits; dash trails; blink arrivals; beams from the caster to allies it heals, shields or speeds up, and to the enemy a targeted spell marks; and a small burst when a passive fires (stat passives such as Keel's shimmer all the time).
+- **Statuses** (`visuals/status_fx.gd`): every status shows for as long as it lasts, each with its own look: stun (stars over the head), slow (teal drips and a dragging ring), silence (struck-out circle), stasis (gold hexes around the shell), shield (hex-lined shell), burn (flames and smoke), wounds (red crosses sinking), jammed, which deals less and takes more damage (magenta glitch pixels and static), haste (chevrons at the feet), revealed (an eye over the head), empowered attack (sparks circling the hands), amplified (pink rings rising), guarded (blue hexes), crowd-control immunity after System Purge (white ring and rising glints), healing over time (green crosses) and blinded wards (dark smoke).
+- **Online:** clients draw exactly what an offline game draws. The server sends each shot, circle and zone with its recipe, sends casts, hits, buffs and passives as effect events (`FxDirector.encode` / `decode`), and packs the statuses into its unit flags (`StatusFx.extra_flags`). A dedicated server builds no effects at all.
+- **Code:** `visuals/fx_director.gd` turns `Game.fx` events into effects and gives every unit its statuses; `visuals/ability_fx.gd` builds them. Skillshots, circles and zones (`abilities/`) call it to draw themselves.
+
+Tests: `godot --headless --path . res://tests/ability_fx_smoke.tscn` checks every ability, passive, item active and spell has its own recipe and draws it, every status shows and hides, and the online round trip. `godot --path . res://tests/ability_fx_capture.tscn -- out=/tmp/fx names=ember,rime` saves contact sheets of every champion's effects (leave out `names=` for all of them, plus `items.png`, `spells.png` and `statuses.png`). It needs a window.
+
 ## Feedback and bug reports
 
 The main menu's **Feedback / Report bug** button opens a form: Bug or Feedback, a message (up to 1,500 characters), an optional name, and an "Attach system info and recent log" box (on by default: game version, OS, CPU, graphics card, screen and window size, and the last 50 lines of the game's log, with the player's home folder replaced by `~`). "See what's attached" shows exactly what will be sent. Send posts it to a Discord channel through a webhook, as an embed with the log attached as `log.txt`. Mentions are switched off, so `@everyone` in a report can't ping anyone. One report every 30 seconds; a failed send keeps the text.
@@ -366,6 +378,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
 | `ui/` | Main menu, champion browser, feedback form (`feedback_form.gd`, `feedback_report.gd`), HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
+| `visuals/` | Effects: ability, item and spell effects (`ability_fx.gd`, recipes in `fx_catalog.gd`), status effects (`status_fx.gd`), the director that plays them (`fx_director.gd`), shaders, NPC models and particles |
 | `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked champion (`net_champion.gd`) |
 
