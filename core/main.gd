@@ -2,7 +2,8 @@ extends Node3D
 ## Match setup: builds the lane, spawns both teams (who plays is set in
 ## data/match_setup.tres), the camera, the HUD and the player's controls, and
 ## sends a minion wave every 30 seconds. Also sets up the fog of war. The first blue champion is the player;
-## every other champion gets a BotAI.
+## every other champion gets a BotAI. Before the first match it shows the
+## champion select screen; restarts (R) reuse that pick, F1 picks again.
 
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Hold positions (offset across the lane) for bots on the same team, so a
@@ -19,9 +20,28 @@ const SPAWN_STAGGER := 0.6
 var map_info := {}
 var _wave_timer := FIRST_WAVE_DELAY
 var _wave_count := 0
+var _started := false
 
 
 func _ready() -> void:
+	Game.reset()
+	if Game.picked_champion == null:
+		var select := ChampionSelect.new()
+		select.setup = SETUP
+		select.confirmed.connect(_on_champion_confirmed.bind(select))
+		add_child(select)
+		return
+	_start_match()
+
+
+func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) -> void:
+	Game.picked_champion = pick
+	Game.picked_team_size = team_size
+	select.queue_free()
+	_start_match()
+
+
+func _start_match() -> void:
 	Game.reset()
 	Game.world = self
 	_build_environment()
@@ -61,10 +81,18 @@ func _ready() -> void:
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
+	_started = true
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# F1 at any point in a match: back to champion select (the match restarts).
+	if _started and event.is_action_pressed("champion_select"):
+		Game.picked_champion = null
+		get_tree().reload_current_scene()
 
 
 func _physics_process(delta: float) -> void:
-	if Game.game_over:
+	if Game.game_over or not _started:
 		return
 	_wave_timer -= delta
 	if _wave_timer <= 0.0:
@@ -75,7 +103,7 @@ func _physics_process(delta: float) -> void:
 ## Spawns every champion on `team`'s roster, spread across the fountain.
 func _spawn_team(team: int) -> Array:
 	var out := []
-	var list := SETUP.roster(team)
+	var list := SETUP.roster_for(team, Game.picked_champion, Game.picked_team_size)
 	for i in list.size():
 		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
 		out.append(_spawn_champion(list[i], team, Vector3(0, 0, z)))

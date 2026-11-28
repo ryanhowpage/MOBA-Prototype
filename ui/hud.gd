@@ -80,9 +80,9 @@ func _ready() -> void:
 
 	_help = _label(Vector2.ZERO, 14)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -560, 12, -16, 120)
+	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -560, 12, -16, 140)
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E: abilities at cursor   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)   Tab (hold): scoreboard"
+	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E: abilities at cursor   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)   Tab (hold): scoreboard\nF1: champion select (restarts the match)"
 
 	# Added last so it draws over everything else.
 	_shop = ShopPanel.new()
@@ -173,5 +173,5 @@ func _on_match_ended(winner_team: int) -> void:
 	# Move the banner up so the scoreboard fits under it.
 	_anchor(_banner, 0.5, 0.5, 0.5, 0.5, -400, -340, 400, -110)
 	var won: bool = champ != null and winner_team == champ.team
-	_banner.text = ("Victory" if won else "Defeat") + "\nPress R to play again"
+	_banner.text = ("Victory" if won else "Defeat") + "\nR: play again   F1: other champion"
 	_banner.modulate = Color(0.6, 0.85, 1.0) if won else Color(1.0, 0.55, 0.5)

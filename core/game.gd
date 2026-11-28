@@ -26,6 +26,11 @@ var last_hit_helper := false
 var game_over := false
 ## Fog of war (core/vision.gd). Null means everyone sees everything.
 var vision = null
+## Chosen on the champion select screen. Kept across restarts (R) so you
+## replay as the same champion; null shows the select screen again.
+var picked_champion: ChampionData = null
+## Champions per team chosen on the select screen (0 = data/match_setup.tres).
+var picked_team_size := 0
 
 
 func _ready() -> void:
@@ -154,6 +159,7 @@ func _setup_input() -> void:
 	_add_key("toggle_shop", KEY_P)
 	_add_key("place_ward", KEY_4)
 	_add_key("scoreboard", KEY_TAB)
+	_add_key("champion_select", KEY_F1)
 
 
 func _add_key(action: String, key: Key) -> void:
