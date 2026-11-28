@@ -6,6 +6,8 @@ extends Node3D
 
 var data: CampData
 var is_major := false
+## Which model its monsters use (visuals/npc_models.gd); "" uses the data's.
+var model_id := ""
 var monsters: Array = []
 var _timer := 0.0
 

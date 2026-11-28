@@ -140,3 +140,9 @@ func _attack_damage_against(t) -> float:
 			_:
 				return t.max_hp * 0.14 * (100.0 + t.armor) / 100.0
 	return attack_damage
+
+
+## Visual only: smoke and embers as the tower falls (visuals/npc_fx.gd).
+func _on_death(killer) -> void:
+	NpcFx.death(get_parent(), global_position, "tower", team_color, 1.0)
+	super(killer)

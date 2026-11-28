@@ -177,13 +177,22 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	_pit(parent, salvage, layout.pit_radius, "SALVAGE DRONES")
 	_pit(parent, relay, layout.pit_radius, "RELAY GATE")
+	# The Relay gate portal stands in its pit (visual only for now).
+	var gate := NpcModels.relay_gate()
+	parent.add_child(gate)
+	gate.global_position = relay
+	gate.scale = Vector3.ONE * 0.8
+	gate.look_at(Vector3(0, 0, 0), Vector3.UP, true)
 	result["pits"] = {"salvage": salvage, "relay": relay, "radius": layout.pit_radius}
 
 	# Jungle camps: blue's two quadrants as laid out, red's mirrored.
 	var camps: Array = []
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		for p in layout.minor_camps:
-			camps.append(_camp(parent, layout.world(p, t), layout.minor_camp, false))
+		var variants := ["minor_a", "minor_b", "minor_c"]
+		for i in layout.minor_camps.size():
+			var c := _camp(parent, layout.world(layout.minor_camps[i], t), layout.minor_camp, false)
+			c.model_id = variants[i % variants.size()]  # each minor camp gets its own creature
+			camps.append(c)
 		for p in layout.major_camps:
 			camps.append(_camp(parent, layout.world(p, t), layout.major_camp, true))
 	result["camps"] = camps

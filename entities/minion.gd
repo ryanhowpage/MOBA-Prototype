@@ -80,40 +80,20 @@ func make_super(hp_mult: float, dmg_mult: float) -> void:
 
 
 func _build_visual() -> void:
-	var mi := MeshInstance3D.new()
-	match kind:
-		"melee":
-			var box := BoxMesh.new()
-			box.size = Vector3(radius * 1.6, radius * 2.2, radius * 1.6)
-			mi.mesh = box
-			mi.position.y = radius * 1.1
-		"caster":
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.0
-			cyl.bottom_radius = radius
-			cyl.height = radius * 2.6
-			mi.mesh = cyl
-			mi.position.y = radius * 1.3
-		_:
-			var sph := SphereMesh.new()
-			sph.radius = radius
-			sph.height = radius * 2.0
-			mi.mesh = sph
-			mi.position.y = radius
-	var body := DarkRelay.hull_mat(team_color.darkened(0.65))
-	DarkRelay.add_rim(body, team_color, 0.04, 3.0)
-	mi.material_override = body
-	add_child(mi)
+	# Model per kind (bulwark, lancet, siege crawler): see visuals/npc_models.gd.
+	var model := NpcModels.lane_creep(kind, team_color)
+	model.scale = Vector3.ONE * radius
+	add_child(model)
 
-	# A team-lit sensor eye on the front, so drones read even in a crowd.
-	var eye := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = radius * 0.38
-	sph.height = radius * 0.76
-	eye.mesh = sph
-	eye.position = Vector3(0, mi.position.y + radius * 0.25, radius * 0.55)
-	eye.material_override = DarkRelay.glow_mat(team_color, 3.0)
-	add_child(eye)
+
+# Visual only: spark on each hit, a burst on death (see visuals/npc_fx.gd).
+func _on_damaged(_amount: float, _source) -> void:
+	NpcFx.hit(get_parent(), global_position, team_color, radius)
+
+
+func _on_death(killer) -> void:
+	NpcFx.death(get_parent(), global_position, kind, team_color, radius)
+	super(killer)
 
 
 func _think(delta: float) -> void:
