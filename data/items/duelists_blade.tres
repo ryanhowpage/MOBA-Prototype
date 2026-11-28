@@ -6,12 +6,12 @@
 [resource]
 script = ExtResource("1_item")
 id = "duelists_blade"
-display_name = "Duelist's Blade"
+display_name = "Arc Cutter"
 icon = ExtResource("2_icon")
 tier = "starter"
 cost = 450
 identity = "Win early auto-attack trades"
-description = "Starter for champions who trade with auto-attacks."
+description = "A courier's sidearm that crackles on every swing.\n\nStarter for champions who trade with auto-attacks."
 unique = true
 attack_damage = 8.0
 max_hp = 60.0

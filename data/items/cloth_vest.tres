@@ -6,9 +6,10 @@
 [resource]
 script = ExtResource("1_item")
 id = "cloth_vest"
-display_name = "Cloth Vest"
+display_name = "Flak Vest"
 icon = ExtResource("2_icon")
 tier = "component"
 cost = 300
 identity = "Armor"
+description = "Layered weave that turns shrapnel."
 armor = 15.0

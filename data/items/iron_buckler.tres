@@ -6,12 +6,12 @@
 [resource]
 script = ExtResource("1_item")
 id = "iron_buckler"
-display_name = "Iron Buckler"
+display_name = "Deflector Disc"
 icon = ExtResource("2_icon")
 tier = "starter"
 cost = 450
 identity = "Survive the early lane"
-description = "Starter for champions who want to soak pressure."
+description = "A wrist-mounted shield emitter that soaks the first hits of a fight.\n\nStarter for champions who want to soak pressure."
 unique = true
 max_hp = 100.0
 armor = 6.0

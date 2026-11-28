@@ -6,13 +6,13 @@
 [resource]
 script = ExtResource("1_item")
 id = "roaming_greaves"
-display_name = "Roaming Greaves"
+display_name = "Drift Thrusters"
 icon = ExtResource("2_icon")
 tier = "completed"
 cost = 1000
 recipe = ["swift_boots", "ruby_shard"]
 identity = "Roam fast out of combat"
-description = "Boots. After 5 s without dealing or taking damage, gain +0.8 more move speed until you fight again. You can carry one pair."
+description = "Long-range thrusters that open up once the shooting stops.\n\nBoots. After 5 s without dealing or taking damage, gain +0.8 more move speed until you fight again. You can carry one pair."
 unique = true
 unique_group = "boots"
 move_speed = 0.6

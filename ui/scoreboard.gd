@@ -115,8 +115,8 @@ func _draw_items(font: Font, c, at: Vector2) -> void:
 		x += w + 4
 
 
-## "Last Stand Aegis" -> "Last Stand", "Duelist's Blade" -> "Duelist's": short
-## enough for a 56 px box, still recognisable.
+## Fallback for items without an icon: "Failsafe Barrier" -> "Failsafe",
+## "Strafe Thrusters" -> "Strafe": short enough for a 56 px box.
 func _short(n: String) -> String:
 	if n.length() <= 9:
 		return n

@@ -6,12 +6,12 @@
 [resource]
 script = ExtResource("1_item")
 id = "scout_ward"
-display_name = "Scout Ward"
+display_name = "Sensor Buoy"
 icon = ExtResource("2_icon")
 tier = "starter"
 cost = 0
 identity = "Place wards for vision"
-description = "Press 4 to place a ward at the cursor. It reveals the fog around it for 75 s and stays hidden from enemies unless they come close. Holds 2 charges; one returns every 90 s. Up to 2 of your wards stand at once."
+description = "A small buoy that cuts through nebula static wherever you drop it.\n\nPress 4 to place a ward at the cursor. It reveals the fog around it for 75 s and stays hidden from enemies unless they come close. Holds 2 charges; one returns every 90 s. Up to 2 of your wards stand at once."
 unique = true
 ward_slot = true
 effect = "ward"

@@ -6,9 +6,10 @@
 [resource]
 script = ExtResource("1_item")
 id = "iron_edge"
-display_name = "Iron Edge"
+display_name = "Vibro Knife"
 icon = ExtResource("2_icon")
 tier = "component"
 cost = 350
 identity = "Attack damage"
+description = "A blade that hums fast enough to cut hull plate."
 attack_damage = 10.0

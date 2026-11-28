@@ -43,7 +43,7 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. "Suggested next" points at the next item on your class's suggested build; it's only a suggestion.
 
-**Item bar** (bottom centre): your six item slots plus the ward slot. Hover a slot for its stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Pathfinder's Pouch shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
+**Item bar** (bottom centre): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
 
 **HUD:** the bottom panel shows your level (the purple ring is XP), Q/W/E with cooldowns (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
 
@@ -84,11 +84,11 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 
 **Setting: Dark Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
 
-**Bots** play on both teams. They focus the closest, most hurt enemy champion they can see, trade harder when their side outnumbers yours, heal and shield hurt allies, and only engage when healthy and not outnumbered. A bot holding Pathfinder's Pouch leaves last hits to a nearby ally (the pouch pays it for those).
+**Bots** play on both teams. They focus the closest, most hurt enemy champion they can see, trade harder when their side outnumbers yours, heal and shield hurt allies, and only engage when healthy and not outnumbered. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those).
 
 **Fog of war:** your team sees what its champions, minions, towers and wards see. Everything else is darkened, and enemies in it disappear and can't be clicked. Skillshots and circles still hit what you can't see. Towers and cores are always visible.
 
-**Wards:** everyone starts with a free Scout Ward in the ward slot. Press 4 to place a ward at the cursor (up to 6 m away). It reveals the fog around it, and enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it); minions, towers and abilities ignore wards. Bots ward the sides of the lane ahead of them.
+**Wards:** everyone starts with a free Sensor Buoy in the ward slot. Press 4 to place a ward at the cursor (up to 6 m away). It reveals the fog around it, and enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it); minions, towers and abilities ignore wards. Bots ward the sides of the lane ahead of them.
 - Waves every 30 s (first at 0:05): 3 melee, 3 casters, plus a cannon every third wave.
 - Two towers and a core per side. Inner tower and core can't be hit until the structure in front falls.
 - Towers and minions switch to you if you hit the enemy champion near them.
@@ -97,42 +97,44 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 
 ## Items
 
-Six item slots plus one ward slot. You can carry one pair of boots (Swift Boots or any Greaves); upgrading Swift Boots into Greaves is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at.
+Items use the Dark Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, coloured by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
+
+Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at.
 
 | Item | Tier | Cost | Built from | Stats | What it's for |
 | --- | --- | --- | --- | --- | --- |
-| Duelist's Blade | Starter | 450 | | +8 AD, +60 health, +3% lifesteal | Win early auto-attack trades |
-| Apprentice Tome | Starter | 450 | | +15 AP, +60 health, +0.8 mana/s | Early spell poke and mana |
-| Iron Buckler | Starter | 450 | | +100 health, +6 armor, +1.2 health/s | Survive the early lane |
-| Pathfinder's Pouch | Starter (quest) | 400 | | +50 health, +0.5 health/s | Share a lane, still earn |
-| Scout Ward | Starter (ward slot) | 0 | | 2 charges (start with 1, one back every 90 s), 75 s wards, 2 standing at once | Place wards for vision |
-| Iron Edge | Component | 350 | | +10 AD | Attack damage |
-| Quick Gloves | Component | 300 | | +12% attack speed | Attack speed |
-| Amplifying Shard | Component | 400 | | +20 AP | Ability power |
-| Focus Crystal | Component | 300 | | +10 ability haste | Ability haste |
-| Cloth Vest | Component | 300 | | +15 armor | Armor |
-| Ruby Shard | Component | 400 | | +150 health | Health |
-| Swift Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
-| Sapphire Shard | Component | 350 | | +250 mana | Mana |
-| Leech Fang | Component | 400 | | +7% lifesteal | Heal from attacks |
-| Storm Bow | Completed | 1800 | Quick Gloves x2, Iron Edge | +50% attack speed, +15 AD | Attack much faster |
-| Armor Breaker | Completed | 2000 | Iron Edge x2 | +30 AD, ignore 30% armor | Pierce through enemy armor |
-| Rending Edge | Completed | 1700 | Iron Edge, Ruby Shard | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
-| Blazing Codex | Completed | 1800 | Amplifying Shard x2 | +75 AP | Make spells hit harder |
-| Chrono Charm | Completed | 1600 | Focus Crystal, Amplifying Shard | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
-| Bulwark Plate | Completed | 1800 | Cloth Vest x2, Ruby Shard | +55 armor, +200 health | Shrug off incoming damage |
-| Last Stand Aegis | Completed | 1700 | Ruby Shard x2, Cloth Vest | +300 health, +15 armor; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
-| Fleet Greaves | Completed (boots) | 950 | Swift Boots, Quick Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
-| Plated Greaves | Completed (boots) | 900 | Swift Boots, Cloth Vest | +0.7 move speed, +20 armor | Fast feet, hard to hurt |
-| Focus Greaves | Completed (boots) | 900 | Swift Boots, Focus Crystal | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
-| Roaming Greaves | Completed (boots) | 1000 | Swift Boots, Ruby Shard | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
-| Crimson Reaver | Completed | 1700 | Leech Fang, Iron Edge | +25 AD, +16% lifesteal | Heal big from attacks |
-| Wellspring Orb | Completed | 1600 | Sapphire Shard, Amplifying Shard | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
-| Scout's Lantern | Quest reward (ward slot) | not sold | Pathfinder's Pouch | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
+| Arc Cutter | Starter | 450 | | +8 AD, +60 health, +3% lifesteal | Win early auto-attack trades |
+| Cadet Datapad | Starter | 450 | | +15 AP, +60 health, +0.8 mana/s | Early spell poke and mana |
+| Deflector Disc | Starter | 450 | | +100 health, +6 armor, +1.2 health/s | Survive the early lane |
+| Salvager's Kit | Starter (quest) | 400 | | +50 health, +0.5 health/s | Share a lane, still earn |
+| Sensor Buoy | Starter (ward slot) | 0 | | 2 charges (start with 1, one back every 90 s), 75 s wards, 2 standing at once | Place wards for vision |
+| Vibro Knife | Component | 350 | | +10 AD | Attack damage |
+| Servo Gloves | Component | 300 | | +12% attack speed | Attack speed |
+| Flux Cell | Component | 400 | | +20 AP | Ability power |
+| Tempo Chip | Component | 300 | | +10 ability haste | Ability haste |
+| Flak Vest | Component | 300 | | +15 armor | Armor |
+| Vital Cell | Component | 400 | | +150 health | Health |
+| Mag Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
+| Charge Cell | Component | 350 | | +250 mana | Mana |
+| Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
+| Pulse Repeater | Completed | 1800 | Servo Gloves x2, Vibro Knife | +50% attack speed, +15 AD | Attack much faster |
+| Hull Piercer | Completed | 2000 | Vibro Knife x2 | +30 AD, ignore 30% armor | Pierce through enemy armor |
+| Scrambler Blade | Completed | 1700 | Vibro Knife, Vital Cell | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
+| Singularity Core | Completed | 1800 | Flux Cell x2 | +75 AP | Make spells hit harder |
+| Chrono Spindle | Completed | 1600 | Tempo Chip, Flux Cell | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
+| Hullplate Armor | Completed | 1800 | Flak Vest x2, Vital Cell | +55 armor, +200 health | Shrug off incoming damage |
+| Failsafe Barrier | Completed | 1700 | Vital Cell x2, Flak Vest | +300 health, +15 armor; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
+| Strafe Thrusters | Completed (boots) | 950 | Mag Boots, Servo Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
+| Armored Thrusters | Completed (boots) | 900 | Mag Boots, Flak Vest | +0.7 move speed, +20 armor | Fast feet, hard to hurt |
+| Vector Thrusters | Completed (boots) | 900 | Mag Boots, Tempo Chip | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
+| Drift Thrusters | Completed (boots) | 1000 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
+| Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 AD, +16% lifesteal | Heal big from attacks |
+| Fusion Lattice | Completed | 1600 | Charge Cell, Flux Cell | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
+| Relay Beacon | Quest reward (ward slot) | not sold | Salvager's Kit | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once | More wards, longer vision |
 
-**Pathfinder's Pouch quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Scout's Lantern in your ward slot.
+**Salvager's Kit quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch leaves its slot and becomes Relay Beacon in your ward slot.
 
-Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Dart's abilities don't use it). Healing reduction from Rending Edge also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor still reduces all damage, abilities included: there is no magic resist yet.
+Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Dart's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor still reduces all damage, abilities included: there is no magic resist yet.
 
 ## Tuning
 

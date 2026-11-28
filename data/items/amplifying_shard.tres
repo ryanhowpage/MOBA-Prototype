@@ -6,9 +6,10 @@
 [resource]
 script = ExtResource("1_item")
 id = "amplifying_shard"
-display_name = "Amplifying Shard"
+display_name = "Flux Cell"
 icon = ExtResource("2_icon")
 tier = "component"
 cost = 400
 identity = "Ability power"
+description = "A charged cell that feeds raw power into your abilities."
 ability_power = 20.0

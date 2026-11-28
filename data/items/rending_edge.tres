@@ -6,13 +6,13 @@
 [resource]
 script = ExtResource("1_item")
 id = "rending_edge"
-display_name = "Rending Edge"
+display_name = "Scrambler Blade"
 icon = ExtResource("2_icon")
 tier = "completed"
 cost = 1700
 recipe = ["iron_edge", "ruby_shard"]
 identity = "Cut enemy healing"
-description = "Any damage you deal to an enemy champion (attacks or abilities) wounds them: 40% less healing for 3 s."
+description = "Each cut jams the enemy's repair nanites.\n\nAny damage you deal to an enemy champion (attacks or abilities) wounds them: 40% less healing for 3 s."
 unique = true
 attack_damage = 25.0
 max_hp = 150.0

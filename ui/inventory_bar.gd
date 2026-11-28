@@ -148,7 +148,7 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	b.tooltip_text = tip
 
 
-## Ward slot: "Scout Ward  2/2" and a strip that fills as the next charge
+## Ward slot: "Sensor Buoy  2/2" and a strip that fills as the next charge
 ## comes back (hidden when full). Reuses the quest strip.
 func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
 	var max_charges := int(it.param("charges", 2.0))

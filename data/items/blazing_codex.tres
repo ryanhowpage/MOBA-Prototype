@@ -6,11 +6,12 @@
 [resource]
 script = ExtResource("1_item")
 id = "blazing_codex"
-display_name = "Blazing Codex"
+display_name = "Singularity Core"
 icon = ExtResource("2_icon")
 tier = "completed"
 cost = 1800
 recipe = ["amplifying_shard", "amplifying_shard"]
 identity = "Make spells hit harder"
+description = "A sealed core of collapsed plasma. Spells hit far harder."
 unique = true
 ability_power = 75.0

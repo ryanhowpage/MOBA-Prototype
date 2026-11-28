@@ -6,12 +6,12 @@
 [resource]
 script = ExtResource("1_item")
 id = "scouts_lantern"
-display_name = "Scout's Lantern"
+display_name = "Relay Beacon"
 icon = ExtResource("2_icon")
 tier = "completed"
 cost = 0
 identity = "More wards, longer vision"
-description = "Reward from Pathfinder's Pouch. Press 4 to place a ward: 3 charges, one back every 60 s, each ward lasts 90 s and sees a little farther. Up to 3 of your wards stand at once."
+description = "A rebuilt relay node: more buoys, longer signal.\n\nReward from Salvager's Kit. Press 4 to place a ward: 3 charges, one back every 60 s, each ward lasts 90 s and sees a little farther. Up to 3 of your wards stand at once."
 unique = true
 ward_slot = true
 purchasable = false

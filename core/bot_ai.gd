@@ -107,7 +107,7 @@ func _think() -> void:
 
 
 ## Buys along the suggested build until nothing more is affordable, and
-## picks up the free Scout Ward if its ward slot is empty.
+## picks up the free Sensor Buoy if its ward slot is empty.
 func _shop() -> void:
 	if champ.inventory.ward == null:
 		champ.order_buy("scout_ward")
