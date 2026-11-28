@@ -69,7 +69,7 @@ func _label(pos: Vector2, font_size: int) -> Label:
 
 func _process(_delta: float) -> void:
 	var t := int(Game.match_time)
-	_clock.text = "%02d:%02d" % [t / 60, t % 60]
+	_clock.text = "%02d:%02d" % [floori(t / 60.0), t % 60]
 	if champ == null or not is_instance_valid(champ):
 		return
 

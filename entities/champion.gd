@@ -7,6 +7,8 @@ extends Unit
 
 ## Emitted whenever this champion's items change (buy, sell, undo, quest upgrade
 ## or quest gold earned). The shop panel and inventory display listen to this.
+## Emitted by Inventory (items/inventory.gd) on buy, sell, undo and quest changes.
+@warning_ignore("unused_signal")
 signal inventory_changed(champ)
 
 const RECALL_TIME := 8.0
