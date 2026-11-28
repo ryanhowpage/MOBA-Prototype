@@ -22,6 +22,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
 
+**Model showcase (optional):** `godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=dart,gravel,lumen` renders champion models (leave out `names=` for all of them) on both teams and in every animation state, writes `lineup.png` and `poses.png` to `out`, and quits. It needs a window, so it doesn't run with `--headless`.
+
 ## Online play
 
 Matches can also run on a dedicated server that friends join. The server runs
@@ -173,6 +175,8 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
 
 Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
+
+**Champion models.** Every champion has its own low-poly body in the Dark Relay style, built in code in `entities/models/<name>.gd` from the champion dossier: a dark hull with a glowing team-coloured edge and the champion's signature colour on its key features. They animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A champion without a model file falls back to the plain capsule.
 
 **Setting: Dark Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
 
