@@ -98,6 +98,10 @@ var channel_time := 0.0
 var channel_label := ""
 var _channel_done := Callable()
 var empower_time := 0.0
+## Amplifier Array and similar: bonus damage on each attack and ability hit
+## while amplify_time lasts (see AbilityRunner "ally_amplify").
+var amplify_damage := 0.0
+var amplify_time := 0.0
 
 ## Passive state: internal cooldown left and auto-attacks counted.
 var passive_cooldown_left := 0.0
@@ -340,6 +344,9 @@ func _simulate(delta: float) -> void:
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
 
+	if amplify_time > 0.0:
+		amplify_time = maxf(0.0, amplify_time - delta)
+
 	if empower_time > 0.0:
 		empower_time -= delta
 		if empower_time <= 0.0:
@@ -527,6 +534,57 @@ func cast(key: String, target_point: Vector3) -> bool:
 	AbilityRunner.execute(self, a, target_point)
 	_passive_event("ability_cast", null)
 	return true
+
+
+# ------------------------------------------------------------ item actives
+
+## The item whose active fires with button `index` (0 = Z, 1 = X), or null.
+func active_item(index: int) -> ItemData:
+	return inventory.active_item(index) if inventory != null else null
+
+
+## Item actives work while silenced (they are not abilities), but not while
+## dead, stunned, knocked or dashing.
+func can_use_active(index: int) -> bool:
+	var it := active_item(index)
+	if it == null or not alive or dashing or knocked or is_stunned():
+		return false
+	return inventory.active_cooldown(it) <= 0.0
+
+
+## Fires the active of the item on button `index` at `target_point`. It does
+## not interrupt an auto-attack, but it does cancel recall and channels.
+func use_active(index: int, target_point: Vector3) -> bool:
+	if not can_use_active(index):
+		return false
+	var it := active_item(index)
+	var a: AbilityData = it.active
+	cancel_recall()
+	inventory.start_active_cooldown(it)
+	Game.emit_fx("cast", self, null, {"ability": a, "key": "item", "item": it})
+	if model != null:
+		model.on_cast(a.kind)
+	AbilityRunner.execute(self, a, target_point)
+	inventory_changed.emit(self)
+	return true
+
+
+## Gives this champion `amount` bonus damage on each attack and ability hit
+## for `duration` seconds. The stronger bonus wins while both last.
+func apply_amplify(amount: float, duration: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	amplify_damage = maxf(amount, amplify_damage if amplify_time > 0.0 else 0.0)
+	amplify_time = maxf(amplify_time, duration)
+
+
+## The bonus added to each hit right now (0 when not amplified).
+func amplify_bonus() -> float:
+	return amplify_damage if amplify_time > 0.0 else 0.0
+
+
+func _attack_damage_against(t) -> float:
+	return super._attack_damage_against(t) + amplify_bonus()
 
 
 # ---------------------------------------------------- skill points, talents
@@ -943,6 +1001,7 @@ func _on_death(killer) -> void:
 	bonus_missing_hp_ratio = 0.0
 	knocked = false
 	haste_time = 0.0
+	amplify_time = 0.0
 	wounded_time = 0.0
 	silence_time = 0.0
 	hot_time = 0.0

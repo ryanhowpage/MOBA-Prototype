@@ -137,6 +137,8 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 				return "You already have %s" % held.display_name
 		if inv.ward != null and inv.ward.unique_group == item.unique_group:
 			return "You already have %s" % inv.ward.display_name
+	if active_limit_reached(inv, item, used):
+		return "You can carry only %d items with an active" % rules().max_active_items
 	if item.ward_slot:
 		if inv.ward != null:
 			return "Ward slot is full"
@@ -145,6 +147,20 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 	if spendable_gold(champ) < price:
 		return "Not enough gold"
 	return ""
+
+
+## True if `item` has an active and the inventory already holds the most
+## active items allowed (ShopRules.max_active_items), not counting the
+## slots in `used` (components the purchase would consume).
+static func active_limit_reached(inv: Inventory, item: ItemData, used: Array = []) -> bool:
+	if item == null or item.active == null:
+		return false
+	var held := 0
+	for i in Inventory.ITEM_SLOTS:
+		var it: ItemData = inv.slots[i]
+		if it != null and it.active != null and not used.has(i):
+			held += 1
+	return held >= rules().max_active_items
 
 
 ## Gold `champ` can spend on items: their own, plus their team's pool once
@@ -277,6 +293,8 @@ static func next_in_build(champ, ids: Array) -> ItemData:
 		if item == null or inv.has_item(item.id):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
+			continue
+		if active_limit_reached(inv, item):
 			continue
 		return item
 	return null

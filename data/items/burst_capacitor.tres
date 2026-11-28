@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/burst_capacitor.png" id="2_icon"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="3_abil"]
+
+[sub_resource type="Resource" id="Resource_active"]
+script = ExtResource("3_abil")
+key = "item"
+display_name = "Burst Capacitor"
+kind = "haste"
+cooldown = 75.0
+mana_cost = 0.0
+damage = 0.0
+cast_range = 0.0
+duration = 4.0
+move_speed_pct = 0.1
+attack_speed_pct = 0.4
+
+[resource]
+script = ExtResource("1_item")
+id = "burst_capacitor"
+display_name = "Burst Capacitor"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1900
+recipe = ["quick_gloves", "iron_edge", "leech_fang"]
+identity = "Attack speed on demand"
+description = "Overclocks your servos until the housing glows.\n\nActive (Z or X): +40% attack speed and +10% move speed for 4 s. Doesn't interrupt an attack. 75 s cooldown."
+unique = true
+attack_damage = 20.0
+attack_speed_pct = 0.25
+lifesteal = 0.05
+active = SubResource("Resource_active")

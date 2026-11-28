@@ -103,6 +103,9 @@ func _think_common() -> bool:
 	if champ.at_fountain() and _try_base_teleport():
 		return true
 
+	# Item actives never interrupt an attack, so using one doesn't end the think.
+	_try_item_actives()
+
 	if _ability_delay <= 0.0 and _try_support():
 		_ability_delay = _rng.randf_range(0.6, 1.4)
 		return true
@@ -513,6 +516,54 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"dash", "blink":
 				pass
 	return false
+
+
+## Uses item actives (Z / X) when their simple trigger is met. Returns true
+## if it used one.
+func _try_item_actives() -> bool:
+	for i in champ.inventory.active_items().size():
+		if not champ.can_use_active(i):
+			continue
+		var a: AbilityData = champ.active_item(i).active
+		match a.kind:
+			"skillshot":
+				# A poke at an enemy champion that isn't nearly dead already.
+				if not _enemy_valid() or not enemy.is_champion or _in_enemy_tower_range(enemy.global_position, 1.0):
+					continue
+				var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+				if dist <= a.cast_range and enemy.hp > enemy.max_hp * 0.3:
+					return champ.use_active(i, _predict(dist / maxf(a.speed, 0.1)))
+			"haste":
+				# Burst of attack speed on a champion or a tower it is already hitting.
+				var t = champ.attack_target
+				if t != null and is_instance_valid(t) and t.alive and (t.is_champion or t.is_structure) \
+						and t.team != champ.team and champ.in_attack_range(t):
+					return champ.use_active(i, champ.global_position)
+			"ally_amplify":
+				var ally = _ally_fighting_champion(a.cast_range)
+				if ally != null:
+					return champ.use_active(i, ally.global_position)
+	return false
+
+
+## An allied champion within `max_range` (others before itself) that is
+## attacking an enemy champion in its attack range, or null.
+func _ally_fighting_champion(max_range: float):
+	var self_ok = null
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > max_range + u.radius:
+			continue
+		var t = u.attack_target
+		if t == null or not is_instance_valid(t) or not t.alive or not t.is_champion or t.team == champ.team:
+			continue
+		if not u.in_attack_range(t):
+			continue
+		if u != champ:
+			return u
+		self_ok = u
+	return self_ok
 
 
 ## Drops a ward off to the side of the lane ahead of it, where enemies

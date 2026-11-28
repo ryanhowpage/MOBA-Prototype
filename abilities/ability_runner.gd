@@ -21,6 +21,9 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if Game.synergies != null:
 		Game.synergies.on_ability_hit(src, target)
+	# An amplified caster (Amplifier Array) adds its bonus to every ability hit.
+	if src != null and src.has_method("amplify_bonus"):
+		base += src.amplify_bonus()
 	target.take_damage(damage_against(base, target, a), src)
 	apply_on_hit(target, a)
 	Relics.on_ability_hit(src, target, a)
@@ -220,6 +223,16 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
 		"repulse":
 			_repulse(caster, a)
+		"ally_amplify":
+			var t = caster
+			if a.cast_range > 0.0:
+				t = ally_target(caster, point, a.cast_range)
+			var bonus := scaled_damage(caster, a)
+			for u in ally_recipients(caster, t, a):
+				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
+				if u.has_method("apply_amplify"):
+					u.apply_amplify(bonus, a.duration)
+				Game.emit_fx("amplified", u, null, {"ability": a})
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			var dest := Game.clamp_near(origin, origin + dir * dist)
