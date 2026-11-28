@@ -14,11 +14,10 @@ extends Resource
 ## shop window's "Suggested next" button. A suggestion only: anyone can buy any item.
 ## "default" covers classes without their own list.
 @export var recommended_builds: Dictionary = {}
-## Consumables suggested with the starter item, per champion class: item
-## ids in buy order, repeated for more than one. Bots buy them at the start
-## and restock them; recommended paths that list no consumables of their own
-## show them too. Only what the starting gold covers after the starter is
-## suggested. "default" covers classes without their own list.
+## Consumables bots buy with their starter, per champion class: item ids in
+## buy order, repeated for more than one. Bots buy what their gold covers
+## after the starter and restock later. Not shown in builds: consumables
+## never affect item builds. "default" covers classes without their own list.
 @export var starting_consumables: Dictionary = {}
 ## Bots keep buying consumables back up to their starting list on each
 ## fountain visit until they own this many completed items.

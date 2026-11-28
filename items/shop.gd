@@ -13,8 +13,11 @@ extends RefCounted
 ## the query functions here (can_buy, why_cannot_buy, buy_price, sell_price,
 ## items_by_tier, builds_into, ...) are safe to call from anywhere.
 ##
-## Consumables (tier "consumable") go on a stack instead of a slot, up to the
-## item's max_stack, and are used up rather than sold.
+## Consumables (tier "consumable") take an item slot as one stack per item,
+## up to the item's max_stack; buying more adds to the stack. Selling a stack
+## sells one at a time. They are not part of builds: recommended paths, saved
+## builds and Suggested next ignore them (bots buy them from
+## ShopRules.starting_consumables).
 ##
 ## Items are every ItemData .tres in data/items/; adding an item needs no code.
 
@@ -130,8 +133,11 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 		return "Only at your fountain"
 	var inv: Inventory = champ.inventory
 	if item.is_consumable():
-		if inv.consumable_count(item.id) >= item.max_stack:
+		var held := inv.consumable_count(item.id)
+		if held >= item.max_stack:
 			return "You can carry only %d" % item.max_stack
+		if held == 0 and inv.free_slot_count() < 1:
+			return "Inventory is full"
 		if spendable_gold(champ) < item.cost:
 			return "Not enough gold"
 		return ""
@@ -228,6 +234,7 @@ static func _plan(inv: Inventory, item: ItemData, used: Array) -> int:
 
 # ------------------------------------------------------- selling and undo
 
+## For a consumable, the price of one from the stack.
 static func sell_price(item: ItemData) -> int:
 	if item == null:
 		return 0
@@ -247,7 +254,7 @@ static func sell(champ, slot: int) -> bool:
 	var inv: Inventory = champ.inventory
 	var value := sell_price(inv.get_slot(slot))
 	inv.record_undo(value)
-	inv.clear_slot(slot)
+	inv.take_one(slot)
 	champ.gold += value
 	inv.notify_changed()
 	return true
@@ -293,16 +300,13 @@ static func recommended_paths(data: Resource) -> Array:
 			_champion_builds = load(CHAMPION_BUILDS_PATH) as ChampionBuilds
 		if _champion_builds == null:
 			_champion_builds = ChampionBuilds.new()
-	var out := []
-	for path in _champion_builds.paths_for(data):
-		out.append(with_starting_consumables(path, data))
-	return out
+	return _champion_builds.paths_for(data)
 
 
-## The consumables to buy alongside a starter, as item ids in buy order
+## The consumables bots buy alongside their starter, as item ids in buy order
 ## (repeated for more than one): the class's list in
 ## ShopRules.starting_consumables, cut to what the starting gold covers after
-## `starter` (an ItemData, or null).
+## `starter` (an ItemData, or null for the whole list).
 static func starting_consumables(data: Resource, starter: ItemData) -> Array:
 	var lists: Dictionary = rules().starting_consumables
 	var cls: String = data.champion_class if data != null and "champion_class" in data else ""
@@ -318,21 +322,6 @@ static func starting_consumables(data: Resource, starter: ItemData) -> Array:
 	return out
 
 
-## A copy of a build path with `consumables` filled in from
-## starting_consumables() if the path doesn't list its own.
-static func with_starting_consumables(path: Dictionary, data: Resource) -> Dictionary:
-	if path.has("consumables"):
-		return path
-	var p := path.duplicate(true)
-	var starter: ItemData = get_item(path["start"][0]) if path.has("start") else null
-	var picks := []
-	for id in starting_consumables(data, starter):
-		picks.append([id, "Leftover starting gold"])
-	if not picks.is_empty():
-		p["consumables"] = picks
-	return p
-
-
 ## The next item on the suggested build that the champion does not own yet.
 ## Starters are skipped once a component or completed item is owned.
 static func next_build_target(champ) -> ItemData:
@@ -341,22 +330,12 @@ static func next_build_target(champ) -> ItemData:
 
 ## The next item in `ids` (a build in buy order) that the champion does not
 ## own yet. Starters are skipped once a component or completed item is owned.
-##
-## Consumables in `ids` count by copies: listing one twice wants two. Like
-## starters, they are only suggested before the first component.
+## Consumables are never part of a build and are skipped.
 static func next_in_build(champ, ids: Array) -> ItemData:
 	var inv: Inventory = champ.inventory
-	var wanted := {}
 	for id in ids:
 		var item := get_item(id)
-		if item == null:
-			continue
-		if item.is_consumable():
-			wanted[item.id] = int(wanted.get(item.id, 0)) + 1
-			if inv.has_non_starter() or inv.consumable_count(item.id) >= wanted[item.id]:
-				continue
-			return item
-		if inv.has_item(item.id):
+		if item == null or item.is_consumable() or inv.has_item(item.id):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
 			continue

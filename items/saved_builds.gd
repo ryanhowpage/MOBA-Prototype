@@ -14,8 +14,7 @@ extends RefCounted
 
 const DEFAULT_FILE := "user://item_builds.cfg"
 const SECTION := "builds"
-## Most items a build can list: a starter plus six slot items. Consumables
-## don't count; each can be listed up to its max_stack times.
+## Most items a build can list: a starter plus six slot items.
 const MAX_ITEMS := 7
 
 ## Where builds are saved. Tests point this somewhere else.
@@ -98,21 +97,10 @@ static func delete_build(id: String, index: int) -> void:
 	_write()
 
 
-## How many ids in the list are not consumables (what MAX_ITEMS counts).
-static func item_count(ids: Array) -> int:
-	var n := 0
-	for id in ids:
-		var it := Shop.get_item(str(id))
-		if it != null and not it.is_consumable():
-			n += 1
-	return n
-
-
 ## Puts item ids in the order the shop buys them: the starter first, then
-## consumables, then boots, then everything else in the order given.
+## boots, then everything else in the order given.
 static func normalize(ids: Array) -> Array:
 	var start := []
-	var potions := []
 	var boots := []
 	var rest := []
 	for id in ids:
@@ -121,17 +109,15 @@ static func normalize(ids: Array) -> Array:
 			continue
 		if it.tier == "starter":
 			start.append(it.id)
-		elif it.is_consumable():
-			potions.append(it.id)
 		elif it.unique_group == "boots":
 			boots.append(it.id)
 		else:
 			rest.append(it.id)
-	return start + potions + boots + rest
+	return start + boots + rest
 
 
 ## A build as a path Dictionary (the ChampionBuilds shape). The starter goes
-## to `start`, consumables to `consumables`, boots to `boots`, the first three other items to `core` and the
+## to `start`, boots to `boots`, the first three other items to `core` and the
 ## rest to `flex`. `relic` is a relic id from data/relics/, or "" for none.
 static func make_path(build_name: String, ids: Array, relic := "") -> Dictionary:
 	var path := {"name": build_name, "tag": "Your build", "core": [], "flex": []}
@@ -139,10 +125,6 @@ static func make_path(build_name: String, ids: Array, relic := "") -> Dictionary
 		var it := Shop.get_item(id)
 		if it.tier == "starter" and not path.has("start"):
 			path["start"] = [id, ""]
-		elif it.is_consumable():
-			if not path.has("consumables"):
-				path["consumables"] = []
-			(path["consumables"] as Array).append([id, ""])
 		elif it.unique_group == "boots" and not path.has("boots"):
 			path["boots"] = [id, ""]
 		elif (path["core"] as Array).size() < 3:
@@ -175,11 +157,6 @@ static func problems(ids: Array) -> PackedStringArray:
 			continue
 		if not it.purchasable:
 			out.append("%s can't be bought." % it.display_name)
-		if it.is_consumable():
-			seen[it.id] = int(seen.get(it.id, 0)) + 1
-			if seen[it.id] == it.max_stack + 1:
-				out.append("You can carry only %d %s." % [it.max_stack, it.display_name])
-			continue
 		if seen.has(it.id):
 			out.append("%s is listed twice." % it.display_name)
 		seen[it.id] = true

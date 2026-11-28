@@ -6,16 +6,9 @@ extends HBoxContainer
 ## they do (open the item in the shop, or sell it while the shop is open).
 ## Items with an active show their key (Z or X) in the top-left corner and
 ## darken with a countdown while the active recharges.
-##
-## Right of the ward slot sits the consumable bar: one smaller slot per
-## consumable on sale (Inventory.consumable_bar()), with its key (1, 2), how
-## many you hold, its cooldown, and a strip that drains while it restores.
-## Clicking one reports consumable_clicked; the HUD passes it on.
 
 signal slot_left_clicked(slot: int)
 signal slot_right_clicked(slot: int)
-## A consumable slot was left-clicked: index into Inventory.consumable_bar().
-signal consumable_clicked(index: int)
 
 const SLOT_SIZE := Vector2(96, 60)
 const WARD_GAP := 14
@@ -23,16 +16,12 @@ const COL_EMPTY := Color(1, 1, 1, 0.35)
 const COL_QUEST := Color(1.0, 0.85, 0.35)
 const COL_WARD := Color(0.55, 1.0, 0.6)
 const ACTIVE_KEYS := ["Z", "X"]
-const CONSUMABLE_SIZE := Vector2(60, 60)
-const COL_RESTORE := Color(0.55, 1.0, 0.75)
 
 var champ = null
 
 ## One entry per slot (0-5, then the ward slot): {button, label, icon,
 ## quest_bg, quest_fill, key, cd_shade, cd_label}.
 var _slots: Array = []
-## One entry per consumable on the bar, same shape as _slots, plus "item".
-var _consumables: Array = []
 
 
 func _ready() -> void:
@@ -45,17 +34,6 @@ func _ready() -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(gap)
 	_slots.append(_make_slot(Inventory.WARD_SLOT))
-	var bar := Inventory.consumable_bar()
-	if not bar.is_empty():
-		var gap2 := Control.new()
-		gap2.custom_minimum_size = Vector2(WARD_GAP, 0)
-		gap2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(gap2)
-	for i in bar.size():
-		var s := _make_slot(-1 - i)
-		(s["button"] as Button).custom_minimum_size = CONSUMABLE_SIZE
-		s["item"] = bar[i]
-		_consumables.append(s)
 
 
 func _make_slot(slot: int) -> Dictionary:
@@ -69,10 +47,7 @@ func _make_slot(slot: int) -> Dictionary:
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", hover)
 	add_child(b)
-	if slot >= 0:
-		b.gui_input.connect(_on_slot_input.bind(slot))
-	else:
-		b.gui_input.connect(_on_consumable_input.bind(-1 - slot))
+	b.gui_input.connect(_on_slot_input.bind(slot))
 
 	# Item picture, centered in the slot. The name moves to the tooltip.
 	var icon := TextureRect.new()
@@ -158,40 +133,6 @@ func _process(_delta: float) -> void:
 	for idx in _slots.size():
 		var slot: int = idx if idx < Inventory.ITEM_SLOTS else Inventory.WARD_SLOT
 		_refresh_slot(_slots[idx], inv, slot)
-	for i in _consumables.size():
-		_refresh_consumable(_consumables[i], inv, i)
-
-
-## A consumable slot: picture (dim when you have none), key, count, cooldown,
-## and a strip showing how much of a running restore is left.
-func _refresh_consumable(s: Dictionary, inv: Inventory, index: int) -> void:
-	var it: ItemData = s["item"]
-	var count := inv.consumable_count(it.id)
-	var icon: TextureRect = s["icon"]
-	icon.texture = it.icon
-	icon.visible = it.icon != null
-	icon.modulate = Color.WHITE if count > 0 else Color(1, 1, 1, 0.3)
-	var l: Label = s["label"]
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if icon.visible else HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if icon.visible else VERTICAL_ALIGNMENT_CENTER
-	l.text = str(count) if icon.visible else "%s\n%d" % [it.display_name, count]
-	l.add_theme_color_override("font_color", Color.WHITE if count > 0 else COL_EMPTY)
-	var key: Label = s["key"]
-	key.visible = true
-	key.text = str(index + 1)
-	var cd_left := inv.active_cooldown(it)
-	(s["cd_shade"] as ColorRect).visible = cd_left > 0.0
-	(s["cd_label"] as Label).text = "%d" % int(ceilf(cd_left))
-	var left := inv.restore_left(it.id)
-	var bg: ColorRect = s["quest_bg"]
-	bg.visible = left > 0.0
-	(s["quest_fill"] as ColorRect).color = COL_RESTORE
-	(s["quest_fill"] as ColorRect).anchor_right = clampf(left / maxf(it.param("duration", 10.0), 0.01), 0.0, 1.0)
-	var tip := "%s  x%d / %d  (%d: use)\n%s" % [it.display_name, count, it.max_stack, index + 1, it.restore_text()]
-	if left > 0.0:
-		tip += "\nRestoring: %d s left" % int(ceilf(left))
-	tip += "\nBuy at the shop for %d gold" % it.cost
-	(s["button"] as Button).tooltip_text = tip
 
 
 func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
@@ -264,11 +205,6 @@ func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
 	fill.color = COL_WARD
 	var recharge := maxf(it.param("recharge_time", 90.0), 0.01)
 	fill.anchor_right = clampf(1.0 - inv.ward_recharge_left / recharge, 0.0, 1.0)
-
-
-func _on_consumable_input(event: InputEvent, index: int) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		consumable_clicked.emit(index)
 
 
 func _on_slot_input(event: InputEvent, slot: int) -> void:

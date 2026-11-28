@@ -108,10 +108,7 @@ func _run() -> void:
 	if paths.is_empty():
 		_finish()
 		return
-	# The shop shows each path with its starting consumables filled in, one
-	# pick per consumable however many it suggests.
-	var shown_paths := Shop.recommended_paths(champ.data)
-	var want := _unique(ChampionBuilds.path_items(shown_paths[0]))
+	var want := ChampionBuilds.path_items(paths[0])
 	var got := []
 	for pick in shop._rec_picks:
 		got.append((pick["item"] as ItemData).id)
@@ -126,35 +123,21 @@ func _run() -> void:
 
 	shop._show_path(1)
 	await _frames(2)
-	var want2 := _unique(ChampionBuilds.path_items(shown_paths[1]))
+	var want2 := ChampionBuilds.path_items(paths[1])
 	got = []
 	for pick in shop._rec_picks:
 		got.append((pick["item"] as ItemData).id)
 	_check(got == want2, "path 2 button switches the row: %s" % ", ".join(got))
 
-	# Owning the starter moves Suggested next on to its consumables, then the boots.
+	# Owning the starter moves Suggested next on to the boots.
 	champ.inventory.add(Shop.get_item(want2[0]))
 	await _frames(2)
 	next = shop._suggested_next()
-	var potions: Array = shown_paths[1].get("consumables", [])
-	_check(not potions.is_empty() and next != null and next.id == potions[0][0], "after the starter, Suggested next is its consumable (%s)" % (next.id if next != null else "none"))
-	for pick in potions:
-		champ.inventory.add(Shop.get_item(pick[0]))
-	var boots_id: String = shown_paths[1]["boots"][0]
-	next = shop._suggested_next()
-	_check(next != null and next.id == boots_id, "then the boots (%s)" % (next.id if next != null else "none"))
+	_check(next != null and next.id == want2[1], "after the starter, Suggested next is the boots (%s)" % (next.id if next != null else "none"))
 	shop.show()
 	await _frames(2)
-	_check(shop._suggest.text.contains(Shop.get_item(boots_id).display_name), "footer button names it: %s" % shop._suggest.text)
+	_check(shop._suggest.text.contains(Shop.get_item(want2[1]).display_name), "footer button names it: %s" % shop._suggest.text)
 	_finish()
-
-
-func _unique(ids: Array) -> Array:
-	var out := []
-	for id in ids:
-		if not out.has(id):
-			out.append(id)
-	return out
 
 
 func _finish() -> void:

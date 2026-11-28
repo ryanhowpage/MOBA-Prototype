@@ -16,7 +16,7 @@ extends Resource
 ##   last_stand:    dropping below a health share grants a shield.
 ##                  Params: hp_threshold (0-1), shield, shield_per_level,
 ##                  duration, cooldown.
-##   ward:          ward-slot item that places wards (key 4). Charges refill
+##   ward:          ward-slot item that places wards (key 7). Charges refill
 ##                  over time. Params: charges, start_charges, recharge_time,
 ##                  duration, sight_radius, reveal_radius (how close an enemy
 ##                  must be to see it), place_range, max_active (oldest is
@@ -26,8 +26,8 @@ extends Resource
 ##   roaming:       bonus move speed after a while without dealing or taking
 ##                  damage, lost as soon as you fight.
 ##                  Params: out_of_combat_delay, bonus_move_speed.
-##   restore:       a consumable (tier "consumable"). Using it (keys 1 and 2,
-##                  in catalog order) spends one from the stack and restores
+##   restore:       a consumable (tier "consumable"). Using it (the number
+##                  key of its item slot) spends one from the stack and restores
 ##                  health and/or mana over time. Params: hp, mana (totals
 ##                  restored), duration, cooldown (seconds before another of
 ##                  the same item can be used).
@@ -40,9 +40,9 @@ extends Resource
 ## when the item is bought. ShopRules.max_active_items caps how many a
 ## champion can hold.
 ##
-## Consumables: tier "consumable" items sit in a stack on the consumable bar
-## (Inventory.consumables), not in an item slot. You can hold up to
-## `max_stack` of each. They give no stats while held.
+## Consumables: tier "consumable" items take one item slot as a stack
+## (Inventory.counts) of up to `max_stack`. They give no stats while held and
+## are never part of item builds.
 
 ## Stat fields summed by Inventory.stat_totals(), in display order.
 const STAT_FIELDS := [

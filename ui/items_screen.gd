@@ -341,7 +341,7 @@ func _build_creator() -> Control:
 	form.add_child(_name)
 
 	var hint := _wrapped(12, BUILD_WIDTH - 24)
-	hint.text = "Right-click items on the left to add them. The starter, consumables and boots are bought first. Add a consumable again for more than one."
+	hint.text = "Right-click items on the left to add them. The starter and boots are bought first."
 	hint.add_theme_color_override("font_color", COL_DIM)
 	col.add_child(hint)
 	_rows = VBoxContainer.new()
@@ -449,7 +449,7 @@ func _show_details() -> void:
 	if selected.unique:
 		info += "\nLimit one"
 	if selected.is_consumable():
-		info += "\nStacks to %d on the consumable bar (no item slot)" % selected.max_stack
+		info += "\nStacks to %d in one item slot; not part of builds" % selected.max_stack
 	if selected.unique_group != "":
 		info += "\nOnly one %s item at a time" % selected.unique_group
 	if selected.identity != "":
@@ -496,12 +496,10 @@ func _why_cannot_add(it: ItemData) -> String:
 	if not it.purchasable:
 		return "Not sold in the shop"
 	if it.is_consumable():
-		if build_ids.count(it.id) >= it.max_stack:
-			return "Stack is full (%d)" % it.max_stack
-		return ""
+		return "Consumables aren't part of builds"
 	if build_ids.has(it.id):
 		return "Already in the build"
-	if SavedBuilds.item_count(build_ids) >= SavedBuilds.MAX_ITEMS:
+	if build_ids.size() >= SavedBuilds.MAX_ITEMS:
 		return "Build is full"
 	return ""
 
@@ -620,8 +618,6 @@ func _refresh_build() -> void:
 		var col := COL_DIM
 		if path.has("start") and path["start"][0] == it.id:
 			caption = "Start"
-		elif it.is_consumable():
-			caption = "Potion"
 		elif path.has("boots") and path["boots"][0] == it.id:
 			caption = "Boots"
 		else:
@@ -640,7 +636,7 @@ func _refresh_build() -> void:
 	for id in build_ids:
 		var it := Shop.get_item(id)
 		total += it.cost
-		if it.tier == "starter" or it.is_consumable():
+		if it.tier == "starter":
 			continue
 		for f in ItemData.STAT_FIELDS:
 			sum.set(f, sum.stat(f) + it.stat(f))
