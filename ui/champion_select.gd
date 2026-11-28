@@ -119,9 +119,15 @@ func _build() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
+	# Scrolls if a small window can't fit everything (bots, relics, Start).
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
@@ -248,11 +254,8 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	cls.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(cls)
 
-	for a in d.abilities:
-		if a == null:
-			continue
-		# Full ability text is on the hover card (scroll to step through).
-		box.add_child(_label("%s  %s" % [a.key, a.display_name], 13))
+	# Abilities are on the hover card (scroll to step through), which keeps
+	# the cards short enough for the bot and relic rows to fit below.
 
 	var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
 	var stats := _label("%d HP  %d AD  %s" % [int(d.max_hp), int(d.attack_damage), ranged], 12)
@@ -374,18 +377,20 @@ func _build_bots() -> void:
 		head.add_theme_color_override("font_color", (COL_BLUE if team == Game.TEAM_BLUE else COL_RED).lightened(0.25))
 		row.add_child(head)
 		for slot in _team_size:
-			var cell := VBoxContainer.new()
+			var cell := HBoxContainer.new()
 			cell.add_theme_constant_override("separation", 2)
 			row.add_child(cell)
 			if team == Game.TEAM_BLUE and slot == 0:
 				var you := _label("You", 14)
-				you.custom_minimum_size = Vector2(150, 0)
+				you.custom_minimum_size = Vector2(150 + (112 if lanes else 0), 0)
+				you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 				cell.add_child(you)
 				_bot_controls[team].append(null)
 				continue
 			var champ_pick := OptionButton.new()
 			champ_pick.focus_mode = Control.FOCUS_NONE
 			champ_pick.custom_minimum_size = Vector2(150, 0)
+			champ_pick.tooltip_text = "This bot's champion"
 			champ_pick.add_theme_font_size_override("font_size", 13)
 			champ_pick.add_item("Auto")
 			for d in _champions:
@@ -398,9 +403,11 @@ func _build_bots() -> void:
 			lane_pick.focus_mode = Control.FOCUS_NONE
 			lane_pick.add_theme_font_size_override("font_size", 13)
 			lane_pick.visible = lanes
+			lane_pick.custom_minimum_size = Vector2(110, 0)
+			lane_pick.tooltip_text = "Where this bot plays (5v5)"
 			var keys: Array = MatchSetup.LANE_CHOICES.keys()
 			for i in keys.size():
-				lane_pick.add_item(MatchSetup.LANE_CHOICES[keys[i]])
+				lane_pick.add_item("Lane: " + MatchSetup.LANE_CHOICES[keys[i]])
 				lane_pick.set_item_metadata(i, keys[i])
 				if keys[i] == bot_lanes[team][slot]:
 					lane_pick.select(i)
