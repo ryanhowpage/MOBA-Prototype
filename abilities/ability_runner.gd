@@ -29,9 +29,10 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	# An amplified caster (Amplifier Array) adds its bonus to every ability hit.
 	if src != null and src.has_method("amplify_bonus"):
 		base += src.amplify_bonus()
-	target.take_damage(damage_against(base, target, a), src, damage_type_of(a))
+	var dealt: float = target.take_damage(damage_against(base, target, a), src, damage_type_of(a))
 	Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
 	apply_on_hit(target, a)
+	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a)
 	if a != null and target != null and is_instance_valid(target):
 		if a.stun_duration > 0.0:
@@ -72,6 +73,51 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 		target.apply_slow(a.slow_pct, a.slow_duration)
 	if a.silence_duration > 0.0:
 		target.apply_silence(a.silence_duration)
+
+
+## The talent effects of an ability hit (AbilityData "Talent effects"):
+## drain heals the caster, burn and wounds land on the target, and a hit on
+## a champion can give back part of the cooldown. `base` is the hit's damage
+## before resists, `dealt` what landed.
+static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: float) -> void:
+	if a == null or target == null or not is_instance_valid(target):
+		return
+	var champ_hit: bool = target.is_champion
+	if a.drain_pct > 0.0 and champ_hit and dealt > 0.0 and src != null and src.has_method("heal"):
+		src.heal(dealt * a.drain_pct, src)
+		Game.emit_fx("buffed", src, null, {"ability": a, "source": src})
+	if not target.alive:
+		if a.refund_on_hit > 0.0 and champ_hit and src != null and src.has_method("refund_cooldown_on_hit"):
+			src.refund_cooldown_on_hit(a)
+		return
+	if a.burn_share > 0.0 and base > 0.0 and target.has_method("apply_burn"):
+		target.apply_burn(base * a.burn_share, a.burn_duration, src, damage_type_of(a))
+	if a.heal_cut_pct > 0.0 and champ_hit and target.has_method("apply_wounds"):
+		target.apply_wounds(a.heal_cut_pct, a.heal_cut_duration)
+	if a.refund_on_hit > 0.0 and champ_hit and src != null and src.has_method("refund_cooldown_on_hit"):
+		src.refund_cooldown_on_hit(a)
+
+
+## Cast-time talent effects for kinds that don't use them already: a haste
+## (buff_duration with move_speed_pct / attack_speed_pct) and a shield worth
+## self_shield_hp_ratio of the caster's max health.
+static func _apply_cast_buffs(caster, a: AbilityData) -> void:
+	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal"]) \
+			and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
+		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration)
+		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+	if a.self_shield_hp_ratio > 0.0:
+		caster.shield += caster.max_hp * a.self_shield_hp_ratio
+		caster.shield_time = maxf(caster.shield_time, 2.5)
+
+
+## Talent extras for each ally an ally_shield / ally_heal / haste lands on:
+## the cleanse, and (not for haste, which already is one) the buff.
+static func _ally_extras(u, a: AbilityData) -> void:
+	if a.cleanses:
+		u.cleanse(0.0)
+	if a.kind != "haste" and a.buff_duration > 0.0 and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
+		u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration)
 
 
 ## Who an ally ability lands on: the chosen ally `t`, the caster too with
@@ -150,8 +196,7 @@ static func _guard_land(caster, t, a: AbilityData) -> void:
 
 
 static func _give_shield(t, amount: float, duration: float, caster = null) -> void:
-	t.shield = maxf(t.shield, amount)
-	t.shield_time = maxf(t.shield_time, duration)
+	t.grant_shield(amount, duration, caster)
 	if caster != null:
 		Relics.on_support(caster, t, "shield")
 
@@ -229,14 +274,19 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.bonus_missing_hp_ratio = a.missing_hp_ratio
 			caster.empower_time = a.duration
 			caster._attack_cooldown = 0.0
+			if "empower_ability" in caster:
+				caster.empower_ability = a
 		"shield":
+			var before: float = caster.shield
 			caster.shield = scaled_damage(caster, a)
 			caster.shield_time = a.duration
+			MatchStats.record_shield(caster, caster, caster.shield - before)
 			Relics.on_support(caster, caster, "shield")
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
 			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
 				_give_shield(u, ally_amount(caster, u, amount), a.duration, caster)
+				_ally_extras(u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"ally_heal":
 			# With a duration, the heal is spread over that time.
@@ -244,10 +294,11 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
 				var given: float = ally_amount(caster, u, amount)
 				if a.duration > 0.0 and u.has_method("apply_heal_over_time"):
-					u.apply_heal_over_time(given, a.duration)
+					u.apply_heal_over_time(given, a.duration, caster)
 				else:
-					u.heal(given)
+					u.heal(given, caster)
 				Relics.on_support(caster, u, "heal")
+				_ally_extras(u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
@@ -274,6 +325,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				t = ally_target(caster, point, a.cast_range)
 			for u in ally_recipients(caster, t, a):
 				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
+				_ally_extras(u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"repulse":
 			_repulse(caster, a)
@@ -314,3 +366,4 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.global_position = Vector3(dest.x, origin.y, dest.z)
 			caster._last_pos = caster.global_position
 			caster.move_target = null
+	_apply_cast_buffs(caster, a)

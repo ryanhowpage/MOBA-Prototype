@@ -36,6 +36,8 @@ var _next_passive_gold := 0.0
 ## Highlights minions your next auto-attack would kill. Off by default (H toggles).
 var last_hit_helper := false
 var game_over := false
+## True once a champion has been killed by an enemy champion this match.
+var first_blood_taken := false
 ## Fog of war (core/vision.gd). Null means everyone sees everything.
 var vision = null
 ## Per team: the enemy units that team could see at the last Vision.rebuild,
@@ -49,6 +51,8 @@ var _visible_key: Array = [-1, -1]
 var picked_champion: ChampionData = null
 ## Champions per team chosen on the select screen (0 = data/match_setup.tres).
 var picked_team_size := 0
+## The map in play (a MatchSetup.MAP_* id), set when the map is built.
+var map_id := ""
 ## Bot picks from the select screen, per team ([blue, red]), indexed by team
 ## slot. Champions: a ChampionData or null (the roster's usual champion).
 ## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
@@ -122,6 +126,7 @@ func reset() -> void:
 	match_time = 0.0
 	_next_passive_gold = 0.0
 	game_over = false
+	first_blood_taken = false
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
 	floor_size = Vector2(170, 90)
 	lanes = []
@@ -136,6 +141,7 @@ func reset() -> void:
 	team_systems = null
 	synergies = null
 	show_enemy_cooldowns = false
+	map_id = ""
 
 
 ## Enemy cooldowns over heads are a practice aid for 1v1 single player only;
@@ -277,6 +283,8 @@ func award_gold(champ, amount: float, skim := true) -> void:
 		pool.add(champ.team, cut)
 		keep -= cut
 	champ.gold_carry += keep
+	if champ.stats != null:
+		champ.stats.gold_earned += keep
 	var whole := int(floor(champ.gold_carry + 0.0001))
 	champ.gold += whole
 	champ.gold_carry -= whole
@@ -371,6 +379,12 @@ func _on_unit_died(u, killer) -> void:
 
 	if u.is_champion:
 		var econ := Shop.rules()
+		u.stats.note_death()
+		if killer_champ != null and killer_champ.team != u.team:
+			killer_champ.stats.note_kill(match_time)
+			if not first_blood_taken:
+				first_blood_taken = true
+				killer_champ.stats.first_blood = true
 		if killer_champ != null:
 			award_gold(killer_champ, econ.kill_gold)
 			var rules := LevelingRules.get_rules()
@@ -383,6 +397,7 @@ func _on_unit_died(u, killer) -> void:
 			var helpers := _assisters(u, killer_champ)
 			for c in helpers:
 				c.assists += 1
+				c.refund_takedown_cooldowns()
 				award_gold(c, econ.kill_gold * econ.assist_gold_share / helpers.size())
 		u.assist_marks.clear()
 		return
@@ -391,14 +406,24 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			award_gold(killer_champ, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
+			killer_champ.stats.monsters += 1
+		# Objectives: the Relay creature, and the drone that carries the salvage.
+		if u is RelayBeast or (u is SalvageDrone and u.is_last):
+			if killer_champ != null:
+				for c in MatchStats.takedown_champions(u, killer_champ, u.team, killer_champ.team):
+					c.stats.objectives += 1
 		return
 
 	if u.is_ward:
 		if killer_champ != null and killer_champ.team != u.team:
 			award_gold(killer_champ, u.gold_value)
+			killer_champ.stats.wards_destroyed += 1
 		return
 
 	if u.is_structure:
+		if u is Tower or u is LaneGate:
+			for c in MatchStats.takedown_champions(u, killer_champ, u.team):
+				c.stats.towers += 1
 		for c in units:
 			if is_instance_valid(c) and c.is_champion and c.team != u.team:
 				award_gold(c, u.gold_value)
@@ -431,6 +456,9 @@ func _setup_input() -> void:
 	# Ctrl + Q/W/E/R spends a skill point on that ability (see PlayerController).
 	_add_key("talent_1", KEY_1, true)
 	_add_key("talent_2", KEY_2, true)
+	# Ctrl + 1-4 also buy a stat with a leftover skill point.
+	_add_key("talent_3", KEY_3, true)
+	_add_key("talent_4", KEY_4, true)
 	_add_key("attack_move", KEY_A)
 	_add_key("stop", KEY_S)
 	_add_key("recall", KEY_B)

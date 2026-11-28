@@ -18,7 +18,7 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or the arrow keys) in the champion window, which shows two rows at a time (scroll with the mouse wheel; hover a champion for its model and abilities, Shift + wheel steps through them), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The **Bots** rows under the team size let you pick each bot's champion ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a champion already on that team swaps the two. Under the bots, **Spells** picks your two utility spells (D and F; see [Utility spells](#utility-spells)): click D or F, then a spell. They follow your champion's class pair until you change them. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
-**Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
+**Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure. `tests/talents_smoke.tscn` checks every champion's talents (levels, two options, real ability changes) and plays out charges, cooldown refunds, empowered stuns, drain, burns, healing cuts, cleanses, buffs and takedown resets.
 
 **Minimap test (optional):** `godot --headless --path . res://tests/minimap_smoke.tscn` clicks and drags on the minimap in a 1v1 and a 5v5 and checks the camera follows, snaps back when locked, and that right-click walks your champion there. Add `-- --port=N` with a server running (`res://net/server.tscn -- --port=N --quick-draft`) to check the same online.
 
@@ -49,6 +49,12 @@ everyone goes back to the lobby (same seats) for the next draft.
   with fewer players; click any bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **Changing the map:** the lobby leader picks the next match's map and team
+  size at the top of the lobby (or presses M, or Next map, to step to the
+  next map). Everyone's Ready clears when they change, and players keep their
+  team. This works on a dedicated server too, so nobody has to restart it to
+  play a different map. A team size too small for the players in the lobby
+  can't be picked.
 - **Draft:** both teams ban at the same time (1 ban each up to 3v3, 2 in
   4v4 and 5v5), hidden until all bans are in. Then teams pick in snake order
   (1, 2 2, 1 1, 2 2 ... so the second team gets two in a row). Click a
@@ -60,13 +66,15 @@ everyone goes back to the lobby (same seats) for the next draft.
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its champion, level, gold and items.
 - **Host game:** Multiplayer > Host game starts a server in the background on
-  that port with the team size beside the button, and joins it. Friends join
+  that port with the map and team size picked above the button, and joins it. Friends join
   your address. Leaving the match or closing the game stops the server.
   Windows asks to allow the game through the firewall the first time.
 - **Dedicated server:** from the project folder
-  `godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2`,
-  or from an exported game `MOBA.console.exe --headless -- --server --port=7777`.
-  Options: `--port`, `--team-size`, `--max-players`, `--tick-rate`,
+  `godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2`,
+  or from an exported game `MOBA.console.exe --headless -- --server --port=7777 --map=prime --team-size=5`.
+  Options: `--port`, `--map` (`prime` for Relay Prime or `spire` for The
+  Spire; without it 5v5 plays Relay Prime and smaller matches The Spire),
+  `--team-size` (1 to 5 champions per team, on either map), `--max-players`, `--tick-rate`,
   `--quick-draft` (short countdowns and instant bot picks, for testing). UDP port
   forwarding or Tailscale is needed for friends outside your network.
 
@@ -86,6 +94,11 @@ godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
 godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
 ```
 
+Map choice: start a server with `--map=spire --team-size=5 --quick-draft`
+and run `res://tests/map_choice_smoke.tscn -- --port=7777 --expect-map=spire
+--expect-size=5`. It checks the lobby leader can switch map and team size,
+bad choices are ignored, and the match is built on the chosen map.
+
 The test clients ready up and draft on their own (`tests/draft_autopilot.gd`).
 `tests/draft_smoke.tscn` tests the draft rules with no network at all.
 `tests/unique_champions_smoke.tscn` checks that each champion plays at most
@@ -95,7 +108,8 @@ server on another computer). `client_smoke` opens the real client scene and
 buys, levels, casts and walks through the same calls the mouse and shop use.
 `tests/menu_smoke.tscn` presses Host game in the real menu and joins;
 `tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the end of
-a match, the return to the lobby and the next draft.
+a match (the post-game screen gets the server's stats), the return to the
+lobby and the next draft.
 
 ## Controls
 
@@ -108,6 +122,7 @@ a match, the return to the lobby and the next draft.
 | Q / W / E / R | Cast at the cursor (R is your ultimate) |
 | Ctrl + Q / W / E / R | Spend a skill point on that ability (or click its gold +) |
 | Ctrl + 1 / Ctrl + 2 | Take the left or right talent when one is open |
+| Ctrl + 1-4 | Buy a stat with a leftover skill point |
 | B | Recall (8 s, canceled by moving, casting, taking damage or being stunned; enemies who can see you see it charge) |
 | 1 to 6 | Use the item in that slot: drink a consumable, or fire an item's active at the cursor |
 | Drag an item | Move it to another item slot (swaps with what's there; the number key follows the item) |
@@ -136,7 +151,7 @@ a match, the return to the lobby and the next draft.
 
 **Item bar** (bottom center): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Each slot shows its number key (1 to 6, and 7 for the ward slot); press it to use that item. Drag an item onto another slot to swap them, online too. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one. A consumable shows how many are in its stack, its cooldown, and a strip that drains while it restores.
 
-**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D/A and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
+**HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D/A and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard. When the match ends, the post-game screen takes over (see [Post-game stats and MVP](#post-game-stats-and-mvp)).
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy cooldowns don't show over their heads. In 1v1 single player you can turn on **Show enemy cooldowns** on champion select (off by default) to practice cooldown trading: an enemy's ability and spell cooldowns then appear under its health bar once you've seen them used. Test: `godot --headless --path . res://tests/enemy_cooldowns_smoke.tscn`.
@@ -173,9 +188,10 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 
 - **Level cap 25.** XP needed per level rises from 200 (level 1 to 2) to 2550 (24 to 25); the table is in `data/leveling.tres`. XP comes from minions dying near you (shared between nearby enemies, with a small bonus for sharing) and from champion kills (150 + 25 per victim level).
 - **Skill points.** Every level, including level 1, gives one skill point. You start with nothing learned: press Ctrl + the ability's key (or click its gold +) to learn a rank. Q, W and E have 4 ranks, learnable at levels 1, 3, 5 and 7; your ultimate R has 3, at levels 6, 12 and 18. Each rank raises damage, healing or shielding and can shorten cooldowns or lengthen stuns. Abilities no longer grow with champion level, only with rank.
-- **Talents.** At levels 10, 15, 20 and 25 a talent choice opens (bottom left): spend a skill point to take one of two bonuses, such as +10 attack damage or +20 ability power. The choice lasts the match. Hover your level badge to see the talents you've taken.
+- **Talents.** At levels 10, 15, 20 and 25 a talent choice opens (bottom left): spend a skill point to take one of two talents. Every champion has its own, and each one changes how an ability works: Heave also stuns, Thruster Burst holds 2 charges, Supernova lands at the cursor, Shockwave pulls instead of pushing, a heal also cleanses, a hit gives back half the cooldown, a takedown resets the ultimate, and so on. The picker shows what each option does; the choice lasts the match. Hover your level badge to see the talents you've taken, and an ability to see the talents that changed it. An ability with charges shows how many are ready in its top right corner. The Champions screen lists every champion's talents.
+- **Stat points.** By level 25 you have 6 more skill points than ranks and talents to spend them on. Once nothing else can take a point, a picker opens (bottom left): each point buys +2% attack damage and ability power, +2% health, +4 ability haste or +2% move speed. Hover your level badge to see what you've bought.
 - **Passives** work on their own, with no button. Hover the P box for what it does.
-- **Bots** learn R whenever they can, then a talent, then one rank of each basic ability, then their champion's skill order. They pick the talent that suits how their kit scales.
+- **Bots** learn R whenever they can, then a talent, then one rank of each basic ability, then their champion's skill order. They pick the talent their champion's data favors (`bot_weight`), with a coin flip between equal ones, and spread leftover points over stats (damage first, or health first for engage, warden and tank champions).
 
 | Champion | Ultimate (R) | Passive |
 | --- | --- | --- |
@@ -236,6 +252,76 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 - **Kills and assists:** a champion kill pays the killer 300 gold. Enemies of the victim who damaged, stunned or slowed them in the last 10 seconds, or healed or shielded the killer or one of those champions in that time, split 150 (half the kill gold) and earn an assist, also when a tower or minion landed the last hit. The scoreboard and your panel show K/D/A. All of these numbers are in `data/items/shop_rules.tres` (Income group). Test: `godot --headless --path . res://tests/gold_income_smoke.tscn`.
 - Both champions start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
 
+## Post-game stats and MVP
+
+When a match ends, single player or online, the post-game screen shows the
+result, the map and match length, the MVP and a table of every champion
+grouped by team. Hold Tab to swap to the classic scoreboard (items and
+spells); hover a row for its full breakdown. In single player, R plays again,
+F1 goes back to champion select and Esc to the main menu. Online, the screen
+stays up for `results_time` (30 s, in `data/draft_rules.tres`) before
+everyone goes back to the lobby.
+
+**Columns:** level, K/D/A, KDA ((kills + assists) / deaths, deaths counted as
+at least 1), CS (minions and jungle monsters), gold earned (during the match,
+not what's left), damage to champions with a bar split by type (orange
+kinetic, violet energy, white true), damage taken, damage mitigated (what
+armor and energy resist stopped), healing, shielding, crowd control (seconds
+of stun and slow on enemy champions), tower and gate takedowns, objective
+takedowns (Relay creature, the salvage drone that drops the reward), wards
+(placed plus enemy wards destroyed) and MVP score. The best value in each
+column is gold. The hover breakdown adds kinetic, energy and true damage
+taken, total damage and damage to structures, healing and shielding on allies,
+largest killing spree, largest multi-kill (kills less than 10 s apart), time
+dead and first blood.
+
+**How stats count:** damage is what landed, overkill left out, and a hit a
+shield soaks up still counts. Healing counts health actually restored by your
+abilities, spells, items (potions too) and lifesteal, on anyone; regeneration
+and the fountain don't count. Shielding counts how much a shield went up by,
+so a small shield over a bigger one adds nothing. A takedown goes to the
+champion who landed the last hit and to every champion whose damage landed on
+the tower or objective in the last 10 seconds, so a minion's last hit still
+credits the champions who were pushing.
+
+**MVP formula** (weights in `data/mvp_rules.tres`): for each metric, a
+player's value is divided by the best value anyone reached that match, so the
+leader gets 1.0 and everyone else a share. Each share is multiplied by its
+weight and the results are added. Kill participation is already a share
+((kills + assists) / the team's kills, capped at 1), so it isn't divided
+again. Winners get +10% on top. Highest score is MVP; ties go to the better
+KDA, then more damage to champions.
+
+| Metric | Weight | What it measures |
+| --- | --- | --- |
+| KDA | 25 | (kills + assists) / max(1, deaths) |
+| Kill participation | 10 | (kills + assists) / team kills |
+| Damage | 15 | damage to enemy champions, all types |
+| Frontline | 10 | damage taken from enemies + damage mitigated |
+| Support | 10 | healing and shielding on allied champions (not yourself) |
+| Objectives | 10 | tower and gate takedowns + 2 x objective takedowns |
+| Gold | 8 | gold earned |
+| Farm | 5 | minions + jungle monsters |
+| Crowd control | 5 | seconds of stun and slow on enemy champions |
+| Vision | 2 | wards placed + enemy wards destroyed |
+
+The weights add up to 100, so leading every metric on the losing team scores
+100, and on the winning team 110. KDA carries the most weight, but a player
+can't win MVP on KDA alone: a 3/0/0 who did nothing else scores well below a
+support who kept the team alive, soaked damage and took the objectives. The
+MVP card lists the three metrics that gave the MVP the most points.
+
+**Online:** the server tracks every stat (`core/match_stats.gd`, one
+`MatchStats` per champion), scores the MVP once, and sends the rows with the
+match result (protocol 14), so every client shows the same numbers.
+
+Tests: `godot --headless --path . res://tests/post_game_smoke.tscn` (stats,
+the formula and the screen, on The Spire and Relay Prime);
+`tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the
+online screen gets the server's stats. `godot --path . --resolution 1280x720
+res://tests/post_game_screenshot.tscn -- /tmp/shots 5 90` screenshots it
+after a 90-second bot match (needs a window).
+
 ## Utility spells
 
 Every player takes two utility spells, on **D** and **F**, from a pool of ten open to every champion. Pick them on champion select (single player) or in the online draft, any time until the match starts; teammates see your picks in the draft, and everyone sees them on the scoreboard. If you don't choose, you get your class's pair, which is also what bots take and what the pick screen suggests. Positionless: a class pair is only a default.
@@ -264,6 +350,8 @@ Every player takes two utility spells, on **D** and **F**, from a pool of ten op
 Items use the Ryan's Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, colored by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
 
 Abilities and utility spells have icons too, in `art/abilities/` (`<champion file>_<q|w|e|r|passive>.png`, `spell_<id>.png`), drawn by `tools/ability_icons/` in the same style. Each champion's icons glow in that champion's color (spells in their own color); the passive has a dotted octagon frame, Q/W/E a plain rim and R a bright rim with white corners. A badge in the corner shows the damage type: an orange star for Kinetic, a violet bolt for Energy, none for shields, heals and buffs. They show on the HUD ability bar and spell boxes (and their tooltips), the champion select hover card, the spell picker and the Champions screen. `godot --headless --path . res://tests/ability_icons_smoke.tscn` checks every ability and spell has one and the UI shows it. To redraw: `python3 tools/ability_icons/gen.py . /tmp/svg`, then `node tools/ability_icons/render.js /tmp/svg art/abilities`.
+
+The main menu's background is a slideshow of key art in `art/menu/`: five pictures that crossfade every few seconds while each drifts and zooms slowly (`ui/menu_key_art.gd`). Each shows a blue trio on the left and a red trio on the right using their abilities, with all 23 champions appearing at least once, and a caption in the corner names them. The pictures are rendered from the game's own champion models and ability effects, so after a model or effect changes, redraw them with `godot --path . --resolution 1920x1080 res://tools/menu_art/render_menu_art.tscn` (needs a window; the slide layouts are at the top of that script). A dark band behind the menu column keeps the text readable: `godot --path . res://tests/menu_art_screenshot.tscn -- /tmp/shots` checks it at 1280x720, 1600x900 and 1920x1080 and saves a screenshot of every slide at each size.
 
 Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at. Every class has its own suggested build of a starter, boots and four completed items, which fills all six slots.
 
@@ -381,8 +469,10 @@ Without a `feedback.cfg` the form still opens but says reports aren't set up and
 Everything balance-related lives in data, not code:
 
 - `data/match_setup.tres`: `team_size` (1 to 5; 1 is the old 1v1, 3 is 3v3) and a roster per team. The first blue champion is you unless you pick another on the select screen; everyone else is a bot. The select screen's team sizes go up to the shorter roster's length, and any `ChampionData` `.tres` in `data/` appears there automatically.
-- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and optional per-champion `talents`. Open in Godot's inspector or any text editor. Four files keep their old names: `dart.tres` is Beepis, `ember.tres` is Flashpoint, `gravel.tres` is Regolith and `ironvow.tres` is Cordon.
-- `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
+- `data/<champion>.tres`: champion stats, sight radius, abilities (damage, cooldowns, stun and slow durations, and the `*_per_rank` values each rank adds), the ultimate (the ability with key R), the passive (`passive`: a trigger, an effect and its numbers; see `abilities/passive_data.gd`), the bot's `skill_priority` and the champion's `talents` (four TalentTier resources, two TalentOption each: a name, a description, `ability_mods` such as `{"Q": {"slow_pct": 0.3, "slow_duration": 1.5}}` or `{"E": {"charges": 1}}`, and a `bot_weight`; see `data/talent_option.gd`, and the "Talent effects" fields in `abilities/ability_data.gd` for charges, drain, burn, healing cut, cooldown refunds, buffs, self shields and cleanses). Open in Godot's inspector or any text editor. Four files keep their old names: `dart.tres` is Beepis, `ember.tres` is Flashpoint, `gravel.tres` is Regolith and `ironvow.tres` is Cordon.
+- `data/mvp_rules.tres`: MVP score weights and the winners' bonus (see [Post-game stats and MVP](#post-game-stats-and-mvp)).
+- `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default stat talents (used only by a champion with no talents of its own).
+- `data/stat_points.tres`: what a leftover skill point buys (each option's flat `stats` and percent `stats_pct` per point) and an optional cap per option.
 - `data/spells/*.tres` and `data/spell_rules.tres`: utility spells and each class's default pair (see [Utility spells](#utility-spells)).
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.
@@ -403,7 +493,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `data/` | Champion and match setup resource files; `data/items/` holds item and shop resource files |
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
-| `ui/` | Main menu, champion browser, feedback form (`feedback_form.gd`, `feedback_report.gd`), HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
+| `ui/` | Main menu, champion browser, feedback form (`feedback_form.gd`, `feedback_report.gd`), HUD pieces (champion panel, minimap, scoreboard, post-game screen, top bar, kill feed), item bar, shop window, leave prompt |
 | `visuals/` | Effects: ability, item and spell effects (`ability_fx.gd`, recipes in `fx_catalog.gd`), status effects (`status_fx.gd`), the director that plays them (`fx_director.gd`), shaders, NPC models and particles |
 | `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked champion (`net_champion.gd`) |

@@ -16,16 +16,46 @@ const LANE_AUTO := -1
 const LANE_JUNGLE := 3
 const LANE_CHOICES := {LANE_AUTO: "Auto", 0: "Top", 1: "Mid", 2: "Bottom", LANE_JUNGLE: "Jungle"}
 
-## Player-facing map names. 5v5 plays on the three-lane map, smaller matches on
-## the single lane (core/main.gd, _build_map). Internal ids stay as they are.
+## Maps. Each has an id (used on the command line, `--map=prime`, and in
+## online messages) and a player-facing name. Relay Prime is the three-lane
+## map with the team systems, The Spire the single lane (core/main.gd,
+## _build_map). Any team size plays on either; without a map choice, 5v5
+## plays Relay Prime and smaller matches The Spire.
+const MAP_PRIME := "prime"
+const MAP_SPIRE := "spire"
+## Every map, in the order the map pickers cycle through them.
+const MAPS: Array[String] = [MAP_PRIME, MAP_SPIRE]
+const MAP_TITLES := {MAP_PRIME: "Relay Prime", MAP_SPIRE: "The Spire"}
 const MAP_THREE_LANE := "Relay Prime"
 const MAP_SINGLE_LANE := "The Spire"
 const THREE_LANE_SIZE := 5
 
 
-## The name of the map a match with `size` champions per team plays on.
-static func map_name(size: int) -> String:
-	return MAP_THREE_LANE if size >= THREE_LANE_SIZE else MAP_SINGLE_LANE
+## The map a match with `size` champions per team plays on when nobody chose one.
+static func default_map(size: int) -> String:
+	return MAP_PRIME if size >= THREE_LANE_SIZE else MAP_SPIRE
+
+
+## `id` if it names a map, otherwise the default map for `size`.
+static func checked_map(id: String, size: int) -> String:
+	return id if id in MAPS else default_map(size)
+
+
+## The player-facing name of map `id` ("" or unknown: the default for `size`).
+static func map_title(id: String, size := THREE_LANE_SIZE) -> String:
+	return MAP_TITLES[checked_map(id, size)]
+
+
+## The name of the map a match with `size` champions per team plays on, on
+## map `id` if given (otherwise the default for that size).
+static func map_name(size: int, id := "") -> String:
+	return map_title(id, size)
+
+
+## The map after `id` in MAPS, wrapping around (for "next map" buttons).
+static func next_map(id: String) -> String:
+	var at := MAPS.find(id)
+	return MAPS[(at + 1) % MAPS.size()]
 
 ## Champions per team. Uses the first `team_size` entries of each roster.
 @export_range(1, 5) var team_size := 2

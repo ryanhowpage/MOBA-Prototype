@@ -60,6 +60,12 @@ var cc_was_stun := false
 ## stun or slow it; allies when they heal or shield it. See note_assist() and
 ## Game._assisters().
 var assist_marks := {}
+## Post-game numbers (core/match_stats.gd). Champions create one; other units
+## leave it null.
+var stats: MatchStats = null
+## Towers, gates and monsters only: champion -> match_time its damage last
+## landed here, for tower and objective takedowns (MatchStats.takedown_champions).
+var stat_hitters := {}
 var gold_value := 0
 ## Online client only: this unit mirrors one on the server (net/client_world.gd
 ## sets its state from snapshots), so it never runs the simulation itself.
@@ -243,6 +249,7 @@ func mark_cc(src, duration: float, was_stun: bool) -> void:
 		return
 	if is_instance_valid(src) and src.team != team:
 		note_assist(src)
+		MatchStats.record_cc(src, self, duration)
 	cc_by = src
 	cc_until = Game.match_time + duration + 0.25
 	cc_was_stun = was_stun
@@ -402,6 +409,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	else:
 		dmg = Unit.mitigate(amount, energy_resist if kind == DMG_ENERGY else armor)
 	var dealt := dmg
+	# Post-game stats: what landed, without overkill.
+	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield), maxf(0.0, amount - dealt), kind)
+	if src != null and src.is_champion and (is_structure or is_monster) and dealt > 0.0:
+		stat_hitters[src] = Game.match_time
 	var had_shield := shield > 0.0
 	if shield > 0.0:
 		var absorbed := minf(shield, dmg)
@@ -420,6 +431,16 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		hp = 0.0
 		die(source)
 	return dealt
+
+
+## Raises this unit's shield to at least `amount` for at least `duration`
+## seconds (shields don't stack; the bigger one wins). `source`, a champion,
+## gets credit for the gain in its post-game shielding.
+func grant_shield(amount: float, duration: float, source = null) -> void:
+	var before := shield
+	shield = maxf(shield, amount)
+	shield_time = maxf(shield_time, duration)
+	MatchStats.record_shield(source, self, shield - before)
 
 
 func _on_damaged(_amount: float, _source) -> void:

@@ -51,7 +51,7 @@ func _boot() -> void:
 	Game.world = self
 	FxDirector.attach(self, true)
 	_build_environment()
-	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false)
+	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any
 	# unit) and spawns the jungle; our camps only draw their rings.
 	for n in get_children():
@@ -258,7 +258,7 @@ func _build_player_view() -> void:
 	add_child(_hud)
 	controller.hud = _hud
 	_hud.minimap_move.connect(controller.minimap_move)
-	_hud.notice("Welcome to " + MatchSetup.map_name(int(net.lobby.get("team_size", SETUP.team_size))), DarkRelay.UI_LINE)
+	_hud.notice("Welcome to " + MatchSetup.map_title(Game.map_id), DarkRelay.UI_LINE)
 
 
 func _on_gone(ids: PackedInt32Array) -> void:
@@ -342,6 +342,11 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	var sp: Dictionary = me.get("stat_points", {})
+	if c.stat_point_picks != sp:
+		c.stat_point_picks = sp
+		restat = true
+	c.charges = me.get("charges", {})
 	var inv: Inventory = c.inventory
 	if _set_items(c, me.items):
 		restat = true

@@ -54,8 +54,9 @@ func _draw() -> void:
 		draw_string(font, Vector2(COLS[i], 21), headers[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	var y := HEADER_H
 	var teams := _teams()
-	# Map name, top right. Bots fill every slot, so the bigger team is the team size.
-	var map := MatchSetup.map_name(maxi(teams[0].size(), teams[1].size()))
+	# Map name, top right (the map in play; before one is built, the default
+	# for the team size: bots fill every slot, so the bigger team is the size).
+	var map := MatchSetup.map_name(maxi(teams[0].size(), teams[1].size()), Game.map_id)
 	draw_string(font, Vector2(0, 21), map, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		var col := COL_BLUE if t == Game.TEAM_BLUE else COL_RED

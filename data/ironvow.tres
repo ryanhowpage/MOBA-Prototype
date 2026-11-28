@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
 [ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
@@ -83,6 +85,82 @@ amount = 20.0
 amount_per_level = 6.0
 max_hp_ratio = 0.03
 
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Taut Line"
+description = "Tether Line also stuns the enemy it hits for 0.5 s."
+ability_mods = {"Q": {"stun_duration": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Long Line"
+description = "Tether Line flies 3 m farther and its cooldown is 1.5 s shorter."
+ability_mods = {"Q": {"cast_range": 3.0, "cooldown": -1.5}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Prism Barrier"
+description = "Hard-Light Barrier also removes stuns, slows and silences from you and its target."
+ability_mods = {"W": {"cleanses": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Reinforced Barrier"
+description = "Hard-Light Barrier absorbs 50 more damage and lasts 1 s longer."
+ability_mods = {"W": {"damage": 50.0, "duration": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Hold the Line"
+description = "Stand Firm covers 0.8 m more and stuns 0.25 s longer."
+ability_mods = {"E": {"radius": 0.8, "stun_duration": 0.25}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Response"
+description = "Stand Firm goes off 0.3 s sooner and its cooldown is 3 s shorter."
+ability_mods = {"E": {"delay": -0.3, "cooldown": -3.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Last Bastion"
+description = "Bastion Protocol also removes stuns, slows and silences from everyone it shields."
+ability_mods = {"R": {"cleanses": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Fortress"
+description = "Bastion Protocol absorbs 120 more damage."
+ability_mods = {"R": {"damage": 120.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
 [resource]
 script = ExtResource("1_champ")
 display_name = "Cordon"
@@ -112,3 +190,4 @@ move_speed = 3.7
 abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
 passive = SubResource("Resource_passive")
 skill_priority = PackedStringArray("W", "Q", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

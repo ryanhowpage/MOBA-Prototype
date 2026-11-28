@@ -3,8 +3,9 @@ extends CanvasLayer
 ## On-screen info. Builds and lays out the HUD pieces: the top bar (clock,
 ## kills, towers), your champion panel (level, abilities, health, mana, gold,
 ## stats), the item bar, the minimap, the kill feed, the Tab scoreboard, the
-## recall bar, the talent picker, the respawn timer, the shop window, the end-of-match banner and
-## a controls reminder. Every piece only reads game state.
+## recall bar, the talent picker, the respawn timer, the shop window, the
+## post-game screen (stats and MVP, ui/post_game_screen.gd) and a controls
+## reminder. Every piece only reads game state.
 
 ## A team buff row was clicked (5v5); main.gd passes it to the controller.
 signal team_buff_pressed(index)
@@ -28,12 +29,13 @@ var _respawn: Label
 ## Pair synergies of the player's champion: lit while active.
 var _bonds: Label
 var _combo_flash := 0.0
-var _banner: Label
+var _post_game: PostGameScreen
 var _recall: ProgressBar
 var _help: Label
 var _items: InventoryBar
 var _shop: ShopPanel
 var _talents: TalentPicker
+var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
 ## 5v5: your relic and its active, under the buff strip; the pick window.
@@ -63,6 +65,11 @@ func _ready() -> void:
 	_talents.champ = champ
 	add_child(_talents)
 	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -8 - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -8)
+	# Leftover skill points buy stats, in the same spot (never both at once).
+	_stat_points = StatPointPicker.new()
+	_stat_points.champ = champ
+	add_child(_stat_points)
+	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -8 - StatPointPicker.SIZE.y, 16 + StatPointPicker.SIZE.x, -8)
 
 	_items = InventoryBar.new()
 	_items.champ = champ
@@ -127,11 +134,6 @@ func _ready() -> void:
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
 	_items.slot_dropped.connect(_on_slot_dropped)
 
-	_banner = _label(Vector2.ZERO, 64)
-	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_anchor(_banner, 0.5, 0.5, 0.5, 0.5, -400, -120, 400, 60)
-	_banner.visible = false
-
 	_scores = Scoreboard.new()
 	_scores.champ = champ
 	_scores.visible = false
@@ -173,7 +175,7 @@ func _set_help_expanded(on: bool) -> void:
 		"Right-click: move / attack   A + left-click: attack-move   S: stop",
 		"Q W E R: abilities at cursor   Ctrl + Q/W/E/R: learn a rank",
 		"1-6: use the item in that slot (drag items to rearrange)   7: ward",
-		"D/F: utility spells   Z/X: item actives   Ctrl + 1/2: talent",
+		"D/F: utility spells   Z/X: item actives   Ctrl + 1-4: talent or stat point",
 		"B: recall   T: base teleport",
 		"G: recapture / pick up / use cell   H: last-hit helper",
 		"F5-F8 (or click the strip): team buffs from pool gold   8: relic",
@@ -217,7 +219,10 @@ func _label(pos: Vector2, font_size: int) -> Label:
 
 
 func _process(_delta: float) -> void:
-	_scores.visible = Game.game_over or Input.is_action_pressed("scoreboard")
+	_scores.visible = Input.is_action_pressed("scoreboard")
+	if _post_game != null:
+		# Holding Tab after the match swaps to the classic scoreboard.
+		_post_game.visible = not _scores.visible
 	if champ == null or not is_instance_valid(champ):
 		return
 	_update_bonds(_delta)
@@ -349,7 +354,7 @@ func minimap_busy() -> bool:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items, _panel, _minimap, _talents, _buffs, _relic_picker]:
+	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	return false
@@ -381,10 +386,40 @@ func _on_slot_dropped(from: int, to: int) -> void:
 
 func _on_match_ended(winner_team: int) -> void:
 	_shop.hide()
-	_banner.visible = true
-	# Move the banner up so the scoreboard fits under it.
-	_anchor(_banner, 0.5, 0.5, 0.5, 0.5, -400, -340, 400, -110)
-	var won: bool = champ != null and winner_team == champ.team
-	var hint := "Back to the lobby for the next draft in a few seconds   Esc: leave" if online else "R: play again   F1: other champion   Esc: main menu"
-	_banner.text = ("Victory" if won else "Defeat") + "\n" + hint
-	_banner.modulate = Color(0.6, 0.85, 1.0) if won else Color(1.0, 0.55, 0.5)
+	_help.hide()
+	_show_post_game(winner_team)
+
+
+## Builds the post-game screen. Offline the stats come from the simulation
+## here; online from the server, which sent them with the result.
+func _show_post_game(winner_team: int) -> void:
+	var rows := []
+	var net = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME) if online else null
+	if net != null and not net.final_stats.is_empty():
+		rows = net.final_stats
+	else:
+		rows = MatchStats.summary_rows(winner_team)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.45)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	_anchor(dim, 0, 0, 1, 1, 0, 0, 0, 0)
+	_post_game = PostGameScreen.new()
+	_post_game.winner_team = winner_team
+	_post_game.online = online
+	_post_game.match_seconds = Game.match_time
+	if champ != null and is_instance_valid(champ):
+		_post_game.my_team = champ.team
+		_post_game.me_id = champ.get_meta("net_id") if champ.has_meta("net_id") else champ.get_instance_id()
+	var sizes := {}
+	for r in rows:
+		sizes[r.team] = sizes.get(r.team, 0) + 1
+	_post_game.map_name = MatchSetup.map_name(sizes.values().max() if not sizes.is_empty() else 1, Game.map_id)
+	if net != null:
+		_post_game.next_draft_in = net.results_time
+	_post_game.set_rows(rows)
+	add_child(_post_game)
+	var h := _post_game.height()
+	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)
+	_post_game.visibility_changed.connect(func() -> void:
+		dim.visible = _post_game.visible)

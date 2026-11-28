@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MvpRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/mvp_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+kda = 25.0
+kill_participation = 10.0
+damage = 15.0
+frontline = 10.0
+support = 10.0
+objectives = 10.0
+gold = 8.0
+farm = 5.0
+crowd_control = 5.0
+vision = 2.0
+win_bonus = 0.1
