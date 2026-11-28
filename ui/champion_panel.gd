@@ -400,15 +400,25 @@ func _draw_stats(font: Font) -> void:
 		_text(font, p, rows[i][0], 12, COL_DIM, 40, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(font, p, rows[i][1], 14, COL_TEXT, 62, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(font, Vector2(x, 92), "CS %d   K/D %d / %d" % [champ.cs, champ.kills, champ.deaths], 13, COL_TEXT, 136, HORIZONTAL_ALIGNMENT_LEFT)
-	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0:
+	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0:
 		var extra := PackedStringArray()
 		if champ.lifesteal > 0.0:
 			extra.append("LS %d%%" % int(champ.lifesteal * 100.0))
-		if champ.armor_pen > 0.0:
-			extra.append("Pen %d%%" % int(champ.armor_pen * 100.0))
-		if champ.energy_pen > 0.0:
-			extra.append("EPen %d%%" % int(champ.energy_pen * 100.0))
+		if champ.armor_pen > 0.0 or champ.flat_armor_pen > 0.0:
+			extra.append("Pen " + _pen_text(champ.armor_pen, champ.flat_armor_pen))
+		if champ.energy_pen > 0.0 or champ.flat_energy_pen > 0.0:
+			extra.append("EPen " + _pen_text(champ.energy_pen, champ.flat_energy_pen))
 		_text(font, Vector2(x, 112), "  ".join(extra), 12, COL_DIM, 132, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+## "30%", "12" or "30%+12": percent pen, flat pen or both.
+func _pen_text(pct: float, flat: float) -> String:
+	var parts := PackedStringArray()
+	if pct > 0.0:
+		parts.append("%d%%" % int(pct * 100.0))
+	if flat > 0.0:
+		parts.append(str(int(flat)))
+	return "+".join(parts)
 
 
 ## Outlined text. `pos` is the baseline-left of a box `width` wide.
