@@ -60,7 +60,7 @@ signal match_over(winner_team: int)
 signal disconnected
 
 ## Bump whenever an RPC signature or the snapshot layout changes.
-const PROTOCOL_VERSION := 4
+const PROTOCOL_VERSION := 5
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -104,6 +104,9 @@ const FLAG_RECALLING := 16
 const FLAG_DASHING := 32
 const FLAG_TARGETABLE := 64
 const FLAG_SILENCED := 128
+const FLAG_BLINDED := 256
+const FLAG_STASIS := 512
+const FLAG_SCANNING := 1024
 
 var is_server := false
 var port := DEFAULT_PORT
@@ -667,6 +670,11 @@ func _describe(u) -> Dictionary:
 	elif u is LaneGate:
 		d.kind = "gate"
 		d.max_hp = u.max_hp
+	elif u is ScanProbe:
+		d.kind = "probe"
+		d.life = u.life
+		d.max_life = u.max_life
+		d.scan = u.scan_radius
 	elif u is Ward:
 		d.kind = "ward"
 		d.life = u.life
@@ -692,6 +700,12 @@ func _flags(u) -> int:
 		f |= FLAG_SLOWED
 	if u.is_silenced():
 		f |= FLAG_SILENCED
+	if u.blind_time > 0.0:
+		f |= FLAG_BLINDED
+	if u.in_stasis():
+		f |= FLAG_STASIS
+	if u is ScanProbe and u.sight_radius > 0.0:
+		f |= FLAG_SCANNING
 	if u.is_champion:
 		if u.is_recalling():
 			f |= FLAG_RECALLING

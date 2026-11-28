@@ -29,6 +29,20 @@ extends Resource
 ##             and `move_speed_pct` for `duration` seconds, and each of its
 ##             attacks and ability hits deals bonus damage (damage + the
 ##             caster's ratios, worked out when cast). Used by item actives.
+## stasis:    the caster goes into stasis for `duration` seconds (untargetable,
+##             immune, can't act).
+## ally_stasis: the allied champion nearest the cursor within cast_range (never
+##             the caster) goes into stasis for `duration` seconds.
+## ally_dash: dashes to the allied champion nearest the cursor within
+##             cast_range (never the caster) at `speed`; on arrival, for
+##             `duration` seconds, `guard_share` of the damage that ally takes
+##             goes to the caster instead.
+## grapple:   a skillshot that passes through minions; the first enemy champion
+##             it hits is slowed and the caster dashes to it at `speed`. An item
+##             active that misses gets half its cooldown back.
+## reveal:    a scan probe flies to the cursor (up to cast_range) and, after
+##             `delay`, reveals a `radius` circle for `duration` seconds, enemy
+##             wards included; those wards are blinded (reveal nothing) as long.
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
 ## repulse) also applies `stun_duration` and `slow_pct` / `slow_duration` to
@@ -42,7 +56,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -83,6 +97,8 @@ extends Resource
 @export var move_speed_pct := 0.0
 ## haste: bonus attack speed as a share (0.4 = 40% more attacks per second).
 @export var attack_speed_pct := 0.0
+## ally_dash: share of the ally's incoming damage taken by the caster (0.3 = 30%).
+@export var guard_share := 0.0
 ## Bonus damage on each hit as a share of the target's missing health
 ## (0.1 = 10% of missing health). Works on empower and on every ability that
 ## hits enemies.

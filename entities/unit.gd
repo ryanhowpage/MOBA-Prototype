@@ -81,6 +81,24 @@ var knocked := false
 var _knock_target := Vector3.ZERO
 var _knock_speed := 0.0
 
+# Stasis (Stasis Projector, Hardlight Cocoon): the unit can't be targeted or
+# damaged and can't act. Apply through enter_stasis.
+var stasis_time := 0.0
+
+# Guard (Interceptor Harness): while guard_time lasts, guard_share of the
+# damage this unit takes goes to guard_by instead. Apply through set_guard.
+var guard_by = null
+var guard_share := 0.0
+var guard_time := 0.0
+## True while this unit is taking damage redirected to it, so two units
+## guarding each other can't bounce it back and forth.
+var _taking_redirect := false
+
+## Sees stealthed units (wards) anywhere in its sight_radius (Survey Drone).
+var true_sight := false
+## A blinded unit reveals no fog until this runs out (Survey Drone on wards).
+var blind_time := 0.0
+
 ## Seconds left during which this champion counts as having attacked an
 ## enemy champion. Nearby enemy minions and towers switch to it.
 var call_for_help_time := 0.0
@@ -128,6 +146,15 @@ func _process(delta: float) -> void:
 
 func _simulate(delta: float) -> void:
 	if not alive:
+		return
+	if guard_time > 0.0:
+		guard_time = maxf(0.0, guard_time - delta)
+	if blind_time > 0.0:
+		blind_time = maxf(0.0, blind_time - delta)
+	if stasis_time > 0.0:
+		stasis_time = maxf(0.0, stasis_time - delta)
+		if stasis_time <= 0.0:
+			targetable = true
 		return
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	call_for_help_time = maxf(0.0, call_for_help_time - delta)
@@ -263,9 +290,16 @@ func _release_attack(t) -> void:
 ## Applies damage and returns how much landed after armor (shields included).
 ## The source's armor penetration counts, and the source is told about the hit.
 func take_damage(amount: float, source) -> float:
-	if not alive:
+	if not alive or in_stasis():
 		return 0.0
 	var src = source if (source != null and is_instance_valid(source)) else null
+	if guard_time > 0.0 and not _taking_redirect and guard_by != null and is_instance_valid(guard_by) \
+			and guard_by != self and guard_by.alive and not guard_by.in_stasis():
+		var moved := amount * guard_share
+		amount -= moved
+		guard_by._taking_redirect = true
+		guard_by.take_damage(moved, source)
+		guard_by._taking_redirect = false
 	var dmg: float
 	if src != null:
 		dmg = src.damage_after_armor(amount, self)
@@ -296,10 +330,52 @@ func _on_damaged(_amount: float, _source) -> void:
 
 # --------------------------------------------------------- crowd control
 
+func in_stasis() -> bool:
+	return stasis_time > 0.0
+
+
+## Freezes the unit for `duration` seconds: untargetable, immune to damage
+## and crowd control, unable to move, attack or cast. Effects already on it
+## keep running out.
+func enter_stasis(duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	stasis_time = maxf(stasis_time, duration)
+	targetable = false
+	cancel_attack()
+	attack_target = null
+	move_target = null
+	knocked = false
+	_on_stasis()
+
+
+func _on_stasis() -> void:
+	pass
+
+
+## For `duration` seconds, `share` (0-1) of the damage this unit takes goes
+## to `guardian` instead (after the guardian's own armor).
+func set_guard(guardian, share: float, duration: float) -> void:
+	if not alive or guardian == null or guardian == self or duration <= 0.0:
+		return
+	guard_by = guardian
+	guard_share = clampf(share, 0.0, 1.0)
+	guard_time = duration
+
+
+func is_guarded() -> bool:
+	return guard_time > 0.0 and guard_by != null and is_instance_valid(guard_by) and guard_by.alive
+
+
+## True if this unit reveals the fog around it right now.
+func reveals_fog() -> bool:
+	return sight_radius > 0.0 and blind_time <= 0.0
+
+
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
 ## A longer stun replaces a shorter one; they don't add up.
 func apply_stun(duration: float) -> void:
-	if not alive or is_structure or duration <= 0.0:
+	if not alive or in_stasis() or is_structure or duration <= 0.0:
 		return
 	stun_time = maxf(stun_time, duration)
 	cancel_attack()
@@ -308,7 +384,7 @@ func apply_stun(duration: float) -> void:
 
 ## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
 func apply_slow(pct: float, duration: float) -> void:
-	if not alive or is_structure or pct <= 0.0 or duration <= 0.0:
+	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0:
 		return
 	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.9)
 	slow_time = maxf(slow_time, duration)
@@ -316,7 +392,7 @@ func apply_slow(pct: float, duration: float) -> void:
 
 ## Stops the unit casting abilities for `duration` seconds. The longer silence wins.
 func apply_silence(duration: float) -> void:
-	if not alive or is_structure or duration <= 0.0:
+	if not alive or in_stasis() or is_structure or duration <= 0.0:
 		return
 	silence_time = maxf(silence_time, duration)
 
@@ -359,7 +435,7 @@ func apply_haste(move_pct: float, attack_pct: float, duration: float) -> void:
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
 func knock_to(dest: Vector3, spd: float) -> void:
-	if not alive or is_structure or is_ward or move_speed <= 0.0:
+	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
 	_knock_target = Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z))
 	_knock_speed = maxf(spd, 1.0)
@@ -405,6 +481,10 @@ func die(killer) -> void:
 	attack_target = null
 	move_target = null
 	_windup_left = -1.0
+	if stasis_time > 0.0:
+		targetable = true
+	stasis_time = 0.0
+	guard_time = 0.0
 	Game.unit_died.emit(self, killer)
 	died.emit(self, killer)
 	_on_death(killer)
