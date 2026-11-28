@@ -23,6 +23,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 Game="*res://core/game.gd"
 Audio="*res://core/audio.gd"
+Display="*res://core/display.gd"
 
 [display]
 

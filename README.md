@@ -14,7 +14,7 @@ both can win.
 
 The first import takes a few seconds while Godot indexes the scripts.
 
-**Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)) and **Quit**. Esc in a match asks, then goes back to the menu.
+**Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)), **Settings** (windowed or fullscreen, volume; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
 
 **Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or the arrow keys) in the champion window, which shows two rows at a time (scroll with the mouse wheel; hover a champion for its model and abilities, Shift + wheel steps through them), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The **Bots** rows under the team size let you pick each bot's champion ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a champion already on that team swaps the two. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
@@ -23,6 +23,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
 
 **Select screen check (optional):** `godot --path . res://tests/select_screenshot.tscn -- /tmp/shots` screenshots single player select at 1v1 and 5v5 and checks the champion window, bot pickers and Start fit the window. It needs a window too.
+
+**Display check (optional):** `godot --path . res://tests/display_fit_screenshot.tscn -- /tmp/shots` switches fullscreen with F11 / Alt+Enter and the Settings panel, checks the choice is saved, then screenshots champion select at 1280x720 and 1600x900. It needs a window.
 
 **Hover card check (optional):** `godot --path . res://tests/hover_preview_screenshot.tscn -- /tmp/shots` hovers champions in single player select and in a hosted draft, scrolls through their abilities, checks the hover card (3D model, passive, Q/W/E/R) and saves screenshots to the folder given. It needs a window, so it doesn't run with `--headless`.
 
@@ -113,7 +115,8 @@ a match, the return to the lobby and the next draft.
 | F5 to F8 (5v5) | Team buffs: Overcharge, Shield Lattice, Relay Sweep, Reinforced Wave |
 | 5 (5v5) | Use your relic's active (Gravity Anchor) |
 | F1 | Back to champion select (restarts the match) |
-| F10 | Audio settings (volume per bus, mute) |
+| F10 | Settings: windowed or fullscreen, volume per bus, mute |
+| F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
 | F2 | Show or hide the controls reminder (top right) |
 
 **Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. At the top, "Recommended for <champion>" shows that champion's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
@@ -149,7 +152,7 @@ Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on t
 
 **Jungle bots.** A bot on Jungle clears the minor camps on its side (the far side from level 6), takes the major camps from level 4 once it reckons it can win the fight alone, and uses their relay cell: it plants a Signal Cell where it is, and takes a Power Cell to the nearest allied tower to overload it (or to the fountain to cash in). It takes the Salvage drones from level 9, or level 6 with an ally at the pit, and picks up the salvage. From level 3 it ganks an enemy champion it can see near it when that enemy is hurt or already fighting one of its allies and its side isn't outnumbered, and gives up after 10 s or at an enemy tower. While it's still too weak for a camp, or nothing respawns soon, it helps the nearest lane. Its thresholds are exports on `core/jungle_ai.gd`.
 
-**Tests:** `tests/jungle_bot_smoke.tscn` (bot picks, lanes, jungle bots), `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (Relay gate, arena, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds).
+**Tests:** `tests/jungle_bot_smoke.tscn` (bot picks, lanes, jungle bots), `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (Relay gate, arena, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds), `tests/minion_lane_smoke.tscn` (minions stay in their lanes).
 
 ## Leveling, ultimates and passives
 
@@ -275,7 +278,8 @@ Every sound is synthesized from scratch by scripts in `tools/sfx_gen/` (numpy on
 
 - **Effects** (`audio/sfx/`, made by `gen.py`): one cast sound per ability kind, an ultimate layer, hits, deaths, towers, minions, gold, level-up, items, recall, wards, Salvage drones, ruins, the Relay gate (waiting for that objective), kill alerts, win and lose, and UI clicks.
 - **Champions** (`audio/sfx/champions/<id>_<slot>.wav`, made by `champions.py`): every champion has its own Q, W, E and R casts, auto-attack and death. Each has a profile (pitch, timbre, noise colour, grit) and a signature motif: Ballast's cargo chains, Rime's ice, Kite's drone rotors, Lumen's medical beeps, Salvor's tug engine and so on. Ability kinds are read from `data/<id>.tres`, so after a kit change run `python3 tools/sfx_gen/champions.py .` again. The per-kind sounds are the fallback.
-- **Audio manager** (`core/audio.gd`, autoload `Audio`): buses Master, SFX, UI, Music and Voice; volumes saved in `user://audio_settings.cfg` and edited with F10 or the main menu's Audio settings button. World sounds play in 3D from where they happen, heard from the ground under the middle of the screen. Enemy sounds hidden in the fog of war are silent. Each sound's volume, pitch spread and how many copies can overlap is in `Audio.MIX`.
+- **Display** (`core/display.gd`, autoload `Display`): windowed or borderless fullscreen, switched with F11, Alt+Enter or the Settings panel and saved in `user://display_settings.cfg`.
+- **Audio manager** (`core/audio.gd`, autoload `Audio`): buses Master, SFX, UI, Music and Voice; volumes saved in `user://audio_settings.cfg` and edited with F10 or the main menu's Settings button. World sounds play in 3D from where they happen, heard from the ground under the middle of the screen. Enemy sounds hidden in the fog of war are silent. Each sound's volume, pitch spread and how many copies can overlap is in `Audio.MIX`.
 - **Events:** the simulation reports what happened through `Game.fx` (`Game.emit_fx("cast", champ, ...)`) and never waits on sound; the audio manager listens. A dedicated server runs without sound.
 - **Music and voice** are hooks: drop files in `audio/music/` and `audio/voice/` (see the README in each) and they play.
 

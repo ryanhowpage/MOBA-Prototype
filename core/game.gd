@@ -354,13 +354,20 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("toggle_fullscreen", KEY_F11)
+	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
 
 
-func _add_key(action: String, key: Key, ctrl := false) -> void:
-	if InputMap.has_action(action):
-		return
-	InputMap.add_action(action)
+## Binds `key` to `action`, registering the action if it's new. Call it again
+## with the same action to add a second key (F11 and Alt+Enter).
+func _add_key(action: String, key: Key, ctrl := false, alt := false) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
 	var ev := InputEventKey.new()
 	ev.physical_keycode = key
 	ev.ctrl_pressed = ctrl
+	ev.alt_pressed = alt
+	for old in InputMap.action_get_events(action):
+		if old is InputEventKey and old.physical_keycode == key and old.ctrl_pressed == ctrl and old.alt_pressed == alt:
+			return
 	InputMap.action_add_event(action, ev)
