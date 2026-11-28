@@ -58,6 +58,10 @@ extends Resource
 @export var major_camps := PackedVector2Array()
 @export var minor_camp: CampData
 @export var major_camp: CampData
+## Relay cell each major camp drops, in the same order as major_camps
+## ("power" or "signal"). Red's mirrored camps drop the same kinds, so each
+## side has one of each.
+@export var major_camp_cells := PackedStringArray(["power", "signal"])
 
 @export_group("Bots")
 ## Lane index for each team slot (slot 0 on blue is you). Positionless: this

@@ -32,4 +32,5 @@ minor_camps = PackedVector2Array(-36, -10, -22, -8, -22, 10, 10, 36, 8, 22, -10,
 major_camps = PackedVector2Array(-30, 2, -2, 30)
 minor_camp = ExtResource("2_minor")
 major_camp = ExtResource("3_major")
+major_camp_cells = PackedStringArray("power", "signal")
 bot_lanes = PackedInt32Array(0, 1, 2, 2, 0)

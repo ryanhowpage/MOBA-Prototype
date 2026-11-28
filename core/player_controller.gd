@@ -19,6 +19,8 @@ var cam: CameraRig = null
 ## Set by main.gd; asked whether the mouse is over a HUD panel.
 var hud: Hud = null
 var _awaiting_attack_move := false
+## 5v5: T pressed, waiting for a left-click (map or minimap) to pick where to teleport.
+var teleport_picking := false
 var _show_range := false
 
 
@@ -33,7 +35,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			_awaiting_attack_move = false
+			teleport_picking = false
 			_right_click()
+		elif event.button_index == MOUSE_BUTTON_LEFT and teleport_picking:
+			_pick_teleport(cam.mouse_ground_point())
 		elif event.button_index == MOUSE_BUTTON_LEFT and _awaiting_attack_move:
 			_awaiting_attack_move = false
 			_attack_move()
@@ -59,6 +64,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.stop()
 	elif event.is_action_pressed("recall"):
 		champ.start_recall()
+	elif event.is_action_pressed("base_teleport"):
+		# 5v5: T, then left-click near a destination on the map or minimap.
+		if Game.team_systems != null:
+			var why: String = Game.team_systems.why_cannot_teleport(champ)
+			if why != "":
+				teleport_picking = false
+				if hud != null:
+					hud.notice(why)
+			else:
+				teleport_picking = not teleport_picking
+				if teleport_picking and hud != null:
+					hud.notice("Teleport: left-click a lit destination (map or minimap)")
+					hud.listen_minimap_clicks(_pick_teleport)
 	elif event.is_action_pressed("interact"):
 		# 5v5: recapture a ruin or pick up a drone drop (core/team_systems.gd).
 		if Game.team_systems != null:
@@ -75,6 +93,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	if hud != null:
+		hud.set_teleport_preview(teleport_picking)
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		return
 	# Holding right mouse on open ground keeps steering toward the cursor.
@@ -84,6 +104,15 @@ func _process(_delta: float) -> void:
 		var p := cam.mouse_ground_point()
 		if _enemy_at(p) == null:
 			champ.order_move(p)
+
+
+func _pick_teleport(p: Vector3) -> void:
+	if not teleport_picking:
+		return
+	teleport_picking = false
+	var why: String = Game.team_systems.start_teleport(champ, p)
+	if hud != null:
+		hud.notice(why)
 
 
 func _right_click() -> void:

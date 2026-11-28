@@ -70,6 +70,8 @@ var recall_left := -1.0
 ## teleport): stand still for `channel_time`, then `_channel_done` runs.
 ## Anything that cancels recall cancels it too.
 var channel_left := -1.0
+## The relay cell this champion carries (5v5), or null. Slows, blocks recall.
+var carried_cell = null
 var channel_time := 0.0
 var channel_label := ""
 var _channel_done := Callable()
@@ -303,6 +305,14 @@ func _simulate(delta: float) -> void:
 	super._simulate(delta)
 
 
+## Carrying a relay cell slows you (TeamRules.carrier_slow).
+func current_move_speed() -> float:
+	var s := super.current_move_speed()
+	if carried_cell != null and Game.rules != null:
+		s *= 1.0 - Game.rules.carrier_slow
+	return s
+
+
 func at_fountain() -> bool:
 	return Game.flat_dist(global_position, spawn_point) <= FOUNTAIN_RADIUS
 
@@ -378,7 +388,7 @@ func order_place_ward(p: Vector3) -> bool:
 
 
 func start_recall() -> void:
-	if not alive or dashing or recall_left >= 0.0:
+	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
 	stop()
 	recall_left = RECALL_TIME

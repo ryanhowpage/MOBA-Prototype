@@ -101,7 +101,7 @@ func _ready() -> void:
 Q W E R: abilities at cursor   Ctrl + key: learn a rank   B: recall   C: attack range
 Space: centre camera   Y: lock/unlock camera   Wheel: zoom
 H: last-hit helper (practice aid, off by default)
-P: shop (buy at your fountain)   Tab (hold): scoreboard   G: recapture ruin / pick up
+P: shop (buy at your fountain)   Tab (hold): scoreboard   G: recapture / pick up / use cell   T: base teleport
 " + ("Esc: leave the match" if online else "F1: champion select (restarts the match)   Esc: main menu")
 
 	# Added last so it draws over everything else.
@@ -161,6 +161,30 @@ func _connect_team_systems() -> void:
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % ["Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
+
+
+var _minimap_listener := Callable()
+
+
+## Lights base teleport destinations on the minimap while picking one.
+func set_teleport_preview(on: bool) -> void:
+	if _minimap != null:
+		_minimap.show_teleports = on
+
+
+## Routes the next minimap left-click to `cb` (a world point), e.g. for
+## picking a base teleport destination.
+func listen_minimap_clicks(cb: Callable) -> void:
+	_minimap_listener = cb
+	if not _minimap.world_clicked.is_connected(_on_minimap_clicked):
+		_minimap.world_clicked.connect(_on_minimap_clicked)
+
+
+func _on_minimap_clicked(p: Vector3) -> void:
+	if _minimap_listener.is_valid():
+		var cb := _minimap_listener
+		_minimap_listener = Callable()
+		cb.call(p)
 
 
 ## Short message in the feed (top right), e.g. why G did nothing.
