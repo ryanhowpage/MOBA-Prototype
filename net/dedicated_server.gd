@@ -74,8 +74,9 @@ signal disconnected
 ## 8: effect recipes and events, status flags; see visuals/fx_director.gd.
 ## 9: flat armor and energy pen and their items.
 ## 10: recall animations. 11: teleport animations and assist gold.
-## 12: base teleport online. 13: map choice and the leader's lobby settings).
-const PROTOCOL_VERSION := 13
+## 12: base teleport online. 13: map choice and the leader's lobby settings.
+## 14: post-game stats rows ride with the match result).
+const PROTOCOL_VERSION := 14
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -185,6 +186,11 @@ var draft_state := {}
 var known_units := {}
 var last_roster: Array = []
 var winner_team := -1
+## Client: every champion's post-game stats row (MatchStats.summary_rows),
+## MVP scored by the server, sent with the match result. Empty until then.
+var final_stats: Array = []
+## Client: seconds the server shows the results before the next lobby.
+var results_time := -1.0
 ## Process id of the server this game started for "Host game", or 0.
 var hosted_pid := 0
 
@@ -265,6 +271,7 @@ func _read_args() -> void:
 				draft_rules.lobby_countdown = 0.5
 				draft_rules.final_time = 0.5
 				draft_rules.bot_pick_delay = 0.0
+				draft_rules.results_time = minf(draft_rules.results_time, 10.0)
 
 
 ## Called by server_main.gd every time its scene is ready (at boot, and after
@@ -937,7 +944,9 @@ func _on_match_ended(team: int) -> void:
 		return
 	print("DedicatedServer: %s team wins; back to the lobby in %d s"
 		% ["Blue" if team == Game.TEAM_BLUE else "Red", int(draft_rules.results_time)])
-	_match_over.rpc(team)
+	# Post-game stats come from the server's simulation, scored once here so
+	# every client shows the same MVP.
+	_match_over.rpc(team, MatchStats.summary_rows(team), draft_rules.results_time)
 	phase = PHASE_RESULTS
 	_restart_left = draft_rules.results_time
 
@@ -1413,6 +1422,7 @@ func _clear_client_state() -> void:
 	known_units.clear()
 	last_roster = []
 	winner_team = -1
+	final_stats = []
 
 
 func _on_connected() -> void:
@@ -1476,6 +1486,7 @@ func _lobby(info: Dictionary) -> void:
 		draft_state = {}
 		known_units.clear()
 		winner_team = -1
+		final_stats = []
 	lobby_received.emit(info)
 
 
@@ -1491,6 +1502,7 @@ func _welcome(champ_id: int, team: int) -> void:
 	known_units.clear()
 	last_roster = []
 	winner_team = -1
+	final_stats = []
 	my_champ_id = champ_id
 	my_team = team
 	welcomed.emit(champ_id, team)
@@ -1564,6 +1576,8 @@ func _notice(text: String, color: Color) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _match_over(team: int) -> void:
+func _match_over(team: int, stats: Array, results_seconds: float) -> void:
+	final_stats = stats
+	results_time = results_seconds
 	winner_team = team
 	match_over.emit(team)

@@ -14,8 +14,9 @@ extends Resource
 @export var lobby_countdown := 5.0
 ## Most seconds the server waits for clients to load the match.
 @export var load_timeout := 15.0
-## Seconds the results stay up before everyone goes back to the lobby.
-@export var results_time := 10.0
+## Seconds the post-game screen (results, stats and MVP) stays up before
+## everyone goes back to the lobby.
+@export var results_time := 30.0
 
 @export_group("Bans")
 ## Bans per team, indexed by champions per team (index 0 unused). The

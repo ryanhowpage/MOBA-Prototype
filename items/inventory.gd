@@ -377,7 +377,7 @@ func _tick_restores(delta: float) -> void:
 		var step := minf(delta, r.left)
 		r.left -= delta
 		if r.hp_rate > 0.0:
-			champ.heal(r.hp_rate * step)
+			champ.heal(r.hp_rate * step, champ)
 		if r.mana_rate > 0.0:
 			champ.mana = minf(champ.max_mana, champ.mana + r.mana_rate * step)
 		if r.left <= 0.0:
@@ -434,8 +434,7 @@ func on_damaged() -> void:
 		return
 	_last_stand_cooldown = it.param("cooldown", 60.0)
 	var amount: float = it.param("shield", 150.0) + it.param("shield_per_level", 15.0) * champ.level
-	champ.shield = maxf(champ.shield, amount)
-	champ.shield_time = maxf(champ.shield_time, it.param("duration", 3.0))
+	champ.grant_shield(amount, it.param("duration", 3.0), champ)
 
 
 ## Any unit died. Enemy minions dying near the champion without its last hit

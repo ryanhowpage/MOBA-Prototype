@@ -134,6 +134,8 @@ var attack_counter := 0
 ## Heal over time from abilities (ally_heal with a duration).
 var hot_rate := 0.0
 var hot_time := 0.0
+## Champion credited with the heal over time's healing (post-game stats).
+var hot_source = null
 
 var dashing := false
 var _dash_target := Vector3.ZERO
@@ -165,6 +167,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	data = d
 	team = t
 	is_champion = true
+	stats = MatchStats.new()
 	unit_name = d.display_name
 	inventory = Inventory.new(self)
 	gold = Shop.starting_gold()
@@ -385,6 +388,7 @@ func _simulate(delta: float) -> void:
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
 	if not alive:
 		respawn_left -= delta
+		stats.time_dead += delta
 		if respawn_left <= 0.0:
 			_respawn()
 		return
@@ -399,7 +403,7 @@ func _simulate(delta: float) -> void:
 	heal(hp_regen * delta)
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	if hot_time > 0.0:
-		heal(hot_rate * minf(delta, hot_time))
+		heal(hot_rate * minf(delta, hot_time), hot_source)
 		hot_time = maxf(0.0, hot_time - delta)
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
@@ -543,6 +547,7 @@ func order_place_ward(p: Vector3) -> bool:
 	if Game.flat_dist(here, dest) > reach:
 		dest = here + (dest - here).normalized() * reach
 	inventory.ward_charges -= 1
+	stats.wards_placed += 1
 	var w := Ward.new()
 	w.configure(team, self, it)
 	Game.world.add_child(w)
@@ -957,11 +962,10 @@ func _fire_passive(p: PassiveData, target) -> void:
 			if t_ok:
 				target.apply_stun(p.duration)
 		"shield_self":
-			shield = maxf(shield, amt)
-			shield_time = maxf(shield_time, p.duration)
+			grant_shield(amt, p.duration, self)
 			Relics.on_support(self, self, "shield")
 		"heal_self":
-			heal(amt)
+			heal(amt, self)
 		"shield_allies", "heal_allies":
 			for u in Game.units:
 				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
@@ -969,10 +973,9 @@ func _fire_passive(p: PassiveData, target) -> void:
 				if Game.flat_dist(u.global_position, global_position) > p.radius:
 					continue
 				if p.effect == "heal_allies":
-					u.heal(amt)
+					u.heal(amt, self)
 				else:
-					u.shield = maxf(u.shield, amt)
-					u.shield_time = maxf(u.shield_time, p.duration)
+					u.grant_shield(amt, p.duration, self)
 				Relics.on_support(self, u, "heal" if p.effect == "heal_allies" else "shield")
 		"haste_self":
 			apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
@@ -986,12 +989,13 @@ func _fire_passive(p: PassiveData, target) -> void:
 
 ## Heals `total` health spread over `duration` seconds. A stronger heal over
 ## time replaces a weaker one.
-func apply_heal_over_time(total: float, duration: float) -> void:
+func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 	if not alive or duration <= 0.0:
 		return
 	var rate := total / duration
 	if hot_time <= 0.0 or rate >= hot_rate:
 		hot_rate = rate
+		hot_source = source
 	hot_time = maxf(hot_time, duration)
 
 
@@ -1170,12 +1174,16 @@ func _item_bonuses() -> Dictionary:
 
 
 ## Restores health, reduced while wounded. Fountain healing bypasses this.
-func heal(amount: float) -> void:
+## `source`, a champion, gets credit in its post-game healing for what the
+## health actually went up by (leave it null for regeneration).
+func heal(amount: float, source = null) -> void:
 	if not alive or amount <= 0.0:
 		return
 	if wounded_time > 0.0:
 		amount *= 1.0 - wound_strength
+	var before := hp
 	hp = minf(max_hp, hp + amount)
+	MatchStats.record_heal(source, self, hp - before)
 
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
@@ -1186,7 +1194,7 @@ func apply_wounds(strength: float, duration: float) -> void:
 
 func _on_attack_landed(_target, amount: float) -> void:
 	if lifesteal > 0.0:
-		heal(amount * lifesteal)
+		heal(amount * lifesteal, self)
 
 
 func _on_damage_dealt(target, amount: float) -> void:
