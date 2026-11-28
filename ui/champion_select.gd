@@ -11,6 +11,9 @@ extends CanvasLayer
 ##
 ## Click a card or press 1-9 (or the arrow keys) to pick. Enter or Start begins.
 ## Cards wrap into a grid of GRID_COLUMNS, so the whole roster fits on screen.
+## Hovering a card shows that champion's 3D model turning beside it, with its
+## passive and abilities (ui/champion_hover_card.gd; scroll the mouse wheel to
+## step through them).
 
 signal confirmed(pick: ChampionData, team_size: int)
 
@@ -55,6 +58,9 @@ var relic_ids: Array = []
 var _relics_custom := false
 var _relic_row: HBoxContainer
 var _relic_buttons: Array = []
+## Card under the mouse (-1 for none) and the floating card beside it.
+var _hover := -1
+var _hover_card: ChampionHoverCard
 
 
 func _ready() -> void:
@@ -214,6 +220,8 @@ func _build() -> void:
 	var start_row := CenterContainer.new()
 	start_row.add_child(start)
 	col.add_child(start_row)
+	_hover_card = ChampionHoverCard.new()
+	add_child(_hover_card)
 
 
 func _make_card(i: int, d: ChampionData) -> PanelContainer:
@@ -243,10 +251,8 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	for a in d.abilities:
 		if a == null:
 			continue
-		var l := _label("%s  %s" % [a.key, a.display_name], 13)
-		l.tooltip_text = AbilityText.describe(a)
-		l.mouse_filter = Control.MOUSE_FILTER_PASS
-		box.add_child(l)
+		# Full ability text is on the hover card (scroll to step through).
+		box.add_child(_label("%s  %s" % [a.key, a.display_name], 13))
 
 	var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
 	var stats := _label("%d HP  %d AD  %s" % [int(d.max_hp), int(d.attack_damage), ranged], 12)
@@ -290,6 +296,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		_confirm()
 	else:
 		return
+	get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	var at := -1
+	var mouse := get_viewport().get_mouse_position()
+	for i in _cards.size():
+		if _cards[i].is_visible_in_tree() and _cards[i].get_global_rect().has_point(mouse):
+			at = i
+			break
+	if at != _hover:
+		_set_hover(at)
+
+
+func _set_hover(i: int) -> void:
+	_hover = i
+	if i < 0:
+		_hover_card.show_for(null, Rect2())
+	else:
+		_hover_card.show_for(_champions[i], _cards[i].get_global_rect())
+
+
+## Mouse wheel over a card steps through its passive and abilities.
+func _input(event: InputEvent) -> void:
+	if _hover < 0 or not (event is InputEventMouseButton and event.pressed):
+		return
+	if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_hover_card.cycle(1)
+	elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_hover_card.cycle(-1)
+	else:
+		return
+	_hover_card.show_for(_champions[_hover], _cards[_hover].get_global_rect())
 	get_viewport().set_input_as_handled()
 
 
