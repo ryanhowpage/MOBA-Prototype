@@ -117,6 +117,15 @@ func order_undo() -> bool:
 	return true
 
 
+func order_swap_slots(a: int, b: int) -> bool:
+	if inventory == null or a == b or a < 0 or b < 0 or a >= Inventory.ITEM_SLOTS or b >= Inventory.ITEM_SLOTS:
+		return false
+	if inventory.get_slot(a) == null and inventory.get_slot(b) == null:
+		return false
+	net.send_swap_slots(a, b)
+	return true
+
+
 func order_use_consumable(item_id: String) -> bool:
 	var it := Shop.get_item(item_id)
 	if it == null or inventory == null or inventory.why_cannot_use(it) != "":

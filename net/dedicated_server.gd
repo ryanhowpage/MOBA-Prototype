@@ -738,7 +738,7 @@ func _private_state(c) -> Dictionary:
 		"talents": c.talent_picks.duplicate(), "target": _id_of(c.attack_target),
 		"ward_charges": inv.ward_charges if inv != null else 0,
 		"active_cooldowns": inv.active_cooldowns.duplicate() if inv != null else {},
-		"consumables": inv.consumables.duplicate() if inv != null else {},
+		"counts": inv.counts.duplicate() if inv != null else [],
 		"restores": _restores_state(inv),
 		"spells": Spells.ids_of(c.spells), "spell_cooldowns": c.spell_cooldowns.duplicate(),
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
@@ -1161,12 +1161,20 @@ func rpc_sell(slot: int) -> void:
 		c.order_sell(slot)
 
 
-## 1 / 2: use one consumable from the consumable bar.
+## Number key on a consumable's slot: drink one.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_use_consumable(item_id: String) -> void:
 	var c = _order_champ()
 	if c != null and item_id.length() <= MAX_ITEM_ID_LENGTH:
 		c.order_use_consumable(item_id)
+
+
+## Dragging an item on the item bar: swap two item slots (0-5).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_swap_slots(a: int, b: int) -> void:
+	var c = _order_champ()
+	if c != null and a >= 0 and b >= 0 and a < Inventory.ITEM_SLOTS and b < Inventory.ITEM_SLOTS:
+		c.order_swap_slots(a, b)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -1277,6 +1285,7 @@ func send_buy(item_id: String) -> void: rpc_buy.rpc_id(1, item_id)
 func send_sell(slot: int) -> void: rpc_sell.rpc_id(1, slot)
 func send_undo() -> void: rpc_undo.rpc_id(1)
 func send_use_consumable(item_id: String) -> void: rpc_use_consumable.rpc_id(1, item_id)
+func send_swap_slots(a: int, b: int) -> void: rpc_swap_slots.rpc_id(1, a, b)
 
 
 ## D / F: utility spell `index` (0 or 1). Revive works while dead. The
