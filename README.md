@@ -269,8 +269,10 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Salvager's Kit | Starter (quest) | 400 | | +50 health, +0.5 health/s | Share a lane, still earn |
 | Sensor Buoy | Starter (ward slot) | 0 | | 2 charges (start with 1, one back every 90 s), 75 s wards, 2 standing at once | Place wards for vision |
 | Vibro Knife | Component | 350 | | +10 AD | Attack damage |
+| Tungsten Slug | Component | 450 | | +10 AD, +6 armor pen | Attack damage and armor pen |
 | Servo Gloves | Component | 300 | | +12% attack speed | Attack speed |
 | Flux Cell | Component | 400 | | +20 AP | Ability power |
+| Phase Lens | Component | 450 | | +15 AP, +6 energy pen | Ability power and energy pen |
 | Tempo Chip | Component | 300 | | +10 ability haste | Ability haste |
 | Flak Vest | Component | 300 | | +15 armor | Armor |
 | Faraday Weave | Component | 300 | | +15 energy resist | Energy resist |
@@ -279,7 +281,8 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Charge Cell | Component | 350 | | +250 mana | Mana |
 | Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
 | Pulse Repeater | Completed | 1800 | Servo Gloves x2, Vibro Knife | +50% attack speed, +15 AD | Attack much faster |
-| Hull Piercer | Completed | 2000 | Vibro Knife x2 | +30 AD, kinetic damage ignores 30% armor | Pierce through enemy armor |
+| Hull Piercer | Completed | 2000 | Vibro Knife, Tungsten Slug | +30 AD, 30% armor pen | Pierce through enemy armor |
+| Quantum Shiv | Completed | 1900 | Vibro Knife, Tungsten Slug, Tempo Chip | +30 AD, +15 armor pen, +10 ability haste | Cut through light armor |
 | Scrambler Blade | Completed | 1700 | Vibro Knife, Vital Cell | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
 | Singularity Core | Completed | 1800 | Flux Cell x2 | +75 AP | Make spells hit harder |
 | Chrono Spindle | Completed | 1600 | Tempo Chip, Flux Cell | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
@@ -290,13 +293,16 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Armored Thrusters | Completed (boots) | 900 | Mag Boots, Flak Vest | +0.7 move speed, +20 armor | Fast feet, hard to hurt |
 | Insulated Thrusters | Completed (boots) | 900 | Mag Boots, Faraday Weave | +0.7 move speed, +20 energy resist | Fast feet, shrug off spells |
 | Vector Thrusters | Completed (boots) | 900 | Mag Boots, Tempo Chip | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
+| Sabot Thrusters | Completed (boots) | 1000 | Mag Boots, Tungsten Slug | +0.7 move speed, +5 AD, +10 armor pen | Fast feet, piercing hits |
+| Overcharge Thrusters | Completed (boots) | 1000 | Mag Boots, Phase Lens | +0.7 move speed, +10 AP, +10 energy pen | Fast feet, piercing spells |
 | Drift Thrusters | Completed (boots) | 1000 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
 | Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 AD, +16% lifesteal | Heal big from attacks |
 | Fusion Lattice | Completed | 1600 | Charge Cell, Flux Cell | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
 | Cycle Edge | Completed | 1700 | Vibro Knife, Tempo Chip x2 | +25 AD, +20 ability haste | Hit hard, cast often |
 | Riot Gauntlet | Completed | 1800 | Vibro Knife, Flak Vest, Vital Cell | +20 AD, +30 armor, +150 health | Hit back and hold ground |
 | Polarity Edge | Completed | 1800 | Vibro Knife, Faraday Weave, Vital Cell | +20 AD, +30 energy resist, +150 health | Hit back against spells |
-| Fracture Emitter | Completed | 2000 | Flux Cell x2 | +45 AP, ignore 25% energy resist | Spells pierce energy resist |
+| Fracture Emitter | Completed | 2000 | Flux Cell, Phase Lens | +45 AP, 25% energy pen | Spells pierce energy resist |
+| Pulsar Focus | Completed | 1900 | Flux Cell, Phase Lens, Tempo Chip | +50 AP, +15 energy pen, +10 ability haste | Spells punch through shields |
 | Nebula Veil | Completed | 1900 | Flux Cell, Faraday Weave x2 | +40 AP, +35 energy resist | Spell power that resists spells |
 | Signal Jammer | Completed | 1700 | Flux Cell, Vital Cell | +35 AP, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut healing with spells |
 | Lifeline Rig | Completed | 1600 | Tempo Chip, Vital Cell | +20 ability haste, +200 health, +1.5 mana/s | Cast often, stay sturdy |
@@ -320,7 +326,7 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 
 Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Beepis's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor reduces kinetic damage and energy resist reduces energy damage (see Damage types below).
 
-**Damage types:** every hit is kinetic, energy or true. Kinetic damage (champion auto-attacks, melee and cannon minions, jungle monsters, attack damage abilities, Salvage Claw) is reduced by **armor**; energy damage (ability power abilities, towers, caster minions, the Relay Beast's slam, bond combos, Thermite Tag) by **energy resist**; true damage by neither (nothing deals it yet; it is there for future abilities). Both work the same way: with R resist you take 100 / (100 + R) of the damage, after the attacker's penetration (Hull Piercer for armor, Fracture Emitter for energy resist). Each ability names its type (`damage_type` in its `AbilityData`; "auto" picks energy when `ap_ratio` is above `ad_ratio`), and tooltips, the Champions screen and the hover card say which it is. Champions start with energy resist by class (Tank 32 +2.0 per level, Engage 32 +1.75, Fighter 32 +1.5, Warden 30 +1.75, Assassin 30 +1.25, Mage and Enchanter 30 +1.0, Marksman 28 +1.0). Towers, cores, gates, cannon minions, camps, drones and the Relay Beast have energy resist too. Bots swap armor items for their energy resist twins (Hullplate Armor to Faraday Shroud, Armored to Insulated Thrusters, Riot Gauntlet to Polarity Edge) when the enemy team deals mostly energy damage, and back when it deals mostly kinetic (`energy_swaps` / `kinetic_swaps` in `shop_rules.tres`). Test: `godot --headless --path . res://tests/damage_types_smoke.tscn`.
+**Damage types:** every hit is kinetic, energy or true. Kinetic damage (champion auto-attacks, melee and cannon minions, jungle monsters, attack damage abilities, Salvage Claw) is reduced by **armor**; energy damage (ability power abilities, towers, caster minions, the Relay Beast's slam, bond combos, Thermite Tag) by **energy resist**; true damage by neither (nothing deals it yet; it is there for future abilities). Both work the same way: with R resist you take 100 / (100 + R) of the damage, after the attacker's penetration. **Pen** comes in two kinds for each resist: percent pen ignores a share of it (Hull Piercer 30% armor pen, Fracture Emitter 25% energy pen; best against targets that stack resist) and flat pen then ignores a number of points (Tungsten Slug, Quantum Shiv and Sabot Thrusters for armor; Phase Lens, Pulsar Focus and Overcharge Thrusters for energy resist; best against squishy targets). Pen never takes a resist below 0, armor pen only helps kinetic damage and energy pen only energy damage. Test: `godot --headless --path . res://tests/penetration_smoke.tscn`. Each ability names its type (`damage_type` in its `AbilityData`; "auto" picks energy when `ap_ratio` is above `ad_ratio`), and tooltips, the Champions screen and the hover card say which it is. Champions start with energy resist by class (Tank 32 +2.0 per level, Engage 32 +1.75, Fighter 32 +1.5, Warden 30 +1.75, Assassin 30 +1.25, Mage and Enchanter 30 +1.0, Marksman 28 +1.0). Towers, cores, gates, cannon minions, camps, drones and the Relay Beast have energy resist too. Bots swap armor items for their energy resist twins (Hullplate Armor to Faraday Shroud, Armored to Insulated Thrusters, Riot Gauntlet to Polarity Edge) when the enemy team deals mostly energy damage, and back when it deals mostly kinetic (`energy_swaps` / `kinetic_swaps` in `shop_rules.tres`). Test: `godot --headless --path . res://tests/damage_types_smoke.tscn`.
 
 ## Audio
 
