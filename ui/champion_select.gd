@@ -14,6 +14,8 @@ extends CanvasLayer
 ## inside a scrolling window GRID_VISIBLE_ROWS tall (one row in a short
 ## window; mouse wheel or the scroll bar), so the bot rows, relics and Start
 ## have room below it from 1280x720 up.
+## Below the bots, pick your two utility spells (D and F; ui/spell_picker.gd).
+## They follow the picked champion's class pair until you change them.
 ## Hovering a card shows that champion's 3D model turning beside it, with its
 ## passive and abilities (ui/champion_hover_card.gd; Shift + mouse wheel to
 ## step through them).
@@ -71,6 +73,12 @@ var relic_ids: Array = []
 var _relics_custom := false
 var _relic_row: HBoxContainer
 var _relic_buttons: Array = []
+## Your two utility spell ids, D then F (main.gd reads it on confirm).
+var spell_ids: Array = []
+## True once the player has changed their spells (otherwise they follow the
+## picked champion's class pair).
+var _spells_custom := false
+var _spell_picker: SpellPicker
 ## Card under the mouse (-1 for none) and the floating card beside it.
 var _hover := -1
 var _hover_card: ChampionHoverCard
@@ -85,6 +93,9 @@ func _ready() -> void:
 			_selected = maxi(0, _index_of(setup.blue_team[0]))
 	if Game.picked_team_size > 0 and setup != null:
 		_team_size = clampi(Game.picked_team_size, 1, setup.max_team_size())
+	if not Game.picked_spells.is_empty():
+		spell_ids = Spells.checked_ids(Game.picked_spells)
+		_spells_custom = true
 	bot_champions = Game.picked_bot_champions.duplicate(true)
 	bot_lanes = Game.picked_bot_lanes.duplicate(true)
 	for t in 2:
@@ -211,6 +222,12 @@ func _build() -> void:
 	bots_center.add_child(_bots_box)
 	col.add_child(bots_center)
 	_build_bots()
+	# Utility spells: two of the pool, on D and F.
+	_spell_picker = SpellPicker.new()
+	_spell_picker.button_width = 108.0
+	_spell_picker.ids = spell_ids.duplicate()
+	_spell_picker.changed.connect(_on_spells_changed)
+	col.add_child(_spell_picker)
 	# Relay gate relic loadout (5v5 only): pick 3 of the 8.
 	_relic_row = HBoxContainer.new()
 	_relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -422,6 +439,11 @@ func _toggle_relic(id: String) -> void:
 	_refresh()
 
 
+func _on_spells_changed(ids: Array) -> void:
+	_spells_custom = true
+	spell_ids = ids.duplicate()
+
+
 func _select(i: int) -> void:
 	_selected = i
 	if _grid_scroll != null and i < _cards.size():
@@ -539,6 +561,10 @@ func _refresh() -> void:
 	var pick: ChampionData = _champions[_selected]
 	if not _relics_custom:
 		relic_ids = Relics.default_loadout(pick.champion_class).map(func(r): return r.id)
+	if not _spells_custom:
+		spell_ids = Spells.default_ids(pick.champion_class)
+	_spell_picker.set_class(pick.champion_class)
+	_spell_picker.show_ids(spell_ids)
 	_relic_row.visible = _team_size >= 5 and not online
 	var all_relics := Relics.all()
 	for i in _relic_buttons.size():

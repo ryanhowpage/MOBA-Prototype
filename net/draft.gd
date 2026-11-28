@@ -17,6 +17,11 @@ extends RefCounted
 ## hovered champion is used if it is still free, else a random free one
 ## (bans are skipped instead).
 ##
+## Utility spells: every seat also takes two spells (ids from data/spells/).
+## A player sets theirs with set_spells() at any time until the draft is done;
+## only teammates see them. A seat that never chose takes its champion's class
+## pair (Spells.default_ids), and so does every bot (see spells()).
+##
 ## Usage: new(), then setup(), then set_human() for the human seats, then
 ## start(), then tick(delta) every frame. hover() and lock() apply a player's
 ## choices; they return "" or a reason. state_for(team) is what that team's
@@ -39,7 +44,8 @@ var team_size := 1
 ## Every champion that may be drafted (ChampionData).
 var pool: Array = []
 ## seats[team][seat] = {human: bool, peer: int, name: String,
-## pick: ChampionData or null, hover: ChampionData or null}
+## pick: ChampionData or null, hover: ChampionData or null,
+## spells: Array of spell ids (empty = class pair)}
 var seats: Array = []
 ## bans[team] = Array of ChampionData (null for a skipped ban)
 var bans: Array = []
@@ -80,7 +86,7 @@ func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 	for t in team_count:
 		var row: Array = []
 		for s in team_size:
-			row.append({"human": false, "peer": 0, "name": "", "pick": null, "hover": null})
+			row.append({"human": false, "peer": 0, "name": "", "pick": null, "hover": null, "spells": []})
 		seats.append(row)
 		bans.append([])
 	_build_turns(posmod(first_team, team_count))
@@ -134,6 +140,7 @@ func set_human(team: int, seat: int, human: bool, peer := 0, player_name := "") 
 	s.name = player_name if human else ""
 	if not human:
 		s.hover = null
+		s.spells = []
 	if phase == PHASE_BAN or phase == PHASE_PICK:
 		_plan_bots(true)
 	changed.emit()
@@ -212,6 +219,43 @@ func lock(team: int, seat: int, champ: ChampionData) -> String:
 	return ""
 
 
+## The player in (team, seat) takes utility spells `ids` (D then F). Allowed
+## until the draft is done. Returns "" or why it was refused.
+func set_spells(team: int, seat: int, ids: Array) -> String:
+	if not _valid_seat(team, seat):
+		return "No such seat."
+	if phase == PHASE_DONE:
+		return "The draft is over."
+	var want := Spells.rules().picks
+	var clean := Spells.checked_ids(ids)
+	if ids.size() != want or clean != ids:
+		return "Pick %d different spells." % want
+	seats[team][seat].spells = clean
+	changed.emit()
+	return ""
+
+
+## Every seat's utility spells, as [team][seat] = two ids. A seat that never
+## chose gets its picked champion's class pair.
+func spells() -> Array:
+	var out: Array = []
+	for t in team_count:
+		var row: Array = []
+		for s in team_size:
+			row.append(spells_for(t, s))
+		out.append(row)
+	return out
+
+
+## The two spell ids seat (team, seat) will play with.
+func spells_for(team: int, seat: int) -> Array:
+	var seat_d: Dictionary = seats[team][seat]
+	if not seat_d.spells.is_empty():
+		return seat_d.spells.duplicate()
+	var champ = seat_d.pick if seat_d.pick != null else seat_d.hover
+	return Spells.default_ids(champ.champion_class if champ != null else "")
+
+
 ## True if nobody has picked or banned `champ`.
 func is_free(champ: ChampionData) -> bool:
 	return champ != null and not _picked(champ) and not _banned(champ)
@@ -242,7 +286,8 @@ func active_slots() -> Array:
 ## What players on `team` may see, for sending over the network. Champions
 ## are resource paths. `active` lists who must act now as [team, seat, ban]
 ## (ban is -1 for a pick; for a ban, seat is the human casting it). Other teams' hovers are never included, and their bans
-## only once the ban turn is over.
+## only once the ban turn is over. Each seat's utility spells (two ids) are
+## included for teammates only.
 func state_for(team: int) -> Dictionary:
 	var rows: Array = []
 	for t in team_count:
@@ -254,6 +299,7 @@ func state_for(team: int) -> Dictionary:
 				"name": seat.name,
 				"pick": _path(seat.pick),
 				"hover": _path(seat.hover) if t == team else "",
+				"spells": spells_for(t, s) if t == team else [],
 			})
 		rows.append(row)
 	var shown_bans: Array = []
