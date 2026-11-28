@@ -61,6 +61,16 @@ func _build_visual() -> void:
 	add_child(model)
 
 
+# Visual only: spark on each hit, a burst on death (see visuals/npc_fx.gd).
+func _on_damaged(_amount: float, _source) -> void:
+	NpcFx.hit(get_parent(), global_position, team_color, radius)
+
+
+func _on_death(killer) -> void:
+	NpcFx.death(get_parent(), global_position, kind, team_color, radius)
+	super(killer)
+
+
 func _think(delta: float) -> void:
 	_retarget_time -= delta
 	if _retarget_time <= 0.0:
