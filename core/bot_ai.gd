@@ -2,7 +2,9 @@ class_name BotAI
 extends Node
 ## A simple laning opponent: it farms with last hits, stands behind its own
 ## minion wave, avoids your tower, trades when it is healthier than you,
-## uses its abilities on you, and recalls when low.
+## uses its abilities on you, and recalls when low. It shops along the
+## suggested build for its class whenever it stands in its fountain, and
+## recalls to shop once it can afford its next item.
 
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
@@ -32,6 +34,8 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	if champ.is_recalling() or champ.dashing:
 		return
+	if champ.at_fountain():
+		_shop()
 	var hp_ratio: float = champ.hp / champ.max_hp
 
 	# Low health: back off, then recall when no one is close.
@@ -40,6 +44,11 @@ func _think() -> void:
 			_retreat()
 		elif not champ.at_fountain():
 			champ.start_recall()
+		return
+
+	# Go shopping once the next item on the build is affordable and it is safe.
+	if not champ.at_fountain() and _wants_to_shop():
+		champ.start_recall()
 		return
 
 	# Heal up fully before walking back to lane.
@@ -74,6 +83,26 @@ func _think() -> void:
 		var push = _push_target()
 		if push != null:
 			champ.order_attack(push)
+
+
+## Buys along the suggested build until nothing more is affordable.
+func _shop() -> void:
+	for _i in Inventory.ITEM_SLOTS + 1:
+		var item := Shop.next_purchase(champ)
+		if item == null or not champ.order_buy(item.id):
+			return
+
+
+func _wants_to_shop() -> bool:
+	var target := Shop.next_build_target(champ)
+	if target == null:
+		return false
+	var price := Shop.buy_price(champ, target)
+	# Needs a free slot unless the purchase uses up owned components.
+	var fits: bool = target.ward_slot or champ.inventory.free_slot_count() > 0 or price < target.cost
+	if champ.gold < price or not fits:
+		return false
+	return not _enemy_valid() or Game.flat_dist(champ.global_position, enemy.global_position) > 10.0
 
 
 func _enemy_valid() -> bool:

@@ -39,9 +39,9 @@ func _ready() -> void:
 
 	_help = _label(Vector2.ZERO, 14)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_anchor(_help, 1.0, 1.0, 1.0, 1.0, -560, -170, -16, -90)
+	_anchor(_help, 1.0, 1.0, 1.0, 1.0, -560, -192, -16, -90)
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E: abilities at cursor   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)"
+	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E: abilities at cursor   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP at fountain: buy next item   Shift+P: sell last   Ctrl+P: undo (temporary)"
 
 	Game.match_ended.connect(_on_match_ended)
 
@@ -76,8 +76,9 @@ func _process(_delta: float) -> void:
 	var lines := PackedStringArray()
 	lines.append("%s  (%s)   Level %d   XP %d / %d" % [champ.unit_name, champ.data.champion_class, champ.level, int(champ.xp), int(champ.xp_to_next())])
 	lines.append("HP %d / %d     Mana %d / %d" % [int(champ.hp), int(champ.max_hp), int(champ.mana), int(champ.max_mana)])
-	lines.append("AD %d   Armor %d   Attack speed %.2f" % [int(champ.attack_damage), int(champ.armor), champ.attack_speed])
+	lines.append("AD %d   AP %d   Armor %d   Attack speed %.2f" % [int(champ.attack_damage), int(champ.ability_power), int(champ.armor), champ.attack_speed])
 	lines.append("Gold %d     CS %d     K/D %d / %d" % [champ.gold, champ.cs, champ.kills, champ.deaths])
+	lines.append(_items_line())  # Temporary until the ui agent's inventory display.
 	if enemy != null and is_instance_valid(enemy):
 		lines.append("")
 		lines.append("Opponent: %s  Lv %d   CS %d   Gold %d" % [enemy.unit_name, enemy.level, enemy.cs, enemy.gold])
@@ -103,6 +104,18 @@ func _process(_delta: float) -> void:
 	_recall.visible = champ.is_recalling()
 	if _recall.visible:
 		_recall.value = Champion.RECALL_TIME - champ.recall_left
+
+
+## Temporary one-line item list until the ui agent builds the inventory display.
+func _items_line() -> String:
+	var inv: Inventory = champ.inventory
+	var names := PackedStringArray()
+	for it in inv.items():
+		names.append(it.display_name)
+	var line := "Items: " + (", ".join(names) if names.size() > 0 else "none")
+	if inv.find_effect("utility_quest") != null:
+		line += "   (quest %d / %d gold)" % [int(inv.quest_gold), int(inv.find_effect("utility_quest").param("gold_to_upgrade", 500.0))]
+	return line
 
 
 func _on_match_ended(winner_team: int) -> void:
