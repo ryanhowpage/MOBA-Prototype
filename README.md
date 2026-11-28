@@ -129,7 +129,7 @@ a match, the return to the lobby and the next draft.
 **HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard; it also appears when the match ends.
 
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
-Enemy ability cooldowns appear under their health bar once you've seen the ability used.
+Enemy cooldowns don't show over their heads. In 1v1 single player you can turn on **Show enemy cooldowns** on champion select (off by default) to practice cooldown trading: an enemy's ability and spell cooldowns then appear under its health bar once you've seen them used. Test: `godot --headless --path . res://tests/enemy_cooldowns_smoke.tscn`.
 
 ## 5v5 mode: map and team systems
 
@@ -241,7 +241,7 @@ Every player takes two utility spells, on **D** and **F**, from a pool of ten op
 | Relay Transit | 4 s channel, then you arrive at the allied tower (recaptured ruins too) or allied ward nearest the cursor. Damage cancels it at no cost; the cooldown starts when you land. Usable from 6:00 | 300 s |
 | Revive | Only while dead: respawn at once in your fountain | 360 s |
 
-**Rules.** Cooldowns are fixed (ability haste doesn't touch them) and start ready, except Relay Transit, which unlocks at 6:00. Spells aren't abilities: they cost no mana and work while silenced, but not while stunned (except System Purge). A spell that finds no target (Thermite Tag, Jammer, Salvage Claw, Relay Transit) does nothing and costs nothing; the HUD says why. The bottom panel shows D and F beside R with their cooldowns (hover for numbers). Once an enemy uses a spell, its cooldown shows under their health bar next to their abilities, and on the scoreboard.
+**Rules.** Cooldowns are fixed (ability haste doesn't touch them) and start ready, except Relay Transit, which unlocks at 6:00. Spells aren't abilities: they cost no mana and work while silenced, but not while stunned (except System Purge). A spell that finds no target (Thermite Tag, Jammer, Salvage Claw, Relay Transit) does nothing and costs nothing; the HUD says why. The bottom panel shows D and F beside R with their cooldowns (hover for numbers). Once an enemy uses a spell, its cooldown shows on the scoreboard (and under its health bar if the 1v1 practice option is on).
 
 **Bots** use theirs on simple triggers: heal, shield or escape when low with an enemy close, Field Medkit or Barrier Pulse for a hurt teammate, Thermite Tag on a hurt enemy, Jammer on an enemy hitting their team, System Purge out of a stun, Jump Drive or Sprint Jets to finish a kill, Salvage Claw to finish a monster or big minion, Relay Transit from the fountain toward a far lane, and Revive when the respawn wait is over 12 s.
 

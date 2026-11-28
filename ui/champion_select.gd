@@ -42,10 +42,14 @@ var setup: MatchSetup = null
 var online := false
 var lobby := {}
 var server_name := ""
+## 1v1 practice option: enemy cooldowns over their heads. Off by default; the
+## checkbox only shows for 1v1 single player.
+var show_enemy_cooldowns := false
 
 var _champions: Array = []
 var _cards: Array = []
 var _size_buttons: Array = []
+var _enemy_cd_box: CheckBox
 var _selected := 0
 var _team_size := 2
 var _lineup: RichTextLabel
@@ -96,6 +100,7 @@ func _ready() -> void:
 	if not Game.picked_spells.is_empty():
 		spell_ids = Spells.checked_ids(Game.picked_spells)
 		_spells_custom = true
+	show_enemy_cooldowns = Game.picked_enemy_cooldowns
 	bot_champions = Game.picked_bot_champions.duplicate(true)
 	bot_lanes = Game.picked_bot_lanes.duplicate(true)
 	for t in 2:
@@ -214,6 +219,13 @@ func _build() -> void:
 		b.pressed.connect(_set_team_size.bind(n))
 		size_row.add_child(b)
 		_size_buttons.append(b)
+	_enemy_cd_box = CheckBox.new()
+	_enemy_cd_box.text = "Show enemy cooldowns"
+	_enemy_cd_box.tooltip_text = "1v1 practice: an enemy's ability and spell cooldowns show over its head once you have seen them used."
+	_enemy_cd_box.focus_mode = Control.FOCUS_NONE
+	_enemy_cd_box.button_pressed = show_enemy_cooldowns
+	_enemy_cd_box.toggled.connect(func(on: bool) -> void: show_enemy_cooldowns = on)
+	size_row.add_child(_enemy_cd_box)
 
 	_bots_box = VBoxContainer.new()
 	_bots_box.visible = not online
@@ -556,6 +568,8 @@ func _refresh() -> void:
 		_cards[i].add_theme_stylebox_override("panel", sb)
 	for i in _size_buttons.size():
 		_size_buttons[i].button_pressed = i + 1 == _team_size
+	if _enemy_cd_box != null:
+		_enemy_cd_box.visible = Game.enemy_cooldowns_allowed(_team_size, online)
 	if setup == null or _champions.is_empty():
 		return
 	var pick: ChampionData = _champions[_selected]

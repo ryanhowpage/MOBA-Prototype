@@ -51,6 +51,7 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
 	var spell_ids = select.get("spell_ids")
 	Game.picked_spells = spell_ids.duplicate() if spell_ids is Array else []
+	Game.picked_enemy_cooldowns = select.get("show_enemy_cooldowns") == true
 	select.queue_free()
 	_start_match()
 
@@ -58,6 +59,7 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 func _start_match() -> void:
 	Game.reset()
 	Game.world = self
+	Game.show_enemy_cooldowns = Game.picked_enemy_cooldowns and Game.enemy_cooldowns_allowed(_team_size(), false)
 	_build_environment()
 	_build_map(_team_size())
 
