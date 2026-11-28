@@ -184,8 +184,10 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		for p in layout.minor_camps:
 			camps.append(_camp(parent, layout.world(p, t), layout.minor_camp, false))
-		for p in layout.major_camps:
-			camps.append(_camp(parent, layout.world(p, t), layout.major_camp, true))
+		for i in layout.major_camps.size():
+			var c := _camp(parent, layout.world(layout.major_camps[i], t), layout.major_camp, true)
+			c.cell_kind = layout.major_camp_cells[i] if i < layout.major_camp_cells.size() else ""
+			camps.append(c)
 	result["camps"] = camps
 
 	Game.map_info = result

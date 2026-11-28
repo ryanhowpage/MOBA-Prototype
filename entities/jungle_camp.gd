@@ -6,6 +6,8 @@ extends Node3D
 
 var data: CampData
 var is_major := false
+## Relay cell this camp drops when cleared ("power", "signal" or "").
+var cell_kind := ""
 var monsters: Array = []
 var _timer := 0.0
 
@@ -72,7 +74,13 @@ func _spawn() -> void:
 			var a := TAU * i / data.count
 			offset = Vector3(cos(a), 0.0, sin(a)) * 1.3
 		m.home = global_position + offset
+		m.died.connect(_on_monster_died)
 		get_parent().add_child(m)
 		m.global_position = m.home
 		m.face_point(Vector3.ZERO)
 		monsters.append(m)
+
+
+func _on_monster_died(m, _killer) -> void:
+	if cell_kind != "" and not is_alive() and Game.team_systems != null:
+		Game.team_systems.spawn_cell(cell_kind, Vector3(m.global_position.x, 0.0, m.global_position.z))

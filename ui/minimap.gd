@@ -59,6 +59,9 @@ func _team_color(t: int) -> Color:
 func _visible(u) -> bool:
 	if champ == null or not is_instance_valid(champ):
 		return true
+	# A relay cell carrier shows on the enemy minimap.
+	if "carried_cell" in u and u.carried_cell != null:
+		return true
 	if Game.has_method("can_see"):
 		return Game.can_see(champ.team, u)
 	return true
@@ -87,6 +90,11 @@ func _draw() -> void:
 		if pits.has(key):
 			var c := to_map(pits[key])
 			draw_arc(c, pits["radius"] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
+	# Relay cells on the ground.
+	if Game.team_systems != null:
+		for cell in Game.team_systems.cells:
+			if is_instance_valid(cell) and cell.carrier == null:
+				_diamond(to_map(cell.global_position), 4.0, cell.color())
 	# Jungle camps: a gold dot while the camp is up, a hollow ring while it waits.
 	for camp in Game.map_info.get("camps", []):
 		if not is_instance_valid(camp):
@@ -150,6 +158,8 @@ func champ_team() -> int:
 
 func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
+	if c.carried_cell != null and is_instance_valid(c.carried_cell):
+		draw_arc(p, 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 	draw_circle(p, 5.0, _team_color(c.team))
 	var font := get_theme_default_font()

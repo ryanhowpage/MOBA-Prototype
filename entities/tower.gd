@@ -8,6 +8,29 @@ var _range_ring: MeshInstance3D
 ## recaptured tower never gates the structures behind it.
 var is_recaptured := false
 var ruin = null
+## Overloaded by a Power Cell: seconds left (bonus damage and range meanwhile).
+var overload_time := 0.0
+var _base_damage := 0.0
+var _base_range := 0.0
+
+
+## Power Cell: `mult_dmg` damage and `mult_range` range for `seconds`.
+func apply_overload(seconds: float, mult_dmg: float, mult_range: float) -> void:
+	if overload_time <= 0.0:
+		_base_damage = attack_damage
+		_base_range = attack_range
+	overload_time = seconds
+	attack_damage = _base_damage * mult_dmg
+	attack_range = _base_range * mult_range
+
+
+func _simulate(delta: float) -> void:
+	if overload_time > 0.0:
+		overload_time -= delta
+		if overload_time <= 0.0:
+			attack_damage = _base_damage
+			attack_range = _base_range
+	super._simulate(delta)
 
 
 ## Turns this into a recaptured tower at `strength` (share of a fresh
