@@ -134,6 +134,17 @@ def cast_haste():
 
 
 @sfx
+def cast_ally_amplify():
+    # A charging hum that rises into a bright two-note ping: power handed over.
+    d = 0.5
+    n = int(SR * d)
+    hum = fm(sweep(180, 360, d), 2.0, 1.5 * env(n, 0.05, 0.3, 0.6, 0.15), None) * env(n, 0.05, 0.25, 0.5, 0.15)
+    ping = mix(at(osc(990, 0.12, "sine") * perc(int(SR * 0.12), decay=0.05), 0.18),
+               at(osc(1480, 0.16, "sine") * perc(int(SR * 0.16), decay=0.07), 0.26))
+    return space(mix(hum * 0.5, ping * 0.6), 0.22)
+
+
+@sfx
 def cast_repulse():
     d = 0.6
     n = int(SR * d)

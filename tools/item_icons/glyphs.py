@@ -143,4 +143,19 @@ GLYPHS = {
   + L('<path d="M64,64 m0,-46 a46,46 0 1 1 -40,24"/>', 1.6, "ACC")
   + L('<path d="M18,40 L26,46 L32,36"/>', 2, "ACC")
   + HALO(64, 64, 20)),
+"ion_lance": ("completed", "mage",
+  S('<path d="M26,98 L84,40 L94,50 L36,108 Z"/><path d="M22,90 L34,102 L24,112 L12,100 Z"/>')
+  + L('<path d="M40,88 L80,48"/>', 1.6, "ACC")
+  + L('<path d="M92,36 L100,22 L104,32 L116,26 L108,40"/>', 2.6)
+  + DOT(96, 36, 5) + HALO(96, 36, 18)),
+"burst_capacitor": ("completed", "marksman",
+  S('<rect x="40" y="30" width="48" height="74" rx="10"/><rect x="52" y="20" width="10" height="12" rx="2"/><rect x="66" y="20" width="10" height="12" rx="2"/>')
+  + L('<path d="M70,40 L56,68 L68,68 L58,94"/>', 3.4)
+  + L('<path d="M40,52 L88,52 M40,84 L88,84"/>', 1.6, "ACC")
+  + HALO(64, 66, 22)),
+"amplifier_array": ("completed", "enchanter",
+  S('<path d="M30,52 A34,34 0 0 0 82,86 Z"/><rect x="52" y="86" width="12" height="20" rx="2"/><rect x="40" y="104" width="36" height="8" rx="3"/>')
+  + L('<path d="M56,69 L84,42"/>', 2.6)
+  + L('<path d="M88,26 A20,20 0 0 1 100,38 M92,14 A34,34 0 0 1 112,34"/>', 2.2, "ACC")
+  + DOT(86, 40, 4.5) + HALO(86, 40, 16)),
 }
