@@ -128,7 +128,7 @@ a match, the return to the lobby and the next draft.
 | F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
 | F2 | Show or hide the controls reminder (top right) |
 
-**Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. At the top, "Recommended for <champion>" shows that champion's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
+**Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work inside your fountain or anywhere while you're dead and waiting to respawn; you can browse anywhere. (Tests: `godot --headless --path . res://tests/shop_while_dead_smoke.tscn` offline; online, start `res://tests/shop_dead_server.tscn -- --port=7777 --quick-draft` and run `res://tests/shop_dead_client.tscn -- --port=7777`.) Prices show what you'd pay now, after components you own. At the top, "Recommended for <champion>" shows that champion's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
 
 **Item bar** (bottom center): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Each slot shows its number key (1 to 6, and 7 for the ward slot); press it to use that item. Drag an item onto another slot to swap them, online too. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one. A consumable shows how many are in its stack, its cooldown, and a strip that drains while it restores.
 
@@ -228,7 +228,7 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 - Two towers and a core per side. Inner tower and core can't be hit until the structure in front falls.
 - Towers and minions switch to you if you hit the enemy champion near them.
 - Gold only for last hits. XP is shared between enemy champions within range of a dying minion.
-- Both champions start with 500 gold. You can only shop inside your own fountain. The bot buys its suggested build whenever it is there, and recalls to shop once it can afford its next item.
+- Both champions start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
 
 ## Utility spells
 

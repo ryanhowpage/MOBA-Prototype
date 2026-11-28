@@ -4,7 +4,7 @@ extends Node
 ## behind its own minion wave, avoids the enemy tower, trades when its side is
 ## healthier or outnumbers the enemy, uses its abilities, and recalls when low.
 ## It shops along the suggested build for its class whenever it stands in its
-## fountain, and recalls to shop once it can afford its next item.
+## fountain or while dead, and recalls to shop once it can afford its next item.
 ##
 ## In a shared lane it picks its target among every enemy champion it can
 ## see, and it leaves last hits to a nearby ally while it holds a utility
@@ -41,6 +41,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if not champ.alive:
 		_try_revive()
+		# Shop while waiting to respawn, like players can.
+		_decide -= delta
+		if _decide <= 0.0:
+			_decide = 0.2
+			_shop()
 		return
 	_decide -= delta
 	_ability_delay -= delta

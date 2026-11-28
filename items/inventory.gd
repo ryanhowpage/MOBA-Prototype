@@ -44,7 +44,7 @@ var _charged_ward: ItemData = null
 ## Seconds since the champion last dealt or took damage (for "roaming").
 var _out_of_combat := 0.0
 var _roaming_active := false
-## Snapshots taken before each buy or sell at the fountain, newest last.
+## Snapshots taken before each buy or sell (at the fountain or while dead), newest last.
 var _undo: Array = []
 
 
@@ -317,8 +317,9 @@ func tick(delta: float) -> void:
 	_tick_ward_charges(delta)
 	_out_of_combat += delta
 	_update_roaming()
-	# Undo only lasts for the current fountain visit.
-	if not _undo.is_empty() and not champ.at_fountain():
+	# Undo only lasts for the current fountain visit or death (respawning
+	# in the fountain keeps it until you walk out).
+	if not _undo.is_empty() and not champ.can_shop():
 		_undo.clear()
 
 
