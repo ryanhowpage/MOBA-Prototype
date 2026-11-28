@@ -111,7 +111,7 @@ a match, the return to the lobby and the next draft.
 | F10 | Audio settings (volume per bus, mute) |
 | F2 | Show or hide the controls reminder (top right) |
 
-**Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. "Suggested next" points at the next item on your class's suggested build; it's only a suggestion.
+**Shop:** left-click an item for its stats, recipe and what it builds into; right-click it (or press Buy) to buy. Buying, selling and undo work only inside your fountain, but you can browse anywhere. Prices show what you'd pay now, after components you own. At the top, "Recommended for <champion>" shows that champion's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
 
 **Item bar** (bottom centre): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one.
 
@@ -278,6 +278,7 @@ Everything balance-related lives in data, not code:
 - `data/leveling.tres`: level cap, XP per level, the levels at which ranks unlock, kill XP and the default talent choices.
 - `data/items/*.tres`: one file per item (cost, recipe, stats, effect numbers, ward charges and durations). Drop a new `.tres` there to add an item.
 - `data/items/shop_rules.tres`: starting gold, sell-back share, suggested builds per class.
+- `data/items/champion_builds.tres`: recommended build paths per champion, shown in the shop (bots use the class builds above).
 - `entities/minion.gd` (`configure`): minion stats.
 - `entities/tower.gd` (`configure`): tower stats.
 - `core/main.gd`: wave timing. `core/bot_ai.gd`: `miss_last_hit_chance` makes the bot easier or harder.
