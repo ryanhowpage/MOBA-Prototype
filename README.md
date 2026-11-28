@@ -8,17 +8,65 @@ both can win.
 
 ## Run it
 
-1. Install **Godot 4.3 or newer** (the standard build, not .NET): https://godotengine.org/download
+1. Install **Godot 4.7 or newer** (the standard build, not .NET): https://godotengine.org/download
 2. Open Godot, click **Import**, and select `project.godot` in this folder.
 3. Press **F5** (or the Play button, top right).
 
 The first import takes a few seconds while Godot indexes the scripts.
 
-**Champion select:** the game opens on a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1, 2v2 or 3v3, and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
+**Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)) and **Quit**. Esc in a match asks, then goes back to the menu.
+
+**Champion select:** Single player opens a pick screen. Click a champion (or press 1-5, or Left / Right), choose 1v1, 2v2 or 3v3, and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each champion, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your champion. It prints PASS/FAIL lines and exits with code 1 on any failure.
 
 **Bot soak test (optional):** `godot --headless --path . res://tests/bot_roster_smoke.tscn` plays 3v3 bot matches at 4x speed until every champion has been a bot, and checks each bot uses its abilities and stays on the map.
+
+## Online play
+
+Matches can also run on a dedicated server that friends join. The server runs
+the whole simulation; each game only draws what the server says its team can
+see, and sends orders. Empty slots are bots, and a bot takes over from anyone
+who leaves. After a match ends the server starts the next one 10 seconds later
+and everyone keeps their pick.
+
+- **Join:** Multiplayer, type the server's address (LAN IP or Tailscale
+  address) and port (default 7777), press Join, pick a champion. You join the
+  team with fewer players, in a bot's slot. If you pick a different champion
+  from that bot's, you start at the fountain with the slot's level (and a skill
+  point per level to spend), score, and its gold plus the price of its items.
+- **Host game:** Multiplayer > Host game starts a server in the background on
+  that port with the team size beside the button, and joins it. Friends join
+  your address. Leaving the match or closing the game stops the server.
+  Windows asks to allow the game through the firewall the first time.
+- **Dedicated server:** from the project folder
+  `godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2`,
+  or from an exported game `MOBA.console.exe --headless -- --server --port=7777`.
+  Options: `--port`, `--team-size`, `--max-players`, `--tick-rate`. UDP port
+  forwarding or Tailscale is needed for friends outside your network.
+
+**Windows executable:** `export_presets.cfg` has Windows and Linux presets.
+Install the export templates once (Editor > Manage Export Templates), then
+Project > Export > Windows Desktop, or from a terminal:
+`godot --headless --path . --export-release "Windows Desktop" build/windows/MOBA.exe`.
+That writes a single `MOBA.exe` (game) and `MOBA.console.exe` (same game with a
+console window, handy for running a server). `build/` is not committed.
+
+**Network smoke tests (optional):** start a server, then run as many clients
+as you like:
+
+```
+godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2 &
+godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
+godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
+```
+
+`server_smoke` checks the protocol and fog of war (add `--address=` to test a
+server on another computer). `client_smoke` opens the real client scene and
+buys, levels, casts and walks through the same calls the mouse and shop use.
+`tests/menu_smoke.tscn` presses Host game in the real menu and joins;
+`tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the end of
+a match and the next one.
 
 ## Controls
 
@@ -183,9 +231,8 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `data/` | Champion and match setup resource files; `data/items/` holds item and shop resource files |
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
-| `ui/` | HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window |
-
-`net/` comes in Phase 3, when the game moves to a dedicated server.
+| `ui/` | Main menu, HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
+| `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked champion (`net_champion.gd`) |
 
 ## Phase 2: what to try and tell me
 

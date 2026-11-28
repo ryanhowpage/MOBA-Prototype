@@ -65,6 +65,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			var why: String = Game.team_systems.interact(champ)
 			if hud != null:
 				hud.notice(why)
+		elif champ.has_method("order_interact"):
+			champ.order_interact()  # online: the server answers with a notice
 	elif event.is_action_pressed("toggle_last_hit_helper"):
 		Game.last_hit_helper = not Game.last_hit_helper
 	elif event.is_action_pressed("toggle_range"):

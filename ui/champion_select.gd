@@ -24,6 +24,11 @@ const COL_DIM := Color(0.72, 0.74, 0.8)
 
 ## Set by main.gd before the screen is added.
 var setup: MatchSetup = null
+## Online join (set by the main menu): no team size choice, the server decides
+## teams. `lobby` is the server's lobby message, `server_name` its address.
+var online := false
+var lobby := {}
+var server_name := ""
 
 var _champions: Array = []
 var _cards: Array = []
@@ -88,6 +93,8 @@ func _build() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	var sub := _label("Testing setup: bots fill every other slot. Click, 1-9 or the arrow keys to pick, Enter to start.", 16)
+	if online:
+		sub.text = "Online match on %s. Click, 1-9 or the arrow keys to pick, Enter to join. Esc goes back." % server_name
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", COL_DIM)
 	col.add_child(sub)
@@ -116,6 +123,7 @@ func _build() -> void:
 	col.add_child(detail_center)
 
 	var size_row := HBoxContainer.new()
+	size_row.visible = not online
 	size_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	size_row.add_theme_constant_override("separation", 10)
 	col.add_child(size_row)
@@ -141,7 +149,7 @@ func _build() -> void:
 	col.add_child(_lineup)
 
 	var start := Button.new()
-	start.text = "Start match  (Enter)"
+	start.text = "Join match  (Enter)" if online else "Start match  (Enter)"
 	start.custom_minimum_size = Vector2(260, 48)
 	start.add_theme_font_size_override("font_size", 20)
 	start.focus_mode = Control.FOCUS_NONE
@@ -264,6 +272,11 @@ func _refresh() -> void:
 	_detail.text = "[center][b]%s[/b], %s  [color=#%s](%s)[/color]\n%s\n[i][color=#%s]%s[/color][/i][/center]" % [
 		pick.display_name, pick.title.to_lower() if pick.title != "" else pick.champion_class.to_lower(),
 		fc.to_html(false), pick.faction, pick.description, COL_DIM.to_html(false), pick.lore]
+	if online:
+		var humans: Array = lobby.get("humans", [0, 0])
+		_lineup.text = "[center]%dv%d match in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
+			lobby.get("team_size", 0), lobby.get("team_size", 0), humans[0], humans[1]]
+		return
 	var blue := setup.roster_for(Game.TEAM_BLUE, pick, _team_size)
 	var red := setup.roster_for(Game.TEAM_RED, null, _team_size)
 	var names := PackedStringArray()

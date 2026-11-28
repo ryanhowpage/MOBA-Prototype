@@ -33,6 +33,7 @@ file holds the rules every contributor, human or agent, follows in the code.
 | `items/` | Item data, effects, shop logic (to be created) | items agent |
 | `ui/` | HUD, shop panel, scoreboard, menus | ui agent |
 | `map/` | Lane, towers, fountains | Shared |
+| `net/` | Dedicated server, protocol, online client (puppets of server units) | game-client agent |
 
 Work outside your area only when the task needs it, keep those edits minimal, and
 say which shared files you touched and why.
@@ -49,6 +50,12 @@ say which shared files you touched and why.
   (dark hull bodies, glowing team rims, glow materials, chamfered UI panels) live in
   `core/dark_relay.gd`; use them for new visuals instead of new hard-coded colours.
 - Input actions are registered at runtime in `Game._setup_input()`. Add new ones there.
+- Online, every unit on a client is a puppet (`Unit.puppet`): it never simulates,
+  and its state comes from the server. New entity kinds need a line in
+  `DedicatedServer._describe` and `ClientWorld._make_unit`; new effect nodes
+  (shots, zones) need a `visual_only` mode and a line in
+  `DedicatedServer._collect_effects` / `ClientWorld._on_effects`. Bump
+  `DedicatedServer.PROTOCOL_VERSION` whenever messages change.
 
 ## Testing
 

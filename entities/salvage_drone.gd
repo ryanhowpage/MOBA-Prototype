@@ -4,7 +4,14 @@ extends Monster
 ## fight back with ranged shots and leash to the pit like jungle monsters.
 ## Only the last drone of a pack drops the reward (core/team_systems.gd).
 
-var is_last := false
+## Set on the final drone of a pack; its model swaps to the gold one.
+var is_last := false:
+	set(v):
+		if v != is_last:
+			is_last = v
+			if is_inside_tree():
+				_swap_model()
+var _model: Node3D
 
 
 func configure_drone(r: TeamRules) -> void:
@@ -30,31 +37,20 @@ func configure_drone(r: TeamRules) -> void:
 
 
 func _build_visual() -> void:
-	var col := ThreeLaneMap.PIT_GLOW
-	var body := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.7
-	sph.height = 1.0
-	body.mesh = sph
-	body.position.y = 1.6
-	var mat := DarkRelay.hull_mat()
-	DarkRelay.add_rim(mat, col, 0.05, 2.2)
-	body.material_override = mat
-	add_child(body)
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.95
-	torus.outer_radius = 1.1
-	ring.mesh = torus
-	ring.position.y = 1.6
-	ring.scale.y = 0.4
-	ring.material_override = DarkRelay.glow_mat(col, 2.5)
-	add_child(ring)
-	var eye := MeshInstance3D.new()
-	var e := SphereMesh.new()
-	e.radius = 0.2
-	e.height = 0.4
-	eye.mesh = e
-	eye.position = Vector3(0, 1.6, 0.6)
-	eye.material_override = DarkRelay.glow_mat(Game.NEUTRAL_COLOR if not is_last else Color(1, 0.85, 0.3), 3.5)
-	add_child(eye)
+	_swap_model()
+
+
+## Builds (or rebuilds) the drone model: see visuals/npc_models.gd.
+func _swap_model() -> void:
+	if _model != null:
+		_model.queue_free()
+	_model = NpcModels.salvage_drone(is_last)
+	add_child(_model)
+
+
+## Visual only: scrap burst, or the gold fountain from the last drone.
+func _on_death(_killer) -> void:
+	var c := NpcModels.LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)
+	NpcFx.death(get_parent(), global_position, "salvage_last" if is_last else "salvage", c, radius)
+	queue_free()
+

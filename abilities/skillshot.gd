@@ -14,6 +14,8 @@ var max_range := 8.0
 var width := 0.6
 var ability: AbilityData = null
 var _travelled := 0.0
+## Online clients draw the shot flying its full range; the server decides hits.
+var visual_only := false
 ## Enemies already hit (pierce only).
 var _hit := {}
 
@@ -51,7 +53,7 @@ func _process(delta: float) -> void:
 	var step := speed * delta
 	global_position += dir * step
 	_travelled += step
-	for e in Game.enemies_of(team):
+	for e in ([] if visual_only else Game.enemies_of(team)):
 		if e.is_structure or e.is_ward:
 			continue
 		if _hit.has(e):
