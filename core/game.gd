@@ -153,6 +153,7 @@ func _setup_input() -> void:
 	_add_key("toggle_last_hit_helper", KEY_H)
 	_add_key("toggle_shop", KEY_P)
 	_add_key("place_ward", KEY_4)
+	_add_key("scoreboard", KEY_TAB)
 
 
 func _add_key(action: String, key: Key) -> void:

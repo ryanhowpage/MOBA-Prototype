@@ -1,15 +1,22 @@
 class_name Hud
 extends CanvasLayer
-## On-screen info: your stats, ability cooldowns, the match clock, the
-## recall bar, the item bar, the shop window, the end-of-match banner and a
-## controls reminder.
+## On-screen info. Builds and lays out the HUD pieces: the top bar (clock,
+## kills, towers), your champion panel (level, abilities, health, mana, gold,
+## stats), the item bar, the minimap, the kill feed, the Tab scoreboard, the
+## recall bar, the respawn timer, the shop window, the end-of-match banner and
+## a controls reminder. Every piece only reads game state.
 
 var champ = null
+## The opponent, set by main.gd. The scoreboard lists every champion, so the
+## HUD itself no longer needs it.
 var enemy = null
 
-var _stats: Label
-var _abilities: Label
-var _clock: Label
+var _top: TopBar
+var _panel: ChampionPanel
+var _minimap: Minimap
+var _feed: KillFeed
+var _scores: Scoreboard
+var _respawn: Label
 var _banner: Label
 var _recall: ProgressBar
 var _help: Label
@@ -18,27 +25,43 @@ var _shop: ShopPanel
 
 
 func _ready() -> void:
-	_stats = _label(Vector2(16, 12), 18)
+	_top = TopBar.new()
+	add_child(_top)
+	var half_w := TopBar.BAR_SIZE.x / 2.0
+	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -half_w, 0, half_w, TopBar.BAR_SIZE.y)
 
-	_clock = _label(Vector2.ZERO, 22)
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_anchor(_clock, 0.5, 0.0, 0.5, 0.0, -120, 12, 120, 42)
+	_panel = ChampionPanel.new()
+	_panel.champ = champ
+	add_child(_panel)
+	var pw := ChampionPanel.PANEL_SIZE.x / 2.0
+	_anchor(_panel, 0.5, 1.0, 0.5, 1.0, -pw, -8 - ChampionPanel.PANEL_SIZE.y, pw, -8)
 
-	_abilities = _label(Vector2.ZERO, 20)
-	_abilities.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_anchor(_abilities, 0.5, 1.0, 0.5, 1.0, -500, -70, 500, -20)
+	_items = InventoryBar.new()
+	_items.champ = champ
+	add_child(_items)
+	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -370, -200, 370, -140)
 
 	_recall = ProgressBar.new()
 	_recall.max_value = Champion.RECALL_TIME
 	_recall.show_percentage = false
 	_recall.visible = false
 	add_child(_recall)
-	_anchor(_recall, 0.5, 1.0, 0.5, 1.0, -150, -168, 150, -150)
+	_anchor(_recall, 0.5, 1.0, 0.5, 1.0, -150, -226, 150, -208)
 
-	_items = InventoryBar.new()
-	_items.champ = champ
-	add_child(_items)
-	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -370, -140, 370, -80)
+	_minimap = Minimap.new()
+	_minimap.champ = champ
+	add_child(_minimap)
+	_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -362, -136, -16, -16)
+
+	_feed = KillFeed.new()
+	add_child(_feed)
+	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, 130, -16, 300)
+
+	_respawn = _label(Vector2.ZERO, 40)
+	_respawn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_respawn.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
+	_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -300, -160, 300, -100)
+	_respawn.visible = false
 	_items.alignment = BoxContainer.ALIGNMENT_CENTER
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
@@ -48,11 +71,17 @@ func _ready() -> void:
 	_anchor(_banner, 0.5, 0.5, 0.5, 0.5, -400, -120, 400, 60)
 	_banner.visible = false
 
+	_scores = Scoreboard.new()
+	_scores.champ = champ
+	_scores.visible = false
+	add_child(_scores)
+	_anchor(_scores, 0.5, 0.5, 0.5, 0.5, -Scoreboard.WIDTH / 2.0, -100, Scoreboard.WIDTH / 2.0, 100)
+
 	_help = _label(Vector2.ZERO, 14)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -560, 12, -16, 120)
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E: abilities at cursor   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)"
+	_help.text = "Right-click: move / attack   A + left-click: attack-move   S: stop\nQ W E: abilities at cursor   B: recall   C: attack range\nSpace: centre camera   Y: lock/unlock camera   Wheel: zoom\nH: last-hit helper (practice aid, off by default)\nP: shop (buy at your fountain)   Tab (hold): scoreboard"
 
 	# Added last so it draws over everything else.
 	_shop = ShopPanel.new()
@@ -88,38 +117,12 @@ func _label(pos: Vector2, font_size: int) -> Label:
 
 
 func _process(_delta: float) -> void:
-	var t := int(Game.match_time)
-	_clock.text = "%02d:%02d" % [floori(t / 60.0), t % 60]
+	_scores.visible = Game.game_over or Input.is_action_pressed("scoreboard")
 	if champ == null or not is_instance_valid(champ):
 		return
-
-	var lines := PackedStringArray()
-	lines.append("%s  (%s)   Level %d   XP %d / %d" % [champ.unit_name, champ.data.champion_class, champ.level, int(champ.xp), int(champ.xp_to_next())])
-	lines.append("HP %d / %d     Mana %d / %d" % [int(champ.hp), int(champ.max_hp), int(champ.mana), int(champ.max_mana)])
-	lines.append("AD %d   AP %d   Armor %d   Attack speed %.2f" % [int(champ.attack_damage), int(champ.ability_power), int(champ.armor), champ.attack_speed])
-	lines.append("Gold %d     CS %d     K/D %d / %d" % [champ.gold, champ.cs, champ.kills, champ.deaths])
-	if enemy != null and is_instance_valid(enemy):
-		lines.append("")
-		lines.append("Opponent: %s  Lv %d   CS %d   Gold %d" % [enemy.unit_name, enemy.level, enemy.cs, enemy.gold])
-	if not champ.alive:
-		lines.append("")
-		lines.append("Respawning in %.0f" % ceilf(champ.respawn_left))
-	_stats.text = "\n".join(lines)
-
-	var parts := PackedStringArray()
-	for k in champ.ability_order:
-		var a: AbilityData = champ.abilities[k]
-		var left: float = champ.cooldowns[k]
-		var state: String
-		if left > 0.0:
-			state = "%.1fs" % left
-		elif champ.mana < a.mana_cost:
-			state = "no mana"
-		else:
-			state = "ready"
-		parts.append("[%s] %s  %s" % [k, a.display_name, state])
-	_abilities.text = "      ".join(parts)
-
+	_respawn.visible = not champ.alive and not Game.game_over
+	if _respawn.visible:
+		_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
 	_recall.visible = champ.is_recalling()
 	if _recall.visible:
 		_recall.value = Champion.RECALL_TIME - champ.recall_left
@@ -140,7 +143,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items]:
+	for c in [_shop, _items, _panel, _minimap]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	return false
@@ -166,6 +169,8 @@ func _on_slot_right_clicked(slot: int) -> void:
 func _on_match_ended(winner_team: int) -> void:
 	_shop.hide()
 	_banner.visible = true
+	# Move the banner up so the scoreboard fits under it.
+	_anchor(_banner, 0.5, 0.5, 0.5, 0.5, -400, -340, 400, -110)
 	var won: bool = champ != null and winner_team == champ.team
 	_banner.text = ("Victory" if won else "Defeat") + "\nPress R to play again"
 	_banner.modulate = Color(0.6, 0.85, 1.0) if won else Color(1.0, 0.55, 0.5)
