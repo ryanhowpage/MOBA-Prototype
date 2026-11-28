@@ -396,7 +396,7 @@ func order_move(p: Vector3) -> void:
 	cancel_recall()
 	cancel_attack()
 	attack_target = null
-	move_target = Game.clamp_to_map(p)
+	move_target = Game.clamp_near(global_position, p)
 
 
 func order_attack(t) -> void:
@@ -710,7 +710,7 @@ func apply_heal_over_time(total: float, duration: float) -> void:
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
 func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
 	dashing = true
-	_dash_target = Game.clamp_to_map(dest)
+	_dash_target = Game.clamp_near(global_position, dest)
 	_dash_speed = spd
 	_dash_arrive = on_arrive
 	attack_target = null

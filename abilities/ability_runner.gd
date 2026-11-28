@@ -222,7 +222,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			_repulse(caster, a)
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
-			var dest := Game.clamp_to_map(origin + dir * dist)
+			var dest := Game.clamp_near(origin, origin + dir * dist)
 			caster.global_position = Vector3(dest.x, origin.y, dest.z)
 			caster._last_pos = caster.global_position
 			caster.move_target = null

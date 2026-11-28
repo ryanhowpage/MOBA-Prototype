@@ -548,7 +548,7 @@ func _build_relay_gate() -> void:
 	arena.setup(rules)
 	Game.world.add_child(arena)
 	_gate_label = Label3D.new()
-	_gate_label.font_size = 40
+	_gate_label.font_size = 64
 	_gate_label.outline_size = 10
 	_gate_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_gate_label.no_depth_test = true

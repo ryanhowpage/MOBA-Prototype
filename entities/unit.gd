@@ -361,7 +361,7 @@ func apply_haste(move_pct: float, attack_pct: float, duration: float) -> void:
 func knock_to(dest: Vector3, spd: float) -> void:
 	if not alive or is_structure or is_ward or move_speed <= 0.0:
 		return
-	_knock_target = Game.clamp_to_map(Vector3(dest.x, global_position.y, dest.z))
+	_knock_target = Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z))
 	_knock_speed = maxf(spd, 1.0)
 	knocked = true
 	cancel_attack()

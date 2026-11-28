@@ -153,6 +153,15 @@ func clamp_to_map(p: Vector3) -> Vector3:
 	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
 
 
+## Like clamp_to_map, but decided by where the unit is (`from`): a unit in the
+## Relay gate arena stays in it, a unit on the map stays on the map, however
+## far the point is.
+func clamp_near(from: Vector3, p: Vector3) -> Vector3:
+	if in_arena(from):
+		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
+	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
+
+
 ## True if `p` is in (or within ARENA_MARGIN of) the Relay gate arena, the
 ## separate fighting area off the edge of the 5v5 map.
 func in_arena(p: Vector3) -> bool:
