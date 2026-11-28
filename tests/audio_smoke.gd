@@ -58,6 +58,23 @@ func _teleport(c, p: Vector3) -> void:
 	c.stop()
 
 
+## The point on the map farthest from everything `team` sees with.
+func _darkest_spot(team: int) -> Vector3:
+	var best := Vector3.ZERO
+	var best_d := -1.0
+	for ix in range(-10, 11):
+		for iz in range(-10, 11):
+			var p := Vector3(Game.map_half.x * ix / 10.5, 0.0, Game.map_half.y * iz / 10.5)
+			var near := INF
+			for u in Game.units:
+				if is_instance_valid(u) and u.alive and u.team == team and u.sight_radius > 0.0:
+					near = minf(near, Game.flat_dist(p, u.global_position) - u.sight_radius)
+			if near > best_d:
+				best_d = near
+				best = p
+	return best
+
+
 func _run() -> void:
 	print("\n== Sound files")
 	var missing := []
@@ -75,6 +92,20 @@ func _run() -> void:
 		if not Audio.MIX.has("cast_" + k):
 			no_cast.append(k)
 	_check(kinds.size() >= 13 and no_cast.is_empty(), "every ability kind (%d) has a cast sound %s" % [kinds.size(), no_cast])
+	var champs := 0
+	var champ_missing := []
+	for f in DirAccess.get_files_at("res://data"):
+		if not f.ends_with(".tres"):
+			continue
+		var d = load("res://data/" + f)
+		if not (d is ChampionData):
+			continue
+		champs += 1
+		for slot in ["q", "w", "e", "r", "attack", "death"]:
+			var path := "res://audio/sfx/champions/%s_%s.wav" % [f.get_basename(), slot]
+			if not ResourceLoader.exists(path):
+				champ_missing.append(path.get_file())
+	_check(champs >= 23 and champ_missing.is_empty(), "all %d champions have their own Q, W, E, R, attack and death sounds %s" % [champs, champ_missing])
 
 	print("\n== Buses and volume")
 	var buses_ok := true
@@ -115,6 +146,8 @@ func _run() -> void:
 	var lane: Array = _heard.duplicate()
 	Engine.time_scale = 1.0
 	Audio.cull_distance = Audio.MAX_DISTANCE
+	var own_attacks := lane.filter(func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack"))
+	_check(own_attacks.size() > 0, "champions attack with their own sounds (%d)" % own_attacks.size())
 	for s in ["attack_melee", "attack_ranged", "hit", "minion_death", "cast_skillshot"]:
 		_check(lane.has(s), "a 50 s match makes '%s' (%d sounds in all)" % [s, lane.size()])
 	var cast_any := lane.filter(func(x): return String(x).begins_with("cast_"))
@@ -148,9 +181,8 @@ func _run() -> void:
 		var a: AbilityData = me.abilities[k]
 		heard = await _listen(func():
 			me.cast(k, me.global_position + Vector3(4, 0, 0)))
-		_check(heard.has("cast_" + a.kind), "casting %s (%s) plays cast_%s" % [k, a.display_name, a.kind])
-		if k == "R":
-			_check(heard.has("cast_ult"), "the ultimate adds cast_ult")
+		var own := "champions/%s_%s" % [Audio.voice_id(me), k.to_lower()]
+		_check(heard.has(own), "casting %s (%s) plays %s's own sound %s" % [k, a.display_name, me.data.display_name, heard])
 		await _wait(1.0)
 
 	_teleport(me, me.spawn_point)
@@ -189,11 +221,12 @@ func _run() -> void:
 	await _frames(3)
 	heard = await _listen(func():
 		red.take_damage(99999.0, me))
+	_check(heard.has("champions/%s_death" % Audio.voice_id(red)), "%s dies with its own death sound" % red.data.display_name)
 	_check(heard.has("champion_death") and heard.has("kill_enemy") and heard.has("gold_big"), "killing an enemy champion plays death, kill alert and gold %s" % [heard])
 	_check(heard.has("hit_champion"), "hitting a champion plays hit_champion")
 
 	# An enemy far away in the fog casts: nothing should be heard.
-	_teleport(red_far, Vector3(-Game.map_half.x + 3.0, 0, Game.map_half.y - 3.0) * Vector3(-1 if me.global_position.x < 0 else 1, 1, 1))
+	_teleport(red_far, _darkest_spot(me.team))
 	await _frames(3)
 	var hidden: bool = not Game.can_see(me.team, red_far)
 	red_far.skill_points = 5

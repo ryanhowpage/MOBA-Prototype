@@ -183,8 +183,11 @@ func save_settings() -> void:
 # --------------------------------------------------------------- playing
 
 ## Plays `sound` in 3D at `pos` on the SFX bus. Returns the player or null.
-func play_at(sound: String, pos: Vector3, volume_db := 0.0) -> AudioStreamPlayer3D:
-	if not _can_start(sound):
+## `mix_key` picks the MIX row (and polyphony group) when it differs from the
+## sound, e.g. a champion's own cast uses its ability kind's row.
+func play_at(sound: String, pos: Vector3, volume_db := 0.0, mix_key := "") -> AudioStreamPlayer3D:
+	var key := mix_key if mix_key != "" else sound
+	if not _can_start(key):
 		return null
 	if _listener.is_inside_tree() and Game.flat_dist(_listener.global_position, pos) > cull_distance:
 		return null
@@ -199,7 +202,9 @@ func play_at(sound: String, pos: Vector3, volume_db := 0.0) -> AudioStreamPlayer
 	p.max_distance = MAX_DISTANCE
 	p.panning_strength = 0.7
 	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-	_configure(p, sound, volume_db)
+	_configure(p, key, volume_db)
+	if key != sound:
+		played.emit(sound)
 	add_child(p)
 	p.global_position = pos + Vector3(0, 0.5, 0)
 	p.play()
@@ -250,6 +255,19 @@ func _on_player_gone(p, sound: String) -> void:
 	p.set_meta("counted_out", true)
 	_playing[sound] = maxi(0, _playing.get(sound, 1) - 1)
 	_voices = maxi(0, _voices - 1)
+
+
+## The champion's own sound for `slot` (q, w, e, r, attack, death) as a
+## sound name ("champions/dart_q"), or "" if it has none. Made by
+## tools/sfx_gen/champions.py; the ability-kind sounds are the fallback.
+func champion_sound(champ, slot: String) -> String:
+	if slot == "":
+		return ""
+	var id := voice_id(champ)
+	if id == "":
+		return ""
+	var name := "champions/%s_%s" % [id, slot]
+	return name if _sfx(name) != null else ""
 
 
 func _sfx(sound: String) -> AudioStream:
@@ -317,10 +335,17 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			if not _heard(unit):
 				return
 			var a: AbilityData = info.get("ability")
-			if a != null:
-				play_at("cast_" + a.kind, pos)
-			if info.get("key", "") == "R":
-				play_at("cast_ult", pos)
+			var key: String = info.get("key", "")
+			var own := champion_sound(unit, key.to_lower())
+			if own != "":
+				# The champion's own cast; its ultimate already has the big swell.
+				play_at(own, pos, 0.0, "cast_" + (a.kind if a != null else "skillshot"))
+			else:
+				if a != null:
+					play_at("cast_" + a.kind, pos)
+				if key == "R":
+					play_at("cast_ult", pos)
+			if key == "R":
 				play_voice_for(unit, "ultimate")
 		"attack":
 			if not _heard(unit):
@@ -330,7 +355,9 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			elif unit is Minion or unit is Monster:
 				play_at("attack_ranged" if info.get("ranged", false) else "attack_melee", pos, -6.0)
 			else:
-				play_at("attack_ranged" if info.get("ranged", false) else "attack_melee", pos, 2.0 if info.get("empowered", false) else 0.0)
+				var generic := "attack_ranged" if info.get("ranged", false) else "attack_melee"
+				var own := champion_sound(unit, "attack")
+				play_at(own if own != "" else generic, pos, 2.0 if info.get("empowered", false) else 0.0, generic)
 		"hit":
 			if not _heard(unit):
 				return
@@ -419,7 +446,8 @@ func _on_unit_died(u, killer) -> void:
 	var pos: Vector3 = u.global_position
 	var mine := _is_me(killer)
 	if u.is_champion:
-		play_at("champion_death", pos)
+		var own := champion_sound(u, "death")
+		play_at(own if own != "" else "champion_death", pos, 0.0, "champion_death")
 		play_voice_for(u, "death")
 		if killer != null and is_instance_valid(killer) and killer.is_champion:
 			play_voice_for(killer, "kill")
