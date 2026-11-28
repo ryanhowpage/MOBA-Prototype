@@ -14,15 +14,17 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
-config/name="Ryan's Relay 3v3v3"
-config/description="Ryan's Relay 3v3v3 mode: three teams of three on a triangle map. Separate project from the main game (see README)."
+config/name="Ryan's Relay 5v5 + 3v3v3"
+config/description="Ryan's Relay combined client: classic 5v5 and 3v3v3 (three teams of three on a triangle map). Separate project from the main game (see README)."
 run/main_scene="res://menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://art/app_icon.png"
 
 [autoload]
 
 Game="*res://core/game.gd"
 Audio="*res://core/audio.gd"
+Display="*res://core/display.gd"
 
 [display]
 
