@@ -29,6 +29,8 @@ const GRID_COLUMNS := 8
 const GRID_VISIBLE_ROWS := 2
 ## Space kept free on each side of the Bots rows.
 const BOTS_MARGIN := 16.0
+## Windows shorter than this get tighter gaps between sections.
+const SHORT_WINDOW_H := 800.0
 const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85)}
 const COL_BG := DarkRelay.VOID
 const COL_CARD := Color(DarkRelay.HULL, 0.95)
@@ -313,6 +315,8 @@ func _layout() -> void:
 		_bots_stacked = stacked
 		_build_bots()
 		_refresh()
+	# Short windows (720p): tighter gaps between sections so Start stays on screen.
+	_col.add_theme_constant_override("separation", 6 if win.y < SHORT_WINDOW_H else 10)
 	_size_grid_window(card_w, card_h)
 	# Too tall for the window with two rows of cards: show one.
 	await get_tree().process_frame
