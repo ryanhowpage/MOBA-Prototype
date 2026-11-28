@@ -1,0 +1,247 @@
+class_name Inventory
+extends RefCounted
+## One champion's items: six item slots and one ward slot. Sums item stats for
+## Champion.recalculate_stats() and runs item passives (the utility quest,
+## wounds, the low-health shield). The buying and selling rules live in Shop;
+## this class only holds the items and their per-match state.
+##
+## Every change ends in notify_changed(), which rebuilds the champion's stats
+## and emits Champion.inventory_changed.
+
+const ITEM_SLOTS := 6
+## Slot index that means "the ward slot" in Shop.sell() and get_slot().
+const WARD_SLOT := 6
+const MAX_UNDO := 20
+
+var champ = null
+## ITEM_SLOTS entries, each an ItemData or null.
+var slots: Array = []
+var ward: ItemData = null
+## Gold the utility quest item has earned so far. Resets if it is sold.
+var quest_gold := 0.0
+
+var _quest_hit_cooldown := 0.0
+var _last_stand_cooldown := 0.0
+## Snapshots taken before each buy or sell at the fountain, newest last.
+var _undo: Array = []
+
+
+func _init(owner_champ) -> void:
+	champ = owner_champ
+	slots.resize(ITEM_SLOTS)
+
+
+# ---------------------------------------------------------------- queries
+
+## The item in `slot` (0-5, or WARD_SLOT), or null.
+func get_slot(slot: int) -> ItemData:
+	if slot == WARD_SLOT:
+		return ward
+	if slot < 0 or slot >= ITEM_SLOTS:
+		return null
+	return slots[slot]
+
+
+## Every item held, ward slot included.
+func items() -> Array:
+	var out := []
+	for it in slots:
+		if it != null:
+			out.append(it)
+	if ward != null:
+		out.append(ward)
+	return out
+
+
+func has_item(id: String) -> bool:
+	for it in items():
+		if it.id == id:
+			return true
+	return false
+
+
+## True if any item slot (not the ward slot) holds a component or completed item.
+func has_non_starter() -> bool:
+	for it in slots:
+		if it != null and it.tier != "starter":
+			return true
+	return false
+
+
+func free_slot_count() -> int:
+	var n := 0
+	for it in slots:
+		if it == null:
+			n += 1
+	return n
+
+
+func first_free_slot() -> int:
+	for i in ITEM_SLOTS:
+		if slots[i] == null:
+			return i
+	return -1
+
+
+## First item slot holding `id` whose index is not in `exclude`, or -1.
+func find_slot_with(id: String, exclude: Array) -> int:
+	for i in ITEM_SLOTS:
+		var it: ItemData = slots[i]
+		if it != null and it.id == id and not exclude.has(i):
+			return i
+	return -1
+
+
+func find_effect(effect: String) -> ItemData:
+	for it in items():
+		if it.effect == effect:
+			return it
+	return null
+
+
+## Summed stats of every held item, keyed by ItemData.STAT_FIELDS.
+func stat_totals() -> Dictionary:
+	var out := {}
+	for f in ItemData.STAT_FIELDS:
+		out[f] = 0.0
+	for it in items():
+		for f in ItemData.STAT_FIELDS:
+			out[f] += it.stat(f)
+	return out
+
+
+# --------------------------------------------------------------- changes
+
+## Puts `item` in the ward slot or the first free item slot. Shop checks space first.
+func add(item: ItemData) -> void:
+	if item.ward_slot:
+		ward = item
+	else:
+		var i := first_free_slot()
+		if i >= 0:
+			slots[i] = item
+
+
+func clear_slot(slot: int) -> void:
+	var it := get_slot(slot)
+	if it == null:
+		return
+	if it.effect == "utility_quest":
+		quest_gold = 0.0
+	if slot == WARD_SLOT:
+		ward = null
+	else:
+		slots[slot] = null
+
+
+func notify_changed() -> void:
+	champ.recalculate_stats()
+	champ.inventory_changed.emit(champ)
+
+
+# ------------------------------------------------------------------ undo
+
+## Called by Shop before a buy or sell. `gold_change` is what the
+## transaction adds to the champion's gold (negative for a purchase).
+func record_undo(gold_change: int) -> void:
+	_undo.append({
+		"slots": slots.duplicate(),
+		"ward": ward,
+		"quest_gold": quest_gold,
+		"gold_change": gold_change,
+	})
+	if _undo.size() > MAX_UNDO:
+		_undo.pop_front()
+
+
+func can_undo() -> bool:
+	return not _undo.is_empty()
+
+
+## Reverts the newest buy or sell: items back as they were, gold refunded or repaid.
+func undo_last() -> bool:
+	if _undo.is_empty():
+		return false
+	var snap: Dictionary = _undo.pop_back()
+	slots = snap["slots"]
+	ward = snap["ward"]
+	quest_gold = snap["quest_gold"]
+	champ.gold = maxi(0, champ.gold - int(snap["gold_change"]))
+	notify_changed()
+	return true
+
+
+# ---------------------------------------------------------------- passives
+
+## Called every simulation frame by the champion.
+func tick(delta: float) -> void:
+	_quest_hit_cooldown = maxf(0.0, _quest_hit_cooldown - delta)
+	_last_stand_cooldown = maxf(0.0, _last_stand_cooldown - delta)
+	# Undo only lasts for the current fountain visit.
+	if not _undo.is_empty() and not champ.at_fountain():
+		_undo.clear()
+
+
+## The champion dealt `amount` damage to `target` (attacks and abilities).
+func on_damage_dealt(target, amount: float) -> void:
+	if amount <= 0.0 or not target.is_champion or target.team == champ.team:
+		return
+	for it in items():
+		match it.effect:
+			"wounds":
+				target.apply_wounds(it.param("heal_reduction", 0.4), it.param("duration", 3.0))
+			"utility_quest":
+				if _quest_hit_cooldown <= 0.0:
+					_quest_hit_cooldown = it.param("hit_cooldown", 8.0)
+					_earn_quest_gold(it, it.param("gold_per_champion_hit", 12.0))
+
+
+## The champion took damage; its health has already dropped.
+func on_damaged() -> void:
+	if not champ.alive or champ.hp <= 0.0 or _last_stand_cooldown > 0.0:
+		return
+	var it := find_effect("last_stand")
+	if it == null or champ.hp > champ.max_hp * it.param("hp_threshold", 0.3):
+		return
+	_last_stand_cooldown = it.param("cooldown", 60.0)
+	var amount: float = it.param("shield", 150.0) + it.param("shield_per_level", 15.0) * champ.level
+	champ.shield = maxf(champ.shield, amount)
+	champ.shield_time = maxf(champ.shield_time, it.param("duration", 3.0))
+
+
+## Any unit died. Enemy minions dying near the champion without its last hit
+## pay the utility quest item.
+func on_unit_died(u, killer) -> void:
+	if not champ.alive or u.is_champion or u.is_structure or u.team == champ.team:
+		return
+	if killer == champ:
+		return
+	var it := find_effect("utility_quest")
+	if it == null:
+		return
+	if Game.flat_dist(champ.global_position, u.global_position) > it.param("radius", 12.0):
+		return
+	_earn_quest_gold(it, it.param("gold_per_minion", 4.0))
+
+
+func _earn_quest_gold(it: ItemData, amount: float) -> void:
+	champ.gold += int(amount)
+	quest_gold += amount
+	if quest_gold >= it.param("gold_to_upgrade", 500.0):
+		_complete_quest(it)
+	else:
+		champ.inventory_changed.emit(champ)
+
+
+## The quest item leaves its slot and its upgrade takes the ward slot
+## (replacing a plain ward if one is there).
+func _complete_quest(it: ItemData) -> void:
+	var i := slots.find(it)
+	if i >= 0:
+		slots[i] = null
+	quest_gold = 0.0
+	var upgrade: ItemData = Shop.get_item(it.upgrades_to)
+	if upgrade != null:
+		ward = upgrade
+	_undo.clear()
+	notify_changed()

@@ -5,6 +5,10 @@ extends Unit
 ## Current stats are always rebuilt by recalculate_stats() from base data,
 ## level growth and items, so levels and items never overwrite each other.
 
+## Emitted whenever this champion's items change (buy, sell, undo, quest upgrade
+## or quest gold earned). The shop panel and inventory display listen to this.
+signal inventory_changed(champ)
+
 const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
 const MAX_LEVEL := 15
@@ -34,6 +38,9 @@ var lifesteal := 0.0
 ## Wounds cut healing (regen and lifesteal) by wound_strength while they last.
 var wounded_time := 0.0
 var wound_strength := 0.0
+
+## Six item slots and a ward slot. Buy and sell through order_buy / order_sell.
+var inventory: Inventory = null
 
 var abilities := {}       ## key -> AbilityData
 var ability_order := []   ## keys in Q, W, E order
@@ -65,6 +72,8 @@ func apply_data(d: ChampionData, t: int) -> void:
 	team = t
 	is_champion = true
 	unit_name = d.display_name
+	inventory = Inventory.new(self)
+	gold = Shop.starting_gold()
 	attack_range = d.attack_range
 	windup_fraction = d.windup_fraction
 	projectile_speed = d.projectile_speed
@@ -79,6 +88,11 @@ func apply_data(d: ChampionData, t: int) -> void:
 		abilities[a.key] = a
 		ability_order.append(a.key)
 		cooldowns[a.key] = 0.0
+
+
+func _ready() -> void:
+	super._ready()
+	Game.unit_died.connect(_on_any_unit_died)
 
 
 func _build_visual() -> void:
@@ -171,6 +185,8 @@ func _seen_cooldown_text() -> String:
 func _simulate(delta: float) -> void:
 	if Game.game_over:
 		return
+	if inventory != null:
+		inventory.tick(delta)
 	if not alive:
 		respawn_left -= delta
 		if respawn_left <= 0.0:
@@ -241,6 +257,21 @@ func stop() -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = null
+
+
+## Shop orders. Shop enforces the rules (own fountain only, gold, free slots),
+## so the UI and the bot both go through here.
+func order_buy(item_id: String) -> bool:
+	var item := Shop.get_item(item_id)
+	return item != null and Shop.buy(self, item)
+
+
+func order_sell(slot: int) -> bool:
+	return Shop.sell(self, slot)
+
+
+func order_undo() -> bool:
+	return Shop.undo(self)
 
 
 func start_recall() -> void:
@@ -356,7 +387,7 @@ func recalculate_stats() -> void:
 
 ## Summed stat bonuses from items, keyed by ItemData stat field names.
 func _item_bonuses() -> Dictionary:
-	return {}
+	return inventory.stat_totals() if inventory != null else {}
 
 
 ## Restores health, reduced while wounded. Fountain healing bypasses this.
@@ -379,8 +410,20 @@ func _on_attack_landed(_target, amount: float) -> void:
 		heal(amount * lifesteal)
 
 
+func _on_damage_dealt(target, amount: float) -> void:
+	if inventory != null:
+		inventory.on_damage_dealt(target, amount)
+
+
+func _on_any_unit_died(u, killer) -> void:
+	if inventory != null and u != self:
+		inventory.on_unit_died(u, killer)
+
+
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
+	if inventory != null:
+		inventory.on_damaged()
 
 
 func _on_death(killer) -> void:
