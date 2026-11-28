@@ -81,6 +81,8 @@ func _ready() -> void:
 		b.add_theme_color_override("font_pressed_color", s.color)
 		b.add_theme_color_override("font_hover_pressed_color", s.color.lightened(0.2))
 		b.tooltip_text = Spells.describe(s)
+		b.icon = AbilityIcons.spell(s)
+		b.add_theme_constant_override("icon_max_width", 26)
 		b.pressed.connect(_choose.bind(s.id))
 		grid.add_child(b)
 		_spell_buttons[s.id] = b
@@ -136,6 +138,8 @@ func _refresh() -> void:
 	for i in _slot_buttons.size():
 		var s := Spells.by_id(ids[i]) if i < ids.size() else null
 		_slot_buttons[i].text = "%s: %s" % [Spells.KEYS[i], s.display_name if s != null else "?"]
+		_slot_buttons[i].icon = AbilityIcons.spell(s)
+		_slot_buttons[i].add_theme_constant_override("icon_max_width", 26)
 		_slot_buttons[i].button_pressed = i == _active_slot
 		_slot_buttons[i].add_theme_color_override("font_color", s.color if s != null else COL_DIM)
 		_slot_buttons[i].add_theme_color_override("font_pressed_color", (s.color if s != null else COL_DIM).lightened(0.25))
