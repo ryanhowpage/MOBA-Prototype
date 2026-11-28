@@ -28,6 +28,10 @@ const CARD_SIZE := Vector2(178, 0)
 const GRID_COLUMNS := 8
 ## Rows of cards the champion window shows before it scrolls.
 const GRID_VISIBLE_ROWS := 2
+## Space kept free on each side of the Bots rows.
+const BOTS_MARGIN := 16.0
+## Windows shorter than this get tighter gaps between sections.
+const SHORT_WINDOW_H := 800.0
 const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85)}
 const COL_BG := DarkRelay.VOID
 const COL_CARD := Color(DarkRelay.HULL, 0.95)
@@ -62,6 +66,10 @@ var _grid: GridContainer
 var _col: VBoxContainer
 ## Bot pickers stack champion over lane in narrow windows (see _layout()).
 var _bots_stacked := false
+## Measured width of the widest side-by-side Bots row (5v5, with lane
+## pickers), so _layout() stacks them when they would run off screen. 0 until
+## measured.
+var _bots_wide_w := 0.0
 ## Rows of cards the champion window shows (GRID_VISIBLE_ROWS, or 1 in a
 ## short window).
 var _visible_rows := GRID_VISIBLE_ROWS
@@ -305,12 +313,16 @@ func _layout() -> void:
 	var usable := win.x - 40.0 - 14.0
 	_grid.columns = clampi(int((usable + gap_x) / (card_w + gap_x)), 1, mini(GRID_COLUMNS, _cards.size()))
 	_detail.custom_minimum_size.x = minf(1200.0, win.x - 60.0)
-	# Bot rows: champion and lane side by side need about 270 px a slot.
-	var stacked := not online and win.x < 120.0 + 5 * 280.0
+	# Bot rows: champion and lane side by side, unless the measured row (or,
+	# before it is measured, about 280 px a slot) is wider than the window.
+	var need := _bots_wide_w if _bots_wide_w > 0.0 else 120.0 + 5 * 280.0
+	var stacked := not online and win.x < need + 2 * BOTS_MARGIN
 	if stacked != _bots_stacked:
 		_bots_stacked = stacked
 		_build_bots()
 		_refresh()
+	# Short windows (720p): tighter gaps between sections so Start stays on screen.
+	_col.add_theme_constant_override("separation", 6 if win.y < SHORT_WINDOW_H else 10)
 	_size_grid_window(card_w, card_h)
 	# Too tall for the window with two rows of cards: show one.
 	await get_tree().process_frame
@@ -532,6 +544,8 @@ func _build_bots() -> void:
 			lane_pick.item_selected.connect(_on_bot_lane.bind(lane_pick, team, slot))
 			cell.add_child(lane_pick)
 			_bot_controls[team].append({"champ": champ_pick, "lane": lane_pick})
+		if lanes and not _bots_stacked:
+			_bots_wide_w = maxf(_bots_wide_w if team == Game.TEAM_RED else 0.0, row.get_combined_minimum_size().x)
 
 
 func _on_bot_champion(index: int, team: int, slot: int) -> void:
