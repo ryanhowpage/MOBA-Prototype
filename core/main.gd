@@ -2,7 +2,7 @@ extends Node3D
 ## Match setup: builds the lane, spawns both teams (who plays is set in
 ## data/match_setup.tres), the camera, the HUD and the player's controls, and
 ## sends a minion wave every 30 seconds. Also sets up the fog of war. The first blue champion is the player;
-## every other champion gets a BotAI. Before the first match it shows the
+## every other champion gets a BotAI (a JungleAI for bots set to the jungle). Before the first match it shows the
 ## champion select screen; restarts (R) reuse that pick, F1 picks again, and
 ## Esc goes back to the main menu (menu.tscn).
 
@@ -45,6 +45,8 @@ func _ready() -> void:
 func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) -> void:
 	Game.picked_champion = pick
 	Game.picked_team_size = team_size
+	Game.picked_bot_champions = select.bot_champions.duplicate(true)
+	Game.picked_bot_lanes = select.bot_lanes.duplicate(true)
 	var ids = select.get("relic_ids")
 	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
 	select.queue_free()
@@ -79,11 +81,7 @@ func _start_match() -> void:
 		for i in team_list.size():
 			if team_list[i] == player:
 				continue
-			var ai := BotAI.new()
-			ai.champ = team_list[i]
-			ai.hold_z = BOT_HOLD_Z[i % BOT_HOLD_Z.size()]
-			ai.lane = _bot_lane(i)
-			add_child(ai)
+			add_child(_new_bot(team_list[i], i))
 
 	var cam := CameraRig.new()
 	cam.follow = player
@@ -161,20 +159,52 @@ func _team_size() -> int:
 	return Game.picked_team_size if Game.picked_team_size > 0 else SETUP.team_size
 
 
-## The lane a bot in team slot `slot` heads to first (positionless: only a
-## starting spread, set in the map data).
-func _bot_lane(slot: int):
+## The bot for `champ` in team slot `slot`: a JungleAI if that slot plays the
+## jungle, otherwise a laning BotAI on its lane.
+func _new_bot(champ, slot: int) -> BotAI:
+	var route := _bot_route(champ.team, slot)
+	var ai: BotAI = JungleAI.new() if route == MatchSetup.LANE_JUNGLE else BotAI.new()
+	ai.champ = champ
+	ai.hold_z = BOT_HOLD_Z[slot % BOT_HOLD_Z.size()]
+	ai.lane = _bot_lane(champ.team, slot)
+	return ai
+
+
+## Where the bot in `team`'s slot `slot` plays: a lane index or
+## MatchSetup.LANE_JUNGLE. The select screen's pick wins; "Auto" uses the map
+## data's bot_lanes (positionless: only a starting spread, never a role). The
+## single-lane map has no jungle, so everyone plays its one lane there.
+func _bot_route(team: int, slot: int) -> int:
 	if Game.lanes.size() <= 1:
-		return Game.lanes[0] if Game.lanes.size() == 1 else null
-	var order: PackedInt32Array = THREE_LANE.bot_lanes
-	var i: int = order[slot % order.size()] if order.size() > 0 else slot
-	return Game.lanes[clampi(i, 0, Game.lanes.size() - 1)]
+		return 0
+	var picks: Array = Game.picked_bot_lanes[team] if team < Game.picked_bot_lanes.size() else []
+	var route: int = picks[slot] if slot < picks.size() and picks[slot] != null else MatchSetup.LANE_AUTO
+	if route == MatchSetup.LANE_AUTO:
+		var order: PackedInt32Array = THREE_LANE.bot_lanes
+		route = order[slot % order.size()] if order.size() > 0 else slot
+	if route >= Game.lanes.size():
+		route = MatchSetup.LANE_JUNGLE
+	if route == MatchSetup.LANE_JUNGLE and Game.map_info.get("camps", []).is_empty():
+		route = slot % Game.lanes.size()
+	return route
+
+
+## The lane the bot in `team`'s slot `slot` plays. A jungle bot gets the
+## middle lane, which it falls back to when there is nothing to do in the jungle.
+func _bot_lane(team: int, slot: int):
+	if Game.lanes.is_empty():
+		return null
+	var route := _bot_route(team, slot)
+	if route == MatchSetup.LANE_JUNGLE:
+		route = Game.lanes.size() / 2
+	return Game.lanes[clampi(route, 0, Game.lanes.size() - 1)]
 
 
 ## Spawns every champion on `team`'s roster, spread across the fountain.
 func _spawn_team(team: int) -> Array:
 	var out := []
-	var list := SETUP.roster_for(team, Game.picked_champion, Game.picked_team_size)
+	var overrides: Array = Game.picked_bot_champions[team] if team < Game.picked_bot_champions.size() else []
+	var list := SETUP.lineup_for(team, Game.picked_champion, Game.picked_team_size, overrides)
 	for i in list.size():
 		var z := (i - (list.size() - 1) * 0.5) * SPAWN_SPACING
 		out.append(_spawn_champion(list[i], team, Vector3(0, 0, z)))

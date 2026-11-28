@@ -3,8 +3,11 @@ extends CanvasLayer
 ## Pre-match screen for testing: pick which champion you play and the team
 ## size, then start. Lists every ChampionData resource in res://data/, so a new
 ## champion shows up here as soon as its .tres file exists. Bots fill every
-## other slot from the rosters in data/match_setup.tres. Read-only: it only
-## reports the choice through `confirmed`; core/main.gd starts the match.
+## other slot from the rosters in data/match_setup.tres, unless you pick a
+## champion for a bot slot in the Bots rows below the team size (and, in 5v5,
+## the lane that bot plays or the jungle). Read-only: it only reports the
+## choice through `confirmed` and `bot_champions` / `bot_lanes`; core/main.gd
+## starts the match.
 ##
 ## Click a card or press 1-9 (or the arrow keys) to pick. Enter or Start begins.
 ## Cards wrap into a grid of GRID_COLUMNS, so the whole roster fits on screen.
@@ -37,6 +40,14 @@ var _selected := 0
 var _team_size := 2
 var _lineup: RichTextLabel
 var _detail: RichTextLabel
+## Bot picks, per team ([blue, red]) and team slot: a ChampionData (null =
+## the roster's usual champion) and a MatchSetup lane choice. core/main.gd
+## copies them to Game when the match starts.
+var bot_champions: Array = [[], []]
+var bot_lanes: Array = [[], []]
+var _bots_box: VBoxContainer
+## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
+var _bot_controls: Array = [[], []]
 ## 5v5 relic loadout: the 3 relic ids picked (main.gd reads it on confirm).
 var relic_ids: Array = []
 ## True once the player has changed the loadout (otherwise it follows the
@@ -53,6 +64,20 @@ func _ready() -> void:
 		_team_size = clampi(setup.team_size, 1, setup.max_team_size())
 		if setup.blue_team.size() > 0:
 			_selected = maxi(0, _index_of(setup.blue_team[0]))
+	if Game.picked_team_size > 0 and setup != null:
+		_team_size = clampi(Game.picked_team_size, 1, setup.max_team_size())
+	bot_champions = Game.picked_bot_champions.duplicate(true)
+	bot_lanes = Game.picked_bot_lanes.duplicate(true)
+	for t in 2:
+		if bot_champions.size() <= t:
+			bot_champions.append([])
+		if bot_lanes.size() <= t:
+			bot_lanes.append([])
+		bot_champions[t].resize(5)
+		bot_lanes[t].resize(5)
+		for i in 5:
+			if bot_lanes[t][i] == null:
+				bot_lanes[t][i] = MatchSetup.LANE_AUTO
 	_build()
 	_refresh()
 
@@ -146,6 +171,13 @@ func _build() -> void:
 		size_row.add_child(b)
 		_size_buttons.append(b)
 
+	_bots_box = VBoxContainer.new()
+	_bots_box.visible = not online
+	_bots_box.add_theme_constant_override("separation", 4)
+	var bots_center := CenterContainer.new()
+	bots_center.add_child(_bots_box)
+	col.add_child(bots_center)
+	_build_bots()
 	# Relay gate relic loadout (5v5 only): pick 3 of the 8.
 	_relic_row = HBoxContainer.new()
 	_relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -280,7 +312,83 @@ func _select(i: int) -> void:
 
 func _set_team_size(n: int) -> void:
 	_team_size = n
+	_build_bots()
 	_refresh()
+
+
+## The Bots rows: per team, one column per slot with a champion picker and,
+## on the 5v5 map, a lane picker (Top, Mid, Bottom or Jungle). "Auto" keeps
+## the roster's champion and the map's usual lane.
+func _build_bots() -> void:
+	if _bots_box == null:
+		return
+	for c in _bots_box.get_children():
+		c.queue_free()
+	_bot_controls = [[], []]
+	var lanes := _team_size >= 5
+	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		_bots_box.add_child(row)
+		var head := _label("Blue bots" if team == Game.TEAM_BLUE else "Red bots", 16)
+		head.custom_minimum_size = Vector2(90, 0)
+		head.add_theme_color_override("font_color", (COL_BLUE if team == Game.TEAM_BLUE else COL_RED).lightened(0.25))
+		row.add_child(head)
+		for slot in _team_size:
+			var cell := VBoxContainer.new()
+			cell.add_theme_constant_override("separation", 2)
+			row.add_child(cell)
+			if team == Game.TEAM_BLUE and slot == 0:
+				var you := _label("You", 14)
+				you.custom_minimum_size = Vector2(150, 0)
+				cell.add_child(you)
+				_bot_controls[team].append(null)
+				continue
+			var champ_pick := OptionButton.new()
+			champ_pick.focus_mode = Control.FOCUS_NONE
+			champ_pick.custom_minimum_size = Vector2(150, 0)
+			champ_pick.add_theme_font_size_override("font_size", 13)
+			champ_pick.add_item("Auto")
+			for d in _champions:
+				champ_pick.add_item(d.display_name)
+			var cur = bot_champions[team][slot]
+			champ_pick.select(_index_of(cur) + 1 if cur != null else 0)
+			champ_pick.item_selected.connect(_on_bot_champion.bind(team, slot))
+			cell.add_child(champ_pick)
+			var lane_pick := OptionButton.new()
+			lane_pick.focus_mode = Control.FOCUS_NONE
+			lane_pick.add_theme_font_size_override("font_size", 13)
+			lane_pick.visible = lanes
+			var keys: Array = MatchSetup.LANE_CHOICES.keys()
+			for i in keys.size():
+				lane_pick.add_item(MatchSetup.LANE_CHOICES[keys[i]])
+				lane_pick.set_item_metadata(i, keys[i])
+				if keys[i] == bot_lanes[team][slot]:
+					lane_pick.select(i)
+			lane_pick.item_selected.connect(_on_bot_lane.bind(lane_pick, team, slot))
+			cell.add_child(lane_pick)
+			_bot_controls[team].append({"champ": champ_pick, "lane": lane_pick})
+
+
+func _on_bot_champion(index: int, team: int, slot: int) -> void:
+	var d = _champions[index - 1] if index > 0 else null
+	# The same champion only once per team: another slot that had it goes back to Auto.
+	if d != null:
+		for i in bot_champions[team].size():
+			if i != slot and bot_champions[team][i] == d:
+				bot_champions[team][i] = null
+	bot_champions[team][slot] = d
+	_refresh()
+
+
+func _on_bot_lane(index: int, button: OptionButton, team: int, slot: int) -> void:
+	bot_lanes[team][slot] = button.get_item_metadata(index)
+	_refresh()
+
+
+## Bot champion picks as an override list for MatchSetup.lineup_for().
+func _overrides(team: int) -> Array:
+	return bot_champions[team] if team < bot_champions.size() else []
 
 
 func _confirm() -> void:
@@ -320,14 +428,21 @@ func _refresh() -> void:
 		_lineup.text = "[center]%dv%d match in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), humans[0], humans[1]]
 		return
-	var blue := setup.roster_for(Game.TEAM_BLUE, pick, _team_size)
-	var red := setup.roster_for(Game.TEAM_RED, null, _team_size)
+	# You can't also be a bot on your own team: a blue bot pick of your champion goes back to Auto.
+	for i in bot_champions[Game.TEAM_BLUE].size():
+		var d = bot_champions[Game.TEAM_BLUE][i]
+		if d != null and (d == pick or d.resource_path == pick.resource_path):
+			bot_champions[Game.TEAM_BLUE][i] = null
+	var blue := setup.lineup_for(Game.TEAM_BLUE, pick, _team_size, _overrides(Game.TEAM_BLUE))
+	var red := setup.lineup_for(Game.TEAM_RED, null, _team_size, _overrides(Game.TEAM_RED))
+	_sync_bot_controls(Game.TEAM_BLUE, blue)
+	_sync_bot_controls(Game.TEAM_RED, red)
 	var names := PackedStringArray()
 	for i in blue.size():
-		names.append(blue[i].display_name + (" (you)" if i == 0 else " (bot)"))
+		names.append(blue[i].display_name + (" (you)" if i == 0 else " (bot%s)" % _lane_note(Game.TEAM_BLUE, i)))
 	var foes := PackedStringArray()
-	for d in red:
-		foes.append(d.display_name + " (bot)")
+	for i in red.size():
+		foes.append(red[i].display_name + " (bot%s)" % _lane_note(Game.TEAM_RED, i))
 	_lineup.text = "[center][color=#%s][b]Blue:[/b] %s[/color]     vs     [color=#%s][b]Red:[/b] %s[/color][/center]" % [
 		COL_BLUE.lightened(0.25).to_html(false), ", ".join(names),
 		COL_RED.lightened(0.25).to_html(false), ", ".join(foes)]
@@ -337,3 +452,25 @@ func _refresh() -> void:
 		bonds.append("%s (%s + %s)" % [s.display_name, s.champion_a.display_name, s.champion_b.display_name])
 	if not bonds.is_empty():
 		_lineup.text += "\n[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
+
+
+## Shows each bot slot's resolved champion: "Auto: Name" when left on Auto.
+func _sync_bot_controls(team: int, list: Array) -> void:
+	for slot in mini(_bot_controls[team].size(), list.size()):
+		var c = _bot_controls[team][slot]
+		if c == null:
+			continue
+		var b: OptionButton = c["champ"]
+		b.set_item_text(0, "Auto: %s" % list[slot].display_name)
+		var cur = bot_champions[team][slot]
+		b.select(_index_of(cur) + 1 if cur != null else 0)
+
+
+## ", Jungle" etc. after a bot's name in the lineup when its lane was picked (5v5).
+func _lane_note(team: int, slot: int) -> String:
+	if _team_size < 5 or slot >= bot_lanes[team].size():
+		return ""
+	var l = bot_lanes[team][slot]
+	if l == null or l == MatchSetup.LANE_AUTO:
+		return ""
+	return ", " + MatchSetup.LANE_CHOICES.get(l, "?")
