@@ -48,19 +48,29 @@ func _physics_process(delta: float) -> void:
 
 
 func _think() -> void:
+	if _think_common():
+		return
+	_think_lane(champ.hp / champ.max_hp)
+
+
+## The part every bot shares, wherever it plays: skill points, shopping,
+## backing off and recalling when low, wards, team buffs, healing up at the
+## fountain, base teleport and healing allies. Returns true if it gave an
+## order (or should wait), so the caller skips the rest of its turn.
+func _think_common() -> bool:
 	if champ.skill_points > 0:
 		_spend_skill_points()
 	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
-		return
+		return true
 	if champ.at_fountain():
 		_shop()
 	var hp_ratio: float = champ.hp / champ.max_hp
 	# 5v5 Relay gate: fight in the arena, or go through the gate.
 	if Game.in_arena(champ.global_position):
 		_arena_think(hp_ratio)
-		return
+		return true
 	if _try_relay_gate(hp_ratio):
-		return
+		return true
 	enemy = _pick_enemy()
 
 	# Low health: back off, then recall when no one is close.
@@ -69,12 +79,12 @@ func _think() -> void:
 			_retreat()
 		elif not champ.at_fountain():
 			champ.start_recall()
-		return
+		return true
 
 	# Go shopping once the next item on the build is affordable and it is safe.
 	if not champ.at_fountain() and _wants_to_shop():
 		champ.start_recall()
-		return
+		return true
 
 	if _ward_delay <= 0.0 and not champ.at_fountain() and _try_ward():
 		_ward_delay = _rng.randf_range(20.0, 35.0)
@@ -87,16 +97,21 @@ func _think() -> void:
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
 		champ.stop()
-		return
+		return true
 
 	# 5v5: base-teleport toward its lane when that beats the walk.
 	if champ.at_fountain() and _try_base_teleport():
-		return
+		return true
 
 	if _ability_delay <= 0.0 and _try_support():
 		_ability_delay = _rng.randf_range(0.6, 1.4)
-		return
+		return true
+	return false
 
+
+## Laning: trade and use abilities on the focused enemy champion, last-hit,
+## and otherwise hold behind its own wave on its lane.
+func _think_lane(hp_ratio: float) -> void:
 	if _ability_delay <= 0.0 and _enemy_valid() and not _in_enemy_tower_range(enemy.global_position, 1.0):
 		if _try_abilities(hp_ratio):
 			_ability_delay = _rng.randf_range(0.8, 2.0)

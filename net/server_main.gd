@@ -57,10 +57,8 @@ func _start_server_match(per_team: int, picks: Array = []) -> void:
 func give_bot(champ) -> void:
 	if _bots.has(champ):
 		return
-	var ai := BotAI.new()
-	ai.champ = champ
+	var ai := _new_bot(champ, champ.get_meta("bot_slot", 0))
 	ai.hold_z = champ.get_meta("hold_z", 0.0)
-	ai.lane = _bot_lane(champ.get_meta("bot_slot", 0))
 	add_child(ai)
 	_bots[champ] = ai
 
