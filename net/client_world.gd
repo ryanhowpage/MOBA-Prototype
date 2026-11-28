@@ -125,6 +125,10 @@ func _process(delta: float) -> void:
 			u.global_position = u.global_position.lerp(t, k)
 		if u is Ward:
 			u.life = maxf(0.0, u.life - delta)
+		elif u is Champion and u.recall_left > 0.0:
+			# Puppets don't simulate: count recall down here between updates,
+			# held above 0 until the snapshot clears the recalling flag.
+			u.recall_left = maxf(0.0, u.recall_left - delta)
 
 
 # ------------------------------------------------------------------ units
@@ -138,10 +142,19 @@ func _on_spawned(spawns: Array) -> void:
 			u.set_meta("net_seen", true)
 			_targets[id] = Vector3(d.x, 0.0, d.z)
 			u.global_position = _targets[id]
+			_apply_recall(u, d)
 			continue
 		u = _make_unit(d)
 		if u != null:
 			u.set_meta("net_seen", true)
+			_apply_recall(u, d)
+
+
+## A champion's recall time from its spawn message (it may come into sight
+## mid-recall). Our own champion's comes from the private state instead.
+func _apply_recall(u, d: Dictionary) -> void:
+	if u is Champion and u != player and d.has("rl"):
+		u.recall_left = d.rl
 
 
 func _make_unit(d: Dictionary):
@@ -291,7 +304,11 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 			u.level = maxi(1, r[8])
 			u.dashing = flags & DedicatedServer.FLAG_DASHING != 0
 			if u != player:
-				u.recall_left = 1.0 if flags & DedicatedServer.FLAG_RECALLING else -1.0
+				# Keep the local countdown going; a fresh recall starts full.
+				if flags & DedicatedServer.FLAG_RECALLING == 0:
+					u.recall_left = -1.0
+				elif u.recall_left < 0.0:
+					u.recall_left = Champion.RECALL_TIME
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive
