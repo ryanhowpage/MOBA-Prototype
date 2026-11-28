@@ -39,10 +39,21 @@ static func build(parent: Node3D) -> Dictionary:
 		result[t] = {
 			"fountain": Vector3(side * FOUNTAIN_X, 0, 0),
 			"minion_spawn": Vector3(side * MINION_SPAWN_X, 0, 0),
+			"minion_spawns": [Vector3(side * MINION_SPAWN_X, 0, 0)],
 			"outer": outer,
 			"inner": inner,
 			"core": core,
 		}
+	# The single lane as a path, so minions and bots use the same code as on
+	# the three-lane map.
+	var lane := Lane.new("Middle", PackedVector3Array([Vector3(-MINION_SPAWN_X, 0, 0), Vector3(MINION_SPAWN_X, 0, 0)]), 7.0)
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		lane.structures[t] = [result[t]["outer"], result[t]["inner"]]
+	result["lanes"] = [lane]
+	Game.lanes = [lane]
+	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)
+	Game.floor_size = FLOOR_SIZE
+	Game.map_info = result
 	return result
 
 

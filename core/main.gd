@@ -7,6 +7,12 @@ extends Node3D
 ## Esc goes back to the main menu (menu.tscn).
 
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
+## The 5v5 three-lane map. Used when the match is 5v5 (see FIVE_V_FIVE_SIZE);
+## smaller matches play on the single lane.
+const THREE_LANE: MapLayout = preload("res://data/map/three_lane.tres")
+const FIVE_V_FIVE_SIZE := 5
+## Team pool, ruins, Salvage drones and base teleport numbers (5v5 only).
+const TEAM_RULES: TeamRules = preload("res://data/team_rules.tres")
 ## Hold positions (offset across the lane) for bots on the same team, so a
 ## shared lane doesn't stack them on one spot.
 const BOT_HOLD_Z := [1.5, -1.5, 3.0, -3.0, 0.0]
@@ -47,7 +53,16 @@ func _start_match() -> void:
 	Game.reset()
 	Game.world = self
 	_build_environment()
-	map_info = LaneMap.build(self)
+	if _team_size() >= FIVE_V_FIVE_SIZE:
+		map_info = ThreeLaneMap.build(self, THREE_LANE)
+		Game.rules = TEAM_RULES
+		Game.pool = TeamPool.new(TEAM_RULES)
+		var systems := TeamSystems.new()
+		systems.rules = TEAM_RULES
+		add_child(systems)
+		Game.team_systems = systems
+	else:
+		map_info = LaneMap.build(self)
 
 	var vision := Vision.new()
 	add_child(vision)
@@ -61,11 +76,14 @@ func _start_match() -> void:
 	player.is_player = true
 	Game.player = player
 
-	for team_list in [blue.slice(1), red]:
+	for team_list in [blue, red]:
 		for i in team_list.size():
+			if team_list[i] == player:
+				continue
 			var ai := BotAI.new()
 			ai.champ = team_list[i]
 			ai.hold_z = BOT_HOLD_Z[i % BOT_HOLD_Z.size()]
+			ai.lane = _bot_lane(i)
 			add_child(ai)
 
 	var cam := CameraRig.new()
@@ -118,6 +136,20 @@ func _physics_process(delta: float) -> void:
 		_spawn_wave()
 
 
+func _team_size() -> int:
+	return Game.picked_team_size if Game.picked_team_size > 0 else SETUP.team_size
+
+
+## The lane a bot in team slot `slot` heads to first (positionless: only a
+## starting spread, set in the map data).
+func _bot_lane(slot: int):
+	if Game.lanes.size() <= 1:
+		return Game.lanes[0] if Game.lanes.size() == 1 else null
+	var order: PackedInt32Array = THREE_LANE.bot_lanes
+	var i: int = order[slot % order.size()] if order.size() > 0 else slot
+	return Game.lanes[clampi(i, 0, Game.lanes.size() - 1)]
+
+
 ## Spawns every champion on `team`'s roster, spread across the fountain.
 func _spawn_team(team: int) -> Array:
 	var out := []
@@ -149,20 +181,28 @@ func _spawn_wave() -> void:
 		kinds.append("cannon")
 	kinds.append_array(["caster", "caster", "caster"])
 	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		for i in kinds.size():
-			var timer := get_tree().create_timer(i * SPAWN_STAGGER, false)
-			timer.timeout.connect(_spawn_minion.bind(kinds[i], team))
+		for li in Game.lanes.size():
+			for i in kinds.size():
+				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false)
+				timer.timeout.connect(_spawn_minion.bind(kinds[i], team, li))
 
 
-func _spawn_minion(kind: String, team: int) -> void:
-	if Game.game_over:
+func _spawn_minion(kind: String, team: int, lane_index := 0) -> void:
+	if Game.game_over or lane_index >= Game.lanes.size():
 		return
+	var lane: Lane = Game.lanes[lane_index]
 	var m := Minion.new()
 	m.configure(kind, team)
 	m.lane_z = randf_range(-1.2, 1.2)
+	m.set_lane(lane)
+	# Behind a fallen enemy gate, this team's minions come out as super minions.
+	var enemy := Game.TEAM_RED if team == Game.TEAM_BLUE else Game.TEAM_BLUE
+	if lane.gate_down[enemy]:
+		m.make_super(THREE_LANE.super_minion_hp_mult, THREE_LANE.super_minion_damage_mult)
 	add_child(m)
-	var spawn: Vector3 = map_info[team]["minion_spawn"]
-	m.global_position = spawn + Vector3(0, 0, m.lane_z)
+	var spawns: Array = map_info[team]["minion_spawns"]
+	var spawn: Vector3 = spawns[lane_index]
+	m.global_position = spawn + lane.normal_at(lane.progress(spawn)) * m.lane_z
 
 
 ## Dark Relay lighting: near-black space, a cool dim key light and glow, so

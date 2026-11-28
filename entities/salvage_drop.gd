@@ -1,0 +1,75 @@
+class_name SalvageDrop
+extends Node3D
+## The salvage the last Salvage drone leaves behind. Either team can pick it
+## up with a short channel (G) that damage cancels; it fades after a while if
+## nobody does. Picking it up pays the team (core/team_systems.gd).
+
+var rules: TeamRules
+var time_left := 45.0
+## Called with the champion who finished the pickup.
+var on_picked: Callable
+## Called if it fades away unclaimed.
+var on_expired: Callable
+var _taken := false
+var _spin: Node3D
+
+
+func _ready() -> void:
+	time_left = rules.drop_lifetime
+	_spin = Node3D.new()
+	add_child(_spin)
+	var crate := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.9, 0.9, 0.9)
+	crate.mesh = box
+	crate.position.y = 0.9
+	crate.rotation = Vector3(0.6, 0.0, 0.6)
+	var mat := DarkRelay.hull_mat()
+	DarkRelay.add_rim(mat, Color(1, 0.85, 0.3), 0.07, 3.0)
+	crate.material_override = mat
+	_spin.add_child(crate)
+	var l := Label3D.new()
+	l.text = "SALVAGE  [G]"
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.font_size = 40
+	l.pixel_size = 0.01
+	l.outline_size = 8
+	l.modulate = Color(1, 0.85, 0.3)
+	l.position.y = 2.2
+	add_child(l)
+
+
+func _process(delta: float) -> void:
+	if _spin != null:
+		_spin.rotation.y += delta * 1.5
+	if Game.game_over or _taken:
+		return
+	time_left -= delta
+	if time_left <= 0.0:
+		_taken = true
+		if on_expired.is_valid():
+			on_expired.call()
+		queue_free()
+
+
+func why_cannot_pick_up(champ) -> String:
+	if _taken:
+		return "Already taken"
+	if Game.flat_dist(champ.global_position, global_position) > rules.drop_pickup_range + champ.radius:
+		return "Too far from the salvage"
+	return ""
+
+
+func start_pickup(champ) -> bool:
+	if why_cannot_pick_up(champ) != "":
+		return false
+	return champ.start_channel(rules.drop_channel, "Salvaging", _finish.bind(champ))
+
+
+func _finish(champ) -> void:
+	if _taken or not is_instance_valid(champ) or not champ.alive:
+		return
+	_taken = true
+	if on_picked.is_valid():
+		on_picked.call(champ)
+	queue_free()

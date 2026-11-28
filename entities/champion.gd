@@ -25,6 +25,8 @@ var is_player := false
 var level := 1
 var xp := 0.0
 var gold := 0
+## Fraction of a gold piece earned but not yet paid out (see Game.award_gold).
+var gold_carry := 0.0
 var cs := 0
 var kills := 0
 var deaths := 0
@@ -64,6 +66,13 @@ var placed_wards: Array = []
 var spawn_point := Vector3.ZERO
 var respawn_left := 0.0
 var recall_left := -1.0
+## A general channel (recapturing a ruin, picking up a drone drop, base
+## teleport): stand still for `channel_time`, then `_channel_done` runs.
+## Anything that cancels recall cancels it too.
+var channel_left := -1.0
+var channel_time := 0.0
+var channel_label := ""
+var _channel_done := Callable()
 var empower_time := 0.0
 
 ## Passive state: internal cooldown left and auto-attacks counted.
@@ -281,6 +290,16 @@ func _simulate(delta: float) -> void:
 			_last_pos = spawn_point
 		return
 
+	if channel_left >= 0.0:
+		channel_left -= delta
+		if channel_left <= 0.0:
+			channel_left = -1.0
+			var done := _channel_done
+			_channel_done = Callable()
+			if done.is_valid():
+				done.call()
+		return
+
 	super._simulate(delta)
 
 
@@ -367,6 +386,25 @@ func start_recall() -> void:
 
 func cancel_recall() -> void:
 	recall_left = -1.0
+	channel_left = -1.0
+	_channel_done = Callable()
+
+
+## Starts a channel of `seconds`; `on_done` runs if nothing interrupts it
+## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
+func start_channel(seconds: float, label: String, on_done: Callable) -> bool:
+	if not alive or dashing or is_recalling() or is_channeling():
+		return false
+	stop()
+	channel_left = seconds
+	channel_time = seconds
+	channel_label = label
+	_channel_done = on_done
+	return true
+
+
+func is_channeling() -> bool:
+	return channel_left >= 0.0
 
 
 func is_recalling() -> bool:
@@ -743,7 +781,7 @@ func _on_death(killer) -> void:
 	_dash_arrive = Callable()
 	stun_time = 0.0
 	slow_time = 0.0
-	recall_left = -1.0
+	cancel_recall()
 	shield = 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0

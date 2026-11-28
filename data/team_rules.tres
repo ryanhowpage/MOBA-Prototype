@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="TeamRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/team_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+pool_skim = 0.03
+flip_costs = PackedInt32Array(300, 450, 675)
+flip_strengths = PackedFloat32Array(0.4, 0.5, 0.6)
+flip_cost_growth = 1.5
+flip_strength_step = 0.1
+recapture_channel = 4.0
+recapture_range = 3.5
+recaptured_kill_share = 0.33
+drones_first_spawn = 360.0
+drones_respawn = 300.0
+drone_count = 4
+drone_hp = 1100.0
+drone_armor = 25.0
+drone_damage = 40.0
+drone_attack_range = 4.0
+drone_attack_speed = 0.8
+drone_leash = 11.0
+drop_channel = 1.5
+drop_pickup_range = 2.5
+drop_lifetime = 45.0
+drop_gold_each = 150
+drop_gold_pool = 250
+packs_to_unlock = 3
+unlock_delay = 150.0
+unlock_fallback = 1800.0
+teleport_channel = 3.0
+teleport_opening_window = 90.0
+teleport_marker_seconds = 3.0

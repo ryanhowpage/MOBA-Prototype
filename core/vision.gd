@@ -23,7 +23,7 @@ func _process(_delta: float) -> void:
 func rebuild() -> void:
 	var sources: Array = [[], []]
 	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.sight_radius > 0.0:
+		if is_instance_valid(u) and u.alive and u.sight_radius > 0.0 and u.team < sources.size():
 			sources[u.team].append(u)
 	var seen: Array = [{}, {}]
 	for u in Game.units:
