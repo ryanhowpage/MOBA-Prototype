@@ -220,4 +220,32 @@ GLYPHS = {
   + L('<path d="M26,40 L42,40"/>', 3.4, "ACC")
   + L('<path d="M46,46 Q60,58 56,76"/>', 2)
   + HALO(64, 66, 16)),
+# ---- penetration (a sharp point driving through a plate line)
+"tungsten_slug": ("component", "assassin",
+  S('<path d="M40,96 L40,56 Q40,30 64,22 Q88,30 88,56 L88,96 Z"/><rect x="36" y="96" width="56" height="10" rx="3"/>')
+  + L('<path d="M48,62 L80,62 M48,74 L80,74"/>', 1.6, "ACC")
+  + L('<path d="M64,30 L64,50"/>', 2.4) + HALO(64, 40, 14)),
+"phase_lens": ("component", "mage",
+  S('<ellipse cx="54" cy="64" rx="18" ry="34"/>')
+  + L('<ellipse cx="54" cy="64" rx="9" ry="22"/>', 1.6, "ACC")
+  + L('<path d="M14,64 L40,64 M70,64 L114,64 M96,52 L114,64 L96,76"/>', 2.6)
+  + DOT(54, 64, 4) + HALO(54, 64, 18)),
+"quantum_shiv": ("completed", "assassin",
+  '<g opacity="0.45">' + L('<path d="M46,96 L92,30 L98,26 L96,34 L54,102 Z" transform="translate(-10,6)"/>', 1.6, "ACC") + '</g>'
+  + S('<path d="M46,96 L92,30 L102,24 L98,36 L54,104 Z"/><path d="M34,88 L40,82 L62,104 L56,110 Z"/>')
+  + L('<path d="M20,58 L44,58 M84,58 L108,58"/>', 2.2, "ACC")
+  + L('<path d="M64,72 L82,46"/>', 2) + HALO(76, 56, 14)),
+"sabot_greaves": ("completed", "assassin",
+  boot(S('<path d="M76,30 L96,22 L104,30 L96,38 Z"/>')
+  + L('<path d="M70,30 L60,30 M72,38 L60,44 M72,22 L60,16"/>', 2.2, "ACC")
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+"pulsar_focus": ("completed", "mage",
+  S('<circle cx="64" cy="64" r="22"/>')
+  + L('<path d="M64,14 L64,40 M64,88 L64,114 M14,64 L40,64 M88,64 L114,64"/>', 2.6)
+  + L('<path d="M30,30 L46,46 M98,98 L82,82 M98,30 L82,46 M30,98 L46,82"/>', 1.6, "ACC")
+  + L('<circle cx="64" cy="64" r="11"/>', 2, "ACC") + DOT(64, 64, 5) + HALO(64, 64, 26)),
+"overcharge_greaves": ("completed", "mage",
+  boot(L('<path d="M74,16 L88,28 L74,40 M88,16 L102,28 L88,40"/>', 2.8)
+  + L('<path d="M48,64 L62,64"/>', 2, "ACC")
+  + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
 }

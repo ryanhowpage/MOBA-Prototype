@@ -31,9 +31,9 @@ const RELICS_DIR := "res://data/relics/"
 ## [label, filter]. The filter is an ItemData stat field, or "active" / "boots".
 const STAT_FILTERS := [
 	["Any stat", ""], ["Attack damage", "attack_damage"],
-	["Attack speed", "attack_speed_pct"], ["Armor pen", "armor_pen"],
+	["Attack speed", "attack_speed_pct"], ["Armor pen %", "armor_pen"], ["Armor pen", "flat_armor_pen"],
 	["Lifesteal", "lifesteal"], ["Ability power", "ability_power"],
-	["Energy pen", "energy_pen"], ["Ability haste", "ability_haste"],
+	["Energy pen %", "energy_pen"], ["Energy pen", "flat_energy_pen"], ["Ability haste", "ability_haste"],
 	["Health", "max_hp"], ["Armor", "armor"], ["Energy resist", "energy_resist"],
 	["Mana", "max_mana"], ["Health regen", "hp_regen"],
 	["Mana regen", "mana_regen"], ["Move speed", "move_speed"],

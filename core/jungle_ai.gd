@@ -182,7 +182,7 @@ func _can_clear(monsters: Array, data: CampData = null) -> bool:
 		if is_instance_valid(m) and m.alive:
 			their_armor = m.armor
 			break
-	var mine: float = champ.attack_damage * champ.current_attack_speed() * 100.0 / (100.0 + maxf(0.0, their_armor * (1.0 - champ.armor_pen)))
+	var mine: float = champ.attack_damage * champ.current_attack_speed() * 100.0 / (100.0 + maxf(0.0, their_armor * (1.0 - champ.armor_pen) - champ.flat_armor_pen))
 	for k in champ.ability_order:
 		if champ.ability_rank(k) > 0:
 			mine *= 1.15

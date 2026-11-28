@@ -65,8 +65,9 @@ signal disconnected
 ## client and server must agree on new game data (6: energy damage, energy
 ## resist and its items; an older client would order items this server lacks.
 ## 7: consumables, item slot keys and moving items between slots.
-## 8: effect recipes and events, status flags; see visuals/fx_director.gd).
-const PROTOCOL_VERSION := 8
+## 8: effect recipes and events, status flags; see visuals/fx_director.gd.
+## 9: flat armor and energy pen and their items).
+const PROTOCOL_VERSION := 9
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

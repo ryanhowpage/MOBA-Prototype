@@ -18,10 +18,10 @@ recommended_builds = {
 "Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "faraday_shroud", "interceptor_harness", "last_stand_aegis"],
 "Warden": ["pathfinders_pouch", "roaming_greaves", "interceptor_harness", "survey_drone", "last_stand_aegis", "lifeline_rig"],
 "Enchanter": ["pathfinders_pouch", "focus_greaves", "amplifier_array", "stasis_projector", "chrono_charm", "wellspring_orb"],
-"Mage": ["apprentice_tome", "chrono_charm", "focus_greaves", "ion_lance", "blazing_codex", "hardlight_cocoon"],
+"Mage": ["apprentice_tome", "chrono_charm", "overcharge_greaves", "pulsar_focus", "blazing_codex", "hardlight_cocoon"],
 "Marksman": ["duelists_blade", "fleet_greaves", "burst_capacitor", "storm_bow", "crimson_reaver", "armor_breaker"],
 "Fighter": ["duelists_blade", "plated_greaves", "riot_gauntlet", "grapnel_launcher", "rending_edge", "polarity_edge"],
-"Assassin": ["duelists_blade", "focus_greaves", "grapnel_launcher", "armor_breaker", "cycle_edge", "last_stand_aegis"],
+"Assassin": ["duelists_blade", "sabot_greaves", "grapnel_launcher", "quantum_shiv", "armor_breaker", "last_stand_aegis"],
 "default": ["iron_buckler", "plated_greaves", "bulwark_plate", "faraday_shroud", "last_stand_aegis", "rending_edge"]
 }
 energy_threat_share = 0.55

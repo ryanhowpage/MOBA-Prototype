@@ -1130,6 +1130,8 @@ func recalculate_stats() -> void:
 	heal_shield_power = float(b.get("heal_shield_power", 0.0))
 	armor_pen = clampf(float(b.get("armor_pen", 0.0)), 0.0, MAX_ARMOR_PEN)
 	energy_pen = clampf(float(b.get("energy_pen", 0.0)), 0.0, MAX_ENERGY_PEN)
+	flat_armor_pen = maxf(0.0, float(b.get("flat_armor_pen", 0.0)))
+	flat_energy_pen = maxf(0.0, float(b.get("flat_energy_pen", 0.0)))
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
