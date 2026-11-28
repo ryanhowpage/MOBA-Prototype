@@ -424,6 +424,16 @@ def recall_depart():
 
 
 @sfx
+def teleport_lock():
+    d = 0.8
+    n = int(SR * d)
+    ping = mix(osc(880, 0.5) * perc(int(SR * 0.5), decay=0.12),
+               at(osc(1320, 0.4) * perc(int(SR * 0.4), decay=0.1) * 0.6, 0.09))
+    hum = fm(sweep(220, 440, d), 2.0, 1.2, None) * env(n, 0.1, 0.3, 0.3, 0.3) * 0.35
+    return space(mix(lp2(hum, 1800), ping * 0.7), 0.4, 1.1)
+
+
+@sfx
 def recall_done():
     d = 0.7
     n = int(SR * d)

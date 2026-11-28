@@ -1,8 +1,14 @@
 class_name RecallFx
 extends Node3D
-## The recall (back-to-base) animation on one champion. Presentation only:
-## recall itself is Champion.start_recall() / cancel_recall() in the
-## simulation, and nothing here touches it.
+## The recall (back-to-base) and teleport animations on one champion: recall
+## (B), the base teleport (T in the fountain) and the Relay Transit spell.
+## Presentation only: recall is Champion.start_recall() / cancel_recall() and
+## teleports are Champion.start_channel() channels in the simulation, and
+## nothing here touches them.
+##
+## All three share the look below, told apart by the relay pad's pattern:
+## hex for recall, chevrons for the base teleport, a sigil for Relay Transit.
+## Teleports also mark where they will land (visuals/teleport_marker.gd).
 ##
 ## While the champion channels, a relay pad glows under it and fills from the
 ## center, a segmented progress ring in its team color lights up clockwise,
@@ -13,7 +19,11 @@ extends Node3D
 ## the champion stood (depart()) and an arrival flash at the fountain
 ## (arrive()).
 ##
-## FxDirector.dress_unit() gives every champion one. The channel follows
+## Teleports start from a "teleport_start" event (teleport_begin()) and stop
+## on "teleport_cancel" or the departure, counting their channel down here,
+## so they work the same offline and online too.
+##
+## FxDirector.dress_unit() gives every champion one. The recall channel follows
 ## Champion.is_recalling() and recall_left, so it works the same offline and
 ## online: an online client's puppets get the recalling flag from snapshots,
 ## recall_left from the spawn message when they come into sight mid-recall,
@@ -30,6 +40,8 @@ extends Node3D
 ## event before calling it a cancel (online, the event and the snapshot can
 ## land in either order).
 const GRACE := 0.3
+## Relay pad pattern per channel kind (AbilityFx.GROUNDS).
+const PATTERNS := {"recall": "hex", "base": "chevrons", "transit": "sigil"}
 ## How fast the channel visuals fade in and out (per second).
 const FADE_RATE := 5.0
 ## Height of the relay beam over the champion.
@@ -44,6 +56,12 @@ var rec: Dictionary
 var team_col := Color.WHITE
 
 var _on := false
+## The teleport channeling now ("base" or "transit"), or "" (none, or recall).
+var _tele := ""
+var _chan_left := -1.0
+var _chan_time := 1.0
+## What the channel showing now is: "recall", "base" or "transit".
+var kind := "recall"
 var _departed := false
 var _end_left := -1.0
 var _fade := 0.0
@@ -81,11 +99,37 @@ func _ready() -> void:
 	_sc = AbilityFx._scale(champ)
 
 
-## How far the recall has charged, 0 to 1 (0 when not recalling).
+## How far the recall or teleport has charged, 0 to 1 (0 when neither).
 func progress() -> float:
+	if _tele != "":
+		return clampf(1.0 - _chan_left / _chan_time, 0.0, 1.0)
 	if champ == null or not is_instance_valid(champ) or not champ.is_recalling():
 		return 0.0
 	return clampf(1.0 - champ.recall_left / Champion.RECALL_TIME, 0.0, 1.0)
+
+
+## True while a teleport channels (from its start event until it is canceled,
+## departs, or its time runs out).
+func teleporting() -> bool:
+	return _tele != "" and not _departed
+
+
+## A teleport channel starts: `tk` "base" or "transit", for `seconds`.
+func begin_teleport(tk: String, seconds: float) -> void:
+	_tele = tk
+	_chan_time = maxf(seconds, 0.1)
+	_chan_left = _chan_time
+	_departed = false
+	if _on:
+		# A recall can't be running (the simulation refuses), but restart cleanly.
+		_on = false
+		_stop_sound()
+
+
+## The teleport was canceled: let it fizzle.
+func cancel_teleport() -> void:
+	_tele = ""
+	_chan_left = -1.0
 
 
 ## True while the channel visuals are showing (fading in or on).
@@ -96,11 +140,16 @@ func showing() -> bool:
 func _process(delta: float) -> void:
 	if champ == null or not is_instance_valid(champ):
 		return
-	var now: bool = champ.alive and champ.is_recalling()
+	if _tele != "" and _chan_left > 0.0:
+		_chan_left = maxf(0.0, _chan_left - delta)
+	elif _tele != "" and not _on:
+		_tele = ""
+	var now: bool = champ.alive and (champ.is_recalling() or (_tele != "" and _chan_left > 0.0))
 	if now and not _on:
 		_start()
 	elif not now and _on:
 		_on = false
+		_tele = ""
 		_stop_sound()
 		if not _departed:
 			_end_left = GRACE
@@ -121,8 +170,10 @@ func _start() -> void:
 	_departed = false
 	_end_left = -1.0
 	_progress = progress()
+	kind = _tele if _tele != "" else "recall"
 	if not _built:
 		_build()
+	_pad.set_shader_parameter("pattern", AbilityFx.GROUNDS[PATTERNS[kind]])
 	_rings.emitting = true
 	_motes.emitting = true
 	if online and champ.visible:
@@ -248,6 +299,8 @@ func _fizzle() -> void:
 ## Called when the champion leaves: the channel visuals vanish at once.
 func _on_departed() -> void:
 	_departed = true
+	_tele = ""
+	_chan_left = -1.0
 	_end_left = -1.0
 	_fade = 0.0
 	_stop_particles()
@@ -258,7 +311,30 @@ func _on_departed() -> void:
 
 # ------------------------------------------------------------ teleport events
 
-## A finished recall leaving: a column of light shooting up where the
+## A base teleport or Relay Transit starting (FxDirector event: unit, tk,
+## dur, px/pz): the channel on the champion and the marker where it lands.
+static func teleport_start(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	var r := _of(u)
+	var is_online: bool = r != null and r.online
+	if r != null:
+		r.begin_teleport(ev.get("tk", "base"), ev.get("dur", 3.0))
+	var land := Vector3(ev.get("px", ev.get("x", 0.0)), 0.0, ev.get("pz", ev.get("z", 0.0)))
+	# A base teleport's landing shows to everyone; a Relay Transit's only to
+	# the champion's team and to enemies who can see the spot.
+	if ev.get("tk", "base") != "base" and not _seen_point(u, land):
+		return
+	TeleportMarker.spawn(ev, is_online)
+
+
+## A teleport canceled (damage, moving, stuns, death).
+static func teleport_cancel(ev: Dictionary) -> void:
+	var r := _of(ev.get("unit"))
+	if r != null:
+		r.cancel_teleport()
+
+
+## A finished recall or teleport leaving: a column of light shooting up where the
 ## champion stood, a flash, a shell and a ring, and its particles bursting
 ## out. `ev` is an FxDirector event (unit, x, z).
 static func depart(ev: Dictionary) -> void:
@@ -291,7 +367,7 @@ static func depart(ev: Dictionary) -> void:
 		Audio.play_at("recall_depart", pos)
 
 
-## A recall (or Relay Transit) landing: a beam slamming down from above,
+## A recall or teleport landing: a beam slamming down from above,
 ## the pad pattern flashing out on the ground, a shock ring and the
 ## champion's particles. `ev` is an FxDirector event (unit, x, z).
 static func arrive(ev: Dictionary) -> void:
@@ -338,8 +414,12 @@ static func _of(u) -> RecallFx:
 ## Whether the local player's team can see `pos`. Online the server already
 ## left out what the team can't see, so anything that arrives is seen.
 static func _seen_at(u, pos: Vector3, is_online: bool) -> bool:
-	if is_online:
-		return true
+	return is_online or _seen_point(u, pos)
+
+
+## Whether the local player's team can see `pos` (always, for `u`'s team).
+## Online this uses the client's own fog (net/client_vision.gd).
+static func _seen_point(u, pos: Vector3) -> bool:
 	var me = Game.player
 	if me == null or not is_instance_valid(me):
 		return true

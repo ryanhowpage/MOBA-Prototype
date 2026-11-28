@@ -28,6 +28,8 @@ var _effects_seen := 0
 var _fx_drawn := 0
 ## Effect roots, kept to read their names later (names are set after adding).
 var _fx_nodes: Array = []
+## Teleport landing markers drawn (5v5: bots' base teleports).
+var _teleport_markers := 0
 const SPELLS := ["sprint_jets", "barrier_pulse"]
 
 
@@ -64,7 +66,9 @@ func _start() -> void:
 	get_tree().node_added.connect(func(n: Node) -> void:
 		if n.is_in_group("ability_fx"):
 			_fx_drawn += 1
-			_fx_nodes.append(n))
+			_fx_nodes.append(n)
+			if n is TeleportMarker:
+				_teleport_markers += 1)
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
 	_run()
 
@@ -268,6 +272,10 @@ func _run() -> void:
 	_check(listed == 2 * int(_net.lobby.get("team_size", 1)), "every champion is listed for the scoreboard (%d)" % listed)
 
 	await _test_recall(me)
+	if AbilityFx.enabled() and int(_net.lobby.get("team_size", 1)) >= 5:
+		# 5v5: bots take the opening base teleport to far lanes; their markers
+		# and channels come from the server's events.
+		_check(_teleport_markers > 0, "bots' base teleports are drawn from the server's events (%d markers)" % _teleport_markers)
 
 	if _stay > 0.0:
 		print("Staying %.0f s..." % _stay)
