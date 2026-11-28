@@ -295,6 +295,18 @@ Every sound is synthesized from scratch by scripts in `tools/sfx_gen/` (numpy on
 
 To retune a sound, edit its recipe and run `python3 tools/sfx_gen/gen.py . <name>` (or `champions.py . <id>`). Test: `godot --headless --path . res://tests/audio_smoke.tscn`.
 
+## Feedback and bug reports
+
+The main menu's **Feedback / Report bug** button opens a form: Bug or Feedback, a message (up to 1,500 characters), an optional name, and an "Attach system info and recent log" box (on by default: game version, OS, CPU, graphics card, screen and window size, and the last 50 lines of the game's log, with the player's home folder replaced by `~`). "See what's attached" shows exactly what will be sent. Send posts it to a Discord channel through a webhook, as an embed with the log attached as `log.txt`. Mentions are switched off, so `@everyone` in a report can't ping anyone. One report every 30 seconds; a failed send keeps the text.
+
+**Set up (once):**
+
+1. In Discord, open the channel for reports: **Edit Channel > Integrations > Webhooks > New Webhook > Copy Webhook URL**.
+2. Copy `feedback.example.cfg` to `feedback.cfg` in the project folder and paste the URL into `webhook_url`. `feedback.cfg` is in `.gitignore`, so the URL never goes to GitHub.
+3. Export as usual. Both export presets bundle `feedback.cfg`, so players' copies can send reports.
+
+Without a `feedback.cfg` the form still opens but says reports aren't set up and Send stays off. A `user://feedback.cfg` overrides the project one, and the `RELAY_FEEDBACK_WEBHOOK` environment variable overrides both. Anyone who digs the URL out of the game files could post to that channel; if that happens, delete the webhook in Discord, make a new one and re-export. Test: `godot --headless --path . res://tests/feedback_smoke.tscn` (uses a fake webhook on 127.0.0.1).
+
 ## Tuning
 
 Everything balance-related lives in data, not code:
@@ -321,7 +333,7 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 | `data/` | Champion and match setup resource files; `data/items/` holds item and shop resource files |
 | `items/` | Item data class, inventory, shop rules |
 | `map/` | Lane, towers and fountains |
-| `ui/` | Main menu, champion browser, HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
+| `ui/` | Main menu, champion browser, feedback form (`feedback_form.gd`, `feedback_report.gd`), HUD pieces (champion panel, minimap, scoreboard, top bar, kill feed), item bar, shop window, leave prompt |
 | `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked champion (`net_champion.gd`) |
 

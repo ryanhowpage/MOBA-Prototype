@@ -1,7 +1,8 @@
 class_name MainMenu
 extends Control
 ## The first screen (menu.tscn): Single player / Testing, Multiplayer,
-## Champions, Settings, Quit.
+## Champions, Items and builds, Settings, Feedback / Report bug
+## (ui/feedback_form.gd), Quit.
 ##
 ## Single player opens today's offline match (core/main.gd) with its champion
 ## select and team size. Multiplayer asks for a server address and port,
@@ -94,6 +95,7 @@ func _build() -> void:
 	_main_box.add_child(_button("Champions", open_champions))
 	_main_box.add_child(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())))
 	_main_box.add_child(_button("Settings (F10)", func() -> void: Audio.open_settings()))
+	_main_box.add_child(_button("Feedback / Report bug", _open_feedback))
 	_main_box.add_child(_button("Quit", func() -> void: get_tree().quit()))
 
 	_join_box = VBoxContainer.new()
@@ -191,6 +193,14 @@ func close_champions() -> void:
 	if _browser != null:
 		_browser.visible = false
 	_menu_center.visible = true
+
+
+## The Feedback / Report bug form (ui/feedback_form.gd), on top of the menu.
+func _open_feedback() -> void:
+	if get_node_or_null("FeedbackForm") == null:
+		var form := FeedbackForm.new()
+		form.name = "FeedbackForm"
+		add_child(form)
 
 
 func _show_main() -> void:
