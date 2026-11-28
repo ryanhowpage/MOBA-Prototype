@@ -65,6 +65,7 @@ func _think_common() -> bool:
 	if not champ.dashing and not champ.at_fountain():
 		enemy = _pick_enemy()
 		_try_item_actives(champ.hp / champ.max_hp)
+		_try_consumables()
 	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
 		return true
 	if champ.at_fountain():
@@ -199,15 +200,55 @@ func _pick_talent(tier: TalentTier) -> int:
 	return best
 
 
-## Buys along the suggested build until nothing more is affordable, and
-## picks up the free Sensor Buoy if its ward slot is empty.
+## Buys along the suggested build until nothing more is affordable, picks
+## up the free Sensor Buoy if its ward slot is empty, then restocks
+## consumables with what is left.
 func _shop() -> void:
 	if champ.inventory.ward == null:
 		champ.order_buy("scout_ward")
 	for _i in Inventory.ITEM_SLOTS + 1:
 		var item := Shop.next_purchase(champ)
 		if item == null or not champ.order_buy(item.id):
-			return
+			break
+	_restock_consumables()
+
+
+## Tops consumables back up to the class's starting list
+## (ShopRules.starting_consumables) until the bot owns
+## bot_restock_until_completed completed items.
+func _restock_consumables() -> void:
+	var completed := 0
+	for it in champ.inventory.items():
+		if it.tier == "completed":
+			completed += 1
+	if completed >= Shop.rules().bot_restock_until_completed:
+		return
+	var wanted := {}
+	for id in Shop.starting_consumables(champ.data, null):
+		wanted[id] = int(wanted.get(id, 0)) + 1
+		if champ.inventory.consumable_count(id) < wanted[id]:
+			var it := Shop.get_item(id)
+			if not Shop.can_buy(champ, it) or not champ.order_buy(id):
+				return
+
+
+## Drinks a health consumable when hurt and a mana one when low, one of each
+## at a time. Never at the fountain or while recalling (both refill anyway).
+func _try_consumables() -> bool:
+	if champ.is_recalling() or champ.inventory == null:
+		return false
+	for it: ItemData in Inventory.consumable_bar():
+		if champ.inventory.restore_left(it.id) > 0.0 or champ.inventory.why_cannot_use(it) != "":
+			continue
+		var hp_gain := it.param("hp", 0.0)
+		var mana_gain := it.param("mana", 0.0)
+		var hurt: bool = hp_gain > 0.0 and champ.hp < champ.max_hp * 0.6 \
+				and champ.max_hp - champ.hp >= hp_gain * 0.8
+		var dry: bool = mana_gain > 0.0 and champ.mana < champ.max_mana * 0.35 \
+				and champ.max_mana - champ.mana >= mana_gain * 0.8
+		if (hurt or dry) and champ.order_use_consumable(it.id):
+			return true
+	return false
 
 
 func _wants_to_shop() -> bool:
