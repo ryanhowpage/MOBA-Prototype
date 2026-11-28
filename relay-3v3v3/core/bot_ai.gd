@@ -237,10 +237,26 @@ func _pick_stat_point() -> int:
 	return best
 
 
-## The talent option that best fits how this champion's kit scales: ability
-## power for spell casters, attack damage and speed for attackers, health and
-## armor or energy resist for classes that start fights or protect allies.
+## Champion talents carry a bot_weight (data, per option): the higher one
+## wins, and a tie is a coin flip so bots don't all play the same. Options
+## without one (the default stat tree) fall back to how the kit scales:
+## ability power for spell casters, attack damage and speed for attackers,
+## health and armor or energy resist for classes that start fights or
+## protect allies.
 func _pick_talent(tier: TalentTier) -> int:
+	var weighted := []
+	var top := -INF
+	for i in tier.options.size():
+		var w: float = tier.options[i].bot_weight
+		if w <= 0.0:
+			continue
+		if w > top + 0.001:
+			top = w
+			weighted = [i]
+		elif absf(w - top) <= 0.001:
+			weighted.append(i)
+	if not weighted.is_empty():
+		return weighted[randi() % weighted.size()]
 	var ad := 0.0
 	var ap := 0.0
 	for k in champ.ability_order:
@@ -255,7 +271,7 @@ func _pick_talent(tier: TalentTier) -> int:
 		var score := 0.0
 		for st in tier.options[i].stats:
 			score += weights.get(st, 0.1)
-		if tier.options[i].ability_key != "":
+		if not tier.options[i].ability_keys().is_empty():
 			score += 0.9
 		if score > best_score:
 			best_score = score

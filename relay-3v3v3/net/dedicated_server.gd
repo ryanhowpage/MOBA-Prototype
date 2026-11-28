@@ -76,8 +76,8 @@ signal disconnected
 ## 9: flat armor and energy pen and their items.
 ## 10: recall animations. 11: teleport animations and assist gold.
 ## 12: base teleport online. 13: map choice and the leader's lobby settings.
-## 14: stat points).
-const PROTOCOL_VERSION := 14
+## 14: stat points. 15: ability charges in the private state, for talents).
+const PROTOCOL_VERSION := 15
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -783,7 +783,7 @@ func _private_state(c) -> Dictionary:
 	var inv: Inventory = c.inventory
 	return {
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"cooldowns": c.cooldowns.duplicate(), "respawn_left": c.respawn_left,
+		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
 		"talents": c.talent_picks.duplicate(), "stat_points": c.stat_point_picks.duplicate(), "target": _id_of(c.attack_target),
