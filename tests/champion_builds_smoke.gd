@@ -4,7 +4,8 @@ extends Node
 ##   godot --headless --path . res://tests/champion_builds_smoke.tscn
 ## 1. Every champion in res://data/ has at least two recommended paths, and
 ##    every pick names a real, buyable item (a relic for the relic line), with
-##    no repeats, one pair of boots, and no more picks than six slots allow.
+##    no repeats, one pair of boots, no more items with an active than the
+##    limit, and no more picks than six slots allow.
 ## 2. In a match, the shop shows the current champion's first path as icons,
 ##    switching paths rebuilds the row, and "Suggested next" follows the shown
 ##    path.
@@ -60,6 +61,13 @@ func _run() -> void:
 					problems.append("%s is not a buyable item" % id)
 				elif it.unique_group == "boots":
 					boots += 1
+			var actives := 0
+			for id in ids:
+				var ai := Shop.get_item(id)
+				if ai != null and ai.active != null:
+					actives += 1
+			if actives > Shop.rules().max_active_items:
+				problems.append("%d items with an active (limit %d)" % [actives, Shop.rules().max_active_items])
 			if boots != 1:
 				problems.append("%d pairs of boots" % boots)
 			var seen := {}
