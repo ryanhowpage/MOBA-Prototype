@@ -128,8 +128,10 @@ func _build() -> void:
 	_host_size.max_value = SETUP.max_team_size()
 	_host_size.value = clampi(SETUP.team_size, 1, SETUP.max_team_size())
 	_host_size.suffix = "v" + str(int(_host_size.value))
-	_host_size.value_changed.connect(func(v: float) -> void: _host_size.suffix = "v%d" % int(v))
-	_host_size.tooltip_text = "Team size of the hosted match"
+	_host_size.value_changed.connect(func(v: float) -> void:
+		_host_size.suffix = "v%d" % int(v)
+		_host_size.tooltip_text = "Team size of the hosted match (%s)" % MatchSetup.map_name(int(v)))
+	_host_size.tooltip_text = "Team size of the hosted match (%s)" % MatchSetup.map_name(int(_host_size.value))
 	_host_size.custom_minimum_size = Vector2(102, 48)
 	host_row.add_child(_host_size)
 	_join_box.add_child(_button("Back", _show_main))

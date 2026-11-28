@@ -30,6 +30,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	if src != null and src.has_method("amplify_bonus"):
 		base += src.amplify_bonus()
 	target.take_damage(damage_against(base, target, a), src, damage_type_of(a))
+	Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
 	apply_on_hit(target, a)
 	Relics.on_ability_hit(src, target, a)
 	if a != null and target != null and is_instance_valid(target):
@@ -190,6 +191,7 @@ static func _repulse(caster, a: AbilityData) -> void:
 		e.knock_to(e.global_position + away.normalized() * dist, maxf(a.speed, 12.0))
 	var ring := AreaEffect.new()
 	ring.setup(caster, 0.0, a.radius, 0.0, null)
+	ring.fx_style = FxCatalog.key_for(caster, a)
 	ring.visual_only = true
 	Game.world.add_child(ring)
 	ring.global_position = Vector3(c.x, 0.0, c.z)
@@ -235,6 +237,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var amount := scaled_damage(caster, a)
 			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
 				_give_shield(u, ally_amount(caster, u, amount), a.duration, caster)
+				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"ally_heal":
 			# With a duration, the heal is spread over that time.
 			var amount := scaled_damage(caster, a)
@@ -245,6 +248,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				else:
 					u.heal(given)
 				Relics.on_support(caster, u, "heal")
+				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
 			caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner._engage_land(caster, a))
@@ -270,6 +274,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				t = ally_target(caster, point, a.cast_range)
 			for u in ally_recipients(caster, t, a):
 				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
+				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"repulse":
 			_repulse(caster, a)
 		"ally_amplify":
@@ -281,15 +286,15 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
 				if u.has_method("apply_amplify"):
 					u.apply_amplify(bonus, a.duration)
-				Game.emit_fx("amplified", u, null, {"ability": a})
+				Game.emit_fx("amplified", u, null, {"ability": a, "source": caster})
 		"stasis":
 			caster.enter_stasis(a.duration)
-			Game.emit_fx("stasis", caster, null, {"ability": a})
+			Game.emit_fx("stasis", caster, null, {"ability": a, "source": caster})
 		"ally_stasis":
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:
 				t.enter_stasis(a.duration)
-				Game.emit_fx("stasis", t, null, {"ability": a})
+				Game.emit_fx("stasis", t, null, {"ability": a, "source": caster})
 		"ally_dash":
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:

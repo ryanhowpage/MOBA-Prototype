@@ -51,6 +51,7 @@ var _blurb: Label
 var _keys: HBoxContainer
 var _ability_panel: PanelContainer
 var _ability_title: Label
+var _ability_icon: TextureRect
 var _ability_body: Label
 var _ability_cost: Label
 var _hint: Label
@@ -189,8 +190,14 @@ func _build() -> void:
 	var ab := VBoxContainer.new()
 	ab.add_theme_constant_override("separation", 6)
 	_ability_panel.add_child(ab)
+	var ability_head := HBoxContainer.new()
+	ability_head.add_theme_constant_override("separation", 12)
+	ab.add_child(ability_head)
+	_ability_icon = AbilityIcons.rect(null, 64)
+	ability_head.add_child(_ability_icon)
 	_ability_title = _label("", 20)
-	ab.add_child(_ability_title)
+	_ability_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ability_head.add_child(_ability_title)
 	_ability_body = _wrapped(15)
 	_ability_body.custom_minimum_size.y = 64
 	ab.add_child(_ability_body)
@@ -427,6 +434,14 @@ func _draw_ability() -> void:
 		b.button_pressed = i == _slot
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(44 if entries[i] is AbilityData else 82, 34)
+		var icon := AbilityIcons.champion(d, entries[i])
+		if icon != null:
+			# Icon above the key.
+			b.icon = icon
+			b.expand_icon = true
+			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.custom_minimum_size = Vector2(64, 74)
 		b.add_theme_font_size_override("font_size", 15)
 		b.add_theme_color_override("font_pressed_color", tint)
 		b.add_theme_color_override("font_color", COL_KEY_OFF)
@@ -434,6 +449,8 @@ func _draw_ability() -> void:
 		b.pressed.connect(_show_slot.bind(i))
 		_keys.add_child(b)
 	var e = entries[_slot]
+	_ability_icon.texture = AbilityIcons.champion(d, e)
+	_ability_icon.visible = _ability_icon.texture != null
 	if e is AbilityData:
 		var a: AbilityData = e
 		_ability_title.text = "%s  %s%s" % [a.key, a.display_name, "  (ultimate)" if a.key == "R" else ""]
@@ -470,6 +487,9 @@ func _fill_overview(entries: Array, tint: Color) -> void:
 		key.custom_minimum_size.x = 64
 		key.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		line.add_child(key)
+		var icon := AbilityIcons.champion(champion(), e)
+		if icon != null:
+			line.add_child(AbilityIcons.rect(icon, 32))
 		var what := _wrapped(13, DarkRelay.SIGNAL if i == _slot else COL_DIM)
 		var short: String = AbilityText.effect(e, 0, true) if e is AbilityData else e.description
 		what.text = "%s.  %s" % [e.display_name, short]

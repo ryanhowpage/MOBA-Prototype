@@ -9,8 +9,9 @@ extends Node
 ## orders, the shop): it checks the HUD and puppets appear, a move order moves
 ## us, a skill point and a cast reach the server, an item can be bought at the
 ## fountain, a Plasma Ampoule bought there and drunk outside after a cast
-## syncs its stack, restore and cooldown, moving an item between slots syncs, shots from the server are drawn,
-## and every champion is listed.
+## syncs its stack, restore and cooldown, moving an item between slots syncs,
+## shots from the server are drawn (with a window, so are the ability
+## effects), and every champion is listed.
 ## It takes Sprint Jets and Barrier Pulse in the draft and checks it plays
 ## with them, that F reaches the server, and that everyone's spells arrive.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -21,6 +22,8 @@ var _champion := "res://data/ember.tres"
 var _stay := 0.0
 var _world: ClientWorld = null
 var _effects_seen := 0
+## Ability effects drawn from the server's events (only with a display).
+var _fx_drawn := 0
 const SPELLS := ["sprint_jets", "barrier_pulse"]
 
 
@@ -52,6 +55,9 @@ func _start() -> void:
 	add_child(pilot)
 	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
 	_net.effects_received.connect(func(fx): _effects_seen += fx.size())
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if n.is_in_group("ability_fx"):
+			_fx_drawn += 1)
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
 	_run()
 
@@ -241,6 +247,8 @@ func _run() -> void:
 		if n is Projectile or n is Skillshot or n is AreaEffect or n is FieldEffect:
 			drawn += 1
 	_check(_effects_seen > 0, "shots and zones arrive from the server (%d so far, %d on screen)" % [_effects_seen, drawn])
+	if AbilityFx.enabled():
+		_check(_fx_drawn > 0, "the cast and spell effects are drawn from the server's events (%d)" % _fx_drawn)
 	var minions := 0
 	for u in Game.units:
 		if u is Minion:

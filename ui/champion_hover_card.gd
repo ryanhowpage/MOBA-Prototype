@@ -152,7 +152,21 @@ func _draw_ability() -> void:
 	for i in entries.size():
 		var k := _label(14, tint if i == _slot else COL_KEY_OFF)
 		k.text = "[%s]" % _key_of(entries[i]) if i == _slot else _key_of(entries[i])
-		_keys.add_child(k)
+		var icon := AbilityIcons.champion(_data, entries[i])
+		if icon == null:
+			_keys.add_child(k)
+			continue
+		# Icon over its key; the one on show is bright, the rest dimmed.
+		var col := VBoxContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", 0)
+		var t := AbilityIcons.rect(icon, 40)
+		t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		t.modulate = Color.WHITE if i == _slot else Color(1, 1, 1, 0.45)
+		col.add_child(t)
+		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(k)
+		_keys.add_child(col)
 	var e = entries[_slot]
 	if e is AbilityData:
 		var a: AbilityData = e

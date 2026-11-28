@@ -60,6 +60,7 @@ func _start_match() -> void:
 	Game.reset()
 	Game.world = self
 	Game.show_enemy_cooldowns = Game.picked_enemy_cooldowns and Game.enemy_cooldowns_allowed(_team_size(), false)
+	FxDirector.attach(self)
 	_build_environment()
 	_build_map(_team_size())
 
@@ -110,6 +111,7 @@ func _start_match() -> void:
 	add_child(hud)
 	controller.hud = hud
 	hud.team_buff_pressed.connect(controller.start_team_buff)
+	hud.notice("Welcome to " + MatchSetup.map_name(_team_size()), DarkRelay.UI_LINE)
 	_started = true
 
 

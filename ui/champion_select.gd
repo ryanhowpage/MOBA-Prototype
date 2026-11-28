@@ -53,6 +53,8 @@ var _size_buttons: Array = []
 var _enemy_cd_box: CheckBox
 var _selected := 0
 var _team_size := 2
+## "on Relay Prime" / "on The Spire" next to the team size buttons.
+var _map_label: Label
 var _lineup: RichTextLabel
 var _detail: RichTextLabel
 var _grid_scroll: ScrollContainer
@@ -214,12 +216,15 @@ func _build() -> void:
 	for n in range(1, max_size + 1):
 		var b := Button.new()
 		b.text = "%dv%d" % [n, n]
+		b.tooltip_text = "%dv%d on %s" % [n, n, MatchSetup.map_name(n)]
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(64, 34)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_set_team_size.bind(n))
 		size_row.add_child(b)
 		_size_buttons.append(b)
+	_map_label = _label("", 18)
+	size_row.add_child(_map_label)
 	_enemy_cd_box = CheckBox.new()
 	_enemy_cd_box.text = "Show enemy cooldowns"
 	_enemy_cd_box.tooltip_text = "1v1 practice: an enemy's ability and spell cooldowns show over its head once you have seen them used."
@@ -517,7 +522,7 @@ func _build_bots() -> void:
 			lane_pick.add_theme_font_size_override("font_size", 13)
 			lane_pick.visible = lanes
 			lane_pick.custom_minimum_size = Vector2(150 if _bots_stacked else 110, 0)
-			lane_pick.tooltip_text = "Where this bot plays (5v5)"
+			lane_pick.tooltip_text = "Where this bot plays (%s)" % MatchSetup.MAP_THREE_LANE
 			var keys: Array = MatchSetup.LANE_CHOICES.keys()
 			for i in keys.size():
 				lane_pick.add_item("Lane: " + MatchSetup.LANE_CHOICES[keys[i]])
@@ -564,6 +569,8 @@ func _refresh() -> void:
 		_cards[i].add_theme_stylebox_override("panel", sb)
 	for i in _size_buttons.size():
 		_size_buttons[i].button_pressed = i + 1 == _team_size
+	if _map_label != null:
+		_map_label.text = "on " + MatchSetup.map_name(_team_size)
 	if _enemy_cd_box != null:
 		_enemy_cd_box.visible = Game.enemy_cooldowns_allowed(_team_size, online)
 	if setup == null or _champions.is_empty():
@@ -585,8 +592,8 @@ func _refresh() -> void:
 		fc.to_html(false), pick.faction, pick.description, COL_DIM.to_html(false), pick.lore]
 	if online:
 		var humans: Array = lobby.get("humans", [0, 0])
-		_lineup.text = "[center]%dv%d match in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
-			lobby.get("team_size", 0), lobby.get("team_size", 0), humans[0], humans[1]]
+		_lineup.text = "[center]%dv%d match on %s in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
+			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0))), humans[0], humans[1]]
 		return
 	# Each champion plays once per match: a bot pick of a champion that you or
 	# an earlier bot slot (on either team) already has goes back to Auto.

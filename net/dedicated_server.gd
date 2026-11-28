@@ -64,8 +64,9 @@ signal disconnected
 ## Bump whenever an RPC signature or the snapshot layout changes, or when
 ## client and server must agree on new game data (6: energy damage, energy
 ## resist and its items; an older client would order items this server lacks.
-## 7: consumables, item slot keys and moving items between slots).
-const PROTOCOL_VERSION := 7
+## 7: consumables, item slot keys and moving items between slots.
+## 8: effect recipes and events, status flags; see visuals/fx_director.gd).
+const PROTOCOL_VERSION := 8
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -158,6 +159,8 @@ var _roster_left := 0.0
 var _restart_left := -1.0
 ## Effect nodes (shots, zones) added to the world since the last tick.
 var _new_effects: Array = []
+## Ability effect events (FxDirector.describe) since the last tick.
+var _new_fx_events: Array = []
 
 ## Client state ----------------------------------------------------------
 var my_champ_id := 0
@@ -252,6 +255,7 @@ func world_ready(w) -> void:
 	world = null
 	_units_by_id.clear()
 	_new_effects.clear()
+	_new_fx_events.clear()
 	_restart_left = -1.0
 	if _seats.is_empty():
 		_build_seats()
@@ -286,6 +290,9 @@ func attach_world(w) -> void:
 		Game.match_ended.connect(_on_match_ended)
 	if not Game.unit_died.is_connected(_on_unit_died):
 		Game.unit_died.connect(_on_unit_died)
+	if not Game.fx.is_connected(_on_game_fx):
+		Game.fx.connect(_on_game_fx)
+	_new_fx_events.clear()
 	w.child_entered_tree.connect(_on_world_child)
 	var ts = Game.team_systems
 	if ts != null:
@@ -712,6 +719,7 @@ func _flags(u) -> int:
 		f |= FLAG_STASIS
 	if u is ScanProbe and u.sight_radius > 0.0:
 		f |= FLAG_SCANNING
+	f |= StatusFx.extra_flags(u)
 	if u.is_champion:
 		if u.is_recalling():
 			f |= FLAG_RECALLING
@@ -801,12 +809,18 @@ func _roster_rows() -> Array:
 	return out
 
 
+## Casts, hits, buffs and passives clients draw effects for (visuals/fx_director.gd).
+func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	if is_server and world != null and kind in FxDirector.KINDS:
+		_new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
+
+
 func _on_world_child(node: Node) -> void:
 	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect:
 		_new_effects.append(node)
 
 
-## Turns the effect nodes added since the last tick into messages:
+## Turns the effect nodes and effect events since the last tick into messages:
 ## {team, x, z, fx} where fx is what the client needs to draw it.
 ## Positions are read now, a tick after they were added, once they are placed.
 func _collect_effects() -> Array:
@@ -829,19 +843,27 @@ func _collect_effects() -> Array:
 			team = n.team
 			fx = {"k": "shot", "team": team, "x": pos.x, "y": pos.y, "z": pos.z,
 				"dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
-				"range": maxf(0.0, n.max_range - n._traveled), "width": n.width}
+				"range": maxf(0.0, n.max_range - n._traveled), "width": n.width,
+				"st": n.fx_style, "src": _id_of(n.caster)}
 		elif n is AreaEffect:
 			team = n.team
 			var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0
 			fx = {"k": "area", "x": pos.x, "z": pos.z, "r": n.radius,
-				"delay": maxf(0.0, n.delay - n._time), "stun": stuns}
+				"delay": maxf(0.0, n.delay - n._time), "stun": stuns, "st": n.fx_style}
 		elif n is FieldEffect:
 			team = n.team
 			fx = {"k": "field", "x": pos.x, "z": pos.z, "r": n.ability.radius,
 				"delay": maxf(0.0, n.ability.delay - n._time),
-				"dur": n.ability.duration}
+				"dur": n.ability.duration, "st": n.fx_style}
 		out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx})
 	_new_effects.clear()
+	for ev in _new_fx_events:
+		var u = ev.get("unit")
+		var team := -1
+		if u != null and is_instance_valid(u):
+			team = u.team
+		out.append({"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)})
+	_new_fx_events.clear()
 	return out
 
 
