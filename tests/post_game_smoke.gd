@@ -1,0 +1,261 @@
+extends Node
+## Headless test for post-game stats and the MVP pick, on The Spire (1v1,
+## single lane) and Relay Prime (5v5). Run from the project folder:
+##   godot --headless --path . res://tests/post_game_smoke.tscn
+## 1. Damage to champions is credited by type (kinetic, energy, true), with
+##    overkill left out; the victim's damage taken and mitigated match.
+## 2. Healing and shielding are credited to the champion who gave them (on
+##    allies separately); regeneration earns nothing; a smaller shield over a
+##    bigger one adds nothing.
+## 3. Crowd control, gold earned, first blood, sprees, multi-kills, deaths and
+##    tower takedowns (a minion's last hit still credits recent damage) and
+##    objective takedowns (5v5 Relay creature) count.
+## 4. The MVP formula: a player who leads every metric on the winning team
+##    scores 100 x (1 + win_bonus); KDA and the other metrics both matter.
+## 5. When the match ends the post-game screen shows every champion, fits
+##    1280 x 720, has a hover breakdown, and Tab swaps to the scoreboard.
+## Exits 1 on any failure.
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	reparent(get_tree().root)
+	_formula()
+	for size in [1, 5]:
+		await _run(size)
+	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _frames(n := 2) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _champs(team: int) -> Array:
+	var out := []
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == team:
+			out.append(u)
+	return out
+
+
+func _near(a: float, b: float, tol := 0.6) -> bool:
+	return absf(a - b) <= tol
+
+
+## A synthetic stats row with every key, all zero.
+func _row(id: int, team: int) -> Dictionary:
+	return {
+		"id": id, "team": team, "name": "P%d" % id, "champion": "", "class": "", "level": 1,
+		"kills": 0, "deaths": 0, "assists": 0, "cs": 0, "monsters": 0, "gold": 0, "gold_earned": 0,
+		"items": [], "damage_to_champions": [0.0, 0.0, 0.0], "damage_total": 0.0,
+		"damage_to_structures": 0.0, "damage_taken": [0.0, 0.0, 0.0], "damage_mitigated": 0.0,
+		"healing": 0.0, "healing_allies": 0.0, "shielding": 0.0, "shielding_allies": 0.0,
+		"cc_seconds": 0.0, "towers": 0, "objectives": 0, "wards_placed": 0, "wards_destroyed": 0,
+		"first_blood": false, "largest_spree": 0, "largest_multi_kill": 0, "time_dead": 0.0,
+	}
+
+
+func _formula() -> void:
+	print("\n==== MVP formula")
+	var rules := MvpRules.get_rules()
+	var total := 0.0
+	for m in rules.weights():
+		total += rules.weights()[m]
+	_check(_near(total, 100.0, 0.01), "the default weights add up to 100 (%.1f)" % total)
+
+	# A player who leads every metric, on the winning team.
+	var star := _row(1, 0)
+	star.merge({"kills": 5, "assists": 3, "deaths": 1, "cs": 100, "gold_earned": 9000,
+		"damage_to_champions": [5000.0, 3000.0, 0.0], "damage_taken": [4000.0, 0.0, 0.0],
+		"damage_mitigated": 2000.0, "healing_allies": 500.0, "shielding_allies": 500.0,
+		"cc_seconds": 10.0, "towers": 2, "objectives": 1, "wards_placed": 5}, true)
+	var other := _row(2, 1)
+	other.merge({"kills": 1, "deaths": 5, "cs": 50, "gold_earned": 4500,
+		"damage_to_champions": [2000.0, 0.0, 0.0]}, true)
+	var rows := [star, other]
+	MatchStats.score_rows(rows, 0, rules)
+	_check(_near(star.score, 100.0 * (1.0 + rules.win_bonus), 0.2), "leading every metric on the winning team scores %.1f (%.1f)" % [100.0 * (1.0 + rules.win_bonus), star.score])
+	_check(star.mvp and not other.mvp, "they are MVP")
+	_check(_near(other.parts.damage, rules.damage * 2000.0 / 8000.0, 0.1), "a share of the best damage earns that share of its weight (%.1f)" % other.parts.damage)
+	_check(_near(other.parts.kill_participation, rules.kill_participation, 0.1), "kill participation is a share of the team's kills, not normalized (%.1f)" % other.parts.kill_participation)
+
+	# KDA alone doesn't decide it: a 0-kill enchanter who kept the team alive
+	# and did the objectives beats a 3/0/0 who did nothing else.
+	var kda_only := _row(3, 0)
+	kda_only.merge({"kills": 3, "deaths": 0}, true)
+	var enchanter := _row(4, 0)
+	enchanter.merge({"assists": 2, "deaths": 1, "healing_allies": 4000.0, "shielding_allies": 3000.0,
+		"damage_taken": [3000.0, 1000.0, 0.0], "damage_mitigated": 1500.0, "cc_seconds": 12.0,
+		"towers": 3, "objectives": 2, "gold_earned": 6000, "wards_placed": 8,
+		"damage_to_champions": [800.0, 1200.0, 0.0], "cs": 40}, true)
+	var feeder := _row(5, 1)
+	feeder.merge({"deaths": 5}, true)
+	rows = [kda_only, enchanter, feeder]
+	MatchStats.score_rows(rows, 0, rules)
+	_check(enchanter.mvp, "a support who led the other metrics beats a pure-KDA player (%.1f vs %.1f)" % [enchanter.score, kda_only.score])
+	_check(kda_only.parts.kda > enchanter.parts.kda, "the better KDA still earns more KDA points")
+	_check(MatchStats.top_reasons(enchanter, 3).size() == 3, "the MVP card has three reasons: " + ", ".join(MatchStats.top_reasons(enchanter, 3)))
+
+	# Ties go to the better KDA.
+	var a := _row(6, 0)
+	var b := _row(7, 1)
+	b.merge({"deaths": 0}, true)
+	rows = [a, b]
+	MatchStats.score_rows(rows, -1, rules)
+	_check(rows.filter(func(r) -> bool: return r.mvp).size() == 1, "exactly one MVP even when nobody scored")
+
+
+func _run(size: int) -> void:
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	Game.picked_champion = setup.blue_team[0]
+	Game.picked_team_size = size
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(5)
+	print("\n==== %s, %dv%d" % [MatchSetup.map_name(size), size, size])
+	for n in get_tree().root.find_children("*", "BotAI", true, false):
+		n.queue_free()
+	await _frames(1)
+	var blue := _champs(Game.TEAM_BLUE)
+	var red := _champs(Game.TEAM_RED)
+	_check(blue.size() == size and red.size() == size, "%d champions per team" % size)
+	for c in blue + red:
+		c.stats = MatchStats.new()
+		c.global_position = Vector3(0, 0, 0)
+	var me: Champion = Game.player
+	var foe: Champion = red[0]
+
+	print("\n== Damage by type")
+	foe.shield = 0.0
+	foe.hp = foe.max_hp
+	var k := foe.take_damage(100.0, me, Unit.DMG_KINETIC)
+	var e := foe.take_damage(100.0, me, Unit.DMG_ENERGY)
+	var t := foe.take_damage(50.0, me, Unit.DMG_TRUE)
+	var s := me.stats
+	_check(_near(s.damage_to_champions[0], k) and _near(s.damage_to_champions[1], e) and _near(s.damage_to_champions[2], t),
+		"damage to champions by type: %.0f kinetic, %.0f energy, %.0f true" % s.damage_to_champions)
+	_check(_near(foe.stats.damage_taken_total(), k + e + t), "the victim took the same (%.0f)" % foe.stats.damage_taken_total())
+	_check(_near(foe.stats.damage_mitigated, 200.0 - k - e), "what armor and energy resist stopped counts as mitigated (%.0f)" % foe.stats.damage_mitigated)
+	var before := s.damage_to_champions_total()
+	foe.grant_shield(40.0, 3.0)
+	foe.hp = 30.0
+	foe.respawn_left = 999.0
+	foe.take_damage(10000.0, me, Unit.DMG_TRUE)
+	_check(not foe.alive, "a big hit kills")
+	_check(_near(s.damage_to_champions_total() - before, 70.0), "overkill doesn't count: only health and shield left (%.0f)" % (s.damage_to_champions_total() - before))
+	_check(me.kills == 1 and s.first_blood and s.largest_spree == 1, "the kill, first blood and a spree of 1 count")
+	_check(foe.deaths == 1, "the victim's death counts")
+	if size > 1:
+		var foe2: Champion = red[1]
+		foe2.respawn_left = 999.0
+		foe2.hp = 1.0
+		foe2.shield = 0.0
+		foe2.take_damage(100.0, me, Unit.DMG_KINETIC)
+		_check(s.largest_multi_kill == 2 and s.largest_spree == 2, "a second kill within 10 s is a double kill (multi %d, spree %d)" % [s.largest_multi_kill, s.largest_spree])
+		_check(not red[0].stats.first_blood, "only the first kill is first blood")
+		me.hp = 1.0
+		me.shield = 0.0
+		me.respawn_left = 999.0
+		me.take_damage(100.0, red[2], Unit.DMG_TRUE)
+		_check(not me.alive and red[2].kills == 1 and not red[2].stats.first_blood, "a later kill isn't first blood")
+		me.respawn_left = 0.0
+		await _frames(3)
+		_check(me.alive, "respawned")
+		_check(me.stats.time_dead > 0.0, "time dead counts (%.2f s)" % me.stats.time_dead)
+		_check(me.stats.largest_spree == 2, "dying ends the spree, the record stays")
+
+	print("\n== Healing, shielding, crowd control, gold")
+	var ally = blue[1] if size > 1 else me
+	ally.hp = ally.max_hp - 500.0
+	ally.heal(100.0, me)
+	_check(_near(s.healing, 100.0, 1.0), "a heal credits the healer (%.0f)" % s.healing)
+	_check(_near(s.healing_allies, 100.0 if ally != me else 0.0, 1.0), "healing on allies counts separately (%.0f)" % s.healing_allies)
+	var healed := s.healing
+	ally.heal(50.0)
+	_check(_near(s.healing, healed), "regeneration (no source) credits nobody")
+	ally.hp = ally.max_hp - 10.0
+	ally.heal(500.0, me)
+	_check(_near(s.healing - healed, 10.0, 0.5), "only health actually restored counts (%.1f)" % (s.healing - healed))
+	ally.shield = 0.0
+	ally.grant_shield(80.0, 3.0, me)
+	_check(_near(s.shielding, 80.0), "a shield credits the giver (%.0f)" % s.shielding)
+	ally.grant_shield(50.0, 3.0, me)
+	_check(_near(s.shielding, 80.0), "a smaller shield over a bigger one adds nothing")
+	var target = red[size - 1]
+	if not target.alive:
+		target.revive_now() if target.has_method("revive_now") else null
+	target.mark_cc(me, 1.5, true)
+	_check(_near(s.cc_seconds, 1.5, 0.01), "a stun on an enemy champion counts (%.1f s)" % s.cc_seconds)
+	var earned := s.gold_earned
+	Game.award_gold(me, 100.0, false)
+	_check(_near(s.gold_earned - earned, 100.0, 0.01), "gold earned counts what was paid")
+
+	print("\n== Tower takedown")
+	var tower = null
+	for u in Game.units:
+		if is_instance_valid(u) and u is Tower and u.alive and u.team == Game.TEAM_RED:
+			var dealt: float = u.take_damage(50.0, me, Unit.DMG_KINETIC)
+			if dealt > 0.0:
+				tower = u
+				break
+	_check(tower != null, "a red tower takes damage from us")
+	if tower != null:
+		_check(s.damage_to_structures > 0.0, "damage to structures counts (%.0f)" % s.damage_to_structures)
+		tower.die(null)
+		_check(s.towers == 1, "a minion's last hit still credits our recent damage with the tower")
+
+	if size == 5:
+		print("\n== Objective takedown")
+		var beast := RelayBeast.new()
+		beast.configure_beast(Game.rules)
+		Game.world.add_child(beast)
+		beast.global_position = Vector3(5, 0, 5)
+		await _frames(1)
+		beast.take_damage(50.0, ally, Unit.DMG_KINETIC)
+		beast.take_damage(50.0, red[3], Unit.DMG_KINETIC)
+		beast.die(me)
+		_check(s.objectives == 1 and ally.stats.objectives == 1, "the Relay creature credits the killer and a teammate who hit it")
+		_check(red[3].stats.objectives == 0, "the other team's damage on it earns nothing")
+		_check(s.monsters == 1, "it counts as a monster kill for the killer")
+
+	print("\n== Post-game screen")
+	Game.match_time = 754.0
+	Game.end_match(Game.TEAM_BLUE)
+	await _frames(3)
+	var hud: Hud = null
+	for n in get_tree().root.find_children("*", "Hud", true, false):
+		hud = n
+	var pg: PostGameScreen = hud._post_game if hud != null else null
+	_check(pg != null and pg.visible, "the post-game screen shows when the match ends")
+	if pg == null:
+		return
+	_check(pg.rows.size() == 2 * size, "it lists every champion (%d)" % pg.rows.size())
+	var mvp := MatchStats.mvp_of(pg.rows)
+	_check(not mvp.is_empty(), "it names an MVP: %s (%.1f)" % [mvp.get("name", ""), mvp.get("score", 0.0)])
+	var mine := pg.rows.filter(func(r) -> bool: return int(r.id) == pg.me_id)
+	_check(mine.size() == 1 and mine[0].kills == me.kills, "our row is marked and matches our kills")
+	_check(pg.map_name == MatchSetup.map_name(size, Game.map_id), "the header names the map (%s)" % pg.map_name)
+	_check(PostGameScreen.WIDTH <= 1240.0 and pg.height() <= 700.0, "it fits 1280 x 720 (%d x %d)" % [int(PostGameScreen.WIDTH), int(pg.height())])
+	await _frames(1)
+	var tip := ""
+	if not pg._row_rects.is_empty():
+		tip = pg.get_tooltip((pg._row_rects[0][0] as Rect2).get_center())
+	_check("Damage to champions" in tip and "kinetic" in tip and "MVP score" in tip, "hovering a row shows its breakdown")
+	Input.action_press("scoreboard")
+	await _frames(2)
+	_check(not pg.visible and hud._scores.visible, "holding Tab swaps to the scoreboard")
+	Input.action_release("scoreboard")
+	await _frames(2)
+	_check(pg.visible and not hud._scores.visible, "letting go brings the post-game screen back")
