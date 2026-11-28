@@ -43,6 +43,28 @@ var mat_tint: StandardMaterial3D   ## Softly lit signature colour.
 var mat_core: StandardMaterial3D   ## Bright core light (eyes, visors, cells).
 var mat_team: StandardMaterial3D   ## Team-coloured glow strips.
 
+## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
+## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
+## positive rotation.z swings the left arm (+X) outward. `hand_l`/`hand_r`
+## sit at the end of each arm for held props.
+var hips: Node3D
+var torso: Node3D
+var head: Node3D
+var leg_l: Node3D
+var leg_r: Node3D
+var arm_l: Node3D
+var arm_r: Node3D
+var hand_l: Node3D
+var hand_r: Node3D
+## Walk settings read by pose_humanoid().
+var hip_height := 0.95
+var stride := 0.55
+var step_rate := 11.0
+var arm_swing := 0.4
+var lean := 0.16
+## Current walk phase, -1..1 scaled by move_blend (set by pose_humanoid()).
+var step := 0.0
+
 
 ## Returns the model for `data`, or null when that champion has no model yet.
 static func create(data: ChampionData, team_col: Color) -> ChampionModel:
@@ -161,6 +183,71 @@ static func torus(inner: float, outer: float, sides := 24) -> TorusMesh:
 static func prism(w: float, h: float, d: float) -> PrismMesh:
 	var m := PrismMesh.new()
 	m.size = Vector3(w, h, d)
+	return m
+
+
+## Builds a two-legged body with hips, legs, torso, head and arms, sized by
+## `o` (all optional): hip, hip_w, leg_w, torso_w, torso_h, torso_d, head_r
+## (0 for no head), arm_w, arm_len. Returns nothing; use the joint fields.
+func humanoid(o := {}) -> void:
+	hip_height = o.get("hip", 0.95)
+	var hip_w: float = o.get("hip_w", 0.13)
+	var leg_w: float = o.get("leg_w", 0.15)
+	var torso_w: float = o.get("torso_w", 0.46)
+	var torso_h: float = o.get("torso_h", 0.55)
+	var torso_d: float = o.get("torso_d", 0.28)
+	var head_r: float = o.get("head_r", 0.16)
+	var arm_w: float = o.get("arm_w", 0.11)
+	var arm_len: float = o.get("arm_len", 0.62)
+	var h := hip_height
+	hips = pivot(Vector3(0, h, 0))
+	for side in [-1.0, 1.0]:
+		var leg := pivot(Vector3(hip_w * side, 0, 0), hips)
+		part(box(leg_w, h * 0.52, leg_w * 1.1), mat_hull, Vector3(0, -h * 0.26, 0), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(leg_w * 0.85, h * 0.5, leg_w), mat_hull, Vector3(0, -h * 0.73, 0.01), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(leg_w * 1.05, 0.07, leg_w * 1.8), mat_trim, Vector3(0, -h + 0.035, leg_w * 0.35), Vector3.ZERO, Vector3.ONE, leg)
+		if side > 0.0:
+			leg_l = leg
+		else:
+			leg_r = leg
+	torso = pivot(Vector3.ZERO, hips)
+	part(box(torso_w * 0.85, 0.18, torso_d * 0.9), mat_trim, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(torso_w, torso_h, torso_d), mat_hull, Vector3(0, 0.16 + torso_h * 0.5, 0), Vector3.ZERO, Vector3.ONE, torso)
+	var top := 0.16 + torso_h
+	head = pivot(Vector3(0, top + head_r * 0.85, 0), torso)
+	if head_r > 0.0:
+		part(sphere(head_r, 12), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head)
+	for side in [-1.0, 1.0]:
+		var arm := pivot(Vector3((torso_w * 0.5 + arm_w * 0.5) * side, top - 0.07, 0), torso)
+		part(box(arm_w, arm_len, arm_w), mat_hull, Vector3(0, -arm_len * 0.5, 0), Vector3.ZERO, Vector3.ONE, arm)
+		var hand := pivot(Vector3(0, -arm_len, 0), arm)
+		if side > 0.0:
+			arm_l = arm
+			hand_l = hand
+		else:
+			arm_r = arm
+			hand_r = hand
+
+
+## Walk and idle for a humanoid() body: bobbing hips, swinging legs and arms,
+## leaning into the move and rocking back on an attack. Call it first in
+## _pose(), then override the joints a champion holds differently.
+func pose_humanoid() -> void:
+	step = sin(time * step_rate) * move_blend
+	var idle := sin(time * 2.2) * (1.0 - move_blend)
+	hips.position.y = hip_height + absf(step) * 0.05 + idle * 0.012
+	leg_l.rotation.x = step * stride
+	leg_r.rotation.x = -step * stride
+	arm_l.rotation = Vector3(-step * arm_swing, 0, 0.06)
+	arm_r.rotation = Vector3(step * arm_swing, 0, -0.06)
+	torso.rotation = Vector3(move_blend * lean - attack_kick * 0.06, 0, 0)
+
+
+## Glowing, see-through material for glass domes and helmets.
+func glass_mat(c: Color, alpha := 0.3, energy := 0.6) -> StandardMaterial3D:
+	var m := DarkRelay.glow_mat(c, energy)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color.a = alpha
 	return m
 
 

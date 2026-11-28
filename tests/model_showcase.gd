@@ -128,7 +128,7 @@ func _run() -> void:
 	for c in poses.size():
 		_label(poses[c], Vector3(px0 + c * col, 0.1, pz0 + (_names.size() - 0.4) * row))
 	var focus := Vector3(0, 0, 0.6)
-	_cam.position = focus + Vector3(0, 17, 11) * (0.42 + _names.size() * 0.06)
+	_cam.position = focus + Vector3(0, 17, 11) * maxf(0.6, _names.size() * 0.17)
 	_cam.look_at(focus)
 	# Run the clock so moving legs are mid-stride, then fire the attack and
 	# cast a few frames before the picture so their pulses show.
