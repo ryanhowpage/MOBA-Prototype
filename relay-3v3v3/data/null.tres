@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
 [ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
@@ -67,6 +69,82 @@ trigger = "takedown"
 effect = "cooldown_refund"
 amount = 5.0
 
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Double Blink"
+description = "Blink holds 2 charges."
+ability_mods = {"Q": {"charges": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Void Step"
+description = "Blink also shields you for 10% of your max health."
+ability_mods = {"Q": {"self_shield_hp_ratio": 0.1}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Silencing Edge"
+description = "Void Edge also silences its target for 1.25 s."
+ability_mods = {"W": {"silence_duration": 1.25}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Hungering Edge"
+description = "Void Edge heals you for 50% of the damage it deals to champions."
+ability_mods = {"W": {"drain_pct": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Deep Fade"
+description = "Fade lasts 1.5 s longer and removes stuns, slows and silences from you."
+ability_mods = {"E": {"duration": 1.5, "cleanses": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Ambush"
+description = "Fade also gives you 40% attack speed."
+ability_mods = {"E": {"attack_speed_pct": 0.4}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Endless Void"
+description = "Kills and assists on enemy champions reset Event Void's cooldown."
+ability_mods = {"R": {"takedown_refund": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Abyss"
+description = "Event Void deals 10% more of its target's missing health."
+ability_mods = {"R": {"missing_hp_ratio": 0.1}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
 [resource]
 script = ExtResource("1_champ")
 display_name = "Null"
@@ -96,3 +174,4 @@ move_speed = 3.95
 abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
 passive = SubResource("Resource_passive")
 skill_priority = PackedStringArray("W", "Q", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

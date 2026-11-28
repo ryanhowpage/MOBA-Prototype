@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
 [ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
@@ -81,6 +83,82 @@ effect = "haste_self"
 duration = 2.0
 move_speed_pct = 0.2
 
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Piercing Volley"
+description = "Drone Volley flies through every enemy in its line."
+ability_mods = {"Q": {"pierce": true}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Volley Refit"
+description = "Hitting an enemy champion with Drone Volley gives back half its cooldown."
+ability_mods = {"Q": {"refund_on_hit": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Twin Burners"
+description = "Afterburn holds 2 charges."
+ability_mods = {"W": {"charges": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Hot Burners"
+description = "Afterburn gives 25% more attack speed."
+ability_mods = {"W": {"attack_speed_pct": 0.25}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Stun Blast"
+description = "Recoil Blast also stuns everyone it hits for 0.5 s."
+ability_mods = {"E": {"stun_duration": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Big Recoil"
+description = "Recoil Blast reaches 0.6 m farther and knocks enemies 2 m farther."
+ability_mods = {"E": {"radius": 0.6, "knockback": 2.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Saturation"
+description = "Swarm Barrage covers 1 m more and lasts 1 s longer."
+ability_mods = {"R": {"radius": 1.0, "duration": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Shredder Swarm"
+description = "Swarm Barrage slows 20% more and cuts the healing of champions inside by 50%."
+ability_mods = {"R": {"slow_pct": 0.2, "heal_cut_pct": 0.5, "heal_cut_duration": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
 [resource]
 script = ExtResource("1_champ")
 display_name = "Kite"
@@ -110,3 +188,4 @@ move_speed = 4.0
 abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
 passive = SubResource("Resource_passive")
 skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]
