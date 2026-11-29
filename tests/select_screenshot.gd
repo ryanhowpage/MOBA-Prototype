@@ -46,7 +46,10 @@ func _run() -> void:
 	for f in 5:
 		await get_tree().process_frame
 	await _shot("select_1v1.png")
-	var last_mode := select._mode_pick.item_count - 1
+	var last_mode := 0
+	for i in select._mode_pick.item_count:
+		if int(select._mode_pick.get_item_metadata(i)) == select.setup.max_team_size():
+			last_mode = i
 	select._mode_pick.select(last_mode)
 	select._mode_pick.item_selected.emit(last_mode)
 	for f in 5:
