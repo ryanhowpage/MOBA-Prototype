@@ -1,79 +1,54 @@
 class_name MenuKeyArt
 extends Control
-## The main menu's background: a slideshow of key art (art/menu/*.jpg) that
-## crossfades from one piece to the next while each one drifts and zooms
-## slowly. The pictures are rendered from the game's own champion models and
-## ability effects by tools/menu_art/render_menu_art.gd; re-run it after a
-## model changes and the menu picks the new pictures up.
+## The main menu's background: looping clips of real bot teamfights
+## (art/menu/loops/*.ogv) that crossfade from one fight to the next. The clips
+## are recorded from the game itself by tests/teamfight_capture.gd with
+## cine=1 (a low camera drifting around the fight, no HUD or health bars);
+## re-record them after big visual changes and list the files in CLIPS.
 ##
-## Each slide puts the blue team on the left and the red team on the right and
-## keeps the middle dark, where the menu column sits. A dark band behind the
-## column, sized in pixels from the column's own width, keeps the menu text
-## readable at any window size. A caption in the bottom corner names the
-## champions on screen. Presentation only.
-##
-## The slow zoom runs in a vertex shader (ZOOM_SHADER), not through the
-## Control's scale: Godot snaps Control transforms to whole pixels, so scaling
-## the TextureRect made the picture creep in one-pixel jumps and look shaky.
-## The shader moves it by fractions of a pixel, so the drift is smooth.
+## A dark band behind the menu column, sized in pixels from the column's own
+## width, keeps the menu text readable at any window size. A caption in the
+## bottom corner names the map and the Voyagers in the fight. Presentation only.
 
-## Seconds a slide shows before the next one starts fading in.
-const HOLD := 7.0
-## Seconds the crossfade takes.
-const FADE := 1.8
-## How far each slide zooms in over its time on screen (0.06 = 6%).
-const ZOOM := 0.06
+## Seconds the crossfade between two clips takes.
+const FADE := 1.6
 
-## Picture, then the champions in it (data/<id>.tres), blue side first.
-const SLIDES := [
-	["res://art/menu/menu_01_faceoff.jpg", ["flashpoint", "beepis", "regolith"], ["rime", "shear", "monolith"]],
-	["res://art/menu/menu_02_supernova.jpg", ["corona", "coil", "kite"], ["null", "ion", "breach"]],
-	["res://art/menu/menu_03_bastion.jpg", ["cordon", "lumen", "bloom"], ["bulkhead", "chorus", "vesper"]],
-	["res://art/menu/menu_04_salvage.jpg", ["salvor", "keel", "glass"], ["ballast", "rivet", "kite"]],
-	["res://art/menu/menu_05_breach.jpg", ["breach", "vesper", "rime"], ["corona", "flashpoint", "regolith"]],
+## Clip, then its caption: the map, then the Voyagers on each side.
+const CLIPS := [
+	["res://art/menu/loops/prime_01_drones.ogv", "Relay Prime   ·   Lumen, Cordon, Breach   vs   Flashpoint, Bloom, Corona"],
+	["res://art/menu/loops/delta_01_three_teams.ogv", "The Delta   ·   Lumen, Cordon   vs   Bloom   vs   Glass, Coil"],
+	["res://art/menu/loops/prime_02_tower.ogv", "Relay Prime   ·   Beepis, Vesper   vs   Flashpoint, Salvor"],
+	["res://art/menu/loops/prime_03_lane.ogv", "Relay Prime   ·   Beepis, Vesper   vs   Flashpoint, Salvor"],
+	["res://art/menu/loops/prime_04_takedown.ogv", "Relay Prime   ·   Beepis, Vesper   vs   Flashpoint, Salvor"],
 ]
-
-## Zooms the picture about `pivot` (in the rect's local pixels) by `zoom`,
-## below the pixel snapping, so the motion stays sub-pixel smooth.
-const ZOOM_SHADER := """
-shader_type canvas_item;
-uniform float zoom = 1.0;
-uniform vec2 pivot = vec2(0.0);
-void vertex() {
-	VERTEX = pivot + (VERTEX - pivot) * zoom;
-}
-"""
-
-static var _zoom_shader: Shader = null
 
 ## The menu column this art sits behind; the readability band follows its width.
 var column: Control = null
 
-var _slides: Array = []   ## [texture, caption] for each slide that loaded.
-var _front: TextureRect
-var _back: TextureRect
+var _clips: Array = []   ## [stream, caption] for each clip that loaded.
+var _front: VideoStreamPlayer
+var _back: VideoStreamPlayer
 var _band: TextureRect
 var _caption: Label
 var _index := 0
-var _time := 0.0   ## Seconds since the front slide started fading in.
-var _clock := 0.0
 var _fading := false
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for s in SLIDES:
-		var tex = load(s[0]) if ResourceLoader.exists(s[0]) else null
-		if tex is Texture2D:
-			_slides.append([tex, _names(s[1]) + "   vs   " + _names(s[2])])
+	clip_contents = true
+	for c in CLIPS:
+		var s = load(c[0]) if ResourceLoader.exists(c[0]) else null
+		if s is VideoStream:
+			_clips.append([s, c[1]])
 	var void_bg := ColorRect.new()
 	void_bg.color = DarkRelay.VOID
 	void_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	void_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(void_bg)
-	_back = _picture()
-	_front = _picture()
+	_back = _player()
+	_front = _player()
 	_band = _make_band()
 	add_child(_shade_bottom())
 	_caption = Label.new()
@@ -86,62 +61,37 @@ func _ready() -> void:
 	_caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_caption)
-	if _slides.is_empty():
+	resized.connect(_layout)
+	_layout.call_deferred()
+	if _clips.is_empty():
 		_front.visible = false
 		_back.visible = false
 		return
-	_index = randi() % _slides.size()
-	_show(_front, _index)
+	_index = randi() % _clips.size()
+	_start(_front, _index)
 	_back.modulate.a = 0.0
-	resized.connect(_layout)
-	_layout.call_deferred()
 
 
-func _names(ids: Array) -> String:
-	var out: PackedStringArray = []
-	for id in ids:
-		var d = load("res://data/%s.tres" % id)
-		out.append(d.display_name if d != null else String(id).capitalize())
-	return ", ".join(out)
-
-
-func _picture() -> TextureRect:
-	var t := TextureRect.new()
-	t.set_anchors_preset(Control.PRESET_FULL_RECT)
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if _zoom_shader == null:
-		_zoom_shader = Shader.new()
-		_zoom_shader.code = ZOOM_SHADER
-	var m := ShaderMaterial.new()
-	m.shader = _zoom_shader
-	t.material = m
-	add_child(t)
-	return t
-
-
-## Sets how far `t` has zoomed in (1.0 = not at all).
-func _set_zoom(t: TextureRect, z: float) -> void:
-	(t.material as ShaderMaterial).set_shader_parameter("zoom", z)
-
-
-## Zoom of `t` right now (for tests).
-func zoom_of(t: TextureRect) -> float:
-	return float((t.material as ShaderMaterial).get_shader_parameter("zoom"))
-
-
-func _set_pivot(t: TextureRect) -> void:
-	(t.material as ShaderMaterial).set_shader_parameter("pivot", size * Vector2(t.get_meta("pivot_x", 0.5), 0.5))
+func _player() -> VideoStreamPlayer:
+	var v := VideoStreamPlayer.new()
+	v.expand = true
+	v.volume_db = -80.0
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# One clip alone just loops; with more, _process starts the next one.
+	v.finished.connect(func() -> void:
+		if v == _front and _clips.size() < 2:
+			v.play())
+	add_child(v)
+	return v
 
 
 ## Dark band down the middle, behind the menu column: solid under the column,
-## fading out toward the champions on each side.
+## fading out toward the fight on each side.
 func _make_band() -> TextureRect:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.3, 0.5, 0.7, 1.0])
 	var c := DarkRelay.VOID
-	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.62), Color(c, 0.78), Color(c, 0.62), Color(c, 0.0)])
+	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.66), Color(c, 0.8), Color(c, 0.66), Color(c, 0.0)])
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
 	gt.width = 256
@@ -182,66 +132,82 @@ func _layout() -> void:
 	var w := minf(size.x, col_w * 2.6)
 	_band.position = Vector2((size.x - w) * 0.5, 0)
 	_band.size = Vector2(w, size.y)
-	for t in [_front, _back]:
-		_set_pivot(t)
+	for v in [_front, _back]:
+		_cover(v)
 
 
-func _show(t: TextureRect, i: int) -> void:
-	t.texture = _slides[i][0]
-	# Alternate the side each slide drifts toward.
-	t.set_meta("pivot_x", 0.35 if i % 2 == 0 else 0.65)
-	_set_pivot(t)
-	_set_zoom(t, 1.0)
-	t.set_meta("t0", _clock)
-	_caption.text = _slides[i][1]
+## Sizes `v` to cover the whole menu at the clip's aspect ratio, centred
+## (the edges that don't fit are cut off, never stretched).
+func _cover(v: VideoStreamPlayer) -> void:
+	var tex := v.get_video_texture()
+	var aspect := 16.0 / 9.0
+	if tex != null and tex.get_height() > 0:
+		aspect = float(tex.get_width()) / tex.get_height()
+	var s := Vector2(size.x, size.x / aspect)
+	if s.y < size.y:
+		s = Vector2(size.y * aspect, size.y)
+	v.size = s.ceil()
+	v.position = ((size - s) * 0.5).floor()
 
 
-func _process(delta: float) -> void:
-	if _slides.is_empty():
+func _start(v: VideoStreamPlayer, i: int) -> void:
+	v.stream = _clips[i][0]
+	v.play()
+	_cover(v)
+	_caption.text = _clips[i][1]
+
+
+func _process(_delta: float) -> void:
+	if _clips.size() < 2 or _fading or not _front.is_playing():
 		return
-	_time += delta
-	_clock += delta
-	# A slide is on screen for its fade in, its hold and the next one's fade.
-	var life := HOLD + FADE * 2.0
-	for t in [_front, _back]:
-		if t.modulate.a > 0.0:
-			_set_zoom(t, 1.0 + ZOOM * minf((_clock - float(t.get_meta("t0", _clock))) / life, 1.0))
-	if _slides.size() < 2:
-		return
-	if not _fading and _time >= HOLD + FADE:
+	var length := _front.get_stream_length()
+	if length > 0.0 and _front.stream_position >= length - FADE:
 		_next()
 
 
-## Starts the crossfade to the next slide: the new one fades in on top.
+## Starts the crossfade to the next clip: the new one fades in on top.
 func _next() -> void:
 	_fading = true
-	_index = (_index + 1) % _slides.size()
+	_index = (_index + 1) % _clips.size()
 	var old := _front
 	_front = _back
 	_back = old
 	move_child(_front, _back.get_index() + 1)
-	_show(_front, _index)
+	_start(_front, _index)
 	_front.modulate.a = 0.0
-	_time = 0.0
 	_caption.modulate.a = 0.0
 	var tw := create_tween().set_parallel()
 	tw.tween_property(_front, "modulate:a", 1.0, FADE).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(_caption, "modulate:a", 1.0, FADE * 0.6).set_delay(FADE * 0.4)
 	tw.chain().tween_callback(func() -> void:
+		_back.stop()
 		_back.modulate.a = 0.0
 		_fading = false)
 
 
-## Jumps straight to slide `i` (for screenshots and tests).
-func show_slide(i: int) -> void:
-	if _slides.is_empty():
+## Jumps straight to clip `i`, `at` seconds in (for screenshots and tests).
+func show_clip(i: int, at := 0.0) -> void:
+	if _clips.is_empty():
 		return
-	_index = posmod(i, _slides.size())
-	_show(_front, _index)
-	_front.modulate.a = 1.0
+	_index = posmod(i, _clips.size())
+	_back.stop()
 	_back.modulate.a = 0.0
-	_time = 0.0
+	_start(_front, _index)
+	if at > 0.0:
+		_front.stream_position = at
+	_front.modulate.a = 1.0
+	_fading = false
 
 
-func slide_count() -> int:
-	return _slides.size()
+func clip_count() -> int:
+	return _clips.size()
+
+
+## Length in seconds of clip `i`, once it has started playing (for tests).
+func clip_length() -> float:
+	return _front.get_stream_length()
+
+
+## The player showing the current clip (for tests).
+func front_player() -> VideoStreamPlayer:
+	return _front

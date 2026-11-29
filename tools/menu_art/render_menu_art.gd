@@ -5,8 +5,10 @@ extends Node3D
 ## players see in a match. Needs a window (not --headless), e.g. under xvfb:
 ##   godot --path . --resolution 1920x1080 res://tools/menu_art/render_menu_art.tscn
 ## Optional: -- out=/tmp/menu_art  only=2,4
-## Writes one JPG per slide in SLIDES, then quits. The main menu shows them as
-## a slideshow (ui/menu_key_art.gd); its list of files is MenuKeyArt.SLIDES.
+## Writes one JPG per slide in SLIDES, then quits. The main menu used to show
+## them as a slideshow; it now plays teamfight clips (ui/menu_key_art.gd,
+## recorded by tests/teamfight_capture.gd), so these stills are for posters,
+## store pages and the like.
 ##
 ## Every slide keeps the middle of the frame calm and dark (the menu column sits
 ## there) and puts one team on each side: blue on the left, red on the right.

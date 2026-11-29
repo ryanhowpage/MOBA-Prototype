@@ -2,9 +2,10 @@ extends Node
 ## Checks the main menu key art (ui/menu_key_art.gd) keeps the menu readable.
 ## Needs a display, not --headless:
 ##   godot --path . res://tests/menu_art_screenshot.tscn -- /tmp/shots
-## Opens the menu at 1280x720, 1600x900 and 1920x1080 and, for every slide,
-## measures how bright the background is behind the menu column (with the
-## column hidden) and saves menu_<w>x<h>_<slide>.png with the menu shown.
+## Opens the menu at 1280x720, 1600x900 and 1920x1080 and, for every
+## teamfight clip, measures how bright the background is behind the menu
+## column (with the column hidden) at the start, middle and end of the clip,
+## and saves menu_<w>x<h>_<clip>.png with the menu shown.
 ## The background behind the text must stay dark (mean luminance under
 ## MAX_LUMA, and few bright pixels), so the light menu text keeps its contrast.
 ## Prints PASS/FAIL lines and exits with code 1 on any failure.
@@ -35,24 +36,33 @@ func _begin() -> void:
 	await _frames(4)
 	var menu: MainMenu = tree.current_scene
 	var art: MenuKeyArt = menu.get_node("KeyArt")
-	_check(art.slide_count() == MenuKeyArt.SLIDES.size(), "all %d key art slides load" % MenuKeyArt.SLIDES.size())
-	art.set_process(false)   # hold each slide still for the measurement
+	_check(art.clip_count() == MenuKeyArt.CLIPS.size() and art.clip_count() > 0,
+		"all %d teamfight clips load" % MenuKeyArt.CLIPS.size())
+	_check(art.front_player().is_playing(), "a clip is playing")
+	art.set_process(false)   # no crossfades during the measurement
 	for sz in SIZES:
 		get_window().size = sz
 		await _frames(4)
 		var col: Control = art.column
-		for i in art.slide_count():
-			art.show_slide(i)
+		for i in art.clip_count():
+			art.show_clip(i)
 			art._layout()
-			col.modulate.a = 0.0
-			await _frames(3)
-			var r := Rect2i(col.get_global_rect()).grow(8)
-			var stats := _luma(get_viewport().get_texture().get_image(), r)
+			await _frames(6)
+			var length := art.clip_length()
+			var worst := [0.0, 0.0]
+			for at in [0.2, length * 0.5, maxf(length - 0.8, 0.2)]:
+				art.show_clip(i, at)
+				col.modulate.a = 0.0
+				await _frames(6)
+				var r := Rect2i(col.get_global_rect()).grow(8)
+				var stats := _luma(get_viewport().get_texture().get_image(), r)
+				worst = [maxf(worst[0], stats[0]), maxf(worst[1], stats[1])]
 			col.modulate.a = 1.0
-			await _frames(3)
+			art.show_clip(i, length * 0.5)
+			await _frames(6)
 			get_viewport().get_texture().get_image().save_png(_dir.path_join("menu_%dx%d_%d.png" % [sz.x, sz.y, i + 1]))
-			_check(stats[0] <= MAX_LUMA and stats[1] <= MAX_BRIGHT,
-				"%dx%d slide %d: behind the menu mean luma %.3f, bright %.1f%%" % [sz.x, sz.y, i + 1, stats[0], stats[1] * 100.0])
+			_check(worst[0] <= MAX_LUMA and worst[1] <= MAX_BRIGHT,
+				"%dx%d clip %d: behind the menu mean luma %.3f, bright %.1f%% (worst of 3 moments)" % [sz.x, sz.y, i + 1, worst[0], worst[1] * 100.0])
 		_check(col.get_global_rect().end.y <= sz.y and col.get_global_rect().position.y >= 0, "%dx%d: menu column fits the window" % [sz.x, sz.y])
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
