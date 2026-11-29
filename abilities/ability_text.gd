@@ -289,6 +289,8 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	if a.slow_pct > 0.0:
 		if a.kind == "field":
 			parts.append("Slows enemies inside by %s%%." % _ranked_pct(a, rank))
+		elif _field(a, "slow_after_stun", false) and a.stun_duration > 0.0:
+			parts.append("Then slows by %s%% for %s s after the stun ends." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 		else:
 			parts.append("Slows by %s%% for %s s." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 	if a.missing_hp_ratio > 0.0:

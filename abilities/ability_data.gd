@@ -165,6 +165,9 @@ extends Resource
 ## Movement slow on each enemy hit, as a share: 0.3 means 30% slower.
 @export var slow_pct := 0.0
 @export var slow_duration := 0.0
+## The slow starts once the stun ends: it lasts stun_duration + slow_duration
+## from the hit (Ion's Arc Pulse).
+@export var slow_after_stun := false
 ## ally_shield / ally_heal: the caster also gets it when it targets someone else.
 @export var also_caster := false
 ## ally_shield / ally_heal / haste: also every other allied champion within

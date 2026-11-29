@@ -122,7 +122,10 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 			target.apply_stun(a.stun_duration)
 		Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
-		target.apply_slow(a.slow_pct, a.slow_duration)
+		var slow_for := a.slow_duration
+		if a.slow_after_stun:
+			slow_for += a.stun_duration
+		target.apply_slow(a.slow_pct, slow_for)
 	if a.silence_duration > 0.0:
 		target.apply_silence(a.silence_duration)
 	apply_nebula_hit(target, a)
