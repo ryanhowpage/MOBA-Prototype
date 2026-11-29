@@ -2,6 +2,18 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "7a1a7f9",
+			"date": "2026-11-29",
+			"commit": "7a1a7f9",
+			"title": "Smoother online play: the server no longer drops updates after a hitch, and runs lighter",
+			"notes": [
+				"Fix: online, after any hitch (loading into the match, a connection blip) the server no longer drops a share of position updates and your own gold, ranks and cooldowns for the next few seconds.",
+				"The server uses about 40% less processor time per tick and sends about a quarter less data per player. Spectators get the same savings.",
+				"A player whose game crashes or loses connection is handed to a bot after 10 seconds instead of 30.",
+				"Network protocol 35: update the BETA client and server together."
+			]
+		},
+		{
 			"build": "806850c",
 			"date": "2026-11-29",
 			"commit": "806850c",
