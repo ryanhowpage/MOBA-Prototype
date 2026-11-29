@@ -553,6 +553,9 @@ func play_net_event(ev: Dictionary) -> void:
 			play_attack(u, d != null and d.projectile_speed > 0.0, ev.get("emp", false), pos)
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos)
+		"hooked":
+			if _heard(u):
+				play_at("hook_hit", pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":
