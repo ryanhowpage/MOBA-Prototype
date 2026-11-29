@@ -109,7 +109,9 @@ signal disconnected
 ##     carry pe (which passive effect fired), cl (cleansed), rb (bonus
 ##     resists) and dash (a shield that dashes, Brace). Ships together with
 ##     the reworks, so it stays 32.
-const PROTOCOL_VERSION := 32
+## 33: Coil's Polarity: "stacks" in the player's own state and the
+##     StatusFx.FLAG_CHARGED snapshot bit (5 charges).
+const PROTOCOL_VERSION := 33
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1161,6 +1163,7 @@ func _private_state(c) -> Dictionary:
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
+		"stacks": c.passive_stacks,
 		"objectives": ObjectiveTimers.known(c.team),
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
