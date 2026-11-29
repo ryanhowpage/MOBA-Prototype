@@ -17,6 +17,17 @@
 			]
 		},
 		{
+			"build": "535d5a8",
+			"date": "2026-11-29",
+			"commit": "535d5a8",
+			"title": "Ballast and Lumen buffs (BETA test)",
+			"notes": [
+				"Ballast: Jettison now stuns for 0.75 s where it lands, on top of its slow.",
+				"Lumen: Nanite Mend heals 90 at rank 1 (was 70); Halo Field shields 100 at rank 1 (was 80).",
+				"These two had the lowest win rates in 60 bot matches (21% each). Testing them in the BETA before they go to the main client."
+			]
+		},
+		{
 			"build": "5eed993",
 			"date": "2026-11-29",
 			"commit": "5eed993",
