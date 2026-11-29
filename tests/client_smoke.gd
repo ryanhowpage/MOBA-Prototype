@@ -367,6 +367,7 @@ func _run() -> void:
 		_check(_teleport_markers > 0, "bots' base teleports are drawn from the server's events (%d markers)" % _teleport_markers)
 
 	await _test_predicted_windup(me)
+	await _test_move_after_dash(me)
 
 	if _sound:
 		var is_attack := func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack")
@@ -482,6 +483,25 @@ func _cheapest_buyable(c) -> ItemData:
 ## Right-click an enemy minion and walk up to it: the moment it is in range
 ## the wind-up (nose glow, then the swing) starts on our screen, not a round
 ## trip later. Last, since it walks us into the lane.
+## A move clicked during a dash is ignored by the server, so the client keeps
+## it and gives it again when the dash ends. The dash is faked here (the next
+## snapshot clears the flag), which is all the client sees of a real one.
+func _test_move_after_dash(me) -> void:
+	if not me.alive:
+		print("SKIP  move after a dash (dead)")
+		return
+	me.stop()
+	await _wait(0.3)
+	var from: Vector3 = me.global_position
+	me.dashing = true
+	me.order_move(from + Vector3(0.0, 0.0, -3.0))
+	var kept: bool = me._after_dash_move != null and me.predict_target == null
+	await _wait(0.5)
+	_check(kept and Game.flat_dist(from, me.global_position) > 0.5,
+		"a move clicked during a dash is carried out when the dash ends (%.1f units)" % Game.flat_dist(from, me.global_position))
+	me.stop()
+
+
 func _test_predicted_windup(me) -> void:
 	var foe = null
 	var toward = null
@@ -520,6 +540,22 @@ func _test_predicted_windup(me) -> void:
 			me.order_move(me.global_position + Vector3(0.0, 0.0, 3.0))
 			_check(me.hold_left() > 0.0 and me.can_predict_move(),
 				"a move right after a swing walks at once but lets the server land the hit (held %.0f ms)" % (me.hold_left() * 1000.0))
+			# The server still reports the old attack target until the move
+			# reaches it; that must not stop our walk (it used to, for about
+			# a round trip plus the hold).
+			var z0: float = me.global_position.z
+			var tt := 0.0
+			var stalled := 0.0
+			var last_z := z0
+			while tt < 0.3 and me.global_position.z - z0 < 2.5:
+				await get_tree().process_frame
+				var dt := get_process_delta_time()
+				tt += dt
+				if me.global_position.z - last_z < 0.001:
+					stalled += dt
+				last_z = me.global_position.z
+			_check(stalled < 0.05 and me.attack_target == null,
+				"after a swing our move keeps walking while the server catches up (stalled %.0f ms)" % (stalled * 1000.0))
 		else:
 			print("SKIP  could not reach an enemy minion to test the predicted wind-up")
 		me.stop()
