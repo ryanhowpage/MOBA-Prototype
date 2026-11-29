@@ -141,6 +141,12 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Creates a %s m zone %s that lasts %s s." % [rad, where, dur]
 			if a.damage > 0.0:
 				s += " Enemies inside take %s damage per second." % dmg
+		"cone":
+			s = "Blasts a %s-degree cone %s m long in front of you for %s damage to every enemy in it." % [_n(a.cone_angle), rng, dmg]
+			if _field(a, "shield_hp_per_champion_hit", 0.0) > 0.0:
+				s += " Shields you for %s%% of your max health for each enemy Voyager it hits." % _n(a.shield_hp_per_champion_hit * 100.0)
+		"wave":
+			s = "Sends a %s m wide wave %s m forward at %s m/s. It passes through enemies, hitting each one once for %s damage." % [_n(a.width), _ranked(a, "cast_range", "cast_range_per_rank", rank), _n(a.speed), dmg]
 		"engage_dash":
 			s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
 		"dash":
@@ -244,7 +250,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike"] \
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave"] \
 		or (a.kind == "blink" and _field(a, "blink_burst", false))
 
 

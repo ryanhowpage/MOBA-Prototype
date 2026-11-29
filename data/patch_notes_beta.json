@@ -16,6 +16,20 @@
 			]
 		},
 		{
+			"build": "ff6c22f",
+			"date": "2026-11-29",
+			"commit": "ff6c22f",
+			"title": "Ion: new Static Fan cone and Ion Storm wave ultimate",
+			"notes": [
+				"Ion, Static Fan (new E, replaces Phase Hop): an instant 60-degree cone, 6 m long, in front of Ion. 80 (+40 per rank) + 60% NRG energy damage to every enemy in it. 50 mana, 10 s cooldown (0.5 s less per rank). Its own crackling fan effect, sound and icon.",
+				"Ion, Ion Storm (new ultimate, replaces Blackout): a 6 m wide wall of static that rolls 14 m forward at 8 m/s and passes through enemies, hitting each once for 200 / 300 / 400 + 60% NRG energy damage and slowing them 99% for 1 s. No silence. 100 mana, 90 / 80 / 70 s cooldown. Its own wave effect with a team-colored band and ground streak, a rolling static sound and a new icon.",
+				"Ion talents: Wide Fan (level 20, replaces Double Hop) widens Static Fan to 90 degrees. Static Shield (level 20, replaces Phase Shield) shields Ion for 4% of max health for each enemy Voyager Static Fan hits. Dead Air (level 25, replaces Total Blackout) makes Ion Storm's slow last 0.5 s longer. Grid Collapse (level 25) now makes the wave 2 m wider and travel 4 m farther.",
+				"Bots aim Static Fan at enemies in reach and lead Ion Storm at enemy Voyagers or groups. Ion's suggested builds no longer mention Phase Hop or Blackout; Slippery mage is now Sturdy mage.",
+				"Both new abilities play their effects and sounds in online matches. BETA online version 40: BETA clients and the BETA server must update together.",
+				"Slows can now reach 99% (the cap was 90%)."
+			]
+		},
+		{
 			"build": "a0530b0",
 			"date": "2026-11-29",
 			"commit": "a0530b0",

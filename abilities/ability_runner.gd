@@ -558,6 +558,17 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
 			caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner._engage_land(caster, a))
+		"wave":
+			# A flat front that rolls forward; Skillshot handles it (pierces, hits each once).
+			var w := Skillshot.new()
+			w.setup(caster, dir, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)
+			Game.world.add_child(w)
+			w.global_position = origin + Vector3(0, 0.6, 0)
+		"cone":
+			var cone := ConeEffect.new()
+			cone.setup(caster, dir, scaled_damage(caster, a), a)
+			Game.world.add_child(cone)
+			cone.global_position = Vector3(origin.x, 0.0, origin.z)
 		"hook", "grapple", "pin_shot":
 			var s := Skillshot.new()
 			s.setup(caster, dir, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)

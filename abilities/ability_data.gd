@@ -112,11 +112,17 @@ extends Resource
 ##             enemy within `radius` of the target, its first ram on each enemy
 ##             champion stuns for stun_duration, and it can't be slowed.
 ##             Needs the pet up.
+## cone:       instantly hits every enemy within `cast_range` meters in front
+##             of the caster, inside a `cone_angle`-degree wedge toward the
+##             cursor (Ion's Static Fan). See abilities/cone_effect.gd.
+## wave:       a wide front `width` meters across that travels `cast_range`
+##             meters at `speed`, hitting every enemy it passes once (Ion's
+##             Ion Storm). A Skillshot with a flat front; see skillshot.gd.
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
-## repulse, pin_shot) also applies `stun_duration` and `slow_pct` / `slow_duration` to
+## repulse, pin_shot, cone, wave) also applies `stun_duration` and `slow_pct` / `slow_duration` to
 ## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too),
 ## and the "Vision, grounding and shred" effects below.
 ## With cast_range 0, an area lands on the caster itself.
@@ -134,7 +140,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -177,6 +183,11 @@ extends Resource
 @export var silence_duration := 0.0
 ## skillshot / hook: keeps flying through enemies, hitting each one once.
 @export var pierce := false
+## cone: the wedge's full width in degrees (60 = 30 to each side).
+@export var cone_angle := 60.0
+## cone: shields the caster for this share of its max health for each enemy
+## Voyager the cone hits, for 2.5 s (Ion's Static Shield talent).
+@export var shield_hp_per_champion_hit := 0.0
 
 @export_group("Movement and buffs")
 ## hook: how far the enemy hit is pulled toward the caster, in meters.
@@ -454,7 +465,7 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike"] or (kind == "blink" and blink_burst)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave"] or (kind == "blink" and blink_burst)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
@@ -480,7 +491,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.mana_cost = maxf(0.0, mana_cost + mana_cost_per_rank * n)
 	c.duration = maxf(0.0, duration + duration_per_rank * n)
 	c.stun_duration = maxf(0.0, stun_duration + stun_per_rank * n)
-	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.9)
+	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.99)
 	c.radius = maxf(0.1, radius + radius_per_rank * n)
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
 	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
@@ -509,7 +520,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 			TYPE_PACKED_STRING_ARRAY:
 				c.set(f, PackedStringArray(mods[f]))
 	c.charges = maxi(c.charges, 1)
-	c.slow_pct = clampf(c.slow_pct, 0.0, 0.9)
+	c.slow_pct = clampf(c.slow_pct, 0.0, 0.99)
 	c.delay = maxf(c.delay, 0.0)
 	c.cooldown = maxf(c.cooldown, 0.0)
 	return c

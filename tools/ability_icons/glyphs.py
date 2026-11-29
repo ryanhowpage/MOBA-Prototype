@@ -421,13 +421,19 @@ GLYPHS.update({
   + S('<path d="M30,62 Q22,62 22,52 Q22,40 36,40 Q40,24 58,24 Q74,24 80,36 Q96,32 102,46 Q108,62 92,62 Z"/>')
   + L('<path d="M46,66 L38,82 L48,82 L42,96 M80,66 L74,78 L84,78 L78,92"/>', 2.8, "WHT"),
 "ion_e":
-  L('<path d="M26,92 L38,74 L50,92 L38,110 Z"/>', 2, "ACC").replace('<g ', '<g opacity="0.55" stroke-dasharray="3 4" ')
-  + L('<path d="M40,74 Q56,26 82,44"/>', 2.6, "ACC").replace('stroke-width="2.6"', 'stroke-width="2.6" stroke-dasharray="3 7"')
-  + HALO(86, 50, 20) + S('<path d="M86,30 L100,50 L86,70 L72,50 Z"/>'),
+  # Static Fan: a 60-degree fan thrown up from Ion's palm, arcs crackling inside it.
+  HALO(64, 100, 18)
+  + S('<path d="M64,104 L30,40 Q64,22 98,40 Z"/>')
+  + L('<path d="M64,104 L64,36 M64,104 L46,42 M64,104 L82,42"/>', 1.6, "ACC").replace('<g ', '<g opacity="0.7" ')
+  + L('<path d="M40,52 L50,58 L46,66 L58,70 M88,52 L78,58 L82,66 L70,70 M60,44 L68,52 L60,58"/>', 2.6, "WHT")
+  + DOT(64, 104, 6),
 "ion_r":
-  HALO(64, 64, 52) + '<circle cx="64" cy="64" r="30" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
-  + L('<path d="M64,64 m-24,-10 a26,26 0 0 1 30,-14"/>', 2)
-  + L('<path d="M22,26 L30,38 L24,40 L32,52 M106,26 L98,38 L104,40 L96,52 M22,102 L32,92 M96,92 L104,102"/>', 2.6, "ACC"),
+  # Ion Storm: a wide bowed wall of static rolling forward, chevrons behind it.
+  HALO(64, 52, 46)
+  + S('<path d="M14,58 Q64,30 114,58 L114,70 Q64,42 14,70 Z"/>')
+  + L('<path d="M24,52 L32,40 L36,48 L44,34 M58,40 L64,26 L68,36 L74,22 M86,36 L94,28 L96,38 L104,32"/>', 2.6, "WHT")
+  + L('<path d="M34,92 L64,78 L94,92 M40,108 L64,96 L88,108"/>', 3, "ACC")
+  + L('<path d="M14,64 Q64,36 114,64"/>', 1.6, "WHT"),
 
 # ---------------------------------------------------------------- Cordon (cordon)
 "cordon_passive":
