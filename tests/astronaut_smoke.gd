@@ -21,7 +21,7 @@ extends Node
 var _failures := 0
 var astro
 var bloom
-var ember
+var flashpoint
 var coil
 
 
@@ -109,7 +109,7 @@ func _run() -> void:
 	var old_red := setup.red_team.duplicate()
 	var astro_data: ChampionData = load("res://data/astronaut.tres")
 	setup.blue_team = [astro_data, load("res://data/bloom.tres")]
-	setup.red_team = [load("res://data/ember.tres"), load("res://data/coil.tres")]
+	setup.red_team = [load("res://data/flashpoint.tres"), load("res://data/coil.tres")]
 	Game.picked_champion = astro_data
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
@@ -121,10 +121,10 @@ func _run() -> void:
 	await _frames()
 	astro = _champ(Game.TEAM_BLUE, "astronaut.tres")
 	bloom = _champ(Game.TEAM_BLUE, "bloom.tres")
-	ember = _champ(Game.TEAM_RED, "ember.tres")
+	flashpoint = _champ(Game.TEAM_RED, "flashpoint.tres")
 	coil = _champ(Game.TEAM_RED, "coil.tres")
-	_check(astro != null and bloom != null and ember != null and coil != null, "champions spawned")
-	if astro == null or bloom == null or ember == null or coil == null:
+	_check(astro != null and bloom != null and flashpoint != null and coil != null, "champions spawned")
+	if astro == null or bloom == null or flashpoint == null or coil == null:
 		return
 	_check(astro.model != null, "Astronaut has his own model")
 	for i in 17:
@@ -152,34 +152,34 @@ func _tether() -> void:
 	print("\n== Safety Tether")
 	var me := Vector3(0, 0, -4)
 	_place(astro, me)
-	_place(ember, me + Vector3(6, 0, 0))
+	_place(flashpoint, me + Vector3(6, 0, 0))
 	_place(coil, Vector3(-30, 0, -8))
 	_ready_all()
-	_check(astro.cast("Q", ember.global_position), "Safety Tether cast")
+	_check(astro.cast("Q", flashpoint.global_position), "Safety Tether cast")
 	await _wait(0.7)
 	var q: AbilityData = astro.abilities["Q"]
-	_check(ember.is_leashed() and ember.leash_by == astro, "the enemy hit is leashed to Astronaut (%.1f s left)" % ember.leash_time)
-	_check(StatusFx.active(ember).has("leashed"), "the leash shows as a status")
-	_check(astro.global_position.distance_to(ember.global_position) < 3.5, "and pulled 4 m in (%.1f m away)" % Game.flat_dist(astro.global_position, ember.global_position))
-	ember.stun_time = 0.0
-	ember.global_position = astro.global_position + Vector3(5.0, 0, 0)
+	_check(flashpoint.is_leashed() and flashpoint.leash_by == astro, "the enemy hit is leashed to Astronaut (%.1f s left)" % flashpoint.leash_time)
+	_check(StatusFx.active(flashpoint).has("leashed"), "the leash shows as a status")
+	_check(astro.global_position.distance_to(flashpoint.global_position) < 3.5, "and pulled 4 m in (%.1f m away)" % Game.flat_dist(astro.global_position, flashpoint.global_position))
+	flashpoint.stun_time = 0.0
+	flashpoint.global_position = astro.global_position + Vector3(5.0, 0, 0)
 	await _frames(3)
-	_check(ember.stun_time <= 0.0 and ember.is_leashed(), "within 6 m: no snap")
-	ember.global_position = astro.global_position + Vector3(7.5, 0, 0)
+	_check(flashpoint.stun_time <= 0.0 and flashpoint.is_leashed(), "within 6 m: no snap")
+	flashpoint.global_position = astro.global_position + Vector3(7.5, 0, 0)
 	await _frames(2)
-	_check(ember.stun_time > q.leash_stun - 0.1 and not ember.is_leashed(), "past 6 m the line snaps: stunned %.2f s (rank 4: %.2f)" % [ember.stun_time, q.leash_stun])
+	_check(flashpoint.stun_time > q.leash_stun - 0.1 and not flashpoint.is_leashed(), "past 6 m the line snaps: stunned %.2f s (rank 4: %.2f)" % [flashpoint.stun_time, q.leash_stun])
 	_check(absf(q.leash_stun - 1.05) < 0.01, "snap stun grows with rank to 1.05 s")
 	# A leash that runs out does nothing.
-	_place(ember, me + Vector3(6, 0, 0))
+	_place(flashpoint, me + Vector3(6, 0, 0))
 	_ready_all()
-	astro.cast("Q", ember.global_position)
+	astro.cast("Q", flashpoint.global_position)
 	await _wait(0.7)
-	_check(ember.is_leashed(), "leashed again")
-	ember.stun_time = 0.0
+	_check(flashpoint.is_leashed(), "leashed again")
+	flashpoint.stun_time = 0.0
 	await _wait(q.leash_duration + 0.1)
-	ember.global_position = astro.global_position + Vector3(8.0, 0, 0)
+	flashpoint.global_position = astro.global_position + Vector3(8.0, 0, 0)
 	await _frames(2)
-	_check(ember.stun_time <= 0.0 and not ember.is_leashed(), "after %.0f s the leash is gone and walking away is safe" % q.leash_duration)
+	_check(flashpoint.stun_time <= 0.0 and not flashpoint.is_leashed(), "after %.0f s the leash is gone and walking away is safe" % q.leash_duration)
 
 
 # ---------------------------------------------------------------- pin
@@ -190,35 +190,35 @@ func _pin() -> void:
 	var me := Vector3(0, 0, -4)
 	# In the open: the short stun only.
 	_place(astro, me)
-	_place(ember, me + Vector3(4, 0, 0))
+	_place(flashpoint, me + Vector3(4, 0, 0))
 	_place(coil, Vector3(-30, 0, -8))
 	_ready_all()
-	var hp0: float = ember.hp
-	astro.cast("E", ember.global_position)
-	var open := await _max_stun(ember, 0.8)
-	_check(ember.hp < hp0, "hits the first enemy (%d -> %d)" % [int(hp0), int(ember.hp)])
+	var hp0: float = flashpoint.hp
+	astro.cast("E", flashpoint.global_position)
+	var open := await _max_stun(flashpoint, 0.8)
+	_check(flashpoint.hp < hp0, "hits the first enemy (%d -> %d)" % [int(hp0), int(flashpoint.hp)])
 	_check(open > 0.6 and open < 0.8, "in the open it stuns %.2f s (0.75)" % open)
 	# Into a second enemy: both get the long stun.
 	_clear_minions()
-	_place(ember, me + Vector3(4, 0, 0))
+	_place(flashpoint, me + Vector3(4, 0, 0))
 	_place(coil, me + Vector3(6, 0, 0))
 	_ready_all()
-	astro.cast("E", ember.global_position)
+	astro.cast("E", flashpoint.global_position)
 	var stuns := [0.0, 0.0]
 	var until := Time.get_ticks_msec() + 800
 	while Time.get_ticks_msec() < until:
-		stuns[0] = maxf(stuns[0], ember.stun_time)
+		stuns[0] = maxf(stuns[0], flashpoint.stun_time)
 		stuns[1] = maxf(stuns[1], coil.stun_time)
 		await get_tree().process_frame
 	_check(stuns[0] > e.pin_stun - 0.15 and stuns[1] > e.pin_stun - 0.15, "pinned into a second enemy: both stunned (%.2f and %.2f s, rank 4: %.2f)" % [stuns[0], stuns[1], e.pin_stun])
 	# Into the map's edge.
 	var edge_z: float = Game.map_half.y
 	_place(astro, Vector3(0, 0, edge_z - 7.0))
-	_place(ember, Vector3(0, 0, edge_z - 2.5))
+	_place(flashpoint, Vector3(0, 0, edge_z - 2.5))
 	_place(coil, Vector3(-30, 0, -8))
 	_ready_all()
-	astro.cast("E", ember.global_position)
-	var wall := await _max_stun(ember, 0.8)
+	astro.cast("E", flashpoint.global_position)
+	var wall := await _max_stun(flashpoint, 0.8)
 	_check(wall > e.pin_stun - 0.15, "pinned against the edge of the map: stunned %.2f s" % wall)
 
 
@@ -229,7 +229,7 @@ func _lifeline() -> void:
 	var me := Vector3(0, 0, -4)
 	_place(astro, me)
 	_place(bloom, me + Vector3(0, 0, 7))
-	_place(ember, Vector3(30, 0, -8))
+	_place(flashpoint, Vector3(30, 0, -8))
 	bloom.apply_stun(3.0)
 	_ready_all()
 	var gap0 := Game.flat_dist(astro.global_position, bloom.global_position)
@@ -251,7 +251,7 @@ func _samples() -> void:
 	var me := Vector3(-4, 0, -4)
 	_place(astro, me)
 	_place(bloom, Vector3(-20, 0, 6))
-	_place(ember, Vector3(-20, 0, -6))
+	_place(flashpoint, Vector3(-20, 0, -6))
 	_check(astro._sample_next == p.sample_start or Game.match_time < p.sample_start, "the first sample is due at %d s" % int(p.sample_start))
 	_check(FieldSample.count_for(astro) == 0, "none before 1:30")
 	astro._sample_next = Game.match_time
@@ -265,15 +265,15 @@ func _samples() -> void:
 	_check(absf(astro._sample_next - Game.match_time - p.sample_interval) < 0.5, "the next one is due %d s later" % int(p.sample_interval))
 	_check(s.shown(), "his team sees it")
 	var real_player = Game.player
-	Game.player = ember
+	Game.player = flashpoint
 	_check(not s.shown(), "the other team doesn't")
 	Game.player = real_player
 	await _wait(FieldSample.DRIFT + 0.1)
 	# An enemy walking over it leaves it be.
-	ember.global_position = s.global_position
+	flashpoint.global_position = s.global_position
 	await _frames(3)
 	_check(is_instance_valid(s) and astro.samples_collected == 0, "an enemy can't collect it")
-	ember.global_position = Vector3(-20, 0, -6)
+	flashpoint.global_position = Vector3(-20, 0, -6)
 	var range0: float = astro.abilities["Q"].cast_range
 	bloom.global_position = s.global_position
 	await _frames(3)
@@ -320,21 +320,21 @@ func _charged_glove() -> void:
 	var p: PassiveData = astro.data.passive
 	var me := Vector3(0, 0, -4)
 	_place(astro, me)
-	_place(ember, me + Vector3(3, 0, 0))
+	_place(flashpoint, me + Vector3(3, 0, 0))
 	astro.passive_cooldown_left = 0.0
 	astro._charged_landing.clear()
-	var hp0: float = ember.hp
-	astro._release_attack(ember)
+	var hp0: float = flashpoint.hp
+	astro._release_attack(flashpoint)
 	await _wait(0.5)
-	var dealt: float = hp0 - ember.hp
-	_check(ember.slow_time > 0.0, "the charged attack slows")
+	var dealt: float = hp0 - flashpoint.hp
+	_check(flashpoint.slow_time > 0.0, "the charged attack slows")
 	_check(dealt > astro.attack_damage * 0.5 + 60.0, "and hits much harder (%d damage)" % int(dealt))
 	_check(absf(astro.passive_cooldown_left - (p.cooldown - 0.5)) < 0.3, "then waits %d s (%.1f left)" % [int(p.cooldown), astro.passive_cooldown_left])
-	ember.slow_time = 0.0
-	hp0 = ember.hp
-	astro._release_attack(ember)
+	flashpoint.slow_time = 0.0
+	hp0 = flashpoint.hp
+	astro._release_attack(flashpoint)
 	await _wait(0.5)
-	_check(ember.slow_time <= 0.0 and hp0 - ember.hp < dealt * 0.5, "the next attack is a plain one (%d damage)" % int(hp0 - ember.hp))
+	_check(flashpoint.slow_time <= 0.0 and hp0 - flashpoint.hp < dealt * 0.5, "the next attack is a plain one (%d damage)" % int(hp0 - flashpoint.hp))
 
 
 # ---------------------------------------------------------------- corridor
@@ -345,7 +345,7 @@ func _corridor() -> void:
 	var me := Vector3(-34, 0, -4)
 	_place(astro, me)
 	_place(bloom, Vector3(-40, 0, 6))
-	_place(ember, Vector3(0, 0, 8))
+	_place(flashpoint, Vector3(0, 0, 8))
 	_place(coil, Vector3(10, 0, 8))
 	_ready_all()
 	_check(astro.cast("R", me + Vector3(10, 0, 0)), "Slingshot Corridor cast")
@@ -363,11 +363,11 @@ func _corridor() -> void:
 	_check(not astro.knocked and Game.flat_dist(astro.global_position, corridor.end) < 1.7, "he comes out at the far end")
 	_check(astro.haste_time > 0.0 and astro.current_move_speed() > astro.move_speed * 1.2, "allies leaving get 25%% move speed (%.1f -> %.1f)" % [astro.move_speed, astro.current_move_speed()])
 	# An enemy can ride it too.
-	ember.global_position = corridor.start + corridor.direction() * 1.0
+	flashpoint.global_position = corridor.start + corridor.direction() * 1.0
 	await _frames(3)
-	_check(ember.knocked and corridor.riders.has(ember), "an enemy who steps in rides it too")
-	await _wait(r.cast_range / (ember.move_speed * r.ride_speed_mult) + 0.3)
-	_check(not ember.knocked and ember.haste_time <= 0.0, "enemies get no speed boost at the end")
+	_check(flashpoint.knocked and corridor.riders.has(flashpoint), "an enemy who steps in rides it too")
+	await _wait(r.cast_range / (flashpoint.move_speed * r.ride_speed_mult) + 0.3)
+	_check(not flashpoint.knocked and flashpoint.haste_time <= 0.0, "enemies get no speed boost at the end")
 	corridor.queue_free()
 	await _frames()
 
@@ -391,7 +391,7 @@ func _talents() -> void:
 	var me := Vector3(-34, 0, -4)
 	_place(astro, me)
 	_place(bloom, me + Vector3(0, 0, 4))
-	_place(ember, Vector3(0, 0, 8))
+	_place(flashpoint, Vector3(0, 0, 8))
 	_ready_all()
 	astro.cast("R", me + Vector3(10, 0, 0))
 	var corridor: CorridorEffect = null
@@ -402,10 +402,10 @@ func _talents() -> void:
 		_check(false, "corridor opened")
 		return
 	_place(coil, corridor.end + Vector3(1.0, 0, 0.5))
-	ember.global_position = corridor.start + corridor.direction() * 1.0
+	flashpoint.global_position = corridor.start + corridor.direction() * 1.0
 	await _frames(3)
-	_check(not ember.knocked and not corridor.riders.has(ember), "Crew Only: an enemy can't get in")
-	ember.global_position = Vector3(0, 0, 8)
+	_check(not flashpoint.knocked and not corridor.riders.has(flashpoint), "Crew Only: an enemy can't get in")
+	flashpoint.global_position = Vector3(0, 0, 8)
 	var coil_stun := await _max_stun(coil, r.cast_range / (astro.move_speed * r.ride_speed_mult) + 0.6)
 	_check(coil_stun > 0.8, "Zero-G: Astronaut's exit freezes an enemy beside it (%.2f s)" % coil_stun)
 	coil.stun_time = 0.0
@@ -419,13 +419,13 @@ func _talents() -> void:
 	var tower = Game.map_info[Game.TEAM_RED]["outer"]
 	var tp: Vector3 = tower.global_position
 	_place(astro, tp + Vector3(-7.5, 0, 0))
-	_place(ember, tp + Vector3(-3.6, 0, 0))
+	_place(flashpoint, tp + Vector3(-3.6, 0, 0))
 	_place(coil, Vector3(-30, 0, -8))
 	_clear_minions()
 	_ready_all()
-	astro.cast("E", ember.global_position)
+	astro.cast("E", flashpoint.global_position)
 	var e: AbilityData = astro.abilities["E"]
-	var stun := await _max_stun(ember, 0.8)
+	var stun := await _max_stun(flashpoint, 0.8)
 	_check(e.pin_on_towers and stun > e.pin_stun - 0.15, "Backstop: pinned against a tower (%.2f s)" % stun)
 	# Sample Survey (the other level 15 option) speeds samples up.
 	var survey: TalentOption = astro.talent_tiers()[1].options[0]
@@ -439,7 +439,7 @@ func _talents() -> void:
 func _bot_collects() -> void:
 	print("\n== Bots")
 	_place(bloom, Vector3(-10, 0, -4))
-	_place(ember, Vector3(30, 0, 8))
+	_place(flashpoint, Vector3(30, 0, 8))
 	_place(coil, Vector3(30, 0, -8))
 	var s := FieldSample.drop(astro, 0.0)
 	s.global_position = Vector3(-6, 0, -4)
@@ -458,14 +458,14 @@ func _bot_collects() -> void:
 	# A bot Astronaut reels in a stunned ally with an enemy on it.
 	_place(astro, Vector3(0, 0, -4))
 	_place(bloom, Vector3(0, 0, 3))
-	_place(ember, Vector3(1, 0, 4))
+	_place(flashpoint, Vector3(1, 0, 4))
 	bloom.apply_stun(2.0)
 	_ready_all()
 	var bot := BotAI.new()
 	bot.champ = astro
 	get_tree().current_scene.add_child(bot)
 	await _frames()
-	bot.enemy = ember
+	bot.enemy = flashpoint
 	_check(bot._try_support() and bloom.shield > 0.0, "a bot Astronaut Lifelines a stunned ally an enemy is on")
 	bot.queue_free()
 
@@ -479,7 +479,7 @@ func _online() -> void:
 		smp.free()
 	var s := FieldSample.drop(astro, 3.0)
 	var blue_peer := {"champ": astro}
-	var red_peer := {"champ": ember}
+	var red_peer := {"champ": flashpoint}
 	var blue_props := server._props_for(blue_peer, {})
 	var red_props := server._props_for(red_peer, {})
 	_check(blue_props.get("samples", []).size() == 1, "Astronaut's team is sent the sample")

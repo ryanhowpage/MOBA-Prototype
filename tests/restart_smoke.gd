@@ -33,7 +33,7 @@ func _begin() -> void:
 	_pilot = DraftAutopilot.new()
 	var pilot := _pilot
 	pilot.net = _net
-	pilot.champion = "res://data/gravel.tres"
+	pilot.champion = "res://data/regolith.tres"
 	add_child(pilot)
 	# Open the lobby screen like the menu does; it opens the match itself.
 	_net.lobby_received.connect(func(_i):

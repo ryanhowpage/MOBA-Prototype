@@ -4,7 +4,7 @@ extends Resource
 ## champion you are playing. Lives at data/items/champion_builds.tres.
 ##
 ## `builds` maps a champion's data file name (data/<id>.tres, for example
-## "ember" for Flashpoint) to an Array of paths, best first. Each path is a
+## "flashpoint" for Flashpoint) to an Array of paths, best first. Each path is a
 ## Dictionary:
 ##   name:   short name, for example "Burst poke"
 ##   tag:    one line on how the path plays

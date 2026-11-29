@@ -80,7 +80,7 @@ def m_solar(P, s):  # Corona: solar roar and a high shimmer
     return mix(roar * 0.8, shim)
 
 
-def m_rail(P, s):  # Dart: rail-gun chirp and courier engine whine
+def m_rail(P, s):  # Beepis: rail-gun chirp and courier engine whine
     chirp = osc(sweep(4000, 1200, 0.06), shape="square", pw=0.3) * perc(int(SR * 0.06), decay=0.02)
     whine = osc(sweep(900, 1400, 0.3), shape="saw") * env(int(SR * 0.3), 0.02, 0.2, 0.2, 0.08)
     return mix(lp2(chirp, 6000) * 0.5, lp2(whine, 2500) * 0.18)
@@ -213,12 +213,12 @@ PROFILES = {
     "chorus":   dict(pitch=1.2, wave="fm", fmr=1.5, band=(2500, 8000), grit=7, tail=0.35, motif=m_chorus, mg=0.8),
     "coil":     dict(pitch=0.85, wave="fm", fmr=0.5, band=(600, 3500), grit=0, tail=0.2, motif=m_magnet, mg=0.8),
     "corona":   dict(pitch=0.95, wave="saw", band=(400, 3000), grit=0, tail=0.4, motif=m_solar, mg=0.9),
-    "dart":     dict(pitch=1.3, wave="square", band=(2500, 8000), grit=0, tail=0.15, motif=m_rail, mg=0.8),
-    "ember":    dict(pitch=1.0, wave="saw", band=(1500, 6000), grit=5, tail=0.25, motif=m_reactor, mg=0.9),
+    "beepis":     dict(pitch=1.3, wave="square", band=(2500, 8000), grit=0, tail=0.15, motif=m_rail, mg=0.8),
+    "flashpoint":    dict(pitch=1.0, wave="saw", band=(1500, 6000), grit=5, tail=0.25, motif=m_reactor, mg=0.9),
     "glass":    dict(pitch=1.5, wave="fm", fmr=3.17, band=(3000, 10000), grit=0, tail=0.3, motif=m_glass, mg=0.9),
-    "gravel":   dict(pitch=0.55, wave="square", band=(300, 2000), grit=5, tail=0.2, motif=m_mech, mg=0.9),
+    "regolith":   dict(pitch=0.55, wave="square", band=(300, 2000), grit=5, tail=0.2, motif=m_mech, mg=0.9),
     "ion":      dict(pitch=1.15, wave="fm", fmr=2.41, band=(1500, 5000), grit=5, tail=0.25, motif=m_pirate, mg=0.8),
-    "ironvow":  dict(pitch=0.8, wave="tri", band=(1000, 5000), grit=0, tail=0.25, motif=m_alarm, mg=0.8),
+    "cordon":  dict(pitch=0.8, wave="tri", band=(1000, 5000), grit=0, tail=0.25, motif=m_alarm, mg=0.8),
     "keel":     dict(pitch=0.7, wave="saw", band=(400, 3000), grit=0, tail=0.35, motif=m_horn, mg=0.8),
     "kite":     dict(pitch=1.25, wave="square", band=(1200, 5000), grit=6, tail=0.2, motif=m_rotor, mg=0.9),
     "lumen":    dict(pitch=1.35, wave="sine", band=(3000, 9000), grit=0, tail=0.35, motif=m_medical, mg=0.8),

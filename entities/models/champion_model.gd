@@ -6,7 +6,7 @@ extends Node3D
 ## frame and never changes the simulation.
 ##
 ## One script per champion lives next to this file, named after the
-## champion's data file (`dart.gd` for `data/dart.tres`), so renaming a
+## champion's data file (`beepis.gd` for `data/beepis.tres`), so renaming a
 ## champion's display name keeps its model. It extends ChampionModel and overrides `_build()` to
 ## add parts and `_pose()` to move them. A champion without a model script
 ## keeps the plain capsule from Champion._build_visual().

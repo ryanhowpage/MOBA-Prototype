@@ -117,7 +117,7 @@ func _test_recipes() -> void:
 
 
 func _start_match() -> Node:
-	Game.picked_champion = load("res://data/ember.tres")
+	Game.picked_champion = load("res://data/flashpoint.tres")
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
@@ -143,8 +143,8 @@ func _test_channel(_main: Node) -> void:
 	await _frames(3)
 	_check(p.is_recalling() and r.showing(), "recalling shows the animation")
 	_check(_heard.has("recall_start"), "recalling plays recall_start")
-	var rec := FxCatalog.recipe("passive:ember")
-	_check(r.rec.color == rec.color and r.rec.motif == rec.motif, "Ember recalls in its own colors and %s" % rec.motif)
+	var rec := FxCatalog.recipe("passive:flashpoint")
+	_check(r.rec.color == rec.color and r.rec.motif == rec.motif, "Flashpoint recalls in its own colors and %s" % rec.motif)
 	_check(r._pad.get_shader_parameter("edge_color") == Game.team_color(p.team), "the relay pad is rimmed in the team color")
 	_check(r._rings.emitting and r._motes.emitting, "charging rings and champion particles rise")
 	_check(r._beam.visible and r.get_node("ProgressRing").visible, "the relay beam and progress ring show")
@@ -185,7 +185,7 @@ func _test_finish() -> void:
 	_check(Game.flat_dist(p.global_position, p.spawn_point) < 0.5, "the recall takes the champion to its fountain")
 	_check(not dep.is_empty() and Game.flat_dist(Vector3(dep.x, 0, dep.z), from) < 0.5, "it leaves from where it stood")
 	_check(not arr.is_empty() and Game.flat_dist(Vector3(arr.x, 0, arr.z), p.spawn_point) < 0.5, "it arrives at the fountain")
-	_check(dep.get("st") == "passive:ember" and arr.get("st") == "passive:ember", "both events carry the champion's style (%s)" % dep.get("st"))
+	_check(dep.get("st") == "passive:flashpoint" and arr.get("st") == "passive:flashpoint", "both events carry the champion's style (%s)" % dep.get("st"))
 	var made := _names(before)
 	_check(made.has("RecallDepart") and made.has("RecallArrive"), "departure and arrival flashes play (%s)" % [made])
 	_check(_heard.has("recall_depart") and _heard.has("recall_done"), "they sound recall_depart and recall_done (%s)" % [_heard])
@@ -265,7 +265,7 @@ func _test_online() -> void:
 	_check(msg.get("u") == 7 and back == ev, "the departure event reaches clients intact")
 	var ev2 := FxDirector.describe("recall_done", p, p.spawn_point, {})
 	var back2 := FxDirector.decode(FxDirector.encode(ev2, func(x): return ids.get(x, 0)), func(i: int): return p if i == 7 else null)
-	_check(back2 == ev2 and back2.st == "passive:ember", "so does the arrival event")
+	_check(back2 == ev2 and back2.st == "passive:flashpoint", "so does the arrival event")
 	var enemy: Champion = null
 	for u in Game.units:
 		if u.is_champion and u.team != p.team and u.alive:

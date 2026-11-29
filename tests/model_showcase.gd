@@ -1,7 +1,7 @@
 extends Node3D
 ## Renders champion models for review, outside a match. Needs a window
 ## (not --headless), e.g. under xvfb:
-##   godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=dart,gravel,lumen
+##   godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=beepis,regolith,lumen
 ## Writes lineup.png (each champion on both teams, idle, close camera) and
 ## poses.png (idle, move, wind-up, attack, cast at the game's camera angle),
 ## then quits. Champions without a model script are skipped.

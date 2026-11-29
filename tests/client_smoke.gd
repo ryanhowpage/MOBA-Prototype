@@ -2,7 +2,7 @@ extends Node
 ## Smoke test for the online game client (net/client.tscn). Start a server
 ## first, then run one or more of these (each is a separate player):
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
-##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/dart.tres
+##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/beepis.tres
 ## Options: --address=<server>  --port=N  --champion=res://data/x.tres  --stay=SECONDS
 ##   --fx  build ability and recall effects even headless (they're checked too)
 ## It joins like the main menu does, opens the real client scene and plays a
@@ -22,7 +22,7 @@ extends Node
 var _failures := 0
 var _net: DedicatedServer
 var _pilot: DraftAutopilot
-var _champion := "res://data/ember.tres"
+var _champion := "res://data/flashpoint.tres"
 var _stay := 0.0
 var _world: ClientWorld = null
 var _effects_seen := 0

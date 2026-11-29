@@ -88,7 +88,7 @@ func _run() -> void:
 	await _frames(1)
 	last = feed._lines[feed._lines.size() - 1]["label"]
 	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_GREEN).lightened(0.2)), "a champion kill takes the killer's color (green)")
-	_check(KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz") == "Abcdefghijklmno…" and KillFeed.short_name("Dart") == "Dart", "long names in the feed are cut to %d letters" % KillFeed.NAME_MAX)
+	_check(KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz") == "Abcdefghijklmno…" and KillFeed.short_name("Beepis") == "Beepis", "long names in the feed are cut to %d letters" % KillFeed.NAME_MAX)
 	var root := get_tree().root
 	var old_size := root.size
 	for sz in [Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(1024, 600), Vector2i(800, 600), Vector2i(2560, 1080)]:

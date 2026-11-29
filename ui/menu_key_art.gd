@@ -26,11 +26,11 @@ const ZOOM := 0.06
 
 ## Picture, then the champions in it (data/<id>.tres), blue side first.
 const SLIDES := [
-	["res://art/menu/menu_01_faceoff.jpg", ["ember", "dart", "gravel"], ["rime", "shear", "monolith"]],
+	["res://art/menu/menu_01_faceoff.jpg", ["flashpoint", "beepis", "regolith"], ["rime", "shear", "monolith"]],
 	["res://art/menu/menu_02_supernova.jpg", ["corona", "coil", "kite"], ["null", "ion", "breach"]],
-	["res://art/menu/menu_03_bastion.jpg", ["ironvow", "lumen", "bloom"], ["bulkhead", "chorus", "vesper"]],
+	["res://art/menu/menu_03_bastion.jpg", ["cordon", "lumen", "bloom"], ["bulkhead", "chorus", "vesper"]],
 	["res://art/menu/menu_04_salvage.jpg", ["salvor", "keel", "glass"], ["ballast", "rivet", "kite"]],
-	["res://art/menu/menu_05_breach.jpg", ["breach", "vesper", "rime"], ["corona", "ember", "gravel"]],
+	["res://art/menu/menu_05_breach.jpg", ["breach", "vesper", "rime"], ["corona", "flashpoint", "regolith"]],
 ]
 
 ## Zooms the picture about `pivot` (in the rect's local pixels) by `zoom`,

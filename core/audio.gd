@@ -284,7 +284,7 @@ func _on_player_gone(p, sound: String) -> void:
 
 
 ## The champion's own sound for `slot` (q, w, e, r, attack, death) as a
-## sound name ("champions/dart_q"), or "" if it has none. Made by
+## sound name ("champions/beepis_q"), or "" if it has none. Made by
 ## tools/sfx_gen/champions.py; the ability-kind sounds are the fallback.
 func champion_sound(champ, slot: String) -> String:
 	if slot == "":
@@ -664,7 +664,7 @@ func current_music_track() -> String:
 # ---------------------------------------------------------- voice (hooks)
 
 ## Folder name for a champion's voice lines: the champion file's name
-## (data/dart.tres -> "dart").
+## (data/beepis.tres -> "beepis").
 func voice_id(champ) -> String:
 	if champ == null or not is_instance_valid(champ) or not ("data" in champ) or champ.data == null:
 		return ""

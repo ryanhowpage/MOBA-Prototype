@@ -88,7 +88,9 @@ signal disconnected
 ## 24: player names (hello carries the name; "ign" in champion descriptions,
 ##     roster rows end with it) and other champions' mana share in snapshot
 ##     rows (16-bit field mask)).
-const PROTOCOL_VERSION := 24
+## 25: champion files renamed (flashpoint, beepis, regolith, cordon), so
+##     older clients name champions the server no longer has.
+const PROTOCOL_VERSION := 25
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

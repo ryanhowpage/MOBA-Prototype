@@ -10,7 +10,7 @@ extends Node
 
 var net: DedicatedServer
 ## Resource path of the champion to pick.
-var champion := "res://data/ember.tres"
+var champion := "res://data/flashpoint.tres"
 ## Press Start as well as Ready (only works for the lobby leader).
 var press_start := true
 ## Utility spell ids to take (empty: leave the class pair).
