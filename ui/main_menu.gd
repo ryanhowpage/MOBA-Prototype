@@ -18,6 +18,9 @@ extends Control
 ## friends join the host's address. In the lobby the host can change both
 ## for the next match. Going back to the menu or quitting stops it. The last
 ## address, port, host map and team size are remembered in user://client.cfg.
+## Your name (PlayerProfile) sits at the top of the Multiplayer screen: it
+## floats over your champion in matches and names you in the lobby. It's
+## checked as you type and saved when valid.
 ##
 ## Behind it all, the key art slideshow (ui/menu_key_art.gd).
 ##
@@ -40,6 +43,8 @@ var _net: DedicatedServer = null
 var _main_box: VBoxContainer
 var _join_box: VBoxContainer
 var _address: LineEdit
+var _name: LineEdit
+var _name_hint: Label
 var _port: SpinBox
 var _connect: Button
 var _host: Button
@@ -119,6 +124,18 @@ func _build() -> void:
 	_join_box.add_theme_constant_override("separation", 12)
 	_join_box.visible = false
 	col.add_child(_join_box)
+	_join_box.add_child(_caption("Your name (shown over your champion)"))
+	_name = LineEdit.new()
+	_name.text = PlayerProfile.player_name()
+	_name.max_length = PlayerProfile.MAX_LENGTH + 4
+	_name.placeholder_text = "%d to %d letters, digits, spaces, - _ ." % [PlayerProfile.MIN_LENGTH, PlayerProfile.MAX_LENGTH]
+	_name.custom_minimum_size = Vector2(360, 40)
+	_name.text_changed.connect(_on_name_changed)
+	_join_box.add_child(_name)
+	_name_hint = _caption("")
+	_name_hint.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+	_name_hint.visible = false
+	_join_box.add_child(_name_hint)
 	_join_box.add_child(_caption("Server address"))
 	_address = LineEdit.new()
 	_address.placeholder_text = "for example 192.168.1.20 or 100.101.102.103"
@@ -328,7 +345,29 @@ func _show_join() -> void:
 
 # ------------------------------------------------------------ joining
 
+## Checks the name as it's typed; a valid one is saved straight away.
+func _on_name_changed(text: String) -> void:
+	var why := PlayerProfile.problem(text)
+	_name_hint.text = why
+	_name_hint.visible = why != ""
+	if why == "":
+		PlayerProfile.save_name(text)
+
+
+## Saves a valid name; otherwise says what's wrong and returns false.
+func _name_ok() -> bool:
+	var why := PlayerProfile.problem(_name.text)
+	if why != "":
+		_status.text = "Pick a name first. " + why
+		_name.grab_focus()
+		return false
+	PlayerProfile.save_name(_name.text)
+	return true
+
+
 func _on_connect() -> void:
+	if not _name_ok():
+		return
 	var address := _address.text.strip_edges()
 	if address == "":
 		_status.text = "Enter the server's address."
@@ -356,6 +395,8 @@ func _host_map_id() -> String:
 
 
 func _on_host() -> void:
+	if not _name_ok():
+		return
 	var port := int(_port.value)
 	var size := mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))
 	if _net.host_local_server(port, size, _host_map_id()) == 0:

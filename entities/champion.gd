@@ -174,7 +174,16 @@ var _dash_arrive := Callable()
 var velocity := Vector3.ZERO
 var _last_pos := Vector3.ZERO
 
+## The player's in-game name (PlayerProfile), shown over the champion in
+## place of the champion's name. Empty for bots.
+var player_name := ""
+## Online, other champions' mana arrives as a share of their maximum (0..1);
+## -1 means use mana / max_mana (offline, and our own champion online).
+var net_mana_ratio := -1.0
 var _name_label: Label3D
+## Mana bar under the health bar (hidden for champions without mana).
+var _mana_root: Node3D
+var _mana_fill: MeshInstance3D
 var _cd_label: Label3D
 var _range_ring: MeshInstance3D
 ## Gold shell shown while in stasis.
@@ -304,6 +313,62 @@ func _build_overlays() -> void:
 	add_child(_stasis_shell)
 
 
+## The name over the champion's head: the player's name, or for a bot the
+## champion's name marked as a bot.
+func overhead_name() -> String:
+	if player_name != "":
+		return player_name
+	return "%s (Bot)" % unit_name
+
+
+## Share of mana left, 0..1 (0 for champions without mana).
+func mana_ratio() -> float:
+	if net_mana_ratio >= 0.0:
+		return clampf(net_mana_ratio, 0.0, 1.0)
+	if max_mana <= 0.0:
+		return 0.0
+	return clampf(mana / max_mana, 0.0, 1.0)
+
+
+## Whether this champion uses mana at all (champions that don't get no bar).
+func uses_mana() -> bool:
+	return max_mana > 0.0
+
+
+func _build_bar() -> void:
+	super._build_bar()
+	# A thinner mana bar just under the health bar, in the same billboard.
+	_mana_root = Node3D.new()
+	_mana_root.position = Vector3(0, -0.16, 0)
+	_bar_root.add_child(_mana_root)
+	var bg := MeshInstance3D.new()
+	var bgq := QuadMesh.new()
+	bgq.size = Vector2(bar_width + 0.08, 0.11)
+	bg.mesh = bgq
+	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), 0)
+	_mana_root.add_child(bg)
+	_mana_fill = MeshInstance3D.new()
+	var fq := QuadMesh.new()
+	fq.size = Vector2(bar_width, 0.06)
+	_mana_fill.mesh = fq
+	_mana_fill.material_override = make_overlay_mat(DarkRelay.MANA, 1)
+	_mana_root.add_child(_mana_fill)
+	_mana_root.visible = uses_mana()
+
+
+func _update_bar() -> void:
+	super._update_bar()
+	if _mana_root == null:
+		return
+	_mana_root.visible = uses_mana()
+	if not _mana_root.visible:
+		return
+	var r := mana_ratio()
+	_mana_fill.visible = r > 0.0
+	_mana_fill.scale.x = maxf(r, 0.001)
+	_mana_fill.position.x = -(1.0 - r) * bar_width * 0.5
+
+
 func _make_label(pos: Vector3, size: int) -> Label3D:
 	var l := Label3D.new()
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -325,7 +390,7 @@ func set_range_ring_visible(v: bool) -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	if _name_label != null:
-		_name_label.text = "%s  Lv %d%s" % [unit_name, level, _status_text()]
+		_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, _status_text()]
 	if _cd_label != null:
 		_cd_label.text = _seen_cooldown_text()
 	if _stasis_shell != null:

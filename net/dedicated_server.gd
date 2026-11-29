@@ -84,8 +84,11 @@ signal disconnected
 ## 20: field samples, slingshot corridors and the leashed status.
 ## 21: critical hits: "crit" effect events (ck: attack or spell, amt).
 ## 22: kill streak bounties: roster rows carry the bounty, deaths the shutdown.
-## 23: knocked-out teams on The Delta).
-const PROTOCOL_VERSION := 23
+## 23: knocked-out teams on The Delta.
+## 24: player names (hello carries the name; "ign" in champion descriptions,
+##     roster rows end with it) and other champions' mana share in snapshot
+##     rows (16-bit field mask)).
+const PROTOCOL_VERSION := 24
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -115,11 +118,11 @@ const CHAMPION_DIR := "res://data/"
 ## sent whole every FULL_EVERY ticks in case a packet was lost. A message
 ## holds at most SNAPSHOT_BYTES bytes so it fits in one UDP packet. Clients
 ## get whole rows back as arrays through `snapshot_received`.
-const ROW_SIZE := 9
+const ROW_SIZE := 10
 const SNAPSHOT_BYTES := 1000
 const POS_SCALE := 32.0
 const ANGLE_SCALE := 10000.0
-const ROW_ALL := 0xFF
+const ROW_ALL := 0x1FF
 ## Private state (gold, cooldowns...) goes out every this many ticks: only
 ## the keys that changed, with all of it every PRIVATE_FULL_EVERY sends.
 const PRIVATE_EVERY := 3
@@ -468,7 +471,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_free_seat(p.team, p.seat, peer_id)
 	if champ != null and is_instance_valid(champ) and world != null:
 		champ.stop()
+		champ.player_name = ""
 		world.give_bot(champ)
+		_roster_left = 0.0  # so everyone sees the bot label straight away
 	if draft != null and phase == PHASE_DRAFT:
 		draft.set_human(p.team, p.seat, false)
 		if _human_count() == 0:
@@ -672,6 +677,7 @@ func _assign_champion(peer_id: int) -> void:
 		return
 	world.take_bot(champ)
 	champ.stop()
+	champ.player_name = p.name
 	p.champ = champ
 	_assign_ids()
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
@@ -791,11 +797,18 @@ static func _key_changed(state: Dictionary, last: Dictionary, k) -> bool:
 
 
 ## A snapshot row with positions and facing rounded to what the wire carries:
-## [id, x, z, facing, hp, max_hp, flags, shield, level].
+## [id, x, z, facing, hp, max_hp, flags, shield, level, mana]. Mana is the
+## share of a champion's mana left, in 1/255ths (0 for other units).
 static func _quantize_row(id: int, u) -> Array:
 	return [id, roundi(u.global_position.x * POS_SCALE), roundi(u.global_position.z * POS_SCALE),
 		roundi(wrapf(u.rotation.y, -PI, PI) * ANGLE_SCALE), u.hp, u.max_hp, _flags_of(u),
-		u.shield, u.level if u.is_champion else 0]
+		u.shield, u.level if u.is_champion else 0, _mana_byte(u)]
+
+
+static func _mana_byte(u) -> int:
+	if not u.is_champion or u.max_mana <= 0.0:
+		return 0
+	return clampi(roundi(u.mana / u.max_mana * 255.0), 0, 255)
 
 
 ## Bit i set when field i + 1 of `row` differs from `last`.
@@ -807,15 +820,15 @@ static func _changed_mask(row: Array, last: Array) -> int:
 	return mask
 
 
-## Bytes for one row: u32 id, u8 mask, then the masked fields: x and z as
+## Bytes for one row: u32 id, u16 mask, then the masked fields: x and z as
 ## s16 (1/32 m), facing s16 (1/10000 rad), hp and max_hp float, flags u32,
-## shield float, level u8.
+## shield float, level u8, mana u8 (share of max in 1/255ths).
 static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 	var b := PackedByteArray()
-	b.resize(28)
+	b.resize(30)
 	b.encode_u32(0, row[0])
-	b.encode_u8(4, mask)
-	var at := 5
+	b.encode_u16(4, mask)
+	var at := 6
 	if mask & 1:
 		b.encode_s16(at, clampi(row[1], -32768, 32767)); at += 2
 	if mask & 2:
@@ -832,6 +845,8 @@ static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 		b.encode_float(at, row[7]); at += 4
 	if mask & 128:
 		b.encode_u8(at, row[8]); at += 1
+	if mask & 256:
+		b.encode_u8(at, row[9]); at += 1
 	b.resize(at)
 	return b
 
@@ -857,6 +872,8 @@ func _describe(u) -> Dictionary:
 		# Seconds of recall left (-1: none), so a champion that comes into
 		# sight mid-recall shows how far it has charged.
 		d.rl = u.recall_left
+		# The player's name over its head ("" for a bot).
+		d.ign = u.player_name
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
@@ -1044,7 +1061,8 @@ func _roster_rows() -> Array:
 				seen_cd[slot] = u.spell_cooldown(slot)
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
-				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists, u.bounty])
+				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists, u.bounty,
+				u.player_name])
 	return out
 
 
@@ -1225,7 +1243,7 @@ static func _ok_pos(pos: Vector2) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_hello(version: int) -> void:
+func rpc_hello(version: int, player_name := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -1243,7 +1261,7 @@ func rpc_hello(version: int) -> void:
 		return
 	_players_joined += 1
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
-		"name": "Player %d" % _players_joined, "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
+		"name": _unique_name(player_name, "Player %d" % _players_joined), "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
 		"joined_at": Time.get_ticks_msec()}
 	_take_seat(peer_id, seat[0], seat[1])
 	if _leader == 0:
@@ -1259,6 +1277,24 @@ func rpc_hello(version: int) -> void:
 		PHASE_MATCH:
 			_peers[peer_id].loaded = true
 			_assign_champion(peer_id)
+
+
+## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a
+## valid name; a name another player already has gets " 2", " 3"... added.
+func _unique_name(raw: String, fallback: String) -> String:
+	var base := PlayerProfile.sanitize(raw)
+	if base == "":
+		base = fallback
+	var taken := {}
+	for id in _peers:
+		taken[str(_peers[id].get("name", "")).to_lower()] = true
+	var candidate := base
+	var n := 2
+	while taken.has(candidate.to_lower()):
+		var suffix := " %d" % n
+		candidate = base.left(PlayerProfile.MAX_LENGTH - suffix.length()).strip_edges() + suffix
+		n += 1
+	return candidate
 
 
 ## The sender if they are a known player with an order token to spend, else 0.
@@ -1643,7 +1679,7 @@ func _clear_client_state() -> void:
 
 func _on_connected() -> void:
 	connected_to_server.emit()
-	rpc_hello.rpc_id(1, PROTOCOL_VERSION)
+	rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name())
 
 
 ## ENet's smoothed round trip to the server in milliseconds (0 offline).
@@ -1794,14 +1830,14 @@ func _snapshot(tick: int, packed: PackedByteArray) -> void:
 static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 	var rows := []
 	var at := 0
-	while at + 5 <= packed.size():
+	while at + 6 <= packed.size():
 		var id := packed.decode_u32(at)
-		var mask := packed.decode_u8(at + 4)
-		at += 5
+		var mask := packed.decode_u16(at + 4)
+		at += 6
 		var r: Array = cache.get(id, [])
 		var whole := mask == ROW_ALL
 		if r.is_empty():
-			r = [id, 0.0, 0.0, 0.0, 0.0, 1.0, 0, 0.0, 0]
+			r = [id, 0.0, 0.0, 0.0, 0.0, 1.0, 0, 0.0, 0, 0]
 		else:
 			r = r.duplicate()
 		if mask & 1:
@@ -1820,6 +1856,8 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 			r[7] = packed.decode_float(at); at += 4
 		if mask & 128:
 			r[8] = packed.decode_u8(at); at += 1
+		if mask & 256:
+			r[9] = packed.decode_u8(at); at += 1
 		if whole or cache.has(id):
 			cache[id] = r
 			rows.append(r)
