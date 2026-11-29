@@ -243,6 +243,8 @@ func _move_player(delta: float) -> void:
 ## next frames (_move_player), which keeps prediction honest without jerks.
 func _reconcile(server: Vector3) -> void:
 	var lag := (net.round_trip_ms() + 500.0 / float(Engine.physics_ticks_per_second)) * 1000.0
+	if player.has_method("order_delay"):
+		lag += player.order_delay() * 1000000.0  # a move held after a swing
 	var at := Time.get_ticks_usec() - int(lag)
 	var past: Vector3 = player.global_position
 	for i in range(_history.size() - 1, -1, -1):
@@ -690,7 +692,9 @@ func _apply_private(me: Dictionary) -> void:
 		Game.pool.gold[c.team] = me.pool_gold
 		Game.pool.items_unlocked[c.team] = me.pool_unlocked
 	var target: int = me.target
-	if target != 0:
+	if c.has_method("trusts_server_target") and not c.trusts_server_target(target):
+		_attack_cleared_at = 0.0  # our newer order hasn't reached the server yet
+	elif target != 0:
 		c.attack_target = _units.get(target)
 		_attack_cleared_at = 0.0
 	elif c.attack_target != null:
