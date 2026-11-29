@@ -776,7 +776,12 @@ func _on_effects(effects: Array) -> void:
 				add_child(c)
 				c.global_position = c.start
 			"ev":
-				FxDirector.play(FxDirector.decode(fx, func(id: int): return _units.get(id)))
+				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				# Our own cast was drawn when we sent it (NetChampion._show_cast).
+				if ev.get("e", "") == "cast" and ev.get("unit") == player and player != null \
+						and player.consume_predicted_fx(ev.get("st", "")):
+					continue
+				FxDirector.play(ev)
 
 
 ## Tower ruins (recapture with G) and the salvage drop, drawn with the offline
