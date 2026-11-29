@@ -66,6 +66,10 @@ func _run() -> void:
 	_check(samples > 500, "minions were on the map to watch (%d samples)" % samples)
 	_check(worst <= STRAY_ALLOWANCE, "in a bot match no minion strays more than %.1f m past its lane's edge (worst %.1f m: %s)" % [STRAY_ALLOWANCE, worst, worst_what])
 
+	# The checks below measure single paths: run them at normal speed, where a
+	# slow frame (a busy machine) can't turn into one long jump.
+	Engine.time_scale = 1.0
+
 	# 2. Bait: an enemy champion the minion is attacking walks into the jungle.
 	var player = Game.player
 	player.max_hp = 1.0e6
@@ -104,13 +108,36 @@ func _run() -> void:
 
 	# 3. Knocked off the lane: walks back onto the lane, not through the jungle.
 	# Middle lane: straight, so progress along it is a fair measure of cutting forward.
+	# The spot must have a clear way back: behind a lane wall the minion
+	# rightly walks along the wall to an entry, which isn't cutting forward.
+	# So knock it out beside the lane where a wall entry leaves a straight way
+	# back (searching along the lane near the minion).
 	var lost = _pick_minion(Game.TEAM_BLUE, 1)
-	_check(lost != null, "found a blue minion in the middle lane to knock aside")
+	var spot := Vector3.ZERO
+	var s0 := 0.0
+	if lost != null:
+		var ln = lost.lane
+		var here: float = ln.progress(lost.global_position)
+		var found := false
+		for step in 80:
+			var sm: float = here + (step >> 1) * 0.5 * (1.0 if step % 2 == 0 else -1.0)
+			if sm < 15.0 or sm > ln.length() - 15.0:
+				continue
+			var on: Vector3 = ln.point_at(sm)
+			for sgn in [1.0, -1.0]:
+				var p: Vector3 = Game.push_out_of_rocks(on + ln.normal_at(sm) * sgn * (ln.width * 0.5 + 9.0), lost.radius)
+				if Game.walls == null or not Game.walls.crosses(Vector2(p.x, p.z), Vector2(on.x, on.z)):
+					spot = p
+					s0 = ln.team_progress(lost.team, on)
+					found = true
+					break
+			if found:
+				break
+		if not found:
+			lost = null
+	_check(lost != null, "found a blue minion in the middle lane to knock aside, beside a gap in the lane wall")
 	if lost != null:
 		var lane = lost.lane
-		var s0: float = lane.team_progress(lost.team, lost.global_position)
-		var side: Vector3 = lane.normal_at(lane.progress(lost.global_position))
-		var spot: Vector3 = Game.push_out_of_rocks(lost.global_position + side * (lane.width * 0.5 + 9.0), lost.radius)
 		lost.attack_target = null
 		lost.global_position = spot
 		var start_off := _past_edge(lost)
