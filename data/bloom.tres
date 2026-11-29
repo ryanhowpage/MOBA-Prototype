@@ -35,6 +35,7 @@ delay = 0.4
 duration = 3.0
 slow_pct = 0.3
 slow_duration = 0.6
+heal_shield_power_ratio = 2.0
 damage_per_rank = 5.0
 cooldown_per_rank = -0.5
 
