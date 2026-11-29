@@ -189,7 +189,7 @@ func _terrain_checks() -> void:
 			foe = u
 			break
 	if foe == null:
-		_check(false, "found a red voyager for the terrain checks")
+		_check(false, "found a red Voyager for the terrain checks")
 		return
 	var others := []
 	for u in Game.units:

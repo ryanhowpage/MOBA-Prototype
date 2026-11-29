@@ -97,7 +97,7 @@ func _run() -> void:
 		await _wait(0.1)
 		t += 0.1
 	_check(not _net.lobby.is_empty(), "the server sent its lobby (team size %s)" % _net.lobby.get("team_size"))
-	_check(_net.my_champ_id != 0, "the server gave us a voyager after the draft")
+	_check(_net.my_champ_id != 0, "the server gave us a Voyager after the draft")
 	if _net.my_champ_id == 0:
 		_finish()
 		return
@@ -106,11 +106,11 @@ func _run() -> void:
 	add_child(_world)
 	await _wait(1.0)
 	var me: NetChampion = _world.player
-	_check(me != null and is_instance_valid(me), "our voyager is on screen")
+	_check(me != null and is_instance_valid(me), "our Voyager is on screen")
 	if me == null:
 		_finish()
 		return
-	_check(me.data.resource_path == _pilot.locked, "it is the voyager we picked (%s)" % me.unit_name)
+	_check(me.data.resource_path == _pilot.locked, "it is the Voyager we picked (%s)" % me.unit_name)
 	_check(Game.player == me and me.puppet, "it is the player and a puppet (the server simulates)")
 	_check(_world._hud != null and Game.camera != null, "HUD and camera are up")
 	var towers := 0
@@ -179,7 +179,7 @@ func _run() -> void:
 	for u in Game.units:
 		if u.is_champion and u.spells.size() == 2:
 			with_spells += 1
-	_check(with_spells == int(_net.lobby.get("team_count", 2)) * int(_net.lobby.get("team_size", 1)), "every voyager's spells arrive for the scoreboard (%d)" % with_spells)
+	_check(with_spells == int(_net.lobby.get("team_count", 2)) * int(_net.lobby.get("team_size", 1)), "every Voyager's spells arrive for the scoreboard (%d)" % with_spells)
 
 	# Consumables: buy a Plasma Ampoule at the fountain (if a bot playing this
 	# seat before us left the gold). It is drunk later, away from the fountain.
@@ -276,7 +276,7 @@ func _run() -> void:
 	for u in Game.units:
 		if u.is_champion:
 			listed += 1
-	_check(listed == int(_net.lobby.get("team_count", 2)) * int(_net.lobby.get("team_size", 1)), "every voyager is listed for the scoreboard (%d)" % listed)
+	_check(listed == int(_net.lobby.get("team_count", 2)) * int(_net.lobby.get("team_size", 1)), "every Voyager is listed for the scoreboard (%d)" % listed)
 
 	await _test_recall(me)
 	if int(_net.lobby.get("team_size", 1)) >= 5:
@@ -324,7 +324,7 @@ func _test_recall(me) -> void:
 		print("NOTE  recall %d was canceled; trying again" % (attempt + 1))
 	_check(home, "the recall takes us to the fountain")
 	if AbilityFx.enabled():
-		_check(shown, "the recall animation charges on our voyager")
+		_check(shown, "the recall animation charges on our Voyager")
 		var names := []
 		for n in _fx_nodes:
 			if is_instance_valid(n):

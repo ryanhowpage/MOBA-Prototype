@@ -11,7 +11,7 @@ extends Control
 ## (the two choices at each talent level; the ones that change the ability on
 ## show are listed under it too).
 ##
-## Click a name or press Up / Down to change voyager. Left / Right, the
+## Click a name or press Up / Down to change Voyager. Left / Right, the
 ## ability keys above the ability text, or Shift + mouse wheel (as on the
 ## champion select hover card) step through the abilities. The class filter
 ## narrows the list. Esc or Back closes the screen (`closed`).
@@ -207,7 +207,7 @@ func _build() -> void:
 	ab.add_child(_ability_body)
 	_ability_cost = _label("", 14, COL_DIM)
 	ab.add_child(_ability_cost)
-	_hint = _label("Left / Right or Shift + scroll to see each ability.  Up / Down to change voyager.", 12, COL_KEY_OFF)
+	_hint = _label("Left / Right or Shift + scroll to see each ability.  Up / Down to change Voyager.", 12, COL_KEY_OFF)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(_hint)
 	text.add_child(_heading("All abilities"))
@@ -292,7 +292,7 @@ func _apply_filter() -> void:
 		_rows[i].visible = ok
 		if ok:
 			_shown.append(i)
-	_count.text = "%d voyager%s" % [_shown.size(), "" if _shown.size() == 1 else "s"]
+	_count.text = "%d Voyager%s" % [_shown.size(), "" if _shown.size() == 1 else "s"]
 	if _shown.is_empty():
 		return
 	select(_selected if _shown.has(_selected) else _shown[0])

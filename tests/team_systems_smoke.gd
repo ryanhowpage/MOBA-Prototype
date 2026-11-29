@@ -198,7 +198,7 @@ func _run() -> void:
 	for i in reds.size():
 		if reds[i].gold - before[i] != rules.drop_gold_each:
 			each_ok = false
-	_check(each_ok, "every red voyager gets %d gold" % rules.drop_gold_each)
+	_check(each_ok, "every red Voyager gets %d gold" % rules.drop_gold_each)
 	_check(pool.available(Game.TEAM_RED) - pool_before == rules.drop_gold_pool, "red's pool gets %d" % rules.drop_gold_pool)
 	_check(ts.packs_taken[Game.TEAM_RED] == 1 and ts.drop == null, "red has taken 1 pack")
 	_check(absf(ts.drone_timer - rules.drones_respawn) < 1.0, "next pack in 5 minutes")

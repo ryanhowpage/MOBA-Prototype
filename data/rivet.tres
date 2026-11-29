@@ -91,7 +91,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Reclaimer Slam"
-description = "Rivet Slam heals you for 50% of the damage it deals to voyagers."
+description = "Rivet Slam heals you for 50% of the damage it deals to Voyagers."
 ability_mods = {"Q": {"drain_pct": 0.5}}
 bot_weight = 0.8
 
@@ -141,14 +141,14 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Hydraulic Driver"
-description = "Kills and assists on enemy voyagers reset Pneumatic Driver's cooldown."
+description = "Kills and assists on enemy Voyagers reset Pneumatic Driver's cooldown."
 ability_mods = {"R": {"takedown_refund": 1.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Breaker Driver"
-description = "Pneumatic Driver stuns 0.25 s longer and cuts the healing of voyagers it hits by 60% for 4 s."
+description = "Pneumatic Driver stuns 0.25 s longer and cuts the healing of Voyagers it hits by 60% for 4 s."
 ability_mods = {"R": {"stun_duration": 0.25, "heal_cut_pct": 0.6, "heal_cut_duration": 4.0}}
 bot_weight = 1.0
 

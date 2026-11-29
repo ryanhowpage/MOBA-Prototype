@@ -6,7 +6,7 @@ file holds the rules every contributor, human or agent, follows in the code.
 
 ## Design rules that code must respect
 
-- **Voyagers, not champions.** Playable characters are called *Voyagers* in
+- **Voyagers, not champions.** Playable characters are called *Voyagers* (capital V, even mid-sentence) in
   every player-facing string (UI, tooltips, ability and item text, README).
   Code identifiers, file names, data keys and the network protocol still say
   `champion` (`Champion`, `ChampionData`, `kind = "champion"`); keep them so

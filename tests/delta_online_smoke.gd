@@ -70,16 +70,16 @@ func _start() -> void:
 			if d.kind == "core":
 				cores += 1
 	_check(teams.size() == 3 and cores == 3, "all three teams' towers and cores are there (%d cores)" % cores)
-	_check(_known.has(_net.my_champ_id), "our voyager is drawn")
-	_check(_roster.size() == 9, "the scoreboard lists all nine voyagers (%d)" % _roster.size())
+	_check(_known.has(_net.my_champ_id), "our Voyager is drawn")
+	_check(_roster.size() == 9, "the scoreboard lists all nine Voyagers (%d)" % _roster.size())
 	# Player names on the triangle: ours comes back, the eight bots carry none.
 	var mine: Dictionary = _known.get(_net.my_champ_id, {})
-	_check(str(mine.get("ign", "")).begins_with(PlayerProfile.player_name()), "our voyager carries our player name (%s)" % mine.get("ign", "?"))
+	_check(str(mine.get("ign", "")).begins_with(PlayerProfile.player_name()), "our Voyager carries our player name (%s)" % mine.get("ign", "?"))
 	var bots := 0
 	for r in _roster:
 		if r.size() > 14 and r[0] != _net.my_champ_id and str(r[14]) == "":
 			bots += 1
-	_check(bots == 8, "the other eight voyagers are listed as bots (%d)" % bots)
+	_check(bots == 8, "the other eight Voyagers are listed as bots (%d)" % bots)
 	_finish()
 
 

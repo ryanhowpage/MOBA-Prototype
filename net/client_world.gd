@@ -120,7 +120,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("main_menu") and _leave == null:
 		get_viewport().set_input_as_handled()
 		_leave = LeavePrompt.new()
-		_leave.message = "Leave the online match?\n" + ("This stops the server you are hosting." if net.hosted_pid > 0 else "A bot takes over your voyager.")
+		_leave.message = "Leave the online match?\n" + ("This stops the server you are hosting." if net.hosted_pid > 0 else "A bot takes over your Voyager.")
 		_leave.confirmed.connect(func() -> void: _back_to_menu(""))
 		_leave.tree_exited.connect(func() -> void: _leave = null)
 		add_child(_leave)
@@ -281,7 +281,7 @@ func _make_unit(d: Dictionary):
 func _make_champion(id: int, team: int, path: String, spawn: Vector2, pos: Vector3):
 	var data := DedicatedServer.load_champion(path)
 	if data == null:
-		push_warning("ClientWorld: unknown voyager %s" % path)
+		push_warning("ClientWorld: unknown Voyager %s" % path)
 		return null
 	var mine := id == net.my_champ_id
 	var c: Champion = NetChampion.new() if mine else Champion.new()

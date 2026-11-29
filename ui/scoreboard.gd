@@ -133,7 +133,7 @@ func _draw() -> void:
 		for c in teams[t]:
 			_draw_row(font, c, y, col)
 			y += ROW_H
-	draw_string(font, Vector2(16, size.y - 10), "Gold is each voyager's unspent gold plus the price of their items. A gold badge is a kill streak bounty, paid to whoever ends the streak.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(COL_DIM, 0.7))
+	draw_string(font, Vector2(16, size.y - 10), "Gold is each Voyager's unspent gold plus the price of their items. A gold badge is a kill streak bounty, paid to whoever ends the streak.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(COL_DIM, 0.7))
 
 
 ## The team gold strip: each team's total at its end, who leads (and by how

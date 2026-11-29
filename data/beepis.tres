@@ -89,7 +89,7 @@ bot_weight = 0.8
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Quick Reload"
-description = "Hitting an enemy voyager with Rail Spike gives back half its cooldown."
+description = "Hitting an enemy Voyager with Rail Spike gives back half its cooldown."
 ability_mods = {"Q": {"refund_on_hit": 0.5}}
 bot_weight = 1.0
 

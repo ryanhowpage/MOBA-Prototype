@@ -49,7 +49,7 @@ func _run() -> void:
 	var names := Synergies.bonds_for([beepis, lumen, cordon]).map(func(s): return s.display_name)
 	names.sort()
 	_check(names == ["Sanctuary", "Tailwind"], "Beepis, Lumen and Cordon are bonded: %s" % str(names))
-	_check(Synergies.bonds_for([beepis, flash]).is_empty(), "unbonded voyagers show no bonds")
+	_check(Synergies.bonds_for([beepis, flash]).is_empty(), "unbonded Voyagers show no bonds")
 
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
@@ -81,7 +81,7 @@ func _run() -> void:
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u.team == Game.TEAM_RED and u.synergy_stats.has("Tailwind"):
 			red_tailwind = true
-	_check(not red_tailwind, "blue's Tailwind doesn't reach red's voyagers")
+	_check(not red_tailwind, "blue's Tailwind doesn't reach red's Voyagers")
 
 	# Sanctuary: proximity.
 	c_cordon.global_position = Vector3(0, 0, 8)

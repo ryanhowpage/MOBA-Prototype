@@ -41,7 +41,7 @@ func _square(t: Texture2D) -> bool:
 func _run() -> void:
 	# 1. Data.
 	var champs: Array = ChampionSelect.find_champions()
-	_check(champs.size() >= 23, "found %d voyagers" % champs.size())
+	_check(champs.size() >= 23, "found %d Voyagers" % champs.size())
 	var missing := PackedStringArray()
 	var count := 0
 	for d: ChampionData in champs:
@@ -52,7 +52,7 @@ func _run() -> void:
 			count += 1
 			if not _square(AbilityIcons.champion(d, e)):
 				missing.append("%s %s" % [d.display_name, e.display_name])
-	_check(missing.is_empty(), "all %d voyager abilities have square icons%s" % [count, "" if missing.is_empty() else " (missing: %s)" % ", ".join(missing)])
+	_check(missing.is_empty(), "all %d Voyager abilities have square icons%s" % [count, "" if missing.is_empty() else " (missing: %s)" % ", ".join(missing)])
 	var spells: Array = Spells.all()
 	var no_spell := PackedStringArray()
 	for s: SpellData in spells:
@@ -97,7 +97,7 @@ func _run() -> void:
 	var panel: ChampionPanel = null
 	for n in get_tree().root.find_children("*", "ChampionPanel", true, false):
 		panel = n
-	_check(panel != null and panel.champ == p, "HUD voyager panel follows the player")
+	_check(panel != null and panel.champ == p, "HUD Voyager panel follows the player")
 	if panel != null:
 		for key in p.ability_order:
 			_check(AbilityIcons.champion(p.data, p.abilities[key]) != null, "ability bar has an icon for %s" % key)

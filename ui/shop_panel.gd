@@ -181,7 +181,7 @@ func _ready() -> void:
 	var footer := HBoxContainer.new()
 	root.add_child(footer)
 	_suggest = _button("")
-	_suggest.tooltip_text = "Next item on the recommended build for your voyager. Only a suggestion: buy anything."
+	_suggest.tooltip_text = "Next item on the recommended build for your Voyager. Only a suggestion: buy anything."
 	_suggest.pressed.connect(_on_suggest_pressed)
 	footer.add_child(_suggest)
 	var spacer2 := Control.new()

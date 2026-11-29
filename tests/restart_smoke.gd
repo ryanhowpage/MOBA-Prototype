@@ -70,7 +70,7 @@ func _run() -> void:
 	var tree := get_tree()
 	var ok: bool = await _until(func() -> bool:
 		return tree.current_scene is ClientWorld and tree.current_scene.player != null, 60.0)
-	_check(ok, "the online match opens with our voyager")
+	_check(ok, "the online match opens with our Voyager")
 	if not ok:
 		_finish()
 		return
@@ -86,7 +86,7 @@ func _run() -> void:
 	for u in Game.units:
 		if u.is_champion and u.team != me.team:
 			victim = u
-	_check(victim != null, "enemy voyagers are known (hidden in the fog)")
+	_check(victim != null, "enemy Voyagers are known (hidden in the fog)")
 	if victim != null:
 		Game.unit_died.emit(victim, me)
 		_check(me.gold == gold, "a replayed kill pays no gold on the client")
@@ -99,7 +99,7 @@ func _run() -> void:
 		_check(pg != null and pg.visible, "the post-game screen shows")
 		if pg != null:
 			var expect := 2 * int(_net.lobby.get("team_size", 1))
-			_check(pg.rows.size() == expect and pg.rows == _net.final_stats, "it lists the server's stats for every voyager (%d of %d)" % [pg.rows.size(), expect])
+			_check(pg.rows.size() == expect and pg.rows == _net.final_stats, "it lists the server's stats for every Voyager (%d of %d)" % [pg.rows.size(), expect])
 			_check(not MatchStats.mvp_of(pg.rows).is_empty(), "the server named an MVP: " + str(MatchStats.mvp_of(pg.rows).get("name", "")))
 			_check(pg.next_draft_in > 0.0, "it counts down to the next draft (%.0f s)" % pg.next_draft_in)
 			var mine := pg.rows.filter(func(r) -> bool: return int(r.id) == _net.my_champ_id)
@@ -109,9 +109,9 @@ func _run() -> void:
 	var next: bool = await _until(func() -> bool:
 		var s = tree.current_scene
 		return s is ClientWorld and s.get_instance_id() != first_world_id and s.player != null, 60.0)
-	_check(next, "the next draft opens a new match with our voyager")
+	_check(next, "the next draft opens a new match with our Voyager")
 	if next:
 		_check(not Game.game_over, "the new match is running")
-		_check(tree.current_scene.player.data.resource_path == _pilot.locked, "we play the voyager we locked in the new draft")
-		_check(_net.my_champ_id != first_id, "the server gave us a fresh voyager (id %d -> %d)" % [first_id, _net.my_champ_id])
+		_check(tree.current_scene.player.data.resource_path == _pilot.locked, "we play the Voyager we locked in the new draft")
+		_check(_net.my_champ_id != first_id, "the server gave us a fresh Voyager (id %d -> %d)" % [first_id, _net.my_champ_id])
 	_finish()

@@ -114,7 +114,7 @@ func _run() -> void:
 			var path := "res://audio/sfx/champions/%s_%s.wav" % [f.get_basename(), slot]
 			if not ResourceLoader.exists(path):
 				champ_missing.append(path.get_file())
-	_check(champs >= 23 and champ_missing.is_empty(), "all %d voyagers have their own Q, W, E, R, attack and death sounds %s" % [champs, champ_missing])
+	_check(champs >= 23 and champ_missing.is_empty(), "all %d Voyagers have their own Q, W, E, R, attack and death sounds %s" % [champs, champ_missing])
 
 	print("\n== Buses and volume")
 	var buses_ok := true
@@ -149,7 +149,7 @@ func _run() -> void:
 	Game.picked_champion = null
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
-	_check(Audio.music_track == "champ_select" and _music_playing("champ_select"), "voyager select plays its own music (%s)" % Audio.music_track)
+	_check(Audio.music_track == "champ_select" and _music_playing("champ_select"), "Voyager select plays its own music (%s)" % Audio.music_track)
 
 	print("\n== Match")
 	var setup: MatchSetup = load("res://data/match_setup.tres")
@@ -173,7 +173,7 @@ func _run() -> void:
 	Engine.time_scale = 1.0
 	Audio.cull_distance = Audio.MAX_DISTANCE
 	var own_attacks := lane.filter(func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack"))
-	_check(own_attacks.size() > 0, "voyagers attack with their own sounds (%d)" % own_attacks.size())
+	_check(own_attacks.size() > 0, "Voyagers attack with their own sounds (%d)" % own_attacks.size())
 	for s in ["attack_melee", "attack_ranged", "hit", "minion_death", "cast_skillshot"]:
 		_check(lane.has(s), "a 50 s match makes '%s' (%d sounds in all)" % [s, lane.size()])
 	var cast_any := lane.filter(func(x): return String(x).begins_with("cast_"))
@@ -248,8 +248,8 @@ func _run() -> void:
 	heard = await _listen(func():
 		red.take_damage(99999.0, me))
 	_check(heard.has("champions/%s_death" % Audio.voice_id(red)), "%s dies with its own death sound" % red.data.display_name)
-	_check(heard.has("champion_death") and heard.has("kill_enemy") and heard.has("gold_big"), "killing an enemy voyager plays death, kill alert and gold %s" % [heard])
-	_check(heard.has("hit_champion"), "hitting a voyager plays hit_champion")
+	_check(heard.has("champion_death") and heard.has("kill_enemy") and heard.has("gold_big"), "killing an enemy Voyager plays death, kill alert and gold %s" % [heard])
+	_check(heard.has("hit_champion"), "hitting a Voyager plays hit_champion")
 
 	# An enemy far away in the fog casts: nothing should be heard.
 	_teleport(red_far, _darkest_spot(me.team))

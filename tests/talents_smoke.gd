@@ -61,7 +61,7 @@ func _check_data() -> void:
 	print("\n== Talent data")
 	var probe := AbilityData.new()
 	var all := ChampionSelect.find_champions()
-	_check(all.size() > 0, "found %d voyagers" % all.size())
+	_check(all.size() > 0, "found %d Voyagers" % all.size())
 	for d in all:
 		var problems := PackedStringArray()
 		var levels := []
@@ -166,7 +166,7 @@ func _check_match() -> void:
 	var bloom = _champ(Game.TEAM_BLUE, "bloom.tres")
 	var flashpoint = _champ(Game.TEAM_RED, "flashpoint.tres")
 	var coil = _champ(Game.TEAM_RED, "coil.tres")
-	_check(beepis != null and bloom != null and flashpoint != null and coil != null, "voyagers spawned")
+	_check(beepis != null and bloom != null and flashpoint != null and coil != null, "Voyagers spawned")
 	if beepis == null or bloom == null or flashpoint == null or coil == null:
 		return
 	# Off to an empty spot in the lane, out of tower range.
@@ -204,7 +204,7 @@ func _check_match() -> void:
 	var q: AbilityData = beepis.abilities["Q"]
 	var full: float = beepis.cooldowns["Q"]
 	AbilityRunner.hit(beepis, flashpoint, 10.0, q)
-	_check(_near(beepis.cooldowns["Q"], full - beepis.cooldown_after_haste(q) * 0.5), "Quick Reload: a voyager hit gives back half the cooldown (%.2f of %.2f)" % [beepis.cooldowns["Q"], full])
+	_check(_near(beepis.cooldowns["Q"], full - beepis.cooldown_after_haste(q) * 0.5), "Quick Reload: a Voyager hit gives back half the cooldown (%.2f of %.2f)" % [beepis.cooldowns["Q"], full])
 	var after: float = beepis.cooldowns["Q"]
 	AbilityRunner.hit(beepis, flashpoint, 10.0, q)
 	_check(_near(beepis.cooldowns["Q"], after), "only once per cast")
