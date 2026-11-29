@@ -2,6 +2,13 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-11-29",
+			"title": "Reel In: a refused charge no longer shows a phantom cast online",
+			"notes": [
+				"Bug fix: online, if the server refuses a Reel In press (for example the cooldown wasn't really over), the charge ring and sound now go away instead of charging and then showing a cast that never happened."
+			]
+		},
+		{
 			"pr": 215,
 			"date": "2026-11-29",
 			"title": "Safety: no double self shields, unique status bits",
