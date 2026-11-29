@@ -2,6 +2,22 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "3d031c3",
+			"date": "2026-11-29",
+			"commit": "3d031c3",
+			"title": "Smooth online play, sounds online, walk cycles, shop click fix, and bots that finish their item paths",
+			"notes": [
+				"Online units move smoothly between server updates, and your own Voyager ignores tiny corrections.",
+				"Online attacks and abilities answer on your screen at once; moving right after an attack no longer cancels the hit, and your Voyager keeps the facing you gave it.",
+				"Online, every Voyager's casts and basic attacks make their sounds again.",
+				"Voyagers (and the Pickler) step in time with how far they actually walk, so feet stay planted and stop when they stop.",
+				"BETA Voyagers get portraits on Voyager select.",
+				"Clicks inside the shop no longer move your Voyager.",
+				"Bots shop along their own Voyager's item paths and finish them.",
+				"Network protocol 34 (unchanged)."
+			]
+		},
+		{
 			"build": "21fb1ff",
 			"date": "2026-11-29",
 			"commit": "21fb1ff",
