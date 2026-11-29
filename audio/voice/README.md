@@ -5,8 +5,8 @@ Any of `.ogg`, `.wav` or `.mp3` works. Missing files are skipped quietly.
 
 ## Champions
 
-One folder per champion, named after its data file (`data/dart.tres` ->
-`audio/voice/dart/`), so renaming a champion doesn't move its lines. Lines
+One folder per champion, named after its data file (`data/beepis.tres` ->
+`audio/voice/beepis/`), so renaming a champion doesn't move its lines. Lines
 play from the champion's position, and a champion waits 4 s between lines.
 
 | File | When it plays |

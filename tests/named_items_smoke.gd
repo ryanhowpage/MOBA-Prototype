@@ -110,7 +110,7 @@ func _check_match() -> void:
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
 	setup.blue_team = [load("res://data/glass.tres")]
-	setup.red_team = [load("res://data/ember.tres")]
+	setup.red_team = [load("res://data/flashpoint.tres")]
 	Game.picked_champion = setup.blue_team[0]
 	Game.picked_team_size = 1
 	get_tree().change_scene_to_file("res://main.tscn")
@@ -123,22 +123,22 @@ func _check_match() -> void:
 
 	print("\n== In a match")
 	var glass = _champ(Game.TEAM_BLUE, "glass.tres")
-	var ember = _champ(Game.TEAM_RED, "ember.tres")
-	_check(glass != null and ember != null, "champions spawned")
-	if glass == null or ember == null:
+	var flashpoint = _champ(Game.TEAM_RED, "flashpoint.tres")
+	_check(glass != null and flashpoint != null, "champions spawned")
+	if glass == null or flashpoint == null:
 		return
 
 	# Codito's Cloak
 	_fresh(glass)
-	_fresh(ember)
-	ember.inventory.add(Shop.get_item("codito_cloak"))
-	ember.recalculate_stats()
+	_fresh(flashpoint)
+	flashpoint.inventory.add(Shop.get_item("codito_cloak"))
+	flashpoint.recalculate_stats()
 	var er0: float = glass.energy_resist
-	glass.take_damage(10.0, ember, Unit.DMG_KINETIC)
+	glass.take_damage(10.0, flashpoint, Unit.DMG_KINETIC)
 	_check(_near(glass.energy_resist, er0), "Codito's Cloak: kinetic hits don't strip energy resist")
-	glass.take_damage(10.0, ember, Unit.DMG_ENERGY)
+	glass.take_damage(10.0, flashpoint, Unit.DMG_ENERGY)
 	_check(_near(glass.energy_resist, er0 - 15.0), "Codito's Cloak: an energy hit strips 15 energy resist (%.1f -> %.1f)" % [er0, glass.energy_resist])
-	glass.take_damage(10.0, ember, Unit.DMG_ENERGY)
+	glass.take_damage(10.0, flashpoint, Unit.DMG_ENERGY)
 	_check(_near(glass.energy_resist, er0 - 15.0), "Codito's Cloak: the shred doesn't stack")
 	Game.match_time += 4.5
 	glass._tick_relic_state()
@@ -146,55 +146,55 @@ func _check_match() -> void:
 
 	# Zerus Blade
 	_fresh(glass)
-	_fresh(ember)
-	ember.inventory.add(Shop.get_item("zerus_blade"))
-	ember.recalculate_stats()
-	var ap: float = ember.ability_power
+	_fresh(flashpoint)
+	flashpoint.inventory.add(Shop.get_item("zerus_blade"))
+	flashpoint.recalculate_stats()
+	var ap: float = flashpoint.ability_power
 	var hp0: float = glass.hp
-	glass.take_damage(100.0, ember, Unit.DMG_ENERGY)
-	var want: float = ember.damage_after_resist(100.0 + 60.0 + 0.3 * ap, glass, Unit.DMG_ENERGY)
+	glass.take_damage(100.0, flashpoint, Unit.DMG_ENERGY)
+	var want: float = flashpoint.damage_after_resist(100.0 + 60.0 + 0.3 * ap, glass, Unit.DMG_ENERGY)
 	_check(_near(hp0 - glass.hp, want), "Zerus Blade: first energy hit adds 60 + 30%% AP (%.1f, want %.1f)" % [hp0 - glass.hp, want])
 	hp0 = glass.hp
-	glass.take_damage(100.0, ember, Unit.DMG_ENERGY)
-	_check(_near(hp0 - glass.hp, ember.damage_after_resist(100.0, glass, Unit.DMG_ENERGY)), "Zerus Blade: no second burst within 8 s")
-	ember.inventory.tick(8.1)
+	glass.take_damage(100.0, flashpoint, Unit.DMG_ENERGY)
+	_check(_near(hp0 - glass.hp, flashpoint.damage_after_resist(100.0, glass, Unit.DMG_ENERGY)), "Zerus Blade: no second burst within 8 s")
+	flashpoint.inventory.tick(8.1)
 	hp0 = glass.hp
-	glass.take_damage(100.0, ember, Unit.DMG_KINETIC)
-	_check(_near(hp0 - glass.hp, ember.damage_after_resist(100.0, glass, Unit.DMG_KINETIC)), "Zerus Blade: kinetic hits don't trigger it")
+	glass.take_damage(100.0, flashpoint, Unit.DMG_KINETIC)
+	_check(_near(hp0 - glass.hp, flashpoint.damage_after_resist(100.0, glass, Unit.DMG_KINETIC)), "Zerus Blade: kinetic hits don't trigger it")
 	hp0 = glass.hp
-	glass.take_damage(100.0, ember, Unit.DMG_ENERGY)
-	_check(hp0 - glass.hp > ember.damage_after_resist(150.0, glass, Unit.DMG_ENERGY), "Zerus Blade: ready again after 8 s")
+	glass.take_damage(100.0, flashpoint, Unit.DMG_ENERGY)
+	_check(hp0 - glass.hp > flashpoint.damage_after_resist(150.0, glass, Unit.DMG_ENERGY), "Zerus Blade: ready again after 8 s")
 
 	# Sword of Snow
 	_fresh(glass)
-	_fresh(ember)
+	_fresh(flashpoint)
 	glass.inventory.add(Shop.get_item("sword_of_snow"))
 	glass.recalculate_stats()
-	ember.take_damage(10.0, glass, Unit.DMG_ENERGY)
-	_check(ember.slow_time <= 0.0, "Sword of Snow: energy hits don't slow")
-	ember.take_damage(10.0, glass, Unit.DMG_KINETIC)
-	_check(_near(ember.slow_pct, 0.25) and _near(ember.slow_time, 1.5), "Sword of Snow: a kinetic hit slows 25%% for 1.5 s (%.2f, %.2f)" % [ember.slow_pct, ember.slow_time])
-	ember.slow_time = 0.0
-	ember.slow_pct = 0.0
-	ember.take_damage(10.0, glass, Unit.DMG_KINETIC)
-	_check(ember.slow_time <= 0.0, "Sword of Snow: once every 4 s")
+	flashpoint.take_damage(10.0, glass, Unit.DMG_ENERGY)
+	_check(flashpoint.slow_time <= 0.0, "Sword of Snow: energy hits don't slow")
+	flashpoint.take_damage(10.0, glass, Unit.DMG_KINETIC)
+	_check(_near(flashpoint.slow_pct, 0.25) and _near(flashpoint.slow_time, 1.5), "Sword of Snow: a kinetic hit slows 25%% for 1.5 s (%.2f, %.2f)" % [flashpoint.slow_pct, flashpoint.slow_time])
+	flashpoint.slow_time = 0.0
+	flashpoint.slow_pct = 0.0
+	flashpoint.take_damage(10.0, glass, Unit.DMG_KINETIC)
+	_check(flashpoint.slow_time <= 0.0, "Sword of Snow: once every 4 s")
 	glass.inventory.tick(4.1)
-	ember.take_damage(10.0, glass, Unit.DMG_KINETIC)
-	_check(ember.slow_time > 0.0, "Sword of Snow: slows again after 4 s")
+	flashpoint.take_damage(10.0, glass, Unit.DMG_KINETIC)
+	_check(flashpoint.slow_time > 0.0, "Sword of Snow: slows again after 4 s")
 
 	# Mask of Marples
 	_fresh(glass)
-	_fresh(ember)
+	_fresh(flashpoint)
 	glass.max_hp = 100000.0
 	glass.inventory.add(Shop.get_item("mask_of_marples"))
 	glass.recalculate_stats()
 	glass.hp = glass.max_hp
 	var ar0: float = glass.armor
 	er0 = glass.energy_resist
-	glass.take_damage(10.0, ember, Unit.DMG_KINETIC)
+	glass.take_damage(10.0, flashpoint, Unit.DMG_KINETIC)
 	_check(_near(glass.armor, ar0 + 6.0) and _near(glass.energy_resist, er0 + 6.0), "Mask of Marples: a champion hit adds 6 armor and 6 energy resist")
 	for i in 8:
-		glass.take_damage(10.0, ember, Unit.DMG_ENERGY)
+		glass.take_damage(10.0, flashpoint, Unit.DMG_ENERGY)
 	_check(_near(glass.armor, ar0 + 30.0) and _near(glass.energy_resist, er0 + 30.0) and glass.inventory.resist_stacks == 5,
 			"Mask of Marples: caps at 5 stacks (+%.0f armor)" % (glass.armor - ar0))
 	var m := Minion.new()

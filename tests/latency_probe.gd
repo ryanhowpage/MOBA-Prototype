@@ -22,7 +22,7 @@ var _net: DedicatedServer
 var _world: ClientWorld = null
 var _trials := 10
 var _max_screen_ms := -1.0
-var _champion := "res://data/gravel.tres"
+var _champion := "res://data/regolith.tres"
 var _snap_times: Array = []
 var _private_times: Array = []
 

@@ -150,10 +150,10 @@ func _check_match() -> void:
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
-	var dart_data: ChampionData = load("res://data/dart.tres")
-	setup.blue_team = [dart_data, load("res://data/bloom.tres")]
-	setup.red_team = [load("res://data/ember.tres"), load("res://data/coil.tres")]
-	Game.picked_champion = dart_data
+	var beepis_data: ChampionData = load("res://data/beepis.tres")
+	setup.blue_team = [beepis_data, load("res://data/bloom.tres")]
+	setup.red_team = [load("res://data/flashpoint.tres"), load("res://data/coil.tres")]
+	Game.picked_champion = beepis_data
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
@@ -162,64 +162,64 @@ func _check_match() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames()
-	var dart = _champ(Game.TEAM_BLUE, "dart.tres")
+	var beepis = _champ(Game.TEAM_BLUE, "beepis.tres")
 	var bloom = _champ(Game.TEAM_BLUE, "bloom.tres")
-	var ember = _champ(Game.TEAM_RED, "ember.tres")
+	var flashpoint = _champ(Game.TEAM_RED, "flashpoint.tres")
 	var coil = _champ(Game.TEAM_RED, "coil.tres")
-	_check(dart != null and bloom != null and ember != null and coil != null, "champions spawned")
-	if dart == null or bloom == null or ember == null or coil == null:
+	_check(beepis != null and bloom != null and flashpoint != null and coil != null, "champions spawned")
+	if beepis == null or bloom == null or flashpoint == null or coil == null:
 		return
 	# Off to an empty spot in the lane, out of tower range.
 	var spot := Vector3(0, 0, 30)
-	for c in [dart, bloom, ember, coil]:
+	for c in [beepis, bloom, flashpoint, coil]:
 		c.global_position = spot
 		c._last_pos = spot
 		c.stop()
-	ember.global_position = spot + Vector3(4, 0, 0)
+	flashpoint.global_position = spot + Vector3(4, 0, 0)
 	coil.global_position = spot + Vector3(1.5, 0, 0)
 
 	# Beepis: Quick Reload, Twin Thrusters, Stun Slug, Fragile Cargo.
-	_level(dart, [1, 0, 0, 1])
-	_check(dart.talent_picks.size() == 4, "Beepis took four talents")
+	_level(beepis, [1, 0, 0, 1])
+	_check(beepis.talent_picks.size() == 4, "Beepis took four talents")
 	print("\n== Charges")
-	var w: AbilityData = dart.abilities["W"]
-	_check(w.charges == 2 and dart.charges_ready("W") == 2, "Twin Thrusters: Thruster Burst holds 2 charges, both ready")
-	_check(dart.cast("W", dart.global_position + Vector3(0, 0, 2)), "first Thruster Burst")
-	dart.dashing = false
-	_check(dart.charges_ready("W") == 1 and dart.can_cast("W"), "one charge left, still castable")
-	_check(dart.cast("W", dart.global_position + Vector3(0, 0, -2)), "second Thruster Burst")
-	dart.dashing = false
-	_check(dart.charges_ready("W") == 0 and not dart.can_cast("W") and dart.cooldowns["W"] > 0.0, "out of charges, recharging")
-	dart.cooldowns["W"] = 0.0
-	dart._tick_charges()
-	_check(dart.charges_ready("W") == 1 and dart.cooldowns["W"] > 0.0, "a charge comes back and the next starts recharging")
-	dart.cooldowns["W"] = 0.0
-	dart._tick_charges()
-	_check(dart.charges_ready("W") == 2 and dart.cooldowns["W"] == 0.0, "both charges back")
+	var w: AbilityData = beepis.abilities["W"]
+	_check(w.charges == 2 and beepis.charges_ready("W") == 2, "Twin Thrusters: Thruster Burst holds 2 charges, both ready")
+	_check(beepis.cast("W", beepis.global_position + Vector3(0, 0, 2)), "first Thruster Burst")
+	beepis.dashing = false
+	_check(beepis.charges_ready("W") == 1 and beepis.can_cast("W"), "one charge left, still castable")
+	_check(beepis.cast("W", beepis.global_position + Vector3(0, 0, -2)), "second Thruster Burst")
+	beepis.dashing = false
+	_check(beepis.charges_ready("W") == 0 and not beepis.can_cast("W") and beepis.cooldowns["W"] > 0.0, "out of charges, recharging")
+	beepis.cooldowns["W"] = 0.0
+	beepis._tick_charges()
+	_check(beepis.charges_ready("W") == 1 and beepis.cooldowns["W"] > 0.0, "a charge comes back and the next starts recharging")
+	beepis.cooldowns["W"] = 0.0
+	beepis._tick_charges()
+	_check(beepis.charges_ready("W") == 2 and beepis.cooldowns["W"] == 0.0, "both charges back")
 	_check(AbilityText.effect(w).contains("Holds 2 charges"), "the ability text says it holds 2 charges")
 
 	print("\n== Cooldown refund on hit")
-	dart.mana = dart.max_mana
-	_check(dart.cast("Q", ember.global_position), "Rail Spike cast")
-	var q: AbilityData = dart.abilities["Q"]
-	var full: float = dart.cooldowns["Q"]
-	AbilityRunner.hit(dart, ember, 10.0, q)
-	_check(_near(dart.cooldowns["Q"], full - dart.cooldown_after_haste(q) * 0.5), "Quick Reload: a champion hit gives back half the cooldown (%.2f of %.2f)" % [dart.cooldowns["Q"], full])
-	var after: float = dart.cooldowns["Q"]
-	AbilityRunner.hit(dart, ember, 10.0, q)
-	_check(_near(dart.cooldowns["Q"], after), "only once per cast")
+	beepis.mana = beepis.max_mana
+	_check(beepis.cast("Q", flashpoint.global_position), "Rail Spike cast")
+	var q: AbilityData = beepis.abilities["Q"]
+	var full: float = beepis.cooldowns["Q"]
+	AbilityRunner.hit(beepis, flashpoint, 10.0, q)
+	_check(_near(beepis.cooldowns["Q"], full - beepis.cooldown_after_haste(q) * 0.5), "Quick Reload: a champion hit gives back half the cooldown (%.2f of %.2f)" % [beepis.cooldowns["Q"], full])
+	var after: float = beepis.cooldowns["Q"]
+	AbilityRunner.hit(beepis, flashpoint, 10.0, q)
+	_check(_near(beepis.cooldowns["Q"], after), "only once per cast")
 
 	print("\n== Empower carries the talent")
-	ember.stun_time = 0.0
-	ember.global_position = dart.global_position + Vector3(3, 0, 0)
-	_check(dart.cast("E", ember.global_position), "Charged Slug cast")
-	_check(dart.empower_ability != null and dart.empower_ability.stun_duration > 0.0, "the empowered attack carries Stun Slug's stun")
-	dart._release_attack(ember)
+	flashpoint.stun_time = 0.0
+	flashpoint.global_position = beepis.global_position + Vector3(3, 0, 0)
+	_check(beepis.cast("E", flashpoint.global_position), "Charged Slug cast")
+	_check(beepis.empower_ability != null and beepis.empower_ability.stun_duration > 0.0, "the empowered attack carries Stun Slug's stun")
+	beepis._release_attack(flashpoint)
 	for i in 60:
 		await get_tree().process_frame
-		if ember.is_stunned():
+		if flashpoint.is_stunned():
 			break
-	_check(ember.is_stunned(), "Stun Slug: the empowered shot stuns when it lands")
+	_check(flashpoint.is_stunned(), "Stun Slug: the empowered shot stuns when it lands")
 
 	print("\n== Drain, burn, healing cut")
 	# Coil: Siphon Fist at level 20, Polarity Flip at 25.
@@ -228,42 +228,42 @@ func _check_match() -> void:
 	coil.hp = coil.max_hp * 0.4
 	coil.wounded_time = 0.0
 	var hp0: float = coil.hp
-	coil.global_position = dart.global_position + Vector3(1.2, 0, 0)
-	_check(coil.cast("E", dart.global_position), "Charged Fist cast")
-	dart.shield = 0.0
-	coil._release_attack(dart)
+	coil.global_position = beepis.global_position + Vector3(1.2, 0, 0)
+	_check(coil.cast("E", beepis.global_position), "Charged Fist cast")
+	beepis.shield = 0.0
+	coil._release_attack(beepis)
 	await _frames(2)
 	_check(coil.hp > hp0 + 20.0, "Siphon Fist heals Coil for part of the hit (%.0f -> %.0f)" % [hp0, coil.hp])
 	# Flashpoint: Lingering Flame, Searing Bolt, Heat Sink.
-	_level(ember, [1, 1, 0, 1])
-	dart.burn_time = 0.0
-	AbilityRunner.hit(ember, dart, 50.0, ember.abilities["Q"])
-	_check(dart.burn_time > 0.0 and dart.burn_dps > 0.0, "Lingering Flame: Vent Flare burns")
-	dart.wounded_time = 0.0
-	AbilityRunner.hit(ember, dart, 50.0, ember.abilities["W"])
-	_check(dart.wounded_time > 0.0 and _near(dart.wound_strength, 0.4), "Searing Bolt: Plasma Bolt cuts healing by 40%")
+	_level(flashpoint, [1, 1, 0, 1])
+	beepis.burn_time = 0.0
+	AbilityRunner.hit(flashpoint, beepis, 50.0, flashpoint.abilities["Q"])
+	_check(beepis.burn_time > 0.0 and beepis.burn_dps > 0.0, "Lingering Flame: Vent Flare burns")
+	beepis.wounded_time = 0.0
+	AbilityRunner.hit(flashpoint, beepis, 50.0, flashpoint.abilities["W"])
+	_check(beepis.wounded_time > 0.0 and _near(beepis.wound_strength, 0.4), "Searing Bolt: Plasma Bolt cuts healing by 40%")
 
 	print("\n== Cast buffs, cleanse, self shield, takedown reset")
-	ember.mana = ember.max_mana
-	ember.stun_time = 0.0
-	_check(ember.cast("E", ember.global_position), "Heat Shield cast")
-	_check(ember.current_haste_move_pct() > 0.3, "Heat Sink: Heat Shield gives move speed")
+	flashpoint.mana = flashpoint.max_mana
+	flashpoint.stun_time = 0.0
+	_check(flashpoint.cast("E", flashpoint.global_position), "Heat Shield cast")
+	_check(flashpoint.current_haste_move_pct() > 0.3, "Heat Sink: Heat Shield gives move speed")
 	# Bloom: Thornweave at level 20.
 	_level(bloom, [0, 0, 0, 0])
 	bloom.mana = bloom.max_mana
-	bloom.global_position = dart.global_position + Vector3(0, 0, 2)
-	dart.apply_stun(3.0)
-	dart.apply_slow(0.5, 3.0)
-	_check(dart.is_stunned(), "Beepis is stunned")
-	_check(bloom.cast("E", dart.global_position), "Bark Weave cast on Beepis")
-	_check(not dart.is_stunned() and not dart.is_slowed(), "Thornweave: Bark Weave removes the stun and slow")
+	bloom.global_position = beepis.global_position + Vector3(0, 0, 2)
+	beepis.apply_stun(3.0)
+	beepis.apply_slow(0.5, 3.0)
+	_check(beepis.is_stunned(), "Beepis is stunned")
+	_check(bloom.cast("E", beepis.global_position), "Bark Weave cast on Beepis")
+	_check(not beepis.is_stunned() and not beepis.is_slowed(), "Thornweave: Bark Weave removes the stun and slow")
 	var shielded: AbilityData = coil.abilities["E"].duplicate()
 	shielded.self_shield_hp_ratio = 0.1
 	coil.shield = 0.0
 	AbilityRunner._apply_cast_buffs(coil, shielded)
 	_check(_near(coil.shield, coil.max_hp * 0.1, 1.0), "self_shield_hp_ratio shields for a share of max health")
 	coil.cooldowns["R"] = 50.0
-	coil.on_takedown(dart)
+	coil.on_takedown(beepis)
 	_check(coil.cooldowns["R"] == 0.0, "Polarity Flip: a takedown resets Magnetic Collapse")
 	coil.cooldowns["R"] = 50.0
 	coil.refund_takedown_cooldowns()
@@ -273,7 +273,7 @@ func _check_match() -> void:
 	var hud: Hud = get_tree().current_scene.find_children("*", "Hud", true, false)[0] if not get_tree().current_scene.find_children("*", "Hud", true, false).is_empty() else null
 	_check(hud != null, "HUD found")
 	if hud != null:
-		var tip: String = hud._panel._ability_tooltip(dart.abilities["W"])
+		var tip: String = hud._panel._ability_tooltip(beepis.abilities["W"])
 		_check(tip.contains("Twin Thrusters"), "the W tooltip lists Twin Thrusters")
 		var lv: String = hud._panel._level_tooltip()
 		_check(lv.contains("Quick Reload") and lv.contains("half its cooldown"), "the level tooltip lists talents with what they do")
@@ -294,7 +294,7 @@ func _check_match() -> void:
 
 	print("\n== Online")
 	var server := DedicatedServer.new()
-	var state: Dictionary = server._private_state(dart)
-	_check(state.has("charges") and state["charges"].get("W", -1) == dart.charges_ready("W"), "the server sends charges with the private state")
+	var state: Dictionary = server._private_state(beepis)
+	_check(state.has("charges") and state["charges"].get("W", -1) == beepis.charges_ready("W"), "the server sends charges with the private state")
 	_check(DedicatedServer.PROTOCOL_VERSION >= 12, "protocol version bumped (%d)" % DedicatedServer.PROTOCOL_VERSION)
 	server.free()

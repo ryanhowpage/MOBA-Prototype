@@ -40,25 +40,25 @@ func _champ(team: int, file: String):
 
 func _run() -> void:
 	var setup: MatchSetup = load("res://data/match_setup.tres")
-	var dart: ChampionData = load("res://data/dart.tres")
+	var beepis: ChampionData = load("res://data/beepis.tres")
 	var lumen: ChampionData = load("res://data/lumen.tres")
-	var cordon: ChampionData = load("res://data/ironvow.tres")
-	var flash: ChampionData = load("res://data/ember.tres")
-	var rego: ChampionData = load("res://data/gravel.tres")
+	var cordon: ChampionData = load("res://data/cordon.tres")
+	var flash: ChampionData = load("res://data/flashpoint.tres")
+	var rego: ChampionData = load("res://data/regolith.tres")
 	print("\n== Pick screen")
-	var names := Synergies.bonds_for([dart, lumen, cordon]).map(func(s): return s.display_name)
+	var names := Synergies.bonds_for([beepis, lumen, cordon]).map(func(s): return s.display_name)
 	names.sort()
 	_check(names == ["Sanctuary", "Tailwind"], "Beepis, Lumen and Cordon are bonded: %s" % str(names))
-	_check(Synergies.bonds_for([dart, flash]).is_empty(), "unbonded champions show no bonds")
+	_check(Synergies.bonds_for([beepis, flash]).is_empty(), "unbonded champions show no bonds")
 
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
-	setup.blue_team = [dart, lumen, cordon]
+	setup.blue_team = [beepis, lumen, cordon]
 	# Each champion plays once per match, so red gets a third champion that
 	# would be bonded with blue's Beepis only through Lumen.
 	var third: ChampionData = load("res://data/kite.tres")
 	setup.red_team = [flash, rego, third]
-	Game.picked_champion = dart
+	Game.picked_champion = beepis
 	Game.picked_team_size = 3
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
@@ -71,12 +71,12 @@ func _run() -> void:
 	print("\n== Bonds in the match")
 	var syn = Game.synergies
 	_check(syn != null and syn.bonds.size() == 3, "three bonds form (%d)" % (syn.bonds.size() if syn != null else -1))
-	var c_dart = _champ(Game.TEAM_BLUE, "dart.tres")
+	var c_beepis = _champ(Game.TEAM_BLUE, "beepis.tres")
 	var c_lumen = _champ(Game.TEAM_BLUE, "lumen.tres")
-	var c_cordon = _champ(Game.TEAM_BLUE, "ironvow.tres")
-	var c_flash = _champ(Game.TEAM_RED, "ember.tres")
-	var c_rego = _champ(Game.TEAM_RED, "gravel.tres")
-	_check(absf(c_dart.move_speed - (dart.move_speed + 0.15)) < 0.001 and absf(c_lumen.move_speed - (lumen.move_speed + 0.15)) < 0.001, "Tailwind (passive): Beepis and Lumen move faster all match")
+	var c_cordon = _champ(Game.TEAM_BLUE, "cordon.tres")
+	var c_flash = _champ(Game.TEAM_RED, "flashpoint.tres")
+	var c_rego = _champ(Game.TEAM_RED, "regolith.tres")
+	_check(absf(c_beepis.move_speed - (beepis.move_speed + 0.15)) < 0.001 and absf(c_lumen.move_speed - (lumen.move_speed + 0.15)) < 0.001, "Tailwind (passive): Beepis and Lumen move faster all match")
 	var red_tailwind := false
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u.team == Game.TEAM_RED and u.synergy_stats.has("Tailwind"):
@@ -97,26 +97,26 @@ func _run() -> void:
 
 	print("\n== Aftershock (combo)")
 	var q: AbilityData = c_flash.abilities["Q"]
-	c_dart.global_position = Vector3(10, 0, -5)
-	c_dart.hp = c_dart.max_hp
+	c_beepis.global_position = Vector3(10, 0, -5)
+	c_beepis.hp = c_beepis.max_hp
 	var fired := []
 	syn.combo_fired.connect(func(b, w, t, d): fired.append(d))
 	# Not set up: plain hit.
-	AbilityRunner.hit(c_flash, c_dart, 10.0, q)
+	AbilityRunner.hit(c_flash, c_beepis, 10.0, q)
 	_check(fired.is_empty(), "no combo without Regolith's stun")
 	# Slowed (not stunned) by Regolith: no combo for a stun-only bond.
-	c_dart.mark_cc(c_rego, 2.0, false)
-	AbilityRunner.hit(c_flash, c_dart, 10.0, q)
+	c_beepis.mark_cc(c_rego, 2.0, false)
+	AbilityRunner.hit(c_flash, c_beepis, 10.0, q)
 	_check(fired.is_empty(), "a slow doesn't count for Aftershock")
-	c_dart.mark_cc(c_rego, 1.5, true)
-	var hp0: float = c_dart.hp
-	AbilityRunner.hit(c_flash, c_dart, 10.0, q)
-	_check(fired.size() == 1 and hp0 - c_dart.hp > 40.0, "Flashpoint's hit on a target Regolith stunned erupts again (%.0f extra)" % (fired[0] if fired.size() > 0 else 0.0))
-	c_dart.mark_cc(c_rego, 1.5, true)
-	AbilityRunner.hit(c_flash, c_dart, 10.0, q)
+	c_beepis.mark_cc(c_rego, 1.5, true)
+	var hp0: float = c_beepis.hp
+	AbilityRunner.hit(c_flash, c_beepis, 10.0, q)
+	_check(fired.size() == 1 and hp0 - c_beepis.hp > 40.0, "Flashpoint's hit on a target Regolith stunned erupts again (%.0f extra)" % (fired[0] if fired.size() > 0 else 0.0))
+	c_beepis.mark_cc(c_rego, 1.5, true)
+	AbilityRunner.hit(c_flash, c_beepis, 10.0, q)
 	_check(fired.size() == 1, "then it waits for its cooldown")
 	# Stunned by someone else: no combo.
 	syn.bonds.filter(func(b): return b.data.trigger == "combo")[0].ready_at = 0.0
-	c_dart.mark_cc(c_flash, 1.5, true)
-	AbilityRunner.hit(c_flash, c_dart, 10.0, q)
+	c_beepis.mark_cc(c_flash, 1.5, true)
+	AbilityRunner.hit(c_flash, c_beepis, 10.0, q)
 	_check(fired.size() == 1, "only the partner's stun sets it up")

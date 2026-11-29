@@ -77,7 +77,7 @@ func _run_online(port: int) -> void:
 	_net = DedicatedServer.instance(get_tree())
 	var pilot := DraftAutopilot.new()
 	pilot.net = _net
-	pilot.champion = "res://data/ember.tres"
+	pilot.champion = "res://data/flashpoint.tres"
 	add_child(pilot)
 	_check(_net.start_client("127.0.0.1", port) == OK, "client starts")
 	var t := 0.0

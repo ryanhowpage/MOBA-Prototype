@@ -1,6 +1,6 @@
 extends Node
 ## Draws a square head-and-shoulders portrait of every champion into
-## art/portraits/<champion file>.png (data/ember.tres gives ember.png), for
+## art/portraits/<champion file>.png (data/flashpoint.tres gives flashpoint.png), for
 ## the champion dropdowns on champion select. Re-run after adding a champion
 ## or changing a model. Needs a display, not --headless:
 ##   godot --path . res://tools/champion_portraits/portraits.tscn

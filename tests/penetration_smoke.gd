@@ -119,7 +119,7 @@ func _check_match() -> void:
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
 	setup.blue_team = [load("res://data/glass.tres")]
-	setup.red_team = [load("res://data/ember.tres")]
+	setup.red_team = [load("res://data/flashpoint.tres")]
 	Game.picked_champion = setup.blue_team[0]
 	Game.picked_team_size = 1
 	get_tree().change_scene_to_file("res://main.tscn")
@@ -132,18 +132,18 @@ func _check_match() -> void:
 
 	print("\n== In a match")
 	var glass = _champ(Game.TEAM_BLUE, "glass.tres")
-	var ember = _champ(Game.TEAM_RED, "ember.tres")
-	_check(glass != null and ember != null, "champions spawned")
-	if glass == null or ember == null:
+	var flashpoint = _champ(Game.TEAM_RED, "flashpoint.tres")
+	_check(glass != null and flashpoint != null, "champions spawned")
+	if glass == null or flashpoint == null:
 		return
 	glass.inventory.add(Shop.get_item("quantum_shiv"))
 	glass.inventory.add(Shop.get_item("sabot_greaves"))
 	glass.inventory.add(Shop.get_item("armor_breaker"))
 	glass.recalculate_stats()
 	_check(_near(glass.flat_armor_pen, 30.0) and _near(glass.armor_pen, 0.35) and _near(glass.flat_energy_pen, 0.0), "Quantum Shiv + Sabot Thrusters + Hull Piercer: 30 flat and 35%% armor pen (%s, %s)" % [glass.flat_armor_pen, glass.armor_pen])
-	ember.inventory.add(Shop.get_item("pulsar_focus"))
-	ember.recalculate_stats()
-	_check(_near(ember.flat_energy_pen, 18.0) and _near(ember.flat_armor_pen, 0.0), "Pulsar Focus: 18 flat energy pen")
+	flashpoint.inventory.add(Shop.get_item("pulsar_focus"))
+	flashpoint.recalculate_stats()
+	_check(_near(flashpoint.flat_energy_pen, 18.0) and _near(flashpoint.flat_armor_pen, 0.0), "Pulsar Focus: 18 flat energy pen")
 
 	var m := Minion.new()
 	m.configure("melee", Game.TEAM_RED)
@@ -159,7 +159,7 @@ func _check_match() -> void:
 	var want := 100.0 * 100.0 / (100.0 + 100.0 * 0.65 - 30.0)
 	_check(_near(hp0 - m.hp, want), "Glass's Phase Knife through 100 armor: %.1f (want %.1f)" % [hp0 - m.hp, want])
 	hp0 = m.hp
-	AbilityRunner.hit(ember, m, 100.0, ember.abilities["W"])
+	AbilityRunner.hit(flashpoint, m, 100.0, flashpoint.abilities["W"])
 	want = 100.0 * 100.0 / (100.0 + 100.0 - 18.0)
 	_check(_near(hp0 - m.hp, want), "Flashpoint's Plasma Bolt through 100 energy resist: %.1f (want %.1f)" % [hp0 - m.hp, want])
 

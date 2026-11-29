@@ -23,7 +23,7 @@ static var _cache: Dictionary = {}   ## champion id -> Array of paths
 static var _loaded_from := ""
 
 
-## The data file name a champion is keyed by, for example "ember".
+## The data file name a champion is keyed by, for example "flashpoint".
 static func champion_id(data: Resource) -> String:
 	if data == null or data.resource_path == "":
 		return ""

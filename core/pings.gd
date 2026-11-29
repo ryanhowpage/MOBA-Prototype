@@ -149,7 +149,7 @@ func since(serial: int, team: int) -> Array:
 
 
 ## Name of the unit `team` can see nearest `pos` (within name_radius), for
-## "Danger: Dart". Empty when there is none. `by` (the pinger) is skipped.
+## "Danger: Beepis". Empty when there is none. `by` (the pinger) is skipped.
 func label_near(team: int, pos: Vector3, by = null) -> String:
 	var best = null
 	var best_d: float = rules.name_radius

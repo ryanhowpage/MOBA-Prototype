@@ -16,7 +16,7 @@ static var _cached: PingRules = null
 @export_group("Pings")
 ## Seconds a ping stays on the ground and the minimap.
 @export var lifetime := 4.0
-## A ping within this many meters of a visible unit names it ("Danger: Dart").
+## A ping within this many meters of a visible unit names it ("Danger: Beepis").
 @export var name_radius := 2.5
 
 @export_group("Spam limit")

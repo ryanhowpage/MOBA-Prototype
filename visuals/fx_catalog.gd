@@ -4,7 +4,7 @@ extends RefCounted
 ## uses. Presentation only: nothing here touches the simulation.
 ##
 ## Each entry is a recipe for visuals/ability_fx.gd, keyed by:
-##   "<champion file>:<key>"  a champion ability, e.g. "ember:Q" (data/ember.tres)
+##   "<champion file>:<key>"  a champion ability, e.g. "flashpoint:Q" (data/flashpoint.tres)
 ##   "passive:<champion file>" the champion's passive
 ##   "item:<item id>"          an item active
 ##   "spell:<spell id>"        a utility spell
@@ -69,17 +69,17 @@ const RECIPES := {
 	"corona:R": ["FFF0A0", "FF5A10", "stars", "spiral", "nova", ""],
 	"passive:corona": ["FFC860", "FFFFFF", "stars", "", "burst", ""],
 
-	"dart:Q": ["5AE0FF", "FFFFFF", "rails", "", "burst", "spear"],
-	"dart:W": ["3AC0FF", "FFE06A", "rails", "", "wings", ""],
-	"dart:E": ["7AF0FF", "FFE06A", "rails", "", "spiral", ""],
-	"dart:R": ["A0F8FF", "3A80FF", "rails", "", "pillar", "lance"],
-	"passive:dart": ["6AE8FF", "FFFFFF", "rails", "", "crown", ""],
+	"beepis:Q": ["5AE0FF", "FFFFFF", "rails", "", "burst", "spear"],
+	"beepis:W": ["3AC0FF", "FFE06A", "rails", "", "wings", ""],
+	"beepis:E": ["7AF0FF", "FFE06A", "rails", "", "spiral", ""],
+	"beepis:R": ["A0F8FF", "3A80FF", "rails", "", "pillar", "lance"],
+	"passive:beepis": ["6AE8FF", "FFFFFF", "rails", "", "crown", ""],
 
-	"ember:Q": ["FF7A2E", "FFD45C", "embers", "rings", "pillar", ""],
-	"ember:W": ["FF9A3A", "FFF0A0", "embers", "", "burst", "orb"],
-	"ember:E": ["FF6020", "FFC060", "embers", "hex", "nova", ""],
-	"ember:R": ["FF3A10", "FFD45C", "embers", "cracks", "sigil", ""],
-	"passive:ember": ["FF8A40", "FFE0A0", "embers", "", "burst", ""],
+	"flashpoint:Q": ["FF7A2E", "FFD45C", "embers", "rings", "pillar", ""],
+	"flashpoint:W": ["FF9A3A", "FFF0A0", "embers", "", "burst", "orb"],
+	"flashpoint:E": ["FF6020", "FFC060", "embers", "hex", "nova", ""],
+	"flashpoint:R": ["FF3A10", "FFD45C", "embers", "cracks", "sigil", ""],
+	"passive:flashpoint": ["FF8A40", "FFE0A0", "embers", "", "burst", ""],
 
 	"glass:Q": ["E0F0FF", "FF7AE0", "shards", "", "burst", "knife"],
 	"glass:W": ["B0E0FF", "FFFFFF", "shards", "", "wings", ""],
@@ -87,11 +87,11 @@ const RECIPES := {
 	"glass:R": ["FFFFFF", "8AD0FF", "shards", "", "nova", "swarm"],
 	"passive:glass": ["D0B0FF", "FFFFFF", "shards", "", "crown", ""],
 
-	"gravel:Q": ["C08A50", "FF9A40", "debris", "cracks", "burst", ""],
-	"gravel:W": ["A07040", "FFB060", "debris", "rings", "ring", ""],
-	"gravel:E": ["D09050", "FFD080", "debris", "hex", "pillar", ""],
-	"gravel:R": ["FF7A30", "FFD090", "debris", "spiral", "nova", ""],
-	"passive:gravel": ["E0A060", "FFFFFF", "debris", "", "crown", ""],
+	"regolith:Q": ["C08A50", "FF9A40", "debris", "cracks", "burst", ""],
+	"regolith:W": ["A07040", "FFB060", "debris", "rings", "ring", ""],
+	"regolith:E": ["D09050", "FFD080", "debris", "hex", "pillar", ""],
+	"regolith:R": ["FF7A30", "FFD090", "debris", "spiral", "nova", ""],
+	"passive:regolith": ["E0A060", "FFFFFF", "debris", "", "crown", ""],
 
 	"ion:Q": ["6AB8FF", "FFFFFF", "arcs", "", "burst", "bolt"],
 	"ion:W": ["4A80FF", "B0E0FF", "arcs", "cracks", "sigil", ""],
@@ -99,11 +99,11 @@ const RECIPES := {
 	"ion:R": ["8A6AFF", "6AB8FF", "arcs", "vortex", "pillar", ""],
 	"passive:ion": ["B0D8FF", "FFFF9A", "arcs", "", "burst", ""],
 
-	"ironvow:Q": ["40F0D0", "FFFFFF", "hexes", "", "burst", "disc"],
-	"ironvow:W": ["40E0FF", "D0FFF8", "hexes", "hex", "wings", ""],
-	"ironvow:E": ["60FFD0", "FFFFFF", "hexes", "hex", "pillar", ""],
-	"ironvow:R": ["A0FFF0", "40C0FF", "hexes", "sigil", "nova", ""],
-	"passive:ironvow": ["70F0E0", "FFFFFF", "hexes", "", "crown", ""],
+	"cordon:Q": ["40F0D0", "FFFFFF", "hexes", "", "burst", "disc"],
+	"cordon:W": ["40E0FF", "D0FFF8", "hexes", "hex", "wings", ""],
+	"cordon:E": ["60FFD0", "FFFFFF", "hexes", "hex", "pillar", ""],
+	"cordon:R": ["A0FFF0", "40C0FF", "hexes", "sigil", "nova", ""],
+	"passive:cordon": ["70F0E0", "FFFFFF", "hexes", "", "crown", ""],
 
 	"keel:Q": ["3AD0C0", "E0FFFA", "wake", "chevrons", "wings", ""],
 	"keel:W": ["4AA0D0", "E0FFFA", "wake", "hex", "ring", ""],
@@ -215,7 +215,7 @@ static func key_for(caster, a, info := {}) -> String:
 	return ""
 
 
-## "ember" for a champion built from res://data/ember.tres.
+## "flashpoint" for a champion built from res://data/flashpoint.tres.
 static func champion_id(c) -> String:
 	var d = c.get("data") if c != null and is_instance_valid(c) else null
 	if d == null or d.resource_path == "":

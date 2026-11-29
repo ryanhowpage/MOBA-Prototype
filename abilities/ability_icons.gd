@@ -2,8 +2,8 @@ class_name AbilityIcons
 extends RefCounted
 ## Icons for champion abilities and utility spells, drawn by tools/ability_icons
 ## into art/abilities/. They are found by file name, so balance edits in data/
-## never touch them: "<champion file>_<q|w|e|r|passive>.png" (data/ember.tres
-## gives ember_q.png ... ember_passive.png) and "spell_<spell id>.png".
+## never touch them: "<champion file>_<q|w|e|r|passive>.png" (data/flashpoint.tres
+## gives flashpoint_q.png ... flashpoint_passive.png) and "spell_<spell id>.png".
 ## Every lookup returns null when there is no icon, so callers keep their
 ## text-only look for a champion or spell that has none yet.
 ## Champion portraits (art/portraits/<champion file>.png, drawn by

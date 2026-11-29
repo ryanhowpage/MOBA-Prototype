@@ -33,7 +33,7 @@ func _start() -> void:
 	_net = DedicatedServer.instance(get_tree())
 	var pilot := DraftAutopilot.new()
 	pilot.net = _net
-	pilot.champion = "res://data/ember.tres"
+	pilot.champion = "res://data/flashpoint.tres"
 	add_child(pilot)
 	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])

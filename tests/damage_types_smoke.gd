@@ -78,10 +78,10 @@ func _check_data() -> void:
 			untagged.append(p.display_name)
 		_check(untagged.is_empty(), "%s: every damaging ability names its damage type %s" % [d.display_name, "" if untagged.is_empty() else str(untagged)])
 		_check(wrong.is_empty(), "%s: AP abilities are energy and AD abilities kinetic %s" % [d.display_name, "" if wrong.is_empty() else str(wrong)])
-	var ember: ChampionData = load("res://data/ember.tres")
-	var dart: ChampionData = load("res://data/dart.tres")
-	_check(ember.energy_damage_share() > 0.55, "Flashpoint deals mostly energy damage (%.2f)" % ember.energy_damage_share())
-	_check(dart.energy_damage_share() < 0.3, "Beepis deals mostly kinetic damage (%.2f)" % dart.energy_damage_share())
+	var flashpoint: ChampionData = load("res://data/flashpoint.tres")
+	var beepis: ChampionData = load("res://data/beepis.tres")
+	_check(flashpoint.energy_damage_share() > 0.55, "Flashpoint deals mostly energy damage (%.2f)" % flashpoint.energy_damage_share())
+	_check(beepis.energy_damage_share() < 0.3, "Beepis deals mostly kinetic damage (%.2f)" % beepis.energy_damage_share())
 
 	print("\n== Energy resist items")
 	for id in NEW_ITEMS:
@@ -163,13 +163,13 @@ func _champ(team: int, file: String):
 
 func _check_match() -> void:
 	var setup: MatchSetup = load("res://data/match_setup.tres")
-	var ember: ChampionData = load("res://data/ember.tres")
-	var dart: ChampionData = load("res://data/dart.tres")
+	var flashpoint: ChampionData = load("res://data/flashpoint.tres")
+	var beepis: ChampionData = load("res://data/beepis.tres")
 	var ballast: ChampionData = load("res://data/ballast.tres")
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
-	setup.blue_team = [ballast, dart]
-	setup.red_team = [ember, load("res://data/corona.tres")]
+	setup.blue_team = [ballast, beepis]
+	setup.red_team = [flashpoint, load("res://data/corona.tres")]
 	Game.picked_champion = ballast
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
@@ -182,8 +182,8 @@ func _check_match() -> void:
 
 	print("\n== Champion stats")
 	var tank = _champ(Game.TEAM_BLUE, "ballast.tres")
-	var mark = _champ(Game.TEAM_BLUE, "dart.tres")
-	var mage = _champ(Game.TEAM_RED, "ember.tres")
+	var mark = _champ(Game.TEAM_BLUE, "beepis.tres")
+	var mage = _champ(Game.TEAM_RED, "flashpoint.tres")
 	_check(tank != null and mark != null and mage != null, "champions spawned")
 	if tank == null or mark == null or mage == null:
 		return
@@ -226,7 +226,7 @@ func _check_match() -> void:
 	_check(_near(hp0 - m.hp, 100.0), "true damage lands in full")
 	_check(AbilityText.effect(w).contains("energy damage") and AbilityText.effect(q).contains("kinetic damage"), "tooltips name the damage type")
 	_check(AbilityText.describe(w, mage, 1).contains("energy damage"), "the in-match tooltip names it too")
-	_check(ChampionBrowser.damage_profile(ember) == "Energy" and ChampionBrowser.damage_profile(dart) == "Kinetic", "the Champions screen says Flashpoint deals energy and Beepis kinetic")
+	_check(ChampionBrowser.damage_profile(flashpoint) == "Energy" and ChampionBrowser.damage_profile(beepis) == "Kinetic", "the Champions screen says Flashpoint deals energy and Beepis kinetic")
 
 	print("\n== Towers and minions")
 	var tower: Tower = null

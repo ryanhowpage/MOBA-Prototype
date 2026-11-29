@@ -2,7 +2,7 @@ extends Node
 ## Captures every ability, item active, spell and status effect to contact
 ## sheets, so effects can be reviewed without playing. Needs a window (it
 ## doesn't run with --headless). From the project folder:
-##   godot --path . res://tests/ability_fx_capture.tscn -- out=/tmp/fx names=ember,rime
+##   godot --path . res://tests/ability_fx_capture.tscn -- out=/tmp/fx names=flashpoint,rime
 ## Leave out names= for everything. Writes one <champion>.png per champion
 ## (passive, Q, W, E, R), plus items.png, spells.png and statuses.png (name
 ## them, e.g. names=items,statuses, to make only those), then quits.

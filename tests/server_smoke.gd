@@ -5,7 +5,7 @@ extends Node
 ## Add --address=<server address> to test a server on another computer
 ## (for example its Tailscale address), to check friends can reach it.
 ## It joins as a client, readies up and drafts a champion (--champion=
-## res://data/x.tres, default Ember) and checks: the lobby seats us, the draft
+## res://data/x.tres, default Flashpoint) and checks: the lobby seats us, the draft
 ## runs, it is given that champion, it sees its own
 ## team and the structures but not enemy champions across the map (fog of war),
 ## its private state arrives, our player name comes back on our champion,
@@ -19,7 +19,7 @@ var _known := {}      ## net id -> spawn description
 var _rows := {}       ## net id -> latest snapshot row
 var _me := {}
 var _snapshots := 0
-var _champion := "res://data/ember.tres"
+var _champion := "res://data/flashpoint.tres"
 var _drafts := 0
 
 

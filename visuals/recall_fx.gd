@@ -13,7 +13,7 @@ extends Node3D
 ## While the champion channels, a relay pad glows under it and fills from the
 ## center, a segmented progress ring in its team color lights up clockwise,
 ## its champion's particles (the passive recipe in visuals/fx_catalog.gd, so
-## Ember recalls in embers and Bloom in petals) rise around it in rings, and a
+## Flashpoint recalls in embers and Bloom in petals) rise around it in rings, and a
 ## relay beam comes down from above, brightening as the recall charges. A
 ## canceled recall fizzles out. A finished one leaves a departure flash where
 ## the champion stood (depart()) and an arrival flash at the fountain

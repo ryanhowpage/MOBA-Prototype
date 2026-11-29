@@ -135,13 +135,13 @@ func _minion(kind: String, team: int, pos: Vector3) -> Minion:
 
 func _check_match() -> void:
 	var setup: MatchSetup = load("res://data/match_setup.tres")
-	var dart: ChampionData = load("res://data/dart.tres")
-	var ember: ChampionData = load("res://data/ember.tres")
+	var beepis: ChampionData = load("res://data/beepis.tres")
+	var flashpoint: ChampionData = load("res://data/flashpoint.tres")
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
-	setup.blue_team = [dart]
-	setup.red_team = [ember]
-	Game.picked_champion = dart
+	setup.blue_team = [beepis]
+	setup.red_team = [flashpoint]
+	Game.picked_champion = beepis
 	Game.picked_team_size = 1
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
@@ -154,8 +154,8 @@ func _check_match() -> void:
 	Crits.reset(1234)
 
 	print("\n== Champion stats")
-	var mark = _champ(Game.TEAM_BLUE, "dart.tres")
-	var mage = _champ(Game.TEAM_RED, "ember.tres")
+	var mark = _champ(Game.TEAM_BLUE, "beepis.tres")
+	var mage = _champ(Game.TEAM_RED, "flashpoint.tres")
 	_check(mark != null and mage != null, "champions spawned")
 	if mark == null or mage == null:
 		return

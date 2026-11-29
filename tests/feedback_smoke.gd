@@ -179,7 +179,7 @@ func _run() -> void:
 	_check(form._text.text.length() == FeedbackReport.MAX_MESSAGE, "the message is capped at %d characters" % FeedbackReport.MAX_MESSAGE)
 
 	# A bug report with system info: multipart with log.txt (when there is a log).
-	form._text.text = "Ember's W went through a wall @everyone"
+	form._text.text = "Flashpoint's W went through a wall @everyone"
 	form._text.text_changed.emit()
 	form._name.text = "Tester"
 	_check(not form._send.disabled, "Send is on once there is text")
