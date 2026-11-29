@@ -52,6 +52,22 @@ var _swallow_until_usec := 0
 ## then would cancel the real hit there, so it is held until this time (usec);
 ## our screen still moves at once. See hold_left().
 var _hold_until_usec := 0
+## When we last gave an order that sets our attack target (move, attack,
+## stop), so the server's copy of the target, which lags it by a round trip
+## and any hold, doesn't take it back (see trusts_server_target).
+var _ordered_usec := 0
+## Longest we keep our own attack target over the server's after an order (s).
+const TARGET_PATIENCE := 0.7
+## How long our last move was held back after a swing (s), and until when
+## (usec) that still matters: the server walks that much later than our
+## screen, so reconciling compares it with where we were drawn that much
+## earlier (see order_delay).
+var _order_delay := 0.0
+## A move clicked during a dash (m, null for none). The server ignores moves
+## while it dashes us, so it is sent again the moment the dash ends instead
+## of leaving us standing until the next click.
+var _after_dash_move = null
+var _order_delay_until_usec := 0
 ## When we last turned ourselves (predicted move, chase, swing or cast), so
 ## the server's lagging facing doesn't turn us back (takes_server_facing).
 var _faced_usec := 0
@@ -73,6 +89,10 @@ func _process(delta: float) -> void:
 	_move_wait = maxf(0.0, _move_wait - delta)
 	if _pending_move != null and _move_wait <= 0.0:
 		_flush_move()
+	if _after_dash_move != null and not dashing:
+		var p: Vector3 = _after_dash_move
+		_after_dash_move = null
+		order_move(p)
 	# Drop a local attack intent once the target is gone, so holding
 	# right-click steers again.
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive):
@@ -146,6 +166,37 @@ func _cancel_predicted_swing() -> void:
 ## finished yet (see _hold_until_usec); 0 if none.
 func hold_left() -> float:
 	return maxf(0.0, (_hold_until_usec - Time.get_ticks_usec()) / 1000000.0)
+
+
+## Seconds the server's walk lags our screen beyond the round trip, because
+## our move was held after a swing (hold_left); 0 when that no longer applies.
+## It lasts while that walk goes on, and a moment after it ends.
+func order_delay() -> float:
+	if _order_delay <= 0.0:
+		return 0.0
+	var now := Time.get_ticks_usec()
+	if predict_target != null:
+		var rtt := net.round_trip_ms() / 1000.0 if net != null else 0.0
+		_order_delay_until_usec = now + int((rtt + _order_delay + 0.2) * 1000000.0)
+	elif now > _order_delay_until_usec:
+		_order_delay = 0.0
+	return _order_delay
+
+
+## True when the attack target in the server's private state (`server_id`,
+## 0 for none) should replace ours. Not right after one of our own orders:
+## until that order has reached the server (a round trip, plus any hold), the
+## server still reports the old target, and taking it back would stop our
+## walk mid-step after an attack. A private state update can also arrive
+## late, so we wait up to TARGET_PATIENCE for the server to agree with us.
+func trusts_server_target(server_id: int) -> bool:
+	var ours := 0
+	if attack_target != null and is_instance_valid(attack_target) and attack_target.has_meta("net_id"):
+		ours = attack_target.get_meta("net_id")
+	if server_id == ours:
+		_ordered_usec = 0  # the server caught up with our order
+		return true
+	return Time.get_ticks_usec() - _ordered_usec > int(TARGET_PATIENCE * 1000000.0)
 
 
 ## True when a snapshot's facing should turn us: we haven't turned ourselves
@@ -246,14 +297,22 @@ func order_move(p: Vector3) -> void:
 	if not alive:
 		return
 	attack_target = null
+	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
 	_pending_move = Game.clamp_to_map(p)
 	if not dashing:
 		predict_target = Game.clamp_near(global_position, _pending_move)
 		recall_left = -1.0  # a move cancels recall on the server too
+		_after_dash_move = null
+	else:
+		_after_dash_move = _pending_move
 	# Moving right after a swing: walk now on screen, but let the server
 	# land that swing before the move reaches it.
-	_move_wait = maxf(_move_wait, hold_left())
+	var held := hold_left()
+	_move_wait = maxf(_move_wait, held)
+	if held > 0.0:
+		_order_delay = held
+		_order_delay_until_usec = Time.get_ticks_usec() + int((held + 0.5) * 1000000.0)
 	if _move_wait <= 0.0:
 		_flush_move()
 
@@ -263,16 +322,20 @@ func order_attack(t) -> void:
 		return
 	_pending_move = null
 	predict_target = null
+	_after_dash_move = null
 	if t != attack_target:
 		_cancel_predicted_swing()
 	attack_target = t
+	_ordered_usec = Time.get_ticks_usec()
 	net.send_attack(t.get_meta("net_id"))
 
 
 func stop() -> void:
 	_pending_move = null
 	predict_target = null
+	_after_dash_move = null
 	attack_target = null
+	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
 	if net != null:
 		net.send_stop()
