@@ -71,7 +71,7 @@ const GROUNDS := {"rings": 0, "hex": 1, "spokes": 2, "spiral": 3, "sigil": 4, "c
 ## Cast flashes.
 const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown"]
 ## Projectile heads.
-const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star"]
+const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front"]
 
 const SPRITES := ["ring", "frame", "square", "hex", "star", "petal", "flake", "bolt", "tri", "plus",
 	"link", "cross", "chevron", "slash", "eye"]
@@ -414,10 +414,16 @@ static func dress_shot(shot) -> void:
 	head.name = "FxHead"
 	shot.add_child(head)
 	_shape(head, rec, w)
-	# Team halo behind the head: whose shot is this. Brighter for enemies.
 	var tc := Game.team_color(shot.team)
-	head.add_child(sprite(Color(tc, 0.8 if hostile else 0.55), w * (2.2 if hostile else 1.7), "dot", Vector3.ZERO))
-	head.add_child(sprite(Color(1, 1, 1, 0.7), w * 0.7, "dot", Vector3.ZERO))
+	var front: bool = rec.shape == "front"
+	if front:
+		# A wide wave front: the team halo is a glowing band along its foot
+		# instead of one huge disc, so it reads as a wall, not a ball.
+		_front_halo(head, tc, w, hostile)
+	else:
+		# Team halo behind the head: whose shot is this. Brighter for enemies.
+		head.add_child(sprite(Color(tc, 0.8 if hostile else 0.55), w * (2.2 if hostile else 1.7), "dot", Vector3.ZERO))
+		head.add_child(sprite(Color(1, 1, 1, 0.7), w * 0.7, "dot", Vector3.ZERO))
 	# Its footprint on the ground: a streak as wide as what it hits.
 	var streak := ShotStreak.new()
 	streak.shot = shot
@@ -428,7 +434,18 @@ static func dress_shot(shot) -> void:
 	var f := Follow.new()
 	f.target = shot
 	f.linger = 0.9
-	if spawn_into_world(f, shot.global_position):
+	if spawn_into_world(f, shot.global_position) and front:
+		# Static shed all along the front, not from one point.
+		f.basis = Basis(Vector3.UP, atan2(shot.dir.x, shot.dir.z))
+		var t := motif_spec(rec, "trail", 1.6)
+		t["box"] = Vector3(w * 0.5, 0.5, 0.2)
+		t["amount"] = clampi(int(w * 12.0), 24, 96)
+		particles(f, t)
+		var t2 := motif_spec(rec, "trail", 1.3, true)
+		t2["box"] = Vector3(w * 0.5, 0.3, 0.2)
+		t2["amount"] = clampi(int(w * 6.0), 12, 48)
+		particles(f, t2)
+	elif f.is_inside_tree():
 		var t := motif_spec(rec, "trail", maxf(w, 0.6))
 		particles(f, t)
 		var t2 := motif_spec(rec, "trail", maxf(w, 0.6) * 0.8, true)
@@ -436,7 +453,7 @@ static func dress_shot(shot) -> void:
 		particles(f, t2)
 	var m := spawn_root(shot.global_position, 0.6)
 	if m != null:
-		flash(m, Vector3.ZERO, rec.accent, w * 2.2, 0.2)
+		flash(m, Vector3.ZERO, rec.accent, minf(w * 2.2, 3.0), 0.2)
 	var kind: String = shot.ability.kind if shot.ability != null else ""
 	if kind in ["hook", "grapple"] or rec.shape == "claw":
 		var tether := Tether.new()
@@ -444,6 +461,86 @@ static func dress_shot(shot) -> void:
 		tether.caster = shot.caster
 		tether.color = rec.accent
 		spawn_into_world(tether, shot.global_position)
+
+
+## The team band under a wave front (see dress_shot): a flat glowing strip
+## as wide as the wave, brighter and with a second strip for enemies.
+static func _front_halo(head: Node3D, tc: Color, w: float, hostile: bool) -> void:
+	var band := StandardMaterial3D.new()
+	band.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	band.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	band.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	band.albedo_color = Color(tc, 0.85 if hostile else 0.5)
+	band.albedo_texture = tex("dot")
+	_mesh(head, _box(Vector3(w * 1.05, 0.02, 0.9 if hostile else 0.6)), band, Vector3(0, -0.55, 0), Vector3.ZERO)
+	if hostile:
+		_mesh(head, _box(Vector3(w * 1.05, 0.02, 0.2)), DarkRelay.glow_mat(tc, 2.4), Vector3(0, -0.55, 0.55), Vector3.ZERO)
+
+
+## Draws a ConeEffect: a wedge of the recipe's color flashing out from the
+## caster, edged in the caster's team color (thick and bright for enemies),
+## with the motif bursting across it and a cast flash at its tip.
+static func dress_cone(cone) -> void:
+	if not is_instance_valid(cone) or not cone.is_inside_tree():
+		return
+	var rec := FxCatalog.recipe(cone.fx_style, "cone")
+	var hostile := is_hostile(cone.team)
+	var tc := Game.team_color(cone.team)
+	var length: float = cone.length
+	var half := deg_to_rad(float(cone.angle) * 0.5)
+	var root := spawn_root(cone.global_position, 0.9)
+	if root == null:
+		return
+	root.rotation.y = cone.rotation.y
+	# The wedge: a triangle fan on the ground, local +Z forward.
+	var segs := clampi(int(cone.angle / 6.0), 6, 24)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segs:
+		var a0 := -half + 2.0 * half * float(i) / float(segs)
+		var a1 := -half + 2.0 * half * float(i + 1) / float(segs)
+		st.set_color(Color(rec.accent, 0.9))
+		st.add_vertex(Vector3(0, 0.06, 0))
+		st.set_color(Color(rec.color, 0.35))
+		st.add_vertex(Vector3(sin(a1), 0.0, cos(a1)) * length + Vector3(0, 0.06, 0))
+		st.add_vertex(Vector3(sin(a0), 0.0, cos(a0)) * length + Vector3(0, 0.06, 0))
+	var fill := StandardMaterial3D.new()
+	fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fill.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fill.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fill.vertex_color_use_as_albedo = true
+	fill.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var wedge := _mesh(root, st.commit(), fill, Vector3.ZERO, Vector3.ZERO)
+	# Team band on both straight edges and along the arc; a dotted slow rim
+	# just inside the arc when it slows.
+	var edge := DarkRelay.glow_mat(tc, 2.6 if hostile else 1.6)
+	var ew := 0.16 if hostile else 0.08
+	for side in [-1.0, 1.0]:
+		var a: float = side * half
+		var mid := Vector3(sin(a), 0.0, cos(a)) * length * 0.5 + Vector3(0, 0.08, 0)
+		_mesh(root, _box(Vector3(ew, 0.03, length)), edge, mid, Vector3(0, rad_to_deg(a), 0))
+	var arc_n := clampi(segs, 6, 24)
+	var rim := rim_for(cone.ability)
+	for i in arc_n:
+		var a := -half + 2.0 * half * (float(i) + 0.5) / float(arc_n)
+		var seg_len := 2.0 * half * length / float(arc_n)
+		_mesh(root, _box(Vector3(seg_len, 0.03, ew)), edge, Vector3(sin(a), 0.0, cos(a)) * length + Vector3(0, 0.08, 0), Vector3(0, rad_to_deg(a), 0))
+		if rim[1] == 2 and i % 2 == 0:
+			_mesh(root, _box(Vector3(0.18, 0.03, 0.18)), DarkRelay.glow_mat(rim[0], 2.0), Vector3(sin(a), 0.0, cos(a)) * (length - 0.35) + Vector3(0, 0.09, 0), Vector3.ZERO)
+	# Arcs bursting out across the wedge.
+	for k in 3:
+		var d := length * (0.3 + 0.3 * k)
+		var b := motif_spec(rec, "burst", 1.0 + 0.3 * k, k == 1)
+		b["pos"] = Vector3(0, 0.4, d)
+		b["sphere"] = 0.0
+		b["box"] = Vector3(sin(half) * d, 0.3, 0.4)
+		b["amount"] = 10 + 6 * k
+		b["dir"] = Vector3(0, 0.4, 1)
+		b["spread"] = rad_to_deg(half)
+		particles(root, b)
+	flash(root, Vector3(0, 0.8, 0.8), rec.accent, 1.6, 0.18)
+	var tw := wedge.create_tween()
+	tw.tween_method(func(v: float) -> void: fill.albedo_color = Color(1, 1, 1, v), 1.0, 0.0, 0.5).set_delay(0.12)
 
 
 ## Draws an AreaEffect while it waits: its ground pattern filling toward the
@@ -1033,6 +1130,20 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 			sph.height = 1.0
 			_mesh(head, sph, hot, Vector3.ZERO, Vector3.ZERO).scale = Vector3(w * 2.6, w * 0.25, w * 0.5)
 			_mesh(head, sph, core, Vector3(0, 0, w * 0.1), Vector3.ZERO).scale = Vector3(w * 1.8, w * 0.12, w * 0.25)
+		"front":
+			# A crackling wall `w` wide that bows forward in the middle: glowing
+			# slats with a white-hot core line and arcs jumping along it.
+			var n := clampi(int(w / 0.5), 4, 24)
+			for i in n:
+				var t := (float(i) + 0.5) / float(n) * 2.0 - 1.0
+				var x := t * w * 0.5
+				var z := (1.0 - t * t) * w * 0.08
+				var hgt := 1.1 + 0.35 * (1.0 - absf(t))
+				_mesh(head, _box(Vector3(w / float(n) * 0.8, hgt, 0.12)), hot, Vector3(x, hgt * 0.5 - 0.6, z), Vector3(0, -t * 18.0, 0))
+				_mesh(head, _box(Vector3(w / float(n) * 0.85, 0.08, 0.16)), core, Vector3(x, hgt - 0.6, z + 0.02), Vector3(0, -t * 18.0, 0))
+			var arcs := {"tex": "bolt", "col": rec.accent, "amount": clampi(int(w * 4.0), 12, 48), "life": 0.14,
+				"box": Vector3(w * 0.5, 0.5, 0.1), "speed": 0.0, "size": 0.7, "spin": true}
+			particles(head, arcs)
 		"claw":
 			var tip := PrismMesh.new()
 			tip.size = Vector3(w * 0.5, w * 0.7, w * 0.3)
