@@ -15,7 +15,7 @@ extends Node
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
-	"crit", "rooted", "knocked_up", "cooldown_reset", "hooked"]
+	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -62,6 +62,8 @@ static func dress_unit(u, is_online := false) -> void:
 	u.add_child(StatusFx.for_unit(u))
 	if u.is_champion:
 		u.add_child(RecallFx.for_champion(u, is_online))
+	if u.is_champion and ChargeFx.wanted(u):
+		u.add_child(ChargeFx.for_champion(u))
 	if u.is_champion and u.get("data") != null and u.data.passive != null and u.data.passive.trigger == "always":
 		AbilityFx.passive_idle(u, "passive:" + FxCatalog.champion_id(u))
 
@@ -129,6 +131,14 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		var rb = a.get("resist_buff")
 		if kind in ["shielded", "buffed", "guarded"] and rb != null and float(rb) > 0.0:
 			ev["rb"] = true
+	if kind == "charge_start" or kind == "charge_end":
+		# Hold-to-charge (Reel In): which key, how long a full charge takes,
+		# and whether the charge ended by firing.
+		ev["key"] = info.get("key", "")
+		if info.has("dur"):
+			ev["dur"] = info["dur"]
+		if kind == "charge_end":
+			ev["fired"] = info.get("fired", false)
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
 	if kind == "crit":
@@ -183,6 +193,13 @@ static func play(ev: Dictionary) -> void:
 			var ku = ev.get("unit")
 			if ku != null and is_instance_valid(ku) and ku.get("puppet") == true:
 				ku.airborne_until = maxf(ku.airborne_until, Game.match_time + float(ev.get("dur", 0.0)))
+		"charge_start", "charge_end":
+			# A puppet learns it is charging here; its ChargeFx draws the rings.
+			# (Offline the simulation's own charge state drives ChargeFx.)
+			var cu = ev.get("unit")
+			if cu != null and is_instance_valid(cu) and cu.get("puppet") == true and cu.get("charging_key") != null:
+				cu.charging_key = str(ev.get("key", "")) if ev["e"] == "charge_start" else ""
+				cu.charge_held = 0.0
 		"hooked":
 			# Only the wall latch draws here; a caught unit already shows the
 			# hook's tether and impact. Online this event also carries the

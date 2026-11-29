@@ -100,7 +100,9 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"ally_link": "cast_hook", "beacon": "cast_area", "scatter": "cast_dash", "reform": "cast_dash",
 	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse",
 	# Keel's Last Line.
-	"guard_allies": "cast_ally_shield"}
+	"guard_allies": "cast_ally_shield",
+	# Ion's Static Fan and Ion Storm.
+	"cone": "cast_area", "wave": "cast_skillshot"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -119,6 +121,7 @@ var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _voice_ready_at := {}
 var _channel_players := {}  # unit instance id -> AudioStreamPlayer3D
+var _charge_players := {}  # unit instance id -> AudioStreamPlayer3D (hold-to-charge sound)
 var _team_systems = null
 var _was_in_match := false
 var _settings_panel = null
@@ -429,6 +432,10 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"channel_cancel":
 			if unit != null:
 				_stop_channel(unit)
+		"charge_start":
+			play_charge(unit, info.get("key", ""))
+		"charge_end":
+			stop_charge(unit)
 		"teleport_start":
 			# The landing locks on: heard there by anyone who would see the
 			# marker (everyone for a base teleport).
@@ -572,6 +579,40 @@ func play_net_event(ev: Dictionary) -> void:
 				play_at("cleanse", pos)
 			if ev.get("e", "") == "shielded" and ev.get("src") == u and _heard(u):
 				play_at("cast_shield", pos, -6.0)
+		"charge_start":
+			play_charge(u, str(ev.get("key", "")))
+		"charge_end":
+			stop_charge(u)
+
+
+## A hold-to-charge ability (Reel In) starts charging: the Voyager's own
+## charge sound for `key` ("champions/salvor_r_charge"), a rising winch that
+## lasts the full charge, or the empower swell if it has none. stop_charge()
+## cuts it when the charge fires or drops.
+func play_charge(unit, key: String) -> void:
+	if unit == null or not is_instance_valid(unit) or not _heard(unit):
+		return
+	stop_charge(unit)
+	var own := champion_sound(unit, key.to_lower() + "_charge")
+	var p := play_at(own if own != "" else "cast_empower", unit.global_position, -2.0)
+	if p == null:
+		return
+	var id: int = unit.get_instance_id()
+	_charge_players[id] = p
+	p.tree_exiting.connect(func():
+		if _charge_players.get(id) == p:
+			_charge_players.erase(id))
+
+
+func stop_charge(unit) -> void:
+	if unit == null:
+		return
+	var id: int = unit.get_instance_id()
+	var p = _charge_players.get(id)
+	_charge_players.erase(id)
+	if p != null and is_instance_valid(p):
+		p.stop()
+		p.queue_free()
 
 
 func _stop_channel(unit) -> void:
