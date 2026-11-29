@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # One-time setup of a fresh Ubuntu 24.04 server (a Vultr instance) for
 # Ryan's Relay. Run as root from this folder:
-#   sudo bash setup-vps.sh "<deploy public key>"
-# It creates the `moba` user (deploys log in as it), the build folders
+#   sudo bash setup-vps.sh ["<admin public key>"]
+# It creates the `moba` user (the servers and updates run as it), the build folders
 # /opt/moba/main and /opt/moba/beta, the settings /etc/moba/{main,beta}.env,
-# installs the moba-server@ systemd service, lets `moba` restart only that
-# service, and opens SSH plus UDP 7777 (main) and 7778 (BETA) in the firewall.
+# installs the moba-server@ systemd service and the moba-update@ timers that
+# pull new builds from GitHub, lets `moba` restart only the game service, and
+# opens SSH plus UDP 7777 (main) and 7778 (BETA) in the firewall.
 # Safe to run again: it keeps existing settings files.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -19,6 +20,9 @@ for inst in main beta; do
 done
 install -m 644 moba-server@.service /etc/systemd/system/moba-server@.service
 install -m 755 deploy-instance.sh /usr/local/bin/moba-deploy
+install -m 755 update-instance.sh /usr/local/bin/moba-update
+install -m 644 moba-update@.service /etc/systemd/system/moba-update@.service
+install -m 644 moba-update@.timer /etc/systemd/system/moba-update@.timer
 
 # The deploy user may restart the game servers and read their logs, nothing else.
 cat > /etc/sudoers.d/moba-deploy <<'SUDO'
@@ -46,9 +50,12 @@ fi
 systemctl daemon-reload
 for inst in main beta; do
 	systemctl enable moba-server@$inst >/dev/null
+	# Pulls each new build from GitHub; the first run installs the current one.
+	systemctl enable --now moba-update@$inst.timer >/dev/null
 	# Start only once a build has been deployed.
 	if [ -x /opt/moba/$inst/MOBA.x86_64 ]; then
 		systemctl restart moba-server@$inst
 	fi
 done
-echo "Setup done. Deploy a build with: moba-deploy main /path/to/MOBA.x86_64"
+echo "Setup done. New builds install themselves within a few minutes of a merge."
+echo "Check with: systemctl list-timers 'moba-update@*'; journalctl -u moba-update@main"
