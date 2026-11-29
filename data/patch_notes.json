@@ -2,6 +2,14 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 199,
+			"date": "2026-11-29",
+			"title": "Bloom's Pollinate blooms with its own look, sound and icon",
+			"notes": [
+				"Bloom, Pollinate: a pollen ring bursts from whoever Bloom touched, out to the heal's reach, petals rise around each ally it heals, and it has its own soft chime. New Pollinate icon. Online too."
+			]
+		},
+		{
 			"pr": 202,
 			"date": "2026-11-29",
 			"title": "Ion: Arc Pulse is wider, slower and slows; Ion Storm (W) is now Static Field and scales harder",
