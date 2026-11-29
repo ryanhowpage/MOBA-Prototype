@@ -213,6 +213,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 			camps.append(c)
 		for i in layout.major_camps.size():
 			var c := _camp(parent, layout.world(layout.major_camps[i], t), layout.major_camp, true)
+			c.side = t
 			c.cell_kind = layout.major_camp_cells[i] if i < layout.major_camp_cells.size() else ""
 			camps.append(c)
 	result["camps"] = camps

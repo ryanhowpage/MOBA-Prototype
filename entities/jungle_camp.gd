@@ -13,6 +13,13 @@ var cell_kind := ""
 var alternate_cells := false
 ## Which model its monsters use (visuals/npc_models.gd); "" uses the data's.
 var model_id := ""
+## Whose side of the map the camp sits on (-1 if nobody's), for the HUD.
+var side := -1
+## Per team: the match second that team expects the camp back, or -1 if it
+## doesn't know (it neither cleared the camp nor saw it cleared). The first
+## spawn is on a fixed clock, so every team knows it. Read by
+## core/objective_timers.gd for fog-honest respawn timers on the HUD.
+var known_spawn_at := [-1.0, -1.0, -1.0]
 var monsters: Array = []
 var _timer := 0.0
 
@@ -21,6 +28,7 @@ func setup(d: CampData, major: bool) -> void:
 	data = d
 	is_major = major
 	_timer = d.first_spawn_seconds
+	known_spawn_at = [d.first_spawn_seconds, d.first_spawn_seconds, d.first_spawn_seconds]
 
 
 func _ready() -> void:
@@ -86,8 +94,22 @@ func _spawn() -> void:
 		monsters.append(m)
 
 
-func _on_monster_died(m, _killer) -> void:
+func _on_monster_died(m, killer) -> void:
+	if not is_alive():
+		_note_cleared(m, killer)
 	if cell_kind != "" and not is_alive() and Game.team_systems != null:
 		Game.team_systems.spawn_cell(cell_kind, Vector3(m.global_position.x, 0.0, m.global_position.z))
 		if alternate_cells:
 			cell_kind = "signal" if cell_kind == "power" else "power"
+
+
+## The camp was just cleared: the killer's team, and any team that could see
+## the last monster fall, now know when it comes back.
+func _note_cleared(m, killer) -> void:
+	var back := Game.match_time + _timer
+	var killer_team := -1
+	if killer != null and is_instance_valid(killer):
+		killer_team = killer.team
+	for t in Game.teams():
+		# A team that missed it loses whatever it thought it knew.
+		known_spawn_at[t] = back if t == killer_team or Game.can_see(t, m) else -1.0

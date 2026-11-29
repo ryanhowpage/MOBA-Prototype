@@ -139,6 +139,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 			camps.append(c)
 		for i in layout.major_camps.size():
 			var c := ThreeLaneMap._camp(parent, layout.world(layout.major_camps[i], t), layout.major_camp, true)
+			c.side = t
 			c.cell_kind = layout.major_camp_cells[i] if i < layout.major_camp_cells.size() else ""
 			c.alternate_cells = layout.alternate_cells
 			camps.append(c)

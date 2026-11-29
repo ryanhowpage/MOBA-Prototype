@@ -453,6 +453,8 @@ func _apply_private(me: Dictionary) -> void:
 	c.channel_left = me.channel_left
 	c.channel_time = me.channel_time
 	c.channel_label = me.channel_label
+	if me.has("objectives"):
+		c.objective_timers = me["objectives"]
 	var tp: Dictionary = me.get("teleport", {})
 	c.teleport_why = tp.get("why", "")
 	c.teleport_dests.clear()

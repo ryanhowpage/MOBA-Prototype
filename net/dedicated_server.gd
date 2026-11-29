@@ -90,7 +90,9 @@ signal disconnected
 ##     rows (16-bit field mask)).
 ## 25: champion files renamed (flashpoint, beepis, regolith, cordon), so
 ##     older clients name champions the server no longer has.
-const PROTOCOL_VERSION := 25
+## 26: private state carries "objectives", the objective respawn timers the
+##     player's team knows (core/objective_timers.gd).
+const PROTOCOL_VERSION := 26
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -975,6 +977,7 @@ func _private_state(c) -> Dictionary:
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
+		"objectives": ObjectiveTimers.known(c.team),
 	}
 
 

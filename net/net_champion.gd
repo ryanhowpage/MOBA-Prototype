@@ -26,6 +26,9 @@ var net: DedicatedServer = null
 ## on the minimap while picking.
 var teleport_why := "Base teleport is only on the 5v5 map"
 var teleport_dests: Array = []
+## Objective respawn timers our team knows (core/objective_timers.gd), from
+## the server's private state, for the HUD.
+var objective_timers: Array = []
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
 var _move_wait := 0.0
 ## Where the last move order sent us (predicted locally), or null.
