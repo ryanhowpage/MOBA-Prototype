@@ -326,7 +326,6 @@ func _build_player_view() -> void:
 	add_child(_hud)
 	controller.hud = _hud
 	_hud.minimap_move.connect(controller.minimap_move)
-	_hud.notice("Welcome to " + MatchSetup.map_title(Game.map_id), DarkRelay.UI_LINE)
 
 
 func _on_gone(ids: PackedInt32Array) -> void:

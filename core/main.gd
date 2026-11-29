@@ -127,7 +127,6 @@ func _start_match() -> void:
 	controller.hud = hud
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
-	hud.notice("Welcome to " + MatchSetup.map_title(Game.map_id), DarkRelay.UI_LINE)
 	_started = true
 
 
