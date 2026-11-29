@@ -95,7 +95,7 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	# Astronaut's new kinds borrow the nearest generic cast sound.
 	"ally_pull": "cast_hook", "pin_shot": "cast_skillshot", "corridor": "cast_dash",
 	# Keel's Last Line.
-	"guard_allies": "cast_ally_shield"}
+	"guard_allies": "cast_ally_shield", "cone": "cast_area", "wave": "cast_skillshot"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).

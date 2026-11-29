@@ -338,6 +338,31 @@ def k_guard(P, d):
     return mix(chord * env(n, 0.03, d * 0.4, 0.5, d * 0.4) * 0.55, clang)
 
 
+def k_cone(P, d):
+    """A fan of energy thrown forward (Static Fan): a sharp crack that splits
+    into three detuned zaps fanning out left to right, over a hiss burst."""
+    n = int(SR * d)
+    crack = lp2(noise(d), sweep(9000, 1200, d)) * perc(n, decay=0.05)
+    zaps = mix(*[at(V(P, sweep(1800 + 300 * k, 500 + 150 * k, 0.16)) * perc(int(SR * 0.16), decay=0.05) * 0.5, 0.02 + 0.035 * k)
+                 for k in range(3)])
+    body = V(P, sweep(500, 180, d)) * perc(n, decay=d * 0.4) * 0.35
+    return mix(crack * 0.8, zaps, body)
+
+
+def k_wave(P, d):
+    """A slow wall of static rolling out (Ion Storm): a low surge that swells
+    and passes, a crackling noise bed that grows with it, and a deep rumble."""
+    n = int(SR * d)
+    swell = np.sin(np.linspace(0, np.pi, n)) ** 0.8
+    rumble = lp2(V(P, 55, d) + V(P, 55.7, d), 300) * swell * 0.6
+    bed = bandpass(noise(d), 1200, 6000) * swell * 0.45
+    rng_w = np.random.default_rng(7)
+    pops = mix(*[at(N(P, 0.03) * perc(int(SR * 0.03), decay=0.006) * 0.8, float(t))
+                 for t in np.sort(rng_w.uniform(0.05, d - 0.1, 18))])
+    surge = V(P, sweep(90, 260, d)) * env(n, d * 0.3, d * 0.3, 0.3, d * 0.3) * 0.35
+    return mix(rumble, bed, pops * swell[: len(pops)] if len(pops) <= n else pops, surge)
+
+
 def k_spin(P, d):
     """A spin that hits all around (Coil's Magnet Spin): a whirling whoosh
     that pans in and out of focus twice, with a rising hum under it."""
@@ -365,7 +390,7 @@ KINDS = {
     "ally_heal": (k_heal, 0.8), "engage_dash": (k_engage, 0.5), "hook": (k_hook, 0.45),
     "field": (k_field, 0.9), "haste": (k_haste, 0.45), "repulse": (k_repulse, 0.6), "blink": (k_blink, 0.35),
     "pin_shot": (k_skillshot, 0.4), "ally_pull": (k_hook, 0.5), "corridor": (k_dash, 0.7),
-    "guard_allies": (k_guard, 0.8),
+    "guard_allies": (k_guard, 0.8), "cone": (k_cone, 0.4), "wave": (k_wave, 1.1),
 }
 
 

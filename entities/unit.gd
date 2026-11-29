@@ -641,7 +641,7 @@ func _tick_leash(delta: float) -> void:
 func apply_slow(pct: float, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
 		return
-	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.9)
+	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.99)
 	slow_time = maxf(slow_time, cc_duration(duration))
 
 

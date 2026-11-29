@@ -107,8 +107,8 @@ const RECIPES := {
 
 	"ion:Q": ["6A96FF", "FFFFFF", "arcs", "", "burst", "bolt"],
 	"ion:W": ["4A6BFF", "B0D5FF", "arcs", "cracks", "sigil", ""],
-	"ion:E": ["9AB8FF", "FFFFFF", "arcs", "", "implode", ""],
-	"ion:R": ["756AFF", "6AA4FF", "arcs", "vortex", "pillar", ""],
+	"ion:E": ["8FB0FF", "FFFFFF", "arcs", "spokes", "wings", ""],
+	"ion:R": ["756AFF", "6AA4FF", "arcs", "waves", "pillar", "front"],
 	"passive:ion": ["B0C7FF", "F1FF9A", "arcs", "", "burst", ""],
 
 	"cordon:Q": ["40F0CD", "FFFFFF", "hexes", "", "burst", "disc"],
@@ -264,8 +264,8 @@ static func fallback(key: String, kind := "") -> Dictionary:
 	var motifs: Array = AbilityFx.MOTIFS.keys()
 	var grounds: Array = AbilityFx.GROUNDS.keys()
 	var forms: Array = AbilityFx.FORMS
-	var shapes: Array = AbilityFx.SHAPES
+	var shapes: Array = AbilityFx.SHAPES.filter(func(x: String) -> bool: return x != "front")
 	var c := Color.from_hsv(float(h % 360) / 360.0, 0.6, 1.0)
 	return {"key": key, "color": c, "accent": c.lightened(0.5), "motif": motifs[h % motifs.size()],
 		"ground": grounds[(h / 7) % grounds.size()], "form": forms[(h / 13) % forms.size()],
-		"shape": shapes[(h / 17) % shapes.size()] if kind in ["skillshot", "hook", "grapple"] else ""}
+		"shape": shapes[(h / 17) % shapes.size()] if kind in ["skillshot", "hook", "grapple"] else ("front" if kind == "wave" else "")}
