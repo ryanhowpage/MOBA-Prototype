@@ -151,6 +151,7 @@ static func play(ev: Dictionary) -> void:
 	match ev.get("e", ""):
 		"cast":
 			AbilityFx.cast(ev)
+			_puppet_cast_pose(ev)
 		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
 			AbilityFx.buff(ev)
 		"ability_hit", "spell_hit":
@@ -159,6 +160,11 @@ static func play(ev: Dictionary) -> void:
 			var pu = ev.get("unit")
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				pu.passive_alternate = int(ev["ch"]) == 1
+			# Coil's Polarity shock: other players' Coil shows its charged look
+			# for as long as the charges last (BETA has no status bit left for it).
+			if ev.get("pe", "") == "chain_shock" and pu != null and is_instance_valid(pu) and pu.get("puppet") == true \
+					and pu.get("data") != null and pu.data.passive != null:
+				pu.charged_until = Game.match_time + pu.data.passive.stack_duration
 			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
 			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				if ev.get("pe", "") == "spellblade":
@@ -195,6 +201,22 @@ static func play(ev: Dictionary) -> void:
 			if cu != null and is_instance_valid(cu) and cu.get("puppet") == true and cu.get("charging_key") != null:
 				cu.charging_key = str(ev.get("key", "")) if ev["e"] == "charge_start" else ""
 				cu.charge_held = 0.0
+
+
+## Online, other players' Voyagers are puppets that never cast themselves:
+## their cast event plays the model's cast animation (Coil's spin and slam
+## poses need the key). Offline and for your own predicted casts the model
+## already got on_cast.
+static func _puppet_cast_pose(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	if u == null or not is_instance_valid(u) or u.get("puppet") != true:
+		return
+	var m = u.get("model")
+	if m == null or not is_instance_valid(m) or not m.has_method("on_cast"):
+		return
+	var st: String = ev.get("st", "")
+	m.cast_key = st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
+	m.on_cast(ev.get("ak", ""))
 
 
 ## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit

@@ -2,6 +2,21 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "PR 208",
+			"date": "2026-11-29",
+			"commit": "coil-rework",
+			"title": "Coil rework from main: Polarity charges, Magnet Spin and Polar Slam",
+			"notes": [
+				"Coil, Polarity (passive): no longer shields Coil every 3rd attack. Each auto-attack on a unit (minions and monsters too, not structures) now adds a charge, up to 5. Charges last 4 s and every attack refreshes them. Once Coil has 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level) + 20% KIN energy damage. The HUD passive icon shows the charge count and a timer bar, Coil sparks while fully charged, and each shock arcs lightning through the crowd with its own zap sound.",
+				"Coil, Q: Magnet Grab is replaced by Magnet Spin. Coil spins, hitting every enemy within 2.5 m for 50 (+25 per rank) + 50% KIN kinetic damage and slowing them 35% for 1.5 s. Cooldown 9 s (-0.5 s per rank), 45 mana. New spin animation, effect, sound and icon.",
+				"Coil, W: Repel is replaced by Polar Slam. Coil slams the ground: after 0.25 s, enemies within 2.5 m take 45 (+15 per rank) + 40% KIN kinetic damage and are stunned for 0.75 s. Coil gets a shield of 60 (+25 per rank) + 8% of bonus health for 2.5 s on cast, so it outlasts the stun. Cooldown 12 s (-0.5 s per rank), 45 mana. New slam animation, effect, sound and icon.",
+				"Coil, E: Charged Fist resets Coil's attack timer, so the empowered punch comes out at once (it already did; the tooltip now says so for every empowered attack). R Magnetic Collapse is unchanged.",
+				"Coil talents: Overcharged Grab is now Overcharged Spin (Magnet Spin stuns for 0.5 s). Long Cable is now Wide Spin (Magnet Spin reaches 1 m farther). Attract now makes Polar Slam pull every enemy within 4 m in to Coil before it lands. Shock Repel is now Shock Slam (Polar Slam stuns 0.25 s longer).",
+				"Coil bots spin when enemies are within 2.5 m and slam when an enemy Voyager is within 2 m. Coil's lore, kit text, suggested builds (Grab tank is now Slam tank) and README row match the new kit.",
+				"Online: Coil's charges, spark look, spin and slam animations, effects and sounds all show for every player. Other players' Voyagers now play their cast animations online too. Protocol version 42 on BETA. On BETA, other players see Coil's spark look from its first shock, since BETA has no status bit left for it."
+			]
+		},
+		{
 			"title": "Salvor's Reel In charges while you hold R",
 			"date": "2026-11-29",
 			"notes": [
