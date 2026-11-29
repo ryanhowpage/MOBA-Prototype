@@ -21,6 +21,8 @@ const FOUNTAIN_RADIUS := 6.0
 const MAX_ATTACK_SPEED := 2.5
 const MAX_ARMOR_PEN := 0.9
 const MAX_ENERGY_PEN := 0.9
+## Most tenacity a champion can have, however many sources stack.
+const MAX_TENACITY := 0.4
 
 var data: ChampionData
 var is_player := false
@@ -1380,6 +1382,7 @@ func recalculate_stats() -> void:
 	crit_damage = maxf(0.0, data.crit_damage + float(b.get("crit_damage", 0.0)))
 	spell_crit_chance = maxf(0.0, data.spell_crit_chance + float(b.get("spell_crit_chance", 0.0)))
 	spell_crit_damage = maxf(0.0, data.spell_crit_damage + float(b.get("spell_crit_damage", 0.0)))
+	tenacity = clampf(float(b.get("tenacity", 0.0)), 0.0, MAX_TENACITY)
 	# Stat points' percent bonuses scale the totals above.
 	max_hp *= 1.0 + float(pct.get("max_hp", 0.0))
 	max_mana *= 1.0 + float(pct.get("max_mana", 0.0))

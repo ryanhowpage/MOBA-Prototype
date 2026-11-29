@@ -481,7 +481,7 @@ func _update_roaming() -> void:
 ## seconds while held, alive or dead, like base passive income (unskimmed). It
 ## does not count toward the quest, so the quest still asks for play.
 func _tick_quest_passive(delta: float) -> void:
-	var it := find_effect("utility_quest")
+	var it := _passive_gold_item()
 	if it == null:
 		_quest_passive_time = 0.0
 		return
@@ -496,10 +496,20 @@ func _tick_quest_passive(delta: float) -> void:
 
 
 ## Gold per `passive_gold_interval` the champion's items add to base passive
-## income right now (the utility quest item's passive_gold), for the HUD.
+## income right now (the utility quest item's passive_gold, or after the
+## quest its ward-slot upgrade's), for the HUD.
 func item_passive_gold() -> float:
-	var it := find_effect("utility_quest")
+	var it := _passive_gold_item()
 	return it.param("passive_gold", 0.0) if it != null else 0.0
+
+
+## The item paying passive income: the utility quest item, else a ward-slot
+## item with `passive_gold` (Relay Beacon). Selling it ends the income.
+func _passive_gold_item() -> ItemData:
+	var it := find_effect("utility_quest")
+	if it == null and ward != null and ward.param("passive_gold", 0.0) > 0.0:
+		it = ward
+	return it
 
 
 func _earn_quest_gold(it: ItemData, amount: float) -> void:
