@@ -5,6 +5,8 @@ extends Node
 ##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/beepis.tres
 ## Options: --address=<server>  --port=N  --champion=res://data/x.tres  --stay=SECONDS
 ##   --fx  build ability and recall effects even headless (they're checked too)
+##   --sound  play sound even headless, and check our cast makes our Voyager's
+##            own sound and Voyagers' attacks are heard (from server events)
 ## It joins like the main menu does, opens the real client scene and plays a
 ## little through the same objects the mouse and keyboard use (NetChampion
 ## orders, the shop): it checks the HUD and puppets appear, a move order moves
@@ -19,6 +21,8 @@ extends Node
 ## with them, that F reaches the server, and that everyone's spells arrive.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+var _sound := false
+var _sounds: Array = []
 var _failures := 0
 var _net: DedicatedServer
 var _pilot: DraftAutopilot
@@ -53,6 +57,11 @@ func _start() -> void:
 			_stay = a.get_slice("=", 1).to_float()
 		elif a == "--fx":
 			AbilityFx.force = true
+		elif a == "--sound":
+			_sound = true
+			Audio.enabled = true
+			Audio.cull_distance = INF
+			Audio.played.connect(func(snd: String) -> void: _sounds.append(snd))
 	# Never hang a test run: give up after two minutes (plus any --stay).
 	get_tree().create_timer(120.0 + _stay).timeout.connect(func() -> void:
 		_check(false, "finished in time")
@@ -172,8 +181,19 @@ func _run() -> void:
 		await _wait(0.2)
 		_check(me.can_cast(key), "%s is ready to cast (mana %.0f)" % [key, me.mana])
 		me.cast(key, me.global_position + Vector3(4.0, 0.0, 0.0))
+		# Shown at once, before any answer could come back from the server.
+		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s starts its cooldown on screen at once" % key)
 		await _wait(0.5)
 		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s put it on cooldown (%.1f s)" % [key, me.cooldowns.get(key, 0.0)])
+		if _sound:
+			var own := "champions/%s_%s" % [Audio.voice_id(me), key.to_lower()]
+			var t2 := 0.0
+			while not _sounds.has(own) and t2 < 3.0:
+				await _wait(0.25)
+				t2 += 0.25
+			_check(_sounds.has(own), "our %s makes our Voyager's own sound online (%s)" % [key, own])
+			await _wait(1.0)
+			_check(_sounds.count(own) == 1, "it plays once, not again when the server's echo arrives (%d)" % _sounds.count(own))
 
 	# Utility spells chosen in the draft; F (Barrier Pulse) goes to the server.
 	await _wait(0.5)
@@ -352,6 +372,17 @@ func _run() -> void:
 		# and channels come from the server's events.
 		_check(_teleport_markers > 0, "bots' base teleports are drawn from the server's events (%d markers)" % _teleport_markers)
 
+	await _test_predicted_windup(me)
+
+	if _sound:
+		var is_attack := func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack")
+		var t3 := 0.0
+		# Bots reach the lanes and start trading within a few seconds.
+		while _sounds.filter(is_attack).is_empty() and t3 < 25.0:
+			await _wait(0.5)
+			t3 += 0.5
+		var attacks := _sounds.filter(is_attack)
+		_check(attacks.size() > 0, "Voyagers' basic attacks are heard online (%d)" % attacks.size())
 	if _stay > 0.0:
 		print("Staying %.0f s..." % _stay)
 		await _wait(_stay)
@@ -452,3 +483,51 @@ func _cheapest_buyable(c) -> ItemData:
 		if it.cost > 0 and not it.is_consumable() and Shop.can_buy(c, it) and (best == null or it.cost < best.cost):
 			best = it
 	return best
+
+
+## Right-click an enemy minion and walk up to it: the moment it is in range
+## the wind-up (nose glow, then the swing) starts on our screen, not a round
+## trip later. Last, since it walks us into the lane.
+func _test_predicted_windup(me) -> void:
+	var foe = null
+	var toward = null
+	for u in Game.units:
+		if is_instance_valid(u) and u is Tower and u.team != me.team:
+			toward = u.global_position
+	var looked := 0.0
+	while foe == null and looked < 30.0:
+		for u in Game.units:
+			if is_instance_valid(u) and u is Minion and u.team != me.team and u.alive and u.visible:
+				if foe == null or Game.flat_dist(me.global_position, u.global_position) \
+						< Game.flat_dist(me.global_position, foe.global_position):
+					foe = u
+		if foe == null:
+			if toward != null:
+				me.order_move(toward)
+			await _wait(0.25)
+			looked += 0.25
+	if foe != null:
+		me.order_attack(foe)
+		var waited := 0.0
+		while is_instance_valid(foe) and foe.alive and not me.in_attack_range(foe) and waited < 12.0:
+			me.order_attack(foe)
+			await get_tree().process_frame
+			waited += get_process_delta_time()
+		if is_instance_valid(foe) and foe.alive and me.in_attack_range(foe):
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_check(me.is_winding_up(), "an attack winds up the moment the enemy is in range (predicted)")
+			# Moving right after the swing: we walk at once on screen, but the
+			# move is held a moment so it can't cancel that hit on the server.
+			var t := 0.0
+			while me.is_winding_up() and t < 2.0:
+				await get_tree().process_frame
+				t += get_process_delta_time()
+			me.order_move(me.global_position + Vector3(0.0, 0.0, 3.0))
+			_check(me.hold_left() > 0.0 and me.can_predict_move(),
+				"a move right after a swing walks at once but lets the server land the hit (held %.0f ms)" % (me.hold_left() * 1000.0))
+		else:
+			print("SKIP  could not reach an enemy minion to test the predicted wind-up")
+		me.stop()
+	else:
+		print("SKIP  no enemy minion to test the predicted wind-up")
