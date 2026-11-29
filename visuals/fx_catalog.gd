@@ -218,8 +218,8 @@ const RECIPES := {
 	"passive:rivet": ["E8D18B", "FFFFFF", "steam", "", "crown", ""],
 
 	"salvor:Q": ["A0C040", "70FFAC", "scrap", "", "implode", "claw"],
-	"salvor:W": ["7FFF70", "AFC040", "scrap", "grid", "pillar", ""],
-	"salvor:E": ["9BB060", "B0FFBC", "scrap", "hex", "ring", ""],
+	"salvor:W": ["9BB060", "B0FFBC", "scrap", "hex", "ring", ""],
+	"salvor:E": ["7FFF70", "AFC040", "scrap", "grid", "pillar", ""],
 	"salvor:R": ["CEFF40", "70FFAC", "scrap", "vortex", "implode", ""],
 	"passive:salvor": ["B1D060", "FFFFFF", "scrap", "", "burst", ""],
 

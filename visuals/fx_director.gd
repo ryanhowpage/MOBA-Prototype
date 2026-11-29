@@ -101,6 +101,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		if kind == "passive" and unit != null and unit.get("passive_alternate") != null \
 				and unit.data != null and unit.data.passive != null and unit.data.passive.has_alternate():
 			ev["ch"] = 1 if unit.passive_alternate else 0
+	elif a == null and info.has("fx_key"):
+		# Effects with no ability (Bloom's Pollinate heal) name their recipe.
+		ev["st"] = str(info["fx_key"])
 	elif a != null:
 		ev["st"] = FxCatalog.key_for(caster, a, info)
 		ev["ak"] = a.kind

@@ -228,6 +228,11 @@ func _test_champion(d: ChampionData) -> void:
 	if d.passive != null:
 		_events.clear()
 		var before := _fx_count()
+		if d.passive.effect == "heal_near_target":
+			# It only shows when it heals someone: put Bloom by the enemy, hurt.
+			p.global_position = enemy.global_position + Vector3(1.0, 0, 0)
+			p.hp = p.max_hp * 0.5
+			p._passive_heal_ready.clear()
 		p._fire_passive(d.passive, enemy)
 		await _frames(2)
 		var ev := _event("passive", p)

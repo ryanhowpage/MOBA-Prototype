@@ -599,6 +599,8 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 	shield = maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
 	MatchStats.record_shield(source, self, shield - before)
+	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
+		source.on_support_or_damage(self)
 
 
 func _on_damaged(_amount: float, _source) -> void:

@@ -122,7 +122,10 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 			target.apply_stun(a.stun_duration)
 		Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
-		target.apply_slow(a.slow_pct, a.slow_duration)
+		var slow_for := a.slow_duration
+		if a.slow_after_stun:
+			slow_for += a.stun_duration
+		target.apply_slow(a.slow_pct, slow_for)
 	if a.silence_duration > 0.0:
 		target.apply_silence(a.silence_duration)
 	apply_nebula_hit(target, a)
@@ -323,6 +326,21 @@ static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void
 	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), spd, on_arrive)
 
 
+## A hook with hook_terrain that reached a wall at `at`: the caster is pulled
+## along the hook's line to just short of that spot.
+static func pull_to_terrain(caster, at: Vector3, dir: Vector3, a: AbilityData) -> void:
+	if caster == null or not is_instance_valid(caster) or not caster.alive or not caster.has_method("start_dash"):
+		return
+	var flat_dir := Vector3(dir.x, 0.0, dir.z).normalized()
+	var dest: Vector3 = Vector3(at.x, 0.0, at.z) - flat_dir * (caster.radius + 0.3)
+	dest = Game.push_out_of_rocks(dest, caster.radius) as Vector3
+	var travel: float = Game.flat_dist(caster.global_position, dest)
+	if travel <= 0.2:
+		return
+	Game.emit_fx("hooked", caster, Vector3(at.x, 0.0, at.z), {"ability": a, "source": caster, "terrain": true})
+	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), maxf(a.speed, 12.0))
+
+
 ## Grapple hit: the caster dashes to the enemy it caught.
 static func grapple_to(caster, t, a: AbilityData) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.alive or not t.alive:
@@ -505,6 +523,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Relics.on_support(caster, caster, "shield")
 			if a.root_duration > 0.0:
 				_root_around(caster, a)
+			if a.next_attack_window > 0.0 and "empower_ability" in caster:
+				caster._attack_cooldown = 0.0
+				caster.empower_time = a.next_attack_window
+				caster.empower_ability = a
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
 			var main_t = ally_target(caster, point, a.cast_range, a.dash_to_ally)
