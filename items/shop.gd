@@ -373,17 +373,34 @@ static func recommended_paths(data: Resource) -> Array:
 
 
 ## Item ids a bot follows for this champion data: one of its recommended
-## paths (data/items/champion_builds.tres), picked with `rng`, in buy order
-## (starter, boots, core, flex). Ids that are not items are dropped. Empty if
-## the Voyager has no paths, so the bot keeps its class build.
-static func bot_build_path(data: Resource, rng: RandomNumberGenerator) -> Array:
+## paths (data/items/champion_builds.tres), picked with `rng` (or path
+## `index` when given), in buy order (starter, boots, core, flex). Ids that
+## are not items are dropped, and so is a flex pick whose resist twin is
+## already on the path. When the path holds more items than the six slots
+## (the starter is sold for the last one), random flex picks are dropped
+## until it fits, so every flex pick gets bought by some bots. Empty if the
+## Voyager has no paths, so the bot keeps its class build.
+static func bot_build_path(data: Resource, rng: RandomNumberGenerator, index := -1) -> Array:
 	var paths := recommended_paths(data)
 	if paths.is_empty():
 		return []
+	var path: Dictionary = paths[index if index >= 0 and index < paths.size() else rng.randi() % paths.size()]
+	var flex := []
+	for pick in path.get("flex", []):
+		flex.append(str(pick[0]))
 	var out := []
-	for id in ChampionBuilds.path_items(paths[rng.randi() % paths.size()]):
+	for id in ChampionBuilds.path_items(path):
 		if get_item(str(id)) != null and not out.has(str(id)) and not _twin_listed(str(id), out):
 			out.append(str(id))
+	var extra := -Inventory.ITEM_SLOTS
+	for id in out:
+		if get_item(id).tier != "starter":
+			extra += 1
+	var droppable := flex.filter(func(id): return out.has(id))
+	while extra > 0 and not droppable.is_empty():
+		var drop: String = droppable.pop_at(rng.randi() % droppable.size())
+		out.erase(drop)
+		extra -= 1
 	return out
 
 
