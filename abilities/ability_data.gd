@@ -106,6 +106,9 @@ extends Resource
 ## Movement slow on each enemy hit, as a share: 0.3 means 30% slower.
 @export var slow_pct := 0.0
 @export var slow_duration := 0.0
+## The slow starts once the stun ends: it lasts stun_duration + slow_duration
+## from the hit (Ion's Arc Pulse).
+@export var slow_after_stun := false
 ## ally_shield / ally_heal: the caster also gets it when it targets someone else.
 @export var also_caster := false
 ## ally_shield / ally_heal / haste: also every other allied champion within
@@ -119,6 +122,9 @@ extends Resource
 @export_group("Movement and buffs")
 ## hook: how far the enemy hit is pulled toward the caster, in meters.
 @export var pull_distance := 0.0
+## hook: if the hook reaches a wall, rock or the map edge before any enemy,
+## the caster is pulled to that spot instead, stopping just short of it.
+@export var hook_terrain := false
 ## repulse: how far each enemy hit is knocked away, in meters.
 @export var knockback := 0.0
 ## haste: bonus movement speed as a share (0.3 = 30% faster).
@@ -169,6 +175,12 @@ extends Resource
 ## seconds, and the caster gains perm_hp_per_champion max health for the rest
 ## of the match for each enemy Voyager caught (Ballast Plating).
 @export var root_duration := 0.0
+## shield: also resets your attack timer, and your next auto-attack within
+## this many seconds carries next_attack_root (Salvor's Hull Patch).
+@export var next_attack_window := 0.0
+## The auto-attack readied by next_attack_window roots its target for this
+## many seconds.
+@export var next_attack_root := 0.0
 @export var perm_hp_per_champion := 0.0
 ## The stun is a knock-up: hit enemies are thrown into the air for
 ## stun_duration (Keel's Anchor Drop).

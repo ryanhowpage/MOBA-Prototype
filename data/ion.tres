@@ -17,21 +17,24 @@ damage = 70.0
 ap_ratio = 0.65
 damage_type = "energy"
 cast_range = 9.0
-speed = 26.0
-width = 0.5
+speed = 16.0
+width = 1.2
 stun_duration = 0.6
+slow_pct = 0.4
+slow_duration = 1.5
+slow_after_stun = true
 damage_per_rank = 35.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Ion Storm"
+display_name = "Static Field"
 kind = "field"
 cooldown = 12.0
 mana_cost = 65.0
 damage = 35.0
-ap_ratio = 0.2
+ap_ratio = 0.35
 damage_type = "energy"
 cast_range = 8.0
 radius = 2.4
@@ -100,14 +103,14 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Static Storm"
-description = "Ion Storm also silences enemies while they stand in it."
+description = "Static Field also silences enemies while they stand in it."
 ability_mods = {"W": {"silence_duration": 0.6}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Storm Front"
-description = "Ion Storm covers 0.8 m more and lasts 1 s longer."
+description = "Static Field covers 0.8 m more and lasts 1 s longer."
 ability_mods = {"W": {"radius": 0.8, "duration": 1.0}}
 bot_weight = 0.8
 
