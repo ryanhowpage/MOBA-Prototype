@@ -2,7 +2,8 @@ extends Node
 ## Headless bot soak test for the whole roster. Run from the project folder:
 ##   godot --headless --path . res://tests/bot_roster_smoke.tscn
 ## Plays 3v3 bot matches at 4x speed, rotating every champion in res://data/
-## through the bot slots, and checks that every bot casts at least one ability,
+## through the bot slots, and checks that every bot casts at least MIN_CASTS
+## of its three basic abilities (it prints the ones it skipped, with their kind),
 ## nobody ends up off the map or with broken health, and the match keeps going.
 ## Watch the output for SCRIPT ERROR lines too.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -12,6 +13,9 @@ const GAME_SECONDS := 70.0
 ## spend that long walking without meeting an enemy) get more time, in steps,
 ## up to this much game time in all.
 const MAX_GAME_SECONDS := 180.0
+## Basic abilities (Q, W, E) every bot must have used. Some kinds only fire in
+## a narrow moment (a shield when hurt, a dash to escape), so not all three.
+const MIN_CASTS := 2
 const EXTRA_STEP := 10.0
 const SPEED := 4.0
 
@@ -79,21 +83,35 @@ func _play(group: Array) -> void:
 		await get_tree().create_timer(EXTRA_STEP / SPEED, true, false, true).timeout
 		played += EXTRA_STEP
 	if played > GAME_SECONDS:
-		print("(played %d game seconds so every bot met an enemy)" % int(played))
+		print("(played %d game seconds so every bot could use its abilities)" % int(played))
 	Engine.time_scale = 1.0
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.is_champion) or u.is_player:
 			continue
-		var cast: int = u.seen_abilities.size()
-		_check(cast > 0, "%s (%s) cast %d of 3 abilities" % [u.data.display_name, "blue" if u.team == Game.TEAM_BLUE else "red", cast])
+		var cast := _basic_casts(u)
+		var skipped := PackedStringArray()
+		for k in ["Q", "W", "E"]:
+			if not u.seen_abilities.has(k):
+				skipped.append("%s %s (%s)" % [k, u.base_abilities[k].display_name, u.base_abilities[k].kind])
+		_check(cast >= MIN_CASTS, "%s (%s) cast %d of 3 basic abilities%s" % [u.data.display_name, "blue" if u.team == Game.TEAM_BLUE else "red", cast,
+			"" if skipped.is_empty() else ", skipped " + ", ".join(skipped)])
 		var p: Vector3 = u.global_position
 		_check(absf(p.x) <= Game.map_half.x + 0.01 and absf(p.z) <= Game.map_half.y + 0.01 and is_finite(u.hp) and u.hp <= u.max_hp + 0.01, "%s stays on the map with sane health" % u.data.display_name)
 
 
-## Living or dead bot champions that haven't cast an ability yet.
+## Living or dead bot champions that haven't cast MIN_CASTS basic abilities yet.
 func _bots_without_casts() -> int:
 	var n := 0
 	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and not u.is_player and u.seen_abilities.is_empty():
+		if is_instance_valid(u) and u.is_champion and not u.is_player and _basic_casts(u) < MIN_CASTS:
+			n += 1
+	return n
+
+
+## How many of Q, W and E the other team has seen `u` use.
+func _basic_casts(u) -> int:
+	var n := 0
+	for k in ["Q", "W", "E"]:
+		if u.seen_abilities.has(k):
 			n += 1
 	return n
