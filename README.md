@@ -97,9 +97,9 @@ who leaves. Each match starts with a lobby and a Voyager draft; after a match
 everyone goes back to the lobby (same seats) for the next draft.
 
 - **Join:** Multiplayer, type the server's address and port, press Join.
-  Ryan's server is at **100.67.225.104**, port **7777** (a Tailscale
-  address: join Ryan's tailnet first). For another server, use its LAN IP or
-  Tailscale address. You get a seat on the team with fewer players; click any
+  The live server is **149.28.122.181**, port **7777**; it runs main only.
+  The BETA is hosted locally on Ryan's PC (port **7778**). For another
+  server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any
   bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
@@ -315,7 +315,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that deals more damage to wounded targets | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
 
-**Astronaut** (the 30th Voyager, from home) has the most unusual kit. His passive, **Field Samples**, drops a sample every 30 s from 1:30 at a random spot within 25 m of him; only his team sees it, and any ally who walks over it collects it for good. Every 8 s his next attack is a Charged Glove (20 + 6 per sample bonus energy damage and a 20% slow); each sample adds 0.15 m to Safety Tether (up to +3 m), 10 samples make Lifeline heal too, and 20 take 20 s off his ultimate. His R, **Slingshot Corridor**, opens a one-way corridor (20 / 28 / 36 m) for 10 s that crosses walls; any Voyager who steps into its mouth, ally or enemy, rides it at 3x speed and can't act until the far end, where allies get 25% move speed for 3 s. Talents can make the corridor allies-only (level 20) or add a Zero-G pulse at the exit that freezes enemies for 1 s (level 25). Tests: `godot --headless --path . res://tests/astronaut_smoke.tscn`, and on The Delta (three teams) `res://tests/astronaut_delta_smoke.tscn`.
+**Astronaut** (the 24th Voyager, from home) has the most unusual kit. His passive, **Field Samples**, drops a sample every 30 s from 1:30 at a random spot within 25 m of him; only his team sees it, and any ally who walks over it collects it for good. Every 8 s his next attack is a Charged Glove (20 + 6 per sample bonus energy damage and a 20% slow); each sample adds 0.15 m to Safety Tether (up to +3 m), 10 samples make Lifeline heal too, and 20 take 20 s off his ultimate. His R, **Slingshot Corridor**, opens a one-way corridor (20 / 28 / 36 m) for 10 s that crosses walls; any Voyager who steps into its mouth, ally or enemy, rides it at 3x speed and can't act until the far end, where allies get 25% move speed for 3 s. Talents can make the corridor allies-only (level 20) or add a Zero-G pulse at the exit that freezes enemies for 1 s (level 25). Tests: `godot --headless --path . res://tests/astronaut_smoke.tscn`, and on The Delta (three teams) `res://tests/astronaut_delta_smoke.tscn`.
 
 Ally abilities go to the allied Voyager nearest your cursor (within range), or to you if no ally is in range. Stunned Voyagers show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
 
