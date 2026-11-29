@@ -116,7 +116,12 @@ func _build_visual() -> void:
 
 
 func _think(_delta: float) -> void:
-	var enemies := Game.visible_enemies_of(team)
+	# Range is checked once per enemy, and only for the few near enough to
+	# pass Game.visible_enemies_near's box test.
+	var enemies := []
+	for e in Game.visible_enemies_near(team, global_position, attack_range + radius):
+		if in_attack_range(e):
+			enemies.append(e)
 	var helper = _help_target(enemies)
 	if helper != null:
 		attack_target = helper
@@ -127,7 +132,7 @@ func _think(_delta: float) -> void:
 	var best = null
 	var best_score := INF
 	for e in enemies:
-		if e.is_ward or e.is_monster or not in_attack_range(e):
+		if e.is_ward or e.is_monster:
 			continue
 		var score: float = Game.flat_dist(global_position, e.global_position)
 		if e.is_champion:
@@ -138,14 +143,17 @@ func _think(_delta: float) -> void:
 	attack_target = best
 
 
-## `enemies`: the visible enemies, as Game.visible_enemies_of gives them.
+## `enemies`: the visible enemies in attack range, in Game.units order.
+## The first champion among them that called for help, if an allied
+## champion stands near this tower.
 func _help_target(enemies: Array):
 	for e in enemies:
-		if e.is_champion and e.call_for_help_time > 0.0 and in_attack_range(e):
+		if e.is_champion and e.call_for_help_time > 0.0:
 			for a in Game.units:
 				if is_instance_valid(a) and a.alive and a.is_champion and a.team == team:
 					if Game.flat_dist(a.global_position, global_position) <= attack_range + radius + 3.0:
 						return e
+			return null
 	return null
 
 
