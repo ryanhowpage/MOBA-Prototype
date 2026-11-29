@@ -2,6 +2,15 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 202,
+			"date": "2026-11-29",
+			"title": "Ion: Arc Pulse is wider, slower and slows; Ion Storm (W) is now Static Field and scales harder",
+			"notes": [
+				"Arc Pulse is wider (1.2 m, was 0.5 m) and flies slower (16 m/s, was 26 m/s). It still stuns for 0.6 s, and now also slows by 40% for 1.5 s after the stun ends.",
+				"Ion's W zone is renamed Static Field (it was Ion Storm). Its damage per tick now scales with 35% NRG (was 20%). Its talents are renamed to match."
+			]
+		},
+		{
 			"pr": 198,
 			"date": "2026-11-29",
 			"title": "Bloom: new Pollinate passive spreads healing, and Bloom is sturdier",
