@@ -1496,7 +1496,7 @@ func passive_condition_met(p: PassiveData, target) -> bool:
 func _fire_passive(p: PassiveData, target) -> void:
 	passive_cooldown_left = p.cooldown
 	var eff: String = p.effect
-	if p.alternate_effect != "":
+	if p.has_alternate():
 		if passive_alternate:
 			eff = p.alternate_effect
 		passive_alternate = not passive_alternate

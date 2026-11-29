@@ -241,7 +241,7 @@ func _draw_passive(font: Font) -> void:
 		for i in n:
 			var px := r.position.x + 4 + i * (r.size.x - 8) / n
 			draw_rect(Rect2(px, r.end.y - 7, (r.size.x - 8) / n - 2, 4), COL_PASSIVE if i < champ.attack_counter else Color(0.25, 0.22, 0.32))
-	if p.alternate_effect != "":
+	if p.has_alternate():
 		# Which of the two alternating effects fires next (Chorus's chords),
 		# as a colored tab under the icon with its name.
 		var alt: bool = champ.passive_alternate

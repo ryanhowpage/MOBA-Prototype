@@ -79,7 +79,7 @@ extends Resource
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
-@export_enum("", "shield_allies", "heal_allies", "damage_enemies", "slow_target", "haste_self") var alternate_effect: String = ""
+@export_enum("none", "shield_allies", "heal_allies", "damage_enemies", "slow_target", "haste_self") var alternate_effect: String = "none"
 ## Radius for the alternate effect (0 = use `radius`).
 @export var alternate_radius := 0.0
 ## Names shown on the HUD for which of the two comes next (Chorus's chords).
@@ -158,6 +158,11 @@ extends Resource
 
 
 ## The effect's number for `champ` right now.
+## True if this passive alternates between `effect` and `alternate_effect`.
+func has_alternate() -> bool:
+	return alternate_effect != "" and alternate_effect != "none"
+
+
 func amount_for(champ) -> float:
 	var samples = champ.get("samples_collected")
 	return amount + amount_per_level * (champ.level - 1) + ad_ratio * champ.attack_damage \
