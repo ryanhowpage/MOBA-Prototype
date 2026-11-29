@@ -8,8 +8,8 @@ extends PanelContainer
 ## you own); right-click it (or press Buy) to buy it. Prices shown are what
 ## you would pay now, after components you already own.
 ##
-## The search box matches item names, identities and stat names ("AP",
-## "lifesteal"). The stat chips under it filter by the stats an item gives;
+## The search box matches item names, identities and stat names ("NRG",
+## "kinetic", "lifesteal"). The stat chips under it filter by the stats an item gives;
 ## pick several to see only items with all of them. Chips come from
 ## ItemData.STAT_FIELDS, so a new stat field gets a chip with no code change
 ## (STAT_CHIPS only gives fields short names and groups related ones).
@@ -33,7 +33,7 @@ const REC_ICON := 40
 ## a chip of their own named from the field, and chips no item uses are
 ## hidden, so this list never has to keep up with item changes.
 const STAT_CHIPS := [
-	["AD", ["attack_damage"]], ["AP", ["ability_power"]],
+	["KIN", ["attack_damage"]], ["NRG", ["ability_power"]],
 	["Attack speed", ["attack_speed_pct"]], ["Crit", ["crit_chance", "crit_damage"]],
 	["Spell crit", ["spell_crit_chance", "spell_crit_damage"]],
 	["Armor pen", ["armor_pen", "flat_armor_pen"]], ["Energy pen", ["energy_pen", "flat_energy_pen"]],
@@ -43,6 +43,9 @@ const STAT_CHIPS := [
 	["Mana regen", ["mana_regen"]], ["Move speed", ["move_speed"]],
 	["Heal and shield", ["heal_shield_power"]],
 ]
+## Full stat names the search box also matches for a chip, so "kinetic"
+## finds KIN items and "energy" finds NRG items.
+const CHIP_ALIASES := {"KIN": "kinetic", "NRG": "energy"}
 ## Chips that are not stats: [label, key].
 const EXTRA_CHIPS := [["Active", "active"], ["Boots", "boots"]]
 
@@ -364,7 +367,7 @@ func _build_filters(parent: VBoxContainer) -> void:
 	row.add_theme_constant_override("separation", 8)
 	parent.add_child(row)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search items or stats (e.g. AP, lifesteal)"
+	_search.placeholder_text = "Search items or stats (e.g. NRG, lifesteal)"
 	_search.clear_button_enabled = true
 	_search.custom_minimum_size = Vector2(320, 30)
 	_search.add_theme_font_size_override("font_size", 14)
@@ -451,7 +454,7 @@ func item_matches(it: ItemData) -> bool:
 	var hay := "%s %s %s" % [it.display_name, it.identity, it.stat_text()]
 	for chip in _chips:
 		if _chip_matches(chip, it):
-			hay += " " + chip["label"]
+			hay += " " + chip["label"] + " " + str(CHIP_ALIASES.get(chip["label"], ""))
 	hay = hay.to_lower()
 	# Every word must appear somewhere: "crit ad" finds items with both.
 	for word in query.split(" ", false):

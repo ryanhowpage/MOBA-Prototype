@@ -37,6 +37,15 @@ extends Node
 ## The node always lives at /root/DedicatedServer so RPC paths match on every
 ## machine, and it survives scene reloads between matches.
 ##
+## Spectators: a client can join as a spectator instead of a player
+## (rpc_spectate, or rpc_lobby_spectate from a lobby seat). Spectators take no
+## seat, don't count toward Ready, the leader or the draft, and can't give
+## orders. They see the lobby, the draft as a neutral viewer (bans stay hidden
+## until the ban turn ends, like for any other team), and in a match every
+## unit on the map with no fog (team -1 in _send_view), plus the scoreboard,
+## kill feed and result. They keep watching from match to match until they
+## leave or take a seat in the lobby. --max-spectators=N caps them (default 4).
+##
 ## Run a server from the project folder:
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2
 ## or from an exported game:  MOBA.exe --headless -- --server --port=7777 --map=prime
@@ -69,6 +78,8 @@ signal notice_received(text: String, color: Color)
 ## A teammate's ping (core/pings.gd). Only your own team's pings arrive.
 signal ping_received(type: int, pos: Vector3, sender: String, label: String)
 signal match_over(winner_team: int)
+## Spectators: the match clock and team state (see _watch_state).
+signal watch_received(state: Dictionary)
 signal disconnected
 
 ## Bump whenever an RPC signature or the snapshot layout changes, or when
@@ -111,8 +122,9 @@ signal disconnected
 ## 32: BETA takes in main's 28 and 29 (team buffs and relics online, aces).
 ## Main: 30: playtest notes (rpc_playtest_note: text, JPEG screenshot, client
 ##     details), saved by the server (core/playtest_reports.gd).
-## 33: BETA takes in main's 30 (playtest notes).
-const PROTOCOL_VERSION := 33
+## 33: spectators (BETA).
+## 34: BETA takes in main's 30 (playtest notes), on top of BETA's 33.
+const PROTOCOL_VERSION := 34
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -169,6 +181,8 @@ const FLAG_SCANNING := 1024
 var is_server := false
 var port := DEFAULT_PORT
 var max_players := 10
+## Spectator slots on top of the players (--max-spectators).
+var max_spectators := 4
 var tick_rate := 30
 ## Microseconds the last server tick spent on views, snapshots and sending
 ## (tests/bench_server.gd reads it).
@@ -187,6 +201,10 @@ var world = null
 ## known: Dictionary, last: Dictionary (net id -> last row sent),
 ## tokens: float, joined_at: float}. champ is null outside a match.
 var _peers := {}
+## peer id -> {name, known, last, last2, joined_at, tokens, had_samples} for
+## spectators. Kept apart from _peers so seats, Ready, the leader, the draft
+## and orders never see them.
+var _spectators := {}
 ## Which phase the server is in (PHASE_*).
 var phase := PHASE_LOBBY
 ## The server's match scene (net/server_main.gd), even between matches.
@@ -226,6 +244,13 @@ var _live_shots: Array = []
 ## Client state ----------------------------------------------------------
 var my_champ_id := 0
 var my_team := -1
+## Client: ask to join as a spectator on the next connect (main menu sets it).
+var want_spectate := false
+## Client: the server has us as a spectator (from the lobby message).
+var spectating := false
+## Client: the server sent a spectator into the current match (welcome with
+## no champion), so the lobby screen opens the match view.
+var watch_ready := false
 var lobby := {}
 var draft_state := {}
 ## net id -> spawn description, for every unit the server has told us about
@@ -276,7 +301,7 @@ func is_client() -> bool:
 func start_server() -> Error:
 	_read_args()
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(port, max_players)
+	var err := peer.create_server(port, max_players + max_spectators)
 	if err != OK:
 		push_error("DedicatedServer: could not open UDP port %d (error %d)" % [port, err])
 		return err
@@ -290,8 +315,8 @@ func start_server() -> Error:
 	Engine.max_fps = tick_rate
 	# Tick after the simulation has run this frame (see _process).
 	process_priority = 1000
-	print("DedicatedServer: listening on UDP %d, up to %d players, %d ticks/s, protocol %d, %s %dv%d"
-		% [port, max_players, tick_rate, PROTOCOL_VERSION, MatchSetup.map_title(current_map()),
+	print("DedicatedServer: listening on UDP %d, up to %d players and %d spectators, %d ticks/s, protocol %d, %s %dv%d"
+		% [port, max_players, max_spectators, tick_rate, PROTOCOL_VERSION, MatchSetup.map_title(current_map()),
 		seats_per_team(), seats_per_team()])
 	return OK
 
@@ -314,6 +339,8 @@ func _read_args() -> void:
 				port = clampi(value.to_int(), 1, 65535)
 			"max-players":
 				max_players = clampi(value.to_int(), 1, 32)
+			"max-spectators":
+				max_spectators = clampi(value.to_int(), 0, 16)
 			"team-size":
 				team_size = clampi(value.to_int(), 0, 5)
 			"map":
@@ -412,6 +439,8 @@ func attach_world(w) -> void:
 		p.private_last2 = {}
 		p.loaded = false
 		_assign_champion(peer_id)
+	for peer_id in _spectators.keys():
+		_welcome_spectator(peer_id)
 
 
 ## The server tick runs at the end of each frame (process_priority, set in
@@ -445,6 +474,9 @@ func _server_tick(delta: float) -> void:
 	for peer_id in _peers:
 		var p: Dictionary = _peers[peer_id]
 		p.tokens = minf(ORDER_BURST, p.tokens + ORDER_RATE * delta)
+	for peer_id in _spectators:
+		var sp: Dictionary = _spectators[peer_id]
+		sp.tokens = minf(ORDER_BURST, sp.tokens + ORDER_RATE * delta)
 	match phase:
 		PHASE_LOBBY:
 			_lobby_process(delta)
@@ -480,6 +512,18 @@ func _server_tick(delta: float) -> void:
 			var pp := _props_for(_peers[peer_id], props)
 			if not pp.is_empty():
 				_props.rpc_id(peer_id, pp)
+	var watch := _watch_state() if not _spectators.is_empty() and _tick % PRIVATE_EVERY == 0 else {}
+	for peer_id in _spectators:
+		var sp: Dictionary = _spectators[peer_id]
+		if not sp.get("welcomed", false):
+			continue
+		_send_spectator_view(peer_id, sp, effects)
+		if not roster.is_empty():
+			_roster.rpc_id(peer_id, roster)
+			if not props.is_empty():
+				_props.rpc_id(peer_id, props)
+		if not watch.is_empty():
+			_watch.rpc_id(peer_id, watch)
 	_stats_left -= delta
 	if _stats_left <= 0.0:
 		_stats_left = STATS_INTERVAL
@@ -493,6 +537,11 @@ func _on_peer_connected(peer_id: int) -> void:
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	_pending.erase(peer_id)
+	if _spectators.has(peer_id):
+		_spectators.erase(peer_id)
+		_broadcast_lobby()
+		print("DedicatedServer: spectator %d left" % peer_id)
+		return
 	if not _peers.has(peer_id):
 		return
 	var p: Dictionary = _peers[peer_id]
@@ -547,7 +596,12 @@ func _lobby_state(peer_id: int) -> Dictionary:
 			row.append({"peer": id, "name": p.get("name", ""), "ready": p.get("ready", false)})
 		rows.append(row)
 	var p: Dictionary = _peers.get(peer_id, {})
+	var watchers: Array = []
+	for id in _spectators:
+		watchers.append(_spectators[id].name)
 	return {"phase": phase, "team_size": seats_per_team(), "team_count": team_count(),
+		"spectator": _spectators.has(peer_id), "spectators": watchers,
+		"max_spectators": max_spectators,
 		"map": current_map(), "maps": MatchSetup.MAPS.duplicate(), "max_team_size": MAX_TEAM_SIZE,
 		"seats": rows, "leader": _leader, "you": peer_id,
 		"team": p.get("team", -1), "seat": p.get("seat", -1),
@@ -556,6 +610,8 @@ func _lobby_state(peer_id: int) -> Dictionary:
 
 func _broadcast_lobby() -> void:
 	for peer_id in _peers:
+		_lobby.rpc_id(peer_id, _lobby_state(peer_id))
+	for peer_id in _spectators:
 		_lobby.rpc_id(peer_id, _lobby_state(peer_id))
 
 
@@ -670,6 +726,11 @@ func _send_draft() -> void:
 		return
 	for id in _peers:
 		_draft.rpc_id(id, draft.state_for(_peers[id].team))
+	# Spectators watch as no team: no hovers, and bans stay hidden until the
+	# ban turn ends, so a stream can't leak them to a team.
+	var neutral := draft.state_for(-1) if not _spectators.is_empty() else {}
+	for id in _spectators:
+		_draft.rpc_id(id, neutral)
 
 
 func _on_draft_finished() -> void:
@@ -750,7 +811,21 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	var champ = p.champ
 	if champ == null or not is_instance_valid(champ):
 		return
-	var team: int = champ.team
+	_send_units(peer_id, p, champ.team, effects)
+	if _tick % PRIVATE_EVERY == 0 or p.get("private_now", false):
+		p.private_now = false
+		_send_private(peer_id, p, champ)
+
+
+## A spectator's view: every unit and every effect, as if no fog.
+func _send_spectator_view(peer_id: int, sp: Dictionary, effects: Array) -> void:
+	_send_units(peer_id, sp, -1, effects)
+
+
+## Spawn, gone, effect and snapshot messages for `peer_id` seeing what
+## `team` sees (-1: everything, for spectators). `p` holds what this peer
+## was sent before (known, last, last2).
+func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void:
 	var packets: Array[PackedByteArray] = []
 	var buf := PackedByteArray()
 	var full := _tick % FULL_EVERY == 0
@@ -759,7 +834,7 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.has_meta("net_id"):
 			continue
-		if u.team != team and not (u.alive and Game.can_see(team, u)):
+		if team >= 0 and u.team != team and not (u.alive and Game.can_see(team, u)):
 			continue
 		var id: int = u.get_meta("net_id")
 		now_known[id] = true
@@ -799,9 +874,6 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	packets.append(buf)
 	for packet in packets:
 		_snapshot.rpc_id(peer_id, _tick, packet)
-	if _tick % PRIVATE_EVERY == 0 or p.get("private_now", false):
-		p.private_now = false
-		_send_private(peer_id, p, champ)
 
 
 ## The effect messages from `effects` (_collect_effects) that `peer_id`, on
@@ -816,7 +888,7 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 		if tr != null and tr.sent.has(peer_id):
 			continue
 		var u = e.get("unit")
-		if e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
+		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
 				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
 				or (u != null and is_instance_valid(u) and Game.can_see(team, u)):
 			seen_fx.append(e.fx)
@@ -1146,6 +1218,9 @@ func _notice_all(text: String, color: Color) -> void:
 	for peer_id in _peers:
 		if _peers[peer_id].champ != null:
 			_notice.rpc_id(peer_id, text, color)
+	for peer_id in _spectators:
+		if _spectators[peer_id].get("welcomed", false):
+			_notice.rpc_id(peer_id, text, color)
 
 
 ## Every champion's public score line, for the scoreboard and top bar. Sent
@@ -1290,6 +1365,9 @@ func _on_unit_died(u, killer) -> void:
 	for peer_id in _peers:
 		if _peers[peer_id].champ != null:
 			_died.rpc_id(peer_id, vid, _id_of(killer), shutdown)
+	for peer_id in _spectators:
+		if _spectators[peer_id].get("welcomed", false):
+			_died.rpc_id(peer_id, vid, _id_of(killer), shutdown)
 
 
 func _on_match_ended(team: int) -> void:
@@ -1320,6 +1398,8 @@ func _back_to_lobby() -> void:
 		p.private_last2 = {}
 		p.ready = false
 		p.loaded = false
+	for peer_id in _spectators:
+		_reset_spectator(_spectators[peer_id])
 	_update_countdown()
 	get_tree().reload_current_scene()
 
@@ -1416,6 +1496,88 @@ func rpc_hello(version: int, player_name := "") -> void:
 			_assign_champion(peer_id)
 
 
+## Join as a spectator (the main menu's Spectate button). Same version check
+## as rpc_hello; refused when every spectator slot is taken.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_spectate(version: int, player_name := "") -> void:
+	if not is_server:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _pending.has(peer_id):
+		return
+	_pending.erase(peer_id)
+	if version != PROTOCOL_VERSION:
+		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
+		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		return
+	if _spectators.size() >= max_spectators:
+		_reject.rpc_id(peer_id, "No spectator slots left on this server.")
+		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		return
+	_players_joined += 1
+	var nm := _unique_name(player_name, "Spectator %d" % _players_joined)
+	_spectators[peer_id] = _new_spectator(nm, Time.get_ticks_msec())
+	print("DedicatedServer: peer %d (%s) spectates (%s)" % [peer_id, nm, phase])
+	_broadcast_lobby()
+	match phase:
+		PHASE_DRAFT:
+			_send_draft()
+		PHASE_MATCH, PHASE_RESULTS:
+			if world != null:
+				_welcome_spectator(peer_id)
+
+
+func _new_spectator(nm: String, joined_at: float) -> Dictionary:
+	var sp := {"name": nm, "joined_at": joined_at, "tokens": ORDER_BURST}
+	_reset_spectator(sp)
+	return sp
+
+
+func _reset_spectator(sp: Dictionary) -> void:
+	sp.known = {}
+	sp.last = {}
+	sp.last2 = {}
+	sp.welcomed = false
+
+
+## Sends a spectator into the running match: a welcome with no champion
+## (net id 0, team -1); the full view starts on the next tick.
+func _welcome_spectator(peer_id: int) -> void:
+	var sp: Dictionary = _spectators[peer_id]
+	_reset_spectator(sp)
+	sp.welcomed = true
+	_assign_ids()
+	_welcome.rpc_id(peer_id, 0, -1)
+	_roster_left = 0.0
+
+
+## Seats spectator `peer_id` at `seat` ([team, seat]) as a player (lobby only).
+func _spectator_to_player(peer_id: int, seat: Array) -> void:
+	var sp: Dictionary = _spectators[peer_id]
+	_spectators.erase(peer_id)
+	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
+		"name": sp.name, "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
+		"joined_at": Time.get_ticks_msec()}
+	_take_seat(peer_id, seat[0], seat[1])
+	if _leader == 0:
+		_leader = peer_id
+	_update_countdown()
+	_broadcast_lobby()
+	print("DedicatedServer: %s stops spectating and takes a seat" % sp.name)
+
+
+## What every spectator gets every PRIVATE_EVERY ticks: the clock, knocked
+## out teams (The Delta) and each team's pool gold.
+func _watch_state() -> Dictionary:
+	var pool := []
+	var unlocked := []
+	for t in Game.TEAMS.size():
+		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
+		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
+	return {"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
+		"pool_gold": pool, "pool_unlocked": unlocked}
+
+
 ## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a
 ## valid name; a name another player already has gets " 2", " 3"... added.
 func _unique_name(raw: String, fallback: String) -> String:
@@ -1425,6 +1587,8 @@ func _unique_name(raw: String, fallback: String) -> String:
 	var taken := {}
 	for id in _peers:
 		taken[str(_peers[id].get("name", "")).to_lower()] = true
+	for id in _spectators:
+		taken[str(_spectators[id].get("name", "")).to_lower()] = true
 	var candidate := base
 	var n := 2
 	while taken.has(candidate.to_lower()):
@@ -1448,6 +1612,13 @@ func _lobby_sender() -> int:
 ## Move to a free seat (lobby only).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_seat(team: int, seat: int) -> void:
+	if is_server and _spectators.has(multiplayer.get_remote_sender_id()):
+		# A spectator clicking a free seat stops watching and plays.
+		var sid := multiplayer.get_remote_sender_id()
+		if phase == PHASE_LOBBY and team >= 0 and team < _seats.size() and seat >= 0 \
+				and seat < _seats[team].size() and _seats[team][seat] == 0:
+			_spectator_to_player(sid, [team, seat])
+		return
 	var peer_id := _lobby_sender()
 	if peer_id == 0 or phase != PHASE_LOBBY:
 		return
@@ -1457,6 +1628,34 @@ func rpc_lobby_seat(team: int, seat: int) -> void:
 		return
 	_take_seat(peer_id, team, seat)
 	_broadcast_lobby()
+
+
+## Lobby only: `on` moves the sender from their seat to the spectators (a bot
+## takes the seat); off takes the free seat a newcomer would get.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_lobby_spectate(on: bool) -> void:
+	if not is_server or phase != PHASE_LOBBY:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if on and _peers.has(peer_id):
+		if _spectators.size() >= max_spectators:
+			_notice.rpc_id(peer_id, "No spectator slots left on this server.", DarkRelay.UI_LINE)
+			return
+		var p: Dictionary = _peers[peer_id]
+		_peers.erase(peer_id)
+		_free_seat(p.team, p.seat, peer_id)
+		_spectators[peer_id] = _new_spectator(p.name, p.joined_at)
+		if peer_id == _leader:
+			_pick_leader()
+		_update_countdown()
+		_broadcast_lobby()
+		print("DedicatedServer: %s moves to the spectators" % p.name)
+	elif not on and _spectators.has(peer_id):
+		var seat := _free_seat_for_newcomer()
+		if seat.is_empty():
+			_notice.rpc_id(peer_id, "Every seat has a player.", DarkRelay.UI_LINE)
+			return
+		_spectator_to_player(peer_id, seat)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -1847,6 +2046,8 @@ func leave() -> void:
 func _clear_client_state() -> void:
 	my_champ_id = 0
 	my_team = -1
+	spectating = false
+	watch_ready = false
 	lobby = {}
 	draft_state = {}
 	known_units.clear()
@@ -1859,7 +2060,10 @@ func _clear_client_state() -> void:
 
 func _on_connected() -> void:
 	connected_to_server.emit()
-	rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name())
+	if want_spectate:
+		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name())
+	else:
+		rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name())
 
 
 ## ENet's smoothed round trip to the server in milliseconds (0 offline).
@@ -1879,6 +2083,7 @@ func _on_server_gone() -> void:
 ## Order helpers for client code (NetChampion). Positions are on the ground
 ## plane: x along the lane, y = world z.
 func send_seat(team: int, seat: int) -> void: rpc_lobby_seat.rpc_id(1, team, seat)
+func send_spectate(on: bool) -> void: rpc_lobby_spectate.rpc_id(1, on)
 func send_ready(on: bool) -> void: rpc_lobby_ready.rpc_id(1, on)
 func send_start() -> void: rpc_lobby_start.rpc_id(1)
 func send_lobby_settings(map: String, size: int) -> void: rpc_lobby_settings.rpc_id(1, map, size)
@@ -1997,9 +2202,11 @@ func rpc_use_spell(index: int, pos: Vector2) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _lobby(info: Dictionary) -> void:
 	lobby = info
+	spectating = info.get("spectator", false)
 	if info.get("phase", "") == PHASE_LOBBY:
 		# Back in the lobby: the last match and draft are over.
 		my_champ_id = 0
+		watch_ready = false
 		draft_state = {}
 		known_units.clear()
 		_snap_rows.clear()
@@ -2026,6 +2233,8 @@ func _welcome(champ_id: int, team: int) -> void:
 	final_stats = []
 	my_champ_id = champ_id
 	my_team = team
+	# No champion: we watch this match as a spectator.
+	watch_ready = champ_id == 0
 	welcomed.emit(champ_id, team)
 
 
@@ -2107,6 +2316,12 @@ func _private(me: Dictionary) -> void:
 	else:
 		_private_whole.merge(me, true)
 	snapshot_received.emit(0, [], _private_whole.duplicate())
+
+
+## Spectators: the clock, knocked out teams and pool gold (_watch_state).
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _watch(state: Dictionary) -> void:
+	watch_received.emit(state)
 
 
 @rpc("authority", "call_remote", "reliable")

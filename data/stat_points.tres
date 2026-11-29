@@ -6,7 +6,7 @@
 [sub_resource type="Resource" id="opt_damage"]
 script = ExtResource("2_opt")
 id = "damage"
-display_name = "+2% attack damage and ability power"
+display_name = "+2% Kinetic and Energy"
 stats_pct = {"ability_power": 0.02, "attack_damage": 0.02}
 
 [sub_resource type="Resource" id="opt_health"]
