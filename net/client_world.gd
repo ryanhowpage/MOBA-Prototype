@@ -24,6 +24,11 @@ const LOBBY_SCENE := "res://net/lobby.tscn"
 const SNAP_DISTANCE := 6.0
 ## How quickly puppets catch up with the newest snapshot (1/s).
 const SMOOTHING := 18.0
+## How quickly our own champion eases out a difference between where we
+## predicted it and where the server has it (1/s).
+const CORRECTION := 12.0
+## Seconds of our champion's drawn positions kept to compare with snapshots.
+const HISTORY_TIME := 1.0
 
 var net: DedicatedServer = null
 var player: NetChampion = null
@@ -33,6 +38,11 @@ var _units := {}
 var _targets := {}
 var _hud: Hud = null
 var _attack_cleared_at := 0.0
+## Our champion's drawn positions: [usec, Vector3], oldest first.
+var _history: Array = []
+## Server position minus where we were drawn when the server was there,
+## still to be eased out.
+var _correction := Vector3.ZERO
 ## 5v5 props drawn from the server's props message.
 var _ruins: Array = []
 var _drop: SalvageDrop = null
@@ -114,9 +124,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var k := 1.0 - exp(-SMOOTHING * delta)
+	_move_player(delta)
 	for id in _targets:
 		var u = _units.get(id)
-		if u == null or not is_instance_valid(u):
+		if u == null or not is_instance_valid(u) or u == player:
 			continue
 		var t: Vector3 = _targets[id]
 		if Game.flat_dist(u.global_position, t) > SNAP_DISTANCE:
@@ -129,6 +140,51 @@ func _process(delta: float) -> void:
 			# Puppets don't simulate: count recall down here between updates,
 			# held above 0 until the snapshot clears the recalling flag.
 			u.recall_left = maxf(0.0, u.recall_left - delta)
+
+
+## Our own champion: walks ahead on a predicted move order, then eases
+## toward the server's position as measured by _reconcile.
+func _move_player(delta: float) -> void:
+	var me := player
+	if me == null or not is_instance_valid(me) or not _targets.has(net.my_champ_id):
+		return
+	var server: Vector3 = _targets[net.my_champ_id]
+	if not me.alive or Game.flat_dist(me.global_position, server) > SNAP_DISTANCE:
+		me.global_position = server
+		_history.clear()
+		_correction = Vector3.ZERO
+		if not me.alive:
+			me.predict_target = null
+		return
+	if me.can_predict_move():
+		me.predict_step(delta)
+	var c := _correction * (1.0 - exp(-CORRECTION * delta))
+	_correction -= c
+	me.global_position += c
+	for h in _history:
+		h[1] += c
+	var now := Time.get_ticks_usec()
+	_history.append([now, me.global_position])
+	while _history.size() > 2 and now - _history[0][0] > HISTORY_TIME * 1000000.0:
+		_history.pop_front()
+	if me.recall_left > 0.0:
+		me.recall_left = maxf(0.0, me.recall_left - delta)
+
+
+## A snapshot put our champion at `server`. The server was there about a
+## round trip after we gave the orders we had drawn then, so compare with
+## where we were drawn that long ago; the difference is eased out over the
+## next frames (_move_player), which keeps prediction honest without jerks.
+func _reconcile(server: Vector3) -> void:
+	var lag := (net.round_trip_ms() + 500.0 / float(Engine.physics_ticks_per_second)) * 1000.0
+	var at := Time.get_ticks_usec() - int(lag)
+	var past: Vector3 = player.global_position
+	for i in range(_history.size() - 1, -1, -1):
+		if _history[i][0] <= at:
+			past = _history[i][1]
+			break
+		past = _history[i][1]
+	_correction = Vector3(server.x - past.x, 0.0, server.z - past.z)
 
 
 # ------------------------------------------------------------------ units
@@ -285,7 +341,12 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 		if u == null or not is_instance_valid(u):
 			continue
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
-		u.rotation.y = r[3]
+		if u == player:
+			_reconcile(_targets[r[0]])
+			if not player.can_predict_move():
+				u.rotation.y = r[3]
+		else:
+			u.rotation.y = r[3]
 		var flags: int = r[6]
 		u.max_hp = r[5]
 		u.hp = r[4]
@@ -329,6 +390,7 @@ func _apply_private(me: Dictionary) -> void:
 	c.cs = me.cs
 	c.respawn_left = me.respawn_left
 	c.recall_left = me.recall_left
+	c.server_move_speed = me.get("move_speed", -1.0)
 	c.skill_points = me.skill_points
 	Game.match_time = me.match_time
 	for k in me.cooldowns:
@@ -351,7 +413,7 @@ func _apply_private(me: Dictionary) -> void:
 	if _set_items(c, me.items):
 		restat = true
 	inv.ward_charges = me.ward_charges
-	inv.active_cooldowns = me.get("active_cooldowns", {})
+	inv.active_cooldowns = me.get("active_cooldowns", {}).duplicate()
 	var counts: Array = me.get("counts", [])
 	if counts.size() == Inventory.ITEM_SLOTS and counts != inv.counts:
 		inv.counts = counts
