@@ -131,6 +131,8 @@ static func cast(ev: Dictionary) -> void:
 	if root == null:
 		return
 	cast_form(root, rec, _scale(u))
+	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
+		dash_trail(u, rec)
 	match ak:
 		"dash", "engage_dash", "ally_dash":
 			dash_trail(u, rec)
@@ -190,6 +192,18 @@ static func buff(ev: Dictionary) -> void:
 	s["once"] = true
 	s["amount"] = 18
 	particles(root, s)
+	if ev.get("cl", false):
+		# It cleansed too (Broadcast): white shards break off and a bright
+		# column lifts the crowd control away.
+		pillar(root, Vector3.ZERO, Color(1, 1, 1, 0.8), 2.6 * sc, 0.45 * sc, 0.5)
+		shock_ring(root, Vector3(0, 1.2 * sc, 0), Color(1, 1, 1), 1.0 * sc, 0.35, 0.06)
+		particles(root, {"tex": "flake", "col": Color(1, 1, 1, 0.9), "pos": Vector3(0, 1.1 * sc, 0), "amount": 14,
+			"life": 0.6, "speed": 2.2, "spread": 180.0, "size": 0.16 * sc, "once": true})
+	if ev.get("rb", false):
+		# Bonus Kinetic Resist and Energy Resist (Halo Field, Last Line): hex
+		# plates lock on around the body.
+		nova(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.35 * sc, 0.8, 1.0)
+		shock_ring(root, Vector3(0, 0.08, 0), rec.accent, 1.1 * sc, 0.6, 0.12)
 	if _ok(src) and src != u:
 		beam(src.global_position + Vector3(0, 1.1, 0), u.global_position + Vector3(0, 1.1, 0), rec.color, 0.35, 0.09)
 
@@ -219,10 +233,13 @@ static func passive(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
-	var rec := FxCatalog.recipe(ev.get("st", ""))
+	var pe: String = ev.get("pe", "")
+	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.get("st", ""), pe))
 	var sc := _scale(u)
 	var root := attach_root(u, 1.4)
 	if root == null:
+		return
+	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
 		"crown":
@@ -243,6 +260,105 @@ static func passive(ev: Dictionary) -> void:
 		var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
 		if hit != null:
 			burst(hit, Vector3.ZERO, rec, 0.5)
+
+
+## The looks of reworked passives that do more than flash on the Voyager
+## (BETA reworks): Chorus's two chords, Ballast's Second Haul cleave,
+## Corvid's Flock Mark pop shield and Keel's Full Escort hand-off. `pe` is the
+## effect that fired (FxDirector.describe). Returns false for any other
+## passive, which keeps the plain flash.
+static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc: float, root: Node3D) -> bool:
+	var p = u.data.passive if u.get("data") != null and u.data != null else null
+	var t = ev.get("tgt")
+	match pe:
+		"shield_allies":
+			# Resonance: a consonant ring rolls out as far as it shields, and a
+			# hex shell closes over Chorus.
+			var r: float = p.radius if p != null and p.radius > 0.0 else 7.0
+			var g := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.2)
+			if g != null:
+				shock_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.7, 0.14)
+				shock_ring(g, Vector3(0, 0.06, 0), rec.accent, r * 0.6, 0.55, 0.08)
+			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.1 * sc, 0.6, 1.0)
+			var s := motif_spec(rec, "burst", 0.7 * sc, true)
+			s["pos"] = Vector3(0, 1.3 * sc, 0)
+			particles(root, s)
+			return true
+		"damage_enemies":
+			# Dissonance: a sour, jagged pulse out to its reach, sparks flung out.
+			var r: float = p.alternate_radius if p != null and p.alternate_radius > 0.0 else 4.0
+			var g := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.0)
+			if g != null:
+				shock_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.35, 0.2)
+				shock_ring(g, Vector3(0, 0.06, 0), rec.accent, r * 0.8, 0.45, 0.06)
+				ground_flash(g, rec, r, DAMAGE_EDGE)
+			flash(root, Vector3(0, 1.1 * sc, 0), rec.color, 1.3 * sc, 0.25)
+			var s := motif_spec(rec, "burst", 1.2 * sc)
+			s["pos"] = Vector3(0, 1.0 * sc, 0)
+			particles(root, s)
+			return true
+		"cleave_heal":
+			# Second Haul: the swing carries on around the target (a 1.5 m
+			# cleave ring), and Ballast glows with the heal.
+			var r: float = p.radius if p != null and p.radius > 0.0 else 1.5
+			var cpos: Vector3 = t.global_position if _ok(t) else u.global_position
+			var g := spawn_root(Vector3(cpos.x, 0.0, cpos.z), 0.9)
+			if g != null:
+				shock_ring(g, Vector3(0, 0.08, 0), rec.color, r + 0.4, 0.35, 0.22)
+				ground_flash(g, rec, r + 0.3, DAMAGE_EDGE)
+				burst(g, Vector3(0, 0.9, 0), rec, 0.8)
+			shock_ring(root, Vector3.ZERO, rec.accent, 1.2 * sc, 0.45)
+			var s := motif_spec(rec, "aura", sc, true)
+			s["pos"] = Vector3(0, 0.15, 0)
+			s["once"] = true
+			s["amount"] = 14
+			particles(root, s)
+			return true
+		"flock_pop":
+			# Flock Mark pop: the drones burst on the target and their scrap
+			# folds back over Corvid as a shield.
+			if _ok(t):
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
+				if hit != null:
+					flash(hit, Vector3.ZERO, rec.accent, 1.4, 0.25)
+					burst(hit, Vector3.ZERO, rec, 1.0)
+				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.07)
+			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
+			return true
+		"escort_aura":
+			# Full Escort: a wake line from Keel to the ally, who gets swept
+			# wings and a shield shell.
+			if _ok(t):
+				beam(u.global_position + Vector3(0, 1.0, 0), t.global_position + Vector3(0, 1.0, 0), rec.color, 0.45, 0.1)
+				var tr := attach_root(t, 1.4)
+				if tr != null:
+					var tsc := _scale(t)
+					wings(tr, rec, tsc)
+					nova(tr, Vector3(0, 1.0 * tsc, 0), rec.accent, 1.0 * tsc, 0.6, 1.0)
+					var ts := motif_spec(rec, "aura", tsc)
+					ts["pos"] = Vector3(0, 0.15, 0)
+					ts["once"] = true
+					ts["amount"] = 16
+					particles(tr, ts)
+			wings(root, rec, sc)
+			return true
+	return false
+
+
+## A cooldown wiped clean (Corvid's Scatter on a takedown): the ability's
+## colors spiral up the Voyager and flash, so everyone sees it's back.
+static func reset(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	if not _ok(u):
+		return
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var sc := _scale(u)
+	var root := attach_root(u, 1.2)
+	if root == null:
+		return
+	spiral(root, rec, sc)
+	flash(root, Vector3(0, 1.4 * sc, 0), rec.accent, 1.2 * sc, 0.3)
+	shock_ring(root, Vector3.ZERO, rec.accent, 1.5 * sc, 0.4)
 
 
 ## The always-on look of a passive that never "fires" (stat passives such as
