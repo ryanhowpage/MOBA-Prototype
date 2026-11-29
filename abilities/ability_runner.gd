@@ -246,6 +246,32 @@ static func _engage_land(caster, a: AbilityData) -> void:
 	zone.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 
 
+## Damages the single enemy nearest the caster within the ability's radius,
+## preferring champions, and flashes a ring where it lands.
+static func _blink_strike(caster, a: AbilityData) -> void:
+	var c: Vector3 = caster.global_position
+	var best = null
+	var best_score := INF
+	for e in Game.enemies_of(caster.team):
+		if e.is_structure or e.is_ward or not e.alive:
+			continue
+		var d := Game.flat_dist(c, e.global_position)
+		if d > a.radius + e.radius:
+			continue
+		var score := d + (0.0 if e.is_champion else 100.0)
+		if score < best_score:
+			best_score = score
+			best = e
+	if best != null:
+		hit(caster, best, scaled_damage(caster, a), a)
+	var ring := AreaEffect.new()
+	ring.setup(caster, 0.0, a.radius, 0.0, null)
+	ring.fx_style = FxCatalog.key_for(caster, a)
+	ring.visual_only = true
+	Game.world.add_child(ring)
+	ring.global_position = Vector3(c.x, 0.0, c.z)
+
+
 ## Hits every enemy near the caster and knocks each one straight away from it
 ## (or, with a negative knockback, pulls each one in to melee range).
 static func _repulse(caster, a: AbilityData) -> void:
@@ -410,7 +436,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.global_position = Vector3(dest.x, origin.y, dest.z)
 			caster._last_pos = caster.global_position
 			caster.move_target = null
-			# A blink with damage and a radius (Null's) hits enemies where it lands.
+			# A blink with damage and a radius (Null's) hits one enemy where it lands.
 			if a.damage > 0.0 and a.radius > 0.0:
-				_engage_land(caster, a)
+				_blink_strike(caster, a)
 	_apply_cast_buffs(caster, a)
