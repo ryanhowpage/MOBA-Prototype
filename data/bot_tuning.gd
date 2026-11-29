@@ -61,6 +61,27 @@ static var _cached: BotTuning = null
 ## enemy champion, since those minions would turn on it.
 @export var melee_step_in_minions := 3
 
+@export_group("Diving and peeling")
+## Bots of these classes dive: they value an enemy of `backline_classes`
+## `dive_target_bonus` lower (better) when scoring targets. Fighters only
+## do it while a dash or blink is ready (`dive_needs_gap_closer`).
+@export var dive_classes: PackedStringArray = ["Assassin", "Fighter"]
+@export var dive_needs_gap_closer: PackedStringArray = ["Fighter"]
+@export var backline_classes: PackedStringArray = ["Marksman", "Mage", "Enchanter"]
+@export var dive_target_bonus := 4.0
+## With a dash or blink ready, a diver counts distance only beyond its
+## reach plus the ability's range, and walks up to `dive_approach` meters
+## past that range toward a backline target to get in range.
+@export var dive_approach := 4.0
+## Fight odds (as for trading) it needs around the backline target to dive.
+@export var dive_odds := 1.0
+## Bots of these classes peel: an enemy Voyager hitting one of their own
+## `backline_classes` allies within `peel_range` meters of it scores
+## `peel_bonus` lower.
+@export var peel_classes: PackedStringArray = ["Tank", "Warden", "Engage", "Enchanter"]
+@export var peel_bonus := 4.0
+@export var peel_range := 10.0
+
 @export_group("Pushing")
 ## It hits an enemy tower only while the tower is shooting its minions (or
 ## the tower is nearly dead), it has at least `siege_min_hp` health and the
