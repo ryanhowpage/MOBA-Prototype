@@ -2,6 +2,20 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-11-29",
+			"title": "Salvor's Reel In charges while you hold R",
+			"notes": [
+				"Salvor, Reel In (ultimate): now hold-to-charge. Press R to start charging and let go to fire; it fires by itself after 1.5 s. It still pulls every enemy within 7 m in to Salvor.",
+				"Reel In's stun grows with the charge: 0.25 s on a tap, up to 1.0 / 1.25 / 1.5 s at full charge (was a flat 0.5 s).",
+				"Reel In's damage grows with the charge: 50% on a tap, up to the full 120 / 180 / 240 + 50% NRG at full charge.",
+				"While Salvor charges, everyone sees a ring at Reel In's 7 m reach with a second ring growing out to it, and hears the tow winch spin up. The ring flashes when the charge is full. Enemies see it with the hostile team band.",
+				"Nothing is spent until Reel In fires. A stun, silence, knock-up or stasis while charging cancels it with no mana or cooldown spent.",
+				"Salvage Rights (level 25 talent) now reads \"A full charge of Reel In stuns 0.75 s longer.\"",
+				"Bots playing Salvor hold Reel In for a full charge when 2 or more enemy Voyagers are in reach, and tap it otherwise.",
+				"Online: the release reaches the server, so it plays the same for everyone. The protocol version went up, so old clients must update."
+			]
+		},
+		{
 			"pr": 192,
 			"date": "2026-11-29",
 			"title": "Null's Blink shield shows and sounds",
