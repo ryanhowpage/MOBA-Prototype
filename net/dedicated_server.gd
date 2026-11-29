@@ -59,7 +59,8 @@ signal units_gone(ids: PackedInt32Array)
 signal snapshot_received(tick: int, units: Array, me: Dictionary)
 signal roster_received(rows: Array)
 signal effects_received(effects: Array)
-signal unit_died(victim_id: int, killer_id: int)
+## `shutdown` is the kill streak bounty collected on a champion (0 if none).
+signal unit_died(victim_id: int, killer_id: int, shutdown: int)
 ## 5v5 map objects that aren't units: tower ruins and the salvage drop.
 signal props_received(props: Dictionary)
 ## A line for the HUD feed (team system events, or why G did nothing).
@@ -80,8 +81,9 @@ signal disconnected
 ## 14: post-game stats rows ride with the match result. 15: stat points.
 ## 16: ability charges in the private state, for talents. 19: pings.
 ## 20: field samples, slingshot corridors and the leashed status.
-## 21: critical hits: "crit" effect events (ck: attack or spell, amt)).
-const PROTOCOL_VERSION := 21
+## 21: critical hits: "crit" effect events (ck: attack or spell, amt).
+## 22: kill streak bounties: roster rows carry the bounty, deaths the shutdown).
+const PROTOCOL_VERSION := 22
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1032,7 +1034,7 @@ func _roster_rows() -> Array:
 				seen_cd[slot] = u.spell_cooldown(slot)
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
-				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists])
+				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists, u.bounty])
 	return out
 
 
@@ -1119,9 +1121,10 @@ func _on_unit_died(u, killer) -> void:
 	var vid := _id_of(u)
 	if vid == 0:
 		return
+	var shutdown: int = u.last_shutdown if u.is_champion else 0
 	for peer_id in _peers:
 		if _peers[peer_id].champ != null:
-			_died.rpc_id(peer_id, vid, _id_of(killer))
+			_died.rpc_id(peer_id, vid, _id_of(killer), shutdown)
 
 
 func _on_match_ended(team: int) -> void:
@@ -1835,8 +1838,8 @@ func _effects(effects: Array) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _died(victim_id: int, killer_id: int) -> void:
-	unit_died.emit(victim_id, killer_id)
+func _died(victim_id: int, killer_id: int, shutdown: int) -> void:
+	unit_died.emit(victim_id, killer_id, shutdown)
 
 
 @rpc("authority", "call_remote", "reliable")

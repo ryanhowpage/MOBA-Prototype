@@ -81,6 +81,17 @@ static var _cached: BotTuning = null
 @export var gate_pool_entries := 1
 
 
+@export_group("Bounties")
+## An enemy champion carrying the largest kill streak bounty counts as this
+## many meters closer when a bot picks whom to focus (smaller bounties
+## scale down from there).
+@export var bounty_focus := 6.0
+## ...and the fight odds a bot needs against it drop by this share (0.15:
+## an even 1.0 trade becomes 0.85), so bots take a little more risk to end
+## a streak.
+@export_range(0.0, 0.5) var bounty_nerve := 0.15
+
+
 static func get_rules() -> BotTuning:
 	if _cached == null:
 		_cached = load(PATH) as BotTuning if ResourceLoader.exists(PATH) else null

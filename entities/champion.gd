@@ -36,6 +36,13 @@ var kills := 0
 var deaths := 0
 ## Enemy champion kills this champion helped with (see Game._assisters).
 var assists := 0
+## Gold on this champion's head for its current kill streak (BountyRules),
+## paid to whoever ends it. Set by Game._on_unit_died; online, puppets get it
+## from the server's roster.
+var bounty := 0
+## Bounty collected on this champion's last death (0 if none), for the kill
+## feed. Online, the server sends it with the death.
+var last_shutdown := 0
 
 var mana := 0.0
 var max_mana := 0.0

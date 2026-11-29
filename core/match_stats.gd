@@ -71,6 +71,11 @@ func note_kill(now: float) -> void:
 	_last_kill_at = now
 
 
+## Kills in a row since this champion last died (sets its bounty).
+func spree() -> int:
+	return _spree
+
+
 ## This champion died: its spree ends.
 func note_death() -> void:
 	_spree = 0
