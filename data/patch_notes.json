@@ -2,6 +2,14 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 213,
+			"date": "2026-11-29",
+			"title": "Voyagers walk around rocks instead of getting stuck on them",
+			"notes": [
+				"Fix: a Voyager (most often a bot) could sit pressed against a rock for several seconds while trying to walk past it. Units now step off at an angle and round the rock."
+			]
+		},
+		{
 			"pr": 205,
 			"date": "2026-11-29",
 			"title": "Ion's ability icons share one color",
