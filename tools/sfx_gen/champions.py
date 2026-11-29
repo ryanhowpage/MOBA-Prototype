@@ -528,7 +528,25 @@ def p_escort(P):  # Keel, Full Escort: a short horn hail and a speed lift
     return space(mix(horn * 0.8, at(lift, 0.08)), P["tail"])
 
 
+def p_charge(P):  # Vigil, Fixation charge: glass crackles up the arm and rings
+    d = 0.4
+    n = int(SR * d)
+    crackle = mix(*[at(bandpass(noise(0.015), 3000, 9000) * perc(int(SR * 0.015), decay=0.004) * (0.4 + k / 10), k * 0.03) for k in range(8)])
+    ring = V(P, sweep(800, 1600, d)) * env(n, 0.15, 0.1, 0.3, 0.15) * 0.35
+    return space(mix(crackle, ring), P["tail"])
+
+
+def p_shatter(P):  # Vigil, the charged hit: a glass blade strike that shatters
+    d = 0.45
+    n = int(SR * d)
+    strike = drive(osc(sweep(300, 90, 0.2), shape="sine"), 2) * perc(int(SR * 0.2), decay=0.05)
+    shards = mix(*[at(V(P, f, 0.2) * perc(int(SR * 0.2), decay=0.05) * 0.25, 0.03 + i * 0.025) for i, f in enumerate([2093, 2794, 2349, 3136])])
+    glass = bandpass(noise(d), 4000, 11000) * perc(n, decay=0.1) * 0.5
+    return space(mix(strike, shards, glass), P["tail"])
+
+
 PASSIVES = {
+    "vigil": {"passive_spellblade": p_charge, "passive_spellblade_hit": p_shatter},
     "chorus": {"passive_shield_allies": p_resonance, "passive_damage_enemies": p_dissonance},
     "ballast": {"passive_cleave_heal": p_cleave},
     "corvid": {"passive_flock_pop": p_flock_pop, "reset": p_reset},

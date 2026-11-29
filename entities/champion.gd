@@ -2010,7 +2010,8 @@ func _mark_bonus(target) -> void:
 	var dealt: float = target.take_damage(target.max_hp * p.target_max_hp_ratio, self, p.damage_type_id())
 	if dealt > 0.0 and p.heal_share > 0.0:
 		heal(dealt * p.heal_share, self)
-	Game.emit_fx("passive", self, null, {"target": target})
+	# "spellblade_hit" tells effects and sound the charge was spent.
+	Game.emit_fx("passive", self, null, {"target": target, "effect": "spellblade_hit"})
 
 
 ## Spellblade (passive effect spellblade): the first attack after a cast
@@ -2029,7 +2030,8 @@ func _spellblade_hit(target) -> void:
 	var dealt: float = target.take_damage(target.max_hp * ratio, self, p.damage_type_id())
 	if dealt > 0.0 and p.heal_share > 0.0:
 		heal(dealt * p.heal_share, self)
-	Game.emit_fx("passive", self, null, {"target": target})
+	# "spellblade_hit" tells effects and sound the charge was spent.
+	Game.emit_fx("passive", self, null, {"target": target, "effect": "spellblade_hit"})
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:

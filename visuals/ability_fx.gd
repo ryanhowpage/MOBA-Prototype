@@ -330,6 +330,25 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.07)
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
 			return true
+		"spellblade":
+			# Fixation charges: violet glass crawls up the arm in a quick spiral
+			# and flares at the hand (StatusFx "spellblade" holds the glow).
+			spiral(root, rec, sc)
+			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.accent, 0.8 * sc, 0.25)
+			return true
+		"spellblade_hit":
+			# The charged hit: a glass blade cracks across the target and
+			# shatters into shards, true damage, and the heal flows back.
+			if _ok(t):
+				var tsc := _scale(t)
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * tsc, 0), 1.0)
+				if hit != null:
+					flash(hit, Vector3.ZERO, Color(1, 1, 1), 1.3 * tsc, 0.2)
+					nova(hit, Vector3.ZERO, rec.color, 0.9 * tsc, 0.3, 1.0)
+					burst(hit, Vector3.ZERO, rec, 1.1 * tsc)
+				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.06)
+			shock_ring(root, Vector3.ZERO, rec.accent, 1.1 * sc, 0.35)
+			return true
 		"escort_aura":
 			# Full Escort: a wake line from Keel to the ally, who gets swept
 			# wings and a shield shell.
