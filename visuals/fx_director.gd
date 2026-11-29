@@ -87,6 +87,13 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			if info.has("dur"):
 				ev["dur"] = info["dur"]
 		ev["tgt"] = info.get("target")
+		# Which effect fired, so reworked passives get their own look and
+		# sound (Chorus's chords, Ballast's cleave, Corvid's pop, Keel's escort).
+		# Additive: an older client ignores it.
+		if kind == "passive":
+			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
+			if pe != "":
+				ev["pe"] = pe
 		# Alternating passives (Chorus): which effect comes next, so puppets show it.
 		if kind == "passive" and unit != null and unit.get("passive_alternate") != null \
 				and unit.data != null and unit.data.passive != null and unit.data.passive.has_alternate():
@@ -101,6 +108,13 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["dur"] = a.root_duration
 		elif kind == "knocked_up":
 			ev["dur"] = a.stun_duration
+		# A heal that cleanses (Broadcast) and a buff with bonus resists
+		# (Halo Field, Last Line) draw extra layers. Additive keys.
+		if kind in ["buffed", "healed", "shielded"] and a.get("cleanses") == true:
+			ev["cl"] = true
+		var rb = a.get("resist_buff")
+		if kind in ["shielded", "buffed", "guarded"] and rb != null and float(rb) > 0.0:
+			ev["rb"] = true
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
 	if kind == "crit":
