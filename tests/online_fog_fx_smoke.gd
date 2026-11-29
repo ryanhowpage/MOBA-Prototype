@@ -1,0 +1,214 @@
+extends Node
+## Headless test that the dedicated server only tells a team about effects
+## (casts, zones, shots) it could see, by the same terrain rules as units.
+## Run from the project folder:
+##   godot --headless --path . res://tests/online_fog_fx_smoke.tscn
+## On Relay Prime it checks Vision.point_seen against testing every sight
+## source with see_from (walls, rocks, clouds, structures), that the old
+## "within sight radius" rule would have leaked spots behind walls, and that
+## the server's per-player effect filter follows point_seen. Then a skillshot
+## is fired from fog toward a blue champion: red's player gets it at once,
+## blue's player not while it is hidden, then exactly once when it flies into
+## view, described from where it is then. No network: it calls the server's
+## filter directly. Prints PASS/FAIL lines; exits 1 on any failure.
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	reparent(get_tree().root)
+	await _run()
+	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _put(c, p: Vector3) -> void:
+	c.global_position = p
+	c._last_pos = p
+	c.stop()
+
+
+## What point_seen should say: any of the team's sight sources in range with
+## a clear line (Vision.see_from), tested one by one.
+func _brute_seen(team: int, p: Vector2, blk: SightBlockers) -> bool:
+	var cloud := blk.cloud_at(p) if not blk.clouds.is_empty() else -1
+	for s in Game.vision.sight_sources(team):
+		var sp := Vector2(s.global_position.x, s.global_position.z)
+		if sp.distance_to(p) > s.sight_radius:
+			continue
+		var sc := blk.cloud_at(sp) if not blk.clouds.is_empty() else -1
+		if Game.vision.see_from(sp, s.radius, s.is_structure, s.true_sight, sc, p, 0.0, cloud):
+			return true
+	return false
+
+
+func _radius_seen(team: int, p: Vector2) -> bool:
+	for s in Game.vision.sight_sources(team):
+		if Vector2(s.global_position.x, s.global_position.z).distance_to(p) <= s.sight_radius:
+			return true
+	return false
+
+
+func _run() -> void:
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	Game.picked_champion = setup.blue_team[0]
+	Game.picked_team_size = 5
+	get_tree().change_scene_to_file("res://main.tscn")
+	for f in 5:
+		await get_tree().process_frame
+	_check(Game.vision is Vision and Game.lanes.size() == 3, "a Relay Prime match with a Vision node")
+	var blk := SightBlockers.current()
+	_check(blk.has_walls() and not blk.clouds.is_empty(), "the map has sight blockers and clouds")
+	var blue := Game.TEAM_BLUE
+	var me: Champion = Game.player
+	var srv := DedicatedServer.new()
+	add_child(srv)
+
+	# --- point_seen against every source, around me in the jungle and in clouds.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var mismatch := ""
+	var leaks := 0
+	var hidden := 0
+	var tested := 0
+	var spots: Array[Vector2] = [Vector2(-38.0, 12.5), Vector2(-38.0, 4.5), Vector2(-56.5, 11.0), Vector2(-22.0, -10.0)]
+	for spot in spots:
+		_put(me, Vector3(spot.x, 0.0, spot.y))
+		Game.vision.rebuild()
+		for i in 300:
+			var a := rng.randf() * TAU
+			var p := spot + Vector2(cos(a), sin(a)) * rng.randf_range(0.5, me.sight_radius + 2.0)
+			var want := _brute_seen(blue, p, blk)
+			var got: bool = Game.vision.point_seen(blue, p)
+			var server: bool = srv._point_seen(blue, Vector3(p.x, 0.0, p.y))
+			tested += 1
+			if (got != want or server != want) and mismatch == "":
+				mismatch = "at %s: point_seen %s, server %s, every source %s" % [p, got, server, want]
+			if not want:
+				hidden += 1
+				if _radius_seen(blue, p):
+					leaks += 1
+		# Points inside each cloud.
+		for c in blk.clouds:
+			var box := Rect2(c[0], Vector2.ZERO)
+			for v in c:
+				box = box.expand(v)
+			for i in 40:
+				var p := box.position + Vector2(rng.randf(), rng.randf()) * box.size
+				if not Geometry2D.is_point_in_polygon(p, c):
+					continue
+				var want := _brute_seen(blue, p, blk)
+				tested += 1
+				if Game.vision.point_seen(blue, p) != want and mismatch == "":
+					mismatch = "in a cloud at %s: point_seen %s, every source %s" % [p, not want, want]
+	_check(mismatch == "", "point_seen agrees with testing every sight source (%d spots) %s" % [tested, mismatch])
+	_check(hidden > 20, "some of those spots are hidden by walls, rocks or clouds (%d)" % hidden)
+	_check(leaks > 0, "the old sight-radius rule would have shown %d of them (the leak)" % leaks)
+
+	# A cloud hides its inside from a champion standing just outside it.
+	var cloud: PackedVector2Array = blk.clouds[0]
+	var mid := Vector2.ZERO
+	for v in cloud:
+		mid += v
+	mid /= cloud.size()
+	var outside := Vector2.ZERO
+	for k in 24:
+		var a := TAU * k / 24.0
+		var q := mid + Vector2(cos(a), sin(a)) * 6.0
+		if blk.cloud_at(q) < 0 and not blk.blocked(q, mid):
+			outside = q
+			break
+	_put(me, Vector3(outside.x, 0.0, outside.y))
+	Game.vision.rebuild()
+	var others := _brute_seen(blue, mid, blk)
+	_check(outside != Vector2.ZERO and (others or not Game.vision.point_seen(blue, mid)),
+		"a spot inside a cloud is hidden from a champion 6 m outside it")
+	_put(me, Vector3(mid.x, 0.0, mid.y))
+	Game.vision.rebuild()
+	_check(Game.vision.point_seen(blue, mid + Vector2(0.4, 0.0)), "and seen from inside the same cloud")
+
+	# --- The per-player filter: an area effect behind a wall stays hidden.
+	_put(me, Vector3(-38.0, 0.0, 12.5))
+	Game.vision.rebuild()
+	var behind := Vector2(-30.0, 12.0)
+	var fx_hidden := not _brute_seen(blue, behind, blk)
+	var effects := [{"team": Game.TEAM_RED, "x": behind.x, "z": behind.y, "fx": {"k": "test_behind"}},
+		{"team": Game.TEAM_RED, "x": -38.0, "z": 10.5, "fx": {"k": "test_open"}}]
+	var got_fx := srv._effects_for(7, blue, effects).map(func(f): return f.k)
+	_check(fx_hidden and not "test_behind" in got_fx, "an enemy effect behind a wall is not sent (%s)" % [got_fx])
+	_check("test_open" in got_fx, "an enemy effect in plain sight is sent")
+	_check(srv._effects_for(8, Game.TEAM_RED, effects).size() == 2, "the caster's own team gets both")
+
+	# --- A skillshot fired from fog.
+	var foe: Champion = null
+	for u in Game.units:
+		if u.is_champion and u.team == Game.TEAM_RED:
+			foe = u
+			break
+	var target := Vector2.ZERO
+	var start := Vector2.ZERO
+	for attempt in 3000:
+		var p := Vector2(rng.randf_range(-60.0, 60.0), rng.randf_range(-60.0, 60.0))
+		var a := rng.randf() * TAU
+		var s := p + Vector2(cos(a), sin(a)) * (me.sight_radius + 5.0)
+		if Game.clamp_to_map(Vector3(s.x, 0, s.y)).distance_to(Vector3(s.x, 0, s.y)) > 0.1:
+			continue
+		if blk.blocked(s, p) or blk.cloud_at(p) >= 0:
+			continue
+		_put(me, Vector3(p.x, 0.0, p.y))
+		Game.vision.rebuild()
+		if Game.vision.point_seen(blue, s) or not Game.vision.point_seen(blue, p.lerp(s, 0.5)):
+			continue
+		target = p
+		start = s
+		break
+	_check(start != Vector2.ZERO, "found open ground with a spot in fog a few meters past my sight")
+	if start == Vector2.ZERO:
+		return
+	_put(foe, Vector3(start.x, 0.0, start.y) + (Vector3(start.x - target.x, 0, start.y - target.y).normalized() * 2.0))
+	var dir := Vector3(target.x - start.x, 0.0, target.y - start.y).normalized()
+	var shot := Skillshot.new()
+	shot.setup(foe, dir, 0.0, 6.0, me.sight_radius + 8.0, 0.6)
+	Game.world.add_child(shot)
+	shot.global_position = Vector3(start.x, 1.0, start.y)
+	srv._new_effects.append(shot)
+	var red_sends := 0
+	var blue_sends := 0
+	var hidden_ticks := 0
+	var first_pos := Vector2.ZERO
+	var sent_ok := true
+	for f in 120:
+		_put(me, Vector3(target.x, 0.0, target.y))
+		Game.vision.rebuild()
+		if not is_instance_valid(shot):
+			break
+		var seen_now: bool = Game.vision.point_seen(blue, Vector2(shot.global_position.x, shot.global_position.z))
+		var fxs := srv._collect_effects()
+		var red_got := srv._effects_for(8, Game.TEAM_RED, fxs).filter(func(x): return x.k == "shot")
+		var blue_got := srv._effects_for(7, blue, fxs).filter(func(x): return x.k == "shot")
+		red_sends += red_got.size()
+		if blue_got.is_empty() and blue_sends == 0:
+			hidden_ticks += 1
+			if seen_now:
+				sent_ok = false
+		for x in blue_got:
+			blue_sends += 1
+			first_pos = Vector2(x.x, x.z)
+		await get_tree().process_frame
+	_check(red_sends == 1, "the shooter's team is told about the shot once (%d)" % red_sends)
+	_check(hidden_ticks > 1, "blue isn't told while the shot is in fog (%d ticks)" % hidden_ticks)
+	_check(blue_sends == 1, "blue is told exactly once, when it flies into view (%d)" % blue_sends)
+	_check(sent_ok, "blue is told on the first tick the shot is in view")
+	_check(first_pos.distance_to(start) > 1.0, "from where it is then, not where it was fired (%.1f m along)" % first_pos.distance_to(start))
+	if is_instance_valid(shot):
+		shot.queue_free()

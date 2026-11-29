@@ -199,6 +199,10 @@ var _restart_left := -1.0
 var _new_effects: Array = []
 ## Ability effect events (FxDirector.describe) since the last tick.
 var _new_fx_events: Array = []
+## Projectiles and skillshots still in flight: {node, sent: {peer_id: true}}.
+## One fired from fog is sent to each player the first tick their team sees
+## it, from where it is then, not dropped because its start was hidden.
+var _live_shots: Array = []
 
 ## Client state ----------------------------------------------------------
 var my_champ_id := 0
@@ -317,6 +321,7 @@ func world_ready(w) -> void:
 	_units_by_id.clear()
 	_new_effects.clear()
 	_new_fx_events.clear()
+	_live_shots.clear()
 	_restart_left = -1.0
 	if _seats.is_empty():
 		_build_seats()
@@ -359,6 +364,7 @@ func attach_world(w) -> void:
 	world = w
 	_units_by_id.clear()
 	_new_effects.clear()
+	_live_shots.clear()
 	_restart_left = -1.0
 	_roster_left = 0.0
 	if not Game.match_ended.is_connected(_on_match_ended):
@@ -759,11 +765,7 @@ func _send_view(peer_id: int, effects: Array) -> void:
 		_spawn.rpc_id(peer_id, spawns)
 	if not gone.is_empty():
 		_gone.rpc_id(peer_id, gone)
-	var seen_fx := []
-	for e in effects:
-		if e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
-				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))):
-			seen_fx.append(e.fx)
+	var seen_fx := _effects_for(peer_id, team, effects)
 	if not seen_fx.is_empty():
 		_effects.rpc_id(peer_id, seen_fx)
 	packets.append(buf)
@@ -772,6 +774,27 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	if _tick % PRIVATE_EVERY == 0 or p.get("private_now", false):
 		p.private_now = false
 		_send_private(peer_id, p, champ)
+
+
+## The effect messages from `effects` (_collect_effects) that `peer_id`, on
+## `team`, should get this tick: its own team's, any marked "all", and the
+## rest where its team sees the spot (either end of a corridor) or the unit
+## behind it. A shot in flight goes to each player once, the first tick it
+## is seen; that send is recorded here.
+func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
+	var seen_fx := []
+	for e in effects:
+		var tr = e.get("tracker")
+		if tr != null and tr.sent.has(peer_id):
+			continue
+		var u = e.get("unit")
+		if e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
+				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
+				or (u != null and is_instance_valid(u) and Game.can_see(team, u)):
+			seen_fx.append(e.fx)
+			if tr != null:
+				tr.sent[peer_id] = true
+	return seen_fx
 
 
 ## Sends `peer_id` the keys of its private state that changed since the last
@@ -856,14 +879,13 @@ static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 	return b
 
 
-## True if any of `team`'s sight sources reaches `pos`.
+## True if `team` sees the ground point `pos`, with the same terrain, cloud
+## and true sight rules as units (Vision.point_seen), so effect events
+## behind a wall or inside a cloud stay hidden.
 func _point_seen(team: int, pos: Vector3) -> bool:
 	if Game.vision == null:
 		return true
-	for s in Game.vision.sight_sources(team):
-		if Game.flat_dist(s.global_position, pos) <= s.sight_radius:
-			return true
-	return false
+	return Game.vision.point_seen(team, Vector2(pos.x, pos.z))
 
 
 ## What a client needs to build a unit the first time it sees it.
@@ -1098,20 +1120,9 @@ func _collect_effects() -> Array:
 		var pos: Vector3 = n.global_position
 		var fx := {}
 		var team := -1
-		if n is Projectile:
-			var src_id := _id_of(n.source)
-			var dst_id := _id_of(n.target)
-			if dst_id == 0:
-				continue
-			team = n.source.team if src_id != 0 else -1
-			fx = {"k": "proj", "src": src_id, "dst": dst_id, "speed": n.speed,
-				"col": n.color, "x": pos.x, "y": pos.y, "z": pos.z}
-		elif n is Skillshot:
-			team = n.team
-			fx = {"k": "shot", "team": team, "x": pos.x, "y": pos.y, "z": pos.z,
-				"dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
-				"range": maxf(0.0, n.max_range - n._traveled), "width": n.width,
-				"st": n.fx_style, "src": _id_of(n.caster)}
+		if n is Projectile or n is Skillshot:
+			_live_shots.append({"node": n, "sent": {}})
+			continue
 		elif n is AreaEffect:
 			team = n.team
 			var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0
@@ -1131,12 +1142,29 @@ func _collect_effects() -> Array:
 			continue
 		out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx})
 	_new_effects.clear()
+	# Shots in flight are re-described from where they are now each tick;
+	# _send_view sends each to a player once, the first tick it is seen.
+	var live := []
+	for tr in _live_shots:
+		var n = tr.node
+		if not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion():
+			continue
+		var e := _shot_effect(n)
+		if e.is_empty():
+			continue
+		live.append(tr)
+		e["tracker"] = tr
+		out.append(e)
+	_live_shots = live
 	for ev in _new_fx_events:
 		var u = ev.get("unit")
 		var team := -1
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
+		if team >= 0:
+			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
+			e["unit"] = u
 		if ev.e.begins_with("teleport_"):
 			if ev.get("tk", "") == "base":
 				# A base teleport's landing marker shows to both teams (counterplay).
@@ -1148,6 +1176,26 @@ func _collect_effects() -> Array:
 		out.append(e)
 	_new_fx_events.clear()
 	return out
+
+
+## The effect message for a projectile or skillshot from where it is now
+## ({} once a projectile has no target left).
+func _shot_effect(n) -> Dictionary:
+	var pos: Vector3 = n.global_position
+	if n is Projectile:
+		var src_id := _id_of(n.source)
+		var dst_id := _id_of(n.target)
+		if dst_id == 0:
+			return {}
+		var team: int = n.source.team if src_id != 0 else -1
+		return {"team": team, "x": pos.x, "z": pos.z, "fx": {"k": "proj", "src": src_id, "dst": dst_id,
+			"speed": n.speed, "col": n.color, "x": pos.x, "y": pos.y, "z": pos.z}}
+	var range_left: float = n.max_range - n._traveled
+	if range_left <= 0.0:
+		return {}
+	return {"team": n.team, "x": pos.x, "z": pos.z, "fx": {"k": "shot", "team": n.team,
+		"x": pos.x, "y": pos.y, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
+		"range": range_left, "width": n.width, "st": n.fx_style, "src": _id_of(n.caster)}}
 
 
 ## Champion kills and destroyed structures go to everyone (kill feed).
