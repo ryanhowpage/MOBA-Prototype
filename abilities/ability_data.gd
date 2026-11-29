@@ -364,6 +364,9 @@ extends Resource
 ## ally_shield / ally_heal / haste: also removes stuns, slows and silences
 ## from everyone it lands on.
 @export var cleanses := false
+## ally_heal: heals this much more (0.25 = +25%) for each allied Voyager
+## who is dead when it is cast (Chorus's Broadcast).
+@export var heal_per_dead_ally := 0.0
 
 @export_group("Ranks")
 ## Added per rank above 1. Leave at 0 for values that don't change.

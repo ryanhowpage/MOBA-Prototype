@@ -154,6 +154,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "Heals %s for %s over %s s." % [_ally_target(a), dmg, dur]
 			else:
 				s = "Heals %s for %s." % [_ally_target(a), dmg]
+			if _field(a, "heal_per_dead_ally", 0.0) > 0.0:
+				s += " Heals %d%% more for each allied Voyager who is dead." % roundi(a.heal_per_dead_ally * 100.0)
 		"haste":
 			var parts := PackedStringArray()
 			if a.move_speed_pct > 0.0:

@@ -63,6 +63,7 @@ ap_ratio = 0.6
 cast_range = 0.0
 ally_radius = 99.0
 cleanses = true
+heal_per_dead_ally = 0.25
 damage_per_rank = 90.0
 cooldown_per_rank = -10.0
 
