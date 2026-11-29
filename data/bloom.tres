@@ -147,7 +147,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Evergreen"
-description = "Verdant Ring heals 100 more (plus 30% AP)."
+description = "Verdant Ring heals 100 more (plus 30% NRG)."
 ability_mods = {"R": {"damage": 100.0, "ap_ratio": 0.3}}
 bot_weight = 0.8
 

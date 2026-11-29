@@ -199,7 +199,7 @@ func _run() -> void:
 	give.call("momentum_core")
 	var ad0 := me.attack_damage
 	Relics.on_damaged(me, 400.0)
-	_check(is_equal_approx(me.attack_damage - ad0, 10.0), "Momentum Core: 400 damage taken -> +10 AD (%.1f)" % (me.attack_damage - ad0))
+	_check(is_equal_approx(me.attack_damage - ad0, 10.0), "Momentum Core: 400 damage taken -> +10 KIN (%.1f)" % (me.attack_damage - ad0))
 	await _skip(5.0)
 	_check(is_equal_approx(me.attack_damage, ad0), "Momentum Core: it fades after 4 s")
 	give.call("hull_plating")

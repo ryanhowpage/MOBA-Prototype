@@ -49,6 +49,11 @@ const XP_SHARE_RADIUS := 12.0
 
 var units: Array = []
 var player = null
+## True on an online client that watches as a spectator (no Game.player).
+## Then the fog follows spectate_team: -1 shows every unit with no fog, a
+## team id draws that team's fog of war and hides what it can't see.
+var spectating := false
+var spectate_team := -1
 var camera: Camera3D = null
 var world: Node3D = null
 var match_time := 0.0
@@ -152,6 +157,8 @@ func _process(delta: float) -> void:
 func reset() -> void:
 	units.clear()
 	player = null
+	spectating = false
+	spectate_team = -1
 	camera = null
 	world = null
 	vision = null
@@ -210,6 +217,15 @@ func enemies_of(team: int) -> Array:
 
 
 ## True if `team` can see `u` through the fog of war. A team always sees its own units.
+## The team whose fog of war the screen shows: the player's, or the team a
+## spectator chose; -1 when nothing is hidden (spectating everything, or a
+## bots-only match).
+func viewer_team() -> int:
+	if player != null and is_instance_valid(player):
+		return player.team
+	return spectate_team if spectating else -1
+
+
 func can_see(team: int, u) -> bool:
 	if vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true
@@ -738,6 +754,7 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("playtest_note", KEY_F3)
 	_add_key("toggle_fullscreen", KEY_F11)
 	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
 	# The player's own keys (Settings > Key bindings) replace these defaults.

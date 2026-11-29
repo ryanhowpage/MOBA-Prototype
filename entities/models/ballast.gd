@@ -11,7 +11,6 @@ var _load_mat: StandardMaterial3D
 func _build() -> void:
 	humanoid({"hip": 0.85, "hip_w": 0.2, "leg_w": 0.22, "torso_w": 0.7, "torso_h": 0.55, "torso_d": 0.4, "head_r": 0.13, "arm_w": 0.17, "arm_len": 0.6})
 	stride = 0.4
-	step_rate = 8.0
 	lean = 0.2
 	head.position += Vector3(0, -0.08, 0.06)
 	part(box(0.16, 0.04, 0.06), mat_core, Vector3(0, 0.0, 0.12), Vector3.ZERO, Vector3.ONE, head)
@@ -43,7 +42,7 @@ func _build() -> void:
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation.x += -windup_blend * 0.5 - attack_kick * 1.3
-	_crate.rotation.x = -move_blend * 0.08 + sin(time * 8.0) * move_blend * 0.03
+	_crate.rotation.x = -move_blend * 0.08 + sin(gait_phase * 2.0) * stride_scale * 0.03
 	var heave := ease01(cast_pulse * 2.0 - 0.6)
 	_crate.position.y = 0.95 + heave * 0.12
 	torso.rotation.x += heave * 0.15

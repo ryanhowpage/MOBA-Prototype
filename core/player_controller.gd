@@ -47,6 +47,8 @@ var _ping_world := Vector3.ZERO
 var _ping_time := 0.0
 ## Where the mouse is (screen), from the newest mouse event.
 var _mouse_pos = null
+## Outlines the unit under the cursor; made on the first frame.
+var _hover: HoverOutline = null
 ## The wheel only shows once the press is held this long or the mouse moves
 ## this far, so a tap is a quick ping without a flash of the wheel.
 const PING_WHEEL_DELAY := 0.15
@@ -325,6 +327,7 @@ func _process(_delta: float) -> void:
 				and Time.get_ticks_msec() / 1000.0 - _ping_time >= PING_WHEEL_DELAY:
 			hud.open_ping_wheel(_ping_screen)
 			hud.ping_wheel_mouse(_mouse())
+	_update_hover()
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		return
 	# Holding right mouse on open ground keeps steering toward the cursor.
@@ -334,6 +337,20 @@ func _process(_delta: float) -> void:
 		var p := cam.mouse_ground_point()
 		if _enemy_at(p) == null:
 			champ.order_move(p)
+
+
+## White outline on the unit under the cursor (visuals/hover_outline.gd).
+## None while the mouse is over the HUD or the minimap, or the ping wheel is up.
+func _update_hover() -> void:
+	if _hover == null:
+		_hover = HoverOutline.new()
+		add_child(_hover)
+	_hover.viewer = champ if champ != null and is_instance_valid(champ) else null
+	if cam == null or _ping_hold != "" or (hud != null and (hud.mouse_over_ui() or hud.minimap_busy() \
+			or hud.minimap_point(_mouse()) != null)):
+		_hover.update(null)
+	else:
+		_hover.update(cam.mouse_ground_point())
 
 
 ## Uses utility spell `index` at the cursor; says why on the HUD if it can't.

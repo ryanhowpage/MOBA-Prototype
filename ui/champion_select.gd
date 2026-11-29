@@ -394,7 +394,7 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	# the cards short enough for the bot and relic rows to fit below.
 
 	var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
-	var stats := DarkRelay.label("%d HP  %d AD  %s" % [int(d.max_hp), int(d.attack_damage), ranged], 12)
+	var stats := DarkRelay.label("%d HP  %d KIN  %s" % [int(d.max_hp), int(d.attack_damage), ranged], 12)
 	stats.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(stats)
 	return card

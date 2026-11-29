@@ -11,6 +11,13 @@ file holds the rules every contributor, human or agent, follows in the code.
   Code identifiers, file names, data keys and the network protocol still say
   `champion` (`Champion`, `ChampionData`, `kind = "champion"`); keep them so
   saved data, open branches and old clients stay compatible.
+- **Kinetic and Energy, not AD and AP.** The two offensive stats are *Kinetic*
+  (short form **KIN**) and *Energy* (short form **NRG**) in every player-facing
+  string: "+10 KIN", "+20 NRG", "50% NRG" for ratios, "Kinetic and health" in
+  prose. Never write AD, AP, attack damage or ability power. The code keeps
+  `attack_damage`, `ability_power`, `ad_ratio` and `ap_ratio` so data and the
+  network protocol stay compatible. (Kinetic and energy *damage types* stay
+  lowercase: "kinetic damage", "energy resist".)
 - **Positionless.** No role select, no role-locked items, spells or economy. Never
   write code that assumes a champion is a "support", "jungler" or "carry".
   Champion *classes* (engage, warden, enchanter, mage, marksman, fighter, tank,

@@ -130,7 +130,9 @@ func _team_color(t: int) -> Color:
 ## Duck-typed so the minimap works with or without the fog of war.
 func _visible(u) -> bool:
 	if champ == null or not is_instance_valid(champ):
-		return true
+		# A spectator showing one team's vision sees that team's minimap.
+		var vt := Game.viewer_team()
+		return vt < 0 or Game.can_see(vt, u)
 	# A relay cell carrier shows on the enemy minimap.
 	if "carried_cell" in u and u.carried_cell != null:
 		return true

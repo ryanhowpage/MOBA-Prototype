@@ -2,6 +2,35 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 151,
+			"date": "2026-11-29",
+			"title": "Stats read Kinetic (KIN) and Energy (NRG) instead of AD and AP",
+			"notes": [
+				"Attack Damage (AD) is now Kinetic (KIN), and Ability Power (AP) is now Energy (NRG), everywhere you read them: item stats, tooltips, ability ratios, the shop's stat chips and search, the Voyager stat panel and build notes.",
+				"Only the names changed; every number is the same."
+			]
+		},
+		{
+			"pr": 148,
+			"date": "2026-11-29",
+			"title": "White outline on the hovered target; Voyager name plates no longer overlap",
+			"notes": [
+				"The unit under your cursor (Voyager, minion, monster, tower or objective) gets a white outline, so you can see what a click will pick. Units hidden in fog are never outlined.",
+				"When two Voyagers stand together, their name plates stack instead of drawing over each other."
+			]
+		},
+		{
+			"pr": 145,
+			"date": "2026-11-29",
+			"title": "Playtest notes on F3, and the mouse stays in the game window",
+			"notes": [
+				"Press F3 in a match to send a playtest note: type what happened and press Enter. A screenshot, your name, Voyager, map and match time go with it. Esc cancels, and the match keeps running while you type.",
+				"The controls reminder shows F3 even when it's folded, and you can remap it in Key bindings (\"Playtest note\").",
+				"During a match the mouse stays inside the game window, windowed or fullscreen. Alt+Tab frees it.",
+				"New game version: update your client to join the server."
+			]
+		},
+		{
 			"pr": 139,
 			"date": "2026-11-29",
 			"title": "HUD fixes: one welcome line, clean overlays, MVP from the winners",
@@ -116,7 +145,7 @@
 			"pr": 118,
 			"date": "2026-11-29",
 			"commit": "f931be3",
-			"title": "Bloom's Spore Cloud scales with heal and shield power, on top of AP",
+			"title": "Bloom's Spore Cloud scales with heal and shield power, on top of Energy",
 			"notes": []
 		},
 		{
@@ -291,7 +320,7 @@
 			"pr": 90,
 			"date": "2026-11-29",
 			"commit": "1f26201",
-			"title": "Astronaut joins the roster as the 30th Voyager",
+			"title": "Astronaut joins the roster",
 			"notes": []
 		},
 		{

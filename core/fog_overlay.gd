@@ -179,8 +179,8 @@ func _bind_mask(blk: SightBlockers) -> void:
 
 
 func _process(_delta: float) -> void:
-	var p = Game.player
-	if Game.vision == null or p == null or not is_instance_valid(p):
+	var vt := Game.viewer_team()
+	if Game.vision == null or vt < 0:
 		_mat.set_shader_parameter("fog_count", 0)
 		_mat.set_shader_parameter("fog_alpha", 0.0)
 		for m in tinted:
@@ -191,7 +191,7 @@ func _process(_delta: float) -> void:
 	if blk != _mask_for:
 		_bind_mask(blk)
 	var pts := PackedVector4Array()
-	for u in Game.vision.sight_sources(p.team):
+	for u in Game.vision.sight_sources(vt):
 		if pts.size() >= MAX_SOURCES:
 			break
 		pts.append(Vector4(u.global_position.x, u.global_position.z, u.effective_sight(), source_flags(u, blk)))

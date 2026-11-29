@@ -37,8 +37,8 @@ Godot 4.3+ with GDScript. Read `CLAUDE.md` at the repository root first and foll
   from allied minion kills nearby, then upgrades into a free ward item. It lets a
   player share a lane without starving; nobody is forced to buy it.
 - **No persistent power.** Items exist only for the match.
-- Stats the game already has: max health, mana, attack damage, armor, attack speed,
-  move speed. Add new stats (ability power, magic resist, lifesteal, armor
+- Stats the game already has: max health, mana, Kinetic, armor, attack speed,
+  move speed. Add new stats (Energy, energy resist, lifesteal, armor
   penetration) only with matching support in the damage code, and flag that change.
 
 ## Working style

@@ -10,6 +10,6 @@ display_name = "Flux Cell"
 icon = ExtResource("2_icon")
 tier = "component"
 cost = 400
-identity = "Ability power"
+identity = "Energy"
 description = "A charged cell that feeds raw power into your abilities."
 ability_power = 20.0

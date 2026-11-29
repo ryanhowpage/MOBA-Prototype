@@ -38,6 +38,8 @@ func _build() -> void:
 	for i in 3:
 		var a := TAU * i / 3.0
 		part(sphere(0.03, 6), mat_core, Vector3(cos(a) * 0.255, sin(a) * 0.255, 0), Vector3.ZERO, Vector3.ONE, _ring)
+	hip_height = 0.47
+	stride = 0.6
 	# Four legs, front and back, each with a padded foot.
 	for z in [0.3, -0.3]:
 		for s in [-1.0, 1.0]:
@@ -49,10 +51,12 @@ func _build() -> void:
 
 
 func _pose(delta: float) -> void:
-	var gait := sin(time * 13.0) * move_blend
+	# Trot: diagonal legs step together, in time with the ground covered.
 	for i in _legs.size():
-		var phase := 1.0 if i == 0 or i == 3 else -1.0
-		_legs[i].rotation.x = gait * 0.6 * phase
+		var lp := leg_pose(0.0 if i == 0 or i == 3 else PI)
+		_legs[i].rotation.x = lp.x
+		_legs[i].position.y = -0.08 + lp.y * 0.06
+	var gait := gait_wave()
 	# Crouch while winding up, lunge forward on each ram.
 	var crouch := windup_blend * 0.14
 	_body.position = Vector3(0, 0.55 - crouch + absf(gait) * 0.03, attack_kick * 0.25)

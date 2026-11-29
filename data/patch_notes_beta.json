@@ -2,6 +2,71 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "21fb1ff",
+			"date": "2026-11-29",
+			"commit": "21fb1ff",
+			"title": "Null and Salvor buffs (BETA test)",
+			"notes": [
+				"Null: Event Void deals 160 (+80 per rank), up from 120 (+60). Fade's cooldown is 13 s, down from 16 s.",
+				"Salvor: Reel In deals 160 (+80 per rank), up from 120 (+60), and stuns for 0.75 s, up from 0.5 s. Hull Patch shields 140, up from 110.",
+				"Both had among the lowest win rates in 120 bot matches (about 31%). Testing them in the BETA before they go to the main client."
+			]
+		},
+		{
+			"build": "fc61208",
+			"date": "2026-11-29",
+			"commit": "fc61208",
+			"title": "Snappier online play, and 24 new pair bonds",
+			"notes": [
+				"Online clicks feel instant: an attack order starts walking at once, casts turn you at once, and your ping shows bottom-left.",
+				"The online server runs at 60 ticks a second, so it answers orders sooner.",
+				"A lone player in the online lobby is always its leader.",
+				"24 new pair bonds: every main-roster Voyager now has at least two partners, weighted toward the weaker ones (Lumen, Ballast, Null, Bloom, Coil, Salvor, Keel, Ion, Regolith). All buffs; no existing numbers change.",
+				"Network protocol 34 (unchanged): BETA servers and clients must both be this build."
+			]
+		},
+		{
+			"build": "746bef7",
+			"date": "2026-11-29",
+			"commit": "746bef7",
+			"title": "F3 playtest notes, the mouse stays in the window, hover outline, and name plates that stack",
+			"notes": [
+				"Press F3 in a match to send a playtest note: type what happened and press Enter. A screenshot and your match details go with it. Esc cancels.",
+				"During a match the mouse stays inside the game window, windowed or fullscreen. Alt+Tab frees it.",
+				"The unit under your cursor gets a white outline, so you can see what a click will pick. Units hidden in fog are never outlined.",
+				"When two Voyagers stand together, their name plates stack instead of overlapping.",
+				"Online, the server goes back to the lobby when every player leaves a match.",
+				"BETA Voyager cards get their own pattern marks, so no two look alike; Lodestar's card is paler.",
+				"Network protocol 34: BETA servers and clients must both be this build."
+			]
+		},
+		{
+			"build": "f94d65c",
+			"date": "2026-11-29",
+			"commit": "f94d65c",
+			"title": "Spectate mode: watch online matches on Relay Prime, The Delta and The Spire",
+			"notes": [
+				"Multiplayer has a Spectate button next to Join. Spectators take no seat and can't give orders.",
+				"In the lobby, Spectate hands your seat to a bot and Play (or clicking a free seat) takes one back.",
+				"Spectators watch the draft as no team sees it: no hovers, and bans stay hidden until the ban turn ends.",
+				"In the match spectators see every unit with no fog. 1-9 and 0 (or click a name in the left list) follow a Voyager; Space, the arrow keys, WASD or the screen edge free the camera; V steps through all teams and then each team's own vision; Tab shows the scoreboard.",
+				"The followed Voyager's health, mana, score, gold and items show at the bottom. The post-game screen names the winning team.",
+				"Servers take up to 4 spectators (--max-spectators=N).",
+				"Network protocol 33: BETA servers and clients must both be this build."
+			]
+		},
+		{
+			"build": "535d5a8",
+			"date": "2026-11-29",
+			"commit": "535d5a8",
+			"title": "Ballast and Lumen buffs (BETA test)",
+			"notes": [
+				"Ballast: Jettison now stuns for 0.75 s where it lands, on top of its slow.",
+				"Lumen: Nanite Mend heals 90 at rank 1 (was 70); Halo Field shields 100 at rank 1 (was 80).",
+				"These two had the lowest win rates in 60 bot matches (21% each). Testing them in the BETA before they go to the main client."
+			]
+		},
+		{
 			"build": "5eed993",
 			"date": "2026-11-29",
 			"commit": "5eed993",
