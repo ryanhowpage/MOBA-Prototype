@@ -293,6 +293,28 @@ def hit_champion():
 
 
 @sfx
+def crit_attack():
+    # A heavy hit with a bright metallic ring on top: an attack crit.
+    d = 0.42
+    n = int(SR * d)
+    body = drive(osc(sweep(320, 60, d), shape="sine"), 3) * perc(n, decay=0.08)
+    snap = crush(bandpass(noise(d), 1500, 7000), 5, 2) * perc(n, decay=0.025)
+    ring = fm(1320, 2.01, 3 * perc(n, decay=0.05), d) * perc(n, decay=0.18)
+    return space(mix(body, snap * 0.9, ring * 0.45), 0.18, 0.6)
+
+
+@sfx
+def crit_spell():
+    # A crackling plasma burst that rises: a spell crit.
+    d = 0.5
+    n = int(SR * d)
+    zap = lp2(osc(sweep(400, 1800, 0.12), shape="saw"), 5000) * perc(int(SR * 0.12), decay=0.05)
+    burst = bandpass(noise(d), 2000, 9000) * perc(n, decay=0.06)
+    shimmer = fm(880, 1.5, 4 * perc(n, decay=0.12), d) * perc(n, decay=0.22)
+    return space(mix(zap, burst * 0.7, shimmer * 0.5), 0.25, 0.8)
+
+
+@sfx
 def hit_structure():
     d = 0.25
     n = int(SR * d)

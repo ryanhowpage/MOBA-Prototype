@@ -54,6 +54,7 @@ const STAT_FIELDS := [
 	"ability_power", "energy_pen", "flat_energy_pen", "ability_haste", "max_hp", "armor",
 	"energy_resist", "max_mana",
 	"hp_regen", "mana_regen", "move_speed", "heal_shield_power",
+	"crit_chance", "crit_damage", "spell_crit_chance", "spell_crit_damage",
 ]
 const TIERS := ["consumable", "starter", "component", "completed"]
 
@@ -114,6 +115,14 @@ const TIERS := ["consumable", "starter", "component", "completed"]
 ## Heals and shields you give other champions are this much stronger:
 ## 0.08 means 8%. Does nothing for heals and shields on yourself.
 @export var heal_shield_power := 0.0
+## Basic attack crit chance: 0.12 means +12% (core/crits.gd).
+@export var crit_chance := 0.0
+## Added to the attack crit multiplier: 0.35 turns 150% into 185%.
+@export var crit_damage := 0.0
+## Ability crit chance: 0.1 means +10%.
+@export var spell_crit_chance := 0.0
+## Added to the spell crit multiplier: 0.3 turns 130% into 160%.
+@export var spell_crit_damage := 0.0
 
 @export_group("Effect")
 @export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore") var effect: String = "none"
@@ -179,4 +188,8 @@ func stat_text() -> String:
 			"mana_regen": parts.append("+%.1f mana/s" % v)
 			"move_speed": parts.append("+%.2f move speed" % v)
 			"heal_shield_power": parts.append("+%d%% heal and shield power" % roundi(v * 100.0))
+			"crit_chance": parts.append("+%d%% crit chance" % roundi(v * 100.0))
+			"crit_damage": parts.append("+%d%% crit damage" % roundi(v * 100.0))
+			"spell_crit_chance": parts.append("+%d%% spell crit chance" % roundi(v * 100.0))
+			"spell_crit_damage": parts.append("+%d%% spell crit damage" % roundi(v * 100.0))
 	return ", ".join(parts)

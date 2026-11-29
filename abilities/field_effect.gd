@@ -17,6 +17,9 @@ var fx_style := ""
 var _time := 0.0
 var _next_tick := 0.0
 var _stunned := {}
+## Spell crit, rolled once when the zone is made: it crits for its whole
+## duration or not at all.
+var crit := false
 ## Online clients draw the zone; the server deals its damage.
 var visual_only := false
 
@@ -27,6 +30,7 @@ func setup(c, damage_per_second: float, ab: AbilityData) -> void:
 	dps = damage_per_second
 	ability = ab
 	_next_tick = ab.delay
+	crit = damage_per_second > 0.0 and Crits.roll_spell(c)
 
 
 func _ready() -> void:
@@ -59,7 +63,13 @@ func _tick() -> void:
 		if dps > 0.0:
 			if Game.synergies != null and not _stunned.has(e):
 				Game.synergies.on_ability_hit(src, e)
-			var dealt: float = e.take_damage(AbilityRunner.damage_against(dps * TICK, e, ability), src, AbilityRunner.damage_type_of(ability))
+			var amount := AbilityRunner.damage_against(dps * TICK, e, ability)
+			var crit_here: bool = crit and (not e.is_structure or Crits.rules().spell_crits_hit_structures)
+			if crit_here:
+				amount *= Crits.spell_mult(src)
+			Unit.pending_crit = Crits.SPELL if crit_here else Crits.NONE
+			var dealt: float = e.take_damage(amount, src, AbilityRunner.damage_type_of(ability))
+			Unit.pending_crit = Crits.NONE
 			AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
 			AbilityRunner.notify_hit(src, e)
 			Relics.on_ability_hit(src, e, ability)
