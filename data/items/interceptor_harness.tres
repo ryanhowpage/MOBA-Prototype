@@ -9,13 +9,13 @@ script = ExtResource("3_abil")
 key = "item"
 display_name = "Interceptor Harness"
 kind = "ally_dash"
-cooldown = 90.0
+cooldown = 75.0
 mana_cost = 0.0
 damage = 0.0
 cast_range = 8.0
 speed = 18.0
 duration = 3.0
-guard_share = 0.3
+guard_share = 0.4
 
 [resource]
 script = ExtResource("1_item")
@@ -26,7 +26,7 @@ tier = "completed"
 cost = 1700
 recipe = ["ruby_shard", "cloth_vest", "focus_crystal"]
 identity = "Dash in and take the hits"
-description = "Mag-lines that snap you to a teammate and spread the impact across both hulls.\n\nActive (Z or X): dash to the ally nearest the cursor within 8 m. For 3 s after you arrive, 30% of the damage they take is dealt to you instead (your armor and energy resist apply). 90 s cooldown."
+description = "Mag-lines that snap you to a teammate and spread the impact across both hulls.\n\nActive (Z or X): dash to the ally nearest the cursor within 8 m. For 3 s after you arrive, 40% of the damage they take is dealt to you instead (your armor and energy resist apply). 75 s cooldown."
 unique = true
 max_hp = 200.0
 armor = 15.0
