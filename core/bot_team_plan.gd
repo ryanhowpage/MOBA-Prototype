@@ -271,6 +271,8 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 			continue
 		if c.hp < c.max_hp * tune.squad_min_hp or c.carried_cell != null:
 			continue
+		if _jungler_stays(b, tune):
+			continue
 		var score: float = Game.flat_dist(c.global_position, pos)
 		# Early on the jungle bot keeps farming unless it is the one closest by far.
 		if b is JungleAI and not late and objective != "push":
@@ -283,11 +285,24 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 		squad.append(x[1])
 
 
+## True if bot `b` is the jungle bot and this call is one it sits out to
+## keep farming: a push before group_push_minute, or defending a structure
+## before full_group_minute (the lane bots near it handle that).
+func _jungler_stays(b, tune: BotTuning) -> bool:
+	if not (b is JungleAI):
+		return false
+	if objective == "push":
+		return Game.match_time < tune.group_push_minute * 60.0
+	if objective == "defend_structure":
+		return Game.match_time < tune.full_group_minute * 60.0
+	return false
+
+
 ## A fight at the objective: healthy allies close enough come to help.
 func _call_help(bots: Array, tune: BotTuning) -> void:
 	for b in bots:
 		var c = b.champ
-		if c == null or not is_instance_valid(c) or not c.alive or squad.has(c):
+		if c == null or not is_instance_valid(c) or not c.alive or squad.has(c) or _jungler_stays(b, tune):
 			continue
 		if c.hp >= c.max_hp * tune.squad_min_hp and c.carried_cell == null \
 				and Game.flat_dist(c.global_position, pos) <= tune.help_range:

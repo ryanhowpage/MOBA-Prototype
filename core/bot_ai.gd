@@ -539,16 +539,33 @@ func _time_to_kill(e) -> float:
 	return minf(20.0, (maxf(0.0, e.hp) + e.shield) / maxf(dps, 1.0))
 
 
-## True if `e` is in its attack range, or a little beyond it while `e` is
-## busy last-hitting a minion (a free trade).
+## True if `e` is in its attack range, a few steps beyond it for a melee
+## bot, or a little beyond it while `e` is busy last-hitting a minion (a
+## free trade).
 func _in_trade_reach(e) -> bool:
 	if champ.in_attack_range(e):
+		return true
+	var d: float = Game.flat_dist(champ.global_position, e.global_position)
+	# A melee lane bot has to step in to trade at all: it does when the enemy
+	# is a few steps away. A jungle bot helping a lane doesn't (its camps matter more).
+	if champ.attack_range < tune.melee_range and not (self is JungleAI) and d <= champ.attack_range + champ.radius + e.radius + tune.melee_step_in \
+			and _enemy_minions_near(e.global_position, 5.0) < tune.melee_step_in_minions:
 		return true
 	var t = e.attack_target
 	if t == null or not is_instance_valid(t) or not (t is Minion):
 		return false
 	var reach: float = champ.attack_range + champ.radius + e.radius + tune.trade_window_reach
-	return Game.flat_dist(champ.global_position, e.global_position) <= reach
+	return d <= reach
+
+
+## How many enemy minions stand within `r` of `p` (they turn on a
+## champion who attacks theirs).
+func _enemy_minions_near(p: Vector3, r: float) -> int:
+	var n := 0
+	for e in _visible_enemies():
+		if e is Minion and Game.flat_dist(e.global_position, p) <= r:
+			n += 1
+	return n
 
 
 ## Enemy units this bot's team can currently see through the fog of war.

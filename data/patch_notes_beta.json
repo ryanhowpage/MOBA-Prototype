@@ -1,0 +1,48 @@
+{
+	"title": "BETA patch notes",
+	"entries": [
+		{
+			"build": "e5b0a01",
+			"date": "2026-11-29",
+			"commit": "e5b0a01",
+			"title": "Goobler and the Pickler join the BETA: the first pet Voyager",
+			"notes": [
+				"New Voyager: Goobler and the Pickler, the first pet Voyager. The Pickler, a star-probe pet, follows Goobler, guards him, attacks what he attacks and warps back when he strays.",
+				"The Pickler's rams count as Goobler's hits for on-hit items. It pays 60 gold to whoever kills it and reboots on its own (Docking Burn can rebuild it early).",
+				"Intercept Course, Solar Flare, Docking Burn and Red Giant command it. The HUD shows the pet's health and reboot timer.",
+				"Fix: Starless items trigger only on a Voyager's own hits, not on the Pickler's rams.",
+				"Network protocol 29: BETA servers and clients must both be this build."
+			]
+		},
+		{
+			"build": "ce5e0db",
+			"date": "2026-11-29",
+			"commit": "ce5e0db",
+			"title": "Nebula-Touched items, and the BETA catches up with main through #127",
+			"notes": [
+				"Nebula-Touched items: five Starless items that strike harder after you step out of enemy sight: Fixation Brand, Hollow Signal, Quench Anchor, Shardglass Repeater and Umbral Lens.",
+				"Caught up with the main game through #127: Kite, Null, Ion and Rime hit harder; spells are easier to read (team bands on ground zones, crowd control rims, bigger skillshots with ground streaks); every Voyager has its own spell color; bot sim win-rate tooling."
+			]
+		},
+		{
+			"build": "b56ce4e",
+			"date": "2026-11-29",
+			"commit": "b56ce4e",
+			"title": "The BETA becomes its own client: Ryan's Relay BETA",
+			"notes": [
+				"Named \"Ryan's Relay BETA\" (version 0.1.0-beta.nebula) and exported as MOBA-BETA.exe.",
+				"Keeps its own settings folder, so it never overwrites or shares settings with the main client, and BETA servers use port 7778 so they can run next to the main server."
+			]
+		},
+		{
+			"build": "1f2f9bb",
+			"date": "2026-11-29",
+			"commit": "1f2f9bb",
+			"title": "Nebula-Touched update: Wane, Vigil, Hush, Spall and Crucible join the roster",
+			"notes": [
+				"Five new Voyagers to test: Wane, Vigil, Hush, Spall and Crucible.",
+				"New combat effects for them: sight caps, grounded zones, armor shred, marks and dash punishes."
+			]
+		}
+	]
+}

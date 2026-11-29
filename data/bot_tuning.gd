@@ -52,6 +52,14 @@ static var _cached: BotTuning = null
 ## Trading: it also steps in to hit an enemy champion who is busy
 ## last-hitting a minion within this many meters beyond its reach.
 @export var trade_window_reach := 1.5
+## Bots whose attack range is below `melee_range` (melee) step in to trade
+## with an enemy champion up to `melee_step_in` meters beyond their reach,
+## so melee kits get to hit and use their close-range abilities.
+@export var melee_range := 2.0
+@export var melee_step_in := 3.0
+## ...but not into a spot with this many enemy minions within 5 m of the
+## enemy champion, since those minions would turn on it.
+@export var melee_step_in_minions := 3
 
 @export_group("Pushing")
 ## It hits an enemy tower only while the tower is shooting its minions (or

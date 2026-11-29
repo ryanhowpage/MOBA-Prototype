@@ -1,0 +1,740 @@
+{
+	"title": "Patch notes",
+	"entries": [
+		{
+			"pr": 128,
+			"date": "2026-11-29",
+			"commit": "a617d67",
+			"title": "Melee bots step in to trade, and jungle bots stay in the jungle early",
+			"notes": []
+		},
+		{
+			"pr": 127,
+			"date": "2026-11-29",
+			"commit": "de7cac3",
+			"title": "Per-Voyager win rates from the bot sim",
+			"notes": []
+		},
+		{
+			"pr": 126,
+			"date": "2026-11-29",
+			"commit": "d44efd0",
+			"title": "Spells are easier to read: team bands, crowd-control rims, visible skillshots, one color per Voyager",
+			"notes": []
+		},
+		{
+			"pr": 125,
+			"date": "2026-11-29",
+			"commit": "3c5ccad",
+			"title": "Buff round 3: Kite, Null, Ion, Rime",
+			"notes": []
+		},
+		{
+			"pr": 124,
+			"date": "2026-11-29",
+			"commit": "753a1d0",
+			"title": "Voyager is always capitalized in player-facing text",
+			"notes": []
+		},
+		{
+			"pr": 122,
+			"date": "2026-11-29",
+			"commit": "be9b8dd",
+			"title": "Buff round 2: Chorus, Bulkhead, Ballast, Rivet",
+			"notes": []
+		},
+		{
+			"pr": 121,
+			"date": "2026-11-29",
+			"commit": "bd26496",
+			"title": "Playable characters are called Voyagers in all player-facing text",
+			"notes": []
+		},
+		{
+			"pr": 118,
+			"date": "2026-11-29",
+			"commit": "f931be3",
+			"title": "Bloom's Spore Cloud scales with heal and shield power, on top of AP",
+			"notes": []
+		},
+		{
+			"pr": 116,
+			"date": "2026-11-29",
+			"commit": "c698642",
+			"title": "Animated title screen: drifting stars, relay pulses, logo intro",
+			"notes": []
+		},
+		{
+			"pr": 115,
+			"date": "2026-11-29",
+			"commit": "470e64b",
+			"title": "Buff the weakest Voyager in each class: Kite, Ion, Shear, Salvor, Keel",
+			"notes": []
+		},
+		{
+			"pr": 114,
+			"date": "2026-11-29",
+			"commit": "1df7399",
+			"title": "Fog of war follows terrain, static clouds, Null Buoy",
+			"notes": []
+		},
+		{
+			"pr": 113,
+			"date": "2026-11-29",
+			"commit": "8d09e02",
+			"title": "HUD shows objective respawn timers",
+			"notes": []
+		},
+		{
+			"pr": 111,
+			"date": "2026-11-29",
+			"commit": "954c6d0",
+			"title": "Main menu shows the version, commit and protocol in the bottom-left corner",
+			"notes": []
+		},
+		{
+			"pr": 110,
+			"date": "2026-11-29",
+			"commit": "36a27d3",
+			"title": "Null's Blink damage is single target",
+			"notes": []
+		},
+		{
+			"pr": 109,
+			"date": "2026-11-29",
+			"commit": "399fc5f",
+			"title": "Null's Blink deals damage where it lands",
+			"notes": []
+		},
+		{
+			"pr": 108,
+			"date": "2026-11-29",
+			"commit": "6f98d0f",
+			"title": "Drop the old names Ember, Dart, Gravel and Ironvow",
+			"notes": []
+		},
+		{
+			"pr": 107,
+			"date": "2026-11-29",
+			"commit": "f053797",
+			"title": "Safety Tether pulls 4 m toward Astronaut (was 2 m)",
+			"notes": []
+		},
+		{
+			"pr": 106,
+			"date": "2026-11-29",
+			"commit": "72f8601",
+			"title": "Kill feed stays on screen at every window size",
+			"notes": []
+		},
+		{
+			"pr": 105,
+			"date": "2026-11-29",
+			"commit": "5dce9b7",
+			"title": "Voyager select: icon dropdowns for mode, spells, relics and bots",
+			"notes": []
+		},
+		{
+			"pr": 103,
+			"date": "2026-11-29",
+			"commit": "3eac0a5",
+			"title": "Single Player is centered, and its map dropdown opens when you click it",
+			"notes": []
+		},
+		{
+			"pr": 102,
+			"date": "2026-11-29",
+			"commit": "d8734f2",
+			"title": "Relay Prime is 20% bigger, with a corridor jungle and three towers per lane",
+			"notes": []
+		},
+		{
+			"pr": 101,
+			"date": "2026-11-29",
+			"commit": "89d3aff",
+			"title": "Player names over Voyagers and mana bars under health bars",
+			"notes": []
+		},
+		{
+			"pr": 100,
+			"date": "2026-11-29",
+			"commit": "f3e349f",
+			"title": "The Delta joins main: one client plays Relay Prime, The Delta and The Spire",
+			"notes": []
+		},
+		{
+			"pr": 99,
+			"date": "2026-11-29",
+			"commit": "ccb9a7f",
+			"title": "Advanced item tier between components and completed items, and lower combine fees",
+			"notes": []
+		},
+		{
+			"pr": 98,
+			"date": "2026-11-29",
+			"commit": "1c64aef",
+			"title": "Bots siege towers, push after won fights, and pick better fights",
+			"notes": []
+		},
+		{
+			"pr": 97,
+			"date": "2026-11-29",
+			"commit": "166b317",
+			"title": "Codito's Cloak, Sword of Snow, Mask of Marples and Zerus Blade",
+			"notes": []
+		},
+		{
+			"pr": 96,
+			"date": "2026-11-29",
+			"commit": "2c2afa1",
+			"title": "Shop gets a search box, stat filter chips and a visual build path",
+			"notes": []
+		},
+		{
+			"pr": 95,
+			"date": "2026-11-29",
+			"commit": "7d1264b",
+			"title": "Tenacity on resist boots, pen buffs, reworked rarely bought items, Relay Beacon income",
+			"notes": []
+		},
+		{
+			"pr": 94,
+			"date": "2026-11-29",
+			"commit": "995c5c0",
+			"title": "Shop build tree gets neon node frames, glows and connector lines",
+			"notes": []
+		},
+		{
+			"pr": 93,
+			"date": "2026-11-29",
+			"commit": "f383415",
+			"title": "Kill streak bounties on the Tab scoreboard, and comeback XP",
+			"notes": []
+		},
+		{
+			"pr": 92,
+			"date": "2026-11-29",
+			"commit": "be83430",
+			"title": "Astronaut moves differently for each spell",
+			"notes": []
+		},
+		{
+			"pr": 91,
+			"date": "2026-11-29",
+			"commit": "6c39eeb",
+			"title": "Critical hits for basic attacks and spells",
+			"notes": []
+		},
+		{
+			"pr": 90,
+			"date": "2026-11-29",
+			"commit": "1f26201",
+			"title": "Astronaut joins the roster as the 30th Voyager",
+			"notes": []
+		},
+		{
+			"pr": 88,
+			"date": "2026-11-29",
+			"commit": "fc27da3",
+			"title": "Salvager's Kit pays 4 gold every 10 s and a 150 gold quest reward",
+			"notes": []
+		},
+		{
+			"pr": 85,
+			"date": "2026-11-29",
+			"commit": "edfea51",
+			"title": "Key bindings menu: remap every hotkey, saved between sessions",
+			"notes": []
+		},
+		{
+			"pr": 84,
+			"date": "2026-11-29",
+			"commit": "66dd03d",
+			"title": "Team pings: ping wheel, quick pings, online sync and bot responses",
+			"notes": []
+		},
+		{
+			"pr": 82,
+			"date": "2026-11-29",
+			"commit": "781509c",
+			"title": "Smooth main menu background and drop the Testing setup hint",
+			"notes": []
+		},
+		{
+			"pr": 81,
+			"date": "2026-11-29",
+			"commit": "3bb524d",
+			"title": "Combined client: one Single Player button with a map dropdown",
+			"notes": []
+		},
+		{
+			"pr": 79,
+			"date": "2026-11-28",
+			"commit": "0759d51",
+			"title": "The Delta: bots fight over neutral objectives as a team",
+			"notes": []
+		},
+		{
+			"pr": 77,
+			"date": "2026-11-28",
+			"commit": "ffa576a",
+			"title": "Bots fight over neutral objectives as a team",
+			"notes": []
+		},
+		{
+			"pr": 75,
+			"date": "2026-11-28",
+			"commit": "5047118",
+			"title": "Relay Transit: no engine error when the target ward expires mid-channel",
+			"notes": []
+		},
+		{
+			"pr": 74,
+			"date": "2026-11-28",
+			"commit": "4a4a333",
+			"title": "Matches run about 9% faster with identical play (rock/wall grid, lane memo, towers, bars, item bar)",
+			"notes": []
+		},
+		{
+			"pr": 70,
+			"date": "2026-11-28",
+			"commit": "2f6bd34",
+			"title": "The Delta: last team standing, final duel rules, 1.2x ally heals and shields",
+			"notes": []
+		},
+		{
+			"pr": 69,
+			"date": "2026-11-28",
+			"commit": "ec5a306",
+			"title": "Online, your team pool shows under the top bar",
+			"notes": []
+		},
+		{
+			"pr": 68,
+			"date": "2026-11-28",
+			"commit": "aa17bfd",
+			"title": "Scoreboard shows team gold totals and who leads",
+			"notes": []
+		},
+		{
+			"pr": 67,
+			"date": "2026-11-28",
+			"commit": "d411b46",
+			"title": "Combined client: Voyager talents and stat points",
+			"notes": []
+		},
+		{
+			"pr": 65,
+			"date": "2026-11-28",
+			"commit": "3f668d7",
+			"title": "Online moves start the frame you click",
+			"notes": []
+		},
+		{
+			"pr": 64,
+			"date": "2026-11-28",
+			"commit": "28ba0e3",
+			"title": "Creeps, jungle monsters and map rocks use fewer draw calls",
+			"notes": []
+		},
+		{
+			"pr": 60,
+			"date": "2026-11-28",
+			"commit": "f07ed7f",
+			"title": "Online matches use about 60% less bandwidth",
+			"notes": []
+		},
+		{
+			"pr": 58,
+			"date": "2026-11-28",
+			"commit": "add42d1",
+			"title": "Combined client: catch up with main, and play The Delta online",
+			"notes": []
+		},
+		{
+			"pr": 57,
+			"date": "2026-11-28",
+			"commit": "a4ae8f7",
+			"title": "Matches run about 30% faster: shared visible-enemy list and grid fog of war",
+			"notes": []
+		},
+		{
+			"pr": 56,
+			"date": "2026-11-28",
+			"commit": "42e2dd7",
+			"title": "Voyager-specific talents that change abilities",
+			"notes": []
+		},
+		{
+			"pr": 55,
+			"date": "2026-11-28",
+			"commit": "c1c5d42",
+			"title": "Main menu shows a key art slideshow of the Voyagers",
+			"notes": []
+		},
+		{
+			"pr": 54,
+			"date": "2026-11-28",
+			"commit": "71cd19b",
+			"title": "Leftover skill points buy small stat boosts",
+			"notes": []
+		},
+		{
+			"pr": 53,
+			"date": "2026-11-28",
+			"commit": "613d78b",
+			"title": "Post-game screen with stats and an MVP pick",
+			"notes": []
+		},
+		{
+			"pr": 52,
+			"date": "2026-11-28",
+			"commit": "1a07d73",
+			"title": "Minimap: click or drag to move the camera, right-click to move",
+			"notes": []
+		},
+		{
+			"pr": 51,
+			"date": "2026-11-28",
+			"commit": "b8f801b",
+			"title": "Players can base-teleport (T) in online matches",
+			"notes": []
+		},
+		{
+			"pr": 50,
+			"date": "2026-11-28",
+			"commit": "c7c4958",
+			"title": "Pick the map when hosting, and change it in the lobby",
+			"notes": []
+		},
+		{
+			"pr": 49,
+			"date": "2026-11-28",
+			"commit": "56fee27",
+			"title": "Teleport animations for the base teleport and Relay Transit",
+			"notes": []
+		},
+		{
+			"pr": 48,
+			"date": "2026-11-28",
+			"commit": "2255fcb",
+			"title": "Passive gold (5 every 10 s) and assist gold on kills",
+			"notes": []
+		},
+		{
+			"pr": 47,
+			"date": "2026-11-28",
+			"commit": "1604f82",
+			"title": "Recall animations: relay pad, progress ring, beam, departure and arrival",
+			"notes": []
+		},
+		{
+			"pr": 46,
+			"date": "2026-11-28",
+			"commit": "570d4c8",
+			"title": "Let dead players shop while waiting to respawn",
+			"notes": []
+		},
+		{
+			"pr": 45,
+			"date": "2026-11-28",
+			"commit": "945ae67",
+			"title": "Armor and energy pen come in flat and percent, with six new pen items",
+			"notes": []
+		},
+		{
+			"pr": 44,
+			"date": "2026-11-28",
+			"commit": "336df9c",
+			"title": "Voyager select fits 720p, 900p and 1080p",
+			"notes": []
+		},
+		{
+			"pr": 43,
+			"date": "2026-11-28",
+			"commit": "807a8f6",
+			"title": "Each Voyager plays at most once per match",
+			"notes": []
+		},
+		{
+			"pr": 42,
+			"date": "2026-11-28",
+			"commit": "b349350",
+			"title": "Show map names: Relay Prime and The Spire",
+			"notes": []
+		},
+		{
+			"pr": 41,
+			"date": "2026-11-28",
+			"commit": "0c59e92",
+			"title": "Neon icons for every Voyager ability and utility spell",
+			"notes": []
+		},
+		{
+			"pr": 40,
+			"date": "2026-11-28",
+			"commit": "075112c",
+			"title": "Every ability, item active, spell and status gets its own visual effect",
+			"notes": []
+		},
+		{
+			"pr": 38,
+			"date": "2026-11-28",
+			"commit": "c0e41b2",
+			"title": "Hide enemy cooldowns over Voyager heads (1v1 single player toggle)",
+			"notes": []
+		},
+		{
+			"pr": 37,
+			"date": "2026-11-28",
+			"commit": "d24514e",
+			"title": "Desktop icon on the game and server console exes",
+			"notes": []
+		},
+		{
+			"pr": 36,
+			"date": "2026-11-28",
+			"commit": "b62ea0a",
+			"title": "Energy resist: kinetic, energy and true damage, plus energy resist items",
+			"notes": []
+		},
+		{
+			"pr": 35,
+			"date": "2026-11-28",
+			"commit": "089f672",
+			"title": "Add health and mana consumables to the shop",
+			"notes": []
+		},
+		{
+			"pr": 34,
+			"date": "2026-11-28",
+			"commit": "6e9bfaf",
+			"title": "Utility spells: pick two on D and F",
+			"notes": []
+		},
+		{
+			"pr": 33,
+			"date": "2026-11-28",
+			"commit": "2776fe6",
+			"title": "Add a Feedback / Report bug button to the main menu",
+			"notes": []
+		},
+		{
+			"pr": 32,
+			"date": "2026-11-28",
+			"commit": "edae270",
+			"title": "Items and builds: item browser and build creator on the main menu",
+			"notes": []
+		},
+		{
+			"pr": 31,
+			"date": "2026-11-28",
+			"commit": "6eeb4dd",
+			"title": "Recommended builds suggest the five newest active items",
+			"notes": []
+		},
+		{
+			"pr": 30,
+			"date": "2026-11-28",
+			"commit": "77412fc",
+			"title": "Item actives steps 2 and 3: stasis, Interceptor Harness, Grapnel Launcher, Survey Drone",
+			"notes": []
+		},
+		{
+			"pr": 29,
+			"date": "2026-11-28",
+			"commit": "6207985",
+			"title": "Main menu: Voyagers browser",
+			"notes": []
+		},
+		{
+			"pr": 28,
+			"date": "2026-11-28",
+			"commit": "66de35d",
+			"title": "Lanes are lined with plated walls, with entryways into the jungle",
+			"notes": []
+		},
+		{
+			"pr": 27,
+			"date": "2026-11-28",
+			"commit": "a8cdd05",
+			"title": "8-bit music for the menu, Voyager select and matches",
+			"notes": []
+		},
+		{
+			"pr": 26,
+			"date": "2026-11-28",
+			"commit": "99bd2bb",
+			"title": "Compact scrolling Voyager window on single player select (fits 1280x720)",
+			"notes": []
+		},
+		{
+			"pr": 25,
+			"date": "2026-11-28",
+			"commit": "07b04db",
+			"title": "Use American spelling across game text and docs",
+			"notes": []
+		},
+		{
+			"pr": 24,
+			"date": "2026-11-28",
+			"commit": "ab130b8",
+			"title": "Fullscreen option in Settings, F11 / Alt+Enter, remembered",
+			"notes": []
+		},
+		{
+			"pr": 23,
+			"date": "2026-11-28",
+			"commit": "5dbd636",
+			"title": "Lane minions stay in their lanes",
+			"notes": []
+		},
+		{
+			"pr": 22,
+			"date": "2026-11-28",
+			"commit": "b29514a",
+			"title": "Fit the bot lane pickers on the 5v5 Voyager select screen",
+			"notes": []
+		},
+		{
+			"pr": 21,
+			"date": "2026-11-28",
+			"commit": "74b6dcf",
+			"title": "Recommended builds suggest the new active items",
+			"notes": []
+		},
+		{
+			"pr": 20,
+			"date": "2026-11-28",
+			"commit": "b436207",
+			"title": "Item actives on Z/X, plus Ion Lance, Burst Capacitor and Amplifier Array",
+			"notes": []
+		},
+		{
+			"pr": 19,
+			"date": "2026-11-28",
+			"commit": "657b2b7",
+			"title": "Shop shows a recommended build for each Voyager",
+			"notes": []
+		},
+		{
+			"pr": 18,
+			"date": "2026-11-28",
+			"commit": "0bc41a6",
+			"title": "Hovering a Voyager in select shows its 3D model and abilities",
+			"notes": []
+		},
+		{
+			"pr": 17,
+			"date": "2026-11-28",
+			"commit": "b8a5def",
+			"title": "Pick bot Voyagers and lanes in single player, and add a jungle bot",
+			"notes": []
+		},
+		{
+			"pr": 16,
+			"date": "2026-11-28",
+			"commit": "b80f47c",
+			"title": "Relay gate fight and class relics in 5v5",
+			"notes": []
+		},
+		{
+			"pr": 15,
+			"date": "2026-11-28",
+			"commit": "10654b4",
+			"title": "Controls reminder fits on screen; F2 folds it away",
+			"notes": []
+		},
+		{
+			"pr": 14,
+			"date": "2026-11-28",
+			"commit": "da41de7",
+			"title": "Rename the game to Ryan's Relay",
+			"notes": []
+		},
+		{
+			"pr": 13,
+			"date": "2026-11-28",
+			"commit": "dda58e7",
+			"title": "Team buffs: Overcharge, Shield Lattice, Relay Sweep, Reinforced Wave (F5-F8)",
+			"notes": []
+		},
+		{
+			"pr": 11,
+			"date": "2026-11-28",
+			"commit": "1d49e6d",
+			"title": "Class builds for every bot, and five new items",
+			"notes": []
+		},
+		{
+			"pr": 10,
+			"date": "2026-11-28",
+			"commit": "828c4d1",
+			"title": "Multiplayer lobby and Voyager draft",
+			"notes": []
+		},
+		{
+			"pr": 9,
+			"date": "2026-11-28",
+			"commit": "90a54c3",
+			"title": "Sound: synthesized effects, a unique sound set for every Voyager, audio manager and volume settings",
+			"notes": []
+		},
+		{
+			"pr": 8,
+			"date": "2026-11-28",
+			"commit": "ff465bc",
+			"title": "5v5: base teleport, relay cells and pair synergies",
+			"notes": []
+		},
+		{
+			"pr": 7,
+			"date": "2026-11-28",
+			"commit": "1bce031",
+			"title": "5v5 map terrain: plated deck, asteroid rocks in the jungle, textured lanes and river banks",
+			"notes": []
+		},
+		{
+			"pr": 6,
+			"date": "2026-11-28",
+			"commit": "e4b1c54",
+			"title": "5v5 team systems 2",
+			"notes": []
+		},
+		{
+			"pr": 5,
+			"date": "2026-11-28",
+			"commit": "b2797ae",
+			"title": "Every Voyager gets its own animated Dark Relay model",
+			"notes": []
+		},
+		{
+			"pr": 4,
+			"date": "2026-11-28",
+			"commit": "1d3b05f",
+			"title": "Models and particles for creeps, jungle camps and objectives",
+			"notes": []
+		},
+		{
+			"pr": 3,
+			"date": "2026-11-28",
+			"commit": "b49859d",
+			"title": "Game client: main menu, single player, and multiplayer join/host",
+			"notes": []
+		},
+		{
+			"pr": 2,
+			"date": "2026-11-28",
+			"commit": "0e1e69c",
+			"title": "5v5 mode: three-lane map, team pool, ruins and Salvage drones",
+			"notes": []
+		},
+		{
+			"pr": 1,
+			"date": "2026-11-28",
+			"commit": "ae3fa29",
+			"title": "Phase 2",
+			"notes": []
+		}
+	]
+}
