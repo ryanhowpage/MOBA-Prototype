@@ -5,10 +5,25 @@ extends VBoxContainer
 ## after a few seconds. Ending a kill streak reads "Dart shut down Kite (+325
 ## bounty)" (Champion.last_shutdown, see BountyRules). Listens to
 ## Game.unit_died; never changes game state.
+## Stays on screen whatever the window size: it never grows past the box the
+## HUD gives it (long lines end in "…", names are cut to NAME_MAX letters), and
+## the oldest lines drop out when the box is too short for all of them.
 
 const SHOW_TIME := 6.0
 const FADE_TIME := 1.0
 const MAX_LINES := 5
+## Longest name a line spells out in full (the IGN limit); longer ones end in "…".
+const NAME_MAX := 16
+const FONT_SIZE := 18
+const SEPARATION := 4
+
+## The tallest the feed may get, set by the HUD from the room it has on screen
+## (0: no limit beyond MAX_LINES). A container grows to fit its lines, so the
+## feed drops lines to stay inside this rather than its current size.
+var max_height := 0.0:
+	set(v):
+		max_height = v
+		_fit_lines()
 
 ## One entry per line: {label, age}.
 var _lines: Array = []
@@ -17,7 +32,11 @@ var _lines: Array = []
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_BEGIN
-	add_theme_constant_override("separation", 4)
+	add_theme_constant_override("separation", SEPARATION)
+	# Grow toward the screen, never past the right edge, and draw nothing
+	# outside the box the HUD places it in.
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	clip_contents = true
 	Game.unit_died.connect(_on_unit_died)
 	Game.team_eliminated.connect(_on_team_eliminated)
 
@@ -38,19 +57,26 @@ func _team_col(t: int) -> Color:
 	return Game.team_color(t).lightened(0.2)
 
 
+## `s` cut to NAME_MAX letters, ending in "…" when it was longer.
+static func short_name(s) -> String:
+	var t := str(s).strip_edges()
+	return t if t.length() <= NAME_MAX else t.left(NAME_MAX - 1).strip_edges() + "…"
+
+
 func _on_unit_died(u, killer) -> void:
 	if not is_instance_valid(u):
 		return
 	if u.is_champion:
-		var text := "%s was executed" % u.unit_name
+		var victim := short_name(u.unit_name)
+		var text := "%s was executed" % victim
 		if killer != null and is_instance_valid(killer):
-			var who: String = killer.unit_name if killer.is_champion else ("A " + str(killer.unit_name).to_lower())
-			text = "%s killed %s" % [who, u.unit_name]
+			var who: String = short_name(killer.unit_name) if killer.is_champion else ("A " + short_name(killer.unit_name).to_lower())
+			text = "%s killed %s" % [who, victim]
 		# Ending a kill streak: "Dart shut down Kite (+325 bounty)".
 		var shutdown: int = u.get("last_shutdown") if u.get("last_shutdown") != null else 0
 		if shutdown > 0:
 			if killer != null and is_instance_valid(killer) and killer.is_champion:
-				text = "%s shut down %s" % [killer.unit_name, u.unit_name]
+				text = "%s shut down %s" % [short_name(killer.unit_name), victim]
 			text += "  (+%d bounty)" % shutdown
 		add_line(text, _team_col(Game.destroyer_team(u, killer)))
 	elif u is Tower:
@@ -73,12 +99,36 @@ func add_line(text: String, col: Color) -> void:
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	l.add_theme_font_size_override("font_size", 18)
+	# Never wider than the feed: a line too long for it ends in "…" instead
+	# of pushing the feed off the right edge of the screen.
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.size_flags_horizontal = Control.SIZE_FILL
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", FONT_SIZE)
 	l.add_theme_color_override("font_color", col)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	l.add_theme_constant_override("outline_size", 6)
 	add_child(l)
 	_lines.append({"label": l, "age": 0.0})
-	while _lines.size() > MAX_LINES:
-		(_lines[0]["label"] as Label).queue_free()
+	_fit_lines()
+
+
+## How many lines fit in `max_height` (at least one, at most MAX_LINES).
+func lines_that_fit() -> int:
+	if max_height <= 0.0:
+		return MAX_LINES
+	var line_h := FONT_SIZE * 1.4
+	if not _lines.is_empty():
+		line_h = maxf(line_h, (_lines[-1]["label"] as Label).get_combined_minimum_size().y)
+	return clampi(int((max_height + SEPARATION) / (line_h + SEPARATION)), 1, MAX_LINES)
+
+
+## Drops the oldest lines past MAX_LINES, or past what the box has room for.
+func _fit_lines() -> void:
+	var keep := lines_that_fit()
+	while _lines.size() > keep:
+		var l: Label = _lines[0]["label"]
+		remove_child(l)
+		l.queue_free()
 		_lines.remove_at(0)
