@@ -278,4 +278,29 @@ GLYPHS = {
   + L('<path d="M40,60 A24,24 0 0 1 88,60"/>', 1.8, "ACC")
   + L('<path d="M64,40 L64,52 M64,68 L64,80 M50,60 L56,60 M72,60 L78,60"/>', 2.6)
   + DOT(64, 60, 5) + HALO(64, 60, 22)),
+
+# ---- named items (Codito's Cloak, Sword of Snow, Mask of Marples, Zerus Blade)
+"codito_cloak": ("completed", "mage",
+  S('<path d="M64,20 L84,30 L100,100 Q82,92 64,104 Q46,92 28,100 L44,30 Z"/>')
+  + L('<path d="M64,26 L64,98"/>', 1.6, "ACC")
+  + L('<path d="M46,58 Q55,50 64,60 Q73,70 82,60 M42,78 Q53,70 64,80 Q75,90 86,80"/>', 2.2)
+  + L('<path d="M54,30 L64,40 L74,30"/>', 2.4)
+  + DOT(64, 42, 3.5) + HALO(64, 64, 22)),
+"sword_of_snow": ("completed", "fighter",
+  S('<path d="M88,22 L100,26 L96,38 L46,90 L38,82 Z"/><path d="M30,74 L54,98 L48,104 L24,80 Z"/><path d="M34,94 L22,106 L28,112 L40,100 Z"/>')
+  + L('<path d="M92,30 L50,82"/>', 2)
+  + L('<path d="M70,62 m-9,0 l18,0 m-9,-9 l0,18 m-6,-12 l12,12 m0,-12 l-12,12"/>', 2.2, "ACC")
+  + '<g fill="WHT" filter="url(#g1)"><circle cx="98" cy="58" r="2"/><circle cx="84" cy="76" r="1.6"/><circle cx="104" cy="44" r="1.4"/></g>'
+  + HALO(70, 62, 16)),
+"mask_of_marples": ("completed", "tank",
+  S('<path d="M64,18 Q96,18 100,48 Q102,84 64,110 Q26,84 28,48 Q32,18 64,18 Z"/>')
+  + '<g fill="VOID" stroke="ACC" stroke-width="2.4" filter="url(#g1)"><path d="M40,52 Q50,44 58,54 Q50,60 40,52 Z"/><path d="M88,52 Q78,44 70,54 Q78,60 88,52 Z"/></g>'
+  + L('<path d="M52,84 L76,84 M64,62 L64,76"/>', 2.4)
+  + L('<path d="M64,24 L64,40 M38,36 Q64,28 90,36"/>', 1.6, "ACC")
+  + DOT(49, 53, 2.2) + DOT(79, 53, 2.2) + HALO(64, 64, 24)),
+"zerus_blade": ("completed", "mage",
+  S('<path d="M64,14 L74,30 L72,86 L56,86 L54,30 Z"/><path d="M40,86 L88,86 L88,94 L40,94 Z"/><path d="M58,94 L70,94 L68,112 L60,112 Z"/>')
+  + L('<path d="M66,30 L58,52 L68,52 L60,76"/>', 3, "WHT")
+  + L('<path d="M34,40 L26,52 L34,52 L26,64 M94,40 L102,52 L94,52 L102,64"/>', 2.2, "ACC")
+  + DOT(64, 90, 3) + HALO(64, 52, 22)),
 }
