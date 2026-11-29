@@ -91,6 +91,9 @@ func _voyager(d: ChampionData, id: String) -> void:
 		_heard.clear()
 		_events.clear()
 		var ok: bool = p.cast(k, aim)
+		if ok and a.is_charged():
+			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
+			p.release_charge(aim)
 		await _frames(3)
 		var want := "champions/%s_%s" % [id, k.to_lower()]
 		_check(ok and _heard.has(want), "%s %s (%s, %s) plays %s %s" % [d.display_name, k, a.display_name, a.kind, want, "" if ok else "(cast refused)"])
