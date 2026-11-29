@@ -48,6 +48,8 @@ var _help_expanded := true
 var _help_keys_version := -1
 ## The ping wheel (ui/ping_wheel.gd), opened by the player controller.
 var _ping_wheel: PingWheel
+## Objective respawn timers (ui/objective_timers_panel.gd), top left.
+var _objectives: ObjectiveTimersPanel
 
 ## Width of the controls reminder box (top right). Long lines wrap inside it.
 const HELP_WIDTH := 430.0
@@ -108,6 +110,11 @@ func _ready() -> void:
 	add_child(_feed)
 	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, 130, -16, 300)
 	_connect_team_systems()
+	# Objective respawn timers, top left (above the 5v5 team buff strip).
+	_objectives = ObjectiveTimersPanel.new()
+	_objectives.champ = champ
+	add_child(_objectives)
+	_anchor(_objectives, 0.0, 0.0, 0.0, 0.0, 16, 8, 16 + ObjectiveTimersPanel.WIDTH, 144)
 	if Game.team_systems != null:
 		_buffs = TeamBuffBar.new()
 		_buffs.champ = champ
