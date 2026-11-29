@@ -10,6 +10,12 @@ extends RefCounted
 ## there it calls everyone off for a moment. Positionless: bots are picked by
 ## where they stand and how healthy they are, never by class.
 ##
+## Pushing: when it has the numbers (enemy champions dead after a won
+## fight) or late in the match, it calls a group push down one lane, at the
+## enemy's weakest front structure, so the team turns a won fight into
+## towers instead of walking back to farm. When enemy champions gather at
+## one of its own structures, the bots nearby come to defend it.
+##
 ## Bots read it through BotAI._try_objective; nothing here gives orders.
 
 const UPDATE_EVERY := 0.5
@@ -19,11 +25,16 @@ static var _plans := {}
 static var _world_id := 0
 
 var team := 0
-## "" (nothing), "drones", "gate" or "defend_major".
+## "" (nothing), "drones", "gate", "defend_major", "defend_structure" or "push".
 var objective := ""
 var pos := Vector3.ZERO
 ## The major camp under attack, for "defend_major".
 var target_camp = null
+## "push": the lane (map/lane.gd) and the enemy structure it goes for.
+## "defend_structure": the own structure under attack.
+var push_lane = null
+var target_structure = null
+var _push_since := -INF
 ## Champions sent to the objective.
 var squad: Array = []
 ## Visible enemy champions near the objective at the last update.
@@ -101,6 +112,122 @@ func _pick_objective(tune: BotTuning) -> void:
 	elif gate:
 		objective = "gate"
 		pos = pits.get("relay", Vector3.ZERO)
+	elif _pick_defense(tune):
+		objective = "defend_structure"
+	elif _pick_push(tune):
+		objective = "push"
+	if objective != "push":
+		push_lane = null
+	if objective not in ["push", "defend_structure"]:
+		target_structure = null
+
+
+## Champions alive on `t`'s side; a dead one whose respawn is nearly done counts too.
+func _alive_count(t: int, tune: BotTuning) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == t:
+			if u.alive or float(u.get("respawn_left")) < tune.push_min_respawn:
+				n += 1
+	return n
+
+
+## True (and sets the target) when enemy champions gather at one of its structures.
+func _pick_defense(tune: BotTuning) -> bool:
+	var best = null
+	var most := 0
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_structure and u.team == team and u.targetable):
+			continue
+		var n := 0
+		for e in Game.visible_enemies_of(team):
+			if e.is_champion and e.alive and Game.flat_dist(e.global_position, u.global_position) <= 12.0:
+				n += 1
+		if n > most:
+			most = n
+			best = u
+	if best == null or most < tune.defend_structure_enemies:
+		return false
+	target_structure = best
+	pos = best.global_position
+	return true
+
+
+## True (and sets the lane and target) when the team should group to push.
+## Two-team matches only: on The Delta, BotAI._group_lane groups the team late on.
+func _pick_push(tune: BotTuning) -> bool:
+	if Game.team_count > 2:
+		return false
+	var adv := _alive_count(team, tune) - _alive_count(1 - team, tune)
+	var late: bool = Game.match_time >= tune.group_push_minute * 60.0
+	if adv < tune.push_numbers and not (late and adv >= 0):
+		return false
+	var keep: bool = push_lane != null and target_structure != null and is_instance_valid(target_structure) \
+			and target_structure.alive and Game.match_time - _push_since < tune.push_lane_seconds
+	if not keep:
+		var best = null
+		var best_score := INF
+		for l in Game.lanes:
+			var s = _front_structure(l)
+			if s == null:
+				continue
+			# Closer to its champions is better; a hurt structure is better still,
+			# and a lane where its own wave is already up the lane is better again.
+			var score: float = _squad_center_dist(s.global_position) + 30.0 * (s.hp / maxf(s.max_hp, 1.0)) - 15.0 * _wave_progress(l)
+			if score < best_score:
+				best_score = score
+				best = [l, s]
+		if best == null:
+			return false
+		if best[0] != push_lane or best[1] != target_structure:
+			_push_since = Game.match_time
+		push_lane = best[0]
+		target_structure = best[1]
+	pos = target_structure.global_position
+	return true
+
+
+## The enemy's frontmost standing structure on lane `l` it can hit, or (with
+## that lane's gate down) a core tower or the core.
+func _front_structure(l):
+	var enemy_team := 1 - team
+	for u in l.structures[enemy_team]:
+		if is_instance_valid(u) and u.alive:
+			return u if u.targetable else null
+	var info: Dictionary = Game.map_info.get(enemy_team, {})
+	var best = null
+	var best_d := INF
+	for u in info.get("core_towers", []):
+		if is_instance_valid(u) and u.alive and u.targetable:
+			var d: float = l.distance_to(u.global_position)
+			if d < best_d:
+				best_d = d
+				best = u
+	if best != null:
+		return best
+	var core = info.get("core")
+	if core != null and is_instance_valid(core) and core.alive and core.targetable:
+		return core
+	return null
+
+
+func _squad_center_dist(p: Vector3) -> float:
+	var sum := 0.0
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team:
+			sum += Game.flat_dist(u.global_position, p)
+			n += 1
+	return sum / n if n > 0 else 0.0
+
+
+## How far up lane `l` its own minions stand, 0 (none or at home) to 1 (at the enemy base).
+func _wave_progress(l) -> float:
+	var front := 0.0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u is Minion and u.team == team and u.lane == l:
+			front = maxf(front, l.team_progress(team, u.global_position))
+	return front / maxf(l.length(), 1.0)
 
 
 func _major_under_attack():
@@ -128,6 +255,10 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 	var size: int = tune.squad_late if late else tune.squad_early
 	if objective == "defend_major":
 		size = maxi(2, size - 1)
+	elif objective == "push":
+		size = tune.squad_late
+	elif objective == "defend_structure":
+		size = 3
 	var keep := []
 	for c in squad:
 		if is_instance_valid(c) and (not c.alive or c.hp >= c.max_hp * tune.squad_min_hp * 0.6):
@@ -142,7 +273,7 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 			continue
 		var score: float = Game.flat_dist(c.global_position, pos)
 		# Early on the jungle bot keeps farming unless it is the one closest by far.
-		if b is JungleAI and not late:
+		if b is JungleAI and not late and objective != "push":
 			score += tune.jungler_farm_bias
 		cands.append([score, c])
 	cands.sort_custom(func(a, b): return a[0] < b[0])

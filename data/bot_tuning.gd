@@ -35,6 +35,47 @@ static var _cached: BotTuning = null
 ## A bot already in a fight leaves it when the odds drop below this.
 @export var disengage_odds := 0.6
 
+## In lane, a bot that is losing (odds below `disengage_odds`) walks out
+## of the fight below this health share instead of waiting to hit `retreat_hp`.
+@export_range(0.2, 1.0) var disengage_hp := 0.7
+
+@export_group("Targeting")
+## How a bot picks the enemy champion to hit. Each candidate gets a score
+## (lower wins): seconds it needs to kill them times `target_kill_weight`,
+## plus meters they stand beyond its reach times `target_distance_weight`,
+## minus `target_focus_bonus` for each ally already hitting them, plus
+## `target_tower_penalty` if they stand under their own tower.
+@export var target_kill_weight := 0.6
+@export var target_distance_weight := 0.7
+@export var target_focus_bonus := 1.5
+@export var target_tower_penalty := 6.0
+## Trading: it also steps in to hit an enemy champion who is busy
+## last-hitting a minion within this many meters beyond its reach.
+@export var trade_window_reach := 1.5
+
+@export_group("Pushing")
+## It hits an enemy tower only while the tower is shooting its minions (or
+## the tower is nearly dead), it has at least `siege_min_hp` health and the
+## enemy champions near the tower don't outweigh its side (champion odds at
+## least `siege_odds`, towers left out). Gates and the core don't shoot,
+## so it hits them whenever the odds allow.
+@export_range(0.1, 0.9) var siege_min_hp := 0.35
+@export var siege_odds := 0.9
+## How near (meters) an enemy structure must be for it to start a siege.
+@export var siege_range := 14.0
+## The team calls a group push down one lane once it has this many more
+## champions alive than the enemy (a dead enemy counts only while their
+## respawn has at least `push_min_respawn` seconds left)...
+@export var push_numbers := 2
+@export var push_min_respawn := 8.0
+## ...and from this minute on it groups to push whenever the numbers are even.
+@export var group_push_minute := 20.0
+## The push lane is kept at least this long unless its target falls.
+@export var push_lane_seconds := 20.0
+## The team defends its own structure when this many visible enemy
+## champions stand near it.
+@export var defend_structure_enemies := 2
+
 @export_group("Jungle")
 ## Seconds of travel a camp on the enemy's side counts as costing extra.
 @export var far_side_seconds := 9.0
