@@ -2,6 +2,21 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "746bef7",
+			"date": "2026-11-29",
+			"commit": "746bef7",
+			"title": "F3 playtest notes, the mouse stays in the window, hover outline, and name plates that stack",
+			"notes": [
+				"Press F3 in a match to send a playtest note: type what happened and press Enter. A screenshot and your match details go with it. Esc cancels.",
+				"During a match the mouse stays inside the game window, windowed or fullscreen. Alt+Tab frees it.",
+				"The unit under your cursor gets a white outline, so you can see what a click will pick. Units hidden in fog are never outlined.",
+				"When two Voyagers stand together, their name plates stack instead of overlapping.",
+				"Online, the server goes back to the lobby when every player leaves a match.",
+				"BETA Voyager cards get their own pattern marks, so no two look alike; Lodestar's card is paler.",
+				"Network protocol 33: BETA servers and clients must both be this build."
+			]
+		},
+		{
 			"build": "535d5a8",
 			"date": "2026-11-29",
 			"commit": "535d5a8",
