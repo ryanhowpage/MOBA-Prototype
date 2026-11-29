@@ -17,6 +17,9 @@ extends Node
 ## 4: place a ward at the cursor (uses a charge of your ward-slot item)
 ## F5..F8 (5v5): start a team buff, paid from the team pool first
 ## 5: use your relic's active (Relay gate relics)
+## V (hold) or Alt + left-click (hold and drag): ping wheel at the cursor,
+##        on the ground or the minimap; let go on a slice to ping it, or tap
+##        for a quick "Look here" ping. Right-click or Esc cancels.
 ## Only enemies your team can see (fog of war) can be clicked.
 ## (P, the shop window, is handled by the HUD.)
 
@@ -30,6 +33,115 @@ var _awaiting_attack_move := false
 ## 5v5: T pressed, waiting for a left-click (map or minimap) to pick where to teleport.
 var teleport_picking := false
 var _show_range := false
+## Ping wheel: open while V or Alt + left mouse is held (see _ping_input).
+## "" when closed, else "key" or "mouse" (what has to be let go).
+var _ping_hold := ""
+var _ping_screen := Vector2.ZERO
+var _ping_world := Vector3.ZERO
+var _ping_time := 0.0
+## Where the mouse is (screen), from the newest mouse event.
+var _mouse_pos = null
+## The wheel only shows once the press is held this long or the mouse moves
+## this far, so a tap is a quick ping without a flash of the wheel.
+const PING_WHEEL_DELAY := 0.15
+const PING_WHEEL_MOVE := 14.0
+
+
+## Pings come before the GUI sees the event, so Alt + left-click works on
+## the minimap too.
+func _input(event: InputEvent) -> void:
+	if champ == null or not is_instance_valid(champ) or Game.game_over:
+		_ping_hold = ""
+		return
+	if event is InputEventMouse:
+		_mouse_pos = event.position
+	if _ping_input(event):
+		get_viewport().set_input_as_handled()
+
+
+## Handles ping wheel input. Returns true when it used the event.
+func _ping_input(event: InputEvent) -> bool:
+	if _ping_hold != "":
+		if event is InputEventMouseMotion:
+			_ping_motion()
+			return false
+		if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT) \
+				or event.is_action_pressed("ui_cancel"):
+			_cancel_ping()
+			return true
+		if _ping_hold == "key" and event.is_action_released("ping"):
+			_finish_ping()
+			return true
+		if _ping_hold == "mouse" and event is InputEventMouseButton and not event.pressed \
+				and event.button_index == MOUSE_BUTTON_LEFT:
+			_finish_ping()
+			return true
+		return event.is_action_pressed("ping")
+	if event.is_action_pressed("ping") and not event.is_echo():
+		return _start_ping("key")
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and event.alt_pressed and not teleport_picking:
+		return _start_ping("mouse")
+	return false
+
+
+## Starts a ping at the mouse: on the minimap if it is over it, else on the
+## ground under it. Over another HUD panel there is nothing to ping.
+func _start_ping(how: String) -> bool:
+	var m := _mouse()
+	var on_map = hud.minimap_point(m) if hud != null else null
+	if on_map == null and hud != null and hud.mouse_over_ui():
+		return false
+	_ping_hold = how
+	_ping_screen = m
+	_ping_world = on_map if on_map != null else _ground_at(m)
+	_ping_time = Time.get_ticks_msec() / 1000.0
+	_awaiting_attack_move = false
+	return true
+
+
+func _ping_motion() -> void:
+	if hud == null:
+		return
+	var m := _mouse()
+	if not hud.ping_wheel_open() and m.distance_to(_ping_screen) >= PING_WHEEL_MOVE:
+		hud.open_ping_wheel(_ping_screen)
+	if hud.ping_wheel_open():
+		hud.ping_wheel_mouse(m)
+
+
+func _finish_ping() -> void:
+	var type := PingWheel.choice(_ping_screen, _mouse())
+	_cancel_ping()
+	ping(type, _ping_world)
+
+
+func _cancel_ping() -> void:
+	_ping_hold = ""
+	if hud != null:
+		hud.close_ping_wheel()
+
+
+func _mouse() -> Vector2:
+	return _mouse_pos if _mouse_pos != null else get_viewport().get_mouse_position()
+
+
+## The ground point under screen point `m`.
+func _ground_at(m: Vector2) -> Vector3:
+	var origin := cam.project_ray_origin(m)
+	var dir := cam.project_ray_normal(m)
+	if absf(dir.y) < 0.0001:
+		return cam.mouse_ground_point()
+	return origin + dir * (-origin.y / dir.y)
+
+
+## Places ping `type` at `p` for your team, or says why not.
+func ping(type: int, p: Vector3) -> void:
+	var why := Pings.ensure().request(champ, type, p)
+	if why != "":
+		if hud != null:
+			hud.notice(why, Color(1.0, 0.8, 0.6))
+		Game.emit_fx("order_failed", champ)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -172,6 +284,11 @@ func use_slot(slot: int) -> void:
 func _process(_delta: float) -> void:
 	if hud != null:
 		hud.set_teleport_preview(teleport_picking)
+		# A held ping key opens the wheel after a moment even without moving.
+		if _ping_hold != "" and not hud.ping_wheel_open() \
+				and Time.get_ticks_msec() / 1000.0 - _ping_time >= PING_WHEEL_DELAY:
+			hud.open_ping_wheel(_ping_screen)
+			hud.ping_wheel_mouse(_mouse())
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		return
 	# Holding right mouse on open ground keeps steering toward the cursor.

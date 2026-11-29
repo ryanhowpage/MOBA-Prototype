@@ -41,6 +41,8 @@ var _buffs: TeamBuffBar
 var _relic: Label
 var _relic_picker: RelicPicker
 var _help_expanded := true
+## The ping wheel (ui/ping_wheel.gd), opened by the player controller.
+var _ping_wheel: PingWheel
 
 ## Width of the controls reminder box (top right). Long lines wrap inside it.
 const HELP_WIDTH := 430.0
@@ -167,6 +169,11 @@ func _ready() -> void:
 		_help.visible = not _shop.visible
 		_place_feed())
 
+	# Ping wheel over everything; team pings go in the feed.
+	_ping_wheel = PingWheel.new()
+	add_child(_ping_wheel)
+	Pings.ensure().shown.connect(_on_ping_shown)
+
 	Game.match_ended.connect(_on_match_ended)
 	# Name the map in the feed as the match starts.
 	(func() -> void: notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)).call_deferred()
@@ -189,6 +196,7 @@ func _set_help_expanded(on: bool) -> void:
 		"P: shop (at your fountain or while dead)   Tab (hold): scoreboard   C: attack range",
 		"Space: center camera   Y: camera lock   Wheel: zoom",
 		"Minimap: left-click / drag to look   right-click to move",
+		"V (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)",
 		menu_keys + "   F10: audio",
 		"F2: hide controls",
 	])
@@ -328,6 +336,35 @@ func _update_bonds(delta: float) -> void:
 		parts.append(("◆ " if on else "◇ ") + b.data.display_name)
 	_bonds.text = "   ".join(parts)
 	_bonds.modulate = Color(1.0, 0.82, 0.35) if any_on else Color(0.7, 0.72, 0.78, 0.8)
+
+
+## Opens the ping wheel around screen point `at`.
+func open_ping_wheel(at: Vector2) -> void:
+	_ping_wheel.open(at)
+
+
+func ping_wheel_mouse(m: Vector2) -> void:
+	_ping_wheel.set_mouse(m)
+
+
+func close_ping_wheel() -> void:
+	_ping_wheel.close()
+
+
+func ping_wheel_open() -> bool:
+	return _ping_wheel != null and _ping_wheel.visible
+
+
+## World point under screen point `m` if it is over the minimap, else null
+## (so a ping can be dropped on the minimap).
+func minimap_point(m: Vector2):
+	if _minimap == null or not _minimap.visible or not _minimap.get_global_rect().has_point(m):
+		return null
+	return _minimap.from_map(m - _minimap.get_global_rect().position)
+
+
+func _on_ping_shown(ping: Dictionary) -> void:
+	notice(Pings.feed_text(ping), Pings.type_info(ping.type).color)
 
 
 ## Short message in the feed (top right), e.g. why G did nothing.

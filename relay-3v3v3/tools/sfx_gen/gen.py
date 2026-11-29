@@ -529,6 +529,62 @@ def objective_alert():
     return space(blips, 0.3)
 
 
+# ------------------------------------------------------------ team pings
+# One short, distinct cue per ping type (core/pings.gd), so a teammate can
+# tell what was pinged without looking.
+
+def _blip(f, d, shape="sine", decay=0.06):
+    return osc(f, d, shape) * perc(int(SR * d), decay=decay)
+
+
+@sfx
+def ping_alert():
+    """Look here: a bright two-note chirp."""
+    return space(mix(_blip(1320, 0.12), at(_blip(1760, 0.16), 0.07)), 0.25)
+
+
+@sfx
+def ping_danger():
+    """Danger: a low, buzzy double warning."""
+    d = 0.16
+    a = lp2(osc(sweep(520, 380, d), shape="saw"), 2200) * env(int(SR * d), 0.004, 0.08, 0.4, 0.05)
+    b = lp2(osc(sweep(520, 380, d), shape="square", pw=0.3), 1600) * env(int(SR * d), 0.004, 0.08, 0.4, 0.05) * 0.5
+    hit = mix(a, b)
+    return space(mix(hit, at(hit, 0.18)), 0.22)
+
+
+@sfx
+def ping_on_my_way():
+    """On my way: a quick rising run."""
+    notes = [660, 880, 1175]
+    return space(mix(*[at(_blip(f, 0.12, "tri", 0.05), i * 0.06) for i, f in enumerate(notes)]), 0.25)
+
+
+@sfx
+def ping_missing():
+    """Enemy missing: a questioning up-down wobble."""
+    d = 0.34
+    f = 900 + 260 * np.sin(np.linspace(0, 2.2 * np.pi, int(SR * d)))
+    tone = fm(f, 2.0, 0.8 * perc(int(SR * d), decay=0.2)) * env(int(SR * d), 0.01, 0.2, 0.5, 0.1)
+    return space(tone * 0.8, 0.28)
+
+
+@sfx
+def ping_assist():
+    """Need help: an urgent repeating triple blip."""
+    return space(mix(*[at(_blip(1046, 0.09, "square", 0.04) * 0.6, t) for t in (0.0, 0.1, 0.2)]), 0.2)
+
+
+@sfx
+def ping_objective():
+    """Objective: a deep gong-like call with a shimmer."""
+    d = 0.55
+    n = int(SR * d)
+    body = fm(330, 1.41, 2.0 * perc(n, decay=0.15), d) * perc(n, decay=0.25)
+    shimmer = _blip(1980, 0.3, "sine", 0.12) * 0.35
+    return space(mix(body, at(shimmer, 0.03)), 0.35, 1.2)
+
+
 # ------------------------------------------------------------ announcements
 
 @sfx

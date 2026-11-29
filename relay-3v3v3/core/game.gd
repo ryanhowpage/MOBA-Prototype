@@ -122,6 +122,8 @@ var rules: TeamRules = null
 var team_systems = null
 ## Pair synergies this match (core/synergies.gd).
 var synergies = null
+## Team pings this match (core/pings.gd), made on first use by Pings.ensure().
+var pings = null
 
 
 func _ready() -> void:
@@ -159,6 +161,7 @@ func reset() -> void:
 	rules = null
 	team_systems = null
 	synergies = null
+	pings = null
 	show_enemy_cooldowns = false
 	map_id = ""
 
@@ -614,6 +617,8 @@ func _setup_input() -> void:
 	_add_key("scoreboard", KEY_TAB)
 	_add_key("champion_select", KEY_F1)
 	_add_key("interact", KEY_G)
+	# Hold for the ping wheel, tap for a quick ping (core/pings.gd).
+	_add_key("ping", KEY_V)
 	_add_key("base_teleport", KEY_T)
 	_add_key("team_buff_1", KEY_F5)
 	_add_key("team_buff_2", KEY_F6)
