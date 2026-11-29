@@ -222,7 +222,12 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.hp = p.max_hp * (pd.threshold + 0.02)
 			p.take_damage(p.max_hp * 0.1, null)
 		"takedown":
-			p.on_takedown(enemy)
+			# Passives that also count assists are checked on the assist path.
+			if pd.include_assists:
+				p.on_assist(enemy)
+				label += " on an assist"
+			else:
+				p.on_takedown(enemy)
 		"always":
 			pass
 	var ok := false
