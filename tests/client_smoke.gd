@@ -494,9 +494,17 @@ func _test_move_after_dash(me) -> void:
 	await _wait(0.3)
 	var from: Vector3 = me.global_position
 	me.dashing = true
-	me.order_move(from + Vector3(0.0, 0.0, -3.0))
+	# Walk toward our own base: the steps before this one can leave us next
+	# to a lane wall, and a fixed direction walked into it half a meter on.
+	var home: Vector3 = me.spawn_point - from
+	home.y = 0.0
+	var step := home.normalized() * 3.0 if home.length() > 4.0 else Vector3(0.0, 0.0, -3.0)
+	me.order_move(from + step)
 	var kept: bool = me._after_dash_move != null and me.predict_target == null
-	await _wait(0.5)
+	# A unit whose row hasn't changed is only resent every FULL_EVERY ticks
+	# (a quarter second at 60 ticks/s), so the faked flag can take that long
+	# to clear; a real dash ends with a flag change, which is sent at once.
+	await _wait(1.0)
 	_check(kept and Game.flat_dist(from, me.global_position) > 0.5,
 		"a move clicked during a dash is carried out when the dash ends (%.1f units)" % Game.flat_dist(from, me.global_position))
 	me.stop()
