@@ -424,6 +424,132 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		_check(not p.passive_alternate, label + ": and then back to %s" % pd.effect)
 
 
+## Hold-to-charge (Reel In): a tap against a full charge, an auto-release,
+## and a stun cancelling the charge for free.
+func _test_charge(p, enemy, a: AbilityData, label: String, spot: Vector3) -> void:
+	var me: Vector3 = p.global_position
+	var tap := await _charge_hit(p, enemy, a, spot, 0.0)
+	var full := await _charge_hit(p, enemy, a, spot, -1.0)
+	_check(full.fired_alone, label + ": a full charge fires by itself after %.1f s" % a.charge_time)
+	_check(full.dmg > tap.dmg * 1.6 and tap.dmg > 0.0,
+		label + ": a full charge deals about twice a tap's damage (%d vs %d)" % [int(full.dmg), int(tap.dmg)])
+	_check(absf(tap.stun - a.charge_min_stun) < 0.1,
+		label + ": a tap stuns for %.2f s (%.2f s)" % [a.charge_min_stun, tap.stun])
+	_check(absf(full.stun - a.stun_duration) < 0.1,
+		label + ": a full charge stuns for %.2f s (%.2f s)" % [a.stun_duration, full.stun])
+	var half: AbilityData = a.charged(a.charge_time * 0.5)
+	_check(half.stun_duration > tap.stun + 0.05 and half.stun_duration < full.stun - 0.05 and half.damage > a.damage * a.charge_min_share and half.damage < a.damage,
+		label + ": a half charge lands in between (%.2f s stun, %d base damage)" % [half.stun_duration, int(half.damage)])
+	# A stun while charging drops the charge for free.
+	_place(p, me)
+	p.cooldowns[a.key] = 0.0
+	p.mana = p.max_mana
+	_check(p.begin_charge(a.key, spot), label + ": charges again")
+	p.apply_stun(0.3)
+	await _frames(2)
+	_check(not p.is_charging() and p.cooldowns[a.key] <= 0.0 and absf(p.mana - p.max_mana) < 1.0,
+		label + ": a stun cancels the charge, nothing spent")
+	p.stun_time = 0.0
+	_place(p, me)
+	# Online, a puppet learns its charge from the server's events.
+	var ids := {p: 1}
+	var start := FxDirector.encode(FxDirector.describe("charge_start", p, p.global_position, {"ability": a, "key": a.key, "dur": a.charge_time}), func(u): return ids.get(u, 0))
+	var end := FxDirector.encode(FxDirector.describe("charge_end", p, p.global_position, {"ability": a, "key": a.key, "fired": true}), func(u): return ids.get(u, 0))
+	_check("charge_start" in FxDirector.KINDS and "charge_end" in FxDirector.KINDS, label + ": the server sends charge events to clients")
+	p.puppet = true
+	FxDirector.play(FxDirector.decode(start, func(id): return p if id == 1 else null))
+	var showed: bool = p.charging_key == a.key
+	FxDirector.play(FxDirector.decode(end, func(id): return p if id == 1 else null))
+	_check(showed and p.charging_key == "" and float(start.get("dur", 0.0)) == a.charge_time,
+		label + ": a puppet shows the charge from charge_start and drops it on charge_end")
+	p.puppet = false
+	await _test_charge_bot(p, enemy, a, label, spot)
+
+
+## Bots: a full charge with 2+ enemy Voyagers in reach, a tap with one.
+func _test_charge_bot(p, enemy, a: AbilityData, label: String, spot: Vector3) -> void:
+	var me: Vector3 = p.global_position
+	var others: Array = []
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == enemy.team and u != enemy:
+			others.append(u)
+	var saved_cd := {}
+	for k in p.cooldowns:
+		saved_cd[k] = p.cooldowns[k]
+		if k != a.key:
+			p.cooldowns[k] = 99.0
+	var bot := BotAI.new()
+	bot.champ = p
+	bot.enemy = enemy
+	# One enemy Voyager in reach (the rest far away): a tap.
+	for i in others.size():
+		_place(others[i], me + Vector3(-40.0, 0, 6.0 * i))
+	_revive(enemy)
+	enemy.hp = enemy.max_hp
+	_place(enemy, spot)
+	enemy.apply_stun(3.0)
+	p.cooldowns[a.key] = 0.0
+	p.mana = p.max_mana
+	await _frames(3)
+	_check(bot._try_abilities(1.0) and p.is_charging() and p.charge_hold_for <= 0.01,
+		label + ": a bot taps it with one enemy Voyager in reach")
+	await _frames(3)
+	_check(not p.is_charging() and p.cooldowns[a.key] > 0.0, label + ": the bot's tap fires at once")
+	# Two enemy Voyagers in reach: a full charge.
+	if others.size() > 0:
+		_revive(others[0])
+		_place(others[0], me + Vector3(0, 0, 2.5))
+		others[0].apply_stun(3.0)
+		_place(enemy, spot)
+		p.cooldowns[a.key] = 0.0
+		p.mana = p.max_mana
+		await _frames(3)
+		_check(bot._try_abilities(1.0) and p.is_charging() and absf(p.charge_hold_for - a.charge_time) < 0.01,
+			label + ": a bot holds for a full charge with 2 enemy Voyagers in reach")
+		p.cancel_charge()
+		others[0].stun_time = 0.0
+	else:
+		_check(false, label + ": a second enemy Voyager to test bots with")
+	bot.free()
+	enemy.stun_time = 0.0
+	for k in saved_cd:
+		p.cooldowns[k] = saved_cd[k]
+	_place(p, me)
+
+
+## Fires `a` after holding for `hold` seconds (-1: until it fires by itself)
+## at an enemy placed at `spot`; returns {dmg, stun, fired_alone}.
+func _charge_hit(p, enemy, a: AbilityData, spot: Vector3, hold: float) -> Dictionary:
+	var me: Vector3 = p.global_position
+	_revive(enemy)
+	enemy.hp = enemy.max_hp
+	enemy.stun_time = 0.0
+	enemy.shield = 0.0
+	enemy.knocked = false
+	_place(enemy, spot)
+	p.cooldowns[a.key] = 0.0
+	p.mana = p.max_mana
+	p.stun_time = 0.0
+	var hp0: float = enemy.hp
+	p.begin_charge(a.key, spot, hold)
+	var fired_alone := false
+	var until := Time.get_ticks_msec() + int((a.charge_time + 1.0) * 1000.0)
+	var stun := 0.0
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		# Keep it in place while charging, so only the charge differs.
+		if p.is_charging():
+			_place(enemy, spot)
+		elif hold < 0.0 and not fired_alone and p.cooldowns[a.key] > 0.0:
+			fired_alone = true
+		stun = maxf(stun, enemy.stun_time)
+		if p.cooldowns[a.key] > 0.0 and stun > 0.0:
+			break
+	var dmg: float = hp0 - enemy.hp
+	_place(p, me)
+	return {"dmg": dmg, "stun": stun, "fired_alone": fired_alone}
+
+
 func _place(u, pos: Vector3) -> void:
 	u.global_position = pos
 	u._last_pos = pos
@@ -502,6 +628,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	_check(ok, label + ": casts")
 	if not ok:
 		return
+	if a.is_charged():
+		# Hold-to-charge (Reel In): pressing only starts the charge; nothing
+		# is spent until it fires. Let go at once (a tap) for the checks below.
+		_check(p.is_charging() and p.charging_key == a.key and p.cooldowns[a.key] <= 0.0 and absf(p.mana - mana_before) < 0.5,
+			label + ": pressing starts a charge (nothing spent yet)")
+		_check(not p.can_cast(a.key), label + ": can't press it again while charging")
+		await _frames(2)
+		_check(p.release_charge(target), label + ": letting go fires it")
+		_check(not p.is_charging(), label + ": the charge ends when it fires")
 	# A mana-refund passive (Chorus) gives some back on cast.
 	var refund := 0.0
 	if p.data.passive != null and p.data.passive.trigger == "ability_cast" and p.data.passive.effect == "mana_restore":
@@ -577,6 +712,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(absf(gap_after - gap_before) < 0.5, label + ": doesn't move the enemy (%.1f -> %.1f m)" % [gap_before, gap_after])
 			if a.slow_pct > 0.0:
 				_check(enemy.slow_time > 0.0, label + ": slows")
+			if a.is_charged():
+				await _test_charge(p, enemy, a, label, me + fwd * dist)
 		"haste":
 			var who = ally if a.cast_range > 0.0 else p
 			_check(who.haste_time > 0.0 and who.current_move_speed() > who.move_speed, label + ": speeds up %s (%.1f -> %.1f)" % ["the ally" if who == ally else "you", who.move_speed, who.current_move_speed()])

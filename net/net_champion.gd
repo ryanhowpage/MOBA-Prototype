@@ -346,6 +346,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 		return false
 	_cancel_predicted_swing()
 	var a: AbilityData = abilities.get(key)
+	if a != null and a.is_charged():
+		return begin_charge(key, target_point)
 	if a != null and AbilityRunner.why_no_target(self, a, target_point) != "":
 		# The server refuses this one too (an ally-only cast with no ally in
 		# range): send it so it answers with its notice, but draw nothing.
@@ -366,6 +368,61 @@ func cast(key: String, target_point: Vector3) -> bool:
 		face_point(target_point)
 		_faced_usec = Time.get_ticks_usec()
 	return true
+
+
+# ------------------------------------------------- hold-to-charge abilities
+# The server runs the charge (Champion.begin_charge); here we only show it
+# the moment the key goes down and send the press and the release. The
+# server's own charge_start echo is skipped (we drew it already); its
+# charge_end comes back through server_charge_event().
+
+func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
+	if charging_key != "" or not abilities.has(key) or not can_cast(key):
+		return false
+	charging_key = key
+	charge_held = 0.0
+	charge_point = target_point
+	net.send_cast(key, target_point)
+	Audio.play_charge(self, key)
+	return true
+
+
+func release_charge(target_point = null) -> bool:
+	if charging_key == "":
+		return false
+	var key := charging_key
+	var p: Vector3 = target_point if target_point is Vector3 else charge_point
+	charging_key = ""
+	charge_held = 0.0
+	Audio.stop_charge(self)
+	net.send_release_charge(key, p)
+	_show_cast(key, p)
+	if not is_stunned() and not dashing and Game.flat_dist(global_position, p) > 0.1:
+		face_point(p)
+		_faced_usec = Time.get_ticks_usec()
+	return true
+
+
+func cancel_charge() -> void:
+	charging_key = ""
+	charge_held = 0.0
+	Audio.stop_charge(self)
+
+
+## The server's charge_end for us: it fired by itself at full charge, or a
+## stun or silence dropped it. If we still show the charge, stop showing it
+## (and, if it fired, show the cast as we do for a release).
+func server_charge_event(ev: Dictionary) -> void:
+	if ev.get("e", "") != "charge_end":
+		return
+	var key := str(ev.get("key", ""))
+	if charging_key == "" or charging_key != key:
+		return
+	charging_key = ""
+	charge_held = 0.0
+	Audio.stop_charge(self)
+	if ev.get("fired", false):
+		_show_cast(key, charge_point)
 
 
 ## A cast we just sent, drawn now instead of a round trip later: the cast

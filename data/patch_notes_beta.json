@@ -13,7 +13,21 @@
 				"Coil, E: Charged Fist resets Coil's attack timer, so the empowered punch comes out at once (it already did; the tooltip now says so for every empowered attack). R Magnetic Collapse is unchanged.",
 				"Coil talents: Overcharged Grab is now Overcharged Spin (Magnet Spin stuns for 0.5 s). Long Cable is now Wide Spin (Magnet Spin reaches 1 m farther). Attract now makes Polar Slam pull every enemy within 4 m in to Coil before it lands. Shock Repel is now Shock Slam (Polar Slam stuns 0.25 s longer).",
 				"Coil bots spin when enemies are within 2.5 m and slam when an enemy Voyager is within 2 m. Coil's lore, kit text, suggested builds (Grab tank is now Slam tank) and README row match the new kit.",
-				"Online: Coil's charges, spark look, spin and slam animations, effects and sounds all show for every player. Other players' Voyagers now play their cast animations online too. Protocol version 41 on BETA. On BETA, other players see Coil's spark look from its first shock, since BETA has no status bit left for it."
+				"Online: Coil's charges, spark look, spin and slam animations, effects and sounds all show for every player. Other players' Voyagers now play their cast animations online too. Protocol version 42 on BETA. On BETA, other players see Coil's spark look from its first shock, since BETA has no status bit left for it."
+			]
+		},
+		{
+			"title": "Salvor's Reel In charges while you hold R",
+			"date": "2026-11-29",
+			"notes": [
+				"Salvor, Reel In (ultimate): now hold-to-charge. Press R to start charging and let go to fire; it fires by itself after 1.5 s. It still pulls every enemy within 7 m in to Salvor.",
+				"Reel In's stun grows with the charge: 0.25 s on a tap, up to 1.0 / 1.25 / 1.5 s at full charge (was a flat 0.5 s).",
+				"Reel In's damage grows with the charge: 50% on a tap, up to the full 160 / 240 / 320 + 50% NRG at full charge.",
+				"While Salvor charges, everyone sees a ring at Reel In's 7 m reach with a second ring growing out to it, and hears the tow winch spin up. The ring flashes when the charge is full. Enemies see it with the hostile team band.",
+				"Nothing is spent until Reel In fires. A stun, silence, knock-up or stasis while charging cancels it with no mana or cooldown spent.",
+				"Salvage Rights (level 25 talent) now reads \"A full charge of Reel In stuns 0.75 s longer.\"",
+				"Bots playing Salvor hold Reel In for a full charge when 2 or more enemy Voyagers are in reach, and tap it otherwise.",
+				"Online: the release reaches the server, so it plays the same for everyone. The protocol version went up, so old clients must update."
 			]
 		},
 		{

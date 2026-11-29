@@ -877,6 +877,12 @@ func _on_effects(effects: Array) -> void:
 				if ev.get("e", "") == "cast" and ev.get("unit") == player and player != null \
 						and player.consume_predicted_fx(ev.get("st", "")):
 					continue
+				# Our own charge (Reel In) showed when the key went down; the
+				# server only tells us when it ended.
+				if ev.get("e", "") in ["charge_start", "charge_end"] and ev.get("unit") == player and player != null:
+					if player.has_method("server_charge_event"):
+						player.server_charge_event(ev)
+					continue
 				# Our own predicted swing already made its sound.
 				if ev.get("e", "") == "attack" and ev.get("unit") == player and player != null \
 						and player.consume_attack_echo():
