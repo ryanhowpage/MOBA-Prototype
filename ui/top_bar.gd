@@ -63,6 +63,13 @@ func _draw() -> void:
 				draw_rect(r, col)
 			draw_rect(r, col, false, 1.0)
 	_draw_gold_lead(font, cx)
+	# Your team's pool (the enemy's stays hidden) lives on the team buffs panel.
+	# Online the client has no team systems and no buffs panel, so show it just
+	# under the bar instead.
+	var me = Game.player
+	if Game.pool != null and Game.team_systems == null and me != null and is_instance_valid(me):
+		var pool_text := "team pool %s g" % Scoreboard.fmt_gold(Game.pool.available(me.team))
+		_outlined(font, Vector2(cx - 80, size.y + 16), pool_text, 12, Scoreboard.COL_GOLD, 160, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## "+1.2k gold" in the leading team's color, with an arrow toward their side,
