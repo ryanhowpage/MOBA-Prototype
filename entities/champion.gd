@@ -185,9 +185,10 @@ var net_mana_ratio := -1.0
 var _name_label: Label3D
 ## World size of one font pixel on the overhead labels at normal zoom.
 const PLATE_PIXEL_SIZE := 0.006
-## The overhead name never reads smaller than this many screen pixels tall
-## (it grows when the camera pulls far back), up to PLATE_MAX_GROW times.
-const PLATE_MIN_PX := 14.0
+## The overhead name's font never gets smaller than this many screen pixels
+## (about its size at normal zoom; it grows when the camera pulls back), up to
+## PLATE_MAX_GROW times.
+const PLATE_MIN_PX := 20.0
 const PLATE_MAX_GROW := 3.0
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
