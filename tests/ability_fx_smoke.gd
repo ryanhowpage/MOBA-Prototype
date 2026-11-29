@@ -446,6 +446,8 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.shred_pct_per = 0.05
 		"marked":
 			u.mark_time = t
+		"branded":
+			u.brand_time = t
 		"hunted":
 			u.hunted_time = t
 		"flocked":
@@ -471,7 +473,7 @@ func _test_online() -> void:
 	var puppet = champs[1]
 	var server := DedicatedServer.new()
 	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen", "leashed",
-		"sight_capped", "grounded", "shredded", "marked", "hunted", "flocked", "scattered"]
+		"sight_capped", "grounded", "shredded", "marked", "branded", "hunted", "flocked", "scattered"]
 	for id in extra:
 		_clear(u)
 		_set_status(u, id, true)

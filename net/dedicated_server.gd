@@ -95,11 +95,12 @@ signal disconnected
 ## 27: Null Buoys (unit kind "null_buoy", rpc_place_null_buoy).
 ## 28: Nebula-Touched Voyagers and their status flags (sight capped,
 ##     grounded, shredded, marked), on top of main's 27.
-## 30: Lodestar, Corvid and Drydock: "cons" effects (walls, rings, stars,
-##     links, flocks) and the flocked and scattered statuses (bits 29, 30).
 ## 29: pets (unit kind "pet" with its owner; Goobler's Pickler) and the
 ##     frenzied, hunted and enlarged statuses.
-const PROTOCOL_VERSION := 30
+## 30: Fixation Brand's own "branded" status (bit 29).
+## 31: Lodestar, Corvid and Drydock: "cons" effects (walls, rings, stars,
+##     links, flocks) and the flocked and scattered statuses (bits 30, 31).
+const PROTOCOL_VERSION := 31
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

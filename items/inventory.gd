@@ -36,6 +36,9 @@ var active_cooldowns := {}
 ## How many are stacked in each item slot. Only read for consumables; any
 ## other item counts as 1.
 var counts: Array = []
+## Team pool gold spent on what each slot holds (0-5, then WARD_SLOT), so a
+## sale pays the pool's share back to the pool instead of to the seller.
+var pool_paid: Array = []
 ## Consumables working right now: [{id, hp_rate, mana_rate, left}]. Their
 ## cooldowns live in active_cooldowns, keyed by item id like the actives.
 var restores: Array = []
@@ -78,6 +81,8 @@ func _init(owner_champ) -> void:
 	slots.resize(ITEM_SLOTS)
 	counts.resize(ITEM_SLOTS)
 	counts.fill(0)
+	pool_paid.resize(ITEM_SLOTS + 1)
+	pool_paid.fill(0)
 
 
 # ---------------------------------------------------------------- queries
@@ -230,20 +235,23 @@ func stat_totals() -> Dictionary:
 # --------------------------------------------------------------- changes
 
 ## Puts `item` in the ward slot, on its consumable stack, or in the first free
-## item slot. Shop checks space first.
-func add(item: ItemData) -> void:
+## item slot. Shop checks space first. Returns the slot it went to (-1 if none).
+func add(item: ItemData) -> int:
 	if item.is_consumable():
 		var held := find_slot_with(item.id, [])
 		if held >= 0:
 			counts[held] = count_at(held) + 1
-			return
+			return held
 	if item.ward_slot:
 		ward = item
-	else:
-		var i := first_free_slot()
-		if i >= 0:
-			slots[i] = item
-			counts[i] = 1
+		pool_paid[WARD_SLOT] = 0
+		return WARD_SLOT
+	var i := first_free_slot()
+	if i >= 0:
+		slots[i] = item
+		counts[i] = 1
+		pool_paid[i] = 0
+	return i
 
 
 ## Swaps the contents of item slots `a` and `b` (0-5); either may be empty.
@@ -259,6 +267,9 @@ func swap_slots(a: int, b: int) -> bool:
 	var n = counts[a]
 	counts[a] = counts[b]
 	counts[b] = n
+	var p = pool_paid[a]
+	pool_paid[a] = pool_paid[b]
+	pool_paid[b] = p
 	notify_changed()
 	return true
 
@@ -283,6 +294,7 @@ func clear_slot(slot: int) -> void:
 	else:
 		slots[slot] = null
 		counts[slot] = 0
+	pool_paid[slot] = 0
 
 
 func notify_changed() -> void:
@@ -302,6 +314,7 @@ func record_undo(gold_change: int, pool_change := 0) -> void:
 		"ward": ward,
 		"quest_gold": quest_gold,
 		"counts": counts.duplicate(),
+		"pool_paid": pool_paid.duplicate(),
 		"gold_change": gold_change,
 		"pool_change": pool_change,
 	})
@@ -309,20 +322,34 @@ func record_undo(gold_change: int, pool_change := 0) -> void:
 		_undo.pop_front()
 
 
+## True if there is a buy or sell to revert and its gold can be paid back
+## (a sale's gold, or the pool's share of it, may have been spent since).
 func can_undo() -> bool:
-	return not _undo.is_empty()
-
-
-## Reverts the newest buy or sell: items back as they were, gold refunded or repaid.
-func undo_last() -> bool:
 	if _undo.is_empty():
+		return false
+	var snap: Dictionary = _undo.back()
+	if snap.is_empty():
+		return true  # online client: the server holds the real history
+	if int(snap["gold_change"]) > champ.gold:
+		return false
+	var pool_change: int = snap.get("pool_change", 0)
+	if pool_change > 0 and (Game.pool == null or Game.pool.available(champ.team) < pool_change):
+		return false
+	return true
+
+
+## Reverts the newest buy or sell: items back as they were, gold refunded or
+## repaid. Refused when the gold to pay back is no longer there.
+func undo_last() -> bool:
+	if not can_undo():
 		return false
 	var snap: Dictionary = _undo.pop_back()
 	slots = snap["slots"]
 	ward = snap["ward"]
 	quest_gold = snap["quest_gold"]
 	counts = snap.get("counts", counts)
-	champ.gold = maxi(0, champ.gold - int(snap["gold_change"]))
+	pool_paid = snap.get("pool_paid", pool_paid)
+	champ.gold -= int(snap["gold_change"])
 	var pool_change: int = snap.get("pool_change", 0)
 	if pool_change != 0 and Game.pool != null:
 		Game.pool.gold[champ.team] -= pool_change
@@ -597,6 +624,7 @@ func _complete_quest(it: ItemData) -> void:
 	var i := slots.find(it)
 	if i >= 0:
 		slots[i] = null
+		pool_paid[i] = 0
 	quest_gold = 0.0
 	_quest_passive_time = 0.0
 	Game.award_gold(champ, it.param("completion_gold", 0.0), false)
@@ -667,7 +695,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 			_brand_target = target
 			_brand_time = it.param("brand_duration", 4.0)
 			_brand_tick = 0.0
-			target.apply_brand(champ, _brand_time)
+			target.apply_brand(_brand_time)
 		"shred":
 			target.apply_shred(it.param("shred_pct_per", 0.05), int(it.param("shred_stacks", 2.0)),
 					int(it.param("shred_max_stacks", 4.0)), it.param("shred_duration", 4.0))

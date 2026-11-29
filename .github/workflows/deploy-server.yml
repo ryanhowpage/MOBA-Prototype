@@ -1,0 +1,98 @@
+# Builds and tests the Linux dedicated server, then publishes it to a GitHub
+# release that the game server (a Vultr Chicago instance set up with
+# deploy/server/setup-vps.sh) checks every two minutes:
+#   push to main      -> release server-main -> moba-server@main (UDP 7777)
+#   push to beta/**   -> release server-beta -> moba-server@beta (UDP 7778)
+#   Run workflow      -> pick the branch and instance by hand
+# The server pulls the build itself, so no secrets or SSH access are needed.
+name: Deploy server
+
+on:
+  push:
+    branches: [main, "beta/**"]
+  workflow_dispatch:
+    inputs:
+      instance:
+        description: "Which server to update"
+        type: choice
+        options: [main, beta]
+        default: main
+
+concurrency:
+  group: deploy-${{ github.event.inputs.instance || (github.ref == 'refs/heads/main' && 'main' || 'beta') }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.7.1"
+  INSTANCE: ${{ github.event.inputs.instance || (github.ref == 'refs/heads/main' && 'main' || 'beta') }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and its Linux export template
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-template
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot/templates
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          chmod +x ~/godot/godot
+          # The templates archive is large; keep only the Linux release template.
+          curl -fsSL -o /tmp/templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j /tmp/templates.tpz templates/linux_release.x86_64 templates/version.txt -d ~/godot/templates
+          rm /tmp/templates.tpz
+
+      - name: Install the export template
+        run: |
+          dir=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dir"
+          cp ~/godot/templates/* "$dir/"
+
+      - name: Export the Linux server
+        run: |
+          set -euo pipefail
+          mkdir -p build/linux
+          ~/godot/godot --headless --path . --import > import.log 2>&1 || true
+          ~/godot/godot --headless --path . --export-release "Linux" build/linux/MOBA.x86_64 2>&1 | tail -5
+          test -s build/linux/MOBA.x86_64
+          ls -l build/linux/MOBA.x86_64
+
+      - name: Smoke test the build
+        run: |
+          set -euo pipefail
+          ./build/linux/MOBA.x86_64 --headless -- --server --port=7790 --quick-draft > server.log 2>&1 &
+          sleep 6
+          ~/godot/godot --headless --path . res://tests/server_smoke.tscn -- --port=7790 | tee smoke.log
+          grep -q "ALL PASSED" smoke.log
+          kill %1 || true
+
+      - name: Publish to the server-${{ env.INSTANCE }} release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=server-$INSTANCE
+          cd build/linux
+          sha256sum MOBA.x86_64 > MOBA.x86_64.sha256
+          notes="Dedicated server build for the $INSTANCE server (UDP $([ "$INSTANCE" = main ] && echo 7777 || echo 7778)), from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. The game server installs it automatically; not for players."
+          # Recreate the release so its tag points at this commit.
+          gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$tag" MOBA.x86_64 MOBA.x86_64.sha256 \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Server build ($INSTANCE)" --notes "$notes"
+          echo "::notice::Published ${GITHUB_SHA::7} to $tag; the $INSTANCE server installs it within a few minutes."

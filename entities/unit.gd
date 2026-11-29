@@ -200,9 +200,9 @@ var last_dash_at := -100.0
 ## long the mark lasts.
 var marked_by = null
 var mark_time := 0.0
-## Fixation Brand (a Starless item) marks on its own slot, so it never counts
-## as Vigil's Fixation mark and never overwrites it.
-var brand_by = null
+## Seconds left on a Fixation Brand (Starless item). Its own status, kept off
+## marked_by so it never counts as Vigil's mark or replaces one; the item
+## tracks its own target and bonus.
 var brand_time := 0.0
 
 ## Seconds left during which this champion counts as having attacked an
@@ -269,14 +269,12 @@ func _simulate(delta: float) -> void:
 		shred_time = maxf(0.0, shred_time - delta)
 		if shred_time <= 0.0:
 			shred_stacks = 0
+	if brand_time > 0.0:
+		brand_time = maxf(0.0, brand_time - delta)
 	if mark_time > 0.0:
 		mark_time = maxf(0.0, mark_time - delta)
 		if mark_time <= 0.0:
 			marked_by = null
-	if brand_time > 0.0:
-		brand_time = maxf(0.0, brand_time - delta)
-		if brand_time <= 0.0:
-			brand_by = null
 	if hunted_time > 0.0:
 		hunted_time = maxf(0.0, hunted_time - delta)
 		if hunted_time <= 0.0:
@@ -693,19 +691,19 @@ func dashed_within(seconds: float) -> bool:
 
 
 ## Marks this unit for champion `by` for `duration` seconds (Vigil's Fixation).
-## Fixation Brand's mark (see brand_by).
-func apply_brand(by, duration: float) -> void:
-	if not alive or duration <= 0.0:
-		return
-	brand_by = by
-	brand_time = duration
-
-
 func apply_mark(by, duration: float) -> void:
 	if not alive or is_structure or duration <= 0.0:
 		return
 	marked_by = by
 	mark_time = duration
+
+
+## Shows Fixation Brand's status for `duration` seconds (visual only; the
+## item keeps its own target, so Vigil's mark is untouched).
+func apply_brand(duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	brand_time = maxf(brand_time, duration)
 
 
 ## Stops the unit from moving, attacking or casting for `duration` seconds.

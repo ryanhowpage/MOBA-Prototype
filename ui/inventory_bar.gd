@@ -217,7 +217,10 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	if not tip_shown:
 		return
 	if it.purchasable:
-		tip += "\n%s for %d (right-click with the shop open)" % ["Sells one" if consumable else "Sells", Shop.sell_price(it)]
+		var to_pool := Shop.sell_to_pool(champ, slot) if champ != null and champ.inventory != null else 0
+		tip += "\n%s for %d (right-click with the shop open)" % ["Sells one" if consumable else "Sells", Shop.sell_price(it) - to_pool]
+		if to_pool > 0:
+			tip += "\nAnother %d goes back to the team pool (it paid for part of this)" % to_pool
 	if slot < Inventory.ITEM_SLOTS:
 		tip += "\nDrag to another slot to move it"
 	b.tooltip_text = tip

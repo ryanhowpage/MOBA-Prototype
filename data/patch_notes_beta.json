@@ -12,7 +12,7 @@
 				"New Voyager: Drydock (Tank). Rivet Gun scales with his max health, Scaffold Wall stops enemy shots (not tower shots), Tow Clamp dashes in with a shield, and Dry Dock raises a ring that pushes enemies out and heals allies inside.",
 				"Fix: Jump Drive can't be cast while grounded.",
 				"Fix: Fixation Brand no longer triggers Vigil's Fixation bonus or overwrites Vigil's mark.",
-				"Network protocol 30: BETA servers and clients must both be this build."
+				"Network protocol 31: BETA servers and clients must both be this build."
 			]
 		},
 		{

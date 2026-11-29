@@ -18,7 +18,7 @@ extends Node3D
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged", "flocked", "scattered"]
+	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -44,9 +44,12 @@ const PUPPET_SIGHT_CAP := 4.0
 const FLAG_FRENZIED := 1 << 26
 const FLAG_HUNTED := 1 << 27
 const FLAG_ENLARGED := 1 << 28
+## Fixation Brand (Starless item), apart from Vigil's mark.
+const FLAG_BRANDED := 1 << 29
 ## Corvid: Flock Mark drones on a unit, and Corvid scattered into her flock.
-const FLAG_FLOCKED := 1 << 29
-const FLAG_SCATTERED := 1 << 30
+## Bit 31 is the last one the u32 snapshot field holds.
+const FLAG_FLOCKED := 1 << 30
+const FLAG_SCATTERED := 1 << 31
 
 ## Colors, one per status, picked to stay apart from each other and from the
 ## team colors.
@@ -58,6 +61,7 @@ const COLORS := {
 	"leashed": Color("FFB347"),
 	"sight_capped": Color("5B3FD0"), "grounded": Color("FF9A3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
 	"frenzied": Color("FFC93C"), "hunted": Color("FF4F6D"), "enlarged": Color("FF7A3A"),
+	"branded": Color("B8FF3C"),
 	"flocked": Color("2B2F3A"), "scattered": Color("101218"),
 }
 
@@ -134,8 +138,10 @@ static func active(u) -> Dictionary:
 		on["grounded"] = true
 	if _num(u, "shred_time") > 0.0:
 		on["shredded"] = true
-	if _num(u, "mark_time") > 0.0 or _num(u, "brand_time") > 0.0:
+	if _num(u, "mark_time") > 0.0:
 		on["marked"] = true
+	if _num(u, "brand_time") > 0.0:
+		on["branded"] = true
 	if _num(u, "flock_stacks") > 0.0:
 		on["flocked"] = true
 	if _num(u, "scatter_time") > 0.0:
@@ -157,7 +163,7 @@ static func extra_flags(u) -> int:
 			["revealed", FLAG_REVEALED], ["empowered", FLAG_EMPOWERED], ["amplified", FLAG_AMPLIFIED],
 			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED],
 			["sight_capped", FLAG_SIGHT_CAPPED], ["grounded", FLAG_GROUNDED], ["shredded", FLAG_SHREDDED],
-			["marked", FLAG_MARKED],
+			["marked", FLAG_MARKED], ["branded", FLAG_BRANDED],
 			["frenzied", FLAG_FRENZIED], ["hunted", FLAG_HUNTED], ["enlarged", FLAG_ENLARGED],
 			["flocked", FLAG_FLOCKED], ["scattered", FLAG_SCATTERED]]:
 		if on.has(pair[0]):
@@ -180,6 +186,7 @@ static func apply_extra_flags(u, flags: int) -> void:
 	u.shred_time = 1.0 if flags & FLAG_SHREDDED else 0.0
 	u.shred_stacks = 1 if flags & FLAG_SHREDDED else 0
 	u.mark_time = 1.0 if flags & FLAG_MARKED else 0.0
+	u.brand_time = 1.0 if flags & FLAG_BRANDED else 0.0
 	u.hunted_time = 1.0 if flags & FLAG_HUNTED else 0.0
 	u.flock_stacks = 1 if flags & FLAG_FLOCKED else 0
 	u.scatter_time = 1.0 if flags & FLAG_SCATTERED else 0.0
@@ -449,6 +456,12 @@ func _build(id: String) -> Node3D:
 			# A white crosshair over the head: Vigil has chosen you.
 			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
 			n.add_child(Pulse.new())
+		"branded":
+			# An acid-green chevron seared over the head, embers lifting off it:
+			# a Fixation Brand burns for its owner from the dark.
+			n.add_child(AbilityFx.sprite(c, 0.55, "chevron", head + Vector3(0, 0.5, 0)))
+			_emit(n, {"tex": "tri", "col": c, "box": Vector3(0.25, 0.2, 0.25) * sc, "pos": head + Vector3(0, 0.3, 0),
+				"amount": 8, "life": 0.7, "speed": 0.5, "dir": Vector3.UP, "size": 0.14})
 	return n
 
 
