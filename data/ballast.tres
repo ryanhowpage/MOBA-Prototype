@@ -70,6 +70,7 @@ cast_range = 9.0
 speed = 20.0
 radius = 2.4
 slow_pct = 0.6
+stun_duration = 0.75
 slow_duration = 2.5
 damage_per_rank = 75.0
 cooldown_per_rank = -10.0
