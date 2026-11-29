@@ -2,7 +2,7 @@
 	"title": "Patch notes",
 	"entries": [
 		{
-			"pr": 0,
+			"pr": 202,
 			"date": "2026-11-29",
 			"title": "Ion: Arc Pulse is wider, slower and slows; Ion Storm (W) is now Static Field and scales harder",
 			"notes": [
