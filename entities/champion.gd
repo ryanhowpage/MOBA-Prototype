@@ -2155,7 +2155,7 @@ func _tick_aura(delta: float) -> void:
 				continue
 			if Game.flat_dist(u.global_position, global_position) > p.radius + u.radius:
 				continue
-			var id := u.get_instance_id()
+			var id: int = u.get_instance_id()
 			if Game.match_time < float(_escort_ready.get(id, -1.0)):
 				continue
 			_escort_ready[id] = Game.match_time + p.ally_cooldown

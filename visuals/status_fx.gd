@@ -526,7 +526,7 @@ class Lift extends Node:
 
 	func _process(delta: float) -> void:
 		var st := get_parent()
-		var sfx := st.get_parent() if st != null else null
+		var sfx: Node = st.get_parent() if st != null else null
 		var u = sfx.get("unit") if sfx != null else null
 		if u == null or not is_instance_valid(u):
 			return
