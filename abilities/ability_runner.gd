@@ -107,6 +107,24 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 		target.apply_slow(a.slow_pct, a.slow_duration)
 	if a.silence_duration > 0.0:
 		target.apply_silence(a.silence_duration)
+	apply_nebula_hit(target, a)
+
+
+## Sight caps, grounding, armor shred and dash punishment (AbilityData
+## "Vision, grounding and shred") for an enemy an ability just hit.
+static func apply_nebula_hit(target, a: AbilityData) -> void:
+	if a == null or target == null or not is_instance_valid(target) or not target.alive:
+		return
+	if a.sight_cap_radius > 0.0 and a.sight_cap_duration > 0.0 and target.is_champion:
+		target.apply_sight_cap(a.sight_cap_radius, a.sight_cap_duration)
+		Game.emit_fx("sight_capped", target, null, {"ability": a})
+	if a.ground_duration > 0.0:
+		target.apply_grounded(a.ground_duration)
+	if a.shred_pct > 0.0:
+		target.apply_shred(a.shred_pct, a.shred_stacks, a.shred_max_stacks, a.shred_duration)
+	if a.dash_punish_stun > 0.0 and target.dashed_within(a.dash_punish_window):
+		target.apply_stun(a.dash_punish_stun)
+		Game.emit_fx("stunned", target, null, {"ability": a})
 
 
 ## The talent effects of an ability hit (AbilityData "Talent effects"):
@@ -202,6 +220,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "Nothing to use"
 	if a.kind in ["ally_stasis", "ally_dash", "ally_pull"] and ally_target(caster, point, a.cast_range) == caster:
 		return "No ally in range"
+	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
+		return "Grounded"
 	return ""
 
 
@@ -388,6 +408,14 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
 				_ally_extras(u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
+			if a.lifesteal_buff_pct > 0.0 and caster.has_method("apply_lifesteal_buff"):
+				caster.apply_lifesteal_buff(a.lifesteal_buff_pct, a.duration, a.end_hp_cost_pct)
+		"global_sight_cap":
+			for e in Game.enemies_of(caster.team):
+				if is_instance_valid(e) and e.alive and e.is_champion:
+					e.apply_sight_cap(a.sight_cap_radius, a.sight_cap_duration)
+					e.mark_cc(caster, a.sight_cap_duration, false)
+					Game.emit_fx("sight_capped", e, null, {"ability": a, "source": caster})
 		"repulse":
 			_repulse(caster, a)
 		"ally_amplify":
@@ -433,10 +461,17 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			var dest := Game.clamp_near(origin, origin + dir * dist)
+			if caster.has_method("note_dash"):
+				caster.note_dash()
 			caster.global_position = Vector3(dest.x, origin.y, dest.z)
 			caster._last_pos = caster.global_position
 			caster.move_target = null
 			# A blink with damage and a radius (Null's) hits one enemy where it lands.
 			if a.damage > 0.0 and a.radius > 0.0:
 				_blink_strike(caster, a)
+			if a.blink_burst:
+				var burst := AreaEffect.new()
+				burst.setup(caster, scaled_damage(caster, a), a.radius, a.delay, a)
+				Game.world.add_child(burst)
+				burst.global_position = Vector3(origin.x, 0.0, origin.z)
 	_apply_cast_buffs(caster, a)

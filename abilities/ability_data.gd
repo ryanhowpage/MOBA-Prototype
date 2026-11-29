@@ -57,12 +57,16 @@ extends Resource
 ##             with `allies_only`), rides it to the far end at
 ##             `ride_speed_mult` times its move speed and can't act until it
 ##             gets there. See abilities/corridor_effect.gd.
+## global_sight_cap: every living enemy champion, anywhere, has its sight
+##             capped at `sight_cap_radius` meters for `sight_cap_duration`
+##             seconds (Wane's Nightfall). Wards, towers and minions still see.
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
 ## repulse, pin_shot) also applies `stun_duration` and `slow_pct` / `slow_duration` to
-## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too).
+## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too),
+## and the "Vision, grounding and shred" effects below.
 ## With cast_range 0, an area lands on the caster itself.
 ##
 ## Damage type: `damage_type` says how enemies resist the damage. Kinetic is
@@ -78,7 +82,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -164,6 +168,32 @@ extends Resource
 @export var cast_range_per_sample := 0.0
 @export var sample_range_cap := 0.0
 
+@export_group("Vision, grounding and shred")
+## Each enemy champion hit sees at most this many meters for
+## sight_cap_duration seconds (0 = off). Also read by global_sight_cap.
+@export var sight_cap_radius := 0.0
+@export var sight_cap_duration := 0.0
+## Each enemy hit can't dash, blink or engage-dash for this many seconds.
+## A field grounds everyone inside it on every tick.
+@export var ground_duration := 0.0
+## Each enemy hit gets shred_stacks stacks of armor shred, each cutting
+## shred_pct of its armor, up to shred_max_stacks, for shred_duration seconds.
+@export var shred_pct := 0.0
+@export var shred_stacks := 1
+@export var shred_max_stacks := 4
+@export var shred_duration := 4.0
+## An enemy hit that dashed or blinked within the last dash_punish_window
+## seconds is stunned for dash_punish_stun seconds (instead of only slowed).
+@export var dash_punish_stun := 0.0
+@export var dash_punish_window := 2.0
+## blink: the spot you leave bursts after `delay` seconds, hitting every
+## enemy within `radius` for the ability's damage.
+@export var blink_burst := false
+## haste: also lifesteal_buff_pct lifesteal on your attacks for `duration`;
+## when it ends you lose end_hp_cost_pct of your current health (never lethal).
+@export var lifesteal_buff_pct := 0.0
+@export var end_hp_cost_pct := 0.0
+
 @export_group("Talent effects")
 ## These are usually 0 in a champion's data and switched on by talents
 ## (TalentOption.ability_mods), but any ability can use them.
@@ -211,6 +241,12 @@ extends Resource
 @export var cast_range_per_rank := 0.0
 @export var leash_stun_per_rank := 0.0
 @export var pin_stun_per_rank := 0.0
+## Added per rank to dash_punish_stun.
+@export var dash_punish_stun_per_rank := 0.0
+## Added per rank to sight_cap_duration.
+@export var sight_cap_duration_per_rank := 0.0
+## Added per rank to attack_speed_pct (haste).
+@export var attack_speed_pct_per_rank := 0.0
 ## Champion levels at which each rank can be learned. Empty = the defaults
 ## in data/leveling.tres (basic abilities 1/3/5/7, ultimate 6/12/18).
 @export var rank_levels: PackedInt32Array = PackedInt32Array()
@@ -229,8 +265,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot"] \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot"] or (kind == "blink" and blink_burst)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
+
+
+## Kinds that move the caster on their own: a grounded caster can't use them.
+func is_mobility() -> bool:
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple"]
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.
@@ -254,6 +295,9 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
 	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
 	c.pin_stun = maxf(0.0, pin_stun + pin_stun_per_rank * n)
+	c.dash_punish_stun = maxf(0.0, dash_punish_stun + dash_punish_stun_per_rank * n)
+	c.sight_cap_duration = maxf(0.0, sight_cap_duration + sight_cap_duration_per_rank * n)
+	c.attack_speed_pct = attack_speed_pct + attack_speed_pct_per_rank * n
 	for f in mods:
 		if not (f in c):
 			continue

@@ -90,7 +90,9 @@ signal disconnected
 ##     rows (16-bit field mask)).
 ## 25: champion files renamed (flashpoint, beepis, regolith, cordon), so
 ##     older clients name champions the server no longer has.
-const PROTOCOL_VERSION := 25
+## 26: Nebula-Touched champions and their status flags (sight capped,
+##     grounded, shredded, marked).
+const PROTOCOL_VERSION := 26
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

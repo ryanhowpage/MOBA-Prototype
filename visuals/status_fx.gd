@@ -15,7 +15,8 @@ extends Node3D
 
 ## Every status this draws, in drawing order.
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
-	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed"]
+	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
+	"sight_capped", "grounded", "shredded", "marked"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -29,6 +30,14 @@ const FLAG_GUARDED := 1 << 18
 const FLAG_IMMUNE := 1 << 19
 const FLAG_REGEN := 1 << 20
 const FLAG_LEASHED := 1 << 21
+## Bit 21 is taken by "leashed" (Astronaut); the Nebula-Touched statuses
+## start at 22.
+const FLAG_SIGHT_CAPPED := 1 << 22
+const FLAG_GROUNDED := 1 << 23
+const FLAG_SHREDDED := 1 << 24
+const FLAG_MARKED := 1 << 25
+## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
+const PUPPET_SIGHT_CAP := 4.0
 
 ## Colors, one per status, picked to stay apart from each other and from the
 ## team colors.
@@ -38,6 +47,7 @@ const COLORS := {
 	"haste": Color("6CFFB4"), "revealed": Color("FF8A3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
 	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
 	"leashed": Color("FFB347"),
+	"sight_capped": Color("5B3FD0"), "grounded": Color("FF9A3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
 }
 
 var unit: Node3D
@@ -107,6 +117,14 @@ static func active(u) -> Dictionary:
 		on["blinded"] = true
 	if _num(u, "leash_time") > 0.0:
 		on["leashed"] = true
+	if _num(u, "sight_cap_time") > 0.0:
+		on["sight_capped"] = true
+	if _num(u, "grounded_time") > 0.0:
+		on["grounded"] = true
+	if _num(u, "shred_time") > 0.0:
+		on["shredded"] = true
+	if _num(u, "mark_time") > 0.0:
+		on["marked"] = true
 	return on
 
 
@@ -116,7 +134,9 @@ static func extra_flags(u) -> int:
 	var f := 0
 	for pair in [["haste", FLAG_HASTE], ["jammed", FLAG_JAMMED], ["burn", FLAG_BURN], ["wounds", FLAG_WOUNDS],
 			["revealed", FLAG_REVEALED], ["empowered", FLAG_EMPOWERED], ["amplified", FLAG_AMPLIFIED],
-			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED]]:
+			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED],
+			["sight_capped", FLAG_SIGHT_CAPPED], ["grounded", FLAG_GROUNDED], ["shredded", FLAG_SHREDDED],
+			["marked", FLAG_MARKED]]:
 		if on.has(pair[0]):
 			f |= pair[1]
 	return f
@@ -131,6 +151,12 @@ static func apply_extra_flags(u, flags: int) -> void:
 	u.guard_time = 1.0 if flags & FLAG_GUARDED else 0.0
 	u.cc_immune_time = 1.0 if flags & FLAG_IMMUNE else 0.0
 	u.leash_time = 1.0 if flags & FLAG_LEASHED else 0.0
+	u.sight_cap_time = 1.0 if flags & FLAG_SIGHT_CAPPED else 0.0
+	u.sight_cap = PUPPET_SIGHT_CAP
+	u.grounded_time = 1.0 if flags & FLAG_GROUNDED else 0.0
+	u.shred_time = 1.0 if flags & FLAG_SHREDDED else 0.0
+	u.shred_stacks = 1 if flags & FLAG_SHREDDED else 0
+	u.mark_time = 1.0 if flags & FLAG_MARKED else 0.0
 	if "burn_time" in u:
 		u.burn_time = 1.0 if flags & FLAG_BURN else 0.0
 		u.wounded_time = 1.0 if flags & FLAG_WOUNDS else 0.0
@@ -290,6 +316,27 @@ func _build(id: String) -> Node3D:
 		"blinded":
 			_emit(n, {"tex": "smoke", "col": Color(c, 0.7), "sphere": 0.4 * sc, "pos": chest, "amount": 10,
 				"life": 1.4, "speed": 0.2, "size": 0.8, "grow": 1.6})
+		"sight_capped":
+			# Dark violet motes drifting close around the head: the dark closes in.
+			var p := _emit(n, {"tex": "dot", "col": c, "ring": [0.35 * sc, 0.45 * sc], "pos": head, "amount": 12,
+				"life": 1.2, "speed": 0.05, "size": 0.16})
+			p.tangential_accel_min = 1.5
+			p.tangential_accel_max = 1.5
+			n.add_child(AbilityFx.sprite(c.lightened(0.3), 0.6, "eye", head + Vector3(0, 0.45, 0)))
+		"grounded":
+			# Amber chains of rings pinned to the floor: no dashing.
+			_emit(n, {"tex": "link", "col": c, "ring": [0.55 * sc, 0.6 * sc], "pos": Vector3(0, 0.12, 0), "amount": 8,
+				"life": 0.9, "speed": 0.0, "size": 0.3})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.0,
+				"speed": 0.0, "size": 1.2 * sc})
+		"shredded":
+			# Crystal flakes chipping off the body: armor is cracked.
+			_emit(n, {"tex": "flake", "col": c, "box": Vector3(0.35, 0.5, 0.35) * sc, "pos": chest, "amount": 10,
+				"life": 0.8, "speed": 0.6, "dir": Vector3.DOWN, "gravity": Vector3(0, -3.0, 0), "size": 0.2, "spin": true})
+		"marked":
+			# A white crosshair over the head: Vigil has chosen you.
+			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
+			n.add_child(Pulse.new())
 	return n
 
 

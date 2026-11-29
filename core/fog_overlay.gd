@@ -83,7 +83,7 @@ func _process(_delta: float) -> void:
 	for u in Game.vision.sight_sources(p.team):
 		if pts.size() >= MAX_SOURCES:
 			break
-		pts.append(Vector3(u.global_position.x, u.global_position.z, u.sight_radius))
+		pts.append(Vector3(u.global_position.x, u.global_position.z, u.effective_sight()))
 	var count := pts.size()
 	pts.resize(MAX_SOURCES)
 	_mat.set_shader_parameter("sources", pts)

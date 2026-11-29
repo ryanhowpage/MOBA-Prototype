@@ -844,6 +844,10 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if low and dist > 8.0 and dist <= a.cast_range and hp_ratio > 0.5 and _numbers_advantage() >= 1 \
 						and not _in_enemy_tower_range(enemy.global_position, 2.0):
 					return champ.cast(k, enemy.global_position)
+			"global_sight_cap":
+				# Blind the enemy team when a fight is on and it's worth it.
+				if dist <= 9.0 and hp_ratio > 0.35 and _numbers_advantage() >= 0:
+					return champ.cast(k, champ.global_position)
 			"dash", "blink":
 				pass
 	return false

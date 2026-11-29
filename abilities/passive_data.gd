@@ -13,6 +13,7 @@ extends Resource
 ## takedown:      you kill an enemy champion.
 ## charged_attack: your next auto-attack once the internal `cooldown` is over
 ##                (Charged Glove: every 8 s).
+## enemy_dash:    an enemy champion within `radius` of you starts a dash or blink.
 ##
 ## Effects:
 ## stats:          adds `stats` (+ `stats_per_level` per level above 1) to your
@@ -25,6 +26,16 @@ extends Resource
 ## haste_self:     `move_speed_pct` / `attack_speed_pct` for `duration`.
 ## mana_restore:   restores `amount` mana.
 ## cooldown_refund: takes `amount` seconds off your Q, W and E cooldowns.
+## mark_target:    marks the target for `duration`; your auto-attacks on it deal
+##                 target_max_hp_ratio of its max health more and heal you for
+##                 heal_share of that.
+## shred_target:   one stack of armor shred (shred_pct each, up to
+##                 shred_max_stacks) on the target for `duration`.
+##
+## `condition` (optional) must hold for the passive to fire: "isolated" (no
+## allied champion of the target within condition_radius of it) or "unaware"
+## (the target can't see you: you are in its team's fog, or its sight is capped). With reveal_duration, the target is
+## revealed to your team that long whenever the passive fires on it.
 ##
 ## `amount` = amount + amount_per_level * (level - 1) + ad_ratio * attack
 ## damage + ap_ratio * ability power + max_hp_ratio * max health
@@ -47,8 +58,8 @@ extends Resource
 
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target") var effect: String = "stats"
 
 @export_group("Trigger")
 ## attack_count: fires on every Nth landed auto-attack.
@@ -57,6 +68,10 @@ extends Resource
 @export var threshold := 0.3
 ## Seconds before it can fire again.
 @export var cooldown := 0.0
+## Must also hold to fire: "none", "isolated" or "unaware" (see the doc above).
+@export_enum("none", "isolated", "unaware") var condition: String = "none"
+## condition "isolated": how close an ally of the target may stand.
+@export var condition_radius := 5.0
 
 @export_group("Effect")
 @export var amount := 0.0
@@ -74,6 +89,15 @@ extends Resource
 @export var slow_pct := 0.0
 @export var move_speed_pct := 0.0
 @export var attack_speed_pct := 0.0
+## mark_target: share of the marked target's max health each attack adds.
+@export var target_max_hp_ratio := 0.0
+## mark_target: share of that bonus damage healed back.
+@export var heal_share := 0.0
+## shred_target: armor cut per stack, and the most stacks.
+@export var shred_pct := 0.0
+@export var shred_max_stacks := 4
+## Reveals the target to your team for this long when it fires (0 = off).
+@export var reveal_duration := 0.0
 ## effect "stats": item stat name -> bonus.
 @export var stats: Dictionary = {}
 ## effect "stats": item stat name -> bonus per champion level above 1.

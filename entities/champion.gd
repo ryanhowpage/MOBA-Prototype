@@ -158,6 +158,11 @@ var samples_collected := 0
 var _sample_next := -1.0
 ## Charged Glove bonuses waiting for the attack that carries them to land.
 var _charged_landing: Array = []
+## Lifesteal surge (AbilityData.lifesteal_buff_pct): extra lifesteal until
+## surge_time runs out, then surge_hp_cost of current health is lost.
+var surge_lifesteal := 0.0
+var surge_time := 0.0
+var surge_hp_cost := 0.0
 ## Heal over time from abilities (ally_heal with a duration).
 var hot_rate := 0.0
 var hot_time := 0.0
@@ -512,6 +517,10 @@ func _simulate(delta: float) -> void:
 
 	if amplify_time > 0.0:
 		amplify_time = maxf(0.0, amplify_time - delta)
+	if surge_time > 0.0:
+		surge_time = maxf(0.0, surge_time - delta)
+		if surge_time <= 0.0:
+			_end_surge()
 
 	if empower_time > 0.0:
 		empower_time -= delta
@@ -716,6 +725,8 @@ func can_cast(key: String) -> bool:
 	if ranks.get(key, 0) <= 0:
 		return false
 	var a: AbilityData = abilities[key]
+	if grounded_time > 0.0 and a.is_mobility():
+		return false
 	if a.charges > 1:
 		return charges.get(key, 0) > 0 and mana >= a.mana_cost
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
@@ -1178,7 +1189,30 @@ func _passive_event(trigger: String, target) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p == null or p.trigger != trigger or not alive or passive_cooldown_left > 0.0:
 		return
+	if not passive_condition_met(p, target):
+		return
 	_fire_passive(p, target)
+
+
+## PassiveData.condition: "isolated" needs no allied champion of the target
+## within condition_radius of it; "unaware" needs the target unable to see
+## this champion (in its team's fog) or sight capped when the hit lands.
+func passive_condition_met(p: PassiveData, target) -> bool:
+	if p.condition == "" or p.condition == "none":
+		return true
+	if target == null or not is_instance_valid(target):
+		return false
+	match p.condition:
+		"isolated":
+			for u in Game.units:
+				if u == target or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == target.team):
+					continue
+				if Game.flat_dist(u.global_position, target.global_position) <= p.condition_radius:
+					return false
+			return true
+		"unaware":
+			return target.sight_cap_time > 0.0 or not Game.can_see(target.team, self)
+	return true
 
 
 func _fire_passive(p: PassiveData, target) -> void:
@@ -1222,6 +1256,14 @@ func _fire_passive(p: PassiveData, target) -> void:
 			for k in cooldowns:
 				if not base_abilities.has(k) or not base_abilities[k].is_ultimate():
 					cooldowns[k] = maxf(0.0, cooldowns[k] - amt)
+		"mark_target":
+			if t_ok:
+				target.apply_mark(self, p.duration)
+		"shred_target":
+			if t_ok:
+				target.apply_shred(p.shred_pct, 1, p.shred_max_stacks, p.duration)
+	if p.reveal_duration > 0.0 and t_ok:
+		target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
 
 
 ## The passive's value of `field` with talents' passive_mods added.
@@ -1271,12 +1313,54 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
 func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
+	note_dash()
 	dashing = true
 	_dash_target = Game.clamp_near(global_position, dest)
 	_dash_speed = spd
 	_dash_arrive = on_arrive
 	attack_target = null
 	move_target = null
+
+
+## Remembers that this champion just dashed or blinked, and tells enemy
+## champions near it (passive trigger "enemy_dash").
+func note_dash() -> void:
+	last_dash_at = Game.match_time
+	if puppet:
+		return
+	for u in Game.enemies_of(team):
+		if not (is_instance_valid(u) and u.alive and u.is_champion) or not u.has_method("on_enemy_dash"):
+			continue
+		u.on_enemy_dash(self)
+
+
+## An enemy champion started a dash or blink somewhere; fires an "enemy_dash"
+## passive when it is within the passive's radius.
+func on_enemy_dash(enemy) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "enemy_dash":
+		return
+	if Game.flat_dist(global_position, enemy.global_position) > p.radius + enemy.radius:
+		return
+	_passive_event("enemy_dash", enemy)
+
+
+## Starts a lifesteal surge: `pct` more lifesteal for `duration` seconds, then
+## `hp_cost` of current health is lost when it ends.
+func apply_lifesteal_buff(pct: float, duration: float, hp_cost: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	var active := surge_time > 0.0
+	surge_lifesteal = maxf(pct, surge_lifesteal if active else 0.0)
+	surge_hp_cost = maxf(hp_cost, surge_hp_cost if active else 0.0)
+	surge_time = maxf(surge_time, duration)
+
+
+func _end_surge() -> void:
+	surge_lifesteal = 0.0
+	if alive and surge_hp_cost > 0.0:
+		hp = maxf(1.0, hp - hp * surge_hp_cost)
+	surge_hp_cost = 0.0
 
 
 func _tick_dash(delta: float) -> void:
@@ -1503,8 +1587,9 @@ func apply_wounds(strength: float, duration: float) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
-	if lifesteal > 0.0:
-		heal(amount * lifesteal, self)
+	var steal := lifesteal + (surge_lifesteal if surge_time > 0.0 else 0.0)
+	if steal > 0.0:
+		heal(amount * steal, self)
 	if not _charged_landing.is_empty():
 		var bonus: float = _charged_landing.pop_front()
 		if bonus > 0.0 and target != null and is_instance_valid(target) and target.alive and target.team != team:
@@ -1513,6 +1598,7 @@ func _on_attack_landed(target, amount: float) -> void:
 			if p.slow_pct > 0.0 and p.duration > 0.0 and is_instance_valid(target) and target.alive:
 				target.apply_slow(p.slow_pct, p.duration)
 				target.mark_cc(self, p.duration, false)
+	_mark_bonus(target)
 	if not _empower_landing.is_empty():
 		var a: AbilityData = _empower_landing.pop_front()
 		if target != null and is_instance_valid(target) and target.team != team and not target.is_structure:
@@ -1522,6 +1608,20 @@ func _on_attack_landed(target, amount: float) -> void:
 				target.mark_cc(self, a.stun_duration, true)
 			elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
 				target.mark_cc(self, a.slow_duration, false)
+
+
+## Fixation (passive effect mark_target): an attack on the unit this
+## champion marked deals a share of its max health and heals for part of it.
+func _mark_bonus(target) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.effect != "mark_target" or target == null or not is_instance_valid(target):
+		return
+	if not target.alive or target.marked_by != self or target.mark_time <= 0.0:
+		return
+	var dealt: float = target.take_damage(target.max_hp * p.target_max_hp_ratio, self, p.damage_type_id())
+	if dealt > 0.0 and p.heal_share > 0.0:
+		heal(dealt * p.heal_share, self)
+	Game.emit_fx("passive", self, null, {"target": target})
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
