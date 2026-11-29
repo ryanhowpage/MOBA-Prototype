@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CritRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/crit_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+attack_crit_base = 1.5
+spell_crit_base = 1.3
+attack_crit_cap = 1.0
+spell_crit_cap = 0.5
+attack_crits_hit_structures = true
+spell_crits_hit_structures = false

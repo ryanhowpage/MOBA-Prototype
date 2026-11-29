@@ -53,6 +53,9 @@ var first_blood := false
 var largest_spree := 0
 var largest_multi_kill := 0
 var time_dead := 0.0
+## Critical hits landed on enemies: basic attacks and abilities.
+var attack_crits := 0
+var spell_crits := 0
 
 var _spree := 0
 var _multi := 0
@@ -100,6 +103,16 @@ static func record_damage(src, target, amount: float, mitigated: float, kind: in
 	if target.is_champion and target.stats != null and (src == null or src.team != target.team):
 		target.stats.damage_taken[k] += amount
 		target.stats.damage_mitigated += mitigated
+
+
+## Counts a critical hit (Crits.ATTACK or Crits.SPELL) landed by `src`.
+static func record_crit(src, crit_kind: int) -> void:
+	if src == null or not is_instance_valid(src) or not src.is_champion or src.stats == null:
+		return
+	if crit_kind == Crits.SPELL:
+		src.stats.spell_crits += 1
+	else:
+		src.stats.attack_crits += 1
 
 
 ## Credits a heal of `amount` (what health actually went up by) from `src` on `target`.
@@ -191,6 +204,7 @@ static func row_of(c) -> Dictionary:
 		"wards_placed": s.wards_placed, "wards_destroyed": s.wards_destroyed,
 		"first_blood": s.first_blood, "largest_spree": s.largest_spree,
 		"largest_multi_kill": s.largest_multi_kill, "time_dead": roundf(s.time_dead),
+		"attack_crits": s.attack_crits, "spell_crits": s.spell_crits,
 	}
 
 
