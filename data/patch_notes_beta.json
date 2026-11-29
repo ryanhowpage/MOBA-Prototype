@@ -2,6 +2,16 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "7b83378",
+			"date": "2026-11-29",
+			"commit": "7b83378",
+			"title": "Chorus protects the team: a new shielding passive and an instant, cleansing ultimate",
+			"notes": [
+				"Chorus, Harmonics (passive): no longer refunds mana. Casting an ability now shields Chorus and allied Voyagers within 7 m for 30 (+7 per level) + 15% NRG for 2.5 s. 8 s cooldown.",
+				"Chorus, Broadcast (ultimate): the map-wide heal now lands instantly instead of over 4 s, and also removes stuns, slows and silences from every ally it heals."
+			]
+		},
+		{
 			"build": "7a1a7f9",
 			"date": "2026-11-29",
 			"commit": "7a1a7f9",
