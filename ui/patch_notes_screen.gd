@@ -1,0 +1,193 @@
+class_name PatchNotesScreen
+extends Control
+## "Patch notes", opened from the main menu: every change to the game in one
+## scrolling list, newest at the top. Fits 1280x720 and up.
+##
+## The notes are data, not code: data/patch_notes.json holds one entry per
+## merged pull request on main (rebuild it with
+## tools/patch_notes_from_git.py). A BETA client also has
+## data/patch_notes_beta.json, one entry per BETA build, shown first under
+## its own BETA heading. Each entry is
+## {"pr": 128, "build": "e5b0a01", "date": "2026-11-29", "commit": "a617d67",
+##  "title": "...", "notes": ["...", ...]}; every key but "title" is optional.
+## Entries are sorted newest first by date, then by PR number. Pure
+## presentation: nothing here touches a match. Back or Esc closes it.
+
+signal closed
+
+const MAIN_FILE := "res://data/patch_notes.json"
+const BETA_FILE := "res://data/patch_notes_beta.json"
+const WIDTH := 860
+const MONTHS := ["January", "February", "March", "April", "May", "June", "July",
+	"August", "September", "October", "November", "December"]
+const COL_DIM := Color(0.7, 0.72, 0.78)
+const COL_BETA := Color(1.0, 0.7, 0.42)
+
+## The list's scroll box (tests scroll it).
+var scroll: ScrollContainer
+## The entries shown, in order: [{section: "beta" | "main", entry: Dictionary}].
+var shown: Array = []
+var _list: VBoxContainer
+var _back: Button
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build()
+	var beta := load_entries(BETA_FILE)
+	if not beta.is_empty():
+		_section("BETA: Nebula-Touched test client", COL_BETA)
+		_add_entries(beta, "beta")
+		_section("Main game", DarkRelay.UI_LINE)
+	var main := load_entries(MAIN_FILE)
+	_add_entries(main, "main")
+	if beta.is_empty() and main.is_empty():
+		_list.add_child(DarkRelay.label("No patch notes in this build.", 18, COL_DIM))
+	_back.grab_focus.call_deferred()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("main_menu") or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+func close() -> void:
+	closed.emit()
+	queue_free()
+
+
+## The entries in a patch notes file, newest first. A missing or broken file
+## gives an empty list.
+static func load_entries(path: String) -> Array:
+	if not FileAccess.file_exists(path):
+		return []
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Dictionary or not data.get("entries") is Array:
+		push_warning("Patch notes: can't read %s" % path)
+		return []
+	var out: Array = []
+	for e in data["entries"]:
+		if e is Dictionary and str(e.get("title", "")) != "":
+			out.append(e)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var da := str(a.get("date", ""))
+		var db := str(b.get("date", ""))
+		if da != db:
+			return da > db
+		return int(a.get("pr", 0)) > int(b.get("pr", 0)))
+	return out
+
+
+## "2026-11-29" -> "November 29, 2026" (anything else comes back unchanged).
+static func nice_date(date: String) -> String:
+	var parts := date.split("-")
+	if parts.size() != 3 or not parts[1].is_valid_int():
+		return date
+	var m := int(parts[1])
+	if m < 1 or m > 12:
+		return date
+	return "%s %d, %s" % [MONTHS[m - 1], int(parts[2]), parts[0]]
+
+
+# ------------------------------------------------------------- layout
+
+func _build() -> void:
+	var bg := ColorRect.new()
+	bg.color = DarkRelay.VOID
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 14)
+	add_child(margin)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 10)
+	margin.add_child(root)
+
+	var header := HBoxContainer.new()
+	root.add_child(header)
+	var title := DarkRelay.label("Patch notes", 26)
+	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	header.add_child(title)
+	var sub := DarkRelay.label("   Newest first. This build: %s" % BuildInfo.label(), 14, COL_DIM)
+	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header.add_child(sub)
+	_back = Button.new()
+	_back.text = "Back (Esc)"
+	_back.custom_minimum_size = Vector2(120, 34)
+	_back.add_theme_font_size_override("font_size", 16)
+	_back.pressed.connect(close)
+	header.add_child(_back)
+
+	scroll = ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
+	# Centered column, at most WIDTH wide.
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
+	_list = VBoxContainer.new()
+	_list.name = "List"
+	_list.custom_minimum_size = Vector2(WIDTH, 0)
+	_list.add_theme_constant_override("separation", 8)
+	center.add_child(_list)
+
+
+func _section(text: String, col: Color) -> void:
+	var l := DarkRelay.label(text.to_upper(), 20, col)
+	if _list.get_child_count() > 0:
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 14)
+		_list.add_child(gap)
+	_list.add_child(l)
+
+
+func _add_entries(entries: Array, section: String) -> void:
+	var day := ""
+	for e in entries:
+		var date := str(e.get("date", ""))
+		if date != day:
+			day = date
+			if date != "":
+				var d := DarkRelay.label(nice_date(date), 16, COL_DIM)
+				_list.add_child(d)
+		_list.add_child(_entry_panel(e, section))
+		shown.append({"section": section, "entry": e})
+
+
+func _entry_panel(e: Dictionary, section: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	var accent := COL_BETA if section == "beta" else DarkRelay.UI_LINE
+	var style := DarkRelay.panel_style(Color(accent, 0.45), 1, 8)
+	style.set_content_margin_all(10)
+	p.add_theme_stylebox_override("panel", style)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	p.add_child(box)
+
+	var tags: Array = []
+	if section == "beta":
+		tags.append("BETA")
+	if e.has("build"):
+		tags.append("Build %s" % e["build"])
+	if e.has("pr"):
+		tags.append("#%d" % int(e["pr"]))
+	if e.has("commit") and not e.has("build"):
+		tags.append(str(e["commit"]))
+	if not tags.is_empty():
+		box.add_child(DarkRelay.label(" · ".join(tags), 12, Color(accent, 0.85)))
+
+	var title := DarkRelay.label(str(e["title"]), 18, DarkRelay.SIGNAL)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(title)
+	for note in e.get("notes", []):
+		var n := DarkRelay.label("•  " + str(note), 15, COL_DIM)
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(n)
+	return p

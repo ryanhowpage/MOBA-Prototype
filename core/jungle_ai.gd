@@ -52,6 +52,14 @@ var _last_hp := 0.0
 var _hurt_at := -99.0
 
 
+## With a camp up that it is too hurt to clear, it recalls below this health
+## share instead of helping a lane.
+@export var heal_before_lane_hp := 0.85
+## Until this match time (seconds) it waits at its first camp instead of
+## helping a lane.
+@export var opening_wait_until := 90.0
+
+
 func _think() -> void:
 	var hp_ratio: float = champ.hp / champ.max_hp
 	if champ.hp < _last_hp - 0.5:
@@ -74,8 +82,11 @@ func _think() -> void:
 		gank_target = null
 		_retreat()
 		return
-	# Jumped by an enemy champion: hit back if it is winning the trade, else leave.
-	if _enemy_valid() and enemy.attack_target == champ and gank_target == null:
+	# Jumped by an enemy champion: hit back if it is winning the trade, else
+	# leave. Only while the enemy is close: one poking from range and backing
+	# off isn't chased out of the jungle (that cost whole camps).
+	if _enemy_valid() and enemy.attack_target == champ and gank_target == null \
+			and Game.flat_dist(champ.global_position, enemy.global_position) <= champ.attack_range + champ.radius + enemy.radius + 3.0:
 		if _wants_fight(enemy, tune.trade_odds):
 			if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
 				_ability_delay = _rng.randf_range(0.6, 1.4)
@@ -101,12 +112,16 @@ func _think() -> void:
 	if target != null:
 		_fight_monster(target)
 		return
-	# Too hurt for any camp that is up: go heal rather than wander into a lane.
-	if hp_ratio < 0.6 and not champ.at_fountain() and Game.match_time - _hurt_at > 2.0 and _camp_up():
+	# Too hurt for any camp that is up: go heal rather than wander into a
+	# lane, where it would only get more hurt and miss camps for longer.
+	if hp_ratio < heal_before_lane_hp and not champ.at_fountain() and Game.match_time - _hurt_at > 2.0 and _camp_up():
 		champ.start_recall()
 		return
 	var next = _next_camp()
-	if next != null and next.time_to_spawn() <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack):
+	# Before the first camps spawn it waits at its first one: a level 1 jungle
+	# bot sent to a lane on the big map only gets hurt and comes back late.
+	var opening: bool = Game.match_time < opening_wait_until
+	if next != null and (opening or next.time_to_spawn() <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)):
 		var spot: Vector3 = _waiting_spot(next)
 		if Game.flat_dist(champ.global_position, spot) > 0.8:
 			champ.order_move(spot)

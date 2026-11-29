@@ -23,6 +23,17 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 
+def wilson(wins, games, z=1.96):
+    """95% Wilson score interval for a win rate (sane at 0% and 100%)."""
+    if games == 0:
+        return 0.0, 1.0
+    p = wins / games
+    d = 1 + z * z / games
+    c = (p + z * z / (2 * games)) / d
+    h = z * ((p * (1 - p) / games + z * z / (4 * games * games)) ** 0.5) / d
+    return max(0.0, c - h), min(1.0, c + h)
+
+
 def run_one(args, seed, swap):
     cmd = [args.godot, "--headless", "--path", ".", "--fixed-fps", "30",
            "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes,
@@ -82,14 +93,15 @@ def main():
     table = []
     for v, s in stats.items():
         wr = s["wins"] / s["games"]
-        # Rough 95% margin for a win rate over this many games.
-        margin = 1.96 * (wr * (1 - wr) / s["games"]) ** 0.5 if s["games"] else 0.0
-        table.append({"voyager": v, "games": s["games"], "wins": s["wins"], "win_rate": wr, "margin": margin})
+        lo, hi = wilson(s["wins"], s["games"])
+        table.append({"voyager": v, "games": s["games"], "wins": s["wins"], "win_rate": wr, "low": lo, "high": hi})
     table.sort(key=lambda row: -row["win_rate"])
-    print("\n%-12s %6s %6s %8s" % ("Voyager", "games", "wins", "win rate"))
+    print("Ranges are 95% Wilson intervals. When a roster wins on both sides, its two games are")
+    print("really one result, so treat each Voyager's games as about half as many.")
+    print("\n%-12s %6s %6s %8s  %s" % ("Voyager", "games", "wins", "win rate", "95% range"))
     for row in table:
-        print("%-12s %6d %6d %7.0f%% +/-%.0f" % (row["voyager"], row["games"], row["wins"],
-                                               100 * row["win_rate"], 100 * row["margin"]))
+        print("%-12s %6d %6d %7.0f%%  %.0f-%.0f%%" % (row["voyager"], row["games"], row["wins"],
+                                                    100 * row["win_rate"], 100 * row["low"], 100 * row["high"]))
     print("\nTABLE_JSON " + json.dumps(table))
     if args.out:
         with open(args.out, "w") as f:
