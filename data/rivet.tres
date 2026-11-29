@@ -17,7 +17,7 @@ damage = 45.0
 ad_ratio = 0.6
 damage_type = "kinetic"
 duration = 4.0
-damage_per_rank = 15.0
+damage_per_rank = 25.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_w"]
