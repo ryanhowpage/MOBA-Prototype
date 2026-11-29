@@ -2,18 +2,30 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "abe55fd",
+			"date": "2026-11-29",
+			"commit": "abe55fd",
+			"title": "Bug fix: moving right after an attack or dash no longer stalls online",
+			"notes": [
+				"Fix: online, a move order right after an attack or a dash no longer makes your Voyager stall in place.",
+				"Network protocol 34 (unchanged)."
+			]
+		},
+		{
 			"build": "3d031c3",
 			"date": "2026-11-29",
 			"commit": "3d031c3",
-			"title": "Smooth online play, sounds online, walk cycles, shop click fix, and bots that finish their item paths",
+			"title": "Bug fixes for online play, sounds online, walk cycles, and bots that finish their item paths",
 			"notes": [
-				"Online units move smoothly between server updates, and your own Voyager ignores tiny corrections.",
-				"Online attacks and abilities answer on your screen at once; moving right after an attack no longer cancels the hit, and your Voyager keeps the facing you gave it.",
-				"Online, every Voyager's casts and basic attacks make their sounds again.",
-				"Voyagers (and the Pickler) step in time with how far they actually walk, so feet stay planted and stop when they stop.",
+				"Fix: online, other units no longer stutter when packets arrive unevenly, and your own Voyager ignores tiny corrections.",
+				"Online attacks and abilities answer on your screen at once.",
+				"Fix: online, moving right after an attack's wind-up no longer cancels the hit.",
+				"Fix: online, your Voyager keeps the facing you gave it, swings at the server's attack speed, no longer shows refused casts as if they went off, and stops sliding after a dash.",
+				"Fix: online, every Voyager's casts and basic attacks play their sounds again.",
+				"Fix: clicks inside the shop no longer move your Voyager.",
+				"Fix: bots shop along their own Voyager's item paths and finish them (9 items no bot finished before).",
+				"Voyagers (and the Pickler) step in time with how far they actually walk.",
 				"BETA Voyagers get portraits on Voyager select.",
-				"Clicks inside the shop no longer move your Voyager.",
-				"Bots shop along their own Voyager's item paths and finish them.",
 				"Network protocol 34 (unchanged)."
 			]
 		},
