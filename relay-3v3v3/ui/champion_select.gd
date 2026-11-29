@@ -384,7 +384,7 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(swatch)
 
-	var name_label := _label(("%d  %s" % [i + 1, d.display_name]) if i < 9 else d.display_name, 19)
+	var name_label := _label(d.display_name, 19)
 	box.add_child(name_label)
 	var cls := _label("%s · %s" % [d.champion_class, d.faction], 13)
 	cls.add_theme_color_override("font_color", COL_DIM)
@@ -421,9 +421,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
-	if k >= KEY_1 and k <= KEY_9 and k - KEY_1 < _champions.size():
-		_select(k - KEY_1)
-	elif k == KEY_LEFT:
+	if k == KEY_LEFT:
 		_select(wrapi(_selected - 1, 0, _champions.size()))
 	elif k == KEY_RIGHT:
 		_select(wrapi(_selected + 1, 0, _champions.size()))
