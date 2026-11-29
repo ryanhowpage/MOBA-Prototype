@@ -1003,6 +1003,15 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"pin_shot":
 				if dist <= a.cast_range:
 					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
+			"cone":
+				# Instant: aim straight at the enemy once it is inside the cone's reach.
+				if dist <= a.cast_range + enemy.radius - 0.2:
+					return champ.cast(k, enemy.global_position)
+			"wave":
+				# A slow front: lead the target, and save an ultimate for a Voyager
+				# (or two or more enemies it can roll through).
+				if dist <= a.cast_range - 1.0 and (enemy.is_champion or a.key != "R" or _enemies_near(enemy.global_position, a.width * 0.5) >= 3):
+					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
 			"corridor":
 				# Chase down a low enemy out of reach when its team is ahead.
 				var low: bool = enemy.hp < enemy.max_hp * 0.35
@@ -1077,6 +1086,15 @@ func _enemy_champion_near(u, dist: float) -> bool:
 		if e.is_champion and Game.flat_dist(e.global_position, u.global_position) <= dist:
 			return true
 	return false
+
+
+## How many visible enemy units (not structures or wards) are within `dist` of `p`.
+func _enemies_near(p: Vector3, dist: float) -> int:
+	var n := 0
+	for e in _visible_enemies():
+		if not (e.is_structure or e.is_ward) and Game.flat_dist(e.global_position, p) <= dist + e.radius:
+			n += 1
+	return n
 
 
 ## Another allied champion within `max_range` below `below` health share
