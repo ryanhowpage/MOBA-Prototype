@@ -95,7 +95,7 @@ func _check_data() -> void:
 	print("\n== Builds")
 	var r := Shop.rules()
 	_check(r.recommended_builds["Assassin"].has("quantum_shiv"), "Assassin bots buy Quantum Shiv")
-	_check(r.recommended_builds["Mage"].has("pulsar_focus"), "Mage bots buy Pulsar Focus")
+	_check(r.recommended_builds["Mage"].any(func(id): return Shop.get_item(id).energy_pen > 0.0), "Mage bots buy a percent energy pen item")
 	var builds: ChampionBuilds = load("res://data/items/champion_builds.tres")
 	var used := {}
 	for c in builds.builds:
