@@ -461,6 +461,8 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.grow_time = t
 		"dissonant":
 			u.passive_alternate = on
+		"rooted":
+			u.root_until = Game.match_time + t if on else 0.0
 
 
 # ------------------------------------------------------------------ online

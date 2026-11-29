@@ -209,7 +209,9 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 	# A condition the passive needs: blind the target so it can't see you.
 	if pd.condition == "unaware":
 		enemy.apply_sight_cap(0.5, 2.0)
-	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana}
+	if pd.effect == "cleave_heal":
+		p.hp = p.max_hp * 0.5
+	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana, "hp": p.hp}
 	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
 	match pd.trigger:
 		"attack_count":
@@ -257,6 +259,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = p.shield > 0.0
 		"heal_self":
 			ok = p.hp > 0.0
+		"cleave_heal":
+			ok = p.hp > before["hp"] + 1.0
 		"shield_allies":
 			ok = ally.shield > 0.0 and p.shield > 0.0
 		"heal_allies":
@@ -324,13 +328,16 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	enemy.knocked = false
 	enemy.sight_cap_time = 0.0
 	enemy.grounded_time = 0.0
+	enemy.root_until = 0.0
 	enemy.shred_time = 0.0
 	enemy.shred_stacks = 0
 	p.grounded_time = 0.0
+	p.root_until = 0.0
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind in ["repulse", "dock_ring"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0):
+	if a.kind in ["repulse", "dock_ring"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
+			or (a.kind == "shield" and a.root_duration > 0.0):
 		dist = 1.0
 	if a.kind == "hook":
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
@@ -364,8 +371,16 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		await _wait(0.3)
 		if p.pet != null:
 			_place(p.pet, me + Vector3(-1, 0, 1))
-	var ok: bool = p.cast(a.key, target)
 	var label := "%s %s (%s)" % [a.key, a.display_name, a.kind]
+	if a.resist_ratio > 0.0:
+		var plain := AbilityRunner.scaled_damage(p, a)
+		p.apply_resist_bonus(20.0, 0.5)
+		var braced := AbilityRunner.scaled_damage(p, a)
+		p.resist_bonus_time = 0.0
+		_check(braced > plain + 1.0, label + ": grows with bonus resists (%d -> %d)" % [int(plain), int(braced)])
+	var perm_before: float = p.permanent_max_hp
+	var max_hp_before: float = p.max_hp
+	var ok: bool = p.cast(a.key, target)
 	_check(ok, label + ": casts")
 	if not ok:
 		return
@@ -455,6 +470,12 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.bonus_next_attack > 0.0 and p.empower_time > 0.0, label + ": next attack empowered")
 		"shield":
 			_check(p.shield > 0.0, label + ": shields you (%d)" % int(p.shield))
+			if a.root_duration > 0.0:
+				_check(enemy.is_rooted() and enemy.current_move_speed() == 0.0 and enemy.is_grounded(), label + ": roots the nearby enemy")
+				if a.perm_hp_per_champion > 0.0:
+					_check(p.permanent_max_hp > perm_before and p.max_hp > max_hp_before,
+						label + ": rooting a Voyager adds max health (%d -> %d)" % [int(max_hp_before), int(p.max_hp)])
+				enemy.root_until = 0.0
 		"ally_shield":
 			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
 			if a.also_caster:

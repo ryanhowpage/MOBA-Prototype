@@ -189,6 +189,10 @@ var blind_time := 0.0
 ## sees at most sight_cap meters (see effective_sight). Fog shrinks around it.
 var sight_cap := 0.0
 var sight_cap_time := 0.0
+## Rooted (Ballast Plating): can't walk, dash or blink until this match time,
+## but can still attack and cast. Kept as a match time so a puppet can show
+## it from one effect event without ticking it down.
+var root_until := 0.0
 ## Grounded (Crucible's zone): can't dash, blink or engage-dash until this
 ## runs out. Knockbacks and pulls still move it.
 var grounded_time := 0.0
@@ -700,7 +704,21 @@ func apply_grounded(duration: float) -> void:
 
 
 func is_grounded() -> bool:
-	return grounded_time > 0.0
+	return grounded_time > 0.0 or is_rooted()
+
+
+## Pins the unit in place for `duration` seconds: no walking, dashing or
+## blinking, but it can still attack and cast. A longer root replaces a
+## shorter one. Returns true if it took hold.
+func apply_root(duration: float) -> bool:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
+		return false
+	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
+	return true
+
+
+func is_rooted() -> bool:
+	return root_until > Game.match_time
 
 
 ## Adds `stacks` stacks of armor shred, each cutting `pct_per` of armor, up to
@@ -829,6 +847,8 @@ func is_slowed() -> bool:
 
 ## Move speed after slows and haste.
 func current_move_speed() -> float:
+	if is_rooted():
+		return 0.0
 	var s := move_speed * (1.0 - slow_pct) if slow_time > 0.0 else move_speed
 	if haste_time > 0.0:
 		s *= 1.0 + current_haste_move_pct()
@@ -899,6 +919,7 @@ func cleanse(immunity: float) -> void:
 	leash_time = 0.0
 	leash_by = null
 	grounded_time = 0.0
+	root_until = 0.0
 	sight_cap_time = 0.0
 	cc_immune_time = maxf(cc_immune_time, immunity)
 

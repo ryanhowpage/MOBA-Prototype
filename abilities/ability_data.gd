@@ -142,6 +142,10 @@ extends Resource
 ## Extra damage (or shield) as a share of the caster's bonus Kinetic
 ## (Kinetic above its base for its level, from items and the like).
 @export var bonus_ad_ratio := 0.0
+## Extra damage (or shield) as a share of the caster's bonus Kinetic Resist
+## plus bonus Energy Resist (above its base for its level, from items and the
+## like). Ballast.
+@export var resist_ratio := 0.0
 ## How enemies resist this ability's damage (see "Damage type" above).
 @export_enum("auto", "kinetic", "energy", "true") var damage_type: String = "auto"
 @export var cast_range := 8.0
@@ -308,6 +312,12 @@ extends Resource
 ## `radius` of where it lands (Regolith's Ram Boost).
 @export var self_shield_per_target := 0.0
 @export var self_shield_per_target_per_rank := 0.0
+## shield: also roots every enemy within `radius` of the caster for this many
+## seconds (no walking, dashing or blinking; they can still attack and cast).
+@export var root_duration := 0.0
+## shield: the caster gains this much max health for the rest of the match for
+## each enemy Voyager the root catches (Ballast Plating).
+@export var perm_hp_per_champion := 0.0
 
 @export_group("Pets")
 ## pet_leap: a second ram right after the first, for this share of its damage
