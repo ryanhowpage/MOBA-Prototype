@@ -8,6 +8,11 @@ extends Node
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 const GAME_SECONDS := 70.0
+## Bots that haven't cast yet by GAME_SECONDS (on the bigger maps a bot can
+## spend that long walking without meeting an enemy) get more time, in steps,
+## up to this much game time in all.
+const MAX_GAME_SECONDS := 180.0
+const EXTRA_STEP := 10.0
 const SPEED := 4.0
 
 var _failures := 0
@@ -69,6 +74,12 @@ func _play(group: Array) -> void:
 				u.gain_xp(u.xp_to_next())
 	Engine.time_scale = SPEED
 	await get_tree().create_timer(GAME_SECONDS / SPEED, true, false, true).timeout
+	var played := GAME_SECONDS
+	while played < MAX_GAME_SECONDS and _bots_without_casts() > 0:
+		await get_tree().create_timer(EXTRA_STEP / SPEED, true, false, true).timeout
+		played += EXTRA_STEP
+	if played > GAME_SECONDS:
+		print("(played %d game seconds so every bot met an enemy)" % int(played))
 	Engine.time_scale = 1.0
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.is_champion) or u.is_player:
@@ -77,3 +88,12 @@ func _play(group: Array) -> void:
 		_check(cast > 0, "%s (%s) cast %d of 3 abilities" % [u.data.display_name, "blue" if u.team == Game.TEAM_BLUE else "red", cast])
 		var p: Vector3 = u.global_position
 		_check(absf(p.x) <= Game.map_half.x + 0.01 and absf(p.z) <= Game.map_half.y + 0.01 and is_finite(u.hp) and u.hp <= u.max_hp + 0.01, "%s stays on the map with sane health" % u.data.display_name)
+
+
+## Living or dead bot champions that haven't cast an ability yet.
+func _bots_without_casts() -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and not u.is_player and u.seen_abilities.is_empty():
+			n += 1
+	return n
