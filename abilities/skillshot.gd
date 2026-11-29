@@ -5,7 +5,10 @@ extends Node3D
 ## also pulls the enemy it hits toward the caster. A grapple flies past
 ## minions; the first enemy champion it hits pulls the caster to it, and a
 ## miss refunds half its item cooldown. With `pierce` it keeps going and hits
-## every enemy in its path once.
+## every enemy in its path once. A hook with a leash (Safety Tether) also
+## leashes the enemy it pulls. A pin shot (Momentum Shot) stuns the first
+## enemy it hits, flies on pin_distance meters, and if it reaches a second
+## enemy or a wall there, stuns both for longer.
 
 var caster = null
 var team := 0
@@ -23,6 +26,9 @@ var _traveled := 0.0
 var visual_only := false
 ## Enemies already hit (pierce only).
 var _hit := {}
+## Pin shot: the first enemy hit, and how far the shot still flies after it.
+var _pinned = null
+var _pin_left := 0.0
 
 
 func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
@@ -54,6 +60,9 @@ func _process(delta: float) -> void:
 	var step := speed * delta
 	global_position += dir * step
 	_traveled += step
+	if _pinned != null:
+		_pin_step(step)
+		return
 	for e in ([] if visual_only else Game.enemies_of(team)):
 		if e.is_structure or e.is_ward:
 			continue
@@ -65,6 +74,13 @@ func _process(delta: float) -> void:
 			AbilityRunner.hit(caster, e, damage, ability)
 			if ability != null and ability.kind == "hook" and e.alive:
 				AbilityRunner.pull(caster, e, ability)
+				AbilityRunner.leash(caster, e, ability)
+			if ability != null and ability.kind == "pin_shot":
+				_pinned = e
+				_pin_left = ability.pin_distance
+				if _pin_left <= 0.0 or not e.alive:
+					queue_free()
+				return
 			if ability != null and ability.kind == "grapple" and e.alive:
 				AbilityRunner.grapple_to(caster, e, ability)
 			if ability == null or not ability.pierce:
@@ -76,3 +92,47 @@ func _process(delta: float) -> void:
 				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
 			caster.refund_active_cooldown(ability, 0.5)
 		queue_free()
+
+
+## Momentum Shot after its first hit: flies on, and pins the first target
+## if it reaches a second enemy or a wall within pin_distance.
+func _pin_step(step: float) -> void:
+	_pin_left -= step
+	var first = _pinned
+	if not is_instance_valid(first) or not first.alive:
+		queue_free()
+		return
+	for e in Game.enemies_of(team):
+		if e == first or e.is_ward or not e.alive:
+			continue
+		if e.is_structure and not (ability.pin_on_towers and e is Tower):
+			continue
+		if Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius:
+			_pin(first, null if e.is_structure else e)
+			return
+	if _hits_wall(global_position, width * 0.5):
+		_pin(first, null)
+		return
+	if _pin_left <= 0.0 or _traveled >= max_range + ability.pin_distance:
+		queue_free()
+
+
+## True if a shot at `p` of half-width `r` touches a lane wall, a rock or the
+## edge of the map.
+static func _hits_wall(p: Vector3, r: float) -> bool:
+	var flat := Vector3(p.x, 0.0, p.z)
+	var clamped: Vector3 = Game.clamp_to_map(flat)
+	if Game.flat_dist(clamped, flat) > 0.01 or absf(p.x) >= Game.map_half.x - r or absf(p.z) >= Game.map_half.y - r:
+		return true
+	return Game.flat_dist(Game.push_out_of_rocks(flat, r), flat) > 0.01
+
+
+func _pin(first, second) -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	for u in [first, second]:
+		if u == null or not is_instance_valid(u) or not u.alive:
+			continue
+		u.apply_stun(ability.pin_stun)
+		u.mark_cc(src, ability.pin_stun, true)
+		Game.emit_fx("stunned", u, null, {"ability": ability, "source": src, "pinned": true})
+	queue_free()

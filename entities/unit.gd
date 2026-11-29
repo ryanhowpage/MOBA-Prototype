@@ -120,6 +120,12 @@ var revealed_until := 0.0
 
 # Knockback and pulls: the unit slides to knock_target and can't act until it
 # arrives. Apply through knock_to.
+## Safety Tether: while leash_time lasts, getting more than leash_range
+## meters from leash_by snaps the line and stuns this unit for leash_stun.
+var leash_by = null
+var leash_time := 0.0
+var leash_range := 6.0
+var leash_stun := 0.0
 var knocked := false
 var _knock_target := Vector3.ZERO
 var _knock_speed := 0.0
@@ -221,6 +227,8 @@ func _simulate(delta: float) -> void:
 		jam_time = maxf(0.0, jam_time - delta)
 	if cc_immune_time > 0.0:
 		cc_immune_time = maxf(0.0, cc_immune_time - delta)
+	if leash_time > 0.0:
+		_tick_leash(delta)
 	if knocked:
 		_tick_knock(delta)
 		return
@@ -502,6 +510,41 @@ func apply_stun(duration: float) -> void:
 	_on_stunned()
 
 
+## Leashes this unit to `src` for `duration` seconds: if it gets more than
+## `max_dist` meters from `src` before then, it is stunned for `stun`
+## seconds and the leash ends. A new leash replaces the old one.
+func apply_leash(src, duration: float, max_dist: float, stun: float) -> void:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
+		return
+	leash_by = src
+	leash_time = duration
+	leash_range = max_dist
+	leash_stun = stun
+
+
+func is_leashed() -> bool:
+	return leash_time > 0.0 and leash_by != null and is_instance_valid(leash_by)
+
+
+func _tick_leash(delta: float) -> void:
+	leash_time = maxf(0.0, leash_time - delta)
+	if leash_by == null:
+		return
+	if not is_instance_valid(leash_by) or not leash_by.alive or cc_immune_time > 0.0:
+		leash_time = 0.0
+		leash_by = null
+		return
+	if Game.flat_dist(global_position, leash_by.global_position) > leash_range:
+		var src = leash_by
+		leash_time = 0.0
+		leash_by = null
+		apply_stun(leash_stun)
+		mark_cc(src, leash_stun, true)
+		Game.emit_fx("stunned", self, null, {"source": src, "leash": true})
+	elif leash_time <= 0.0:
+		leash_by = null
+
+
 ## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
 func apply_slow(pct: float, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
@@ -598,6 +641,8 @@ func cleanse(immunity: float) -> void:
 	stun_time = 0.0
 	slow_time = 0.0
 	silence_time = 0.0
+	leash_time = 0.0
+	leash_by = null
 	cc_immune_time = maxf(cc_immune_time, immunity)
 
 
@@ -654,6 +699,8 @@ func die(killer) -> void:
 		targetable = true
 	stasis_time = 0.0
 	guard_time = 0.0
+	leash_time = 0.0
+	leash_by = null
 	Game.unit_died.emit(self, killer)
 	died.emit(self, killer)
 	_on_death(killer)

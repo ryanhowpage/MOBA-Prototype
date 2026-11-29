@@ -208,6 +208,9 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			for i in pd.count:
 				p._release_attack(enemy)
 			await _wait(0.6)
+		"charged_attack":
+			p._release_attack(enemy)
+			await _wait(0.6)
 		"ability_hit":
 			p.on_ability_hit(enemy)
 		"ability_cast":
@@ -223,6 +226,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 	match pd.effect:
 		"bonus_damage":
 			ok = enemy.hp < before["enemy_hp"] - 1.0
+			if pd.trigger == "charged_attack" and pd.slow_pct > 0.0:
+				ok = ok and enemy.slow_time > 0.0
 		"slow_target":
 			ok = enemy.slow_time > 0.0
 		"stun_target":
@@ -276,6 +281,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	if a.kind == "repulse" and a.knockback < 0.0:
 		dist = clampf(a.radius - 1.0, 2.5, 6.0)
 	_place(enemy, me + fwd * dist)
+	if a.kind == "ally_pull":
+		_place(ally, me + Vector3(0, 0, minf(5.0, a.cast_range - 1.0)))
 	ally.hp = ally.max_hp * 0.5
 	ally.shield = 0.0
 	p.shield = 0.0
@@ -284,11 +291,12 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	var mana_before: float = p.mana
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
+	var ally_gap_before := _flat(p.global_position, ally.global_position)
 	var ok: bool = p.cast(a.key, target)
 	var label := "%s %s (%s)" % [a.key, a.display_name, a.kind]
 	_check(ok, label + ": casts")
@@ -300,7 +308,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		refund = p.data.passive.amount_for(p)
 	_check(p.cooldowns[a.key] > 0.0 and absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": cooldown starts, mana spent")
 	match a.kind:
-		"skillshot", "area", "engage_dash":
+		"skillshot", "area", "engage_dash", "pin_shot":
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false
 			var until := Time.get_ticks_msec() + int((a.delay + 0.8) * 1000.0)
@@ -369,6 +377,20 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			if a.duration > 0.0:
 				await _wait(minf(a.duration, 1.0))
 			_check(ally.hp > ally_hp_before, label + ": heals the ally (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
+		"ally_pull":
+			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
+			await _wait(maxf(a.delay, 0.1) + 0.3)
+			var gap_after := _flat(p.global_position, ally.global_position)
+			_check(gap_after < ally_gap_before - 1.0, label + ": reels the ally in (%.1f -> %.1f m)" % [ally_gap_before, gap_after])
+		"corridor":
+			await _wait(0.5)
+			_check(_flat(p.global_position, me) > 2.0, label + ": you ride it %.1f m" % _flat(p.global_position, me))
+			await _wait(4.0)
+			_check(not p.knocked, label + ": you can act again at the far end")
+			# Close it so later checks that stand at the same spot don't ride it.
+			for n in game.world.get_children():
+				if n is CorridorEffect:
+					n.queue_free()
 		_:
 			_check(false, label + ": unknown kind, not tested")
 
