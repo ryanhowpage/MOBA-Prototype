@@ -127,6 +127,7 @@ func _reset(u) -> void:
 	u.shred_stacks = 0
 	u.mark_time = 0.0
 	u.marked_by = null
+	u.brand_time = 0.0
 	u.last_dash_at = -100.0
 	u.passive_cooldown_left = 0.0
 	u.mana = u.max_mana
@@ -233,7 +234,14 @@ func _check_match() -> void:
 	# Heat Sink: an enemy dash near Crucible shields her.
 	for u in [hush, crucible]:
 		_reset(u)
-	await _wait(5.0)  # let the zone end
+	# Let the zone end: wait for its node to go (it lasts 4 s plus 0.5 per
+	# rank), then for the last 0.6 s grounding tick to wear off, rather than a
+	# fixed wall-clock wait that a slow frame can outrun.
+	var waited := 0.0
+	while waited < 15.0 and Game.world.get_children().any(func(n): return n is FieldEffect and n.caster == crucible):
+		await _wait(0.2)
+		waited += 0.2
+	await _wait(0.8)
 	_check(not hush.is_grounded(), "grounded wears off after the zone ends")
 	_place(hush, Vector3(3, 0, -8))
 	crucible.shield = 0.0
