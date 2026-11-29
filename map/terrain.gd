@@ -299,23 +299,25 @@ void fragment() {
 ## fog of war like the rocks.
 const BLOCK_SHADER := """
 shader_type spatial;
+// Drawn from both sides: Godot flips the normal on the far side, so the
+// winding of the extruded faces never matters.
+render_mode cull_disabled;
 
 uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
 uniform vec3 glow_col : source_color;
 uniform float height = 1.6;
 varying vec3 world_pos;
-varying vec3 wnormal;
 #NOISE
 #FOG
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnormal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
-	float top = step(0.5, wnormal.y);
+	// The top face is flagged in the vertex color (red = 1).
+	float top = step(0.5, COLOR.r);
 	float y = UV.y;
 	float f = fract(UV.x / 2.4);
 	float plate_id = floor(UV.x / 2.4);
@@ -410,7 +412,7 @@ static func _mirrored_walls(layout: MapLayout) -> PackedVector4Array:
 
 
 ## Every jungle block on the map, mirrored like the rocks. Reflections flip
-## a polygon's winding, so every block comes out counter-clockwise.
+## a polygon's winding, so every block is put back in the same (clockwise) order.
 static func mirrored_blocks(layout: MapLayout) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
 	for poly in layout.blocks:
@@ -619,16 +621,15 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	root.add_child(mi)
 
 
-## Adds `poly` (counter-clockwise on the ground plane) to `st` as a prism of
-## height `h`: a flat top and one quad per edge, with no bottom.
+## Adds `poly` to `st` as a prism of height `h`: a flat top (vertex color
+## white) and one quad per edge (black), with no bottom.
 static func _extrude(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
 	var n := poly.size()
-	# Ground (x, z) counter-clockwise seen from above (-y) is clockwise from +y,
-	# so the triangles' order is flipped for the up-facing top.
 	var tris := Geometry2D.triangulate_polygon(poly)
 	for i in range(0, tris.size(), 3):
-		for k in [0, 2, 1]:
+		for k in [0, 1, 2]:
 			var v := poly[tris[i + k]]
+			st.set_color(Color.WHITE)
 			st.set_uv(Vector2(0, h))
 			st.add_vertex(Vector3(v.x, h, v.y))
 	var run := 0.0
@@ -641,6 +642,7 @@ static func _extrude(st: SurfaceTool, poly: PackedVector2Array, h: float) -> voi
 			[a, 0.0, run], [b, h, run + len], [a, h, run],
 		]
 		for q in quad:
+			st.set_color(Color.BLACK)
 			st.set_uv(Vector2(q[2], q[1]))
 			st.add_vertex(Vector3(q[0].x, q[1], q[0].y))
 		run += len
