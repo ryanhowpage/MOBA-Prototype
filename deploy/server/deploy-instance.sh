@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs a new server build and restarts that instance. Run as the `moba`
-# user (GitHub Actions does this over SSH after uploading the build):
+# user (moba-update does this after downloading a new build):
 #   moba-deploy <main|beta> <path to new MOBA.x86_64> [max wait seconds]
 # Waits (default up to 15 minutes) for nobody to be connected, so a deploy
 # doesn't cut a match short, then swaps the build in, restarts, and checks
