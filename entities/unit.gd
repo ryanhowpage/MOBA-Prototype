@@ -59,6 +59,9 @@ var is_champion := false
 var is_structure := false
 var is_ward := false
 var is_monster := false
+## A champion's pet (entities/pet.gd): minions and towers treat its attacks on
+## champions like a champion's, and its kills count for its owner.
+var is_pet := false
 ## Who last stunned or slowed this unit with an ability, until when, and
 ## whether it was a stun (for pair synergy combos, core/synergies.gd).
 var cc_by = null
@@ -159,6 +162,11 @@ var guard_time := 0.0
 ## guarding each other can't bounce it back and forth.
 var _taking_redirect := false
 
+## Hunted (Binary Lock, PassiveData "pack_hunt"): `hunted_by`'s next attack on
+## this unit deals bonus damage while hunted_time lasts.
+var hunted_by = null
+var hunted_time := 0.0
+
 ## Sees stealthed units (wards) anywhere in its sight_radius (Survey Drone).
 var true_sight := false
 ## A blinded unit reveals no fog until this runs out (Survey Drone on wards).
@@ -222,6 +230,10 @@ func _simulate(delta: float) -> void:
 		guard_time = maxf(0.0, guard_time - delta)
 	if blind_time > 0.0:
 		blind_time = maxf(0.0, blind_time - delta)
+	if hunted_time > 0.0:
+		hunted_time = maxf(0.0, hunted_time - delta)
+		if hunted_time <= 0.0:
+			hunted_by = null
 	if stasis_time > 0.0:
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
@@ -458,10 +470,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if crit_kind != Crits.NONE and not _taking_redirect:
 		MatchStats.record_crit(src, crit_kind)
 		Game.emit_fx("crit", self, null, {"source": src, "amount": dealt, "crit": crit_kind})
-	if is_champion and source != null and is_instance_valid(source) and source.is_champion and source.team != team:
+	if is_champion and source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != team:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:
-			note_assist(source)
+			note_assist(source.owner_champ if source.is_pet else source)
 	_on_damaged(dmg, source)
 	if src != null:
 		src._on_damage_dealt(self, dealt, kind)

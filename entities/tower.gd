@@ -141,7 +141,7 @@ func _think(_delta: float) -> void:
 ## `enemies`: the visible enemies, as Game.visible_enemies_of gives them.
 func _help_target(enemies: Array):
 	for e in enemies:
-		if e.is_champion and e.call_for_help_time > 0.0 and in_attack_range(e):
+		if (e.is_champion or e.is_pet) and e.call_for_help_time > 0.0 and in_attack_range(e):
 			for a in Game.units:
 				if is_instance_valid(a) and a.alive and a.is_champion and a.team == team:
 					if Game.flat_dist(a.global_position, global_position) <= attack_range + radius + 3.0:

@@ -6,6 +6,8 @@ extends RefCounted
 static func scaled_damage(caster, a: AbilityData) -> float:
 	# Abilities grow through ranks (AbilityData.at_rank), not champion level.
 	var dmg: float = a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
+	if a.bonus_ad_ratio > 0.0 and caster.has_method("bonus_attack_damage"):
+		dmg += a.bonus_ad_ratio * caster.bonus_attack_damage()
 	if a.heal_shield_power_ratio > 0.0 and "heal_shield_power" in caster:
 		dmg *= 1.0 + a.heal_shield_power_ratio * caster.heal_shield_power
 	return dmg
@@ -139,7 +141,7 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 ## (buff_duration with move_speed_pct / attack_speed_pct) and a shield worth
 ## self_shield_hp_ratio of the caster's max health.
 static func _apply_cast_buffs(caster, a: AbilityData) -> void:
-	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal", "ally_pull"]) \
+	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal", "ally_pull", "pet_frenzy"]) \
 			and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
 		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration)
 		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
@@ -203,9 +205,46 @@ static func ally_amount(caster, t, amount: float) -> float:
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	if a == null:
 		return "Nothing to use"
+	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
+		return "%s offline" % caster.pet_name()
+	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
+		return "No target in range"
 	if a.kind in ["ally_stasis", "ally_dash", "ally_pull"] and ally_target(caster, point, a.cast_range) == caster:
 		return "No ally in range"
 	return ""
+
+
+## pet_leap: the enemy nearest `point` within `max_range` of the caster (and
+## within 3 m of `point`), champions first. Null if there is none.
+static func pet_leap_target(caster, point: Vector3, max_range: float):
+	var best = null
+	var best_score := INF
+	for e in Game.visible_enemies_of(caster.team):
+		if e.is_structure or e.is_ward or not e.targetable:
+			continue
+		if Game.flat_dist(caster.global_position, e.global_position) > max_range + e.radius:
+			continue
+		var d: float = Game.flat_dist(e.global_position, point)
+		if d > 3.0 + e.radius:
+			continue
+		var score := d - (2.0 if e.is_champion else 0.0)
+		if score < best_score:
+			best_score = score
+			best = e
+	return best
+
+
+## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
+## caster and its pet trade places.
+static func recast(caster, a: AbilityData) -> void:
+	if a.kind == "pet_heel" and caster.pet_up():
+		var pet = caster.pet
+		var here: Vector3 = caster.global_position
+		caster.global_position = Vector3(pet.global_position.x, here.y, pet.global_position.z)
+		caster._last_pos = caster.global_position
+		pet.global_position = Vector3(here.x, pet.global_position.y, here.z)
+		pet.knocked = false
+		Game.emit_fx("pet_swap", caster, null, {"ability": a, "pet": pet})
 
 
 ## The caster dashes to just short of `t`, from where it stands now.
@@ -420,6 +459,34 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			corridor.setup(caster, origin, dir, a)
 			Game.world.add_child(corridor)
 			corridor.global_position = Vector3(origin.x, 0.0, origin.z)
+		"pet_leap":
+			var t = pet_leap_target(caster, point, a.cast_range)
+			if t != null and caster.pet_up():
+				caster.pet.start_leap(t, a)
+		"pet_frenzy":
+			if caster.pet_up():
+				caster.pet.start_frenzy(a)
+				Game.emit_fx("buffed", caster.pet, null, {"ability": a, "source": caster})
+			else:
+				# No pet: the caster gets the attack speed instead.
+				caster.apply_haste(0.0, a.attack_speed_pct, a.duration)
+				Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+		"pet_heel":
+			var amount := scaled_damage(caster, a)
+			if a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):
+				amount += a.bonus_hp_ratio * caster.bonus_health()
+			if caster.pet != null and is_instance_valid(caster.pet):
+				if caster.pet_up():
+					caster.pet.heel_to_owner()
+				else:
+					caster.pet.rebuild(a.rebuild_hp_share)
+				caster.pet.grant_shield(amount, a.duration, caster)
+				Game.emit_fx("shielded", caster.pet, null, {"ability": a, "source": caster})
+			caster.grant_shield(amount, a.duration, caster)
+			Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
+		"pet_grow":
+			if caster.pet_up():
+				caster.pet.start_grow(a)
 		"ally_dash":
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:

@@ -93,7 +93,9 @@ signal disconnected
 ## 26: private state carries "objectives", the objective respawn timers the
 ##     player's team knows (core/objective_timers.gd).
 ## 27: Null Buoys (unit kind "null_buoy", rpc_place_null_buoy).
-const PROTOCOL_VERSION := 27
+## 28: pets (unit kind "pet" with its owner; Goobler's Pickler) and the
+##     frenzied, hunted and enlarged statuses.
+const PROTOCOL_VERSION := 28
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -879,6 +881,10 @@ func _describe(u) -> Dictionary:
 		d.rl = u.recall_left
 		# The player's name over its head ("" for a bot).
 		d.ign = u.player_name
+	elif u is Pet:
+		d.kind = "pet"
+		d.owner = _id_of(u.owner_champ)
+		d.data = u.owner_champ.data.resource_path if u.owner_champ != null and is_instance_valid(u.owner_champ) else ""
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind

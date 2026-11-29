@@ -26,6 +26,12 @@ const RECIPES := {
 	"astronaut:E": ["FFC04A", "B8F0FF", "stars", "", "burst", "orb"],
 	"astronaut:R": ["E8F4FF", "FFD27A", "stars", "chevrons", "nova", ""],
 	"passive:astronaut": ["F2F6FF", "FFD27A", "stars", "", "crown", ""],
+	# Goobler and the Pickler: stellar colors on a shared "debris" motif.
+	"goobler:Q": ["FFF6E0", "FFB347", "debris", "", "burst", "star"],
+	"goobler:W": ["FFC93C", "FF8A1E", "debris", "spokes", "crown", ""],
+	"goobler:E": ["5FC8FF", "D8F4FF", "debris", "hex", "implode", ""],
+	"goobler:R": ["C8261E", "FF7A3A", "debris", "waves", "nova", ""],
+	"passive:goobler": ["FFE9A8", "FF6A3A", "debris", "", "spiral", ""],
 
 	"ballast:Q": ["D98A3A", "FFC27A", "rivets", "cracks", "ring", ""],
 	"ballast:W": ["B87333", "FFD9A0", "rivets", "hex", "pillar", ""],

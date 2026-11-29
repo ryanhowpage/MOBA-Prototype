@@ -197,6 +197,23 @@ var _nose_mat: StandardMaterial3D
 var model: ChampionModel = null
 var _model_last_pos := Vector3.ZERO
 var _model_was_winding := false
+## This champion's pet (entities/pet.gd), if its data has one.
+var pet = null
+## The last thing this champion's attack was released at, and when (a pet
+## joins in).
+var last_attack_target = null
+var last_attack_at := -100.0
+## The last enemy champion that damaged this champion, and when (a pet
+## guards against it).
+var last_hit_by = null
+var last_hit_at := -100.0
+## Binary Lock (passive "pack_hunt"): target -> {"self": time, "pet": time}
+## of the last hits, and target -> match time it can be Hunted again.
+var _hunt_hits := {}
+var _hunt_ready := {}
+## Ability key -> match time until which casting it again recasts it
+## (AbilityData.recast_window: Orbital Swap).
+var _recast_until := {}
 var _model_was_dashing := false
 var _model_primed := false
 
@@ -231,6 +248,44 @@ func apply_data(d: ChampionData, t: int) -> void:
 func _ready() -> void:
 	super._ready()
 	Game.unit_died.connect(_on_any_unit_died)
+	if data != null and data.pet != null and not puppet:
+		_spawn_pet.call_deferred()
+
+
+## Creates this champion's pet beside it (servers and offline play; online
+## clients get the pet as a puppet from the server).
+func _spawn_pet() -> void:
+	if pet != null or get_parent() == null:
+		return
+	var p := Pet.new()
+	p.setup(self, data.pet)
+	get_parent().add_child(p)
+	p.global_position = Game.push_out_of_rocks(p._heel_spot(), p.radius)
+	pet = p
+
+
+## True while this champion's pet is up and fighting.
+func pet_up() -> bool:
+	return pet != null and is_instance_valid(pet) and pet.is_up()
+
+
+## The pet's display name ("The Pickler"), or "Pet".
+func pet_name() -> String:
+	return data.pet.display_name if data != null and data.pet != null else "Pet"
+
+
+## Attack damage above this champion's base for its level (items and the like).
+func bonus_attack_damage() -> float:
+	if data == null:
+		return 0.0
+	return maxf(0.0, attack_damage - (data.attack_damage + data.ad_per_level * float(level - 1)))
+
+
+## Health above this champion's base for its level.
+func bonus_health() -> float:
+	if data == null:
+		return 0.0
+	return maxf(0.0, max_hp - (data.max_hp + data.hp_per_level * float(level - 1)))
 
 
 func _build_visual() -> void:
@@ -747,6 +802,10 @@ func can_cast(key: String) -> bool:
 	if ranks.get(key, 0) <= 0:
 		return false
 	var a: AbilityData = abilities[key]
+	if _recast_until.get(key, 0.0) > Game.match_time:
+		return true
+	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
+		return false
 	if a.charges > 1:
 		return charges.get(key, 0) > 0 and mana >= a.mana_cost
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
@@ -795,9 +854,15 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
 	var a: AbilityData = abilities[key]
+	# A recast within the window (Orbital Swap) is free.
+	if _recast_until.get(key, 0.0) > Game.match_time:
+		_recast_until.erase(key)
+		AbilityRunner.recast(self, a)
+		return true
 	# Ally-only abilities (Lifeline) with no ally in range cost nothing.
 	if AbilityRunner.why_no_target(self, a, target_point) != "":
 		return false
+	var pet_was_up := pet_up()
 	cancel_recall()
 	cancel_attack()
 	mana -= a.mana_cost
@@ -814,6 +879,12 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if model != null:
 		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
+	if a.kind == "pet_heel":
+		if not pet_was_up:
+			# Rebuilt the pet early: a longer cooldown.
+			cooldowns[key] *= a.rebuild_cooldown_mult
+		elif a.recast_window > 0.0:
+			_recast_until[key] = Game.match_time + a.recast_window
 	_passive_event("ability_cast", null)
 	return true
 
@@ -1195,6 +1266,8 @@ func on_ability_hit(target) -> void:
 ## Called by Game when this champion kills an enemy champion.
 func on_takedown(victim) -> void:
 	_passive_event("takedown", victim)
+	if pet_up():
+		pet.on_owner_takedown()
 	Relics.on_takedown(self)
 	refund_takedown_cooldowns()
 
@@ -1256,6 +1329,33 @@ func _fire_passive(p: PassiveData, target) -> void:
 			for k in cooldowns:
 				if not base_abilities.has(k) or not base_abilities[k].is_ultimate():
 					cooldowns[k] = maxf(0.0, cooldowns[k] - amt)
+
+
+## Binary Lock (passive "pack_hunt"): a hit on `target` by this champion
+## (by_pet false) or its pet (true). Both within hunt_window marks it Hunted.
+func note_hunt_hit(target, by_pet: bool) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "pack_hunt" or target == null or not is_instance_valid(target):
+		return
+	if not target.alive or target.team == team or target.is_structure or target.is_ward:
+		return
+	var now := Game.match_time
+	var rec: Dictionary = _hunt_hits.get(target, {})
+	rec["pet" if by_pet else "self"] = now
+	_hunt_hits[target] = rec
+	if _hunt_hits.size() > 24:
+		for k in _hunt_hits.keys():
+			if not is_instance_valid(k):
+				_hunt_hits.erase(k)
+	if target.hunted_by == self and target.hunted_time > 0.0:
+		return
+	if now < float(_hunt_ready.get(target, 0.0)):
+		return
+	var window := passive_value("hunt_window")
+	if rec.has("self") and rec.has("pet") and now - float(rec["self"]) <= window and now - float(rec["pet"]) <= window:
+		target.hunted_by = self
+		target.hunted_time = passive_value("mark_duration")
+		Game.emit_fx("passive", self, null, {"target": target, "hunted": true})
 
 
 ## The passive's value of `field` with talents' passive_mods added.
@@ -1352,6 +1452,17 @@ func _release_attack(t) -> void:
 		_charged_landing.append(charged)
 		if _charged_landing.size() > 4:
 			_charged_landing.pop_front()
+	if t != null and is_instance_valid(t) and t.team != team:
+		last_attack_target = t
+		last_attack_at = Game.match_time
+		# Binary Lock: the attack on a Hunted target carries the bonus.
+		if p != null and p.trigger == "pack_hunt" and t.hunted_by == self and t.hunted_time > 0.0:
+			bonus_next_attack += p.amount_for(self)
+			t.hunted_time = 0.0
+			t.hunted_by = null
+			_hunt_ready[t] = Game.match_time + p.cooldown
+			_hunt_hits.erase(t)
+			Game.emit_fx("passive", self, null, {"target": t})
 	if empower_ability != null:
 		# Melee attacks land inside super._release_attack; shots land later.
 		_empower_landing.append(empower_ability)
@@ -1537,6 +1648,7 @@ func apply_wounds(strength: float, duration: float) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	note_hunt_hit(target, false)
 	if lifesteal > 0.0:
 		heal(amount * lifesteal, self)
 	if not _charged_landing.is_empty():
@@ -1589,6 +1701,9 @@ func _on_knocked() -> void:
 
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
+	if _source != null and is_instance_valid(_source) and _source.is_champion and _source.team != team:
+		last_hit_by = _source
+		last_hit_at = Game.match_time
 	Relics.on_damaged(self, _amount)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		_passive_event("low_health", _source)
@@ -1598,8 +1713,14 @@ func _on_damaged(_amount: float, _source) -> void:
 
 func _on_death(killer) -> void:
 	deaths += 1
+	if killer != null and is_instance_valid(killer) and killer.is_pet:
+		killer = killer.owner_champ
 	if killer != null and is_instance_valid(killer) and killer.is_champion:
 		killer.kills += 1
+	if pet != null and is_instance_valid(pet) and not puppet:
+		pet.power_down()
+	_recast_until.clear()
+	_hunt_hits.clear()
 	dashing = false
 	_dash_arrive = Callable()
 	phase_until = 0.0
@@ -1639,3 +1760,5 @@ func _respawn() -> void:
 	_last_pos = spawn_point
 	visible = true
 	Game.emit_fx("respawn", self)
+	if pet != null and is_instance_valid(pet) and not puppet:
+		pet.rebuild(1.0)

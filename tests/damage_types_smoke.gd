@@ -71,7 +71,7 @@ func _check_data() -> void:
 				continue
 			if a.damage_type == "auto":
 				untagged.append(a.display_name)
-			elif a.damage_type != "true" and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio else Unit.DMG_KINETIC):
+			elif a.damage_type != "true" and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio + a.bonus_ad_ratio else Unit.DMG_KINETIC):
 				wrong.append(a.display_name)
 		var p: PassiveData = d.passive
 		if p != null and p.effect == "bonus_damage" and p.damage_type == "auto":

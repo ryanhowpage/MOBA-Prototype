@@ -63,6 +63,9 @@ extends Resource
 @export var abilities: Array = []
 ## Always-on effect (PassiveData). Optional.
 @export var passive: PassiveData = null
+## A pet that fights beside this champion (Goobler's the Pickler). Optional; see
+## data/pet_data.gd and entities/pet.gd.
+@export var pet: PetData = null
 ## Bots put skill points into abilities in this order once they have one
 ## rank in each basic ability (R always comes first when it can be ranked).
 ## Empty = Q, W, E order.

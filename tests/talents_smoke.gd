@@ -81,7 +81,7 @@ func _check_data() -> void:
 				names[opt.display_name] = true
 				if opt.bot_weight <= 0.0:
 					problems.append("%s: no bot_weight" % opt.display_name)
-				if opt.ability_mods.is_empty() and not _changes_passive(d, opt):
+				if opt.ability_mods.is_empty() and not _changes_passive(d, opt) and not _changes_pet(d, opt):
 					problems.append("%s: changes no ability" % opt.display_name)
 				for key in opt.ability_mods:
 					var base: AbilityData = null
@@ -112,6 +112,17 @@ func _check_data() -> void:
 		if levels != LEVELS:
 			problems.append("levels %s" % str(levels))
 		_check(problems.is_empty(), "%s: 8 talents that change its abilities%s" % [d.display_name, "" if problems.is_empty() else " " + str(problems)])
+
+
+## True if `opt` changes a real number of the champion's pet (Goobler's
+## Ablative Plating, through pet_mods).
+func _changes_pet(d: ChampionData, opt: TalentOption) -> bool:
+	if d.pet == null or opt.pet_mods.is_empty():
+		return false
+	for f in opt.pet_mods:
+		if d.pet.get(f) == null or float(opt.pet_mods[f]) == 0.0:
+			return false
+	return true
 
 
 ## True if `opt` changes a real number of the champion's passive (Field

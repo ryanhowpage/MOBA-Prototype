@@ -582,8 +582,17 @@ func _on_unit_died(u, killer) -> void:
 	if u.puppet:
 		return
 	var killer_champ = null
+	# A pet's kills count for its owner.
+	if killer != null and is_instance_valid(killer) and killer.is_pet:
+		killer = killer.owner_champ
 	if killer != null and is_instance_valid(killer) and killer.is_champion:
 		killer_champ = killer
+
+	# A pet pays its gold to the champion who killed it: no XP, no streak.
+	if u.is_pet:
+		if killer_champ != null and killer_champ.team != u.team:
+			award_gold(killer_champ, u.gold_value)
+		return
 
 	if u.is_champion:
 		var econ := Shop.rules()

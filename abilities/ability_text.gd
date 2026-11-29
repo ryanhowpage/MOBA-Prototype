@@ -69,6 +69,25 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Allies exiting gain %d%% move speed for %s s." % [roundi(a.exit_move_speed_pct * 100.0), _n(a.exit_buff_duration)]
 			if _field(a, "exit_pulse_radius", 0.0) > 0.0:
 				s += " Each ally's exit freezes enemies within %s m for %s s." % [_n(a.exit_pulse_radius), _n(a.exit_pulse_stun)]
+		"pet_leap":
+			s = "Your pet leaps at the enemy nearest the cursor (up to %s m from you), dealing %s damage, then keeps attacking them for %s s." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dmg, dur]
+			if _field(a, "repeat_share", 0.0) > 0.0:
+				s += " It rams them again for %d%% damage." % roundi(a.repeat_share * 100.0)
+			s += " Needs your pet online."
+		"pet_frenzy":
+			s = "Your pet gains +%s%% attack speed and +%d%% move speed for %s s, and its rams slow." % [_ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), roundi(a.move_speed_pct * 100.0), dur]
+			if _field(a, "owner_heal_share", 0.0) > 0.0:
+				s += " Each ram heals you for %d%% of its damage." % roundi(a.owner_heal_share * 100.0)
+			s += " If your pet is offline, you gain the move speed instead."
+		"pet_heel":
+			s = "Your pet returns to your side and you both get a shield of %s (+%d%% of your bonus health) for %s s. If your pet is offline, it rebuilds at once with %d%% health, and the cooldown is %sx as long. Each rank cuts your pet's reboot time by %s s." % [dmg, roundi(a.bonus_hp_ratio * 100.0), dur, roundi(a.rebuild_hp_share * 100.0), _n(a.rebuild_cooldown_mult), _n(a.pet_respawn_cut_per_rank)]
+			if _field(a, "recast_window", 0.0) > 0.0:
+				s += " Recast within %s s to swap places with your pet." % _n(a.recast_window)
+		"pet_grow":
+			s = "Your pet grows %sx bigger for %s s: +%s health, immune to slows, and every ram stuns and splashes enemies within %s m." % [_n(a.pet_scale), dur, _ranked(a, "pet_bonus_hp", "pet_bonus_hp_per_rank", rank), rad]
+			if _field(a, "refresh_on_takedown", 0.0) > 0.0:
+				s += " A Voyager takedown adds %s s." % _n(a.refresh_on_takedown)
+			s += " Needs your pet online."
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			if a.delay > 0.05:
@@ -153,7 +172,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot"]
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel"]
 
 
 static func _ally_target(a: AbilityData) -> String:
@@ -241,6 +260,18 @@ static func _ranked_pct(a: AbilityData, rank: int) -> String:
 
 
 ## "80" or, when the ability grows with rank, "80 / 110 / 140 / 170".
+## Like _ranked, for a fraction shown as a percentage (0.4 -> "40").
+static func _ranked_scaled(a: AbilityData, field: String, per_field: String, rank: int, mult: float) -> String:
+	var base: float = a.get(field)
+	var per = _field(a, per_field, 0.0)
+	if per == 0.0:
+		return _n(base * mult)
+	var vals := PackedStringArray()
+	for r in _rank_count(a):
+		vals.append(_mark(_n((base + per * r) * mult), r, rank))
+	return " / ".join(vals)
+
+
 static func _ranked(a: AbilityData, field: String, per_field: String, rank: int) -> String:
 	var base: float = a.get(field)
 	var per = _field(a, per_field, 0.0)

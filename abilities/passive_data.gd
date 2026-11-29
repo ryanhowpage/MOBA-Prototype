@@ -13,6 +13,11 @@ extends Resource
 ## takedown:      you kill an enemy champion.
 ## charged_attack: your next auto-attack once the internal `cooldown` is over
 ##                (Charged Glove: every 8 s).
+## pack_hunt:    the champion and its pet (ChampionData.pet) both hit the same
+##                enemy within hunt_window seconds: it is Hunted for
+##                mark_duration seconds, and the champion's next attack on it
+##                deals `amount` (+ amount_per_level) bonus damage and ends the
+##                mark. `cooldown` is per target.
 ##
 ## Effects:
 ## stats:          adds `stats` (+ `stats_per_level` per level above 1) to your
@@ -47,7 +52,7 @@ extends Resource
 
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack") var trigger: String = "always"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "pack_hunt") var trigger: String = "always"
 @export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund") var effect: String = "stats"
 
 @export_group("Trigger")
@@ -78,6 +83,12 @@ extends Resource
 @export var stats: Dictionary = {}
 ## effect "stats": item stat name -> bonus per champion level above 1.
 @export var stats_per_level: Dictionary = {}
+
+@export_group("Pack hunt")
+## pack_hunt: how close together the two hits must land, and how long the
+## Hunted mark lasts.
+@export var hunt_window := 2.0
+@export var mark_duration := 4.0
 
 @export_group("Field samples")
 ## Seconds between samples (0 = this passive spawns none).
