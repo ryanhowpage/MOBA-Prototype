@@ -14,6 +14,9 @@ extends Resource
 ##                when you get an assist on one).
 ## charged_attack: your next auto-attack once the internal `cooldown` is over
 ##                (Charged Glove: every 8 s).
+## support_or_damage: you heal or shield an ally (yourself included) or
+##                damage an enemy unit; the target is that unit. Heals from
+##                the passive itself never fire it again (Bloom's Pollinate).
 ## enemy_dash:    an enemy champion within `radius` of you starts a dash or blink.
 ## flock_mark:   attacks and ability hits leave a drone on the enemy hit (up to
 ##                `count`, lasting `duration` s). A hit on an enemy that already
@@ -37,6 +40,10 @@ extends Resource
 ## haste_self:     `move_speed_pct` / `attack_speed_pct` for `duration`.
 ## mana_restore:   restores `amount` mana.
 ## cooldown_refund: takes `amount` seconds off your Q, W and E cooldowns.
+## heal_near_target: heals every allied champion within `radius` of the
+##                 target (the target too if it is an ally, and you if in
+##                 range) for `amount`, raised by heal and shield power. Each
+##                 ally is healed at most once every `per_ally_cooldown` s.
 ## mark_target:    marks the target for `duration`; your auto-attacks on it deal
 ##                 target_max_hp_ratio of its max health more and heal you for
 ##                 heal_share of that.
@@ -88,8 +95,8 @@ extends Resource
 ##                whenever it fires (Keel's Full Escort).
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -151,6 +158,12 @@ extends Resource
 @export var stats: Dictionary = {}
 ## effect "stats": item stat name -> bonus per champion level above 1.
 @export var stats_per_level: Dictionary = {}
+## Any effect: stats the passive always gives on top of what it does, as
+## item stat name -> bonus, plus bonus_stats_per_level per level above 1.
+@export var bonus_stats: Dictionary = {}
+@export var bonus_stats_per_level: Dictionary = {}
+## heal_near_target: seconds before the same ally can be healed again.
+@export var per_ally_cooldown := 0.0
 
 @export_group("New Voyagers (BETA)")
 ## flock_mark: share of the target's missing health added to the pop.
@@ -210,10 +223,14 @@ func damage_type_id() -> int:
 ## Stat bonuses at `level` (effect "stats" only).
 func stats_at(level: int) -> Dictionary:
 	var out := {}
+	for k in bonus_stats:
+		out[k] = float(bonus_stats[k])
+	for k in bonus_stats_per_level:
+		out[k] = float(out.get(k, 0.0)) + float(bonus_stats_per_level[k]) * (level - 1)
 	if effect != "stats":
 		return out
 	for k in stats:
-		out[k] = float(stats[k])
+		out[k] = float(out.get(k, 0.0)) + float(stats[k])
 	for k in stats_per_level:
 		out[k] = float(out.get(k, 0.0)) + float(stats_per_level[k]) * (level - 1)
 	return out
