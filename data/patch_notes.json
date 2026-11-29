@@ -2,6 +2,15 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 148,
+			"date": "2026-11-29",
+			"title": "White outline on the hovered target; Voyager name plates no longer overlap",
+			"notes": [
+				"The unit under your cursor (Voyager, minion, monster, tower or objective) gets a white outline, so you can see what a click will pick. Units hidden in fog are never outlined.",
+				"When two Voyagers stand together, their name plates stack instead of drawing over each other."
+			]
+		},
+		{
 			"pr": 139,
 			"date": "2026-11-29",
 			"title": "HUD fixes: one welcome line, clean overlays, MVP from the winners",
