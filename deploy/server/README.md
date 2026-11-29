@@ -33,6 +33,12 @@ You can also run the workflow by hand (Actions → Deploy server → Run workflo
 
 ## First-time setup of a new VPS
 
+Easiest: when creating the Vultr instance, paste `cloud-init.sh` into **User Data**
+(or pass it as `user_data` through the API). It downloads these files from `main`
+and runs `setup-vps.sh` on first boot; the log is `/var/log/moba-cloud-init.log`.
+
+By hand instead:
+
 Create the instance with the deploy public key, then as root:
 
 ```sh
