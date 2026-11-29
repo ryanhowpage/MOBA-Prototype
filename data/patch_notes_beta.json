@@ -2,6 +2,18 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "ebde65e",
+			"date": "2026-11-29",
+			"commit": "ebde65e",
+			"title": "Salvor's wall latch and Bloom's Pollinate get their own looks and sounds",
+			"notes": [
+				"Salvor, Tow Line: hooking a wall flashes a claw latch at the wall and draws the cable and a dash trail as Salvor is reeled in. New Tow Line icon showing the hook biting a wall.",
+				"Salvor, Hull Patch: the rooting attack's root now shows for its full length in online matches, with the root sound. New Hull Patch icon with root straps.",
+				"Bloom, Pollinate: a pollen pulse bursts where it triggers, and each healed ally gets rising petals. It has its own chime and a new passive icon.",
+				"Fix: hook hits now make their sound in online matches too."
+			]
+		},
+		{
 			"build": "c909c1e",
 			"date": "2026-11-29",
 			"commit": "c909c1e",
