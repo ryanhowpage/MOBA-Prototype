@@ -2,6 +2,18 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 190,
+			"date": "2026-11-29",
+			"title": "Assassin items hit harder",
+			"notes": [
+				"Quantum Shiv: +40 KIN (was 30), 20 kinetic pen (was 18) and 15 ability haste (was 10).",
+				"Cycle Edge: +35 KIN (was 30) and 25 ability haste (was 20).",
+				"Grapnel Launcher: +35 KIN (was 25). The grapple's cooldown drops to 60 s (was 80), and it slows 30% (was 25%).",
+				"Sabot Thrusters: +10 KIN (was 5) and 14 kinetic pen (was 12).",
+				"Buffs only: no item got weaker."
+			]
+		},
+		{
 			"pr": 179,
 			"date": "2026-11-29",
 			"title": "Armor is now Kinetic Resist, and energy resist is now Energy Resist",
