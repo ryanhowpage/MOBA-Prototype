@@ -48,6 +48,11 @@ var _mode_rules_teams := -1
 const XP_SHARE_RADIUS := 12.0
 
 var units: Array = []
+## False on the dedicated server (set by DedicatedServer.start_server), which
+## has no screen: units skip health bars, name plates and model animation,
+## and idle particles never start. Only presentation reads it; the
+## simulation runs the same either way. Survives reset().
+var presentation := true
 var player = null
 ## True on an online client that watches as a spectator (no Game.player).
 ## Then the fog follows spectate_team: -1 shows every unit with no fog, a
@@ -70,8 +75,8 @@ var vision = null
 ## and which rebuild that was (see visible_enemies_of). Visibility only
 ## changes when Vision rebuilds, so the list is worked out once per rebuild
 ## instead of on every call (towers, minions and bots ask many times a frame).
-var _visible_cache: Array = [[], []]
-var _visible_key: Array = [-1, -1]
+var _visible_cache: Array = [[], [], []]
+var _visible_key: Array = [-1, -1, -1]
 ## Chosen on the champion select screen. Kept across restarts (R) so you
 ## replay as the same champion; null shows the select screen again.
 var picked_champion: ChampionData = null
@@ -162,8 +167,8 @@ func reset() -> void:
 	camera = null
 	world = null
 	vision = null
-	_visible_cache = [[], []]
-	_visible_key = [-1, -1]
+	_visible_cache = [[], [], []]
+	_visible_key = [-1, -1, -1]
 	match_time = 0.0
 	_next_passive_gold = 0.0
 	game_over = false
@@ -199,12 +204,12 @@ func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
 func register(u) -> void:
 	if not units.has(u):
 		units.append(u)
-		_visible_key = [-1, -1]
+		_visible_key = [-1, -1, -1]
 
 
 func unregister(u) -> void:
 	units.erase(u)
-	_visible_key = [-1, -1]
+	_visible_key = [-1, -1, -1]
 
 
 ## Living, targetable units that are not on `team`.
@@ -251,6 +256,30 @@ func visible_enemies_of(team: int) -> Array:
 		_visible_key[team] = key
 	for u in _visible_cache[team]:
 		if is_instance_valid(u) and u.alive and u.targetable:
+			out.append(u)
+	return out
+
+
+## visible_enemies_of(team), only the ones within `reach` plus their own
+## radius of `p` along both ground axes: a cheap box that never drops a unit
+## within that distance, so callers still make their exact range check.
+## Towers and minions ask every frame; most enemies are across the map.
+func visible_enemies_near(team: int, p: Vector3, reach: float) -> Array:
+	var out := []
+	if not vision is Vision or team < 0 or team >= _visible_cache.size():
+		for u in visible_enemies_of(team):
+			var r: float = reach + u.radius
+			if absf(u.global_position.x - p.x) <= r and absf(u.global_position.z - p.z) <= r:
+				out.append(u)
+		return out
+	if _visible_key[team] != vision.serial:
+		visible_enemies_of(team)  # refreshes _visible_cache[team]
+	for u in _visible_cache[team]:
+		if not is_instance_valid(u):
+			continue
+		var r: float = reach + u.radius
+		var up: Vector3 = u.global_position
+		if absf(up.x - p.x) <= r and absf(up.z - p.z) <= r and u.alive and u.targetable:
 			out.append(u)
 	return out
 

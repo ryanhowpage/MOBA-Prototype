@@ -234,13 +234,19 @@ var _route_goal := Vector3.INF
 var _route_point = null
 var _route_age := 0.0
 var _shield_fill: MeshInstance3D
+## Last spot (and radius) _push_out_of_rocks found clear of terrain.
+var _rock_clear_at := Vector3.INF
+var _rock_clear_radius := -1.0
 
 
 func _ready() -> void:
 	team_color = Game.team_color(team)
 	Game.register(self)
-	_build_visual()
-	_build_bar()
+	# The dedicated server never draws, so it builds no meshes or bars (code
+	# that touches them checks for null, as champion models already do).
+	if Game.presentation:
+		_build_visual()
+		_build_bar()
 
 
 func _exit_tree() -> void:
@@ -256,9 +262,10 @@ func _process(delta: float) -> void:
 		_simulate(delta)
 		# Landing from a dash, blink or knockback inside a rock: step out of it.
 		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null) and get("dashing") != true:
-			global_position = Game.push_out_of_rocks(global_position, radius)
-	# Fog first: a unit the fog hides this frame skips its health bar.
-	if _apply_fog():
+			_push_out_of_rocks()
+	# Fog first: a unit the fog hides this frame skips its health bar. The
+	# dedicated server draws neither.
+	if Game.presentation and _apply_fog():
 		_update_bar()
 
 
@@ -331,6 +338,22 @@ func _simulate(delta: float) -> void:
 		return
 	_think(delta)
 	_tick_combat(delta)
+
+
+## Steps out of any rock or lane wall this unit stands in. Terrain never
+## changes during a match, so a spot that was already clear (same position,
+## same radius) is clear again and skips the check: most units stand still
+## while they fight.
+func _push_out_of_rocks() -> void:
+	var p := global_position
+	if p == _rock_clear_at and radius == _rock_clear_radius:
+		return
+	var out := Game.push_out_of_rocks(p, radius)
+	if out == p:
+		_rock_clear_at = p
+		_rock_clear_radius = radius
+	else:
+		global_position = out
 
 
 ## Remembers that champion `src` just fought over this champion (damage, crowd

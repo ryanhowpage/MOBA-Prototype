@@ -240,7 +240,9 @@ static func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	q.size = Vector2(sz, sz * stretch.get(s.get("tex", "dot"), 1.0))
 	q.material = _mat(s.get("tex", "dot"), s.get("add", true))
 	p.mesh = q
-	p.emitting = true
+	# The dedicated server never draws: an emitter that never starts costs
+	# nothing per frame (callers still get a node to place or free).
+	p.emitting = Game.presentation
 	if parent != null:
 		parent.add_child(p)
 	return p
