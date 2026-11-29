@@ -45,6 +45,9 @@ var awareness_range := 16.0
 var _decide := 0.0
 var _ability_delay := 2.0
 var _ward_delay := 20.0
+## Bots buy and plant Null Buoys only after this much match time.
+const NULL_BUOY := "null_buoy"
+const NULL_BUOY_AFTER := 360.0
 var _ward_side := 1.0
 var _buff_delay := 5.0
 var _rng := RandomNumberGenerator.new()
@@ -135,7 +138,7 @@ func _think_common() -> bool:
 		champ.start_recall()
 		return true
 
-	if _ward_delay <= 0.0 and not champ.at_fountain() and _try_ward():
+	if _ward_delay <= 0.0 and not champ.at_fountain() and (_try_null_buoy() or _try_ward()):
 		_ward_delay = _rng.randf_range(20.0, 35.0)
 
 	if _buff_delay <= 0.0:
@@ -355,6 +358,17 @@ func _shop() -> void:
 		if item == null or not champ.order_buy(item.id):
 			break
 	_restock_consumables()
+	_buy_null_buoy()
+
+
+## After the laning phase, with gold left over and a slot to spare, picks
+## up one Null Buoy to fight over vision with.
+func _buy_null_buoy() -> void:
+	var it := Shop.get_item(NULL_BUOY)
+	if it == null or Game.match_time < NULL_BUOY_AFTER or champ.inventory.consumable_count(NULL_BUOY) > 0:
+		return
+	if champ.inventory.free_slot_count() >= 2 and Shop.can_buy(champ, it):
+		champ.order_buy(NULL_BUOY)
 
 
 ## When the next build item is affordable but the slots are full, sells a
@@ -1087,15 +1101,72 @@ func _ally_fighting_champion(max_range: float):
 func _try_ward() -> bool:
 	if champ.inventory.ward_charges <= 0:
 		return false
+	var spot = _ward_spot()
+	return spot != null and champ.order_place_ward(spot)
+
+
+## Where to put a ward: just ahead along the lane, on the side that sees
+## the most ground past the walls and blocks (sight follows terrain), or in
+## a static cloud close by, since a ward inside one sees everyone in it.
+## Alternates sides between wards when they see about the same.
+func _ward_spot():
 	var l = _lane()
 	if l == null:
-		return false
+		return null
 	var ts: float = l.team_progress(champ.team, champ.global_position) + 4.0
 	var p: Vector3 = l.team_point(champ.team, ts)
 	var n: Vector3 = l.normal_at(l.progress(p))
-	var spot: Vector3 = Game.clamp_to_map(p + n * _ward_side * (l.width * 0.5 + 2.5))
+	var blk := SightBlockers.current()
+	var best = null
+	var best_score := -1.0
+	for off in [2.5, 4.5]:
+		for side in [_ward_side, -_ward_side]:
+			var c: Vector3 = Game.clamp_to_map(p + n * side * (l.width * 0.5 + off))
+			var score := _sight_area(blk, c, 9.0)
+			if score > best_score * 1.15:
+				best = c
+				best_score = score
 	_ward_side = -_ward_side
-	return champ.order_place_ward(spot)
+	var here := Vector2(champ.global_position.x, champ.global_position.z)
+	for poly in blk.clouds:
+		var mid := Vector2.ZERO
+		for v in poly:
+			mid += v
+		mid /= poly.size()
+		if here.distance_to(mid) < 8.0:
+			return Vector3(mid.x, 0.0, mid.y)
+	return best
+
+
+## Ground area (m²) a ward at `c` would see, or 0 inside a block.
+static func _sight_area(blk: SightBlockers, c: Vector3, r: float) -> float:
+	var o := Vector2(c.x, c.z)
+	for poly in blk.solids:
+		if Geometry2D.is_point_in_polygon(o, poly):
+			return 0.0
+	var pts := blk.visibility_polygon(o, r, 32)
+	var area := 0.0
+	for i in pts.size():
+		area += (pts[i] - o).cross(pts[(i + 1) % pts.size()] - o) * 0.5
+	return absf(area)
+
+
+## Plants a held Null Buoy on an enemy ward the team can see nearby, or
+## otherwise at the next ward spot once the laning phase is over.
+func _try_null_buoy() -> bool:
+	var it := Shop.get_item(NULL_BUOY)
+	if it == null or champ.inventory.consumable_count(NULL_BUOY) <= 0 or champ.inventory.why_cannot_use(it) != "":
+		return false
+	champ.placed_null_buoys = champ.placed_null_buoys.filter(func(x): return is_instance_valid(x) and x.alive)
+	if not champ.placed_null_buoys.is_empty():
+		return false
+	for u in Game.visible_enemies_of(champ.team):
+		if u.is_ward and not u is NullBuoy and Game.flat_dist(u.global_position, champ.global_position) < 12.0:
+			return champ.order_place_null_buoy(u.global_position, NULL_BUOY)
+	if Game.match_time < NULL_BUOY_AFTER:
+		return false
+	var spot = _ward_spot()
+	return spot != null and champ.order_place_null_buoy(spot, NULL_BUOY)
 
 
 ## Heals and shields for allies (or itself). Returns true if it cast one.

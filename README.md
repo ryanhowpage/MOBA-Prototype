@@ -188,7 +188,7 @@ lobby and the next draft.
 | B | Recall (8 s, canceled by moving, casting, taking damage or being stunned; enemies who can see you see it charge) |
 | 1 to 6 | Use the item in that slot: drink a consumable, or fire an item's active at the cursor |
 | Drag an item | Move it to another item slot (swaps with what's there; the number key follows the item) |
-| 7 | Place a ward at the cursor (uses a charge of your ward-slot item) |
+| 7 (hold, let go) | Preview a ward's sight at the cursor, then place it (uses a charge of your ward-slot item) |
 | Z / X | Use your first / second item active at the cursor |
 | D / F | Use your first / second utility spell at the cursor (Revive works while dead) |
 | C | Show your attack range |
@@ -317,7 +317,17 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 
 **Fog of war:** your team sees what its champions, minions, towers and wards see. Everything else is darkened, and enemies in it disappear and can't be clicked. Skillshots and circles still hit what you can't see. Towers and cores are always visible.
 
-**Wards:** everyone starts with a free Sensor Buoy in the ward slot. Press 7 to place a ward at the cursor (up to 6 m away). It reveals the fog around it, and enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it); minions, towers and abilities ignore wards. Bots ward the sides of the lane ahead of them.
+**Sight follows terrain:** jungle blocks, lane walls and rocks block line of sight, so the fog takes the shape of the corridors around you instead of a circle, and an enemy around a corner is hidden until the line to them is clear (a unit half round the corner is seen). Towers and cores still see a full circle. Shots, dashes and blinks pass over walls as before; only sight stops. The same rules run on the server, which only sends each team what it sees.
+
+**Static clouds (brush):** the teal patches of haze at lane entryways, river mouths and corridor pockets (12 on Relay Prime, `MapLayout.clouds`). Anyone standing in one is hidden from enemies outside it, unless they come within touching distance (2.5 m), stand in the same cloud, or have true sight. From inside you see out normally. Attacking or casting from a cloud gives you away for 1 s.
+
+**Wards:** everyone starts with a free Sensor Buoy in the ward slot. Hold 7 to see what a ward would see at the cursor (its sight cut by walls and blocks, at the spot it would land up to 6 m away), and let go to place it; right-click cancels. It reveals the fog around it, following the terrain like any sight, and a ward inside a static cloud sees that cloud. Your ward's ring traces exactly what it sees. Enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it, and the ward's team sees the breaker for 1.5 s); minions, towers and abilities ignore wards. Bots ward the side of the lane ahead that sees the most ground, or a static cloud close by.
+
+**Null Buoy (75 gold, consumable):** press its item key to plant a visible counter-ward at the cursor. It reveals enemy wards and anyone hiding in a static cloud within 8 m (walls and blocks still block it), and enemy wards it can see go blind until it falls. It stands until destroyed (4 hits, 25 gold). One of yours stands at a time; carry up to 2. Bots pick one up after 6 minutes and plant it on enemy wards they spot.
+
+**Last seen:** an enemy champion who drops out of sight leaves a fading ring for 3 s where they were, with an arrow pointing the way they were heading, on the ground and on the minimap.
+
+Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of sight, clouds, and how long a vision update takes) and `res://tests/null_buoy_smoke.tscn` (Null Buoy, ward preview, ward rings, last-seen ghosts). Screenshot the fog with `res://tests/fog_screenshot.tscn` (needs a display; see the file).
 - Waves every 30 s (first at 0:05): 3 melee, 3 casters, plus a cannon every third wave.
 - Two towers and a core per side. Inner tower and core can't be hit until the structure in front falls.
 - Towers and minions switch to you if you hit the enemy champion near them.
