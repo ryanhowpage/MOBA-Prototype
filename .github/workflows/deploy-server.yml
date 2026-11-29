@@ -1,7 +1,10 @@
 # Builds and tests the Linux dedicated server, then publishes it to a GitHub
 # release that the game server (a Vultr Chicago instance set up with
 # deploy/server/setup-vps.sh) checks every two minutes:
-#   push to main  -> release server-main -> moba-server@main (UDP 7777)
+#   push to main  -> build and smoke test only (the live server is frozen)
+#   Run workflow  -> also publish to release server-main -> moba-server@main (UDP 7777)
+# Ryan decides when LIVE changes, so publishing is manual: Actions > Deploy
+# server > Run workflow on main.
 # BETA is hosted on Ryan's own PC, so BETA branches are not built here.
 # The server pulls the build itself, so no secrets or SSH access are needed.
 name: Deploy server
@@ -75,6 +78,7 @@ jobs:
           kill %1 || true
 
       - name: Publish to the server-${{ env.INSTANCE }} release
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -89,3 +93,7 @@ jobs:
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Server build ($INSTANCE)" --notes "$notes"
           echo "::notice::Published ${GITHUB_SHA::7} to $tag; the $INSTANCE server installs it within a few minutes."
+
+      - name: Live server not updated
+        if: github.event_name != 'workflow_dispatch'
+        run: echo "::notice::Built and tested ${GITHUB_SHA::7}. The live server is frozen; run this workflow by hand to publish it."
