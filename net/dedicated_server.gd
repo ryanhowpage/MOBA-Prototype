@@ -115,6 +115,10 @@ const HELLO_TIMEOUT := 5.0
 const PEER_TIMEOUT_LIMIT := 32
 const PEER_TIMEOUT_MIN_MS := 5000
 const PEER_TIMEOUT_MS := 10000
+## ENetPacketPeer.throttle_configure values for every player (see
+## _on_peer_connected): ENet's default interval, and its largest step up.
+const THROTTLE_INTERVAL_MS := 5000
+const THROTTLE_ACCELERATION := 32
 ## Orders a client may send per second (token bucket), and the burst it may save up.
 const ORDER_RATE := 20.0
 const ORDER_BURST := 30.0
@@ -529,6 +533,14 @@ func _on_peer_connected(peer_id: int) -> void:
 		var pp := enet.get_peer(peer_id)
 		if pp != null:
 			pp.set_timeout(PEER_TIMEOUT_LIMIT, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MS)
+			# ENet throttles unreliable packets when a peer's round trip time
+			# jumps: after any hitch (the client's match-load frame, a Wi-Fi
+			# blip) it silently dropped up to half of our snapshots and
+			# private-state updates for the next few seconds, which showed as
+			# stutter and as gold, ranks or cooldowns arriving late. We send
+			# well under 30 KB/s per player, so there is nothing to throttle:
+			# a deceleration of 0 never lowers the throttle.
+			pp.throttle_configure(THROTTLE_INTERVAL_MS, THROTTLE_ACCELERATION, 0)
 	print("DedicatedServer: peer %d connected, waiting for hello" % peer_id)
 
 
