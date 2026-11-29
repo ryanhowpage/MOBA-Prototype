@@ -44,6 +44,11 @@ func _wait(game_seconds: float) -> void:
 	await get_tree().create_timer(game_seconds / Engine.time_scale, true, false, true).timeout
 
 
+## Whether a champion's class can clear camps fast enough for the jungle checks.
+func _can_jungle(d: ChampionData) -> bool:
+	return not d.champion_class in ["Enchanter", "Warden"]
+
+
 func _names(list: Array) -> String:
 	return ", ".join(list.map(func(d): return d.display_name))
 
@@ -55,8 +60,9 @@ func _run() -> void:
 	print("\n== Lineup picks")
 	var red := setup.roster_for(Game.TEAM_RED, null, 5)
 	var outsider: ChampionData = null
+	# Low-damage classes can't solo a major camp by 9:00, so the jungle picks skip them.
 	for d in champions:
-		if MatchSetup._find(red, d) < 0 and MatchSetup._find(setup.roster_for(Game.TEAM_BLUE, null, 5), d) < 0:
+		if _can_jungle(d) and MatchSetup._find(red, d) < 0 and MatchSetup._find(setup.roster_for(Game.TEAM_BLUE, null, 5), d) < 0:
 			outsider = d
 			break
 	var picked := setup.lineup_for(Game.TEAM_RED, null, 5, [null, outsider])
@@ -96,7 +102,10 @@ func _run() -> void:
 
 	print("\n== 5v5 with picked bots")
 	# Blue slot 1 and red slot 3 jungle, with picked champions; red slot 0 top.
-	var blue_jungler: ChampionData = champions[(champions.find(outsider) + 3) % champions.size()]
+	var bi := (champions.find(outsider) + 3) % champions.size()
+	while not _can_jungle(champions[bi]) or champions[bi] == outsider:
+		bi = (bi + 1) % champions.size()
+	var blue_jungler: ChampionData = champions[bi]
 	Game.picked_champion = me
 	Game.picked_team_size = 5
 	Game.picked_bot_champions = [[null, blue_jungler], [null, null, null, outsider]]

@@ -16,6 +16,9 @@ extends Resource
 ## the "Talent effects" group in abilities/ability_data.gd for fields made
 ## for talents (charges, drain, burn, wounds, refunds, buffs, cleanse).
 @export var ability_mods: Dictionary = {}
+## PassiveData field -> change, for the champion's passive (numbers add):
+## {"sample_interval": -8.0} makes field samples come 8 s sooner.
+@export var passive_mods: Dictionary = {}
 ## How much bots like this option over the other one in its tier (higher wins;
 ## a tie is a coin flip). 0 = let the bot judge from the stats.
 @export var bot_weight := 0.0

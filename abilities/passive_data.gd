@@ -11,11 +11,14 @@ extends Resource
 ## ability_cast:  you cast any ability.
 ## low_health:    your health drops below `threshold` (share of max).
 ## takedown:      you kill an enemy champion.
+## charged_attack: your next auto-attack once the internal `cooldown` is over
+##                (Charged Glove: every 8 s).
 ##
 ## Effects:
 ## stats:          adds `stats` (+ `stats_per_level` per level above 1) to your
 ##                 stats, using item stat names (attack_damage, armor, ...).
 ## bonus_damage:   `amount` extra damage to the target (attack or ability hit).
+##                 On charged_attack it also slows by `slow_pct` for `duration`.
 ## slow_target / stun_target: slows or stuns that target for `duration`.
 ## shield_self / heal_self:   shields (for `duration`) or heals you.
 ## shield_allies / heal_allies: every allied champion within `radius`, you included.
@@ -24,15 +27,27 @@ extends Resource
 ## cooldown_refund: takes `amount` seconds off your Q, W and E cooldowns.
 ##
 ## `amount` = amount + amount_per_level * (level - 1) + ad_ratio * attack
-## damage + ap_ratio * ability power + max_hp_ratio * max health.
+## damage + ap_ratio * ability power + max_hp_ratio * max health
+## + amount_per_sample * field samples collected.
 ## `cooldown` is an internal cooldown between triggers (0 = none).
 ## bonus_damage uses `damage_type` ("auto": energy when ap_ratio is above
 ## ad_ratio, kinetic otherwise). On trigger attack_count the bonus rides on the
-## auto-attack, so it uses the attack's type instead.
+## auto-attack, so it uses the attack's type instead. On charged_attack it
+## lands with the attack but keeps its own `damage_type`.
+##
+## Field samples (Astronaut): with sample_interval above 0, from
+## `sample_start` seconds into the match a sample drifts into place every
+## sample_interval seconds at a random spot within `sample_radius` meters of
+## the champion, seen only by its team (at most `sample_max` at once). Any
+## allied champion who walks over one collects it for good
+## (Champion.samples_collected). `milestones` maps a sample count to talent
+## style ability changes that switch on at that count, e.g.
+## {10: {"W": {"ally_heal_share": 0.5}}, 20: {"R": {"cooldown": -20.0}}}.
+## Talents change these numbers through TalentOption.passive_mods.
 
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown") var trigger: String = "always"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack") var trigger: String = "always"
 @export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund") var effect: String = "stats"
 
 @export_group("Trigger")
@@ -46,6 +61,8 @@ extends Resource
 @export_group("Effect")
 @export var amount := 0.0
 @export var amount_per_level := 0.0
+## Added to `amount` for each field sample collected.
+@export var amount_per_sample := 0.0
 @export var ad_ratio := 0.0
 @export var ap_ratio := 0.0
 @export var max_hp_ratio := 0.0
@@ -62,11 +79,27 @@ extends Resource
 ## effect "stats": item stat name -> bonus per champion level above 1.
 @export var stats_per_level: Dictionary = {}
 
+@export_group("Field samples")
+## Seconds between samples (0 = this passive spawns none).
+@export var sample_interval := 0.0
+## Match time of the first sample, in seconds.
+@export var sample_start := 90.0
+## Samples land at a random spot within this many meters of the champion.
+@export var sample_radius := 25.0
+## Most samples on the ground at once; no new one drifts in past this.
+@export var sample_max := 3
+## How close an allied champion has to walk to collect one.
+@export var sample_pickup_radius := 1.2
+## Sample count -> {ability key -> {AbilityData field -> change}}.
+@export var milestones: Dictionary = {}
+
 
 ## The effect's number for `champ` right now.
 func amount_for(champ) -> float:
+	var samples = champ.get("samples_collected")
 	return amount + amount_per_level * (champ.level - 1) + ad_ratio * champ.attack_damage \
-		+ ap_ratio * champ.ability_power + max_hp_ratio * champ.max_hp
+		+ ap_ratio * champ.ability_power + max_hp_ratio * champ.max_hp \
+		+ amount_per_sample * (float(samples) if samples != null else 0.0)
 
 
 ## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for bonus_damage.
@@ -85,4 +118,33 @@ func stats_at(level: int) -> Dictionary:
 		out[k] = float(stats[k])
 	for k in stats_per_level:
 		out[k] = float(out.get(k, 0.0)) + float(stats_per_level[k]) * (level - 1)
+	return out
+
+
+## The ability changes from every milestone reached with `samples` samples,
+## as {ability key -> {field -> change}} (numbers add, bools set).
+func milestone_mods(samples: int) -> Dictionary:
+	var out := {}
+	for at in milestones:
+		if samples < int(at):
+			continue
+		var per_key: Dictionary = milestones[at]
+		for key in per_key:
+			var into: Dictionary = out.get(String(key), {})
+			var m: Dictionary = per_key[key]
+			for f in m:
+				if typeof(m[f]) == TYPE_BOOL:
+					into[f] = m[f]
+				else:
+					into[f] = float(into.get(f, 0.0)) + float(m[f])
+			out[String(key)] = into
+	return out
+
+
+## The sample counts that unlock something, lowest first.
+func milestone_counts() -> Array:
+	var out := []
+	for at in milestones:
+		out.append(int(at))
+	out.sort()
 	return out

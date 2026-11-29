@@ -46,6 +46,8 @@ var _correction := Vector3.ZERO
 ## 5v5 props drawn from the server's props message.
 var _ruins: Array = []
 var _drop: SalvageDrop = null
+## Our team's field samples (visual copies), see _on_samples.
+var _samples: Array = []
 
 
 func _ready() -> void:
@@ -405,6 +407,10 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	if c.samples_collected != int(me.get("samples", 0)):
+		c.samples_collected = int(me.get("samples", 0))
+		for k in c.base_abilities:
+			c._refresh_ability(k)
 	var sp: Dictionary = me.get("stat_points", {})
 	if c.stat_point_picks != sp:
 		c.stat_point_picks = sp
@@ -575,6 +581,17 @@ func _on_effects(effects: Array) -> void:
 				f.visual_only = true
 				add_child(f)
 				f.global_position = Vector3(fx.x, 0.0, fx.z)
+			"corridor":
+				var c := CorridorEffect.new()
+				c.team = fx.team
+				c.start = Vector3(fx.x, 0.0, fx.z)
+				c.end = Vector3(fx.x2, 0.0, fx.z2)
+				c.width = fx.w
+				c.duration = fx.dur
+				c.fx_style = fx.get("st", "")
+				c.visual_only = true
+				add_child(c)
+				c.global_position = c.start
 			"ev":
 				FxDirector.play(FxDirector.decode(fx, func(id: int): return _units.get(id)))
 
@@ -587,6 +604,8 @@ func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -
 
 
 func _on_props(props: Dictionary) -> void:
+	if props.has("samples"):
+		_on_samples(props["samples"])
 	var ruins: Array = props.get("ruins", [])
 	while _ruins.size() > ruins.size():
 		_ruins.pop_back().queue_free()
@@ -613,6 +632,23 @@ func _on_props(props: Dictionary) -> void:
 			add_child(_drop)
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
+
+
+## Our team's field samples (Astronaut's passive), drawn where the server
+## says they are; the server decides who collects them.
+func _on_samples(list: Array) -> void:
+	while _samples.size() > list.size():
+		var gone = _samples.pop_back()
+		if is_instance_valid(gone):
+			gone.queue_free()
+	for i in list.size():
+		if i >= _samples.size():
+			var s := FieldSample.new()
+			s.team = net.my_team
+			s.visual_only = true
+			add_child(s)
+			_samples.append(s)
+		_samples[i].global_position = Vector3(list[i][0], 0.0, list[i][1])
 
 
 func _on_died(victim_id: int, killer_id: int) -> void:

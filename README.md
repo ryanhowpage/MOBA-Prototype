@@ -221,6 +221,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 
 | Champion | Class | Home | Q | W | E |
 | --- | --- | --- | --- | --- | --- |
+| Astronaut | Warden | Home | Safety Tether: hook that pulls and leashes; stuns if they stray past 6 m | Lifeline: reel an ally toward you and shield them | Momentum Shot: skillshot that stuns, longer if it pins them into a second enemy or a wall |
 | Ballast | Tank (melee) | Drifter | Heave: dash in, hits where you land; slows | Ballast Plating: shield yourself | Dead Weight: lingering zone around you that slows |
 | Bloom | Enchanter | Kestrel | Graft: heal an ally | Spore Cloud: lingering zone that slows | Bark Weave: shield an ally |
 | Breach | Engage (melee) | Kestrel | Breaching Charge: dash in, hits where you land; stuns | Shockwave: knock nearby enemies away | Assault Plating: shield yourself |
@@ -245,11 +246,13 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that deals more damage to wounded targets | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
 
+**Astronaut** (the 30th champion, from home) has the most unusual kit. His passive, **Field Samples**, drops a sample every 30 s from 1:30 at a random spot within 25 m of him; only his team sees it, and any ally who walks over it collects it for good. Every 8 s his next attack is a Charged Glove (20 + 6 per sample bonus energy damage and a 20% slow); each sample adds 0.15 m to Safety Tether (up to +3 m), 10 samples make Lifeline heal too, and 20 take 20 s off his ultimate. His R, **Slingshot Corridor**, opens a one-way corridor (20 / 28 / 36 m) for 10 s that crosses walls; any champion who steps into its mouth, ally or enemy, rides it at 3x speed and can't act until the far end, where allies get 25% move speed for 3 s. Talents can make the corridor allies-only (level 20) or add a Zero-G pulse at the exit that freezes enemies for 1 s (level 25). Test: `godot --headless --path . res://tests/astronaut_smoke.tscn`.
+
 Ally abilities go to the allied champion nearest your cursor (within range), or to you if no ally is in range. Stunned champions show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
 
 **Champion models.** Every champion has its own low-poly body in the Ryan's Relay style, built in code in `entities/models/<name>.gd` from the champion dossier: a dark hull with a glowing team-colored edge and the champion's signature color on its key features. They animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A champion without a model file falls back to the plain capsule.
 
-**Setting: Ryan's Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
+**Setting: Ryan's Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, Drifter for corridor freelancers, or Home for Astronaut, who came through the relay from the home side), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
 
 **Bots** play on both teams. They focus the closest, most hurt enemy champion they can see, trade when the fight odds around that enemy look good for their side (their allies and towers count, see [Bots as a team](#5v5-mode-map-and-team-systems)), go all in on a kill they expect to land, heal and shield hurt allies, and back off when the odds turn. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those), unless that ally holds a Kit too, so a shared lane still gets farmed.
 

@@ -3,7 +3,8 @@ extends Node3D
 ## Lasting status effects drawn on a unit for as long as they last: stun,
 ## slow, silence, stasis, shield, burn, wounds, jammed (deals less, takes
 ## more), haste, revealed, empowered, amplified, guarded, crowd-control
-## immunity (System Purge), healing over time and blinded wards. Each has its
+## immunity (System Purge), healing over time, blinded wards and leashed
+## (Safety Tether). Each has its
 ## own look. Presentation only: it reads the unit's state every frame and
 ## never changes it.
 ##
@@ -14,7 +15,7 @@ extends Node3D
 
 ## Every status this draws, in drawing order.
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
-	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded"]
+	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -27,6 +28,7 @@ const FLAG_AMPLIFIED := 1 << 17
 const FLAG_GUARDED := 1 << 18
 const FLAG_IMMUNE := 1 << 19
 const FLAG_REGEN := 1 << 20
+const FLAG_LEASHED := 1 << 21
 
 ## Colors, one per status, picked to stay apart from each other and from the
 ## team colors.
@@ -35,6 +37,7 @@ const COLORS := {
 	"shield": Color("DDF3FF"), "burn": Color("FF6A1F"), "wounds": Color("B3122E"), "jammed": Color("FF3FD0"),
 	"haste": Color("6CFFB4"), "revealed": Color("FF8A3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
 	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
+	"leashed": Color("FFB347"),
 }
 
 var unit: Node3D
@@ -102,6 +105,8 @@ static func active(u) -> Dictionary:
 		on["regen"] = true
 	if u.blind_time > 0.0:
 		on["blinded"] = true
+	if _num(u, "leash_time") > 0.0:
+		on["leashed"] = true
 	return on
 
 
@@ -111,7 +116,7 @@ static func extra_flags(u) -> int:
 	var f := 0
 	for pair in [["haste", FLAG_HASTE], ["jammed", FLAG_JAMMED], ["burn", FLAG_BURN], ["wounds", FLAG_WOUNDS],
 			["revealed", FLAG_REVEALED], ["empowered", FLAG_EMPOWERED], ["amplified", FLAG_AMPLIFIED],
-			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN]]:
+			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED]]:
 		if on.has(pair[0]):
 			f |= pair[1]
 	return f
@@ -125,6 +130,7 @@ static func apply_extra_flags(u, flags: int) -> void:
 	u.revealed_until = 1.0e9 if flags & FLAG_REVEALED else 0.0
 	u.guard_time = 1.0 if flags & FLAG_GUARDED else 0.0
 	u.cc_immune_time = 1.0 if flags & FLAG_IMMUNE else 0.0
+	u.leash_time = 1.0 if flags & FLAG_LEASHED else 0.0
 	if "burn_time" in u:
 		u.burn_time = 1.0 if flags & FLAG_BURN else 0.0
 		u.wounded_time = 1.0 if flags & FLAG_WOUNDS else 0.0
@@ -264,6 +270,23 @@ func _build(id: String) -> Node3D:
 		"regen":
 			_emit(n, {"tex": "plus", "col": c, "box": Vector3(0.4, 0.3, 0.4) * sc, "pos": chest, "amount": 12, "life": 1.0,
 				"speed": 0.8, "dir": Vector3.UP, "size": 0.5})
+		"leashed":
+			# A loop of tether line cinched round the waist, with amber links
+			# slowly turning: stray too far and it snaps.
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 1.6
+			n.add_child(spin)
+			var loop := MeshInstance3D.new()
+			var lt := TorusMesh.new()
+			lt.inner_radius = unit.radius + 0.12
+			lt.outer_radius = unit.radius + 0.18
+			loop.mesh = lt
+			loop.material_override = DarkRelay.glow_mat(c, 2.2)
+			loop.position.y = 0.9 * sc
+			loop.scale.y = 0.35
+			spin.add_child(loop)
+			_emit(n, {"tex": "ring", "col": c.lightened(0.2), "ring": [0.5 * sc, 0.55 * sc], "pos": Vector3(0, 0.9 * sc, 0),
+				"amount": 8, "life": 0.8, "speed": 0.0, "size": 0.16})
 		"blinded":
 			_emit(n, {"tex": "smoke", "col": Color(c, 0.7), "sphere": 0.4 * sc, "pos": chest, "amount": 10,
 				"life": 1.4, "speed": 0.2, "size": 0.8, "grow": 1.6})

@@ -78,8 +78,9 @@ signal disconnected
 ## 10: recall animations. 11: teleport animations and assist gold.
 ## 12: base teleport online. 13: map choice and the leader's lobby settings.
 ## 14: post-game stats rows ride with the match result. 15: stat points.
-## 16: ability charges in the private state, for talents).
-const PROTOCOL_VERSION := 19
+## 16: ability charges in the private state, for talents. 19: pings.
+## 20: field samples, slingshot corridors and the leashed status).
+const PROTOCOL_VERSION := 20
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -432,8 +433,9 @@ func _server_tick(delta: float) -> void:
 		_send_view(peer_id, effects)
 		if not roster.is_empty() and _peers[peer_id].champ != null:
 			_roster.rpc_id(peer_id, roster)
-			if not props.is_empty():
-				_props.rpc_id(peer_id, props)
+			var pp := _props_for(_peers[peer_id], props)
+			if not pp.is_empty():
+				_props.rpc_id(peer_id, pp)
 	_stats_left -= delta
 	if _stats_left <= 0.0:
 		_stats_left = STATS_INTERVAL
@@ -940,6 +942,7 @@ func _private_state(c) -> Dictionary:
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
 		"move_speed": c.current_move_speed(),
+		"samples": c.samples_collected,
 	}
 
 
@@ -994,6 +997,21 @@ func _on_ping_placed(ping: Dictionary) -> void:
 		_ping.rpc_id(peer_id, ping.type, pos, ping.sender, ping.label)
 
 
+## `props` for one peer, plus the field samples only its team can see
+## (sent while there are any, and once more when the last one goes).
+func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
+	var champ = peer.champ
+	if champ == null or not is_instance_valid(champ):
+		return props
+	var smp := FieldSample.positions_for(champ.team)
+	if smp.is_empty() and not peer.get("had_samples", false):
+		return props
+	peer["had_samples"] = not smp.is_empty()
+	var out := props.duplicate()
+	out["samples"] = smp
+	return out
+
+
 func _notice_all(text: String, color: Color) -> void:
 	for peer_id in _peers:
 		if _peers[peer_id].champ != null:
@@ -1024,7 +1042,7 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 
 
 func _on_world_child(node: Node) -> void:
-	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect:
+	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect:
 		_new_effects.append(node)
 
 
@@ -1063,6 +1081,13 @@ func _collect_effects() -> Array:
 			fx = {"k": "field", "x": pos.x, "z": pos.z, "r": n.ability.radius,
 				"delay": maxf(0.0, n.ability.delay - n._time),
 				"dur": n.ability.duration, "st": n.fx_style}
+		elif n is CorridorEffect:
+			team = n.team
+			fx = {"k": "corridor", "team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,
+				"w": n.width, "dur": maxf(0.0, n.duration - n._time), "st": n.fx_style}
+			# Seen from either end: enemies can ride it too.
+			out.append({"team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z, "fx": fx})
+			continue
 		out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx})
 	_new_effects.clear()
 	for ev in _new_fx_events:
