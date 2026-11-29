@@ -231,6 +231,13 @@ func _draw() -> void:
 		else:
 			draw_circle(p, 2.2, col.lightened(0.15))
 
+	# Enemies who just left sight: fading hollow marks (visuals/last_seen.gd).
+	for g in LastSeen.ghosts:
+		var f: float = clampf(g.left / LastSeen.FADE, 0.0, 1.0)
+		var gp := to_map(g.pos)
+		draw_arc(gp, 5.0, 0.0, TAU, 16, Color(g.color, 0.8 * f), 1.5)
+		draw_string(get_theme_default_font(), gp + Vector2(-6, 4), g.initial, HORIZONTAL_ALIGNMENT_CENTER, 12, 9, Color(1, 1, 1, 0.7 * f))
+
 	# Champions on top, the player last with a white ring.
 	for c in champs:
 		if c == champ or not _visible(c):

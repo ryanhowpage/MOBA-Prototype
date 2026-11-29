@@ -75,6 +75,7 @@ func _boot() -> void:
 	add_child(vision)
 	Game.vision = vision
 	add_child(FogOverlay.new())
+	add_child(LastSeen.new())
 
 	net.units_spawned.connect(_on_spawned)
 	net.units_gone.connect(_on_gone)

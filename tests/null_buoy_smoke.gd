@@ -9,6 +9,8 @@ extends Node
 ##    behind a jungle block; it sees into a static cloud.
 ## 4. Breaking an enemy ward shows the breaker to the ward's team.
 ## 5. A ward's ring follows what it sees (cut by a block next to it).
+## 6. Holding the ward key shows a sight preview; letting go places the ward.
+## 7. An enemy champion who leaves sight leaves a fading last-seen ghost.
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -168,3 +170,52 @@ func _run() -> void:
 			far = maxf(far, Vector2(v.x, v.z).length())
 	_check(near < 2.5 and far > mine.sight_radius - 0.5 if mine != null else false,
 		"a ward's ring is cut short by the block beside it and reaches full range elsewhere (%.1f to %.1f m)" % [near, far])
+
+	# Ward preview: hold 7, see the shape, let go to place.
+	_put(me, Vector3(-36.0, 0, 3.0))
+	me.inventory.ward_charges = 2
+	var before := me.inventory.ward_charges
+	_key(KEY_7, true)
+	await _frames(3)
+	var preview = null
+	for n in Game.world.get_children():
+		if n is WardPreview:
+			preview = n
+	_check(preview != null and preview.mesh != null, "holding the ward key shows the ward's sight at the cursor")
+	_check(me.inventory.ward_charges == before, "and places nothing yet")
+	_key(KEY_7, false)
+	await _frames(3)
+	_check(me.inventory.ward_charges == before - 1 and not is_instance_valid(preview), "letting go places the ward and hides the preview")
+
+	# Last-seen ghost: seen, then behind a block.
+	foe.revealed_until = 0.0
+	foe.cloud_exposed_until = 0.0
+	_put(me, Vector3(-38.0, 0, 12.5))
+	_put(foe, Vector3(-38.0, 0, 6.0))
+	for w in Game.units:
+		if w is Ward and w.team == me.team:
+			w.die(null)
+	await _frames(4)
+	_check(Game.can_see(me.team, foe), "the enemy is seen down the corridor")
+	_put(foe, Vector3(-30.0, 0, 12.0))
+	await _frames(4)
+	var ghost = null
+	for g in LastSeen.ghosts:
+		if g.unit == foe:
+			ghost = g
+	_check(not Game.can_see(me.team, foe) and ghost != null, "slipping behind a block leaves a last-seen ghost")
+	_check(ghost != null and Vector2(ghost.pos.x, ghost.pos.z).distance_to(Vector2(-38.0, 6.0)) < 1.0, "at the spot they were last seen")
+	await get_tree().create_timer(LastSeen.FADE + 0.5).timeout
+	var gone := true
+	for g in LastSeen.ghosts:
+		gone = gone and g.unit != foe
+	_check(gone, "and it fades after %d s" % int(LastSeen.FADE))
+
+
+func _key(k: Key, pressed: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = k
+	ev.keycode = k
+	ev.pressed = pressed
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
