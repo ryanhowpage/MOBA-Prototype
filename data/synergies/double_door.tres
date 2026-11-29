@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Double Door"
-description = "Halcyon's two wardens hold the line: +8 armor and +10% tenacity for both while within 7 m."
+description = "Halcyon's two wardens hold the line: +8 Kinetic Resist and +10% tenacity for both while within 7 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"

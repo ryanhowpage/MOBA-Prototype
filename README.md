@@ -351,14 +351,14 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Wane | Mage | Halcyon | Lightless Bolt: skillshot | Umbra Pool: lingering zone that slows | Starfall Step: instant teleport that bursts where you left |
 | Vigil | Fighter (melee) | Halcyon | Shard Lash: skillshot that slows | Breakwater: empowered next attack | Close the Gap: dash in, hits where you land; half cooldown back on a hit |
 | Hush | Assassin (melee) | Halcyon | Feedback Spike: skillshot | Dead Air: circle around you that silences | Signal Jump: instant teleport |
-| Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds armor | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
+| Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds Kinetic Resist | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
 
 
 **Nebula-Touched (update package).** Wane, Vigil, Hush, Spall and Crucible are touched by the nebula itself, and each brings a new kind of effect:
 - **Sight caps.** Wane's Nightfall (R) shrinks every enemy Voyager's sight to 4 m for 5/6/7 s; Hush's Dropout (R) does it to one target for 3 s. Fog of war follows the cap, so they really can't see past it. Wane's passive, Dark Adaptation, deals bonus damage and reveals a target that can't see her.
 - **Grounded.** Crucible's Crucible (R) is a zone that slows and grounds: no dashes, blinks or engage dashes inside it (the HUD says "Grounded"). Her Quench (E) stuns a target that dashed in the last 2 s, and her passive, Heat Sink, shields her when an enemy dashes within 6 m.
-- **Armor shred.** Spall's attacks, Crystal Shot and Mother Lode (R) strip 5% armor per stack, up to 4 stacks, so kinetic damage hits harder. Energy resist is untouched.
+- **Kinetic Resist shred.** Spall's attacks, Crystal Shot and Mother Lode (R) strip 5% Kinetic Resist per stack, up to 4 stacks, so kinetic damage hits harder. Energy Resist is untouched.
 - **Marks.** Vigil's passive, Fixation, marks the last enemy her ability hit; her attacks on it deal 5% of its max health and heal her for half. Let It Take Me (R) adds attack speed and 20% lifesteal, then costs 15% of her health when it ends.
 - **Isolation.** Hush's passive, Dead Signal, deals bonus damage to an enemy with no ally within 5 m.
 
@@ -367,8 +367,8 @@ The package lives on the `release/nebula-touched` branch.
 **Nebula-Touched items (Starless).** Five completed items share one mechanic: after 2 s unseen by every enemy team, your next hit on an enemy Voyager (while still unseen, or within 3 s of being seen) is a Starless hit, at most once every 12 s. It caps the target's sight to 6 m for 1.5 s, and then:
 - Umbral Lens (1650, Focus Matrix + Flux Cell; 60 NRG, 15 haste): 20% of that hit again.
 - Fixation Brand (1600, Autoloader + Vibro Knife; 30 KIN, 20% attack speed): brands the target for 4 s; your hits on it deal 3% of its max health.
-- Shardglass Repeater (1650, Autoloader + Tungsten Slug; 25 KIN, 15% attack speed, 8 armor pen): 2 armor shred stacks.
-- Quench Anchor (1700, Hull Mesh + Ion Mesh; 250 health, 25 armor, 25 energy resist): grounds enemies within 5 m of the target for 1.5 s and shields you for 120 (+10 per level).
+- Shardglass Repeater (1650, Autoloader + Tungsten Slug; 25 KIN, 15% attack speed, 8 kinetic pen): 2 Kinetic Resist shred stacks.
+- Quench Anchor (1700, Hull Mesh + Ion Mesh; 250 health, 25 Kinetic Resist, 25 Energy Resist): grounds enemies within 5 m of the target for 1.5 s and shields you for 120 (+10 per level).
 - Hollow Signal (1600, Breach Knife + Tempo Chip; 25 KIN, 150 health, 15 haste): 25% of that hit again if the target has no ally within 5 m.
 
 You can carry one (`unique_group = "starless"`). The champion panel shows STARLESS when one is ready (offline; online it isn't shown yet). Tune them in `data/items/<id>.tres` (`effect = "starless"`). Test: `godot --headless --path . res://tests/starless_items_smoke.tscn`. Merging it adds all five at once: the roster is read from `data/`, so nothing else needs switching on. `tests/nebula_touched_smoke.tscn` checks the new effects in a match.
