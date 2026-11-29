@@ -77,7 +77,7 @@ signal disconnected
 ## 12: base teleport online. 13: map choice and the leader's lobby settings.
 ## 14: post-game stats rows ride with the match result. 15: stat points.
 ## 16: ability charges in the private state, for talents).
-const PROTOCOL_VERSION := 16
+const PROTOCOL_VERSION := 17
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -103,15 +103,22 @@ const MAX_ITEM_ID_LENGTH := 64
 const MAX_TEAM_SIZE := 5
 const CHAMPION_DIR := "res://data/"
 
-## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level],
-## sent as ROW_SIZE floats per unit in a PackedFloat32Array (much smaller on
-## the wire than nested arrays), at most ROWS_PER_PACKET units per message so
-## every message fits in one UDP packet. Clients get them back as arrays
-## through `snapshot_received`.
+## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level].
+## On the wire each row is packed into bytes (see _pack_row): the net id, a
+## bit mask, then only the fields that changed since the last row this peer
+## was sent, with positions in 1/32 m and facing in 1/10000 rad. Every unit is
+## sent whole every FULL_EVERY ticks in case a packet was lost. A message
+## holds at most SNAPSHOT_BYTES bytes so it fits in one UDP packet. Clients
+## get whole rows back as arrays through `snapshot_received`.
 const ROW_SIZE := 9
-const ROWS_PER_PACKET := 24
-## Private state (gold, cooldowns...) goes out every this many ticks.
+const SNAPSHOT_BYTES := 1000
+const POS_SCALE := 32.0
+const ANGLE_SCALE := 10000.0
+const ROW_ALL := 0xFF
+## Private state (gold, cooldowns...) goes out every this many ticks: only
+## the keys that changed, with all of it every PRIVATE_FULL_EVERY sends.
 const PRIVATE_EVERY := 3
+const PRIVATE_FULL_EVERY := 10
 ## Rows that haven't changed are skipped, but every unit is sent at least
 ## this often (ticks), in case an unreliable packet was lost.
 const FULL_EVERY := 15
@@ -185,6 +192,12 @@ var draft_state := {}
 ## net id -> spawn description, for every unit the server has told us about
 ## and not yet taken away.
 var known_units := {}
+## net id -> the last whole snapshot row, so rows that only carry changed
+## fields can be filled in.
+var _snap_rows := {}
+## The last whole private state; updates that only carry changed keys are
+## merged into it. Empty until the first whole one arrives.
+var _private_whole := {}
 var last_roster: Array = []
 var winner_team := -1
 ## Client: every champion's post-game stats row (MatchStats.summary_rows),
@@ -338,6 +351,7 @@ func attach_world(w) -> void:
 		p.champ = null
 		p.known = {}
 		p.last = {}
+		p.private_last = {}
 		p.loaded = false
 		_assign_champion(peer_id)
 
@@ -641,7 +655,8 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	if champ == null or not is_instance_valid(champ):
 		return
 	var team: int = champ.team
-	var rows := PackedFloat32Array()
+	var packets: Array[PackedByteArray] = []
+	var buf := PackedByteArray()
 	var full := _tick % FULL_EVERY == 0
 	var now_known := {}
 	var spawns := []
@@ -654,10 +669,15 @@ func _send_view(peer_id: int, effects: Array) -> void:
 		now_known[id] = true
 		if not p.known.has(id):
 			spawns.append(_describe(u))
-		var row := PackedFloat32Array([id, u.global_position.x, u.global_position.z, u.rotation.y,
-			u.hp, u.max_hp, _flags(u), u.shield, u.level if u.is_champion else 0])
-		if full or p.last.get(id) != row:
-			rows.append_array(row)
+		var row := _quantize_row(id, u)
+		var last = p.last.get(id)
+		var mask := ROW_ALL if full or last == null else _changed_mask(row, last)
+		if mask != 0:
+			var bytes := _pack_row(row, mask)
+			if buf.size() + bytes.size() > SNAPSHOT_BYTES:
+				packets.append(buf)
+				buf = PackedByteArray()
+			buf.append_array(bytes)
 			p.last[id] = row
 	var gone := PackedInt32Array()
 	for id in p.known:
@@ -676,11 +696,76 @@ func _send_view(peer_id: int, effects: Array) -> void:
 			seen_fx.append(e.fx)
 	if not seen_fx.is_empty():
 		_effects.rpc_id(peer_id, seen_fx)
-	var chunk := ROW_SIZE * ROWS_PER_PACKET
-	for start in range(0, maxi(rows.size(), 1), chunk):
-		_snapshot.rpc_id(peer_id, _tick, rows.slice(start, start + chunk))
+	packets.append(buf)
+	for packet in packets:
+		_snapshot.rpc_id(peer_id, _tick, packet)
 	if _tick % PRIVATE_EVERY == 0:
-		_private.rpc_id(peer_id, _private_state(champ))
+		_send_private(peer_id, p, champ)
+
+
+## Sends `peer_id` the keys of its private state that changed since the last
+## send, or all of it every PRIVATE_FULL_EVERY sends (marked "_whole").
+func _send_private(peer_id: int, p: Dictionary, champ) -> void:
+	var state := _private_state(champ)
+	var sends: int = p.get("private_sends", 0)
+	p.private_sends = sends + 1
+	var last: Dictionary = p.get("private_last", {})
+	var out := {}
+	if last.is_empty() or sends % PRIVATE_FULL_EVERY == 0:
+		out = state.duplicate()
+		out["_whole"] = true
+	else:
+		for k in state:
+			if not last.has(k) or typeof(last[k]) != typeof(state[k]) or last[k] != state[k]:
+				out[k] = state[k]
+	p.private_last = state
+	_private.rpc_id(peer_id, out)
+
+
+## A snapshot row with positions and facing rounded to what the wire carries:
+## [id, x, z, facing, hp, max_hp, flags, shield, level].
+static func _quantize_row(id: int, u) -> Array:
+	return [id, roundi(u.global_position.x * POS_SCALE), roundi(u.global_position.z * POS_SCALE),
+		roundi(wrapf(u.rotation.y, -PI, PI) * ANGLE_SCALE), u.hp, u.max_hp, _flags_of(u),
+		u.shield, u.level if u.is_champion else 0]
+
+
+## Bit i set when field i + 1 of `row` differs from `last`.
+static func _changed_mask(row: Array, last: Array) -> int:
+	var mask := 0
+	for i in range(1, ROW_SIZE):
+		if row[i] != last[i]:
+			mask |= 1 << (i - 1)
+	return mask
+
+
+## Bytes for one row: u32 id, u8 mask, then the masked fields: x and z as
+## s16 (1/32 m), facing s16 (1/10000 rad), hp and max_hp float, flags u32,
+## shield float, level u8.
+static func _pack_row(row: Array, mask: int) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(28)
+	b.encode_u32(0, row[0])
+	b.encode_u8(4, mask)
+	var at := 5
+	if mask & 1:
+		b.encode_s16(at, clampi(row[1], -32768, 32767)); at += 2
+	if mask & 2:
+		b.encode_s16(at, clampi(row[2], -32768, 32767)); at += 2
+	if mask & 4:
+		b.encode_s16(at, row[3]); at += 2
+	if mask & 8:
+		b.encode_float(at, row[4]); at += 4
+	if mask & 16:
+		b.encode_float(at, row[5]); at += 4
+	if mask & 32:
+		b.encode_u32(at, row[6]); at += 4
+	if mask & 64:
+		b.encode_float(at, row[7]); at += 4
+	if mask & 128:
+		b.encode_u8(at, row[8]); at += 1
+	b.resize(at)
+	return b
 
 
 ## True if any of `team`'s sight sources reaches `pos`.
@@ -737,6 +822,10 @@ func _describe(u) -> Dictionary:
 
 
 func _flags(u) -> int:
+	return _flags_of(u)
+
+
+static func _flags_of(u) -> int:
 	var f := 0
 	if u.alive:
 		f |= FLAG_ALIVE
@@ -963,6 +1052,7 @@ func _back_to_lobby() -> void:
 		p.champ = null
 		p.known = {}
 		p.last = {}
+		p.private_last = {}
 		p.ready = false
 		p.loaded = false
 	_update_countdown()
@@ -1429,6 +1519,8 @@ func _clear_client_state() -> void:
 	lobby = {}
 	draft_state = {}
 	known_units.clear()
+	_snap_rows.clear()
+	_private_whole = {}
 	last_roster = []
 	winner_team = -1
 	final_stats = []
@@ -1495,6 +1587,8 @@ func _lobby(info: Dictionary) -> void:
 		my_champ_id = 0
 		draft_state = {}
 		known_units.clear()
+		_snap_rows.clear()
+		_private_whole = {}
 		winner_team = -1
 		final_stats = []
 	lobby_received.emit(info)
@@ -1510,6 +1604,8 @@ func _draft(state: Dictionary) -> void:
 func _welcome(champ_id: int, team: int) -> void:
 	# A new match (first join, or the server restarted): drop the old one's units.
 	known_units.clear()
+	_snap_rows.clear()
+	_private_whole = {}
 	last_roster = []
 	winner_team = -1
 	final_stats = []
@@ -1534,6 +1630,7 @@ func _spawn(spawns: Array) -> void:
 func _gone(ids: PackedInt32Array) -> void:
 	for id in ids:
 		known_units.erase(id)
+		_snap_rows.erase(id)
 	units_gone.emit(ids)
 
 
@@ -1541,22 +1638,58 @@ func _gone(ids: PackedInt32Array) -> void:
 ## channels); skip those rows until it does. One tick can come in several
 ## messages; each holds whole rows. `me` is empty except in private updates.
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _snapshot(tick: int, packed: PackedFloat32Array) -> void:
+func _snapshot(tick: int, packed: PackedByteArray) -> void:
+	snapshot_received.emit(tick, unpack_rows(packed, _snap_rows), {})
+
+
+## Reads rows packed by _pack_row. A row that only carries some fields is
+## filled in from `cache` (net id -> last whole row), which is updated; a
+## partial row for a unit with no cached row is skipped until a whole one.
+static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 	var rows := []
-	for i in range(0, packed.size() - ROW_SIZE + 1, ROW_SIZE):
-		var r := []
-		for j in ROW_SIZE:
-			r.append(packed[i + j])
-		r[0] = int(r[0])
-		r[6] = int(r[6])
-		r[8] = int(r[8])
-		rows.append(r)
-	snapshot_received.emit(tick, rows, {})
+	var at := 0
+	while at + 5 <= packed.size():
+		var id := packed.decode_u32(at)
+		var mask := packed.decode_u8(at + 4)
+		at += 5
+		var r: Array = cache.get(id, [])
+		var whole := mask == ROW_ALL
+		if r.is_empty():
+			r = [id, 0.0, 0.0, 0.0, 0.0, 1.0, 0, 0.0, 0]
+		else:
+			r = r.duplicate()
+		if mask & 1:
+			r[1] = packed.decode_s16(at) / POS_SCALE; at += 2
+		if mask & 2:
+			r[2] = packed.decode_s16(at) / POS_SCALE; at += 2
+		if mask & 4:
+			r[3] = packed.decode_s16(at) / ANGLE_SCALE; at += 2
+		if mask & 8:
+			r[4] = packed.decode_float(at); at += 4
+		if mask & 16:
+			r[5] = packed.decode_float(at); at += 4
+		if mask & 32:
+			r[6] = packed.decode_u32(at); at += 4
+		if mask & 64:
+			r[7] = packed.decode_float(at); at += 4
+		if mask & 128:
+			r[8] = packed.decode_u8(at); at += 1
+		if whole or cache.has(id):
+			cache[id] = r
+			rows.append(r)
+	return rows
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _private(me: Dictionary) -> void:
-	snapshot_received.emit(0, [], me)
+	if me.get("_whole", false):
+		me.erase("_whole")
+		_private_whole = me
+	elif _private_whole.is_empty():
+		return
+	else:
+		_private_whole.merge(me, true)
+	snapshot_received.emit(0, [], _private_whole.duplicate())
 
 
 @rpc("authority", "call_remote", "reliable")
