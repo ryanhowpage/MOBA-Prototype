@@ -9,7 +9,10 @@ extends Node
 ## runs, it is given that champion, it sees its own
 ## team and the structures but not enemy champions across the map (fog of war),
 ## its private state arrives, our player name comes back on our champion,
-## and a move order moves its champion.
+## and a move order moves its champion. Against a server on this computer
+## (127.0.0.1, the default) it also sends a playtest note (F3) with a
+## screenshot and checks the server confirms it saved it; it skips that
+## against another address so checks of the live server leave no notes.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -21,6 +24,9 @@ var _me := {}
 var _snapshots := 0
 var _champion := "res://data/flashpoint.tres"
 var _drafts := 0
+## Server notices received (text), and whether the server is on this computer.
+var _notices: Array = []
+var _local := true
 
 
 func _ready() -> void:
@@ -51,6 +57,8 @@ func _start() -> void:
 	_net.welcomed.connect(func(_c, _t): _net.send_loaded())
 	_net.rejected.connect(func(reason): print("FAIL  server rejected us: " + reason))
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
+	_local = address == "127.0.0.1" or address == "localhost"
+	_net.notice_received.connect(func(text: String, _c: Color) -> void: _notices.append(text))
 	_run()
 
 
@@ -129,6 +137,20 @@ func _run() -> void:
 	await _wait(interval + 1.5)
 	var gained: int = int(_me.get("gold", 0)) - gold0
 	_check(gained >= int(Shop.rules().passive_gold), "the server pays passive gold (+%d in %.0f s)" % [gained, interval + 1.5])
+
+	if _local:
+		var img := Image.create(320, 180, false, Image.FORMAT_RGB8)
+		img.fill(Color(0.3, 0.55, 1.0))
+		_net.send_playtest_note("server_smoke playtest note", img.save_jpg_to_buffer(0.7),
+			{"Client build": FeedbackReport.game_version(), "Client OS": OS.get_name()})
+		var waited := 0.0
+		while waited < 5.0 and not _notices.has("Playtest note sent. Thanks!"):
+			await _wait(0.1)
+			waited += 0.1
+		_check(_notices.has("Playtest note sent. Thanks!"), "the server saves a playtest note and says so (%.1f s)" % waited)
+		_net.send_playtest_note("second note right away", PackedByteArray(), {})
+		await _wait(1.0)
+		_check(_notices.any(func(t): return str(t).begins_with("Playtest note not saved")), "the server holds back a second note inside the cooldown")
 
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)

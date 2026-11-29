@@ -59,3 +59,25 @@ sudo systemctl restart moba-server@main  # apply env changes
 journalctl -u moba-update@main           # what the updater installed, and when
 sudo systemctl start moba-update@main    # check for a new build right now
 ```
+
+## Reading playtest notes
+
+Players press **F3** in a match to send a short note with a screenshot. The
+server saves them in `/opt/moba/main/playtest_reports` (next to the server
+build, so deploys keep them): one `.txt` and one `.jpg` per note, every note in
+`notes.jsonl`, and `index.html` listing them all, newest first, with their
+screenshots. Each note says who sent it, their Voyager, team, map, match clock
+and both builds.
+
+```sh
+# Copy them all to your PC (PowerShell or any terminal), then open index.html.
+# Log in as moba with the admin key setup-vps.sh installed (add -i <key file>
+# if it isn't your default key):
+scp -r moba@149.28.122.181:/opt/moba/main/playtest_reports .
+# Or read them on the server:
+ssh moba@149.28.122.181 'cat /opt/moba/main/playtest_reports/*.txt'
+journalctl -u moba-server@main | grep "playtest note"   # one line per note
+```
+
+To start fresh for the next session, move the folder away (the server makes a
+new one): `mv /opt/moba/main/playtest_reports ~/playtest_reports_$(date +%F)` (as moba).

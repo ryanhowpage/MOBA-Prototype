@@ -5,7 +5,7 @@ extends CanvasLayer
 ## stats), the item bar, the minimap, the kill feed, the Tab scoreboard, the
 ## recall bar, the talent picker, the respawn timer, the shop window, the
 ## post-game screen (stats and MVP, ui/post_game_screen.gd) and a controls
-## reminder. Every piece only reads game state.
+## reminder, and the playtest note box (F3). Every piece only reads game state.
 
 ## A team buff row was clicked (5v5); main.gd passes it to the controller.
 signal team_buff_pressed(index)
@@ -53,6 +53,10 @@ var _help_keys_version := -1
 var _ping_wheel: PingWheel
 ## Objective respawn timers (ui/objective_timers_panel.gd), top left.
 var _objectives: ObjectiveTimersPanel
+## The playtest note box (F3, ui/playtest_note.gd), lower middle.
+var _note: PlaytestNote
+## Time.get_ticks_msec() of the last note sent (-1: none yet).
+var _last_note_ms := -1
 
 ## Width of the controls reminder box (top right). Long lines wrap inside it,
 ## only between hints, never in the middle of one.
@@ -192,16 +196,26 @@ func _ready() -> void:
 	add_child(_ping_wheel)
 	Pings.ensure().shown.connect(_on_ping_shown)
 
+	# Playtest note box (F3), lower middle above the item bar. Added last so
+	# it gets the keyboard before the rest of the HUD while it is open.
+	_note = PlaytestNote.new()
+	add_child(_note)
+	var nw := PlaytestNote.WIDTH / 2.0
+	_anchor(_note, 0.5, 1.0, 0.5, 1.0, -nw, -330, nw, -230)
+	_note.submitted.connect(_on_note_submitted)
+
 	Game.match_ended.connect(_on_match_ended)
 	# Name the map in the feed as the match starts.
-	(func() -> void: notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)).call_deferred()
+	(func() -> void:
+		notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)
+		notice("Playtest: press %s to send a note with a screenshot" % _k("playtest_note"), Color(0.7, 0.72, 0.78))).call_deferred()
 
 
 func _set_help_expanded(on: bool) -> void:
 	_help_expanded = on
 	_help_keys_version = Keybinds.version
 	if not on:
-		_help.text = "%s: show controls" % _k("toggle_controls")
+		_help.text = _keep_hints_whole(["%s: playtest note   %s: show controls" % [_k("playtest_note"), _k("toggle_controls")]])
 		return
 	var menu_keys := "Esc: leave the match" if online else "%s: Voyager select (restarts)   Esc: main menu" % _k("champion_select")
 	_help.text = _keep_hints_whole([
@@ -219,7 +233,7 @@ func _set_help_expanded(on: bool) -> void:
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
 		menu_keys + "   %s: settings and key bindings" % _k("audio_settings"),
-		"%s: hide controls" % _k("toggle_controls"),
+		"%s: send a playtest note (with a screenshot)   %s: hide controls" % [_k("playtest_note"), _k("toggle_controls")],
 	])
 
 
@@ -337,7 +351,7 @@ func _label(pos: Vector2, font_size: int) -> Label:
 
 
 func _process(_delta: float) -> void:
-	_scores.visible = Input.is_action_pressed("scoreboard")
+	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open()
 	if _help_keys_version != Keybinds.version:
 		_set_help_expanded(_help_expanded)
 	if _post_game != null:
@@ -508,6 +522,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_save_help_expanded(_help_expanded)
 		get_viewport().set_input_as_handled()
 		return
+	if Keybinds.pressed(event, "playtest_note"):
+		get_viewport().set_input_as_handled()
+		open_playtest_note()
+		return
 	if Game.game_over or champ == null or not is_instance_valid(champ):
 		return
 	if Keybinds.pressed(event, "toggle_shop"):
@@ -516,6 +534,54 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and _shop.visible:
 		_shop.hide()
 		get_viewport().set_input_as_handled()
+
+
+## Takes a screenshot and opens the playtest note box (the F3 key). Works any
+## time in a match, after it ends too; one note every PlaytestReports.COOLDOWN seconds.
+func open_playtest_note() -> void:
+	if _note.is_open():
+		return
+	if _last_note_ms >= 0:
+		var left := PlaytestReports.COOLDOWN - (Time.get_ticks_msec() - _last_note_ms) / 1000.0
+		if left > 0.0:
+			notice("You can send another playtest note in %d s." % ceili(left), Color(1.0, 0.8, 0.6))
+			return
+	_note.open(PlaytestNote.capture(get_viewport()))
+
+
+func playtest_note_open() -> bool:
+	return _note != null and _note.is_open()
+
+
+## Online the note goes to the server, which adds the player, Voyager, map
+## and match time and saves it; offline it is saved on this computer.
+func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
+	_last_note_ms = Time.get_ticks_msec()
+	var details := {
+		"Client build": FeedbackReport.game_version(),
+		"Client OS": (OS.get_name() + " " + OS.get_version()).strip_edges(),
+	}
+	if online:
+		var net := DedicatedServer.instance(get_tree())
+		if net.is_client():
+			net.send_playtest_note(text, jpg, details)
+			notice("Sending your playtest note...", DarkRelay.UI_LINE)
+		else:
+			notice("Not connected: the playtest note wasn't sent.", Color(1.0, 0.6, 0.5))
+		return
+	details["Player"] = PlayerProfile.player_name()
+	if champ != null and is_instance_valid(champ):
+		details["Voyager"] = champ.data.display_name
+		details["Team"] = Game.team_name(champ.team)
+	details["Map"] = Game.map_name()
+	details["Match time"] = PlaytestReports.clock_text(Game.match_time)
+	details["Phase"] = "post-game" if Game.game_over else "offline match"
+	details["Server build"] = "(offline)"
+	var path := PlaytestReports.save(text, details, jpg)
+	if path == "":
+		notice("Couldn't save the playtest note.", Color(1.0, 0.6, 0.5))
+	else:
+		notice("Playtest note saved in %s" % ProjectSettings.globalize_path(path.get_base_dir()), DarkRelay.UI_LINE)
 
 
 ## True while a button pressed on the minimap is still held (looking or

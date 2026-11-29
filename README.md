@@ -218,6 +218,7 @@ lobby and the next draft.
 | F10 | Settings: windowed or fullscreen, volume per bus, mute, Key bindings (remap every key above) |
 | F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
 | F2 | Show or hide the controls reminder (top right). It's open in your first match, then remembers your choice (`user://hud.cfg`) |
+| F3 | Playtest note: type a line about what just happened and press Enter; it's sent with a screenshot (see [Playtest notes](#playtest-notes-f3)) |
 
 **Shop:** type in the search box to find items by name or stat ("AP", "lifesteal"; several words must all match), and click the stat chips under it (AD, AP, Crit, Tenacity and so on, one per stat any item gives) to see only items with those stats; several chips need all of them, and **Clear filters** resets. Enter, Esc or a click anywhere else hands the keys back to the game. Left-click an item for its stats and its **build path**: what it builds into on top, the item, and its recipe tree down to base components, with each part's cost and the parts you own framed green; click any part to open it, right-click to buy it. Right-click an item (or press Buy) to buy. Test: `godot --headless --path . res://tests/shop_search_smoke.tscn` (add `-- /tmp/shots` without `--headless` for screenshots). Buying, selling and undo work inside your fountain or anywhere while you're dead and waiting to respawn; you can browse anywhere. (Tests: `godot --headless --path . res://tests/shop_while_dead_smoke.tscn` offline; online, start `res://tests/shop_dead_server.tscn -- --port=7777 --quick-draft` and run `res://tests/shop_dead_client.tscn -- --port=7777`.) Prices show what you'd pay now, after components you own. At the top, "Recommended for <Voyager>" shows that Voyager's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
 
@@ -582,6 +583,15 @@ The main menu's **Feedback / Report bug** button opens a form: Bug or Feedback, 
 3. Export as usual. Both export presets bundle `feedback.cfg`, so players' copies can send reports.
 
 Without a `feedback.cfg` the form still opens but says reports aren't set up and Send stays off. A `user://feedback.cfg` overrides the project one, and the `RELAY_FEEDBACK_WEBHOOK` environment variable overrides both. Anyone who digs the URL out of the game files could post to that channel; if that happens, delete the webhook in Discord, make a new one and re-export. Test: `godot --headless --path . res://tests/feedback_smoke.tscn` (uses a fake webhook on 127.0.0.1).
+
+## Playtest notes (F3)
+
+During a match (or on the post-game screen), **F3** takes a screenshot and opens a small box in the lower middle of the screen. Type one line (up to 500 characters) and press **Enter** to send it; **Esc**, or F3 again on an empty box, cancels. The match keeps running and the mouse still plays; only the keyboard goes to the box, so typing never casts, buys or restarts anything. One note every 15 seconds. F3 can be remapped in Key bindings ("Playtest note").
+
+- **Online**, the note goes to the server, which adds the player's name, Voyager, team, map, match clock, its own build and the client's build, saves it, prints one line to its log and answers "Playtest note sent. Thanks!" in the kill feed. On the live VPS notes land in `/opt/moba/main/playtest_reports` (see [deploy/server/README.md](deploy/server/README.md#reading-playtest-notes)).
+- **Offline**, the game saves the note itself and the feed says where: a `playtest_reports` folder next to the game's exe, or the user data folder (`%APPDATA%\Godot\app_userdata\Ryan's Relay\playtest_reports` on Windows) if that isn't writable or the game runs from the editor.
+
+Each note is `<date>_<time>_<player>.txt` (details, then the note) plus `<same name>.jpg` (the screenshot, at most 1024 px wide). `notes.jsonl` has every note one per line, and `index.html` lists them all, newest first, with their screenshots: copy the folder and open `index.html`. Code: `ui/playtest_note.gd` (the box), `core/playtest_reports.gd` (saving), `DedicatedServer.rpc_playtest_note` (protocol 30). Tests: `godot --headless --path . res://tests/playtest_note_smoke.tscn` offline, and `tests/server_smoke.tscn` against a local server checks the server saves one.
 
 ## Tuning
 
