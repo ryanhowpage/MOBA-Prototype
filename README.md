@@ -217,7 +217,7 @@ lobby and the next draft.
 | F1 | Back to Voyager select (restarts the match) |
 | F10 | Settings: windowed or fullscreen, volume per bus, mute, Key bindings (remap every key above) |
 | F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
-| F2 | Show or hide the controls reminder (top right) |
+| F2 | Show or hide the controls reminder (top right). It's open in your first match, then remembers your choice (`user://hud.cfg`) |
 
 **Shop:** type in the search box to find items by name or stat ("AP", "lifesteal"; several words must all match), and click the stat chips under it (AD, AP, Crit, Tenacity and so on, one per stat any item gives) to see only items with those stats; several chips need all of them, and **Clear filters** resets. Enter, Esc or a click anywhere else hands the keys back to the game. Left-click an item for its stats and its **build path**: what it builds into on top, the item, and its recipe tree down to base components, with each part's cost and the parts you own framed green; click any part to open it, right-click to buy it. Right-click an item (or press Buy) to buy. Test: `godot --headless --path . res://tests/shop_search_smoke.tscn` (add `-- /tmp/shots` without `--headless` for screenshots). Buying, selling and undo work inside your fountain or anywhere while you're dead and waiting to respawn; you can browse anywhere. (Tests: `godot --headless --path . res://tests/shop_while_dead_smoke.tscn` offline; online, start `res://tests/shop_dead_server.tscn -- --port=7777 --quick-draft` and run `res://tests/shop_dead_client.tscn -- --port=7777`.) Prices show what you'd pay now, after components you own. At the top, "Recommended for <Voyager>" shows that Voyager's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
 
@@ -385,8 +385,10 @@ player's value is divided by the best value anyone reached that match, so the
 leader gets 1.0 and everyone else a share. Each share is multiplied by its
 weight and the results are added. Kill participation is already a share
 ((kills + assists) / the team's kills, capped at 1), so it isn't divided
-again. Winners get +10% on top. Highest score is MVP; ties go to the better
-KDA, then more damage to Voyagers.
+again. Winners get +10% on top. The MVP is the winning team's highest score;
+the highest score on a losing team gets the silver **ACE** badge (named on
+the MVP card and in the table). Ties go to the better KDA, then more damage
+to Voyagers.
 
 | Metric | Weight | What it measures |
 | --- | --- | --- |

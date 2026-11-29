@@ -82,6 +82,14 @@ static func team_gold(team: int) -> int:
 	return total
 
 
+## The teams in play in the order every HUD panel lists them: in 3v3v3 Blue,
+## Green, Red (left to right on the top bar and the gold strip, the order
+## their bases sit on the map); otherwise Blue, Red.
+static func display_teams() -> Array:
+	var order := [Game.TEAM_BLUE, Game.TEAM_GREEN, Game.TEAM_RED] if Game.team_count > 2 else [Game.TEAM_BLUE, Game.TEAM_RED]
+	return order.filter(func(t) -> bool: return Game.teams().has(t))
+
+
 func _teams() -> Array:
 	var out := [[], [], []]
 	for u in Game.units:
@@ -117,7 +125,7 @@ func _draw() -> void:
 	var y := TITLE_H + SUMMARY_H
 	_draw_headers(font, y)
 	y += HEADER_H
-	for t in Game.teams():
+	for t in display_teams():
 		var col := Game.team_color(t)
 		var kills := 0
 		for c in teams[t]:

@@ -230,8 +230,11 @@ static func metric_values(r: Dictionary, team_kills: int) -> Dictionary:
 	}
 
 
-## Adds "score", "parts" (metric -> points) and "mvp" to every row. See
-## MvpRules for the formula. Exactly one row gets mvp = true (none if empty).
+## Adds "score", "parts" (metric -> points), "mvp" and "ace" to every row.
+## See MvpRules for the formula. Exactly one row gets mvp = true (none if
+## empty). Once the match has a winner, the MVP is the winning team's best
+## player, and the best player on a losing team gets ace = true (the second
+## badge); while it's still running, the best player overall is MVP.
 static func score_rows(rows: Array, winner_team: int, rules: MvpRules = null) -> void:
 	if rows.is_empty():
 		return
@@ -264,11 +267,25 @@ static func score_rows(rows: Array, winner_team: int, rules: MvpRules = null) ->
 		r["score"] = snappedf(total, 0.1)
 		r["parts"] = parts
 		r["mvp"] = false
-	var top: Dictionary = rows[0]
-	for r in rows:
+		r["ace"] = false
+	var winners := rows.filter(func(r) -> bool: return int(r.team) == winner_team)
+	if winner_team < 0 or winners.is_empty():
+		_best_of(rows, rows, values)["mvp"] = true
+		return
+	_best_of(winners, rows, values)["mvp"] = true
+	var losers := rows.filter(func(r) -> bool: return int(r.team) != winner_team)
+	if not losers.is_empty():
+		_best_of(losers, rows, values)["ace"] = true
+
+
+## The best-scoring row of `pick` (a subset of `rows`; `values` lines up with
+## `rows`).
+static func _best_of(pick: Array, rows: Array, values: Array) -> Dictionary:
+	var top: Dictionary = pick[0]
+	for r in pick:
 		if _beats(r, top, values[rows.find(r)], values[rows.find(top)]):
 			top = r
-	top["mvp"] = true
+	return top
 
 
 static func _beats(a: Dictionary, b: Dictionary, va: Dictionary, vb: Dictionary) -> bool:

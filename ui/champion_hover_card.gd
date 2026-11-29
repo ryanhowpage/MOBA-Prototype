@@ -10,8 +10,8 @@ extends PanelContainer
 ## It ignores the mouse, so it never blocks the cards underneath. Read-only:
 ## it only displays champion data.
 
-const WIDTH := 300.0
-const PREVIEW_HEIGHT := 250.0
+const WIDTH := 280.0
+const PREVIEW_HEIGHT := 170.0
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_KEY_OFF := Color(0.45, 0.5, 0.6)
 
@@ -66,7 +66,7 @@ func _init() -> void:
 	box.add_child(_ability_title)
 	_ability_body = _label(13)
 	_ability_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ability_body.custom_minimum_size = Vector2(WIDTH, 72)
+	_ability_body.custom_minimum_size = Vector2(WIDTH, 36)
 	box.add_child(_ability_body)
 	_ability_cost = _label(12, COL_DIM)
 	box.add_child(_ability_cost)
@@ -156,7 +156,7 @@ func _draw_ability() -> void:
 		var col := VBoxContainer.new()
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_theme_constant_override("separation", 0)
-		var t := AbilityIcons.rect(icon, 40)
+		var t := AbilityIcons.rect(icon, 32)
 		t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		t.modulate = Color.WHITE if i == _slot else Color(1, 1, 1, 0.45)
 		col.add_child(t)

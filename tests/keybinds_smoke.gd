@@ -281,9 +281,12 @@ func _match_checks() -> void:
 	_check(hud._shop.visible, "O opens the shop")
 	await _key(KEY_O)
 	_check(not hud._shop.visible, "O closes it")
+	hud._set_help_expanded(true)
 	await _frames(2)
-	_check(hud._help.text.contains("O: shop"), "the controls reminder shows O for the shop")
-	_check(hud._help.text.contains("J Ctrl+W") or hud._help.text.contains("J/"), "and the moved learn key")
+	# Spaces inside a hint are no-break spaces, so the box wraps between hints.
+	var help_text := hud._help.text.replace("\u00a0", " ")
+	_check(help_text.contains("O: shop"), "the controls reminder shows O for the shop")
+	_check(help_text.contains("J Ctrl+W") or help_text.contains("J/"), "and the moved learn key")
 
 	Keybinds.bind("item_slot_1", 0, _ev(KEY_1, false, true), false)
 	await _frames(3)

@@ -97,7 +97,9 @@ signal disconnected
 ##     rpc_pick_relic; private state carries "relic" and "buffs"), and
 ##     effect events follow terrain sight (shots fired from fog are sent
 ##     once they come into view).
-const PROTOCOL_VERSION := 28
+## 29: post-game rows carry "ace" (the losing side's best player), and the
+##     MVP comes from the winning team.
+const PROTOCOL_VERSION := 29
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

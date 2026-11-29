@@ -1,8 +1,10 @@
 class_name PostGameScreen
 extends Control
 ## The post-game lobby screen, shown when a match ends (single player and
-## online). Victory or defeat, the map and match length, the MVP with the
-## three things that earned it, and a table of every champion's stats grouped
+## online). Victory or defeat, the map and match length, the MVP (the
+## winning team's best player) with the three things that earned it, the ACE
+## (the best player on a losing team, named on the MVP card and badged in
+## silver in the table), and a table of every champion's stats grouped
 ## by team: K/D/A, KDA, CS, gold earned, damage to champions (split into
 ## kinetic, energy and true), damage taken, mitigated, healing, shielding,
 ## crowd control, tower and objective takedowns, wards and MVP score. The best
@@ -22,6 +24,8 @@ const FOOT_H := 34.0
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
+## The ACE badge: the best player on a losing team (silver, next to gold MVP).
+const COL_ACE := Color(0.78, 0.84, 0.95)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_WIN := Color(0.6, 0.85, 1.0)
 const COL_LOSS := Color(1.0, 0.55, 0.5)
@@ -33,9 +37,9 @@ const COLUMNS := [
 	["Voyager", 14.0, 196.0, ""],
 	["Lvl", 212.0, 34.0, "level"],
 	["K / D / A", 248.0, 84.0, ""],
-	["KDA", 334.0, 46.0, "kda"],
-	["CS", 382.0, 44.0, "farm"],
-	["Gold", 428.0, 60.0, "gold_earned"],
+	["KDA", 334.0, 40.0, "kda"],
+	["CS", 376.0, 36.0, "farm"],
+	["Gold earned", 414.0, 76.0, "gold_earned"],
 	["Damage to Voyagers", 492.0, 170.0, "damage"],
 	["Taken", 666.0, 62.0, "taken"],
 	["Mitigated", 730.0, 70.0, "damage_mitigated"],
@@ -102,7 +106,9 @@ func _team_ids() -> Array:
 	for r in rows:
 		if not out.has(int(r.team)):
 			out.append(int(r.team))
-	out.sort()
+	# Blue, Green, Red: the order the top bar and scoreboard use.
+	var rank := [Game.TEAM_BLUE, Game.TEAM_GREEN, Game.TEAM_RED]
+	out.sort_custom(func(a, b) -> bool: return rank.find(a) < rank.find(b))
 	# The viewer's team first.
 	if out.has(my_team):
 		out.erase(my_team)
@@ -230,6 +236,10 @@ func _draw_mvp(font: Font, y: float) -> void:
 	# Line: K/D/A, score, then the top reasons.
 	var right := card.position.x + 470.0
 	draw_string(font, Vector2(right, card.position.y + 26), "%d / %d / %d   Score %.1f" % [r.kills, r.deaths, r.assists, r.score], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
+	for other in rows:
+		if other.get("ace", false):
+			var ace_text: String = "ACE  %s (%s)%s" % [other.name, team_name(int(other.team)), "  (you)" if _is_me(other) else ""]
+			draw_string(font, Vector2(card.position.x, card.position.y + 26), ace_text, HORIZONTAL_ALIGNMENT_RIGHT, card.size.x - 18, 14, COL_ACE)
 	var reasons := MatchStats.top_reasons(r, 3)
 	var x := right
 	for m in reasons:
@@ -288,9 +298,11 @@ func _draw_row(font: Font, r: Dictionary, y: float, col: Color) -> void:
 	draw_circle(Vector2(c0[1] + 7, y + ROW_H / 2.0), 6.0, col)
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
 	draw_string(font, Vector2(c0[1] + 20, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, c0[2] - 20, 15, Color(1, 1, 1))
-	if r.get("mvp", false):
+	if r.get("mvp", false) or r.get("ace", false):
 		var nw := minf(font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, c0[2] - 60)
-		draw_string(font, Vector2(c0[1] + 26 + nw, base), "MVP", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COL_GOLD)
+		var badge := "MVP" if r.get("mvp", false) else "ACE"
+		var bcol := COL_GOLD if r.get("mvp", false) else COL_ACE
+		draw_string(font, Vector2(c0[1] + 26 + nw, base), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, bcol)
 	_cell(font, 1, base, str(r.level), "level", r)
 	_cell(font, 2, base, "%d / %d / %d" % [r.kills, r.deaths, r.assists], "", r)
 	_cell(font, 3, base, "%.1f" % column_value(r, "kda"), "kda", r)

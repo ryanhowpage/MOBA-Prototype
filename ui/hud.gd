@@ -44,6 +44,9 @@ var _buffs: TeamBuffBar
 var _relic: Label
 var _relic_picker: RelicPicker
 var _help_expanded := true
+## True while the Tab scoreboard or the post-game screen covers the middle of
+## the screen: the controls reminder and the left side panels hide meanwhile.
+var _overlay_open := false
 ## Keybinds.version the controls reminder was written for.
 var _help_keys_version := -1
 ## The ping wheel (ui/ping_wheel.gd), opened by the player controller.
@@ -51,8 +54,11 @@ var _ping_wheel: PingWheel
 ## Objective respawn timers (ui/objective_timers_panel.gd), top left.
 var _objectives: ObjectiveTimersPanel
 
-## Width of the controls reminder box (top right). Long lines wrap inside it.
+## Width of the controls reminder box (top right). Long lines wrap inside it,
+## only between hints, never in the middle of one.
 const HELP_WIDTH := 430.0
+## Remembers whether the controls reminder is open (F2) between matches.
+const HUD_CONFIG := "user://hud.cfg"
 const FEED_HEIGHT := 170.0
 const FEED_WIDTH := 404.0
 ## Room for two kill feed lines, the least it keeps in a short window.
@@ -168,7 +174,7 @@ func _ready() -> void:
 	_help.modulate = Color(1, 1, 1, 0.75)
 	_help.resized.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
-	_set_help_expanded(true)
+	_set_help_expanded(_load_help_expanded())
 
 	# Added last so it draws over everything else.
 	_shop = ShopPanel.new()
@@ -179,9 +185,7 @@ func _ready() -> void:
 	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -960, 48, -16, -210)
 	_shop.custom_minimum_size = Vector2(0, 528)
 	# The controls reminder sits under the shop; hide it while the shop is open.
-	_shop.visibility_changed.connect(func() -> void:
-		_help.visible = not _shop.visible
-		_place_feed())
+	_shop.visibility_changed.connect(_refresh_side_panels)
 
 	# Ping wheel over everything; team pings go in the feed.
 	_ping_wheel = PingWheel.new()
@@ -200,7 +204,7 @@ func _set_help_expanded(on: bool) -> void:
 		_help.text = "%s: show controls" % _k("toggle_controls")
 		return
 	var menu_keys := "Esc: leave the match" if online else "%s: Voyager select (restarts)   Esc: main menu" % _k("champion_select")
-	_help.text = "\n".join([
+	_help.text = _keep_hints_whole([
 		"Right-click: move / attack   %s + left-click: attack-move   %s: stop" % [_k("attack_move"), _k("stop")],
 		"%s: abilities at cursor   %s: learn a rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
 				_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
@@ -217,6 +221,53 @@ func _set_help_expanded(on: bool) -> void:
 		menu_keys + "   %s: settings and key bindings" % _k("audio_settings"),
 		"%s: hide controls" % _k("toggle_controls"),
 	])
+
+
+## Joins the reminder's lines. Each line holds hints three spaces apart; the
+## spaces inside a hint become no-break spaces, so a narrow box wraps between
+## hints ("C: attack range" stays on one line) and never in the middle of one.
+static func _keep_hints_whole(lines: Array) -> String:
+	var out: Array = []
+	for line in lines:
+		var hints: Array = []
+		for hint in str(line).split("   ", false):
+			hints.append(hint.strip_edges().replace(" ", "\u00a0"))
+		out.append("   ".join(hints))
+	return "\n".join(out)
+
+
+## The F2 state saved last time, or open on the very first match. After that
+## first match it starts folded unless the player opens it again with F2.
+func _load_help_expanded() -> bool:
+	var cfg := ConfigFile.new()
+	cfg.load(HUD_CONFIG)
+	if cfg.has_section_key("controls", "expanded"):
+		return bool(cfg.get_value("controls", "expanded"))
+	cfg.set_value("controls", "expanded", false)
+	cfg.save(HUD_CONFIG)
+	return true
+
+
+func _save_help_expanded(on: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(HUD_CONFIG)
+	cfg.set_value("controls", "expanded", on)
+	cfg.save(HUD_CONFIG)
+
+
+## Shows the controls reminder only when nothing covers it (shop, Tab
+## scoreboard, post-game screen, match over), and hides the left side panels
+## (team buffs, relic, objective timers) under a full-screen overlay.
+func _refresh_side_panels() -> void:
+	if _help == null:
+		return
+	var help_on := not _overlay_open and not (_shop != null and _shop.visible) and not Game.game_over
+	if _help.visible != help_on:
+		_help.visible = help_on
+	for c in [_buffs, _relic, _objectives]:
+		if c != null and is_instance_valid(c):
+			c.visible = not _overlay_open
+	_place_feed()
 
 
 ## The key bound to `action`, for the controls reminder.
@@ -292,6 +343,10 @@ func _process(_delta: float) -> void:
 	if _post_game != null:
 		# Holding Tab after the match swaps to the classic scoreboard.
 		_post_game.visible = not _scores.visible
+	var overlay := _scores.visible or (_post_game != null and _post_game.visible)
+	if overlay != _overlay_open:
+		_overlay_open = overlay
+		_refresh_side_panels()
 	if champ == null or not is_instance_valid(champ):
 		return
 	_update_bonds(_delta)
@@ -450,6 +505,7 @@ func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if Keybinds.pressed(event, "toggle_controls"):
 		_set_help_expanded(not _help_expanded)
+		_save_help_expanded(_help_expanded)
 		get_viewport().set_input_as_handled()
 		return
 	if Game.game_over or champ == null or not is_instance_valid(champ):
