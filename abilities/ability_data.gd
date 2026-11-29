@@ -367,6 +367,10 @@ extends Resource
 ## ally_heal: heals this much more (0.25 = +25%) for each allied Voyager
 ## who is dead when it is cast (Chorus's Broadcast).
 @export var heal_per_dead_ally := 0.0
+## ally_shield: everyone it shields also gets this much bonus armor and
+## energy resist for the shield's duration (Lumen's Halo Field).
+@export var resist_buff := 0.0
+@export var resist_buff_per_rank := 0.0
 
 @export_group("Ranks")
 ## Added per rank above 1. Leave at 0 for values that don't change.
@@ -443,6 +447,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)
 	c.ring_heal_pct = ring_heal_pct + ring_heal_pct_per_rank * n
 	c.self_shield = self_shield + self_shield_per_rank * n
+	c.resist_buff = resist_buff + resist_buff_per_rank * n
 	for f in mods:
 		if not (f in c):
 			continue

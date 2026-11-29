@@ -2,6 +2,18 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "f2172a4",
+			"date": "2026-11-29",
+			"commit": "f2172a4",
+			"title": "Lumen survives: sturdier, faster, a stronger Glint slow and a Halo Field that protects Lumen too",
+			"notes": [
+				"Lumen: health 520 → 560, Kinetic Resist 18 → 23 (+3.8 per level, was +3.5), move speed 3.8 → 3.95.",
+				"Lumen, Glint: slows 50% (was 25%).",
+				"Lumen, Halo Field: also shields Lumen, and every Voyager it shields gets +10 / 15 / 20 / 25 Kinetic Resist and Energy Resist while the shield lasts.",
+				"Lumen, Triage Protocol (passive): heals Voyagers below 25% health 150% more."
+			]
+		},
+		{
 			"build": "7b83378",
 			"date": "2026-11-29",
 			"commit": "7b83378",

@@ -1526,6 +1526,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 					continue
 				# Per-mode boost for what you give allies (ModeRules), not yourself.
 				var given: float = amt if u == self else amt * Game.mode_rules().ally_heal_shield_mult
+				if p.low_health_bonus > 0.0 and u.hp < u.max_hp * p.low_health_below:
+					given *= 1.0 + p.low_health_bonus
 				if eff == "heal_allies":
 					u.heal(given, self)
 				else:

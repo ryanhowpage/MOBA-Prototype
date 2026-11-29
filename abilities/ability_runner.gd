@@ -457,6 +457,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			for u in ally_recipients(caster, main_t, a):
 				var share := 1.0 if (u == main_t or (a.also_caster and u == caster)) else a.splash_share
 				_give_shield(u, ally_amount(caster, u, amount) * share, a.duration, caster)
+				if a.resist_buff > 0.0 and u.has_method("apply_resist_bonus"):
+					u.apply_resist_bonus(a.resist_buff, a.duration)
 				if a.removes_slows:
 					u.slow_time = 0.0
 				_ally_extras(u, a)

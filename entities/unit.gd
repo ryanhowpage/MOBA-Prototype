@@ -158,6 +158,10 @@ var stasis_time := 0.0
 var guard_by = null
 var guard_share := 0.0
 var guard_time := 0.0
+## Bonus armor and energy resist from an ally's shield (Halo Field), while
+## resist_bonus_time lasts.
+var resist_bonus := 0.0
+var resist_bonus_time := 0.0
 ## True while this unit is taking damage redirected to it, so two units
 ## guarding each other can't bounce it back and forth.
 var _taking_redirect := false
@@ -274,6 +278,8 @@ func _simulate(delta: float) -> void:
 		return
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
+	if resist_bonus_time > 0.0:
+		resist_bonus_time = maxf(0.0, resist_bonus_time - delta)
 	if blind_time > 0.0:
 		blind_time = maxf(0.0, blind_time - delta)
 	if sight_cap_time > 0.0:
@@ -413,10 +419,10 @@ func in_attack_range(t) -> bool:
 func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC) -> float:
 	match kind:
 		DMG_ENERGY:
-			return Unit.mitigate(amount, t.energy_resist, energy_pen, flat_energy_pen)
+			return Unit.mitigate(amount, t.energy_resist + t.bonus_resist(), energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
-	return Unit.mitigate(amount, t.armor * (1.0 - t.armor_shred()), armor_pen, flat_armor_pen)
+	return Unit.mitigate(amount, t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), armor_pen, flat_armor_pen)
 
 
 ## Kinetic damage after `t`'s armor. Kept for callers written before damage
@@ -549,7 +555,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	elif kind == DMG_TRUE:
 		dmg = amount
 	else:
-		dmg = Unit.mitigate(amount, energy_resist if kind == DMG_ENERGY else armor)
+		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
 	var dealt := dmg
 	# Post-game stats: what landed, without overkill.
 	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield), maxf(0.0, amount - dealt), kind)
@@ -705,6 +711,20 @@ func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) 
 	shred_pct_per = maxf(pct_per, shred_pct_per if shred_time > 0.0 else 0.0)
 	shred_stacks = mini(shred_stacks + stacks, maxi(max_stacks, 1))
 	shred_time = maxf(shred_time, duration)
+
+
+## Gives `amount` bonus armor and energy resist for `duration` seconds
+## (the larger of this and any bonus already running).
+func apply_resist_bonus(amount: float, duration: float) -> void:
+	if not alive or amount <= 0.0 or duration <= 0.0:
+		return
+	resist_bonus = maxf(amount, resist_bonus if resist_bonus_time > 0.0 else 0.0)
+	resist_bonus_time = maxf(resist_bonus_time, duration)
+
+
+## Bonus armor and energy resist right now (Halo Field).
+func bonus_resist() -> float:
+	return resist_bonus if resist_bonus_time > 0.0 else 0.0
 
 
 ## Share of armor cut by shred right now (0-0.9).
@@ -937,6 +957,7 @@ func die(killer) -> void:
 		targetable = true
 	stasis_time = 0.0
 	guard_time = 0.0
+	resist_bonus_time = 0.0
 	leash_time = 0.0
 	leash_by = null
 	Game.unit_died.emit(self, killer)
