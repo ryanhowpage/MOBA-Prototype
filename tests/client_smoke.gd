@@ -5,6 +5,8 @@ extends Node
 ##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/beepis.tres
 ## Options: --address=<server>  --port=N  --champion=res://data/x.tres  --stay=SECONDS
 ##   --fx  build ability and recall effects even headless (they're checked too)
+##   --sound  play sound even headless, and check our cast makes our Voyager's
+##            own sound and Voyagers' attacks are heard (from server events)
 ## It joins like the main menu does, opens the real client scene and plays a
 ## little through the same objects the mouse and keyboard use (NetChampion
 ## orders, the shop): it checks the HUD and puppets appear, a move order moves
@@ -19,6 +21,8 @@ extends Node
 ## with them, that F reaches the server, and that everyone's spells arrive.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+var _sound := false
+var _sounds: Array = []
 var _failures := 0
 var _net: DedicatedServer
 var _pilot: DraftAutopilot
@@ -53,6 +57,11 @@ func _start() -> void:
 			_stay = a.get_slice("=", 1).to_float()
 		elif a == "--fx":
 			AbilityFx.force = true
+		elif a == "--sound":
+			_sound = true
+			Audio.enabled = true
+			Audio.cull_distance = INF
+			Audio.played.connect(func(snd: String) -> void: _sounds.append(snd))
 	# Never hang a test run: give up after two minutes (plus any --stay).
 	get_tree().create_timer(120.0 + _stay).timeout.connect(func() -> void:
 		_check(false, "finished in time")
@@ -170,6 +179,15 @@ func _run() -> void:
 		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s starts its cooldown on screen at once" % key)
 		await _wait(0.5)
 		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s put it on cooldown (%.1f s)" % [key, me.cooldowns.get(key, 0.0)])
+		if _sound:
+			var own := "champions/%s_%s" % [Audio.voice_id(me), key.to_lower()]
+			var t2 := 0.0
+			while not _sounds.has(own) and t2 < 3.0:
+				await _wait(0.25)
+				t2 += 0.25
+			_check(_sounds.has(own), "our %s makes our Voyager's own sound online (%s)" % [key, own])
+			await _wait(1.0)
+			_check(_sounds.count(own) == 1, "it plays once, not again when the server's echo arrives (%d)" % _sounds.count(own))
 
 	# Utility spells chosen in the draft; F (Barrier Pulse) goes to the server.
 	await _wait(0.5)
@@ -350,6 +368,15 @@ func _run() -> void:
 
 	await _test_predicted_windup(me)
 
+	if _sound:
+		var is_attack := func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack")
+		var t3 := 0.0
+		# Bots reach the lanes and start trading within a few seconds.
+		while _sounds.filter(is_attack).is_empty() and t3 < 25.0:
+			await _wait(0.5)
+			t3 += 0.5
+		var attacks := _sounds.filter(is_attack)
+		_check(attacks.size() > 0, "Voyagers' basic attacks are heard online (%d)" % attacks.size())
 	if _stay > 0.0:
 		print("Staying %.0f s..." % _stay)
 		await _wait(_stay)

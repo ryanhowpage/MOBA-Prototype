@@ -1159,7 +1159,7 @@ func _roster_rows() -> Array:
 
 ## Casts, hits, buffs and passives clients draw effects for (visuals/fx_director.gd).
 func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
-	if is_server and world != null and kind in FxDirector.KINDS:
+	if is_server and world != null and (kind in FxDirector.KINDS or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and unit.is_champion)):
 		_new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
 
 

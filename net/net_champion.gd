@@ -63,6 +63,9 @@ var _server_windup_usec := 0
 ## Effect keys of casts we already drew ourselves -> when to stop expecting
 ## the server's echo (usec); see consume_predicted_fx.
 var _predicted_fx := {}
+## Swings we already played the attack sound for -> when to stop expecting
+## the server's echo of each (usec); see consume_attack_echo.
+var _attack_echoes: Array = []
 
 
 func _process(delta: float) -> void:
@@ -109,6 +112,10 @@ func _predict_windup(delta: float) -> void:
 		if _pred_windup < 0.0:
 			var behind := net.round_trip_ms() / 2000.0 + 1.5 / float(maxi(1, Engine.physics_ticks_per_second))
 			_hold_until_usec = Time.get_ticks_usec() + int(behind * 1000000.0)
+			if attack_target != null and is_instance_valid(attack_target):
+				# The swing's sound too, now; the server's echo of it is skipped.
+				Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
+				_attack_echoes.append(Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.4) * 1000000.0))
 		return
 	if attack_target == null or not attack_target.targetable or not alive or is_stunned() \
 			or in_stasis() or dashing or channel_left > 0.0 or not in_attack_range(attack_target):
@@ -159,6 +166,18 @@ func is_winding_up() -> bool:
 	if Time.get_ticks_usec() < _swallow_until_usec:
 		return false  # the server's copy of a swing we already showed
 	return super.is_winding_up()
+
+
+## True (once) if the server's attack event is the echo of a swing whose
+## sound we already played (see _predict_windup).
+func consume_attack_echo() -> bool:
+	var now := Time.get_ticks_usec()
+	while not _attack_echoes.is_empty() and _attack_echoes[0] < now:
+		_attack_echoes.pop_front()
+	if _attack_echoes.is_empty():
+		return false
+	_attack_echoes.pop_front()
+	return true
 
 
 ## True (once) if the server's cast effect `st` is the echo of a cast we
@@ -298,10 +317,12 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		cooldowns[key] = cooldown_after_haste(a)
 	if model != null:
 		model.on_cast(a.kind)
+	# Heard now too; the server's echo of the cast is skipped (consume_predicted_fx).
+	Audio.play_cast(self, key, a.kind, global_position)
+	_predicted_fx[FxCatalog.key_for(self, a)] = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.5) * 1000000.0)
 	if AbilityFx.enabled():
 		var ev := FxDirector.describe("cast", self, global_position, {"ability": a, "key": key, "point": target_point})
 		FxDirector.play(ev)
-		_predicted_fx[ev.st] = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.5) * 1000000.0)
 
 
 func use_active(index: int, target_point: Vector3) -> bool:

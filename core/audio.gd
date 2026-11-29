@@ -363,32 +363,10 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		return
 	match kind:
 		"cast":
-			if not _heard(unit):
-				return
 			var a: AbilityData = info.get("ability")
-			var key: String = info.get("key", "")
-			var own := champion_sound(unit, key.to_lower())
-			if own != "":
-				# The champion's own cast; its ultimate already has the big swell.
-				play_at(own, pos, 0.0, "cast_" + (a.kind if a != null else "skillshot"))
-			else:
-				if a != null:
-					play_at(SPELL_SOUNDS.get(a.kind, "cast_" + a.kind), pos)
-				if key == "R":
-					play_at("cast_ult", pos)
-			if key == "R":
-				play_voice_for(unit, "ultimate")
+			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)
 		"attack":
-			if not _heard(unit):
-				return
-			if unit is Tower:
-				play_at("tower_shot", pos)
-			elif unit is Minion or unit is Monster:
-				play_at("attack_ranged" if info.get("ranged", false) else "attack_melee", pos, -6.0)
-			else:
-				var generic := "attack_ranged" if info.get("ranged", false) else "attack_melee"
-				var own := champion_sound(unit, "attack")
-				play_at(own if own != "" else generic, pos, 2.0 if info.get("empowered", false) else 0.0, generic)
+			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos)
 		"hit":
 			if not _heard(unit):
 				return
@@ -474,6 +452,58 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"relay_gate_taken":
 			play_ui("relay_gate_taken")
 			_announce_for_team(info.get("team", -1), "relay_gate_taken", "relay_gate_lost")
+
+
+## A cast by `unit`: its own sound for ability `key` (Q, W, E, R) or the
+## sound for ability kind `kind`, and the ultimate swell and voice line for R.
+func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	var own := champion_sound(unit, key.to_lower())
+	if own != "":
+		# The champion's own cast; its ultimate already has the big swell.
+		play_at(own, pos, 0.0, "cast_" + (kind if kind != "" else "skillshot"))
+	else:
+		if kind != "":
+			play_at(SPELL_SOUNDS.get(kind, "cast_" + kind), pos)
+		if key == "R":
+			play_at("cast_ult", pos)
+	if key == "R":
+		play_voice_for(unit, "ultimate")
+
+
+## A basic attack by `unit` (towers, minions and monsters have their own).
+func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	if unit is Tower:
+		play_at("tower_shot", pos)
+	elif unit is Minion or unit is Monster:
+		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
+	else:
+		var generic := "attack_ranged" if ranged else "attack_melee"
+		var own := champion_sound(unit, "attack")
+		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
+
+
+## Online: the sound for an effect event from the server (FxDirector.decode).
+## Puppets never emit Game.fx, so without this an online client heard no
+## casts or Voyager attacks at all.
+func play_net_event(ev: Dictionary) -> void:
+	if not enabled:
+		return
+	var u = ev.get("unit")
+	if u == null or not is_instance_valid(u):
+		return
+	var pos := Vector3(float(ev.get("x", u.global_position.x)), u.global_position.y, float(ev.get("z", u.global_position.z)))
+	match ev.get("e", ""):
+		"cast":
+			var st: String = ev.get("st", "")
+			var key := st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
+			play_cast(u, key, ev.get("ak", ""), pos)
+		"attack":
+			var d = u.get("data")
+			play_attack(u, d != null and d.projectile_speed > 0.0, ev.get("emp", false), pos)
 
 
 func _stop_channel(unit) -> void:
