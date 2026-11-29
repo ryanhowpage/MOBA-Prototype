@@ -61,9 +61,9 @@ const RECIPES := {
 	"goobler:R": ["C8261E", "FF7A3A", "debris", "waves", "nova", ""],
 	"passive:goobler": ["FFE9A8", "FF6A3A", "debris", "", "spiral", ""],
 
-	"vigil:Q": ["9A7FE8", "4FC3F7", "crystal", "", "burst", "lance"],
+	"vigil:Q": ["6A4FB8", "4FC3F7", "crystal", "chevrons", "pillar", ""],
 	"vigil:W": ["B39CFF", "FFFFFF", "crystal", "cracks", "ring", ""],
-	"vigil:E": ["6A4FB8", "4FC3F7", "crystal", "chevrons", "pillar", ""],
+	"vigil:E": ["9A7FE8", "4FC3F7", "crystal", "", "burst", "lance"],
 	"vigil:R": ["C9A6FF", "6A4FB8", "crystal", "cracks", "nova", ""],
 	"passive:vigil": ["8F7AE0", "E8ECF4", "crystal", "", "crown", ""],
 

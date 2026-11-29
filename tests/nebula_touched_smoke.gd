@@ -280,14 +280,35 @@ func _check_match() -> void:
 		_reset(u)
 	_place(vigil, Vector3(-10, 0, 0))
 	_place(spall, Vector3(-9, 0, 0))
-	vigil.on_ability_hit(spall)
-	_check(spall.marked_by == vigil and spall.mark_time > 0.0, "an ability hit marks Spall")
+	vigil.passive_cooldown_left = 0.0
+	vigil._passive_event("ability_cast", null)
+	_check(vigil.spellblade_time > 0.0, "a cast charges Vigil's next attack")
 	vigil.hp = vigil.max_hp * 0.5
 	var vhp: float = vigil.hp
 	hp0 = spall.hp
+	var spall_res: float = spall.armor
+	spall.armor = 500.0
 	vigil._on_attack_landed(spall, 0.0)
-	_check(spall.hp < hp0 - spall.max_hp * 0.02, "an attack on the marked target deals max-health damage (%d)" % int(hp0 - spall.hp))
+	spall.armor = spall_res
+	_check(spall.hp < hp0 - spall.max_hp * 0.045, "the charged attack deals 5%% max-health true damage through Kinetic Resist (%d)" % int(hp0 - spall.hp))
 	_check(vigil.hp > vhp, "and heals Vigil")
+	_check(vigil.spellblade_time <= 0.0, "and uses up the charge")
+	hp0 = spall.hp
+	vigil._on_attack_landed(spall, 0.0)
+	_check(is_equal_approx(spall.hp, hp0), "an uncharged attack adds nothing")
+	var tower = null
+	for u in Game.units:
+		if is_instance_valid(u) and u is Tower and u.alive and u.team != vigil.team and u.max_hp > 0.0:
+			tower = u
+			break
+	if tower != null:
+		vigil.spellblade_time = 1.0
+		var thp: float = tower.hp
+		vigil._on_attack_landed(tower, 0.0)
+		var lost: float = thp - tower.hp
+		tower.hp = thp
+		# Early-game and mode multipliers can only shrink it below 2.5%.
+		_check(lost > 0.0 and lost <= tower.max_hp * 0.0251, "against a tower it deals at most 2.5%% max health (%d of %d)" % [int(lost), int(tower.max_hp)])
 	_reset(vigil)
 	_check(vigil.cast("R", vigil.global_position), "Vigil casts Let It Take Me")
 	_check(vigil.surge_time > 0.0 and vigil.surge_lifesteal > 0.0, "Let It Take Me adds lifesteal")
