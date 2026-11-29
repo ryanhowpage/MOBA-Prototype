@@ -103,12 +103,3 @@ func team_dir(team: int, ts: float) -> Vector3:
 	var s := ts if team == Game.TEAM_BLUE else length() - ts
 	var d := dir_at(s)
 	return d if team == Game.TEAM_BLUE else -d
-
-
-## Waypoints in walking order for `team` (its own end first).
-func path_for(team: int) -> PackedVector3Array:
-	if team == Game.TEAM_BLUE:
-		return points
-	var out := points.duplicate()
-	out.reverse()
-	return out

@@ -76,16 +76,16 @@ func _ready() -> void:
 	# Header: title, fountain status, gold, close.
 	var header := HBoxContainer.new()
 	root.add_child(header)
-	header.add_child(_text("Shop", 22))
+	header.add_child(DarkRelay.label("Shop", 22))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	_status = _text("", 16)
+	_status = DarkRelay.label("", 16)
 	header.add_child(_status)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(16, 0)
 	header.add_child(gap)
-	_gold = _text("", 20)
+	_gold = DarkRelay.label("", 20)
 	_gold.add_theme_color_override("font_color", COL_GOLD)
 	header.add_child(_gold)
 	var close := _button("X")
@@ -112,7 +112,7 @@ func _ready() -> void:
 		var items := Shop.items_by_tier(tier)
 		if items.is_empty():
 			continue
-		var title := _text(TIER_TITLES.get(tier, tier.capitalize()), 14)
+		var title := DarkRelay.label(TIER_TITLES.get(tier, tier.capitalize()), 14)
 		title.add_theme_color_override("font_color", COL_DIM)
 		catalog.add_child(title)
 		var grid := GridContainer.new()
@@ -143,7 +143,7 @@ func _ready() -> void:
 	var spacer2 := Control.new()
 	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer2)
-	var hint := _text("Green: owned   Left-click: details   Right-click: buy", 14)
+	var hint := DarkRelay.label("Green: owned   Left-click: details   Right-click: buy", 14)
 	hint.add_theme_color_override("font_color", COL_DIM)
 	footer.add_child(hint)
 
@@ -180,16 +180,8 @@ func sell_slot(slot: int) -> bool:
 
 # ------------------------------------------------------------ building
 
-func _text(t: String, font_size: int) -> Label:
-	var l := Label.new()
-	l.text = t
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", font_size)
-	return l
-
-
 func _wrapped(font_size: int) -> Label:
-	var l := _text("", font_size)
+	var l := DarkRelay.label("", font_size)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(DETAILS_WIDTH, 0)
 	return l
@@ -234,13 +226,13 @@ func _make_tile(it: ItemData) -> Button:
 		icon.custom_minimum_size = Vector2(TILE_SIZE.y - 4, TILE_SIZE.y - 4)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(icon)
-	var name_label := _text(it.display_name, 14)
+	var name_label := DarkRelay.label(it.display_name, 14)
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_FILL
 	name_label.clip_text = true
 	box.add_child(name_label)
-	var price_label := _text("", 14)
+	var price_label := DarkRelay.label("", 14)
 	price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	price_label.size_flags_vertical = Control.SIZE_FILL
@@ -275,14 +267,14 @@ func _build_details() -> void:
 	_d_desc = _wrapped(14)
 	_d_box.add_child(_d_desc)
 
-	_d_recipe_title = _text("Built from", 14)
+	_d_recipe_title = DarkRelay.label("Built from", 14)
 	_d_recipe_title.add_theme_color_override("font_color", COL_DIM)
 	_d_box.add_child(_d_recipe_title)
 	_d_recipe = VBoxContainer.new()
 	_d_recipe.add_theme_constant_override("separation", 0)
 	_d_box.add_child(_d_recipe)
 
-	_d_builds_title = _text("Builds into", 14)
+	_d_builds_title = DarkRelay.label("Builds into", 14)
 	_d_builds_title.add_theme_color_override("font_color", COL_DIM)
 	_d_box.add_child(_d_builds_title)
 	_d_builds = VBoxContainer.new()
@@ -527,7 +519,7 @@ func _build_recommended(parent: VBoxContainer) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	parent.add_child(head)
-	var title := _text("Recommended for %s" % champ.data.display_name, 14)
+	var title := DarkRelay.label("Recommended for %s" % champ.data.display_name, 14)
 	title.add_theme_color_override("font_color", COL_DIM)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
@@ -591,7 +583,7 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 1)
 	_rec_row.add_child(box)
-	var cap := _text(caption, 12)
+	var cap := DarkRelay.label(caption, 12)
 	cap.add_theme_color_override("font_color", col)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(cap)

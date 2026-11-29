@@ -386,7 +386,9 @@ func _process(delta: float) -> void:
 ## Sends whatever ENet has queued now instead of at the next poll.
 func _flush() -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if enet != null and enet.host != null:
+	# A closed peer (connection failed or ended) has no host, and asking for
+	# it logs an engine error every frame.
+	if enet != null and enet.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED and enet.host != null:
 		enet.host.flush()
 
 

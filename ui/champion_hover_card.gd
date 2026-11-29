@@ -77,11 +77,7 @@ func _init() -> void:
 
 
 func _label(font_size: int, col := DarkRelay.SIGNAL) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", col)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
+	return DarkRelay.label("", font_size, col)
 
 
 ## Shows `data` beside `anchor` (a card's rect on screen), or hides the card
