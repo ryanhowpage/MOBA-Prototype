@@ -40,11 +40,12 @@ extends Node
 ## Run a server from the project folder:
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2
 ## or from an exported game:  MOBA.exe --headless -- --server --port=7777 --map=prime
-## Options (all optional): --port=7777  --max-players=10  --map=prime|spire
+## Options (all optional): --port=7777  --max-players=10  --map=prime|spire|delta
 ##   --team-size=N  --tick-rate=30
 ##   --map picks the first map (default: Relay Prime for 5v5, otherwise The
-##   Spire) and --team-size the champions per team on it; the lobby leader
-##   can change both between matches.
+##   Spire; The Delta is three teams of up to three, default three) and
+##   --team-size the champions per team on it; the lobby leader can change
+##   both between matches.
 ##   --quick-draft (short lobby countdown, instant bot picks: for testing)
 
 signal connected_to_server
@@ -82,8 +83,9 @@ signal disconnected
 ## 16: ability charges in the private state, for talents. 19: pings.
 ## 20: field samples, slingshot corridors and the leashed status.
 ## 21: critical hits: "crit" effect events (ck: attack or spell, amt).
-## 22: kill streak bounties: roster rows carry the bounty, deaths the shutdown).
-const PROTOCOL_VERSION := 22
+## 22: kill streak bounties: roster rows carry the bounty, deaths the shutdown.
+## 23: knocked-out teams on The Delta).
+const PROTOCOL_VERSION := 23
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -96,9 +98,6 @@ const PHASE_LOBBY := "lobby"
 const PHASE_DRAFT := "draft"
 const PHASE_MATCH := "match"
 const PHASE_RESULTS := "results"
-## Teams in an online match. The draft handles more (3v3v3); the match itself
-## only knows blue and red so far.
-const TEAM_COUNT := 2
 ## Seconds between draft messages when nothing changed, to keep timers in step.
 const DRAFT_SYNC_INTERVAL := 1.0
 const STATS_INTERVAL := 10.0
@@ -318,9 +317,18 @@ func world_ready(w) -> void:
 	_broadcast_lobby()
 
 
-## Champions per team in this server's matches.
+## Champions per team in this server's matches (The Delta takes at most
+## MatchSetup.THREE_TEAM_SIZE).
 func seats_per_team() -> int:
-	return clampi(team_size if team_size > 0 else SETUP.team_size, 1, 5)
+	var n := clampi(team_size if team_size > 0 else SETUP.team_size, 1, MAX_TEAM_SIZE)
+	if map_id == MatchSetup.MAP_DELTA:
+		n = MatchSetup.THREE_TEAM_SIZE if team_size <= 0 else mini(n, MatchSetup.max_size_on(MatchSetup.MAP_DELTA))
+	return n
+
+
+## Teams in the next match: three on The Delta, otherwise two.
+func team_count() -> int:
+	return MatchSetup.teams_on(current_map())
 
 
 ## The map the next match plays on (a MatchSetup.MAP_* id).
@@ -330,7 +338,7 @@ func current_map() -> String:
 
 func _build_seats() -> void:
 	_seats.clear()
-	for t in TEAM_COUNT:
+	for t in team_count():
 		var row: Array = []
 		row.resize(seats_per_team())
 		row.fill(0)
@@ -358,9 +366,9 @@ func attach_world(w) -> void:
 	if ts != null:
 		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
 		ts.drones_taken.connect(func(t, n): _notice_all("%s took the salvage (%d / %d)" % [
-			"Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
+			Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 		ts.pool_items_unlocked.connect(func(t): _notice_all("%s can now buy items with pool gold"
-			% ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
+			% Game.team_name(t), Game.team_color(t)))
 	for peer_id in _peers.keys():
 		var p: Dictionary = _peers[peer_id]
 		p.champ = null
@@ -497,7 +505,7 @@ func _lobby_state(peer_id: int) -> Dictionary:
 			row.append({"peer": id, "name": p.get("name", ""), "ready": p.get("ready", false)})
 		rows.append(row)
 	var p: Dictionary = _peers.get(peer_id, {})
-	return {"phase": phase, "team_size": seats_per_team(), "team_count": TEAM_COUNT,
+	return {"phase": phase, "team_size": seats_per_team(), "team_count": team_count(),
 		"map": current_map(), "maps": MatchSetup.MAPS.duplicate(), "max_team_size": MAX_TEAM_SIZE,
 		"seats": rows, "leader": _leader, "you": peer_id,
 		"team": p.get("team", -1), "seat": p.get("seat", -1),
@@ -587,10 +595,11 @@ func _start_draft() -> void:
 	_countdown = -1.0
 	_forced_start = false
 	if _first_team < 0:
-		_first_team = randi() % TEAM_COUNT
+		_first_team = randi() % team_count()
+	_first_team %= team_count()
 	draft = Draft.new()
-	draft.setup(draft_rules, TEAM_COUNT, seats_per_team(), ChampionSelect.find_champions(), _first_team)
-	_first_team = (_first_team + 1) % TEAM_COUNT
+	draft.setup(draft_rules, team_count(), seats_per_team(), ChampionSelect.find_champions(), _first_team)
+	_first_team = (_first_team + 1) % team_count()
 	for id in _peers:
 		var p: Dictionary = _peers[id]
 		draft.set_human(p.team, p.seat, true, id, p.name)
@@ -668,7 +677,7 @@ func _assign_champion(peer_id: int) -> void:
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
 	print("DedicatedServer: peer %d plays %s (%s team)"
-		% [peer_id, champ.unit_name, "blue" if champ.team == Game.TEAM_BLUE else "red"])
+		% [peer_id, champ.unit_name, Game.team_name(champ.team).to_lower()])
 
 
 func _assign_ids() -> void:
@@ -940,11 +949,12 @@ func _private_state(c) -> Dictionary:
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
 		"can_undo": inv != null and inv.can_undo(),
 		"match_time": Game.match_time,
+		"eliminated": Game.eliminated.duplicate(),
 		"channel_left": c.channel_left, "channel_time": c.channel_time, "channel_label": c.channel_label,
+		"move_speed": c.current_move_speed(),
 		"pool_gold": Game.pool.gold[c.team] if Game.pool != null else 0.0,
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
-		"move_speed": c.current_move_speed(),
 		"samples": c.samples_collected,
 	}
 
@@ -1131,7 +1141,7 @@ func _on_match_ended(team: int) -> void:
 	if not is_server or phase != PHASE_MATCH:
 		return
 	print("DedicatedServer: %s team wins; back to the lobby in %d s"
-		% ["Blue" if team == Game.TEAM_BLUE else "Red", int(draft_rules.results_time)])
+		% [Game.team_name(team), int(draft_rules.results_time)])
 	# Post-game stats come from the server's simulation, scored once here so
 	# every client shows the same MVP.
 	_match_over.rpc(team, MatchStats.summary_rows(team), draft_rules.results_time)
@@ -1239,7 +1249,7 @@ func rpc_hello(version: int) -> void:
 	if _leader == 0:
 		_leader = peer_id
 	print("DedicatedServer: peer %d joins the %s team, seat %d (%s)" % [peer_id,
-		"blue" if seat[0] == Game.TEAM_BLUE else "red", seat[1] + 1, phase])
+		Game.team_name(seat[0]).to_lower(), seat[1] + 1, phase])
 	_update_countdown()
 	_broadcast_lobby()
 	match phase:
@@ -1316,15 +1326,17 @@ func rpc_lobby_settings(map: String, size: int) -> void:
 ## Sets the next match's map and team size (see rpc_lobby_settings). Returns
 ## true if anything changed.
 func apply_lobby_settings(map: String, size: int) -> bool:
-	if not map in MatchSetup.MAPS or size < 1 or size > MAX_TEAM_SIZE:
+	if not map in MatchSetup.MAPS or size < 1 or size > MatchSetup.max_size_on(map):
 		return false
-	if size * TEAM_COUNT < _human_count():
+	if size * MatchSetup.teams_on(map) < _human_count():
 		return false
 	if map == current_map() and size == seats_per_team():
 		return false
+	var teams_before := team_count()
+	var size_before := seats_per_team()
 	map_id = map
-	if size != seats_per_team():
-		team_size = size
+	team_size = size
+	if size != size_before or team_count() != teams_before:
 		_reseat()
 	_forced_start = false
 	for id in _peers:

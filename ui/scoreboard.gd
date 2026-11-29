@@ -8,7 +8,8 @@ extends Control
 ## Gold is net worth: unspent gold plus the price of the items held, so buying
 ## an item doesn't look like losing gold. It only adds up what the rows already
 ## show (everyone's gold and items), so it reveals nothing new. A strip at the
-## top compares the two teams' totals and names who leads, and by how much.
+## top compares the teams' totals (two, or three in 3v3v3) and names who
+## leads, and by how much (over the next-richest team).
 
 const WIDTH := 1080.0
 const ROW_H := 34.0
@@ -82,16 +83,19 @@ static func team_gold(team: int) -> int:
 
 
 func _teams() -> Array:
-	var out := [[], []]
+	var out := [[], [], []]
 	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.team <= Game.TEAM_RED:
+		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
 			out[u.team].append(u)
 	return out
 
 
 func _height() -> float:
 	var t := _teams()
-	return TITLE_H + SUMMARY_H + HEADER_H + 2 * TEAM_H + (t[0].size() + t[1].size()) * ROW_H + FOOT_H + 6.0
+	var rows := 0
+	for team in Game.teams():
+		rows += t[team].size()
+	return TITLE_H + SUMMARY_H + HEADER_H + Game.team_count * TEAM_H + rows * ROW_H + FOOT_H + 6.0
 
 
 func _draw() -> void:
@@ -100,26 +104,29 @@ func _draw() -> void:
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
 	var teams := _teams()
-	# Title, and the map in play top right (before one is built, the default
-	# for the team size: bots fill every slot, so the bigger team is the size).
+	# Title, and the map in play top right.
 	draw_string(font, Vector2(16, 21), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
-	var map := MatchSetup.map_name(maxi(teams[0].size(), teams[1].size()), Game.map_id)
-	draw_string(font, Vector2(0, 21), map, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
-	var gold := [team_gold(Game.TEAM_BLUE), team_gold(Game.TEAM_RED)]
-	_draw_summary(font, TITLE_H, gold)
+	draw_string(font, Vector2(0, 21), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
+	var gold := [0, 0, 0]
+	for t in Game.teams():
+		gold[t] = team_gold(t)
+	if Game.team_count > 2:
+		_draw_summary_three(font, TITLE_H, gold)
+	else:
+		_draw_summary(font, TITLE_H, gold)
 	var y := TITLE_H + SUMMARY_H
 	_draw_headers(font, y)
 	y += HEADER_H
-	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		var col := COL_BLUE if t == Game.TEAM_BLUE else COL_RED
+	for t in Game.teams():
+		var col := Game.team_color(t)
 		var kills := 0
 		for c in teams[t]:
 			kills += c.kills
 		draw_rect(Rect2(6, y + 2, size.x - 12, TEAM_H - 4), Color(col, 0.22))
-		var title := "Blue team" if t == Game.TEAM_BLUE else "Red team"
+		var title := Game.team_name(t) + " team"
 		draw_string(font, Vector2(16, y + 21), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col.lightened(0.3))
 		var detail := "%d kills   %d towers left" % [kills, _towers_left(t)]
-		draw_string(font, Vector2(110, y + 21), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
+		draw_string(font, Vector2(120, y + 21), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 		# The team's total, in the gold column so it lines up with the rows.
 		draw_string(font, Vector2(GOLD_RIGHT - 80, y + 21), fmt_gold(gold[t]), HORIZONTAL_ALIGNMENT_RIGHT, 80, 15, COL_GOLD)
 		y += TEAM_H
@@ -132,8 +139,8 @@ func _draw() -> void:
 ## The team gold strip: each team's total at its end, who leads (and by how
 ## much) in the middle, and a bar split by each team's share.
 func _draw_summary(font: Font, y: float, gold: Array) -> void:
-	var blue_hi := COL_BLUE.lightened(0.3)
-	var red_hi := COL_RED.lightened(0.3)
+	var blue_hi := Game.team_color(Game.TEAM_BLUE).lightened(0.3)
+	var red_hi := Game.team_color(Game.TEAM_RED).lightened(0.3)
 	draw_string(font, Vector2(16, y + 13), "BLUE TEAM GOLD", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(blue_hi, 0.8))
 	draw_string(font, Vector2(16, y + 33), fmt_gold(gold[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, blue_hi)
 	draw_string(font, Vector2(0, y + 13), "RED TEAM GOLD", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 10, Color(red_hi, 0.8))
@@ -156,9 +163,45 @@ func _draw_summary(font: Font, y: float, gold: Array) -> void:
 	var bar := Rect2(16, y + 40, size.x - 32, 5)
 	var total: int = gold[0] + gold[1]
 	var share := 0.5 if total <= 0 else float(gold[0]) / total
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), COL_BLUE)
-	draw_rect(Rect2(bar.position + Vector2(bar.size.x * share, 0), Vector2(bar.size.x * (1.0 - share), bar.size.y)), COL_RED)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), Game.team_color(Game.TEAM_BLUE))
+	draw_rect(Rect2(bar.position + Vector2(bar.size.x * share, 0), Vector2(bar.size.x * (1.0 - share), bar.size.y)), Game.team_color(Game.TEAM_RED))
 	draw_rect(Rect2(cx - 1, bar.position.y - 3, 2, bar.size.y + 6), Color(1, 1, 1, 0.8))
+
+
+## The leading team and its margin over the next-richest one, from `gold`
+## (indexed by team). Returns [team, margin]; team is -1 when it's even.
+static func gold_leader(gold: Array) -> Array:
+	var order := Game.teams().duplicate()
+	order.sort_custom(func(a, b): return gold[a] > gold[b])
+	var margin: int = gold[order[0]] - gold[order[1]]
+	return [order[0] if margin >= EVEN_GOLD else -1, margin]
+
+
+## 3v3v3: blue's, green's and red's totals at the left, middle and right (the
+## order their bases sit on the map), who leads (over the next-richest team)
+## centered on the title row, and a bar split by each team's share.
+func _draw_summary_three(font: Font, y: float, gold: Array) -> void:
+	var slots := [Game.TEAM_BLUE, Game.TEAM_GREEN, Game.TEAM_RED]
+	var aligns := [HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_CENTER, HORIZONTAL_ALIGNMENT_RIGHT]
+	for i in 3:
+		var t: int = slots[i]
+		var hi := Game.team_color(t).lightened(0.3)
+		draw_string(font, Vector2(16, y + 13), Game.team_name(t).to_upper() + " TEAM GOLD", aligns[i], size.x - 32, 10, Color(hi, 0.8))
+		draw_string(font, Vector2(16, y + 33), fmt_gold(gold[t]), aligns[i], size.x - 32, 20, hi)
+	var lead := gold_leader(gold)
+	var cx := size.x / 2.0
+	if lead[0] < 0:
+		draw_string(font, Vector2(cx - 140, 21), "Gold even", HORIZONTAL_ALIGNMENT_CENTER, 280, 15, COL_DIM)
+	else:
+		var text := "%s leads by %s" % [Game.team_name(lead[0]), fmt_gold(lead[1])]
+		draw_string(font, Vector2(cx - 140, 21), text, HORIZONTAL_ALIGNMENT_CENTER, 280, 15, Game.team_color(lead[0]).lightened(0.3))
+	var bar := Rect2(16, y + 40, size.x - 32, 5)
+	var total: int = gold[0] + gold[1] + gold[2]
+	var x := bar.position.x
+	for t in slots:
+		var w: float = bar.size.x / 3.0 if total <= 0 else bar.size.x * gold[t] / float(total)
+		draw_rect(Rect2(x, bar.position.y, w, bar.size.y), Game.team_color(t))
+		x += w
 
 
 func _draw_headers(font: Font, y: float) -> void:

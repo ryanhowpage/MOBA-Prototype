@@ -28,8 +28,8 @@ func _start() -> void:
 	reparent(get_tree().root)
 	await _run()
 	Engine.time_scale = 1.0
-	Game.picked_bot_champions = [[], []]
-	Game.picked_bot_lanes = [[], []]
+	Game.picked_bot_champions = [[], [], []]
+	Game.picked_bot_lanes = [[], [], []]
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -74,8 +74,8 @@ func _run() -> void:
 	_check(picked[0] == me and MatchSetup._find(picked.slice(1), me) < 0, "a bot can't take the player's champion (%s)" % _names(picked))
 
 	print("\n== Select screen")
-	Game.picked_bot_champions = [[], []]
-	Game.picked_bot_lanes = [[], []]
+	Game.picked_bot_champions = [[], [], []]
+	Game.picked_bot_lanes = [[], [], []]
 	var select := ChampionSelect.new()
 	select.setup = setup
 	add_child(select)

@@ -9,9 +9,9 @@ signal changed(team)
 
 var rules: TeamRules
 ## Pool gold per team (floats, so 3% of small gains isn't rounded away).
-var gold := [0.0, 0.0]
+var gold := [0.0, 0.0, 0.0]
 ## Per team: true once the team may buy items with pool gold.
-var items_unlocked := [false, false]
+var items_unlocked := [false, false, false]
 
 
 func _init(r: TeamRules) -> void:
@@ -19,7 +19,7 @@ func _init(r: TeamRules) -> void:
 
 
 func add(team: int, amount: float) -> void:
-	if team < 0 or team > 1 or amount <= 0.0:
+	if not Game.is_team(team) or amount <= 0.0:
 		return
 	gold[team] += amount
 	changed.emit(team)

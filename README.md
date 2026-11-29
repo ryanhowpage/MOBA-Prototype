@@ -1,5 +1,42 @@
 # Ryan's Relay: Phase 2 (in progress)
 
+> **Maps and modes.** One client plays every mode. The main menu's **Single
+> Player** button has a map dropdown inside it: **Relay Prime (5v5)**, **The
+> Delta (3v3v3)**, three teams of three on a triangle map, and **The Spire (1v1
+> to 4v4)**, the small single-lane modes. Champion select can still switch
+> team size and The Delta. Host game and the lobby pick any of the three maps
+> online (`--map=prime|delta|spire` on the dedicated server). The Delta's
+> build steps all passed their tests:
+>
+> 1. Three teams in the core (`tests/three_teams_core_smoke.tscn`)
+> 2. Triangle map (`map/triangle_map.gd`, `data/map/triangle.tres`, `tests/triangle_map_smoke.tscn`)
+> 3. Spawning and waves (`tests/three_team_waves_smoke.tscn`, `tests/screenshot_3v3v3.tscn`)
+> 4. Objectives (`tests/three_team_objectives_smoke.tscn`)
+> 5. Bots (`tests/three_team_bots_soak.tscn`: a bots-only match reaches a winner)
+> 6. UI (`tests/three_team_ui_smoke.tscn`)
+> 7. Online: the dedicated server plays The Delta with three teams
+>    (`tests/delta_online_smoke.tscn`)
+>
+> **How The Delta is won: last team standing.** When a core falls, its team
+> is out: its champions stay dead (they can watch), its towers, gates and
+> minions leave the map, no more waves go down the lanes toward it, and nobody
+> counts it as an enemy. Each champion on the team that destroyed the core
+> gets 250 gold. The other two teams play on, and the last team left wins.
+> Bots group on the lane toward the remaining enemy as soon as a team is out,
+> and from then on every wave comes out as super minions, towers, gates
+> and cores take 1.5x damage, and a core can be hit once either of its two
+> core towers is down (one of them faces the knocked-out team, where no waves
+> go) (the final duel has only one shared lane, and
+> without these bots-only matches stalled for 40+ minutes).
+> **Per-mode numbers** live in `data/modes/delta.tres` (`ModeRules`):
+> `elimination_gold` (250) and `ally_heal_shield_mult` (1.2: heals and
+> shields you give other champions, from abilities and passives, are 20%
+> stronger on The Delta; heals on yourself are not). Other modes use the
+> defaults in `data/mode_rules.gd` (1.0x, no elimination gold, no final-duel
+> boosts). Test:
+> `godot --headless --path . res://tests/delta_elimination_smoke.tscn`.
+
+
 One lane, played offline with and against bots. Phase 1 asked whether laning
 feels good: auto-attacks, last-hitting, trading and wave control. Phase 2 asks
 whether **sharing a lane** works: 2v2 or 3v3 in one lane, utility champions,
@@ -14,9 +51,9 @@ both can win.
 
 The first import takes a few seconds while Godot indexes the scripts.
 
-**Main menu:** the game opens on a menu with **Single player / Testing** (the offline match below, with champion select and team size), **Multiplayer** (see [Online play](#online-play)), **Champions** (browse every champion: its 3D model, title, class, faction, base stats, lore, how it plays, and its passive and Q / W / E / R with every rank's numbers; Up / Down change champion, Left / Right or Shift + mouse wheel step through abilities, a class filter narrows the list, Esc goes back), **Items and builds** (see below), **Settings** (windowed or fullscreen, volume and **Key bindings**; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
+**Main menu:** the game opens on a menu with one **Single Player** button with a map dropdown inside it: pick **Relay Prime (5v5)** or **The Delta (3v3v3)** on the right of the button, then click Single Player (the offline match below, with champion select set to that map; the team size buttons and The Delta toggle still switch it, and the dropdown remembers your last pick). The maps are named **The Spire** (one lane, 1v1 to 4v4), **Relay Prime** (three lanes, 5v5) and **The Delta** (the 3v3v3 triangle); champion select, the Tab scoreboard and the match's first feed line show which one you are on. Each champion plays at most once per match, across every team (no mirror picks), **Multiplayer** (see [Online play](#online-play)), **Champions** (browse every champion: its 3D model, title, class, faction, base stats, lore, how it plays, and its passive and Q / W / E / R with every rank's numbers; Up / Down change champion, Left / Right or Shift + mouse wheel step through abilities, a class filter narrows the list, Esc goes back), **Items and builds** (see below), **Settings** (windowed or fullscreen, volume and **Key bindings**; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
 
-**Key bindings:** Settings (F10, on the menu or in a match) > Key bindings lists every hotkey by group (abilities, learning ranks, talents and stats, spells and items, movement, team buffs, camera, interface) with a primary and a secondary key. Click one and press a key, a Ctrl / Shift / Alt combo or a spare mouse button (middle, back, forward); Esc cancels; right-click clears. A key that's already used moves over and the other action gets your old key (or goes unbound, shown in red), with a note saying what moved. The arrow on a row restores that action's default, and Reset all to defaults (click twice) restores everything. Bindings save to `user://keybinds.cfg` straight away and load at startup; the HUD's controls reminder, ability, spell and item badges show your keys. Esc is fixed. Test: `godot --headless --path . res://tests/keybinds_smoke.tscn`.
+**Key bindings:** Settings (F10, on the menu or in a match) > Key bindings lists every hotkey by group (abilities, learning ranks, talents and stats, spells and items, movement, team buffs, camera, interface) with a primary and a secondary key. Click one and press a key, a Ctrl / Shift / Alt combo or a spare mouse button (middle, back, forward); Esc cancels; right-click clears. A key that's already used moves over and the other action gets your old key (or goes unbound, shown in red), with a note saying what moved. The arrow on a row restores that action's default, and Reset all to defaults (click twice) restores everything. Bindings save to `user://keybinds.cfg` straight away and load at startup, on both maps; the HUD's controls reminder, ability, spell and item badges show your keys. Esc is fixed. Test: `godot --headless --path . res://tests/keybinds_smoke.tscn`.
 
 **Champion select:** Single player opens a pick screen. Click a champion (or use the arrow keys) in the champion window, which shows two rows at a time (scroll with the mouse wheel; hover a champion for its model and abilities, Shift + wheel steps through them), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first champion takes their place. The **Bots** rows under the team size let you pick each bot's champion ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a champion already on that team swaps the two. Under the bots, **Spells** picks your two utility spells (D and F; see [Utility spells](#utility-spells)): click D or F, then a spell. They follow your champion's class pair until you change them. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
@@ -55,6 +92,10 @@ everyone goes back to the lobby (same seats) for the next draft.
   bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **The Delta online:** pick The Delta in Host game or in the lobby (or start
+  a server with `--map=delta`) for three teams of up to three. Newcomers
+  join the team with the fewest players, so three friends land on three
+  different teams; anyone can move to a free seat on any team.
 - **Changing the map:** the lobby leader picks the next match's map and team
   size at the top of the lobby (or presses M, or Next map, to step to the
   next map). Everyone's Ready clears when they change, and players keep their
@@ -78,9 +119,10 @@ everyone goes back to the lobby (same seats) for the next draft.
 - **Dedicated server:** from the project folder
   `godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2`,
   or from an exported game `MOBA.console.exe --headless -- --server --port=7777 --map=prime --team-size=5`.
-  Options: `--port`, `--map` (`prime` for Relay Prime or `spire` for The
-  Spire; without it 5v5 plays Relay Prime and smaller matches The Spire),
-  `--team-size` (1 to 5 champions per team, on either map), `--max-players`, `--tick-rate`,
+  Options: `--port`, `--map` (`prime` for Relay Prime, `spire` for The
+  Spire or `delta` for The Delta; without it 5v5 plays Relay Prime and
+  smaller matches The Spire), `--team-size` (1 to 5 champions per team on
+  Relay Prime and The Spire, 1 to 3 on The Delta, which defaults to 3), `--max-players`, `--tick-rate`,
   `--quick-draft` (short countdowns and instant bot picks, for testing). UDP port
   forwarding or Tailscale is needed for friends outside your network.
 
@@ -104,6 +146,11 @@ Map choice: start a server with `--map=spire --team-size=5 --quick-draft`
 and run `res://tests/map_choice_smoke.tscn -- --port=7777 --expect-map=spire
 --expect-size=5`. It checks the lobby leader can switch map and team size,
 bad choices are ignored, and the match is built on the chosen map.
+The Delta: start a server with `--map=delta --quick-draft` and run
+`res://tests/delta_online_smoke.tscn -- --port=7777`: three teams of three
+in the lobby, switching to Relay Prime and back, and a match with all three
+teams. `server_smoke`, `client_smoke` and `restart_smoke` also pass against a
+Delta server.
 
 The test clients ready up and draft on their own (`tests/draft_autopilot.gd`).
 `tests/draft_smoke.tscn` tests the draft rules with no network at all.
@@ -151,7 +198,7 @@ lobby and the next draft.
 | F5 to F8 (5v5) | Team buffs: Overcharge, Shield Lattice, Relay Sweep, Reinforced Wave |
 | 8 (5v5) | Use your relic's active (Gravity Anchor) |
 | F1 | Back to champion select (restarts the match) |
-| F10 | Settings: windowed or fullscreen, volume per bus, mute |
+| F10 | Settings: windowed or fullscreen, volume per bus, mute, Key bindings (remap every key above) |
 | F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
 | F2 | Show or hide the controls reminder (top right) |
 
@@ -188,9 +235,9 @@ Pick **5v5** on champion select to play the three-lane map. 1v1 to 3v3 stay on t
 
 **Jungle bots.** A bot on Jungle routes between camps by how soon it can start each one: the walk, or the wait for the camp to respawn if that is longer, so it heads for a camp that will be up when it gets there. Camps on the enemy's side cost a little extra and open from level 5, or from level 3 when the enemy's top monster farmer is seen elsewhere or dead (counter-jungling). It takes the major camps from level 4 once it reckons it can win the fight alone, and uses their relay cell: it plants a Signal Cell where it is, and takes a Power Cell to the nearest allied tower to overload it (or to the fountain to cash in). It takes the Salvage drones from level 9, or level 6 with an ally at the pit, and picks up the salvage. From level 3 it ganks an enemy champion it can see near it when that enemy is hurt or already fighting one of its allies and the fight odds there are good, and gives up after 10 s or at an enemy tower. While it's still too weak for a camp, or nothing respawns soon, it helps the nearest lane. Its thresholds are exports on `core/jungle_ai.gd` and in `data/bot_tuning.tres`.
 
-**Bots as a team.** Bots weigh every fight by *fight odds*: the health and damage of both sides near the spot, towers included (1.0 is even). They trade in lane when the odds are good, go all in on an enemy they expect to kill in a few seconds, stay in a winning fight down to 18% health instead of 30%, and back off when the odds turn. Each bot rolls its own temperament, a little braver or more careful. Each team also makes one call on the neutral objectives (`core/bot_team_plan.gd`): it gathers at the Salvage pit just before the drones spawn (three bots early, the whole team from 14:00; the jungle bot keeps farming until it is time to walk over), takes the Relay gate as a group once its pool can pay the first entry and follows the enemy in when they start a fight, and comes to defend a major camp an enemy is taking. When the enemy team shows up at the objective, healthy allies nearby come to help and they fight it out while the odds allow; when they are clearly losing there, the team backs off for a moment. All of these numbers live in `data/bot_tuning.tres`.
+**Bots as a team.** Bots weigh every fight by *fight odds*: the health and damage of both sides near the spot, towers included (1.0 is even). They trade in lane when the odds are good, go all in on an enemy they expect to kill in a few seconds, stay in a winning fight down to 18% health instead of 30%, and back off when the odds turn. Each bot rolls its own temperament, a little braver or more careful. Each team also makes one call on the neutral objectives (`core/bot_team_plan.gd`): it gathers at the Salvage pit just before the drones spawn (three bots early, the whole team from 14:00; the jungle bot keeps farming until it is time to walk over), takes the Relay gate as a group once its pool can pay the first entry and follows the enemy in when they start a fight, and comes to defend a major camp an enemy is taking. When the enemy team shows up at the objective, healthy allies nearby come to help and they fight it out while the odds allow (on The Delta, fight odds count only the team they are fighting, since the third team is as likely to hit either side, and the drone call follows each pack to its pocket); when they are clearly losing there, the team backs off for a moment. All of these numbers live in `data/bot_tuning.tres`.
 
-**Bot sim (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30` plays a 5v5 with ten bots as fast as the machine allows and prints team fights, fights and contests at neutral objectives, jungle CS, objectives taken and match length, plus a `SIM_JSON` line. `--tune=name=value` tries another `data/bot_tuning.tres` value and `--verbose` prints a line a minute. Bots roll dice, so run it a few times and average.
+**Bot sim (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30` plays a 5v5 with ten bots (add `--delta` for a 3v3v3 on The Delta) as fast as the machine allows and prints team fights, fights and contests at neutral objectives, jungle CS, objectives taken and match length, plus a `SIM_JSON` line. `--tune=name=value` tries another `data/bot_tuning.tres` value and `--verbose` prints a line a minute. Bots roll dice, so run it a few times and average.
 
 **Tests:** `tests/jungle_bot_smoke.tscn` (bot picks, lanes, jungle bots), `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (Relay gate, arena, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds), `tests/minion_lane_smoke.tscn` (minions stay in their lanes).
 

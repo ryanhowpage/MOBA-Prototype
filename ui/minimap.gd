@@ -143,8 +143,17 @@ func _draw() -> void:
 	var scale_x := size.x / (world_half.x * 2.0)
 	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
 	var pits: Dictionary = Game.map_info.get("pits", {})
+	var layout_in_play = Game.map_info.get("layout")
+	# Triangle (3v3v3): the deck's outline instead of a river.
+	if layout_in_play is TriangleLayout:
+		var outline := PackedVector2Array()
+		for p in TriangleMap.deck_outline(layout_in_play):
+			outline.append(to_map(p))
+		draw_colored_polygon(outline, Color(DarkRelay.HULL, 0.55))
+		outline.append(outline[0])
+		draw_polyline(outline, Color(DarkRelay.NEBULA, 0.6), 1.0)
 	# River (three-lane map): corner to corner.
-	if not pits.is_empty():
+	elif not pits.is_empty():
 		var h := Game.map_half.x
 		var layout = Game.map_info.get("layout")
 		var rw: float = layout.river_width if layout != null else 10.0
@@ -166,10 +175,16 @@ func _draw() -> void:
 		for w in Game.walls.segments:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 	# Objective pits.
+	var pit_spots: Array = []
 	for key in ["salvage", "relay"]:
 		if pits.has(key):
-			var c := to_map(pits[key])
-			draw_arc(c, pits["radius"] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
+			pit_spots.append(pits[key])
+	# 3v3v3: every drone pocket (the "salvage" spot is one of them).
+	for p in pits.get("pockets", []):
+		if not pit_spots.has(p):
+			pit_spots.append(p)
+	for p in pit_spots:
+		draw_arc(to_map(p), pits["radius"] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
 	# Relay cells on the ground.
 	if Game.team_systems != null:
 		for cell in Game.team_systems.cells:
@@ -186,7 +201,7 @@ func _draw() -> void:
 		else:
 			draw_arc(c, r, 0.0, TAU, 10, Color(Game.NEUTRAL_COLOR, 0.35), 1.0)
 	# Fountains.
-	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+	for t in Game.teams():
 		var info: Dictionary = Game.map_info.get(t, {})
 		if info.has("fountain"):
 			draw_circle(to_map(info["fountain"]), Champion.FOUNTAIN_RADIUS * scale_x, Color(_team_color(t), 0.25))

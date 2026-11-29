@@ -145,11 +145,8 @@ static func team_color(t: int) -> Color:
 
 
 static func team_name(t: int) -> String:
-	match t:
-		Game.TEAM_BLUE:
-			return "Blue team"
-		Game.TEAM_RED:
-			return "Red team"
+	if Game.is_team(t):
+		return "%s team" % Game.team_name(t)
 	return "Team %d" % (t + 1)
 
 

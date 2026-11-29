@@ -34,7 +34,7 @@ var beacons: Array = []
 ## Salvage drones.
 var drone_packs_spawned := 0
 ## Packs each team has taken.
-var packs_taken := [0, 0]
+var packs_taken := [0, 0, 0]
 var drones: Array = []
 var drop: SalvageDrop = null
 ## Seconds until the next pack spawns; < 0 while a pack (or its drop) is up.
@@ -42,18 +42,18 @@ var drone_timer := 0.0
 ## Base teleports completed this match (for tests and stats).
 var teleports_done := 0
 ## Match time at which each team's pool items unlock (INF until known).
-var _unlock_at := [INF, INF]
+var _unlock_at := [INF, INF, INF]
 
 ## Team buffs (data/team_buffs/), in HUD / F5..F8 order.
 var buffs: Array = []
 ## Per team: the running TeamBuffData, or null.
-var active_buff: Array = [null, null]
+var active_buff: Array = [null, null, null]
 ## Per team: match time the running buff ends.
-var buff_ends_at := [0.0, 0.0]
+var buff_ends_at := [0.0, 0.0, 0.0]
 ## Per team: buff id -> match time it can be bought again.
 var buff_ready_at: Array = [{}, {}]
 ## Per team: reinforced waves still to spawn (Reinforced Wave).
-var reinforced_waves := [0, 0]
+var reinforced_waves := [0, 0, 0]
 
 ## Relay gate (objective B): "closed" until the second drone pack spawns,
 ## then "ready" (creature formed), "fight" (90 s) and "reforming" (3 min).
@@ -63,9 +63,9 @@ var gate_starting_team := -1
 var gate_fight_ends_at := 0.0
 var gate_reform_at := 0.0
 ## Per team: champions who entered the arena during the running fight.
-var gate_entered: Array = [[], []]
+var gate_entered: Array = [[], [], []]
 ## Fights won per team this match.
-var gate_wins := [0, 0]
+var gate_wins := [0, 0, 0]
 var beast: RelayBeast = null
 var arena: RelayArena = null
 var _gate_label: Label3D = null
@@ -74,7 +74,7 @@ var _gate_label: Label3D = null
 func _ready() -> void:
 	Game.unit_died.connect(_on_unit_died)
 	drone_timer = rules.drones_first_spawn
-	_unlock_at = [rules.unlock_fallback, rules.unlock_fallback]
+	_unlock_at = [rules.unlock_fallback, rules.unlock_fallback, rules.unlock_fallback]
 	buffs = load_buffs()
 	_build_relay_gate()
 
@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 		if drone_timer <= 0.0:
 			drone_timer = -1.0
 			_spawn_drones()
-	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+	for t in Game.teams():
 		if not Game.pool.items_unlocked[t] and Game.match_time >= _unlock_at[t]:
 			Game.pool.items_unlocked[t] = true
 			pool_items_unlocked.emit(t)
@@ -98,8 +98,25 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------- Salvage drones
 
-func _pit() -> Vector3:
-	return Game.map_info.get("pits", {}).get("salvage", Vector3.ZERO)
+## Where the current drone pack sits. On the 3v3v3 triangle each new pack
+## moves to the next pocket clockwise, so no pair of teams always has the
+## nearer one; elsewhere every pack uses the one salvage pit.
+## `pack` counts from 1 (default: the latest pack).
+func _pit(pack := -1) -> Vector3:
+	if pack < 0:
+		pack = drone_packs_spawned
+	var pits: Dictionary = Game.map_info.get("pits", {})
+	var pockets: Array = pits.get("pockets", [])
+	if not pockets.is_empty():
+		var order: Array = pits.get("pocket_order", range(pockets.size()))
+		return pockets[order[posmod(pack - 1, order.size())]]
+	return pits.get("salvage", Vector3.ZERO)
+
+
+## Where the current pack sits (the first pack's spot before any has
+## spawned), for bots and the minimap.
+func drone_pit() -> Vector3:
+	return _pit(maxi(drone_packs_spawned, 1))
 
 
 func _spawn_drones() -> void:
@@ -161,8 +178,8 @@ func _on_drop_picked(champ) -> void:
 	drones_taken.emit(t, packs_taken[t])
 	if packs_taken[t] >= rules.packs_to_unlock and _unlock_at[t] > Game.match_time:
 		_unlock_at[t] = Game.match_time
-		var other := 1 - t
-		_unlock_at[other] = minf(_unlock_at[other], Game.match_time + rules.unlock_delay)
+		for other in Game.enemy_teams(t):
+			_unlock_at[other] = minf(_unlock_at[other], Game.match_time + rules.unlock_delay)
 	drop = null
 	drone_timer = rules.drones_respawn
 
@@ -180,7 +197,7 @@ func pool_unlock_in(team: int) -> float:
 func _on_unit_died(u, killer) -> void:
 	if not (u is Tower):
 		return
-	var destroyer := Game.TEAM_RED if u.team == Game.TEAM_BLUE else Game.TEAM_BLUE
+	var destroyer := Game.destroyer_team(u, killer)
 	if u.is_recaptured and u.ruin != null and is_instance_valid(u.ruin):
 		u.ruin.on_tower_destroyed(destroyer)
 		return
@@ -508,7 +525,7 @@ func _end_buff(t: int) -> void:
 
 ## Damage multiplier for `team`'s towers and recaptured ruins (Shield Lattice).
 func structure_damage_mult(team: int) -> float:
-	if team < 0 or team > 1:
+	if not Game.is_team(team):
 		return 1.0
 	var b = active_buff[team]
 	if b != null and b.effect == "lattice":
@@ -576,8 +593,8 @@ func gate_status_text() -> String:
 		"ready":
 			return "Relay gate ready\nG: start the fight (%d per player)" % rules.gate_start_cost
 		"fight":
-			var who := "Blue" if gate_starting_team == Game.TEAM_BLUE else "Red"
-			return "%s fight: %d s\nG: enter (%s %d, other team %d)" % [who, ceili(gate_fight_ends_at - Game.match_time), who.to_lower(), rules.gate_start_cost, rules.gate_follow_cost]
+			var who := Game.team_name(gate_starting_team)
+			return "%s fight: %d s\nG: enter (%s %d, %s %d)" % [who, ceili(gate_fight_ends_at - Game.match_time), who.to_lower(), rules.gate_start_cost, "other teams" if Game.team_count > 2 else "other team", rules.gate_follow_cost]
 		"reforming":
 			return "Relay gate\nreforms in %d s" % ceili(gate_reform_at - Game.match_time)
 	return ""
@@ -669,7 +686,7 @@ func _start_fight(champ) -> void:
 	gate_state = "fight"
 	gate_starting_team = champ.team
 	gate_fight_ends_at = Game.match_time + rules.gate_fight_seconds
-	gate_entered = [[], []]
+	gate_entered = [[], [], []]
 	beast = RelayBeast.new()
 	beast.configure_beast(rules)
 	beast.home = arena.center
@@ -698,7 +715,7 @@ func _end_fight(winner: int) -> void:
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u.alive and Game.in_arena(u.global_position):
 			_move_champ(u, gate_exit_point(u.team))
-	if winner == Game.TEAM_BLUE or winner == Game.TEAM_RED:
+	if Game.is_team(winner):
 		gate_wins[winner] += 1
 		for c in gate_entered[winner]:
 			if is_instance_valid(c):

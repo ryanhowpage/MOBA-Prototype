@@ -1,21 +1,25 @@
 class_name Lane
 extends RefCounted
-## One lane as a path on the ground: a polyline from the blue end to the red
-## end. Minions walk it, bots measure how far a wave has pushed along it, and
+## One lane as a path on the ground: a polyline from one team's end
+## (team_a, blue by default) to the other's (team_b, red by default). On the
+## 3v3v3 triangle each lane joins a different pair of teams. Minions walk it, bots measure how far a wave has pushed along it, and
 ## the minimap draws it. Distances along the lane ("progress") are in meters
 ## from the blue end; the team helpers flip them so that, for either team,
 ## a bigger number means closer to the enemy base.
 
 var name := ""
+## The teams at the start and the end of `points`.
+var team_a := Game.TEAM_BLUE
+var team_b := Game.TEAM_RED
 ## Waypoints from the blue end to the red end (y = 0).
 var points: PackedVector3Array = PackedVector3Array()
 ## Width of the lane strip, in meters.
 var width := 7.0
 ## Towers and gates standing on this lane, per team (filled by the map).
-var structures := [[], []]
+var structures := [[], [], []]
 ## Per team: true once that team's gate on this lane is destroyed, so the
 ## other team's minions spawn stronger here.
-var gate_down := [false, false]
+var gate_down := [false, false, false]
 
 var _cum: PackedFloat32Array = PackedFloat32Array()
 ## The last point given to progress() and its answer: a minion asks about its
@@ -98,16 +102,32 @@ func distance_to(p: Vector3) -> float:
 ## Progress measured from `team`'s own end: 0 at its base, length() at the enemy's.
 func team_progress(team: int, p: Vector3) -> float:
 	var s := progress(p)
-	return s if team == Game.TEAM_BLUE else length() - s
+	return s if _from_a(team) else length() - s
+
+
+## True if `team` plays this lane (owns one of its ends).
+func has_team(team: int) -> bool:
+	return team == team_a or team == team_b
+
+
+## The team at the other end of the lane from `team`.
+func enemy_of(team: int) -> int:
+	return team_b if team == team_a else team_a
+
+
+## True if `team` measures from the start of `points` (team_a's end). Teams
+## that don't own an end count from team_b's end, which no caller relies on.
+func _from_a(team: int) -> bool:
+	return team == team_a
 
 
 ## The point `ts` meters from `team`'s end of the lane.
 func team_point(team: int, ts: float) -> Vector3:
-	return point_at(ts if team == Game.TEAM_BLUE else length() - ts)
+	return point_at(ts if _from_a(team) else length() - ts)
 
 
 ## Direction toward the enemy base for `team` at progress `ts` (team-relative).
 func team_dir(team: int, ts: float) -> Vector3:
-	var s := ts if team == Game.TEAM_BLUE else length() - ts
+	var s := ts if _from_a(team) else length() - ts
 	var d := dir_at(s)
-	return d if team == Game.TEAM_BLUE else -d
+	return d if _from_a(team) else -d

@@ -98,7 +98,7 @@ func _run() -> void:
 		labels.append(b.text)
 	var at := labels.find("Champions")
 	_check(at >= 0, "the main menu has a Champions button (%s)" % ", ".join(labels))
-	_check(at > labels.find("Single player / Testing") and at > labels.find("Multiplayer") and at < labels.find("Quit"),
+	_check(at > labels.find("Single Player") and at > labels.find("Multiplayer") and at < labels.find("Quit"),
 		"Champions sits after Single player and Multiplayer")
 	menu._main_box.get_child(at).pressed.emit()
 	await _wait(0.2)

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ModeRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/mode_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+ally_heal_shield_mult = 1.2
+elimination_gold = 250
+final_duel_super_minions = true
+final_duel_structure_damage_mult = 1.5

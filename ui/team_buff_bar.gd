@@ -39,7 +39,7 @@ func _draw() -> void:
 	draw_style_box(DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8), Rect2(Vector2.ZERO, size))
 	var t: int = champ.team
 	_text(font, Vector2(10, 16), "Team buffs  (%d g each)" % Game.rules.buff_cost, 12, Color(DarkRelay.SIGNAL, 0.8))
-	# What your team's shared pool holds (the enemy's stays hidden).
+	# What your team's shared pool holds (other teams' stay hidden).
 	var pool_text := "pool %s g" % Scoreboard.fmt_gold(Game.pool.available(t))
 	draw_string_outline(font, Vector2(0, 16), pool_text, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 10, 12, 4, Color(0, 0, 0))
 	draw_string(font, Vector2(0, 16), pool_text, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 10, 12, Scoreboard.COL_GOLD)
@@ -65,10 +65,13 @@ func _draw() -> void:
 		_text(font, Vector2(10, y + 20), "F%d" % (5 + i), 12, Color(DarkRelay.SIGNAL, 0.6))
 		_text(font, Vector2(38, y + 20), b.display_name, 15, col)
 		draw_string(font, Vector2(size.x - 70, y + 20), state, HORIZONTAL_ALIGNMENT_RIGHT, 60, 13, col)
-	# Enemy buff, so their power spike is readable.
-	var enemy = ts.active_buff[1 - t]
-	if enemy != null:
-		_text(font, Vector2(10, size.y - 6), "Enemy: %s %d s" % [enemy.display_name, ceili(ts.buff_time_left(1 - t))], 12, Game.team_color(1 - t).lightened(0.2))
+	# Enemy buffs, so their power spikes are readable (3v3v3: the first running one).
+	for o in Game.enemy_teams(t):
+		var enemy = ts.active_buff[o]
+		if enemy != null:
+			var who := "Enemy" if Game.team_count == 2 else Game.team_name(o)
+			_text(font, Vector2(10, size.y - 6), "%s: %s %d s" % [who, enemy.display_name, ceili(ts.buff_time_left(o))], 12, Game.team_color(o).lightened(0.2))
+			break
 
 
 func _text(font: Font, pos: Vector2, s: String, fs: int, col: Color) -> void:
