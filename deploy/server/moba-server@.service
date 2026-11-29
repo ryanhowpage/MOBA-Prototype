@@ -1,6 +1,6 @@
-# Ryan's Relay dedicated server, one instance per build:
+# Ryan's Relay dedicated server. The VPS runs one instance:
 #   moba-server@main  -> /opt/moba/main, settings in /etc/moba/main.env (port 7777)
-#   moba-server@beta  -> /opt/moba/beta, settings in /etc/moba/beta.env (port 7778)
+# (BETA is hosted on Ryan's own PC, not here.)
 # Installed by setup-vps.sh. Start / stop / logs:
 #   sudo systemctl restart moba-server@main
 #   journalctl -u moba-server@main -f
@@ -23,7 +23,7 @@ RestartSec=3
 # The server only needs its own folder.
 NoNewPrivileges=true
 ProtectSystem=strict
-ProtectHome=true
+# Godot keeps its user:// data under /home/moba/.local/share.
 ReadWritePaths=/opt/moba/%i /home/moba
 PrivateTmp=true
 

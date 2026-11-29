@@ -239,10 +239,8 @@ func _make_row(i: int, d: ChampionData) -> PanelContainer:
 	line.add_theme_constant_override("separation", 8)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(line)
-	var swatch := ColorRect.new()
-	swatch.color = d.color_tint
+	var swatch := VoyagerSwatch.of(d)
 	swatch.custom_minimum_size = Vector2(6, 0)
-	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(swatch)
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", 0)

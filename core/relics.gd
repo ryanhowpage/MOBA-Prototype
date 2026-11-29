@@ -63,7 +63,9 @@ static func award(champ, pick_seconds: float) -> void:
 		return
 	if champ.relic_loadout.is_empty():
 		champ.relic_loadout = default_loadout(champ.data.champion_class)
-	if champ != Game.player:
+	# Bots take the first relic; a person (the local player, or a server
+	# player's champion) picks within the window, or gets the first.
+	if champ != Game.player and not champ.has_meta("human_peer"):
 		champ.order_pick_relic(0)
 		return
 	champ.relic_choice_pending = true

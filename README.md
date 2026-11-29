@@ -82,6 +82,10 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Voyager browser check (optional):** `godot --headless --path . res://tests/champion_browser_smoke.tscn` opens the main menu's Voyagers screen, checks every Voyager is listed with its name, class, lore, stats, model and abilities, steps through abilities and Voyagers with the keys and Shift + wheel, tries the class filter, checks it fills and fits 1280x720 and 1920x1080, and closes it with Esc. `godot --path . res://tests/champion_browser_screenshot.tscn -- /tmp/shots` saves screenshots of the menu and the browser at both sizes (it needs a window).
 
+**Readability check (optional):** `godot --path . res://tests/readability_screenshot.tscn -- /tmp/shots` saves `xray.png` (your Voyager behind your own tower shows as a team-colored silhouette), `crowd.png` (Voyager name plates draw above minion health bars) and `zoomed_out.png` (plates keep a readable size at the farthest zoom). It needs a window.
+
+**Voyager colors test (optional):** `godot --headless --path . res://tests/voyager_colors_smoke.tscn` checks every Voyager can be told apart on cards: each has a color and a pattern mark (solid, stripes, chevrons, dots, checks or waves), two Voyagers with the same mark need clearly different colors, and the card color matches the Voyager's spell colors. About twelve hue families times six marks leaves room for more than 66 Voyagers.
+
 **Model showcase (optional):** `godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=beepis,regolith,lumen` renders Voyager models (leave out `names=` for all of them) on both teams and in every animation state, writes `lineup.png` and `poses.png` to `out`, and quits. It needs a window, so it doesn't run with `--headless`.
 
 ## Online play
@@ -215,7 +219,7 @@ lobby and the next draft.
 | F1 | Back to Voyager select (restarts the match) |
 | F10 | Settings: windowed or fullscreen, volume per bus, mute, Key bindings (remap every key above) |
 | F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
-| F2 | Show or hide the controls reminder (top right) |
+| F2 | Show or hide the controls reminder (top right). It's open in your first match, then remembers your choice (`user://hud.cfg`) |
 
 **Shop:** type in the search box to find items by name or stat ("AP", "lifesteal"; several words must all match), and click the stat chips under it (AD, AP, Crit, Tenacity and so on, one per stat any item gives) to see only items with those stats; several chips need all of them, and **Clear filters** resets. Enter, Esc or a click anywhere else hands the keys back to the game. Left-click an item for its stats and its **build path**: what it builds into on top, the item, and its recipe tree down to base components, with each part's cost and the parts you own framed green; click any part to open it, right-click to buy it. Right-click an item (or press Buy) to buy. Test: `godot --headless --path . res://tests/shop_search_smoke.tscn` (add `-- /tmp/shots` without `--headless` for screenshots). Buying, selling and undo work inside your fountain or anywhere while you're dead and waiting to respawn; you can browse anywhere. (Tests: `godot --headless --path . res://tests/shop_while_dead_smoke.tscn` offline; online, start `res://tests/shop_dead_server.tscn -- --port=7777 --quick-draft` and run `res://tests/shop_dead_client.tscn -- --port=7777`.) Prices show what you'd pay now, after components you own. At the top, "Recommended for <Voyager>" shows that Voyager's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
 
@@ -411,8 +415,10 @@ player's value is divided by the best value anyone reached that match, so the
 leader gets 1.0 and everyone else a share. Each share is multiplied by its
 weight and the results are added. Kill participation is already a share
 ((kills + assists) / the team's kills, capped at 1), so it isn't divided
-again. Winners get +10% on top. Highest score is MVP; ties go to the better
-KDA, then more damage to Voyagers.
+again. Winners get +10% on top. The MVP is the winning team's highest score;
+the highest score on a losing team gets the silver **ACE** badge (named on
+the MVP card and in the table). Ties go to the better KDA, then more damage
+to Voyagers.
 
 | Metric | Weight | What it measures |
 | --- | --- | --- |
@@ -473,7 +479,7 @@ Items use the Ryan's Relay theme. Each has an icon in `art/items/<id>.png`, draw
 
 Abilities and utility spells have icons too, in `art/abilities/` (`<champion file>_<q|w|e|r|passive>.png`, `spell_<id>.png`), drawn by `tools/ability_icons/` in the same style. Each Voyager's icons glow in that Voyager's color (spells in their own color); the passive has a dotted octagon frame, Q/W/E a plain rim and R a bright rim with white corners. A badge in the corner shows the damage type: an orange star for Kinetic, a violet bolt for Energy, none for shields, heals and buffs. They show on the HUD ability bar and spell boxes (and their tooltips), the Voyager select hover card, the spell picker and the Voyagers screen. `godot --headless --path . res://tests/ability_icons_smoke.tscn` checks every ability and spell has one and the UI shows it. To redraw: `python3 tools/ability_icons/gen.py . /tmp/svg`, then `node tools/ability_icons/render.js /tmp/svg art/abilities`.
 
-The main menu's background is a slideshow of key art in `art/menu/`: five pictures that crossfade every few seconds while each drifts and zooms slowly (`ui/menu_key_art.gd`). Each shows a blue trio on the left and a red trio on the right using their abilities, with all 23 Voyagers appearing at least once, and a caption in the corner names them. The pictures are rendered from the game's own Voyager models and ability effects, so after a model or effect changes, redraw them with `godot --path . --resolution 1920x1080 res://tools/menu_art/render_menu_art.tscn` (needs a window; the slide layouts are at the top of that script). A dark band behind the menu column keeps the text readable: `godot --path . res://tests/menu_art_screenshot.tscn -- /tmp/shots` checks it at 1280x720, 1600x900 and 1920x1080 and saves a screenshot of every slide at each size.
+The main menu's background plays looping clips of real bot teamfights (`art/menu/loops/*.ogv`, Theora video) that crossfade from one fight to the next (`ui/menu_key_art.gd`); a caption in the corner names the map and the Voyagers in the fight. The clips are recorded from the game itself: `godot --path . --fixed-fps 30 --resolution 1600x900 res://tests/teamfight_capture.tscn -- out=/tmp/fights map=prime clips=4 cine=1 min=4` plays a bot match fast with drawing off, then films each fight that breaks out with a low camera that drifts around it, keeps it to one side of the menu column and hides the HUD and health bars (needs a window; `map=delta` films The Delta, leave out `cine=1` for the normal match camera). It saves PNG frames per fight plus an info.txt with the Voyagers and an ffmpeg line; encode with `ffmpeg -framerate 30 -i frame_%05d.png -c:v libtheora -b:v 3500k clip.ogv` and list the file in `MenuKeyArt.CLIPS`. A dark band behind the menu column keeps the text readable: `godot --path . res://tests/menu_art_screenshot.tscn -- /tmp/shots` checks it at 1280x720, 1600x900 and 1920x1080 at the start, middle and end of every clip and saves a screenshot of each.
 
 Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at. Every class has its own suggested build of a starter, boots and four completed items, which fills all six slots.
 

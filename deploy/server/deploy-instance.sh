@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Installs a new server build and restarts that instance. Run as the `moba`
 # user (moba-update does this after downloading a new build):
-#   moba-deploy <main|beta> <path to new MOBA.x86_64> [max wait seconds]
+#   moba-deploy main <path to new MOBA.x86_64> [max wait seconds]
 # Waits (default up to 15 minutes) for nobody to be connected, so a deploy
 # doesn't cut a match short, then swaps the build in, restarts, and checks
 # the server says it is listening. Exits non-zero if the health check fails,
 # after putting the previous build back.
 set -euo pipefail
 INST="$1"; NEW="$2"; WAIT="${3:-900}"
-case "$INST" in main|beta) ;; *) echo "instance must be main or beta"; exit 2;; esac
+case "$INST" in main) ;; *) echo "instance must be main"; exit 2;; esac
 DIR=/opt/moba/$INST
 UNIT=moba-server@$INST
 [ -s "$NEW" ] || { echo "no build at $NEW"; exit 2; }

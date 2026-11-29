@@ -14,7 +14,7 @@ extends MeshInstance3D
 const MAX_SOURCES := 128
 ## How dark unseen ground is (0 = no fog drawn, 1 = black). Terrain under the
 ## fog stays readable through it, so you can see where you can't see.
-@export var fog_alpha := 0.6
+@export var fog_alpha := 0.8
 
 var _mat: ShaderMaterial
 var _mask_for: SightBlockers = null
@@ -106,6 +106,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform vec3 void_col : source_color;
 uniform vec3 haze_col : source_color;
+// A thin glowing line where your team's sight ends, so the edge of vision
+// reads on any ground.
+uniform vec3 edge_col : source_color = vec3(0.55, 0.75, 1.0);
 varying vec3 world_pos;
 #FOG
 
@@ -127,8 +130,9 @@ void fragment() {
 	vec2 p = world_pos.xz * 0.18;
 	float t = TIME * 0.05;
 	float dust = noise(p + vec2(t, t * 0.4)) * 0.6 + noise(p * 2.3 - vec2(t * 0.7, -t)) * 0.4;
-	ALBEDO = mix(void_col, haze_col, dust * 0.6);
-	ALPHA = fog_alpha * (0.85 + 0.25 * dust) * (1.0 - lit);
+	float edge = fog_alpha > 0.0 ? smoothstep(0.02, 0.2, lit) * (1.0 - smoothstep(0.2, 0.5, lit)) : 0.0;
+	ALBEDO = mix(mix(void_col, haze_col, dust * 0.6), edge_col, edge);
+	ALPHA = max(fog_alpha * (0.85 + 0.25 * dust) * (1.0 - lit), edge * 0.55);
 }
 """
 
@@ -145,7 +149,7 @@ func _ready() -> void:
 	_mat.shader = sh
 	_mat.set_shader_parameter("fog_alpha", fog_alpha)
 	_mat.set_shader_parameter("void_col", DarkRelay.VOID)
-	_mat.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.35))
+	_mat.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.7))
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

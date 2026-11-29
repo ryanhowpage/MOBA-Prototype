@@ -219,6 +219,12 @@ var _windup_left := -1.0
 var team_color := Color.WHITE
 var bar_width := 1.0
 var bar_height_offset := 2.0
+## Render priority the health bar starts at. Voyagers draw theirs (and their
+## name plates) above every minion and monster bar, so a crowd of minions
+## never cuts through a Voyager's name.
+var bar_priority := 0
+## Scales the overhead bar so it keeps a readable size when the camera is far.
+var plate_scale := 1.0
 var _bar_root: Node3D
 var _bar_fill: MeshInstance3D
 var _bar_fill_mat: StandardMaterial3D
@@ -986,14 +992,14 @@ func _build_bar() -> void:
 	var bgq := QuadMesh.new()
 	bgq.size = Vector2(bar_width + 0.08, 0.2)
 	bg.mesh = bgq
-	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), 0)
+	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), bar_priority)
 	_bar_root.add_child(bg)
 
 	_bar_fill = MeshInstance3D.new()
 	var fq := QuadMesh.new()
 	fq.size = Vector2(bar_width, 0.13)
 	_bar_fill.mesh = fq
-	_bar_fill_mat = make_overlay_mat(team_color.lightened(0.15), 1)
+	_bar_fill_mat = make_overlay_mat(team_color.lightened(0.15), bar_priority + 1)
 	_bar_fill.material_override = _bar_fill_mat
 	_bar_root.add_child(_bar_fill)
 
@@ -1001,7 +1007,7 @@ func _build_bar() -> void:
 	var sq := QuadMesh.new()
 	sq.size = Vector2(bar_width, 0.13)
 	_shield_fill.mesh = sq
-	_shield_fill.material_override = make_overlay_mat(Color(0.95, 0.95, 0.95, 0.9), 2)
+	_shield_fill.material_override = make_overlay_mat(Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
 	_shield_fill.visible = false
 	_bar_root.add_child(_shield_fill)
 
@@ -1010,7 +1016,7 @@ func _update_bar() -> void:
 	if _bar_root == null:
 		return
 	if Game.camera != null and is_instance_valid(Game.camera):
-		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis, _bar_root.global_transform.origin)
+		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale), _bar_root.global_transform.origin)
 	var r := clampf(hp / max_hp, 0.0, 1.0)
 	_bar_fill.scale.x = maxf(r, 0.001)
 	_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5

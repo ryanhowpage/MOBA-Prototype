@@ -2,6 +2,68 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 139,
+			"date": "2026-11-29",
+			"title": "HUD fixes: one welcome line, clean overlays, MVP from the winners",
+			"notes": [
+				"\"Welcome to <map>\" shows once at match start.",
+				"The controls reminder and the left side panels hide under the Tab scoreboard and the post-game screen.",
+				"The controls reminder wraps only between hints, and remembers F2 after your first match.",
+				"The Delta lists teams Blue, Green, Red everywhere.",
+				"Post-game: the MVP comes from the winning team, the losing side's best gets a silver ACE badge, and the gold column is \"Gold earned\".",
+				"The Voyager hover card on select is smaller."
+			]
+		},
+		{
+			"pr": 136,
+			"date": "2026-11-29",
+			"commit": "40b9c6e",
+			"title": "Online fog follows terrain, shots from fog show, team buffs and relics work online",
+			"notes": []
+		},
+		{
+			"pr": 134,
+			"date": "2026-11-29",
+			"commit": "9f2e9eb",
+			"title": "Team pool gold stays the team's (QA #3, #4, #8)",
+			"notes": []
+		},
+		{
+			"pr": 133,
+			"date": "2026-11-29",
+			"commit": "53a86d8",
+			"title": "New servers set themselves up on first boot",
+			"notes": []
+		},
+		{
+			"pr": 132,
+			"date": "2026-11-29",
+			"commit": "91d0ef4",
+			"title": "Game server installs new builds by itself",
+			"notes": []
+		},
+		{
+			"pr": 131,
+			"date": "2026-11-29",
+			"commit": "7283eb1",
+			"title": "Servers deploy to the Vultr VPS automatically",
+			"notes": []
+		},
+		{
+			"pr": 130,
+			"date": "2026-11-29",
+			"commit": "61c7b8f",
+			"title": "Win-rate batch: Wilson intervals",
+			"notes": []
+		},
+		{
+			"pr": 129,
+			"date": "2026-11-29",
+			"commit": "9ad3059",
+			"title": "Main menu: Patch notes button with every change, newest first",
+			"notes": []
+		},
+		{
 			"pr": 128,
 			"date": "2026-11-29",
 			"commit": "a617d67",

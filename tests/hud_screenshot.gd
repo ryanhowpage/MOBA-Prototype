@@ -23,6 +23,9 @@ func _start() -> void:
 	Game.picked_champion = setup.blue_team[0]
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(30)
+	for n in get_tree().root.find_children("*", "Hud", true, false):
+		n._set_help_expanded(true)
+	await _frames(5)
 	var size := get_viewport().get_visible_rect().size
 	var tag := "hud_%dx%d" % [int(size.x), int(size.y)]
 	await _shot(tag + ".png")

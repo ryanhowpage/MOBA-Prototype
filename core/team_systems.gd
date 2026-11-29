@@ -51,7 +51,7 @@ var active_buff: Array = [null, null, null]
 ## Per team: match time the running buff ends.
 var buff_ends_at := [0.0, 0.0, 0.0]
 ## Per team: buff id -> match time it can be bought again.
-var buff_ready_at: Array = [{}, {}]
+var buff_ready_at: Array = [{}, {}, {}]
 ## Per team: reinforced waves still to spawn (Reinforced Wave).
 var reinforced_waves := [0, 0, 0]
 
