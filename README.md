@@ -328,3 +328,5 @@ To swap who you play, put a different champion first in `blue_team` in `data/mat
 - Is movement speed, attack range or the camera angle off?
 
 Specific numbers help most ("wind-up feels about half as long as it should").
+
+**Latency test (optional):** `tests/lag_proxy.tscn` relays UDP between clients and a server and adds delay, jitter and loss (`-- --listen=7778 --target-port=7777 --delay-ms=50 --jitter-ms=10 --loss=0.02`; the delay is one way, so 50 adds 100 ms to the round trip). Point a client, or `godot --headless --path . res://tests/latency_probe.tscn -- --port=7778`, at the proxy port: the probe times a right-click until the server answers and until your champion moves on screen, a cast until its cooldown arrives, snapshot and private-state rates, and how far the drawn champion drifts from the server while steering. It prints a `LATENCY_JSON` line; `--max-screen-ms=N` fails it when the median on-screen move is slower. Your own champion's movement is predicted (it starts walking the frame you click) and eased toward the server's position, so online movement feels the same at 100 ms ping as offline.

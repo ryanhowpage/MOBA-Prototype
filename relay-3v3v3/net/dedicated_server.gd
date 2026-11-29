@@ -76,7 +76,7 @@ signal disconnected
 ## 9: flat armor and energy pen and their items.
 ## 10: recall animations. 11: teleport animations and assist gold.
 ## 12: base teleport online. 13: map choice and the leader's lobby settings).
-const PROTOCOL_VERSION := 13
+const PROTOCOL_VERSION := 14
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -129,6 +129,9 @@ var is_server := false
 var port := DEFAULT_PORT
 var max_players := 10
 var tick_rate := 30
+## Microseconds the last server tick spent on views, snapshots and sending
+## (tests/bench_server.gd reads it).
+var net_usec := 0
 ## Champions per team, 0 = match_setup.tres default.
 var team_size := 0
 ## The map (a MatchSetup.MAP_* id), "" = the default for the team size.
@@ -198,6 +201,9 @@ static func instance(tree: SceneTree) -> DedicatedServer:
 		return existing
 	var node := DedicatedServer.new()
 	node.name = NODE_NAME
+	# Last in every frame, so it flushes (client) or ticks (server) after the
+	# input and simulation of that frame (see _process).
+	node.process_priority = 1000
 	tree.root.add_child(node)
 	return node
 
@@ -226,6 +232,8 @@ func start_server() -> Error:
 	# The simulation runs in _process, so cap frames to the tick rate. Without
 	# this a headless server spins as fast as it can and uses a whole core.
 	Engine.max_fps = tick_rate
+	# Tick after the simulation has run this frame (see _process).
+	process_priority = 1000
 	print("DedicatedServer: listening on UDP %d, up to %d players, %d ticks/s, protocol %d, %s %dv%d"
 		% [port, max_players, tick_rate, PROTOCOL_VERSION, MatchSetup.map_title(current_map()),
 		seats_per_team(), seats_per_team()])
@@ -339,13 +347,36 @@ func attach_world(w) -> void:
 		p.champ = null
 		p.known = {}
 		p.last = {}
+		p.last2 = {}
 		p.loaded = false
 		_assign_champion(peer_id)
 
 
-func _physics_process(delta: float) -> void:
+## The server tick runs at the end of each frame (process_priority puts this
+## node after every unit), so a snapshot already carries the orders that
+## arrived this frame and the simulation step they caused. Before, the tick
+## ran in _physics_process, ahead of the simulation, and every answer waited
+## a whole extra tick. Packets are flushed right away instead of waiting for
+## the next frame's poll. On a client this node only flushes, so orders sent
+## this frame leave now, not a frame later.
+func _process(delta: float) -> void:
 	if not is_server:
+		_flush()
 		return
+	var t0 := Time.get_ticks_usec()
+	_server_tick(delta)
+	_flush()
+	net_usec = Time.get_ticks_usec() - t0
+
+
+## Sends whatever ENet has queued now instead of at the next poll.
+func _flush() -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet != null and enet.host != null:
+		enet.host.flush()
+
+
+func _server_tick(delta: float) -> void:
 	_kick_silent_peers(delta)
 	for peer_id in _peers:
 		var p: Dictionary = _peers[peer_id]
@@ -658,14 +689,20 @@ func _send_view(peer_id: int, effects: Array) -> void:
 			spawns.append(_describe(u))
 		var row := PackedFloat32Array([id, u.global_position.x, u.global_position.z, u.rotation.y,
 			u.hp, u.max_hp, _flags(u), u.shield, u.level if u.is_champion else 0])
-		if full or p.last.get(id) != row:
+		var last = p.last.get(id)
+		# A changed row goes out on the tick it changes and the two after, so
+		# one lost packet can't leave the client with a stale row until the
+		# next full one.
+		if full or last == null or row != last or row != p.last2.get(id):
 			rows.append_array(row)
-			p.last[id] = row
+		p.last2[id] = last if last != null else row
+		p.last[id] = row
 	var gone := PackedInt32Array()
 	for id in p.known:
 		if not now_known.has(id):
 			gone.append(id)
 			p.last.erase(id)
+			p.last2.erase(id)
 	p.known = now_known
 	if not spawns.is_empty():
 		_spawn.rpc_id(peer_id, spawns)
@@ -681,7 +718,8 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	var chunk := ROW_SIZE * ROWS_PER_PACKET
 	for start in range(0, maxi(rows.size(), 1), chunk):
 		_snapshot.rpc_id(peer_id, _tick, rows.slice(start, start + chunk))
-	if _tick % PRIVATE_EVERY == 0:
+	if _tick % PRIVATE_EVERY == 0 or p.get("private_now", false):
+		p.private_now = false
 		_private.rpc_id(peer_id, _private_state(champ))
 
 
@@ -795,6 +833,7 @@ func _private_state(c) -> Dictionary:
 		"can_undo": inv != null and inv.can_undo(),
 		"match_time": Game.match_time,
 		"channel_left": c.channel_left, "channel_time": c.channel_time, "channel_label": c.channel_label,
+		"move_speed": c.current_move_speed(),
 		"pool_gold": Game.pool.gold[c.team] if Game.pool != null else 0.0,
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
@@ -963,6 +1002,7 @@ func _back_to_lobby() -> void:
 		p.champ = null
 		p.known = {}
 		p.last = {}
+		p.last2 = {}
 		p.ready = false
 		p.loaded = false
 	_update_countdown()
@@ -1007,6 +1047,9 @@ func _order_champ():
 	if p.tokens < 1.0:
 		return null
 	p.tokens -= 1.0
+	# Answer with private state (cooldowns, mana...) on this tick, not up to
+	# PRIVATE_EVERY ticks later.
+	p.private_now = true
 	var c = p.champ
 	if c == null or not is_instance_valid(c):
 		return null
@@ -1040,7 +1083,7 @@ func rpc_hello(version: int) -> void:
 		return
 	_players_joined += 1
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
-		"name": "Player %d" % _players_joined, "known": {}, "last": {}, "tokens": ORDER_BURST,
+		"name": "Player %d" % _players_joined, "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
 		"joined_at": Time.get_ticks_msec()}
 	_take_seat(peer_id, seat[0], seat[1])
 	if _leader == 0:
@@ -1430,6 +1473,15 @@ func _clear_client_state() -> void:
 func _on_connected() -> void:
 	connected_to_server.emit()
 	rpc_hello.rpc_id(1, PROTOCOL_VERSION)
+
+
+## ENet's smoothed round trip to the server in milliseconds (0 offline).
+func round_trip_ms() -> float:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null or is_server:
+		return 0.0
+	var peer := enet.get_peer(1)
+	return float(peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if peer != null else 0.0
 
 
 func _on_server_gone() -> void:
