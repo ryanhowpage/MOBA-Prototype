@@ -6,7 +6,8 @@ extends Node3D
 ## minions; the first enemy champion it hits pulls the caster to it, and a
 ## miss refunds half its item cooldown. With `pierce` it keeps going and hits
 ## every enemy in its path once. A hook with a leash (Safety Tether) also
-## leashes the enemy it pulls. A pin shot (Momentum Shot) stuns the first
+## leashes the enemy it pulls. A hook with hook_terrain that reaches a wall
+## first pulls the caster to the wall instead (Salvor's Tow Line). A pin shot (Momentum Shot) stuns the first
 ## enemy it hits, flies on pin_distance meters, and if it reaches a second
 ## enemy or a wall there, stuns both for longer.
 
@@ -106,6 +107,11 @@ func _process(delta: float) -> void:
 			if ability == null or (not ability.pierce and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
 				queue_free()
 				return
+	if not visual_only and ability != null and ability.kind == "hook" and ability.hook_terrain \
+			and _hits_wall(global_position, width * 0.5):
+		AbilityRunner.pull_to_terrain(caster, global_position, dir, ability)
+		queue_free()
+		return
 	if _traveled >= max_range:
 		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
 				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):

@@ -178,6 +178,9 @@ extends Resource
 @export_group("Movement and buffs")
 ## hook: how far the enemy hit is pulled toward the caster, in meters.
 @export var pull_distance := 0.0
+## hook: if the hook reaches a wall, rock or the map edge before any enemy,
+## the caster is pulled to that spot instead, stopping just short of it.
+@export var hook_terrain := false
 ## repulse: how far each enemy hit is knocked away, in meters.
 @export var knockback := 0.0
 ## haste: bonus movement speed as a share (0.3 = 30% faster).
@@ -334,6 +337,12 @@ extends Resource
 ## shield: also roots every enemy within `radius` of the caster for this many
 ## seconds (no walking, dashing or blinking; they can still attack and cast).
 @export var root_duration := 0.0
+## shield: also resets your attack timer, and your next auto-attack within
+## this many seconds carries next_attack_root (Salvor's Hull Patch).
+@export var next_attack_window := 0.0
+## The auto-attack readied by next_attack_window roots its target for this
+## many seconds.
+@export var next_attack_root := 0.0
 ## shield: the caster gains this much max health for the rest of the match for
 ## each enemy Voyager the root catches (Ballast Plating).
 @export var perm_hp_per_champion := 0.0
