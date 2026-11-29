@@ -436,7 +436,7 @@ func _draw_stats(font: Font) -> void:
 		["AD", str(int(champ.attack_damage))], ["AP", str(int(champ.ability_power))],
 		["Armor", str(int(champ.armor))], ["E.Res", str(int(champ.energy_resist))],
 		["AS", "%.2f" % champ.attack_speed], ["Haste", str(int(champ.ability_haste))],
-		["Move", "%.1f" % champ.move_speed],
+		["Move", "%.1f" % champ.move_speed], ["Crit", "%d%%" % roundi(Crits.attack_chance(champ) * 100.0)],
 	]
 	for i in rows.size():
 		var col := i % 2
@@ -445,8 +445,17 @@ func _draw_stats(font: Font) -> void:
 		_text(font, p, rows[i][0], 12, COL_DIM, 40, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(font, p, rows[i][1], 14, COL_TEXT, 62, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(font, Vector2(x, 92), "CS %d   K/D/A %d/%d/%d" % [champ.cs, champ.kills, champ.deaths, champ.assists], 13, COL_TEXT, 136, HORIZONTAL_ALIGNMENT_LEFT)
-	if champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0:
+	# Spell crit chance, and crit multipliers once items raise them (the
+	# attack crit chance is in the grid above).
+	var crit_on: bool = champ.spell_crit_chance > 0.0 or champ.crit_damage > 0.0 or champ.spell_crit_damage > 0.0
+	if crit_on or champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0:
 		var extra := PackedStringArray()
+		if champ.spell_crit_chance > 0.0:
+			extra.append("SCrit %d%%" % roundi(Crits.spell_chance(champ) * 100.0))
+		if champ.crit_damage > 0.0:
+			extra.append("Crit x%.2f" % Crits.attack_mult(champ))
+		if champ.spell_crit_damage > 0.0:
+			extra.append("SCrit x%.2f" % Crits.spell_mult(champ))
 		if champ.lifesteal > 0.0:
 			extra.append("LS %d%%" % int(champ.lifesteal * 100.0))
 		if champ.armor_pen > 0.0 or champ.flat_armor_pen > 0.0:

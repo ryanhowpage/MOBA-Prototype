@@ -79,8 +79,9 @@ signal disconnected
 ## 12: base teleport online. 13: map choice and the leader's lobby settings.
 ## 14: post-game stats rows ride with the match result. 15: stat points.
 ## 16: ability charges in the private state, for talents. 19: pings.
-## 20: field samples, slingshot corridors and the leashed status).
-const PROTOCOL_VERSION := 20
+## 20: field samples, slingshot corridors and the leashed status.
+## 21: critical hits: "crit" effect events (ck: attack or spell, amt)).
+const PROTOCOL_VERSION := 21
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

@@ -14,7 +14,8 @@ extends Node
 
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
-	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel"]
+	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
+	"crit"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -88,6 +89,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["dur"] = a.duration
 		ev["rng"] = a.cast_range
 		ev["dl"] = a.delay
+	if kind == "crit":
+		ev["ck"] = int(info.get("crit", Crits.ATTACK))
+		ev["amt"] = roundf(float(info.get("amount", 0.0)))
 	var p = info.get("point")
 	if p is Vector3:
 		ev["px"] = p.x
@@ -114,6 +118,8 @@ static func play(ev: Dictionary) -> void:
 			RecallFx.teleport_start(ev)
 		"teleport_cancel":
 			RecallFx.teleport_cancel(ev)
+		"crit":
+			CritFx.pop(ev)
 
 
 ## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit
