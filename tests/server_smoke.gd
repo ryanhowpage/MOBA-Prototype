@@ -88,6 +88,16 @@ func _run() -> void:
 		await _wait(0.1)
 		t += 0.1
 	_check(_net.lobby.get("team", -1) >= 0, "the lobby seats us (team %d, seat %d)" % [_net.lobby.get("team", -1), _net.lobby.get("seat", -1)])
+	# Alone in the lobby, we must lead it, even if the last match's players
+	# all left mid-match (a departed leader used to keep the title).
+	var humans := 0
+	for row in _net.lobby.get("seats", []):
+		for s in row:
+			if int(s.get("peer", 0)) != 0:
+				humans += 1
+	if humans == 1:
+		_check(_net.lobby.get("leader", 0) == _net.lobby.get("you", -1),
+			"alone in the lobby, we are its leader")
 	var seat_name := ""
 	if _net.lobby.get("team", -1) >= 0:
 		seat_name = str(_net.lobby.seats[_net.lobby.team][_net.lobby.seat].get("name", ""))
