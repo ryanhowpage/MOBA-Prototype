@@ -108,7 +108,7 @@ func _check_data() -> void:
 			all_real = all_real and Shop.get_item(id) != null
 	_check(all_real, "every class build item exists")
 	_check(ResourceLoader.exists("res://audio/sfx/crit_attack.wav") and ResourceLoader.exists("res://audio/sfx/crit_spell.wav"), "crit sounds exist")
-	_check(DedicatedServer.PROTOCOL_VERSION >= 20, "protocol bumped for crit events")
+	_check(DedicatedServer.PROTOCOL_VERSION >= 21, "protocol bumped for crit events")
 
 
 # ----------------------------------------------------------------- match
