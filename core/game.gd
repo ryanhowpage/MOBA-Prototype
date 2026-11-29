@@ -82,7 +82,14 @@ var map_info := {}
 ## Rocks that block walking, as (x, z, radius) on the ground plane. Filled by
 ## the map (map/terrain.gd); empty on the single lane. Dashes, blinks and
 ## knockbacks fly over them, and anyone left inside one is pushed out.
-var obstacles := PackedVector3Array()
+var obstacles := PackedVector3Array():
+	set(v):
+		obstacles = v
+		_rock_grid = null
+## Grid over `obstacles` (built on first use) so a unit only tests the rocks
+## near it. Units wider than ROCK_GRID_REACH test every rock.
+var _rock_grid: ShapeGrid = null
+const ROCK_GRID_REACH := 3.0
 ## Walls lining the lanes (map/lane_walls.gd, filled by map/terrain.gd), or
 ## null. Like the rocks they block walking only; units walking to a point
 ## behind one go round through an entryway (Unit._move_toward).
@@ -235,7 +242,8 @@ func in_arena(p: Vector3) -> bool:
 func push_out_of_rocks(p: Vector3, radius := 0.0, from = null) -> Vector3:
 	if walls != null:
 		p = walls.push_out(p, radius, from)
-	for o in obstacles:
+	for i in range(_first_rock_inside(p, radius), obstacles.size()):
+		var o := obstacles[i]
 		var d := Vector2(p.x - o.x, p.z - o.y)
 		var rr := o.z + radius
 		var dl := d.length()
@@ -254,7 +262,8 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 		to = walls.push_out(to, radius, from)
 	var mv := Vector2(to.x - from.x, to.z - from.z)
 	var p := to
-	for o in obstacles:
+	for i in range(_first_rock_inside(p, radius, true), obstacles.size()):
+		var o := obstacles[i]
 		var c := Vector2(o.x, o.y)
 		var rr := o.z + radius
 		var d := Vector2(p.x, p.z) - c
@@ -268,6 +277,31 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 			q += Vector2(-n.y, n.x) * mv.length()
 		p = Vector3(q.x, p.y, q.y)
 	return push_out_of_rocks(p, radius)
+
+
+## Index of the first rock (in `obstacles` order) that `p` is inside, for a
+## unit of `radius`, or obstacles.size() if none. The push loops above start
+## there: rocks before it leave `p` alone, so skipping them changes nothing,
+## and once a rock moves `p` every later rock is checked as before.
+## `sliding` uses slide_past_rocks' own arithmetic for the test, so the
+## answer matches that loop's to the last bit.
+func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
+	if obstacles.is_empty():
+		return 0
+	if radius > ROCK_GRID_REACH:
+		return 0
+	if _rock_grid == null:
+		var boxes: Array[Rect2] = []
+		for o in obstacles:
+			var r := o.z + ROCK_GRID_REACH + 0.01
+			boxes.append(Rect2(o.x - r, o.y - r, r * 2.0, r * 2.0))
+		_rock_grid = ShapeGrid.new(boxes)
+	for i in _rock_grid.candidates(Vector2(p.x, p.z)):
+		var o := obstacles[i]
+		var d := (Vector2(p.x, p.z) - Vector2(o.x, o.y)) if sliding else Vector2(p.x - o.x, p.z - o.y)
+		if d.length() < o.z + radius:
+			return i
+	return obstacles.size()
 
 
 ## Gives `champ` gold they earned. With the team pool on, a small share

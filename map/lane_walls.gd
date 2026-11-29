@@ -23,6 +23,11 @@ var segments := PackedVector4Array()
 ## centre line.
 var half := 0.4
 
+## Grid over `segments` so a point only tests the walls near it (units wider
+## than GRID_REACH test every wall).
+var _grid: ShapeGrid = null
+const GRID_REACH := 3.0
+
 var _nodes := PackedVector2Array()
 ## Shortest walking distance between every pair of waypoints (INF if none),
 ## row-major.
@@ -32,6 +37,11 @@ var _dist := PackedFloat32Array()
 func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, rocks := PackedVector3Array(), map_half := 58.0) -> void:
 	segments = segs
 	half = thickness * 0.5
+	var boxes: Array[Rect2] = []
+	for sg in segments:
+		var r := half + GRID_REACH + 0.01
+		boxes.append(Rect2(minf(sg.x, sg.z) - r, minf(sg.y, sg.w) - r, absf(sg.z - sg.x) + r * 2.0, absf(sg.w - sg.y) + r * 2.0))
+	_grid = ShapeGrid.new(boxes)
 	_build_nodes(rocks, map_half)
 
 
@@ -44,7 +54,8 @@ func is_empty() -> bool:
 func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
 	var q := Vector2(p.x, p.z)
 	var rr := half + radius
-	for s in segments:
+	for i in range(_first_inside(q, rr, radius), segments.size()):
+		var s := segments[i]
 		var a := Vector2(s.x, s.y)
 		var b := Vector2(s.z, s.w)
 		var c := Geometry2D.get_closest_point_to_segment(q, a, b)
@@ -61,6 +72,19 @@ func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
 				n = -n
 		q = c + n * rr
 	return Vector3(q.x, p.y, q.y)
+
+
+## Index of the first wall (in `segments` order) that `q` is within `rr` of,
+## or segments.size() if none. push_out starts there: walls before it leave
+## the point alone, and once one moves it every later wall is checked.
+func _first_inside(q: Vector2, rr: float, radius: float) -> int:
+	if radius > GRID_REACH:
+		return 0
+	for i in _grid.candidates(q):
+		var s := segments[i]
+		if (q - Geometry2D.get_closest_point_to_segment(q, Vector2(s.x, s.y), Vector2(s.z, s.w))).length() < rr:
+			return i
+	return segments.size()
 
 
 ## True if walking straight from `a` to `b` would cross a wall (ends included).

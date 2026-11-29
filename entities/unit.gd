@@ -188,8 +188,9 @@ func _process(delta: float) -> void:
 		# Landing from a dash, blink or knockback inside a rock: step out of it.
 		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null) and get("dashing") != true:
 			global_position = Game.push_out_of_rocks(global_position, radius)
-	_update_bar()
-	_apply_fog()
+	# Fog first: a unit the fog hides this frame skips its health bar.
+	if _apply_fog():
+		_update_bar()
 
 
 func _simulate(delta: float) -> void:
@@ -757,7 +758,9 @@ func _update_bar() -> void:
 	var r := clampf(hp / max_hp, 0.0, 1.0)
 	_bar_fill.scale.x = maxf(r, 0.001)
 	_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
-	_bar_fill_mat.albedo_color = _bar_color()
+	var col := _bar_color()
+	if _bar_fill_mat.albedo_color != col:
+		_bar_fill_mat.albedo_color = col
 	if shield > 0.0:
 		var s := clampf(shield / max_hp, 0.0, 1.0 - r)
 		_shield_fill.visible = s > 0.0
@@ -772,12 +775,13 @@ func _bar_color() -> Color:
 
 
 ## Hides enemy units the player's team can't see. Presentation only: the
-## simulation keeps running for hidden units.
-func _apply_fog() -> void:
+## simulation keeps running for hidden units. False when it hid this unit.
+func _apply_fog() -> bool:
 	var p = Game.player
 	if p == null or not is_instance_valid(p) or p.team == team:
-		return
+		return true
 	visible = _shown_when_seen() and Game.can_see(p.team, self)
+	return visible
 
 
 ## Whether this unit would be drawn if it were in sight (dead champions aren't).
