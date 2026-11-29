@@ -8,6 +8,11 @@ extends Node
 ## Game.visible_enemies_of (cached per rebuild) against enemies_of + can_see.
 ## It also checks a ward is only seen within its reveal radius, true sight
 ## sees it, and the cache follows a unit dying or leaving the registry.
+## Terrain sight: the full check tests every wall, rock and cloud directly
+## (no grid), and set-ups check walls hide units, clouds hide units from
+## outside but not from inside or up close, attacking from a cloud gives you
+## away, structures see through everything, and the blocker grid agrees
+## with testing every shape. Prints how long a Vision rebuild takes.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const SPEED := 6.0
@@ -54,10 +59,13 @@ func _run() -> void:
 	var list_mismatch := ""
 	var seen_some := false
 	var t := 0.0
+	var rebuild_usec := 0
 	while t < 180.0:
 		await _wait(0.25)
 		t += 0.25
+		var t0 := Time.get_ticks_usec()
 		Game.vision.rebuild()
+		rebuild_usec += Time.get_ticks_usec() - t0
 		var brute := _brute_seen()
 		for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			for u in Game.units:
@@ -78,6 +86,9 @@ func _run() -> void:
 				list_mismatch = "team %d at %.1f s: %d cached vs %d direct" % [team, t, a.size(), b.size()]
 		samples += 1
 	_check(samples >= 600, "sampled the match (%d samples, %d units now)" % [samples, Game.units.size()])
+	var avg_ms := rebuild_usec / 1000.0 / maxf(1.0, samples)
+	print("INFO  Vision.rebuild takes %.2f ms on average with terrain sight" % avg_ms)
+	_check(avg_ms < 6.0, "Vision.rebuild stays under 6 ms in a 5v5 (%.2f ms)" % avg_ms)
 	_check(seen_some, "teams saw enemy units that are not structures")
 	_check(vision_mismatch == "", "the grid fog of war matches checking every source%s" % ("" if vision_mismatch == "" else " (first difference: " + vision_mismatch + ")"))
 	_check(list_mismatch == "", "cached visible_enemies_of matches enemies_of + can_see%s" % ("" if list_mismatch == "" else " (" + list_mismatch + ")"))
@@ -128,6 +139,149 @@ func _run() -> void:
 	else:
 		print("SKIP  no red ward on the map to test stealth with")
 
+	_terrain_checks()
+
+
+## Line of sight and clouds with units placed by hand.
+func _terrain_checks() -> void:
+	var blk := SightBlockers.current()
+	_check(blk.has_walls() and not blk.clouds.is_empty(), "the 5v5 map has sight blockers (%d segments, %d rocks) and %d static clouds" % [blk.segments.size(), blk.circles.size(), blk.clouds.size()])
+	# The blocker grid against every shape, on random lines.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var grid_mismatch := 0
+	var any_blocked := 0
+	for i in 3000:
+		var a := Vector2(rng.randf_range(-55, 55), rng.randf_range(-55, 55))
+		var b := a + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 14.0)
+		var want := _brute_blocked(a, b)
+		if want:
+			any_blocked += 1
+		if blk.blocked(a, b) != want:
+			grid_mismatch += 1
+	_check(grid_mismatch == 0 and any_blocked > 100, "blocker grid agrees with testing every wall and rock on 3000 lines (%d differ, %d blocked)" % [grid_mismatch, any_blocked])
+	var poly := blk.visibility_polygon(Vector2(-41.3 + 3.0, -5.0), 10.0)
+	var inside := true
+	var cut := false
+	for v in poly:
+		var d := v.distance_to(Vector2(-38.3, -5.0))
+		inside = inside and d <= 10.01
+		cut = cut or d < 9.0
+	_check(poly.size() >= 72 and inside and cut, "a sight polygon next to a lane wall stays in range and is cut by the wall (%d points)" % poly.size())
+	var mask := blk.mask_texture().get_image()
+	var red := 0
+	var green := 0
+	for x in range(0, mask.get_width(), 2):
+		for z in range(0, mask.get_height(), 2):
+			var c := mask.get_pixel(x, z)
+			red += 1 if c.r > 0.5 else 0
+			green += 1 if c.g > 0.0 else 0
+	_check(red > 200 and green > 20, "the fog mask has walls (%d) and clouds (%d) painted in" % [red, green])
+
+	# Hand-placed units: freeze everything else.
+	for u in Game.units:
+		if u is Champion and is_instance_valid(u):
+			u.set_process(false)
+	var me: Champion = Game.player
+	var foe: Champion = null
+	for u in Game.units:
+		if u is Champion and u.team == Game.TEAM_RED:
+			foe = u
+			break
+	if foe == null:
+		_check(false, "found a red champion for the terrain checks")
+		return
+	var others := []
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.reveals_fog() and u != me and u.team == Game.TEAM_BLUE:
+			others.append([u, u.sight_radius])
+			u.sight_radius = 0.0
+	foe.revealed_until = 0.0
+	Game.vision.reveal_all_until = [0.0, 0.0]
+	# A lane wall (x = -41.3, z from -17.5 to 3.5) between us at 5 m.
+	me.global_position = Vector3(-43.8, 0, -6.0)
+	foe.global_position = Vector3(-38.8, 0, -6.0)
+	Game.vision.rebuild()
+	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "an enemy 5 m away behind a lane wall is hidden")
+	foe.global_position = Vector3(-43.8, 0, -1.0 + 12.0)
+	me.global_position = Vector3(-43.8, 0, 6.0)
+	Game.vision.rebuild()
+	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "the same distance in the open lane is seen")
+	# Clouds: the top-lane cloud spans x -45.6..-42.4, z -4..2.
+	var cloud_pt := Vector3(-44.0, 0, -1.0)
+	foe.global_position = cloud_pt
+	foe.cloud_exposed_until = 0.0
+	me.global_position = cloud_pt + Vector3(-0.0, 0, 7.0)
+	Game.vision.rebuild()
+	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "an enemy in a static cloud is hidden from 7 m outside it")
+	me.global_position = cloud_pt + Vector3(0, 0, 3.4)
+	Game.vision.rebuild()
+	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from touching distance")
+	me.global_position = cloud_pt + Vector3(0, 0, 2.6)
+	foe.global_position = cloud_pt + Vector3(0, 0, -2.6)
+	Game.vision.rebuild()
+	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from inside the same cloud")
+	me.global_position = cloud_pt + Vector3(0, 0, 8.0)
+	foe.global_position = cloud_pt
+	foe.expose_from_cloud()
+	Game.vision.rebuild()
+	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "attacking from a cloud gives the attacker away")
+	foe.cloud_exposed_until = 0.0
+	Game.vision.rebuild()
+	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and the cloud hides them again afterwards")
+	me.true_sight = true
+	Game.vision.rebuild()
+	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "true sight sees into a cloud")
+	me.true_sight = false
+	Game.vision.rebuild()
+	var brute := _brute_seen()
+	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe) == brute[Game.TEAM_BLUE].has(foe.get_instance_id()), "hand-placed cases: grid and full check agree")
+	# Structures see a full circle: a blue tower sees past a wall.
+	var tower = null
+	for u in Game.units:
+		if u is Tower and u.team == Game.TEAM_BLUE and u.alive:
+			tower = u
+			break
+	for o in others:
+		if o[0] == tower:
+			tower.sight_radius = o[1]
+	if tower != null:
+		me.global_position = Vector3(-55, 0, 55)
+		var tp: Vector3 = tower.global_position
+		foe.global_position = tp + Vector3(4, 0, 0)
+		Game.vision.rebuild()
+		_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "towers see a full circle")
+	for o in others:
+		if is_instance_valid(o[0]):
+			o[0].sight_radius = o[1]
+
+
+## Testing every wall segment and rock, no grid.
+func _brute_blocked(a: Vector2, b: Vector2) -> bool:
+	var blk := SightBlockers.current()
+	for s in blk.segments:
+		if Geometry2D.segment_intersects_segment(a, b, Vector2(s.x, s.y), Vector2(s.z, s.w)) != null:
+			return true
+	for c in blk.circles:
+		var o := Vector2(c.x, c.y)
+		if o.distance_to(Geometry2D.get_closest_point_to_segment(o, a, b)) < c.z:
+			return true
+	return false
+
+
+func _brute_cloud(p: Vector2) -> int:
+	for i in Game.clouds.size():
+		if Geometry2D.is_point_in_polygon(p, Game.clouds[i]):
+			return i
+	return -1
+
+
+func _brute_clear(from: Vector2, to: Vector2, radius: float) -> bool:
+	if not _brute_blocked(from, to):
+		return true
+	var side := (to - from).orthogonal().normalized() * radius * 0.9
+	return radius > 0.05 and (not _brute_blocked(from, to + side) or not _brute_blocked(from, to - side))
+
 
 ## The old Vision.rebuild: every unit against every sight source.
 func _brute_seen() -> Array:
@@ -153,6 +307,16 @@ func _spotted(u, srcs: Array) -> bool:
 		var reach: float = s.sight_radius + u.radius
 		if u.stealthed and not s.true_sight:
 			reach = minf(reach, u.reveal_radius + s.radius + u.radius)
-		if Game.flat_dist(s.global_position, u.global_position) <= reach:
+		if Game.flat_dist(s.global_position, u.global_position) > reach:
+			continue
+		if s.is_structure:
+			return true
+		var sp := Vector2(s.global_position.x, s.global_position.z)
+		var up := Vector2(u.global_position.x, u.global_position.z)
+		var uc := -1 if u.is_structure or u.cloud_exposed_until > Game.match_time else _brute_cloud(up)
+		if uc >= 0 and uc != _brute_cloud(sp) and not s.true_sight \
+				and sp.distance_to(up) > SightBlockers.CLOUD_TOUCH + s.radius + u.radius:
+			continue
+		if _brute_clear(sp, up, u.radius):
 			return true
 	return false

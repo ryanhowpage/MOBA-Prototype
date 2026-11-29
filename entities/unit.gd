@@ -129,6 +129,10 @@ var jam_taken_pct := 0.0
 var cc_immune_time := 0.0
 ## Match time until which every enemy team sees this unit (Thermite Tag).
 var revealed_until := 0.0
+## Match time until which a static cloud doesn't hide this unit: attacking or
+## casting from one gives you away for CLOUD_EXPOSE seconds (core/vision.gd).
+var cloud_exposed_until := 0.0
+const CLOUD_EXPOSE := 1.0
 
 # Knockback and pulls: the unit slides to knock_target and can't act until it
 # arrives. Apply through knock_to.
@@ -394,6 +398,7 @@ func _release_attack(t) -> void:
 	if crit:
 		dmg *= Crits.attack_mult(self)
 	Game.emit_fx("attack", self, null, {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0, "crit": crit})
+	expose_from_cloud()
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	if projectile_speed <= 0.0:
@@ -517,6 +522,11 @@ func set_guard(guardian, share: float, duration: float) -> void:
 
 func is_guarded() -> bool:
 	return guard_time > 0.0 and guard_by != null and is_instance_valid(guard_by) and guard_by.alive
+
+
+## Attacking or casting: a static cloud stops hiding this unit for a moment.
+func expose_from_cloud() -> void:
+	cloud_exposed_until = Game.match_time + CLOUD_EXPOSE
 
 
 ## True if this unit reveals the fog around it right now.

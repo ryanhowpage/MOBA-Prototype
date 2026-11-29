@@ -779,6 +779,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	_refund_open[key] = a.refund_on_hit > 0.0
 	seen_abilities[key] = true
 	Game.emit_fx("cast", self, null, {"ability": a, "key": key, "point": target_point})
+	expose_from_cloud()
 	if model != null:
 		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
@@ -822,6 +823,7 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	cancel_recall()
 	inventory.start_active_cooldown(it)
 	Game.emit_fx("cast", self, null, {"ability": a, "key": "item", "item": it, "point": target_point})
+	expose_from_cloud()
 	if model != null:
 		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
@@ -926,6 +928,7 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 		return false
 	seen_spells[index] = true
 	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index, "point": target_point})
+	expose_from_cloud()
 	if model != null and alive:
 		model.on_cast(s.kind)
 	return true
