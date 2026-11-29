@@ -587,6 +587,10 @@ func _setup_input() -> void:
 	_add_key("ability_e", KEY_E)
 	_add_key("ability_r", KEY_R)
 	# Ctrl + Q/W/E/R spends a skill point on that ability (see PlayerController).
+	_add_key("level_ability_q", KEY_Q, true)
+	_add_key("level_ability_w", KEY_W, true)
+	_add_key("level_ability_e", KEY_E, true)
+	_add_key("level_ability_r", KEY_R, true)
 	_add_key("talent_1", KEY_1, true)
 	_add_key("talent_2", KEY_2, true)
 	# Ctrl + 1-4 also buy a stat with a leftover skill point.
@@ -625,6 +629,11 @@ func _setup_input() -> void:
 	_add_key("toggle_controls", KEY_F2)
 	_add_key("toggle_fullscreen", KEY_F11)
 	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
+	# The player's own keys (Settings > Key bindings) replace these defaults.
+	# Headless runs (the dedicated server, smoke tests) keep the defaults.
+	Keybinds.capture_defaults()
+	if DisplayServer.get_name() != "headless":
+		Keybinds.load_saved()
 
 
 ## Binds `key` to `action`, registering the action if it's new. Call it again

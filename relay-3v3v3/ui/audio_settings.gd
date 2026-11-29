@@ -3,7 +3,8 @@ extends CanvasLayer
 ## The Settings panel, opened and closed with F10 (Esc also closes it).
 ## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
 ## switch). Audio: one slider per bus (Master, Effects, Interface, Music,
-## Voice) and a mute box. Changes apply at once; the display mode saves
+## Voice) and a mute box. Controls: the Key bindings window
+## (ui/keybind_menu.gd). Changes apply at once; the display mode saves
 ## straight away and volumes when the panel closes. Owned by the Audio
 ## autoload (core/audio.gd), so it works on every screen.
 
@@ -83,6 +84,13 @@ func _ready() -> void:
 	_mute.toggled.connect(func(on): Audio.set_muted(on))
 	box.add_child(_mute)
 
+	box.add_child(_heading("Controls"))
+	var keys := Button.new()
+	keys.text = "Key bindings..."
+	keys.tooltip_text = "Change the keys for abilities, spells, items, talents, camera, shop and more."
+	keys.pressed.connect(open_keybinds)
+	box.add_child(keys)
+
 	var hint := Label.new()
 	hint.text = "F11 or Alt+Enter: fullscreen.  F10 or Esc to close"
 	hint.add_theme_color_override("font_color", Color(DarkRelay.SIGNAL, 0.55))
@@ -98,6 +106,11 @@ func _heading(text: String) -> Label:
 	l.add_theme_color_override("font_color", Color(DarkRelay.UI_LINE, 0.8))
 	l.add_theme_font_size_override("font_size", 15)
 	return l
+
+
+## Opens the Key bindings window (ui/keybind_menu.gd) over this panel.
+func open_keybinds() -> KeybindMenu:
+	return KeybindMenu.open(get_tree())
 
 
 func is_open() -> bool:
@@ -126,7 +139,7 @@ func set_open(open: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("audio_settings"):
+	if Keybinds.pressed(event, "audio_settings"):
 		toggle()
 		get_viewport().set_input_as_handled()
 
