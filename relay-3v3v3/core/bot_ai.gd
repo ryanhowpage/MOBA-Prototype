@@ -626,10 +626,18 @@ func _in_enemy_tower_range(p: Vector3, margin: float) -> bool:
 	return false
 
 
+## Holding a utility quest item, the bot earns more by letting a nearby ally
+## take the last hit than by stealing it. Not when that ally holds one too:
+## then neither would last-hit and the wave would go unfarmed.
+func defers_last_hits() -> bool:
+	if champ.inventory == null or champ.inventory.find_effect("utility_quest") == null:
+		return false
+	var ally = _ally_near(10.0)
+	return ally != null and not (ally.inventory != null and ally.inventory.find_effect("utility_quest") != null)
+
+
 func _last_hit_target():
-	# Holding a utility quest item, it earns more by letting a nearby ally
-	# take the last hit than by stealing it.
-	if champ.inventory.find_effect("utility_quest") != null and _ally_near(10.0) != null:
+	if defers_last_hits():
 		return null
 	var best = null
 	var best_hp := INF

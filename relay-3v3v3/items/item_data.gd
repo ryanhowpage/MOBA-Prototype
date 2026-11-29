@@ -8,9 +8,13 @@ extends Resource
 ## Effects:
 ##   utility_quest: earns gold from hitting enemy champions and from enemy
 ##                  minions that die near you without your last hit; at
-##                  `gold_to_upgrade` it turns into `upgrades_to` in the ward slot.
+##                  `gold_to_upgrade` it pays `completion_gold` and turns into
+##                  `upgrades_to` in the ward slot. While held it also pays
+##                  `passive_gold` every `passive_gold_interval` seconds (on top
+##                  of base passive income; not counted toward the quest).
 ##                  Params: gold_per_champion_hit, hit_cooldown, gold_per_minion,
-##                  radius, gold_to_upgrade.
+##                  radius, gold_to_upgrade, passive_gold, passive_gold_interval,
+##                  completion_gold.
 ##   wounds:        your damage to enemy champions cuts their healing.
 ##                  Params: heal_reduction (0-1), duration.
 ##   last_stand:    dropping below a health share grants a shield.
