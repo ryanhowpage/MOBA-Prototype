@@ -3,6 +3,11 @@ extends RefCounted
 ## Turns an AbilityData into something happening in the world.
 
 
+## Kinds that already shield (or give their self_shield their own way), so
+## the generic cast-time self_shield in _apply_cast_buffs never doubles up.
+const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield"]
+
+
 static func scaled_damage(caster, a: AbilityData) -> float:
 	# Abilities grow through ranks (AbilityData.at_rank), not champion level.
 	var dmg: float = a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
@@ -156,7 +161,7 @@ static func _apply_cast_buffs(caster, a: AbilityData) -> void:
 			and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
 		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration)
 		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
-	if a.self_shield > 0.0 and a.kind != "engage_dash":
+	if a.self_shield > 0.0 and not (a.kind in SELF_SHIELD_OWN_KINDS):
 		# A flat shield on cast (Polar Slam), engage dashes give theirs on landing.
 		var amt := a.self_shield
 		if a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):

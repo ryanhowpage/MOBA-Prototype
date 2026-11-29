@@ -2,6 +2,14 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 215,
+			"date": "2026-11-29",
+			"title": "Safety: no double self shields, unique status bits",
+			"notes": [
+				"Bug fix (safety): an ability's cast-time self shield (Coil's Polar Slam) no longer stacks with abilities that already shield, so no future kit can get a double shield. Snapshot status bits are now tested so no two statuses can share one."
+			]
+		},
+		{
 			"pr": 201,
 			"date": "2026-11-29",
 			"title": "Salvor's Reel In charges while you hold R",

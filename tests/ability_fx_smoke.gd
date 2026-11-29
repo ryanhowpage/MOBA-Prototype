@@ -53,6 +53,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 
 func _run() -> void:
 	_test_catalog()
+	_test_flag_bits()
 	_test_headless_off()
 	AbilityFx.force = true
 	Game.fx.connect(_on_fx)
@@ -66,6 +67,25 @@ func _run() -> void:
 	await _test_online()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## Snapshot status bits: DedicatedServer's FLAG_* and StatusFx's FLAG_* share
+## one u32 field, so no two may use the same bit, and none may pass bit 31.
+func _test_flag_bits() -> void:
+	var seen := {}
+	var clash := []
+	for script in [DedicatedServer, StatusFx]:
+		var consts: Dictionary = script.get_script_constant_map()
+		for k in consts:
+			if not String(k).begins_with("FLAG_") or typeof(consts[k]) != TYPE_INT:
+				continue
+			var v: int = consts[k]
+			if seen.has(v) and seen[v] != k:
+				clash.append("%s = %s" % [k, seen[v]])
+			seen[v] = k
+			if v <= 0 or v > (1 << 31) or (v & (v - 1)) != 0:
+				clash.append("%s is not one bit of the u32 field" % k)
+	_check(clash.is_empty() and seen.size() >= 20, "snapshot status bits are unique single bits (%d)%s" % [seen.size(), (" " + str(clash)) if not clash.is_empty() else ""])
 
 
 # ----------------------------------------------------------------- catalog
