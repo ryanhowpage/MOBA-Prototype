@@ -109,7 +109,9 @@ signal disconnected
 ##     carry pe (which passive effect fired), cl (cleansed), rb (bonus
 ##     resists) and dash (a shield that dashes, Brace). Ships together with
 ##     the reworks, so it stays 32.
-const PROTOCOL_VERSION := 32
+## 33: hold-to-charge abilities (Salvor's Reel In): rpc_release_charge, and
+##     "charge_start" / "charge_end" effect events.
+const PROTOCOL_VERSION := 33
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1802,6 +1804,15 @@ func rpc_cast(key: String, pos: Vector2) -> void:
 		c.cast(key, _ground(pos))
 
 
+## A hold-to-charge ability's key came up (Reel In): fire the charge,
+## aimed at `pos`. Pressing it was an ordinary rpc_cast.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_release_charge(key: String, pos: Vector2) -> void:
+	var c = _order_champ()
+	if c != null and _ok_pos(pos) and c.charging_key == key:
+		c.release_charge(_ground(pos))
+
+
 ## Z / X: the item active on button `index` (0 or 1).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_use_active(index: int, pos: Vector2) -> void:
@@ -2064,6 +2075,7 @@ func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
 func send_stop() -> void: rpc_stop.rpc_id(1)
 func send_cast(key: String, p: Vector3) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z))
+func send_release_charge(key: String, p: Vector3) -> void: rpc_release_charge.rpc_id(1, key, Vector2(p.x, p.z))
 func send_use_active(index: int, p: Vector3) -> void: rpc_use_active.rpc_id(1, index, Vector2(p.x, p.z))
 func send_use_spell(index: int, p: Vector3) -> void: rpc_use_spell.rpc_id(1, index, Vector2(p.x, p.z))
 func send_level_ability(key: String) -> void: rpc_level_ability.rpc_id(1, key)
