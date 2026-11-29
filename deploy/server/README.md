@@ -1,21 +1,18 @@
 # Dedicated server on a VPS
 
-The live servers run on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
-1 vCPU / 2 GB). Two copies of the headless server run side by side:
+The live server runs on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
+1 vCPU / 2 GB) at the address in `live-host.txt`. It runs one copy of the
+headless server, built from `main`. BETA is hosted on Ryan's own PC, not here.
 
-| Instance | Port (UDP) | Deployed from |
-| --- | --- | --- |
-| `main` | 7777 | every push to `main` |
-| `beta` | 7778 | every push to a `beta/**` branch |
 
-Players join with **Join** in the main menu and the server's `IP:port`.
+Players join with **Join** in the main menu and `IP:7777`.
 
 ## How a deploy works
 
 `.github/workflows/deploy-server.yml` exports the Linux build ("Linux" preset),
 runs `tests/server_smoke.tscn` against it, then publishes it to the GitHub
-release `server-main` or `server-beta` (prereleases, not meant for players).
-On the VPS, the timer `moba-update@<instance>.timer` checks that release every
+release `server-main` (a prerelease, not meant for players).
+On the VPS, the timer `moba-update@main.timer` checks that release every
 two minutes. When the checksum changes, `moba-update` downloads the build,
 checks its checksum, and runs `moba-deploy`, which:
 
@@ -47,11 +44,10 @@ scp deploy/server/* root@IP:/root/moba-setup/
 ssh root@IP 'cd /root/moba-setup && bash setup-vps.sh "ssh-ed25519 AAAA... admin"'
 ```
 
-`setup-vps.sh` creates the `moba` user, `/opt/moba/{main,beta}`, the systemd
-units `moba-server@.service` and `moba-update@.{service,timer}`, `/etc/moba/{main,beta}.env` (kept if they already
-exist), a sudoers rule that only lets `moba` restart those two services, and
-opens UDP 7777 and 7778 in ufw. The timers install the current builds within
-a couple of minutes (run the workflow once for `beta` if no beta build exists yet).
+`setup-vps.sh` creates the `moba` user, `/opt/moba/main`, the systemd
+units `moba-server@.service` and `moba-update@.{service,timer}`, `/etc/moba/main.env` (kept if they already
+exist), a sudoers rule that only lets `moba` restart the game service, and
+opens UDP 7777 in ufw. The timer installs the current build within a couple of minutes.
 
 ## Day to day
 
