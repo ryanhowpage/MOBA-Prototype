@@ -5,7 +5,8 @@ extends RefCounted
 ## rearranged between the six slots (swap_slots); number keys 1-6 use the
 ## item in that slot. Sums item stats for
 ## Champion.recalculate_stats() and runs item passives (the utility quest,
-## wounds, the low-health shield, ward charges) and tracks item active
+## wounds, the low-health shield, ward charges, resist shred, energy bursts,
+## frost slows, stacking resists) and tracks item active
 ## cooldowns. The buying and selling rules live in Shop;
 ## this class only holds the items and their per-match state.
 ##
@@ -16,6 +17,8 @@ const ITEM_SLOTS := 6
 ## Slot index that means "the ward slot" in Shop.sell() and get_slot().
 const WARD_SLOT := 6
 const MAX_UNDO := 20
+const ENERGY_SHRED_KEY := "item_energy_shred"
+const STACKING_RESIST_KEY := "item_stacking_resist"
 
 var champ = null
 ## ITEM_SLOTS entries, each an ItemData or null.
@@ -41,6 +44,13 @@ var _quest_hit_cooldown := 0.0
 ## Seconds the utility quest item has been held toward its next passive payout.
 var _quest_passive_time := 0.0
 var _last_stand_cooldown := 0.0
+## Seconds until "energy_burst" (Zerus Blade) and "frost_slow" (Sword of Snow)
+## can fire again.
+var _energy_burst_cooldown := 0.0
+var _frost_cooldown := 0.0
+## "stacking_resist" (Mask of Marples) stacks right now. They live in the
+## champion's timed_stats under STACKING_RESIST_KEY and drop to 0 when it expires.
+var resist_stacks := 0
 ## The ward item the charges belong to; a new ward item starts fresh.
 var _charged_ward: ItemData = null
 ## Seconds since the champion last dealt or took damage (for "roaming").
@@ -315,6 +325,10 @@ func tick(delta: float) -> void:
 	_quest_hit_cooldown = maxf(0.0, _quest_hit_cooldown - delta)
 	_tick_quest_passive(delta)
 	_last_stand_cooldown = maxf(0.0, _last_stand_cooldown - delta)
+	_energy_burst_cooldown = maxf(0.0, _energy_burst_cooldown - delta)
+	_frost_cooldown = maxf(0.0, _frost_cooldown - delta)
+	if resist_stacks > 0 and not champ.timed_stats.has(STACKING_RESIST_KEY):
+		resist_stacks = 0
 	for id in active_cooldowns.keys():
 		active_cooldowns[id] = maxf(0.0, active_cooldowns[id] - delta)
 	_tick_restores(delta)
@@ -412,26 +426,50 @@ func _tick_ward_charges(delta: float) -> void:
 		champ.inventory_changed.emit(champ)
 
 
-## The champion dealt `amount` damage to `target` (attacks and abilities).
-func on_damage_dealt(target, amount: float) -> void:
+## The champion dealt `amount` damage of type `kind` (Unit.DMG_*) to
+## `target` (attacks and abilities).
+func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> void:
 	if amount > 0.0:
 		_enter_combat()
 	if amount <= 0.0 or not target.is_champion or target.team == champ.team:
 		return
 	for it in items():
+		if not target.alive:
+			return
 		match it.effect:
 			"wounds":
 				target.apply_wounds(it.param("heal_reduction", 0.4), it.param("duration", 3.0))
+			"energy_shred":
+				if kind == Unit.DMG_ENERGY:
+					target.add_timed_stats(ENERGY_SHRED_KEY,
+							{"energy_resist": -it.param("amount", 15.0)}, it.param("duration", 4.0))
+			"energy_burst":
+				if kind == Unit.DMG_ENERGY and _energy_burst_cooldown <= 0.0:
+					# Cooldown first: the burst is energy damage too and lands back here.
+					_energy_burst_cooldown = it.param("cooldown", 8.0)
+					var burst: float = it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power
+					target.take_damage(burst, champ, Unit.DMG_ENERGY)
+			"frost_slow":
+				if kind == Unit.DMG_KINETIC and _frost_cooldown <= 0.0:
+					_frost_cooldown = it.param("cooldown", 4.0)
+					var dur: float = it.param("duration", 1.5)
+					target.apply_slow(it.param("slow_pct", 0.25), dur)
+					target.mark_cc(champ, dur, false)
 			"utility_quest":
 				if _quest_hit_cooldown <= 0.0:
 					_quest_hit_cooldown = it.param("hit_cooldown", 8.0)
 					_earn_quest_gold(it, it.param("gold_per_champion_hit", 12.0))
 
 
-## The champion took damage; its health has already dropped.
-func on_damaged() -> void:
+## The champion took damage from `source` (may be null); its health has
+## already dropped.
+func on_damaged(source = null) -> void:
 	_enter_combat()
-	if not champ.alive or champ.hp <= 0.0 or _last_stand_cooldown > 0.0:
+	if not champ.alive or champ.hp <= 0.0:
+		return
+	if source != null and is_instance_valid(source) and source.is_champion and source.team != champ.team:
+		_stack_resists()
+	if _last_stand_cooldown > 0.0:
 		return
 	var it := find_effect("last_stand")
 	if it == null or champ.hp > champ.max_hp * it.param("hp_threshold", 0.3):
@@ -462,6 +500,19 @@ func on_unit_died(u, killer) -> void:
 	_earn_quest_gold(it, it.param("gold_per_minion", 4.0))
 
 
+## "stacking_resist": one more stack of armor and energy resist (up to
+## max_stacks), all of them refreshed to the full duration.
+func _stack_resists() -> void:
+	var it := find_effect("stacking_resist")
+	if it == null:
+		return
+	resist_stacks = mini(resist_stacks + 1, int(it.param("max_stacks", 5.0)))
+	champ.add_timed_stats(STACKING_RESIST_KEY, {
+		"armor": it.param("armor_per_stack", 6.0) * resist_stacks,
+		"energy_resist": it.param("energy_resist_per_stack", 6.0) * resist_stacks,
+	}, it.param("duration", 4.0))
+
+
 func _enter_combat() -> void:
 	_out_of_combat = 0.0
 	_update_roaming()
@@ -481,7 +532,7 @@ func _update_roaming() -> void:
 ## seconds while held, alive or dead, like base passive income (unskimmed). It
 ## does not count toward the quest, so the quest still asks for play.
 func _tick_quest_passive(delta: float) -> void:
-	var it := find_effect("utility_quest")
+	var it := _passive_gold_item()
 	if it == null:
 		_quest_passive_time = 0.0
 		return
@@ -496,10 +547,20 @@ func _tick_quest_passive(delta: float) -> void:
 
 
 ## Gold per `passive_gold_interval` the champion's items add to base passive
-## income right now (the utility quest item's passive_gold), for the HUD.
+## income right now (the utility quest item's passive_gold, or after the
+## quest its ward-slot upgrade's), for the HUD.
 func item_passive_gold() -> float:
-	var it := find_effect("utility_quest")
+	var it := _passive_gold_item()
 	return it.param("passive_gold", 0.0) if it != null else 0.0
+
+
+## The item paying passive income: the utility quest item, else a ward-slot
+## item with `passive_gold` (Relay Beacon). Selling it ends the income.
+func _passive_gold_item() -> ItemData:
+	var it := find_effect("utility_quest")
+	if it == null and ward != null and ward.param("passive_gold", 0.0) > 0.0:
+		it = ward
+	return it
 
 
 func _earn_quest_gold(it: ItemData, amount: float) -> void:

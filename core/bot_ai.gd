@@ -452,6 +452,8 @@ func _pick_enemy():
 		if d > awareness_range:
 			continue
 		var score: float = d + 6.0 * (e.hp / e.max_hp)
+		# A kill streak bounty makes a target worth going a little further for.
+		score -= tune.bounty_focus * _bounty_weight(e)
 		if e == enemy:
 			score -= 1.0
 		# 3v3v3: lean on the weaker of the two enemy teams.
@@ -1210,7 +1212,16 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1) -> float:
 
 ## True if its team's odds around `e`, scaled by its temperament, reach `need`.
 func _wants_fight(e, need: float) -> bool:
+	need *= 1.0 - tune.bounty_nerve * _bounty_weight(e)
 	return _odds_at(e.global_position, 12.0, e.team) * temperament >= need
+
+
+## 0 to 1: how big `e`'s kill streak bounty is next to the largest one.
+func _bounty_weight(e) -> float:
+	if e == null or not is_instance_valid(e) or not e.is_champion:
+		return 0.0
+	var top := BountyRules.get_rules().max_bounty
+	return clampf(float(e.bounty) / top, 0.0, 1.0) if top > 0 else 0.0
 
 
 ## The health share below which it backs off: lower while it is winning a

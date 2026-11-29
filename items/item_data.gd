@@ -27,6 +27,8 @@ extends Resource
 ##                  removed past this), hits_to_kill, kill_gold. Optional:
 ##                  trickle_gold, trickle_radius: gold when an enemy minion
 ##                  dies that near you without your last hit (no quest item held).
+##                  passive_gold, passive_gold_interval: income while held,
+##                  like the utility quest item's (no quest item held).
 ##   roaming:       bonus move speed after a while without dealing or taking
 ##                  damage, lost as soon as you fight.
 ##                  Params: out_of_combat_delay, bonus_move_speed.
@@ -35,6 +37,20 @@ extends Resource
 ##                  health and/or mana over time. Params: hp, mana (totals
 ##                  restored), duration, cooldown (seconds before another of
 ##                  the same item can be used).
+##   energy_shred:  your energy damage to an enemy champion lowers their
+##                  energy resist (does not stack; a new hit refreshes it).
+##                  Params: amount, duration.
+##   energy_burst:  your first energy hit on an enemy champion every
+##                  `cooldown` seconds deals extra energy damage.
+##                  Params: damage, ap_ratio, cooldown.
+##   frost_slow:    your kinetic damage to an enemy champion slows them, at
+##                  most once every `cooldown` seconds.
+##                  Params: slow_pct (0-1), duration, cooldown.
+##   stacking_resist: each hit you take from an enemy champion adds a stack
+##                  of armor and energy resist; all stacks fall off together
+##                  `duration` seconds after the last hit.
+##                  Params: armor_per_stack, energy_resist_per_stack,
+##                  max_stacks, duration.
 ##   none:          no passive.
 ##
 ## Actives: an item with `active` set has a button (Z for the first active
@@ -55,6 +71,7 @@ const STAT_FIELDS := [
 	"energy_resist", "max_mana",
 	"hp_regen", "mana_regen", "move_speed", "heal_shield_power",
 	"crit_chance", "crit_damage", "spell_crit_chance", "spell_crit_damage",
+	"tenacity",
 ]
 const TIERS := ["consumable", "starter", "component", "completed"]
 
@@ -119,13 +136,17 @@ const TIERS := ["consumable", "starter", "component", "completed"]
 @export var crit_chance := 0.0
 ## Added to the attack crit multiplier: 0.35 turns 150% into 185%.
 @export var crit_damage := 0.0
+## Tenacity: shortens stuns, slows and silences on you. 0.15 means they
+## last 15% less. Knockbacks and pulls are not shortened. Capped by
+## Champion.MAX_TENACITY.
+@export var tenacity := 0.0
 ## Ability crit chance: 0.1 means +10%.
 @export var spell_crit_chance := 0.0
 ## Added to the spell crit multiplier: 0.3 turns 130% into 160%.
 @export var spell_crit_damage := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
@@ -192,4 +213,5 @@ func stat_text() -> String:
 			"crit_damage": parts.append("+%d%% crit damage" % roundi(v * 100.0))
 			"spell_crit_chance": parts.append("+%d%% spell crit chance" % roundi(v * 100.0))
 			"spell_crit_damage": parts.append("+%d%% spell crit damage" % roundi(v * 100.0))
+			"tenacity": parts.append("+%d%% tenacity" % roundi(v * 100.0))
 	return ", ".join(parts)

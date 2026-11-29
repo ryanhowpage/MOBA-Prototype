@@ -88,14 +88,14 @@ func _check_data() -> void:
 		_check(it.recipe.is_empty() or it.cost > parts, "%s costs more than its parts (%d > %d)" % [id, it.cost, parts])
 	_check(Shop.get_item("sabot_greaves").unique_group == "boots" and Shop.get_item("overcharge_greaves").unique_group == "boots", "both pen boots are boots")
 	_check(Shop.get_item("armor_breaker").recipe.has("tungsten_slug") and Shop.get_item("fracture_emitter").recipe.has("phase_lens"), "Hull Piercer and Fracture Emitter build from the new components")
-	_check(Shop.get_item("armor_breaker").stat_text().contains("30% armor pen") and Shop.get_item("fracture_emitter").stat_text().contains("25% energy pen"), "percent pen reads as a percent")
+	_check(Shop.get_item("armor_breaker").stat_text().contains("35% armor pen") and Shop.get_item("fracture_emitter").stat_text().contains("35% energy pen"), "percent pen reads as a percent")
 	var filters := ItemsScreen.STAT_FILTERS.map(func(f): return f[1])
 	_check(filters.has("armor_pen") and filters.has("flat_armor_pen") and filters.has("energy_pen") and filters.has("flat_energy_pen"), "the item browser filters by all four pen stats")
 
 	print("\n== Builds")
 	var r := Shop.rules()
 	_check(r.recommended_builds["Assassin"].has("quantum_shiv"), "Assassin bots buy Quantum Shiv")
-	_check(r.recommended_builds["Mage"].has("pulsar_focus"), "Mage bots buy Pulsar Focus")
+	_check(r.recommended_builds["Mage"].any(func(id): return Shop.get_item(id).energy_pen > 0.0), "Mage bots buy a percent energy pen item")
 	var builds: ChampionBuilds = load("res://data/items/champion_builds.tres")
 	var used := {}
 	for c in builds.builds:
@@ -140,10 +140,10 @@ func _check_match() -> void:
 	glass.inventory.add(Shop.get_item("sabot_greaves"))
 	glass.inventory.add(Shop.get_item("armor_breaker"))
 	glass.recalculate_stats()
-	_check(_near(glass.flat_armor_pen, 25.0) and _near(glass.armor_pen, 0.3) and _near(glass.flat_energy_pen, 0.0), "Quantum Shiv + Sabot Thrusters + Hull Piercer: 25 flat and 30%% armor pen (%s, %s)" % [glass.flat_armor_pen, glass.armor_pen])
+	_check(_near(glass.flat_armor_pen, 30.0) and _near(glass.armor_pen, 0.35) and _near(glass.flat_energy_pen, 0.0), "Quantum Shiv + Sabot Thrusters + Hull Piercer: 30 flat and 35%% armor pen (%s, %s)" % [glass.flat_armor_pen, glass.armor_pen])
 	ember.inventory.add(Shop.get_item("pulsar_focus"))
 	ember.recalculate_stats()
-	_check(_near(ember.flat_energy_pen, 15.0) and _near(ember.flat_armor_pen, 0.0), "Pulsar Focus: 15 flat energy pen")
+	_check(_near(ember.flat_energy_pen, 18.0) and _near(ember.flat_armor_pen, 0.0), "Pulsar Focus: 18 flat energy pen")
 
 	var m := Minion.new()
 	m.configure("melee", Game.TEAM_RED)
@@ -156,11 +156,11 @@ func _check_match() -> void:
 	m.energy_resist = 100.0
 	var hp0: float = m.hp
 	AbilityRunner.hit(glass, m, 100.0, glass.abilities["Q"])
-	var want := 100.0 * 100.0 / (100.0 + 100.0 * 0.7 - 25.0)
+	var want := 100.0 * 100.0 / (100.0 + 100.0 * 0.65 - 30.0)
 	_check(_near(hp0 - m.hp, want), "Glass's Phase Knife through 100 armor: %.1f (want %.1f)" % [hp0 - m.hp, want])
 	hp0 = m.hp
 	AbilityRunner.hit(ember, m, 100.0, ember.abilities["W"])
-	want = 100.0 * 100.0 / (100.0 + 100.0 - 15.0)
+	want = 100.0 * 100.0 / (100.0 + 100.0 - 18.0)
 	_check(_near(hp0 - m.hp, want), "Flashpoint's Plasma Bolt through 100 energy resist: %.1f (want %.1f)" % [hp0 - m.hp, want])
 
 	var panel = get_tree().root.find_children("*", "ChampionPanel", true, false)

@@ -39,6 +39,7 @@ const STAT_FILTERS := [
 	["Mana regen", "mana_regen"], ["Move speed", "move_speed"],
 	["Crit chance", "crit_chance"], ["Crit damage", "crit_damage"],
 	["Spell crit chance", "spell_crit_chance"], ["Spell crit damage", "spell_crit_damage"],
+	["Tenacity", "tenacity"],
 	["Has an active", "active"], ["Boots", "boots"],
 	["Restores over time", "restore"],
 ]

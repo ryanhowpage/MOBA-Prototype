@@ -4,7 +4,7 @@ extends Node
 ## 1. Holding it pays passive_gold every passive_gold_interval seconds, not
 ##    counted toward the quest; selling it stops the payouts.
 ## 2. Completing the quest pays completion_gold and puts the upgrade in the
-##    ward slot.
+##    ward slot, which keeps the passive income until it is sold.
 ## 3. A bot holding it leaves last hits to an ally without one, but not to an
 ##    ally that holds one too.
 ## Exits 1 on any failure.
@@ -83,6 +83,16 @@ func _run() -> void:
 	_check(inv.slots[0] == null, "the kit leaves its slot")
 	_check(inv.ward != null and inv.ward.id == kit.upgrades_to, "its upgrade is in the ward slot")
 	_check(inv.find_effect("utility_quest") == null, "no quest item held afterwards")
+	var keep := inv.ward.param("passive_gold", 0.0) if inv.ward != null else 0.0
+	_check(keep > 0.0 and is_equal_approx(inv.item_passive_gold(), keep), "Relay Beacon keeps paying %s per interval" % keep)
+	inv._quest_passive_time = 0.0
+	var before_beacon: int = me.gold
+	inv.tick(every + 0.1)
+	_check(me.gold == before_beacon + int(keep), "paid %d after an interval with Relay Beacon (got %d)" % [int(keep), me.gold - before_beacon])
+	inv.clear_slot(Inventory.WARD_SLOT)
+	before_beacon = me.gold
+	inv.tick(every * 2.0)
+	_check(me.gold == before_beacon and inv.item_passive_gold() == 0.0, "selling Relay Beacon ends the income")
 
 	print("\n== Bots and last hits")
 	var bot_champ = null

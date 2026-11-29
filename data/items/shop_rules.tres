@@ -19,14 +19,14 @@ starting_consumables = {
 }
 bot_restock_until_completed = 2
 recommended_builds = {
-"Tank": ["iron_buckler", "plated_greaves", "bulwark_plate", "faraday_shroud", "last_stand_aegis", "signal_jammer"],
-"Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "faraday_shroud", "interceptor_harness", "last_stand_aegis"],
+"Tank": ["iron_buckler", "plated_greaves", "mask_of_marples", "bulwark_plate", "faraday_shroud", "last_stand_aegis"],
+"Engage": ["pathfinders_pouch", "plated_greaves", "bulwark_plate", "mask_of_marples", "interceptor_harness", "faraday_shroud"],
 "Warden": ["pathfinders_pouch", "roaming_greaves", "interceptor_harness", "survey_drone", "last_stand_aegis", "lifeline_rig"],
 "Enchanter": ["pathfinders_pouch", "focus_greaves", "amplifier_array", "stasis_projector", "chrono_charm", "wellspring_orb"],
-"Mage": ["apprentice_tome", "zenith_orb", "overcharge_greaves", "pulsar_focus", "nova_lattice", "hardlight_cocoon"],
+"Mage": ["apprentice_tome", "zerus_blade", "overcharge_greaves", "zenith_orb", "nova_lattice", "codito_cloak"],
 "Marksman": ["duelists_blade", "fleet_greaves", "overclock_rail", "storm_bow", "crimson_reaver", "hairtrigger_carbine"],
-"Fighter": ["duelists_blade", "plated_greaves", "riot_gauntlet", "hairtrigger_carbine", "rending_edge", "polarity_edge"],
-"Assassin": ["duelists_blade", "sabot_greaves", "grapnel_launcher", "quantum_shiv", "overclock_rail", "last_stand_aegis"],
+"Fighter": ["duelists_blade", "plated_greaves", "sword_of_snow", "riot_gauntlet", "hairtrigger_carbine", "rending_edge"],
+"Assassin": ["duelists_blade", "sabot_greaves", "grapnel_launcher", "quantum_shiv", "overclock_rail", "cycle_edge"],
 "default": ["iron_buckler", "plated_greaves", "bulwark_plate", "faraday_shroud", "last_stand_aegis", "rending_edge"]
 }
 energy_threat_share = 0.55

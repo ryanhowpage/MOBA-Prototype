@@ -108,6 +108,9 @@ var slow_time := 0.0
 var slow_pct := 0.0
 ## A silenced unit can move and attack but not cast. Apply through apply_silence.
 var silence_time := 0.0
+## Share (0-1) cut from the stuns, slows and silences this unit receives.
+## Champions get it from items (Champion.recalculate_stats).
+var tenacity := 0.0
 
 # Haste: a timed move and attack speed boost. Apply through apply_haste.
 var haste_time := 0.0
@@ -456,7 +459,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 			note_assist(source)
 	_on_damaged(dmg, source)
 	if src != null:
-		src._on_damage_dealt(self, dealt)
+		src._on_damage_dealt(self, dealt, kind)
 	if hp <= 0.0:
 		hp = 0.0
 		die(source)
@@ -521,12 +524,17 @@ func reveals_fog() -> bool:
 	return sight_radius > 0.0 and blind_time <= 0.0
 
 
+## `duration` shortened by this unit's tenacity.
+func cc_duration(duration: float) -> float:
+	return duration * (1.0 - clampf(tenacity, 0.0, 0.9))
+
+
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
 ## A longer stun replaces a shorter one; they don't add up.
 func apply_stun(duration: float) -> void:
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
-	stun_time = maxf(stun_time, duration)
+	stun_time = maxf(stun_time, cc_duration(duration))
 	cancel_attack()
 	_on_stunned()
 
@@ -571,14 +579,14 @@ func apply_slow(pct: float, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
 		return
 	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.9)
-	slow_time = maxf(slow_time, duration)
+	slow_time = maxf(slow_time, cc_duration(duration))
 
 
 ## Stops the unit casting abilities for `duration` seconds. The longer silence wins.
 func apply_silence(duration: float) -> void:
 	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
 		return
-	silence_time = maxf(silence_time, duration)
+	silence_time = maxf(silence_time, cc_duration(duration))
 
 
 func is_silenced() -> bool:
@@ -699,8 +707,9 @@ func _on_stunned() -> void:
 	pass
 
 
-## Called on the attacker whenever any of its damage lands (attacks and abilities).
-func _on_damage_dealt(_target, _amount: float) -> void:
+## Called on the attacker whenever any of its damage lands (attacks and
+## abilities). `_kind` is DMG_KINETIC, DMG_ENERGY or DMG_TRUE.
+func _on_damage_dealt(_target, _amount: float, _kind: int = DMG_KINETIC) -> void:
 	pass
 
 

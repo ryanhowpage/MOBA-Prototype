@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/zerus_blade.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "zerus_blade"
+display_name = "Zerus Blade"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 2200
+recipe = ["amplifying_shard", "amplifying_shard", "focus_crystal"]
+identity = "Spells strike with lightning"
+description = "A blade of pure charge that answers every spell with a thunderclap.\n\nYour first energy hit on an enemy champion every 8 s deals 60 (+30% AP) extra energy damage."
+unique = true
+ability_power = 70.0
+ability_haste = 15.0
+effect = "energy_burst"
+effect_params = {"damage": 60.0, "ap_ratio": 0.3, "cooldown": 8.0}

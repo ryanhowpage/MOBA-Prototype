@@ -1,7 +1,7 @@
 class_name Scoreboard
 extends Control
 ## Hold Tab to see every champion in the match, grouped by team: level, K/D,
-## CS, gold, utility spells (dimmed with a countdown once a spell has been
+## kill streak bounty (a gold badge by the name, see BountyRules), CS, gold, utility spells (dimmed with a countdown once a spell has been
 ## seen used) and items. Also shown when the match ends. Works for any number of
 ## champions per team, with the map's name in the header. Read-only.
 ##
@@ -133,7 +133,7 @@ func _draw() -> void:
 		for c in teams[t]:
 			_draw_row(font, c, y, col)
 			y += ROW_H
-	draw_string(font, Vector2(16, size.y - 10), "Gold is each champion's unspent gold plus the price of their items.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(COL_DIM, 0.7))
+	draw_string(font, Vector2(16, size.y - 10), "Gold is each champion's unspent gold plus the price of their items. A gold badge is a kill streak bounty, paid to whoever ends the streak.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(COL_DIM, 0.7))
 
 
 ## The team gold strip: each team's total at its end, who leads (and by how
@@ -233,13 +233,36 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
 	draw_string(font, Vector2(COLS[0] + 24, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
 	var sub: String = c.data.champion_class if c.alive else "respawn %d" % int(ceilf(c.respawn_left))
-	draw_string(font, Vector2(COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10, base), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
+	var sub_x: float = COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
+	var sub_end := COLS[1] - 34.0
+	var bounty: int = c.bounty
+	if bounty > 0:
+		sub_end = _draw_bounty(font, bounty, y) - 6.0
+	# Skip the class (or respawn timer) when the bounty badge leaves no room.
+	if sub_x + font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= sub_end:
+		draw_string(font, Vector2(sub_x, base), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
 	draw_string(font, Vector2(COLS[1] - 30, base), str(c.level), HORIZONTAL_ALIGNMENT_CENTER, 60, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(COLS[2], base), "%d/%d/%d" % [c.kills, c.deaths, c.assists], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(COLS[3] - 30, base), str(c.cs), HORIZONTAL_ALIGNMENT_CENTER, 60, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(GOLD_RIGHT - 80, base), fmt_gold(net_worth(c)), HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, COL_GOLD)
 	_draw_spells(font, c, Vector2(COLS[5], y + 5))
 	_draw_items(font, c, Vector2(COLS[6], y + 5))
+
+
+## A gold badge at the right end of the champion column: the kill streak
+## bounty paid to whoever takes this champion down. Returns its left edge.
+func _draw_bounty(font: Font, bounty: int, y: float) -> float:
+	var text := "%d" % bounty
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 26.0
+	var r := Rect2(COLS[1] - 34.0 - w, y + 7, w, ROW_H - 14)
+	draw_rect(r, Color(COL_GOLD, 0.16))
+	draw_rect(r, Color(COL_GOLD, 0.85), false, 1.0)
+	# A small coin, then the amount.
+	var coin := Vector2(r.position.x + 9, r.get_center().y)
+	draw_circle(coin, 5.0, COL_GOLD)
+	draw_circle(coin, 2.5, Color(COL_GOLD.darkened(0.45)))
+	draw_string(font, Vector2(r.position.x + 17, y + 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_GOLD)
+	return r.position.x
 
 
 ## The champion's two utility spells. A spell's cooldown shows once it has

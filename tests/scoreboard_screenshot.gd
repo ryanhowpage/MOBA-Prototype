@@ -39,6 +39,9 @@ func _start() -> void:
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion:
 			u.gold += 350 + i * 517 + (1800 if u.team == Game.TEAM_GREEN else 0)
+			# A kill streak bounty on a few rows, to check the badge fits.
+			if i % 3 == 0:
+				u.bounty = BountyRules.get_rules().bounty_for(2 + i)
 			i += 1
 	Input.action_press("scoreboard")
 	await _frames(10)

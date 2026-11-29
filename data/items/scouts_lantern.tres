@@ -11,7 +11,7 @@ icon = ExtResource("2_icon")
 tier = "completed"
 cost = 0
 identity = "More wards, longer vision"
-description = "A rebuilt relay node: more buoys, longer signal.\n\nReward from Salvager's Kit. Press 7 to place a ward: 3 charges, one back every 60 s, each ward lasts 90 s and sees a little farther. Up to 3 of your wards stand at once. Still earns 2 gold when an enemy minion dies near you without your last hit."
+description = "A rebuilt relay node: more buoys, longer signal.\n\nReward from Salvager's Kit. Press 7 to place a ward: 3 charges, one back every 60 s, each ward lasts 90 s and sees a little farther. Up to 3 of your wards stand at once. Keeps paying 4 gold every 10 s while you hold it, and still earns 2 gold when an enemy minion dies near you without your last hit."
 unique = true
 ward_slot = true
 purchasable = false
@@ -29,6 +29,8 @@ effect_params = {
 "reveal_radius": 5.0,
 "sight_radius": 10.0,
 "start_charges": 2,
+"passive_gold": 4.0,
+"passive_gold_interval": 10.0,
 "trickle_gold": 2.0,
 "trickle_radius": 12.0
 }

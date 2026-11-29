@@ -390,6 +390,32 @@ func _assisters(victim, killer_champ) -> Array:
 	return out
 
 
+## Comeback XP for `earner` taking down `victim`, as a share of the
+## victim's kill XP (see BountyRules): earners at least comeback_min_gap
+## levels below the victim, on a team whose average level is lower than the
+## victim's team (when comeback_needs_team_behind is on). Works for any
+## number of teams.
+func comeback_share(earner, victim) -> float:
+	var r := BountyRules.get_rules()
+	var share := r.comeback_share(int(victim.level) - int(earner.level))
+	if share <= 0.0:
+		return 0.0
+	if r.comeback_needs_team_behind and team_average_level(earner.team) >= team_average_level(victim.team):
+		return 0.0
+	return share
+
+
+## Average champion level on `team` (0 with no champions).
+func team_average_level(team: int) -> float:
+	var total := 0
+	var n := 0
+	for c in units:
+		if is_instance_valid(c) and c.is_champion and c.team == team:
+			total += c.level
+			n += 1
+	return float(total) / n if n > 0 else 0.0
+
+
 ## Reports a presentation event (sound, later effects and replication).
 ## Cheap when nothing listens.
 func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
@@ -556,26 +582,44 @@ func _on_unit_died(u, killer) -> void:
 
 	if u.is_champion:
 		var econ := Shop.rules()
+		var bounty_rules := BountyRules.get_rules()
+		var rules := LevelingRules.get_rules()
+		var kill_xp: float = rules.kill_xp_base + rules.kill_xp_per_level * u.level
+		# The victim's kill streak bounty, collected below by whoever ends it.
+		var bounty: int = u.bounty
+		u.bounty = 0
+		u.last_shutdown = 0
 		u.stats.note_death()
-		if killer_champ != null and killer_champ.team != u.team:
+		var enemy_kill: bool = killer_champ != null and killer_champ.team != u.team
+		if enemy_kill:
 			killer_champ.stats.note_kill(match_time)
+			killer_champ.bounty = bounty_rules.bounty_for(killer_champ.stats.spree())
 			if not first_blood_taken:
 				first_blood_taken = true
 				killer_champ.stats.first_blood = true
 		if killer_champ != null:
 			award_gold(killer_champ, econ.kill_gold)
-			var rules := LevelingRules.get_rules()
-			killer_champ.gain_xp(rules.kill_xp_base + rules.kill_xp_per_level * u.level)
-			if killer_champ.team != u.team:
+			var xp_gain: float = kill_xp
+			if enemy_kill:
+				xp_gain += kill_xp * comeback_share(killer_champ, u)
 				killer_champ.on_takedown(u)
-		# Assists: a share of the kill gold split between helpers, also when a
-		# tower or minion landed the last hit.
-		if killer_champ == null or killer_champ.team != u.team:
+			killer_champ.gain_xp(xp_gain)
+		# Assists: a share of the kill gold (and of any bounty) split between
+		# helpers, also when a tower or minion landed the last hit. Helpers
+		# who are behind also earn comeback XP.
+		if killer_champ == null or enemy_kill:
 			var helpers := _assisters(u, killer_champ)
 			for c in helpers:
 				c.assists += 1
 				c.refund_takedown_cooldowns()
-				award_gold(c, econ.kill_gold * econ.assist_gold_share / helpers.size())
+				award_gold(c, (econ.kill_gold * econ.assist_gold_share + bounty * bounty_rules.assist_share) / helpers.size())
+				var bonus: float = kill_xp * comeback_share(c, u)
+				if bonus > 0.0:
+					c.gain_xp(bonus)
+			if bounty > 0 and (enemy_kill or not helpers.is_empty()):
+				if enemy_kill:
+					award_gold(killer_champ, bounty)
+				u.last_shutdown = bounty
 		u.assist_marks.clear()
 		return
 

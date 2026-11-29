@@ -21,6 +21,8 @@ const FOUNTAIN_RADIUS := 6.0
 const MAX_ATTACK_SPEED := 2.5
 const MAX_ARMOR_PEN := 0.9
 const MAX_ENERGY_PEN := 0.9
+## Most tenacity a champion can have, however many sources stack.
+const MAX_TENACITY := 0.4
 
 var data: ChampionData
 var is_player := false
@@ -34,6 +36,13 @@ var kills := 0
 var deaths := 0
 ## Enemy champion kills this champion helped with (see Game._assisters).
 var assists := 0
+## Gold on this champion's head for its current kill streak (BountyRules),
+## paid to whoever ends it. Set by Game._on_unit_died; online, puppets get it
+## from the server's roster.
+var bounty := 0
+## Bounty collected on this champion's last death (0 if none), for the kill
+## feed. Online, the server sends it with the death.
+var last_shutdown := 0
 
 var mana := 0.0
 var max_mana := 0.0
@@ -1385,6 +1394,7 @@ func recalculate_stats() -> void:
 	crit_damage = maxf(0.0, data.crit_damage + float(b.get("crit_damage", 0.0)))
 	spell_crit_chance = maxf(0.0, data.spell_crit_chance + float(b.get("spell_crit_chance", 0.0)))
 	spell_crit_damage = maxf(0.0, data.spell_crit_damage + float(b.get("spell_crit_damage", 0.0)))
+	tenacity = clampf(float(b.get("tenacity", 0.0)), 0.0, MAX_TENACITY)
 	# Stat points' percent bonuses scale the totals above.
 	max_hp *= 1.0 + float(pct.get("max_hp", 0.0))
 	max_mana *= 1.0 + float(pct.get("max_mana", 0.0))
@@ -1449,9 +1459,9 @@ func _on_attack_landed(target, amount: float) -> void:
 				target.mark_cc(self, a.slow_duration, false)
 
 
-func _on_damage_dealt(target, amount: float) -> void:
+func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 	if inventory != null:
-		inventory.on_damage_dealt(target, amount)
+		inventory.on_damage_dealt(target, amount, kind)
 
 
 func _on_any_unit_died(u, killer) -> void:
@@ -1484,7 +1494,7 @@ func _on_damaged(_amount: float, _source) -> void:
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		_passive_event("low_health", _source)
 	if inventory != null:
-		inventory.on_damaged()
+		inventory.on_damaged(_source)
 
 
 func _on_death(killer) -> void:
