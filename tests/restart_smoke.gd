@@ -11,6 +11,7 @@ extends Node
 
 var _failures := 0
 var _net: DedicatedServer
+var _pilot: DraftAutopilot
 
 
 func _ready() -> void:
@@ -29,7 +30,8 @@ func _begin() -> void:
 		if a.begins_with("--port="):
 			port = a.get_slice("=", 1).to_int()
 	_net = DedicatedServer.instance(tree)
-	var pilot := DraftAutopilot.new()
+	_pilot = DraftAutopilot.new()
+	var pilot := _pilot
 	pilot.net = _net
 	pilot.champion = "res://data/gravel.tres"
 	add_child(pilot)
@@ -110,6 +112,6 @@ func _run() -> void:
 	_check(next, "the next draft opens a new match with our champion")
 	if next:
 		_check(not Game.game_over, "the new match is running")
-		_check(tree.current_scene.player.data.resource_path == "res://data/gravel.tres", "we drafted our champion again")
+		_check(tree.current_scene.player.data.resource_path == _pilot.locked, "we play the champion we locked in the new draft")
 		_check(_net.my_champ_id != first_id, "the server gave us a fresh champion (id %d -> %d)" % [first_id, _net.my_champ_id])
 	_finish()

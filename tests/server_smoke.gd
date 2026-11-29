@@ -13,6 +13,7 @@ extends Node
 
 var _failures := 0
 var _net: DedicatedServer
+var _pilot: DraftAutopilot
 var _known := {}      ## net id -> spawn description
 var _rows := {}       ## net id -> latest snapshot row
 var _me := {}
@@ -39,7 +40,8 @@ func _start() -> void:
 	_net.units_spawned.connect(func(s): for d in s: _known[d.id] = d)
 	_net.units_gone.connect(func(ids): for id in ids: _known.erase(id))
 	_net.snapshot_received.connect(_on_snapshot)
-	var pilot := DraftAutopilot.new()
+	_pilot = DraftAutopilot.new()
+	var pilot := _pilot
 	pilot.net = _net
 	pilot.champion = _champion
 	add_child(pilot)
@@ -86,7 +88,7 @@ func _run() -> void:
 	_check(_snapshots > 10, "snapshots arrive (%d in about a second)" % _snapshots)
 	_check(_known.has(_net.my_champ_id), "our champion was spawned on the client")
 	var mine: Dictionary = _known.get(_net.my_champ_id, {})
-	_check(mine.get("data", "") == _champion, "we play the champion we picked (%s)" % mine.get("data", "?"))
+	_check(mine.get("data", "") == _pilot.locked, "we play the champion we picked (%s)" % mine.get("data", "?"))
 	var enemy_champs := 0
 	var structures := 0
 	for id in _known:

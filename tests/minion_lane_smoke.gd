@@ -66,6 +66,10 @@ func _run() -> void:
 	_check(samples > 500, "minions were on the map to watch (%d samples)" % samples)
 	_check(worst <= STRAY_ALLOWANCE, "in a bot match no minion strays more than %.1f m past its lane's edge (worst %.1f m: %s)" % [STRAY_ALLOWANCE, worst, worst_what])
 
+	# The checks below measure single paths: run them at normal speed, where a
+	# slow frame (a busy machine) can't turn into one long jump.
+	Engine.time_scale = 1.0
+
 	# 2. Bait: an enemy champion the minion is attacking walks into the jungle.
 	var player = Game.player
 	player.max_hp = 1.0e6
