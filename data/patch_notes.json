@@ -2,6 +2,16 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 0,
+			"date": "2026-11-29",
+			"title": "Salvor rework: Tow Line grapples walls, Hull Patch moves to W and readies a rooting attack, Magclamp moves to E",
+			"notes": [
+				"Tow Line: if the hook reaches a wall, rock or the map edge before any enemy, it pulls Salvor to the wall, stopping just short of it. Enemy hits still pull them 5 m toward you.",
+				"Hull Patch is now Salvor's W and Magclamp is his E. Their talents, icons, sounds and effects moved with them.",
+				"Hull Patch still shields you, and now also resets your auto-attack: your next attack within 4 s roots its target for 1 s."
+			]
+		},
+		{
 			"pr": 187,
 			"date": "2026-11-29",
 			"title": "Refreshed Voyagers look and sound new: Chorus, Ballast, Lumen and Keel effects, sounds and icons",
