@@ -1340,6 +1340,10 @@ func _try_support() -> bool:
 				var t = _threatened_ally(maxf(a.cast_range, a.ally_radius))
 				if t != null:
 					return champ.cast(k, t.global_position)
+			"guard_allies":
+				# Last Line: soak for a hurt ally under attack while healthy.
+				if champ.hp > champ.max_hp * 0.4 and _threatened_ally(a.ally_radius) != null:
+					return champ.cast(k, champ.global_position)
 			"ally_pull":
 				# Reel in an ally who is low or stunned with an enemy on top of it.
 				var t = _ally_in_danger(a.cast_range, 0.4, 5.0)

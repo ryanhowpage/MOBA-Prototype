@@ -104,7 +104,9 @@ signal disconnected
 ## 31: smaller snapshot rows: 16-bit net ids (32-bit past 32767), and health,
 ##     max health and shield as whole points in 16 bits. The roster is sent
 ##     as changes ({"full": rows, "diff": changed fields}, see _roster_delta).
-const PROTOCOL_VERSION := 31
+## 32: Voyager reworks: Chorus's next chord ("chord" in the player's own
+##     state) and "rooted" / "knocked_up" effect events.
+const PROTOCOL_VERSION := 32
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1140,6 +1142,7 @@ func _private_state(c) -> Dictionary:
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
 		"talents": c.talent_picks.duplicate(), "stat_points": c.stat_point_picks.duplicate(), "target": _id_of(c.attack_target),
+		"chord": c.passive_alternate,
 		"ward_charges": inv.ward_charges if inv != null else 0,
 		"active_cooldowns": inv.active_cooldowns.duplicate() if inv != null else {},
 		"counts": inv.counts.duplicate() if inv != null else [],

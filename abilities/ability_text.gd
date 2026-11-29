@@ -60,7 +60,13 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"pin_shot":
 			s = "Fires a shot up to %s m that hits the first enemy for %s damage. It flies on %s m: if it reaches a second enemy or a wall%s, both are stunned for %s s instead." % [rng, dmg, _n(a.pin_distance), " or tower" if _field(a, "pin_on_towers", false) else "", _ranked(a, "pin_stun", "pin_stun_per_rank", rank)]
 		"ally_pull":
-			s = "Reels the ally nearest the cursor within %s m %d%% of the way to you (stunned or not) and shields them for %s for %s s." % [rng, roundi(a.pull_share * 100.0), dmg, dur]
+			s = "Reels the ally nearest the cursor within %s m %d%% of the way to you (stunned or not)" % [rng, roundi(a.pull_share * 100.0)]
+			if a.damage > 0.0 or a.ap_ratio > 0.0:
+				s += " and shields them for %s for %s s." % [dmg, dur]
+			else:
+				s += "."
+			if _field(a, "damage_cut_pct", 0.0) > 0.0:
+				s += " They take %d%% less damage for %s s." % [roundi(a.damage_cut_pct * 100.0), dur]
 			if _field(a, "ally_heal_share", 0.0) > 0.0:
 				s += " Also heals them for %d%% of the shield." % roundi(a.ally_heal_share * 100.0)
 		"corridor":
@@ -92,13 +98,25 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Your next attack within %s s deals %s bonus damage and comes out at once." % [dur, dmg]
 		"shield":
 			s = "Shields you for %s for %s s." % [dmg, dur]
+			if _field(a, "root_duration", 0.0) > 0.0:
+				s += " Roots every enemy within %s m of you for %s s: they can't move or dash, but can still attack and cast." % [rad, _n(a.root_duration)]
+				if _field(a, "perm_hp_per_champion", 0.0) > 0.0:
+					s += " You gain %s max health for the rest of the match for each enemy Voyager it roots." % _n(a.perm_hp_per_champion)
 		"ally_shield":
 			s = "Shields %s for %s for %s s." % [_ally_target(a), dmg, dur]
+			if _field(a, "dash_to_ally", false):
+				s += " Can target an allied minion too, and you dash to whoever you shield."
+			if _field(a, "resist_buff", 0.0) > 0.0:
+				s += " Shielded Voyagers also get +%s Kinetic Resist and Energy Resist while it lasts." % _ranked(a, "resist_buff", "resist_buff_per_rank", rank)
 		"ally_heal":
 			if a.duration > 0.0:
 				s = "Heals %s for %s over %s s." % [_ally_target(a), dmg, dur]
 			else:
 				s = "Heals %s for %s." % [_ally_target(a), dmg]
+			if _field(a, "heal_per_dead_ally", 0.0) > 0.0:
+				s += " Heals %d%% more for each allied Voyager who is dead." % roundi(a.heal_per_dead_ally * 100.0)
+		"guard_allies":
+			s = "For %s s, every allied Voyager within %s m of you when you cast it sends %d%% of the damage it takes to you instead, and you get +%s Kinetic Resist and Energy Resist." % [dur, _n(a.ally_radius), roundi(a.guard_share * 100.0), _ranked(a, "resist_buff", "resist_buff_per_rank", rank)]
 		"haste":
 			var parts := PackedStringArray()
 			if a.move_speed_pct > 0.0:
@@ -175,6 +193,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%d%% KIN" % roundi(a.ad_ratio * 100.0))
 	if a.ap_ratio > 0.0:
 		ratios.append("%d%% NRG" % roundi(a.ap_ratio * 100.0))
+	if _field(a, "resist_ratio", 0.0) > 0.0:
+		ratios.append("%d%% bonus K.Res and E.Res" % roundi(a.resist_ratio * 100.0))
 	if ratios.size() > 0:
 		t += " (+%s)" % " +".join(ratios)
 	return t
@@ -183,7 +203,12 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 static func _cc_text(a: AbilityData, rank: int) -> String:
 	var parts := PackedStringArray()
 	if a.stun_duration > 0.0:
-		parts.append("Stuns for %s s." % _ranked(a, "stun_duration", "stun_per_rank", rank))
+		if _field(a, "knockup", false):
+			parts.append("Knocks up for %s s (they can't move, attack or cast)." % _ranked(a, "stun_duration", "stun_per_rank", rank))
+		else:
+			parts.append("Stuns for %s s." % _ranked(a, "stun_duration", "stun_per_rank", rank))
+	if _field(a, "shockwave_radius", 0.0) > 0.0:
+		parts.append("A shockwave out to %s m slows the enemies it reaches by %d%% for %s s." % [_n(a.shockwave_radius), roundi(a.shockwave_slow_pct * 100.0), _n(a.shockwave_slow_duration)])
 	var silence = _field(a, "silence_duration", 0.0)
 	if silence > 0.0:
 		parts.append("Silences for %s s (no casting)." % _n(silence))
@@ -211,6 +236,10 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Heals you for %s%% of its damage to Voyagers." % _n(a.drain_pct * 100.0))
 	if _field(a, "cleanses", false):
 		parts.append("Removes stuns, slows and silences.")
+	if _field(a, "self_shield_per_target", 0.0) > 0.0:
+		parts.append("Shields you for %s for each enemy Voyager it hits, for %s s." % [_ranked(a, "self_shield_per_target", "self_shield_per_target_per_rank", 0), _n(maxf(a.duration, 1.0))])
+	if _field(a, "self_shield", 0.0) > 0.0:
+		parts.append("Shields you for %s%s for %s s." % [_ranked(a, "self_shield", "self_shield_per_rank", 0), (" (+%d%% of your bonus health)" % roundi(a.bonus_hp_ratio * 100.0)) if a.bonus_hp_ratio > 0.0 else "", _n(maxf(a.duration, 1.0))])
 	if _field(a, "buff_duration", 0.0) > 0.0 and not (a.kind in ["haste", "ally_amplify"]):
 		var buff := PackedStringArray()
 		if a.move_speed_pct > 0.0:

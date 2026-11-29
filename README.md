@@ -293,7 +293,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Voyager | Class | Home | Q | W | E |
 | --- | --- | --- | --- | --- | --- |
 | Astronaut | Warden | Home | Safety Tether: hook that pulls and leashes; stuns if they stray past 6 m | Lifeline: reel an ally toward you and shield them | Momentum Shot: skillshot that stuns, longer if it pins them into a second enemy or a wall |
-| Ballast | Tank (melee) | Drifter | Heave: dash in, hits where you land; slows | Ballast Plating: shield yourself | Dead Weight: lingering zone around you that slows |
+| Ballast | Tank (melee) | Drifter | Heave: dash in, hits where you land; slows | Ballast Plating: shield yourself, root enemies nearby | Dead Weight: lingering zone around you that slows |
 | Bloom | Enchanter | Kestrel | Graft: heal an ally | Spore Cloud: lingering zone that slows | Bark Weave: shield an ally |
 | Breach | Engage (melee) | Kestrel | Breaching Charge: dash in, hits where you land; stuns | Shockwave: knock nearby enemies away | Assault Plating: shield yourself |
 | Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Lockdown: lingering zone that slows |
@@ -303,10 +303,10 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Beepis | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
-| Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, stun everyone where you land | Seismic Charge: slow everyone around you | Ore Plating: shield yourself |
+| Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |
 | Ion | Mage | Drifter | Arc Pulse: skillshot that stuns | Ion Storm: lingering zone that slows | Phase Hop: instant teleport |
 | Cordon | Warden (melee) | Halcyon | Drag Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
-| Keel | Warden (melee) | Halcyon | Escort Burn: speed up an ally and yourself | Brace: shield an ally and yourself | Anchor Drop: delayed circle that stuns |
+| Keel | Warden (melee) | Halcyon | Tow Cable: pull an ally toward you; they take less damage | Brace: shield an ally and yourself | Anchor Drop: delayed knock-up with a slowing shockwave |
 | Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Afterburn: speed boost | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
 | Monolith | Tank (melee) | Kestrel | Grav Well: circle around you that slows | Mass Shell: shield yourself | Displacement: knock nearby enemies away |
@@ -633,7 +633,7 @@ To swap who you play, put a different Voyager first in `blue_team` in `data/matc
 ## Phase 2: what to try and tell me
 
 - Does 2v2 feel like a shared lane, or like two 1v1s? Try `team_size = 3` too.
-- Do Regolith's Ram Boost stun and Cordon's Stand Firm read clearly before they hit?
+- Do Regolith's Seismic Charge stun and Cordon's Stand Firm read clearly before they hit?
 - Is Lumen's healing and shielding noticeable on you? Too strong?
 - Leveling: does reaching level 6 (your ultimate) take about the right time? Is putting points in with Ctrl + key comfortable? Are ultimates strong enough to feel like a turning point, but not so strong one decides the match?
 - Does the fog make the lane feel tense? Is it too dark or too light?

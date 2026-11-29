@@ -198,10 +198,13 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 	p.mana = p.max_mana * 0.5
 	p.haste_time = 0.0
 	p.passive_cooldown_left = 0.0
+	p.passive_alternate = false
 	p.attack_counter = 0
 	for k in p.cooldowns:
 		p.cooldowns[k] = 5.0
-	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana}
+	if pd.effect == "cleave_heal":
+		p.hp = p.max_hp * 0.5
+	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana, "hp": p.hp}
 	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
 	match pd.trigger:
 		"attack_count":
@@ -236,6 +239,23 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = p.shield > 0.0
 		"heal_self":
 			ok = p.hp > 0.0
+		"cleave_heal":
+			ok = p.hp > before["hp"] + 1.0
+		"damage_enemies":
+			ok = enemy.hp < before["enemy_hp"] - 1.0
+		"escort_aura":
+			ally.haste_time = 0.0
+			ally.shield = 0.0
+			p.haste_time = 0.0
+			p._escort_ready.clear()
+			_place(ally, p.global_position + Vector3(0, 0, pd.radius * 0.5))
+			await _wait(0.6)
+			ok = ally.haste_time > 0.0 and ally.shield > 0.0 and p.haste_time > 0.0
+			if ok:
+				# Once escorted, the same ally waits ally_cooldown before the next one.
+				ally.shield = 0.0
+				await _wait(0.6)
+				_check(ally.shield <= 0.0, label + ": the same ally can't be escorted again right away")
 		"shield_allies":
 			ok = ally.shield > 0.0 and p.shield > 0.0
 		"heal_allies":
@@ -250,6 +270,16 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
 	_check(ok, label + ": works")
+	if pd.has_alternate() and pd.trigger == "ability_cast":
+		# Alternating passives (Chorus): the next firing does the other effect.
+		_check(p.passive_alternate, label + ": the next firing is %s" % pd.alternate_effect)
+		p.passive_cooldown_left = 0.0
+		var hp1: float = enemy.hp
+		_place(enemy, p.global_position + Vector3(maxf(pd.alternate_radius - 1.0, 1.0), 0, 0))
+		p._passive_event("ability_cast", null)
+		if pd.alternate_effect == "damage_enemies":
+			_check(enemy.hp < hp1 - 1.0, label + ": then %s hurts a nearby enemy" % pd.alternate_effect)
+		_check(not p.passive_alternate, label + ": and then back to %s" % pd.effect)
 
 
 func _place(u, pos: Vector3) -> void:
@@ -271,17 +301,21 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	enemy.slow_time = 0.0
 	enemy.shield = 0.0
 	enemy.knocked = false
+	enemy.root_until = 0.0
+	enemy.airborne_until = 0.0
+	p.root_until = 0.0
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind == "repulse" or (a.kind in ["area", "field"] and a.cast_range <= 0.0):
+	if a.kind == "repulse" or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
+			or (a.kind == "shield" and a.root_duration > 0.0):
 		dist = 1.0
 	if a.kind == "hook":
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
 	if a.kind == "repulse" and a.knockback < 0.0:
 		dist = clampf(a.radius - 1.0, 2.5, 6.0)
 	_place(enemy, me + fwd * dist)
-	if a.kind == "ally_pull":
+	if a.kind == "ally_pull" or (a.kind == "ally_shield" and a.dash_to_ally):
 		_place(ally, me + Vector3(0, 0, minf(5.0, a.cast_range - 1.0)))
 	ally.hp = ally.max_hp * 0.5
 	ally.shield = 0.0
@@ -297,8 +331,16 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
-	var ok: bool = p.cast(a.key, target)
 	var label := "%s %s (%s)" % [a.key, a.display_name, a.kind]
+	if a.resist_ratio > 0.0:
+		var plain := AbilityRunner.scaled_damage(p, a)
+		p.apply_resist_bonus(20.0, 0.5)
+		var braced := AbilityRunner.scaled_damage(p, a)
+		p.resist_bonus_time = 0.0
+		_check(braced > plain + 1.0, label + ": grows with bonus resists (%d -> %d)" % [int(plain), int(braced)])
+	var perm_before: float = p.permanent_max_hp
+	var max_hp_before: float = p.max_hp
+	var ok: bool = p.cast(a.key, target)
 	_check(ok, label + ": casts")
 	if not ok:
 		return
@@ -311,10 +353,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"skillshot", "area", "engage_dash", "pin_shot":
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false
+			var was_airborne := false
 			var until := Time.get_ticks_msec() + int((a.delay + 0.8) * 1000.0)
 			while Time.get_ticks_msec() < until:
 				was_stunned = was_stunned or enemy.stun_time > 0.0
+				was_airborne = was_airborne or enemy.airborne_until > Game.match_time
 				await get_tree().process_frame
+			if a.knockup:
+				_check(was_airborne, label + ": knocks the enemy up")
 			_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.stun_duration > 0.0:
 				_check(was_stunned, label + ": stuns")
@@ -322,6 +368,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(enemy.slow_time > 0.0, label + ": slows")
 			if a.kind == "engage_dash":
 				_check(_flat(p.global_position, me) > 1.0, label + ": dashes in")
+				if a.self_shield > 0.0:
+					_check(p.shield > 0.0, label + ": shields you")
 		"hook":
 			var gap_before := _flat(p.global_position, enemy.global_position)
 			await _wait(0.9)
@@ -372,16 +420,30 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.bonus_next_attack > 0.0 and p.empower_time > 0.0, label + ": next attack empowered")
 		"shield":
 			_check(p.shield > 0.0, label + ": shields you (%d)" % int(p.shield))
+			if a.root_duration > 0.0:
+				_check(enemy.is_rooted() and enemy.current_move_speed() == 0.0, label + ": roots the nearby enemy")
+				if a.perm_hp_per_champion > 0.0:
+					_check(p.permanent_max_hp > perm_before and p.max_hp > max_hp_before,
+						label + ": rooting a Voyager adds max health (%d -> %d)" % [int(max_hp_before), int(p.max_hp)])
+				enemy.root_until = 0.0
 		"ally_shield":
 			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
 			if a.also_caster:
 				_check(p.shield > 0.0, label + ": shields you too")
+			if a.resist_buff > 0.0:
+				_check(ally.bonus_resist() > 0.0, label + ": the ally gets bonus resists")
+			if a.dash_to_ally:
+				await _wait(0.5)
+				_check(_flat(p.global_position, ally.global_position) < ally_gap_before - 0.5, label + ": dashes you to the ally")
 		"ally_heal":
 			if a.duration > 0.0:
 				await _wait(minf(a.duration, 1.0))
 			_check(ally.hp > ally_hp_before, label + ": heals the ally (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
 		"ally_pull":
-			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
+			if a.damage > 0.0 or a.ap_ratio > 0.0:
+				_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
+			if a.damage_cut_pct > 0.0:
+				_check(ally.damage_cut_time > 0.0 and ally.damage_cut > 0.0, label + ": the ally takes less damage")
 			await _wait(maxf(a.delay, 0.1) + 0.3)
 			var gap_after := _flat(p.global_position, ally.global_position)
 			_check(gap_after < ally_gap_before - 1.0, label + ": reels the ally in (%.1f -> %.1f m)" % [ally_gap_before, gap_after])
@@ -394,6 +456,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			for n in game.world.get_children():
 				if n is CorridorEffect:
 					n.queue_free()
+		"guard_allies":
+			_check(ally.is_guarded() and ally.guard_by == p, label + ": the nearby ally sends its damage to you")
+			if a.resist_buff > 0.0:
+				_check(p.bonus_resist() > 0.0, label + ": you get Kinetic Resist and Energy Resist")
+			var p_hp: float = p.hp
+			ally.take_damage(100.0, enemy)
+			_check(p.hp < p_hp, label + ": you take part of the ally's damage")
+			ally.guard_time = 0.0
+			p.resist_bonus_time = 0.0
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

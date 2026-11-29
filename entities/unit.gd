@@ -149,6 +149,20 @@ var _knock_speed := 0.0
 # Stasis (Stasis Projector, Hardlight Cocoon): the unit can't be targeted or
 # damaged and can't act. Apply through enter_stasis.
 var stasis_time := 0.0
+## Bonus Kinetic Resist and Energy Resist from an ally's shield (Halo Field)
+## or Last Line, while resist_bonus_time lasts.
+var resist_bonus := 0.0
+var resist_bonus_time := 0.0
+## Tow Cable and the like: takes damage_cut less damage while it lasts.
+var damage_cut := 0.0
+var damage_cut_time := 0.0
+## Rooted (Ballast Plating): can't walk, dash or blink until this match time,
+## but can still attack and cast. A match time so a puppet can show it from
+## one effect event without ticking it down.
+var root_until := 0.0
+## Airborne (knocked up, Anchor Drop): shown thrown into the air until this
+## match time. The stun that comes with it does the stopping.
+var airborne_until := 0.0
 
 # Guard (Interceptor Harness): while guard_time lasts, guard_share of the
 # damage this unit takes goes to guard_by instead. Apply through set_guard.
@@ -233,6 +247,12 @@ func _simulate(delta: float) -> void:
 		return
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
+	if resist_bonus_time > 0.0:
+		resist_bonus_time = maxf(0.0, resist_bonus_time - delta)
+	if damage_cut_time > 0.0:
+		damage_cut_time = maxf(0.0, damage_cut_time - delta)
+		if damage_cut_time <= 0.0:
+			damage_cut = 0.0
 	if blind_time > 0.0:
 		blind_time = maxf(0.0, blind_time - delta)
 	if stasis_time > 0.0:
@@ -341,10 +361,10 @@ func in_attack_range(t) -> bool:
 func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC) -> float:
 	match kind:
 		DMG_ENERGY:
-			return Unit.mitigate(amount, t.energy_resist, energy_pen, flat_energy_pen)
+			return Unit.mitigate(amount, t.energy_resist + t.bonus_resist(), energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
-	return Unit.mitigate(amount, t.armor, armor_pen, flat_armor_pen)
+	return Unit.mitigate(amount, t.armor + t.bonus_resist(), armor_pen, flat_armor_pen)
 
 
 ## Kinetic damage after `t`'s armor. Kept for callers written before damage
@@ -458,6 +478,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		amount *= 1.0 - src.jam_dealt_cut
 	if jam_time > 0.0:
 		amount *= 1.0 + jam_taken_pct
+	if damage_cut_time > 0.0:
+		amount *= 1.0 - damage_cut
 	if guard_time > 0.0 and not _taking_redirect and guard_by != null and is_instance_valid(guard_by) \
 			and guard_by != self and guard_by.alive and not guard_by.in_stasis():
 		var moved := amount * guard_share
@@ -471,7 +493,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	elif kind == DMG_TRUE:
 		dmg = amount
 	else:
-		dmg = Unit.mitigate(amount, energy_resist if kind == DMG_ENERGY else armor)
+		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
 	var dealt := dmg
 	# Post-game stats: what landed, without overkill.
 	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield), maxf(0.0, amount - dealt), kind)
@@ -642,6 +664,8 @@ func is_slowed() -> bool:
 
 ## Move speed after slows and haste.
 func current_move_speed() -> float:
+	if is_rooted():
+		return 0.0
 	var s := move_speed * (1.0 - slow_pct) if slow_time > 0.0 else move_speed
 	if haste_time > 0.0:
 		s *= 1.0 + current_haste_move_pct()
@@ -711,7 +735,54 @@ func cleanse(immunity: float) -> void:
 	silence_time = 0.0
 	leash_time = 0.0
 	leash_by = null
+	root_until = 0.0
+	airborne_until = 0.0
 	cc_immune_time = maxf(cc_immune_time, immunity)
+
+
+## Gives `amount` bonus Kinetic Resist and Energy Resist for `duration`
+## seconds (the larger of this and any bonus already running).
+func apply_resist_bonus(amount: float, duration: float) -> void:
+	if not alive or amount <= 0.0 or duration <= 0.0:
+		return
+	resist_bonus = maxf(amount, resist_bonus if resist_bonus_time > 0.0 else 0.0)
+	resist_bonus_time = maxf(resist_bonus_time, duration)
+
+
+## Bonus Kinetic Resist and Energy Resist right now (Halo Field, Last Line).
+func bonus_resist() -> float:
+	return resist_bonus if resist_bonus_time > 0.0 else 0.0
+
+
+## Takes `pct` less damage for `duration` seconds (the larger cut wins).
+func apply_damage_cut(pct: float, duration: float) -> void:
+	if not alive or pct <= 0.0 or duration <= 0.0:
+		return
+	damage_cut = clampf(maxf(pct, damage_cut if damage_cut_time > 0.0 else 0.0), 0.0, 0.9)
+	damage_cut_time = maxf(damage_cut_time, duration)
+
+
+## Pins the unit in place for `duration` seconds: no walking, dashing or
+## blinking, but it can still attack and cast. Returns true if it took hold.
+func apply_root(duration: float) -> bool:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
+		return false
+	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
+	return true
+
+
+func is_rooted() -> bool:
+	return root_until > Game.match_time
+
+
+## Knocks the unit up for `duration` seconds: a stun that shows it airborne.
+## Returns true if it took hold.
+func apply_knockup(duration: float) -> bool:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
+		return false
+	apply_stun(duration)
+	airborne_until = maxf(airborne_until, Game.match_time + cc_duration(duration))
+	return true
 
 
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
@@ -770,6 +841,10 @@ func die(killer) -> void:
 	guard_time = 0.0
 	leash_time = 0.0
 	leash_by = null
+	root_until = 0.0
+	airborne_until = 0.0
+	resist_bonus_time = 0.0
+	damage_cut_time = 0.0
 	Game.unit_died.emit(self, killer)
 	died.emit(self, killer)
 	_on_death(killer)

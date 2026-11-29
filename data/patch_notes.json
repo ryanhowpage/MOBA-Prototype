@@ -2,6 +2,37 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 186,
+			"date": "2026-11-29",
+			"title": "Refreshed Voyager kits: Chorus, Lumen, Regolith, Ballast and Keel",
+			"notes": [
+				"Chorus, Harmonics (passive): no longer refunds mana. Chorus's casts now alternate between two chords. Resonance shields Chorus and allied Voyagers within 7 m for 3 s. Dissonance deals energy damage to enemy Voyagers within 4 m. Both are worth 30 (+7 per level) + 15% NRG. 2 s cooldown. The HUD shows which chord comes next under the passive icon, and while Dissonance is next everyone sees a pink ring around Chorus as wide as it reaches.",
+				"Chorus, Broadcast (ultimate): the map-wide heal now lands instantly instead of over 4 s, removes stuns, slows and silences from every ally it heals, and heals 25% more for each allied Voyager who is dead when it's cast. Cooldown 100 / 90 / 80 s (was 110 / 100 / 90).",
+				"Chorus: every ability costs 10 less mana (Uplink 35, Patch Note 60, Feedback 40, Broadcast 140).",
+				"Lumen: health 520 → 560, Kinetic Resist 18 → 23 (+3.8 per level, was +3.5), move speed 3.8 → 3.95.",
+				"Lumen, Glint: slows 50% (was 25%).",
+				"Lumen, Halo Field: also shields Lumen, and every Voyager it shields gets +10 / 15 / 20 / 25 Kinetic Resist and Energy Resist while the shield lasts.",
+				"Lumen, Triage Protocol (passive): heals Voyagers below 25% health 150% more.",
+				"Regolith, Ram Boost: no longer stuns. Now slows 40% for 1.5 s and shields Regolith for 40 / 55 / 70 / 85, plus 30 / 40 / 50 / 60 for each enemy Voyager hit, plus 10% of his bonus health, for 3 s.",
+				"Regolith, Seismic Charge: stuns for 0.6 s instead of slowing.",
+				"Regolith, Ore Plating: also gives 30% move speed for 3 s.",
+				"Regolith talents: Tremor now makes Seismic Charge stun 0.15 s longer (was 15% more slow). Ore Rush now adds 20% to Ore Plating's move speed (was its own 35% for 3 s).",
+				"Ballast, Second Haul: every 4th auto-attack now also hits every enemy within 1.5 m of the target, and heals Ballast once for each enemy it hits (same heal as before: 20 + 6 per level + 1% max health).",
+				"Ballast, Heave: damage also grows with 40% of bonus Kinetic Resist and Energy Resist.",
+				"Ballast, Ballast Plating: the shield also grows with 60% of bonus Kinetic Resist and Energy Resist. It now roots every enemy within 3 m for 0.75 s (they can't walk or dash, but can still attack and cast), and each enemy Voyager rooted gives Ballast +10 max health for the rest of the match.",
+				"Ballast, Jettison: damage also grows with 60% of bonus Kinetic Resist and Energy Resist.",
+				"Ballast: attack speed 0.60 -> 0.65.",
+				"Ballast talents: Overboard (Jettison stuns for 1 s) is replaced by Full Throttle: Jettison also gives 40% move speed for 3 s.",
+				"Keel, new passive Full Escort (replaces Escort Rig): when Keel comes within 3.5 m of an allied Voyager, that ally gets 25% move speed, 15% attack speed and a shield of 40 (+8 per level, +20% NRG) for 3 s, and Keel gets the move speed too. Each ally can be escorted once every 12 s.",
+				"Keel, new Q Tow Cable (replaces Escort Burn): reels the ally nearest the cursor within 9 m 60% of the way to Keel, and they take 20% less damage for 1.5 s. Cooldown 16 / 15 / 14 / 13 s, 50 mana.",
+				"Keel, Brace: Keel now dashes to the shielded ally, and Brace can target allied minions as well as Voyagers.",
+				"Keel, Anchor Drop: the 1 s stun is now a knock-up, and a shockwave out to 3.5 m slows enemies past the blast by 35% for 1.5 s.",
+				"Keel, new ultimate Last Line (replaces Full Escort): for 4 / 5 / 6 s, every allied Voyager within 8 m sends 40% of the damage it takes to Keel, and Keel gets +30 / 45 / 60 Kinetic Resist and Energy Resist. Cooldown 100 / 85 / 70 s, 100 mana.",
+				"Keel talents: Reinforced Cable (Tow Cable's damage cut 35%) replaces Afterburner Escort; Clear Skies now cleanses the towed ally; Iron Hull (Last Line takes 55%) and Wide Formation (Last Line +4 m, +1 s) replace Fleet Cleanse and Flank Speed.",
+				"Network protocol 32: update the client and server together."
+			]
+		},
+		{
 			"pr": 179,
 			"date": "2026-11-29",
 			"title": "Armor is now Kinetic Resist, and energy resist is now Energy Resist",

@@ -25,6 +25,20 @@ extends Resource
 ## haste_self:     `move_speed_pct` / `attack_speed_pct` for `duration`.
 ## mana_restore:   restores `amount` mana.
 ## cooldown_refund: takes `amount` seconds off your Q, W and E cooldowns.
+## damage_enemies: `amount` damage to every enemy Voyager within `radius`
+##                 (alternate_radius when it fires as the alternate effect).
+## cleave_heal:    the attack also hits every other enemy within `radius` of
+##                 the target for your attack damage, and you heal `amount`
+##                 for each enemy the attack hit, the target included (Ballast).
+## escort_aura (with "always"): each allied Voyager who comes within `radius`
+##                 gets move_speed_pct and attack_speed_pct for `duration`
+##                 seconds and a shield of `amount` for as long, then can't get
+##                 it again for ally_cooldown seconds. You get the speed too
+##                 (Keel's Full Escort).
+##
+## alternate_effect: when set (not "none"), every other firing does this effect
+## instead of `effect` (Chorus: Resonance shields allies, then Dissonance
+## damages enemies). effect_label / alternate_label name them on the HUD.
 ##
 ## `amount` = amount + amount_per_level * (level - 1) + ad_ratio * attack
 ## damage + ap_ratio * Energy + max_hp_ratio * max health
@@ -48,7 +62,18 @@ extends Resource
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "damage_enemies", "cleave_heal", "escort_aura") var effect: String = "stats"
+@export_enum("none", "shield_allies", "heal_allies", "damage_enemies", "slow_target", "haste_self") var alternate_effect: String = "none"
+## alternate_effect damage_enemies: its reach around you.
+@export var alternate_radius := 0.0
+@export var effect_label := ""
+@export var alternate_label := ""
+## shield_allies / heal_allies: allies below low_health_below of their max
+## health get low_health_bonus more (Lumen's Triage Protocol).
+@export var low_health_bonus := 0.0
+@export var low_health_below := 0.25
+## escort_aura: seconds before the same ally can be escorted again.
+@export var ally_cooldown := 12.0
 
 @export_group("Trigger")
 ## attack_count: fires on every Nth landed auto-attack.
@@ -100,6 +125,11 @@ func amount_for(champ) -> float:
 	return amount + amount_per_level * (champ.level - 1) + ad_ratio * champ.attack_damage \
 		+ ap_ratio * champ.ability_power + max_hp_ratio * champ.max_hp \
 		+ amount_per_sample * (float(samples) if samples != null else 0.0)
+
+
+## True when the passive alternates between two effects (Chorus).
+func has_alternate() -> bool:
+	return alternate_effect != "" and alternate_effect != "none"
 
 
 ## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for bonus_damage.
