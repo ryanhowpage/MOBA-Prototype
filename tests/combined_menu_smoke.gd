@@ -3,7 +3,8 @@ extends Node
 ##   godot --headless --path . res://tests/combined_menu_smoke.tscn
 ## Checks the menu has one centered "Single Player" button whose map dropdown
 ## (Relay Prime 5v5, The Delta 3v3v3 and The Spire 1v1 to 4v4) opens only when
-## you click it, and no separate per-map buttons. Clicks Single Player, picks
+## you click it, no separate per-map buttons, and the version, commit and
+## protocol in the bottom-left corner. Clicks Single Player, picks
 ## each map in the dropdown and checks champion select opens with three teams of three (The Delta), two
 ## teams of five (Relay Prime) or two teams of three (The Spire, first time).
 ## With a display and a folder after "--", also saves menu.png and
@@ -36,6 +37,14 @@ func _run() -> void:
 			break
 		var menu: MainMenu = get_tree().current_scene
 		await _shot("menu.png")
+		var ver := menu.get_node_or_null("VersionLabel") as Label
+		_check(ver != null and ver.text.begins_with("v") and ver.text.ends_with("protocol %d" % DedicatedServer.PROTOCOL_VERSION)
+			and BuildInfo.commit() in ver.text, "the version, commit and protocol show on the menu")
+		if ver != null:
+			var r := ver.get_global_rect()
+			var screen := menu.get_viewport_rect().size
+			_check(r.position.x < 40.0 and r.end.y > screen.y - 40.0 and r.end.y <= screen.y + 0.5,
+				"the version sits in the bottom-left corner")
 		var label: String = {MatchSetup.MAP_DELTA: "The Delta (3v3v3)", MatchSetup.MAP_PRIME: "Relay Prime (5v5)",
 			MatchSetup.MAP_SPIRE: "The Spire (1v1 to 4v4)"}[map_id]
 		var button := _find_button(menu, "Single Player")

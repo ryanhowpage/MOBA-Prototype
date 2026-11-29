@@ -15,6 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Ryan's Relay"
+config/version="0.1.0"
 config/description="Positionless 5v5 MOBA prototype: offline testing with bots, and online matches on a dedicated server."
 run/main_scene="res://menu.tscn"
 config/icon="res://icon.png"
@@ -31,6 +32,10 @@ Display="*res://core/display.gd"
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/build_info/plugin.cfg")
 
 [rendering]
 

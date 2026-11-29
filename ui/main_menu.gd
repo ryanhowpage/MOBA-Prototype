@@ -4,7 +4,8 @@ extends Control
 ## maps opens under it: Relay Prime 5v5, The Delta 3v3v3 or The Spire, the
 ## small modes from 1v1 to 4v4), Multiplayer,
 ## Champions, Items and builds, Settings, Feedback / Report bug
-## (ui/feedback_form.gd), Quit.
+## (ui/feedback_form.gd), Quit. The build's version, commit and network
+## protocol sit in the bottom-left corner (BuildInfo).
 ##
 ## Single Player opens today's offline match (core/main.gd) with its champion
 ## select and team size, set to the map picked in its dropdown (remembered in
@@ -94,6 +95,7 @@ func _build() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	_menu_center = center
+	add_child(_version_label())
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	center.add_child(col)
@@ -194,6 +196,22 @@ func _build() -> void:
 	_status.add_theme_color_override("font_outline_color", DarkRelay.VOID)
 	_status.add_theme_constant_override("outline_size", 6)
 	col.add_child(_status)
+
+
+## The small, static "v0.1.0 · 72f8601 · protocol 24" line in the bottom-left
+## corner, so a player can tell which build they're running (BuildInfo).
+func _version_label() -> Label:
+	var l := Label.new()
+	l.name = "VersionLabel"
+	l.text = BuildInfo.label()
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", Color(0.72, 0.74, 0.8, 0.75))
+	l.add_theme_color_override("font_outline_color", DarkRelay.VOID)
+	l.add_theme_constant_override("outline_size", 4)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	return l
 
 
 func _button(text: String, cb: Callable) -> Button:
