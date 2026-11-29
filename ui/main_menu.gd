@@ -3,7 +3,8 @@ extends Control
 ## The first screen (menu.tscn): Single Player (click it and a dropdown of
 ## maps opens under it: Relay Prime 5v5, The Delta 3v3v3 or The Spire, the
 ## small modes from 1v1 to 4v4), Multiplayer,
-## Champions, Items and builds, Settings, Feedback / Report bug
+## Champions, Items and builds, Patch notes (ui/patch_notes_screen.gd),
+## Settings, Feedback / Report bug
 ## (ui/feedback_form.gd), Quit. The build's version, commit and network
 ## protocol sit in the bottom-left corner (BuildInfo).
 ##
@@ -164,6 +165,7 @@ func _build() -> void:
 	_main_box.add_child(_button("Multiplayer", _show_join))
 	_main_box.add_child(_button("Voyagers", open_champions))
 	_main_box.add_child(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())))
+	_main_box.add_child(_button("Patch notes", open_patch_notes))
 	_main_box.add_child(_button("Settings and key bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
 	_main_box.add_child(_button("Feedback / Report bug", _open_feedback))
 	_main_box.add_child(_button("Quit", func() -> void: get_tree().quit()))
@@ -398,6 +400,15 @@ func close_champions() -> void:
 	if _browser != null:
 		_browser.visible = false
 	_menu_center.visible = true
+
+
+## The Patch notes screen (ui/patch_notes_screen.gd) over the menu: every
+## change, newest first. Back or Esc closes it.
+func open_patch_notes() -> void:
+	if get_node_or_null("PatchNotes") == null:
+		var screen := PatchNotesScreen.new()
+		screen.name = "PatchNotes"
+		add_child(screen)
 
 
 ## The Feedback / Report bug form (ui/feedback_form.gd), on top of the menu.
