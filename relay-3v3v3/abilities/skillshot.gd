@@ -7,9 +7,6 @@ extends Node3D
 ## miss refunds half its item cooldown. With `pierce` it keeps going and hits
 ## every enemy in its path once.
 
-## Shot colour per team (blue, red, green): paler than the team colour.
-const SHOT_COLORS := [Color(0.6, 0.85, 1.0), Color(1.0, 0.6, 0.35), Color(0.6, 1.0, 0.65)]
-
 var caster = null
 var team := 0
 var dir := Vector3.FORWARD

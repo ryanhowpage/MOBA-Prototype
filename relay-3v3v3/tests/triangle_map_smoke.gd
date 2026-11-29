@@ -5,7 +5,7 @@ extends Node
 ## the settled layout: a base at each corner, one lane per edge joining the
 ## two bases at its ends, two towers and a gate per team on each of its lanes,
 ## core towers and a core per base, one jungle zone per team (three minor camps
-## and a major camp) nearer its own base, the Relay gate at the centre, and a
+## and a major camp) nearer its own base, the Relay gate at the center, and a
 ## drone pocket between each pair of jungles. Prints PASS/FAIL; exits 1 on failure.
 
 const LAYOUT: TriangleLayout = preload("res://data/map/triangle.tres")
@@ -46,7 +46,7 @@ func _near(a: float, b: float, tol := 0.2) -> bool:
 
 
 ## True if `p` is inside the convex outline `c` (on the ground plane), at
-## least `margin` metres from its edges.
+## least `margin` meters from its edges.
 func _inside(p: Vector3, c: PackedVector3Array, margin := 1.0) -> bool:
 	var sign0 := 0.0
 	for i in c.size():
@@ -68,7 +68,7 @@ func _run(info: Dictionary) -> void:
 
 	print("\n== Bases")
 	var r0: float = _flat(cores[0]).length()
-	_check(_near(_flat(cores[1]).length(), r0) and _near(_flat(cores[2]).length(), r0), "every core is the same distance from the centre (%.1f)" % r0)
+	_check(_near(_flat(cores[1]).length(), r0) and _near(_flat(cores[2]).length(), r0), "every core is the same distance from the center (%.1f)" % r0)
 	_check(_near(cores[0].distance_to(cores[1]), cores[1].distance_to(cores[2]), 0.3) and _near(cores[1].distance_to(cores[2]), cores[2].distance_to(cores[0]), 0.3), "the cores form an equilateral triangle")
 	_check(cores[0].x < 0 and cores[0].z > 0 and cores[1].x > 0 and cores[1].z > 0 and cores[2].z < 0, "blue bottom-left, red bottom-right, green top")
 	for t in Game.TEAMS:
@@ -126,7 +126,7 @@ func _run(info: Dictionary) -> void:
 
 	print("\n== Objectives")
 	var pits: Dictionary = info["pits"]
-	_check(_flat(pits["relay"]).length() < 0.01, "the Relay gate is at the centre")
+	_check(_flat(pits["relay"]).length() < 0.01, "the Relay gate is at the center")
 	var pockets: Array = pits["pockets"]
 	_check(pockets.size() == 3, "three drone pockets")
 	for i in 3:

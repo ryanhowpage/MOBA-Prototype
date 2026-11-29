@@ -127,7 +127,7 @@ func _build() -> void:
 
 	var header := HBoxContainer.new()
 	root.add_child(header)
-	var title := _text("Items and builds", 26)
+	var title := DarkRelay.label("Items and builds", 26)
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	header.add_child(title)
 	var spacer := Control.new()
@@ -185,7 +185,7 @@ func _build_browser() -> Control:
 	_stat.item_selected.connect(func(_i: int) -> void: _apply_filters())
 	filters.add_child(_stat)
 
-	_count = _text("", 13)
+	_count = DarkRelay.label("", 13)
 	_count.add_theme_color_override("font_color", COL_DIM)
 	col.add_child(_count)
 
@@ -234,13 +234,13 @@ func _make_tile(it: ItemData) -> Button:
 		icon.custom_minimum_size = Vector2(TILE_SIZE.y - 6, TILE_SIZE.y - 6)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(icon)
-	var name_label := _text(it.display_name, 13)
+	var name_label := DarkRelay.label(it.display_name, 13)
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_FILL
 	name_label.clip_text = true
 	box.add_child(name_label)
-	var price := _text(str(it.cost) if it.purchasable else "-", 13)
+	var price := DarkRelay.label(str(it.cost) if it.purchasable else "-", 13)
 	price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	price.size_flags_vertical = Control.SIZE_FILL
 	price.add_theme_color_override("font_color", COL_GOLD)
@@ -284,13 +284,13 @@ func _build_details() -> Control:
 	box.add_child(_d_active)
 	_d_desc = _wrapped(13)
 	box.add_child(_d_desc)
-	_d_recipe_title = _text("Built from", 13)
+	_d_recipe_title = DarkRelay.label("Built from", 13)
 	_d_recipe_title.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(_d_recipe_title)
 	_d_recipe = VBoxContainer.new()
 	_d_recipe.add_theme_constant_override("separation", 0)
 	box.add_child(_d_recipe)
-	_d_into_title = _text("Builds into", 13)
+	_d_into_title = DarkRelay.label("Builds into", 13)
 	_d_into_title.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(_d_into_title)
 	_d_into = VBoxContainer.new()
@@ -628,7 +628,7 @@ func _refresh_build() -> void:
 				col = COL_FLEX
 		_rows.add_child(_make_row(i, it, caption, col))
 	if build_ids.is_empty():
-		var empty := _text("No items yet.", 13)
+		var empty := DarkRelay.label("No items yet.", 13)
 		empty.add_theme_color_override("font_color", COL_DIM)
 		_rows.add_child(empty)
 
@@ -657,7 +657,7 @@ func _refresh_build() -> void:
 func _make_row(index: int, it: ItemData, caption: String, col: Color) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	var cap := _text(caption, 12)
+	var cap := DarkRelay.label(caption, 12)
 	cap.custom_minimum_size = Vector2(50, 0)
 	cap.add_theme_color_override("font_color", col)
 	row.add_child(cap)
@@ -671,7 +671,7 @@ func _make_row(index: int, it: ItemData, caption: String, col: Color) -> Control
 	name_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_btn.clip_text = true
 	row.add_child(name_btn)
-	var price := _text(str(it.cost), 13)
+	var price := DarkRelay.label(str(it.cost), 13)
 	price.add_theme_color_override("font_color", COL_GOLD)
 	row.add_child(price)
 	for spec in [["^", -1, "Buy earlier"], ["v", 1, "Buy later"]]:
@@ -739,29 +739,21 @@ func _find_relics() -> Array:
 	return out
 
 
-func _text(t: String, font_size: int) -> Label:
-	var l := Label.new()
-	l.text = t
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", font_size)
-	return l
-
-
 func _wrapped(font_size: int, width := DETAILS_WIDTH - 32) -> Label:
-	var l := _text("", font_size)
+	var l := DarkRelay.label("", font_size)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(width, 0)
 	return l
 
 
 func _heading(t: String) -> Label:
-	var l := _text(t, 18)
+	var l := DarkRelay.label(t, 18)
 	l.add_theme_color_override("font_color", DarkRelay.SIGNAL)
 	return l
 
 
 func _caption(t: String) -> Label:
-	var l := _text(t, 14)
+	var l := DarkRelay.label(t, 14)
 	l.add_theme_color_override("font_color", COL_DIM)
 	return l
 

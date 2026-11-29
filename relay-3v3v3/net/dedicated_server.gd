@@ -91,8 +91,6 @@ const PHASE_LOBBY := "lobby"
 const PHASE_DRAFT := "draft"
 const PHASE_MATCH := "match"
 const PHASE_RESULTS := "results"
-## Teams in an online match: two, or three on The Delta (see team_count()).
-const MAX_TEAMS := 3
 ## Seconds between draft messages when nothing changed, to keep timers in step.
 const DRAFT_SYNC_INTERVAL := 1.0
 const STATS_INTERVAL := 10.0
@@ -374,7 +372,9 @@ func _process(delta: float) -> void:
 ## Sends whatever ENet has queued now instead of at the next poll.
 func _flush() -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if enet != null and enet.host != null:
+	# A closed peer (connection failed or ended) has no host, and asking for
+	# it logs an engine error every frame.
+	if enet != null and enet.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED and enet.host != null:
 		enet.host.flush()
 
 

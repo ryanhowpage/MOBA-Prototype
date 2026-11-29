@@ -6,7 +6,7 @@ extends Unit
 ## it follows its lane's path (`lane`); it never fights jungle monsters.
 ## It stays in its lane: it won't pick or keep a target more than
 ## `leash_margin` past the lane's edge, gives up a chase after `chase_limit`
-## metres, and always walks toward a point on the lane just ahead of where it
+## meters, and always walks toward a point on the lane just ahead of where it
 ## stands, so after a fight or a knockback it heads straight back to the lane.
 
 var kind := "melee"
@@ -20,16 +20,16 @@ var lane = null
 var is_super := false
 ## Spawned under the Reinforced Wave team buff.
 var is_reinforced := false
-## How far past its lane's edge it will fight, in metres. Structures and the
+## How far past its lane's edge it will fight, in meters. Structures and the
 ## bases at either end of the lane are exempt.
 var leash_margin := 3.0
-## How far it follows one target before giving up, in metres from where the
+## How far it follows one target before giving up, in meters from where the
 ## chase started (it still finishes a target already in attack range).
 var chase_limit := 9.0
 ## After giving up a chase it ignores targets out of attack range this long,
 ## so it walks back to the lane instead of turning around at once.
 var regroup_time := 1.5
-## How far ahead along the lane it aims while walking, in metres.
+## How far ahead along the lane it aims while walking, in meters.
 const LANE_LOOKAHEAD := 4.0
 var _retarget_time := 0.0
 var _chase_from = null          ## Vector3 where the current chase began, or null.
@@ -169,7 +169,7 @@ func _may_fight(e) -> bool:
 	return true
 
 
-## Distance from `p` to its lane's centre line, or 0 in the bases at either
+## Distance from `p` to its lane's center line, or 0 in the bases at either
 ## end of the lane (minions walk off the lane's end to reach the core).
 func _lane_offset(p: Vector3) -> float:
 	var s: float = lane.progress(p)

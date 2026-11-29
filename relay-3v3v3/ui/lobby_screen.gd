@@ -160,11 +160,11 @@ func _build() -> void:
 	col.add_theme_constant_override("separation", 12)
 	margin.add_child(col)
 
-	_title = _label("Lobby", 34)
+	_title = DarkRelay.label("Lobby", 34)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	col.add_child(_title)
-	_status = _label("", 20)
+	_status = DarkRelay.label("", 20)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_color_override("font_color", COL_WARN)
 	col.add_child(_status)
@@ -173,7 +173,7 @@ func _build() -> void:
 	_settings_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_settings_row.add_theme_constant_override("separation", 10)
 	col.add_child(_settings_row)
-	_settings_row.add_child(_label("Map", 18))
+	_settings_row.add_child(DarkRelay.label("Map", 18))
 	_map_pick = OptionButton.new()
 	_map_pick.custom_minimum_size = Vector2(200, 40)
 	_map_pick.add_theme_font_size_override("font_size", 18)
@@ -191,7 +191,7 @@ func _build() -> void:
 	_next_map_btn.focus_mode = Control.FOCUS_NONE
 	_next_map_btn.pressed.connect(_cycle_map)
 	_settings_row.add_child(_next_map_btn)
-	_settings_row.add_child(_label("   Team size", 18))
+	_settings_row.add_child(DarkRelay.label("   Team size", 18))
 	_size_pick = OptionButton.new()
 	_size_pick.custom_minimum_size = Vector2(96, 40)
 	_size_pick.add_theme_font_size_override("font_size", 18)
@@ -281,7 +281,7 @@ func _team_box() -> Dictionary:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
-	var head := _label("", 22)
+	var head := DarkRelay.label("", 22)
 	box.add_child(head)
 	var seats := VBoxContainer.new()
 	seats.add_theme_constant_override("separation", 6)
@@ -311,19 +311,11 @@ func _make_card(d: ChampionData) -> PanelContainer:
 	swatch.custom_minimum_size = Vector2(0, 8)
 	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(swatch)
-	box.add_child(_label(d.display_name, 17))
-	var cls := _label(d.champion_class, 13)
+	box.add_child(DarkRelay.label(d.display_name, 17))
+	var cls := DarkRelay.label(d.champion_class, 13)
 	cls.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(cls)
 	return card
-
-
-func _label(text: String, font_size: int) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
 
 
 func _button(text: String, cb: Callable) -> Button:

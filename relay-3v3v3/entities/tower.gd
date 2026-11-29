@@ -116,7 +116,8 @@ func _build_visual() -> void:
 
 
 func _think(_delta: float) -> void:
-	var helper = _help_target()
+	var enemies := Game.visible_enemies_of(team)
+	var helper = _help_target(enemies)
 	if helper != null:
 		attack_target = helper
 		return
@@ -125,7 +126,7 @@ func _think(_delta: float) -> void:
 	attack_target = null
 	var best = null
 	var best_score := INF
-	for e in Game.visible_enemies_of(team):
+	for e in enemies:
 		if e.is_ward or e.is_monster or not in_attack_range(e):
 			continue
 		var score: float = Game.flat_dist(global_position, e.global_position)
@@ -137,8 +138,9 @@ func _think(_delta: float) -> void:
 	attack_target = best
 
 
-func _help_target():
-	for e in Game.visible_enemies_of(team):
+## `enemies`: the visible enemies, as Game.visible_enemies_of gives them.
+func _help_target(enemies: Array):
+	for e in enemies:
 		if e.is_champion and e.call_for_help_time > 0.0 and in_attack_range(e):
 			for a in Game.units:
 				if is_instance_valid(a) and a.alive and a.is_champion and a.team == team:

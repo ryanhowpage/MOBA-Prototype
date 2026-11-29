@@ -4,7 +4,9 @@ extends Node
 ## a child once DedicatedServer exists. It presses Ready in the lobby, bans
 ## the first free champion, and locks `champion` (or the first free one if
 ## that's taken) when it's our turn to pick. With `spells` set, it sends
-## those two utility spell ids once the draft starts.
+## those two utility spell ids once the draft starts. Bots draft at random,
+## so an enemy bot can take `champion` before our turn: tests compare
+## against `locked`, the champion we actually locked, not `champion`.
 
 var net: DedicatedServer
 ## Resource path of the champion to pick.
@@ -13,6 +15,8 @@ var champion := "res://data/ember.tres"
 var press_start := true
 ## Utility spell ids to take (empty: leave the class pair).
 var spells: Array = []
+## Resource path of the champion we locked in the latest draft ("" before).
+var locked := ""
 var _spells_sent := false
 
 
@@ -54,5 +58,7 @@ func _on_draft(state: Dictionary) -> void:
 				if not taken.has(c.resource_path) and c.resource_path != champion:
 					want = c.resource_path
 					break
+		if a[2] < 0:
+			locked = want
 		net.send_lock(want)
 		return

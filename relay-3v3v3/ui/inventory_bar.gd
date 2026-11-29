@@ -170,45 +170,60 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if icon.visible else VERTICAL_ALIGNMENT_CENTER
 	if it == null:
 		l.text = "Ward" if slot == Inventory.WARD_SLOT else ""
-		l.add_theme_color_override("font_color", COL_EMPTY)
+		_font_color(l, COL_EMPTY)
 		b.tooltip_text = "Ward slot (empty)" if slot == Inventory.WARD_SLOT else ""
 		bg.visible = false
 		return
 
 	l.text = "" if icon.visible else it.display_name
-	l.add_theme_color_override("font_color", Color(1, 1, 1))
+	_font_color(l, Color(1, 1, 1))
+	# The tooltip only shows on hover, so its text is only rebuilt then.
+	var tip_shown := b.is_hovered()
 	var tip := it.display_name
-	var stats := it.stat_text()
-	if stats != "":
-		tip += "\n" + stats
-	if it.identity != "":
-		tip += "\n" + it.identity
-	if active_index >= 0:
-		var key_name: String = ACTIVE_KEYS[active_index] if active_index < ACTIVE_KEYS.size() else "?"
-		tip += "\nActive (%d or %s): %s" % [slot + 1, key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
+	if tip_shown:
+		var stats := it.stat_text()
+		if stats != "":
+			tip += "\n" + stats
+		if it.identity != "":
+			tip += "\n" + it.identity
+		if active_index >= 0:
+			var key_name: String = ACTIVE_KEYS[active_index] if active_index < ACTIVE_KEYS.size() else "?"
+			tip += "\nActive (%d or %s): %s" % [slot + 1, key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
 	if consumable:
 		_show_stack(s, inv, it, slot)
-		tip += "\n%d / %d   %d: drink one\n%s" % [inv.count_at(slot), it.max_stack, slot + 1, it.restore_text()]
-		if inv.restore_left(it.id) > 0.0:
-			tip += "\nRestoring: %d s left" % int(ceilf(inv.restore_left(it.id)))
+		if tip_shown:
+			tip += "\n%d / %d   %d: drink one\n%s" % [inv.count_at(slot), it.max_stack, slot + 1, it.restore_text()]
+			if inv.restore_left(it.id) > 0.0:
+				tip += "\nRestoring: %d s left" % int(ceilf(inv.restore_left(it.id)))
 	elif slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
 		_show_ward_charges(s, inv, it)
-		tip += "\nCharges %d / %d  (7 places a ward at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0))]
-		if inv.ward_charges < int(it.param("charges", 2.0)):
-			tip += "\nNext charge in %d s" % int(ceilf(inv.ward_recharge_left))
+		if tip_shown:
+			tip += "\nCharges %d / %d  (7 places a ward at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0))]
+			if inv.ward_charges < int(it.param("charges", 2.0)):
+				tip += "\nNext charge in %d s" % int(ceilf(inv.ward_recharge_left))
 	elif it.effect == "utility_quest":
 		var goal := it.param("gold_to_upgrade", 500.0)
-		tip += "\nQuest: %d / %d gold" % [int(inv.quest_gold), int(goal)]
+		if tip_shown:
+			tip += "\nQuest: %d / %d gold" % [int(inv.quest_gold), int(goal)]
 		bg.visible = true
 		(s["quest_fill"] as ColorRect).color = COL_QUEST
 		(s["quest_fill"] as ColorRect).anchor_right = clampf(inv.quest_gold / maxf(goal, 1.0), 0.0, 1.0)
 	else:
 		bg.visible = false
+	if not tip_shown:
+		return
 	if it.purchasable:
 		tip += "\n%s for %d (right-click with the shop open)" % ["Sells one" if consumable else "Sells", Shop.sell_price(it)]
 	if slot < Inventory.ITEM_SLOTS:
 		tip += "\nDrag to another slot to move it"
 	b.tooltip_text = tip
+
+
+## Sets a label's font color only when it changes: setting a theme override
+## re-themes the label even when the color is the same.
+func _font_color(l: Label, c: Color) -> void:
+	if not l.has_theme_color_override("font_color") or l.get_theme_color("font_color") != c:
+		l.add_theme_color_override("font_color", c)
 
 
 ## Consumable slot: the stack count in the bottom corner, and a strip that
@@ -265,7 +280,7 @@ func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
 	else:
 		l.text = "%s\n%d / %d" % [it.display_name, inv.ward_charges, max_charges]
 	if inv.ward_charges <= 0:
-		l.add_theme_color_override("font_color", COL_EMPTY)
+		_font_color(l, COL_EMPTY)
 	var bg: ColorRect = s["quest_bg"]
 	var fill: ColorRect = s["quest_fill"]
 	bg.visible = inv.ward_charges < max_charges
