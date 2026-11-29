@@ -10,7 +10,8 @@
 				"Salvor, Tow Line: hooking a wall flashes a claw latch at the wall and draws the cable and a dash trail as Salvor is reeled in. New Tow Line icon showing the hook biting a wall.",
 				"Salvor, Hull Patch: the rooting attack's root now shows for its full length in online matches, with the root sound. New Hull Patch icon with root straps.",
 				"Bloom, Pollinate: a pollen pulse bursts where it triggers, and each healed ally gets rising petals. It has its own chime and a new passive icon.",
-				"Fix: hook hits now make their sound in online matches too."
+				"Fix: hook hits now make their sound in online matches too.",
+				"Fix: Lumen's ability icons were gold and Salvor's were orange, unlike their mint and lime cards and spell effects. Their icons now glow in those colors."
 			]
 		},
 		{
