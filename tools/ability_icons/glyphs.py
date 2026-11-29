@@ -55,9 +55,12 @@ GLYPHS = {
 
 # ---------------------------------------------------------------- Bloom
 "bloom_passive":
-  L('<path d="M64,104 L64,60"/>', 3, "ACC")
-  + S(G(f'<path d="{LEAF}"/>', "translate(64,64) rotate(-40)") + G(f'<path d="{LEAF}"/>', "translate(64,74) rotate(45)"), 3)
-  + L('<path d="M36,92 A34,34 0 1 1 92,92"/>', 2.4) + L('<path d="M84,90 L92,92 L94,84"/>', 2.4),
+  HALO(64, 58, 16)
+  + S("".join(G(f'<path d="{LEAF}"/>', f"translate(64,58) rotate({a})") for a in (0, 72, 144, 216, 288)), 2.6)
+  + DOT(64, 58, 6)
+  + F('<circle cx="24" cy="32" r="3"/><circle cx="104" cy="30" r="2.5"/><circle cx="20" cy="84" r="2.5"/><circle cx="100" cy="76" r="3"/><circle cx="40" cy="104" r="2"/>', "ACC")
+  + F('<path d="M20,22 L24,22 L24,18 L28,18 L28,22 L32,22 L32,26 L28,26 L28,30 L24,30 L24,26 L20,26 Z"/>')
+  + F('<path d="M100,84 L104,84 L104,80 L108,80 L108,84 L112,84 L112,88 L108,88 L108,92 L104,92 L104,88 L100,88 Z" transform="translate(-6,-50)"/>'),
 "bloom_q":
   L('<path d="M20,104 Q36,76 56,82 Q76,88 70,64 Q66,46 88,40"/>', 4, "ACC")
   + S(G(f'<path d="{LEAF}"/>', "translate(36,90) rotate(-70) scale(0.7)") + G(f'<path d="{LEAF}"/>', "translate(66,72) rotate(60) scale(0.7)"), 3)
@@ -611,16 +614,19 @@ GLYPHS.update({
   S('<rect x="20" y="52" width="36" height="22" rx="11" fill="none"/><rect x="46" y="52" width="36" height="22" rx="11" fill="none"/><rect x="72" y="52" width="36" height="22" rx="11" fill="none"/>', 5)
   + L('<path d="M30,90 L30,104 L22,98 M98,90 L98,104 L106,98"/>', 2.6),
 "salvor_q":
-  L('<path d="M14,24 Q60,30 72,64"/>', 3, "ACC")
-  + S('<path d="M70,62 L80,62 L80,84 Q80,104 62,104 Q46,104 44,90 L54,90 Q56,96 62,96 Q72,96 72,84 Z"/>', 3)
-  + RING(75, 58, 6, 3, "WHT"),
+  L('<path d="M30,104 Q60,90 76,56"/>', 3, "ACC")
+  + S('<path d="M74,54 L84,54 L84,34 Q84,18 70,18 Q58,18 56,28 L64,28 Q66,24 70,24 Q78,24 78,34 L78,54 Z"/>', 3)
+  + S('<rect x="88" y="10" width="26" height="58" rx="3"/>', 3) + L('<path d="M92,22 L110,22 M92,38 L110,38 M92,54 L110,54"/>', 1.8, "WHT")
+  + RING(28, 106, 7, 3, "WHT"),
 "salvor_w":
+  S(f'<path d="{SHIELD}" transform="translate(64,54) scale(0.78) translate(-64,-64)"/>', 3) + S('<rect x="48" y="38" width="32" height="28" rx="3"/>', 2.6)
+  + F('<circle cx="53" cy="43" r="2.2"/><circle cx="75" cy="43" r="2.2"/><circle cx="53" cy="61" r="2.2"/><circle cx="75" cy="61" r="2.2"/>')
+  + L('<path d="M24,108 L42,90 M104,108 L86,90 M50,112 L56,96 M78,112 L72,96"/>', 3, "ACC")
+  + L('<path d="M14,114 L114,114"/>', 2.2, "WHT"),
+"salvor_e":
   HALO(64, 64, 18) + DOT(64, 64, 7)
   + S('<path d="M22,30 L52,30 L52,40 L36,40 L36,88 L52,88 L52,98 L22,98 Z"/><path d="M106,30 L76,30 L76,40 L92,40 L92,88 L76,88 L76,98 L106,98 Z"/>', 3)
   + arrow(28, 64, 46, 64, 2.6, "WHT", 6) + arrow(100, 64, 82, 64, 2.6, "WHT", 6),
-"salvor_e":
-  S(f'<path d="{SHIELD}"/>', 3) + S('<rect x="44" y="44" width="40" height="34" rx="3"/>', 2.6)
-  + F('<circle cx="50" cy="50" r="2.5"/><circle cx="78" cy="50" r="2.5"/><circle cx="50" cy="72" r="2.5"/><circle cx="78" cy="72" r="2.5"/>'),
 "salvor_r":
   S('<circle cx="64" cy="64" r="26"/>', 4) + L('<circle cx="64" cy="64" r="16"/>', 2, "ACC") + DOT(64, 64, 5)
   + arrow(14, 30, 34, 44, 3, "WHT", 7) + arrow(114, 30, 94, 44, 3, "WHT", 7) + arrow(14, 98, 34, 84, 3, "WHT", 7),

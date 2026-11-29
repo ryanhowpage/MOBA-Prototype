@@ -100,7 +100,9 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"ally_link": "cast_hook", "beacon": "cast_area", "scatter": "cast_dash", "reform": "cast_dash",
 	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse",
 	# Keel's Last Line.
-	"guard_allies": "cast_ally_shield"}
+	"guard_allies": "cast_ally_shield",
+	# Ion's Static Fan and Ion Storm.
+	"cone": "cast_area", "wave": "cast_skillshot"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -567,6 +569,9 @@ func play_net_event(ev: Dictionary) -> void:
 			play_attack(u, d != null and d.projectile_speed > 0.0, ev.get("emp", false), pos)
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos)
+		"hooked":
+			if _heard(u):
+				play_at("hook_hit", pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":

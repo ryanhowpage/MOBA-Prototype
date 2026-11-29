@@ -15,7 +15,7 @@ extends Node
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
-	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end"]
+	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -113,7 +113,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["rng"] = a.cast_range
 		ev["dl"] = a.delay
 		if kind == "rooted":
-			ev["dur"] = a.root_duration
+			# A cast root (Ballast Plating) or a readied attack's (Hull Patch).
+			var nar = a.get("next_attack_root")
+			ev["dur"] = maxf(a.root_duration, float(nar) if nar != null else 0.0)
+		# A hook that latched onto a wall and pulls its caster there (Tow Line).
+		if kind == "hooked" and info.get("terrain", false):
+			ev["tr"] = true
 		elif kind == "knocked_up":
 			ev["dur"] = a.stun_duration
 		# A shield that also dashes the caster to its target (Keel's Brace).
@@ -201,6 +206,12 @@ static func play(ev: Dictionary) -> void:
 			if cu != null and is_instance_valid(cu) and cu.get("puppet") == true and cu.get("charging_key") != null:
 				cu.charging_key = str(ev.get("key", "")) if ev["e"] == "charge_start" else ""
 				cu.charge_held = 0.0
+		"hooked":
+			# Only the wall latch draws here; a caught unit already shows the
+			# hook's tether and impact. Online this event also carries the
+			# hook-hit sound (core/audio.gd play_net_event).
+			if ev.get("tr", false):
+				AbilityFx.latch(ev)
 
 
 ## Online, other players' Voyagers are puppets that never cast themselves:

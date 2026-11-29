@@ -1619,7 +1619,7 @@ func _heal_near_target(p: PassiveData, target) -> void:
 		any = true
 	_in_passive_heal = false
 	if any:
-		Game.emit_fx("passive", self, null, {"target": target})
+		Game.emit_fx("passive", self, null, {"target": target, "effect": p.effect})
 
 
 ## Called by Game when this champion kills an enemy champion.
