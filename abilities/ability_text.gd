@@ -222,7 +222,7 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 static func _nebula_text(a: AbilityData, rank: int) -> PackedStringArray:
 	var parts := PackedStringArray()
 	if _field(a, "sight_cap_radius", 0.0) > 0.0 and _field(a, "sight_cap_duration", 0.0) > 0.0 and a.kind != "global_sight_cap":
-		parts.append("Champions hit see at most %s m for %s s." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)])
+		parts.append("Voyagers hit see at most %s m for %s s." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)])
 	if _field(a, "ground_duration", 0.0) > 0.0:
 		if a.kind == "field":
 			parts.append("Enemies inside are grounded: no dashes or blinks.")

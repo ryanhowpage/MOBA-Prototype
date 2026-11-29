@@ -76,7 +76,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Heat Sink"
-description = "When an enemy champion dashes or blinks within 6 m of you, you gain a shield for 3 s (10 s cooldown)."
+description = "When an enemy Voyager dashes or blinks within 6 m of you, you gain a shield for 3 s (10 s cooldown)."
 trigger = "enemy_dash"
 effect = "shield_self"
 radius = 6.0

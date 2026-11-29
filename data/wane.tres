@@ -75,7 +75,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Dark Adaptation"
-description = "Your ability hits on an enemy champion who can't see you (you're in their fog, or their sight is capped) deal bonus energy damage and reveal them for 2 s."
+description = "Your ability hits on an enemy Voyager who can't see you (you're in their fog, or their sight is capped) deal bonus energy damage and reveal them for 2 s."
 trigger = "ability_hit"
 effect = "bonus_damage"
 condition = "unaware"

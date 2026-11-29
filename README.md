@@ -318,7 +318,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 
 
 **Nebula-Touched (update package).** Wane, Vigil, Hush, Spall and Crucible are touched by the nebula itself, and each brings a new kind of effect:
-- **Sight caps.** Wane's Nightfall (R) shrinks every enemy champion's sight to 4 m for 5/6/7 s; Hush's Dropout (R) does it to one target for 3 s. Fog of war follows the cap, so they really can't see past it. Wane's passive, Dark Adaptation, deals bonus damage and reveals a target that can't see her.
+- **Sight caps.** Wane's Nightfall (R) shrinks every enemy Voyager's sight to 4 m for 5/6/7 s; Hush's Dropout (R) does it to one target for 3 s. Fog of war follows the cap, so they really can't see past it. Wane's passive, Dark Adaptation, deals bonus damage and reveals a target that can't see her.
 - **Grounded.** Crucible's Crucible (R) is a zone that slows and grounds: no dashes, blinks or engage dashes inside it (the HUD says "Grounded"). Her Quench (E) stuns a target that dashed in the last 2 s, and her passive, Heat Sink, shields her when an enemy dashes within 6 m.
 - **Armor shred.** Spall's attacks, Crystal Shot and Mother Lode (R) strip 5% armor per stack, up to 4 stacks, so kinetic damage hits harder. Energy resist is untouched.
 - **Marks.** Vigil's passive, Fixation, marks the last enemy her ability hit; her attacks on it deal 5% of its max health and heal her for half. Let It Take Me (R) adds attack speed and 20% lifesteal, then costs 15% of her health when it ends.

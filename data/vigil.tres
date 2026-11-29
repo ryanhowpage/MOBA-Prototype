@@ -77,7 +77,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Fixation"
-description = "Your ability hits mark an enemy champion for 6 s. Your attacks on the marked champion deal 5% of its max health as bonus kinetic damage and heal you for half of that."
+description = "Your ability hits mark an enemy Voyager for 6 s. Your attacks on the marked Voyager deal 5% of its max health as bonus kinetic damage and heal you for half of that."
 trigger = "ability_hit"
 effect = "mark_target"
 duration = 6.0
