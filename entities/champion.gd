@@ -1545,11 +1545,13 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"shred_target":
 			if t_ok:
 				target.apply_shred(p.shred_pct, 1, p.shred_max_stacks, p.duration)
-		"shred_enemies":
+		"damage_enemies":
+			# Enemy champions around this one (alternate_radius when it's the alternate).
+			var r: float = p.alternate_radius if eff == p.alternate_effect and p.alternate_radius > 0.0 else p.radius
 			for e in Game.enemies_of(team):
 				if is_instance_valid(e) and e.alive and e.is_champion \
-						and Game.flat_dist(e.global_position, global_position) <= p.radius + e.radius:
-					e.apply_shred(p.shred_pct, 1, p.shred_max_stacks, p.duration)
+						and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
+					e.take_damage(amt, self, p.damage_type_id())
 	if p.reveal_duration > 0.0 and t_ok:
 		target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
 
