@@ -2,6 +2,22 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "e3160a8",
+			"date": "2026-11-29",
+			"commit": "e3160a8",
+			"title": "Reworked Voyagers look and sound new: Chorus's chords, Ballast's cleave and root, Corvid's pop, Keel's new kit",
+			"notes": [
+				"Chorus, Harmonics: Resonance rolls a blue ring out as far as it shields and closes a hex shell over Chorus, with a bright chord. Dissonance is a jagged pink pulse out to 4 m with a sour buzz. New Harmonics icon showing both chords.",
+				"Chorus, Broadcast: each ally it cleanses gets a white column and a glassy chime as the crowd control lifts off.",
+				"Ballast, Second Haul: the cleave shows a ring around the target and a heal glow on Ballast, with a heavy swing sound. Ballast Plating's root has its own strap-and-clank sound. New icons for Second Haul and Ballast Plating.",
+				"Corvid, Flock Mark: the pop bursts on the target and folds back over Corvid as a shield, with its own sound. A takedown that resets Scatter flashes on Corvid and chirps.",
+				"Lumen, Halo Field and Keel, Last Line: the bonus Kinetic Resist and Energy Resist show as hex plates locking on.",
+				"Keel: new sounds for Tow Cable, Brace and Last Line, a horn hail when Full Escort hands off its speed and shield (with a wake line to the ally), a heavy thump when Anchor Drop knocks enemies up, and a dash trail on Brace. New icons for Full Escort, Tow Cable, Brace and Last Line.",
+				"Online: all of these effects and sounds also play in online matches.",
+				"Network protocol 39: update the BETA client and server together."
+			]
+		},
+		{
 			"build": "0f50417",
 			"date": "2026-11-29",
 			"commit": "0f50417",
