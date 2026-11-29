@@ -122,7 +122,7 @@ func _run_offline() -> void:
 		elif c is PlayerController:
 			ctrl = c
 	var me = Game.player
-	_check(me != null and hud != null and ctrl != null, "champion, HUD and controller are up")
+	_check(me != null and hud != null and ctrl != null, "voyager, HUD and controller are up")
 	if me == null or hud == null or ctrl == null:
 		return
 	var pings := Pings.ensure()
@@ -309,13 +309,13 @@ func _run_online(port: int) -> void:
 		await _wait(0.1)
 		t += 0.1
 	if _net.my_champ_id == 0:
-		_check(false, "the server gave us a champion")
+		_check(false, "the server gave us a voyager")
 		return
 	var world: ClientWorld = (load("res://net/client.tscn") as PackedScene).instantiate()
 	add_child(world)
 	await _wait(2.0)
 	var me = world.player
-	_check(me != null, "our champion is up")
+	_check(me != null, "our voyager is up")
 	if me == null:
 		return
 	var got: Array = []

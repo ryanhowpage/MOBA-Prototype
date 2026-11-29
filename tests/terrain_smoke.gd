@@ -126,7 +126,7 @@ func _run() -> void:
 				still[id] = 0
 			last[id] = u.global_position
 	_check(inside == 0, "no unit stood inside a rock or wall during 4 minutes of bot play (%d samples inside)" % inside)
-	_check(stuck.is_empty(), "no champion got stuck against a rock or wall %s" % ("" if stuck.is_empty() else str(stuck)))
+	_check(stuck.is_empty(), "no voyager got stuck against a rock or wall %s" % ("" if stuck.is_empty() else str(stuck)))
 
 
 func _rocks(layout: MapLayout, me: Champion) -> void:

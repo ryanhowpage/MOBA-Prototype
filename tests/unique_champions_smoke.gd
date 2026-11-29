@@ -44,7 +44,7 @@ func _unique(lineups: Array) -> bool:
 func _run() -> void:
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	var pool := ChampionSelect.find_champions()
-	_check(pool.size() >= 10, "at least 10 champions to choose from (%d)" % pool.size())
+	_check(pool.size() >= 10, "at least 10 voyagers to choose from (%d)" % pool.size())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 
@@ -81,13 +81,13 @@ func _run() -> void:
 							claimed[o.resource_path] = true
 							if lineups[t].find(o) < 0:
 								lost_bot += 1
-	_check(bad == 0, "no champion twice in a match, any size or pick (%d bad)" % bad)
+	_check(bad == 0, "no voyager twice in a match, any size or pick (%d bad)" % bad)
 	_check(wrong_size == 0, "every team is full (%d short)" % wrong_size)
 	_check(lost_pick == 0, "your pick is always yours (%d lost)" % lost_pick)
 	_check(lost_bot == 0, "an uncontested bot pick plays for its team (%d dropped)" % lost_bot)
 	var red_pick = setup.red_team[0]
 	var classic := setup.match_lineups([0, 1], red_pick, 5, [], pool)
-	_check(classic[0][0] == red_pick and classic[1].find(red_pick) < 0, "picking a champion on red's roster takes it off red")
+	_check(classic[0][0] == red_pick and classic[1].find(red_pick) < 0, "picking a voyager on red's roster takes it off red")
 
 	print("\n== Real matches")
 	for three in [false, true]:
@@ -104,8 +104,8 @@ func _run() -> void:
 				by_team[u.team].append(u.data)
 		var label := "3v3v3" if three else "5v5"
 		var count := 9 if three else 10
-		_check(by_team[0].size() + by_team[1].size() + by_team[2].size() == count, "%s: %d champions spawned" % [label, count])
-		_check(_unique(by_team), "%s: every champion in the match is different" % label)
+		_check(by_team[0].size() + by_team[1].size() + by_team[2].size() == count, "%s: %d voyagers spawned" % [label, count])
+		_check(_unique(by_team), "%s: every voyager in the match is different" % label)
 		var names := []
 		for list in by_team:
 			for d in list:

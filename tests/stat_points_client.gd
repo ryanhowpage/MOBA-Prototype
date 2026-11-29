@@ -60,7 +60,7 @@ func _run() -> void:
 	while _net.my_champ_id == 0 and t < 60.0:
 		await _wait(0.1)
 		t += 0.1
-	_check(_net.my_champ_id != 0, "the server gave us a champion after the draft")
+	_check(_net.my_champ_id != 0, "the server gave us a voyager after the draft")
 	if _net.my_champ_id == 0:
 		_finish()
 		return
@@ -68,7 +68,7 @@ func _run() -> void:
 	add_child(world)
 	await _wait(1.0)
 	var me: NetChampion = world.player
-	_check(me != null and is_instance_valid(me), "our champion is on screen")
+	_check(me != null and is_instance_valid(me), "our voyager is on screen")
 	if me == null:
 		_finish()
 		return

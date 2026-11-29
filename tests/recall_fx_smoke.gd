@@ -112,8 +112,8 @@ func _test_recipes() -> void:
 		var r: Array = FxCatalog.RECIPES.get("passive:" + id, [])
 		seen[str(r)] = true
 	var n: int = ChampionSelect.find_champions().size()
-	_check(missing.is_empty(), "every champion has a recall style from its passive recipe (missing %s)" % [missing])
-	_check(seen.size() == n, "no two champions recall alike (%d styles, %d champions)" % [seen.size(), n])
+	_check(missing.is_empty(), "every voyager has a recall style from its passive recipe (missing %s)" % [missing])
+	_check(seen.size() == n, "no two voyagers recall alike (%d styles, %d voyagers)" % [seen.size(), n])
 
 
 func _start_match() -> Node:
@@ -133,7 +133,7 @@ func _test_channel(_main: Node) -> void:
 	print("\n== Channel")
 	var champs := Game.units.filter(func(u): return u.is_champion)
 	var dressed := champs.filter(func(u): return u.get_node_or_null("RecallFx") is RecallFx)
-	_check(champs.size() >= 4 and dressed.size() == champs.size(), "every champion has a RecallFx (%d of %d)" % [dressed.size(), champs.size()])
+	_check(champs.size() >= 4 and dressed.size() == champs.size(), "every voyager has a RecallFx (%d of %d)" % [dressed.size(), champs.size()])
 	var p: Champion = Game.player
 	var r: RecallFx = p.get_node("RecallFx")
 	_place(p, Vector3(-6, 0, 0))
@@ -146,7 +146,7 @@ func _test_channel(_main: Node) -> void:
 	var rec := FxCatalog.recipe("passive:flashpoint")
 	_check(r.rec.color == rec.color and r.rec.motif == rec.motif, "Flashpoint recalls in its own colors and %s" % rec.motif)
 	_check(r._pad.get_shader_parameter("edge_color") == Game.team_color(p.team), "the relay pad is rimmed in the team color")
-	_check(r._rings.emitting and r._motes.emitting, "charging rings and champion particles rise")
+	_check(r._rings.emitting and r._motes.emitting, "charging rings and voyager particles rise")
 	_check(r._beam.visible and r.get_node("ProgressRing").visible, "the relay beam and progress ring show")
 	var p0: float = r._ring.get_shader_parameter("progress")
 	var b0: float = r._beam_mat.get_shader_parameter("alpha")
@@ -182,15 +182,15 @@ func _test_finish() -> void:
 	await _frames(10)
 	var dep := _event("recall_depart", p)
 	var arr := _event("recall_done", p)
-	_check(Game.flat_dist(p.global_position, p.spawn_point) < 0.5, "the recall takes the champion to its fountain")
+	_check(Game.flat_dist(p.global_position, p.spawn_point) < 0.5, "the recall takes the voyager to its fountain")
 	_check(not dep.is_empty() and Game.flat_dist(Vector3(dep.x, 0, dep.z), from) < 0.5, "it leaves from where it stood")
 	_check(not arr.is_empty() and Game.flat_dist(Vector3(arr.x, 0, arr.z), p.spawn_point) < 0.5, "it arrives at the fountain")
-	_check(dep.get("st") == "passive:flashpoint" and arr.get("st") == "passive:flashpoint", "both events carry the champion's style (%s)" % dep.get("st"))
+	_check(dep.get("st") == "passive:flashpoint" and arr.get("st") == "passive:flashpoint", "both events carry the voyager's style (%s)" % dep.get("st"))
 	var made := _names(before)
 	_check(made.has("RecallDepart") and made.has("RecallArrive"), "departure and arrival flashes play (%s)" % [made])
 	_check(_heard.has("recall_depart") and _heard.has("recall_done"), "they sound recall_depart and recall_done (%s)" % [_heard])
 	await _frames(2)
-	_check(not r.showing(), "the channel is gone once the champion leaves")
+	_check(not r.showing(), "the channel is gone once the voyager leaves")
 
 
 func _test_fog() -> void:
@@ -275,7 +275,7 @@ func _test_online() -> void:
 	enemy.set_meta("net_id", 42)
 	enemy.recall_left = 3.5
 	var d: Dictionary = server._describe(enemy)
-	_check(is_equal_approx(d.get("rl", -9.0), 3.5), "a champion's spawn message carries its recall time (%s)" % d.get("rl"))
+	_check(is_equal_approx(d.get("rl", -9.0), 3.5), "a voyager's spawn message carries its recall time (%s)" % d.get("rl"))
 	enemy.recall_left = -1.0
 	server.free()
 	var cw: ClientWorld = ClientWorld.new()

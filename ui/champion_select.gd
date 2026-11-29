@@ -191,7 +191,7 @@ func _build() -> void:
 	col.add_theme_constant_override("separation", 10)
 	center.add_child(col)
 
-	var title := DarkRelay.label("Choose your champion", 32)
+	var title := DarkRelay.label("Choose your voyager", 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	# Offline there is no hint line under the title; online it names the server.
@@ -562,7 +562,7 @@ func _build_bots() -> void:
 				cell.add_child(you)
 				_bot_controls[team].append(null)
 				continue
-			var champ_pick := _dropdown(BOT_PICK_W, "This bot's champion")
+			var champ_pick := _dropdown(BOT_PICK_W, "This bot's voyager")
 			champ_pick.add_theme_font_size_override("font_size", 13)
 			champ_pick.add_item("Auto")
 			for d in _champions:

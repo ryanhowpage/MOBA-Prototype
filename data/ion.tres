@@ -72,7 +72,7 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Static Charge"
-description = "Hitting an enemy champion with an ability stuns them for 0.5 s (8 s cooldown)."
+description = "Hitting an enemy voyager with an ability stuns them for 0.5 s (8 s cooldown)."
 trigger = "ability_hit"
 effect = "stun_target"
 cooldown = 8.0

@@ -13,7 +13,7 @@ var _pool: Array
 func _ready() -> void:
 	_rules = load("res://data/draft_rules.tres")
 	_pool = ChampionSelect.find_champions()
-	_check(_pool.size() >= 15, "enough champions for a 5v5 draft (%d)" % _pool.size())
+	_check(_pool.size() >= 15, "enough voyagers for a 5v5 draft (%d)" % _pool.size())
 	_test_order()
 	_test_all_bots_5v5()
 	_test_humans_5v5()
@@ -75,7 +75,7 @@ func _test_all_bots_5v5() -> void:
 	d.start()
 	_run_out(d)
 	_check(d.is_done(), "an all-bot 5v5 draft finishes on its own")
-	_check(_all_unique(d), "every champion appears once")
+	_check(_all_unique(d), "every voyager appears once")
 	var skipped := true
 	for row in d.bans:
 		for c in row:
@@ -97,13 +97,13 @@ func _test_humans_5v5() -> void:
 	var st := d.state_for(1)
 	_check(st.bans[0][0] == "?", "red can't see blue's ban yet")
 	_check(d.state_for(0).bans[0][0] == a.resource_path, "blue sees its own ban")
-	_check(d.lock(0, 0, a) != "", "blue can't ban the same champion twice")
+	_check(d.lock(0, 0, a) != "", "blue can't ban the same voyager twice")
 	_check(d.lock(0, 0, b) == "", "blue's second ban goes to the same human")
-	_check(d.lock(1, 2, a) == "", "red may ban the same champion (bans are blind)")
+	_check(d.lock(1, 2, a) == "", "red may ban the same voyager (bans are blind)")
 	_check(d.lock(1, 2, _pool[2]) == "", "red's second ban")
 	_check(d.phase == Draft.PHASE_PICK and d.turns[d.turn].team == 0, "picks start once all bans are in, blue first")
 	_check(d.state_for(1).bans[0][0] == a.resource_path, "bans are revealed to everyone")
-	_check(d.lock(0, 0, a) != "", "a banned champion can't be picked")
+	_check(d.lock(0, 0, a) != "", "a banned voyager can't be picked")
 	_check(d.lock(1, 2, _pool[3]) != "", "red can't pick on blue's turn")
 	_check(d.lock(0, 0, _pool[3]) == "", "blue's human picks")
 	_check(d.phase == Draft.PHASE_PICK and d.turns[d.turn].team == 1, "red's double turn starts")
@@ -112,8 +112,8 @@ func _test_humans_5v5() -> void:
 	_check(d.state_for(0).teams[1][2].hover == "", "enemies don't see the hover")
 	_run_out(d)
 	_check(d.is_done(), "the rest of the draft finishes")
-	_check(d.seats[1][2].pick == _pool[4], "a timed-out human gets their hovered champion")
-	_check(_all_unique(d), "no champion appears twice")
+	_check(d.seats[1][2].pick == _pool[4], "a timed-out human gets their hovered voyager")
+	_check(_all_unique(d), "no voyager appears twice")
 
 
 func _test_timeouts() -> void:
@@ -124,9 +124,9 @@ func _test_timeouts() -> void:
 	d.tick(_rules.ban_time + 0.1)
 	_check(d.phase == Draft.PHASE_PICK, "the ban timer runs out and the ban is skipped")
 	d.tick(_rules.pick_time + 0.1)
-	_check(d.seats[0][0].pick != null, "a timed-out human with no hover gets a random champion")
+	_check(d.seats[0][0].pick != null, "a timed-out human with no hover gets a random voyager")
 	_run_out(d)
-	_check(d.is_done() and _all_unique(d), "2v2 finishes with unique champions")
+	_check(d.is_done() and _all_unique(d), "2v2 finishes with unique voyagers")
 
 
 func _test_leave_mid_turn() -> void:
@@ -151,7 +151,7 @@ func _test_three_teams() -> void:
 	_check(first_pick == 2, "3v3v3: the chosen team picks first")
 	_run_out(d)
 	_check(d.is_done(), "3v3v3 draft finishes")
-	_check(_all_unique(d), "3v3v3: every champion appears once")
+	_check(_all_unique(d), "3v3v3: every voyager appears once")
 	_check(d.picks().size() == 3 and d.picks()[2].size() == 3, "three teams of three picks")
 
 

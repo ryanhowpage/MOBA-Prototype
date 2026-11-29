@@ -86,9 +86,9 @@ func _run() -> void:
 	await _frames(2)
 	_check(not Game.game_over, "the match goes on")
 	_check(Game.is_eliminated(Game.TEAM_RED) and out == [Game.TEAM_RED, Game.TEAM_GREEN], "red is out, credited to green")
-	_check(greens.all(func(c): return c.gold - gold_before[c] >= 250), "every green champion got 250 gold")
+	_check(greens.all(func(c): return c.gold - gold_before[c] >= 250), "every green voyager got 250 gold")
 	_check(blues.all(func(c): return c.gold == gold_before[c]), "blue got nothing")
-	_check(reds.all(func(c): return not c.alive), "red's champions are down")
+	_check(reds.all(func(c): return not c.alive), "red's voyagers are down")
 	_check(_team_units(Game.TEAM_RED, func(u): return u.alive and (u.is_structure or u is Minion)).is_empty(), "red's buildings and minions are off the map")
 	_check(Game.enemy_teams(Game.TEAM_BLUE) == [Game.TEAM_GREEN] and Game.alive_teams() == [Game.TEAM_BLUE, Game.TEAM_GREEN], "blue's only enemy team is green")
 	_check(Game.enemies_of(Game.TEAM_BLUE).all(func(u): return u.team != Game.TEAM_RED), "nothing red is left to target")
@@ -97,7 +97,7 @@ func _run() -> void:
 	Engine.time_scale = 8.0
 	await get_tree().create_timer(80.0 / Engine.time_scale, true, false, true).timeout
 	Engine.time_scale = 1.0
-	_check(reds.all(func(c): return not c.alive), "red's champions never respawn (80 s later)")
+	_check(reds.all(func(c): return not c.alive), "red's voyagers never respawn (80 s later)")
 	_check(_team_units(Game.TEAM_RED, func(u): return u is Minion).is_empty(), "red sends no more waves")
 	var toward_red := Game.units.filter(func(u): return is_instance_valid(u) and u is Minion and u.lane != null and u.lane.has_team(Game.TEAM_RED))
 	_check(toward_red.is_empty(), "no waves go down the lanes toward red (%d minions)" % toward_red.size())

@@ -176,7 +176,7 @@ func _run() -> void:
 	_put(ally, center + Vector3(0, 0, -20))
 	_put(foe, center + Vector3(6.5, 0, 0))
 	foe.hp = foe.max_hp
-	_check(me.use_active(0, foe.global_position), "fire at an enemy champion")
+	_check(me.use_active(0, foe.global_position), "fire at an enemy voyager")
 	var pulled := false
 	for i in 120:
 		await _frames(1)

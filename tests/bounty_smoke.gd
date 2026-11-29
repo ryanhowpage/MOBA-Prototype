@@ -116,7 +116,7 @@ func _run(size: int) -> void:
 	var blue := _champs(Game.TEAM_BLUE)
 	var red := _champs(Game.TEAM_RED)
 	var all := blue + red
-	_check(blue.size() == size and red.size() == size, "%d champions per team" % size)
+	_check(blue.size() == size and red.size() == size, "%d voyagers per team" % size)
 	for c in all:
 		c.level = 5
 		c.bounty = 0

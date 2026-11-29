@@ -198,7 +198,7 @@ func _set_help_expanded(on: bool) -> void:
 	if not on:
 		_help.text = "%s: show controls" % _k("toggle_controls")
 		return
-	var menu_keys := "Esc: leave the match" if online else "%s: champion select (restarts)   Esc: main menu" % _k("champion_select")
+	var menu_keys := "Esc: leave the match" if online else "%s: voyager select (restarts)   Esc: main menu" % _k("champion_select")
 	_help.text = "\n".join([
 		"Right-click: move / attack   %s + left-click: attack-move   %s: stop" % [_k("attack_move"), _k("stop")],
 		"%s: abilities at cursor   %s: learn a rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),

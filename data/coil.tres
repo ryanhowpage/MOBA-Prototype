@@ -133,7 +133,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Siphon Fist"
-description = "Charged Fist heals you for 60% of the damage it deals to champions."
+description = "Charged Fist heals you for 60% of the damage it deals to voyagers."
 ability_mods = {"E": {"drain_pct": 0.6}}
 bot_weight = 0.8
 
@@ -152,7 +152,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Polarity Flip"
-description = "Kills and assists on enemy champions reset Magnetic Collapse's cooldown."
+description = "Kills and assists on enemy voyagers reset Magnetic Collapse's cooldown."
 ability_mods = {"R": {"takedown_refund": 1.0}}
 bot_weight = 0.8
 

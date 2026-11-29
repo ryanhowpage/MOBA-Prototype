@@ -72,7 +72,7 @@ func _run() -> void:
 		_check(at >= 0, "the dropdown offers %s" % label)
 		dropdown.index_pressed.emit(at)
 		var opened: bool = await _until(func() -> bool: return _find_select(get_tree().root) != null, 5.0)
-		_check(opened, "%s opens champion select" % label)
+		_check(opened, "%s opens voyager select" % label)
 		if not opened:
 			continue
 		await get_tree().process_frame

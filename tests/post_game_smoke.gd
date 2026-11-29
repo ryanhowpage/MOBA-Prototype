@@ -130,7 +130,7 @@ func _run(size: int) -> void:
 	await _frames(1)
 	var blue := _champs(Game.TEAM_BLUE)
 	var red := _champs(Game.TEAM_RED)
-	_check(blue.size() == size and red.size() == size, "%d champions per team" % size)
+	_check(blue.size() == size and red.size() == size, "%d voyagers per team" % size)
 	for c in blue + red:
 		c.stats = MatchStats.new()
 		c.global_position = Vector3(0, 0, 0)
@@ -145,7 +145,7 @@ func _run(size: int) -> void:
 	var t := foe.take_damage(50.0, me, Unit.DMG_TRUE)
 	var s := me.stats
 	_check(_near(s.damage_to_champions[0], k) and _near(s.damage_to_champions[1], e) and _near(s.damage_to_champions[2], t),
-		"damage to champions by type: %.0f kinetic, %.0f energy, %.0f true" % s.damage_to_champions)
+		"damage to voyagers by type: %.0f kinetic, %.0f energy, %.0f true" % s.damage_to_champions)
 	_check(_near(foe.stats.damage_taken_total(), k + e + t), "the victim took the same (%.0f)" % foe.stats.damage_taken_total())
 	_check(_near(foe.stats.damage_mitigated, 200.0 - k - e), "what armor and energy resist stopped counts as mitigated (%.0f)" % foe.stats.damage_mitigated)
 	var before := s.damage_to_champions_total()
@@ -197,7 +197,7 @@ func _run(size: int) -> void:
 	if not target.alive:
 		target.revive_now() if target.has_method("revive_now") else null
 	target.mark_cc(me, 1.5, true)
-	_check(_near(s.cc_seconds, 1.5, 0.01), "a stun on an enemy champion counts (%.1f s)" % s.cc_seconds)
+	_check(_near(s.cc_seconds, 1.5, 0.01), "a stun on an enemy voyager counts (%.1f s)" % s.cc_seconds)
 	var earned := s.gold_earned
 	Game.award_gold(me, 100.0, false)
 	_check(_near(s.gold_earned - earned, 100.0, 0.01), "gold earned counts what was paid")
@@ -241,7 +241,7 @@ func _run(size: int) -> void:
 	_check(pg != null and pg.visible, "the post-game screen shows when the match ends")
 	if pg == null:
 		return
-	_check(pg.rows.size() == 2 * size, "it lists every champion (%d)" % pg.rows.size())
+	_check(pg.rows.size() == 2 * size, "it lists every voyager (%d)" % pg.rows.size())
 	var mvp := MatchStats.mvp_of(pg.rows)
 	_check(not mvp.is_empty(), "it names an MVP: %s (%.1f)" % [mvp.get("name", ""), mvp.get("score", 0.0)])
 	var mine := pg.rows.filter(func(r) -> bool: return int(r.id) == pg.me_id)
@@ -252,7 +252,7 @@ func _run(size: int) -> void:
 	var tip := ""
 	if not pg._row_rects.is_empty():
 		tip = pg.get_tooltip((pg._row_rects[0][0] as Rect2).get_center())
-	_check("Damage to champions" in tip and "kinetic" in tip and "MVP score" in tip, "hovering a row shows its breakdown")
+	_check("Damage to voyagers" in tip and "kinetic" in tip and "MVP score" in tip, "hovering a row shows its breakdown")
 	Input.action_press("scoreboard")
 	await _frames(2)
 	_check(not pg.visible and hud._scores.visible, "holding Tab swaps to the scoreboard")

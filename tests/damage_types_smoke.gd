@@ -59,7 +59,7 @@ func _run() -> void:
 # ------------------------------------------------------------------ data
 
 func _check_data() -> void:
-	print("\n== Champion and ability data")
+	print("\n== Voyager and ability data")
 	for d in ChampionSelect.find_champions():
 		var want: Array = CLASS_RESIST.get(d.champion_class, [])
 		_check(not want.is_empty() and _near(d.energy_resist, want[0]) and _near(d.energy_resist_per_level, want[1]),
@@ -180,11 +180,11 @@ func _check_match() -> void:
 		n.queue_free()
 	await _frames()
 
-	print("\n== Champion stats")
+	print("\n== Voyager stats")
 	var tank = _champ(Game.TEAM_BLUE, "ballast.tres")
 	var mark = _champ(Game.TEAM_BLUE, "beepis.tres")
 	var mage = _champ(Game.TEAM_RED, "flashpoint.tres")
-	_check(tank != null and mark != null and mage != null, "champions spawned")
+	_check(tank != null and mark != null and mage != null, "voyagers spawned")
 	if tank == null or mark == null or mage == null:
 		return
 	_check(_near(tank.energy_resist, ballast.energy_resist), "Ballast starts with %d energy resist" % int(tank.energy_resist))
@@ -226,7 +226,7 @@ func _check_match() -> void:
 	_check(_near(hp0 - m.hp, 100.0), "true damage lands in full")
 	_check(AbilityText.effect(w).contains("energy damage") and AbilityText.effect(q).contains("kinetic damage"), "tooltips name the damage type")
 	_check(AbilityText.describe(w, mage, 1).contains("energy damage"), "the in-match tooltip names it too")
-	_check(ChampionBrowser.damage_profile(flashpoint) == "Energy" and ChampionBrowser.damage_profile(beepis) == "Kinetic", "the Champions screen says Flashpoint deals energy and Beepis kinetic")
+	_check(ChampionBrowser.damage_profile(flashpoint) == "Energy" and ChampionBrowser.damage_profile(beepis) == "Kinetic", "the Voyagers screen says Flashpoint deals energy and Beepis kinetic")
 
 	print("\n== Towers and minions")
 	var tower: Tower = null

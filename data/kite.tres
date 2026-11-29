@@ -93,7 +93,7 @@ bot_weight = 0.8
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Volley Refit"
-description = "Hitting an enemy champion with Drone Volley gives back half its cooldown."
+description = "Hitting an enemy voyager with Drone Volley gives back half its cooldown."
 ability_mods = {"Q": {"refund_on_hit": 0.5}}
 bot_weight = 1.0
 
@@ -150,7 +150,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Shredder Swarm"
-description = "Swarm Barrage slows 20% more and cuts the healing of champions inside by 50%."
+description = "Swarm Barrage slows 20% more and cuts the healing of voyagers inside by 50%."
 ability_mods = {"R": {"slow_pct": 0.2, "heal_cut_pct": 0.5, "heal_cut_duration": 1.0}}
 bot_weight = 0.8
 

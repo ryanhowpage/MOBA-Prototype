@@ -162,7 +162,7 @@ func _build() -> void:
 	col.add_child(_main_box)
 	_main_box.add_child(_single_player_button())
 	_main_box.add_child(_button("Multiplayer", _show_join))
-	_main_box.add_child(_button("Champions", open_champions))
+	_main_box.add_child(_button("Voyagers", open_champions))
 	_main_box.add_child(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())))
 	_main_box.add_child(_button("Settings and key bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
 	_main_box.add_child(_button("Feedback / Report bug", _open_feedback))
@@ -172,7 +172,7 @@ func _build() -> void:
 	_join_box.add_theme_constant_override("separation", 12)
 	_join_box.visible = false
 	col.add_child(_join_box)
-	_join_box.add_child(_caption("Your name (shown over your champion)"))
+	_join_box.add_child(_caption("Your name (shown over your voyager)"))
 	_name = LineEdit.new()
 	_name.text = PlayerProfile.player_name()
 	_name.max_length = PlayerProfile.MAX_LENGTH + 4
@@ -223,7 +223,7 @@ func _build() -> void:
 	_host_size.value = clampi(SETUP.team_size, 1, SETUP.max_team_size())
 	_host_size.suffix = "v" + str(int(_host_size.value))
 	_host_size.value_changed.connect(func(v: float) -> void: _host_size.suffix = "v%d" % int(v))
-	_host_size.tooltip_text = "Champions per team in the hosted match (you can change it in the lobby)"
+	_host_size.tooltip_text = "Voyagers per team in the hosted match (you can change it in the lobby)"
 	_host_size.custom_minimum_size = Vector2(102, 44)
 	host_row.add_child(_host_size)
 	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
