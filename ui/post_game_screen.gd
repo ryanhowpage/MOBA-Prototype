@@ -27,7 +27,6 @@ const COL_WIN := Color(0.6, 0.85, 1.0)
 const COL_LOSS := Color(1.0, 0.55, 0.5)
 ## Damage type colors for the split bar: kinetic, energy, true.
 const DMG_COLORS := [Color(1.0, 0.62, 0.3), Color(0.72, 0.55, 1.0), Color(0.92, 0.92, 0.92)]
-const DMG_NAMES := ["Kinetic", "Energy", "True"]
 
 ## Columns: header, x, width, key used to find the column's best value.
 const COLUMNS := [

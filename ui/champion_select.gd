@@ -176,10 +176,10 @@ func _build() -> void:
 	col.add_theme_constant_override("separation", 10)
 	center.add_child(col)
 
-	var title := _label("Choose your champion", 32)
+	var title := DarkRelay.label("Choose your champion", 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	var sub := _label("Testing setup: bots fill every other slot. Click, 1-9 or the arrow keys to pick, Enter to start.", 16)
+	var sub := DarkRelay.label("Testing setup: bots fill every other slot. Click, 1-9 or the arrow keys to pick, Enter to start.", 16)
 	if online:
 		sub.text = "Online match on %s. Click, 1-9 or the arrow keys to pick, Enter to join. Esc goes back." % server_name
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -219,7 +219,7 @@ func _build() -> void:
 	size_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	size_row.add_theme_constant_override("separation", 10)
 	col.add_child(size_row)
-	size_row.add_child(_label("Team size", 18))
+	size_row.add_child(DarkRelay.label("Team size", 18))
 	var max_size := setup.max_team_size() if setup != null else 1
 	for n in range(1, max_size + 1):
 		var b := Button.new()
@@ -231,7 +231,7 @@ func _build() -> void:
 		b.pressed.connect(_set_team_size.bind(n))
 		size_row.add_child(b)
 		_size_buttons.append(b)
-	_map_label = _label("", 18)
+	_map_label = DarkRelay.label("", 18)
 	size_row.add_child(_map_label)
 	_enemy_cd_box = CheckBox.new()
 	_enemy_cd_box.text = "Show enemy cooldowns"
@@ -259,7 +259,7 @@ func _build() -> void:
 	_relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_relic_row.add_theme_constant_override("separation", 6)
 	col.add_child(_relic_row)
-	_relic_row.add_child(_label("Relics (pick 3)", 16))
+	_relic_row.add_child(DarkRelay.label("Relics (pick 3)", 16))
 	for r in Relics.all():
 		var rb := Button.new()
 		rb.text = r.display_name
@@ -368,9 +368,9 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(swatch)
 
-	var name_label := _label(d.display_name, 19)
+	var name_label := DarkRelay.label(d.display_name, 19)
 	box.add_child(name_label)
-	var cls := _label("%s · %s" % [d.champion_class, d.faction], 13)
+	var cls := DarkRelay.label("%s · %s" % [d.champion_class, d.faction], 13)
 	cls.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(cls)
 
@@ -378,18 +378,10 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	# the cards short enough for the bot and relic rows to fit below.
 
 	var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
-	var stats := _label("%d HP  %d AD  %s" % [int(d.max_hp), int(d.attack_damage), ranged], 12)
+	var stats := DarkRelay.label("%d HP  %d AD  %s" % [int(d.max_hp), int(d.attack_damage), ranged], 12)
 	stats.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(stats)
 	return card
-
-
-func _label(text: String, font_size: int) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
 
 
 func _on_card_input(event: InputEvent, i: int) -> void:
@@ -500,7 +492,7 @@ func _build_bots() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		_bots_box.add_child(row)
-		var head := _label("Blue bots" if team == Game.TEAM_BLUE else "Red bots", 16)
+		var head := DarkRelay.label("Blue bots" if team == Game.TEAM_BLUE else "Red bots", 16)
 		head.custom_minimum_size = Vector2(90, 0)
 		head.add_theme_color_override("font_color", (COL_BLUE if team == Game.TEAM_BLUE else COL_RED).lightened(0.25))
 		row.add_child(head)
@@ -509,7 +501,7 @@ func _build_bots() -> void:
 			cell.add_theme_constant_override("separation", 2)
 			row.add_child(cell)
 			if team == Game.TEAM_BLUE and slot == 0:
-				var you := _label("You", 14)
+				var you := DarkRelay.label("You", 14)
 				you.custom_minimum_size = Vector2(150 + (112 if lanes and not _bots_stacked else 0), 0)
 				you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 				cell.add_child(you)

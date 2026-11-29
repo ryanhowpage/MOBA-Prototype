@@ -10,7 +10,6 @@ extends VBoxContainer
 signal changed(ids: Array)
 
 const COL_DIM := Color(0.72, 0.74, 0.8)
-const COL_KEY := Color(1.0, 0.85, 0.35)
 
 ## Spell buttons per row (10 = one row; the online draft uses 5).
 var columns := 10
@@ -38,7 +37,7 @@ func _ready() -> void:
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	top.add_theme_constant_override("separation", 8)
 	add_child(top)
-	top.add_child(_label("Spells", 16, Color.WHITE))
+	top.add_child(DarkRelay.label("Spells", 16, Color.WHITE))
 	for i in Spells.KEYS.size():
 		var b := Button.new()
 		b.toggle_mode = true
@@ -55,7 +54,7 @@ func _ready() -> void:
 		hint_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		hint_row.add_theme_constant_override("separation", 8)
 		add_child(hint_row)
-	_hint = _label("", 13, COL_DIM)
+	_hint = DarkRelay.label("", 13, COL_DIM)
 	hint_row.add_child(_hint)
 	_use_hint = Button.new()
 	_use_hint.text = "Use suggested"
@@ -154,11 +153,3 @@ func _refresh() -> void:
 	_hint.text = "Suggested%s: %s" % [(" for " + champion_class) if champion_class != "" else "", " + ".join(names)]
 	_use_hint.disabled = suggested == ids
 
-
-func _label(text: String, font_size: int, col: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", col)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l

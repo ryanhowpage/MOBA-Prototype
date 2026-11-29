@@ -27,7 +27,6 @@ const MAP_SPIRE := "spire"
 const MAPS: Array[String] = [MAP_PRIME, MAP_SPIRE]
 const MAP_TITLES := {MAP_PRIME: "Relay Prime", MAP_SPIRE: "The Spire"}
 const MAP_THREE_LANE := "Relay Prime"
-const MAP_SINGLE_LANE := "The Spire"
 const THREE_LANE_SIZE := 5
 
 
