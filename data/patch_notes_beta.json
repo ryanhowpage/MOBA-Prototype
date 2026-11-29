@@ -2,6 +2,15 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "a0530b0",
+			"date": "2026-11-29",
+			"commit": "a0530b0",
+			"title": "Null's Blink shield shows and sounds",
+			"notes": [
+				"Null, Blink: when Blink shields Null, a shell flashes around Null with a soft shield hum, online too. The Blink icon now shows the shield."
+			]
+		},
+		{
 			"build": "8138c37",
 			"date": "2026-11-29",
 			"commit": "8138c37",
