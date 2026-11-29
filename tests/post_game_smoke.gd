@@ -109,6 +109,21 @@ func _formula() -> void:
 	_check(kda_only.parts.kda > enchanter.parts.kda, "the better KDA still earns more KDA points")
 	_check(MatchStats.top_reasons(enchanter, 3).size() == 3, "the MVP card has three reasons: " + ", ".join(MatchStats.top_reasons(enchanter, 3)))
 
+	# A losing player who outscored everyone is ACE, not MVP: the MVP is the
+	# winning team's best.
+	var loser_star := _row(8, 1)
+	loser_star.merge({"kills": 6, "assists": 2, "deaths": 1, "cs": 120, "gold_earned": 9000,
+		"damage_to_champions": [6000.0, 2000.0, 0.0]}, true)
+	var winner_meh := _row(9, 0)
+	winner_meh.merge({"kills": 1, "deaths": 2, "cs": 30, "gold_earned": 3000,
+		"damage_to_champions": [900.0, 0.0, 0.0]}, true)
+	var winner_less := _row(10, 0)
+	winner_less.merge({"deaths": 4}, true)
+	rows = [loser_star, winner_meh, winner_less]
+	MatchStats.score_rows(rows, 0, rules)
+	_check(winner_meh.mvp and not loser_star.mvp, "the MVP comes from the winning team (%.1f vs the loser's %.1f)" % [winner_meh.score, loser_star.score])
+	_check(loser_star.ace and not winner_meh.ace and not winner_less.ace, "the losing side's best player is ACE")
+
 	# Ties go to the better KDA.
 	var a := _row(6, 0)
 	var b := _row(7, 1)

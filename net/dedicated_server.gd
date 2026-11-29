@@ -93,7 +93,9 @@ signal disconnected
 ## 26: private state carries "objectives", the objective respawn timers the
 ##     player's team knows (core/objective_timers.gd).
 ## 27: Null Buoys (unit kind "null_buoy", rpc_place_null_buoy).
-const PROTOCOL_VERSION := 27
+## 28: post-game rows carry "ace" (the losing side's best player), and the
+##     MVP comes from the winning team.
+const PROTOCOL_VERSION := 28
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
