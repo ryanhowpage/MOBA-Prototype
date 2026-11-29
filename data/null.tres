@@ -28,12 +28,12 @@ display_name = "Void Edge"
 kind = "empower"
 cooldown = 8.0
 mana_cost = 40.0
-damage = 40.0
+damage = 55.0
 ad_ratio = 0.4
 damage_type = "kinetic"
 duration = 4.0
 missing_hp_ratio = 0.15
-damage_per_rank = 15.0
+damage_per_rank = 20.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
