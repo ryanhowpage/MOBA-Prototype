@@ -289,6 +289,18 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ally.move_target = p.global_position
 			await _wait(0.6)
 			ok = ally.haste_time > 0.0
+		"escort_aura":
+			ally.haste_time = 0.0
+			ally.shield = 0.0
+			p.haste_time = 0.0
+			p._escort_ready.clear()
+			await _wait(0.6)
+			ok = ally.haste_time > 0.0 and ally.shield > 0.0 and p.haste_time > 0.0
+			if ok:
+				# Once escorted, the same ally waits ally_cooldown before the next one.
+				ally.shield = 0.0
+				await _wait(0.6)
+				_check(ally.shield <= 0.0, label + ": the same ally can't be escorted again right away")
 		"repairs":
 			p.hp = p.max_hp * 0.5
 			p._last_damaged_at = -100.0
@@ -336,6 +348,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	enemy.sight_cap_time = 0.0
 	enemy.grounded_time = 0.0
 	enemy.root_until = 0.0
+	enemy.airborne_until = 0.0
 	enemy.shred_time = 0.0
 	enemy.shred_stacks = 0
 	p.grounded_time = 0.0
@@ -400,10 +413,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"skillshot", "area", "engage_dash", "pin_shot":
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false
+			var was_airborne := false
 			var until := Time.get_ticks_msec() + int((a.delay + 0.8) * 1000.0)
 			while Time.get_ticks_msec() < until:
 				was_stunned = was_stunned or enemy.stun_time > 0.0
+				was_airborne = was_airborne or enemy.airborne_until > Game.match_time
 				await get_tree().process_frame
+			if a.knockup:
+				_check(was_airborne, label + ": knocks the enemy up")
 			_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.stun_duration > 0.0:
 				_check(was_stunned, label + ": stuns")

@@ -263,7 +263,12 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 static func _cc_text(a: AbilityData, rank: int) -> String:
 	var parts := PackedStringArray()
 	if a.stun_duration > 0.0:
-		parts.append("Stuns for %s s." % _ranked(a, "stun_duration", "stun_per_rank", rank))
+		if _field(a, "knockup", false):
+			parts.append("Knocks up for %s s (they can't move, attack or cast)." % _ranked(a, "stun_duration", "stun_per_rank", rank))
+		else:
+			parts.append("Stuns for %s s." % _ranked(a, "stun_duration", "stun_per_rank", rank))
+	if _field(a, "shockwave_radius", 0.0) > 0.0:
+		parts.append("A shockwave out to %s m slows the enemies it reaches by %d%% for %s s." % [_n(a.shockwave_radius), roundi(a.shockwave_slow_pct * 100.0), _n(a.shockwave_slow_duration)])
 	var silence = _field(a, "silence_duration", 0.0)
 	if silence > 0.0:
 		parts.append("Silences for %s s (no casting)." % _n(silence))

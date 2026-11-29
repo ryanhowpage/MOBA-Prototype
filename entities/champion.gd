@@ -238,6 +238,8 @@ var _recast_point = null
 var _recast_exclude = null
 var _last_damaged_at := -100.0
 var _aura_left := 0.0
+## escort_aura: match time each ally (by instance id) can be escorted again.
+var _escort_ready := {}
 ## Ability key -> match time until which casting it again recasts it
 ## (AbilityData.recast_window: Orbital Swap).
 var _recast_until := {}
@@ -733,7 +735,7 @@ func _simulate(delta: float) -> void:
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	if data != null and data.passive != null and data.passive.sample_interval > 0.0:
 		_tick_samples()
-	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs"]:
+	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs", "escort_aura"]:
 		_tick_aura(delta)
 	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
 		_phase_at = -1.0
@@ -2067,6 +2069,7 @@ func _on_death(killer) -> void:
 	stun_time = 0.0
 	slow_time = 0.0
 	root_until = 0.0
+	airborne_until = 0.0
 	cancel_recall()
 	shield = 0.0
 	bonus_next_attack = 0.0
@@ -2146,6 +2149,23 @@ func _tick_aura(delta: float) -> void:
 				continue
 			if Game.flat_dist(u.global_position, global_position) <= p.radius and Construct.moving_toward(u, global_position):
 				u.apply_haste(p.move_speed_pct, 0.0, 0.4)
+	elif p.effect == "escort_aura":
+		for u in Game.units:
+			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+				continue
+			if Game.flat_dist(u.global_position, global_position) > p.radius + u.radius:
+				continue
+			var id := u.get_instance_id()
+			if Game.match_time < float(_escort_ready.get(id, -1.0)):
+				continue
+			_escort_ready[id] = Game.match_time + p.ally_cooldown
+			u.apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
+			var amt: float = p.amount_for(self) * Game.mode_rules().ally_heal_shield_mult
+			if amt > 0.0:
+				u.grant_shield(amt, p.duration, self)
+				Relics.on_support(self, u, "shield")
+			apply_haste(p.move_speed_pct, 0.0, p.duration)
+			Game.emit_fx("passive", self, null, {"target": u, "effect": p.effect})
 	elif p.effect == "repairs":
 		if Game.match_time - _last_damaged_at < p.idle_time:
 			return

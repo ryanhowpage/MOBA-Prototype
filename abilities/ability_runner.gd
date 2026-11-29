@@ -110,7 +110,11 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 	if a == null or target == null or not is_instance_valid(target) or not target.alive:
 		return
 	if a.stun_duration > 0.0:
-		target.apply_stun(a.stun_duration)
+		if a.knockup:
+			if target.has_method("apply_knockup") and target.apply_knockup(a.stun_duration):
+				Game.emit_fx("knocked_up", target, null, {"ability": a})
+		else:
+			target.apply_stun(a.stun_duration)
 		Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
 		target.apply_slow(a.slow_pct, a.slow_duration)

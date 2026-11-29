@@ -298,6 +298,14 @@ extends Resource
 ## Any takedown (kill or assist on an enemy Voyager) resets this ability's
 ## cooldown (Corvid's Scatter).
 @export var reset_on_takedown := false
+## The stun is a knock-up: hit enemies are thrown into the air for
+## stun_duration (it acts as a stun and shows as airborne). Keel's Anchor Drop.
+@export var knockup := false
+## area: a shockwave past `radius` out to this many meters slows the enemies
+## it reaches by shockwave_slow_pct for shockwave_slow_duration (no damage).
+@export var shockwave_radius := 0.0
+@export var shockwave_slow_pct := 0.0
+@export var shockwave_slow_duration := 0.0
 ## wall: its length; whether it also stops enemy dashes that would cross it;
 ## regen for allies behind it.
 @export var wall_length := 5.0
