@@ -42,6 +42,8 @@ const RECIPES := {
 	"bloom:E": ["6C9C4A", "9AF29F", "petals", "hex", "wings", ""],
 	"bloom:R": ["4CFF9F", "FF9AAF", "petals", "petals", "nova", ""],
 	"passive:bloom": ["8CFFBF", "FFFFFF", "petals", "", "crown", ""],
+	# Pollinate (heal_near_target): a pollen-gold bloom over Bloom's green.
+	"passive:bloom/heal_near_target": ["9CFF8A", "FFE08A", "petals", "petals", "crown", ""],
 
 	"breach:Q": ["FF412A", "FFD1B0", "blast", "cracks", "burst", ""],
 	"breach:W": ["FF7855", "FFFFFF", "blast", "rings", "ring", ""],
@@ -65,11 +67,13 @@ const RECIPES := {
 	"passive:chorus/shield_allies": ["7AC8FF", "E8F4FF", "notes", "hex", "ring", ""],
 	"passive:chorus/damage_enemies": ["FF73B3", "B7A0FF", "notes", "cracks", "burst", ""],
 
-	"coil:Q": ["FF3AA8", "5AA0FF", "magnet", "", "implode", "claw"],
-	"coil:W": ["5A8CFF", "FF3AA8", "magnet", "rings", "ring", ""],
+	"coil:Q": ["FF3AA8", "5AA0FF", "magnet", "spiral", "spiral", ""],
+	"coil:W": ["5A8CFF", "FF3AA8", "magnet", "cracks", "pillar", ""],
 	"coil:E": ["FF6AD8", "9AE0FF", "magnet", "", "spiral", ""],
 	"coil:R": ["FF2A9A", "5AA0FF", "magnet", "vortex", "implode", ""],
 	"passive:coil": ["E07AF0", "8AB8FF", "magnet", "", "crown", ""],
+	# Polarity at 5 charges: a white-hot discharge arcing through the crowd.
+	"passive:coil/chain_shock": ["FF8AF0", "E8F4FF", "magnet", "cracks", "burst", ""],
 
 	"corona:Q": ["FFB920", "FF6900", "stars", "spokes", "sigil", ""],
 	"corona:W": ["FFCE40", "FF7920", "stars", "rings", "pillar", ""],
@@ -103,8 +107,8 @@ const RECIPES := {
 
 	"ion:Q": ["6A96FF", "FFFFFF", "arcs", "", "burst", "bolt"],
 	"ion:W": ["4A6BFF", "B0D5FF", "arcs", "cracks", "sigil", ""],
-	"ion:E": ["9AB8FF", "FFFFFF", "arcs", "", "implode", ""],
-	"ion:R": ["756AFF", "6AA4FF", "arcs", "vortex", "pillar", ""],
+	"ion:E": ["8FB0FF", "FFFFFF", "arcs", "spokes", "wings", ""],
+	"ion:R": ["756AFF", "6AA4FF", "arcs", "waves", "pillar", "front"],
 	"passive:ion": ["B0C7FF", "F1FF9A", "arcs", "", "burst", ""],
 
 	"cordon:Q": ["40F0CD", "FFFFFF", "hexes", "", "burst", "disc"],
@@ -260,8 +264,8 @@ static func fallback(key: String, kind := "") -> Dictionary:
 	var motifs: Array = AbilityFx.MOTIFS.keys()
 	var grounds: Array = AbilityFx.GROUNDS.keys()
 	var forms: Array = AbilityFx.FORMS
-	var shapes: Array = AbilityFx.SHAPES
+	var shapes: Array = AbilityFx.SHAPES.filter(func(x: String) -> bool: return x != "front")
 	var c := Color.from_hsv(float(h % 360) / 360.0, 0.6, 1.0)
 	return {"key": key, "color": c, "accent": c.lightened(0.5), "motif": motifs[h % motifs.size()],
 		"ground": grounds[(h / 7) % grounds.size()], "form": forms[(h / 13) % forms.size()],
-		"shape": shapes[(h / 17) % shapes.size()] if kind in ["skillshot", "hook", "grapple"] else ""}
+		"shape": shapes[(h / 17) % shapes.size()] if kind in ["skillshot", "hook", "grapple"] else ("front" if kind == "wave" else "")}

@@ -178,6 +178,60 @@ func _test_champion(d: ChampionData) -> void:
 		await _test_ability(p, ally, enemy, p.abilities[k])
 	if d.passive != null:
 		await _test_passive(p, ally, enemy, d.passive)
+		if d.passive.trigger == "attack_stacks":
+			await _test_attack_stacks(p, red, d.passive)
+	for k in p.ability_order:
+		if p.abilities[k].kind == "empower":
+			await _test_attack_reset(p, enemy, k)
+
+
+## attack_stacks passives (Coil's Polarity): stacks cap at `count`, only the
+## attacks after that shock, the shock reaches a second enemy near the target
+## (not one farther away), and the stacks fall off after stack_duration.
+func _test_attack_stacks(p, red: Array, pd: PassiveData) -> void:
+	var label := "passive %s" % pd.display_name
+	var target = red[0]
+	var near = red[1] if red.size() > 1 else null
+	for u in red:
+		_revive(u)
+		u.hp = u.max_hp
+		u.shield = 0.0
+	_place(target, p.global_position + Vector3(1.4, 0, 0))
+	if near != null:
+		_place(near, target.global_position + Vector3(0, 0, pd.radius * 0.6))
+	p.passive_stacks = 0
+	p.passive_cooldown_left = 0.0
+	var near_hp: float = near.hp if near != null else 0.0
+	for i in pd.count:
+		p._release_attack(target)
+	await _frames(2)
+	_check(p.passive_stacks == pd.count, label + ": %d attacks build %d stacks (%d)" % [pd.count, pd.count, p.passive_stacks])
+	if near != null:
+		_check(near.hp >= near_hp - 0.5, label + ": no shock before the stacks are full")
+	p._release_attack(target)
+	await _frames(2)
+	_check(p.passive_stacks == pd.count, label + ": stacks cap at %d (%d)" % [pd.count, p.passive_stacks])
+	if near != null:
+		_check(near.hp < near_hp - 1.0, label + ": at full stacks an attack shocks an enemy %.1f m from the target (%d -> %d)" % [pd.radius * 0.6, int(near_hp), int(near.hp)])
+		near.hp = near.max_hp
+		_place(near, target.global_position + Vector3(0, 0, pd.radius + 2.5))
+		near_hp = near.hp
+		p._release_attack(target)
+		await _frames(2)
+		_check(near.hp >= near_hp - 0.5, label + ": the shock doesn't reach past %.1f m" % pd.radius)
+	await _wait(pd.stack_duration + 0.4)
+	_check(p.passive_stacks == 0, label + ": stacks fall off after %.1f s without attacking (%d left)" % [pd.stack_duration, p.passive_stacks])
+
+
+## An empower (Charged Fist) resets the attack timer, so the empowered attack
+## comes out at once instead of waiting out the last swing.
+func _test_attack_reset(p, enemy, k: String) -> void:
+	p.cooldowns[k] = 0.0
+	p.mana = p.max_mana
+	p.stun_time = 0.0
+	p._attack_cooldown = 1.0 / p.current_attack_speed()
+	var ok: bool = p.cast(k, enemy.global_position)
+	_check(ok and p._attack_cooldown <= 0.0, "%s %s resets the attack timer (%.2f s left)" % [k, p.abilities[k].display_name, p._attack_cooldown])
 
 
 ## Makes the passive's trigger happen and checks its effect lands.
@@ -214,6 +268,12 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"charged_attack":
 			p._release_attack(enemy)
 			await _wait(0.6)
+		"attack_stacks":
+			# Fill the stacks, then one more attack fires the effect.
+			p.passive_stacks = 0
+			for i in pd.count + 1:
+				p._release_attack(enemy)
+			await _wait(0.3)
 		"ability_hit":
 			p.on_ability_hit(enemy)
 		"ability_cast":
@@ -249,7 +309,7 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = p.hp > 0.0
 		"cleave_heal":
 			ok = p.hp > before["hp"] + 1.0
-		"damage_enemies":
+		"damage_enemies", "chain_shock":
 			ok = enemy.hp < before["enemy_hp"] - 1.0
 		"heal_near_target":
 			ok = ally.hp > before["ally_hp"]
@@ -532,8 +592,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(enemy.slow_time > 0.0, label + ": slows")
 			if a.kind == "engage_dash":
 				_check(_flat(p.global_position, me) > 1.0, label + ": dashes in")
-				if a.self_shield > 0.0:
-					_check(p.shield > 0.0, label + ": shields you")
+			if a.self_shield > 0.0:
+				_check(p.shield > 0.0, label + ": shields you")
+				if a.stun_duration > 0.0 and a.kind != "engage_dash":
+					# Polar Slam: the shield has to outlast the stun to be worth it.
+					_check(a.duration > a.delay + a.stun_duration, label + ": shield (%.2f s) outlasts the stun (%.2f s after cast)" % [a.duration, a.delay + a.stun_duration])
 		"hook":
 			var gap_before := _flat(p.global_position, enemy.global_position)
 			await _wait(0.9)
@@ -566,8 +629,13 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			var gap_after := _flat(p.global_position, enemy.global_position)
 			if a.knockback < 0.0:
 				_check(gap_after < gap_before - 0.5, label + ": pulls the enemy in (%.1f -> %.1f m)" % [gap_before, gap_after])
-			else:
+			elif a.knockback > 0.0:
 				_check(gap_after > gap_before + 0.5, label + ": knocks the enemy away (%.1f -> %.1f m)" % [gap_before, gap_after])
+			else:
+				# A spin (Coil's Magnet Spin): hits all around and leaves them where they stand.
+				_check(absf(gap_after - gap_before) < 0.5, label + ": doesn't move the enemy (%.1f -> %.1f m)" % [gap_before, gap_after])
+			if a.slow_pct > 0.0:
+				_check(enemy.slow_time > 0.0, label + ": slows")
 			if a.is_charged():
 				await _test_charge(p, enemy, a, label, me + fwd * dist)
 		"haste":
@@ -632,6 +700,27 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			for n in game.world.get_children():
 				if n is CorridorEffect:
 					n.queue_free()
+		"cone":
+			await _frames(3)
+			_check(enemy.hp < hp_before, label + ": hits the enemy in front of you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.slow_pct > 0.0:
+				_check(enemy.slow_time > 0.0, label + ": slows")
+			var behind: Vector3 = p.global_position - fwd * 3.0
+			_check(ConeEffect.covers(p.global_position, fwd, a.cast_range, a.cone_angle, enemy.global_position, enemy.radius)
+				and not ConeEffect.covers(p.global_position, fwd, a.cast_range, a.cone_angle, behind, 0.5),
+				label + ": covers what is in front of you, not behind")
+		"wave":
+			var was_slowed := 0.0
+			var until := Time.get_ticks_msec() + int((dist / maxf(a.speed, 0.1) + 0.8) * 1000.0)
+			# Watch every frame: an earlier zone may still be slowing the enemy less.
+			while Time.get_ticks_msec() < until and was_slowed < a.slow_pct - 0.01:
+				if enemy.slow_time > 0.0:
+					was_slowed = maxf(was_slowed, enemy.slow_pct)
+				await get_tree().process_frame
+			_check(enemy.hp < hp_before, label + ": the wave reaches and hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.slow_pct > 0.0:
+				_check(was_slowed >= a.slow_pct - 0.01, label + ": slows by %d%%" % roundi(was_slowed * 100.0))
+			enemy.slow_time = 0.0
 		"guard_allies":
 			_check(ally.is_guarded() and ally.guard_by == p, label + ": the nearby ally sends its damage to you")
 			if a.resist_buff > 0.0:

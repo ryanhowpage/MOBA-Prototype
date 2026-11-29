@@ -55,9 +55,12 @@ GLYPHS = {
 
 # ---------------------------------------------------------------- Bloom
 "bloom_passive":
-  L('<path d="M64,104 L64,60"/>', 3, "ACC")
-  + S(G(f'<path d="{LEAF}"/>', "translate(64,64) rotate(-40)") + G(f'<path d="{LEAF}"/>', "translate(64,74) rotate(45)"), 3)
-  + L('<path d="M36,92 A34,34 0 1 1 92,92"/>', 2.4) + L('<path d="M84,90 L92,92 L94,84"/>', 2.4),
+  HALO(64, 58, 16)
+  + S("".join(G(f'<path d="{LEAF}"/>', f"translate(64,58) rotate({a})") for a in (0, 72, 144, 216, 288)), 2.6)
+  + DOT(64, 58, 6)
+  + F('<circle cx="24" cy="32" r="3"/><circle cx="104" cy="30" r="2.5"/><circle cx="20" cy="84" r="2.5"/><circle cx="100" cy="76" r="3"/><circle cx="40" cy="104" r="2"/>', "ACC")
+  + F('<path d="M20,22 L24,22 L24,18 L28,18 L28,22 L32,22 L32,26 L28,26 L28,30 L24,30 L24,26 L20,26 Z"/>')
+  + F('<path d="M100,84 L104,84 L104,80 L108,80 L108,84 L112,84 L112,88 L108,88 L108,92 L104,92 L104,88 L100,88 Z" transform="translate(-6,-50)"/>'),
 "bloom_q":
   L('<path d="M20,104 Q36,76 56,82 Q76,88 70,64 Q66,46 88,40"/>', 4, "ACC")
   + S(G(f'<path d="{LEAF}"/>', "translate(36,90) rotate(-70) scale(0.7)") + G(f'<path d="{LEAF}"/>', "translate(66,72) rotate(60) scale(0.7)"), 3)
@@ -78,17 +81,24 @@ GLYPHS = {
 
 # ---------------------------------------------------------------- Coil
 "coil_passive":
-  S(f'<path d="{MAGNET}" transform="translate(0,6)"/>')
-  + F('<rect x="36" y="22" width="16" height="12" rx="2"/><rect x="76" y="22" width="16" height="12" rx="2"/>')
-  + L('<path d="M38,14 L50,14 M44,8 L44,20 M78,14 L90,14"/>', 2.6, "ACC"),
+  S(f'<path d="{MAGNET}" transform="translate(0,10) scale(1,0.92)"/>')
+  + F('<rect x="36" y="26" width="16" height="12" rx="2"/><rect x="76" y="26" width="16" height="12" rx="2"/>')
+  + F('<rect x="33" y="13" width="10" height="7" rx="2"/><rect x="46" y="13" width="10" height="7" rx="2"/><rect x="59" y="13" width="10" height="7" rx="2"/><rect x="72" y="13" width="10" height="7" rx="2"/>', "ACC")
+  + F('<rect x="85" y="13" width="10" height="7" rx="2"/>')
+  + L('<path d="M68,48 L56,68 L66,68 L58,86"/>', 3),
 "coil_q":
-  G(S(f'<path d="{MAGNET}"/>'), "translate(88,64) rotate(90) scale(0.62) translate(-64,-61)")
-  + L('<path d="M64,64 L40,64"/>', 2.4, "ACC") + L('<path d="M60,54 L50,54 M60,74 L50,74"/>', 2, "ACC")
-  + S('<path d="M30,48 L44,64 L30,80 L16,64 Z"/>', 3) + DOT(30, 64, 3.5)
-  + L('<path d="M58,40 Q68,64 58,88 M48,32 Q62,64 48,96"/>', 1.8, "ACC").replace('<g ', '<g opacity="0.7" '),
+  HALO(64, 62, 26)
+  + RING(64, 62, 40, 2.2, "ACC", "10 7")
+  + L('<path d="M64,22 A40,40 0 0 1 104,62 M64,102 A40,40 0 0 1 24,62"/>', 3)
+  + F('<path d="M104,62 L96,52 L112,52 Z M24,62 L32,72 L16,72 Z"/>')
+  + S('<rect x="50" y="48" width="28" height="28" rx="6"/>', 3)
+  + L('<path d="M56,48 L56,58 M64,48 L64,58 M72,48 L72,58"/>', 1.8),
 "coil_w":
-  G(S(f'<path d="{MAGNET}"/>'), "translate(64,60) scale(0.7) translate(-64,-60)")
-  + L('<path d="M64,16 L64,30 M58,22 L64,16 L70,22 M18,60 L32,60 M24,54 L18,60 L24,66 M110,60 L96,60 M104,54 L110,60 L104,66"/>', 3, "ACC"),
+  S(f'<path d="{SHIELD}" transform="translate(64,58) scale(0.78) translate(-64,-62)"/>', 2.4)
+  + S('<rect x="44" y="30" width="18" height="34" rx="5"/><rect x="66" y="30" width="18" height="34" rx="5"/>', 3)
+  + L('<path d="M64,70 L64,78 M50,72 L44,78 M78,72 L84,78"/>', 2.4, "ACC")
+  + L('<path d="M18,96 L46,96 L54,88 L62,100 L70,86 L78,98 L84,92 L110,92"/>', 3)
+  + L('<path d="M30,108 L44,100 M98,104 L86,98"/>', 2, "ACC"),
 "coil_e":
   HALO(60, 62, 32)
   + S('<path d="M38,52 Q38,40 50,40 L80,40 Q90,40 90,50 L90,74 Q90,88 76,88 L50,88 Q38,88 38,76 Z"/><path d="M38,58 L28,58 Q22,58 22,64 Q22,70 28,70 L38,70"/>')
@@ -330,13 +340,19 @@ GLYPHS.update({
   + S('<path d="M30,62 Q22,62 22,52 Q22,40 36,40 Q40,24 58,24 Q74,24 80,36 Q96,32 102,46 Q108,62 92,62 Z"/>')
   + L('<path d="M46,66 L38,82 L48,82 L42,96 M80,66 L74,78 L84,78 L78,92"/>', 2.8, "WHT"),
 "ion_e":
-  L('<path d="M26,92 L38,74 L50,92 L38,110 Z"/>', 2, "ACC").replace('<g ', '<g opacity="0.55" stroke-dasharray="3 4" ')
-  + L('<path d="M40,74 Q56,26 82,44"/>', 2.6, "ACC").replace('stroke-width="2.6"', 'stroke-width="2.6" stroke-dasharray="3 7"')
-  + HALO(86, 50, 20) + S('<path d="M86,30 L100,50 L86,70 L72,50 Z"/>'),
+  # Static Fan: a 60-degree fan thrown up from Ion's palm, arcs crackling inside it.
+  HALO(64, 100, 18)
+  + S('<path d="M64,104 L30,40 Q64,22 98,40 Z"/>')
+  + L('<path d="M64,104 L64,36 M64,104 L46,42 M64,104 L82,42"/>', 1.6, "ACC").replace('<g ', '<g opacity="0.7" ')
+  + L('<path d="M40,52 L50,58 L46,66 L58,70 M88,52 L78,58 L82,66 L70,70 M60,44 L68,52 L60,58"/>', 2.6, "WHT")
+  + DOT(64, 104, 6),
 "ion_r":
-  HALO(64, 64, 52) + '<circle cx="64" cy="64" r="30" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
-  + L('<path d="M64,64 m-24,-10 a26,26 0 0 1 30,-14"/>', 2)
-  + L('<path d="M22,26 L30,38 L24,40 L32,52 M106,26 L98,38 L104,40 L96,52 M22,102 L32,92 M96,92 L104,102"/>', 2.6, "ACC"),
+  # Ion Storm: a wide bowed wall of static rolling forward, chevrons behind it.
+  HALO(64, 52, 46)
+  + S('<path d="M14,58 Q64,30 114,58 L114,70 Q64,42 14,70 Z"/>')
+  + L('<path d="M24,52 L32,40 L36,48 L44,34 M58,40 L64,26 L68,36 L74,22 M86,36 L94,28 L96,38 L104,32"/>', 2.6, "WHT")
+  + L('<path d="M34,92 L64,78 L94,92 M40,108 L64,96 L88,108"/>', 3, "ACC")
+  + L('<path d="M14,64 Q64,36 114,64"/>', 1.6, "WHT"),
 
 # ---------------------------------------------------------------- Cordon (cordon)
 "cordon_passive":

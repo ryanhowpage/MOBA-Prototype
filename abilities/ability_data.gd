@@ -61,11 +61,17 @@ extends Resource
 ##             with `allies_only`), rides it to the far end at
 ##             `ride_speed_mult` times its move speed and can't act until it
 ##             gets there. See abilities/corridor_effect.gd.
+## cone:       instantly hits every enemy within `cast_range` meters in front
+##             of the caster, inside a `cone_angle`-degree wedge toward the
+##             cursor (Ion's Static Fan). See abilities/cone_effect.gd.
+## wave:       a wide front `width` meters across that travels `cast_range`
+##             meters at `speed`, hitting every enemy it passes once (Ion's
+##             Ion Storm). A Skillshot with a flat front; see skillshot.gd.
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
-## repulse, pin_shot) also applies `stun_duration` and `slow_pct` / `slow_duration` to
+## repulse, pin_shot, cone, wave) also applies `stun_duration` and `slow_pct` / `slow_duration` to
 ## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too).
 ## With cast_range 0, an area lands on the caster itself.
 ##
@@ -82,7 +88,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "guard_allies") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "guard_allies", "cone", "wave") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -106,6 +112,9 @@ extends Resource
 ## Movement slow on each enemy hit, as a share: 0.3 means 30% slower.
 @export var slow_pct := 0.0
 @export var slow_duration := 0.0
+## The slow starts once the stun ends: it lasts stun_duration + slow_duration
+## from the hit (Ion's Arc Pulse).
+@export var slow_after_stun := false
 ## ally_shield / ally_heal: the caster also gets it when it targets someone else.
 @export var also_caster := false
 ## ally_shield / ally_heal / haste: also every other allied champion within
@@ -115,6 +124,11 @@ extends Resource
 @export var silence_duration := 0.0
 ## skillshot / hook: keeps flying through enemies, hitting each one once.
 @export var pierce := false
+## cone: the wedge's full width in degrees (60 = 30 to each side).
+@export var cone_angle := 60.0
+## cone: shields the caster for this share of its max health for each enemy
+## Voyager the cone hits, for 2.5 s (Ion's Static Shield talent).
+@export var shield_hp_per_champion_hit := 0.0
 
 @export_group("Movement and buffs")
 ## hook: how far the enemy hit is pulled toward the caster, in meters.
@@ -157,11 +171,17 @@ extends Resource
 ## engage_dash: also shields the caster for this much (plus bonus_hp_ratio of
 ## its bonus health) for `duration` seconds, plus self_shield_per_target for
 ## each enemy Voyager within `radius` of where it lands (Regolith's Ram Boost).
+## Any other kind shields the caster for self_shield (plus bonus_hp_ratio of
+## its bonus health) for `duration` seconds when cast (Coil's Polar Slam).
 @export var self_shield := 0.0
 @export var self_shield_per_rank := 0.0
 @export var self_shield_per_target := 0.0
 @export var self_shield_per_target_per_rank := 0.0
 @export var bonus_hp_ratio := 0.0
+## area (cast_range 0, landing on the caster): first pulls every enemy within
+## this many meters in to melee range of the caster, so the area's delayed
+## hit catches them (Coil's Attract talent). 0 = no pull.
+@export var pull_in_radius := 0.0
 ## shield: also roots every enemy within `radius` of the caster for this many
 ## seconds, and the caster gains perm_hp_per_champion max health for the rest
 ## of the match for each enemy Voyager caught (Ballast Plating).
@@ -332,7 +352,7 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot"] \
+	return kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "cone", "wave"] \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
@@ -352,7 +372,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.mana_cost = maxf(0.0, mana_cost + mana_cost_per_rank * n)
 	c.duration = maxf(0.0, duration + duration_per_rank * n)
 	c.stun_duration = maxf(0.0, stun_duration + stun_per_rank * n)
-	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.9)
+	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.99)
 	c.radius = maxf(0.1, radius + radius_per_rank * n)
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
 	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
@@ -373,7 +393,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 			TYPE_BOOL:
 				c.set(f, bool(mods[f]))
 	c.charges = maxi(c.charges, 1)
-	c.slow_pct = clampf(c.slow_pct, 0.0, 0.9)
+	c.slow_pct = clampf(c.slow_pct, 0.0, 0.99)
 	c.delay = maxf(c.delay, 0.0)
 	c.cooldown = maxf(c.cooldown, 0.0)
 	return c

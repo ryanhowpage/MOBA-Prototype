@@ -14,6 +14,10 @@ extends Resource
 ##                when you get an assist on one).
 ## charged_attack: your next auto-attack once the internal `cooldown` is over
 ##                (Charged Glove: every 8 s).
+## attack_stacks: every auto-attack on a unit (not a structure) adds a stack,
+##                up to `count`. Stacks last `stack_duration` seconds, and
+##                each attack refreshes them. Once you are at `count` stacks,
+##                every further attack fires the effect (Coil's Polarity).
 ## support_or_damage: you heal or shield an ally (yourself included) or
 ##                damage an enemy unit; the target is that unit. Heals from
 ##                the passive itself never fire it again (Bloom's Pollinate).
@@ -43,6 +47,8 @@ extends Resource
 ##                 seconds and a shield of `amount` for as long, then can't get
 ##                 it again for ally_cooldown seconds. You get the speed too
 ##                 (Keel's Full Escort).
+## chain_shock:    `amount` damage to the attack's target and every other
+##                 enemy unit within `radius` of it (Coil's Polarity).
 ##
 ## alternate_effect: when set (not "none"), every other firing does this effect
 ## instead of `effect` (Chorus: Resonance shields allies, then Dissonance
@@ -69,8 +75,8 @@ extends Resource
 
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "support_or_damage") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "damage_enemies", "cleave_heal", "escort_aura", "heal_near_target") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "support_or_damage", "attack_stacks") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "damage_enemies", "cleave_heal", "escort_aura", "heal_near_target", "chain_shock") var effect: String = "stats"
 @export_enum("none", "shield_allies", "heal_allies", "damage_enemies", "slow_target", "haste_self") var alternate_effect: String = "none"
 ## alternate_effect damage_enemies: its reach around you.
 @export var alternate_radius := 0.0
@@ -90,6 +96,8 @@ extends Resource
 @export var threshold := 0.3
 ## Seconds before it can fire again.
 @export var cooldown := 0.0
+## attack_stacks: seconds the stacks last after your last attack.
+@export var stack_duration := 4.0
 ## takedown: also fires when you get an assist on an enemy champion, not just
 ## the kill.
 @export var include_assists := false

@@ -641,7 +641,7 @@ func _tick_leash(delta: float) -> void:
 func apply_slow(pct: float, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
 		return
-	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.9)
+	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.99)
 	slow_time = maxf(slow_time, cc_duration(duration))
 
 
@@ -868,7 +868,17 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	if d < 0.001:
 		return
 	var step := minf(d, current_move_speed() * delta)
-	global_position = Game.slide_past_rocks(global_position, global_position + to / d * step, radius)
+	var dir := to / d
+	var next: Vector3 = Game.slide_past_rocks(global_position, global_position + dir * step, radius)
+	# Wedged against a rock (the slide barely moves it): try walking off at
+	# an angle, so it rounds the rock instead of pressing into it.
+	if step > 0.0 and Game.flat_dist(global_position, next) < step * 0.25:
+		for ang in [0.785, -0.785, 1.571, -1.571]:
+			var alt: Vector3 = Game.slide_past_rocks(global_position, global_position + dir.rotated(Vector3.UP, ang) * step, radius)
+			if Game.flat_dist(global_position, alt) >= step * 0.5:
+				next = alt
+				break
+	global_position = next
 	face_point(target)
 
 

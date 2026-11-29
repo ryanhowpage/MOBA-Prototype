@@ -16,6 +16,82 @@
 			]
 		},
 		{
+			"pr": 200,
+			"date": "2026-11-29",
+			"title": "Ion: new Static Fan cone and Ion Storm wave ultimate",
+			"notes": [
+				"Ion, Static Fan (new E, replaces Phase Hop): an instant 60-degree cone, 6 m long, in front of Ion. 80 (+40 per rank) + 60% NRG energy damage to every enemy in it. 50 mana, 10 s cooldown (0.5 s less per rank). Its own crackling fan effect, sound and icon.",
+				"Ion, Ion Storm (new ultimate, replaces Blackout): a 6 m wide wall of static that rolls 14 m forward at 8 m/s and passes through enemies, hitting each once for 200 / 300 / 400 + 60% NRG energy damage and slowing them 99% for 1 s. No silence. 100 mana, 90 / 80 / 70 s cooldown. Its own wave effect with a team-colored band and ground streak, a rolling static sound and a new icon.",
+				"Ion talents: Wide Fan (level 20, replaces Double Hop) widens Static Fan to 90 degrees. Static Shield (level 20, replaces Phase Shield) shields Ion for 4% of max health for each enemy Voyager Static Fan hits. Dead Air (level 25, replaces Total Blackout) makes Ion Storm's slow last 0.5 s longer. Grid Collapse (level 25) now makes the wave 2 m wider and travel 4 m farther.",
+				"Bots aim Static Fan at enemies in reach and lead Ion Storm at enemy Voyagers or groups. Ion's suggested builds no longer mention Phase Hop or Blackout; Slippery mage is now Sturdy mage.",
+				"Both new abilities play their effects and sounds in online matches. Online version 34: clients and servers must update together.",
+				"Slows can now reach 99% (the cap was 90%)."
+			]
+		},
+		{
+			"pr": 213,
+			"date": "2026-11-29",
+			"title": "Voyagers walk around rocks instead of getting stuck on them",
+			"notes": [
+				"Fix: a Voyager (most often a bot) could sit pressed against a rock for several seconds while trying to walk past it. Units now step off at an angle and round the rock."
+			]
+		},
+		{
+			"pr": 211,
+			"date": "2026-11-29",
+			"title": "Lumen's and Salvor's icons match their spell colors",
+			"notes": [
+				"Fix: Lumen's ability icons were gold and Salvor's were orange, unlike their mint and lime cards and spell effects. Their icons now glow in those colors."
+			]
+		},
+		{
+			"pr": 209,
+			"date": "2026-11-29",
+			"title": "Coil's ability icons share one color",
+			"notes": [
+				"Fix: Coil's E and R icons were blue while the rest of Coil's kit is magenta. All five icons now glow in Coil's magenta."
+			]
+		},
+		{
+			"pr": 208,
+			"date": "2026-11-29",
+			"title": "Coil rework: Polarity charges, Magnet Spin and Polar Slam",
+			"notes": [
+				"Coil, Polarity (passive): no longer shields Coil every 3rd attack. Each auto-attack on a unit (minions and monsters too, not structures) now adds a charge, up to 5. Charges last 4 s and every attack refreshes them. Once Coil has 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level) + 20% KIN energy damage. The HUD passive icon shows the charge count and a timer bar, Coil sparks while fully charged, and each shock arcs lightning through the crowd with its own zap sound.",
+				"Coil, Q: Magnet Grab is replaced by Magnet Spin. Coil spins, hitting every enemy within 2.5 m for 50 (+25 per rank) + 50% KIN kinetic damage and slowing them 35% for 1.5 s. Cooldown 9 s (-0.5 s per rank), 45 mana. New spin animation, effect, sound and icon.",
+				"Coil, W: Repel is replaced by Polar Slam. Coil slams the ground: after 0.25 s, enemies within 2.5 m take 45 (+15 per rank) + 40% KIN kinetic damage and are stunned for 0.75 s. Coil gets a shield of 60 (+25 per rank) + 8% of bonus health for 2.5 s on cast, so it outlasts the stun. Cooldown 12 s (-0.5 s per rank), 45 mana. New slam animation, effect, sound and icon.",
+				"Coil, E: Charged Fist resets Coil's attack timer, so the empowered punch comes out at once (it already did; the tooltip now says so for every empowered attack). R Magnetic Collapse is unchanged.",
+				"Coil talents: Overcharged Grab is now Overcharged Spin (Magnet Spin stuns for 0.5 s). Long Cable is now Wide Spin (Magnet Spin reaches 1 m farther). Attract now makes Polar Slam pull every enemy within 4 m in to Coil before it lands. Shock Repel is now Shock Slam (Polar Slam stuns 0.25 s longer).",
+				"Coil bots spin when enemies are within 2.5 m and slam when an enemy Voyager is within 2 m. Coil's lore, kit text, suggested builds (Grab tank is now Slam tank) and README row match the new kit.",
+				"Online: Coil's charges, spark look, spin and slam animations, effects and sounds all show for every player. Other players' Voyagers now play their cast animations online too. Protocol version 33."
+			]
+		},
+		{
+			"pr": 205,
+			"date": "2026-11-29",
+			"title": "Ion's ability icons share one color",
+			"notes": [
+				"Fix: Ion's passive, Q and W icons were purple while the rest of Ion's kit is blue. All five icons now glow in Ion's blue."
+			]
+		},
+		{
+			"pr": 199,
+			"date": "2026-11-29",
+			"title": "Bloom's Pollinate blooms with its own look, sound and icon",
+			"notes": [
+				"Bloom, Pollinate: a pollen ring bursts from whoever Bloom touched, out to the heal's reach, petals rise around each ally it heals, and it has its own soft chime. New Pollinate icon. Online too."
+			]
+		},
+		{
+			"pr": 202,
+			"date": "2026-11-29",
+			"title": "Ion: Arc Pulse is wider, slower and slows; Ion Storm (W) is now Static Field and scales harder",
+			"notes": [
+				"Arc Pulse is wider (1.2 m, was 0.5 m) and flies slower (16 m/s, was 26 m/s). It still stuns for 0.6 s, and now also slows by 40% for 1.5 s after the stun ends.",
+				"Ion's W zone is renamed Static Field (it was Ion Storm). Its damage per tick now scales with 35% NRG (was 20%). Its talents are renamed to match."
+			]
+		},
+		{
 			"pr": 198,
 			"date": "2026-11-29",
 			"title": "Bloom: new Pollinate passive spreads healing, and Bloom is sturdier",

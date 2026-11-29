@@ -563,6 +563,7 @@ func _apply_private(me: Dictionary) -> void:
 	var c := player
 	var restat := false
 	c.passive_alternate = bool(me.get("chord", false))
+	c.passive_stacks = int(me.get("stacks", 0))
 	c.gold = me.gold
 	c.xp = me.xp
 	c.kills = me.kills
@@ -774,6 +775,19 @@ func _on_effects(effects: Array) -> void:
 				f.visual_only = true
 				add_child(f)
 				f.global_position = Vector3(fx.x, 0.0, fx.z)
+			"cone":
+				var cone := ConeEffect.new()
+				cone.team = fx.team
+				cone.dir = Vector3(fx.dx, 0.0, fx.dz)
+				cone.length = fx.len
+				cone.angle = fx.ang
+				cone.fx_style = fx.get("st", "")
+				if fx.get("slow", false):
+					cone.ability = AbilityData.new()
+					cone.ability.slow_pct = 0.5
+				cone.visual_only = true
+				add_child(cone)
+				cone.global_position = Vector3(fx.x, 0.0, fx.z)
 			"corridor":
 				var c := CorridorEffect.new()
 				c.team = fx.team
