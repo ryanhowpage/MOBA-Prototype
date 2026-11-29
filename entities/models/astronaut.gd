@@ -4,7 +4,9 @@ extends ChampionModel
 ## life-support pack with thruster vents, a spool of tether line on the right
 ## hip and a bandolier of clear sample vials across the chest. Suit lights
 ## take the team color. The right glove charges while an attack winds up and
-## flashes on release; the vents flare and the spool spins on a cast.
+## flashes on release. Each spell has its own pose: a one-arm line throw (Q),
+## a two-hand haul (W), a glove punch (E) and arms flung wide as the
+## jetpack burns (R).
 
 var _suit: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
@@ -84,11 +86,52 @@ func _pose(delta: float) -> void:
 	arm_r.rotation = Vector3(-windup_blend * 1.35 - attack_kick * 0.25 + step * 0.3, 0, -0.08)
 	_glove_mat.emission_energy_multiplier = 1.0 + windup_blend * 4.0 + attack_kick * 5.0
 	var cast := cast_pulse
-	if cast_kind in ["hook", "ally_pull"]:
-		# Throws the line with the left hand and reels on the spool.
-		arm_l.rotation = Vector3(-cast * 1.5, 0, 0.1)
-	_spool.rotation.x += delta * (1.0 + cast * 18.0)
-	var flare := 0.4 + move_blend * 0.4 + cast * (2.5 if cast_kind == "corridor" else 1.0)
+	# Each spell has its own pose, played over the cast pulse (t runs 0 to 1).
+	var t := 1.0 - cast
+	var glove_flash := 0.0
+	var spool_spin := 1.0
+	var flare := 0.4 + move_blend * 0.4 + cast
+	# Hold the pose near full strength, easing out only at the very end.
+	var env := ease01(cast * 2.5)
+	if cast > 0.0:
+		match cast_kind:
+			"hook":
+				# Safety Tether: winds the left arm back, then whips the line out
+				# with a twist of the shoulders while the spool pays out.
+				var throw := ease01(t * 3.0)
+				arm_l.rotation = Vector3(lerpf(0.7, -1.7, throw) * env, 0, 0.12)
+				torso.rotation.y = lerpf(-0.35, 0.3, throw) * env
+				spool_spin = 22.0 * env
+			"ally_pull":
+				# Lifeline: both hands reach out, then haul hand over hand toward
+				# the chest, leaning back on the line as the spool reels in.
+				var reach := 1.0 - ease01(t * 2.5)
+				var haul := sin(t * TAU * 2.0) * 0.35 * env
+				arm_l.rotation = Vector3(-1.5 * reach * env - 0.4 * env + haul, 0, 0.25 * (1.0 - reach))
+				arm_r.rotation = Vector3(-1.5 * reach * env - 0.4 * env - haul, 0, -0.25 * (1.0 - reach))
+				torso.rotation.x -= 0.28 * (1.0 - reach) * env
+				spool_spin = -26.0 * env
+			"pin_shot":
+				# Momentum Shot: a straight-armed glove punch that fires the shot,
+				# the left arm braced back and the body rocked by the recoil.
+				var punch := ease01(t * 4.0)
+				arm_r.rotation = Vector3(-1.57 * env, 0, -0.02)
+				arm_l.rotation = Vector3(0.6 * env, 0, 0.2 * env)
+				torso.rotation.x -= 0.22 * punch * env
+				torso.rotation.y = 0.25 * (1.0 - punch) * env
+				glove_flash = 7.0 * env
+			"corridor":
+				# Slingshot Corridor: braces low and throws both arms up and wide
+				# to open the corridor, with the jetpack firing at full burn.
+				var open := ease01(t * 2.5)
+				arm_l.rotation = Vector3(-0.9 * open * env, 0, 1.25 * open * env)
+				arm_r.rotation = Vector3(-0.9 * open * env, 0, -1.25 * open * env)
+				hips.position.y -= 0.1 * env
+				leg_l.rotation.x = -0.25 * env
+				leg_r.rotation.x = 0.25 * env
+				flare += cast * 2.5
+	_glove_mat.emission_energy_multiplier += glove_flash
+	_spool.rotation.x += delta * spool_spin
 	for v in _vents:
 		v.scale = Vector3(1.0, flare, 1.0)
 	_vent_mat.emission_energy_multiplier = 1.2 + cast * 4.0
