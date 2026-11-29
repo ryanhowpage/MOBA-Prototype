@@ -2,6 +2,19 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "fc61208",
+			"date": "2026-11-29",
+			"commit": "fc61208",
+			"title": "Snappier online play, and 24 new pair bonds",
+			"notes": [
+				"Online clicks feel instant: an attack order starts walking at once, casts turn you at once, and your ping shows bottom-left.",
+				"The online server runs at 60 ticks a second, so it answers orders sooner.",
+				"A lone player in the online lobby is always its leader.",
+				"24 new pair bonds: every main-roster Voyager now has at least two partners, weighted toward the weaker ones (Lumen, Ballast, Null, Bloom, Coil, Salvor, Keel, Ion, Regolith). All buffs; no existing numbers change.",
+				"Network protocol 34 (unchanged): BETA servers and clients must both be this build."
+			]
+		},
+		{
 			"build": "746bef7",
 			"date": "2026-11-29",
 			"commit": "746bef7",
