@@ -79,3 +79,46 @@ static func label(text: String, font_size: int, col = null) -> Label:
 		l.add_theme_color_override("font_color", col)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+
+## Solid fill of every button (never see-through, so text stays readable
+## over the animated menu art and the map).
+const BUTTON_FILL := Color("1A2236")
+const BUTTON_HOVER := Color("243050")
+const BUTTON_PRESSED := Color("121A2B")
+const BUTTON_DISABLED := Color("151B29")
+
+
+## The game-wide theme, set on the root window by Game: solid chamfered
+## buttons, drop-downs and menu buttons in the hull colors with a line
+## border that lights up on hover and focus. Controls with their own style
+## overrides keep them.
+static func ui_theme() -> Theme:
+	var t := Theme.new()
+	for type in ["Button", "OptionButton", "MenuButton"]:
+		t.set_stylebox("normal", type, _button_box(BUTTON_FILL, HULL_EDGE))
+		t.set_stylebox("hover", type, _button_box(BUTTON_HOVER, Color(UI_LINE, 0.8)))
+		t.set_stylebox("pressed", type, _button_box(BUTTON_PRESSED, UI_LINE))
+		t.set_stylebox("hover_pressed", type, _button_box(BUTTON_PRESSED, UI_LINE))
+		t.set_stylebox("disabled", type, _button_box(BUTTON_DISABLED, Color(HULL_EDGE, 0.6)))
+		var focus := _button_box(Color(0, 0, 0, 0), UI_LINE)
+		focus.draw_center = false
+		t.set_stylebox("focus", type, focus)
+		t.set_color("font_color", type, SIGNAL)
+		t.set_color("font_hover_color", type, Color.WHITE)
+		t.set_color("font_pressed_color", type, UI_LINE)
+		t.set_color("font_hover_pressed_color", type, UI_LINE)
+		t.set_color("font_focus_color", type, Color.WHITE)
+		t.set_color("font_disabled_color", type, Color(SIGNAL, 0.4))
+	return t
+
+
+static func _button_box(fill: Color, border: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = border
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(6)
+	box.corner_detail = 1
+	box.set_content_margin_all(4)
+	return box
