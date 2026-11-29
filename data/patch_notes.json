@@ -2,6 +2,14 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 205,
+			"date": "2026-11-29",
+			"title": "Ion's ability icons share one color",
+			"notes": [
+				"Fix: Ion's passive, Q and W icons were purple while the rest of Ion's kit is blue. All five icons now glow in Ion's blue."
+			]
+		},
+		{
 			"pr": 197,
 			"date": "2026-11-29",
 			"title": "Salvor's Tow Line latches onto walls with its own look",
