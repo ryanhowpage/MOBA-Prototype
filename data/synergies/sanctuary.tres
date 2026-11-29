@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Sanctuary"
-description = "Cordon and Lumen guard each other: +10 armor for both while within 6 m."
+description = "Cordon and Lumen guard each other: +10 Kinetic Resist for both while within 6 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"

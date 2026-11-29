@@ -285,7 +285,7 @@ static func _nebula_text(a: AbilityData, rank: int) -> PackedStringArray:
 			parts.append("Grounds enemies hit for %s s: no dashes or blinks." % _n(a.ground_duration))
 	if _field(a, "shred_pct", 0.0) > 0.0:
 		var n: int = a.shred_stacks
-		parts.append("Adds %s of armor shred (%s%% each, up to %d) for %s s." % ["1 stack" if n == 1 else "%d stacks" % n, _n(a.shred_pct * 100.0), a.shred_max_stacks, _n(a.shred_duration)])
+		parts.append("Adds %s of Kinetic Resist shred (%s%% each, up to %d) for %s s." % ["1 stack" if n == 1 else "%d stacks" % n, _n(a.shred_pct * 100.0), a.shred_max_stacks, _n(a.shred_duration)])
 	if _field(a, "dash_punish_stun", 0.0) > 0.0:
 		parts.append("Stuns for %s s instead if the target dashed or blinked in the last %s s." % [_ranked(a, "dash_punish_stun", "dash_punish_stun_per_rank", rank), _n(a.dash_punish_window)])
 	return parts

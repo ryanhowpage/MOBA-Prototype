@@ -2,6 +2,17 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "9b07930",
+			"date": "2026-11-29",
+			"commit": "9b07930",
+			"title": "Armor is now Kinetic Resist, and energy resist is now Energy Resist",
+			"notes": [
+				"The defensive stat Armor is renamed Kinetic Resist (K.Res on the stat panel), and energy resist is now written Energy Resist (E.Res), so each resist is named after the damage it blocks: Kinetic Resist reduces kinetic damage and Energy Resist reduces energy damage.",
+				"Armor pen is renamed kinetic pen, to pair with energy pen.",
+				"Item stats, tooltips, shop and item browser filters, the Voyagers screen, Voyager passives, relics, bond text, recommended builds and earlier patch notes all use the new names. Only the names changed: every number stays the same."
+			]
+		},
+		{
 			"build": "f2172a4",
 			"date": "2026-11-29",
 			"commit": "f2172a4",
@@ -244,7 +255,7 @@
 			"title": "Nebula-Touched update: Wane, Vigil, Hush, Spall and Crucible join the roster",
 			"notes": [
 				"Five new Voyagers to test: Wane, Vigil, Hush, Spall and Crucible.",
-				"New combat effects for them: sight caps, grounded zones, armor shred, marks and dash punishes."
+				"New combat effects for them: sight caps, grounded zones, Kinetic Resist shred, marks and dash punishes."
 			]
 		}
 	]

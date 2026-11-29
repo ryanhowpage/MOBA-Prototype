@@ -10,6 +10,6 @@ display_name = "Flak Vest"
 icon = ExtResource("2_icon")
 tier = "component"
 cost = 300
-identity = "Armor"
+identity = "Kinetic Resist"
 description = "Layered weave that turns shrapnel."
 armor = 15.0

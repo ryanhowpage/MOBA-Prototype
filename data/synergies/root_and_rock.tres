@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Root and Rock"
-description = "Bloom's roots bind to Monolith's stone: +10 armor and +2 health regen for both while within 7 m."
+description = "Bloom's roots bind to Monolith's stone: +10 Kinetic Resist and +2 health regen for both while within 7 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"

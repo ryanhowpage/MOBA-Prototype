@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Field Repairs"
-description = "Bloom grows patches over Rivet's dents: +2 health regen and +6 armor for both while within 7 m."
+description = "Bloom grows patches over Rivet's dents: +2 health regen and +6 Kinetic Resist for both while within 7 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"

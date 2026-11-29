@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Junkyard Crew"
-description = "Coil and Salvor work the same debris fields: +8 armor and +8 energy resist for both while within 7 m."
+description = "Coil and Salvor work the same debris fields: +8 Kinetic Resist and +8 Energy Resist for both while within 7 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"
