@@ -94,6 +94,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			if pe != "":
 				ev["pe"] = pe
+			# Vigil's charge: how long it lasts, so puppets show it.
+			if pe == "spellblade" and unit.get("data") != null and unit.data.passive != null:
+				ev["dur"] = unit.data.passive.duration
 		# Alternating passives (Chorus): which effect comes next, so puppets show it.
 		if kind == "passive" and unit != null and unit.get("passive_alternate") != null \
 				and unit.data != null and unit.data.passive != null and unit.data.passive.has_alternate():
@@ -143,6 +146,12 @@ static func play(ev: Dictionary) -> void:
 			var pu = ev.get("unit")
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				pu.passive_alternate = int(ev["ch"]) == 1
+			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
+			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
+				if ev.get("pe", "") == "spellblade":
+					pu.set_meta("spellblade_until", Game.match_time + float(ev.get("dur", 0.0)))
+				elif ev.get("pe", "") == "spellblade_hit":
+					pu.set_meta("spellblade_until", 0.0)
 			AbilityFx.passive(ev)
 		"recall_depart":
 			RecallFx.depart(ev)

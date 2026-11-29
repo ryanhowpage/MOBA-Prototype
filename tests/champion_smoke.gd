@@ -283,6 +283,13 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				var hp0: float = enemy.hp
 				p._mark_bonus(enemy)
 				ok = enemy.hp < hp0 - 1.0
+		"spellblade":
+			ok = p.spellblade_time > 0.0
+			if ok:
+				# The next attack cashes the charge in.
+				var hp0: float = enemy.hp
+				p._on_attack_landed(enemy, 0.0)
+				ok = enemy.hp < hp0 - 1.0 and p.spellblade_time <= 0.0
 		"shred_target":
 			ok = enemy.armor_shred() > 0.0
 		"stats":
