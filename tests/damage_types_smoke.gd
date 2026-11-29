@@ -141,7 +141,7 @@ func _check_math() -> void:
 	for pair in [["thermite_tag", "energy"], ["salvage_claw", "kinetic"]]:
 		var sp := Spells.by_id(pair[0])
 		var text := Spells.describe(sp, 1) if sp != null else ""
-		_check(sp != null and sp.damage_type_name() == pair[1] and text.contains(pair[1] + " damage"), "%s deals %s damage and says so: %s" % [pair[0], pair[1], text.replace("\n", " ")])
+		_check(sp != null and sp.damage_type_name() == pair[1] and text.replace("\n", " ").contains(pair[1] + " damage"), "%s deals %s damage and says so: %s" % [pair[0], pair[1], text.replace("\n", " ")])
 	_check(Unit.damage_type_from("energy") == Unit.DMG_ENERGY and Unit.damage_type_from("TRUE") == Unit.DMG_TRUE and Unit.damage_type_from("") == Unit.DMG_KINETIC, "damage type names map to types")
 	var auto := AbilityData.new()
 	auto.ap_ratio = 0.5
