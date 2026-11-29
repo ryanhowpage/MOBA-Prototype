@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Runs many 5v5 bot sims with random rosters and prints per-Voyager win rates.
+
+Each roster seed is played twice, once as drawn and once with the teams on
+the other sides (--swap-sides), so the side the map favors cancels out.
+Matches that hit the time cap without a core falling count as no result.
+
+Usage, from the project folder:
+  python tools/bot_sim_batch.py --godot "C:/path/to/godot.exe" --seeds 40 --jobs 4
+Options:
+  --godot PATH     Godot 4 executable (default: "godot" on PATH)
+  --seeds N        roster seeds to play (each twice), default 20
+  --first N        first seed, default 1 (to add more seeds to an earlier run)
+  --jobs N         sims at once, default 2
+  --minutes N      game-minute cap per sim, default 35
+  --out PATH       also write every sim's summary and the table as JSON
+  --timeout S      wall seconds before a sim is killed, default 1800
+"""
+import argparse
+import json
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+
+def run_one(args, seed, swap):
+    cmd = [args.godot, "--headless", "--path", ".", "--fixed-fps", "30",
+           "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes,
+           "--roster-seed=%d" % seed]
+    if swap:
+        cmd.append("--swap-sides")
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=args.timeout).stdout
+    except subprocess.TimeoutExpired:
+        return {"roster_seed": seed, "swapped": swap, "error": "timeout"}
+    for line in out.splitlines():
+        if line.startswith("SIM_JSON "):
+            return json.loads(line[len("SIM_JSON "):])
+    return {"roster_seed": seed, "swapped": swap, "error": "no SIM_JSON line"}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--godot", default="godot")
+    ap.add_argument("--seeds", type=int, default=20)
+    ap.add_argument("--first", type=int, default=1)
+    ap.add_argument("--jobs", type=int, default=2)
+    ap.add_argument("--minutes", type=float, default=35.0)
+    ap.add_argument("--out", default="")
+    ap.add_argument("--timeout", type=float, default=1800.0)
+    args = ap.parse_args()
+
+    jobs = [(s, sw) for s in range(args.first, args.first + args.seeds) for sw in (False, True)]
+    results = []
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for i, r in enumerate(pool.map(lambda j: run_one(args, *j), jobs)):
+            results.append(r)
+            tag = "seed %d%s" % (r.get("roster_seed", -1), " swapped" if r.get("swapped") else "")
+            if "error" in r:
+                print("[%d/%d] %s: %s" % (i + 1, len(jobs), tag, r["error"]), flush=True)
+            else:
+                print("[%d/%d] %s: winner %s in %.1f min" % (i + 1, len(jobs), tag, r["winner"], r["game_minutes"]), flush=True)
+
+    decided = [r for r in results if "error" not in r and r.get("winner", -1) >= 0 and r.get("rosters")]
+    side_wins = [0, 0]
+    stats = {}  # voyager -> {games, wins, minutes}
+    for r in decided:
+        side_wins[r["winner"]] += 1
+        for team, roster in enumerate(r["rosters"][:2]):
+            for v in roster:
+                s = stats.setdefault(v, {"games": 0, "wins": 0})
+                s["games"] += 1
+                s["wins"] += 1 if r["winner"] == team else 0
+    n = len(decided)
+    print()
+    print("%d sims, %d decided (%d errors, %d hit the time cap)" % (
+        len(results), n, sum(1 for r in results if "error" in r),
+        sum(1 for r in results if "error" not in r and r.get("winner", -1) < 0)))
+    if n:
+        print("Side wins: blue %d (%.0f%%), red %d. Each roster plays both sides, so this cancels out below." % (
+            side_wins[0], 100.0 * side_wins[0] / n, side_wins[1]))
+    table = []
+    for v, s in stats.items():
+        wr = s["wins"] / s["games"]
+        # Rough 95% margin for a win rate over this many games.
+        margin = 1.96 * (wr * (1 - wr) / s["games"]) ** 0.5 if s["games"] else 0.0
+        table.append({"voyager": v, "games": s["games"], "wins": s["wins"], "win_rate": wr, "margin": margin})
+    table.sort(key=lambda row: -row["win_rate"])
+    print("\n%-12s %6s %6s %8s" % ("Voyager", "games", "wins", "win rate"))
+    for row in table:
+        print("%-12s %6d %6d %7.0f%% +/-%.0f" % (row["voyager"], row["games"], row["wins"],
+                                               100 * row["win_rate"], 100 * row["margin"]))
+    print("\nTABLE_JSON " + json.dumps(table))
+    if args.out:
+        with open(args.out, "w") as f:
+            json.dump({"sims": results, "side_wins": side_wins, "table": table}, f, indent=1)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
