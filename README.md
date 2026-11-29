@@ -1,9 +1,10 @@
 # Ryan's Relay: Phase 2 (in progress)
 
 > **Maps and modes.** One client plays every mode. The main menu's **Single
-> Player** button has a map dropdown inside it: **Relay Prime (5v5)**, **The
-> Delta (3v3v3)**, three teams of three on a triangle map, and **The Spire (1v1
-> to 4v4)**, the small single-lane modes. Champion select can still switch
+> Player** button, centered with the others, opens a map dropdown when you
+> click it: **Relay Prime (5v5)**, **The Delta (3v3v3)**, three teams of three
+> on a triangle map, and **The Spire (1v1 to 4v4)**, the small single-lane
+> modes. Picking one opens champion select. Champion select can still switch
 > team size and The Delta. Host game and the lobby pick any of the three maps
 > online (`--map=prime|delta|spire` on the dedicated server). The Delta's
 > build steps all passed their tests:
@@ -51,7 +52,7 @@ both can win.
 
 The first import takes a few seconds while Godot indexes the scripts.
 
-**Main menu:** the game opens on a menu with one **Single Player** button with a map dropdown inside it: pick **Relay Prime (5v5)** or **The Delta (3v3v3)** on the right of the button, then click Single Player (the offline match below, with champion select set to that map; the team size buttons and The Delta toggle still switch it, and the dropdown remembers your last pick). The maps are named **The Spire** (one lane, 1v1 to 4v4), **Relay Prime** (three lanes, 5v5) and **The Delta** (the 3v3v3 triangle); champion select, the Tab scoreboard and the match's first feed line show which one you are on. Each champion plays at most once per match, across every team (no mirror picks), **Multiplayer** (see [Online play](#online-play)), **Champions** (browse every champion: its 3D model, title, class, faction, base stats, lore, how it plays, and its passive and Q / W / E / R with every rank's numbers; Up / Down change champion, Left / Right or Shift + mouse wheel step through abilities, a class filter narrows the list, Esc goes back), **Items and builds** (see below), **Settings** (windowed or fullscreen, volume and **Key bindings**; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
+**Main menu:** the game opens on a menu with a centered **Single Player** button: click it and a map dropdown opens under it with **Relay Prime (5v5)**, **The Delta (3v3v3)** and **The Spire (1v1 to 4v4)**; pick one for the offline match below, with champion select set to that map (the team size buttons and The Delta toggle still switch it, and the dropdown checks your last pick). The maps are named **The Spire** (one lane, 1v1 to 4v4), **Relay Prime** (three lanes, 5v5) and **The Delta** (the 3v3v3 triangle); champion select, the Tab scoreboard and the match's first feed line show which one you are on. Each champion plays at most once per match, across every team (no mirror picks), **Multiplayer** (see [Online play](#online-play)), **Champions** (browse every champion: its 3D model, title, class, faction, base stats, lore, how it plays, and its passive and Q / W / E / R with every rank's numbers; Up / Down change champion, Left / Right or Shift + mouse wheel step through abilities, a class filter narrows the list, Esc goes back), **Items and builds** (see below), **Settings** (windowed or fullscreen, volume and **Key bindings**; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
 
 **Key bindings:** Settings (F10, on the menu or in a match) > Key bindings lists every hotkey by group (abilities, learning ranks, talents and stats, spells and items, movement, team buffs, camera, interface) with a primary and a secondary key. Click one and press a key, a Ctrl / Shift / Alt combo or a spare mouse button (middle, back, forward); Esc cancels; right-click clears. A key that's already used moves over and the other action gets your old key (or goes unbound, shown in red), with a note saying what moved. The arrow on a row restores that action's default, and Reset all to defaults (click twice) restores everything. Bindings save to `user://keybinds.cfg` straight away and load at startup, on both maps; the HUD's controls reminder, ability, spell and item badges show your keys. Esc is fixed. Test: `godot --headless --path . res://tests/keybinds_smoke.tscn`.
 

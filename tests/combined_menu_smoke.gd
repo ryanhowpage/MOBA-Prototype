@@ -1,10 +1,10 @@
 extends Node
 ## Smoke test for the main menu's Single Player map dropdown:
 ##   godot --headless --path . res://tests/combined_menu_smoke.tscn
-## Checks the menu has one "Single Player" button with a map dropdown inside it
-## (Relay Prime 5v5, The Delta 3v3v3 and The Spire 1v1 to 4v4) and no separate
-## per-map buttons. Picks each map in the dropdown, presses Single Player and
-## checks champion select opens with three teams of three (The Delta), two
+## Checks the menu has one centered "Single Player" button whose map dropdown
+## (Relay Prime 5v5, The Delta 3v3v3 and The Spire 1v1 to 4v4) opens only when
+## you click it, and no separate per-map buttons. Clicks Single Player, picks
+## each map in the dropdown and checks champion select opens with three teams of three (The Delta), two
 ## teams of five (Relay Prime) or two teams of three (The Spire, first time).
 ## With a display and a folder after "--", also saves menu.png and
 ## select_3v3v3.png / select_5v5.png / select_spire.png there.
@@ -42,23 +42,26 @@ func _run() -> void:
 		_check(button != null, "menu has a \"Single Player\" button")
 		if button == null:
 			continue
-		var dropdown: OptionButton = null
-		for c in button.get_children():
-			if c is OptionButton:
+		_check(button.alignment == HORIZONTAL_ALIGNMENT_CENTER, "Single Player is centered like the other buttons")
+		var dropdown: PopupMenu = null
+		for c in button.get_children(true):
+			if c is PopupMenu:
 				dropdown = c
-		_check(dropdown != null and dropdown.item_count == 3, "the map dropdown sits inside the Single Player button, with three maps")
+		_check(dropdown != null and not dropdown.visible, "the map dropdown is hidden until you click Single Player")
 		_check(_find_button(menu, "Single player: The Delta (3v3v3)") == null and _find_button(menu, "Single player: Relay Prime (5v5)") == null,
 			"the separate per-map buttons are gone")
 		if dropdown == null:
 			continue
+		button.pressed.emit()
+		await get_tree().process_frame
+		_check(dropdown.visible and dropdown.item_count == 3, "clicking Single Player opens the dropdown with three maps")
+		_check(get_tree().current_scene is MainMenu, "clicking Single Player alone doesn't start yet")
 		var at := -1
 		for i in dropdown.item_count:
 			if dropdown.get_item_text(i) == label:
 				at = i
 		_check(at >= 0, "the dropdown offers %s" % label)
-		dropdown.select(at)
-		dropdown.item_selected.emit(at)
-		button.pressed.emit()
+		dropdown.index_pressed.emit(at)
 		var opened: bool = await _until(func() -> bool: return _find_select(get_tree().root) != null, 5.0)
 		_check(opened, "%s opens champion select" % label)
 		if not opened:
