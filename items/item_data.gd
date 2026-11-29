@@ -46,6 +46,25 @@ extends Resource
 ##   frost_slow:    your kinetic damage to an enemy champion slows them, at
 ##                  most once every `cooldown` seconds.
 ##                  Params: slow_pct (0-1), duration, cooldown.
+##   starless:      Nebula-Touched items (unique_group "starless", one per
+##                  Voyager). After `shroud_time` seconds unseen by every enemy
+##                  team, your next hit on an enemy Voyager while still unseen
+##                  or within `window` seconds of being seen again is a
+##                  Starless hit (at most once every `cooldown` seconds). It
+##                  caps the target's sight at `sight_cap_radius` m for
+##                  `sight_cap_duration` s, then does what `starless` names:
+##                    "bonus_damage": bonus_pct of the hit again, same type.
+##                    "brand": marks the target for brand_duration s; your
+##                      hits on it deal brand_max_hp_ratio of its max health
+##                      (at most every brand_interval s).
+##                    "shred": shred_stacks armor shred stacks of
+##                      shred_pct_per each (up to shred_max_stacks) for
+##                      shred_duration s.
+##                    "ground": grounds enemies within ground_radius m of the
+##                      target for ground_duration s and shields you for
+##                      shield + shield_per_level * level for shield_duration s.
+##                    "isolated": bonus_pct of the hit again if the target has
+##                      no allied Voyager within isolated_radius m.
 ##   stacking_resist: each hit you take from an enemy champion adds a stack
 ##                  of armor and energy resist; all stacks fall off together
 ##                  `duration` seconds after the last hit.
@@ -152,7 +171,7 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var spell_crit_damage := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "starless") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
@@ -190,6 +209,10 @@ func stat(field: String) -> float:
 
 func param(key: String, fallback: float) -> float:
 	return float(effect_params.get(key, fallback))
+
+
+func param_str(key: String, fallback := "") -> String:
+	return str(effect_params.get(key, fallback))
 
 
 ## Stats as short readable text, for example "+15 AD, +50% attack speed".

@@ -324,7 +324,16 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 - **Marks.** Vigil's passive, Fixation, marks the last enemy her ability hit; her attacks on it deal 5% of its max health and heal her for half. Let It Take Me (R) adds attack speed and 20% lifesteal, then costs 15% of her health when it ends.
 - **Isolation.** Hush's passive, Dead Signal, deals bonus damage to an enemy with no ally within 5 m.
 
-The package lives on the `release/nebula-touched` branch. Merging it adds all five at once: the roster is read from `data/`, so nothing else needs switching on. `tests/nebula_touched_smoke.tscn` checks the new effects in a match.
+The package lives on the `release/nebula-touched` branch.
+
+**Nebula-Touched items (Starless).** Five completed items share one mechanic: after 2 s unseen by every enemy team, your next hit on an enemy Voyager (while still unseen, or within 3 s of being seen) is a Starless hit, at most once every 12 s. It caps the target's sight to 6 m for 1.5 s, and then:
+- Umbral Lens (1650, Focus Matrix + Flux Cell; 60 AP, 15 haste): 20% of that hit again.
+- Fixation Brand (1600, Autoloader + Vibro Knife; 30 AD, 20% attack speed): brands the target for 4 s; your hits on it deal 3% of its max health.
+- Shardglass Repeater (1650, Autoloader + Tungsten Slug; 25 AD, 15% attack speed, 8 armor pen): 2 armor shred stacks.
+- Quench Anchor (1700, Hull Mesh + Ion Mesh; 250 health, 25 armor, 25 energy resist): grounds enemies within 5 m of the target for 1.5 s and shields you for 120 (+10 per level).
+- Hollow Signal (1600, Breach Knife + Tempo Chip; 25 AD, 150 health, 15 haste): 25% of that hit again if the target has no ally within 5 m.
+
+You can carry one (`unique_group = "starless"`). The champion panel shows STARLESS when one is ready (offline; online it isn't shown yet). Tune them in `data/items/<id>.tres` (`effect = "starless"`). Test: `godot --headless --path . res://tests/starless_items_smoke.tscn`. Merging it adds all five at once: the roster is read from `data/`, so nothing else needs switching on. `tests/nebula_touched_smoke.tscn` checks the new effects in a match.
 
 **Astronaut** (the 30th Voyager, from home) has the most unusual kit. His passive, **Field Samples**, drops a sample every 30 s from 1:30 at a random spot within 25 m of him; only his team sees it, and any ally who walks over it collects it for good. Every 8 s his next attack is a Charged Glove (20 + 6 per sample bonus energy damage and a 20% slow); each sample adds 0.15 m to Safety Tether (up to +3 m), 10 samples make Lifeline heal too, and 20 take 20 s off his ultimate. His R, **Slingshot Corridor**, opens a one-way corridor (20 / 28 / 36 m) for 10 s that crosses walls; any Voyager who steps into its mouth, ally or enemy, rides it at 3x speed and can't act until the far end, where allies get 25% move speed for 3 s. Talents can make the corridor allies-only (level 20) or add a Zero-G pulse at the exit that freezes enemies for 1 s (level 25). Tests: `godot --headless --path . res://tests/astronaut_smoke.tscn`, and on The Delta (three teams) `res://tests/astronaut_delta_smoke.tscn`.
 

@@ -336,3 +336,21 @@ GLYPHS.update({
 "flux_battery": ("advanced", "mage",
   cell(L('<path d="M68,44 L56,68 L66,68 L60,90 L76,62 L66,62 Z"/>', 2.5, "ACC") + DOT(64, 66, 3))),
 })
+
+# ---- Nebula-Touched (Starless) items: each glyph sits on a dark crescent, the set's mark
+CRESCENT = '<path d="M86,22 A44,44 0 1,0 106,96 A36,36 0 1,1 86,22 Z" fill="VOID" stroke="ACC" stroke-width="2" opacity="0.9" filter="url(#g1)"/>'
+GLYPHS.update({
+"umbral_lens": ("completed", "mage",
+  CRESCENT + S('<circle cx="58" cy="64" r="22"/>') + HALO(58, 64, 16) + L('<circle cx="58" cy="64" r="10"/>', 2.5, "ACC") + DOT(58, 64, 4)),
+"fixation_brand": ("completed", "fighter",
+  CRESCENT + S('<path d="M58,30 L72,58 L60,58 L70,98 L44,60 L56,60 Z"/>') + L('<circle cx="58" cy="64" r="30"/>', 1.6, "ACC")),
+"shardglass_repeater": ("completed", "marksman",
+  CRESCENT + S('<rect x="26" y="54" width="58" height="18" rx="4"/><rect x="36" y="72" width="14" height="22" rx="4"/>')
+  + L('<path d="M86,56 L98,48 M86,63 L102,63 M86,70 L98,78"/>', 2.5, "ACC")),
+"quench_anchor": ("completed", "tank",
+  CRESCENT + S('<path d="M58,28 L58,96 M40,80 Q58,104 76,80"/><circle cx="58" cy="30" r="7"/><rect x="44" y="44" width="28" height="8" rx="3"/>')
+  + L('<path d="M58,36 L58,94 M42,80 Q58,100 74,80"/>', 2.5, "ACC")),
+"hollow_signal": ("completed", "assassin",
+  CRESCENT + S('<path d="M46,96 L58,40 L70,96 Z"/>') + L('<path d="M36,46 Q58,24 80,46 M42,54 Q58,38 74,54"/>', 2.5, "ACC")
+  + DOT(58, 40, 4)),
+})

@@ -448,7 +448,7 @@ func _draw_stats(font: Font) -> void:
 	# Spell crit chance, and crit multipliers once items raise them (the
 	# attack crit chance is in the grid above).
 	var crit_on: bool = champ.spell_crit_chance > 0.0 or champ.crit_damage > 0.0 or champ.spell_crit_damage > 0.0
-	if crit_on or champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0 or champ.tenacity > 0.0:
+	if crit_on or champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0 or champ.tenacity > 0.0 or _starless_ready(champ):
 		var extra := PackedStringArray()
 		if champ.spell_crit_chance > 0.0:
 			extra.append("SCrit %d%%" % roundi(Crits.spell_chance(champ) * 100.0))
@@ -464,7 +464,15 @@ func _draw_stats(font: Font) -> void:
 			extra.append("EPen " + _pen_text(champ.energy_pen, champ.flat_energy_pen))
 		if champ.tenacity > 0.0:
 			extra.append("Ten %d%%" % roundi(champ.tenacity * 100.0))
+		if _starless_ready(champ):
+			extra.append("STARLESS")
 		_text(font, Vector2(x, 112), "  ".join(extra), 12, COL_DIM, 132, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+## True when a Nebula-Touched item's Starless hit is ready (offline: the
+## inventory lives on this machine).
+func _starless_ready(champ) -> bool:
+	return champ.inventory != null and champ.inventory.has_method("starless_ready") and champ.inventory.starless_ready()
 
 
 ## "30%", "12" or "30%+12": percent pen, flat pen or both.

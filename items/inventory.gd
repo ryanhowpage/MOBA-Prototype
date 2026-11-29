@@ -48,6 +48,16 @@ var _last_stand_cooldown := 0.0
 ## can fire again.
 var _energy_burst_cooldown := 0.0
 var _frost_cooldown := 0.0
+## Starless (Nebula-Touched items): seconds unseen by every enemy team, the
+## seconds left to land a Starless hit after being seen again, and the
+## cooldown between Starless hits.
+var shroud_time := 0.0
+var _starless_window := 0.0
+var _starless_cooldown := 0.0
+## "brand" Starless: the enemy it marked and how long the mark lasts.
+var _brand_target = null
+var _brand_time := 0.0
+var _brand_tick := 0.0
 ## "stacking_resist" (Mask of Marples) stacks right now. They live in the
 ## champion's timed_stats under STACKING_RESIST_KEY and drop to 0 when it expires.
 var resist_stacks := 0
@@ -327,6 +337,7 @@ func tick(delta: float) -> void:
 	_last_stand_cooldown = maxf(0.0, _last_stand_cooldown - delta)
 	_energy_burst_cooldown = maxf(0.0, _energy_burst_cooldown - delta)
 	_frost_cooldown = maxf(0.0, _frost_cooldown - delta)
+	_tick_starless(delta)
 	if resist_stacks > 0 and not champ.timed_stats.has(STACKING_RESIST_KEY):
 		resist_stacks = 0
 	for id in active_cooldowns.keys():
@@ -451,6 +462,8 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 					_energy_burst_cooldown = it.param("cooldown", 8.0)
 					var burst: float = it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power
 					target.take_damage(burst, champ, Unit.DMG_ENERGY)
+			"starless":
+				_on_starless_hit(it, target, amount, kind)
 			"frost_slow":
 				if kind == Unit.DMG_KINETIC and _frost_cooldown <= 0.0:
 					_frost_cooldown = it.param("cooldown", 4.0)
@@ -589,3 +602,84 @@ func _complete_quest(it: ItemData) -> void:
 		ward = upgrade
 	_undo.clear()
 	notify_changed()
+
+
+# ------------------------------------------------------------------ starless
+
+## True while no enemy team can see the champion.
+func is_shrouded() -> bool:
+	for t in Game.TEAMS:
+		if t != champ.team and t < Game.team_count and Game.can_see(t, champ):
+			return false
+	return true
+
+
+## True if the next hit on an enemy Voyager would be a Starless hit.
+func starless_ready() -> bool:
+	var it := find_effect("starless")
+	if it == null or _starless_cooldown > 0.0:
+		return false
+	return shroud_time >= it.param("shroud_time", 2.0) or _starless_window > 0.0
+
+
+func _tick_starless(delta: float) -> void:
+	_starless_cooldown = maxf(0.0, _starless_cooldown - delta)
+	_starless_window = maxf(0.0, _starless_window - delta)
+	_brand_time = maxf(0.0, _brand_time - delta)
+	_brand_tick = maxf(0.0, _brand_tick - delta)
+	var it := find_effect("starless")
+	if it == null or not champ.alive:
+		shroud_time = 0.0
+		_starless_window = 0.0
+		return
+	if is_shrouded():
+		shroud_time += delta
+	else:
+		if shroud_time >= it.param("shroud_time", 2.0):
+			_starless_window = it.param("window", 3.0)
+		shroud_time = 0.0
+
+
+func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
+	# A branded target takes its bonus from every hit, Starless or not.
+	if it.param_str("starless") == "brand" and target == _brand_target and _brand_time > 0.0 \
+			and _brand_tick <= 0.0 and is_instance_valid(target):
+		_brand_tick = it.param("brand_interval", 0.5)
+		target.take_damage(target.max_hp * it.param("brand_max_hp_ratio", 0.03), champ, kind)
+		if not target.alive:
+			return
+	if not starless_ready():
+		return
+	# Cooldown first: the bonus damage below lands back in on_damage_dealt.
+	_starless_cooldown = it.param("cooldown", 12.0)
+	_starless_window = 0.0
+	shroud_time = 0.0
+	target.apply_sight_cap(it.param("sight_cap_radius", 6.0), it.param("sight_cap_duration", 1.5))
+	match it.param_str("starless"):
+		"bonus_damage":
+			target.take_damage(amount * it.param("bonus_pct", 0.2), champ, kind)
+		"brand":
+			_brand_target = target
+			_brand_time = it.param("brand_duration", 4.0)
+			_brand_tick = 0.0
+			target.apply_mark(champ, _brand_time)
+		"shred":
+			target.apply_shred(it.param("shred_pct_per", 0.05), int(it.param("shred_stacks", 2.0)),
+					int(it.param("shred_max_stacks", 4.0)), it.param("shred_duration", 4.0))
+		"ground":
+			var r := it.param("ground_radius", 5.0)
+			for u in Game.units:
+				if is_instance_valid(u) and u.alive and u.team != champ.team and not u.is_structure \
+						and Game.flat_dist(u.global_position, target.global_position) <= r:
+					u.apply_grounded(it.param("ground_duration", 1.5))
+			champ.grant_shield(it.param("shield", 120.0) + it.param("shield_per_level", 10.0) * champ.level,
+					it.param("shield_duration", 3.0), champ)
+		"isolated":
+			var alone := true
+			for u in Game.units:
+				if is_instance_valid(u) and u != target and u.alive and u.is_champion and u.team == target.team \
+						and Game.flat_dist(u.global_position, target.global_position) <= it.param("isolated_radius", 5.0):
+					alone = false
+					break
+			if alone:
+				target.take_damage(amount * it.param("bonus_pct", 0.25), champ, kind)
