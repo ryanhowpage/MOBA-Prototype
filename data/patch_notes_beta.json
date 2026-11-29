@@ -2,6 +2,17 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "806850c",
+			"date": "2026-11-29",
+			"commit": "806850c",
+			"title": "Astronaut's model matches the rest of the roster",
+			"notes": [
+				"Fix: Astronaut no longer stands out from the other Voyagers. The suit is now a dark hull with the glowing team edge like everyone else, with the white of the suit kept in cream seams, collar and cuffs, so his team reads at a glance.",
+				"Slimmer limbs and helmet and fewer small parts, in line with the other Voyagers' size and detail. The gold visor, antenna, life-support pack, tether spool, sample vials, charged glove and every spell pose stay.",
+				"Network protocol 34 (unchanged)."
+			]
+		},
+		{
 			"build": "f751ba0",
 			"date": "2026-11-29",
 			"commit": "f751ba0",
