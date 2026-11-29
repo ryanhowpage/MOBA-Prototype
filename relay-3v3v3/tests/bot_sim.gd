@@ -8,6 +8,7 @@ extends Node
 ##   godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30
 ## Options: --minutes=N (cap in game minutes, default 30; stops when a core
 ##   falls)  --out=path.json (also write the summary there)
+##   --items=path.json (every champion's item buys and sells with timings)
 ##   --verbose (a line a minute)  --tune=name=value (try another data/bot_tuning.tres value; repeatable)
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
@@ -49,6 +50,19 @@ var _monsters := {}
 var _first_drone_contest := -1.0
 ## Jungle bots' time by activity (samples), for tuning.
 var _jungle_time := {}
+## Pushing: structures (towers, lane gates, core) each team lost, and when the first fell.
+var _structures_lost := [0, 0, 0]
+var _first_structure := -1.0
+## Fight quality: champion kills as {t, team (the killer's), pos}, structure
+## deaths as {t, team (the owner)}, and champions who died in reach of an
+## enemy tower (dives gone wrong).
+var _kill_log: Array = []
+var _structure_log: Array = []
+var _tower_deaths := 0
+## --items: item log. Champion instance id -> {id: count} at the last sample.
+var _items_path := ""
+var _inv_last := {}
+var _item_events: Array = []
 
 
 func _ready() -> void:
@@ -57,6 +71,8 @@ func _ready() -> void:
 			_minutes = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--out="):
 			_out = a.get_slice("=", 1)
+		elif a.begins_with("--items="):
+			_items_path = a.get_slice("=", 1)
 		elif a == "--delta":
 			_delta = true
 		elif a == "--verbose":
@@ -98,10 +114,14 @@ func _start() -> void:
 		if Game.match_time >= next_sample:
 			next_sample = Game.match_time + SAMPLE
 			_sample()
+			if _items_path != "":
+				_sample_items()
 			if _verbose and int(Game.match_time) % 60 == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
 	print(_report(wall_s))
+	if _items_path != "":
+		_write_items()
 	get_tree().quit(0)
 
 
@@ -125,9 +145,20 @@ func _log_minute() -> void:
 
 func _on_unit_died(u, killer) -> void:
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
+	if u.is_structure and u.team >= 0 and u.team < 3:
+		_structures_lost[u.team] += 1
+		if _first_structure < 0.0:
+			_first_structure = Game.match_time
+		_structure_log.append({"t": Game.match_time, "team": u.team})
 	if u.is_champion:
 		if kc != null and kc.team != u.team:
 			_kills[kc.team] += 1
+			_kill_log.append({"t": Game.match_time, "team": kc.team, "pos": u.global_position})
+		for t in Game.units:
+			if is_instance_valid(t) and t.alive and t is Tower and t.team != u.team \
+					and Game.flat_dist(t.global_position, u.global_position) <= t.attack_range + t.radius + 1.0:
+				_tower_deaths += 1
+				break
 	elif u.is_monster and kc != null:
 		_monsters[kc] = int(_monsters.get(kc, 0)) + 1
 		if u is SalvageDrone:
@@ -292,6 +323,39 @@ func _report(wall_s: float) -> String:
 		if is_jungler:
 			jungler_cs[u.team] += int(_monsters.get(u, 0))
 
+	# Pushing: structures each team lost (towers, lane gates and the core).
+	var structures_left := []
+	structures_left.resize(nt)
+	structures_left.fill(0)
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_structure and u.hp > 0.0 and u.team < nt:
+			structures_left[u.team] += 1
+
+	# Won team fights (one side got 2+ more kills in it) and how many of those
+	# the winner turned into a structure within 90 s.
+	var won_fights := 0
+	var converted := 0
+	for f in tfs:
+		var k := [0, 0, 0]
+		for e in _kill_log:
+			if e.t >= f.start - 1.0 and e.t <= f.end + 3.0 and Game.flat_dist(e.pos, f.pos) <= MERGE_DIST:
+				k[e.team] += 1
+		var w := -1
+		for t in nt:
+			var others := 0
+			for o in nt:
+				if o != t:
+					others = maxi(others, k[o])
+			if k[t] >= others + 2:
+				w = t
+		if w < 0:
+			continue
+		won_fights += 1
+		for sd in _structure_log:
+			if sd.team != w and sd.t >= f.start and sd.t <= f.end + 90.0:
+				converted += 1
+				break
+
 	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0}
 	for k in _contested:
 		for kind in contests:
@@ -319,10 +383,16 @@ func _report(wall_s: float) -> String:
 		"gate_wins": ts.gate_wins if ts != null else [],
 		"drone_packs_spawned": ts.drone_packs_spawned if ts != null else 0,
 		"jungle_time": _jungle_time,
+		"structures_lost": _structures_lost.slice(0, nt),
+		"first_structure_min": snappedf(_first_structure / 60.0, 0.1) if _first_structure >= 0.0 else -1,
+		"structures_left": structures_left,
+		"won_team_fights": won_fights,
+		"won_fights_converted": converted,
+		"tower_deaths": _tower_deaths,
 	}
-	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s"
+	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s, structures lost %s (first at %.1f min), structures left %s"
 		% [minutes, wall_s, _winner, str(summary.kills), _fights.size(), tfs.size(), obj_fights.size(), obj_tfs.size(),
-		_contested.size(), str(contests), str(jungle_cs), str(jungler_cs), str(summary.major_camps_taken), str(summary.drone_packs_taken), str(summary.gate_wins)]) \
+		_contested.size(), str(contests), str(jungle_cs), str(jungler_cs), str(summary.major_camps_taken), str(summary.drone_packs_taken), str(summary.gate_wins), str(summary.structures_lost), _first_structure / 60.0, str(structures_left)]) \
 		+ "\nSIM_JSON " + JSON.stringify(summary) + _write(summary)
 
 
@@ -333,3 +403,50 @@ func _write(summary: Dictionary) -> String:
 	if f != null:
 		f.store_string(JSON.stringify(summary, "  "))
 	return ""
+
+
+## --items: what each champion holds, as {item id: count} (stacks counted).
+func _holdings(c) -> Dictionary:
+	var out := {}
+	var inv = c.inventory
+	if inv == null:
+		return out
+	for i in inv.slots.size():
+		var it = inv.slots[i]
+		if it != null:
+			out[it.id] = int(out.get(it.id, 0)) + maxi(1, inv.count_at(i))
+	if inv.ward != null:
+		out[inv.ward.id] = int(out.get(inv.ward.id, 0)) + 1
+	return out
+
+
+## --items: compares holdings with the last sample and logs what came and went.
+func _sample_items() -> void:
+	for c in Game.units:
+		if not (is_instance_valid(c) and c.is_champion):
+			continue
+		var now := _holdings(c)
+		var last: Dictionary = _inv_last.get(c.get_instance_id(), {})
+		for id in now:
+			for _n in maxi(0, int(now[id]) - int(last.get(id, 0))):
+				var it := Shop.get_item(id)
+				_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
+					"class": c.data.champion_class if c.data != null else "", "team": c.team, "ev": "buy", "item": id,
+					"tier": it.tier if it != null else "", "cost": it.cost if it != null else 0, "gold_left": c.gold,
+					"level": c.level, "earned": int(c.stats.gold_earned)})
+		for id in last:
+			for _n in maxi(0, int(last[id]) - int(now.get(id, 0))):
+				_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
+					"team": c.team, "ev": "gone", "item": id, "gold_left": c.gold})
+		_inv_last[c.get_instance_id()] = now
+
+
+func _write_items() -> void:
+	var finals := []
+	for c in Game.units:
+		if is_instance_valid(c) and c.is_champion:
+			finals.append({"champ": c.unit_name, "class": c.data.champion_class if c.data != null else "",
+				"team": c.team, "level": c.level, "gold": c.gold, "earned": int(c.stats.gold_earned), "items": _holdings(c)})
+	var f := FileAccess.open(_items_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"minutes": Game.match_time / 60.0, "winner": _winner, "events": _item_events, "final": finals}, "  "))
