@@ -2,6 +2,14 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 172,
+			"date": "2026-11-29",
+			"title": "Chorus's ultimate is now Broadcast, and Cordon's Q is now Drag Line",
+			"notes": [
+				"Chorus's ultimate Crescendo is renamed Broadcast, and Cordon's Q Tether Line is renamed Drag Line. Only the names changed."
+			]
+		},
+		{
 			"pr": 166,
 			"date": "2026-11-29",
 			"title": "Bug fix: moving right after an attack or dash no longer stalls online",
