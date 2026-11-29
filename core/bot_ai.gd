@@ -962,6 +962,61 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Blind the enemy team when a fight is on and it's worth it.
 				if dist <= 9.0 and hp_ratio > 0.35 and _numbers_advantage() >= 0:
 					return champ.cast(k, champ.global_position)
+			"ally_link":
+				var links := AbilityRunner.links_of(champ)
+				if not links.is_empty():
+					# Reel a linked ally in when it gets low or locked down.
+					for l in links:
+						var t = l.target
+						if t != null and is_instance_valid(t) and t.alive and (t.hp < t.max_hp * 0.3 or t.is_stunned()):
+							return champ.cast(k, champ.global_position)
+					continue
+				if dist <= 9.0:
+					var best = null
+					for u in Game.units:
+						if u == champ or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+							continue
+						if Game.flat_dist(u.global_position, champ.global_position) > a.cast_range:
+							continue
+						if best == null or u.attack_damage > best.attack_damage:
+							best = u
+					if best != null:
+						return champ.cast(k, best.global_position)
+			"beacon":
+				# Rally the team toward the fight when ahead.
+				if enemy.is_champion and dist <= a.cast_range + 4.0 and _numbers_advantage() >= 0 and hp_ratio > 0.35:
+					return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.6))
+			"scatter":
+				# Slip out when low.
+				if hp_ratio < 0.25 and dist <= 8.0:
+					return champ.cast(k, champ.global_position)
+			"reform":
+				var mt = AbilityRunner.flock_target(champ, enemy.global_position, a)
+				if mt != null and (mt.hp < mt.max_hp * 0.4 or _numbers_advantage() >= 1) and hp_ratio > 0.3 \
+						and not _in_enemy_tower_range(mt.global_position, 1.0):
+					return champ.cast(k, mt.global_position)
+			"flock_strike":
+				if enemy.is_champion and enemy.flock_by == champ and enemy.hp < enemy.max_hp * 0.5 and dist <= a.cast_range:
+					var alone := true
+					for u in Game.units:
+						if u != enemy and is_instance_valid(u) and u.alive and u.is_champion and u.team == enemy.team \
+								and Game.flat_dist(u.global_position, enemy.global_position) <= 5.0:
+							alone = false
+							break
+					if alone:
+						return champ.cast(k, enemy.global_position)
+			"wall":
+				# Block their shots: a wall between us and an enemy Voyager.
+				if enemy.is_champion and dist <= 10.0 and dist >= 3.0:
+					return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.4))
+			"dock_ring":
+				var hurt := 0
+				for u in Game.units:
+					if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+							and Game.flat_dist(u.global_position, champ.global_position) <= a.radius and u.hp < u.max_hp * 0.5:
+						hurt += 1
+				if hurt >= 2 or (hp_ratio < 0.4 and dist <= 6.0):
+					return champ.cast(k, champ.global_position)
 			"pet_leap":
 				# Send the pet at an enemy in reach (Intercept Course).
 				if dist <= a.cast_range and AbilityRunner.pet_leap_target(champ, enemy.global_position, a.cast_range) != null:
@@ -1805,7 +1860,7 @@ func _retreat() -> void:
 			return
 		if a.kind == "haste" and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
-		if a.kind in ["shield", "pet_heel"] and champ.can_cast(k):
+		if a.kind in ["shield", "pet_heel", "scatter"] and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
 		if a.kind == "corridor" and champ.can_cast(k) and _enemy_valid() and enemy.is_champion:
 			# Fling itself home through the corridor (it rides from its own feet).

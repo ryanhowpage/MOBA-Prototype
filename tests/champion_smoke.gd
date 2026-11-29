@@ -231,6 +231,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			enemy.note_dash()
 		"always":
 			pass
+		"flock_mark":
+			for i in pd.count + 1:
+				p.note_flock_hit(enemy)
+			await _wait(0.1)
 		"pack_hunt":
 			# Pet and owner both hit inside the window: the target is Hunted,
 			# and the owner's next attack cashes it in.
@@ -274,6 +278,18 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"toward_haste":
+			ally.haste_time = 0.0
+			ally.global_position = p.global_position + Vector3(0, 0, 5)
+			ally.move_target = p.global_position
+			await _wait(0.6)
+			ok = ally.haste_time > 0.0
+		"repairs":
+			p.hp = p.max_hp * 0.5
+			p._last_damaged_at = -100.0
+			var hp0: float = p.hp
+			await _wait(0.6)
+			ok = p.hp > hp0 + 1.0
 	_check(ok, label + ": works")
 
 
@@ -304,15 +320,21 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind == "repulse" or (a.kind in ["area", "field"] and a.cast_range <= 0.0):
+	if a.kind in ["repulse", "dock_ring"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0):
 		dist = 1.0
 	if a.kind == "hook":
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
 	if a.kind == "repulse" and a.knockback < 0.0:
 		dist = clampf(a.radius - 1.0, 2.5, 6.0)
 	_place(enemy, me + fwd * dist)
-	if a.kind == "ally_pull":
+	if a.kind in ["ally_pull", "ally_link"]:
 		_place(ally, me + Vector3(0, 0, minf(5.0, a.cast_range - 1.0)))
+	p.scatter_time = 0.0
+	p.targetable = true
+	if a.kind in ["reform", "flock_strike"]:
+		enemy.flock_by = p
+		enemy.flock_stacks = 1
+		enemy.flock_time = 5.0
 	ally.hp = ally.max_hp * 0.5
 	ally.shield = 0.0
 	p.shield = 0.0
@@ -321,13 +343,13 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	var mana_before: float = p.mana
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
-	if a.kind == "pet_leap":
+	if a.kind in ["pet_leap", "reform", "flock_strike"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -357,6 +379,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(enemy.slow_time > 0.0, label + ": slows")
 			if a.kind == "engage_dash":
 				_check(_flat(p.global_position, me) > 1.0, label + ": dashes in")
+				if a.self_shield > 0.0:
+					_check(p.shield > 0.0, label + ": shields you")
 			if a.sight_cap_radius > 0.0 and a.sight_cap_duration > 0.0:
 				_check(enemy.sight_cap_time > 0.0, label + ": caps the target's sight")
 			if a.shred_pct > 0.0:
@@ -443,6 +467,42 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			for n in game.world.get_children():
 				if n is CorridorEffect:
 					n.queue_free()
+		"ally_link":
+			await _wait(0.4)
+			_check(not AbilityRunner.links_of(p).is_empty() and ally.damage_cut_time > 0.0, label + ": links the ally (damage cut)")
+			var gap_linked := _flat(p.global_position, ally.global_position)
+			_check(p.cast(a.key, ally.global_position), label + ": recast reels the ally in")
+			await _wait(maxf(a.delay, 0.3) + 0.4)
+			var gap_reeled := _flat(p.global_position, ally.global_position)
+			_check(gap_reeled < gap_linked - 1.0 and AbilityRunner.links_of(p).is_empty(), label + ": the ally comes to you (%.1f -> %.1f m)" % [gap_linked, gap_reeled])
+		"beacon":
+			await _wait(0.1)
+			var stars: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "star")
+			_check(not stars.is_empty(), label + ": plants the star")
+			for n in stars:
+				n.queue_free()
+		"scatter":
+			_check(p.scatter_time > 0.0 and not p.targetable and not p.can_cast("Q"), label + ": scattered (untargetable, can't cast)")
+			await _wait(a.duration + 0.2)
+			_check(p.targetable, label + ": reforms")
+		"reform":
+			await _wait(0.2)
+			_check(enemy.hp < hp_before and _flat(p.global_position, enemy.global_position) < 2.5, label + ": blinks onto the marked enemy and hits it (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"flock_strike":
+			await _wait(a.delay + 0.4 + a.pass_interval * a.passes + 0.3)
+			_check(enemy.hp < hp_before, label + ": the flock hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"wall":
+			await _wait(a.delay + 0.1)
+			var walls: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "wall")
+			_check(not walls.is_empty() and Construct.blocks(enemy.team, me + Vector3(8, 1, 0), me + Vector3(-1, 1, 0)), label + ": the wall stops an enemy shot across it")
+			for n in walls:
+				n.queue_free()
+		"dock_ring":
+			await _wait(a.delay + 0.5)
+			var rings: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "ring")
+			_check(not rings.is_empty() and _flat(enemy.global_position, me) >= a.radius, label + ": the ring pushes the enemy out (%.1f m)" % _flat(enemy.global_position, me))
+			for n in rings:
+				n.queue_free()
 		"pet_leap":
 			await _wait(a.delay + 1.0)
 			_check(enemy.hp < hp_before, label + ": the pet lands on the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])

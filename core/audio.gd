@@ -90,7 +90,10 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	# Astronaut's new kinds borrow the nearest generic cast sound.
 	"ally_pull": "cast_hook", "pin_shot": "cast_skillshot", "corridor": "cast_dash",
 	# Goobler's pet orders.
-	"pet_leap": "cast_engage_dash", "pet_frenzy": "cast_haste", "pet_heel": "cast_shield", "pet_grow": "cast_area"}
+	"pet_leap": "cast_engage_dash", "pet_frenzy": "cast_haste", "pet_heel": "cast_shield", "pet_grow": "cast_area",
+	# Lodestar, Corvid and Drydock.
+	"ally_link": "cast_hook", "beacon": "cast_area", "scatter": "cast_dash", "reform": "cast_dash",
+	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).

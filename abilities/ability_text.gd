@@ -47,6 +47,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 	var dur := _ranked(a, "duration", "duration_per_rank", rank)
 	var s := ""
 	match a.kind:
+		"skillshot" when _field(a, "shots", 1) > 1:
+			s = "Fires %d shots in a fan up to %s m. Each hits the first enemy in its path for %s damage; a target hit by more than one takes %d%% from each extra shot." % [a.shots, rng, dmg, roundi(a.extra_shot_share * 100.0)]
 		"skillshot":
 			if _field(a, "pierce", false):
 				s = "Fires a shot up to %s m that hits every enemy in its line for %s damage." % [rng, dmg]
@@ -88,6 +90,36 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			if _field(a, "refresh_on_takedown", 0.0) > 0.0:
 				s += " A Voyager takedown adds %s s." % _n(a.refresh_on_takedown)
 			s += " Needs your pet online."
+		"ally_link":
+			s = "Links %s to you for %s s. They take %s%% less damage and get your passive's speed. Recast while linked to reel them to your side." % ["up to %d allies within %s m" % [a.max_links, rng] if a.max_links > 1 else "the ally nearest the cursor within %s m" % rng, dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0)]
+			if a.damage > 0.0:
+				s += " Reeling shields them for %s." % dmg
+		"beacon":
+			s = "Plants a star at the cursor (up to %s m away) for %s s. Allies within %s m who move toward it get %d%% move speed, and each gets a %s shield when it reaches the star. When it ends, enemies within %s m of it are stunned." % [rng, dur, _n(a.beacon_range), roundi(a.move_speed_pct * 100.0), dmg, rad]
+			if a.replant_window > 0.0:
+				s += " Can be planted again within %s s." % _n(a.replant_window)
+		"scatter":
+			s = "Breaks into a flock for %s s: you can't be targeted and move %d%% faster, but can't attack or cast." % [dur, roundi(a.move_speed_pct * 100.0)]
+			if a.phase_after > 0.0:
+				s += " You stay hidden for %s s after you reform, unless an enemy is next to you." % _n(a.phase_after)
+		"reform":
+			s = "Blinks to the enemy nearest the cursor within %s m that carries your Flock Mark and hits it for %s damage." % [rng, dmg]
+			if a.revealed_range > 0.0:
+				s += " Reaches %s m on a revealed enemy Voyager." % _n(a.revealed_range)
+			if a.refund_on_kill > 0.0:
+				s += " Refunds %d%% of the cooldown if it dies within 3 s." % roundi(a.refund_on_kill * 100.0)
+		"flock_strike":
+			s = "After %s s, dashes through the enemy Voyager nearest the cursor within %s m, hitting it for %s damage, then your flock passes through it %d times, %s s apart, for %s damage each." % [_n(a.delay), rng, dmg, a.passes, _n(a.pass_interval), dmg]
+		"wall":
+			s = "After %s s, raises a %s m scaffold wall at the cursor (up to %s m away) for %s s. Enemy shots that reach it stop; units walk through." % [_n(a.delay), _n(a.wall_length), rng, dur]
+			if a.regen_pct > 0.0:
+				s += " Allies on your side of it regenerate %s%% of their max health per second." % _n(a.regen_pct * 100.0)
+			if a.blocks_dashes:
+				s += " It also stops enemy dashes."
+		"dock_ring":
+			s = "After %s s, builds a %s m ring around you for %s s. Enemies inside are pushed to its edge, enemy shots from outside stop at it, and allies inside heal %s%% of their max health over its duration." % [_n(a.delay), rad, dur, _ranked_scaled(a, "ring_heal_pct", "ring_heal_pct_per_rank", rank, 100.0)]
+			if a.cleanses:
+				s += " Allies inside are cleansed when it goes up."
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			if a.delay > 0.05:
@@ -188,7 +220,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel"] \
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike"] \
 		or (a.kind == "blink" and _field(a, "blink_burst", false))
 
 
@@ -258,6 +290,22 @@ static func _nebula_text(a: AbilityData, rank: int) -> PackedStringArray:
 ## Sentences for the "Talent effects" fields (normally switched on by talents).
 static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 	var parts := PackedStringArray()
+	if _field(a, "max_hp_ratio", 0.0) > 0.0:
+		parts.append("Damage grows with %s%% of your max health." % _n(a.max_hp_ratio * 100.0))
+	if _field(a, "ally_pass_shield", 0.0) > 0.0:
+		parts.append("Shields the first ally it passes through for %s." % _ranked(a, "ally_pass_shield", "ally_pass_shield_per_rank", 0))
+	if _field(a, "max_hits", 0) > 1 and not _field(a, "pierce", false):
+		parts.append("Hits up to %d enemies." % a.max_hits)
+	if _field(a, "wall_speedup", 0.0) > 0.0:
+		parts.append("Hitting an enemy Voyager makes your next wall go up %s s faster." % _n(a.wall_speedup))
+	if _field(a, "removes_slows", false) and not _field(a, "cleanses", false):
+		parts.append("Removes slows.")
+	if _field(a, "self_shield", 0.0) > 0.0:
+		parts.append("Shields you for %s%s for %s s." % [_ranked(a, "self_shield", "self_shield_per_rank", 0), (" (+%d%% of your bonus health)" % roundi(a.bonus_hp_ratio * 100.0)) if a.bonus_hp_ratio > 0.0 else "", _n(maxf(a.duration, 1.0))])
+	if _field(a, "recast_window", 0.0) > 0.0 and a.kind == "engage_dash":
+		parts.append("Recast within %s s to dash back." % _n(a.recast_window))
+	if _field(a, "recast_window", 0.0) > 0.0 and a.kind == "reform":
+		parts.append("Can be cast again within %s s on a different marked enemy." % _n(a.recast_window))
 	if _field(a, "burn_share", 0.0) > 0.0:
 		parts.append("Burns for %s%% of the hit over %s s." % [_n(a.burn_share * 100.0), _n(a.burn_duration)])
 	if _field(a, "heal_cut_pct", 0.0) > 0.0:

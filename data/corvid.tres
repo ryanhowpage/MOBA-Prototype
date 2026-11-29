@@ -1,0 +1,193 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Peck Swarm"
+kind = "skillshot"
+cooldown = 7.0
+mana_cost = 35.0
+damage = 55.0
+bonus_ad_ratio = 0.7
+damage_type = "kinetic"
+cast_range = 7.0
+speed = 20.0
+width = 0.45
+shots = 3
+spread_deg = 24.0
+extra_shot_share = 0.5
+damage_per_rank = 30.0
+cooldown_per_rank = -0.667
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Scatter"
+kind = "scatter"
+cooldown = 18.0
+mana_cost = 40.0
+damage = 0.0
+duration = 1.0
+move_speed_pct = 0.4
+duration_per_rank = 0.1
+cooldown_per_rank = -1.667
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Reform"
+kind = "reform"
+cooldown = 14.0
+mana_cost = 45.0
+damage = 50.0
+bonus_ad_ratio = 0.5
+damage_type = "kinetic"
+cast_range = 8.0
+refund_on_kill = 0.6
+damage_per_rank = 30.0
+cooldown_per_rank = -1.333
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Flock Strike"
+kind = "flock_strike"
+cooldown = 90.0
+mana_cost = 100.0
+damage = 80.0
+bonus_ad_ratio = 0.4
+damage_type = "kinetic"
+cast_range = 6.0
+delay = 0.3
+speed = 22.0
+passes = 3
+pass_interval = 0.25
+damage_per_rank = 40.0
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Flock Mark"
+description = "Corvid's attacks and abilities leave a drone on the enemy hit, up to 3, for 5 s. Her next hit on an enemy with 3 drones pops them for 40 + 6% of its missing health bonus kinetic damage and reveals it for 3 s."
+trigger = "flock_mark"
+effect = "bonus_damage"
+count = 3
+duration = 5.0
+amount = 40.0
+missing_hp_share = 0.06
+damage_type = "kinetic"
+reveal_duration = 3.0
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Tight Formation"
+description = "Peck Swarm's drones fly in a narrower fan and 30% faster."
+ability_mods = {"Q": {"spread_deg": -12.0, "speed": 6.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Wide Net"
+description = "Peck Swarm sends five drones."
+ability_mods = {"Q": {"shots": 2, "spread_deg": 16.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Shadow Flock"
+description = "Scatter also hides Corvid for 1 s after she reforms, unless an enemy is next to her."
+ability_mods = {"W": {"phase_after": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Long Scatter"
+description = "Scatter lasts 0.5 s longer."
+ability_mods = {"W": {"duration": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Hunting Call"
+description = "Reform reaches 12 m on an enemy Voyager revealed by Flock Mark."
+ability_mods = {"E": {"revealed_range": 12.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Second Pass"
+description = "Reform can be cast again within 3 s on a different marked enemy."
+ability_mods = {"E": {"recast_window": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Full Flock"
+description = "Flock Strike makes five passes."
+ability_mods = {"R": {"passes": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Feeding Frenzy"
+description = "A takedown during Flock Strike resets Reform and Scatter."
+ability_mods = {"R": {"takedown_resets": PackedStringArray("E", "W")}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Corvid"
+champion_class = "Assassin"
+color_tint = Color(0.55, 0.5, 0.75, 1)
+title = "The Scattered Eye"
+faction = "Kestrel"
+lore = "A Kestrel recon pilot who wired herself into a swarm of scout drones, and can now break apart into them. Her squadron never found the body. She prefers it that way."
+description = "An assassin who marks, scatters and reforms. Tag a target with Peck Swarm, slip through danger with Scatter, blink onto anything marked with Reform, and finish it with Flock Strike. Three drones on a target pop for missing-health damage."
+max_hp = 560.0
+hp_per_level = 90.0
+hp_regen = 1.6
+max_mana = 280.0
+mana_per_level = 24.0
+mana_regen = 3.0
+attack_damage = 60.0
+ad_per_level = 3.2
+attack_speed = 0.68
+attack_range = 1.8
+windup_fraction = 0.22
+projectile_speed = 0.0
+armor = 26.0
+armor_per_level = 3.8
+energy_resist = 30.0
+energy_resist_per_level = 1.25
+move_speed = 3.9
+sight_radius = 10.0
+skill_priority = PackedStringArray("Q", "E", "W")
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

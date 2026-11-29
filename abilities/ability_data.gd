@@ -57,6 +57,36 @@ extends Resource
 ##             with `allies_only`), rides it to the far end at
 ##             `ride_speed_mult` times its move speed and can't act until it
 ##             gets there. See abilities/corridor_effect.gd.
+## ally_link: links the ally nearest the cursor within cast_range for
+##             `duration` seconds (max_links allies with a talent): they take
+##             damage_cut_pct less damage and get the caster's passive speed.
+##             Recast while linked to reel every linked ally to the caster's
+##             side (like ally_pull, with pull_share and `damage` as a shield).
+## beacon:    plants a star at the cursor (up to cast_range) for `duration`
+##             seconds (abilities/construct.gd). Allies within beacon_range who
+##             move toward it get move_speed_pct; each gets a `damage` shield
+##             the first time it reaches the star. When it ends, enemies within
+##             `radius` are stunned for stun_duration.
+## scatter:   the caster breaks into a flock for `duration` seconds: it can't
+##             be targeted, moves move_speed_pct faster, and can't attack or
+##             cast. With phase_after > 0 it is hidden that long after it reforms.
+## reform:    blinks next to the enemy nearest the cursor within cast_range
+##             that carries the caster's Flock Mark and hits it for `damage`.
+##             If that target dies within 3 s, refund_on_kill of the cooldown
+##             comes back.
+## flock_strike: after `delay`, dashes through the enemy champion nearest
+##             the cursor within cast_range (hitting it once), then the flock
+##             passes through it `passes` times, pass_interval apart, each
+##             hit for `damage`.
+## wall:      after `delay`, raises a wall wall_length long at the cursor (up
+##             to cast_range), across the line from the caster, for `duration`
+##             seconds. Enemy skillshots and attack projectiles that cross it
+##             stop; units walk through. Allies on the caster's side within
+##             3 m regenerate regen_pct of their max health per second.
+## dock_ring: after `delay`, builds a ring of `radius` around the caster for
+##             `duration` seconds. Enemies inside are pushed to its edge, enemy
+##             shots from outside stop at it, and allies inside heal
+##             ring_heal_pct of their max health over its duration.
 ## global_sight_cap: every living enemy champion, anywhere, has its sight
 ##             capped at `sight_cap_radius` meters for `sight_cap_duration`
 ##             seconds (Wane's Nightfall). Wards, towers and minions still see.
@@ -100,7 +130,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -218,6 +248,63 @@ extends Resource
 ## when it ends you lose end_hp_cost_pct of your current health (never lethal).
 @export var lifesteal_buff_pct := 0.0
 @export var end_hp_cost_pct := 0.0
+@export_group("New Voyagers (BETA)")
+## skillshot: also shields the first ally it passes through for this much.
+@export var ally_pass_shield := 0.0
+@export var ally_pass_shield_per_rank := 0.0
+## skillshot: hits this many enemies before stopping (0 = the pierce flag
+## decides: one, or all).
+@export var max_hits := 0
+## skillshot: fires this many shots in a fan spread_deg wide. A target hit by
+## more than one takes extra_shot_share of the damage from each extra shot.
+@export var shots := 1
+@export var spread_deg := 0.0
+@export var extra_shot_share := 0.5
+## Damage also grows with this share of the caster's max health.
+@export var max_hp_ratio := 0.0
+## skillshot: an enemy champion hit makes the caster's next wall go up this
+## many seconds faster.
+@export var wall_speedup := 0.0
+## ally_shield: also removes slows from everyone it lands on.
+@export var removes_slows := false
+## ally_shield: allies within ally_radius of the target (not the target)
+## get this share of the shield.
+@export var splash_share := 1.0
+## ally_link: damage reduction on linked allies, and how many at once.
+@export var damage_cut_pct := 0.0
+@export var damage_cut_pct_per_rank := 0.0
+@export var max_links := 1
+## ally_link / reform / engage_dash: share of the way an ally is reeled in.
+@export var pull_share_link := 1.0
+## beacon: allies this close who move toward the star get move_speed_pct.
+@export var beacon_range := 14.0
+## beacon: the star can be planted again within this many seconds (0 = once).
+@export var replant_window := 0.0
+## scatter: hidden this long after reforming, unless next to an enemy.
+@export var phase_after := 0.0
+## reform: range when the target was revealed by Flock Mark (0 = cast_range).
+@export var revealed_range := 0.0
+## reform: share of the cooldown refunded if the target dies within 3 s.
+@export var refund_on_kill := 0.0
+## flock_strike: passes after the dash, and the time between them.
+@export var passes := 3
+@export var pass_interval := 0.25
+## flock_strike: a takedown during it resets these ability keys' cooldowns.
+@export var takedown_resets: PackedStringArray = PackedStringArray()
+## wall: its length; whether it also stops enemy dashes that would cross it;
+## regen for allies behind it.
+@export var wall_length := 5.0
+@export var blocks_dashes := false
+@export var regen_pct := 0.0
+## dock_ring: share of max health allies inside heal over its duration, and
+## whether it cleanses them when it goes up.
+@export var ring_heal_pct := 0.0
+@export var ring_heal_pct_per_rank := 0.0
+## engage_dash: also shields the caster for this much (plus bonus_hp_ratio of
+## its bonus health) for `duration` seconds.
+@export var self_shield := 0.0
+@export var self_shield_per_rank := 0.0
+
 @export_group("Pets")
 ## pet_leap: a second ram right after the first, for this share of its damage
 ## (0 = one ram).
@@ -315,13 +402,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap"] or (kind == "blink" and blink_burst)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike"] or (kind == "blink" and blink_burst)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple"]
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike"]
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.
@@ -349,6 +436,10 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.sight_cap_duration = maxf(0.0, sight_cap_duration + sight_cap_duration_per_rank * n)
 	c.attack_speed_pct = attack_speed_pct + attack_speed_pct_per_rank * n
 	c.pet_bonus_hp = pet_bonus_hp + pet_bonus_hp_per_rank * n
+	c.ally_pass_shield = ally_pass_shield + ally_pass_shield_per_rank * n
+	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)
+	c.ring_heal_pct = ring_heal_pct + ring_heal_pct_per_rank * n
+	c.self_shield = self_shield + self_shield_per_rank * n
 	for f in mods:
 		if not (f in c):
 			continue
@@ -360,6 +451,8 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 				c.set(f, cur + int(mods[f]))
 			TYPE_BOOL:
 				c.set(f, bool(mods[f]))
+			TYPE_PACKED_STRING_ARRAY:
+				c.set(f, PackedStringArray(mods[f]))
 	c.charges = maxi(c.charges, 1)
 	c.slow_pct = clampf(c.slow_pct, 0.0, 0.9)
 	c.delay = maxf(c.delay, 0.0)

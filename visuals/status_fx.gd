@@ -18,7 +18,7 @@ extends Node3D
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged"]
+	"frenzied", "hunted", "enlarged", "flocked", "scattered"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -44,6 +44,9 @@ const PUPPET_SIGHT_CAP := 4.0
 const FLAG_FRENZIED := 1 << 26
 const FLAG_HUNTED := 1 << 27
 const FLAG_ENLARGED := 1 << 28
+## Corvid: Flock Mark drones on a unit, and Corvid scattered into her flock.
+const FLAG_FLOCKED := 1 << 29
+const FLAG_SCATTERED := 1 << 30
 
 ## Colors, one per status, picked to stay apart from each other and from the
 ## team colors.
@@ -55,6 +58,7 @@ const COLORS := {
 	"leashed": Color("FFB347"),
 	"sight_capped": Color("5B3FD0"), "grounded": Color("FF9A3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
 	"frenzied": Color("FFC93C"), "hunted": Color("FF4F6D"), "enlarged": Color("FF7A3A"),
+	"flocked": Color("2B2F3A"), "scattered": Color("101218"),
 }
 
 var unit: Node3D
@@ -132,6 +136,10 @@ static func active(u) -> Dictionary:
 		on["shredded"] = true
 	if _num(u, "mark_time") > 0.0 or _num(u, "brand_time") > 0.0:
 		on["marked"] = true
+	if _num(u, "flock_stacks") > 0.0:
+		on["flocked"] = true
+	if _num(u, "scatter_time") > 0.0:
+		on["scattered"] = true
 	if _num(u, "frenzy_time") > 0.0:
 		on["frenzied"] = true
 	if _num(u, "hunted_time") > 0.0:
@@ -150,7 +158,8 @@ static func extra_flags(u) -> int:
 			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED],
 			["sight_capped", FLAG_SIGHT_CAPPED], ["grounded", FLAG_GROUNDED], ["shredded", FLAG_SHREDDED],
 			["marked", FLAG_MARKED],
-			["frenzied", FLAG_FRENZIED], ["hunted", FLAG_HUNTED], ["enlarged", FLAG_ENLARGED]]:
+			["frenzied", FLAG_FRENZIED], ["hunted", FLAG_HUNTED], ["enlarged", FLAG_ENLARGED],
+			["flocked", FLAG_FLOCKED], ["scattered", FLAG_SCATTERED]]:
 		if on.has(pair[0]):
 			f |= pair[1]
 	return f
@@ -172,6 +181,8 @@ static func apply_extra_flags(u, flags: int) -> void:
 	u.shred_stacks = 1 if flags & FLAG_SHREDDED else 0
 	u.mark_time = 1.0 if flags & FLAG_MARKED else 0.0
 	u.hunted_time = 1.0 if flags & FLAG_HUNTED else 0.0
+	u.flock_stacks = 1 if flags & FLAG_FLOCKED else 0
+	u.scatter_time = 1.0 if flags & FLAG_SCATTERED else 0.0
 	if u is Pet:
 		u.frenzy_time = 1.0 if flags & FLAG_FRENZIED else 0.0
 		u.grow_time = 1.0 if flags & FLAG_ENLARGED else 0.0
@@ -190,6 +201,11 @@ static func _num(u, field: String) -> float:
 
 func _show(n: Node3D, on: bool) -> void:
 	n.set_meta("on", on)
+	if n.name == "scattered" and unit != null and is_instance_valid(unit):
+		# Scatter: the body is gone, only the flock shows.
+		var m = unit.get("model")
+		if m != null and is_instance_valid(m):
+			m.visible = not on
 	for c in n.get_children():
 		if c is CPUParticles3D:
 			c.emitting = on
@@ -362,6 +378,47 @@ func _build(id: String) -> Node3D:
 				spin.add_child(r)
 			_emit(n, {"tex": "ring", "col": c, "ring": [0.3 * sc, 0.32 * sc], "pos": Vector3(0, 0.05, 0), "amount": 6,
 				"life": 0.9, "speed": 0.0, "size": 0.5})
+		"flocked":
+			# Flock Mark: small black drones with pinpoint eyes circling the head.
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 3.2
+			n.add_child(spin)
+			for i in 3:
+				var dr := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.14, 0.06, 0.2)
+				dr.mesh = bm
+				dr.material_override = DarkRelay.hull_mat(c)
+				var ang := TAU * i / 3.0
+				dr.position = Vector3(cos(ang) * (unit.radius + 0.3), 2.0 * sc, sin(ang) * (unit.radius + 0.3))
+				dr.rotation.y = -ang
+				spin.add_child(dr)
+				var eye := MeshInstance3D.new()
+				var em := SphereMesh.new()
+				em.radius = 0.03
+				em.height = 0.06
+				eye.mesh = em
+				eye.material_override = DarkRelay.glow_mat(Color(1.0, 0.3, 0.35), 3.0)
+				eye.position = Vector3(0, 0, 0.1)
+				dr.add_child(eye)
+		"scattered":
+			# Scatter: a tight cloud of dark drones where the body was.
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 6.0
+			n.add_child(spin)
+			for i in 10:
+				var dr := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.16, 0.07, 0.22)
+				dr.mesh = bm
+				dr.material_override = DarkRelay.hull_mat(c)
+				var ang := TAU * i / 10.0
+				var rr := 0.35 + 0.25 * float(i % 3)
+				dr.position = Vector3(cos(ang) * rr, (0.5 + 0.35 * float(i % 4)) * sc, sin(ang) * rr)
+				dr.rotation.y = -ang
+				spin.add_child(dr)
+			_emit(n, {"tex": "smoke", "col": Color(0.1, 0.1, 0.14, 0.5), "sphere": 0.6 * sc, "pos": chest, "amount": 10,
+				"life": 0.5, "speed": 0.8, "size": 0.5})
 		"enlarged":
 			# Red Giant: a slow red-orange heat haze rising off the body.
 			_emit(n, {"tex": "smoke", "col": Color(c, 0.55), "sphere": 0.5 * sc, "pos": chest, "amount": 12,

@@ -216,6 +216,20 @@ var last_hit_at := -100.0
 ## of the last hits, and target -> match time it can be Hunted again.
 var _hunt_hits := {}
 var _hunt_ready := {}
+## New BETA Voyagers: Scaffold Wall goes up this much faster after a Rivet Gun
+## hit; Reform's kill refund watch; Flock Strike's takedown resets; Scatter's
+## hide-after; Tow Back's start point; Running Repairs' last hit time.
+var wall_speedup := 0.0
+var _refund_watch := {}
+var _reset_keys := PackedStringArray()
+var _reset_until := 0.0
+var _phase_at := -1.0
+var _phase_secs := 0.0
+var _dash_origin = null
+var _recast_point = null
+var _recast_exclude = null
+var _last_damaged_at := -100.0
+var _aura_left := 0.0
 ## Ability key -> match time until which casting it again recasts it
 ## (AbilityData.recast_window: Orbital Swap).
 var _recast_until := {}
@@ -562,6 +576,12 @@ func _simulate(delta: float) -> void:
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	if data != null and data.passive != null and data.passive.sample_interval > 0.0:
 		_tick_samples()
+	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs"]:
+		_tick_aura(delta)
+	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
+		_phase_at = -1.0
+		if not _enemy_within(2.5):
+			start_phase(_phase_secs)
 	if hot_time > 0.0:
 		heal(hot_rate * minf(delta, hot_time), hot_source)
 		hot_time = maxf(0.0, hot_time - delta)
@@ -811,6 +831,8 @@ func can_cast(key: String) -> bool:
 	if ranks.get(key, 0) <= 0:
 		return false
 	var a: AbilityData = abilities[key]
+	if scatter_time > 0.0:
+		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		return true
 	if grounded_time > 0.0 and a.is_mobility():
@@ -889,6 +911,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	expose_from_cloud()
 	if model != null:
 		model.on_cast(a.kind)
+	_dash_origin = global_position if a.kind == "engage_dash" else null
+	_recast_point = target_point
 	AbilityRunner.execute(self, a, target_point)
 	if a.kind == "pet_heel":
 		if not pet_was_up:
@@ -896,6 +920,13 @@ func cast(key: String, target_point: Vector3) -> bool:
 			cooldowns[key] *= a.rebuild_cooldown_mult
 		elif a.recast_window > 0.0:
 			_recast_until[key] = Game.match_time + a.recast_window
+	elif a.kind == "ally_link":
+		# Recast while linked to reel the ally in.
+		_recast_until[key] = Game.match_time + a.duration
+	elif a.recast_window > 0.0:
+		_recast_until[key] = Game.match_time + a.recast_window
+	elif a.replant_window > 0.0:
+		_recast_until[key] = Game.match_time + a.replant_window
 	_passive_event("ability_cast", null)
 	return true
 
@@ -1016,6 +1047,8 @@ func why_cannot_spell(index: int) -> String:
 		return "In stasis"
 	if is_stunned() and s.kind != "cleanse":
 		return "Stunned"
+	if s.kind == "blink" and is_grounded():
+		return "Grounded"
 	if is_channeling() and s.kind == "transit":
 		return "Already channeling"
 	return ""
@@ -1047,8 +1080,6 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	return true
 
 
-	if s.kind == "blink" and is_grounded():
-		return "Grounded"
 ## Starts slot `index`'s fixed cooldown (ability haste doesn't shorten it).
 func start_spell_cooldown(index: int) -> void:
 	var s := spell(index)
@@ -1272,6 +1303,7 @@ func talents_for(key: String) -> Array:
 
 ## Called by AbilityRunner when one of this champion's abilities damages `target`.
 func on_ability_hit(target) -> void:
+	note_flock_hit(target)
 	if target != null and is_instance_valid(target) and target.is_champion:
 		_passive_event("ability_hit", target)
 
@@ -1279,6 +1311,10 @@ func on_ability_hit(target) -> void:
 ## Called by Game when this champion kills an enemy champion.
 func on_takedown(victim) -> void:
 	_passive_event("takedown", victim)
+	if Game.match_time <= _reset_until:
+		for k in _reset_keys:
+			if cooldowns.has(k):
+				cooldowns[k] = 0.0
 	if pet_up():
 		pet.on_owner_takedown()
 	Relics.on_takedown(self)
@@ -1451,6 +1487,8 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
 	note_dash()
 	dashing = true
+	if not Construct.barriers.is_empty():
+		dest = Construct.clip_dash(team, global_position, dest)
 	_dash_target = Game.clamp_near(global_position, dest)
 	_dash_speed = spd
 	_dash_arrive = on_arrive
@@ -1735,6 +1773,7 @@ func apply_wounds(strength: float, duration: float) -> void:
 
 func _on_attack_landed(target, amount: float) -> void:
 	note_hunt_hit(target, false)
+	note_flock_hit(target)
 	var steal := lifesteal + (surge_lifesteal if surge_time > 0.0 else 0.0)
 	if steal > 0.0:
 		heal(amount * steal, self)
@@ -1780,6 +1819,12 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 func _on_any_unit_died(u, killer) -> void:
 	if puppet:
 		return
+	if _refund_watch.has(u):
+		var w: Array = _refund_watch[u]
+		_refund_watch.erase(u)
+		if Game.match_time <= float(w[1]) and cooldowns.has(w[0].key):
+			var a: AbilityData = w[0]
+			cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * a.refund_on_kill)
 	if inventory != null and u != self:
 		inventory.on_unit_died(u, killer)
 
@@ -1803,6 +1848,8 @@ func _on_knocked() -> void:
 
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
+	if _amount > 0.0:
+		_last_damaged_at = Game.match_time
 	if _source != null and is_instance_valid(_source) and _source.is_champion and _source.team != team:
 		last_hit_by = _source
 		last_hit_at = Game.match_time
@@ -1864,3 +1911,88 @@ func _respawn() -> void:
 	Game.emit_fx("respawn", self)
 	if pet != null and is_instance_valid(pet) and not puppet:
 		pet.rebuild(1.0)
+
+
+# ------------------------------------------------------------ new BETA Voyagers
+
+## Flock Mark (passive trigger "flock_mark"): each hit leaves a drone on the
+## enemy, up to `count`; a hit on one that already has them all pops them.
+func note_flock_hit(target) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "flock_mark" or target == null or not is_instance_valid(target):
+		return
+	if not target.alive or target.team == team or target.is_structure or target.is_ward:
+		return
+	if target.flock_by != self:
+		target.flock_by = self
+		target.flock_stacks = 0
+	if target.flock_stacks >= p.count:
+		target.flock_stacks = 0
+		target.flock_time = 0.0
+		target.flock_by = null
+		var bonus := p.amount_for(self) + p.missing_hp_share * maxf(0.0, target.max_hp - target.hp)
+		Game.emit_fx("passive", self, null, {"target": target, "flock_pop": true})
+		target.take_damage(bonus, self, p.damage_type_id())
+		if p.reveal_duration > 0.0 and is_instance_valid(target):
+			target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
+		return
+	target.flock_stacks += 1
+	target.flock_time = p.duration
+
+
+## True North and Running Repairs, a few times a second.
+func _tick_aura(delta: float) -> void:
+	_aura_left -= delta
+	if _aura_left > 0.0:
+		return
+	_aura_left = 0.25
+	var p: PassiveData = data.passive
+	if p.effect == "toward_haste":
+		for u in Game.units:
+			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+				continue
+			if Game.flat_dist(u.global_position, global_position) <= p.radius and Construct.moving_toward(u, global_position):
+				u.apply_haste(p.move_speed_pct, 0.0, 0.4)
+	elif p.effect == "repairs":
+		if Game.match_time - _last_damaged_at < p.idle_time:
+			return
+		heal(max_hp * p.regen_pct * 0.25, self)
+		for u in Game.units:
+			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+				continue
+			if Game.flat_dist(u.global_position, global_position) <= p.radius:
+				u.heal(u.max_hp * p.ally_regen_pct * 0.25, self)
+
+
+## An ally this champion just healed, shielded or linked (True North gives
+## them its speed for the passive's duration).
+func on_support(u) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.effect != "toward_haste" or u == self or u == null or not is_instance_valid(u):
+		return
+	u.apply_haste(p.move_speed_pct, 0.0, p.duration)
+
+
+## Scatter (with phase_after): hidden `secs` seconds once it has reformed,
+## `after` seconds from now, unless an enemy is close.
+func queue_phase(after: float, secs: float) -> void:
+	_phase_at = Game.match_time + after
+	_phase_secs = secs
+
+
+func _enemy_within(r: float) -> bool:
+	for e in Game.enemies_of(team):
+		if (e.is_champion or e is Minion) and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
+			return true
+	return false
+
+
+## Reform: if `t` dies within `secs`, refund the ability's refund_on_kill.
+func watch_refund(t, a: AbilityData, secs: float) -> void:
+	_refund_watch[t] = [a, Game.match_time + secs]
+
+
+## Flock Strike (takedown_resets): a takedown within `secs` resets `keys`.
+func open_takedown_resets(keys: PackedStringArray, secs: float) -> void:
+	_reset_keys = keys
+	_reset_until = Game.match_time + secs

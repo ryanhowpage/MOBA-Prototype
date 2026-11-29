@@ -204,7 +204,15 @@ func _test_champion(d: ChampionData) -> void:
 		p.stun_time = 0.0
 		p.cooldowns[k] = 0.0
 		p.dashing = false
+		p.scatter_time = 0.0
+		p.targetable = true
 		await _frames(2)
+		if a.kind in ["reform", "flock_strike"]:
+			# Reform needs Flock Mark on the target; both need fresh vision of it.
+			enemy.flock_by = p
+			enemy.flock_stacks = 1
+			enemy.flock_time = 5.0
+			await get_tree().create_timer(0.3).timeout
 		_events.clear()
 		var before := _fx_count()
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
@@ -440,6 +448,11 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.mark_time = t
 		"hunted":
 			u.hunted_time = t
+		"flocked":
+			u.flock_stacks = 2 if on else 0
+			u.flock_time = t
+		"scattered":
+			u.scatter_time = t
 		"frenzied":
 			u.frenzy_time = t
 		"enlarged":
@@ -458,7 +471,7 @@ func _test_online() -> void:
 	var puppet = champs[1]
 	var server := DedicatedServer.new()
 	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen", "leashed",
-		"sight_capped", "grounded", "shredded", "marked", "hunted"]
+		"sight_capped", "grounded", "shredded", "marked", "hunted", "flocked", "scattered"]
 	for id in extra:
 		_clear(u)
 		_set_status(u, id, true)

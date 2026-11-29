@@ -244,6 +244,30 @@ def m_slag(P, s):  # Crucible: bubbling molten slag and a quench hiss
     return mix(bub, hiss)
 
 
+def m_starlight(P, s):  # Lodestar: a bright rising star chime over a soft pad
+    d = 0.45
+    n = int(SR * d)
+    pad = osc(sweep(440, 660, d), shape="sine") * env(n, 0.04, 0.15, 0.5, 0.2) * 0.25
+    chimes = mix(*[at(fm(f, 2.0, 0.9, 0.25) * perc(int(SR * 0.25), decay=0.07), t)
+                   for f, t in [(1760, 0.0), (2200, 0.07), (2640, 0.14)]]) * 0.3
+    return mix(pad, chimes)
+
+
+def m_drones(P, s):  # Corvid: a swarm of tiny rotors buzzing past
+    d = 0.35
+    n = int(SR * d)
+    buzz = mix(*[at(osc(sweep(f, f * 1.3, 0.2), shape="square", pw=0.2) * env(int(SR * 0.2), 0.01, 0.05, 0.5, 0.08), t)
+                 for f, t in [(180, 0.0), (210, 0.04), (240, 0.09), (195, 0.13)]])
+    return lp2(buzz, 2200) * 0.35
+
+
+def m_dock(P, s):  # Drydock: a heavy clamp, a gantry groan and a weld hiss
+    clamp = lp2(noise(0.06), 900) * perc(int(SR * 0.06), decay=0.02) * 1.3
+    groan = lp2(osc(sweep(90, 60, 0.35), shape="saw"), 600) * env(int(SR * 0.35), 0.02, 0.1, 0.5, 0.15) * 0.4
+    weld = highpass(noise(0.2), 4000) * env(int(SR * 0.2), 0.01, 0.05, 0.5, 0.1) * 0.25
+    return mix(clamp, at(groan, 0.03), at(weld, 0.12))
+
+
 # ------------------------------------------------------------------ profiles
 # pitch: multiplies every tone; wave: base timbre; fmr: FM ratio when wave is
 # "fm"; grit: bit depth for digital crunch (0 = clean); band: noise color;
@@ -271,6 +295,9 @@ PROFILES = {
     "rime":     dict(pitch=1.4, wave="tri", band=(4000, 10000), grit=0, tail=0.35, motif=m_ice, mg=0.9),
     "rivet":    dict(pitch=0.9, wave="square", band=(800, 4000), grit=0, tail=0.15, motif=m_rivet, mg=0.9),
     "goobler":  dict(pitch=0.8, wave="saw", band=(700, 4500), grit=4, tail=0.25, motif=m_winch, mg=0.85),
+    "lodestar": dict(pitch=1.25, wave="sine", band=(2500, 9000), grit=0, tail=0.4, motif=m_starlight, mg=0.85),
+    "corvid":   dict(pitch=1.15, wave="square", band=(1500, 6000), grit=5, tail=0.15, motif=m_drones, mg=0.9),
+    "drydock":  dict(pitch=0.55, wave="saw", band=(300, 2500), grit=3, tail=0.3, motif=m_dock, mg=0.9),
     "astronaut": dict(pitch=0.95, wave="sine", band=(1200, 7000), grit=0, tail=0.3, motif=m_suit, mg=0.8),
     "salvor":   dict(pitch=0.65, wave="saw", band=(300, 2500), grit=6, tail=0.2, motif=m_tug, mg=0.8),
     "shear":    dict(pitch=1.05, wave="fm", fmr=1.33, band=(4000, 10000), grit=0, tail=0.2, motif=m_torch, mg=0.8),
@@ -386,6 +413,8 @@ KINDS = {
     "field": (k_field, 0.9), "haste": (k_haste, 0.45), "repulse": (k_repulse, 0.6), "blink": (k_blink, 0.35),
     "pin_shot": (k_skillshot, 0.4), "ally_pull": (k_hook, 0.5), "corridor": (k_dash, 0.7),
     "global_sight_cap": (k_field, 0.9),
+    "ally_link": (k_hook, 0.5), "beacon": (k_field, 0.9), "scatter": (k_blink, 0.4), "reform": (k_blink, 0.35),
+    "flock_strike": (k_engage, 0.6), "wall": (k_shield, 0.7), "dock_ring": (k_repulse, 0.7),
     "pet_leap": (k_engage, 0.5), "pet_frenzy": (k_haste, 0.5), "pet_heel": (k_shield, 0.7), "pet_grow": (k_area, 0.6),
 }
 

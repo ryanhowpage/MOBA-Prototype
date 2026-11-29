@@ -95,9 +95,11 @@ signal disconnected
 ## 27: Null Buoys (unit kind "null_buoy", rpc_place_null_buoy).
 ## 28: Nebula-Touched Voyagers and their status flags (sight capped,
 ##     grounded, shredded, marked), on top of main's 27.
+## 30: Lodestar, Corvid and Drydock: "cons" effects (walls, rings, stars,
+##     links, flocks) and the flocked and scattered statuses (bits 29, 30).
 ## 29: pets (unit kind "pet" with its owner; Goobler's Pickler) and the
 ##     frenzied, hunted and enlarged statuses.
-const PROTOCOL_VERSION := 29
+const PROTOCOL_VERSION := 30
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1091,7 +1093,7 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 
 
 func _on_world_child(node: Node) -> void:
-	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect:
+	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct:
 		_new_effects.append(node)
 
 
@@ -1130,6 +1132,17 @@ func _collect_effects() -> Array:
 			fx = {"k": "field", "x": pos.x, "z": pos.z, "r": n.ability.radius,
 				"delay": maxf(0.0, n.ability.delay - n._time),
 				"dur": n.ability.duration, "st": n.fx_style}
+		elif n is Construct:
+			team = n.team
+			fx = {"k": "cons", "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
+				"x1": n.a.x, "z1": n.a.z, "x2": n.b.x, "z2": n.b.z, "r": n.radius,
+				"delay": maxf(0.0, n.delay - n._time), "dur": n.duration, "st": n.fx_style,
+				"src": _id_of(n.caster), "dst": _id_of(n.target),
+				"sr": n.ability.radius if n.ability != null else 0.0}
+			if n.kind in ["wall", "ring", "star"]:
+				# Built things show to both teams (counterplay).
+				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
+				continue
 		elif n is CorridorEffect:
 			team = n.team
 			fx = {"k": "corridor", "team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,

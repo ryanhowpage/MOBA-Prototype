@@ -14,6 +14,11 @@ extends Resource
 ## charged_attack: your next auto-attack once the internal `cooldown` is over
 ##                (Charged Glove: every 8 s).
 ## enemy_dash:    an enemy champion within `radius` of you starts a dash or blink.
+## flock_mark:   attacks and ability hits leave a drone on the enemy hit (up to
+##                `count`, lasting `duration` s). A hit on an enemy that already
+##                has `count` drones consumes them: `amount` (+ per level) +
+##                missing_hp_share of its missing health bonus damage, and
+##                reveal_duration seconds of reveal.
 ## pack_hunt:    the champion and its pet (ChampionData.pet) both hit the same
 ##                enemy within hunt_window seconds: it is Hunted for
 ##                mark_duration seconds, and the champion's next attack on it
@@ -61,10 +66,16 @@ extends Resource
 ## {10: {"W": {"ally_heal_share": 0.5}}, 20: {"R": {"cooldown": -20.0}}}.
 ## Talents change these numbers through TalentOption.passive_mods.
 
+## toward_haste (with "always"): allied champions within `radius` who move
+##                toward this champion get move_speed_pct; allies it heals,
+##                shields or links get it for `duration` seconds anywhere.
+## repairs (with "always"): after idle_time seconds without taking damage,
+##                regenerates regen_pct of max health per second, and allies
+##                within `radius` regenerate ally_regen_pct of theirs.
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "toward_haste", "repairs") var effect: String = "stats"
 
 @export_group("Trigger")
 ## attack_count: fires on every Nth landed auto-attack.
@@ -107,6 +118,14 @@ extends Resource
 @export var stats: Dictionary = {}
 ## effect "stats": item stat name -> bonus per champion level above 1.
 @export var stats_per_level: Dictionary = {}
+
+@export_group("New Voyagers (BETA)")
+## flock_mark: share of the target's missing health added to the pop.
+@export var missing_hp_share := 0.0
+## repairs: seconds without damage before it starts, and the regen shares.
+@export var idle_time := 4.0
+@export var regen_pct := 0.0
+@export var ally_regen_pct := 0.0
 
 @export_group("Pack hunt")
 ## pack_hunt: how close together the two hits must land, and how long the

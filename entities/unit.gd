@@ -166,6 +166,16 @@ var _taking_redirect := false
 ## this unit deals bonus damage while hunted_time lasts.
 var hunted_by = null
 var hunted_time := 0.0
+## Flock Mark (Corvid's passive): drones on this unit, whose they are, and how
+## long they stay.
+var flock_by = null
+var flock_stacks := 0
+var flock_time := 0.0
+## Guiding Link and the like: takes damage_cut less damage while it lasts.
+var damage_cut := 0.0
+var damage_cut_time := 0.0
+## Scatter (Corvid): broken into a flock; untargetable, can't attack or cast.
+var scatter_time := 0.0
 
 ## Sees stealthed units (wards) anywhere in its sight_radius (Survey Drone).
 var true_sight := false
@@ -190,6 +200,10 @@ var last_dash_at := -100.0
 ## long the mark lasts.
 var marked_by = null
 var mark_time := 0.0
+## Fixation Brand (a Starless item) marks on its own slot, so it never counts
+## as Vigil's Fixation mark and never overwrites it.
+var brand_by = null
+var brand_time := 0.0
 
 ## Seconds left during which this champion counts as having attacked an
 ## enemy champion. Nearby enemy minions and towers switch to it.
@@ -200,10 +214,6 @@ var attack_target = null
 var move_target = null           ## Vector3 or null.
 var _attack_cooldown := 0.0
 var _windup_left := -1.0
-## Fixation Brand (a Starless item) marks on its own slot, so it never counts
-## as Vigil's Fixation mark and never overwrites it.
-var brand_by = null
-var brand_time := 0.0
 
 # Visuals
 var team_color := Color.WHITE
@@ -263,20 +273,33 @@ func _simulate(delta: float) -> void:
 		mark_time = maxf(0.0, mark_time - delta)
 		if mark_time <= 0.0:
 			marked_by = null
+	if brand_time > 0.0:
+		brand_time = maxf(0.0, brand_time - delta)
+		if brand_time <= 0.0:
+			brand_by = null
 	if hunted_time > 0.0:
 		hunted_time = maxf(0.0, hunted_time - delta)
 		if hunted_time <= 0.0:
 			hunted_by = null
+	if flock_time > 0.0:
+		flock_time = maxf(0.0, flock_time - delta)
+		if flock_time <= 0.0:
+			flock_stacks = 0
+			flock_by = null
+	if damage_cut_time > 0.0:
+		damage_cut_time = maxf(0.0, damage_cut_time - delta)
+		if damage_cut_time <= 0.0:
+			damage_cut = 0.0
+	if scatter_time > 0.0:
+		scatter_time = maxf(0.0, scatter_time - delta)
+		if scatter_time <= 0.0:
+			_end_scatter()
 	if stasis_time > 0.0:
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
 			targetable = true
 		return
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
-	if brand_time > 0.0:
-		brand_time = maxf(0.0, brand_time - delta)
-		if brand_time <= 0.0:
-			brand_by = null
 	call_for_help_time = maxf(0.0, call_for_help_time - delta)
 	if shield_time > 0.0:
 		shield_time -= delta
@@ -401,6 +424,10 @@ func is_winding_up() -> bool:
 
 
 func _tick_combat(delta: float) -> void:
+	if scatter_time > 0.0:
+		attack_target = null
+		_windup_left = -1.0
+		return
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable or not Game.can_see(team, attack_target)):
 		attack_target = null
 		_windup_left = -1.0
@@ -480,6 +507,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		amount *= 1.0 - src.jam_dealt_cut
 	if jam_time > 0.0:
 		amount *= 1.0 + jam_taken_pct
+	if damage_cut_time > 0.0:
+		amount *= 1.0 - damage_cut
 	if guard_time > 0.0 and not _taking_redirect and guard_by != null and is_instance_valid(guard_by) \
 			and guard_by != self and guard_by.alive and not guard_by.in_stasis():
 		var moved := amount * guard_share
@@ -534,6 +563,30 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 
 func _on_damaged(_amount: float, _source) -> void:
 	pass
+
+
+## Damage reduction for `duration` seconds (the stronger cut wins).
+func apply_damage_cut(pct: float, duration: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	damage_cut = maxf(pct, damage_cut if damage_cut_time > 0.0 else 0.0)
+	damage_cut_time = maxf(damage_cut_time, duration)
+
+
+## Scatter: breaks into a flock for `duration` seconds (untargetable, can't
+## attack or cast).
+func start_scatter(duration: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	scatter_time = duration
+	targetable = false
+	cancel_attack()
+	attack_target = null
+
+
+func _end_scatter() -> void:
+	if alive and stasis_time <= 0.0:
+		targetable = true
 
 
 # --------------------------------------------------------- crowd control
@@ -640,6 +693,14 @@ func dashed_within(seconds: float) -> bool:
 
 
 ## Marks this unit for champion `by` for `duration` seconds (Vigil's Fixation).
+## Fixation Brand's mark (see brand_by).
+func apply_brand(by, duration: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	brand_by = by
+	brand_time = duration
+
+
 func apply_mark(by, duration: float) -> void:
 	if not alive or is_structure or duration <= 0.0:
 		return
@@ -693,14 +754,6 @@ func _tick_leash(delta: float) -> void:
 
 
 ## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
-## Fixation Brand's mark (see brand_by).
-func apply_brand(by, duration: float) -> void:
-	if not alive or duration <= 0.0:
-		return
-	brand_by = by
-	brand_time = duration
-
-
 func apply_slow(pct: float, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
 		return

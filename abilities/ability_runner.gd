@@ -8,6 +8,8 @@ static func scaled_damage(caster, a: AbilityData) -> float:
 	var dmg: float = a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
 	if a.bonus_ad_ratio > 0.0 and caster.has_method("bonus_attack_damage"):
 		dmg += a.bonus_ad_ratio * caster.bonus_attack_damage()
+	if a.max_hp_ratio > 0.0:
+		dmg += a.max_hp_ratio * caster.max_hp
 	if a.heal_shield_power_ratio > 0.0 and "heal_shield_power" in caster:
 		dmg *= 1.0 + a.heal_shield_power_ratio * caster.heal_shield_power
 	return dmg
@@ -227,8 +229,12 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "%s offline" % caster.pet_name()
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
 		return "No target in range"
-	if a.kind in ["ally_stasis", "ally_dash", "ally_pull"] and ally_target(caster, point, a.cast_range) == caster:
+	if a.kind in ["ally_stasis", "ally_dash", "ally_pull", "ally_link"] and ally_target(caster, point, a.cast_range) == caster:
 		return "No ally in range"
+	if a.kind == "reform" and flock_target(caster, point, a) == null:
+		return "No marked enemy in range"
+	if a.kind == "flock_strike" and strike_target(caster, point, a.cast_range) == null:
+		return "No enemy Voyager in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
 	return ""
@@ -257,6 +263,23 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData) -> void:
+	if a.kind == "ally_link":
+		reel_links(caster, a)
+		return
+	if a.kind == "engage_dash" and caster.get("_dash_origin") is Vector3:
+		# Tow Back: dash back to where the clamp started.
+		caster.start_dash(caster._dash_origin, a.speed)
+		return
+	if a.kind == "beacon":
+		execute(caster, a, caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position)
+		return
+	if a.kind == "reform":
+		# Second Pass: a different marked target.
+		var pt: Vector3 = caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position
+		var t = flock_target(caster, pt, a, caster.get("_recast_exclude"))
+		if t != null:
+			reform_onto(caster, t, a)
+		return
 	if a.kind == "pet_heel" and caster.pet_up():
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
@@ -302,6 +325,12 @@ static func _give_shield(t, amount: float, duration: float, caster = null) -> vo
 static func _engage_land(caster, a: AbilityData) -> void:
 	if not is_instance_valid(caster) or not caster.alive:
 		return
+	if a.self_shield > 0.0:
+		var amt := a.self_shield
+		if a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):
+			amt += a.bonus_hp_ratio * caster.bonus_health()
+		caster.grant_shield(amt, maxf(a.duration, 1.0), caster)
+		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 	var zone := AreaEffect.new()
 	zone.setup(caster, scaled_damage(caster, a), a.radius, 0.0, a)
 	Game.world.add_child(zone)
@@ -375,10 +404,18 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 
 	match a.kind:
 		"skillshot":
-			var s := Skillshot.new()
-			s.setup(caster, dir, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)
-			Game.world.add_child(s)
-			s.global_position = origin + Vector3(0, 1.0, 0)
+			var n := maxi(a.shots, 1)
+			var shared = {} if n > 1 else null
+			for i in n:
+				var d := dir
+				if n > 1:
+					var ang := deg_to_rad(a.spread_deg) * (float(i) / float(n - 1) - 0.5)
+					d = dir.rotated(Vector3.UP, ang)
+				var s := Skillshot.new()
+				s.setup(caster, d, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)
+				s.shared_hits = shared
+				Game.world.add_child(s)
+				s.global_position = origin + Vector3(0, 1.0, 0)
 		"dash":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			dist = maxf(dist, 1.0)
@@ -407,8 +444,12 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Relics.on_support(caster, caster, "shield")
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
-			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
-				_give_shield(u, ally_amount(caster, u, amount), a.duration, caster)
+			var main_t = ally_target(caster, point, a.cast_range)
+			for u in ally_recipients(caster, main_t, a):
+				var share := 1.0 if (u == main_t or (a.also_caster and u == caster)) else a.splash_share
+				_give_shield(u, ally_amount(caster, u, amount) * share, a.duration, caster)
+				if a.removes_slows:
+					u.slow_time = 0.0
 				_ally_extras(u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"ally_heal":
@@ -528,6 +569,72 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			probe.configure(caster.team, a.radius, a.delay, a.duration)
 			Game.world.add_child(probe)
 			probe.global_position = Game.clamp_to_map(target)
+		"ally_link":
+			link_allies(caster, point, a)
+		"beacon":
+			var target := Vector3(point.x, 0.0, point.z)
+			if Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			var star := Construct.new()
+			star.kind = "star"
+			star.caster = caster
+			star.team = caster.team
+			star.ability = a
+			star.duration = a.duration
+			star.amount = ally_amount(caster, caster, scaled_damage(caster, a))
+			Game.world.add_child(star)
+			star.global_position = Game.clamp_to_map(target)
+		"scatter":
+			caster.start_scatter(a.duration)
+			caster.apply_haste(a.move_speed_pct, 0.0, a.duration)
+			if a.phase_after > 0.0 and caster.has_method("queue_phase"):
+				caster.queue_phase(a.duration, a.phase_after)
+			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+		"reform":
+			var t = flock_target(caster, point, a)
+			if t != null:
+				reform_onto(caster, t, a)
+		"flock_strike":
+			var t = strike_target(caster, point, a.cast_range)
+			if t != null:
+				caster.face_point(t.global_position)
+				if a.delay > 0.0:
+					# Wind-up, then the dash (if both are still standing).
+					caster.get_tree().create_timer(a.delay, false).timeout.connect(func():
+						if is_instance_valid(caster) and caster.alive and is_instance_valid(t) and t.alive and not caster.is_stunned():
+							start_flock_strike(caster, t, a))
+				else:
+					start_flock_strike(caster, t, a)
+		"wall":
+			var target := Vector3(point.x, 0.0, point.z)
+			if Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			var across := Vector3(-dir.z, 0.0, dir.x) * a.wall_length * 0.5
+			var wall := Construct.new()
+			wall.kind = "wall"
+			wall.caster = caster
+			wall.team = caster.team
+			wall.ability = a
+			var speedup: float = caster.get("wall_speedup") if caster.get("wall_speedup") != null else 0.0
+			wall.delay = maxf(0.0, a.delay - speedup)
+			caster.set("wall_speedup", 0.0)
+			wall.duration = a.duration
+			wall.a = target - across
+			wall.b = target + across
+			Game.world.add_child(wall)
+		"dock_ring":
+			var ring := Construct.new()
+			ring.kind = "ring"
+			ring.caster = caster
+			ring.team = caster.team
+			ring.ability = a
+			ring.radius = a.radius
+			ring.delay = a.delay
+			ring.duration = a.duration
+			Game.world.add_child(ring)
+			ring.global_position = Vector3(origin.x, 0.0, origin.z)
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			var dest := Game.clamp_near(origin, origin + dir * dist)
@@ -545,3 +652,145 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				Game.world.add_child(burst)
 				burst.global_position = Vector3(origin.x, 0.0, origin.z)
 	_apply_cast_buffs(caster, a)
+
+
+# ------------------------------------------------------------ new BETA Voyagers
+
+## Guiding Link: links the ally nearest `point` (more with max_links, the
+## nearest others next) for the ability's duration.
+static func link_allies(caster, point: Vector3, a: AbilityData) -> void:
+	var picks := []
+	var first = ally_target(caster, point, a.cast_range)
+	if first == caster:
+		return
+	picks.append(first)
+	if a.max_links > 1:
+		var rest := []
+		for u in Game.units:
+			if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team) or u == caster or u == first:
+				continue
+			if Game.flat_dist(caster.global_position, u.global_position) <= a.cast_range + u.radius:
+				rest.append(u)
+		rest.sort_custom(func(x, y): return Game.flat_dist(x.global_position, point) < Game.flat_dist(y.global_position, point))
+		for u in rest.slice(0, a.max_links - 1):
+			picks.append(u)
+	for t in picks:
+		var link := Construct.new()
+		link.kind = "link"
+		link.caster = caster
+		link.team = caster.team
+		link.ability = a
+		link.target = t
+		link.duration = a.duration
+		link.amount = a.damage_cut_pct
+		Game.world.add_child(link)
+		link.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
+		if caster.has_method("on_support"):
+			caster.on_support(t)
+		Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
+
+
+## The caster's live links (Construct "link" nodes).
+static func links_of(caster) -> Array:
+	var out := []
+	if Game.world == null:
+		return out
+	for n in Game.world.get_children():
+		if n is Construct and n.kind == "link" and n.caster == caster and not n.is_queued_for_deletion():
+			out.append(n)
+	return out
+
+
+## Guiding Link's recast: reels every linked ally in and ends the links.
+static func reel_links(caster, a: AbilityData) -> void:
+	for link in links_of(caster):
+		var t = link.target
+		if t != null and is_instance_valid(t) and t.alive:
+			var pull := a.duplicate()
+			pull.pull_share = a.pull_share_link
+			pull.delay = maxf(a.delay, 0.3)
+			pull.duration = 2.5
+			reel_ally(caster, t, pull)
+		link.queue_free()
+
+
+## Reform's target: the enemy nearest `point` within range that carries the
+## caster's Flock Mark (revealed_range reaches revealed enemy Voyagers).
+static func flock_target(caster, point: Vector3, a: AbilityData, exclude = null):
+	var best = null
+	var best_d := INF
+	for e in Game.visible_enemies_of(caster.team):
+		if e == exclude or e.is_structure or e.is_ward or not e.targetable or not e.alive:
+			continue
+		if e.flock_by != caster or e.flock_stacks <= 0:
+			continue
+		var rng := a.cast_range
+		if a.revealed_range > 0.0 and e.is_champion and e.revealed_until > Game.match_time:
+			rng = maxf(rng, a.revealed_range)
+		if Game.flat_dist(caster.global_position, e.global_position) > rng + e.radius:
+			continue
+		var d := Game.flat_dist(e.global_position, point)
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
+
+
+## Reform: blink beside `t` and hit it.
+static func reform_onto(caster, t, a: AbilityData) -> void:
+	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
+	if to.length() < 0.05:
+		to = Vector3(1, 0, 0)
+	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + 0.2)
+	dest = Game.clamp_near(caster.global_position, dest)
+	if caster.has_method("note_dash"):
+		caster.note_dash()
+	caster.global_position = Vector3(dest.x, caster.global_position.y, dest.z)
+	caster._last_pos = caster.global_position
+	caster.move_target = null
+	caster.face_point(t.global_position)
+	hit(caster, t, scaled_damage(caster, a), a)
+	if a.refund_on_kill > 0.0 and caster.has_method("watch_refund"):
+		caster.watch_refund(t, a, 3.0)
+	caster.set("_recast_point", t.global_position)
+	caster.set("_recast_exclude", t)
+
+
+## Flock Strike's target: the enemy champion nearest `point` within range.
+static func strike_target(caster, point: Vector3, max_range: float):
+	var best = null
+	var best_d := INF
+	for e in Game.visible_enemies_of(caster.team):
+		if not e.is_champion or not e.targetable or not e.alive:
+			continue
+		if Game.flat_dist(caster.global_position, e.global_position) > max_range + e.radius:
+			continue
+		var d := Game.flat_dist(e.global_position, point)
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
+
+
+## Flock Strike: dash through `t` (one hit), then the flock passes.
+static func start_flock_strike(caster, t, a: AbilityData) -> void:
+	var through := Vector3(t.global_position.x - caster.global_position.x, 0.0, t.global_position.z - caster.global_position.z)
+	if through.length() < 0.05:
+		through = Vector3(1, 0, 0)
+	var dest: Vector3 = t.global_position + through.normalized() * (t.radius + caster.radius + 1.2)
+	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), maxf(a.speed, 18.0), func():
+		if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
+			return
+		hit(caster, t, scaled_damage(caster, a), a)
+		var flock := Construct.new()
+		flock.kind = "flock"
+		flock.caster = caster
+		flock.team = caster.team
+		flock.ability = a
+		flock.target = t
+		flock.duration = a.pass_interval * a.passes + 0.3
+		flock.amount = scaled_damage(caster, a)
+		Game.world.add_child(flock)
+		flock.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
+		if not a.takedown_resets.is_empty() and caster.has_method("open_takedown_resets"):
+			caster.open_takedown_resets(a.takedown_resets, flock.duration + 0.5))

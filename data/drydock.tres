@@ -1,0 +1,195 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Rivet Gun"
+kind = "skillshot"
+cooldown = 8.0
+mana_cost = 40.0
+damage = 60.0
+max_hp_ratio = 0.04
+damage_type = "kinetic"
+cast_range = 8.0
+speed = 24.0
+width = 0.5
+slow_pct = 0.25
+slow_duration = 1.5
+wall_speedup = 0.2
+damage_per_rank = 35.0
+cooldown_per_rank = -0.667
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Scaffold Wall"
+kind = "wall"
+cooldown = 16.0
+mana_cost = 60.0
+damage = 0.0
+cast_range = 7.0
+delay = 0.4
+duration = 4.0
+wall_length = 5.0
+regen_pct = 0.01
+duration_per_rank = 0.5
+cooldown_per_rank = -1.333
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Tow Clamp"
+kind = "engage_dash"
+cooldown = 13.0
+mana_cost = 50.0
+damage = 50.0
+damage_type = "kinetic"
+cast_range = 6.0
+speed = 18.0
+radius = 1.8
+duration = 3.0
+self_shield = 80.0
+self_shield_per_rank = 40.0
+bonus_hp_ratio = 0.06
+damage_per_rank = 30.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Dry Dock"
+kind = "dock_ring"
+cooldown = 120.0
+mana_cost = 100.0
+damage = 0.0
+radius = 5.0
+delay = 0.5
+duration = 3.5
+ring_heal_pct = 0.15
+ring_heal_pct_per_rank = 0.05
+cooldown_per_rank = -20.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Running Repairs"
+description = "After 4 s without taking damage, Drydock regenerates 1.5% of his max health per second, and allied Voyagers within 5 m regenerate 0.5% of theirs."
+trigger = "always"
+effect = "repairs"
+radius = 5.0
+idle_time = 4.0
+regen_pct = 0.015
+ally_regen_pct = 0.005
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Hot Rivets"
+description = "Rivet Gun also burns the target for 40% of the hit over 3 s."
+ability_mods = {"Q": {"burn_share": 0.4}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Double Tap"
+description = "Rivet Gun has 2 charges."
+ability_mods = {"Q": {"charges": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Long Span"
+description = "Scaffold Wall is 8 m long."
+ability_mods = {"W": {"wall_length": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Reinforced"
+description = "Scaffold Wall also stops enemy dashes that would cross it."
+ability_mods = {"W": {"blocks_dashes": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Heavy Clamp"
+description = "Tow Clamp also stuns for 0.5 s."
+ability_mods = {"E": {"stun_duration": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Tow Back"
+description = "Recast Tow Clamp within 2 s to dash back to where he started."
+ability_mods = {"E": {"recast_window": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Overhaul"
+description = "Dry Dock also removes crowd control from allies inside when it goes up."
+ability_mods = {"R": {"cleanses": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Long Shift"
+description = "Dry Dock lasts 5 s."
+ability_mods = {"R": {"duration": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Drydock"
+champion_class = "Tank"
+color_tint = Color(0.95, 0.78, 0.25, 1)
+title = "The Mobile Yard"
+faction = "Kestrel"
+lore = "A Kestrel repair rig that walked off its berth when the shipyard fell silent. It still patches anything that limps in, and it has never once asked who sent them."
+description = "A tank who walls off shots and patches the team up. Slow with Rivet Gun, raise a Scaffold Wall that stops enemy shots, clamp onto a target with Tow Clamp, and build the Dry Dock ring to push enemies out and heal everyone inside."
+max_hp = 660.0
+hp_per_level = 105.0
+hp_regen = 2.0
+max_mana = 300.0
+mana_per_level = 24.0
+mana_regen = 3.0
+attack_damage = 56.0
+ad_per_level = 3.0
+attack_speed = 0.6
+attack_range = 1.8
+windup_fraction = 0.25
+projectile_speed = 0.0
+armor = 36.0
+armor_per_level = 4.4
+energy_resist = 32.0
+energy_resist_per_level = 2.0
+move_speed = 3.6
+sight_radius = 10.0
+skill_priority = PackedStringArray("W", "Q", "E")
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

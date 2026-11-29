@@ -36,6 +36,24 @@ const RECIPES := {
 	"wane:E": ["B39CFF", "4FC3F7", "dusk", "dots", "wings", ""],
 	"wane:R": ["2A1A70", "B39CFF", "dusk", "spiral", "nova", ""],
 	"passive:wane": ["6A4FD8", "E8ECF4", "dusk", "", "crown", ""],
+	# Lodestar: warm gold starlight on the "stars" motif.
+	"lodestar:Q": ["FFE38A", "FFFFFF", "stars", "", "ring", "lance"],
+	"lodestar:W": ["FFD25A", "FFF4C8", "stars", "", "wings", ""],
+	"lodestar:E": ["FFF0B8", "9FE8FF", "stars", "hex", "crown", ""],
+	"lodestar:R": ["FFC93C", "FFFFFF", "stars", "spokes", "pillar", ""],
+	"passive:lodestar": ["FFE9A0", "FFFFFF", "stars", "", "ring", ""],
+	# Corvid: black drones with red eyes ("drones").
+	"corvid:Q": ["3A3F52", "FF4A5A", "drones", "", "burst", "swarm"],
+	"corvid:W": ["1E2230", "8A90B8", "drones", "", "implode", ""],
+	"corvid:E": ["FF4A5A", "2A2E3C", "drones", "", "spiral", ""],
+	"corvid:R": ["C21E3A", "3A3F52", "drones", "reticle", "nova", ""],
+	"passive:corvid": ["5A5F78", "FF4A5A", "drones", "", "crown", ""],
+	# Drydock: yard-yellow sparks and welding light ("rivets").
+	"drydock:Q": ["FFC83A", "FF8A20", "rivets", "", "burst", "bolt"],
+	"drydock:W": ["FFD84A", "5FC8FF", "rivets", "grid", "pillar", ""],
+	"drydock:E": ["FFB020", "FFFFFF", "rivets", "chevrons", "implode", ""],
+	"drydock:R": ["FFE070", "5FFFB0", "rivets", "hex", "nova", ""],
+	"passive:drydock": ["FFD060", "5FFFB0", "rivets", "", "ring", ""],
 	# Goobler and the Pickler: stellar colors on a shared "debris" motif.
 	"goobler:Q": ["FFF6E0", "FFB347", "debris", "", "burst", "star"],
 	"goobler:W": ["FFC93C", "FF8A1E", "debris", "spokes", "crown", ""],
