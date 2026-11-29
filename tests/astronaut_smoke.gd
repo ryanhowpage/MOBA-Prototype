@@ -160,7 +160,7 @@ func _tether() -> void:
 	var q: AbilityData = astro.abilities["Q"]
 	_check(ember.is_leashed() and ember.leash_by == astro, "the enemy hit is leashed to Astronaut (%.1f s left)" % ember.leash_time)
 	_check(StatusFx.active(ember).has("leashed"), "the leash shows as a status")
-	_check(astro.global_position.distance_to(ember.global_position) < 5.5, "and pulled 2 m in (%.1f m away)" % Game.flat_dist(astro.global_position, ember.global_position))
+	_check(astro.global_position.distance_to(ember.global_position) < 3.5, "and pulled 4 m in (%.1f m away)" % Game.flat_dist(astro.global_position, ember.global_position))
 	ember.stun_time = 0.0
 	ember.global_position = astro.global_position + Vector3(5.0, 0, 0)
 	await _frames(3)
