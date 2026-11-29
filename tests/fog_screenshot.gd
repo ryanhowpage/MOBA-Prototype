@@ -5,7 +5,7 @@ extends Node
 ##   xvfb-run -s "-screen 0 1600x1000x24" godot --path . --rendering-driver opengl3 \
 ##     --resolution 1600x1000 res://tests/fog_screenshot.tscn -- /tmp/shots
 ## Saves fog_jungle.png (blue's west jungle) and fog_lane.png (the top lane
-## wall and its cloud) into the folder given. Add `dark` after the folder to
+## entryway and its cloud) into the folder given. Add `dark` after the folder to
 ## draw the fog nearly black, which makes the shadows easy to check.
 
 var _dir := "user://"
@@ -50,33 +50,32 @@ func _start() -> void:
 	main.add_child(cam)
 	cam.make_current()
 
-	# Jungle: you by a rock between camps, an ally at the corridor cloud,
-	# enemies behind rocks and in clouds.
-	_put(me, Vector3(-33.0, 0, -4.0))
-	_put(blues[1], Vector3(-25.0, 0, -14.5))
-	_put(blues[2], Vector3(-44.0, 0, 10.0))
-	_put(reds[0], Vector3(-29.0, 0, -10.0))
-	_put(reds[1], Vector3(-38.5, 0, 1.0))
-	_put(reds[2], Vector3(-13.0, 0, -6.0))
+	# Jungle: you in the major camp's clearing, an ally down a corridor,
+	# enemies behind a block and in two clouds.
+	_put(me, Vector3(-35.0, 0, 3.0))
+	_put(blues[1], Vector3(-44.0, 0, 9.5))
+	_put(blues[2], Vector3(-55, 0, 55))
+	_put(reds[0], Vector3(-30.0, 0, 12.0))
+	_put(reds[1], Vector3(-30.5, 0, 8.2))
+	_put(reds[2], Vector3(-21.5, 0, -14.5))
 	for i in range(3, blues.size()):
 		_put(blues[i], Vector3(-55, 0, 55))
 	for i in range(3, reds.size()):
 		_put(reds[i], Vector3(55, 0, -55))
-	cam.global_position = Vector3(-30.0, 34.0, 4.0)
-	cam.look_at(Vector3(-30.0, 0, -4.0))
+	cam.global_position = Vector3(-33.0, 36.0, 10.0)
+	cam.look_at(Vector3(-33.0, 0, 1.0))
 	await _frames(20)
 	_shot("fog_jungle.png")
 
-	# Top lane: you in the lane beside the wall, an enemy in the lane cloud
-	# and one behind the wall in the jungle.
-	_put(me, Vector3(-47.0, 0, -9.0))
+	# Top lane: you in the lane by an entryway, an enemy in the lane cloud
+	# and one behind the block in the jungle.
+	_put(me, Vector3(-56.0, 0, 2.0))
 	_put(blues[1], Vector3(-55, 0, 55))
-	_put(blues[2], Vector3(-55, 0, 54))
-	_put(reds[0], Vector3(-44.0, 0, -1.0))
-	_put(reds[1], Vector3(-38.0, 0, -9.0))
+	_put(reds[0], Vector3(-53.2, 0, 11.0))
+	_put(reds[1], Vector3(-39.5, 0, -1.0))
 	_put(reds[2], Vector3(55, 0, -54))
-	cam.global_position = Vector3(-44.0, 26.0, 2.0)
-	cam.look_at(Vector3(-44.0, 0, -6.0))
+	cam.global_position = Vector3(-50.0, 28.0, 12.0)
+	cam.look_at(Vector3(-50.0, 0, 3.0))
 	await _frames(20)
 	_shot("fog_lane.png")
 	get_tree().quit()

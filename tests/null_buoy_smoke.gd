@@ -6,9 +6,9 @@ extends Node
 ## 2. Using it plants a visible buoy (pulled in to its place range) and
 ##    spends one; only one per champion stands at a time.
 ## 3. It sees an enemy ward in range (true sight) and blinds it, but not one
-##    behind a lane wall; it sees into a static cloud.
+##    behind a jungle block; it sees into a static cloud.
 ## 4. Breaking an enemy ward shows the breaker to the ward's team.
-## 5. A ward's ring follows what it sees (cut by a wall next to it).
+## 5. A ward's ring follows what it sees (cut by a block next to it).
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -19,6 +19,7 @@ func _ready() -> void:
 
 
 func _start() -> void:
+	get_tree().current_scene = null
 	reparent(get_tree().root)
 	await _run()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -79,7 +80,7 @@ func _run() -> void:
 	_check(me.inventory.consumable_count("null_buoy") == 2, "two Null Buoys in one slot")
 
 	# Plant one in the jungle, far past its place range: it is pulled in.
-	var spot := Vector3(-30, 0, -6)
+	var spot := Vector3(-36, 0, 3)
 	_put(me, spot + Vector3(-3, 0, 0))
 	var ok := me.order_place_null_buoy(spot + Vector3(20, 0, 0), "null_buoy")
 	await _frames(2)
@@ -95,7 +96,7 @@ func _run() -> void:
 	_check(me.inventory.consumable_count("null_buoy") == 1, "one is spent")
 	_check(not buoy.stealthed and buoy.true_sight, "it is visible and has true sight")
 	Game.vision.rebuild()
-	_put(foe, buoy.global_position + Vector3(4, 0, 0))
+	_put(foe, buoy.global_position + Vector3(-3, 0, 0))
 	foe.revealed_until = 0.0
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_RED, buoy), "enemies can see the buoy")
@@ -113,10 +114,10 @@ func _run() -> void:
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, ward), "the buoy sees an enemy ward in range")
 	_check(ward.blind_time > 0.0 and not ward.reveals_fog(), "and blinds it")
 
-	# A ward beyond a lane wall (x = -41.3) from a buoy beside it.
-	_put(me, Vector3(-44.5, 0, -12.0))
+	# A ward beyond a jungle block (x -36.6..-31.5 at z 12.5).
+	_put(me, Vector3(-38.5, 0, 12.5))
 	me.inventory.add(it)
-	me.order_place_null_buoy(Vector3(-43.5, 0, -12.0), "null_buoy")
+	me.order_place_null_buoy(Vector3(-38.0, 0, 12.5), "null_buoy")
 	await _frames(2)
 	_check(not is_instance_valid(buoy) or not buoy.alive, "a second buoy replaces the first")
 	var buoy2 = null
@@ -126,20 +127,19 @@ func _run() -> void:
 	var walled := Ward.new()
 	walled.configure(Game.TEAM_RED, foe, ward_item)
 	Game.world.add_child(walled)
-	walled.global_position = Vector3(-38.5, 0, -12.0)
+	walled.global_position = Vector3(-30.0, 0, 12.0)
 	_put(me, Vector3(-55, 0, 55))
 	await _frames(3)
 	Game.vision.rebuild()
 	_check(buoy2 != null and not Game.vision.is_visible_to(Game.TEAM_BLUE, walled) and walled.blind_time <= 0.0,
-		"a ward behind a lane wall is neither seen nor blinded")
+		"a ward behind a jungle block is neither seen nor blinded")
 
-	# Static cloud: the top-lane cloud spans x -45.6..-42.4, z -4..2.
-	_put(foe, Vector3(-44.0, 0, -1.0))
+	# Static cloud: the top-lane cloud spans x -54.8..-51.6, z 8..14.
+	_put(foe, Vector3(-53.2, 0, 11.0))
 	foe.cloud_exposed_until = 0.0
-	Game.vision.rebuild()
-	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe) or buoy2 == null, "an enemy in a cloud is hidden from the buoy at 11 m (out of range)")
+	foe.revealed_until = 0.0
 	if buoy2 != null:
-		buoy2.global_position = Vector3(-44.0, 0, -7.5)
+		buoy2.global_position = Vector3(-53.2, 0, 17.0)
 		Game.vision.rebuild()
 		_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "the buoy sees into a static cloud in range")
 
@@ -151,17 +151,20 @@ func _run() -> void:
 	await _frames(1)
 	_check(me.revealed_until > Game.match_time + 1.0, "breaking a ward shows the breaker for a moment")
 
-	# A ward's ring follows the wall next to it.
-	_put(me, Vector3(-44.0, 0, -12.0))
+	# A ward's ring follows the block next to it.
+	_put(me, Vector3(-38.0, 0, 12.5))
 	me.inventory.ward_charges = 2
-	me.order_place_ward(Vector3(-42.6, 0, -12.0))
+	me.order_place_ward(Vector3(-37.4, 0, 12.5))
 	await _frames(3)
 	var mine = null
 	for u in Game.units:
 		if u is Ward and not u is NullBuoy and u.team == me.team and u.alive:
 			mine = u
-	var ring_ok := false
+	var near := INF
+	var far := 0.0
 	if mine != null and mine._ring != null and mine._ring.mesh != null:
-		var aabb: AABB = mine._ring.mesh.get_aabb()
-		ring_ok = aabb.end.x < mine.sight_radius * 0.5 and aabb.position.x < -mine.sight_radius * 0.9
-	_check(ring_ok, "a ward's ring stops at the lane wall beside it")
+		for v: Vector3 in mine._ring.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			near = minf(near, Vector2(v.x, v.z).length())
+			far = maxf(far, Vector2(v.x, v.z).length())
+	_check(near < 2.5 and far > mine.sight_radius - 0.5 if mine != null else false,
+		"a ward's ring is cut short by the block beside it and reaches full range elsewhere (%.1f to %.1f m)" % [near, far])

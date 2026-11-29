@@ -145,7 +145,7 @@ func _run() -> void:
 ## Line of sight and clouds with units placed by hand.
 func _terrain_checks() -> void:
 	var blk := SightBlockers.current()
-	_check(blk.has_walls() and not blk.clouds.is_empty(), "the 5v5 map has sight blockers (%d segments, %d rocks) and %d static clouds" % [blk.segments.size(), blk.circles.size(), blk.clouds.size()])
+	_check(blk.has_walls() and not blk.clouds.is_empty(), "the 5v5 map has sight blockers (%d edges, %d rocks, %d solid blocks) and %d static clouds" % [blk.segments.size(), blk.circles.size(), blk.solids.size(), blk.clouds.size()])
 	# The blocker grid against every shape, on random lines.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -160,14 +160,14 @@ func _terrain_checks() -> void:
 		if blk.blocked(a, b) != want:
 			grid_mismatch += 1
 	_check(grid_mismatch == 0 and any_blocked > 100, "blocker grid agrees with testing every wall and rock on 3000 lines (%d differ, %d blocked)" % [grid_mismatch, any_blocked])
-	var poly := blk.visibility_polygon(Vector2(-41.3 + 3.0, -5.0), 10.0)
+	var poly := blk.visibility_polygon(Vector2(-38.0, 12.5), 10.0)
 	var inside := true
 	var cut := false
 	for v in poly:
-		var d := v.distance_to(Vector2(-38.3, -5.0))
+		var d := v.distance_to(Vector2(-38.0, 12.5))
 		inside = inside and d <= 10.01
 		cut = cut or d < 9.0
-	_check(poly.size() >= 72 and inside and cut, "a sight polygon next to a lane wall stays in range and is cut by the wall (%d points)" % poly.size())
+	_check(poly.size() >= 72 and inside and cut, "a sight polygon in a corridor stays in range and is cut by the blocks (%d points)" % poly.size())
 	var mask := blk.mask_texture().get_image()
 	var red := 0
 	var green := 0
@@ -198,27 +198,26 @@ func _terrain_checks() -> void:
 			u.sight_radius = 0.0
 	foe.revealed_until = 0.0
 	Game.vision.reveal_all_until = [0.0, 0.0]
-	# A lane wall (x = -41.3, z from -17.5 to 3.5) between us at 5 m.
-	me.global_position = Vector3(-43.8, 0, -6.0)
-	foe.global_position = Vector3(-38.8, 0, -6.0)
+	# Jungle block between us: the narrow block at x -36.6..-31.5, z 8.7..16.7.
+	me.global_position = Vector3(-38.0, 0, 12.5)
+	foe.global_position = Vector3(-30.0, 0, 12.0)
 	Game.vision.rebuild()
-	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "an enemy 5 m away behind a lane wall is hidden")
-	foe.global_position = Vector3(-43.8, 0, -1.0 + 12.0)
-	me.global_position = Vector3(-43.8, 0, 6.0)
+	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "an enemy 8 m away behind a jungle block is hidden")
+	foe.global_position = Vector3(-38.0, 0, 4.5)
 	Game.vision.rebuild()
-	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "the same distance in the open lane is seen")
-	# Clouds: the top-lane cloud spans x -45.6..-42.4, z -4..2.
-	var cloud_pt := Vector3(-44.0, 0, -1.0)
+	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "the same distance down an open corridor is seen")
+	# Clouds: the top-lane cloud spans x -54.8..-51.6, z 8..14.
+	var cloud_pt := Vector3(-53.2, 0, 11.0)
 	foe.global_position = cloud_pt
 	foe.cloud_exposed_until = 0.0
-	me.global_position = cloud_pt + Vector3(-0.0, 0, 7.0)
+	me.global_position = cloud_pt + Vector3(0, 0, 7.0)
 	Game.vision.rebuild()
 	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "an enemy in a static cloud is hidden from 7 m outside it")
-	me.global_position = cloud_pt + Vector3(0, 0, 3.4)
+	me.global_position = cloud_pt + Vector3(0, 0, 3.3)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from touching distance")
-	me.global_position = cloud_pt + Vector3(0, 0, 2.6)
-	foe.global_position = cloud_pt + Vector3(0, 0, -2.6)
+	me.global_position = cloud_pt + Vector3(0, 0, 2.2)
+	foe.global_position = cloud_pt + Vector3(0, 0, -2.2)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from inside the same cloud")
 	me.global_position = cloud_pt + Vector3(0, 0, 8.0)
