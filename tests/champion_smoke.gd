@@ -383,6 +383,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(gap_after < gap_before - 0.5, label + ": pulls the enemy in (%.1f -> %.1f m)" % [gap_before, gap_after])
 			if a.slow_pct > 0.0:
 				_check(enemy.slow_time > 0.0, label + ": slows")
+			if a.hook_terrain:
+				await _test_hook_terrain(p, enemy, a, label)
 		"field":
 			var was_slowed := false
 			var was_stunned := false
@@ -431,6 +433,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 					_check(p.permanent_max_hp > perm_before and p.max_hp > max_hp_before,
 						label + ": rooting a Voyager adds max health (%d -> %d)" % [int(max_hp_before), int(p.max_hp)])
 				enemy.root_until = 0.0
+			if a.next_attack_window > 0.0:
+				_check(p._attack_cooldown == 0.0 and p.empower_ability == a, label + ": resets your attack and readies the next one")
+				_place(enemy, p.global_position + Vector3(1.2, 0, 0))
+				enemy.root_until = 0.0
+				p._release_attack(enemy)
+				await _wait(0.6)
+				_check(enemy.is_rooted(), label + ": your next attack roots its target")
+				enemy.root_until = 0.0
 		"ally_shield":
 			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
 			if a.also_caster:
@@ -472,6 +482,24 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			p.resist_bonus_time = 0.0
 		_:
 			_check(false, label + ": unknown kind, not tested")
+
+
+## A hook_terrain hook thrown at the map edge with no enemy in the way pulls
+## the caster toward the edge, and stops short of it.
+func _test_hook_terrain(p, enemy, a: AbilityData, label: String) -> void:
+	await _wait(0.5)
+	var start := Vector3(-6, 0, Game.map_half.y - minf(a.cast_range - 2.0, 5.0))
+	_place(p, start)
+	_place(enemy, Vector3(-20, 0, -Game.map_half.y + 3.0))
+	p.cooldowns[a.key] = 0.0
+	p.mana = p.max_mana
+	p.dashing = false
+	var ok: bool = p.cast(a.key, start + Vector3(0, 0, 8.0))
+	_check(ok, label + ": casts at a wall")
+	await _wait(1.0)
+	var moved: float = p.global_position.z - start.z
+	_check(moved > 1.0, label + ": pulls you toward the wall it hits (%.1f m)" % moved)
+	_check(p.global_position.z < Game.map_half.y - p.radius * 0.5, label + ": stops short of the wall")
 
 
 func _flat(a: Vector3, b: Vector3) -> float:

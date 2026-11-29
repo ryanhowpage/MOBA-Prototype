@@ -1793,6 +1793,9 @@ func _on_attack_landed(target, amount: float) -> void:
 		if target != null and is_instance_valid(target) and target.team != team and not target.is_structure:
 			AbilityRunner.apply_on_hit(target, a)
 			AbilityRunner.apply_talent_hit(self, target, a, amount, amount)
+			if a.next_attack_root > 0.0 and target.alive and target.has_method("apply_root") and target.apply_root(a.next_attack_root):
+				target.mark_cc(self, a.next_attack_root, false)
+				Game.emit_fx("rooted", target, null, {"ability": a, "source": self})
 			if a.stun_duration > 0.0:
 				target.mark_cc(self, a.stun_duration, true)
 			elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
