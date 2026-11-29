@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless --path . res://tests/damage_types_smoke.tscn
 ## 1. Data: every champion has energy resist and growth by class; every
 ##    ability and bonus-damage passive that deals damage names its type
-##    (energy when it scales mostly with AP); the energy resist items exist,
+##    (energy when it scales mostly with Energy); the energy resist items exist,
 ##    are buyable, have icons and sensible recipes; the bot swap lists point
 ##    at real items.
 ## 2. Math: armor only cuts kinetic damage, energy resist only cuts energy,
@@ -77,7 +77,7 @@ func _check_data() -> void:
 		if p != null and p.effect == "bonus_damage" and p.damage_type == "auto":
 			untagged.append(p.display_name)
 		_check(untagged.is_empty(), "%s: every damaging ability names its damage type %s" % [d.display_name, "" if untagged.is_empty() else str(untagged)])
-		_check(wrong.is_empty(), "%s: AP abilities are energy and AD abilities kinetic %s" % [d.display_name, "" if wrong.is_empty() else str(wrong)])
+		_check(wrong.is_empty(), "%s: Energy abilities are energy and Kinetic abilities kinetic %s" % [d.display_name, "" if wrong.is_empty() else str(wrong)])
 	var flashpoint: ChampionData = load("res://data/flashpoint.tres")
 	var beepis: ChampionData = load("res://data/beepis.tres")
 	_check(flashpoint.energy_damage_share() > 0.55, "Flashpoint deals mostly energy damage (%.2f)" % flashpoint.energy_damage_share())
@@ -145,9 +145,9 @@ func _check_math() -> void:
 	_check(Unit.damage_type_from("energy") == Unit.DMG_ENERGY and Unit.damage_type_from("TRUE") == Unit.DMG_TRUE and Unit.damage_type_from("") == Unit.DMG_KINETIC, "damage type names map to types")
 	var auto := AbilityData.new()
 	auto.ap_ratio = 0.5
-	_check(auto.damage_type_id() == Unit.DMG_ENERGY, "an untagged AP ability counts as energy")
+	_check(auto.damage_type_id() == Unit.DMG_ENERGY, "an untagged Energy ability counts as energy")
 	auto.ad_ratio = 0.6
-	_check(auto.damage_type_id() == Unit.DMG_KINETIC, "an untagged AD ability counts as kinetic")
+	_check(auto.damage_type_id() == Unit.DMG_KINETIC, "an untagged Kinetic ability counts as kinetic")
 	src.free()
 	t.free()
 

@@ -141,14 +141,14 @@ func _run() -> void:
 	var shown := _shown(shop)
 	_check(shown.has(sample) and shown.size() < all, "search finds %s by name" % sample.display_name)
 	_check(not shop._rec_box.visible, "recommended build hides while filtering")
-	shop._search.text = "ap"
+	shop._search.text = "nrg"
 	shop.apply_filters()
 	shown = _shown(shop)
 	var ap_ok := not shown.is_empty()
 	for it in shown:
-		if it.stat("ability_power") == 0.0 and not ("%s %s %s" % [it.display_name, it.identity, it.stat_text()]).to_lower().contains("ap"):
+		if it.stat("ability_power") == 0.0 and not ("%s %s %s" % [it.display_name, it.identity, it.stat_text()]).to_lower().contains("nrg"):
 			ap_ok = false
-	_check(ap_ok, "search \"ap\" finds items by stat name (%d)" % shown.size())
+	_check(ap_ok, "search \"nrg\" finds items by stat name (%d)" % shown.size())
 	shop._search.text = "zzzz no such item"
 	shop.apply_filters()
 	_check(_shown(shop).is_empty() and shop._no_match.visible, "no match says so")
@@ -160,23 +160,23 @@ func _run() -> void:
 	_check(_shown(shop).size() == all and shop._rec_box.visible, "Clear filters shows all %d items again" % all)
 
 	# 3. Chips.
-	var ad := _chip(shop, "AD")
+	var ad := _chip(shop, "KIN")
 	var crit := _chip(shop, "Crit")
-	_check(ad != null, "AD chip exists")
+	_check(ad != null, "Kinetic chip exists")
 	if ad != null:
 		ad.button_pressed = true
 		shown = _shown(shop)
 		var ok := not shown.is_empty()
 		for it in shown:
 			ok = ok and it.stat("attack_damage") != 0.0
-		_check(ok, "AD chip shows only items with AD (%d)" % shown.size())
+		_check(ok, "Kinetic chip shows only items with Kinetic (%d)" % shown.size())
 		if crit != null:
 			crit.button_pressed = true
 			var both := _shown(shop)
 			ok = both.size() <= shown.size()
 			for it in both:
 				ok = ok and it.stat("attack_damage") != 0.0 and (it.stat("crit_chance") != 0.0 or it.stat("crit_damage") != 0.0)
-			_check(ok, "AD + Crit shows only items with both (%d)" % both.size())
+			_check(ok, "Kinetic + Crit shows only items with both (%d)" % both.size())
 			await _shot("shop_filter_ad_crit.png")
 			crit.button_pressed = false
 		ad.button_pressed = false

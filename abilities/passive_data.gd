@@ -27,7 +27,7 @@ extends Resource
 ## cooldown_refund: takes `amount` seconds off your Q, W and E cooldowns.
 ##
 ## `amount` = amount + amount_per_level * (level - 1) + ad_ratio * attack
-## damage + ap_ratio * ability power + max_hp_ratio * max health
+## damage + ap_ratio * Energy + max_hp_ratio * max health
 ## + amount_per_sample * field samples collected.
 ## `cooldown` is an internal cooldown between triggers (0 = none).
 ## bonus_damage uses `damage_type` ("auto": energy when ap_ratio is above
