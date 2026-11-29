@@ -11,6 +11,13 @@ extends Node
 ## quest item (which pays it for minions it doesn't last-hit).
 ## It uses its two utility spells (D / F, its class's pair from
 ## data/spell_rules.tres) on simple triggers: see _try_spells.
+##
+## Fights are weighed by fight odds (_odds_at: health and damage of both
+## sides near a spot, towers included), so it trades, goes all in, stays or
+## backs off by how the whole fight looks, not just its own health. With its
+## team (BotTeamPlan) it groups for the neutral objectives: the Salvage
+## drones, the Relay gate and its major camps, and fights the enemy team
+## there while the odds allow. The numbers live in data/bot_tuning.tres.
 
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
@@ -30,10 +37,14 @@ var _ward_delay := 20.0
 var _ward_side := 1.0
 var _buff_delay := 5.0
 var _rng := RandomNumberGenerator.new()
+var tune: BotTuning = BotTuning.get_rules()
+## This bot's own bravery (tune.aggression +- tune.temperament_spread).
+var temperament := 1.0
 
 
 func _ready() -> void:
 	_rng.randomize()
+	temperament = tune.aggression * (1.0 + _rng.randf_range(-tune.temperament_spread, tune.temperament_spread))
 
 
 func _physics_process(delta: float) -> void:
@@ -85,14 +96,13 @@ func _think_common() -> bool:
 	if Game.in_arena(champ.global_position):
 		_arena_think(hp_ratio)
 		return true
-	if _try_relay_gate(hp_ratio):
-		return true
 	enemy = _pick_enemy()
 	# Spells never wait for an attack to finish, so they don't end the think.
 	_try_spells(hp_ratio)
 
-	# Low health: back off, then recall when no one is close.
-	if hp_ratio < 0.3:
+	# Low health: back off, then recall when no one is close. Winning a
+	# fight against a lower enemy, it stays in a little longer.
+	if hp_ratio < _retreat_hp(hp_ratio):
 		if _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0:
 			_retreat()
 		elif not champ.at_fountain():
@@ -115,6 +125,13 @@ func _think_common() -> bool:
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
 		champ.stop()
+		return true
+
+	# The team's call on a neutral objective comes before its own lane or
+	# camps (but after a relay cell or salvage it is about to grab).
+	if _before_objective():
+		return true
+	if _try_objective(hp_ratio):
 		return true
 
 	# 5v5: base-teleport toward its lane when that beats the walk.
@@ -143,10 +160,13 @@ func _think_lane(hp_ratio: float) -> void:
 		champ.order_attack(lh)
 		return
 
+	# All in on an enemy it expects to kill, when the fight around them is fair.
+	if _try_all_in(hp_ratio):
+		return
+
 	if _enemy_valid() and champ.in_attack_range(enemy) and not _in_enemy_tower_range(enemy.global_position, 1.0):
-		var enemy_ratio: float = enemy.hp / enemy.max_hp
-		# Each extra ally nearby makes it braver; each extra enemy more careful.
-		if hp_ratio + 0.15 * _numbers_advantage() >= enemy_ratio - 0.05:
+		# Trade while the fight around the enemy looks good for its side.
+		if _wants_fight(enemy, tune.trade_odds):
 			champ.order_attack(enemy)
 			return
 
@@ -452,40 +472,21 @@ func _arena_think(hp_ratio: float) -> void:
 		else:
 			champ.order_move(exit)
 		return
+	# The enemy team in the arena comes first while the odds allow: whoever
+	# wins the fight there takes the creature.
 	enemy = ts.beast
+	var best_d := 9.0
 	for e in _visible_enemies():
 		if e.is_champion and e.alive and Game.in_arena(e.global_position):
-			if Game.flat_dist(champ.global_position, e.global_position) < 6.0 and e.hp / e.max_hp < hp_ratio:
+			var d: float = Game.flat_dist(champ.global_position, e.global_position)
+			if d < best_d and _wants_fight(e, tune.contest_odds):
+				best_d = d
 				enemy = e
 	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
 		_ability_delay = _rng.randf_range(0.8, 1.6)
 		return
 	if champ.attack_target != enemy:
 		champ.order_attack(enemy)
-
-
-## 5v5: walks to the Relay gate and goes in when it's worth it, paying from
-## pool gold only. It starts a fight when the pool holds enough for a few
-## entries and it's close by, and follows any running fight when healthy and
-## near. Returns true while it is busy with the gate.
-func _try_relay_gate(hp_ratio: float) -> bool:
-	var ts = Game.team_systems
-	if ts == null or champ.carried_cell != null or hp_ratio < 0.6:
-		return false
-	var pool: int = Game.pool.available(champ.team)
-	var gate: Vector3 = ts.gate_exit_point(champ.team)
-	var d: float = Game.flat_dist(champ.global_position, gate)
-	var go := false
-	if ts.gate_state == "ready":
-		go = pool >= Game.rules.gate_start_cost * 3 and d < 35.0 and hp_ratio > 0.75
-	elif ts.gate_state == "fight":
-		go = pool >= ts.gate_entry_cost(champ) and d < 40.0
-	if not go:
-		return false
-	if ts.near_gate(champ):
-		return ts.use_gate(champ) == ""
-	champ.order_move(gate)
-	return true
 
 
 ## Teleports to the destination nearest its hold point if that saves a long
@@ -502,10 +503,6 @@ func _try_base_teleport() -> bool:
 	if dest.is_empty() or Game.flat_dist(dest["pos"], hold) > walk - 25.0:
 		return false
 	return ts.start_teleport(champ, dest["pos"]) == ""
-
-
-func _lane_dir() -> float:
-	return 1.0 if champ.team == Game.TEAM_BLUE else -1.0
 
 
 func _lane():
@@ -949,6 +946,282 @@ func _threatened_ally(max_range: float):
 		if e.is_champion and Game.flat_dist(e.global_position, best.global_position) <= 6.0:
 			return best
 	return null
+
+
+# ------------------------------------------------------------ fight odds
+
+## Rough fighting weight of a unit: its health times its damage per second.
+func _power(u) -> Vector2:
+	var hp: float = maxf(0.0, u.hp) + u.shield
+	var dps: float = u.attack_damage * u.current_attack_speed()
+	if u.is_champion:
+		dps += 0.35 * u.ability_power + 6.0 * u.level
+	return Vector2(hp, dps)
+
+
+## Fight odds for its team around `p` (radius `r`): above 1 its side is
+## stronger. Square law: each side's strength is its total health times its
+## total damage, and the odds are the square root of their ratio. Champions
+## it can see count, and so does a tower whose reach covers `p`.
+func _odds_at(p: Vector3, r := 12.0) -> float:
+	var mine := Vector2.ZERO
+	var theirs := Vector2.ZERO
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive):
+			continue
+		var d: float = Game.flat_dist(u.global_position, p)
+		if u.is_champion:
+			if d > r:
+				continue
+			if u.team == champ.team:
+				mine += _power(u)
+			elif Game.can_see(champ.team, u):
+				theirs += _power(u)
+		elif u is Tower and d <= u.attack_range + u.radius + 1.0:
+			if u.team == champ.team:
+				mine += _power(u)
+			else:
+				theirs += _power(u)
+	if champ.alive and Game.flat_dist(champ.global_position, p) > r:
+		mine += _power(champ)
+	if theirs.x <= 0.0 or theirs.y <= 0.0:
+		return 9.0
+	return sqrt((mine.x * mine.y) / maxf(theirs.x * theirs.y, 1.0))
+
+
+## True if its team's odds around `e`, scaled by its temperament, reach `need`.
+func _wants_fight(e, need: float) -> bool:
+	return _odds_at(e.global_position) * temperament >= need
+
+
+## The health share below which it backs off: lower while it is winning a
+## fight against an enemy who has less health left than it does.
+func _retreat_hp(hp_ratio: float) -> float:
+	if _enemy_valid() and enemy.is_champion and enemy.hp / enemy.max_hp < hp_ratio \
+			and _odds_at(enemy.global_position) * temperament >= tune.stay_odds:
+		return tune.retreat_hp_winning
+	return tune.retreat_hp
+
+
+## About how much damage it deals to `e` in `seconds`: attacks plus every
+## ready damaging ability once.
+func _burst(e, seconds: float) -> float:
+	var dmg: float = champ.damage_after_resist(champ.attack_damage, e, champ.attack_damage_type) * champ.current_attack_speed() * seconds
+	for k in champ.ability_order:
+		if champ.can_cast(k):
+			var a: AbilityData = champ.abilities[k]
+			if a.damage > 0.0:
+				dmg += champ.damage_after_resist(a.damage + a.ad_ratio * champ.attack_damage + a.ap_ratio * champ.ability_power, e, Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio else Unit.DMG_KINETIC)
+	return dmg
+
+
+## Commits to a kill: the focused enemy champion is close, would die to its
+## damage over a few seconds (plus help from allies next to it), the fight
+## around them is fair, and they aren't under their tower. Returns true if
+## it gave an order.
+func _try_all_in(hp_ratio: float) -> bool:
+	if not _enemy_valid() or not enemy.is_champion or hp_ratio < tune.retreat_hp:
+		return false
+	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+	if dist > 9.0 or _in_enemy_tower_range(enemy.global_position, 1.0):
+		return false
+	var dmg := _burst(enemy, tune.all_in_seconds)
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u != champ \
+				and Game.flat_dist(u.global_position, enemy.global_position) <= 8.0:
+			dmg += u.attack_damage * u.current_attack_speed() * tune.all_in_seconds * 0.7
+	if dmg < enemy.hp + enemy.shield or not _wants_fight(enemy, tune.all_in_odds):
+		return false
+	if _ability_delay <= 0.0 and _try_abilities(maxf(hp_ratio, 0.6)):
+		_ability_delay = _rng.randf_range(0.4, 0.9)
+		return true
+	if champ.attack_target != enemy:
+		champ.order_attack(enemy)
+	return true
+
+
+# ---------------------------------------------------- neutral objectives
+
+## Work that comes before the team's objective call. A laning bot has
+## none; JungleAI uses and picks up relay cells and salvage here.
+func _before_objective() -> bool:
+	return false
+
+
+## Every bot on its team (BotAI nodes beside it in the world).
+func _team_bots() -> Array:
+	var out := []
+	for n in get_parent().get_children():
+		if n is BotAI and n.champ != null and is_instance_valid(n.champ) and n.champ.team == champ.team:
+			out.append(n)
+	return out
+
+
+## Plays its part in the team's objective call (BotTeamPlan): walks to the
+## Salvage pit, Relay gate or a major camp under attack, fights the enemy
+## team there while the odds allow (its team backs off when they don't),
+## and otherwise takes the objective. Returns true while it is busy with it.
+func _try_objective(hp_ratio: float) -> bool:
+	if Game.team_systems == null or champ.carried_cell != null:
+		return false
+	var plan := BotTeamPlan.for_team(champ.team)
+	plan.update(_team_bots())
+	if not plan.has(champ):
+		return false
+	var p: Vector3 = plan.pos
+	var d: float = Game.flat_dist(champ.global_position, p)
+	# A jungle bot keeps farming until it is just time to walk to the drones,
+	# unless the enemy is already there.
+	var ts = Game.team_systems
+	if self is JungleAI and plan.objective == "drones" and ts.drones_alive() == 0 and plan.enemies_there == 0 \
+			and ts.drone_timer > d / maxf(champ.move_speed, 1.0) + 5.0:
+		return false
+	# Too hurt to walk a long way into a fight: heal first.
+	if hp_ratio < tune.squad_min_hp and d > 25.0 and not champ.at_fountain():
+		champ.start_recall()
+		return true
+	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
+		return false
+	# The enemy team is there: fight for it, or call the team off.
+	var foe = _objective_foe(p)
+	if foe != null:
+		var odds: float = _odds_at(foe.global_position, 14.0) * temperament
+		if odds < tune.give_up_odds and d < 20.0:
+			plan.give_up()
+			_retreat()
+			return true
+		if odds >= tune.contest_odds or Game.flat_dist(champ.global_position, foe.global_position) < 4.0:
+			_fight(foe, hp_ratio)
+			return true
+		# Not good enough yet: hold back at the edge until help arrives.
+		champ.order_move(_rally_point(p, 11.0))
+		return true
+	if d > 16.0:
+		# On the way: deal with an enemy champion that is in the way and beatable.
+		if _enemy_valid() and enemy.is_champion and Game.flat_dist(champ.global_position, enemy.global_position) < 7.0 \
+				and _wants_fight(enemy, tune.trade_odds):
+			_fight(enemy, hp_ratio)
+		elif not champ.is_winding_up():
+			champ.order_move(_rally_point(p, 6.0))
+		return true
+	match plan.objective:
+		"drones":
+			return _do_drones(plan, hp_ratio)
+		"gate":
+			return _do_gate(plan)
+		"defend_major":
+			var m = _weakest_alive(plan.target_camp.monsters) if is_instance_valid(plan.target_camp) else null
+			if m == null:
+				return false
+			_hit_monster(m)
+			return true
+	return false
+
+
+## The visible enemy champion closest to `p`, within 16 m of it.
+func _objective_foe(p: Vector3):
+	var best = null
+	var best_d := 16.0
+	for e in _visible_enemies():
+		if e.is_champion and e.alive and not Game.in_arena(e.global_position):
+			var d: float = Game.flat_dist(e.global_position, p)
+			if d < best_d:
+				best_d = d
+				best = e
+	return best
+
+
+## A spot `back` meters from `p` toward its own base, spread a little per bot.
+func _rally_point(p: Vector3, back: float) -> Vector3:
+	var home: Vector3 = Game.map_info[champ.team]["fountain"]
+	var dir := Vector3(home.x - p.x, 0.0, home.z - p.z).normalized()
+	var side := Vector3(-dir.z, 0.0, dir.x)
+	return Game.clamp_to_map(p + dir * back + side * hold_z * 1.5)
+
+
+## Abilities on `e` when ready, otherwise attacks.
+func _fight(e, hp_ratio: float) -> void:
+	enemy = e
+	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
+		_ability_delay = _rng.randf_range(0.5, 1.2)
+		return
+	if champ.attack_target != e:
+		champ.order_attack(e)
+
+
+## Salvage drones: waits at the pit's edge until they spawn, starts once
+## enough of its group is there, then picks up the salvage they leave.
+func _do_drones(plan: BotTeamPlan, _hp_ratio: float) -> bool:
+	var ts = Game.team_systems
+	if ts.drop != null and is_instance_valid(ts.drop):
+		if Game.flat_dist(champ.global_position, ts.drop.global_position) <= Game.rules.drop_pickup_range + champ.radius - 0.3:
+			if not champ.is_channeling():
+				ts.interact(champ)
+		else:
+			champ.order_move(ts.drop.global_position)
+		return true
+	var drones_up: bool = ts.drones_alive() > 0
+	var need: int = mini(tune.start_drones_with, maxi(1, plan.alive_members()))
+	var fighting := false
+	for d in ts.drones:
+		if is_instance_valid(d) and d.alive and d.attack_target != null:
+			fighting = true
+	if not drones_up or (plan.members_near(14.0) < need and not fighting):
+		var spot := _rally_point(plan.pos, 8.0)
+		if Game.flat_dist(champ.global_position, spot) > 1.0:
+			champ.order_move(spot)
+		elif champ.attack_target == null:
+			champ.stop()
+		return true
+	var m = _weakest_alive(ts.drones)
+	if m == null:
+		return false
+	_hit_monster(m)
+	return true
+
+
+## The Relay gate: gathers its group there and goes in together; once a
+## fight is running, follows its team (or the enemy's) in.
+func _do_gate(plan: BotTeamPlan) -> bool:
+	var ts = Game.team_systems
+	if ts.why_cannot_enter(champ) != "":
+		return false
+	var gate: Vector3 = ts.gate_exit_point(champ.team)
+	if not ts.near_gate(champ):
+		champ.order_move(gate)
+		return true
+	if ts.gate_state == "ready" and plan.members_near(9.0) < mini(2, plan.alive_members()):
+		champ.stop()
+		return true
+	if not champ.is_channeling():
+		ts.use_gate(champ)
+	return true
+
+
+func _weakest_alive(list: Array):
+	var best = null
+	for m in list:
+		if is_instance_valid(m) and m.alive and (best == null or m.hp < best.hp):
+			best = m
+	return best
+
+
+## Attacks a monster, opening with a damage ability now and then. One it
+## can't see yet (fog) it walks up to first.
+func _hit_monster(m) -> void:
+	if not Game.can_see(champ.team, m):
+		champ.order_move(m.global_position)
+		return
+	if _ability_delay <= 0.0 and champ.mana >= champ.max_mana * 0.3:
+		var prev = enemy
+		enemy = m
+		var cast := _try_abilities(0.6)
+		enemy = prev
+		if cast:
+			_ability_delay = _rng.randf_range(0.8, 1.6)
+			return
+	if champ.attack_target != m:
+		champ.order_attack(m)
 
 
 func _predict(seconds: float) -> Vector3:
