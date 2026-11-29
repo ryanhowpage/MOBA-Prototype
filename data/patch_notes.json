@@ -2,6 +2,15 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 177,
+			"date": "2026-11-29",
+			"title": "New game logo on the main menu, and solid menu buttons",
+			"notes": [
+				"The main menu shows the new Ryan's Relay logo in place of the plain text title: Beepis inside a relay gate ring, sending the courier's three-note beep, beside the RYAN'S RELAY wordmark.",
+				"Buttons and drop-downs in every menu and screen are now solid instead of see-through, with a thin border that lights up when you hover or select them, so their text stays easy to read over the animated menu background and the map."
+			]
+		},
+		{
 			"pr": 174,
 			"date": "2026-11-29",
 			"title": "Bug fix: gold, ranks and cooldowns no longer arrive late online",
