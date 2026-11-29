@@ -14,6 +14,8 @@ const SPEED := 8.0
 var _failures := 0
 ## jungle bot -> monsters it killed
 var _kills := {}
+## Major camp monsters killed by champions over the whole run.
+var _majors_killed := 0
 ## Channels the jungle bots started, by label ("Picking up", "Planting", ...).
 var _channels := {}
 
@@ -157,7 +159,8 @@ func _run() -> void:
 	for c in Game.map_info["camps"]:
 		if c.is_major and not c.is_alive():
 			majors_taken += 1
-	_check(majors_taken >= 1 or Game.team_systems.cells.size() > 0 or Game.team_systems.team_beacons(0).size() + Game.team_systems.team_beacons(1).size() > 0, "a major camp was taken (%d down, %d beacons)" % [majors_taken, Game.team_systems.team_beacons(0).size() + Game.team_systems.team_beacons(1).size()])
+	# A camp taken early has respawned by 9:00, so count kills over the run too.
+	_check(majors_taken >= 1 or _majors_killed > 0 or Game.team_systems.cells.size() > 0 or Game.team_systems.team_beacons(0).size() + Game.team_systems.team_beacons(1).size() > 0, "a major camp was taken (%d down, %d killed, %d beacons)" % [majors_taken, _majors_killed, Game.team_systems.team_beacons(0).size() + Game.team_systems.team_beacons(1).size()])
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_champion:
 			var p: Vector3 = u.global_position
@@ -183,3 +186,6 @@ func _on_fx(kind: String, unit, _pos, info: Dictionary) -> void:
 func _on_died(u, killer) -> void:
 	if u.is_monster and killer != null and _kills.has(killer):
 		_kills[killer] += 1
+	if u.is_monster and killer != null and is_instance_valid(killer) and killer.is_champion \
+			and u.get("camp") != null and is_instance_valid(u.camp) and u.camp is JungleCamp and u.camp.is_major:
+		_majors_killed += 1

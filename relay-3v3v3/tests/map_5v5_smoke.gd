@@ -106,14 +106,14 @@ func _run() -> void:
 
 	print("\n== Jungle")
 	await _wait(35.0)  # Past the major camps' first spawn at 1:30.
-	var all_up := camps.all(func(c): return c.is_alive())
+	# A jungle bot may already have cleared one (its respawn timer is running).
+	var all_up := camps.all(func(c): return c.is_alive() or c.time_to_spawn() > 0.0)
 	_check(all_up, "every camp has spawned by 1:35")
 	var player: Champion = Game.player
 	var camp: JungleCamp = null
 	for c in camps:
-		if not c.is_major and c.global_position.x - c.global_position.z < 0:
+		if not c.is_major and c.is_alive() and (camp == null or c.global_position.x - c.global_position.z < 0):
 			camp = c
-			break
 	var mon: Monster = camp.monsters[0]
 	player.global_position = mon.home + Vector3(2.0, 0, 0)
 	player._last_pos = player.global_position
