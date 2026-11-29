@@ -84,7 +84,7 @@ func _run() -> void:
 	if in_match:
 		var world: ClientWorld = get_tree().current_scene
 		var ready: bool = await _until(func() -> bool: return world.player != null, 5.0)
-		_check(ready and Game.player == world.player, "our champion is in the match")
+		_check(ready and Game.player == world.player, "our voyager is in the match")
 		world._back_to_menu("")
 		var back: bool = await _until(func() -> bool: return get_tree().current_scene is MainMenu, 5.0)
 		_check(back, "leaving returns to the main menu")
@@ -101,7 +101,7 @@ func _run() -> void:
 		var offline: bool = await _until(func() -> bool:
 			var s = get_tree().current_scene
 			return s != null and s.get_node_or_null("ChampionSelect") != null or (s != null and _has_select(s)), 5.0)
-		_check(offline, "Single player opens the offline champion select")
+		_check(offline, "Single player opens the offline voyager select")
 	_finish()
 
 

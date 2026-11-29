@@ -6,6 +6,11 @@ file holds the rules every contributor, human or agent, follows in the code.
 
 ## Design rules that code must respect
 
+- **Voyagers, not champions.** Playable characters are called *Voyagers* in
+  every player-facing string (UI, tooltips, ability and item text, README).
+  Code identifiers, file names, data keys and the network protocol still say
+  `champion` (`Champion`, `ChampionData`, `kind = "champion"`); keep them so
+  saved data, open branches and old clients stay compatible.
 - **Positionless.** No role select, no role-locked items, spells or economy. Never
   write code that assumes a champion is a "support", "jungler" or "carry".
   Champion *classes* (engage, warden, enchanter, mage, marksman, fighter, tank,

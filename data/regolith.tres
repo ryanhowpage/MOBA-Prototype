@@ -114,7 +114,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Fracture"
-description = "Seismic Charge also cuts the healing of champions it hits by 40% for 3 s."
+description = "Seismic Charge also cuts the healing of voyagers it hits by 40% for 3 s."
 ability_mods = {"W": {"heal_cut_pct": 0.4, "heal_cut_duration": 3.0}}
 bot_weight = 0.8
 

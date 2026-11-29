@@ -86,7 +86,7 @@ func _run() -> void:
 
 	print("\n== Gate opening")
 	_check(ts.gate_state == "closed" and ts.arena != null and Game.arena_rect.size.x > 0.0, "the gate starts closed; the arena exists off the map")
-	_check(me.relic_loadout.size() == 3 and foe.relic_loadout.size() == 3, "every champion has a 3-relic loadout")
+	_check(me.relic_loadout.size() == 3 and foe.relic_loadout.size() == 3, "every voyager has a 3-relic loadout")
 	_put(me, ts.gate_exit_point(blue))
 	var why := ts.use_gate(me)
 	_check(why != "", "closed gate refuses entry (%s)" % why)

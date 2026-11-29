@@ -74,7 +74,7 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Heavy Haul"
-description = "Your abilities slow enemy champions by 30% for 1.5 s."
+description = "Your abilities slow enemy voyagers by 30% for 1.5 s."
 trigger = "ability_hit"
 effect = "slow_target"
 duration = 1.5

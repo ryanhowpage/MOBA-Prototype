@@ -136,11 +136,11 @@ func _test_base() -> void:
 	var ev := _event("teleport_start", me)
 	_check(ev.get("tk") == "base" and Vector2(ev.get("px", 0), ev.get("pz", 0)).distance_to(Vector2(dest.x, dest.z)) < 0.1,
 		"its event names the kind and the landing (%s)" % ev.get("tk"))
-	_check(r.teleporting() and r.showing() and r.kind == "base", "the champion channels it with the teleport animation")
+	_check(r.teleporting() and r.showing() and r.kind == "base", "the voyager channels it with the teleport animation")
 	_check(r._pad.get_shader_parameter("pattern") == AbilityFx.GROUNDS["chevrons"], "on a chevron relay pad")
 	var rec := RecallFx.recipe_for(me)
 	_check(r.rec.color == rec.color and r._pad.get_shader_parameter("edge_color") == Game.team_color(me.team),
-		"in the champion's own colors, rimmed in its team's")
+		"in the voyager's own colors, rimmed in its team's")
 	var ms := _markers()
 	_check(ms.size() == 1 and Game.flat_dist(ms[0].global_position, dest) < 0.1, "a marker shows where it will land")
 	_check(_heard.has("teleport_lock") and _heard.has("recall_start"), "the landing locks on with a sound (%s)" % [_heard])
@@ -163,7 +163,7 @@ func _test_base() -> void:
 	before = _made.size()
 	ts.start_teleport(me, dest)
 	await _wait(ts.rules.teleport_channel + 0.4)
-	_check(Game.flat_dist(me.global_position, dest) < 0.5, "the champion lands at the marker")
+	_check(Game.flat_dist(me.global_position, dest) < 0.5, "the voyager lands at the marker")
 	var dep := _event("recall_depart", me)
 	var arr := _event("recall_done", me)
 	_check(not dep.is_empty() and Game.flat_dist(Vector3(dep.x, 0, dep.z), me.spawn_point) < 3.0, "it leaves from the fountain")
@@ -213,7 +213,7 @@ func _test_transit() -> void:
 	_check(ms.size() == 1 and Game.flat_dist(ms[0].global_position, tower.global_position) < 4.0, "a marker shows beside the tower")
 	_check(_heard.has("teleport_lock"), "the landing locks on with a sound")
 	await _wait(Spells.by_id("relay_transit").delay + 0.4)
-	_check(Game.flat_dist(me.global_position, tower.global_position) < 4.0, "the champion lands by the tower")
+	_check(Game.flat_dist(me.global_position, tower.global_position) < 4.0, "the voyager lands by the tower")
 	var names := _names(before)
 	_check(names.has("RecallDepart") and names.has("RecallArrive"), "departure and arrival flashes play (%s)" % [names])
 	_check(_heard.has("recall_depart") and _heard.has("recall_done"), "with their sounds")
@@ -257,7 +257,7 @@ func _test_online() -> void:
 	server._new_fx_events = [tev]
 	out = server._collect_effects()
 	_check(out.size() == 1 and not out[0].get("all", false) and is_equal_approx(out[0].get("x2", 0.0), 5.0),
-		"a transit goes to whoever sees the champion or its landing")
+		"a transit goes to whoever sees the voyager or its landing")
 	server.free()
 	var ids := {red: 8}
 	var msg := FxDirector.encode(tev, func(x): return ids.get(x, 0))

@@ -74,12 +74,12 @@ func _check_data() -> void:
 		if c.crit_chance != 0.0 or c.crit_damage != 0.0 or c.spell_crit_chance != 0.0 or c.spell_crit_damage != 0.0:
 			zero = false
 			print("      %s starts with crit" % c.display_name)
-	_check(n >= 20 and zero, "all %d roster champions start with 0%% crit and spell crit" % n)
+	_check(n >= 20 and zero, "all %d roster voyagers start with 0%% crit and spell crit" % n)
 	var r := CritRules.get_rules()
 	_check(ResourceLoader.exists(CritRules.PATH) and _near(r.attack_crit_base, 1.5) and _near(r.spell_crit_base, 1.3), "crit rules load: attack crits 150%, spell crits 130%")
 	_check(_near(r.attack_crit_cap, 1.0) and _near(r.spell_crit_cap, 0.5), "caps: attack crit 100%, spell crit 50%")
 	for f in ["crit_chance", "crit_damage", "spell_crit_chance", "spell_crit_damage"]:
-		_check(f in ItemData.STAT_FIELDS and f in ChampionData.new(), "%s is an item stat and a champion field" % f)
+		_check(f in ItemData.STAT_FIELDS and f in ChampionData.new(), "%s is an item stat and a voyager field" % f)
 	for id in ITEMS:
 		var it := Shop.get_item(id)
 		_check(it != null, "%s exists" % id)
@@ -153,13 +153,13 @@ func _check_match() -> void:
 	Game.fx.connect(_on_fx)
 	Crits.reset(1234)
 
-	print("\n== Champion stats")
+	print("\n== Voyager stats")
 	var mark = _champ(Game.TEAM_BLUE, "beepis.tres")
 	var mage = _champ(Game.TEAM_RED, "flashpoint.tres")
-	_check(mark != null and mage != null, "champions spawned")
+	_check(mark != null and mage != null, "voyagers spawned")
 	if mark == null or mage == null:
 		return
-	_check(mark.crit_chance == 0.0 and mark.spell_crit_chance == 0.0 and Crits.expected_attack_mult(mark) == 1.0, "a champion starts with no crit")
+	_check(mark.crit_chance == 0.0 and mark.spell_crit_chance == 0.0 and Crits.expected_attack_mult(mark) == 1.0, "a voyager starts with no crit")
 	mark.inventory.add(Shop.get_item("overclock_rail"))
 	mark.inventory.add(Shop.get_item("hairtrigger_carbine"))
 	mark.recalculate_stats()
@@ -354,4 +354,4 @@ func _check_match() -> void:
 		var v: float = b._burst(mage, 3.0)
 		b.free()
 		return v).call()
-	_check(crit_burst > no_crit_burst, "bots expect more damage from a champion with crit (%.0f vs %.0f)" % [crit_burst, no_crit_burst])
+	_check(crit_burst > no_crit_burst, "bots expect more damage from a voyager with crit (%.0f vs %.0f)" % [crit_burst, no_crit_burst])

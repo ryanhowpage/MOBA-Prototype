@@ -100,7 +100,7 @@ func _run() -> void:
 			furthest = maxf(furthest, _past_edge(bait))
 		if is_instance_valid(bait) and bait.alive:
 			_check(furthest <= STRAY_ALLOWANCE, "a baited minion stops chasing at the lane's edge (got %.1f m past it)" % furthest)
-			_check(bait.attack_target != player, "the baited minion gives up on the champion in the jungle")
+			_check(bait.attack_target != player, "the baited minion gives up on the voyager in the jungle")
 			await _wait(3.0)
 			if is_instance_valid(bait) and bait.alive:
 				_check(_past_edge(bait) <= 1.0, "the baited minion walks back into its lane (%.1f m past the edge)" % _past_edge(bait))

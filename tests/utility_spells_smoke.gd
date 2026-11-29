@@ -332,7 +332,7 @@ func _run() -> void:
 	_put(me, base)
 	_put(foe, base + Vector3(3, 0, 0))
 	await _frames(2)
-	_check(not me.use_spell(0, foe.global_position) and me.spell_cooldown(0) == 0.0, "never hits a champion (%s)" % me.last_spell_error)
+	_check(not me.use_spell(0, foe.global_position) and me.spell_cooldown(0) == 0.0, "never hits a voyager (%s)" % me.last_spell_error)
 	_put(foe, base + Vector3(60, 0, 25))
 	var m := Minion.new()
 	m.configure("cannon", Game.TEAM_RED)
