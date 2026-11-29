@@ -295,6 +295,9 @@ extends Resource
 @export var pass_interval := 0.25
 ## flock_strike: a takedown during it resets these ability keys' cooldowns.
 @export var takedown_resets: PackedStringArray = PackedStringArray()
+## Any takedown (kill or assist on an enemy Voyager) resets this ability's
+## cooldown (Corvid's Scatter).
+@export var reset_on_takedown := false
 ## wall: its length; whether it also stops enemy dashes that would cross it;
 ## regen for allies behind it.
 @export var wall_length := 5.0
