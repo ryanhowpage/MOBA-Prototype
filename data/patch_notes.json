@@ -2,6 +2,15 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 151,
+			"date": "2026-11-29",
+			"title": "Stats read Kinetic (KIN) and Energy (NRG) instead of AD and AP",
+			"notes": [
+				"Attack Damage (AD) is now Kinetic (KIN), and Ability Power (AP) is now Energy (NRG), everywhere you read them: item stats, tooltips, ability ratios, the shop's stat chips and search, the Voyager stat panel and build notes.",
+				"Only the names changed; every number is the same."
+			]
+		},
+		{
 			"pr": 148,
 			"date": "2026-11-29",
 			"title": "White outline on the hovered target; Voyager name plates no longer overlap",

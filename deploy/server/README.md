@@ -10,7 +10,9 @@ Players join with **Join** in the main menu and `IP:7777`.
 ## How a deploy works
 
 `.github/workflows/deploy-server.yml` exports the Linux build ("Linux" preset),
-runs `tests/server_smoke.tscn` against it, then publishes it to the GitHub
+runs `tests/server_smoke.tscn` against it. Pushes to `main` stop there: the
+live server is frozen until Ryan says go. Running the workflow by hand
+(Actions → Deploy server → Run workflow) also publishes the build to the GitHub
 release `server-main` (a prerelease, not meant for players).
 On the VPS, the timer `moba-update@main.timer` checks that release every
 two minutes. When the checksum changes, `moba-update` downloads the build,

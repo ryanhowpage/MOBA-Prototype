@@ -9,7 +9,7 @@ first, with its number, date, merge commit and title.
 Notes you wrote by hand (an entry's "notes" list) are kept when the file is
 rebuilt. PRs that only touch tests, tools or docs are left out (SKIP_WORDS).
 Player-facing text says "Voyager", never "champion", and KIN / NRG
-(Kinetic / Energy), never Kinetic / Energy (see CLAUDE.md).
+(Kinetic / Energy), never AD / AP (see CLAUDE.md).
 Needs enough history: git fetch --depth=1000 origin main.
 """
 import json
@@ -35,9 +35,9 @@ def voyager(text: str) -> str:
 
 
 def stat_names(text: str) -> str:
-	"""Stat names: Kinetic -> KIN (Kinetic), Energy -> NRG (Energy), after a number or alone."""
-	text = re.sub(r"(?<=[0-9%] )Kinetic\b", "KIN", text)
-	text = re.sub(r"(?<=[0-9%] )Energy\b", "NRG", text)
+	"""Stat names: AD -> KIN (Kinetic), AP -> NRG (Energy), after a number or alone."""
+	text = re.sub(r"(?<=[0-9%] )AD\b", "KIN", text)
+	text = re.sub(r"(?<=[0-9%] )AP\b", "NRG", text)
 	text = re.sub(r"\bAD\b", "Kinetic", text)
 	text = re.sub(r"\bAP\b", "Energy", text)
 	text = re.sub(r"(?<!auto-)\battack damage\b", "Kinetic", text, flags=re.I)

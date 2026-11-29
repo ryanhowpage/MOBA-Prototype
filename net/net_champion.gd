@@ -13,7 +13,8 @@ extends Champion
 ## Movement is predicted: a move order starts walking this champion on
 ## screen at once, the same way the server will (Unit._move_toward, with the
 ## move speed the server reports), instead of waiting a round trip for the
-## snapshot. net/client_world.gd compares each snapshot with where we were
+## snapshot. Attack orders are predicted the same way: we walk toward the
+## target until it is in range, as the server will. net/client_world.gd compares each snapshot with where we were
 ## drawn a round trip earlier and eases out any difference. Cooldowns also
 ## count down here between private updates, so an ability is ready on screen
 ## the moment the server will accept it.
@@ -76,6 +77,21 @@ func can_predict_move() -> bool:
 		and move_speed > 0.0
 
 
+## True when an attack order would be walking us toward its target right now
+## on the server (Unit._simulate chases until in range).
+func can_predict_chase() -> bool:
+	return attack_target != null and is_instance_valid(attack_target) and attack_target.alive \
+		and alive and not dashing and not is_stunned() and not in_stasis() \
+		and channel_left <= 0.0 and recall_left < 0.0 and move_speed > 0.0 \
+		and not in_attack_range(attack_target)
+
+
+## One frame of the predicted chase toward attack_target, so a right-click on
+## an enemy starts walking at once instead of a round trip later.
+func predict_chase_step(delta: float) -> void:
+	_move_toward(attack_target.global_position, delta)
+
+
 ## One frame of the predicted walk toward predict_target.
 func predict_step(delta: float) -> void:
 	if Game.flat_dist(global_position, predict_target) < 0.08:
@@ -123,6 +139,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
 	net.send_cast(key, target_point)
+	# Turn toward the aim at once, as the server will, so the cast reads
+	# as answered before the snapshot comes back.
+	if not is_stunned() and not dashing and Game.flat_dist(global_position, target_point) > 0.1:
+		face_point(target_point)
 	return true
 
 

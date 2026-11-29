@@ -183,7 +183,10 @@ var port := DEFAULT_PORT
 var max_players := 10
 ## Spectator slots on top of the players (--max-spectators).
 var max_spectators := 4
-var tick_rate := 30
+## Simulation and snapshot ticks per second (--tick-rate). 60 halves the wait
+## between an order arriving and the server acting on it; a 5v5 match at 60
+## uses well under one core and about 40 KB/s per player.
+var tick_rate := 60
 ## Microseconds the last server tick spent on views, snapshots and sending
 ## (tests/bench_server.gd reads it).
 var net_usec := 0
@@ -560,14 +563,14 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			print("DedicatedServer: everyone left the draft; back to the lobby")
 			draft = null
 			phase = PHASE_LOBBY
+	if peer_id == _leader:
+		_pick_leader()
 	# A match nobody is watching would run to the end with only bots, keeping
 	# the next group out of the lobby; drop it straight away instead.
 	if (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0:
 		print("DedicatedServer: everyone left the match; back to the lobby")
 		_back_to_lobby.call_deferred()
 		return
-	if peer_id == _leader:
-		_pick_leader()
 	_update_countdown()
 	_broadcast_lobby()
 	print("DedicatedServer: peer %d left; a bot takes their seat" % peer_id)
@@ -1481,7 +1484,8 @@ func rpc_hello(version: int, player_name := "") -> void:
 		"name": _unique_name(player_name, "Player %d" % _players_joined), "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
 		"joined_at": Time.get_ticks_msec()}
 	_take_seat(peer_id, seat[0], seat[1])
-	if _leader == 0:
+	# No leader, or one who is no longer here: the newcomer leads.
+	if _leader == 0 or not _peers.has(_leader):
 		_leader = peer_id
 	print("DedicatedServer: peer %d joins the %s team, seat %d (%s)" % [peer_id,
 		Game.team_name(seat[0]).to_lower(), seat[1] + 1, phase])
