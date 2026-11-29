@@ -10,7 +10,8 @@ extends Resource
 ## ability_hit:   one of your abilities damages an enemy champion.
 ## ability_cast:  you cast any ability.
 ## low_health:    your health drops below `threshold` (share of max).
-## takedown:      you kill an enemy champion.
+## takedown:      you kill an enemy champion (and, with include_assists,
+##                when you get an assist on one).
 ## charged_attack: your next auto-attack once the internal `cooldown` is over
 ##                (Charged Glove: every 8 s).
 ##
@@ -57,6 +58,9 @@ extends Resource
 @export var threshold := 0.3
 ## Seconds before it can fire again.
 @export var cooldown := 0.0
+## takedown: also fires when you get an assist on an enemy champion, not just
+## the kill.
+@export var include_assists := false
 
 @export_group("Effect")
 @export var amount := 0.0
