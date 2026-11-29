@@ -2,6 +2,21 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "f94d65c",
+			"date": "2026-11-29",
+			"commit": "f94d65c",
+			"title": "Spectate mode: watch online matches on Relay Prime, The Delta and The Spire",
+			"notes": [
+				"Multiplayer has a Spectate button next to Join. Spectators take no seat and can't give orders.",
+				"In the lobby, Spectate hands your seat to a bot and Play (or clicking a free seat) takes one back.",
+				"Spectators watch the draft as no team sees it: no hovers, and bans stay hidden until the ban turn ends.",
+				"In the match spectators see every unit with no fog. 1-9 and 0 (or click a name in the left list) follow a Voyager; Space, the arrow keys, WASD or the screen edge free the camera; V steps through all teams and then each team's own vision; Tab shows the scoreboard.",
+				"The followed Voyager's health, mana, score, gold and items show at the bottom. The post-game screen names the winning team.",
+				"Servers take up to 4 spectators (--max-spectators=N).",
+				"Network protocol 33: BETA servers and clients must both be this build."
+			]
+		},
+		{
 			"build": "5eed993",
 			"date": "2026-11-29",
 			"commit": "5eed993",
