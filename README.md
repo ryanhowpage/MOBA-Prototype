@@ -330,7 +330,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Breach | Engage (melee) | Kestrel | Breaching Charge: dash in, hits where you land; stuns | Shockwave: knock nearby enemies away | Assault Plating: shield yourself |
 | Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Lockdown: lingering zone that slows |
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
-| Coil | Fighter (melee) | Drifter | Magnet Grab: hook that pulls and slows the first enemy hit | Repel: knock nearby enemies away | Charged Fist: empowered next attack |
+| Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: empowered next attack that resets your attack timer |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
 | Beepis | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
