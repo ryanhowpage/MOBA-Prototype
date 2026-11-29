@@ -137,7 +137,10 @@ signal disconnected
 ##     rb (bonus resists) and dash (a shield that dashes, Brace).
 ## 40: Ion's Static Fan: "cone" effect messages (x, z, dx, dz, len, ang, st,
 ##     slow), drawn by a visual_only ConeEffect (main's 33).
-const PROTOCOL_VERSION := 40
+## 41: Coil's Polarity: "stacks" in the player's own state (main's 33; the
+##     charged look rides on the passive's effect events, since BETA's
+##     status flag bits are full).
+const PROTOCOL_VERSION := 41
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1260,6 +1263,7 @@ func _private_state(c) -> Dictionary:
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
 		"chord": c.passive_alternate,
+		"stacks": c.passive_stacks,
 		"objectives": ObjectiveTimers.known(c.team),
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),

@@ -149,6 +149,11 @@ static func play(ev: Dictionary) -> void:
 			var pu = ev.get("unit")
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				pu.passive_alternate = int(ev["ch"]) == 1
+			# Coil's Polarity shock: other players' Coil shows its charged look
+			# for as long as the charges last (BETA has no status bit left for it).
+			if ev.get("pe", "") == "chain_shock" and pu != null and is_instance_valid(pu) and pu.get("puppet") == true \
+					and pu.get("data") != null and pu.data.passive != null:
+				pu.charged_until = Game.match_time + pu.data.passive.stack_duration
 			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
 			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				if ev.get("pe", "") == "spellblade":
