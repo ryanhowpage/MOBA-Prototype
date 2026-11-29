@@ -21,7 +21,7 @@ var reveal_wards_until := [0.0, 0.0]
 ## are out of date. Unique across Vision nodes (a new match never reuses one).
 var serial := 0
 static var _rebuilds := 0
-## Grid cell size in metres for finding nearby sight sources. Any size works;
+## Grid cell size in meters for finding nearby sight sources. Any size works;
 ## about the largest sight radius keeps the search to a few cells.
 const CELL := 16.0
 

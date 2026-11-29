@@ -20,7 +20,7 @@ const NODE_OUT := 1.6
 ## Each wall as (ax, az, bx, bz).
 var segments := PackedVector4Array()
 ## Half the walls' thickness: units keep this plus their radius from the
-## centre line.
+## center line.
 var half := 0.4
 
 ## Grid over `segments` so a point only tests the walls near it (units wider
@@ -50,7 +50,7 @@ func is_empty() -> bool:
 
 
 ## `p` moved out of any wall it is inside, for a unit of `radius`. `from`, if
-## given, decides which face a point exactly on a wall's centre line goes to.
+## given, decides which face a point exactly on a wall's center line goes to.
 func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
 	var q := Vector2(p.x, p.z)
 	var rr := half + radius

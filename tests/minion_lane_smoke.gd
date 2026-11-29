@@ -9,7 +9,7 @@ extends Node
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const SPEED := 6.0
-## How far past a lane's edge a minion may ever be seen, in metres. The
+## How far past a lane's edge a minion may ever be seen, in meters. The
 ## minion leash allows Minion.leash_margin past the edge for a fight, plus a
 ## little for the minion's own size and sliding around rocks.
 const STRAY_ALLOWANCE := 4.5
@@ -168,7 +168,7 @@ func _run() -> void:
 			_check(absf(crept) < 6.0, "it heads straight back to the lane rather than cutting forward through the jungle (%.1f m along the lane)" % crept)
 
 
-## Metres past the lane's edge (0 inside the lane). Bases at either end of the
+## Meters past the lane's edge (0 inside the lane). Bases at either end of the
 ## lane are not counted: minions walk off the lane's end to reach the core.
 func _past_edge(m) -> float:
 	var lane = m.lane

@@ -314,7 +314,7 @@ func _walls(layout: MapLayout, me: Champion) -> void:
 	me.order_move(m0)
 	await _wait(3.0)
 	var dist := absf((me.global_position - m0).dot(n0))
-	_check(absf(dist - (half + me.radius)) < 0.15 and (me.global_position - m0).dot(n0) > 0.0, "a move onto a wall stops at its near face (%.2f m from its centre line, expected %.2f)" % [dist, half + me.radius])
+	_check(absf(dist - (half + me.radius)) < 0.15 and (me.global_position - m0).dot(n0) > 0.0, "a move onto a wall stops at its near face (%.2f m from its center line, expected %.2f)" % [dist, half + me.radius])
 	me.global_position = m0 + n0 * 0.1
 	me._last_pos = me.global_position
 	await _wait(0.2)

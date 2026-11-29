@@ -238,7 +238,7 @@ func in_arena(p: Vector3) -> bool:
 ## `p` moved to the edge of any rock or lane wall it is inside, for a unit of
 ## `radius`. Use it on destinations so nobody is sent into a rock. `from`
 ## (where the unit stands), if given, picks the wall face a point on a wall's
-## centre line goes to.
+## center line goes to.
 func push_out_of_rocks(p: Vector3, radius := 0.0, from = null) -> Vector3:
 	if walls != null:
 		p = walls.push_out(p, radius, from)
