@@ -361,6 +361,24 @@ static func reset(ev: Dictionary) -> void:
 	shock_ring(root, Vector3.ZERO, rec.accent, 1.5 * sc, 0.4)
 
 
+## A hook latching onto terrain (Salvor's Tow Line): a claw flash and a
+## spray of grit at the wall, a taut cable back to the caster, and the
+## caster's dash trail as it's reeled in.
+static func latch(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	if not _ok(u):
+		return
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var at := Vector3(float(ev.get("x", u.global_position.x)), 0.0, float(ev.get("z", u.global_position.z)))
+	var wall := spawn_root(at, 1.0)
+	if wall != null:
+		flash(wall, Vector3(0, 1.0, 0), rec.accent, 1.2, 0.25)
+		burst(wall, Vector3(0, 1.0, 0), rec, 0.9)
+		shock_ring(wall, Vector3(0, 1.0, 0), rec.color, 0.9, 0.35, 0.08)
+	beam(u.global_position + Vector3(0, 1.0, 0), at + Vector3(0, 1.0, 0), rec.accent, 0.45, 0.07)
+	dash_trail(u, rec)
+
+
 ## The always-on look of a passive that never "fires" (stat passives such as
 ## Keel's Escort Rig): a faint idle shimmer on the champion, kept for life.
 static func passive_idle(champ, key: String) -> Node3D:

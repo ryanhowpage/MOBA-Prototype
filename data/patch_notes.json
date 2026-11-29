@@ -2,6 +2,16 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 197,
+			"date": "2026-11-29",
+			"title": "Salvor's Tow Line latches onto walls with its own look",
+			"notes": [
+				"Salvor, Tow Line: hooking a wall flashes a claw latch at the wall and draws the cable and a dash trail as Salvor is reeled in. New Tow Line icon showing the hook biting a wall.",
+				"Salvor, Hull Patch: the rooting attack's root now shows for its full length in online matches, with the root sound. New Hull Patch icon with root straps.",
+				"Fix: hook hits now make their sound in online matches too."
+			]
+		},
+		{
 			"pr": 196,
 			"date": "2026-11-29",
 			"title": "Salvor rework: Tow Line grapples walls, Hull Patch moves to W and readies a rooting attack, Magclamp moves to E",
