@@ -64,6 +64,9 @@ var wound_strength := 0.0
 
 ## Six item slots and a ward slot. Buy and sell through order_buy / order_sell.
 var inventory: Inventory = null
+## Item ids a bot shops along, in buy order: one of its Voyager's recommended
+## paths (data/items/champion_builds.tres). Empty means its class build.
+var build_path: Array = []
 
 var abilities := {}       ## key -> AbilityData at its current rank (what casts use)
 var base_abilities := {}  ## key -> AbilityData from the champion's data (rank 1)

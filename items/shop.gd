@@ -306,11 +306,16 @@ static func undo(champ) -> bool:
 ## Suggested item ids for the champion's class (a suggestion, never a restriction).
 ## Armor items turn into their energy resist twins when the enemy team deals
 ## mostly energy damage, and back when it deals mostly kinetic damage
-## (ShopRules energy_swaps / kinetic_swaps). Bots follow this list.
+## (ShopRules energy_swaps / kinetic_swaps). Bots follow this list: their
+## Voyager's path in Champion.build_path when they picked one (see
+## bot_build_path()), else their class build.
 static func recommended_build(champ) -> Array:
-	var builds: Dictionary = rules().recommended_builds
-	var cls: String = champ.data.champion_class if champ.data != null else ""
-	var ids: Array = builds.get(cls, builds.get("default", []))
+	var path = champ.get("build_path")
+	var ids: Array = path if path is Array else []
+	if ids.is_empty():
+		var builds: Dictionary = rules().recommended_builds
+		var cls: String = champ.data.champion_class if champ.data != null else ""
+		ids = builds.get(cls, builds.get("default", []))
 	var share := enemy_energy_share(champ)
 	if share < 0.0:
 		return ids
@@ -367,6 +372,49 @@ static func recommended_paths(data: Resource) -> Array:
 	return _champion_builds.paths_for(data)
 
 
+## Item ids a bot follows for this champion data: one of its recommended
+## paths (data/items/champion_builds.tres), picked with `rng` (or path
+## `index` when given), in buy order (starter, boots, core, flex). Ids that
+## are not items are dropped, and so is a flex pick whose resist twin is
+## already on the path. When the path holds more items than the six slots
+## (the starter is sold for the last one), random flex picks are dropped
+## until it fits, so every flex pick gets bought by some bots. Empty if the
+## Voyager has no paths, so the bot keeps its class build.
+static func bot_build_path(data: Resource, rng: RandomNumberGenerator, index := -1) -> Array:
+	var paths := recommended_paths(data)
+	if paths.is_empty():
+		return []
+	var path: Dictionary = paths[index if index >= 0 and index < paths.size() else rng.randi() % paths.size()]
+	var flex := []
+	for pick in path.get("flex", []):
+		flex.append(str(pick[0]))
+	var out := []
+	for id in ChampionBuilds.path_items(path):
+		if get_item(str(id)) != null and not out.has(str(id)) and not _twin_listed(str(id), out):
+			out.append(str(id))
+	var extra := -Inventory.ITEM_SLOTS
+	for id in out:
+		if get_item(id).tier != "starter":
+			extra += 1
+	var droppable := flex.filter(func(id): return out.has(id))
+	while extra > 0 and not droppable.is_empty():
+		var drop: String = droppable.pop_at(rng.randi() % droppable.size())
+		out.erase(drop)
+		extra -= 1
+	return out
+
+
+## True if `ids` already holds the armor / energy resist twin of `id`
+## (ShopRules energy_swaps / kinetic_swaps): a path's "instead of" flex pick.
+## recommended_build() swaps the one kept to suit the enemy team.
+static func _twin_listed(id: String, ids: Array) -> bool:
+	var r := rules()
+	for swaps: Dictionary in [r.energy_swaps, r.kinetic_swaps]:
+		if ids.has(swaps.get(id, "")):
+			return true
+	return false
+
+
 ## The consumables bots buy alongside their starter, as item ids in buy order
 ## (repeated for more than one): the class's list in
 ## ShopRules.starting_consumables, cut to what the starting gold covers after
@@ -403,10 +451,25 @@ static func next_in_build(champ, ids: Array) -> ItemData:
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
 			continue
-		if active_limit_reached(inv, item):
+		if active_limit_reached(inv, item) or group_conflict(inv, item):
 			continue
 		return item
 	return null
+
+
+## True if the inventory holds another item of `item`'s unique_group (for
+## example Hardlight Cocoon and Stasis Projector), one that is not part of
+## `item`'s own recipe. Such an item can never be bought, so builds skip it.
+static func group_conflict(inv: Inventory, item: ItemData) -> bool:
+	if item == null or item.unique_group == "":
+		return false
+	var used := []
+	_plan(inv, item, used)
+	for i in Inventory.ITEM_SLOTS:
+		var held: ItemData = inv.slots[i]
+		if held != null and held.unique_group == item.unique_group and not used.has(i):
+			return true
+	return inv.ward != null and inv.ward.unique_group == item.unique_group
 
 
 ## What to buy right now to progress the suggested build: the next target if
