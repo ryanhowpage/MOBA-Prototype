@@ -738,6 +738,7 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("playtest_note", KEY_F3)
 	_add_key("toggle_fullscreen", KEY_F11)
 	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
 	# The player's own keys (Settings > Key bindings) replace these defaults.
