@@ -2,6 +2,16 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 0,
+			"date": "2026-11-29",
+			"title": "Bloom: new Pollinate passive spreads healing, and Bloom is sturdier",
+			"notes": [
+				"New passive, Pollinate (replaces Regrowth): whenever Bloom heals or shields an ally or damages an enemy, every allied Voyager within 6 m of that unit heals for 20 (+4 per level) + 10% NRG, raised by heal and shield power. Each ally can be healed by it once every 1.5 s, and its own heals never set it off again. Allies it heals glow with a green pulse.",
+				"Pollinate also gives Bloom 1% heal and shield power per level (25% at level 25). Spore Cloud's damage grows with heal and shield power, so it hits harder too.",
+				"Base health 560 (was 520). Kinetic Resist 23 (was 18), growing 3.8 per level (was 3.5)."
+			]
+		},
+		{
 			"pr": 187,
 			"date": "2026-11-29",
 			"title": "Refreshed Voyagers look and sound new: Chorus, Ballast, Lumen and Keel effects, sounds and icons",

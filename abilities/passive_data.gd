@@ -13,6 +13,9 @@ extends Resource
 ## takedown:      you kill an enemy champion.
 ## charged_attack: your next auto-attack once the internal `cooldown` is over
 ##                (Charged Glove: every 8 s).
+## support_or_damage: you heal or shield an ally (yourself included) or
+##                damage an enemy unit; the target is that unit. Heals from
+##                the passive itself never fire it again (Bloom's Pollinate).
 ##
 ## Effects:
 ## stats:          adds `stats` (+ `stats_per_level` per level above 1) to your
@@ -25,6 +28,10 @@ extends Resource
 ## haste_self:     `move_speed_pct` / `attack_speed_pct` for `duration`.
 ## mana_restore:   restores `amount` mana.
 ## cooldown_refund: takes `amount` seconds off your Q, W and E cooldowns.
+## heal_near_target: heals every allied champion within `radius` of the
+##                 target (the target too if it is an ally, and you if in
+##                 range) for `amount`, raised by heal and shield power. Each
+##                 ally is healed at most once every `per_ally_cooldown` s.
 ## damage_enemies: `amount` damage to every enemy Voyager within `radius`
 ##                 (alternate_radius when it fires as the alternate effect).
 ## cleave_heal:    the attack also hits every other enemy within `radius` of
@@ -61,8 +68,8 @@ extends Resource
 
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "damage_enemies", "cleave_heal", "escort_aura") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "support_or_damage") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "damage_enemies", "cleave_heal", "escort_aura", "heal_near_target") var effect: String = "stats"
 @export_enum("none", "shield_allies", "heal_allies", "damage_enemies", "slow_target", "haste_self") var alternate_effect: String = "none"
 ## alternate_effect damage_enemies: its reach around you.
 @export var alternate_radius := 0.0
@@ -103,6 +110,12 @@ extends Resource
 @export var stats: Dictionary = {}
 ## effect "stats": item stat name -> bonus per champion level above 1.
 @export var stats_per_level: Dictionary = {}
+## Any effect: stats the passive always gives on top of what it does, as
+## item stat name -> bonus, plus bonus_stats_per_level per level above 1.
+@export var bonus_stats: Dictionary = {}
+@export var bonus_stats_per_level: Dictionary = {}
+## heal_near_target: seconds before the same ally can be healed again.
+@export var per_ally_cooldown := 0.0
 
 @export_group("Field samples")
 ## Seconds between samples (0 = this passive spawns none).
@@ -142,10 +155,14 @@ func damage_type_id() -> int:
 ## Stat bonuses at `level` (effect "stats" only).
 func stats_at(level: int) -> Dictionary:
 	var out := {}
+	for k in bonus_stats:
+		out[k] = float(bonus_stats[k])
+	for k in bonus_stats_per_level:
+		out[k] = float(out.get(k, 0.0)) + float(bonus_stats_per_level[k]) * (level - 1)
 	if effect != "stats":
 		return out
 	for k in stats:
-		out[k] = float(stats[k])
+		out[k] = float(out.get(k, 0.0)) + float(stats[k])
 	for k in stats_per_level:
 		out[k] = float(out.get(k, 0.0)) + float(stats_per_level[k]) * (level - 1)
 	return out
