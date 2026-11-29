@@ -18,6 +18,8 @@ extends Node
 ## F5..F8 (5v5): start a team buff, paid from the team pool first
 ## 5: use your relic's active (Relay gate relics)
 ## Only enemies your team can see (fog of war) can be clicked.
+## These are the default keys: every one can be remapped in Settings > Key
+## bindings (core/keybinds.gd), so input is checked with Keybinds.pressed.
 ## (P, the shop window, is handled by the HUD.)
 
 const PICK_SLACK := 0.7
@@ -36,11 +38,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if champ == null or not is_instance_valid(champ):
 		return
 	if Game.game_over:
-		if event.is_action_pressed("restart"):
+		if Keybinds.pressed(event, "restart"):
 			get_tree().reload_current_scene()
 		return
 
-	if event is InputEventMouseButton and event.pressed:
+	# Left and right click move, attack and pick; the wheel zooms. Other mouse
+	# buttons (middle, back, forward) can be bound to actions below.
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			_awaiting_attack_move = false
 			teleport_picking = false
@@ -53,34 +57,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	var key := ""
+	var level_key := ""
 	for k in ["Q", "W", "E", "R"]:
-		if event.is_action_pressed("ability_" + k.to_lower()):
+		if Keybinds.pressed(event, "level_ability_" + k.to_lower()):
+			level_key = k
+		elif Keybinds.pressed(event, "ability_" + k.to_lower()):
 			key = k
-	if key != "" and event is InputEventKey and event.ctrl_pressed:
-		champ.order_level_ability(key)
+	if level_key != "":
+		champ.order_level_ability(level_key)
 	elif key != "":
 		champ.cast(key, cam.mouse_ground_point())
 	elif _pick_key(event) >= 0:
 		_pick(_pick_key(event))
 	elif _slot_key(event) >= 0:
 		use_slot(_slot_key(event))
-	elif event.is_action_pressed("place_ward"):
+	elif Keybinds.pressed(event, "place_ward"):
 		champ.order_place_ward(cam.mouse_ground_point())
-	elif event.is_action_pressed("item_active_1"):
+	elif Keybinds.pressed(event, "item_active_1"):
 		champ.use_active(0, cam.mouse_ground_point())
-	elif event.is_action_pressed("item_active_2"):
+	elif Keybinds.pressed(event, "item_active_2"):
 		champ.use_active(1, cam.mouse_ground_point())
-	elif event.is_action_pressed("spell_1"):
+	elif Keybinds.pressed(event, "spell_1"):
 		_use_spell(0)
-	elif event.is_action_pressed("spell_2"):
+	elif Keybinds.pressed(event, "spell_2"):
 		_use_spell(1)
-	elif event.is_action_pressed("attack_move"):
+	elif Keybinds.pressed(event, "attack_move"):
 		_awaiting_attack_move = true
-	elif event.is_action_pressed("stop"):
+	elif Keybinds.pressed(event, "stop"):
 		champ.stop()
-	elif event.is_action_pressed("recall"):
+	elif Keybinds.pressed(event, "recall"):
 		champ.start_recall()
-	elif event.is_action_pressed("base_teleport"):
+	elif Keybinds.pressed(event, "base_teleport"):
 		# 5v5: T, then left-click near a destination on the map or minimap.
 		# Online the server sends why it can't start (NetChampion.teleport_why).
 		if Game.team_systems != null or champ.has_method("order_base_teleport"):
@@ -94,7 +101,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if teleport_picking and hud != null:
 					hud.notice("Teleport: left-click a lit destination (map or minimap)")
 					hud.listen_minimap_clicks(_pick_teleport)
-	elif event.is_action_pressed("interact"):
+	elif Keybinds.pressed(event, "interact"):
 		# 5v5: recapture a ruin or pick up a drone drop (core/team_systems.gd).
 		if Game.team_systems != null:
 			var why: String = Game.team_systems.interact(champ)
@@ -102,15 +109,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.notice(why)
 		elif champ.has_method("order_interact"):
 			champ.order_interact()  # online: the server answers with a notice
-	elif event.is_action_pressed("relic_active"):
+	elif Keybinds.pressed(event, "relic_active"):
 		var why_relic := Relics.use_active(champ)
 		if hud != null:
 			hud.notice(why_relic)
 	elif _team_buff_key(event) >= 0:
 		start_team_buff(_team_buff_key(event))
-	elif event.is_action_pressed("toggle_last_hit_helper"):
+	elif Keybinds.pressed(event, "toggle_last_hit_helper"):
 		Game.last_hit_helper = not Game.last_hit_helper
-	elif event.is_action_pressed("toggle_range"):
+	elif Keybinds.pressed(event, "toggle_range"):
 		_show_range = not _show_range
 		champ.set_range_ring_visible(_show_range)
 
@@ -118,7 +125,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Ctrl + 1-4 (0-3) that `event` presses, or -1.
 func _pick_key(event: InputEvent) -> int:
 	for i in 4:
-		if event.is_action_pressed("talent_%d" % (i + 1), false, true):
+		if Keybinds.pressed(event, "talent_%d" % (i + 1)):
 			return i
 	return -1
 
@@ -132,11 +139,12 @@ func _pick(i: int) -> void:
 		champ.order_stat_point(i)
 
 
-## Item slot (0-5) whose key `event` presses, or -1. Exact match, so
-## Ctrl + 1-4 still pick talents and stat points.
+## Item slot (0-5) whose key `event` presses, or -1. Keybinds.pressed
+## skips a slot when another action owns the exact combo, so Ctrl + 1-4
+## still pick talents and stat points.
 func _slot_key(event: InputEvent) -> int:
 	for i in Inventory.ITEM_SLOTS:
-		if event.is_action_pressed("item_slot_%d" % (i + 1), false, true):
+		if Keybinds.pressed(event, "item_slot_%d" % (i + 1)):
 			return i
 	return -1
 
@@ -194,7 +202,7 @@ func _use_spell(index: int) -> void:
 
 func _team_buff_key(event: InputEvent) -> int:
 	for i in 4:
-		if event.is_action_pressed("team_buff_%d" % (i + 1)):
+		if Keybinds.pressed(event, "team_buff_%d" % (i + 1)):
 			return i
 	return -1
 
