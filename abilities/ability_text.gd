@@ -62,7 +62,13 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"pin_shot":
 			s = "Fires a shot up to %s m that hits the first enemy for %s damage. It flies on %s m: if it reaches a second enemy or a wall%s, both are stunned for %s s instead." % [rng, dmg, _n(a.pin_distance), " or tower" if _field(a, "pin_on_towers", false) else "", _ranked(a, "pin_stun", "pin_stun_per_rank", rank)]
 		"ally_pull":
-			s = "Reels the ally nearest the cursor within %s m %d%% of the way to you (stunned or not) and shields them for %s for %s s." % [rng, roundi(a.pull_share * 100.0), dmg, dur]
+			s = "Reels the ally nearest the cursor within %s m %d%% of the way to you (stunned or not)" % [rng, roundi(a.pull_share * 100.0)]
+			if a.damage > 0.0 or a.ap_ratio > 0.0:
+				s += " and shields them for %s for %s s." % [dmg, dur]
+			else:
+				s += "."
+			if _field(a, "damage_cut_pct", 0.0) > 0.0:
+				s += " They take %d%% less damage for %s s." % [roundi(a.damage_cut_pct * 100.0), dur]
 			if _field(a, "ally_heal_share", 0.0) > 0.0:
 				s += " Also heals them for %d%% of the shield." % roundi(a.ally_heal_share * 100.0)
 		"corridor":
@@ -184,6 +190,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Your attacks also heal you for %s%% of their damage." % _n(a.lifesteal_buff_pct * 100.0)
 			if _field(a, "end_hp_cost_pct", 0.0) > 0.0:
 				s += " When it ends you lose %s%% of your current health." % _n(a.end_hp_cost_pct * 100.0)
+		"guard_allies":
+			s = "For %s s, every allied Voyager within %s m of you when you cast it sends %d%% of the damage it takes to you instead, and you get +%s Kinetic Resist and Energy Resist." % [dur, _n(a.ally_radius), roundi(a.guard_share * 100.0), _ranked(a, "resist_buff", "resist_buff_per_rank", rank)]
 		"repulse":
 			s = "Hits every enemy within %s m of you" % rad
 			s += (" for %s damage" % dmg) if a.damage > 0.0 else ""

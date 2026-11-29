@@ -83,7 +83,12 @@ static func reel_ally(caster, t, a: AbilityData) -> void:
 	if dist > 0.05:
 		t.knock_to(t.global_position + to.normalized() * dist, maxf(dist / maxf(a.delay, 0.05), 6.0))
 	var amount := ally_amount(caster, t, scaled_damage(caster, a))
-	_give_shield(t, amount, a.duration, caster)
+	if amount > 0.0:
+		_give_shield(t, amount, a.duration, caster)
+	if a.damage_cut_pct > 0.0:
+		# Tow Cable: the reeled ally takes less damage while it lasts.
+		t.damage_cut = maxf(a.damage_cut_pct, t.damage_cut if t.damage_cut_time > 0.0 else 0.0)
+		t.damage_cut_time = maxf(t.damage_cut_time, a.duration)
 	if a.ally_heal_share > 0.0:
 		t.heal(amount * a.ally_heal_share, caster)
 		Relics.on_support(caster, t, "heal")
@@ -581,6 +586,17 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:
 				reel_ally(caster, t, a)
+		"guard_allies":
+			for u in Game.units:
+				if u == caster or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team):
+					continue
+				if Game.flat_dist(u.global_position, caster.global_position) > a.ally_radius + u.radius:
+					continue
+				u.set_guard(caster, a.guard_share, a.duration)
+				Game.emit_fx("guarded", u, null, {"ability": a, "guard": caster})
+			if a.resist_buff > 0.0 and caster.has_method("apply_resist_bonus"):
+				caster.apply_resist_bonus(a.resist_buff, a.duration)
+			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
 		"corridor":
 			var corridor := CorridorEffect.new()
 			corridor.setup(caster, origin, dir, a)

@@ -37,6 +37,10 @@ extends Resource
 ##             cast_range (never the caster) at `speed`; on arrival, for
 ##             `duration` seconds, `guard_share` of the damage that ally takes
 ##             goes to the caster instead.
+## guard_allies: every other allied champion within `ally_radius` of the caster
+##             sends `guard_share` of the damage it takes to the caster for
+##             `duration` seconds, and the caster gets `resist_buff` Kinetic
+##             Resist and Energy Resist for as long (Keel's Last Line).
 ## grapple:   a skillshot that passes through minions; the first enemy champion
 ##             it hits is slowed and the caster dashes to it at `speed`. An item
 ##             active that misses gets half its cooldown back.
@@ -130,7 +134,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.

@@ -509,7 +509,10 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				await _wait(minf(a.duration, 1.0))
 			_check(ally.hp > ally_hp_before, label + ": heals the ally (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
 		"ally_pull":
-			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
+			if a.damage > 0.0 or a.ap_ratio > 0.0:
+				_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
+			if a.damage_cut_pct > 0.0:
+				_check(ally.damage_cut_time > 0.0 and ally.damage_cut > 0.0, label + ": the ally takes less damage")
 			await _wait(maxf(a.delay, 0.1) + 0.3)
 			var gap_after := _flat(p.global_position, ally.global_position)
 			_check(gap_after < ally_gap_before - 1.0, label + ": reels the ally in (%.1f -> %.1f m)" % [ally_gap_before, gap_after])
@@ -573,6 +576,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"pet_grow":
 			await _wait(a.delay + 0.2)
 			_check(p.pet.grow_time > 0.0 and p.pet.size_scale > 1.0, label + ": the pet grows")
+		"guard_allies":
+			_check(ally.is_guarded() and ally.guard_by == p, label + ": the nearby ally sends its damage to you")
+			if a.resist_buff > 0.0:
+				_check(p.bonus_resist() > 0.0, label + ": you get Kinetic Resist and Energy Resist")
+			var p_hp: float = p.hp
+			ally.take_damage(100.0, enemy)
+			_check(p.hp < p_hp, label + ": you take part of the ally's damage")
+			ally.guard_time = 0.0
+			p.resist_bonus_time = 0.0
 		_:
 			_check(false, label + ": unknown kind, not tested")
 
