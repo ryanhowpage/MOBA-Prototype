@@ -2,6 +2,14 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 209,
+			"date": "2026-11-29",
+			"title": "Coil's ability icons share one color",
+			"notes": [
+				"Fix: Coil's E and R icons were blue while the rest of Coil's kit is magenta. All five icons now glow in Coil's magenta."
+			]
+		},
+		{
 			"pr": 208,
 			"date": "2026-11-29",
 			"title": "Coil rework: Polarity charges, Magnet Spin and Polar Slam",
