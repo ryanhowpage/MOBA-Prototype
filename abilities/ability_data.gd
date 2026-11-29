@@ -304,6 +304,10 @@ extends Resource
 ## its bonus health) for `duration` seconds.
 @export var self_shield := 0.0
 @export var self_shield_per_rank := 0.0
+## engage_dash: plus this much more shield for each enemy Voyager within
+## `radius` of where it lands (Regolith's Ram Boost).
+@export var self_shield_per_target := 0.0
+@export var self_shield_per_target_per_rank := 0.0
 
 @export_group("Pets")
 ## pet_leap: a second ram right after the first, for this share of its damage
@@ -447,6 +451,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)
 	c.ring_heal_pct = ring_heal_pct + ring_heal_pct_per_rank * n
 	c.self_shield = self_shield + self_shield_per_rank * n
+	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
 	c.resist_buff = resist_buff + resist_buff_per_rank * n
 	for f in mods:
 		if not (f in c):

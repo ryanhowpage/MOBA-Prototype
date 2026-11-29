@@ -335,7 +335,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Beepis | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
-| Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, stun everyone where you land | Seismic Charge: slow everyone around you | Ore Plating: shield yourself |
+| Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |
 | Ion | Mage | Drifter | Arc Pulse: skillshot that stuns | Ion Storm: lingering zone that slows | Phase Hop: instant teleport |
 | Cordon | Warden (melee) | Halcyon | Drag Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
 | Keel | Warden (melee) | Halcyon | Escort Burn: speed up an ally and yourself | Brace: shield an ally and yourself | Anchor Drop: delayed circle that stuns |
@@ -693,7 +693,7 @@ To swap who you play, put a different Voyager first in `blue_team` in `data/matc
 ## Phase 2: what to try and tell me
 
 - Does 2v2 feel like a shared lane, or like two 1v1s? Try `team_size = 3` too.
-- Do Regolith's Ram Boost stun and Cordon's Stand Firm read clearly before they hit?
+- Do Regolith's Seismic Charge stun and Cordon's Stand Firm read clearly before they hit?
 - Is Lumen's healing and shielding noticeable on you? Too strong?
 - Leveling: does reaching level 6 (your ultimate) take about the right time? Is putting points in with Ctrl + key comfortable? Are ultimates strong enough to feel like a turning point, but not so strong one decides the match?
 - Does the fog make the lane feel tense? Is it too dark or too light?

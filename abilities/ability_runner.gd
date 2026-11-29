@@ -334,8 +334,10 @@ static func _give_shield(t, amount: float, duration: float, caster = null) -> vo
 static func _engage_land(caster, a: AbilityData) -> void:
 	if not is_instance_valid(caster) or not caster.alive:
 		return
-	if a.self_shield > 0.0:
-		var amt := a.self_shield
+	var amt := a.self_shield
+	if a.self_shield_per_target > 0.0:
+		amt += a.self_shield_per_target * _champions_near(caster, a.radius)
+	if amt > 0.0:
 		if a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):
 			amt += a.bonus_hp_ratio * caster.bonus_health()
 		caster.grant_shield(amt, maxf(a.duration, 1.0), caster)
@@ -344,6 +346,16 @@ static func _engage_land(caster, a: AbilityData) -> void:
 	zone.setup(caster, scaled_damage(caster, a), a.radius, 0.0, a)
 	Game.world.add_child(zone)
 	zone.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
+
+
+## Enemy champions within `r` of the caster (plus their own radius).
+static func _champions_near(caster, r: float) -> int:
+	var n := 0
+	for e in Game.enemies_of(caster.team):
+		if is_instance_valid(e) and e.alive and e.is_champion and e.targetable \
+				and Game.flat_dist(caster.global_position, e.global_position) <= r + e.radius:
+			n += 1
+	return n
 
 
 ## Damages the single enemy nearest the caster within the ability's radius,
