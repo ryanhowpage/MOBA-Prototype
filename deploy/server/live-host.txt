@@ -1,0 +1,2 @@
+# Public address of the live game server (Vultr, Chicago). Players join
+# IP:7777 (main) or IP:7778 (BETA). Changing it runs the Check servers workflow.

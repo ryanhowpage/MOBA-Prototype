@@ -245,8 +245,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif champ.has_method("order_interact"):
 			champ.order_interact()  # online: the server answers with a notice
 	elif Keybinds.pressed(event, "relic_active"):
-		var why_relic := Relics.use_active(champ)
-		if hud != null:
+		# Online the server fires it (NetChampion.order_relic_active).
+		var why_relic: String = champ.order_relic_active() if champ.has_method("order_relic_active") \
+				else Relics.use_active(champ)
+		if hud != null and why_relic != "":
 			hud.notice(why_relic)
 	elif _team_buff_key(event) >= 0:
 		start_team_buff(_team_buff_key(event))
@@ -354,6 +356,9 @@ func _team_buff_key(event: InputEvent) -> int:
 ## HUD's buff buttons.
 func start_team_buff(index: int) -> void:
 	var ts = Game.team_systems
+	if ts == null and champ.has_method("order_team_buff"):
+		champ.order_team_buff(index)  # online: the server answers with a notice
+		return
 	if ts == null or index < 0 or index >= ts.buffs.size():
 		return
 	var why: String = ts.activate_buff(champ, ts.buffs[index])

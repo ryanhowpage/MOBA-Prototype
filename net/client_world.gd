@@ -326,6 +326,7 @@ func _build_player_view() -> void:
 	add_child(_hud)
 	controller.hud = _hud
 	_hud.minimap_move.connect(controller.minimap_move)
+	_hud.team_buff_pressed.connect(controller.start_team_buff)
 
 
 func _on_gone(ids: PackedInt32Array) -> void:
@@ -391,6 +392,25 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 
 
 ## Our champion's private state: gold, mana, cooldowns, ranks, items...
+## Copies the server's relic state onto our champion, for the HUD's relic
+## line and pick window (ui/relic_picker.gd).
+static func _set_relic(c, r: Dictionary) -> void:
+	var id: String = r.get("id", "")
+	c.relic = Relics.by_id(id) if id != "" else null
+	c.relic_tier = int(r.get("tier", 0))
+	c.relic_ready_at = float(r.get("ready", 0.0))
+	c.relic_choice_pending = bool(r.get("pending", false))
+	c.relic_choice_until = float(r.get("until", 0.0))
+	var ids: Array = r.get("loadout", [])
+	if c.relic_loadout.map(func(x): return x.id) != ids:
+		var loadout := []
+		for x in ids:
+			var rd := Relics.by_id(x)
+			if rd != null:
+				loadout.append(rd)
+		c.relic_loadout = loadout
+
+
 func _apply_private(me: Dictionary) -> void:
 	if me.is_empty():
 		return
@@ -460,6 +480,10 @@ func _apply_private(me: Dictionary) -> void:
 	c.channel_label = me.channel_label
 	if me.has("objectives"):
 		c.objective_timers = me["objectives"]
+	if me.has("relic"):
+		_set_relic(c, me["relic"])
+	if me.has("buffs"):
+		c.team_buffs = me["buffs"]
 	var tp: Dictionary = me.get("teleport", {})
 	c.teleport_why = tp.get("why", "")
 	c.teleport_dests.clear()

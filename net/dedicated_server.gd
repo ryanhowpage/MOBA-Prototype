@@ -93,9 +93,13 @@ signal disconnected
 ## 26: private state carries "objectives", the objective respawn timers the
 ##     player's team knows (core/objective_timers.gd).
 ## 27: Null Buoys (unit kind "null_buoy", rpc_place_null_buoy).
-## 28: post-game rows carry "ace" (the losing side's best player), and the
+## 28: team buffs and relics online (rpc_team_buff, rpc_relic_active,
+##     rpc_pick_relic; private state carries "relic" and "buffs"), and
+##     effect events follow terrain sight (shots fired from fog are sent
+##     once they come into view).
+## 29: post-game rows carry "ace" (the losing side's best player), and the
 ##     MVP comes from the winning team.
-const PROTOCOL_VERSION := 28
+const PROTOCOL_VERSION := 29
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -201,6 +205,10 @@ var _restart_left := -1.0
 var _new_effects: Array = []
 ## Ability effect events (FxDirector.describe) since the last tick.
 var _new_fx_events: Array = []
+## Projectiles and skillshots still in flight: {node, sent: {peer_id: true}}.
+## One fired from fog is sent to each player the first tick their team sees
+## it, from where it is then, not dropped because its start was hidden.
+var _live_shots: Array = []
 
 ## Client state ----------------------------------------------------------
 var my_champ_id := 0
@@ -319,6 +327,7 @@ func world_ready(w) -> void:
 	_units_by_id.clear()
 	_new_effects.clear()
 	_new_fx_events.clear()
+	_live_shots.clear()
 	_restart_left = -1.0
 	if _seats.is_empty():
 		_build_seats()
@@ -361,6 +370,7 @@ func attach_world(w) -> void:
 	world = w
 	_units_by_id.clear()
 	_new_effects.clear()
+	_live_shots.clear()
 	_restart_left = -1.0
 	_roster_left = 0.0
 	if not Game.match_ended.is_connected(_on_match_ended):
@@ -479,6 +489,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if champ != null and is_instance_valid(champ) and world != null:
 		champ.stop()
 		champ.player_name = ""
+		champ.remove_meta("human_peer")
 		world.give_bot(champ)
 		_roster_left = 0.0  # so everyone sees the bot label straight away
 	if draft != null and phase == PHASE_DRAFT:
@@ -685,6 +696,8 @@ func _assign_champion(peer_id: int) -> void:
 	world.take_bot(champ)
 	champ.stop()
 	champ.player_name = p.name
+	# A person picks their own relic after a Relay gate win (Relics.award).
+	champ.set_meta("human_peer", peer_id)
 	p.champ = champ
 	_assign_ids()
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
@@ -761,11 +774,7 @@ func _send_view(peer_id: int, effects: Array) -> void:
 		_spawn.rpc_id(peer_id, spawns)
 	if not gone.is_empty():
 		_gone.rpc_id(peer_id, gone)
-	var seen_fx := []
-	for e in effects:
-		if e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
-				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))):
-			seen_fx.append(e.fx)
+	var seen_fx := _effects_for(peer_id, team, effects)
 	if not seen_fx.is_empty():
 		_effects.rpc_id(peer_id, seen_fx)
 	packets.append(buf)
@@ -774,6 +783,27 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	if _tick % PRIVATE_EVERY == 0 or p.get("private_now", false):
 		p.private_now = false
 		_send_private(peer_id, p, champ)
+
+
+## The effect messages from `effects` (_collect_effects) that `peer_id`, on
+## `team`, should get this tick: its own team's, any marked "all", and the
+## rest where its team sees the spot (either end of a corridor) or the unit
+## behind it. A shot in flight goes to each player once, the first tick it
+## is seen; that send is recorded here.
+func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
+	var seen_fx := []
+	for e in effects:
+		var tr = e.get("tracker")
+		if tr != null and tr.sent.has(peer_id):
+			continue
+		var u = e.get("unit")
+		if e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
+				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
+				or (u != null and is_instance_valid(u) and Game.can_see(team, u)):
+			seen_fx.append(e.fx)
+			if tr != null:
+				tr.sent[peer_id] = true
+	return seen_fx
 
 
 ## Sends `peer_id` the keys of its private state that changed since the last
@@ -858,14 +888,13 @@ static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 	return b
 
 
-## True if any of `team`'s sight sources reaches `pos`.
+## True if `team` sees the ground point `pos`, with the same terrain, cloud
+## and true sight rules as units (Vision.point_seen), so effect events
+## behind a wall or inside a cloud stay hidden.
 func _point_seen(team: int, pos: Vector3) -> bool:
 	if Game.vision == null:
 		return true
-	for s in Game.vision.sight_sources(team):
-		if Game.flat_dist(s.global_position, pos) <= s.sight_radius:
-			return true
-	return false
+	return Game.vision.point_seen(team, Vector2(pos.x, pos.z))
 
 
 ## What a client needs to build a unit the first time it sees it.
@@ -985,7 +1014,43 @@ func _private_state(c) -> Dictionary:
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
 		"objectives": ObjectiveTimers.known(c.team),
+		"relic": _relic_state(c),
+		"buffs": _buff_state(c),
 	}
+
+
+## The champion's relic for the HUD: id, tier, when the active is ready,
+## the pick window, and the loadout (relic ids).
+static func _relic_state(c) -> Dictionary:
+	var loadout := []
+	for r in c.relic_loadout:
+		loadout.append(r.id)
+	return {"id": c.relic.id if c.relic != null else "", "tier": c.relic_tier,
+		"ready": c.relic_ready_at, "pending": c.relic_choice_pending,
+		"until": c.relic_choice_until, "loadout": loadout}
+
+
+## 5v5: the team buff strip for the HUD (ui/team_buff_bar.gd), or {} on a
+## map without team buffs. Rows are [name, color, running seconds left,
+## cooldown seconds left], in F5..F8 order; whole seconds, so it only
+## changes once a second.
+static func _buff_state(c) -> Dictionary:
+	var ts = Game.team_systems
+	if ts == null or Game.pool == null:
+		return {}
+	var t: int = c.team
+	var rows := []
+	for b in ts.buffs:
+		var running: int = ceili(ts.buff_time_left(t)) if ts.active_buff[t] == b else 0
+		rows.append([b.display_name, b.color, running, ceili(ts.buff_cooldown_left(t, b))])
+	var enemy := []
+	for o in Game.enemy_teams(t):
+		var eb = ts.active_buff[o]
+		if eb != null:
+			enemy = [eb.display_name, o, ceili(ts.buff_time_left(o))]
+			break
+	return {"rows": rows, "busy": ts.active_buff[t] != null, "afford": Game.pool.can_afford(c, Game.rules.buff_cost),
+		"cost": Game.rules.buff_cost, "pool": Game.pool.available(t), "enemy": enemy}
 
 
 ## What the client needs for T (5v5): why it can't base-teleport now ("" if
@@ -1100,20 +1165,9 @@ func _collect_effects() -> Array:
 		var pos: Vector3 = n.global_position
 		var fx := {}
 		var team := -1
-		if n is Projectile:
-			var src_id := _id_of(n.source)
-			var dst_id := _id_of(n.target)
-			if dst_id == 0:
-				continue
-			team = n.source.team if src_id != 0 else -1
-			fx = {"k": "proj", "src": src_id, "dst": dst_id, "speed": n.speed,
-				"col": n.color, "x": pos.x, "y": pos.y, "z": pos.z}
-		elif n is Skillshot:
-			team = n.team
-			fx = {"k": "shot", "team": team, "x": pos.x, "y": pos.y, "z": pos.z,
-				"dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
-				"range": maxf(0.0, n.max_range - n._traveled), "width": n.width,
-				"st": n.fx_style, "src": _id_of(n.caster)}
+		if n is Projectile or n is Skillshot:
+			_live_shots.append({"node": n, "sent": {}})
+			continue
 		elif n is AreaEffect:
 			team = n.team
 			var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0
@@ -1133,12 +1187,29 @@ func _collect_effects() -> Array:
 			continue
 		out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx})
 	_new_effects.clear()
+	# Shots in flight are re-described from where they are now each tick;
+	# _send_view sends each to a player once, the first tick it is seen.
+	var live := []
+	for tr in _live_shots:
+		var n = tr.node
+		if not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion():
+			continue
+		var e := _shot_effect(n)
+		if e.is_empty():
+			continue
+		live.append(tr)
+		e["tracker"] = tr
+		out.append(e)
+	_live_shots = live
 	for ev in _new_fx_events:
 		var u = ev.get("unit")
 		var team := -1
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
+		if team >= 0:
+			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
+			e["unit"] = u
 		if ev.e.begins_with("teleport_"):
 			if ev.get("tk", "") == "base":
 				# A base teleport's landing marker shows to both teams (counterplay).
@@ -1150,6 +1221,26 @@ func _collect_effects() -> Array:
 		out.append(e)
 	_new_fx_events.clear()
 	return out
+
+
+## The effect message for a projectile or skillshot from where it is now
+## ({} once a projectile has no target left).
+func _shot_effect(n) -> Dictionary:
+	var pos: Vector3 = n.global_position
+	if n is Projectile:
+		var src_id := _id_of(n.source)
+		var dst_id := _id_of(n.target)
+		if dst_id == 0:
+			return {}
+		var team: int = n.source.team if src_id != 0 else -1
+		return {"team": team, "x": pos.x, "z": pos.z, "fx": {"k": "proj", "src": src_id, "dst": dst_id,
+			"speed": n.speed, "col": n.color, "x": pos.x, "y": pos.y, "z": pos.z}}
+	var range_left: float = n.max_range - n._traveled
+	if range_left <= 0.0:
+		return {}
+	return {"team": n.team, "x": pos.x, "z": pos.z, "fx": {"k": "shot", "team": n.team,
+		"x": pos.x, "y": pos.y, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z, "speed": n.speed,
+		"range": range_left, "width": n.width, "st": n.fx_style, "src": _id_of(n.caster)}}
 
 
 ## Champion kills and destroyed structures go to everyone (kill feed).
@@ -1550,6 +1641,42 @@ func rpc_interact() -> void:
 		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
 
 
+## F5..F8 (5v5): start the team buff in slot `index` from the team pool.
+## Answers with a notice if it didn't start.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_team_buff(index: int) -> void:
+	var c = _order_champ()
+	if c == null:
+		return
+	var ts = Game.team_systems
+	var why := "Team buffs are only on the 5v5 maps"
+	if ts != null:
+		why = "No such buff" if index < 0 or index >= ts.buffs.size() else ts.activate_buff(c, ts.buffs[index])
+	if why != "":
+		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
+
+
+## 5: use the relic's active. The server always answers with Relics.use_active's
+## line ("" when it fired), as the HUD does offline.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_relic_active() -> void:
+	var c = _order_champ()
+	if c == null:
+		return
+	var why := Relics.use_active(c)
+	if why != "":
+		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
+
+
+## Picks relic `index` from the loadout during the pick window after a
+## first Relay gate win.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_pick_relic(index: int) -> void:
+	var c = _order_champ()
+	if c != null and c.relic_choice_pending:
+		c.order_pick_relic(index)
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_place_ward(pos: Vector2) -> void:
 	var c = _order_champ()
@@ -1738,6 +1865,9 @@ func send_interact() -> void: rpc_interact.rpc_id(1)
 func send_place_ward(p: Vector3) -> void: rpc_place_ward.rpc_id(1, Vector2(p.x, p.z))
 func send_place_null_buoy(p: Vector3, item_id: String) -> void: rpc_place_null_buoy.rpc_id(1, Vector2(p.x, p.z), item_id)
 func send_recall() -> void: rpc_recall.rpc_id(1)
+func send_team_buff(index: int) -> void: rpc_team_buff.rpc_id(1, index)
+func send_relic_active() -> void: rpc_relic_active.rpc_id(1)
+func send_pick_relic(index: int) -> void: rpc_pick_relic.rpc_id(1, index)
 func send_base_teleport(p: Vector3) -> void: rpc_base_teleport.rpc_id(1, Vector2(p.x, p.z))
 func send_buy(item_id: String) -> void: rpc_buy.rpc_id(1, item_id)
 func send_sell(slot: int) -> void: rpc_sell.rpc_id(1, slot)

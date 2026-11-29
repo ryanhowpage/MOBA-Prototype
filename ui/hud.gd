@@ -121,7 +121,8 @@ func _ready() -> void:
 	_objectives.champ = champ
 	add_child(_objectives)
 	_anchor(_objectives, 0.0, 0.0, 0.0, 0.0, 16, 8, 16 + ObjectiveTimersPanel.WIDTH, 144)
-	if Game.team_systems != null:
+	# Online the server runs the team systems on every map but The Spire.
+	if Game.team_systems != null or (online and Game.map_id != MatchSetup.MAP_SPIRE):
 		_buffs = TeamBuffBar.new()
 		_buffs.champ = champ
 		add_child(_buffs)

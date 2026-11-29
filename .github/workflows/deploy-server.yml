@@ -1,12 +1,10 @@
-# Builds the Linux dedicated server and deploys it to the game server
-# (a Vultr Chicago instance set up with deploy/server/setup-vps.sh).
-#   push to main      -> moba-server@main (UDP 7777)
-#   push to beta/**   -> moba-server@beta (UDP 7778)
+# Builds and tests the Linux dedicated server, then publishes it to a GitHub
+# release that the game server (a Vultr Chicago instance set up with
+# deploy/server/setup-vps.sh) checks every two minutes:
+#   push to main      -> release server-main -> moba-server@main (UDP 7777)
+#   push to beta/**   -> release server-beta -> moba-server@beta (UDP 7778)
 #   Run workflow      -> pick the branch and instance by hand
-# Needs repository secrets DEPLOY_HOST (the server's IP) and DEPLOY_SSH_KEY
-# (the deploy private key; its public half is in /home/moba/.ssh/authorized_keys).
-# Without them it only builds the server and skips the deploy, so it is safe
-# to merge before the server exists.
+# The server pulls the build itself, so no secrets or SSH access are needed.
 name: Deploy server
 
 on:
@@ -32,9 +30,8 @@ jobs:
   deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    env:
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -84,18 +81,18 @@ jobs:
           grep -q "ALL PASSED" smoke.log
           kill %1 || true
 
-      - name: Deploy to ${{ env.INSTANCE }}
-        if: env.DEPLOY_HOST != '' && env.DEPLOY_SSH_KEY != ''
+      - name: Publish to the server-${{ env.INSTANCE }} release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -T 15 "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          ssh_opts="-i $HOME/.ssh/deploy_key -o BatchMode=yes"
-          scp $ssh_opts build/linux/MOBA.x86_64 "moba@$DEPLOY_HOST:/opt/moba/$INSTANCE/MOBA.x86_64.new"
-          ssh $ssh_opts "moba@$DEPLOY_HOST" "moba-deploy $INSTANCE /opt/moba/$INSTANCE/MOBA.x86_64.new"
-
-      - name: No server configured
-        if: env.DEPLOY_HOST == '' || env.DEPLOY_SSH_KEY == ''
-        run: echo "::notice::Built and tested the server; DEPLOY_HOST / DEPLOY_SSH_KEY aren't set, so nothing was deployed."
+          tag=server-$INSTANCE
+          cd build/linux
+          sha256sum MOBA.x86_64 > MOBA.x86_64.sha256
+          notes="Dedicated server build for the $INSTANCE server (UDP $([ "$INSTANCE" = main ] && echo 7777 || echo 7778)), from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. The game server installs it automatically; not for players."
+          # Recreate the release so its tag points at this commit.
+          gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$tag" MOBA.x86_64 MOBA.x86_64.sha256 \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Server build ($INSTANCE)" --notes "$notes"
+          echo "::notice::Published ${GITHUB_SHA::7} to $tag; the $INSTANCE server installs it within a few minutes."
