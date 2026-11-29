@@ -2,9 +2,9 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
-			"build": "nullfx",
+			"build": "a0530b0",
 			"date": "2026-11-29",
-			"commit": "nullfx",
+			"commit": "a0530b0",
 			"title": "Null's Blink shield shows and sounds",
 			"notes": [
 				"Null, Blink: when Blink shields Null, a shell flashes around Null with a soft shield hum, online too. The Blink icon now shows the shield."
