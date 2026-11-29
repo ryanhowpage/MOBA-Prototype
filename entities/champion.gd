@@ -1386,6 +1386,15 @@ func on_takedown(victim) -> void:
 	refund_takedown_cooldowns()
 
 
+## Called by Game when this champion assists on an enemy champion's death.
+## Passives on the takedown trigger fire too when they set include_assists.
+func on_assist(victim) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p != null and p.include_assists:
+		_passive_event("takedown", victim)
+	refund_takedown_cooldowns()
+
+
 ## takedown_refund talents (kills and assists on enemy champions): each
 ## ability gives back that share of its cooldown.
 func refund_takedown_cooldowns() -> void:
@@ -1829,6 +1838,9 @@ func _on_attack_landed(target, amount: float) -> void:
 		if target != null and is_instance_valid(target) and target.team != team and not target.is_structure:
 			AbilityRunner.apply_on_hit(target, a)
 			AbilityRunner.apply_talent_hit(self, target, a, amount, amount)
+			if a.next_attack_root > 0.0 and target.alive and target.has_method("apply_root") and target.apply_root(a.next_attack_root):
+				target.mark_cc(self, a.next_attack_root, false)
+				Game.emit_fx("rooted", target, null, {"ability": a, "source": self})
 			if a.stun_duration > 0.0:
 				target.mark_cc(self, a.stun_duration, true)
 			elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
