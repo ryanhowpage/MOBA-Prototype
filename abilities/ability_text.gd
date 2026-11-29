@@ -150,7 +150,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"ally_shield":
 			s = "Shields %s for %s for %s s." % [_ally_target(a), dmg, dur]
 			if _field(a, "resist_buff", 0.0) > 0.0:
-				s += " Shielded Voyagers also get +%s armor and energy resist while it lasts." % _ranked(a, "resist_buff", "resist_buff_per_rank", rank)
+				s += " Shielded Voyagers also get +%s Kinetic Resist and Energy Resist while it lasts." % _ranked(a, "resist_buff", "resist_buff_per_rank", rank)
 		"ally_heal":
 			if a.duration > 0.0:
 				s = "Heals %s for %s over %s s." % [_ally_target(a), dmg, dur]
