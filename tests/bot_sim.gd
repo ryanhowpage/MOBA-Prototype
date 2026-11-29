@@ -504,7 +504,8 @@ func _rosters() -> Array:
 
 
 ## What each team's Voyagers hold when the match ends: per team, a list of
-## {"voyager": data file name, "items": [item ids, repeats for stacks]}.
+## {"voyager": data file name, "items": [item ids, repeats for stacks],
+## plus level, K/D/A, CS, gold earned, damage, healing, shielding and CC}.
 func _inventories() -> Array:
 	var out := []
 	for t in _teams():
@@ -517,5 +518,18 @@ func _inventories() -> Array:
 		for id in held:
 			for _n in int(held[id]):
 				ids.append(id)
-		out[u.team].append({"voyager": u.data.resource_path.get_file().get_basename(), "items": ids})
+		var row := {"voyager": u.data.resource_path.get_file().get_basename(), "items": ids,
+			"level": u.level, "kills": u.kills, "deaths": u.deaths, "assists": u.assists, "cs": u.cs}
+		var st = u.stats
+		if st != null:
+			row["gold"] = int(st.gold_earned)
+			row["damage_to_voyagers"] = int(st.damage_to_champions_total())
+			row["damage_taken"] = int(st.damage_taken_total())
+			row["damage_to_structures"] = int(st.damage_to_structures)
+			row["healing_allies"] = int(st.healing_allies)
+			row["shielding_allies"] = int(st.shielding_allies)
+			row["cc_seconds"] = snappedf(st.cc_seconds, 0.1)
+			row["monsters"] = st.monsters
+			row["wards"] = st.wards_placed
+		out[u.team].append(row)
 	return out
