@@ -2,6 +2,23 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 174,
+			"date": "2026-11-29",
+			"title": "Bug fix: gold, ranks and cooldowns no longer arrive late online",
+			"notes": [
+				"Fix: online, the connection no longer throttles itself and drops up to 44% of updates, so gold, ability ranks and cooldowns arrive on time and snapshots stop stuttering after a hitch."
+			]
+		},
+		{
+			"pr": 168,
+			"date": "2026-11-29",
+			"title": "Online matches cost the server about 40% less CPU and send about a quarter less data",
+			"notes": [
+				"The dedicated server skips drawing and checks less terrain and fewer targets, so online matches use about 40% less CPU and a quarter less bandwidth.",
+				"New game version (protocol 31): update your client to join the server."
+			]
+		},
+		{
 			"pr": 172,
 			"date": "2026-11-29",
 			"title": "Chorus's ultimate is now Broadcast, and Cordon's Q is now Drag Line",
