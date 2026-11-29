@@ -44,9 +44,11 @@ see, and sends orders. Empty seats are bots, and a bot takes over from anyone
 who leaves. Each match starts with a lobby and a champion draft; after a match
 everyone goes back to the lobby (same seats) for the next draft.
 
-- **Join:** Multiplayer, type the server's address (LAN IP or Tailscale
-  address) and port (default 7777), press Join. You get a seat on the team
-  with fewer players; click any bot seat to move there.
+- **Join:** Multiplayer, type the server's address and port, press Join.
+  Ryan's server is at **100.67.225.104**, port **7777** (a Tailscale
+  address: join Ryan's tailnet first). For another server, use its LAN IP or
+  Tailscale address. You get a seat on the team with fewer players; click any
+  bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
   (whoever joined first) presses Start now, the draft starts 5 seconds later.
 - **Changing the map:** the lobby leader picks the next match's map and team
