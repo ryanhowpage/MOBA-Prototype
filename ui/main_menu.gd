@@ -75,6 +75,8 @@ var _name: LineEdit
 var _name_hint: Label
 var _port: SpinBox
 var _connect: Button
+## Join the same server as a spectator (no seat, sees the whole map).
+var _spectate: Button
 var _host: Button
 var _host_size: SpinBox
 var _host_map: OptionButton
@@ -201,6 +203,9 @@ func _build() -> void:
 	_join_box.add_child(_port)
 	_connect = _button("Join", _on_connect)
 	_join_box.add_child(_connect)
+	_spectate = _button("Spectate", _on_spectate)
+	_spectate.tooltip_text = "Watch matches on this server without a seat: free camera, follow any Voyager, every team's view"
+	_join_box.add_child(_spectate)
 	# Host game: map and team size, then the button.
 	_join_box.add_child(_caption("Host a game: map and team size"))
 	var host_row := HBoxContainer.new()
@@ -429,6 +434,7 @@ func _show_join() -> void:
 	_main_box.visible = false
 	_join_box.visible = true
 	_connect.disabled = false
+	_spectate.disabled = false
 	_host.disabled = false
 	_address.grab_focus.call_deferred()
 
@@ -455,9 +461,10 @@ func _name_ok() -> bool:
 	return true
 
 
-func _on_connect() -> void:
+func _on_connect(spectate := false) -> void:
 	if not _name_ok():
 		return
+	_net.want_spectate = spectate
 	var address := _address.text.strip_edges()
 	if address == "":
 		_status.text = "Enter the server's address."
@@ -469,9 +476,14 @@ func _on_connect() -> void:
 		_status.text = "Couldn't start connecting (error %d)." % err
 		return
 	_connect.disabled = true
+	_spectate.disabled = true
 	_host.disabled = true
-	_status.text = "Connecting to %s:%d..." % [address, port]
+	_status.text = ("Connecting to %s:%d to spectate..." if spectate else "Connecting to %s:%d...") % [address, port]
 	_connect_left = CONNECT_TIMEOUT
+
+
+func _on_spectate() -> void:
+	_on_connect(true)
 
 
 func _select_host_map(id: String) -> void:

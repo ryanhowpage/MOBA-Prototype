@@ -1040,7 +1040,15 @@ func _bar_color() -> Color:
 ## simulation keeps running for hidden units. False when it hid this unit.
 func _apply_fog() -> bool:
 	var p = Game.player
-	if p == null or not is_instance_valid(p) or p.team == team:
+	if p == null or not is_instance_valid(p):
+		if Game.spectating:
+			# A spectator: puppets don't simulate, so dead champions are
+			# hidden here; the chosen team's fog hides what it can't see.
+			var vt := Game.spectate_team
+			visible = _shown_when_seen() and (vt < 0 or vt == team or Game.can_see(vt, self))
+			return visible
+		return true
+	if p.team == team:
 		return true
 	visible = _shown_when_seen() and Game.can_see(p.team, self)
 	return visible

@@ -24,14 +24,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var p = Game.player
-	if p == null or not is_instance_valid(p) or Game.vision == null:
+	var vt := Game.viewer_team()
+	if vt < 0 or Game.vision == null:
 		return
 	for u in Game.units:
-		if not is_instance_valid(u) or not u.is_champion or u.team == p.team:
+		if not is_instance_valid(u) or not u.is_champion or u.team == vt:
 			continue
 		var id: int = u.get_instance_id()
-		var seen: bool = u.alive and Game.can_see(p.team, u)
+		var seen: bool = u.alive and Game.can_see(vt, u)
 		var tr: Array = _track.get(id, [false, u.global_position, u.global_position])
 		if seen:
 			var moved: Vector3 = u.global_position - tr[1]

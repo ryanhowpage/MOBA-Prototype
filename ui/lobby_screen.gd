@@ -16,6 +16,12 @@ extends Control
 ## two utility spells (D and F) any time until the draft ends; teammates see
 ## them on your seat.
 ##
+## Spectators (joined with Spectate, or moved there with the Spectate button)
+## see the seats and the draft but can't ready, start, hover or lock; the
+## draft shows as no team sees it, so bans stay hidden until the ban turn
+## ends. Clicking a free seat, or Play, takes a seat again (lobby only).
+## When the match starts a spectator opens the match view like a player.
+##
 ## Read-only: every choice goes to the server through DedicatedServer, and
 ## the screen redraws from the `_lobby` and `_draft` messages it sends back.
 
@@ -45,6 +51,10 @@ var _detail: RichTextLabel
 var _ready_btn: Button
 var _start_btn: Button
 var _lock_btn: Button
+## Spectate (from a seat) or Play (back to a seat), lobby only.
+var _spectate_btn: Button
+## "Spectating: ..." line under the status.
+var _watchers: Label
 ## Lobby settings row: map and team size (the leader can change them).
 var _settings_row: HBoxContainer
 var _map_pick: OptionButton
@@ -78,7 +88,7 @@ func _boot() -> void:
 	net.notice_received.connect(func(text: String, _c: Color) -> void: _status.text = text)
 	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The server said: " + reason))
 	net.disconnected.connect(func() -> void: _back_to_menu("Lost connection to the server."))
-	if net.my_champ_id != 0:
+	if net.my_champ_id != 0 or net.watch_ready:
 		_open_match()
 		return
 	_on_draft(net.draft_state)
@@ -168,6 +178,11 @@ func _build() -> void:
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_color_override("font_color", COL_WARN)
 	col.add_child(_status)
+	_watchers = DarkRelay.label("", 16)
+	_watchers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_watchers.add_theme_color_override("font_color", COL_DIM)
+	_watchers.visible = false
+	col.add_child(_watchers)
 
 	_settings_row = HBoxContainer.new()
 	_settings_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -268,6 +283,9 @@ func _build() -> void:
 	buttons.add_child(_start_btn)
 	_lock_btn = _button("Lock in  (Enter)", _lock)
 	buttons.add_child(_lock_btn)
+	_spectate_btn = _button("Spectate", func() -> void: net.send_spectate(not net.spectating))
+	_spectate_btn.tooltip_text = "Watch the next match instead of playing (a bot takes your seat)"
+	buttons.add_child(_spectate_btn)
 	buttons.add_child(_button("Leave  (Esc)", func() -> void: _back_to_menu("")))
 	_hover_card = ChampionHoverCard.new()
 	add_child(_hover_card)
@@ -330,7 +348,7 @@ func _button(text: String, cb: Callable) -> Button:
 func _on_card_input(event: InputEvent, path: String) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if _phase() != DedicatedServer.PHASE_DRAFT:
+	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating:
 		return
 	_selected = path
 	net.send_hover(path)
@@ -489,11 +507,14 @@ func _refresh() -> void:
 	_draw_settings()
 	_grid.get_parent().get_parent().visible = drafting
 	_detail.visible = drafting
-	_spell_picker.visible = drafting and net.draft_state.get("phase", "") != Draft.PHASE_DONE
+	var watching := net.spectating
+	_spell_picker.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting
-	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY
-	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and l.get("leader", 0) == l.get("you", -1)
-	_lock_btn.visible = drafting
+	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching
+	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching and l.get("leader", 0) == l.get("you", -1)
+	_lock_btn.visible = drafting and not watching
+	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
+	_spectate_btn.text = "Play (take a seat)" if watching else "Spectate"
 	var me := _my_seat()
 	_ready_btn.text = ("Not ready" if me.get("ready", false) else "Ready") + "  (Enter)"
 	_lock_btn.disabled = _my_action() == null or _selected == ""
@@ -503,12 +524,31 @@ func _refresh() -> void:
 	else:
 		_lock_btn.text = "Lock in  (Enter)"
 	_draw_teams(drafting)
+	_draw_spectators()
 	if drafting:
 		_draw_bans()
 		_draw_cards()
 		_draw_detail()
 		_draw_spells()
 	_update_banner()
+
+
+## Who is spectating, on the line under the status.
+func _draw_spectators() -> void:
+	var names: Array = net.lobby.get("spectators", [])
+	var text := "Spectating: " + ", ".join(names) if not names.is_empty() else ""
+	if net.spectating:
+		text = "You are spectating" + (" (with %s)" % ", ".join(names.filter(
+			func(n): return n != _my_spectator_name(names))) if names.size() > 1 else "")
+	_watchers.text = text
+	_watchers.visible = text != ""
+
+
+## Our own name among the spectators: the server names us in "you" by peer
+## id only, so take the profile name it would have cleaned up.
+func _my_spectator_name(names: Array) -> String:
+	var mine := PlayerProfile.sanitize(PlayerProfile.player_name())
+	return mine if names.has(mine) else ""
 
 
 func _draw_teams(drafting: bool) -> void:
@@ -645,6 +685,8 @@ func _update_banner() -> void:
 				_status.text = ""
 			if _status.text == "":
 				_status.text = "Press Ready when you're set. Bots fill every empty seat."
+			if net.spectating and _status.text.begins_with("Press Ready"):
+				_status.text = "You're spectating. The match opens when the players start."
 		DedicatedServer.PHASE_DRAFT:
 			var st := net.draft_state
 			var secs := ceili(_time_left)
