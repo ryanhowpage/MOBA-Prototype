@@ -7,8 +7,6 @@ extends VBoxContainer
 const SHOW_TIME := 6.0
 const FADE_TIME := 1.0
 const MAX_LINES := 5
-const COL_BLUE := Color(0.45, 0.68, 1.0)
-const COL_RED := Color(1.0, 0.5, 0.45)
 
 ## One entry per line: {label, age}.
 var _lines: Array = []
@@ -19,6 +17,7 @@ func _ready() -> void:
 	alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_theme_constant_override("separation", 4)
 	Game.unit_died.connect(_on_unit_died)
+	Game.team_eliminated.connect(_on_team_eliminated)
 
 
 func _process(delta: float) -> void:
@@ -32,8 +31,9 @@ func _process(delta: float) -> void:
 			_lines.remove_at(i)
 
 
+## A line takes the (lightened) color of the team that got the kill.
 func _team_col(t: int) -> Color:
-	return COL_BLUE if t == Game.TEAM_BLUE else COL_RED
+	return Game.team_color(t).lightened(0.2)
 
 
 func _on_unit_died(u, killer) -> void:
@@ -44,9 +44,21 @@ func _on_unit_died(u, killer) -> void:
 		if killer != null and is_instance_valid(killer):
 			var who: String = killer.unit_name if killer.is_champion else ("A " + str(killer.unit_name).to_lower())
 			text = "%s killed %s" % [who, u.unit_name]
-		add_line(text, _team_col(1 - u.team))
+		add_line(text, _team_col(Game.destroyer_team(u, killer)))
 	elif u is Tower:
-		add_line("%s tower destroyed" % ("Blue" if u.team == Game.TEAM_BLUE else "Red"), _team_col(1 - u.team))
+		var by := Game.destroyer_team(u, killer)
+		var text := "%s tower destroyed" % Game.team_name(u.team)
+		if Game.team_count > 2 and Game.is_team(by):
+			text += " by %s" % Game.team_name(by)
+		add_line(text, _team_col(by))
+
+
+## Last team standing: a core fell and its team is out.
+func _on_team_eliminated(t: int, by_team: int) -> void:
+	var text := "%s team is out" % Game.team_name(t)
+	if Game.is_team(by_team):
+		text += ", core destroyed by %s" % Game.team_name(by_team)
+	add_line(text, _team_col(by_team))
 
 
 func add_line(text: String, col: Color) -> void:

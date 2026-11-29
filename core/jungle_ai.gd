@@ -69,7 +69,7 @@ func _think() -> void:
 		return
 
 	# Caught alone in the jungle and losing: get out.
-	if _enemy_valid() and hp_ratio < 0.55 and _odds_at(enemy.global_position) * temperament < tune.disengage_odds \
+	if _enemy_valid() and hp_ratio < 0.55 and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament < tune.disengage_odds \
 			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0:
 		gank_target = null
 		_retreat()
@@ -86,6 +86,12 @@ func _think() -> void:
 			_retreat()
 		return
 	if _use_carried_cell():
+		return
+	# 3v3v3, late on: it joins its team on the group lane (BotAI._group_lane).
+	if _group_lane() != null:
+		camp = null
+		gank_target = null
+		_think_lane(hp_ratio)
 		return
 	if _try_gank(hp_ratio):
 		return
@@ -141,10 +147,13 @@ func _camps() -> Array:
 	return Game.map_info.get("camps", [])
 
 
+## True if `p` is nearer this bot's fountain than any enemy fountain.
 func _own_side(p: Vector3) -> bool:
-	var own: Vector3 = Game.map_info[champ.team]["fountain"]
-	var other: Vector3 = Game.map_info[1 - champ.team]["fountain"]
-	return Game.flat_dist(p, own) <= Game.flat_dist(p, other)
+	var d_own := Game.flat_dist(p, Game.map_info[champ.team]["fountain"])
+	for t in Game.enemy_teams(champ.team):
+		if Game.flat_dist(p, Game.map_info[t]["fountain"]) < d_own:
+			return false
+	return true
 
 
 func _can_take(c) -> bool:
@@ -163,14 +172,19 @@ func _travel_time(p: Vector3) -> float:
 
 
 ## The enemy champion who has taken the most monsters (the scoreboard shows
-## it) is dead, or seen at least 30 m from `p`.
+## it) is dead, or seen at least 30 m from `p`. Without post-game stats:
+## no enemy champion is seen within 30 m of `p`.
 func _enemy_farmer_away(p: Vector3) -> bool:
 	var farmer = null
 	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.team != champ.team \
-				and (farmer == null or u.stats.monsters > farmer.stats.monsters):
+		if not (is_instance_valid(u) and u.is_champion and u.team != champ.team) or u.get("stats") == null:
+			continue
+		if farmer == null or u.stats.monsters > farmer.stats.monsters:
 			farmer = u
 	if farmer == null:
+		for e in _visible_enemies():
+			if e.is_champion and Game.flat_dist(e.global_position, p) < 30.0:
+				return false
 		return true
 	if not farmer.alive:
 		return true
@@ -302,7 +316,7 @@ func _drone_target(hp_ratio: float):
 	var ts = Game.team_systems
 	if ts == null or ts.drones_alive() == 0:
 		return null
-	var pit: Vector3 = Game.map_info.get("pits", {}).get("salvage", Vector3.ZERO)
+	var pit: Vector3 = ts.drone_pit()
 	var helpers := _allies_near(pit, 14.0) - (1 if Game.flat_dist(champ.global_position, pit) > 14.0 else 0)
 	var need := drone_level_with_help if helpers >= 2 else drone_level
 	if champ.level < need or hp_ratio < 0.7 or _contested(pit):
@@ -474,7 +488,7 @@ func _try_gank(hp_ratio: float) -> bool:
 		# has more health left than they do.
 		if allies_there == 0 and (ratio > 0.55 or e.hp > champ.hp * 0.8):
 			continue
-		if allies_there + 1 < foes or _odds_at(e.global_position) * temperament < tune.trade_odds:
+		if allies_there + 1 < foes or _odds_at(e.global_position, 12.0, e.team) * temperament < tune.trade_odds:
 			continue
 		var score := d + 20.0 * ratio
 		if score < best_score:
@@ -507,13 +521,15 @@ func _try_ward() -> bool:
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	var best = null
 	var best_d := 25.0
+	var spots: Array = pits.get("pockets", []).duplicate()
 	for k in ["salvage", "relay"]:
-		if not pits.has(k):
-			continue
-		var d := Game.flat_dist(champ.global_position, pits[k])
+		if pits.has(k):
+			spots.append(pits[k])
+	for p in spots:
+		var d := Game.flat_dist(champ.global_position, p)
 		if d < best_d:
 			best_d = d
-			best = pits[k]
+			best = p
 	if best == null:
 		return false
 	var to: Vector3 = best - champ.global_position

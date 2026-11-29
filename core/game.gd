@@ -5,6 +5,9 @@ extends Node
 
 signal unit_died(unit, killer)
 signal match_ended(winner_team)
+## 3v3v3 (last team standing): `team` lost its core and is out of the match.
+## `by_team` destroyed it (-1 if no team gets the credit).
+signal team_eliminated(team, by_team)
 ## Something happened that players should see or hear (core/audio.gd listens).
 ## `kind` names it ("cast", "attack", "hit", "level_up", "recall_start" ...),
 ## `unit` is who it happened to or who did it (may be null), `pos` is where.
@@ -14,14 +17,32 @@ signal fx(kind: String, unit, pos: Vector3, info: Dictionary)
 
 const TEAM_BLUE := 0
 const TEAM_RED := 1
-## Jungle monsters and other neutral units: enemies of both teams.
-const TEAM_NEUTRAL := 2
+## The third team, only in play in 3v3v3 (see team_count).
+const TEAM_GREEN := 2
+## Jungle monsters and other neutral units: enemies of every team.
+const TEAM_NEUTRAL := 3
+## Every player team, in id order. Per-team arrays are sized to this, so they
+## work in either mode; loops over the teams in play use teams() instead.
+const TEAMS := [TEAM_BLUE, TEAM_RED, TEAM_GREEN]
+const TEAM_NAMES := ["Blue", "Red", "Green"]
+## Team colors by id. Neutral uses NEUTRAL_COLOR.
+const TEAM_COLORS := [Color(0.3, 0.55, 1.0), Color(1.0, 0.32, 0.28), Color(0.45, 0.9, 0.5)]
 
 ## Map bounds of the single-lane map (the lane runs along X). The map in
 ## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
 const MAP_HALF_X := 48.0
 const MAP_HALF_Z := 11.0
 const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
+
+## Teams in play this match: 2 (5v5 and the small modes) or 3 (3v3v3). Set
+## by the match setup before anything spawns.
+var team_count := 2
+## 3v3v3: teams whose core has fallen. They are out of the match: no waves,
+## no respawns, and nobody counts them as an enemy. The last team left wins.
+var eliminated: Array = []
+const DELTA_RULES_PATH := "res://data/modes/delta.tres"
+var _mode_rules: ModeRules = null
+var _mode_rules_teams := -1
 
 ## Radius around a dying minion in which enemy champions earn XP.
 const XP_SHARE_RADIUS := 12.0
@@ -56,8 +77,8 @@ var map_id := ""
 ## Bot picks from the select screen, per team ([blue, red]), indexed by team
 ## slot. Champions: a ChampionData or null (the roster's usual champion).
 ## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
-var picked_bot_champions: Array = [[], []]
-var picked_bot_lanes: Array = [[], []]
+var picked_bot_champions: Array = [[], [], []]
+var picked_bot_lanes: Array = [[], [], []]
 ## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty
 ## means the default for the champion's class.
 var picked_relics: Array = []
@@ -136,6 +157,8 @@ func reset() -> void:
 	_next_passive_gold = 0.0
 	game_over = false
 	first_blood_taken = false
+	team_count = 2
+	eliminated = []
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
 	floor_size = Vector2(170, 90)
 	lanes = []
@@ -315,7 +338,7 @@ func award_gold(champ, amount: float, skim := true) -> void:
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
 		return
 	var keep := amount
-	if skim and pool != null and champ.team <= TEAM_RED:
+	if skim and pool != null and is_team(champ.team):
 		var cut := amount * rules.pool_skim
 		pool.add(champ.team, cut)
 		keep -= cut
@@ -377,14 +400,130 @@ func emit_fx(kind: String, unit = null, pos = null, info := {}) -> void:
 	fx.emit(kind, unit, p, info)
 
 
-## Color for a team (blue, red, or neutral gold for monsters).
+## Color for a team (blue, red, green, or neutral gold for monsters).
 func team_color(t: int) -> Color:
-	match t:
-		TEAM_BLUE:
-			return Color(0.3, 0.55, 1.0)
-		TEAM_RED:
-			return Color(1.0, 0.32, 0.28)
+	if t >= 0 and t < TEAM_COLORS.size():
+		return TEAM_COLORS[t]
 	return NEUTRAL_COLOR
+
+
+## "Blue", "Red" or "Green" ("Neutral" for anything else).
+func team_name(t: int) -> String:
+	return TEAM_NAMES[t] if t >= 0 and t < TEAM_NAMES.size() else "Neutral"
+
+
+## The name of the map this match plays (The Delta, Relay Prime or The Spire).
+func map_name() -> String:
+	if map_id != "":
+		return MatchSetup.map_title(map_id)
+	if team_count == 3:
+		return MatchSetup.map_title(MatchSetup.MAP_DELTA)
+	return MatchSetup.map_title(MatchSetup.MAP_PRIME if lanes.size() > 1 else MatchSetup.MAP_SPIRE)
+
+
+## The teams in play this match, in id order.
+func teams() -> Array:
+	return TEAMS.slice(0, team_count)
+
+
+## True if `t` is a player team (not neutral, not -1).
+func is_team(t: int) -> bool:
+	return t >= 0 and t < TEAMS.size()
+
+
+## The other teams in play, from `t`'s point of view.
+func enemy_teams(t: int) -> Array:
+	return teams().filter(func(o): return o != t and not eliminated.has(o))
+
+
+## True once `t` has lost its core in 3v3v3 and is out of the match.
+func is_eliminated(t: int) -> bool:
+	return eliminated.has(t)
+
+
+## The teams still in the match (all of them in two-team play).
+func alive_teams() -> Array:
+	return teams().filter(func(o): return not eliminated.has(o))
+
+
+## The per-mode numbers (data/mode_rules.gd): The Delta's file with three
+## teams, the defaults otherwise.
+func mode_rules() -> ModeRules:
+	if _mode_rules == null or _mode_rules_teams != team_count:
+		_mode_rules_teams = team_count
+		_mode_rules = load(DELTA_RULES_PATH) if team_count == 3 else ModeRules.new()
+	return _mode_rules
+
+
+## Last team standing (3v3v3): `t` lost its core to `by_team`. Pays the
+## destroyers ModeRules.elimination_gold each, takes `t`'s champions, minions
+## and buildings off the map (its champions stay dead), opens the other cores
+## once either of their core towers falls, and ends the match once one team
+## is left. Online clients get the list through the snapshot.
+func eliminate_team(t: int, by_team: int) -> void:
+	if game_over or eliminated.has(t) or not is_team(t):
+		return
+	eliminated.append(t)
+	var reward := mode_rules().elimination_gold
+	for u in units.duplicate():
+		if not is_instance_valid(u):
+			continue
+		if u.is_champion:
+			if u.team == by_team and reward > 0:
+				award_gold(u, reward, false)
+			elif u.team == t and u.alive:
+				u.die(null)
+			continue
+		# Its buildings, minions and wards go; so do other teams' minions in the
+		# lanes that lead to it, which have nothing left to push.
+		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward)
+		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
+			gone = true
+		if gone and not u.puppet:
+			unregister(u)
+			u.queue_free()
+	# Each core needs both core towers down, but one of them faces the team
+	# that is now out, where no waves go: either one is enough from now on.
+	for o in alive_teams():
+		var core = map_info.get(o, {}).get("core")
+		if core != null and is_instance_valid(core):
+			core.prerequisite_any = true
+	team_eliminated.emit(t, by_team)
+	var left := alive_teams()
+	if left.size() == 1:
+		end_match(left[0])
+
+
+## Last team standing: true once a team is out and two are left to fight it
+## out (see ModeRules' final_duel_* settings).
+func in_final_duel() -> bool:
+	return not eliminated.is_empty() and not game_over
+
+
+## Damage multiplier for structures right now (final duel boost, else 1).
+func structure_damage_taken_mult() -> float:
+	return mode_rules().final_duel_structure_damage_mult if in_final_duel() else 1.0
+
+
+## Online clients: the server's list of knocked-out teams. Reports each
+## newly eliminated team for the kill feed (no rewards: the server pays).
+func set_eliminated_from_server(list: Array) -> void:
+	for t in list:
+		if not eliminated.has(int(t)):
+			eliminated.append(int(t))
+			team_eliminated.emit(int(t), -1)
+
+
+## The team credited with destroying `u`: the killer's team when the killer
+## is on a player team other than `u`'s. With two teams in play an unclear
+## kill (no killer, or a neutral one) goes to the only other team, as it
+## always did; with three it goes to nobody (-1).
+func destroyer_team(u, killer) -> int:
+	if killer != null and is_instance_valid(killer) and is_team(killer.team) and killer.team != u.team:
+		return killer.team
+	if team_count == 2 and is_team(u.team):
+		return 1 - u.team
+	return -1
 
 
 ## The lane closest to `p`, or null on a map without lanes.
@@ -457,12 +596,15 @@ func _on_unit_died(u, killer) -> void:
 			killer_champ.stats.wards_destroyed += 1
 		return
 
+	# Structures pay every champion of the team that destroyed them, and only
+	# that team (3v3v3: the third team gets nothing).
+	var credited := destroyer_team(u, killer)
 	if u.is_structure:
 		if u is Tower or u is LaneGate:
 			for c in MatchStats.takedown_champions(u, killer_champ, u.team):
 				c.stats.towers += 1
 		for c in units:
-			if is_instance_valid(c) and c.is_champion and c.team != u.team:
+			if is_instance_valid(c) and c.is_champion and c.team == credited:
 				award_gold(c, u.gold_value)
 		return
 
@@ -471,11 +613,12 @@ func _on_unit_died(u, killer) -> void:
 		award_gold(killer_champ, u.gold_value)
 		killer_champ.cs += 1
 
-	# XP is split between enemy champions nearby. Sharing a lane costs XP,
-	# with a small bonus so it is a trade-off rather than a pure loss.
+	# XP is split between nearby champions of the team that killed the minion.
+	# Sharing a lane costs XP, with a small bonus so it is a trade-off rather
+	# than a pure loss.
 	var near := []
 	for c in units:
-		if is_instance_valid(c) and c.is_champion and c.alive and c.team != u.team:
+		if is_instance_valid(c) and c.is_champion and c.alive and c.team == credited:
 			if flat_dist(c.global_position, u.global_position) <= XP_SHARE_RADIUS:
 				near.append(c)
 	if near.size() > 0:

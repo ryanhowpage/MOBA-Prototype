@@ -57,8 +57,9 @@ const FEED_HEIGHT := 170.0
 func _ready() -> void:
 	_top = TopBar.new()
 	add_child(_top)
-	var half_w := TopBar.BAR_SIZE.x / 2.0
-	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -half_w, 0, half_w, TopBar.BAR_SIZE.y)
+	var bar := TopBar.bar_size()
+	var half_w := bar.x / 2.0
+	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -half_w, 0, half_w, bar.y)
 
 	_panel = ChampionPanel.new()
 	_panel.champ = champ
@@ -174,6 +175,8 @@ func _ready() -> void:
 	Pings.ensure().shown.connect(_on_ping_shown)
 
 	Game.match_ended.connect(_on_match_ended)
+	# Name the map in the feed as the match starts.
+	(func() -> void: notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)).call_deferred()
 
 
 func _set_help_expanded(on: bool) -> void:
@@ -266,7 +269,10 @@ func _process(_delta: float) -> void:
 	_watch_quest()
 	_respawn.visible = not champ.alive and not Game.game_over
 	if _respawn.visible:
-		_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
+		if Game.is_eliminated(champ.team):
+			_respawn.text = "Your team is out. Watch the last two teams fight it out."
+		else:
+			_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
 		_recall.max_value = Champion.RECALL_TIME
@@ -298,17 +304,17 @@ func _connect_team_systems() -> void:
 	var ts = Game.team_systems
 	if ts == null:
 		return
-	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
-	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % ["Blue" if t == Game.TEAM_BLUE else "Red", n, Game.rules.packs_to_unlock], Game.team_color(t)))
-	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % ("Blue" if t == Game.TEAM_BLUE else "Red"), Game.team_color(t)))
+	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
+	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
+	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
 	ts.gate_ready.connect(func(): notice("The Relay gate is ready: G at the gate to start the fight", ThreeLaneMap.PIT_GLOW))
-	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): either team can follow" % [who.unit_name, "Blue" if t == Game.TEAM_BLUE else "Red"], Game.team_color(t)))
+	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): %s can follow" % [who.unit_name, Game.team_name(t), "either team" if Game.team_count == 2 else "any team"], Game.team_color(t)))
 	ts.gate_fight_ended.connect(func(w):
 		if w < 0:
 			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
 		else:
-			notice("%s won the Relay gate fight: relics for everyone who went in" % ("Blue" if w == Game.TEAM_BLUE else "Red"), Game.team_color(w)))
-	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, "Blue" if t == Game.TEAM_BLUE else "Red"], b.color))
+			notice("%s won the Relay gate fight: relics for everyone who went in" % Game.team_name(w), Game.team_color(w)))
+	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
 	ts.buff_ended.connect(func(t, b):
 		if champ != null and is_instance_valid(champ) and t == champ.team:
 			notice("%s has ended" % b.display_name, Color(b.color, 0.7)))

@@ -3,11 +3,13 @@ extends Node
 ## team gold totals and layout at a given window size (needs a display, not
 ## --headless):
 ##   godot --path . --resolution 1600x900 res://tests/scoreboard_screenshot.tscn -- /tmp/shots [size]
-## `size` is champions per team (default 5, Relay Prime). Saves
-## scoreboard_<size>v<size>_<w>x<h>.png into the folder given.
+## `size` is champions per team (default 5, Relay Prime), or "3v3v3" for
+## three teams on The Delta. Saves scoreboard_<mode>_<w>x<h>.png into the
+## folder given.
 
 var _dir := "user://"
 var _size := 5
+var _three := false
 
 
 func _ready() -> void:
@@ -15,7 +17,8 @@ func _ready() -> void:
 	if args.size() > 0:
 		_dir = args[0]
 	if args.size() > 1:
-		_size = int(args[1])
+		_three = args[1] == "3v3v3"
+		_size = 3 if _three else int(args[1])
 	_start.call_deferred()
 
 
@@ -24,6 +27,7 @@ func _start() -> void:
 	get_tree().current_scene = null
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
+	setup.mode = MatchSetup.Mode.THREE_TEAMS if _three else MatchSetup.Mode.CLASSIC
 	Game.picked_team_size = _size
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(20)
@@ -34,12 +38,13 @@ func _start() -> void:
 	var i := 0
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion:
-			u.gold += 350 + i * 517 + (1800 if u.team == Game.TEAM_BLUE else 0)
+			u.gold += 350 + i * 517 + (1800 if u.team == Game.TEAM_GREEN else 0)
 			i += 1
 	Input.action_press("scoreboard")
 	await _frames(10)
 	var vs := get_viewport().get_visible_rect().size
-	await _shot("scoreboard_%dv%d_%dx%d.png" % [_size, _size, int(vs.x), int(vs.y)])
+	var mode := "3v3v3" if _three else "%dv%d" % [_size, _size]
+	await _shot("scoreboard_%s_%dx%d.png" % [mode, int(vs.x), int(vs.y)])
 	Input.action_release("scoreboard")
 	get_tree().quit()
 

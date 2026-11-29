@@ -36,6 +36,12 @@ var hold_z := 1.5
 var lane = null
 ## How far away it notices enemy champions.
 var awareness_range := 16.0
+## 3v3v3: from this match time on it always pushes its wave when healthy
+## (before it, only while no enemy champion is near). See _pushing().
+@export var push_after_seconds := 600.0
+## 3v3v3: from this match time on the whole team plays one lane together,
+## the one toward the weaker enemy team (see _group_lane()).
+@export var group_after_seconds := 1200.0
 var _decide := 0.0
 var _ability_delay := 2.0
 var _ward_delay := 20.0
@@ -188,6 +194,22 @@ func _think_lane(hp_ratio: float) -> void:
 		if _wants_fight(enemy, tune.trade_odds):
 			champ.order_attack(enemy)
 			return
+
+	# 3v3v3: its wave is at an enemy structure that is shooting minions: hit it
+	# too. And when it is free to (see _pushing), shove the wave instead of
+	# only last-hitting, so lanes don't stall in the middle forever.
+	if Game.team_count > 2:
+		var siege = _siege_target(hp_ratio)
+		if siege != null:
+			if champ.attack_target != siege:
+				champ.order_attack(siege)
+			return
+		if _pushing(hp_ratio):
+			var shove = _shove_target()
+			if shove != null:
+				if champ.attack_target != shove:
+					champ.order_attack(shove)
+				return
 
 	# Keep attacking whatever it is already hitting if that is a minion
 	# that will die soon, otherwise hold position behind the wave.
@@ -409,10 +431,33 @@ func _pick_enemy():
 		var score: float = d + 6.0 * (e.hp / e.max_hp)
 		if e == enemy:
 			score -= 1.0
+		# 3v3v3: lean on the weaker of the two enemy teams.
+		if e.team == _weaker_enemy_team():
+			score -= 2.0
 		if score < best_score:
 			best_score = score
 			best = e
 	return best
+
+
+## With three teams, the enemy team with the fewest structures standing (the
+## one closest to losing its core), or -1. Ties and two-team matches: -1.
+func _weaker_enemy_team() -> int:
+	if Game.team_count < 3:
+		return -1
+	var counts := {}
+	for t in Game.enemy_teams(champ.team):
+		counts[t] = 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_structure and counts.has(u.team):
+			counts[u.team] += 1
+	var ts: Array = counts.keys()
+	# One enemy team left (the other is knocked out): that one.
+	if ts.size() < 2:
+		return ts[0] if ts.size() == 1 else -1
+	if counts[ts[0]] == counts[ts[1]]:
+		return -1
+	return ts[0] if counts[ts[0]] < counts[ts[1]] else ts[1]
 
 
 ## Enemy units this bot's team can currently see through the fog of war.
@@ -525,6 +570,9 @@ func _try_base_teleport() -> bool:
 
 
 func _lane():
+	var g = _group_lane()
+	if g != null:
+		return g
 	if lane != null:
 		return lane
 	return Game.nearest_lane(champ.global_position)
@@ -544,7 +592,8 @@ func _hold_position() -> Vector3:
 			front_s = maxf(front_s, l.team_progress(t, u.global_position))
 	var s: float
 	if front_s > -INF:
-		s = front_s - 2.5
+		# 3v3v3: pushing, it walks level with its front minion.
+		s = front_s - (0.5 if Game.team_count > 2 and _pushing(champ.hp / champ.max_hp) else 2.5)
 	else:
 		s = _own_front_tower_progress(l) - 2.0
 	for e in Game.enemies_of(t):
@@ -605,6 +654,91 @@ func _last_hit_target():
 			best_hp = e.hp
 	if best != null and best != champ.attack_target and _rng.randf() < miss_last_hit_chance:
 		return null
+	return best
+
+
+## 3v3v3, late on: the lane its whole team groups on, toward the enemy team
+## with the fewest structures left (on that lane, if the teams are level;
+## its outgoing lane if that is level too). Null before group_after_seconds
+## and in two-team matches.
+func _group_lane():
+	# Once a team is knocked out, the lane toward it is empty: group at once.
+	if Game.team_count < 3 or (Game.match_time < group_after_seconds and Game.eliminated.is_empty()):
+		return null
+	var own: Array = Game.map_info[champ.team]["lanes"]
+	var weak := _weaker_enemy_team()
+	var best = Game.lanes[own[0]]
+	var best_n := INF
+	for li in own:
+		var l: Lane = Game.lanes[li]
+		var foe := l.enemy_of(champ.team)
+		if weak >= 0:
+			if foe == weak:
+				return l
+			continue
+		var n := 0
+		for u in l.structures[foe]:
+			if is_instance_valid(u) and u.alive:
+				n += 1
+		if n < best_n:
+			best_n = n
+			best = l
+	return best
+
+
+## 3v3v3: true when it should push its wave rather than wait behind it:
+## healthy, and either past push_after_seconds or with no enemy champion near.
+func _pushing(hp_ratio: float) -> bool:
+	if hp_ratio < 0.5:
+		return false
+	if Game.match_time >= push_after_seconds:
+		return true
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(champ.global_position, e.global_position) < 18.0:
+			return false
+	return true
+
+
+## The lowest-health enemy minion it can reach in a step or two, outside
+## enemy tower range.
+func _shove_target():
+	var best = null
+	var best_hp := INF
+	for e in _visible_enemies():
+		if e is Minion and Game.flat_dist(champ.global_position, e.global_position) <= champ.attack_range + champ.radius + e.radius + 3.0 \
+				and not _in_enemy_tower_range(e.global_position, 0.5) and e.hp < best_hp:
+			best = e
+			best_hp = e.hp
+	return best
+
+
+## An enemy tower, gate or core near its lane that it can safely hit: the
+## structure can be attacked (the ones in front of it are down), at least two
+## of its own minions stand in the structure's reach to take the shots, the
+## structure isn't shooting it, and no enemy champion is close and healthier.
+func _siege_target(hp_ratio: float):
+	if hp_ratio < 0.45:
+		return null
+	if _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) < 8.0 and enemy.hp / enemy.max_hp > hp_ratio:
+		return null
+	var best = null
+	var best_d := 14.0
+	for e in Game.enemies_of(champ.team):
+		if not e.is_structure or not e.targetable:
+			continue
+		var d: float = Game.flat_dist(champ.global_position, e.global_position)
+		if d > best_d:
+			continue
+		if e.attack_target == champ:
+			continue
+		var reach: float = maxf(e.attack_range, 6.0) + e.radius
+		var tanks := 0
+		for u in Game.units:
+			if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team and Game.flat_dist(u.global_position, e.global_position) <= reach:
+				tanks += 1
+		if tanks >= 2:
+			best = e
+			best_d = d
 	return best
 
 
@@ -989,16 +1123,19 @@ func _power(u) -> Vector2:
 
 
 ## Fight odds for its team around `p` (radius `r`): above 1 its side is
-## stronger. Square law: each side's strength is its total health times its
+## stronger. With three teams, `vs_team` (if set) counts only that enemy
+## team against it: the third team is as likely to hit them as it. Square law: each side's strength is its total health times its
 ## total damage, and the odds are the square root of their ratio. Champions
 ## it can see count, and so does a tower whose reach covers `p`.
-func _odds_at(p: Vector3, r := 12.0) -> float:
+func _odds_at(p: Vector3, r := 12.0, vs_team := -1) -> float:
 	var mine := Vector2.ZERO
 	var theirs := Vector2.ZERO
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive):
 			continue
 		var d: float = Game.flat_dist(u.global_position, p)
+		if vs_team >= 0 and u.team != champ.team and u.team != vs_team:
+			continue
 		if u.is_champion:
 			if d > r:
 				continue
@@ -1020,14 +1157,14 @@ func _odds_at(p: Vector3, r := 12.0) -> float:
 
 ## True if its team's odds around `e`, scaled by its temperament, reach `need`.
 func _wants_fight(e, need: float) -> bool:
-	return _odds_at(e.global_position) * temperament >= need
+	return _odds_at(e.global_position, 12.0, e.team) * temperament >= need
 
 
 ## The health share below which it backs off: lower while it is winning a
 ## fight against an enemy who has less health left than it does.
 func _retreat_hp(hp_ratio: float) -> float:
 	if _enemy_valid() and enemy.is_champion and enemy.hp / enemy.max_hp < hp_ratio \
-			and _odds_at(enemy.global_position) * temperament >= tune.stay_odds:
+			and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament >= tune.stay_odds:
 		return tune.retreat_hp_winning
 	return tune.retreat_hp
 
@@ -1226,7 +1363,7 @@ func _try_objective(hp_ratio: float) -> bool:
 	# The enemy team is there: fight for it, or call the team off.
 	var foe = _objective_foe(p)
 	if foe != null:
-		var odds: float = _odds_at(foe.global_position, 14.0) * temperament
+		var odds: float = _odds_at(foe.global_position, 14.0, foe.team) * temperament
 		if odds < tune.give_up_odds and d < 20.0:
 			plan.give_up()
 			_retreat()

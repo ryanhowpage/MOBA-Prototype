@@ -1,7 +1,7 @@
 class_name BotTeamPlan
 extends RefCounted
 ## One per team: the call its bots share about the neutral objectives on
-## Relay Prime. It picks what the team goes for (the Salvage drones from a
+## Relay Prime and The Delta. It picks what the team goes for (the Salvage drones from a
 ## little before they spawn, the Relay gate once the pool can pay for a
 ## group, or a major camp of theirs an enemy is taking) and which bots go: a
 ## few early (the jungle bot first, then whoever is closest and healthy),
@@ -96,7 +96,8 @@ func _pick_objective(tune: BotTuning) -> void:
 		pos = camp.global_position
 	elif drones_soon and not (gate and ts.gate_state == "fight"):
 		objective = "drones"
-		pos = pits.get("salvage", Vector3.ZERO)
+		# On The Delta each pack moves to the next pocket.
+		pos = ts.drone_pit()
 	elif gate:
 		objective = "gate"
 		pos = pits.get("relay", Vector3.ZERO)
@@ -113,9 +114,11 @@ func _major_under_attack():
 
 
 func _own_side(p: Vector3) -> bool:
-	var own: Vector3 = Game.map_info[team]["fountain"]
-	var other: Vector3 = Game.map_info[1 - team]["fountain"]
-	return Game.flat_dist(p, own) <= Game.flat_dist(p, other)
+	var d_own := Game.flat_dist(p, Game.map_info[team]["fountain"])
+	for t in Game.enemy_teams(team):
+		if Game.flat_dist(p, Game.map_info[t]["fountain"]) < d_own:
+			return false
+	return true
 
 
 ## Keeps members who are still fit, then fills up to the group size with

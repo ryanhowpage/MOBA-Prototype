@@ -104,7 +104,8 @@ func _run() -> void:
 
 	var row: Array = _rows.get(_net.my_champ_id, [])
 	var start := Vector2(row[1], row[2]) if row.size() > 2 else Vector2.ZERO
-	var dest := Vector3(0.0, 0.0, start.y)
+	# Toward the middle of the map (on The Delta, green's base sits at x = 0).
+	var dest := Vector3(0.0, 0.0, 0.0) if absf(start.x) < 5.0 else Vector3(0.0, 0.0, start.y)
 	_net.send_move(dest)
 	await _wait(2.0)
 	row = _rows.get(_net.my_champ_id, [])

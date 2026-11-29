@@ -44,6 +44,8 @@ var _objective_alive_samples := 0
 var _major_kills := [0, 0, 0]
 var _drone_kills := [0, 0, 0]
 var _delta := false
+## Monsters each champion killed (works without post-game stats).
+var _monsters := {}
 var _first_drone_contest := -1.0
 ## Jungle bots' time by activity (samples), for tuning.
 var _jungle_time := {}
@@ -127,6 +129,7 @@ func _on_unit_died(u, killer) -> void:
 		if kc != null and kc.team != u.team:
 			_kills[kc.team] += 1
 	elif u.is_monster and kc != null:
+		_monsters[kc] = int(_monsters.get(kc, 0)) + 1
 		if u is SalvageDrone:
 			_drone_kills[kc.team] += 1
 		elif u.camp != null and is_instance_valid(u.camp) and u.camp.is_major:
@@ -281,13 +284,13 @@ func _report(wall_s: float) -> String:
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.is_champion):
 			continue
-		jungle_cs[u.team] += u.stats.monsters
+		jungle_cs[u.team] += int(_monsters.get(u, 0))
 		var is_jungler := false
 		for n in Game.world.get_children():
 			if n is JungleAI and n.champ == u:
 				is_jungler = true
 		if is_jungler:
-			jungler_cs[u.team] += u.stats.monsters
+			jungler_cs[u.team] += int(_monsters.get(u, 0))
 
 	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0}
 	for k in _contested:

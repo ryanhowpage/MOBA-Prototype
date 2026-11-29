@@ -54,6 +54,7 @@ var show_enemy_cooldowns := false
 var _champions: Array = []
 var _cards: Array = []
 var _size_buttons: Array = []
+var _three_button: Button
 var _enemy_cd_box: CheckBox
 var _selected := 0
 var _team_size := 2
@@ -76,11 +77,11 @@ var _visible_rows := GRID_VISIBLE_ROWS
 ## Bot picks, per team ([blue, red]) and team slot: a ChampionData (null =
 ## the roster's usual champion) and a MatchSetup lane choice. core/main.gd
 ## copies them to Game when the match starts.
-var bot_champions: Array = [[], []]
-var bot_lanes: Array = [[], []]
+var bot_champions: Array = [[], [], []]
+var bot_lanes: Array = [[], [], []]
 var _bots_box: VBoxContainer
 ## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
-var _bot_controls: Array = [[], []]
+var _bot_controls: Array = [[], [], []]
 ## 5v5 relic loadout: the 3 relic ids picked (main.gd reads it on confirm).
 var relic_ids: Array = []
 ## True once the player has changed the loadout (otherwise it follows the
@@ -108,13 +109,16 @@ func _ready() -> void:
 			_selected = maxi(0, _index_of(setup.blue_team[0]))
 	if Game.picked_team_size > 0 and setup != null:
 		_team_size = clampi(Game.picked_team_size, 1, setup.max_team_size())
+	# 3v3v3 is always three per team.
+	if _three():
+		_team_size = MatchSetup.THREE_TEAM_SIZE
 	if not Game.picked_spells.is_empty():
 		spell_ids = Spells.checked_ids(Game.picked_spells)
 		_spells_custom = true
 	show_enemy_cooldowns = Game.picked_enemy_cooldowns
 	bot_champions = Game.picked_bot_champions.duplicate(true)
 	bot_lanes = Game.picked_bot_lanes.duplicate(true)
-	for t in 2:
+	for t in 3:
 		if bot_champions.size() <= t:
 			bot_champions.append([])
 		if bot_lanes.size() <= t:
@@ -231,7 +235,17 @@ func _build() -> void:
 		b.pressed.connect(_set_team_size.bind(n))
 		size_row.add_child(b)
 		_size_buttons.append(b)
-	_map_label = DarkRelay.label("", 18)
+	# The 3v3v3 project: three teams of three on the triangle map.
+	_three_button = Button.new()
+	_three_button.text = "%s (3v3v3)" % MatchSetup.map_title(MatchSetup.MAP_DELTA)
+	_three_button.tooltip_text = "Three teams of three on a triangle map"
+	_three_button.toggle_mode = true
+	_three_button.custom_minimum_size = Vector2(80, 34)
+	_three_button.focus_mode = Control.FOCUS_NONE
+	_three_button.pressed.connect(_set_three_teams)
+	size_row.add_child(_three_button)
+	_map_label = DarkRelay.label("", 16)
+	_map_label.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	size_row.add_child(_map_label)
 	_enemy_cd_box = CheckBox.new()
 	_enemy_cd_box.text = "Show enemy cooldowns"
@@ -315,7 +329,9 @@ func _layout() -> void:
 	_detail.custom_minimum_size.x = minf(1200.0, win.x - 60.0)
 	# Bot rows: champion and lane side by side, unless the measured row (or,
 	# before it is measured, about 280 px a slot) is wider than the window.
-	var need := _bots_wide_w if _bots_wide_w > 0.0 else 120.0 + 5 * 280.0
+	# (3v3v3 has three slots a team, so it fits side by side on narrower screens.)
+	var slots := MatchSetup.THREE_TEAM_SIZE if _three() else 5
+	var need := _bots_wide_w if _bots_wide_w > 0.0 else 120.0 + slots * 280.0
 	var stacked := not online and win.x < need + 2 * BOTS_MARGIN
 	if stacked != _bots_stacked:
 		_bots_stacked = stacked
@@ -472,7 +488,20 @@ func _select(i: int) -> void:
 
 
 func _set_team_size(n: int) -> void:
+	if setup != null:
+		setup.mode = MatchSetup.Mode.CLASSIC
 	_team_size = n
+	_build_bots()
+	_refresh()
+	_layout()
+
+
+## Picks 3v3v3 for the match (kept for restarts, like the team size).
+func _set_three_teams() -> void:
+	if setup == null:
+		return
+	setup.mode = MatchSetup.Mode.THREE_TEAMS
+	_team_size = MatchSetup.THREE_TEAM_SIZE
 	_build_bots()
 	_refresh()
 	_layout()
@@ -486,15 +515,15 @@ func _build_bots() -> void:
 		return
 	for c in _bots_box.get_children():
 		c.queue_free()
-	_bot_controls = [[], []]
-	var lanes := _team_size >= 5
-	for team in [Game.TEAM_BLUE, Game.TEAM_RED]:
+	_bot_controls = [[], [], []]
+	var lanes := _team_size >= 5 or _three()
+	for team in _teams():
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		_bots_box.add_child(row)
-		var head := DarkRelay.label("Blue bots" if team == Game.TEAM_BLUE else "Red bots", 16)
+		var head := DarkRelay.label("%s bots" % Game.team_name(team), 16)
 		head.custom_minimum_size = Vector2(90, 0)
-		head.add_theme_color_override("font_color", (COL_BLUE if team == Game.TEAM_BLUE else COL_RED).lightened(0.25))
+		head.add_theme_color_override("font_color", Game.team_color(team).lightened(0.25))
 		row.add_child(head)
 		for slot in _team_size:
 			var cell: BoxContainer = VBoxContainer.new() if _bots_stacked else HBoxContainer.new()
@@ -524,10 +553,11 @@ func _build_bots() -> void:
 			lane_pick.add_theme_font_size_override("font_size", 13)
 			lane_pick.visible = lanes
 			lane_pick.custom_minimum_size = Vector2(150 if _bots_stacked else 110, 0)
-			lane_pick.tooltip_text = "Where this bot plays (%s)" % MatchSetup.MAP_THREE_LANE
-			var keys: Array = MatchSetup.LANE_CHOICES.keys()
+			lane_pick.tooltip_text = "Where this bot plays"
+			var choices := _lane_choices(team)
+			var keys: Array = choices.keys()
 			for i in keys.size():
-				lane_pick.add_item("Lane: " + MatchSetup.LANE_CHOICES[keys[i]])
+				lane_pick.add_item("Lane: " + choices[keys[i]])
 				lane_pick.set_item_metadata(i, keys[i])
 				if keys[i] == bot_lanes[team][slot]:
 					lane_pick.select(i)
@@ -540,11 +570,12 @@ func _build_bots() -> void:
 
 func _on_bot_champion(index: int, team: int, slot: int) -> void:
 	var d = _champions[index - 1] if index > 0 else null
-	# The same champion only once per team: another slot that had it goes back to Auto.
+	# Each champion once per match: another bot slot (any team) that had it goes back to Auto.
 	if d != null:
-		for i in bot_champions[team].size():
-			if i != slot and bot_champions[team][i] == d:
-				bot_champions[team][i] = null
+		for t in bot_champions.size():
+			for i in bot_champions[t].size():
+				if (t != team or i != slot) and bot_champions[t][i] == d:
+					bot_champions[t][i] = null
 	bot_champions[team][slot] = d
 	_refresh()
 
@@ -552,6 +583,30 @@ func _on_bot_champion(index: int, team: int, slot: int) -> void:
 func _on_bot_lane(index: int, button: OptionButton, team: int, slot: int) -> void:
 	bot_lanes[team][slot] = button.get_item_metadata(index)
 	_refresh()
+
+
+## True when the match setup plays 3v3v3.
+func _three() -> bool:
+	return setup != null and setup.mode == MatchSetup.Mode.THREE_TEAMS and not online
+
+
+## Teams in the match this screen sets up.
+func _teams() -> Array:
+	return Game.TEAMS.slice(0, 3 if _three() else 2)
+
+
+## Lane picks for `team`'s bots: the 5v5 lanes, or in 3v3v3 the two triangle
+## lanes that team plays (by name), plus Auto and Jungle.
+func _lane_choices(team: int) -> Dictionary:
+	if not _three():
+		return MatchSetup.LANE_CHOICES
+	var tri: TriangleLayout = load("res://data/map/triangle.tres")
+	var out := {MatchSetup.LANE_AUTO: "Auto"}
+	for i in 3:
+		if TriangleLayout.lane_teams(i).has(team):
+			out[i] = tri.lane_names[i]
+	out[MatchSetup.LANE_JUNGLE] = "Jungle"
+	return out
 
 
 func _confirm() -> void:
@@ -572,11 +627,13 @@ func _refresh() -> void:
 		sb.set_content_margin_all(8)
 		_cards[i].add_theme_stylebox_override("panel", sb)
 	for i in _size_buttons.size():
-		_size_buttons[i].button_pressed = i + 1 == _team_size
+		_size_buttons[i].button_pressed = i + 1 == _team_size and not _three()
+	if _three_button != null:
+		_three_button.button_pressed = _three()
 	if _map_label != null:
-		_map_label.text = "on " + MatchSetup.map_name(_team_size)
+		_map_label.text = "Map: " + MatchSetup.map_name(_team_size, MatchSetup.MAP_DELTA if _three() else "")
 	if _enemy_cd_box != null:
-		_enemy_cd_box.visible = Game.enemy_cooldowns_allowed(_team_size, online)
+		_enemy_cd_box.visible = Game.enemy_cooldowns_allowed(_team_size, online) and not _three()
 	if setup == null or _champions.is_empty():
 		return
 	var pick: ChampionData = _champions[_selected]
@@ -586,7 +643,7 @@ func _refresh() -> void:
 		spell_ids = Spells.default_ids(pick.champion_class)
 	_spell_picker.set_class(pick.champion_class)
 	_spell_picker.show_ids(spell_ids)
-	_relic_row.visible = _team_size >= 5 and not online
+	_relic_row.visible = (_team_size >= 5 or _three()) and not online
 	var all_relics := Relics.all()
 	for i in _relic_buttons.size():
 		_relic_buttons[i].button_pressed = relic_ids.has(all_relics[i].id)
@@ -599,17 +656,21 @@ func _refresh() -> void:
 		_lineup.text = "[center]%dv%d match on %s in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
 		return
-	# Each champion plays once per match: a bot pick of a champion that you or
-	# an earlier bot slot (on either team) already has goes back to Auto.
-	var allowed := setup.allowed_overrides(pick, bot_champions, _team_size)
-	for t in 2:
-		for i in mini(bot_champions[t].size(), allowed[t].size()):
-			bot_champions[t][i] = allowed[t][i]
-	var lineups := setup.match_lineups(pick, _team_size, bot_champions, _champions)
+	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
+	for t in bot_champions.size():
+		for i in bot_champions[t].size():
+			var d = bot_champions[t][i]
+			if d != null and (d == pick or d.resource_path == pick.resource_path):
+				bot_champions[t][i] = null
+	# Each champion once per match: the same resolution main.gd spawns.
+	var lineups := setup.match_lineups(_teams(), pick, _team_size, bot_champions, _champions)
 	var blue: Array = lineups[Game.TEAM_BLUE]
 	var red: Array = lineups[Game.TEAM_RED]
 	_sync_bot_controls(Game.TEAM_BLUE, blue)
 	_sync_bot_controls(Game.TEAM_RED, red)
+	if _three():
+		_lineup_three(blue, red, lineups[Game.TEAM_GREEN])
+		return
 	var names := PackedStringArray()
 	for i in blue.size():
 		names.append(blue[i].display_name + (" (you)" if i == 0 else " (bot%s)" % _lane_note(Game.TEAM_BLUE, i)))
@@ -620,6 +681,24 @@ func _refresh() -> void:
 		COL_BLUE.lightened(0.25).to_html(false), ", ".join(names),
 		COL_RED.lightened(0.25).to_html(false), ", ".join(foes)]
 	# Pair synergies your team would have (data/synergies/).
+	var bonds := PackedStringArray()
+	for s in Synergies.bonds_for(blue):
+		bonds.append("%s (%s + %s)" % [s.display_name, s.champion_a.display_name, s.champion_b.display_name])
+	if not bonds.is_empty():
+		_lineup.text += "\n[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
+
+
+## 3v3v3 lineup line: all three teams.
+func _lineup_three(blue: Array, red: Array, green: Array) -> void:
+	_sync_bot_controls(Game.TEAM_GREEN, green)
+	var parts := PackedStringArray()
+	for pair in [[Game.TEAM_BLUE, blue], [Game.TEAM_RED, red], [Game.TEAM_GREEN, green]]:
+		var t: int = pair[0]
+		var names := PackedStringArray()
+		for i in pair[1].size():
+			names.append(pair[1][i].display_name + (" (you)" if t == Game.TEAM_BLUE and i == 0 else " (bot%s)" % _lane_note(t, i)))
+		parts.append("[color=#%s][b]%s:[/b] %s[/color]" % [Game.team_color(t).lightened(0.25).to_html(false), Game.team_name(t), ", ".join(names)])
+	_lineup.text = "[center]%s[/center]" % "   vs   ".join(parts)
 	var bonds := PackedStringArray()
 	for s in Synergies.bonds_for(blue):
 		bonds.append("%s (%s + %s)" % [s.display_name, s.champion_a.display_name, s.champion_b.display_name])
@@ -659,9 +738,9 @@ func _taken_elsewhere(d: ChampionData, team: int, slot: int) -> bool:
 
 ## ", Jungle" etc. after a bot's name in the lineup when its lane was picked (5v5).
 func _lane_note(team: int, slot: int) -> String:
-	if _team_size < 5 or slot >= bot_lanes[team].size():
+	if (_team_size < 5 and not _three()) or slot >= bot_lanes[team].size():
 		return ""
 	var l = bot_lanes[team][slot]
 	if l == null or l == MatchSetup.LANE_AUTO:
 		return ""
-	return ", " + MatchSetup.LANE_CHOICES.get(l, "?")
+	return ", " + _lane_choices(team).get(l, "?")

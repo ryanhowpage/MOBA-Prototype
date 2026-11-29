@@ -150,10 +150,12 @@ func _help_target(enemies: Array):
 
 
 ## Early in the match towers take reduced damage (Game.tower_early_damage_taken),
-## and less again while their team runs Shield Lattice.
+## and less again while their team runs Shield Lattice. In a 3v3v3 final duel
+## they take more (Game.structure_damage_taken_mult).
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if Game.match_time < Game.tower_early_seconds:
 		amount *= Game.tower_early_damage_taken
+	amount *= Game.structure_damage_taken_mult()
 	if Game.team_systems != null:
 		amount *= Game.team_systems.structure_damage_mult(team)
 	return super.take_damage(amount, source, kind)

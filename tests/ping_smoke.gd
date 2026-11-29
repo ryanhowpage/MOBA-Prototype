@@ -12,6 +12,8 @@ extends Node
 ## through again after the refill; the enemy team's pings are never shown;
 ## and bots answer "Need help" with "On my way" and walk there, back away
 ## from "Danger" and play safe after "Enemy missing".
+## Then on The Delta (3v3v3) it checks pings stay with the team that
+## placed them, with two enemy teams on the map.
 ## Online it checks a ping reaches the server, which has a bot teammate
 ## answer "On my way" back to us. With `--role=enemy` it only listens for
 ## 12 seconds and checks that no ping arrives: run it as the other team's
@@ -43,6 +45,7 @@ func _start() -> void:
 		await _run_online(port)
 	else:
 		await _run_offline()
+		await _run_delta()
 	_finish()
 
 
@@ -255,6 +258,42 @@ func _run_offline() -> void:
 	_check(near.careful(), "Enemy missing makes nearby bots play safe")
 	var red_bot = main.get_children().filter(func(n): return n is BotAI and n.champ.team != me.team)[0]
 	_check(not red_bot.careful() and red_bot.ping_job.is_empty(), "enemy bots never hear our pings")
+
+
+func _run_delta() -> void:
+	print("\n== Offline 3v3v3 (The Delta)")
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	var old_mode = setup.mode
+	setup.mode = MatchSetup.Mode.THREE_TEAMS
+	Game.picked_champion = setup.blue_team[0]
+	Game.picked_team_size = 0
+	Game.picked_bot_champions = [[], [], []]
+	Game.picked_bot_lanes = [[], [], []]
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(10)
+	setup.mode = old_mode
+	var main = get_tree().current_scene
+	var me = Game.player
+	_check(Game.team_count == 3 and me != null, "a three-team match is up")
+	if me == null:
+		return
+	var pings := Pings.ensure()
+	var markers := func() -> int: return main.get_children().filter(func(n): return n is PingMarker).size()
+	var before: int = markers.call()
+	pings.place(Game.TEAM_RED, Pings.DANGER, Vector3.ZERO, "Red")
+	pings.place(Game.TEAM_GREEN, Pings.ASSIST, Vector3.ZERO, "Green")
+	await _frames(1)
+	_check(markers.call() == before, "neither enemy team's pings draw for us")
+	_check(pings.for_team(me.team).is_empty() and pings.for_team(Game.TEAM_GREEN).size() == 1, "each team only sees its own pings")
+	var spot: Vector3 = Game.clamp_to_map(me.global_position + (Vector3.ZERO - me.global_position).normalized() * 15.0)
+	_check(pings.request(me, Pings.OBJECTIVE, spot) == "", "we can ping on The Delta")
+	await _wait(0.6)
+	_check(markers.call() >= before + 1, "our ping draws (and our bots' answers)")
+	var bots: Array = main.get_children().filter(func(n): return n is BotAI)
+	var ours := bots.filter(func(b): return b.champ.team == me.team and not b.ping_job.is_empty())
+	var others := bots.filter(func(b): return b.champ.team != me.team and not b.ping_job.is_empty() and b.champ.team != Game.TEAM_GREEN)
+	_check(ours.size() >= 1, "a bot teammate answers our Objective ping (%d)" % ours.size())
+	_check(others.is_empty(), "red's bots ignore our ping")
 
 
 func _run_online(port: int) -> void:

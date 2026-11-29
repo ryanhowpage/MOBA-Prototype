@@ -1,0 +1,132 @@
+extends Node
+## Smoke test for the main menu's Single Player map dropdown:
+##   godot --headless --path . res://tests/combined_menu_smoke.tscn
+## Checks the menu has one "Single Player" button with a map dropdown inside it
+## (Relay Prime 5v5, The Delta 3v3v3 and The Spire 1v1 to 4v4) and no separate
+## per-map buttons. Picks each map in the dropdown, presses Single Player and
+## checks champion select opens with three teams of three (The Delta), two
+## teams of five (Relay Prime) or two teams of three (The Spire, first time).
+## With a display and a folder after "--", also saves menu.png and
+## select_3v3v3.png / select_5v5.png / select_spire.png there.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_begin.call_deferred()
+
+
+func _begin() -> void:
+	var tree := get_tree()
+	get_parent().remove_child(self)
+	tree.root.add_child(self)
+	tree.create_timer(60.0).timeout.connect(func() -> void:
+		_check(false, "finished in time")
+		_finish())
+	_run()
+
+
+func _run() -> void:
+	for map_id in [MatchSetup.MAP_DELTA, MatchSetup.MAP_PRIME, MatchSetup.MAP_SPIRE]:
+		get_tree().change_scene_to_file("res://menu.tscn")
+		var on_menu: bool = await _until(func() -> bool: return get_tree().current_scene is MainMenu, 5.0)
+		_check(on_menu, "menu opens")
+		if not on_menu:
+			break
+		var menu: MainMenu = get_tree().current_scene
+		await _shot("menu.png")
+		var label: String = {MatchSetup.MAP_DELTA: "The Delta (3v3v3)", MatchSetup.MAP_PRIME: "Relay Prime (5v5)",
+			MatchSetup.MAP_SPIRE: "The Spire (1v1 to 4v4)"}[map_id]
+		var button := _find_button(menu, "Single Player")
+		_check(button != null, "menu has a \"Single Player\" button")
+		if button == null:
+			continue
+		var dropdown: OptionButton = null
+		for c in button.get_children():
+			if c is OptionButton:
+				dropdown = c
+		_check(dropdown != null and dropdown.item_count == 3, "the map dropdown sits inside the Single Player button, with three maps")
+		_check(_find_button(menu, "Single player: The Delta (3v3v3)") == null and _find_button(menu, "Single player: Relay Prime (5v5)") == null,
+			"the separate per-map buttons are gone")
+		if dropdown == null:
+			continue
+		var at := -1
+		for i in dropdown.item_count:
+			if dropdown.get_item_text(i) == label:
+				at = i
+		_check(at >= 0, "the dropdown offers %s" % label)
+		dropdown.select(at)
+		dropdown.item_selected.emit(at)
+		button.pressed.emit()
+		var opened: bool = await _until(func() -> bool: return _find_select(get_tree().root) != null, 5.0)
+		_check(opened, "%s opens champion select" % label)
+		if not opened:
+			continue
+		await get_tree().process_frame
+		var select := _find_select(get_tree().root)
+		await _shot({MatchSetup.MAP_DELTA: "select_3v3v3.png", MatchSetup.MAP_PRIME: "select_5v5.png",
+			MatchSetup.MAP_SPIRE: "select_spire.png"}[map_id])
+		if map_id == MatchSetup.MAP_DELTA:
+			_check(select._three() and select._teams().size() == 3 and select._team_size == 3,
+				"3v3v3: select shows three teams of three")
+			_check(select._three_button.button_pressed, "3v3v3: the 3v3v3 toggle is on")
+		elif map_id == MatchSetup.MAP_PRIME:
+			_check(not select._three() and select._teams().size() == 2 and select._team_size == 5,
+				"5v5: select shows two teams of five (size %d)" % select._team_size)
+		else:
+			_check(not select._three() and select._teams().size() == 2 and select._team_size == 3,
+				"The Spire: select shows two teams of three (size %d)" % select._team_size)
+			_check(MatchSetup.map_name(select._team_size) == MatchSetup.map_title(MatchSetup.MAP_SPIRE),
+				"The Spire: that size plays on The Spire")
+	_finish()
+
+
+func _shot(file: String) -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	for i in 10:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(args[0].path_join(file))
+
+
+func _find_button(n: Node, text: String) -> Button:
+	if n is Button and n.text == text:
+		return n
+	for c in n.get_children():
+		var b := _find_button(c, text)
+		if b != null:
+			return b
+	return null
+
+
+func _find_select(n: Node) -> ChampionSelect:
+	if n is ChampionSelect:
+		return n
+	for c in n.get_children():
+		var s := _find_select(c)
+		if s != null:
+			return s
+	return null
+
+
+func _until(cond: Callable, timeout: float) -> bool:
+	var t := 0.0
+	while t < timeout:
+		if cond.call():
+			return true
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	return cond.call()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _finish() -> void:
+	print("RESULT: %s (%d failures)" % ["OK" if _failures == 0 else "FAILED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)

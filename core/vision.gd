@@ -11,12 +11,12 @@ extends Node
 ## Kept separate from rendering (core/fog_overlay.gd) so a server can run it.
 
 ## Per team: instance id -> true for each enemy unit that team sees.
-var _seen: Array = [{}, {}]
+var _seen: Array = [{}, {}, {}]
 ## Per team: until this match time every enemy is visible (Relay Sweep),
 ## stealthed wards excepted.
-var reveal_all_until := [0.0, 0.0]
+var reveal_all_until := [0.0, 0.0, 0.0]
 ## Per team: until this match time enemy wards are visible (Relay Sweep).
-var reveal_wards_until := [0.0, 0.0]
+var reveal_wards_until := [0.0, 0.0, 0.0]
 ## Counts rebuilds, so Game.visible_enemies_of knows when its cached lists
 ## are out of date. Unique across Vision nodes (a new match never reuses one).
 var serial := 0
@@ -40,12 +40,12 @@ func rebuild() -> void:
 	serial = _rebuilds
 	# Sight sources per team, packed into arrays and bucketed by grid cell so
 	# each unit only checks the sources in nearby cells, not every source.
-	var grids: Array = [{}, {}]
-	var pos: Array = [PackedVector2Array(), PackedVector2Array()]
-	var sight: Array = [PackedFloat32Array(), PackedFloat32Array()]
-	var size: Array = [PackedFloat32Array(), PackedFloat32Array()]
-	var true_sight: Array = [PackedByteArray(), PackedByteArray()]
-	var max_sight := [0.0, 0.0]
+	var grids: Array = [{}, {}, {}]
+	var pos: Array = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	var sight: Array = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	var size: Array = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	var true_sight: Array = [PackedByteArray(), PackedByteArray(), PackedByteArray()]
+	var max_sight := [0.0, 0.0, 0.0]
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.reveals_fog() and u.team >= 0 and u.team < pos.size():
 			var t: int = u.team
@@ -59,12 +59,12 @@ func rebuild() -> void:
 			size[t].append(u.radius)
 			true_sight[t].append(1 if u.true_sight else 0)
 			max_sight[t] = maxf(max_sight[t], u.sight_radius)
-	var seen: Array = [{}, {}]
+	var seen: Array = [{}, {}, {}]
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
 			continue
 		var p := Vector2(u.global_position.x, u.global_position.z)
-		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		for t in Game.teams():
 			if t == u.team:
 				continue
 			if u.is_structure or u.revealed_until > Game.match_time or _swept(u, t) \
