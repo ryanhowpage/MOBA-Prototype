@@ -41,6 +41,8 @@ var _buffs: TeamBuffBar
 var _relic: Label
 var _relic_picker: RelicPicker
 var _help_expanded := true
+## Keybinds.version the controls reminder was written for.
+var _help_keys_version := -1
 ## The ping wheel (ui/ping_wheel.gd), opened by the player controller.
 var _ping_wheel: PingWheel
 
@@ -181,25 +183,48 @@ func _ready() -> void:
 
 func _set_help_expanded(on: bool) -> void:
 	_help_expanded = on
+	_help_keys_version = Keybinds.version
 	if not on:
-		_help.text = "F2: show controls"
+		_help.text = "%s: show controls" % _k("toggle_controls")
 		return
-	var menu_keys := "Esc: leave the match" if online else "F1: champion select (restarts)   Esc: main menu"
+	var menu_keys := "Esc: leave the match" if online else "%s: champion select (restarts)   Esc: main menu" % _k("champion_select")
 	_help.text = "\n".join([
-		"Right-click: move / attack   A + left-click: attack-move   S: stop",
-		"Q W E R: abilities at cursor   Ctrl + Q/W/E/R: learn a rank",
-		"1-6: use the item in that slot (drag items to rearrange)   7: ward",
-		"D/F: utility spells   Z/X: item actives   Ctrl + 1-4: talent or stat point",
-		"B: recall   T: base teleport",
-		"G: recapture / pick up / use cell   H: last-hit helper",
-		"F5-F8 (or click the strip): team buffs from pool gold   8: relic",
-		"P: shop (at your fountain or while dead)   Tab (hold): scoreboard   C: attack range",
-		"Space: center camera   Y: camera lock   Wheel: zoom",
+		"Right-click: move / attack   %s + left-click: attack-move   %s: stop" % [_k("attack_move"), _k("stop")],
+		"%s: abilities at cursor   %s: learn a rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
+				_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
+		"%s: use the item in that slot (drag items to rearrange)   %s: ward" % [_ks(["item_slot_1", "item_slot_2", "item_slot_3", "item_slot_4", "item_slot_5", "item_slot_6"]), _k("place_ward")],
+		"%s: utility spells   %s: item actives   %s: talent or stat point" % [_ks(["spell_1", "spell_2"]), _ks(["item_active_1", "item_active_2"]),
+				_ks(["talent_1", "talent_2", "talent_3", "talent_4"])],
+		"%s: recall   %s: base teleport" % [_k("recall"), _k("base_teleport")],
+		"%s: recapture / pick up / use cell   %s: last-hit helper" % [_k("interact"), _k("toggle_last_hit_helper")],
+		"%s (or click the strip): team buffs from pool gold   %s: relic" % [_ks(["team_buff_1", "team_buff_2", "team_buff_3", "team_buff_4"]), _k("relic_active")],
+		"%s: shop (at your fountain or while dead)   %s (hold): scoreboard   %s: attack range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
+		"%s: center camera   %s: camera lock   Wheel: zoom" % [_k("center_camera"), _k("toggle_camera_lock")],
 		"Minimap: left-click / drag to look   right-click to move",
-		"V (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)",
-		menu_keys + "   F10: audio",
-		"F2: hide controls",
+		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
+		menu_keys + "   %s: settings and key bindings" % _k("audio_settings"),
+		"%s: hide controls" % _k("toggle_controls"),
 	])
+
+
+## The key bound to `action`, for the controls reminder.
+func _k(action: String) -> String:
+	var t := Keybinds.label(action)
+	return t if t != "" else "(unbound)"
+
+
+## Several actions' keys, e.g. "Q W E R", "1-6" or "Ctrl + 1-4".
+func _ks(list: Array) -> String:
+	return _join_keys(list.map(func(a): return _k(a)))
+
+
+func _join_keys(keys: Array) -> String:
+	if keys.size() > 1 and keys.all(func(k): return k.begins_with("Ctrl+")):
+		return "Ctrl + " + _join_keys(keys.map(func(k): return k.substr(5)))
+	for run in [["1", "2", "3", "4", "5", "6"], ["F5", "F6", "F7", "F8"]]:
+		if keys.size() > 2 and keys == run.slice(0, keys.size()):
+			return "%s-%s" % [keys[0], keys[-1]]
+	return " ".join(keys) if keys.size() > 2 else "/".join(keys)
 
 
 ## Keeps the kill feed just under the controls reminder, whatever its height.
@@ -235,6 +260,8 @@ func _label(pos: Vector2, font_size: int) -> Label:
 
 func _process(_delta: float) -> void:
 	_scores.visible = Game.game_over or Input.is_action_pressed("scoreboard")
+	if _help_keys_version != Keybinds.version:
+		_set_help_expanded(_help_expanded)
 	if champ == null or not is_instance_valid(champ):
 		return
 	_update_bonds(_delta)
@@ -374,13 +401,13 @@ func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_controls"):
+	if Keybinds.pressed(event, "toggle_controls"):
 		_set_help_expanded(not _help_expanded)
 		get_viewport().set_input_as_handled()
 		return
 	if Game.game_over or champ == null or not is_instance_valid(champ):
 		return
-	if event.is_action_pressed("toggle_shop"):
+	if Keybinds.pressed(event, "toggle_shop"):
 		_shop.toggle()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and _shop.visible:

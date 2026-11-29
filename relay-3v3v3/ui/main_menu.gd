@@ -100,7 +100,7 @@ func _build() -> void:
 	_main_box.add_child(_button("Multiplayer", _show_join))
 	_main_box.add_child(_button("Champions", open_champions))
 	_main_box.add_child(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())))
-	_main_box.add_child(_button("Settings (F10)", func() -> void: Audio.open_settings()))
+	_main_box.add_child(_button("Settings and key bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
 	_main_box.add_child(_button("Feedback / Report bug", _open_feedback))
 	_main_box.add_child(_button("Quit", func() -> void: get_tree().quit()))
 

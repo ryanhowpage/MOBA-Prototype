@@ -131,7 +131,7 @@ func _start_match() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# F1 at any point in a match: back to champion select (the match restarts).
-	if _started and event.is_action_pressed("champion_select"):
+	if _started and Keybinds.pressed(event, "champion_select"):
 		Game.picked_champion = null
 		get_tree().reload_current_scene()
 	# Esc: back to the main menu (asks first during a match).
