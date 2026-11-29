@@ -12,6 +12,9 @@ var _legs: Array[Node3D] = []
 
 
 func _build() -> void:
+	hip_height = 0.5
+	stride = 0.45
+	step_scale = 1.5
 	for s in [-1.0, 1.0]:
 		var leg := pivot(Vector3(0.28 * s, 0.5, 0))
 		part(box(0.2, 0.5, 0.26), mat_hull, Vector3(0, -0.25, 0), Vector3.ZERO, Vector3.ONE, leg)
@@ -41,12 +44,15 @@ func _build() -> void:
 
 
 func _pose(_delta: float) -> void:
-	var st := sin(time * 8.0) * move_blend
-	_frame.position.y = 0.5 + absf(st) * 0.05 + sin(time * 1.8) * 0.008
-	_frame.rotation.z = st * 0.04
+	var l := leg_pose(0.0)
+	var r := leg_pose(PI)
+	_frame.position.y = gait_hip() + sin(time * 1.8) * 0.008 * (1.0 - minf(stride_scale, 1.0))
+	_frame.rotation.z = -cos(gait_phase) * 0.04 * minf(stride_scale, 1.0)
+	_legs[0].position.y = 0.5 + r.y * 0.08
+	_legs[1].position.y = 0.5 + l.y * 0.08
 	_frame.rotation.x = move_blend * 0.06 + cast_pulse * 0.08
-	_legs[0].rotation.x = -st * 0.4
-	_legs[1].rotation.x = st * 0.4
+	_legs[0].rotation.x = r.x
+	_legs[1].rotation.x = l.x
 	_arms[0].position.z = 0.05 + attack_kick * 0.25
 	_arms[1].position.z = 0.05 - windup_blend * 0.1 + attack_kick * 0.1
 	_slat_mat.emission_energy_multiplier = 0.9 + cast_pulse * 4.0 + windup_blend

@@ -66,11 +66,15 @@ func _build() -> void:
 
 
 func _pose(_delta: float) -> void:
-	var stride := sin(time * 11.0) * move_blend
-	var idle := sin(time * 2.2) * (1.0 - move_blend)
-	_hips.position.y = 0.95 + absf(stride) * 0.05 + idle * 0.012
-	_leg_l.rotation.x = stride * 0.55
-	_leg_r.rotation.x = -stride * 0.55
+	var idle := sin(time * 2.2) * (1.0 - minf(stride_scale, 1.0))
+	var l := leg_pose(0.0)
+	var r := leg_pose(PI)
+	_hips.position.y = gait_hip() + idle * 0.012
+	_hips.position.x = cos(gait_phase) * 0.02 * minf(stride_scale, 1.0)
+	_leg_l.rotation.x = l.x
+	_leg_r.rotation.x = r.x
+	_leg_l.position.y = l.y * foot_lift
+	_leg_r.position.y = r.y * foot_lift
 	_torso.rotation.x = move_blend * 0.16 - attack_kick * 0.08
 	_torso.rotation.y = -windup_blend * 0.15
 

@@ -13,6 +13,9 @@ var _orbit := 0.0
 
 
 func _build() -> void:
+	hip_height = 0.45
+	stride = 0.42
+	step_scale = 1.7
 	for s in [-1.0, 1.0]:
 		var leg := pivot(Vector3(0.3 * s, 0.45, 0))
 		part(box(0.28, 0.45, 0.32), mat_hull, Vector3(0, -0.22, 0), Vector3.ZERO, Vector3.ONE, leg)
@@ -40,12 +43,15 @@ func _build() -> void:
 
 
 func _pose(delta: float) -> void:
-	var st := sin(time * 6.0) * move_blend
-	_slab.position.y = 0.45 + absf(st) * 0.05 + sin(time * 1.4) * 0.008
-	_slab.rotation.z = st * 0.04
+	var leg_a := leg_pose(0.0)
+	var leg_b := leg_pose(PI)
+	_slab.position.y = gait_hip() + sin(time * 1.4) * 0.008 * (1.0 - minf(stride_scale, 1.0))
+	_slab.rotation.z = cos(gait_phase) * 0.05 * minf(stride_scale, 1.0)
+	_legs[0].position.y = 0.45 + leg_a.y * 0.08
+	_legs[1].position.y = 0.45 + leg_b.y * 0.08
 	_slab.rotation.x = move_blend * 0.05 + windup_blend * -0.06 + attack_kick * 0.14
-	_legs[0].rotation.x = st * 0.35
-	_legs[1].rotation.x = -st * 0.35
+	_legs[0].rotation.x = leg_a.x
+	_legs[1].rotation.x = leg_b.x
 	_core_mat.emission_energy_multiplier = 2.2 + windup_blend * 1.5 + cast_pulse * 5.0
 	_orbit += delta * (0.5 + cast_pulse * 3.0)
 	for i in _debris.size():
