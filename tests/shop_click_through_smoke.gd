@@ -64,6 +64,16 @@ func _click_moves(me: Champion, pos: Vector2, button := MOUSE_BUTTON_RIGHT) -> b
 	return me.move_target != null
 
 
+## Scrolls every ScrollContainer above `c` so it is on screen.
+func _scroll_into_view(c: Control) -> void:
+	var n := c.get_parent()
+	while n != null:
+		if n is ScrollContainer:
+			(n as ScrollContainer).ensure_control_visible(c)
+		n = n.get_parent()
+	await _frames(3)
+
+
 func _center(c: Control) -> Vector2:
 	return c.get_global_rect().get_center()
 
@@ -89,19 +99,25 @@ func _run() -> void:
 	var shop_rect := shop.get_global_rect()
 
 	# --- Right-click an item tile: it is bought, the Voyager stays put.
+	# Prefer an item with a recipe, so its build path shows next; scroll it
+	# into view (longer item lists push recipe items below the fold).
 	me.gold = 20000
 	var tile: Button = null
 	var tile_item: ItemData = null
-	for id in shop._tiles:
-		var t: Dictionary = shop._tiles[id]
-		var b: Button = t["button"]
-		if b.is_visible_in_tree() and shop_rect.has_point(_center(b)) \
-				and not (t["item"] as ItemData).recipe.is_empty() \
-				and Shop.why_cannot_buy(me, t["item"]) == "":
-			tile = b
-			tile_item = t["item"]
+	for want_recipe in [true, false]:
+		for id in shop._tiles:
+			var t: Dictionary = shop._tiles[id]
+			var it: ItemData = t["item"]
+			if (t["button"] as Button).is_visible_in_tree() and Shop.why_cannot_buy(me, it) == "" \
+					and (not want_recipe or not it.recipe.is_empty()):
+				tile = t["button"]
+				tile_item = it
+				break
+		if tile != null:
 			break
-	_check(tile != null, "found an item tile on screen to right-click")
+	if tile != null:
+		await _scroll_into_view(tile)
+	_check(tile != null and shop_rect.has_point(_center(tile)), "found an item tile on screen to right-click")
 	if tile != null:
 		var gold_before := me.gold
 		var moved := await _click_moves(me, _center(tile))
@@ -115,22 +131,43 @@ func _run() -> void:
 	if tree.is_visible_in_tree():
 		for id in tree.nodes:
 			for b in tree.nodes[id]:
-				if (b as Button).is_visible_in_tree() and shop_rect.has_point(_center(b)):
+				if (b as Button).is_visible_in_tree():
 					node = b
 					break
 			if node != null:
 				break
-	_check(node != null, "found a build path node on screen to right-click")
+	if node != null:
+		await _scroll_into_view(node)
+	_check(node != null and shop_rect.has_point(_center(node)), "found a build path node on screen to right-click")
 	if node != null:
 		var gold_before := me.gold
 		var moved := await _click_moves(me, _center(node))
 		_check(me.gold < gold_before, "right-clicking a build path node buys it")
 		_check(not moved, "right-clicking a build path node does not move the Voyager")
 
-	# --- An empty corner of the shop panel: neither button reaches the world.
+	# --- Anywhere in the shop window: a grid of points over the header, the
+	# filters, the item list, the details pane and the empty edges. Neither
+	# button may reach the world. A click on the close button hides the shop,
+	# so it is reopened before each click.
+	shop_rect = shop.get_global_rect()
 	var corner := shop_rect.position + Vector2(4, shop_rect.size.y - 4)
-	_check(not await _click_moves(me, corner, MOUSE_BUTTON_RIGHT), "right-clicking empty shop space does not move the Voyager")
-	_check(not await _click_moves(me, corner, MOUSE_BUTTON_LEFT), "left-clicking empty shop space does not move the Voyager")
+	var points := []
+	for gx in range(1, 10):
+		for gy in range(1, 10):
+			points.append(shop_rect.position + shop_rect.size * Vector2(gx / 10.0, gy / 10.0))
+	points.append_array([corner, shop_rect.position + Vector2(4, 4), shop_rect.end - Vector2(4, 4)])
+	var leaks := []
+	var tried := 0
+	for p in points:
+		for button in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			if not shop.visible:
+				shop.show()
+				await _frames(2)
+			me.gold = 20000
+			tried += 1
+			if await _click_moves(me, p, button):
+				leaks.append("%s at %s" % ["left" if button == MOUSE_BUTTON_LEFT else "right", p])
+	_check(leaks.is_empty(), "%d clicks all over the shop window never move the Voyager%s" % [tried, "" if leaks.is_empty() else " (moved: %s)" % ", ".join(leaks)])
 
 	# --- Shop closed: the same spot is open ground again.
 	shop.hide()
