@@ -150,6 +150,8 @@ var pings = null
 
 func _ready() -> void:
 	_setup_input()
+	# Solid buttons in every menu and screen (DarkRelay.ui_theme).
+	get_tree().root.theme = DarkRelay.ui_theme()
 	unit_died.connect(_on_unit_died)
 
 
