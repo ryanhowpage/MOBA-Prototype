@@ -97,6 +97,9 @@ func _run() -> void:
 	pick = brains["monolith"]._pick_enemy()
 	_check(pick == coil, "the Tank picks the Fighter hitting its Marksman (picked %s)" % (pick.data.display_name if pick else "nobody"))
 	brains["monolith"].enemy = coil
+	# Each bot rolls a random temperament; use the average one so the odds
+	# check doesn't flip from run to run.
+	brains["monolith"].temperament = brains["monolith"].tune.aggression
 	var went: bool = brains["monolith"]._try_peel(1.0)
 	_check(went and mono.attack_target == coil, "and goes after it")
 
