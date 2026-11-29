@@ -2,7 +2,9 @@ class_name KillFeed
 extends VBoxContainer
 ## Short announcements on the right of the screen when a champion dies or a
 ## tower falls ("Beepis killed Flashpoint", "Red tower destroyed"). Each line fades
-## after a few seconds. Listens to Game.unit_died; never changes game state.
+## after a few seconds. Ending a kill streak reads "Dart shut down Kite (+325
+## bounty)" (Champion.last_shutdown, see BountyRules). Listens to
+## Game.unit_died; never changes game state.
 
 const SHOW_TIME := 6.0
 const FADE_TIME := 1.0
@@ -44,6 +46,12 @@ func _on_unit_died(u, killer) -> void:
 		if killer != null and is_instance_valid(killer):
 			var who: String = killer.unit_name if killer.is_champion else ("A " + str(killer.unit_name).to_lower())
 			text = "%s killed %s" % [who, u.unit_name]
+		# Ending a kill streak: "Dart shut down Kite (+325 bounty)".
+		var shutdown: int = u.get("last_shutdown") if u.get("last_shutdown") != null else 0
+		if shutdown > 0:
+			if killer != null and is_instance_valid(killer) and killer.is_champion:
+				text = "%s shut down %s" % [killer.unit_name, u.unit_name]
+			text += "  (+%d bounty)" % shutdown
 		add_line(text, _team_col(1 - u.team))
 	elif u is Tower:
 		add_line("%s tower destroyed" % ("Blue" if u.team == Game.TEAM_BLUE else "Red"), _team_col(1 - u.team))

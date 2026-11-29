@@ -514,6 +514,8 @@ func _apply_roster(rows: Array) -> void:
 		c.cs = r[6]
 		if r.size() > 12:
 			c.assists = r[12]
+		if r.size() > 13:
+			c.bounty = r[13]
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.
@@ -651,10 +653,13 @@ func _on_samples(list: Array) -> void:
 		_samples[i].global_position = Vector3(list[i][0], 0.0, list[i][1])
 
 
-func _on_died(victim_id: int, killer_id: int) -> void:
+func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 	var victim = _units.get(victim_id)
 	if victim == null or not is_instance_valid(victim):
 		return
+	if victim.is_champion:
+		victim.last_shutdown = shutdown
+		victim.bounty = 0
 	var killer = _units.get(killer_id)
 	if killer != null and not is_instance_valid(killer):
 		killer = null
