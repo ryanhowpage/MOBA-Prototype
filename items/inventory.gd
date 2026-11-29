@@ -695,7 +695,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 			_brand_target = target
 			_brand_time = it.param("brand_duration", 4.0)
 			_brand_tick = 0.0
-			target.apply_mark(champ, _brand_time)
+			target.apply_brand(_brand_time)
 		"shred":
 			target.apply_shred(it.param("shred_pct_per", 0.05), int(it.param("shred_stacks", 2.0)),
 					int(it.param("shred_max_stacks", 4.0)), it.param("shred_duration", 4.0))

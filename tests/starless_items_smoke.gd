@@ -55,6 +55,7 @@ func _reset(foe) -> void:
 	foe.max_hp = 5000.0
 	foe.hp = foe.max_hp
 	foe.sight_cap_time = 0.0
+	foe.brand_time = 0.0
 	foe.grounded_time = 0.0
 	foe.shred_stacks = 0
 	foe.shield = 0.0
@@ -117,8 +118,24 @@ func _run() -> void:
 	inv.slots[0] = brand
 	_reset(foe)
 	_arm(inv, brand)
+	# Another Voyager (standing in for Vigil) has already marked the target.
+	var vigil = null
+	for u in Game.units:
+		if u.is_champion and u != me and u != foe:
+			vigil = u
+			break
+	foe.marked_by = vigil
+	foe.mark_time = 4.0
+	foe.brand_time = 0.0
 	inv.on_damage_dealt(foe, 50.0, Unit.DMG_KINETIC)
-	_check(foe.marked_by == me, "the Starless hit brands the target")
+	_check(foe.brand_time > 0.0 and inv._brand_target == foe, "the Starless hit brands the target")
+	_check(foe.marked_by == vigil and foe.mark_time > 0.0, "the Brand leaves Vigil's Fixation mark alone (QA #6, #7)")
+	foe.marked_by = null
+	foe.mark_time = 0.0
+	# Branding never counts as our own Fixation mark (a Vigil holding Brand).
+	var hp_before: float = foe.hp
+	me._mark_bonus(foe)
+	_check(foe.marked_by != me and is_equal_approx(hp_before, foe.hp), "Brand doesn't trigger Fixation's max-health hit")
 	before = foe.hp
 	inv._brand_tick = 0.0
 	inv.on_damage_dealt(foe, 50.0, Unit.DMG_KINETIC)

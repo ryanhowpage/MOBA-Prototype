@@ -97,7 +97,7 @@ signal disconnected
 ##     grounded, shredded, marked), on top of main's 27.
 ## 29: pets (unit kind "pet" with its owner; Goobler's Pickler) and the
 ##     frenzied, hunted and enlarged statuses.
-const PROTOCOL_VERSION := 29
+const PROTOCOL_VERSION := 30
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
