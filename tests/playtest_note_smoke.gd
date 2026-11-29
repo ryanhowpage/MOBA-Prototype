@@ -10,7 +10,8 @@ extends Node
 ## saves the note with the player, Voyager, map and match time, writes the
 ## .txt, notes.jsonl and index.html; the cooldown stops a second note right
 ## away; an empty box just closes; and a JPEG screenshot is saved and shown
-## in index.html. The online path (the server saving notes) is checked by
+## in index.html. With a display it also checks the mouse is kept inside the
+## window during the match and freed on Alt+Tab and on leaving. The online path (the server saving notes) is checked by
 ## tests/server_smoke.gd.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
@@ -172,3 +173,14 @@ func _run() -> void:
 	_check(html2.contains(shot.get_file()) and html2.find("With picture") < html2.find("Tower shot"), "index.html shows the screenshot, newest first")
 	_check(PlaytestReports.clean_text("x".repeat(900)).length() == PlaytestReports.MAX_TEXT, "long notes are capped")
 
+	# The mouse stays inside the window during the match (needs a display).
+	if DisplayServer.get_name() != "headless":
+		hud._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+		_check(Input.mouse_mode == Input.MOUSE_MODE_CONFINED, "the mouse is kept inside the window in a match")
+		hud._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+		_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Alt+Tab frees the mouse")
+		hud._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+		_check(Input.mouse_mode == Input.MOUSE_MODE_CONFINED, "coming back keeps it inside again")
+		get_tree().change_scene_to_file("res://menu.tscn")
+		await _frames(10)
+		_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "leaving the match frees the mouse")

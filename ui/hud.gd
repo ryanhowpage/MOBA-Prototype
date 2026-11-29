@@ -5,7 +5,8 @@ extends CanvasLayer
 ## stats), the item bar, the minimap, the kill feed, the Tab scoreboard, the
 ## recall bar, the talent picker, the respawn timer, the shop window, the
 ## post-game screen (stats and MVP, ui/post_game_screen.gd) and a controls
-## reminder, and the playtest note box (F3). Every piece only reads game state.
+## reminder, and the playtest note box (F3). It also keeps the mouse inside
+## the game window during the match. Every piece only reads game state.
 
 ## A team buff row was clicked (5v5); main.gd passes it to the controller.
 signal team_buff_pressed(index)
@@ -205,10 +206,32 @@ func _ready() -> void:
 	_note.submitted.connect(_on_note_submitted)
 
 	Game.match_ended.connect(_on_match_ended)
+	_confine_mouse(get_window().has_focus())
 	# Name the map in the feed as the match starts.
 	(func() -> void:
 		notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)
 		notice("Playtest: press %s to send a note with a screenshot" % _k("playtest_note"), Color(0.7, 0.72, 0.78))).call_deferred()
+
+
+## Keeps the cursor inside the game window for the whole match, windowed or
+## fullscreen, so edge panning and clicks near the edge never land on another
+## window or monitor. It is freed while the game is in the background (Alt+Tab
+## or a click elsewhere frees it, coming back confines it again) and when the
+## match ends and the HUD goes (menus, Voyager select).
+func _confine_mouse(on: bool) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_CONFINED if on else Input.MOUSE_MODE_VISIBLE
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_confine_mouse(false)
+		NOTIFICATION_APPLICATION_FOCUS_IN:
+			_confine_mouse(true)
+		NOTIFICATION_EXIT_TREE:
+			_confine_mouse(false)
 
 
 func _set_help_expanded(on: bool) -> void:
