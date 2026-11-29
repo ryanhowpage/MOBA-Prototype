@@ -126,6 +126,10 @@ func _run() -> void:
 			var on: Vector3 = ln.point_at(sm)
 			for sgn in [1.0, -1.0]:
 				var p: Vector3 = Game.push_out_of_rocks(on + ln.normal_at(sm) * sgn * (ln.width * 0.5 + 9.0), lost.radius)
+				# Rocks can push the spot back toward the lane: keep only spots
+				# still well off it, whatever the map's geometry.
+				if ln.distance_to(p) - ln.width * 0.5 <= 6.5:
+					continue
 				if Game.walls == null or not Game.walls.crosses(Vector2(p.x, p.z), Vector2(on.x, on.z)):
 					spot = p
 					s0 = ln.team_progress(lost.team, on)
