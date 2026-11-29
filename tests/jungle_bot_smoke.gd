@@ -94,7 +94,7 @@ func _run() -> void:
 	champ_btn.select(oi)
 	champ_btn.item_selected.emit(oi)
 	_check(select.bot_champions[1][3] == outsider and select.bot_lanes[1][3] == MatchSetup.LANE_JUNGLE, "picks land in bot_champions / bot_lanes")
-	_check(select._lineup.text.contains(outsider.display_name + " (bot, Jungle)"), "the lineup line shows the pick and lane")
+	_check(champ_btn.text.contains(outsider.display_name) and lane_btn.text.ends_with("Jungle"), "the bot's dropdowns show the pick and lane")
 	select._set_team_size(3)
 	await get_tree().process_frame
 	_check(not select._bot_controls[1][0]["lane"].visible, "lane pickers hide below 5v5")

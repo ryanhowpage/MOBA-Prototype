@@ -5,7 +5,8 @@ extends Node
 ##   godot --path . res://tests/select_screenshot.tscn -- /tmp/shots
 ## Add --resolution 1280x720 (before --) to check a small window; the file
 ## names get the window size. Saves select_1v1, select_5v5 and
-## select_5v5_scrolled PNGs into the folder given, prints
+## select_5v5_scrolled PNGs (plus an open spell list and bot champion list)
+## into the folder given, prints
 ## PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _dir := "user://"
@@ -40,11 +41,14 @@ func _run() -> void:
 	for f in 10:
 		await get_tree().process_frame
 	var select: ChampionSelect = get_tree().root.find_children("*", "ChampionSelect", true, false)[0]
-	select._size_buttons[0].pressed.emit()
+	select._mode_pick.select(0)
+	select._mode_pick.item_selected.emit(0)
 	for f in 5:
 		await get_tree().process_frame
 	await _shot("select_1v1.png")
-	select._size_buttons[select._size_buttons.size() - 1].pressed.emit()
+	var last_mode := select._mode_pick.item_count - 1
+	select._mode_pick.select(last_mode)
+	select._mode_pick.item_selected.emit(last_mode)
 	for f in 5:
 		await get_tree().process_frame
 	await _shot("select_5v5.png")
@@ -72,5 +76,22 @@ func _run() -> void:
 	win = select._grid_scroll.get_global_rect()
 	_check(win.encloses(last.get_global_rect()), "picking the last champion scrolls it into view")
 	await _shot("select_5v5_scrolled.png")
+	# The dropdowns list icons with names: open a spell list and a bot's champion list.
+	var spell_pick: OptionButton = select._spell_picker._slot_picks[0]
+	_check(spell_pick.item_count == Spells.all().size() and spell_pick.get_item_icon(0) != null, "the D dropdown lists every spell with its icon")
+	var relic_pick: OptionButton = select._relic_picks[0]
+	_check(relic_pick.item_count == Relics.all().size() and relic_pick.get_item_icon(0) != null, "the relic dropdowns list every relic with an icon")
+	var bot_pick: OptionButton = select._bot_controls[1][2]["champ"]
+	_check(bot_pick.get_item_icon(1) != null and bot_pick.get_item_icon(0) != null, "bot champion dropdowns show portraits")
+	spell_pick.show_popup()
+	for f in 3:
+		await get_tree().process_frame
+	await _shot("select_5v5_spell_list.png")
+	spell_pick.get_popup().hide()
+	bot_pick.show_popup()
+	for f in 3:
+		await get_tree().process_frame
+	await _shot("select_5v5_bot_list.png")
+	bot_pick.get_popup().hide()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)

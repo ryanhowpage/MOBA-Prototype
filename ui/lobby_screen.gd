@@ -252,9 +252,8 @@ func _build() -> void:
 	_detail.add_theme_font_size_override("normal_font_size", 15)
 	mid.add_child(_detail)
 	_spell_picker = SpellPicker.new()
-	_spell_picker.columns = 5
 	_spell_picker.hint_below = true
-	_spell_picker.button_width = 118.0
+	_spell_picker.button_width = 170.0
 	_spell_picker.changed.connect(func(ids: Array) -> void: net.send_spells(ids))
 	mid.add_child(_spell_picker)
 

@@ -15,8 +15,11 @@ extends CanvasLayer
 ## inside a scrolling window GRID_VISIBLE_ROWS tall (one row in a short
 ## window; mouse wheel or the scroll bar), so the bot rows, relics and Start
 ## have room below it from 1280x720 up.
-## Below the bots, pick your two utility spells (D and F; ui/spell_picker.gd).
-## They follow the picked champion's class pair until you change them.
+## Every other choice is a dropdown that shows an icon with its name, on one
+## wrapping row under the champion's blurb: the mode (team size and map), your
+## two utility spells (D and F; ui/spell_picker.gd) and, in 5v5, your three
+## relics. Spells and relics follow the picked champion's class until you
+## change them. Bot champion dropdowns show each champion's portrait.
 ## Hovering a card shows that champion's 3D model turning beside it, with its
 ## passive and abilities (ui/champion_hover_card.gd; Shift + mouse wheel to
 ## step through them).
@@ -32,6 +35,12 @@ const GRID_VISIBLE_ROWS := 2
 const BOTS_MARGIN := 16.0
 ## Windows shorter than this get tighter gaps between sections.
 const SHORT_WINDOW_H := 800.0
+## Icon size in the dropdowns and their lists.
+const ICON := 24
+## Width of a bot's champion dropdown.
+const BOT_PICK_W := 165.0
+## Mode dropdown metadata for The Delta (3v3v3); team sizes are 1 and up.
+const MODE_DELTA := -3
 const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
 const COL_BG := DarkRelay.VOID
 const COL_CARD := Color(DarkRelay.HULL, 0.95)
@@ -53,13 +62,14 @@ var show_enemy_cooldowns := false
 
 var _champions: Array = []
 var _cards: Array = []
-var _size_buttons: Array = []
-var _three_button: Button
+## Mode dropdown: one item per team size (metadata = the team size), then
+## The Delta (metadata MODE_DELTA).
+var _mode_pick: OptionButton
 var _enemy_cd_box: CheckBox
 var _selected := 0
 var _team_size := 2
-## "on Relay Prime" / "on The Spire" next to the team size buttons.
-var _map_label: Label
+## Offline: the Bonded line (pair synergies your team would have). Online:
+## the server's match in progress.
 var _lineup: RichTextLabel
 var _detail: RichTextLabel
 var _grid_scroll: ScrollContainer
@@ -88,7 +98,8 @@ var relic_ids: Array = []
 ## picked champion's class default).
 var _relics_custom := false
 var _relic_row: HBoxContainer
-var _relic_buttons: Array = []
+## One OptionButton per loadout slot; item i is Relics.all()[i].
+var _relic_picks: Array = []
 ## Your two utility spell ids, D then F (main.gd reads it on confirm).
 var spell_ids: Array = []
 ## True once the player has changed their spells (otherwise they follow the
@@ -218,42 +229,56 @@ func _build() -> void:
 	detail_center.add_child(_detail)
 	col.add_child(detail_center)
 
-	var size_row := HBoxContainer.new()
-	size_row.visible = not online
-	size_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	size_row.add_theme_constant_override("separation", 10)
-	col.add_child(size_row)
-	size_row.add_child(DarkRelay.label("Team size", 18))
+	# Mode, spells and relics: dropdowns on one row that wraps in a narrow window.
+	var options := HFlowContainer.new()
+	options.alignment = FlowContainer.ALIGNMENT_CENTER
+	options.add_theme_constant_override("h_separation", 22)
+	options.add_theme_constant_override("v_separation", 6)
+	col.add_child(options)
+	var mode_box := HBoxContainer.new()
+	mode_box.visible = not online
+	mode_box.add_theme_constant_override("separation", 6)
+	options.add_child(mode_box)
+	mode_box.add_child(DarkRelay.label("Mode", 16))
+	_mode_pick = _dropdown(190.0, "Team size and map")
 	var max_size := setup.max_team_size() if setup != null else 1
 	for n in range(1, max_size + 1):
-		var b := Button.new()
-		b.text = "%dv%d" % [n, n]
-		b.tooltip_text = "%dv%d on %s" % [n, n, MatchSetup.map_name(n)]
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(64, 34)
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(_set_team_size.bind(n))
-		size_row.add_child(b)
-		_size_buttons.append(b)
-	# The 3v3v3 project: three teams of three on the triangle map.
-	_three_button = Button.new()
-	_three_button.text = "%s (3v3v3)" % MatchSetup.map_title(MatchSetup.MAP_DELTA)
-	_three_button.tooltip_text = "Three teams of three on a triangle map"
-	_three_button.toggle_mode = true
-	_three_button.custom_minimum_size = Vector2(80, 34)
-	_three_button.focus_mode = Control.FOCUS_NONE
-	_three_button.pressed.connect(_set_three_teams)
-	size_row.add_child(_three_button)
-	_map_label = DarkRelay.label("", 16)
-	_map_label.add_theme_color_override("font_color", DarkRelay.UI_LINE)
-	size_row.add_child(_map_label)
+		_mode_pick.add_item("%dv%d  ·  %s" % [n, n, MatchSetup.map_name(n)])
+		_mode_pick.set_item_metadata(_mode_pick.item_count - 1, n)
+	# Three teams of three on the triangle map.
+	_mode_pick.add_item("3v3v3  ·  %s" % MatchSetup.map_title(MatchSetup.MAP_DELTA))
+	_mode_pick.set_item_metadata(_mode_pick.item_count - 1, MODE_DELTA)
+	_mode_pick.item_selected.connect(_on_mode_pick)
+	mode_box.add_child(_mode_pick)
 	_enemy_cd_box = CheckBox.new()
-	_enemy_cd_box.text = "Show enemy cooldowns"
+	_enemy_cd_box.text = "Enemy cooldowns"
 	_enemy_cd_box.tooltip_text = "1v1 practice: an enemy's ability and spell cooldowns show over its head once you have seen them used."
 	_enemy_cd_box.focus_mode = Control.FOCUS_NONE
+	_enemy_cd_box.add_theme_font_size_override("font_size", 14)
 	_enemy_cd_box.button_pressed = show_enemy_cooldowns
 	_enemy_cd_box.toggled.connect(func(on: bool) -> void: show_enemy_cooldowns = on)
-	size_row.add_child(_enemy_cd_box)
+	mode_box.add_child(_enemy_cd_box)
+	# Utility spells: two of the pool, on D and F.
+	_spell_picker = SpellPicker.new()
+	_spell_picker.button_width = 175.0
+	_spell_picker.ids = spell_ids.duplicate()
+	_spell_picker.changed.connect(_on_spells_changed)
+	options.add_child(_spell_picker)
+	# Relay gate relic loadout (5v5 only): 3 of the 8, one dropdown each.
+	_relic_row = HBoxContainer.new()
+	_relic_row.add_theme_constant_override("separation", 6)
+	options.add_child(_relic_row)
+	_relic_row.add_child(DarkRelay.label("Relics", 16))
+	for slot in 3:
+		var rp := _dropdown(175.0, "Relic %d of your loadout" % (slot + 1))
+		for r in Relics.all():
+			rp.add_icon_item(AbilityIcons.relic(r), r.display_name)
+			var at := rp.item_count - 1
+			rp.set_item_metadata(at, r.id)
+			rp.get_popup().set_item_tooltip(at, "%s (%s): %s" % [r.display_name, r.champion_class, r.text_at(1)])
+		rp.item_selected.connect(_on_relic_pick.bind(slot))
+		_relic_row.add_child(rp)
+		_relic_picks.append(rp)
 
 	_bots_box = VBoxContainer.new()
 	_bots_box.visible = not online
@@ -262,37 +287,14 @@ func _build() -> void:
 	bots_center.add_child(_bots_box)
 	col.add_child(bots_center)
 	_build_bots()
-	# Utility spells: two of the pool, on D and F.
-	_spell_picker = SpellPicker.new()
-	_spell_picker.button_width = 108.0
-	_spell_picker.ids = spell_ids.duplicate()
-	_spell_picker.changed.connect(_on_spells_changed)
-	col.add_child(_spell_picker)
-	# Relay gate relic loadout (5v5 only): pick 3 of the 8.
-	_relic_row = HBoxContainer.new()
-	_relic_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_relic_row.add_theme_constant_override("separation", 6)
-	col.add_child(_relic_row)
-	_relic_row.add_child(DarkRelay.label("Relics (pick 3)", 16))
-	for r in Relics.all():
-		var rb := Button.new()
-		rb.text = r.display_name
-		rb.toggle_mode = true
-		rb.focus_mode = Control.FOCUS_NONE
-		rb.tooltip_text = "%s (%s): %s" % [r.display_name, r.champion_class, r.text_at(1)]
-		rb.add_theme_font_size_override("font_size", 13)
-		rb.add_theme_color_override("font_pressed_color", r.color)
-		rb.pressed.connect(_toggle_relic.bind(r.id))
-		_relic_row.add_child(rb)
-		_relic_buttons.append(rb)
 
 	_lineup = RichTextLabel.new()
 	_lineup.bbcode_enabled = true
 	_lineup.fit_content = true
 	_lineup.scroll_active = false
-	_lineup.custom_minimum_size = Vector2(900, 30)
-	_lineup.add_theme_font_size_override("normal_font_size", 18)
-	_lineup.add_theme_font_size_override("bold_font_size", 18)
+	_lineup.custom_minimum_size = Vector2(900, 0)
+	_lineup.add_theme_font_size_override("normal_font_size", 16)
+	_lineup.add_theme_font_size_override("bold_font_size", 16)
 	col.add_child(_lineup)
 
 	var start := Button.new()
@@ -463,15 +465,31 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func _toggle_relic(id: String) -> void:
+## A compact dropdown in the screen's style (icons up to ICON pixels).
+func _dropdown(width: float, tip: String) -> OptionButton:
+	var b := OptionButton.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.fit_to_longest_item = false
+	b.custom_minimum_size = Vector2(width, 0)
+	b.tooltip_text = tip
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_constant_override("icon_max_width", ICON)
+	b.get_popup().add_theme_constant_override("icon_max_width", ICON)
+	b.get_popup().add_theme_font_size_override("font_size", 14)
+	return b
+
+
+## Puts the relic at `index` in loadout slot `slot`; if another slot had it,
+## the two swap.
+func _on_relic_pick(index: int, slot: int) -> void:
 	_relics_custom = true
-	if relic_ids.has(id):
-		relic_ids.erase(id)
-	elif relic_ids.size() < 3:
-		relic_ids.append(id)
-	else:
-		relic_ids.pop_front()
-		relic_ids.append(id)
+	var id: String = _relic_picks[slot].get_item_metadata(index)
+	var at := relic_ids.find(id)
+	while relic_ids.size() < 3:
+		relic_ids.append("")
+	if at >= 0 and at != slot:
+		relic_ids[at] = relic_ids[slot]
+	relic_ids[slot] = id
 	_refresh()
 
 
@@ -494,6 +512,14 @@ func _set_team_size(n: int) -> void:
 	_build_bots()
 	_refresh()
 	_layout()
+
+
+func _on_mode_pick(i: int) -> void:
+	var n := int(_mode_pick.get_item_metadata(i))
+	if n == MODE_DELTA:
+		_set_three_teams()
+	else:
+		_set_team_size(n)
 
 
 ## Picks 3v3v3 for the match (kept for restarts, like the team size).
@@ -531,29 +557,23 @@ func _build_bots() -> void:
 			row.add_child(cell)
 			if team == Game.TEAM_BLUE and slot == 0:
 				var you := DarkRelay.label("You", 14)
-				you.custom_minimum_size = Vector2(150 + (112 if lanes and not _bots_stacked else 0), 0)
+				you.custom_minimum_size = Vector2(BOT_PICK_W + (112 if lanes and not _bots_stacked else 0), 0)
 				you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 				cell.add_child(you)
 				_bot_controls[team].append(null)
 				continue
-			var champ_pick := OptionButton.new()
-			champ_pick.focus_mode = Control.FOCUS_NONE
-			champ_pick.custom_minimum_size = Vector2(150, 0)
-			champ_pick.tooltip_text = "This bot's champion"
+			var champ_pick := _dropdown(BOT_PICK_W, "This bot's champion")
 			champ_pick.add_theme_font_size_override("font_size", 13)
 			champ_pick.add_item("Auto")
 			for d in _champions:
-				champ_pick.add_item(d.display_name)
+				champ_pick.add_icon_item(AbilityIcons.portrait(d), d.display_name)
 			var cur = bot_champions[team][slot]
 			champ_pick.select(_index_of(cur) + 1 if cur != null else 0)
 			champ_pick.item_selected.connect(_on_bot_champion.bind(team, slot))
 			cell.add_child(champ_pick)
-			var lane_pick := OptionButton.new()
-			lane_pick.focus_mode = Control.FOCUS_NONE
+			var lane_pick := _dropdown(BOT_PICK_W if _bots_stacked else 110.0, "Where this bot plays")
 			lane_pick.add_theme_font_size_override("font_size", 13)
 			lane_pick.visible = lanes
-			lane_pick.custom_minimum_size = Vector2(150 if _bots_stacked else 110, 0)
-			lane_pick.tooltip_text = "Where this bot plays"
 			var choices := _lane_choices(team)
 			var keys: Array = choices.keys()
 			for i in keys.size():
@@ -626,12 +646,11 @@ func _refresh() -> void:
 		sb.corner_detail = 1
 		sb.set_content_margin_all(8)
 		_cards[i].add_theme_stylebox_override("panel", sb)
-	for i in _size_buttons.size():
-		_size_buttons[i].button_pressed = i + 1 == _team_size and not _three()
-	if _three_button != null:
-		_three_button.button_pressed = _three()
-	if _map_label != null:
-		_map_label.text = "Map: " + MatchSetup.map_name(_team_size, MatchSetup.MAP_DELTA if _three() else "")
+	if _mode_pick != null:
+		var want := MODE_DELTA if _three() else _team_size
+		for i in _mode_pick.item_count:
+			if int(_mode_pick.get_item_metadata(i)) == want:
+				_mode_pick.select(i)
 	if _enemy_cd_box != null:
 		_enemy_cd_box.visible = Game.enemy_cooldowns_allowed(_team_size, online) and not _three()
 	if setup == null or _champions.is_empty():
@@ -644,16 +663,16 @@ func _refresh() -> void:
 	_spell_picker.set_class(pick.champion_class)
 	_spell_picker.show_ids(spell_ids)
 	_relic_row.visible = (_team_size >= 5 or _three()) and not online
-	var all_relics := Relics.all()
-	for i in _relic_buttons.size():
-		_relic_buttons[i].button_pressed = relic_ids.has(all_relics[i].id)
+	_sync_relic_picks()
 	var fc: Color = FACTION_COLORS.get(pick.faction, COL_DIM)
-	_detail.text = "[center][b]%s[/b], %s  [color=#%s](%s)[/color]\n%s\n[i][color=#%s]%s[/color][/i][/center]" % [
+	# Name and one-line blurb; the lore is in the tooltip, not a third line.
+	_detail.text = "[center][b]%s[/b], %s  [color=#%s](%s)[/color]\n%s[/center]" % [
 		pick.display_name, pick.title.to_lower() if pick.title != "" else pick.champion_class.to_lower(),
-		fc.to_html(false), pick.faction, pick.description, COL_DIM.to_html(false), pick.lore]
+		fc.to_html(false), pick.faction, pick.description]
+	_detail.tooltip_text = pick.lore
 	if online:
 		var humans: Array = lobby.get("humans", [0, 0])
-		_lineup.text = "[center]%dv%d match on %s in progress: %d player(s) on blue, %d on red. You join the team with fewer players; bots fill the rest.[/center]" % [
+		_lineup.text = "[center]%dv%d on %s: %d blue, %d red. You join the smaller team.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
 		return
 	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
@@ -669,41 +688,31 @@ func _refresh() -> void:
 	_sync_bot_controls(Game.TEAM_BLUE, blue)
 	_sync_bot_controls(Game.TEAM_RED, red)
 	if _three():
-		_lineup_three(blue, red, lineups[Game.TEAM_GREEN])
-		return
-	var names := PackedStringArray()
-	for i in blue.size():
-		names.append(blue[i].display_name + (" (you)" if i == 0 else " (bot%s)" % _lane_note(Game.TEAM_BLUE, i)))
-	var foes := PackedStringArray()
-	for i in red.size():
-		foes.append(red[i].display_name + " (bot%s)" % _lane_note(Game.TEAM_RED, i))
-	_lineup.text = "[center][color=#%s][b]Blue:[/b] %s[/color]     vs     [color=#%s][b]Red:[/b] %s[/color][/center]" % [
-		COL_BLUE.lightened(0.25).to_html(false), ", ".join(names),
-		COL_RED.lightened(0.25).to_html(false), ", ".join(foes)]
-	# Pair synergies your team would have (data/synergies/).
+		_sync_bot_controls(Game.TEAM_GREEN, lineups[Game.TEAM_GREEN])
+	# Who plays is in the Bots dropdowns; only the pair synergies get a line.
 	var bonds := PackedStringArray()
-	for s in Synergies.bonds_for(blue):
-		bonds.append("%s (%s + %s)" % [s.display_name, s.champion_a.display_name, s.champion_b.display_name])
-	if not bonds.is_empty():
-		_lineup.text += "\n[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
+	for syn in Synergies.bonds_for(blue):
+		bonds.append("%s (%s + %s)" % [syn.display_name, syn.champion_a.display_name, syn.champion_b.display_name])
+	_lineup.visible = not bonds.is_empty()
+	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
 
 
-## 3v3v3 lineup line: all three teams.
-func _lineup_three(blue: Array, red: Array, green: Array) -> void:
-	_sync_bot_controls(Game.TEAM_GREEN, green)
-	var parts := PackedStringArray()
-	for pair in [[Game.TEAM_BLUE, blue], [Game.TEAM_RED, red], [Game.TEAM_GREEN, green]]:
-		var t: int = pair[0]
-		var names := PackedStringArray()
-		for i in pair[1].size():
-			names.append(pair[1][i].display_name + (" (you)" if t == Game.TEAM_BLUE and i == 0 else " (bot%s)" % _lane_note(t, i)))
-		parts.append("[color=#%s][b]%s:[/b] %s[/color]" % [Game.team_color(t).lightened(0.25).to_html(false), Game.team_name(t), ", ".join(names)])
-	_lineup.text = "[center]%s[/center]" % "   vs   ".join(parts)
-	var bonds := PackedStringArray()
-	for s in Synergies.bonds_for(blue):
-		bonds.append("%s (%s + %s)" % [s.display_name, s.champion_a.display_name, s.champion_b.display_name])
-	if not bonds.is_empty():
-		_lineup.text += "\n[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
+## Shows the loadout in the three relic dropdowns.
+func _sync_relic_picks() -> void:
+	var all_relics := Relics.all()
+	for slot in _relic_picks.size():
+		var rp: OptionButton = _relic_picks[slot]
+		var id = relic_ids[slot] if slot < relic_ids.size() else ""
+		var at := -1
+		for j in all_relics.size():
+			if all_relics[j].id == id:
+				at = j
+		rp.select(at)
+		var col: Color = all_relics[at].color if at >= 0 else COL_DIM
+		rp.add_theme_color_override("font_color", col)
+		rp.add_theme_color_override("font_hover_color", col.lightened(0.2))
+		rp.add_theme_color_override("font_pressed_color", col.lightened(0.2))
+		rp.tooltip_text = rp.get_popup().get_item_tooltip(at) if at >= 0 else "Relic %d" % (slot + 1)
 
 
 ## Shows each bot slot's resolved champion: "Auto: Name" when left on Auto.
@@ -716,6 +725,7 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 			continue
 		var b: OptionButton = c["champ"]
 		b.set_item_text(0, "Auto: %s" % list[slot].display_name)
+		b.set_item_icon(0, AbilityIcons.portrait(list[slot]))
 		for j in _champions.size():
 			var taken := _taken_elsewhere(_champions[j], team, slot)
 			b.set_item_text(j + 1, _champions[j].display_name + (" (taken)" if taken else ""))
@@ -734,13 +744,3 @@ func _taken_elsewhere(d: ChampionData, team: int, slot: int) -> bool:
 			if (t != team or i != slot) and o != null and (o == d or o.resource_path == d.resource_path):
 				return true
 	return false
-
-
-## ", Jungle" etc. after a bot's name in the lineup when its lane was picked (5v5).
-func _lane_note(team: int, slot: int) -> String:
-	if (_team_size < 5 and not _three()) or slot >= bot_lanes[team].size():
-		return ""
-	var l = bot_lanes[team][slot]
-	if l == null or l == MatchSetup.LANE_AUTO:
-		return ""
-	return ", " + _lane_choices(team).get(l, "?")
