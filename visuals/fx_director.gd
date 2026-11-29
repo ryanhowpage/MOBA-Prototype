@@ -15,7 +15,7 @@ extends Node
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
-	"crit", "rooted", "knocked_up"]
+	"crit", "rooted", "knocked_up", "hooked"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -98,6 +98,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		if kind == "passive" and unit != null and unit.get("passive_alternate") != null \
 				and unit.data != null and unit.data.passive != null and unit.data.passive.has_alternate():
 			ev["ch"] = 1 if unit.passive_alternate else 0
+	elif a == null and info.has("fx_key"):
+		# Effects with no ability (Bloom's Pollinate heal) name their recipe.
+		ev["st"] = str(info["fx_key"])
 	elif a != null:
 		ev["st"] = FxCatalog.key_for(caster, a, info)
 		ev["ak"] = a.kind
@@ -105,7 +108,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["rng"] = a.cast_range
 		ev["dl"] = a.delay
 		if kind == "rooted":
-			ev["dur"] = a.root_duration
+			# A cast root (Ballast Plating) or a readied attack's (Hull Patch).
+			var nar = a.get("next_attack_root")
+			ev["dur"] = maxf(a.root_duration, float(nar) if nar != null else 0.0)
+		# A hook that latched onto a wall and pulls its caster there (Tow Line).
+		if kind == "hooked" and info.get("terrain", false):
+			ev["tr"] = true
 		elif kind == "knocked_up":
 			ev["dur"] = a.stun_duration
 		# A shield that also dashes the caster to its target (Keel's Brace).
@@ -135,6 +143,7 @@ static func play(ev: Dictionary) -> void:
 	match ev.get("e", ""):
 		"cast":
 			AbilityFx.cast(ev)
+			_puppet_cast_pose(ev)
 		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
 			AbilityFx.buff(ev)
 		"ability_hit", "spell_hit":
@@ -164,6 +173,28 @@ static func play(ev: Dictionary) -> void:
 			RecallFx.teleport_cancel(ev)
 		"crit":
 			CritFx.pop(ev)
+		"hooked":
+			# Only the wall latch draws here; a caught unit already shows the
+			# hook's tether and impact. Online this event also carries the
+			# hook-hit sound (core/audio.gd play_net_event).
+			if ev.get("tr", false):
+				AbilityFx.latch(ev)
+
+
+## Online, other players' Voyagers are puppets that never cast themselves:
+## their cast event plays the model's cast animation (Coil's spin and slam
+## poses need the key). Offline and for your own predicted casts the model
+## already got on_cast.
+static func _puppet_cast_pose(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	if u == null or not is_instance_valid(u) or u.get("puppet") != true:
+		return
+	var m = u.get("model")
+	if m == null or not is_instance_valid(m) or not m.has_method("on_cast"):
+		return
+	var st: String = ev.get("st", "")
+	m.cast_key = st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
+	m.on_cast(ev.get("ak", ""))
 
 
 ## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit

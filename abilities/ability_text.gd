@@ -55,6 +55,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"hook":
 			var who := "every enemy in its line" if _field(a, "pierce", false) else "the first enemy hit"
 			s = "Throws a hook up to %s m. It deals %s damage to %s and pulls them %s m toward you." % [rng, dmg, who, _n(a.pull_distance)]
+			if _field(a, "hook_terrain", false):
+				s += " If it hits a wall first, it pulls you to the wall instead."
 			if _field(a, "leash_duration", 0.0) > 0.0:
 				s += " The line holds them for %s s: if they get more than %s m from you, it snaps taut and stuns them for %s s." % [_n(a.leash_duration), _n(a.leash_range), _ranked(a, "leash_stun", "leash_stun_per_rank", rank)]
 		"pin_shot":
@@ -81,6 +83,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "After %s s, blasts a %s m circle %s for %s damage." % [_n(a.delay), rad, where, dmg]
 			else:
 				s = "Blasts a %s m circle %s for %s damage." % [rad, where, dmg]
+			if _field(a, "pull_in_radius", 0.0) > 0.0:
+				s = "Pulls every enemy within %s m in to you. " % _n(a.pull_in_radius) + s
 		"field":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			s = "Creates a %s m zone %s that lasts %s s." % [rad, where, dur]
@@ -101,13 +105,15 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			if a.damage > 0.0 and a.radius > 0.0:
 				s += " The nearest enemy within %s m of where you land (Voyagers first) takes %s damage." % [rad, dmg]
 		"empower":
-			s = "Your next attack within %s s deals %s bonus damage and comes out at once." % [dur, dmg]
+			s = "Your next attack within %s s deals %s bonus damage and resets your attack timer, so it comes out at once." % [dur, dmg]
 		"shield":
 			s = "Shields you for %s for %s s." % [dmg, dur]
 			if _field(a, "root_duration", 0.0) > 0.0:
 				s += " Roots every enemy within %s m of you for %s s: they can't move or dash, but can still attack and cast." % [rad, _n(a.root_duration)]
 				if _field(a, "perm_hp_per_champion", 0.0) > 0.0:
 					s += " You gain %s max health for the rest of the match for each enemy Voyager it roots." % _n(a.perm_hp_per_champion)
+			if _field(a, "next_attack_window", 0.0) > 0.0:
+				s += " Resets your auto-attack, and your next attack within %s s roots its target for %s s." % [_n(a.next_attack_window), _n(a.next_attack_root)]
 		"ally_shield":
 			s = "Shields %s for %s for %s s." % [_ally_target(a), dmg, dur]
 			if _field(a, "dash_to_ally", false):
@@ -136,8 +142,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s += (" for %s damage" % dmg) if a.damage > 0.0 else ""
 			if a.knockback < 0.0:
 				s += " and pulls them up to %s m in to you." % _n(-a.knockback)
-			else:
+			elif a.knockback > 0.0:
 				s += " and knocks them %s m away." % _n(a.knockback)
+			else:
+				s += "."
 		_:
 			s = a.kind
 	if _deals_damage(a):
@@ -153,7 +161,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 ## "Deals energy damage." for a bonus_damage passive ("" otherwise). On
 ## attack_count the bonus rides on the auto-attack, so it is kinetic.
 static func passive_damage_line(p) -> String:
-	if not (p is PassiveData) or p.effect != "bonus_damage":
+	if not (p is PassiveData) or not (p.effect in ["bonus_damage", "chain_shock"]):
 		return ""
 	var kind: String = "kinetic" if p.trigger == "attack_count" else Unit.DAMAGE_TYPE_NAMES[p.damage_type_id()]
 	return "Deals %s damage." % kind
@@ -221,6 +229,8 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	if a.slow_pct > 0.0:
 		if a.kind == "field":
 			parts.append("Slows enemies inside by %s%%." % _ranked_pct(a, rank))
+		elif _field(a, "slow_after_stun", false) and a.stun_duration > 0.0:
+			parts.append("Then slows by %s%% for %s s after the stun ends." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 		else:
 			parts.append("Slows by %s%% for %s s." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 	if a.missing_hp_ratio > 0.0:

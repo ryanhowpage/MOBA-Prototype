@@ -117,7 +117,10 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 			target.apply_stun(a.stun_duration)
 		Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
-		target.apply_slow(a.slow_pct, a.slow_duration)
+		var slow_for := a.slow_duration
+		if a.slow_after_stun:
+			slow_for += a.stun_duration
+		target.apply_slow(a.slow_pct, slow_for)
 	if a.silence_duration > 0.0:
 		target.apply_silence(a.silence_duration)
 
@@ -153,6 +156,13 @@ static func _apply_cast_buffs(caster, a: AbilityData) -> void:
 			and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
 		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration)
 		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+	if a.self_shield > 0.0 and a.kind != "engage_dash":
+		# A flat shield on cast (Polar Slam), engage dashes give theirs on landing.
+		var amt := a.self_shield
+		if a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):
+			amt += a.bonus_hp_ratio * caster.bonus_health()
+		caster.grant_shield(amt, maxf(a.duration, 1.0), caster)
+		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 	if a.self_shield_hp_ratio > 0.0:
 		caster.shield += caster.max_hp * a.self_shield_hp_ratio
 		caster.shield_time = maxf(caster.shield_time, 2.5)
@@ -229,6 +239,21 @@ static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void
 		to = Vector3(1, 0, 0)
 	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + 0.3)
 	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), spd, on_arrive)
+
+
+## A hook with hook_terrain that reached a wall at `at`: the caster is pulled
+## along the hook's line to just short of that spot.
+static func pull_to_terrain(caster, at: Vector3, dir: Vector3, a: AbilityData) -> void:
+	if caster == null or not is_instance_valid(caster) or not caster.alive or not caster.has_method("start_dash"):
+		return
+	var flat_dir := Vector3(dir.x, 0.0, dir.z).normalized()
+	var dest: Vector3 = Vector3(at.x, 0.0, at.z) - flat_dir * (caster.radius + 0.3)
+	dest = Game.push_out_of_rocks(dest, caster.radius) as Vector3
+	var travel: float = Game.flat_dist(caster.global_position, dest)
+	if travel <= 0.2:
+		return
+	Game.emit_fx("hooked", caster, Vector3(at.x, 0.0, at.z), {"ability": a, "source": caster, "terrain": true})
+	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), maxf(a.speed, 12.0))
 
 
 ## Grapple hit: the caster dashes to the enemy it caught.
@@ -341,6 +366,23 @@ static func _blink_strike(caster, a: AbilityData) -> void:
 	ring.global_position = Vector3(c.x, 0.0, c.z)
 
 
+## Pulls every enemy within pull_in_radius of the caster in to melee range
+## (Attract: Polar Slam drags them in before it lands).
+static func _pull_in(caster, a: AbilityData) -> void:
+	var c: Vector3 = caster.global_position
+	for e in Game.enemies_of(caster.team):
+		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:
+			continue
+		var to := Vector3(c.x - e.global_position.x, 0.0, c.z - e.global_position.z)
+		if to.length() > a.pull_in_radius + e.radius:
+			continue
+		var dist: float = to.length() - (caster.radius + e.radius + 0.3)
+		if dist <= 0.05:
+			continue
+		e.knock_to(e.global_position + to.normalized() * dist, maxf(dist / 0.2, 12.0))
+		Game.emit_fx("hooked", e, null, {"ability": a})
+
+
 ## Hits every enemy near the caster and knocks each one straight away from it
 ## (or, with a negative knockback, pulls each one in to melee range).
 static func _repulse(caster, a: AbilityData) -> void:
@@ -395,6 +437,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if Game.flat_dist(origin, target) > a.cast_range:
 				target = origin + dir * a.cast_range
 				target.y = 0.0
+			if a.pull_in_radius > 0.0:
+				_pull_in(caster, a)
 			var zone := AreaEffect.new()
 			zone.setup(caster, scaled_damage(caster, a), a.radius, a.delay, a)
 			Game.world.add_child(zone)
@@ -414,6 +458,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Relics.on_support(caster, caster, "shield")
 			if a.root_duration > 0.0:
 				_root_around(caster, a)
+			if a.next_attack_window > 0.0 and "empower_ability" in caster:
+				caster._attack_cooldown = 0.0
+				caster.empower_time = a.next_attack_window
+				caster.empower_ability = a
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
 			var main_t = ally_target(caster, point, a.cast_range, a.dash_to_ally)
