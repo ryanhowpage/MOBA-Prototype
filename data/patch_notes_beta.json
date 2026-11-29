@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-29",
+			"title": "Salvor's Voyager select description matches the new kit",
+			"notes": [
+				"Bug fix: Salvor's description in Voyager select now describes the current kit: Tow Line hauls Salvor to walls, Hull Patch's rooting next attack, and the hold-to-charge Reel In."
+			]
+		},
+		{
+			"date": "2026-11-29",
 			"title": "Reel In: a refused charge no longer shows a phantom cast online",
 			"notes": [
 				"Bug fix: online, if the server refuses a Reel In press (for example the cooldown wasn't really over), the charge ring and sound now go away instead of charging and then showing a cast that never happened."
