@@ -182,7 +182,7 @@ static func active_limit_reached(inv: Inventory, item: ItemData, used: Array = [
 ## Salvage drones have unlocked pool-funded items (5v5).
 static func spendable_gold(champ) -> int:
 	var g: int = champ.gold
-	if Game.pool != null and champ.team <= Game.TEAM_RED and Game.pool.items_unlocked[champ.team]:
+	if Game.pool != null and Game.is_team(champ.team) and Game.pool.items_unlocked[champ.team]:
 		g += Game.pool.available(champ.team)
 	return g
 
@@ -203,9 +203,15 @@ static func buy(champ, item: ItemData) -> bool:
 	if spendable_gold(champ) > champ.gold:
 		from_pool = mini(price, Game.pool.available(champ.team))
 	inv.record_undo(-(price - from_pool), -from_pool)
+	# The new item carries the pool gold spent on it and on its components.
+	var pool_share := from_pool
 	for i in used:
+		pool_share += int(inv.pool_paid[i])
 		inv.slots[i] = null
-	inv.add(item)
+		inv.pool_paid[i] = 0
+	var at := inv.add(item)
+	if at >= 0:
+		inv.pool_paid[at] = (int(inv.pool_paid[at]) if item.is_consumable() else 0) + pool_share
 	if from_pool > 0:
 		Game.pool.gold[champ.team] -= from_pool
 		Game.pool.changed.emit(champ.team)
@@ -241,6 +247,20 @@ static func sell_price(item: ItemData) -> int:
 	return int(floor(item.cost * rules().sell_ratio))
 
 
+## Of the sale price of one item from `slot`, the part that goes back to the
+## team pool: the same share of it the pool paid when it was bought.
+static func sell_to_pool(champ, slot: int) -> int:
+	var inv: Inventory = champ.inventory
+	var item := inv.get_slot(slot)
+	if item == null or item.cost <= 0 or Game.pool == null or inv.pool_paid.size() <= slot:
+		return 0
+	var share := int(inv.pool_paid[slot]) / maxi(1, inv.count_at(slot))
+	if share <= 0:
+		return 0
+	var value := sell_price(item)
+	return mini(value, int(floor(value * float(share) / item.cost)))
+
+
 static func can_sell(champ, slot: int) -> bool:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null or Game.game_over:
 		return false
@@ -248,14 +268,22 @@ static func can_sell(champ, slot: int) -> bool:
 
 
 ## Sells the item in `slot` (0-5, or Inventory.WARD_SLOT). Prefer Champion.order_sell(slot).
+## The share bought with team pool gold goes back to the pool, not the seller.
 static func sell(champ, slot: int) -> bool:
 	if not can_sell(champ, slot):
 		return false
 	var inv: Inventory = champ.inventory
 	var value := sell_price(inv.get_slot(slot))
-	inv.record_undo(value)
+	var share := int(inv.pool_paid[slot]) / maxi(1, inv.count_at(slot))  # one from a stack
+	var to_pool := sell_to_pool(champ, slot)
+	inv.record_undo(value - to_pool, to_pool)
 	inv.take_one(slot)
-	champ.gold += value
+	if inv.get_slot(slot) != null:
+		inv.pool_paid[slot] = int(inv.pool_paid[slot]) - share
+	if to_pool > 0:
+		Game.pool.gold[champ.team] += to_pool
+		Game.pool.changed.emit(champ.team)
+	champ.gold += value - to_pool
 	inv.notify_changed()
 	return true
 
