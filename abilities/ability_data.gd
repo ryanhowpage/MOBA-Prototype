@@ -342,12 +342,18 @@ extends Resource
 @export var ring_heal_pct_per_rank := 0.0
 ## engage_dash: also shields the caster for this much (plus bonus_hp_ratio of
 ## its bonus health) for `duration` seconds.
+## Any other kind shields the caster for self_shield (plus bonus_hp_ratio of
+## its bonus health) for `duration` seconds when cast (Coil's Polar Slam).
 @export var self_shield := 0.0
 @export var self_shield_per_rank := 0.0
 ## engage_dash: plus this much more shield for each enemy Voyager within
 ## `radius` of where it lands (Regolith's Ram Boost).
 @export var self_shield_per_target := 0.0
 @export var self_shield_per_target_per_rank := 0.0
+## area (cast_range 0, landing on the caster): first pulls every enemy within
+## this many meters in to melee range of the caster, so the area's delayed
+## hit catches them (Coil's Attract talent). 0 = no pull.
+@export var pull_in_radius := 0.0
 ## shield: also roots every enemy within `radius` of the caster for this many
 ## seconds (no walking, dashing or blinking; they can still attack and cast).
 @export var root_duration := 0.0

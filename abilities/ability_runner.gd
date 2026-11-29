@@ -179,6 +179,13 @@ static func _apply_cast_buffs(caster, a: AbilityData) -> void:
 			and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
 		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration)
 		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+	if a.self_shield > 0.0 and a.kind != "engage_dash":
+		# A flat shield on cast (Polar Slam), engage dashes give theirs on landing.
+		var amt := a.self_shield
+		if a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):
+			amt += a.bonus_hp_ratio * caster.bonus_health()
+		caster.grant_shield(amt, maxf(a.duration, 1.0), caster)
+		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 	if a.self_shield_hp_ratio > 0.0:
 		caster.shield += caster.max_hp * a.self_shield_hp_ratio
 		caster.shield_time = maxf(caster.shield_time, 2.5)
@@ -442,6 +449,23 @@ static func _blink_strike(caster, a: AbilityData) -> void:
 	ring.global_position = Vector3(c.x, 0.0, c.z)
 
 
+## Pulls every enemy within pull_in_radius of the caster in to melee range
+## (Attract: Polar Slam drags them in before it lands).
+static func _pull_in(caster, a: AbilityData) -> void:
+	var c: Vector3 = caster.global_position
+	for e in Game.enemies_of(caster.team):
+		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:
+			continue
+		var to := Vector3(c.x - e.global_position.x, 0.0, c.z - e.global_position.z)
+		if to.length() > a.pull_in_radius + e.radius:
+			continue
+		var dist: float = to.length() - (caster.radius + e.radius + 0.3)
+		if dist <= 0.05:
+			continue
+		e.knock_to(e.global_position + to.normalized() * dist, maxf(dist / 0.2, 12.0))
+		Game.emit_fx("hooked", e, null, {"ability": a})
+
+
 ## Hits every enemy near the caster and knocks each one straight away from it
 ## (or, with a negative knockback, pulls each one in to melee range).
 static func _repulse(caster, a: AbilityData) -> void:
@@ -504,6 +528,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if Game.flat_dist(origin, target) > a.cast_range:
 				target = origin + dir * a.cast_range
 				target.y = 0.0
+			if a.pull_in_radius > 0.0:
+				_pull_in(caster, a)
 			var zone := AreaEffect.new()
 			zone.setup(caster, scaled_damage(caster, a), a.radius, a.delay, a)
 			Game.world.add_child(zone)
