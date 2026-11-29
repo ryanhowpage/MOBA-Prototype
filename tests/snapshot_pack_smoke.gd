@@ -3,7 +3,8 @@ extends Node
 ## (net/dedicated_server.gd), no network. Run from the project folder:
 ##   godot --headless --path . res://tests/snapshot_pack_smoke.tscn
 ## Checks a whole row survives packing (positions to 1/32 m, facing to
-## 1/10000 rad, hp, flags, level and mana share exactly), rows that carry only changed
+## 1/10000 rad, health and shield to whole points, flags, level and mana
+## share exactly, ids past 16 bits too), rows that carry only changed
 ## fields are filled in from the last whole row, a partial row for an unknown
 ## unit is skipped, several rows share one message, and private updates
 ## with only changed keys merge into the last whole state.
@@ -27,7 +28,7 @@ func _check(ok: bool, what: String) -> void:
 func _q(id: int, x: float, z: float, facing: float, hp: float, max_hp: float, flags: int, shield: float, level: int, mana := 0) -> Array:
 	var D := DedicatedServer
 	return [id, roundi(x * D.POS_SCALE), roundi(z * D.POS_SCALE), roundi(wrapf(facing, -PI, PI) * D.ANGLE_SCALE),
-		hp, max_hp, flags, shield, level, mana]
+		D._points(hp), maxi(1, roundi(max_hp)), flags, D._points(shield), level, mana]
 
 
 func _run() -> void:
@@ -35,22 +36,27 @@ func _run() -> void:
 	var cache := {}
 	var a := _q(70001, -83.4567, 41.25, 2.5, 612.5, 1180.0, (1 << 20) | 1 | 64, 35.0, 18, 200)
 	var bytes := D._pack_row(a, D.ROW_ALL)
-	_check(bytes.size() == 30, "a whole row packs into %d bytes (28 before the mana share)" % bytes.size())
+	_check(bytes.size() == 24, "a whole row with a big id packs into %d bytes (30 before protocol 31)" % bytes.size())
+	_check(D._pack_row(_q(12, 1, 1, 0, 100, 100, 1, 0, 0), D.ROW_ALL).size() == 22, "a small id saves two more bytes")
 	var rows := D.unpack_rows(bytes, cache)
 	_check(rows.size() == 1, "one row comes back")
 	var r: Array = rows[0]
 	_check(r[0] == 70001 and absf(r[1] + 83.4567) < 0.02 and absf(r[2] - 41.25) < 0.02, "id and position survive (%.3f, %.3f)" % [r[1], r[2]])
 	_check(absf(r[3] - 2.5) < 0.001, "facing survives (%.4f)" % r[3])
-	_check(r[4] == 612.5 and r[5] == 1180.0 and r[6] == ((1 << 20) | 1 | 64) and r[7] == 35.0 and r[8] == 18 and r[9] == 200, "hp, max hp, flags (bit 20 too), shield, level and mana share are exact")
+	_check(r[4] == 613.0 and r[5] == 1180.0 and r[6] == ((1 << 20) | 1 | 64) and r[7] == 35.0 and r[8] == 18 and r[9] == 200, "hp (rounded up to whole points), max hp, flags (bit 20 too), shield, level and mana share come back")
+	_check(D._points(0.2) == 1 and D._points(0.0) == 0 and D._points(612.0) == 612 and D._points(1.0e6) == 65535, "a living unit never shows 0 health, and big values clamp")
+	var regen_a := _q(5, 1, 1, 0, 612.1, 1180, 1, 0, 3)
+	var regen_b := _q(5, 1, 1, 0, 612.9, 1180, 1, 0, 3)
+	_check(D._changed_mask(regen_b, regen_a) == 0, "health regeneration within one point is not resent")
 
 	# Only x and hp change: the row is small and the rest comes from the cache.
 	var b := a.duplicate()
 	b[1] += 13
-	b[4] = 590.0
+	b[4] = 590
 	var mask := D._changed_mask(b, a)
 	_check(mask == (1 | 8), "the change mask names just x and hp (%d)" % mask)
 	var small := D._pack_row(b, mask)
-	_check(small.size() == 6 + 2 + 4, "a moved-and-hit row is %d bytes" % small.size())
+	_check(small.size() == 6 + 2 + 2, "a moved-and-hit row is %d bytes" % small.size())
 	var r2: Array = D.unpack_rows(small, cache)[0]
 	_check(absf(r2[1] - b[1] / D.POS_SCALE) < 0.001 and r2[4] == 590.0 and r2[2] == r[2] and r2[8] == 18 and r2[9] == 200, "a partial row is filled in from the last whole one")
 	_check(D._changed_mask(a, a) == 0, "an unchanged row has an empty mask (not sent)")

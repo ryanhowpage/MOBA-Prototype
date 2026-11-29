@@ -25,6 +25,10 @@ var _peak_units := 0
 var _peak_static := 0.0
 var _recv_bytes := 0
 var _sent_bytes := 0
+## ENet's per-peer send throttle (32 = sends every unreliable packet; lower
+## = ENet itself drops that share of them) and its measured packet loss.
+var _throttle: PackedFloat32Array = []
+var _loss: PackedFloat32Array = []
 var _match_time := 0.0
 var _t_match_start := 0
 
@@ -79,6 +83,11 @@ func _start() -> void:
 		if enet != null and enet.host != null:
 			_recv_bytes += enet.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA)
 			_sent_bytes += enet.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+			for pid in net._peers:
+				var pp := enet.get_peer(pid)
+				if pp != null:
+					_throttle.append(pp.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE))
+					_loss.append(pp.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS) / float(ENetPacketPeer.PACKET_LOSS_SCALE) * 100.0)
 		if _match_time >= next_print:
 			next_print += 10.0
 			var n := mini(_sim_ms.size(), 300)
@@ -118,6 +127,9 @@ func _start() -> void:
 		"sent_kb_per_s_total": snappedf(_sent_bytes / 1024.0 / maxf(_match_time, 0.001), 0.01),
 		"sent_kb_per_s_per_player": snappedf(_sent_bytes / 1024.0 / maxf(_match_time, 0.001) / maxf(players_avg, 1.0), 0.01),
 		"payload_kb_per_s_per_player": _per_player_kinds(net, players_avg),
+		"enet_throttle_of_32": _stats(_throttle),
+		"enet_unreliable_dropped_by_throttle_pct": snappedf(100.0 - _avg(_throttle) / 32.0 * 100.0, 0.1),
+		"enet_packet_loss_pct_avg": snappedf(_avg(_loss), 0.01),
 	}
 	print("summary: %.0f s of match, %.1f players, tick avg %.2f ms p99 %.2f ms max %.2f ms (%.1f%% of the %d Hz budget), peak %.1f MB"
 		% [_match_time, players_avg, summary.tick_ms.avg, summary.tick_ms.p99, summary.tick_ms.max,
@@ -125,6 +137,8 @@ func _start() -> void:
 	print("cpu: %.2f ms per frame, %.1f%% of one core" % [summary.cpu_ms_per_frame, summary.cpu_core_pct])
 	print("sent: %.2f KB/s per player (ENet, all headers); payload by message: %s"
 		% [summary.sent_kb_per_s_per_player, summary.payload_kb_per_s_per_player])
+	print("enet: throttle avg %.1f min %.0f of 32 (about %.1f%% of unreliable packets not sent), loss %.2f%%"
+		% [_avg(_throttle), _pct(_throttle, 0.0), summary.enet_unreliable_dropped_by_throttle_pct, summary.enet_packet_loss_pct_avg])
 	print("BENCH_JSON " + JSON.stringify(summary))
 	if _out != "":
 		var f := FileAccess.open(_out, FileAccess.WRITE)
