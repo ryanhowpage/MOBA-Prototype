@@ -16,7 +16,11 @@ extends RefCounted
 ##   form           the cast flash (AbilityFx.FORMS).
 ##   shape          the projectile head, for skillshots and hooks (AbilityFx.SHAPES).
 ## A champion shares one motif across its kit so it reads as one character;
-## colors, ground, form and shape tell its abilities apart. Every recipe is
+## colors, ground, form and shape tell its abilities apart. Each champion also
+## owns its own spot on the color wheel (Flashpoint orange, Shear welding
+## yellow, Regolith dusty grey...), so two kits never look alike in a fight;
+## pick a free hue for a new champion. Team (who cast it) and what a zone does
+## (hazard, slow or damage rim) are drawn by AbilityFx on top, not here. Every recipe is
 ## different (tests/ability_fx_smoke.gd checks). Something missing here (a new
 ## champion) still gets an effect, made up from its key by fallback().
 
@@ -153,11 +157,11 @@ const RECIPES := {
 	"salvor:R": ["CEFF40", "70FFAC", "scrap", "vortex", "implode", ""],
 	"passive:salvor": ["B1D060", "FFFFFF", "scrap", "", "burst", ""],
 
-	"shear:Q": ["FF30B3", "FFFFFF", "molten", "spokes", "ring", ""],
-	"shear:W": ["FF60BF", "FF20E4", "molten", "", "spiral", ""],
-	"shear:E": ["FFA0D9", "FF20C4", "molten", "", "wings", ""],
-	"shear:R": ["FF20C0", "FFC0E3", "molten", "", "burst", "wave"],
-	"passive:shear": ["FF50BD", "FFFFFF", "molten", "", "crown", ""],
+	"shear:Q": ["FFF130", "FFFFFF", "molten", "spokes", "ring", ""],
+	"shear:W": ["FFFA60", "FFBA20", "molten", "", "spiral", ""],
+	"shear:E": ["FFFCA0", "FFDA20", "molten", "", "wings", ""],
+	"shear:R": ["FFDD20", "FEFFC0", "molten", "", "burst", "wave"],
+	"passive:shear": ["FFF650", "FFFFFF", "molten", "", "crown", ""],
 
 	"vesper:Q": ["FF5A73", "FFFFFF", "scope", "", "burst", "spear"],
 	"vesper:W": ["FF3A56", "FFBA40", "scope", "reticle", "sigil", ""],
