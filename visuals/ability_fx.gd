@@ -365,7 +365,7 @@ static func reset(ev: Dictionary) -> void:
 
 
 ## The always-on look of a passive that never "fires" (stat passives such as
-## Keel's Escort Rig): a faint idle shimmer on the champion, kept for life.
+## Keel's Full Escort): a faint idle shimmer on the champion, kept for life.
 static func passive_idle(champ, key: String) -> Node3D:
 	var rec := FxCatalog.recipe(key)
 	var sc := _scale(champ)

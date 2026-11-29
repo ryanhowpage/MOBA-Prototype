@@ -289,6 +289,18 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ally.move_target = p.global_position
 			await _wait(0.6)
 			ok = ally.haste_time > 0.0
+		"escort_aura":
+			ally.haste_time = 0.0
+			ally.shield = 0.0
+			p.haste_time = 0.0
+			p._escort_ready.clear()
+			await _wait(0.6)
+			ok = ally.haste_time > 0.0 and ally.shield > 0.0 and p.haste_time > 0.0
+			if ok:
+				# Once escorted, the same ally waits ally_cooldown before the next one.
+				ally.shield = 0.0
+				await _wait(0.6)
+				_check(ally.shield <= 0.0, label + ": the same ally can't be escorted again right away")
 		"repairs":
 			p.hp = p.max_hp * 0.5
 			p._last_damaged_at = -100.0
@@ -336,6 +348,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	enemy.sight_cap_time = 0.0
 	enemy.grounded_time = 0.0
 	enemy.root_until = 0.0
+	enemy.airborne_until = 0.0
 	enemy.shred_time = 0.0
 	enemy.shred_stacks = 0
 	p.grounded_time = 0.0
@@ -351,7 +364,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	if a.kind == "repulse" and a.knockback < 0.0:
 		dist = clampf(a.radius - 1.0, 2.5, 6.0)
 	_place(enemy, me + fwd * dist)
-	if a.kind in ["ally_pull", "ally_link"]:
+	if a.kind in ["ally_pull", "ally_link"] or (a.kind == "ally_shield" and a.dash_to_ally):
 		_place(ally, me + Vector3(0, 0, minf(5.0, a.cast_range - 1.0)))
 	p.scatter_time = 0.0
 	p.targetable = true
@@ -400,10 +413,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"skillshot", "area", "engage_dash", "pin_shot":
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false
+			var was_airborne := false
 			var until := Time.get_ticks_msec() + int((a.delay + 0.8) * 1000.0)
 			while Time.get_ticks_msec() < until:
 				was_stunned = was_stunned or enemy.stun_time > 0.0
+				was_airborne = was_airborne or enemy.airborne_until > Game.match_time
 				await get_tree().process_frame
+			if a.knockup:
+				_check(was_airborne, label + ": knocks the enemy up")
 			_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.stun_duration > 0.0:
 				_check(was_stunned, label + ": stuns")
@@ -487,12 +504,18 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
 			if a.also_caster:
 				_check(p.shield > 0.0, label + ": shields you too")
+			if a.dash_to_ally:
+				await _wait(0.5)
+				_check(_flat(p.global_position, ally.global_position) < ally_gap_before - 0.5, label + ": dashes you to the ally")
 		"ally_heal":
 			if a.duration > 0.0:
 				await _wait(minf(a.duration, 1.0))
 			_check(ally.hp > ally_hp_before, label + ": heals the ally (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
 		"ally_pull":
-			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
+			if a.damage > 0.0 or a.ap_ratio > 0.0:
+				_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
+			if a.damage_cut_pct > 0.0:
+				_check(ally.damage_cut_time > 0.0 and ally.damage_cut > 0.0, label + ": the ally takes less damage")
 			await _wait(maxf(a.delay, 0.1) + 0.3)
 			var gap_after := _flat(p.global_position, ally.global_position)
 			_check(gap_after < ally_gap_before - 1.0, label + ": reels the ally in (%.1f -> %.1f m)" % [ally_gap_before, gap_after])
@@ -556,6 +579,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"pet_grow":
 			await _wait(a.delay + 0.2)
 			_check(p.pet.grow_time > 0.0 and p.pet.size_scale > 1.0, label + ": the pet grows")
+		"guard_allies":
+			_check(ally.is_guarded() and ally.guard_by == p, label + ": the nearby ally sends its damage to you")
+			if a.resist_buff > 0.0:
+				_check(p.bonus_resist() > 0.0, label + ": you get Kinetic Resist and Energy Resist")
+			var p_hp: float = p.hp
+			ally.take_damage(100.0, enemy)
+			_check(p.hp < p_hp, label + ": you take part of the ally's damage")
+			ally.guard_time = 0.0
+			p.resist_bonus_time = 0.0
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

@@ -37,6 +37,10 @@ extends Resource
 ##             cast_range (never the caster) at `speed`; on arrival, for
 ##             `duration` seconds, `guard_share` of the damage that ally takes
 ##             goes to the caster instead.
+## guard_allies: every other allied champion within `ally_radius` of the caster
+##             sends `guard_share` of the damage it takes to the caster for
+##             `duration` seconds, and the caster gets `resist_buff` Kinetic
+##             Resist and Energy Resist for as long (Keel's Last Line).
 ## grapple:   a skillshot that passes through minions; the first enemy champion
 ##             it hits is slowed and the caster dashes to it at `speed`. An item
 ##             active that misses gets half its cooldown back.
@@ -130,7 +134,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -298,6 +302,18 @@ extends Resource
 ## Any takedown (kill or assist on an enemy Voyager) resets this ability's
 ## cooldown (Corvid's Scatter).
 @export var reset_on_takedown := false
+## The stun is a knock-up: hit enemies are thrown into the air for
+## stun_duration (it acts as a stun and shows as airborne). Keel's Anchor Drop.
+@export var knockup := false
+## ally_shield: the caster also dashes to the chosen ally at `speed` (Keel's
+## Brace), and the target can be an allied minion as well as a Voyager. A
+## rooted caster can't cast it.
+@export var dash_to_ally := false
+## area: a shockwave past `radius` out to this many meters slows the enemies
+## it reaches by shockwave_slow_pct for shockwave_slow_duration (no damage).
+@export var shockwave_radius := 0.0
+@export var shockwave_slow_pct := 0.0
+@export var shockwave_slow_duration := 0.0
 ## wall: its length; whether it also stops enemy dashes that would cross it;
 ## regen for allies behind it.
 @export var wall_length := 5.0
@@ -432,7 +448,8 @@ func deals_damage() -> bool:
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike"]
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike"] \
+		or (kind == "ally_shield" and dash_to_ally)
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.

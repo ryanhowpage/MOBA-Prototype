@@ -193,6 +193,9 @@ var sight_cap_time := 0.0
 ## but can still attack and cast. Kept as a match time so a puppet can show
 ## it from one effect event without ticking it down.
 var root_until := 0.0
+## Airborne (knocked up, Anchor Drop): shown thrown into the air until this
+## match time. The stun that comes with it does the stopping.
+var airborne_until := 0.0
 ## Grounded (Crucible's zone): can't dash, blink or engage-dash until this
 ## runs out. Knockbacks and pulls still move it.
 var grounded_time := 0.0
@@ -717,6 +720,16 @@ func apply_root(duration: float) -> bool:
 	return true
 
 
+## Knocks the unit up for `duration` seconds: a stun that shows it airborne.
+## Returns true if it took hold.
+func apply_knockup(duration: float) -> bool:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
+		return false
+	apply_stun(duration)
+	airborne_until = maxf(airborne_until, Game.match_time + cc_duration(duration))
+	return true
+
+
 func is_rooted() -> bool:
 	return root_until > Game.match_time
 
@@ -920,6 +933,7 @@ func cleanse(immunity: float) -> void:
 	leash_by = null
 	grounded_time = 0.0
 	root_until = 0.0
+	airborne_until = 0.0
 	sight_cap_time = 0.0
 	cc_immune_time = maxf(cc_immune_time, immunity)
 

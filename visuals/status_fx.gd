@@ -7,7 +7,8 @@ extends Node3D
 ## (Safety Tether), and for pets and their prey: frenzied (Solar Flare),
 ## hunted (Binary Lock) and enlarged (Red Giant), and Chorus's next chord
 ## being Dissonance (a pink ring as wide as it reaches), and rooted (Ballast
-## Plating: cargo straps pinning the feet). Each has its
+## Plating: cargo straps pinning the feet), and airborne (knocked up by
+## Anchor Drop: thrown into the air over a dust ring). Each has its
 ## own look. Presentation only: it reads the unit's state every frame and
 ## never changes it.
 ##
@@ -20,7 +21,7 @@ extends Node3D
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted"]
+	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -67,6 +68,7 @@ const COLORS := {
 	"flocked": Color("2B2F3A"), "scattered": Color("101218"),
 	"dissonant": Color("FF73B3"),
 	"rooted": Color("D9C27A"),
+	"airborne": Color("9FE8FF"),
 }
 
 var unit: Node3D
@@ -163,6 +165,9 @@ static func active(u) -> Dictionary:
 	# Rooted is a match time, so puppets show it from the "rooted" effect event.
 	if _num(u, "root_until") > Game.match_time:
 		on["rooted"] = true
+	# Airborne too: puppets show it from the "knocked_up" effect event.
+	if _num(u, "airborne_until") > Game.match_time:
+		on["airborne"] = true
 	return on
 
 
@@ -478,6 +483,16 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": 0.9 * sc})
 			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.4), 0.45), "ring": [0.3 * sc, 0.5 * sc], "pos": Vector3(0, 0.1, 0),
 				"amount": 6, "life": 0.9, "speed": 0.1, "dir": Vector3.DOWN, "size": 0.45})
+		"airborne":
+			# Thrown into the air: the body hops up and drops back, over a
+			# pale ring of kicked-up dust with streaks rushing past.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.6), "pos": Vector3(0, 0.05, 0), "amount": 2, "life": 0.6,
+				"speed": 0.0, "size": 1.3 * sc, "grow_out": true})
+			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.5), 0.4), "ring": [0.4 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0),
+				"amount": 8, "life": 0.7, "speed": 0.8, "dir": Vector3.UP, "spread": 40.0, "size": 0.5})
+			_emit(n, {"tex": "spark", "col": c, "box": Vector3(0.3, 0.6, 0.3) * sc, "pos": chest, "amount": 8,
+				"life": 0.4, "speed": 2.5, "dir": Vector3.DOWN, "size": 0.14})
+			n.add_child(Lift.new())
 		"dissonant":
 			# Chorus's next chord hurts: a pink ring on the floor as wide as
 			# Dissonance reaches, pulsing, with sour notes jittering around her.
@@ -501,6 +516,33 @@ func _build(id: String) -> Node3D:
 
 func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	return AbilityFx.particles(parent, s)
+
+
+## Lifts the unit's model while its status is on (airborne) and sets it
+## back down when it ends. Presentation only.
+class Lift extends Node:
+	var _t := 0.0
+	var _was_on := false
+
+	func _process(delta: float) -> void:
+		var st := get_parent()
+		var sfx: Node = st.get_parent() if st != null else null
+		var u = sfx.get("unit") if sfx != null else null
+		if u == null or not is_instance_valid(u):
+			return
+		var m = u.get("model")
+		if m == null or not is_instance_valid(m):
+			return
+		var on: bool = st.get_meta("on", false)
+		if on:
+			_t += delta
+			# Up fast and back down over about a second.
+			m.position.y = 1.1 * sin(clampf(_t / 0.9, 0.0, 1.0) * PI)
+			_was_on = true
+		elif _was_on:
+			_was_on = false
+			_t = 0.0
+			m.position.y = 0.0
 
 
 ## Gently pulses its sibling sprites (silence, revealed) so they catch the eye.
