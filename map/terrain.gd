@@ -335,6 +335,8 @@ static func build(parent: Node3D, layout: MapLayout) -> void:
 	_scrap(root, rng, layout, rocks, meshes, rock_mat)
 	_outer_asteroids(root, rng, layout, meshes)
 	_lights(root, layout)
+	# Rocks, rims and pylons never move: merge them per material and 32 m tile.
+	StaticBatch.merge(root, [], 32.0, [rock_mat])
 
 
 ## Every rock (x, z, radius) on the map: the layout's quadrant reflected

@@ -39,6 +39,7 @@ static func lane_creep(kind: String, team_color: Color) -> Node3D:
 		_:
 			kind = "melee"
 			m = _bulwark(team_color)
+	_batch(m)
 	NpcFx.add_idle(m, kind, team_color)
 	return m
 
@@ -137,6 +138,7 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 		_:
 			model_id = "minor_a"
 			m = _shardback(leader)
+	_batch(m)
 	NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)
 	return m
 
@@ -502,6 +504,13 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 
 
 # ------------------------------------------------------------------ helpers
+
+## Merges the parts of a model that move together, so a creep costs a few
+## draw calls instead of one per part. Animated pivots keep moving.
+static func _batch(model: Node3D) -> void:
+	if model is Rig:
+		var moving: Array = model._anims.map(func(a): return a[0])
+		StaticBatch.merge(model, moving)
 
 ## Root node of every model: plays its idle animations. Presentation only.
 class Rig extends Node3D:
