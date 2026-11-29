@@ -570,8 +570,17 @@ def p_shatter(P):  # Vigil, the charged hit: a glass blade strike that shatters
     return space(mix(strike, shards, glass), P["tail"])
 
 
+def p_pollinate(P):  # Bloom, Pollinate: a soft pollen puff and a rising heal chime
+    d = 0.5
+    n = int(SR * d)
+    puff = bandpass(noise(d), 1500, 6000) * env(n, 0.05, 0.15, 0.1, 0.2) * 0.3
+    chime = mix(*[at(V(P, f, 0.3) * env(int(SR * 0.3), 0.01, 0.12, 0.2, 0.12) * 0.35, i * 0.06) for i, f in enumerate([659, 880, 1175])])
+    return space(mix(puff, chime, at(P["motif"](P, 0.6)[: int(SR * 0.25)] * 0.4, 0.05)), P["tail"])
+
+
 PASSIVES = {
     "vigil": {"passive_spellblade": p_charge, "passive_spellblade_hit": p_shatter},
+    "bloom": {"passive_heal_near_target": p_pollinate},
     "chorus": {"passive_shield_allies": p_resonance, "passive_damage_enemies": p_dissonance},
     "ballast": {"passive_cleave_heal": p_cleave},
     "corvid": {"passive_flock_pop": p_flock_pop, "reset": p_reset},
