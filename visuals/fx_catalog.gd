@@ -42,6 +42,8 @@ const RECIPES := {
 	"bloom:E": ["6C9C4A", "9AF29F", "petals", "hex", "wings", ""],
 	"bloom:R": ["4CFF9F", "FF9AAF", "petals", "petals", "nova", ""],
 	"passive:bloom": ["8CFFBF", "FFFFFF", "petals", "", "crown", ""],
+	# Pollinate (heal_near_target): a pollen-gold bloom over Bloom's green.
+	"passive:bloom/heal_near_target": ["9CFF8A", "FFE08A", "petals", "petals", "crown", ""],
 
 	"breach:Q": ["FF412A", "FFD1B0", "blast", "cracks", "burst", ""],
 	"breach:W": ["FF7855", "FFFFFF", "blast", "rings", "ring", ""],

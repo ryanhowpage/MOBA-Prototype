@@ -179,6 +179,14 @@ static func buff(ev: Dictionary) -> void:
 			crown(root, rec, sc)
 		"healed":
 			shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+			if str(ev.get("st", "")).begins_with("passive:"):
+				# A passive's heal (Pollinate): petals rise around the ally.
+				var rise := motif_spec(rec, "aura", sc, true)
+				rise["pos"] = Vector3(0, 0.2, 0)
+				rise["once"] = true
+				rise["amount"] = 14
+				rise["dir"] = Vector3.UP
+				particles(root, rise)
 		_:
 			match ev.get("ak", ""):
 				"ally_shield", "shield":
@@ -324,6 +332,21 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 					burst(hit, Vector3.ZERO, rec, 1.0)
 				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.07)
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
+			return true
+		"heal_near_target":
+			# Pollinate: a pollen bloom bursts from whoever Bloom touched and
+			# drifts out as far as it heals (each healed ally gets its own
+			# rising petals from the "healed" event).
+			var r: float = p.radius if p != null and p.radius > 0.0 else 5.0
+			var cpos: Vector3 = t.global_position if _ok(t) else u.global_position
+			var g := spawn_root(Vector3(cpos.x, 0.0, cpos.z), 1.4)
+			if g != null:
+				shock_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.8, 0.1)
+				shock_ring(g, Vector3(0, 0.06, 0), rec.accent, r * 0.5, 0.6, 0.06)
+				var ps := motif_spec(rec, "burst", 1.2)
+				ps["pos"] = Vector3(0, 0.8, 0)
+				particles(g, ps)
+			crown(root, rec, sc)
 			return true
 		"escort_aura":
 			# Full Escort: a wake line from Keel to the ally, who gets swept
