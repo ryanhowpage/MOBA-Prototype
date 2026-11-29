@@ -296,7 +296,12 @@ func _on_attack_landed(target, amount: float) -> void:
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 	var o = owner_champ
 	if o != null and is_instance_valid(o) and o.alive:
+		# Flagged so Starless items fire only on the owner's own hits.
+		if o.inventory != null:
+			o.inventory.pet_hit = true
 		o._on_damage_dealt(target, amount, kind)
+		if o.inventory != null:
+			o.inventory.pet_hit = false
 
 
 ## An ability ram (pet_leap): `amount` damage of the ability's type to `t`.

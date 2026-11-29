@@ -152,6 +152,16 @@ func _run() -> void:
 	inv.on_damage_dealt(foe, 100.0, Unit.DMG_KINETIC)
 	_check(before - foe.hp > 0.0, "an isolated target takes bonus damage (%.1f)" % (before - foe.hp))
 
+	print("\n== Pet hits")
+	inv.slots[0] = lens
+	_reset(foe)
+	_arm(inv, lens)
+	inv.pet_hit = true
+	before = foe.hp
+	inv.on_damage_dealt(foe, 100.0, Unit.DMG_ENERGY)
+	inv.pet_hit = false
+	_check(is_equal_approx(before, foe.hp) and inv.starless_ready(), "a pet's hit doesn't use Starless")
+
 	print("\n== Shroud from fog")
 	inv.slots[0] = lens
 	inv.shroud_time = 0.0

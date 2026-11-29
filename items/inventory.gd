@@ -58,6 +58,9 @@ var _starless_cooldown := 0.0
 var _brand_target = null
 var _brand_time := 0.0
 var _brand_tick := 0.0
+## True while a pet's hit is being credited to this champion (Pet): Starless
+## only fires on the Voyager's own hits, so a pet can't hit from the dark for them.
+var pet_hit := false
 ## "stacking_resist" (Mask of Marples) stacks right now. They live in the
 ## champion's timed_stats under STACKING_RESIST_KEY and drop to 0 when it expires.
 var resist_stacks := 0
@@ -641,6 +644,8 @@ func _tick_starless(delta: float) -> void:
 
 
 func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
+	if pet_hit:
+		return
 	# A branded target takes its bonus from every hit, Starless or not.
 	if it.param_str("starless") == "brand" and target == _brand_target and _brand_time > 0.0 \
 			and _brand_tick <= 0.0 and is_instance_valid(target):
