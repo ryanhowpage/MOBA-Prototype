@@ -463,9 +463,10 @@ GLYPHS.update({
   + G(S('<path d="M0,-10 L24,0 L0,10 L6,0 Z"/>', 3), "translate(96,64) rotate(180)")
   + arrow(64, 92, 36, 92, 2.6, "ACC", 7),
 "keel_w":
-  S('<path d="M22,104 L48,62 M106,104 L80,62" fill="none"/>', 6)
-  + S(f'<path d="{SHIELD}" transform="translate(64,54) scale(0.66) translate(-64,-64)"/>')
-  + L('<path d="M64,34 L64,76"/>', 2) + L('<path d="M14,108 L114,108"/>', 2.4, "ACC"),
+  L('<path d="M10,46 L34,46 M6,62 L30,62 M10,78 L34,78"/>', 3, "ACC")
+  + S(f'<path d="{SHIELD}" transform="translate(72,60) scale(0.7) translate(-64,-64)"/>')
+  + L('<path d="M72,40 L72,82"/>', 2) + L('<path d="M40,108 L112,108"/>', 2.4, "ACC")
+  + F('<path d="M100,24 L112,30 L100,36 Z"/>', "WHT"),
 "keel_e":
   S('<circle cx="64" cy="28" r="8" fill="none"/><path d="M60,36 L68,36 L68,96 L60,96 Z"/><path d="M46,48 L82,48"/>', 4)
   + L('<path d="M30,74 Q32,100 64,104 Q96,100 98,74 M24,80 L30,72 L38,78 M104,80 L98,72 L90,78"/>', 4, "ACC")

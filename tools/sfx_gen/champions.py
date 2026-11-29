@@ -430,10 +430,16 @@ KINDS = {
 
 
 def ability(P, kind, ult=False):
+    # "<kind>+dash": the ability also dashes the caster (Keel's Brace), so a
+    # short dash whoosh leads into the kind's own sound.
+    dash = kind.endswith("+dash")
+    kind = kind.replace("+dash", "")
     fn, d = KINDS.get(kind, KINDS["skillshot"])
     if ult:
         d *= 1.4
     core = fn(P, d)
+    if dash:
+        core = mix(k_dash(P, 0.3) * 0.8, at(core, 0.18))
     motif = P["motif"](P, 1.5 if ult else 1.0) * P["mg"]
     parts = [core, at(motif, 0.02)]
     if ult:
@@ -540,7 +546,7 @@ def read_kit(root, cid):
         k = re.search(r'^key = "(\w)"', block, re.M)
         if k and block.startswith("sub_resource"):
             kd = re.search(r'^kind = "(\w+)"', block, re.M)
-            kit[k.group(1)] = kd.group(1) if kd else "skillshot"
+            kit[k.group(1)] = (kd.group(1) if kd else "skillshot") + ("+dash" if re.search(r"^dash_to_ally = true", block, re.M) else "")
     ps = re.search(r"^projectile_speed = ([\d.]+)", s, re.M)
     ranged = ps is None or float(ps.group(1)) > 0.0
     return kit, ranged

@@ -132,7 +132,10 @@ signal disconnected
 ## 36: Chorus's next chord ("chord" in the player's own state).
 ## 37: "rooted" effect events (Ballast Plating's root).
 ## 38: "knocked_up" effect events (Keel's Anchor Drop).
-const PROTOCOL_VERSION := 38
+## 39: "cooldown_reset" effect events (Corvid's Scatter on a takedown), and
+##     effect events carry pe (which passive effect fired), cl (cleansed),
+##     rb (bonus resists) and dash (a shield that dashes, Brace).
+const PROTOCOL_VERSION := 39
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
