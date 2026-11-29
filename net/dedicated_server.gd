@@ -81,8 +81,9 @@ signal disconnected
 ## 14: post-game stats rows ride with the match result. 15: stat points.
 ## 16: ability charges in the private state, for talents. 17-19: team pings,
 ## smaller snapshots and private state. 20: field samples, slingshot
-## corridors and the leashed status. 21: knocked-out teams on The Delta).
-const PROTOCOL_VERSION := 21
+## corridors and the leashed status. 21: critical hits: "crit" effect events
+## (ck: attack or spell, amt). 22: knocked-out teams on The Delta).
+const PROTOCOL_VERSION := 22
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

@@ -42,6 +42,15 @@ var move_speed := 3.0
 var radius := 0.5
 var projectile_speed := 0.0      ## 0 = melee, damage lands at the end of the wind-up.
 var projectile_origin_height := 1.0
+## Critical hits (core/crits.gd). Chances are 0-1; crit damage adds to the
+## base multiplier in data/crit_rules.tres. Only champions get any.
+var crit_chance := 0.0
+var crit_damage := 0.0
+var spell_crit_chance := 0.0
+var spell_crit_damage := 0.0
+## Set by whoever rolled a crit (Crits.ATTACK or Crits.SPELL) around the
+## take_damage call that lands it, so the hit is reported as a crit.
+static var pending_crit := 0
 
 # Flags
 var alive := true
@@ -376,16 +385,24 @@ func _release_attack(t) -> void:
 	var dmg := _attack_damage_against(t) + bonus_next_attack
 	if bonus_next_attack > 0.0 and bonus_missing_hp_ratio > 0.0:
 		dmg += bonus_missing_hp_ratio * maxf(0.0, t.max_hp - t.hp)
-	Game.emit_fx("attack", self, null, {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0})
+	# The whole attack crits, empowered bonus included. Rolled now so a
+	# projectile lands exactly what was rolled.
+	var crit := Crits.roll_attack(self, t)
+	if crit:
+		dmg *= Crits.attack_mult(self)
+	Game.emit_fx("attack", self, null, {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0, "crit": crit})
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	if projectile_speed <= 0.0:
+		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
 		var dealt: float = t.take_damage(dmg, self, attack_damage_type)
+		Unit.pending_crit = Crits.NONE
 		_on_attack_landed(t, dealt)
 	else:
 		var p := Projectile.new()
 		p.setup(self, t, dmg, projectile_speed, team_color)
 		p.damage_type = attack_damage_type
+		p.crit = crit
 		Game.world.add_child(p)
 		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
 
@@ -396,6 +413,7 @@ func _release_attack(t) -> void:
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if not alive or in_stasis():
 		return 0.0
+	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
 	# Jammer: a jammed source deals less, a jammed target takes more.
 	# (A guard's redirected share was already cut once.)
@@ -428,7 +446,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		shield -= absorbed
 		dmg -= absorbed
 	hp -= dmg
-	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0})
+	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
+	if crit_kind != Crits.NONE and not _taking_redirect:
+		MatchStats.record_crit(src, crit_kind)
+		Game.emit_fx("crit", self, null, {"source": src, "amount": dealt, "crit": crit_kind})
 	if is_champion and source != null and is_instance_valid(source) and source.is_champion and source.team != team:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:

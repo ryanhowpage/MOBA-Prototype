@@ -1379,6 +1379,12 @@ func recalculate_stats() -> void:
 	energy_pen = clampf(float(b.get("energy_pen", 0.0)), 0.0, MAX_ENERGY_PEN)
 	flat_armor_pen = maxf(0.0, float(b.get("flat_armor_pen", 0.0)))
 	flat_energy_pen = maxf(0.0, float(b.get("flat_energy_pen", 0.0)))
+	# Crit: the champion's own (0 on the current roster) plus items. Chances
+	# are capped where they are rolled (Crits.attack_chance / spell_chance).
+	crit_chance = maxf(0.0, data.crit_chance + float(b.get("crit_chance", 0.0)))
+	crit_damage = maxf(0.0, data.crit_damage + float(b.get("crit_damage", 0.0)))
+	spell_crit_chance = maxf(0.0, data.spell_crit_chance + float(b.get("spell_crit_chance", 0.0)))
+	spell_crit_damage = maxf(0.0, data.spell_crit_damage + float(b.get("spell_crit_damage", 0.0)))
 	# Stat points' percent bonuses scale the totals above.
 	max_hp *= 1.0 + float(pct.get("max_hp", 0.0))
 	max_mana *= 1.0 + float(pct.get("max_mana", 0.0))

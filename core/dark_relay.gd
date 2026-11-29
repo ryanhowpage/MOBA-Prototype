@@ -14,6 +14,8 @@ const HULL_EDGE := Color("2A3550") ## Seams and panel borders.
 const NEBULA := Color("7A5CC2")    ## Neutral haze. Never marks a team.
 const SIGNAL := Color("E8ECF4")    ## Text, hits, sparks.
 const UI_LINE := Color("4FC3F7")   ## HUD line work.
+const CRIT_ATTACK := Color("FFC94A") ## Attack crit numbers and sparks.
+const CRIT_SPELL := Color("5FF2E6")  ## Spell crit numbers and sparks.
 
 ## Background of every UI panel.
 const UI_BG := Color(0.043, 0.059, 0.102, 0.9)

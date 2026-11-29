@@ -324,7 +324,7 @@ func _pick_talent(tier: TalentTier) -> int:
 	for k in champ.ability_order:
 		ad += champ.base_abilities[k].ad_ratio
 		ap += champ.base_abilities[k].ap_ratio
-	var weights := {"ability_power": 1.0, "ability_haste": 0.6, "max_mana": 0.3, "energy_pen": 0.8, "flat_energy_pen": 0.8} if ap > ad else {"attack_damage": 1.0, "attack_speed_pct": 1.0, "armor_pen": 0.8, "flat_armor_pen": 0.8}
+	var weights := {"ability_power": 1.0, "ability_haste": 0.6, "max_mana": 0.3, "energy_pen": 0.8, "flat_energy_pen": 0.8, "spell_crit_chance": 0.7, "spell_crit_damage": 0.5} if ap > ad else {"attack_damage": 1.0, "attack_speed_pct": 1.0, "armor_pen": 0.8, "flat_armor_pen": 0.8, "crit_chance": 0.8, "crit_damage": 0.6}
 	if champ.data.champion_class in ["Engage", "Warden", "Tank"]:
 		weights = {"max_hp": 1.0, "armor": 1.0, "energy_resist": 1.0, "ability_haste": 0.6, "move_speed": 0.5}
 	var best := 0
@@ -1168,9 +1168,10 @@ func _threatened_ally(max_range: float):
 ## Rough fighting weight of a unit: its health times its damage per second.
 func _power(u) -> Vector2:
 	var hp: float = maxf(0.0, u.hp) + u.shield
-	var dps: float = u.attack_damage * u.current_attack_speed()
+	# Crits count at their average (core/crits.gd).
+	var dps: float = u.attack_damage * u.current_attack_speed() * Crits.expected_attack_mult(u)
 	if u.is_champion:
-		dps += 0.35 * u.ability_power + 6.0 * u.level
+		dps += 0.35 * u.ability_power * Crits.expected_spell_mult(u) + 6.0 * u.level
 	return Vector2(hp, dps)
 
 
@@ -1222,14 +1223,15 @@ func _retreat_hp(hp_ratio: float) -> float:
 
 
 ## About how much damage it deals to `e` in `seconds`: attacks plus every
-## ready damaging ability once.
+## ready damaging ability once, with crits at their average.
 func _burst(e, seconds: float) -> float:
-	var dmg: float = champ.damage_after_resist(champ.attack_damage, e, champ.attack_damage_type) * champ.current_attack_speed() * seconds
+	var dmg: float = champ.damage_after_resist(champ.attack_damage, e, champ.attack_damage_type) * champ.current_attack_speed() * seconds * Crits.expected_attack_mult(champ)
+	var spell_mult := Crits.expected_spell_mult(champ)
 	for k in champ.ability_order:
 		if champ.can_cast(k):
 			var a: AbilityData = champ.abilities[k]
 			if a.damage > 0.0:
-				dmg += champ.damage_after_resist(a.damage + a.ad_ratio * champ.attack_damage + a.ap_ratio * champ.ability_power, e, Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio else Unit.DMG_KINETIC)
+				dmg += champ.damage_after_resist(a.damage + a.ad_ratio * champ.attack_damage + a.ap_ratio * champ.ability_power, e, Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio else Unit.DMG_KINETIC) * spell_mult
 	return dmg
 
 
@@ -1247,7 +1249,7 @@ func _try_all_in(hp_ratio: float) -> bool:
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u != champ \
 				and Game.flat_dist(u.global_position, enemy.global_position) <= 8.0:
-			dmg += u.attack_damage * u.current_attack_speed() * tune.all_in_seconds * 0.7
+			dmg += u.attack_damage * u.current_attack_speed() * Crits.expected_attack_mult(u) * tune.all_in_seconds * 0.7
 	if dmg < enemy.hp + enemy.shield or not _wants_fight(enemy, tune.all_in_odds):
 		return false
 	if _ability_delay <= 0.0 and _try_abilities(maxf(hp_ratio, 0.6)):

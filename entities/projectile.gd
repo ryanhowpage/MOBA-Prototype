@@ -8,6 +8,9 @@ var target = null
 var damage := 0.0
 ## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE (the shooter's attack type).
 var damage_type := Unit.DMG_KINETIC
+## The attack was a critical hit (rolled when it was fired; damage already
+## includes the multiplier).
+var crit := false
 var speed := 20.0
 var color := Color.WHITE
 ## Online clients draw the shot but the server deals the damage.
@@ -50,7 +53,9 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 		var src = source if (source != null and is_instance_valid(source)) else null
+		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
 		var dealt: float = target.take_damage(damage, src, damage_type)
+		Unit.pending_crit = Crits.NONE
 		if src != null:
 			src._on_attack_landed(target, dealt)
 		queue_free()

@@ -59,6 +59,7 @@ const MIX := {
 	"attack_melee": [-12.0, 0.12, 6], "attack_ranged": [-13.0, 0.1, 6],
 	"hit": [-15.0, 0.15, 6], "hit_champion": [-9.0, 0.1, 5],
 	"hit_structure": [-11.0, 0.1, 3], "tower_shot": [-6.0, 0.04, 3],
+	"crit_attack": [-5.0, 0.06, 3], "crit_spell": [-6.0, 0.06, 3],
 	"minion_death": [-11.0, 0.12, 4], "champion_death": [-2.0, 0.03, 2],
 	"structure_destroyed": [0.0, 0.0, 2], "ward_place": [-8.0, 0.03, 2],
 	"ward_destroyed": [-8.0, 0.05, 2], "drone_death": [-8.0, 0.08, 3],

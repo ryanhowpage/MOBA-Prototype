@@ -175,6 +175,7 @@ func reset() -> void:
 	pings = null
 	show_enemy_cooldowns = false
 	map_id = ""
+	Crits.reset()
 
 
 ## Enemy cooldowns over heads are a practice aid for 1v1 single player only;

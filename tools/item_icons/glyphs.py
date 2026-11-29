@@ -248,4 +248,34 @@ GLYPHS = {
   boot(L('<path d="M74,16 L88,28 L74,40 M88,16 L102,28 L88,40"/>', 2.8)
   + L('<path d="M48,64 L62,64"/>', 2, "ACC")
   + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
+# ---- critical hits
+"targeting_lens": ("component", "marksman",
+  S('<circle cx="64" cy="64" r="30"/>')
+  + L('<circle cx="64" cy="64" r="18"/>', 1.8, "ACC")
+  + L('<path d="M64,26 L64,44 M64,84 L64,102 M26,64 L44,64 M84,64 L102,64"/>', 2.4)
+  + DOT(64, 64, 4) + HALO(64, 64, 16)),
+"overload_coil": ("component", "mage",
+  S('<rect x="44" y="26" width="40" height="76" rx="10"/>')
+  + L('<path d="M44,40 L84,48 M44,54 L84,62 M44,68 L84,76 M44,82 L84,90"/>', 2, "ACC")
+  + L('<path d="M70,30 L58,62 L68,62 L58,98"/>', 2.8) + HALO(64, 64, 18)),
+"overclock_rail": ("completed", "marksman",
+  S('<path d="M24,72 L92,40 L104,44 L100,54 L32,86 Z"/><path d="M40,80 L48,98 L58,94 L52,76 Z"/>')
+  + L('<path d="M36,74 L96,46"/>', 2)
+  + L('<circle cx="98" cy="30" r="10"/><path d="M98,16 L98,22 M98,38 L98,44 M84,30 L90,30 M106,30 L112,30"/>', 2, "ACC")
+  + DOT(98, 30, 3) + HALO(98, 30, 12)),
+"hairtrigger_carbine": ("completed", "marksman",
+  S('<path d="M22,58 L96,58 L104,64 L96,70 L60,70 L56,90 L44,90 L46,70 L22,70 Z"/>')
+  + L('<path d="M30,64 L92,64"/>', 1.8, "ACC")
+  + L('<path d="M58,76 Q62,84 54,86"/>', 2.2)
+  + L('<path d="M108,44 L116,36 M110,64 L122,64 M108,84 L116,92"/>', 2.4) + HALO(104, 64, 12)),
+"nova_lattice": ("completed", "mage",
+  S('<path d="M64,22 L100,43 L100,85 L64,106 L28,85 L28,43 Z"/>')
+  + L('<path d="M64,22 L64,106 M28,43 L100,85 M100,43 L28,85"/>', 1.6, "ACC")
+  + L('<path d="M64,48 L68,60 L80,64 L68,68 L64,80 L60,68 L48,64 L60,60 Z"/>', 2.4)
+  + HALO(64, 64, 24)),
+"zenith_orb": ("completed", "mage",
+  S('<circle cx="64" cy="60" r="30"/><path d="M48,92 L80,92 L74,106 L54,106 Z"/>')
+  + L('<path d="M40,60 A24,24 0 0 1 88,60"/>', 1.8, "ACC")
+  + L('<path d="M64,40 L64,52 M64,68 L64,80 M50,60 L56,60 M72,60 L78,60"/>', 2.6)
+  + DOT(64, 60, 5) + HALO(64, 60, 22)),
 }

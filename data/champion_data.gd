@@ -35,6 +35,16 @@ extends Resource
 @export var windup_fraction := 0.18
 @export var projectile_speed := 22.0
 
+@export_group("Critical hits")
+## Starting crit stats (core/crits.gd). Every champion on the current roster
+## leaves these at 0: crit comes from items. Set them only for a champion
+## designed to start with some. Chances are 0-1 (0.1 = 10%); crit damage
+## adds to the base multiplier in data/crit_rules.tres (0.2 = +20%).
+@export var crit_chance := 0.0
+@export var crit_damage := 0.0
+@export var spell_crit_chance := 0.0
+@export var spell_crit_damage := 0.0
+
 @export_group("Defense and movement")
 ## Reduces kinetic damage (auto-attacks, most attack damage abilities).
 @export var armor := 25.0

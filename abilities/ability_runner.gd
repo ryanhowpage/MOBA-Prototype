@@ -26,10 +26,18 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if Game.synergies != null:
 		Game.synergies.on_ability_hit(src, target)
+	# Spell crit: rolled per target. Missing-health damage crits too; the
+	# Amplifier Array bonus below does not.
+	var amount := damage_against(base, target, a)
+	var crit := base > 0.0 and Crits.roll_spell(src, target)
+	if crit:
+		amount *= Crits.spell_mult(src)
 	# An amplified caster (Amplifier Array) adds its bonus to every ability hit.
 	if src != null and src.has_method("amplify_bonus"):
-		base += src.amplify_bonus()
-	var dealt: float = target.take_damage(damage_against(base, target, a), src, damage_type_of(a))
+		amount += src.amplify_bonus()
+	Unit.pending_crit = Crits.SPELL if crit else Crits.NONE
+	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
+	Unit.pending_crit = Crits.NONE
 	Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
 	apply_on_hit(target, a)
 	apply_talent_hit(src, target, a, base, dealt)
