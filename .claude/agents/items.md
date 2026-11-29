@@ -28,7 +28,7 @@ Godot 4.3+ with GDScript. Read `CLAUDE.md` at the repository root first and foll
 - **Six item slots plus one ward slot.** Buying only in your own fountain area
   (`Champion.at_fountain()`).
 - **About 30 items at launch** in three tiers: starter, component, completed.
-- **Every completed item has one clear identity** (anti-heal, armor penetration,
+- **Every completed item has one clear identity** (anti-heal, kinetic pen,
   shield power, attack speed, ...) rather than a pile of small stats. If you can't
   say what an item is *for* in five words, redesign it.
 - **Positionless.** No item is locked to a role or class. Utility items (wards, the
@@ -37,8 +37,8 @@ Godot 4.3+ with GDScript. Read `CLAUDE.md` at the repository root first and foll
   from allied minion kills nearby, then upgrades into a free ward item. It lets a
   player share a lane without starving; nobody is forced to buy it.
 - **No persistent power.** Items exist only for the match.
-- Stats the game already has: max health, mana, Kinetic, armor, attack speed,
-  move speed. Add new stats (Energy, energy resist, lifesteal, armor
+- Stats the game already has: max health, mana, Kinetic, Kinetic Resist, attack speed,
+  move speed. Add new stats (Energy, Energy Resist, lifesteal, kinetic
   penetration) only with matching support in the damage code, and flag that change.
 
 ## Working style

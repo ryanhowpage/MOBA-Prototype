@@ -341,7 +341,7 @@ func _fill_stats(d: ChampionData) -> void:
 	var pairs := [
 		["Health", str(int(d.max_hp))], ["Mana", str(int(d.max_mana)) if d.max_mana > 0.0 else "None"],
 		["Attack", str(int(d.attack_damage))], ["Range", ranged],
-		["Armor", str(int(d.armor))], ["Energy resist", str(int(d.energy_resist))],
+		["Kinetic Resist", str(int(d.armor))], ["Energy Resist", str(int(d.energy_resist))],
 		["Speed", AbilityText._n(d.move_speed)], ["Damage", damage_profile(d)],
 	]
 	for p in pairs:
