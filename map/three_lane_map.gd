@@ -2,8 +2,8 @@ class_name ThreeLaneMap
 extends RefCounted
 ## Builds the 5v5 map from a MapLayout (data/map/three_lane.tres): a mirrored
 ## square with blue's base in the bottom-left corner and red's in the top-right,
-## three lanes (top, middle, bottom) with two towers and a gate per team on
-## each, two core towers and a core per base, a river from corner to corner
+## three lanes (top, middle, bottom) with a row of towers (three on Relay
+## Prime) and a gate per team on each, two core towers and a core per base, a river from corner to corner
 ## with the Salvage drone pit on one side and the Relay gate pit on the other,
 ## and four jungle quadrants of three minor camps and one major camp each.
 ##
@@ -141,27 +141,27 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 		for i in lanes.size():
 			var lane: Lane = lanes[i]
 			var dists: PackedFloat32Array = layout.lane_tower_distances[i] if i < layout.lane_tower_distances.size() else PackedFloat32Array([40.0, 20.0])
-			var outer := Tower.new()
-			outer.configure(t)
-			parent.add_child(outer)
-			outer.global_position = lane.team_point(t, dists[0])
-
-			var inner := Tower.new()
-			inner.configure(t)
-			inner.prerequisite = outer
-			parent.add_child(inner)
-			inner.global_position = lane.team_point(t, dists[1])
+			# Towers from the outermost in: each is shielded until the one in front falls.
+			var chain: Array = []
+			for d in dists:
+				var tower := Tower.new()
+				tower.configure(t)
+				if not chain.is_empty():
+					tower.prerequisite = chain.back()
+				parent.add_child(tower)
+				tower.global_position = lane.team_point(t, d)
+				chain.append(tower)
 
 			var gate := LaneGate.new()
 			gate.configure(t, layout.gate_hp, layout.gate_armor)
-			gate.prerequisite = inner
+			gate.prerequisite = chain.back() if not chain.is_empty() else null
 			gate.lane = lane
 			parent.add_child(gate)
 			gate.global_position = lane.team_point(t, layout.gate_distance)
 			gate.face_point(lane.team_point(t, layout.gate_distance + 5.0))
 			gates.append(gate)
 
-			lane.structures[t] = [outer, inner, gate]
+			lane.structures[t] = chain + [gate]
 			spawns.append(lane.team_point(t, layout.minion_spawn_distance))
 
 		var core_towers: Array = []

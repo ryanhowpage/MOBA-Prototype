@@ -50,8 +50,8 @@ func _run() -> void:
 	for l in Game.lanes:
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			var s: Array = l.structures[t]
-			_check(s.size() == 3 and s[0] is Tower and s[1] is Tower and s[2] is LaneGate, "%s lane: %s has two towers and a gate" % [l.name, _tn(t)])
-			_check(s[0].targetable and not s[1].targetable and not s[2].targetable, "%s lane: only %s outer tower can be hit at the start" % [l.name, _tn(t)])
+			_check(s.size() == 4 and s[0] is Tower and s[1] is Tower and s[2] is Tower and s[3] is LaneGate, "%s lane: %s has three towers and a gate" % [l.name, _tn(t)])
+			_check(s.size() == 4 and s[0].targetable and not s[1].targetable and not s[2].targetable and not s[3].targetable, "%s lane: only %s outer tower can be hit at the start" % [l.name, _tn(t)])
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		var info: Dictionary = Game.map_info[t]
 		_check(info["core_towers"].size() == 2, "%s has two core towers" % _tn(t))
@@ -146,14 +146,15 @@ func _run() -> void:
 	var blue_top: Array = top.structures[Game.TEAM_BLUE]
 	var red_info: Dictionary = Game.map_info[Game.TEAM_RED]
 	var blue_info: Dictionary = Game.map_info[Game.TEAM_BLUE]
-	blue_top[0].take_damage(99999.0, null)
-	await get_tree().process_frame
-	_check(blue_top[1].targetable and not blue_top[2].targetable, "outer tower down: inner tower can be hit, gate still protected")
-	blue_top[1].take_damage(99999.0, null)
-	await get_tree().process_frame
-	_check(blue_top[2].targetable, "inner tower down: gate can be hit")
+	var gate_i := blue_top.size() - 1
+	for i in gate_i:
+		blue_top[i].take_damage(99999.0, null)
+		await get_tree().process_frame
+		if i + 1 < gate_i:
+			_check(blue_top[i + 1].targetable and not blue_top[gate_i].targetable, "tower %d down: the next tower can be hit, gate still protected" % (i + 1))
+	_check(blue_top[gate_i].targetable, "last tower down: gate can be hit")
 	_check(not blue_info["core_towers"][0].targetable, "core towers still protected while every gate stands")
-	blue_top[2].take_damage(99999.0, null)
+	blue_top[gate_i].take_damage(99999.0, null)
 	await get_tree().process_frame
 	_check(top.gate_down[Game.TEAM_BLUE], "gate down is recorded on the lane")
 	_check(blue_info["core_towers"][0].targetable and blue_info["core_towers"][1].targetable, "a gate down opens both core towers")
