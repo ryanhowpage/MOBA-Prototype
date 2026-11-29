@@ -13,8 +13,17 @@ const EDGE_PAN_SPEED := 22.0
 
 var follow = null
 var locked := true
+## Spectators: the arrow keys and WASD pan too (a player's WASD may be bound
+## to other actions, so only spectators get it).
+var key_pan := false
 var zoom := 1.0
 var _focus := Vector3.ZERO
+## Moves the camera to look at ground point `p` (spectator camera jumps).
+func look_at_point(p: Vector3) -> void:
+	_focus = Game.clamp_to_map(p)
+	_apply()
+
+
 ## Ground point the minimap is holding the camera on (left button down), or null.
 var _peek = null
 
@@ -62,6 +71,12 @@ func _process(delta: float) -> void:
 			pan.z -= 1.0
 		elif m.y >= vsize.y - EDGE_PAN_MARGIN:
 			pan.z += 1.0
+		if key_pan and not typing:
+			pan.x += float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)) \
+				- float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
+			pan.z += float(Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)) \
+				- float(Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W))
+			pan = pan.limit_length(1.0)
 		_focus += pan * EDGE_PAN_SPEED * delta
 		_focus = Game.clamp_to_map(_focus)
 	_apply()

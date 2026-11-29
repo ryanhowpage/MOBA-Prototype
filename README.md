@@ -127,6 +127,23 @@ everyone goes back to the lobby (same seats) for the next draft.
   your Voyager instead of the Voyager's name (offline too); bots show their
   Voyager's name marked "(Bot)". The server cleans names up and numbers
   duplicates ("Ryan 2"). Test: `godot --headless --path . res://tests/player_names_smoke.tscn`.
+- **Spectate (BETA):** Multiplayer, type the address and port, press
+  **Spectate** instead of Join. Spectators take no seat, don't count toward
+  Ready, the lobby leader or the draft, and can't give orders. In the lobby a
+  player can press **Spectate** to hand their seat to a bot, and a spectator
+  can press **Play** (or click a free seat) to take one again. The draft
+  shows as no team sees it: no hovers, and bans stay hidden until the ban
+  turn ends. In the match a spectator gets every unit on Relay Prime, The
+  Delta and The Spire with no fog: **1-9, 0** or a click on a name in the
+  left list follows that Voyager, **Space**, the arrow keys, WASD or the
+  screen edge free the camera, **V** steps the fog through all teams and then
+  each team's own vision (worked out on the spectator's machine from unit
+  positions, so it can differ from the server's for a moment), **Tab** shows
+  the scoreboard, and the followed Voyager's health, mana, score, gold and
+  items sit at the bottom. Spectators stay on from match to match. Servers
+  take up to 4 (`--max-spectators=N`, 0 to 16). Test: start a server, a
+  `client_smoke` with `--stay=45` and `res://tests/spectator_smoke.tscn`
+  (see the network smoke tests below).
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its Voyager, level, gold and items.
 - **Host game:** Multiplayer > Host game starts a server in the background on
@@ -136,7 +153,7 @@ everyone goes back to the lobby (same seats) for the next draft.
 - **Dedicated server:** from the project folder
   `godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2`,
   or from an exported game `MOBA.console.exe --headless -- --server --port=7777 --map=prime --team-size=5`.
-  Options: `--port`, `--map` (`prime` for Relay Prime, `spire` for The
+  Options: `--port`, `--max-spectators` (default 4), `--map` (`prime` for Relay Prime, `spire` for The
   Spire or `delta` for The Delta; without it 5v5 plays Relay Prime and
   smaller matches The Spire), `--team-size` (1 to 5 Voyagers per team on
   Relay Prime and The Spire, 1 to 3 on The Delta, which defaults to 3), `--max-players`, `--tick-rate`,
@@ -150,7 +167,7 @@ Project > Export > Windows Desktop, or from a terminal:
 That writes a single `MOBA.exe` (game) and `MOBA.console.exe` (same game with a
 console window, handy for running a server). `build/` is not committed.
 
-> **BETA branch (`beta/nebula-touched`).** This branch is the Nebula-Touched test client: main plus Wane, Vigil, Hush, Spall and Crucible. It is named "Ryan's Relay BETA" (version `0.1.0-beta.nebula`, protocol 26), exports to `build/windows-beta/MOBA-BETA.exe`, and keeps its own settings folder, so it never overwrites or shares settings with the main client. Don't merge it into main until Ryan says so; rebase it on main to refresh the beta.
+> **BETA branch (`beta/nebula-touched`).** This branch is the Nebula-Touched test client: main plus Wane, Vigil, Hush, Spall and Crucible. It is named "Ryan's Relay BETA" (version `0.1.0-beta.nebula`, protocol 33), exports to `build/windows-beta/MOBA-BETA.exe`, and keeps its own settings folder, so it never overwrites or shares settings with the main client. Don't merge it into main until Ryan says so; rebase it on main to refresh the beta.
 
 **Network smoke tests (optional):** start a server, then run as many clients
 as you like:
@@ -159,6 +176,19 @@ as you like:
 godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2 --quick-draft &
 godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
 godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/beepis.tres
+```
+
+Spectate: with a server and a player running, run
+`res://tests/spectator_smoke.tscn -- --port=7777`. It joins as a spectator
+and checks the seat swap in the lobby, the neutral draft view, the welcome
+with no Voyager, every team's units with no fog, one team's vision hiding an
+enemy, following and freeing the camera, and the server clock. It passes on
+Relay Prime 5v5, The Delta and The Spire, and when it joins mid-match:
+
+```
+godot --headless --path . res://net/server.tscn -- --port=7777 --map=prime --team-size=5 --quick-draft &
+godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --stay=45 &
+godot --headless --path . res://tests/spectator_smoke.tscn -- --port=7777
 ```
 
 Map choice: start a server with `--map=spire --team-size=5 --quick-draft`

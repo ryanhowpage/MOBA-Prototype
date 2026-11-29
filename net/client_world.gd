@@ -14,6 +14,12 @@ extends "res://core/main.gd"
 ## classes in visual-only mode. Deaths of champions and structures are replayed
 ## through Game.unit_died for the kill feed (Game pays no rewards for puppets).
 ##
+## A spectator (the server welcomed us with no Voyager, net.watch_ready)
+## gets the same scene with every unit and no NetChampion: a free or
+## following camera and ui/spectator_hud.gd instead of the player HUD. Its fog
+## of war is off, or shows one team's vision worked out here by core/vision.gd
+## (V in the spectator HUD), since the server sends spectators everything.
+##
 ## Esc asks before leaving. When the server starts the next match it welcomes
 ## us again and this scene reloads.
 
@@ -37,6 +43,8 @@ var _units := {}
 ## net id -> Vector3 position from the newest snapshot
 var _targets := {}
 var _hud: Hud = null
+## The spectator's HUD, when we watch instead of play.
+var _spec_hud: SpectatorHud = null
 var _attack_cleared_at := 0.0
 ## Our champion's drawn positions: [usec, Vector3], oldest first.
 var _history: Array = []
@@ -57,10 +65,12 @@ func _ready() -> void:
 
 func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
-	if not net.is_client() or net.my_champ_id == 0:
+	var watching := net.watch_ready and net.my_champ_id == 0
+	if not net.is_client() or (net.my_champ_id == 0 and not watching):
 		_back_to_menu("Not connected to a server.")
 		return
 	Game.world = self
+	Game.spectating = watching
 	FxDirector.attach(self, true)
 	_build_environment()
 	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
@@ -71,7 +81,9 @@ func _boot() -> void:
 			n.free()
 		elif n is JungleCamp:
 			n.data = null
-	var vision := ClientVision.new()
+	# A spectator is sent every unit, so team vision is worked out here with
+	# the offline rules; a player's comes from what the server sends.
+	var vision = Vision.new() if watching else ClientVision.new()
 	add_child(vision)
 	Game.vision = vision
 	add_child(FogOverlay.new())
@@ -86,7 +98,10 @@ func _boot() -> void:
 	net.props_received.connect(_on_props)
 	net.notice_received.connect(func(text: String, col: Color) -> void:
 		if _hud != null:
-			_hud.notice(text, col))
+			_hud.notice(text, col)
+		elif _spec_hud != null:
+			_spec_hud.notice(text, col))
+	net.watch_received.connect(_on_watch)
 	net.ping_received.connect(_on_ping_received)
 	net.match_over.connect(_on_match_over)
 	net.welcomed.connect(_on_welcomed)
@@ -99,6 +114,8 @@ func _boot() -> void:
 	spawns.sort_custom(func(a, b) -> bool: return a.id == net.my_champ_id and b.id != net.my_champ_id)
 	_on_spawned(spawns)
 	_apply_roster(net.last_roster)
+	if watching:
+		_build_spectator_view()
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
 	_started = true
@@ -120,7 +137,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("main_menu") and _leave == null:
 		get_viewport().set_input_as_handled()
 		_leave = LeavePrompt.new()
-		_leave.message = "Leave the online match?\n" + ("This stops the server you are hosting." if net.hosted_pid > 0 else "A bot takes over your Voyager.")
+		var why := "This stops the server you are hosting." if net.hosted_pid > 0 \
+			else "You stop spectating." if Game.spectating else "A bot takes over your Voyager."
+		_leave.message = "Leave the online match?\n" + why
 		_leave.confirmed.connect(func() -> void: _back_to_menu(""))
 		_leave.tree_exited.connect(func() -> void: _leave = null)
 		add_child(_leave)
@@ -333,6 +352,34 @@ func _build_player_view() -> void:
 	controller.hud = _hud
 	_hud.minimap_move.connect(controller.minimap_move)
 	_hud.team_buff_pressed.connect(controller.start_team_buff)
+
+
+## Spectator: free camera over the middle of the map, and the spectator HUD.
+func _build_spectator_view() -> void:
+	var cam := CameraRig.new()
+	cam.locked = false
+	cam.key_pan = true
+	cam.zoom = 1.25
+	add_child(cam)
+	Game.camera = cam
+	_spec_hud = SpectatorHud.new()
+	_spec_hud.cam = cam
+	add_child(_spec_hud)
+
+
+## Spectator: the match clock, knocked out teams and pool gold from the server.
+func _on_watch(state: Dictionary) -> void:
+	Game.match_time = state.get("match_time", Game.match_time)
+	var out: Array = state.get("eliminated", [])
+	if out.size() != Game.eliminated.size():
+		Game.set_eliminated_from_server(out)
+	if Game.pool != null:
+		var pool: Array = state.get("pool_gold", [])
+		var unlocked: Array = state.get("pool_unlocked", [])
+		for t in mini(pool.size(), Game.pool.gold.size()):
+			Game.pool.gold[t] = float(pool[t])
+		for t in mini(unlocked.size(), Game.pool.items_unlocked.size()):
+			Game.pool.items_unlocked[t] = bool(unlocked[t])
 
 
 func _on_gone(ids: PackedInt32Array) -> void:
