@@ -151,6 +151,29 @@ DASHES = lambda y0: L(f'<path d="M14,{y0} L34,{y0} M18,{y0 + 14} L40,{y0 + 14} M
 ZONE = lambda cx=64, cy=86, rx=40, ry=14: f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="none" stroke="ACC" stroke-width="2.4" stroke-dasharray="5 5" filter="url(#g1)"/>'
 
 GLYPHS.update({
+# ---------------------------------------------------------------- Astronaut
+"astronaut_passive":
+  S('<rect x="50" y="30" width="28" height="56" rx="10"/>', 3) + S('<rect x="46" y="22" width="36" height="10" rx="3"/>', 2.6)
+  + HALO(64, 66, 14) + DOT(64, 66, 6) + L('<path d="M54,48 L74,48"/>', 1.6, "ACC")
+  + F(star(28, 34, 9, 3.5, 4), "ACC") + F(star(100, 54, 7, 2.6, 4)) + F(star(26, 84, 6, 2.2, 4)),
+"astronaut_q":
+  L('<path d="M14,98 Q40,40 84,40"/>', 3, "ACC") + RING(30, 82, 22, 1.6, "ACC", "4 5")
+  + S('<path d="M82,30 L100,40 L82,50 Z"/>', 3) + S('<circle cx="94" cy="62" r="12"/>', 3)
+  + L('<path d="M86,62 L102,62 M94,54 L94,70"/>', 2),
+"astronaut_w":
+  S(f'<path d="{SHIELD}" transform="translate(40,48) scale(0.55) translate(-64,-64)"/>', 3)
+  + L('<path d="M62,30 Q92,30 100,70"/>', 3, "ACC") + arrow(104, 92, 62, 56, 3, "WHT", 9)
+  + HALO(104, 92, 12) + DOT(104, 92, 6),
+"astronaut_e":
+  L('<path d="M10,64 L62,64"/>', 7, "ACC").replace('<g ', '<g opacity="0.45" ') + S('<circle cx="64" cy="64" r="11"/>', 3)
+  + S('<rect x="98" y="20" width="16" height="88" rx="2"/>', 3) + L('<path d="M98,36 L114,36 M98,56 L114,56 M98,76 L114,76"/>', 1.6)
+  + F(star(88, 64, 12, 4, 4), "WHT") + L('<path d="M72,64 L80,64"/>', 3),
+"astronaut_r":
+  L('<path d="M18,108 Q30,30 110,22"/>', 18, "ACC").replace('<g ', '<g opacity="0.3" ')
+  + L('<path d="M10,100 Q22,24 104,14 M26,114 Q38,38 116,30"/>', 2.2, "ACC")
+  + arrow(36, 76, 52, 52, 3, "WHT", 7) + arrow(62, 46, 84, 32, 3, "WHT", 7)
+  + HALO(22, 106, 12) + DOT(22, 106, 5),
+
 # ---------------------------------------------------------------- Ballast
 "ballast_passive":
   S(CRATE) + L('<path d="M38,58 L90,58 M38,76 L90,76"/>', 1.6, "ACC")

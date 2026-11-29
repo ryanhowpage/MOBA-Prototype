@@ -407,6 +407,8 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.hot_time = t
 		"blinded":
 			u.blind_time = t
+		"leashed":
+			u.leash_time = t
 
 
 # ------------------------------------------------------------------ online
@@ -420,7 +422,7 @@ func _test_online() -> void:
 	var u = champs[0]
 	var puppet = champs[1]
 	var server := DedicatedServer.new()
-	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen"]
+	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen", "leashed"]
 	for id in extra:
 		_clear(u)
 		_set_status(u, id, true)

@@ -21,6 +21,12 @@ extends RefCounted
 ## champion) still gets an effect, made up from its key by fallback().
 
 const RECIPES := {
+	"astronaut:Q": ["FFD27A", "FFFFFF", "stars", "", "ring", "claw"],
+	"astronaut:W": ["9FE8FF", "FFE6A8", "stars", "rings", "wings", ""],
+	"astronaut:E": ["FFC04A", "B8F0FF", "stars", "", "burst", "orb"],
+	"astronaut:R": ["E8F4FF", "FFD27A", "stars", "chevrons", "nova", ""],
+	"passive:astronaut": ["F2F6FF", "FFD27A", "stars", "", "crown", ""],
+
 	"ballast:Q": ["D98A3A", "FFC27A", "rivets", "cracks", "ring", ""],
 	"ballast:W": ["B87333", "FFD9A0", "rivets", "hex", "pillar", ""],
 	"ballast:E": ["8A5A2B", "E0A060", "rivets", "grid", "sigil", ""],

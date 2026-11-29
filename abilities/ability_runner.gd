@@ -48,6 +48,32 @@ static func notify_hit(caster, target) -> void:
 		caster.on_ability_hit(target)
 
 
+## Safety Tether: after the pull, the enemy hit is leashed to the caster.
+static func leash(caster, target, a: AbilityData) -> void:
+	if a == null or a.leash_duration <= 0.0 or caster == null or not is_instance_valid(caster) \
+			or target == null or not is_instance_valid(target) or not target.alive:
+		return
+	target.apply_leash(caster, a.leash_duration, a.leash_range, a.leash_stun)
+
+
+## Lifeline: reels ally `t` pull_share of the way to the caster over `delay`
+## seconds (stunned or not), shields it, and with ally_heal_share heals it.
+static func reel_ally(caster, t, a: AbilityData) -> void:
+	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
+	var gap: float = to.length() - (caster.radius + t.radius + 0.3)
+	var dist := minf(to.length() * clampf(a.pull_share, 0.0, 1.0), gap)
+	Game.emit_fx("hooked", t, null, {"ability": a, "source": caster})
+	if dist > 0.05:
+		t.knock_to(t.global_position + to.normalized() * dist, maxf(dist / maxf(a.delay, 0.05), 6.0))
+	var amount := ally_amount(caster, t, scaled_damage(caster, a))
+	_give_shield(t, amount, a.duration, caster)
+	if a.ally_heal_share > 0.0:
+		t.heal(amount * a.ally_heal_share, caster)
+		Relics.on_support(caster, t, "heal")
+	_ally_extras(t, a)
+	Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
+
+
 ## Pulls `target` toward the caster by the hook's pull_distance, stopping at
 ## melee range.
 static func pull(caster, target, a: AbilityData) -> void:
@@ -102,7 +128,7 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 ## (buff_duration with move_speed_pct / attack_speed_pct) and a shield worth
 ## self_shield_hp_ratio of the caster's max health.
 static func _apply_cast_buffs(caster, a: AbilityData) -> void:
-	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal"]) \
+	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal", "ally_pull"]) \
 			and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
 		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration)
 		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
@@ -166,7 +192,7 @@ static func ally_amount(caster, t, amount: float) -> float:
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	if a == null:
 		return "Nothing to use"
-	if a.kind in ["ally_stasis", "ally_dash"] and ally_target(caster, point, a.cast_range) == caster:
+	if a.kind in ["ally_stasis", "ally_dash", "ally_pull"] and ally_target(caster, point, a.cast_range) == caster:
 		return "No ally in range"
 	return ""
 
@@ -304,7 +330,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
 			caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner._engage_land(caster, a))
-		"hook", "grapple":
+		"hook", "grapple", "pin_shot":
 			var s := Skillshot.new()
 			s.setup(caster, dir, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)
 			Game.world.add_child(s)
@@ -348,6 +374,15 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if t != caster:
 				t.enter_stasis(a.duration)
 				Game.emit_fx("stasis", t, null, {"ability": a, "source": caster})
+		"ally_pull":
+			var t = ally_target(caster, point, a.cast_range)
+			if t != caster:
+				reel_ally(caster, t, a)
+		"corridor":
+			var corridor := CorridorEffect.new()
+			corridor.setup(caster, origin, dir, a)
+			Game.world.add_child(corridor)
+			corridor.global_position = Vector3(origin.x, 0.0, origin.z)
 		"ally_dash":
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:

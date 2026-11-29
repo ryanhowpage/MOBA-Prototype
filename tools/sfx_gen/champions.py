@@ -159,6 +159,12 @@ def m_void(P, s):  # Null: reversed void swell
     return mix(sw, tone)
 
 
+def m_suit(P, s):  # Astronaut: suit radio chirp and an oxygen hiss
+    chirp = mix(*[at(V(P, f, 0.05) * perc(int(SR * 0.05), decay=0.02) * 0.5, i * 0.06) for i, f in enumerate([1800, 2400])])
+    hiss = bandpass(noise(0.25), 3000, 9000) * env(int(SR * 0.25), 0.02, 0.08, 0.3, 0.12) * 0.25
+    return mix(chirp, at(hiss, 0.1)) * s
+
+
 def m_ice(P, s):  # Rime: ice crackle and crystal pings
     rng_l = np.random.default_rng(3)
     pings = [at(fm(f, 4.0, 1.2, 0.18) * perc(int(SR * 0.18), decay=0.05), t)
@@ -220,6 +226,7 @@ PROFILES = {
     "null":     dict(pitch=0.9, wave="fm", fmr=0.71, band=(200, 2500), grit=4, tail=0.45, motif=m_void, mg=0.9),
     "rime":     dict(pitch=1.4, wave="tri", band=(4000, 10000), grit=0, tail=0.35, motif=m_ice, mg=0.9),
     "rivet":    dict(pitch=0.9, wave="square", band=(800, 4000), grit=0, tail=0.15, motif=m_rivet, mg=0.9),
+    "astronaut": dict(pitch=0.95, wave="sine", band=(1200, 7000), grit=0, tail=0.3, motif=m_suit, mg=0.8),
     "salvor":   dict(pitch=0.65, wave="saw", band=(300, 2500), grit=6, tail=0.2, motif=m_tug, mg=0.8),
     "shear":    dict(pitch=1.05, wave="fm", fmr=1.33, band=(4000, 10000), grit=0, tail=0.2, motif=m_torch, mg=0.8),
     "vesper":   dict(pitch=1.1, wave="tri", band=(1500, 6000), grit=0, tail=0.2, motif=m_sentry, mg=0.9),
@@ -327,6 +334,7 @@ KINDS = {
     "empower": (k_empower, 0.42), "shield": (k_shield, 0.7), "ally_shield": (k_shield, 0.7),
     "ally_heal": (k_heal, 0.8), "engage_dash": (k_engage, 0.5), "hook": (k_hook, 0.45),
     "field": (k_field, 0.9), "haste": (k_haste, 0.45), "repulse": (k_repulse, 0.6), "blink": (k_blink, 0.35),
+    "pin_shot": (k_skillshot, 0.4), "ally_pull": (k_hook, 0.5), "corridor": (k_dash, 0.7),
 }
 
 

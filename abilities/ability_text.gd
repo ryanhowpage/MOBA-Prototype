@@ -55,6 +55,20 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"hook":
 			var who := "every enemy in its line" if _field(a, "pierce", false) else "the first enemy hit"
 			s = "Throws a hook up to %s m. It deals %s damage to %s and pulls them %s m toward you." % [rng, dmg, who, _n(a.pull_distance)]
+			if _field(a, "leash_duration", 0.0) > 0.0:
+				s += " The line holds them for %s s: if they get more than %s m from you, it snaps taut and stuns them for %s s." % [_n(a.leash_duration), _n(a.leash_range), _ranked(a, "leash_stun", "leash_stun_per_rank", rank)]
+		"pin_shot":
+			s = "Fires a shot up to %s m that hits the first enemy for %s damage. It flies on %s m: if it reaches a second enemy or a wall%s, both are stunned for %s s instead." % [rng, dmg, _n(a.pin_distance), " or tower" if _field(a, "pin_on_towers", false) else "", _ranked(a, "pin_stun", "pin_stun_per_rank", rank)]
+		"ally_pull":
+			s = "Reels the ally nearest the cursor within %s m %d%% of the way to you (stunned or not) and shields them for %s for %s s." % [rng, roundi(a.pull_share * 100.0), dmg, dur]
+			if _field(a, "ally_heal_share", 0.0) > 0.0:
+				s += " Also heals them for %d%% of the shield." % roundi(a.ally_heal_share * 100.0)
+		"corridor":
+			s = "Opens a one-way corridor up to %s m long toward the cursor for %s s, across walls and off-lane space. Any champion who steps into its mouth%s rides it to the end at %sx speed and can't act until they exit." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dur, " (allies only)" if _field(a, "allies_only", false) else ", ally or enemy,", _n(a.ride_speed_mult)]
+			if _field(a, "exit_move_speed_pct", 0.0) > 0.0:
+				s += " Allies exiting gain %d%% move speed for %s s." % [roundi(a.exit_move_speed_pct * 100.0), _n(a.exit_buff_duration)]
+			if _field(a, "exit_pulse_radius", 0.0) > 0.0:
+				s += " Each ally's exit freezes enemies within %s m for %s s." % [_n(a.exit_pulse_radius), _n(a.exit_pulse_stun)]
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			if a.delay > 0.05:
@@ -137,7 +151,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse"]
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot"]
 
 
 static func _ally_target(a: AbilityData) -> String:

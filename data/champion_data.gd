@@ -10,9 +10,10 @@ extends Resource
 @export_group("Story")
 ## Short descriptor shown under the name, e.g. "Courier pilot".
 @export var title := ""
-## Halcyon, Kestrel or Drifter (corridor freelancer). Story only: any
+## Halcyon, Kestrel, Drifter (corridor freelancer) or Home (came through
+## the relay from the home side: Astronaut). Story only: any
 ## champion can play for either team.
-@export_enum("Halcyon", "Kestrel", "Drifter") var faction: String = "Drifter"
+@export_enum("Halcyon", "Kestrel", "Drifter", "Home") var faction: String = "Drifter"
 ## One or two sentences of background.
 @export_multiline var lore := ""
 ## How the champion plays, in a sentence or two, for the pick screen.

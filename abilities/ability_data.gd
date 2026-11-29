@@ -43,11 +43,25 @@ extends Resource
 ## reveal:    a scan probe flies to the cursor (up to cast_range) and, after
 ##             `delay`, reveals a `radius` circle for `duration` seconds, enemy
 ##             wards included; those wards are blinded (reveal nothing) as long.
+## ally_pull: reels the allied champion nearest the cursor within cast_range
+##             (never the caster) `pull_share` of the way to the caster over
+##             `delay` seconds (it works on stunned allies), then shields it for
+##             `duration` seconds; with `ally_heal_share` it is also healed.
+## pin_shot:  a skillshot that stuns the first enemy it hits for stun_duration,
+##             then flies on `pin_distance` meters: if it reaches a second enemy
+##             or a wall, rock or the map's edge (a tower too with
+##             `pin_on_towers`), both are stunned for `pin_stun` instead.
+## corridor:  opens a one-way corridor from the caster toward the cursor,
+##             cast_range long and `width` wide, for `duration` seconds. Any
+##             champion who steps into its mouth, ally or enemy (allies only
+##             with `allies_only`), rides it to the far end at
+##             `ride_speed_mult` times its move speed and can't act until it
+##             gets there. See abilities/corridor_effect.gd.
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
-## repulse) also applies `stun_duration` and `slow_pct` / `slow_duration` to
+## repulse, pin_shot) also applies `stun_duration` and `slow_pct` / `slow_duration` to
 ## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too).
 ## With cast_range 0, an area lands on the caster itself.
 ##
@@ -64,7 +78,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -109,10 +123,46 @@ extends Resource
 @export var attack_speed_pct := 0.0
 ## ally_dash: share of the ally's incoming damage taken by the caster (0.3 = 30%).
 @export var guard_share := 0.0
+## ally_pull: share of the distance to the caster the ally is reeled in
+## (0.7 = 70%).
+@export var pull_share := 0.0
+## ally_pull: also heals the ally for this share of the shield amount.
+@export var ally_heal_share := 0.0
 ## Bonus damage on each hit as a share of the target's missing health
 ## (0.1 = 10% of missing health). Works on empower and on every ability that
 ## hits enemies.
 @export var missing_hp_ratio := 0.0
+
+@export_group("Tethers, pins and corridors")
+## hook: the enemy hit is leashed to the caster for this many seconds. If it
+## gets more than `leash_range` meters away while leashed, the line snaps and
+## it is stunned for `leash_stun` seconds.
+@export var leash_duration := 0.0
+@export var leash_range := 6.0
+@export var leash_stun := 0.0
+## pin_shot: how far the shot flies on after the first hit, and the stun when
+## it pins the target into a second enemy or a wall.
+@export var pin_distance := 0.0
+@export var pin_stun := 0.0
+## pin_shot: towers count as a wall to pin against.
+@export var pin_on_towers := false
+## corridor: riders move at this many times their move speed.
+@export var ride_speed_mult := 3.0
+## corridor: only allied champions can enter.
+@export var allies_only := false
+## corridor: allies who reach the far end get this much move speed for
+## exit_buff_duration seconds.
+@export var exit_move_speed_pct := 0.0
+@export var exit_buff_duration := 0.0
+## corridor: an ally reaching the far end sends out a pulse this wide that
+## freezes (stuns) each enemy inside for exit_pulse_stun seconds, once per
+## enemy per corridor. 0 = no pulse.
+@export var exit_pulse_radius := 0.0
+@export var exit_pulse_stun := 0.0
+## Each field sample the caster has collected (see PassiveData "Field
+## samples") adds this much to cast_range, up to sample_range_cap meters.
+@export var cast_range_per_sample := 0.0
+@export var sample_range_cap := 0.0
 
 @export_group("Talent effects")
 ## These are usually 0 in a champion's data and switched on by talents
@@ -158,6 +208,9 @@ extends Resource
 @export var stun_per_rank := 0.0
 @export var slow_pct_per_rank := 0.0
 @export var radius_per_rank := 0.0
+@export var cast_range_per_rank := 0.0
+@export var leash_stun_per_rank := 0.0
+@export var pin_stun_per_rank := 0.0
 ## Champion levels at which each rank can be learned. Empty = the defaults
 ## in data/leveling.tres (basic abilities 1/3/5/7, ultimate 6/12/18).
 @export var rank_levels: PackedInt32Array = PackedInt32Array()
@@ -176,7 +229,7 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse"] \
+	return kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot"] \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
@@ -198,6 +251,9 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.stun_duration = maxf(0.0, stun_duration + stun_per_rank * n)
 	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.9)
 	c.radius = maxf(0.1, radius + radius_per_rank * n)
+	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
+	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
+	c.pin_stun = maxf(0.0, pin_stun + pin_stun_per_rank * n)
 	for f in mods:
 		if not (f in c):
 			continue

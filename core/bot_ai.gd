@@ -215,6 +215,8 @@ func _think_lane(hp_ratio: float) -> void:
 	# that will die soon, otherwise hold position behind the wave.
 	if champ.is_winding_up():
 		return
+	if _try_collect_sample():
+		return
 	var hold := _hold_position()
 	if Game.flat_dist(champ.global_position, hold) > 0.6:
 		champ.order_move(hold)
@@ -222,6 +224,27 @@ func _think_lane(hp_ratio: float) -> void:
 		var push = _push_target()
 		if push != null:
 			champ.order_attack(push)
+
+
+## Walks over a field sample of its team's (Astronaut's passive) when one is
+## close and no enemy champion is near it. Returns true if it went for one.
+func _try_collect_sample() -> bool:
+	var best = null
+	var best_d := 9.0
+	for smp in FieldSample.all():
+		if smp.team != champ.team or smp.visual_only:
+			continue
+		var d: float = Game.flat_dist(champ.global_position, smp.global_position)
+		if d < best_d and not _in_enemy_tower_range(smp.global_position, 1.0):
+			best_d = d
+			best = smp
+	if best == null:
+		return false
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(e.global_position, best.global_position) < 6.0:
+			return false
+	champ.order_move(best.global_position)
+	return true
 
 
 ## Spends skill points: R whenever it can be ranked, then an open talent,
@@ -810,6 +833,15 @@ func _try_abilities(hp_ratio: float) -> bool:
 					return champ.cast(k, champ.global_position)
 				if dist <= 6.0 and a.attack_speed_pct > 0.0 and champ.in_attack_range(enemy):
 					return champ.cast(k, champ.global_position)
+			"pin_shot":
+				if dist <= a.cast_range:
+					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
+			"corridor":
+				# Chase down a low enemy out of reach when its team is ahead.
+				var low: bool = enemy.hp < enemy.max_hp * 0.35
+				if low and dist > 8.0 and dist <= a.cast_range and hp_ratio > 0.5 and _numbers_advantage() >= 1 \
+						and not _in_enemy_tower_range(enemy.global_position, 2.0):
+					return champ.cast(k, enemy.global_position)
 			"dash", "blink":
 				pass
 	return false
@@ -1079,7 +1111,27 @@ func _try_support() -> bool:
 				var t = _threatened_ally(maxf(a.cast_range, a.ally_radius))
 				if t != null:
 					return champ.cast(k, t.global_position)
+			"ally_pull":
+				# Reel in an ally who is low or stunned with an enemy on top of it.
+				var t = _ally_in_danger(a.cast_range, 0.4, 5.0)
+				if t == null:
+					t = _stunned_ally_in_danger(a.cast_range)
+				if t != null and Game.flat_dist(t.global_position, champ.global_position) > 3.0:
+					return champ.cast(k, t.global_position)
 	return false
+
+
+## Another allied champion within `max_range` that is stunned with an enemy
+## champion close to it, or null.
+func _stunned_ally_in_danger(max_range: float):
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team) or u == champ:
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > max_range + u.radius:
+			continue
+		if u.is_stunned() and _enemy_champion_near(u, 4.0):
+			return u
+	return null
 
 
 ## The most hurt allied champion (itself included) within `max_range`
@@ -1519,4 +1571,8 @@ func _retreat() -> void:
 			champ.cast(k, champ.global_position)
 		if a.kind == "shield" and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
+		if a.kind == "corridor" and champ.can_cast(k) and _enemy_valid() and enemy.is_champion:
+			# Fling itself home through the corridor (it rides from its own feet).
+			champ.cast(k, home)
+			return
 	champ.order_move(home)

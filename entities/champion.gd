@@ -143,6 +143,12 @@ var amplify_time := 0.0
 ## Passive state: internal cooldown left and auto-attacks counted.
 var passive_cooldown_left := 0.0
 var attack_counter := 0
+## Field samples (PassiveData "Field samples"): how many this champion's
+## team has collected for it, and the match time the next one drifts in.
+var samples_collected := 0
+var _sample_next := -1.0
+## Charged Glove bonuses waiting for the attack that carries them to land.
+var _charged_landing: Array = []
 ## Heal over time from abilities (ally_heal with a duration).
 var hot_rate := 0.0
 var hot_time := 0.0
@@ -418,6 +424,8 @@ func _simulate(delta: float) -> void:
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
+	if data != null and data.passive != null and data.passive.sample_interval > 0.0:
+		_tick_samples()
 	if hot_time > 0.0:
 		heal(hot_rate * minf(delta, hot_time), hot_source)
 		hot_time = maxf(0.0, hot_time - delta)
@@ -682,6 +690,9 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
 	var a: AbilityData = abilities[key]
+	# Ally-only abilities (Lifeline) with no ally in range cost nothing.
+	if AbilityRunner.why_no_target(self, a, target_point) != "":
+		return false
 	cancel_recall()
 	cancel_attack()
 	mana -= a.mana_cost
@@ -1034,7 +1045,17 @@ func _refresh_ability(key: String) -> void:
 	var mods := {}
 	for opt in picked_talents():
 		opt.add_mods_for(key, mods)
-	var a: AbilityData = base_abilities[key].at_rank(ranks.get(key, 0), mods)
+	var base: AbilityData = base_abilities[key]
+	if data != null and data.passive != null and not data.passive.milestones.is_empty():
+		var m: Dictionary = data.passive.milestone_mods(samples_collected).get(key, {})
+		for f in m:
+			mods[f] = m[f] if typeof(m[f]) == TYPE_BOOL else float(mods.get(f, 0.0)) + float(m[f])
+	if base.cast_range_per_sample > 0.0 and samples_collected > 0:
+		var bonus := base.cast_range_per_sample * samples_collected
+		if base.sample_range_cap > 0.0:
+			bonus = minf(bonus, base.sample_range_cap)
+		mods["cast_range"] = float(mods.get("cast_range", 0.0)) + bonus
+	var a: AbilityData = base.at_rank(ranks.get(key, 0), mods)
 	abilities[key] = a
 	if a.charges > 1:
 		if charges.has(key):
@@ -1129,6 +1150,39 @@ func _fire_passive(p: PassiveData, target) -> void:
 					cooldowns[k] = maxf(0.0, cooldowns[k] - amt)
 
 
+## The passive's value of `field` with talents' passive_mods added.
+func passive_value(field: String) -> float:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or not (field in p):
+		return 0.0
+	var v := float(p.get(field))
+	for opt in picked_talents():
+		v += float(opt.passive_mods.get(field, 0.0))
+	return v
+
+
+## Field samples: drops the next one when it is due and there is room.
+func _tick_samples() -> void:
+	var p: PassiveData = data.passive
+	if _sample_next < 0.0:
+		_sample_next = p.sample_start
+	if Game.match_time < _sample_next or Game.world == null:
+		return
+	_sample_next = Game.match_time + maxf(passive_value("sample_interval"), 1.0)
+	if FieldSample.count_for(self) >= p.sample_max:
+		return
+	FieldSample.drop(self, p.sample_radius)
+
+
+## Called when an ally walks over one of this champion's samples. Abilities
+## are rebuilt, since samples lengthen ranges and unlock milestones.
+func add_sample() -> void:
+	samples_collected += 1
+	for k in ability_order:
+		_refresh_ability(k)
+	Game.emit_fx("passive", self, null, {"target": null})
+
+
 ## Heals `total` health spread over `duration` seconds. A stronger heal over
 ## time replaces a weaker one.
 func apply_heal_over_time(total: float, duration: float, source = null) -> void:
@@ -1180,6 +1234,16 @@ func _release_attack(t) -> void:
 				bonus_next_attack += p.amount_for(self)
 				passive_cooldown_left = p.cooldown
 				Game.emit_fx("passive", self, null, {"target": t})
+	var charged := 0.0
+	if p != null and p.trigger == "charged_attack" and t != null and not t.is_structure and passive_cooldown_left <= 0.0:
+		charged = p.amount_for(self)
+		passive_cooldown_left = p.cooldown
+		Game.emit_fx("passive", self, null, {"target": t})
+	# Every attack queues an entry so the bonus lands with the attack that carried it.
+	if p != null and p.trigger == "charged_attack":
+		_charged_landing.append(charged)
+		if _charged_landing.size() > 4:
+			_charged_landing.pop_front()
 	if empower_ability != null:
 		# Melee attacks land inside super._release_attack; shots land later.
 		_empower_landing.append(empower_ability)
@@ -1360,6 +1424,14 @@ func apply_wounds(strength: float, duration: float) -> void:
 func _on_attack_landed(target, amount: float) -> void:
 	if lifesteal > 0.0:
 		heal(amount * lifesteal, self)
+	if not _charged_landing.is_empty():
+		var bonus: float = _charged_landing.pop_front()
+		if bonus > 0.0 and target != null and is_instance_valid(target) and target.alive and target.team != team:
+			var p: PassiveData = data.passive
+			target.take_damage(bonus, self, p.damage_type_id())
+			if p.slow_pct > 0.0 and p.duration > 0.0 and is_instance_valid(target) and target.alive:
+				target.apply_slow(p.slow_pct, p.duration)
+				target.mark_cc(self, p.duration, false)
 	if not _empower_landing.is_empty():
 		var a: AbilityData = _empower_landing.pop_front()
 		if target != null and is_instance_valid(target) and target.team != team and not target.is_structure:
@@ -1423,6 +1495,7 @@ func _on_death(killer) -> void:
 	shield = 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
+	_charged_landing.clear()
 	knocked = false
 	haste_time = 0.0
 	amplify_time = 0.0
