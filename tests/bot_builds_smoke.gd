@@ -7,7 +7,8 @@ extends Node
 ## 2. A bot picks one of its Voyager's recommended paths (Champion.build_path)
 ##    and shops along it, falling back to its class build without one.
 ## 3. Given the gold, a bot fills its six slots along every path, selling
-##    its starter for room when the slots run out. It skips a flex pick that
+##    its starter for room when the slots run out. A path with more picks
+##    than slots drops random flex picks (4 seeds per path here). It skips a flex pick that
 ##    is the resist twin of an item already on the path ("instead of" picks),
 ##    and items the shop would refuse anyway (a third active item, or a
 ##    second item of the same unique group).
@@ -80,7 +81,7 @@ func _run() -> void:
 			continue
 		with_paths += 1
 		for p in paths:
-			if _filtered(p) == c.build_path:
+			if _on_path(c.build_path, p):
 				on_path += 1
 				break
 	_check(with_paths > 0 and on_path == with_paths, "%d of %d bots with paths shop along one of them" % [on_path, with_paths])
@@ -102,42 +103,53 @@ func _run() -> void:
 	var bot: Champion = brain.champ
 	var finished := {}
 	var failed := []
+	var rng2 := RandomNumberGenerator.new()
 	for key in builds.builds:
-		for path in builds.builds[key]:
-			var ids := _filtered(path)
-			_reset(bot)
-			bot.build_path = ids
-			for step in 12:
-				bot.gold += 2500
-				brain._shop()
-			# The build after resist swaps; what fits in the six slots once the
-			# starter is sold must all be bought.
-			var missing := []
-			var room := Inventory.ITEM_SLOTS
-			for id in Shop.recommended_build(bot):
-				var it := Shop.get_item(id)
-				if it.tier == "starter" or it.is_consumable() or it.ward_slot:
-					continue
-				if bot.inventory.has_item(id):
-					finished[id] = true
-					room -= 1
-				elif room > 0 and not (Shop.active_limit_reached(bot.inventory, it) or Shop.group_conflict(bot.inventory, it)):
-					missing.append(id)
-			if not missing.is_empty():
-				failed.append("%s/%s misses %s" % [key, path.get("name", "?"), missing])
-				if failed.size() <= 3:
-					print("  path %s, build %s, inventory %s, gold %d" % [ids, Shop.recommended_build(bot), bot.inventory.slots.map(func(x): return x.id if x else "-"), bot.gold])
+		var data: Resource = load("res://data/%s.tres" % key)
+		for pi in builds.builds[key].size():
+			var path: Dictionary = builds.builds[key][pi]
+			for run in 4:
+				rng2.seed = run
+				var ids := Shop.bot_build_path(data, rng2, pi)
+				_reset(bot)
+				bot.build_path = ids
+				for step in 12:
+					bot.gold += 2500
+					brain._shop()
+				# The build after resist swaps; what fits in the six slots once the
+				# starter is sold must all be bought.
+				var missing := []
+				var room := Inventory.ITEM_SLOTS
+				for id in Shop.recommended_build(bot):
+					var it := Shop.get_item(id)
+					if it.tier == "starter" or it.is_consumable() or it.ward_slot:
+						continue
+					if bot.inventory.has_item(id):
+						finished[id] = true
+						room -= 1
+					elif room > 0 and not (Shop.active_limit_reached(bot.inventory, it) or Shop.group_conflict(bot.inventory, it)):
+						missing.append(id)
+				if not missing.is_empty():
+					failed.append("%s/%s misses %s" % [key, path.get("name", "?"), missing])
+					if failed.size() <= 3:
+						print("  path %s, build %s, inventory %s, gold %d" % [ids, Shop.recommended_build(bot), bot.inventory.slots.map(func(x): return x.id if x else "-"), bot.gold])
 	_check(failed.is_empty(), "bots fill their slots along every path %s" % ("" if failed.is_empty() else str(failed)))
 	for id in ONCE_UNFINISHED:
 		_check(finished.has(id), "a bot finishes %s" % Shop.get_item(id).display_name)
 
 
-func _filtered(path: Dictionary) -> Array:
-	var out := []
-	for id in ChampionBuilds.path_items(path):
-		if Shop.get_item(str(id)) != null and not out.has(str(id)) and not Shop._twin_listed(str(id), out):
-			out.append(str(id))
-	return out
+## True if `ids` holds the path's starter, boots and core items and nothing
+## that is not on the path (flex picks may be dropped to fit the slots).
+func _on_path(ids: Array, path: Dictionary) -> bool:
+	var all := ChampionBuilds.path_items(path)
+	for id in ids:
+		if not all.has(id):
+			return false
+	var fixed: Array = [path["start"][0], path["boots"][0]] + path.get("core", []).map(func(pick): return pick[0])
+	for id in fixed:
+		if Shop.get_item(id) != null and not ids.has(id):
+			return false
+	return ids.size() > 0
 
 
 func _reset(c: Champion) -> void:
