@@ -64,6 +64,8 @@ signal unit_died(victim_id: int, killer_id: int)
 signal props_received(props: Dictionary)
 ## A line for the HUD feed (team system events, or why G did nothing).
 signal notice_received(text: String, color: Color)
+## A teammate's ping (core/pings.gd). Only your own team's pings arrive.
+signal ping_received(type: int, pos: Vector3, sender: String, label: String)
 signal match_over(winner_team: int)
 signal disconnected
 
@@ -77,7 +79,7 @@ signal disconnected
 ## 12: base teleport online. 13: map choice and the leader's lobby settings.
 ## 14: post-game stats rows ride with the match result. 15: stat points.
 ## 16: ability charges in the private state, for talents).
-const PROTOCOL_VERSION := 18
+const PROTOCOL_VERSION := 19
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -347,6 +349,7 @@ func attach_world(w) -> void:
 		Game.fx.connect(_on_game_fx)
 	_new_fx_events.clear()
 	w.child_entered_tree.connect(_on_world_child)
+	Pings.ensure().pinged.connect(_on_ping_placed)
 	var ts = Game.team_systems
 	if ts != null:
 		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
@@ -975,6 +978,20 @@ func _props_state() -> Dictionary:
 	if ts.drop != null and is_instance_valid(ts.drop):
 		drop = [ts.drop.global_position.x, ts.drop.global_position.z, ts.drop.time_left]
 	return {"ruins": ruins, "drop": drop}
+
+
+## A ping was placed on the server (a player's, or a bot's answer): send it
+## to that team's players only, except the one who sent it (they drew it
+## when they pinged).
+func _on_ping_placed(ping: Dictionary) -> void:
+	if not is_server:
+		return
+	var pos := Vector2(ping.pos.x, ping.pos.z)
+	for peer_id in _peers:
+		var c = _peers[peer_id].champ
+		if peer_id == ping.get("peer", 0) or c == null or not is_instance_valid(c) or c.team != ping.team:
+			continue
+		_ping.rpc_id(peer_id, ping.type, pos, ping.sender, ping.label)
 
 
 func _notice_all(text: String, color: Color) -> void:
@@ -1632,6 +1649,28 @@ func send_use_consumable(item_id: String) -> void: rpc_use_consumable.rpc_id(1, 
 func send_swap_slots(a: int, b: int) -> void: rpc_swap_slots.rpc_id(1, a, b)
 
 
+func send_ping(type: int, p: Vector3) -> void: rpc_ping.rpc_id(1, type, Vector2(p.x, p.z))
+
+
+## V / Alt + click: a ping for the sender's team. It has its own spam limit
+## (data/ping_rules.tres), not the order budget, and is passed on to that
+## team only (_on_ping_placed). Dead players can ping too.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_ping(type: int, pos: Vector2) -> void:
+	if not is_server or phase != PHASE_MATCH or Game.game_over:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peers.has(peer_id) or not Pings.valid_type(type) or not _ok_pos(pos):
+		return
+	var c = _peers[peer_id].champ
+	if c == null or not is_instance_valid(c):
+		return
+	var pings := Pings.ensure()
+	if not pings.take_token(c, pings.rules.server_slack):
+		return
+	pings.place(c.team, type, _ground(pos), c.unit_name, false, c, peer_id)
+
+
 ## D / F: utility spell `index` (0 or 1). Revive works while dead. The
 ## server says why if the spell did nothing.
 @rpc("any_peer", "call_remote", "reliable")
@@ -1782,6 +1821,11 @@ func _props(props: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _notice(text: String, color: Color) -> void:
 	notice_received.emit(text, color)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _ping(type: int, pos: Vector2, sender: String, label: String) -> void:
+	ping_received.emit(type, Vector3(pos.x, 0.0, pos.y), sender, label)
 
 
 @rpc("authority", "call_remote", "reliable")

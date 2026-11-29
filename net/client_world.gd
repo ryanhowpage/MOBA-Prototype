@@ -84,6 +84,7 @@ func _boot() -> void:
 	net.notice_received.connect(func(text: String, col: Color) -> void:
 		if _hud != null:
 			_hud.notice(text, col))
+	net.ping_received.connect(_on_ping_received)
 	net.match_over.connect(_on_match_over)
 	net.welcomed.connect(_on_welcomed)
 	net.disconnected.connect(_on_disconnected)
@@ -580,6 +581,11 @@ func _on_effects(effects: Array) -> void:
 
 ## Tower ruins (recapture with G) and the salvage drop, drawn with the offline
 ## classes. Their logic runs on the server; here they only show where they are.
+## A teammate's ping from the server (core/pings.gd draws it).
+func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -> void:
+	Pings.ensure().show_remote(type, pos, sender, label)
+
+
 func _on_props(props: Dictionary) -> void:
 	var ruins: Array = props.get("ruins", [])
 	while _ruins.size() > ruins.size():
