@@ -15,7 +15,7 @@ extends Node
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
-	"crit"]
+	"crit", "rooted", "knocked_up"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -87,12 +87,20 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			if info.has("dur"):
 				ev["dur"] = info["dur"]
 		ev["tgt"] = info.get("target")
+		# Alternating passives (Chorus): which effect comes next, so puppets show it.
+		if kind == "passive" and unit != null and unit.get("passive_alternate") != null \
+				and unit.data != null and unit.data.passive != null and unit.data.passive.has_alternate():
+			ev["ch"] = 1 if unit.passive_alternate else 0
 	elif a != null:
 		ev["st"] = FxCatalog.key_for(caster, a, info)
 		ev["ak"] = a.kind
 		ev["dur"] = a.duration
 		ev["rng"] = a.cast_range
 		ev["dl"] = a.delay
+		if kind == "rooted":
+			ev["dur"] = a.root_duration
+		elif kind == "knocked_up":
+			ev["dur"] = a.stun_duration
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
 	if kind == "crit":
@@ -115,7 +123,20 @@ static func play(ev: Dictionary) -> void:
 		"ability_hit", "spell_hit":
 			AbilityFx.impact(ev)
 		"passive":
+			var pu = ev.get("unit")
+			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
+				pu.passive_alternate = int(ev["ch"]) == 1
 			AbilityFx.passive(ev)
+		"rooted", "knocked_up":
+			# Offline the unit already has it; a puppet learns it here and
+			# StatusFx shows it until that match time runs out.
+			var ru = ev.get("unit")
+			if ru != null and is_instance_valid(ru) and ru.get("puppet") == true:
+				var until: float = Game.match_time + float(ev.get("dur", 0.0))
+				if ev["e"] == "rooted":
+					ru.root_until = maxf(ru.root_until, until)
+				else:
+					ru.airborne_until = maxf(ru.airborne_until, until)
 		"recall_depart":
 			RecallFx.depart(ev)
 		"recall_done":

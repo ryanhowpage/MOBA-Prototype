@@ -33,6 +33,9 @@ const COL_XP := Color(0.75, 0.45, 1.0)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_READY := Color(0.55, 0.8, 1.0)
 const COL_NO_MANA := Color(0.25, 0.35, 0.8)
+## Passives that alternate (Chorus): the first effect (a protective chord) and the alternate.
+const COL_CHORD := DarkRelay.CRIT_SPELL
+const COL_CHORD_ALT := Color(1.0, 0.45, 0.7)
 const COL_EMPOWER := Color(1.0, 0.8, 0.3)
 const COL_LEARN := Color(1.0, 0.78, 0.2)
 const COL_PASSIVE := Color(0.75, 0.55, 1.0)  ## Lighter than DarkRelay.NEBULA so it reads on the panel.
@@ -237,6 +240,14 @@ func _draw_passive(font: Font) -> void:
 		for i in n:
 			var px := r.position.x + 4 + i * (r.size.x - 8) / n
 			draw_rect(Rect2(px, r.end.y - 7, (r.size.x - 8) / n - 2, 4), COL_PASSIVE if i < champ.attack_counter else Color(0.25, 0.22, 0.32))
+	if p.has_alternate():
+		# Which of the two alternating effects fires next (Chorus's chords),
+		# as a colored tab under the icon with its name.
+		var alt: bool = champ.passive_alternate
+		var tab := Rect2(r.position.x, r.end.y + 2, 64.0, 12)
+		draw_rect(tab, Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(tab.position, Vector2(3, tab.size.y)), COL_CHORD_ALT if alt else COL_CHORD)
+		_text(font, tab.position + Vector2(3, 10), p.alternate_label if alt else p.effect_label, 9, COL_CHORD_ALT if alt else COL_CHORD, tab.size.x - 3, HORIZONTAL_ALIGNMENT_CENTER)
 	if p.sample_interval > 0.0:
 		# Field samples collected, bottom right.
 		draw_rect(Rect2(r.end - Vector2(22, 16), Vector2(20, 14)), Color(0, 0, 0, 0.75))

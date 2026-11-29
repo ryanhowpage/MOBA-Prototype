@@ -156,6 +156,16 @@ var amplify_time := 0.0
 
 ## Passive state: internal cooldown left and auto-attacks counted.
 var passive_cooldown_left := 0.0
+## Alternating passives (Chorus): true when the next firing is the alternate
+## effect (Dissonance).
+var passive_alternate := false
+## Max health earned for the rest of the match (Ballast Plating roots on
+## enemy Voyagers). Never resets on death; a new match makes a new champion.
+var permanent_max_hp := 0.0
+## escort_aura (Keel): match time each ally (by instance id) can be escorted
+## again, and the timer between checks.
+var _escort_ready := {}
+var _aura_left := 0.0
 var attack_counter := 0
 ## Field samples (PassiveData "Field samples"): how many this champion's
 ## team has collected for it, and the match time the next one drifts in.
@@ -570,6 +580,8 @@ func _status_text() -> String:
 		return "  STUNNED"
 	if is_silenced():
 		return "  SILENCED"
+	if is_rooted():
+		return "  ROOTED"
 	if is_slowed():
 		return "  slowed"
 	if is_guarded():
@@ -633,6 +645,8 @@ func _simulate(delta: float) -> void:
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	if data != null and data.passive != null and data.passive.sample_interval > 0.0:
 		_tick_samples()
+	if data != null and data.passive != null and data.passive.effect == "escort_aura":
+		_tick_escort(delta)
 	if hot_time > 0.0:
 		heal(hot_rate * minf(delta, hot_time), hot_source)
 		hot_time = maxf(0.0, hot_time - delta)
@@ -878,6 +892,8 @@ func can_cast(key: String) -> bool:
 	if ranks.get(key, 0) <= 0:
 		return false
 	var a: AbilityData = abilities[key]
+	if is_rooted() and a.is_mobility():
+		return false
 	if a.charges > 1:
 		return charges.get(key, 0) > 0 and mana >= a.mana_cost
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
@@ -1348,10 +1364,17 @@ func _passive_event(trigger: String, target) -> void:
 
 func _fire_passive(p: PassiveData, target) -> void:
 	passive_cooldown_left = p.cooldown
-	Game.emit_fx("passive", self, null, {"target": target})
+	var eff: String = p.effect
+	var as_alt := false
+	if p.has_alternate():
+		if passive_alternate:
+			eff = p.alternate_effect
+			as_alt = true
+		passive_alternate = not passive_alternate
+	Game.emit_fx("passive", self, null, {"target": target, "effect": eff})
 	var amt := p.amount_for(self)
 	var t_ok: bool = target != null and is_instance_valid(target) and target.alive and target.team != team
-	match p.effect:
+	match eff:
 		"bonus_damage":
 			if t_ok:
 				target.take_damage(amt, self, p.damage_type_id())
@@ -1374,11 +1397,37 @@ func _fire_passive(p: PassiveData, target) -> void:
 					continue
 				# Per-mode boost for what you give allies (ModeRules), not yourself.
 				var given: float = amt if u == self else amt * Game.mode_rules().ally_heal_shield_mult
-				if p.effect == "heal_allies":
+				if p.low_health_bonus > 0.0 and u.hp < u.max_hp * p.low_health_below:
+					given *= 1.0 + p.low_health_bonus
+				if eff == "heal_allies":
 					u.heal(given, self)
 				else:
 					u.grant_shield(given, p.duration, self)
-				Relics.on_support(self, u, "heal" if p.effect == "heal_allies" else "shield")
+				Relics.on_support(self, u, "heal" if eff == "heal_allies" else "shield")
+		"damage_enemies":
+			# Chorus's Dissonance: light damage to every enemy Voyager close by.
+			var reach: float = p.alternate_radius if as_alt and p.alternate_radius > 0.0 else p.radius
+			for e in Game.enemies_of(team):
+				if not (is_instance_valid(e) and e.alive and e.is_champion and e.targetable):
+					continue
+				if Game.flat_dist(e.global_position, global_position) <= reach + e.radius:
+					e.take_damage(amt, self, p.damage_type_id())
+		"cleave_heal":
+			# The attack already hit the target (it may have died to it).
+			var hits := 0
+			var center := global_position
+			if target != null and is_instance_valid(target) and target.team != team:
+				hits = 1
+				center = target.global_position
+			for e in Game.enemies_of(team):
+				if e == target or not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+					continue
+				if Game.flat_dist(center, e.global_position) > p.radius + e.radius:
+					continue
+				e.take_damage(attack_damage, self, attack_damage_type)
+				hits += 1
+			if hits > 0:
+				heal(amt * hits, self)
 		"haste_self":
 			apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
 		"mana_restore":
@@ -1387,6 +1436,58 @@ func _fire_passive(p: PassiveData, target) -> void:
 			for k in cooldowns:
 				if not base_abilities.has(k) or not base_abilities[k].is_ultimate():
 					cooldowns[k] = maxf(0.0, cooldowns[k] - amt)
+
+
+## Keel's Full Escort, a few times a second: each ally Keel comes close to
+## gets speed and a shield, once per ally every ally_cooldown seconds.
+func _tick_escort(delta: float) -> void:
+	_aura_left -= delta
+	if _aura_left > 0.0:
+		return
+	_aura_left = 0.25
+	var p: PassiveData = data.passive
+	for u in Game.units:
+		if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+			continue
+		if Game.flat_dist(u.global_position, global_position) > p.radius + u.radius:
+			continue
+		var id: int = u.get_instance_id()
+		if Game.match_time < float(_escort_ready.get(id, -1.0)):
+			continue
+		_escort_ready[id] = Game.match_time + p.ally_cooldown
+		u.apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
+		var amt: float = p.amount_for(self) * Game.mode_rules().ally_heal_shield_mult
+		if amt > 0.0:
+			u.grant_shield(amt, p.duration, self)
+			Relics.on_support(self, u, "shield")
+		apply_haste(p.move_speed_pct, 0.0, p.duration)
+		Game.emit_fx("passive", self, null, {"target": u, "effect": p.effect})
+
+
+## Adds `amount` max health (and as much current health) for the rest of the match.
+func add_permanent_health(amount: float) -> void:
+	if amount <= 0.0 or data == null:
+		return
+	permanent_max_hp += amount
+	recalculate_stats()
+
+
+## Health above this champion's base for its level.
+func bonus_health() -> float:
+	if data == null:
+		return 0.0
+	return maxf(0.0, max_hp - (data.max_hp + data.hp_per_level * float(level - 1)))
+
+
+## Kinetic Resist plus Energy Resist above this champion's base for its level
+## (items, talents, Halo Field and the like).
+func bonus_resists() -> float:
+	if data == null:
+		return 0.0
+	var lv := float(level - 1)
+	var ka := maxf(0.0, armor - (data.armor + data.armor_per_level * lv))
+	var ea := maxf(0.0, energy_resist - (data.energy_resist + data.energy_resist_per_level * lv))
+	return ka + ea + 2.0 * bonus_resist()
 
 
 ## The passive's value of `field` with talents' passive_mods added.
@@ -1601,7 +1702,7 @@ func recalculate_stats() -> void:
 			pct[k] = float(pct.get(k, 0.0)) + float(opt.stats_pct[k]) * n
 	var old_max_hp := max_hp
 	var old_max_mana := max_mana
-	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0))
+	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0)) + permanent_max_hp
 	max_mana = data.max_mana + data.mana_per_level * lv + float(b.get("max_mana", 0.0))
 	attack_damage = data.attack_damage + data.ad_per_level * lv + float(b.get("attack_damage", 0.0))
 	armor = data.armor + data.armor_per_level * lv + float(b.get("armor", 0.0))
@@ -1737,6 +1838,8 @@ func _on_death(killer) -> void:
 	stealthed = false
 	stun_time = 0.0
 	slow_time = 0.0
+	root_until = 0.0
+	airborne_until = 0.0
 	cancel_recall()
 	shield = 0.0
 	bonus_next_attack = 0.0

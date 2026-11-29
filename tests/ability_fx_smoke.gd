@@ -409,6 +409,12 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.blind_time = t
 		"leashed":
 			u.leash_time = t
+		"dissonant":
+			u.passive_alternate = on
+		"rooted":
+			u.root_until = Game.match_time + t if on else 0.0
+		"airborne":
+			u.airborne_until = Game.match_time + t if on else 0.0
 
 
 # ------------------------------------------------------------------ online

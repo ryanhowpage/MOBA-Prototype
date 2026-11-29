@@ -6,6 +6,8 @@ extends RefCounted
 static func scaled_damage(caster, a: AbilityData) -> float:
 	# Abilities grow through ranks (AbilityData.at_rank), not champion level.
 	var dmg: float = a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
+	if a.resist_ratio > 0.0 and caster.has_method("bonus_resists"):
+		dmg += a.resist_ratio * caster.bonus_resists()
 	if a.heal_shield_power_ratio > 0.0 and "heal_shield_power" in caster:
 		dmg *= 1.0 + a.heal_shield_power_ratio * caster.heal_shield_power
 	return dmg
@@ -77,7 +79,11 @@ static func reel_ally(caster, t, a: AbilityData) -> void:
 	if dist > 0.05:
 		t.knock_to(t.global_position + to.normalized() * dist, maxf(dist / maxf(a.delay, 0.05), 6.0))
 	var amount := ally_amount(caster, t, scaled_damage(caster, a))
-	_give_shield(t, amount, a.duration, caster)
+	if amount > 0.0:
+		_give_shield(t, amount, a.duration, caster)
+	if a.damage_cut_pct > 0.0 and t.has_method("apply_damage_cut"):
+		# Tow Cable: the reeled ally takes less damage while it lasts.
+		t.apply_damage_cut(a.damage_cut_pct, a.duration)
 	if a.ally_heal_share > 0.0:
 		t.heal(amount * a.ally_heal_share, caster)
 		Relics.on_support(caster, t, "heal")
@@ -104,7 +110,11 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 	if a == null or target == null or not is_instance_valid(target) or not target.alive:
 		return
 	if a.stun_duration > 0.0:
-		target.apply_stun(a.stun_duration)
+		if a.knockup:
+			if target.has_method("apply_knockup") and target.apply_knockup(a.stun_duration):
+				Game.emit_fx("knocked_up", target, null, {"ability": a})
+		else:
+			target.apply_stun(a.stun_duration)
 		Game.emit_fx("stunned", target, null, {"ability": a})
 	if a.slow_pct > 0.0 and a.slow_duration > 0.0:
 		target.apply_slow(a.slow_pct, a.slow_duration)
@@ -174,11 +184,13 @@ static func ally_recipients(caster, t, a: AbilityData) -> Array:
 
 ## The living allied champion nearest `point` within `max_range` of the caster,
 ## or the caster itself when no ally qualifies.
-static func ally_target(caster, point: Vector3, max_range: float):
+static func ally_target(caster, point: Vector3, max_range: float, with_minions := false):
 	var best = caster
 	var best_d: float = Game.flat_dist(caster.global_position, point)
 	for u in Game.units:
-		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team) or u == caster:
+		if not (is_instance_valid(u) and u.alive and u.team == caster.team) or u == caster:
+			continue
+		if not (u.is_champion or (with_minions and u is Minion)):
 			continue
 		if Game.flat_dist(caster.global_position, u.global_position) > max_range + u.radius:
 			continue
@@ -243,10 +255,62 @@ static func _give_shield(t, amount: float, duration: float, caster = null) -> vo
 static func _engage_land(caster, a: AbilityData) -> void:
 	if not is_instance_valid(caster) or not caster.alive:
 		return
+	var amt := a.self_shield
+	if a.self_shield_per_target > 0.0:
+		amt += a.self_shield_per_target * _champions_near(caster, a.radius)
+	if amt > 0.0:
+		if a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):
+			amt += a.bonus_hp_ratio * caster.bonus_health()
+		caster.grant_shield(amt, maxf(a.duration, 1.0), caster)
+		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 	var zone := AreaEffect.new()
 	zone.setup(caster, scaled_damage(caster, a), a.radius, 0.0, a)
 	Game.world.add_child(zone)
 	zone.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
+
+
+## Enemy champions within `r` of the caster (plus their own radius).
+static func _champions_near(caster, r: float) -> int:
+	var n := 0
+	for e in Game.enemies_of(caster.team):
+		if is_instance_valid(e) and e.alive and e.is_champion and e.targetable \
+				and Game.flat_dist(caster.global_position, e.global_position) <= r + e.radius:
+			n += 1
+	return n
+
+
+## How many allied champions of `caster` are dead right now.
+static func dead_allies(caster) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == caster.team and u != caster and not u.alive:
+			n += 1
+	return n
+
+
+## Roots every enemy within the ability's radius of the caster, and gives the
+## caster perm_hp_per_champion max health for each enemy Voyager caught.
+static func _root_around(caster, a: AbilityData) -> void:
+	var caught := 0
+	for e in Game.enemies_of(caster.team):
+		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+			continue
+		if Game.flat_dist(caster.global_position, e.global_position) > a.radius + e.radius:
+			continue
+		if not e.has_method("apply_root") or not e.apply_root(a.root_duration):
+			continue
+		e.mark_cc(caster, a.root_duration, false)
+		Game.emit_fx("rooted", e, null, {"ability": a, "source": caster})
+		if e.is_champion:
+			caught += 1
+	if caught > 0 and a.perm_hp_per_champion > 0.0 and caster.has_method("add_permanent_health"):
+		caster.add_permanent_health(a.perm_hp_per_champion * caught)
+	var ring := AreaEffect.new()
+	ring.setup(caster, 0.0, a.radius, 0.0, null)
+	ring.fx_style = FxCatalog.key_for(caster, a)
+	ring.visual_only = true
+	Game.world.add_child(ring)
+	ring.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 
 
 ## Damages the single enemy nearest the caster within the ability's radius,
@@ -346,15 +410,24 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.shield_time = a.duration
 			MatchStats.record_shield(caster, caster, caster.shield - before)
 			Relics.on_support(caster, caster, "shield")
+			if a.root_duration > 0.0:
+				_root_around(caster, a)
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
-			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
+			var main_t = ally_target(caster, point, a.cast_range, a.dash_to_ally)
+			if a.dash_to_ally and main_t != caster and is_instance_valid(main_t):
+				dash_to_unit(caster, main_t, maxf(a.speed, 10.0))
+			for u in ally_recipients(caster, main_t, a):
 				_give_shield(u, ally_amount(caster, u, amount), a.duration, caster)
+				if a.resist_buff > 0.0 and u.has_method("apply_resist_bonus"):
+					u.apply_resist_bonus(a.resist_buff, a.duration)
 				_ally_extras(u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"ally_heal":
 			# With a duration, the heal is spread over that time.
 			var amount := scaled_damage(caster, a)
+			if a.heal_per_dead_ally > 0.0:
+				amount *= 1.0 + a.heal_per_dead_ally * dead_allies(caster)
 			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
 				var given: float = ally_amount(caster, u, amount)
 				if a.duration > 0.0 and u.has_method("apply_heal_over_time"):
@@ -415,6 +488,17 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:
 				reel_ally(caster, t, a)
+		"guard_allies":
+			for u in Game.units:
+				if u == caster or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team):
+					continue
+				if Game.flat_dist(u.global_position, caster.global_position) > a.ally_radius + u.radius:
+					continue
+				u.set_guard(caster, a.guard_share, a.duration)
+				Game.emit_fx("guarded", u, null, {"ability": a, "guard": caster})
+			if a.resist_buff > 0.0 and caster.has_method("apply_resist_bonus"):
+				caster.apply_resist_bonus(a.resist_buff, a.duration)
+			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
 		"corridor":
 			var corridor := CorridorEffect.new()
 			corridor.setup(caster, origin, dir, a)
