@@ -98,11 +98,15 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 	var dest = transit_destination(caster, point)
 	if dest == null:
 		return "No allied tower or ward to transit to"
+	# Held weakly: a ward can expire during the channel, and a lambda that
+	# captured it directly logs an engine error when it runs.
+	var dest_ref: WeakRef = weakref(dest)
 	var arrive := func() -> void:
 		if not is_instance_valid(caster) or not caster.alive:
 			return
 		# The destination may have fallen during the channel: pick again.
-		var d = dest if (is_instance_valid(dest) and dest.alive) else transit_destination(caster, point)
+		var held = dest_ref.get_ref()
+		var d = held if (held != null and held.alive) else transit_destination(caster, point)
 		if d == null:
 			return
 		var spot: Vector3 = arrival_spot(caster, d)
