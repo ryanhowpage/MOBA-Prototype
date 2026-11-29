@@ -2,6 +2,14 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 192,
+			"date": "2026-11-29",
+			"title": "Null's Blink shield shows and sounds",
+			"notes": [
+				"Null, Blink: when Blink shields Null, a shell flashes around Null with a soft shield hum, online too. The Blink icon now shows the shield."
+			]
+		},
+		{
 			"pr": 191,
 			"date": "2026-11-29",
 			"title": "Null buffs: longer Blink with a shield, harder Void Edge and Event Void, faster Fade, Reset on assists",
