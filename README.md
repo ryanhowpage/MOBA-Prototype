@@ -142,6 +142,8 @@ Project > Export > Windows Desktop, or from a terminal:
 That writes a single `MOBA.exe` (game) and `MOBA.console.exe` (same game with a
 console window, handy for running a server). `build/` is not committed.
 
+> **BETA branch (`beta/nebula-touched`).** This branch is the Nebula-Touched test client: main plus Wane, Vigil, Hush, Spall and Crucible. It is named "Ryan's Relay BETA" (version `0.1.0-beta.nebula`, protocol 26), exports to `build/windows-beta/MOBA-BETA.exe`, and keeps its own settings folder, so it never overwrites or shares settings with the main client. Don't merge it into main until Ryan says so; rebase it on main to refresh the beta.
+
 **Network smoke tests (optional):** start a server, then run as many clients
 as you like:
 
