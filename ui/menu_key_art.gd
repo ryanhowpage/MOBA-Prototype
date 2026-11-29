@@ -16,6 +16,7 @@ const FADE := 1.6
 ## Clip, then its caption: the map, then the Voyagers on each side.
 const CLIPS := [
 	["res://art/menu/loops/prime_01_drones.ogv", "Relay Prime   ·   Lumen, Cordon, Breach   vs   Flashpoint, Bloom, Corona"],
+	["res://art/menu/loops/delta_01_three_teams.ogv", "The Delta   ·   Lumen, Cordon   vs   Bloom   vs   Glass, Coil"],
 	["res://art/menu/loops/prime_02_tower.ogv", "Relay Prime   ·   Beepis, Vesper   vs   Flashpoint, Salvor"],
 	["res://art/menu/loops/prime_03_lane.ogv", "Relay Prime   ·   Beepis, Vesper   vs   Flashpoint, Salvor"],
 	["res://art/menu/loops/prime_04_takedown.ogv", "Relay Prime   ·   Beepis, Vesper   vs   Flashpoint, Salvor"],
