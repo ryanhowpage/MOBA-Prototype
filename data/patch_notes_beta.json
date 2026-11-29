@@ -9,6 +9,7 @@
 			"notes": [
 				"Keel, new passive Full Escort (replaces Escort Rig): when Keel comes within 3.5 m of an allied Voyager, that ally gets 25% move speed, 15% attack speed and a shield of 40 (+8 per level, +20% NRG) for 3 s, and Keel gets the move speed too. Each ally can be escorted once every 12 s.",
 				"Keel, new Q Tow Cable (replaces Escort Burn): reels the ally nearest the cursor within 9 m 60% of the way to Keel, and they take 20% less damage for 1.5 s. Cooldown 16 / 15 / 14 / 13 s, 50 mana.",
+				"Keel, Brace: Keel now dashes to the shielded ally.",
 				"Keel, Anchor Drop: the 1 s stun is now a knock-up, and a shockwave out to 3.5 m slows enemies past the blast by 35% for 1.5 s.",
 				"Keel, new ultimate Last Line (replaces Full Escort): for 4 / 5 / 6 s, every allied Voyager within 8 m sends 40% of the damage it takes to Keel, and Keel gets +30 / 45 / 60 Kinetic Resist and Energy Resist. Cooldown 100 / 85 / 70 s, 100 mana.",
 				"Keel talents: Reinforced Cable (Tow Cable's damage cut 35%) replaces Afterburner Escort; Clear Skies now cleanses the towed ally; Iron Hull (Last Line takes 55%) and Wide Formation (Last Line +4 m, +1 s) replace Fleet Cleanse and Flank Speed."

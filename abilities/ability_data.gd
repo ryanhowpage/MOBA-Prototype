@@ -305,6 +305,9 @@ extends Resource
 ## The stun is a knock-up: hit enemies are thrown into the air for
 ## stun_duration (it acts as a stun and shows as airborne). Keel's Anchor Drop.
 @export var knockup := false
+## ally_shield: the caster also dashes to the chosen ally at `speed` (Keel's
+## Brace). A rooted caster can't cast it.
+@export var dash_to_ally := false
 ## area: a shockwave past `radius` out to this many meters slows the enemies
 ## it reaches by shockwave_slow_pct for shockwave_slow_duration (no damage).
 @export var shockwave_radius := 0.0
@@ -444,7 +447,8 @@ func deals_damage() -> bool:
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike"]
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike"] \
+		or (kind == "ally_shield" and dash_to_ally)
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.

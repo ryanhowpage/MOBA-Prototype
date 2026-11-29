@@ -513,6 +513,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					u.slow_time = 0.0
 				_ally_extras(u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
+			if a.dash_to_ally and main_t != caster and is_instance_valid(main_t):
+				dash_to_unit(caster, main_t, maxf(a.speed, 10.0))
 		"ally_heal":
 			# With a duration, the heal is spread over that time.
 			var amount := scaled_damage(caster, a)

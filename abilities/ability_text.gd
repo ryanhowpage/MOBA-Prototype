@@ -161,6 +161,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 					s += " You gain %s max health for the rest of the match for each enemy Voyager it roots." % _n(a.perm_hp_per_champion)
 		"ally_shield":
 			s = "Shields %s for %s for %s s." % [_ally_target(a), dmg, dur]
+			if _field(a, "dash_to_ally", false):
+				s += " You dash to the ally first."
 			if _field(a, "resist_buff", 0.0) > 0.0:
 				s += " Shielded Voyagers also get +%s Kinetic Resist and Energy Resist while it lasts." % _ranked(a, "resist_buff", "resist_buff_per_rank", rank)
 		"ally_heal":

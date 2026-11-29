@@ -364,7 +364,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	if a.kind == "repulse" and a.knockback < 0.0:
 		dist = clampf(a.radius - 1.0, 2.5, 6.0)
 	_place(enemy, me + fwd * dist)
-	if a.kind in ["ally_pull", "ally_link"]:
+	if a.kind in ["ally_pull", "ally_link"] or (a.kind == "ally_shield" and a.dash_to_ally):
 		_place(ally, me + Vector3(0, 0, minf(5.0, a.cast_range - 1.0)))
 	p.scatter_time = 0.0
 	p.targetable = true
@@ -504,6 +504,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
 			if a.also_caster:
 				_check(p.shield > 0.0, label + ": shields you too")
+			if a.dash_to_ally:
+				await _wait(0.5)
+				_check(_flat(p.global_position, ally.global_position) < ally_gap_before - 0.5, label + ": dashes you to the ally")
 		"ally_heal":
 			if a.duration > 0.0:
 				await _wait(minf(a.duration, 1.0))
