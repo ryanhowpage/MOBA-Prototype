@@ -218,6 +218,9 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.on_ability_hit(enemy)
 		"ability_cast":
 			p._passive_event("ability_cast", null)
+		"support_or_damage":
+			p._passive_heal_ready.clear()
+			enemy.take_damage(10.0, p, Unit.DMG_ENERGY)
 		"low_health":
 			p.hp = p.max_hp * (pd.threshold + 0.02)
 			p.take_damage(p.max_hp * 0.1, null)
@@ -248,6 +251,27 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = p.hp > before["hp"] + 1.0
 		"damage_enemies":
 			ok = enemy.hp < before["enemy_hp"] - 1.0
+		"heal_near_target":
+			ok = ally.hp > before["ally_hp"]
+			if ok:
+				# Each ally waits per_ally_cooldown; a shield on them doesn't heal again yet.
+				var hp_a: float = ally.hp
+				ally.grant_shield(30.0, 2.0, p)
+				_check(absf(ally.hp - hp_a) < 0.01, label + ": the same ally isn't healed again right away")
+				# Its own heal never sets it off again.
+				p._passive_heal_ready.clear()
+				p._in_passive_heal = true
+				p.on_support_or_damage(enemy)
+				p._in_passive_heal = false
+				_check(absf(ally.hp - hp_a) < 0.01, label + ": its own heal doesn't trigger it")
+				# Shielding an ally fires it once the cooldown is over.
+				p._passive_heal_ready.clear()
+				ally.grant_shield(30.0, 2.0, p)
+				_check(ally.hp > hp_a, label + ": shielding an ally heals allies near them")
+			if not pd.bonus_stats_per_level.is_empty():
+				var k: String = pd.bonus_stats_per_level.keys()[0]
+				_check(float(pd.stats_at(25).get(k, 0.0)) > float(pd.stats_at(1).get(k, 0.0)), label + ": %s grows with level (%s at 25)" % [k, pd.stats_at(25).get(k, 0.0)])
+				_check(p.get(k) != null and float(p.get(k)) >= float(pd.stats_at(p.level).get(k, 0.0)) - 0.001, label + ": you have it (%s)" % p.get(k))
 		"escort_aura":
 			ally.haste_time = 0.0
 			ally.shield = 0.0
@@ -518,6 +542,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(gap_after < gap_before - 0.5, label + ": pulls the enemy in (%.1f -> %.1f m)" % [gap_before, gap_after])
 			if a.slow_pct > 0.0:
 				_check(enemy.slow_time > 0.0, label + ": slows")
+			if a.hook_terrain:
+				await _test_hook_terrain(p, enemy, a, label)
 		"field":
 			var was_slowed := false
 			var was_stunned := false
@@ -568,6 +594,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 					_check(p.permanent_max_hp > perm_before and p.max_hp > max_hp_before,
 						label + ": rooting a Voyager adds max health (%d -> %d)" % [int(max_hp_before), int(p.max_hp)])
 				enemy.root_until = 0.0
+			if a.next_attack_window > 0.0:
+				_check(p._attack_cooldown == 0.0 and p.empower_ability == a, label + ": resets your attack and readies the next one")
+				_place(enemy, p.global_position + Vector3(1.2, 0, 0))
+				enemy.root_until = 0.0
+				p._release_attack(enemy)
+				await _wait(0.6)
+				_check(enemy.is_rooted(), label + ": your next attack roots its target")
+				enemy.root_until = 0.0
 		"ally_shield":
 			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
 			if a.also_caster:
@@ -609,6 +643,24 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			p.resist_bonus_time = 0.0
 		_:
 			_check(false, label + ": unknown kind, not tested")
+
+
+## A hook_terrain hook thrown at the map edge with no enemy in the way pulls
+## the caster toward the edge, and stops short of it.
+func _test_hook_terrain(p, enemy, a: AbilityData, label: String) -> void:
+	await _wait(0.5)
+	var start := Vector3(-6, 0, Game.map_half.y - minf(a.cast_range - 2.0, 5.0))
+	_place(p, start)
+	_place(enemy, Vector3(-20, 0, -Game.map_half.y + 3.0))
+	p.cooldowns[a.key] = 0.0
+	p.mana = p.max_mana
+	p.dashing = false
+	var ok: bool = p.cast(a.key, start + Vector3(0, 0, 8.0))
+	_check(ok, label + ": casts at a wall")
+	await _wait(1.0)
+	var moved: float = p.global_position.z - start.z
+	_check(moved > 1.0, label + ": pulls you toward the wall it hits (%.1f m)" % moved)
+	_check(p.global_position.z < Game.map_half.y - p.radius * 0.5, label + ": stops short of the wall")
 
 
 func _flat(a: Vector3, b: Vector3) -> float:

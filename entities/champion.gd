@@ -57,6 +57,10 @@ var lifesteal := 0.0
 ## Heals and shields this champion gives other champions are this much
 ## stronger (0.08 = 8%). From items.
 var heal_shield_power := 0.0
+## heal_near_target passive: when each ally (instance id) can next be healed
+## by it, in match time, and whether the passive's own heal is running.
+var _passive_heal_ready := {}
+var _in_passive_heal := false
 
 ## Wounds cut healing (regen and lifesteal) by wound_strength while they last.
 var wounded_time := 0.0
@@ -1435,6 +1439,42 @@ func on_ability_hit(target) -> void:
 		_passive_event("ability_hit", target)
 
 
+## Called when this champion heals or shields an ally or damages an enemy:
+## fires a support_or_damage passive (Bloom's Pollinate), but never from the
+## passive's own heals.
+func on_support_or_damage(target) -> void:
+	if _in_passive_heal or puppet or target == null or not is_instance_valid(target) or target.is_ward:
+		return
+	_passive_event("support_or_damage", target)
+
+
+## heal_near_target: heals each allied champion within the passive's radius
+## of `target`, each at most once every per_ally_cooldown seconds.
+func _heal_near_target(p: PassiveData, target) -> void:
+	if target == null or not is_instance_valid(target):
+		return
+	var center: Vector3 = target.global_position
+	var amt := p.amount_for(self)
+	var now: float = Game.match_time
+	var any := false
+	_in_passive_heal = true
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+			continue
+		if Game.flat_dist(u.global_position, center) > p.radius:
+			continue
+		var id: int = u.get_instance_id()
+		if float(_passive_heal_ready.get(id, -1.0)) > now:
+			continue
+		_passive_heal_ready[id] = now + p.per_ally_cooldown
+		u.heal(AbilityRunner.ally_amount(self, u, amt), self)
+		Game.emit_fx("healed", u, null, {"source": self, "fx_key": "passive:" + FxCatalog.champion_id(self)})
+		any = true
+	_in_passive_heal = false
+	if any:
+		Game.emit_fx("passive", self, null, {"target": target})
+
+
 ## Called by Game when this champion kills an enemy champion.
 func on_takedown(victim) -> void:
 	_passive_event("takedown", victim)
@@ -1468,6 +1508,9 @@ func _passive_event(trigger: String, target) -> void:
 
 
 func _fire_passive(p: PassiveData, target) -> void:
+	if p.effect == "heal_near_target":
+		_heal_near_target(p, target)
+		return
 	passive_cooldown_left = p.cooldown
 	var eff: String = p.effect
 	var as_alt := false
@@ -1865,6 +1908,8 @@ func heal(amount: float, source = null) -> void:
 	var before := hp
 	hp = minf(max_hp, hp + amount)
 	MatchStats.record_heal(source, self, hp - before)
+	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
+		source.on_support_or_damage(self)
 
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
@@ -1889,6 +1934,9 @@ func _on_attack_landed(target, amount: float) -> void:
 		if target != null and is_instance_valid(target) and target.team != team and not target.is_structure:
 			AbilityRunner.apply_on_hit(target, a)
 			AbilityRunner.apply_talent_hit(self, target, a, amount, amount)
+			if a.next_attack_root > 0.0 and target.alive and target.has_method("apply_root") and target.apply_root(a.next_attack_root):
+				target.mark_cc(self, a.next_attack_root, false)
+				Game.emit_fx("rooted", target, null, {"ability": a, "source": self})
 			if a.stun_duration > 0.0:
 				target.mark_cc(self, a.stun_duration, true)
 			elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
@@ -1896,6 +1944,8 @@ func _on_attack_landed(target, amount: float) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if amount > 0.0 and target != null and is_instance_valid(target) and target.team != team:
+		on_support_or_damage(target)
 	if inventory != null:
 		inventory.on_damage_dealt(target, amount, kind)
 

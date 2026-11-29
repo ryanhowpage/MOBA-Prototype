@@ -16,6 +16,36 @@
 			]
 		},
 		{
+			"pr": 198,
+			"date": "2026-11-29",
+			"title": "Bloom: new Pollinate passive spreads healing, and Bloom is sturdier",
+			"notes": [
+				"New passive, Pollinate (replaces Regrowth): whenever Bloom heals or shields an ally or damages an enemy, every allied Voyager within 6 m of that unit heals for 20 (+4 per level) + 10% NRG, raised by heal and shield power. Each ally can be healed by it once every 1.5 s, and its own heals never set it off again. Allies it heals glow with a green pulse.",
+				"Pollinate also gives Bloom 1% heal and shield power per level (25% at level 25). Spore Cloud's damage grows with heal and shield power, so it hits harder too.",
+				"Base health 560 (was 520). Kinetic Resist 23 (was 18), growing 3.8 per level (was 3.5)."
+			]
+		},
+		{
+			"pr": 197,
+			"date": "2026-11-29",
+			"title": "Salvor's Tow Line latches onto walls with its own look",
+			"notes": [
+				"Salvor, Tow Line: hooking a wall flashes a claw latch at the wall and draws the cable and a dash trail as Salvor is reeled in. New Tow Line icon showing the hook biting a wall.",
+				"Salvor, Hull Patch: the rooting attack's root now shows for its full length in online matches, with the root sound. New Hull Patch icon with root straps.",
+				"Fix: hook hits now make their sound in online matches too."
+			]
+		},
+		{
+			"pr": 196,
+			"date": "2026-11-29",
+			"title": "Salvor rework: Tow Line grapples walls, Hull Patch moves to W and readies a rooting attack, Magclamp moves to E",
+			"notes": [
+				"Tow Line: if the hook reaches a wall, rock or the map edge before any enemy, it pulls Salvor to the wall, stopping just short of it. Enemy hits still pull them 5 m toward you.",
+				"Hull Patch is now Salvor's W and Magclamp is his E. Their talents, icons, sounds and effects moved with them.",
+				"Hull Patch still shields you, and now also resets your auto-attack: your next attack within 4 s roots its target for 1 s."
+			]
+		},
+		{
 			"pr": 192,
 			"date": "2026-11-29",
 			"title": "Null's Blink shield shows and sounds",
