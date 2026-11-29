@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
 key = "Q"
-display_name = "Tether Line"
+display_name = "Drag Line"
 kind = "skillshot"
 cooldown = 9.0
 mana_cost = 50.0
@@ -88,14 +88,14 @@ max_hp_ratio = 0.03
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Taut Line"
-description = "Tether Line also stuns the enemy it hits for 0.5 s."
+description = "Drag Line also stuns the enemy it hits for 0.5 s."
 ability_mods = {"Q": {"stun_duration": 0.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Long Line"
-description = "Tether Line flies 3 m farther and its cooldown is 1.5 s shorter."
+description = "Drag Line flies 3 m farther and its cooldown is 1.5 s shorter."
 ability_mods = {"Q": {"cast_range": 3.0, "cooldown": -1.5}}
 bot_weight = 0.8
 
@@ -170,7 +170,7 @@ color_mark = "stripes"
 title = "Station security officer"
 faction = "Halcyon"
 lore = "Swore to protect Halcyon's colonists before the station was stranded. When Cordon seals off a corridor, nothing gets through."
-description = "Protective melee warden. Tether Line slows a target for your team, Hard-Light Barrier shields you and an ally, and Stand Firm stuns anyone who stays close."
+description = "Protective melee warden. Drag Line slows a target for your team, Hard-Light Barrier shields you and an ally, and Stand Firm stuns anyone who stays close."
 max_hp = 620.0
 hp_per_level = 100.0
 hp_regen = 1.7
