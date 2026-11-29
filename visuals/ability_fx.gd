@@ -185,6 +185,14 @@ static func buff(ev: Dictionary) -> void:
 			crown(root, rec, sc)
 		"healed":
 			shock_ring(root, Vector3.ZERO, rec.color, 1.4 * sc, 0.5)
+			if str(ev.get("st", "")).begins_with("passive:"):
+				# A passive's heal (Pollinate): petals rise around the ally.
+				var rise := motif_spec(rec, "aura", sc, true)
+				rise["pos"] = Vector3(0, 0.2, 0)
+				rise["once"] = true
+				rise["amount"] = 14
+				rise["dir"] = Vector3.UP
+				particles(root, rise)
 		_:
 			match ev.get("ak", ""):
 				"ally_shield", "shield":
@@ -354,6 +362,21 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 				_zap(from, e.global_position + Vector3(0, 1.0, 0), rec)
 			_zap(u.global_position + Vector3(0, 1.1 * sc, 0), from, rec)
 			return true
+		"heal_near_target":
+			# Pollinate: a pollen bloom bursts from whoever Bloom touched and
+			# drifts out as far as it heals (each healed ally gets its own
+			# rising petals from the "healed" event).
+			var r: float = p.radius if p != null and p.radius > 0.0 else 5.0
+			var cpos: Vector3 = t.global_position if _ok(t) else u.global_position
+			var g := spawn_root(Vector3(cpos.x, 0.0, cpos.z), 1.4)
+			if g != null:
+				shock_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.8, 0.1)
+				shock_ring(g, Vector3(0, 0.06, 0), rec.accent, r * 0.5, 0.6, 0.06)
+				var ps := motif_spec(rec, "burst", 1.2)
+				ps["pos"] = Vector3(0, 0.8, 0)
+				particles(g, ps)
+			crown(root, rec, sc)
+			return true
 		"escort_aura":
 			# Full Escort: a wake line from Keel to the ally, who gets swept
 			# wings and a shield shell.
@@ -404,6 +427,24 @@ static func reset(ev: Dictionary) -> void:
 	spiral(root, rec, sc)
 	flash(root, Vector3(0, 1.4 * sc, 0), rec.accent, 1.2 * sc, 0.3)
 	shock_ring(root, Vector3.ZERO, rec.accent, 1.5 * sc, 0.4)
+
+
+## A hook latching onto terrain (Salvor's Tow Line): a claw flash and a
+## spray of grit at the wall, a taut cable back to the caster, and the
+## caster's dash trail as it's reeled in.
+static func latch(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	if not _ok(u):
+		return
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var at := Vector3(float(ev.get("x", u.global_position.x)), 0.0, float(ev.get("z", u.global_position.z)))
+	var wall := spawn_root(at, 1.0)
+	if wall != null:
+		flash(wall, Vector3(0, 1.0, 0), rec.accent, 1.2, 0.25)
+		burst(wall, Vector3(0, 1.0, 0), rec, 0.9)
+		shock_ring(wall, Vector3(0, 1.0, 0), rec.color, 0.9, 0.35, 0.08)
+	beam(u.global_position + Vector3(0, 1.0, 0), at + Vector3(0, 1.0, 0), rec.accent, 0.45, 0.07)
+	dash_trail(u, rec)
 
 
 ## The always-on look of a passive that never "fires" (stat passives such as

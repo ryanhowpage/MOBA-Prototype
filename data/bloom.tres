@@ -70,15 +70,17 @@ cooldown_per_rank = -10.0
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
-display_name = "Regrowth"
-description = "Dropping below 30% health regrows you for a burst of healing (40 s cooldown)."
-trigger = "low_health"
-effect = "heal_self"
-threshold = 0.3
-cooldown = 40.0
-amount = 50.0
-amount_per_level = 12.0
-ap_ratio = 0.2
+display_name = "Pollinate"
+description = "Whenever you heal or shield an ally or damage an enemy, every allied Voyager within 6 m of them heals for 20 (+4 per level) + 10% NRG, raised by heal and shield power. Each ally can be healed by it once every 1.5 s, and its own heals never set it off again. You also gain 1% heal and shield power per level."
+trigger = "support_or_damage"
+effect = "heal_near_target"
+amount = 20.0
+amount_per_level = 4.0
+ap_ratio = 0.1
+radius = 6.0
+per_ally_cooldown = 1.5
+bonus_stats = {"heal_shield_power": 0.01}
+bonus_stats_per_level = {"heal_shield_power": 0.01}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -165,7 +167,7 @@ title = "Hydroponics botanist"
 faction = "Kestrel"
 lore = "Keeps Kestrel fed from a greenhouse ring that should have died years ago. Bloom's spores heal friends and choke everyone else."
 description = "Sustain enchanter. Heal with Graft, shield with Bark Weave, and choke a lane or a chokepoint with Spore Cloud."
-max_hp = 520.0
+max_hp = 560.0
 hp_per_level = 85.0
 hp_regen = 1.4
 max_mana = 400.0
@@ -177,8 +179,8 @@ attack_speed = 0.65
 attack_range = 5.0
 windup_fraction = 0.14
 projectile_speed = 22.0
-armor = 18.0
-armor_per_level = 3.5
+armor = 23.0
+armor_per_level = 3.8
 energy_resist = 30.0
 energy_resist_per_level = 1.0
 move_speed = 3.8

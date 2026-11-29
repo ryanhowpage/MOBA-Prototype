@@ -55,6 +55,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"hook":
 			var who := "every enemy in its line" if _field(a, "pierce", false) else "the first enemy hit"
 			s = "Throws a hook up to %s m. It deals %s damage to %s and pulls them %s m toward you." % [rng, dmg, who, _n(a.pull_distance)]
+			if _field(a, "hook_terrain", false):
+				s += " If it hits a wall first, it pulls you to the wall instead."
 			if _field(a, "leash_duration", 0.0) > 0.0:
 				s += " The line holds them for %s s: if they get more than %s m from you, it snaps taut and stuns them for %s s." % [_n(a.leash_duration), _n(a.leash_range), _ranked(a, "leash_stun", "leash_stun_per_rank", rank)]
 		"pin_shot":
@@ -104,6 +106,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Roots every enemy within %s m of you for %s s: they can't move or dash, but can still attack and cast." % [rad, _n(a.root_duration)]
 				if _field(a, "perm_hp_per_champion", 0.0) > 0.0:
 					s += " You gain %s max health for the rest of the match for each enemy Voyager it roots." % _n(a.perm_hp_per_champion)
+			if _field(a, "next_attack_window", 0.0) > 0.0:
+				s += " Resets your auto-attack, and your next attack within %s s roots its target for %s s." % [_n(a.next_attack_window), _n(a.next_attack_root)]
 		"ally_shield":
 			s = "Shields %s for %s for %s s." % [_ally_target(a), dmg, dur]
 			if _field(a, "dash_to_ally", false):
@@ -219,6 +223,8 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	if a.slow_pct > 0.0:
 		if a.kind == "field":
 			parts.append("Slows enemies inside by %s%%." % _ranked_pct(a, rank))
+		elif _field(a, "slow_after_stun", false) and a.stun_duration > 0.0:
+			parts.append("Then slows by %s%% for %s s after the stun ends." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 		else:
 			parts.append("Slows by %s%% for %s s." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 	if a.missing_hp_ratio > 0.0:
