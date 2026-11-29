@@ -120,6 +120,13 @@ func _passive_tooltip() -> String:
 		lines.append("Now: %d" % int(p.amount_for(champ)))
 	if p.cooldown > 0.0:
 		lines.append("Cooldown %.0fs" % p.cooldown)
+	if p.sample_interval > 0.0:
+		var next := ""
+		for at in p.milestone_counts():
+			if champ.samples_collected < at:
+				next = " (next unlock at %d)" % at
+				break
+		lines.append("Samples collected: %d%s" % [champ.samples_collected, next])
 	return "\n".join(lines)
 
 
@@ -230,6 +237,10 @@ func _draw_passive(font: Font) -> void:
 		for i in n:
 			var px := r.position.x + 4 + i * (r.size.x - 8) / n
 			draw_rect(Rect2(px, r.end.y - 7, (r.size.x - 8) / n - 2, 4), COL_PASSIVE if i < champ.attack_counter else Color(0.25, 0.22, 0.32))
+	if p.sample_interval > 0.0:
+		# Field samples collected, bottom right.
+		draw_rect(Rect2(r.end - Vector2(22, 16), Vector2(20, 14)), Color(0, 0, 0, 0.75))
+		_text(font, r.end - Vector2(22, 4), str(champ.samples_collected), 12, COL_TEXT, 20, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_rect(r, border, false, 2.0)
 	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(14, 14)), Color(0, 0, 0, 0.75))
 	_text(font, r.position + Vector2(2, 14), "P", 12, COL_PASSIVE, 14, HORIZONTAL_ALIGNMENT_CENTER)
