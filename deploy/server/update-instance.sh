@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Pulls the newest server build for one instance from the repository's
 # GitHub release and installs it with moba-deploy. Run by the timer
-# moba-update@<main|beta>.timer every two minutes, as the `moba` user:
-#   moba-update <main|beta>
+# moba-update@main.timer every two minutes, as the `moba` user:
+#   moba-update main
 # The "Deploy server" workflow publishes each tested build to the release
-# server-<instance> as MOBA.x86_64 plus MOBA.x86_64.sha256. A build is only
+# server-main as MOBA.x86_64 plus MOBA.x86_64.sha256. A build is only
 # fetched when that checksum changes, and a build that failed its health
 # check is not retried until a newer one appears.
 set -euo pipefail
 INST="$1"
-case "$INST" in main|beta) ;; *) echo "instance must be main or beta"; exit 2;; esac
+case "$INST" in main) ;; *) echo "instance must be main"; exit 2;; esac
 REPO="${MOBA_REPO:-ryanhowpage/MOBA-Prototype}"
 DIR=/opt/moba/$INST
 URL="https://github.com/$REPO/releases/download/server-$INST"

@@ -11,10 +11,9 @@ ADMIN_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFq7QwYNL0J32d2nQ9I8S169X6vwuiU+6
 mkdir -p /root/moba-setup
 cd /root/moba-setup
 for f in setup-vps.sh deploy-instance.sh update-instance.sh moba-server@.service \
-		moba-update@.service moba-update@.timer main.env beta.env; do
+		moba-update@.service moba-update@.timer main.env; do
 	curl -fsSL --retry 5 -o "$f" "$RAW/$f"
 done
 bash setup-vps.sh "$ADMIN_KEY"
-# Install the current builds now instead of waiting for the first timer run.
+# Install the current build now instead of waiting for the first timer run.
 systemctl start moba-update@main.service || true
-systemctl start --no-block moba-update@beta.service || true
