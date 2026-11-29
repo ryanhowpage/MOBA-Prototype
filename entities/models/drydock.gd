@@ -21,7 +21,6 @@ func _build() -> void:
 	humanoid({"hip": 0.85, "hip_w": 0.2, "leg_w": 0.24, "torso_w": 0.74, "torso_h": 0.62, "torso_d": 0.5, "head_r": 0.0, "arm_w": 0.18, "arm_len": 0.62})
 	stride = 0.38
 	arm_swing = 0.18
-	step_rate = 7.0
 	var yellow := DarkRelay.hull_mat(Color(0.95, 0.78, 0.2))
 	yellow.roughness = 0.6
 	# Hazard stripes across the gantry beams.

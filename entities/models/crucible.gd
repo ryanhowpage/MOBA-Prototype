@@ -12,7 +12,6 @@ var _ladle_mat: StandardMaterial3D
 func _build() -> void:
 	humanoid({"hip": 0.95, "hip_w": 0.17, "leg_w": 0.21, "torso_w": 0.66, "torso_h": 0.62, "torso_d": 0.38, "head_r": 0.0, "arm_w": 0.17, "arm_len": 0.6})
 	stride = 0.4
-	step_rate = 9.0
 	# Small helmet with a slit.
 	part(box(0.26, 0.3, 0.26), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.18, 0.03, 0.03), mat_core, Vector3(0, 0.02, 0.14), Vector3.ZERO, Vector3.ONE, head)
