@@ -208,6 +208,27 @@ func _run() -> void:
 	var moved := Game.flat_dist(start, me.global_position)
 	_check(moved > 3.0, "move orders move us (%.1f units)" % moved)
 
+	# Right-click a far enemy: we start walking to it at once on screen
+	# (predicted), not a round trip later. Stop before we get there.
+	var far_foe = null
+	for u in Game.units:
+		if is_instance_valid(u) and u is Tower and u.team != me.team and u.alive:
+			if far_foe == null or Game.flat_dist(me.global_position, u.global_position) \
+					< Game.flat_dist(me.global_position, far_foe.global_position):
+				far_foe = u
+	if far_foe != null and not me.in_attack_range(far_foe):
+		me.order_attack(far_foe)
+		var chase := me.can_predict_chase()
+		var before := me.global_position
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_check(chase and Game.flat_dist(before, me.global_position) > 0.0,
+			"an attack order on a far enemy starts walking at once (predicted)")
+		me.stop()
+		await _wait(0.3)
+	else:
+		print("SKIP  no enemy tower out of range to test the predicted chase")
+
 	# Out of the fountain: cast again to spend mana, drink the ampoule and
 	# watch the server's answer come back in our private state.
 	if held > 0 and key != "":

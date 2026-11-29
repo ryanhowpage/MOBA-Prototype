@@ -48,6 +48,9 @@ var _ruins: Array = []
 var _drop: SalvageDrop = null
 ## Our team's field samples (visual copies), see _on_samples.
 var _samples: Array = []
+## The ping readout (_add_ping_label) and seconds until it next updates.
+var _ping_label: Label = null
+var _ping_wait := 0.0
 
 
 func _ready() -> void:
@@ -129,6 +132,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var k := 1.0 - exp(-SMOOTHING * delta)
 	_move_player(delta)
+	_update_ping_label(delta)
 	for id in _targets:
 		var u = _units.get(id)
 		if u == null or not is_instance_valid(u) or u == player:
@@ -162,6 +166,8 @@ func _move_player(delta: float) -> void:
 		return
 	if me.can_predict_move():
 		me.predict_step(delta)
+	elif me.can_predict_chase():
+		me.predict_chase_step(delta)
 	var c := _correction * (1.0 - exp(-CORRECTION * delta))
 	_correction -= c
 	me.global_position += c
@@ -327,6 +333,36 @@ func _build_player_view() -> void:
 	controller.hud = _hud
 	_hud.minimap_move.connect(controller.minimap_move)
 	_hud.team_buff_pressed.connect(controller.start_team_buff)
+	_add_ping_label()
+
+
+## Small round-trip readout in the bottom-left corner, so a laggy
+## connection is visible instead of just felt.
+func _add_ping_label() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	_ping_label = Label.new()
+	_ping_label.anchor_top = 1.0
+	_ping_label.anchor_bottom = 1.0
+	_ping_label.offset_left = 8.0
+	_ping_label.offset_top = -22.0
+	_ping_label.add_theme_font_size_override("font_size", 12)
+	_ping_label.modulate = Color(DarkRelay.SIGNAL, 0.7)
+	_ping_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_ping_label)
+
+
+func _update_ping_label(delta: float) -> void:
+	if _ping_label == null:
+		return
+	_ping_wait -= delta
+	if _ping_wait > 0.0:
+		return
+	_ping_wait = 0.5
+	var ms := roundi(net.round_trip_ms())
+	_ping_label.text = "Ping %d ms" % ms
+	_ping_label.modulate = Color(DarkRelay.CRIT_ATTACK if ms > 120 else DarkRelay.SIGNAL, 0.75)
 
 
 func _on_gone(ids: PackedInt32Array) -> void:
