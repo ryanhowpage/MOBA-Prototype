@@ -63,7 +63,12 @@ func _run() -> void:
 	var sb: Scoreboard = hud._scores
 	var teams := sb._teams()
 	_check(teams[0].size() == 3 and teams[1].size() == 3 and teams[2].size() == 3, "three teams of three on the scoreboard")
-	_check(is_equal_approx(sb._height(), Scoreboard.HEADER_H + 3 * Scoreboard.TEAM_H + 9 * Scoreboard.ROW_H + 12.0), "its height fits three team headers and nine rows")
+	var fixed := Scoreboard.TITLE_H + Scoreboard.SUMMARY_H + Scoreboard.HEADER_H + Scoreboard.FOOT_H + 6.0
+	_check(is_equal_approx(sb._height(), fixed + 3 * Scoreboard.TEAM_H + 9 * Scoreboard.ROW_H), "its height fits three team headers and nine rows")
+	var lead := Scoreboard.gold_leader([1000, 3500, 2000])
+	_check(lead[0] == Game.TEAM_RED and lead[1] == 1500, "the gold lead names the richest team and its margin over the next (%s)" % str(lead))
+	_check(Scoreboard.gold_leader([2000, 2050, 1000])[0] == -1, "a lead under %d reads as even" % Scoreboard.EVEN_GOLD)
+	_check(Scoreboard.fmt_gold(850) == "850" and Scoreboard.fmt_gold(12345) == "12.3k", "gold reads 850, 12.3k")
 	sb.visible = true
 	await _frames(2)
 
