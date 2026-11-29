@@ -2,6 +2,14 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 211,
+			"date": "2026-11-29",
+			"title": "Lumen's and Salvor's icons match their spell colors",
+			"notes": [
+				"Fix: Lumen's ability icons were gold and Salvor's were orange, unlike their mint and lime cards and spell effects. Their icons now glow in those colors."
+			]
+		},
+		{
 			"pr": 202,
 			"date": "2026-11-29",
 			"title": "Ion: Arc Pulse is wider, slower and slows; Ion Storm (W) is now Static Field and scales harder",
