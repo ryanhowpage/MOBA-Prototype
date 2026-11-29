@@ -8,7 +8,8 @@ extends Node
 ##    their champion's name marked "(Bot)".
 ## 3. Every champion has a mana bar under its health bar that follows its
 ##    mana; a champion with no mana has none.
-## 4. Online: the server cleans up names, keeps them unique, puts the name in
+## 4. The Delta: all three teams' champions get names and mana bars.
+## 5. Online: the server cleans up names, keeps them unique, puts the name in
 ##    the unit description and the roster, and the client shows it; other
 ##    champions' mana share reaches the client in the snapshot.
 ## Exits 1 on any failure.
@@ -126,5 +127,30 @@ func _run() -> void:
 	_check(bot._name_label.text.begins_with("Friend  Lv"), "a named champion online shows the name")
 	_check(bot._mana_root.visible and absf(bot._mana_fill.scale.x - 0.5) < 0.01, "the mana share from the server fills the bar")
 	_check(DedicatedServer.PROTOCOL_VERSION >= 24, "protocol version bumped (%d)" % DedicatedServer.PROTOCOL_VERSION)
+
+	print("\n== The Delta (three teams)")
+	var setup3: MatchSetup = load("res://data/match_setup.tres")
+	setup3.mode = MatchSetup.Mode.THREE_TEAMS
+	Game.picked_champion = setup3.blue_team[0]
+	Game.picked_bot_champions = [[], [], []]
+	Game.picked_bot_lanes = [[], [], []]
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(5)
+	for n in get_tree().root.find_children("*", "BotAI", true, false):
+		n.queue_free()
+	await _frames(2)
+	_check(Game.team_count == 3, "the match has three teams")
+	var teams_ok := {}
+	var all_ok := true
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.is_champion:
+			continue
+		teams_ok[u.team] = true
+		var want: String = "Tester One" if u == Game.player else "%s (Bot)" % u.unit_name
+		if not u._name_label.text.begins_with(want + "  Lv") or u._mana_root == null or not u._mana_root.visible:
+			all_ok = false
+			print("  %s: '%s'" % [u.unit_name, u._name_label.text])
+	_check(teams_ok.size() == 3 and all_ok, "every champion on all three teams has its name and a mana bar")
+	setup3.mode = MatchSetup.Mode.CLASSIC
 
 	P.save_name(saved_before)
