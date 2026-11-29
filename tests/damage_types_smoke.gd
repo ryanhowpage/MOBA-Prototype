@@ -95,7 +95,7 @@ func _check_data() -> void:
 			_check(c != null, "%s: component %s exists" % [id, cid])
 			parts += c.cost if c != null else 0
 		_check(it.recipe.is_empty() or it.cost > parts, "%s costs more than its components (%d > %d)" % [id, it.cost, parts])
-		_check(it.stat_text().contains("energy resist"), "%s tooltip lists energy resist: %s" % [id, it.stat_text()])
+		_check(it.stat_text().contains("Energy Resist"), "%s tooltip lists Energy Resist: %s" % [id, it.stat_text()])
 	_check(Shop.get_item("insulated_greaves").unique_group == "boots", "Insulated Thrusters are boots")
 	_check(Shop.builds_into("faraday_weave").size() >= 4, "Faraday Weave builds into %d items" % Shop.builds_into("faraday_weave").size())
 	var fe := Shop.get_item("fracture_emitter")

@@ -467,7 +467,7 @@ func _draw_stats(font: Font) -> void:
 	var x := BARS_RIGHT + 12
 	var rows := [
 		["KIN", str(int(champ.attack_damage))], ["NRG", str(int(champ.ability_power))],
-		["Armor", str(int(champ.armor))], ["E.Res", str(int(champ.energy_resist))],
+		["K.Res", str(int(champ.armor))], ["E.Res", str(int(champ.energy_resist))],
 		["AS", "%.2f" % champ.attack_speed], ["Haste", str(int(champ.ability_haste))],
 		["Move", "%.1f" % champ.move_speed], ["Crit", "%d%%" % roundi(Crits.attack_chance(champ) * 100.0)],
 	]
