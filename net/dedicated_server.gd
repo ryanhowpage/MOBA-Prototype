@@ -508,6 +508,12 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			print("DedicatedServer: everyone left the draft; back to the lobby")
 			draft = null
 			phase = PHASE_LOBBY
+	# A match nobody is watching would run to the end with only bots, keeping
+	# the next group out of the lobby; drop it straight away instead.
+	if (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0:
+		print("DedicatedServer: everyone left the match; back to the lobby")
+		_back_to_lobby.call_deferred()
+		return
 	if peer_id == _leader:
 		_pick_leader()
 	_update_countdown()
