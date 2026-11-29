@@ -776,7 +776,9 @@ func _on_effects(effects: Array) -> void:
 				add_child(c)
 				c.global_position = c.start
 			"ev":
-				FxDirector.play(FxDirector.decode(fx, func(id: int): return _units.get(id)))
+				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				FxDirector.play(ev)
+				Audio.play_net_event(ev)
 
 
 ## Tower ruins (recapture with G) and the salvage drop, drawn with the offline

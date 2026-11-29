@@ -16,6 +16,10 @@ extends Node
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit"]
+## Events the server also sends that only make a sound on the client (a
+## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
+## client ignores them, and play() draws nothing for them.
+const SOUND_KINDS := ["attack"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -89,6 +93,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["dur"] = a.duration
 		ev["rng"] = a.cast_range
 		ev["dl"] = a.delay
+	if kind == "attack" and info.get("empowered", false):
+		ev["emp"] = true
 	if kind == "crit":
 		ev["ck"] = int(info.get("crit", Crits.ATTACK))
 		ev["amt"] = roundf(float(info.get("amount", 0.0)))
