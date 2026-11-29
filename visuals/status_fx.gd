@@ -130,7 +130,7 @@ static func active(u) -> Dictionary:
 		on["grounded"] = true
 	if _num(u, "shred_time") > 0.0:
 		on["shredded"] = true
-	if _num(u, "mark_time") > 0.0:
+	if _num(u, "mark_time") > 0.0 or _num(u, "brand_time") > 0.0:
 		on["marked"] = true
 	if _num(u, "frenzy_time") > 0.0:
 		on["frenzied"] = true

@@ -200,6 +200,10 @@ var attack_target = null
 var move_target = null           ## Vector3 or null.
 var _attack_cooldown := 0.0
 var _windup_left := -1.0
+## Fixation Brand (a Starless item) marks on its own slot, so it never counts
+## as Vigil's Fixation mark and never overwrites it.
+var brand_by = null
+var brand_time := 0.0
 
 # Visuals
 var team_color := Color.WHITE
@@ -269,6 +273,10 @@ func _simulate(delta: float) -> void:
 			targetable = true
 		return
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	if brand_time > 0.0:
+		brand_time = maxf(0.0, brand_time - delta)
+		if brand_time <= 0.0:
+			brand_by = null
 	call_for_help_time = maxf(0.0, call_for_help_time - delta)
 	if shield_time > 0.0:
 		shield_time -= delta
@@ -685,6 +693,14 @@ func _tick_leash(delta: float) -> void:
 
 
 ## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
+## Fixation Brand's mark (see brand_by).
+func apply_brand(by, duration: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	brand_by = by
+	brand_time = duration
+
+
 func apply_slow(pct: float, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
 		return

@@ -1047,6 +1047,8 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	return true
 
 
+	if s.kind == "blink" and is_grounded():
+		return "Grounded"
 ## Starts slot `index`'s fixed cooldown (ability haste doesn't shorten it).
 func start_spell_cooldown(index: int) -> void:
 	var s := spell(index)

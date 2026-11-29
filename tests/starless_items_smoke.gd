@@ -118,7 +118,7 @@ func _run() -> void:
 	_reset(foe)
 	_arm(inv, brand)
 	inv.on_damage_dealt(foe, 50.0, Unit.DMG_KINETIC)
-	_check(foe.marked_by == me, "the Starless hit brands the target")
+	_check(foe.brand_by == me, "the Starless hit brands the target")
 	before = foe.hp
 	inv._brand_tick = 0.0
 	inv.on_damage_dealt(foe, 50.0, Unit.DMG_KINETIC)
