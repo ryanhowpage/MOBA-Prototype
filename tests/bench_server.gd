@@ -10,6 +10,10 @@ extends Node
 ## --bench-seconds=N: seconds of match to measure (default 120), then quit.
 ## --out=path.json: also write the summary there.
 ## Prints a line every 10 seconds, then a summary and a BENCH_JSON line.
+## The "cpu" line (process CPU time per frame, Linux) is the number to watch
+## for a 1 vCPU host; tick_ms comes from engine monitors and runs high.
+## "sent" is what ENet put on the wire per player, and the payload split by
+## message kind (DedicatedServer.count_bytes) shows where it goes.
 
 var _seconds := 120.0
 var _out := ""
@@ -20,6 +24,7 @@ var _players: PackedInt32Array = []
 var _peak_units := 0
 var _peak_static := 0.0
 var _recv_bytes := 0
+var _sent_bytes := 0
 var _match_time := 0.0
 var _t_match_start := 0
 
@@ -45,9 +50,17 @@ func _start() -> void:
 	while net.phase != DedicatedServer.PHASE_MATCH or net.world == null or net._load_left >= 0.0:
 		await get_tree().process_frame
 	_t_match_start = Time.get_ticks_usec()
+	net.count_bytes = true
+	# The server's own 10 s stats line pops the same ENet counter; the bench reads it instead.
+	net._stats_left = INF
+	net.wire_bytes.clear()
+	var enet0 := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet0 != null and enet0.host != null:
+		enet0.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
 	var mem_start := Performance.get_monitor(Performance.MEMORY_STATIC)
 	print("bench_server: match running with %d players, %d units, %.1f MB" % [
 		net._peers.size(), Game.units.size(), mem_start / 1048576.0])
+	var cpu_start := _cpu_seconds()
 	var next_print := 10.0
 	var last := Time.get_ticks_usec()
 	while _match_time < _seconds and net.phase == DedicatedServer.PHASE_MATCH:
@@ -65,6 +78,7 @@ func _start() -> void:
 		var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 		if enet != null and enet.host != null:
 			_recv_bytes += enet.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA)
+			_sent_bytes += enet.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
 		if _match_time >= next_print:
 			next_print += 10.0
 			var n := mini(_sim_ms.size(), 300)
@@ -77,6 +91,7 @@ func _start() -> void:
 	var tick_ms := PackedFloat32Array()
 	for i in _sim_ms.size():
 		tick_ms.append(_sim_ms[i] + _net_ms[i])
+	var cpu_used := _cpu_seconds() - cpu_start
 	var players_avg := _avg(_players)
 	var summary := {
 		"bench": "dedicated_server",
@@ -91,21 +106,53 @@ func _start() -> void:
 		"sim_ms": _stats(_sim_ms),
 		"net_ms": _stats(_net_ms),
 		"tick_ms": _stats(tick_ms),
+		# Process CPU time (all threads, from /proc on Linux; -1 elsewhere)
+		# per frame and as a share of one core: what a 1 vCPU host pays.
+		"cpu_ms_per_frame": snappedf(cpu_used * 1000.0 / maxf(_sim_ms.size(), 1.0), 0.01) if cpu_start >= 0.0 else -1.0,
+		"cpu_core_pct": snappedf(cpu_used * 100.0 / maxf(_match_time, 0.001), 0.1) if cpu_start >= 0.0 else -1.0,
 		"tick_budget_used_avg_pct": snappedf(_avg(tick_ms) * Engine.physics_ticks_per_second / 10.0, 0.1),
 		"frame_interval_ms": _stats(_frame_ms),
 		"static_mb_start": snappedf(mem_start / 1048576.0, 0.1),
 		"static_mb_peak": snappedf(_peak_static / 1048576.0, 0.1),
 		"received_kb_per_s_total": snappedf(_recv_bytes / 1024.0 / maxf(_match_time, 0.001), 0.01),
+		"sent_kb_per_s_total": snappedf(_sent_bytes / 1024.0 / maxf(_match_time, 0.001), 0.01),
+		"sent_kb_per_s_per_player": snappedf(_sent_bytes / 1024.0 / maxf(_match_time, 0.001) / maxf(players_avg, 1.0), 0.01),
+		"payload_kb_per_s_per_player": _per_player_kinds(net, players_avg),
 	}
 	print("summary: %.0f s of match, %.1f players, tick avg %.2f ms p99 %.2f ms max %.2f ms (%.1f%% of the %d Hz budget), peak %.1f MB"
 		% [_match_time, players_avg, summary.tick_ms.avg, summary.tick_ms.p99, summary.tick_ms.max,
 		summary.tick_budget_used_avg_pct, Engine.physics_ticks_per_second, summary.static_mb_peak])
+	print("cpu: %.2f ms per frame, %.1f%% of one core" % [summary.cpu_ms_per_frame, summary.cpu_core_pct])
+	print("sent: %.2f KB/s per player (ENet, all headers); payload by message: %s"
+		% [summary.sent_kb_per_s_per_player, summary.payload_kb_per_s_per_player])
 	print("BENCH_JSON " + JSON.stringify(summary))
 	if _out != "":
 		var f := FileAccess.open(_out, FileAccess.WRITE)
 		if f != null:
 			f.store_string(JSON.stringify(summary, "  "))
 	get_tree().quit(0)
+
+
+## User + system CPU seconds this process has used, from /proc/self/stat
+## (Linux), or -1 where that file doesn't exist.
+func _cpu_seconds() -> float:
+	var f := FileAccess.open("/proc/self/stat", FileAccess.READ)
+	if f == null:
+		return -1.0
+	var line := f.get_line()  # /proc files report size 0, so read a line, not the whole file
+	# Fields after the ")" that closes the process name: utime is the 12th, stime the 13th.
+	var rest := line.substr(line.rfind(")") + 2).split(" ")
+	if rest.size() < 13:
+		return -1.0
+	return (rest[11].to_float() + rest[12].to_float()) / 100.0
+
+
+## KB/s per player of each message kind's encoded payload (DedicatedServer.wire_bytes).
+func _per_player_kinds(net: DedicatedServer, players: float) -> Dictionary:
+	var out := {}
+	for k in net.wire_bytes:
+		out[k] = snappedf(net.wire_bytes[k] / 1024.0 / maxf(_match_time, 0.001) / maxf(players, 1.0), 0.01)
+	return out
 
 
 func _avg(a) -> float:
