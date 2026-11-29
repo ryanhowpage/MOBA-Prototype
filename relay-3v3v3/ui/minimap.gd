@@ -6,6 +6,7 @@ extends Control
 ## fog exists; until then everything is shown).
 ##
 ## Left-click or drag: move the camera there (CameraRig.peek_at).
+## Alt + left-click (or V over it): ping that spot (core/player_controller.gd).
 ## Right-click (hold and drag to steer): move your champion there. The minimap
 ## only emits move_ordered; the player controller turns it into an order, which
 ## online goes to the server like any other move.
@@ -244,6 +245,7 @@ func _draw() -> void:
 			else champ.get("teleport_dests") if champ.get("teleport_dests") != null else []
 		for d in dests:
 			draw_arc(to_map(d["pos"]), 6.0, 0.0, TAU, 16, Color(1, 1, 1, 0.9), 2.0)
+	_draw_pings()
 	_draw_camera_box()
 	if _move_mark_left > 0.0:
 		var f := _move_mark_left / MOVE_MARK_SECONDS
@@ -271,6 +273,26 @@ func _diamond(p: Vector2, r: float, col: Color) -> void:
 	draw_colored_polygon(pts, col)
 	pts.append(pts[0])
 	draw_polyline(pts, Color(0, 0, 0), 1.0)
+
+
+## Your team's pings (core/pings.gd): a ring pulsing out from the spot and
+## a dot in the ping's color with its first letter.
+func _draw_pings() -> void:
+	var pings = Game.pings
+	if pings == null or not is_instance_valid(pings):
+		return
+	var font := get_theme_default_font()
+	for ping in pings.for_team(champ_team()):
+		var p := to_map(ping.pos)
+		var col: Color = Pings.type_info(ping.type).color
+		var fade := clampf(ping.left / 0.5, 0.0, 1.0)
+		var wave := fmod(ping.left, 0.8) / 0.8
+		draw_arc(p, 5.0 + 9.0 * (1.0 - wave), 0.0, TAU, 20, Color(col, wave * fade), 2.0)
+		draw_circle(p, 5.0, Color(0, 0, 0, 0.8 * fade))
+		draw_circle(p, 4.0, Color(col, fade))
+		var letter: String = "!" if ping.type == Pings.DANGER else "?" if ping.type == Pings.MISSING \
+			else Pings.type_info(ping.type).text.substr(0, 1)
+		draw_string(font, p + Vector2(-5, 4), letter, HORIZONTAL_ALIGNMENT_CENTER, 10, 9, Color(0, 0, 0, fade))
 
 
 ## Outline of the ground the camera can see.
