@@ -73,6 +73,8 @@ var _danger_pos := Vector3.ZERO
 var _careful_until := -1.0
 ## While following a push call: how far along its lane the target structure stands.
 var _push_s := -INF
+## True once it picked its Voyager's build path (Champion.build_path).
+var _build_picked := false
 
 
 func _ready() -> void:
@@ -367,11 +369,14 @@ func _pick_talent(tier: TalentTier) -> int:
 ## consumables with what is left. Consumables are sold off when the build
 ## needs their slot.
 func _shop() -> void:
+	if not _build_picked:
+		_build_picked = true
+		champ.build_path = Shop.bot_build_path(champ.data, _rng)
 	if champ.inventory.ward == null:
 		champ.order_buy("scout_ward")
 	for _i in Inventory.ITEM_SLOTS + 1:
 		var item := Shop.next_purchase(champ)
-		if item == null and _sell_consumables_for_build():
+		if item == null and _make_room_for_build():
 			item = Shop.next_purchase(champ)
 		if item == null or not champ.order_buy(item.id):
 			break
@@ -389,25 +394,53 @@ func _buy_null_buoy() -> void:
 		champ.order_buy(NULL_BUOY)
 
 
-## When the next build item is affordable but the slots are full, sells a
-## consumable stack to make room. Returns true if it sold one.
-func _sell_consumables_for_build() -> bool:
+## When the slots are full and the gold (with the refund) covers the next
+## step of the build, sells a consumable stack, or else a starter it has
+## outgrown, to make room. Returns true if it sold something.
+func _make_room_for_build() -> bool:
 	var inv: Inventory = champ.inventory
 	var target := Shop.next_build_target(champ)
 	if target == null or target.ward_slot or inv.free_slot_count() > 0:
 		return false
+	var slot := _room_slot()
+	if slot < 0:
+		return false
+	var it: ItemData = inv.slots[slot]
+	var refund := Shop.sell_price(it) * maxi(inv.count_at(slot), 1)
+	if Shop.spendable_gold(champ) + refund < _next_step_price(target):
+		return false
+	while inv.get_slot(slot) == it:
+		if not champ.order_sell(slot):
+			return false
+	return true
+
+
+## The slot to sell for room: a consumable stack first, then a starter once a
+## component or completed item is owned (builds skip starters by then).
+## -1 if neither.
+func _room_slot() -> int:
+	var inv: Inventory = champ.inventory
 	for i in Inventory.ITEM_SLOTS:
 		var it: ItemData = inv.slots[i]
-		if it == null or not it.is_consumable():
-			continue
-		var refund := Shop.sell_price(it) * inv.count_at(i)
-		if Shop.spendable_gold(champ) + refund < Shop.buy_price(champ, target):
-			return false
-		while inv.get_slot(i) == it:
-			if not champ.order_sell(i):
-				return false
-		return true
-	return false
+		if it != null and it.is_consumable():
+			return i
+	if inv.has_non_starter():
+		for i in Inventory.ITEM_SLOTS:
+			var it: ItemData = inv.slots[i]
+			if it != null and it.tier == "starter" and not it.is_consumable():
+				return i
+	return -1
+
+
+## Gold the next buy toward `target` costs: the target itself (less owned
+## components), or its cheapest missing component.
+func _next_step_price(target: ItemData) -> int:
+	var price := Shop.buy_price(champ, target)
+	var missing := []
+	Shop._missing_components(champ.inventory, target, [], missing)
+	for comp: ItemData in missing:
+		price = mini(price, Shop.buy_price(champ, comp))
+	return price
 
 
 ## Tops consumables back up to the class's starting list
@@ -467,7 +500,7 @@ func _wants_to_shop() -> bool:
 	var price := Shop.buy_price(champ, target)
 	# Needs a free slot unless the purchase uses up owned components.
 	var fits: bool = target.ward_slot or champ.inventory.free_slot_count() > 0 or price < target.cost \
-			or not champ.inventory.consumable_counts().is_empty()
+			or _room_slot() >= 0
 	if Shop.spendable_gold(champ) < price or not fits:
 		return false
 	return not _enemy_valid() or Game.flat_dist(champ.global_position, enemy.global_position) > 10.0
