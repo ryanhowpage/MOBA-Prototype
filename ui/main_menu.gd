@@ -24,7 +24,7 @@ extends Control
 ## floats over your champion in matches and names you in the lobby. It's
 ## checked as you type and saved when valid.
 ##
-## Behind it all, the key art slideshow (ui/menu_key_art.gd), with the
+## Behind it all, looping teamfight clips (ui/menu_key_art.gd), with the
 ## moving space layer over it (ui/menu_space_fx.gd: drifting stars, nebula
 ## haze, pulsing relay beacons). On the first menu of a launch the logo fades
 ## in while a relay ring sweeps out from behind it; a light glint crosses the
