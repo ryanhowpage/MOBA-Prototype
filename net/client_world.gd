@@ -777,6 +777,14 @@ func _on_effects(effects: Array) -> void:
 				c.global_position = c.start
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).
+				if ev.get("e", "") == "cast" and ev.get("unit") == player and player != null \
+						and player.consume_predicted_fx(ev.get("st", "")):
+					continue
+				# Our own predicted swing already made its sound.
+				if ev.get("e", "") == "attack" and ev.get("unit") == player and player != null \
+						and player.consume_attack_echo():
+					continue
 				FxDirector.play(ev)
 				Audio.play_net_event(ev)
 

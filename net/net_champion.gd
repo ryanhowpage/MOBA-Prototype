@@ -40,6 +40,19 @@ var predict_target = null
 ## Move speed after slows and haste, from the server's private state (-1
 ## until it arrives).
 var server_move_speed := -1.0
+## Predicted auto-attack wind-up (seconds left, -1 for none): starts the
+## moment we are in range of our attack target, so the nose glow and attack
+## swing don't wait a round trip. The server's own wind-up flags for those
+## attacks are ignored until _swallow_until_usec, so each swing shows once.
+var _pred_windup := -1.0
+var _pred_started_usec := 0
+var _swallow_until_usec := 0
+## Effect keys of casts we already drew ourselves -> when to stop expecting
+## the server's echo (usec); see consume_predicted_fx.
+var _predicted_fx := {}
+## Swings we already played the attack sound for -> when to stop expecting
+## the server's echo of each (usec); see consume_attack_echo.
+var _attack_echoes: Array = []
 
 
 func _process(delta: float) -> void:
@@ -52,6 +65,61 @@ func _process(delta: float) -> void:
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive):
 		attack_target = null
 	_count_down(delta)
+	_predict_windup(delta)
+
+
+## Starts or advances the predicted wind-up (see _pred_windup). Swings come
+## no faster than our attack speed allows, as on the server.
+func _predict_windup(delta: float) -> void:
+	if _pred_windup >= 0.0:
+		# Its end plays the swing (Champion._update_model sees the wind-up end).
+		_pred_windup -= delta
+		if _pred_windup < 0.0 and attack_target != null and is_instance_valid(attack_target):
+			# The swing's sound too, now; the server's echo of it is skipped.
+			Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
+			_attack_echoes.append(Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.4) * 1000000.0))
+		return
+	if attack_target == null or not attack_target.targetable or not alive or is_stunned() \
+			or in_stasis() or dashing or channel_left > 0.0 or not in_attack_range(attack_target):
+		return
+	var period := 1.0 / maxf(0.1, current_attack_speed())
+	var now := Time.get_ticks_usec()
+	if now - _pred_started_usec < int(period * 1000000.0):
+		return
+	_pred_started_usec = now
+	_pred_windup = period * windup_fraction
+	face_point(attack_target.global_position)
+	_swallow_until_usec = now + int((period * windup_fraction + net.round_trip_ms() / 1000.0 + 0.15) * 1000000.0)
+
+
+func is_winding_up() -> bool:
+	if _pred_windup >= 0.0:
+		return true
+	if Time.get_ticks_usec() < _swallow_until_usec:
+		return false  # the server's copy of a swing we already showed
+	return super.is_winding_up()
+
+
+## True (once) if the server's attack event is the echo of a swing whose
+## sound we already played (see _predict_windup).
+func consume_attack_echo() -> bool:
+	var now := Time.get_ticks_usec()
+	while not _attack_echoes.is_empty() and _attack_echoes[0] < now:
+		_attack_echoes.pop_front()
+	if _attack_echoes.is_empty():
+		return false
+	_attack_echoes.pop_front()
+	return true
+
+
+## True (once) if the server's cast effect `st` is the echo of a cast we
+## already drew when we sent it, so the client draws it only once.
+func consume_predicted_fx(st: String) -> bool:
+	var until: int = _predicted_fx.get(st, 0)
+	if until == 0:
+		return false
+	_predicted_fx.erase(st)
+	return Time.get_ticks_usec() < until
 
 
 ## Puppets don't simulate, so count cooldowns down between private updates
@@ -139,11 +207,32 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
 	net.send_cast(key, target_point)
+	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
 	if not is_stunned() and not dashing and Game.flat_dist(global_position, target_point) > 0.1:
 		face_point(target_point)
 	return true
+
+
+## A cast we just sent, drawn now instead of a round trip later: the cast
+## animation and effect play and the cooldown starts. The server's answer
+## then corrects the cooldown (a refused cast comes back ready), and its echo
+## of the effect is skipped (consume_predicted_fx).
+func _show_cast(key: String, target_point: Vector3) -> void:
+	var a: AbilityData = abilities.get(key)
+	if a == null:
+		return
+	if a.charges <= 1:
+		cooldowns[key] = cooldown_after_haste(a)
+	if model != null:
+		model.on_cast(a.kind)
+	# Heard now too; the server's echo of the cast is skipped (consume_predicted_fx).
+	Audio.play_cast(self, key, a.kind, global_position)
+	_predicted_fx[FxCatalog.key_for(self, a)] = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.5) * 1000000.0)
+	if AbilityFx.enabled():
+		var ev := FxDirector.describe("cast", self, global_position, {"ability": a, "key": key, "point": target_point})
+		FxDirector.play(ev)
 
 
 func use_active(index: int, target_point: Vector3) -> bool:

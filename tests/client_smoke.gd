@@ -175,6 +175,8 @@ func _run() -> void:
 		await _wait(0.2)
 		_check(me.can_cast(key), "%s is ready to cast (mana %.0f)" % [key, me.mana])
 		me.cast(key, me.global_position + Vector3(4.0, 0.0, 0.0))
+		# Shown at once, before any answer could come back from the server.
+		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s starts its cooldown on screen at once" % key)
 		await _wait(0.5)
 		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s put it on cooldown (%.1f s)" % [key, me.cooldowns.get(key, 0.0)])
 		if _sound:
@@ -184,6 +186,8 @@ func _run() -> void:
 				await _wait(0.25)
 				t2 += 0.25
 			_check(_sounds.has(own), "our %s makes our Voyager's own sound online (%s)" % [key, own])
+			await _wait(1.0)
+			_check(_sounds.count(own) == 1, "it plays once, not again when the server's echo arrives (%d)" % _sounds.count(own))
 
 	# Utility spells chosen in the draft; F (Barrier Pulse) goes to the server.
 	await _wait(0.5)
@@ -362,6 +366,8 @@ func _run() -> void:
 		# and channels come from the server's events.
 		_check(_teleport_markers > 0, "bots' base teleports are drawn from the server's events (%d markers)" % _teleport_markers)
 
+	await _test_predicted_windup(me)
+
 	if _sound:
 		var is_attack := func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack")
 		var t3 := 0.0
@@ -471,3 +477,42 @@ func _cheapest_buyable(c) -> ItemData:
 		if it.cost > 0 and not it.is_consumable() and Shop.can_buy(c, it) and (best == null or it.cost < best.cost):
 			best = it
 	return best
+
+
+## Right-click an enemy minion and walk up to it: the moment it is in range
+## the wind-up (nose glow, then the swing) starts on our screen, not a round
+## trip later. Last, since it walks us into the lane.
+func _test_predicted_windup(me) -> void:
+	var foe = null
+	var toward = null
+	for u in Game.units:
+		if is_instance_valid(u) and u is Tower and u.team != me.team:
+			toward = u.global_position
+	var looked := 0.0
+	while foe == null and looked < 30.0:
+		for u in Game.units:
+			if is_instance_valid(u) and u is Minion and u.team != me.team and u.alive and u.visible:
+				if foe == null or Game.flat_dist(me.global_position, u.global_position) \
+						< Game.flat_dist(me.global_position, foe.global_position):
+					foe = u
+		if foe == null:
+			if toward != null:
+				me.order_move(toward)
+			await _wait(0.25)
+			looked += 0.25
+	if foe != null:
+		me.order_attack(foe)
+		var waited := 0.0
+		while is_instance_valid(foe) and foe.alive and not me.in_attack_range(foe) and waited < 12.0:
+			me.order_attack(foe)
+			await get_tree().process_frame
+			waited += get_process_delta_time()
+		if is_instance_valid(foe) and foe.alive and me.in_attack_range(foe):
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_check(me.is_winding_up(), "an attack winds up the moment the enemy is in range (predicted)")
+		else:
+			print("SKIP  could not reach an enemy minion to test the predicted wind-up")
+		me.stop()
+	else:
+		print("SKIP  no enemy minion to test the predicted wind-up")
