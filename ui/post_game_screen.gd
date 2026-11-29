@@ -36,7 +36,7 @@ const COLUMNS := [
 	["KDA", 334.0, 46.0, "kda"],
 	["CS", 382.0, 44.0, "farm"],
 	["Gold", 428.0, 60.0, "gold_earned"],
-	["Damage to voyagers", 492.0, 170.0, "damage"],
+	["Damage to Voyagers", 492.0, 170.0, "damage"],
 	["Taken", 666.0, 62.0, "taken"],
 	["Mitigated", 730.0, 70.0, "damage_mitigated"],
 	["Healing", 802.0, 62.0, "healing"],
@@ -50,7 +50,7 @@ const COLUMNS := [
 
 ## Readable names for MVP reasons (MvpRules metric names).
 const REASONS := {
-	"kda": "KDA", "kill_participation": "Kill participation", "damage": "Damage to voyagers",
+	"kda": "KDA", "kill_participation": "Kill participation", "damage": "Damage to Voyagers",
 	"frontline": "Damage soaked", "support": "Healing and shielding allies",
 	"objectives": "Towers and objectives", "gold": "Gold earned", "farm": "Farm",
 	"crowd_control": "Crowd control", "vision": "Vision",
@@ -207,7 +207,7 @@ func _draw() -> void:
 	if online:
 		hint += ("Next draft in %d s   " % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon   ") + "Esc: leave"
 	else:
-		hint += "R: play again   F1: other voyager   Esc: main menu"
+		hint += "R: play again   F1: other Voyager   Esc: main menu"
 	draw_string(font, Vector2(0, size.y - 14), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, COL_DIM)
 
 
@@ -348,7 +348,7 @@ func _get_tooltip(at: Vector2) -> String:
 func breakdown(r: Dictionary) -> String:
 	var lines := []
 	lines.append("%s (%s)" % [r.name, r.get("class", "")])
-	lines.append("Damage to voyagers: %s  (%s kinetic, %s energy, %s true)" % [
+	lines.append("Damage to Voyagers: %s  (%s kinetic, %s energy, %s true)" % [
 		fmt(column_value(r, "damage")), fmt(r.damage_to_champions[0]), fmt(r.damage_to_champions[1]), fmt(r.damage_to_champions[2])])
 	lines.append("Total damage: %s   To structures: %s" % [fmt(r.damage_total), fmt(r.damage_to_structures)])
 	lines.append("Damage taken: %s  (%s kinetic, %s energy, %s true)   Mitigated: %s" % [

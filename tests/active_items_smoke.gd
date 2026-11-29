@@ -220,4 +220,4 @@ func _run() -> void:
 		if blue_bot.inventory.active_cooldown(Shop.get_item("burst_capacitor")) > 0.0:
 			used = true
 			break
-	_check(used, "a bot uses Burst Capacitor while attacking a voyager")
+	_check(used, "a bot uses Burst Capacitor while attacking a Voyager")

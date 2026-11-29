@@ -123,7 +123,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Echo"
-description = "Hitting an enemy voyager with Feedback gives back half its cooldown."
+description = "Hitting an enemy Voyager with Feedback gives back half its cooldown."
 ability_mods = {"E": {"refund_on_hit": 0.5}}
 bot_weight = 0.8
 

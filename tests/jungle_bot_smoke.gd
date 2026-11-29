@@ -68,10 +68,10 @@ func _run() -> void:
 	var picked := setup.lineup_for(Game.TEAM_RED, null, 5, [null, outsider])
 	_check(picked[1] == outsider and picked[0] == red[0], "a bot pick replaces that slot (%s)" % _names(picked))
 	picked = setup.lineup_for(Game.TEAM_RED, null, 5, [null, null, red[0]])
-	_check(picked[2] == red[0] and picked[0] == red[2], "picking a teammate's voyager swaps them (%s)" % _names(picked))
+	_check(picked[2] == red[0] and picked[0] == red[2], "picking a teammate's Voyager swaps them (%s)" % _names(picked))
 	var me: ChampionData = setup.blue_team[0]
 	picked = setup.lineup_for(Game.TEAM_BLUE, me, 5, [null, me])
-	_check(picked[0] == me and MatchSetup._find(picked.slice(1), me) < 0, "a bot can't take the player's voyager (%s)" % _names(picked))
+	_check(picked[0] == me and MatchSetup._find(picked.slice(1), me) < 0, "a bot can't take the player's Voyager (%s)" % _names(picked))
 
 	print("\n== Select screen")
 	Game.picked_bot_champions = [[], [], []]
@@ -124,8 +124,8 @@ func _run() -> void:
 	var by_team := {}
 	for j in junglers:
 		by_team[j.champ.team] = j
-	_check(by_team.has(0) and by_team[0].champ.data == blue_jungler, "blue's jungle bot plays the picked voyager (%s)" % (by_team[0].champ.data.display_name if by_team.has(0) else "-"))
-	_check(by_team.has(1) and by_team[1].champ.data == outsider, "red's jungle bot plays the picked voyager (%s)" % (by_team[1].champ.data.display_name if by_team.has(1) else "-"))
+	_check(by_team.has(0) and by_team[0].champ.data == blue_jungler, "blue's jungle bot plays the picked Voyager (%s)" % (by_team[0].champ.data.display_name if by_team.has(0) else "-"))
+	_check(by_team.has(1) and by_team[1].champ.data == outsider, "red's jungle bot plays the picked Voyager (%s)" % (by_team[1].champ.data.display_name if by_team.has(1) else "-"))
 	for j in junglers:
 		_kills[j.champ] = 0
 	Game.unit_died.connect(_on_died)

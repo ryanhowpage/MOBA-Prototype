@@ -133,7 +133,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Crushing Weight"
-description = "Enemy voyagers in Dead Weight have their healing cut by 40% and take 15 more damage per second."
+description = "Enemy Voyagers in Dead Weight have their healing cut by 40% and take 15 more damage per second."
 ability_mods = {"E": {"heal_cut_pct": 0.4, "heal_cut_duration": 1.0, "damage": 15.0}}
 bot_weight = 0.8
 

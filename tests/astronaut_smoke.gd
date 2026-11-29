@@ -123,7 +123,7 @@ func _run() -> void:
 	bloom = _champ(Game.TEAM_BLUE, "bloom.tres")
 	flashpoint = _champ(Game.TEAM_RED, "flashpoint.tres")
 	coil = _champ(Game.TEAM_RED, "coil.tres")
-	_check(astro != null and bloom != null and flashpoint != null and coil != null, "voyagers spawned")
+	_check(astro != null and bloom != null and flashpoint != null and coil != null, "Voyagers spawned")
 	if astro == null or bloom == null or flashpoint == null or coil == null:
 		return
 	_check(astro.model != null, "Astronaut has his own model")

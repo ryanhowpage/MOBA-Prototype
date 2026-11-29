@@ -184,7 +184,7 @@ func _check_match() -> void:
 	var tank = _champ(Game.TEAM_BLUE, "ballast.tres")
 	var mark = _champ(Game.TEAM_BLUE, "beepis.tres")
 	var mage = _champ(Game.TEAM_RED, "flashpoint.tres")
-	_check(tank != null and mark != null and mage != null, "voyagers spawned")
+	_check(tank != null and mark != null and mage != null, "Voyagers spawned")
 	if tank == null or mark == null or mage == null:
 		return
 	_check(_near(tank.energy_resist, ballast.energy_resist), "Ballast starts with %d energy resist" % int(tank.energy_resist))

@@ -143,14 +143,14 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Full Breach"
-description = "Kills and assists on enemy voyagers reset Hull Breach's cooldown."
+description = "Kills and assists on enemy Voyagers reset Hull Breach's cooldown."
 ability_mods = {"R": {"takedown_refund": 1.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Shrapnel"
-description = "Hull Breach hits 1.5 m wider and cuts the healing of voyagers it hits by 50% for 4 s."
+description = "Hull Breach hits 1.5 m wider and cuts the healing of Voyagers it hits by 50% for 4 s."
 ability_mods = {"R": {"radius": 1.5, "heal_cut_pct": 0.5, "heal_cut_duration": 4.0}}
 bot_weight = 1.0
 

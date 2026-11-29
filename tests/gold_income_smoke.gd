@@ -70,7 +70,7 @@ func _run(size: int) -> void:
 	var blue := _champs(Game.TEAM_BLUE)
 	var red := _champs(Game.TEAM_RED)
 	var all := blue + red
-	_check(blue.size() == size and red.size() == size, "%d voyagers per team" % size)
+	_check(blue.size() == size and red.size() == size, "%d Voyagers per team" % size)
 
 	print("\n== Passive gold")
 	var dead = red[0]
@@ -84,7 +84,7 @@ func _run(size: int) -> void:
 		if c.gold != int(r.passive_gold):
 			ok = false
 			print("      %s has %d gold" % [c.unit_name, c.gold])
-	_check(ok, "every voyager (player, bots, the dead one) got %d gold" % int(r.passive_gold))
+	_check(ok, "every Voyager (player, bots, the dead one) got %d gold" % int(r.passive_gold))
 	Game.match_time += r.passive_gold_interval * 0.5
 	await _frames(1)
 	_check(Game.player.gold == int(r.passive_gold), "nothing more half an interval later")
@@ -158,5 +158,5 @@ func _run(size: int) -> void:
 		victim2.take_damage(9999.0, tower, Unit.DMG_TRUE)
 		await _frames(1)
 		_check(absf(blue[1].gold - _kept(r.kill_gold * r.assist_gold_share)) <= 1.0,
-			"the only voyager who hit them gets the whole assist share (%d)" % blue[1].gold)
-		_check(blue[0].gold == 0, "a voyager who didn't fight gets nothing")
+			"the only Voyager who hit them gets the whole assist share (%d)" % blue[1].gold)
+		_check(blue[0].gold == 0, "a Voyager who didn't fight gets nothing")

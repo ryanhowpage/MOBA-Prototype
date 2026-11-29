@@ -103,19 +103,19 @@ func _run() -> void:
 	menu._main_box.get_child(at).pressed.emit()
 	await _wait(0.2)
 	var br: ChampionBrowser = menu.get_node_or_null("ChampionBrowser")
-	_check(br != null and br.is_visible_in_tree(), "Voyagers opens the voyager browser")
+	_check(br != null and br.is_visible_in_tree(), "Voyagers opens the Voyager browser")
 	if br == null:
 		_finish()
 		return
 	_check(not menu._menu_center.visible, "the menu buttons are hidden behind it")
 
 	var all: Array = ChampionSelect.find_champions()
-	_check(all.size() > 0 and br.champions().size() == all.size(), "it lists every voyager (%d of %d)" % [br.champions().size(), all.size()])
+	_check(all.size() > 0 and br.champions().size() == all.size(), "it lists every Voyager (%d of %d)" % [br.champions().size(), all.size()])
 	var visible_rows := 0
 	for r in br._rows:
 		if r.visible:
 			visible_rows += 1
-	_check(visible_rows == all.size(), "every voyager has a row in the list")
+	_check(visible_rows == all.size(), "every Voyager has a row in the list")
 
 	# Every champion: name, class, lore, stats, model, passive and Q/W/E/R.
 	var bad := []
@@ -151,9 +151,9 @@ func _run() -> void:
 			problems.append("talents %d/%d" % [br._talents.get_child_count(), want_talents])
 		if not problems.is_empty():
 			bad.append("%s (%s)" % [d.display_name, ", ".join(problems)])
-	_check(bad.is_empty(), "each voyager shows name, class, lore, stats, model, abilities and talents%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
+	_check(bad.is_empty(), "each Voyager shows name, class, lore, stats, model, abilities and talents%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
 	var with_lore := all.filter(func(d) -> bool: return d.lore != "").size()
-	_check(with_lore == all.size(), "every voyager has lore on file (%d of %d)" % [with_lore, all.size()])
+	_check(with_lore == all.size(), "every Voyager has lore on file (%d of %d)" % [with_lore, all.size()])
 
 	# Stepping through abilities: Right, Left, Shift + wheel; it wraps.
 	br.select(0)
@@ -176,11 +176,11 @@ func _run() -> void:
 	_check(br.shown_entry() == br._entries()[2], "clicking an ability key shows it")
 	var shown_before = br.shown_entry()
 	await _key(KEY_DOWN)
-	_check(br.champion() == all[1], "Down steps to the next voyager (%s)" % br.champion().display_name)
-	_check(br.shown_entry() == br._entries()[2] and br.shown_entry() != shown_before, "the same ability slot stays on show for the next voyager")
+	_check(br.champion() == all[1], "Down steps to the next Voyager (%s)" % br.champion().display_name)
+	_check(br.shown_entry() == br._entries()[2] and br.shown_entry() != shown_before, "the same ability slot stays on show for the next Voyager")
 	await _key(KEY_UP)
 	await _key(KEY_UP)
-	_check(br.champion() == all[all.size() - 1], "Up wraps to the last voyager")
+	_check(br.champion() == all[all.size() - 1], "Up wraps to the last Voyager")
 
 	# Class filter.
 	var cls: String = all[0].champion_class
@@ -193,7 +193,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	var expect := all.filter(func(d) -> bool: return d.champion_class == cls).size()
 	var shown_rows := br._rows.filter(func(r) -> bool: return r.visible).size()
-	_check(shown_rows == expect and br.champion().champion_class == cls, "the class filter shows only %s voyagers (%d)" % [cls, shown_rows])
+	_check(shown_rows == expect and br.champion().champion_class == cls, "the class filter shows only %s Voyagers (%d)" % [cls, shown_rows])
 	_check(br._count.text.begins_with(str(expect)), "the count follows the filter (%s)" % br._count.text)
 	br._filter.select(0)
 	br._filter.item_selected.emit(0)

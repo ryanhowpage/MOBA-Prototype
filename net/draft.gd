@@ -82,7 +82,7 @@ func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 	_done_bans.clear()
 	_bot_wait.clear()
 	if pool.size() < team_count * team_size:
-		push_error("Draft: %d voyagers can't fill %d teams of %d" % [pool.size(), team_count, team_size])
+		push_error("Draft: %d Voyagers can't fill %d teams of %d" % [pool.size(), team_count, team_size])
 	for t in team_count:
 		var row: Array = []
 		for s in team_size:
@@ -203,17 +203,17 @@ func hover(team: int, seat: int, champ: ChampionData) -> String:
 ## the current turn asks of them. Returns "" or why it was refused.
 func lock(team: int, seat: int, champ: ChampionData) -> String:
 	if champ == null:
-		return "Choose a voyager."
+		return "Choose a Voyager."
 	if not _in_pool(champ):
-		return "That voyager isn't in this draft."
+		return "That Voyager isn't in this draft."
 	var slot = _open_slot_for(team, seat)
 	if slot == null:
 		return "It isn't your turn."
 	if slot.ban >= 0:
 		if _banned_by(team, champ) or _picked(champ):
-			return "That voyager is already banned."
+			return "That Voyager is already banned."
 	elif not is_free(champ):
-		return "That voyager is taken or banned."
+		return "That Voyager is taken or banned."
 	_apply(slot, champ)
 	_advance_if_complete()
 	return ""

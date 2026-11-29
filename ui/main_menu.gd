@@ -172,7 +172,7 @@ func _build() -> void:
 	_join_box.add_theme_constant_override("separation", 12)
 	_join_box.visible = false
 	col.add_child(_join_box)
-	_join_box.add_child(_caption("Your name (shown over your voyager)"))
+	_join_box.add_child(_caption("Your name (shown over your Voyager)"))
 	_name = LineEdit.new()
 	_name.text = PlayerProfile.player_name()
 	_name.max_length = PlayerProfile.MAX_LENGTH + 4

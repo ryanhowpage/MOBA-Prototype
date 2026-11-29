@@ -124,7 +124,7 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 	if item == null:
 		return "Unknown item"
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
-		return "No voyager"
+		return "No Voyager"
 	if Game.game_over:
 		return "The match is over"
 	if not item.purchasable:

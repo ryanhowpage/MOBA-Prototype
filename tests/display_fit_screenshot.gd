@@ -147,7 +147,7 @@ func _run() -> void:
 	# 2. Champion select at each window size.
 	menu._on_single_player()
 	var opened: bool = await _until(func() -> bool: return _find(get_tree().root, "ChampionSelect") != null, 5.0)
-	_check(opened, "Single player opens voyager select")
+	_check(opened, "Single player opens Voyager select")
 	if not opened:
 		_finish()
 		return
@@ -158,7 +158,7 @@ func _run() -> void:
 	for b in sel.find_children("*", "Button", true, false):
 		if b.text.begins_with("Start match"):
 			start = b
-	_check(scroll != null and grid != null and start != null, "voyager select has its scroll area, card grid and Start button")
+	_check(scroll != null and grid != null and start != null, "Voyager select has its scroll area, card grid and Start button")
 	if scroll == null or grid == null or start == null:
 		_finish()
 		return

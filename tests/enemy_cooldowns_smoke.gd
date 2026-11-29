@@ -103,7 +103,7 @@ func _run() -> void:
 	var me = Game.player
 	_mark_seen(me)
 	await _frames(1)
-	_check(_overhead(me) == "", "your own voyager never gets the line")
+	_check(_overhead(me) == "", "your own Voyager never gets the line")
 	await _start_match(2, true)
 	_check(not Game.show_enemy_cooldowns, "2v2 with the option picked: still off")
 	var foe2 = _champs(Game.TEAM_RED)[0]

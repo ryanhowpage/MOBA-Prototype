@@ -607,7 +607,7 @@ func _draw_cards() -> void:
 
 func _draw_detail() -> void:
 	if _selected == "" or not _by_path.has(_selected):
-		_detail.text = "[center][color=#%s]Click a voyager to show your team what you want. Lock it in on your turn.[/color][/center]" % COL_DIM.to_html(false)
+		_detail.text = "[center][color=#%s]Click a Voyager to show your team what you want. Lock it in on your turn.[/color][/center]" % COL_DIM.to_html(false)
 		return
 	var d: ChampionData = _by_path[_selected]
 	var abilities := PackedStringArray()
@@ -654,13 +654,13 @@ func _update_banner() -> void:
 			match st.get("phase", ""):
 				Draft.PHASE_BAN:
 					if act != null:
-						_status.text = "Your turn: ban a voyager  (%d s)" % secs
+						_status.text = "Your turn: ban a Voyager  (%d s)" % secs
 					else:
 						_status.text = "Teams are banning  (%d s)" % secs
 				Draft.PHASE_PICK:
 					var t: int = st.get("picking_team", -1)
 					if act != null:
-						_status.text = "Your turn: pick your voyager  (%d s)" % secs
+						_status.text = "Your turn: pick your Voyager  (%d s)" % secs
 					elif t >= 0:
 						_status.text = "%s team is picking  (%d s)" % [TEAM_NAMES[t], secs]
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
