@@ -66,10 +66,14 @@ damage_type = "energy"
 cast_range = 0.0
 speed = 18.0
 radius = 7.0
-stun_duration = 0.5
+stun_duration = 1.0
 knockback = -6.0
+charge_time = 1.5
+charge_min_share = 0.5
+charge_min_stun = 0.25
 damage_per_rank = 60.0
 cooldown_per_rank = -10.0
+stun_per_rank = 0.25
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
@@ -147,7 +151,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Salvage Rights"
-description = "Reel In stuns 0.75 s longer."
+description = "A full charge of Reel In stuns 0.75 s longer."
 ability_mods = {"R": {"stun_duration": 0.75}}
 bot_weight = 0.8
 

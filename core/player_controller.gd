@@ -63,6 +63,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouse:
 		_mouse_pos = event.position
+	# Letting go of a hold-to-charge ability's key (Reel In) fires it. Checked
+	# here, before the HUD can eat the key-up; a lost key-up just lets the
+	# charge fill and fire by itself.
+	if (event is InputEventKey or event is InputEventMouseButton) and not event.pressed and champ.is_charging() \
+			and event.is_action_released("ability_" + champ.charging_key.to_lower()):
+		champ.release_charge(cam.mouse_ground_point() if cam != null else null)
 	# Typing in a text box (the shop search) is not a ping.
 	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
 		return
