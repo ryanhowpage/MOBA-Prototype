@@ -11,6 +11,17 @@
 			]
 		},
 		{
+			"pr": 145,
+			"date": "2026-11-29",
+			"title": "Playtest notes on F3, and the mouse stays in the game window",
+			"notes": [
+				"Press F3 in a match to send a playtest note: type what happened and press Enter. A screenshot, your name, Voyager, map and match time go with it. Esc cancels, and the match keeps running while you type.",
+				"The controls reminder shows F3 even when it's folded, and you can remap it in Key bindings (\"Playtest note\").",
+				"During a match the mouse stays inside the game window, windowed or fullscreen. Alt+Tab frees it.",
+				"New game version: update your client to join the server."
+			]
+		},
+		{
 			"pr": 139,
 			"date": "2026-11-29",
 			"title": "HUD fixes: one welcome line, clean overlays, MVP from the winners",

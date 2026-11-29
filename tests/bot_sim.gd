@@ -13,8 +13,9 @@ extends Node
 ##   --roster-seed=N (5v5: ten random Voyagers from every data file, seeded,
 ##   so the same N always gives the same two teams)  --swap-sides (with
 ##   --roster-seed: the same two teams on the other sides, to cancel side bias)
-## The summary lists each team's Voyagers under "rosters" (data file names),
-## which tools/bot_sim_batch.py adds up into per-Voyager win rates.
+## The summary lists each team's Voyagers under "rosters" (data file names)
+## and what each one holds at the end under "inventories", which
+## tools/bot_sim_batch.py adds up into per-Voyager and per-item win rates.
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
 ##
@@ -383,6 +384,7 @@ func _report(wall_s: float) -> String:
 		"roster_seed": _roster_seed,
 		"swapped": _swap_sides,
 		"rosters": _rosters(),
+		"inventories": _inventories(),
 		"kills": _kills.slice(0, nt),
 		"skirmishes": _fights.size(),
 		"team_fights": tfs.size(),
@@ -498,4 +500,22 @@ func _rosters() -> Array:
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u.team < out.size():
 			out[u.team].append(u.data.resource_path.get_file().get_basename())
+	return out
+
+
+## What each team's Voyagers hold when the match ends: per team, a list of
+## {"voyager": data file name, "items": [item ids, repeats for stacks]}.
+func _inventories() -> Array:
+	var out := []
+	for t in _teams():
+		out.append([])
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.is_champion and u.team < out.size()):
+			continue
+		var ids := []
+		var held := _holdings(u)
+		for id in held:
+			for _n in int(held[id]):
+				ids.append(id)
+		out[u.team].append({"voyager": u.data.resource_path.get_file().get_basename(), "items": ids})
 	return out

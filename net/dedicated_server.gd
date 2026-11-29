@@ -99,7 +99,9 @@ signal disconnected
 ##     once they come into view).
 ## 29: post-game rows carry "ace" (the losing side's best player), and the
 ##     MVP comes from the winning team.
-const PROTOCOL_VERSION := 29
+## 30: playtest notes (rpc_playtest_note: text, JPEG screenshot, client
+##     details), saved by the server (core/playtest_reports.gd).
+const PROTOCOL_VERSION := 30
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1883,6 +1885,55 @@ func send_swap_slots(a: int, b: int) -> void: rpc_swap_slots.rpc_id(1, a, b)
 
 
 func send_ping(type: int, p: Vector3) -> void: rpc_ping.rpc_id(1, type, Vector2(p.x, p.z))
+func send_playtest_note(text: String, jpg: PackedByteArray, details: Dictionary) -> void:
+	rpc_playtest_note.rpc_id(1, text, jpg, details)
+
+
+## F3: a playtest note (ui/playtest_note.gd). The server adds what it knows
+## (player name, Voyager, team, map, match clock, its own build), saves the
+## note and screenshot with PlaytestReports (/opt/moba/main/playtest_reports
+## on the VPS), prints one line to the log and tells the sender it arrived.
+## One note per peer every PlaytestReports.COOLDOWN seconds (a little slack for
+## lag); the client details are capped and only a few keys are kept.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_playtest_note(text: String, jpg: PackedByteArray, details: Dictionary) -> void:
+	if not is_server:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peers.has(peer_id):
+		return
+	var p: Dictionary = _peers[peer_id]
+	var now := Time.get_ticks_msec()
+	if p.has("note_at") and now - int(p.note_at) < int((PlaytestReports.COOLDOWN - 2.0) * 1000.0):
+		_notice.rpc_id(peer_id, "Playtest note not saved: one every %d seconds." % int(PlaytestReports.COOLDOWN), Color(1.0, 0.8, 0.6))
+		return
+	var body := PlaytestReports.clean_text(text)
+	if body == "":
+		return
+	p.note_at = now
+	var d := {"Player": p.get("name", "?")}
+	var c = p.get("champ")
+	if c != null and is_instance_valid(c):
+		d["Voyager"] = c.data.display_name
+	if int(p.get("team", -1)) >= 0:
+		d["Team"] = Game.team_name(int(p.team))
+	d["Map"] = MatchSetup.map_title(current_map()) if phase != PHASE_MATCH else Game.map_name()
+	if phase == PHASE_MATCH:
+		d["Match time"] = PlaytestReports.clock_text(Game.match_time)
+		d["Phase"] = "post-game" if Game.game_over else "match"
+	else:
+		d["Phase"] = str(phase)
+	d["Server build"] = FeedbackReport.game_version()
+	for k in ["Client build", "Client OS"]:
+		if details.has(k):
+			d[k] = str(details[k]).left(120)
+	var path := PlaytestReports.save(body, d, jpg)
+	if path == "":
+		_notice.rpc_id(peer_id, "The server couldn't save your playtest note.", Color(1.0, 0.6, 0.5))
+		return
+	print("DedicatedServer: playtest note from %s (%s, %s, %s): %s -> %s" % [d.Player, d.get("Voyager", "no Voyager"),
+		d.Map, d.get("Match time", d.Phase), body.replace("\n", " "), path.get_file()])
+	_notice.rpc_id(peer_id, "Playtest note sent. Thanks!", DarkRelay.UI_LINE)
 
 
 ## V / Alt + click: a ping for the sender's team. It has its own spam limit
