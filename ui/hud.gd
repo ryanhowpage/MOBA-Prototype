@@ -24,6 +24,8 @@ var _top: TopBar
 var _panel: ChampionPanel
 var _minimap: Minimap
 var _feed: KillFeed
+## The utility quest item the player held last frame (to announce its reward).
+var _quest_item: ItemData = null
 var _scores: Scoreboard
 var _respawn: Label
 ## Pair synergies of the player's champion: lit while active.
@@ -261,6 +263,7 @@ func _process(_delta: float) -> void:
 	if champ == null or not is_instance_valid(champ):
 		return
 	_update_bonds(_delta)
+	_watch_quest()
 	_respawn.visible = not champ.alive and not Game.game_over
 	if _respawn.visible:
 		_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
@@ -388,6 +391,22 @@ func _on_ping_shown(ping: Dictionary) -> void:
 
 
 ## Short message in the feed (top right), e.g. why G did nothing.
+## Announces the utility quest's completion reward in the feed when the quest
+## item turns into its upgrade. Reads the inventory, so it works online too.
+func _watch_quest() -> void:
+	var inv: Inventory = champ.inventory
+	if inv == null:
+		return
+	var held := inv.find_effect("utility_quest")
+	if held == null and _quest_item != null:
+		var w := inv.ward_item()
+		if w != null and w.id == _quest_item.upgrades_to:
+			var reward := int(_quest_item.param("completion_gold", 0.0))
+			notice("%s complete: %s%s unlocked" % [_quest_item.display_name,
+					("+%d gold, " % reward) if reward > 0 else "", w.display_name], Color(1.0, 0.85, 0.35))
+	_quest_item = held
+
+
 func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 	if _feed != null and text != "":
 		_feed.add_line(text, col)
