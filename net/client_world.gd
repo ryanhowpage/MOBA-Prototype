@@ -38,6 +38,8 @@ const CORRECTION_DEADBAND := 0.15
 ## How quickly our own champion eases out a difference between where we
 ## predicted it and where the server has it (1/s).
 const CORRECTION := 12.0
+## The same while we dash or are far off (1/s).
+const CORRECTION_FAST := 28.0
 ## Seconds of our champion's drawn positions kept to compare with snapshots.
 const HISTORY_TIME := 1.0
 
@@ -200,7 +202,10 @@ func _move_player(delta: float) -> void:
 		me.predict_step(delta)
 	elif me.can_predict_chase():
 		me.predict_chase_step(delta)
-	var c := _correction * (1.0 - exp(-CORRECTION * delta))
+	# A dash or knockback is the server's alone: catch up with it quickly so
+	# it doesn't look sluggish on our screen.
+	var rate := CORRECTION_FAST if me.dashing or _correction.length() > 1.5 else CORRECTION
+	var c := _correction * (1.0 - exp(-rate * delta))
 	_correction -= c
 	me.global_position += c
 	for h in _history:
@@ -431,7 +436,7 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			_push_sample(r[0], tick, _targets[r[0]])
 		if u == player:
 			_reconcile(_targets[r[0]])
-			if not player.can_predict_move():
+			if player.takes_server_facing():
 				u.rotation.y = r[3]
 		else:
 			u.rotation.y = r[3]

@@ -240,6 +240,9 @@ func _node(it: ItemData, pos: Vector2, size: float, owned: bool, cost: String, i
 	b.pressed.connect(func() -> void: item_clicked.emit(it))
 	b.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+			# Taken before the buy rebuilds the tree and frees this button,
+			# so the click can't fall through and move the Voyager.
+			b.accept_event()
 			item_right_clicked.emit(it))
 	add_child(b)
 	if not nodes.has(it.id):

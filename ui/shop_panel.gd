@@ -649,6 +649,7 @@ func _refresh() -> void:
 
 func _on_tile_input(event: InputEvent, it: ItemData) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		accept_event()
 		_select(it, -1)
 		champ.order_buy(it.id)
 

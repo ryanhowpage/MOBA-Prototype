@@ -511,6 +511,15 @@ func _test_predicted_windup(me) -> void:
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_check(me.is_winding_up(), "an attack winds up the moment the enemy is in range (predicted)")
+			# Moving right after the swing: we walk at once on screen, but the
+			# move is held a moment so it can't cancel that hit on the server.
+			var t := 0.0
+			while me.is_winding_up() and t < 2.0:
+				await get_tree().process_frame
+				t += get_process_delta_time()
+			me.order_move(me.global_position + Vector3(0.0, 0.0, 3.0))
+			_check(me.hold_left() > 0.0 and me.can_predict_move(),
+				"a move right after a swing walks at once but lets the server land the hit (held %.0f ms)" % (me.hold_left() * 1000.0))
 		else:
 			print("SKIP  could not reach an enemy minion to test the predicted wind-up")
 		me.stop()
