@@ -36,7 +36,7 @@ options = [SubResource("opt_3"), SubResource("opt_4")]
 
 [sub_resource type="Resource" id="opt_5"]
 script = ExtResource("2_opt")
-display_name = "+20 armor"
+display_name = "+20 Kinetic Resist"
 stats = {"armor": 20.0}
 
 [sub_resource type="Resource" id="opt_6"]

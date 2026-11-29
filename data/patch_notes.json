@@ -2,6 +2,16 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 179,
+			"date": "2026-11-29",
+			"title": "Armor is now Kinetic Resist, and energy resist is now Energy Resist",
+			"notes": [
+				"The defensive stat Armor is renamed Kinetic Resist (K.Res on the stat panel), and energy resist is now written Energy Resist (E.Res), so each resist is named after the damage it blocks: Kinetic Resist reduces kinetic damage and Energy Resist reduces energy damage.",
+				"Armor pen is renamed kinetic pen, to pair with energy pen.",
+				"Item stats, tooltips, shop and item browser filters, the Voyagers screen, Voyager passives, relics, bond text, recommended builds and earlier patch notes all use the new names. Only the names changed: every number stays the same."
+			]
+		},
+		{
 			"pr": 177,
 			"date": "2026-11-29",
 			"title": "New game logo on the main menu, and solid menu buttons",
@@ -660,7 +670,7 @@
 			"pr": 45,
 			"date": "2026-11-28",
 			"commit": "945ae67",
-			"title": "Armor and energy pen come in flat and percent, with six new pen items",
+			"title": "Kinetic and energy pen come in flat and percent, with six new pen items",
 			"notes": []
 		},
 		{
@@ -716,7 +726,7 @@
 			"pr": 36,
 			"date": "2026-11-28",
 			"commit": "b62ea0a",
-			"title": "Energy resist: kinetic, energy and true damage, plus energy resist items",
+			"title": "Energy Resist: kinetic, energy and true damage, plus Energy Resist items",
 			"notes": []
 		},
 		{
