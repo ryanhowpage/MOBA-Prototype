@@ -1,0 +1,129 @@
+extends Node
+## Online test for hold-to-charge abilities (Salvor's Reel In). Start the
+## stat points test server first (it levels each player to the cap and
+## spends every rank a few seconds into the match), then:
+##   godot --headless --path . res://tests/charge_online_server.tscn -- --port=7777 --quick-draft &
+##   godot --headless --path . res://tests/charge_online_client.tscn -- --port=7777
+## Options: --address=<server>  --port=N
+## (Use tests/charge_online_server.tscn in place of stat_points_server.tscn:
+## it also gives the ultimate back 2.5 s after each cast.)
+## It plays Salvor with effects and sound forced on, and checks: pressing R
+## shows the charge at once (charging state, ChargeFx ring, charge sound)
+## without spending anything; letting go reaches the server, which fires it
+## (the cooldown sticks after the server's answer); holding past the full
+## charge makes the server fire it by itself and tell us (the ring clears);
+## and the protocol was bumped for the new release message.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+var _failures := 0
+var _net: DedicatedServer
+
+
+func _ready() -> void:
+	AbilityFx.force = true
+	Audio.enabled = true
+	Audio.cull_distance = INF
+	_start.call_deferred()
+
+
+func _start() -> void:
+	var port := DedicatedServer.DEFAULT_PORT
+	var address := "127.0.0.1"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--port="):
+			port = a.get_slice("=", 1).to_int()
+		elif a.begins_with("--address="):
+			address = a.get_slice("=", 1)
+	get_tree().create_timer(150.0).timeout.connect(func() -> void:
+		_check(false, "finished in time")
+		_finish())
+	_net = DedicatedServer.instance(get_tree())
+	var pilot := DraftAutopilot.new()
+	pilot.net = _net
+	pilot.champion = "res://data/salvor.tres"
+	add_child(pilot)
+	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
+	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _finish() -> void:
+	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _run() -> void:
+	_check(DedicatedServer.PROTOCOL_VERSION >= 33, "protocol bumped for the charge release (%d)" % DedicatedServer.PROTOCOL_VERSION)
+	var t := 0.0
+	while _net.my_champ_id == 0 and t < 60.0:
+		await _wait(0.1)
+		t += 0.1
+	_check(_net.my_champ_id != 0, "the server gave us a Voyager after the draft")
+	if _net.my_champ_id == 0:
+		_finish()
+		return
+	var world: ClientWorld = (load("res://net/client.tscn") as PackedScene).instantiate()
+	add_child(world)
+	await _wait(1.0)
+	var me: NetChampion = world.player
+	_check(me != null and is_instance_valid(me), "our Voyager is on screen")
+	if me == null:
+		_finish()
+		return
+	_check(FxCatalog.champion_id(me) == "salvor", "we play Salvor")
+	t = 0.0
+	while me.ranks.get("R", 0) <= 0 and t < 30.0:
+		await _wait(0.1)
+		t += 0.1
+	_check(me.ranks.get("R", 0) > 0, "Reel In is learned (rank %d)" % me.ranks.get("R", 0))
+	var a: AbilityData = me.abilities["R"]
+	_check(a.is_charged(), "Reel In charges while held (%.1f s)" % a.charge_time)
+	await _wait(0.5)
+	var fx: ChargeFx = me.get_node_or_null("ChargeFx")
+	_check(fx != null, "Salvor has a charge indicator")
+
+	# Tap: press, hold a moment, let go.
+	t = 0.0
+	while not me.can_cast("R") and t < 10.0:
+		await _wait(0.1)
+		t += 0.1
+	var mana0: float = me.mana
+	_check(me.cast("R", me.global_position), "pressing R starts the charge")
+	_check(me.is_charging() and me.cooldowns.get("R", 0.0) <= 0.0, "the charge shows at once, nothing spent yet")
+	_check(Audio._charge_players.has(me.get_instance_id()), "the charge sound plays")
+	await _wait(0.3)
+	_check(fx != null and fx.visible and fx.fraction() > 0.1 and fx.fraction() < 0.5,
+		"the ring grows while charging (%.2f full)" % (fx.fraction() if fx != null else -1.0))
+	_check(me.release_charge(me.global_position), "letting go fires it")
+	_check(not me.is_charging() and not Audio._charge_players.has(me.get_instance_id()), "the ring and sound stop on release")
+	await _wait(1.0)
+	_check(me.cooldowns.get("R", 0.0) > 10.0, "the server fired it: R is on cooldown (%.0f s)" % me.cooldowns.get("R", 0.0))
+	_check(me.mana < mana0 - 1.0, "and the mana is spent (%.0f -> %.0f)" % [mana0, me.mana])
+	if fx != null:
+		_check(not fx.visible, "the ring is gone")
+
+	# Hold past full: the server fires it by itself and tells us. (The test
+	# server gives the ultimate back 2.5 s after it goes on cooldown.)
+	t = 0.0
+	while not me.can_cast("R") and t < 8.0:
+		await _wait(0.1)
+		t += 0.1
+	_check(me.can_cast("R"), "R is back (test server)")
+	_check(me.cast("R", me.global_position), "pressing R again starts a charge")
+	await _wait(a.charge_time + 1.0)
+	_check(not me.is_charging(), "holding past a full charge: the server fired it and told us")
+	_check(me.cooldowns.get("R", 0.0) > 10.0, "R is on cooldown after the server's release (%.0f s)" % me.cooldowns.get("R", 0.0))
+	_check(not Audio._charge_players.has(me.get_instance_id()), "the charge sound stopped")
+	# The key-up after it already fired does nothing.
+	_check(not me.release_charge(me.global_position), "letting go afterwards does nothing")
+	_finish()
