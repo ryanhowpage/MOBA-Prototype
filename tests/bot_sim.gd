@@ -1,0 +1,332 @@
+extends Node
+## Headless bot-vs-bot simulation: bots play a full match on every seat (the
+## player's champion is handed to a bot too), a 5v5 on Relay Prime (or a
+## 3v3v3 on The Delta with --delta, where that mode exists), and it measures how they
+## play: team fights, fights over neutral objectives, jungle farm, objectives
+## taken and match length. Used to tune core/bot_ai.gd and core/jungle_ai.gd.
+## Run from the project folder (fixed fps runs far faster than real time):
+##   godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30
+## Options: --minutes=N (cap in game minutes, default 30; stops when a core
+##   falls)  --out=path.json (also write the summary there)
+##   --verbose (a line a minute)  --tune=name=value (try another data/bot_tuning.tres value; repeatable)
+## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
+## start. Run it several times and average: bots roll dice.
+##
+## Definitions (sampled every half second of game time):
+## - engaged: a champion an enemy champion damaged or crowd-controlled in the
+##   last 2 s (Unit.assist_marks).
+## - skirmish: engaged champions from both teams within 12 m of each other.
+##   One skirmish runs while samples keep coming within 4 s and 20 m.
+## - team fight: a skirmish that at some point had 2+ champions of each team
+##   within 12 m of its center, 3+ of them engaged.
+## - objective fight: a skirmish centered within 18 m of a live neutral
+##   objective (Salvage drones up, the Relay gate open or fighting, a major
+##   camp up) or inside the Relay arena.
+## - objective contest: both teams with a living champion within 16 m of a
+##   live neutral objective at once (one per objective spawn), fight or not.
+
+const SAMPLE := 0.5
+const ENGAGED_WINDOW := 2.0
+const FIGHT_RADIUS := 12.0
+const MERGE_GAP := 4.0
+const MERGE_DIST := 20.0
+const OBJECTIVE_FIGHT_DIST := 18.0
+const CONTEST_DIST := 16.0
+
+var _minutes := 30.0
+var _out := ""
+var _verbose := false
+var _winner := -1
+var _kills := [0, 0, 0]
+var _fights: Array = []          # {start, end, pos, most (champions), team_fight, objective}
+var _contested := {}             # objective spawn key -> true
+var _objective_alive_samples := 0
+var _major_kills := [0, 0, 0]
+var _drone_kills := [0, 0, 0]
+var _delta := false
+var _first_drone_contest := -1.0
+## Jungle bots' time by activity (samples), for tuning.
+var _jungle_time := {}
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--minutes="):
+			_minutes = a.get_slice("=", 1).to_float()
+		elif a.begins_with("--out="):
+			_out = a.get_slice("=", 1)
+		elif a == "--delta":
+			_delta = true
+		elif a == "--verbose":
+			_verbose = true
+		elif a.begins_with("--tune="):
+			var kv := a.trim_prefix("--tune=")
+			if not BotTuning.override(kv.get_slice("=", 0), kv.get_slice("=", 1)):
+				print("SIM: unknown tuning value " + kv)
+	_start.call_deferred()
+
+
+func _start() -> void:
+	reparent(get_tree().root)
+	Engine.max_fps = 0
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	Game.picked_champion = setup.blue_team[0]
+	if _delta and "mode" in setup:
+		setup.mode = 1  # MatchSetup.Mode.THREE_TEAMS
+		Game.picked_bot_champions = [[], [], []]
+		Game.picked_bot_lanes = [[], [], []]
+	else:
+		Game.picked_team_size = 5
+	get_tree().change_scene_to_file("res://main.tscn")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if Game.player == null or Game.world == null:
+		print("SIM FAIL: the match did not start")
+		get_tree().quit(1)
+		return
+	var world = Game.world
+	world.add_child(world._new_bot(Game.player, 0))
+	Game.match_ended.connect(func(team): _winner = team)
+	Game.unit_died.connect(_on_unit_died)
+
+	var next_sample := 0.0
+	var wall0 := Time.get_ticks_usec()
+	while Game.match_time < _minutes * 60.0 and _winner < 0:
+		await get_tree().process_frame
+		if Game.match_time >= next_sample:
+			next_sample = Game.match_time + SAMPLE
+			_sample()
+			if _verbose and int(Game.match_time) % 60 == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
+				_log_minute()
+	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
+	print(_report(wall_s))
+	get_tree().quit(0)
+
+
+## Team indices playing this match.
+func _teams() -> Array:
+	return Game.teams() if Game.has_method("teams") else [0, 1]
+
+
+## --verbose: one line a minute on pools, the gate and each team's call.
+func _log_minute() -> void:
+	var ts = Game.team_systems
+	var calls := []
+	var pools := []
+	for t in _teams():
+		var p := BotTeamPlan.for_team(t)
+		calls.append("%s(%d)" % [p.objective, p.squad.size()])
+		pools.append(Game.pool.available(t))
+	print("  min %d: pools %s, gate %s, drones %d, calls %s, kills %s" % [int(Game.match_time / 60.0),
+		str(pools), ts.gate_state, ts.drones_alive(), str(calls), str(_kills)])
+
+
+func _on_unit_died(u, killer) -> void:
+	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
+	if u.is_champion:
+		if kc != null and kc.team != u.team:
+			_kills[kc.team] += 1
+	elif u.is_monster and kc != null:
+		if u is SalvageDrone:
+			_drone_kills[kc.team] += 1
+		elif u.camp != null and is_instance_valid(u.camp) and u.camp.is_major:
+			_major_kills[kc.team] += 1
+
+
+func _champs() -> Array:
+	return Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.alive)
+
+
+## Live neutral objectives as {key, pos}: one key per spawn, so a contest
+## is counted once per objective spawn.
+func _live_objectives() -> Array:
+	var out := []
+	var ts = Game.team_systems
+	var pits: Dictionary = Game.map_info.get("pits", {})
+	if ts != null:
+		if ts.drones_alive() > 0:
+			var pit: Vector3 = ts.drone_pit() if ts.has_method("drone_pit") else pits.get("salvage", Vector3.ZERO)
+			out.append({"key": "drones%d" % ts.drone_packs_spawned, "pos": pit})
+		if ts.gate_state in ["ready", "fight"]:
+			out.append({"key": "gate%d" % (ts.gate_wins[0] + ts.gate_wins[1]) + ts.gate_state, "pos": pits.get("relay", Vector3.ZERO)})
+		if ts.gate_state == "fight" and ts.arena != null:
+			out.append({"key": "arena%d" % (ts.gate_wins[0] + ts.gate_wins[1]), "pos": ts.arena.global_position})
+	for c in Game.map_info.get("camps", []):
+		if is_instance_valid(c) and c.is_major and c.is_alive():
+			out.append({"key": "major%d@%d" % [c.get_instance_id(), int(c.get_meta("spawns", 0))], "pos": c.global_position})
+	return out
+
+
+func _sample() -> void:
+	var now: float = Game.match_time
+	var champs := _champs()
+	for n in Game.world.get_children():
+		if n is JungleAI and n.champ != null:
+			var what := "dead"
+			var c = n.champ
+			if c.alive:
+				if c.at_fountain() or c.is_recalling():
+					what = "base"
+				elif BotTeamPlan.for_team(c.team).has(c):
+					what = "objective"
+				elif n.gank_target != null:
+					what = "gank"
+				elif c.attack_target != null and is_instance_valid(c.attack_target) and c.attack_target.is_monster:
+					what = "camp_hit"
+				elif n.camp != null:
+					what = "camp_walk"
+				elif Game.nearest_lane(c.global_position) != null and Game.nearest_lane(c.global_position).distance_to(c.global_position) < 6.0:
+					what = "lane"
+				else:
+					what = "walk"
+			_jungle_time[what] = int(_jungle_time.get(what, 0)) + 1
+	var objs := _live_objectives()
+	if not objs.is_empty():
+		_objective_alive_samples += 1
+	# Track major camp spawns for contest keys.
+	for c in Game.map_info.get("camps", []):
+		if is_instance_valid(c) and c.is_major:
+			var alive: bool = c.is_alive()
+			if alive and not c.get_meta("was_alive", false):
+				c.set_meta("spawns", int(c.get_meta("spawns", 0)) + 1)
+			c.set_meta("was_alive", alive)
+	# Objective contests: two or more teams near a live objective.
+	for o in objs:
+		var near := {}
+		for c in champs:
+			var p: Vector3 = o.pos
+			var inside: bool = Game.flat_dist(c.global_position, p) <= CONTEST_DIST or (String(o.key).begins_with("arena") and Game.in_arena(c.global_position))
+			if inside:
+				near[c.team] = true
+		if near.size() >= 2 and not _contested.has(o.key):
+			_contested[o.key] = now
+			if String(o.key).begins_with("drones") and _first_drone_contest < 0.0:
+				_first_drone_contest = now
+	# Engaged champions.
+	var engaged := []
+	for c in champs:
+		for k in c.assist_marks:
+			if is_instance_valid(k) and k.team != c.team and now - float(c.assist_marks[k]) <= ENGAGED_WINDOW:
+				engaged.append(c)
+				break
+	if engaged.is_empty():
+		return
+	# Cluster engaged champions by proximity.
+	var seen := {}
+	for c in engaged:
+		if seen.has(c):
+			continue
+		var group := [c]
+		seen[c] = true
+		var i := 0
+		while i < group.size():
+			for o in engaged:
+				if not seen.has(o) and Game.flat_dist(o.global_position, group[i].global_position) <= FIGHT_RADIUS:
+					seen[o] = true
+					group.append(o)
+			i += 1
+		var teams := {}
+		var center := Vector3.ZERO
+		for g in group:
+			teams[g.team] = true
+			center += g.global_position
+		if teams.size() < 2:
+			continue
+		center /= group.size()
+		var present := {}
+		for o in champs:
+			if Game.flat_dist(o.global_position, center) <= FIGHT_RADIUS:
+				present[o.team] = int(present.get(o.team, 0)) + 1
+		var sides := 0
+		for t in present:
+			if present[t] >= 2:
+				sides += 1
+		var is_tf: bool = sides >= 2 and group.size() >= 3
+		var at_obj := false
+		for o in objs:
+			if Game.flat_dist(center, o.pos) <= OBJECTIVE_FIGHT_DIST:
+				at_obj = true
+		if Game.in_arena(center):
+			at_obj = true
+		_note_fight(now, center, present, is_tf, at_obj)
+
+
+func _note_fight(now: float, center: Vector3, present: Dictionary, is_tf: bool, at_obj: bool) -> void:
+	var n := 0
+	for t in present:
+		n += present[t]
+	for f in _fights:
+		if now - f.end <= MERGE_GAP and Game.flat_dist(f.pos, center) <= MERGE_DIST:
+			f.end = now
+			f.pos = center
+			f.most = maxi(f.most, n)
+			f.team_fight = f.team_fight or is_tf
+			f.objective = f.objective or at_obj
+			return
+	_fights.append({"start": now, "end": now, "pos": center, "most": n, "team_fight": is_tf, "objective": at_obj})
+
+
+func _report(wall_s: float) -> String:
+	var minutes: float = Game.match_time / 60.0
+	var tfs := _fights.filter(func(f): return f.team_fight)
+	var obj_fights := _fights.filter(func(f): return f.objective)
+	var obj_tfs := _fights.filter(func(f): return f.objective and f.team_fight)
+	var nt := _teams().size()
+	var jungle_cs := []
+	var jungler_cs := []
+	jungle_cs.resize(nt)
+	jungle_cs.fill(0)
+	jungler_cs.resize(nt)
+	jungler_cs.fill(0)
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.is_champion):
+			continue
+		jungle_cs[u.team] += u.stats.monsters
+		var is_jungler := false
+		for n in Game.world.get_children():
+			if n is JungleAI and n.champ == u:
+				is_jungler = true
+		if is_jungler:
+			jungler_cs[u.team] += u.stats.monsters
+
+	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0}
+	for k in _contested:
+		for kind in contests:
+			if String(k).begins_with(kind):
+				contests[kind] += 1
+	var ts = Game.team_systems
+	var summary := {
+		"sim": "bot_sim_delta" if _delta else "bot_sim_5v5",
+		"game_minutes": snappedf(minutes, 0.01),
+		"wall_seconds": snappedf(wall_s, 0.1),
+		"winner": _winner,
+		"kills": _kills.slice(0, nt),
+		"skirmishes": _fights.size(),
+		"team_fights": tfs.size(),
+		"objective_fights": obj_fights.size(),
+		"objective_team_fights": obj_tfs.size(),
+		"objective_contests": contests,
+		"objective_contests_total": _contested.size(),
+		"first_drone_contest_min": snappedf(_first_drone_contest / 60.0, 0.1) if _first_drone_contest >= 0.0 else -1,
+		"jungle_cs": jungle_cs,
+		"jungler_cs": jungler_cs,
+		"major_camps_taken": _major_kills.slice(0, nt),
+		"drone_kills": _drone_kills.slice(0, nt),
+		"drone_packs_taken": ts.packs_taken if ts != null else [],
+		"gate_wins": ts.gate_wins if ts != null else [],
+		"drone_packs_spawned": ts.drone_packs_spawned if ts != null else 0,
+		"jungle_time": _jungle_time,
+	}
+	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s"
+		% [minutes, wall_s, _winner, str(summary.kills), _fights.size(), tfs.size(), obj_fights.size(), obj_tfs.size(),
+		_contested.size(), str(contests), str(jungle_cs), str(jungler_cs), str(summary.major_camps_taken), str(summary.drone_packs_taken), str(summary.gate_wins)]) \
+		+ "\nSIM_JSON " + JSON.stringify(summary) + _write(summary)
+
+
+func _write(summary: Dictionary) -> String:
+	if _out == "":
+		return ""
+	var f := FileAccess.open(_out, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(summary, "  "))
+	return ""
