@@ -2,6 +2,15 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "vigil-fx",
+			"date": "2026-11-29",
+			"commit": "vigil-fx",
+			"title": "Vigil's Fixation charge glows, sounds and shatters",
+			"notes": [
+				"Vigil, Fixation: while her next attack is charged, violet glass shards orbit her arm (it used to borrow the generic empowered sparks). Charging it crackles up the arm, and the charged hit flashes white and shatters on the target with a glass-strike sound, beaming the heal back to Vigil. New Fixation icon. All of it also shows in online matches."
+			]
+		},
+		{
 			"build": "70eb980",
 			"date": "2026-11-29",
 			"commit": "70eb980",
