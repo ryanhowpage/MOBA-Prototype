@@ -2,6 +2,14 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 211,
+			"date": "2026-11-29",
+			"title": "Lumen's and Salvor's icons match their spell colors",
+			"notes": [
+				"Fix: Lumen's ability icons were gold and Salvor's were orange, unlike their mint and lime cards and spell effects. Their icons now glow in those colors."
+			]
+		},
+		{
 			"pr": 209,
 			"date": "2026-11-29",
 			"title": "Coil's ability icons share one color",
