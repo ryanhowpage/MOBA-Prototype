@@ -404,6 +404,10 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			var ba = info.get("ability")
 			if ba != null and ba.get("cleanses") == true and _heard(unit):
 				play_at("cleanse", pos)
+			# A shield a Voyager gives itself from a cast (Null's Blink): a
+			# soft shield hum under the cast's own sound.
+			if kind == "shielded" and info.get("source") == unit and _heard(unit):
+				play_at("cast_shield", pos, -6.0)
 		"hooked":
 			if _heard(unit):
 				play_at("hook_hit", pos)
@@ -563,6 +567,8 @@ func play_net_event(ev: Dictionary) -> void:
 		"buffed", "healed", "shielded":
 			if ev.get("cl", false) and _heard(u):
 				play_at("cleanse", pos)
+			if ev.get("e", "") == "shielded" and ev.get("src") == u and _heard(u):
+				play_at("cast_shield", pos, -6.0)
 
 
 func _stop_channel(unit) -> void:

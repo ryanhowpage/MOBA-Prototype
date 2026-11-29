@@ -540,10 +540,11 @@ GLYPHS.update({
   L('<path d="M30,82 A38,38 0 1 1 64,102"/>', 3, "ACC") + L('<path d="M22,74 L30,84 L40,76"/>', 3, "ACC")
   + S('<path d="M60,34 L68,34 L70,74 L64,86 L58,74 Z"/><rect x="50" y="74" width="28" height="5" rx="2"/>', 3),
 "null_q":
-  S('<path d="M30,108 L30,30 Q30,20 40,20 L64,20 Q74,20 74,30 L74,108 Z"/>', 3)
-  + '<path d="M38,104 L38,32 Q38,28 42,28 L62,28 Q66,28 66,32 L66,104 Z" fill="VOID"/>'
-  + HALO(90, 64, 20) + S('<path d="M90,44 L106,64 L90,84 L74,64 Z"/>', 3)
-  + L('<path d="M68,58 L76,58 M68,70 L76,70"/>', 2, "ACC"),
+  S('<path d="M22,108 L22,30 Q22,20 32,20 L56,20 Q66,20 66,30 L66,108 Z"/>', 3)
+  + '<path d="M30,104 L30,32 Q30,28 34,28 L54,28 Q58,28 58,32 L58,104 Z" fill="VOID"/>'
+  + HALO(90, 50, 18) + S('<path d="M90,32 L104,50 L90,68 L76,50 Z"/>', 3)
+  + L('<path d="M60,46 L70,46 M60,56 L70,56"/>', 2, "ACC")
+  + L(f'<path d="{SHIELD}" transform="translate(90,76) scale(0.28) translate(-64,-64)"/>', 2.6, "WHT"),
 "null_w":
   HALO(80, 44, 22) + '<circle cx="80" cy="44" r="14" fill="VOID" stroke="ACC" stroke-width="3" filter="url(#g1)"/>'
   + S('<path d="M26,104 Q36,60 72,36 Q52,66 40,108 Z"/>', 3) + L('<path d="M34,96 Q44,66 66,44"/>', 2),

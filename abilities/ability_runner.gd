@@ -179,6 +179,8 @@ static func _apply_cast_buffs(caster, a: AbilityData) -> void:
 	if a.self_shield_hp_ratio > 0.0:
 		caster.shield += caster.max_hp * a.self_shield_hp_ratio
 		caster.shield_time = maxf(caster.shield_time, 2.5)
+		# Shown and heard (Null's Blink shield): a shell flash on the caster.
+		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 
 
 ## Talent extras for each ally an ally_shield / ally_heal / haste lands on:
