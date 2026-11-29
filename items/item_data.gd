@@ -37,6 +37,20 @@ extends Resource
 ##                  health and/or mana over time. Params: hp, mana (totals
 ##                  restored), duration, cooldown (seconds before another of
 ##                  the same item can be used).
+##   energy_shred:  your energy damage to an enemy champion lowers their
+##                  energy resist (does not stack; a new hit refreshes it).
+##                  Params: amount, duration.
+##   energy_burst:  your first energy hit on an enemy champion every
+##                  `cooldown` seconds deals extra energy damage.
+##                  Params: damage, ap_ratio, cooldown.
+##   frost_slow:    your kinetic damage to an enemy champion slows them, at
+##                  most once every `cooldown` seconds.
+##                  Params: slow_pct (0-1), duration, cooldown.
+##   stacking_resist: each hit you take from an enemy champion adds a stack
+##                  of armor and energy resist; all stacks fall off together
+##                  `duration` seconds after the last hit.
+##                  Params: armor_per_stack, energy_resist_per_stack,
+##                  max_stacks, duration.
 ##   none:          no passive.
 ##
 ## Actives: an item with `active` set has a button (Z for the first active
@@ -132,7 +146,7 @@ const TIERS := ["consumable", "starter", "component", "completed"]
 @export var spell_crit_damage := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""

@@ -459,7 +459,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 			note_assist(source)
 	_on_damaged(dmg, source)
 	if src != null:
-		src._on_damage_dealt(self, dealt)
+		src._on_damage_dealt(self, dealt, kind)
 	if hp <= 0.0:
 		hp = 0.0
 		die(source)
@@ -707,8 +707,9 @@ func _on_stunned() -> void:
 	pass
 
 
-## Called on the attacker whenever any of its damage lands (attacks and abilities).
-func _on_damage_dealt(_target, _amount: float) -> void:
+## Called on the attacker whenever any of its damage lands (attacks and
+## abilities). `_kind` is DMG_KINETIC, DMG_ENERGY or DMG_TRUE.
+func _on_damage_dealt(_target, _amount: float, _kind: int = DMG_KINETIC) -> void:
 	pass
 
 

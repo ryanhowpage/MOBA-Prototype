@@ -1454,9 +1454,9 @@ func _on_attack_landed(target, amount: float) -> void:
 				target.mark_cc(self, a.slow_duration, false)
 
 
-func _on_damage_dealt(target, amount: float) -> void:
+func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 	if inventory != null:
-		inventory.on_damage_dealt(target, amount)
+		inventory.on_damage_dealt(target, amount, kind)
 
 
 func _on_any_unit_died(u, killer) -> void:
@@ -1489,7 +1489,7 @@ func _on_damaged(_amount: float, _source) -> void:
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		_passive_event("low_health", _source)
 	if inventory != null:
-		inventory.on_damaged()
+		inventory.on_damaged(_source)
 
 
 func _on_death(killer) -> void:
