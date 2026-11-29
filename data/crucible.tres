@@ -167,6 +167,7 @@ script = ExtResource("1_champ")
 display_name = "Crucible"
 champion_class = "Warden"
 color_tint = Color(1.0, 0.6, 0.3, 1)
+color_mark = "chevrons"
 title = "Foundry warden"
 faction = "Kestrel"
 lore = "Walked into a nebula pocket to drag out a lost crew and came back an hour later, alone and unharmed, with a ring of violet glass orbiting her. Things that move fast near her stall, like metal cooling."

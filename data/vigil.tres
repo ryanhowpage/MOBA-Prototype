@@ -166,6 +166,7 @@ script = ExtResource("1_champ")
 display_name = "Vigil"
 champion_class = "Fighter"
 color_tint = Color(0.6, 0.5, 1.0, 1)
+color_mark = "dots"
 title = "Breach guard"
 faction = "Halcyon"
 lore = "Sealed a hull breach with her own arm while the nebula poured through. The arm is violet glass now and creeps an inch a month, faster when she fights, and she keeps fighting because someone has to stand at the breach."

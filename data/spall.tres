@@ -168,6 +168,7 @@ script = ExtResource("1_champ")
 display_name = "Spall"
 champion_class = "Marksman"
 color_tint = Color(1.0, 0.68, 0.35, 1)
+color_mark = "stripes"
 title = "Crystal-round miner"
 faction = "Kestrel"
 lore = "Cuts nebula crystal from a mined asteroid into rifle rounds and is proud to be the first. Spall is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid."

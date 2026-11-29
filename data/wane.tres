@@ -166,6 +166,7 @@ script = ExtResource("1_champ")
 display_name = "Wane"
 champion_class = "Mage"
 color_tint = Color(0.55, 0.45, 1.0, 1)
+color_mark = "checks"
 title = "Night navigator"
 faction = "Halcyon"
 lore = "Stared into the nebula through a twelve-hour blackout until it stared back. Wane now sees the dark as light and charts routes no instrument can find, and Halcyon quietly keeps her off the reactor deck."

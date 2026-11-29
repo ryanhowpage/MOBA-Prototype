@@ -193,6 +193,7 @@ script = ExtResource("1_champ")
 display_name = "Goobler"
 champion_class = "Fighter"
 color_tint = Color(1.0, 0.62, 0.3, 1)
+color_mark = "checks"
 title = "Debris Field Wrangler"
 faction = "Drifter"
 lore = "A lone salvage pilot in the relay's debris rings. The Pickler was a survey probe sent out from home generations ago; its mission clock ran out in the rings. Goobler rebooted it with a salvaged reactor core, and now it follows him like it has found its way back."

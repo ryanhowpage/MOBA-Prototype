@@ -161,6 +161,7 @@ script = ExtResource("1_champ")
 display_name = "Hush"
 champion_class = "Assassin"
 color_tint = Color(0.45, 0.85, 1.0, 1)
+color_mark = "chevrons"
 title = "Static listener"
 faction = "Halcyon"
 lore = "Monitored the relay chatter until the static started whispering back. Hush hides it from the station and slips away during shifts to follow the voice toward the reactors, and it is getting louder."
