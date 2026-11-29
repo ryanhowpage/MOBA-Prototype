@@ -4,44 +4,94 @@ extends Control
 ## CS, gold, utility spells (dimmed with a countdown once a spell has been
 ## seen used) and items. Also shown when the match ends. Works for any number of
 ## champions per team, with the map's name in the header. Read-only.
+##
+## Gold is net worth: unspent gold plus the price of the items held, so buying
+## an item doesn't look like losing gold. It only adds up what the rows already
+## show (everyone's gold and items), so it reveals nothing new. A strip at the
+## top compares the two teams' totals and names who leads, and by how much.
 
 const WIDTH := 1080.0
 const ROW_H := 34.0
-const HEADER_H := 30.0
+const TITLE_H := 30.0
+const SUMMARY_H := 50.0
+const HEADER_H := 24.0
 const TEAM_H := 30.0
+const FOOT_H := 22.0
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 ## Column x positions: champion, level, K/D/A, CS, gold, spells, items.
-const COLS := [16.0, 250.0, 310.0, 390.0, 450.0, 530.0, 646.0]
+## Level and CS are centered on their x, gold is right-aligned to GOLD_RIGHT.
+const COLS := [16.0, 270.0, 310.0, 410.0, 440.0, 536.0, 650.0]
+const GOLD_RIGHT := 512.0
+## A lead smaller than this reads as "Even".
+const EVEN_GOLD := 100
 
 var champ = null
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Draw over the rest of the HUD (the controls reminder, the item bar).
+	z_index = 10
 
 
 func _process(_delta: float) -> void:
 	if visible:
 		var h := _height()
 		if not is_equal_approx(size.y, h):
+			# Stay centered on screen as rows come and go.
+			offset_top = -h / 2.0
+			offset_bottom = h / 2.0
 			size = Vector2(WIDTH, h)
 		queue_redraw()
+
+
+## Gold in short form, the same everywhere: 850, 2.7k, 12.3k, 104k.
+static func fmt_gold(n: int) -> String:
+	var a := absi(n)
+	var neg := "-" if n < 0 else ""
+	if a < 1000:
+		return neg + str(a)
+	if a < 100000:
+		return neg + "%.1fk" % (a / 1000.0)
+	return neg + "%dk" % roundi(a / 1000.0)
+
+
+## Unspent gold plus the price of every item held (stacks count each one).
+static func net_worth(c) -> int:
+	var total: int = c.gold
+	if c.inventory != null:
+		var inv: Inventory = c.inventory
+		for idx in Inventory.ITEM_SLOTS + 1:
+			var slot := idx if idx < Inventory.ITEM_SLOTS else Inventory.WARD_SLOT
+			var it: ItemData = inv.get_slot(slot)
+			if it != null:
+				total += it.cost * inv.count_at(slot)
+	return total
+
+
+## Net worth of every champion on `team`, added up.
+static func team_gold(team: int) -> int:
+	var total := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == team:
+			total += net_worth(u)
+	return total
 
 
 func _teams() -> Array:
 	var out := [[], []]
 	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion:
+		if is_instance_valid(u) and u.is_champion and u.team <= Game.TEAM_RED:
 			out[u.team].append(u)
 	return out
 
 
 func _height() -> float:
 	var t := _teams()
-	return HEADER_H + 2 * TEAM_H + (t[0].size() + t[1].size()) * ROW_H + 12.0
+	return TITLE_H + SUMMARY_H + HEADER_H + 2 * TEAM_H + (t[0].size() + t[1].size()) * ROW_H + FOOT_H + 6.0
 
 
 func _draw() -> void:
@@ -49,27 +99,78 @@ func _draw() -> void:
 	box.bg_color.a = 0.94
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
-	var headers := ["Champion", "Level", "K/D/A", "CS", "Gold", "Spells", "Items"]
-	for i in headers.size():
-		draw_string(font, Vector2(COLS[i], 21), headers[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
-	var y := HEADER_H
 	var teams := _teams()
-	# Map name, top right (the map in play; before one is built, the default
+	# Title, and the map in play top right (before one is built, the default
 	# for the team size: bots fill every slot, so the bigger team is the size).
+	draw_string(font, Vector2(16, 21), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
 	var map := MatchSetup.map_name(maxi(teams[0].size(), teams[1].size()), Game.map_id)
 	draw_string(font, Vector2(0, 21), map, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
+	var gold := [team_gold(Game.TEAM_BLUE), team_gold(Game.TEAM_RED)]
+	_draw_summary(font, TITLE_H, gold)
+	var y := TITLE_H + SUMMARY_H
+	_draw_headers(font, y)
+	y += HEADER_H
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		var col := COL_BLUE if t == Game.TEAM_BLUE else COL_RED
 		var kills := 0
 		for c in teams[t]:
 			kills += c.kills
 		draw_rect(Rect2(6, y + 2, size.x - 12, TEAM_H - 4), Color(col, 0.22))
-		var title := ("Blue team" if t == Game.TEAM_BLUE else "Red team") + "   %d kills   %d towers left" % [kills, _towers_left(t)]
+		var title := "Blue team" if t == Game.TEAM_BLUE else "Red team"
 		draw_string(font, Vector2(16, y + 21), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col.lightened(0.3))
+		var detail := "%d kills   %d towers left" % [kills, _towers_left(t)]
+		draw_string(font, Vector2(110, y + 21), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
+		# The team's total, in the gold column so it lines up with the rows.
+		draw_string(font, Vector2(GOLD_RIGHT - 80, y + 21), fmt_gold(gold[t]), HORIZONTAL_ALIGNMENT_RIGHT, 80, 15, COL_GOLD)
 		y += TEAM_H
 		for c in teams[t]:
 			_draw_row(font, c, y, col)
 			y += ROW_H
+	draw_string(font, Vector2(16, size.y - 10), "Gold is each champion's unspent gold plus the price of their items.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(COL_DIM, 0.7))
+
+
+## The team gold strip: each team's total at its end, who leads (and by how
+## much) in the middle, and a bar split by each team's share.
+func _draw_summary(font: Font, y: float, gold: Array) -> void:
+	var blue_hi := COL_BLUE.lightened(0.3)
+	var red_hi := COL_RED.lightened(0.3)
+	draw_string(font, Vector2(16, y + 13), "BLUE TEAM GOLD", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(blue_hi, 0.8))
+	draw_string(font, Vector2(16, y + 33), fmt_gold(gold[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, blue_hi)
+	draw_string(font, Vector2(0, y + 13), "RED TEAM GOLD", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 10, Color(red_hi, 0.8))
+	draw_string(font, Vector2(0, y + 33), fmt_gold(gold[1]), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 20, red_hi)
+	var lead: int = gold[0] - gold[1]
+	var cx := size.x / 2.0
+	if absi(lead) < EVEN_GOLD:
+		draw_string(font, Vector2(cx - 100, y + 28), "Gold even", HORIZONTAL_ALIGNMENT_CENTER, 200, 15, COL_DIM)
+	else:
+		var blue_leads := lead > 0
+		var col := blue_hi if blue_leads else red_hi
+		var text := "%s leads by %s" % ["Blue" if blue_leads else "Red", fmt_gold(absi(lead))]
+		draw_string(font, Vector2(cx - 120, y + 28), text, HORIZONTAL_ALIGNMENT_CENTER, 240, 15, col)
+		# Arrow pointing at the leading team's side.
+		var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0
+		var ax := cx - half - 12.0 if blue_leads else cx + half + 12.0
+		var d := -1.0 if blue_leads else 1.0
+		draw_colored_polygon(PackedVector2Array([Vector2(ax + d * 6, y + 23), Vector2(ax - d * 2, y + 17), Vector2(ax - d * 2, y + 29)]), col)
+	# Share bar, with a tick at the halfway mark.
+	var bar := Rect2(16, y + 40, size.x - 32, 5)
+	var total: int = gold[0] + gold[1]
+	var share := 0.5 if total <= 0 else float(gold[0]) / total
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), COL_BLUE)
+	draw_rect(Rect2(bar.position + Vector2(bar.size.x * share, 0), Vector2(bar.size.x * (1.0 - share), bar.size.y)), COL_RED)
+	draw_rect(Rect2(cx - 1, bar.position.y - 3, 2, bar.size.y + 6), Color(1, 1, 1, 0.8))
+
+
+func _draw_headers(font: Font, y: float) -> void:
+	var base := y + 17
+	draw_line(Vector2(6, y), Vector2(size.x - 6, y), Color(DarkRelay.UI_LINE, 0.25), 1.0)
+	draw_string(font, Vector2(COLS[0], base), "Champion", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
+	draw_string(font, Vector2(COLS[1] - 30, base), "Level", HORIZONTAL_ALIGNMENT_CENTER, 60, 13, COL_DIM)
+	draw_string(font, Vector2(COLS[2], base), "K/D/A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
+	draw_string(font, Vector2(COLS[3] - 30, base), "CS", HORIZONTAL_ALIGNMENT_CENTER, 60, 13, COL_DIM)
+	draw_string(font, Vector2(GOLD_RIGHT - 80, base), "Gold", HORIZONTAL_ALIGNMENT_RIGHT, 80, 13, COL_DIM)
+	draw_string(font, Vector2(COLS[5], base), "Spells", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
+	draw_string(font, Vector2(COLS[6], base), "Items", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 
 
 func _towers_left(t: int) -> int:
@@ -90,10 +191,10 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	draw_string(font, Vector2(COLS[0] + 24, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
 	var sub: String = c.data.champion_class if c.alive else "respawn %d" % int(ceilf(c.respawn_left))
 	draw_string(font, Vector2(COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10, base), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
-	draw_string(font, Vector2(COLS[1], base), str(c.level), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
+	draw_string(font, Vector2(COLS[1] - 30, base), str(c.level), HORIZONTAL_ALIGNMENT_CENTER, 60, 16, Color(1, 1, 1))
 	draw_string(font, Vector2(COLS[2], base), "%d/%d/%d" % [c.kills, c.deaths, c.assists], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
-	draw_string(font, Vector2(COLS[3], base), str(c.cs), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
-	draw_string(font, Vector2(COLS[4], base), str(c.gold), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COL_GOLD)
+	draw_string(font, Vector2(COLS[3] - 30, base), str(c.cs), HORIZONTAL_ALIGNMENT_CENTER, 60, 16, Color(1, 1, 1))
+	draw_string(font, Vector2(GOLD_RIGHT - 80, base), fmt_gold(net_worth(c)), HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, COL_GOLD)
 	_draw_spells(font, c, Vector2(COLS[5], y + 5))
 	_draw_items(font, c, Vector2(COLS[6], y + 5))
 
