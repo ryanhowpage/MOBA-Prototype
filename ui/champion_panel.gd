@@ -245,7 +245,7 @@ func _draw_passive(font: Font) -> void:
 		# Which of the two alternating effects fires next (Chorus's chords),
 		# as a colored tab under the icon with its name.
 		var alt: bool = champ.passive_alternate
-		var tab := Rect2(r.position.x, r.end.y + 2, r.size.x, 12)
+		var tab := Rect2(r.position.x, r.end.y + 2, 64.0, 12)
 		draw_rect(tab, Color(0, 0, 0, 0.8))
 		draw_rect(Rect2(tab.position, Vector2(3, tab.size.y)), COL_CHORD_ALT if alt else COL_CHORD)
 		_text(font, tab.position + Vector2(3, 10), p.alternate_label if alt else p.effect_label, 9, COL_CHORD_ALT if alt else COL_CHORD, tab.size.x - 3, HORIZONTAL_ALIGNMENT_CENTER)
