@@ -338,7 +338,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |
 | Ion | Mage | Drifter | Arc Pulse: skillshot that stuns | Ion Storm: lingering zone that slows | Phase Hop: instant teleport |
 | Cordon | Warden (melee) | Halcyon | Drag Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
-| Keel | Warden (melee) | Halcyon | Escort Burn: speed up an ally and yourself | Brace: shield an ally and yourself | Anchor Drop: delayed circle that stuns |
+| Keel | Warden (melee) | Halcyon | Tow Cable: pull an ally toward you; they take less damage | Brace: shield an ally and yourself | Anchor Drop: delayed knock-up with a slowing shockwave |
 | Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Afterburn: speed boost | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
 | Monolith | Tank (melee) | Kestrel | Grav Well: circle around you that slows | Mass Shell: shield yourself | Displacement: knock nearby enemies away |

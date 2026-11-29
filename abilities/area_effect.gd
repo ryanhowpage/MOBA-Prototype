@@ -57,3 +57,24 @@ func _explode() -> void:
 			continue
 		if Game.flat_dist(global_position, e.global_position) <= radius + e.radius:
 			AbilityRunner.hit(caster, e, damage, ability)
+	if ability != null and ability.shockwave_radius > radius:
+		_shockwave()
+
+
+## The slowing ring past the blast (Anchor Drop): slows enemies between
+## radius and shockwave_radius, and shows its own ring.
+func _shockwave() -> void:
+	for e in Game.enemies_of(team):
+		if e.is_structure or e.is_ward or not is_instance_valid(e) or not e.alive:
+			continue
+		var d := Game.flat_dist(global_position, e.global_position)
+		if d <= radius + e.radius or d > ability.shockwave_radius + e.radius:
+			continue
+		e.apply_slow(ability.shockwave_slow_pct, ability.shockwave_slow_duration)
+		e.mark_cc(caster, ability.shockwave_slow_duration, false)
+	var ring := AreaEffect.new()
+	ring.setup(caster, 0.0, ability.shockwave_radius, 0.0, null)
+	ring.fx_style = fx_style
+	ring.visual_only = true
+	get_parent().add_child(ring)
+	ring.global_position = global_position

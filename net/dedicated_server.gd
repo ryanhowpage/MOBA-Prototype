@@ -131,7 +131,8 @@ signal disconnected
 ## 35: BETA takes in main's 31 (smaller snapshot rows, roster changes).
 ## 36: Chorus's next chord ("chord" in the player's own state).
 ## 37: "rooted" effect events (Ballast Plating's root).
-const PROTOCOL_VERSION := 37
+## 38: "knocked_up" effect events (Keel's Anchor Drop).
+const PROTOCOL_VERSION := 38
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

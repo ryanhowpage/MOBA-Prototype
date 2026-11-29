@@ -75,10 +75,15 @@ extends Resource
 ## repairs (with "always"): after idle_time seconds without taking damage,
 ##                regenerates regen_pct of max health per second, and allies
 ##                within `radius` regenerate ally_regen_pct of theirs.
+## escort_aura (with "always"): each allied Voyager who comes within `radius`
+##                gets move_speed_pct and attack_speed_pct for `duration`
+##                seconds and a shield of `amount` for as long, then can't get
+##                it again for ally_cooldown seconds. You get the speed too
+##                whenever it fires (Keel's Full Escort).
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -138,6 +143,8 @@ extends Resource
 @export_group("New Voyagers (BETA)")
 ## flock_mark: share of the target's missing health added to the pop.
 @export var missing_hp_share := 0.0
+## escort_aura: seconds before the same ally can be escorted again.
+@export var ally_cooldown := 12.0
 ## flock_mark: popping the drones also shields you for this share of the
 ## pop's damage, for pop_shield_duration seconds.
 @export var pop_shield_share := 0.0
