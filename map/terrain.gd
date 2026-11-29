@@ -293,6 +293,55 @@ void fragment() {
 }
 """
 
+## Jungle block: a solid hull mass. Sides are plated (UV.x runs along the
+## perimeter, UV.y up the side) with seams, a recessed band and a glowing
+## lip under the top edge; the top is a darker, worn deck. Darkens under the
+## fog of war like the rocks.
+const BLOCK_SHADER := """
+shader_type spatial;
+// Drawn from both sides: Godot flips the normal on the far side, so the
+// winding of the extruded faces never matters.
+render_mode cull_disabled;
+
+uniform vec3 hull_col : source_color;
+uniform vec3 seam_col : source_color;
+uniform vec3 glow_col : source_color;
+uniform float height = 1.6;
+varying vec3 world_pos;
+#NOISE
+#FOG
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// The top face is flagged in the vertex color (red = 1).
+	float top = step(0.5, COLOR.r);
+	float y = UV.y;
+	float f = fract(UV.x / 2.4);
+	float plate_id = floor(UV.x / 2.4);
+	float seam = (1.0 - smoothstep(0.008, 0.02, min(f, 1.0 - f))) * (1.0 - top);
+	vec3 col = hull_col * (0.85 + 0.25 * hash(vec2(plate_id, 5.3)));
+	col *= 0.8 + 0.3 * noise(world_pos.xz * 0.9 + vec2(0.0, y * 3.0));
+	float band = (1.0 - smoothstep(0.05, 0.07, abs(y - height * 0.3))) * (1.0 - top);
+	col *= 1.0 - 0.45 * band;
+	col = mix(col, seam_col, seam * 0.85);
+	// Top: darker worn plating with faint grid seams.
+	vec2 g = fract(world_pos.xz / 3.0);
+	float gseam = 1.0 - smoothstep(0.01, 0.03, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
+	vec3 top_col = hull_col * (0.7 + 0.35 * fbm(world_pos.xz * 0.15));
+	top_col = mix(top_col, seam_col, gseam * 0.6);
+	col = mix(col, top_col, top);
+	float lip = (1.0 - top) * (1.0 - smoothstep(0.03, 0.06, abs(y - (height - 0.08))));
+	float fog = fog_amount(world_pos.xz);
+	ALBEDO = mix(col, fog_col, fog * 0.85);
+	ROUGHNESS = 0.62;
+	METALLIC = 0.4;
+	EMISSION = glow_col * lip * 1.4 * (1.0 - fog * 0.9);
+}
+"""
+
 
 static func _shader(code: String) -> Shader:
 	var s := Shader.new()
@@ -328,9 +377,11 @@ static func build(parent: Node3D, layout: MapLayout) -> void:
 	Game.obstacles = obstacles
 
 	var walls := _mirrored_walls(layout)
-	if not walls.is_empty():
-		Game.walls = LaneWalls.new(walls, layout.wall_thickness, obstacles, layout.map_half)
+	var blocks := mirrored_blocks(layout)
+	if not walls.is_empty() or not blocks.is_empty():
+		Game.walls = LaneWalls.new(walls, layout.wall_thickness, obstacles, layout.map_half, blocks)
 		_walls(root, layout, walls)
+		_blocks(root, layout, blocks)
 
 	_scrap(root, rng, layout, rocks, meshes, rock_mat)
 	_outer_asteroids(root, rng, layout, meshes)
@@ -357,6 +408,21 @@ static func _mirrored_walls(layout: MapLayout) -> PackedVector4Array:
 		var qb := _quadrants(Vector2(w.z, w.w))
 		for i in qa.size():
 			out.append(Vector4(qa[i].x, qa[i].y, qb[i].x, qb[i].y))
+	return out
+
+
+## Every jungle block on the map, mirrored like the rocks. Reflections flip
+## a polygon's winding, so every block is put back in the same (clockwise) order.
+static func mirrored_blocks(layout: MapLayout) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for poly in layout.blocks:
+		for qi in 4:
+			var img := PackedVector2Array()
+			for v in poly:
+				img.append(_quadrants(v)[qi])
+			if not Geometry2D.is_polygon_clockwise(img):
+				img.reverse()
+			out.append(img)
 	return out
 
 
@@ -531,6 +597,57 @@ static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -
 			root.add_child(tip)
 
 
+## The jungle blocks: each polygon extruded into a solid plated mass.
+static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2Array]) -> void:
+	if blocks.is_empty():
+		return
+	var h := layout.block_height
+	var m := ShaderMaterial.new()
+	m.shader = _shader(BLOCK_SHADER)
+	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(0.12))
+	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
+	m.set_shader_parameter("height", h)
+	_register_fog(m)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for poly in blocks:
+		_extrude(st, poly, h)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "JungleBlocks"
+	mi.mesh = st.commit()
+	mi.material_override = m
+	root.add_child(mi)
+
+
+## Adds `poly` to `st` as a prism of height `h`: a flat top (vertex color
+## white) and one quad per edge (black), with no bottom.
+static func _extrude(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
+	var n := poly.size()
+	var tris := Geometry2D.triangulate_polygon(poly)
+	for i in range(0, tris.size(), 3):
+		for k in [0, 1, 2]:
+			var v := poly[tris[i + k]]
+			st.set_color(Color.WHITE)
+			st.set_uv(Vector2(0, h))
+			st.add_vertex(Vector3(v.x, h, v.y))
+	var run := 0.0
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var len := a.distance_to(b)
+		var quad := [
+			[a, 0.0, run], [b, 0.0, run + len], [b, h, run + len],
+			[a, 0.0, run], [b, h, run + len], [a, h, run],
+		]
+		for q in quad:
+			st.set_color(Color.BLACK)
+			st.set_uv(Vector2(q[2], q[1]))
+			st.add_vertex(Vector3(q[0].x, q[1], q[0].y))
+		run += len
+
+
 ## A lumpy, faceted asteroid of radius about 1, flattened on the bottom.
 static func _asteroid_mesh(rng: RandomNumberGenerator, roughness: float) -> ArrayMesh:
 	var noise := FastNoiseLite.new()
@@ -629,6 +746,16 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 		for w in layout.walls:
 			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(w.x, w.y), Vector2(w.z, w.w))) < layout.wall_thickness * 0.5 + 0.9:
 				on_wall = true
+				break
+		for poly in layout.blocks:
+			if Geometry2D.is_point_in_polygon(p, poly):
+				on_wall = true
+				break
+			for i in poly.size():
+				if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < 0.9:
+					on_wall = true
+					break
+			if on_wall:
 				break
 		if on_wall:
 			continue

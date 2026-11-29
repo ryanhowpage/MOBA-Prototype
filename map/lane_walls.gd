@@ -28,19 +28,46 @@ var half := 0.4
 var _grid: ShapeGrid = null
 const GRID_REACH := 3.0
 
+## Solid blocks (closed polygons, see MapLayout.blocks). Their edges are in
+## `segments` after the free-standing walls; anyone inside one is pushed out
+## through the nearest edge, and their outward corners are waypoints.
+var blocks: Array[PackedVector2Array] = []
+var _block_boxes: Array[Rect2] = []
+## How many of `segments` are free-standing walls (the rest are block edges).
+var _free_walls := 0
+## Each segment's bounding box (min x, min z, max x, max z), so `crosses`
+## can skip far walls cheaply.
+var _seg_boxes := PackedFloat32Array()
+
 var _nodes := PackedVector2Array()
 ## Shortest walking distance between every pair of waypoints (INF if none),
 ## row-major.
 var _dist := PackedFloat32Array()
 
 
-func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, rocks := PackedVector3Array(), map_half := 58.0) -> void:
-	segments = segs
+func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, rocks := PackedVector3Array(), map_half := 58.0, polys: Array[PackedVector2Array] = []) -> void:
+	segments = segs.duplicate()
+	_free_walls = segs.size()
 	half = thickness * 0.5
+	for poly in polys:
+		if poly.size() < 3:
+			continue
+		blocks.append(poly)
+		_block_boxes.append(_poly_box(poly))
+		for i in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			segments.append(Vector4(a.x, a.y, b.x, b.y))
 	var boxes: Array[Rect2] = []
-	for sg in segments:
+	_seg_boxes.resize(segments.size() * 4)
+	for k in segments.size():
+		var sg := segments[k]
 		var r := half + GRID_REACH + 0.01
 		boxes.append(Rect2(minf(sg.x, sg.z) - r, minf(sg.y, sg.w) - r, absf(sg.z - sg.x) + r * 2.0, absf(sg.w - sg.y) + r * 2.0))
+		_seg_boxes[k * 4] = minf(sg.x, sg.z) - half
+		_seg_boxes[k * 4 + 1] = minf(sg.y, sg.w) - half
+		_seg_boxes[k * 4 + 2] = maxf(sg.x, sg.z) + half
+		_seg_boxes[k * 4 + 3] = maxf(sg.y, sg.w) + half
 	_grid = ShapeGrid.new(boxes)
 	_build_nodes(rocks, map_half)
 
@@ -54,6 +81,9 @@ func is_empty() -> bool:
 func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
 	var q := Vector2(p.x, p.z)
 	var rr := half + radius
+	var bi := block_at(q)
+	if bi >= 0:
+		q = _out_of_block(q, blocks[bi], rr)
 	for i in range(_first_inside(q, rr, radius), segments.size()):
 		var s := segments[i]
 		var a := Vector2(s.x, s.y)
@@ -87,9 +117,48 @@ func _first_inside(q: Vector2, rr: float, radius: float) -> int:
 	return segments.size()
 
 
+## Index of the block `q` is inside, or -1.
+func block_at(q: Vector2) -> int:
+	for i in blocks.size():
+		if _block_boxes[i].has_point(q) and Geometry2D.is_point_in_polygon(q, blocks[i]):
+			return i
+	return -1
+
+
+## `q` (inside `poly`) moved out through the nearest edge, `rr` clear of it.
+func _out_of_block(q: Vector2, poly: PackedVector2Array, rr: float) -> Vector2:
+	var best := q
+	var best_d := INF
+	for i in poly.size():
+		var c := Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()])
+		var d := q.distance_to(c)
+		if d < best_d:
+			best_d = d
+			best = c
+	var out := best - q
+	if out.length() < 0.001:
+		out = (best - _poly_box(poly).get_center())
+	return best + out.normalized() * (rr + 0.01)
+
+
+static func _poly_box(poly: PackedVector2Array) -> Rect2:
+	var r := Rect2(poly[0], Vector2.ZERO)
+	for v in poly:
+		r = r.expand(v)
+	return r
+
+
 ## True if walking straight from `a` to `b` would cross a wall (ends included).
 func crosses(a: Vector2, b: Vector2) -> bool:
-	for s in segments:
+	var lo_x := minf(a.x, b.x)
+	var lo_y := minf(a.y, b.y)
+	var hi_x := maxf(a.x, b.x)
+	var hi_y := maxf(a.y, b.y)
+	for k in segments.size():
+		var bx := k * 4
+		if _seg_boxes[bx] > hi_x or _seg_boxes[bx + 2] < lo_x or _seg_boxes[bx + 1] > hi_y or _seg_boxes[bx + 3] < lo_y:
+			continue
+		var s := segments[k]
 		var s0 := Vector2(s.x, s.y)
 		var s1 := Vector2(s.z, s.w)
 		var u := (s1 - s0).normalized() * half
@@ -103,6 +172,11 @@ func crosses(a: Vector2, b: Vector2) -> bool:
 func aim(from: Vector3, to: Vector3) -> Vector3:
 	var a := Vector2(from.x, from.z)
 	var b := Vector2(to.x, to.z)
+	# A goal inside a solid block: head for the nearest point outside it.
+	var bi := block_at(b)
+	if bi >= 0:
+		b = _out_of_block(b, blocks[bi], half + 0.6)
+		to = Vector3(b.x, to.y, b.y)
 	if not crosses(a, b):
 		return to
 	var n := _nodes.size()
@@ -145,7 +219,9 @@ func nodes() -> PackedVector2Array:
 
 func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
 	_nodes = PackedVector2Array()
-	for s in segments:
+	var cands := PackedVector2Array()
+	for wi in _free_walls:
+		var s := segments[wi]
 		var a := Vector2(s.x, s.y)
 		var b := Vector2(s.z, s.w)
 		var u := (b - a).normalized()
@@ -155,18 +231,36 @@ func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
 			var out: Vector2 = end[1]
 			for k in [-1.0, 1.0]:
 				var p: Vector2 = e + out * NODE_OUT + side * k * (half + NODE_OUT - 0.4)
-				p = _clear_of_rocks(p, rocks)
-				if absf(p.x) > map_half - 0.8 or absf(p.y) > map_half - 0.8:
-					continue
-				if _near_wall(p, half + 0.6):
-					continue
-				var dup := false
-				for q in _nodes:
-					if q.distance_to(p) < 0.8:
-						dup = true
-						break
-				if not dup:
-					_nodes.append(p)
+				cands.append(p)
+	# A block's outward (convex) corners: one waypoint just off each, along
+	# the corner's bisector. Inward corners are never on a shortest path.
+	for poly in blocks:
+		var n := poly.size()
+		var ccw := _signed_area(poly) > 0.0
+		for i in n:
+			var prev := poly[(i + n - 1) % n]
+			var v := poly[i]
+			var next := poly[(i + 1) % n]
+			var turn := (v - prev).cross(next - v)
+			if (turn > 0.0) != ccw:
+				continue
+			var bis := ((v - prev).normalized() - (next - v).normalized())
+			if bis.length() < 0.001:
+				continue
+			cands.append(v + bis.normalized() * (half + NODE_OUT))
+	for c in cands:
+		var p := _clear_of_rocks(c, rocks)
+		if absf(p.x) > map_half - 0.8 or absf(p.y) > map_half - 0.8:
+			continue
+		if _near_wall(p, half + 0.6) or block_at(p) >= 0:
+			continue
+		var dup := false
+		for q in _nodes:
+			if q.distance_to(p) < 0.8:
+				dup = true
+				break
+		if not dup:
+			_nodes.append(p)
 	# All-pairs shortest distances (Floyd-Warshall; a few dozen waypoints).
 	var n := _nodes.size()
 	_dist.resize(n * n)
@@ -189,6 +283,13 @@ func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
 				var v := ik + _dist[rk + j]
 				if v < _dist[ri + j]:
 					_dist[ri + j] = v
+
+
+static func _signed_area(poly: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in poly.size():
+		a += poly[i].cross(poly[(i + 1) % poly.size()])
+	return a * 0.5
 
 
 func _near_wall(p: Vector2, r: float) -> bool:
