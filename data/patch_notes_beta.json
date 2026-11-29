@@ -2,6 +2,20 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "3d8ae79",
+			"date": "2026-11-29",
+			"commit": "3d8ae79",
+			"title": "Lodestar, Corvid and Drydock join the BETA",
+			"notes": [
+				"New Voyager: Lodestar (Enchanter). Starline shields the first ally it passes, Guiding Link tethers an ally for damage reduction and reels them in, Polaris Ward shields and clears slows, and North Star rushes allies to a beacon that stuns when it ends.",
+				"New Voyager: Corvid (Assassin). Flock Mark stacks drones on enemies and pops at three; Peck Swarm fires a three-drone fan, Scatter turns her into an untargetable drone cloud, Reform blinks onto a marked enemy, and Flock Strike makes three passes through one.",
+				"New Voyager: Drydock (Tank). Rivet Gun scales with his max health, Scaffold Wall stops enemy shots (not tower shots), Tow Clamp dashes in with a shield, and Dry Dock raises a ring that pushes enemies out and heals allies inside.",
+				"Fix: Jump Drive can't be cast while grounded.",
+				"Fix: Fixation Brand no longer triggers Vigil's Fixation bonus or overwrites Vigil's mark.",
+				"Network protocol 30: BETA servers and clients must both be this build."
+			]
+		},
+		{
 			"build": "e5b0a01",
 			"date": "2026-11-29",
 			"commit": "e5b0a01",
