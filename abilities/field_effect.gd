@@ -73,3 +73,5 @@ func _tick() -> void:
 			e.mark_cc(src, ability.stun_duration, true)
 		if ability.silence_duration > 0.0:
 			e.apply_silence(maxf(ability.silence_duration, TICK + 0.1))
+		if ability.ground_duration > 0.0:
+			e.apply_grounded(maxf(ability.ground_duration, TICK + 0.1))

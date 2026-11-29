@@ -141,6 +141,25 @@ var _taking_redirect := false
 var true_sight := false
 ## A blinded unit reveals no fog until this runs out (Survey Drone on wards).
 var blind_time := 0.0
+## Sight capped (Nightfall, Dropout): until sight_cap_time runs out this unit
+## sees at most sight_cap meters (see effective_sight). Fog shrinks around it.
+var sight_cap := 0.0
+var sight_cap_time := 0.0
+## Grounded (Crucible's zone): can't dash, blink or engage-dash until this
+## runs out. Knockbacks and pulls still move it.
+var grounded_time := 0.0
+## Armor shred (Spall's Fracture): shred_stacks stacks of shred_pct_per each,
+## cutting armor until shred_time runs out (stacks fall off together).
+var shred_stacks := 0
+var shred_pct_per := 0.0
+var shred_time := 0.0
+## Match time this unit last started a dash or blink (Crucible's Quench and
+## Heat Sink punish it).
+var last_dash_at := -100.0
+## Marked (Vigil's Fixation): the champion that marked this unit, and how
+## long the mark lasts.
+var marked_by = null
+var mark_time := 0.0
 
 ## Seconds left during which this champion counts as having attacked an
 ## enemy champion. Nearby enemy minions and towers switch to it.
@@ -200,6 +219,16 @@ func _simulate(delta: float) -> void:
 		guard_time = maxf(0.0, guard_time - delta)
 	if blind_time > 0.0:
 		blind_time = maxf(0.0, blind_time - delta)
+	if sight_cap_time > 0.0:
+		sight_cap_time = maxf(0.0, sight_cap_time - delta)
+	if shred_time > 0.0:
+		shred_time = maxf(0.0, shred_time - delta)
+		if shred_time <= 0.0:
+			shred_stacks = 0
+	if mark_time > 0.0:
+		mark_time = maxf(0.0, mark_time - delta)
+		if mark_time <= 0.0:
+			marked_by = null
 	if stasis_time > 0.0:
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
@@ -221,6 +250,8 @@ func _simulate(delta: float) -> void:
 		jam_time = maxf(0.0, jam_time - delta)
 	if cc_immune_time > 0.0:
 		cc_immune_time = maxf(0.0, cc_immune_time - delta)
+	if grounded_time > 0.0:
+		grounded_time = maxf(0.0, grounded_time - delta)
 	if knocked:
 		_tick_knock(delta)
 		return
@@ -291,7 +322,7 @@ func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC) -> float:
 			return Unit.mitigate(amount, t.energy_resist, energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
-	return Unit.mitigate(amount, t.armor, armor_pen, flat_armor_pen)
+	return Unit.mitigate(amount, t.armor * (1.0 - t.armor_shred()), armor_pen, flat_armor_pen)
 
 
 ## Kinetic damage after `t`'s armor. Kept for callers written before damage
@@ -492,6 +523,63 @@ func reveals_fog() -> bool:
 	return sight_radius > 0.0 and blind_time <= 0.0
 
 
+## How far this unit sees right now: sight_radius, or less while sight capped.
+func effective_sight() -> float:
+	if sight_cap_time > 0.0:
+		return minf(sight_radius, sight_cap)
+	return sight_radius
+
+
+## Caps this unit's sight at `radius` meters for `duration` seconds. The
+## tighter cap wins while both last; a longer one keeps the time.
+func apply_sight_cap(radius: float, duration: float) -> void:
+	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
+		return
+	sight_cap = minf(radius, sight_cap) if sight_cap_time > 0.0 else radius
+	sight_cap_time = maxf(sight_cap_time, duration)
+
+
+## Stops dashes, blinks and engage dashes for `duration` seconds.
+func apply_grounded(duration: float) -> void:
+	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
+		return
+	grounded_time = maxf(grounded_time, duration)
+
+
+func is_grounded() -> bool:
+	return grounded_time > 0.0
+
+
+## Adds `stacks` stacks of armor shred, each cutting `pct_per` of armor, up to
+## `max_stacks`, and restarts the timer at `duration`.
+func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) -> void:
+	if not alive or in_stasis() or is_structure or pct_per <= 0.0 or stacks <= 0 or duration <= 0.0:
+		return
+	shred_pct_per = maxf(pct_per, shred_pct_per if shred_time > 0.0 else 0.0)
+	shred_stacks = mini(shred_stacks + stacks, maxi(max_stacks, 1))
+	shred_time = maxf(shred_time, duration)
+
+
+## Share of armor cut by shred right now (0-0.9).
+func armor_shred() -> float:
+	if shred_time <= 0.0 or shred_stacks <= 0:
+		return 0.0
+	return clampf(shred_pct_per * shred_stacks, 0.0, 0.9)
+
+
+## True if this unit started a dash or blink within the last `seconds`.
+func dashed_within(seconds: float) -> bool:
+	return Game.match_time - last_dash_at <= seconds
+
+
+## Marks this unit for champion `by` for `duration` seconds (Vigil's Fixation).
+func apply_mark(by, duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	marked_by = by
+	mark_time = duration
+
+
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
 ## A longer stun replaces a shorter one; they don't add up.
 func apply_stun(duration: float) -> void:
@@ -598,6 +686,8 @@ func cleanse(immunity: float) -> void:
 	stun_time = 0.0
 	slow_time = 0.0
 	silence_time = 0.0
+	grounded_time = 0.0
+	sight_cap_time = 0.0
 	cc_immune_time = maxf(cc_immune_time, immunity)
 
 

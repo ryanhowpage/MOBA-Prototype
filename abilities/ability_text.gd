@@ -72,6 +72,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Dashes up to %s m toward the cursor." % rng
 		"blink":
 			s = "Teleports you up to %s m toward the cursor, instantly." % rng
+			if _field(a, "blink_burst", false):
+				s += " The spot you leave bursts after %s s, hitting enemies within %s m for %s damage." % [_n(a.delay), rad, dmg]
+		"global_sight_cap":
+			s = "Every enemy champion, anywhere, sees at most %s m for %s s. Wards, towers and minions still see." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)]
 		"empower":
 			s = "Your next attack within %s s deals %s bonus damage and comes out at once." % [dur, dmg]
 		"shield":
@@ -90,7 +94,19 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			if a.attack_speed_pct > 0.0:
 				parts.append("%d%% attack speed" % roundi(a.attack_speed_pct * 100.0))
 			var who := "you" if a.cast_range <= 0.0 else _ally_target(a)
+			if _field(a, "attack_speed_pct_per_rank", 0.0) != 0.0:
+				var vals := PackedStringArray()
+				for r in _rank_count(a):
+					vals.append(_mark(str(roundi((a.attack_speed_pct + a.attack_speed_pct_per_rank * r) * 100.0)), r, rank))
+				parts = PackedStringArray()
+				if a.move_speed_pct > 0.0:
+					parts.append("%d%% move speed" % roundi(a.move_speed_pct * 100.0))
+				parts.append("%s%% attack speed" % " / ".join(vals))
 			s = "Gives %s +%s for %s s." % [who, " and +".join(parts), dur]
+			if _field(a, "lifesteal_buff_pct", 0.0) > 0.0:
+				s += " Your attacks also heal you for %s%% of their damage." % _n(a.lifesteal_buff_pct * 100.0)
+			if _field(a, "end_hp_cost_pct", 0.0) > 0.0:
+				s += " When it ends you lose %s%% of your current health." % _n(a.end_hp_cost_pct * 100.0)
 		"repulse":
 			s = "Hits every enemy within %s m of you" % rad
 			s += (" for %s damage" % dmg) if a.damage > 0.0 else ""
@@ -137,7 +153,8 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse"]
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse"] \
+		or (a.kind == "blink" and _field(a, "blink_burst", false))
 
 
 static func _ally_target(a: AbilityData) -> String:
@@ -178,8 +195,27 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 			parts.append("Slows by %s%% for %s s." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 	if a.missing_hp_ratio > 0.0:
 		parts.append("Deals +%s%% of the target's missing health." % _n(a.missing_hp_ratio * 100.0))
+	parts.append_array(_nebula_text(a, rank))
 	parts.append_array(_talent_effect_text(a))
 	return " ".join(parts)
+
+
+## Sentences for the "Vision, grounding and shred" fields.
+static func _nebula_text(a: AbilityData, rank: int) -> PackedStringArray:
+	var parts := PackedStringArray()
+	if _field(a, "sight_cap_radius", 0.0) > 0.0 and _field(a, "sight_cap_duration", 0.0) > 0.0 and a.kind != "global_sight_cap":
+		parts.append("Champions hit see at most %s m for %s s." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)])
+	if _field(a, "ground_duration", 0.0) > 0.0:
+		if a.kind == "field":
+			parts.append("Enemies inside are grounded: no dashes or blinks.")
+		else:
+			parts.append("Grounds enemies hit for %s s: no dashes or blinks." % _n(a.ground_duration))
+	if _field(a, "shred_pct", 0.0) > 0.0:
+		var n: int = a.shred_stacks
+		parts.append("Adds %s of armor shred (%s%% each, up to %d) for %s s." % ["1 stack" if n == 1 else "%d stacks" % n, _n(a.shred_pct * 100.0), a.shred_max_stacks, _n(a.shred_duration)])
+	if _field(a, "dash_punish_stun", 0.0) > 0.0:
+		parts.append("Stuns for %s s instead if the target dashed or blinked in the last %s s." % [_ranked(a, "dash_punish_stun", "dash_punish_stun_per_rank", rank), _n(a.dash_punish_window)])
+	return parts
 
 
 ## Sentences for the "Talent effects" fields (normally switched on by talents).

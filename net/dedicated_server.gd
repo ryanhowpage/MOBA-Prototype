@@ -77,7 +77,9 @@ signal disconnected
 ## 12: base teleport online. 13: map choice and the leader's lobby settings.
 ## 14: post-game stats rows ride with the match result. 15: stat points.
 ## 16: ability charges in the private state, for talents).
-const PROTOCOL_VERSION := 18
+## 20: Nebula-Touched champions and their status flags (sight capped,
+## grounded, shredded, marked).
+const PROTOCOL_VERSION := 20
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
