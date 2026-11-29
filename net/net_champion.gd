@@ -47,6 +47,19 @@ var server_move_speed := -1.0
 var _pred_windup := -1.0
 var _pred_started_usec := 0
 var _swallow_until_usec := 0
+## After a swing ends on our screen, the server is still a little behind
+## with that same swing (about half a round trip). A move or cast sent before
+## then would cancel the real hit there, so it is held until this time (usec);
+## our screen still moves at once. See hold_left().
+var _hold_until_usec := 0
+## When we last turned ourselves (predicted move, chase, swing or cast), so
+## the server's lagging facing doesn't turn us back (takes_server_facing).
+var _faced_usec := 0
+## Attack period measured from the server's own wind-ups (s, 0 until known),
+## which includes attack speed buffs the client doesn't simulate.
+var _server_period := 0.0
+var _server_winding := false
+var _server_windup_usec := 0
 ## Effect keys of casts we already drew ourselves -> when to stop expecting
 ## the server's echo (usec); see consume_predicted_fx.
 var _predicted_fx := {}
@@ -62,7 +75,29 @@ func _process(delta: float) -> void:
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive):
 		attack_target = null
 	_count_down(delta)
+	_measure_server_period()
 	_predict_windup(delta)
+
+
+## Times the server's wind-ups while we keep attacking, for _attack_period.
+func _measure_server_period() -> void:
+	var winding := _windup_left >= 0.0
+	if winding and not _server_winding:
+		var now := Time.get_ticks_usec()
+		var gap := (now - _server_windup_usec) / 1000000.0
+		if _server_windup_usec > 0 and gap > 0.15 and gap < 3.0:
+			_server_period = gap if _server_period <= 0.0 else lerpf(_server_period, gap, 0.5)
+		_server_windup_usec = now
+	_server_winding = winding
+
+
+## Seconds between our swings: the server's measured cadence when we have
+## one, else our attack speed.
+func _attack_period() -> float:
+	var own := 1.0 / maxf(0.1, current_attack_speed())
+	if _server_period > 0.0 and Time.get_ticks_usec() - _server_windup_usec < 3000000:
+		return clampf(_server_period, own * 0.5, own * 1.5)
+	return own
 
 
 ## Starts or advances the predicted wind-up (see _pred_windup). Swings come
@@ -71,18 +106,51 @@ func _predict_windup(delta: float) -> void:
 	if _pred_windup >= 0.0:
 		# Its end plays the swing (Champion._update_model sees the wind-up end).
 		_pred_windup -= delta
+		if _pred_windup < 0.0:
+			var behind := net.round_trip_ms() / 2000.0 + 1.5 / float(maxi(1, Engine.physics_ticks_per_second))
+			_hold_until_usec = Time.get_ticks_usec() + int(behind * 1000000.0)
 		return
 	if attack_target == null or not attack_target.targetable or not alive or is_stunned() \
 			or in_stasis() or dashing or channel_left > 0.0 or not in_attack_range(attack_target):
 		return
-	var period := 1.0 / maxf(0.1, current_attack_speed())
+	var period := _attack_period()
 	var now := Time.get_ticks_usec()
 	if now - _pred_started_usec < int(period * 1000000.0):
 		return
 	_pred_started_usec = now
 	_pred_windup = period * windup_fraction
 	face_point(attack_target.global_position)
+	_faced_usec = now
 	_swallow_until_usec = now + int((period * windup_fraction + net.round_trip_ms() / 1000.0 + 0.15) * 1000000.0)
+
+
+## Drops a predicted swing that hasn't landed yet (a move, stop, new target
+## or cast cancels the wind-up on the server too), so the screen doesn't
+## show a swing that never happens. The next swing may start at once, as the
+## server's cancel_attack resets the attack timer.
+func _cancel_predicted_swing() -> void:
+	if _pred_windup >= 0.0:
+		_pred_windup = -1.0
+		_swallow_until_usec = 0
+		_pred_started_usec = 0
+
+
+## Seconds to hold an order that would cancel a swing the server hasn't
+## finished yet (see _hold_until_usec); 0 if none.
+func hold_left() -> float:
+	return maxf(0.0, (_hold_until_usec - Time.get_ticks_usec()) / 1000000.0)
+
+
+## True when a snapshot's facing should turn us: we haven't turned ourselves
+## lately (the server's facing lags ours by a round trip), or the server is
+## moving us (a dash or knockback).
+func takes_server_facing() -> bool:
+	if dashing or knocked:
+		return true
+	if predict_target != null or _pred_windup >= 0.0 or can_predict_chase():
+		return false
+	var hold := int((net.round_trip_ms() / 1000.0 + 0.25) * 1000000.0)
+	return Time.get_ticks_usec() - _faced_usec > hold
 
 
 func is_winding_up() -> bool:
@@ -159,10 +227,14 @@ func order_move(p: Vector3) -> void:
 	if not alive:
 		return
 	attack_target = null
+	_cancel_predicted_swing()
 	_pending_move = Game.clamp_to_map(p)
 	if not dashing:
 		predict_target = Game.clamp_near(global_position, _pending_move)
 		recall_left = -1.0  # a move cancels recall on the server too
+	# Moving right after a swing: walk now on screen, but let the server
+	# land that swing before the move reaches it.
+	_move_wait = maxf(_move_wait, hold_left())
 	if _move_wait <= 0.0:
 		_flush_move()
 
@@ -172,6 +244,8 @@ func order_attack(t) -> void:
 		return
 	_pending_move = null
 	predict_target = null
+	if t != attack_target:
+		_cancel_predicted_swing()
 	attack_target = t
 	net.send_attack(t.get_meta("net_id"))
 
@@ -180,6 +254,7 @@ func stop() -> void:
 	_pending_move = null
 	predict_target = null
 	attack_target = null
+	_cancel_predicted_swing()
 	if net != null:
 		net.send_stop()
 
@@ -187,12 +262,27 @@ func stop() -> void:
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
-	net.send_cast(key, target_point)
+	_cancel_predicted_swing()
+	var a: AbilityData = abilities.get(key)
+	if a != null and AbilityRunner.why_no_target(self, a, target_point) != "":
+		# The server refuses this one too (an ally-only cast with no ally in
+		# range): send it so it answers with its notice, but draw nothing.
+		net.send_cast(key, target_point)
+		return true
+	var wait := hold_left()
+	if wait > 0.0:
+		# Right after a swing: let the server land it first (see hold_left).
+		get_tree().create_timer(wait).timeout.connect(func() -> void:
+			if net != null:
+				net.send_cast(key, target_point))
+	else:
+		net.send_cast(key, target_point)
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
 	if not is_stunned() and not dashing and Game.flat_dist(global_position, target_point) > 0.1:
 		face_point(target_point)
+		_faced_usec = Time.get_ticks_usec()
 	return true
 
 
