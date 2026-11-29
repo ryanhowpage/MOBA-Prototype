@@ -145,11 +145,11 @@ const RECIPES := {
 	"rime:R": ["4A9CFF", "E0FAFF", "frost", "spokes", "pillar", ""],
 	"passive:rime": ["A0D5FF", "FFFFFF", "frost", "", "burst", ""],
 
-	"rivet:Q": ["E0D8BE", "FFFFFF", "steam", "", "spiral", ""],
-	"rivet:W": ["D0C8B1", "FFE9A0", "steam", "cracks", "burst", ""],
-	"rivet:E": ["F0E8CC", "FFFFFF", "steam", "chevrons", "wings", ""],
-	"rivet:R": ["FFF5D9", "FFFFFF", "steam", "spokes", "pillar", ""],
-	"passive:rivet": ["E8DFC5", "FFFFFF", "steam", "", "crown", ""],
+	"rivet:Q": ["E0CA86", "FFFFFF", "steam", "", "spiral", ""],
+	"rivet:W": ["D0BA7D", "FFE9A0", "steam", "cracks", "burst", ""],
+	"rivet:E": ["F0DB90", "FFFFFF", "steam", "chevrons", "wings", ""],
+	"rivet:R": ["FFE399", "FFFFFF", "steam", "spokes", "pillar", ""],
+	"passive:rivet": ["E8D18B", "FFFFFF", "steam", "", "crown", ""],
 
 	"salvor:Q": ["A0C040", "70FFAC", "scrap", "", "implode", "claw"],
 	"salvor:W": ["7FFF70", "AFC040", "scrap", "grid", "pillar", ""],
