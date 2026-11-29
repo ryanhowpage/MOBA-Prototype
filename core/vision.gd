@@ -28,6 +28,9 @@ var serial := 0
 static var _rebuilds := 0
 ## This match's sight blockers, or null on a map with none (the single lane).
 var _blk: SightBlockers = null
+## Per team: this frame's packed sight sources (grid, pos, sight, size,
+## true_sight, flat, scloud, max_sight), kept for point_seen.
+var _src: Array = [{}, {}, {}]
 ## Grid cell size in meters for finding nearby sight sources. Any size works;
 ## about the largest sight radius keeps the search to a few cells.
 const CELL := 16.0
@@ -73,6 +76,9 @@ func rebuild() -> void:
 			flat[t].append(1 if u.is_structure else 0)
 			scloud[t].append(blk.cloud_at(p) if has_clouds else -1)
 			max_sight[t] = maxf(max_sight[t], u.sight_radius)
+	for t in pos.size():
+		_src[t] = {"grid": grids[t], "pos": pos[t], "sight": sight[t], "size": size[t],
+			"true_sight": true_sight[t], "flat": flat[t], "scloud": scloud[t], "max_sight": max_sight[t]}
 	var seen: Array = [{}, {}, {}]
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
@@ -143,6 +149,25 @@ func see_from(from: Vector2, from_radius: float, structure: bool, sees_true: boo
 		if from.distance_squared_to(to) > touch * touch:
 			return false
 	return not _blk.has_walls() or _blk.can_see_point(from, to, to_radius)
+
+
+## True if `team` sees the ground point `p` (a spot `radius` wide), by the
+## same rules as units: a source in range, a clear line, and a point in a
+## cloud only from that cloud, by true sight or within touching distance.
+## The server uses it to decide which effect events (shots, zones, hits)
+## a team's players are told about.
+func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
+	if team < 0 or team >= _src.size():
+		return true
+	if Game.match_time < reveal_all_until[team]:
+		return true
+	var src: Dictionary = _src[team]
+	if src.is_empty():
+		return false
+	var cloud := _blk.cloud_at(p) if _blk != null and not _blk.clouds.is_empty() else -1
+	var probe := {"radius": radius, "stealthed": false, "reveal_radius": 0.0}
+	return _spotted(probe, p, cloud, src.grid, src.pos, src.sight, src.size, src.true_sight,
+		src.flat, src.scloud, src.max_sight)
 
 
 func is_visible_to(team: int, u) -> bool:
