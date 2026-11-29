@@ -607,6 +607,16 @@ func _visible_enemies() -> Array:
 
 
 ## Allied champions near this bot minus enemy champions near its target.
+## Living enemy Voyagers this bot can see within `r` meters (plus their size).
+func _enemy_champions_within(r: float) -> int:
+	var n := 0
+	for e in Game.enemies_of(champ.team):
+		if is_instance_valid(e) and e.alive and e.is_champion and e.targetable and Game.can_see(champ.team, e) \
+				and Game.flat_dist(champ.global_position, e.global_position) <= r + e.radius - 0.3:
+			n += 1
+	return n
+
+
 func _numbers_advantage() -> int:
 	var n := 0
 	for u in Game.units:
@@ -993,6 +1003,16 @@ func _try_abilities(hp_ratio: float) -> bool:
 				elif dist <= a.cast_range + a.radius * 0.5:
 					return champ.cast(k, _predict(a.delay + 0.3))
 			"repulse":
+				if a.is_charged():
+					# Hold-to-charge (Reel In): with 2+ enemy Voyagers in reach,
+					# hold for the full charge (longest stun, most damage);
+					# otherwise tap it on one enemy in reach, as before.
+					var caught := _enemy_champions_within(a.radius)
+					if caught >= 2 and hp_ratio > 0.3:
+						return champ.begin_charge(k, champ.global_position)
+					if (a.knockback >= 0.0 or dist > 2.5) and dist <= a.radius + enemy.radius - 0.3 and hp_ratio > 0.5:
+						return champ.begin_charge(k, champ.global_position, 0.0)
+					continue
 				if a.knockback < 0.0:
 					# A pull: drag in an enemy who is in reach but not yet in melee.
 					if dist > 2.5 and dist <= a.radius + enemy.radius - 0.3 and hp_ratio > 0.5:

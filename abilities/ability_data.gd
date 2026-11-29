@@ -274,6 +274,19 @@ extends Resource
 ## from everyone it lands on.
 @export var cleanses := false
 
+@export_group("Hold to charge")
+## Above 0, the ability charges while its key is held: pressing starts the
+## charge, letting go fires it, and it fires on its own after this many
+## seconds (Salvor's Reel In). Mana and the cooldown are spent when it fires;
+## a stun, silence, knock-up, stasis or death while charging cancels it for
+## free. How long it charged sets the damage and the stun (see charged()).
+@export var charge_time := 0.0
+## Share of the full damage (and ratios) a tap deals; a full charge deals all
+## of it (0.5 = a tap deals half).
+@export var charge_min_share := 1.0
+## Stun seconds a tap gives; a full charge gives stun_duration (with ranks).
+@export var charge_min_stun := 0.0
+
 @export_group("Ranks")
 ## Added per rank above 1. Leave at 0 for values that don't change.
 @export var damage_per_rank := 0.0
@@ -290,6 +303,34 @@ extends Resource
 ## Champion levels at which each rank can be learned. Empty = the defaults
 ## in data/leveling.tres (basic abilities 1/3/5/7, ultimate 6/12/18).
 @export var rank_levels: PackedInt32Array = PackedInt32Array()
+
+
+## True for an ability that charges while its key is held (charge_time > 0).
+func is_charged() -> bool:
+	return charge_time > 0.0
+
+
+## 0 to 1: how full a charge held for `held` seconds is.
+func charge_fraction(held: float) -> float:
+	if charge_time <= 0.0:
+		return 1.0
+	return clampf(held / charge_time, 0.0, 1.0)
+
+
+## A copy of this (ranked) ability as it fires after charging for `held`
+## seconds: damage and its ratios go from charge_min_share at a tap to all of
+## them at full charge, and the stun from charge_min_stun to stun_duration.
+func charged(held: float) -> AbilityData:
+	var c: AbilityData = duplicate()
+	var f := charge_fraction(held)
+	var share := lerpf(clampf(charge_min_share, 0.0, 1.0), 1.0, f)
+	c.damage = damage * share
+	c.ad_ratio = ad_ratio * share
+	c.ap_ratio = ap_ratio * share
+	if stun_duration > 0.0:
+		c.stun_duration = lerpf(minf(charge_min_stun, stun_duration), stun_duration, f)
+	c.charge_time = 0.0
+	return c
 
 
 ## Kinds that move the caster on their own: a rooted caster can't use them.
