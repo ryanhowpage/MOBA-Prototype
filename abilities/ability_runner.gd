@@ -5,7 +5,10 @@ extends RefCounted
 
 static func scaled_damage(caster, a: AbilityData) -> float:
 	# Abilities grow through ranks (AbilityData.at_rank), not champion level.
-	return a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
+	var dmg: float = a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
+	if a.heal_shield_power_ratio > 0.0 and "heal_shield_power" in caster:
+		dmg *= 1.0 + a.heal_shield_power_ratio * caster.heal_shield_power
+	return dmg
 
 
 ## The damage one hit of `a` deals to `target`: `base` (from scaled_damage)
