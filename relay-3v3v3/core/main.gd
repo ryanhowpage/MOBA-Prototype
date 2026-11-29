@@ -312,7 +312,8 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	# Behind a fallen enemy gate, this team's minions come out as super minions.
 	var enemy := lane.enemy_of(team)
 	var layout: MapLayout = TRIANGLE if Game.team_count == 3 else THREE_LANE
-	if lane.gate_down[enemy]:
+	var final_duel: bool = Game.mode_rules().final_duel_super_minions and Game.in_final_duel()
+	if lane.gate_down[enemy] or final_duel:
 		m.make_super(layout.super_minion_hp_mult, layout.super_minion_damage_mult)
 	if not mults.is_empty():
 		m.reinforce(mults["hp"], mults["damage"])

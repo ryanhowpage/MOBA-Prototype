@@ -6,3 +6,5 @@
 script = ExtResource("1_rules")
 ally_heal_shield_mult = 1.2
 elimination_gold = 250
+final_duel_super_minions = true
+final_duel_structure_damage_mult = 1.5

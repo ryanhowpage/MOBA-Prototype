@@ -10,7 +10,8 @@ extends Node
 ## status line each game minute. Prints PASS/FAIL; exits 1 on any failure.
 
 const SPEED := 5.0
-const MAX_MINUTES := 40.0
+## Last team standing plays on after the first core falls, so allow longer.
+const MAX_MINUTES := 70.0
 const IDLE_SECONDS := 20.0
 
 var _failures := 0

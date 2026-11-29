@@ -29,12 +29,18 @@
 > minions leave the map, no more waves go down the lanes toward it, and nobody
 > counts it as an enemy. Each champion on the team that destroyed the core
 > gets 250 gold. The other two teams play on, and the last team left wins.
-> Bots group on the lane toward the remaining enemy as soon as a team is out.
+> Bots group on the lane toward the remaining enemy as soon as a team is out,
+> and from then on every wave comes out as super minions, towers, gates
+> and cores take 1.5x damage, and a core can be hit once either of its two
+> core towers is down (one of them faces the knocked-out team, where no waves
+> go) (the final duel has only one shared lane, and
+> without these bots-only matches stalled for 40+ minutes).
 > **Per-mode numbers** live in `data/modes/delta.tres` (`ModeRules`):
 > `elimination_gold` (250) and `ally_heal_shield_mult` (1.2: heals and
 > shields you give other champions, from abilities and passives, are 20%
 > stronger on The Delta; heals on yourself are not). Other modes use the
-> defaults in `data/mode_rules.gd` (1.0x, no elimination gold). Test:
+> defaults in `data/mode_rules.gd` (1.0x, no elimination gold, no final-duel
+> boosts). Test:
 > `godot --headless --path . res://tests/delta_elimination_smoke.tscn`.
 
 

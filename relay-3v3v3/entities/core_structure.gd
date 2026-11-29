@@ -70,6 +70,11 @@ func _process(delta: float) -> void:
 	_crystal_mat.emission_energy_multiplier = 2.0 + 2.5 * damage + (0.5 + 1.5 * damage) * sin(_pulse)
 
 
+## In a 3v3v3 final duel cores take more damage (Game.structure_damage_taken_mult).
+func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
+	return super.take_damage(amount * Game.structure_damage_taken_mult(), source, kind)
+
+
 ## Two teams: the team that destroyed the core wins. 3v3v3 (last team
 ## standing): the core's team is knocked out and the other two play on; the
 ## last team left wins (Game.eliminate_team). See Game.destroyer_team for kills

@@ -392,8 +392,9 @@ func mode_rules() -> ModeRules:
 
 ## Last team standing (3v3v3): `t` lost its core to `by_team`. Pays the
 ## destroyers ModeRules.elimination_gold each, takes `t`'s champions, minions
-## and buildings off the map (its champions stay dead), and ends the match
-## once one team is left. Online clients get the list through the snapshot.
+## and buildings off the map (its champions stay dead), opens the other cores
+## once either of their core towers falls, and ends the match once one team
+## is left. Online clients get the list through the snapshot.
 func eliminate_team(t: int, by_team: int) -> void:
 	if game_over or eliminated.has(t) or not is_team(t):
 		return
@@ -416,10 +417,27 @@ func eliminate_team(t: int, by_team: int) -> void:
 		if gone and not u.puppet:
 			unregister(u)
 			u.queue_free()
+	# Each core needs both core towers down, but one of them faces the team
+	# that is now out, where no waves go: either one is enough from now on.
+	for o in alive_teams():
+		var core = map_info.get(o, {}).get("core")
+		if core != null and is_instance_valid(core):
+			core.prerequisite_any = true
 	team_eliminated.emit(t, by_team)
 	var left := alive_teams()
 	if left.size() == 1:
 		end_match(left[0])
+
+
+## Last team standing: true once a team is out and two are left to fight it
+## out (see ModeRules' final_duel_* settings).
+func in_final_duel() -> bool:
+	return not eliminated.is_empty() and not game_over
+
+
+## Damage multiplier for structures right now (final duel boost, else 1).
+func structure_damage_taken_mult() -> float:
+	return mode_rules().final_duel_structure_damage_mult if in_final_duel() else 1.0
 
 
 ## Online clients: the server's list of knocked-out teams. Reports each

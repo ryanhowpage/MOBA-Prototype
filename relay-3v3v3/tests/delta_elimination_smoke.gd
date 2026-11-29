@@ -101,7 +101,18 @@ func _run() -> void:
 	_check(_team_units(Game.TEAM_RED, func(u): return u is Minion).is_empty(), "red sends no more waves")
 	var toward_red := Game.units.filter(func(u): return is_instance_valid(u) and u is Minion and u.lane != null and u.lane.has_team(Game.TEAM_RED))
 	_check(toward_red.is_empty(), "no waves go down the lanes toward red (%d minions)" % toward_red.size())
-	_check(Game.units.any(func(u): return is_instance_valid(u) and u is Minion and u.team == Game.TEAM_BLUE), "blue and green still send waves at each other")
+	var blue_minions := Game.units.filter(func(u): return is_instance_valid(u) and u is Minion and u.team == Game.TEAM_BLUE)
+	_check(not blue_minions.is_empty(), "blue and green still send waves at each other")
+	_check(blue_minions.any(func(m): return m.is_super), "final duel: new waves come out as super minions")
+
+	var gt = Game.lanes.filter(func(l): return l.has_team(Game.TEAM_GREEN) and l.has_team(Game.TEAM_BLUE))[0].structures[Game.TEAM_GREEN][0]
+	Game.tower_early_seconds = 0.0
+	var hp0: float = gt.hp
+	gt.take_damage(100.0, null, Unit.DMG_TRUE)
+	_check(is_equal_approx(hp0 - gt.hp, 150.0), "final duel: structures take 1.5x damage (%.0f from 100)" % (hp0 - gt.hp))
+
+	var gcore = Game.map_info[Game.TEAM_GREEN]["core"]
+	_check(gcore.prerequisite_any, "final duel: green's core opens once either core tower falls")
 
 	print("\n== The last team left wins")
 	var blue_core = _team_units(Game.TEAM_BLUE, func(u): return u is CoreStructure)[0]
