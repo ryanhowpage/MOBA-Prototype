@@ -406,7 +406,17 @@ func _ticks(r: Rect2, total: float) -> void:
 func _draw_economy(font: Font) -> void:
 	var x := SPELL_X
 	var w := BARS_RIGHT - x
-	_text(font, Vector2(x, 77), "%d g" % champ.gold, 18, COL_GOLD, w, HORIZONTAL_ALIGNMENT_LEFT)
+	var gold_text := "%d g" % champ.gold
+	_text(font, Vector2(x, 77), gold_text, 18, COL_GOLD, w, HORIZONTAL_ALIGNMENT_LEFT)
+	var gx := font.get_string_size(gold_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 8.0
+	# Passive income per interval, base plus items (the utility quest starter).
+	var r := Shop.rules()
+	if r.passive_gold_interval > 0.0:
+		var bonus: float = champ.inventory.item_passive_gold() if champ.inventory != null else 0.0
+		var rate := r.passive_gold + bonus
+		if rate > 0.0:
+			var txt := "+%s / %d s" % [str(int(rate)) if is_equal_approx(rate, roundf(rate)) else "%.1f" % rate, int(r.passive_gold_interval)]
+			_text(font, Vector2(x + gx, 77), txt, 12, COL_GOLD if bonus <= 0.0 else Color(1.0, 0.95, 0.6), maxf(w - gx, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_stats(font: Font) -> void:

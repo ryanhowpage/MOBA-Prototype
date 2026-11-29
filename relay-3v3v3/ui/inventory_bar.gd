@@ -205,6 +205,10 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 		var goal := it.param("gold_to_upgrade", 500.0)
 		if tip_shown:
 			tip += "\nQuest: %d / %d gold" % [int(inv.quest_gold), int(goal)]
+			if it.param("passive_gold", 0.0) > 0.0:
+				tip += "\nPassive: +%s gold every %d s" % [_num(it.param("passive_gold", 0.0)), int(it.param("passive_gold_interval", 10.0))]
+			if it.param("completion_gold", 0.0) > 0.0:
+				tip += "\nOn completion: +%d gold" % int(it.param("completion_gold", 0.0))
 		bg.visible = true
 		(s["quest_fill"] as ColorRect).color = COL_QUEST
 		(s["quest_fill"] as ColorRect).anchor_right = clampf(inv.quest_gold / maxf(goal, 1.0), 0.0, 1.0)
@@ -308,3 +312,8 @@ func _active_key(index: int) -> String:
 ## The action whose key uses `slot`: item_slot_1..6, or place_ward for the ward slot.
 func _slot_action(slot: int) -> String:
 	return "place_ward" if slot == Inventory.WARD_SLOT else "item_slot_%d" % (slot + 1)
+
+
+## "4" for whole numbers, "2.5" otherwise.
+func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v

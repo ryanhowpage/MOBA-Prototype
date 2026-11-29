@@ -38,6 +38,8 @@ var counts: Array = []
 var restores: Array = []
 
 var _quest_hit_cooldown := 0.0
+## Seconds the utility quest item has been held toward its next passive payout.
+var _quest_passive_time := 0.0
 var _last_stand_cooldown := 0.0
 ## The ward item the charges belong to; a new ward item starts fresh.
 var _charged_ward: ItemData = null
@@ -252,6 +254,7 @@ func clear_slot(slot: int) -> void:
 		return
 	if it.effect == "utility_quest":
 		quest_gold = 0.0
+		_quest_passive_time = 0.0
 	if slot == WARD_SLOT:
 		ward = null
 	else:
@@ -310,6 +313,7 @@ func undo_last() -> bool:
 ## Called every simulation frame by the champion.
 func tick(delta: float) -> void:
 	_quest_hit_cooldown = maxf(0.0, _quest_hit_cooldown - delta)
+	_tick_quest_passive(delta)
 	_last_stand_cooldown = maxf(0.0, _last_stand_cooldown - delta)
 	for id in active_cooldowns.keys():
 		active_cooldowns[id] = maxf(0.0, active_cooldowns[id] - delta)
@@ -474,6 +478,31 @@ func _update_roaming() -> void:
 		champ.recalculate_stats()
 
 
+## The utility quest item pays `passive_gold` every `passive_gold_interval`
+## seconds while held, alive or dead, like base passive income (unskimmed). It
+## does not count toward the quest, so the quest still asks for play.
+func _tick_quest_passive(delta: float) -> void:
+	var it := find_effect("utility_quest")
+	if it == null:
+		_quest_passive_time = 0.0
+		return
+	var amount := it.param("passive_gold", 0.0)
+	var interval := it.param("passive_gold_interval", 10.0)
+	if amount <= 0.0 or interval <= 0.0:
+		return
+	_quest_passive_time += delta
+	while _quest_passive_time >= interval:
+		_quest_passive_time -= interval
+		Game.award_gold(champ, amount, false)
+
+
+## Gold per `passive_gold_interval` the champion's items add to base passive
+## income right now (the utility quest item's passive_gold), for the HUD.
+func item_passive_gold() -> float:
+	var it := find_effect("utility_quest")
+	return it.param("passive_gold", 0.0) if it != null else 0.0
+
+
 func _earn_quest_gold(it: ItemData, amount: float) -> void:
 	Game.award_gold(champ, amount)
 	quest_gold += amount
@@ -483,13 +512,16 @@ func _earn_quest_gold(it: ItemData, amount: float) -> void:
 		champ.inventory_changed.emit(champ)
 
 
-## The quest item leaves its slot and its upgrade takes the ward slot
+## The quest item leaves its slot, pays its `completion_gold` reward
+## (unskimmed, like objective rewards) and its upgrade takes the ward slot
 ## (replacing a plain ward if one is there).
 func _complete_quest(it: ItemData) -> void:
 	var i := slots.find(it)
 	if i >= 0:
 		slots[i] = null
 	quest_gold = 0.0
+	_quest_passive_time = 0.0
+	Game.award_gold(champ, it.param("completion_gold", 0.0), false)
 	var upgrade: ItemData = Shop.get_item(it.upgrades_to)
 	if upgrade != null:
 		ward = upgrade
