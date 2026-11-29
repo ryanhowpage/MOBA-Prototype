@@ -1,11 +1,13 @@
 class_name MainMenu
 extends Control
-## The first screen (menu.tscn): Single player: Relay Prime (5v5), Single player: The Delta (3v3v3), Multiplayer,
+## The first screen (menu.tscn): Single Player (with a map dropdown inside the
+## button: Relay Prime 5v5 or The Delta 3v3v3), Multiplayer,
 ## Champions, Items and builds, Settings, Feedback / Report bug
 ## (ui/feedback_form.gd), Quit.
 ##
-## Single player opens today's offline match (core/main.gd) with its champion
-## select and team size. Multiplayer asks for a server address and port,
+## Single Player opens today's offline match (core/main.gd) with its champion
+## select and team size, set to the map picked in its dropdown (remembered in
+## user://client.cfg). Multiplayer asks for a server address and port,
 ## connects, and opens the lobby and draft (net/lobby.tscn), which opens the
 ## online match (net/client.tscn) once the draft is done. Joining a match
 ## already in progress skips the lobby: the server hands us a bot's champion.
@@ -40,6 +42,8 @@ var _connect: Button
 var _host: Button
 var _host_size: SpinBox
 var _host_map: OptionButton
+## The map dropdown inside the Single Player button (item metadata: MatchSetup.Mode).
+var _single_map: OptionButton
 var _status: Label
 var _connect_left := -1.0
 var _menu_center: CenterContainer
@@ -92,8 +96,7 @@ func _build() -> void:
 	_main_box = VBoxContainer.new()
 	_main_box.add_theme_constant_override("separation", 12)
 	col.add_child(_main_box)
-	_main_box.add_child(_button("Single player: %s (5v5)" % MatchSetup.map_title(MatchSetup.MAP_PRIME), _on_single_player))
-	_main_box.add_child(_button("Single player: %s (3v3v3)" % MatchSetup.map_title(MatchSetup.MAP_DELTA), _on_three_teams))
+	_main_box.add_child(_single_player_button())
 	_main_box.add_child(_button("Multiplayer", _show_join))
 	_main_box.add_child(_button("Champions", open_champions))
 	_main_box.add_child(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())))
@@ -169,6 +172,42 @@ func _button(text: String, cb: Callable) -> Button:
 	return b
 
 
+## One "Single Player" button with the map dropdown inside it, on the right.
+## Clicking the dropdown picks the map; clicking the rest of the button starts.
+func _single_player_button() -> Button:
+	var b := _button("Single Player", _on_single_player)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(420, 48)
+	b.tooltip_text = "Play offline against bots on the map picked on the right"
+	_single_map = OptionButton.new()
+	_single_map.add_theme_font_size_override("font_size", 16)
+	_single_map.tooltip_text = "Map for Single Player"
+	_single_map.focus_mode = Control.FOCUS_NONE
+	_single_map.add_item("%s (5v5)" % MatchSetup.map_title(MatchSetup.MAP_PRIME))
+	_single_map.set_item_metadata(0, MatchSetup.Mode.CLASSIC)
+	_single_map.add_item("%s (3v3v3)" % MatchSetup.map_title(MatchSetup.MAP_DELTA))
+	_single_map.set_item_metadata(1, MatchSetup.Mode.THREE_TEAMS)
+	_single_map.select(0)
+	_single_map.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	_single_map.offset_left = -214
+	_single_map.offset_right = -6
+	_single_map.offset_top = 6
+	_single_map.offset_bottom = -6
+	b.add_child(_single_map)
+	return b
+
+
+## The Single Player dropdown's mode (MatchSetup.Mode).
+func _single_mode() -> MatchSetup.Mode:
+	return _single_map.get_item_metadata(maxi(_single_map.selected, 0))
+
+
+func _select_single_mode(mode: int) -> void:
+	for i in _single_map.item_count:
+		if int(_single_map.get_item_metadata(i)) == mode:
+			_single_map.select(i)
+
+
 func _caption(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -190,19 +229,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_main()
 
 
+## Single Player: opens champion select on the map picked in the dropdown.
 func _on_single_player() -> void:
-	_open_offline(MatchSetup.Mode.CLASSIC)
+	_save_config(_address.text.strip_edges(), int(_port.value))
+	_open_offline(_single_mode())
 
 
-## Opens champion select set to The Delta (3v3v3: three teams of three, triangle map).
+## Picks The Delta (3v3v3: three teams of three, triangle map) in the dropdown
+## and opens champion select.
 func _on_three_teams() -> void:
-	_open_offline(MatchSetup.Mode.THREE_TEAMS)
+	_select_single_mode(MatchSetup.Mode.THREE_TEAMS)
+	_on_single_player()
 
 
 func _open_offline(mode: MatchSetup.Mode) -> void:
 	var setup: MatchSetup = SETUP
 	setup.mode = mode
-	# "Single player: Relay Prime" opens at 5v5; the size buttons still change it.
+	# Single Player on Relay Prime opens at 5v5; the size buttons still change it.
 	if mode == MatchSetup.Mode.CLASSIC:
 		Game.picked_team_size = mini(5, setup.max_team_size())
 	Game.picked_champion = null
@@ -340,6 +383,7 @@ func _load_config() -> void:
 		_port.value = cfg.get_value("join", "port", DedicatedServer.DEFAULT_PORT)
 		_host_size.value = clampi(int(cfg.get_value("host", "team_size", _host_size.value)), 1, int(_host_size.max_value))
 		_select_host_map(MatchSetup.checked_map(str(cfg.get_value("host", "map", "")), int(_host_size.value)))
+		_select_single_mode(int(cfg.get_value("single_player", "mode", MatchSetup.Mode.CLASSIC)))
 	if _address.text == "":
 		_address.text = "127.0.0.1"
 
@@ -350,4 +394,5 @@ func _save_config(address: String, port: int) -> void:
 	cfg.set_value("join", "port", port)
 	cfg.set_value("host", "team_size", int(_host_size.value))
 	cfg.set_value("host", "map", _host_map_id())
+	cfg.set_value("single_player", "mode", int(_single_mode()))
 	cfg.save(CONFIG_PATH)

@@ -1,9 +1,11 @@
 extends Node
 ## Smoke test for the combined client's menu:
 ##   godot --headless --path . res://tests/combined_menu_smoke.tscn
-## Presses "Single player: The Delta (3v3v3)" and checks champion select opens with three
-## teams of three, then goes back to the menu, presses "Single player: Relay Prime (5v5)" and
-## checks the select is back to two teams.
+## Checks the menu has one "Single Player" button with a map dropdown inside it
+## (Relay Prime 5v5 and The Delta 3v3v3) and no separate per-map buttons. Picks
+## The Delta in the dropdown, presses Single Player and checks champion select
+## opens with three teams of three, then goes back to the menu, picks Relay
+## Prime and checks the select is back to two teams of five.
 ## With a display and a folder after "--", also saves menu.png and
 ## select_3v3v3.png / select_5v5.png there.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -34,11 +36,27 @@ func _run() -> void:
 			break
 		var menu: MainMenu = get_tree().current_scene
 		await _shot("menu.png")
-		var label := "Single player: The Delta (3v3v3)" if pass_mode == MatchSetup.Mode.THREE_TEAMS else "Single player: Relay Prime (5v5)"
-		var button := _find_button(menu, label)
-		_check(button != null, "menu has a \"%s\" button" % label)
+		var label := "The Delta (3v3v3)" if pass_mode == MatchSetup.Mode.THREE_TEAMS else "Relay Prime (5v5)"
+		var button := _find_button(menu, "Single Player")
+		_check(button != null, "menu has a \"Single Player\" button")
 		if button == null:
 			continue
+		var dropdown: OptionButton = null
+		for c in button.get_children():
+			if c is OptionButton:
+				dropdown = c
+		_check(dropdown != null and dropdown.item_count == 2, "the map dropdown sits inside the Single Player button, with two maps")
+		_check(_find_button(menu, "Single player: The Delta (3v3v3)") == null and _find_button(menu, "Single player: Relay Prime (5v5)") == null,
+			"the separate per-map buttons are gone")
+		if dropdown == null:
+			continue
+		var at := -1
+		for i in dropdown.item_count:
+			if dropdown.get_item_text(i) == label:
+				at = i
+		_check(at >= 0, "the dropdown offers %s" % label)
+		dropdown.select(at)
+		dropdown.item_selected.emit(at)
 		button.pressed.emit()
 		var opened: bool = await _until(func() -> bool: return _find_select(get_tree().root) != null, 5.0)
 		_check(opened, "%s opens champion select" % label)
