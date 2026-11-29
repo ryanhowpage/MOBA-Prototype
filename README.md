@@ -82,6 +82,10 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Voyager browser check (optional):** `godot --headless --path . res://tests/champion_browser_smoke.tscn` opens the main menu's Voyagers screen, checks every Voyager is listed with its name, class, lore, stats, model and abilities, steps through abilities and Voyagers with the keys and Shift + wheel, tries the class filter, checks it fills and fits 1280x720 and 1920x1080, and closes it with Esc. `godot --path . res://tests/champion_browser_screenshot.tscn -- /tmp/shots` saves screenshots of the menu and the browser at both sizes (it needs a window).
 
+**Readability check (optional):** `godot --path . res://tests/readability_screenshot.tscn -- /tmp/shots` saves `xray.png` (your Voyager behind your own tower shows as a team-colored silhouette), `crowd.png` (Voyager name plates draw above minion health bars) and `zoomed_out.png` (plates keep a readable size at the farthest zoom). It needs a window.
+
+**Voyager colors test (optional):** `godot --headless --path . res://tests/voyager_colors_smoke.tscn` checks every Voyager can be told apart on cards: each has a color and a pattern mark (solid, stripes, chevrons, dots, checks or waves), two Voyagers with the same mark need clearly different colors, and the card color matches the Voyager's spell colors. About twelve hue families times six marks leaves room for more than 66 Voyagers.
+
 **Model showcase (optional):** `godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=beepis,regolith,lumen` renders Voyager models (leave out `names=` for all of them) on both teams and in every animation state, writes `lineup.png` and `poses.png` to `out`, and quits. It needs a window, so it doesn't run with `--headless`.
 
 ## Online play
