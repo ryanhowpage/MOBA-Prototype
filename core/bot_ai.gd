@@ -18,6 +18,11 @@ extends Node
 ## team (BotTeamPlan) it groups for the neutral objectives: the Salvage
 ## drones, the Relay gate and its major camps, and fights the enemy team
 ## there while the odds allow. The numbers live in data/bot_tuning.tres.
+##
+## It listens to its team's pings (core/pings.gd, data/ping_rules.tres): the
+## nearest healthy bots answer "Need help" and "Objective" with "On my way"
+## and go there, bots near a "Danger" ping back away from it, and "Enemy
+## missing" makes nearby bots play safe for a while.
 
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
@@ -40,6 +45,16 @@ var _rng := RandomNumberGenerator.new()
 var tune: BotTuning = BotTuning.get_rules()
 ## This bot's own bravery (tune.aggression +- tune.temperament_spread).
 var temperament := 1.0
+var ping_rules: PingRules = PingRules.get_rules()
+## Newest team ping it has looked at (Pings serial).
+var _ping_seen := 0
+## A ping it is answering: {pos, type, until (match time)}, or empty.
+var ping_job := {}
+## "Danger": back away from _danger_pos until this match time.
+var _danger_until := -1.0
+var _danger_pos := Vector3.ZERO
+## "Enemy missing": play safe until this match time.
+var _careful_until := -1.0
 
 
 func _ready() -> void:
@@ -125,6 +140,10 @@ func _think_common() -> bool:
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
 		champ.stop()
+		return true
+
+	# A teammate's ping: help, objective, danger.
+	if _answer_pings(hp_ratio):
 		return true
 
 	# The team's call on a neutral objective comes before its own lane or
@@ -534,6 +553,8 @@ func _hold_position() -> Vector3:
 			var ts: float = l.team_progress(t, e.global_position)
 			if s > ts - safe and s < ts + safe:
 				s = ts - safe
+	if careful():
+		s -= 3.0
 	s = clampf(s, 0.0, l.length())
 	var p: Vector3 = l.team_point(t, s)
 	var n: Vector3 = l.normal_at(l.progress(p))
@@ -1020,7 +1041,7 @@ func _burst(e, seconds: float) -> float:
 ## around them is fair, and they aren't under their tower. Returns true if
 ## it gave an order.
 func _try_all_in(hp_ratio: float) -> bool:
-	if not _enemy_valid() or not enemy.is_champion or hp_ratio < tune.retreat_hp:
+	if not _enemy_valid() or not enemy.is_champion or hp_ratio < tune.retreat_hp or careful():
 		return false
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
 	if dist > 9.0 or _in_enemy_tower_range(enemy.global_position, 1.0):
@@ -1038,6 +1059,118 @@ func _try_all_in(hp_ratio: float) -> bool:
 	if champ.attack_target != enemy:
 		champ.order_attack(enemy)
 	return true
+
+
+# ------------------------------------------------------------ team pings
+
+## True while an "Enemy missing" ping has it playing safe.
+func careful() -> bool:
+	return Game.match_time < _careful_until
+
+
+## Reads new team pings, then acts on the one it is answering. Returns true
+## while it gave an order for it. Its own team's bots' pings ("On my way")
+## never start anything, so bots can't set each other off.
+func _answer_pings(hp_ratio: float) -> bool:
+	var pings = Game.pings
+	if pings == null or not is_instance_valid(pings):
+		return false
+	for p in pings.since(_ping_seen, champ.team):
+		_ping_seen = maxi(_ping_seen, p.serial)
+		if not p.from_bot:
+			_hear_ping(p, hp_ratio)
+	if Game.match_time < _danger_until and _flee_danger():
+		return true
+	return _do_ping_job(hp_ratio)
+
+
+func _hear_ping(p: Dictionary, hp_ratio: float) -> void:
+	var d: float = Game.flat_dist(champ.global_position, p.pos)
+	match p.type:
+		Pings.DANGER:
+			if d <= ping_rules.danger_radius:
+				_danger_until = Game.match_time + ping_rules.danger_seconds
+				_danger_pos = p.pos
+				if not ping_job.is_empty() and Game.flat_dist(ping_job.pos, p.pos) < ping_rules.danger_radius:
+					ping_job = {}
+		Pings.MISSING:
+			if d <= ping_rules.missing_radius:
+				_careful_until = Game.match_time + ping_rules.missing_seconds
+		Pings.ASSIST, Pings.OBJECTIVE:
+			if d <= ping_rules.answer_range and hp_ratio >= ping_rules.answer_min_hp \
+					and _among_nearest(p.pos, ping_rules.answer_count):
+				ping_job = {"pos": p.pos, "type": p.type, "until": Game.match_time + ping_rules.answer_seconds}
+				Pings.ensure().place(champ.team, Pings.ON_MY_WAY, p.pos, champ.unit_name, true, champ)
+
+
+## True if it is one of the `n` living bots of its team nearest `pos`.
+func _among_nearest(pos: Vector3, n: int) -> bool:
+	var mine: float = Game.flat_dist(champ.global_position, pos)
+	var closer := 0
+	for b in _team_bots():
+		if b != self and b.champ.alive and Game.flat_dist(b.champ.global_position, pos) < mine:
+			closer += 1
+	return closer < n
+
+
+## Backs away from a "Danger" ping unless the fight there clearly favors it.
+func _flee_danger() -> bool:
+	if Game.flat_dist(champ.global_position, _danger_pos) > ping_rules.danger_radius * 0.75:
+		return false
+	if _odds_at(_danger_pos) * temperament >= tune.stay_odds:
+		return false
+	var home: Vector3 = Game.map_info[champ.team]["fountain"] if Game.map_info.has(champ.team) else champ.spawn_point
+	var away: Vector3 = champ.global_position - _danger_pos
+	away.y = 0.0
+	if away.length() < 0.5:
+		away = home - champ.global_position
+	champ.order_move(Game.clamp_to_map(champ.global_position + away.normalized() * 5.0))
+	return true
+
+
+## Goes to the spot it was called to and fights there: a beatable enemy
+## champion near it first, then the pinged unit or whatever enemy stands on
+## the spot. Ends when time runs out, it gets hurt, or nothing is left there.
+func _do_ping_job(hp_ratio: float) -> bool:
+	if ping_job.is_empty():
+		return false
+	if Game.match_time > ping_job.until or hp_ratio < ping_rules.answer_min_hp * 0.7 or Game.in_arena(champ.global_position):
+		ping_job = {}
+		return false
+	var p: Vector3 = ping_job.pos
+	var foe = _objective_foe(p)
+	if foe != null and Game.flat_dist(foe.global_position, p) < 12.0:
+		if _wants_fight(foe, tune.contest_odds) or Game.flat_dist(champ.global_position, foe.global_position) < 4.0:
+			_fight(foe, hp_ratio)
+			return true
+	var d: float = Game.flat_dist(champ.global_position, p)
+	if d > 4.0:
+		if not champ.is_winding_up():
+			champ.order_move(p)
+		return true
+	var target = _enemy_unit_near(p, 6.0)
+	if target == null:
+		ping_job = {}
+		return false
+	if champ.attack_target != target:
+		champ.order_attack(target)
+	return true
+
+
+## The enemy (or neutral) unit its team can see nearest `p`, within `r`.
+func _enemy_unit_near(p: Vector3, r: float):
+	var best = null
+	var best_d := r
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.alive or not u.targetable or u.team == champ.team or u.is_ward:
+			continue
+		if not Game.can_see(champ.team, u):
+			continue
+		var d: float = Game.flat_dist(u.global_position, p)
+		if d < best_d:
+			best_d = d
+			best = u
+	return best
 
 
 # ---------------------------------------------------- neutral objectives

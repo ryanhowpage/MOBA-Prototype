@@ -142,6 +142,8 @@ lobby and the next draft.
 | Mouse wheel | Zoom |
 | Left-click / drag on the minimap | Move the camera there (locked: it goes back to your champion when you let go; unlocked: it stays) |
 | Right-click on the minimap | Move your champion there (hold and drag to steer) |
+| V (tap) or Alt + left-click | Quick ping "Look here" at the cursor, on the ground or the minimap |
+| V (hold) or Alt + left-click and drag | Ping wheel: move toward Need help, On my way, Objective, Danger or Enemy missing and let go (right-click or Esc cancels) |
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
@@ -250,6 +252,8 @@ Ally abilities go to the allied champion nearest your cursor (within range), or 
 **Setting: Ryan's Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each champion has a home (Halcyon, Kestrel, or Drifter for corridor freelancers), a title and a line of lore, shown on the champion select screen. Home is story only: clone printing lets any champion play for either team.
 
 **Bots** play on both teams. They focus the closest, most hurt enemy champion they can see, trade when the fight odds around that enemy look good for their side (their allies and towers count, see [Bots as a team](#5v5-mode-map-and-team-systems)), go all in on a kill they expect to land, heal and shield hurt allies, and back off when the odds turn. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those).
+
+**Pings:** tap V (or Alt + left-click) to ping "Look here" under the cursor, on the ground or on the minimap. Hold V (or hold Alt + left-click) and a wheel opens: move toward Need help, On my way, Objective, Danger or Enemy missing and let go. Only your team sees and hears your pings: a beam with the ping's word on the ground, a pulsing mark on the minimap, a line in the feed ("Dart  Danger: Gravel" when it lands on a unit) and a sound for each kind. You get 4 quick pings, then one more every 1.6 s (data/ping_rules.tres). Bots listen: the two nearest healthy bots answer Need help and Objective with On my way and go fight there, bots near a Danger ping back off unless they are clearly winning, and Enemy missing makes nearby bots play safe for a few seconds. Online the server checks the spam limit too and passes pings to your team only. (Test: `godot --headless --path . res://tests/ping_smoke.tscn`; online add `-- --port=N` with a 2v2 server running.)
 
 **Fog of war:** your team sees what its champions, minions, towers and wards see. Everything else is darkened, and enemies in it disappear and can't be clicked. Skillshots and circles still hit what you can't see. Towers and cores are always visible.
 
