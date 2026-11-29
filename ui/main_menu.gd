@@ -23,7 +23,12 @@ extends Control
 ## floats over your champion in matches and names you in the lobby. It's
 ## checked as you type and saved when valid.
 ##
-## Behind it all, the key art slideshow (ui/menu_key_art.gd).
+## Behind it all, the key art slideshow (ui/menu_key_art.gd), with the
+## moving space layer over it (ui/menu_space_fx.gd: drifting stars, nebula
+## haze, pulsing relay beacons). On the first menu of a launch the logo fades
+## in while a relay ring sweeps out from behind it; a light glint crosses the
+## logo now and then. None of it moves a button or a label: the motion is all
+## in shaders and opacity, never in position, size or scale.
 ##
 ## Started with `-- --server` (for example `MOBA.exe --headless -- --server
 ## --port=7777`), it skips the menu and runs a dedicated server instead.
@@ -35,6 +40,27 @@ const SERVER_SCENE := "res://net/server.tscn"
 const CONFIG_PATH := "user://client.cfg"
 const CONNECT_TIMEOUT := 8.0
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
+## Seconds the logo takes to fade in on the first menu of a launch.
+const LOGO_FADE := 1.4
+
+## A glint of light that crosses the logo every few seconds. Shader only, so
+## the label itself never moves or resizes.
+const LOGO_SHADER := """
+shader_type canvas_item;
+uniform float width = 600.0;
+uniform float period = 9.0;
+uniform vec4 glint : source_color = vec4(1.0);
+varying vec2 local;
+void vertex() {
+	local = VERTEX;
+}
+void fragment() {
+	float t = fract(TIME / period) * 2.2 - 0.6;
+	float x = local.x / width - local.y / width * 0.35;
+	float band = exp(-pow((x - t) / 0.06, 2.0));
+	COLOR.rgb = mix(COLOR.rgb, glint.rgb, band * 0.55 * COLOR.a);
+}
+"""
 
 ## A message to show when the menu opens (set before returning here, for
 ## example "Lost connection to the server.").
@@ -62,6 +88,8 @@ var _connect_left := -1.0
 var _menu_center: CenterContainer
 var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
+var _space: MenuSpaceFX
+var _title: Label
 
 
 func _ready() -> void:
@@ -91,6 +119,9 @@ func _build() -> void:
 	_art = MenuKeyArt.new()
 	_art.name = "KeyArt"
 	add_child(_art)
+	var first_menu := not MenuSpaceFX.intro_played
+	_space = MenuSpaceFX.new()
+	add_child(_space)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -112,7 +143,19 @@ func _build() -> void:
 	title.add_theme_constant_override("shadow_outline_size", 18)
 	title.add_theme_constant_override("shadow_offset_x", 0)
 	title.add_theme_constant_override("shadow_offset_y", 0)
+	var glint := ShaderMaterial.new()
+	glint.shader = Shader.new()
+	glint.shader.code = LOGO_SHADER
+	glint.set_shader_parameter("glint", DarkRelay.SIGNAL)
+	title.material = glint
+	_title = title
+	title.resized.connect(_on_title_resized)
 	col.add_child(title)
+	_space.ring_from = title
+	if first_menu:
+		# Opacity only: the logo keeps its place from the first frame.
+		title.modulate.a = 0.0
+		create_tween().tween_property(title, "modulate:a", 1.0, LOGO_FADE).set_delay(0.25).set_trans(Tween.TRANS_SINE)
 
 	_main_box = VBoxContainer.new()
 	_main_box.add_theme_constant_override("separation", 12)
@@ -196,6 +239,11 @@ func _build() -> void:
 	_status.add_theme_color_override("font_outline_color", DarkRelay.VOID)
 	_status.add_theme_constant_override("outline_size", 6)
 	col.add_child(_status)
+
+
+## Keeps the logo's glint sweeping across its whole width.
+func _on_title_resized() -> void:
+	(_title.material as ShaderMaterial).set_shader_parameter("width", maxf(_title.size.x, 1.0))
 
 
 ## The small, static "v0.1.0 · 72f8601 · protocol 24" line in the bottom-left
