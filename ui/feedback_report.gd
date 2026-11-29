@@ -59,12 +59,10 @@ static func _looks_like_url(s: String) -> bool:
 
 
 ## The game's version as players see it: the project's version setting if one
-## is set, otherwise "dev", plus the network protocol version.
+## is set, otherwise "dev", the commit it was built from and the network
+## protocol version (BuildInfo).
 static func game_version() -> String:
-	var v := str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
-	if v == "":
-		v = "dev"
-	return "%s (protocol %d)" % [v, DedicatedServer.PROTOCOL_VERSION]
+	return "%s (commit %s, protocol %d)" % [BuildInfo.version(), BuildInfo.commit(), DedicatedServer.PROTOCOL_VERSION]
 
 
 ## Gathers system info and the log tail if include_info is on.
