@@ -43,7 +43,8 @@ fi
 
 if command -v ufw >/dev/null; then
 	ufw allow OpenSSH
-	ufw allow 7777/udp comment "Ryan's Relay main"
+	# ufw rejects apostrophes in rule comments.
+	ufw allow 7777/udp comment "Ryans Relay main"
 	ufw delete allow 7778/udp >/dev/null 2>&1 || true
 	ufw --force enable
 fi
