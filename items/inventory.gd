@@ -355,6 +355,8 @@ func why_cannot_use(it: ItemData) -> String:
 		return "Can't use that now"
 	if active_cooldown(it) > 0.0:
 		return "Cooling down"
+	if it.effect == "null_ward":
+		return ""
 	var wants_hp: bool = it.param("hp", 0.0) > 0.0 and champ.hp < champ.max_hp
 	var wants_mana: bool = it.param("mana", 0.0) > 0.0 and champ.mana < champ.max_mana
 	if not wants_hp and not wants_mana:
@@ -366,7 +368,7 @@ func why_cannot_use(it: ItemData) -> String:
 ## second use of the same item while one runs replaces it (the cooldown
 ## normally prevents that). Prefer Champion.order_use_consumable(id).
 func use_consumable(it: ItemData) -> bool:
-	if why_cannot_use(it) != "":
+	if why_cannot_use(it) != "" or it.effect != "restore":
 		return false
 	take_one(find_slot_with(it.id, []))
 	var duration := maxf(0.1, it.param("duration", 10.0))

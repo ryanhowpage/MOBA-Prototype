@@ -51,6 +51,12 @@ extends Resource
 ##                  `duration` seconds after the last hit.
 ##                  Params: armor_per_stack, energy_resist_per_stack,
 ##                  max_stacks, duration.
+##   null_ward:     a consumable (tier "consumable") that plants a Null Buoy
+##                  (entities/null_buoy.gd) at the cursor when its item key is
+##                  pressed: a visible counter-ward with true sight that
+##                  blinds enemy wards it sees and stands until destroyed.
+##                  Params: sight_radius, place_range, max_active (oldest is
+##                  removed past this), hits_to_kill, kill_gold, kill_reveal.
 ##   none:          no passive.
 ##
 ## Actives: an item with `active` set has a button (Z for the first active
@@ -146,7 +152,7 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var spell_crit_damage := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
@@ -161,6 +167,8 @@ func is_consumable() -> bool:
 
 ## Consumables: what using one does, for example "Restores 120 health over 10 s".
 func restore_text() -> String:
+	if effect == "null_ward":
+		return "Plants a visible Null Buoy: true sight in %s m, blinds enemy wards" % _num(param("sight_radius", 8.0))
 	if effect != "restore":
 		return ""
 	var parts := PackedStringArray()

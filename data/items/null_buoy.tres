@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/null_buoy.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "null_buoy"
+display_name = "Null Buoy"
+icon = ExtResource("2_icon")
+tier = "consumable"
+cost = 75
+identity = "Find and silence enemy wards"
+description = "A loud, visible buoy that floods its patch of the corridor with null signal.\n\nPress its item key to plant it at the cursor. Enemies can see it. It reveals enemy wards and anyone hiding in a static cloud within 8 m (walls still block it), and enemy wards in that range see nothing. Lasts until destroyed (4 hits). One of yours stands at a time; carry up to 2."
+max_stack = 2
+effect = "null_ward"
+effect_params = {
+"hits_to_kill": 4,
+"kill_gold": 25,
+"max_active": 1,
+"place_range": 6.0,
+"sight_radius": 8.0
+}

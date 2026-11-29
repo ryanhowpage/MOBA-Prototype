@@ -276,6 +276,9 @@ func use_slot(slot: int) -> void:
 		return
 	if it.is_consumable():
 		why = champ.inventory.why_cannot_use(it)
+		if why == "" and it.effect == "null_ward":
+			champ.order_place_null_buoy(cam.mouse_ground_point(), it.id)
+			return
 		if why == "":
 			champ.order_use_consumable(it.id)
 			return

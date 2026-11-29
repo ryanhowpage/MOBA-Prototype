@@ -207,6 +207,14 @@ func order_place_ward(p: Vector3) -> bool:
 	return true
 
 
+func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
+	var it := Shop.get_item(item_id)
+	if it == null or inventory == null or inventory.why_cannot_use(it) != "":
+		return false
+	net.send_place_null_buoy(p, item_id)
+	return true
+
+
 func start_recall() -> void:
 	if alive and not is_recalling():
 		net.send_recall()

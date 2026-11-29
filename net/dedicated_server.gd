@@ -92,7 +92,8 @@ signal disconnected
 ##     older clients name champions the server no longer has.
 ## 26: private state carries "objectives", the objective respawn timers the
 ##     player's team knows (core/objective_timers.gd).
-const PROTOCOL_VERSION := 26
+## 27: Null Buoys (unit kind "null_buoy", rpc_place_null_buoy).
+const PROTOCOL_VERSION := 27
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -899,6 +900,10 @@ func _describe(u) -> Dictionary:
 		d.life = u.life
 		d.max_life = u.max_life
 		d.scan = u.scan_radius
+	elif u is NullBuoy:
+		d.kind = "null_buoy"
+		d.sight = u.sight_radius
+		d.max_hp = u.max_hp
 	elif u is Ward:
 		d.kind = "ward"
 		d.life = u.life
@@ -1550,6 +1555,13 @@ func rpc_place_ward(pos: Vector2) -> void:
 		c.order_place_ward(_ground(pos))
 
 
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_place_null_buoy(pos: Vector2, item_id: String) -> void:
+	var c = _order_champ()
+	if c != null and _ok_pos(pos):
+		c.order_place_null_buoy(_ground(pos), item_id)
+
+
 ## T then a click (5v5): base teleport to the destination nearest `pos`.
 ## The server checks everything (open, in the fountain, no cell, a
 ## destination) and answers with a notice if it didn't start.
@@ -1722,6 +1734,7 @@ func send_pick_talent(index: int) -> void: rpc_pick_talent.rpc_id(1, index)
 func send_stat_point(index: int) -> void: rpc_stat_point.rpc_id(1, index)
 func send_interact() -> void: rpc_interact.rpc_id(1)
 func send_place_ward(p: Vector3) -> void: rpc_place_ward.rpc_id(1, Vector2(p.x, p.z))
+func send_place_null_buoy(p: Vector3, item_id: String) -> void: rpc_place_null_buoy.rpc_id(1, Vector2(p.x, p.z), item_id)
 func send_recall() -> void: rpc_recall.rpc_id(1)
 func send_base_teleport(p: Vector3) -> void: rpc_base_teleport.rpc_id(1, Vector2(p.x, p.z))
 func send_buy(item_id: String) -> void: rpc_buy.rpc_id(1, item_id)
