@@ -103,9 +103,35 @@ def main():
         print("%-12s %6d %6d %7.0f%%  %.0f-%.0f%%" % (row["voyager"], row["games"], row["wins"],
                                                     100 * row["win_rate"], 100 * row["low"], 100 * row["high"]))
     print("\nTABLE_JSON " + json.dumps(table))
+
+    # Items: counted once per Voyager per game if it's in their final inventory.
+    items = {}
+    slots = 0
+    for r in decided:
+        for team, players in enumerate((r.get("inventories") or [])[:2]):
+            for pl in players:
+                slots += 1
+                for it in set(pl.get("items", [])):
+                    s = items.setdefault(it, {"built": 0, "wins": 0})
+                    s["built"] += 1
+                    s["wins"] += 1 if r["winner"] == team else 0
+    item_table = []
+    if slots:
+        for it, s in items.items():
+            lo, hi = wilson(s["wins"], s["built"])
+            item_table.append({"item": it, "built": s["built"], "pick_rate": s["built"] / slots,
+                               "win_rate": s["wins"] / s["built"], "low": lo, "high": hi})
+        item_table.sort(key=lambda row: -row["built"])
+        print("\nItems in final inventories (%d Voyager-games; pick rate = share of them holding it)" % slots)
+        print("%-24s %6s %6s %8s  %s" % ("Item", "built", "pick", "win rate", "95% range"))
+        for row in item_table:
+            print("%-24s %6d %5.0f%% %7.0f%%  %.0f-%.0f%%" % (row["item"], row["built"], 100 * row["pick_rate"],
+                                                         100 * row["win_rate"], 100 * row["low"], 100 * row["high"]))
+        print("\nITEMS_JSON " + json.dumps(item_table))
     if args.out:
         with open(args.out, "w") as f:
-            json.dump({"sims": results, "side_wins": side_wins, "table": table}, f, indent=1)
+            json.dump({"sims": results, "side_wins": side_wins, "table": table,
+                       "items": item_table if slots else []}, f, indent=1)
     return 0
 
 
