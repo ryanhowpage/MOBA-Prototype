@@ -933,7 +933,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if dist <= a.cast_range and dist > 2.0 and hp_ratio > 0.5 and _numbers_advantage() >= 0:
 					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
 			"shield":
-				if hp_ratio < 0.65 and dist < 8.0:
+				# When hurt, or when an enemy Voyager is trading hits with it.
+				if (hp_ratio < 0.65 and dist < 8.0) or (enemy.is_champion and enemy.attack_target == champ and dist < 6.0):
 					return champ.cast(k, champ.global_position)
 			"empower":
 				if champ.in_attack_range(enemy):
@@ -1053,7 +1054,12 @@ func _try_abilities(hp_ratio: float) -> bool:
 						and Game.flat_dist(champ.pet.global_position, enemy.global_position) <= 5.0:
 					return champ.cast(k, champ.global_position)
 			"dash", "blink":
-				pass
+				# Close the gap on an enemy Voyager just out of reach, when healthy
+				# and the fight there looks good (it also escapes with these: _retreat).
+				var reach: float = champ.attack_range + champ.radius + enemy.radius
+				if enemy.is_champion and dist > reach + 1.0 and dist <= a.cast_range + reach and hp_ratio > 0.5 \
+						and not _in_enemy_tower_range(enemy.global_position, 1.0) and _wants_fight(enemy, tune.trade_odds):
+					return champ.cast(k, enemy.global_position)
 	return false
 
 
