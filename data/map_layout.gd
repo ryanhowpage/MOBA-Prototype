@@ -24,8 +24,10 @@ extends Resource
 ## Each lane's path from the blue end to the red end.
 @export var lane_paths: Array[PackedVector2Array] = []
 @export var lane_width := 9.0
-## Per lane, how far from your own end of the lane your [outer, inner]
-## towers stand, in meters along the path.
+## Per lane, how far from your own end of the lane each of your towers
+## stands, in meters along the path, outermost first. Any number of towers
+## works: each one is shielded until the one in front of it falls, and the
+## lane's gate until the last one falls.
 @export var lane_tower_distances: Array[PackedFloat32Array] = []
 ## How far from your own end each lane's gate stands.
 @export var gate_distance := 5.0
@@ -73,6 +75,15 @@ extends Resource
 ## rocks. The gaps between segments are the entryways into the jungle. Keep
 ## walls clear of the lane strips, camps and pits, and 2 m or more from rocks.
 @export var walls := PackedVector4Array()
+## Solid jungle blocks, as polygons in blue's west quadrant, reflected into
+## the other three like the rocks. The space left between them is the jungle:
+## corridors between the camps' clearings. Their edges block walking like the
+## lane walls (Game.walls), and units path round them the same way. Keep the
+## gaps between blocks 2.5 m or wider and the blocks clear of lanes, camps
+## and pits.
+@export var blocks: Array[PackedVector2Array] = []
+## Height of the jungle blocks, in meters.
+@export var block_height := 1.6
 @export var wall_thickness := 0.8
 @export var wall_height := 1.1
 ## Loose scrap scattered over the jungle floor, per quadrant (decoration only).
