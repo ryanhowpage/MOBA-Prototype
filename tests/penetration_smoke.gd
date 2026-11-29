@@ -133,7 +133,7 @@ func _check_match() -> void:
 	print("\n== In a match")
 	var glass = _champ(Game.TEAM_BLUE, "glass.tres")
 	var flashpoint = _champ(Game.TEAM_RED, "flashpoint.tres")
-	_check(glass != null and flashpoint != null, "champions spawned")
+	_check(glass != null and flashpoint != null, "Voyagers spawned")
 	if glass == null or flashpoint == null:
 		return
 	glass.inventory.add(Shop.get_item("quantum_shiv"))

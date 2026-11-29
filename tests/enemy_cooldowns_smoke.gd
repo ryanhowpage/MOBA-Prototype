@@ -103,7 +103,7 @@ func _run() -> void:
 	var me = Game.player
 	_mark_seen(me)
 	await _frames(1)
-	_check(_overhead(me) == "", "your own champion never gets the line")
+	_check(_overhead(me) == "", "your own Voyager never gets the line")
 	await _start_match(2, true)
 	_check(not Game.show_enemy_cooldowns, "2v2 with the option picked: still off")
 	var foe2 = _champs(Game.TEAM_RED)[0]
@@ -119,7 +119,7 @@ func _run() -> void:
 		await _frames(1)
 		_check(_overhead(ally) == "", "an ally never gets the line")
 
-	print("\n== Champion select")
+	print("\n== Voyager select")
 	Game.picked_enemy_cooldowns = false
 	var select := ChampionSelect.new()
 	select.setup = load("res://data/match_setup.tres")

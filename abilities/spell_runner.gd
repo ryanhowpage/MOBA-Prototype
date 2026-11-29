@@ -27,7 +27,7 @@ static func run(caster, s: SpellData, point: Vector3, on_done: Callable) -> Stri
 		"burn":
 			var t = enemy_champion_near(caster, point, s.cast_range)
 			if t == null:
-				return "No enemy champion within %d m" % int(s.cast_range)
+				return "No enemy Voyager within %d m" % int(s.cast_range)
 			caster.face_point(t.global_position)
 			t.apply_burn(s.amount_at(caster.level), s.duration, caster, s.damage_type_id())
 			if s.wound_pct > 0.0:
@@ -38,7 +38,7 @@ static func run(caster, s: SpellData, point: Vector3, on_done: Callable) -> Stri
 		"jammer":
 			var t = enemy_champion_near(caster, point, s.cast_range)
 			if t == null:
-				return "No enemy champion within %d m" % int(s.cast_range)
+				return "No enemy Voyager within %d m" % int(s.cast_range)
 			caster.face_point(t.global_position)
 			t.apply_slow(s.slow_pct, s.slow_duration)
 			t.apply_jam(s.damage_dealt_cut, s.damage_taken_pct, s.duration)

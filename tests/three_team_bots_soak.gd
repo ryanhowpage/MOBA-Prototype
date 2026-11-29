@@ -120,5 +120,5 @@ func _run() -> void:
 		print("INFO  idle: %s at %d:%02d" % [k, int(idle_reports[k]) / 60, int(idle_reports[k]) % 60])
 	_check(idle_reports.is_empty(), "nobody stood idle for %d s (%d cases)" % [IDLE_SECONDS, idle_reports.size()])
 	for t in Game.TEAMS:
-		print("INFO  %s took down champions of: %s" % [Game.team_name(t), str(fought[t].keys().map(func(o): return Game.team_name(o)))])
+		print("INFO  %s took down Voyagers of: %s" % [Game.team_name(t), str(fought[t].keys().map(func(o): return Game.team_name(o)))])
 	_check(off_map == 0, "nobody left the map (%d)" % off_map)

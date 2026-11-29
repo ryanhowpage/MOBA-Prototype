@@ -136,6 +136,10 @@ extends Resource
 ## (0.1 = 10% of missing health). Works on empower and on every ability that
 ## hits enemies.
 @export var missing_hp_ratio := 0.0
+## Damage also scales with the caster's heal and shield power, on top of its
+## AD and AP ratios: damage is multiplied by 1 + this x heal_shield_power
+## (2.0 with +16% heal and shield power = +32% damage).
+@export var heal_shield_power_ratio := 0.0
 
 @export_group("Tethers, pins and corridors")
 ## hook: the enemy hit is leashed to the caster for this many seconds. If it

@@ -3,7 +3,7 @@ extends Resource
 ## Stats for one champion. Edit the .tres files in this folder (in the Godot
 ## inspector or a text editor) to rebalance without touching code.
 
-@export var display_name := "Champion"
+@export var display_name := "Voyager"
 @export var champion_class := "Marksman"
 @export var color_tint := Color(1, 1, 1)
 

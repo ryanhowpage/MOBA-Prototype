@@ -64,7 +64,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			if _field(a, "ally_heal_share", 0.0) > 0.0:
 				s += " Also heals them for %d%% of the shield." % roundi(a.ally_heal_share * 100.0)
 		"corridor":
-			s = "Opens a one-way corridor up to %s m long toward the cursor for %s s, across walls and off-lane space. Any champion who steps into its mouth%s rides it to the end at %sx speed and can't act until they exit." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dur, " (allies only)" if _field(a, "allies_only", false) else ", ally or enemy,", _n(a.ride_speed_mult)]
+			s = "Opens a one-way corridor up to %s m long toward the cursor for %s s, across walls and off-lane space. Any Voyager who steps into its mouth%s rides it to the end at %sx speed and can't act until they exit." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dur, " (allies only)" if _field(a, "allies_only", false) else ", ally or enemy,", _n(a.ride_speed_mult)]
 			if _field(a, "exit_move_speed_pct", 0.0) > 0.0:
 				s += " Allies exiting gain %d%% move speed for %s s." % [roundi(a.exit_move_speed_pct * 100.0), _n(a.exit_buff_duration)]
 			if _field(a, "exit_pulse_radius", 0.0) > 0.0:
@@ -87,11 +87,11 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"blink":
 			s = "Teleports you up to %s m toward the cursor, instantly." % rng
 			if a.damage > 0.0 and a.radius > 0.0:
-				s += " The nearest enemy within %s m of where you land (champions first) takes %s damage." % [rad, dmg]
+				s += " The nearest enemy within %s m of where you land (Voyagers first) takes %s damage." % [rad, dmg]
 			if _field(a, "blink_burst", false):
 				s += " The spot you leave bursts after %s s, hitting enemies within %s m for %s damage." % [_n(a.delay), rad, dmg]
 		"global_sight_cap":
-			s = "Every enemy champion, anywhere, sees at most %s m for %s s. Wards, towers and minions still see." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)]
+			s = "Every enemy Voyager, anywhere, sees at most %s m for %s s. Wards, towers and minions still see." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)]
 		"empower":
 			s = "Your next attack within %s s deals %s bonus damage and comes out at once." % [dur, dmg]
 		"shield":
@@ -177,7 +177,7 @@ static func _ally_target(a: AbilityData) -> String:
 	var t := "the ally nearest the cursor within %s m (or you)" % _n(a.cast_range)
 	var r = _field(a, "ally_radius", 0.0)
 	if r >= 99.0:
-		return "every allied champion"
+		return "every allied Voyager"
 	if r > 0.0:
 		t += ", and every ally within %s m of them" % _n(r)
 	if a.also_caster:
@@ -212,6 +212,8 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	if a.missing_hp_ratio > 0.0:
 		parts.append("Deals +%s%% of the target's missing health." % _n(a.missing_hp_ratio * 100.0))
 	parts.append_array(_nebula_text(a, rank))
+	if a.heal_shield_power_ratio > 0.0:
+		parts.append("Damage also grows %s%% for every 1%% heal and shield power." % _n(a.heal_shield_power_ratio))
 	parts.append_array(_talent_effect_text(a))
 	return " ".join(parts)
 
@@ -240,9 +242,9 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 	if _field(a, "burn_share", 0.0) > 0.0:
 		parts.append("Burns for %s%% of the hit over %s s." % [_n(a.burn_share * 100.0), _n(a.burn_duration)])
 	if _field(a, "heal_cut_pct", 0.0) > 0.0:
-		parts.append("Cuts champions' healing by %s%% for %s s." % [_n(a.heal_cut_pct * 100.0), _n(a.heal_cut_duration)])
+		parts.append("Cuts Voyagers' healing by %s%% for %s s." % [_n(a.heal_cut_pct * 100.0), _n(a.heal_cut_duration)])
 	if _field(a, "drain_pct", 0.0) > 0.0:
-		parts.append("Heals you for %s%% of its damage to champions." % _n(a.drain_pct * 100.0))
+		parts.append("Heals you for %s%% of its damage to Voyagers." % _n(a.drain_pct * 100.0))
 	if _field(a, "cleanses", false):
 		parts.append("Removes stuns, slows and silences.")
 	if _field(a, "buff_duration", 0.0) > 0.0 and not (a.kind in ["haste", "ally_amplify"]):
@@ -256,7 +258,7 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 	if _field(a, "self_shield_hp_ratio", 0.0) > 0.0:
 		parts.append("Shields you for %s%% of your max health." % _n(a.self_shield_hp_ratio * 100.0))
 	if _field(a, "refund_on_hit", 0.0) > 0.0:
-		parts.append("Hitting a champion gives back %s%% of the cooldown." % _n(a.refund_on_hit * 100.0))
+		parts.append("Hitting a Voyager gives back %s%% of the cooldown." % _n(a.refund_on_hit * 100.0))
 	if _field(a, "takedown_refund", 0.0) > 0.0:
 		parts.append("Kills and assists give back %s%% of the cooldown." % _n(a.takedown_refund * 100.0))
 	if _field(a, "charges", 1) > 1:

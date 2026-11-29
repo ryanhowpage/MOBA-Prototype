@@ -2,8 +2,13 @@ class_name Vision
 extends Node
 ## Fog of war, on the simulation side. Every frame it works out which enemy
 ## units each team can see: anything within sight_radius of one of the
-## team's living units (champions, minions, towers, cores, wards).
-## Structures are always visible. Stealthed units (wards) are only seen
+## team's living units (champions, minions, towers, cores, wards) with a clear
+## line between them. Lane walls, jungle blocks and rocks block that line
+## (core/sight_blockers.gd), and a unit standing in a static cloud is hidden
+## from enemies outside it unless they touch it (SightBlockers.CLOUD_TOUCH)
+## or have true sight. Attacking or casting from a cloud gives that away for
+## a moment (Unit.cloud_exposed_until). Structures are always visible, and
+## their own sight is a full circle that ignores terrain and clouds. Stealthed units (wards) are only seen
 ## within their reveal_radius, except by a source with true_sight (Survey
 ## Drone's probe). A blinded unit (Unit.blind_time) reveals nothing; a sight
 ## capped one (Unit.sight_cap_time) sees only Unit.effective_sight(). A unit
@@ -22,6 +27,8 @@ var reveal_wards_until := [0.0, 0.0, 0.0]
 ## are out of date. Unique across Vision nodes (a new match never reuses one).
 var serial := 0
 static var _rebuilds := 0
+## This match's sight blockers, or null on a map with none (the single lane).
+var _blk: SightBlockers = null
 ## Grid cell size in meters for finding nearby sight sources. Any size works;
 ## about the largest sight radius keeps the search to a few cells.
 const CELL := 16.0
@@ -47,6 +54,11 @@ func rebuild() -> void:
 	var size: Array = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
 	var true_sight: Array = [PackedByteArray(), PackedByteArray(), PackedByteArray()]
 	var max_sight := [0.0, 0.0, 0.0]
+	var flat: Array = [PackedByteArray(), PackedByteArray(), PackedByteArray()]
+	var scloud: Array = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	var blk := SightBlockers.current()
+	var has_clouds := not blk.clouds.is_empty()
+	_blk = blk if not blk.is_empty() else null
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.reveals_fog() and u.team >= 0 and u.team < pos.size():
 			var t: int = u.team
@@ -60,17 +72,22 @@ func rebuild() -> void:
 			sight[t].append(reach)
 			size[t].append(u.radius)
 			true_sight[t].append(1 if u.true_sight else 0)
+			flat[t].append(1 if u.is_structure else 0)
+			scloud[t].append(blk.cloud_at(p) if has_clouds else -1)
 			max_sight[t] = maxf(max_sight[t], reach)
 	var seen: Array = [{}, {}, {}]
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
 			continue
 		var p := Vector2(u.global_position.x, u.global_position.z)
+		var cloud := -1
+		if has_clouds and not u.is_structure and u.cloud_exposed_until <= Game.match_time:
+			cloud = blk.cloud_at(p)
 		for t in Game.teams():
 			if t == u.team:
 				continue
 			if u.is_structure or u.revealed_until > Game.match_time or _swept(u, t) \
-					or _spotted(u, p, grids[t], pos[t], sight[t], size[t], true_sight[t], max_sight[t]):
+					or _spotted(u, p, cloud, grids[t], pos[t], sight[t], size[t], true_sight[t], flat[t], scloud[t], max_sight[t]):
 				seen[t][u.get_instance_id()] = true
 	_seen = seen
 
@@ -85,11 +102,13 @@ func _swept(u, t: int) -> bool:
 	return Game.match_time < reveal_all_until[t]
 
 
-## True if one of a team's sight sources sees `u` (at ground point `p`):
-## within the source's sight_radius plus u's radius, or for a stealthed unit
-## within its reveal_radius unless the source has true sight.
-func _spotted(u, p: Vector2, grid: Dictionary, pos: PackedVector2Array, sight: PackedFloat32Array,
-		size: PackedFloat32Array, true_sight: PackedByteArray, max_sight: float) -> bool:
+## True if one of a team's sight sources sees `u` (at ground point `p`, in
+## cloud `cloud` or -1): within the source's sight_radius plus u's radius (or
+## for a stealthed unit within its reveal_radius unless the source has true
+## sight), and see_from says the line and the clouds allow it.
+func _spotted(u, p: Vector2, cloud: int, grid: Dictionary, pos: PackedVector2Array, sight: PackedFloat32Array,
+		size: PackedFloat32Array, true_sight: PackedByteArray, flat: PackedByteArray, scloud: PackedInt32Array,
+		max_sight: float) -> bool:
 	if pos.is_empty():
 		return false
 	var radius: float = u.radius
@@ -107,9 +126,25 @@ func _spotted(u, p: Vector2, grid: Dictionary, pos: PackedVector2Array, sight: P
 				var reach: float = sight[i] + radius
 				if stealthed and true_sight[i] == 0:
 					reach = minf(reach, reveal + size[i] + radius)
-				if pos[i].distance_squared_to(p) <= reach * reach:
+				if pos[i].distance_squared_to(p) <= reach * reach \
+						and see_from(pos[i], size[i], flat[i] == 1, true_sight[i] == 1, scloud[i], p, radius, cloud):
 					return true
 	return false
+
+
+## The terrain and cloud part of sight, for a source already in range: a
+## structure always sees; a unit in a cloud is only seen from the same cloud,
+## by true sight, or within touching distance; otherwise the line from the
+## source to the target must be clear of walls, blocks and rocks.
+func see_from(from: Vector2, from_radius: float, structure: bool, sees_true: bool, from_cloud: int,
+		to: Vector2, to_radius: float, to_cloud: int) -> bool:
+	if structure or _blk == null:
+		return true
+	if to_cloud >= 0 and to_cloud != from_cloud and not sees_true:
+		var touch := SightBlockers.CLOUD_TOUCH + from_radius + to_radius
+		if from.distance_squared_to(to) > touch * touch:
+			return false
+	return not _blk.has_walls() or _blk.can_see_point(from, to, to_radius)
 
 
 func is_visible_to(team: int, u) -> bool:

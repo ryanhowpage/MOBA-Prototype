@@ -96,7 +96,7 @@ func _run() -> void:
 	red_tower.die(me)
 	await _frames(2)
 	var blue_paid := blue_mates.all(func(c): return c.gold > gold_before[c])
-	_check(blue_paid, "every blue champion got tower gold")
+	_check(blue_paid, "every blue Voyager got tower gold")
 	_check(green.gold == gold_before[green], "green got no tower gold (%d -> %d)" % [gold_before[green], green.gold])
 	_check(red.gold == gold_before[red], "red got no tower gold")
 

@@ -22,23 +22,9 @@ const DECK_MARGIN := 3.0
 const NEBULA_DEPTH := -14.0
 const CRYSTAL := Color("9B7BFF")
 
-## Fog-of-war darkening, shared by every terrain shader above the ground.
-const FOG_GLSL := """
-uniform vec3 fog_sources[128];
-uniform int fog_count = 0;
-uniform float fog_alpha = 0.0;
-uniform vec3 fog_col : source_color = vec3(0.04, 0.06, 0.1);
-
-float fog_amount(vec2 p) {
-	if (fog_alpha <= 0.0) { return 0.0; }
-	float lit = 0.0;
-	for (int i = 0; i < fog_count; i++) {
-		float d = distance(p, fog_sources[i].xy);
-		lit = max(lit, 1.0 - smoothstep(fog_sources[i].z - 1.4, fog_sources[i].z, d));
-	}
-	return fog_alpha * (1.0 - lit);
-}
-"""
+## Fog-of-war darkening, shared by every terrain shader above the ground
+## (fog_amount, fog_col; see FogOverlay.FOG_GLSL).
+const FOG_GLSL := FogOverlay.FOG_GLSL
 
 const NOISE_GLSL := """
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -383,11 +369,22 @@ static func build(parent: Node3D, layout: MapLayout) -> void:
 		_walls(root, layout, walls)
 		_blocks(root, layout, blocks)
 
+	var clouds: Array[PackedVector2Array] = []
+	for poly in layout.clouds:
+		for k in 4:
+			var q := PackedVector2Array()
+			for v in poly:
+				q.append(_quadrants(v)[k])
+			clouds.append(q)
+	Game.clouds = clouds
+
 	_scrap(root, rng, layout, rocks, meshes, rock_mat)
 	_outer_asteroids(root, rng, layout, meshes)
 	_lights(root, layout)
 	# Rocks, rims and pylons never move: merge them per material and 32 m tile.
 	StaticBatch.merge(root, [], 32.0, [rock_mat])
+	# Clouds keep their vertex alpha, so they are added after the merge.
+	_clouds(root, clouds)
 
 
 ## Every rock (x, z, radius) on the map: the layout's quadrant reflected
@@ -424,6 +421,84 @@ static func mirrored_blocks(layout: MapLayout) -> Array[PackedVector2Array]:
 				img.reverse()
 			out.append(img)
 	return out
+
+
+## Static clouds: a glowing teal haze on the ground with a soft rim, and a
+## thinner layer floating above it, both drifting. Units inside are hidden
+## from enemies outside (core/vision.gd).
+const CLOUD_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
+
+uniform vec3 cloud_col : source_color;
+uniform vec3 edge_col : source_color;
+uniform float strength = 1.0;
+varying vec3 world_pos;
+varying float inner;
+#NOISE
+#FOG
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	inner = COLOR.a;
+}
+
+void fragment() {
+	vec2 p = world_pos.xz * 0.45;
+	float t = TIME * 0.12;
+	float n = noise(p + vec2(t, -t * 0.6)) * 0.6 + noise(p * 2.7 - vec2(t * 0.8, t)) * 0.4;
+	float body = smoothstep(0.0, 0.45, inner);
+	float rim = 1.0 - smoothstep(0.0, 0.07, inner);
+	float wisps = smoothstep(0.45, 0.75, n);
+	float fog = fog_amount(world_pos.xz);
+	ALBEDO = mix(cloud_col * (0.55 + 0.7 * n), edge_col, max(rim * 0.7, wisps * 0.35));
+	ALPHA = clamp((body * (0.16 + 0.34 * n + 0.2 * wisps) + rim * 0.32) * strength * (1.0 - fog * 0.6), 0.0, 1.0);
+}
+"""
+
+
+static func _clouds(root: Node3D, clouds: Array[PackedVector2Array]) -> void:
+	if clouds.is_empty():
+		return
+	var layers := [[0.05, 1.0], [0.75, 0.45]]
+	var mats: Array[ShaderMaterial] = []
+	for l in layers:
+		var m := ShaderMaterial.new()
+		m.shader = _shader(CLOUD_SHADER)
+		m.set_shader_parameter("cloud_col", DarkRelay.STATIC_CLOUD.darkened(0.25))
+		m.set_shader_parameter("edge_col", DarkRelay.STATIC_CLOUD.lightened(0.35))
+		m.set_shader_parameter("strength", l[1])
+		_register_fog(m)
+		mats.append(m)
+	for poly in clouds:
+		var mesh := _cloud_mesh(poly)
+		for i in layers.size():
+			var mi := MeshInstance3D.new()
+			mi.name = "StaticCloud"
+			mi.mesh = mesh
+			mi.position.y = layers[i][0]
+			mi.material_override = mats[i]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
+
+
+## A fan from the cloud's middle (vertex alpha 1) to its edge (alpha 0), so
+## the shader knows how far in each point is.
+static func _cloud_mesh(poly: PackedVector2Array) -> ArrayMesh:
+	var mid := Vector2.ZERO
+	for v in poly:
+		mid += v
+	mid /= poly.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		for v in [[mid, 1.0], [a, 0.0], [b, 0.0]]:
+			st.set_color(Color(1, 1, 1, v[1]))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(v[0].x, 0.0, v[0].y))
+	return st.commit()
 
 
 ## The four images of a point in blue's west quadrant.

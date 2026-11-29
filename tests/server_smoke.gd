@@ -88,12 +88,12 @@ func _run() -> void:
 		await _wait(0.1)
 		t += 0.1
 	_check(_drafts > 0, "draft messages arrive (%d)" % _drafts)
-	_check(_net.my_champ_id != 0, "server gives us our drafted champion after the draft (%.1f s)" % t)
+	_check(_net.my_champ_id != 0, "server gives us our drafted Voyager after the draft (%.1f s)" % t)
 	await _wait(1.0)
 	_check(_snapshots > 10, "snapshots arrive (%d in about a second)" % _snapshots)
-	_check(_known.has(_net.my_champ_id), "our champion was spawned on the client")
+	_check(_known.has(_net.my_champ_id), "our Voyager was spawned on the client")
 	var mine: Dictionary = _known.get(_net.my_champ_id, {})
-	_check(mine.get("data", "") == _pilot.locked, "we play the champion we picked (%s)" % mine.get("data", "?"))
+	_check(mine.get("data", "") == _pilot.locked, "we play the Voyager we picked (%s)" % mine.get("data", "?"))
 	var enemy_champs := 0
 	var structures := 0
 	for id in _known:
@@ -102,12 +102,12 @@ func _run() -> void:
 			enemy_champs += 1
 		if d.kind == "tower" or d.kind == "core":
 			structures += 1
-	_check(enemy_champs == 0, "enemy champions at their fountain are hidden by fog")
+	_check(enemy_champs == 0, "enemy Voyagers at their fountain are hidden by fog")
 	_check(structures >= 4, "towers and cores are always visible (%d)" % structures)
 	_check(_me.has("gold") and _me.has("cooldowns"), "private state arrives (gold %s)" % _me.get("gold"))
 	# Player names: ours (PlayerProfile) reaches the server and comes back on
 	# our champion; the snapshot carries our mana share.
-	_check(str(mine.get("ign", "")).begins_with(PlayerProfile.player_name()), "our champion carries our player name (%s)" % mine.get("ign", "?"))
+	_check(str(mine.get("ign", "")).begins_with(PlayerProfile.player_name()), "our Voyager carries our player name (%s)" % mine.get("ign", "?"))
 	var my_row: Array = _rows.get(_net.my_champ_id, [])
 	_check(my_row.size() > 9 and my_row[9] > 0, "snapshots carry our mana share (%s / 255)" % (my_row[9] if my_row.size() > 9 else "?"))
 	_check(_me.get("items", []).has("scout_ward"), "the free Scout Ward is in our ward slot")
@@ -120,7 +120,7 @@ func _run() -> void:
 	await _wait(2.0)
 	row = _rows.get(_net.my_champ_id, [])
 	var now := Vector2(row[1], row[2]) if row.size() > 2 else start
-	_check(now.distance_to(start) > 3.0, "a move order moves our champion (%.1f units)" % now.distance_to(start))
+	_check(now.distance_to(start) > 3.0, "a move order moves our Voyager (%.1f units)" % now.distance_to(start))
 
 	# Passive gold is paid by the server and arrives with the private state.
 	_check(_me.has("assists"), "private state carries assists")

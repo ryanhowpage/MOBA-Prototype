@@ -6,7 +6,7 @@
 script = ExtResource("1_buff")
 id = "shield_lattice"
 display_name = "Shield Lattice"
-description = "Defense: every allied champion gets a 150 + 15 per level shield, and allied towers and ruins take 25% less damage, for 60 s."
+description = "Defense: every allied Voyager gets a 150 + 15 per level shield, and allied towers and ruins take 25% less damage, for 60 s."
 order = 1
 effect = "lattice"
 duration = 60.0

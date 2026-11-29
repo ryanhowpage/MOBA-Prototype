@@ -1,30 +1,113 @@
 class_name FogOverlay
 extends MeshInstance3D
 ## Draws the fog of war for the player's team: a violet nebula haze with
-## slowly drifting dust over the ground, and clear circles (with soft edges)
-## where the team has sight. Presentation
-## only; which units are hidden is decided by core/vision.gd.
+## slowly drifting dust over the ground, and clear areas (with soft edges)
+## where the team has sight. Sight follows the terrain like core/vision.gd:
+## the shader walks from each ground point toward each sight source through
+## a top-down picture of the walls, blocks and rocks
+## (SightBlockers.mask_texture) and leaves the point fogged if one is in the
+## way, so walls cast shadows. Ground inside a static cloud stays fogged
+## unless a source is in the same cloud, touching distance away, or has true
+## sight. Structures see a plain circle. Presentation only; which units are
+## hidden is decided by core/vision.gd.
 
 const MAX_SOURCES := 128
-## How dark unseen ground is (0 = no fog drawn, 1 = black).
+## How dark unseen ground is (0 = no fog drawn, 1 = black). Terrain under the
+## fog stays readable through it, so you can see where you can't see.
 @export var fog_alpha := 0.6
 
 var _mat: ShaderMaterial
+var _mask_for: SightBlockers = null
 ## Materials of things that stand above the ground (rocks, scrap; see
-## map/terrain.gd). They take the same sight circles so they darken in the
-## fog too. Each needs fog_sources, fog_count and fog_alpha uniforms.
+## map/terrain.gd). They take the same sight sources and mask so they darken
+## in the fog too. Each includes FOG_GLSL.
 static var tinted: Array = []
+
+## Fog of war, shared by the overlay and every terrain shader above the
+## ground: fog_amount(p) is 0 where the team sees ground point p, up to
+## fog_alpha where it doesn't. fog_sources[i] = (x, z, radius, flags):
+## flags = cloud number + 1 (0 = none), +256 with true sight, +512 for a
+## structure (plain circle). fog_mask_rect = (x, z of the mask's corner, its
+## size, 1 if the map has walls).
+const FOG_GLSL := """
+uniform vec4 fog_sources[128];
+uniform int fog_count = 0;
+uniform float fog_alpha = 0.0;
+uniform vec3 fog_col : source_color = vec3(0.04, 0.06, 0.1);
+uniform sampler2D fog_mask : hint_default_black, filter_linear, repeat_disable;
+uniform vec4 fog_mask_rect = vec4(-60.0, -60.0, 120.0, 0.0);
+uniform float fog_touch = 2.5;
+
+// How much a wall, block or rock covers ground point p (0-1, smoothed).
+float fog_wall_at(vec2 p) {
+	vec2 uv = (p - fog_mask_rect.xy) / fog_mask_rect.z;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { return 0.0; }
+	return texture(fog_mask, uv).r;
+}
+
+// The number + 1 of the static cloud at ground point p, or 0.
+int fog_cloud_at(vec2 p) {
+	vec2 uv = (p - fog_mask_rect.xy) / fog_mask_rect.z;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x >= 1.0 || uv.y >= 1.0) { return 0; }
+	ivec2 size = textureSize(fog_mask, 0);
+	return int(round(texelFetch(fog_mask, ivec2(uv * vec2(size)), 0).g * 255.0));
+}
+
+// True if a wall, block or rock stands between ground point p and the
+// source at s. A point on or inside a blocker (a rock's or wall's surface)
+// first walks out of it, so faces turned toward the source are lit.
+bool fog_blocked(vec2 p, vec2 s) {
+	vec2 dir = s - p;
+	float len = length(dir);
+	if (len < 0.3) { return false; }
+	dir /= len;
+	float t = 0.0;
+	while (t < len && fog_wall_at(p + dir * t) > 0.5) { t += 0.25; }
+	for (int i = 0; i < 40; i++) {
+		t += 0.45;
+		if (t >= len - 0.3) { return false; }
+		if (fog_wall_at(p + dir * t) > 0.5) { return true; }
+	}
+	return false;
+}
+
+float fog_lit(vec2 p) {
+	int here_cloud = fog_cloud_at(p);
+	bool walls = fog_mask_rect.w > 0.5;
+	float lit = 0.0;
+	for (int i = 0; i < fog_count; i++) {
+		vec4 s = fog_sources[i];
+		float d = distance(p, s.xy);
+		if (d > s.z) { continue; }
+		float l = 1.0 - smoothstep(s.z - 1.4, s.z, d);
+		if (l <= lit) { continue; }
+		int flags = int(s.w + 0.5);
+		if (flags < 512) {
+			int src_cloud = flags % 256;
+			bool true_sight = flags >= 256;
+			if (here_cloud > 0 && here_cloud != src_cloud && !true_sight && d > fog_touch) { continue; }
+			if (walls && fog_blocked(p, s.xy)) { continue; }
+		}
+		lit = l;
+		if (lit >= 1.0) { break; }
+	}
+	return lit;
+}
+
+float fog_amount(vec2 p) {
+	if (fog_alpha <= 0.0) { return 0.0; }
+	return fog_alpha * (1.0 - fog_lit(p));
+}
+"""
 
 const SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
-uniform vec3 sources[128];
-uniform int source_count = 0;
-uniform float fog_alpha = 0.6;
 uniform vec3 void_col : source_color;
 uniform vec3 haze_col : source_color;
 varying vec3 world_pos;
+#FOG
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -39,11 +122,7 @@ void vertex() {
 }
 
 void fragment() {
-	float lit = 0.0;
-	for (int i = 0; i < source_count; i++) {
-		float d = distance(world_pos.xz, sources[i].xy);
-		lit = max(lit, 1.0 - smoothstep(sources[i].z - 1.4, sources[i].z, d));
-	}
+	float lit = fog_alpha > 0.0 ? fog_lit(world_pos.xz) : 1.0;
 	// Two layers of dust drifting in different directions.
 	vec2 p = world_pos.xz * 0.18;
 	float t = TIME * 0.05;
@@ -61,7 +140,7 @@ func _ready() -> void:
 	mesh = plane
 	position.y = 0.08
 	var sh := Shader.new()
-	sh.code = SHADER
+	sh.code = SHADER.replace("#FOG", FOG_GLSL)
 	_mat = ShaderMaterial.new()
 	_mat.shader = sh
 	_mat.set_shader_parameter("fog_alpha", fog_alpha)
@@ -71,23 +150,52 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Sight source flags for the shader (see FOG_GLSL).
+static func source_flags(u, blk: SightBlockers) -> float:
+	if u.is_structure:
+		return 512.0
+	var p := Vector2(u.global_position.x, u.global_position.z)
+	var f := float(blk.cloud_at(p) + 1) if not blk.clouds.is_empty() else 0.0
+	if u.true_sight:
+		f += 256.0
+	return f
+
+
+## Points every fog material at this map's blocker picture (once per map).
+func _bind_mask(blk: SightBlockers) -> void:
+	_mask_for = blk
+	var tex := blk.mask_texture()
+	var r := blk.mask_rect
+	var rect := Vector4(r.position.x, r.position.y, r.size.x, 1.0 if blk.has_walls() else 0.0)
+	for m in [_mat] + tinted:
+		if m is ShaderMaterial and is_instance_valid(m):
+			m.set_shader_parameter("fog_mask", tex)
+			m.set_shader_parameter("fog_mask_rect", rect)
+			m.set_shader_parameter("fog_touch", SightBlockers.CLOUD_TOUCH)
+
+
 func _process(_delta: float) -> void:
 	var p = Game.player
 	if Game.vision == null or p == null or not is_instance_valid(p):
-		_mat.set_shader_parameter("source_count", 0)
+		_mat.set_shader_parameter("fog_count", 0)
+		_mat.set_shader_parameter("fog_alpha", 0.0)
 		for m in tinted:
 			if is_instance_valid(m):
 				m.set_shader_parameter("fog_alpha", 0.0)
 		return
-	var pts := PackedVector3Array()
+	var blk := SightBlockers.current()
+	if blk != _mask_for:
+		_bind_mask(blk)
+	var pts := PackedVector4Array()
 	for u in Game.vision.sight_sources(p.team):
 		if pts.size() >= MAX_SOURCES:
 			break
-		pts.append(Vector3(u.global_position.x, u.global_position.z, u.effective_sight()))
+		pts.append(Vector4(u.global_position.x, u.global_position.z, u.effective_sight(), source_flags(u, blk)))
 	var count := pts.size()
 	pts.resize(MAX_SOURCES)
-	_mat.set_shader_parameter("sources", pts)
-	_mat.set_shader_parameter("source_count", count)
+	_mat.set_shader_parameter("fog_sources", pts)
+	_mat.set_shader_parameter("fog_count", count)
+	_mat.set_shader_parameter("fog_alpha", fog_alpha)
 	for m in tinted:
 		if is_instance_valid(m):
 			m.set_shader_parameter("fog_sources", pts)

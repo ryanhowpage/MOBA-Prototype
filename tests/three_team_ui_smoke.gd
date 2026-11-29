@@ -87,7 +87,7 @@ func _run() -> void:
 	me.die(green)
 	await _frames(1)
 	last = feed._lines[feed._lines.size() - 1]["label"]
-	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_GREEN).lightened(0.2)), "a champion kill takes the killer's color (green)")
+	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_GREEN).lightened(0.2)), "a Voyager kill takes the killer's color (green)")
 	_check(KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz") == "Abcdefghijklmno…" and KillFeed.short_name("Beepis") == "Beepis", "long names in the feed are cut to %d letters" % KillFeed.NAME_MAX)
 	var root := get_tree().root
 	var old_size := root.size
@@ -119,10 +119,12 @@ func _run() -> void:
 	await _frames(2)
 	last = feed._lines[feed._lines.size() - 1]["label"]
 	_check(last.text == "Red team is out, core destroyed by Green", "the feed says red is out (\"%s\")" % last.text)
-	_check(not hud._banner.visible, "no end banner while two teams are left")
+	_check(hud._post_game == null, "no post-game screen while two teams are left")
 
 	print("\n== Match end")
 	var blue_core = Game.map_info[Game.TEAM_BLUE]["core"]
 	blue_core.die(green)
 	await _frames(2)
-	_check(hud._banner.visible and hud._banner.text.begins_with("Defeat: Green team wins"), "the end banner names the winner (\"%s\")" % hud._banner.text.get_slice("\n", 0))
+	var pg: PostGameScreen = hud._post_game
+	_check(pg != null and is_instance_valid(pg) and pg.visible, "the post-game screen opens")
+	_check(pg != null and pg.winner_team == Game.TEAM_GREEN and pg.my_team != Game.TEAM_GREEN, "it names Green the winner, a defeat for you (winner %d, you %d)" % [pg.winner_team if pg != null else -1, pg.my_team if pg != null else -1])

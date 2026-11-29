@@ -46,7 +46,7 @@ func _run() -> void:
 	print("\n== Layout")
 	_check(Game.lanes.size() == 3, "three lanes (%d)" % Game.lanes.size())
 	var champs := _units(func(u): return u.is_champion)
-	_check(champs.size() == 10, "ten champions (%d)" % champs.size())
+	_check(champs.size() == 10, "ten Voyagers (%d)" % champs.size())
 	for l in Game.lanes:
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			var s: Array = l.structures[t]

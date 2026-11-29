@@ -75,7 +75,7 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Afterglow"
-description = "Your abilities sear enemy champions for bonus damage."
+description = "Your abilities sear enemy Voyagers for bonus damage."
 trigger = "ability_hit"
 effect = "bonus_damage"
 amount = 15.0

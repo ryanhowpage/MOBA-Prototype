@@ -62,7 +62,7 @@ func _run() -> void:
 	for t in Game.TEAMS:
 		var champs := Game.units.filter(func(u): return u.is_champion and u.team == t)
 		var home: Vector3 = Game.map_info[t]["fountain"]
-		_check(champs.size() == 3, "%s has three champions (%d)" % [Game.team_name(t), champs.size()])
+		_check(champs.size() == 3, "%s has three Voyagers (%d)" % [Game.team_name(t), champs.size()])
 		_check(champs.all(func(c): return Game.flat_dist(c.global_position, home) < 6.0), "%s starts at its own fountain" % Game.team_name(t))
 	_check(Game.player != null and Game.player.team == Game.TEAM_BLUE, "you play on blue")
 	var names := {}

@@ -23,6 +23,13 @@ extends Node
 ## nearest healthy bots answer "Need help" and "Objective" with "On my way"
 ## and go there, bots near a "Danger" ping back away from it, and "Enemy
 ## missing" makes nearby bots play safe for a while.
+##
+## Pushing: it hits enemy towers while its minions tank them (gates and the
+## core whenever the odds allow), steps out when a tower turns on it, and
+## follows its team's push calls (BotTeamPlan) down one lane after a won
+## fight or late in the match. Fighting: it focuses the enemy it can kill
+## fastest (and its allies are already hitting), trades when an enemy goes
+## for a last hit, and walks out of fights its side is losing.
 
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
@@ -45,6 +52,9 @@ var awareness_range := 16.0
 var _decide := 0.0
 var _ability_delay := 2.0
 var _ward_delay := 20.0
+## Bots buy and plant Null Buoys only after this much match time.
+const NULL_BUOY := "null_buoy"
+const NULL_BUOY_AFTER := 360.0
 var _ward_side := 1.0
 var _buff_delay := 5.0
 var _rng := RandomNumberGenerator.new()
@@ -61,6 +71,8 @@ var _danger_until := -1.0
 var _danger_pos := Vector3.ZERO
 ## "Enemy missing": play safe until this match time.
 var _careful_until := -1.0
+## While following a push call: how far along its lane the target structure stands.
+var _push_s := -INF
 
 
 func _ready() -> void:
@@ -135,7 +147,7 @@ func _think_common() -> bool:
 		champ.start_recall()
 		return true
 
-	if _ward_delay <= 0.0 and not champ.at_fountain() and _try_ward():
+	if _ward_delay <= 0.0 and not champ.at_fountain() and (_try_null_buoy() or _try_ward()):
 		_ward_delay = _rng.randf_range(20.0, 35.0)
 
 	if _buff_delay <= 0.0:
@@ -175,6 +187,19 @@ func _think_common() -> bool:
 ## Laning: trade and use abilities on the focused enemy champion, last-hit,
 ## and otherwise hold behind its own wave on its lane.
 func _think_lane(hp_ratio: float) -> void:
+	# A tower has turned on it: step back out of its reach, unless it is
+	# about to bring that tower down.
+	var tw = _tower_on_me()
+	if tw != null and not (tw.hp <= _burst(tw, 2.0) and hp_ratio > 0.5):
+		champ.order_move(_hold_position())
+		return
+	# Losing the fight around it: walk out before it gets low.
+	if _enemy_valid() and enemy.is_champion and hp_ratio < tune.disengage_hp \
+			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0 \
+			and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament < tune.disengage_odds:
+		_back_off()
+		return
+
 	if _ability_delay <= 0.0 and _enemy_valid() and not _in_enemy_tower_range(enemy.global_position, 1.0):
 		if _try_abilities(hp_ratio):
 			_ability_delay = _rng.randf_range(0.8, 2.0)
@@ -189,27 +214,23 @@ func _think_lane(hp_ratio: float) -> void:
 	if _try_all_in(hp_ratio):
 		return
 
-	if _enemy_valid() and champ.in_attack_range(enemy) and not _in_enemy_tower_range(enemy.global_position, 1.0):
+	if _enemy_valid() and _in_trade_reach(enemy) and not _in_enemy_tower_range(enemy.global_position, 1.0):
 		# Trade while the fight around the enemy looks good for its side.
 		if _wants_fight(enemy, tune.trade_odds):
 			champ.order_attack(enemy)
 			return
 
-	# 3v3v3: its wave is at an enemy structure that is shooting minions: hit it
-	# too. And when it is free to (see _pushing), shove the wave instead of
+	# Hit an enemy structure while its minions tank it and the odds allow.
+	if _try_siege(hp_ratio):
+		return
+	# 3v3v3: when it is free to (see _pushing), shove the wave instead of
 	# only last-hitting, so lanes don't stall in the middle forever.
-	if Game.team_count > 2:
-		var siege = _siege_target(hp_ratio)
-		if siege != null:
-			if champ.attack_target != siege:
-				champ.order_attack(siege)
+	if Game.team_count > 2 and _pushing(hp_ratio):
+		var shove = _shove_target()
+		if shove != null:
+			if champ.attack_target != shove:
+				champ.order_attack(shove)
 			return
-		if _pushing(hp_ratio):
-			var shove = _shove_target()
-			if shove != null:
-				if champ.attack_target != shove:
-					champ.order_attack(shove)
-				return
 
 	# Keep attacking whatever it is already hitting if that is a minion
 	# that will die soon, otherwise hold position behind the wave.
@@ -355,6 +376,17 @@ func _shop() -> void:
 		if item == null or not champ.order_buy(item.id):
 			break
 	_restock_consumables()
+	_buy_null_buoy()
+
+
+## After the laning phase, with gold left over and a slot to spare, picks
+## up one Null Buoy to fight over vision with.
+func _buy_null_buoy() -> void:
+	var it := Shop.get_item(NULL_BUOY)
+	if it == null or Game.match_time < NULL_BUOY_AFTER or champ.inventory.consumable_count(NULL_BUOY) > 0:
+		return
+	if champ.inventory.free_slot_count() >= 2 and Shop.can_buy(champ, it):
+		champ.order_buy(NULL_BUOY)
 
 
 ## When the next build item is affordable but the slots are full, sells a
@@ -441,17 +473,32 @@ func _wants_to_shop() -> bool:
 	return not _enemy_valid() or Game.flat_dist(champ.global_position, enemy.global_position) > 10.0
 
 
-## The enemy champion to focus: close and hurt beats far and healthy.
+## The enemy champion to focus: the one it kills fastest, close by, that
+## its allies are already hitting, and not under their own tower. Weights
+## in data/bot_tuning.tres (Targeting).
 func _pick_enemy():
 	var best = null
 	var best_score := INF
+	var allies := []
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u != champ \
+				and Game.flat_dist(u.global_position, champ.global_position) <= awareness_range:
+			allies.append(u)
 	for e in _visible_enemies():
 		if not e.is_champion:
 			continue
 		var d: float = Game.flat_dist(champ.global_position, e.global_position)
 		if d > awareness_range:
 			continue
-		var score: float = d + 6.0 * (e.hp / e.max_hp)
+		var reach: float = champ.attack_range + champ.radius + e.radius
+		var score: float = tune.target_kill_weight * _time_to_kill(e) + tune.target_distance_weight * maxf(0.0, d - reach)
+		for u in allies:
+			if u.attack_target == e:
+				score -= tune.target_focus_bonus
+		if _in_enemy_tower_range(e.global_position, 0.5):
+			score += tune.target_tower_penalty
+		if e.attack_target == champ:
+			score -= 1.0
 		# A kill streak bounty makes a target worth going a little further for.
 		score -= tune.bounty_focus * _bounty_weight(e)
 		if e == enemy:
@@ -483,6 +530,25 @@ func _weaker_enemy_team() -> int:
 	if counts[ts[0]] == counts[ts[1]]:
 		return -1
 	return ts[0] if counts[ts[0]] < counts[ts[1]] else ts[1]
+
+
+## Seconds it needs to kill `e` with attacks and abilities (capped at 20).
+func _time_to_kill(e) -> float:
+	var dps: float = champ.damage_after_resist(champ.attack_damage, e, champ.attack_damage_type) * champ.current_attack_speed() \
+			+ 0.35 * champ.ability_power + 6.0 * champ.level
+	return minf(20.0, (maxf(0.0, e.hp) + e.shield) / maxf(dps, 1.0))
+
+
+## True if `e` is in its attack range, or a little beyond it while `e` is
+## busy last-hitting a minion (a free trade).
+func _in_trade_reach(e) -> bool:
+	if champ.in_attack_range(e):
+		return true
+	var t = e.attack_target
+	if t == null or not is_instance_valid(t) or not (t is Minion):
+		return false
+	var reach: float = champ.attack_range + champ.radius + e.radius + tune.trade_window_reach
+	return Game.flat_dist(champ.global_position, e.global_position) <= reach
 
 
 ## Enemy units this bot's team can currently see through the fog of war.
@@ -619,6 +685,9 @@ func _hold_position() -> Vector3:
 	if front_s > -INF:
 		# 3v3v3: pushing, it walks level with its front minion.
 		s = front_s - (0.5 if Game.team_count > 2 and _pushing(champ.hp / champ.max_hp) else 2.5)
+	elif _push_s > -INF:
+		# Pushing with no wave of its own yet: wait just short of the target.
+		s = _push_s - 6.0
 	else:
 		s = _own_front_tower_progress(l) - 2.0
 	for e in Game.enemies_of(t):
@@ -661,6 +730,81 @@ func defers_last_hits() -> bool:
 	return ally != null and not (ally.inventory != null and ally.inventory.find_effect("utility_quest") != null)
 
 
+## True if `p` is out of every enemy tower's reach, or the tower covering
+## it is busy shooting its minions (not this bot).
+func _tower_safe(p: Vector3, margin: float) -> bool:
+	for t in Game.enemies_of(champ.team):
+		if t is Tower and t.alive and Game.flat_dist(p, t.global_position) <= t.attack_range + t.radius + margin:
+			if t.attack_target == champ or _minions_tanking(t) < 2:
+				return false
+	return true
+
+
+## How many of its minions stand in reach of enemy tower `t`.
+func _minions_tanking(t) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team \
+				and Game.flat_dist(u.global_position, t.global_position) <= t.attack_range + t.radius + u.radius:
+			n += 1
+	return n
+
+
+## An enemy tower that is shooting at it, or null.
+func _tower_on_me():
+	for t in Game.enemies_of(champ.team):
+		if t is Tower and t.alive and t.attack_target == champ:
+			return t
+	return null
+
+
+## The enemy structure it should hit now (see _try_siege), or null.
+func _siege_structure():
+	var best = null
+	var best_d: float = tune.siege_range
+	for u in Game.enemies_of(champ.team):
+		if not (is_instance_valid(u) and u.alive and u.is_structure and u.targetable):
+			continue
+		var d: float = Game.flat_dist(champ.global_position, u.global_position)
+		if d < best_d:
+			best_d = d
+			best = u
+	return best
+
+
+## Sieges: hits the nearest enemy structure when it is safe to. A tower only
+## while two or more of its minions stand in its reach and it isn't shooting
+## this bot (or when it can finish it off); gates and the core whenever.
+## Either way only above tune.siege_min_hp health and while the enemy
+## champions near the structure don't outweigh its side. Returns true if it
+## gave an order.
+func _try_siege(hp_ratio: float) -> bool:
+	if hp_ratio < tune.siege_min_hp:
+		return false
+	var s = _siege_structure()
+	if s == null:
+		return false
+	if s is Tower:
+		var finishing: bool = s.hp <= _burst(s, 2.0) and hp_ratio > 0.5
+		if not finishing and (s.attack_target == champ or _minions_tanking(s) < 2):
+			return false
+	if _odds_at(s.global_position, 12.0, s.team, false) * temperament < tune.siege_odds:
+		return false
+	if champ.attack_target != s:
+		champ.order_attack(s)
+	return true
+
+
+## Walks a few meters back toward its own side of the lane (or home).
+func _back_off() -> void:
+	var l = _lane()
+	if l == null:
+		champ.order_move(champ.spawn_point)
+		return
+	var s: float = l.team_progress(champ.team, champ.global_position) - 8.0
+	champ.order_move(Game.clamp_to_map(l.team_point(champ.team, maxf(0.0, s))))
+
+
 func _last_hit_target():
 	if defers_last_hits():
 		return null
@@ -671,7 +815,7 @@ func _last_hit_target():
 			continue
 		if Game.flat_dist(champ.global_position, e.global_position) > champ.attack_range + champ.radius + e.radius + 1.5:
 			continue
-		if _in_enemy_tower_range(e.global_position, 0.5):
+		if not _tower_safe(e.global_position, 0.5):
 			continue
 		var dmg: float = champ.damage_after_resist(champ.attack_damage, e, champ.attack_damage_type)
 		if e.hp <= dmg and e.hp < best_hp:
@@ -737,42 +881,12 @@ func _shove_target():
 	return best
 
 
-## An enemy tower, gate or core near its lane that it can safely hit: the
-## structure can be attacked (the ones in front of it are down), at least two
-## of its own minions stand in the structure's reach to take the shots, the
-## structure isn't shooting it, and no enemy champion is close and healthier.
-func _siege_target(hp_ratio: float):
-	if hp_ratio < 0.45:
-		return null
-	if _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) < 8.0 and enemy.hp / enemy.max_hp > hp_ratio:
-		return null
-	var best = null
-	var best_d := 14.0
-	for e in Game.enemies_of(champ.team):
-		if not e.is_structure or not e.targetable:
-			continue
-		var d: float = Game.flat_dist(champ.global_position, e.global_position)
-		if d > best_d:
-			continue
-		if e.attack_target == champ:
-			continue
-		var reach: float = maxf(e.attack_range, 6.0) + e.radius
-		var tanks := 0
-		for u in Game.units:
-			if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team and Game.flat_dist(u.global_position, e.global_position) <= reach:
-				tanks += 1
-		if tanks >= 2:
-			best = e
-			best_d = d
-	return best
-
-
 ## With nothing better to do, slowly push: hit the lowest-health minion in range.
 func _push_target():
 	var best = null
 	var best_hp := INF
 	for e in _visible_enemies():
-		if e is Minion and champ.in_attack_range(e) and not _in_enemy_tower_range(e.global_position, 0.5):
+		if e is Minion and champ.in_attack_range(e) and _tower_safe(e.global_position, 0.5):
 			if e.hp < best_hp:
 				best = e
 				best_hp = e.hp
@@ -1091,15 +1205,72 @@ func _ally_fighting_champion(max_range: float):
 func _try_ward() -> bool:
 	if champ.inventory.ward_charges <= 0:
 		return false
+	var spot = _ward_spot()
+	return spot != null and champ.order_place_ward(spot)
+
+
+## Where to put a ward: just ahead along the lane, on the side that sees
+## the most ground past the walls and blocks (sight follows terrain), or in
+## a static cloud close by, since a ward inside one sees everyone in it.
+## Alternates sides between wards when they see about the same.
+func _ward_spot():
 	var l = _lane()
 	if l == null:
-		return false
+		return null
 	var ts: float = l.team_progress(champ.team, champ.global_position) + 4.0
 	var p: Vector3 = l.team_point(champ.team, ts)
 	var n: Vector3 = l.normal_at(l.progress(p))
-	var spot: Vector3 = Game.clamp_to_map(p + n * _ward_side * (l.width * 0.5 + 2.5))
+	var blk := SightBlockers.current()
+	var best = null
+	var best_score := -1.0
+	for off in [2.5, 4.5]:
+		for side in [_ward_side, -_ward_side]:
+			var c: Vector3 = Game.clamp_to_map(p + n * side * (l.width * 0.5 + off))
+			var score := _sight_area(blk, c, 9.0)
+			if score > best_score * 1.15:
+				best = c
+				best_score = score
 	_ward_side = -_ward_side
-	return champ.order_place_ward(spot)
+	var here := Vector2(champ.global_position.x, champ.global_position.z)
+	for poly in blk.clouds:
+		var mid := Vector2.ZERO
+		for v in poly:
+			mid += v
+		mid /= poly.size()
+		if here.distance_to(mid) < 8.0:
+			return Vector3(mid.x, 0.0, mid.y)
+	return best
+
+
+## Ground area (m²) a ward at `c` would see, or 0 inside a block.
+static func _sight_area(blk: SightBlockers, c: Vector3, r: float) -> float:
+	var o := Vector2(c.x, c.z)
+	for poly in blk.solids:
+		if Geometry2D.is_point_in_polygon(o, poly):
+			return 0.0
+	var pts := blk.visibility_polygon(o, r, 32)
+	var area := 0.0
+	for i in pts.size():
+		area += (pts[i] - o).cross(pts[(i + 1) % pts.size()] - o) * 0.5
+	return absf(area)
+
+
+## Plants a held Null Buoy on an enemy ward the team can see nearby, or
+## otherwise at the next ward spot once the laning phase is over.
+func _try_null_buoy() -> bool:
+	var it := Shop.get_item(NULL_BUOY)
+	if it == null or champ.inventory.consumable_count(NULL_BUOY) <= 0 or champ.inventory.why_cannot_use(it) != "":
+		return false
+	champ.placed_null_buoys = champ.placed_null_buoys.filter(func(x): return is_instance_valid(x) and x.alive)
+	if not champ.placed_null_buoys.is_empty():
+		return false
+	for u in Game.visible_enemies_of(champ.team):
+		if u.is_ward and not u is NullBuoy and Game.flat_dist(u.global_position, champ.global_position) < 12.0:
+			return champ.order_place_null_buoy(u.global_position, NULL_BUOY)
+	if Game.match_time < NULL_BUOY_AFTER:
+		return false
+	var spot = _ward_spot()
+	return spot != null and champ.order_place_null_buoy(spot, NULL_BUOY)
 
 
 ## Heals and shields for allies (or itself). Returns true if it cast one.
@@ -1185,8 +1356,9 @@ func _power(u) -> Vector2:
 ## stronger. With three teams, `vs_team` (if set) counts only that enemy
 ## team against it: the third team is as likely to hit them as it. Square law: each side's strength is its total health times its
 ## total damage, and the odds are the square root of their ratio. Champions
-## it can see count, and so does a tower whose reach covers `p`.
-func _odds_at(p: Vector3, r := 12.0, vs_team := -1) -> float:
+## it can see count, and so does a tower whose reach covers `p` (unless
+## `towers` is false).
+func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true) -> float:
 	var mine := Vector2.ZERO
 	var theirs := Vector2.ZERO
 	for u in Game.units:
@@ -1202,7 +1374,7 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1) -> float:
 				mine += _power(u)
 			elif Game.can_see(champ.team, u):
 				theirs += _power(u)
-		elif u is Tower and d <= u.attack_range + u.radius + 1.0:
+		elif towers and u is Tower and d <= u.attack_range + u.radius + 1.0:
 			if u.team == champ.team:
 				mine += _power(u)
 			else:
@@ -1429,6 +1601,8 @@ func _try_objective(hp_ratio: float) -> bool:
 		return true
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
 		return false
+	if plan.objective == "push":
+		return _do_push(plan, hp_ratio)
 	# The enemy team is there: fight for it, or call the team off.
 	var foe = _objective_foe(p)
 	if foe != null:
@@ -1463,6 +1637,33 @@ func _try_objective(hp_ratio: float) -> bool:
 			_hit_monster(m)
 			return true
 	return false
+
+
+## A group push: walks to the push lane, then plays that lane (holding with
+## its wave, trading and sieging) until the call ends. Calls the team off
+## when the enemy shows up and the fight there is clearly lost.
+func _do_push(plan: BotTeamPlan, hp_ratio: float) -> bool:
+	var l = plan.push_lane
+	if l == null or not is_instance_valid(plan.target_structure):
+		return false
+	if _enemy_valid() and enemy.is_champion and Game.flat_dist(champ.global_position, enemy.global_position) < 12.0 \
+			and _odds_at(enemy.global_position, 14.0, enemy.team) * temperament < tune.give_up_odds:
+		plan.give_up()
+		_retreat()
+		return true
+	var keep = lane
+	lane = l
+	_push_s = l.team_progress(champ.team, plan.target_structure.global_position)
+	var hold := _hold_position()
+	if Game.flat_dist(champ.global_position, hold) > 20.0 and not (_enemy_valid() and enemy.is_champion \
+			and Game.flat_dist(champ.global_position, enemy.global_position) < 7.0):
+		if not champ.is_winding_up():
+			champ.order_move(hold)
+	else:
+		_think_lane(hp_ratio)
+	lane = keep
+	_push_s = -INF
+	return true
 
 
 ## The visible enemy champion closest to `p`, within 16 m of it.

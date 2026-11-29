@@ -13,7 +13,7 @@ display_name = "Heave"
 kind = "engage_dash"
 cooldown = 13.0
 mana_cost = 55.0
-damage = 60.0
+damage = 75.0
 ap_ratio = 0.3
 damage_type = "energy"
 cast_range = 6.0
@@ -44,7 +44,7 @@ display_name = "Dead Weight"
 kind = "field"
 cooldown = 13.0
 mana_cost = 55.0
-damage = 25.0
+damage = 35.0
 ap_ratio = 0.2
 damage_type = "energy"
 cast_range = 0.0
@@ -133,7 +133,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Crushing Weight"
-description = "Enemy champions in Dead Weight have their healing cut by 40% and take 15 more damage per second."
+description = "Enemy Voyagers in Dead Weight have their healing cut by 40% and take 15 more damage per second."
 ability_mods = {"E": {"heal_cut_pct": 0.4, "heal_cut_duration": 1.0, "damage": 15.0}}
 bot_weight = 0.8
 

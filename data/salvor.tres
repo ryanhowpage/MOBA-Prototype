@@ -20,7 +20,7 @@ cast_range = 9.0
 speed = 22.0
 width = 0.6
 pull_distance = 5.0
-damage_per_rank = 20.0
+damage_per_rank = 30.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_w"]
@@ -30,14 +30,14 @@ display_name = "Magclamp"
 kind = "area"
 cooldown = 12.0
 mana_cost = 55.0
-damage = 45.0
+damage = 60.0
 ap_ratio = 0.3
 damage_type = "energy"
 cast_range = 0.0
 radius = 2.0
 delay = 0.25
 stun_duration = 0.8
-damage_per_rank = 15.0
+damage_per_rank = 25.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -74,7 +74,7 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Heavy Haul"
-description = "Your abilities slow enemy champions by 30% for 1.5 s."
+description = "Your abilities slow enemy Voyagers by 30% for 1.5 s."
 trigger = "ability_hit"
 effect = "slow_target"
 duration = 1.5

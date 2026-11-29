@@ -35,6 +35,7 @@ delay = 0.4
 duration = 3.0
 slow_pct = 0.3
 slow_duration = 0.6
+heal_shield_power_ratio = 2.0
 damage_per_rank = 5.0
 cooldown_per_rank = -0.5
 
@@ -101,7 +102,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Choking Spores"
-description = "Enemy champions in Spore Cloud have their healing cut by 50% and take 10 more damage per second."
+description = "Enemy Voyagers in Spore Cloud have their healing cut by 50% and take 10 more damage per second."
 ability_mods = {"W": {"heal_cut_pct": 0.5, "heal_cut_duration": 1.0, "damage": 10.0}}
 bot_weight = 0.8
 

@@ -14,13 +14,13 @@ kind = "skillshot"
 cooldown = 8.0
 mana_cost = 55.0
 damage = 70.0
-ap_ratio = 0.5
+ap_ratio = 0.65
 damage_type = "energy"
 cast_range = 9.0
 speed = 26.0
 width = 0.5
 stun_duration = 0.6
-damage_per_rank = 25.0
+damage_per_rank = 35.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_w"]
@@ -59,20 +59,20 @@ display_name = "Blackout"
 kind = "area"
 cooldown = 90.0
 mana_cost = 100.0
-damage = 150.0
+damage = 200.0
 ap_ratio = 0.6
 damage_type = "energy"
 cast_range = 9.0
 radius = 3.5
 delay = 0.5
 silence_duration = 2.0
-damage_per_rank = 75.0
+damage_per_rank = 100.0
 cooldown_per_rank = -10.0
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Static Charge"
-description = "Hitting an enemy champion with an ability stuns them for 0.5 s (8 s cooldown)."
+description = "Hitting an enemy Voyager with an ability stuns them for 0.5 s (8 s cooldown)."
 trigger = "ability_hit"
 effect = "stun_target"
 cooldown = 8.0

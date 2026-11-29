@@ -110,7 +110,7 @@ func _run() -> void:
 		await _wait(0.1)
 		t += 0.1
 	if _net.my_champ_id == 0:
-		print("FAIL  never got a champion")
+		print("FAIL  never got a Voyager")
 		get_tree().quit(1)
 		return
 	_world = (load("res://net/client.tscn") as PackedScene).instantiate()
@@ -118,7 +118,7 @@ func _run() -> void:
 	await _wait(2.0)
 	var me: NetChampion = _world.player
 	if me == null:
-		print("FAIL  no champion on screen")
+		print("FAIL  no Voyager on screen")
 		get_tree().quit(1)
 		return
 

@@ -323,7 +323,7 @@ func _build_creator() -> Control:
 	form.add_theme_constant_override("h_separation", 8)
 	form.add_theme_constant_override("v_separation", 6)
 	col.add_child(form)
-	form.add_child(_caption("Champion"))
+	form.add_child(_caption("Voyager"))
 	_champ_pick = OptionButton.new()
 	_champ_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_champ_pick.fit_to_longest_item = false

@@ -66,7 +66,7 @@ func _run() -> void:
 	var champs := {}
 	for t in Game.TEAMS:
 		champs[t] = _champ_of(t)
-	_check(champs.values().all(func(c): return c != null), "a champion on every team")
+	_check(champs.values().all(func(c): return c != null), "a Voyager on every team")
 	if not champs.values().all(func(c): return c != null):
 		return
 	# Put them side by side in the middle so nothing else interferes.

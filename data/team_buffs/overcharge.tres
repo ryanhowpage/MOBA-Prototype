@@ -6,7 +6,7 @@
 script = ExtResource("1_buff")
 id = "overcharge"
 display_name = "Overcharge"
-description = "Offense: +10% attack speed and +10 ability haste for every allied champion for 60 s."
+description = "Offense: +10% attack speed and +10 ability haste for every allied Voyager for 60 s."
 order = 0
 effect = "stats"
 duration = 60.0

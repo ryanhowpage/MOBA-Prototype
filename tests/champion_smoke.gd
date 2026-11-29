@@ -61,14 +61,14 @@ func _game() -> Node:
 func _run() -> void:
 	var game := _game()
 	var champions := ChampionSelect.find_champions()
-	_check(champions.size() >= 5, "select screen finds %d champions" % champions.size())
+	_check(champions.size() >= 5, "select screen finds %d Voyagers" % champions.size())
 
 	# 1. Select screen flow.
 	game.picked_champion = null
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	var select := _find(get_tree().current_scene, "ChampionSelect")
-	_check(select != null, "select screen shows when no champion is picked")
+	_check(select != null, "select screen shows when no Voyager is picked")
 	_check(game.player == null, "no match runs behind the select screen")
 	var next: ChampionData = champions[wrapi(select._selected + 1, 0, champions.size())]
 	await _key(KEY_RIGHT)
@@ -90,7 +90,7 @@ func _run() -> void:
 	_check(game.player != null and game.player.data == last, "R after the match replays as %s" % last.display_name)
 	await _key(KEY_F1)
 	await _frames(5)
-	_check(_find(get_tree().current_scene, "ChampionSelect") != null and game.player == null, "F1 returns to champion select")
+	_check(_find(get_tree().current_scene, "ChampionSelect") != null and game.player == null, "F1 returns to Voyager select")
 
 	# 4. Talents and bots spending points.
 	await _test_leveling(champions[0])
@@ -127,12 +127,12 @@ func _test_champion(d: ChampionData) -> void:
 	var names := {}
 	for u in blue:
 		names[u.data.display_name] = true
-	_check(names.size() == blue.size(), "no duplicate champion on your team")
+	_check(names.size() == blue.size(), "no duplicate Voyager on your team")
 
 	var hud: Hud = _find(main, "Hud")
-	_check(hud != null and hud.champ == p, "HUD follows your champion")
+	_check(hud != null and hud.champ == p, "HUD follows your Voyager")
 	if hud != null:
-		_check(hud._panel.champ == p and hud._items.champ == p and hud._shop.champ == p, "HUD panel, item bar and shop use your champion")
+		_check(hud._panel.champ == p and hud._items.champ == p and hud._shop.champ == p, "HUD panel, item bar and shop use your Voyager")
 		for k in p.ability_order:
 			var tip: String = hud._panel._ability_tooltip(p.abilities[k])
 			_check(tip.begins_with("[%s] %s" % [k, p.abilities[k].display_name]), "HUD tooltip for %s: %s" % [k, tip.get_slice("\n", 0)])

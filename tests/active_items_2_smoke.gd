@@ -135,6 +135,14 @@ func _run() -> void:
 	_check(is_equal_approx(AbilityRunner.ally_amount(me, ally, 100.0), 116.0), "a heal on an ally is 16% stronger")
 	_check(is_equal_approx(AbilityRunner.ally_amount(me, me, 100.0), 100.0), "a heal on yourself isn't")
 	_check(Shop.get_item("stasis_projector").stat_text().contains("heal and shield power"), "the stat shows in item text")
+	var spores: AbilityData = (load("res://data/bloom.tres") as ChampionData).abilities[1]
+	_check(spores.key == "W" and is_equal_approx(spores.heal_shield_power_ratio, 2.0), "Bloom's Spore Cloud scales with heal and shield power (x%.1f)" % spores.heal_shield_power_ratio)
+	var hsp_probe := AbilityData.new()
+	hsp_probe.damage = 100.0
+	hsp_probe.heal_shield_power_ratio = 2.0
+	_check(is_equal_approx(AbilityRunner.scaled_damage(me, hsp_probe), 132.0), "with +16%% it deals 32%% more: 100 -> %.1f" % AbilityRunner.scaled_damage(me, hsp_probe))
+	hsp_probe.heal_shield_power_ratio = 0.0
+	_check(is_equal_approx(AbilityRunner.scaled_damage(me, hsp_probe), 100.0), "other damage abilities don't (%.1f)" % AbilityRunner.scaled_damage(me, hsp_probe))
 
 	print("\n== Interceptor Harness")
 	_give(me, ["interceptor_harness"])
@@ -176,7 +184,7 @@ func _run() -> void:
 	_put(ally, center + Vector3(0, 0, -20))
 	_put(foe, center + Vector3(6.5, 0, 0))
 	foe.hp = foe.max_hp
-	_check(me.use_active(0, foe.global_position), "fire at an enemy champion")
+	_check(me.use_active(0, foe.global_position), "fire at an enemy Voyager")
 	var pulled := false
 	for i in 120:
 		await _frames(1)

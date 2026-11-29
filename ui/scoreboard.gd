@@ -133,7 +133,7 @@ func _draw() -> void:
 		for c in teams[t]:
 			_draw_row(font, c, y, col)
 			y += ROW_H
-	draw_string(font, Vector2(16, size.y - 10), "Gold is each champion's unspent gold plus the price of their items. A gold badge is a kill streak bounty, paid to whoever ends the streak.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(COL_DIM, 0.7))
+	draw_string(font, Vector2(16, size.y - 10), "Gold is each Voyager's unspent gold plus the price of their items. A gold badge is a kill streak bounty, paid to whoever ends the streak.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(COL_DIM, 0.7))
 
 
 ## The team gold strip: each team's total at its end, who leads (and by how
@@ -207,7 +207,7 @@ func _draw_summary_three(font: Font, y: float, gold: Array) -> void:
 func _draw_headers(font: Font, y: float) -> void:
 	var base := y + 17
 	draw_line(Vector2(6, y), Vector2(size.x - 6, y), Color(DarkRelay.UI_LINE, 0.25), 1.0)
-	draw_string(font, Vector2(COLS[0], base), "Champion", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
+	draw_string(font, Vector2(COLS[0], base), "Voyager", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	draw_string(font, Vector2(COLS[1] - 30, base), "Level", HORIZONTAL_ALIGNMENT_CENTER, 60, 13, COL_DIM)
 	draw_string(font, Vector2(COLS[2], base), "K/D/A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	draw_string(font, Vector2(COLS[3] - 30, base), "CS", HORIZONTAL_ALIGNMENT_CENTER, 60, 13, COL_DIM)

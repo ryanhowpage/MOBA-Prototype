@@ -27,10 +27,10 @@ display_name = "Patch Note"
 kind = "ally_heal"
 cooldown = 11.0
 mana_cost = 70.0
-damage = 65.0
+damage = 85.0
 ap_ratio = 0.4
 cast_range = 7.0
-damage_per_rank = 25.0
+damage_per_rank = 35.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -123,7 +123,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Echo"
-description = "Hitting an enemy champion with Feedback gives back half its cooldown."
+description = "Hitting an enemy Voyager with Feedback gives back half its cooldown."
 ability_mods = {"E": {"refund_on_hit": 0.5}}
 bot_weight = 0.8
 

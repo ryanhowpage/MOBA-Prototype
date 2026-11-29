@@ -85,7 +85,7 @@ func _run_online(port: int) -> void:
 		await _wait(0.1)
 		t += 0.1
 	if _net.my_champ_id == 0:
-		_check(false, "the server gave us a champion")
+		_check(false, "the server gave us a Voyager")
 		return
 	var world: ClientWorld = (load("res://net/client.tscn") as PackedScene).instantiate()
 	add_child(world)
@@ -120,7 +120,7 @@ func _focus(cam: CameraRig) -> Vector3:
 
 func _exercise(me, hud: Hud, online: bool) -> void:
 	var cam: CameraRig = Game.camera
-	_check(me != null and hud != null and cam != null, "champion, HUD and camera are up")
+	_check(me != null and hud != null and cam != null, "Voyager, HUD and camera are up")
 	if me == null or hud == null or cam == null:
 		return
 	var mm: Minimap = hud._minimap
@@ -128,7 +128,7 @@ func _exercise(me, hud: Hud, online: bool) -> void:
 	_check(r.size.x > 50.0, "the minimap is laid out (%s)" % r)
 	await _frames(2)
 	var home := Vector3(me.global_position)
-	_check(Game.flat_dist(_focus(cam), home) < 0.5, "the camera starts locked on the champion")
+	_check(Game.flat_dist(_focus(cam), home) < 0.5, "the camera starts locked on the Voyager")
 
 	# Left-click the far side of the map: the camera looks there while held.
 	var far_px := r.position + Vector2(r.size.x * 0.8, r.size.y * 0.5)
@@ -144,7 +144,7 @@ func _exercise(me, hud: Hud, online: bool) -> void:
 	_check(hud.minimap_busy(), "the HUD knows a minimap drag is going on")
 	_mouse(drag_px, MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
-	_check(Game.flat_dist(_focus(cam), me.global_position) < 0.5, "locked: letting go puts the camera back on the champion")
+	_check(Game.flat_dist(_focus(cam), me.global_position) < 0.5, "locked: letting go puts the camera back on the Voyager")
 	_check(not hud.minimap_busy(), "the drag ends on release")
 
 	# Unlocked: the camera stays where the minimap put it.
@@ -180,7 +180,7 @@ func _exercise(me, hud: Hud, online: bool) -> void:
 	var target := mm.from_map(dest_px - r.position)
 	var before := Game.flat_dist(start, target)
 	var after := Game.flat_dist(me.global_position, target)
-	_check(after < before - 3.0, "right-click on the minimap moves the champion toward it (%.1f -> %.1f m%s)" % [before, after, ", from the server" if online else ""])
+	_check(after < before - 3.0, "right-click on the minimap moves the Voyager toward it (%.1f -> %.1f m%s)" % [before, after, ", from the server" if online else ""])
 	_check(Game.flat_dist(_focus(cam), me.global_position) < 0.5, "a minimap move doesn't move the camera")
 
 	# Right-drag steers; the order follows the mouse.

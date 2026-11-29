@@ -68,17 +68,17 @@ func _run() -> void:
 		n.queue_free()
 	await _frames(2)
 	var me = Game.player
-	_check(me != null and me.player_name == "Tester One", "your champion carries your name")
-	_check(me._name_label.text.begins_with("Tester One  Lv"), "your name floats over your champion (%s)" % me._name_label.text)
+	_check(me != null and me.player_name == "Tester One", "your Voyager carries your name")
+	_check(me._name_label.text.begins_with("Tester One  Lv"), "your name floats over your Voyager (%s)" % me._name_label.text)
 	var bot = null
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u != me:
 			bot = u
 			break
-	_check(bot != null and bot._name_label.text.begins_with("%s (Bot)  Lv" % bot.unit_name), "a bot shows its champion's name marked as a bot (%s)" % (bot._name_label.text if bot else "none"))
+	_check(bot != null and bot._name_label.text.begins_with("%s (Bot)  Lv" % bot.unit_name), "a bot shows its Voyager's name marked as a bot (%s)" % (bot._name_label.text if bot else "none"))
 
 	print("\n== Mana bars")
-	_check(me._mana_root != null and me._mana_root.visible, "your champion has a mana bar")
+	_check(me._mana_root != null and me._mana_root.visible, "your Voyager has a mana bar")
 	_check(me._mana_root.get_parent() == me._bar_root and me._mana_root.position.y < 0.0, "it sits under the health bar")
 	_check(bot._mana_root != null and bot._mana_root.visible, "bots have mana bars too")
 	me.mana = me.max_mana * 0.25
@@ -91,7 +91,7 @@ func _run() -> void:
 	bot.max_mana = 0.0
 	bot.mana = 0.0
 	await _frames(2)
-	_check(not bot._mana_root.visible and bot.mana_ratio() == 0.0, "a champion without mana has no mana bar")
+	_check(not bot._mana_root.visible and bot.mana_ratio() == 0.0, "a Voyager without mana has no mana bar")
 
 	print("\n== Online")
 	var net := DedicatedServer.new()
@@ -116,7 +116,7 @@ func _run() -> void:
 	bot.max_mana = 200.0
 	bot.mana = 50.0
 	var row := DedicatedServer._quantize_row(502, bot)
-	_check(row[9] == 64, "the snapshot carries a champion's mana share (%d / 255)" % row[9])
+	_check(row[9] == 64, "the snapshot carries a Voyager's mana share (%d / 255)" % row[9])
 	var back: Array = DedicatedServer.unpack_rows(DedicatedServer._pack_row(row, DedicatedServer.ROW_ALL), {})
 	_check(back.size() == 1 and back[0][9] == 64, "and it survives packing")
 	net.queue_free()
@@ -124,7 +124,7 @@ func _run() -> void:
 	bot.player_name = "Friend"
 	bot.net_mana_ratio = 0.5
 	await _frames(2)
-	_check(bot._name_label.text.begins_with("Friend  Lv"), "a named champion online shows the name")
+	_check(bot._name_label.text.begins_with("Friend  Lv"), "a named Voyager online shows the name")
 	_check(bot._mana_root.visible and absf(bot._mana_fill.scale.x - 0.5) < 0.01, "the mana share from the server fills the bar")
 	_check(DedicatedServer.PROTOCOL_VERSION >= 24, "protocol version bumped (%d)" % DedicatedServer.PROTOCOL_VERSION)
 
@@ -150,7 +150,7 @@ func _run() -> void:
 		if not u._name_label.text.begins_with(want + "  Lv") or u._mana_root == null or not u._mana_root.visible:
 			all_ok = false
 			print("  %s: '%s'" % [u.unit_name, u._name_label.text])
-	_check(teams_ok.size() == 3 and all_ok, "every champion on all three teams has its name and a mana bar")
+	_check(teams_ok.size() == 3 and all_ok, "every Voyager on all three teams has its name and a mana bar")
 	setup3.mode = MatchSetup.Mode.CLASSIC
 
 	P.save_name(saved_before)

@@ -26,6 +26,9 @@ var net: DedicatedServer = null
 ## on the minimap while picking.
 var teleport_why := "Base teleport is only on the 5v5 map"
 var teleport_dests: Array = []
+## Objective respawn timers our team knows (core/objective_timers.gd), from
+## the server's private state, for the HUD.
+var objective_timers: Array = []
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
 var _move_wait := 0.0
 ## Where the last move order sent us (predicted locally), or null.
@@ -201,6 +204,14 @@ func order_place_ward(p: Vector3) -> bool:
 	if not alive or inventory == null or inventory.ward_item() == null or inventory.ward_charges <= 0:
 		return false
 	net.send_place_ward(p)
+	return true
+
+
+func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
+	var it := Shop.get_item(item_id)
+	if it == null or inventory == null or inventory.why_cannot_use(it) != "":
+		return false
+	net.send_place_null_buoy(p, item_id)
 	return true
 
 

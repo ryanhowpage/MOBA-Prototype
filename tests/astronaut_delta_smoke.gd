@@ -130,7 +130,7 @@ func _run() -> void:
 	ally = _first(func(u): return u.is_champion and u.team == Game.TEAM_BLUE and u != astro)
 	red = _first(func(u): return u.is_champion and u.team == Game.TEAM_RED)
 	green = _first(func(u): return u.is_champion and u.team == Game.TEAM_GREEN)
-	_check(astro != null and astro.data.resource_path.ends_with("astronaut.tres") and ally != null and red != null and green != null, "Astronaut on blue, with an ally, a red and a green champion")
+	_check(astro != null and astro.data.resource_path.ends_with("astronaut.tres") and ally != null and red != null and green != null, "Astronaut on blue, with an ally, a red and a green Voyager")
 	if astro == null or ally == null or red == null or green == null:
 		return
 	for i in 17:
@@ -167,7 +167,7 @@ func _open_spot() -> Vector3:
 
 
 func _tether(me: Vector3) -> void:
-	print("\n== Safety Tether on a green champion")
+	print("\n== Safety Tether on a green Voyager")
 	_park([astro, green])
 	_place(astro, me)
 	_place(green, me + Vector3(6, 0, 0))
@@ -211,7 +211,7 @@ func _lifeline(me: Vector3) -> void:
 	_place(green, me + Vector3(0, 0, 6))
 	_ready_all()
 	var gp := green.global_position
-	_check(not astro.cast("W", green.global_position), "with only a green champion by the cursor, Lifeline doesn't cast")
+	_check(not astro.cast("W", green.global_position), "with only a green Voyager by the cursor, Lifeline doesn't cast")
 	await _frames(3)
 	_check(green.shield <= 0.0 and Game.flat_dist(green.global_position, gp) < 0.1, "and green is neither shielded nor moved")
 	_place(ally, me + Vector3(0, 0, 7))

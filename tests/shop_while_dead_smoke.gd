@@ -76,7 +76,7 @@ func _run() -> void:
 			n.queue_free()
 	await _frames(1)
 	var me = Game.player
-	_check(me != null and is_instance_valid(me), "the player's champion is in the match")
+	_check(me != null and is_instance_valid(me), "the player's Voyager is in the match")
 	if me == null:
 		return
 
@@ -94,7 +94,7 @@ func _run() -> void:
 	_check(not me.order_sell(0), "order_sell is refused")
 	_clear(me)
 
-	print("\n== Dead, where the champion fell")
+	print("\n== Dead, where the Voyager fell")
 	me.die(null)
 	me.respawn_left = 60.0
 	await _frames(1)

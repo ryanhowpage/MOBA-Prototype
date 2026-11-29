@@ -75,6 +75,7 @@ func _boot() -> void:
 	add_child(vision)
 	Game.vision = vision
 	add_child(FogOverlay.new())
+	add_child(LastSeen.new())
 
 	net.units_spawned.connect(_on_spawned)
 	net.units_gone.connect(_on_gone)
@@ -119,7 +120,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("main_menu") and _leave == null:
 		get_viewport().set_input_as_handled()
 		_leave = LeavePrompt.new()
-		_leave.message = "Leave the online match?\n" + ("This stops the server you are hosting." if net.hosted_pid > 0 else "A bot takes over your champion.")
+		_leave.message = "Leave the online match?\n" + ("This stops the server you are hosting." if net.hosted_pid > 0 else "A bot takes over your Voyager.")
 		_leave.confirmed.connect(func() -> void: _back_to_menu(""))
 		_leave.tree_exited.connect(func() -> void: _leave = null)
 		add_child(_leave)
@@ -255,6 +256,11 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.scan, 0.0, d.max_life)
 			u.life = d.life
 			u.sight_radius = 0.0
+		"null_buoy":
+			var nb_item := ItemData.new()
+			nb_item.effect_params = {"sight_radius": d.sight, "hits_to_kill": d.max_hp}
+			u = NullBuoy.new()
+			u.configure(team, null, nb_item)
 		"ward":
 			var item := ItemData.new()
 			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}
@@ -275,7 +281,7 @@ func _make_unit(d: Dictionary):
 func _make_champion(id: int, team: int, path: String, spawn: Vector2, pos: Vector3):
 	var data := DedicatedServer.load_champion(path)
 	if data == null:
-		push_warning("ClientWorld: unknown champion %s" % path)
+		push_warning("ClientWorld: unknown Voyager %s" % path)
 		return null
 	var mine := id == net.my_champ_id
 	var c: Champion = NetChampion.new() if mine else Champion.new()
@@ -453,6 +459,8 @@ func _apply_private(me: Dictionary) -> void:
 	c.channel_left = me.channel_left
 	c.channel_time = me.channel_time
 	c.channel_label = me.channel_label
+	if me.has("objectives"):
+		c.objective_timers = me["objectives"]
 	var tp: Dictionary = me.get("teleport", {})
 	c.teleport_why = tp.get("why", "")
 	c.teleport_dests.clear()

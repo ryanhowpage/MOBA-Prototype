@@ -124,7 +124,7 @@ func _check_match() -> void:
 	print("\n== In a match")
 	var glass = _champ(Game.TEAM_BLUE, "glass.tres")
 	var flashpoint = _champ(Game.TEAM_RED, "flashpoint.tres")
-	_check(glass != null and flashpoint != null, "champions spawned")
+	_check(glass != null and flashpoint != null, "Voyagers spawned")
 	if glass == null or flashpoint == null:
 		return
 
@@ -192,7 +192,7 @@ func _check_match() -> void:
 	var ar0: float = glass.armor
 	er0 = glass.energy_resist
 	glass.take_damage(10.0, flashpoint, Unit.DMG_KINETIC)
-	_check(_near(glass.armor, ar0 + 6.0) and _near(glass.energy_resist, er0 + 6.0), "Mask of Marples: a champion hit adds 6 armor and 6 energy resist")
+	_check(_near(glass.armor, ar0 + 6.0) and _near(glass.energy_resist, er0 + 6.0), "Mask of Marples: a Voyager hit adds 6 armor and 6 energy resist")
 	for i in 8:
 		glass.take_damage(10.0, flashpoint, Unit.DMG_ENERGY)
 	_check(_near(glass.armor, ar0 + 30.0) and _near(glass.energy_resist, er0 + 30.0) and glass.inventory.resist_stacks == 5,

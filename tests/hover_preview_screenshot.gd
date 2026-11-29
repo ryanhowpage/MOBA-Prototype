@@ -105,7 +105,7 @@ func _run() -> void:
 	# 1. Single player champion select.
 	menu._on_single_player()
 	var opened: bool = await _until(func() -> bool: return _find(get_tree().root, "ChampionSelect") != null, 5.0)
-	_check(opened, "Single player opens champion select")
+	_check(opened, "Single player opens Voyager select")
 	if opened:
 		var sel: ChampionSelect = _find(get_tree().root, "ChampionSelect")
 		await _wait(0.5)
@@ -137,7 +137,7 @@ func _run() -> void:
 		_check(hc._ability_title.text.begins_with("R "), "scrolling up goes back")
 		var before: int = sel._grid_scroll.scroll_vertical
 		await _wheel(true)
-		_check(sel._grid_scroll.scroll_vertical > before and hc._ability_title.text.begins_with("R "), "the plain wheel scrolls the champion window, not the hover card")
+		_check(sel._grid_scroll.scroll_vertical > before and hc._ability_title.text.begins_with("R "), "the plain wheel scrolls the Voyager window, not the hover card")
 		await _move_mouse(Vector2(5, 5))
 		_check(not hc.visible, "moving off the cards hides the hover card")
 

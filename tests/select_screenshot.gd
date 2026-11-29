@@ -62,22 +62,22 @@ func _run() -> void:
 	print("INFO  window %s, %d card columns, %d rows shown, bot pickers %s" % [screen.size, select._grid.columns, select._visible_rows, "stacked" if select._bots_stacked else "side by side"])
 	var right_lane: OptionButton = select._bot_controls[1][4]["lane"]
 	_check(screen.encloses(right_lane.get_global_rect()), "5v5: the last red lane picker is inside the window (%s)" % right_lane.get_global_rect())
-	_check(screen.encloses(select._grid_scroll.get_global_rect()), "the champion window is inside the window (%s)" % select._grid_scroll.get_global_rect())
+	_check(screen.encloses(select._grid_scroll.get_global_rect()), "the Voyager window is inside the window (%s)" % select._grid_scroll.get_global_rect())
 	var start: Control = select.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Start"))[0]
 	_check(screen.encloses(start.get_global_rect()), "Start is inside the window (%s)" % start.get_global_rect())
 	var lane: OptionButton = select._bot_controls[1][0]["lane"]
 	_check(lane.is_visible_in_tree(), "5v5: lane pickers are visible")
 	_check(screen.encloses(lane.get_global_rect()), "5v5: lane pickers are inside the window (%s in %s)" % [lane.get_global_rect(), screen])
 	var champ: OptionButton = select._bot_controls[0][1]["champ"]
-	_check(screen.encloses(champ.get_global_rect()), "5v5: bot champion pickers are inside the window")
+	_check(screen.encloses(champ.get_global_rect()), "5v5: bot Voyager pickers are inside the window")
 	var win: Rect2 = select._grid_scroll.get_global_rect()
-	_check(win.size.y < 300.0, "the champion window is compact (%.0f px tall)" % win.size.y)
+	_check(win.size.y < 300.0, "the Voyager window is compact (%.0f px tall)" % win.size.y)
 	var last: Control = select._cards[select._cards.size() - 1]
 	select._select(select._cards.size() - 1)
 	for f in 3:
 		await get_tree().process_frame
 	win = select._grid_scroll.get_global_rect()
-	_check(win.encloses(last.get_global_rect()), "picking the last champion scrolls it into view")
+	_check(win.encloses(last.get_global_rect()), "picking the last Voyager scrolls it into view")
 	await _shot("select_5v5_scrolled.png")
 	# The dropdowns list icons with names: open a spell list and a bot's champion list.
 	var spell_pick: OptionButton = select._spell_picker._slot_picks[0]
@@ -85,7 +85,7 @@ func _run() -> void:
 	var relic_pick: OptionButton = select._relic_picks[0]
 	_check(relic_pick.item_count == Relics.all().size() and relic_pick.get_item_icon(0) != null, "the relic dropdowns list every relic with an icon")
 	var bot_pick: OptionButton = select._bot_controls[1][2]["champ"]
-	_check(bot_pick.get_item_icon(1) != null and bot_pick.get_item_icon(0) != null, "bot champion dropdowns show portraits")
+	_check(bot_pick.get_item_icon(1) != null and bot_pick.get_item_icon(0) != null, "bot Voyager dropdowns show portraits")
 	spell_pick.show_popup()
 	for f in 3:
 		await get_tree().process_frame
