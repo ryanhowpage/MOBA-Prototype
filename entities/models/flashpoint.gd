@@ -14,7 +14,6 @@ var _halo: MeshInstance3D
 func _build() -> void:
 	humanoid({"hip": 0.82, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.5, "torso_h": 0.6, "torso_d": 0.38, "head_r": 0.18, "arm_w": 0.16, "arm_len": 0.5})
 	stride = 0.45
-	step_rate = 9.0
 	# Padded, rounded body over the box torso.
 	part(sphere(0.38, 14), mat_hull, Vector3(0, 0.48, 0), Vector3.ZERO, Vector3(1.05, 1.0, 0.85), torso)
 	part(torus(0.34, 0.39, 18), mat_team, Vector3(0, 0.25, 0), Vector3.ZERO, Vector3(1.05, 0.4, 0.85), torso)

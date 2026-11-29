@@ -22,7 +22,6 @@ func _build() -> void:
 	humanoid({"hip": 0.9, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.38, "torso_h": 0.5, "torso_d": 0.26, "head_r": 0.0, "arm_w": 0.11, "arm_len": 0.58})
 	stride = 0.55
 	arm_swing = 0.45
-	step_rate = 10.0
 	# Overlapping drone-shell plates down the torso and thighs, each with an eye.
 	var rows := [[0.5, 3], [0.32, 3], [0.14, 2]]
 	for r in rows:

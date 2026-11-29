@@ -23,7 +23,6 @@ func _build() -> void:
 	humanoid({"hip": 1.0, "hip_w": 0.13, "leg_w": 0.15, "torso_w": 0.42, "torso_h": 0.62, "torso_d": 0.28, "head_r": 0.0, "arm_w": 0.12, "arm_len": 0.66})
 	stride = 0.4
 	arm_swing = 0.2
-	step_rate = 7.5
 	var gold := DarkRelay.glow_mat(Color(1.0, 0.82, 0.4), 1.2)
 	# Gold trim at the joints and a long tabard front and back.
 	for leg in [leg_l, leg_r]:
