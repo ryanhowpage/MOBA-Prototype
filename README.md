@@ -110,6 +110,12 @@ everyone goes back to the lobby (same seats) for the next draft.
   for empty seats; when your timer runs out you get the champion you were
   hovering, or a random one. Timers and ban counts are in
   `data/draft_rules.tres`.
+- **Your name:** the top of the Multiplayer screen holds your in-game name
+  (3 to 16 letters, digits, spaces, `-`, `_` or `.`), checked as you type and
+  saved to `user://profile.cfg`. It shows in the lobby and draft and floats over
+  your champion instead of the champion's name (offline too); bots show their
+  champion's name marked "(Bot)". The server cleans names up and numbers
+  duplicates ("Ryan 2"). Test: `godot --headless --path . res://tests/player_names_smoke.tscn`.
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its champion, level, gold and items.
 - **Host game:** Multiplayer > Host game starts a server in the background on
@@ -208,6 +214,7 @@ lobby and the next draft.
 
 **HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D/A and stats. The minimap (bottom right) shows the lane, structures, minions, champions, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard. When the match ends, the post-game screen takes over (see [Post-game stats and MVP](#post-game-stats-and-mvp)).
 
+Every champion has a thin mana bar under its health bar (champions without mana have none); online, other champions' mana arrives as a share of their maximum in each snapshot.
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy cooldowns don't show over their heads. In 1v1 single player you can turn on **Show enemy cooldowns** on champion select (off by default) to practice cooldown trading: an enemy's ability and spell cooldowns then appear under its health bar once you've seen them used. Test: `godot --headless --path . res://tests/enemy_cooldowns_smoke.tscn`.
 

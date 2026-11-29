@@ -6,8 +6,8 @@ extends Node
 ## three on The Delta; switching to Relay Prime 5v5 makes it two teams of
 ## five and back to The Delta three teams again; The Delta refuses more than
 ## three a team; and the match starts on the triangle with all three teams'
-## towers and cores, our champion, and both enemy teams' champions sent to
-## the scoreboard.
+## towers and cores, our champion (with our player name), and both enemy
+## teams' champions sent to the scoreboard as bots.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -72,6 +72,14 @@ func _start() -> void:
 	_check(teams.size() == 3 and cores == 3, "all three teams' towers and cores are there (%d cores)" % cores)
 	_check(_known.has(_net.my_champ_id), "our champion is drawn")
 	_check(_roster.size() == 9, "the scoreboard lists all nine champions (%d)" % _roster.size())
+	# Player names on the triangle: ours comes back, the eight bots carry none.
+	var mine: Dictionary = _known.get(_net.my_champ_id, {})
+	_check(str(mine.get("ign", "")).begins_with(PlayerProfile.player_name()), "our champion carries our player name (%s)" % mine.get("ign", "?"))
+	var bots := 0
+	for r in _roster:
+		if r.size() > 14 and r[0] != _net.my_champ_id and str(r[14]) == "":
+			bots += 1
+	_check(bots == 8, "the other eight champions are listed as bots (%d)" % bots)
 	_finish()
 
 

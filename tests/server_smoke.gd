@@ -8,7 +8,8 @@ extends Node
 ## res://data/x.tres, default Ember) and checks: the lobby seats us, the draft
 ## runs, it is given that champion, it sees its own
 ## team and the structures but not enemy champions across the map (fog of war),
-## its private state arrives, and a move order moves its champion.
+## its private state arrives, our player name comes back on our champion,
+## and a move order moves its champion.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -79,6 +80,10 @@ func _run() -> void:
 		await _wait(0.1)
 		t += 0.1
 	_check(_net.lobby.get("team", -1) >= 0, "the lobby seats us (team %d, seat %d)" % [_net.lobby.get("team", -1), _net.lobby.get("seat", -1)])
+	var seat_name := ""
+	if _net.lobby.get("team", -1) >= 0:
+		seat_name = str(_net.lobby.seats[_net.lobby.team][_net.lobby.seat].get("name", ""))
+	_check(seat_name.begins_with(PlayerProfile.player_name()), "the lobby shows our player name (%s)" % seat_name)
 	while _net.my_champ_id == 0 and t < 60.0:
 		await _wait(0.1)
 		t += 0.1
@@ -100,6 +105,11 @@ func _run() -> void:
 	_check(enemy_champs == 0, "enemy champions at their fountain are hidden by fog")
 	_check(structures >= 4, "towers and cores are always visible (%d)" % structures)
 	_check(_me.has("gold") and _me.has("cooldowns"), "private state arrives (gold %s)" % _me.get("gold"))
+	# Player names: ours (PlayerProfile) reaches the server and comes back on
+	# our champion; the snapshot carries our mana share.
+	_check(str(mine.get("ign", "")).begins_with(PlayerProfile.player_name()), "our champion carries our player name (%s)" % mine.get("ign", "?"))
+	var my_row: Array = _rows.get(_net.my_champ_id, [])
+	_check(my_row.size() > 9 and my_row[9] > 0, "snapshots carry our mana share (%s / 255)" % (my_row[9] if my_row.size() > 9 else "?"))
 	_check(_me.get("items", []).has("scout_ward"), "the free Scout Ward is in our ward slot")
 
 	var row: Array = _rows.get(_net.my_champ_id, [])

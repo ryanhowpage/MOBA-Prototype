@@ -222,7 +222,10 @@ func _make_unit(d: Dictionary):
 	match d.kind:
 		"champion":
 			var spawn: Vector2 = d.get("spawn", Vector2(d.x, d.z))
-			return _make_champion(d.id, team, d.get("data", ""), spawn, Vector3(d.x, 0.0, d.z))
+			var c = _make_champion(d.id, team, d.get("data", ""), spawn, Vector3(d.x, 0.0, d.z))
+			if c != null:
+				c.player_name = str(d.get("ign", ""))
+			return c
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
@@ -367,6 +370,9 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
 		if u.is_champion:
 			u.level = maxi(1, r[8])
+			# Our own mana comes exactly in the private state.
+			if u != player:
+				u.net_mana_ratio = r[9] / 255.0
 			u.dashing = flags & DedicatedServer.FLAG_DASHING != 0
 			if u != player:
 				# Keep the local countdown going; a fresh recall starts full.
@@ -518,6 +524,8 @@ func _apply_roster(rows: Array) -> void:
 			c.assists = r[12]
 		if r.size() > 13:
 			c.bounty = r[13]
+		if r.size() > 14:
+			c.player_name = str(r[14])
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.
