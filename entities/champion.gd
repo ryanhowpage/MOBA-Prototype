@@ -790,8 +790,12 @@ func _simulate(delta: float) -> void:
 	if passive_stacks > 0:
 		passive_stack_left -= delta
 		if passive_stack_left <= 0.0:
+			var was_full: bool = passive_stacks >= maxi(data.passive.count, 1) if data != null and data.passive != null else false
 			passive_stacks = 0
 			passive_stack_left = 0.0
+			if was_full:
+				# Online, other players' puppets drop the charged look on this.
+				Game.emit_fx("passive", self, null, {"effect": "charged_off"})
 
 	if at_fountain():
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
@@ -1949,8 +1953,14 @@ func _release_attack(t) -> void:
 	if p != null and p.trigger == "attack_stacks" and t != null and not t.is_structure and not t.is_ward:
 		var full := maxi(p.count, 1)
 		shock = passive_stacks >= full and passive_cooldown_left <= 0.0
+		var was := passive_stacks
 		passive_stacks = mini(passive_stacks + 1, full)
 		passive_stack_left = p.stack_duration
+		if was < full and passive_stacks >= full:
+			# Fully charged: a flash on Coil, and online other players'
+			# puppets pick up the charged look from this event (BETA has no
+			# status flag bit left for it).
+			Game.emit_fx("passive", self, null, {"effect": "charged_on"})
 	var charged := 0.0
 	if p != null and p.trigger == "charged_attack" and t != null and not t.is_structure and passive_cooldown_left <= 0.0:
 		charged = p.amount_for(self)
@@ -2301,6 +2311,8 @@ func _on_death(killer) -> void:
 	bonus_missing_hp_ratio = 0.0
 	spellblade_time = 0.0
 	_charged_landing.clear()
+	if data != null and data.passive != null and data.passive.trigger == "attack_stacks" and passive_stacks >= maxi(data.passive.count, 1):
+		Game.emit_fx("passive", self, null, {"effect": "charged_off"})
 	passive_stacks = 0
 	passive_stack_left = 0.0
 	knocked = false
