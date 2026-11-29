@@ -239,6 +239,56 @@ def stun_hit():
 
 
 @sfx
+def passive_proc():
+    """A passive firing: a soft two-note chime. The mix row for every
+    Voyager's own passive sounds (core/audio.gd play_passive)."""
+    a = osc(1047, 0.2, "sine") * perc(int(SR * 0.2), decay=0.07)
+    b = osc(1568, 0.25, "sine") * perc(int(SR * 0.25), decay=0.08)
+    return space(mix(a * 0.4, at(b * 0.35, 0.05)), 0.25)
+
+
+@sfx
+def root_hit():
+    """Root (Ballast Plating): cargo straps cinch tight, a metal clank and a
+    low ratchet, so it reads as held in place rather than stunned."""
+    d = 0.5
+    n = int(SR * d)
+    clank = fm(sweep(320, 260, 0.25), 2.76, 4 * perc(int(SR * 0.25), decay=0.03)) * perc(int(SR * 0.25), decay=0.08)
+    ratchet = mix(*[at(bandpass(noise(0.02), 1500, 5000) * perc(int(SR * 0.02), decay=0.004) * (1 - k / 8), 0.06 + k * 0.03) for k in range(6)])
+    thud = osc(sweep(110, 55, d), shape="sine") * perc(n, decay=0.12) * 0.7
+    return space(mix(clank * 0.7, ratchet * 0.8, thud), 0.18)
+
+
+@sfx
+def knockup_hit():
+    """Knock-up (Anchor Drop): a heavy ground thump that throws the target up,
+    with a rising whoosh."""
+    d = 0.55
+    n = int(SR * d)
+    thump = drive(osc(sweep(120, 40, d), shape="sine"), 2.5) * perc(n, decay=0.15)
+    lift = lp2(noise(d), sweep(400, 4000, d)) * env(n, 0.02, 0.25, 0.2, 0.15) * 0.6
+    return space(mix(thump, lift), 0.2)
+
+
+@sfx
+def cleanse():
+    """A cleanse landing (Broadcast): a bright glassy shimmer up and away."""
+    d = 0.45
+    n = int(SR * d)
+    parts = [at(osc(f, 0.3, "sine") * perc(int(SR * 0.3), decay=0.1) * 0.35, i * 0.04) for i, f in enumerate([1568, 2093, 2637, 3136])]
+    air = bandpass(noise(d), 5000, 11000) * env(n, 0.05, 0.15, 0.1, 0.2) * 0.2
+    return space(mix(*parts, air), 0.3)
+
+
+@sfx
+def cooldown_reset():
+    """An ability back up at once (a takedown reset): a quick rising double ping."""
+    a = osc(sweep(900, 1400, 0.08), shape="tri") * perc(int(SR * 0.08), decay=0.04)
+    b = osc(1800, 0.18, "sine") * perc(int(SR * 0.18), decay=0.06)
+    return space(mix(a * 0.6, at(b * 0.7, 0.07)), 0.22)
+
+
+@sfx
 def hook_hit():
     d = 0.35
     n = int(SR * d)

@@ -37,6 +37,10 @@ extends Resource
 ##             cast_range (never the caster) at `speed`; on arrival, for
 ##             `duration` seconds, `guard_share` of the damage that ally takes
 ##             goes to the caster instead.
+## guard_allies: every other allied champion within `ally_radius` of the caster
+##             sends `guard_share` of the damage it takes to the caster for
+##             `duration` seconds; the caster gets `resist_buff` Kinetic Resist
+##             and Energy Resist for as long (Keel's Last Line).
 ## grapple:   a skillshot that passes through minions; the first enemy champion
 ##             it hits is slowed and the caster dashes to it at `speed`. An item
 ##             active that misses gets half its cooldown back.
@@ -78,7 +82,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "guard_allies") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -136,6 +140,45 @@ extends Resource
 ## KIN and NRG ratios: damage is multiplied by 1 + this x heal_shield_power
 ## (2.0 with +16% heal and shield power = +32% damage).
 @export var heal_shield_power_ratio := 0.0
+## ally_heal: heals this share more for each allied Voyager who is dead
+## (Chorus's Broadcast).
+@export var heal_per_dead_ally := 0.0
+## ally_shield: shielded Voyagers also get this much Kinetic Resist and Energy
+## Resist while the shield lasts (Lumen's Halo Field). guard_allies: the
+## caster gets it for the duration (Keel's Last Line).
+@export var resist_buff := 0.0
+@export var resist_buff_per_rank := 0.0
+## Extra damage (or shield) as a share of the caster's bonus Kinetic Resist
+## plus bonus Energy Resist (Ballast).
+@export var resist_ratio := 0.0
+## engage_dash: also shields the caster for this much (plus bonus_hp_ratio of
+## its bonus health) for `duration` seconds, plus self_shield_per_target for
+## each enemy Voyager within `radius` of where it lands (Regolith's Ram Boost).
+@export var self_shield := 0.0
+@export var self_shield_per_rank := 0.0
+@export var self_shield_per_target := 0.0
+@export var self_shield_per_target_per_rank := 0.0
+@export var bonus_hp_ratio := 0.0
+## shield: also roots every enemy within `radius` of the caster for this many
+## seconds, and the caster gains perm_hp_per_champion max health for the rest
+## of the match for each enemy Voyager caught (Ballast Plating).
+@export var root_duration := 0.0
+@export var perm_hp_per_champion := 0.0
+## The stun is a knock-up: hit enemies are thrown into the air for
+## stun_duration (Keel's Anchor Drop).
+@export var knockup := false
+## ally_shield: the caster also dashes to the chosen target at `speed`, and the
+## target can be an allied minion as well as a Voyager (Keel's Brace).
+@export var dash_to_ally := false
+## area: a shockwave past `radius` out to this many meters slows the enemies
+## it reaches (no damage).
+@export var shockwave_radius := 0.0
+@export var shockwave_slow_pct := 0.0
+@export var shockwave_slow_duration := 0.0
+## ally_pull: the reeled ally takes this share less damage for `duration`
+## seconds (Keel's Tow Cable).
+@export var damage_cut_pct := 0.0
+@export var damage_cut_pct_per_rank := 0.0
 
 @export_group("Tethers, pins and corridors")
 ## hook: the enemy hit is leashed to the caster for this many seconds. If it
@@ -220,6 +263,12 @@ extends Resource
 @export var rank_levels: PackedInt32Array = PackedInt32Array()
 
 
+## Kinds that move the caster on their own: a rooted caster can't use them.
+func is_mobility() -> bool:
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple"] \
+		or (kind == "ally_shield" and dash_to_ally)
+
+
 func is_ultimate() -> bool:
 	return key == "R"
 
@@ -258,6 +307,10 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
 	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
 	c.pin_stun = maxf(0.0, pin_stun + pin_stun_per_rank * n)
+	c.resist_buff = resist_buff + resist_buff_per_rank * n
+	c.self_shield = self_shield + self_shield_per_rank * n
+	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
+	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)
 	for f in mods:
 		if not (f in c):
 			continue
