@@ -11,6 +11,11 @@ extends Control
 ## column, sized in pixels from the column's own width, keeps the menu text
 ## readable at any window size. A caption in the bottom corner names the
 ## champions on screen. Presentation only.
+##
+## The slow zoom runs in a vertex shader (ZOOM_SHADER), not through the
+## Control's scale: Godot snaps Control transforms to whole pixels, so scaling
+## the TextureRect made the picture creep in one-pixel jumps and look shaky.
+## The shader moves it by fractions of a pixel, so the drift is smooth.
 
 ## Seconds a slide shows before the next one starts fading in.
 const HOLD := 7.0
@@ -27,6 +32,19 @@ const SLIDES := [
 	["res://art/menu/menu_04_salvage.jpg", ["salvor", "keel", "glass"], ["ballast", "rivet", "kite"]],
 	["res://art/menu/menu_05_breach.jpg", ["breach", "vesper", "rime"], ["corona", "ember", "gravel"]],
 ]
+
+## Zooms the picture about `pivot` (in the rect's local pixels) by `zoom`,
+## below the pixel snapping, so the motion stays sub-pixel smooth.
+const ZOOM_SHADER := """
+shader_type canvas_item;
+uniform float zoom = 1.0;
+uniform vec2 pivot = vec2(0.0);
+void vertex() {
+	VERTEX = pivot + (VERTEX - pivot) * zoom;
+}
+"""
+
+static var _zoom_shader: Shader = null
 
 ## The menu column this art sits behind; the readability band follows its width.
 var column: Control = null
@@ -93,8 +111,28 @@ func _picture() -> TextureRect:
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _zoom_shader == null:
+		_zoom_shader = Shader.new()
+		_zoom_shader.code = ZOOM_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _zoom_shader
+	t.material = m
 	add_child(t)
 	return t
+
+
+## Sets how far `t` has zoomed in (1.0 = not at all).
+func _set_zoom(t: TextureRect, z: float) -> void:
+	(t.material as ShaderMaterial).set_shader_parameter("zoom", z)
+
+
+## Zoom of `t` right now (for tests).
+func zoom_of(t: TextureRect) -> float:
+	return float((t.material as ShaderMaterial).get_shader_parameter("zoom"))
+
+
+func _set_pivot(t: TextureRect) -> void:
+	(t.material as ShaderMaterial).set_shader_parameter("pivot", size * Vector2(t.get_meta("pivot_x", 0.5), 0.5))
 
 
 ## Dark band down the middle, behind the menu column: solid under the column,
@@ -145,15 +183,15 @@ func _layout() -> void:
 	_band.position = Vector2((size.x - w) * 0.5, 0)
 	_band.size = Vector2(w, size.y)
 	for t in [_front, _back]:
-		t.pivot_offset = size * Vector2(t.get_meta("pivot_x", 0.5), 0.5)
+		_set_pivot(t)
 
 
 func _show(t: TextureRect, i: int) -> void:
 	t.texture = _slides[i][0]
 	# Alternate the side each slide drifts toward.
 	t.set_meta("pivot_x", 0.35 if i % 2 == 0 else 0.65)
-	t.pivot_offset = size * Vector2(t.get_meta("pivot_x"), 0.5)
-	t.scale = Vector2.ONE
+	_set_pivot(t)
+	_set_zoom(t, 1.0)
 	t.set_meta("t0", _clock)
 	_caption.text = _slides[i][1]
 
@@ -167,7 +205,7 @@ func _process(delta: float) -> void:
 	var life := HOLD + FADE * 2.0
 	for t in [_front, _back]:
 		if t.modulate.a > 0.0:
-			t.scale = Vector2.ONE * (1.0 + ZOOM * minf((_clock - float(t.get_meta("t0", _clock))) / life, 1.0))
+			_set_zoom(t, 1.0 + ZOOM * minf((_clock - float(t.get_meta("t0", _clock))) / life, 1.0))
 	if _slides.size() < 2:
 		return
 	if not _fading and _time >= HOLD + FADE:
