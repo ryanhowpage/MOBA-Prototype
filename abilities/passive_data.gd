@@ -82,6 +82,9 @@ extends Resource
 @export_enum("", "shield_allies", "heal_allies", "damage_enemies", "slow_target", "haste_self") var alternate_effect: String = ""
 ## Radius for the alternate effect (0 = use `radius`).
 @export var alternate_radius := 0.0
+## Names shown on the HUD for which of the two comes next (Chorus's chords).
+@export var effect_label := ""
+@export var alternate_label := ""
 
 @export_group("Trigger")
 ## attack_count: fires on every Nth landed auto-attack.

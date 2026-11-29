@@ -639,6 +639,7 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	c.passive_alternate = bool(me.get("chord", false))
 	if c.samples_collected != int(me.get("samples", 0)):
 		c.samples_collected = int(me.get("samples", 0))
 		for k in c.base_abilities:
