@@ -108,7 +108,7 @@ func _physics_process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	# R restarts an offline match; online the server starts the next one.
-	if Game.game_over and event.is_action_pressed("restart"):
+	if Game.game_over and Keybinds.pressed(event, "restart"):
 		get_viewport().set_input_as_handled()
 
 

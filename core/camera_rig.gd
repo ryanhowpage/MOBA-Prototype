@@ -1,6 +1,7 @@
 class_name CameraRig
 extends Camera3D
-## Fixed-angle camera. Locked to the player by default (Y toggles).
+## Fixed-angle camera. Locked to the player by default (Y toggles; keys are
+## the defaults, remappable in Settings > Key bindings).
 ## When unlocked, move the mouse to a screen edge to pan. Hold Space to
 ## center on your champion. Mouse wheel zooms.
 ## Left-click or drag on the minimap to look somewhere else: while locked the
@@ -27,12 +28,11 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom = clampf(zoom - 0.08, 0.6, 1.5)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = clampf(zoom + 0.08, 0.6, 1.5)
-	elif event.is_action_pressed("toggle_camera_lock"):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		zoom = clampf(zoom - 0.08, 0.6, 1.5)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		zoom = clampf(zoom + 0.08, 0.6, 1.5)
+	elif Keybinds.pressed(event, "toggle_camera_lock"):
 		locked = not locked
 
 
