@@ -2,6 +2,17 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "21fb1ff",
+			"date": "2026-11-29",
+			"commit": "21fb1ff",
+			"title": "Null and Salvor buffs (BETA test)",
+			"notes": [
+				"Null: Event Void deals 160 (+80 per rank), up from 120 (+60). Fade's cooldown is 13 s, down from 16 s.",
+				"Salvor: Reel In deals 160 (+80 per rank), up from 120 (+60), and stuns for 0.75 s, up from 0.5 s. Hull Patch shields 140, up from 110.",
+				"Both had among the lowest win rates in 120 bot matches (about 31%). Testing them in the BETA before they go to the main client."
+			]
+		},
+		{
 			"build": "fc61208",
 			"date": "2026-11-29",
 			"commit": "fc61208",
