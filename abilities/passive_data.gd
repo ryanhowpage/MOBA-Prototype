@@ -75,7 +75,16 @@ extends Resource
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "toward_haste", "repairs") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs") var effect: String = "stats"
+## When set, every other time the passive fires it does this effect instead of
+## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
+## Shares amount and duration with `effect`.
+@export_enum("none", "shield_allies", "heal_allies", "damage_enemies", "slow_target", "haste_self") var alternate_effect: String = "none"
+## Radius for the alternate effect (0 = use `radius`).
+@export var alternate_radius := 0.0
+## Names shown on the HUD for which of the two comes next (Chorus's chords).
+@export var effect_label := ""
+@export var alternate_label := ""
 
 @export_group("Trigger")
 ## attack_count: fires on every Nth landed auto-attack.
@@ -149,6 +158,11 @@ extends Resource
 
 
 ## The effect's number for `champ` right now.
+## True if this passive alternates between `effect` and `alternate_effect`.
+func has_alternate() -> bool:
+	return alternate_effect != "" and alternate_effect != "none"
+
+
 func amount_for(champ) -> float:
 	var samples = champ.get("samples_collected")
 	return amount + amount_per_level * (champ.level - 1) + ad_ratio * champ.attack_damage \

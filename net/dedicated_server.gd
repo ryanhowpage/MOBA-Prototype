@@ -129,7 +129,7 @@ signal disconnected
 ## 33: spectators (BETA).
 ## 34: BETA takes in main's 30 (playtest notes), on top of BETA's 33.
 ## 35: BETA takes in main's 31 (smaller snapshot rows, roster changes).
-const PROTOCOL_VERSION := 35
+const PROTOCOL_VERSION := 36
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1251,6 +1251,7 @@ func _private_state(c) -> Dictionary:
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
+		"chord": c.passive_alternate,
 		"objectives": ObjectiveTimers.known(c.team),
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),

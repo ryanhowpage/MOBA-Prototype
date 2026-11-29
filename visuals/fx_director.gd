@@ -87,6 +87,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			if info.has("dur"):
 				ev["dur"] = info["dur"]
 		ev["tgt"] = info.get("target")
+		# Alternating passives (Chorus): which effect comes next, so puppets show it.
+		if kind == "passive" and unit != null and unit.get("passive_alternate") != null \
+				and unit.data != null and unit.data.passive != null and unit.data.passive.has_alternate():
+			ev["ch"] = 1 if unit.passive_alternate else 0
 	elif a != null:
 		ev["st"] = FxCatalog.key_for(caster, a, info)
 		ev["ak"] = a.kind
@@ -115,6 +119,9 @@ static func play(ev: Dictionary) -> void:
 		"ability_hit", "spell_hit":
 			AbilityFx.impact(ev)
 		"passive":
+			var pu = ev.get("unit")
+			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
+				pu.passive_alternate = int(ev["ch"]) == 1
 			AbilityFx.passive(ev)
 		"recall_depart":
 			RecallFx.depart(ev)

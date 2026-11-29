@@ -156,6 +156,8 @@ var amplify_time := 0.0
 
 ## Passive state: internal cooldown left and auto-attacks counted.
 var passive_cooldown_left := 0.0
+## Passives with an alternate_effect: true when the next firing uses it.
+var passive_alternate := false
 var attack_counter := 0
 ## Field samples (PassiveData "Field samples"): how many this champion's
 ## team has collected for it, and the match time the next one drifts in.
@@ -1493,10 +1495,15 @@ func passive_condition_met(p: PassiveData, target) -> bool:
 
 func _fire_passive(p: PassiveData, target) -> void:
 	passive_cooldown_left = p.cooldown
-	Game.emit_fx("passive", self, null, {"target": target})
+	var eff: String = p.effect
+	if p.has_alternate():
+		if passive_alternate:
+			eff = p.alternate_effect
+		passive_alternate = not passive_alternate
+	Game.emit_fx("passive", self, null, {"target": target, "effect": eff})
 	var amt := p.amount_for(self)
 	var t_ok: bool = target != null and is_instance_valid(target) and target.alive and target.team != team
-	match p.effect:
+	match eff:
 		"bonus_damage":
 			if t_ok:
 				target.take_damage(amt, self, p.damage_type_id())
@@ -1519,11 +1526,11 @@ func _fire_passive(p: PassiveData, target) -> void:
 					continue
 				# Per-mode boost for what you give allies (ModeRules), not yourself.
 				var given: float = amt if u == self else amt * Game.mode_rules().ally_heal_shield_mult
-				if p.effect == "heal_allies":
+				if eff == "heal_allies":
 					u.heal(given, self)
 				else:
 					u.grant_shield(given, p.duration, self)
-				Relics.on_support(self, u, "heal" if p.effect == "heal_allies" else "shield")
+				Relics.on_support(self, u, "heal" if eff == "heal_allies" else "shield")
 		"haste_self":
 			apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
 		"mana_restore":
@@ -1538,6 +1545,13 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"shred_target":
 			if t_ok:
 				target.apply_shred(p.shred_pct, 1, p.shred_max_stacks, p.duration)
+		"damage_enemies":
+			# Enemy champions around this one (alternate_radius when it's the alternate).
+			var r: float = p.alternate_radius if eff == p.alternate_effect and p.alternate_radius > 0.0 else p.radius
+			for e in Game.enemies_of(team):
+				if is_instance_valid(e) and e.alive and e.is_champion \
+						and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
+					e.take_damage(amt, self, p.damage_type_id())
 	if p.reveal_duration > 0.0 and t_ok:
 		target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
 

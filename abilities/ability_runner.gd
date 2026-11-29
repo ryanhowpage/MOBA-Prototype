@@ -194,6 +194,15 @@ static func ally_recipients(caster, t, a: AbilityData) -> Array:
 	return out
 
 
+## How many allied champions of `caster` are dead right now.
+static func dead_allies(caster) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == caster.team and u != caster and not u.alive:
+			n += 1
+	return n
+
+
 ## The living allied champion nearest `point` within `max_range` of the caster,
 ## or the caster itself when no ally qualifies.
 static func ally_target(caster, point: Vector3, max_range: float):
@@ -455,6 +464,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"ally_heal":
 			# With a duration, the heal is spread over that time.
 			var amount := scaled_damage(caster, a)
+			if a.heal_per_dead_ally > 0.0:
+				amount *= 1.0 + a.heal_per_dead_ally * dead_allies(caster)
 			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
 				var given: float = ally_amount(caster, u, amount)
 				if a.duration > 0.0 and u.has_method("apply_heal_over_time"):

@@ -459,6 +459,8 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.frenzy_time = t
 		"enlarged":
 			u.grow_time = t
+		"dissonant":
+			u.passive_alternate = on
 
 
 # ------------------------------------------------------------------ online

@@ -198,6 +198,7 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 	p.mana = p.max_mana * 0.5
 	p.haste_time = 0.0
 	p.passive_cooldown_left = 0.0
+	p.passive_alternate = false
 	p.attack_counter = 0
 	for k in p.cooldowns:
 		p.cooldowns[k] = 5.0
@@ -291,6 +292,15 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			await _wait(0.6)
 			ok = p.hp > hp0 + 1.0
 	_check(ok, label + ": works")
+	if pd.has_alternate() and pd.trigger == "ability_cast":
+		# Alternating passives (Chorus): the next firing does the other effect.
+		_check(p.passive_alternate, label + ": the next firing is %s" % pd.alternate_effect)
+		p.passive_cooldown_left = 0.0
+		var hp1: float = enemy.hp
+		p._passive_event("ability_cast", null)
+		if pd.alternate_effect == "damage_enemies":
+			_check(enemy.hp < hp1 - 1.0, label + ": then %s hurts a nearby enemy" % pd.alternate_effect)
+		_check(not p.passive_alternate, label + ": and then back to %s" % pd.effect)
 
 
 func _place(u, pos: Vector3) -> void:
