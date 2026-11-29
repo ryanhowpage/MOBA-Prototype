@@ -467,6 +467,10 @@ const PLATE_REF_DIST := 20.0
 const PLATE_MAX_SCALE := 2.6
 var _xray_checked := false
 static var _xray_mats := {}
+## World units the overhead stack is raised to clear another Voyager's plate.
+var plate_lift := 0.0
+var plate_lift_target := 0.0
+static var _stack_frame := -1
 
 
 ## Grows the name plate, cooldown line and bars with the camera's distance
@@ -481,10 +485,72 @@ func _update_plate_scale() -> void:
 		return
 	plate_scale = k
 	_name_label.scale = Vector3.ONE * k
-	_name_label.position.y = bar_height_offset + 0.35 * k
 	if _cd_label != null:
 		_cd_label.scale = Vector3.ONE * k
-		_cd_label.position.y = bar_height_offset - 0.35 * k
+	_place_plate()
+
+
+## Puts the name plate, health bar and cooldown line at their height, plus
+## plate_lift (raised by _stack_plates when another Voyager's plate is in the way).
+func _place_plate() -> void:
+	var k := plate_scale
+	if _name_label != null:
+		_name_label.position.y = bar_height_offset + 0.35 * k + plate_lift
+	if _cd_label != null:
+		_cd_label.position.y = bar_height_offset - 0.35 * k + plate_lift
+	if _bar_root != null:
+		_bar_root.position.y = bar_height_offset + plate_lift
+
+
+## The overhead stack's rectangle on screen (name plate down to the cooldown
+## line) before any lift, and pixels per world unit there. Null if off camera.
+func plate_screen_rect(cam: Camera3D):
+	if _name_label == null or not is_inside_tree() or not visible or not alive:
+		return null
+	var c := global_position + Vector3(0, bar_height_offset, 0)
+	if cam.is_position_behind(c):
+		return null
+	var s0 := cam.unproject_position(c)
+	var ppw := s0.distance_to(cam.unproject_position(c + cam.global_basis.y))
+	if ppw <= 0.001:
+		return null
+	var k := plate_scale
+	var name_size: Vector3 = _name_label.get_aabb().size * k
+	var w := maxf(name_size.x, bar_width * k)
+	var top := 0.35 * k + name_size.y * 0.5
+	var bottom := 0.25 * k
+	if _cd_label != null and _cd_label.text != "":
+		bottom = 0.35 * k + _cd_label.get_aabb().size.y * k * 0.5
+	return [Rect2(s0.x - w * ppw * 0.5, s0.y - top * ppw, w * ppw, (top + bottom) * ppw), ppw]
+
+
+## Once a frame: lifts Voyager plates that would overlap on screen so every
+## name stays readable (visuals/plate_stack.gd). Plates glide to their new
+## height instead of jumping.
+static func _stack_plates(vp: Viewport, delta: float) -> void:
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	var champs := []
+	var rects := []
+	var scales := []
+	for u in Game.units:
+		if not (u is Champion) or not is_instance_valid(u):
+			continue
+		var info = u.plate_screen_rect(cam) if cam != null else null
+		if info == null:
+			u.plate_lift_target = 0.0
+		else:
+			champs.append(u)
+			rects.append(info[0])
+			scales.append(info[1])
+	var lifts := PlateStack.lifts(rects)
+	for i in champs.size():
+		champs[i].plate_lift_target = lifts[i] / scales[i]
+	for u in Game.units:
+		if u is Champion and is_instance_valid(u):
+			var t: float = u.plate_lift_target
+			if not is_equal_approx(u.plate_lift, t):
+				u.plate_lift = t if absf(u.plate_lift - t) < 0.01 else lerpf(u.plate_lift, t, clampf(delta * 14.0, 0.0, 1.0))
+				u._place_plate()
 
 
 ## Lets the local player see their own and allied Voyagers through towers
@@ -517,6 +583,9 @@ func set_range_ring_visible(v: bool) -> void:
 
 func _process(delta: float) -> void:
 	_update_plate_scale()
+	if _stack_frame != Engine.get_process_frames():
+		_stack_frame = Engine.get_process_frames()
+		_stack_plates(get_viewport(), delta)
 	if not _xray_checked:
 		_apply_xray()
 	super._process(delta)
