@@ -410,4 +410,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.global_position = Vector3(dest.x, origin.y, dest.z)
 			caster._last_pos = caster.global_position
 			caster.move_target = null
+			# A blink with damage and a radius (Null's) hits enemies where it lands.
+			if a.damage > 0.0 and a.radius > 0.0:
+				_engage_land(caster, a)
 	_apply_cast_buffs(caster, a)
