@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/breach_knife.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "breach_knife"
+display_name = "Breach Knife"
+icon = ExtResource("2_icon")
+tier = "advanced"
+cost = 850
+recipe = ["iron_edge", "ruby_shard"]
+identity = "Attack damage and health"
+description = "A boarding knife with its own suit battery.\n\nAdvanced item: builds into Scrambler Blade, Riot Gauntlet, Polarity Edge and Grapnel Launcher."
+attack_damage = 12.0
+max_hp = 175.0

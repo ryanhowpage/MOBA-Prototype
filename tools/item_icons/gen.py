@@ -25,6 +25,9 @@ def frame(tier, a):
             out.append(f'<circle cx="{x}" cy="{y}" r="2.2" fill="{a}" opacity="0.85"/>')
     elif tier == "starter":
         out.append(f'<rect x="8" y="8" width="112" height="112" rx="14" fill="none" stroke="{a}" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.55"/>')
+    elif tier == "advanced":
+        # Advanced (middle tier): a solid glowing outline, no corner brackets (those mark completed items).
+        out.append(f'<rect x="8" y="8" width="112" height="112" rx="14" fill="none" stroke="{a}" stroke-width="2" opacity="0.7" filter="url(#g1)"/>')
     elif tier == "component":
         out.append(f'<rect x="8" y="8" width="112" height="112" rx="14" fill="none" stroke="{a}" stroke-width="1.5" opacity="0.5"/>')
     else:

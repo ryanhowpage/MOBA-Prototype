@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/autoloader.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "autoloader"
+display_name = "Autoloader"
+icon = ExtResource("2_icon")
+tier = "advanced"
+cost = 750
+recipe = ["iron_edge", "quick_gloves"]
+identity = "Attack damage and attack speed"
+description = "A servo feed that chambers the next shot early.\n\nAdvanced item: builds into Pulse Repeater and Burst Capacitor."
+attack_damage = 12.0
+attack_speed_pct = 0.15

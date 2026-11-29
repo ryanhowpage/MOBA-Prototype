@@ -73,11 +73,11 @@ const STAT_FIELDS := [
 	"crit_chance", "crit_damage", "spell_crit_chance", "spell_crit_damage",
 	"tenacity",
 ]
-const TIERS := ["consumable", "starter", "component", "completed"]
+const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 
 @export var id := ""
 @export var display_name := "Item"
-@export_enum("consumable", "starter", "component", "completed") var tier: String = "component"
+@export_enum("consumable", "starter", "component", "advanced", "completed") var tier: String = "component"
 ## Total price. Buying with owned components charges only the difference.
 @export var cost := 0
 ## Ids of the items this one is built from. Repeat an id to need two.

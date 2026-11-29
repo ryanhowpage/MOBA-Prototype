@@ -397,45 +397,52 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
 | Targeting Lens | Component | 400 | | +12% crit chance | Attack crit chance |
 | Overload Coil | Component | 450 | | +10% spell crit chance | Spell crit chance |
-| Pulse Repeater | Completed | 1800 | Servo Gloves x2, Vibro Knife | +50% attack speed, +15 AD | Attack much faster |
-| Hull Piercer | Completed | 1900 | Vibro Knife, Tungsten Slug | +35 AD, 35% armor pen | Pierce through enemy armor |
-| Quantum Shiv | Completed | 1900 | Vibro Knife, Tungsten Slug, Tempo Chip | +30 AD, +18 armor pen, +10 ability haste | Cut through light armor |
-| Scrambler Blade | Completed | 1700 | Vibro Knife, Vital Cell | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
-| Singularity Core | Completed | 1800 | Flux Cell x2 | +75 AP | Make spells hit harder |
-| Chrono Spindle | Completed | 1600 | Tempo Chip, Flux Cell | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
-| Hullplate Armor | Completed | 1800 | Flak Vest x2, Vital Cell | +55 armor, +200 health | Shrug off incoming damage |
-| Faraday Shroud | Completed | 1800 | Faraday Weave x2, Vital Cell | +55 energy resist, +200 health | Shrug off energy damage |
-| Failsafe Barrier | Completed | 1700 | Vital Cell x2, Flak Vest | +300 health, +10 armor, +10 energy resist; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
-| Strafe Thrusters | Completed (boots) | 950 | Mag Boots, Servo Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
-| Armored Thrusters | Completed (boots) | 900 | Mag Boots, Flak Vest | +0.7 move speed, +20 armor, +15% tenacity | Fast feet, hard to hurt |
-| Insulated Thrusters | Completed (boots) | 900 | Mag Boots, Faraday Weave | +0.7 move speed, +20 energy resist, +15% tenacity | Fast feet, shrug off spells |
-| Vector Thrusters | Completed (boots) | 900 | Mag Boots, Tempo Chip | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
-| Sabot Thrusters | Completed (boots) | 950 | Mag Boots, Tungsten Slug | +0.7 move speed, +5 AD, +12 armor pen | Fast feet, piercing hits |
-| Overcharge Thrusters | Completed (boots) | 950 | Mag Boots, Phase Lens | +0.7 move speed, +10 AP, +12 energy pen | Fast feet, piercing spells |
-| Drift Thrusters | Completed (boots) | 1000 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
+| Hull Mesh | Advanced | 800 | Flak Vest, Vital Cell | +175 health, +18 armor | Armor and health |
+| Ion Mesh | Advanced | 800 | Faraday Weave, Vital Cell | +175 health, +18 energy resist | Energy resist and health |
+| Breach Knife | Advanced | 850 | Vibro Knife, Vital Cell | +12 AD, +175 health | Attack damage and health |
+| Tempo Knife | Advanced | 750 | Vibro Knife, Tempo Chip | +12 AD, +12 ability haste | Attack damage and ability haste |
+| Autoloader | Advanced | 750 | Vibro Knife, Servo Gloves | +12 AD, +15% attack speed | Attack damage and attack speed |
+| Focus Matrix | Advanced | 800 | Flux Cell, Tempo Chip | +22 AP, +12 ability haste | Ability power and ability haste |
+| Flux Battery | Advanced | 850 | Flux Cell, Charge Cell | +22 AP, +300 mana | Ability power and mana |
+| Pulse Repeater | Completed | 1450 | Autoloader, Servo Gloves | +50% attack speed, +15 AD | Attack much faster |
+| Hull Piercer | Completed | 1450 | Vibro Knife, Tungsten Slug | +35 AD, 35% armor pen | Pierce through enemy armor |
+| Quantum Shiv | Completed | 1600 | Tempo Knife, Tungsten Slug | +30 AD, +18 armor pen, +10 ability haste | Cut through light armor |
+| Scrambler Blade | Completed | 1300 | Breach Knife | +25 AD, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut enemy healing |
+| Singularity Core | Completed | 1400 | Flux Cell x2 | +75 AP | Make spells hit harder |
+| Chrono Spindle | Completed | 1250 | Focus Matrix | +25 ability haste, +30 AP, +1.0 mana/s | Cast spells more often |
+| Hullplate Armor | Completed | 1500 | Hull Mesh, Flak Vest | +55 armor, +200 health | Shrug off incoming damage |
+| Faraday Shroud | Completed | 1500 | Ion Mesh, Faraday Weave | +55 energy resist, +200 health | Shrug off energy damage |
+| Failsafe Barrier | Completed | 1450 | Hull Mesh, Vital Cell | +300 health, +10 armor, +10 energy resist; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
+| Strafe Thrusters | Completed (boots) | 800 | Mag Boots, Servo Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
+| Armored Thrusters | Completed (boots) | 800 | Mag Boots, Flak Vest | +0.7 move speed, +20 armor, +15% tenacity | Fast feet, hard to hurt |
+| Insulated Thrusters | Completed (boots) | 800 | Mag Boots, Faraday Weave | +0.7 move speed, +20 energy resist, +15% tenacity | Fast feet, shrug off spells |
+| Vector Thrusters | Completed (boots) | 800 | Mag Boots, Tempo Chip | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
+| Sabot Thrusters | Completed (boots) | 850 | Mag Boots, Tungsten Slug | +0.7 move speed, +5 AD, +12 armor pen | Fast feet, piercing hits |
+| Overcharge Thrusters | Completed (boots) | 850 | Mag Boots, Phase Lens | +0.7 move speed, +10 AP, +12 energy pen | Fast feet, piercing spells |
+| Drift Thrusters | Completed (boots) | 900 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
 | Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 AD, +16% lifesteal | Heal big from attacks |
-| Fusion Lattice | Completed | 1600 | Charge Cell, Flux Cell | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
-| Cycle Edge | Completed | 1600 | Vibro Knife, Tempo Chip x2 | +30 AD, +20 ability haste, +1.0 mana/s | Hit hard, cast often |
-| Riot Gauntlet | Completed | 1800 | Vibro Knife, Flak Vest, Vital Cell | +20 AD, +30 armor, +150 health | Hit back and hold ground |
-| Polarity Edge | Completed | 1800 | Vibro Knife, Faraday Weave, Vital Cell | +20 AD, +30 energy resist, +150 health | Hit back against spells |
-| Fracture Emitter | Completed | 1900 | Flux Cell, Phase Lens | +55 AP, 35% energy pen | Spells pierce energy resist |
-| Pulsar Focus | Completed | 1900 | Flux Cell, Phase Lens, Tempo Chip | +50 AP, +18 energy pen, +10 ability haste | Spells punch through shields |
-| Nebula Veil | Completed | 1800 | Flux Cell, Faraday Weave x2 | +45 AP, +40 energy resist | Spell power that resists spells |
-| Signal Jammer | Completed | 1700 | Flux Cell, Vital Cell | +35 AP, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut healing with spells |
-| Lifeline Rig | Completed | 1600 | Tempo Chip, Vital Cell | +20 ability haste, +200 health, +1.5 mana/s | Cast often, stay sturdy |
-| Overclock Rail | Completed | 2100 | Targeting Lens, Vibro Knife x2 | +40 AD, +25% crit chance, +35% crit damage | Attacks crit harder |
-| Hairtrigger Carbine | Completed | 1900 | Targeting Lens, Servo Gloves x2 | +30% attack speed, +25% crit chance | Attack faster, crit often |
-| Nova Lattice | Completed | 2100 | Overload Coil, Flux Cell x2 | +60 AP, +20% spell crit chance, +30% spell crit damage | Spells crit harder |
-| Zenith Orb | Completed | 1800 | Overload Coil, Tempo Chip, Flux Cell | +40 AP, +15 ability haste, +20% spell crit chance | Spells crit, cast faster |
+| Fusion Lattice | Completed | 1250 | Flux Battery | +450 mana, +2.0 mana/s, +35 AP | Never run out of mana |
+| Cycle Edge | Completed | 1350 | Tempo Knife, Tempo Chip | +30 AD, +20 ability haste, +1.0 mana/s | Hit hard, cast often |
+| Riot Gauntlet | Completed | 1500 | Breach Knife, Flak Vest | +20 AD, +30 armor, +150 health | Hit back and hold ground |
+| Polarity Edge | Completed | 1500 | Breach Knife, Faraday Weave | +20 AD, +30 energy resist, +150 health | Hit back against spells |
+| Fracture Emitter | Completed | 1500 | Flux Cell, Phase Lens | +55 AP, 35% energy pen | Spells pierce energy resist |
+| Pulsar Focus | Completed | 1600 | Focus Matrix, Phase Lens | +50 AP, +18 energy pen, +10 ability haste | Spells punch through shields |
+| Nebula Veil | Completed | 1500 | Flux Cell, Faraday Weave x2 | +45 AP, +40 energy resist | Spell power that resists spells |
+| Signal Jammer | Completed | 1350 | Flux Cell, Vital Cell | +35 AP, +150 health; your damage to champions cuts their healing 40% for 3 s | Cut healing with spells |
+| Lifeline Rig | Completed | 1250 | Tempo Chip, Vital Cell | +20 ability haste, +200 health, +1.5 mana/s | Cast often, stay sturdy |
+| Overclock Rail | Completed | 1700 | Targeting Lens, Vibro Knife x2 | +40 AD, +25% crit chance, +35% crit damage | Attacks crit harder |
+| Hairtrigger Carbine | Completed | 1550 | Targeting Lens, Servo Gloves x2 | +30% attack speed, +25% crit chance | Attack faster, crit often |
+| Nova Lattice | Completed | 1750 | Overload Coil, Flux Cell x2 | +60 AP, +20% spell crit chance, +30% spell crit damage | Spells crit harder |
+| Zenith Orb | Completed | 1550 | Overload Coil, Focus Matrix | +40 AP, +15 ability haste, +20% spell crit chance | Spells crit, cast faster |
 | Relay Beacon | Quest reward (ward slot) | not sold | Salvager's Kit | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once; keeps paying 4 gold every 10 s until sold | More wards, longer vision |
-| Amplifier Array | Completed (active) | 1800 | Flux Cell, Tempo Chip, Servo Gloves | +30 AP, +15 ability haste, +1.0 mana/s, +8% heal and shield power; active: you or an ally within 8 m gets +25% attack speed for 5 s and 20 + 25% of your AP bonus damage on each attack and ability hit (75 s) | Power up an ally's attacks |
-| Ion Lance | Completed (active) | 1800 | Flux Cell x2, Charge Cell | +60 AP, +250 mana; active: a 12 m bolt, 100 + 50% AP damage and a 35% slow for 1.5 s (60 s) | Spell power with a ranged bolt |
-| Burst Capacitor | Completed (active) | 1900 | Servo Gloves, Vibro Knife, Siphon Needle | +20 AD, +25% attack speed, +5% lifesteal; active: +40% attack speed and +10% move speed for 4 s (75 s) | Attack speed on demand |
-| Survey Drone | Completed (active) | 1100 | Vital Cell, Tempo Chip | +150 health, +10 ability haste; active: a probe up to 25 m away reveals an 8 m circle for 4 s after 0.5 s, enemy wards included, and blinds those wards (60 s) | Scout ahead, find wards |
-| Interceptor Harness | Completed (active) | 1700 | Vital Cell, Flak Vest, Tempo Chip | +200 health, +15 armor, +15 energy resist, +10 ability haste, +8% heal and shield power; active: dash to an ally within 8 m, then take 40% of their damage for 3 s (75 s) | Dash in and take the hits |
-| Grapnel Launcher | Completed (active) | 1800 | Vibro Knife, Vital Cell, Tempo Chip | +25 AD, +150 health, +10 ability haste; active: an 8 m grapple that flies past minions, pulls you to the enemy champion it hits and slows them 25% for 1 s; a miss refunds half (80 s) | Grapple onto a target |
-| Hardlight Cocoon | Completed (active) | 1900 | Flux Cell, Flak Vest, Faraday Weave | +45 AP, +20 armor, +20 energy resist; active: stasis on yourself for 2 s (100 s) | Freeze yourself to survive |
-| Stasis Projector | Completed (active) | 2000 | Flux Cell, Tempo Chip, Vital Cell | +30 AP, +15 ability haste, +150 health, +8% heal and shield power; active: stasis on an ally within 7 m for 1.5 s (120 s) | Freeze an ally out of danger |
+| Amplifier Array | Completed (active) | 1500 | Focus Matrix, Servo Gloves | +30 AP, +15 ability haste, +1.0 mana/s, +8% heal and shield power; active: you or an ally within 8 m gets +25% attack speed for 5 s and 20 + 25% of your AP bonus damage on each attack and ability hit (75 s) | Power up an ally's attacks |
+| Ion Lance | Completed (active) | 1550 | Flux Battery, Flux Cell | +60 AP, +250 mana; active: a 12 m bolt, 100 + 50% AP damage and a 35% slow for 1.5 s (60 s) | Spell power with a ranged bolt |
+| Burst Capacitor | Completed (active) | 1550 | Autoloader, Siphon Needle | +20 AD, +25% attack speed, +5% lifesteal; active: +40% attack speed and +10% move speed for 4 s (75 s) | Attack speed on demand |
+| Survey Drone | Completed (active) | 950 | Vital Cell, Tempo Chip | +150 health, +10 ability haste; active: a probe up to 25 m away reveals an 8 m circle for 4 s after 0.5 s, enemy wards included, and blinds those wards (60 s) | Scout ahead, find wards |
+| Interceptor Harness | Completed (active) | 1400 | Hull Mesh, Tempo Chip | +200 health, +15 armor, +15 energy resist, +10 ability haste, +8% heal and shield power; active: dash to an ally within 8 m, then take 40% of their damage for 3 s (75 s) | Dash in and take the hits |
+| Grapnel Launcher | Completed (active) | 1500 | Breach Knife, Tempo Chip | +25 AD, +150 health, +10 ability haste; active: an 8 m grapple that flies past minions, pulls you to the enemy champion it hits and slows them 25% for 1 s; a miss refunds half (80 s) | Grapple onto a target |
+| Hardlight Cocoon | Completed (active) | 1550 | Flux Cell, Flak Vest, Faraday Weave | +45 AP, +20 armor, +20 energy resist; active: stasis on yourself for 2 s (100 s) | Freeze yourself to survive |
+| Stasis Projector | Completed (active) | 1650 | Focus Matrix, Vital Cell | +30 AP, +15 ability haste, +150 health, +8% heal and shield power; active: stasis on an ally within 7 m for 1.5 s (120 s) | Freeze an ally out of danger |
 
 **Critical hits:** two separate systems, both from items. *Attack crit* is for basic attacks: crit chance, and a crit deals 150% plus your crit damage. *Spell crit* is for ability damage, item actives included: spell crit chance, and a crit deals 130% plus your spell crit damage. Every champion starts at 0% for both (a champion's data file has optional starting crit fields, all 0 on the current roster). Attack crit chance caps at 100% and spell crit chance at 50%. The whole attack crits, empowered bonus included; a ranged attack rolls when it fires and the shot keeps its roll. Spells roll per target; a damage zone rolls once when cast and crits for its whole duration or not at all. Crits apply before armor and energy resist. Heals, shields, utility spells and bonus damage from talents, relics, bonds and Amplifier Array never crit, and spells don't crit structures. A crit pops a floating number with "!" (gold for attacks, cyan for spells, bigger when it's yours), a spark ring and its own sound; only crits get numbers so fights stay readable. The stat panel shows Crit (chance) in the grid and SCrit, Crit xN and SCrit xN below once you have them. Post-game rows count crits landed. Rolls happen only in the simulation (the server online) with one match-seeded generator; clients draw the server's crit events. Bots buy the crit items in the Marksman, Fighter, Assassin and Mage builds and count crits at their average when judging trades and kills. Numbers: `data/crit_rules.tres`. Test: `godot --headless --path . res://tests/crit_smoke.tscn`.
 
@@ -448,6 +455,8 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 **Salvager's Kit quest:** earn 12 gold when you damage an enemy champion (at most once every 8 s), and 4 gold when an enemy minion dies within 12 m of you without your last hit. After 500 quest gold the pouch pays a 150 gold reward, leaves its slot and becomes Relay Beacon in your ward slot, which keeps paying the 4 gold every 10 s until you sell it. While you hold it, it also pays 4 gold every 10 s on top of base passive income (alive or dead; this doesn't count toward the quest). Your gold readout shows your total passive income ("+9 / 10 s" while holding it), the item tooltip shows the passive and the reward, and the kill feed announces the reward. Tune it in `data/items/pathfinders_pouch.tres`: `passive_gold`, `passive_gold_interval` and `completion_gold` (Relay Beacon's own `passive_gold` is in `data/items/scouts_lantern.tres`). Test: `godot --headless --path . res://tests/quest_gold_smoke.tscn`.
 
 Stat notes: ability power adds to abilities, heals and shields through each ability's `ap_ratio` (Beepis's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Armor reduces kinetic damage and energy resist reduces energy damage (see Damage types below).
+
+**Item tiers:** components (300 to 450) combine into **Advanced** items (750 to 850: two components plus a 100 gold fee), and most completed items build from an Advanced item plus a component, so every purchase moves you along. Combine fees are kept low (100 to 200 on boots, 250 to 650 on completed items). The shop lists Advanced items as their own section; the bot buys them on the way to its next completed item. Nanite Reaver kept its old price.
 
 **Tenacity:** Armored Thrusters and Insulated Thrusters give 15% tenacity: stuns, slows and silences on you last 15% shorter (a slow keeps its strength). Knockbacks and pulls are not shortened, and tenacity is capped at 40% (`Champion.MAX_TENACITY`). No other item has it for now. Test: `godot --headless --path . res://tests/tenacity_smoke.tscn`.
 

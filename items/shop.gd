@@ -90,7 +90,7 @@ static func all_items() -> Array:
 	return _sorted.duplicate()
 
 
-## Buyable items of one tier ("starter", "component" or "completed"), cheapest first.
+## Buyable items of one tier (one of ItemData.TIERS), cheapest first.
 static func items_by_tier(tier: String) -> Array:
 	_ensure_loaded()
 	var out := []

@@ -304,3 +304,30 @@ GLYPHS = {
   + L('<path d="M34,40 L26,52 L34,52 L26,64 M94,40 L102,52 L94,52 L102,64"/>', 2.2, "ACC")
   + DOT(64, 90, 3) + HALO(64, 52, 22)),
 }
+
+# ---- advanced (middle tier): two components fused, so each glyph pairs their shapes
+GLYPHS.update({
+"hull_mesh": ("advanced", "tank",
+  S('<path d="M64,22 L96,34 L92,74 Q86,96 64,108 Q42,96 36,74 L32,34 Z"/>')
+  + L('<path d="M44,46 L84,46 M42,62 L86,62 M46,78 L82,78"/>', 2, "ACC") + HALO(64, 64, 18)
+  + L('<path d="M64,56 L64,72 M56,64 L72,64"/>', 4.5)),
+"ion_mesh": ("advanced", "warden",
+  S('<path d="M64,22 L96,34 L92,74 Q86,96 64,108 Q42,96 36,74 L32,34 Z"/>')
+  + L('<path d="M42,44 Q53,36 64,44 T86,44 M40,62 Q52,54 64,62 T88,62 M44,80 Q54,72 64,80 T84,80"/>', 2, "ACC")
+  + HALO(64, 62, 16) + DOT(64, 62, 5)),
+"breach_knife": ("advanced", "fighter",
+  S('<path d="M40,96 L84,30 L94,36 L54,102 Z"/><rect x="30" y="94" width="26" height="12" rx="4" transform="rotate(-34 43 100)"/>')
+  + L('<path d="M58,78 L84,38"/>', 2) + HALO(88, 86, 14) + L('<path d="M88,78 L88,94 M80,86 L96,86"/>', 4)),
+"tempo_knife": ("advanced", "fighter",
+  S('<path d="M40,96 L84,30 L94,36 L54,102 Z"/><rect x="30" y="94" width="26" height="12" rx="4" transform="rotate(-34 43 100)"/>')
+  + L('<circle cx="86" cy="86" r="13"/><path d="M86,78 L86,86 L92,90"/>', 2.5, "ACC")),
+"autoloader": ("advanced", "marksman",
+  S('<rect x="30" y="50" width="62" height="22" rx="5"/><rect x="40" y="72" width="16" height="26" rx="4"/>')
+  + L('<path d="M92,56 L104,56 M92,66 L104,66"/>', 3, "ACC") + L('<path d="M60,44 L66,36 L72,44 L78,36 L84,44"/>', 2.5)
+  + DOT(48, 61, 4)),
+"focus_matrix": ("advanced", "mage",
+  S('<path d="M64,20 L90,64 L64,108 L38,64 Z"/>') + HALO(64, 64, 22)
+  + L('<circle cx="64" cy="64" r="14"/><path d="M64,56 L64,64 L70,68"/>', 2.5, "ACC") + DOT(64, 64, 3)),
+"flux_battery": ("advanced", "mage",
+  cell(L('<path d="M68,44 L56,68 L66,68 L60,90 L76,62 L66,62 Z"/>', 2.5, "ACC") + DOT(64, 66, 3))),
+})
