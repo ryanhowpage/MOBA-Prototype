@@ -187,7 +187,7 @@ func _think_lane(hp_ratio: float) -> void:
 
 ## Spends skill points: R whenever it can be ranked, then an open talent,
 ## then one rank in each basic ability, then ChampionData.skill_priority
-## (Q, W, E order if empty).
+## (Q, W, E order if empty), then leftover points on stats.
 func _spend_skill_points() -> void:
 	for _i in 8:
 		if champ.skill_points <= 0 or not _spend_one_point():
@@ -208,13 +208,55 @@ func _spend_one_point() -> bool:
 	for k in order:
 		if champ.order_level_ability(k):
 			return true
+	if champ.has_leftover_point():
+		return champ.order_stat_point(_pick_stat_point())
 	return false
 
 
-## The talent option that best fits how this champion's kit scales: ability
-## power for spell casters, attack damage and speed for attackers, health and
-## armor or energy resist for classes that start fights or protect allies.
+## Bot stat point weights by option id (data/stat_points.tres); an id not
+## listed weighs 1. Points are spread so each option's share follows its weight.
+const STAT_WEIGHTS_DAMAGE := {"damage": 3.0, "haste": 2.0, "health": 1.0, "speed": 1.0}
+const STAT_WEIGHTS_FRONTLINE := {"health": 3.0, "haste": 2.0, "speed": 1.0, "damage": 1.0}
+
+
+## The stat option this bot is shortest on for its weights: damage first for
+## most kits, health first for classes that start fights or protect allies.
+func _pick_stat_point() -> int:
+	var weights: Dictionary = STAT_WEIGHTS_FRONTLINE if champ.data.champion_class in ["Engage", "Warden", "Tank"] else STAT_WEIGHTS_DAMAGE
+	var options: Array = StatPointRules.get_rules().options
+	var best := -1
+	var best_score := INF
+	for i in options.size():
+		if not champ.can_buy_stat_point(i):
+			continue
+		var w: float = weights.get(options[i].id, 1.0)
+		var score := (float(champ.stat_point_picks.get(options[i].id, 0)) + 1.0) / w
+		if score < best_score:
+			best_score = score
+			best = i
+	return best
+
+
+## Champion talents carry a bot_weight (data, per option): the higher one
+## wins, and a tie is a coin flip so bots don't all play the same. Options
+## without one (the default stat tree) fall back to how the kit scales:
+## ability power for spell casters, attack damage and speed for attackers,
+## health and armor or energy resist for classes that start fights or
+## protect allies.
 func _pick_talent(tier: TalentTier) -> int:
+	var weighted := []
+	var top := -INF
+	for i in tier.options.size():
+		var w: float = tier.options[i].bot_weight
+		if w <= 0.0:
+			continue
+		if w > top + 0.001:
+			top = w
+			weighted = [i]
+		elif absf(w - top) <= 0.001:
+			weighted.append(i)
+	if not weighted.is_empty():
+		return weighted[randi() % weighted.size()]
 	var ad := 0.0
 	var ap := 0.0
 	for k in champ.ability_order:
@@ -229,7 +271,7 @@ func _pick_talent(tier: TalentTier) -> int:
 		var score := 0.0
 		for st in tier.options[i].stats:
 			score += weights.get(st, 0.1)
-		if tier.options[i].ability_key != "":
+		if not tier.options[i].ability_keys().is_empty():
 			score += 0.9
 		if score > best_score:
 			best_score = score

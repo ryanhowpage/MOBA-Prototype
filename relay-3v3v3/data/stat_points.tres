@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="StatPointRules" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://data/stat_point_rules.gd" id="1_rules"]
+[ext_resource type="Script" path="res://data/stat_point_option.gd" id="2_opt"]
+
+[sub_resource type="Resource" id="opt_damage"]
+script = ExtResource("2_opt")
+id = "damage"
+display_name = "+2% attack damage and ability power"
+stats_pct = {"ability_power": 0.02, "attack_damage": 0.02}
+
+[sub_resource type="Resource" id="opt_health"]
+script = ExtResource("2_opt")
+id = "health"
+display_name = "+2% health"
+stats_pct = {"max_hp": 0.02}
+
+[sub_resource type="Resource" id="opt_haste"]
+script = ExtResource("2_opt")
+id = "haste"
+display_name = "+4 ability haste"
+stats = {"ability_haste": 4.0}
+
+[sub_resource type="Resource" id="opt_speed"]
+script = ExtResource("2_opt")
+id = "speed"
+display_name = "+2% move speed"
+stats_pct = {"move_speed": 0.02}
+
+[resource]
+script = ExtResource("1_rules")
+options = [SubResource("opt_damage"), SubResource("opt_health"), SubResource("opt_haste"), SubResource("opt_speed")]
+max_per_option = 0

@@ -129,20 +129,33 @@ func _level_tooltip() -> String:
 		lines.append("Level %d   XP %d / %d" % [champ.level, int(champ.xp), int(champ.xp_to_next())])
 	else:
 		lines.append("Level %d (max)" % champ.level)
-	if champ.skill_points > 0:
+	if champ.has_leftover_point():
+		lines.append("%d stat point%s: Ctrl + 1-4 or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s"])
+	elif champ.skill_points > 0:
 		lines.append("%d skill point%s: Ctrl + Q/W/E/R or click a gold +" % [champ.skill_points, "" if champ.skill_points == 1 else "s"])
 	var tier: TalentTier = champ.open_talent_tier()
 	if tier != null:
 		lines.append("Talent open (level %d): Ctrl+1 / Ctrl+2" % tier.level)
 	for t in champ.talent_tiers():
 		if champ.talent_picks.has(t.level):
-			lines.append("Lv %d talent: %s" % [t.level, t.options[champ.talent_picks[t.level]].display_name])
+			var opt: TalentOption = t.options[champ.talent_picks[t.level]]
+			lines.append("Lv %d talent: %s" % [t.level, opt.display_name])
+			if opt.description != "":
+				lines.append("    " + opt.description)
+	for sp in StatPointRules.get_rules().options:
+		var n: int = champ.stat_point_picks.get(sp.id, 0)
+		if n > 0:
+			lines.append("Stat points: %s x%d" % [sp.display_name, n])
 	return "\n".join(lines)
 
 
 func _ability_tooltip(a: AbilityData) -> String:
 	var base: AbilityData = champ.base_abilities.get(a.key, a)
-	return AbilityText.describe(base, champ, champ.ability_rank(a.key))
+	var text := AbilityText.describe(base, champ, champ.ability_rank(a.key))
+	if champ.has_method("talents_for"):
+		for opt in champ.talents_for(a.key):
+			text += "\n" + AbilityText.wrap_text("Talent %s: %s" % [opt.display_name, opt.text()])
+	return text
 
 func _has_champ() -> bool:
 	return champ != null and is_instance_valid(champ)
@@ -232,6 +245,9 @@ func _draw_ability(font: Font, i: int) -> void:
 	var empowered: bool = a.kind == "empower" and champ.empower_time > 0.0
 	var rank: int = champ.ability_rank(key)
 	var learnable: bool = champ.can_level_ability(key)
+	# Abilities with charges stay usable while one is left.
+	var charged: bool = a.charges > 1
+	var ready_charges: int = champ.charges_ready(key) if charged else 0
 
 	draw_rect(r, DarkRelay.HULL if not a.is_ultimate() else DarkRelay.HULL.lerp(COL_PASSIVE, 0.15))
 	var icon := AbilityIcons.champion(champ.data, a)
@@ -251,6 +267,9 @@ func _draw_ability(font: Font, i: int) -> void:
 		if not learnable and need > 0:
 			_text(font, Vector2(r.position.x, r.position.y + 54), "Lv %d" % need, 12, COL_DIM, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		border = Color(0.3, 0.3, 0.35)
+	elif left > 0.0 and charged and ready_charges > 0:
+		# A charge is coming back: a thin bar fills along the bottom.
+		draw_rect(Rect2(r.position.x, r.end.y - 4, r.size.x * (1.0 - clampf(left / full, 0.0, 1.0)), 4), Color(COL_READY, 0.8))
 	elif left > 0.0:
 		# Shade drains from the top as the cooldown runs out.
 		var shade_h: float = r.size.y * clampf(left / full, 0.0, 1.0)
@@ -275,6 +294,11 @@ func _draw_ability(font: Font, i: int) -> void:
 
 	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(16, 16)), Color(0, 0, 0, 0.75))
 	_text(font, r.position + Vector2(2, 15), key, 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	if charged and rank > 0 and not learnable:
+		# Charges ready, top right (where the learn "+" goes).
+		var badge := Rect2(r.end.x - 18, r.position.y + 2, 16, 16)
+		draw_rect(badge, Color(0, 0, 0, 0.75))
+		_text(font, badge.position + Vector2(0, 13), str(ready_charges), 13, COL_READY if ready_charges > 0 else COL_DIM, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	if a.mana_cost > 0.0 and rank > 0:
 		# Bottom left over an icon, whose damage badge sits bottom right.
 		var mana_x := 4.0 if icon != null else r.size.x - 44.0

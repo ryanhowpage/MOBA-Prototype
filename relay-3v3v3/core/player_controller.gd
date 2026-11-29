@@ -10,6 +10,7 @@ extends Node
 ## S: stop   Q/W/E/R: cast at the cursor   B: recall   C: show attack range
 ## Ctrl + Q/W/E/R: spend a skill point on that ability
 ## Ctrl + 1 / Ctrl + 2: take the left or right talent when one is open
+## Ctrl + 1-4: with a leftover skill point (nothing else to learn), buy a stat
 ## Z / X: use the first / second item active, aimed at the cursor
 ## D / F: use your first / second utility spell, aimed at the cursor (Revive
 ##        works while you're dead)
@@ -59,10 +60,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.order_level_ability(key)
 	elif key != "":
 		champ.cast(key, cam.mouse_ground_point())
-	elif event.is_action_pressed("talent_1", false, true):
-		champ.order_pick_talent(0)
-	elif event.is_action_pressed("talent_2", false, true):
-		champ.order_pick_talent(1)
+	elif _pick_key(event) >= 0:
+		_pick(_pick_key(event))
 	elif _slot_key(event) >= 0:
 		use_slot(_slot_key(event))
 	elif event.is_action_pressed("place_ward"):
@@ -116,8 +115,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.set_range_ring_visible(_show_range)
 
 
+## Ctrl + 1-4 (0-3) that `event` presses, or -1.
+func _pick_key(event: InputEvent) -> int:
+	for i in 4:
+		if event.is_action_pressed("talent_%d" % (i + 1), false, true):
+			return i
+	return -1
+
+
+## Ctrl + number: takes that talent when one is open, otherwise buys that
+## stat with a leftover skill point.
+func _pick(i: int) -> void:
+	if champ.pending_talent_tier() != null:
+		champ.order_pick_talent(i)
+	else:
+		champ.order_stat_point(i)
+
+
 ## Item slot (0-5) whose key `event` presses, or -1. Exact match, so
-## Ctrl + 1 / Ctrl + 2 still pick talents.
+## Ctrl + 1-4 still pick talents and stat points.
 func _slot_key(event: InputEvent) -> int:
 	for i in Inventory.ITEM_SLOTS:
 		if event.is_action_pressed("item_slot_%d" % (i + 1), false, true):

@@ -34,6 +34,7 @@ var _help: Label
 var _items: InventoryBar
 var _shop: ShopPanel
 var _talents: TalentPicker
+var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
 ## 5v5: your relic and its active, under the buff strip; the pick window.
@@ -64,6 +65,11 @@ func _ready() -> void:
 	_talents.champ = champ
 	add_child(_talents)
 	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -8 - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -8)
+	# Leftover skill points buy stats, in the same spot (never both at once).
+	_stat_points = StatPointPicker.new()
+	_stat_points.champ = champ
+	add_child(_stat_points)
+	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -8 - StatPointPicker.SIZE.y, 16 + StatPointPicker.SIZE.x, -8)
 
 	_items = InventoryBar.new()
 	_items.champ = champ
@@ -176,7 +182,7 @@ func _set_help_expanded(on: bool) -> void:
 		"Right-click: move / attack   A + left-click: attack-move   S: stop",
 		"Q W E R: abilities at cursor   Ctrl + Q/W/E/R: learn a rank",
 		"1-6: use the item in that slot (drag items to rearrange)   7: ward",
-		"D/F: utility spells   Z/X: item actives   Ctrl + 1/2: talent",
+		"D/F: utility spells   Z/X: item actives   Ctrl + 1-4: talent or stat point",
 		"B: recall   T: base teleport",
 		"G: recapture / pick up / use cell   H: last-hit helper",
 		"F5-F8 (or click the strip): team buffs from pool gold   8: relic",
@@ -355,7 +361,7 @@ func minimap_busy() -> bool:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items, _panel, _minimap, _talents, _buffs, _relic_picker]:
+	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	return false

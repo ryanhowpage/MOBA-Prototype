@@ -502,6 +502,7 @@ func _on_unit_died(u, killer) -> void:
 			var helpers := _assisters(u, killer_champ)
 			for c in helpers:
 				c.assists += 1
+				c.refund_takedown_cooldowns()
 				award_gold(c, econ.kill_gold * econ.assist_gold_share / helpers.size())
 		u.assist_marks.clear()
 		return
@@ -554,6 +555,9 @@ func _setup_input() -> void:
 	# Ctrl + Q/W/E/R spends a skill point on that ability (see PlayerController).
 	_add_key("talent_1", KEY_1, true)
 	_add_key("talent_2", KEY_2, true)
+	# Ctrl + 1-4 also buy a stat with a leftover skill point.
+	_add_key("talent_3", KEY_3, true)
+	_add_key("talent_4", KEY_4, true)
 	_add_key("attack_move", KEY_A)
 	_add_key("stop", KEY_S)
 	_add_key("recall", KEY_B)

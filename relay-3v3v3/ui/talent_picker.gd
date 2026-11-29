@@ -1,14 +1,16 @@
 class_name TalentPicker
 extends PanelContainer
 ## Shown while a talent tier is open and you have a skill point: two buttons,
-## one per option. Clicking one (or Ctrl+1 / Ctrl+2) takes it through
+## one per option, each with what it does to your abilities underneath.
+## Clicking one (or Ctrl+1 / Ctrl+2) takes it through
 ## Champion.order_pick_talent. Hidden otherwise.
 
-const SIZE := Vector2(264, 112)
+const SIZE := Vector2(264, 224)
 
 var champ = null
 var _title: Label
 var _buttons: Array = []
+var _texts: Array = []
 var _tier_shown := -1
 
 
@@ -37,6 +39,14 @@ func _ready() -> void:
 		b.pressed.connect(_on_pressed.bind(i))
 		v.add_child(b)
 		_buttons.append(b)
+		var t := Label.new()
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size = Vector2(SIZE.x - 16, 0)
+		t.add_theme_font_size_override("font_size", 12)
+		t.add_theme_color_override("font_color", Color(0.78, 0.82, 0.9))
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(t)
+		_texts.append(t)
 	visible = false
 
 
@@ -51,10 +61,14 @@ func _process(_delta: float) -> void:
 	_title.text = "Talent (level %d): pick one" % tier.level
 	for i in _buttons.size():
 		var b: Button = _buttons[i]
+		var t: Label = _texts[i]
 		b.visible = i < tier.options.size()
+		t.visible = b.visible
 		if b.visible:
-			b.text = "Ctrl+%d   %s" % [i + 1, tier.options[i].display_name]
-			b.tooltip_text = tier.options[i].display_name
+			var opt: TalentOption = tier.options[i]
+			b.text = "Ctrl+%d   %s" % [i + 1, opt.display_name]
+			b.tooltip_text = opt.text()
+			t.text = opt.description
 
 
 func _on_pressed(i: int) -> void:

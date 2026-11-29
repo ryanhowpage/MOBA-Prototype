@@ -4,7 +4,8 @@ extends Unit
 ## recall, death and respawn. Stats come from a ChampionData resource.
 ## Leveling works like this (numbers in data/leveling.tres): each level gives
 ## one skill point, spent through order_level_ability (an ability rank) or
-## order_pick_talent. Abilities start unlearned; R unlocks at level 6. The
+## order_pick_talent, or once neither is possible order_stat_point (a small
+## stat boost from data/stat_points.tres). Abilities start unlearned; R unlocks at level 6. The
 ## passive (ChampionData.passive) fires from the hooks in this file.
 ## Current stats are always rebuilt by recalculate_stats() from base data,
 ## level growth and items, so levels and items never overwrite each other.
@@ -63,7 +64,14 @@ var ranks := {}           ## key -> rank learned (0 = not learned yet)
 var skill_points := 1
 ## Talent tier level -> index of the option taken.
 var talent_picks := {}
-var cooldowns := {}       ## key -> seconds left
+## StatPointOption id -> points spent on it (leftover skill points, see
+## data/stat_points.tres).
+var stat_point_picks := {}
+var cooldowns := {}       ## key -> seconds left (with charges: until the next charge)
+## key -> charges ready, for abilities that hold more than one (AbilityData.charges).
+var charges := {}
+## key -> true while this cast can still get its refund_on_hit back.
+var _refund_open := {}
 var seen_abilities := {}  ## key -> true once the other team has seen it used
 
 ## Utility spells (data/spells/): two SpellData, on D (0) and F (1). Set
@@ -123,6 +131,10 @@ var channel_label := ""
 var channel_teleport := ""
 var _channel_done := Callable()
 var empower_time := 0.0
+## The empower ability waiting on the next attack, so its talent effects
+## (stun, slow, drain...) land with it; then queued until that attack lands.
+var empower_ability: AbilityData = null
+var _empower_landing: Array = []
 ## Amplifier Array and similar: bonus damage on each attack and ability hit
 ## while amplify_time lasts (see AbilityRunner "ally_amplify").
 var amplify_damage := 0.0
@@ -398,6 +410,7 @@ func _simulate(delta: float) -> void:
 
 	for k in cooldowns.keys():
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
+	_tick_charges()
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
@@ -419,6 +432,7 @@ func _simulate(delta: float) -> void:
 		if empower_time <= 0.0:
 			bonus_next_attack = 0.0
 			bonus_missing_hp_ratio = 0.0
+			empower_ability = null
 
 	if at_fountain():
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
@@ -615,7 +629,48 @@ func can_cast(key: String) -> bool:
 	if ranks.get(key, 0) <= 0:
 		return false
 	var a: AbilityData = abilities[key]
+	if a.charges > 1:
+		return charges.get(key, 0) > 0 and mana >= a.mana_cost
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
+
+
+## The cooldown `a` starts now, after ability haste.
+func cooldown_after_haste(a: AbilityData) -> float:
+	return a.cooldown * 100.0 / (100.0 + ability_haste)
+
+
+## Charges ready for `key` (abilities with one charge: 1 when off cooldown).
+func charges_ready(key: String) -> int:
+	if not abilities.has(key):
+		return 0
+	if abilities[key].charges > 1:
+		return charges.get(key, 0)
+	return 1 if cooldowns.get(key, 0.0) <= 0.0 else 0
+
+
+## Abilities with several charges: a finished cooldown adds a charge, and
+## the next one starts while any are missing.
+func _tick_charges() -> void:
+	for k in charges.keys():
+		var a: AbilityData = abilities.get(k)
+		if a == null or a.charges <= 1:
+			continue
+		if charges[k] >= a.charges:
+			charges[k] = a.charges
+			cooldowns[k] = 0.0
+		elif cooldowns[k] <= 0.0:
+			charges[k] += 1
+			if charges[k] < a.charges:
+				cooldowns[k] = cooldown_after_haste(a)
+
+
+## refund_on_hit: the first champion hit of a cast gives back that share
+## of the ability's cooldown (or of the charge being restored).
+func refund_cooldown_on_hit(a: AbilityData) -> void:
+	if a == null or not _refund_open.get(a.key, false) or not cooldowns.has(a.key):
+		return
+	_refund_open[a.key] = false
+	cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * a.refund_on_hit)
 
 
 func cast(key: String, target_point: Vector3) -> bool:
@@ -625,7 +680,13 @@ func cast(key: String, target_point: Vector3) -> bool:
 	cancel_recall()
 	cancel_attack()
 	mana -= a.mana_cost
-	cooldowns[key] = a.cooldown * 100.0 / (100.0 + ability_haste)
+	if a.charges > 1:
+		charges[key] = charges.get(key, 1) - 1
+		if cooldowns[key] <= 0.0:
+			cooldowns[key] = cooldown_after_haste(a)
+	else:
+		cooldowns[key] = cooldown_after_haste(a)
+	_refund_open[key] = a.refund_on_hit > 0.0
 	seen_abilities[key] = true
 	Game.emit_fx("cast", self, null, {"ability": a, "key": key, "point": target_point})
 	if model != null:
@@ -864,10 +925,59 @@ func order_level_ability(key: String) -> bool:
 func has_spendable_point() -> bool:
 	if skill_points <= 0:
 		return false
+	return _has_rank_or_talent() or can_buy_stat_point()
+
+
+func _has_rank_or_talent() -> bool:
 	for k in ability_order:
 		if can_level_ability(k):
 			return true
 	return pending_talent_tier() != null
+
+
+## True if a skill point has nothing else to go into (no rank can be learned
+## and no talent is open) and data/stat_points.tres offers a stat for it.
+func has_leftover_point() -> bool:
+	return skill_points > 0 and not _has_rank_or_talent() and not StatPointRules.get_rules().options.is_empty()
+
+
+## True if a leftover point can buy option `index` right now.
+func can_buy_stat_point(index: int = -1) -> bool:
+	if not has_leftover_point():
+		return false
+	var rules := StatPointRules.get_rules()
+	if index < 0:
+		for i in rules.options.size():
+			if _stat_option_open(rules, i):
+				return true
+		return false
+	return _stat_option_open(rules, index)
+
+
+func _stat_option_open(rules: StatPointRules, index: int) -> bool:
+	if index < 0 or index >= rules.options.size():
+		return false
+	return rules.max_per_option <= 0 or int(stat_point_picks.get(rules.options[index].id, 0)) < rules.max_per_option
+
+
+## Spends a leftover skill point on option `index` of data/stat_points.tres.
+func order_stat_point(index: int) -> bool:
+	if not can_buy_stat_point(index):
+		return false
+	var opt: StatPointOption = StatPointRules.get_rules().options[index]
+	skill_points -= 1
+	stat_point_picks[opt.id] = int(stat_point_picks.get(opt.id, 0)) + 1
+	Game.emit_fx("skill_learn", self, null, {"stat": opt.id})
+	recalculate_stats()
+	return true
+
+
+## Total stat points spent.
+func stat_points_spent() -> int:
+	var n := 0
+	for id in stat_point_picks:
+		n += int(stat_point_picks[id])
+	return n
 
 
 func talent_tiers() -> Array:
@@ -898,8 +1008,8 @@ func order_pick_talent(index: int) -> bool:
 	talent_picks[t.level] = index
 	Game.emit_fx("skill_learn", self, null, {"talent": t.level})
 	var opt: TalentOption = t.options[index]
-	if opt.ability_key != "":
-		_refresh_ability(opt.ability_key)
+	for k in opt.ability_keys():
+		_refresh_ability(k)
 	recalculate_stats()
 	return true
 
@@ -918,9 +1028,26 @@ func _refresh_ability(key: String) -> void:
 		return
 	var mods := {}
 	for opt in picked_talents():
-		if opt.ability_key == key and opt.ability_field != "":
-			mods[opt.ability_field] = float(mods.get(opt.ability_field, 0.0)) + opt.ability_amount
-	abilities[key] = base_abilities[key].at_rank(ranks.get(key, 0), mods)
+		opt.add_mods_for(key, mods)
+	var a: AbilityData = base_abilities[key].at_rank(ranks.get(key, 0), mods)
+	abilities[key] = a
+	if a.charges > 1:
+		if charges.has(key):
+			charges[key] = mini(charges[key], a.charges)
+		else:
+			# Gaining charges: the extra ones are ready at once.
+			charges[key] = (1 if cooldowns.get(key, 0.0) <= 0.0 else 0) + a.charges - 1
+	else:
+		charges.erase(key)
+
+
+## Talents picked so far that change ability `key`, lowest tier first.
+func talents_for(key: String) -> Array:
+	var out := []
+	for opt in picked_talents():
+		if key in opt.ability_keys():
+			out.append(opt)
+	return out
 
 
 # ---------------------------------------------------------------- passive
@@ -935,6 +1062,16 @@ func on_ability_hit(target) -> void:
 func on_takedown(victim) -> void:
 	_passive_event("takedown", victim)
 	Relics.on_takedown(self)
+	refund_takedown_cooldowns()
+
+
+## takedown_refund talents (kills and assists on enemy champions): each
+## ability gives back that share of its cooldown.
+func refund_takedown_cooldowns() -> void:
+	for k in abilities:
+		var a: AbilityData = abilities[k]
+		if a.takedown_refund > 0.0 and cooldowns.get(k, 0.0) > 0.0:
+			cooldowns[k] = maxf(0.0, cooldowns[k] - cooldown_after_haste(a) * a.takedown_refund)
 
 
 func _passive_event(trigger: String, target) -> void:
@@ -1039,6 +1176,10 @@ func _release_attack(t) -> void:
 				bonus_next_attack += p.amount_for(self)
 				passive_cooldown_left = p.cooldown
 				Game.emit_fx("passive", self, null, {"target": t})
+	if empower_ability != null:
+		# Melee attacks land inside super._release_attack; shots land later.
+		_empower_landing.append(empower_ability)
+		empower_ability = null
 	super._release_attack(t)
 	Relics.on_attack(self, t)
 	empower_time = 0.0
@@ -1140,6 +1281,17 @@ func recalculate_stats() -> void:
 	_add_bonuses(b, buff_stats)
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
+	var pct := {}
+	var sp_rules := StatPointRules.get_rules()
+	for id in stat_point_picks:
+		var opt := sp_rules.find(id)
+		if opt == null:
+			continue
+		var n := float(stat_point_picks[id])
+		for k in opt.stats:
+			b[k] = float(b.get(k, 0.0)) + float(opt.stats[k]) * n
+		for k in opt.stats_pct:
+			pct[k] = float(pct.get(k, 0.0)) + float(opt.stats_pct[k]) * n
 	var old_max_hp := max_hp
 	var old_max_mana := max_mana
 	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0))
@@ -1159,6 +1311,14 @@ func recalculate_stats() -> void:
 	energy_pen = clampf(float(b.get("energy_pen", 0.0)), 0.0, MAX_ENERGY_PEN)
 	flat_armor_pen = maxf(0.0, float(b.get("flat_armor_pen", 0.0)))
 	flat_energy_pen = maxf(0.0, float(b.get("flat_energy_pen", 0.0)))
+	# Stat points' percent bonuses scale the totals above.
+	max_hp *= 1.0 + float(pct.get("max_hp", 0.0))
+	max_mana *= 1.0 + float(pct.get("max_mana", 0.0))
+	attack_damage *= 1.0 + float(pct.get("attack_damage", 0.0))
+	ability_power *= 1.0 + float(pct.get("ability_power", 0.0))
+	armor *= 1.0 + float(pct.get("armor", 0.0))
+	energy_resist *= 1.0 + float(pct.get("energy_resist", 0.0))
+	move_speed *= 1.0 + float(pct.get("move_speed", 0.0))
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
@@ -1189,9 +1349,18 @@ func apply_wounds(strength: float, duration: float) -> void:
 	wounded_time = maxf(wounded_time, duration)
 
 
-func _on_attack_landed(_target, amount: float) -> void:
+func _on_attack_landed(target, amount: float) -> void:
 	if lifesteal > 0.0:
 		heal(amount * lifesteal)
+	if not _empower_landing.is_empty():
+		var a: AbilityData = _empower_landing.pop_front()
+		if target != null and is_instance_valid(target) and target.team != team and not target.is_structure:
+			AbilityRunner.apply_on_hit(target, a)
+			AbilityRunner.apply_talent_hit(self, target, a, amount, amount)
+			if a.stun_duration > 0.0:
+				target.mark_cc(self, a.stun_duration, true)
+			elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
+				target.mark_cc(self, a.slow_duration, false)
 
 
 func _on_damage_dealt(target, amount: float) -> void:
