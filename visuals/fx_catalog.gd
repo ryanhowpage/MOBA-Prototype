@@ -48,6 +48,8 @@ const RECIPES := {
 	"corvid:E": ["FF4A5A", "2A2E3C", "drones", "", "spiral", ""],
 	"corvid:R": ["C21E3A", "3A3F52", "drones", "reticle", "nova", ""],
 	"passive:corvid": ["5A5F78", "FF4A5A", "drones", "", "crown", ""],
+	# Flock Mark pop (BETA): the drones burst red and fold back as a shield.
+	"passive:corvid/flock_pop": ["FF2A44", "8A90B8", "drones", "", "burst", ""],
 	# Drydock: yard-yellow sparks and welding light ("rivets").
 	"drydock:Q": ["FFC83A", "FF8A20", "rivets", "", "burst", "bolt"],
 	"drydock:W": ["FFD84A", "5FC8FF", "rivets", "grid", "pillar", ""],
@@ -89,7 +91,7 @@ const RECIPES := {
 	"ballast:W": ["B87E33", "FFE0A0", "rivets", "hex", "pillar", ""],
 	"ballast:E": ["8A612B", "E0AA60", "rivets", "grid", "sigil", ""],
 	"ballast:R": ["FFAA3C", "FFF5C0", "rivets", "spokes", "nova", ""],
-	"passive:ballast": ["C08940", "FFE7A0", "rivets", "", "crown", ""],
+	"passive:ballast": ["C08940", "FFE7A0", "rivets", "cracks", "crown", ""],
 
 	"bloom:Q": ["7CF2AD", "FFB3BC", "petals", "petals", "spiral", ""],
 	"bloom:W": ["60E35A", "7CF2C7", "petals", "dots", "sigil", ""],
@@ -114,6 +116,10 @@ const RECIPES := {
 	"chorus:E": ["A070FF", "7AFFFC", "notes", "", "burst", "wave"],
 	"chorus:R": ["CE8AFF", "7AFFFC", "notes", "waves", "nova", ""],
 	"passive:chorus": ["8AA5FF", "E8D0FF", "notes", "", "crown", ""],
+	# Harmonics' two chords (BETA): Resonance is a cool blue consonant ring,
+	# Dissonance a sour pink spike (the pink of the "dissonant" status ring).
+	"passive:chorus/shield_allies": ["7AC8FF", "E8F4FF", "notes", "hex", "ring", ""],
+	"passive:chorus/damage_enemies": ["FF73B3", "B7A0FF", "notes", "cracks", "burst", ""],
 
 	"coil:Q": ["FF3AA8", "5AA0FF", "magnet", "", "implode", "claw"],
 	"coil:W": ["5A8CFF", "FF3AA8", "magnet", "rings", "ring", ""],
@@ -163,11 +169,13 @@ const RECIPES := {
 	"cordon:R": ["A0FFED", "40C9FF", "hexes", "sigil", "nova", ""],
 	"passive:cordon": ["70F0DA", "FFFFFF", "hexes", "", "crown", ""],
 
-	"keel:Q": ["3AD0CB", "E0FFFA", "wake", "chevrons", "wings", ""],
+	# Keel (BETA rework): Tow Cable reels an ally in on a cable, Last Line
+	# pulls the team's damage onto Keel, Full Escort hands off a wake.
+	"keel:Q": ["3AD0CB", "E0FFFA", "wake", "", "implode", "claw"],
 	"keel:W": ["4AB5D0", "E0FFFA", "wake", "hex", "ring", ""],
 	"keel:E": ["2A95B0", "8AF5FF", "wake", "rings", "pillar", ""],
-	"keel:R": ["60F0EB", "FFFFFF", "wake", "chevrons", "nova", ""],
-	"passive:keel": ["50C5D0", "E0FFFA", "wake", "", "crown", ""],
+	"keel:R": ["60F0EB", "FFFFFF", "wake", "hex", "pillar", ""],
+	"passive:keel": ["50C5D0", "E0FFFA", "wake", "chevrons", "wings", ""],
 
 	"kite:Q": ["83FF6A", "FF9C6A", "drones", "", "burst", "swarm"],
 	"kite:W": ["5DFF40", "FF4540", "drones", "chevrons", "wings", ""],
@@ -279,6 +287,16 @@ static func champion_id(c) -> String:
 	if d == null or d.resource_path == "":
 		return ""
 	return d.resource_path.get_file().get_basename()
+
+
+## The recipe key for passive `st` ("passive:chorus") when it fired effect
+## `pe`: its own variant ("passive:chorus/damage_enemies") if the table has
+## one, else `st`. Lets a passive with two effects (Chorus's chords) or a
+## special trigger (Corvid's Flock Mark pop) look different each way.
+static func passive_key(st: String, pe: String) -> String:
+	if pe != "" and RECIPES.has(st + "/" + pe):
+		return st + "/" + pe
+	return st
 
 
 ## The recipe for `key`, resolved: {key, color, accent, motif, ground, form,
