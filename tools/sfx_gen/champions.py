@@ -329,12 +329,22 @@ def k_blink(P, d):
     return mix(crush(mix(out, at(inn, 0.12)), 5, 3) * 0.7, at(N(P, 0.08) * perc(int(SR * 0.08), decay=0.02) * 0.4, 0.24))
 
 
+def k_guard(P, d):
+    """Taking the team's hits (Last Line): a braced low chord with a hull
+    clang on top that rings out."""
+    n = int(SR * d)
+    chord = sum(V(P, f, d) * (0.75 ** i) for i, f in enumerate([110, 165, 220]))
+    clang = fm(sweep(520, 480, d), 2.76, 3 * perc(n, decay=0.05)) * perc(n, decay=0.25) * 0.4
+    return mix(chord * env(n, 0.03, d * 0.4, 0.5, d * 0.4) * 0.55, clang)
+
+
 KINDS = {
     "skillshot": (k_skillshot, 0.34), "dash": (k_dash, 0.38), "area": (k_area, 0.55),
     "empower": (k_empower, 0.42), "shield": (k_shield, 0.7), "ally_shield": (k_shield, 0.7),
     "ally_heal": (k_heal, 0.8), "engage_dash": (k_engage, 0.5), "hook": (k_hook, 0.45),
     "field": (k_field, 0.9), "haste": (k_haste, 0.45), "repulse": (k_repulse, 0.6), "blink": (k_blink, 0.35),
     "pin_shot": (k_skillshot, 0.4), "ally_pull": (k_hook, 0.5), "corridor": (k_dash, 0.7),
+    "guard_allies": (k_guard, 0.8),
 }
 
 
@@ -376,6 +386,69 @@ def death(P):
     return space(mix(fall, burst, at(m, 0.05), at(m * 0.4, 0.3)), P["tail"] + 0.15, 1.3)
 
 
+# ------------------------------------------------------------------ passives
+# Passives that fire with something to hear (the BETA reworks). Each is
+# written to <id>_passive_<effect>.wav (or <id>_<name>.wav) and played by
+# core/audio.gd play_passive / play_status. Kept short and a little under the
+# ability casts, since some fire every few seconds.
+
+def p_resonance(P):  # Chorus, Resonance: a consonant major chord bloom
+    d = 0.5
+    n = int(SR * d)
+    chord = sum(V(P, f, d) * (0.7 ** i) for i, f in enumerate([523, 659, 784]))
+    chirp = P["motif"](P, 0.6)[: int(SR * 0.25)]
+    return space(mix(chord * env(n, 0.02, 0.15, 0.35, 0.25) * 0.5, chirp * 0.5), P["tail"])
+
+
+def p_dissonance(P):  # Chorus, Dissonance: a sour tritone cluster that buzzes
+    d = 0.42
+    n = int(SR * d)
+    clash = sum(V(P, f, d) for f in (466, 659, 698))
+    wob = 1 + 0.5 * np.sin(phase(np.full(n, 23.0)))
+    crunch = crush(clash * wob, 5, 3) * perc(n, decay=0.14)
+    sting = bandpass(noise(d), 2500, 7000) * perc(n, decay=0.05) * 0.4
+    return space(mix(crunch * 0.4, sting), P["tail"] * 0.6)
+
+
+def p_cleave(P):  # Ballast, Second Haul: a wide heavy swing, chains, a heal chime
+    d = 0.45
+    n = int(SR * d)
+    swing = lp2(noise(d), sweep(300, 2500, d) * np.sin(np.linspace(0, np.pi, n)) + 200) * np.sin(np.linspace(0, np.pi, n)) ** 2
+    thud = drive(osc(sweep(130, 50, 0.3), shape="sine"), 2) * perc(int(SR * 0.3), decay=0.08)
+    chime = mix(*[at(V(P, f, 0.25) * perc(int(SR * 0.25), decay=0.1) * 0.3, 0.18 + i * 0.05) for i, f in enumerate([880, 1175])])
+    return space(mix(swing * 0.9, at(thud, 0.12), at(P["motif"](P, 0.7) * 0.5, 0.1), chime), P["tail"])
+
+
+def p_flock_pop(P):  # Corvid, Flock Mark pop: drones burst, scrap folds into a shield
+    d = 0.5
+    n = int(SR * d)
+    pop = lp2(noise(0.2), sweep(8000, 600, 0.2)) * perc(int(SR * 0.2), decay=0.04)
+    swarm = P["motif"](P, 0.8)[: int(SR * 0.3)] * 0.6
+    shell = sum(V(P, f, d) * (0.7 ** i) for i, f in enumerate([392, 587])) * env(n, 0.1, 0.15, 0.3, 0.2) * 0.35
+    return space(mix(pop, swarm, at(shell, 0.08)), P["tail"])
+
+
+def p_reset(P):  # Corvid, Scatter reset: the drones chirp back into formation
+    chirps = mix(*[at(V(P, f, 0.06) * perc(int(SR * 0.06), decay=0.02), i * 0.05) for i, f in enumerate([880, 1175, 1568])])
+    return space(mix(chirps * 0.6, at(P["motif"](P, 0.5)[: int(SR * 0.2)] * 0.4, 0.05)), P["tail"])
+
+
+def p_escort(P):  # Keel, Full Escort: a short horn hail and a speed lift
+    d = 0.5
+    n = int(SR * d)
+    horn = P["motif"](P, 0.8)[: int(SR * 0.35)]
+    lift = V(P, sweep(500, 1500, d)) * env(n, 0.02, 0.25, 0.2, 0.15) * 0.3
+    return space(mix(horn * 0.8, at(lift, 0.08)), P["tail"])
+
+
+PASSIVES = {
+    "chorus": {"passive_shield_allies": p_resonance, "passive_damage_enemies": p_dissonance},
+    "ballast": {"passive_cleave_heal": p_cleave},
+    "corvid": {"passive_flock_pop": p_flock_pop, "reset": p_reset},
+    "keel": {"passive_escort_aura": p_escort},
+}
+
+
 # ------------------------------------------------------------------ data
 
 def read_kit(root, cid):
@@ -397,14 +470,24 @@ def main():
     only = set(sys.argv[2:])
     out = os.path.join(root, "audio", "sfx", "champions")
     os.makedirs(out, exist_ok=True)
+    # SLOTS=q,r,passive limits a run to those files (passive = every passive
+    # sound), so a kit change leaves the champion's other sounds untouched.
+    slots = set(filter(None, os.environ.get("SLOTS", "").split(",")))
+    want = lambda name: not slots or name in slots
     for cid, P in PROFILES.items():
         if only and cid not in only:
             continue
         kit, ranged = read_kit(root, cid)
         for key in "QWER":
-            write(os.path.join(out, f"{cid}_{key.lower()}.wav"), ability(P, kit.get(key, "skillshot"), key == "R"))
-        write(os.path.join(out, f"{cid}_attack.wav"), attack(P, ranged))
-        write(os.path.join(out, f"{cid}_death.wav"), death(P))
+            if want(key.lower()):
+                write(os.path.join(out, f"{cid}_{key.lower()}.wav"), ability(P, kit.get(key, "skillshot"), key == "R"))
+        if want("attack"):
+            write(os.path.join(out, f"{cid}_attack.wav"), attack(P, ranged))
+        if want("death"):
+            write(os.path.join(out, f"{cid}_death.wav"), death(P))
+        if want("passive"):
+            for name, fn in PASSIVES.get(cid, {}).items():
+                write(os.path.join(out, f"{cid}_{name}.wav"), fn(P))
         print("wrote", cid, kit, "ranged" if ranged else "melee")
 
 
