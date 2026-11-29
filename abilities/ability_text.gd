@@ -87,7 +87,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"blink":
 			s = "Teleports you up to %s m toward the cursor, instantly." % rng
 			if a.damage > 0.0 and a.radius > 0.0:
-				s += " Enemies within %s m of where you land take %s damage." % [rad, dmg]
+				s += " The nearest enemy within %s m of where you land (champions first) takes %s damage." % [rad, dmg]
 		"empower":
 			s = "Your next attack within %s s deals %s bonus damage and comes out at once." % [dur, dmg]
 		"shield":
