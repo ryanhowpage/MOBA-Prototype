@@ -156,9 +156,9 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	var active_index := inv.active_items().find(it) if it != null and it.active != null else -1
 	var consumable: bool = it != null and it.is_consumable()
 	var cd_left := inv.active_cooldown(it) if active_index >= 0 or consumable else 0.0
-	var key_text := str(slot + 1)
+	var key_text := Keybinds.short_label(_slot_action(slot), "")
 	if active_index >= 0 and active_index < ACTIVE_KEYS.size():
-		key_text += " " + ACTIVE_KEYS[active_index]
+		key_text += " " + _active_key(active_index)
 	# Empty slots show their key too, dimmed, so the 1-6 layout is always visible.
 	(s["key"] as Label).visible = true
 	(s["key"] as Label).text = key_text
@@ -187,12 +187,12 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 		if it.identity != "":
 			tip += "\n" + it.identity
 		if active_index >= 0:
-			var key_name: String = ACTIVE_KEYS[active_index] if active_index < ACTIVE_KEYS.size() else "?"
-			tip += "\nActive (%d or %s): %s" % [slot + 1, key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
+			var key_name: String = _active_key(active_index) if active_index < ACTIVE_KEYS.size() else "?"
+			tip += "\nActive (%s or %s): %s" % [Keybinds.label(_slot_action(slot)), key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
 	if consumable:
 		_show_stack(s, inv, it, slot)
 		if tip_shown:
-			tip += "\n%d / %d   %d: drink one\n%s" % [inv.count_at(slot), it.max_stack, slot + 1, it.restore_text()]
+			tip += "\n%d / %d   %s: drink one\n%s" % [inv.count_at(slot), it.max_stack, Keybinds.label(_slot_action(slot)), it.restore_text()]
 			if inv.restore_left(it.id) > 0.0:
 				tip += "\nRestoring: %d s left" % int(ceilf(inv.restore_left(it.id)))
 	elif slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
@@ -298,3 +298,13 @@ func _on_slot_input(event: InputEvent, slot: int) -> void:
 		slot_left_clicked.emit(slot)
 	elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		slot_right_clicked.emit(slot)
+
+
+## The key for item active `index` (Z / X by default), as shown on the bar.
+func _active_key(index: int) -> String:
+	return Keybinds.short_label("item_active_%d" % (index + 1), ACTIVE_KEYS[index])
+
+
+## The action whose key uses `slot`: item_slot_1..6, or place_ward for the ward slot.
+func _slot_action(slot: int) -> String:
+	return "place_ward" if slot == Inventory.WARD_SLOT else "item_slot_%d" % (slot + 1)

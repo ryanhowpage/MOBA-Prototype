@@ -293,7 +293,7 @@ func _draw_ability(font: Font, i: int) -> void:
 		_text(font, plus.position + Vector2(0, 14), "+", 16, Color(0.1, 0.07, 0), 16, HORIZONTAL_ALIGNMENT_CENTER)
 
 	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(16, 16)), Color(0, 0, 0, 0.75))
-	_text(font, r.position + Vector2(2, 15), key, 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(font, r.position + Vector2(2, 15), Keybinds.short_label("ability_" + key.to_lower(), key), 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
 	if charged and rank > 0 and not learnable:
 		# Charges ready, top right (where the learn "+" goes).
 		var badge := Rect2(r.end.x - 18, r.position.y + 2, 16, 16)
@@ -340,7 +340,7 @@ func _draw_spell(font: Font, i: int) -> void:
 		border = Color(0.35, 0.37, 0.42)
 	draw_rect(r, border, false, 2.0)
 	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(16, 16)), Color(0, 0, 0, 0.75))
-	_text(font, r.position + Vector2(2, 15), Spells.KEYS[i], 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(font, r.position + Vector2(2, 15), Keybinds.short_label("spell_%d" % (i + 1), Spells.KEYS[i]), 13, COL_GOLD, 16, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## One pip per rank under the box: gold when learned, outlined when the
