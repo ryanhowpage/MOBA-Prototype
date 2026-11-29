@@ -304,6 +304,8 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Hitting an enemy Voyager makes your next wall go up %s s faster." % _n(a.wall_speedup))
 	if _field(a, "removes_slows", false) and not _field(a, "cleanses", false):
 		parts.append("Removes slows.")
+	if _field(a, "self_shield_per_target", 0.0) > 0.0:
+		parts.append("Shields you for %s for each enemy Voyager it hits, for %s s." % [_ranked(a, "self_shield_per_target", "self_shield_per_target_per_rank", 0), _n(maxf(a.duration, 1.0))])
 	if _field(a, "self_shield", 0.0) > 0.0:
 		parts.append("Shields you for %s%s for %s s." % [_ranked(a, "self_shield", "self_shield_per_rank", 0), (" (+%d%% of your bonus health)" % roundi(a.bonus_hp_ratio * 100.0)) if a.bonus_hp_ratio > 0.0 else "", _n(maxf(a.duration, 1.0))])
 	if _field(a, "recast_window", 0.0) > 0.0 and a.kind == "engage_dash":
