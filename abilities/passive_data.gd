@@ -138,6 +138,10 @@ extends Resource
 @export_group("New Voyagers (BETA)")
 ## flock_mark: share of the target's missing health added to the pop.
 @export var missing_hp_share := 0.0
+## flock_mark: popping the drones also shields you for this share of the
+## pop's damage, for pop_shield_duration seconds.
+@export var pop_shield_share := 0.0
+@export var pop_shield_duration := 2.0
 ## repairs: seconds without damage before it starts, and the regen shares.
 @export var idle_time := 4.0
 @export var regen_pct := 0.0

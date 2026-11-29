@@ -33,9 +33,10 @@ kind = "scatter"
 cooldown = 18.0
 mana_cost = 40.0
 damage = 0.0
-duration = 1.0
-move_speed_pct = 0.4
+duration = 1.5
+move_speed_pct = 0.6
 duration_per_rank = 0.1
+reset_on_takedown = true
 cooldown_per_rank = -1.667
 
 [sub_resource type="Resource" id="Resource_e"]
@@ -74,7 +75,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Flock Mark"
-description = "Corvid's attacks and abilities leave a drone on the enemy hit, up to 3, for 5 s. Her next hit on an enemy with 3 drones pops them for 40 + 6% of its missing health bonus kinetic damage and reveals it for 3 s."
+description = "Corvid's attacks and abilities leave a drone on the enemy hit, up to 3, for 5 s. Her next hit on an enemy with 3 drones pops them for 40 + 6% of its missing health bonus kinetic damage, reveals it for 3 s, and shields Corvid for the pop's damage for 2 s."
 trigger = "flock_mark"
 effect = "bonus_damage"
 count = 3
@@ -83,6 +84,8 @@ amount = 40.0
 missing_hp_share = 0.06
 damage_type = "kinetic"
 reveal_duration = 3.0
+pop_shield_share = 1.0
+pop_shield_duration = 2.0
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -176,9 +179,9 @@ hp_regen = 1.6
 max_mana = 280.0
 mana_per_level = 24.0
 mana_regen = 3.0
-attack_damage = 60.0
+attack_damage = 64.0
 ad_per_level = 3.2
-attack_speed = 0.68
+attack_speed = 0.7
 attack_range = 1.8
 windup_fraction = 0.22
 projectile_speed = 0.0

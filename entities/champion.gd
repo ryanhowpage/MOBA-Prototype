@@ -1472,6 +1472,9 @@ func on_takedown(victim) -> void:
 		for k in _reset_keys:
 			if cooldowns.has(k):
 				cooldowns[k] = 0.0
+	for k in abilities:
+		if abilities[k].reset_on_takedown and cooldowns.has(k):
+			cooldowns[k] = 0.0
 	if pet_up():
 		pet.on_owner_takedown()
 	Relics.on_takedown(self)
@@ -2121,6 +2124,8 @@ func note_flock_hit(target) -> void:
 		var bonus := p.amount_for(self) + p.missing_hp_share * maxf(0.0, target.max_hp - target.hp)
 		Game.emit_fx("passive", self, null, {"target": target, "flock_pop": true})
 		target.take_damage(bonus, self, p.damage_type_id())
+		if p.pop_shield_share > 0.0:
+			grant_shield(bonus * p.pop_shield_share, p.pop_shield_duration, self)
 		if p.reveal_duration > 0.0 and is_instance_valid(target):
 			target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
 		return

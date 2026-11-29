@@ -296,6 +296,13 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			await _wait(0.6)
 			ok = p.hp > hp0 + 1.0
 	_check(ok, label + ": works")
+	if pd.trigger == "flock_mark" and pd.pop_shield_share > 0.0:
+		_check(p.shield > 0.0, label + ": popping the drones shields you (%d)" % int(p.shield))
+	for k in p.abilities:
+		if p.abilities[k].reset_on_takedown:
+			p.cooldowns[k] = 5.0
+			p.on_takedown(enemy)
+			_check(p.cooldowns[k] <= 0.0, "%s %s: a takedown resets its cooldown" % [k, p.abilities[k].display_name])
 	if pd.has_alternate() and pd.trigger == "ability_cast":
 		# Alternating passives (Chorus): the next firing does the other effect.
 		_check(p.passive_alternate, label + ": the next firing is %s" % pd.alternate_effect)

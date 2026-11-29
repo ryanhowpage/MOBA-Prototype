@@ -102,6 +102,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Breaks into a flock for %s s: you can't be targeted and move %d%% faster, but can't attack or cast." % [dur, roundi(a.move_speed_pct * 100.0)]
 			if a.phase_after > 0.0:
 				s += " You stay hidden for %s s after you reform, unless an enemy is next to you." % _n(a.phase_after)
+			if _field(a, "reset_on_takedown", false):
+				s += " A takedown on an enemy Voyager resets its cooldown."
 		"reform":
 			s = "Blinks to the enemy nearest the cursor within %s m that carries your Flock Mark and hits it for %s damage." % [rng, dmg]
 			if a.revealed_range > 0.0:
