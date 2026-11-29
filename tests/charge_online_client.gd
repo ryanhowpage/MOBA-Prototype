@@ -6,7 +6,7 @@ extends Node
 ##   godot --headless --path . res://tests/charge_online_client.tscn -- --port=7777
 ## Options: --address=<server>  --port=N
 ## (Use tests/charge_online_server.tscn in place of stat_points_server.tscn:
-## it also gives the ultimate back 2.5 s after each cast.)
+## it also gives the ultimate back 5 s after each cast.)
 ## It plays Salvor with effects and sound forced on, and checks: pressing R
 ## shows the charge at once (charging state, ChargeFx ring, charge sound)
 ## without spending anything; letting go reaches the server, which fires it
@@ -112,10 +112,25 @@ func _run() -> void:
 	if fx != null:
 		_check(not fx.visible, "the ring is gone")
 
+	# The server refuses a press it can't take (here: R is still on its
+	# cooldown though our screen says ready): the charge we show is dropped,
+	# and a quick release never draws a cast.
+	me.cooldowns["R"] = 0.0
+	_check(me.cast("R", me.global_position), "a press the server will refuse still shows at once")
+	await _wait(me.net.round_trip_ms() / 1000.0 + NetChampion.CHARGE_ANSWER_GRACE + 0.4)
+	_check(not me.is_charging() and not Audio._charge_players.has(me.get_instance_id()),
+		"the server refused it: the charge and its sound are dropped")
+	me.cooldowns["R"] = 0.0
+	me._predicted_fx.clear()
+	_check(me.cast("R", me.global_position) and me.release_charge(me.global_position), "a refused tap is sent")
+	_check(me._predicted_fx.is_empty(), "a tap the server hasn't accepted draws no cast yet")
+	await _wait(me.net.round_trip_ms() / 1000.0 + NetChampion.CHARGE_ANSWER_GRACE + 0.4)
+	_check(me._predicted_fx.is_empty() and me._release_unconfirmed.is_empty(), "the refused tap never draws a cast")
+
 	# Hold past full: the server fires it by itself and tells us. (The test
-	# server gives the ultimate back 2.5 s after it goes on cooldown.)
+	# server gives the ultimate back 5 s after it goes on cooldown.)
 	t = 0.0
-	while not me.can_cast("R") and t < 8.0:
+	while not me.can_cast("R") and t < 10.0:
 		await _wait(0.1)
 		t += 0.1
 	_check(me.can_cast("R"), "R is back (test server)")

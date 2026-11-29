@@ -98,6 +98,7 @@ func _process(delta: float) -> void:
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive):
 		attack_target = null
 	_count_down(delta)
+	_check_charge_answer()
 	_measure_server_period()
 	_predict_windup(delta)
 
@@ -373,8 +374,20 @@ func cast(key: String, target_point: Vector3) -> bool:
 # ------------------------------------------------- hold-to-charge abilities
 # The server runs the charge (Champion.begin_charge); here we only show it
 # the moment the key goes down and send the press and the release. The
-# server's own charge_start echo is skipped (we drew it already); its
-# charge_end comes back through server_charge_event().
+# server answers with charge_start (it accepted the press) and charge_end
+# (it fired or dropped it), through server_charge_event(). If it refuses the
+# press (no charge_start within a round trip and a half), the charge we show
+# is dropped. A release before the server's answer only shows the cast once
+# the server says it fired, so a refused charge never draws a cast.
+
+## Seconds past a round trip to wait for the server's charge_start.
+const CHARGE_ANSWER_GRACE := 0.5
+## When we sent the press (usec), and whether the server accepted it.
+var _charge_sent_usec := 0
+var _charge_confirmed := false
+## A release sent before the server's answer: [key, point], or [].
+var _release_unconfirmed: Array = []
+
 
 func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	if charging_key != "" or not abilities.has(key) or not can_cast(key):
@@ -382,6 +395,9 @@ func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	charging_key = key
 	charge_held = 0.0
 	charge_point = target_point
+	_charge_sent_usec = Time.get_ticks_usec()
+	_charge_confirmed = false
+	_release_unconfirmed = []
 	net.send_cast(key, target_point)
 	Audio.play_charge(self, key)
 	return true
@@ -396,7 +412,11 @@ func release_charge(target_point = null) -> bool:
 	charge_held = 0.0
 	Audio.stop_charge(self)
 	net.send_release_charge(key, p)
-	_show_cast(key, p)
+	if _charge_confirmed:
+		_show_cast(key, p)
+	else:
+		# Not accepted yet: show the cast when the server says it fired.
+		_release_unconfirmed = [key, p]
 	if not is_stunned() and not dashing and Game.flat_dist(global_position, p) > 0.1:
 		face_point(p)
 		_faced_usec = Time.get_ticks_usec()
@@ -406,22 +426,43 @@ func release_charge(target_point = null) -> bool:
 func cancel_charge() -> void:
 	charging_key = ""
 	charge_held = 0.0
+	_release_unconfirmed = []
 	Audio.stop_charge(self)
 
 
-## The server's charge_end for us: it fired by itself at full charge, or a
-## stun or silence dropped it. If we still show the charge, stop showing it
-## (and, if it fired, show the cast as we do for a release).
+## Drops a charge (or a waiting release) the server never accepted.
+func _check_charge_answer() -> void:
+	if _charge_confirmed or (charging_key == "" and _release_unconfirmed.is_empty()):
+		return
+	var wait := (net.round_trip_ms() / 1000.0 if net != null else 0.2) + CHARGE_ANSWER_GRACE
+	if Time.get_ticks_usec() - _charge_sent_usec > int(wait * 1000000.0):
+		cancel_charge()
+
+
+## The server's charge_start (it accepted our press) or charge_end (it fired
+## by itself at full charge, fired our release, or a stun or silence dropped
+## it) for us.
 func server_charge_event(ev: Dictionary) -> void:
+	var key := str(ev.get("key", ""))
+	if ev.get("e", "") == "charge_start":
+		if charging_key == key or (not _release_unconfirmed.is_empty() and _release_unconfirmed[0] == key):
+			_charge_confirmed = true
+		return
 	if ev.get("e", "") != "charge_end":
 		return
-	var key := str(ev.get("key", ""))
+	var fired: bool = ev.get("fired", false)
+	if not _release_unconfirmed.is_empty() and _release_unconfirmed[0] == key:
+		var p: Vector3 = _release_unconfirmed[1]
+		_release_unconfirmed = []
+		if fired:
+			_show_cast(key, p)
+		return
 	if charging_key == "" or charging_key != key:
 		return
 	charging_key = ""
 	charge_held = 0.0
 	Audio.stop_charge(self)
-	if ev.get("fired", false):
+	if fired:
 		_show_cast(key, charge_point)
 
 
