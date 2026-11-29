@@ -2,9 +2,9 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
-			"build": "",
+			"build": "70eb980",
 			"date": "2026-11-29",
-			"commit": "",
+			"commit": "70eb980",
 			"title": "Vigil reworked: a spellblade Fixation that deals true damage, and Close the Gap on Q",
 			"notes": [
 				"Vigil, Fixation (passive): now a spellblade. After Vigil casts an ability, her next attack within 8 s deals 5% of the target's max health as bonus true damage (2.5% against towers) and heals her for half of that. A cast can charge it once every 1.5 s. While it's charged, Vigil shows the same glow as an empowered attack. It no longer marks enemies.",
