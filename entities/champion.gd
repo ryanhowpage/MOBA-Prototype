@@ -1490,6 +1490,15 @@ func on_takedown(victim) -> void:
 	refund_takedown_cooldowns()
 
 
+## Called by Game when this champion assists on an enemy champion's death.
+## Passives on the takedown trigger fire too when they set include_assists.
+func on_assist(victim) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p != null and p.include_assists:
+		_passive_event("takedown", victim)
+	refund_takedown_cooldowns()
+
+
 ## takedown_refund talents (kills and assists on enemy champions): each
 ## ability gives back that share of its cooldown.
 func refund_takedown_cooldowns() -> void:

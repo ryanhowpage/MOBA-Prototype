@@ -16,10 +16,11 @@ mana_cost = 45.0
 damage = 50.0
 ad_ratio = 0.5
 damage_type = "kinetic"
-cast_range = 5.0
+cast_range = 6.0
 radius = 1.5
 damage_per_rank = 20.0
 cooldown_per_rank = -1.0
+self_shield_hp_ratio = 0.06
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -28,7 +29,7 @@ display_name = "Void Edge"
 kind = "empower"
 cooldown = 8.0
 mana_cost = 40.0
-damage = 55.0
+damage = 70.0
 ad_ratio = 0.4
 damage_type = "kinetic"
 duration = 4.0
@@ -69,10 +70,11 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Reset"
-description = "Killing an enemy Voyager takes 5 s off your Q, W and E cooldowns."
+description = "Kills and assists on enemy Voyagers take 5 s off your Q, W and E cooldowns."
 trigger = "takedown"
 effect = "cooldown_refund"
 amount = 5.0
+include_assists = true
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -84,8 +86,8 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Void Step"
-description = "Blink also shields you for 10% of your max health."
-ability_mods = {"Q": {"self_shield_hp_ratio": 0.1}}
+description = "Blink's shield is 12% of your max health."
+ability_mods = {"Q": {"self_shield_hp_ratio": 0.06}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_10"]

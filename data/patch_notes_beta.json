@@ -2,6 +2,18 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "8138c37",
+			"date": "2026-11-29",
+			"commit": "8138c37",
+			"title": "Null buffs: longer Blink with a shield, harder Void Edge, Reset on assists",
+			"notes": [
+				"Blink reaches 6 m (was 5 m) and now shields Null for 6% of max health for 2.5 s.",
+				"Void Edge base damage is 70 (was 55); its per-rank gain is unchanged.",
+				"Reset now also triggers on assists, not just kills: kills and assists on enemy Voyagers take 5 s off Null's Q, W and E cooldowns.",
+				"Void Step (level 10 talent) now raises Blink's shield to 12% of max health (was a 10% shield, when Blink had none)."
+			]
+		},
+		{
 			"build": "49ae901",
 			"date": "2026-11-29",
 			"commit": "49ae901",
