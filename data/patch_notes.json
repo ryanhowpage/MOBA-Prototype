@@ -12,6 +12,136 @@
 			]
 		},
 		{
+			"pr": 177,
+			"date": "2026-11-29",
+			"title": "New game logo on the main menu, and solid menu buttons",
+			"notes": [
+				"The main menu shows the new Ryan's Relay logo in place of the plain text title: Beepis inside a relay gate ring, sending the courier's three-note beep, beside the RYAN'S RELAY wordmark.",
+				"Buttons and drop-downs in every menu and screen are now solid instead of see-through, with a thin border that lights up when you hover or select them, so their text stays easy to read over the animated menu background and the map."
+			]
+		},
+		{
+			"pr": 174,
+			"date": "2026-11-29",
+			"title": "Bug fix: gold, ranks and cooldowns no longer arrive late online",
+			"notes": [
+				"Fix: online, the connection no longer throttles itself and drops up to 44% of updates, so gold, ability ranks and cooldowns arrive on time and snapshots stop stuttering after a hitch."
+			]
+		},
+		{
+			"pr": 168,
+			"date": "2026-11-29",
+			"title": "Online matches cost the server about 40% less CPU and send about a quarter less data",
+			"notes": [
+				"The dedicated server skips drawing and checks less terrain and fewer targets, so online matches use about 40% less CPU and a quarter less bandwidth.",
+				"New game version (protocol 31): update your client to join the server."
+			]
+		},
+		{
+			"pr": 173,
+			"date": "2026-11-29",
+			"title": "Bug fix: Astronaut's model matches the rest of the roster",
+			"notes": [
+				"Fix: Astronaut no longer stands out from the other Voyagers. His suit is now a dark hull with the glowing team edge like everyone else, with the white kept in cream seams, collar and cuffs, so his team reads at a glance.",
+				"Slimmer limbs and helmet and fewer small parts, in line with the other Voyagers. The gold visor, antenna, life-support pack, tether spool, sample vials, charged glove and every spell pose stay."
+			]
+		},
+		{
+			"pr": 172,
+			"date": "2026-11-29",
+			"title": "Chorus's ultimate is now Broadcast, and Cordon's Q is now Drag Line",
+			"notes": [
+				"Chorus's ultimate Crescendo is renamed Broadcast, and Cordon's Q Tether Line is renamed Drag Line. Only the names changed."
+			]
+		},
+		{
+			"pr": 166,
+			"date": "2026-11-29",
+			"title": "Bug fix: moving right after an attack or dash no longer stalls online",
+			"notes": [
+				"Fix: online, a move order right after an attack or a dash no longer makes your Voyager stall in place."
+			]
+		},
+		{
+			"pr": 164,
+			"date": "2026-11-29",
+			"title": "Bug fix: clicks inside the shop no longer move your Voyager",
+			"notes": [
+				"Fix: right-clicking an item in the shop no longer also sends your Voyager walking to the spot behind the panel."
+			]
+		},
+		{
+			"pr": 163,
+			"date": "2026-11-29",
+			"title": "Bug fixes: online facing, attack speed, fake casts and dash slide",
+			"notes": [
+				"Fix: online, your Voyager keeps the facing you gave it instead of snapping back.",
+				"Fix: online, basic attacks swing at the server's attack speed instead of a guessed pace.",
+				"Fix: a cast the server refuses no longer plays on your screen as if it went off.",
+				"Fix: after a dash, your Voyager catches up to the server quickly instead of sliding."
+			]
+		},
+		{
+			"pr": 162,
+			"date": "2026-11-29",
+			"title": "Bug fix: moving right after an online attack no longer cancels the hit",
+			"notes": [
+				"Fix: online, moving right after an attack's wind-up no longer cancels the hit."
+			]
+		},
+		{
+			"pr": 161,
+			"date": "2026-11-29",
+			"title": "Walk cycles for every Voyager",
+			"notes": [
+				"Voyagers step in time with how far they actually walk, so their feet stay planted at any speed and stop when they stop."
+			]
+		},
+		{
+			"pr": 158,
+			"date": "2026-11-29",
+			"title": "Bug fix: online casts and attacks make their sounds again",
+			"notes": [
+				"Fix: online, every Voyager's casts and basic attacks play their sounds again (they were silent).",
+				"Your own casts and swings sound the moment you press, without waiting for the server."
+			]
+		},
+		{
+			"pr": 157,
+			"date": "2026-11-29",
+			"title": "Online attacks and abilities answer on your screen at once",
+			"notes": [
+				"Online, your attacks and abilities react on your screen the moment you press them, without waiting for the server."
+			]
+		},
+		{
+			"pr": 156,
+			"date": "2026-11-29",
+			"title": "Bug fix: online units move smoothly instead of stuttering",
+			"notes": [
+				"Fix: online, other units no longer stutter when packets arrive unevenly; they move smoothly between server updates.",
+				"Your own Voyager ignores tiny corrections from the server."
+			]
+		},
+		{
+			"pr": 154,
+			"date": "2026-11-29",
+			"title": "Online feels snappier: instant attack-move, 60 ticks a second, ping on screen",
+			"notes": [
+				"An attack order starts walking at once, and casts turn you at once.",
+				"The online server runs at 60 ticks a second, so it answers orders sooner.",
+				"Your ping shows bottom-left."
+			]
+		},
+		{
+			"pr": 153,
+			"date": "2026-11-29",
+			"title": "Bug fix: a lone player in the online lobby is always its leader",
+			"notes": [
+				"Fix: a player alone in an online lobby is always its leader, even after the old leader leaves."
+			]
+		},
+		{
 			"pr": 151,
 			"date": "2026-11-29",
 			"title": "Stats read Kinetic (KIN) and Energy (NRG) instead of AD and AP",
