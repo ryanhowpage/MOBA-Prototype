@@ -2,6 +2,20 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "c909c1e",
+			"date": "2026-11-29",
+			"commit": "c909c1e",
+			"title": "Salvor, Bloom and Ion buffs from main",
+			"notes": [
+				"Salvor, Tow Line: if the hook reaches a wall, rock or the map edge before any enemy, it pulls Salvor to the wall, stopping just short of it.",
+				"Salvor: Hull Patch is now W and Magclamp is E (talents, icons, sounds and effects moved with them). Hull Patch also resets your auto-attack, and your next attack within 4 s roots its target for 1 s.",
+				"Bloom: new passive Pollinate (replaces Regrowth). Whenever Bloom heals or shields an ally or damages an enemy, every allied Voyager within 6 m of that unit heals for 20 (+4 per level) + 10% NRG, raised by heal and shield power, at most once every 1.5 s per ally. It also gives 1% heal and shield power per level.",
+				"Bloom: base health 560 (was 520). Kinetic Resist 23 (was 18), growing 3.8 per level (was 3.5).",
+				"Ion, Arc Pulse: wider (1.2 m, was 0.5 m) and slower (16 m/s, was 26 m/s). After its stun it slows by 40% for 1.5 s.",
+				"Ion: W is renamed Static Field (was Ion Storm) and scales with 35% NRG per tick (was 20%)."
+			]
+		},
+		{
 			"build": "a0530b0",
 			"date": "2026-11-29",
 			"commit": "a0530b0",
