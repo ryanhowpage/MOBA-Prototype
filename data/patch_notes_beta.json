@@ -16,6 +16,15 @@
 			]
 		},
 		{
+			"build": "cb374d6",
+			"date": "2026-11-29",
+			"commit": "cb374d6",
+			"title": "Ion's ability icons share one color",
+			"notes": [
+				"Fix: Ion's passive, Q and W icons were purple while the rest of Ion's kit is blue. All five icons now glow in Ion's blue."
+			]
+		},
+		{
 			"build": "ff6c22f",
 			"date": "2026-11-29",
 			"commit": "ff6c22f",
