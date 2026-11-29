@@ -3,7 +3,7 @@ extends Node
 ## teams. Run from the project folder:
 ##   godot --headless --path . res://tests/unique_champions_smoke.tscn
 ## Checks MatchSetup.match_lineups() (single player: your pick, bot picks and
-## Auto bots), the select screen's Bots rows (taken champions greyed out, a
+## Auto bots), the select screen's Bots rows (taken champions grayed out, a
 ## clashing bot pick going back to Auto), that a single player 5v5 spawns ten
 ## different champions, and that the online draft refuses a champion the
 ## other team already picked. Prints PASS/FAIL lines; exits 1 on any failure.
@@ -93,13 +93,13 @@ func _run() -> void:
 	var you: ChampionData = champions[select._selected]
 	var yi := champions.find(you) + 1
 	var red_btn: OptionButton = select._bot_controls[1][1]["champ"]
-	_check(red_btn.is_item_disabled(yi) and red_btn.get_item_text(yi).ends_with("(taken)"), "your champion is greyed out for red's bots")
+	_check(red_btn.is_item_disabled(yi) and red_btn.get_item_text(yi).ends_with("(taken)"), "your champion is grayed out for red's bots")
 	var xi := champions.find(x) + 1
 	var blue_btn: OptionButton = select._bot_controls[0][2]["champ"]
 	blue_btn.select(xi)
 	blue_btn.item_selected.emit(xi)
 	_check(select.bot_champions[0][2] == x, "a blue bot picks %s" % x.display_name)
-	_check(red_btn.is_item_disabled(xi), "that champion is then greyed out for red's bots")
+	_check(red_btn.is_item_disabled(xi), "that champion is then grayed out for red's bots")
 	_check(not blue_btn.is_item_disabled(xi), "but not for the slot that picked it")
 	var lineup := select.setup.match_lineups(you, 5, select.bot_champions, champions)
 	_check(_unique(lineup), "the screen's lineup has no champion twice (%s | %s)" % [_names(lineup[0]), _names(lineup[1])])

@@ -8,7 +8,7 @@ extends RefCounted
 
 ## Runs spell `s` for `caster` aimed at `point`. `on_done` is called once the
 ## spell has fully happened: at once for most, at the end of the channel for
-## Relay Transit (and never if the channel is cancelled).
+## Relay Transit (and never if the channel is canceled).
 static func run(caster, s: SpellData, point: Vector3, on_done: Callable) -> String:
 	var why := ""
 	match s.kind:

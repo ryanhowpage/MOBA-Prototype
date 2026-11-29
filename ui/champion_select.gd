@@ -6,7 +6,7 @@ extends CanvasLayer
 ## other slot from the rosters in data/match_setup.tres, unless you pick a
 ## champion for a bot slot in the Bots rows below the team size (and, in 5v5,
 ## the lane that bot plays or the jungle). Each champion plays once per match:
-## one that you or another bot slot picked is greyed out in the Bots rows. Read-only: it only reports the
+## one that you or another bot slot picked is grayed out in the Bots rows. Read-only: it only reports the
 ## choice through `confirmed` and `bot_champions` / `bot_lanes`; core/main.gd
 ## starts the match.
 ##
@@ -628,7 +628,7 @@ func _refresh() -> void:
 
 
 ## Shows each bot slot's resolved champion: "Auto: Name" when left on Auto.
-## Champions you or another bot slot (either team) picked are greyed out and
+## Champions you or another bot slot (either team) picked are grayed out and
 ## marked "(taken)", since each champion plays once per match.
 func _sync_bot_controls(team: int, list: Array) -> void:
 	for slot in mini(_bot_controls[team].size(), list.size()):
