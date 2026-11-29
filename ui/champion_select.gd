@@ -10,7 +10,7 @@ extends CanvasLayer
 ## choice through `confirmed` and `bot_champions` / `bot_lanes`; core/main.gd
 ## starts the match.
 ##
-## Click a card or press 1-9 (or the arrow keys) to pick. Enter or Start begins.
+## Click a card (or use the arrow keys) to pick. Enter or Start begins.
 ## Cards wrap into a grid of up to GRID_COLUMNS (fewer in a narrow window)
 ## inside a scrolling window GRID_VISIBLE_ROWS tall (one row in a short
 ## window; mouse wheel or the scroll bar), so the bot rows, relics and Start
@@ -179,12 +179,12 @@ func _build() -> void:
 	var title := DarkRelay.label("Choose your champion", 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-	var sub := DarkRelay.label("Testing setup: bots fill every other slot. Click, 1-9 or the arrow keys to pick, Enter to start.", 16)
+	# Offline there is no hint line under the title; online it names the server.
 	if online:
-		sub.text = "Online match on %s. Click, 1-9 or the arrow keys to pick, Enter to join. Esc goes back." % server_name
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_color_override("font_color", COL_DIM)
-	col.add_child(sub)
+		var sub := DarkRelay.label("Online match on %s. Click or use the arrow keys to pick, Enter to join. Esc goes back." % server_name, 16)
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.add_theme_color_override("font_color", COL_DIM)
+		col.add_child(sub)
 
 	var row := GridContainer.new()
 	row.columns = mini(GRID_COLUMNS, maxi(1, _champions.size()))
