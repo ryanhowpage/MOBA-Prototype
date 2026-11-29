@@ -162,6 +162,9 @@ var max_players := 10
 ## between an order arriving and the server acting on it; a 5v5 match at 60
 ## uses well under one core and about 40 KB/s per player.
 var tick_rate := 60
+## Client, testing only: delay each snapshot by a random 0..this many ms
+## (--sim-jitter=MS) to imitate an uneven internet connection.
+var sim_jitter_ms := 0.0
 ## Microseconds the last server tick spent on views, snapshots and sending
 ## (tests/bench_server.gd reads it).
 var net_usec := 0
@@ -1800,6 +1803,9 @@ func _notification(what: int) -> void:
 ## (send_ready, send_lock...), then wait for `welcomed`.
 func start_client(address: String, server_port := DEFAULT_PORT) -> Error:
 	leave()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sim-jitter="):
+			sim_jitter_ms = clampf(a.get_slice("=", 1).to_float(), 0.0, 500.0)
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, server_port)
 	if err != OK:
@@ -2032,6 +2038,13 @@ func _gone(ids: PackedInt32Array) -> void:
 ## messages; each holds whole rows. `me` is empty except in private updates.
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _snapshot(tick: int, packed: PackedByteArray) -> void:
+	if sim_jitter_ms > 0.0:
+		# Testing only (--sim-jitter=MS): hand the snapshot on after a random
+		# delay, like packets crossing the internet, to check smoothing.
+		var rows := unpack_rows(packed, _snap_rows)
+		get_tree().create_timer(randf() * sim_jitter_ms / 1000.0).timeout.connect(
+			func() -> void: snapshot_received.emit(tick, rows, {}))
+		return
 	snapshot_received.emit(tick, unpack_rows(packed, _snap_rows), {})
 
 

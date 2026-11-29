@@ -22,8 +22,19 @@ const LOBBY_SCENE := "res://net/lobby.tscn"
 ## Puppets further than this from where the server says they are jump there
 ## (recall, blink, respawn) instead of sliding.
 const SNAP_DISTANCE := 6.0
-## How quickly puppets catch up with the newest snapshot (1/s).
+## How quickly puppets catch up with the newest snapshot (1/s), used only
+## until a unit has snapshots to interpolate between.
 const SMOOTHING := 18.0
+## Other units are drawn this many seconds behind the newest snapshot and
+## interpolated between snapshots, so uneven packet arrival doesn't show as
+## stutter. A few ticks at 60/s; one and a half at 30/s.
+const INTERP_DELAY := 0.06
+## How quickly a unit eases onto its interpolated position (1/s).
+const SOFTEN := 30.0
+## Corrections to our predicted champion smaller than this are ignored:
+## they are measurement noise, and chasing them every snapshot reads as
+## jitter (and the camera follows our champion, so the whole screen shook).
+const CORRECTION_DEADBAND := 0.15
 ## How quickly our own champion eases out a difference between where we
 ## predicted it and where the server has it (1/s).
 const CORRECTION := 12.0
@@ -48,6 +59,15 @@ var _ruins: Array = []
 var _drop: SalvageDrop = null
 ## Our team's field samples (visual copies), see _on_samples.
 var _samples: Array = []
+## net id -> [[server tick, Vector3], ...], oldest first, for interpolation.
+var _samples_by_id := {}
+## Our estimate of the newest server tick, advanced every frame at _rate.
+var _clock := -1.0
+## Server ticks per second, measured from the snapshots (60 or 30).
+var _rate := 60.0
+var _rate_from_tick := -1
+var _synced_tick := -1
+var _rate_from_usec := 0
 ## The ping readout (_add_ping_label) and seconds until it next updates.
 var _ping_label: Label = null
 var _ping_wait := 0.0
@@ -133,12 +153,24 @@ func _process(delta: float) -> void:
 	var k := 1.0 - exp(-SMOOTHING * delta)
 	_move_player(delta)
 	_update_ping_label(delta)
+	if _clock >= 0.0:
+		_clock += delta * _rate
+	var render_tick := _clock - INTERP_DELAY * _rate
+	var k_soft := 1.0 - exp(-SOFTEN * delta)
 	for id in _targets:
 		var u = _units.get(id)
 		if u == null or not is_instance_valid(u) or u == player:
 			continue
 		var t: Vector3 = _targets[id]
-		if Game.flat_dist(u.global_position, t) > SNAP_DISTANCE:
+		var at = _sample_at(id, render_tick)
+		if at != null:
+			# A light ease on top evens out the server's own uneven tick
+			# lengths, which interpolation by tick number would copy.
+			if Game.flat_dist(u.global_position, at) > SNAP_DISTANCE:
+				u.global_position = at
+			else:
+				u.global_position = u.global_position.lerp(at, k_soft)
+		elif Game.flat_dist(u.global_position, t) > SNAP_DISTANCE:
 			u.global_position = t
 		else:
 			u.global_position = u.global_position.lerp(t, k)
@@ -194,7 +226,8 @@ func _reconcile(server: Vector3) -> void:
 			past = _history[i][1]
 			break
 		past = _history[i][1]
-	_correction = Vector3(server.x - past.x, 0.0, server.z - past.z)
+	var off := Vector3(server.x - past.x, 0.0, server.z - past.z)
+	_correction = off if off.length() > CORRECTION_DEADBAND else Vector3.ZERO
 
 
 # ------------------------------------------------------------------ units
@@ -371,24 +404,31 @@ func _on_gone(ids: PackedInt32Array) -> void:
 		if u == null or not is_instance_valid(u):
 			_units.erase(id)
 			_targets.erase(id)
+			_samples_by_id.erase(id)
 			continue
 		if u.is_champion:
 			# Out of sight: keep it (hidden) for the scoreboard.
 			u.set_meta("net_seen", false)
+			_samples_by_id.erase(id)
 		else:
 			_units.erase(id)
 			_targets.erase(id)
+			_samples_by_id.erase(id)
 			u.queue_free()
 
 
-func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
+func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 	if player != null and is_instance_valid(player):
 		_apply_private(me)
+	if tick > 0:
+		_sync_clock(tick)
 	for r in rows:
 		var u = _units.get(r[0])
 		if u == null or not is_instance_valid(u):
 			continue
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
+		if tick > 0 and u != player:
+			_push_sample(r[0], tick, _targets[r[0]])
 		if u == player:
 			_reconcile(_targets[r[0]])
 			if not player.can_predict_move():
@@ -425,6 +465,69 @@ func _on_snapshot(_tick: int, rows: Array, me: Dictionary) -> void:
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive
+
+
+## Keeps _clock near the newest server tick and measures the tick rate.
+## Late packets pull it back only a little, so arrival jitter is averaged out.
+func _sync_clock(tick: int) -> void:
+	var now := Time.get_ticks_usec()
+	if _rate_from_tick < 0:
+		_rate_from_tick = tick
+		_rate_from_usec = now
+	elif now - _rate_from_usec > 2000000 and tick > _rate_from_tick:
+		var measured := float(tick - _rate_from_tick) / ((now - _rate_from_usec) / 1000000.0)
+		_rate = clampf(roundf(measured), 10.0, 60.0)
+		_rate_from_tick = tick
+		_rate_from_usec = now
+	if tick <= _synced_tick:
+		return  # later messages of a tick we already counted
+	_synced_tick = tick
+	if _clock < 0.0 or absf(tick - _clock) > _rate * 0.5:
+		_clock = float(tick)
+	else:
+		_clock += (tick - _clock) * 0.02
+
+
+## Records where the server had unit `id` at `tick`. Unchanged units are left
+## out of snapshots, so after a gap the old position is repeated just before
+## the new one: the unit stood still, then moved, instead of drifting slowly
+## across the whole gap. A jump (blink, recall, respawn) starts over.
+func _push_sample(id: int, tick: int, pos: Vector3) -> void:
+	var arr: Array = _samples_by_id.get(id, [])
+	if not arr.is_empty():
+		var last: Array = arr[arr.size() - 1]
+		if tick < last[0]:
+			return
+		if tick == last[0]:
+			last[1] = pos
+			return
+		if Game.flat_dist(last[1], pos) > SNAP_DISTANCE:
+			arr.clear()
+		elif tick - last[0] > 1:
+			arr.append([tick - 1, last[1]])
+	arr.append([tick, pos])
+	while arr.size() > 24:
+		arr.pop_front()
+	_samples_by_id[id] = arr
+
+
+## Where to draw unit `id` at server tick `t` (fractional), interpolated
+## between its two snapshots around `t`; held at the newest one past it.
+## null if the unit has no snapshots yet.
+func _sample_at(id: int, t: float):
+	var arr: Array = _samples_by_id.get(id, [])
+	if arr.is_empty() or _clock < 0.0:
+		return null
+	if t <= arr[0][0]:
+		return arr[0][1]
+	for i in range(arr.size() - 1, -1, -1):
+		var a: Array = arr[i]
+		if a[0] <= t:
+			if i == arr.size() - 1:
+				return a[1]
+			var b: Array = arr[i + 1]
+			return (a[1] as Vector3).lerp(b[1], (t - a[0]) / float(b[0] - a[0]))
+	return arr[0][1]
 
 
 ## Our champion's private state: gold, mana, cooldowns, ranks, items...
@@ -610,6 +713,7 @@ func _apply_roster(rows: Array) -> void:
 		if is_instance_valid(u) and u.is_champion and not ids.has(id) and u != player:
 			_units.erase(id)
 			_targets.erase(id)
+			_samples_by_id.erase(id)
 			u.queue_free()
 
 
