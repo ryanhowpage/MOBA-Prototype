@@ -47,7 +47,7 @@ display_name = "Hull Patch"
 kind = "shield"
 cooldown = 16.0
 mana_cost = 45.0
-damage = 110.0
+damage = 140.0
 ap_ratio = 0.3
 duration = 3.0
 damage_per_rank = 40.0
@@ -60,15 +60,15 @@ display_name = "Reel In"
 kind = "repulse"
 cooldown = 100.0
 mana_cost = 100.0
-damage = 120.0
+damage = 160.0
 ap_ratio = 0.5
 damage_type = "energy"
 cast_range = 0.0
 speed = 18.0
 radius = 7.0
-stun_duration = 0.5
+stun_duration = 0.75
 knockback = -6.0
-damage_per_rank = 60.0
+damage_per_rank = 80.0
 cooldown_per_rank = -10.0
 
 [sub_resource type="Resource" id="Resource_passive"]
