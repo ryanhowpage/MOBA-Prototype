@@ -43,6 +43,8 @@ const CONNECT_TIMEOUT := 8.0
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Seconds the logo takes to fade in on the first menu of a launch.
 const LOGO_FADE := 1.4
+## Height of the logo on the menu, in pixels at the base 1600 x 900 window.
+const LOGO_HEIGHT := 112.0
 
 ## A glint of light that crosses the logo every few seconds. Shader only, so
 ## the label itself never moves or resizes.
@@ -92,7 +94,9 @@ var _menu_center: CenterContainer
 var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
 var _space: MenuSpaceFX
-var _title: Label
+var _title: TextureRect
+## The small "BETA" tag under the logo (BETA client only), else null.
+var _beta_tag: Label = null
 
 
 func _ready() -> void:
@@ -135,17 +139,17 @@ func _build() -> void:
 	center.add_child(col)
 	_art.column = col
 
-	var title := Label.new()
-	title.text = ProjectSettings.get_setting("application/config/name", "MOBA")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 54)
-	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
-	title.add_theme_color_override("font_outline_color", DarkRelay.VOID)
-	title.add_theme_constant_override("outline_size", 10)
-	title.add_theme_color_override("font_shadow_color", Color(DarkRelay.UI_LINE, 0.35))
-	title.add_theme_constant_override("shadow_outline_size", 18)
-	title.add_theme_constant_override("shadow_offset_x", 0)
-	title.add_theme_constant_override("shadow_offset_y", 0)
+	# The logo (RelayLogo, direction C), drawn from SVG at twice its size so
+	# it stays sharp on big windows.
+	var title := TextureRect.new()
+	title.name = "Logo"
+	title.texture = RelayLogo.lockup_texture(LOGO_HEIGHT * 2.0)
+	title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var logo_size := RelayLogo.lockup_size()
+	title.custom_minimum_size = Vector2(LOGO_HEIGHT * logo_size.x / logo_size.y, LOGO_HEIGHT)
+	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var glint := ShaderMaterial.new()
 	glint.shader = Shader.new()
 	glint.shader.code = LOGO_SHADER
@@ -155,10 +159,22 @@ func _build() -> void:
 	title.resized.connect(_on_title_resized)
 	col.add_child(title)
 	_space.ring_from = title
+	if String(ProjectSettings.get_setting("application/config/name", "")).ends_with("BETA"):
+		_beta_tag = Label.new()
+		_beta_tag.name = "BetaTag"
+		_beta_tag.text = "B E T A"
+		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_beta_tag.add_theme_font_size_override("font_size", 16)
+		_beta_tag.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+		_beta_tag.add_theme_color_override("font_outline_color", DarkRelay.VOID)
+		_beta_tag.add_theme_constant_override("outline_size", 6)
+		col.add_child(_beta_tag)
 	if first_menu:
 		# Opacity only: the logo keeps its place from the first frame.
-		title.modulate.a = 0.0
-		create_tween().tween_property(title, "modulate:a", 1.0, LOGO_FADE).set_delay(0.25).set_trans(Tween.TRANS_SINE)
+		for n: Control in [title, _beta_tag]:
+			if n != null:
+				n.modulate.a = 0.0
+				create_tween().tween_property(n, "modulate:a", 1.0, LOGO_FADE).set_delay(0.25).set_trans(Tween.TRANS_SINE)
 
 	_main_box = VBoxContainer.new()
 	_main_box.add_theme_constant_override("separation", 12)
