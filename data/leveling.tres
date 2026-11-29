@@ -6,12 +6,12 @@
 
 [sub_resource type="Resource" id="opt_1"]
 script = ExtResource("2_opt")
-display_name = "+10 attack damage"
+display_name = "+10 KIN"
 stats = {"attack_damage": 10.0}
 
 [sub_resource type="Resource" id="opt_2"]
 script = ExtResource("2_opt")
-display_name = "+20 ability power"
+display_name = "+20 NRG"
 stats = {"ability_power": 20.0}
 
 [sub_resource type="Resource" id="tier_10"]
@@ -51,12 +51,12 @@ options = [SubResource("opt_5"), SubResource("opt_6")]
 
 [sub_resource type="Resource" id="opt_7"]
 script = ExtResource("2_opt")
-display_name = "+25 attack damage, +15% attack speed"
+display_name = "+25 KIN, +15% attack speed"
 stats = {"attack_damage": 25.0, "attack_speed_pct": 0.15}
 
 [sub_resource type="Resource" id="opt_8"]
 script = ExtResource("2_opt")
-display_name = "+45 ability power, +300 mana"
+display_name = "+45 NRG, +300 mana"
 stats = {"ability_power": 45.0, "max_mana": 300.0}
 
 [sub_resource type="Resource" id="tier_25"]

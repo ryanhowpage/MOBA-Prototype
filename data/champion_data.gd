@@ -49,10 +49,10 @@ extends Resource
 @export var spell_crit_damage := 0.0
 
 @export_group("Defense and movement")
-## Reduces kinetic damage (auto-attacks, most attack damage abilities).
+## Reduces kinetic damage (auto-attacks, most Kinetic-scaling abilities).
 @export var armor := 25.0
 @export var armor_per_level := 4.0
-## Reduces energy damage (ability power abilities, towers, caster minions).
+## Reduces energy damage (Energy-scaling abilities, towers, caster minions).
 ## Class defaults: Tank 32 +2.0, Engage 32 +1.75, Fighter 32 +1.5, Warden 30
 ## +1.75, Assassin 30 +1.25, Mage and Enchanter 30 +1.0, Marksman 28 +1.0.
 @export var energy_resist := 30.0

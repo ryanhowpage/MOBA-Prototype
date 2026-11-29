@@ -323,7 +323,7 @@ func _pick_stat_point() -> int:
 ## Champion talents carry a bot_weight (data, per option): the higher one
 ## wins, and a tie is a coin flip so bots don't all play the same. Options
 ## without one (the default stat tree) fall back to how the kit scales:
-## ability power for spell casters, attack damage and speed for attackers,
+## Energy for spell casters, Kinetic and speed for attackers,
 ## health and armor or energy resist for classes that start fights or
 ## protect allies.
 func _pick_talent(tier: TalentTier) -> int:

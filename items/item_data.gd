@@ -192,7 +192,7 @@ func param(key: String, fallback: float) -> float:
 	return float(effect_params.get(key, fallback))
 
 
-## Stats as short readable text, for example "+15 AD, +50% attack speed".
+## Stats as short readable text, for example "+15 KIN, +50% attack speed".
 func stat_text() -> String:
 	var parts := PackedStringArray()
 	for f in STAT_FIELDS:
@@ -200,12 +200,12 @@ func stat_text() -> String:
 		if v == 0.0:
 			continue
 		match f:
-			"attack_damage": parts.append("+%d AD" % int(v))
+			"attack_damage": parts.append("+%d KIN" % int(v))
 			"attack_speed_pct": parts.append("+%d%% attack speed" % roundi(v * 100.0))
 			"armor_pen": parts.append("%d%% armor pen" % roundi(v * 100.0))
 			"flat_armor_pen": parts.append("+%d armor pen" % int(v))
 			"lifesteal": parts.append("+%d%% lifesteal" % roundi(v * 100.0))
-			"ability_power": parts.append("+%d AP" % int(v))
+			"ability_power": parts.append("+%d NRG" % int(v))
 			"energy_pen": parts.append("%d%% energy pen" % roundi(v * 100.0))
 			"flat_energy_pen": parts.append("+%d energy pen" % int(v))
 			"ability_haste": parts.append("+%d ability haste" % int(v))

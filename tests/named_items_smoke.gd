@@ -7,7 +7,7 @@ extends Node
 ##    a passive, and a place in the shop's completed row and in bot builds.
 ## 2. In a match, each passive does what its tooltip says:
 ##    Codito's Cloak: energy hits strip 15 energy resist for 4 s (no stacking).
-##    Zerus Blade: the first energy hit every 8 s adds 60 + 30% AP energy damage.
+##    Zerus Blade: the first energy hit every 8 s adds 60 + 30% NRG energy damage.
 ##    Sword of Snow: kinetic hits slow 25% for 1.5 s, once every 4 s.
 ##    Mask of Marples: hits from enemy champions stack +6 armor and energy
 ##    resist, up to 5, and fall off 4 s after the last hit.
@@ -153,7 +153,7 @@ func _check_match() -> void:
 	var hp0: float = glass.hp
 	glass.take_damage(100.0, flashpoint, Unit.DMG_ENERGY)
 	var want: float = flashpoint.damage_after_resist(100.0 + 60.0 + 0.3 * ap, glass, Unit.DMG_ENERGY)
-	_check(_near(hp0 - glass.hp, want), "Zerus Blade: first energy hit adds 60 + 30%% AP (%.1f, want %.1f)" % [hp0 - glass.hp, want])
+	_check(_near(hp0 - glass.hp, want), "Zerus Blade: first energy hit adds 60 + 30%% NRG (%.1f, want %.1f)" % [hp0 - glass.hp, want])
 	hp0 = glass.hp
 	glass.take_damage(100.0, flashpoint, Unit.DMG_ENERGY)
 	_check(_near(hp0 - glass.hp, flashpoint.damage_after_resist(100.0, glass, Unit.DMG_ENERGY)), "Zerus Blade: no second burst within 8 s")
