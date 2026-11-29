@@ -2,6 +2,16 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "coil-charged-sync",
+			"date": "2026-11-29",
+			"commit": "coil-charged-sync-beta",
+			"title": "Coil's full charge shows online right away",
+			"notes": [
+				"Bug fix, Coil, Polarity (online): other players now see Coil's charged spark look as soon as it reaches 5 charges, and it goes away when the charges fall off or Coil dies. Before this, it only showed after Coil's first shock. Reaching 5 charges also flashes a spark ring on Coil.",
+				"Bug fix (safety): an ability's cast-time self shield no longer stacks with shields from abilities that already shield, so no future kit can get a double shield. Snapshot status bits are now checked so no two statuses can share one."
+			]
+		},
+		{
 			"build": "ebde65e",
 			"date": "2026-11-29",
 			"commit": "ebde65e",
