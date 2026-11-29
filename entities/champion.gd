@@ -88,6 +88,13 @@ var cooldowns := {}       ## key -> seconds left (with charges: until the next c
 var charges := {}
 ## key -> true while this cast can still get its refund_on_hit back.
 var _refund_open := {}
+## Hold-to-charge abilities (AbilityData.charge_time, Salvor's Reel In): the
+## key charging now ("" for none), how long it has charged, where it aims,
+## and how long to hold before it fires on its own (bots tap or hold).
+var charging_key := ""
+var charge_held := 0.0
+var charge_point := Vector3.ZERO
+var charge_hold_for := 0.0
 var seen_abilities := {}  ## key -> true once the other team has seen it used
 
 ## Utility spells (data/spells/): two SpellData, on D (0) and F (1). Set
@@ -649,6 +656,7 @@ func _simulate(delta: float) -> void:
 	for k in cooldowns.keys():
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	_tick_charges()
+	_tick_charge(delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
@@ -904,7 +912,7 @@ func is_recalling() -> bool:
 func can_cast(key: String) -> bool:
 	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
 		return false
-	if ranks.get(key, 0) <= 0:
+	if ranks.get(key, 0) <= 0 or charging_key == key:
 		return false
 	var a: AbilityData = abilities[key]
 	if is_rooted() and a.is_mobility():
@@ -960,6 +968,94 @@ func cast(key: String, target_point: Vector3) -> bool:
 	# Ally-only abilities (Lifeline) with no ally in range cost nothing.
 	if AbilityRunner.why_no_target(self, a, target_point) != "":
 		return false
+	if a.is_charged():
+		return begin_charge(key, target_point)
+	return _fire(key, a, target_point)
+
+
+# ------------------------------------------------- hold-to-charge abilities
+
+## Starts charging hold-to-charge ability `key` (cast() does this for them).
+## It fires on release_charge(), or by itself after `hold` seconds (the
+## ability's full charge_time when `hold` is negative or longer). Nothing is
+## spent until it fires.
+func begin_charge(key: String, target_point: Vector3, hold := -1.0) -> bool:
+	if charging_key != "" or not abilities.has(key) or not can_cast(key):
+		return false
+	var a: AbilityData = abilities[key]
+	cancel_recall()
+	cancel_attack()
+	charging_key = key
+	charge_held = 0.0
+	charge_point = target_point
+	charge_hold_for = a.charge_time if hold < 0.0 else minf(hold, a.charge_time)
+	seen_abilities[key] = true
+	expose_from_cloud()
+	Game.emit_fx("charge_start", self, null, {"ability": a, "key": key, "dur": a.charge_time})
+	return true
+
+
+func is_charging() -> bool:
+	return charging_key != ""
+
+
+## 0 to 1: how full the charge is now (0 when not charging).
+func charge_fraction() -> float:
+	if charging_key == "" or not abilities.has(charging_key):
+		return 0.0
+	return abilities[charging_key].charge_fraction(charge_held)
+
+
+## Lets go of the charging key: the ability fires with the damage and stun
+## its charge earned. `target_point`, if given, re-aims it. False if nothing
+## was charging or it can't fire now (the charge is dropped either way).
+func release_charge(target_point = null) -> bool:
+	if charging_key == "":
+		return false
+	var key := charging_key
+	var held := charge_held
+	if target_point is Vector3:
+		charge_point = target_point
+	_clear_charge()
+	if not can_cast(key):
+		Game.emit_fx("charge_end", self, null, {"ability": abilities.get(key), "key": key, "fired": false})
+		return false
+	var a: AbilityData = abilities[key]
+	Game.emit_fx("charge_end", self, null, {"ability": a, "key": key, "fired": true})
+	return _fire(key, a.charged(held), charge_point)
+
+
+## Drops the charge without firing it (nothing was spent).
+func cancel_charge() -> void:
+	if charging_key == "":
+		return
+	var key := charging_key
+	_clear_charge()
+	Game.emit_fx("charge_end", self, null, {"ability": abilities.get(key), "key": key, "fired": false})
+
+
+func _clear_charge() -> void:
+	charging_key = ""
+	charge_held = 0.0
+	charge_hold_for = 0.0
+
+
+## Each frame while charging: a stun, silence, knock-up, stasis or a dash
+## drops it; a full charge (or a bot's planned hold) fires it.
+func _tick_charge(delta: float) -> void:
+	if charging_key == "":
+		return
+	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or dashing:
+		cancel_charge()
+		return
+	charge_held += delta
+	if charge_held >= charge_hold_for:
+		release_charge()
+
+
+## Spends the mana and cooldown for `a` (the ability in slot `key`, or a
+## charged copy of it) and makes it happen at `target_point`.
+func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	cancel_recall()
 	cancel_attack()
 	mana -= a.mana_cost
@@ -1925,6 +2021,7 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	cancel_charge()
 	deaths += 1
 	if killer != null and is_instance_valid(killer) and killer.is_champion:
 		killer.kills += 1
