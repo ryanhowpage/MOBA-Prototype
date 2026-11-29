@@ -631,10 +631,6 @@ func play_music(track: String, fade := 1.5, loop := true) -> bool:
 	return true
 
 
-func stop_music(fade := 1.5) -> void:
-	play_music("", fade)
-
-
 ## Menu, champion select or match music, whichever fits the screen.
 func _update_music() -> void:
 	var in_match: bool = Game.player != null and is_instance_valid(Game.player)

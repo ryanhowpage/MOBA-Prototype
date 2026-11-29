@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 			_lines.remove_at(i)
 
 
-## A line takes the (lightened) colour of the team that got the kill.
+## A line takes the (lightened) color of the team that got the kill.
 func _team_col(t: int) -> Color:
 	return Game.team_color(t).lightened(0.2)
 

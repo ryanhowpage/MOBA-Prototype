@@ -54,7 +54,10 @@ func _run() -> void:
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
 	setup.blue_team = [dart, lumen, cordon]
-	setup.red_team = [flash, rego, lumen]
+	# Each champion plays once per match, so red gets a third champion that
+	# would be bonded with blue's Beepis only through Lumen.
+	var third: ChampionData = load("res://data/kite.tres")
+	setup.red_team = [flash, rego, third]
 	Game.picked_champion = dart
 	Game.picked_team_size = 3
 	get_tree().change_scene_to_file("res://main.tscn")
@@ -74,7 +77,11 @@ func _run() -> void:
 	var c_flash = _champ(Game.TEAM_RED, "ember.tres")
 	var c_rego = _champ(Game.TEAM_RED, "gravel.tres")
 	_check(absf(c_dart.move_speed - (dart.move_speed + 0.15)) < 0.001 and absf(c_lumen.move_speed - (lumen.move_speed + 0.15)) < 0.001, "Tailwind (passive): Beepis and Lumen move faster all match")
-	_check(_champ(Game.TEAM_RED, "lumen.tres").synergy_stats.is_empty(), "red's Lumen has no bond with blue's Beepis")
+	var red_tailwind := false
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == Game.TEAM_RED and u.synergy_stats.has("Tailwind"):
+			red_tailwind = true
+	_check(not red_tailwind, "blue's Tailwind doesn't reach red's champions")
 
 	# Sanctuary: proximity.
 	c_cordon.global_position = Vector3(0, 0, 8)

@@ -6,7 +6,7 @@ extends RefCounted
 ## at its ends, two towers and a gate per team on each of its two lanes, two
 ## core towers and a core per base, one jungle zone per team between its two
 ## lanes (three minor camps and a major camp), the Relay gate pit at the
-## centre and three Salvage drone pockets, one between each pair of jungles.
+## center and three Salvage drone pockets, one between each pair of jungles.
 ##
 ##   (-z is up on screen)        green
 ##                                 ●
@@ -112,7 +112,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 			"lanes": own_lanes,
 		}
 
-	# The Relay gate at the centre, the same distance from every base, and the
+	# The Relay gate at the center, the same distance from every base, and the
 	# three drone pockets between the jungles.
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	_pit(parent, relay, layout.pit_radius, "RELAY GATE")
@@ -181,7 +181,7 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
-	# A fan from the centre (the outline is convex); drawn from both sides.
+	# A fan from the center (the outline is convex); drawn from both sides.
 	for i in c.size():
 		for p in [Vector3.ZERO, c[i], c[(i + 1) % c.size()]]:
 			st.set_uv(Vector2(p.x, p.z) * 0.1)
@@ -211,7 +211,7 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 		parent.add_child(rim)
 
 
-## Lane plating as on the 5v5 map. The edge strips take the colour of the end
+## Lane plating as on the 5v5 map. The edge strips take the color of the end
 ## of the lane they are nearer, with the signal-white line at the midpoint.
 static func _lane_strip(parent: Node3D, lane: Lane) -> void:
 	var mid := lane.point_at(lane.length() * 0.5)

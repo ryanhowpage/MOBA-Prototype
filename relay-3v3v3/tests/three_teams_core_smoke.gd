@@ -2,7 +2,7 @@ extends Node
 ## Headless test for the three-team core (3v3v3 step 1). Run from the project folder:
 ##   godot --headless --path . res://tests/three_teams_core_smoke.tscn
 ## Starts a 5v5 match, then puts one red champion on the green team with three
-## teams in play, and checks: team ids, names and colours; per-team arrays
+## teams in play, and checks: team ids, names and colors; per-team arrays
 ## take a third team; tower gold goes only to the destroying team; minion XP
 ## goes only to the killing team's champions in range; a fallen core knocks
 ## its team out and the last team left wins; and an unclear kill still goes
@@ -55,10 +55,10 @@ func _first(pred: Callable):
 
 
 func _run() -> void:
-	print("\n== Ids, names, colours")
+	print("\n== Ids, names, colors")
 	_check(Game.TEAMS == [0, 1, 2] and Game.TEAM_GREEN == 2 and Game.TEAM_NEUTRAL == 3, "blue 0, red 1, green 2, neutral 3")
 	_check(Game.team_name(Game.TEAM_GREEN) == "Green" and Game.team_name(Game.TEAM_NEUTRAL) == "Neutral", "team names")
-	_check(Game.team_color(Game.TEAM_GREEN) == Color(0.45, 0.9, 0.5) and Game.team_color(Game.TEAM_NEUTRAL) == Game.NEUTRAL_COLOR, "green and neutral colours")
+	_check(Game.team_color(Game.TEAM_GREEN) == Color(0.45, 0.9, 0.5) and Game.team_color(Game.TEAM_NEUTRAL) == Game.NEUTRAL_COLOR, "green and neutral colors")
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	_check(setup.mode == MatchSetup.Mode.CLASSIC and setup.team_count() == 2, "match setup still defaults to the two-team game")
 	_check(setup.roster(Game.TEAM_GREEN).size() > 0, "match setup has a green roster")

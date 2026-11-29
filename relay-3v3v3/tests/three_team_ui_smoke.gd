@@ -82,12 +82,12 @@ func _run() -> void:
 	var feed: KillFeed = hud._feed
 	var last: Label = feed._lines[feed._lines.size() - 1]["label"]
 	_check(last.text == "Green tower destroyed by Red", "the feed says who took the tower (\"%s\")" % last.text)
-	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_RED).lightened(0.2)), "in the destroying team's colour")
+	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_RED).lightened(0.2)), "in the destroying team's color")
 	var me: Champion = Game.player
 	me.die(green)
 	await _frames(1)
 	last = feed._lines[feed._lines.size() - 1]["label"]
-	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_GREEN).lightened(0.2)), "a champion kill takes the killer's colour (green)")
+	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_GREEN).lightened(0.2)), "a champion kill takes the killer's color (green)")
 
 	print("\n== A team is knocked out")
 	var red_core = Game.map_info[Game.TEAM_RED]["core"]

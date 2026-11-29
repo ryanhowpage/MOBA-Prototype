@@ -110,24 +110,6 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 	return s
 
 
-## Tooltip for a PassiveData (or anything with display_name / description).
-static func describe_passive(p) -> String:
-	if p == null:
-		return ""
-	var lines := PackedStringArray()
-	lines.append("[Passive] %s" % p.display_name)
-	var d: String = p.get("description") if p.get("description") != null else ""
-	if d != "":
-		lines.append(wrap_text(d))
-	var dmg_line := passive_damage_line(p)
-	if dmg_line != "":
-		lines.append(dmg_line)
-	var cd = p.get("cooldown")
-	if cd != null and cd > 0.0:
-		lines.append("Cooldown %s s" % _n(cd))
-	return "\n".join(lines)
-
-
 ## "Deals energy damage." for a bonus_damage passive ("" otherwise). On
 ## attack_count the bonus rides on the auto-attack, so it is kinetic.
 static func passive_damage_line(p) -> String:

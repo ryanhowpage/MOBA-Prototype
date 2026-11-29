@@ -81,10 +81,6 @@ func end_peek() -> void:
 	_peek = null
 
 
-func is_peeking() -> bool:
-	return _peek != null
-
-
 ## Point on the ground (y = 0) under the mouse cursor.
 func mouse_ground_point() -> Vector3:
 	var m := get_viewport().get_mouse_position()

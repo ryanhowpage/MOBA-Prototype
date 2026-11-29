@@ -22,6 +22,10 @@ var structures := [[], [], []]
 var gate_down := [false, false, false]
 
 var _cum: PackedFloat32Array = PackedFloat32Array()
+## The last point given to progress() and its answer: a minion asks about its
+## own position several times a frame, and each answer walks every segment.
+var _memo_p := Vector3(INF, INF, INF)
+var _memo_s := 0.0
 
 
 func _init(lane_name := "", pts: PackedVector3Array = PackedVector3Array(), w := 7.0) -> void:
@@ -70,6 +74,8 @@ func normal_at(s: float) -> Vector3:
 
 ## Progress (meters from the blue end) of the lane point closest to `p`.
 func progress(p: Vector3) -> float:
+	if p == _memo_p:
+		return _memo_s
 	var best_s := 0.0
 	var best_d := INF
 	for i in range(1, points.size()):
@@ -83,6 +89,8 @@ func progress(p: Vector3) -> float:
 		if d < best_d:
 			best_d = d
 			best_s = _cum[i - 1] + f * sqrt(len2)
+	_memo_p = p
+	_memo_s = best_s
 	return best_s
 
 
@@ -123,12 +131,3 @@ func team_dir(team: int, ts: float) -> Vector3:
 	var s := ts if _from_a(team) else length() - ts
 	var d := dir_at(s)
 	return d if _from_a(team) else -d
-
-
-## Waypoints in walking order for `team` (its own end first).
-func path_for(team: int) -> PackedVector3Array:
-	if _from_a(team):
-		return points
-	var out := points.duplicate()
-	out.reverse()
-	return out

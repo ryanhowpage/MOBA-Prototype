@@ -2,7 +2,7 @@ extends Node
 ## Headless test for the 3v3v3 objectives (step 4). Run from the project folder:
 ##   godot --headless --path . res://tests/three_team_objectives_smoke.tscn
 ## Starts a 3v3v3 match with bots off and checks: drone packs visit the three
-## pockets in turn; the Relay gate sits at the centre, every team leaves it on
+## pockets in turn; the Relay gate sits at the center, every team leaves it on
 ## its own side and arrives in the arena at its own spot; a destroyed tower
 ## leaves a ruin any team can take; a team's base teleport reaches ruins it
 ## holds on both of its lanes; a team's one major camp drops a Power Cell and
@@ -64,13 +64,13 @@ func _run() -> void:
 	for i in 4:
 		ts._spawn_drones()
 		await _frames(1)
-		var centre := Vector3.ZERO
+		var center := Vector3.ZERO
 		for d in ts.drones:
-			centre += d.home
-		centre /= ts.drones.size()
+			center += d.home
+		center /= ts.drones.size()
 		var at := -1
 		for k in pockets.size():
-			if Game.flat_dist(centre, pockets[k]) < 0.5:
+			if Game.flat_dist(center, pockets[k]) < 0.5:
 				at = k
 		visited.append(at)
 		for d in ts.drones:
@@ -88,7 +88,7 @@ func _run() -> void:
 
 	print("\n== Relay gate")
 	var relay: Vector3 = pits["relay"]
-	_check(Game.flat_dist(relay, Vector3.ZERO) < 0.01, "the gate is at the centre")
+	_check(Game.flat_dist(relay, Vector3.ZERO) < 0.01, "the gate is at the center")
 	var exits := []
 	var arena_spots := []
 	for t in Game.TEAMS:

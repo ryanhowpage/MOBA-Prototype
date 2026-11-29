@@ -21,6 +21,7 @@ extends Node
 
 var _failures := 0
 var _net: DedicatedServer
+var _pilot: DraftAutopilot
 var _champion := "res://data/ember.tres"
 var _stay := 0.0
 var _world: ClientWorld = null
@@ -57,7 +58,8 @@ func _start() -> void:
 		_check(false, "finished in time")
 		_finish())
 	_net = DedicatedServer.instance(get_tree())
-	var pilot := DraftAutopilot.new()
+	_pilot = DraftAutopilot.new()
+	var pilot := _pilot
 	pilot.net = _net
 	pilot.champion = _champion
 	pilot.spells = SPELLS
@@ -108,7 +110,7 @@ func _run() -> void:
 	if me == null:
 		_finish()
 		return
-	_check(me.data.resource_path == _champion, "it is the champion we picked (%s)" % me.unit_name)
+	_check(me.data.resource_path == _pilot.locked, "it is the champion we picked (%s)" % me.unit_name)
 	_check(Game.player == me and me.puppet, "it is the player and a puppet (the server simulates)")
 	_check(_world._hud != null and Game.camera != null, "HUD and camera are up")
 	var towers := 0

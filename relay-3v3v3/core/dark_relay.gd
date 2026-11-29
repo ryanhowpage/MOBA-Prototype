@@ -63,3 +63,15 @@ static func panel_style(border := Color(UI_LINE, 0.6), width := 1, chamfer := 8)
 	box.set_corner_radius_all(chamfer)
 	box.corner_detail = 1
 	return box
+
+
+## A plain UI label that ignores the mouse, with `font_size` and, if given,
+## a font color. Screens build their text with this.
+static func label(text: String, font_size: int, col = null) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", font_size)
+	if col != null:
+		l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
