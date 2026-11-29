@@ -8,7 +8,12 @@ extends Node3D
 ## every enemy in its path once. A hook with a leash (Safety Tether) also
 ## leashes the enemy it pulls. A pin shot (Momentum Shot) stuns the first
 ## enemy it hits, flies on pin_distance meters, and if it reaches a second
-## enemy or a wall there, stuns both for longer.
+## enemy or a wall there, stuns both for longer. A wave (Ion Storm) is a flat
+## front `width` meters across: it always pierces, and hits whoever its front
+## line passes over, not just a circle around its middle.
+
+## Half the depth of a wave's front, in meters (how thick the line that hits is).
+const WAVE_DEPTH := 0.6
 
 var caster = null
 var team := 0
@@ -82,7 +87,7 @@ func _process(delta: float) -> void:
 			continue
 		if _hit.has(e):
 			continue
-		if Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius:
+		if _touches(e):
 			var dmg := damage
 			if shared_hits is Dictionary:
 				if shared_hits.has(e) and ability != null:
@@ -103,7 +108,7 @@ func _process(delta: float) -> void:
 			if ability != null and ability.kind == "grapple" and e.alive:
 				AbilityRunner.grapple_to(caster, e, ability)
 			_hit[e] = true
-			if ability == null or (not ability.pierce and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
+			if ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
 				queue_free()
 				return
 	if _traveled >= max_range:
@@ -124,6 +129,17 @@ func _try_ally_shield() -> void:
 			AbilityRunner._give_shield(u, amt, 2.5, caster)
 			Game.emit_fx("shielded", u, null, {"ability": ability, "source": caster})
 			return
+
+
+## True if enemy `e` is under the shot: within a circle of the shot's
+## half-width, or for a wave, along its flat front line.
+func _touches(e) -> bool:
+	if ability != null and ability.kind == "wave":
+		var to := Vector3(e.global_position.x - global_position.x, 0.0, e.global_position.z - global_position.z)
+		var along := to.dot(dir)
+		var side := to - dir * along
+		return absf(along) <= WAVE_DEPTH + e.radius and side.length() <= width * 0.5 + e.radius
+	return Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius
 
 
 ## Momentum Shot after its first hit: flies on, and pins the first target

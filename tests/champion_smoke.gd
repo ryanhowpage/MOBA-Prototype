@@ -591,6 +591,27 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"pet_grow":
 			await _wait(a.delay + 0.2)
 			_check(p.pet.grow_time > 0.0 and p.pet.size_scale > 1.0, label + ": the pet grows")
+		"cone":
+			await _frames(3)
+			_check(enemy.hp < hp_before, label + ": hits the enemy in front of you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.slow_pct > 0.0:
+				_check(enemy.slow_time > 0.0, label + ": slows")
+			var behind: Vector3 = p.global_position - fwd * 3.0
+			_check(ConeEffect.covers(p.global_position, fwd, a.cast_range, a.cone_angle, enemy.global_position, enemy.radius)
+				and not ConeEffect.covers(p.global_position, fwd, a.cast_range, a.cone_angle, behind, 0.5),
+				label + ": covers what is in front of you, not behind")
+		"wave":
+			var was_slowed := 0.0
+			var until := Time.get_ticks_msec() + int((dist / maxf(a.speed, 0.1) + 0.8) * 1000.0)
+			# Watch every frame: an earlier zone may still be slowing the enemy less.
+			while Time.get_ticks_msec() < until and was_slowed < a.slow_pct - 0.01:
+				if enemy.slow_time > 0.0:
+					was_slowed = maxf(was_slowed, enemy.slow_pct)
+				await get_tree().process_frame
+			_check(enemy.hp < hp_before, label + ": the wave reaches and hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.slow_pct > 0.0:
+				_check(was_slowed >= a.slow_pct - 0.01, label + ": slows by %d%%" % roundi(was_slowed * 100.0))
+			enemy.slow_time = 0.0
 		"guard_allies":
 			_check(ally.is_guarded() and ally.guard_by == p, label + ": the nearby ally sends its damage to you")
 			if a.resist_buff > 0.0:

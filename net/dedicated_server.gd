@@ -135,7 +135,9 @@ signal disconnected
 ## 39: "cooldown_reset" effect events (Corvid's Scatter on a takedown), and
 ##     effect events carry pe (which passive effect fired), cl (cleansed),
 ##     rb (bonus resists) and dash (a shield that dashes, Brace).
-const PROTOCOL_VERSION := 39
+## 40: Ion's Static Fan: "cone" effect messages (x, z, dx, dz, len, ang, st,
+##     slow), drawn by a visual_only ConeEffect (main's 33).
+const PROTOCOL_VERSION := 40
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1451,7 +1453,7 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 
 
 func _on_world_child(node: Node) -> void:
-	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct:
+	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect:
 		_new_effects.append(node)
 
 
@@ -1490,6 +1492,10 @@ func _collect_effects() -> Array:
 				# Built things show to both teams (counterplay).
 				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 				continue
+		elif n is ConeEffect:
+			team = n.team
+			fx = {"k": "cone", "team": team, "x": pos.x, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z,
+				"len": n.length, "ang": n.angle, "st": n.fx_style, "slow": n.ability != null and n.ability.slow_pct > 0.0}
 		elif n is CorridorEffect:
 			team = n.team
 			fx = {"k": "corridor", "team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,
