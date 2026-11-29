@@ -5,7 +5,8 @@ extends Node3D
 ## more), haste, revealed, empowered, amplified, guarded, crowd-control
 ## immunity (System Purge), healing over time, blinded wards, leashed
 ## (Safety Tether), and for pets and their prey: frenzied (Solar Flare),
-## hunted (Binary Lock) and enlarged (Red Giant). Each has its
+## hunted (Binary Lock) and enlarged (Red Giant), and Chorus's next chord
+## being Dissonance (a pink ring as wide as it reaches). Each has its
 ## own look. Presentation only: it reads the unit's state every frame and
 ## never changes it.
 ##
@@ -18,7 +19,7 @@ extends Node3D
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered"]
+	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -63,6 +64,7 @@ const COLORS := {
 	"frenzied": Color("FFC93C"), "hunted": Color("FF4F6D"), "enlarged": Color("FF7A3A"),
 	"branded": Color("B8FF3C"),
 	"flocked": Color("2B2F3A"), "scattered": Color("101218"),
+	"dissonant": Color("FF73B3"),
 }
 
 var unit: Node3D
@@ -152,6 +154,10 @@ static func active(u) -> Dictionary:
 		on["hunted"] = true
 	if _num(u, "grow_time") > 0.0:
 		on["enlarged"] = true
+	# Chorus: her next chord is Dissonance (it hurts enemies close to her).
+	# Online, puppets learn this from her passive's effect events.
+	if u.get("passive_alternate") == true:
+		on["dissonant"] = true
 	return on
 
 
@@ -455,6 +461,18 @@ func _build(id: String) -> Node3D:
 		"marked":
 			# A white crosshair over the head: Vigil has chosen you.
 			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
+			n.add_child(Pulse.new())
+		"dissonant":
+			# Chorus's next chord hurts: a pink ring on the floor as wide as
+			# Dissonance reaches, pulsing, with sour notes jittering around her.
+			var reach := 1.4 * sc
+			var d = unit.get("data")
+			if d != null and d.passive != null and d.passive.alternate_radius > 0.0:
+				reach = d.passive.alternate_radius
+			_emit(n, {"tex": "ring", "col": Color(c, 0.45), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.1,
+				"speed": 0.0, "size": reach * 2.0})
+			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
+				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
 			n.add_child(Pulse.new())
 		"branded":
 			# An acid-green chevron seared over the head, embers lifting off it:
