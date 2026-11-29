@@ -8,7 +8,8 @@ first, with its number, date, merge commit and title.
 
 Notes you wrote by hand (an entry's "notes" list) are kept when the file is
 rebuilt. PRs that only touch tests, tools or docs are left out (SKIP_WORDS).
-Player-facing text says "Voyager", never "champion" (see CLAUDE.md).
+Player-facing text says "Voyager", never "champion", and KIN / NRG
+(Kinetic / Energy), never Kinetic / Energy (see CLAUDE.md).
 Needs enough history: git fetch --depth=1000 origin main.
 """
 import json
@@ -29,7 +30,18 @@ def voyager(text: str) -> str:
 	"""Player-facing wording: champion -> Voyager, Champion select -> Voyager select."""
 	text = re.sub(r"\bchampions\b", "Voyagers", text, flags=re.I)
 	text = re.sub(r"\bchampion\b", "Voyager", text, flags=re.I)
-	return re.sub(r"\bvoyager", "Voyager", text)
+	text = re.sub(r"\bvoyager", "Voyager", text)
+	return stat_names(text)
+
+
+def stat_names(text: str) -> str:
+	"""Stat names: Kinetic -> KIN (Kinetic), Energy -> NRG (Energy), after a number or alone."""
+	text = re.sub(r"(?<=[0-9%] )Kinetic\b", "KIN", text)
+	text = re.sub(r"(?<=[0-9%] )Energy\b", "NRG", text)
+	text = re.sub(r"\bAD\b", "Kinetic", text)
+	text = re.sub(r"\bAP\b", "Energy", text)
+	text = re.sub(r"(?<!auto-)\battack damage\b", "Kinetic", text, flags=re.I)
+	return re.sub(r"\bability power\b", "Energy", text, flags=re.I)
 
 
 def merged_prs(ref: str) -> list:

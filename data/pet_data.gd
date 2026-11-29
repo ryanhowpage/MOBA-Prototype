@@ -19,10 +19,10 @@ extends Resource
 @export var move_speed_bonus := 0.3
 
 @export_group("Copied from the owner")
-## Share of the owner's bonus attack damage (from items and the like) added
-## to the pet's attack damage.
+## Share of the owner's bonus Kinetic (from items and the like) added
+## to the pet's Kinetic.
 @export var bonus_ad_ratio := 0.35
-## Share of the owner's ability power added to the pet's attack damage.
+## Share of the owner's Energy added to the pet's Kinetic.
 @export var ap_ratio := 0.25
 ## Share of the owner's armor and energy resist the pet gets.
 @export var resist_ratio := 0.6

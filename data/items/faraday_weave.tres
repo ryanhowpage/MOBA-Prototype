@@ -11,5 +11,5 @@ icon = ExtResource("2_icon")
 tier = "component"
 cost = 300
 identity = "Energy resist"
-description = "Conductive mesh that bleeds stray charge into the hull.\n\nEnergy resist reduces energy damage: most ability power abilities, towers and caster minions."
+description = "Conductive mesh that bleeds stray charge into the hull.\n\nEnergy resist reduces energy damage: most Energy-scaling abilities, towers and caster minions."
 energy_resist = 15.0

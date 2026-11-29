@@ -294,7 +294,7 @@ func pet_name() -> String:
 	return data.pet.display_name if data != null and data.pet != null else "Pet"
 
 
-## Attack damage above this champion's base for its level (items and the like).
+## Kinetic above this champion's base for its level (items and the like).
 func bonus_attack_damage() -> float:
 	if data == null:
 		return 0.0

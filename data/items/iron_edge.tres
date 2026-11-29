@@ -10,6 +10,6 @@ display_name = "Vibro Knife"
 icon = ExtResource("2_icon")
 tier = "component"
 cost = 350
-identity = "Attack damage"
+identity = "Kinetic"
 description = "A blade that hums fast enough to cut hull plate."
 attack_damage = 10.0

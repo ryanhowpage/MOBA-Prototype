@@ -135,12 +135,12 @@ extends Resource
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
 @export var damage := 50.0
-## Extra damage as a share of the caster's attack damage.
+## Extra damage as a share of the caster's Kinetic.
 @export var ad_ratio := 0.0
-## Extra damage (or shield) as a share of the caster's ability power (from items).
+## Extra damage (or shield) as a share of the caster's Energy (from items).
 @export var ap_ratio := 0.0
-## Extra damage (or shield) as a share of the caster's bonus attack damage
-## (attack damage above its base for its level, from items and the like).
+## Extra damage (or shield) as a share of the caster's bonus Kinetic
+## (Kinetic above its base for its level, from items and the like).
 @export var bonus_ad_ratio := 0.0
 ## How enemies resist this ability's damage (see "Damage type" above).
 @export_enum("auto", "kinetic", "energy", "true") var damage_type: String = "auto"
@@ -188,7 +188,7 @@ extends Resource
 ## hits enemies.
 @export var missing_hp_ratio := 0.0
 ## Damage also scales with the caster's heal and shield power, on top of its
-## AD and AP ratios: damage is multiplied by 1 + this x heal_shield_power
+## KIN and NRG ratios: damage is multiplied by 1 + this x heal_shield_power
 ## (2.0 with +16% heal and shield power = +32% damage).
 @export var heal_shield_power_ratio := 0.0
 
