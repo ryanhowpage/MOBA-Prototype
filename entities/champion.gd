@@ -183,13 +183,6 @@ var player_name := ""
 ## -1 means use mana / max_mana (offline, and our own champion online).
 var net_mana_ratio := -1.0
 var _name_label: Label3D
-## World size of one font pixel on the overhead labels at normal zoom.
-const PLATE_PIXEL_SIZE := 0.006
-## The overhead name's font never gets smaller than this many screen pixels
-## (about its size at normal zoom; it grows when the camera pulls back), up to
-## PLATE_MAX_GROW times.
-const PLATE_MIN_PX := 20.0
-const PLATE_MAX_GROW := 3.0
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
 var _mana_fill: MeshInstance3D
@@ -236,6 +229,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 
 
 func _ready() -> void:
+	bar_priority = 10
 	super._ready()
 	Game.unit_died.connect(_on_any_unit_died)
 
@@ -354,13 +348,13 @@ func _build_bar() -> void:
 	var bgq := QuadMesh.new()
 	bgq.size = Vector2(bar_width + 0.08, 0.11)
 	bg.mesh = bgq
-	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), 0)
+	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), bar_priority)
 	_mana_root.add_child(bg)
 	_mana_fill = MeshInstance3D.new()
 	var fq := QuadMesh.new()
 	fq.size = Vector2(bar_width, 0.06)
 	_mana_fill.mesh = fq
-	_mana_fill.material_override = make_overlay_mat(DarkRelay.MANA, 1)
+	_mana_fill.material_override = make_overlay_mat(DarkRelay.MANA, bar_priority + 1)
 	_mana_root.add_child(_mana_fill)
 	_mana_root.visible = uses_mana()
 
@@ -384,31 +378,62 @@ func _make_label(pos: Vector3, size: int) -> Label3D:
 	l.no_depth_test = true
 	l.font_size = size
 	l.outline_size = 8
-	l.pixel_size = PLATE_PIXEL_SIZE
+	l.pixel_size = 0.006
 	l.position = pos
-	l.render_priority = 3
+	# Above every health bar (Voyager bars use bar_priority 10-12).
+	l.outline_render_priority = 13
+	l.render_priority = 14
 	add_child(l)
 	return l
 
 
-## The overhead name and cooldown labels grow when the camera is far enough
-## away that their text would be smaller than PLATE_MIN_PX on screen, so a
-## zoomed-out view can still read "Player Lv 1". Visual only.
-func _keep_plates_readable() -> void:
-	if _name_label == null:
+## The camera distance at which name plates are drawn at their normal size.
+const PLATE_REF_DIST := 20.0
+## How far plates grow when the camera is far away.
+const PLATE_MAX_SCALE := 2.6
+var _xray_checked := false
+static var _xray_mats := {}
+
+
+## Grows the name plate, cooldown line and bars with the camera's distance
+## (never below normal size), so names stay readable zoomed out.
+func _update_plate_scale() -> void:
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or _name_label == null:
 		return
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var grow := 1.0
-	if cam != null and cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
-		var dist := cam.global_position.distance_to(_name_label.global_position)
-		var view_h := get_viewport().get_visible_rect().size.y
-		var px_per_m := view_h / maxf(2.0 * dist * tan(deg_to_rad(cam.fov) / 2.0), 0.001)
-		var text_px := _name_label.font_size * PLATE_PIXEL_SIZE * px_per_m
-		if text_px > 0.0 and text_px < PLATE_MIN_PX:
-			grow = minf(PLATE_MIN_PX / text_px, PLATE_MAX_GROW)
-	_name_label.pixel_size = PLATE_PIXEL_SIZE * grow
+	var d: float = cam.global_position.distance_to(global_position)
+	var k := clampf(d / PLATE_REF_DIST, 1.0, PLATE_MAX_SCALE)
+	if is_equal_approx(k, plate_scale):
+		return
+	plate_scale = k
+	_name_label.scale = Vector3.ONE * k
+	_name_label.position.y = bar_height_offset + 0.35 * k
 	if _cd_label != null:
-		_cd_label.pixel_size = PLATE_PIXEL_SIZE * grow
+		_cd_label.scale = Vector3.ONE * k
+		_cd_label.position.y = bar_height_offset - 0.35 * k
+
+
+## Lets the local player see their own and allied Voyagers through towers
+## and walls: a team-colored silhouette drawn only where something is in
+## front of them. Enemies never get one (it would show them through fog).
+func _apply_xray() -> void:
+	var p = Game.player
+	if p == null or not is_instance_valid(p) or not is_inside_tree():
+		return
+	_xray_checked = true
+	if p.team != team or DisplayServer.get_name() == "headless":
+		return
+	var col := Game.team_color(team).lightened(0.2)
+	if not _xray_mats.has(col):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://visuals/shaders/xray_silhouette.gdshader")
+		m.set_shader_parameter("color", col)
+		_xray_mats[col] = m
+	var root: Node = model if model != null else self
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.get_parent() == _bar_root or mi.get_parent() == _mana_root or mi == _range_ring or mi == _stasis_shell:
+			continue
+		mi.material_overlay = _xray_mats[col]
 
 
 func set_range_ring_visible(v: bool) -> void:
@@ -417,12 +442,14 @@ func set_range_ring_visible(v: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_plate_scale()
+	if not _xray_checked:
+		_apply_xray()
 	super._process(delta)
 	if _name_label != null:
 		_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, _status_text()]
 	if _cd_label != null:
 		_cd_label.text = _seen_cooldown_text()
-	_keep_plates_readable()
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis()
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
