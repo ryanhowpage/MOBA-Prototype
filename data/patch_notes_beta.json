@@ -2,6 +2,17 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "f751ba0",
+			"date": "2026-11-29",
+			"commit": "f751ba0",
+			"title": "Chorus's ultimate is now Broadcast, and Cordon's Tether Line is now Drag Line",
+			"notes": [
+				"Chorus: Crescendo is renamed Broadcast. It works the same, and the Fortissimo and Encore talents and Blazing Codex text use the new name.",
+				"Cordon: Tether Line is renamed Drag Line. It works the same, and the Taut Line and Long Line talents use the new name.",
+				"Network protocol 34 (unchanged)."
+			]
+		},
+		{
 			"build": "abe55fd",
 			"date": "2026-11-29",
 			"commit": "abe55fd",
