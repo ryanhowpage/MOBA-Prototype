@@ -183,6 +183,12 @@ var player_name := ""
 ## -1 means use mana / max_mana (offline, and our own champion online).
 var net_mana_ratio := -1.0
 var _name_label: Label3D
+## World size of one font pixel on the overhead labels at normal zoom.
+const PLATE_PIXEL_SIZE := 0.006
+## The overhead name never reads smaller than this many screen pixels tall
+## (it grows when the camera pulls far back), up to PLATE_MAX_GROW times.
+const PLATE_MIN_PX := 14.0
+const PLATE_MAX_GROW := 3.0
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
 var _mana_fill: MeshInstance3D
@@ -377,11 +383,31 @@ func _make_label(pos: Vector3, size: int) -> Label3D:
 	l.no_depth_test = true
 	l.font_size = size
 	l.outline_size = 8
-	l.pixel_size = 0.006
+	l.pixel_size = PLATE_PIXEL_SIZE
 	l.position = pos
 	l.render_priority = 3
 	add_child(l)
 	return l
+
+
+## The overhead name and cooldown labels grow when the camera is far enough
+## away that their text would be smaller than PLATE_MIN_PX on screen, so a
+## zoomed-out view can still read "Player Lv 1". Visual only.
+func _keep_plates_readable() -> void:
+	if _name_label == null:
+		return
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var grow := 1.0
+	if cam != null and cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		var dist := cam.global_position.distance_to(_name_label.global_position)
+		var view_h := get_viewport().get_visible_rect().size.y
+		var px_per_m := view_h / maxf(2.0 * dist * tan(deg_to_rad(cam.fov) / 2.0), 0.001)
+		var text_px := _name_label.font_size * PLATE_PIXEL_SIZE * px_per_m
+		if text_px > 0.0 and text_px < PLATE_MIN_PX:
+			grow = minf(PLATE_MIN_PX / text_px, PLATE_MAX_GROW)
+	_name_label.pixel_size = PLATE_PIXEL_SIZE * grow
+	if _cd_label != null:
+		_cd_label.pixel_size = PLATE_PIXEL_SIZE * grow
 
 
 func set_range_ring_visible(v: bool) -> void:
@@ -395,6 +421,7 @@ func _process(delta: float) -> void:
 		_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, _status_text()]
 	if _cd_label != null:
 		_cd_label.text = _seen_cooldown_text()
+	_keep_plates_readable()
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis()
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
