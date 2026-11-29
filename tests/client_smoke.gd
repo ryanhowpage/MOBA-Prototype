@@ -268,7 +268,9 @@ func _run() -> void:
 		me.order_move(dest)
 		await _wait(0.5)
 		waited = 0.0
-		while not me.can_cast(key) and waited < 8.0:
+		# Wait out the whole cooldown: Astronaut's Q is over 15 s.
+		var wait_cap := maxf(8.0, me.cooldowns.get(key, 0.0) + 1.0)
+		while not me.can_cast(key) and waited < wait_cap:
 			await _wait(0.2)
 			waited += 0.2
 		me.cast(key, me.global_position + Vector3(4.0, 0.0, 0.0))
@@ -398,6 +400,17 @@ func _test_recall(me) -> void:
 	if not me.alive or me.at_fountain():
 		print("SKIP  recall (dead or already home)")
 		return
+	# Step back out of the fight first: a long cooldown wait (Astronaut) can
+	# leave us trading in lane, and every hit cancels the recall.
+	var back: Vector3 = me.spawn_point + (me.global_position - me.spawn_point).normalized() * 14.0
+	if Game.flat_dist(me.global_position, me.spawn_point) > 16.0:
+		me.order_move(back)
+		var walked := 0.0
+		while Game.flat_dist(me.global_position, back) > 1.5 and walked < 8.0:
+			await _wait(0.2)
+			walked += 0.2
+		me.stop()
+		await _wait(1.0)
 	var shown := false
 	var home := false
 	for attempt in 3:
