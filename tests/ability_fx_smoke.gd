@@ -17,6 +17,9 @@ extends Node
 ##    effect event survives encode() / decode() unchanged.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+## Statuses only a pet carries: checked on a pet instead of a champion.
+const PET_STATUSES := ["frenzied", "enlarged"]
+
 var _failures := 0
 ## Effect events seen this test, from FxDirector.describe().
 var _events: Array = []
@@ -345,28 +348,43 @@ func _test_statuses() -> void:
 	_check(sfx != null, "units get their status effects")
 	if sfx == null:
 		return
+	# Pet-only statuses (Solar Flare, Red Giant) show on a pet.
+	var pet := Pet.new()
+	var pd := PetData.new()
+	pet.setup(u, pd)
+	u.get_parent().add_child(pet)
+	pet.global_position = Vector3(4, 0, 4)
+	await _wait(0.6)
+	var pet_sfx: StatusFx = pet.get_node_or_null("StatusFx")
+	_check(pet_sfx != null, "pets get their status effects")
 	for id in StatusFx.IDS:
-		_clear(u)
+		var who = pet if id in PET_STATUSES else u
+		var fx: StatusFx = pet_sfx if id in PET_STATUSES else sfx
+		if fx == null:
+			continue
+		_clear(who)
 		await _frames(2)
-		_set_status(u, id, true)
+		_set_status(who, id, true)
 		await _frames(2)
-		var n: Node = sfx.get_node_or_null(id)
+		var n: Node = fx.get_node_or_null(id)
 		var others := []
 		for other in StatusFx.IDS:
-			var on := sfx.get_node_or_null(other)
+			var on := fx.get_node_or_null(other)
 			if other != id and on != null and on.get_meta("on", false):
 				others.append(other)
 		_check(n != null and n.get_meta("on", false) and n.get_child_count() > 0 and others.is_empty(),
 			"%s shows its own effect%s" % [id, (" (also showing %s)" % [others]) if not others.is_empty() else ""])
-		_set_status(u, id, false)
+		_set_status(who, id, false)
 		await _frames(2)
 		_check(n != null and not n.get_meta("on", true), "%s hides when it ends" % id)
 	_clear(u)
+	pet.queue_free()
 
 
 func _clear(u) -> void:
 	for id in StatusFx.IDS:
-		_set_status(u, id, false)
+		if (u is Pet) == (id in PET_STATUSES):
+			_set_status(u, id, false)
 
 
 ## Turns status `id` on or off on `u` the way the simulation would.
@@ -420,6 +438,12 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.shred_pct_per = 0.05
 		"marked":
 			u.mark_time = t
+		"hunted":
+			u.hunted_time = t
+		"frenzied":
+			u.frenzy_time = t
+		"enlarged":
+			u.grow_time = t
 
 
 # ------------------------------------------------------------------ online
@@ -434,7 +458,7 @@ func _test_online() -> void:
 	var puppet = champs[1]
 	var server := DedicatedServer.new()
 	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen", "leashed",
-		"sight_capped", "grounded", "shredded", "marked"]
+		"sight_capped", "grounded", "shredded", "marked", "hunted"]
 	for id in extra:
 		_clear(u)
 		_set_status(u, id, true)

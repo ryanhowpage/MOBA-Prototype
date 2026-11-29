@@ -3,8 +3,9 @@ extends Node3D
 ## Lasting status effects drawn on a unit for as long as they last: stun,
 ## slow, silence, stasis, shield, burn, wounds, jammed (deals less, takes
 ## more), haste, revealed, empowered, amplified, guarded, crowd-control
-## immunity (System Purge), healing over time, blinded wards and leashed
-## (Safety Tether). Each has its
+## immunity (System Purge), healing over time, blinded wards, leashed
+## (Safety Tether), and for pets and their prey: frenzied (Solar Flare),
+## hunted (Binary Lock) and enlarged (Red Giant). Each has its
 ## own look. Presentation only: it reads the unit's state every frame and
 ## never changes it.
 ##
@@ -16,7 +17,8 @@ extends Node3D
 ## Every status this draws, in drawing order.
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
-	"sight_capped", "grounded", "shredded", "marked"]
+	"sight_capped", "grounded", "shredded", "marked",
+	"frenzied", "hunted", "enlarged"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -38,6 +40,10 @@ const FLAG_SHREDDED := 1 << 24
 const FLAG_MARKED := 1 << 25
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
 const PUPPET_SIGHT_CAP := 4.0
+## Pets (Goobler's Pickler) use bits 26-28.
+const FLAG_FRENZIED := 1 << 26
+const FLAG_HUNTED := 1 << 27
+const FLAG_ENLARGED := 1 << 28
 
 ## Colors, one per status, picked to stay apart from each other and from the
 ## team colors.
@@ -48,6 +54,7 @@ const COLORS := {
 	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
 	"leashed": Color("FFB347"),
 	"sight_capped": Color("5B3FD0"), "grounded": Color("FF9A3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
+	"frenzied": Color("FFC93C"), "hunted": Color("FF4F6D"), "enlarged": Color("FF7A3A"),
 }
 
 var unit: Node3D
@@ -125,6 +132,12 @@ static func active(u) -> Dictionary:
 		on["shredded"] = true
 	if _num(u, "mark_time") > 0.0:
 		on["marked"] = true
+	if _num(u, "frenzy_time") > 0.0:
+		on["frenzied"] = true
+	if _num(u, "hunted_time") > 0.0:
+		on["hunted"] = true
+	if _num(u, "grow_time") > 0.0:
+		on["enlarged"] = true
 	return on
 
 
@@ -136,7 +149,8 @@ static func extra_flags(u) -> int:
 			["revealed", FLAG_REVEALED], ["empowered", FLAG_EMPOWERED], ["amplified", FLAG_AMPLIFIED],
 			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED],
 			["sight_capped", FLAG_SIGHT_CAPPED], ["grounded", FLAG_GROUNDED], ["shredded", FLAG_SHREDDED],
-			["marked", FLAG_MARKED]]:
+			["marked", FLAG_MARKED],
+			["frenzied", FLAG_FRENZIED], ["hunted", FLAG_HUNTED], ["enlarged", FLAG_ENLARGED]]:
 		if on.has(pair[0]):
 			f |= pair[1]
 	return f
@@ -157,6 +171,10 @@ static func apply_extra_flags(u, flags: int) -> void:
 	u.shred_time = 1.0 if flags & FLAG_SHREDDED else 0.0
 	u.shred_stacks = 1 if flags & FLAG_SHREDDED else 0
 	u.mark_time = 1.0 if flags & FLAG_MARKED else 0.0
+	u.hunted_time = 1.0 if flags & FLAG_HUNTED else 0.0
+	if u is Pet:
+		u.frenzy_time = 1.0 if flags & FLAG_FRENZIED else 0.0
+		u.grow_time = 1.0 if flags & FLAG_ENLARGED else 0.0
 	if "burn_time" in u:
 		u.burn_time = 1.0 if flags & FLAG_BURN else 0.0
 		u.wounded_time = 1.0 if flags & FLAG_WOUNDS else 0.0
@@ -313,6 +331,43 @@ func _build(id: String) -> Node3D:
 			spin.add_child(loop)
 			_emit(n, {"tex": "ring", "col": c.lightened(0.2), "ring": [0.5 * sc, 0.55 * sc], "pos": Vector3(0, 0.9 * sc, 0),
 				"amount": 8, "life": 0.8, "speed": 0.0, "size": 0.16})
+		"frenzied":
+			# Solar Flare: a pulsing golden corona round the body, flares licking up.
+			var pulse := MeshInstance3D.new()
+			var pt := TorusMesh.new()
+			pt.inner_radius = unit.radius + 0.05
+			pt.outer_radius = unit.radius + 0.16
+			pulse.mesh = pt
+			pulse.material_override = DarkRelay.glow_mat(c, 3.0)
+			pulse.position.y = 0.55 * sc
+			pulse.scale.y = 0.3
+			n.add_child(pulse)
+			_emit(n, {"tex": "spark", "col": c, "ring": [0.35 * sc, 0.45 * sc], "pos": Vector3(0, 0.4 * sc, 0), "amount": 16,
+				"life": 0.5, "speed": 1.6, "dir": Vector3.UP, "spread": 12.0, "size": 0.22})
+		"hunted":
+			# Binary Lock: two crimson reticle rings orbit the target in step.
+			var spin := AbilityFx.Spin.new()
+			spin.rate = -2.4
+			n.add_child(spin)
+			for i in 2:
+				var r := MeshInstance3D.new()
+				var rt := TorusMesh.new()
+				rt.inner_radius = 0.16
+				rt.outer_radius = 0.21
+				r.mesh = rt
+				r.material_override = DarkRelay.glow_mat(c, 2.6)
+				var ang := PI * i
+				r.position = Vector3(cos(ang) * (unit.radius + 0.35), 1.6 * sc, sin(ang) * (unit.radius + 0.35))
+				r.rotation_degrees.x = 90.0
+				spin.add_child(r)
+			_emit(n, {"tex": "ring", "col": c, "ring": [0.3 * sc, 0.32 * sc], "pos": Vector3(0, 0.05, 0), "amount": 6,
+				"life": 0.9, "speed": 0.0, "size": 0.5})
+		"enlarged":
+			# Red Giant: a slow red-orange heat haze rising off the body.
+			_emit(n, {"tex": "smoke", "col": Color(c, 0.55), "sphere": 0.5 * sc, "pos": chest, "amount": 12,
+				"life": 1.2, "speed": 0.6, "dir": Vector3.UP, "size": 0.7, "grow": 1.8})
+			_emit(n, {"tex": "spark", "col": c.lightened(0.25), "ring": [0.6 * sc, 0.7 * sc], "pos": Vector3(0, 0.1, 0),
+				"amount": 12, "life": 0.7, "speed": 1.2, "dir": Vector3.UP, "spread": 20.0, "size": 0.12})
 		"blinded":
 			_emit(n, {"tex": "smoke", "col": Color(c, 0.7), "sphere": 0.4 * sc, "pos": chest, "amount": 10,
 				"life": 1.4, "speed": 0.2, "size": 0.8, "grow": 1.6})

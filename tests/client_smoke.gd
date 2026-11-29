@@ -125,6 +125,12 @@ func _run() -> void:
 			allies += 1
 	_check(towers >= 4 and cores == int(_net.lobby.get("team_count", 2)), "structures come from the server (%d towers, %d cores)" % [towers, cores])
 	_check(allies == int(_net.lobby.get("team_size", 1)), "our whole team is drawn (%d)" % allies)
+	if me.data.pet != null:
+		# A pet Voyager (Goobler): its pet arrives as a puppet tied to us.
+		await get_tree().create_timer(1.0).timeout
+		var pet = me.get("pet")
+		_check(pet != null and is_instance_valid(pet) and pet is Pet and pet.puppet and pet.owner_champ == me and pet.visible,
+			"our pet is drawn and follows us (%s)" % (pet.unit_name if pet != null else "none"))
 	_check(me.gold > 0 and me.max_mana >= 0.0, "private state applied (gold %d)" % me.gold)
 
 	# Shop at the fountain, through the same call the shop panel makes.

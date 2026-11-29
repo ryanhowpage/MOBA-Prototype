@@ -60,6 +60,24 @@ extends Resource
 ## global_sight_cap: every living enemy champion, anywhere, has its sight
 ##             capped at `sight_cap_radius` meters for `sight_cap_duration`
 ##             seconds (Wane's Nightfall). Wards, towers and minions still see.
+## pet_leap:  the caster's pet (ChampionData.pet, entities/pet.gd) crouches for
+##             `delay` seconds, then leaps at the enemy nearest the cursor
+##             within cast_range of the caster, rams it (damage, slow) and
+##             stays on it for `duration` seconds. Needs the pet up.
+## pet_frenzy: for `duration` seconds the pet gets attack_speed_pct and
+##             move_speed_pct, and its rams slow (slow_pct, slow_duration),
+##             cut healing (heal_cut_pct) and heal the caster (owner_heal_share).
+##             With the pet down, the caster gets the attack speed instead.
+## pet_heel:  the pet dashes back to the caster and both are shielded for
+##             `duration` seconds. With the pet down it rebuilds at once at
+##             rebuild_hp_share health, and the cooldown is rebuild_cooldown_mult
+##             times longer. Each rank cuts the pet's reboot by
+##             pet_respawn_cut_per_rank seconds.
+## pet_grow:  after `delay` seconds the pet grows for `duration` seconds:
+##             pet_scale size, pet_bonus_hp more health, its rams hit every
+##             enemy within `radius` of the target, its first ram on each enemy
+##             champion stuns for stun_duration, and it can't be slowed.
+##             Needs the pet up.
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
@@ -82,7 +100,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -91,6 +109,9 @@ extends Resource
 @export var ad_ratio := 0.0
 ## Extra damage (or shield) as a share of the caster's ability power (from items).
 @export var ap_ratio := 0.0
+## Extra damage (or shield) as a share of the caster's bonus attack damage
+## (attack damage above its base for its level, from items and the like).
+@export var bonus_ad_ratio := 0.0
 ## How enemies resist this ability's damage (see "Damage type" above).
 @export_enum("auto", "kinetic", "energy", "true") var damage_type: String = "auto"
 @export var cast_range := 8.0
@@ -197,6 +218,31 @@ extends Resource
 ## when it ends you lose end_hp_cost_pct of your current health (never lethal).
 @export var lifesteal_buff_pct := 0.0
 @export var end_hp_cost_pct := 0.0
+@export_group("Pets")
+## pet_leap: a second ram right after the first, for this share of its damage
+## (0 = one ram).
+@export var repeat_share := 0.0
+## pet_frenzy: the caster heals for this share of the damage the pet's rams
+## deal while it lasts.
+@export var owner_heal_share := 0.0
+## pet_heel: shield also grows with this share of the caster's bonus health.
+@export var bonus_hp_ratio := 0.0
+## pet_heel: a dead pet rebuilds with this share of its health...
+@export var rebuild_hp_share := 0.5
+## ...and the cooldown is this many times longer.
+@export var rebuild_cooldown_mult := 2.0
+## pet_heel: each rank cuts the pet's reboot time by this many seconds.
+@export var pet_respawn_cut_per_rank := 0.0
+## pet_heel: within this many seconds of the cast, casting again swaps places
+## with the pet (0 = no recast).
+@export var recast_window := 0.0
+## pet_grow: extra pet health while big, and its size.
+@export var pet_bonus_hp := 0.0
+@export var pet_bonus_hp_per_rank := 0.0
+@export var pet_scale := 1.5
+## pet_grow: a takedown while it lasts sets the time left to at least this
+## many seconds (0 = off).
+@export var refresh_on_takedown := 0.0
 
 @export_group("Talent effects")
 ## These are usually 0 in a champion's data and switched on by talents
@@ -269,7 +315,7 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot"] or (kind == "blink" and blink_burst)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap"] or (kind == "blink" and blink_burst)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
@@ -302,6 +348,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.dash_punish_stun = maxf(0.0, dash_punish_stun + dash_punish_stun_per_rank * n)
 	c.sight_cap_duration = maxf(0.0, sight_cap_duration + sight_cap_duration_per_rank * n)
 	c.attack_speed_pct = attack_speed_pct + attack_speed_pct_per_rank * n
+	c.pet_bonus_hp = pet_bonus_hp + pet_bonus_hp_per_rank * n
 	for f in mods:
 		if not (f in c):
 			continue

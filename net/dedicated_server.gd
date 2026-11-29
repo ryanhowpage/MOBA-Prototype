@@ -95,7 +95,9 @@ signal disconnected
 ## 27: Null Buoys (unit kind "null_buoy", rpc_place_null_buoy).
 ## 28: Nebula-Touched Voyagers and their status flags (sight capped,
 ##     grounded, shredded, marked), on top of main's 27.
-const PROTOCOL_VERSION := 28
+## 29: pets (unit kind "pet" with its owner; Goobler's Pickler) and the
+##     frenzied, hunted and enlarged statuses.
+const PROTOCOL_VERSION := 29
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -881,6 +883,10 @@ func _describe(u) -> Dictionary:
 		d.rl = u.recall_left
 		# The player's name over its head ("" for a bot).
 		d.ign = u.player_name
+	elif u is Pet:
+		d.kind = "pet"
+		d.owner = _id_of(u.owner_champ)
+		d.data = u.owner_champ.data.resource_path if u.owner_champ != null and is_instance_valid(u.owner_champ) else ""
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind

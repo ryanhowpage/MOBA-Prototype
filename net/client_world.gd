@@ -227,6 +227,12 @@ func _make_unit(d: Dictionary):
 			if c != null:
 				c.player_name = str(d.get("ign", ""))
 			return c
+		"pet":
+			var owner_data := DedicatedServer.load_champion(str(d.get("data", "")))
+			if owner_data == null or owner_data.pet == null:
+				return null
+			u = Pet.new()
+			u.setup_puppet(team, owner_data.pet, int(d.get("owner", -1)))
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)

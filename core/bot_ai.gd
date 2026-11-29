@@ -962,6 +962,24 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Blind the enemy team when a fight is on and it's worth it.
 				if dist <= 9.0 and hp_ratio > 0.35 and _numbers_advantage() >= 0:
 					return champ.cast(k, champ.global_position)
+			"pet_leap":
+				# Send the pet at an enemy in reach (Intercept Course).
+				if dist <= a.cast_range and AbilityRunner.pet_leap_target(champ, enemy.global_position, a.cast_range) != null:
+					return champ.cast(k, enemy.global_position)
+			"pet_frenzy":
+				# Frenzy once the pet (or the bot, if the pet is down) is in the fight.
+				var pet_close: bool = champ.pet_up() and Game.flat_dist(champ.pet.global_position, enemy.global_position) <= 4.0
+				if pet_close or (not champ.pet_up() and dist <= 9.0 and hp_ratio > 0.4):
+					return champ.cast(k, champ.global_position)
+			"pet_heel":
+				# Shield up when hurt, or rebuild a downed pet before a fight.
+				if hp_ratio < 0.45 or (not champ.pet_up() and dist <= 12.0):
+					return champ.cast(k, champ.global_position)
+			"pet_grow":
+				# Red Giant for a real fight: an enemy Voyager close to the pet.
+				if enemy.is_champion and champ.pet_up() and hp_ratio > 0.35 \
+						and Game.flat_dist(champ.pet.global_position, enemy.global_position) <= 5.0:
+					return champ.cast(k, champ.global_position)
 			"dash", "blink":
 				pass
 	return false
@@ -1787,7 +1805,7 @@ func _retreat() -> void:
 			return
 		if a.kind == "haste" and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
-		if a.kind == "shield" and champ.can_cast(k):
+		if a.kind in ["shield", "pet_heel"] and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
 		if a.kind == "corridor" and champ.can_cast(k) and _enemy_valid() and enemy.is_champion:
 			# Fling itself home through the corridor (it rides from its own feet).

@@ -36,6 +36,12 @@ const RECIPES := {
 	"wane:E": ["B39CFF", "4FC3F7", "dusk", "dots", "wings", ""],
 	"wane:R": ["2A1A70", "B39CFF", "dusk", "spiral", "nova", ""],
 	"passive:wane": ["6A4FD8", "E8ECF4", "dusk", "", "crown", ""],
+	# Goobler and the Pickler: stellar colors on a shared "debris" motif.
+	"goobler:Q": ["FFF6E0", "FFB347", "debris", "", "burst", "star"],
+	"goobler:W": ["FFC93C", "FF8A1E", "debris", "spokes", "crown", ""],
+	"goobler:E": ["5FC8FF", "D8F4FF", "debris", "hex", "implode", ""],
+	"goobler:R": ["C8261E", "FF7A3A", "debris", "waves", "nova", ""],
+	"passive:goobler": ["FFE9A8", "FF6A3A", "debris", "", "spiral", ""],
 
 	"vigil:Q": ["9A7FE8", "4FC3F7", "crystal", "", "burst", "lance"],
 	"vigil:W": ["B39CFF", "FFFFFF", "crystal", "cracks", "ring", ""],

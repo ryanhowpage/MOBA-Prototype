@@ -131,7 +131,7 @@ def read_data(root):
             kind = re.search(r'^(kind|effect) = "(.*)"', sub, re.M)
             dtype = dt.group(1) if dt else ""
             # Shields and heals carry a damage number but deal none.
-            if kind and kind.group(2) in ("shield", "ally_shield", "ally_heal", "heal_self", "shield_self", "shield_allies", "heal_allies"):
+            if kind and kind.group(2) in ("shield", "ally_shield", "ally_heal", "pet_heel", "heal_self", "shield_self", "shield_allies", "heal_allies"):
                 dtype = ""
             if kind and kind.group(2) == "empower":
                 dtype = "kinetic"

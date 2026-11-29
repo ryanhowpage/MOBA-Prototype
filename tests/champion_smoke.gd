@@ -231,6 +231,13 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			enemy.note_dash()
 		"always":
 			pass
+		"pack_hunt":
+			# Pet and owner both hit inside the window: the target is Hunted,
+			# and the owner's next attack cashes it in.
+			p.note_hunt_hit(enemy, true)
+			p.note_hunt_hit(enemy, false)
+			p._release_attack(enemy)
+			await _wait(0.6)
 	var ok := false
 	match pd.effect:
 		"bonus_damage":
@@ -320,6 +327,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
+	if a.kind == "pet_leap":
+		# Leap targets come from fog vision, which updates a beat after the move.
+		await _wait(0.3)
+		if p.pet != null:
+			_place(p.pet, me + Vector3(-1, 0, 1))
 	var ok: bool = p.cast(a.key, target)
 	var label := "%s %s (%s)" % [a.key, a.display_name, a.kind]
 	_check(ok, label + ": casts")
@@ -431,6 +443,21 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			for n in game.world.get_children():
 				if n is CorridorEffect:
 					n.queue_free()
+		"pet_leap":
+			await _wait(a.delay + 1.0)
+			_check(enemy.hp < hp_before, label + ": the pet lands on the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.slow_pct > 0.0:
+				_check(enemy.slow_time > 0.0, label + ": slows")
+		"pet_frenzy":
+			if p.pet_up():
+				_check(p.pet.frenzy_time > 0.0, label + ": the pet frenzies")
+			else:
+				_check(p.haste_time > 0.0, label + ": you gain speed (pet offline)")
+		"pet_heel":
+			_check(p.shield > 0.0 and p.pet_up() and p.pet.shield > 0.0, label + ": shields you and the pet")
+		"pet_grow":
+			await _wait(a.delay + 0.2)
+			_check(p.pet.grow_time > 0.0 and p.pet.size_scale > 1.0, label + ": the pet grows")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 
