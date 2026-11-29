@@ -362,6 +362,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"blink":
 			await _frames(2)
 			_check(_flat(p.global_position, me) > 1.0, label + ": teleports you %.1f m" % _flat(p.global_position, me))
+			if a.damage > 0.0 and a.radius > 0.0:
+				await _wait(0.3)
+				_check(enemy.hp < hp_before, label + ": hits the enemy where you land (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 		"dash":
 			await _wait(0.8)
 			_check(_flat(p.global_position, me) > 1.0, label + ": moves you %.1f m" % _flat(p.global_position, me))

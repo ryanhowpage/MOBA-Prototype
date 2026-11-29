@@ -13,7 +13,12 @@ display_name = "Blink"
 kind = "blink"
 cooldown = 11.0
 mana_cost = 45.0
+damage = 50.0
+ad_ratio = 0.5
+damage_type = "kinetic"
 cast_range = 5.0
+radius = 1.5
+damage_per_rank = 20.0
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_w"]
