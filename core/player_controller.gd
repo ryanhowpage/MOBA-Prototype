@@ -57,6 +57,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouse:
 		_mouse_pos = event.position
+	# Typing in a text box (the shop search) is not a ping.
+	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
+		return
 	if _ping_input(event):
 		get_viewport().set_input_as_handled()
 

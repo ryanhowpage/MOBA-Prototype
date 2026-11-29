@@ -3,17 +3,24 @@ extends PanelContainer
 ## The shop window. P opens and closes it, Escape closes it.
 ##
 ## Items are grouped by tier. Consumables stack in one item slot; their tiles
-## show how many you hold. Left-click an item to see its stats, recipe and
-## what it builds into; right-click it (or press Buy) to buy it. Prices shown
-## are what you would pay now, after components you already own.
+## show how many you hold. Left-click an item to see its stats and its build
+## path (BuildTree: what it builds into, and its recipe tree with the parts
+## you own); right-click it (or press Buy) to buy it. Prices shown are what
+## you would pay now, after components you already own.
+##
+## The search box matches item names, identities and stat names ("AP",
+## "lifesteal"). The stat chips under it filter by the stats an item gives;
+## pick several to see only items with all of them. Chips come from
+## ItemData.STAT_FIELDS, so a new stat field gets a chip with no code change
+## (STAT_CHIPS only gives fields short names and groups related ones).
 ##
 ## This panel never changes game state itself: buying, selling and undo go
 ## through the champion's orders (order_buy, order_sell, order_undo), and the
 ## Shop rules decide what is allowed (own fountain or dead, gold, free slots).
 
 const TILE_SIZE := Vector2(190, 30)
-const DETAILS_WIDTH := 236
-const DETAIL_ICON := 72
+const DETAILS_WIDTH := 300
+const DETAIL_ICON := 56
 const TIER_TITLES := {"consumable": "Consumables", "starter": "Starter", "component": "Components", "completed": "Completed"}
 const COL_OK := Color(0.55, 1.0, 0.55)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
@@ -21,6 +28,23 @@ const COL_BAD := Color(1.0, 0.45, 0.4)
 const COL_DIM := Color(0.7, 0.7, 0.7)
 const COL_FLEX := Color(1.0, 0.7, 0.42)
 const REC_ICON := 40
+## Stat chips: [label, [ItemData fields]]. A chip matches an item that gives
+## any of its fields. Fields in ItemData.STAT_FIELDS that are not listed get
+## a chip of their own named from the field, and chips no item uses are
+## hidden, so this list never has to keep up with item changes.
+const STAT_CHIPS := [
+	["AD", ["attack_damage"]], ["AP", ["ability_power"]],
+	["Attack speed", ["attack_speed_pct"]], ["Crit", ["crit_chance", "crit_damage"]],
+	["Spell crit", ["spell_crit_chance", "spell_crit_damage"]],
+	["Armor pen", ["armor_pen", "flat_armor_pen"]], ["Energy pen", ["energy_pen", "flat_energy_pen"]],
+	["Lifesteal", ["lifesteal"]], ["Haste", ["ability_haste"]],
+	["Health", ["max_hp"]], ["Armor", ["armor"]], ["Energy resist", ["energy_resist"]],
+	["Tenacity", ["tenacity"]], ["Mana", ["max_mana"]], ["Health regen", ["hp_regen"]],
+	["Mana regen", ["mana_regen"]], ["Move speed", ["move_speed"]],
+	["Heal and shield", ["heal_shield_power"]],
+]
+## Chips that are not stats: [label, key].
+const EXTRA_CHIPS := [["Active", "active"], ["Boots", "boots"]]
 
 var champ = null
 var selected: ItemData = null
@@ -30,6 +54,16 @@ var selected_slot := -1
 
 ## item id -> {item, button, name, price}
 var _tiles := {}
+## Search and filters.
+var _search: LineEdit
+var _clear: Button
+var _match_count: Label
+## [{label, fields, key, button}] for the stat chips shown.
+var _chips: Array = []
+## Tier sections: [{title, grid}], hidden when filters leave them empty.
+var _sections: Array = []
+var _rec_box: VBoxContainer
+var _no_match: Label
 var _gold: Label
 var _status: Label
 var _suggest: Button
@@ -41,10 +75,8 @@ var _d_name: Label
 var _d_info: Label
 var _d_stats: Label
 var _d_desc: Label
-var _d_recipe_title: Label
-var _d_recipe: VBoxContainer
-var _d_builds_title: Label
-var _d_builds: VBoxContainer
+var _d_tree_title: Label
+var _d_tree: BuildTree
 var _d_price: Label
 var _d_reason: Label
 var _buy: Button
@@ -94,6 +126,8 @@ func _ready() -> void:
 	close.pressed.connect(hide)
 	header.add_child(close)
 
+	_build_filters(root)
+
 	# Body: catalog on the left, details on the right.
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -103,11 +137,20 @@ func _ready() -> void:
 	var cat_scroll := ScrollContainer.new()
 	cat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# Keeps its width when filters leave only a few tiles.
+	cat_scroll.custom_minimum_size = Vector2(TILE_SIZE.x * 3 + 12 + 12, 0)
 	body.add_child(cat_scroll)
 	var catalog := VBoxContainer.new()
 	catalog.add_theme_constant_override("separation", 4)
 	cat_scroll.add_child(catalog)
-	_build_recommended(catalog)
+	_rec_box = VBoxContainer.new()
+	_rec_box.add_theme_constant_override("separation", 4)
+	catalog.add_child(_rec_box)
+	_build_recommended(_rec_box)
+	_no_match = DarkRelay.label("No items match. Clear the search or a filter.", 14)
+	_no_match.add_theme_color_override("font_color", COL_DIM)
+	_no_match.visible = false
+	catalog.add_child(_no_match)
 	for tier in ItemData.TIERS:
 		var items := Shop.items_by_tier(tier)
 		if items.is_empty():
@@ -122,6 +165,7 @@ func _ready() -> void:
 		catalog.add_child(grid)
 		for it in items:
 			grid.add_child(_make_tile(it))
+		_sections.append({"title": title, "grid": grid})
 
 	var det_scroll := ScrollContainer.new()
 	det_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -143,13 +187,14 @@ func _ready() -> void:
 	var spacer2 := Control.new()
 	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer2)
-	var hint := DarkRelay.label("Green: owned   Left-click: details   Right-click: buy", 14)
+	var hint := DarkRelay.label("Green: owned   Left-click: details and build path   Right-click: buy", 14)
 	hint.add_theme_color_override("font_color", COL_DIM)
 	footer.add_child(hint)
 
 	if champ != null:
 		champ.inventory_changed.connect(_on_inventory_changed)
 	visibility_changed.connect(_on_visibility_changed)
+	apply_filters()
 	_show_details()
 
 
@@ -180,10 +225,10 @@ func sell_slot(slot: int) -> bool:
 
 # ------------------------------------------------------------ building
 
-func _wrapped(font_size: int) -> Label:
+func _wrapped(font_size: int, width := DETAILS_WIDTH) -> Label:
 	var l := DarkRelay.label("", font_size)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(DETAILS_WIDTH, 0)
+	l.custom_minimum_size = Vector2(width, 0)
 	return l
 
 
@@ -246,40 +291,31 @@ func _make_tile(it: ItemData) -> Button:
 
 func _build_details() -> void:
 	_d_empty = _wrapped(14)
-	_d_empty.text = "Click an item to see what it does and what it builds from."
+	_d_empty.text = "Click an item to see what it does and its build path."
 	_d_empty.add_theme_color_override("font_color", COL_DIM)
 	_d_box.add_child(_d_empty)
 
+	# Icon beside the name, so the build path fits without scrolling.
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	_d_box.add_child(head)
 	_d_icon = TextureRect.new()
 	_d_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_d_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	_d_icon.custom_minimum_size = Vector2(DETAIL_ICON, DETAIL_ICON)
-	_d_icon.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_d_box.add_child(_d_icon)
-	_d_name = _wrapped(20)
-	_d_box.add_child(_d_name)
-	_d_info = _wrapped(14)
+	_d_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	head.add_child(_d_icon)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	head.add_child(names)
+	_d_name = _wrapped(20, DETAILS_WIDTH - DETAIL_ICON - 8)
+	names.add_child(_d_name)
+	_d_info = _wrapped(13, DETAILS_WIDTH - DETAIL_ICON - 8)
 	_d_info.add_theme_color_override("font_color", COL_DIM)
-	_d_box.add_child(_d_info)
-	_d_stats = _wrapped(16)
+	names.add_child(_d_info)
+	_d_stats = _wrapped(15)
 	_d_stats.add_theme_color_override("font_color", COL_OK)
 	_d_box.add_child(_d_stats)
-	_d_desc = _wrapped(14)
-	_d_box.add_child(_d_desc)
-
-	_d_recipe_title = DarkRelay.label("Built from", 14)
-	_d_recipe_title.add_theme_color_override("font_color", COL_DIM)
-	_d_box.add_child(_d_recipe_title)
-	_d_recipe = VBoxContainer.new()
-	_d_recipe.add_theme_constant_override("separation", 0)
-	_d_box.add_child(_d_recipe)
-
-	_d_builds_title = DarkRelay.label("Builds into", 14)
-	_d_builds_title.add_theme_color_override("font_color", COL_DIM)
-	_d_box.add_child(_d_builds_title)
-	_d_builds = VBoxContainer.new()
-	_d_builds.add_theme_constant_override("separation", 0)
-	_d_box.add_child(_d_builds)
 
 	_d_price = _wrapped(18)
 	_d_price.add_theme_color_override("font_color", COL_GOLD)
@@ -287,7 +323,6 @@ func _build_details() -> void:
 	_d_reason = _wrapped(14)
 	_d_reason.add_theme_color_override("font_color", COL_BAD)
 	_d_box.add_child(_d_reason)
-
 	var row := HBoxContainer.new()
 	_d_box.add_child(row)
 	_buy = _button("Buy")
@@ -299,20 +334,184 @@ func _build_details() -> void:
 	_sell.pressed.connect(_on_sell_pressed)
 	row.add_child(_sell)
 
+	_d_tree_title = DarkRelay.label("Build path", 14)
+	_d_tree_title.add_theme_color_override("font_color", COL_DIM)
+	_d_box.add_child(_d_tree_title)
+	_d_tree = BuildTree.new()
+	_d_tree.champ = champ
+	_d_tree.layout_width = DETAILS_WIDTH
+	_d_tree.item_clicked.connect(func(it: ItemData) -> void: _select(it, -1))
+	_d_tree.item_right_clicked.connect(func(it: ItemData) -> void:
+		_select(it, -1)
+		if champ != null:
+			champ.order_buy(it.id))
+	_d_box.add_child(_d_tree)
+
+	_d_desc = _wrapped(13)
+	_d_box.add_child(_d_desc)
+
 	_undo = _button("Undo last buy or sell")
 	_undo.tooltip_text = "Full refund. Only during this fountain visit or death."
 	_undo.pressed.connect(_on_undo_pressed)
 	_d_box.add_child(_undo)
 
 
-## A flat, left-aligned button that selects `it` when clicked.
-func _link(t: String, it: ItemData, col: Color) -> Button:
-	var b := _button(t)
-	b.flat = true
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_color_override("font_color", col)
-	b.pressed.connect(_select.bind(it, -1))
-	return b
+# ------------------------------------------------------ search, filters
+
+## The search box and one toggle chip per stat (see STAT_CHIPS).
+func _build_filters(parent: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	_search = LineEdit.new()
+	_search.placeholder_text = "Search items or stats (e.g. AP, lifesteal)"
+	_search.clear_button_enabled = true
+	_search.custom_minimum_size = Vector2(320, 30)
+	_search.add_theme_font_size_override("font_size", 14)
+	_search.text_changed.connect(func(_t: String) -> void: apply_filters())
+	# Enter or Esc hands the keys back to the game (Esc again closes the shop).
+	_search.text_submitted.connect(func(_t: String) -> void: _search.release_focus())
+	row.add_child(_search)
+	_match_count = DarkRelay.label("", 13)
+	_match_count.add_theme_color_override("font_color", COL_DIM)
+	_match_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_match_count)
+	_clear = _button("Clear filters")
+	_clear.pressed.connect(clear_filters)
+	row.add_child(_clear)
+
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	parent.add_child(flow)
+	for chip in stat_chips():
+		var b := _button(chip["label"])
+		b.toggle_mode = true
+		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_color_override("font_pressed_color", COL_GOLD)
+		b.add_theme_color_override("font_hover_pressed_color", COL_GOLD)
+		var on := DarkRelay.panel_style(COL_GOLD, 1, 4)
+		on.bg_color = Color(COL_GOLD, 0.15)
+		on.set_content_margin_all(4)
+		b.add_theme_stylebox_override("pressed", on)
+		b.add_theme_stylebox_override("hover_pressed", on)
+		b.tooltip_text = "Show items that give %s. Pick several to need all of them." % chip["label"]
+		b.toggled.connect(func(_on: bool) -> void: apply_filters())
+		flow.add_child(b)
+		chip["button"] = b
+		_chips.append(chip)
+
+
+## The chips to show: STAT_CHIPS, plus a chip for any stat field it does not
+## cover, then EXTRA_CHIPS. Only chips some shop item matches are returned.
+## Each is {label, fields, key}.
+static func stat_chips() -> Array:
+	var out: Array = []
+	var covered := {}
+	for c in STAT_CHIPS:
+		var fields: Array = []
+		for f in c[1]:
+			covered[f] = true
+			if ItemData.STAT_FIELDS.has(f):
+				fields.append(f)
+		if not fields.is_empty():
+			out.append({"label": c[0], "fields": fields, "key": ""})
+	for f in ItemData.STAT_FIELDS:
+		if not covered.has(f):
+			out.append({"label": String(f).replace("_pct", "").capitalize(), "fields": [f], "key": ""})
+	for c in EXTRA_CHIPS:
+		out.append({"label": c[0], "fields": [], "key": c[1]})
+	var used: Array = []
+	for chip in out:
+		for it in Shop.all_items():
+			if it.purchasable and _chip_matches(chip, it):
+				used.append(chip)
+				break
+	return used
+
+
+static func _chip_matches(chip: Dictionary, it: ItemData) -> bool:
+	match chip["key"]:
+		"active": return it.active != null
+		"boots": return it.unique_group == "boots"
+	for f in chip["fields"]:
+		if it.stat(f) != 0.0:
+			return true
+	return false
+
+
+## True if `it` passes the search text and every selected chip.
+func item_matches(it: ItemData) -> bool:
+	for chip in _chips:
+		if (chip["button"] as Button).button_pressed and not _chip_matches(chip, it):
+			return false
+	var query := _search.text.strip_edges().to_lower() if _search != null else ""
+	if query == "":
+		return true
+	var hay := "%s %s %s" % [it.display_name, it.identity, it.stat_text()]
+	for chip in _chips:
+		if _chip_matches(chip, it):
+			hay += " " + chip["label"]
+	hay = hay.to_lower()
+	# Every word must appear somewhere: "crit ad" finds items with both.
+	for word in query.split(" ", false):
+		if not hay.contains(word):
+			return false
+	return true
+
+
+func filtering() -> bool:
+	if _search != null and _search.text.strip_edges() != "":
+		return true
+	for chip in _chips:
+		if (chip["button"] as Button).button_pressed:
+			return true
+	return false
+
+
+## Shows only the tiles that match, hides empty tier sections and, while
+## filtering, the recommended build.
+func apply_filters() -> void:
+	var shown := 0
+	for id in _tiles:
+		var t: Dictionary = _tiles[id]
+		var ok := item_matches(t["item"])
+		(t["button"] as Button).visible = ok
+		if ok:
+			shown += 1
+	for sec in _sections:
+		var any := false
+		for b in (sec["grid"] as GridContainer).get_children():
+			if (b as Control).visible:
+				any = true
+				break
+		(sec["title"] as Control).visible = any
+		(sec["grid"] as Control).visible = any
+	var on := filtering()
+	_rec_box.visible = not on
+	_no_match.visible = on and shown == 0
+	_clear.disabled = not on
+	_match_count.text = "%d of %d items" % [shown, _tiles.size()] if on else ""
+
+
+func clear_filters() -> void:
+	_search.text = ""
+	for chip in _chips:
+		(chip["button"] as Button).set_pressed_no_signal(false)
+	apply_filters()
+
+
+## Lets go of the search box when the player clicks anywhere else, so the
+## game's keys (abilities, P, Space) work again straight away.
+func _input(event: InputEvent) -> void:
+	if _search == null or not _search.has_focus():
+		return
+	if event is InputEventMouseButton and event.pressed \
+			and not _search.get_global_rect().has_point(event.position):
+		_search.release_focus()
+	elif event.is_action_pressed("ui_cancel"):
+		_search.release_focus()
+		get_viewport().set_input_as_handled()
 
 
 # ------------------------------------------------------------ updating
@@ -324,20 +523,16 @@ func _select(it: ItemData, slot: int) -> void:
 
 
 ## Rebuilds the parts of the details that only change with the selection or
-## the inventory (texts, recipe tree, builds-into list).
+## the inventory (texts and the build path).
 func _show_details() -> void:
-	for c in _d_recipe.get_children():
-		c.queue_free()
-	for c in _d_builds.get_children():
-		c.queue_free()
-
 	var has := selected != null
 	_d_empty.visible = not has
-	for c in [_d_name, _d_info, _d_stats, _d_desc, _d_recipe_title, _d_recipe,
-			_d_builds_title, _d_builds, _d_price, _d_reason, _buy, _sell]:
+	for c in [_d_name, _d_info, _d_stats, _d_desc, _d_tree_title, _d_tree,
+			_d_price, _d_reason, _buy, _sell]:
 		c.visible = has
 	_d_icon.visible = has and selected.icon != null
 	if not has:
+		_d_tree.show_item(null)
 		return
 
 	_d_icon.texture = selected.icon
@@ -357,34 +552,13 @@ func _show_details() -> void:
 	_d_desc.text = selected.description
 	_d_desc.visible = selected.description != ""
 
-	_d_recipe_title.visible = not selected.recipe.is_empty()
-	_d_recipe.visible = _d_recipe_title.visible
-	if champ != null and champ.inventory != null:
-		_add_recipe_rows(selected, 0, [])
-
-	var into := Shop.builds_into(selected.id)
-	_d_builds_title.visible = not into.is_empty()
-	_d_builds.visible = _d_builds_title.visible
-	for it in into:
-		_d_builds.add_child(_link("%s  (%d)" % [it.display_name, it.cost], it, Color(1, 1, 1)))
+	# Consumables are never part of builds; the tree only adds noise there.
+	var tree_shown := not selected.is_consumable() and \
+			(not selected.recipe.is_empty() or not Shop.builds_into(selected.id).is_empty())
+	_d_tree_title.visible = tree_shown
+	_d_tree.visible = tree_shown
+	_d_tree.show_item(selected if tree_shown else null)
 	_refresh()
-
-
-## The recipe tree, matching how Shop prices it: a component you own is used
-## (and marked owned); a missing one is bought, which may use its own parts.
-func _add_recipe_rows(item: ItemData, depth: int, used: Array) -> void:
-	for cid in item.recipe:
-		var comp := Shop.get_item(cid)
-		if comp == null:
-			continue
-		var i: int = champ.inventory.find_slot_with(comp.id, used)
-		var owned := i >= 0
-		if owned:
-			used.append(i)
-		var label := "%s%s  %s" % ["    ".repeat(depth), comp.display_name, "owned" if owned else str(comp.cost)]
-		_d_recipe.add_child(_link(label, comp, COL_OK if owned else Color(1, 1, 1)))
-		if not owned:
-			_add_recipe_rows(comp, depth + 1, used)
 
 
 func _process(_delta: float) -> void:
@@ -505,6 +679,8 @@ func _on_inventory_changed(_c) -> void:
 func _on_visibility_changed() -> void:
 	if visible:
 		_show_details()
+	elif _search != null:
+		_search.release_focus()
 
 
 # --------------------------------------------------- recommended build
