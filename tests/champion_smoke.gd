@@ -202,9 +202,15 @@ func _test_attack_stacks(p, red: Array, pd: PassiveData) -> void:
 	p.passive_stacks = 0
 	p.passive_cooldown_left = 0.0
 	var near_hp: float = near.hp if near != null else 0.0
+	var seen := []
+	var watch := func(kind: String, unit, _pos, info: Dictionary) -> void:
+		if kind == "passive" and unit == p and str(info.get("effect", "")).begins_with("charged_"):
+			seen.append(str(info["effect"]))
+	Game.fx.connect(watch)
 	for i in pd.count:
 		p._release_attack(target)
 	await _frames(2)
+	_check(seen == ["charged_on"], label + ": full charge sends a charged_on event for online puppets (%s)" % [seen])
 	_check(p.passive_stacks == pd.count, label + ": %d attacks build %d stacks (%d)" % [pd.count, pd.count, p.passive_stacks])
 	if near != null:
 		_check(near.hp >= near_hp - 0.5, label + ": no shock before the stacks are full")
@@ -221,6 +227,8 @@ func _test_attack_stacks(p, red: Array, pd: PassiveData) -> void:
 		_check(near.hp >= near_hp - 0.5, label + ": the shock doesn't reach past %.1f m" % pd.radius)
 	await _wait(pd.stack_duration + 0.4)
 	_check(p.passive_stacks == 0, label + ": stacks fall off after %.1f s without attacking (%d left)" % [pd.stack_duration, p.passive_stacks])
+	_check(seen.size() == 2 and seen[1] == "charged_off", label + ": and a charged_off event when they fall off (%s)" % [seen])
+	Game.fx.disconnect(watch)
 
 
 ## An empower (Charged Fist) resets the attack timer, so the empowered attack

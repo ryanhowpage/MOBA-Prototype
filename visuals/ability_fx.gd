@@ -258,6 +258,9 @@ static func passive(ev: Dictionary) -> void:
 	var root := attach_root(u, 1.4)
 	if root == null:
 		return
+	if pe == "charged_off":
+		root.queue_free()
+		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
@@ -377,6 +380,12 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 				ps["pos"] = Vector3(0, 0.8, 0)
 				particles(g, ps)
 			crown(root, rec, sc)
+			return true
+		"charged_on":
+			# Polarity reaches 5 charges: the coils flare and a spark ring
+			# snaps around Coil (StatusFx "charged" holds the glow after).
+			shock_ring(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.0 * sc, 0.3, 0.06)
+			flash(root, Vector3(0, 1.1 * sc, 0), rec.color, 1.0 * sc, 0.25)
 			return true
 		"chain_shock":
 			# Polarity at full charge: the punch discharges, a crackling ring
