@@ -171,6 +171,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_ward_preview = null
 		champ.order_place_ward(cam.mouse_ground_point())
 		return
+	# A click inside the shop or another HUD panel never reaches the world,
+	# even when the button it hit was rebuilt (and left the tree) mid-click.
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] \
+			and hud != null and hud.mouse_over_ui():
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if event.button_index == MOUSE_BUTTON_RIGHT and _ward_preview != null:
 			_ward_preview.queue_free()
