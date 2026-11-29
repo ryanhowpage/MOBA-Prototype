@@ -1474,6 +1474,9 @@ func on_takedown(victim) -> void:
 				cooldowns[k] = 0.0
 	for k in abilities:
 		if abilities[k].reset_on_takedown and cooldowns.has(k):
+			# Shown (and heard) only when there was a cooldown to wipe.
+			if cooldowns[k] > 0.0:
+				Game.emit_fx("cooldown_reset", self, null, {"ability": abilities[k], "source": self, "key": k})
 			cooldowns[k] = 0.0
 	if pet_up():
 		pet.on_owner_takedown()
