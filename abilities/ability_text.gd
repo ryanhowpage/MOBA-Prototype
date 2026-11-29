@@ -217,6 +217,11 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		# "80 damage" -> "80 energy damage" (kinetic, energy or true).
 		var kind := a.damage_type_name()
 		s = s.replace(dmg + " damage", "%s %s damage" % [dmg, kind]).replace(dmg + " bonus damage", "%s bonus %s damage" % [dmg, kind])
+	if _field(a, "charge_time", 0.0) > 0.0:
+		# Hold-to-charge (Reel In): say how the charge scales it.
+		s = "Hold to charge for up to %s s, then let go (it fires by itself at full charge). %s" % [_n(a.charge_time), s]
+		if a.charge_min_share < 1.0:
+			s += " A tap deals %d%% of the damage, a full charge all of it." % roundi(a.charge_min_share * 100.0)
 	var extra := _cc_text(a, rank)
 	if extra != "":
 		s += " " + extra
@@ -285,6 +290,8 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	if a.stun_duration > 0.0:
 		if _field(a, "knockup", false):
 			parts.append("Knocks up for %s s (they can't move, attack or cast)." % _ranked(a, "stun_duration", "stun_per_rank", rank))
+		elif _field(a, "charge_time", 0.0) > 0.0 and a.charge_min_stun < a.stun_duration:
+			parts.append("Stuns for %s s on a tap, up to %s s at full charge." % [_n(a.charge_min_stun), _ranked(a, "stun_duration", "stun_per_rank", rank)])
 		else:
 			parts.append("Stuns for %s s." % _ranked(a, "stun_duration", "stun_per_rank", rank))
 	if _field(a, "shockwave_radius", 0.0) > 0.0:
