@@ -198,7 +198,7 @@ func _check_match() -> void:
 	_check(_near(tank.energy_resist - er0, 55.0) and _near(tank.armor, ar0), "Faraday Shroud adds 55 energy resist and no armor")
 	mage.inventory.add(Shop.get_item("fracture_emitter"))
 	mage.recalculate_stats()
-	_check(_near(mage.energy_pen, 0.25) and _near(mage.armor_pen, 0.0), "Fracture Emitter gives 25% energy pen")
+	_check(_near(mage.energy_pen, 0.35) and _near(mage.armor_pen, 0.0), "Fracture Emitter gives 35% energy pen")
 
 	print("\n== Hits by type")
 	# A fresh enemy minion as the target, so no passive or bond adds damage.
@@ -219,8 +219,8 @@ func _check_match() -> void:
 	var w: AbilityData = mage.abilities["W"]
 	hp0 = m.hp
 	AbilityRunner.hit(mage, m, 100.0, w)
-	var want := 100.0 * 100.0 / (100.0 + 100.0 * 0.75)
-	_check(w.damage_type == "energy" and _near(hp0 - m.hp, want), "Flashpoint's Plasma Bolt is energy, through 25%% energy pen: %.1f (want %.1f)" % [hp0 - m.hp, want])
+	var want := 100.0 * 100.0 / (100.0 + 100.0 * 0.65)
+	_check(w.damage_type == "energy" and _near(hp0 - m.hp, want), "Flashpoint's Plasma Bolt is energy, through 35%% energy pen: %.1f (want %.1f)" % [hp0 - m.hp, want])
 	hp0 = m.hp
 	m.take_damage(100.0, null, Unit.DMG_TRUE)
 	_check(_near(hp0 - m.hp, 100.0), "true damage lands in full")
@@ -262,7 +262,7 @@ func _check_match() -> void:
 	Game.world.add_child(proj)
 	proj.global_position = tank.global_position + Vector3(0, 1, 0)
 	await _frames(3)
-	var want_proj: float = 100.0 * 100.0 / (100.0 + tank.energy_resist * 0.75)
+	var want_proj: float = 100.0 * 100.0 / (100.0 + tank.energy_resist * 0.65)
 	_check(_near(hp0 - tank.hp, want_proj), "an energy projectile is cut by energy resist (%.1f, want %.1f)" % [hp0 - tank.hp, want_proj])
 
 	print("\n== Bot builds")

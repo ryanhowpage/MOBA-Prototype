@@ -13,4 +13,4 @@ cost = 450
 identity = "Attack damage and armor pen"
 description = "A dense round that keeps going after it meets plating.\n\nFlat armor pen ignores that many points of the target's armor on your kinetic damage, after percent pen."
 attack_damage = 10.0
-flat_armor_pen = 6.0
+flat_armor_pen = 8.0
