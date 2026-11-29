@@ -2,6 +2,20 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "34c8b56",
+			"date": "2026-11-29",
+			"commit": "34c8b56",
+			"title": "Ballast reworked: a cleaving Second Haul, a rooting Ballast Plating and resist scaling",
+			"notes": [
+				"Ballast, Second Haul: every 4th auto-attack now also hits every enemy within 1.5 m of the target, and heals Ballast once for each enemy it hits (same heal as before: 20 + 6 per level + 1% max health).",
+				"Ballast, Heave: damage also grows with 40% of bonus Kinetic Resist and Energy Resist.",
+				"Ballast, Ballast Plating: the shield also grows with 60% of bonus Kinetic Resist and Energy Resist. It now roots every enemy within 3 m for 0.75 s (they can't walk or dash, but can still attack and cast), and each enemy Voyager rooted gives Ballast +10 max health for the rest of the match.",
+				"Ballast, Jettison: damage also grows with 60% of bonus Kinetic Resist and Energy Resist.",
+				"Ballast: attack speed 0.60 -> 0.65.",
+				"Ballast talents: Overboard (Jettison stuns for 1 s) is replaced by Full Throttle: Jettison also gives 40% move speed for 3 s."
+			]
+		},
+		{
 			"build": "09384dc",
 			"date": "2026-11-29",
 			"commit": "09384dc",
