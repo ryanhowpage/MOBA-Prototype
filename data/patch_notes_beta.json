@@ -11,8 +11,20 @@
 				"New Voyager: Corvid (Assassin). Flock Mark stacks drones on enemies and pops at three; Peck Swarm fires a three-drone fan, Scatter turns her into an untargetable drone cloud, Reform blinks onto a marked enemy, and Flock Strike makes three passes through one.",
 				"New Voyager: Drydock (Tank). Rivet Gun scales with his max health, Scaffold Wall stops enemy shots (not tower shots), Tow Clamp dashes in with a shield, and Dry Dock raises a ring that pushes enemies out and heals allies inside.",
 				"Fix: Jump Drive can't be cast while grounded.",
-				"Fix: Fixation Brand no longer triggers Vigil's Fixation bonus or overwrites Vigil's mark.",
 				"Network protocol 31: BETA servers and clients must both be this build."
+			]
+		},
+		{
+			"build": "70256b6",
+			"date": "2026-11-29",
+			"commit": "70256b6",
+			"title": "Shop fixes, smarter bots and a Patch notes screen, and Fixation Brand gets its own status",
+			"notes": [
+				"Fixation Brand has its own status now: it no longer triggers Vigil's Fixation or wipes a teammate Vigil's mark.",
+				"Team pool gold stays the team's: Green can spend it, items bought from the pool sell back into the pool, and undo can't return an item whose sale gold is already spent.",
+				"Melee bots step in to cast and trade, and jungle bots stay in the jungle early instead of stalling at level 3.",
+				"The main menu has a Patch notes button that shows these BETA notes.",
+				"Network protocol 30: BETA servers and clients must both be this build."
 			]
 		},
 		{
