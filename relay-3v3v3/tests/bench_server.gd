@@ -1,7 +1,7 @@
 extends Node
 ## Benchmark: runs the real dedicated server (net/server.tscn) and measures
 ## what each tick costs once a match is running: simulation time (_process),
-## networking time (_physics_process: views, snapshots, RPCs), memory and
+## networking time (the server tick at the end of _process: views, snapshots, RPCs), memory and
 ## bandwidth. Connect test clients to it as usual, for example:
 ##   godot --headless --path . res://tests/bench_server.tscn -- --port=7777 --quick-draft --team-size=5 --bench-seconds=300
 ##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --stay=320   (one per player)
@@ -56,8 +56,9 @@ func _start() -> void:
 		_match_time = (now - _t_match_start) / 1.0e6
 		_frame_ms.append((now - last) / 1000.0)
 		last = now
-		_sim_ms.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
-		_net_ms.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		var net_ms := net.net_usec / 1000.0
+		_sim_ms.append(maxf(0.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0 - net_ms))
+		_net_ms.append(net_ms)
 		_players.append(net._peers.size())
 		_peak_units = maxi(_peak_units, Game.units.size())
 		_peak_static = maxf(_peak_static, Performance.get_monitor(Performance.MEMORY_STATIC))

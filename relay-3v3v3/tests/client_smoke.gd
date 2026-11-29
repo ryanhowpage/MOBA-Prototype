@@ -214,6 +214,10 @@ func _run() -> void:
 			me.order_move(dest)
 			await _wait(0.2)
 			waited += 0.2
+		# Our champion is predicted a round trip ahead of the server: walk on
+		# a little so the server has us out of the fountain too.
+		me.order_move(dest)
+		await _wait(0.5)
 		waited = 0.0
 		while not me.can_cast(key) and waited < 8.0:
 			await _wait(0.2)

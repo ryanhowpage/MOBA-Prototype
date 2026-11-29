@@ -9,6 +9,14 @@ extends Champion
 ## Holding right-click calls order_move every frame; moves are sent at most
 ## MOVE_SEND_RATE times a second (the newest point wins) so the server's order
 ## limit is never used up by steering.
+##
+## Movement is predicted: a move order starts walking this champion on
+## screen at once, the same way the server will (Unit._move_toward, with the
+## move speed the server reports), instead of waiting a round trip for the
+## snapshot. net/client_world.gd compares each snapshot with where we were
+## drawn a round trip earlier and eases out any difference. Cooldowns also
+## count down here between private updates, so an ability is ready on screen
+## the moment the server will accept it.
 
 const MOVE_SEND_RATE := 10.0
 
@@ -20,6 +28,11 @@ var teleport_why := "Base teleport is only on the 5v5 map"
 var teleport_dests: Array = []
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
 var _move_wait := 0.0
+## Where the last move order sent us (predicted locally), or null.
+var predict_target = null
+## Move speed after slows and haste, from the server's private state (-1
+## until it arrives).
+var server_move_speed := -1.0
 
 
 func _process(delta: float) -> void:
@@ -31,6 +44,39 @@ func _process(delta: float) -> void:
 	# right-click steers again.
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive):
 		attack_target = null
+	_count_down(delta)
+
+
+## Puppets don't simulate, so count cooldowns down between private updates
+## (each update sets them to the server's values again).
+func _count_down(delta: float) -> void:
+	for k in cooldowns:
+		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
+	for i in spell_cooldowns.size():
+		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
+	if inventory != null:
+		for k in inventory.active_cooldowns:
+			inventory.active_cooldowns[k] = maxf(0.0, inventory.active_cooldowns[k] - delta)
+
+
+func current_move_speed() -> float:
+	return server_move_speed if server_move_speed >= 0.0 else super.current_move_speed()
+
+
+## True when a move order would be walking us right now on the server.
+func can_predict_move() -> bool:
+	return predict_target != null and alive and attack_target == null and not dashing \
+		and not is_stunned() and not in_stasis() and channel_left <= 0.0 and recall_left < 0.0 \
+		and move_speed > 0.0
+
+
+## One frame of the predicted walk toward predict_target.
+func predict_step(delta: float) -> void:
+	if Game.flat_dist(global_position, predict_target) < 0.08:
+		predict_target = null
+		return
+	_move_toward(predict_target, delta)
+
 
 
 func _flush_move() -> void:
@@ -44,6 +90,9 @@ func order_move(p: Vector3) -> void:
 		return
 	attack_target = null
 	_pending_move = Game.clamp_to_map(p)
+	if not dashing:
+		predict_target = Game.clamp_near(global_position, _pending_move)
+		recall_left = -1.0  # a move cancels recall on the server too
 	if _move_wait <= 0.0:
 		_flush_move()
 
@@ -52,12 +101,14 @@ func order_attack(t) -> void:
 	if not alive or t == null or not t.has_meta("net_id"):
 		return
 	_pending_move = null
+	predict_target = null
 	attack_target = t
 	net.send_attack(t.get_meta("net_id"))
 
 
 func stop() -> void:
 	_pending_move = null
+	predict_target = null
 	attack_target = null
 	if net != null:
 		net.send_stop()
