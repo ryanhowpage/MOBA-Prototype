@@ -55,9 +55,12 @@ GLYPHS = {
 
 # ---------------------------------------------------------------- Bloom
 "bloom_passive":
-  L('<path d="M64,104 L64,60"/>', 3, "ACC")
-  + S(G(f'<path d="{LEAF}"/>', "translate(64,64) rotate(-40)") + G(f'<path d="{LEAF}"/>', "translate(64,74) rotate(45)"), 3)
-  + L('<path d="M36,92 A34,34 0 1 1 92,92"/>', 2.4) + L('<path d="M84,90 L92,92 L94,84"/>', 2.4),
+  HALO(64, 58, 16)
+  + S("".join(G(f'<path d="{LEAF}"/>', f"translate(64,58) rotate({a})") for a in (0, 72, 144, 216, 288)), 2.6)
+  + DOT(64, 58, 6)
+  + F('<circle cx="24" cy="32" r="3"/><circle cx="104" cy="30" r="2.5"/><circle cx="20" cy="84" r="2.5"/><circle cx="100" cy="76" r="3"/><circle cx="40" cy="104" r="2"/>', "ACC")
+  + F('<path d="M20,22 L24,22 L24,18 L28,18 L28,22 L32,22 L32,26 L28,26 L28,30 L24,30 L24,26 L20,26 Z"/>')
+  + F('<path d="M100,84 L104,84 L104,80 L108,80 L108,84 L112,84 L112,88 L108,88 L108,92 L104,92 L104,88 L100,88 Z" transform="translate(-6,-50)"/>'),
 "bloom_q":
   L('<path d="M20,104 Q36,76 56,82 Q76,88 70,64 Q66,46 88,40"/>', 4, "ACC")
   + S(G(f'<path d="{LEAF}"/>', "translate(36,90) rotate(-70) scale(0.7)") + G(f'<path d="{LEAF}"/>', "translate(66,72) rotate(60) scale(0.7)"), 3)

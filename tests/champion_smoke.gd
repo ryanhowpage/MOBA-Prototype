@@ -218,6 +218,9 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.on_ability_hit(enemy)
 		"ability_cast":
 			p._passive_event("ability_cast", null)
+		"support_or_damage":
+			p._passive_heal_ready.clear()
+			enemy.take_damage(10.0, p, Unit.DMG_ENERGY)
 		"low_health":
 			p.hp = p.max_hp * (pd.threshold + 0.02)
 			p.take_damage(p.max_hp * 0.1, null)
@@ -248,6 +251,27 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = p.hp > before["hp"] + 1.0
 		"damage_enemies":
 			ok = enemy.hp < before["enemy_hp"] - 1.0
+		"heal_near_target":
+			ok = ally.hp > before["ally_hp"]
+			if ok:
+				# Each ally waits per_ally_cooldown; a shield on them doesn't heal again yet.
+				var hp_a: float = ally.hp
+				ally.grant_shield(30.0, 2.0, p)
+				_check(absf(ally.hp - hp_a) < 0.01, label + ": the same ally isn't healed again right away")
+				# Its own heal never sets it off again.
+				p._passive_heal_ready.clear()
+				p._in_passive_heal = true
+				p.on_support_or_damage(enemy)
+				p._in_passive_heal = false
+				_check(absf(ally.hp - hp_a) < 0.01, label + ": its own heal doesn't trigger it")
+				# Shielding an ally fires it once the cooldown is over.
+				p._passive_heal_ready.clear()
+				ally.grant_shield(30.0, 2.0, p)
+				_check(ally.hp > hp_a, label + ": shielding an ally heals allies near them")
+			if not pd.bonus_stats_per_level.is_empty():
+				var k: String = pd.bonus_stats_per_level.keys()[0]
+				_check(float(pd.stats_at(25).get(k, 0.0)) > float(pd.stats_at(1).get(k, 0.0)), label + ": %s grows with level (%s at 25)" % [k, pd.stats_at(25).get(k, 0.0)])
+				_check(p.get(k) != null and float(p.get(k)) >= float(pd.stats_at(p.level).get(k, 0.0)) - 0.001, label + ": you have it (%s)" % p.get(k))
 		"escort_aura":
 			ally.haste_time = 0.0
 			ally.shield = 0.0
