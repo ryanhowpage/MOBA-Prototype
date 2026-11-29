@@ -222,6 +222,11 @@ func _think_lane(hp_ratio: float) -> void:
 			champ.order_attack(enemy)
 			return
 
+	# Divers walk up on a backline target until their dash or blink reaches;
+	# peelers go after an enemy hitting their own backline.
+	if _try_dive(hp_ratio) or _try_peel(hp_ratio):
+		return
+
 	# Hit an enemy structure while its minions tank it and the odds allow.
 	if _try_siege(hp_ratio):
 		return
@@ -536,6 +541,7 @@ func _pick_enemy():
 		score -= tune.bounty_focus * _bounty_weight(e)
 		if e == enemy:
 			score -= 1.0
+		score -= _dive_peel_bonus(e, d, reach, allies)
 		# 3v3v3: lean on the weaker of the two enemy teams.
 		if e.team == _weaker_enemy_team():
 			score -= 2.0
@@ -543,6 +549,89 @@ func _pick_enemy():
 			best_score = score
 			best = e
 	return best
+
+
+## How much lower (better) `e` scores for this bot's dive or peel job:
+## divers value backline targets (data/bot_tuning.tres, Diving and peeling)
+## and, with a gap closer ready, forgive the distance it covers; peelers
+## value an enemy hitting one of their own backline allies.
+func _dive_peel_bonus(e, d: float, reach: float, allies: Array) -> float:
+	var bonus := 0.0
+	if _is_diver() and _is_backline(e):
+		bonus += tune.dive_target_bonus
+		var gap: AbilityData = _gap_closer()
+		if gap != null:
+			bonus += tune.target_distance_weight * clampf(d - reach, 0.0, gap.cast_range)
+	if _has_class(tune.peel_classes):
+		for u in allies:
+			if e.attack_target == u and _is_backline(u) and Game.flat_dist(u.global_position, champ.global_position) <= tune.peel_range:
+				bonus += tune.peel_bonus
+				break
+	return bonus
+
+
+func _has_class(classes: PackedStringArray) -> bool:
+	return champ.data != null and classes.has(champ.data.champion_class)
+
+
+## True if this bot dives backlines now: a diving class, and a gap closer
+## ready when its class needs one.
+func _is_diver() -> bool:
+	if not _has_class(tune.dive_classes):
+		return false
+	return not _has_class(tune.dive_needs_gap_closer) or _gap_closer() != null
+
+
+func _is_backline(u) -> bool:
+	var d = u.get("data")
+	return d is ChampionData and tune.backline_classes.has(d.champion_class)
+
+
+## A dash or blink it can cast right now, or null.
+func _gap_closer() -> AbilityData:
+	for k in champ.ability_order:
+		var a: AbilityData = champ.abilities[k]
+		if a.kind in ["dash", "blink"] and champ.can_cast(k):
+			return a
+	return null
+
+
+## Diver with a gap closer ready and a backline target picked: walks
+## toward it until the dash or blink reaches (the cast itself happens in
+## _try_abilities), when healthy, away from towers and the odds there are
+## good. Returns true if it moved.
+func _try_dive(hp_ratio: float) -> bool:
+	if not _enemy_valid() or not enemy.is_champion or not _is_backline(enemy) or not _is_diver():
+		return false
+	var gap := _gap_closer()
+	if gap == null or hp_ratio < 0.5 or careful() or _in_enemy_tower_range(enemy.global_position, 1.0):
+		return false
+	var reach: float = champ.attack_range + champ.radius + enemy.radius
+	var d: float = Game.flat_dist(champ.global_position, enemy.global_position)
+	if d <= reach + 1.0 or d > reach + gap.cast_range + tune.dive_approach:
+		return false
+	if not _wants_fight(enemy, tune.dive_odds):
+		return false
+	champ.order_move(enemy.global_position)
+	return true
+
+
+## Peeler whose picked enemy is hitting one of its own backline allies
+## within `peel_range`: goes and hits that enemy, when not too hurt, away
+## from enemy towers and the odds there are good. Returns true if it went.
+func _try_peel(hp_ratio: float) -> bool:
+	if not _enemy_valid() or not enemy.is_champion or not _has_class(tune.peel_classes) or hp_ratio < tune.disengage_hp:
+		return false
+	var t = enemy.attack_target
+	if t == null or not is_instance_valid(t) or t.team != champ.team or not _is_backline(t):
+		return false
+	if Game.flat_dist(t.global_position, champ.global_position) > tune.peel_range or _in_enemy_tower_range(enemy.global_position, 1.0):
+		return false
+	if not _wants_fight(enemy, tune.trade_odds):
+		return false
+	if champ.attack_target != enemy:
+		champ.order_attack(enemy)
+	return true
 
 
 ## With three teams, the enemy team with the fewest structures standing (the
