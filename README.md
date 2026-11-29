@@ -302,6 +302,21 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Salvor | Engage (melee) | Drifter | Tow Line: hook that pulls the first enemy hit | Magclamp: circle around you that stuns | Hull Patch: shield yourself |
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that deals more damage to wounded targets | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
+| Wane | Mage | Halcyon | Lightless Bolt: skillshot | Umbra Pool: lingering zone that slows | Starfall Step: instant teleport that bursts where you left |
+| Vigil | Fighter (melee) | Halcyon | Shard Lash: skillshot that slows | Breakwater: empowered next attack | Close the Gap: dash in, hits where you land; half cooldown back on a hit |
+| Hush | Assassin (melee) | Halcyon | Feedback Spike: skillshot | Dead Air: circle around you that silences | Signal Jump: instant teleport |
+| Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds armor | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
+| Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
+
+
+**Nebula-Touched (update package).** Wane, Vigil, Hush, Spall and Crucible are touched by the nebula itself, and each brings a new kind of effect:
+- **Sight caps.** Wane's Nightfall (R) shrinks every enemy champion's sight to 4 m for 5/6/7 s; Hush's Dropout (R) does it to one target for 3 s. Fog of war follows the cap, so they really can't see past it. Wane's passive, Dark Adaptation, deals bonus damage and reveals a target that can't see her.
+- **Grounded.** Crucible's Crucible (R) is a zone that slows and grounds: no dashes, blinks or engage dashes inside it (the HUD says "Grounded"). Her Quench (E) stuns a target that dashed in the last 2 s, and her passive, Heat Sink, shields her when an enemy dashes within 6 m.
+- **Armor shred.** Spall's attacks, Crystal Shot and Mother Lode (R) strip 5% armor per stack, up to 4 stacks, so kinetic damage hits harder. Energy resist is untouched.
+- **Marks.** Vigil's passive, Fixation, marks the last enemy her ability hit; her attacks on it deal 5% of its max health and heal her for half. Let It Take Me (R) adds attack speed and 20% lifesteal, then costs 15% of her health when it ends.
+- **Isolation.** Hush's passive, Dead Signal, deals bonus damage to an enemy with no ally within 5 m.
+
+The package lives on the `release/nebula-touched` branch. Merging it adds all five at once: the roster is read from `data/`, so nothing else needs switching on. `tests/nebula_touched_smoke.tscn` checks the new effects in a match.
 
 **Astronaut** (the 30th champion, from home) has the most unusual kit. His passive, **Field Samples**, drops a sample every 30 s from 1:30 at a random spot within 25 m of him; only his team sees it, and any ally who walks over it collects it for good. Every 8 s his next attack is a Charged Glove (20 + 6 per sample bonus energy damage and a 20% slow); each sample adds 0.15 m to Safety Tether (up to +3 m), 10 samples make Lifeline heal too, and 20 take 20 s off his ultimate. His R, **Slingshot Corridor**, opens a one-way corridor (20 / 28 / 36 m) for 10 s that crosses walls; any champion who steps into its mouth, ally or enemy, rides it at 3x speed and can't act until the far end, where allies get 25% move speed for 3 s. Talents can make the corridor allies-only (level 20) or add a Zero-G pulse at the exit that freezes enemies for 1 s (level 25). Tests: `godot --headless --path . res://tests/astronaut_smoke.tscn`, and on The Delta (three teams) `res://tests/astronaut_delta_smoke.tscn`.
 

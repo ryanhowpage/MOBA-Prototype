@@ -52,7 +52,7 @@ const MIX := {
 	"cast_blink": [-5.0, 0.06, 3], "cast_ally_amplify": [-7.0, 0.04, 3],
 	"cast_stasis": [-7.0, 0.03, 2], "cast_ally_stasis": [-7.0, 0.03, 2],
 	"cast_ally_dash": [-5.0, 0.05, 3], "cast_grapple": [-5.0, 0.05, 3],
-	"cast_reveal": [-8.0, 0.03, 2],
+	"cast_reveal": [-8.0, 0.03, 2], "cast_global_sight_cap": [-6.0, 0.02, 2],
 	"cast_ult": [-3.0, 0.02, 2],
 	"area_land": [-4.0, 0.08, 4], "stun_hit": [-6.0, 0.05, 3],
 	"hook_hit": [-3.0, 0.05, 2], "shield_break": [-6.0, 0.06, 3],

@@ -569,3 +569,83 @@ GLYPHS.update({
   + L('<path d="M90,26 L92,42 L76,42 M38,102 L36,86 L52,86"/>', 4, "ACC")
   + HALO(64, 64, 18) + F(star(64, 64, 14, 5, 4)),
 })
+
+# Nebula-Touched update package: Wane, Vigil, Hush, Spall, Crucible.
+GLYPHS.update({
+# Wane: Halcyon mage of dusk and darkness.
+"wane_q":
+  F('<circle cx="40" cy="64" r="20"/>', "ACC") + F('<circle cx="47" cy="58" r="17"/>', "#05060c")
+  + arrow(58, 64, 104, 64, 4, "WHT", 10) + L('<path d="M30,50 L14,46 M30,78 L14,82"/>', 2.4, "ACC"),
+"wane_w":
+  ZONE(64, 80, 46, 18) + F('<ellipse cx="64" cy="80" rx="32" ry="11"/>', "#05060c")
+  + L('<path d="M40,66 Q44,46 52,40 M64,62 Q64,38 70,30 M88,66 Q86,48 80,42"/>', 3, "ACC"),
+"wane_e":
+  RING(34, 86, 14, 2.4, "ACC", "4 4") + F(star(90, 36, 16, 6, 4))
+  + L('<path d="M40,78 Q60,40 82,40"/>', 2.6, "ACC") + DOT(34, 86, 4, "ACC"),
+"wane_r":
+  F('<circle cx="64" cy="58" r="34"/>', "ACC") + F('<circle cx="78" cy="48" r="30"/>', "#05060c")
+  + L('<path d="M24,58 Q64,84 104,58"/>', 3) + DOT(64, 72, 6) + HALO(64, 72, 12),
+"wane_passive":
+  L('<path d="M22,64 Q64,30 106,64 Q64,98 22,64 Z"/>', 4) + F('<circle cx="64" cy="64" r="12"/>', "ACC")
+  + L('<path d="M30,96 L98,32"/>', 4, "WHT"),
+# Vigil: Halcyon fighter of crystal shards.
+"vigil_q":
+  S('<path d="M20,90 Q50,70 70,50 L104,24"/>', 4)
+  + F('<path d="M98,18 L110,22 L104,34 Z M74,40 L84,44 L78,54 Z M50,62 L60,66 L54,76 Z"/>', "ACC"),
+"vigil_w":
+  S(f'<path d="{SHIELD}"/>', 4) + F('<path d="M64,34 L78,58 L64,92 L50,58 Z"/>', "ACC") + L('<path d="M50,58 L78,58"/>', 2.4),
+"vigil_e":
+  F('<path d="M22,56 L66,56 L66,44 L92,64 L66,84 L66,72 L22,72 Z"/>', "ACC") + DASHES(40).replace("ACC", "WHT")
+  + RING(100, 64, 10, 2.4, "WHT"),
+"vigil_r":
+  F('<path d="M64,16 L80,48 L64,100 L48,48 Z"/>') + F('<path d="M32,40 L42,58 L34,84 L26,58 Z M96,40 L106,58 L98,84 L90,58 Z"/>', "ACC")
+  + HALO(64, 58, 30),
+"vigil_passive":
+  RING(64, 64, 34, 3, "ACC") + RING(64, 64, 20, 2.4, "WHT") + DOT(64, 64, 6)
+  + L('<path d="M64,18 L64,34 M64,94 L64,110 M18,64 L34,64 M94,64 L110,64"/>', 3),
+# Hush: Halcyon assassin of static and silence.
+"hush_q":
+  F(f'<path d="{BOLT}"/>', "ACC")
+  + L('<path d="M18,40 L38,40 M14,56 L34,56"/>', 2.4),
+"hush_w":
+  ZONE(64, 84, 42, 14) + S('<path d="M40,46 L52,46 L66,32 L66,82 L52,68 L40,68 Z"/>', 3.4)
+  + L('<path d="M78,42 L100,72 M100,42 L78,72"/>', 4, "ACC"),
+"hush_e":
+  RING(32, 84, 12, 2.4, "ACC", "3 4") + RING(92, 40, 14, 3, "WHT")
+  + L('<path d="M42,76 L56,62 L50,58 L66,48 L60,44 L80,40"/>', 3, "ACC"),
+"hush_r":
+  S('<path d="M40,64 a24,24 0 1 1 48,0"/>', 4) + L('<path d="M26,92 L102,36"/>', 4, "ACC")
+  + L('<path d="M48,84 L52,84 M62,84 L66,84 M76,84 L80,84"/>', 4),
+"hush_passive":
+  DOT(64, 60, 10) + RING(64, 60, 22, 2.4, "ACC", "4 5") + RING(64, 60, 36, 2, "ACC", "2 7")
+  + L('<path d="M28,100 L100,28"/>', 3),
+# Spall: Kestrel marksman, shrapnel and grit.
+"spall_q":
+  S('<path d="M14,64 L70,64"/>', 4) + F('<path d="M70,56 L86,64 L70,72 Z"/>')
+  + F('<path d="M92,48 L100,52 L94,58 Z M96,66 L106,68 L98,74 Z M90,78 L96,86 L88,86 Z"/>', "ACC"),
+"spall_w":
+  S('<path d="M34,74 L76,52 L82,60 L40,82 Z"/>', 3.4) + F('<circle cx="86" cy="50" r="7"/>', "ACC")
+  + arrow(70, 98, 26, 98, 3.4, "ACC", 9),
+"spall_e":
+  F(f'<path d="{FLAME}"/>', "ACC") + L('<path d="M36,100 L92,28"/>', 3.4) + L('<path d="M40,86 L52,90 M58,64 L70,68"/>', 2.4),
+"spall_r":
+  ZONE(64, 90, 42, 14) + F('<path d="M40,84 L52,48 L64,62 L76,36 L90,84 Z"/>', "ACC")
+  + F('<path d="M30,40 L36,44 L30,48 Z M98,30 L104,36 L96,38 Z M64,20 L70,26 L62,28 Z"/>'),
+"spall_passive":
+  S(hexa(64, 64, 34), 4) + L('<path d="M64,30 L58,52 L72,64 L60,98 M72,64 L96,70"/>', 3, "ACC"),
+# Crucible: Kestrel warden of slag and forges.
+"crucible_q":
+  S('<path d="M30,42 L74,42 L66,64 L38,64 Z"/>', 3.4) + L('<path d="M74,42 L100,26"/>', 4)
+  + F('<path d="M40,64 Q34,88 20,96 Q46,90 58,70 Z"/>', "ACC"),
+"crucible_w":
+  S(f'<path d="{SHIELD}"/>', 4) + F('<path d="M44,60 L84,60 L80,74 L48,74 Z M56,74 L72,74 L76,88 L52,88 Z"/>', "ACC"),
+"crucible_e":
+  F('<path d="M20,64 Q40,50 60,64 Q80,78 100,64 L100,72 Q80,86 60,72 Q40,58 20,72 Z"/>', "ACC")
+  + flake(88, 36, 14, 2.6) + L('<path d="M30,96 L44,86 M48,100 L60,88"/>', 2.4),
+"crucible_r":
+  ZONE(64, 90, 46, 16) + S('<path d="M30,48 L98,48 L88,84 L40,84 Z"/>', 4)
+  + F('<path d="M36,56 L92,56 L86,76 L42,76 Z"/>', "ACC") + L('<path d="M50,40 Q46,30 52,22 M74,40 Q70,30 76,22"/>', 2.6),
+"crucible_passive":
+  S('<path d="M64,22 L64,78"/>', 5) + F('<circle cx="64" cy="88" r="14"/>', "ACC")
+  + L('<path d="M30,44 L48,44 M80,44 L98,44 M34,60 L48,60 M80,60 L94,60"/>', 3),
+})

@@ -200,6 +200,44 @@ def m_sentry(P, s):  # Vesper: sentry servo and click-clack
     return mix(whir, clack)
 
 
+def m_dusk(P, s):  # Wane: a dimming low hum and a falling star chime
+    d = 0.5
+    n = int(SR * d)
+    hum = lp2(osc(sweep(220, 110, d), shape="tri"), 900) * env(n, 0.05, 0.2, 0.5, 0.2) * 0.4
+    chime = fm(sweep(2600, 1800, 0.3), 2.0, 1.4, None) * perc(int(SR * 0.3), decay=0.08) * 0.25
+    return mix(hum, at(chime, 0.06))
+
+
+def m_crystal(P, s):  # Vigil: ringing crystal shards and a held glass tone
+    rng_l = np.random.default_rng(11)
+    pings = [at(fm(f, 1.5, 0.8, 0.3) * perc(int(SR * 0.3), decay=0.1), t)
+             for f, t in zip(rng_l.uniform(1200, 2000, 3), [0, 0.05, 0.11])]
+    return mix(*pings) * 0.5
+
+
+def m_static(P, s):  # Hush: radio static that cuts to silence
+    d = 0.3
+    n = int(SR * d)
+    st = crush(bandpass(noise(d), 1500, 7000), 4, 4) * env(n, 0.005, 0.15, 0.6, 0.01) * 0.5
+    gate = (np.arange(n) < int(n * 0.8)).astype(float)
+    return st * gate
+
+
+def m_grit(P, s):  # Spall: cracking stone and a rattle of shrapnel
+    crack = lp2(noise(0.08), 2500) * perc(int(SR * 0.08), decay=0.015) * 1.2
+    rattle = mix(*[at(bandpass(noise(0.03), 2000, 6000) * perc(int(SR * 0.03), decay=0.008), t) for t in (0.06, 0.1, 0.13, 0.17)])
+    return mix(crack, rattle * 0.6)
+
+
+def m_slag(P, s):  # Crucible: bubbling molten slag and a quench hiss
+    d = 0.5
+    n = int(SR * d)
+    bub = mix(*[at(osc(sweep(f, f * 1.8, 0.06), shape="sine") * perc(int(SR * 0.06), decay=0.02), t)
+                for f, t in [(90, 0.0), (120, 0.09), (80, 0.17), (110, 0.26)]]) * 0.6
+    hiss = highpass(noise(d), 3500) * env(n, 0.1, 0.1, 0.4, 0.25) * 0.3
+    return mix(bub, hiss)
+
+
 # ------------------------------------------------------------------ profiles
 # pitch: multiplies every tone; wave: base timbre; fmr: FM ratio when wave is
 # "fm"; grit: bit depth for digital crunch (0 = clean); band: noise color;
@@ -230,6 +268,11 @@ PROFILES = {
     "salvor":   dict(pitch=0.65, wave="saw", band=(300, 2500), grit=6, tail=0.2, motif=m_tug, mg=0.8),
     "shear":    dict(pitch=1.05, wave="fm", fmr=1.33, band=(4000, 10000), grit=0, tail=0.2, motif=m_torch, mg=0.8),
     "vesper":   dict(pitch=1.1, wave="tri", band=(1500, 6000), grit=0, tail=0.2, motif=m_sentry, mg=0.9),
+    "wane":     dict(pitch=0.85, wave="tri", band=(600, 4000), grit=0, tail=0.45, motif=m_dusk, mg=0.9),
+    "vigil":    dict(pitch=1.0, wave="fm", fmr=1.5, band=(2000, 8000), grit=0, tail=0.3, motif=m_crystal, mg=0.9),
+    "hush":     dict(pitch=1.2, wave="square", band=(1500, 7000), grit=4, tail=0.1, motif=m_static, mg=0.9),
+    "spall":    dict(pitch=0.95, wave="saw", band=(1000, 5000), grit=6, tail=0.15, motif=m_grit, mg=0.9),
+    "crucible": dict(pitch=0.5, wave="saw", band=(250, 2000), grit=0, tail=0.3, motif=m_slag, mg=0.9),
 }
 
 
@@ -335,6 +378,7 @@ KINDS = {
     "ally_heal": (k_heal, 0.8), "engage_dash": (k_engage, 0.5), "hook": (k_hook, 0.45),
     "field": (k_field, 0.9), "haste": (k_haste, 0.45), "repulse": (k_repulse, 0.6), "blink": (k_blink, 0.35),
     "pin_shot": (k_skillshot, 0.4), "ally_pull": (k_hook, 0.5), "corridor": (k_dash, 0.7),
+    "global_sight_cap": (k_field, 0.9),
 }
 
 
