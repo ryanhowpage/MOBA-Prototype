@@ -77,6 +77,10 @@ const MIX := {
 	"match_defeat": [-2.0, 0.0, 1], "ui_click": [-10.0, 0.04, 3],
 	"ui_hover": [-18.0, 0.04, 2], "ui_open": [-10.0, 0.0, 2],
 	"ui_close": [-10.0, 0.0, 2], "ui_error": [-10.0, 0.0, 1],
+	# Team pings (core/pings.gd): heard anywhere, two of a kind at most.
+	"ping_alert": [-7.0, 0.0, 2], "ping_danger": [-6.0, 0.0, 2],
+	"ping_on_my_way": [-8.0, 0.0, 2], "ping_missing": [-7.0, 0.0, 2],
+	"ping_assist": [-7.0, 0.0, 2], "ping_objective": [-7.0, 0.0, 2],
 }
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",
