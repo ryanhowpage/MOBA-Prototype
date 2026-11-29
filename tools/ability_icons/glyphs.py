@@ -78,17 +78,24 @@ GLYPHS = {
 
 # ---------------------------------------------------------------- Coil
 "coil_passive":
-  S(f'<path d="{MAGNET}" transform="translate(0,6)"/>')
-  + F('<rect x="36" y="22" width="16" height="12" rx="2"/><rect x="76" y="22" width="16" height="12" rx="2"/>')
-  + L('<path d="M38,14 L50,14 M44,8 L44,20 M78,14 L90,14"/>', 2.6, "ACC"),
+  S(f'<path d="{MAGNET}" transform="translate(0,10) scale(1,0.92)"/>')
+  + F('<rect x="36" y="26" width="16" height="12" rx="2"/><rect x="76" y="26" width="16" height="12" rx="2"/>')
+  + F('<rect x="33" y="13" width="10" height="7" rx="2"/><rect x="46" y="13" width="10" height="7" rx="2"/><rect x="59" y="13" width="10" height="7" rx="2"/><rect x="72" y="13" width="10" height="7" rx="2"/>', "ACC")
+  + F('<rect x="85" y="13" width="10" height="7" rx="2"/>')
+  + L('<path d="M68,48 L56,68 L66,68 L58,86"/>', 3),
 "coil_q":
-  G(S(f'<path d="{MAGNET}"/>'), "translate(88,64) rotate(90) scale(0.62) translate(-64,-61)")
-  + L('<path d="M64,64 L40,64"/>', 2.4, "ACC") + L('<path d="M60,54 L50,54 M60,74 L50,74"/>', 2, "ACC")
-  + S('<path d="M30,48 L44,64 L30,80 L16,64 Z"/>', 3) + DOT(30, 64, 3.5)
-  + L('<path d="M58,40 Q68,64 58,88 M48,32 Q62,64 48,96"/>', 1.8, "ACC").replace('<g ', '<g opacity="0.7" '),
+  HALO(64, 62, 26)
+  + RING(64, 62, 40, 2.2, "ACC", "10 7")
+  + L('<path d="M64,22 A40,40 0 0 1 104,62 M64,102 A40,40 0 0 1 24,62"/>', 3)
+  + F('<path d="M104,62 L96,52 L112,52 Z M24,62 L32,72 L16,72 Z"/>')
+  + S('<rect x="50" y="48" width="28" height="28" rx="6"/>', 3)
+  + L('<path d="M56,48 L56,58 M64,48 L64,58 M72,48 L72,58"/>', 1.8),
 "coil_w":
-  G(S(f'<path d="{MAGNET}"/>'), "translate(64,60) scale(0.7) translate(-64,-60)")
-  + L('<path d="M64,16 L64,30 M58,22 L64,16 L70,22 M18,60 L32,60 M24,54 L18,60 L24,66 M110,60 L96,60 M104,54 L110,60 L104,66"/>', 3, "ACC"),
+  S(f'<path d="{SHIELD}" transform="translate(64,58) scale(0.78) translate(-64,-62)"/>', 2.4)
+  + S('<rect x="44" y="30" width="18" height="34" rx="5"/><rect x="66" y="30" width="18" height="34" rx="5"/>', 3)
+  + L('<path d="M64,70 L64,78 M50,72 L44,78 M78,72 L84,78"/>', 2.4, "ACC")
+  + L('<path d="M18,96 L46,96 L54,88 L62,100 L70,86 L78,98 L84,92 L110,92"/>', 3)
+  + L('<path d="M30,108 L44,100 M98,104 L86,98"/>', 2, "ACC"),
 "coil_e":
   HALO(60, 62, 32)
   + S('<path d="M38,52 Q38,40 50,40 L80,40 Q90,40 90,50 L90,74 Q90,88 76,88 L50,88 Q38,88 38,76 Z"/><path d="M38,58 L28,58 Q22,58 22,64 Q22,70 28,70 L38,70"/>')

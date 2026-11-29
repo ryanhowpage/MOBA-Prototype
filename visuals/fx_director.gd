@@ -135,6 +135,7 @@ static func play(ev: Dictionary) -> void:
 	match ev.get("e", ""):
 		"cast":
 			AbilityFx.cast(ev)
+			_puppet_cast_pose(ev)
 		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
 			AbilityFx.buff(ev)
 		"ability_hit", "spell_hit":
@@ -164,6 +165,22 @@ static func play(ev: Dictionary) -> void:
 			RecallFx.teleport_cancel(ev)
 		"crit":
 			CritFx.pop(ev)
+
+
+## Online, other players' Voyagers are puppets that never cast themselves:
+## their cast event plays the model's cast animation (Coil's spin and slam
+## poses need the key). Offline and for your own predicted casts the model
+## already got on_cast.
+static func _puppet_cast_pose(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	if u == null or not is_instance_valid(u) or u.get("puppet") != true:
+		return
+	var m = u.get("model")
+	if m == null or not is_instance_valid(m) or not m.has_method("on_cast"):
+		return
+	var st: String = ev.get("st", "")
+	m.cast_key = st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
+	m.on_cast(ev.get("ak", ""))
 
 
 ## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit
