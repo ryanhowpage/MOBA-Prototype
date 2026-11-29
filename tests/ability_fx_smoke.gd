@@ -465,6 +465,8 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.root_until = Game.match_time + t if on else 0.0
 		"airborne":
 			u.airborne_until = Game.match_time + t if on else 0.0
+		"spellblade":
+			u.spellblade_time = t
 
 
 # ------------------------------------------------------------------ online

@@ -708,8 +708,11 @@ GLYPHS.update({
   F('<path d="M64,16 L80,48 L64,100 L48,48 Z"/>') + F('<path d="M32,40 L42,58 L34,84 L26,58 Z M96,40 L106,58 L98,84 L90,58 Z"/>', "ACC")
   + HALO(64, 58, 30),
 "vigil_passive":
-  RING(64, 64, 34, 3, "ACC") + RING(64, 64, 20, 2.4, "WHT") + DOT(64, 64, 6)
-  + L('<path d="M64,18 L64,34 M64,94 L64,110 M18,64 L34,64 M94,64 L110,64"/>', 3),
+  HALO(80, 42, 22)
+  + S('<path d="M30,104 L44,90 L84,34 L96,22 L92,40 L52,96 L38,108 Z"/>', 3)
+  + L('<path d="M46,92 L88,34"/>', 2, "WHT")
+  + L('<path d="M22,82 L34,94 M26,74 L18,66 M40,100 L48,110"/>', 2.6, "ACC")
+  + F('<path d="M104,52 L108,62 L118,66 L108,70 L104,80 L100,70 L90,66 L100,62 Z"/>', "WHT"),
 # Hush: Halcyon assassin of static and silence.
 "hush_q":
   F(f'<path d="{BOLT}"/>', "ACC")

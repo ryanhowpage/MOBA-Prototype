@@ -68,6 +68,10 @@ const RECIPES := {
 	"vigil:E": ["9A7FE8", "4FC3F7", "crystal", "", "burst", "lance"],
 	"vigil:R": ["C9A6FF", "6A4FB8", "crystal", "cracks", "nova", ""],
 	"passive:vigil": ["8F7AE0", "E8ECF4", "crystal", "", "crown", ""],
+	# Fixation (BETA spellblade): the charge creeps up the glass arm, the
+	# charged hit shatters white-violet on the target.
+	"passive:vigil/spellblade": ["B39CFF", "E8ECF4", "crystal", "", "spiral", ""],
+	"passive:vigil/spellblade_hit": ["E8ECF4", "9A7FE8", "crystal", "cracks", "burst", ""],
 
 	"hush:Q": ["4FC3F7", "B39CFF", "static", "", "burst", "bolt"],
 	"hush:W": ["7AE0FF", "B39CFF", "static", "waves", "nova", ""],

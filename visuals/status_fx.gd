@@ -21,7 +21,7 @@ extends Node3D
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne"]
+	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -69,6 +69,7 @@ const COLORS := {
 	"dissonant": Color("FF73B3"),
 	"rooted": Color("D9C27A"),
 	"airborne": Color("9FE8FF"),
+	"spellblade": Color("B39CFF"),
 }
 
 var unit: Node3D
@@ -124,8 +125,12 @@ static func active(u) -> Dictionary:
 		on["haste"] = true
 	if u.revealed_until > Game.match_time:
 		on["revealed"] = true
-	if _num(u, "empower_time") > 0.0 or _num(u, "spellblade_time") > 0.0:
+	if _num(u, "empower_time") > 0.0:
 		on["empowered"] = true
+	# Vigil's Fixation charge. Puppets learn it from the passive's effect
+	# events (FxDirector.play keeps a "spellblade_until" match time on them).
+	if _num(u, "spellblade_time") > 0.0 or (u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time):
+		on["spellblade"] = true
 	if _num(u, "amplify_time") > 0.0:
 		on["amplified"] = true
 	if u.guard_time > 0.0:
@@ -493,6 +498,15 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "spark", "col": c, "box": Vector3(0.3, 0.6, 0.3) * sc, "pos": chest, "amount": 8,
 				"life": 0.4, "speed": 2.5, "dir": Vector3.DOWN, "size": 0.14})
 			n.add_child(Lift.new())
+		"spellblade":
+			# Fixation charged: violet glass shards orbit the arm and a blade
+			# of light hangs off the hand, so everyone sees the next hit is loaded.
+			var p := _emit(n, {"tex": "shard", "col": c, "ring": [0.45 * sc, 0.5 * sc], "pos": chest, "amount": 10,
+				"life": 0.7, "speed": 0.0, "size": 0.2})
+			p.tangential_accel_min = 7.0
+			p.tangential_accel_max = 7.0
+			_emit(n, {"tex": "flake", "col": Color(1, 1, 1, 0.8), "box": Vector3(0.12, 0.35, 0.12) * sc,
+				"pos": chest + Vector3(0.45 * sc, -0.2 * sc, 0), "amount": 8, "life": 0.4, "speed": 0.2, "size": 0.12})
 		"dissonant":
 			# Chorus's next chord hurts: a pink ring on the floor as wide as
 			# Dissonance reaches, pulsing, with sour notes jittering around her.
