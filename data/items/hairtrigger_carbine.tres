@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/hairtrigger_carbine.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "hairtrigger_carbine"
+display_name = "Hairtrigger Carbine"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1900
+recipe = ["targeting_lens", "quick_gloves", "quick_gloves"]
+identity = "Attack faster, crit often"
+description = "A carbine with a feather-light trigger and a targeting overlay."
+unique = true
+attack_speed_pct = 0.3
+crit_chance = 0.25
