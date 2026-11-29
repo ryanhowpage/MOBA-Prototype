@@ -5,7 +5,7 @@
 			"build": "7b83378",
 			"date": "2026-11-29",
 			"commit": "7b83378",
-			"title": "Chorus protects the team: a new shielding passive and an instant, cleansing ultimate",
+			"title": "Chorus reworked: alternating Resonance and Dissonance chords, and an instant, cleansing Broadcast",
 			"notes": [
 				"Chorus, Harmonics (passive): no longer refunds mana. Chorus's casts now alternate between two chords. Resonance shields Chorus and allied Voyagers within 7 m for 3 s. Dissonance deals energy damage to enemy Voyagers within 4 m. Both are worth 30 (+7 per level) + 15% NRG. 2 s cooldown. The HUD shows which chord comes next under the passive icon, and while Dissonance is next everyone sees a pink ring around Chorus as wide as it reaches.",
 				"Chorus, Broadcast (ultimate): the map-wide heal now lands instantly instead of over 4 s, removes stuns, slows and silences from every ally it heals, and heals 25% more for each allied Voyager who is dead when it's cast. Cooldown 100 / 90 / 80 s (was 110 / 100 / 90).",
