@@ -73,7 +73,7 @@ func _run() -> void:
 		if map_id == MatchSetup.MAP_DELTA:
 			_check(select._three() and select._teams().size() == 3 and select._team_size == 3,
 				"3v3v3: select shows three teams of three")
-			_check(select._three_button.button_pressed, "3v3v3: the 3v3v3 toggle is on")
+			_check(int(select._mode_pick.get_item_metadata(select._mode_pick.selected)) == ChampionSelect.MODE_DELTA, "3v3v3: the Mode dropdown shows 3v3v3")
 		elif map_id == MatchSetup.MAP_PRIME:
 			_check(not select._three() and select._teams().size() == 2 and select._team_size == 5,
 				"5v5: select shows two teams of five (size %d)" % select._team_size)
