@@ -306,7 +306,8 @@ extends Resource
 ## stun_duration (it acts as a stun and shows as airborne). Keel's Anchor Drop.
 @export var knockup := false
 ## ally_shield: the caster also dashes to the chosen ally at `speed` (Keel's
-## Brace). A rooted caster can't cast it.
+## Brace), and the target can be an allied minion as well as a Voyager. A
+## rooted caster can't cast it.
 @export var dash_to_ally := false
 ## area: a shockwave past `radius` out to this many meters slows the enemies
 ## it reaches by shockwave_slow_pct for shockwave_slow_duration (no damage).

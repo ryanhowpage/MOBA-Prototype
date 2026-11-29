@@ -216,11 +216,13 @@ static func dead_allies(caster) -> int:
 
 ## The living allied champion nearest `point` within `max_range` of the caster,
 ## or the caster itself when no ally qualifies.
-static func ally_target(caster, point: Vector3, max_range: float):
+static func ally_target(caster, point: Vector3, max_range: float, with_minions := false):
 	var best = caster
 	var best_d: float = Game.flat_dist(caster.global_position, point)
 	for u in Game.units:
-		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team) or u == caster:
+		if not (is_instance_valid(u) and u.alive and u.team == caster.team) or u == caster:
+			continue
+		if not (u.is_champion or (with_minions and u is Minion)):
 			continue
 		if Game.flat_dist(caster.global_position, u.global_position) > max_range + u.radius:
 			continue
@@ -503,7 +505,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				_root_around(caster, a)
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
-			var main_t = ally_target(caster, point, a.cast_range)
+			var main_t = ally_target(caster, point, a.cast_range, a.dash_to_ally)
 			for u in ally_recipients(caster, main_t, a):
 				var share := 1.0 if (u == main_t or (a.also_caster and u == caster)) else a.splash_share
 				_give_shield(u, ally_amount(caster, u, amount) * share, a.duration, caster)
