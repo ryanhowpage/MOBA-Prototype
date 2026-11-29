@@ -124,7 +124,7 @@ static func active(u) -> Dictionary:
 		on["haste"] = true
 	if u.revealed_until > Game.match_time:
 		on["revealed"] = true
-	if _num(u, "empower_time") > 0.0:
+	if _num(u, "empower_time") > 0.0 or _num(u, "spellblade_time") > 0.0:
 		on["empowered"] = true
 	if _num(u, "amplify_time") > 0.0:
 		on["amplified"] = true

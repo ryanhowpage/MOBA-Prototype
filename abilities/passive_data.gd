@@ -39,6 +39,11 @@ extends Resource
 ## mark_target:    marks the target for `duration`; your auto-attacks on it deal
 ##                 target_max_hp_ratio of its max health more and heal you for
 ##                 heal_share of that.
+## spellblade:     (trigger ability_cast) your next attack within `duration`
+##                 deals target_max_hp_ratio of the target's max health
+##                 (structure_hp_ratio against towers and other structures)
+##                 as bonus damage and heals you for heal_share of it.
+##                 `cooldown` is the gap before another cast can charge it.
 ## shred_target:   one stack of armor shred (shred_pct each, up to
 ##                 shred_max_stacks) on the target for `duration`.
 ## cleave_heal:    the attack also hits every other enemy within `radius` of
@@ -83,7 +88,7 @@ extends Resource
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -128,8 +133,11 @@ extends Resource
 @export var attack_speed_pct := 0.0
 ## mark_target: share of the marked target's max health each attack adds.
 @export var target_max_hp_ratio := 0.0
-## mark_target: share of that bonus damage healed back.
+## mark_target / spellblade: share of that bonus damage healed back.
 @export var heal_share := 0.0
+## spellblade: share of a structure's max health the charged attack adds
+## (target_max_hp_ratio applies to everything else).
+@export var structure_hp_ratio := 0.0
 ## shred_target: armor cut per stack, and the most stacks.
 @export var shred_pct := 0.0
 @export var shred_max_stacks := 4

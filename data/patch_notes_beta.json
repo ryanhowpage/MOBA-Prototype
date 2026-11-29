@@ -2,6 +2,17 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "70eb980",
+			"date": "2026-11-29",
+			"commit": "70eb980",
+			"title": "Vigil reworked: a spellblade Fixation that deals true damage, and Close the Gap on Q",
+			"notes": [
+				"Vigil, Fixation (passive): now a spellblade. After Vigil casts an ability, her next attack within 8 s deals 5% of the target's max health as bonus true damage (2.5% against towers) and heals her for half of that. A cast can charge it once every 1.5 s. While it's charged, Vigil shows the same glow as an empowered attack. It no longer marks enemies.",
+				"Vigil: Close the Gap moves to Q and Shard Lash moves to E, so the dash sits on the first key. Their talents, icons and sounds moved with them.",
+				"Vigil, Let It Take Me: confirmed it costs 15% of her current health when it ends (never max health), so it can never kill her; the tooltip and README say current health."
+			]
+		},
+		{
 			"build": "e3160a8",
 			"date": "2026-11-29",
 			"commit": "e3160a8",

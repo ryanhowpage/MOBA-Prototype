@@ -145,6 +145,8 @@ var channel_label := ""
 var channel_teleport := ""
 var _channel_done := Callable()
 var empower_time := 0.0
+## Spellblade passive: seconds left on the charged next attack (0 when none).
+var spellblade_time := 0.0
 ## The empower ability waiting on the next attack, so its talent effects
 ## (stun, slow, drain...) land with it; then queued until that attack lands.
 var empower_ability: AbilityData = null
@@ -758,6 +760,8 @@ func _simulate(delta: float) -> void:
 		if surge_time <= 0.0:
 			_end_surge()
 
+	if spellblade_time > 0.0:
+		spellblade_time = maxf(0.0, spellblade_time - delta)
 	if empower_time > 0.0:
 		empower_time -= delta
 		if empower_time <= 0.0:
@@ -1592,6 +1596,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"mark_target":
 			if t_ok:
 				target.apply_mark(self, p.duration)
+		"spellblade":
+			spellblade_time = p.duration
 		"shred_target":
 			if t_ok:
 				target.apply_shred(p.shred_pct, 1, p.shred_max_stacks, p.duration)
@@ -1981,6 +1987,7 @@ func _on_attack_landed(target, amount: float) -> void:
 				target.apply_slow(p.slow_pct, p.duration)
 				target.mark_cc(self, p.duration, false)
 	_mark_bonus(target)
+	_spellblade_hit(target)
 	if not _empower_landing.is_empty():
 		var a: AbilityData = _empower_landing.pop_front()
 		if target != null and is_instance_valid(target) and target.team != team and not target.is_structure:
@@ -2001,6 +2008,25 @@ func _mark_bonus(target) -> void:
 	if not target.alive or target.marked_by != self or target.mark_time <= 0.0:
 		return
 	var dealt: float = target.take_damage(target.max_hp * p.target_max_hp_ratio, self, p.damage_type_id())
+	if dealt > 0.0 and p.heal_share > 0.0:
+		heal(dealt * p.heal_share, self)
+	Game.emit_fx("passive", self, null, {"target": target})
+
+
+## Spellblade (passive effect spellblade): the first attack after a cast
+## deals a share of the target's max health (less against structures) and
+## heals for part of what it dealt.
+func _spellblade_hit(target) -> void:
+	if spellblade_time <= 0.0 or target == null or not is_instance_valid(target):
+		return
+	if not target.alive or target.team == team:
+		return
+	var p: PassiveData = data.passive if data != null else null
+	spellblade_time = 0.0
+	if p == null or p.effect != "spellblade":
+		return
+	var ratio: float = p.structure_hp_ratio if target.is_structure else p.target_max_hp_ratio
+	var dealt: float = target.take_damage(target.max_hp * ratio, self, p.damage_type_id())
 	if dealt > 0.0 and p.heal_share > 0.0:
 		heal(dealt * p.heal_share, self)
 	Game.emit_fx("passive", self, null, {"target": target})
@@ -2077,6 +2103,7 @@ func _on_death(killer) -> void:
 	shield = 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
+	spellblade_time = 0.0
 	_charged_landing.clear()
 	knocked = false
 	haste_time = 0.0

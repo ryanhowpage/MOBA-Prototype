@@ -349,7 +349,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that deals more damage to wounded targets | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
 | Wane | Mage | Halcyon | Lightless Bolt: skillshot | Umbra Pool: lingering zone that slows | Starfall Step: instant teleport that bursts where you left |
-| Vigil | Fighter (melee) | Halcyon | Shard Lash: skillshot that slows | Breakwater: empowered next attack | Close the Gap: dash in, hits where you land; half cooldown back on a hit |
+| Vigil | Fighter (melee) | Halcyon | Close the Gap: dash in, hits where you land; half cooldown back on a hit | Breakwater: empowered next attack | Shard Lash: skillshot that slows |
 | Hush | Assassin (melee) | Halcyon | Feedback Spike: skillshot | Dead Air: circle around you that silences | Signal Jump: instant teleport |
 | Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds Kinetic Resist | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
@@ -359,7 +359,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 - **Sight caps.** Wane's Nightfall (R) shrinks every enemy Voyager's sight to 4 m for 5/6/7 s; Hush's Dropout (R) does it to one target for 3 s. Fog of war follows the cap, so they really can't see past it. Wane's passive, Dark Adaptation, deals bonus damage and reveals a target that can't see her.
 - **Grounded.** Crucible's Crucible (R) is a zone that slows and grounds: no dashes, blinks or engage dashes inside it (the HUD says "Grounded"). Her Quench (E) stuns a target that dashed in the last 2 s, and her passive, Heat Sink, shields her when an enemy dashes within 6 m.
 - **Kinetic Resist shred.** Spall's attacks, Crystal Shot and Mother Lode (R) strip 5% Kinetic Resist per stack, up to 4 stacks, so kinetic damage hits harder. Energy Resist is untouched.
-- **Marks.** Vigil's passive, Fixation, marks the last enemy her ability hit; her attacks on it deal 5% of its max health and heal her for half. Let It Take Me (R) adds attack speed and 20% lifesteal, then costs 15% of her health when it ends.
+- **Spellblade.** Vigil's passive, Fixation, charges her next attack after every ability cast: it deals 5% of the target's max health as true damage (2.5% against towers) and heals her for half. Let It Take Me (R) adds attack speed and 20% lifesteal, then costs 15% of her current health when it ends.
 - **Isolation.** Hush's passive, Dead Signal, deals bonus damage to an enemy with no ally within 5 m.
 
 The package lives on the `release/nebula-touched` branch.
