@@ -26,6 +26,9 @@ const BEAM_SHADER := preload("res://visuals/shaders/fx_beam.gdshader")
 ## Telegraph rims: what a zone does, whoever cast it (same as before effects).
 const STUN_EDGE := Color(1.0, 0.85, 0.2)
 const DAMAGE_EDGE := Color(1.0, 0.45, 0.2)
+const SLOW_EDGE := Color("3FD6E8")
+## Skillshot heads are drawn at least this wide, so thin shots stay visible.
+const MIN_SHOT_WIDTH := 0.75
 
 ## Particle families. tex / tex2: main and accent sprite. g: gravity. size,
 ## life, speed: base values. spin: sprites turn. radial: pull in (<0) or push
@@ -76,12 +79,45 @@ const SPRITES := ["ring", "frame", "square", "hex", "star", "petal", "flake", "b
 ## Builds effects even without a display (tests set this; a headless server
 ## never does).
 static var force := false
+## The team effects are judged against for "is this an enemy's?". -1 means the
+## local player's team. The capture tool sets it to show enemy casts.
+static var viewer_team := -1
 static var _tex := {}
 
 
 ## True where effects should be built: anywhere with a display, or when forced.
 static func enabled() -> bool:
 	return force or DisplayServer.get_name() != "headless"
+
+
+## True when `team`'s effects are an enemy's to whoever is watching.
+static func is_hostile(team: int) -> bool:
+	var v := viewer_team
+	if v < 0:
+		v = Game.player.team if Game.player != null and is_instance_valid(Game.player) else Game.TEAM_BLUE
+	return team != v
+
+
+## The rim that says what a zone does: [color, style]. Hard crowd control gets
+## crawling hazard dashes, slows get dots, damage alone a solid rim.
+static func rim_for(a) -> Array:
+	if a != null:
+		if a.stun_duration > 0.0 or a.silence_duration > 0.0 or a.pull_distance > 0.0 or a.knockback > 0.0 \
+				or a.leash_stun > 0.0 or a.exit_pulse_stun > 0.0:
+			return [STUN_EDGE, 1]
+		if a.slow_pct > 0.0:
+			return [SLOW_EDGE, 2]
+	return [DAMAGE_EDGE, 0]
+
+
+## Marks a ground decal with its caster's team band (pulsing with ticks when
+## hostile) and the rim for what ability `a` does.
+static func mark_zone(m: ShaderMaterial, team: int, a) -> void:
+	var rim := rim_for(a)
+	m.set_shader_parameter("edge_color", rim[0])
+	m.set_shader_parameter("rim_style", rim[1])
+	m.set_shader_parameter("team_color", Game.team_color(team))
+	m.set_shader_parameter("hostile", 1.0 if is_hostile(team) else 0.0)
 
 
 # ------------------------------------------------------------------ events
@@ -237,13 +273,22 @@ static func passive_idle(champ, key: String) -> Node3D:
 ## for hooks and grapples, the tether back to the caster.
 static func dress_shot(shot) -> void:
 	var rec := FxCatalog.recipe(shot.fx_style, shot.ability.kind if shot.ability != null else "skillshot")
-	var w: float = maxf(shot.width, 0.4)
+	var w: float = maxf(shot.width, MIN_SHOT_WIDTH)
+	var hostile := is_hostile(shot.team)
 	var head := Node3D.new()
 	head.name = "FxHead"
 	shot.add_child(head)
 	_shape(head, rec, w)
-	# Team halo behind the head: whose shot is this.
-	head.add_child(sprite(Color(Game.team_color(shot.team), 0.55), w * 1.6, "dot", Vector3.ZERO))
+	# Team halo behind the head: whose shot is this. Brighter for enemies.
+	var tc := Game.team_color(shot.team)
+	head.add_child(sprite(Color(tc, 0.8 if hostile else 0.55), w * (2.2 if hostile else 1.7), "dot", Vector3.ZERO))
+	head.add_child(sprite(Color(1, 1, 1, 0.7), w * 0.7, "dot", Vector3.ZERO))
+	# Its footprint on the ground: a streak as wide as what it hits.
+	var streak := ShotStreak.new()
+	streak.shot = shot
+	streak.color = tc
+	streak.hostile = hostile
+	spawn_into_world(streak, Vector3(shot.global_position.x, 0.0, shot.global_position.z))
 	# Trail, left in the world so it lingers after the shot ends.
 	var f := Follow.new()
 	f.target = shot
@@ -278,6 +323,7 @@ static func dress_area(area) -> void:
 	tel.area = area
 	area.add_child(tel)
 	tel.mat = ground_decal(tel, Vector3.ZERO, rec, area.radius, STUN_EDGE if stuns else DAMAGE_EDGE, rec.ground if rec.ground != "" else "rings")
+	mark_zone(tel.mat, area.team, area.ability)
 	tel.mat.set_shader_parameter("progress", 0.0)
 	var s := motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [area.radius * 0.85, area.radius]
@@ -298,7 +344,9 @@ static func area_land(area) -> void:
 	if root == null:
 		return
 	shock_ring(root, Vector3.ZERO, rec.color, r * 1.15, 0.45, 0.08)
-	ground_flash(root, rec, r, rec.accent)
+	var gm := ground_flash(root, rec, r, rec.accent)
+	mark_zone(gm, area.team, area.ability)
+	gm.set_shader_parameter("edge_color", rec.accent)
 	var b := motif_spec(rec, "burst", clampf(r / 1.6, 0.6, 2.2))
 	b["pos"] = Vector3(0, 0.4, 0)
 	b["amount"] = clampi(int(r * 14.0), 16, 48)
@@ -326,6 +374,7 @@ static func dress_field(field) -> void:
 	z.field = field
 	field.add_child(z)
 	z.mat = ground_decal(z, Vector3.ZERO, rec, r, Game.team_color(field.team), rec.ground if rec.ground != "" else "dots")
+	mark_zone(z.mat, field.team, field.ability)
 	z.mat.set_shader_parameter("intensity", 0.8)
 	var s := motif_spec(rec, "aura", 1.0)
 	s.erase("ring")
@@ -515,11 +564,12 @@ static func ground_decal(root: Node3D, pos: Vector3, rec: Dictionary, radius: fl
 
 
 ## The ground pattern flashing and fading under a cast or landing.
-static func ground_flash(root: Node3D, rec: Dictionary, radius: float, edge: Color) -> void:
+static func ground_flash(root: Node3D, rec: Dictionary, radius: float, edge: Color) -> ShaderMaterial:
 	var m := ground_decal(root, Vector3.ZERO, rec, radius, edge, rec.ground if rec.ground != "" else "sigil")
 	m.set_shader_parameter("spin", 3.0)
 	var tw := root.create_tween()
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, 0.7).set_ease(Tween.EASE_IN)
+	return m
 
 
 ## A column of light that narrows and fades.
@@ -716,6 +766,8 @@ static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 ## A sprite texture: NpcFx's dot, spark, smoke and shard, or one of SPRITES
 ## drawn once at 64 x 64 from a distance function.
 static func tex(kind: String) -> Texture2D:
+	if kind == "streak":
+		return _streak_tex()
 	if not kind in SPRITES:
 		return NpcFx._texture(kind)
 	if _tex.has(kind):
@@ -731,6 +783,26 @@ static func tex(kind: String) -> Texture2D:
 			img.set_pixel(x, y, Color(1, 1, 1, clampf(maxf(core, glow), 0.0, 1.0)))
 	var t := ImageTexture.create_from_image(img)
 	_tex[kind] = t
+	return t
+
+
+## A skillshot ground streak: bright side edges and a soft fill, fading
+## toward the tail (v = 1) and rounded at the head (v = 0).
+static func _streak_tex() -> Texture2D:
+	if _tex.has("streak"):
+		return _tex["streak"]
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var u := absf((x + 0.5) / n * 2.0 - 1.0)
+			var v := (y + 0.5) / n
+			var edge := exp(-pow((u - 0.9) / 0.06, 2.0))
+			var fill := 0.28 * (1.0 - smoothstep(0.85, 1.0, u))
+			var along := (1.0 - v) * smoothstep(0.0, 0.08, v)
+			img.set_pixel(x, y, Color(1, 1, 1, clampf((edge + fill) * along, 0.0, 1.0)))
+	var t := ImageTexture.create_from_image(img)
+	_tex["streak"] = t
 	return t
 
 
@@ -982,6 +1054,53 @@ class Spin extends Node3D:
 
 	func _process(delta: float) -> void:
 		rotate_object_local(axis, rate * delta)
+
+
+## A skillshot's footprint on the ground: a team-colored streak as wide as
+## the shot's hitbox trailing behind it, so its lane and width read at a
+## glance. Fades out after the shot ends.
+class ShotStreak extends MeshInstance3D:
+	const LENGTH := 2.6
+	var shot: Node3D
+	var color := Color.WHITE
+	var hostile := false
+	var _mat: StandardMaterial3D
+	var _gone := 0.0
+
+	func _ready() -> void:
+		var q := QuadMesh.new()
+		q.size = Vector2(1, 1)
+		q.orientation = PlaneMesh.FACE_Y
+		mesh = q
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mat = StandardMaterial3D.new()
+		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_mat.no_depth_test = false
+		_mat.albedo_texture = AbilityFx.tex("streak")
+		_mat.albedo_color = Color(color, 0.85 if hostile else 0.55)
+		material_override = _mat
+		_follow()
+
+	func _follow() -> void:
+		var w: float = maxf(float(shot.width), 0.5)
+		var d: Vector3 = shot.dir
+		d.y = 0.0
+		d = d.normalized() if d.length() > 0.01 else Vector3.FORWARD
+		var gp := shot.global_position
+		var len := clampf(float(shot._traveled), 0.3, LENGTH)
+		global_position = Vector3(gp.x, 0.05, gp.z) - d * len * 0.5
+		basis = Basis(d.cross(Vector3.UP).normalized(), Vector3.UP, -d) * Basis.from_scale(Vector3(w, 1, len))
+
+	func _process(delta: float) -> void:
+		if shot != null and is_instance_valid(shot) and shot.is_inside_tree():
+			_follow()
+			return
+		_gone += delta
+		_mat.albedo_color.a = maxf(0.0, (0.85 if hostile else 0.55) * (1.0 - _gone / 0.25))
+		if _gone >= 0.25:
+			queue_free()
 
 
 ## Fills an AreaEffect's telegraph as its delay runs out.

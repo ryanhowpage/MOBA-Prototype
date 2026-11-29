@@ -10,6 +10,11 @@ extends Node
 ##   falls)  --out=path.json (also write the summary there)
 ##   --items=path.json (every champion's item buys and sells with timings)
 ##   --verbose (a line a minute)  --tune=name=value (try another data/bot_tuning.tres value; repeatable)
+##   --roster-seed=N (5v5: ten random Voyagers from every data file, seeded,
+##   so the same N always gives the same two teams)  --swap-sides (with
+##   --roster-seed: the same two teams on the other sides, to cancel side bias)
+## The summary lists each team's Voyagers under "rosters" (data file names),
+## which tools/bot_sim_batch.py adds up into per-Voyager win rates.
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
 ##
@@ -45,6 +50,8 @@ var _objective_alive_samples := 0
 var _major_kills := [0, 0, 0]
 var _drone_kills := [0, 0, 0]
 var _delta := false
+var _roster_seed := -1
+var _swap_sides := false
 ## Monsters each champion killed (works without post-game stats).
 var _monsters := {}
 var _first_drone_contest := -1.0
@@ -73,6 +80,10 @@ func _ready() -> void:
 			_out = a.get_slice("=", 1)
 		elif a.begins_with("--items="):
 			_items_path = a.get_slice("=", 1)
+		elif a.begins_with("--roster-seed="):
+			_roster_seed = a.get_slice("=", 1).to_int()
+		elif a == "--swap-sides":
+			_swap_sides = true
 		elif a == "--delta":
 			_delta = true
 		elif a == "--verbose":
@@ -95,6 +106,8 @@ func _start() -> void:
 		Game.picked_bot_lanes = [[], [], []]
 	else:
 		Game.picked_team_size = 5
+		if _roster_seed >= 0:
+			_pick_random_rosters()
 	get_tree().change_scene_to_file("res://main.tscn")
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -367,6 +380,9 @@ func _report(wall_s: float) -> String:
 		"game_minutes": snappedf(minutes, 0.01),
 		"wall_seconds": snappedf(wall_s, 0.1),
 		"winner": _winner,
+		"roster_seed": _roster_seed,
+		"swapped": _swap_sides,
+		"rosters": _rosters(),
 		"kills": _kills.slice(0, nt),
 		"skirmishes": _fights.size(),
 		"team_fights": tfs.size(),
@@ -450,3 +466,36 @@ func _write_items() -> void:
 	var f := FileAccess.open(_items_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify({"minutes": Game.match_time / 60.0, "winner": _winner, "events": _item_events, "final": finals}, "  "))
+
+
+## --roster-seed: ten different Voyagers, five a side, the same ten for the
+## same seed. --swap-sides trades the two teams.
+func _pick_random_rosters() -> void:
+	var pool: Array = ChampionSelect.find_champions()
+	pool.sort_custom(func(a, b): return a.resource_path < b.resource_path)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _roster_seed
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	var a: Array = pool.slice(0, 5)
+	var b: Array = pool.slice(5, 10)
+	if _swap_sides:
+		var tmp2 := a
+		a = b
+		b = tmp2
+	Game.picked_champion = a[0]
+	Game.picked_bot_champions = [[null] + a.slice(1), b, []]
+
+
+## Each team's Voyagers by data file name, e.g. [["beepis", ...], [...]].
+func _rosters() -> Array:
+	var out := []
+	for t in _teams():
+		out.append([])
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team < out.size():
+			out[u.team].append(u.data.resource_path.get_file().get_basename())
+	return out

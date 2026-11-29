@@ -71,7 +71,11 @@ say which shared files you touched and why.
 - Effects: every champion ability and passive, item active and utility spell
   has a recipe line in `visuals/fx_catalog.gd` (its colors, particle motif,
   ground pattern, cast flash and projectile shape). Add one for anything new;
-  `tests/ability_fx_smoke.gd` fails without it and checks no two match. Status
+  `tests/ability_fx_smoke.gd` fails without it and checks no two match. Keep
+  each champion's colors in its own hue. Ground zones get a team band from
+  `AbilityFx.mark_zone` (thin for allies, thick with teeth for enemies) and
+  a rim for what they do (hazard dashes for hard crowd control, dots for
+  slows, solid for damage); skillshots get a team halo and a ground streak. Status
   effects live in `visuals/status_fx.gd`; a new status needs a look there and,
   if the snapshot doesn't carry it yet, a flag bit.
 

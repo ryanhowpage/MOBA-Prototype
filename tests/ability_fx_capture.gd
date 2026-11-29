@@ -5,7 +5,8 @@ extends Node
 ##   godot --path . res://tests/ability_fx_capture.tscn -- out=/tmp/fx names=flashpoint,rime
 ## Leave out names= for everything. Writes one <champion>.png per champion
 ## (passive, Q, W, E, R), plus items.png, spells.png and statuses.png (name
-## them, e.g. names=items,statuses, to make only those), then quits.
+## them, e.g. names=items,statuses, to make only those), then quits. Add
+## view=enemy to draw the casts as an enemy would see them.
 
 const TILE := Vector2i(560, 350)
 const SHOT := Vector2i(1040, 650)
@@ -13,6 +14,7 @@ const CENTER := Vector3(-4.0, 0.0, 0.0)
 
 var _out := "user://fx_capture"
 var _names: PackedStringArray = []
+var _enemy_view := false
 var _cam: Camera3D
 var _label: Label
 
@@ -23,6 +25,8 @@ func _ready() -> void:
 			_out = a.substr(4)
 		elif a.begins_with("names="):
 			_names = a.substr(6).split(",")
+		elif a == "view=enemy":
+			_enemy_view = true
 	DirAccess.make_dir_recursive_absolute(_out)
 	_run.call_deferred()
 
@@ -92,6 +96,7 @@ func _stage(d: ChampionData) -> Array:
 				ally = u
 			elif u.team != p.team and enemy == null:
 				enemy = u
+	AbilityFx.viewer_team = enemy.team if _enemy_view else -1
 	while p.level < 18:
 		p.gain_xp(p.xp_to_next())
 	p.skill_points = 20
