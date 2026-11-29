@@ -41,6 +41,9 @@ extends Resource
 ##                 heal_share of that.
 ## shred_target:   one stack of armor shred (shred_pct each, up to
 ##                 shred_max_stacks) on the target for `duration`.
+## cleave_heal:    the attack also hits every other enemy within `radius` of
+##                 the target for your attack damage, and you heal `amount`
+##                 for each enemy the attack hit, the target included (Ballast).
 ##
 ## `condition` (optional) must hold for the passive to fire: "isolated" (no
 ## allied champion of the target within condition_radius of it) or "unaware"
@@ -75,7 +78,7 @@ extends Resource
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.

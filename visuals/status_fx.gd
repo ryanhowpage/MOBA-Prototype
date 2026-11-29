@@ -6,7 +6,8 @@ extends Node3D
 ## immunity (System Purge), healing over time, blinded wards, leashed
 ## (Safety Tether), and for pets and their prey: frenzied (Solar Flare),
 ## hunted (Binary Lock) and enlarged (Red Giant), and Chorus's next chord
-## being Dissonance (a pink ring as wide as it reaches). Each has its
+## being Dissonance (a pink ring as wide as it reaches), and rooted (Ballast
+## Plating: cargo straps pinning the feet). Each has its
 ## own look. Presentation only: it reads the unit's state every frame and
 ## never changes it.
 ##
@@ -19,7 +20,7 @@ extends Node3D
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant"]
+	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -65,6 +66,7 @@ const COLORS := {
 	"branded": Color("B8FF3C"),
 	"flocked": Color("2B2F3A"), "scattered": Color("101218"),
 	"dissonant": Color("FF73B3"),
+	"rooted": Color("D9C27A"),
 }
 
 var unit: Node3D
@@ -158,6 +160,9 @@ static func active(u) -> Dictionary:
 	# Online, puppets learn this from her passive's effect events.
 	if u.get("passive_alternate") == true:
 		on["dissonant"] = true
+	# Rooted is a match time, so puppets show it from the "rooted" effect event.
+	if _num(u, "root_until") > Game.match_time:
+		on["rooted"] = true
 	return on
 
 
@@ -462,6 +467,17 @@ func _build(id: String) -> Node3D:
 			# A white crosshair over the head: Vigil has chosen you.
 			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
 			n.add_child(Pulse.new())
+		"rooted":
+			# Sand-gold cargo straps cinched round the ankles, a heavy ring
+			# pressed into the floor and dust settling: can't walk or dash.
+			var p := _emit(n, {"tex": "link", "col": c, "ring": [0.4 * sc, 0.45 * sc], "pos": Vector3(0, 0.3 * sc, 0),
+				"amount": 10, "life": 0.7, "speed": 0.0, "size": 0.26})
+			p.tangential_accel_min = -2.0
+			p.tangential_accel_max = -2.0
+			_emit(n, {"tex": "ring", "col": Color(c, 0.85), "pos": Vector3(0, 0.05, 0), "amount": 2, "life": 0.8,
+				"speed": 0.0, "size": 0.9 * sc})
+			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.4), 0.45), "ring": [0.3 * sc, 0.5 * sc], "pos": Vector3(0, 0.1, 0),
+				"amount": 6, "life": 0.9, "speed": 0.1, "dir": Vector3.DOWN, "size": 0.45})
 		"dissonant":
 			# Chorus's next chord hurts: a pink ring on the floor as wide as
 			# Dissonance reaches, pulsing, with sour notes jittering around her.

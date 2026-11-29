@@ -129,7 +129,9 @@ signal disconnected
 ## 33: spectators (BETA).
 ## 34: BETA takes in main's 30 (playtest notes), on top of BETA's 33.
 ## 35: BETA takes in main's 31 (smaller snapshot rows, roster changes).
-const PROTOCOL_VERSION := 36
+## 36: Chorus's next chord ("chord" in the player's own state).
+## 37: "rooted" effect events (Ballast Plating's root).
+const PROTOCOL_VERSION := 37
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

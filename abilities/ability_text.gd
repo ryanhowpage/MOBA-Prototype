@@ -147,6 +147,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Your next attack within %s s deals %s bonus damage and comes out at once." % [dur, dmg]
 		"shield":
 			s = "Shields you for %s for %s s." % [dmg, dur]
+			if _field(a, "root_duration", 0.0) > 0.0:
+				s += " Roots every enemy within %s m of you for %s s: they can't move or dash, but can still attack and cast." % [rad, _n(a.root_duration)]
+				if _field(a, "perm_hp_per_champion", 0.0) > 0.0:
+					s += " You gain %s max health for the rest of the match for each enemy Voyager it roots." % _n(a.perm_hp_per_champion)
 		"ally_shield":
 			s = "Shields %s for %s for %s s." % [_ally_target(a), dmg, dur]
 			if _field(a, "resist_buff", 0.0) > 0.0:
@@ -247,6 +251,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%d%% KIN" % roundi(a.ad_ratio * 100.0))
 	if a.ap_ratio > 0.0:
 		ratios.append("%d%% NRG" % roundi(a.ap_ratio * 100.0))
+	if _field(a, "resist_ratio", 0.0) > 0.0:
+		ratios.append("%d%% bonus K.Res and E.Res" % roundi(a.resist_ratio * 100.0))
 	if ratios.size() > 0:
 		t += " (+%s)" % " +".join(ratios)
 	return t

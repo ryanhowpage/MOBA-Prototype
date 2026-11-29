@@ -10,6 +10,8 @@ static func scaled_damage(caster, a: AbilityData) -> float:
 		dmg += a.bonus_ad_ratio * caster.bonus_attack_damage()
 	if a.max_hp_ratio > 0.0:
 		dmg += a.max_hp_ratio * caster.max_hp
+	if a.resist_ratio > 0.0 and caster.has_method("bonus_resists"):
+		dmg += a.resist_ratio * caster.bonus_resists()
 	if a.heal_shield_power_ratio > 0.0 and "heal_shield_power" in caster:
 		dmg *= 1.0 + a.heal_shield_power_ratio * caster.heal_shield_power
 	return dmg
@@ -348,6 +350,31 @@ static func _engage_land(caster, a: AbilityData) -> void:
 	zone.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 
 
+## Roots every enemy within the ability's radius of the caster, and gives the
+## caster perm_hp_per_champion max health for each enemy Voyager caught.
+static func _root_around(caster, a: AbilityData) -> void:
+	var caught := 0
+	for e in Game.enemies_of(caster.team):
+		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+			continue
+		if Game.flat_dist(caster.global_position, e.global_position) > a.radius + e.radius:
+			continue
+		if not e.has_method("apply_root") or not e.apply_root(a.root_duration):
+			continue
+		e.mark_cc(caster, a.root_duration, false)
+		Game.emit_fx("rooted", e, null, {"ability": a, "source": caster})
+		if e.is_champion:
+			caught += 1
+	if caught > 0 and a.perm_hp_per_champion > 0.0 and caster.has_method("add_permanent_health"):
+		caster.add_permanent_health(a.perm_hp_per_champion * caught)
+	var ring := AreaEffect.new()
+	ring.setup(caster, 0.0, a.radius, 0.0, null)
+	ring.fx_style = FxCatalog.key_for(caster, a)
+	ring.visual_only = true
+	Game.world.add_child(ring)
+	ring.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
+
+
 ## Enemy champions within `r` of the caster (plus their own radius).
 static func _champions_near(caster, r: float) -> int:
 	var n := 0
@@ -463,6 +490,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.shield_time = a.duration
 			MatchStats.record_shield(caster, caster, caster.shield - before)
 			Relics.on_support(caster, caster, "shield")
+			if a.root_duration > 0.0:
+				_root_around(caster, a)
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
 			var main_t = ally_target(caster, point, a.cast_range)

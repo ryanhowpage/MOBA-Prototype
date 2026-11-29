@@ -159,6 +159,9 @@ var passive_cooldown_left := 0.0
 ## Passives with an alternate_effect: true when the next firing uses it.
 var passive_alternate := false
 var attack_counter := 0
+## Max health earned for the rest of the match (Ballast Plating roots on
+## enemy Voyagers). Never resets on death; a new match makes a new champion.
+var permanent_max_hp := 0.0
 ## Field samples (PassiveData "Field samples"): how many this champion's
 ## team has collected for it, and the match time the next one drifts in.
 var samples_collected := 0
@@ -304,6 +307,25 @@ func bonus_attack_damage() -> float:
 	if data == null:
 		return 0.0
 	return maxf(0.0, attack_damage - (data.attack_damage + data.ad_per_level * float(level - 1)))
+
+
+## Adds `amount` max health (and as much current health) for the rest of the match.
+func add_permanent_health(amount: float) -> void:
+	if amount <= 0.0 or data == null:
+		return
+	permanent_max_hp += amount
+	recalculate_stats()
+
+
+## Kinetic Resist plus Energy Resist above this champion's base for its
+## level (items, talents, Halo Field and the like).
+func bonus_resists() -> float:
+	if data == null:
+		return 0.0
+	var lv := float(level - 1)
+	var ka := maxf(0.0, armor - (data.armor + data.armor_per_level * lv))
+	var ea := maxf(0.0, energy_resist - (data.energy_resist + data.energy_resist_per_level * lv))
+	return ka + ea + 2.0 * bonus_resist()
 
 
 ## Health above this champion's base for its level.
@@ -646,6 +668,8 @@ func _status_text() -> String:
 		return "  STUNNED"
 	if is_silenced():
 		return "  SILENCED"
+	if is_rooted():
+		return "  ROOTED"
 	if is_slowed():
 		return "  slowed"
 	if is_guarded():
@@ -968,7 +992,7 @@ func can_cast(key: String) -> bool:
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		return true
-	if grounded_time > 0.0 and a.is_mobility():
+	if is_grounded() and a.is_mobility():
 		return false
 	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
 		return false
@@ -1518,6 +1542,22 @@ func _fire_passive(p: PassiveData, target) -> void:
 			Relics.on_support(self, self, "shield")
 		"heal_self":
 			heal(amt, self)
+		"cleave_heal":
+			# The attack already hit the target (it may have died to it).
+			var hits := 0
+			var center := global_position
+			if target != null and is_instance_valid(target) and target.team != team:
+				hits = 1
+				center = target.global_position
+			for e in Game.enemies_of(team):
+				if e == target or not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+					continue
+				if Game.flat_dist(center, e.global_position) > p.radius + e.radius:
+					continue
+				e.take_damage(attack_damage, self, attack_damage_type)
+				hits += 1
+			if hits > 0:
+				heal(amt * hits, self)
 		"shield_allies", "heal_allies":
 			for u in Game.units:
 				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
@@ -1852,7 +1892,7 @@ func recalculate_stats() -> void:
 			pct[k] = float(pct.get(k, 0.0)) + float(opt.stats_pct[k]) * n
 	var old_max_hp := max_hp
 	var old_max_mana := max_mana
-	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0))
+	max_hp = data.max_hp + data.hp_per_level * lv + float(b.get("max_hp", 0.0)) + permanent_max_hp
 	max_mana = data.max_mana + data.mana_per_level * lv + float(b.get("max_mana", 0.0))
 	attack_damage = data.attack_damage + data.ad_per_level * lv + float(b.get("attack_damage", 0.0))
 	armor = data.armor + data.armor_per_level * lv + float(b.get("armor", 0.0))
@@ -2023,6 +2063,7 @@ func _on_death(killer) -> void:
 	stealthed = false
 	stun_time = 0.0
 	slow_time = 0.0
+	root_until = 0.0
 	cancel_recall()
 	shield = 0.0
 	bonus_next_attack = 0.0
