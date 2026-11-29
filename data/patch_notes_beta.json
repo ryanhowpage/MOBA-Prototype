@@ -2,6 +2,18 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "09384dc",
+			"date": "2026-11-29",
+			"commit": "09384dc",
+			"title": "Regolith reworked: Ram Boost shields per Voyager hit, Seismic Charge stuns, Ore Plating speeds him up",
+			"notes": [
+				"Regolith, Ram Boost: no longer stuns. Now slows 40% for 1.5 s and shields Regolith for 40 / 55 / 70 / 85, plus 30 / 40 / 50 / 60 for each enemy Voyager hit, for 3 s.",
+				"Regolith, Seismic Charge: stuns for 0.6 s instead of slowing.",
+				"Regolith, Ore Plating: also gives 30% move speed for 3 s.",
+				"Regolith talents: Tremor now makes Seismic Charge stun 0.15 s longer (was 15% more slow). Ore Rush now adds 20% to Ore Plating's move speed (was its own 35% for 3 s)."
+			]
+		},
+		{
 			"build": "f2172a4",
 			"date": "2026-11-29",
 			"commit": "f2172a4",
