@@ -69,11 +69,11 @@ func _run() -> void:
 	var select := _find(get_tree().current_scene, "ChampionSelect")
 	_check(select != null, "select screen shows when no champion is picked")
 	_check(game.player == null, "no match runs behind the select screen")
-	var third: ChampionData = champions[2]
-	await _key(KEY_3)
+	var next: ChampionData = champions[wrapi(select._selected + 1, 0, champions.size())]
+	await _key(KEY_RIGHT)
 	await _key(KEY_ENTER)
 	await _frames(5)
-	_check(game.player != null and game.player.data == third, "key 3 + Enter starts as %s" % third.display_name)
+	_check(game.player != null and game.player.data == next, "Right + Enter starts as %s" % next.display_name)
 	_check(_find(get_tree().current_scene, "ChampionSelect") == null, "select screen is gone once the match starts")
 
 	# 2. Every champion.
