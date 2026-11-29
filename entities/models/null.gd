@@ -14,7 +14,6 @@ func _build() -> void:
 	humanoid({"hip": 0.72, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.34, "torso_h": 0.48, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.09, "arm_len": 0.55})
 	lean = 0.3
 	stride = 0.65
-	step_rate = 12.0
 	head.scale = Vector3(1, 1.1, 1.1)
 	# The slit is dark until it attacks.
 	_slit_mat = DarkRelay.glow_mat(tint, 0.0)
