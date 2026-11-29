@@ -380,10 +380,8 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(box)
 
-	var swatch := ColorRect.new()
-	swatch.color = d.color_tint
+	var swatch := VoyagerSwatch.of(d)
 	swatch.custom_minimum_size = Vector2(0, 16)
-	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(swatch)
 
 	var name_label := DarkRelay.label(d.display_name, 19)
