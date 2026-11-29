@@ -489,7 +489,7 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Flux Battery | Advanced | 850 | Flux Cell, Charge Cell | +22 NRG, +300 mana | Energy and mana |
 | Pulse Repeater | Completed | 1450 | Autoloader, Servo Gloves | +50% attack speed, +15 KIN | Attack much faster |
 | Hull Piercer | Completed | 1450 | Vibro Knife, Tungsten Slug | +35 KIN, 35% kinetic pen | Pierce through enemy Kinetic Resist |
-| Quantum Shiv | Completed | 1600 | Tempo Knife, Tungsten Slug | +30 KIN, +18 kinetic pen, +10 ability haste | Cut through light Kinetic Resist |
+| Quantum Shiv | Completed | 1600 | Tempo Knife, Tungsten Slug | +40 KIN, +20 kinetic pen, +15 ability haste | Cut through light Kinetic Resist |
 | Scrambler Blade | Completed | 1300 | Breach Knife | +25 KIN, +150 health; your damage to Voyagers cuts their healing 40% for 3 s | Cut enemy healing |
 | Singularity Core | Completed | 1400 | Flux Cell x2 | +75 NRG | Make spells hit harder |
 | Chrono Spindle | Completed | 1250 | Focus Matrix | +25 ability haste, +30 NRG, +1.0 mana/s | Cast spells more often |
@@ -500,12 +500,12 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Armored Thrusters | Completed (boots) | 800 | Mag Boots, Flak Vest | +0.7 move speed, +20 Kinetic Resist, +15% tenacity | Fast feet, hard to hurt |
 | Insulated Thrusters | Completed (boots) | 800 | Mag Boots, Faraday Weave | +0.7 move speed, +20 Energy Resist, +15% tenacity | Fast feet, shrug off spells |
 | Vector Thrusters | Completed (boots) | 800 | Mag Boots, Tempo Chip | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
-| Sabot Thrusters | Completed (boots) | 850 | Mag Boots, Tungsten Slug | +0.7 move speed, +5 KIN, +12 kinetic pen | Fast feet, piercing hits |
+| Sabot Thrusters | Completed (boots) | 850 | Mag Boots, Tungsten Slug | +0.7 move speed, +10 KIN, +14 kinetic pen | Fast feet, piercing hits |
 | Overcharge Thrusters | Completed (boots) | 850 | Mag Boots, Phase Lens | +0.7 move speed, +10 NRG, +12 energy pen | Fast feet, piercing spells |
 | Drift Thrusters | Completed (boots) | 900 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
 | Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 KIN, +16% lifesteal | Heal big from attacks |
 | Fusion Lattice | Completed | 1250 | Flux Battery | +450 mana, +2.0 mana/s, +35 NRG | Never run out of mana |
-| Cycle Edge | Completed | 1350 | Tempo Knife, Tempo Chip | +30 KIN, +20 ability haste, +1.0 mana/s | Hit hard, cast often |
+| Cycle Edge | Completed | 1350 | Tempo Knife, Tempo Chip | +35 KIN, +25 ability haste, +1.0 mana/s | Hit hard, cast often |
 | Riot Gauntlet | Completed | 1500 | Breach Knife, Flak Vest | +20 KIN, +30 Kinetic Resist, +150 health | Hit back and hold ground |
 | Polarity Edge | Completed | 1500 | Breach Knife, Faraday Weave | +20 KIN, +30 Energy Resist, +150 health | Hit back against spells |
 | Fracture Emitter | Completed | 1500 | Flux Cell, Phase Lens | +55 NRG, 35% energy pen | Spells pierce Energy Resist |
@@ -523,7 +523,7 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Burst Capacitor | Completed (active) | 1550 | Autoloader, Siphon Needle | +20 KIN, +25% attack speed, +5% lifesteal; active: +40% attack speed and +10% move speed for 4 s (75 s) | Attack speed on demand |
 | Survey Drone | Completed (active) | 950 | Vital Cell, Tempo Chip | +150 health, +10 ability haste; active: a probe up to 25 m away reveals an 8 m circle for 4 s after 0.5 s, enemy wards included, and blinds those wards (60 s) | Scout ahead, find wards |
 | Interceptor Harness | Completed (active) | 1400 | Hull Mesh, Tempo Chip | +200 health, +15 Kinetic Resist, +15 Energy Resist, +10 ability haste, +8% heal and shield power; active: dash to an ally within 8 m, then take 40% of their damage for 3 s (75 s) | Dash in and take the hits |
-| Grapnel Launcher | Completed (active) | 1500 | Breach Knife, Tempo Chip | +25 KIN, +150 health, +10 ability haste; active: an 8 m grapple that flies past minions, pulls you to the enemy Voyager it hits and slows them 25% for 1 s; a miss refunds half (80 s) | Grapple onto a target |
+| Grapnel Launcher | Completed (active) | 1500 | Breach Knife, Tempo Chip | +35 KIN, +150 health, +10 ability haste; active: an 8 m grapple that flies past minions, pulls you to the enemy Voyager it hits and slows them 30% for 1 s; a miss refunds half (60 s) | Grapple onto a target |
 | Hardlight Cocoon | Completed (active) | 1550 | Flux Cell, Flak Vest, Faraday Weave | +45 NRG, +20 Kinetic Resist, +20 Energy Resist; active: stasis on yourself for 2 s (100 s) | Freeze yourself to survive |
 | Stasis Projector | Completed (active) | 1650 | Focus Matrix, Vital Cell | +30 NRG, +15 ability haste, +150 health, +8% heal and shield power; active: stasis on an ally within 7 m for 1.5 s (120 s) | Freeze an ally out of danger |
 
