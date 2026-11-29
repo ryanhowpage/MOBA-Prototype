@@ -54,6 +54,11 @@ const MIX := {
 	"cast_ally_dash": [-5.0, 0.05, 3], "cast_grapple": [-5.0, 0.05, 3],
 	"cast_reveal": [-8.0, 0.03, 2], "cast_global_sight_cap": [-6.0, 0.02, 2],
 	"cast_ult": [-3.0, 0.02, 2],
+	# Passives that fire (the mix row for a Voyager's own
+	# champions/<id>_passive[_<effect>] sound; passive_proc.wav is the soft
+	# generic chime), roots, knock-ups, cleanses and cooldown resets (BETA reworks).
+	"passive_proc": [-7.0, 0.04, 3], "root_hit": [-5.0, 0.05, 3], "knockup_hit": [-4.0, 0.05, 3],
+	"cleanse": [-8.0, 0.03, 3], "cooldown_reset": [-6.0, 0.02, 2],
 	"area_land": [-4.0, 0.08, 4], "stun_hit": [-6.0, 0.05, 3],
 	"hook_hit": [-3.0, 0.05, 2], "shield_break": [-6.0, 0.06, 3],
 	"attack_melee": [-12.0, 0.12, 6], "attack_ranged": [-13.0, 0.1, 6],
@@ -93,7 +98,9 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"pet_leap": "cast_engage_dash", "pet_frenzy": "cast_haste", "pet_heel": "cast_shield", "pet_grow": "cast_area",
 	# Lodestar, Corvid and Drydock.
 	"ally_link": "cast_hook", "beacon": "cast_area", "scatter": "cast_dash", "reform": "cast_dash",
-	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse"}
+	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse",
+	# Keel's Last Line.
+	"guard_allies": "cast_ally_shield"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -388,6 +395,15 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"stunned":
 			if _heard(unit):
 				play_at("stun_hit", pos)
+		"passive":
+			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
+			play_passive(unit, pe, pos)
+		"rooted", "knocked_up", "cooldown_reset":
+			play_status(kind, unit, pos)
+		"buffed", "healed", "shielded":
+			var ba = info.get("ability")
+			if ba != null and ba.get("cleanses") == true and _heard(unit):
+				play_at("cleanse", pos)
 		"hooked":
 			if _heard(unit):
 				play_at("hook_hit", pos)
@@ -477,6 +493,37 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 		play_voice_for(unit, "ultimate")
 
 
+## A passive firing on `unit`: its own sound for effect `pe`
+## (champions/chorus_passive_damage_enemies), else its passive sound
+## (champions/ballast_passive), else nothing: most passives stay quiet.
+func play_passive(unit, pe: String, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	var own := ""
+	if pe != "":
+		own = champion_sound(unit, "passive_" + pe)
+	if own == "":
+		own = champion_sound(unit, "passive")
+	if own != "":
+		play_at(own, pos, 0.0, "passive_proc")
+
+
+## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
+## (Anchor Drop) or "cooldown_reset" (Scatter on a takedown, the Voyager's
+## own champions/<id>_reset if it has one).
+func play_status(kind: String, unit, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	match kind:
+		"rooted":
+			play_at("root_hit", pos)
+		"knocked_up":
+			play_at("knockup_hit", pos)
+		"cooldown_reset":
+			var own := champion_sound(unit, "reset")
+			play_at(own if own != "" else "cooldown_reset", pos, 0.0, "cooldown_reset")
+
+
 ## A basic attack by `unit` (towers, minions and monsters have their own).
 func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3) -> void:
 	if not _heard(unit):
@@ -509,6 +556,13 @@ func play_net_event(ev: Dictionary) -> void:
 		"attack":
 			var d = u.get("data")
 			play_attack(u, d != null and d.projectile_speed > 0.0, ev.get("emp", false), pos)
+		"passive":
+			play_passive(u, str(ev.get("pe", "")), pos)
+		"rooted", "knocked_up", "cooldown_reset":
+			play_status(ev.get("e", ""), u, pos)
+		"buffed", "healed", "shielded":
+			if ev.get("cl", false) and _heard(u):
+				play_at("cleanse", pos)
 
 
 func _stop_channel(unit) -> void:
