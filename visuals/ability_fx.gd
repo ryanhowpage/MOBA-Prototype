@@ -131,6 +131,8 @@ static func cast(ev: Dictionary) -> void:
 	if root == null:
 		return
 	cast_form(root, rec, _scale(u))
+	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
+		dash_trail(u, rec)
 	match ak:
 		"dash", "engage_dash", "ally_dash":
 			dash_trail(u, rec)

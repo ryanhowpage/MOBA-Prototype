@@ -105,7 +105,10 @@ signal disconnected
 ##     max health and shield as whole points in 16 bits. The roster is sent
 ##     as changes ({"full": rows, "diff": changed fields}, see _roster_delta).
 ## 32: Voyager reworks: Chorus's next chord ("chord" in the player's own
-##     state) and "rooted" / "knocked_up" effect events.
+##     state) and "rooted" / "knocked_up" effect events. Effect events also
+##     carry pe (which passive effect fired), cl (cleansed), rb (bonus
+##     resists) and dash (a shield that dashes, Brace). Ships together with
+##     the reworks, so it stays 32.
 const PROTOCOL_VERSION := 32
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
