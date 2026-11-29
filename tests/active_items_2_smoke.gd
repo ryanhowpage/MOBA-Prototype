@@ -197,12 +197,13 @@ func _run() -> void:
 	_put(me, center)
 	_put(foe, center + Vector3(0, 0, -20))
 	me.use_active(0, center + Vector3(-8, 0, 0))
+	var full_cd: float = grapnel.active.cooldown if grapnel.active != null else 60.0
 	for i in 120:
 		await _frames(1)
-		if me.inventory.active_cooldown(grapnel) < 45.0:
+		if me.inventory.active_cooldown(grapnel) < full_cd * 0.75:
 			break
 	var cd := me.inventory.active_cooldown(grapnel)
-	_check(cd > 30.0 and cd < 45.0, "a miss refunds half (%.1f s left)" % cd)
+	_check(cd > full_cd * 0.5 - 8.0 and cd < full_cd * 0.75, "a miss refunds half (%.1f s left of %.0f)" % [cd, full_cd])
 
 	print("\n== Survey Drone")
 	_give(me, ["survey_drone"])

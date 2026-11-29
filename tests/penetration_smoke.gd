@@ -140,7 +140,8 @@ func _check_match() -> void:
 	glass.inventory.add(Shop.get_item("sabot_greaves"))
 	glass.inventory.add(Shop.get_item("armor_breaker"))
 	glass.recalculate_stats()
-	_check(_near(glass.flat_armor_pen, 30.0) and _near(glass.armor_pen, 0.35) and _near(glass.flat_energy_pen, 0.0), "Quantum Shiv + Sabot Thrusters + Hull Piercer: 30 flat and 35%% armor pen (%s, %s)" % [glass.flat_armor_pen, glass.armor_pen])
+	var flat_want: float = Shop.get_item("quantum_shiv").flat_armor_pen + Shop.get_item("sabot_greaves").flat_armor_pen
+	_check(_near(glass.flat_armor_pen, flat_want) and _near(glass.armor_pen, 0.35) and _near(glass.flat_energy_pen, 0.0), "Quantum Shiv + Sabot Thrusters + Hull Piercer: %d flat and 35%% kinetic pen (%s, %s)" % [int(flat_want), glass.flat_armor_pen, glass.armor_pen])
 	flashpoint.inventory.add(Shop.get_item("pulsar_focus"))
 	flashpoint.recalculate_stats()
 	_check(_near(flashpoint.flat_energy_pen, 18.0) and _near(flashpoint.flat_armor_pen, 0.0), "Pulsar Focus: 18 flat energy pen")
@@ -156,7 +157,7 @@ func _check_match() -> void:
 	m.energy_resist = 100.0
 	var hp0: float = m.hp
 	AbilityRunner.hit(glass, m, 100.0, glass.abilities["Q"])
-	var want := 100.0 * 100.0 / (100.0 + 100.0 * 0.65 - 30.0)
+	var want := 100.0 * 100.0 / (100.0 + 100.0 * 0.65 - flat_want)
 	_check(_near(hp0 - m.hp, want), "Glass's Phase Knife through 100 armor: %.1f (want %.1f)" % [hp0 - m.hp, want])
 	hp0 = m.hp
 	AbilityRunner.hit(flashpoint, m, 100.0, flashpoint.abilities["W"])
