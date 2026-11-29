@@ -93,7 +93,11 @@ signal disconnected
 ## 26: private state carries "objectives", the objective respawn timers the
 ##     player's team knows (core/objective_timers.gd).
 ## 27: Null Buoys (unit kind "null_buoy", rpc_place_null_buoy).
-const PROTOCOL_VERSION := 27
+## 28: team buffs and relics online (rpc_team_buff, rpc_relic_active,
+##     rpc_pick_relic; private state carries "relic" and "buffs"), and
+##     effect events follow terrain sight (shots fired from fog are sent
+##     once they come into view).
+const PROTOCOL_VERSION := 28
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -483,6 +487,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if champ != null and is_instance_valid(champ) and world != null:
 		champ.stop()
 		champ.player_name = ""
+		champ.remove_meta("human_peer")
 		world.give_bot(champ)
 		_roster_left = 0.0  # so everyone sees the bot label straight away
 	if draft != null and phase == PHASE_DRAFT:
@@ -689,6 +694,8 @@ func _assign_champion(peer_id: int) -> void:
 	world.take_bot(champ)
 	champ.stop()
 	champ.player_name = p.name
+	# A person picks their own relic after a Relay gate win (Relics.award).
+	champ.set_meta("human_peer", peer_id)
 	p.champ = champ
 	_assign_ids()
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
@@ -1005,7 +1012,43 @@ func _private_state(c) -> Dictionary:
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
 		"objectives": ObjectiveTimers.known(c.team),
+		"relic": _relic_state(c),
+		"buffs": _buff_state(c),
 	}
+
+
+## The champion's relic for the HUD: id, tier, when the active is ready,
+## the pick window, and the loadout (relic ids).
+static func _relic_state(c) -> Dictionary:
+	var loadout := []
+	for r in c.relic_loadout:
+		loadout.append(r.id)
+	return {"id": c.relic.id if c.relic != null else "", "tier": c.relic_tier,
+		"ready": c.relic_ready_at, "pending": c.relic_choice_pending,
+		"until": c.relic_choice_until, "loadout": loadout}
+
+
+## 5v5: the team buff strip for the HUD (ui/team_buff_bar.gd), or {} on a
+## map without team buffs. Rows are [name, color, running seconds left,
+## cooldown seconds left], in F5..F8 order; whole seconds, so it only
+## changes once a second.
+static func _buff_state(c) -> Dictionary:
+	var ts = Game.team_systems
+	if ts == null or Game.pool == null:
+		return {}
+	var t: int = c.team
+	var rows := []
+	for b in ts.buffs:
+		var running: int = ceili(ts.buff_time_left(t)) if ts.active_buff[t] == b else 0
+		rows.append([b.display_name, b.color, running, ceili(ts.buff_cooldown_left(t, b))])
+	var enemy := []
+	for o in Game.enemy_teams(t):
+		var eb = ts.active_buff[o]
+		if eb != null:
+			enemy = [eb.display_name, o, ceili(ts.buff_time_left(o))]
+			break
+	return {"rows": rows, "busy": ts.active_buff[t] != null, "afford": Game.pool.can_afford(c, Game.rules.buff_cost),
+		"cost": Game.rules.buff_cost, "pool": Game.pool.available(t), "enemy": enemy}
 
 
 ## What the client needs for T (5v5): why it can't base-teleport now ("" if
@@ -1596,6 +1639,42 @@ func rpc_interact() -> void:
 		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
 
 
+## F5..F8 (5v5): start the team buff in slot `index` from the team pool.
+## Answers with a notice if it didn't start.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_team_buff(index: int) -> void:
+	var c = _order_champ()
+	if c == null:
+		return
+	var ts = Game.team_systems
+	var why := "Team buffs are only on the 5v5 maps"
+	if ts != null:
+		why = "No such buff" if index < 0 or index >= ts.buffs.size() else ts.activate_buff(c, ts.buffs[index])
+	if why != "":
+		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
+
+
+## 5: use the relic's active. The server always answers with Relics.use_active's
+## line ("" when it fired), as the HUD does offline.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_relic_active() -> void:
+	var c = _order_champ()
+	if c == null:
+		return
+	var why := Relics.use_active(c)
+	if why != "":
+		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
+
+
+## Picks relic `index` from the loadout during the pick window after a
+## first Relay gate win.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_pick_relic(index: int) -> void:
+	var c = _order_champ()
+	if c != null and c.relic_choice_pending:
+		c.order_pick_relic(index)
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_place_ward(pos: Vector2) -> void:
 	var c = _order_champ()
@@ -1784,6 +1863,9 @@ func send_interact() -> void: rpc_interact.rpc_id(1)
 func send_place_ward(p: Vector3) -> void: rpc_place_ward.rpc_id(1, Vector2(p.x, p.z))
 func send_place_null_buoy(p: Vector3, item_id: String) -> void: rpc_place_null_buoy.rpc_id(1, Vector2(p.x, p.z), item_id)
 func send_recall() -> void: rpc_recall.rpc_id(1)
+func send_team_buff(index: int) -> void: rpc_team_buff.rpc_id(1, index)
+func send_relic_active() -> void: rpc_relic_active.rpc_id(1)
+func send_pick_relic(index: int) -> void: rpc_pick_relic.rpc_id(1, index)
 func send_base_teleport(p: Vector3) -> void: rpc_base_teleport.rpc_id(1, Vector2(p.x, p.z))
 func send_buy(item_id: String) -> void: rpc_buy.rpc_id(1, item_id)
 func send_sell(slot: int) -> void: rpc_sell.rpc_id(1, slot)

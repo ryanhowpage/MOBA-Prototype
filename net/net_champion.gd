@@ -29,6 +29,9 @@ var teleport_dests: Array = []
 ## Objective respawn timers our team knows (core/objective_timers.gd), from
 ## the server's private state, for the HUD.
 var objective_timers: Array = []
+## 5v5: the team buff strip from the server's private state
+## (DedicatedServer._buff_state), drawn by ui/team_buff_bar.gd; {} elsewhere.
+var team_buffs: Dictionary = {}
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
 var _move_wait := 0.0
 ## Where the last move order sent us (predicted locally), or null.
@@ -212,6 +215,38 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 	if it == null or inventory == null or inventory.why_cannot_use(it) != "":
 		return false
 	net.send_place_null_buoy(p, item_id)
+	return true
+
+
+## F5..F8 (5v5): ask the server to start team buff `index`. It answers with
+## a notice if it didn't start.
+func order_team_buff(index: int) -> void:
+	if alive:
+		net.send_team_buff(index)
+
+
+## 5: ask the server to fire our relic's active. Checked here first so the
+## usual reasons (no relic, passive, cooldown) show at once; the server
+## checks again and answers with a notice if it still didn't fire.
+func order_relic_active() -> String:
+	var why := ""
+	if relic == null:
+		why = "No relic yet: win one at the Relay gate"
+	elif not relic.active:
+		why = "%s is passive" % relic.display_name
+	elif relic_ready_at > Game.match_time:
+		why = "%s is on cooldown (%d s)" % [relic.display_name, ceili(relic_ready_at - Game.match_time)]
+	if why == "":
+		net.send_relic_active()
+	return why
+
+
+## Sends the relic pick; the private state then shows the relic.
+func order_pick_relic(index: int) -> bool:
+	if not relic_choice_pending or relic_loadout.is_empty():
+		return false
+	net.send_pick_relic(index)
+	relic_choice_pending = false  # hide the picker now; the server confirms
 	return true
 
 

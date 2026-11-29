@@ -135,6 +135,28 @@ func _run() -> void:
 	why = ts.use_gate(me)
 	_check(why != "", "while it reforms the gate is shut (%s)" % why)
 
+	print("\n== Online players pick their own relic")
+	# On a server Game.player is null: a person's champion is marked
+	# human_peer and gets the pick window like the local player; the window
+	# running out takes the first relic.
+	var srv_ally = ally
+	srv_ally.relic = null
+	srv_ally.relic_tier = 0
+	srv_ally.set_meta("human_peer", 5)
+	Relics.award(srv_ally, 2.0)
+	_check(srv_ally.relic_choice_pending and srv_ally.relic == null, "a server player's champion gets the pick window, not the first relic")
+	var state := DedicatedServer._relic_state(srv_ally)
+	_check(state.pending and state.loadout.size() == 3 and state.id == "", "the private state carries the window and the loadout (%s)" % [state.loadout])
+	var puppet := Champion.new()
+	ClientWorld._set_relic(puppet, state)
+	_check(puppet.relic_choice_pending and puppet.relic_loadout == srv_ally.relic_loadout, "and the client's champion shows the same picker")
+	await _skip(3.0)
+	_check(srv_ally.relic == srv_ally.relic_loadout[0] and not srv_ally.relic_choice_pending, "when the window runs out the first relic is taken")
+	ClientWorld._set_relic(puppet, DedicatedServer._relic_state(srv_ally))
+	_check(puppet.relic == srv_ally.relic and puppet.relic_tier == 1 and not puppet.relic_choice_pending, "and the client shows it (%s)" % (puppet.relic.display_name if puppet.relic else "none"))
+	puppet.free()
+	srv_ally.remove_meta("human_peer")
+
 	print("\n== Time limit and repeat wins")
 	await _skip(rules.gate_reform_seconds + 1.0)
 	_check(ts.gate_state == "ready", "the creature reforms 3 min after the fight")
