@@ -18,6 +18,9 @@ var _ring_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	hip_height = 0.62
+	stride = 0.45
+	step_scale = 1.6
 	for side in [-1.0, 1.0]:
 		var leg := pivot(Vector3(0.36 * side, 0.62, 0))
 		part(box(0.3, 0.5, 0.34), mat_hull, Vector3(0, -0.25, 0), Vector3.ZERO, Vector3.ONE, leg)
@@ -69,14 +72,16 @@ func _build() -> void:
 
 
 func _pose(delta: float) -> void:
-	var step := sin(time * 6.5) * move_blend
-	var idle := sin(time * 1.6) * (1.0 - move_blend)
-	_body.position.y = 0.62 + absf(step) * 0.06 + idle * 0.01
-	_body.rotation.z = step * 0.07
-	_leg_l.position.y = 0.62 + maxf(step, 0.0) * 0.12
-	_leg_r.position.y = 0.62 + maxf(-step, 0.0) * 0.12
-	_leg_l.rotation.x = step * 0.25
-	_leg_r.rotation.x = -step * 0.25
+	var l := leg_pose(0.0)
+	var r := leg_pose(PI)
+	var idle := sin(time * 1.6) * (1.0 - minf(stride_scale, 1.0))
+	# Heavy stomp: the body drops onto each planted foot and rolls toward it.
+	_body.position.y = 0.62 + absf(cos(gait_phase)) * 0.05 * stride_scale + idle * 0.01
+	_body.rotation.z = -cos(gait_phase) * 0.06 * minf(stride_scale, 1.0)
+	_leg_l.position.y = 0.62 + l.y * 0.14
+	_leg_r.position.y = 0.62 + r.y * 0.14
+	_leg_l.rotation.x = l.x
+	_leg_r.rotation.x = r.x
 
 	# Drill idles slowly, screams during the wind-up.
 	_drill.rotation.z += delta * (3.0 + windup_blend * 30.0 + attack_kick * 20.0)

@@ -31,7 +31,6 @@ func _build() -> void:
 	humanoid({"hip": 0.92, "hip_w": 0.15, "leg_w": 0.19, "torso_w": 0.54, "torso_h": 0.56, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.15, "arm_len": 0.6})
 	stride = 0.45
 	arm_swing = 0.3
-	step_rate = 9.0
 	# Chunky boots and gloves, ribbed at the joints.
 	for leg in [leg_l, leg_r]:
 		part(box(0.23, 0.16, 0.32), mat_trim, Vector3(0, -0.85, 0.05), Vector3.ZERO, Vector3.ONE, leg)

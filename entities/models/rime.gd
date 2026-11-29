@@ -15,7 +15,6 @@ var _breath_mat: StandardMaterial3D
 func _build() -> void:
 	humanoid({"hip": 0.9, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.36, "head_r": 0.16, "arm_w": 0.15, "arm_len": 0.6})
 	stride = 0.45
-	step_rate = 9.0
 	for s in [-1.0, 1.0]:
 		part(sphere(0.025, 6), mat_core, Vector3(0.06 * s, 0.02, 0.14), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.04, 0.5, 0.02), mat_core, Vector3(0, 0.45, 0.185), Vector3.ZERO, Vector3.ONE, torso)

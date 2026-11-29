@@ -57,14 +57,39 @@ var arm_l: Node3D
 var arm_r: Node3D
 var hand_l: Node3D
 var hand_r: Node3D
-## Walk settings read by pose_humanoid().
+## Walk settings read by pose_humanoid(). `hip_height` doubles as the leg
+## length and `stride` is how far (radians) a leg swings at full walking
+## speed; together they set how much ground one step covers, so the steps
+## come faster or slower to keep the feet planted.
 var hip_height := 0.95
 var stride := 0.55
+## How high a foot lifts while it swings forward, in meters at full speed.
+var foot_lift := 0.07
+## Multiplies the ground one step covers. Stubby-legged walkers set it above
+## 1 so they take heavy, unhurried steps instead of frantic little ones (the
+## feet slip a touch, which reads better than a blur of legs).
+var step_scale := 1.0
+## Unused since steps follow the distance walked; kept so older model
+## scripts that still set it keep compiling.
 var step_rate := 11.0
 var arm_swing := 0.4
 var lean := 0.16
-## Current walk phase, -1..1 scaled by move_blend (set by pose_humanoid()).
+## Current walk phase, -1..1 scaled by stride_scale (set by pose_humanoid()).
 var step := 0.0
+
+## Gait, set by update_state(). `gait_phase` (radians) advances with the
+## distance actually walked, never with time: one full turn is two steps,
+## and it stops dead when the champion stops. `gait_speed` is the smoothed
+## ground speed in m/s. `stride_scale` is how much of the full stride is
+## used, 0 standing to 1 at a normal walk (more when hasted); slower walks
+## take both shorter and fewer steps, like people do.
+var gait_phase := 0.0
+var gait_speed := 0.0
+var stride_scale := 0.0
+## Typical Voyager base move speed (m/s): the speed that uses the full stride.
+const WALK_REF_SPEED := 3.8
+## Most steps a second at WALK_REF_SPEED (see walk_stride()).
+const MAX_CADENCE := 4.4
 
 
 ## Returns the model for `data`, or null when that champion has no model yet.
@@ -94,11 +119,72 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	_pose(0.0)
 
 
+## Full leg swing (radians) at a normal walk: `stride`, widened for short
+## legs so no Voyager scurries along at more than MAX_CADENCE steps a second.
+func walk_stride() -> float:
+	var need := asin(clampf(WALK_REF_SPEED / (2.0 * MAX_CADENCE * hip_height * step_scale), 0.0, 1.0))
+	return clampf(maxf(stride, need), 0.0, 0.75)
+
+
+## Ground covered by one step (meters) at the current stride_scale: a leg of
+## length hip_height swinging stride * stride_scale either side of straight
+## down. Models with odd legs can override it.
+func step_length() -> float:
+	var swing := walk_stride() * clampf(stride_scale, 0.35, 1.3)
+	return maxf(2.0 * hip_height * sin(swing) * step_scale, 0.12)
+
+
+## -1..1 walk cycle, for arm swings and sways: sin of the gait phase, scaled
+## by stride_scale so it eases to 0 when standing. +1 is when the left leg
+## (the one leg_pose(0.0) drives) is furthest back.
+func gait_wave(offset := 0.0) -> float:
+	return sin(gait_phase + offset) * stride_scale
+
+
+## Where a leg is in its step, for any model with legs. `offset` is 0 for one
+## leg and PI for the other. Returns Vector2(angle, lift): the swing angle in
+## radians for rotation.x on a leg hanging from its hip (positive swings the
+## foot back), and 0..1 for how far the foot is lifted. On the ground the foot
+## slides back at exactly the walking speed, so it stays planted while the
+## body passes over it; then it lifts and swings forward to land ahead.
+func leg_pose(offset := 0.0, leg_len := -1.0) -> Vector2:
+	var length := hip_height if leg_len <= 0.0 else leg_len
+	var half := sin(walk_stride() * minf(stride_scale, 1.3)) * length
+	var p := fposmod(gait_phase + offset + PI * 0.5, TAU)
+	var back: float
+	var lift := 0.0
+	if p < PI:
+		back = -1.0 + 2.0 * p / PI
+	else:
+		var v := (p - PI) / PI
+		back = 1.0 - 2.0 * ease01(v)
+		lift = sin(PI * v) * minf(stride_scale * 1.5, 1.0)
+	return Vector2(asin(clampf(back * half / length, -1.0, 1.0)), lift)
+
+
+## Hip height over planted feet for legs of `leg_len` (default hip_height):
+## lowest with the legs spread at the start and end of a step, highest as a
+## leg passes under the body.
+func gait_hip(leg_len := -1.0) -> float:
+	var length := hip_height if leg_len <= 0.0 else leg_len
+	var a := leg_pose(0.0, length)
+	var b := leg_pose(PI, length)
+	var planted := a.x if a.y <= b.y else b.x
+	return length * cos(planted)
+
+
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, max_speed: float, is_winding: bool, is_stunned: bool) -> void:
 	time += delta
+	# Smooth the measured speed: online it comes from puppet positions and
+	# jitters frame to frame. Drop to zero fast once really stopped.
+	gait_speed = lerpf(gait_speed, maxf(speed, 0.0), 1.0 - exp(-delta * 12.0))
+	if speed <= 0.01 and gait_speed < 0.2:
+		gait_speed = move_toward(gait_speed, 0.0, delta * 4.0)
 	var target_move := clampf(speed / maxf(max_speed, 0.1), 0.0, 1.0)
 	move_blend = move_toward(move_blend, target_move, delta * 6.0)
+	stride_scale = sqrt(clampf(gait_speed / WALK_REF_SPEED, 0.0, 1.3))
+	gait_phase = fmod(gait_phase + PI * gait_speed * delta / step_length(), TAU)
 	winding_up = is_winding
 	windup_blend = move_toward(windup_blend, 1.0 if is_winding else 0.0, delta * (8.0 if is_winding else 5.0))
 	attack_kick = move_toward(attack_kick, 0.0, delta * 4.0)
@@ -237,14 +323,26 @@ func humanoid(o := {}) -> void:
 ## leaning into the move and rocking back on an attack. Call it first in
 ## _pose(), then override the joints a champion holds differently.
 func pose_humanoid() -> void:
-	step = sin(time * step_rate) * move_blend
-	var idle := sin(time * 2.2) * (1.0 - move_blend)
-	hips.position.y = hip_height + absf(step) * 0.05 + idle * 0.012
-	leg_l.rotation.x = step * stride
-	leg_r.rotation.x = -step * stride
-	arm_l.rotation = Vector3(-step * arm_swing, 0, 0.06)
-	arm_r.rotation = Vector3(step * arm_swing, 0, -0.06)
-	torso.rotation = Vector3(move_blend * lean - attack_kick * 0.06, 0, 0)
+	step = gait_wave()
+	var still := 1.0 - minf(stride_scale, 1.0)
+	var breath := sin(time * 2.2) * still
+	var l := leg_pose(0.0)
+	var r := leg_pose(PI)
+	# Feet stay on the ground: the hips ride over the planted foot, lowest
+	# with the legs spread and highest as a leg passes under the body.
+	hips.position.y = gait_hip() + breath * 0.012
+	# Weight shifts over the planted foot.
+	hips.position.x = cos(gait_phase) * 0.02 * minf(stride_scale, 1.0)
+	hips.rotation.y = step * 0.06
+	leg_l.rotation.x = l.x
+	leg_r.rotation.x = r.x
+	leg_l.position.y = l.y * foot_lift
+	leg_r.position.y = r.y * foot_lift
+	var sway := sin(time * 1.1) * still
+	arm_l.rotation = Vector3(-step * arm_swing + breath * 0.03, 0, 0.06 + breath * 0.02)
+	arm_r.rotation = Vector3(step * arm_swing + breath * 0.03, 0, -0.06 - breath * 0.02)
+	# Shoulders turn against the hips; a slow idle weight shift when still.
+	torso.rotation = Vector3(move_blend * lean - attack_kick * 0.06 + breath * 0.015, -step * 0.14, sway * 0.02)
 
 
 ## Glowing, see-through material for glass domes and helmets.

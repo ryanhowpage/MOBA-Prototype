@@ -299,6 +299,45 @@ func _run() -> void:
 		if u is Minion:
 			minions += 1
 	_check(minions > 0, "minions are drawn (%d)" % minions)
+
+	# Smoothness: follow a walking minion frame by frame at 60 fps. Its speed
+	# on screen should stay even (snapshots are interpolated), not lurch each
+	# time a packet lands.
+	var walker = null
+	for u in Game.units:
+		if u is Minion and u.alive and is_instance_valid(u):
+			walker = u
+			break
+	if walker != null:
+		var fps_before := Engine.max_fps
+		Engine.max_fps = 60
+		var steps: Array[float] = []
+		var last: Vector3 = walker.global_position
+		var last_usec := Time.get_ticks_usec()
+		for i in 90:
+			await get_tree().process_frame
+			if not is_instance_valid(walker):
+				break
+			var now := Time.get_ticks_usec()
+			var dt := (now - last_usec) / 1000000.0
+			if dt > 0.0:
+				steps.append(Game.flat_dist(last, walker.global_position) / dt)
+			last = walker.global_position
+			last_usec = now
+		Engine.max_fps = fps_before
+		var mean := 0.0
+		for v in steps:
+			mean += v
+		mean /= maxf(1.0, steps.size())
+		var spread := 0.0
+		for v in steps:
+			spread += (v - mean) * (v - mean)
+		spread = sqrt(spread / maxf(1.0, steps.size()))
+		if mean > 0.5:
+			print("INFO  minion on-screen speed %.2f, frame-to-frame spread %.2f (%.0f%%)" % [mean, spread, 100.0 * spread / mean])
+			_check(spread / mean < 0.5, "a walking minion moves smoothly on screen (speed spread %.0f%%)" % (100.0 * spread / mean))
+		else:
+			print("SKIP  the minion we watched stood still")
 	var listed := 0
 	for u in Game.units:
 		if u.is_champion:
