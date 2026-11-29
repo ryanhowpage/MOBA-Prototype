@@ -73,6 +73,7 @@ func _start_match() -> void:
 	add_child(vision)
 	Game.vision = vision
 	add_child(FogOverlay.new())
+	add_child(LastSeen.new())
 
 	# Each champion plays once per match, across every team.
 	var lineups := SETUP.match_lineups(Game.teams(), Game.picked_champion, _team_size(),

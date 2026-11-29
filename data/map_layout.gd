@@ -84,6 +84,11 @@ extends Resource
 @export var blocks: Array[PackedVector2Array] = []
 ## Height of the jungle blocks, in meters.
 @export var block_height := 1.6
+## Static clouds (the map's brush), as polygons in blue's west quadrant,
+## reflected into the other three like the rocks. Anyone standing in one is
+## hidden from enemies outside it (core/vision.gd). Walkable; they never block
+## sight through them. Keep each one star-shaped around its middle.
+@export var clouds: Array[PackedVector2Array] = []
 @export var wall_thickness := 0.8
 @export var wall_height := 1.1
 ## Loose scrap scattered over the jungle floor, per quadrant (decoration only).

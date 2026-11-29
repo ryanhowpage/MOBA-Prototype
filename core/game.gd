@@ -115,6 +115,10 @@ const ROCK_GRID_REACH := 3.0
 ## null. Like the rocks they block walking only; units walking to a point
 ## behind one go round through an entryway (Unit._move_toward).
 var walls = null
+## Static clouds (the map's brush), as polygons on the ground plane, filled
+## by map/terrain.gd from MapLayout.clouds. Units inside one are hidden from
+## enemies outside it (core/vision.gd, core/sight_blockers.gd).
+var clouds: Array[PackedVector2Array] = []
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
 ## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
@@ -165,6 +169,7 @@ func reset() -> void:
 	map_info = {}
 	obstacles = PackedVector3Array()
 	walls = null
+	clouds = []
 	tower_early_damage_taken = 1.0
 	arena_rect = Rect2()
 	tower_early_seconds = 0.0
@@ -639,6 +644,9 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null and killer_champ.team != u.team:
 			award_gold(killer_champ, u.gold_value)
 			killer_champ.stats.wards_destroyed += 1
+			# The ward's team sees who broke it for a moment (Ward.kill_reveal).
+			var reveal: float = u.get("kill_reveal") if u.get("kill_reveal") != null else 0.0
+			killer_champ.revealed_until = maxf(killer_champ.revealed_until, match_time + reveal)
 		return
 
 	# Structures pay every champion of the team that destroyed them, and only

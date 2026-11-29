@@ -75,6 +75,7 @@ func _boot() -> void:
 	add_child(vision)
 	Game.vision = vision
 	add_child(FogOverlay.new())
+	add_child(LastSeen.new())
 
 	net.units_spawned.connect(_on_spawned)
 	net.units_gone.connect(_on_gone)
@@ -255,6 +256,11 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.scan, 0.0, d.max_life)
 			u.life = d.life
 			u.sight_radius = 0.0
+		"null_buoy":
+			var nb_item := ItemData.new()
+			nb_item.effect_params = {"sight_radius": d.sight, "hits_to_kill": d.max_hp}
+			u = NullBuoy.new()
+			u.configure(team, null, nb_item)
 		"ward":
 			var item := ItemData.new()
 			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}

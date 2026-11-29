@@ -14,7 +14,9 @@ extends Node
 ## Z / X: use the first / second item active, aimed at the cursor
 ## D / F: use your first / second utility spell, aimed at the cursor (Revive
 ##        works while you're dead)
-## 4: place a ward at the cursor (uses a charge of your ward-slot item)
+## 7 (hold): preview the ward's sight at the cursor, cut by walls and
+##        blocks; let go to place it (uses a charge of your ward-slot item).
+##        Right-click while holding cancels.
 ## F5..F8 (5v5): start a team buff, paid from the team pool first
 ## 5: use your relic's active (Relay gate relics)
 ## V (hold) or Alt + left-click (hold and drag): ping wheel at the cursor,
@@ -26,6 +28,8 @@ extends Node
 ## (P, the shop window, is handled by the HUD.)
 
 const PICK_SLACK := 0.7
+## Ward preview (place_ward held): the sight shape drawn at the cursor.
+var _ward_preview: WardPreview = null
 
 var champ = null
 var cam: CameraRig = null
@@ -159,7 +163,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	# Left and right click move, attack and pick; the wheel zooms. Other mouse
 	# buttons (middle, back, forward) can be bound to actions below.
+	# Letting go of the ward key places the ward the preview showed.
+	if event.is_action_released("place_ward") and _ward_preview != null:
+		_ward_preview.queue_free()
+		_ward_preview = null
+		champ.order_place_ward(cam.mouse_ground_point())
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.button_index == MOUSE_BUTTON_RIGHT and _ward_preview != null:
+			_ward_preview.queue_free()
+			_ward_preview = null
+			return
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			_awaiting_attack_move = false
 			teleport_picking = false
@@ -187,7 +201,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _slot_key(event) >= 0:
 		use_slot(_slot_key(event))
 	elif Keybinds.pressed(event, "place_ward"):
-		champ.order_place_ward(cam.mouse_ground_point())
+		var wi = champ.inventory.ward_item() if champ.inventory != null else null
+		if wi == null or champ.inventory.ward_charges <= 0 or Game.world == null:
+			champ.order_place_ward(cam.mouse_ground_point())
+		elif _ward_preview == null:
+			_ward_preview = WardPreview.new()
+			_ward_preview.setup(champ, wi, cam)
+			Game.world.add_child(_ward_preview)
 	elif Keybinds.pressed(event, "item_active_1"):
 		champ.use_active(0, cam.mouse_ground_point())
 	elif Keybinds.pressed(event, "item_active_2"):
@@ -276,6 +296,9 @@ func use_slot(slot: int) -> void:
 		return
 	if it.is_consumable():
 		why = champ.inventory.why_cannot_use(it)
+		if why == "" and it.effect == "null_ward":
+			champ.order_place_null_buoy(cam.mouse_ground_point(), it.id)
+			return
 		if why == "":
 			champ.order_use_consumable(it.id)
 			return

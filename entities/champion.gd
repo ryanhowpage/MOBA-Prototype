@@ -101,6 +101,8 @@ var _burn_tick := 0.0
 
 ## Wards this champion has placed that are still standing, oldest first.
 var placed_wards: Array = []
+## Null Buoys this champion has standing (oldest first).
+var placed_null_buoys: Array = []
 
 var spawn_point := Vector3.ZERO
 var respawn_left := 0.0
@@ -661,6 +663,35 @@ func order_place_ward(p: Vector3) -> bool:
 	return true
 
 
+## Plants a Null Buoy from consumable `item_id` at `p` (pulled in to the
+## item's place_range). Placing more than its max_active removes the oldest.
+func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
+	var it := Shop.get_item(item_id)
+	if Game.world == null or inventory == null or it == null or it.effect != "null_ward" \
+			or inventory.why_cannot_use(it) != "":
+		Game.emit_fx("order_failed", self)
+		return false
+	var dest: Vector3 = Game.clamp_to_map(Vector3(p.x, 0.0, p.z))
+	var reach: float = it.param("place_range", 6.0)
+	var here := Vector3(global_position.x, 0.0, global_position.z)
+	if Game.flat_dist(here, dest) > reach:
+		dest = here + (dest - here).normalized() * reach
+	dest = Game.push_out_of_rocks(dest, 0.3, here)
+	inventory.take_one(inventory.find_slot_with(it.id, []))
+	stats.wards_placed += 1
+	var b := NullBuoy.new()
+	b.configure(team, self, it)
+	Game.world.add_child(b)
+	b.global_position = dest
+	Game.emit_fx("ward_place", b)
+	placed_null_buoys = placed_null_buoys.filter(func(x): return is_instance_valid(x) and x.alive)
+	placed_null_buoys.append(b)
+	while placed_null_buoys.size() > int(it.param("max_active", 1.0)):
+		placed_null_buoys.pop_front().die(null)
+	inventory.notify_changed()
+	return true
+
+
 func start_recall() -> void:
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
@@ -779,6 +810,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	_refund_open[key] = a.refund_on_hit > 0.0
 	seen_abilities[key] = true
 	Game.emit_fx("cast", self, null, {"ability": a, "key": key, "point": target_point})
+	expose_from_cloud()
 	if model != null:
 		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
@@ -822,6 +854,7 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	cancel_recall()
 	inventory.start_active_cooldown(it)
 	Game.emit_fx("cast", self, null, {"ability": a, "key": "item", "item": it, "point": target_point})
+	expose_from_cloud()
 	if model != null:
 		model.on_cast(a.kind)
 	AbilityRunner.execute(self, a, target_point)
@@ -926,6 +959,7 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 		return false
 	seen_spells[index] = true
 	Game.emit_fx("cast", self, null, {"ability": s, "key": "spell", "spell": s, "slot": index, "point": target_point})
+	expose_from_cloud()
 	if model != null and alive:
 		model.on_cast(s.kind)
 	return true
