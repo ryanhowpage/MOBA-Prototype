@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="ChampionData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
 [ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
 [ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
 
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
@@ -81,6 +83,82 @@ amount_per_level = 5.0
 ad_ratio = 0.4
 damage_type = "kinetic"
 
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Rail Pierce"
+description = "Longshot flies through every enemy in its line."
+ability_mods = {"Q": {"pierce": true}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Spotter"
+description = "Hitting an enemy champion with Longshot gives back half its cooldown."
+ability_mods = {"Q": {"refund_on_hit": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Minefield"
+description = "Proximity Mine holds 2 charges."
+ability_mods = {"W": {"charges": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Stun Mine"
+description = "Proximity Mine also stuns everyone it hits for 0.75 s."
+ability_mods = {"W": {"stun_duration": 0.75}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Overvolt"
+description = "Overclock gives 20% more attack speed and lasts 1 s longer."
+ability_mods = {"E": {"attack_speed_pct": 0.2, "duration": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Emergency Vent"
+description = "Overclock also removes stuns, slows and silences from you."
+ability_mods = {"E": {"cleanses": true}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Orbital Barrage"
+description = "Orbital Lance holds 2 charges."
+ability_mods = {"R": {"charges": 1}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Sundering Lance"
+description = "Orbital Lance deals 10% of each target's missing health and cuts their healing by 60% for 4 s."
+ability_mods = {"R": {"missing_hp_ratio": 0.1, "heal_cut_pct": 0.6, "heal_cut_duration": 4.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
 [resource]
 script = ExtResource("1_champ")
 display_name = "Vesper"
@@ -111,3 +189,4 @@ sight_radius = 12.0
 abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
 passive = SubResource("Resource_passive")
 skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

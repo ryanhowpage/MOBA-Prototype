@@ -404,6 +404,11 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	var sp: Dictionary = me.get("stat_points", {})
+	if c.stat_point_picks != sp:
+		c.stat_point_picks = sp
+		restat = true
+	c.charges = me.get("charges", {})
 	var inv: Inventory = c.inventory
 	if _set_items(c, me.items):
 		restat = true
