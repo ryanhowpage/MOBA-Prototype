@@ -21,7 +21,7 @@ extends PanelContainer
 const TILE_SIZE := Vector2(190, 30)
 const DETAILS_WIDTH := 300
 const DETAIL_ICON := 56
-const TIER_TITLES := {"consumable": "Consumables", "starter": "Starter", "component": "Components", "completed": "Completed"}
+const TIER_TITLES := {"consumable": "Consumables", "starter": "Starter", "component": "Components", "advanced": "Advanced", "completed": "Completed"}
 const COL_OK := Color(0.55, 1.0, 0.55)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_BAD := Color(1.0, 0.45, 0.4)

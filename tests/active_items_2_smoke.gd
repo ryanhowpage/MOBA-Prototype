@@ -85,7 +85,7 @@ func _run() -> void:
 	for id in ids:
 		var it := Shop.get_item(id)
 		_check(it != null and it.active != null and it.icon != null, "%s loads with an active and an icon" % id)
-	_check(Shop.get_item("survey_drone").cost == 1100, "Survey Drone is the cheap completion (1100)")
+	_check(Shop.get_item("survey_drone").cost == 950, "Survey Drone is the cheap completion (950)")
 
 	await _start_match()
 	var me: Champion = Game.player

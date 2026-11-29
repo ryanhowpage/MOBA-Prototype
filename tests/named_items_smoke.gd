@@ -3,7 +3,7 @@ extends Node
 ## Blade. Run from the project folder:
 ##   godot --headless --path . res://tests/named_items_smoke.tscn
 ## 1. Data: each is a buyable, unique completed item with an icon, a recipe of
-##    real components that costs less than the item, the stats its role needs,
+##    components or Advanced items that costs less than the item, the stats its role needs,
 ##    a passive, and a place in the shop's completed row and in bot builds.
 ## 2. In a match, each passive does what its tooltip says:
 ##    Codito's Cloak: energy hits strip 15 energy resist for 4 s (no stacking).
@@ -76,9 +76,9 @@ func _check_data() -> void:
 		var real := true
 		for cid in it.recipe:
 			var c := Shop.get_item(cid)
-			real = real and c != null and c.tier == "component"
+			real = real and c != null and c.tier in ["component", "advanced"]
 			parts += c.cost if c != null else 100000
-		_check(real and it.recipe.size() >= 2 and it.cost > parts, "%s builds from components (%d > %d)" % [it.display_name, it.cost, parts])
+		_check(real and it.recipe.size() >= 2 and it.cost > parts, "%s builds from components or Advanced items (%d > %d)" % [it.display_name, it.cost, parts])
 		_check(completed.has(it), "%s is in the shop's completed row" % it.display_name)
 		_check(Shop.rules().recommended_builds[BOT_CLASS[id]].has(id), "%s bots buy %s" % [BOT_CLASS[id], it.display_name])
 	var cloak := Shop.get_item("codito_cloak")

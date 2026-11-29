@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/ion_mesh.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "ion_mesh"
+display_name = "Ion Mesh"
+icon = ExtResource("2_icon")
+tier = "advanced"
+cost = 800
+recipe = ["faraday_weave", "ruby_shard"]
+identity = "Energy resist and health"
+description = "A charged weave stitched over a life-support cell.\n\nAdvanced item: builds into Faraday Shroud."
+max_hp = 175.0
+energy_resist = 18.0
