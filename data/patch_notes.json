@@ -2,7 +2,7 @@
 	"title": "Patch notes",
 	"entries": [
 		{
-			"pr": 0,
+			"pr": 215,
 			"date": "2026-11-29",
 			"title": "Safety: no double self shields, unique status bits",
 			"notes": [
