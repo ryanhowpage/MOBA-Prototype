@@ -647,7 +647,7 @@ func _on_unit_died(u, killer) -> void:
 			var helpers := _assisters(u, killer_champ)
 			for c in helpers:
 				c.assists += 1
-				c.refund_takedown_cooldowns()
+				c.on_assist(u)
 				award_gold(c, (econ.kill_gold * econ.assist_gold_share + bounty * bounty_rules.assist_share) / helpers.size())
 				var bonus: float = kill_xp * comeback_share(c, u)
 				if bonus > 0.0:
