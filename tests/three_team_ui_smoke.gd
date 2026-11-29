@@ -88,6 +88,30 @@ func _run() -> void:
 	await _frames(1)
 	last = feed._lines[feed._lines.size() - 1]["label"]
 	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_GREEN).lightened(0.2)), "a champion kill takes the killer's color (green)")
+	_check(KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz") == "Abcdefghijklmno…" and KillFeed.short_name("Dart") == "Dart", "long names in the feed are cut to %d letters" % KillFeed.NAME_MAX)
+	var root := get_tree().root
+	var old_size := root.size
+	for sz in [Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(1024, 600), Vector2i(800, 600), Vector2i(2560, 1080)]:
+		root.size = sz
+		await _frames(1)
+		for i in 8:
+			feed.add_line("Somebody with a really very extremely long name killed someone else entirely %d" % i, Color.WHITE)
+		await _frames(2)
+		var screen := Rect2(Vector2.ZERO, Vector2(sz))
+		var r := feed.get_global_rect()
+		_check(feed._lines.size() >= 1 and feed._lines.size() <= KillFeed.MAX_LINES, "%s: the feed keeps 1 to %d lines (%d)" % [str(sz), KillFeed.MAX_LINES, feed._lines.size()])
+		_check(screen.encloses(r), "%s: the feed stays inside the window with long lines (%s)" % [str(sz), str(r)])
+		_check(not r.intersects(hud._minimap.get_global_rect()), "%s: the feed stays clear of the minimap" % str(sz))
+		var lines_h := 0.0
+		for e in feed._lines:
+			lines_h += (e["label"] as Label).get_combined_minimum_size().y + KillFeed.SEPARATION
+		_check(lines_h - KillFeed.SEPARATION <= feed.size.y + 1.0, "%s: every line fits in the feed's box" % str(sz))
+		for e in feed._lines:
+			var lr: Rect2 = (e["label"] as Label).get_global_rect()
+			_check(screen.encloses(lr), "%s: a long line ends inside the window (%s)" % [str(sz), str(lr)])
+			break
+	root.size = old_size
+	await _frames(1)
 
 	print("\n== A team is knocked out")
 	var red_core = Game.map_info[Game.TEAM_RED]["core"]

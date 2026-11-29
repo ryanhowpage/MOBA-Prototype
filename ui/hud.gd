@@ -52,6 +52,9 @@ var _ping_wheel: PingWheel
 ## Width of the controls reminder box (top right). Long lines wrap inside it.
 const HELP_WIDTH := 430.0
 const FEED_HEIGHT := 170.0
+const FEED_WIDTH := 404.0
+## Room for two kill feed lines, the least it keeps in a short window.
+const FEED_MIN_HEIGHT := 58.0
 
 
 func _ready() -> void:
@@ -156,6 +159,7 @@ func _ready() -> void:
 	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 10)
 	_help.modulate = Color(1, 1, 1, 0.75)
 	_help.resized.connect(_place_feed)
+	get_viewport().size_changed.connect(_place_feed)
 	_set_help_expanded(true)
 
 	# Added last so it draws over everything else.
@@ -227,14 +231,29 @@ func _join_keys(keys: Array) -> String:
 	return " ".join(keys) if keys.size() > 2 else "/".join(keys)
 
 
-## Keeps the kill feed just under the controls reminder, whatever its height.
+## Keeps the kill feed just under the controls reminder, whatever its height,
+## and inside the window: never wider than the screen, never down into the
+## minimap. In a short window it gets fewer lines (KillFeed drops the oldest).
 func _place_feed() -> void:
 	if _feed == null or _help == null:
 		return
+	var screen := get_viewport().get_visible_rect().size
 	var top := 64.0
 	if _help.visible:
 		top = maxf(top, _help.offset_top + _help.size.y + 10.0)
-	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, top, -16, top + FEED_HEIGHT)
+	var bottom := top + FEED_HEIGHT
+	if _minimap != null and _minimap.visible:
+		# The minimap's top edge, measured from the top of the window.
+		bottom = minf(bottom, screen.y + _minimap.offset_top - 10.0)
+	bottom = minf(bottom, screen.y - 16.0)
+	# A tall controls reminder in a short window: pull the feed up over it
+	# rather than lose it, keeping room for at least two lines.
+	top = minf(top, bottom - FEED_MIN_HEIGHT)
+	top = maxf(top, 8.0)
+	bottom = maxf(bottom, top + FEED_MIN_HEIGHT)
+	var width := minf(FEED_WIDTH, maxf(screen.x - 32.0, 0.0))
+	_feed.max_height = bottom - top
+	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -16 - width, top, -16, bottom)
 
 
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
