@@ -146,7 +146,7 @@ func _check_match() -> void:
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
 	setup.blue_team = [_data("wane"), _data("crucible"), _data("vigil")]
-	setup.red_team = [_data("hush"), _data("spall"), _data("glass") if ResourceLoader.exists("res://data/glass.tres") else _data("dart")]
+	setup.red_team = [_data("hush"), _data("spall"), _data("glass") if ResourceLoader.exists("res://data/glass.tres") else _data("beepis")]
 	Game.picked_champion = _data("wane")
 	Game.picked_team_size = 3
 	get_tree().change_scene_to_file("res://main.tscn")
