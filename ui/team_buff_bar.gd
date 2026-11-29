@@ -39,6 +39,10 @@ func _draw() -> void:
 	draw_style_box(DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8), Rect2(Vector2.ZERO, size))
 	var t: int = champ.team
 	_text(font, Vector2(10, 16), "Team buffs  (%d g each)" % Game.rules.buff_cost, 12, Color(DarkRelay.SIGNAL, 0.8))
+	# What your team's shared pool holds (the enemy's stays hidden).
+	var pool_text := "pool %s g" % Scoreboard.fmt_gold(Game.pool.available(t))
+	draw_string_outline(font, Vector2(0, 16), pool_text, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 10, 12, 4, Color(0, 0, 0))
+	draw_string(font, Vector2(0, 16), pool_text, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 10, 12, Scoreboard.COL_GOLD)
 	var running = ts.active_buff[t]
 	var afford: bool = Game.pool.can_afford(champ, Game.rules.buff_cost)
 	for i in mini(4, ts.buffs.size()):
