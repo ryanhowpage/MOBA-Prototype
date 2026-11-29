@@ -18,7 +18,7 @@ extends Node3D
 ## Every status this draws, in drawing order.
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
-	"dissonant", "rooted", "airborne"]
+	"dissonant", "rooted", "airborne", "charged"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -32,6 +32,8 @@ const FLAG_GUARDED := 1 << 18
 const FLAG_IMMUNE := 1 << 19
 const FLAG_REGEN := 1 << 20
 const FLAG_LEASHED := 1 << 21
+## Coil's Polarity at full charges (protocol 33+).
+const FLAG_CHARGED := 1 << 22
 
 ## Colors, one per status, picked to stay apart from each other and from the
 ## team colors.
@@ -42,6 +44,7 @@ const COLORS := {
 	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
 	"leashed": Color("FFB347"),
 	"dissonant": Color("FF73B3"), "rooted": Color("D9C27A"), "airborne": Color("9FE8FF"),
+	"charged": Color("E9B8FF"),
 }
 
 var unit: Node3D
@@ -121,7 +124,20 @@ static func active(u) -> Dictionary:
 		on["rooted"] = true
 	if _num(u, "airborne_until") > Game.match_time:
 		on["airborne"] = true
+	# Coil's Polarity at full charges: every attack shocks the crowd.
+	if _num(u, "passive_stacks") >= float(stack_cap(u)):
+		on["charged"] = true
 	return on
+
+
+## How many attack stacks fill `u`'s passive (Coil's Polarity: 5). Units
+## without an attack_stacks passive never build stacks; 5 keeps the look
+## testable on them.
+static func stack_cap(u) -> int:
+	var d = u.get("data")
+	if d != null and d.get("passive") != null and d.passive.trigger == "attack_stacks":
+		return maxi(d.passive.count, 1)
+	return 5
 
 
 ## Snapshot bits for the statuses the server's flags didn't carry before.
@@ -130,7 +146,8 @@ static func extra_flags(u) -> int:
 	var f := 0
 	for pair in [["haste", FLAG_HASTE], ["jammed", FLAG_JAMMED], ["burn", FLAG_BURN], ["wounds", FLAG_WOUNDS],
 			["revealed", FLAG_REVEALED], ["empowered", FLAG_EMPOWERED], ["amplified", FLAG_AMPLIFIED],
-			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED]]:
+			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED],
+			["charged", FLAG_CHARGED]]:
 		if on.has(pair[0]):
 			f |= pair[1]
 	return f
@@ -151,6 +168,13 @@ static func apply_extra_flags(u, flags: int) -> void:
 		u.empower_time = 1.0 if flags & FLAG_EMPOWERED else 0.0
 		u.amplify_time = 1.0 if flags & FLAG_AMPLIFIED else 0.0
 		u.hot_time = 1.0 if flags & FLAG_REGEN else 0.0
+	# Full or not; the player's own Voyager gets its exact count from its
+	# private state, so a partial count is left alone.
+	if "passive_stacks" in u:
+		if flags & FLAG_CHARGED:
+			u.passive_stacks = stack_cap(u)
+		elif u.passive_stacks >= stack_cap(u):
+			u.passive_stacks = 0
 
 
 static func _num(u, field: String) -> float:
@@ -315,6 +339,17 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": reach * 2.0})
 			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
 				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
+		"charged":
+			# Coil's Polarity at 5 charges: violet-white sparks crackle up and
+			# down both arms and a thin arc ring hums around the waist.
+			var p := _emit(n, {"tex": "spark", "col": c, "ring": [0.35 * sc, 0.5 * sc], "pos": chest, "amount": 18,
+				"life": 0.25, "speed": 1.4, "spread": 180.0, "size": 0.14})
+			p.tangential_accel_min = 14.0
+			p.tangential_accel_max = 14.0
+			_emit(n, {"tex": "bolt", "col": Color(c.lightened(0.3), 0.9), "sphere": 0.45 * sc, "pos": chest, "amount": 6,
+				"life": 0.12, "speed": 0.0, "size": 0.3})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.5), "pos": Vector3(0, 0.9 * sc, 0), "amount": 3, "life": 0.4,
+				"speed": 0.0, "size": 1.2 * sc})
 		"rooted":
 			# Sand-gold cargo straps cinched round the ankles, a heavy ring
 			# pressed into the floor and dust settling: can't walk or dash.
