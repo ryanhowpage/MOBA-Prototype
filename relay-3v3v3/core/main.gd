@@ -284,7 +284,7 @@ func _spawn_wave() -> void:
 	if _wave_count % CANNON_EVERY == 0:
 		kinds.append("cannon")
 	kinds.append_array(["caster", "caster", "caster"])
-	for team in Game.teams():
+	for team in Game.alive_teams():
 		# Reinforced Wave team buff: this whole wave (every lane) comes out stronger.
 		var mults := {}
 		if Game.team_systems != null:
@@ -292,6 +292,9 @@ func _spawn_wave() -> void:
 		for li in Game.lanes.size():
 			# Triangle: each base sends waves down its own two lanes only.
 			if not Game.lanes[li].has_team(team):
+				continue
+			# Last team standing: nothing left to push toward a knocked-out team.
+			if Game.is_eliminated(Game.lanes[li].enemy_of(team)):
 				continue
 			for i in kinds.size():
 				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false)
@@ -309,7 +312,8 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	# Behind a fallen enemy gate, this team's minions come out as super minions.
 	var enemy := lane.enemy_of(team)
 	var layout: MapLayout = TRIANGLE if Game.team_count == 3 else THREE_LANE
-	if lane.gate_down[enemy]:
+	var final_duel: bool = Game.mode_rules().final_duel_super_minions and Game.in_final_duel()
+	if lane.gate_down[enemy] or final_duel:
 		m.make_super(layout.super_minion_hp_mult, layout.super_minion_damage_mult)
 	if not mults.is_empty():
 		m.reinforce(mults["hp"], mults["damage"])

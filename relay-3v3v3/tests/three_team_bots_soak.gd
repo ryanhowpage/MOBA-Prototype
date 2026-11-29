@@ -2,7 +2,7 @@ extends Node
 ## Bots-only 3v3v3 match (step 5). Run from the project folder:
 ##   godot --headless --path . res://tests/three_team_bots_soak.tscn
 ## Nine bots (your champion gets a bot too) play a 3v3v3 match at high speed
-## until a core falls or MAX_MINUTES pass. Checks that the match reaches a
+## until one team is left standing or MAX_MINUTES pass. Checks that the match reaches a
 ## winner, that nobody stands idle (alive and not moving for IDLE_SECONDS
 ## with nothing to hit, no own wave and no camp about to spawn nearby, or
 ## waiting in the fountain at full health), and that nobody leaves the map.
@@ -10,7 +10,8 @@ extends Node
 ## status line each game minute. Prints PASS/FAIL; exits 1 on any failure.
 
 const SPEED := 5.0
-const MAX_MINUTES := 40.0
+## Last team standing plays on after the first core falls, so allow longer.
+const MAX_MINUTES := 70.0
 const IDLE_SECONDS := 20.0
 
 var _failures := 0
@@ -114,7 +115,7 @@ func _run() -> void:
 			print("INFO  %d:00  %s" % [minute, "; ".join(parts)])
 
 	print("")
-	_check(Game.game_over and Game.is_team(winner[0]), "a core fell and %s won (at %d:%02d)" % [Game.team_name(winner[0]), int(Game.match_time) / 60, int(Game.match_time) % 60])
+	_check(Game.game_over and Game.is_team(winner[0]), "the last team left, %s, won (at %d:%02d)" % [Game.team_name(winner[0]), int(Game.match_time) / 60, int(Game.match_time) % 60])
 	for k in idle_reports:
 		print("INFO  idle: %s at %d:%02d" % [k, int(idle_reports[k]) / 60, int(idle_reports[k]) % 60])
 	_check(idle_reports.is_empty(), "nobody stood idle for %d s (%d cases)" % [IDLE_SECONDS, idle_reports.size()])

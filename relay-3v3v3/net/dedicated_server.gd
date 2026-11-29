@@ -77,8 +77,8 @@ signal disconnected
 ## 10: recall animations. 11: teleport animations and assist gold.
 ## 12: base teleport online. 13: map choice and the leader's lobby settings.
 ## 14: faster move orders. 15: stat points. 16: ability charges in the
-## private state, for talents).
-const PROTOCOL_VERSION := 16
+## private state, for talents. 17: knocked-out teams on The Delta).
+const PROTOCOL_VERSION := 17
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -834,6 +834,7 @@ func _private_state(c) -> Dictionary:
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
 		"can_undo": inv != null and inv.can_undo(),
 		"match_time": Game.match_time,
+		"eliminated": Game.eliminated.duplicate(),
 		"channel_left": c.channel_left, "channel_time": c.channel_time, "channel_label": c.channel_label,
 		"move_speed": c.current_move_speed(),
 		"pool_gold": Game.pool.gold[c.team] if Game.pool != null else 0.0,

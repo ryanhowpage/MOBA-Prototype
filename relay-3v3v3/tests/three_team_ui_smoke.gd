@@ -4,8 +4,9 @@ extends Node
 ## Starts a 3v3v3 match with bots off and checks: the top bar takes its
 ## three-team size; the scoreboard lists all nine champions under three team
 ## headers; the kill feed credits a tower to the team that destroyed it; the
-## minimap draws all three fountains; and the match end banner names the
-## winning team. Prints PASS/FAIL lines; exits 1 on any failure.
+## minimap draws all three fountains; a fallen core puts "Red team is out"
+## in the feed without ending the match; and once only green is left the
+## end banner names the winning team. Prints PASS/FAIL lines; exits 1 on any failure.
 
 var _failures := 0
 
@@ -88,8 +89,16 @@ func _run() -> void:
 	last = feed._lines[feed._lines.size() - 1]["label"]
 	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_GREEN).lightened(0.2)), "a champion kill takes the killer's colour (green)")
 
-	print("\n== Match end")
+	print("\n== A team is knocked out")
 	var red_core = Game.map_info[Game.TEAM_RED]["core"]
 	red_core.die(green)
+	await _frames(2)
+	last = feed._lines[feed._lines.size() - 1]["label"]
+	_check(last.text == "Red team is out, core destroyed by Green", "the feed says red is out (\"%s\")" % last.text)
+	_check(not hud._banner.visible, "no end banner while two teams are left")
+
+	print("\n== Match end")
+	var blue_core = Game.map_info[Game.TEAM_BLUE]["core"]
+	blue_core.die(green)
 	await _frames(2)
 	_check(hud._banner.visible and hud._banner.text.begins_with("Defeat: Green team wins"), "the end banner names the winner (\"%s\")" % hud._banner.text.get_slice("\n", 0))

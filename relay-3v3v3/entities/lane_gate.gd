@@ -47,6 +47,11 @@ func _build_visual() -> void:
 	add_child(bar)
 
 
+## In a 3v3v3 final duel gates take more damage (Game.structure_damage_taken_mult).
+func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
+	return super.take_damage(amount * Game.structure_damage_taken_mult(), source, kind)
+
+
 func _on_death(_killer) -> void:
 	if lane != null:
 		lane.gate_down[team] = true

@@ -4,8 +4,9 @@ extends Node
 ## Starts a 5v5 match, then puts one red champion on the green team with three
 ## teams in play, and checks: team ids, names and colours; per-team arrays
 ## take a third team; tower gold goes only to the destroying team; minion XP
-## goes only to the killing team's champions in range; the core's destroyer
-## wins; and an unclear kill still goes to "the other team" with two teams.
+## goes only to the killing team's champions in range; a fallen core knocks
+## its team out and the last team left wins; and an unclear kill still goes
+## to "the other team" with two teams.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 var _failures := 0
@@ -121,10 +122,14 @@ func _run() -> void:
 	_check(me.xp > xp_me or me.level > 1, "blue killer earned minion XP")
 	_check(green.xp == xp_green and green.level == lvl_green, "green standing in range earned no minion XP")
 
-	print("\n== Core: the destroyer wins")
+	print("\n== Core: last team standing")
 	var won := [-99]
 	Game.match_ended.connect(func(t): won[0] = t)
 	var red_core = _first(func(u): return u is CoreStructure and u.team == Game.TEAM_RED)
 	red_core.die(green)
 	await _frames(1)
-	_check(Game.game_over and won[0] == Game.TEAM_GREEN, "green destroyed red's core and won (winner %d)" % won[0])
+	_check(not Game.game_over and Game.is_eliminated(Game.TEAM_RED), "green destroyed red's core: red is out, the match goes on")
+	var blue_core = _first(func(u): return u is CoreStructure and u.team == Game.TEAM_BLUE)
+	blue_core.die(green)
+	await _frames(1)
+	_check(Game.game_over and won[0] == Game.TEAM_GREEN, "green destroyed blue's core too and won as the last team (winner %d)" % won[0])

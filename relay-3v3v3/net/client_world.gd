@@ -393,6 +393,8 @@ func _apply_private(me: Dictionary) -> void:
 	c.server_move_speed = me.get("move_speed", -1.0)
 	c.skill_points = me.skill_points
 	Game.match_time = me.match_time
+	if me.get("eliminated", []).size() != Game.eliminated.size():
+		Game.set_eliminated_from_server(me.eliminated)
 	for k in me.cooldowns:
 		c.cooldowns[k] = me.cooldowns[k]
 	if c.level != me.level:
