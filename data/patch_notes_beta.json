@@ -2,6 +2,22 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "5eed993",
+			"date": "2026-11-29",
+			"commit": "5eed993",
+			"title": "The BETA catches up with main: title-screen teamfights, clearer readability, post-game aces, smarter bots",
+			"notes": [
+				"The title screen plays looping bot teamfights, including a three-team fight on The Delta, in place of the still key art.",
+				"Readability: your own and allied Voyagers show as a team-colored silhouette through towers and walls; Voyager name plates draw above minion health bars and stay readable when zoomed out; unseen ground is darker, with a glowing line where your team's sight ends.",
+				"Voyager cards match their spell colors and carry a pattern mark.",
+				"Post-game: the MVP comes from the winning team, the losing side's best player gets an ACE badge, and there's a Gold earned column.",
+				"HUD fixes: the welcome line shows once, the controls reminder wraps and hides under the scoreboard, The Delta's scoreboard rows go Blue, Green, Red, and the hover card on select is smaller.",
+				"Team buffs and relics work online, and online effects behind walls and in clouds stay hidden until they come into view.",
+				"Bots dash in and shield during trades.",
+				"Network protocol 32: BETA servers and clients must both be this build."
+			]
+		},
+		{
 			"build": "3d8ae79",
 			"date": "2026-11-29",
 			"commit": "3d8ae79",
