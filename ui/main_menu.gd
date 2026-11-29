@@ -1,8 +1,8 @@
 class_name MainMenu
 extends Control
-## The first screen (menu.tscn): Single Player (with a map dropdown inside the
-## button: Relay Prime 5v5, The Delta 3v3v3 or The Spire, the small modes from
-## 1v1 to 4v4), Multiplayer,
+## The first screen (menu.tscn): Single Player (click it and a dropdown of
+## maps opens under it: Relay Prime 5v5, The Delta 3v3v3 or The Spire, the
+## small modes from 1v1 to 4v4), Multiplayer,
 ## Champions, Items and builds, Settings, Feedback / Report bug
 ## (ui/feedback_form.gd), Quit.
 ##
@@ -50,9 +50,12 @@ var _connect: Button
 var _host: Button
 var _host_size: SpinBox
 var _host_map: OptionButton
-## The map dropdown inside the Single Player button (item metadata: a
-## MatchSetup.MAP_* id).
-var _single_map: OptionButton
+## The map dropdown that opens under the Single Player button (item
+## metadata: a MatchSetup.MAP_* id). Picking a map starts.
+var _single_map: PopupMenu
+var _single_button: Button
+## The map picked last (a MatchSetup.MAP_* id), checked in the dropdown.
+var _single_choice := MatchSetup.MAP_PRIME
 var _status: Label
 var _connect_left := -1.0
 var _menu_center: CenterContainer
@@ -202,36 +205,47 @@ func _button(text: String, cb: Callable) -> Button:
 	return b
 
 
-## One "Single Player" button with the map dropdown inside it, on the right.
-## Clicking the dropdown picks the map; clicking the rest of the button starts.
+## The "Single Player" button, centered like the others. Clicking it opens
+## the map dropdown under it; picking a map opens champion select.
 func _single_player_button() -> Button:
-	var b := _button("Single Player", _on_single_player)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(420, 48)
-	b.tooltip_text = "Play offline against bots on the map picked on the right"
-	_single_map = OptionButton.new()
-	_single_map.add_theme_font_size_override("font_size", 16)
-	_single_map.tooltip_text = "Map for Single Player"
-	_single_map.focus_mode = Control.FOCUS_NONE
-	_single_map.add_item("%s (5v5)" % MatchSetup.map_title(MatchSetup.MAP_PRIME))
-	_single_map.set_item_metadata(0, MatchSetup.MAP_PRIME)
-	_single_map.add_item("%s (3v3v3)" % MatchSetup.map_title(MatchSetup.MAP_DELTA))
-	_single_map.set_item_metadata(1, MatchSetup.MAP_DELTA)
-	_single_map.add_item("%s (1v1 to 4v4)" % MatchSetup.map_title(MatchSetup.MAP_SPIRE))
-	_single_map.set_item_metadata(2, MatchSetup.MAP_SPIRE)
-	_single_map.select(0)
-	_single_map.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-	_single_map.offset_left = -214
-	_single_map.offset_right = -6
-	_single_map.offset_top = 6
-	_single_map.offset_bottom = -6
+	var b := _button("Single Player", _show_single_maps)
+	b.tooltip_text = "Play offline against bots: click, then pick a map"
+	_single_button = b
+	_single_map = PopupMenu.new()
+	_single_map.name = "SinglePlayerMaps"
+	_single_map.add_theme_font_size_override("font_size", 20)
+	_single_map.add_theme_constant_override("v_separation", 14)
+	for id in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP_SPIRE]:
+		var label: String = {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3v3v3", MatchSetup.MAP_SPIRE: "1v1 to 4v4"}[id]
+		_single_map.add_radio_check_item("%s (%s)" % [MatchSetup.map_title(id), label])
+		_single_map.set_item_metadata(_single_map.item_count - 1, id)
+	_single_map.index_pressed.connect(_on_single_map_picked)
 	b.add_child(_single_map)
 	return b
 
 
+## Opens the map dropdown just under the Single Player button, as wide as it,
+## with the last map picked checked.
+func _show_single_maps() -> void:
+	for i in _single_map.item_count:
+		_single_map.set_item_checked(i, str(_single_map.get_item_metadata(i)) == _single_choice)
+	var r := _single_button.get_global_rect()
+	var at := Vector2i(int(r.position.x), int(r.end.y) + 4)
+	if not get_window().gui_embed_subwindows:
+		at += get_window().position
+	_single_map.popup(Rect2i(at, Vector2i(int(r.size.x), 0)))
+	# A PopupMenu sizes itself to its items; stretch it to the button's width.
+	_single_map.size = Vector2i(int(r.size.x), _single_map.size.y)
+
+
+func _on_single_map_picked(index: int) -> void:
+	_single_choice = str(_single_map.get_item_metadata(index))
+	_on_single_player()
+
+
 ## The Single Player dropdown's map (a MatchSetup.MAP_* id).
 func _single_map_id() -> String:
-	return str(_single_map.get_item_metadata(maxi(_single_map.selected, 0)))
+	return _single_choice
 
 
 ## The Single Player dropdown's mode (MatchSetup.Mode): three teams on The
@@ -241,9 +255,8 @@ func _single_mode() -> MatchSetup.Mode:
 
 
 func _select_single_map(id: String) -> void:
-	for i in _single_map.item_count:
-		if str(_single_map.get_item_metadata(i)) == id:
-			_single_map.select(i)
+	if id in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP_SPIRE]:
+		_single_choice = id
 
 
 func _select_single_mode(mode: int) -> void:
@@ -273,7 +286,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_main()
 
 
-## Single Player: opens champion select on the map picked in the dropdown.
+## Opens champion select on the map picked in the Single Player dropdown.
 func _on_single_player() -> void:
 	_save_config(_address.text.strip_edges(), int(_port.value))
 	_open_offline(_single_map_id())
