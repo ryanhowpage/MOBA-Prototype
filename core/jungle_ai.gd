@@ -29,14 +29,12 @@ extends BotAI
 @export var gank_give_up := 10.0
 ## Pause between ganks (seconds).
 @export var gank_cooldown := 20.0
-## Camps on the enemy's side of the map count as this many meters further
-## away, and it only goes there from `far_side_level`.
-@export var far_side_penalty := 30.0
-@export var far_side_level := 6
+## Camps on the enemy's side: see far_side_seconds, far_side_level and
+## counter_jungle_level in data/bot_tuning.tres.
 ## Level from which it ganks.
 @export var gank_level := 3
-## It walks to wait at a camp that respawns within this many seconds;
-## otherwise it helps the nearest lane.
+## It walks to wait at a camp that respawns within this many seconds (or
+## by the time it gets there); otherwise it helps the nearest lane.
 @export var wait_for_camp := 15.0
 ## It only uses abilities on monsters while its mana is above this share.
 @export var clear_mana_floor := 0.35
@@ -71,14 +69,14 @@ func _think() -> void:
 		return
 
 	# Caught alone in the jungle and losing: get out.
-	if _enemy_valid() and hp_ratio < 0.55 and _numbers_advantage() < 0 \
+	if _enemy_valid() and hp_ratio < 0.55 and _odds_at(enemy.global_position) * temperament < tune.disengage_odds \
 			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0:
 		gank_target = null
 		_retreat()
 		return
 	# Jumped by an enemy champion: hit back if it is winning the trade, else leave.
 	if _enemy_valid() and enemy.attack_target == champ and gank_target == null:
-		if hp_ratio + 0.15 * _numbers_advantage() >= enemy.hp / enemy.max_hp - 0.05:
+		if _wants_fight(enemy, tune.trade_odds):
 			if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
 				_ability_delay = _rng.randf_range(0.6, 1.4)
 			else:
@@ -102,7 +100,7 @@ func _think() -> void:
 		champ.start_recall()
 		return
 	var next = _next_camp()
-	if next != null and next.time_to_spawn() <= wait_for_camp:
+	if next != null and next.time_to_spawn() <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack):
 		var spot: Vector3 = _waiting_spot(next)
 		if Game.flat_dist(champ.global_position, spot) > 0.8:
 			champ.order_move(spot)
@@ -126,6 +124,12 @@ func _think_lane_nearby(hp_ratio: float, stay: bool) -> void:
 	_think_lane(hp_ratio)
 
 
+## A relay cell it carries or one lying near it comes before the team's
+## objective call (BotAI._before_objective).
+func _before_objective() -> bool:
+	return _use_carried_cell() or _try_pick_up()
+
+
 ## Walking to a camp never needs a base teleport; lanes bots take care of towers.
 func _try_base_teleport() -> bool:
 	return false
@@ -146,9 +150,43 @@ func _own_side(p: Vector3) -> bool:
 func _can_take(c) -> bool:
 	if c.is_major and champ.level < major_camp_level:
 		return false
-	if champ.level < far_side_level and not _own_side(c.global_position):
-		return false
+	if not _own_side(c.global_position) and champ.level < tune.far_side_level:
+		# Earlier when the enemy who farms there is busy elsewhere.
+		if champ.level < tune.counter_jungle_level or not _enemy_farmer_away(c.global_position):
+			return false
 	return true
+
+
+## Seconds it takes to walk to `p`.
+func _travel_time(p: Vector3) -> float:
+	return Game.flat_dist(champ.global_position, p) / maxf(champ.move_speed, 1.0)
+
+
+## The enemy champion who has taken the most monsters (the scoreboard shows
+## it) is dead, or seen at least 30 m from `p`.
+func _enemy_farmer_away(p: Vector3) -> bool:
+	var farmer = null
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team != champ.team \
+				and (farmer == null or u.stats.monsters > farmer.stats.monsters):
+			farmer = u
+	if farmer == null:
+		return true
+	if not farmer.alive:
+		return true
+	return Game.can_see(champ.team, farmer) and Game.flat_dist(farmer.global_position, p) >= 30.0
+
+
+## How long a camp takes to reach and start on, in seconds, for routing:
+## the walk (or the wait for it to spawn, whichever is longer), plus the
+## far-side cost, minus the bonus for a major camp.
+func _route_cost(c) -> float:
+	var t := maxf(_travel_time(c.global_position), c.time_to_spawn())
+	if not _own_side(c.global_position):
+		t += tune.far_side_seconds
+	if c.is_major:
+		t -= tune.major_camp_bonus
+	return t
 
 
 ## A monster is fighting it.
@@ -213,17 +251,17 @@ func _jungle_target(hp_ratio: float):
 			continue
 		if _contested(c.global_position) or not _can_clear(c.monsters):
 			continue
-		var score: float = Game.flat_dist(champ.global_position, c.global_position)
-		if not _own_side(c.global_position):
-			score += far_side_penalty
-		if c.is_major:
-			score -= 10.0
+		var score: float = _route_cost(c)
 		if score < best_score:
 			best_score = score
 			best = c
-	if drones != null and (best == null or Game.flat_dist(champ.global_position, drones.global_position) - 15.0 < best_score):
+	if drones != null and (best == null or _travel_time(drones.global_position) - 5.0 < best_score):
 		return drones
 	if best == null:
+		return null
+	# A camp about to spawn on the way beats a far one that is up: go wait there.
+	var soon = _next_camp()
+	if soon != null and not soon.is_alive() and _route_cost(soon) + 2.0 < best_score:
 		return null
 	camp = best
 	return _weakest(best.monsters)
@@ -280,14 +318,14 @@ func _camp_up() -> bool:
 	return false
 
 
-## The camp that comes back soonest (on its own side first), or null.
+## The camp it can reach and start on soonest (_route_cost), or null.
 func _next_camp():
 	var best = null
 	var best_t := INF
 	for c in _camps():
 		if not is_instance_valid(c) or not _can_take(c) or not _can_clear([], c.data):
 			continue
-		var t: float = c.time_to_spawn() + (far_side_penalty * 0.5 if not _own_side(c.global_position) else 0.0)
+		var t: float = _route_cost(c)
 		if t < best_t:
 			best_t = t
 			best = c
@@ -436,7 +474,7 @@ func _try_gank(hp_ratio: float) -> bool:
 		# has more health left than they do.
 		if allies_there == 0 and (ratio > 0.55 or e.hp > champ.hp * 0.8):
 			continue
-		if allies_there + 1 < foes:
+		if allies_there + 1 < foes or _odds_at(e.global_position) * temperament < tune.trade_odds:
 			continue
 		var score := d + 20.0 * ratio
 		if score < best_score:
