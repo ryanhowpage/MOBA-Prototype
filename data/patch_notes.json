@@ -2,6 +2,15 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"pr": 173,
+			"date": "2026-11-29",
+			"title": "Bug fix: Astronaut's model matches the rest of the roster",
+			"notes": [
+				"Fix: Astronaut no longer stands out from the other Voyagers. His suit is now a dark hull with the glowing team edge like everyone else, with the white kept in cream seams, collar and cuffs, so his team reads at a glance.",
+				"Slimmer limbs and helmet and fewer small parts, in line with the other Voyagers. The gold visor, antenna, life-support pack, tether spool, sample vials, charged glove and every spell pose stay."
+			]
+		},
+		{
 			"pr": 172,
 			"date": "2026-11-29",
 			"title": "Chorus's ultimate is now Broadcast, and Cordon's Q is now Drag Line",
