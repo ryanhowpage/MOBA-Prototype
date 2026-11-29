@@ -26,6 +26,7 @@ self_shield = 40.0
 self_shield_per_rank = 15.0
 self_shield_per_target = 30.0
 self_shield_per_target_per_rank = 10.0
+bonus_hp_ratio = 0.1
 damage_per_rank = 30.0
 cooldown_per_rank = -1.0
 
