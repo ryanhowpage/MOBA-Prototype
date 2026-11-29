@@ -21,7 +21,7 @@ extends Node3D
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade"]
+	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -70,6 +70,7 @@ const COLORS := {
 	"rooted": Color("D9C27A"),
 	"airborne": Color("9FE8FF"),
 	"spellblade": Color("B39CFF"),
+	"charged": Color("E9B8FF"),
 }
 
 var unit: Node3D
@@ -173,7 +174,21 @@ static func active(u) -> Dictionary:
 	# Airborne too: puppets show it from the "knocked_up" effect event.
 	if _num(u, "airborne_until") > Game.match_time:
 		on["airborne"] = true
+	# Coil's Polarity at full charges: every attack shocks the crowd.
+	# Puppets (online): from the shock effect events, see FxDirector.
+	if _num(u, "passive_stacks") >= float(stack_cap(u)) or _num(u, "charged_until") > Game.match_time:
+		on["charged"] = true
 	return on
+
+
+## How many attack stacks fill `u`'s passive (Coil's Polarity: 5). Units
+## without an attack_stacks passive never build stacks; 5 keeps the look
+## testable on them.
+static func stack_cap(u) -> int:
+	var d = u.get("data")
+	if d != null and d.get("passive") != null and d.passive.trigger == "attack_stacks":
+		return maxi(d.passive.count, 1)
+	return 5
 
 
 ## Snapshot bits for the statuses the server's flags didn't carry before.
@@ -477,6 +492,17 @@ func _build(id: String) -> Node3D:
 			# A white crosshair over the head: Vigil has chosen you.
 			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
 			n.add_child(Pulse.new())
+		"charged":
+			# Coil's Polarity at 5 charges: violet-white sparks crackle up and
+			# down both arms and a thin arc ring hums around the waist.
+			var p := _emit(n, {"tex": "spark", "col": c, "ring": [0.35 * sc, 0.5 * sc], "pos": chest, "amount": 18,
+				"life": 0.25, "speed": 1.4, "spread": 180.0, "size": 0.14})
+			p.tangential_accel_min = 14.0
+			p.tangential_accel_max = 14.0
+			_emit(n, {"tex": "bolt", "col": Color(c.lightened(0.3), 0.9), "sphere": 0.45 * sc, "pos": chest, "amount": 6,
+				"life": 0.12, "speed": 0.0, "size": 0.3})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.5), "pos": Vector3(0, 0.9 * sc, 0), "amount": 3, "life": 0.4,
+				"speed": 0.0, "size": 1.2 * sc})
 		"rooted":
 			# Sand-gold cargo straps cinched round the ankles, a heavy ring
 			# pressed into the floor and dust settling: can't walk or dash.

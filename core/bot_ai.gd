@@ -1054,7 +1054,14 @@ func _try_abilities(hp_ratio: float) -> bool:
 					var lead := dist / maxf(a.speed, 0.1)
 					return champ.cast(k, _predict(lead))
 			"area":
-				if a.cast_range <= 0.0:
+				if a.cast_range <= 0.0 and a.stun_duration > 0.0 and a.self_shield > 0.0:
+					# A stun slam on itself (Coil's Polar Slam): save it for an
+					# enemy Voyager within 2 m (4 m with Attract's pull-in), so
+					# it can't step out during the wind-up.
+					var reach: float = maxf(2.0, a.pull_in_radius) + enemy.radius
+					if enemy.is_champion and dist <= reach:
+						return champ.cast(k, champ.global_position)
+				elif a.cast_range <= 0.0:
 					# Lands on itself: only worth it with the enemy already close.
 					if dist <= a.radius + enemy.radius - 0.3:
 						return champ.cast(k, champ.global_position)

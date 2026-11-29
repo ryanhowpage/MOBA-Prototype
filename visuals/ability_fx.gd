@@ -136,6 +136,12 @@ static func cast(ev: Dictionary) -> void:
 	if root == null:
 		return
 	cast_form(root, rec, _scale(u))
+	# Casts with a look of their own on top of the recipe's flash.
+	match ev.get("st", ""):
+		"coil:Q":
+			whirl(root, rec, _scale(u))
+		"coil:W":
+			quake(root, rec, _scale(u), float(ev.get("dl", 0.25)))
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
 		dash_trail(u, rec)
 	match ak:
@@ -372,6 +378,29 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 				particles(g, ps)
 			crown(root, rec, sc)
 			return true
+		"chain_shock":
+			# Polarity at full charge: the punch discharges, a crackling ring
+			# around the target as far as the shock reaches and an arc to
+			# every enemy caught in it (looked up here, so puppets show it too).
+			if not _ok(t):
+				return true
+			var r: float = p.radius if p != null and p.radius > 0.0 else 2.5
+			var c: Vector3 = t.global_position
+			var g := spawn_root(Vector3(c.x, 0.0, c.z), 0.8)
+			if g != null:
+				shock_ring(g, Vector3(0, 0.08, 0), rec.color, r, 0.3, 0.12)
+				shock_ring(g, Vector3(0, 0.1, 0), rec.accent, r * 0.55, 0.25, 0.06)
+				ground_flash(g, rec, r, DAMAGE_EDGE)
+				flash(g, Vector3(0, 1.0, 0), rec.accent, 1.2, 0.2)
+			var from := c + Vector3(0, 1.0, 0)
+			for e in Game.units:
+				if e == t or not _ok(e) or e.team == u.team or e.get("is_structure") == true or e.get("is_ward") == true:
+					continue
+				if Game.flat_dist(c, e.global_position) > r + float(e.get("radius") if e.get("radius") != null else 0.0):
+					continue
+				_zap(from, e.global_position + Vector3(0, 1.0, 0), rec)
+			_zap(u.global_position + Vector3(0, 1.1 * sc, 0), from, rec)
+			return true
 		"escort_aura":
 			# Full Escort: a wake line from Keel to the ally, who gets swept
 			# wings and a shield shell.
@@ -390,6 +419,22 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			wings(root, rec, sc)
 			return true
 	return false
+
+
+## A jagged lightning arc from `a` to `b`: three kinked beam segments in
+## the recipe's colors, with a spark at the far end (Coil's Polarity).
+static func _zap(a: Vector3, b: Vector3, rec: Dictionary) -> void:
+	var pts := [a]
+	var side := (b - a).cross(Vector3.UP).normalized()
+	for i in [1, 2]:
+		var k := float(i) / 3.0
+		pts.append(a.lerp(b, k) + side * randf_range(-0.25, 0.25) + Vector3(0, randf_range(-0.15, 0.2), 0))
+	pts.append(b)
+	for i in pts.size() - 1:
+		beam(pts[i], pts[i + 1], rec.accent if i % 2 == 0 else rec.color, 0.22, 0.06)
+	var hit := spawn_root(b, 0.6)
+	if hit != null:
+		burst(hit, Vector3.ZERO, rec, 0.4)
 
 
 ## A cooldown wiped clean (Corvid's Scatter on a takedown): the ability's
@@ -733,6 +778,62 @@ static func cast_form(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 		_:
 			burst(root, chest, rec, 1.3 * sc)
 			flash(root, chest, rec.color, 1.4 * sc, 0.3)
+
+
+## A spin that hits all around (Coil's Magnet Spin): two arcs of light sweep
+## a full turn at waist height out to the spin's reach, sparks flung off
+## their tips, with a magnetic ring snapping out on the ground.
+static func whirl(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
+	var waist := Vector3(0, 0.9 * sc, 0)
+	var s := motif_spec(rec, "burst", sc)
+	s.erase("sphere")
+	s["ring"] = [2.0, 2.3]
+	s["ring_axis"] = Vector3.UP
+	s["pos"] = waist
+	s["speed"] = 0.4
+	s["gravity"] = Vector3.ZERO
+	s["life"] = 0.4
+	s["amount"] = 40
+	var p := particles(root, s)
+	p.tangential_accel_min = 40.0
+	p.tangential_accel_max = 40.0
+	var inner := motif_spec(rec, "aura", sc, true)
+	inner["ring"] = [1.0, 1.2]
+	inner["ring_axis"] = Vector3.UP
+	inner["pos"] = waist
+	inner["speed"] = 0.2
+	inner["gravity"] = Vector3.ZERO
+	inner["once"] = true
+	inner["life"] = 0.35
+	inner["amount"] = 24
+	var q := particles(root, inner)
+	q.tangential_accel_min = -30.0
+	q.tangential_accel_max = -30.0
+	shock_ring(root, Vector3(0, 0.08, 0), rec.color, 2.5, 0.35, 0.14)
+	shock_ring(root, waist, rec.accent, 2.2, 0.3, 0.06)
+
+
+## A two-fisted ground slam (Coil's Polar Slam): charge gathers at the fists
+## while the slam winds up for `delay`, then the ground cracks, dust and
+## sparks jump and a hard ring rolls out.
+static func quake(root: Node3D, rec: Dictionary, sc := 1.0, delay := 0.25) -> void:
+	flash(root, Vector3(0, 1.6 * sc, 0), rec.accent, 0.9 * sc, maxf(delay, 0.1))
+	var tree := root.get_tree()
+	if tree == null:
+		return
+	tree.create_timer(maxf(delay, 0.0), false).timeout.connect(func() -> void:
+		if not is_instance_valid(root):
+			return
+		ground_flash(root, rec, 2.5, DAMAGE_EDGE)
+		shock_ring(root, Vector3(0, 0.06, 0), rec.color, 2.6, 0.4, 0.2)
+		shock_ring(root, Vector3(0, 0.06, 0), rec.accent, 1.4, 0.3, 0.1)
+		nova(root, Vector3(0, 0.2, 0), rec.color, 1.2 * sc, 0.25)
+		var d := motif_spec(rec, "burst", sc)
+		d["pos"] = Vector3(0, 0.1, 0)
+		d["dir"] = Vector3.UP
+		d["spread"] = 60.0
+		d["amount"] = 30
+		particles(root, d))
 
 
 ## Two fans of motif particles thrown out sideways.

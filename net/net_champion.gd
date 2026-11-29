@@ -436,6 +436,7 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	if a.charges <= 1:
 		cooldowns[key] = cooldown_after_haste(a)
 	if model != null:
+		model.cast_key = key
 		model.on_cast(a.kind)
 	# Heard now too; the server's echo of the cast is skipped (consume_predicted_fx).
 	Audio.play_cast(self, key, a.kind, global_position)

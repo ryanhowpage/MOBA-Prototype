@@ -615,6 +615,7 @@ func _apply_private(me: Dictionary) -> void:
 		return
 	var c := player
 	var restat := false
+	c.passive_stacks = int(me.get("stacks", 0))
 	c.gold = me.gold
 	c.xp = me.xp
 	c.kills = me.kills

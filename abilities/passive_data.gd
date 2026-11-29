@@ -28,6 +28,10 @@ extends Resource
 ##                mark_duration seconds, and the champion's next attack on it
 ##                deals `amount` (+ amount_per_level) bonus damage and ends the
 ##                mark. `cooldown` is per target.
+## attack_stacks: every auto-attack on a unit (not a structure) adds a stack,
+##                up to `count`. Stacks last `stack_duration` seconds, and
+##                each attack refreshes them. Once you are at `count` stacks,
+##                every further attack fires the effect (Coil's Polarity).
 ##
 ## Effects:
 ## stats:          adds `stats` (+ `stats_per_level` per level above 1) to your
@@ -57,6 +61,8 @@ extends Resource
 ## cleave_heal:    the attack also hits every other enemy within `radius` of
 ##                 the target for your attack damage, and you heal `amount`
 ##                 for each enemy the attack hit, the target included (Ballast).
+## chain_shock:    `amount` damage to the attack's target and every other
+##                 enemy unit within `radius` of it (Coil's Polarity).
 ##
 ## `condition` (optional) must hold for the passive to fire: "isolated" (no
 ## allied champion of the target within condition_radius of it) or "unaware"
@@ -95,8 +101,8 @@ extends Resource
 ##                whenever it fires (Keel's Full Escort).
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -118,6 +124,8 @@ extends Resource
 @export var threshold := 0.3
 ## Seconds before it can fire again.
 @export var cooldown := 0.0
+## attack_stacks: seconds the stacks last after your last attack.
+@export var stack_duration := 4.0
 ## takedown: also fires when you get an assist on an enemy champion, not just
 ## the kill.
 @export var include_assists := false

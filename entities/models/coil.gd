@@ -45,11 +45,35 @@ func _pose(_delta: float) -> void:
 		arm_l.rotation.x += punch
 	else:
 		arm_r.rotation.x += punch
-	var clap := ease01(cast_pulse * 1.5)
-	arm_l.rotation.z -= clap * 0.45
-	arm_r.rotation.z += clap * 0.45
-	arm_l.rotation.x -= clap * 0.5
-	arm_r.rotation.x -= clap * 0.5
+	# Each spell has its own pose, played over the cast pulse (t runs 0 to 1).
+	var t := 1.0 - cast_pulse
+	var env := ease01(cast_pulse * 2.5)
+	if cast_pulse > 0.0 and cast_key == "Q":
+		# Magnet Spin: arms flung out wide, the body whirls one full turn,
+		# fast at first and easing out, leaning into the spin.
+		hips.rotation.y += TAU * ease01(t * 1.6)
+		arm_l.rotation = Vector3(-1.35 * env, 0, 1.25 * env)
+		arm_r.rotation = Vector3(-1.35 * env, 0, -1.25 * env)
+		torso.rotation.z += 0.18 * env
+		torso.rotation.x -= 0.1 * env
+	elif cast_pulse > 0.0 and cast_key == "W":
+		# Polar Slam: both gauntlets hoisted overhead for the wind-up (the
+		# first quarter second), then driven down into the floor with a
+		# crouch, held while the shield settles.
+		# The pulse lasts about 0.45 s, so t = 0.55 is the 0.25 s landing.
+		var up := ease01(t * 2.2)
+		var down := ease01((t - 0.5) * 7.0)
+		var arm_x := lerpf(lerpf(0.0, -2.9, up), -0.9, down)
+		arm_l.rotation = Vector3(arm_x * env - (1.0 - env) * 0.7, 0, 0.18)
+		arm_r.rotation = Vector3(arm_x * env - (1.0 - env) * 0.7, 0, -0.18)
+		torso.rotation.x += (lerpf(-0.25 * up, 0.55, down)) * env
+		hips.position.y -= 0.16 * down * env
+	else:
+		var clap := ease01(cast_pulse * 1.5)
+		arm_l.rotation.z -= clap * 0.45
+		arm_r.rotation.z += clap * 0.45
+		arm_l.rotation.x -= clap * 0.5
+		arm_r.rotation.x -= clap * 0.5
 	_arc_mat.emission_energy_multiplier = 1.5 + windup_blend * 2.0 + cast_pulse * 5.0 + absf(sin(time * 23.0)) * 1.5
 	_coil_mat.emission_energy_multiplier = 1.2 + cast_pulse * 3.0
 	# Stretch the arc between the fists.
