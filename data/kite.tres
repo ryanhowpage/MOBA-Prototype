@@ -14,14 +14,14 @@ kind = "skillshot"
 cooldown = 7.0
 mana_cost = 40.0
 damage = 65.0
-ad_ratio = 0.6
+ad_ratio = 0.8
 damage_type = "kinetic"
 cast_range = 9.0
 speed = 24.0
 width = 0.6
 slow_pct = 0.3
 slow_duration = 1.2
-damage_per_rank = 25.0
+damage_per_rank = 35.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_w"]
@@ -63,7 +63,7 @@ kind = "field"
 cooldown = 80.0
 mana_cost = 100.0
 damage = 60.0
-ad_ratio = 0.3
+ad_ratio = 0.5
 damage_type = "kinetic"
 cast_range = 9.0
 radius = 3.0
