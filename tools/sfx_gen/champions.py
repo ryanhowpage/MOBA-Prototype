@@ -338,6 +338,27 @@ def k_guard(P, d):
     return mix(chord * env(n, 0.03, d * 0.4, 0.5, d * 0.4) * 0.55, clang)
 
 
+def k_spin(P, d):
+    """A spin that hits all around (Coil's Magnet Spin): a whirling whoosh
+    that pans in and out of focus twice, with a rising hum under it."""
+    n = int(SR * d)
+    whirl = 0.5 + 0.5 * np.sin(phase(np.full(n, 2.0 / d)) - np.pi / 2)
+    whoosh = lp2(noise(d), 500 + 3500 * whirl) * whirl * np.sin(np.linspace(0, np.pi, n)) ** 0.7
+    hum = V(P, sweep(110, 330, d)) * env(n, 0.03, d * 0.6, 0.3, d * 0.3) * 0.35
+    return mix(whoosh * 1.1, hum)
+
+
+def k_slam(P, d):
+    """A two-fisted ground slam (Coil's Polar Slam): a short rising wind-up,
+    then a heavy low impact with a crack and a charged ring-out."""
+    up = V(P, sweep(200, 700, 0.22)) * env(int(SR * 0.22), 0.18, 0.02, 0.0, 0.02) * 0.4
+    m = int(SR * (d - 0.2))
+    boom = drive(osc(sweep(90 * P["pitch"], 32, d - 0.2), shape="sine"), 3) * perc(m, decay=0.2)
+    crack = lp2(noise(0.15), 6000) * perc(int(SR * 0.15), decay=0.025)
+    ring = fm(np.full(m, 180.0 * P["pitch"]), 1.5, 2.0) * perc(m, decay=0.3) * 0.25
+    return mix(up, at(mix(boom, crack * 0.8, ring), 0.22))
+
+
 KINDS = {
     "skillshot": (k_skillshot, 0.34), "dash": (k_dash, 0.38), "area": (k_area, 0.55),
     "empower": (k_empower, 0.42), "shield": (k_shield, 0.7), "ally_shield": (k_shield, 0.7),
@@ -348,12 +369,19 @@ KINDS = {
 }
 
 
-def ability(P, kind, ult=False):
+# Abilities with their own sound instead of their kind's (a kind shared with
+# the same Voyager's ultimate, or one that reads wrong): id -> {key: (fn, d)}.
+OWN_ABILITIES = {
+    "coil": {"Q": (k_spin, 0.5), "W": (k_slam, 0.6)},
+}
+
+
+def ability(P, kind, ult=False, own=None):
     # "<kind>+dash": the ability also dashes the caster (Keel's Brace), so a
     # short dash whoosh leads into the kind's own sound.
     dash = kind.endswith("+dash")
     kind = kind.replace("+dash", "")
-    fn, d = KINDS.get(kind, KINDS["skillshot"])
+    fn, d = own if own else KINDS.get(kind, KINDS["skillshot"])
     if ult:
         d *= 1.4
     core = fn(P, d)
@@ -447,7 +475,25 @@ def p_escort(P):  # Keel, Full Escort: a short horn hail and a speed lift
     return space(mix(horn * 0.8, at(lift, 0.08)), P["tail"])
 
 
+def p_chain_shock(P):  # Coil, Polarity at 5 stacks: a sharp electric zap and crackle
+    d = 0.3
+    n = int(SR * d)
+    zap = crush(V(P, sweep(2400, 600, d)), 6, 2) * perc(n, decay=0.05) * 0.5
+    crackle = mix(*[at(highpass(noise(0.015), 3000) * perc(int(SR * 0.015), decay=0.003) * (0.9 - k * 0.1), k * 0.03 + rng.random() * 0.01) for k in range(7)])
+    return space(mix(zap, crackle * 0.7, at(P["motif"](P, 0.5)[: int(SR * 0.15)] * 0.4, 0.02)), P["tail"] * 0.5)
+
+
+def p_pollinate(P):  # Bloom, Pollinate: a soft pollen puff and a rising heal chime
+    d = 0.5
+    n = int(SR * d)
+    puff = bandpass(noise(d), 1500, 6000) * env(n, 0.05, 0.15, 0.1, 0.2) * 0.3
+    chime = mix(*[at(V(P, f, 0.3) * env(int(SR * 0.3), 0.01, 0.12, 0.2, 0.12) * 0.35, i * 0.06) for i, f in enumerate([659, 880, 1175])])
+    return space(mix(puff, chime, at(P["motif"](P, 0.6)[: int(SR * 0.25)] * 0.4, 0.05)), P["tail"])
+
+
 PASSIVES = {
+    "bloom": {"passive_heal_near_target": p_pollinate},
+    "coil": {"passive_chain_shock": p_chain_shock},
     "chorus": {"passive_shield_allies": p_resonance, "passive_damage_enemies": p_dissonance},
     "ballast": {"passive_cleave_heal": p_cleave},
     "corvid": {"passive_flock_pop": p_flock_pop, "reset": p_reset},
@@ -486,7 +532,7 @@ def main():
         kit, ranged = read_kit(root, cid)
         for key in "QWER":
             if want(key.lower()):
-                write(os.path.join(out, f"{cid}_{key.lower()}.wav"), ability(P, kit.get(key, "skillshot"), key == "R"))
+                write(os.path.join(out, f"{cid}_{key.lower()}.wav"), ability(P, kit.get(key, "skillshot"), key == "R", OWN_ABILITIES.get(cid, {}).get(key)))
         if want("attack"):
             write(os.path.join(out, f"{cid}_attack.wav"), attack(P, ranged))
         if want("death"):

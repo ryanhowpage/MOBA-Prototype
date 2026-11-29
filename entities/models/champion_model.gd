@@ -35,6 +35,9 @@ var cast_pulse := 0.0
 ## Kind of the last ability cast ("dash", "shield", ...), for models that
 ## react differently per kind.
 var cast_kind := ""
+## Key of the last ability cast ("Q", "W", ...; "" for items and spells),
+## set just before on_cast, for models whose spells share a kind.
+var cast_key := ""
 var stunned := false
 
 ## Shared materials, made in setup() so every part of one model shares them.

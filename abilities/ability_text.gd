@@ -83,6 +83,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "After %s s, blasts a %s m circle %s for %s damage." % [_n(a.delay), rad, where, dmg]
 			else:
 				s = "Blasts a %s m circle %s for %s damage." % [rad, where, dmg]
+			if _field(a, "pull_in_radius", 0.0) > 0.0:
+				s = "Pulls every enemy within %s m in to you. " % _n(a.pull_in_radius) + s
 		"field":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			s = "Creates a %s m zone %s that lasts %s s." % [rad, where, dur]
@@ -97,7 +99,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			if a.damage > 0.0 and a.radius > 0.0:
 				s += " The nearest enemy within %s m of where you land (Voyagers first) takes %s damage." % [rad, dmg]
 		"empower":
-			s = "Your next attack within %s s deals %s bonus damage and comes out at once." % [dur, dmg]
+			s = "Your next attack within %s s deals %s bonus damage and resets your attack timer, so it comes out at once." % [dur, dmg]
 		"shield":
 			s = "Shields you for %s for %s s." % [dmg, dur]
 			if _field(a, "root_duration", 0.0) > 0.0:
@@ -134,8 +136,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s += (" for %s damage" % dmg) if a.damage > 0.0 else ""
 			if a.knockback < 0.0:
 				s += " and pulls them up to %s m in to you." % _n(-a.knockback)
-			else:
+			elif a.knockback > 0.0:
 				s += " and knocks them %s m away." % _n(a.knockback)
+			else:
+				s += "."
 		_:
 			s = a.kind
 	if _deals_damage(a):
@@ -151,7 +155,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 ## "Deals energy damage." for a bonus_damage passive ("" otherwise). On
 ## attack_count the bonus rides on the auto-attack, so it is kinetic.
 static func passive_damage_line(p) -> String:
-	if not (p is PassiveData) or p.effect != "bonus_damage":
+	if not (p is PassiveData) or not (p.effect in ["bonus_damage", "chain_shock"]):
 		return ""
 	var kind: String = "kinetic" if p.trigger == "attack_count" else Unit.DAMAGE_TYPE_NAMES[p.damage_type_id()]
 	return "Deals %s damage." % kind
