@@ -201,6 +201,13 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 	p.attack_counter = 0
 	for k in p.cooldowns:
 		p.cooldowns[k] = 5.0
+	enemy.mark_time = 0.0
+	enemy.marked_by = null
+	enemy.shred_time = 0.0
+	enemy.shred_stacks = 0
+	# A condition the passive needs: blind the target so it can't see you.
+	if pd.condition == "unaware":
+		enemy.apply_sight_cap(0.5, 2.0)
 	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana}
 	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
 	match pd.trigger:
@@ -217,6 +224,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.take_damage(p.max_hp * 0.1, null)
 		"takedown":
 			p.on_takedown(enemy)
+		"enemy_dash":
+			enemy.note_dash()
 		"always":
 			pass
 	var ok := false
@@ -241,6 +250,15 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = p.mana > before["mana"]
 		"cooldown_refund":
 			ok = p.cooldowns["Q"] < 5.0
+		"mark_target":
+			ok = enemy.mark_time > 0.0 and enemy.marked_by == p
+			if ok:
+				# An attack on the marked target deals its bonus.
+				var hp0: float = enemy.hp
+				p._mark_bonus(enemy)
+				ok = enemy.hp < hp0 - 1.0
+		"shred_target":
+			ok = enemy.armor_shred() > 0.0
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
@@ -266,6 +284,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	enemy.slow_time = 0.0
 	enemy.shield = 0.0
 	enemy.knocked = false
+	enemy.sight_cap_time = 0.0
+	enemy.grounded_time = 0.0
+	enemy.shred_time = 0.0
+	enemy.shred_stacks = 0
+	p.grounded_time = 0.0
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
@@ -314,6 +337,10 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(enemy.slow_time > 0.0, label + ": slows")
 			if a.kind == "engage_dash":
 				_check(_flat(p.global_position, me) > 1.0, label + ": dashes in")
+			if a.sight_cap_radius > 0.0 and a.sight_cap_duration > 0.0:
+				_check(enemy.sight_cap_time > 0.0, label + ": caps the target's sight")
+			if a.shred_pct > 0.0:
+				_check(enemy.armor_shred() > 0.0, label + ": shreds armor (%d%%)" % roundi(enemy.armor_shred() * 100.0))
 		"hook":
 			var gap_before := _flat(p.global_position, enemy.global_position)
 			await _wait(0.9)
@@ -336,6 +363,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(was_slowed, label + ": slows")
 			if a.stun_duration > 0.0:
 				_check(was_stunned, label + ": stuns")
+			if a.ground_duration > 0.0:
+				_check(enemy.grounded_time > 0.0, label + ": grounds enemies inside")
 		"repulse":
 			var gap_before := _flat(p.global_position, enemy.global_position)
 			await _wait(0.6)
@@ -354,6 +383,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"blink":
 			await _frames(2)
 			_check(_flat(p.global_position, me) > 1.0, label + ": teleports you %.1f m" % _flat(p.global_position, me))
+			if a.blink_burst:
+				# The spot left behind bursts: put the enemy on it.
+				_place(enemy, me)
+				await _wait(a.delay + 0.4)
+				_check(enemy.hp < hp_before, label + ": the spot you left bursts (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"global_sight_cap":
+			_check(enemy.sight_cap_time > 0.0 and enemy.effective_sight() <= a.sight_cap_radius + 0.01,
+				label + ": caps enemy sight (%.1f m for %.1f s)" % [enemy.effective_sight(), enemy.sight_cap_time])
 		"dash":
 			await _wait(0.8)
 			_check(_flat(p.global_position, me) > 1.0, label + ": moves you %.1f m" % _flat(p.global_position, me))

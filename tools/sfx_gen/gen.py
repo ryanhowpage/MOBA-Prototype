@@ -209,6 +209,17 @@ def cast_blink():
 
 
 @sfx
+def cast_global_sight_cap():
+    """Nightfall: the light drains out. A falling hush with a low bell under it."""
+    d = 1.2
+    n = int(SR * d)
+    drain = lp2(noise(d), sweep(6000, 200, d)) * env(n, 0.02, 0.3, 0.5, 0.4) * 0.5
+    bell = fm(98, 2.0, 2.2, d) * perc(n, decay=0.45) * 0.4
+    fall = osc(sweep(880, 110, d), shape="sine") * env(n, 0.05, 0.3, 0.3, 0.4) * 0.2
+    return space(mix(drain, bell, fall), 0.45, 1.3)
+
+
+@sfx
 def cast_ult():
     """Layered on top of any R cast: a deep power-up swell."""
     d = 1.1

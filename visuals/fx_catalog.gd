@@ -21,6 +21,37 @@ extends RefCounted
 ## champion) still gets an effect, made up from its key by fallback().
 
 const RECIPES := {
+	# Nebula-Touched update: violet nebula accents over each champion's light.
+	"wane:Q": ["8A6BFF", "E8ECF4", "dusk", "", "spiral", "star"],
+	"wane:W": ["4A2FB0", "8A6BFF", "dusk", "vortex", "sigil", ""],
+	"wane:E": ["B39CFF", "4FC3F7", "dusk", "dots", "wings", ""],
+	"wane:R": ["2A1A70", "B39CFF", "dusk", "spiral", "nova", ""],
+	"passive:wane": ["6A4FD8", "E8ECF4", "dusk", "", "crown", ""],
+
+	"vigil:Q": ["9A7FE8", "4FC3F7", "crystal", "", "burst", "lance"],
+	"vigil:W": ["B39CFF", "FFFFFF", "crystal", "cracks", "ring", ""],
+	"vigil:E": ["6A4FB8", "4FC3F7", "crystal", "chevrons", "pillar", ""],
+	"vigil:R": ["C9A6FF", "6A4FB8", "crystal", "cracks", "nova", ""],
+	"passive:vigil": ["8F7AE0", "E8ECF4", "crystal", "", "crown", ""],
+
+	"hush:Q": ["4FC3F7", "B39CFF", "static", "", "burst", "bolt"],
+	"hush:W": ["7AE0FF", "B39CFF", "static", "waves", "nova", ""],
+	"hush:E": ["B39CFF", "4FC3F7", "static", "", "spiral", ""],
+	"hush:R": ["5B3FD0", "7AE0FF", "static", "reticle", "implode", ""],
+	"passive:hush": ["66D0FF", "D8C8FF", "static", "", "crown", ""],
+
+	"spall:Q": ["FFA94D", "B39CFF", "grit", "", "burst", "spear"],
+	"spall:W": ["FFC27A", "FFFFFF", "grit", "", "ring", ""],
+	"spall:E": ["FF8A2A", "FFD9A0", "grit", "chevrons", "spiral", ""],
+	"spall:R": ["9A7FE8", "FFA94D", "grit", "cracks", "nova", ""],
+	"passive:spall": ["E09A50", "C9A6FF", "grit", "", "crown", ""],
+
+	"crucible:Q": ["FF9A3C", "FFE0A0", "slag", "rings", "ring", ""],
+	"crucible:W": ["FFC070", "B39CFF", "slag", "hex", "wings", ""],
+	"crucible:E": ["FF7A2A", "B39CFF", "slag", "", "burst", "disc"],
+	"crucible:R": ["B39CFF", "FF9A3C", "slag", "sigil", "pillar", ""],
+	"passive:crucible": ["FFB060", "E8ECF4", "slag", "", "crown", ""],
+
 	"ballast:Q": ["D98A3A", "FFC27A", "rivets", "cracks", "ring", ""],
 	"ballast:W": ["B87333", "FFD9A0", "rivets", "hex", "pillar", ""],
 	"ballast:E": ["8A5A2B", "E0A060", "rivets", "grid", "sigil", ""],

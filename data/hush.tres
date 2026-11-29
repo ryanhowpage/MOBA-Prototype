@@ -1,0 +1,188 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Feedback Spike"
+kind = "skillshot"
+cooldown = 6.0
+mana_cost = 40.0
+damage = 65.0
+ap_ratio = 0.6
+damage_type = "energy"
+cast_range = 8.0
+speed = 26.0
+width = 0.5
+damage_per_rank = 35.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Dead Air"
+kind = "area"
+cooldown = 12.0
+mana_cost = 50.0
+damage = 50.0
+ap_ratio = 0.45
+damage_type = "energy"
+cast_range = 0.0
+radius = 2.5
+delay = 0.25
+silence_duration = 1.0
+damage_per_rank = 30.0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Signal Jump"
+kind = "blink"
+cooldown = 18.0
+mana_cost = 40.0
+damage = 0.0
+cast_range = 6.0
+cooldown_per_rank = -2.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Dropout"
+kind = "engage_dash"
+cooldown = 90.0
+mana_cost = 100.0
+damage = 150.0
+ap_ratio = 0.7
+damage_type = "energy"
+cast_range = 6.0
+speed = 26.0
+radius = 1.8
+sight_cap_radius = 3.0
+sight_cap_duration = 3.0
+damage_per_rank = 100.0
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Dead Signal"
+description = "Your ability hits on an enemy champion with no ally within 5 m of them deal bonus energy damage."
+trigger = "ability_hit"
+effect = "bonus_damage"
+condition = "isolated"
+condition_radius = 5.0
+amount = 25.0
+amount_per_level = 5.0
+ap_ratio = 0.2
+damage_type = "energy"
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Rapid Spike"
+description = "Feedback Spike's cooldown is 1 s shorter."
+ability_mods = {"Q": {"cooldown": -1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Wide Air"
+description = "Dead Air covers 0.75 m more."
+ability_mods = {"W": {"radius": 0.75}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Ghost Signal"
+description = "Signal Jump holds 2 charges."
+ability_mods = {"E": {"charges": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Long Silence"
+description = "Dead Air silences 0.5 s longer."
+ability_mods = {"W": {"silence_duration": 0.5}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Cut the Line"
+description = "Dropout also silences for 1 s."
+ability_mods = {"R": {"silence_duration": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Echo Spike"
+description = "Hitting a champion with Feedback Spike gives back half its cooldown."
+ability_mods = {"Q": {"refund_on_hit": 0.5}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "No Survivors"
+description = "Kills and assists reset Dropout."
+ability_mods = {"R": {"takedown_refund": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Total Static"
+description = "Dropout caps sight 2 s longer."
+ability_mods = {"R": {"sight_cap_duration": 2.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Hush"
+champion_class = "Assassin"
+color_tint = Color(0.45, 0.85, 1.0, 1)
+title = "Static listener"
+faction = "Halcyon"
+lore = "Monitored the relay chatter until the static started whispering back. Hush hides it from the station and slips away during shifts to follow the voice toward the reactors, and it is getting louder."
+description = "Pick-off assassin. Feedback Spike and Dead Air hit much harder on anyone standing alone; Dead Air silences, Signal Jump repositions, and Dropout dives a target and blinds them."
+max_hp = 560.0
+hp_per_level = 90.0
+hp_regen = 1.5
+max_mana = 280.0
+mana_per_level = 20.0
+mana_regen = 3.4
+attack_damage = 62.0
+ad_per_level = 3.4
+attack_speed = 0.7
+attack_range = 1.3
+windup_fraction = 0.17
+projectile_speed = 0.0
+armor = 22.0
+armor_per_level = 3.8
+energy_resist = 30.0
+energy_resist_per_level = 1.25
+move_speed = 3.95
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

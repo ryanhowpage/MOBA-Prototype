@@ -55,6 +55,11 @@ const MOTIFS := {
 	"scrap": {"tex": "link", "tex2": "spark", "g": Vector3(0, -5, 0), "size": 0.15, "life": 0.8, "speed": 2.6, "spin": true},
 	"molten": {"tex": "spark", "tex2": "dot", "g": Vector3(0, -9, 0), "size": 0.09, "life": 0.7, "speed": 5.0},
 	"scope": {"tex": "cross", "tex2": "dot", "g": Vector3.ZERO, "size": 0.24, "life": 0.5, "speed": 0.3, "grow": 0.5},
+	"dusk": {"tex": "star", "tex2": "dot", "dark2": true, "g": Vector3(0, -0.4, 0), "size": 0.16, "life": 1.2, "speed": 0.9, "radial": -2.0},
+	"crystal": {"tex": "shard", "tex2": "flake", "g": Vector3(0, -6, 0), "size": 0.18, "life": 0.8, "speed": 3.0, "spin": true},
+	"static": {"tex": "square", "tex2": "bolt", "g": Vector3.ZERO, "size": 0.1, "life": 0.2, "speed": 2.4},
+	"grit": {"tex": "shard", "tex2": "dot", "dark2": true, "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.9, "speed": 2.8, "spin": true},
+	"slag": {"tex": "hex", "tex2": "smoke", "dark2": true, "g": Vector3(0, -2, 0), "size": 0.2, "life": 1.0, "speed": 1.4, "grow": 1.2},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
