@@ -133,7 +133,8 @@ func _run() -> void:
 	_check(gel.cost == 50 and vial.cost == 50, "both cost 50 gold")
 	_check(gel.restore_text() == "Restores 120 health over 10 s (10 s cooldown)", "Nanogel text: %s" % gel.restore_text())
 	_check(vial.restore_text() == "Restores 100 mana over 10 s (10 s cooldown)", "Plasma Ampoule text: %s" % vial.restore_text())
-	_check(Shop.items_by_tier("consumable").size() == 2, "the shop lists a Consumables group")
+	var group := Shop.items_by_tier("consumable")
+	_check(group.has(gel) and group.has(vial), "the shop lists a Consumables group (%d items)" % group.size())
 	var keys_ok := true
 	for i in 6:
 		var evs := InputMap.action_get_events("item_slot_%d" % (i + 1))
