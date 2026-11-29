@@ -80,6 +80,10 @@ extends Resource
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
 @export_enum("none", "shield_allies", "heal_allies", "damage_enemies", "slow_target", "haste_self") var alternate_effect: String = "none"
+## heal_allies / shield_allies: Voyagers below low_health_below of their max
+## health get this much more (1.5 = +150%; Lumen's Triage Protocol).
+@export var low_health_bonus := 0.0
+@export var low_health_below := 0.25
 ## Radius for the alternate effect (0 = use `radius`).
 @export var alternate_radius := 0.0
 ## Names shown on the HUD for which of the two comes next (Chorus's chords).
