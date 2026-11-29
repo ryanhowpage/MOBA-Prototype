@@ -23,6 +23,19 @@
 > and click **3v3v3** next to the team sizes on champion select (or set `mode`
 > to Three Teams in `data/match_setup.tres` to start there). The other sizes
 > still play the two-team game.
+>
+> **How The Delta is won: last team standing.** When a core falls, its team
+> is out: its champions stay dead (they can watch), its towers, gates and
+> minions leave the map, no more waves go down the lanes toward it, and nobody
+> counts it as an enemy. Each champion on the team that destroyed the core
+> gets 250 gold. The other two teams play on, and the last team left wins.
+> Bots group on the lane toward the remaining enemy as soon as a team is out.
+> **Per-mode numbers** live in `data/modes/delta.tres` (`ModeRules`):
+> `elimination_gold` (250) and `ally_heal_shield_mult` (1.2: heals and
+> shields you give other champions, from abilities and passives, are 20%
+> stronger on The Delta; heals on yourself are not). Other modes use the
+> defaults in `data/mode_rules.gd` (1.0x, no elimination gold). Test:
+> `godot --headless --path . res://tests/delta_elimination_smoke.tscn`.
 
 
 One lane, played offline with and against bots. Phase 1 asked whether laning

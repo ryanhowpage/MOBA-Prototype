@@ -5,6 +5,9 @@ extends Node
 
 signal unit_died(unit, killer)
 signal match_ended(winner_team)
+## 3v3v3 (last team standing): `team` lost its core and is out of the match.
+## `by_team` destroyed it (-1 if no team gets the credit).
+signal team_eliminated(team, by_team)
 ## Something happened that players should see or hear (core/audio.gd listens).
 ## `kind` names it ("cast", "attack", "hit", "level_up", "recall_start" ...),
 ## `unit` is who it happened to or who did it (may be null), `pos` is where.
@@ -34,6 +37,12 @@ const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
 ## Teams in play this match: 2 (5v5 and the small modes) or 3 (3v3v3). Set
 ## by the match setup before anything spawns.
 var team_count := 2
+## 3v3v3: teams whose core has fallen. They are out of the match: no waves,
+## no respawns, and nobody counts them as an enemy. The last team left wins.
+var eliminated: Array = []
+const DELTA_RULES_PATH := "res://data/modes/delta.tres"
+var _mode_rules: ModeRules = null
+var _mode_rules_teams := -1
 
 ## Radius around a dying minion in which enemy champions earn XP.
 const XP_SHARE_RADIUS := 12.0
@@ -129,6 +138,7 @@ func reset() -> void:
 	_next_passive_gold = 0.0
 	game_over = false
 	team_count = 2
+	eliminated = []
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
 	floor_size = Vector2(170, 90)
 	lanes = []
@@ -358,7 +368,67 @@ func is_team(t: int) -> bool:
 
 ## The other teams in play, from `t`'s point of view.
 func enemy_teams(t: int) -> Array:
-	return teams().filter(func(o): return o != t)
+	return teams().filter(func(o): return o != t and not eliminated.has(o))
+
+
+## True once `t` has lost its core in 3v3v3 and is out of the match.
+func is_eliminated(t: int) -> bool:
+	return eliminated.has(t)
+
+
+## The teams still in the match (all of them in two-team play).
+func alive_teams() -> Array:
+	return teams().filter(func(o): return not eliminated.has(o))
+
+
+## The per-mode numbers (data/mode_rules.gd): The Delta's file with three
+## teams, the defaults otherwise.
+func mode_rules() -> ModeRules:
+	if _mode_rules == null or _mode_rules_teams != team_count:
+		_mode_rules_teams = team_count
+		_mode_rules = load(DELTA_RULES_PATH) if team_count == 3 else ModeRules.new()
+	return _mode_rules
+
+
+## Last team standing (3v3v3): `t` lost its core to `by_team`. Pays the
+## destroyers ModeRules.elimination_gold each, takes `t`'s champions, minions
+## and buildings off the map (its champions stay dead), and ends the match
+## once one team is left. Online clients get the list through the snapshot.
+func eliminate_team(t: int, by_team: int) -> void:
+	if game_over or eliminated.has(t) or not is_team(t):
+		return
+	eliminated.append(t)
+	var reward := mode_rules().elimination_gold
+	for u in units.duplicate():
+		if not is_instance_valid(u):
+			continue
+		if u.is_champion:
+			if u.team == by_team and reward > 0:
+				award_gold(u, reward, false)
+			elif u.team == t and u.alive:
+				u.die(null)
+			continue
+		# Its buildings, minions and wards go; so do other teams' minions in the
+		# lanes that lead to it, which have nothing left to push.
+		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward)
+		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
+			gone = true
+		if gone and not u.puppet:
+			unregister(u)
+			u.queue_free()
+	team_eliminated.emit(t, by_team)
+	var left := alive_teams()
+	if left.size() == 1:
+		end_match(left[0])
+
+
+## Online clients: the server's list of knocked-out teams. Reports each
+## newly eliminated team for the kill feed (no rewards: the server pays).
+func set_eliminated_from_server(list: Array) -> void:
+	for t in list:
+		if not eliminated.has(int(t)):
+			eliminated.append(int(t))
+			team_eliminated.emit(int(t), -1)
 
 
 ## The team credited with destroying `u`: the killer's team when the killer

@@ -17,6 +17,7 @@ func _ready() -> void:
 	alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_theme_constant_override("separation", 4)
 	Game.unit_died.connect(_on_unit_died)
+	Game.team_eliminated.connect(_on_team_eliminated)
 
 
 func _process(delta: float) -> void:
@@ -50,6 +51,14 @@ func _on_unit_died(u, killer) -> void:
 		if Game.team_count > 2 and Game.is_team(by):
 			text += " by %s" % Game.team_name(by)
 		add_line(text, _team_col(by))
+
+
+## Last team standing: a core fell and its team is out.
+func _on_team_eliminated(t: int, by_team: int) -> void:
+	var text := "%s team is out" % Game.team_name(t)
+	if Game.is_team(by_team):
+		text += ", core destroyed by %s" % Game.team_name(by_team)
+	add_line(text, _team_col(by_team))
 
 
 func add_line(text: String, col: Color) -> void:

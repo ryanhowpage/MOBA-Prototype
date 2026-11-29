@@ -107,10 +107,11 @@ static func ally_target(caster, point: Vector3, max_range: float):
 
 
 ## `amount` for a heal or shield the caster gives `t`: raised by the caster's
-## heal and shield power when `t` is another champion.
+## heal and shield power when `t` is another champion, and by the mode's
+## ally_heal_shield_mult (data/modes/: 1.2 on The Delta).
 static func ally_amount(caster, t, amount: float) -> float:
 	if t != caster and caster != null and "heal_shield_power" in caster:
-		return amount * (1.0 + caster.heal_shield_power)
+		return amount * (1.0 + caster.heal_shield_power) * Game.mode_rules().ally_heal_shield_mult
 	return amount
 
 

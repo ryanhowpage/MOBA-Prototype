@@ -384,6 +384,9 @@ func _simulate(delta: float) -> void:
 	for i in spell_cooldowns.size():
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
 	if not alive:
+		# Last team standing: a knocked-out team never comes back.
+		if Game.is_eliminated(team):
+			return
 		respawn_left -= delta
 		if respawn_left <= 0.0:
 			_respawn()
@@ -968,10 +971,12 @@ func _fire_passive(p: PassiveData, target) -> void:
 					continue
 				if Game.flat_dist(u.global_position, global_position) > p.radius:
 					continue
+				# Per-mode boost for what you give allies (ModeRules), not yourself.
+				var given: float = amt if u == self else amt * Game.mode_rules().ally_heal_shield_mult
 				if p.effect == "heal_allies":
-					u.heal(amt)
+					u.heal(given)
 				else:
-					u.shield = maxf(u.shield, amt)
+					u.shield = maxf(u.shield, given)
 					u.shield_time = maxf(u.shield_time, p.duration)
 				Relics.on_support(self, u, "heal" if p.effect == "heal_allies" else "shield")
 		"haste_self":

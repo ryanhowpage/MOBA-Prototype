@@ -284,7 +284,7 @@ func _spawn_wave() -> void:
 	if _wave_count % CANNON_EVERY == 0:
 		kinds.append("cannon")
 	kinds.append_array(["caster", "caster", "caster"])
-	for team in Game.teams():
+	for team in Game.alive_teams():
 		# Reinforced Wave team buff: this whole wave (every lane) comes out stronger.
 		var mults := {}
 		if Game.team_systems != null:
@@ -292,6 +292,9 @@ func _spawn_wave() -> void:
 		for li in Game.lanes.size():
 			# Triangle: each base sends waves down its own two lanes only.
 			if not Game.lanes[li].has_team(team):
+				continue
+			# Last team standing: nothing left to push toward a knocked-out team.
+			if Game.is_eliminated(Game.lanes[li].enemy_of(team)):
 				continue
 			for i in kinds.size():
 				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false)

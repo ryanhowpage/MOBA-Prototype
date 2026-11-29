@@ -371,6 +371,9 @@ func _weaker_enemy_team() -> int:
 		if is_instance_valid(u) and u.alive and u.is_structure and counts.has(u.team):
 			counts[u.team] += 1
 	var ts: Array = counts.keys()
+	# One enemy team left (the other is knocked out): that one.
+	if ts.size() < 2:
+		return ts[0] if ts.size() == 1 else -1
 	if counts[ts[0]] == counts[ts[1]]:
 		return -1
 	return ts[0] if counts[ts[0]] < counts[ts[1]] else ts[1]
@@ -591,7 +594,8 @@ func _last_hit_target():
 ## its outgoing lane if that is level too). Null before group_after_seconds
 ## and in two-team matches.
 func _group_lane():
-	if Game.team_count < 3 or Game.match_time < group_after_seconds:
+	# Once a team is knocked out, the lane toward it is empty: group at once.
+	if Game.team_count < 3 or (Game.match_time < group_after_seconds and Game.eliminated.is_empty()):
 		return null
 	var own: Array = Game.map_info[champ.team]["lanes"]
 	var weak := _weaker_enemy_team()

@@ -226,7 +226,10 @@ func _process(_delta: float) -> void:
 	_update_bonds(_delta)
 	_respawn.visible = not champ.alive and not Game.game_over
 	if _respawn.visible:
-		_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
+		if Game.is_eliminated(champ.team):
+			_respawn.text = "Your team is out. Watch the last two teams fight it out."
+		else:
+			_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
 		_recall.max_value = Champion.RECALL_TIME
