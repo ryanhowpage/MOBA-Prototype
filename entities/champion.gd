@@ -511,6 +511,10 @@ func set_range_ring_visible(v: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if not Game.presentation:
+		# Dedicated server: only the simulation (no plates, labels or model).
+		super._process(delta)
+		return
 	_update_plate_scale()
 	if _stack_frame != Engine.get_process_frames():
 		_stack_frame = Engine.get_process_frames()

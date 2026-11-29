@@ -517,6 +517,10 @@ class Rig extends Node3D:
 	var _anims: Array = []
 	var _t := randf() * 10.0
 
+	func _ready() -> void:
+		# Nobody watches the dedicated server's models move.
+		set_process(Game.presentation)
+
 	## Animate `node`. Kinds: "bob" (up and down), "spin" (turn about Y at
 	## `speed` rad/s), "sway"/"sway_x"/"sway_z" (rock about Y/X/Z by `amount`
 	## rad), "pulse" (scale up and down by `amount`).

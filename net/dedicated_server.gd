@@ -101,10 +101,20 @@ signal disconnected
 ##     MVP comes from the winning team.
 ## 30: playtest notes (rpc_playtest_note: text, JPEG screenshot, client
 ##     details), saved by the server (core/playtest_reports.gd).
-const PROTOCOL_VERSION := 30
+## 31: smaller snapshot rows: 16-bit net ids (32-bit past 32767), and health,
+##     max health and shield as whole points in 16 bits. The roster is sent
+##     as changes ({"full": rows, "diff": changed fields}, see _roster_delta).
+const PROTOCOL_VERSION := 31
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
+## ENet peer timeout (see ENetPacketPeer.set_timeout): a peer that stops
+## acknowledging packets is dropped after PEER_TIMEOUT_MS, or after
+## PEER_TIMEOUT_MIN_MS once PEER_TIMEOUT_LIMIT resends have gone unanswered.
+## ENet's defaults are 32, 5000 and 30000.
+const PEER_TIMEOUT_LIMIT := 32
+const PEER_TIMEOUT_MIN_MS := 5000
+const PEER_TIMEOUT_MS := 10000
 ## Orders a client may send per second (token bucket), and the burst it may save up.
 const ORDER_RATE := 20.0
 const ORDER_BURST := 30.0
@@ -124,10 +134,11 @@ const MAX_ITEM_ID_LENGTH := 64
 const MAX_TEAM_SIZE := 5
 const CHAMPION_DIR := "res://data/"
 
-## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level].
+## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level, mana].
 ## On the wire each row is packed into bytes (see _pack_row): the net id, a
 ## bit mask, then only the fields that changed since the last row this peer
-## was sent, with positions in 1/32 m and facing in 1/10000 rad. Every unit is
+## was sent, with positions in 1/32 m, facing in 1/10000 rad and health and
+## shield in whole points (so regeneration doesn't resend health every tick). Every unit is
 ## sent whole every FULL_EVERY ticks in case a packet was lost. A message
 ## holds at most SNAPSHOT_BYTES bytes so it fits in one UDP packet. Clients
 ## get whole rows back as arrays through `snapshot_received`.
@@ -229,6 +240,13 @@ var known_units := {}
 ## net id -> the last whole snapshot row, so rows that only carry changed
 ## fields can be filled in.
 var _snap_rows := {}
+## Server, rebuilt each tick by _build_tick_view: net id -> quantized row;
+## team -> units that team is sent; packed rows by id * 1024 + mask; spawn
+## descriptions by net id.
+var _rows_now := {}
+var _team_view := {}
+var _pack_cache := {}
+var _describe_cache := {}
 ## The last whole private state; updates that only carry changed keys are
 ## merged into it. Empty until the first whole one arrives.
 var _private_whole := {}
@@ -279,6 +297,9 @@ func start_server() -> Error:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	is_server = true
+	# Nobody looks at the server's screen: skip bars, plates, model animation
+	# and idle particles (see Game.presentation).
+	Game.presentation = false
 	Engine.physics_ticks_per_second = tick_rate
 	# The simulation runs in _process, so cap frames to the tick rate. Without
 	# this a headless server spins as fast as it can and uses a whole core.
@@ -426,6 +447,18 @@ func _process(delta: float) -> void:
 	net_usec = Time.get_ticks_usec() - t0
 
 
+## Benchmarks only (tests/bench_server.gd): when on, every snapshot, private,
+## roster, props, spawn, gone and effects message adds its encoded size to
+## wire_bytes[kind] (before ENet and RPC headers).
+var count_bytes := false
+var wire_bytes := {}
+
+
+func _tally(kind: String, payload) -> void:
+	if count_bytes:
+		wire_bytes[kind] = wire_bytes.get(kind, 0) + var_to_bytes(payload).size()
+
+
 ## Sends whatever ENet has queued now instead of at the next poll.
 func _flush() -> void:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -468,13 +501,18 @@ func _server_tick(delta: float) -> void:
 		_roster_left = ROSTER_INTERVAL
 		roster = _roster_rows()
 	var props := _props_state() if not roster.is_empty() else {}
+	_build_tick_view()
 	for peer_id in _peers:
 		_send_view(peer_id, effects)
 		if not roster.is_empty() and _peers[peer_id].champ != null:
-			_roster.rpc_id(peer_id, roster)
+			var rd := _roster_delta(_peers[peer_id], roster)
+			if not rd.is_empty():
+				_roster.rpc_id(peer_id, rd)
+				_tally("roster", rd)
 			var pp := _props_for(_peers[peer_id], props)
 			if not pp.is_empty():
 				_props.rpc_id(peer_id, pp)
+				_tally("props", pp)
 	_stats_left -= delta
 	if _stats_left <= 0.0:
 		_stats_left = STATS_INTERVAL
@@ -483,6 +521,14 @@ func _server_tick(delta: float) -> void:
 
 func _on_peer_connected(peer_id: int) -> void:
 	_pending[peer_id] = 0.0
+	# A client that crashes or loses its connection without saying goodbye
+	# holds its seat until ENet gives up on it, 30 s by default; its Voyager
+	# stands idle all that time. PEER_TIMEOUT_MS hands it to a bot sooner.
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet != null:
+		var pp := enet.get_peer(peer_id)
+		if pp != null:
+			pp.set_timeout(PEER_TIMEOUT_LIMIT, PEER_TIMEOUT_MIN_MS, PEER_TIMEOUT_MS)
 	print("DedicatedServer: peer %d connected, waiting for hello" % peer_id)
 
 
@@ -713,6 +759,8 @@ func _assign_champion(peer_id: int) -> void:
 	# A person picks their own relic after a Relay gate win (Relics.award).
 	champ.set_meta("human_peer", peer_id)
 	p.champ = champ
+	# _welcome clears the client's roster, so the next one goes out whole.
+	p.roster_last = {}
 	_assign_ids()
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
@@ -737,9 +785,41 @@ func _id_of(u) -> int:
 	return u.get_meta("net_id")
 
 
+## Builds this tick's shared view data once for every peer: each unit's
+## quantized row, and per team the units it is sent (its own and the enemies
+## it sees). _send_view then only diffs and packs per peer, so ten players
+## cost little more than one. Packed rows are shared too (_packed_row).
+func _build_tick_view() -> void:
+	_rows_now.clear()
+	_pack_cache.clear()
+	_describe_cache.clear()
+	_team_view.clear()
+	var teams_wanted := {}
+	for peer_id in _peers:
+		var c = _peers[peer_id].champ
+		if c != null and is_instance_valid(c):
+			teams_wanted[c.team] = true
+	if teams_wanted.is_empty():
+		return
+	for t in teams_wanted:
+		_team_view[t] = []
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.has_meta("net_id"):
+			continue
+		var id: int = u.get_meta("net_id")
+		var row := []
+		for t in teams_wanted:
+			if u.team != t and not (u.alive and Game.can_see(t, u)):
+				continue
+			if row.is_empty():
+				row = _quantize_row(id, u)
+				_rows_now[id] = row
+			_team_view[t].append(u)
+
+
 ## Sends `peer_id` what its team can see: spawn and gone events (reliable),
 ## the effects that started where it can see, then the snapshot (unreliable,
-## newest wins).
+## newest wins). Uses the rows _build_tick_view made this tick.
 func _send_view(peer_id: int, effects: Array) -> void:
 	var p: Dictionary = _peers[peer_id]
 	var champ = p.champ
@@ -751,18 +831,17 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	var full := _tick % FULL_EVERY == 0
 	var now_known := {}
 	var spawns := []
-	for u in Game.units:
-		if not is_instance_valid(u) or not u.has_meta("net_id"):
-			continue
-		if u.team != team and not (u.alive and Game.can_see(team, u)):
-			continue
+	var known: Dictionary = p.known
+	var last_rows: Dictionary = p.last
+	var last2_rows: Dictionary = p.last2
+	for u in _team_view.get(team, []):
 		var id: int = u.get_meta("net_id")
 		now_known[id] = true
-		if not p.known.has(id):
-			spawns.append(_describe(u))
-		var row := _quantize_row(id, u)
-		var last = p.last.get(id)
-		var last2 = p.last2.get(id)
+		if not known.has(id):
+			spawns.append(_describe_once(id, u))
+		var row: Array = _rows_now[id]
+		var last = last_rows.get(id)
+		var last2 = last2_rows.get(id)
 		var mask := ROW_ALL
 		if not full and last != null and last2 != null:
 			# A field goes out on the tick it changes and the two after, so
@@ -770,33 +849,57 @@ func _send_view(peer_id: int, effects: Array) -> void:
 			# until the next full row.
 			mask = _changed_mask(row, last) | _changed_mask(row, last2)
 		if mask != 0:
-			var bytes := _pack_row(row, mask)
+			var bytes := _packed_row(row, mask)
 			if buf.size() + bytes.size() > SNAPSHOT_BYTES:
 				packets.append(buf)
 				buf = PackedByteArray()
 			buf.append_array(bytes)
-		p.last2[id] = last if last != null else row
-		p.last[id] = row
+		last2_rows[id] = last if last != null else row
+		last_rows[id] = row
 	var gone := PackedInt32Array()
-	for id in p.known:
+	for id in known:
 		if not now_known.has(id):
 			gone.append(id)
-			p.last.erase(id)
-			p.last2.erase(id)
+			last_rows.erase(id)
+			last2_rows.erase(id)
 	p.known = now_known
 	if not spawns.is_empty():
 		_spawn.rpc_id(peer_id, spawns)
+		_tally("spawn", spawns)
 	if not gone.is_empty():
 		_gone.rpc_id(peer_id, gone)
+		_tally("gone", gone)
 	var seen_fx := _effects_for(peer_id, team, effects)
 	if not seen_fx.is_empty():
 		_effects.rpc_id(peer_id, seen_fx)
+		_tally("effects", seen_fx)
 	packets.append(buf)
 	for packet in packets:
 		_snapshot.rpc_id(peer_id, _tick, packet)
+		_tally("snapshot", packet)
 	if _tick % PRIVATE_EVERY == 0 or p.get("private_now", false):
 		p.private_now = false
 		_send_private(peer_id, p, champ)
+
+
+## _pack_row, shared by every peer this tick that needs the same fields of
+## the same row (teammates usually do).
+func _packed_row(row: Array, mask: int) -> PackedByteArray:
+	var key: int = row[0] * 1024 + mask
+	var bytes: PackedByteArray = _pack_cache.get(key, PackedByteArray())
+	if bytes.is_empty():
+		bytes = _pack_row(row, mask)
+		_pack_cache[key] = bytes
+	return bytes
+
+
+## _describe, made once per unit per tick however many peers first see it.
+func _describe_once(id: int, u) -> Dictionary:
+	var d: Dictionary = _describe_cache.get(id, {})
+	if d.is_empty():
+		d = _describe(u)
+		_describe_cache[id] = d
+	return d
 
 
 ## The effect messages from `effects` (_collect_effects) that `peer_id`, on
@@ -841,19 +944,26 @@ func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	p.private_last2 = last
 	p.private_last = state
 	_private.rpc_id(peer_id, out)
+	_tally("private", out)
 
 
 static func _key_changed(state: Dictionary, last: Dictionary, k) -> bool:
 	return not last.has(k) or typeof(last[k]) != typeof(state[k]) or last[k] != state[k]
 
 
-## A snapshot row with positions and facing rounded to what the wire carries:
-## [id, x, z, facing, hp, max_hp, flags, shield, level, mana]. Mana is the
-## share of a champion's mana left, in 1/255ths (0 for other units).
+## A snapshot row rounded to what the wire carries:
+## [id, x, z, facing, hp, max_hp, flags, shield, level, mana]. Health and
+## shield are whole points, rounded up so a living unit never shows 0. Mana
+## is the share of a champion's mana left, in 1/255ths (0 for other units).
 static func _quantize_row(id: int, u) -> Array:
 	return [id, roundi(u.global_position.x * POS_SCALE), roundi(u.global_position.z * POS_SCALE),
-		roundi(wrapf(u.rotation.y, -PI, PI) * ANGLE_SCALE), u.hp, u.max_hp, _flags_of(u),
-		u.shield, u.level if u.is_champion else 0, _mana_byte(u)]
+		roundi(wrapf(u.rotation.y, -PI, PI) * ANGLE_SCALE), _points(u.hp), maxi(1, roundi(u.max_hp)), _flags_of(u),
+		_points(u.shield), u.level if u.is_champion else 0, _mana_byte(u)]
+
+
+## Health or shield as whole points for the wire (rounded up, 0..65535).
+static func _points(v: float) -> int:
+	return clampi(ceili(v - 0.001), 0, 65535)
 
 
 static func _mana_byte(u) -> int:
@@ -871,15 +981,21 @@ static func _changed_mask(row: Array, last: Array) -> int:
 	return mask
 
 
-## Bytes for one row: u32 id, u16 mask, then the masked fields: x and z as
-## s16 (1/32 m), facing s16 (1/10000 rad), hp and max_hp float, flags u32,
-## shield float, level u8, mana u8 (share of max in 1/255ths).
+## Bytes for one row: the id (u16 below 32768, otherwise two u16 with the
+## top bit set on the first), u16 mask, then the masked fields: x and z as
+## s16 (1/32 m), facing s16 (1/10000 rad), hp and max_hp u16, flags u32,
+## shield u16, level u8, mana u8 (share of max in 1/255ths).
 static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 	var b := PackedByteArray()
-	b.resize(30)
-	b.encode_u32(0, row[0])
-	b.encode_u16(4, mask)
-	var at := 6
+	b.resize(24)
+	var id: int = row[0]
+	var at := 0
+	if id < 0x8000:
+		b.encode_u16(0, id); at = 2
+	else:
+		b.encode_u16(0, 0x8000 | ((id >> 16) & 0x7FFF))
+		b.encode_u16(2, id & 0xFFFF); at = 4
+	b.encode_u16(at, mask); at += 2
 	if mask & 1:
 		b.encode_s16(at, clampi(row[1], -32768, 32767)); at += 2
 	if mask & 2:
@@ -887,13 +1003,13 @@ static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 	if mask & 4:
 		b.encode_s16(at, row[3]); at += 2
 	if mask & 8:
-		b.encode_float(at, row[4]); at += 4
+		b.encode_u16(at, clampi(row[4], 0, 65535)); at += 2
 	if mask & 16:
-		b.encode_float(at, row[5]); at += 4
+		b.encode_u16(at, clampi(row[5], 0, 65535)); at += 2
 	if mask & 32:
 		b.encode_u32(at, row[6]); at += 4
 	if mask & 64:
-		b.encode_float(at, row[7]); at += 4
+		b.encode_u16(at, clampi(row[7], 0, 65535)); at += 2
 	if mask & 128:
 		b.encode_u8(at, row[8]); at += 1
 	if mask & 256:
@@ -1157,6 +1273,59 @@ func _roster_rows() -> Array:
 	return out
 
 
+## What `peer` needs of `rows` (_roster_rows) given what it was sent before:
+## {"full": rows it has never had, "diff": [[net id, field, value, field,
+## value...]...] for rows where only some fields changed}, or {} when nothing
+## changed. The roster is reliable, so each change goes out once; the client
+## merges it into its copy (_roster). Mostly gold and cs change, so this is a
+## few bytes a second instead of every row with its file paths.
+static func _roster_delta(peer: Dictionary, rows: Array) -> Dictionary:
+	var last: Dictionary = peer.get("roster_last", {})
+	var full := []
+	var diff := []
+	for r in rows:
+		var old = last.get(r[0])
+		if old == null or old.size() != r.size():
+			full.append(r)
+		else:
+			var d := [r[0]]
+			for i in range(1, r.size()):
+				if typeof(old[i]) != typeof(r[i]) or old[i] != r[i]:
+					d.append(i)
+					d.append(r[i])
+			if d.size() > 1:
+				diff.append(d)
+		last[r[0]] = r
+	peer["roster_last"] = last
+	if full.is_empty() and diff.is_empty():
+		return {}
+	return {"full": full, "diff": diff}
+
+
+## Client: merges a roster message (_roster_delta) into `rows` and returns
+## the result, keeping the order rows first arrived in.
+static func merge_roster(rows: Array, msg: Dictionary) -> Array:
+	var out := rows.duplicate()
+	var at := {}
+	for i in out.size():
+		at[out[i][0]] = i
+	for r in msg.get("full", []):
+		if at.has(r[0]):
+			out[at[r[0]]] = r
+		else:
+			at[r[0]] = out.size()
+			out.append(r)
+	for d in msg.get("diff", []):
+		if not at.has(d[0]):
+			continue
+		var r: Array = out[at[d[0]]].duplicate()
+		for k in range(1, d.size() - 1, 2):
+			if d[k] >= 1 and d[k] < r.size():
+				r[d[k]] = d[k + 1]
+		out[at[d[0]]] = r
+	return out
+
+
 ## Casts, hits, buffs and passives clients draw effects for (visuals/fx_director.gd).
 func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if is_server and world != null and (kind in FxDirector.KINDS or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and unit.is_champion)):
@@ -1332,7 +1501,7 @@ static func load_champion(path: String) -> ChampionData:
 # only ever command the champion the server gave them.
 
 ## The sender's champion if they may give an order now, else null.
-func _order_champ():
+func _order_champ(answer_private := true):
 	if not is_server:
 		return null
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -1343,8 +1512,11 @@ func _order_champ():
 		return null
 	p.tokens -= 1.0
 	# Answer with private state (cooldowns, mana...) on this tick, not up to
-	# PRIVATE_EVERY ticks later.
-	p.private_now = true
+	# PRIVATE_EVERY ticks later. Moves and stops change nothing in it, and a
+	# held mouse button sends them many times a second, so they wait for the
+	# regular send instead of doubling the private traffic.
+	if answer_private:
+		p.private_now = true
 	var c = p.champ
 	if c == null or not is_instance_valid(c):
 		return null
@@ -1579,7 +1751,7 @@ func rpc_loaded() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_move(pos: Vector2) -> void:
-	var c = _order_champ()
+	var c = _order_champ(false)
 	if c != null and _ok_pos(pos):
 		c.order_move(_ground(pos))
 
@@ -1600,7 +1772,7 @@ func rpc_attack(target_id: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_stop() -> void:
-	var c = _order_champ()
+	var c = _order_champ(false)
 	if c != null:
 		c.stop()
 
@@ -2054,10 +2226,14 @@ func _snapshot(tick: int, packed: PackedByteArray) -> void:
 static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 	var rows := []
 	var at := 0
-	while at + 6 <= packed.size():
-		var id := packed.decode_u32(at)
-		var mask := packed.decode_u16(at + 4)
-		at += 6
+	while at + 4 <= packed.size():
+		var id := packed.decode_u16(at)
+		at += 2
+		if id & 0x8000:
+			id = ((id & 0x7FFF) << 16) | packed.decode_u16(at)
+			at += 2
+		var mask := packed.decode_u16(at)
+		at += 2
 		var r: Array = cache.get(id, [])
 		var whole := mask == ROW_ALL
 		if r.is_empty():
@@ -2071,13 +2247,13 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 		if mask & 4:
 			r[3] = packed.decode_s16(at) / ANGLE_SCALE; at += 2
 		if mask & 8:
-			r[4] = packed.decode_float(at); at += 4
+			r[4] = float(packed.decode_u16(at)); at += 2
 		if mask & 16:
-			r[5] = packed.decode_float(at); at += 4
+			r[5] = float(packed.decode_u16(at)); at += 2
 		if mask & 32:
 			r[6] = packed.decode_u32(at); at += 4
 		if mask & 64:
-			r[7] = packed.decode_float(at); at += 4
+			r[7] = float(packed.decode_u16(at)); at += 2
 		if mask & 128:
 			r[8] = packed.decode_u8(at); at += 1
 		if mask & 256:
@@ -2101,9 +2277,9 @@ func _private(me: Dictionary) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _roster(rows: Array) -> void:
-	last_roster = rows
-	roster_received.emit(rows)
+func _roster(msg: Dictionary) -> void:
+	last_roster = merge_roster(last_roster, msg)
+	roster_received.emit(last_roster)
 
 
 @rpc("authority", "call_remote", "reliable")
