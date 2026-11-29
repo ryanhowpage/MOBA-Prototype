@@ -1,0 +1,31 @@
+# Ryan's Relay dedicated server, one instance per build:
+#   moba-server@main  -> /opt/moba/main, settings in /etc/moba/main.env (port 7777)
+#   moba-server@beta  -> /opt/moba/beta, settings in /etc/moba/beta.env (port 7778)
+# Installed by setup-vps.sh. Start / stop / logs:
+#   sudo systemctl restart moba-server@main
+#   journalctl -u moba-server@main -f
+[Unit]
+Description=Ryan's Relay dedicated server (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=moba
+Group=moba
+WorkingDirectory=/opt/moba/%i
+EnvironmentFile=/etc/moba/%i.env
+# stdbuf: print each log line straight away, so the journal (and the deploy
+# health check) sees it.
+ExecStart=/usr/bin/stdbuf -oL -eL /opt/moba/%i/MOBA.x86_64 --headless -- --server --port=${PORT} --map=${MAP} --team-size=${TEAM_SIZE} --max-players=${MAX_PLAYERS}
+Restart=always
+RestartSec=3
+# The server only needs its own folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/moba/%i /home/moba
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

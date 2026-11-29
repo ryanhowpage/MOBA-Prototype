@@ -1,0 +1,20 @@
+#!/bin/bash
+# First-boot script for a new Vultr instance (paste it as "User Data" / pass
+# it as user_data when creating the server). It downloads the setup files
+# from the public repository and runs setup-vps.sh, so the box needs no
+# manual SSH: the update timers then install the newest server builds.
+set -euxo pipefail
+exec > >(tee -a /var/log/moba-cloud-init.log) 2>&1
+REPO=ryanhowpage/MOBA-Prototype
+RAW=https://raw.githubusercontent.com/$REPO/main/deploy/server
+ADMIN_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFq7QwYNL0J32d2nQ9I8S169X6vwuiU+626yfvTzPQpw ryans-relay-deploy"
+mkdir -p /root/moba-setup
+cd /root/moba-setup
+for f in setup-vps.sh deploy-instance.sh update-instance.sh moba-server@.service \
+		moba-update@.service moba-update@.timer main.env beta.env; do
+	curl -fsSL --retry 5 -o "$f" "$RAW/$f"
+done
+bash setup-vps.sh "$ADMIN_KEY"
+# Install the current builds now instead of waiting for the first timer run.
+systemctl start moba-update@main.service || true
+systemctl start --no-block moba-update@beta.service || true
