@@ -79,7 +79,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Fracture"
-description = "Your attacks crack the target's armor: each adds a stack that cuts 5% of its armor for 4 s, up to 4 stacks (20%)."
+description = "Your attacks crack the target's Kinetic Resist: each adds a stack that cuts 5% of its Kinetic Resist for 4 s, up to 4 stacks (20%)."
 trigger = "attack_count"
 count = 1
 effect = "shred_target"
@@ -172,7 +172,7 @@ color_mark = "stripes"
 title = "Crystal-round miner"
 faction = "Kestrel"
 lore = "Cuts nebula crystal from a mined asteroid into rifle rounds and is proud to be the first. Spall is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid."
-description = "Tank-breaking marksman. Every attack and Crystal Shot cracks armor, Hot Seam speeds up the shredding, and Mother Lode cracks a whole group at once."
+description = "Tank-breaking marksman. Every attack and Crystal Shot cracks Kinetic Resist, Hot Seam speeds up the shredding, and Mother Lode cracks a whole group at once."
 max_hp = 590.0
 hp_per_level = 92.0
 hp_regen = 1.5

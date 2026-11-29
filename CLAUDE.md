@@ -17,7 +17,15 @@ file holds the rules every contributor, human or agent, follows in the code.
   prose. Never write AD, AP, attack damage or ability power. The code keeps
   `attack_damage`, `ability_power`, `ad_ratio` and `ap_ratio` so data and the
   network protocol stay compatible. (Kinetic and energy *damage types* stay
-  lowercase: "kinetic damage", "energy resist".)
+  lowercase: "kinetic damage", "energy damage", "kinetic pen".)
+- **Kinetic Resist and Energy Resist, not armor and magic resist.** The two
+  defensive stats are *Kinetic Resist* (short **K.Res**) and *Energy Resist*
+  (short **E.Res**), capitalized, in every player-facing string: "+15 Kinetic
+  Resist", "Energy Resist and health". Armor penetration is "kinetic pen".
+  Never write armor or magic resist for the stat (item names such as Hullplate
+  Armor and Armored Thrusters stay). The code keeps `armor`, `armor_pen`,
+  `flat_armor_pen` and `energy_resist`; `tests/resist_names_smoke.gd` checks
+  data and docs.
 - **Positionless.** No role select, no role-locked items, spells or economy. Never
   write code that assumes a champion is a "support", "jungler" or "carry".
   Champion *classes* (engage, warden, enchanter, mage, marksman, fighter, tank,

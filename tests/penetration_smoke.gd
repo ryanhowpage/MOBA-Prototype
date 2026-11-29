@@ -79,7 +79,7 @@ func _check_data() -> void:
 		_check(it != null and it.purchasable and it.icon != null and it.stat(field) > 0.0, "%s exists, is buyable, has an icon and %s" % [id, field])
 		if it == null:
 			continue
-		var want := "armor pen" if field == "flat_armor_pen" else "energy pen"
+		var want := "kinetic pen" if field == "flat_armor_pen" else "energy pen"
 		_check(it.stat_text().contains("+%d %s" % [int(it.stat(field)), want]), "%s tooltip: %s" % [id, it.stat_text()])
 		var parts := 0
 		for cid in it.recipe:
@@ -88,7 +88,7 @@ func _check_data() -> void:
 		_check(it.recipe.is_empty() or it.cost > parts, "%s costs more than its parts (%d > %d)" % [id, it.cost, parts])
 	_check(Shop.get_item("sabot_greaves").unique_group == "boots" and Shop.get_item("overcharge_greaves").unique_group == "boots", "both pen boots are boots")
 	_check(Shop.get_item("armor_breaker").recipe.has("tungsten_slug") and Shop.get_item("fracture_emitter").recipe.has("phase_lens"), "Hull Piercer and Fracture Emitter build from the new components")
-	_check(Shop.get_item("armor_breaker").stat_text().contains("35% armor pen") and Shop.get_item("fracture_emitter").stat_text().contains("35% energy pen"), "percent pen reads as a percent")
+	_check(Shop.get_item("armor_breaker").stat_text().contains("35% kinetic pen") and Shop.get_item("fracture_emitter").stat_text().contains("35% energy pen"), "percent pen reads as a percent")
 	var filters := ItemsScreen.STAT_FILTERS.map(func(f): return f[1])
 	_check(filters.has("armor_pen") and filters.has("flat_armor_pen") and filters.has("energy_pen") and filters.has("flat_energy_pen"), "the item browser filters by all four pen stats")
 

@@ -11,6 +11,6 @@ icon = ExtResource("2_icon")
 tier = "component"
 cost = 450
 identity = "Energy and energy pen"
-description = "A lens ground to slip a beam between the strands of a shield.\n\nFlat energy pen ignores that many points of the target's energy resist on your energy damage, after percent pen."
+description = "A lens ground to slip a beam between the strands of a shield.\n\nFlat energy pen ignores that many points of the target's Energy Resist on your energy damage, after percent pen."
 ability_power = 15.0
 flat_energy_pen = 8.0

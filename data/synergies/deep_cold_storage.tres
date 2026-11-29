@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Deep Cold Storage"
-description = "Rime keeps Ballast's hold cold: +10 armor and +10 energy resist for both while within 7 m."
+description = "Rime keeps Ballast's hold cold: +10 Kinetic Resist and +10 Energy Resist for both while within 7 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"
