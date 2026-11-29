@@ -14,6 +14,14 @@ uniform float intensity = 1.0;
 uniform float spin = 0.6;
 uniform float edge_width = 0.06;
 uniform float fade = 1.0;
+// Whose zone: an outer band in the caster's team color. `hostile` (1 when
+// the caster is not on the viewer's team) makes the band pulse and adds
+// inward ticks, so enemy zones read as danger at a glance.
+uniform vec4 team_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);
+uniform float hostile = 0.0;
+// What the zone does, drawn as the rim's pattern: 0 solid (damage),
+// 1 hazard dashes (hard crowd control), 2 dots (slow).
+uniform int rim_style = 0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -103,9 +111,37 @@ void fragment() {
 	float t = TIME;
 	float m = clamp(motif(p, r, a, t), 0.0, 1.0);
 	float filled = step(r, progress);
-	float body = m * (0.35 + 0.65 * filled) * intensity + 0.12 * filled;
-	float rim = smoothstep(1.0 - edge_width - 0.02, 1.0 - edge_width, r);
+	bool teamed = team_color.a > 0.0;
+	bool foe = teamed && hostile > 0.5;
+	// With a team band the effect's own rim moves in, leaving a dark gap.
+	float outer = teamed ? (foe ? 0.8 : 0.88) : 1.0;
+	float body = m * (0.35 + 0.65 * filled) * intensity * step(r, outer) + 0.12 * filled * step(r, outer);
+	float rim = smoothstep(outer - edge_width - 0.02, outer - edge_width, r) * step(r, outer);
+	float seg = a / 6.2831853 * 24.0;
+	if (rim_style == 1) {
+		// Hazard dashes crawling around the rim.
+		rim *= step(0.45, fract(seg + t * 0.6));
+	} else if (rim_style == 2) {
+		float c = length(vec2((fract(seg * 1.5 - t * 0.4) - 0.5) * 0.18, (r - outer + edge_width * 0.5) / max(edge_width, 0.01)));
+		rim = (1.0 - smoothstep(0.35, 0.5, c)) * step(r, outer);
+	}
 	vec3 col = color.rgb * body + edge_color.rgb * rim * 1.6;
+	float alpha = body * 0.85 + rim;
+	if (teamed) {
+		// Allies: a thin steady band. Enemies: a thick pulsing band with
+		// teeth pointing in, so danger reads before the colors do.
+		float band = foe ? smoothstep(0.9, 0.915, r) : smoothstep(0.94, 0.955, r);
+		float pulse = foe ? 0.8 + 0.2 * sin(t * 7.0) : 0.55;
+		float tooth = 0.0;
+		if (foe) {
+			float ta = abs(fract(a / 6.2831853 * 16.0) - 0.5) * 2.0;
+			tooth = step(ta, (r - 0.82) / 0.08) * step(0.82, r) * step(r, 0.9);
+			col += team_color.rgb * 0.06 * filled;
+			alpha += 0.06 * filled;
+		}
+		col += team_color.rgb * max(band, tooth) * 1.8 * pulse;
+		alpha += max(band, tooth) * pulse;
+	}
 	ALBEDO = col;
-	ALPHA = clamp((body * 0.85 + rim) * fade, 0.0, 1.0);
+	ALPHA = clamp(alpha * fade, 0.0, 1.0);
 }
