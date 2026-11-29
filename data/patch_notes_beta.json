@@ -7,7 +7,7 @@
 			"commit": "7b83378",
 			"title": "Chorus protects the team: a new shielding passive and an instant, cleansing ultimate",
 			"notes": [
-				"Chorus, Harmonics (passive): no longer refunds mana. Casting an ability now shields Chorus and allied Voyagers within 7 m for 30 (+7 per level) + 15% NRG for 2.5 s. 8 s cooldown.",
+				"Chorus, Harmonics (passive): no longer refunds mana. Chorus's casts now alternate between two chords. Resonance shields Chorus and allied Voyagers within 7 m for 30 (+7 per level) + 15% NRG for 3 s. Dissonance strips 8% armor from enemy Voyagers within 7 m for 3 s, stacking up to 3 times. 2 s cooldown.",
 				"Chorus, Broadcast (ultimate): the map-wide heal now lands instantly instead of over 4 s, and also removes stuns, slows and silences from every ally it heals."
 			]
 		},
