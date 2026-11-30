@@ -1,0 +1,136 @@
+"""The relay-mailbox: a private GitHub repo that project threads and the bot share.
+
+Threads commit files to outbox/ (with the GitHub contents API); the bot pulls
+the repo, posts what it finds, and moves each file to sent/ or failed/. The bot
+also writes feedback archives and a heartbeat there. All git work is blocking,
+so the bot calls these methods through asyncio.to_thread.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+from dataclasses import dataclass, field
+
+ATTACH_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".zip"}
+MAX_ATTACH = int(9.5 * 1024 * 1024)
+
+
+@dataclass
+class OutboxBatch:
+    """What one pass over outbox/ found."""
+    items: list[pathlib.Path] = field(default_factory=list)      # LIVE:/BETA: item files
+    statuses: list[pathlib.Path] = field(default_factory=list)   # *-status.txt checklists
+    attachments: list[tuple[pathlib.Path, pathlib.Path | None]] = field(default_factory=list)  # (file, caption)
+
+
+def scan_outbox(outbox: pathlib.Path) -> OutboxBatch:
+    batch = OutboxBatch()
+    if not outbox.is_dir():
+        return batch
+    files = sorted(p for p in outbox.iterdir() if p.is_file() and not p.name.startswith("."))
+    names = {p.name for p in files}
+    for p in files:
+        ext = p.suffix.lower()
+        if ext in ATTACH_EXT:
+            cap = outbox / (p.name + ".caption")
+            batch.attachments.append((p, cap if cap.name in names else None))
+        elif ext == ".txt":
+            (batch.statuses if p.name.endswith("-status.txt") else batch.items).append(p)
+    return batch
+
+
+def scan_ops(folder: pathlib.Path) -> list[tuple[pathlib.Path, dict | Exception]]:
+    """ops/*.json requests, oldest first; a file that isn't valid JSON comes back as its error."""
+    out: list = []
+    if not folder.is_dir():
+        return out
+    for p in sorted(folder.glob("*.json")):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("an op file must hold a JSON object")
+            out.append((p, data))
+        except Exception as e:  # report it instead of retrying forever
+            out.append((p, e))
+    return out
+
+
+class Mailbox:
+    def __init__(self, path: str | os.PathLike, remote: str, ssh_key: str | None = None, branch: str = "main"):
+        self.path = pathlib.Path(path)
+        self.remote = remote
+        self.branch = branch
+        self.env = dict(os.environ)
+        if ssh_key:
+            known = self.path.parent / "known_hosts"
+            self.env["GIT_SSH_COMMAND"] = (
+                f"ssh -i {ssh_key} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "
+                f"-o UserKnownHostsFile={known}")
+        self.env.setdefault("GIT_AUTHOR_NAME", "Relay Keeper")
+        self.env.setdefault("GIT_AUTHOR_EMAIL", "relay-keeper@users.noreply.github.com")
+        self.env["GIT_COMMITTER_NAME"] = self.env["GIT_AUTHOR_NAME"]
+        self.env["GIT_COMMITTER_EMAIL"] = self.env["GIT_AUTHOR_EMAIL"]
+
+    # -- git plumbing -------------------------------------------------------
+    def _git(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(self.path), *args], env=self.env, check=check,
+                              capture_output=True, text=True, timeout=120)
+
+    def ensure_clone(self) -> None:
+        if (self.path / ".git").is_dir():
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "--depth", "50", self.remote, str(self.path)], env=self.env,
+                       check=True, capture_output=True, text=True, timeout=300)
+
+    def pull(self) -> None:
+        self.ensure_clone()
+        self._git("fetch", "origin", self.branch)
+        # The bot commits only its own moves and archives; rebase them on top.
+        r = self._git("rebase", f"origin/{self.branch}", check=False)
+        if r.returncode != 0:
+            self._git("rebase", "--abort", check=False)
+            self._git("reset", "--hard", f"origin/{self.branch}")
+
+    def push(self, message: str) -> bool:
+        """Commit everything changed and push. Returns False if nothing changed."""
+        self._git("add", "-A")
+        if self._git("diff", "--cached", "--quiet", check=False).returncode == 0:
+            return False
+        self._git("commit", "-q", "-m", message)
+        for _ in range(3):
+            if self._git("push", "-q", "origin", f"HEAD:{self.branch}", check=False).returncode == 0:
+                return True
+            self._git("fetch", "origin", self.branch)
+            self._git("rebase", f"origin/{self.branch}", check=False)
+        raise RuntimeError("could not push to the mailbox")
+
+    # -- folders ------------------------------------------------------------
+    @property
+    def outbox(self) -> pathlib.Path:
+        return self.path / "outbox"
+
+    def move(self, f: pathlib.Path, dest: str, note: str | None = None) -> None:
+        """Move an outbox file to sent/ or failed/, with an optional .result note."""
+        target = self.path / dest
+        target.mkdir(exist_ok=True)
+        shutil.move(str(f), str(target / f.name))
+        if note:
+            (target / (f.name + ".result")).write_text(note + "\n", encoding="utf-8")
+
+    def write(self, rel: str, text: str, append: bool = False) -> None:
+        p = self.path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "a" if append else "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+
+    def write_json(self, rel: str, data) -> None:
+        self.write(rel, json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+
+    def heartbeat(self, info: dict) -> None:
+        info = dict(info, at=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        self.write_json("status/heartbeat.json", info)
