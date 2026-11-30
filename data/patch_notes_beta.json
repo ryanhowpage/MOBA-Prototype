@@ -3,6 +3,22 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"commit": "monolith-rework",
+			"title": "Monolith rework: Gravity Hook, pulling Grav Well, bursting Mass Shell and a dragging Singularity",
+			"notes": [
+				"Monolith, Dense Core (passive): keeps its bonus Kinetic Resist, Energy Resist and health, and adds Event Horizon: enemies (not structures) within 2.5 m of Monolith are slowed by 10% while they stay there.",
+				"Monolith, Q, Grav Well: when it lands, every enemy it hits is now pulled up to 1.5 m in toward Monolith. Slow 40% to 35%. Damage, cooldown and cost (35 mana) unchanged. New stamp animation and sound, and the icon shows the pull.",
+				"Monolith, W, Mass Shell: when the shield runs out on its own, what's left of it bursts for 30% of that amount as energy damage to enemies within 3 m. A shield that was fully broken doesn't burst. Shield, cooldown and cost (55 mana) unchanged. New plate-lock animation and cast effect, a hexagonal burst effect and its own burst sound.",
+				"Monolith, E: Displacement is replaced by Gravity Hook. Monolith pulls every enemy within 4 m in to melee range, dealing 50 (+20 per rank) + 30% NRG energy damage and slowing them 30% for 1 s, so Grav Well always lands after it. Cooldown 14 s (-0.5 s per rank), 55 mana (unchanged). New animation, collapsing-ring effect, sound and icon.",
+				"Monolith, R, Singularity: goes off after 1 s (was 1.5 s), and while it charges it drags enemies inside toward its center at 2.4 m/s, so they can't simply walk out from the middle (from near the rim they still can). Stun, damage, range and cost (100 mana) unchanged. New charge animation, spiral drag effect, sound and icon.",
+				"Monolith's full Q, W, E and R still costs 245 mana, 52% of his level 6 pool after the mana rebalance.",
+				"Monolith talents: Inversion is now Deep Hook (Gravity Hook reaches and pulls 1.5 m farther). Event Push is now Tidal Lock (Gravity Hook stuns for 0.5 s). Collapse makes Singularity go off 0.4 s sooner (was 0.6 s, since the base charge is shorter now).",
+				"Monolith bots use Gravity Hook only on enemy Voyagers 2.5 m or more away (not on minions), then follow with Grav Well. Monolith's Voyager select description and README row match the new kit.",
+				"Online: the pulls, the Singularity drag, the animations, effects and sounds all show for every player, including Mass Shell's burst sound. Protocol version 43 on BETA."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Mana rebalance: bigger pools, regen that grows with level, cheaper high-drain abilities",
 			"notes": [
 				"Every Voyager's mana regen now grows with level instead of staying flat all match. Every mana pool is bigger, and abilities that drained mana fastest cost less. Ultimate costs are unchanged. Goal: a full Q, W, E and R costs about half your bar at level 6, and an empty bar refills in about 100 seconds without items (it used to take 2 to 3 minutes).",
