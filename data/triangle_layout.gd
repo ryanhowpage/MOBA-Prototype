@@ -11,7 +11,15 @@ extends MapLayout
 ## other two lanes are that path turned like the bases. lane_tower_distances
 ## holds one entry for every lane. salvage_pit is unused (see drone_pocket),
 ## relay_pit is the center. minor_camps / major_camps are blue's jungle zone
-## only (one zone per team). rocks are blue's zone only.
+## only (one zone per team), turned for red and green.
+##
+## Terrain (blocks, clouds) is given for one sixth of the map: the wedge
+## between blue's axis (the line from the center through blue's base) and the
+## line from the center toward the drone pocket between blue and red (x = 0,
+## z > 0). Each piece is reflected across blue's axis, then both are turned
+## for red and green, so all three jungles match and each is its own mirror
+## image. Keep pieces inside the wedge, 1.3 m or more from its two edges so a
+## piece and its reflection keep a 2.6 m gap. rocks and walls are unused.
 
 @export_group("Triangle")
 ## Salvage drone pocket between blue's and red's jungles. The other two
@@ -38,6 +46,37 @@ static func turn(p: Vector2, team: int) -> Vector2:
 	if team < 0 or team > 2:
 		return p
 	return p.rotated(team_angle(team))
+
+
+## `p` reflected across blue's axis (the line from the center through blue's
+## fountain).
+func mirror(p: Vector2) -> Vector2:
+	var a := 2.0 * fountain.angle()
+	return Vector2(p.x * cos(a) + p.y * sin(a), p.x * sin(a) - p.y * cos(a))
+
+
+## The six images of wedge polygon `poly` (see the terrain note above): for
+## each team, the polygon and its reflection, all wound clockwise like
+## Terrain.mirrored_blocks.
+func zone_images(poly: PackedVector2Array) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for t in 3:
+		for reflect in [false, true]:
+			var img := PackedVector2Array()
+			for v in poly:
+				img.append(turn(mirror(v) if reflect else v, t))
+			if not Geometry2D.is_polygon_clockwise(img):
+				img.reverse()
+			out.append(img)
+	return out
+
+
+## Every block (or cloud, for `clouds`) on the map, from the wedge pieces.
+func all_images(pieces: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for poly in pieces:
+		out.append_array(zone_images(poly))
+	return out
 
 
 func world(p: Vector2, team: int) -> Vector3:

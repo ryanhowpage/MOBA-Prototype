@@ -415,6 +415,9 @@ func _process(_delta: float) -> void:
 
 ## "Relic: Railcharge II" plus the active's state, or the loadout before a win.
 func _relic_text() -> String:
+	# No Relay gate on this mode (The Delta): no relics to win.
+	if champ.relic == null and not Game.mode_rules().relay_gate:
+		return ""
 	if champ.relic == null:
 		var names := PackedStringArray()
 		for r in champ.relic_loadout:
@@ -436,6 +439,9 @@ func _connect_team_systems() -> void:
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
+	if ts.reactor != null:
+		ts.reactor.opened.connect(func(): notice(CaptureReactor.open_notice(), ThreeLaneMap.PIT_GLOW))
+		ts.reactor.captured.connect(func(t): notice(CaptureReactor.capture_notice(t, ts.reactor.rules), Game.team_color(t)))
 	ts.gate_ready.connect(func(): notice("The Relay gate is ready: G at the gate to start the fight", ThreeLaneMap.PIT_GLOW))
 	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): %s can follow" % [who.unit_name, Game.team_name(t), "either team" if Game.team_count == 2 else "any team"], Game.team_color(t)))
 	ts.gate_fight_ended.connect(func(w):

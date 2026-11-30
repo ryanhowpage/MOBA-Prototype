@@ -2,7 +2,8 @@ extends Node
 ## Takes screenshots of the 3v3v3 triangle map for review (needs a display, not --headless):
 ##   godot --path . res://tests/screenshot_3v3v3.tscn -- /tmp/shots
 ## Saves select.png (champion select in 3v3v3), base.png (start), lane.png (a
-## lane fight), scoreboard.png (Tab) and overview.png (camera pulled far back
+## lane fight), scoreboard.png (Tab), jungle.png (blue's jungle), reactor.png
+## (charging the center reactor) and overview.png (camera pulled far back
 ## over the whole triangle) into the folder given.
 
 var _dir := "user://"
@@ -42,6 +43,18 @@ func _start() -> void:
 	await _frames(5)
 	await _shot("scoreboard.png")
 	Input.action_release("scoreboard")
+	# Blue's jungle (blocks, brush and camps) and the reactor at the center, open.
+	Game.player.global_position = Game.map_info["camps"][1].global_position + Vector3(2, 0, 2)
+	Game.player._last_pos = Game.player.global_position
+	await _frames(20)
+	await _shot("jungle.png")
+	var ts = Game.team_systems
+	if ts != null and ts.reactor != null:
+		Game.match_time = ts.reactor.rules.open_seconds + 1.0
+		Game.player.global_position = ts.reactor.global_position + Vector3(2, 0, 3)
+		Game.player._last_pos = Game.player.global_position
+		await _frames(90)
+		await _shot("reactor.png")
 	var cam: CameraRig = Game.camera
 	cam.follow = null
 	cam.locked = false

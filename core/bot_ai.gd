@@ -2353,6 +2353,14 @@ func _try_objective(hp_ratio: float) -> bool:
 			return _do_drones(plan, hp_ratio)
 		"gate":
 			return _do_gate(plan)
+		"reactor":
+			# Stand in the ring (spread out a little) to charge it.
+			var spot := Game.push_out_of_rocks(p + Vector3(hold_z, 0.0, -hold_z) * 0.8, champ.radius)
+			if Game.flat_dist(champ.global_position, spot) > 1.0 and not champ.is_winding_up():
+				champ.order_move(spot)
+			elif _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) < champ.attack_range + 1.0:
+				_fight(enemy, hp_ratio)
+			return true
 		"defend_major":
 			var m = _weakest_alive(plan.target_camp.monsters) if is_instance_valid(plan.target_camp) else null
 			if m == null:

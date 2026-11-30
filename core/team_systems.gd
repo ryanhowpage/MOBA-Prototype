@@ -31,7 +31,10 @@ var cells: Array = []
 ## Planted Signal Cell beacons.
 var beacons: Array = []
 
-## Salvage drones.
+## Salvage drones. False on modes without them (ModeRules.salvage_drones):
+## then drone_timer stays INF and second_pack_time() stands in for the
+## second pack where the Relay gate and base teleport wait for it.
+var drones_on := true
 var drone_packs_spawned := 0
 ## Packs each team has taken.
 var packs_taken := [0, 0, 0]
@@ -39,6 +42,8 @@ var drones: Array = []
 var drop: SalvageDrop = null
 ## Seconds until the next pack spawns; < 0 while a pack (or its drop) is up.
 var drone_timer := 0.0
+## The capture reactor (The Delta), or null on maps without one.
+var reactor: CaptureReactor = null
 ## Base teleports completed this match (for tests and stats).
 var teleports_done := 0
 ## Match time at which each team's pool items unlock (INF until known).
@@ -57,6 +62,7 @@ var reinforced_waves := [0, 0, 0]
 
 ## Relay gate (objective B): "closed" until the second drone pack spawns,
 ## then "ready" (creature formed), "fight" (90 s) and "reforming" (3 min).
+## "off" for good on modes without the gate (ModeRules.relay_gate).
 var gate_state := "closed"
 ## The team that started the running fight (-1 when none).
 var gate_starting_team := -1
@@ -73,16 +79,31 @@ var _gate_label: Label3D = null
 
 func _ready() -> void:
 	Game.unit_died.connect(_on_unit_died)
-	drone_timer = rules.drones_first_spawn
-	_unlock_at = [rules.unlock_fallback, rules.unlock_fallback, rules.unlock_fallback]
+	drones_on = Game.mode_rules().salvage_drones
+	if drones_on:
+		drone_timer = rules.drones_first_spawn
+		_unlock_at = [rules.unlock_fallback, rules.unlock_fallback, rules.unlock_fallback]
+	else:
+		# No drones (The Delta): no pack ever spawns, and pool items unlock
+		# for everyone at the mode's time.
+		drone_timer = INF
+		var at: float = Game.mode_rules().pool_unlock_seconds
+		_unlock_at = [at, at, at]
 	buffs = load_buffs()
-	_build_relay_gate()
+	var r = Game.map_info.get("reactor")
+	reactor = r if r is CaptureReactor else null
+	if Game.mode_rules().relay_gate:
+		_build_relay_gate()
+	else:
+		gate_state = "off"
 
 
 func _process(delta: float) -> void:
 	if Game.game_over:
 		return
-	if drone_timer >= 0.0:
+	if reactor != null:
+		reactor.tick(delta)
+	if drone_timer >= 0.0 and drone_timer < INF:
 		drone_timer -= delta
 		if drone_timer <= 0.0:
 			drone_timer = -1.0
@@ -189,6 +210,26 @@ func _on_drop_expired() -> void:
 	drone_timer = rules.drones_respawn
 
 
+## True once the second Salvage drone pack has spawned or, without drones,
+## once the match reaches the time it would have (6:00 + 5:00 by default).
+func second_pack_passed() -> bool:
+	if drones_on:
+		return drone_packs_spawned >= 2
+	return Game.match_time >= second_pack_time()
+
+
+## Match time of the second drone pack on the schedule (drones off: when the
+## Relay gate and base teleport open).
+func second_pack_time() -> float:
+	return rules.drones_first_spawn + rules.drones_respawn
+
+
+## "11:00": when the Relay gate and base teleport open without drones.
+func _open_clock() -> String:
+	var t := int(second_pack_time())
+	return "%d:%02d" % [t / 60, t % 60]
+
+
 ## Seconds until `team` can buy items with pool gold (0 once unlocked).
 func pool_unlock_in(team: int) -> float:
 	return maxf(0.0, _unlock_at[team] - Game.match_time)
@@ -263,7 +304,7 @@ func interact(champ) -> String:
 ## Base teleport is open at the start of the match (opening window), then off
 ## until the second Salvage drone pack spawns, then on for good.
 func teleport_available() -> bool:
-	return Game.match_time < rules.teleport_opening_window or drone_packs_spawned >= 2
+	return Game.match_time < rules.teleport_opening_window or second_pack_passed()
 
 
 ## Where `team` can teleport to: the furthest standing allied tower on each
@@ -310,6 +351,8 @@ func nearest_destination(team: int, p: Vector3) -> Dictionary:
 ## Why `champ` can't base-teleport now, or "".
 func why_cannot_teleport(champ) -> String:
 	if not teleport_available():
+		if not drones_on:
+			return "Base teleport opens at %s" % _open_clock()
 		return "Base teleport opens when the second Salvage drone pack spawns"
 	if not champ.at_fountain():
 		return "Teleport only from inside your fountain"
@@ -543,7 +586,8 @@ func structure_damage_mult(team: int) -> float:
 func take_reinforced_wave(team: int, mults: Dictionary) -> bool:
 	var b = active_buff[team]
 	if reinforced_waves[team] <= 0 or b == null or b.effect != "wave":
-		return false
+		# A reactor capture (The Delta) empowers waves too.
+		return reactor != null and reactor.take_wave(team, mults)
 	reinforced_waves[team] -= 1
 	mults["hp"] = b.minion_hp_mult
 	mults["damage"] = b.minion_damage_mult
@@ -575,9 +619,11 @@ func _build_relay_gate() -> void:
 
 
 func _tick_relay_gate() -> void:
+	if gate_state == "off":
+		return
 	match gate_state:
 		"closed":
-			if drone_packs_spawned >= 2:
+			if second_pack_passed():
 				_form_creature()
 		"fight":
 			if Game.match_time >= gate_fight_ends_at:
@@ -593,6 +639,8 @@ func _tick_relay_gate() -> void:
 func gate_status_text() -> String:
 	match gate_state:
 		"closed":
+			if not drones_on:
+				return "Relay gate\nopens at %s" % _open_clock()
 			return "Relay gate\nopens with the 2nd Salvage drone pack"
 		"ready":
 			return "Relay gate ready\nG: start the fight (%d per player)" % rules.gate_start_cost
@@ -612,6 +660,8 @@ func _form_creature() -> void:
 
 
 func near_gate(champ) -> bool:
+	if gate_state == "off":
+		return false
 	return not Game.in_arena(champ.global_position) and Game.flat_dist(champ.global_position, _gate_pos()) <= rules.gate_use_range + champ.radius
 
 
@@ -630,6 +680,8 @@ func gate_entry_cost(champ) -> int:
 func why_cannot_enter(champ) -> String:
 	match gate_state:
 		"closed":
+			if not drones_on:
+				return "The Relay gate opens at %s" % _open_clock()
 			return "The Relay gate opens when the second Salvage drone pack spawns"
 		"reforming":
 			return "The creature reforms in %d s" % ceili(gate_reform_at - Game.match_time)

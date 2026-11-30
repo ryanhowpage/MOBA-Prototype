@@ -711,6 +711,12 @@ func _apply_private(me: Dictionary) -> void:
 	c.channel_label = me.channel_label
 	if me.has("objectives"):
 		c.objective_timers = me["objectives"]
+	var rs: Dictionary = me.get("reactor", {})
+	if not rs.is_empty():
+		var reactor = Game.map_info.get("reactor")
+		if reactor is CaptureReactor:
+			reactor.visual_only = true
+			reactor.apply_state(rs)
 	if me.has("relic"):
 		_set_relic(c, me["relic"])
 	if me.has("buffs"):

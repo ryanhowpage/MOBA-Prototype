@@ -520,6 +520,10 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			if _is_me(unit):
 				play_ui("respawn")
 				play_voice_for(unit, "respawn")
+		"reactor_open":
+			play_ui("relay_gate_spawn")
+		"reactor_captured":
+			play_ui("relay_gate_taken")
 		"relay_gate_spawn":
 			play_ui("relay_gate_spawn")
 			play_announcer("relay_gate_spawn")

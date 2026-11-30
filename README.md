@@ -40,6 +40,23 @@ uses `champion` in file, class and data names (`entities/champion.gd`,
 > defaults in `data/mode_rules.gd` (1.0x, no elimination gold, no final-duel
 > boosts). Test:
 > `godot --headless --path . res://tests/delta_elimination_smoke.tscn`.
+>
+> **The Delta's map and objective.** The triangle is about 20% larger than
+> it was (96 m lanes, outer towers 32 m from each base) and has terrain like
+> Relay Prime: solid hull blocks shape each jungle, brush clouds hide you,
+> and a rim plus a walkable outline (`Game.map_bounds`) keeps everyone on the
+> deck. Terrain is laid out once in `data/map/triangle.tres` for one sixth of
+> the map and mirrored and turned, so all three jungles match. There are no
+> Salvage drones, Relay gate or relics on The Delta (`salvage_drones`,
+> `relay_gate` in `delta.tres`); base teleport opens at 11:00 and pool items
+> unlock at 18:00. Lane minions pay 30% more (`minion_gold_mult`) and camps
+> read `data/map/delta_*_camp.tres`. Its objective is the **Reactor** at the
+> center (`entities/capture_reactor.gd`, numbers in `data/reactor_rules.tres`):
+> it opens at 8:00; stand in its ring with no enemy Voyager there for 20 s to
+> capture it (two teams in it freeze the charge, leaving drains yours) for
+> 150 gold each, 150 pool gold and 3 empowered waves; it recharges after 3
+> minutes. Tests: `res://tests/triangle_map_smoke.tscn`,
+> `res://tests/reactor_smoke.tscn`, `res://tests/three_team_objectives_smoke.tscn`.
 
 
 One lane, played offline with and against bots. Phase 1 asked whether laning

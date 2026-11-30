@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ReactorRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/reactor_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+display_name = "Reactor"
+open_seconds = 480.0
+radius = 6.0
+capture_seconds = 20.0
+decay_per_second = 1.5
+reform_seconds = 180.0
+gold_each = 150
+pool_gold = 150
+waves = 3
+minion_hp_mult = 1.35
+minion_damage_mult = 1.35
