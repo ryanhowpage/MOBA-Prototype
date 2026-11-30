@@ -37,6 +37,7 @@ uniform float half_width = 4.5;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#AA
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -53,27 +54,27 @@ void fragment() {
 	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
 	vec2 cell = floor(l / plate);
 	vec2 f = fract(l / plate);
-	float seam = 1.0 - step(0.025, f.x) * step(f.x, 0.975) * step(0.04, f.y) * step(f.y, 0.96);
+	float seam = max(aa_line(min(f.x, 1.0 - f.x), 0.025), aa_line(min(f.y, 1.0 - f.y), 0.04));
 	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
 	// Wear: worn grime in world space, and scuffs dragged along the lane.
 	float grime = noise(world_pos.xz * 0.11) * 0.6 + noise(world_pos.xz * 0.37) * 0.4;
 	col *= 0.78 + 0.34 * grime;
 	float scuff = noise(vec2(l.x * 0.12, l.y * 2.6) + 4.0);
-	col *= 1.0 - 0.18 * smoothstep(0.62, 0.85, scuff) * step(abs(l.y), half_width - 0.6);
-	col *= 0.93 + 0.12 * noise(world_pos.xz * 3.7);
+	col *= 1.0 - 0.18 * smoothstep(0.62, 0.85, scuff) * (1.0 - aa_step(half_width - 0.6, abs(l.y)));
+	col *= 0.99 + 0.12 * (noise(world_pos.xz * 3.7) - 0.5) * aa_detail(world_pos.xz, 3.7);
 	// Bolts at each plate's corners and a raised lip along the lane edges.
 	vec2 fe = min(f, 1.0 - f) * plate;
-	float bolt = 1.0 - smoothstep(0.05, 0.08, length(fe - vec2(0.28)));
-	col = mix(col, hull_col * 1.8, bolt * step(fe.x, 0.5) * step(fe.y, 0.5));
+	float bolt = aa_soft_line(0.05, 0.08, length(fe - vec2(0.28)));
+	col = mix(col, hull_col * 1.8, bolt * (1.0 - aa_step(0.5, fe.x)) * (1.0 - aa_step(0.5, fe.y)));
 	col = mix(col, seam_col, seam * 0.8);
 	float edge = abs(l.y);
-	col *= 1.0 + 0.35 * smoothstep(half_width - 0.7, half_width - 0.45, edge) * (1.0 - smoothstep(half_width - 0.45, half_width - 0.35, edge));
-	float strip = smoothstep(half_width - 0.3, half_width - 0.24, edge) * (1.0 - smoothstep(half_width - 0.18, half_width - 0.12, edge));
+	col *= 1.0 + 0.35 * aa_smooth(half_width - 0.7, half_width - 0.45, edge) * (1.0 - aa_smooth(half_width - 0.45, half_width - 0.35, edge));
+	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
 	float side = (world_pos.x - world_pos.z) * 0.7071;
 	vec3 team = side < 0.0 ? blue_col : red_col;
 	float fade = smoothstep(0.0, 6.0, abs(side));
 	vec3 glow = team * strip * fade * 1.1;
-	float mid = 1.0 - smoothstep(0.06, 0.12, abs(side));
+	float mid = aa_soft_line(0.06, 0.12, abs(side));
 	glow += mid_col * mid * 0.9;
 	ALBEDO = col;
 	ROUGHNESS = 0.55;
@@ -93,6 +94,7 @@ uniform float river_len = 100.0;
 uniform float half_width = 5.0;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#AA
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -237,7 +239,7 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	ground.mesh = plane
 	var neb := ShaderMaterial.new()
 	neb.shader = Shader.new()
-	neb.shader.code = LaneMap.NEBULA_SHADER
+	neb.shader.code = ShaderAA.code(LaneMap.NEBULA_SHADER)
 	neb.set_shader_parameter("void_col", DarkRelay.VOID)
 	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
 	ground.material_override = neb
@@ -256,7 +258,7 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	river.rotation.y = atan2(-1.0, 1.0)
 	var rmat := ShaderMaterial.new()
 	rmat.shader = Shader.new()
-	rmat.shader.code = RIVER_SHADER
+	rmat.shader.code = ShaderAA.code(RIVER_SHADER)
 	rmat.set_shader_parameter("deep_col", DarkRelay.VOID.lightened(0.04))
 	rmat.set_shader_parameter("flow_col", DarkRelay.NEBULA)
 	rmat.set_shader_parameter("river_len", rlen)
@@ -282,7 +284,7 @@ static func _lane_strip(parent: Node3D, lane: Lane) -> void:
 		mi.rotation.y = atan2(-d.z, d.x)
 		var mat := ShaderMaterial.new()
 		mat.shader = Shader.new()
-		mat.shader.code = LANE_SHADER
+		mat.shader.code = ShaderAA.code(LANE_SHADER)
 		mat.set_shader_parameter("hull_col", DarkRelay.HULL)
 		mat.set_shader_parameter("seam_col", DarkRelay.VOID)
 		mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))

@@ -70,6 +70,7 @@ uniform float river_half = 5.0;
 uniform float map_half = 58.0;
 varying vec3 world_pos;
 #NOISE
+#AA
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -85,16 +86,18 @@ void fragment() {
 	float h = hash(cell);
 	vec2 fe = min(lp, plate - lp);
 	float e = min(fe.x, fe.y);
-	float seam = 1.0 - smoothstep(0.03, 0.08, e);
-	float lip = smoothstep(0.08, 0.14, e) * (1.0 - smoothstep(0.14, 0.3, e));
+	float seam = aa_soft_line(0.03, 0.08, e);
+	float lip = aa_smooth(0.08, 0.14, e) * (1.0 - aa_smooth(0.14, 0.3, e));
 
 	vec3 col = hull_col * (0.82 + 0.3 * h);
 	float rough = 0.72;
 	// Inset panel inside the plate for the special types.
-	float inset = step(0.45, fe.x) * step(0.45, fe.y);
+	float inset = aa_step(0.45, fe.x) * aa_step(0.45, fe.y);
 	if (h > 0.84) {
-		// Grating: dark slots.
-		float slot = step(0.55, fract(lp.x * 2.5));
+		// Grating: dark slots (45% of each 0.4 m), blending to their
+		// average shade when too fine to draw.
+		float sd = abs(fract(lp.x * 2.5 + 0.5 - 0.775) - 0.5);
+		float slot = mix(0.45, 1.0 - aa_step(0.225, sd), aa_detail(lp, 2.5));
 		col *= mix(1.0, mix(0.35, 0.95, slot), inset);
 		rough = mix(rough, 0.5, inset);
 	} else if (h > 0.72) {
@@ -102,31 +105,32 @@ void fragment() {
 		vec2 hp = lp * vec2(3.0, 3.46);
 		vec2 hc = floor(hp);
 		vec2 hf = fract(hp) - 0.5;
-		float hx = step(0.38, max(abs(hf.x) * 1.15 + abs(hf.y) * 0.6, abs(hf.y) * 1.2));
+		float hx = aa_step(0.38, max(abs(hf.x) * 1.15 + abs(hf.y) * 0.6, abs(hf.y) * 1.2));
+		hx = mix(0.4, hx, aa_detail(hp, 1.0));
 		col *= mix(1.0, mix(0.6, 1.05, 1.0 - hx), inset);
 	} else if (h < 0.07) {
 		// Vent: three slots across the plate.
 		float vy = abs(fract(lp.y / plate.y * 3.0) - 0.5);
-		float vent = step(0.3, vy) * step(1.2, fe.x);
+		float vent = aa_step(0.3, vy) * aa_step(1.2, fe.x);
 		col *= 1.0 - 0.55 * vent;
 	}
 	// Wear: broad grime, fine speckle, violet stains.
 	float grime = fbm(p * 0.07);
 	col *= 0.72 + 0.4 * grime;
-	col *= 0.9 + 0.16 * noise(p * 3.1);
+	col *= 1.0 + 0.16 * (noise(p * 3.1) - 0.5) * aa_detail(p, 3.1);
 	float stain = smoothstep(0.55, 0.78, fbm(p * 0.045 + 13.0));
 	col = mix(col, col * vec3(0.95, 0.82, 1.2), stain);
 	col += hull_col * lip * 0.22;
 	col = mix(col, seam_col, seam * 0.85);
 	// Bolts near each plate corner.
-	float bolt = 1.0 - smoothstep(0.05, 0.075, length(fe - vec2(0.32)));
-	col = mix(col, hull_col * 1.9, bolt * step(fe.x, 0.6) * step(fe.y, 0.6));
+	float bolt = aa_soft_line(0.05, 0.075, length(fe - vec2(0.32)));
+	col = mix(col, hull_col * 1.9, bolt * (1.0 - aa_step(0.6, fe.x)) * (1.0 - aa_step(0.6, fe.y)));
 
 	// River banks: the deck sinks into shadow toward the channel.
 	float rd = abs(p.x - p.y) * 0.70710678;
 	float bank = 1.0 - smoothstep(river_half - 0.5, river_half + 3.5, rd);
 	col *= 1.0 - 0.55 * bank;
-	float rlip = smoothstep(river_half + 0.05, river_half + 0.2, rd) * (1.0 - smoothstep(river_half + 0.2, river_half + 0.45, rd));
+	float rlip = aa_smooth(river_half + 0.05, river_half + 0.2, rd) * (1.0 - aa_smooth(river_half + 0.2, river_half + 0.45, rd));
 
 	// Base plazas: cleaner, lighter plating inside a team-colored ring.
 	float db = distance(p, blue_base);
@@ -135,8 +139,8 @@ void fragment() {
 	float in_r = 1.0 - smoothstep(plaza_radius - 0.6, plaza_radius, dr);
 	col = mix(col, col * 1.3 + blue_col * 0.025, in_b);
 	col = mix(col, col * 1.3 + red_col * 0.025, in_r);
-	float ring_b = 1.0 - smoothstep(0.05, 0.16, abs(db - plaza_radius));
-	float ring_r = 1.0 - smoothstep(0.05, 0.16, abs(dr - plaza_radius));
+	float ring_b = aa_soft_line(0.05, 0.16, abs(db - plaza_radius));
+	float ring_r = aa_soft_line(0.05, 0.16, abs(dr - plaza_radius));
 
 	// Edge of the deck: a darker band inside the rim wall.
 	float edge = max(abs(p.x), abs(p.y));
@@ -166,6 +170,7 @@ uniform float vein_energy = 1.4;
 varying vec3 world_pos;
 varying vec3 wnormal;
 #NOISE
+#AA
 #FOG
 
 void vertex() {
@@ -183,7 +188,7 @@ void fragment() {
 	col *= 1.0 - 0.4 * crater;
 	// Dust settles on top faces.
 	col = mix(col, col * 1.35 + vec3(0.02, 0.02, 0.04), clamp(wnormal.y, 0.0, 1.0) * 0.6);
-	float vein = 1.0 - smoothstep(0.0, 0.03, abs(noise3(wp * 0.8 + 2.0) - 0.5));
+	float vein = aa_soft_line(0.0, 0.03, abs(noise3(wp * 0.8 + 2.0) - 0.5));
 	float fog = fog_amount(wp.xz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = mix(col, fog_col, fog * 0.85);
@@ -205,6 +210,7 @@ uniform float stripe = 0.0;
 varying vec3 world_pos;
 varying vec3 local_pos;
 #NOISE
+#AA
 #FOG
 
 void vertex() {
@@ -216,7 +222,8 @@ void fragment() {
 	float n = noise3(world_pos * 4.0);
 	vec3 col = albedo * (0.75 + 0.45 * n);
 	// One hazard band across the middle of a crate.
-	float s = stripe * (1.0 - step(0.06, abs(local_pos.y))) * step(0.5, fract((local_pos.x + local_pos.z) * 4.0));
+	float sd = abs(fract((local_pos.x + local_pos.z) * 4.0 - 0.25) - 0.5);
+	float s = stripe * (1.0 - aa_step(0.06, abs(local_pos.y))) * (1.0 - aa_step(0.25, sd));
 	col = mix(col, vec3(0.42, 0.33, 0.14), s * 0.6);
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = mix(col, fog_col, fog * 0.85);
@@ -242,6 +249,7 @@ varying vec3 world_pos;
 varying vec3 local_pos;
 varying vec3 wnormal;
 #NOISE
+#AA
 #FOG
 
 void vertex() {
@@ -257,20 +265,20 @@ void fragment() {
 	float along = dot(world_pos.xz, normalize((MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xz));
 	float f = fract(along / 2.4);
 	float plate_id = floor(along / 2.4);
-	float seam = (1.0 - smoothstep(0.008, 0.02, min(f, 1.0 - f))) * (1.0 - top);
+	float seam = aa_soft_line(0.008, 0.02, min(f, 1.0 - f)) * (1.0 - top);
 	vec3 col = hull_col * (0.85 + 0.25 * hash(vec2(plate_id, 3.1)));
 	col *= 0.8 + 0.3 * noise(world_pos.xz * 0.9 + vec2(0.0, y * 3.0));
 	// Recessed band low on the side, and bolts above it.
-	float band = (1.0 - smoothstep(0.05, 0.07, abs(y - height * 0.32))) * (1.0 - top);
+	float band = aa_soft_line(0.05, 0.07, abs(y - height * 0.32)) * (1.0 - top);
 	col *= 1.0 - 0.45 * band;
 	float fb = abs(f - 0.5) * 2.4;
-	float bolt = (1.0 - smoothstep(0.035, 0.05, length(vec2(fb - 1.05, y - height * 0.62)))) * (1.0 - top);
+	float bolt = aa_soft_line(0.035, 0.05, length(vec2(fb - 1.05, y - height * 0.62))) * (1.0 - top);
 	col = mix(col, hull_col * 2.0, bolt);
 	col = mix(col, seam_col, seam * 0.85);
 	// Lighter top plate with a glowing line along each edge.
 	col = mix(col, hull_col * 1.45, top);
-	float edge = top * (1.0 - smoothstep(0.03, 0.07, half_thick - abs(local_pos.z)));
-	float lip = (1.0 - top) * (1.0 - smoothstep(0.02, 0.045, abs(y - (height - 0.1))));
+	float edge = top * (1.0 - aa_smooth(0.03, 0.07, half_thick - abs(local_pos.z)));
+	float lip = (1.0 - top) * aa_soft_line(0.02, 0.045, abs(y - (height - 0.1)));
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = mix(col, fog_col, fog * 0.85);
 	ROUGHNESS = 0.6;
@@ -295,6 +303,7 @@ uniform vec3 glow_col : source_color;
 uniform float height = 1.6;
 varying vec3 world_pos;
 #NOISE
+#AA
 #FOG
 
 void vertex() {
@@ -307,19 +316,19 @@ void fragment() {
 	float y = UV.y;
 	float f = fract(UV.x / 2.4);
 	float plate_id = floor(UV.x / 2.4);
-	float seam = (1.0 - smoothstep(0.008, 0.02, min(f, 1.0 - f))) * (1.0 - top);
+	float seam = aa_soft_line(0.008, 0.02, min(f, 1.0 - f)) * (1.0 - top);
 	vec3 col = hull_col * (0.85 + 0.25 * hash(vec2(plate_id, 5.3)));
 	col *= 0.8 + 0.3 * noise(world_pos.xz * 0.9 + vec2(0.0, y * 3.0));
-	float band = (1.0 - smoothstep(0.05, 0.07, abs(y - height * 0.3))) * (1.0 - top);
+	float band = aa_soft_line(0.05, 0.07, abs(y - height * 0.3)) * (1.0 - top);
 	col *= 1.0 - 0.45 * band;
 	col = mix(col, seam_col, seam * 0.85);
 	// Top: darker worn plating with faint grid seams.
 	vec2 g = fract(world_pos.xz / 3.0);
-	float gseam = 1.0 - smoothstep(0.01, 0.03, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
+	float gseam = aa_soft_line(0.01, 0.03, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
 	vec3 top_col = hull_col * (0.7 + 0.35 * fbm(world_pos.xz * 0.15));
 	top_col = mix(top_col, seam_col, gseam * 0.6);
 	col = mix(col, top_col, top);
-	float lip = (1.0 - top) * (1.0 - smoothstep(0.03, 0.06, abs(y - (height - 0.08))));
+	float lip = (1.0 - top) * aa_soft_line(0.03, 0.06, abs(y - (height - 0.08)));
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = mix(col, fog_col, fog * 0.85);
 	ROUGHNESS = 0.62;
@@ -331,7 +340,7 @@ void fragment() {
 
 static func _shader(code: String) -> Shader:
 	var s := Shader.new()
-	s.code = code.replace("#NOISE", NOISE_GLSL).replace("#FOG", FOG_GLSL)
+	s.code = ShaderAA.code(code.replace("#NOISE", NOISE_GLSL).replace("#FOG", FOG_GLSL))
 	return s
 
 
@@ -436,6 +445,7 @@ uniform float strength = 1.0;
 varying vec3 world_pos;
 varying float inner;
 #NOISE
+#AA
 #FOG
 
 void vertex() {

@@ -347,6 +347,9 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
 	sun.shadow_enabled = true
+	# The camera never sees more than ~60 m of ground, so spend the shadow
+	# map there: sharper shadow edges with less stair-stepping.
+	sun.directional_shadow_max_distance = 70.0
 	sun.light_color = Color(0.78, 0.84, 1.0)
 	sun.light_energy = 1.05
 	add_child(sun)

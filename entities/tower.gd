@@ -109,6 +109,10 @@ func _build_visual() -> void:
 	var reach := attack_range + radius
 	ring.inner_radius = reach - 0.06
 	ring.outer_radius = reach + 0.06
+	# A smooth circle: twice the default sides (the ring is flattened, so
+	# its cross-section needs few).
+	ring.rings = 128
+	ring.ring_segments = 6
 	_range_ring.mesh = ring
 	_range_ring.position.y = 0.03
 	_range_ring.scale.y = 0.05

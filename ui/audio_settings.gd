@@ -2,7 +2,8 @@ class_name AudioSettings
 extends CanvasLayer
 ## The Settings panel, opened and closed with F10 (Esc also closes it).
 ## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
-## switch) and a Brightness slider for the match picture. Combat text: damage numbers and "+N gold" on last hits
+## switch), a Brightness slider for the match picture and an Antialiasing
+## quality picker. Combat text: damage numbers and "+N gold" on last hits
 ## (visuals/combat_text.gd), saved with the display settings. Audio: one slider per bus (Master, Effects, Interface, Music,
 ## Voice) and a mute box. Controls: the Key bindings window
 ## (ui/keybind_menu.gd). Changes apply at once; the display mode saves
@@ -16,6 +17,7 @@ var _sliders := {}
 var _mute: CheckBox
 var _display_mode: OptionButton
 var _brightness: HSlider
+var _antialiasing: OptionButton
 var _damage_numbers: CheckBox
 var _gold_popups: CheckBox
 
@@ -60,6 +62,21 @@ func _ready() -> void:
 	_display_mode.item_selected.connect(func(i: int) -> void: Display.set_mode(i))
 	display_row.add_child(_display_mode)
 	Display.mode_changed.connect(func(m: int) -> void: _display_mode.select(m))
+	var aa_row := HBoxContainer.new()
+	aa_row.add_theme_constant_override("separation", 14)
+	box.add_child(aa_row)
+	var aa_label := Label.new()
+	aa_label.text = "Antialiasing"
+	aa_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	aa_row.add_child(aa_label)
+	_antialiasing = OptionButton.new()
+	for i in Display.AA_NAMES.size():
+		_antialiasing.add_item(Display.AA_NAMES[i], i)
+	_antialiasing.select(Display.antialiasing)
+	_antialiasing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_antialiasing.tooltip_text = "Smooths jagged edges on the map, Voyagers and effects. High looks best; pick a lower level if the match runs slowly."
+	_antialiasing.item_selected.connect(func(i: int) -> void: Display.set_antialiasing(i))
+	aa_row.add_child(_antialiasing)
 	var bright_row := HBoxContainer.new()
 	bright_row.add_theme_constant_override("separation", 14)
 	box.add_child(bright_row)
@@ -174,6 +191,7 @@ func set_open(open: bool) -> void:
 		_mute.set_pressed_no_signal(Audio.muted)
 		_display_mode.select(Display.mode)
 		_brightness.set_value_no_signal(Display.brightness)
+		_antialiasing.select(Display.antialiasing)
 		_damage_numbers.set_pressed_no_signal(Display.damage_numbers)
 		_gold_popups.set_pressed_no_signal(Display.gold_popups)
 		# Center it on the screen (anchors alone keep its top-left corner there).

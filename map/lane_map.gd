@@ -87,6 +87,7 @@ uniform vec3 haze_col : source_color;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#AA
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -115,7 +116,9 @@ void fragment() {
 	vec2 cell = floor(sp);
 	float s = hash(cell);
 	vec2 center = vec2(hash(cell + 7.1), hash(cell + 3.3)) * 0.8 + 0.1;
-	float dot_ = 1.0 - smoothstep(0.02, 0.06, length(fract(sp) - center));
+	// Pixel width from the unbroken coordinate: fract() jumps at cell edges.
+	float pw = max(length(fwidth(sp)), 1e-5);
+	float dot_ = (1.0 - smoothstep(0.04 - max(0.02, pw * 0.7), 0.04 + max(0.02, pw * 0.7), length(fract(sp) - center))) * clamp(0.08 / pw, 0.0, 1.0);
 	float star = step(0.9, s) * dot_ * (0.6 + 0.4 * sin(TIME * (1.0 + s * 3.0) + s * 40.0));
 	col += vec3(0.75, 0.8, 1.0) * star * 0.8;
 	ALBEDO = col;
@@ -137,6 +140,7 @@ uniform float half_width = 3.5;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#AA
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -148,17 +152,17 @@ void fragment() {
 	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
 	vec2 cell = floor(w / plate);
 	vec2 f = fract(w / plate);
-	float seam = 1.0 - step(0.025, f.x) * step(f.x, 0.975) * step(0.04, f.y) * step(f.y, 0.96);
+	float seam = max(aa_line(min(f.x, 1.0 - f.x), 0.025), aa_line(min(f.y, 1.0 - f.y), 0.04));
 	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
 	col = mix(col, seam_col, seam * 0.8);
 	// Guide strips: thin glowing bands just inside each edge.
 	float edge = abs(w.y);
-	float strip = smoothstep(half_width - 0.3, half_width - 0.24, edge) * (1.0 - smoothstep(half_width - 0.18, half_width - 0.12, edge));
+	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
 	vec3 team = w.x < 0.0 ? blue_col : red_col;
 	float fade = smoothstep(0.0, 6.0, abs(w.x));
 	vec3 glow = team * strip * fade * 1.1;
 	// Center line so you can read how far the wave has pushed.
-	float mid = 1.0 - smoothstep(0.05, 0.1, abs(w.x));
+	float mid = aa_soft_line(0.05, 0.1, abs(w.x));
 	glow += mid_col * mid * 0.9;
 	ALBEDO = col;
 	ROUGHNESS = 0.55;
@@ -175,7 +179,7 @@ static func _ground(parent: Node3D) -> void:
 	ground.mesh = plane
 	var neb := ShaderMaterial.new()
 	neb.shader = Shader.new()
-	neb.shader.code = NEBULA_SHADER
+	neb.shader.code = ShaderAA.code(NEBULA_SHADER)
 	neb.set_shader_parameter("void_col", DarkRelay.VOID)
 	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
 	ground.material_override = neb
@@ -189,7 +193,7 @@ static func _ground(parent: Node3D) -> void:
 	lane.position.y = 0.01
 	var plating := ShaderMaterial.new()
 	plating.shader = Shader.new()
-	plating.shader.code = LANE_SHADER
+	plating.shader.code = ShaderAA.code(LANE_SHADER)
 	plating.set_shader_parameter("hull_col", DarkRelay.HULL)
 	plating.set_shader_parameter("seam_col", DarkRelay.VOID)
 	plating.set_shader_parameter("blue_col", Color(0.3, 0.55, 1.0))

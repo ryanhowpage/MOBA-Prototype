@@ -273,7 +273,7 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 	ground.mesh = plane
 	var neb := ShaderMaterial.new()
 	neb.shader = Shader.new()
-	neb.shader.code = LaneMap.NEBULA_SHADER
+	neb.shader.code = ShaderAA.code(LaneMap.NEBULA_SHADER)
 	neb.set_shader_parameter("void_col", DarkRelay.VOID)
 	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
 	ground.material_override = neb
@@ -335,7 +335,7 @@ static func _lane_strip(parent: Node3D, lane: Lane) -> void:
 		mi.rotation.y = atan2(-d.z, d.x)
 		var mat := ShaderMaterial.new()
 		mat.shader = Shader.new()
-		mat.shader.code = LANE_SHADER
+		mat.shader.code = ShaderAA.code(LANE_SHADER)
 		mat.set_shader_parameter("hull_col", DarkRelay.HULL)
 		mat.set_shader_parameter("seam_col", DarkRelay.VOID)
 		mat.set_shader_parameter("a_col", Game.team_color(lane.team_a))
@@ -368,6 +368,7 @@ uniform float half_width = 4.5;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#AA
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -378,16 +379,16 @@ void fragment() {
 	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
 	vec2 cell = floor(l / plate);
 	vec2 f = fract(l / plate);
-	float seam = 1.0 - step(0.025, f.x) * step(f.x, 0.975) * step(0.04, f.y) * step(f.y, 0.96);
+	float seam = max(aa_line(min(f.x, 1.0 - f.x), 0.025), aa_line(min(f.y, 1.0 - f.y), 0.04));
 	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
 	col = mix(col, seam_col, seam * 0.8);
 	float edge = abs(l.y);
-	float strip = smoothstep(half_width - 0.3, half_width - 0.24, edge) * (1.0 - smoothstep(half_width - 0.18, half_width - 0.12, edge));
+	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
 	float side = dot(world_pos.xz - mid_point, axis);
 	vec3 team = side < 0.0 ? a_col : b_col;
 	float fade = smoothstep(0.0, 6.0, abs(side));
 	vec3 glow = team * strip * fade * 1.1;
-	glow += mid_col * (1.0 - smoothstep(0.06, 0.12, abs(side))) * 0.9;
+	glow += mid_col * aa_soft_line(0.06, 0.12, abs(side)) * 0.9;
 	ALBEDO = col;
 	ROUGHNESS = 0.55;
 	METALLIC = 0.3;
