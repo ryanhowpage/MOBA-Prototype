@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/spin_up_barrel.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "spin_up_barrel"
+display_name = "Spin-Up Barrel"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1600
+recipe = ["autoloader", "charged_rounds"]
+identity = "Attack speed ramps up"
+description = "A rotary barrel that never wants to stop.\n\nEach hit on an enemy Voyager gives +5% attack speed for 3 s, up to 6 stacks. At 6 stacks, attacks deal +20 kinetic damage on hit."
+unique = true
+attack_speed_pct = 0.3
+attack_damage = 10.0
+effect = "spin_up"
+effect_params = {"as_per_stack": 0.05, "max_stacks": 6.0, "duration": 3.0, "max_damage": 20.0}

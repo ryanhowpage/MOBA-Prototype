@@ -59,6 +59,28 @@ var lifesteal := 0.0
 ## Heals and shields this champion gives other champions are this much
 ## stronger (0.08 = 8%). From items.
 var heal_shield_power := 0.0
+## Spell drain: heals this share of ability damage dealt (area and
+## damage-over-time hits heal SPELL_DRAIN_AREA_SHARE of it). From items.
+var spell_drain := 0.0
+const SPELL_DRAIN_AREA_SHARE := 1.0 / 3.0
+## Harmonic Conduit (an ally's item): until this match time, your basic
+## attacks deal conduit_damage bonus energy damage on hit.
+var conduit_until := 0.0
+var conduit_damage := 0.0
+## Starlight Censer (an enemy's item): who marked this champion, until when,
+## and which of their allies already healed off this mark.
+var censer_by = null
+var censer_until := 0.0
+var censer_healed: Array = []
+## Item burns (Igniter Cell, Thermite Codex, Pyre Matrix): their own slot,
+## separate from Thermite Tag's burn. Energy damage in half-second ticks.
+var item_burn_dps := 0.0
+var item_burn_time := 0.0
+var item_burn_source = null
+var _item_burn_tick := 0.0
+## Whether the hit this champion just landed was an attack crit (read by
+## _on_attack_landed, after the crit flag is cleared).
+var _last_hit_crit := false
 ## heal_near_target passive: when each ally (instance id) can next be healed
 ## by it, in match time, and whether the passive's own heal is running.
 var _passive_heal_ready := {}
@@ -946,7 +968,7 @@ func _status_text() -> String:
 		return "  guarded"
 	if is_jammed():
 		return "  jammed"
-	if burn_time > 0.0:
+	if burn_time > 0.0 or item_burn_time > 0.0:
 		return "  burning"
 	return ""
 
@@ -1041,6 +1063,10 @@ func _simulate(delta: float) -> void:
 		wounded_time = maxf(0.0, wounded_time - delta)
 	if burn_time > 0.0:
 		_tick_burn(delta)
+		if not alive:
+			return
+	if item_burn_time > 0.0:
+		_tick_item_burn(delta)
 		if not alive:
 			return
 
@@ -1507,6 +1533,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	_refund_open[key] = a.refund_on_hit > 0.0
 	seen_abilities[key] = true
 	Game.emit_fx("cast", self, null, {"ability": a, "key": key, "point": target_point})
+	if inventory != null:
+		inventory.on_cast(a)
 	expose_from_cloud()
 	if model != null:
 		model.cast_key = key
@@ -1935,6 +1963,8 @@ func on_ability_hit(target) -> void:
 func on_support_or_damage(target) -> void:
 	if _in_passive_heal or puppet or target == null or not is_instance_valid(target) or target.is_ward:
 		return
+	if inventory != null and target != self and target.team == team and target.is_champion:
+		inventory.on_support(target)
 	_passive_event("support_or_damage", target)
 
 
@@ -1982,6 +2012,8 @@ func on_takedown(victim) -> void:
 		pet.on_owner_takedown()
 	Relics.on_takedown(self)
 	refund_takedown_cooldowns()
+	if inventory != null:
+		inventory.on_takedown()
 
 
 ## Called by Game when this champion assists on an enemy champion's death.
@@ -1991,6 +2023,8 @@ func on_assist(victim) -> void:
 	if p != null and p.include_assists:
 		_passive_event("takedown", victim)
 	refund_takedown_cooldowns()
+	if inventory != null:
+		inventory.on_takedown()
 
 
 ## takedown_refund talents (kills and assists on enemy champions): each
@@ -2560,6 +2594,7 @@ func recalculate_stats() -> void:
 	ability_haste = float(b.get("ability_haste", 0.0))
 	lifesteal = float(b.get("lifesteal", 0.0))
 	heal_shield_power = float(b.get("heal_shield_power", 0.0))
+	spell_drain = maxf(0.0, float(b.get("spell_drain", 0.0)))
 	armor_pen = clampf(float(b.get("armor_pen", 0.0)), 0.0, MAX_ARMOR_PEN)
 	energy_pen = clampf(float(b.get("energy_pen", 0.0)), 0.0, MAX_ENERGY_PEN)
 	flat_armor_pen = maxf(0.0, float(b.get("flat_armor_pen", 0.0)))
@@ -2572,7 +2607,7 @@ func recalculate_stats() -> void:
 	spell_crit_damage = maxf(0.0, data.spell_crit_damage + float(b.get("spell_crit_damage", 0.0)))
 	tenacity = clampf(float(b.get("tenacity", 0.0)), 0.0, MAX_TENACITY)
 	# Stat points' percent bonuses scale the totals above.
-	max_hp *= 1.0 + float(pct.get("max_hp", 0.0))
+	max_hp *= 1.0 + float(pct.get("max_hp", 0.0)) + float(b.get("max_hp_pct", 0.0))
 	max_mana *= 1.0 + float(pct.get("max_mana", 0.0))
 	attack_damage *= 1.0 + float(pct.get("attack_damage", 0.0))
 	ability_power *= 1.0 + float(pct.get("ability_power", 0.0))
@@ -2603,8 +2638,12 @@ func heal(amount: float, source = null) -> void:
 	if wounded_time > 0.0:
 		amount *= 1.0 - wound_strength
 	var before := hp
+	var excess := hp + amount - max_hp
 	hp = minf(max_hp, hp + amount)
 	MatchStats.record_heal(source, self, hp - before)
+	if excess > 0.0 and source != null and is_instance_valid(source) and source != self \
+			and source.team == team and source.get("inventory") != null:
+		source.inventory.on_overheal(self, excess)
 	if linked_time > 0.0 and source != null and hp - before > 0.0:
 		# Paired: Ansible's Linked ally gets a share of her heals.
 		CrewPassives.echo(self, hp - before, "heal")
@@ -2630,9 +2669,15 @@ func _on_attack_landed(target, amount: float) -> void:
 	note_hunt_hit(target, false)
 	note_flock_hit(target)
 	_roadmap_hit(target, false)
+	var crit := _last_hit_crit
+	_last_hit_crit = false
 	var steal := lifesteal + (surge_lifesteal if surge_time > 0.0 else 0.0)
 	if steal > 0.0:
+		if crit and inventory != null:
+			steal *= inventory.crit_lifesteal_mult()
 		heal(amount * steal, self)
+	if inventory != null:
+		inventory.on_attack_landed(target, amount, crit)
 	if not _charged_landing.is_empty():
 		var bonus: float = _charged_landing.pop_front()
 		if bonus > 0.0 and target != null and is_instance_valid(target) and target.alive and target.team != team:
@@ -2693,10 +2738,74 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if Unit.pending_source is String and Unit.pending_source == "attack":
+		_last_hit_crit = Unit.pending_crit == Crits.ATTACK
 	if amount > 0.0 and target != null and is_instance_valid(target) and target.team != team:
 		on_support_or_damage(target)
+		_spell_drain(target, amount)
+		_censer_heal(target)
 	if inventory != null:
 		inventory.on_damage_dealt(target, amount, kind)
+
+
+## Spell drain: heals a share of ability damage (a third for area and
+## damage-over-time hits).
+func _spell_drain(target, amount: float) -> void:
+	if spell_drain <= 0.0 or puppet or target.is_structure or target.is_ward:
+		return
+	var src = Unit.pending_source
+	var share := 0.0
+	if src is AbilityData:
+		share = SPELL_DRAIN_AREA_SHARE if AbilityRunner.is_area_hit(src) else 1.0
+	elif src is String and src == "dot":
+		share = SPELL_DRAIN_AREA_SHARE
+	if share > 0.0:
+		heal(amount * spell_drain * share, self)
+
+
+## Starlight Censer: hitting an enemy an ally of ours marked heals us once.
+func _censer_heal(target) -> void:
+	if not target.is_champion or target.get("censer_until") == null or target.censer_until <= Game.match_time:
+		return
+	var by = target.censer_by
+	if by == null or not is_instance_valid(by) or by == self or by.team != team or censer_healed_has(target):
+		return
+	target.censer_healed.append(self)
+	var it: ItemData = by.inventory.find_effect("censer") if by.get("inventory") != null else null
+	if it == null:
+		return
+	heal(it.param("heal", 10.0) + it.param("heal_ap_ratio", 0.05) * by.ability_power, by)
+	Game.emit_fx("healed", self, null, {"source": by, "fx_key": "item:censer_heal"})
+
+
+func censer_healed_has(target) -> bool:
+	return target.censer_healed.has(self)
+
+
+## Item burns: `dps` energy damage per second for `duration` seconds from
+## `src`, refreshed by each new hit.
+func apply_item_burn(dps: float, duration: float, src) -> void:
+	if not alive or duration <= 0.0:
+		return
+	if item_burn_time <= 0.0:
+		_item_burn_tick = 0.0
+	item_burn_dps = dps
+	item_burn_time = duration
+	item_burn_source = src
+
+
+func _tick_item_burn(delta: float) -> void:
+	var step := minf(delta, item_burn_time)
+	item_burn_time = maxf(0.0, item_burn_time - delta)
+	_item_burn_tick += step
+	if _item_burn_tick >= 0.5 or item_burn_time <= 0.0:
+		var src = item_burn_source if (item_burn_source != null and is_instance_valid(item_burn_source)) else null
+		var amount := item_burn_dps * _item_burn_tick
+		_item_burn_tick = 0.0
+		var was_source = Unit.pending_source
+		Unit.pending_source = "dot"
+		take_damage(amount, src, DMG_ENERGY)
+		Unit.pending_source = was_source
 
 
 func _on_any_unit_died(u, killer) -> void:
@@ -2717,6 +2826,13 @@ func _on_any_unit_died(u, killer) -> void:
 
 func _on_stunned() -> void:
 	cancel_recall()
+	if inventory != null and not puppet:
+		inventory.on_hard_cc()
+
+
+func _on_rooted() -> void:
+	if inventory != null and not puppet:
+		inventory.on_hard_cc()
 
 
 func _on_stasis() -> void:
@@ -2764,7 +2880,10 @@ func _on_knocked() -> void:
 func outgoing_damage_mult(target) -> float:
 	if data == null:
 		return 1.0
-	return DuelKits.outgoing_mult(self, target)
+	var mult: float = DuelKits.outgoing_mult(self, target)
+	if inventory != null:
+		mult *= inventory.outgoing_mult(target)
+	return mult
 
 
 ## A Voyager finished off by a minion, tower, monster or anything else that
@@ -2809,7 +2928,7 @@ func _on_damaged(_amount: float, _source) -> void:
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		_passive_event("low_health", _source)
 	if inventory != null:
-		inventory.on_damaged(_source)
+		inventory.on_damaged(_source, _amount)
 
 
 func _on_death(killer) -> void:

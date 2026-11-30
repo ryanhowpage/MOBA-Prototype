@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/ghost_vane.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "ghost_vane"
+display_name = "Ghost Vane"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1600
+recipe = ["tungsten_slug", "trim_fins", "iron_edge"]
+identity = "Speed after takedowns"
+description = "A vane that catches the wind of a fall.\n\nTakedowns give +0.8 move speed for 3 s."
+unique = true
+attack_damage = 35.0
+flat_armor_pen = 10.0
+move_speed = 0.3
+effect = "takedown_haste"
+effect_params = {"move_speed": 0.8, "duration": 3.0}

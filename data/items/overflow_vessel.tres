@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/overflow_vessel.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "overflow_vessel"
+display_name = "Overflow Vessel"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1500
+recipe = ["mending_prism", "ruby_shard", "amplifying_shard"]
+identity = "No wasted healing"
+description = "A vessel that catches what spills over.\n\nHealing past an ally's max health becomes a shield worth 50% of the excess for 3 s (up to 150 + 20% NRG)."
+unique = true
+ability_power = 30.0
+max_hp = 200.0
+heal_shield_power = 0.1
+effect = "overflow"
+effect_params = {"share": 0.5, "cap": 150.0, "cap_ap_ratio": 0.2, "duration": 3.0}

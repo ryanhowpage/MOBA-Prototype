@@ -337,7 +337,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "lock_point", "co_orbit", "mooring_line", "transfer_orbit") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -763,6 +763,19 @@ extends Resource
 ## haste: with zone_radius above 0 it lands on every allied Voyager within
 ## that many meters of the cursor (up to cast_range away) instead of one ally.
 @export var zone_radius := 0.0
+## field: allied Voyagers inside regenerate this share of max health per
+## second (Mender Pylon).
+@export var ally_heal_max_hp_pct := 0.0
+## ally_dash: on arrival, the dasher gets this much Kinetic and Energy Resist
+## per enemy Voyager within `radius` m for `duration` s (up to
+## guard_resist_max_enemies), and enemies within `radius` are slowed by
+## slow_pct for slow_duration (Interceptor Harness).
+@export var guard_resist_per_enemy := 0.0
+@export var guard_resist_max_enemies := 3
+## ally_cleanse: removes stuns, slows, roots, silences and grounds from you
+## and allied Voyagers within `radius` m, and gives them this much tenacity
+## for `duration` s (Clarity Relay).
+@export var cleanse_tenacity := 0.0
 ## grand_orrery: planets each ally gets.
 @export var planets := 3
 ## Added per rank to move_speed_pct (Cadence's Tempo, Redshift's Blur).

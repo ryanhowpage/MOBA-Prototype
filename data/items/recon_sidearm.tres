@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/recon_sidearm.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "recon_sidearm"
+display_name = "Recon Sidearm"
+icon = ExtResource("2_icon")
+tier = "starter"
+cost = 450
+recipe = []
+identity = "Attack speed start"
+description = "A compact sidearm for long patrols.\n\nBasic attacks deal +6 kinetic damage to minions."
+unique = true
+attack_damage = 8.0
+attack_speed_pct = 0.1
+effect = "minion_bonus"
+effect_params = {"damage": 6.0}

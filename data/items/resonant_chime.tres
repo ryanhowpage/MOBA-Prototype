@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/resonant_chime.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "resonant_chime"
+display_name = "Resonant Chime"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1500
+recipe = ["focus_matrix", "coolant_loop"]
+identity = "Mana and cooldowns"
+description = "A chime that rings back every spell.\n\nHealing or shielding an ally refunds 10% of that ability's mana cost and cuts your other basic ability cooldowns by 0.5 s (once every 2 s)."
+unique = true
+ability_power = 40.0
+ability_haste = 20.0
+mana_regen = 1.5
+effect = "chime"
+effect_params = {"mana_refund": 0.1, "cooldown_cut": 0.5, "cooldown": 2.0}

@@ -466,6 +466,9 @@ func mark_cc(src, duration: float, was_stun: bool) -> void:
 	# Razorwire Plating: the stunner's item wounds a stunned Voyager.
 	if was_stun and is_champion and is_instance_valid(src) and src.team != team and src.get("inventory") != null:
 		src.inventory.on_stunned_enemy(self)
+	# Gravlock Bulwark: the slower's item grounds a slowed enemy.
+	if is_instance_valid(src) and src.team != team and src.get("inventory") != null:
+		src.inventory.on_cc_applied(self)
 
 
 ## True once the structures in front of this one are down (see `prerequisite`).
@@ -897,7 +900,13 @@ func apply_root(duration: float) -> bool:
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
 	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
+	_on_rooted()
 	return true
+
+
+## Subclasses react to being rooted here (Champion: Unyielding Core).
+func _on_rooted() -> void:
+	pass
 
 
 ## Knocks the unit up for `duration` seconds: a stun that shows it airborne.

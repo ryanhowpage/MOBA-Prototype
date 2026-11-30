@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/anchor_bond.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "anchor_bond"
+display_name = "Anchor Bond"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1450
+recipe = ["care_matrix", "ruby_shard"]
+identity = "Protect one ally"
+description = "A tether that keeps one crewmate close.\n\nThe ally you last healed or shielded gets +10 Kinetic Resist, +10 Energy Resist and +10% tenacity while within 8 m of you."
+unique = true
+max_hp = 200.0
+ability_haste = 15.0
+heal_shield_power = 0.08
+effect = "bond"
+effect_params = {"radius": 8.0, "stats": {"armor": 10.0, "energy_resist": 10.0, "tenacity": 0.1}}

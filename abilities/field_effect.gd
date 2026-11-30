@@ -55,6 +55,12 @@ func _tick() -> void:
 	if visual_only:
 		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if ability.ally_heal_max_hp_pct > 0.0:
+		# Mender Pylon: allies inside regenerate a share of max health.
+		for u in Game.units:
+			if is_instance_valid(u) and u.alive and u.is_champion and u.team == team \
+					and Game.flat_dist(global_position, u.global_position) <= ability.radius + u.radius:
+				u.heal(u.max_hp * ability.ally_heal_max_hp_pct * TICK, src)
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward or not e.alive:
 			continue

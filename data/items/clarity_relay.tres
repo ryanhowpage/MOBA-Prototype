@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/clarity_relay.png" id="2_icon"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="3_abil"]
+
+[sub_resource type="Resource" id="Resource_active"]
+script = ExtResource("3_abil")
+key = "item"
+display_name = "Clarity Relay"
+kind = "ally_cleanse"
+cooldown = 90.0
+radius = 7.0
+duration = 2.0
+cleanse_tenacity = 0.2
+mana_cost = 0.0
+
+[resource]
+script = ExtResource("1_item")
+id = "clarity_relay"
+display_name = "Clarity Relay"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1650
+recipe = ["focus_matrix", "coolant_loop"]
+identity = "Group cleanse"
+description = "A relay that resets every nervous system nearby.\n\nActive (Z or X): removes stuns, roots, slows, silences and grounds from you and allied Voyagers within 7 m, and gives them +20% tenacity for 2 s. 90 s cooldown."
+unique = true
+ability_power = 35.0
+ability_haste = 15.0
+heal_shield_power = 0.08
+mana_regen = 1.5
+active = SubResource("Resource_active")

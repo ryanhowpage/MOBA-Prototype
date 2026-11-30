@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/mending_prism.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "mending_prism"
+display_name = "Mending Prism"
+icon = ExtResource("2_icon")
+tier = "component"
+cost = 400
+recipe = []
+identity = "Heal and shield power"
+description = "A prism that focuses repair light.\n\nHeal and shield power makes heals and shields you give other Voyagers stronger."
+heal_shield_power = 0.06
