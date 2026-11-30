@@ -65,6 +65,7 @@ func _run() -> void:
 	await _cooldowns_while_dead()
 	await _kill_credit()
 	await _fountain_turret()
+	await _bot_wards()
 	await _core_towers()
 
 
@@ -141,6 +142,43 @@ func _fountain_turret() -> void:
 		camper.respawn_left = 0.0
 	_place(ally, Vector3(-5, 0, -5))
 	await _frames(3)
+
+
+func _bot_wards() -> void:
+	print("\n== Bots ward where it adds sight")
+	var bot_champ = _champs(Game.TEAM_BLUE)[4]
+	var ai := BotAI.new()
+	ai.champ = bot_champ
+	ai.lane = Game.lanes[0]
+	var l = ai.lane
+	_place(bot_champ, l.team_point(Game.TEAM_BLUE, l.length() * 0.3))
+	await _frames()
+	Game.team_systems.drone_timer = 300.0
+	var spot = ai._ward_spot()
+	_check(spot != null, "a lane bot finds a ward spot")
+	if spot == null:
+		ai.free()
+		return
+	# Our own ward already there: the bot picks somewhere else (or nowhere).
+	var w := Ward.new()
+	w.configure(Game.TEAM_BLUE, bot_champ, Shop.get_item("scout_ward"))
+	Game.world.add_child(w)
+	w.global_position = spot
+	await _frames()
+	var again = ai._ward_spot()
+	_check(again == null or Game.flat_dist(again, spot) > BotAI.WARD_OVERLAP, "it doesn't stack a ward on one its team already has")
+	w.queue_free()
+	# Drones about to spawn: a bot near the pit wards the pit first.
+	var pit: Vector3 = Game.map_info["pits"]["salvage"]
+	_place(bot_champ, pit + (Vector3.ZERO - pit).normalized() * 14.0)
+	Game.team_systems.drone_timer = 30.0
+	var obj = ai._objective_ward_spot()
+	_check(obj != null and Game.flat_dist(obj, pit) < Game.flat_dist(bot_champ.global_position, pit), "with drones 30 s away, a nearby bot wards toward their pit")
+	Game.team_systems.drone_timer = 300.0
+	_check(ai._objective_ward_spot() == null, "with drones minutes away it wards its lane instead")
+	ai.free()
+	_place(bot_champ, Vector3(-10, 0, 10))
+	await _frames(2)
 
 
 func _core_towers() -> void:
