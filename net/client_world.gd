@@ -700,6 +700,9 @@ func _apply_private(me: Dictionary) -> void:
 	var c := player
 	var restat := false
 	c.passive_stacks = int(me.get("stacks", 0))
+	c.passive_stack_left = float(me.get("sleft", 0.0))
+	c.attack_counter = int(me.get("acount", 0))
+	c.passive_cooldown_left = float(me.get("pcd", 0.0))
 	c.beam_channel_left = float(me.get("beam_left", 0.0))
 	c.orbit_windup = float(me.get("orbit_left", 0.0))
 	c.gold = me.gold

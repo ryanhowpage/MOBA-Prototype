@@ -202,7 +202,10 @@ signal disconnected
 ##     picks, Cores bought, the open offer) and rpc_forge_pick.
 ## 61: "rush" in the player's own state (Astronaut's Sample Rush stacks and
 ##     seconds left).
-const PROTOCOL_VERSION := 61
+## 62: the passive counters in the player's own state for the HUD's P box:
+##     "acount" (attack_counter, Beepis's pips), "sleft" (passive_stack_left,
+##     the stack timer bar) and "pcd" (passive_cooldown_left).
+const PROTOCOL_VERSION := 62
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1659,6 +1662,9 @@ func _private_state(c) -> Dictionary:
 		"chord": c.passive_alternate,
 		"crate": c.supply_next,
 		"stacks": c.passive_stacks,
+		"sleft": snappedf(c.passive_stack_left, 0.1),
+		"acount": c.attack_counter,
+		"pcd": snappedf(c.passive_cooldown_left, 0.1),
 		"beam_left": c.beam_channel_left,
 		"orbit_left": c.orbit_windup,
 		"objectives": ObjectiveTimers.known(c.team),
