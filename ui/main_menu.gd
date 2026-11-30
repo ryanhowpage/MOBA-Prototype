@@ -197,6 +197,13 @@ func _build() -> void:
 	# Quit and the Discord icon share the last row so the menu still fits a 720p window.
 	var last_row := HBoxContainer.new()
 	last_row.add_theme_constant_override("separation", 8)
+	# An empty square on the left balances the Discord square on the right,
+	# so Quit's text sits on the same center line as the buttons above.
+	var balance := Control.new()
+	balance.name = "QuitBalance"
+	balance.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
+	balance.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	last_row.add_child(balance)
 	var quit := _button("Quit", func() -> void: get_tree().quit())
 	quit.custom_minimum_size.x = 0
 	quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL

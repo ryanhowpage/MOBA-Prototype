@@ -128,6 +128,10 @@ func _run() -> void:
 		await get_tree().process_frame
 		_check(quit_b != null and quit_b.get_parent() == discord.get_parent() and quit_b.size.x > discord.size.x * 3.0,
 			"Quit shares its row and is the wide button")
+		if quit_b != null:
+			var mid_quit := quit_b.get_global_rect().get_center().x
+			var mid_box: float = menu._main_box.get_global_rect().get_center().x
+			_check(absf(mid_quit - mid_box) <= 1.0, "Quit is centered with the buttons above (%.1f vs %.1f)" % [mid_quit, mid_box])
 		_check(discord.tooltip_text.contains("Discord"), "its tooltip says Discord")
 		_check(NewContent.has_tag(discord.tooltip_text), "its tooltip carries the NEW badge")
 	_check(menu.DISCORD_INVITE == "https://discord.gg/hCCgKKyq9p", "it opens the Official Ryan's Relay invite")
