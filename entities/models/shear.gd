@@ -9,6 +9,11 @@ var _sparks: Array[MeshInstance3D] = []
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "spin", "W": "uppercut:r", "E": "lunge:r", "R": "sweep:l"}
+	death_style = "side"
+	death_side = -1.0
 	humanoid({"hip": 0.95, "hip_w": 0.12, "leg_w": 0.13, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1, "arm_len": 0.6})
 	lean = 0.25
 	# Welding mask with a narrow slit.

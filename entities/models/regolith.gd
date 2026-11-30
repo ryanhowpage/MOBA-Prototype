@@ -18,6 +18,9 @@ var _ring_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	# Each ability has its own pose at the end of _pose().
+	custom_casts = ["Q", "W", "E", "R"]
+	death_style = "power_down"
 	hip_height = 0.62
 	stride = 0.45
 	step_scale = 1.6
@@ -102,3 +105,31 @@ func _pose(delta: float) -> void:
 		_ring.scale = Vector3(s, 0.05, s)
 		_ring_mat.albedo_color.a = cast_pulse
 		_ring_mat.emission_energy_multiplier = 3.0 * cast_pulse
+
+	# Joints only the ability poses move start from rest each frame.
+	_body.rotation.x = 0.0
+	_body.rotation.y = 0.0
+	_drill_arm.rotation.x = 0.0
+	_clamp_arm.rotation.y = 0.0
+	# Each ability has its own pose over the cast pulse, on top of the slam.
+	var t := cast_t()
+	var env := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Ram Boost: head down, drill thrust forward, charging.
+			_body.rotation.x += 0.45 * env
+			_drill_arm.position.z += 0.5 * env
+		"W":
+			# Seismic Charge: the drill arm hoisted high, then plunged down.
+			var down := ease01((t - 0.3) / 0.12)
+			_drill_arm.rotation.x += lerpf(-1.3, 0.6, down) * env
+			_body.rotation.x += 0.2 * down * env
+		"E":
+			# Ore Plating: the clamp swings across the chest, body hunched.
+			_clamp_arm.rotation.y -= 0.9 * env
+			_body.rotation.x += 0.15 * env
+			_body.position.y -= 0.08 * env
+		"R":
+			# Core Drill: the whole rig spins once round the screaming drill.
+			_body.rotation.y += TAU * ease01(t * 1.4) * env
+			_drill.rotation.z += delta * 40.0 * env

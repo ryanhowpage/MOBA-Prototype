@@ -13,6 +13,10 @@ var _spools: Array = []
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "aim:r", "W": "summon", "E": "lunge:r", "R": "slam"}
+	death_style = "forward"
 	var frame := DarkRelay.hull_mat(Color(0.3, 0.3, 0.32))
 	frame.roughness = 0.7
 	frame.metallic = 0.4

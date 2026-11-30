@@ -3,6 +3,15 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Death animations, and a separate animation for every ability",
+			"notes": [
+				"Voyagers now fall when they die instead of vanishing: the body stays on screen for about 1.6 s while it collapses and its glow fades out, with the health bar and name hidden, then disappears until respawn. Online too.",
+				"All 33 Voyagers have four different cast animations, one per ability. For example Rime throws Ice Lance, kneels for Cryo Field, braces behind Frost Shell and slams for Deep Freeze, and Wane folds away on Starfall Step and raises both arms for Nightfall. Other players see them online.",
+				"Each Voyager falls in its own way: humanoid Voyagers fall back, forward or sideways, drop to their knees, crumple or are spun round. Bulkhead, Monolith and Beepis topple over whole, Lumen and Chorus drop out of the air, and Regolith's rig powers down."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Nine new Voyagers: Wane, Vigil, Hush, Spall, Crucible, Goobler, Lodestar, Corvid and Drydock",
 			"notes": [
 				"New Voyagers from the BETA join the main roster: Wane (Mage), Vigil (Fighter), Hush (Assassin), Spall (Marksman), Crucible (Warden), Goobler (Fighter, with the Pickler), Lodestar (Enchanter), Corvid (Assassin) and Drydock (Tank). Each has its own model, portrait, ability icons, sounds, effects, lore, talents, suggested builds and bot play, and works online.",

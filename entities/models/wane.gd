@@ -10,6 +10,10 @@ var _motes: Array[MeshInstance3D] = []
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "throw:r", "W": "plant:l", "E": "vanish", "R": "raise"}
+	death_style = "kneel"
 	humanoid({"hip": 0.95, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.36, "torso_h": 0.55, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.08, "arm_len": 0.6})
 	stride = 0.35
 	lean = 0.08

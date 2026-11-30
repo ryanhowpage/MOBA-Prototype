@@ -10,6 +10,10 @@ var _dust: Array[MeshInstance3D] = []
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "aim:r", "W": "leap", "E": "power", "R": "slam"}
+	death_style = "back"
 	humanoid({"hip": 1.02, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.38, "torso_h": 0.56, "torso_d": 0.24, "head_r": 0.17, "arm_w": 0.09, "arm_len": 0.62})
 	stride = 0.6
 	# Helmet visor fogged violet.
