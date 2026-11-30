@@ -2,6 +2,18 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"date": "2026-11-30",
+			"title": "New Voyagers: Photon, Albedo and Mirage",
+			"notes": [
+				"Photon (Marksman) joins the BETA: Place Mirror sets up to two mirrors, Focus speeds up attacks and makes every auto bounce off a mirror, Lightstep teleports to a mirror, and Laser fires a long beam after a short telegraph that splits at every mirror it passes. Passive Reflection: autos that pass a mirror bounce half their damage to a nearby enemy.",
+				"Albedo (Tank) joins the BETA: Flash blinds a cone (sight drops to 2 m), Mirror Plate sends skillshots back at whoever cast them, Step In dashes to an ally and shields you both, and White Out raises a dome that blinds and slows enemies inside. Passive Reflect: returns 10% of the energy damage Albedo takes.",
+				"Mirage (Enchanter) joins the BETA: Heat Haze shields an ally, Double sends out a decoy copy that walks like you, Fade speeds you up and lets skillshots pass through you, and Oasis hides allies inside from enemies outside while healing them. Passive Shimmer: once a minute per ally, a hit that would kill an ally leaves them at 1 health, briefly unseen, and leaves a decoy behind.",
+				"Kit changes from the planned versions: Albedo's Mirror Plate also gives a small shield, White Out now deals damage and slows as well as blinding, and Mirage's Fade lets skillshots pass through her (the game has no unit collision to walk through). Shimmer leaves the ally at 1 health and hides them for a second instead of making them fully invulnerable.",
+				"New status looks: Focused (gold shimmer), Reflecting (white mirror sheen), Ghosted (violet haze) and Veiled (faint pale outline).",
+				"All three have their own models, cast and death animations, sounds, ability icons, portraits, item builds and bot play, and their mirrors, beams, domes and decoys show for everyone online."
+			]
+		},
+		{
 			"build": "spectate-tools",
 			"date": "2026-11-30",
 			"commit": "spectate-tools",
@@ -34,18 +46,6 @@
 				"The other 24 Voyagers now have four different cast animations too, one per ability. For example Rime throws Ice Lance, kneels for Cryo Field, braces behind Frost Shell and slams for Deep Freeze. Beepis shoulders the railgun for Rail Spike and drops to one knee for Long Haul. Lumen stands its ring up like a halo for Halo Field. Chorus bows toward the ally it heals with Patch Note.",
 				"Every Voyager falls in its own way when it dies: humanoid Voyagers fall back, forward or sideways, drop to their knees, crumple or are spun round. Bulkhead, Monolith and Beepis topple over whole, Lumen and Chorus drop out of the air, and Regolith's rig powers down.",
 				"Online: other players see all of these, with no update to the protocol."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "New Voyagers: Photon, Albedo and Mirage",
-			"notes": [
-				"Photon (Marksman) joins the BETA: Place Mirror sets up to two mirrors, Focus speeds up attacks and makes every auto bounce off a mirror, Lightstep teleports to a mirror, and Laser fires a long beam after a short telegraph that splits at every mirror it passes. Passive Reflection: autos that pass a mirror bounce half their damage to a nearby enemy.",
-				"Albedo (Tank) joins the BETA: Flash blinds a cone (sight drops to 2 m), Mirror Plate sends skillshots back at whoever cast them, Step In dashes to an ally and shields you both, and White Out raises a dome that blinds and slows enemies inside. Passive Reflect: returns 10% of the energy damage Albedo takes.",
-				"Mirage (Enchanter) joins the BETA: Heat Haze shields an ally, Double sends out a decoy copy that walks like you, Fade speeds you up and lets skillshots pass through you, and Oasis hides allies inside from enemies outside while healing them. Passive Shimmer: once a minute per ally, a hit that would kill an ally leaves them at 1 health, briefly unseen, and leaves a decoy behind.",
-				"Kit changes from the planned versions: Albedo's Mirror Plate also gives a small shield, White Out now deals damage and slows as well as blinding, and Mirage's Fade lets skillshots pass through her (the game has no unit collision to walk through). Shimmer leaves the ally at 1 health and hides them for a second instead of making them fully invulnerable.",
-				"New status looks: Focused (gold shimmer), Reflecting (white mirror sheen), Ghosted (violet haze) and Veiled (faint pale outline).",
-				"All three have their own models, cast and death animations, sounds, ability icons, portraits, item builds and bot play, and their mirrors, beams, domes and decoys show for everyone online."
 			]
 		},
 		{
