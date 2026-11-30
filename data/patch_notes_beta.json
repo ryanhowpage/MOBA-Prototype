@@ -16,6 +16,16 @@
 		},
 		{
 			"date": "2026-11-30",
+			"title": "Smoother maps",
+			"notes": [
+				"Graphics: Relay Prime, The Delta and The Spire look smoother. Plate seams, bolts, grating, wall trim, lane guide strips, the center line and the stars in the nebula no longer come out stair-stepped or shimmer as the camera moves; fine patterns fade softly into their average color when you zoom out.",
+				"New: Settings (F10) > Antialiasing picks how much edges are smoothed: Off, Low (FXAA), Medium (MSAA 2x + SMAA) or High (MSAA 4x + SMAA, the default). Pick a lower level if the match runs slowly. The choice is saved.",
+				"Graphics: sun shadows are sharper, with less stair-stepping along their edges, and tower range rings are rounder.",
+				"Fixed: jagged, flickering edges on map surfaces (the map shaders drew hard pixel edges with no smoothing)."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Two new anti-heal items",
 			"notes": [
 				"New item: Razorwire Plating (1500 gold, Hull Mesh + Flak Vest): +200 health, +40 Kinetic Resist. When an enemy Voyager's basic attack hits you, they take 10 + 10% of your bonus Kinetic Resist as kinetic damage and are wounded (40% less healing for 3 s), before their lifesteal heals them. Stunning an enemy Voyager wounds them 60% for 3 s. A tank's own answer to lifesteal.",
