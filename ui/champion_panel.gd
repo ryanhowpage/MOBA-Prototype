@@ -88,6 +88,20 @@ func _get_tooltip(at_position: Vector2) -> String:
 	return ""
 
 
+## The ability whose icon the mouse is over, or null (the HUD draws its
+## range on the ground: AbilityRangePreview).
+func hovered_ability() -> AbilityData:
+	if not _has_champ() or not is_visible_in_tree():
+		return null
+	var at := get_local_mouse_position()
+	if not Rect2(Vector2.ZERO, size).has_point(at):
+		return null
+	for i in champ.ability_order.size():
+		if _ability_rect(i).has_point(at):
+			return champ.abilities.get(champ.ability_order[i])
+	return null
+
+
 ## Ability, passive and spell tooltips show the icon beside the text; all
 ## use the larger, wrapped tooltip text (DarkRelay.tooltip).
 func _make_custom_tooltip(for_text: String) -> Object:

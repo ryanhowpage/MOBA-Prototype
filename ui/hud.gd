@@ -23,6 +23,8 @@ var online := false
 
 var _top: TopBar
 var _panel: ChampionPanel
+## Ground preview of the ability whose icon is hovered (see ChampionPanel.hovered_ability).
+var _range_preview: AbilityRangePreview = null
 var _minimap: Minimap
 var _feed: KillFeed
 ## The utility quest item the player held last frame (to announce its reward).
@@ -379,6 +381,7 @@ func _label(pos: Vector2, font_size: int) -> Label:
 
 
 func _process(_delta: float) -> void:
+	_update_range_preview()
 	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open()
 	if _help_keys_version != Keybinds.version:
 		_set_help_expanded(_help_expanded)
@@ -633,6 +636,20 @@ func _on_slot_left_clicked(slot: int) -> void:
 	if Game.game_over:
 		return
 	_shop.open_slot(slot)
+
+
+## Hovering an ability icon draws its range and shape on the ground around
+## your Voyager; moving off it (or the ability changing rank) redraws or clears it.
+func _update_range_preview() -> void:
+	var a: AbilityData = _panel.hovered_ability() if _panel != null else null
+	if _range_preview != null and (not is_instance_valid(_range_preview) or a == null or _range_preview.ability != a):
+		if is_instance_valid(_range_preview):
+			_range_preview.queue_free()
+		_range_preview = null
+	if a != null and _range_preview == null and Game.world != null and champ != null and is_instance_valid(champ):
+		_range_preview = AbilityRangePreview.new()
+		_range_preview.setup(champ, a)
+		Game.world.add_child(_range_preview)
 
 
 ## Right-click an item slot: sell it if the shop is open, otherwise nothing.
