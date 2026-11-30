@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Main menu: Discord icon button and a wider Quit",
+			"notes": [
+				"The Discord button on the main menu is now a small square with the Discord icon (same link, tooltip on hover), and Quit takes the rest of the bottom row."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Launcher: Verify Game Files and tester codes",
 			"notes": [
 				"New: Verify Game Files button in the launcher. It re-checks every installed file of the picked version and re-downloads any that are missing or damaged, without starting the game.",
