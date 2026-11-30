@@ -21,6 +21,8 @@ var _cast_age := 9.0
 
 
 func _build() -> void:
+	ability_anims = {"Q": "plant:l", "W": "thrust:r", "E": "aim:r", "R": "summon"}
+	death_style = "back"
 	humanoid({"hip": 0.96, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.42, "torso_h": 0.54, "torso_d": 0.26, "head_r": 0.16, "arm_w": 0.1, "arm_len": 0.6})
 	stride = 0.5
 	arm_swing = 0.45

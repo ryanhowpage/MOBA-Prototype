@@ -27,6 +27,8 @@ var _treads_shown := 0.0
 
 
 func _build() -> void:
+	ability_anims = {"Q": "lunge", "W": "spin", "E": "raise", "R": "stomp"}
+	death_style = "power_down"
 	_body = pivot(Vector3(0, 0.58, 0))
 	# Chassis: a dark hull with a team band and a sand-colored deck.
 	part(box(0.92, 0.34, 1.24), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _body)
@@ -116,6 +118,12 @@ func on_cast(kind: String) -> void:
 func _pose(delta: float) -> void:
 	_cast_age += delta
 	var p := cast_pulse
+	if not dying:
+		# Whole-body cast moves lean the root; start each frame upright.
+		rotation = Vector3.ZERO
+		position = Vector3.ZERO
+		scale = Vector3.ONE
+	head.position = Vector3(0, 0.8, 0)
 	var wheel_speed := move_blend * 9.0
 	# Treads: plates glow brighter the longer it has been moving (the
 	# champion's treads value offline; the movement itself online).
@@ -142,6 +150,10 @@ func _pose(delta: float) -> void:
 			_blade.rotation.x = 0.35 * p
 			_body.rotation.x += -0.12 * p + 0.12 * sin(minf(_cast_age, 0.5) * TAU) * p
 			wheel_speed += 18.0 * p
+			# The sensor head ducks behind the blade and the hull leans in.
+			head.rotation.x = -0.7 * p
+			head.position.z = 0.1 * p
+			rotation.x -= 0.25 * p
 		"W":
 			# Dust Cloud: wheels spin in place, the body shudders, dust everywhere.
 			wheel_speed += 24.0 * p
@@ -160,6 +172,10 @@ func _pose(delta: float) -> void:
 			_body.position.y -= 0.12 * p
 			_mast.scale.y = 1.0 - 0.3 * p
 			_blade.rotation.x = 0.3 * p
+			# The sensor head tips down to watch the drill and the hull squats.
+			head.rotation.x = 0.6 * p
+			head.position.y -= 0.12 * p
+			position.y -= 0.1 * p
 	_roll += delta * wheel_speed
 	for w in _wheels:
 		w.rotation.x = _roll

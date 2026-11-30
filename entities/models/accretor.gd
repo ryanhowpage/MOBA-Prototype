@@ -20,6 +20,8 @@ var _stacks_shown := 0.0
 
 
 func _build() -> void:
+	ability_anims = {"Q": "pull:r", "W": "guard", "E": "lunge", "R": "power"}
+	death_style = "crumple"
 	humanoid({"hip": 0.86, "hip_w": 0.2, "leg_w": 0.23, "torso_w": 0.72, "torso_h": 0.62, "torso_d": 0.46, "head_r": 0.0, "arm_w": 0.19, "arm_len": 0.62})
 	stride = 0.42
 	step_scale = 1.25
