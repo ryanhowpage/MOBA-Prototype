@@ -189,6 +189,8 @@ func _ready() -> void:
 	_help.resized.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
 	_set_help_expanded(_load_help_expanded())
+	# Settings > Camera: the alert key hint shows only while that option is on.
+	Display.camera_option_changed.connect(_on_camera_option_changed)
 
 	# Added last so it draws over everything else.
 	_shop = ShopPanel.new()
@@ -243,6 +245,10 @@ func _notification(what: int) -> void:
 			_confine_mouse(false)
 
 
+func _on_camera_option_changed(_key: String, _on: bool) -> void:
+	_set_help_expanded(_help_expanded)
+
+
 func _set_help_expanded(on: bool) -> void:
 	_help_expanded = on
 	_help_keys_version = Keybinds.version
@@ -262,7 +268,8 @@ func _set_help_expanded(on: bool) -> void:
 		"%s (or click the strip): team buffs from pool gold   %s: relic" % [_ks(["team_buff_1", "team_buff_2", "team_buff_3", "team_buff_4"]), _k("relic_active")],
 		"%s: shop (at your fountain or while dead)   %s (hold): scoreboard   %s: attack range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
 		"%s: center camera   %s: camera lock   Wheel: zoom" % [_k("center_camera"), _k("toggle_camera_lock")],
-		"%s (hold) or ally portrait: look at an ally   %s (hold): newest alert" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]), _k("camera_alert")],
+		"%s (hold) or ally portrait: look at an ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
+				("   %s (hold): newest alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
 		menu_keys + "   %s: settings and key bindings" % _k("audio_settings"),
