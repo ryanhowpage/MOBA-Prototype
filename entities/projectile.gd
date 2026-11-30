@@ -26,6 +26,10 @@ func setup(s, t, dmg: float, spd: float, c: Color) -> void:
 
 
 func _ready() -> void:
+	# Presentation only: tells the HUD and audio an enemy tower is shooting
+	# the local player (online too, where this is a visual_only copy).
+	if source is Tower and target != null and target == Game.player:
+		Game.emit_fx("tower_aim", target, null, {"source": source})
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.15

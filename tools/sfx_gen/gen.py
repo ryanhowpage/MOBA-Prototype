@@ -393,6 +393,15 @@ def tower_shot():
 
 
 @sfx
+def tower_warning():
+    """An enemy tower just picked you: a sharp rising two-tone alarm."""
+    d = 0.11
+    a = lp2(osc(sweep(880, 1320, d), shape="square", pw=0.35), 3200) * env(int(SR * d), 0.003, 0.03, 0.6, 0.04)
+    b = lp2(osc(sweep(1100, 1650, d), shape="square", pw=0.35), 3200) * env(int(SR * d), 0.003, 0.03, 0.6, 0.04)
+    return space(mix(a, at(b, 0.13)), 0.18)
+
+
+@sfx
 def minion_death():
     d = 0.3
     n = int(SR * d)

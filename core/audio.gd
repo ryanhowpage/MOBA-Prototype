@@ -31,6 +31,10 @@ const AUDIO_EXT := ["ogg", "wav", "mp3"]
 const BUSES := ["Master", "SFX", "UI", "Music", "Voice"]
 const DEFAULT_VOLUME := {"Master": 0.8, "SFX": 1.0, "UI": 0.8, "Music": 0.6, "Voice": 1.0}
 
+## A tower that keeps shooting you only warns again after this long without a shot.
+const TOWER_WARNING_GAP_MS := 3000
+var _tower_aim_ms := -100000
+
 ## Full volume within this many meters of the listener, then it falls off.
 const NEAR_DISTANCE := 11.0
 ## Sounds farther away than this are not played at all.
@@ -85,6 +89,7 @@ const MIX := {
 	"match_defeat": [-2.0, 0.0, 1], "ui_click": [-10.0, 0.04, 3],
 	"ui_hover": [-18.0, 0.04, 2], "ui_open": [-10.0, 0.0, 2],
 	"ui_close": [-10.0, 0.0, 2], "ui_error": [-10.0, 0.0, 1],
+	"tower_warning": [-4.0, 0.0, 1],
 	# Team pings (core/pings.gd): heard anywhere, two of a kind at most.
 	"ping_alert": [-7.0, 0.0, 2], "ping_danger": [-6.0, 0.0, 2],
 	"ping_on_my_way": [-8.0, 0.0, 2], "ping_missing": [-7.0, 0.0, 2],
@@ -379,6 +384,12 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if not enabled:
 		return
 	match kind:
+		"tower_aim":
+			# A tower starts shooting you: warn once, not on every shot.
+			var now := Time.get_ticks_msec()
+			if now - _tower_aim_ms > TOWER_WARNING_GAP_MS:
+				play_ui("tower_warning")
+			_tower_aim_ms = now
 		"cast":
 			var a: AbilityData = info.get("ability")
 			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)

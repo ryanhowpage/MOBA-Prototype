@@ -32,8 +32,15 @@ const EVEN_GOLD := 100
 var champ = null
 
 
+## Item boxes drawn this frame: [Rect2, ItemData, owner], for hover tooltips.
+var _item_boxes: Array = []
+
+
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Passes clicks through, but takes hovers so items (yours and the
+	# enemy's) show what they do.
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	tooltip_text = " "
 	# Draw over the rest of the HUD (the controls reminder, the item bar).
 	z_index = 10
 
@@ -107,6 +114,7 @@ func _height() -> float:
 
 
 func _draw() -> void:
+	_item_boxes.clear()
 	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.7), 2, 14)
 	box.bg_color.a = 0.94
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
@@ -304,6 +312,8 @@ func _draw_items(font: Font, c, at: Vector2) -> void:
 		var r := Rect2(x, at.y, w, ROW_H - 10)
 		draw_rect(r, DarkRelay.HULL)
 		var it: ItemData = inv.get_slot(slot)
+		if it != null:
+			_item_boxes.append([r, it, c])
 		if it != null and it.icon != null:
 			var side := minf(r.size.x, r.size.y) - 2.0
 			draw_texture_rect(it.icon, Rect2(r.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
@@ -311,6 +321,32 @@ func _draw_items(font: Font, c, at: Vector2) -> void:
 			draw_string(font, Vector2(r.position.x + 2, r.position.y + 16), _short(it.display_name), HORIZONTAL_ALIGNMENT_CENTER, w - 4, 11, Color(1, 1, 1))
 		draw_rect(r, Color(0.35, 0.37, 0.45), false, 1.0)
 		x += w + 4
+
+
+## Hovering an item box shows the item's name, owner, stats and what it does.
+func _get_tooltip(at_position: Vector2) -> String:
+	for b in _item_boxes:
+		if (b[0] as Rect2).has_point(at_position):
+			var it: ItemData = b[1]
+			var tip := "%s  (%s)" % [it.display_name, b[2].unit_name]
+			var stats := it.stat_text()
+			if stats != "":
+				tip += "\n" + stats
+			if it.identity != "":
+				tip += "\n" + it.identity
+			return tip
+	return ""
+
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	if for_text.strip_edges() == "":
+		return null
+	var icon: Texture2D = null
+	for b in _item_boxes:
+		if for_text.begins_with((b[1] as ItemData).display_name + "  ("):
+			icon = (b[1] as ItemData).icon
+			break
+	return DarkRelay.tooltip(for_text, icon)
 
 
 ## Fallback for items without an icon: "Failsafe Barrier" -> "Failsafe",

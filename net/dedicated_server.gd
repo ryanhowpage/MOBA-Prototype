@@ -148,7 +148,8 @@ signal disconnected
 ##     ring rides on a visual_only AreaEffect).
 ## 44: floating combat text: rpc _combat_text (each player's own damage,
 ##     heal, shield and last-hit gold events, packed by CombatText.pack).
-const PROTOCOL_VERSION := 44
+## 45: fountain turrets: unit kind "fountain_turret".
+const PROTOCOL_VERSION := 45
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1177,6 +1178,8 @@ func _describe(u) -> Dictionary:
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
+	elif u is FountainTurret:
+		d.kind = "fountain_turret"
 	elif u is Tower:
 		d.kind = "tower"
 	elif u is CoreStructure:

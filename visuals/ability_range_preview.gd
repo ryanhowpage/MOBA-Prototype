@@ -1,0 +1,129 @@
+class_name AbilityRangePreview
+extends Node3D
+## Visual only: what an ability reaches, drawn on the ground around a
+## Voyager while the player hovers its icon on the ability panel. A ring
+## shows the cast range, and the ability's shape sits inside it, pointing the
+## way the Voyager faces: a strip for skillshots, hooks, waves and corridors,
+## a fan for cones, a circle at the far end for ground-targeted areas, and a
+## circle around the Voyager for abilities centered on them.
+
+const COL_RANGE := Color(1, 1, 1, 0.55)
+const COL_SHAPE := Color(DarkRelay.UI_LINE, 0.22)
+const COL_EDGE := Color(DarkRelay.UI_LINE, 0.9)
+
+## Kinds drawn as a strip from the Voyager out to cast_range.
+const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink"]
+## Kinds that hit around the Voyager (radius, or ally_radius for team buffs).
+const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal"]
+
+var champ = null
+var ability: AbilityData = null
+var _shape: Node3D
+
+
+func setup(c, a: AbilityData) -> void:
+	champ = c
+	ability = a
+
+
+func _ready() -> void:
+	top_level = true
+	_build()
+
+
+func _process(_delta: float) -> void:
+	if champ == null or not is_instance_valid(champ) or not champ.alive:
+		visible = false
+		return
+	visible = true
+	var p: Vector3 = champ.global_position
+	global_position = Vector3(p.x, 0.04, p.z)
+	if _shape != null:
+		_shape.rotation.y = champ.rotation.y
+
+
+func _build() -> void:
+	var a := ability
+	if a == null:
+		return
+	var reach := a.cast_range
+	if reach > 0.0 and not a.kind in SELF_KINDS:
+		add_child(_ring(reach, COL_RANGE, 0.05))
+	_shape = Node3D.new()
+	add_child(_shape)
+	if a.kind == "cone":
+		_shape.add_child(_fan(reach, a.cone_angle))
+	elif a.kind in LINE_KINDS:
+		var w := maxf(a.width, 0.4)
+		var strip := _plane(Vector2(w, reach))
+		strip.position = Vector3(0, 0, reach * 0.5)
+		_shape.add_child(strip)
+	elif a.kind == "area":
+		var disc := _disc(a.radius)
+		disc.position = Vector3(0, 0, reach)
+		_shape.add_child(disc)
+		var edge := _ring(a.radius, COL_EDGE, 0.04)
+		edge.position = disc.position
+		_shape.add_child(edge)
+	elif a.kind in SELF_KINDS or reach <= 0.0:
+		var r := a.ally_radius if a.ally_radius > 0.0 else a.radius
+		if r > 0.0:
+			_shape.add_child(_disc(r))
+			_shape.add_child(_ring(r, COL_EDGE, 0.04))
+
+
+func _ring(r: float, c: Color, thick: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = maxf(r - thick, 0.01)
+	t.outer_radius = r + thick
+	mi.mesh = t
+	mi.scale.y = 0.05
+	mi.material_override = Unit.make_ground_mat(c)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _disc(r: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = r
+	cyl.bottom_radius = r
+	cyl.height = 0.02
+	mi.mesh = cyl
+	mi.material_override = Unit.make_ground_mat(COL_SHAPE)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _plane(size: Vector2) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = size
+	mi.mesh = pm
+	var m := Unit.make_ground_mat(COL_SHAPE)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## A flat fan `length` long and `angle_deg` wide, pointing along +Z.
+func _fan(length: float, angle_deg: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := deg_to_rad(angle_deg) * 0.5
+	var steps := 16
+	for i in steps:
+		var a0 := -half + (2.0 * half) * float(i) / steps
+		var a1 := -half + (2.0 * half) * float(i + 1) / steps
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(Vector3(sin(a0), 0, cos(a0)) * length)
+		st.add_vertex(Vector3(sin(a1), 0, cos(a1)) * length)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := Unit.make_ground_mat(COL_SHAPE)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
