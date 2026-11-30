@@ -16,7 +16,7 @@ extends Node
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
-	"shell_burst", "pickup"]
+	"shell_burst", "pickup", "parried", "landed"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -230,6 +230,9 @@ static func play(ev: Dictionary) -> void:
 			AbilityFx.reset(ev)
 		"shell_burst":
 			AbilityFx.shell_burst(ev)
+		"parried", "landed":
+			# Equinox's Parry blocking a hit, Parsec landing a jump.
+			AbilityFx.impact(ev)
 		"rooted":
 			# Offline the unit is already rooted; a puppet learns it here and
 			# StatusFx shows it until the root's match time runs out.

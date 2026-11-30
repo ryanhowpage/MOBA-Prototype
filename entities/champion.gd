@@ -332,6 +332,20 @@ var trail_override := 0.0
 ## Allies this champion's buffs are on, unit -> match time they end (Gyre's
 ## Pressure Front measures from them).
 var _buffed := {}
+## Duelists (abilities/duel_kits.gd). Orbit Lock: the enemy this champion is
+## tethered to, seconds left and the extra damage it deals to it.
+var lock_target = null
+var lock_time := 0.0
+var lock_amp := 0.0
+## Heat Flare: seconds left of the burn around this champion.
+var flare_time := 0.0
+var flare_ability: AbilityData = null
+var flare_damage := 0.0
+var flare_tick := 0.0
+## Parsec Jump: seconds left in the air, and where it lands.
+var jump_time := 0.0
+var jump_dest := Vector3.ZERO
+var _dash_from := Vector3.ZERO
 
 
 func apply_data(d: ChampionData, t: int) -> void:
@@ -792,7 +806,7 @@ func _process(delta: float) -> void:
 	if _cd_label != null:
 		_cd_label.text = _seen_cooldown_text()
 	if _stasis_shell != null:
-		_stasis_shell.visible = alive and in_stasis()
+		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
@@ -1005,6 +1019,12 @@ func _simulate(delta: float) -> void:
 	if at_fountain():
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
 		mana = minf(max_mana, mana + max_mana * 0.12 * delta)
+
+	if lock_time > 0.0 or flare_time > 0.0:
+		DuelKits.tick(self, delta)
+	if jump_time > 0.0:
+		_tick_long_jump(delta)
+		return
 
 	if dashing:
 		_tick_dash(delta)
@@ -1249,6 +1269,8 @@ func is_recalling() -> bool:
 
 func can_cast(key: String) -> bool:
 	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
+		return false
+	if is_taunted():
 		return false
 	if ranks.get(key, 0) <= 0 or charging_key == key:
 		return false
@@ -2115,6 +2137,7 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
 	if not puppet and data != null and data.passive != null and data.passive.effect == "afterburn":
 		on_arrive = _afterburn_arrival(on_arrive)
 	note_dash()
+	_dash_from = global_position
 	dashing = true
 	if not Construct.barriers.is_empty():
 		dest = Construct.clip_dash(team, global_position, dest)
@@ -2123,6 +2146,31 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
 	_dash_arrive = on_arrive
 	attack_target = null
 	move_target = null
+
+
+## Parsec Jump: leave the ground for `seconds` (in stasis, so untargetable
+## and unable to act; the model flies up instead of showing the stasis
+## shell), then land at `dest`.
+func start_long_jump(dest: Vector3, seconds: float) -> void:
+	note_dash()
+	jump_dest = dest
+	jump_time = maxf(seconds, 0.05)
+	enter_stasis(jump_time)
+	attack_target = null
+	move_target = null
+
+
+func _tick_long_jump(delta: float) -> void:
+	jump_time = maxf(0.0, jump_time - delta)
+	if jump_time > 0.0:
+		return
+	var from := global_position
+	global_position = Vector3(jump_dest.x, global_position.y, jump_dest.z)
+	_last_pos = global_position
+	stasis_time = 0.0
+	targetable = true
+	Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
+	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 
 
 ## Remembers that this champion just dashed or blinked, and tells enemy
@@ -2226,6 +2274,7 @@ func _tick_dash(delta: float) -> void:
 	if d <= step:
 		global_position = _dash_target
 		dashing = false
+		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
 		if _dash_arrive.is_valid():
 			var cb := _dash_arrive
 			_dash_arrive = Callable()
@@ -2624,6 +2673,13 @@ func _on_knocked() -> void:
 	move_target = null
 
 
+## Perihelion's and Equinox's passives and Orbit Lock (DuelKits).
+func outgoing_damage_mult(target) -> float:
+	if data == null:
+		return 1.0
+	return DuelKits.outgoing_mult(self, target)
+
+
 ## A Voyager finished off by a minion, tower, monster or anything else that
 ## isn't a Voyager (or a Voyager's pet) is credited to the last enemy Voyager
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
@@ -2664,6 +2720,12 @@ func _on_damaged(_amount: float, _source) -> void:
 
 func _on_death(killer) -> void:
 	cancel_charge()
+	lock_time = 0.0
+	lock_target = null
+	flare_time = 0.0
+	jump_time = 0.0
+	taunt_time = 0.0
+	parry_time = 0.0
 	last_hit_by = null
 	last_hit_at = -100.0
 	end_beam_channel()

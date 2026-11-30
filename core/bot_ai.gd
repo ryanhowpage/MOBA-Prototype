@@ -1114,7 +1114,9 @@ func _try_abilities(hp_ratio: float) -> bool:
 						return champ.cast(k, champ.global_position)
 					continue
 				# Peel when hurt, or knock away an enemy already on top of it.
-				if dist <= a.radius + enemy.radius - 0.2 and (hp_ratio < 0.6 or a.damage > 0.0):
+				# A taunt (Parsec's Bulwark) is for an enemy Voyager in reach.
+				var taunts: bool = a.taunt_duration > 0.0 and enemy.is_champion
+				if dist <= a.radius + enemy.radius - 0.2 and (hp_ratio < 0.6 or a.damage > 0.0 or taunts):
 					return champ.cast(k, champ.global_position)
 			"haste":
 				# Speed up to chase, or to catch up an ally to the fight.
@@ -1358,6 +1360,33 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if enemy.is_champion and dist <= a.cast_range + a.radius - 0.3 and dist > 1.5 and hp_ratio > 0.45 \
 						and not _in_enemy_tower_range(enemy.global_position, 1.0) and _wants_fight(enemy, tune.trade_odds):
 					return champ.cast(k, enemy.global_position)
+			"orbit_lock":
+				# Tether an enemy Voyager for a duel when healthy and not outnumbered.
+				if enemy.is_champion and dist <= a.cast_range and hp_ratio > 0.5 and _numbers_advantage() >= 0 \
+						and not _in_enemy_tower_range(enemy.global_position, 1.0):
+					return champ.cast(k, enemy.global_position)
+			"parry":
+				# Raise the guard when an enemy Voyager is hitting it up close,
+				# or a melee one is about to.
+				if enemy.is_champion and dist <= 4.0 and (enemy.attack_target == champ or hp_ratio < 0.5):
+					return champ.cast(k, champ.global_position)
+			"even_scales":
+				# Only when its health share is clearly below the target's.
+				if enemy.is_champion and dist <= a.cast_range:
+					var mine: float = champ.hp / maxf(champ.max_hp, 1.0)
+					var theirs: float = enemy.hp / maxf(enemy.max_hp, 1.0)
+					if theirs - mine > a.health_gap * 2.0:
+						return champ.cast(k, enemy.global_position)
+			"long_jump":
+				# Crash into a fight from afar: a low enemy Voyager, or two or more
+				# grouped up, when its team is not behind.
+				if enemy.is_champion and dist <= a.cast_range and dist > 6.0 and hp_ratio > 0.45 \
+						and _numbers_advantage() >= 0 and not _in_enemy_tower_range(enemy.global_position, 2.0) \
+						and (enemy.hp < enemy.max_hp * 0.45 or _enemy_champions_near(enemy.global_position, a.radius) >= 2):
+					return champ.cast(k, _predict(a.delay))
+			"flare_aura":
+				if dist <= a.radius + enemy.radius - 0.3:
+					return champ.cast(k, champ.global_position)
 			"dash", "blink":
 				# Close the gap on an enemy Voyager just out of reach, when healthy
 				# and the fight there looks good (it also escapes with these: _retreat).
@@ -1460,6 +1489,15 @@ func _enemies_near(p: Vector3, dist: float) -> int:
 	var n := 0
 	for e in _visible_enemies():
 		if not (e.is_structure or e.is_ward) and Game.flat_dist(e.global_position, p) <= dist + e.radius:
+			n += 1
+	return n
+
+
+## Visible enemy Voyagers within `dist` of `p` (Parsec Jump's landing).
+func _enemy_champions_near(p: Vector3, dist: float) -> int:
+	var n := 0
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(e.global_position, p) <= dist + e.radius:
 			n += 1
 	return n
 

@@ -25,6 +25,25 @@ extends RefCounted
 ## champion) still gets an effect, made up from its key by fallback().
 
 const RECIPES := {
+	# Perihelion (roadmap): white-hot sun-grazer orange, molten sparks.
+	"perihelion:Q": ["FF7B2E", "FFE08A", "molten", "", "burst", ""],
+	"perihelion:W": ["FF5A1A", "FFC04A", "molten", "rings", "nova", ""],
+	"perihelion:E": ["FFA05A", "FFF0C8", "molten", "", "spiral", ""],
+	"perihelion:R": ["FF8F40", "FFFFFF", "molten", "spokes", "crown", ""],
+	"passive:perihelion": ["FF6A2A", "FFD8A0", "molten", "", "ring", ""],
+	# Equinox (roadmap): even blue, one blade lit and one dark.
+	"equinox:Q": ["5AA8FF", "F4F1E0", "dusk", "", "burst", ""],
+	"equinox:W": ["E8F0FF", "2A2F55", "dusk", "", "ring", ""],
+	"equinox:E": ["7FBFFF", "1E2A50", "dusk", "", "spiral", ""],
+	"equinox:R": ["9FD0FF", "10162E", "dusk", "sigil", "implode", ""],
+	"passive:equinox": ["6AB4FF", "F4F1E0", "dusk", "", "crown", ""],
+	# Parsec (roadmap): jump-drive violet, thruster steam.
+	"parsec:Q": ["9A7BFF", "D8CCFF", "steam", "", "burst", ""],
+	"parsec:W": ["7E5CF0", "FFD27A", "steam", "hex", "ring", ""],
+	"parsec:E": ["B8A2FF", "FFFFFF", "steam", "", "spiral", ""],
+	"parsec:R": ["C9B8FF", "7E5CF0", "steam", "reticle", "nova", ""],
+	"passive:parsec": ["8A6CF8", "E8E0FF", "steam", "", "wings", ""],
+	"passive:parsec/dash_guard": ["A88CFF", "FFFFFF", "steam", "", "burst", ""],
 	"astronaut:Q": ["FFD27A", "FFFFFF", "stars", "", "ring", "claw"],
 	"astronaut:W": ["9FE8FF", "FFE6A8", "stars", "rings", "wings", ""],
 	"astronaut:E": ["FFC04A", "B8F0FF", "stars", "", "burst", "orb"],

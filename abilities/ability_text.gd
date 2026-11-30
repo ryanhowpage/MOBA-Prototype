@@ -28,7 +28,7 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 		if champ.get("abilities") is Dictionary and champ.abilities.has(a.key):
 			now = champ.abilities[a.key]
 		if rank > 0:
-			lines.append("Right now: %d %s damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), a.damage_type_name(), " per second" if a.kind in ["field", "channel_beam"] else ""])
+			lines.append("Right now: %d %s damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), a.damage_type_name(), " per second" if a.kind in ["field", "flare_aura", "channel_beam"] else ""])
 		else:
 			lines.append("Not learned yet")
 	return "\n".join(lines)
@@ -311,6 +311,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Dashes %s m toward the cursor, hitting up to %d enemy Voyagers along the path for %s damage each." % [rng, a.max_hits if a.max_hits > 0 else 3, dmg]
 			if _field(a, "trail_duration", 0.0) > 0.0:
 				s += " Its trail burns for %s s." % _n(a.trail_duration)
+		_ when DuelKits.handles(a.kind):
+			s = DuelKits.effect_text(a, dmg, rng, rad, dur)
 		_:
 			s = a.kind
 	if a.kind == "cone" and _field(a, "knockback", 0.0) > 0.0:
@@ -440,6 +442,7 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	if a.heal_shield_power_ratio > 0.0:
 		parts.append("Damage also grows %s%% for every 1%% heal and shield power." % _n(a.heal_shield_power_ratio))
 	parts.append_array(_talent_effect_text(a))
+	parts.append_array(DuelKits.extra_text(a))
 	return " ".join(parts)
 
 

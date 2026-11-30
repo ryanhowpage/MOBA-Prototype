@@ -528,6 +528,27 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"proximity_damage":
+			# Up close it hits harder; far away it doesn't.
+			_place(enemy, p.global_position + Vector3(1.4, 0, 0))
+			var near: float = p.outgoing_damage_mult(enemy)
+			_place(enemy, p.global_position + Vector3(pd.radius + 2.0, 0, 0))
+			var far: float = p.outgoing_damage_mult(enemy)
+			ok = near > 1.0 + pd.amount * 0.8 and absf(far - 1.0) < 0.001
+			_check(ok, label + ": %.2fx in melee, %.2fx out of range" % [near, far])
+		"equal_measure":
+			p.hp = p.max_hp * 0.4
+			var behind: float = p.outgoing_damage_mult(enemy)
+			p.hp = p.max_hp
+			var even: float = p.outgoing_damage_mult(enemy)
+			ok = absf(behind - (1.0 + pd.amount * 0.6)) < 0.01 and absf(even - 1.0) < 0.001
+			_check(ok, label + ": %.2fx while 60%% behind, %.2fx when even" % [behind, even])
+		"dash_guard":
+			p.damage_cut_time = 0.0
+			p.damage_cut = 0.0
+			p.start_dash(p.global_position + Vector3(0, 0, pd.radius), 30.0)
+			await _wait(0.5)
+			ok = p.damage_cut_time > 0.0 and absf(p.damage_cut - pd.amount) < 0.01
 		"toward_haste":
 			ally.haste_time = 0.0
 			ally.global_position = p.global_position + Vector3(0, 0, 5)
@@ -861,7 +882,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind in ["repulse", "dock_ring"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
+	if a.kind in ["repulse", "dock_ring", "flare_aura"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
 			or (a.kind == "shield" and a.root_duration > 0.0):
 		dist = 1.0
 	if a.kind == "hook":
@@ -904,7 +925,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
-	if a.kind in ["pet_leap", "reform", "flock_strike"]:
+	if a.kind == "even_scales":
+		p.hp = p.max_hp * 0.4
+	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -1387,6 +1410,47 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"dual_stance":
 			_check(p.stance_name() == "dual", label + ": both stances at once for %.1f s" % a.duration)
 			p.dual_time = 0.0
+		"flare_aura":
+			_check(p.flare_time > 0.0, label + ": the flare is lit")
+			await _wait(1.2)
+			_check(enemy.hp < hp_before, label + ": burns the enemy next to you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_place(enemy, p.global_position + Vector3(a.radius + 3.0, 0, 0))
+			var hp_far: float = enemy.hp
+			await _wait(1.1)
+			_check(enemy.hp >= hp_far - 0.5, label + ": doesn't reach an enemy far away")
+			p.flare_time = 0.0
+		"orbit_lock":
+			_check(p.lock_target == enemy and p.lock_time > 0.0, label + ": locks onto the enemy Voyager")
+			_check(p.outgoing_damage_mult(enemy) >= 1.0 + a.damage_amp_pct - 0.001, label + ": you deal %d%% more damage to it" % roundi(a.damage_amp_pct * 100.0))
+			await _frames(2)
+			_place(p, enemy.global_position - fwd * 9.0)
+			var far: float = _flat(p.global_position, enemy.global_position)
+			await _wait(0.6)
+			var after: float = _flat(p.global_position, enemy.global_position)
+			_check(after < far - 2.0, label + ": drags you back toward it (%.1f -> %.1f m)" % [far, after])
+			p.lock_time = 0.0
+			p.lock_target = null
+		"parry":
+			_check(p.parry_time > 0.0, label + ": you're on guard")
+			var hp0: float = p.hp
+			var dealt: float = p.take_damage(120.0, enemy, Unit.DMG_KINETIC)
+			_check(dealt == 0.0 and p.hp == hp0 and enemy.is_stunned(), label + ": blocks the hit and stuns the attacker")
+			p.take_damage(10.0, enemy, Unit.DMG_KINETIC)
+			_check(p.hp < hp0, label + ": only the first hit is blocked")
+			enemy.stun_time = 0.0
+		"even_scales":
+			await _wait(1.2)
+			_check(enemy.hp < hp_before - enemy.max_hp * 0.15, label + ": the healthier enemy loses health (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			for n in game.world.get_children():
+				if n is Construct and n.kind == "scales":
+					n.queue_free()
+		"long_jump":
+			_check(p.jump_time > 0.0 and p.in_stasis() and not p.targetable, label + ": you leave the ground (untargetable)")
+			await _wait(a.delay + 0.4)
+			_check(_flat(p.global_position, target) < 1.5 and p.targetable, label + ": you land on the spot (%.1f m off)" % _flat(p.global_position, target))
+			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.stun_duration > 0.0:
+				_check(enemy.is_stunned() or enemy.airborne_until > Game.match_time - 0.2, label + ": knocks up")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

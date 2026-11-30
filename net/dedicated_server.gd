@@ -179,9 +179,11 @@ signal disconnected
 ## 50: Oort, Gyre and Cinder: "storm" and "trail" effect messages (Gyre's
 ##     storms, dash trails) and belt_lend / belt_grow / belt_break passive
 ##     events carrying n, dur and r (Oort's belt).
-## 51: Tachyon, Quasar and Solstice: "dstrike", "beam" and "lens" effects,
+## 51: Perihelion, Equinox and Parsec: effect events "parried" and "landed",
+##     construct kinds "lock" and "scales", flags2 bits 28-31.
+## 52: Tachyon, Quasar and Solstice: "dstrike", "beam" and "lens" effects,
 ##     "beam_left" in the player's own state, FLAGS2 bits 24-27.
-const PROTOCOL_VERSION := 51
+const PROTOCOL_VERSION := 52
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"

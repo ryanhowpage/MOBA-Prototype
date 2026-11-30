@@ -167,6 +167,7 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 	if a == null or target == null or not is_instance_valid(target):
 		return
 	var champ_hit: bool = target.is_champion
+	DuelKits.on_hit(src, target, a, dealt)
 	if a.drain_pct > 0.0 and champ_hit and dealt > 0.0 and src != null and src.has_method("heal"):
 		src.heal(dealt * a.drain_pct, src)
 		Game.emit_fx("buffed", src, null, {"ability": a, "source": src})
@@ -200,6 +201,7 @@ static func _apply_cast_buffs(caster, a: AbilityData) -> void:
 			amt += a.bonus_hp_ratio * caster.bonus_health()
 		caster.grant_shield(amt, maxf(a.duration, 1.0), caster)
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
+	DuelKits.on_cast(caster, a)
 	if a.self_shield_hp_ratio > 0.0:
 		caster.shield += caster.max_hp * a.self_shield_hp_ratio
 		caster.shield_time = maxf(caster.shield_time, 2.5)
@@ -291,7 +293,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No debris in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
-	return ""
+	return DuelKits.why_no_target(caster, a, point)
 
 
 ## pet_leap: the enemy nearest `point` within `max_range` of the caster (and
@@ -1023,6 +1025,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if caster.has_method("start_dual_stance"):
 				caster.start_dual_stance(a)
 			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+		_ when DuelKits.handles(a.kind):
+			DuelKits.execute(caster, a, point, dir)
 	_apply_cast_buffs(caster, a)
 
 

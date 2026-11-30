@@ -175,6 +175,15 @@ var hunted_time := 0.0
 var flock_by = null
 var flock_stacks := 0
 var flock_time := 0.0
+## Taunted (Parsec's Bulwark): must attack taunt_by and can't cast or move
+## on its own while taunt_time lasts.
+var taunt_by = null
+var taunt_time := 0.0
+## Parry (Equinox): the next enemy Voyager hit while parry_time lasts is
+## blocked and its source stunned for parry_stun.
+var parry_time := 0.0
+var parry_stun := 0.0
+var parry_ability: AbilityData = null
 ## Guiding Link and the like: takes damage_cut less damage while it lasts.
 var damage_cut := 0.0
 var damage_cut_time := 0.0
@@ -318,6 +327,13 @@ func _simulate(delta: float) -> void:
 		damage_cut_time = maxf(0.0, damage_cut_time - delta)
 		if damage_cut_time <= 0.0:
 			damage_cut = 0.0
+	if parry_time > 0.0:
+		parry_time = maxf(0.0, parry_time - delta)
+	if taunt_time > 0.0:
+		taunt_time = maxf(0.0, taunt_time - delta)
+		if taunt_time <= 0.0 or taunt_by == null or not is_instance_valid(taunt_by) or not taunt_by.alive:
+			taunt_time = 0.0
+			taunt_by = null
 	if scatter_time > 0.0:
 		scatter_time = maxf(0.0, scatter_time - delta)
 		if scatter_time <= 0.0:
@@ -354,6 +370,12 @@ func _simulate(delta: float) -> void:
 		return
 	if stun_time > 0.0:
 		stun_time = maxf(0.0, stun_time - delta)
+		return
+	if taunt_time > 0.0 and taunt_by != null:
+		# Taunted: no thinking of its own, just go hit the taunter.
+		attack_target = taunt_by
+		move_target = null
+		_tick_combat(delta)
 		return
 	_think(delta)
 	_tick_combat(delta)
@@ -573,6 +595,15 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		return 0.0
 	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
+	if parry_time > 0.0 and src != null and src.team != team and (src.is_champion or src.is_pet) and not _taking_redirect:
+		# Parried: the hit is blocked and its source stunned.
+		parry_time = 0.0
+		src.apply_stun(parry_stun)
+		src.mark_cc(self, parry_stun, true)
+		Game.emit_fx("parried", self, src.global_position, {"source": self, "ability": parry_ability})
+		return 0.0
+	if src != null and not _taking_redirect:
+		amount *= src.outgoing_damage_mult(self)
 	# Jammer: a jammed source deals less, a jammed target takes more.
 	# (A guard's redirected share was already cut once.)
 	if src != null and src.jam_time > 0.0 and not _taking_redirect:
@@ -642,6 +673,26 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 ## Damage reduction for `duration` seconds (the stronger cut wins).
+## Damage this unit deals to `target` is multiplied by this (champion
+## passives such as Perihelion's and Orbit Lock; see DuelKits).
+func outgoing_damage_mult(_target) -> float:
+	return 1.0
+
+
+## Taunts this unit for `duration` seconds: it must attack `src`.
+func apply_taunt(src, duration: float) -> void:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
+		return
+	taunt_by = src
+	taunt_time = maxf(taunt_time, cc_duration(duration))
+	cancel_attack()
+	mark_cc(src, taunt_time, true)
+
+
+func is_taunted() -> bool:
+	return taunt_time > 0.0 and taunt_by != null and is_instance_valid(taunt_by)
+
+
 func apply_damage_cut(pct: float, duration: float) -> void:
 	if not alive or duration <= 0.0:
 		return

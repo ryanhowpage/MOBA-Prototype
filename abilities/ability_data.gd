@@ -202,6 +202,25 @@ extends Resource
 ## dual_stance: for `duration` seconds the caster is in both stances at once
 ##             (Solstice): abilities with a night_variant use Day's damage and
 ##             Night's control together.
+## orbit_lock: tethers the caster to the enemy Voyager nearest the cursor within
+##             cast_range for `duration` seconds (Perihelion's Orbit Lock): the
+##             caster is dragged back whenever it gets more than leash_range
+##             from them and deals damage_amp_pct more damage to them.
+## parry:      for `duration` seconds the next attack or ability hit from an
+##             enemy Voyager (or pet) is blocked and its source is stunned for
+##             stun_duration (Equinox's Parry).
+## even_scales: for `duration` seconds the caster and the enemy Voyager
+##             nearest the cursor within cast_range keep their health shares
+##             within health_gap of each other: whoever is higher loses health
+##             (true damage, at most scales_rate of its max health per
+##             second) down to the other's share + health_gap.
+## long_jump:  the caster leaps out of sight for `delay` seconds (untargetable,
+##             can't act) and lands at the cursor, up to cast_range away; a
+##             `radius` circle there is telegraphed for the whole jump and hits
+##             on landing (Parsec Jump). See abilities/duel_kits.gd.
+## flare_aura: for `duration` seconds the caster burns every enemy within
+##             `radius` of it for `damage` per second, in 0.5 s ticks, as it
+##             moves (Perihelion's Heat Flare).
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
@@ -224,7 +243,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -539,6 +558,24 @@ extends Resource
 ## Picks a variant effect recipe: FxCatalog uses "<champion>:<key>/<variant>"
 ## when it has one (Solstice's Night casts: "night"; both at once: "dual").
 @export var fx_variant := ""
+@export_group("Duelists (Perihelion, Equinox, Parsec)")
+## On cast: the caster takes this share less damage for self_damage_cut_duration s.
+@export var self_damage_cut_pct := 0.0
+@export var self_damage_cut_duration := 0.0
+## On cast: the caster heals this share of its missing health (Aphelion).
+@export var self_heal_missing_pct := 0.0
+## Each hit heals the caster for this share of the damage dealt, but only
+## while the caster's health share is below the target's (Balance Cut).
+@export var heal_share_if_lower := 0.0
+## Each enemy hit is taunted for this many seconds: it must attack the caster
+## and can't cast or move on its own (Bulwark).
+@export var taunt_duration := 0.0
+## orbit_lock: extra damage the caster deals to the locked target.
+@export var damage_amp_pct := 0.0
+## even_scales: the widest gap in health share the two may have, and how
+## fast (share of max health per second) the one ahead is pulled down.
+@export var health_gap := 0.1
+@export var scales_rate := 0.24
 
 @export_group("Icebelt, storms and trails (BETA)")
 ## dash / burnout: trail_duration above leaves a trail along the path (0 =
@@ -700,13 +737,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam"] or (kind == "blink" and (blink_burst or arrival_burst))) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "delayed_shot", "beam", "channel_beam"] or (kind == "blink" and (blink_burst or arrival_burst))) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout"] \
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 
