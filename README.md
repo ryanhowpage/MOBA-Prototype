@@ -574,7 +574,7 @@ Every player takes two utility spells, on **D** and **F**, from a pool of ten op
 
 | Spell | What it does | Cooldown |
 | --- | --- | --- |
-| Jump Drive | Instant 4 m teleport toward the cursor | 300 s |
+| Jump Drive | Instant 5 m teleport toward the cursor | 300 s |
 | Sprint Jets | +45% move speed, fading over 3 s (units never block you) | 180 s |
 | Field Medkit | Heals you and the most hurt allied Voyager within 8 m for 90 + 15 per level after 1; both get +25% move speed for 2 s | 210 s |
 | Barrier Pulse | Shields you and every allied Voyager within 8 m for 70 + 10 per level after 1, for 2.5 s | 210 s |
