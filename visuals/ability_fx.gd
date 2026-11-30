@@ -83,6 +83,12 @@ const MOTIFS := {
 	"prism": {"tex": "shard", "tex2": "star", "g": Vector3(0, 0.2, 0), "size": 0.13, "life": 0.45, "speed": 4.2, "spin": true},
 	"glare": {"tex": "frame", "tex2": "star", "g": Vector3.ZERO, "size": 0.26, "life": 0.5, "speed": 1.1, "grow": 2.2},
 	"haze": {"tex": "smoke", "tex2": "petal", "g": Vector3(0, 0.9, 0), "size": 0.24, "life": 1.3, "speed": 0.6, "damping": 1.0, "grow": 1.8},
+	# Ansible: paired link glyphs drawn toward each other.
+	"entangle": {"tex": "link", "tex2": "dot", "g": Vector3.ZERO, "size": 0.17, "life": 0.7, "speed": 1.4, "radial": -2.5, "spin": true},
+	# Lyra: carrier chevrons riding out on rings.
+	"carrier": {"tex": "chevron", "tex2": "ring", "g": Vector3(0, 0.3, 0), "size": 0.18, "life": 0.6, "speed": 1.6, "grow": 1.8},
+	# Orrery: little worlds and orbit rings flung outward.
+	"orbits": {"tex": "dot", "tex2": "ring", "g": Vector3.ZERO, "size": 0.16, "life": 0.9, "speed": 1.1, "radial": 2.0},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).

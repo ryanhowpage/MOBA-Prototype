@@ -15,6 +15,33 @@
 		},
 		{
 			"date": "2026-11-30",
+			"title": "New Voyagers: Ansible, Lyra and Orrery",
+			"notes": [
+				"Ansible (Drifter enchanter) joins. Ping (Q) fires a signal that deals energy damage, reveals what it hits for 3 s and heals her Linked ally for 30% of the damage. Split Shield (W) shields an ally and Ansible herself, and picks her Linked ally first. Swap (E) trades places with an ally up to 9 m away. Quantum Pair (R) entangles her with an ally for 5 s: both move 30% faster and every hit on either one is split evenly between them.",
+				"Ansible's passive, Paired: the last ally her abilities buff becomes Linked. Both see 2 m farther, and 25% of every heal and shield Ansible gets is echoed to her Linked ally.",
+				"Lyra (enchanter) joins. Carrier (Q) is a signal that hits an enemy, then hops up to 2 more times (5 m each) between enemies and allies, damaging enemies and healing allies. Tempo (W) hastes every ally in a 3 m zone. Static (E) sends a wave that silences enemies for 1 s and deals no damage. Broadcast (R): for 5 s, Tempo and the heal from Carrier reach every ally within 10 m.",
+				"Lyra's passive, Harmony: an ally hit by two different Lyra abilities within 4 s gets 15% attack speed and 10% move speed for 3 s.",
+				"Orrery (enchanter) joins. Set Orbit (Q) shields an ally and puts a planet in orbit around them. Align (W) fires every planet Orrery owns at the nearest enemy within 7 m; extra planets on one target deal 40%. Spin (E) whirls her planets for 3 s, so they deal damage to enemies they touch, and she moves 20% faster. Grand Orrery (R) gives every ally 3 planets for 6 s.",
+				"Orrery's passive, Model: each ally her abilities buff gets one planet for 6 s (at most 4 of her planets on one ally).",
+				"All three come with their own model, a cast animation for each ability, their own fall when they die, icons, sound effects, portraits, recommended builds, 8 talents each and bot support.",
+				"Kit changes from the roadmap: Paired gives 2 m more sight instead of shared vision (team vision is already shared). Static is silence only. Spin planets also deal contact damage. Align does not use up planets. Carrier hops twice. Broadcast also counts for Harmony on allies in reach. Swap Links the swapped ally. If Quantum Pair has no Linked ally, it takes the ally nearest the cursor. Orrery's planets only attack; they never block.",
+				"New statuses: Linked, Harmony, Broadcasting and Spinning planets show above units.",
+				"Online: entangle beams, signal hops and planets are synced. Servers and clients need protocol 52."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"title": "New Voyagers: Perihelion, Equinox and Parsec",
+			"notes": [
+				"Perihelion (Fighter): a close-orbit sun brawler. Perihelion (passive) deals up to 20% more damage the closer she is to the target, all of it in melee. Swing In dashes at an enemy and cuts damage taken; Heat Flare burns everything nearby every half second; Aphelion dashes out and heals part of missing health; Orbit Lock tethers an enemy Voyager, pulls Perihelion back in if they try to leave and boosts its damage on them.",
+				"Equinox (Fighter): a balance duelist. Equal Measure (passive) deals more damage the lower Equinox's health share is than the target's. Balance Cut is a cone that heals while Equinox is lower; Parry blocks the next hit and stuns the attacker; Step is a short dash; Even Scales tethers an enemy Voyager and moves both health shares toward even over a few seconds.",
+				"Parsec (Engage): a riot-shield jumper. Distance (passive) gives damage reduction after a dash, more for a longer dash. Ram dashes in and knocks up; Bulwark knocks enemies back and taunts them; Hop is a short dash; Parsec Jump launches into the air for 1.5 s and crashes down up to 25 m away, knocking up everyone in the crater.",
+				"New statuses with their own look, synced online: taunted (forced to attack the taunter, no casting), parrying, airborne (Parsec Jump) and flaring (Heat Flare).",
+				"All three have their own models with idle, walk, attack, death and per-ability animations, portraits, ability icons and sounds, Voyager builds in the shop, and bot support."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Fixes for Accretor and Rover",
 			"notes": [
 				"Fixed: Accretor's Gather and Roll were marked as energy damage though they scale with max health; they now deal kinetic damage, so Kinetic Resist blocks them.",

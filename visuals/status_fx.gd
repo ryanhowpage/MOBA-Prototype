@@ -22,6 +22,8 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
 	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged", "frosted",
+	"taunted", "parrying", "jumping", "flaring",
+	"linked", "harmony", "broadcasting", "orbit_spin",
 	"focused", "reflecting", "ghosted", "veiled"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
@@ -60,6 +62,14 @@ const FLAGS2 := {
 	"reflecting": [13, "reflect_time"],
 	"ghosted": [14, "ghost_time"],
 	"veiled": [15, "veil_time"],
+	"taunted": [28, "taunt_time"], "parrying": [29, "parry_time"],
+	"jumping": [30, "jump_time"], "flaring": [31, "flare_time"],
+	# Ansible's Paired link (on her and her Linked ally), Lyra's Harmony
+	# speed and her Broadcast, and Orrery's planets spinning.
+	"linked": [16, "linked_time"],
+	"harmony": [17, "harmony_time"],
+	"broadcasting": [18, "broadcast_time"],
+	"orbit_spin": [19, "orbit_spin_time"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -97,6 +107,11 @@ const COLORS := {
 	"reflecting": Color("D6F0FF"),
 	"ghosted": Color("D9A6FF"),
 	"veiled": Color("F2E2FF"),
+	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
+	"linked": Color("C9A8FF"),
+	"harmony": Color("7FE3FF"),
+	"broadcasting": Color("A8EEFF"),
+	"orbit_spin": Color("D9B36A"),
 }
 
 var unit: Node3D
@@ -207,6 +222,9 @@ static func active(u) -> Dictionary:
 	for id in FLAGS2:
 		if _num(u, FLAGS2[id][1]) > 0.0:
 			on[id] = true
+	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
+	if on.has("jumping"):
+		on.erase("stasis")
 	return on
 
 
@@ -602,6 +620,39 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
 				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
 			n.add_child(Pulse.new())
+		"linked":
+			# Ansible's Paired: two small violet signal orbs circle the head,
+			# always facing each other, under a link glyph.
+			var p := _emit(n, {"tex": "dot", "col": c, "ring": [0.42 * sc, 0.45 * sc], "pos": head + Vector3(0, 0.25, 0),
+				"amount": 2, "life": 1.0, "speed": 0.0, "size": 0.2})
+			p.tangential_accel_min = 5.0
+			p.tangential_accel_max = 5.0
+			p.scale_amount_curve = null
+			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.45, "link", head + Vector3(0, 0.55, 0)))
+		"harmony":
+			# Lyra's Harmony: pale-cyan chevrons stream up in step, like a
+			# signal locked on, with a beat ring at the feet.
+			_emit(n, {"tex": "chevron", "col": c, "box": Vector3(0.25, 0.1, 0.25) * sc, "pos": Vector3(0, 0.4, 0), "amount": 10,
+				"life": 0.7, "speed": 1.5, "dir": Vector3.UP, "spread": 5.0, "size": 0.3})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 3, "life": 0.5,
+				"speed": 0.0, "size": 1.1 * sc, "grow_out": true})
+		"broadcasting":
+			# Lyra's Broadcast: wide signal rings roll out to her reach and an
+			# antenna glint pulses over her head.
+			var reach := 10.0
+			if unit.has_meta("broadcast_radius"):
+				reach = float(unit.get_meta("broadcast_radius"))
+			_emit(n, {"tex": "ring", "col": Color(c, 0.35), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 1.2,
+				"speed": 0.0, "size": reach * 2.0, "grow_out": true})
+			n.add_child(AbilityFx.sprite(c, 0.5, "chevron", head + Vector3(0, 0.55, 0)))
+			n.add_child(Pulse.new())
+		"orbit_spin":
+			# Orrery's Spin: brass gear teeth whirl round her waist (her
+			# planets race on their own).
+			var p := _emit(n, {"tex": "square", "col": c, "ring": [0.65 * sc, 0.7 * sc], "pos": chest, "amount": 12,
+				"life": 0.5, "speed": 0.0, "size": 0.14, "spin": true})
+			p.tangential_accel_min = 16.0
+			p.tangential_accel_max = 16.0
 		"branded":
 			# An acid-green chevron seared over the head, embers lifting off it:
 			# a Fixation Brand burns for its owner from the dark.
@@ -638,6 +689,45 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": 1.6 * sc, "grow_out": true})
 			_emit(n, {"tex": "petal", "col": c, "sphere": 0.6 * sc, "pos": chest, "amount": 14, "life": 0.7,
 				"speed": 0.8, "spread": 180.0, "size": 0.16, "spin": true})
+		"taunted":
+			# Parsec's Bulwark: a red-orange crosshair over the head and an
+			# angry ring at the feet; this unit can only go for the taunter.
+			n.add_child(AbilityFx.sprite(c, 0.6, "cross", head + Vector3(0, 0.55, 0)))
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 3, "life": 0.5,
+				"speed": 0.0, "size": 1.1 * sc})
+			n.add_child(Pulse.new())
+		"parrying":
+			# Equinox's Parry: a bright blade-edge glint circling at chest
+			# height, crossed light and dark: the next hit is turned aside.
+			var p := _emit(n, {"tex": "shard", "col": c, "ring": [0.6 * sc, 0.62 * sc], "pos": chest, "amount": 8,
+				"life": 0.4, "speed": 0.0, "size": 0.32})
+			p.tangential_accel_min = 16.0
+			p.tangential_accel_max = 16.0
+			_emit(n, {"tex": "spark", "col": Color("2A2F55"), "ring": [0.5 * sc, 0.55 * sc], "pos": chest, "amount": 8,
+				"life": 0.35, "speed": 0.0, "size": 0.14})
+		"jumping":
+			# Parsec Jump: the body rockets out of sight; only a thruster
+			# trail is left where he took off.
+			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.5), 0.5), "ring": [0.3 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0),
+				"amount": 10, "life": 0.9, "speed": 1.2, "dir": Vector3.UP, "spread": 25.0, "size": 0.6, "grow": 1.5})
+			n.add_child(Launch.new())
+		"flaring":
+			# Perihelion's Heat Flare: a ring of fire as wide as the burn,
+			# with embers boiling off her.
+			var reach := 2.5
+			var fa = unit.get("flare_ability")
+			if fa != null:
+				reach = fa.radius
+			elif unit.get("data") != null and unit.data.abilities.size() > 1:
+				for ab in unit.data.abilities:
+					if ab != null and ab.kind == "flare_aura":
+						reach = ab.radius
+			_emit(n, {"tex": "ring", "col": Color(c, 0.65), "pos": Vector3(0, 0.07, 0), "amount": 3, "life": 0.6,
+				"speed": 0.0, "size": reach * 2.0})
+			_emit(n, {"tex": "dot", "col": c, "ring": [reach * 0.9, reach], "pos": Vector3(0, 0.15, 0), "amount": 26,
+				"life": 0.6, "speed": 1.0, "dir": Vector3.UP, "size": 0.3, "world": true})
+			_emit(n, {"tex": "spark", "col": Color("FFF0B0"), "box": Vector3(0.3, 0.5, 0.3) * sc, "pos": chest, "amount": 10,
+				"life": 0.5, "speed": 1.4, "dir": Vector3.UP, "spread": 30.0, "size": 0.1, "world": true})
 	return n
 
 
@@ -665,6 +755,32 @@ class Lift extends Node:
 			_t += delta
 			# Up fast and back down over about a second.
 			m.position.y = 1.1 * sin(clampf(_t / 0.9, 0.0, 1.0) * PI)
+			_was_on = true
+		elif _was_on:
+			_was_on = false
+			_t = 0.0
+			m.position.y = 0.0
+
+
+## Parsec Jump: flies the unit's model up out of sight while the status is
+## on and drops it back when it ends. Presentation only.
+class Launch extends Node:
+	var _t := 0.0
+	var _was_on := false
+
+	func _process(delta: float) -> void:
+		var st := get_parent()
+		var sfx: Node = st.get_parent() if st != null else null
+		var u = sfx.get("unit") if sfx != null else null
+		if u == null or not is_instance_valid(u):
+			return
+		var m = u.get("model")
+		if m == null or not is_instance_valid(m):
+			return
+		var on: bool = st.get_meta("on", false)
+		if on:
+			_t += delta
+			m.position.y = 14.0 * ease(clampf(_t / 0.45, 0.0, 1.0), 0.4)
 			_was_on = true
 		elif _was_on:
 			_was_on = false

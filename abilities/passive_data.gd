@@ -155,10 +155,28 @@ extends Resource
 ## from_buffed_allies (with "enemy_dash"): measures `radius` from every ally
 ##                this champion's buffs are on right now (storms, shields,
 ##                a lent belt) instead of from itself (Gyre's Pressure Front).
+## proximity_damage (with "always"): up to `amount` more damage the closer
+##                the target: all of it in melee, none past `radius` meters
+##                (Perihelion). See abilities/duel_kits.gd.
+## equal_measure (with "always"): while your health share is below the
+##                target's, `amount` x the gap more damage (Equinox).
+## dash_guard (with "always"): after a dash or jump, take up to `amount` less
+##                damage for `duration` s: all of it after a dash of `radius`
+##                meters or more, a share for shorter ones (Parsec).
+## paired (with "always"): the last ally your abilities buffed is Linked to you
+##                (abilities/crew_passives.gd). You both see 2 m farther, and
+##                link_share of every heal and shield you get goes to them too.
+## planet_model (with "always"): every ally your abilities buff (you included)
+##                gets one of your planets for `duration` seconds, up to
+##                abilities/planet_orbiter.gd's MAX_PER_HOST each (Orrery).
+## harmony (with "always"): an allied Voyager touched by two different of
+##                your abilities within combo_window seconds gets
+##                attack_speed_pct and move_speed_pct for `duration` (Lyra;
+##                abilities/combo_tracker.gd).
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "mirror_bounce", "reflect_damage", "lethal_decoy") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "mirror_bounce", "reflect_damage", "lethal_decoy") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -271,6 +289,12 @@ extends Resource
 @export var reflect_share_per_level := 0.0
 ## ally_lethal: how recent your shield on the ally must be.
 @export var shield_window := 3.0
+
+@export_group("Signal and orbit Voyagers (BETA)")
+## paired: share of the heals and shields you get that your Linked ally gets too.
+@export var link_share := 0.25
+## harmony: seconds between the two different abilities.
+@export var combo_window := 4.0
 
 @export_group("Pack hunt")
 ## pack_hunt: how close together the two hits must land, and how long the

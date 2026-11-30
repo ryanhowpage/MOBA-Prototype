@@ -985,6 +985,44 @@ func _on_effects(effects: Array) -> void:
 				dm.visual_only = true
 				add_child(dm)
 				dm.global_position = Vector3(fx.x, 0.0, fx.z)
+			"tangle":
+				var e := Entangle.new()
+				e.team = fx.team
+				e.caster = _units.get(fx.get("src", 0))
+				e.target = _units.get(fx.get("dst", 0))
+				e.duration = fx.dur
+				e.fx_style = fx.get("st", "")
+				e.visual_only = true
+				if e.caster == null or e.target == null:
+					e.free()
+					continue
+				add_child(e)
+			"hop":
+				var t = _units.get(fx.get("dst", 0))
+				if t == null or not is_instance_valid(t):
+					continue
+				var h := SignalHop.new()
+				h.team = fx.team
+				h.target = t
+				h.speed = fx.speed
+				h.fx_style = fx.get("st", "")
+				h.mode = "heal" if fx.get("heal", false) else "hit"
+				h.visual_only = true
+				add_child(h)
+				h.global_position = Vector3(fx.x, fx.y, fx.z)
+			"planet":
+				var host = _units.get(fx.get("dst", 0))
+				if host == null or not is_instance_valid(host):
+					continue
+				var pl := PlanetOrbiter.new()
+				pl.team = fx.team
+				pl.owner_unit = _units.get(fx.get("src", 0))
+				pl.host = host
+				pl.duration = fx.dur
+				pl.fx_style = fx.get("st", "")
+				pl.visual_only = true
+				add_child(pl)
+				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).

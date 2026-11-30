@@ -179,10 +179,14 @@ signal disconnected
 ## 50: Oort, Gyre and Cinder: "storm" and "trail" effect messages (Gyre's
 ##     storms, dash trails) and belt_lend / belt_grow / belt_break passive
 ##     events carrying n, dur and r (Oort's belt).
-## 51: Photon, Albedo and Mirage: "mirror", "beam" and "dome" effects, the
+## 51: Perihelion, Equinox and Parsec: effect events "parried" and "landed",
+##     construct kinds "lock" and "scales", flags2 bits 28-31.
+## 52: Ansible, Lyra and Orrery: "tangle", "hop" and "planet" effect events
+##     (Entangle, SignalHop, PlanetOrbiter) and flags2 bits 16-19.
+## 53: Photon, Albedo and Mirage: "mirror", "beam" and "dome" effects, the
 ##     "decoy" unit kind, and FLAGS2 bits 12-15 (focused, reflecting,
 ##     ghosted, veiled).
-const PROTOCOL_VERSION := 51
+const PROTOCOL_VERSION := 53
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1824,7 +1828,8 @@ func _send_combat_text(peer_id: int) -> void:
 
 func _on_world_child(node: Node) -> void:
 	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard or node is Pickup \
-			or node is AllyStorm or node is TrailZone or node is Mirror or node is LightBeam or node is VisionDome:
+			or node is AllyStorm or node is TrailZone \
+			or node is Entangle or node is SignalHop or node is PlanetOrbiter or node is Mirror or node is LightBeam or node is VisionDome:
 		_new_effects.append(node)
 
 
@@ -1899,6 +1904,21 @@ func _collect_effects() -> Array:
 				"st": n.fx_style, "bl": n.blind, "cc": n.conceal, "slow": n.ability != null and n.ability.slow_pct > 0.0}
 			out.append({"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 			continue
+		elif n is Entangle:
+			# Ansible's Quantum Pair: the braided beam between the pair.
+			team = n.team
+			fx = {"k": "tangle", "team": team, "src": _id_of(n.caster), "dst": _id_of(n.target),
+				"dur": n.time_left(), "st": n.fx_style}
+		elif n is SignalHop:
+			# Lyra's Carrier hops and Orrery's planet shots.
+			team = n.team
+			fx = {"k": "hop", "team": team, "x": pos.x, "y": pos.y, "z": pos.z, "dst": _id_of(n.target),
+				"speed": n.speed, "st": n.fx_style, "heal": n.mode == "heal"}
+		elif n is PlanetOrbiter:
+			# Orrery's planets, on whoever carries them.
+			team = n.team
+			fx = {"k": "planet", "team": team, "src": _id_of(n.owner_unit), "dst": _id_of(n.host),
+				"dur": n.time_left(), "st": n.fx_style}
 		elif n is ConeEffect:
 			team = n.team
 			fx = {"k": "cone", "team": team, "x": pos.x, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z,

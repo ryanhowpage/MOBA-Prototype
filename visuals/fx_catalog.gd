@@ -25,6 +25,25 @@ extends RefCounted
 ## champion) still gets an effect, made up from its key by fallback().
 
 const RECIPES := {
+	# Perihelion (roadmap): white-hot sun-grazer orange, molten sparks.
+	"perihelion:Q": ["FF7B2E", "FFE08A", "molten", "", "burst", ""],
+	"perihelion:W": ["FF5A1A", "FFC04A", "molten", "rings", "nova", ""],
+	"perihelion:E": ["FFA05A", "FFF0C8", "molten", "", "spiral", ""],
+	"perihelion:R": ["FF8F40", "FFFFFF", "molten", "spokes", "crown", ""],
+	"passive:perihelion": ["FF6A2A", "FFD8A0", "molten", "", "ring", ""],
+	# Equinox (roadmap): even blue, one blade lit and one dark.
+	"equinox:Q": ["5AA8FF", "F4F1E0", "dusk", "", "burst", ""],
+	"equinox:W": ["E8F0FF", "2A2F55", "dusk", "", "ring", ""],
+	"equinox:E": ["7FBFFF", "1E2A50", "dusk", "", "spiral", ""],
+	"equinox:R": ["9FD0FF", "10162E", "dusk", "sigil", "implode", ""],
+	"passive:equinox": ["6AB4FF", "F4F1E0", "dusk", "", "crown", ""],
+	# Parsec (roadmap): jump-drive violet, thruster steam.
+	"parsec:Q": ["9A7BFF", "D8CCFF", "steam", "", "burst", ""],
+	"parsec:W": ["7E5CF0", "FFD27A", "steam", "hex", "ring", ""],
+	"parsec:E": ["B8A2FF", "FFFFFF", "steam", "", "spiral", ""],
+	"parsec:R": ["C9B8FF", "7E5CF0", "steam", "reticle", "nova", ""],
+	"passive:parsec": ["8A6CF8", "E8E0FF", "steam", "", "wings", ""],
+	"passive:parsec/dash_guard": ["A88CFF", "FFFFFF", "steam", "", "burst", ""],
 	"astronaut:Q": ["FFD27A", "FFFFFF", "stars", "", "ring", "claw"],
 	"astronaut:W": ["9FE8FF", "FFE6A8", "stars", "rings", "wings", ""],
 	"astronaut:E": ["FFC04A", "B8F0FF", "stars", "", "burst", "orb"],
@@ -74,6 +93,24 @@ const RECIPES := {
 	"meridian:E": ["C8D8FF", "7A9CFF", "survey", "grid", "burst", ""],
 	"meridian:R": ["8CA8FF", "FFFFFF", "survey", "waves", "pillar", ""],
 	"passive:meridian": ["D0DCFF", "FFFFFF", "survey", "", "ring", ""],
+	# Ansible: violet comms light on the "entangle" motif.
+	"ansible:Q": ["B58CFF", "FFFFFF", "entangle", "", "ring", "orb"],
+	"ansible:W": ["C6A6FF", "8AE8FF", "entangle", "hex", "wings", ""],
+	"ansible:E": ["9D6BFF", "E8D8FF", "entangle", "chevrons", "implode", ""],
+	"ansible:R": ["8A55FF", "FFB8F4", "entangle", "spiral", "pillar", ""],
+	"passive:ansible": ["C9A8FF", "FFFFFF", "entangle", "", "crown", ""],
+	# Lyra: sky-blue signal light on the "carrier" motif.
+	"lyra:Q": ["8FD6FF", "B0FFD8", "carrier", "", "burst", "disc"],
+	"lyra:W": ["A8E4FF", "FFFFFF", "carrier", "waves", "ring", ""],
+	"lyra:E": ["6CC4FF", "D8C8FF", "carrier", "", "spiral", "front"],
+	"lyra:R": ["7FE3FF", "FFFFFF", "carrier", "rings", "nova", ""],
+	"passive:lyra": ["7FE3FF", "E8F8FF", "carrier", "", "crown", ""],
+	# Orrery: periwinkle planets and brass on the "orbits" motif.
+	"orrery:Q": ["9AB0FF", "FFD08A", "orbits", "", "ring", ""],
+	"orrery:W": ["7F98FF", "FFFFFF", "orbits", "reticle", "burst", ""],
+	"orrery:E": ["B4C2FF", "D9B36A", "orbits", "spiral", "spiral", ""],
+	"orrery:R": ["8AA0FF", "FFC870", "orbits", "rings", "crown", ""],
+	"passive:orrery": ["A8B8FF", "FFD08A", "orbits", "", "ring", ""],
 	# Goobler and the Pickler: stellar colors on a shared "debris" motif.
 	"goobler:Q": ["FFF6E0", "FFB347", "debris", "", "burst", "star"],
 	"goobler:W": ["FFC93C", "FF8A1E", "debris", "spokes", "crown", ""],

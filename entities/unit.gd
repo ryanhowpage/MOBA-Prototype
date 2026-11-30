@@ -165,6 +165,22 @@ var resist_bonus_time := 0.0
 ## True while this unit is taking damage redirected to it, so two units
 ## guarding each other can't bounce it back and forth.
 var _taking_redirect := false
+## Split (Ansible's Quantum Pair, abilities/entangle.gd): while split_time
+## lasts, split_share of the damage this unit takes goes to split_with. The
+## Entangle node sets it on both ends, so the pair shares evenly.
+var split_with = null
+var split_share := 0.0
+var split_time := 0.0
+## Linked (Ansible's Paired): set on Ansible and her Linked ally while the
+## link holds (refreshed a few times a second). Each sees link_sight meters farther.
+var linked_time := 0.0
+const LINK_SIGHT := 2.0
+## Harmony (Lyra): attack and move speed from two different Lyra abilities.
+var harmony_time := 0.0
+## Orrery's Spin (on Orrery) and Lyra's Broadcast (on Lyra): shown online by
+## status flags, so they live on the unit.
+var orbit_spin_time := 0.0
+var broadcast_time := 0.0
 
 ## Hunted (Binary Lock, PassiveData "pack_hunt"): `hunted_by`'s next attack on
 ## this unit deals bonus damage while hunted_time lasts.
@@ -175,6 +191,15 @@ var hunted_time := 0.0
 var flock_by = null
 var flock_stacks := 0
 var flock_time := 0.0
+## Taunted (Parsec's Bulwark): must attack taunt_by and can't cast or move
+## on its own while taunt_time lasts.
+var taunt_by = null
+var taunt_time := 0.0
+## Parry (Equinox): the next enemy Voyager hit while parry_time lasts is
+## blocked and its source stunned for parry_stun.
+var parry_time := 0.0
+var parry_stun := 0.0
+var parry_ability: AbilityData = null
 ## Guiding Link and the like: takes damage_cut less damage while it lasts.
 var damage_cut := 0.0
 var damage_cut_time := 0.0
@@ -289,6 +314,16 @@ func _simulate(delta: float) -> void:
 		return
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
+	if split_time > 0.0:
+		split_time = maxf(0.0, split_time - delta)
+	if linked_time > 0.0:
+		linked_time = maxf(0.0, linked_time - delta)
+	if harmony_time > 0.0:
+		harmony_time = maxf(0.0, harmony_time - delta)
+	if orbit_spin_time > 0.0:
+		orbit_spin_time = maxf(0.0, orbit_spin_time - delta)
+	if broadcast_time > 0.0:
+		broadcast_time = maxf(0.0, broadcast_time - delta)
 	if resist_bonus_time > 0.0:
 		resist_bonus_time = maxf(0.0, resist_bonus_time - delta)
 	if blind_time > 0.0:
@@ -318,6 +353,13 @@ func _simulate(delta: float) -> void:
 		damage_cut_time = maxf(0.0, damage_cut_time - delta)
 		if damage_cut_time <= 0.0:
 			damage_cut = 0.0
+	if parry_time > 0.0:
+		parry_time = maxf(0.0, parry_time - delta)
+	if taunt_time > 0.0:
+		taunt_time = maxf(0.0, taunt_time - delta)
+		if taunt_time <= 0.0 or taunt_by == null or not is_instance_valid(taunt_by) or not taunt_by.alive:
+			taunt_time = 0.0
+			taunt_by = null
 	if scatter_time > 0.0:
 		scatter_time = maxf(0.0, scatter_time - delta)
 		if scatter_time <= 0.0:
@@ -354,6 +396,12 @@ func _simulate(delta: float) -> void:
 		return
 	if stun_time > 0.0:
 		stun_time = maxf(0.0, stun_time - delta)
+		return
+	if taunt_time > 0.0 and taunt_by != null:
+		# Taunted: no thinking of its own, just go hit the taunter.
+		attack_target = taunt_by
+		move_target = null
+		_tick_combat(delta)
 		return
 	_think(delta)
 	_tick_combat(delta)
@@ -547,6 +595,15 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		return 0.0
 	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
+	if parry_time > 0.0 and src != null and src.team != team and (src.is_champion or src.is_pet) and not _taking_redirect:
+		# Parried: the hit is blocked and its source stunned.
+		parry_time = 0.0
+		src.apply_stun(parry_stun)
+		src.mark_cc(self, parry_stun, true)
+		Game.emit_fx("parried", self, src.global_position, {"source": self, "ability": parry_ability})
+		return 0.0
+	if src != null and not _taking_redirect:
+		amount *= src.outgoing_damage_mult(self)
 	# Jammer: a jammed source deals less, a jammed target takes more.
 	# (A guard's redirected share was already cut once.)
 	if src != null and src.jam_time > 0.0 and not _taking_redirect:
@@ -562,6 +619,14 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		guard_by._taking_redirect = true
 		guard_by.take_damage(moved, source, kind)
 		guard_by._taking_redirect = false
+	if split_time > 0.0 and not _taking_redirect and split_with != null and is_instance_valid(split_with) \
+			and split_with != self and split_with.alive and not split_with.in_stasis():
+		# Quantum Pair: the other end takes its share (after its own resists).
+		var shared := amount * split_share
+		amount -= shared
+		split_with._taking_redirect = true
+		split_with.take_damage(shared, source, kind)
+		split_with._taking_redirect = false
 	var dmg: float
 	if src != null:
 		dmg = src.damage_after_resist(amount, self, kind)
@@ -622,6 +687,9 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 	MatchStats.record_shield(source, self, shield - before)
 	if shield - before > 0.0:
 		Game.emit_fx("shield_gain", self, null, {"source": source, "amount": shield - before})
+		if linked_time > 0.0:
+			# Paired: Ansible's Linked ally gets a share of her shields.
+			CrewPassives.echo(self, shield - before, "shield")
 	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
 		source.on_support_or_damage(self)
 
@@ -631,6 +699,26 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 ## Damage reduction for `duration` seconds (the stronger cut wins).
+## Damage this unit deals to `target` is multiplied by this (champion
+## passives such as Perihelion's and Orbit Lock; see DuelKits).
+func outgoing_damage_mult(_target) -> float:
+	return 1.0
+
+
+## Taunts this unit for `duration` seconds: it must attack `src`.
+func apply_taunt(src, duration: float) -> void:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
+		return
+	taunt_by = src
+	taunt_time = maxf(taunt_time, cc_duration(duration))
+	cancel_attack()
+	mark_cc(src, taunt_time, true)
+
+
+func is_taunted() -> bool:
+	return taunt_time > 0.0 and taunt_by != null and is_instance_valid(taunt_by)
+
+
 func apply_damage_cut(pct: float, duration: float) -> void:
 	if not alive or duration <= 0.0:
 		return
@@ -715,6 +803,8 @@ func effective_sight() -> float:
 		base += sight_bonus
 	if sight_cap_time > 0.0:
 		return minf(base, sight_cap)
+	if linked_time > 0.0 and sight_radius > 0.0:
+		base += LINK_SIGHT
 	return base
 
 
@@ -1036,6 +1126,11 @@ func die(killer) -> void:
 		targetable = true
 	stasis_time = 0.0
 	guard_time = 0.0
+	split_time = 0.0
+	linked_time = 0.0
+	harmony_time = 0.0
+	orbit_spin_time = 0.0
+	broadcast_time = 0.0
 	resist_bonus_time = 0.0
 	leash_time = 0.0
 	leash_by = null

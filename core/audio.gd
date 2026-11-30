@@ -108,6 +108,9 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse",
 	# Comet, Magnetar and Meridian.
 	"trail_charge": "cast_engage_dash", "route_line": "cast_haste", "waypoint": "cast_blink", "meridian_line": "cast_field",
+	# Ansible, Lyra and Orrery.
+	"ally_swap": "cast_blink", "quantum_pair": "cast_ally_shield", "bounce_signal": "cast_skillshot",
+	"broadcast": "cast_haste", "planet_align": "cast_skillshot", "planet_spin": "cast_haste", "grand_orrery": "cast_area",
 	# Keel's Last Line.
 	"guard_allies": "cast_ally_shield",
 	# Ion's Static Fan and Ion Storm.
@@ -424,6 +427,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_passive(unit, pe, pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(kind, unit, pos)
+		"parried", "landed":
+			play_duel_event(kind, unit, pos)
 		"buffed", "healed", "shielded":
 			var ba = info.get("ability")
 			if ba != null and ba.get("cleanses") == true and _heard(unit):
@@ -624,6 +629,8 @@ func play_net_event(ev: Dictionary) -> void:
 			play_pickup(u, str(ev.get("st", "")), str(ev.get("act", "")), pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
+		"parried", "landed":
+			play_duel_event(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":
 			if ev.get("cl", false) and _heard(u):
 				play_at("cleanse", pos)
@@ -633,6 +640,14 @@ func play_net_event(ev: Dictionary) -> void:
 			play_charge(u, str(ev.get("key", "")))
 		"charge_end":
 			stop_charge(u)
+
+
+## Equinox's Parry blocking a hit ("parried": a ringing clash) and Parsec
+## landing his jump ("landed": a ground slam), each the Voyager's own sound.
+func play_duel_event(kind: String, unit, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	play_at("champions/equinox_parry" if kind == "parried" else "champions/parsec_land", pos)
 
 
 ## A hold-to-charge ability (Reel In) starts charging: the Voyager's own

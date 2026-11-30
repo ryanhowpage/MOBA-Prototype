@@ -17,6 +17,11 @@ extends Node3D
 ##           only stops enemy dashes (clip_dash); shots fly over it.
 ##   "waypoint" Meridian's Waypoint: a survey marker the caster can blink to
 ##           once (AbilityRunner.recast) while it stands.
+##   "lock"  Perihelion's Orbit Lock: a beam from `caster` to `target`; the
+##           caster is dragged back whenever it gets more than the ability's
+##           leash_range from the target (see DuelKits).
+##   "scales" Equinox's Even Scales: a beam from `caster` to `target` that
+##           keeps their health shares within `amount` of each other.
 ## Each one lives `delay` + `duration` seconds. Online clients build it with
 ## visual_only (drawn, no effect); the server runs the logic.
 
@@ -35,7 +40,8 @@ var radius := 2.0
 var delay := 0.0
 var duration := 4.0
 var target = null
-## star: the shield; link: damage cut; flock: damage per pass.
+## star: the shield; link: damage cut; flock: damage per pass; lock: damage
+## amp; scales: the widest health share gap.
 var amount := 0.0
 var fx_style := ""
 var visual_only := false
@@ -78,6 +84,10 @@ func _process(delta: float) -> void:
 	if not _up and _time >= delay:
 		_go_up()
 	_animate(delta)
+	if kind == "lock" and _up and not visual_only:
+		_hold_lock(delta)
+		if is_queued_for_deletion():
+			return
 	if _up and not visual_only:
 		while _time >= _next_tick:
 			_next_tick += TICK
@@ -150,6 +160,47 @@ func _tick() -> void:
 				target.apply_haste(speed, 0.0, TICK + 0.15)
 		"flock":
 			pass
+		"scales":
+			_even_scales()
+
+
+## Orbit Lock: drag the caster back toward its target past leash_range.
+func _hold_lock(delta: float) -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if src == null or not src.alive or not _target_ok() or not target.targetable:
+		if src != null:
+			src.lock_time = 0.0
+			src.lock_target = null
+		queue_free()
+		return
+	var leash := ability.leash_range if ability != null else 3.0
+	var to: Vector3 = target.global_position - src.global_position
+	to.y = 0.0
+	var gap: float = to.length() - (src.radius + target.radius) - leash
+	if gap > 0.05 and not src.in_stasis():
+		if src.dashing or src.knocked:
+			# A dash or knockback away is pulled back the moment it ends.
+			return
+		var step := minf(gap, maxf(src.current_move_speed() * 2.5, 9.0) * delta)
+		src.global_position += to.normalized() * step
+
+
+## Even Scales: whoever is ahead in health share loses health (true damage)
+## down to the other's share plus the gap.
+func _even_scales() -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if src == null or not src.alive or not _target_ok():
+		queue_free()
+		return
+	var mine: float = src.hp / maxf(src.max_hp, 1.0)
+	var theirs: float = target.hp / maxf(target.max_hp, 1.0)
+	var rate := (ability.scales_rate if ability != null else 0.24) * TICK
+	if theirs > mine + amount:
+		var cut: float = minf(theirs - mine - amount, rate) * target.max_hp
+		target.take_damage(cut, src, Unit.DMG_TRUE)
+		Game.emit_fx("ability_hit", target, null, {"ability": ability, "source": src})
+	elif mine > theirs + amount:
+		src.hp = maxf(1.0, src.hp - minf(mine - theirs - amount, rate) * src.max_hp)
 
 
 ## Flock passes run on their own clock (pass_interval), not TICK.
@@ -164,7 +215,7 @@ func _animate(delta: float) -> void:
 			duration = minf(duration, _time - delay + 0.2)
 	if _spin != null:
 		_spin.rotation.y += delta * (1.2 if kind in ["star", "waypoint"] else 5.0)
-	if kind == "link" and _beam != null:
+	if kind in ["link", "lock", "scales"] and _beam != null:
 		if not _target_ok() or caster == null or not is_instance_valid(caster):
 			_beam.visible = false
 		else:
@@ -407,11 +458,16 @@ func _build_visual() -> void:
 			ring.material_override = DarkRelay.glow_mat(_accent, 1.8)
 			ring.position.y = 0.06
 			_root.add_child(ring)
-		"link":
+		"link", "lock", "scales":
 			_beam = MeshInstance3D.new()
 			var cm2 := CylinderMesh.new()
-			cm2.top_radius = 0.04
-			cm2.bottom_radius = 0.04
+			var br := 0.04
+			if kind == "lock":
+				br = 0.08
+			elif kind == "scales":
+				br = 0.03
+			cm2.top_radius = br
+			cm2.bottom_radius = br
 			cm2.height = 1.0
 			_beam.mesh = cm2
 			_beam.material_override = DarkRelay.glow_mat(_col, 3.0)

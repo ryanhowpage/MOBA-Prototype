@@ -572,6 +572,27 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"proximity_damage":
+			# Up close it hits harder; far away it doesn't.
+			_place(enemy, p.global_position + Vector3(1.4, 0, 0))
+			var near: float = p.outgoing_damage_mult(enemy)
+			_place(enemy, p.global_position + Vector3(pd.radius + 2.0, 0, 0))
+			var far: float = p.outgoing_damage_mult(enemy)
+			ok = near > 1.0 + pd.amount * 0.8 and absf(far - 1.0) < 0.001
+			_check(ok, label + ": %.2fx in melee, %.2fx out of range" % [near, far])
+		"equal_measure":
+			p.hp = p.max_hp * 0.4
+			var behind: float = p.outgoing_damage_mult(enemy)
+			p.hp = p.max_hp
+			var even: float = p.outgoing_damage_mult(enemy)
+			ok = absf(behind - (1.0 + pd.amount * 0.6)) < 0.01 and absf(even - 1.0) < 0.001
+			_check(ok, label + ": %.2fx while 60%% behind, %.2fx when even" % [behind, even])
+		"dash_guard":
+			p.damage_cut_time = 0.0
+			p.damage_cut = 0.0
+			p.start_dash(p.global_position + Vector3(0, 0, pd.radius), 30.0)
+			await _wait(0.5)
+			ok = p.damage_cut_time > 0.0 and absf(p.damage_cut - pd.amount) < 0.01
 		"toward_haste":
 			ally.haste_time = 0.0
 			ally.global_position = p.global_position + Vector3(0, 0, 5)
@@ -715,6 +736,33 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			var hp0: float = p.hp
 			await _wait(0.6)
 			ok = p.hp > hp0 + 1.0
+		"paired":
+			# Buffing the ally links it; then a heal on you echoes to it.
+			CrewPassives.on_buff(p, ally, null)
+			await _wait(0.4)
+			var linked: bool = p.link_partner == ally and ally.linked_time > 0.0 and p.linked_time > 0.0
+			_check(linked, label + ": the buffed ally is Linked")
+			_check(ally.effective_sight() > ally.sight_radius, label + ": the Linked ally sees farther")
+			p.hp = p.max_hp * 0.5
+			var a_hp: float = ally.hp
+			p.heal(200.0, ally)
+			ok = linked and ally.hp > a_hp + 10.0
+		"planet_model":
+			CrewPassives.on_buff(p, ally, null)
+			await _frames(2)
+			ok = PlanetOrbiter.planets_on(ally, p).size() >= 1
+		"harmony":
+			var q := AbilityData.new()
+			q.key = "Q"
+			var w := AbilityData.new()
+			w.key = "W"
+			ally.haste_time = 0.0
+			ally.harmony_time = 0.0
+			ally.remove_meta(ComboTracker.META)
+			CrewPassives.on_buff(p, ally, q)
+			_check(ally.harmony_time <= 0.0, label + ": one ability alone gives nothing")
+			CrewPassives.on_buff(p, ally, w)
+			ok = ally.harmony_time > 0.0 and ally.haste_time > 0.0 and ally.haste_attack_pct > 0.0
 	_check(ok, label + ": works")
 	if pd.trigger == "flock_mark" and pd.pop_shield_share > 0.0:
 		_check(p.shield > 0.0, label + ": popping the drones shields you (%d)" % int(p.shield))
@@ -890,7 +938,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind in ["repulse", "dock_ring"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
+	if a.kind in ["repulse", "dock_ring", "flare_aura"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
 			or (a.kind == "shield" and a.root_duration > 0.0):
 		dist = 1.0
 	if a.kind == "hook":
@@ -924,7 +972,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "decoy"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	if a.kind == "mirror_step":
 		# Lightstep needs a mirror to step to.
@@ -938,11 +986,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			m.queue_free()
 		await _frames(1)
 		Mirror.place(p, me + fwd * 2.0, 6.0, 2)
+	if a.kind == "planet_align":
+		# Align fires the planets already out: give the ally two to fire.
+		PlanetOrbiter.grant(p, ally, 2, 5.0)
+		await _wait(0.3)
 	var mana_before: float = p.mana
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
-	if a.kind in ["pet_leap", "reform", "flock_strike"]:
+	if a.kind == "even_scales":
+		p.hp = p.max_hp * 0.4
+	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -1272,7 +1326,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				if enemy.slow_time > 0.0:
 					was_slowed = maxf(was_slowed, enemy.slow_pct)
 				await get_tree().process_frame
-			_check(enemy.hp < hp_before, label + ": the wave reaches and hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.damage > 0.0 or a.ap_ratio > 0.0:
+				_check(enemy.hp < hp_before, label + ": the wave reaches and hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.silence_duration > 0.0:
+				var silenced: bool = enemy.silence_time > 0.0
+				var until_s := Time.get_ticks_msec() + int((dist / maxf(a.speed, 0.1) + 0.8) * 1000.0)
+				while not silenced and Time.get_ticks_msec() < until_s:
+					await get_tree().process_frame
+					silenced = enemy.silence_time > 0.0
+				_check(silenced, label + ": the wave silences the enemy")
 			if a.slow_pct > 0.0:
 				_check(was_slowed >= a.slow_pct - 0.01, label + ": slows by %d%%" % roundi(was_slowed * 100.0))
 			enemy.slow_time = 0.0
@@ -1442,6 +1504,94 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(not decoys.is_empty(), label + ": a decoy appears")
 			for n in decoys:
 				n.vanish()
+		"flare_aura":
+			_check(p.flare_time > 0.0, label + ": the flare is lit")
+			await _wait(1.2)
+			_check(enemy.hp < hp_before, label + ": burns the enemy next to you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_place(enemy, p.global_position + Vector3(a.radius + 3.0, 0, 0))
+			var hp_far: float = enemy.hp
+			await _wait(1.1)
+			_check(enemy.hp >= hp_far - 0.5, label + ": doesn't reach an enemy far away")
+			p.flare_time = 0.0
+		"orbit_lock":
+			_check(p.lock_target == enemy and p.lock_time > 0.0, label + ": locks onto the enemy Voyager")
+			_check(p.outgoing_damage_mult(enemy) >= 1.0 + a.damage_amp_pct - 0.001, label + ": you deal %d%% more damage to it" % roundi(a.damage_amp_pct * 100.0))
+			await _frames(2)
+			_place(p, enemy.global_position - fwd * 9.0)
+			var far: float = _flat(p.global_position, enemy.global_position)
+			await _wait(0.6)
+			var after: float = _flat(p.global_position, enemy.global_position)
+			_check(after < far - 2.0, label + ": drags you back toward it (%.1f -> %.1f m)" % [far, after])
+			p.lock_time = 0.0
+			p.lock_target = null
+		"parry":
+			_check(p.parry_time > 0.0, label + ": you're on guard")
+			var hp0: float = p.hp
+			var dealt: float = p.take_damage(120.0, enemy, Unit.DMG_KINETIC)
+			_check(dealt == 0.0 and p.hp == hp0 and enemy.is_stunned(), label + ": blocks the hit and stuns the attacker")
+			p.take_damage(10.0, enemy, Unit.DMG_KINETIC)
+			_check(p.hp < hp0, label + ": only the first hit is blocked")
+			enemy.stun_time = 0.0
+		"even_scales":
+			await _wait(1.2)
+			_check(enemy.hp < hp_before - enemy.max_hp * 0.15, label + ": the healthier enemy loses health (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			for n in game.world.get_children():
+				if n is Construct and n.kind == "scales":
+					n.queue_free()
+		"long_jump":
+			_check(p.jump_time > 0.0 and p.in_stasis() and not p.targetable, label + ": you leave the ground (untargetable)")
+			await _wait(a.delay + 0.4)
+			_check(_flat(p.global_position, target) < 1.5 and p.targetable, label + ": you land on the spot (%.1f m off)" % _flat(p.global_position, target))
+			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.stun_duration > 0.0:
+				_check(enemy.is_stunned() or enemy.airborne_until > Game.match_time - 0.2, label + ": knocks up")
+		"ally_swap":
+			await _frames(2)
+			_check(_flat(p.global_position, me + Vector3(0, 0, 2.0)) < 0.5 and _flat(ally.global_position, me) < 0.5,
+				label + ": you and the ally trade places (you %.1f m, ally %.1f m from the other's spot)" % [_flat(p.global_position, me + Vector3(0, 0, 2.0)), _flat(ally.global_position, me)])
+			_place(p, me)
+		"quantum_pair":
+			await _wait(0.3)
+			_check(p.split_time > 0.0 and ally.split_time > 0.0 and ally.split_with == p, label + ": you and the ally are entangled")
+			_check(p.haste_time > 0.0 and ally.haste_time > 0.0, label + ": both get move speed")
+			var p_hp: float = p.hp
+			var a_hp: float = ally.hp
+			ally.take_damage(200.0, enemy, Unit.DMG_TRUE)
+			_check(p.hp < p_hp - 50.0 and a_hp - ally.hp < 150.0, label + ": a hit on the ally is split with you (%d / %d)" % [int(p_hp - p.hp), int(a_hp - ally.hp)])
+			for n in Entangle.on(p):
+				n.queue_free()
+		"bounce_signal":
+			# Aimed at the enemy: it hits, then hops to the hurt ally nearby.
+			_place(ally, enemy.global_position + Vector3(0, 0, 2.0))
+			await _wait(1.6)
+			_check(enemy.hp < hp_before, label + ": the signal hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(ally.hp > ally_hp_before, label + ": and hops on to heal the ally (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
+		"broadcast":
+			_check(p.broadcast_time > 0.0, label + ": you're broadcasting")
+			# While it lasts, an ally spell reaches the ally without aiming at it.
+			var ally_far: float = ally.current_move_speed()
+			for k2 in p.ability_order:
+				var b: AbilityData = p.abilities[k2]
+				if b.kind == "haste" and b.zone_radius > 0.0 and p.ability_rank(k2) > 0:
+					ally.haste_time = 0.0
+					p.cooldowns[k2] = 0.0
+					p.cast(k2, p.global_position + Vector3(-6, 0, 0))
+					_check(ally.haste_time > 0.0, label + ": Tempo reaches the ally through Broadcast (%.1f -> %.1f)" % [ally_far, ally.current_move_speed()])
+		"planet_align":
+			await _wait(1.2)
+			_check(enemy.hp < hp_before, label + ": the planets fire at the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"planet_spin":
+			_check(p.orbit_spin_time > 0.0 and p.haste_time > 0.0, label + ": your planets spin and you speed up")
+			# A planet on you whirls through an enemy standing next to you.
+			PlanetOrbiter.grant(p, p, 2, 3.0)
+			_place(enemy, p.global_position + Vector3(PlanetOrbiter.ORBIT_R, 0, 0))
+			var hp_spin: float = enemy.hp
+			await _wait(1.0)
+			_check(enemy.hp < hp_spin, label + ": spinning planets hit the enemy (%d -> %d)" % [int(hp_spin), int(enemy.hp)])
+		"grand_orrery":
+			await _frames(2)
+			_check(PlanetOrbiter.planets_on(ally, p).size() >= mini(a.planets, PlanetOrbiter.MAX_PER_HOST) and PlanetOrbiter.planets_on(p, p).size() >= 1,
+				label + ": every ally gets planets (%d on the ally)" % PlanetOrbiter.planets_on(ally, p).size())
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

@@ -206,6 +206,48 @@ extends Resource
 ##             within cast_range (or the caster) for `duration` seconds. It
 ##             copies their movement, and enemies attacking them switch to it
 ##             (Mirage's Double).
+## orbit_lock: tethers the caster to the enemy Voyager nearest the cursor within
+##             cast_range for `duration` seconds (Perihelion's Orbit Lock): the
+##             caster is dragged back whenever it gets more than leash_range
+##             from them and deals damage_amp_pct more damage to them.
+## parry:      for `duration` seconds the next attack or ability hit from an
+##             enemy Voyager (or pet) is blocked and its source is stunned for
+##             stun_duration (Equinox's Parry).
+## even_scales: for `duration` seconds the caster and the enemy Voyager
+##             nearest the cursor within cast_range keep their health shares
+##             within health_gap of each other: whoever is higher loses health
+##             (true damage, at most scales_rate of its max health per
+##             second) down to the other's share + health_gap.
+## long_jump:  the caster leaps out of sight for `delay` seconds (untargetable,
+##             can't act) and lands at the cursor, up to cast_range away; a
+##             `radius` circle there is telegraphed for the whole jump and hits
+##             on landing (Parsec Jump). See abilities/duel_kits.gd.
+## flare_aura: for `duration` seconds the caster burns every enemy within
+##             `radius` of it for `damage` per second, in 0.5 s ticks, as it
+##             moves (Perihelion's Heat Flare).
+## ally_swap: trades places with the allied Voyager nearest the cursor within
+##             cast_range, instantly (Ansible's Swap).
+## quantum_pair: for `duration` seconds the caster and its Linked ally (or the
+##             ally nearest the cursor within cast_range) split all damage
+##             either takes, `split_share` going to the other, and both get
+##             move_speed_pct (Ansible's Quantum Pair; abilities/entangle.gd).
+## bounce_signal: a signal flies to the unit nearest the cursor within
+##             cast_range (allied Voyager or enemy), then hops `bounces` more
+##             times to the nearest unit it hasn't touched within
+##             bounce_range. Allies are healed and enemies hit for `damage`
+##             (Lyra's Carrier; abilities/signal_hop.gd).
+## broadcast: for `duration` seconds the caster's ally abilities also reach
+##             every allied Voyager within ally_radius of it (Lyra's Broadcast).
+## planet_align: every planet the caster owns fires at the nearest enemy
+##             within `radius` of it for `damage`; an enemy hit by more than
+##             one takes extra_shot_share from each extra planet (Orrery's
+##             Align; abilities/planet_orbiter.gd).
+## planet_spin: for `duration` seconds the caster's planets spin fast and hit
+##             enemies they touch for `damage` (each enemy at most every
+##             0.6 s), and the caster and every ally carrying one get
+##             move_speed_pct (Orrery's Spin).
+## grand_orrery: every allied Voyager gets `planets` planets for `duration`
+##             seconds (Orrery's Grand Orrery).
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
@@ -228,7 +270,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -512,6 +554,24 @@ extends Resource
 @export var sight_bonus := 0.0
 ## ram: knocks enemies out to the side of the charge instead of ahead of it.
 @export var knock_aside := false
+@export_group("Duelists (Perihelion, Equinox, Parsec)")
+## On cast: the caster takes this share less damage for self_damage_cut_duration s.
+@export var self_damage_cut_pct := 0.0
+@export var self_damage_cut_duration := 0.0
+## On cast: the caster heals this share of its missing health (Aphelion).
+@export var self_heal_missing_pct := 0.0
+## Each hit heals the caster for this share of the damage dealt, but only
+## while the caster's health share is below the target's (Balance Cut).
+@export var heal_share_if_lower := 0.0
+## Each enemy hit is taunted for this many seconds: it must attack the caster
+## and can't cast or move on its own (Bulwark).
+@export var taunt_duration := 0.0
+## orbit_lock: extra damage the caster deals to the locked target.
+@export var damage_amp_pct := 0.0
+## even_scales: the widest gap in health share the two may have, and how
+## fast (share of max health per second) the one ahead is pulled down.
+@export var health_gap := 0.1
+@export var scales_rate := 0.24
 
 @export_group("Icebelt, storms and trails (BETA)")
 ## dash / burnout: trail_duration above leaves a trail along the path (0 =
@@ -544,6 +604,28 @@ extends Resource
 ## haste: for `duration`, enemy skillshots pass through the caster (Mirage's
 ## Fade).
 @export var ghost := false
+
+@export_group("Signal and orbit Voyagers (BETA)")
+## skillshot: an enemy Voyager hit is revealed for this many seconds.
+@export var reveal_on_hit := 0.0
+## skillshot: your Linked ally (Ansible's Paired) is healed for this share of
+## the damage the hit deals.
+@export var link_heal_share := 0.0
+## ally_shield: with no other ally near the cursor, it lands on your Linked
+## ally instead of only you.
+@export var prefer_link := false
+## quantum_pair: share of the damage either one takes that goes to the other.
+@export var split_share := 0.5
+## bounce_signal: extra hops after the first target, and their reach.
+@export var bounces := 2
+@export var bounce_range := 5.0
+## haste: with zone_radius above 0 it lands on every allied Voyager within
+## that many meters of the cursor (up to cast_range away) instead of one ally.
+@export var zone_radius := 0.0
+## grand_orrery: planets each ally gets.
+@export var planets := 3
+## Added per rank to move_speed_pct (Lyra's Tempo).
+@export var move_speed_pct_per_rank := 0.0
 
 @export_group("Pets")
 ## pet_leap: a second ram right after the first, for this share of its damage
@@ -690,13 +772,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "laser"] or (kind == "blink" and blink_burst) or (kind == "dome" and dome_blind)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "laser"] or (kind == "blink" and blink_burst) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "mirror_step"] \
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 
@@ -732,6 +814,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
 	c.resist_buff = resist_buff + resist_buff_per_rank * n
 	c.burn_flat = burn_flat + burn_flat_per_rank * n
+	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n
 	for f in mods:
 		if not (f in c):
 			continue
