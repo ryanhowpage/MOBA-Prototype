@@ -265,7 +265,8 @@ static func deck_outline(layout: TriangleLayout) -> PackedVector3Array:
 	return out
 
 
-## The nebula far below, and a triangular deck of hull plating to stand on.
+## The nebula far below, and a triangular deck of hull plating to stand on
+## (deck_material: Relay Prime's plated deck, with a plaza round each base).
 static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -285,16 +286,16 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
-	# A fan from the center (the outline is convex); drawn from both sides.
+	# A fan from the center (the outline is convex), wound clockwise seen
+	# from above so the deck faces up and takes the sun on its top side.
 	for i in c.size():
-		for p in [Vector3.ZERO, c[i], c[(i + 1) % c.size()]]:
+		for p in [Vector3.ZERO, c[(i + 1) % c.size()], c[i]]:
 			st.set_uv(Vector2(p.x, p.z) * 0.1)
 			st.add_vertex(p)
 	var deck := MeshInstance3D.new()
+	deck.name = "DeltaDeck"
 	deck.mesh = st.commit()
-	var deck_mat := DarkRelay.hull_mat(DarkRelay.HULL.darkened(0.25))
-	deck_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	deck.material_override = deck_mat
+	deck.material_override = deck_material(layout)
 	deck.position.y = -0.02
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(deck)
@@ -313,6 +314,40 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 		rim.material_override = DarkRelay.glow_mat(DarkRelay.NEBULA, 1.6)
 		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(rim)
+
+
+## Relay Prime's hull deck (Terrain.DECK_SHADER) for the triangle: offset
+## plates with seams, bolts, grating, hex and vent panels, and a lighter
+## plaza ringed in team color round each of the three bases. No river and
+## no square edge band (the deck's own glowing rim marks the edge). The
+## floor stays darker than the lanes and has no strong color, so lanes,
+## brush and ability circles read on it.
+static func deck_material(layout: TriangleLayout) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = Terrain._shader(Terrain.DECK_SHADER)
+	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(DECK_DARKEN))
+	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
+	var cols := ["blue_col", "red_col", "green_col"]
+	var bases := ["blue_base", "red_base", "green_base"]
+	for t in Game.TEAMS:
+		m.set_shader_parameter(cols[t], Game.team_color(t))
+		var b := layout.world((layout.fountain + layout.core) * 0.5, t)
+		m.set_shader_parameter(bases[t], Vector2(b.x, b.z))
+	m.set_shader_parameter("plaza_radius", DECK_PLAZA_RADIUS)
+	# No river on this map: a negative half-width draws no channel or banks.
+	m.set_shader_parameter("river_half", -10.0)
+	# The square edge band would cut across the triangle; push it off the map.
+	m.set_shader_parameter("deck_half", Vector2(10000.0, 10000.0))
+	return m
+
+
+## How much darker than DarkRelay.HULL the deck plating is (Relay Prime's is
+## 0.32; The Delta has no rocks breaking up the floor, so a touch lighter
+## would glare, and the same value keeps the two maps matched).
+const DECK_DARKEN := 0.32
+## Radius of the lighter plaza round each base, in meters.
+const DECK_PLAZA_RADIUS := 12.0
 
 
 ## Lane plating as on the 5v5 map: one unbroken ribbon per lane with round

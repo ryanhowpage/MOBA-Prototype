@@ -135,6 +135,28 @@ func _run(info: Dictionary) -> void:
 	var gap: float = lane_len - 2.0 * LAYOUT.lane_tower_distances[0][0]
 	_check(gap >= 30.0, "%.1f m of lane between opposing outer towers" % gap)
 
+	print("\n== Deck plating")
+	var deck := Game.world.find_child("DeltaDeck", true, false) as MeshInstance3D
+	_check(deck != null, "the deck exists")
+	if deck != null:
+		var dm := deck.material_override as ShaderMaterial
+		_check(dm != null and dm.shader != null and dm.shader.code.contains("uniform vec2 green_base"), "the deck uses Relay Prime's plated deck shader, with a green plaza")
+		var arr := deck.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var up := true
+		for i in range(0, v.size(), 3):
+			# Godot's front faces wind clockwise seen from the front, so a deck
+			# facing up has (b - a) x (c - a) pointing down.
+			if (v[i + 1] - v[i]).cross(v[i + 2] - v[i]).y > 0.0:
+				up = false
+		_check(up, "every deck triangle faces up (lit from above, not culled)")
+		if dm != null:
+			for t in Game.TEAMS:
+				var key: String = ["blue_base", "red_base", "green_base"][t]
+				var b: Vector2 = dm.get_shader_parameter(key)
+				var f := LAYOUT.world(LAYOUT.fountain, t)
+				_check(b.distance_to(Vector2(f.x, f.z)) < 12.0, "%s's plaza sits on its base" % Game.team_name(t))
+
 	print("\n== Terrain")
 	var blocks: Array = Game.walls.blocks if Game.walls != null else []
 	_check(blocks.size() == LAYOUT.blocks.size() * 6, "%d jungle blocks, six of each wedge piece" % blocks.size())

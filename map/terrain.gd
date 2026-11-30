@@ -54,7 +54,7 @@ float fbm(vec2 p) {
 ## The deck: offset rows of hull plates with seams, bolts, worn grime,
 ## a few grating, hex-mesh and vent plates, faint pulsing traces in the
 ## seams, darkened banks with a lit lip along the river, and a lighter plaza
-## ringed in team color around each base.
+## ringed in team color around each base (a third, green one on The Delta).
 const DECK_SHADER := """
 shader_type spatial;
 
@@ -63,8 +63,11 @@ uniform vec3 seam_col : source_color;
 uniform vec3 glow_col : source_color;
 uniform vec3 blue_col : source_color;
 uniform vec3 red_col : source_color;
+uniform vec3 green_col : source_color;
 uniform vec2 blue_base = vec2(-50.0, 50.0);
 uniform vec2 red_base = vec2(50.0, -50.0);
+// Third base (The Delta). Far off the map by default: no green plaza.
+uniform vec2 green_base = vec2(100000.0);
 uniform float plaza_radius = 16.0;
 uniform float river_half = 5.0;
 uniform float map_half = 58.0;
@@ -143,6 +146,10 @@ void fragment() {
 	col = mix(col, col * 1.3 + red_col * 0.025, in_r);
 	float ring_b = aa_soft_line(0.05, 0.16, abs(db - plaza_radius));
 	float ring_r = aa_soft_line(0.05, 0.16, abs(dr - plaza_radius));
+	float dg = distance(p, green_base);
+	float in_g = 1.0 - smoothstep(plaza_radius - 0.6, plaza_radius, dg);
+	col = mix(col, col * 1.3 + green_col * 0.025, in_g);
+	float ring_g = aa_soft_line(0.05, 0.16, abs(dg - plaza_radius));
 
 	// Edge of the deck: a darker band inside the rim wall.
 	vec2 eh = deck_half.x > 0.0 ? deck_half : vec2(map_half);
@@ -152,8 +159,8 @@ void fragment() {
 	vec3 emit = glow_col * rlip * 0.5;
 	float pulse = step(0.8, hash(cell + 3.7)) * pow(0.5 + 0.5 * sin(TIME * 0.7 + h * 40.0), 4.0);
 	emit += glow_col * seam * pulse * 0.35;
-	emit += blue_col * ring_b * 0.9 + red_col * ring_r * 0.9;
-	emit += (blue_col * in_b + red_col * in_r) * seam * 0.12;
+	emit += blue_col * ring_b * 0.9 + red_col * ring_r * 0.9 + green_col * ring_g * 0.9;
+	emit += (blue_col * in_b + red_col * in_r + green_col * in_g) * seam * 0.12;
 
 	ALBEDO = col;
 	ROUGHNESS = rough;
