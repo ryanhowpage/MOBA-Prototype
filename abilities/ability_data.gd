@@ -489,7 +489,7 @@ extends Resource
 
 @export_group("Icebelt, storms and trails (BETA)")
 ## dash / burnout: trail_duration above leaves a trail along the path (0 =
-## none; Cinder's passive gives her dashes their own), this wide, slowing
+## none; Cinder's passive gives Cinder's dashes their own), this wide, slowing
 ## enemies on it by trail_slow_pct and burning them for trail_dps a second.
 @export var trail_dps := 0.0
 ## belt_grow: shards and ring radius while it lasts.
