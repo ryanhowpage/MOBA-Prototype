@@ -181,7 +181,7 @@ signal disconnected
 ##     events carrying n, dur and r (Oort's belt).
 ## 51: Perihelion, Equinox and Parsec: effect events "parried" and "landed",
 ##     construct kinds "lock" and "scales", flags2 bits 28-31.
-## 52: Ansible, Lyra and Orrery: "tangle", "hop" and "planet" effect events
+## 52: Ansible, Cadence and Orrery: "tangle", "hop" and "planet" effect events
 ##     (Entangle, SignalHop, PlanetOrbiter) and flags2 bits 16-19.
 ## 53: Tachyon, Quasar and Solstice: "dstrike", "beam" and "lens" effects,
 ##     "beam_left" in the player's own state, FLAGS2 bits 24-27.
@@ -194,7 +194,9 @@ signal disconnected
 ##     (CaptureReactor.state_dict); no Salvage drones or Relay gate there.
 ## 57: "bonds" in the player's own state: their pair synergies as
 ##     Synergies.hud_rows (on, combo hits, stats while on) for the HUD.
-const PROTOCOL_VERSION := 57
+## 58: Lyra renamed to Cadence: her champion id, model, fx and sound keys are
+##     now "cadence", so older clients can't resolve her.
+const PROTOCOL_VERSION := 58
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1932,7 +1934,7 @@ func _collect_effects() -> Array:
 			fx = {"k": "tangle", "team": team, "src": _id_of(n.caster), "dst": _id_of(n.target),
 				"dur": n.time_left(), "st": n.fx_style}
 		elif n is SignalHop:
-			# Lyra's Carrier hops and Orrery's planet shots.
+			# Cadence's Carrier hops and Orrery's planet shots.
 			team = n.team
 			fx = {"k": "hop", "team": team, "x": pos.x, "y": pos.y, "z": pos.z, "dst": _id_of(n.target),
 				"speed": n.speed, "st": n.fx_style, "heal": n.mode == "heal"}

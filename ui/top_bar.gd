@@ -74,7 +74,6 @@ func _draw() -> void:
 				draw_rect(r, col)
 			draw_rect(r, col, false, 1.0)
 	_draw_gold_lead(font, cx)
-	_draw_pool(font, cx)
 
 
 ## "+1.2k gold" in the leading team's color, with an arrow toward their side,
@@ -96,16 +95,6 @@ func _draw_gold_lead(font: Font, cx: float) -> void:
 	draw_colored_polygon(PackedVector2Array([tri[0] - Vector2(d, 0), tri[1] + Vector2(0, 1.5), tri[2] - Vector2(0, 1.5)]), col)
 
 
-## Your team's pool (the enemy's stays hidden) lives on the team buffs panel.
-## Online the client has no team systems and no buffs panel, so show it just
-## under the bar instead.
-func _draw_pool(font: Font, cx: float) -> void:
-	var me = Game.player
-	if Game.pool != null and Game.team_systems == null and me != null and is_instance_valid(me):
-		var pool_text := "team pool %s g" % Scoreboard.fmt_gold(Game.pool.available(me.team))
-		_outlined(font, Vector2(cx - 80, size.y + 16), pool_text, 12, Scoreboard.COL_GOLD, 160, HORIZONTAL_ALIGNMENT_CENTER)
-
-
 ## 3v3v3 layout: clock and the gold lead ("Green +1.2k gold", over the
 ## next-richest team) on the top row, then one column per team with its kill
 ## count and tower pips: blue left, green middle, red right.
@@ -123,7 +112,6 @@ func _draw_three(font: Font, kills: Array, towers: Array) -> void:
 	else:
 		var text := "%s +%s gold" % [Game.team_name(lead[0]), Scoreboard.fmt_gold(lead[1])]
 		_outlined(font, Vector2(14, 22), text, 12, Game.team_color(lead[0]).lightened(0.3), 140, HORIZONTAL_ALIGNMENT_LEFT)
-	_draw_pool(font, cx)
 	var me = Game.player
 	var col_w := size.x / 3.0
 	var step := 13.0

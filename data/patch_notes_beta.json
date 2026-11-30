@@ -11,6 +11,21 @@
 		},
 		{
 			"date": "2026-11-30",
+			"title": "Lyra is now Cadence",
+			"notes": [
+				"Rename: the enchanter Voyager Lyra is now called Cadence. Her kit, numbers, look and sounds are unchanged; the select screen, tooltips, Voyager browser, recommended builds, pair bonds (Duet, Measured Tempo), lore and bots all use the new name.",
+				"Online: the network protocol moves to version 58, so update the game to join BETA matches."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"title": "Team pool gold stays on the left panel",
+			"notes": [
+				"Fixed: online, your team pool gold also showed under the top scoreboard bar. It now shows only on the team buffs panel on the left, as in single player."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "BETA server in the cloud",
 			"notes": [
 				"New: the BETA now has its own server online, so you can play it without the host's PC being on. The Multiplayer screen starts filled in with its address (64.177.120.206, port 7778); press Join. If you type a different address later, that one is remembered as before."
@@ -115,12 +130,12 @@
 		},
 		{
 			"date": "2026-11-30",
-			"title": "New Voyagers: Ansible, Lyra and Orrery",
+			"title": "New Voyagers: Ansible, Cadence and Orrery",
 			"notes": [
 				"Ansible (Drifter enchanter) joins. Ping (Q) fires a signal that deals energy damage, reveals what it hits for 3 s and heals her Linked ally for 30% of the damage. Split Shield (W) shields an ally and Ansible herself, and picks her Linked ally first. Swap (E) trades places with an ally up to 9 m away. Quantum Pair (R) entangles her with an ally for 5 s: both move 30% faster and every hit on either one is split evenly between them.",
 				"Ansible's passive, Paired: the last ally her abilities buff becomes Linked. Both see 2 m farther, and 25% of every heal and shield Ansible gets is echoed to her Linked ally.",
-				"Lyra (enchanter) joins. Carrier (Q) is a signal that hits an enemy, then hops up to 2 more times (5 m each) between enemies and allies, damaging enemies and healing allies. Tempo (W) hastes every ally in a 3 m zone. Static (E) sends a wave that silences enemies for 1 s and deals no damage. Broadcast (R): for 5 s, Tempo and the heal from Carrier reach every ally within 10 m.",
-				"Lyra's passive, Harmony: an ally hit by two different Lyra abilities within 4 s gets 15% attack speed and 10% move speed for 3 s.",
+				"Cadence (enchanter) joins. Carrier (Q) is a signal that hits an enemy, then hops up to 2 more times (5 m each) between enemies and allies, damaging enemies and healing allies. Tempo (W) hastes every ally in a 3 m zone. Static (E) sends a wave that silences enemies for 1 s and deals no damage. Broadcast (R): for 5 s, Tempo and the heal from Carrier reach every ally within 10 m.",
+				"Cadence's passive, Harmony: an ally hit by two different Cadence abilities within 4 s gets 15% attack speed and 10% move speed for 3 s.",
 				"Orrery (enchanter) joins. Set Orbit (Q) shields an ally and puts a planet in orbit around them. Align (W) fires every planet Orrery owns at the nearest enemy within 7 m; extra planets on one target deal 40%. Spin (E) whirls her planets for 3 s, so they deal damage to enemies they touch, and she moves 20% faster. Grand Orrery (R) gives every ally 3 planets for 6 s.",
 				"Orrery's passive, Model: each ally her abilities buff gets one planet for 6 s (at most 4 of her planets on one ally).",
 				"All three come with their own model, a cast animation for each ability, their own fall when they die, icons, sound effects, portraits, recommended builds, 8 talents each and bot support.",

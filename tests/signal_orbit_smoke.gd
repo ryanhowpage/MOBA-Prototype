@@ -1,5 +1,5 @@
 extends Node
-## Headless smoke test for the shared systems behind Ansible, Lyra and Orrery:
+## Headless smoke test for the shared systems behind Ansible, Cadence and Orrery:
 ##   godot --headless --path . res://tests/signal_orbit_smoke.tscn
 ## 1. Entangle (abilities/entangle.gd): a hit on either end is split with the
 ##    other, both are sped up, and it lets go when it ends.
