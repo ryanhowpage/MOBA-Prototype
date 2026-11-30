@@ -2,6 +2,15 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"date": "2026-11-30",
+			"title": "Death animations, and a separate animation for every ability of the nine BETA Voyagers",
+			"notes": [
+				"Voyagers now fall when they die instead of vanishing: the body stays on screen for about 1.6 s while it collapses and its glow fades out, with the health bar and name hidden, then disappears until respawn. It plays online too when the server reports the death.",
+				"Wane, Vigil, Hush, Spall, Crucible, Goobler, Lodestar, Corvid and Drydock each have four different cast animations, one per ability: for example Wane throws Lightless Bolt, kneels to pour Umbra Pool, folds away on Starfall Step and raises both arms for Nightfall. Other players see them online as well.",
+				"Each of the nine falls in its own way (backward, forward, sideways, to the knees, crumpling or spun round)."
+			]
+		},
+		{
 			"date": "2026-11-29",
 			"title": "Salvor's Voyager select description matches the new kit",
 			"notes": [

@@ -10,6 +10,11 @@ var _ladle_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "sweep:r", "W": "bless:l", "E": "throw:r", "R": "plant:r"}
+	death_style = "side"
+	death_side = -1.0
 	humanoid({"hip": 0.95, "hip_w": 0.17, "leg_w": 0.21, "torso_w": 0.66, "torso_h": 0.62, "torso_d": 0.38, "head_r": 0.0, "arm_w": 0.17, "arm_len": 0.6})
 	stride = 0.4
 	# Small helmet with a slit.
