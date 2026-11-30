@@ -14,10 +14,25 @@ extends Node
 ##    second item of the same unique group).
 ## 4. Each item that bots never finished before this fix (Armor Breaker,
 ##    Blazing Codex and friends) is completed on at least one path.
+## 5. Every completed item from the item pool update is finished on at least
+##    one path.
 ## Exits 1 on any failure.
 
 const ONCE_UNFINISHED := ["armor_breaker", "blazing_codex", "burst_capacitor", "fracture_emitter",
 		"hardlight_cocoon", "ion_lance", "nebula_veil", "pulsar_focus", "signal_jammer"]
+
+## The completed items the item pool update added (PR 293). Each one is on
+## some Voyager's path, so bots buy all of them.
+const POOL_UPDATE_COMPLETED := ["anchor_bond", "arc_cartridge", "bailout_harness", "bloodglass_edge",
+		"charge_beacon", "clarity_relay", "colossus_frame", "coup_blade", "couriers_halo", "crimson_scope",
+		"cutthroat_edge", "deadeye_scope", "drain_prism", "frostbound_hull", "ghost_vane", "gravlock_bulwark",
+		"grinder_rounds", "harmonic_conduit", "hullbreaker_lance", "inertia_plating", "lattice_bastion",
+		"leech_core", "leech_furnace", "lifeline_tracer", "mender_pylon", "nightfall_shard", "overflow_vessel",
+		"phase_blinker", "primer_gauntlet", "pursuit_servos", "pyre_matrix", "ravager_gauntlet",
+		"reactive_ablative", "reaper_coil", "recovery_matrix", "resonant_chime", "ricochet_coilgun",
+		"sanctum_lens", "scorch_mantle", "slipstream_mantle", "spin_up_barrel", "starlight_censer",
+		"static_primer", "strider_optics", "thermite_codex", "ultralight_thrusters", "unyielding_core",
+		"void_siphon", "wake_coil"]
 
 var _failures := 0
 
@@ -88,9 +103,16 @@ func _run() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var seen := {}
+	var astro_paths := Shop.recommended_paths(load("res://data/astronaut.tres"))
 	for i in 40:
-		seen[str(Shop.bot_build_path(load("res://data/astronaut.tres"), rng))] = true
-	_check(seen.size() == Shop.recommended_paths(load("res://data/astronaut.tres")).size(),
+		var ids := Shop.bot_build_path(load("res://data/astronaut.tres"), rng)
+		# A path longer than six slots drops random flex picks, so match each
+		# build to the path it came from instead of counting distinct builds.
+		for pi in astro_paths.size():
+			if _on_path(ids, astro_paths[pi]):
+				seen[pi] = true
+				break
+	_check(seen.size() == astro_paths.size(),
 			"bots spread over all of a Voyager's paths (%d seen)" % seen.size())
 	var plain := ChampionData.new()
 	_check(Shop.bot_build_path(plain, rng).is_empty(), "a Voyager without paths keeps its class build")
@@ -136,6 +158,11 @@ func _run() -> void:
 	_check(failed.is_empty(), "bots fill their slots along every path %s" % ("" if failed.is_empty() else str(failed)))
 	for id in ONCE_UNFINISHED:
 		_check(finished.has(id), "a bot finishes %s" % Shop.get_item(id).display_name)
+	var never := []
+	for id in POOL_UPDATE_COMPLETED:
+		if not finished.has(id):
+			never.append(id)
+	_check(never.is_empty(), "bots finish every completed item from the item pool update %s" % [str(never) if not never.is_empty() else ""])
 
 
 ## True if `ids` holds the path's starter, boots and core items and nothing
