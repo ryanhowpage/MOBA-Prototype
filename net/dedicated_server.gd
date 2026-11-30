@@ -46,6 +46,13 @@ extends Node
 ## kill feed and result. They keep watching from match to match until they
 ## leave or take a seat in the lobby. --max-spectators=N caps them (default 4).
 ##
+## Competition (net/competition.gd, `comp`): tournament draft, team names,
+## best-of series, pauses (rpc_pause, F9), passwords and referees, and a JSON
+## result file per match. A referee joined with --admin-password and may
+## change every lobby setting and pause or resume at any time; with no
+## referee online the lobby leader holds those rights (rpc_lobby_rules,
+## rpc_series_reset). A paused match freezes the world and refuses orders.
+##
 ## Run a server from the project folder:
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2
 ## or from an exported game:  MOBA.exe --headless -- --server --port=7777 --map=prime
@@ -148,7 +155,7 @@ signal disconnected
 ##     ring rides on a visual_only AreaEffect).
 ## 44: floating combat text: rpc _combat_text (each player's own damage,
 ##     heal, shield and last-hit gold events, packed by CombatText.pack).
-const PROTOCOL_VERSION := 44
+const PROTOCOL_VERSION := 45
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -237,6 +244,14 @@ var team_size := 0
 var map_id := ""
 ## Lobby and draft timers (data/draft_rules.tres; --quick-draft shortens them).
 var draft_rules: DraftRules = DRAFT_RULES
+## Tournament rules, series, pauses and results (net/competition.gd).
+var comp := Competition.new()
+## peer ids (players or spectators) who joined with the admin password.
+var _referees := {}
+## Draft summary of the match being played, for the result file.
+var _match_draft := {}
+## Seconds until the next lobby message while paused (keeps timers in step).
+var _pause_sync_left := 0.0
 
 ## Server state ----------------------------------------------------------
 ## The running match scene (net/server_main.gd), or null between matches.
@@ -292,6 +307,8 @@ var my_champ_id := 0
 var my_team := -1
 ## Client: ask to join as a spectator on the next connect (main menu sets it).
 var want_spectate := false
+## Client: password sent with hello (the Multiplayer screen's field).
+var join_password := ""
 ## Client: the server has us as a spectator (from the lobby message).
 var spectating := false
 ## Client: the server sent a spectator into the current match (welcome with
@@ -353,6 +370,7 @@ func is_client() -> bool:
 ## Reads the command line and opens the ENet port. Returns OK or an error code.
 func start_server() -> Error:
 	_read_args()
+	Game.team_labels = comp.team_names.duplicate()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, max_players + max_spectators)
 	if err != OK:
@@ -390,6 +408,8 @@ func _read_args() -> void:
 			key = key.get_slice("=", 0)
 		elif i + 1 < args.size() and not args[i + 1].begins_with("--"):
 			value = args[i + 1]
+		if comp.read_arg(key, value):
+			continue
 		match key:
 			"port":
 				port = clampi(value.to_int(), 1, 65535)
@@ -565,6 +585,8 @@ func _server_tick(delta: float) -> void:
 		if _load_left < 0.0 or _all_loaded():
 			_load_left = -1.0
 			world.process_mode = Node.PROCESS_MODE_INHERIT
+	if comp.paused:
+		_pause_process(delta)
 	_tick += 1
 	_assign_ids()
 	var effects := _collect_effects()
@@ -607,6 +629,110 @@ func _server_tick(delta: float) -> void:
 		_print_stats()
 
 
+## While paused: run the pause clock, resume when it says so, and keep every
+## client's pause banner in step once a second.
+func _pause_process(delta: float) -> void:
+	var what := comp.tick(delta)
+	if what == "out_of_time":
+		_notice_everyone("%s is out of pause time: resuming in %d" % [comp.display_name(comp.paused_team), int(Competition.RESUME_COUNTDOWN)], DarkRelay.UI_LINE)
+	elif what == "resumed":
+		_set_frozen(false)
+		_notice_everyone("Play resumed", DarkRelay.UI_LINE)
+		print("DedicatedServer: play resumed")
+	_pause_sync_left -= delta
+	if what != "" or _pause_sync_left <= 0.0:
+		_pause_sync_left = 1.0
+		_broadcast_lobby()
+
+
+## Freezes (or unfreezes) the match world and the clock for a pause.
+func _set_frozen(on: bool) -> void:
+	Game.paused = on
+	if world != null and _load_left < 0.0:
+		world.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+
+
+## A notice to every player and spectator, in or out of a match.
+func _notice_everyone(text: String, color: Color) -> void:
+	for id in _peers:
+		_notice.rpc_id(id, text, color)
+	for id in _spectators:
+		_notice.rpc_id(id, text, color)
+
+
+## Pause (on) or ask to resume (off). Players pause for their team within the
+## competition limits; referees (and the leader with no referee) at will.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_pause(on: bool) -> void:
+	if not is_server:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	var d: Dictionary = _peers.get(peer_id, _spectators.get(peer_id, {}))
+	if d.is_empty() or d.tokens < 1.0:
+		return
+	d.tokens -= 1.0
+	var admin := _referees.has(peer_id)
+	var team: int = int(d.get("team", -1)) if _peers.has(peer_id) else -1
+	if not admin and team < 0:
+		_notice.rpc_id(peer_id, "Spectators can't pause.", DarkRelay.UI_LINE)
+		return
+	if phase != PHASE_MATCH or world == null or Game.game_over or _load_left >= 0.0:
+		_notice.rpc_id(peer_id, "You can only pause during a match.", DarkRelay.UI_LINE)
+		return
+	var why := comp.try_pause(team, d.name, admin) if on else comp.try_resume(team, admin)
+	if why != "":
+		_notice.rpc_id(peer_id, why, DarkRelay.UI_LINE)
+		return
+	if on:
+		_set_frozen(true)
+		_notice_everyone("%s paused the match" % d.name, DarkRelay.UI_LINE)
+		print("DedicatedServer: %s paused the match" % d.name)
+	else:
+		_notice_everyone("%s: resuming in %d" % [d.name, int(Competition.RESUME_COUNTDOWN)], DarkRelay.UI_LINE)
+	_pause_sync_left = 0.0
+	_broadcast_lobby()
+
+
+## Tournament settings from a referee (or the leader with no referee): any of
+## {draft, series, team_names, pauses} (Competition.set_rules). Lobby only.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_lobby_rules(rules: Dictionary) -> void:
+	var peer_id := _admin_sender()
+	if peer_id == 0 or phase != PHASE_LOBBY:
+		return
+	if comp.set_rules(rules):
+		Game.team_labels = comp.team_names.duplicate()
+		_forced_start = false
+		for id in _peers:
+			_peers[id].ready = false
+		_update_countdown()
+		_broadcast_lobby()
+		_notice_everyone("%s changed the match rules" % _sender_name(peer_id), DarkRelay.UI_LINE)
+
+
+## Starts the series over (0-0). Lobby only, admins only.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_series_reset() -> void:
+	var peer_id := _admin_sender()
+	if peer_id == 0 or phase != PHASE_LOBBY:
+		return
+	comp.reset_series()
+	_broadcast_lobby()
+	_notice_everyone("%s reset the series" % _sender_name(peer_id), DarkRelay.UI_LINE)
+
+
+## Picks and bans of a finished draft as Voyager names, for the result file.
+static func _draft_summary(d: Draft) -> Dictionary:
+	var picks: Array = []
+	for row in d.picks():
+		picks.append(row.map(func(c): return c.display_name if c != null else ""))
+	var bans: Array = []
+	for row in d.bans:
+		bans.append(row.map(func(c): return c.display_name if c != null else ""))
+	return {"format": Competition.FORMAT_TOURNAMENT if d.tournament else Competition.FORMAT_STANDARD,
+		"picks": picks, "bans": bans}
+
+
 func _on_peer_connected(peer_id: int) -> void:
 	_pending[peer_id] = 0.0
 	# A client that crashes or loses its connection without saying goodbye
@@ -630,6 +756,7 @@ func _on_peer_connected(peer_id: int) -> void:
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	_pending.erase(peer_id)
+	_referees.erase(peer_id)
 	if _spectators.has(peer_id):
 		_spectators.erase(peer_id)
 		_broadcast_lobby()
@@ -698,7 +825,42 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"map": current_map(), "maps": MatchSetup.MAPS.duplicate(), "max_team_size": MAX_TEAM_SIZE,
 		"seats": rows, "leader": _leader, "you": peer_id,
 		"team": p.get("team", -1), "seat": p.get("seat", -1),
-		"countdown": _countdown, "in_match": phase == PHASE_MATCH}
+		"countdown": _countdown, "in_match": phase == PHASE_MATCH,
+		"comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names()}
+
+
+## True if `peer_id` may change lobby settings, start, and pause or resume
+## at will: a referee, or the lobby leader while no referee is online.
+func _is_admin(peer_id: int) -> bool:
+	if _referees.has(peer_id):
+		return true
+	return _referees.is_empty() and peer_id == _leader and peer_id != 0
+
+
+func _referee_names() -> Array:
+	var out: Array = []
+	for id in _referees:
+		var d: Dictionary = _peers.get(id, _spectators.get(id, {}))
+		if not d.is_empty():
+			out.append(d.name)
+	return out
+
+
+## The sender if they are a player or spectator with an order token and
+## admin rights (_is_admin), else 0.
+func _admin_sender() -> int:
+	if not is_server:
+		return 0
+	var peer_id := multiplayer.get_remote_sender_id()
+	var d: Dictionary = _peers.get(peer_id, _spectators.get(peer_id, {}))
+	if d.is_empty() or d.tokens < 1.0 or not _is_admin(peer_id):
+		return 0
+	d.tokens -= 1.0
+	return peer_id
+
+
+func _sender_name(peer_id: int) -> String:
+	return str(_peers.get(peer_id, _spectators.get(peer_id, {})).get("name", "Someone"))
 
 
 func _broadcast_lobby() -> void:
@@ -788,7 +950,9 @@ func _start_draft() -> void:
 	if _first_team < 0:
 		_first_team = randi() % team_count()
 	_first_team %= team_count()
+	comp.on_draft_start()
 	draft = Draft.new()
+	draft.tournament = comp.draft_format == Competition.FORMAT_TOURNAMENT
 	draft.setup(draft_rules, team_count(), seats_per_team(), ChampionSelect.find_champions(), _first_team)
 	_first_team = (_first_team + 1) % team_count()
 	for id in _peers:
@@ -831,6 +995,9 @@ func _on_draft_finished() -> void:
 		return
 	var picks := draft.picks()
 	var spells := draft.spells()
+	_match_draft = _draft_summary(draft)
+	comp.on_match_start()
+	Game.paused = false
 	draft = null
 	phase = PHASE_MATCH
 	_broadcast_lobby()
@@ -1643,14 +1810,44 @@ func _on_match_ended(team: int) -> void:
 		% [Game.team_name(team), int(draft_rules.results_time)])
 	# Post-game stats come from the server's simulation, scored once here so
 	# every client shows the same MVP.
-	_match_over.rpc(team, MatchStats.summary_rows(team), draft_rules.results_time)
+	var rows := MatchStats.summary_rows(team)
+	_match_over.rpc(team, rows, draft_rules.results_time)
 	phase = PHASE_RESULTS
+	var series_line := comp.on_match_won(team)
+	if series_line != "":
+		_notice_everyone(series_line, Game.team_color(team))
+	var path := comp.write_result(_result_info(team, rows))
+	if path != "":
+		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
+	_broadcast_lobby()
 	_restart_left = draft_rules.results_time
+
+
+## Everything a bracket or stats site needs about the match that just ended.
+func _result_info(winner: int, rows: Array) -> Dictionary:
+	var teams: Array = []
+	for t in team_count():
+		var players: Array = []
+		for r in rows:
+			if int(r.get("team", -1)) == t:
+				players.append(r)
+		teams.append({"team": t, "name": comp.display_name(t), "color": Game.TEAM_NAMES[t],
+			"series_wins": comp.series_wins[t], "players": players})
+	return {"game": "Ryan's Relay", "build": BuildInfo.label(), "protocol": PROTOCOL_VERSION,
+		"finished_at": Time.get_datetime_string_from_system(true), "map": current_map(),
+		"map_name": MatchSetup.map_title(current_map()), "team_size": seats_per_team(),
+		"duration_seconds": Game.match_time, "winner": winner, "winner_name": comp.display_name(winner),
+		"draft": _match_draft, "series": {"length": comp.series_length, "game": comp.games_played,
+			"wins": comp.series_wins.duplicate(), "over": comp.series_over},
+		"pauses": {"used": comp.pauses_used.duplicate(), "seconds": comp.pause_seconds_used.duplicate()},
+		"teams": teams}
 
 
 ## Ends the results screen: everyone keeps their seat, ready flags clear, and
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
+	Game.paused = false
+	comp.on_match_start()
 	world = null
 	_load_left = -1.0
 	phase = PHASE_LOBBY
@@ -1702,7 +1899,7 @@ func _order_champ(answer_private := true):
 	if not is_server:
 		return null
 	var peer_id := multiplayer.get_remote_sender_id()
-	if not _peers.has(peer_id) or phase != PHASE_MATCH or Game.game_over:
+	if not _peers.has(peer_id) or phase != PHASE_MATCH or Game.game_over or comp.paused:
 		return null
 	var p: Dictionary = _peers[peer_id]
 	if p.tokens < 1.0:
@@ -1729,7 +1926,7 @@ static func _ok_pos(pos: Vector2) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_hello(version: int, player_name := "") -> void:
+func rpc_hello(version: int, player_name := "", pw := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -1739,6 +1936,8 @@ func rpc_hello(version: int, player_name := "") -> void:
 	if version != PROTOCOL_VERSION:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		return
+	if not _password_ok(peer_id, pw):
 		return
 	var seat := _free_seat_for_newcomer()
 	if seat.is_empty():
@@ -1769,7 +1968,7 @@ func rpc_hello(version: int, player_name := "") -> void:
 ## Join as a spectator (the main menu's Spectate button). Same version check
 ## as rpc_hello; refused when every spectator slot is taken.
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_spectate(version: int, player_name := "") -> void:
+func rpc_spectate(version: int, player_name := "", pw := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -1779,6 +1978,8 @@ func rpc_spectate(version: int, player_name := "") -> void:
 	if version != PROTOCOL_VERSION:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		return
+	if not _password_ok(peer_id, pw):
 		return
 	if _spectators.size() >= max_spectators:
 		_reject.rpc_id(peer_id, "No spectator slots left on this server.")
@@ -1795,6 +1996,24 @@ func rpc_spectate(version: int, player_name := "") -> void:
 		PHASE_MATCH, PHASE_RESULTS:
 			if world != null:
 				_welcome_spectator(peer_id)
+
+
+## Checks a newcomer's password (Competition.check_password): refuses them
+## on a wrong one, and marks them a referee on the admin password.
+func _password_ok(peer_id: int, pw: String) -> bool:
+	var verdict := comp.check_password(pw)
+	if verdict == "wrong":
+		print("DedicatedServer: peer %d gave a wrong password" % peer_id)
+		_reject.rpc_id(peer_id, "Wrong password for this server.")
+		# Give the refusal a moment to arrive before the connection closes.
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			if multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer_id) and not _peers.has(peer_id) and not _spectators.has(peer_id):
+				multiplayer.multiplayer_peer.disconnect_peer(peer_id))
+		return false
+	if verdict == "admin":
+		_referees[peer_id] = true
+		print("DedicatedServer: peer %d joins as a referee" % peer_id)
+	return true
 
 
 func _new_spectator(nm: String, joined_at: float) -> Dictionary:
@@ -1943,8 +2162,8 @@ func rpc_lobby_ready(on: bool) -> void:
 ## The lobby leader starts the countdown without waiting for everyone.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_start() -> void:
-	var peer_id := _lobby_sender()
-	if peer_id == 0 or peer_id != _leader or phase != PHASE_LOBBY:
+	var peer_id := _admin_sender()
+	if peer_id == 0 or phase != PHASE_LOBBY or _human_count() == 0:
 		return
 	_forced_start = true
 	_update_countdown()
@@ -1957,11 +2176,11 @@ func rpc_lobby_start() -> void:
 ## exists. A team size too small for the players in the lobby is refused.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_settings(map: String, size: int) -> void:
-	var peer_id := _lobby_sender()
-	if peer_id == 0 or peer_id != _leader or phase != PHASE_LOBBY:
+	var peer_id := _admin_sender()
+	if peer_id == 0 or phase != PHASE_LOBBY:
 		return
 	if apply_lobby_settings(map, size):
-		var text := "%s changed the next match to %dv%d on %s" % [_peers[peer_id].name,
+		var text := "%s changed the next match to %dv%d on %s" % [_sender_name(peer_id),
 			seats_per_team(), seats_per_team(), MatchSetup.map_title(current_map())]
 		for id in _peers:
 			_notice.rpc_id(id, text, DarkRelay.UI_LINE)
@@ -2330,6 +2549,8 @@ func leave() -> void:
 func _clear_client_state() -> void:
 	my_champ_id = 0
 	my_team = -1
+	Game.team_labels = ["", "", ""]
+	Game.paused = false
 	spectating = false
 	watch_ready = false
 	lobby = {}
@@ -2345,9 +2566,9 @@ func _clear_client_state() -> void:
 func _on_connected() -> void:
 	connected_to_server.emit()
 	if want_spectate:
-		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name())
+		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password)
 	else:
-		rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name())
+		rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password)
 
 
 ## ENet's smoothed round trip to the server in milliseconds (0 offline).
@@ -2368,6 +2589,9 @@ func _on_server_gone() -> void:
 ## plane: x along the lane, y = world z.
 func send_seat(team: int, seat: int) -> void: rpc_lobby_seat.rpc_id(1, team, seat)
 func send_spectate(on: bool) -> void: rpc_lobby_spectate.rpc_id(1, on)
+func send_pause(on: bool) -> void: rpc_pause.rpc_id(1, on)
+func send_lobby_rules(rules: Dictionary) -> void: rpc_lobby_rules.rpc_id(1, rules)
+func send_series_reset() -> void: rpc_series_reset.rpc_id(1)
 func send_ready(on: bool) -> void: rpc_lobby_ready.rpc_id(1, on)
 func send_start() -> void: rpc_lobby_start.rpc_id(1)
 func send_lobby_settings(map: String, size: int) -> void: rpc_lobby_settings.rpc_id(1, map, size)
@@ -2488,6 +2712,9 @@ func rpc_use_spell(index: int, pos: Vector2) -> void:
 func _lobby(info: Dictionary) -> void:
 	lobby = info
 	spectating = info.get("spectator", false)
+	var c: Dictionary = info.get("comp", {})
+	Game.team_labels = c.get("team_names", ["", "", ""]).duplicate()
+	Game.paused = bool(c.get("paused", false))
 	if info.get("phase", "") == PHASE_LOBBY:
 		# Back in the lobby: the last match and draft are over.
 		my_champ_id = 0

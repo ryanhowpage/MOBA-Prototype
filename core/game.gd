@@ -59,6 +59,13 @@ var player = null
 ## team id draws that team's fog of war and hides what it can't see.
 var spectating := false
 var spectate_team := -1
+## Online tournament names for the teams (blue, red, green), from the
+## server's lobby (net/competition.gd); "" keeps Blue / Red / Green. Not
+## cleared by reset(): the online client sets and clears it.
+var team_labels: Array = ["", "", ""]
+## True while an online tournament match is paused (net/competition.gd): the
+## clock and passive gold stop. The server also freezes the world.
+var paused := false
 var camera: Camera3D = null
 var world: Node3D = null
 var match_time := 0.0
@@ -156,7 +163,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not game_over:
+	if not game_over and not paused:
 		match_time += delta
 		_tick_passive_gold()
 
@@ -499,6 +506,8 @@ func team_color(t: int) -> Color:
 
 ## "Blue", "Red" or "Green" ("Neutral" for anything else).
 func team_name(t: int) -> String:
+	if t >= 0 and t < team_labels.size() and str(team_labels[t]) != "":
+		return team_labels[t]
 	return TEAM_NAMES[t] if t >= 0 and t < TEAM_NAMES.size() else "Neutral"
 
 
@@ -805,6 +814,7 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("pause_match", KEY_F9)
 	_add_key("playtest_note", KEY_F3)
 	_add_key("toggle_fullscreen", KEY_F11)
 	_add_key("toggle_fullscreen", KEY_ENTER, false, true)

@@ -66,6 +66,7 @@ const ACTIONS := [
 	["toggle_shop", "Shop", "Interface", "match"],
 	["scoreboard", "Scoreboard (hold)", "Interface", "match"],
 	["toggle_controls", "Controls reminder", "Interface", "match"],
+	["pause_match", "Pause / resume (online tournament)", "Interface", "match"],
 	["playtest_note", "Playtest note (with screenshot)", "Interface", "match"],
 	["audio_settings", "Settings", "Interface", "match"],
 	["toggle_fullscreen", "Fullscreen", "Interface", "match"],
