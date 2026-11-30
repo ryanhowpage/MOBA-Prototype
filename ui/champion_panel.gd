@@ -254,9 +254,10 @@ func _draw_passive(font: Font) -> void:
 		for i in n:
 			var px := r.position.x + 4 + i * (r.size.x - 8) / n
 			draw_rect(Rect2(px, r.end.y - 7, (r.size.x - 8) / n - 2, 4), COL_PASSIVE if i < champ.attack_counter else Color(0.25, 0.22, 0.32))
-	elif p.trigger in ["attack_stacks", "flux"]:
-		# Charges built by attacks (Coil's Polarity): pips plus the count,
-		# both bright at full charge, and a bar for the time left on them.
+	elif p.trigger in ["attack_stacks", "flux"] or p.effect in ["feed_core", "accrete"]:
+		# Charges built by attacks (Coil's Polarity), Quasar's Feed charges
+		# and Accretor's debris pieces: pips plus the count, both bright at
+		# full charge, and a bar for the time left on them.
 		var n := maxi(p.count, 1)
 		var full: bool = champ.passive_stacks >= n
 		for i in n:
@@ -265,8 +266,10 @@ func _draw_passive(font: Font) -> void:
 		if champ.passive_stacks > 0:
 			draw_rect(Rect2(r.end - Vector2(22, 24), Vector2(20, 14)), Color(0, 0, 0, 0.75))
 			_text(font, r.end - Vector2(22, 12), str(champ.passive_stacks), 12, COL_STACKS_FULL if full else COL_TEXT, 20, HORIZONTAL_ALIGNMENT_CENTER)
-			if p.stack_duration > 0.0 and champ.passive_stack_left > 0.0:
-				draw_rect(Rect2(r.position.x + 4, r.end.y - 10, (r.size.x - 8) * clampf(champ.passive_stack_left / p.stack_duration, 0.0, 1.0), 2), COL_PASSIVE)
+			# Accretor's pieces last the shield's duration, not stack_duration.
+			var span: float = p.duration if p.effect == "accrete" else p.stack_duration
+			if span > 0.0 and champ.passive_stack_left > 0.0:
+				draw_rect(Rect2(r.position.x + 4, r.end.y - 10, (r.size.x - 8) * clampf(champ.passive_stack_left / span, 0.0, 1.0), 2), COL_PASSIVE)
 		if full:
 			border = COL_STACKS_FULL
 	if p.has_alternate():
