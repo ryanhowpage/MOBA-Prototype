@@ -3,6 +3,25 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Vision: true-sight wards, sweepers, minimap fog and fixes",
+			"notes": [
+				"Sensor Buoys and Relay Beacons are now invisible to enemies unless they have true sight (Null Buoy, Sweep Flare, Sweeper Lens or Survey Drone). Walking up to a ward no longer shows it.",
+				"New: Sweep Flare, a 30-gold consumable (carry up to 3). Fire it at the cursor (up to 10 m) to reveal a 7 m circle with true sight for 5 s. Enemy wards it finds are shown and see nothing until it ends.",
+				"New: Sweeper Lens, a free ward-slot starter you can take instead of the Sensor Buoy. Press 7 to sweep a 6 m circle (up to 8 m away) for 4 s with true sight. It has 1 charge, which comes back every 60 s.",
+				"New: the minimap now shades the ground your team can't see, following walls, blocks and brush like the fog on the ground.",
+				"New: The Spire has four brush patches beside the lane, between each team's outer and inner towers.",
+				"Bots now carry Sweep Flares after the laning phase, sweep likely ward spots, and break enemy wards they find when no enemy Voyager is near.",
+				"Fix: online, the fog around a sight-capped Voyager (Hush, Wane) now matches the real cap instead of always showing 4 m.",
+				"Fix: wards can no longer be planted inside a solid jungle block, wall or rock, where they saw nothing. They land just outside it.",
+				"Fix: Survey Drone no longer jams wards that are behind a wall from its probe.",
+				"Fix (3v3v3): breaking a ward and other reveals now show you only to the team that revealed you, not to both enemy teams.",
+				"Fix: bots no longer count enemy Voyagers hidden in the fog when deciding whether to fight.",
+				"Fix: in big late-game fights, the fog no longer drops random sight sources once there are more than 128. It keeps the ones nearest your screen.",
+				"Fix: walls now shadow vision from sight sources farther than 18 m (such as Signal Cells near their edge)."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "The Spire: bigger waves, faster pace and overtime",
 			"notes": [
 				"The Spire's minion waves grow with team size: 1 extra minion at 2v2, 2 at 3v3 and 4 at 4v4, and a cannon minion comes every 2nd wave at 3v3 and 4v4 (was every 3rd), so a shared lane still feeds every Voyager.",
