@@ -64,6 +64,7 @@ func _run() -> void:
 	await _frames()
 	await _cooldowns_while_dead()
 	await _kill_credit()
+	await _fountain_turret()
 	await _core_towers()
 
 
@@ -110,6 +111,35 @@ func _kill_credit() -> void:
 	Game.unit_died.disconnect(on_died)
 	minion.free()
 	victim.respawn_left = 0.0
+	await _frames(3)
+
+
+func _fountain_turret() -> void:
+	print("\n== Fountain turrets stop spawn camping")
+	var turrets := Game.units.filter(func(u): return is_instance_valid(u) and u is FountainTurret)
+	_check(turrets.size() == 2, "each fountain has a turret (%d)" % turrets.size())
+	var red_turret = null
+	for t in turrets:
+		if t.team == Game.TEAM_RED:
+			red_turret = t
+	if red_turret == null:
+		return
+	var camper = _champs(Game.TEAM_BLUE)[3]
+	_place(camper, red_turret.global_position + Vector3(3, 0, 0))
+	var hp0: float = camper.hp
+	await _wait(1.5)
+	_check(camper.hp < hp0 - 600.0 or not camper.alive, "a blue Voyager in red's fountain is shot hard (%.0f -> %.0f)" % [hp0, camper.hp])
+	_check(not red_turret.targetable and red_turret.take_damage(1e6, camper) == 0.0, "the turret can't be targeted or damaged")
+	_check(Game.enemies_of(Game.TEAM_BLUE).find(red_turret) == -1, "abilities never pick it as a target")
+	var ally = _champs(Game.TEAM_RED)[3]
+	_place(ally, red_turret.global_position + Vector3(-3, 0, 0))
+	await _wait(0.5)
+	_check(ally.hp == ally.max_hp, "it leaves its own team alone")
+	if camper.alive:
+		_place(camper, Vector3(0, 0, 0))
+	else:
+		camper.respawn_left = 0.0
+	_place(ally, Vector3(-5, 0, -5))
 	await _frames(3)
 
 

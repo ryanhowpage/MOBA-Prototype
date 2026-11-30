@@ -14,7 +14,8 @@
 				"Salvage drones are tougher and pay more: health 1100 to 1600, Kinetic and Energy Resist 25 to 35, shot damage 40 to 60, attack speed 0.8 to 0.9. The salvage now pays 250 gold to each Voyager on the team that takes it (was 150) and 400 to the team pool (was 250).",
 				"Draft: it's clearer who is banning. Every team that has a ban to make gets a thick border and a BANNING tag on its header (PICKING during picks), and the status line names the teams, for example \"Blue and Red teams are banning at the same time\" or \"Your team is banning\".",
 				"Readability: every tooltip has larger text (16 px) on a solid dark panel instead of small text over the map. Ability, passive and spell tooltips wrap cleanly beside their icon.",
-				"Readability: hover an item on the Tab scoreboard, yours or an enemy's, to see its name, whose it is, its stats and what it does."
+				"Readability: hover an item on the Tab scoreboard, yours or an enemy's, to see its name, whose it is, its stats and what it does.",
+				"New: fountain turrets stop spawn camping. Each team's fountain has a turret that shoots enemy Voyagers and pets within 9 m for 400 true damage twice a second. It can't be targeted or damaged, pays nothing and doesn't count as a tower. Online version 45: clients and servers must update together."
 			]
 		},
 		{

@@ -308,6 +308,9 @@ func _make_unit(d: Dictionary):
 		"tower":
 			u = Tower.new()
 			u.configure(team)
+		"fountain_turret":
+			u = FountainTurret.new()
+			u.configure(team)
 		"core":
 			u = CoreStructure.new()
 			u.configure(team)
