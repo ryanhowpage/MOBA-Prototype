@@ -2110,7 +2110,7 @@ func recalculate_stats() -> void:
 	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
 	move_speed = data.move_speed + float(b.get("move_speed", 0.0))
 	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
-	mana_regen = data.mana_regen + float(b.get("mana_regen", 0.0))
+	mana_regen = data.mana_regen + data.mana_regen_per_level * lv + float(b.get("mana_regen", 0.0))
 	ability_power = float(b.get("ability_power", 0.0))
 	ability_haste = float(b.get("ability_haste", 0.0))
 	lifesteal = float(b.get("lifesteal", 0.0))
