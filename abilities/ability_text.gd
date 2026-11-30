@@ -146,7 +146,9 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Allies inside are cleansed when it goes up."
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
-			if a.delay > 0.05:
+			if not a.deals_damage():
+				s = "After %s s, grabs every enemy in a %s m circle %s." % [_n(a.delay), rad, where]
+			elif a.delay > 0.05:
 				s = "After %s s, blasts a %s m circle %s for %s damage." % [_n(a.delay), rad, where, dmg]
 			else:
 				s = "Blasts a %s m circle %s for %s damage." % [rad, where, dmg]
