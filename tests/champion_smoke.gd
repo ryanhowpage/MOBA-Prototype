@@ -481,8 +481,52 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.note_hunt_hit(enemy, false)
 			p._release_attack(enemy)
 			await _wait(0.6)
+		"mirror_attack":
+			# A mirror on the line to the target: the hit bounces to a second enemy.
+			for m in Mirror.of(p):
+				m.queue_free()
+			await _frames(1)
+			Mirror.place(p, me + Vector3(1.5, 0, 0), 6.0, 2)
+			for u in Game.units:
+				if u != enemy and u.is_champion and u.team == enemy.team:
+					_revive(u)
+					_place(u, enemy.global_position + Vector3(0, 0, 2.0))
+					u.hp = u.max_hp
+					u.shield = 0.0
+					before["enemy2"] = u
+					before["enemy2_hp"] = u.hp
+					break
+			p._release_attack(enemy)
+			await _wait(0.6)
+		"energy_taken":
+			p.take_damage(200.0, enemy, Unit.DMG_ENERGY)
+			await _frames(1)
+		"ally_lethal":
+			p.note_ally_shield(ally)
+			ally.take_damage(ally.hp + 5000.0, enemy)
+			await _frames(2)
 	var ok := false
 	match pd.effect:
+		"mirror_bounce":
+			var e2 = before.get("enemy2")
+			ok = e2 != null and e2.hp < before["enemy2_hp"] - 1.0
+			for m in Mirror.of(p):
+				m.queue_free()
+		"reflect_damage":
+			ok = enemy.hp < before["enemy_hp"] - 1.0
+			var e_hp: float = enemy.hp
+			p.take_damage(200.0, enemy, Unit.DMG_KINETIC)
+			_check(absf(enemy.hp - e_hp) < 0.5, label + ": kinetic hits aren't reflected")
+		"lethal_decoy":
+			ok = ally.alive and ally.hp >= 1.0 and ally.veil_time > 0.0 and not ally.targetable
+			var decoys: Array = _game().world.get_children().filter(func(n): return n is Decoy)
+			_check(not decoys.is_empty(), label + ": leaves a decoy where the ally stood")
+			await _wait(pd.duration + 0.2)
+			_check(ally.targetable and ally.veil_time <= 0.0, label + ": the ally can be targeted again after %.1f s" % pd.duration)
+			p.note_ally_shield(ally)
+			ally.take_damage(ally.hp + 5000.0, enemy)
+			_check(not ally.alive, label + ": once per %d s per ally" % int(pd.per_ally_cooldown))
+			_revive(ally)
 		"bonus_damage":
 			ok = enemy.hp < before["enemy_hp"] - 1.0
 			if pd.trigger == "charged_attack" and pd.slow_pct > 0.0:
@@ -946,8 +990,20 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
+	if a.kind == "mirror_step":
+		# Lightstep needs a mirror to step to.
+		for m in Mirror.of(p):
+			m.queue_free()
+		Mirror.place(p, me + Vector3(0, 0, -minf(6.0, a.cast_range - 1.0)), 6.0, 2)
+		target = me + Vector3(0, 0, -6.0)
+	if a.kind == "laser":
+		# Line the shot up through a mirror so a branch can split off.
+		for m in Mirror.of(p):
+			m.queue_free()
+		await _frames(1)
+		Mirror.place(p, me + fwd * 2.0, 6.0, 2)
 	if a.kind == "planet_align":
 		# Align fires the planets already out: give the ally two to fire.
 		PlanetOrbiter.grant(p, ally, 2, 5.0)
@@ -1065,7 +1121,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				await _test_charge(p, enemy, a, label, me + fwd * dist)
 		"haste":
 			var who = ally if a.cast_range > 0.0 else p
-			_check(who.haste_time > 0.0 and who.current_move_speed() > who.move_speed, label + ": speeds up %s (%.1f -> %.1f)" % ["the ally" if who == ally else "you", who.move_speed, who.current_move_speed()])
+			if a.move_speed_pct <= 0.0 and a.attack_speed_pct > 0.0:
+				# An attack-speed-only haste (Photon's Focus).
+				_check(who.haste_time > 0.0 and who.current_attack_speed() > who.attack_speed,
+					label + ": speeds up %s attacks (%.2f -> %.2f)" % ["the ally's" if who == ally else "your", who.attack_speed, who.current_attack_speed()])
+				if a.mirror_bounces > 0:
+					_check(who.mirror_focus_time > 0.0, label + ": autos bounce off mirrors while it lasts")
+			else:
+				_check(who.haste_time > 0.0 and who.current_move_speed() > who.move_speed, label + ": speeds up %s (%.1f -> %.1f)" % ["the ally" if who == ally else "you", who.move_speed, who.current_move_speed()])
 			if a.also_caster and who != p:
 				_check(p.haste_time > 0.0, label + ": speeds you up too")
 		"blink":
@@ -1421,6 +1484,49 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(Pickup.owned_by(p, ["debris"]).is_empty(), label + ": pulls the debris in")
 			_check(enemy.hp < hp_before, label + ": the debris hits the enemy on the way (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			_check(p.shield > 0.0, label + ": collecting it shields you (%d)" % int(p.shield))
+		"mirror":
+			var placed: Array = Mirror.of(p)
+			_check(placed.size() == 1, label + ": places a mirror (%d)" % placed.size())
+			for i in a.max_mirrors + 1:
+				Mirror.place(p, me + Vector3(0, 0, i), 4.0, a.max_mirrors)
+			await _frames(2)
+			_check(Mirror.of(p).size() <= a.max_mirrors, label + ": keeps at most %d mirrors" % a.max_mirrors)
+			for m in Mirror.of(p):
+				m.queue_free()
+		"mirror_step":
+			_check(_flat(p.global_position, me) > 3.0, label + ": steps to the mirror (%.1f m)" % _flat(p.global_position, me))
+			for m in Mirror.of(p):
+				m.queue_free()
+		"laser":
+			await _wait(a.delay * 0.5)
+			var mid_hp: float = enemy.hp
+			await _wait(a.delay * 0.5 + 0.4)
+			_check(absf(mid_hp - hp_before) < 0.5 or a.delay <= 0.0, label + ": waits for the telegraph before it hits")
+			_check(enemy.hp < hp_before, label + ": the beam hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			for m in Mirror.of(p):
+				m.queue_free()
+		"mirror_plate":
+			_check(p.reflect_time > 0.0, label + ": you reflect skillshots")
+			if a.self_shield > 0.0:
+				_check(p.shield > 0.0, label + ": shields you")
+			p.reflect_time = 0.0
+		"dome":
+			await _wait(0.5)
+			var domes: Array = game.world.get_children().filter(func(n): return n is VisionDome)
+			_check(not domes.is_empty(), label + ": raises the dome")
+			if a.dome_blind:
+				_check(enemy.hp < hp_before, label + ": hurts enemies inside (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+				_check(enemy.sight_cap_time > 0.0, label + ": blinds enemies inside")
+			if a.dome_conceal:
+				_check(ally.hp > ally_hp_before, label + ": heals allies inside (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
+			for n in domes:
+				n.queue_free()
+		"decoy":
+			await _frames(2)
+			var decoys: Array = game.world.get_children().filter(func(n): return n is Decoy)
+			_check(not decoys.is_empty(), label + ": a decoy appears")
+			for n in decoys:
+				n.vanish()
 		"delayed_shot":
 			# Lead Shot: nothing at once, then the strike lands on the spot.
 			_check(enemy.hp >= hp_before - 0.01, label + ": nothing lands at once")

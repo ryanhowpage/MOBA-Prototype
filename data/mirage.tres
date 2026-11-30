@@ -1,0 +1,182 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Heat Haze"
+kind = "ally_shield"
+cooldown = 10.0
+mana_cost = 50.0
+damage = 60.0
+ap_ratio = 0.4
+cast_range = 7.0
+duration = 2.5
+damage_per_rank = 35.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Double"
+kind = "decoy"
+cooldown = 16.0
+mana_cost = 55.0
+damage = 0.0
+cast_range = 7.0
+duration = 3.0
+cooldown_per_rank = -1.5
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Fade"
+kind = "haste"
+ghost = true
+cooldown = 14.0
+mana_cost = 40.0
+damage = 0.0
+cast_range = 0.0
+duration = 1.5
+move_speed_pct = 0.25
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Oasis"
+kind = "dome"
+dome_conceal = true
+cooldown = 100.0
+mana_cost = 100.0
+damage = 30.0
+ap_ratio = 0.15
+cast_range = 6.0
+radius = 3.5
+duration = 5.0
+damage_per_rank = 20.0
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Shimmer"
+description = "An allied Voyager you shielded in the last 3 s who would take lethal damage stays at 1 health instead, vanishes for 1 s and leaves a decoy where they stood that enemies attacking them switch to. Once per ally every 60 s."
+trigger = "ally_lethal"
+effect = "lethal_decoy"
+duration = 1.0
+shield_window = 3.0
+per_ally_cooldown = 60.0
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Thick Haze"
+description = "Heat Haze shields for 30 more."
+ability_mods = {"Q": {"damage": 30.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Long Double"
+description = "Double lasts 1.5 s longer."
+ability_mods = {"W": {"duration": 1.5}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Second Wind"
+description = "Fade lasts 0.75 s longer."
+ability_mods = {"E": {"duration": 0.75}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Double Haze"
+description = "Heat Haze holds 2 charges."
+ability_mods = {"Q": {"charges": 1}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Cool Shade"
+description = "Heat Haze also cleanses stuns, slows and silences."
+ability_mods = {"Q": {"cleanses": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Swift Fade"
+description = "Fade gives 15% more move speed."
+ability_mods = {"E": {"move_speed_pct": 0.15}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Deep Oasis"
+description = "Oasis lasts 2 s longer."
+ability_mods = {"R": {"duration": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Wide Oasis"
+description = "Oasis is 1 m wider."
+ability_mods = {"R": {"radius": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Mirage"
+champion_class = "Enchanter"
+color_tint = Color(0.851, 0.651, 1.0, 1)
+color_mark = "waves"
+title = "Decoys"
+faction = "Drifter"
+lore = "Kept a relay station on the desert rim of the corridor, where the heat bends light into lakes that are not there. Mirage learned to bend it on purpose: a shimmer to hide a friend, a double to draw the fire, a pool of cool shade to wait the fight out."
+description = "Decoy enchanter. Heat Haze shields an ally, and a shielded ally who would die leaves a decoy and vanishes instead. Double makes a moving copy of an ally, Fade lets shots pass through her, and Oasis hides and heals allies inside it."
+max_hp = 560.0
+hp_per_level = 85.0
+hp_regen = 1.4
+max_mana = 420.0
+mana_per_level = 28.0
+mana_regen = 4.6
+mana_regen_per_level = 0.2
+attack_damage = 48.0
+ad_per_level = 2.5
+attack_speed = 0.65
+attack_range = 5.0
+windup_fraction = 0.14
+projectile_speed = 22.0
+armor = 23.0
+armor_per_level = 3.8
+energy_resist = 30.0
+energy_resist_per_level = 1.0
+move_speed = 3.85
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

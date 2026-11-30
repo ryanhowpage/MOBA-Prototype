@@ -149,6 +149,20 @@ var relic_counter := 0
 var relic_stack := 0.0
 ## Phase Drive: hidden until this match time (0 when not hidden).
 var phase_until := 0.0
+## Light and mirrors (Photon, Albedo, Mirage; BETA). Seconds left on each:
+## Mirror Plate's reflect (the next enemy skillshot turns around), Fade's
+## ghosting (skillshots pass through), Shimmer's veil (hidden, untargetable)
+## and Focus (attacks bounce off mirrors mirror_focus_bounces more times).
+var reflect_time := 0.0
+var reflect_ability: AbilityData = null
+var ghost_time := 0.0
+var veil_time := 0.0
+var mirror_focus_time := 0.0
+var mirror_focus_bounces := 0
+## Shimmer (passive "ally_lethal"): ally -> match time this champion last
+## shielded it, and ally -> match time it can be saved again.
+var _shimmer_shielded := {}
+var _shimmer_ready := {}
 ## The relay cell this champion carries (5v5), or null. Slows, blocks recall.
 var carried_cell = null
 var channel_time := 0.0
@@ -960,6 +974,7 @@ func _simulate(delta: float) -> void:
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
+	_tick_light(delta)
 	if data != null and data.passive != null and data.passive.sample_interval > 0.0:
 		_tick_samples()
 	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs", "escort_aura"]:
@@ -2548,6 +2563,7 @@ func apply_wounds(strength: float, duration: float) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	_mirror_bounce(target, amount)
 	note_hunt_hit(target, false)
 	note_flock_hit(target)
 	var steal := lifesteal + (surge_lifesteal if surge_time > 0.0 else 0.0)
@@ -2761,6 +2777,12 @@ func _on_death(killer) -> void:
 	dash_step = Callable()
 	phase_until = 0.0
 	stealthed = false
+	reflect_time = 0.0
+	ghost_time = 0.0
+	if veil_time > 0.0:
+		targetable = true
+	veil_time = 0.0
+	mirror_focus_time = 0.0
 	stun_time = 0.0
 	slow_time = 0.0
 	root_until = 0.0
@@ -2991,6 +3013,151 @@ func _flux_hit(target) -> void:
 	passive_stack_left = p.stack_duration
 	if passive_stacks >= full:
 		Game.emit_fx("passive", self, null, {"effect": "charged_on"})
+
+
+# ------------------------------------------------------------ light and mirrors
+
+func _tick_light(delta: float) -> void:
+	if reflect_time > 0.0:
+		reflect_time = maxf(0.0, reflect_time - delta)
+	if ghost_time > 0.0:
+		ghost_time = maxf(0.0, ghost_time - delta)
+	if mirror_focus_time > 0.0:
+		mirror_focus_time = maxf(0.0, mirror_focus_time - delta)
+	if veil_time > 0.0:
+		veil_time = maxf(0.0, veil_time - delta)
+		if veil_time <= 0.0:
+			targetable = scatter_time <= 0.0 and stasis_time <= 0.0
+			if phase_until <= 0.0:
+				stealthed = false
+				reveal_radius = 0.0
+
+
+## Reflection (passive "mirror_attack" / "mirror_bounce", Photon): an attack
+## that passed one of this champion's mirrors on its way to `target` bounces
+## from the mirror to the nearest other enemy (Voyagers first), and with
+## Focus on again from there, each bounce for bounce_share of `amount`.
+func _mirror_bounce(target, amount: float) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "mirror_attack" or p.effect != "mirror_bounce" or puppet:
+		return
+	if target == null or not is_instance_valid(target) or target.team == team or target.is_ward or amount <= 0.0:
+		return
+	var m = Mirror.passed(self, global_position, target.global_position, maxf(0.0, p.mirror_reach - 1.5))
+	if m == null:
+		return
+	var bounces := 1 + (mirror_focus_bounces if mirror_focus_time > 0.0 else 0)
+	var from: Vector3 = m.ground()
+	var done := [target]
+	var style := "passive:" + FxCatalog.champion_id(self)
+	LightBeam.flash_between(self, global_position, from, style)
+	Game.emit_fx("passive", self, null, {"target": target, "effect": "mirror_bounce"})
+	for i in bounces:
+		var next = _bounce_target(from, p.radius, done)
+		if next == null:
+			break
+		LightBeam.flash_between(self, from, next.global_position, style)
+		next.take_damage(amount * p.bounce_share, self, attack_damage_type)
+		done.append(next)
+		from = next.global_position
+
+
+## The enemy nearest `from` within `r` (Voyagers first) not in `skip`, or null.
+func _bounce_target(from: Vector3, r: float, skip: Array):
+	var best = null
+	var best_score := INF
+	for e in Game.visible_enemies_of(team):
+		if skip.has(e) or not e.alive or not e.targetable or e.is_structure or e.is_ward:
+			continue
+		var d := Game.flat_dist(from, e.global_position)
+		if d > r + e.radius:
+			continue
+		var score := d - (100.0 if e.is_champion else 0.0)
+		if score < best_score:
+			best_score = score
+			best = e
+	return best
+
+
+## Albedo (passive "energy_taken" / "reflect_damage"): sends a share of the
+## energy damage just taken back at `src` as energy damage.
+func _after_hit(dealt: float, src, kind: int) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "energy_taken" or p.effect != "reflect_damage" or puppet:
+		return
+	if kind != DMG_ENERGY or dealt <= 0.0 or src == null or not is_instance_valid(src) or src == self:
+		return
+	if src.team == team or src.is_structure or not src.alive or Champion._reflecting:
+		return
+	var back := dealt * (passive_value("reflect_share") + p.reflect_share_per_level * (level - 1))
+	if back < 0.5:
+		return
+	Champion._reflecting = true
+	src.take_damage(back, self, DMG_ENERGY)
+	Champion._reflecting = false
+	if passive_cooldown_left <= 0.0:
+		# A flash at most twice a second, so a burn doesn't strobe.
+		passive_cooldown_left = 0.5
+		Game.emit_fx("passive", self, null, {"target": src, "effect": "reflect_damage"})
+
+
+## True while a reflected hit is landing, so two Albedos can't bounce damage
+## back and forth forever.
+static var _reflecting := false
+
+
+## Shimmer bookkeeping: this champion just shielded ally `u`.
+func note_ally_shield(u) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "ally_lethal" or u == null or not is_instance_valid(u) or not u.is_champion:
+		return
+	_shimmer_shielded[u] = Game.match_time
+
+
+## Mirage's Shimmer: called on an allied Voyager about to die. True if this
+## champion saves it (1 health, veiled, a decoy where it stood).
+func try_shimmer_save(u, killer) -> bool:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "ally_lethal" or p.effect != "lethal_decoy" or not alive or puppet:
+		return false
+	if u == null or not is_instance_valid(u) or u.team != team or not u.is_champion:
+		return false
+	if Game.match_time - float(_shimmer_shielded.get(u, -100.0)) > p.shield_window:
+		return false
+	if Game.match_time < float(_shimmer_ready.get(u, 0.0)):
+		return false
+	_shimmer_ready[u] = Game.match_time + p.per_ally_cooldown
+	_shimmer_shielded.erase(u)
+	u.hp = 1.0
+	u.veil(p.duration)
+	var d := Decoy.spawn(u, u.team, p.duration, Vector3.ZERO, false)
+	if d != null:
+		Decoy.draw_attacks(u, d)
+	Game.emit_fx("passive", self, null, {"target": u, "effect": "lethal_decoy"})
+	return true
+
+
+## Shimmer's veil: hidden from enemies (except right next to them) and can't
+## be targeted for `seconds`; whatever was attacking it lets go.
+func veil(seconds: float) -> void:
+	veil_time = maxf(veil_time, seconds)
+	targetable = false
+	stealthed = true
+	reveal_radius = 1.0
+	for e in Game.units:
+		if is_instance_valid(e) and e.team != team and e.attack_target == self:
+			e.attack_target = null
+			if e.has_method("cancel_attack"):
+				e.cancel_attack()
+
+
+## Lethal damage on this champion: an allied Mirage's Shimmer may save it.
+func _on_lethal(killer) -> bool:
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == team and u.has_method("try_shimmer_save") \
+				and u.try_shimmer_save(self, killer):
+			return true
+	return false
 
 
 # ------------------------------------- Tachyon, Quasar and Solstice (BETA)

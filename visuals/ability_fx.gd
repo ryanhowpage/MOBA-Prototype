@@ -78,6 +78,11 @@ const MOTIFS := {
 	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
 	# Cinder: hot streaks of slag that fall fast.
 	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
+	# Photon: fast prism shards of light. Albedo: broad white glare frames.
+	# Mirage: slow rising heat haze.
+	"prism": {"tex": "shard", "tex2": "star", "g": Vector3(0, 0.2, 0), "size": 0.13, "life": 0.45, "speed": 4.2, "spin": true},
+	"glare": {"tex": "frame", "tex2": "star", "g": Vector3.ZERO, "size": 0.26, "life": 0.5, "speed": 1.1, "grow": 2.2},
+	"haze": {"tex": "smoke", "tex2": "petal", "g": Vector3(0, 0.9, 0), "size": 0.24, "life": 1.3, "speed": 0.6, "damping": 1.0, "grow": 1.8},
 	# Tachyon: clock-tick frames and crosshairs that stall in the air.
 	"chrono": {"tex": "frame", "tex2": "cross", "g": Vector3.ZERO, "size": 0.16, "life": 0.6, "speed": 2.6, "spin": true, "damping": 2.5},
 	# Quasar: fast sparks jetting outward with bright star cores.

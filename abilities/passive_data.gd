@@ -32,6 +32,14 @@ extends Resource
 ##                up to `count`. Stacks last `stack_duration` seconds, and
 ##                each attack refreshes them. Once you are at `count` stacks,
 ##                every further attack fires the effect (Coil's Polarity).
+## mirror_attack: an auto-attack lands on an enemy and its path from you to
+##                the target passed within mirror_reach of one of your mirrors
+##                (abilities/mirror.gd). Use with effect "mirror_bounce".
+## energy_taken:  you take energy damage from an enemy unit (not a structure).
+##                Use with effect "reflect_damage".
+## ally_lethal:   an allied Voyager you shielded within the last
+##                shield_window seconds would take lethal damage. Use with
+##                effect "lethal_decoy".
 ##
 ## Effects:
 ## stats:          adds `stats` (+ `stats_per_level` per level above 1) to your
@@ -63,6 +71,18 @@ extends Resource
 ##                 for each enemy the attack hit, the target included (Ballast).
 ## chain_shock:    `amount` damage to the attack's target and every other
 ##                 enemy unit within `radius` of it (Coil's Polarity).
+## mirror_bounce:  (trigger mirror_attack) the attack bounces from the mirror
+##                 to the nearest other enemy within `radius` of it (Voyagers
+##                 first) for bounce_share of the attack's damage; with Focus
+##                 (AbilityData.mirror_bounces) it bounces on again (Photon).
+## reflect_damage: (trigger energy_taken) deals reflect_share (+
+##                 reflect_share_per_level) of the energy damage you took back
+##                 to its source as energy damage (Albedo).
+## lethal_decoy:   (trigger ally_lethal) the ally stays at 1 health, is hidden
+##                 and can't be targeted for `duration` seconds, and a decoy
+##                 of them appears where they stood that enemies attacking
+##                 them switch to. Each ally can be saved once every
+##                 per_ally_cooldown seconds (Mirage's Shimmer).
 ##
 ## prefire:        (trigger attack_count) every `count`-th attack lands at
 ##                 once, with no projectile to dodge or block (Tachyon).
@@ -166,8 +186,8 @@ extends Resource
 ##                abilities/combo_tracker.gd).
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -270,6 +290,16 @@ extends Resource
 @export var recharge_bonus := 0.0
 ## enemy_dash: measure from allies this champion buffed instead (see above).
 @export var from_buffed_allies := false
+@export_group("Light and mirrors (BETA)")
+## mirror_attack: how close the attack's path must pass a mirror's center.
+@export var mirror_reach := 1.5
+## mirror_bounce: share of the attack's damage each bounce deals.
+@export var bounce_share := 0.5
+## reflect_damage: share of the energy damage taken that goes back.
+@export var reflect_share := 0.0
+@export var reflect_share_per_level := 0.0
+## ally_lethal: how recent your shield on the ally must be.
+@export var shield_window := 3.0
 
 @export_group("Signal and orbit Voyagers (BETA)")
 ## paired: share of the heals and shields you get that your Linked ally gets too.
@@ -309,6 +339,11 @@ func amount_for(champ) -> float:
 	return amount + amount_per_level * (champ.level - 1) + ad_ratio * champ.attack_damage \
 		+ ap_ratio * champ.ability_power + max_hp_ratio * champ.max_hp \
 		+ amount_per_sample * (float(samples) if samples != null else 0.0)
+
+
+## reflect_damage: the share of energy damage sent back at `champ`'s level.
+func reflect_for(champ) -> float:
+	return reflect_share + reflect_share_per_level * (champ.level - 1)
 
 
 ## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for bonus_damage.

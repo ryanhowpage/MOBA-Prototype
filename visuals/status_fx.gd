@@ -26,7 +26,8 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged", "frosted",
 	"looping", "fed", "night", "dual",
 	"taunted", "parrying", "jumping", "flaring",
-	"linked", "harmony", "broadcasting", "orbit_spin"]
+	"linked", "harmony", "broadcasting", "orbit_spin",
+	"focused", "reflecting", "ghosted", "veiled"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -59,6 +60,11 @@ const FLAG_MARKED := 1 << 25
 const FLAGS2 := {
 	# Comet's Coma: frost built, his next ability slows more.
 	"frosted": [0, "coma_frost"],
+	# Photon, Albedo, Mirage (bits 12-15).
+	"focused": [12, "mirror_focus_time"],
+	"reflecting": [13, "reflect_time"],
+	"ghosted": [14, "ghost_time"],
+	"veiled": [15, "veil_time"],
 	# Tachyon's Causality Loop, Quasar's full core (Feed), Solstice's Night
 	# stance and her dual stance (Solstice).
 	"looping": [24, "loop_time"],
@@ -106,6 +112,10 @@ const COLORS := {
 	"spellblade": Color("B39CFF"),
 	"charged": Color("E9B8FF"),
 	"frosted": Color("CFF6FF"),
+	"focused": Color("FFF3A8"),
+	"reflecting": Color("D6F0FF"),
+	"ghosted": Color("D9A6FF"),
+	"veiled": Color("F2E2FF"),
 	"looping": Color("FFA94D"),
 	"fed": Color("9C8CFF"),
 	"night": Color("5F7BFF"),
@@ -704,6 +714,36 @@ func _build(id: String) -> Node3D:
 			n.add_child(AbilityFx.sprite(c, 0.55, "chevron", head + Vector3(0, 0.5, 0)))
 			_emit(n, {"tex": "tri", "col": c, "box": Vector3(0.25, 0.2, 0.25) * sc, "pos": head + Vector3(0, 0.3, 0),
 				"amount": 8, "life": 0.7, "speed": 0.5, "dir": Vector3.UP, "size": 0.14})
+		"focused":
+			# Photon's Focus: pale-gold shards of light spin fast around her
+			# hands and a thin halo hangs over the head.
+			var p := _emit(n, {"tex": "shard", "col": c, "ring": [0.5 * sc, 0.55 * sc], "pos": chest, "amount": 12,
+				"life": 0.5, "speed": 0.0, "size": 0.16, "spin": true})
+			p.tangential_accel_min = 16.0
+			p.tangential_accel_max = 16.0
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": head + Vector3(0, 0.25, 0), "amount": 2, "life": 0.6,
+				"speed": 0.0, "size": 0.6})
+		"reflecting":
+			# Albedo's Mirror Plate: a pale mirror shell all around him with
+			# glints sliding over it, so enemies see shots will bounce.
+			n.add_child(AbilityFx.sprite(Color(c, 0.35), 2.0 * sc, "hex", chest))
+			_emit(n, {"tex": "star", "col": Color.WHITE, "sphere": 0.85 * sc, "pos": chest, "amount": 8,
+				"life": 0.35, "speed": 0.0, "size": 0.22})
+			n.add_child(Pulse.new())
+		"ghosted":
+			# Mirage's Fade: lilac heat haze rising off her and soft
+			# afterimages trailing, shots pass straight through.
+			_emit(n, {"tex": "smoke", "col": Color(c, 0.35), "box": Vector3(0.3, 0.8, 0.3) * sc, "pos": chest,
+				"amount": 12, "life": 0.6, "speed": 0.6, "dir": Vector3.UP, "size": 0.5, "grow_out": true})
+			_emit(n, {"tex": "dot", "col": c, "ring": [0.4 * sc, 0.6 * sc], "pos": Vector3(0, 0.2, 0), "amount": 10,
+				"life": 0.8, "speed": 0.4, "dir": Vector3.UP, "size": 0.1})
+		"veiled":
+			# Shimmer's veil: saved from a lethal hit, the Voyager blurs into a
+			# bright lilac mirage ring, hidden and untargetable for a moment.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.8), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 0.5,
+				"speed": 0.0, "size": 1.6 * sc, "grow_out": true})
+			_emit(n, {"tex": "petal", "col": c, "sphere": 0.6 * sc, "pos": chest, "amount": 14, "life": 0.7,
+				"speed": 0.8, "spread": 180.0, "size": 0.16, "spin": true})
 		"taunted":
 			# Parsec's Bulwark: a red-orange crosshair over the head and an
 			# angry ring at the feet; this unit can only go for the taunter.

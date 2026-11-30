@@ -185,7 +185,10 @@ signal disconnected
 ##     (Entangle, SignalHop, PlanetOrbiter) and flags2 bits 16-19.
 ## 53: Tachyon, Quasar and Solstice: "dstrike", "beam" and "lens" effects,
 ##     "beam_left" in the player's own state, FLAGS2 bits 24-27.
-const PROTOCOL_VERSION := 53
+## 54: Photon, Albedo and Mirage: "mirror", "light_beam" and "dome" effects, the
+##     "decoy" unit kind, and FLAGS2 bits 12-15 (focused, reflecting,
+##     ghosted, veiled).
+const PROTOCOL_VERSION := 54
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1476,6 +1479,13 @@ func _describe(u) -> Dictionary:
 		d.rl = u.recall_left
 		# The player's name over its head ("" for a bot).
 		d.ign = u.player_name
+	elif u is Decoy:
+		# Mirage's decoys look like the Voyager they copy.
+		d.kind = "decoy"
+		d.data = u.data.resource_path if u.data != null else ""
+		d.max_hp = u.max_hp
+		d.lv = u._level
+		d.label = u._name
 	elif u is Pet:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
@@ -1822,7 +1832,7 @@ func _send_combat_text(peer_id: int) -> void:
 func _on_world_child(node: Node) -> void:
 	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard or node is Pickup \
 			or node is AllyStorm or node is TrailZone \
-			or node is Entangle or node is SignalHop or node is PlanetOrbiter:
+			or node is Entangle or node is SignalHop or node is PlanetOrbiter or node is Mirror or node is LightBeam or node is VisionDome:
 		_new_effects.append(node)
 	elif node is DelayedStrike or node is BeamEffect or node is LensEffect:
 		_new_effects.append(node)
@@ -1881,6 +1891,23 @@ func _collect_effects() -> Array:
 			fx = {"k": "trail", "team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "w": n.width,
 				"dur": n.time_left(), "lk": n.look, "st": n.fx_style, "src": _id_of(n.caster)}
 			out.append({"team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "fx": fx})
+		elif n is Mirror:
+			# Photon's mirrors show to both teams (counterplay); a refresh
+			# re-sends the same id and the client restarts its copy.
+			fx = {"k": "mirror", "team": n.team, "x": pos.x, "z": pos.z, "id": n.mirror_id,
+				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster)}
+			out.append({"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
+			continue
+		elif n is LightBeam:
+			# Beams (and their telegraph) show to both teams.
+			fx = {"k": "light_beam", "team": n.team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,
+				"w": n.width, "delay": maxf(0.0, n.delay - n._time), "st": n.fx_style, "fo": n.flash_only}
+			out.append({"team": n.team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z, "fx": fx, "all": not n.flash_only})
+			continue
+		elif n is VisionDome:
+			fx = {"k": "dome", "team": n.team, "x": pos.x, "z": pos.z, "r": n.radius, "dur": n.time_left(),
+				"st": n.fx_style, "bl": n.blind, "cc": n.conceal, "slow": n.ability != null and n.ability.slow_pct > 0.0}
+			out.append({"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 			continue
 		elif n is Entangle:
 			# Ansible's Quantum Pair: the braided beam between the pair.

@@ -420,6 +420,32 @@ def m_sunmoon(P, s):  # Solstice: a warm bright bell answered by a cool low one
     return mix(sun, at(moon, 0.09))
 
 
+def m_prism(P, s):  # Photon: a glassy lens chime and a bright light hum
+    d = 0.35
+    n = int(SR * d)
+    chime = mix(*[at(fm(f, 3.5, 0.6, 0.22) * perc(int(SR * 0.22), decay=0.06), t)
+                  for f, t in [(2637, 0.0), (3520, 0.04)]]) * 0.3
+    hum = osc(sweep(880, 1320, d), shape="sine") * env(n, 0.02, 0.1, 0.4, 0.15) * 0.18
+    return mix(chime, hum)
+
+
+def m_glare(P, s):  # Albedo: a polished plate ringing like struck mirror steel
+    d = 0.5
+    n = int(SR * d)
+    ring = fm(np.full(n, 740.0), 2.76, 2.0 * perc(n, decay=0.08)) * perc(n, decay=0.22) * 0.35
+    shine = highpass(noise(d), 6000) * env(n, 0.002, 0.08, 0.15, 0.2) * 0.18
+    return mix(ring, shine)
+
+
+def m_haze(P, s):  # Mirage: a wavering heat-shimmer pad and a whisper of sand
+    d = 0.5
+    n = int(SR * d)
+    wav = 1 + 0.02 * np.sin(phase(np.full(n, 5.5)))
+    pad = (osc(660.0 * wav, shape="sine") + osc(667.0 * wav, shape="sine")) * env(n, 0.08, 0.15, 0.5, 0.2) * 0.16
+    sand = bandpass(noise(d), 3000, 8000) * env(n, 0.1, 0.1, 0.3, 0.25) * 0.15
+    return mix(pad, sand)
+
+
 # ------------------------------------------------------------------ profiles
 # pitch: multiplies every tone; wave: base timbre; fmr: FM ratio when wave is
 # "fm"; grit: bit depth for digital crunch (0 = clean); band: noise color;
@@ -474,6 +500,9 @@ PROFILES = {
     "oort":     dict(pitch=0.7, wave="tri", band=(1800, 7000), grit=0, tail=0.45, motif=m_icebelt, mg=0.9),
     "gyre":     dict(pitch=0.8, wave="fm", fmr=0.5, band=(400, 3000), grit=0, tail=0.4, motif=m_storm, mg=0.9),
     "cinder":   dict(pitch=1.1, wave="saw", band=(1200, 6000), grit=4, tail=0.15, motif=m_burn, mg=0.9),
+    "photon":   dict(pitch=1.3, wave="fm", fmr=2.0, band=(3000, 10000), grit=0, tail=0.3, motif=m_prism, mg=0.85),
+    "albedo":   dict(pitch=0.6, wave="tri", band=(1500, 8000), grit=0, tail=0.35, motif=m_glare, mg=0.85),
+    "mirage":   dict(pitch=1.05, wave="sine", band=(2500, 8000), grit=0, tail=0.45, motif=m_haze, mg=0.9),
     "ansible":  dict(pitch=1.15, wave="fm", fmr=1.5, band=(2000, 8000), grit=2, tail=0.25, motif=m_entangle, mg=0.9),
     "lyra":     dict(pitch=1.2, wave="tri", band=(2500, 9000), grit=0, tail=0.35, motif=m_carrier, mg=0.9),
     "orrery":   dict(pitch=0.9, wave="fm", fmr=2.0, band=(1500, 6000), grit=0, tail=0.3, motif=m_orbits, mg=0.9),
@@ -1038,6 +1067,67 @@ def k_orrery(P, d):
     return mix(bell, gears, rise * env(n, d * 0.3, d * 0.3, 0.3, d * 0.3))
 
 
+def k_mirror(P, d):
+    """A mirror set down (Place Mirror): a glass pane chime that rings out
+    over a short rising shimmer."""
+    n = int(SR * d)
+    pane = fm(np.full(n, 1568.0), 3.0, 1.2 * perc(n, decay=0.05)) * perc(n, decay=d * 0.4) * 0.45
+    rise = V(P, sweep(600, 1400, d)) * env(n, 0.02, d * 0.5, 0.1, d * 0.3) * 0.25
+    tick = lp2(noise(0.03), 4000) * perc(int(SR * 0.03), decay=0.008) * 0.6
+    return mix(tick, pane, rise)
+
+
+def k_mirror_step(P, d):
+    """A blink into a mirror (Lightstep): light folds in with a downward glass
+    sweep and pops out with a bright ping."""
+    folds = V(P, sweep(2600, 500, 0.14)) * perc(int(SR * 0.14), decay=0.05) * 0.5
+    ping = fm(np.full(int(SR * 0.25), 2093.0), 2.0, 0.8) * perc(int(SR * 0.25), decay=0.07) * 0.4
+    return mix(folds, at(ping, 0.13), at(highpass(noise(0.1), 5000) * perc(int(SR * 0.1), decay=0.03) * 0.3, 0.13))
+
+
+def k_laser(P, d):
+    """A charged laser (Laser): a rising capacitor whine for the charge, then
+    a wide blast with a sizzling beam tail."""
+    ch = 0.75
+    nc = int(SR * ch)
+    whine = V(P, sweep(300, 2400, ch)) * env(nc, ch * 0.9, 0.02, 0.0, 0.02) * 0.4
+    blast_d = max(d - ch, 0.4)
+    nb = int(SR * blast_d)
+    blast = drive(osc(sweep(220, 60, blast_d), shape="saw"), 2.5) * perc(nb, decay=0.25) * 0.6
+    sizzle = bandpass(noise(blast_d), 2000, 9000) * env(nb, 0.005, 0.1, 0.4, blast_d * 0.5) * 0.4
+    beam = V(P, np.full(nb, 880.0)) * env(nb, 0.005, 0.05, 0.3, blast_d * 0.4) * 0.25
+    return mix(whine, at(mix(blast, sizzle, beam), ch))
+
+
+def k_plate(P, d):
+    """A mirror plate raised (Mirror Plate): a heavy plate clank and a bright
+    ringing shimmer that holds."""
+    n = int(SR * d)
+    clank = lp2(noise(0.05), 1800) * perc(int(SR * 0.05), decay=0.015) * 1.1
+    ring = fm(np.full(n, 523.0), 2.76, 2.5 * perc(n, decay=0.1)) * env(n, 0.005, d * 0.3, 0.4, d * 0.5) * 0.4
+    return mix(clank, at(ring, 0.01), N(P, d) * env(n, 0.02, d * 0.3, 0.1, d * 0.3) * 0.1)
+
+
+def k_dome(P, d):
+    """A dome of light going up (White Out, Oasis): a soft swell that blooms
+    into a wide shimmering chord."""
+    n = int(SR * d)
+    swell = V(P, sweep(110, 330, d)) * env(n, d * 0.4, d * 0.3, 0.3, d * 0.3) * 0.4
+    chord = sum(V(P, f, d) * (0.7 ** i) for i, f in enumerate([392, 494, 587, 784]))
+    bloom = chord * env(n, d * 0.35, d * 0.3, 0.3, d * 0.35) * 0.3
+    air = bandpass(noise(d), 2500, 9000) * env(n, d * 0.3, d * 0.3, 0.2, d * 0.3) * 0.2
+    return mix(swell, bloom, air)
+
+
+def k_decoy(P, d):
+    """A decoy splitting off (Double): the same note twice, the second a beat
+    late and detuned, like an echo stepping away."""
+    n = int(SR * d)
+    a = V(P, sweep(700, 900, d)) * env(n, 0.01, d * 0.4, 0.2, d * 0.3) * 0.35
+    b = V(P, sweep(712, 930, d)) * env(n, 0.01, d * 0.4, 0.2, d * 0.3) * 0.25
+    return mix(a, at(b, 0.09), at(highpass(noise(0.2), 4000) * env(int(SR * 0.2), 0.02, 0.08, 0.2, 0.08) * 0.2, 0.05))
+
+
 KINDS = {
     "skillshot": (k_skillshot, 0.34), "dash": (k_dash, 0.38), "area": (k_area, 0.55),
     "empower": (k_empower, 0.42), "shield": (k_shield, 0.7), "ally_shield": (k_shield, 0.7),
@@ -1058,6 +1148,8 @@ KINDS = {
     "pet_leap": (k_engage, 0.5), "pet_frenzy": (k_haste, 0.5), "pet_heel": (k_shield, 0.7), "pet_grow": (k_area, 0.6),
     "supply_drop": (k_drop, 0.75), "sight_boost": (k_sonar, 0.7), "fortify": (k_fortify, 0.55),
     "ram": (k_ram, 0.55), "anchor": (k_anchor, 0.8), "gather": (k_gather, 0.6),
+    "mirror": (k_mirror, 0.45), "mirror_step": (k_mirror_step, 0.4), "laser": (k_laser, 1.3),
+    "mirror_plate": (k_plate, 0.6), "dome": (k_dome, 0.9), "decoy": (k_decoy, 0.5),
     "delayed_shot": (k_delayed, 0.6), "beam": (k_beam, 0.5), "lens": (k_lens, 0.6),
     "channel_beam": (k_channel_beam, 1.2), "replay": (k_replay, 0.6), "dual_stance": (k_dual, 0.9),
 }
@@ -1314,6 +1406,30 @@ def p_dual(P):  # Solstice, both at once
     return space(mix(p_day(P), p_night(P)) * 0.8, P["tail"])
 
 
+def p_mirror_bounce(P):  # Photon, Reflection: a quick glass ricochet ping
+    d = 0.22
+    n = int(SR * d)
+    ping = fm(np.full(n, 2349.0), 2.0, 1.0 * perc(n, decay=0.03)) * perc(n, decay=0.05) * 0.4
+    flick = V(P, sweep(1800, 2600, 0.08)) * perc(int(SR * 0.08), decay=0.02) * 0.3
+    return space(mix(flick, at(ping, 0.03)), P["tail"] * 0.5)
+
+
+def p_reflect(P):  # Albedo, Albedo: energy glancing off polished plate
+    d = 0.3
+    n = int(SR * d)
+    glance = fm(sweep(900, 1200, d), 2.76, 1.5 * perc(n, decay=0.05)) * perc(n, decay=0.1) * 0.35
+    zip_ = highpass(noise(0.1), 5000) * perc(int(SR * 0.1), decay=0.03) * 0.25
+    return space(mix(glance, zip_), P["tail"] * 0.5)
+
+
+def p_lethal_decoy(P):  # Mirage, Shimmer: a gasp of heat haze as an ally vanishes
+    d = 0.6
+    n = int(SR * d)
+    whoosh = bandpass(noise(d), 1500, sweep(8000, 2000, d)) * env(n, 0.01, 0.2, 0.2, 0.3) * 0.4
+    shimmer = mix(*[at(V(P, f, 0.35) * env(int(SR * 0.35), 0.01, 0.15, 0.2, 0.15) * 0.3, i * 0.05) for i, f in enumerate([1175, 988, 784])])
+    return space(mix(whoosh, shimmer, at(P["motif"](P, 0.8) * 0.4, 0.1)), P["tail"])
+
+
 PASSIVES = {
     "equinox": {"parry": p_parry},
     "parsec": {"land": p_land, "passive_dash_guard": p_dash_guard},
@@ -1335,6 +1451,9 @@ PASSIVES = {
     "accretor": {"passive_accrete": p_debris_lock, "passive_accrete_drop": p_debris_drop},
     "oort": {"passive_belt_break": p_belt_break, "passive_belt_lend": p_belt_lend, "passive_belt_grow": p_belt_grow},
     "gyre": {"passive_slow_target": p_pressure},
+    "photon": {"passive_mirror_bounce": p_mirror_bounce},
+    "albedo": {"passive_reflect_damage": p_reflect},
+    "mirage": {"passive_lethal_decoy": p_lethal_decoy},
     "tachyon": {"passive_prefire": p_prefire},
     "quasar": {"passive_core_full": p_core_full, "passive_core_spent": p_core_spent},
     "solstice": {"passive_day": p_day, "passive_night": p_night, "passive_dual": p_dual},

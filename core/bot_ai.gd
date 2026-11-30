@@ -1330,6 +1330,38 @@ func _try_abilities(hp_ratio: float) -> bool:
 				var spot = _crate_spot(a)
 				if spot != null:
 					return champ.cast(k, spot)
+			"mirror":
+				# Set a mirror between it and the enemy so its attacks pass it.
+				if dist > 2.0 and dist <= a.cast_range * 2.0:
+					return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.5))
+			"mirror_step":
+				# Hop to a mirror near a low enemy Voyager to finish it.
+				var reach_m: float = champ.attack_range + champ.radius + enemy.radius
+				var near_m = Mirror.nearest(champ, enemy.global_position, a.cast_range)
+				if near_m != null and enemy.is_champion and enemy.hp < enemy.max_hp * 0.45 and dist > reach_m + 1.0 \
+						and Game.flat_dist(near_m.global_position, enemy.global_position) <= reach_m and hp_ratio > 0.4 \
+						and not _in_enemy_tower_range(near_m.global_position, 1.0):
+					return champ.cast(k, near_m.global_position)
+			"laser":
+				# Fire the beam at an enemy Voyager, leading it by the charge time.
+				if enemy.is_champion and dist <= a.cast_range - 2.0:
+					return champ.cast(k, _predict(a.delay))
+			"mirror_plate":
+				# An enemy shot coming at it, or an enemy Voyager about to trade.
+				if _shot_incoming(6.0) or (enemy.is_champion and dist <= 7.0 and (hp_ratio < 0.85 or enemy.attack_target == champ)):
+					return champ.cast(k, champ.global_position)
+			"dome":
+				if a.dome_blind:
+					# Drop it on an enemy Voyager when the fight looks even or better.
+					var reach_d: float = a.radius * 0.6 if a.cast_range <= 0.0 else a.cast_range + a.radius * 0.5
+					if enemy.is_champion and dist <= reach_d and _numbers_advantage() >= 0 and hp_ratio > 0.3:
+						return champ.cast(k, champ.global_position if a.cast_range <= 0.0 else enemy.global_position)
+				elif a.dome_conceal and hp_ratio < 0.45 and dist <= 8.0:
+					return champ.cast(k, champ.global_position)
+			"decoy":
+				# Under attack: leave a copy for them to hit.
+				if enemy.is_champion and enemy.attack_target == champ and hp_ratio < 0.7:
+					return champ.cast(k, champ.global_position)
 			"delayed_shot":
 				# Lead Shot lands a second late: aim where the enemy will be.
 				if dist <= a.cast_range + a.radius * 0.5:
@@ -1486,6 +1518,19 @@ func _try_item_actives(hp_ratio: float) -> bool:
 				var spot = _scan_spot(a.cast_range)
 				if spot != null:
 					return champ.use_active(i, spot)
+	return false
+
+
+## True if an enemy skillshot within `dist` meters is flying toward it.
+func _shot_incoming(dist: float) -> bool:
+	if Game.world == null:
+		return false
+	for n in Game.world.get_children():
+		if not (n is Skillshot) or n.team == champ.team or n.visual_only:
+			continue
+		var to := Vector3(champ.global_position.x - n.global_position.x, 0.0, champ.global_position.z - n.global_position.z)
+		if to.length() <= dist and to.length() > 0.1 and to.normalized().dot(n.dir) > 0.85:
+			return true
 	return false
 
 
@@ -1837,6 +1882,20 @@ func _try_support() -> bool:
 				var t = _threatened_ally(a.cast_range)
 				if t != null and _enemy_champion_near(t, a.radius + 2.0):
 					return champ.cast(k, t.global_position)
+			"decoy":
+				var t = _threatened_ally(a.cast_range)
+				if t != null:
+					return champ.cast(k, t.global_position)
+			"dome":
+				# Oasis: hide and heal two or more hurt allies in a fight.
+				if a.dome_conceal:
+					var hurt := 0
+					for u in Game.units:
+						if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+								and Game.flat_dist(u.global_position, champ.global_position) <= a.radius and u.hp < u.max_hp * 0.55:
+							hurt += 1
+					if hurt >= 2 or (hurt >= 1 and _enemy_champion_near(champ, 8.0)):
+						return champ.cast(k, champ.global_position)
 			"bounce_signal":
 				# Carrier: heal a hurt ally in reach (it hops on from there).
 				var t = _hurt_ally(a.cast_range, 0.6)
@@ -2387,8 +2446,14 @@ func _retreat() -> void:
 			return
 		if a.kind == "haste" and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
-		if a.kind in ["shield", "pet_heel", "scatter"] and champ.can_cast(k):
+		if a.kind in ["shield", "pet_heel", "scatter", "mirror_plate", "decoy"] and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
+		if a.kind == "mirror_step" and champ.can_cast(k):
+			# Hop to the mirror closest to home, if it gets it nearer home.
+			var m = Mirror.nearest(champ, home, a.cast_range)
+			if m != null and Game.flat_dist(m.global_position, home) < Game.flat_dist(champ.global_position, home) - 3.0:
+				champ.cast(k, m.global_position)
+				return
 		if a.kind == "corridor" and champ.can_cast(k) and _enemy_valid() and enemy.is_champion:
 			# Fling itself home through the corridor (it rides from its own feet).
 			champ.cast(k, home)

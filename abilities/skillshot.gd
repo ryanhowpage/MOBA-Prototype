@@ -39,6 +39,8 @@ var _pin_left := 0.0
 var _shielded_ally := false
 ## Several shots from one cast (Peck Swarm) share this: enemy -> hits so far.
 var shared_hits = null
+## Already turned around once by a Mirror Plate (it can't bounce forever).
+var _reflected := false
 
 
 func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
@@ -93,6 +95,13 @@ func _process(delta: float) -> void:
 		if _hit.has(e):
 			continue
 		if _touches(e):
+			# Fade (Mirage): shots pass through a ghosted Voyager.
+			if e.get("ghost_time") != null and e.ghost_time > 0.0:
+				continue
+			# Mirror Plate (Albedo): the shot turns around as theirs.
+			if e.get("reflect_time") != null and e.reflect_time > 0.0 and not _reflected:
+				_reflect(e)
+				return
 			var dmg := damage
 			if shared_hits is Dictionary:
 				if shared_hits.has(e) and ability != null:
@@ -134,6 +143,34 @@ func _done() -> void:
 	if not visual_only and ability != null and ability.trail_duration > 0.0 and not is_queued_for_deletion():
 		var here := Vector3(global_position.x, 0.0, global_position.z)
 		AbilityRunner.shot_trail(caster, ability, here - dir * _traveled, here)
+	queue_free()
+
+
+## Mirror Plate: `e` reflects this shot. It flies back at whoever threw it
+## (or straight back), as `e`'s own, with the same damage and effects, and
+## this one ends. Uses up the plate.
+func _reflect(e) -> void:
+	e.reflect_time = 0.0
+	var aim := -dir
+	if caster != null and is_instance_valid(caster) and caster.alive:
+		var to := Vector3(caster.global_position.x - e.global_position.x, 0.0, caster.global_position.z - e.global_position.z)
+		if to.length() > 0.2:
+			aim = to.normalized()
+	var ab: AbilityData = null
+	if ability != null:
+		ab = ability.duplicate()
+		ab.refund_on_hit = 0.0
+		ab.wall_speedup = 0.0
+		ab.ally_pass_shield = 0.0
+		ab.shots = 1
+	var back := Skillshot.new()
+	back.setup(e, aim, damage, speed, maxf(max_range, 6.0), width, ab)
+	back.fx_style = fx_style
+	back._reflected = true
+	Game.world.add_child(back)
+	back.global_position = Vector3(e.global_position.x, global_position.y, e.global_position.z) + aim * (e.radius + 0.3)
+	var plate = e.get("reflect_ability")
+	Game.emit_fx("ability_hit", e, null, {"ability": plate, "source": e, "reflected": true})
 	queue_free()
 
 

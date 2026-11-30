@@ -180,6 +180,32 @@ extends Resource
 ## Any dash with trail_duration above 0 leaves a trail along its path that
 ## slows enemies on it by trail_slow_pct and burns them for trail_dps per
 ## second (Oort's Glide leaves frost).
+## mirror:   sets a mirror (abilities/mirror.gd) at the cursor, up to
+##             cast_range, for `duration` seconds; at most max_mirrors stand at
+##             once (the oldest goes). The caster's attacks that pass one
+##             bounce (PassiveData "mirror_attack"); a laser passing one
+##             branches (Photon's Place Mirror).
+## mirror_step: blinks to the caster's mirror nearest the cursor within
+##             cast_range and refreshes its timer (Photon's Lightstep).
+## laser:     after `delay`, a beam cast_range long and `width` wide fires
+##             from where the caster stood toward the cursor and hits every
+##             enemy in it once. Each of the caster's mirrors it passes sends a
+##             branch up to branch_range toward the nearest enemy Voyager
+##             (abilities/light_beam.gd; Photon's Laser).
+## mirror_plate: for `duration` seconds, the next enemy skillshot that
+##             reaches the caster flies back at whoever threw it, as the
+##             caster's own (Albedo's Mirror Plate).
+## dome:      a `radius` dome at the cursor (cast_range 0: on the caster) for
+##             `duration` seconds (abilities/vision_dome.gd). dome_blind:
+##             enemies inside can't see out (their sight shrinks to the dome),
+##             take `damage` once when it goes up and are slowed while inside
+##             (Albedo's White Out). dome_conceal: allies inside are hidden
+##             from enemies outside it and heal `damage` per second (Mirage's
+##             Oasis).
+## decoy:     a decoy (entities/decoy.gd) of the ally nearest the cursor
+##             within cast_range (or the caster) for `duration` seconds. It
+##             copies their movement, and enemies attacking them switch to it
+##             (Mirage's Double).
 ## delayed_shot: a shot aimed at the cursor (up to cast_range) that arrives
 ##             `delay` seconds later, hitting every enemy within `radius` of
 ##             the spot, and reveals it for reveal_duration (Tachyon's Lead
@@ -266,7 +292,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -614,6 +640,23 @@ extends Resource
 ## Each enemy hit also burns for this much (flat) over burn_duration seconds.
 @export var burn_flat := 0.0
 @export var burn_flat_per_rank := 0.0
+@export_group("Light and mirrors (BETA)")
+## mirror: how many of the caster's mirrors can stand at once.
+@export var max_mirrors := 2
+## haste: while it lasts, the caster's attacks bounce this many more times
+## off a mirror (Photon's Focus).
+@export var mirror_bounces := 0
+## laser: how far each mirror branch reaches.
+@export var branch_range := 14.0
+## dome: enemies inside can't see out of it, take `damage` once when it goes
+## up, and are slowed by slow_pct while inside (White Out).
+@export var dome_blind := false
+## dome: allies inside are hidden from enemies outside it and heal `damage`
+## (ranked, plus ratios) per second (Oasis).
+@export var dome_conceal := false
+## haste: for `duration`, enemy skillshots pass through the caster (Mirage's
+## Fade).
+@export var ghost := false
 
 @export_group("Signal and orbit Voyagers (BETA)")
 ## skillshot: an enemy Voyager hit is revealed for this many seconds.
@@ -782,13 +825,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam"] or (kind == "blink" and (blink_burst or arrival_burst))) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap"] \
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 

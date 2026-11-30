@@ -296,6 +296,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No enemy Voyager in range"
 	if a.kind == "gather" and Pickup.near(caster.global_position, a.cast_range, ["debris"], caster).is_empty():
 		return "No debris in range"
+	if a.kind == "mirror_step" and Mirror.nearest(caster, point, a.cast_range) == null:
+		return "No mirror in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
 	return DuelKits.why_no_target(caster, a, point)
@@ -642,6 +644,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			for u in shielded:
 				var share := 1.0 if (u == main_t or (a.also_caster and u == caster)) else a.splash_share
 				_give_shield(u, ally_amount(caster, u, amount) * share, a.duration, caster)
+				if caster.has_method("note_ally_shield"):
+					caster.note_ally_shield(u)
 				if a.resist_buff > 0.0 and u.has_method("apply_resist_bonus"):
 					u.apply_resist_bonus(a.resist_buff, a.duration)
 				if a.removes_slows:
@@ -711,6 +715,13 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				_ally_extras(u, a)
 				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
+			if a.mirror_bounces > 0 and "mirror_focus_time" in caster:
+				caster.mirror_focus_time = a.duration
+				caster.mirror_focus_bounces = a.mirror_bounces
+			if a.ghost and "ghost_time" in caster:
+				# Fade: shots pass through, and any slow on you lifts.
+				caster.ghost_time = a.duration
+				caster.slow_time = 0.0
 			if a.lifesteal_buff_pct > 0.0 and caster.has_method("apply_lifesteal_buff"):
 				caster.apply_lifesteal_buff(a.lifesteal_buff_pct, a.duration, a.end_hp_cost_pct)
 		"global_sight_cap":
@@ -966,6 +977,65 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var dist := a.cast_range
 			caster.set("trail_override", a.trail_duration)
 			caster.start_dash(origin + dir * dist, maxf(a.speed, 18.0), func(): AbilityRunner.burnout_hits(caster, origin, a))
+		"mirror":
+			var target := Vector3(point.x, 0.0, point.z)
+			if Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			Mirror.place(caster, target, a.duration, a.max_mirrors, FxCatalog.key_for(caster, a))
+		"mirror_step":
+			var m = Mirror.nearest(caster, point, a.cast_range)
+			if m != null:
+				var dest: Vector3 = Game.clamp_near(origin, m.ground())
+				if caster.has_method("note_dash"):
+					caster.note_dash()
+				caster.global_position = Vector3(dest.x, origin.y, dest.z)
+				caster._last_pos = caster.global_position
+				caster.move_target = null
+				m.refresh()
+		"laser":
+			var beam := LightBeam.new()
+			beam.caster = caster
+			beam.team = caster.team
+			beam.ability = a
+			beam.start = Vector3(origin.x, 0.0, origin.z)
+			beam.end = Game.clamp_to_map(beam.start + dir * a.cast_range)
+			beam.width = a.width
+			beam.delay = a.delay
+			beam.damage = scaled_damage(caster, a)
+			Game.world.add_child(beam)
+		"mirror_plate":
+			if "reflect_time" in caster:
+				caster.reflect_time = a.duration
+				caster.reflect_ability = a
+			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+		"dome":
+			var target := Vector3(point.x, 0.0, point.z)
+			if a.cast_range <= 0.0:
+				target = Vector3(origin.x, 0.0, origin.z)
+			elif Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			var dome := VisionDome.new()
+			dome.caster = caster
+			dome.team = caster.team
+			dome.ability = a
+			dome.radius = a.radius
+			dome.duration = a.duration
+			dome.blind = a.dome_blind
+			dome.conceal = a.dome_conceal
+			dome.amount = scaled_damage(caster, a)
+			Game.world.add_child(dome)
+			dome.global_position = Game.clamp_to_map(target)
+		"decoy":
+			var t = ally_target(caster, point, a.cast_range)
+			var side := Vector3(-dir.z, 0.0, dir.x) * 1.4
+			var d := Decoy.spawn(t, t.team, a.duration, side, true)
+			if d != null:
+				Decoy.draw_attacks(t, d)
+				Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
+				if t != caster and caster.has_method("on_support"):
+					caster.on_support(t)
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			var bdir := dir

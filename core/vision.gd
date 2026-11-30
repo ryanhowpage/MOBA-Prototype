@@ -13,7 +13,9 @@ extends Node
 ## Drone's probe). A blinded unit (Unit.blind_time) reveals nothing; a sight
 ## capped one (Unit.sight_cap_time) sees only Unit.effective_sight(). A unit
 ## marked by Thermite Tag (revealed_until) is seen by every enemy team until
-## then. Ask through Game.can_see / Game.visible_enemies_of.
+## then. A concealing VisionDome (Mirage's Oasis) hides its team's units
+## inside it from enemy teams with no sight source inside it. Ask through
+## Game.can_see / Game.visible_enemies_of.
 ## Kept separate from rendering (core/fog_overlay.gd) so a server can run it.
 
 ## Per team: instance id -> true for each enemy unit that team sees.
@@ -95,6 +97,8 @@ func rebuild() -> void:
 			if u.is_structure or u.revealed_until > Game.match_time or _swept(u, t) \
 					or _spotted(u, p, cloud, grids[t], pos[t], sight[t], size[t], true_sight[t], flat[t], scloud[t], max_sight[t]):
 				seen[t][u.get_instance_id()] = true
+	# Mirage's Oasis: allies inside are hidden from enemies outside it.
+	VisionDome.filter_seen(seen, _src)
 	_seen = seen
 
 

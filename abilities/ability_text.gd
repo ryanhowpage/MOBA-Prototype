@@ -337,6 +337,26 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Dashes %s m toward the cursor, hitting up to %d enemy Voyagers along the path for %s damage each." % [rng, a.max_hits if a.max_hits > 0 else 3, dmg]
 			if _field(a, "trail_duration", 0.0) > 0.0:
 				s += " Its trail burns for %s s." % _n(a.trail_duration)
+		"mirror":
+			s = "Sets a mirror at the cursor (up to %s m away) for %s s. Up to %d stand at once; a new one replaces the oldest." % [rng, dur, _field(a, "max_mirrors", 2)]
+		"mirror_step":
+			s = "Blinks to your mirror nearest the cursor (within %s m) and refreshes its timer." % rng
+		"laser":
+			s = "After %s s, fires a %s m beam toward the cursor that pierces every enemy in it for %s damage. Each of your mirrors it passes sends a branch up to %s m toward the nearest enemy Voyager." % [_n(a.delay), rng, dmg, _n(_field(a, "branch_range", 14.0))]
+		"mirror_plate":
+			s = "For %s s, the next enemy skillshot that reaches you flies back at whoever threw it." % dur
+		"dome":
+			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
+			s = "Raises a %s m dome %s for %s s." % [rad, where, dur]
+			if _field(a, "dome_blind", false):
+				s += " Enemies inside can't see out of it"
+				if a.damage > 0.0 or a.ap_ratio > 0.0 or _field(a, "max_hp_ratio", 0.0) > 0.0:
+					s += ", take %s damage when it goes up" % dmg
+				s += "."
+			if _field(a, "dome_conceal", false):
+				s += " Allies inside are hidden from enemies outside it and heal %s per second." % dmg
+		"decoy":
+			s = "Makes a decoy of %s for %s s. It copies their movement, and enemies attacking them switch to it." % [_ally_target(a), dur]
 		_ when DuelKits.handles(a.kind):
 			s = DuelKits.effect_text(a, dmg, rng, rad, dur)
 		_:
@@ -350,6 +370,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		if a.trail_dps > 0.0:
 			what.append("burns them for %s a second" % _n(a.trail_dps))
 		s += " Leaves a trail for %s s%s." % [_n(a.trail_duration), (" that " + " and ".join(what)) if not what.is_empty() else ""]
+	if _field(a, "mirror_bounces", 0) > 0:
+		s += " While it lasts, your attacks bounce off mirrors %d more time%s." % [a.mirror_bounces, "" if a.mirror_bounces == 1 else "s"]
+	if _field(a, "ghost", false):
+		s += " Enemy skillshots pass through you while it lasts, and it removes slows."
 	if _deals_damage(a):
 		# "80 damage" -> "80 energy damage" (kinetic, energy or true).
 		var kind := a.damage_type_name()
@@ -402,8 +426,8 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam"] \
-		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false)))
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser"] \
+		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
 
 
 ## A crate's heal or shield at every rank ("90 / 115 / 140 / 165"), doubled
