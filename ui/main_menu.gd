@@ -37,6 +37,11 @@ extends Control
 ## The Official Ryan's Relay Discord invite (the Discord icon button).
 const DISCORD_INVITE := "https://discord.gg/hCCgKKyq9p"
 const COL_DISCORD := Color("8EA1FF")
+## The game's website (the globe button opposite the Discord button).
+const WEBSITE_URL := "https://relaymoba.com"
+const COL_WEBSITE := Color("8CD9FF")
+## A simple globe, 24x24, white strokes.
+const WEBSITE_SVG := '<svg viewBox="0 0 24 24" width="24" height="24" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4.3" ry="9.6"/><path d="M2.4 12H21.6M4.1 7H19.9M4.1 17H19.9"/></g></svg>'
 ## The Discord button is a square as tall as the menu buttons, with the icon inside.
 const DISCORD_SIZE := 48
 const DISCORD_ICON := 28
@@ -197,13 +202,9 @@ func _build() -> void:
 	# Quit and the Discord icon share the last row so the menu still fits a 720p window.
 	var last_row := HBoxContainer.new()
 	last_row.add_theme_constant_override("separation", 8)
-	# An empty square on the left balances the Discord square on the right,
+	# The website square on the left balances the Discord square on the right,
 	# so Quit's text sits on the same center line as the buttons above.
-	var balance := Control.new()
-	balance.name = "QuitBalance"
-	balance.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
-	balance.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	last_row.add_child(balance)
+	last_row.add_child(_website_button())
 	var quit := _button("Quit", func() -> void: get_tree().quit())
 	quit.custom_minimum_size.x = 0
 	quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -341,8 +342,35 @@ func _discord_button() -> Button:
 
 ## The Discord logo, white (the button tints it), rasterized at `px` pixels.
 static func discord_icon(px: int) -> Texture2D:
+	return svg_icon(DISCORD_SVG, px)
+
+
+## The website button: a small square with a globe icon, in the corner
+## opposite the Discord button, that opens the game's website in the browser.
+func _website_button() -> Button:
+	var b := Button.new()
+	b.name = "WebsiteButton"
+	b.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
+	b.icon = svg_icon(WEBSITE_SVG, DISCORD_ICON)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.add_theme_color_override("icon_normal_color", COL_WEBSITE)
+	b.add_theme_color_override("icon_hover_color", COL_WEBSITE.lightened(0.3))
+	b.add_theme_color_override("icon_pressed_color", COL_WEBSITE.darkened(0.2))
+	b.add_theme_color_override("icon_focus_color", COL_WEBSITE)
+	b.pressed.connect(open_website)
+	_feature_tip(b, "Visit Our Website: Opens RelayMOBA.com In Your Browser", "website")
+	return b
+
+
+func open_website() -> void:
+	OS.shell_open(WEBSITE_URL)
+
+
+## A white 24x24 SVG icon (the button tints it), rasterized at `px` pixels.
+static func svg_icon(svg: String, px: int) -> Texture2D:
 	var img := Image.new()
-	if img.load_svg_from_string(DISCORD_SVG, px / 24.0) != OK:
+	if img.load_svg_from_string(svg, px / 24.0) != OK:
 		return null
 	return ImageTexture.create_from_image(img)
 
