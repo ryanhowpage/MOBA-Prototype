@@ -1,7 +1,8 @@
 class_name AllyPortraits
 extends Control
-## Settings > Camera "Ally portraits": a row of your allies' portraits beside
-## the top bar, in ally camera key order (AllyWatch.allies), each with a
+## Settings > Camera "Ally portraits": your allies' portraits in a row above
+## the minimap, or a column on the left or right screen edge (Settings >
+## Camera > Portrait Position, Display.portrait_place; ui/hud.gd places it), in ally camera key order (AllyWatch.allies), each with a
 ## health bar and its key. Hold left-click on one to look at that ally
 ## (CameraRig.portrait_look); let go to look back. A portrait pulses red while
 ## that ally is in trouble and greys out while they are dead. Read-only: it
@@ -12,14 +13,29 @@ const GAP := 4.0
 const BAR_H := 4.0
 ## Room for four allies: the most any mode has.
 const MAX_ALLIES := 4
-const SIZE := Vector2(MAX_ALLIES * SLOT + (MAX_ALLIES - 1) * GAP, SLOT + BAR_H + 14.0)
+## One portrait with its health bar and key label.
+const CELL_H := SLOT + BAR_H + 14.0
+## The row's size (above the minimap).
+const SIZE := Vector2(MAX_ALLIES * SLOT + (MAX_ALLIES - 1) * GAP, CELL_H)
+## The column's size (on a screen edge).
+const VSIZE := Vector2(SLOT, MAX_ALLIES * CELL_H + (MAX_ALLIES - 1) * GAP)
+
+## True for a column (left or right edge), false for a row.
+var vertical := false
 
 var _held = null
 
 
+## Lagrange's Distress Call (passive "station_keeping"): her player always
+## gets the ally portraits and edge arrows, whatever Settings > Camera says.
+static func distress_call() -> bool:
+	var p = Game.player
+	return p != null and is_instance_valid(p) and p.get("data") != null and p.data.passive != null \
+		and p.data.passive.effect == "station_keeping"
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	custom_minimum_size = SIZE
 
 
 func _watch() -> AllyWatch:
@@ -33,7 +49,7 @@ func _allies() -> Array:
 
 
 func _process(_delta: float) -> void:
-	var on := Display.camera_option("ally_portraits") and not _allies().is_empty()
+	var on := (Display.camera_option("ally_portraits") or AllyPortraits.distress_call()) and not _allies().is_empty()
 	if visible != on:
 		visible = on
 		if not on:
@@ -42,8 +58,11 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
-## The slot rectangle of ally `i`, right-aligned so the row hugs the top bar.
+## The slot rectangle of ally `i`: a row right-aligned over the minimap, or
+## a column from the top down.
 func _slot_rect(i: int, count: int) -> Rect2:
+	if vertical:
+		return Rect2(0.0, i * (CELL_H + GAP), SLOT, SLOT)
 	var row_w := count * SLOT + maxi(count - 1, 0) * GAP
 	return Rect2(size.x - row_w + i * (SLOT + GAP), 0.0, SLOT, SLOT)
 

@@ -124,6 +124,7 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	# Perihelion, Equinox and Parsec.
 	"orbit_lock": "cast_hook", "parry": "cast_shield", "even_scales": "cast_field",
 	"long_jump": "cast_engage_dash", "flare_aura": "cast_area",
+	"lock_point": "cast_area", "co_orbit": "cast_ally_shield", "mooring_line": "cast_hook", "transfer_orbit": "cast_engage_dash",
 	# Photon, Albedo and Mirage.
 	"mirror": "cast_shield", "mirror_step": "cast_blink", "laser": "cast_skillshot",
 	"mirror_plate": "cast_shield", "dome": "cast_field", "decoy": "cast_blink",
@@ -669,7 +670,15 @@ func play_net_event(ev: Dictionary) -> void:
 func play_duel_event(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
-	play_at("champions/equinox_parry" if kind == "parried" else "champions/parsec_land", pos)
+	if kind == "parried":
+		play_at("champions/equinox_parry", pos)
+		return
+	# Each jumper's own landing ("champions/<id>_land"), Parsec's otherwise.
+	var id := ""
+	if unit != null and is_instance_valid(unit) and unit.get("data") != null:
+		id = unit.data.resource_path.get_file().get_basename()
+	var own := "champions/%s_land" % id
+	play_at(own if id != "" and _sfx(own) != null else "champions/parsec_land", pos)
 
 
 ## A hold-to-charge ability (Reel In) starts charging: the Voyager's own

@@ -236,6 +236,8 @@ static func play(ev: Dictionary) -> void:
 			_camera_preview(ev)
 		"teleport_cancel":
 			RecallFx.teleport_cancel(ev)
+			if ev.get("tk", "") == "orbit":
+				_cancel_orbit_ring(ev.get("unit"))
 			if Game.camera is CameraRig:
 				Game.camera.end_travel_preview(ev.get("unit"))
 		"crit":
@@ -331,3 +333,14 @@ static func _camera_preview(ev: Dictionary) -> void:
 		return
 	var land := Vector3(ev.get("px", ev.get("x", 0.0)), 0.0, ev.get("pz", ev.get("z", 0.0)))
 	Game.camera.preview_travel(ev.get("unit"), land, float(ev.get("dur", 3.0)))
+
+
+## A canceled Transfer Orbit: on an online client the landing ring is a
+## visual_only AreaEffect the server never ends, so take it away here.
+static func _cancel_orbit_ring(u) -> void:
+	if u == null or not is_instance_valid(u) or u.get("puppet") != true:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	for n in tree.root.find_children("*", "AreaEffect", true, false):
+		if n.show_all and n.caster == u and n.visual_only:
+			n.cancel()

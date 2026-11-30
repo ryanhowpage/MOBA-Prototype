@@ -1490,6 +1490,17 @@ func _try_abilities(hp_ratio: float) -> bool:
 					var theirs: float = enemy.hp / maxf(enemy.max_hp, 1.0)
 					if theirs - mine > a.health_gap * 2.0:
 						return champ.cast(k, enemy.global_position)
+			"lock_point":
+				# Lagrange's Lock Point: pin an enemy Voyager (or a tight group)
+				# where the field lands, leading the wind-up.
+				if enemy.is_champion and dist <= a.cast_range + a.radius * 0.5:
+					return champ.cast(k, _predict(a.delay * 0.8))
+			"mooring_line":
+				# Lagrange's Mooring Line: the engage. Healthy, not outnumbered,
+				# and the target is not under its tower.
+				if enemy.is_champion and dist <= a.cast_range and dist > 2.0 and hp_ratio > 0.5 \
+						and _numbers_advantage() >= 0 and not _in_enemy_tower_range(enemy.global_position, 1.0):
+					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
 			"long_jump":
 				# Crash into a fight from afar: a low enemy Voyager, or two or more
 				# grouped up, when its team is not behind.
@@ -1943,6 +1954,21 @@ func _try_support() -> bool:
 				var t = _hurt_ally(maxf(a.cast_range, a.ally_radius), 0.6)
 				if t != null:
 					return champ.cast(k, t.global_position)
+			"co_orbit":
+				# Lagrange's Co-Orbit: shield an ally in trouble anywhere on the
+				# map, or itself when it is the one under fire.
+				var t = _ally_in_trouble_anywhere(0.0)
+				if t == null and _threatened_ally(0.1) == champ:
+					t = champ
+				if t != null:
+					return champ.cast(k, t.global_position)
+			"transfer_orbit":
+				# Lagrange's Transfer Orbit: jump to a far ally in a fight, when
+				# healthy and not already fighting here.
+				if champ.hp > champ.max_hp * 0.55 and not _enemy_champion_near(champ, 9.0):
+					var t = _ally_in_trouble_anywhere(14.0, 0.7)
+					if t != null and _numbers_advantage_at(t.global_position) >= -1:
+						return champ.cast(k, t.global_position)
 			"ally_shield":
 				var t = _threatened_ally(maxf(a.cast_range, a.ally_radius))
 				if t != null:
@@ -2073,6 +2099,40 @@ func _hurt_ally(max_range: float, below: float):
 
 ## An allied champion (itself included) within `max_range` that is below 75%
 ## health with an enemy champion close to it.
+## Lagrange: the most hurt allied Voyager anywhere on the map (at least
+## `min_dist` away) under `hp_frac` health with an enemy Voyager within 6 m
+## of it. Its team's sight is enough: it doesn't have to see it itself.
+func _ally_in_trouble_anywhere(min_dist: float, hp_frac := 0.5):
+	var best = null
+	var best_frac := hp_frac
+	var enemies := _visible_enemies()
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team) or u == champ:
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) < min_dist or Game.in_arena(u.global_position):
+			continue
+		var frac: float = u.hp / maxf(u.max_hp, 1.0)
+		if frac >= best_frac:
+			continue
+		for e in enemies:
+			if e.is_champion and Game.flat_dist(e.global_position, u.global_position) <= 6.0:
+				best = u
+				best_frac = frac
+				break
+	return best
+
+
+## Lagrange: allied Voyagers minus enemy Voyagers within 10 m of `p`, with
+## itself counted as arriving.
+func _numbers_advantage_at(p: Vector3) -> int:
+	var n := 1
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u != champ \
+				and Game.flat_dist(u.global_position, p) <= 10.0:
+			n += 1 if u.team == champ.team else -1
+	return n
+
+
 func _threatened_ally(max_range: float):
 	var best = _hurt_ally(max_range, 0.75)
 	if best == null:

@@ -600,6 +600,15 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			var even: float = p.outgoing_damage_mult(enemy)
 			ok = absf(behind - (1.0 + pd.amount * 0.6)) < 0.01 and absf(even - 1.0) < 0.001
 			_check(ok, label + ": %.2fx while 60%% behind, %.2fx when even" % [behind, even])
+		"station_keeping":
+			# Held Fast: an enemy Voyager next to you cuts the damage you take.
+			enemy.global_position = p.global_position + Vector3(1.5, 0, 0)
+			await _wait(0.2)
+			var cut: float = p.passive_damage_cut
+			enemy.global_position = p.global_position + Vector3(30, 0, 0)
+			await _wait(0.2)
+			ok = absf(cut - pd.amount) < 0.001 and p.passive_damage_cut == 0.0
+			_check(ok, label + ": %d%% less damage with an enemy near, none alone" % roundi(cut * 100.0))
 		"dash_guard":
 			p.damage_cut_time = 0.0
 			p.damage_cut = 0.0
@@ -1024,7 +1033,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy", "co_orbit", "transfer_orbit"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	if a.kind == "mirror_step":
 		# Lightstep needs a mirror to step to.
@@ -1697,6 +1706,32 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"light_delay":
 			await _wait(a.delay + 0.4)
 			_check(enemy.hp < hp_before and _flat(p.global_position, enemy.global_position) < 2.5, label + ": you reappear behind the target and hit it (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"lock_point":
+			await _wait(a.delay + 0.3)
+			_check(enemy.hp < hp_before, label + ": the buoy collapses on the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(enemy.slow_time > 0.0, label + ": slows")
+		"co_orbit":
+			await _frames(2)
+			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
+			_check(p.shield > 0.0, label + ": a nearby ally shares it with you (%d)" % int(p.shield))
+			_check(p.haste_time > 0.0, label + ": you speed up")
+			_check(OrbitKit.is_co_orbiting(ally, p), label + ": the ally is Co-Orbiting")
+		"mooring_line":
+			var was_airborne := false
+			var until := Time.get_ticks_msec() + 900
+			while Time.get_ticks_msec() < until:
+				was_airborne = was_airborne or enemy.airborne_until > Game.match_time
+				await get_tree().process_frame
+			_check(enemy.hp < hp_before, label + ": reels into the enemy and hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(was_airborne, label + ": knocks the enemy up")
+			_check(OrbitKit.moorings_of(p).size() >= 1, label + ": leaves a Mooring buoy")
+		"transfer_orbit":
+			_check(p.orbit_windup > 0.0 and p.orbit_zone != null, label + ": winds up with a landing ring")
+			_check(not p.can_cast("Q"), label + ": can't cast during the wind-up")
+			await _wait(a.delay + a.flight_time + 0.4)
+			_check(_flat(p.global_position, ally.global_position) < 2.5, label + ": lands beside the ally (%.1f m)" % _flat(p.global_position, ally.global_position))
+			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(ally.damage_cut_time > 0.0, label + ": allies in the ring take less damage")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

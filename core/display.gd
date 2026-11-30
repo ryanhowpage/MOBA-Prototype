@@ -14,6 +14,7 @@ signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
 ## A Settings > Camera option was switched (key, on).
 signal camera_option_changed(key: String, on: bool)
+signal portrait_place_changed(place: String)
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -42,14 +43,22 @@ const AA_DEFAULT := AA_HIGH
 ## ui/offscreen_arrows.gd and visuals/fx_director.gd check them.
 const CAMERA_OPTIONS := [
 	["ally_keys", "Ally Camera Keys", "Hold an ally camera key (Alt + 1-4 by default) to look at that ally; let go to look back.", true],
-	["ally_portraits", "Ally Portraits", "Your allies' portraits beside the top bar. Hold left-click on one to look at that ally.", true],
+	["ally_portraits", "Ally Portraits", "Your allies' portraits, above the minimap or on a screen edge (Portrait Position). Hold left-click on one to look at that ally.", true],
 	["alert_key", "Jump To Alert", "Hold the alert key (Backspace by default) to look at the newest alert: a team ping or an ally in trouble.", false],
 	["smooth_return", "Smooth Camera Return", "After a teleport, respawn or long jump, or when you stop looking elsewhere, the camera glides back to your Voyager instead of snapping.", false],
 	["offscreen_arrows", "Off-Screen Ally Arrows", "An arrow on the screen edge points to each ally in trouble (low health and taking damage) who is off screen.", true],
 	["travel_preview", "Teleport Landing Preview", "While you channel a base teleport or Relay Transit, the camera shows where you will land.", true],
 ]
 
+## Settings > Camera "Portrait Position" dropdown: where the ally portraits
+## sit (ui/hud.gd places them, ui/ally_portraits.gd lays them out).
+const PORTRAIT_PLACES := ["minimap", "left", "right"]
+const PORTRAIT_PLACE_NAMES := ["Above Minimap", "Left Edge", "Right Edge"]
+
 var mode := MODE_WINDOWED
+## One of PORTRAIT_PLACES: a row above the minimap, or a column on the left
+## or right edge of the screen.
+var portrait_place := "minimap"
 ## Where settings load and save (tests point it at a scratch file).
 var settings_path := SETTINGS_PATH
 ## Floating combat text (visuals/combat_text.gd): damage, heal and shield
@@ -172,6 +181,17 @@ func camera_option(key: String) -> bool:
 	return bool(camera_options.get(key, false))
 
 
+## Moves the ally portraits (one of PORTRAIT_PLACES) and saves it.
+func set_portrait_place(place: String) -> void:
+	if not place in PORTRAIT_PLACES:
+		return
+	var changed := place != portrait_place
+	portrait_place = place
+	save_settings()
+	if changed:
+		portrait_place_changed.emit(place)
+
+
 ## Switches a Settings > Camera option and saves it.
 func set_camera_option(key: String, on: bool) -> void:
 	if not camera_options.has(key):
@@ -185,9 +205,12 @@ func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	for row in CAMERA_OPTIONS:
 		camera_options[row[0]] = row[3]
+	portrait_place = "minimap"
 	if cfg.load(settings_path) == OK:
 		for row in CAMERA_OPTIONS:
 			camera_options[row[0]] = bool(cfg.get_value("camera", row[0], row[3]))
+		var place := str(cfg.get_value("camera", "portrait_place", "minimap"))
+		portrait_place = place if place in PORTRAIT_PLACES else "minimap"
 		mode = clampi(int(cfg.get_value("display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
 		damage_numbers = bool(cfg.get_value("combat_text", "damage_numbers", true))
 		gold_popups = bool(cfg.get_value("combat_text", "gold_popups", true))
@@ -204,4 +227,5 @@ func save_settings() -> void:
 	cfg.set_value("combat_text", "gold_popups", gold_popups)
 	for key in camera_options:
 		cfg.set_value("camera", key, camera_options[key])
+	cfg.set_value("camera", "portrait_place", portrait_place)
 	cfg.save(settings_path)

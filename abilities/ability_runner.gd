@@ -314,6 +314,9 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No enemy Voyager in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
+	var why := OrbitKit.why_no_target(caster, a, point)
+	if why != "":
+		return why
 	return DuelKits.why_no_target(caster, a, point)
 
 
@@ -1186,6 +1189,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		_ when DuelKits.handles(a.kind):
 			DuelKits.execute(caster, a, point, dir)
+		_ when OrbitKit.handles(a.kind):
+			OrbitKit.execute(caster, a, point, dir)
 	_apply_cast_buffs(caster, a)
 
 

@@ -160,7 +160,7 @@ func look_target():
 	if follow == null or not is_instance_valid(follow) or watch == null:
 		return null
 	if portrait_look != null:
-		if is_instance_valid(portrait_look) and Display.camera_option("ally_portraits"):
+		if is_instance_valid(portrait_look) and (Display.camera_option("ally_portraits") or AllyPortraits.distress_call()):
 			return portrait_look.global_position
 		portrait_look = null
 	var typing := _typing()

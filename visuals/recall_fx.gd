@@ -41,7 +41,7 @@ extends Node3D
 ## land in either order).
 const GRACE := 0.3
 ## Relay pad pattern per channel kind (AbilityFx.GROUNDS).
-const PATTERNS := {"recall": "hex", "base": "chevrons", "transit": "sigil"}
+const PATTERNS := {"recall": "hex", "base": "chevrons", "transit": "sigil", "orbit": "rings"}
 ## How fast the channel visuals fade in and out (per second).
 const FADE_RATE := 5.0
 ## Height of the relay beam over the champion.
@@ -320,6 +320,9 @@ static func teleport_start(ev: Dictionary) -> void:
 	if r != null:
 		r.begin_teleport(ev.get("tk", "base"), ev.get("dur", 3.0))
 	var land := Vector3(ev.get("px", ev.get("x", 0.0)), 0.0, ev.get("pz", ev.get("z", 0.0)))
+	# Transfer Orbit (Lagrange): its landing ring is an AreaEffect everyone sees.
+	if ev.get("tk", "base") == "orbit":
+		return
 	# A base teleport's landing shows to everyone; a Relay Transit's only to
 	# the champion's team and to enemies who can see the spot.
 	if ev.get("tk", "base") != "base" and not _seen_point(u, land):

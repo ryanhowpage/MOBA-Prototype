@@ -2,6 +2,21 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "lagrange",
+			"date": "2026-11-30",
+			"commit": "lagrange",
+			"title": "New Voyager: Lagrange, The Still Point (Engage, Tank)",
+			"notes": [
+				"New Voyager: Lagrange, a Halcyon station-keeper who holds fights together anywhere on the map.",
+				"Passive, Station Keeping (Held Fast): takes 4% less damage for each enemy Voyager within 6 m, up to 16%.",
+				"Q, Lock Point: a field lands after 0.6 s, dealing energy damage, pulling enemies toward its center and slowing them.",
+				"W, Co-Orbit: shields any allied Voyager anywhere on the map and hastes it; Lagrange gets half the shield when that ally is within 10 m. Aim it with an ally portrait, an edge arrow or the minimap.",
+				"E, Mooring Line: dashes forward, knocks up the first enemy hit and leaves a Mooring buoy (up to 2) that Transfer Orbit can jump to.",
+				"R, Transfer Orbit: after a 2 s wind-up, flies to an allied Voyager, tower or Mooring anywhere on the map, then knocks up enemies where it lands and gives nearby allies 15% damage reduction. Being stunned, silenced or knocked during the wind-up cancels it and refunds half the cooldown. The wind-up is 1 s shorter on an ally you Co-Orbited in the last 5 s.",
+				"Ally portraits and edge arrows always show while you play Lagrange, even with those camera options off."
+			]
+		},
+		{
 			"date": "2026-11-30",
 			"title": "Esc opens Settings in a match",
 			"notes": [
@@ -35,7 +50,7 @@
 			"title": "New camera controls, each switchable in Settings",
 			"notes": [
 				"New: hold Alt + 1-4 to look at each ally; let go to look back. The keys are under Camera in Key Bindings.",
-				"New: your allies' portraits sit left of the top bar, with health bars. Hold left-click on one to look at that ally. A portrait pulses red while that ally is in trouble (under 35% health and taking damage).",
+				"New: your allies' portraits, with health bars, sit in a row above the minimap. Settings > Camera > Portrait Position moves them to a column on the left or right edge of the screen instead. Hold left-click on one to look at that ally. A portrait pulses red while that ally is in trouble (under 35% health and taking damage).",
 				"New: an arrow on the screen edge points to each ally in trouble who is off screen.",
 				"New: while you channel a base teleport or Relay Transit, the camera shows where you will land.",
 				"New, off by default: hold Backspace to look at the newest alert (a team ping or an ally in trouble).",
