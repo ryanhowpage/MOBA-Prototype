@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Team pool gold stays on the left panel",
+			"notes": [
+				"Fixed: online, your team pool gold also showed under the top scoreboard bar. It now shows only on the team buffs panel on the left, as in single player."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "BETA server in the cloud",
 			"notes": [
 				"New: the BETA now has its own server online, so you can play it without the host's PC being on. The Multiplayer screen starts filled in with its address (64.177.120.206, port 7778); press Join. If you type a different address later, that one is remembered as before."
