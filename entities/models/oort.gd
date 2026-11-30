@@ -22,6 +22,8 @@ var _chains: Array[Node3D] = []
 
 
 func _build() -> void:
+	ability_anims = {"Q": "throw:r", "W": "sweep:l", "E": "lunge", "R": "raise"}
+	death_style = "crumple"
 	humanoid({"hip": 0.92, "hip_w": 0.17, "leg_w": 0.19, "torso_w": 0.58, "torso_h": 0.56, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.15, "arm_len": 0.6})
 	stride = 0.5
 	arm_swing = 0.3

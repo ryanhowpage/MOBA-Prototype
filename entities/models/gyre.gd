@@ -23,6 +23,8 @@ var _spin := 0.0
 
 
 func _build() -> void:
+	ability_anims = {"Q": "thrust:r", "W": "summon", "E": "leap", "R": "power"}
+	death_style = "spin"
 	humanoid({"hip": 0.88, "hip_w": 0.16, "leg_w": 0.18, "torso_w": 0.54, "torso_h": 0.52, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.58})
 	stride = 0.5
 	arm_swing = 0.35

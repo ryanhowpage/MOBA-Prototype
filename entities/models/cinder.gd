@@ -21,6 +21,8 @@ var _swing := 0
 
 
 func _build() -> void:
+	ability_anims = {"Q": "sweep:r", "W": "stomp", "E": "vanish", "R": "lunge"}
+	death_style = "forward"
 	var scorch := DarkRelay.hull_mat(Color(0.16, 0.1, 0.09))
 	scorch.roughness = 0.8
 	DarkRelay.add_rim(scorch, team_color, 0.035, 2.0)
