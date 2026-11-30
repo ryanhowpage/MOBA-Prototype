@@ -152,7 +152,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
-display_name = "Through and Through"
+display_name = "Through And Through"
 description = "Quench flies through enemies, hitting each one in its line."
 ability_mods = {"E": {"pierce": true}}
 bot_weight = 0.8

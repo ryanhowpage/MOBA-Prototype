@@ -30,18 +30,18 @@ const COL_FLEX := Color(1.0, 0.7, 0.42)
 const RELICS_DIR := "res://data/relics/"
 ## [label, filter]. The filter is an ItemData stat field, or "active" / "boots".
 const STAT_FILTERS := [
-	["Any stat", ""], ["Kinetic", "attack_damage"],
-	["Attack speed", "attack_speed_pct"], ["Kinetic pen %", "armor_pen"], ["Kinetic pen", "flat_armor_pen"],
+	["Any Stat", ""], ["Kinetic", "attack_damage"],
+	["Attack Speed", "attack_speed_pct"], ["Kinetic Pen %", "armor_pen"], ["Kinetic Pen", "flat_armor_pen"],
 	["Lifesteal", "lifesteal"], ["Energy", "ability_power"],
-	["Energy pen %", "energy_pen"], ["Energy pen", "flat_energy_pen"], ["Ability haste", "ability_haste"],
+	["Energy Pen %", "energy_pen"], ["Energy Pen", "flat_energy_pen"], ["Ability Haste", "ability_haste"],
 	["Health", "max_hp"], ["Kinetic Resist", "armor"], ["Energy Resist", "energy_resist"],
-	["Mana", "max_mana"], ["Health regen", "hp_regen"],
-	["Mana regen", "mana_regen"], ["Move speed", "move_speed"],
-	["Crit chance", "crit_chance"], ["Crit damage", "crit_damage"],
-	["Spell crit chance", "spell_crit_chance"], ["Spell crit damage", "spell_crit_damage"],
+	["Mana", "max_mana"], ["Health Regen", "hp_regen"],
+	["Mana Regen", "mana_regen"], ["Move Speed", "move_speed"],
+	["Crit Chance", "crit_chance"], ["Crit Damage", "crit_damage"],
+	["Spell Crit Chance", "spell_crit_chance"], ["Spell Crit Damage", "spell_crit_damage"],
 	["Tenacity", "tenacity"],
-	["Has an active", "active"], ["Boots", "boots"],
-	["Restores over time", "restore"],
+	["Has An Active", "active"], ["Boots", "boots"],
+	["Restores Over Time", "restore"],
 ]
 
 var selected: ItemData = null
@@ -177,7 +177,7 @@ func _build_browser() -> Control:
 	_search.text_changed.connect(func(_t: String) -> void: _apply_filters())
 	filters.add_child(_search)
 	_tier = OptionButton.new()
-	_tier.add_item("All tiers")
+	_tier.add_item("All Tiers")
 	for t in ItemData.TIERS:
 		_tier.add_item(TIER_TITLES.get(t, t.capitalize()))
 	_tier.item_selected.connect(func(_i: int) -> void: _apply_filters())
@@ -299,7 +299,7 @@ func _build_details() -> Control:
 	_d_into = VBoxContainer.new()
 	_d_into.add_theme_constant_override("separation", 0)
 	box.add_child(_d_into)
-	_d_add = _button("Add to build")
+	_d_add = _button("Add To Build")
 	_d_add.custom_minimum_size = Vector2(0, 34)
 	_d_add.pressed.connect(func() -> void: add_item(selected))
 	box.add_child(_d_add)
@@ -339,7 +339,7 @@ func _build_creator() -> Control:
 	form.add_child(_start_pick)
 	form.add_child(_caption("Name"))
 	_name = LineEdit.new()
-	_name.placeholder_text = "My build"
+	_name.placeholder_text = "My Build"
 	_name.max_length = 32
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	form.add_child(_name)
@@ -373,7 +373,7 @@ func _build_creator() -> Control:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 6)
 	col.add_child(buttons)
-	_save = _button("Save build")
+	_save = _button("Save Build")
 	_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save.custom_minimum_size = Vector2(0, 34)
 	_save.pressed.connect(save_build)
@@ -492,7 +492,7 @@ func _refresh_add_button() -> void:
 		return
 	var why := _why_cannot_add(selected)
 	_d_add.disabled = why != ""
-	_d_add.text = "Add to build" if why == "" else why
+	_d_add.text = "Add To Build" if why == "" else why
 
 
 ## "" if `it` can go in the build, else a short reason for the button.
@@ -536,7 +536,7 @@ func _fill_start_pick() -> void:
 	_start_pick.clear()
 	_start_sources.clear()
 	var data := current_champion()
-	_start_pick.add_item("New empty build")
+	_start_pick.add_item("New Empty Build")
 	_start_sources.append({"kind": "empty", "index": -1})
 	var rec := Shop.recommended_paths(data)
 	for i in rec.size():
@@ -544,7 +544,7 @@ func _fill_start_pick() -> void:
 		_start_sources.append({"kind": "recommended", "index": i})
 	var saved := SavedBuilds.paths_for(data)
 	for i in saved.size():
-		_start_pick.add_item("Your build: %s" % saved[i].get("name", "Build %d" % (i + 1)))
+		_start_pick.add_item("Your Build: %s" % saved[i].get("name", "Build %d" % (i + 1)))
 		_start_sources.append({"kind": "saved", "index": i})
 
 
@@ -559,7 +559,7 @@ func _on_start_picked(index: int) -> void:
 	match src.kind:
 		"recommended":
 			path = Shop.recommended_paths(data)[src.index]
-			_name.text = "My %s" % str(path.get("name", "build")).to_lower()
+			_name.text = "My %s" % str(path.get("name", "Build"))
 		"saved":
 			path = SavedBuilds.paths_for(data)[src.index]
 			edit_index = src.index
@@ -650,7 +650,7 @@ func _refresh_build() -> void:
 	_problems.text = "\n".join(problems)
 	_problems.visible = not problems.is_empty()
 	_save.disabled = not problems.is_empty() or current_champion() == null
-	_save.text = "Save changes" if edit_index >= 0 else "Save build"
+	_save.text = "Save Changes" if edit_index >= 0 else "Save Build"
 	_delete.disabled = edit_index < 0
 	for id in _tiles:
 		(_tiles[id] as Button).modulate = Color(0.75, 1.0, 0.75) if build_ids.has(id) else Color.WHITE
@@ -699,7 +699,7 @@ func save_build() -> void:
 	var id := SavedBuilds.champion_id(data)
 	var build_name := _name.text.strip_edges()
 	if build_name == "":
-		build_name = "My build %d" % (SavedBuilds.paths_for(data).size() + (1 if edit_index < 0 else 0))
+		build_name = "My Build %d" % (SavedBuilds.paths_for(data).size() + (1 if edit_index < 0 else 0))
 	var relic := ""
 	if _relic_pick.selected > 0:
 		relic = _relics[_relic_pick.selected - 1].id

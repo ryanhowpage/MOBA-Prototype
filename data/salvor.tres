@@ -127,7 +127,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Patch and Go"
+display_name = "Patch And Go"
 description = "Hull Patch also gives you 30% move speed for 2.5 s."
 ability_mods = {"W": {"move_speed_pct": 0.3, "buff_duration": 2.5}}
 bot_weight = 0.8

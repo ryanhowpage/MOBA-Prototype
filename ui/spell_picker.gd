@@ -121,7 +121,7 @@ func _refresh() -> void:
 		var pick: OptionButton = _slot_picks[i]
 		for j in all.size():
 			var s: SpellData = all[j]
-			pick.set_item_text(j, s.display_name + ("  (suggested)" if suggested.has(s.id) else ""))
+			pick.set_item_text(j, s.display_name + ("  (Suggested)" if suggested.has(s.id) else ""))
 		var cur := Spells.by_id(ids[i]) if i < ids.size() else null
 		pick.select(all.find(cur) if cur != null else -1)
 		# The closed dropdown shows just the name, in the spell's color.

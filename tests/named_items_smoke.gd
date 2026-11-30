@@ -15,8 +15,8 @@ extends Node
 
 const ITEMS := {
 	"codito_cloak": ["Codito's Cloak", "energy_shred", "energy_pen"],
-	"sword_of_snow": ["Sword of Snow", "frost_slow", "attack_damage"],
-	"mask_of_marples": ["Mask of Marples", "stacking_resist", "max_hp"],
+	"sword_of_snow": ["Sword Of Snow", "frost_slow", "attack_damage"],
+	"mask_of_marples": ["Mask Of Marples", "stacking_resist", "max_hp"],
 	"zerus_blade": ["Zerus Blade", "energy_burst", "ability_power"],
 }
 const BOT_CLASS := {
