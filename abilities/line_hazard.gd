@@ -14,6 +14,10 @@ extends Node3D
 ##   cross_shield     the first time each allied Voyager touches it, it gets
 ##                    this shield for shield_duration s, and with cross_cleanse
 ##                    is cleansed first (Prime Meridian).
+##   burst_damage     once, burst_delay s after it is drawn, every enemy on it
+##                    is hit for this much (its ability's hit, Prime Meridian).
+## Every line of a caster whose passive tolls (Meridian's Mapped with
+## toll_damage) also tolls enemy Voyagers on it (RouteToll).
 ## `look` picks how it is drawn: "frost", "field", "route" or "meridian" (any
 ## other value gets the plain ribbon). Colors come from the ability's recipe
 ## in visuals/fx_catalog.gd. Online, the server runs the logic and clients
@@ -43,6 +47,9 @@ var ally_haste := 0.0
 var cross_shield := 0.0
 var cross_cleanse := false
 var shield_duration := 2.5
+var burst_damage := 0.0
+var burst_delay := 0.5
+var _burst_done := false
 
 var _time := 0.0
 var _next_tick := 0.0
@@ -142,12 +149,21 @@ func _tick() -> void:
 				if src != null:
 					Relics.on_support(src, u, "shield")
 				Game.emit_fx("shielded", u, null, {"ability": ability, "source": src})
-		elif enemy_slow_pct > 0.0 and u.targetable:
-			u.apply_slow(enemy_slow_pct, slow_linger + TICK)
-			if not _touched.has(u):
-				_touched[u] = true
-				if src != null:
-					u.mark_cc(src, slow_linger, false)
+		elif u.targetable:
+			if burst_damage > 0.0 and not _burst_done and _time >= burst_delay and src != null:
+				AbilityRunner.hit(src, u, burst_damage, ability)
+			if enemy_slow_pct > 0.0:
+				u.apply_slow(enemy_slow_pct, slow_linger + TICK)
+				if not _touched.has(u):
+					_touched[u] = true
+					if src != null:
+						u.mark_cc(src, slow_linger, false)
+			if src != null and u.is_champion:
+				RouteToll.try_toll(src, u)
+	if burst_damage > 0.0 and not _burst_done and _time >= burst_delay:
+		_burst_done = true
+		if AbilityFx.enabled() and _root != null:
+			_burst_flash()
 
 
 # ------------------------------------------------------------ visuals
@@ -221,6 +237,19 @@ func _build_visual() -> void:
 				var z := -len * 0.5 + len * (float(i) + 0.5) / float(n)
 				_quad(Vector2(width * 1.4, 0.06), Vector3(0, 0.07, z), _accent, 0.9, 2.6)
 	ribbon.set_meta("ribbon", true)
+
+
+## Prime Meridian's burst: the line flares bright for a moment.
+func _burst_flash() -> void:
+	var len := maxf(length(), 0.2)
+	var flash := _quad(Vector2(width * 1.8, len), Vector3(0, 0.09, 0), _accent, 0.95, 4.0)
+	var tw := flash.create_tween()
+	var m: StandardMaterial3D = flash.material_override
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.35)
+	for pair in _fade_mats:
+		if pair[0] == m:
+			_fade_mats.erase(pair)
+			break
 
 
 func _ice_mat() -> StandardMaterial3D:

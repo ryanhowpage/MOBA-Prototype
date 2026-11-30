@@ -1296,6 +1296,10 @@ func _try_abilities(hp_ratio: float) -> bool:
 					# Jump back to the marker when the fight turns.
 					if hp_ratio < 0.35 and dist <= 7.0:
 						return champ.cast(k, champ.global_position)
+					# Or blink out of a brawl: the marker it leaves shockwaves
+					# the enemy Voyager on top of it, and a route joins the two.
+					if a.damage > 0.0 and enemy.is_champion and dist <= a.radius + 0.5:
+						return champ.cast(k, champ.global_position)
 					continue
 				# Drop the marker behind it as a fight starts: an exit.
 				if enemy.is_champion and dist <= 10.0:
@@ -1307,6 +1311,10 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"meridian_line":
 				# Prime Meridian between the team and the enemy Voyager.
 				if enemy.is_champion and dist <= a.cast_range + 3.0 and hp_ratio > 0.2:
+					# With a burst (rework), draw it through where the enemy will
+					# stand when it lands; allies still cross it to reach them.
+					if a.line_burst > 0.0 and dist <= a.cast_range:
+						return champ.cast(k, _predict(a.line_burst_delay))
 					return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.5))
 			"belt_grow":
 				# Heliopause: when a fight is on and allies stand inside the ring,

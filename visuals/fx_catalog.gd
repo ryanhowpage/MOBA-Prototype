@@ -124,6 +124,7 @@ const RECIPES := {
 	"meridian:E": ["C8D8FF", "7A9CFF", "survey", "grid", "burst", ""],
 	"meridian:R": ["8CA8FF", "FFFFFF", "survey", "waves", "pillar", ""],
 	"passive:meridian": ["D0DCFF", "FFFFFF", "survey", "", "ring", ""],
+	"passive:meridian/route_toll": ["A8C0FF", "F0F4FF", "survey", "grid", "burst", ""],
 	# Ansible: violet comms light on the "entangle" motif.
 	"ansible:Q": ["B58CFF", "FFFFFF", "entangle", "", "ring", "orb"],
 	"ansible:W": ["C6A6FF", "8AE8FF", "entangle", "hex", "wings", ""],
@@ -388,6 +389,7 @@ const RECIPES := {
 	"mirage:E": ["E8C8FF", "FFD9A0", "haze", "dots", "wings", ""],
 	"mirage:R": ["B880F0", "FFE0A0", "haze", "sigil", "pillar", ""],
 	"passive:mirage": ["E0B8FF", "FFFFFF", "haze", "", "crown", ""],
+	"passive:mirage/decoy_feedback": ["CC9CFF", "FFE8C0", "haze", "cracks", "burst", ""],
 
 	# Tachyon: amber clockwork, ticks and crosshairs that hang in the air.
 	"tachyon:Q": ["FFA040", "FFF0D0", "chrono", "", "burst", ""],

@@ -451,6 +451,27 @@ func add_permanent_health(amount: float) -> void:
 	recalculate_stats()
 
 
+## True when this Voyager's kit scales with Pace (the stats panel shows it).
+func uses_pace() -> bool:
+	if data == null:
+		return false
+	if data.passive != null and data.passive.toll_pace_ratio > 0.0:
+		return true
+	for a in data.abilities:
+		if a != null and (a.pace_ratio > 0.0 or a.line_burst_pace_ratio > 0.0):
+			return true
+	return false
+
+
+## Pace (Meridian's scaling stat): move speed right now above the level-1
+## base, x 100. Boots (+0.7 m/s) are 70 Pace; level growth, items and haste
+## all count, and a slow can take it down to 0, never below.
+func pace() -> float:
+	if data == null:
+		return 0.0
+	return maxf(0.0, current_move_speed() - data.move_speed) * 100.0
+
+
 ## Kinetic Resist plus Energy Resist above this champion's base for its
 ## level (items, talents, Halo Field and the like).
 func bonus_resists() -> float:
@@ -2532,7 +2553,7 @@ func recalculate_stats() -> void:
 	armor = data.armor + data.armor_per_level * lv + float(b.get("armor", 0.0))
 	energy_resist = data.energy_resist + data.energy_resist_per_level * lv + float(b.get("energy_resist", 0.0))
 	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
-	move_speed = data.move_speed + float(b.get("move_speed", 0.0))
+	move_speed = data.move_speed + data.move_speed_per_level * lv + float(b.get("move_speed", 0.0))
 	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
 	mana_regen = data.mana_regen + data.mana_regen_per_level * lv + float(b.get("mana_regen", 0.0))
 	ability_power = float(b.get("ability_power", 0.0))
@@ -2759,6 +2780,8 @@ func die(killer) -> void:
 ## Who gets the kill if this Voyager dies to `killer` now.
 func kill_credit_for(killer):
 	var k = killer if (killer != null and is_instance_valid(killer)) else null
+	if k is Decoy and k.maker != null and is_instance_valid(k.maker):
+		return k.maker
 	if k != null and (k.is_champion or k.is_pet):
 		return killer
 	var window: float = Shop.rules().kill_credit_window
@@ -2776,6 +2799,8 @@ func _on_damaged(_amount: float, _source) -> void:
 	var hitter = _source if (_source != null and is_instance_valid(_source)) else null
 	if hitter != null and hitter.is_pet and hitter.get("owner_champ") != null:
 		hitter = hitter.owner_champ
+	if hitter is Decoy and hitter.maker != null and is_instance_valid(hitter.maker):
+		hitter = hitter.maker
 	if hitter != null and is_instance_valid(hitter) and hitter.is_champion and hitter.team != team:
 		last_hit_by = hitter
 		last_hit_at = Game.match_time
@@ -3182,9 +3207,21 @@ func try_shimmer_save(u, killer) -> bool:
 	u.veil(p.duration)
 	var d := Decoy.spawn(u, u.team, p.duration, Vector3.ZERO, false)
 	if d != null:
+		d.arm(self, _ranked_decoy_ability())
 		Decoy.draw_attacks(u, d)
 	Game.emit_fx("passive", self, null, {"target": u, "effect": "lethal_decoy"})
 	return true
+
+
+## Mirage's learned decoy ability (Double) at its current rank, so
+## Shimmer's decoy taunts, attacks and deals Feedback like a cast one.
+## Null before it is learned: the decoy is then a plain distraction.
+func _ranked_decoy_ability() -> AbilityData:
+	for key in abilities:
+		var a: AbilityData = abilities[key]
+		if a != null and a.kind == "decoy" and int(ranks.get(key, 0)) > 0:
+			return a
+	return null
 
 
 ## Shimmer's veil: hidden from enemies (except right next to them) and can't

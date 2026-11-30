@@ -3,6 +3,21 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Meridian and Mirage reworks: both now deal damage",
+			"notes": [
+				"Meridian, new stat Pace: his bonus move speed as points (1 Pace = 0.01 m/s, so boots give about 70). Level growth, items and hastes all count, including his own Mapped speed. Meridian's damage and Prime Meridian's shield scale with it, and the stats panel shows it.",
+				"Meridian: move speed grows by 0.015 per level (3.7 at level 1, 4.06 at level 25).",
+				"Meridian, Mapped (passive): adds the Toll. Enemy Voyagers standing on any of his lines (Draw Route, the new Waypoint route, Fence and Prime Meridian) take 10 (+2 per level) + 15% Pace energy damage every second, the first the moment they step on. Overlapping lines still toll once a second.",
+				"Meridian, Waypoint: blinking now leaves a marker where he stood. After 0.25 s the marker and the waypoint each send out a 2 m shockwave for 35 / 50 / 65 / 80 + 40% Pace energy damage that slows by 25% for 1 s (an enemy hit by both takes 50% from the second), and a route joins the two points for 4 s.",
+				"Meridian, Prime Meridian: 0.5 s after it is drawn, enemies on the line take 60 / 90 / 120 + 25% NRG + 110% Pace energy damage, once. The ally shield now also scales with 150% Pace.",
+				"Mirage, Double: the decoy now taunts enemy Voyagers within 2.5 m for 0.5 / 0.6 / 0.7 / 0.8 s when it appears, attacks enemies in range (Voyagers first, never chasing) for 40% of the copied ally's Kinetic, and deals Feedback: every enemy that hits it takes 15 / 25 / 35 / 45 + 15% NRG energy damage, at most once every 0.5 s each. Kills by the decoy count for Mirage.",
+				"Mirage, Shimmer (passive): the decoy left behind now taunts and deals Feedback like Double's, at Double's rank once it is learned.",
+				"Bots: Meridian bots blink out of brawls to shockwave enemies and aim Prime Meridian where the enemy will stand.",
+				"New visuals and sounds for the Toll and Feedback hits."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Shop item icons cleaned up",
 			"notes": [
 				"Fixed: 25 item icons drew past their frame and were cut off at the edge (every pair of boots, Pulse Repeater, Hairtrigger Carbine, Arc Driver, Ion Lance, Riot Gauntlet, Relay Beacon, Fracture Emitter, Zerus Blade and others). They now sit inside the frame.",

@@ -130,7 +130,12 @@ extends Resource
 ##                stronger (one with no slow slows by slow_pct for `duration`).
 ##                Comet's Coma.
 ## route_haste (with "always"): allied Voyagers on a line this champion drew
-##                (LineHazard) get move_speed_pct. Meridian's Mapped.
+##                (LineHazard) get move_speed_pct. Meridian's Mapped. With
+##                toll_damage, enemy Voyagers on any of its lines (and its
+##                Fence) take toll_damage (+toll_per_level per level after the
+##                first, + toll_pace_ratio x Pace) energy damage every
+##                toll_interval s, once per interval however many lines
+##                overlap (abilities/route_toll.gd).
 ## flux_pull (with trigger "flux"): the first enemy Voyager each of your casts
 ##                hits adds a stack, up to `count` (they last stack_duration
 ##                s). At full stacks your next ability hit on an enemy Voyager
@@ -251,6 +256,12 @@ extends Resource
 @export var cap := 0.0
 @export var slow_pct := 0.0
 @export var move_speed_pct := 0.0
+## route_haste Toll: energy damage per tick to enemy Voyagers on the lines.
+@export var toll_damage := 0.0
+@export var toll_per_level := 0.0
+## Share of the owner's Pace (bonus move speed x 100) added to each tick.
+@export var toll_pace_ratio := 0.0
+@export var toll_interval := 1.0
 @export var attack_speed_pct := 0.0
 ## mark_target: share of the marked target's max health each attack adds.
 @export var target_max_hp_ratio := 0.0

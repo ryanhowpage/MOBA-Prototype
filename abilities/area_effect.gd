@@ -23,6 +23,10 @@ var follow_time := 0.0
 var follow_offset := Vector3.ZERO
 ## Shown to every team, not only to those who can see the spot.
 var show_all := false
+## Waypoint's twin shockwaves share this: an enemy already in it takes
+## repeat_share of the damage from the next circle that catches it.
+var shared_hits = null
+var repeat_share := 1.0
 var _time := 0.0
 var _fired := false
 
@@ -82,7 +86,12 @@ func _explode() -> void:
 		if ability != null and ability.magnetized_only and not Magnetize.is_on(e, caster):
 			continue
 		if Game.flat_dist(global_position, e.global_position) <= radius + e.radius:
-			AbilityRunner.hit(caster, e, damage, ability)
+			var dmg: float = damage
+			if shared_hits is Dictionary:
+				if shared_hits.has(e):
+					dmg *= repeat_share
+				shared_hits[e] = true
+			AbilityRunner.hit(caster, e, dmg, ability)
 			caught.append(e)
 	if ability != null and ability.land_pull > 0.0:
 		_pull_toward_caster(caught)

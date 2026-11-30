@@ -17,6 +17,8 @@ static func scaled_damage(caster, a: AbilityData) -> float:
 		dmg += a.max_hp_ratio * caster.max_hp
 	if a.resist_ratio > 0.0 and caster.has_method("bonus_resists"):
 		dmg += a.resist_ratio * caster.bonus_resists()
+	if a.pace_ratio > 0.0 and caster.has_method("pace"):
+		dmg += a.pace_ratio * caster.pace()
 	if a.heal_shield_power_ratio > 0.0 and "heal_shield_power" in caster:
 		dmg *= 1.0 + a.heal_shield_power_ratio * caster.heal_shield_power
 	return dmg
@@ -918,6 +920,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			line.cross_shield = scaled_damage(caster, a)
 			line.cross_cleanse = a.cleanses
 			line.shield_duration = a.shield_duration
+			line.burst_damage = line_burst_damage(caster, a)
+			line.burst_delay = a.line_burst_delay
 			Game.world.add_child(line)
 		"waypoint":
 			var target := Vector3(point.x, 0.0, point.z)
@@ -1053,6 +1057,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var side := Vector3(-dir.z, 0.0, dir.x) * 1.4
 			var d := Decoy.spawn(t, t.team, a.duration, side, true)
 			if d != null:
+				d.arm(caster, a)
 				Decoy.draw_attacks(t, d)
 				Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
 				if t != caster and caster.has_method("on_support"):
@@ -1432,6 +1437,17 @@ static func frost_pulse(caster, a: AbilityData) -> void:
 	ring.global_position = Vector3(c.x, 0.0, c.z)
 
 
+## Prime Meridian's burst before resists: line_burst (ranked) plus its own
+## Energy and Pace ratios.
+static func line_burst_damage(caster, a: AbilityData) -> float:
+	if a.line_burst <= 0.0 or caster == null or not is_instance_valid(caster):
+		return 0.0
+	var dmg: float = a.line_burst + a.line_burst_ap_ratio * caster.ability_power
+	if a.line_burst_pace_ratio > 0.0 and caster.has_method("pace"):
+		dmg += a.line_burst_pace_ratio * caster.pace()
+	return dmg
+
+
 ## Waypoint recast: blinks the caster to its marker (once) and takes it down.
 static func jump_to_waypoint(caster, a: AbilityData) -> void:
 	var wp = caster.get("_waypoint")
@@ -1449,13 +1465,36 @@ static func jump_to_waypoint(caster, a: AbilityData) -> void:
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+	var wave_dmg := scaled_damage(caster, a) if a.deals_damage() else 0.0
+	# A marker like the waypoint is left where the caster stood.
+	var left := Construct.new()
+	left.kind = "waypoint"
+	left.caster = caster
+	left.team = caster.team
+	left.ability = a
+	left.duration = maxf(a.delay, 0.0) + 0.5
+	Game.world.add_child(left)
+	left.global_position = Game.clamp_to_map(Vector3(origin.x, 0.0, origin.z))
+	# Both points send out a shockwave; an enemy caught by both takes the
+	# second at repeat_hit_share.
+	var shared := {}
 	for p in [origin, dest]:
 		var ring := AreaEffect.new()
-		ring.setup(caster, 0.0, 1.2, 0.0, null)
-		ring.fx_style = FxCatalog.key_for(caster, a)
-		ring.visual_only = true
+		if wave_dmg > 0.0:
+			ring.setup(caster, wave_dmg, a.radius, maxf(a.delay, 0.0), a)
+			ring.shared_hits = shared
+			ring.repeat_share = a.repeat_hit_share
+		else:
+			ring.setup(caster, 0.0, 1.2, 0.0, null)
+			ring.fx_style = FxCatalog.key_for(caster, a)
+			ring.visual_only = true
 		Game.world.add_child(ring)
 		ring.global_position = Vector3(p.x, 0.0, p.z)
+	# A route joins the two points (Mapped speed and the Toll).
+	if a.trail_duration > 0.0 and Game.flat_dist(origin, dest) >= 0.5:
+		var line := make_line(caster, a, Game.clamp_to_map(origin), Game.clamp_to_map(dest), "route")
+		line.duration = a.trail_duration
+		Game.world.add_child(line)
 
 
 # ------------------------------------------------------------ pickups and momentum

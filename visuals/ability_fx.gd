@@ -391,6 +391,21 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 	var p = u.data.passive if u.get("data") != null and u.data != null else null
 	var t = ev.get("tgt")
 	match pe:
+		"route_toll", "decoy_feedback":
+			# Meridian's Toll and Mirage's Feedback tick on the enemy, not on
+			# the Voyager (who may be far away): a small spark on whoever paid.
+			root.queue_free()
+			if _ok(t):
+				var tsc := _scale(t)
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * tsc, 0), 0.8)
+				if hit != null:
+					flash(hit, Vector3.ZERO, rec.color, 0.7 * tsc, 0.2)
+					burst(hit, Vector3.ZERO, rec, 0.4)
+				if pe == "route_toll":
+					var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.6)
+					if g != null:
+						shock_ring(g, Vector3(0, 0.06, 0), rec.accent, 0.8 * tsc, 0.3, 0.06)
+			return true
 		"shield_allies":
 			# Resonance: a consonant ring rolls out as far as it shields, and a
 			# hex shell closes over Chorus.

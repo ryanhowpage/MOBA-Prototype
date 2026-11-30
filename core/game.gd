@@ -688,6 +688,9 @@ func _on_unit_died(u, killer) -> void:
 	# A pet's kills count for its owner.
 	if killer != null and is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
+	# A Mirage decoy's kills count for Mirage.
+	if killer is Decoy and killer.maker != null and is_instance_valid(killer.maker):
+		killer = killer.maker
 	if killer != null and is_instance_valid(killer) and killer.is_champion:
 		killer_champ = killer
 

@@ -161,6 +161,13 @@ func _tick() -> void:
 				speed = src.data.passive.move_speed_pct
 			if speed > 0.0:
 				target.apply_haste(speed, 0.0, TICK + 0.15)
+		"fence":
+			# Meridian's Toll: enemy Voyagers at the fence pay it.
+			if src == null or RouteToll.passive_of(src) == null:
+				return
+			for e in Game.enemies_of(team):
+				if is_instance_valid(e) and e.alive and e.is_champion and _seg_dist(e.global_position) <= 0.5 + e.radius:
+					RouteToll.try_toll(src, e)
 		"flock", "delay":
 			pass
 		"scales":
