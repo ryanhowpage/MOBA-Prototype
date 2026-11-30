@@ -29,6 +29,8 @@ extends Resource
 @export var max_mana := 300.0
 @export var mana_per_level := 20.0
 @export var mana_regen := 3.0
+## Mana regen gained per level after 1 (so regen keeps up with the growing pool).
+@export var mana_regen_per_level := 0.0
 
 @export_group("Attack")
 @export var attack_damage := 58.0
