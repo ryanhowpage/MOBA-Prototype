@@ -200,6 +200,12 @@ class RelayKeeper(discord.Client):
                     result = await self.op_create_channel(g, op)
                 elif kind == "layout":
                     result = await layout.run_layout(self, g, op)
+                elif kind == "set_avatar":
+                    img = (self.mailbox.path / op["file"]).resolve()
+                    if self.mailbox.path.resolve() not in img.parents:
+                        raise ValueError("avatar file must be inside the mailbox")
+                    await self.user.edit(avatar=img.read_bytes())
+                    result = f"avatar set from {op['file']}"
                 else:
                     raise ValueError(f"unknown op {kind!r}")
                 self.mailbox.move(f, "sent", result)

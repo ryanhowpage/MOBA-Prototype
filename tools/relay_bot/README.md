@@ -14,6 +14,7 @@ main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
 | Feedback archive | Every 10 minutes it copies new messages from **feedback** (default #reviews-and-suggestions, and its threads) to `feedback/<date>.md` in the mailbox. |
 | Server actions | Threads drop `ops/<ts>-<slug>.json` in the mailbox; the bot runs it and moves it to `sent/` (result: message link) or `failed/`. Supported: `{"op": "create_channel", "name": "website", "topic": "...", "message": "...", "read_only": true, "pin": true, "category": "optional name"}`. It reuses a channel that already has the name and edits its earlier message instead of posting a new one. |
 | Server layout | `{"op": "layout", "steps": [...]}` in `ops/`: snapshot the server to `status/guild.json`, set the bot's channels, create or order categories, move, rename, archive (never delete), make channels read-only or role-only. Step list: `relay_bot/layout.py`. |
+| Bot avatar | `{"op": "set_avatar", "file": "config/avatar.png"}` sets the bot's profile picture from a PNG in the mailbox. |
 | Heartbeat | `status/heartbeat.json` and `status/channels.json` in the mailbox, every 30 minutes. |
 | `/download` | Launcher link and the SmartScreen tip. |
 | `/patchnotes [LIVE/BETA]` | Notes of the current build (BETA for testers only). |

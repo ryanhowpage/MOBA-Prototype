@@ -16,7 +16,7 @@ Steps (channels and categories are matched by id, or by exact name, case-insensi
   {"do": "private", "target": "BETA Lab", "roles": ["Tester"]}   hidden except for these roles
   {"do": "archive", "channel": "old-channel"}          move to Archive, read-only
   {"do": "order_categories", "order": ["Start Here", "News", ...]}
-  {"do": "ensure_role", "name": "Tester", "color": "#45e680", "mentionable": false}
+  {"do": "ensure_role", "name": "Tester", "color": "#45e680", "hoist": true}   hoist = shown separately
   {"do": "delete_channel", "channel": "old-channel"}    text or voice; Ryan allowed removals (2026-11-30)
 """
 from __future__ import annotations
@@ -189,11 +189,14 @@ async def run_step(bot, g: discord.Guild, step: dict) -> str:
         return f"#{name} deleted"
     if do == "ensure_role":
         r = _find(g.roles, step["name"])
+        color = discord.Colour(int(str(step.get("color", "#99aab5")).lstrip("#"), 16))
+        kw = {"colour": color, "mentionable": bool(step.get("mentionable")), "hoist": bool(step.get("hoist"))}
         if r is None:
-            color = discord.Colour(int(str(step.get("color", "#99aab5")).lstrip("#"), 16))
-            r = await g.create_role(name=step["name"], colour=color, mentionable=bool(step.get("mentionable")),
-                                    reason="Relay Keeper layout")
+            r = await g.create_role(name=step["name"], reason="Relay Keeper layout", **kw)
             return f"role {r.name} created"
+        if "color" in step or "hoist" in step or "mentionable" in step:
+            await r.edit(reason="Relay Keeper layout", **kw)
+            return f"role {r.name} updated"
         return f"role {r.name} exists"
     raise ValueError(f"unknown step {do!r}")
 
