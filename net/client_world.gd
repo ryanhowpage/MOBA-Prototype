@@ -521,6 +521,7 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u.blind_time = 1.0 if flags & DedicatedServer.FLAG_BLINDED else 0.0
 		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
 		StatusFx.apply_extra_flags(u, flags)
+		StatusFx.apply_extra_flags2(u, r[10] if r.size() > 10 else 0)
 		if u is ScanProbe:
 			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_SCANNING else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0

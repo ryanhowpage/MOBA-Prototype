@@ -25,25 +25,25 @@ func _check(ok: bool, what: String) -> void:
 		_failures += 1
 
 
-func _q(id: int, x: float, z: float, facing: float, hp: float, max_hp: float, flags: int, shield: float, level: int, mana := 0) -> Array:
+func _q(id: int, x: float, z: float, facing: float, hp: float, max_hp: float, flags: int, shield: float, level: int, mana := 0, flags2 := 0) -> Array:
 	var D := DedicatedServer
 	return [id, roundi(x * D.POS_SCALE), roundi(z * D.POS_SCALE), roundi(wrapf(facing, -PI, PI) * D.ANGLE_SCALE),
-		D._points(hp), maxi(1, roundi(max_hp)), flags, D._points(shield), level, mana]
+		D._points(hp), maxi(1, roundi(max_hp)), flags, D._points(shield), level, mana, flags2]
 
 
 func _run() -> void:
 	var D := DedicatedServer
 	var cache := {}
-	var a := _q(70001, -83.4567, 41.25, 2.5, 612.5, 1180.0, (1 << 20) | 1 | 64, 35.0, 18, 200)
+	var a := _q(70001, -83.4567, 41.25, 2.5, 612.5, 1180.0, (1 << 20) | 1 | 64, 35.0, 18, 200, (1 << 31) | 5)
 	var bytes := D._pack_row(a, D.ROW_ALL)
-	_check(bytes.size() == 24, "a whole row with a big id packs into %d bytes (30 before protocol 31)" % bytes.size())
-	_check(D._pack_row(_q(12, 1, 1, 0, 100, 100, 1, 0, 0), D.ROW_ALL).size() == 22, "a small id saves two more bytes")
+	_check(bytes.size() == 28, "a whole row with a big id packs into %d bytes (24 before flags2 in protocol 45)" % bytes.size())
+	_check(D._pack_row(_q(12, 1, 1, 0, 100, 100, 1, 0, 0), D.ROW_ALL).size() == 26, "a small id saves two more bytes")
 	var rows := D.unpack_rows(bytes, cache)
 	_check(rows.size() == 1, "one row comes back")
 	var r: Array = rows[0]
 	_check(r[0] == 70001 and absf(r[1] + 83.4567) < 0.02 and absf(r[2] - 41.25) < 0.02, "id and position survive (%.3f, %.3f)" % [r[1], r[2]])
 	_check(absf(r[3] - 2.5) < 0.001, "facing survives (%.4f)" % r[3])
-	_check(r[4] == 613.0 and r[5] == 1180.0 and r[6] == ((1 << 20) | 1 | 64) and r[7] == 35.0 and r[8] == 18 and r[9] == 200, "hp (rounded up to whole points), max hp, flags (bit 20 too), shield, level and mana share come back")
+	_check(r[4] == 613.0 and r[5] == 1180.0 and r[6] == ((1 << 20) | 1 | 64) and r[7] == 35.0 and r[8] == 18 and r[9] == 200 and r[10] == ((1 << 31) | 5), "hp (rounded up to whole points), max hp, flags (bit 20 too), shield, level and mana share and flags2 (bit 31 too) come back")
 	_check(D._points(0.2) == 1 and D._points(0.0) == 0 and D._points(612.0) == 612 and D._points(1.0e6) == 65535, "a living unit never shows 0 health, and big values clamp")
 	var regen_a := _q(5, 1, 1, 0, 612.1, 1180, 1, 0, 3)
 	var regen_b := _q(5, 1, 1, 0, 612.9, 1180, 1, 0, 3)
@@ -66,6 +66,13 @@ func _run() -> void:
 	_check(D._changed_mask(m, a) == 256, "a mana change sets the ninth mask bit")
 	var r3: Array = D.unpack_rows(D._pack_row(m, 256), cache)[0]
 	_check(D._pack_row(m, 256).size() == 7 and r3[9] == 37 and r3[8] == 18, "a mana-only row is 7 bytes and keeps the rest")
+
+	# Only the second status word changes: mask bit 512, four bytes.
+	var f2 := a.duplicate()
+	f2[10] = 1 << 28
+	_check(D._changed_mask(f2, a) == 512, "a flags2 change sets the tenth mask bit")
+	var r4: Array = D.unpack_rows(D._pack_row(f2, 512), cache)[0]
+	_check(D._pack_row(f2, 512).size() == 10 and r4[10] == (1 << 28) and r4[6] == a[6], "a flags2-only row is 10 bytes and keeps the first flags")
 
 	# A partial row for a unit we have no whole row for is skipped.
 	var c := _q(9, 1, 1, 0, 100, 100, 1, 0, 0)

@@ -41,6 +41,19 @@ const FLAG_SIGHT_CAPPED := 1 << 22
 const FLAG_GROUNDED := 1 << 23
 const FLAG_SHREDDED := 1 << 24
 const FLAG_MARKED := 1 << 25
+## Second status word (snapshot field flags2, protocol 45): status id ->
+## [bit, field]. The status is on while the unit's `field` (seconds left)
+## is above 0; online, a puppet's field is set to 1 or 0 from the bit. Add
+## a status here, in IDS and COLORS, and give it a look in _make; nothing
+## else in the netcode needs to change. Bits are reserved in blocks of four
+## for the roadmap Voyager groups so parallel branches never collide:
+##   0-3 Comet/Magnetar/Meridian, 4-7 Sable/Ferrite/Redshift,
+##   8-11 Capcom/Accretor/Rover, 12-15 Photon/Albedo/Mirage,
+##   16-19 Ansible/Lyra/Orrery, 20-23 Oort/Gyre/Cinder,
+##   24-27 Tachyon/Quasar/Solstice, 28-31 Perihelion/Equinox/Parsec.
+const FLAGS2 := {
+}
+
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
 const PUPPET_SIGHT_CAP := 4.0
 ## Pets (Goobler's Pickler) use bits 26-28.
@@ -178,6 +191,9 @@ static func active(u) -> Dictionary:
 	# Puppets (online): from the shock effect events, see FxDirector.
 	if _num(u, "passive_stacks") >= float(stack_cap(u)) or _num(u, "charged_until") > Game.match_time:
 		on["charged"] = true
+	for id in FLAGS2:
+		if _num(u, FLAGS2[id][1]) > 0.0:
+			on[id] = true
 	return on
 
 
@@ -205,6 +221,25 @@ static func extra_flags(u) -> int:
 		if on.has(pair[0]):
 			f |= pair[1]
 	return f
+
+
+## Snapshot bits for the statuses in FLAGS2 (the second status word).
+static func extra_flags2(u) -> int:
+	if FLAGS2.is_empty() or u == null or not is_instance_valid(u) or not u.alive:
+		return 0
+	var f := 0
+	for id in FLAGS2:
+		if _num(u, FLAGS2[id][1]) > 0.0:
+			f |= 1 << int(FLAGS2[id][0])
+	return f
+
+
+## Sets a puppet's FLAGS2 status fields from snapshot `flags2` (client side).
+static func apply_extra_flags2(u, flags2: int) -> void:
+	for id in FLAGS2:
+		var field: String = FLAGS2[id][1]
+		if field in u:
+			u.set(field, 1.0 if flags2 & (1 << int(FLAGS2[id][0])) else 0.0)
 
 
 ## Sets a puppet's status timers from snapshot `flags` (client side). Only
