@@ -308,8 +308,6 @@ func _process(delta: float) -> void:
 		# Landing from a dash, blink or knockback inside a rock: step out of it.
 		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null) and get("dashing") != true:
 			_push_out_of_rocks()
-		if alive and not is_structure and move_speed > 0.0:
-			_keep_on_map()
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither.
 	if Game.presentation and _apply_fog():
@@ -432,27 +430,6 @@ func _push_out_of_rocks() -> void:
 		_rock_clear_radius = radius
 	else:
 		global_position = out
-
-
-## The last line of the map's edge: whatever moved this unit this frame (a
-## walk, dash, blink, knockback, pull, swap or anything else), it ends inside
-## the playable area (or inside the Relay gate arena if it is there), never in
-## the dead space past the rim wall. Moves already clamp their destinations;
-## this catches any that don't.
-func _keep_on_map() -> void:
-	var p := global_position
-	# Map side: decided as for a unit on the map, so a point past the map's
-	# corner never snaps into the arena (or back) just by being near it.
-	var c: Vector3 = Game.clamp_near(Vector3.ZERO, p)
-	if c.x == p.x and c.z == p.z:
-		return
-	if Game.arena_rect.size != Vector2.ZERO:
-		var mid := Game.arena_rect.get_center()
-		var a: Vector3 = Game.clamp_near(Vector3(mid.x, 0.0, mid.y), p)
-		if Game.flat_dist(p, a) < Game.flat_dist(p, c):
-			c = a
-	if c.x != p.x or c.z != p.z:
-		global_position = Vector3(c.x, p.y, c.z)
 
 
 ## Remembers that champion `src` just fought over this champion (damage, crowd

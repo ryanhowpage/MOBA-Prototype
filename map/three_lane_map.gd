@@ -120,6 +120,11 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	Game.floor_size = Vector2(layout.floor_size, layout.floor_size)
 	Game.tower_early_damage_taken = layout.tower_early_damage_taken
 	Game.tower_early_seconds = layout.tower_early_seconds
+	# The playable square ends at the rim wall's inner face (map/terrain.gd):
+	# every clamp, and each unit's per-frame push out of terrain, keep units
+	# inside it, whatever moved them (walks, dashes, blinks, knockbacks, swaps).
+	var edge := layout.map_half + Terrain.RIM_INSET
+	Game.map_bounds = PackedVector2Array([Vector2(-edge, -edge), Vector2(edge, -edge), Vector2(edge, edge), Vector2(-edge, edge)])
 
 	_ground(parent, layout)
 	Terrain.build(parent, layout)

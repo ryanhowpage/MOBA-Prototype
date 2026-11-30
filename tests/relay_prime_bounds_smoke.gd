@@ -156,6 +156,14 @@ func _rim_nodes() -> void:
 	_check(walls == 4, "four wall runs round the deck (%d)" % walls)
 	_check(faces_ok, "each wall's inner face stands 0 to 0.8 m outside the clamp line, at least 1.2 m tall, corner to corner")
 	_check(lines == 4, "a glowing edge line runs along the foot of each wall (%d)" % lines)
+	# Game.map_bounds is the wall's inner face, so every clamp and the
+	# per-frame push out of terrain stop units right at the wall.
+	var b: PackedVector2Array = Game.map_bounds
+	var bounds_ok := b.size() == 4
+	for q in b:
+		if absf(absf(q.x) - (h + Terrain.RIM_INSET)) > 0.01 or absf(absf(q.y) - (h + Terrain.RIM_INSET)) > 0.01:
+			bounds_ok = false
+	_check(bounds_ok, "Game.map_bounds is the square at the wall's inner face (%s)" % [b])
 
 
 # -------------------------------------------------------------- walking

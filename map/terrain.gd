@@ -603,7 +603,8 @@ const RIM_HEIGHT := 1.8
 ## face just outside the line movement is clamped to (Game.map_half), a glowing
 ## line on the deck along its foot so the edge reads at any zoom, and pylons
 ## whose tips glow. Nothing walks, dashes, blinks or gets knocked past it:
-## every move clamps to map_half (and Unit._keep_on_map catches the rest).
+## every move clamps to map_half, and Game.map_bounds (set to this wall's inner
+## face in ThreeLaneMap.build) pushes any unit that ends up past it back in.
 static func _rim(root: Node3D, layout: MapLayout) -> void:
 	var rim := Node3D.new()
 	rim.name = "RimWall"
