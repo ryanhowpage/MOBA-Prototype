@@ -1,7 +1,9 @@
 extends Node
-## Draws a square head-and-shoulders portrait of every champion into
-## art/portraits/<champion file>.png (data/flashpoint.tres gives flashpoint.png), for
-## the champion dropdowns on champion select. Re-run after adding a champion
+## Draws a square head-and-shoulders portrait of every champion from its
+## in-game model into art/portraits/<champion file>.png (data/flashpoint.tres
+## gives flashpoint.png), over a backdrop in the Voyager's own color. Used by
+## the cards and bot dropdowns on champion select, the HUD ally portraits and
+## the off-screen arrows. Re-run after adding a champion
 ## or changing a model. Needs a display, not --headless:
 ##   godot --path . res://tools/champion_portraits/portraits.tscn
 ## then `godot --headless --path . --import` so Godot picks up new files.
@@ -25,7 +27,7 @@ func _run() -> void:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(SIZE * 2, SIZE * 2)
 	_vp.own_world_3d = true
-	_vp.transparent_bg = false
+	_vp.transparent_bg = true
 	_vp.msaa_3d = Viewport.MSAA_4X
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)
@@ -63,20 +65,15 @@ func _run() -> void:
 			print("skip ", d.display_name, " (no model)")
 			continue
 		_vp.add_child(m)
-		m.rotation_degrees.y = 28.0
+		m.rotation_degrees.y = 24.0
 		m.update_state(0.0, 0.0, 1.0, false, false)
-		var box := _bounds(m, m.transform)
-		var top := box.end.y
-		var height := maxf(top - maxf(box.position.y, 0.0), 1.0)
-		# Frame the top ~80% of the model (head, shoulders and weapon).
-		var focus := Vector3(box.get_center().x, top - height * 0.4, box.get_center().z)
-		var span := height * 0.88
-		var dist := span * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) + maxf(box.size.x, box.size.z) * 0.5
-		_cam.position = focus + Vector3(0, dist * 0.12, dist)
-		_cam.look_at(focus)
+		_frame(m)
 		for f in 4:
 			await RenderingServer.frame_post_draw
-		var img := _vp.get_texture().get_image()
+		var shot := _vp.get_texture().get_image()
+		shot.convert(Image.FORMAT_RGBA8)
+		var img := _backdrop(d.color_tint, shot.get_width())
+		img.blend_rect(shot, Rect2i(Vector2i.ZERO, shot.get_size()), Vector2i.ZERO)
 		img.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
 		var file: String = d.resource_path.get_file().get_basename() + ".png"
 		img.save_png(ProjectSettings.globalize_path(OUT_DIR + file))
@@ -86,6 +83,49 @@ func _run() -> void:
 		await get_tree().process_frame
 	print("%d portrait(s)" % count)
 	get_tree().quit()
+
+
+## Points the camera at the model's head and shoulders. Models with a head
+## pivot frame about three head-heights around it; models without one (orbs,
+## walkers) frame the top half of the body.
+func _frame(m: ChampionModel) -> void:
+	var box := _bounds(m, m.transform)
+	var top := box.end.y
+	var height := maxf(top - maxf(box.position.y, 0.0), 1.0)
+	var focus: Vector3
+	var span: float
+	var head_box := AABB()
+	if m.head != null:
+		head_box = _bounds(m.head, m.head.global_transform)
+	if head_box.size.y > 0.05:
+		var hs := maxf(head_box.size.y, maxf(head_box.size.x, head_box.size.z))
+		# About three head-heights: head in the upper third, shoulders below.
+		span = clampf(hs * 3.2, 0.75, 1.15)
+		var hc := head_box.get_center()
+		focus = Vector3(hc.x, hc.y - span * 0.1, hc.z)
+	else:
+		span = clampf(height * 0.6, 0.9, 1.5)
+		focus = Vector3(box.get_center().x, top - span * 0.46, box.get_center().z)
+	# Distance from the face, not from the far side of a long weapon or shield.
+	var dist := span * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) + span * 0.35
+	_cam.position = focus + Vector3(0, dist * 0.1, dist)
+	_cam.look_at(focus)
+
+
+## A dark backdrop lit from the upper left in `tint`, with a thin frame.
+func _backdrop(tint: Color, n: int) -> Image:
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var base := DarkRelay.HULL.darkened(0.35)
+	var glow := tint.darkened(0.35)
+	var c := Vector2(n * 0.38, n * 0.3)
+	for y in n:
+		for x in n:
+			var t := clampf(1.0 - Vector2(x, y).distance_to(c) / (n * 0.85), 0.0, 1.0)
+			var px := base.lerp(glow, t * t * 0.75)
+			if x < 2 or y < 2 or x >= n - 2 or y >= n - 2:
+				px = tint.darkened(0.2)
+			img.set_pixel(x, y, px)
+	return img
 
 
 func _bounds(node: Node, xf: Transform3D) -> AABB:
