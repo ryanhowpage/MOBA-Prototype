@@ -461,6 +461,50 @@ def k_slam(P, d):
     return mix(up, at(mix(boom, crack * 0.8, ring), 0.22))
 
 
+def k_gravwell(P, d):
+    """A gravity well stamped into the floor (Monolith's Grav Well): a short
+    low suck-in, then a heavy sub thump with a warped, pitch-bending ring
+    that drags downward as the enemies are pulled in."""
+    pre = int(SR * 0.12)
+    suck = lp2(noise(0.12), sweep(3000, 300, 0.12)) * np.linspace(0, 1, pre) ** 2 * 0.5
+    m = int(SR * (d - 0.12))
+    thump = drive(osc(sweep(70 * P["pitch"] * 2, 28, d - 0.12), shape="sine"), 2.5) * perc(m, decay=0.22)
+    warp = fm(sweep(260, 90, d - 0.12), 1.41, 3.0) * perc(m, decay=0.3) * 0.3
+    return mix(suck, at(mix(thump, warp), 0.12))
+
+
+def k_gravhook(P, d):
+    """Space folding in (Monolith's Gravity Hook): a reversed whoosh that
+    rushes in from all sides, a rising bent tone, and a dull heavy clunk as
+    everything arrives at once."""
+    n = int(SR * d)
+    rush_d = d * 0.7
+    rn = int(SR * rush_d)
+    rush = lp2(noise(rush_d), sweep(400, 4500, rush_d)) * np.linspace(0, 1, rn) ** 2.5
+    bend = V(P, sweep(90, 420, rush_d)) * np.linspace(0, 1, rn) ** 2 * 0.35
+    cd = d - rush_d
+    cn = int(SR * cd)
+    clunk = drive(osc(sweep(120, 45, cd), shape="sine"), 3) * perc(cn, decay=0.12)
+    knock = lp2(noise(cd), 1200) * perc(cn, decay=0.03) * 0.6
+    return mix(mix(rush, bend), at(mix(clunk, knock), rush_d))
+
+
+def k_singularity(P, d):
+    """A singularity charging then collapsing (Monolith's ultimate): a deep
+    swirling drone that tightens and rises for the one-second charge, with
+    a phasing whirl, then a crushing implosion and sub drop."""
+    ch = 1.0
+    cn = int(SR * ch)
+    swirl = 0.5 + 0.5 * np.sin(phase(sweep(2.0, 9.0, ch)))
+    drone = V(P, sweep(45, 180, ch)) * np.linspace(0.2, 1, cn) ** 1.5 * 0.45
+    whirl = lp2(noise(ch), 300 + 2500 * swirl) * swirl * np.linspace(0, 1, cn) ** 2 * 0.5
+    rest = max(d - ch, 0.4)
+    m = int(SR * rest)
+    crush_ = drive(osc(sweep(140, 22, rest), shape="sine"), 4) * perc(m, decay=0.35)
+    crack = lp2(noise(0.2), 5000) * perc(int(SR * 0.2), decay=0.03) * 0.7
+    return mix(mix(drone, whirl), at(mix(crush_, crack), ch))
+
+
 KINDS = {
     "skillshot": (k_skillshot, 0.34), "dash": (k_dash, 0.38), "area": (k_area, 0.55),
     "empower": (k_empower, 0.42), "shield": (k_shield, 0.7), "ally_shield": (k_shield, 0.7),
@@ -479,6 +523,7 @@ KINDS = {
 # the same Voyager's ultimate, or one that reads wrong): id -> {key: (fn, d)}.
 OWN_ABILITIES = {
     "coil": {"Q": (k_spin, 0.5), "W": (k_slam, 0.6)},
+    "monolith": {"Q": (k_gravwell, 0.6), "E": (k_gravhook, 0.55), "R": (k_singularity, 1.15)},
 }
 
 
@@ -614,10 +659,22 @@ def p_chain_shock(P):  # Coil, Polarity at 5 stacks: a sharp electric zap and cr
     return space(mix(zap, crackle * 0.7, at(P["motif"](P, 0.5)[: int(SR * 0.15)] * 0.4, 0.02)), P["tail"] * 0.5)
 
 
+def p_shell_burst(P):  # Monolith, Mass Shell running out: plates crack and blow outward
+    d = 0.45
+    n = int(SR * d)
+    boom = drive(osc(sweep(110 * P["pitch"] * 2, 40, d), shape="sine"), 2.5) * perc(n, decay=0.18)
+    shards = mix(*[at(bandpass(noise(0.05), 2500, 7000) * perc(int(SR * 0.05), decay=0.012) * (0.8 - k * 0.08), k * 0.025 + rng.random() * 0.01) for k in range(8)])
+    hexring = fm(np.full(n, 330.0), 2.0, 1.5) * perc(n, decay=0.2) * 0.2
+    return space(mix(boom, shards * 0.6, hexring), P["tail"] * 0.6)
+
+
 PASSIVES = {
     "vigil": {"passive_spellblade": p_charge, "passive_spellblade_hit": p_shatter},
     "bloom": {"passive_heal_near_target": p_pollinate},
     "coil": {"passive_chain_shock": p_chain_shock},
+    # Not a passive: Mass Shell's burst (champions/monolith_w_burst), written
+    # with the passive sounds so SLOTS=passive regenerates it.
+    "monolith": {"w_burst": p_shell_burst},
     "chorus": {"passive_shield_allies": p_resonance, "passive_damage_enemies": p_dissonance},
     "ballast": {"passive_cleave_heal": p_cleave},
     "corvid": {"passive_flock_pop": p_flock_pop, "reset": p_reset},

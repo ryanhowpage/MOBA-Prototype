@@ -39,6 +39,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if not _fired:
+		if not visual_only and ability != null and ability.drag_speed > 0.0:
+			_drag(delta)
 		if _time >= delay:
 			_fired = true
 			_explode()
@@ -52,13 +54,55 @@ func _explode() -> void:
 	if visual_only:
 		return
 	Game.emit_fx("area_land", caster, global_position, {"ability": ability})
+	var caught := []
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward:
 			continue
 		if Game.flat_dist(global_position, e.global_position) <= radius + e.radius:
 			AbilityRunner.hit(caster, e, damage, ability)
+			caught.append(e)
+	if ability != null and ability.land_pull > 0.0:
+		_pull_toward_caster(caught)
 	if ability != null and ability.shockwave_radius > radius:
 		_shockwave()
+
+
+## Grav Well: every enemy it hit is pulled up to land_pull meters in toward
+## the caster (or the circle's center if the caster is gone), stopping at
+## melee range.
+func _pull_toward_caster(caught: Array) -> void:
+	var has_caster: bool = caster != null and is_instance_valid(caster) and caster.alive
+	var c: Vector3 = caster.global_position if has_caster else global_position
+	for e in caught:
+		if not is_instance_valid(e) or not e.alive or not e.targetable:
+			continue
+		var to := Vector3(c.x - e.global_position.x, 0.0, c.z - e.global_position.z)
+		var stop: float = (caster.radius + e.radius + 0.3) if has_caster else 0.3
+		var dist := minf(ability.land_pull, to.length() - stop)
+		if dist <= 0.05:
+			continue
+		e.knock_to(e.global_position + to.normalized() * dist, maxf(dist / 0.18, 10.0))
+		Game.emit_fx("hooked", e, null, {"ability": ability})
+
+
+## Singularity: while it charges, enemies inside slide toward the center at
+## drag_speed. Walking straight out still works from near the rim, but not
+## from the middle. Units already being knocked, dashing, in stasis or immune
+## to crowd control aren't dragged.
+func _drag(delta: float) -> void:
+	var c := Vector3(global_position.x, 0.0, global_position.z)
+	for e in Game.enemies_of(team):
+		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+			continue
+		if e.knocked or e.get("dashing") == true or e.in_stasis() or e.cc_immune_time > 0.0 or e.move_speed <= 0.0:
+			continue
+		var to := Vector3(c.x - e.global_position.x, 0.0, c.z - e.global_position.z)
+		var d := to.length()
+		if d > radius + e.radius or d < 0.4:
+			continue
+		var step := minf(ability.drag_speed * delta, d - 0.3)
+		var dest: Vector3 = e.global_position + to / d * step
+		e.global_position = Game.clamp_near(e.global_position, Vector3(dest.x, e.global_position.y, dest.z))
 
 
 ## The slowing ring past the blast (Anchor Drop): slows enemies between

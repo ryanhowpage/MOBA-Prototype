@@ -181,6 +181,13 @@ var permanent_max_hp := 0.0
 var passive_stacks := 0
 var passive_stack_left := 0.0
 var charged_until := 0.0
+## Mass Shell (AbilityData.shield_burst_share): the shield ability whose
+## leftover bursts when the shield runs out, and the match time it must run
+## out by (a longer shield from someone else doesn't count).
+var shell_burst: AbilityData = null
+var shell_burst_until := 0.0
+## Event Horizon (PassiveData.slow_aura_radius): seconds to the next pulse.
+var _slow_aura_left := 0.0
 ## Field samples (PassiveData "Field samples"): how many this champion's
 ## team has collected for it, and the match time the next one drifts in.
 var samples_collected := 0
@@ -757,6 +764,8 @@ func _simulate(delta: float) -> void:
 		_tick_samples()
 	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs", "escort_aura"]:
 		_tick_aura(delta)
+	if data != null and data.passive != null and data.passive.slow_aura_radius > 0.0:
+		_tick_slow_aura(delta)
 	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
 		_phase_at = -1.0
 		if not _enemy_within(2.5):
@@ -2265,6 +2274,32 @@ func _on_stasis() -> void:
 	_dash_arrive = Callable()
 
 
+## Event Horizon: every quarter second, enemies (not structures or wards)
+## within slow_aura_radius are slowed by the passive's slow_pct for a moment,
+## so the slow holds while they stay near and fades soon after they leave.
+func _tick_slow_aura(delta: float) -> void:
+	_slow_aura_left -= delta
+	if _slow_aura_left > 0.0:
+		return
+	_slow_aura_left = 0.25
+	if not alive:
+		return
+	var p: PassiveData = data.passive
+	for e in Game.enemies_of(team):
+		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+			continue
+		if Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius + e.radius:
+			continue
+		e.apply_slow(p.slow_pct, 0.5)
+
+
+func _on_shield_expired(left: float) -> void:
+	var a := shell_burst
+	shell_burst = null
+	if a != null and Game.match_time <= shell_burst_until:
+		AbilityRunner.shell_burst(self, a, left)
+
+
 func _on_knocked() -> void:
 	cancel_recall()
 	dashing = false
@@ -2297,6 +2332,7 @@ func _on_death(killer) -> void:
 		pet.power_down()
 	_recast_until.clear()
 	_hunt_hits.clear()
+	shell_burst = null
 	dashing = false
 	_dash_arrive = Callable()
 	phase_until = 0.0

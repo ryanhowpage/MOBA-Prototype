@@ -341,7 +341,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Keel | Warden (melee) | Halcyon | Tow Cable: pull an ally toward you; they take less damage | Brace: shield an ally and yourself | Anchor Drop: delayed knock-up with a slowing shockwave |
 | Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Afterburn: speed boost | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
-| Monolith | Tank (melee) | Kestrel | Grav Well: circle around you that slows | Mass Shell: shield yourself | Displacement: knock nearby enemies away |
+| Monolith | Tank (melee) | Kestrel | Grav Well: circle around you that slows and pulls enemies in | Mass Shell: shield yourself; what's left bursts when it runs out | Gravity Hook: pull enemies within 4 m in to you |
 | Null | Assassin (melee) | Drifter | Blink: instant teleport that strikes where you land and shields you | Void Edge: empowered next attack that deals more damage to wounded targets | Fade: speed boost |
 | Rime | Tank (melee) | Drifter | Ice Lance: skillshot that slows | Cryo Field: lingering zone that slows | Frost Shell: shield yourself |
 | Rivet | Fighter (melee) | Kestrel | Rivet Slam: empowered next attack | Shoulder Check: dash in, hits where you land; slows | Second Wind: speed boost |

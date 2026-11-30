@@ -142,6 +142,10 @@ static func cast(ev: Dictionary) -> void:
 			whirl(root, rec, _scale(u))
 		"coil:W":
 			quake(root, rec, _scale(u), float(ev.get("dl", 0.25)))
+		"monolith:E":
+			gravity_hook(root, rec, _ability_radius(u, "E", 4.0))
+		"monolith:W":
+			mass_shell(u, rec, _scale(u), float(ev.get("dur", 3.0)))
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
 		dash_trail(u, rec)
 	match ak:
@@ -652,6 +656,8 @@ static func dress_area(area) -> void:
 	tel.mat = ground_decal(tel, Vector3.ZERO, rec, area.radius, STUN_EDGE if stuns else DAMAGE_EDGE, rec.ground if rec.ground != "" else "rings")
 	mark_zone(tel.mat, area.team, area.ability)
 	tel.mat.set_shader_parameter("progress", 0.0)
+	if area.fx_style == "monolith:R":
+		singularity_drag(tel, rec, area.radius, area.delay)
 	var s := motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [area.radius * 0.85, area.radius]
 	s["radial"] = -area.radius * 2.2
@@ -822,6 +828,93 @@ static func whirl(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	shock_ring(root, waist, rec.accent, 2.2, 0.3, 0.06)
 
 
+## `key`'s radius for Voyager `u` (its learned rank, talents included),
+## or `fallback` when it can't be read (a puppet without abilities).
+static func _ability_radius(u, key: String, fallback: float) -> float:
+	var ab = u.get("abilities")
+	if ab is Dictionary and ab.has(key) and ab[key] != null:
+		return float(ab[key].radius)
+	return fallback
+
+
+## Gravity Hook (Monolith's E): space folds in. A violet ring snaps in from
+## the hook's reach to Monolith, motes rush inward along it, and a dark core
+## flares at his feet as the caught enemies arrive.
+static func gravity_hook(root: Node3D, rec: Dictionary, r: float) -> void:
+	var s := motif_spec(rec, "aura", 1.0)
+	s["ring"] = [r * 0.9, r]
+	s["ring_axis"] = Vector3.UP
+	s["pos"] = Vector3(0, 0.5, 0)
+	s["radial"] = -r * 9.0
+	s["speed"] = 0.0
+	s["gravity"] = Vector3.ZERO
+	s["life"] = 0.3
+	s["once"] = true
+	s["amount"] = clampi(int(r * 12.0), 24, 64)
+	var p := particles(root, s)
+	p.tangential_accel_min = 18.0
+	p.tangential_accel_max = 18.0
+	collapse_ring(root, Vector3(0, 0.08, 0), rec.accent, r, 0.3, 0.12)
+	flash(root, Vector3(0, 0.9, 0), rec.color.darkened(0.3), 1.1, 0.35)
+
+
+## Mass Shell (Monolith's W): hexagonal plates lock around him for the
+## shield's length; the burst when it runs out is shell_burst below.
+static func mass_shell(u, rec: Dictionary, sc: float, _dur: float) -> void:
+	var root := spawn_root(u.global_position, 0.6)
+	if root == null:
+		return
+	nova(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.3 * sc, 0.4, 1.0)
+	var s := motif_spec(rec, "aura", sc, true)
+	s["ring"] = [1.1 * sc, 1.25 * sc]
+	s["radial"] = -2.0
+	s["speed"] = 0.3
+	s["life"] = 0.35
+	s["once"] = true
+	s["amount"] = 18
+	particles(root, s)
+
+
+## Mass Shell bursting as it runs out: the plates blow outward in a hard
+## hexagonal shockwave out to the burst's reach.
+static func shell_burst(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	if not _ok(u):
+		return
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var sc := _scale(u)
+	var root := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 0.9)
+	if root == null:
+		return
+	nova(root, Vector3(0, 1.0 * sc, 0), rec.accent, 2.0 * sc, 0.3, 1.0)
+	shock_ring(root, Vector3(0, 0.1, 0), rec.color, 3.0, 0.35, 0.18)
+	var b := motif_spec(rec, "burst", sc, true)
+	b["pos"] = Vector3(0, 1.0 * sc, 0)
+	b["tex"] = "shard"
+	b["amount"] = 26
+	b["speed"] = 6.0
+	particles(root, b)
+
+
+## Singularity charging (Monolith's R): two spiral arms of motes wind in
+## from the rim to the center for the whole charge, showing the drag pull.
+static func singularity_drag(parent: Node3D, rec: Dictionary, r: float, delay: float) -> void:
+	for accent in [false, true]:
+		var s := motif_spec(rec, "aura", 1.0, accent)
+		s["ring"] = [r * 0.8, r]
+		s["ring_axis"] = Vector3.UP
+		s["pos"] = Vector3(0, 0.25, 0)
+		s["radial"] = -r * 2.4
+		s["speed"] = 0.0
+		s["gravity"] = Vector3.ZERO
+		s["life"] = clampf(delay, 0.4, 1.0)
+		s["amount"] = clampi(int(r * 10.0), 16, 48)
+		var p := particles(parent, s)
+		var turn := 9.0 if accent else -9.0
+		p.tangential_accel_min = turn
+		p.tangential_accel_max = turn
+
+
 ## A two-fisted ground slam (Coil's Polar Slam): charge gathers at the fists
 ## while the slam winds up for `delay`, then the ground cracks, dust and
 ## sparks jump and a hard ring rolls out.
@@ -924,6 +1017,31 @@ static func shock_ring(root: Node3D, pos: Vector3, col: Color, radius: float, li
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("radius", v), 0.15, 0.95, life) \
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, life).set_ease(Tween.EASE_IN)
+	return mi
+
+
+## shock_ring in reverse: a ring that starts `radius` wide and collapses
+## onto its center (Monolith's Gravity Hook).
+static func collapse_ring(root: Node3D, pos: Vector3, col: Color, radius: float, life := 0.3, width := 0.1) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2, 2)
+	mi.mesh = pm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = RING_SHADER
+	m.set_shader_parameter("color", col)
+	m.set_shader_parameter("width", width)
+	m.set_shader_parameter("radius", 0.95)
+	m.set_shader_parameter("alpha", 1.0)
+	mi.material_override = m
+	mi.position = pos + Vector3(0, 0.07, 0)
+	mi.scale = Vector3(radius, 1.0, radius)
+	root.add_child(mi)
+	var tw := mi.create_tween().set_parallel()
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("radius", v), 0.95, 0.08, life) \
+		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.2, life).set_ease(Tween.EASE_IN)
 	return mi
 
 

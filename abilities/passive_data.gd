@@ -186,6 +186,9 @@ extends Resource
 @export var idle_time := 4.0
 @export var regen_pct := 0.0
 @export var ally_regen_pct := 0.0
+## Any passive: enemies within this many meters of you are slowed by
+## `slow_pct` while they stay there (Monolith's Event Horizon). 0 = none.
+@export var slow_aura_radius := 0.0
 
 @export_group("Pack hunt")
 ## pack_hunt: how close together the two hits must land, and how long the

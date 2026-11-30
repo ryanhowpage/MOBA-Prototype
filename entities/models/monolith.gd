@@ -54,8 +54,43 @@ func _pose(delta: float) -> void:
 	_legs[1].rotation.x = leg_b.x
 	_core_mat.emission_energy_multiplier = 2.2 + windup_blend * 1.5 + cast_pulse * 5.0
 	_orbit += delta * (0.5 + cast_pulse * 3.0)
+	# Each spell has its own pose over the cast pulse (t runs 0 to 1 across
+	# about 0.45 s); `reach` is how far out the debris orbits (1 = resting).
+	var t := 1.0 - cast_pulse
+	var env := ease01(cast_pulse * 2.5)
+	var reach := 1.0 + cast_pulse * 0.7
+	var lift := 0.0
+	var key := cast_key if cast_pulse > 0.0 else ""
+	match key:
+		"Q":
+			# Grav Well: the slab rocks back, then stamps down; the debris
+			# drops and is dragged in tight as the well lands.
+			var stamp := ease01((t - 0.3) * 5.0)
+			_slab.rotation.x += lerpf(-0.12, 0.2, stamp) * env
+			_slab.position.y -= 0.1 * stamp * env
+			reach = lerpf(1.5, 0.55, stamp)
+			lift = -0.35 * stamp * env
+		"W":
+			# Mass Shell: the debris snaps in close and locks around the slab
+			# like armor plates; the slab braces low.
+			reach = lerpf(1.0, 0.45, ease01(t * 4.0))
+			_slab.position.y -= 0.06 * env
+			_slab.rotation.x -= 0.05 * env
+		"E":
+			# Gravity Hook: the debris flings out to the hook's reach, then
+			# yanks back in as the slab lurches backward, hauling on it.
+			var out := ease01(t * 5.0)
+			var back := ease01((t - 0.25) * 4.0)
+			reach = lerpf(lerpf(1.0, 3.2, out), 0.6, back)
+			_slab.rotation.x += lerpf(0.15 * out, -0.22, back) * env
+		"R":
+			# Singularity: the slab tilts its core skyward and the debris
+			# climbs above it in a tightening spiral while the well charges.
+			_slab.rotation.x -= 0.28 * env
+			reach = lerpf(1.6, 0.4, ease01(t * 1.4))
+			lift = 1.2 * env
 	for i in _debris.size():
 		var d := _debris[i]
 		d.rotation.y = _orbit * (1.0 if i % 2 == 0 else -0.8) + i * 1.6
-		var r := 1.0 + cast_pulse * 0.7
-		d.scale = Vector3(r, 1, r)
+		d.scale = Vector3(reach, 1, reach)
+		d.position.y = 0.9 + i * 0.3 + lift * (0.6 + i * 0.25)

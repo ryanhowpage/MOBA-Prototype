@@ -1103,8 +1103,9 @@ func _try_abilities(hp_ratio: float) -> bool:
 						return champ.begin_charge(k, champ.global_position, 0.0)
 					continue
 				if a.knockback < 0.0:
-					# A pull: drag in an enemy who is in reach but not yet in melee.
-					if dist > 2.5 and dist <= a.radius + enemy.radius - 0.3 and hp_ratio > 0.5:
+					# A pull: drag in an enemy Voyager who is in reach but not yet
+					# in melee (Gravity Hook), not a minion.
+					if enemy.is_champion and dist > 2.5 and dist <= a.radius + enemy.radius - 0.3 and hp_ratio > 0.5:
 						return champ.cast(k, champ.global_position)
 					continue
 				# Peel when hurt, or knock away an enemy already on top of it.
