@@ -73,6 +73,7 @@ const ACTIONS := [
 	["toggle_controls", "Controls reminder", "Interface", "match"],
 	["pause_match", "Pause / resume (online tournament)", "Interface", "match"],
 	["playtest_note", "Playtest note (with screenshot)", "Interface", "match"],
+	["practice_panel", "Practice Range panel", "Interface", "match"],
 	["audio_settings", "Settings", "Interface", "match"],
 	["toggle_fullscreen", "Fullscreen", "Interface", "match"],
 	["champion_select", "Voyager select (single player)", "Interface", "match"],

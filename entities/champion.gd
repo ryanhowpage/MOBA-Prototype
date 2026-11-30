@@ -1114,9 +1114,10 @@ func at_fountain() -> bool:
 
 
 ## True when the shop lets this champion buy, sell and undo: inside their own
-## fountain, or anywhere while dead and waiting to respawn.
+## fountain, or anywhere while dead and waiting to respawn (and anywhere in
+## the Practice Range with Free items on).
 func can_shop() -> bool:
-	return not alive or at_fountain()
+	return not alive or at_fountain() or (is_player and Game.practice != null and Game.practice.shop_anywhere())
 
 
 # ---------------------------------------------------------------- orders
@@ -1478,8 +1479,11 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	_dash_origin = global_position if a.kind == "engage_dash" else null
 	_recast_point = target_point
 	var fed := _spend_feed(a)
+	var was_source = Unit.pending_source
+	Unit.pending_source = a
 	for c in stance_casts(fed):
 		AbilityRunner.execute(self, c, target_point)
+	Unit.pending_source = was_source
 	if a.swaps_stance:
 		swap_stance()
 	if a.kind == "pet_heel":
@@ -1539,7 +1543,10 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	if model != null:
 		model.cast_key = ""
 		model.on_cast(a.kind)
+	var was_source = Unit.pending_source
+	Unit.pending_source = a
 	AbilityRunner.execute(self, a, target_point)
+	Unit.pending_source = was_source
 	inventory_changed.emit(self)
 	return true
 
@@ -1638,7 +1645,10 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	if s.kind != "revive" and s.kind != "transit":
 		cancel_recall()
 	var done := func() -> void: start_spell_cooldown(index)
+	var was_source = Unit.pending_source
+	Unit.pending_source = s
 	last_spell_error = SpellRunner.run(self, s, target_point, done)
+	Unit.pending_source = was_source
 	if last_spell_error != "":
 		return false
 	seen_spells[index] = true

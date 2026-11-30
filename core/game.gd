@@ -157,6 +157,9 @@ var team_systems = null
 var synergies = null
 ## Team pings this match (core/pings.gd), made on first use by Pings.ensure().
 var pings = null
+## The Practice Range (core/practice_range.gd) while one runs, else null. Its
+## meter gets every hit, heal and shield (MatchStats) for the per-ability readout.
+var practice = null
 
 
 func _ready() -> void:
@@ -204,6 +207,7 @@ func reset() -> void:
 	team_systems = null
 	synergies = null
 	pings = null
+	practice = null
 	show_enemy_cooldowns = false
 	map_id = ""
 	Crits.reset()
@@ -853,6 +857,7 @@ func _setup_input() -> void:
 	_add_key("toggle_controls", KEY_F2)
 	_add_key("pause_match", KEY_F9)
 	_add_key("playtest_note", KEY_F3)
+	_add_key("practice_panel", KEY_F4)
 	_add_key("toggle_fullscreen", KEY_F11)
 	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
 	# The player's own keys (Settings > Key bindings) replace these defaults.

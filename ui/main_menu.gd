@@ -2,7 +2,8 @@ class_name MainMenu
 extends Control
 ## The first screen (menu.tscn): Single Player (click it and a dropdown of
 ## maps opens under it: Relay Prime 5v5, The Delta 3v3v3 or The Spire, the
-## small modes from 1v1 to 4v4), Multiplayer,
+## small modes from 1v1 to 4v4), Practice Range (core/practice_range.gd),
+## Multiplayer,
 ## Champions, Items and builds, Patch notes (ui/patch_notes_screen.gd),
 ## Settings, Feedback / Report bug
 ## (ui/feedback_form.gd), Quit. The build's version, commit and network
@@ -35,6 +36,7 @@ extends Control
 ## --port=7777`), it skips the menu and runs a dedicated server instead.
 
 const OFFLINE_SCENE := "res://main.tscn"
+const PRACTICE_SCENE := "res://practice.tscn"
 const ONLINE_SCENE := "res://net/client.tscn"
 const LOBBY_SCENE := "res://net/lobby.tscn"
 const SERVER_SCENE := "res://net/server.tscn"
@@ -193,6 +195,9 @@ func _build() -> void:
 	_main_box.add_theme_constant_override("separation", 12)
 	col.add_child(_main_box)
 	_main_box.add_child(_single_player_button())
+	var practice := _button("Practice Range", open_practice_range)
+	practice.tooltip_text = "Try any Voyager's kit on training dummies: no cooldowns, free items, bots and a damage meter"
+	_main_box.add_child(practice)
 	_main_box.add_child(_button("Multiplayer", _show_join))
 	_main_box.add_child(_button("Voyagers", open_champions))
 	_main_box.add_child(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())))
@@ -450,6 +455,14 @@ func _open_offline(id: String) -> void:
 		Game.picked_team_size = mini(small, setup.max_team_size())
 	Game.picked_champion = null
 	get_tree().change_scene_to_file(OFFLINE_SCENE)
+
+
+## Opens the Practice Range (practice.tscn, core/practice_range.gd) with the
+## Voyager you practiced last (the first one the first time).
+func open_practice_range() -> void:
+	_save_config(_address.text.strip_edges(), int(_port.value))
+	Game.picked_champion = PracticeRange.last_pick
+	get_tree().change_scene_to_file(PRACTICE_SCENE)
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.

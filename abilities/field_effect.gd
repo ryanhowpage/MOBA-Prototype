@@ -68,7 +68,10 @@ func _tick() -> void:
 			if crit_here:
 				amount *= Crits.spell_mult(src)
 			Unit.pending_crit = Crits.SPELL if crit_here else Crits.NONE
+			var was_source = Unit.pending_source
+			Unit.pending_source = ability
 			var dealt: float = e.take_damage(amount, src, AbilityRunner.damage_type_of(ability))
+			Unit.pending_source = was_source
 			Unit.pending_crit = Crits.NONE
 			AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
 			AbilityRunner.notify_hit(src, e)
