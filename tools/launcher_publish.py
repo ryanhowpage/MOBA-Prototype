@@ -49,7 +49,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-DEFAULT_ENV_FILE = os.path.join(os.path.expanduser("~"), ".moba-secrets", "launcher-storage.env")
+# Ryan's PC keeps the keys in ~/.moba-secrets; cloud threads have them in the
+# project's .secrets folder.
+DEFAULT_ENV_FILE = next((p for p in (
+    os.path.join(os.path.expanduser("~"), ".moba-secrets", "launcher-storage.env"),
+    "/mnt/project-files/.secrets/launcher-storage.env") if os.path.isfile(p)),
+    os.path.join(os.path.expanduser("~"), ".moba-secrets", "launcher-storage.env"))
 CHANNELS = ("main", "beta")
 # Never shipped through the launcher: split zips, helper scripts, install records.
 DEFAULT_EXCLUDES = ["*.zip", "*.zip.part*", "join-parts.bat", ".relay-install.json",

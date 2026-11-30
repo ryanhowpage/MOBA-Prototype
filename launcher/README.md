@@ -40,11 +40,20 @@ launcher/RelayLauncher.exe             stable download link for new players
 Everything in the bucket is public-read (the game files aren't secret). Only
 publishing needs the keys, and they stay on Ryan's PC.
 
-### One-time setup (Ryan)
+### Setup (done 2026-11-30)
+
+Standard Object Storage `relay-updates` in New York (`ewr1.vultrobjects.com`,
+$18/month, 1 TB storage and 1 TB transfer included), bucket `relay-updates`.
+The launcher's address is `https://ewr1.vultrobjects.com/relay-updates/`. The
+keys are in the project's `.secrets/launcher-storage.env` (cloud threads); copy
+that file to `C:\Users\ryanh\.moba-secrets\` to publish from the PC. Note the
+cloud containers can't reach vultrobjects.com, so publishing runs on Ryan's PC.
+
+### Setting it up again from scratch
 
 1. In the Vultr dashboard: **Products → Cloud Storage → Object Storage → Add
    Object Storage**. Pick the location closest to Chicago, the Standard tier,
-   label it `relay-updates`, and add it (about $6 a month).
+   label it `relay-updates`, and add it ($18 a month; the $6 Archival tier is for rarely read files).
 2. Open it. On **Overview**, note the **Hostname** (like
    `ewr1.vultrobjects.com`) and the **Access Key** and **Secret Key**.
 3. On the **Buckets** tab, **Create Bucket** named `relay-updates` (or any
