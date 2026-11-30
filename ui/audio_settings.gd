@@ -1,8 +1,8 @@
 class_name AudioSettings
 extends CanvasLayer
 ## The Settings panel, opened and closed with F10, and with Esc in a match
-## (Esc closes it anywhere). In a match it also has Leave Match, which opens
-## the match scene's leave box (ui/leave_prompt.gd).
+## (Esc closes it anywhere). In a match it also has a Match row with what the
+## old Esc box had: Resume (close), Leave Match and Quit To Desktop.
 ## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
 ## switch), a Brightness slider for the match picture and an Antialiasing
 ## quality picker. Combat text: damage numbers and "+N gold" on last hits
@@ -14,7 +14,8 @@ extends CanvasLayer
 ## autoload (core/audio.gd), so it works on every screen.
 
 ## The match scene (core/main.gd, net/client_world.gd) joins this group and
-## has `open_leave_prompt()`; Leave Match shows only while one is in the tree.
+## has `leave_match()`, `quit_to_desktop()` and `leave_note()`; the Match row
+## shows only while one is in the tree.
 const LEAVE_GROUP := "match_leave"
 
 const LABELS := {"Master": "Master", "SFX": "Effects", "UI": "Interface", "Music": "Music", "Voice": "Voice"}
@@ -27,6 +28,8 @@ var _brightness: HSlider
 var _antialiasing: OptionButton
 var _damage_numbers: CheckBox
 var _gold_popups: CheckBox
+var _match_heading: Label
+var _match_row: HBoxContainer
 var _leave_match: Button
 ## Settings > Camera switches, key -> CheckBox.
 var _camera_boxes := {}
@@ -177,13 +180,21 @@ func _ready() -> void:
 	keys.pressed.connect(open_keybinds)
 	box.add_child(keys)
 
-	_leave_match = Button.new()
-	_leave_match.name = "SettingsLeaveMatch"
-	_leave_match.text = "Leave Match..."
-	_leave_match.tooltip_text = "Leave the match or quit to desktop (asks first)."
+	_match_heading = _heading("Match")
+	box.add_child(_match_heading)
+	_match_row = HBoxContainer.new()
+	_match_row.add_theme_constant_override("separation", 8)
+	box.add_child(_match_row)
+	var resume := _row_button("Resume", "SettingsResume")
+	resume.tooltip_text = "Close Settings and keep playing."
+	resume.pressed.connect(func() -> void: set_open(false))
+	_leave_match = _row_button("Leave Match", "SettingsLeaveMatch")
 	_leave_match.pressed.connect(_on_leave_match)
-	_leave_match.visible = false
-	box.add_child(_leave_match)
+	var quit := _row_button("Quit To Desktop", "SettingsQuitToDesktop")
+	quit.tooltip_text = "Close the game."
+	quit.pressed.connect(_on_quit_to_desktop)
+	_match_heading.visible = false
+	_match_row.visible = false
 
 	var hint := Label.new()
 	hint.text = "F11 or Alt+Enter: fullscreen.  F10 or Esc to close"
@@ -215,11 +226,28 @@ func _match_scene() -> Node:
 	return n if n != null and n.has_method("open_leave_prompt") else null
 
 
+func _row_button(text: String, node_name: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.name = node_name
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_row.add_child(b)
+	return b
+
+
 func _on_leave_match() -> void:
 	var scene := _match_scene()
 	set_open(false)
 	if scene != null:
-		scene.open_leave_prompt()
+		scene.leave_match()
+
+
+func _on_quit_to_desktop() -> void:
+	var scene := _match_scene()
+	if scene != null:
+		scene.quit_to_desktop()
+	else:
+		get_tree().quit()
 
 
 func is_open() -> bool:
@@ -243,7 +271,11 @@ func set_open(open: bool) -> void:
 		_antialiasing.select(Display.antialiasing)
 		_damage_numbers.set_pressed_no_signal(Display.damage_numbers)
 		_gold_popups.set_pressed_no_signal(Display.gold_popups)
-		_leave_match.visible = _match_scene() != null
+		var scene := _match_scene()
+		_match_heading.visible = scene != null
+		_match_row.visible = scene != null
+		if scene != null:
+			_leave_match.tooltip_text = scene.leave_note()
 		# Center it on the screen (anchors alone keep its top-left corner there).
 		_panel.reset_size()
 		_panel.position = (_panel.get_viewport_rect().size - _panel.size) * 0.5

@@ -150,8 +150,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		Audio.toggle_settings()
 
 
-## The Leave Match box (Leave Match, Quit to Desktop, Stay). Opened from the
-## Settings panel's Leave Match button.
+## Settings > Leave Match: back to the main menu. If the menu can't be
+## loaded, the leave box comes up saying why, with Quit To Desktop.
+func leave_match() -> void:
+	if _to_main_menu():
+		return
+	open_leave_prompt()
+	if _leave != null:
+		_leave.fail()
+
+
+## Settings > Quit To Desktop.
+func quit_to_desktop() -> void:
+	get_tree().quit()
+
+
+## Settings > Leave Match's tooltip.
+func leave_note() -> String:
+	return "Back to the main menu. The match ends."
+
+
+## The leave box (Leave Match, Quit To Desktop, Stay); shown by leave_match()
+## when the main menu can't be loaded.
 func open_leave_prompt() -> void:
 	if _leave != null or not _started:
 		return
