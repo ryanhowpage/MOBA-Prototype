@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Jungle bots play Accretor and Rover properly",
+			"notes": [
+				"Fixed: a jungle bot playing Accretor barely used its kit on camps and fell behind other junglers. Jungle bots now Roll (and Rover's Ram) through monsters, harden with Dense while a camp hits them, and Gather debris through the monster when there is any.",
+				"Fixed: bots learn Accretor's Gather last, since it does nothing until there is debris to pull, and level Roll first. No stats changed."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Fixes for the new BETA Voyagers",
 			"notes": [
 				"Fix: Photon, Albedo and Mirage abilities (Mirror, Mirror Step, the laser, Mirror Plate, the domes and Decoy) now have a fallback cast sound.",

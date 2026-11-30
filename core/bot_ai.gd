@@ -296,7 +296,11 @@ func _spend_one_point() -> bool:
 	var tier: TalentTier = champ.pending_talent_tier()
 	if tier != null and champ.order_pick_talent(_pick_talent(tier)):
 		return true
-	for k in champ.ability_order:
+	# Unlearned abilities first, one point each. Gather does nothing until
+	# there is debris to pull, so it waits until the others have a rank.
+	var first: Array = champ.ability_order.filter(func(k): return champ.base_abilities[k].kind != "gather")
+	first.append_array(champ.ability_order.filter(func(k): return champ.base_abilities[k].kind == "gather"))
+	for k in first:
 		if champ.ability_rank(k) == 0 and champ.order_level_ability(k):
 			return true
 	var order: Array = Array(champ.data.skill_priority) if not champ.data.skill_priority.is_empty() else champ.ability_order
