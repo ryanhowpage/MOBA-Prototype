@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Main menu: website button",
+			"notes": [
+				"New: a globe button in the bottom-left corner of the main menu, opposite the Discord button, opens the Ryan's Relay website (relaymoba.com) in your browser. Quit stays centered between them."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Launcher shows its version",
 			"notes": [
 				"The launcher's own version now shows in a badge next to the Ryan's Relay logo and in the window title, so you can tell at a glance which launcher you have."
