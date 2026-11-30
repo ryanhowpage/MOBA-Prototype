@@ -10,6 +10,7 @@
 				"New Voyager: Redshift, The Afterimage (Drifter assassin). Passive Lag: every dash leaves an afterimage where she started for 1.5 s; it looks like her and wastes the first enemy hit on it, then pops. Q Slip: dash 4 m and cut everything on the path; resets on a takedown. W Blur: 35/40/45% move speed for 2 s. E Recall Image: swap places with her afterimage. R Light Delay: mark an enemy; 2 s later they take 150/250/350 +120% bonus KIN kinetic damage, +30% for each Slip that hit them meanwhile.",
 				"Kit changes from the roadmap: Sable's R is named Dead of Night (Wane already has Nightfall), and Step marks on arrival instead of dealing damage. Ferrous Skin gives both Kinetic Resist and Energy Resist. Redshift's Blur is plain move speed, since Voyagers already walk through units. Bots aren't fooled by afterimages, though bots and towers may still shoot them.",
 				"Each of the three has its own model, four cast animations, a death animation, ability effects, sounds, icons, a portrait, talents, item builds and bot play, and all of it works online. New status looks: Night-marked (pips over the target) and Magnetized.",
+				"Bug fix: Sable, Ferrite and Redshift's abilities have a fallback cast sound (used when a Voyager's own sound is missing), like every other ability.",
 				"Bug fix: ability tooltips now show bonus Kinetic ratios (for example Corvid's and Sable's \"+90% bonus KIN\"). They were added to the damage but left out of the text.",
 				"Network protocol 55: BETA servers and clients must both be this build."
 			]
