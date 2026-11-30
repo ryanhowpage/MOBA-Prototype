@@ -319,6 +319,10 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 		m.make_super(layout.super_minion_hp_mult, layout.super_minion_damage_mult)
 	if not mults.is_empty():
 		m.reinforce(mults["hp"], mults["damage"])
+	# Per-mode lane gold (ModeRules.minion_gold_mult; The Delta pays more).
+	var gold_mult: float = Game.mode_rules().minion_gold_mult
+	if gold_mult != 1.0:
+		m.gold_value = int(round(m.gold_value * gold_mult))
 	add_child(m)
 	var spawns: Array = map_info[team]["minion_spawns"]
 	var spawn: Vector3 = spawns[lane_index]
