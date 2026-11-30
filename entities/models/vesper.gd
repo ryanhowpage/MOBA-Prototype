@@ -13,6 +13,10 @@ var _mine: Node3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "aim:r", "W": "throw:l", "E": "power", "R": "raise"}
+	death_style = "back"
 	humanoid({"hip": 0.9, "hip_w": 0.12, "leg_w": 0.13, "torso_w": 0.4, "torso_h": 0.5, "torso_d": 0.26, "head_r": 0.15, "arm_len": 0.55})
 	stride = 0.45
 	part(box(0.2, 0.035, 0.05), mat_core, Vector3(0, 0.02, 0.13), Vector3.ZERO, Vector3.ONE, head)

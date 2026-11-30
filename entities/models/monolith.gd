@@ -13,6 +13,10 @@ var _orbit := 0.0
 
 
 func _build() -> void:
+	# Grav Well, Mass Shell, Gravity Hook and Singularity each have their own
+	# pose in _pose(); the death topples the slab flat.
+	custom_casts = ["Q", "W", "E", "R"]
+	death_style = "topple"
 	hip_height = 0.45
 	stride = 0.42
 	step_scale = 1.7

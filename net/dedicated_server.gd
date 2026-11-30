@@ -169,7 +169,9 @@ signal disconnected
 ## 45: fountain turrets: unit kind "fountain_turret".
 ## 46: competition: rpc_pause, rpc_lobby_rules, rpc_series_reset, a password
 ##     on rpc_hello / rpc_spectate, and "comp" in the lobby message.
-const PROTOCOL_VERSION := 46
+## 47: snapshot rows carry a second status word, flags2 (mask bit 512), for
+##     the roadmap Voyagers' statuses (StatusFx.FLAGS2).
+const PROTOCOL_VERSION := 47
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -205,7 +207,8 @@ const MAX_ITEM_ID_LENGTH := 64
 const MAX_TEAM_SIZE := 5
 const CHAMPION_DIR := "res://data/"
 
-## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level, mana].
+## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2].
+## flags2 is a second u32 of status bits (StatusFx.FLAGS2), since `flags` is full.
 ## On the wire each row is packed into bytes (see _pack_row): the net id, a
 ## bit mask, then only the fields that changed since the last row this peer
 ## was sent, with positions in 1/32 m, facing in 1/10000 rad and health and
@@ -213,11 +216,11 @@ const CHAMPION_DIR := "res://data/"
 ## sent whole every FULL_EVERY ticks in case a packet was lost. A message
 ## holds at most SNAPSHOT_BYTES bytes so it fits in one UDP packet. Clients
 ## get whole rows back as arrays through `snapshot_received`.
-const ROW_SIZE := 10
+const ROW_SIZE := 11
 const SNAPSHOT_BYTES := 1000
 const POS_SCALE := 32.0
 const ANGLE_SCALE := 10000.0
-const ROW_ALL := 0x1FF
+const ROW_ALL := 0x3FF
 ## Private state (gold, cooldowns...) goes out every this many ticks: only
 ## the keys that changed, with all of it every PRIVATE_FULL_EVERY sends.
 const PRIVATE_EVERY := 3
@@ -1369,13 +1372,13 @@ static func _key_changed(state: Dictionary, last: Dictionary, k) -> bool:
 
 
 ## A snapshot row rounded to what the wire carries:
-## [id, x, z, facing, hp, max_hp, flags, shield, level, mana]. Health and
+## [id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2]. Health and
 ## shield are whole points, rounded up so a living unit never shows 0. Mana
 ## is the share of a champion's mana left, in 1/255ths (0 for other units).
 static func _quantize_row(id: int, u) -> Array:
 	return [id, roundi(u.global_position.x * POS_SCALE), roundi(u.global_position.z * POS_SCALE),
 		roundi(wrapf(u.rotation.y, -PI, PI) * ANGLE_SCALE), _points(u.hp), maxi(1, roundi(u.max_hp)), _flags_of(u),
-		_points(u.shield), u.level if u.is_champion else 0, _mana_byte(u)]
+		_points(u.shield), u.level if u.is_champion else 0, _mana_byte(u), StatusFx.extra_flags2(u)]
 
 
 ## Health or shield as whole points for the wire (rounded up, 0..65535).
@@ -1401,10 +1404,10 @@ static func _changed_mask(row: Array, last: Array) -> int:
 ## Bytes for one row: the id (u16 below 32768, otherwise two u16 with the
 ## top bit set on the first), u16 mask, then the masked fields: x and z as
 ## s16 (1/32 m), facing s16 (1/10000 rad), hp and max_hp u16, flags u32,
-## shield u16, level u8, mana u8 (share of max in 1/255ths).
+## shield u16, level u8, mana u8 (share of max in 1/255ths), flags2 u32.
 static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 	var b := PackedByteArray()
-	b.resize(24)
+	b.resize(28)
 	var id: int = row[0]
 	var at := 0
 	if id < 0x8000:
@@ -1431,6 +1434,8 @@ static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 		b.encode_u8(at, row[8]); at += 1
 	if mask & 256:
 		b.encode_u8(at, row[9]); at += 1
+	if mask & 512:
+		b.encode_u32(at, row[10]); at += 4
 	b.resize(at)
 	return b
 
@@ -2933,7 +2938,7 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 		var r: Array = cache.get(id, [])
 		var whole := mask == ROW_ALL
 		if r.is_empty():
-			r = [id, 0.0, 0.0, 0.0, 0.0, 1.0, 0, 0.0, 0, 0]
+			r = [id, 0.0, 0.0, 0.0, 0.0, 1.0, 0, 0.0, 0, 0, 0]
 		else:
 			r = r.duplicate()
 		if mask & 1:
@@ -2954,6 +2959,8 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 			r[8] = packed.decode_u8(at); at += 1
 		if mask & 256:
 			r[9] = packed.decode_u8(at); at += 1
+		if mask & 512:
+			r[10] = packed.decode_u32(at); at += 4
 		if whole or cache.has(id):
 			cache[id] = r
 			rows.append(r)

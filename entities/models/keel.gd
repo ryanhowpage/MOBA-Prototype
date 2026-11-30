@@ -9,6 +9,10 @@ var _ring_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "pull:r", "W": "bless:l", "E": "slam", "R": "guard"}
+	death_style = "back"
 	humanoid({"hip": 0.95, "hip_w": 0.14, "torso_w": 0.48, "torso_h": 0.58, "torso_d": 0.3, "head_r": 0.15, "arm_len": 0.6})
 	arm_swing = 0.2
 	stride = 0.45
