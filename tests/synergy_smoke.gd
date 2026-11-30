@@ -43,11 +43,21 @@ const LIVE := ["astronaut", "ballast", "beepis", "bloom", "breach", "bulkhead", 
 	"regolith", "rime", "rivet", "salvor", "shear", "vesper"]
 
 
+## The file names (ids) of every Voyager in data/.
+func _all_voyagers() -> Array:
+	var out := []
+	for f in DirAccess.get_files_at("res://data/"):
+		var file := f.trim_suffix(".remap")
+		if file.ends_with(".tres") and load("res://data/" + file) is ChampionData:
+			out.append(file.get_basename())
+	return out
+
+
 ## Every bond names two different real Voyagers, no pair or name repeats,
 ## every bonus is a buff, and every live Voyager has at least one bond.
 func _check_all_bonds() -> void:
 	var all := Synergies.load_all()
-	_check(all.size() >= 27, "%d bond files load" % all.size())
+	_check(all.size() >= 66, "%d bond files load" % all.size())
 	var names := {}
 	var pairs := {}
 	var count := {}
@@ -86,6 +96,11 @@ func _check_all_bonds() -> void:
 	_check(bad.is_empty(), "bond files are sound %s" % str(bad))
 	var lonely := LIVE.filter(func(id): return count.get(id, 0) < 2)
 	_check(lonely.is_empty(), "every live Voyager has at least two bonds %s" % str(lonely))
+	# Second pass: every Voyager in data/, roadmap ones included, has two.
+	var every := _all_voyagers()
+	_check(every.size() >= 57, "%d Voyagers in data/" % every.size())
+	var alone := every.filter(func(id): return count.get(id, 0) < 2)
+	_check(alone.is_empty(), "every Voyager has at least two bonds %s" % str(alone))
 	var load_c := func(id): return load("res://data/%s.tres" % id)
 	var tow := Synergies.bonds_for([load_c.call("salvor"), load_c.call("ballast"), load_c.call("coil")]).map(func(s): return s.display_name)
 	tow.sort()

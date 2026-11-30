@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/monolith.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/magnetar.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+display_name = "Collapsing Field"
+description = "Magnetar's abilities erupt on a target Monolith slowed or stunned: 70 + 9 per level extra energy damage, every 8 s."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "combo"
+combo_damage = 70.0
+combo_damage_per_level = 9.0
+combo_damage_type = "energy"
+combo_cooldown = 8.0
+combo_any_cc = true

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/albedo.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/bulkhead.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+display_name = "Blast Shield"
+description = "Halcyon's two front-line plates: +8 Kinetic Resist and +8 Energy Resist for both while within 7 m."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "proximity"
+range = 7.0
+stats = {"armor": 8.0, "energy_resist": 8.0}
