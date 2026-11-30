@@ -196,7 +196,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	var salvage := layout.world(layout.salvage_pit, Game.TEAM_BLUE)
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	_pit(parent, salvage, layout.pit_radius, "SALVAGE DRONES")
-	_pit(parent, relay, layout.pit_radius, "RELAY GATE")
+	_pit(parent, relay, layout.pit_radius, "RELAY GATE", true)
 	# The Relay gate portal stands in its pit (visual only for now).
 	var gate := NpcModels.relay_gate()
 	parent.add_child(gate)
@@ -289,7 +289,10 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int) -> void:
 
 
 ## An objective pit: a sunken hex pad with a glowing neutral rim and a label.
-static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:
+## The Relay gate's pit (`relay`) gets the Relay floor (the same plate as the
+## arena, see RelayArena.floor_material) and a raised outer lip, so it never
+## reads as lane or jungle deck. Both are visual only: units walk over them.
+static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay := false) -> void:
 	var pad := MeshInstance3D.new()
 	var hex := CylinderMesh.new()
 	hex.radial_segments = 6
@@ -298,7 +301,10 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:
 	hex.height = 0.04
 	pad.mesh = hex
 	pad.position = pos + Vector3(0, 0.02, 0)
-	pad.material_override = Unit.make_ground_mat(Color(DarkRelay.HULL_EDGE, 0.85))
+	pad.material_override = RelayArena.floor_material(r, true) if relay else Unit.make_ground_mat(Color(DarkRelay.HULL_EDGE, 0.85))
+	if relay:
+		pad.name = "RelayPitFloor"
+		_pit_lip(parent, pos, r)
 	parent.add_child(pad)
 
 	var rim := MeshInstance3D.new()
@@ -323,3 +329,32 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:
 	l.outline_size = 8
 	l.position = pos + Vector3(0, 0.6, r + 0.8)
 	parent.add_child(l)
+
+
+## The Relay gate pit's edge: a low hex lip just outside the pad, its top
+## glowing, so the pit reads as sunk into the deck. Visual only.
+static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
+	var lip := MeshInstance3D.new()
+	lip.name = "RelayPitEdge"
+	var ring := TorusMesh.new()
+	ring.ring_segments = 6
+	ring.rings = 6
+	ring.inner_radius = r + 0.05
+	ring.outer_radius = r + 0.55
+	lip.mesh = ring
+	lip.position = pos + Vector3(0, 0.02, 0)
+	lip.scale.y = 0.45
+	lip.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
+	parent.add_child(lip)
+	var glow := MeshInstance3D.new()
+	var g := TorusMesh.new()
+	g.ring_segments = 6
+	g.rings = 6
+	g.inner_radius = r + 0.42
+	g.outer_radius = r + 0.52
+	glow.mesh = g
+	glow.position = pos + Vector3(0, 0.13, 0)
+	glow.scale.y = 0.3
+	glow.material_override = DarkRelay.glow_mat(PIT_GLOW, 2.6)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(glow)
