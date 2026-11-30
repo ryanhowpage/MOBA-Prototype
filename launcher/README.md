@@ -78,11 +78,11 @@ Two identical tools: `RelayPublish.exe` (built by `build.sh`, no install
 needed; Ryan's PC has no Python) and `tools/launcher_publish.py` (Python 3.8+,
 standard library). Both read the keys from the env file above; on Ryan's PC it
 is `C:\Users\ryanh\MOBA-prototype\.moba-secrets\launcher-storage.env`
-(git-ignored), found automatically. The exe takes single-dash flags:
+(git-ignored), found automatically. The exe takes single-dash flags. In PowerShell, start the command with `.\` as below:
 
 ```
-builds\Launcher\RelayPublish.exe build -channel beta -dir builds\BETA-nebula-touched\MOBA-BETA-windows\MOBA-BETA -exe MOBA-BETA.exe -notes data\patch_notes_beta.json
-builds\Launcher\RelayPublish.exe status
+.\builds\Launcher\RelayPublish.exe build -channel beta -dir builds\BETA-nebula-touched\MOBA-BETA-windows\MOBA-BETA -exe MOBA-BETA.exe -notes data\patch_notes_beta.json
+.\builds\Launcher\RelayPublish.exe status
 ```
 
 The Python equivalents:
