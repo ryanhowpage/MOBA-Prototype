@@ -36,7 +36,7 @@ def frame(tier, a):
             out.append(f'<path d="M0,14 L0,0 L14,0" transform="translate({x},{y}) rotate({r})" fill="none" stroke="{WHITE}" stroke-width="2.5" opacity="0.9"/>')
     return "\n".join(out)
 
-def svg(tier, cat, glyph):
+def svg(tier, cat, glyph, fit=1.0):
     a = ACC[cat]
     body = glyph.replace("FILL", fill_of(a)).replace("ACC", a).replace("WHT", WHITE).replace("VOID", VOID).replace("HULL", HULL)
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
@@ -48,7 +48,7 @@ def svg(tier, cat, glyph):
 <radialGradient id="core"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="{a}" stop-opacity="0.9"/><stop offset="1" stop-color="{a}" stop-opacity="0"/></radialGradient>
 </defs>
 {frame(tier, a)}
-<g stroke-linejoin="round" stroke-linecap="round" transform="translate(64,64) scale(1.08) translate(-64,-64)">
+<g stroke-linejoin="round" stroke-linecap="round" transform="translate(64,64) scale({1.08 * fit:.4f}) translate(-64,-64)">
 {body}
 </g>
 </svg>'''
@@ -71,4 +71,4 @@ if __name__ == "__main__":
     only = sys.argv[2:] or list(GLYPHS)
     for k in only:
         tier, cat, g = GLYPHS[k]
-        open(os.path.join(out, k + ".svg"), "w").write(svg(tier, cat, g))
+        open(os.path.join(out, k + ".svg"), "w").write(svg(tier, cat, g, globals().get("FIT", {}).get(k, 1.0)))

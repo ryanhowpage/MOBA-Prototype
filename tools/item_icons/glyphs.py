@@ -111,9 +111,9 @@ GLYPHS = {
   + L('<path d="M78,70 L78,98 M64,84 L92,84"/>', 4, "ACC")
   + L('<path d="M62,102 L96,66"/>', 3) + HALO(78, 84, 14)),
 "storm_bow": ("completed", "marksman",
-  S('<path d="M18,58 L86,58 L96,52 L112,52 L112,64 L96,64 L90,70 L58,70 L50,92 L38,92 L42,70 L18,70 Z"/>')
-  + L('<path d="M100,40 L94,48 L100,48 L94,56 M112,76 L106,84 L112,84 L106,92"/>', 2)
-  + L('<path d="M26,64 L80,64"/>', 1.6, "ACC") + DOT(112, 58, 4) + HALO(112, 58, 14)),
+  S('<path d="M18,58 L80,58 L90,52 L104,52 L104,64 L90,64 L84,70 L56,70 L48,92 L36,92 L40,70 L18,70 Z"/>')
+  + L('<path d="M96,36 L90,44 L96,44 L90,52 M104,72 L98,80 L104,80 L98,88"/>', 2)
+  + L('<path d="M26,64 L76,64"/>', 1.6, "ACC") + DOT(104, 58, 4) + HALO(104, 58, 14)),
 "wellspring_orb": ("completed", "mage",
   S('<path d="M64,20 L102,42 L102,86 L64,108 L26,86 L26,42 Z"/>')
   + L('<path d="M64,20 L64,108 M26,42 L102,86 M102,42 L26,86"/>', 1.4, "ACC")
@@ -241,8 +241,8 @@ GLYPHS = {
   + L('<path d="M20,58 L44,58 M84,58 L108,58"/>', 2.2, "ACC")
   + L('<path d="M64,72 L82,46"/>', 2) + HALO(76, 56, 14)),
 "sabot_greaves": ("completed", "assassin",
-  boot(S('<path d="M76,30 L96,22 L104,30 L96,38 Z"/>')
-  + L('<path d="M70,30 L60,30 M72,38 L60,44 M72,22 L60,16"/>', 2.2, "ACC")
+  boot(S('<path d="M36,40 L14,30 L20,46 Z"/><path d="M36,62 L12,72 L22,56 Z"/>')
+  + L('<path d="M78,22 L104,22 M84,32 L110,32 M78,42 L100,42"/>', 3, "ACC")
   + L('<path d="M46,106 L46,114 M70,106 L70,116 M94,106 L94,114"/>', 3, "ACC"))),
 "pulsar_focus": ("completed", "mage",
   S('<circle cx="64" cy="64" r="22"/>')
@@ -260,24 +260,24 @@ GLYPHS = {
   + L('<path d="M64,26 L64,44 M64,84 L64,102 M26,64 L44,64 M84,64 L102,64"/>', 2.4)
   + DOT(64, 64, 4) + HALO(64, 64, 16)),
 "overload_coil": ("component", "mage",
-  S('<rect x="44" y="26" width="40" height="76" rx="10"/>')
-  + L('<path d="M44,40 L84,48 M44,54 L84,62 M44,68 L84,76 M44,82 L84,90"/>', 2, "ACC")
-  + L('<path d="M70,30 L58,62 L68,62 L58,98"/>', 2.8) + HALO(64, 64, 18)),
+  S('<rect x="58" y="34" width="12" height="70" rx="4"/><rect x="44" y="100" width="40" height="10" rx="3"/>')
+  + L('<path d="M64,40 C96,40 96,52 64,52 C32,52 32,64 64,64 C96,64 96,76 64,76 C32,76 32,88 64,88 C96,88 96,100 64,100"/>', 4, "ACC")
+  + L('<path d="M64,34 L57,27 L66,25 L60,18 M64,34 L74,28 L71,21"/>', 2.4) + HALO(64, 30, 12)),
 "overclock_rail": ("completed", "marksman",
   S('<path d="M24,72 L92,40 L104,44 L100,54 L32,86 Z"/><path d="M40,80 L48,98 L58,94 L52,76 Z"/>')
   + L('<path d="M36,74 L96,46"/>', 2)
   + L('<circle cx="98" cy="30" r="10"/><path d="M98,16 L98,22 M98,38 L98,44 M84,30 L90,30 M106,30 L112,30"/>', 2, "ACC")
   + DOT(98, 30, 3) + HALO(98, 30, 12)),
 "hairtrigger_carbine": ("completed", "marksman",
-  S('<path d="M22,58 L96,58 L104,64 L96,70 L60,70 L56,90 L44,90 L46,70 L22,70 Z"/>')
-  + L('<path d="M30,64 L92,64"/>', 1.8, "ACC")
-  + L('<path d="M58,76 Q62,84 54,86"/>', 2.2)
-  + L('<path d="M108,44 L116,36 M110,64 L122,64 M108,84 L116,92"/>', 2.4) + HALO(104, 64, 12)),
+  L('<circle cx="80" cy="48" r="22"/><path d="M80,20 L80,34 M80,62 L80,76 M52,48 L66,48 M94,48 L108,48"/>', 2.4, "ACC")
+  + S('<path d="M20,74 L88,74 L96,80 L88,86 L58,86 L54,104 L42,104 L44,86 L20,86 Z"/>')
+  + L('<path d="M28,80 L84,80"/>', 1.8, "ACC")
+  + L('<path d="M56,90 Q60,98 52,100"/>', 2.2) + DOT(80, 48, 4) + HALO(80, 48, 12)),
 "nova_lattice": ("completed", "mage",
-  S('<path d="M64,22 L100,43 L100,85 L64,106 L28,85 L28,43 Z"/>')
-  + L('<path d="M64,22 L64,106 M28,43 L100,85 M100,43 L28,85"/>', 1.6, "ACC")
-  + L('<path d="M64,48 L68,60 L80,64 L68,68 L64,80 L60,68 L48,64 L60,60 Z"/>', 2.4)
-  + HALO(64, 64, 24)),
+  S('<path d="M64,22 L106,98 L22,98 Z"/>')
+  + L('<path d="M43,60 L85,60 L64,98 Z M64,22 L64,60 M22,98 L43,60 M106,98 L85,60"/>', 1.8, "ACC")
+  + L('<path d="M64,62 L68,72 L78,76 L68,80 L64,90 L60,80 L50,76 L60,72 Z"/>', 2.4)
+  + DOT(64, 76, 4) + HALO(64, 74, 22)),
 "zenith_orb": ("completed", "mage",
   S('<circle cx="64" cy="60" r="30"/><path d="M48,92 L80,92 L74,106 L54,106 Z"/>')
   + L('<path d="M40,60 A24,24 0 0 1 88,60"/>', 1.8, "ACC")
@@ -324,8 +324,10 @@ GLYPHS.update({
   S('<path d="M40,96 L84,30 L94,36 L54,102 Z"/><rect x="30" y="94" width="26" height="12" rx="4" transform="rotate(-34 43 100)"/>')
   + L('<path d="M58,78 L84,38"/>', 2) + HALO(88, 86, 14) + L('<path d="M88,78 L88,94 M80,86 L96,86"/>', 4)),
 "tempo_knife": ("advanced", "fighter",
-  S('<path d="M40,96 L84,30 L94,36 L54,102 Z"/><rect x="30" y="94" width="26" height="12" rx="4" transform="rotate(-34 43 100)"/>')
-  + L('<circle cx="86" cy="86" r="13"/><path d="M86,78 L86,86 L92,90"/>', 2.5, "ACC")),
+  L('<circle cx="64" cy="64" r="44"/>', 4, "ACC")
+  + L('<path d="M64,24 L64,32 M104,64 L96,64 M64,104 L64,96 M24,64 L32,64"/>', 3)
+  + S('<path d="M60,66 L84,28 L92,32 L68,70 Z"/><path d="M58,62 L70,70 L56,92 L46,86 Z"/>')
+  + DOT(64, 66, 5) + HALO(64, 66, 16)),
 "autoloader": ("advanced", "marksman",
   S('<rect x="30" y="50" width="62" height="22" rx="5"/><rect x="40" y="72" width="16" height="26" rx="4"/>')
   + L('<path d="M92,56 L104,56 M92,66 L104,66"/>', 3, "ACC") + L('<path d="M60,44 L66,36 L72,44 L78,36 L84,44"/>', 2.5)
@@ -334,7 +336,11 @@ GLYPHS.update({
   S('<path d="M64,20 L90,64 L64,108 L38,64 Z"/>') + HALO(64, 64, 22)
   + L('<circle cx="64" cy="64" r="14"/><path d="M64,56 L64,64 L70,68"/>', 2.5, "ACC") + DOT(64, 64, 3)),
 "flux_battery": ("advanced", "mage",
-  cell(L('<path d="M68,44 L56,68 L66,68 L60,90 L76,62 L66,62 Z"/>', 2.5, "ACC") + DOT(64, 66, 3))),
+  S('<rect x="24" y="36" width="36" height="64" rx="7"/><rect x="34" y="28" width="16" height="9" rx="3"/>'
+    '<rect x="70" y="50" width="34" height="50" rx="7"/><rect x="79" y="42" width="16" height="9" rx="3"/>')
+  + L('<path d="M46,48 L36,68 L45,68 L40,88 L52,64 L44,64 Z"/>', 2.4)
+  + L('<path d="M78,64 L96,64 M78,75 L96,75 M78,86 L96,86"/>', 3, "ACC")
+  + L('<path d="M60,90 L70,90"/>', 3) + HALO(42, 68, 18)),
 })
 
 # ---- Nebula-Touched (Starless) items: each glyph sits on a dark crescent, the set's mark
@@ -406,3 +412,13 @@ GLYPHS.update({
   + L('<path d="M54,62 L74,62 M64,52 L64,72"/>', 4) + L('<path d="M40,88 L88,36"/>', 3.4)
   + HALO(64, 62, 20)),
 })
+
+# Per-glyph size, for glyphs that would otherwise cross the frame line at 8/120.
+FIT = {
+    "swift_boots": 0.86, "fleet_greaves": 0.84, "roaming_greaves": 0.8, "focus_greaves": 0.86,
+    "plated_greaves": 0.9, "insulated_greaves": 0.9, "overcharge_greaves": 0.9, "sabot_greaves": 0.88,
+    "amplifier_array": 0.9, "arc_driver": 0.9, "fracture_emitter": 0.9, "hairtrigger_carbine": 0.94,
+    "ion_lance": 0.88, "iron_edge": 0.9, "polarity_edge": 0.92, "pulsar_focus": 0.92,
+    "riot_gauntlet": 0.9, "scouts_lantern": 0.9, "storm_bow": 0.94, "zerus_blade": 0.92,
+    "null_buoy": 0.95, "scout_ward": 0.95, "phase_lens": 0.94, "faraday_weave": 0.96, "thermal_cutter": 0.96,
+}
