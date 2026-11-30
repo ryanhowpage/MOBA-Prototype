@@ -123,8 +123,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	# The playable square ends at the rim wall's inner face (map/terrain.gd):
 	# every clamp, and each unit's per-frame push out of terrain, keep units
 	# inside it, whatever moved them (walks, dashes, blinks, knockbacks, swaps).
-	var edge := layout.map_half + Terrain.RIM_INSET
-	Game.map_bounds = PackedVector2Array([Vector2(-edge, -edge), Vector2(edge, -edge), Vector2(edge, edge), Vector2(-edge, edge)])
+	Game.map_bounds = Terrain.rim_bounds(Game.map_half)
 
 	_ground(parent, layout)
 	Terrain.build(parent, layout)
