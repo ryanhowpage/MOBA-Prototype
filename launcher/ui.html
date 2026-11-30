@@ -56,15 +56,14 @@
 	#code { height: 36px; width: 220px; padding: 0 10px; font: inherit; color: var(--signal);
 		background: #121A2B; border: 1px solid var(--edge); outline: none; }
 	#code:focus { border-color: var(--line); }
-	#ver { position: fixed; right: 12px; bottom: 6px; font-size: 12px; color: var(--dim); }
-	#title .v { margin-left: 10px; padding: 2px 10px; font-size: 15px; color: var(--signal);
-		background: rgba(79, 195, 247, 0.15); border: 1px solid rgba(79, 195, 247, 0.5); vertical-align: middle; }
-	#title.beta .v { background: rgba(255, 179, 107, 0.15); border-color: rgba(255, 179, 107, 0.5); }
+	#ver { margin-left: 14px; padding: 3px 10px; font-size: 13px; letter-spacing: 1px; font-weight: 500;
+		color: var(--signal); background: rgba(122, 92, 194, 0.25); border: 1px solid rgba(122, 92, 194, 0.7); vertical-align: middle; }
+	#ver:empty { display: none; }
 </style>
 </head>
 <body>
 	<header>
-		<h1>RYAN'S <span>RELAY</span></h1>
+		<h1>RYAN'S <span>RELAY</span><small id="ver"></small></h1>
 		<label for="pick">Version</label>
 		<select id="pick">
 			<option value="main">Main</option>
@@ -92,7 +91,6 @@
 		<button id="folder">Open Folder</button>
 		<button id="play" disabled>Checking</button>
 	</footer>
-	<div id="ver"></div>
 <script>
 	const $ = (id) => document.getElementById(id);
 	function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
@@ -103,8 +101,7 @@
 		if (v.betaUnlocked) $("codeRow").hidden = true;
 		$("pick").value = v.channel;
 		$("pick").disabled = v.busy;
-		const shown = v.installed && v.installed !== "nothing yet" ? v.installed : "";
-		$("title").innerHTML = esc((v.label || "") + " client") + (shown ? `<span class="v">${esc(shown)}</span>` : "");
+		$("title").textContent = (v.label || "") + " client";
 		$("title").className = v.channel === "beta" ? "beta" : "";
 		$("installed").textContent = v.installed || "";
 		$("latest").textContent = v.latest || "";
@@ -119,7 +116,7 @@
 		$("play").textContent = v.button || "Checking";
 		$("play").disabled = !v.canPress || v.busy;
 		$("verify").disabled = v.busy || v.button === "Running";
-		$("ver").textContent = "Launcher " + (v.version || "");
+		$("ver").textContent = v.version ? "Launcher v" + v.version : "";
 	}
 	window.render = render;
 	$("pick").addEventListener("change", (e) => window.launcherPick(e.target.value));
