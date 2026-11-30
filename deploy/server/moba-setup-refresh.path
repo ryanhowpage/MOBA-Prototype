@@ -1,0 +1,9 @@
+[Unit]
+Description=Re-run the BETA box setup when the moba user asks (touch /opt/moba/beta/refresh-setup)
+
+[Path]
+PathExists=/opt/moba/beta/refresh-setup
+Unit=moba-setup-refresh.service
+
+[Install]
+WantedBy=multi-user.target

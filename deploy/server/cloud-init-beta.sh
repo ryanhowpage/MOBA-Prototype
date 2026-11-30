@@ -15,10 +15,19 @@ ADMIN_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFq7QwYNL0J32d2nQ9I8S169X6vwuiU+6
 mkdir -p /root/moba-setup
 cd /root/moba-setup
 for f in setup-vps.sh deploy-instance.sh update-instance.sh moba-server@.service \
-		moba-update@.service moba-update@.timer beta.env playtest-monitor.sh; do
+		moba-update@.service moba-update@.timer beta.env playtest-monitor.sh \
+		moba-setup-refresh.sh moba-setup-refresh.service moba-setup-refresh.path; do
 	curl -fsSL --retry 5 -o "$f" "$RAW/$f"
 done
-bash setup-vps.sh "$ADMIN_KEY" beta
+# The BETA box's settings live in the repository: beta.env is replaced on
+# every run (first boot and each refresh), unlike LIVE's main.env.
+MOBA_ENV_FROM_REPO=1 bash setup-vps.sh "$ADMIN_KEY" beta
 install -o moba -g moba -m 755 playtest-monitor.sh /home/moba/playtest-monitor.sh
+# Lets the moba user re-run this setup later without root (see moba-setup-refresh.sh).
+install -m 755 moba-setup-refresh.sh /usr/local/sbin/moba-setup-refresh
+install -m 644 moba-setup-refresh.service /etc/systemd/system/moba-setup-refresh.service
+install -m 644 moba-setup-refresh.path /etc/systemd/system/moba-setup-refresh.path
+systemctl daemon-reload
+systemctl enable --now moba-setup-refresh.path
 # Install the current build now instead of waiting for the first timer run.
-systemctl start moba-update@beta.service || true
+systemctl start --no-block moba-update@beta.service || true

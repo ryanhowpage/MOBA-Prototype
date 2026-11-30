@@ -22,7 +22,10 @@ id moba >/dev/null 2>&1 || useradd --create-home --shell /bin/bash moba
 install -d -o moba -g moba -m 755 /opt/moba /opt/moba/$INST
 install -d -m 755 /etc/moba
 for inst in $INST; do
-	[ -f /etc/moba/$inst.env ] || install -m 644 $inst.env /etc/moba/$inst.env
+	# MOBA_ENV_FROM_REPO=1 (the BETA box) replaces the settings with the repository's.
+	if [ ! -f /etc/moba/$inst.env ] || [ "${MOBA_ENV_FROM_REPO:-}" = 1 ]; then
+		install -m 644 $inst.env /etc/moba/$inst.env
+	fi
 done
 install -m 644 moba-server@.service /etc/systemd/system/moba-server@.service
 install -m 755 deploy-instance.sh /usr/local/bin/moba-deploy
