@@ -134,7 +134,7 @@ func ValidCode(code string) bool {
 // Label is the channel's name for players.
 func Label(id string) string {
 	if id == "beta" {
-		return "BETA"
+		return "DEV BUILD"
 	}
 	return "Main"
 }

@@ -1,7 +1,7 @@
 # Ryan's Relay Launcher
 
 `RelayLauncher.exe` is a small (about 7 MB) Windows app that installs, updates
-and starts the game. A dropdown picks **Main** or **BETA**; both are installed
+and starts the game. A dropdown picks **Main** or **DEV BUILD** (the BETA channel, shown to players as DEV BUILD); both are installed
 side by side next to the launcher (`games\main`, `games\beta`), so switching
 never re-downloads anything. Players get the launcher once (it fits on
 Discord) and it keeps itself and the game up to date from then on.
