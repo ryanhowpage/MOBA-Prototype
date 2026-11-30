@@ -17,7 +17,8 @@
 				"New: Ryan's Relay Launcher, a small (about 7 MB) Windows app that installs, updates and starts the game. A Version dropdown picks Main or BETA, and both stay installed side by side.",
 				"Updates download only the files that changed, check every file before using it, and never swap files while that version of the game is running. Play Installed still works when the update server can't be reached.",
 				"The launcher updates itself when a newer one is published, and shows the latest patch notes for the picked version.",
-				"Game files come from a separate download server, so updates never slow down a live match. The server goes live once it is set up; until then the launcher says no update server is set up yet."
+				"Game files come from a separate download server, so updates never slow down a live match. The server goes live once it is set up; until then the launcher says no update server is set up yet.",
+				"Installing or updating no longer starts the game by itself: when the download finishes, the button turns into Play and the game starts when you press it."
 			]
 		},
 		{

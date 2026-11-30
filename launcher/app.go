@@ -23,7 +23,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.0.0"
+const Version = "1.0.2"
 
 var channelIDs = []string{"main", "beta"}
 
@@ -196,7 +196,7 @@ func (a *App) Refresh() {
 			case have == "":
 				v.Button, v.Status = "Install", updater.SizeText(c.NeededBytes)+" to download."
 			default:
-				v.Button = "Update And Play"
+				v.Button = "Update"
 				v.Status = updater.SizeText(c.NeededBytes) + " to download."
 				if c.NeededBytes == 0 {
 					v.Status = "Ready to install."
@@ -222,7 +222,9 @@ func (a *App) Refresh() {
 	})
 }
 
-// Press runs the main button: update if needed, then launch.
+// Press runs the main button. When files need downloading it only installs
+// them and turns the button into Play; the game starts only on a press of
+// Play, never straight after an update.
 func (a *App) Press() {
 	v0 := a.View()
 	if v0.Busy || !v0.CanPress {
@@ -231,10 +233,16 @@ func (a *App) Press() {
 	id := v0.Channel
 	c := a.channels[id]
 	a.update(func(v *View) { v.Busy, v.CanPress, v.Bad = true, false, false })
-	var err error
+	fail := func(err error) {
+		a.update(func(v *View) {
+			v.Busy, v.CanPress, v.Bad = false, true, true
+			v.Button = "Try Again"
+			v.Status = sentence(err.Error())
+		})
+	}
 	if c.UpdateNeeded() {
 		a.update(func(v *View) { v.Button = "Updating" })
-		err = c.Update(func(done, total int64, text string) {
+		err := c.Update(func(done, total int64, text string) {
 			a.update(func(v *View) {
 				if total > 0 {
 					v.Percent = 100 * float64(done) / float64(total)
@@ -244,21 +252,22 @@ func (a *App) Press() {
 				}
 			})
 		})
-	}
-	if err == nil {
+		if err != nil {
+			fail(err)
+			return
+		}
 		a.update(func(v *View) {
+			v.Busy, v.CanPress = false, true
 			v.Percent = 100
 			v.Installed = c.State().Version
-			v.Status = "Starting the " + updater.Label(id) + " game..."
+			v.Button = "Play"
+			v.Status = updater.Label(id) + " is up to date. Press Play to start."
 		})
-		err = c.Launch()
+		return
 	}
-	if err != nil {
-		a.update(func(v *View) {
-			v.Busy, v.CanPress, v.Bad = false, true, true
-			v.Button = "Try Again"
-			v.Status = sentence(err.Error())
-		})
+	a.update(func(v *View) { v.Status = "Starting the " + updater.Label(id) + " game..." })
+	if err := c.Launch(); err != nil {
+		fail(err)
 		return
 	}
 	a.update(func(v *View) {

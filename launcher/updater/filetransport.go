@@ -41,4 +41,3 @@ var fileAwareClient = func() *http.Client {
 	t.RegisterProtocol("file", fileTransport{})
 	return &http.Client{Transport: t}
 }()
-
