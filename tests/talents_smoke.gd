@@ -180,8 +180,8 @@ func _check_match() -> void:
 	_check(beepis != null and bloom != null and flashpoint != null and coil != null, "Voyagers spawned")
 	if beepis == null or bloom == null or flashpoint == null or coil == null:
 		return
-	# Off to an empty spot in the lane, out of tower range.
-	var spot := Vector3(0, 0, 30)
+	# Off to an empty spot beside the lane (inside the walls), out of tower range.
+	var spot := Vector3(0, 0, 9)
 	for c in [beepis, bloom, flashpoint, coil]:
 		c.global_position = spot
 		c._last_pos = spot

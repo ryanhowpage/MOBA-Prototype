@@ -126,7 +126,16 @@ func _run() -> void:
 	var discord: Button = menu.find_child("DiscordButton", true, false)
 	_check(discord != null, "the main menu has a Discord button")
 	if discord != null:
-		_check(discord.text.contains("Discord"), "it says Discord (%s)" % discord.text)
+		_check(discord.icon != null and discord.text == "", "it is the Discord icon, no text")
+		_check(discord.custom_minimum_size.x == discord.custom_minimum_size.y, "it is a square")
+		var quit_b: Button = null
+		for b in menu._main_box.find_children("*", "Button", true, false):
+			if b.text == "Quit":
+				quit_b = b
+		await get_tree().process_frame
+		_check(quit_b != null and quit_b.get_parent() == discord.get_parent() and quit_b.size.x > discord.size.x * 3.0,
+			"Quit shares its row and is the wide button")
+		_check(discord.tooltip_text.contains("Discord"), "its tooltip says Discord")
 		_check(NewContent.has_tag(discord.tooltip_text), "its tooltip carries the NEW badge")
 	_check(menu.DISCORD_INVITE == "https://discord.gg/hCCgKKyq9p", "it opens the Official Ryan's Relay invite")
 	menu.queue_free()

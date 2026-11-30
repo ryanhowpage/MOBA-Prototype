@@ -119,9 +119,10 @@ func _start_match() -> void:
 
 
 ## The deck: the Spire's nebula floor and center strip, a docking pad at
-## each end (no turrets), one lane for the bots, and nothing else.
+## each end (no turrets), one lane for the bots, and the Spire's rim wall.
 func _build_arena() -> void:
 	LaneMap._ground(self)
+	LaneMap.edge(self)
 	_pad(PLAYER_HOME, Game.TEAM_BLUE)
 	_pad(ENEMY_HOME, Game.TEAM_RED)
 	var lane := Lane.new("Range", PackedVector3Array([PLAYER_HOME, ENEMY_HOME]), 7.0)
