@@ -97,6 +97,11 @@ func _voyager(d: ChampionData, id: String) -> void:
 		if "flock_by" in enemy:
 			enemy.flock_by = p
 			enemy.flock_stacks = maxi(enemy.flock_stacks, 1)
+		if a.kind == "gather":
+			# Gather pulls the caster's own debris: drop one near the enemy.
+			p._debris_ready_at = 0.0
+			p.drop_debris(enemy.global_position)
+			await _frames(2)
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).

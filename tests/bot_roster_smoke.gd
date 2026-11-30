@@ -6,6 +6,8 @@ extends Node
 ## of its three basic abilities (it prints the ones it skipped, with their kind),
 ## nobody ends up off the map or with broken health, and the match keeps going.
 ## Watch the output for SCRIPT ERROR lines too.
+## Add `-- names=capcom,rover` for a short run with only those Voyagers (they
+## fill all five bot slots, repeating).
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 const GAME_SECONDS := 70.0
@@ -39,6 +41,10 @@ func _check(ok: bool, what: String) -> void:
 
 func _run() -> void:
 	var champions := ChampionSelect.find_champions()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("names="):
+			var want := arg.substr(6).split(",")
+			champions = champions.filter(func(d): return d.resource_path.get_file().get_basename() in want)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
