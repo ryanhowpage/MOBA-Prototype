@@ -264,7 +264,7 @@ func _build() -> void:
 	_connect = _button("Join", _on_connect)
 	_join_box.add_child(_connect)
 	_spectate = _button("Spectate", _on_spectate)
-	_spectate.tooltip_text = NewContent.tag_feature("Watch Matches On This Server Without A Seat: Free Camera, Follow Any Voyager, Every Team's View", "Spectate")
+	_spectate.tooltip_text = NewContent.tag_feature("Watch Matches On This Server Without A Seat: Free Camera, Follow Any Voyager, Every Team's View", "spectate")
 	_join_box.add_child(_spectate)
 	# Host game: map and team size, then the button.
 	_join_box.add_child(_caption("Host A Game: Map And Team Size"))
@@ -345,7 +345,7 @@ func _on_title_resized() -> void:
 func _version_label() -> Label:
 	var l := Label.new()
 	l.name = "VersionLabel"
-	l.text = BuildInfo.label().replace(" · Protocol ", " · Protocol ")
+	l.text = BuildInfo.label().replace(" · protocol ", " · Protocol ")
 	l.add_theme_font_size_override("font_size", 14)
 	l.add_theme_color_override("font_color", Color(0.72, 0.74, 0.8, 0.75))
 	l.add_theme_color_override("font_outline_color", DarkRelay.VOID)
@@ -386,7 +386,7 @@ func _discord_button() -> Button:
 	b.add_theme_color_override("icon_pressed_color", COL_DISCORD.darkened(0.2))
 	b.add_theme_color_override("icon_focus_color", COL_DISCORD)
 	b.pressed.connect(open_discord)
-	_feature_tip(b, "Join Our Discord: Opens The Official Ryan's Relay Discord In Your Browser (News, Playtests And Feedback)", "Discord")
+	_feature_tip(b, "Join Our Discord: Opens The Official Ryan's Relay Discord In Your Browser (News, Playtests And Feedback)", "discord")
 	return b
 
 
@@ -737,7 +737,7 @@ func _cancel_connect() -> void:
 func _load_config() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(CONFIG_PATH) == OK:
-		_address.text = cfg.get_value("Join", "Address", "")
+		_address.text = cfg.get_value("join", "address", "")
 		_port.value = cfg.get_value("join", "port", DedicatedServer.DEFAULT_PORT)
 		_host_size.value = clampi(int(cfg.get_value("host", "team_size", _host_size.value)), 1, int(_host_size.max_value))
 		_select_host_map(MatchSetup.checked_map(str(cfg.get_value("host", "map", "")), int(_host_size.value)))
