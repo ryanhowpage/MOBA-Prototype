@@ -103,7 +103,7 @@ The Relay is a chain of twelve buoys threaded through the Shroud, numbered One t
 | Part of the Relay | Fiction |
 | --- | --- |
 | Buoys | Old Home-built beacons that hold the corridor open: navigation light, signal relay and a little power each. Buoy crews keep them alive. Buoy Six is where the corridor narrows; Buoy Nine carries Halcyon's forward gun platform (Vesper). |
-| The Prime Gate | The relay's centre node, between Buoys Six and Seven. A Home-built transit gate that can fold a passage back to Home. Dormant for decades, it relit for a moment in Year 42 (Rover) and again in Year 43 (Astronaut). |
+| The Prime Gate | The relay's center node, between Buoys Six and Seven. A Home-built transit gate that can fold a passage back to Home. Dormant for decades, it relit for a moment in Year 42 (Rover) and again in Year 43 (Astronaut). |
 | The charge | The gate needs a station reactor's full output to open for a real crossing, and after one crossing it is spent for a lifetime. One crossing fits one station's people. This is the secret Capcom carries and Astronaut has not been told. |
 | Relay leviathan | A creature of the Shroud that nests inside the dormant gate and feeds on its charge. It wakes when the gate stirs. Killing it frees fragments of gate technology (relics). |
 | Relay storms | Interference that rolls down the chain when the Hollow Star flares. Photon kept the lighthouse mirrors aligned through ten years of them. |
@@ -246,7 +246,7 @@ Open threads the roster already sets up. Use them for events, patch-note flavour
 | Nebula-Touched | Voyagers changed by the Shroud: Wane, Vigil, Hush, Spall and Crucible |
 | Pale Sun | The living star beyond the nebula's edge |
 | Pattern | The registered record a reactor prints a Voyager from |
-| Prime Gate | The Home-built transit gate at the Relay's centre; one crossing per lifetime |
+| Prime Gate | The Home-built transit gate at the Relay's center; one crossing per lifetime |
 | Relay, the | The chain of buoys and the Prime Gate that form the only charted route home |
 | Relay leviathan | Shroud creature nesting in the Prime Gate's inner chamber |
 | Relay storm | Interference rolling down the buoy chain after a flare |
