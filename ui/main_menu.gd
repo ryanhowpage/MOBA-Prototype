@@ -202,10 +202,12 @@ func _build() -> void:
 	practice.tooltip_text = NewContent.tag_feature("Try any Voyager's kit on training dummies: no cooldowns, free items, bots and a damage meter", "practice_range")
 	_main_box.add_child(practice)
 	_main_box.add_child(_button("Multiplayer", _show_join))
-	_main_box.add_child(_feature_tip(_button("Voyagers", open_champions), "Every Voyager's kit, talents and backstory", "voyager_backstories"))
+	_main_box.add_child(_feature_tip(_button("Voyagers", open_champions),
+		"Every Voyager's kit, talents and backstory", "voyager_backstories"))
 	_main_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
 		"Browse every item and make your own builds", "items_and_builds"))
-	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes), "Every change to the game, newest first", "patch_notes"))
+	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
+		"Every change to the game, newest first", "patch_notes"))
 	_main_box.add_child(_button("Settings And Key Bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
 	_main_box.add_child(_button("Feedback / Report Bug", _open_feedback))
 	# Discord and Quit share the last row so the menu still fits a 720p window.
