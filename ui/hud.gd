@@ -161,7 +161,9 @@ func _ready() -> void:
 		_anchor(_relic_picker, 0.5, 0.5, 0.5, 0.5, -RelicPicker.SIZE.x / 2.0, 40, RelicPicker.SIZE.x / 2.0, 40 + RelicPicker.SIZE.y)
 	_bonds = BondBar.new()
 	add_child(_bonds)
-	_anchor(_bonds, 0.5, 1.0, 0.5, 1.0, -400, -254, 400, -230)
+	# Directly over the ability bar (the Voyager panel), with a small gap.
+	var bond_bottom := -8.0 - ChampionPanel.PANEL_SIZE.y - 4.0
+	_anchor(_bonds, 0.5, 1.0, 0.5, 1.0, -400, bond_bottom - BondBar.BondChip.H, 400, bond_bottom)
 
 	_respawn = _label(Vector2.ZERO, 40)
 	_respawn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
