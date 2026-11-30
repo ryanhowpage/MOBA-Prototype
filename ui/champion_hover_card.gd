@@ -31,6 +31,8 @@ var _ability_title: Label
 var _ability_body: Label
 var _ability_cost: Label
 var _hint: Label
+## The NEW badge over the name (data/new_content.json, core/new_content.gd).
+var _new_row: HBoxContainer
 
 
 func _init() -> void:
@@ -44,6 +46,12 @@ func _init() -> void:
 	preview = ChampionPreview.new()
 	preview.custom_minimum_size = Vector2(WIDTH, PREVIEW_HEIGHT)
 	box.add_child(preview)
+	_new_row = HBoxContainer.new()
+	_new_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_new_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_new_row.add_child(NewContent.badge(13))
+	_new_row.visible = false
+	box.add_child(_new_row)
 	_name = _label(20)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_name)
@@ -92,6 +100,7 @@ func show_for(data: ChampionData, anchor: Rect2) -> void:
 		_data = data
 		preview.show_champion(data)
 		_name.text = data.display_name
+		_new_row.visible = NewContent.is_new_voyager(data)
 		_class.text = "%s · %s" % [data.champion_class, data.faction] if data.title == "" \
 			else "%s · %s · %s" % [data.title.capitalize(), data.champion_class, data.faction]
 		_blurb.text = data.description

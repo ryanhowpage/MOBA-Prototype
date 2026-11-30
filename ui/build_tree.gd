@@ -218,7 +218,7 @@ func _node(it: ItemData, pos: Vector2, size: float, owned: bool, cost: String, i
 	b.position = pos
 	b.size = Vector2(size, size)
 	b.custom_minimum_size = b.size
-	b.tooltip_text = it.display_name + ("\n" + it.stat_text() if it.stat_text() != "" else "")
+	b.tooltip_text = NewContent.tag_item(it.display_name + ("\n" + it.stat_text() if it.stat_text() != "" else ""), it)
 	for state in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(state, _frame_style(col, state == "hover", it.tier == "completed"))
 	if it.icon != null:
