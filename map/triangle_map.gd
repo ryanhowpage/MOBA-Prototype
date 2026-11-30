@@ -44,9 +44,6 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		bounds.append(Vector2(p.x, p.z) * (1.0 - EDGE_INSET / layout.corner_cut))
 	Game.map_bounds = bounds
 
-	_ground(parent, layout)
-	_terrain(parent, layout)
-
 	# Lanes: one per edge, lane i from team i's end to team i + 1's.
 	var lanes: Array = []
 	for i in 3:
@@ -56,8 +53,22 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		lane.team_a = ends[0]
 		lane.team_b = ends[1]
 		lanes.append(lane)
-		_lane_strip(parent, lane, i)
 	Game.lanes = lanes
+	# The base walls (map/base_walls.gd), cut off at the deck's edge; they go
+	# into the map's one LaneWalls with the jungle blocks (_terrain).
+	var edge := PackedVector2Array()
+	for p in deck_outline(layout):
+		edge.append(Vector2(p.x, p.z))
+	var base_walls := BaseWalls.for_layout(layout, lanes, Game.TEAMS, edge)
+
+	_ground(parent, layout)
+	_terrain(parent, layout, base_walls)
+	var centers := {}
+	for t in Game.TEAMS:
+		centers[t] = layout.world(layout.base_center(), t)
+	BaseWalls.build(parent, base_walls, func(p: Vector3) -> Color: return Game.team_color(BaseWalls.nearest_team(p, centers)))
+	for i in lanes.size():
+		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i))
 
 	var result := {"layout": layout, "lanes": lanes}
 	for t in Game.TEAMS:
@@ -86,8 +97,8 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 			gate.prerequisite = inner
 			gate.lane = lane
 			parent.add_child(gate)
-			gate.global_position = lane.team_point(t, layout.gate_distance)
-			gate.face_point(lane.team_point(t, layout.gate_distance + 5.0))
+			gate.global_position = lane.team_point(t, layout.gate_distance_for(i))
+			gate.face_point(lane.team_point(t, layout.gate_distance_for(i) + 5.0))
 			gates.append(gate)
 
 			lane.structures[t] = [outer, inner, gate]
@@ -186,7 +197,7 @@ const EDGE_INSET := 1.4
 
 ## Jungle blocks (solid, block walking and sight, units path round them),
 ## brush clouds and the rim, from the layout's wedge pieces (TriangleLayout).
-static func _terrain(parent: Node3D, layout: TriangleLayout) -> void:
+static func _terrain(parent: Node3D, layout: TriangleLayout, base_walls := PackedVector4Array()) -> void:
 	FogOverlay.tinted.clear()
 	var root := Node3D.new()
 	root.name = "Terrain"
@@ -195,7 +206,7 @@ static func _terrain(parent: Node3D, layout: TriangleLayout) -> void:
 	var blocks := layout.all_images(layout.blocks)
 	Game.obstacles = PackedVector3Array()
 	if not blocks.is_empty():
-		Game.walls = LaneWalls.new(PackedVector4Array(), layout.wall_thickness, PackedVector3Array(), layout.corner_cut, blocks)
+		Game.walls = LaneWalls.new(base_walls, layout.wall_thickness, PackedVector3Array(), layout.corner_cut, blocks)
 		Terrain._blocks(root, layout, blocks)
 	var clouds := layout.all_images(layout.clouds)
 	Game.clouds = clouds
@@ -332,7 +343,7 @@ static func deck_material(layout: TriangleLayout) -> ShaderMaterial:
 	var bases := ["blue_base", "red_base", "green_base"]
 	for t in Game.TEAMS:
 		m.set_shader_parameter(cols[t], Game.team_color(t))
-		var b := layout.world((layout.fountain + layout.core) * 0.5, t)
+		var b := layout.world(layout.base_center(), t)
 		m.set_shader_parameter(bases[t], Vector2(b.x, b.z))
 	m.set_shader_parameter("plaza_radius", DECK_PLAZA_RADIUS)
 	# No river on this map: a negative half-width draws no channel or banks.
@@ -347,18 +358,19 @@ static func deck_material(layout: TriangleLayout) -> ShaderMaterial:
 ## would glare, and the same value keeps the two maps matched).
 const DECK_DARKEN := 0.32
 ## Radius of the lighter plaza round each base, in meters.
-const DECK_PLAZA_RADIUS := 12.0
+const DECK_PLAZA_RADIUS := 19.2
 
 
 ## Lane plating as on the 5v5 map: one unbroken ribbon per lane with round
 ## bends (map/lane_ribbon.gd). The edge strips take the color of the end of
 ## the lane they are nearer, with the signal-white line at the midpoint.
-static func _lane_strip(parent: Node3D, lane: Lane, index: int) -> void:
+static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> void:
 	var mid := lane.point_at(lane.length() * 0.5)
 	var axis := lane.points[lane.points.size() - 1] - lane.points[0]
 	axis = axis.normalized()
 	var mi := MeshInstance3D.new()
-	mi.mesh = LaneRibbon.mesh(lane.points, lane.width, lane.width * 0.5)
+	mi.name = "LaneStrip%d" % index
+	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
 	mi.position.y = 0.01 + 0.002 * index
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()

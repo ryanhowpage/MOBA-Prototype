@@ -1,19 +1,24 @@
 class_name LaneMap
 extends RefCounted
 ## Builds the Phase 1 map (The Spire): one straight lane along the X axis
-## with two lane towers, two core towers and a core per side, and a fountain
-## behind each core. The core towers stand either side of the lane in front
-## of the core; both must fall before the core can be hit, as on every map.
-## A rim wall runs round the deck (edge) and nobody can leave it.
+## with two lane towers, a gate, two core towers and a core per side, and a
+## fountain behind each core. A straight base wall crosses the deck at each
+## inner tower, which stands in the middle of the wall's opening; the gate
+## (super minions once it falls) is just inside. The core towers stand either
+## side of the lane in front of the core; both must fall before the core can
+## be hit, as on every map. A rim wall runs round the deck (edge) and nobody
+## can leave it.
 ##
-##   blue fountain  core  core twrs  inner   outer        outer   inner  core twrs  core  red fountain
-##     -55.2      -50.4    -44.4    -33.6   -16.8   0    16.8    33.6    44.4    50.4     55.2
+##   blue fountain  core  core twrs  gate  inner|wall  outer        outer  wall|inner  gate  core twrs  core  red fountain
+##     -58.1      -50.4    -44.4    -39.6   -33.6     -16.8   0    16.8     33.6    39.6    44.4    50.4     58.1
 ##
 ## Every distance along the lane is the original layout (fountains at +-46)
-## times LENGTH_SCALE, so the spacing stays in proportion. The end walls stand
-## a little further out (Game.MAP_HALF_X = 61, inner face 61.5) so each
-## fountain's 6 m pad (Champion.FOUNTAIN_RADIUS, reaching 61.2) sits wholly
-## inside them.
+## times LENGTH_SCALE, so the spacing stays in proportion, except the
+## fountains, moved back into the walled bases. The end walls stand at
+## Game.MAP_HALF_X = 65.6 (inner face 66.1), behind the base plazas. The deck
+## is 35 m wide between the side clamp lines (Game.MAP_HALF_Z = 17.5; it was
+## 22 m) so there is room to fight and dodge beside the lane, which stays
+## centered on z = 0.
 
 ## How much longer The Spire's lane is than its first layout (fountains 92 m
 ## apart at 1.0, 110.4 m at 1.2). Minions walk 46.8 m to the middle instead of 39 m (about
@@ -22,21 +27,41 @@ const LENGTH_SCALE := 1.2
 const OUTER_X := 14.0 * LENGTH_SCALE
 const INNER_X := 28.0 * LENGTH_SCALE
 const CORE_X := 42.0 * LENGTH_SCALE
-## Core towers: one each side of the lane, CORE_TOWER_Z off its center line.
+## Core towers: one each side of the lane, CORE_TOWER_Z off its center line
+## (5 m since The Spire was widened: they stand just off the lane, inside the
+## larger base).
 const CORE_TOWER_X := 37.0 * LENGTH_SCALE
-const CORE_TOWER_Z := 3.5
-const FOUNTAIN_X := 46.0 * LENGTH_SCALE
+const CORE_TOWER_Z := 5.0
+## The fountain stands 7.7 m behind the core (it was 4.8 m), inside the
+## walled base; the end walls moved out to 65.6 m to make room.
+const FOUNTAIN_X := 58.1
 const MINION_SPAWN_X := 39.0 * LENGTH_SCALE
 ## Brush (static clouds, see core/sight_blockers.gd): one patch each side of
 ## the lane between each team's outer and inner tower, so a Voyager can wait
 ## unseen beside the wave. Blue's north patch as (x from, x to, z from, z to);
 ## the others are its mirror images across the lane and the middle.
 const BRUSH := Vector4(-29.0, -21.0, 5.0, 9.6)
+## The lighter plaza round each base (the deck shader), centered on the core:
+## 15.2 m, 1.6x the first plaza, so it takes in the core towers, the core and
+## the fountain and stops just behind the base wall.
+const BASE_PLAZA_RADIUS := 15.2
+## The base wall: straight across the deck at the inner tower (x = +-INNER_X),
+## with the tower in the middle of a BASE_CHOKE_WIDTH opening, 4.5 m clear on
+## each side of it (map/base_walls.gd).
+const BASE_CHOKE_WIDTH := 12.8
+## The gate (super-minion spawner, entities/lane_gate.gd): 6 m inside the
+## choke, between the inner tower and the core towers.
+const GATE_X := INNER_X + 6.0
+const GATE_HP := 3000.0
+const GATE_ARMOR := 30.0
 
 
 static func build(parent: Node3D) -> Dictionary:
 	_ground(parent)
 	edge(parent)
+	# The single lane as a path, so minions and bots use the same code as on
+	# the three-lane map.
+	var lane := Lane.new("Middle", PackedVector3Array([Vector3(-MINION_SPAWN_X, 0, 0), Vector3(MINION_SPAWN_X, 0, 0)]), 7.0)
 	var result := {}
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		var side := -1.0 if t == Game.TEAM_BLUE else 1.0
@@ -51,11 +76,21 @@ static func build(parent: Node3D) -> Dictionary:
 		parent.add_child(inner)
 		inner.global_position = Vector3(side * INNER_X, 0, 0)
 
+		# Behind the inner tower: the gate. Destroying it makes the other
+		# team's minions spawn as super minions (core/main.gd).
+		var gate := LaneGate.new()
+		gate.configure(t, GATE_HP, GATE_ARMOR)
+		gate.prerequisite = inner
+		gate.lane = lane
+		parent.add_child(gate)
+		gate.global_position = Vector3(side * GATE_X, 0, 0)
+		gate.face_point(Vector3(-side * 100.0, 0, 0))
+
 		var core_towers: Array = []
 		for z in [-CORE_TOWER_Z, CORE_TOWER_Z]:
 			var ct := Tower.new()
 			ct.configure(t)
-			ct.prerequisite = inner
+			ct.prerequisite = gate
 			parent.add_child(ct)
 			ct.global_position = Vector3(side * CORE_TOWER_X, 0, z)
 			core_towers.append(ct)
@@ -73,19 +108,20 @@ static func build(parent: Node3D) -> Dictionary:
 			"minion_spawns": [Vector3(side * MINION_SPAWN_X, 0, 0)],
 			"outer": outer,
 			"inner": inner,
+			"gates": [gate],
 			"core_towers": core_towers,
 			"core": core,
 		}
-	# The single lane as a path, so minions and bots use the same code as on
-	# the three-lane map.
-	var lane := Lane.new("Middle", PackedVector3Array([Vector3(-MINION_SPAWN_X, 0, 0), Vector3(MINION_SPAWN_X, 0, 0)]), 7.0)
-	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		lane.structures[t] = [result[t]["outer"], result[t]["inner"]]
+		lane.structures[t] = [outer, inner, gate]
 	result["lanes"] = [lane]
 	_beacon(parent, result)
 	Game.lanes = [lane]
 	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)
 	Game.floor_size = FLOOR_SIZE
+	# The base walls: the map's one LaneWalls (they block walking and sight).
+	var walls := base_wall_segments()
+	Game.walls = LaneWalls.new(walls, BaseWalls.THICKNESS, PackedVector3Array(), Game.MAP_HALF_X)
+	BaseWalls.build(parent, walls, func(p: Vector3) -> Color: return Game.team_color(Game.TEAM_BLUE if p.x < 0.0 else Game.TEAM_RED))
 	Game.map_info = result
 	_brush(parent)
 	return result
@@ -116,6 +152,13 @@ static func _brush(parent: Node3D) -> void:
 	root.name = "SpireBrush"
 	parent.add_child(root)
 	Terrain._clouds(root, clouds)
+## Both base walls: straight across the deck at each inner tower, into the
+## rim on both sides, with the opening round the tower.
+static func base_wall_segments() -> PackedVector4Array:
+	var half_z := Game.MAP_HALF_Z + Terrain.RIM_INSET + 0.4
+	var out := BaseWalls.straight(-INNER_X, half_z, BASE_CHOKE_WIDTH)
+	out.append_array(BaseWalls.straight(INNER_X, half_z, BASE_CHOKE_WIDTH))
+	return out
 
 
 ## The Spire Beacon (Game.mode_rules().reactor, data/spire_beacon.tres): a
@@ -169,10 +212,10 @@ static func _deck(parent: Node3D, half: Vector2) -> void:
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
 	m.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
-	var base_x := (FOUNTAIN_X + CORE_X) * 0.5
+	var base_x := CORE_X
 	m.set_shader_parameter("blue_base", Vector2(-base_x, 0.0))
 	m.set_shader_parameter("red_base", Vector2(base_x, 0.0))
-	m.set_shader_parameter("plaza_radius", 9.5)
+	m.set_shader_parameter("plaza_radius", BASE_PLAZA_RADIUS)
 	# No river on this map: a negative half-width draws no channel or banks.
 	m.set_shader_parameter("river_half", -10.0)
 	m.set_shader_parameter("deck_half", half)

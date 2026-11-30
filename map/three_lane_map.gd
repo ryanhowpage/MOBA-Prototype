@@ -116,17 +116,16 @@ void fragment() {
 
 
 static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
-	Game.map_half = Vector2(layout.map_half, layout.map_half)
+	# The box round the playable area (the kite's corners on Relay Prime).
+	var half := layout.map_half + layout.base_corner_pull
+	Game.map_half = Vector2(half, half)
 	Game.floor_size = Vector2(layout.floor_size, layout.floor_size)
 	Game.tower_early_damage_taken = layout.tower_early_damage_taken
 	Game.tower_early_seconds = layout.tower_early_seconds
-	# The playable square ends at the rim wall's inner face (map/terrain.gd):
+	# The playable area ends at the rim wall's inner face (map/terrain.gd):
 	# every clamp, and each unit's per-frame push out of terrain, keep units
 	# inside it, whatever moved them (walks, dashes, blinks, knockbacks, swaps).
-	Game.map_bounds = Terrain.rim_bounds(Game.map_half)
-
-	_ground(parent, layout)
-	Terrain.build(parent, layout)
+	Game.map_bounds = Terrain.kite_bounds(layout)
 
 	# Lanes (shared by both teams; paths run blue end to red end).
 	var lanes: Array = []
@@ -135,10 +134,20 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 		for p in layout.lane_paths[i]:
 			pts.append(layout.world(p, Game.TEAM_BLUE))
 		var lane_name: String = layout.lane_names[i] if i < layout.lane_names.size() else "Lane %d" % (i + 1)
-		var lane := Lane.new(lane_name, pts, layout.lane_width)
-		lanes.append(lane)
-		_lane_strip(parent, lane, i)
+		lanes.append(Lane.new(lane_name, pts, layout.lane_width))
 	Game.lanes = lanes
+	# The base walls, with an opening at each lane's last tower; they go into
+	# the map's one LaneWalls with the jungle (Terrain.build).
+	var base_walls := BaseWalls.for_layout(layout, lanes, [Game.TEAM_BLUE, Game.TEAM_RED], Terrain.kite(layout.map_half + Terrain.RIM_INSET + 0.4, layout.base_corner_pull))
+
+	_ground(parent, layout)
+	Terrain.build(parent, layout, base_walls)
+	var centers := {}
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		centers[t] = layout.world(layout.base_center(), t)
+	BaseWalls.build(parent, base_walls, func(p: Vector3) -> Color: return Game.team_color(BaseWalls.nearest_team(p, centers)))
+	for i in lanes.size():
+		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i))
 
 	var result := {"layout": layout, "lanes": lanes}
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
@@ -163,8 +172,8 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 			gate.prerequisite = chain.back() if not chain.is_empty() else null
 			gate.lane = lane
 			parent.add_child(gate)
-			gate.global_position = lane.team_point(t, layout.gate_distance)
-			gate.face_point(lane.team_point(t, layout.gate_distance + 5.0))
+			gate.global_position = lane.team_point(t, layout.gate_distance_for(i))
+			gate.face_point(lane.team_point(t, layout.gate_distance_for(i) + 5.0))
 			gates.append(gate)
 
 			lane.structures[t] = chain + [gate]
@@ -274,9 +283,10 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 
 ## One unbroken ribbon of plating per lane, with round bends
 ## (map/lane_ribbon.gd), running half a lane width past both ends.
-static func _lane_strip(parent: Node3D, lane: Lane, index: int) -> void:
+static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = LaneRibbon.mesh(lane.points, lane.width, lane.width * 0.5)
+	mi.name = "LaneStrip%d" % index
+	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
 	mi.position.y = 0.01 + 0.002 * index
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()

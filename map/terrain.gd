@@ -73,6 +73,9 @@ uniform float river_half = 5.0;
 uniform float map_half = 58.0;
 // Rectangular deck (The Spire): half-extents in x and z. Zero: the map_half square.
 uniform vec2 deck_half = vec2(0.0);
+// Relay Prime: how far the base corners of the map_half square are pulled
+// out (the deck is a kite, see Terrain.kite_bounds). Zero: the square.
+uniform float corner_pull = 0.0;
 varying vec3 world_pos;
 #NOISE
 #AA
@@ -154,6 +157,19 @@ void fragment() {
 	// Edge of the deck: a darker band inside the rim wall.
 	vec2 eh = deck_half.x > 0.0 ? deck_half : vec2(map_half);
 	float edge = max(abs(p.x) - eh.x, abs(p.y) - eh.y);
+	if (corner_pull > 0.0) {
+		// Relay Prime's kite: the square with its two base corners pulled
+		// out along the diagonal. Distance outside its four edges.
+		float b = map_half;
+		float k = map_half + corner_pull;
+		vec2 v[4] = vec2[4](vec2(-b, -b), vec2(k, -k), vec2(b, b), vec2(-k, k));
+		edge = -1e9;
+		for (int i = 0; i < 4; i++) {
+			vec2 e = v[(i + 1) % 4] - v[i];
+			vec2 n = normalize(vec2(e.y, -e.x));
+			edge = max(edge, dot(p - v[i], n));
+		}
+	}
 	col *= 1.0 - 0.35 * smoothstep(-3.0, 0.5, edge);
 
 	vec3 emit = glow_col * rlip * 0.5;
@@ -357,7 +373,7 @@ static func _shader(code: String) -> Shader:
 ## Builds the deck, rim, rocks, lane walls, scrap, crystals, outer asteroids
 ## and lights, and fills Game.obstacles with the rocks' footprints and
 ## Game.walls with the walls.
-static func build(parent: Node3D, layout: MapLayout) -> void:
+static func build(parent: Node3D, layout: MapLayout, base_walls := PackedVector4Array()) -> void:
 	FogOverlay.tinted.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = layout.terrain_seed
@@ -383,8 +399,12 @@ static func build(parent: Node3D, layout: MapLayout) -> void:
 
 	var walls := _mirrored_walls(layout)
 	var blocks := mirrored_blocks(layout)
-	if not walls.is_empty() or not blocks.is_empty():
-		Game.walls = LaneWalls.new(walls, layout.wall_thickness, obstacles, layout.map_half, blocks)
+	if not walls.is_empty() or not blocks.is_empty() or not base_walls.is_empty():
+		# One LaneWalls for every wall on the map (the last assignment wins):
+		# the jungle walls, then the base walls (map/base_walls.gd).
+		var all := walls.duplicate()
+		all.append_array(base_walls)
+		Game.walls = LaneWalls.new(all, layout.wall_thickness, obstacles, Game.map_half.x, blocks)
 		_walls(root, layout, walls)
 		_blocks(root, layout, blocks)
 
@@ -553,11 +573,20 @@ static func _prop_material(albedo: Color, glow := Color.BLACK, energy := 0.0, st
 
 
 static func _deck(root: Node3D, layout: MapLayout) -> void:
-	var size := (layout.map_half + DECK_MARGIN) * 2.0
+	# The deck plate: the playable outline (a square, or Relay Prime's kite)
+	# grown by DECK_MARGIN, so it runs under the rim wall.
+	var outline := kite(layout.map_half + DECK_MARGIN, layout.base_corner_pull)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	# A fan from the center (the outline is convex and clockwise on screen).
+	for i in outline.size():
+		for p in [Vector2.ZERO, outline[i], outline[(i + 1) % outline.size()]]:
+			st.set_uv(p * 0.1)
+			st.add_vertex(Vector3(p.x, 0.0, p.y))
 	var deck := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(size, size)
-	deck.mesh = plane
+	deck.name = "Deck"
+	deck.mesh = st.commit()
 	deck.position.y = 0.002
 	var m := ShaderMaterial.new()
 	m.shader = _shader(DECK_SHADER)
@@ -566,38 +595,63 @@ static func _deck(root: Node3D, layout: MapLayout) -> void:
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
 	m.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
-	var base := layout.world((layout.fountain + layout.core) * 0.5, Game.TEAM_BLUE)
+	# The plaza is the walled base: centered on the base wall, as wide as it.
+	var base := layout.world(layout.base_center(), Game.TEAM_BLUE)
 	m.set_shader_parameter("blue_base", Vector2(base.x, base.z))
 	m.set_shader_parameter("red_base", Vector2(-base.x, -base.z))
+	if layout.base_wall_radius > 0.0:
+		m.set_shader_parameter("plaza_radius", layout.base_wall_radius)
 	m.set_shader_parameter("river_half", layout.river_width * 0.5)
 	m.set_shader_parameter("map_half", layout.map_half)
+	m.set_shader_parameter("corner_pull", layout.base_corner_pull)
 	deck.material_override = m
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(deck)
 
 	# The slab under the deck, so the map reads as a platform over the nebula.
+	var sst := SurfaceTool.new()
+	sst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_extrude(sst, outline, 4.0)
+	sst.generate_normals()
 	var slab := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(size, 4.0, size)
-	slab.mesh = box
-	slab.position.y = -2.03
-	slab.material_override = DarkRelay.hull_mat(DarkRelay.HULL.darkened(0.45))
+	slab.name = "DeckSlab"
+	slab.mesh = sst.commit()
+	slab.position.y = -4.03
+	var slab_mat := DarkRelay.hull_mat(DarkRelay.HULL.darkened(0.45))
+	slab_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	slab.material_override = slab_mat
 	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(slab)
 	# Running lights along the slab's sides.
 	var strip_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.6)
-	var half := size * 0.5 + 0.02
-	for side in 4:
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var d := b - a
+		var n := Vector2(d.y, -d.x).normalized()
 		var s := MeshInstance3D.new()
 		var sb := BoxMesh.new()
-		sb.size = Vector3(size * 0.96, 0.08, 0.04)
+		sb.size = Vector3(d.length() * 0.96, 0.08, 0.04)
 		s.mesh = sb
 		s.material_override = strip_mat
 		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var a := side * PI * 0.5
-		s.rotation.y = a
-		s.position = Vector3(sin(a) * half, -0.8, cos(a) * half)
+		var mid := (a + b) * 0.5 + n * 0.02
+		s.position = Vector3(mid.x, -0.8, mid.y)
+		s.rotation.y = atan2(-d.y, d.x)
 		root.add_child(s)
+
+
+## The square of half-side `half` with its two base corners (blue's at -x +z,
+## red's at +x -z) pulled `pull` further out along the diagonal: Relay
+## Prime's kite. Clockwise on screen, like rim_bounds. pull 0: the square.
+static func kite(half: float, pull: float) -> PackedVector2Array:
+	var k := half + pull
+	return PackedVector2Array([Vector2(-half, -half), Vector2(k, -k), Vector2(half, half), Vector2(-k, k)])
+
+
+## Game.map_bounds for a three-lane layout: the rim wall's inner face.
+static func kite_bounds(layout: MapLayout) -> PackedVector2Array:
+	return kite(layout.map_half + RIM_INSET, layout.base_corner_pull)
 
 
 ## How far the rim wall's inner face stands outside map_half. Voyagers'
@@ -609,10 +663,86 @@ const RIM_THICK := 1.0
 const RIM_HEIGHT := 1.8
 
 
-## The boundary of the playable square: a plated hull wall all round (see
+## The boundary of the playable area: a plated hull wall all round (see
 ## rim_wall). Game.map_bounds is set to its inner face in ThreeLaneMap.build.
 static func _rim(root: Node3D, layout: MapLayout) -> void:
-	rim_wall(root, Vector2(layout.map_half, layout.map_half))
+	if layout.base_corner_pull > 0.0:
+		rim_wall_poly(root, kite_bounds(layout))
+	else:
+		rim_wall(root, Vector2(layout.map_half, layout.map_half))
+
+
+## rim_wall round any convex outline (clockwise on screen) given at the
+## wall's inner face: Relay Prime's kite. Same plated wall, foot line and
+## glowing pylons as rim_wall.
+static func rim_wall_poly(root: Node3D, inner: PackedVector2Array) -> Node3D:
+	var rim := Node3D.new()
+	rim.name = "RimWall"
+	root.add_child(rim)
+	var m := ShaderMaterial.new()
+	m.shader = _shader(WALL_SHADER)
+	m.set_shader_parameter("hull_col", DarkRelay.HULL.lightened(0.04))
+	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("glow_col", DarkRelay.UI_LINE)
+	m.set_shader_parameter("height", RIM_HEIGHT)
+	m.set_shader_parameter("half_thick", RIM_THICK * 0.5)
+	_register_fog(m)
+	var line_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.8)
+	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
+	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
+	var pyl_mesh := CylinderMesh.new()
+	pyl_mesh.radial_segments = 6
+	pyl_mesh.top_radius = 0.42
+	pyl_mesh.bottom_radius = 0.62
+	pyl_mesh.height = RIM_HEIGHT + 0.9
+	var tip_mesh := SphereMesh.new()
+	tip_mesh.radius = 0.2
+	tip_mesh.height = 0.4
+	var n := inner.size()
+	for i in n:
+		var a := inner[i]
+		var b := inner[(i + 1) % n]
+		var d := b - a
+		var out := Vector2(d.y, -d.x).normalized()
+		var rot := atan2(-d.y, d.x)
+		var w := MeshInstance3D.new()
+		w.name = "Wall%d" % i
+		var bm := BoxMesh.new()
+		# Long enough to close the corner with the neighbouring walls.
+		bm.size = Vector3(d.length() + RIM_THICK * 2.0, RIM_HEIGHT, RIM_THICK)
+		w.mesh = bm
+		w.material_override = m
+		var c := (a + b) * 0.5 + out * RIM_THICK * 0.5
+		w.position = Vector3(c.x, RIM_HEIGHT * 0.5, c.y)
+		w.rotation.y = rot
+		rim.add_child(w)
+		var l := MeshInstance3D.new()
+		l.name = "EdgeLine%d" % i
+		var lb := BoxMesh.new()
+		lb.size = Vector3(d.length(), 0.04, 0.16)
+		l.mesh = lb
+		l.material_override = line_mat
+		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var lc := (a + b) * 0.5 - out * 0.08
+		l.position = Vector3(lc.x, 0.03, lc.y)
+		l.rotation.y = rot
+		rim.add_child(l)
+		# Pylons about every 17 m along the wall's center line, one per corner.
+		var steps := maxi(1, roundi(d.length() / 17.0))
+		for k in steps:
+			var p := a.lerp(b, float(k) / steps) + out * RIM_THICK * 0.5
+			var pyl := MeshInstance3D.new()
+			pyl.mesh = pyl_mesh
+			pyl.material_override = pylon_mat
+			pyl.position = Vector3(p.x, (RIM_HEIGHT + 0.9) * 0.5, p.y)
+			rim.add_child(pyl)
+			var tip := MeshInstance3D.new()
+			tip.mesh = tip_mesh
+			tip.material_override = tip_mat
+			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tip.position = Vector3(p.x, RIM_HEIGHT + 1.1, p.y)
+			rim.add_child(tip)
+	return rim
 
 
 ## Game.map_bounds for a rim_wall round the box of half-extents `half` (x, z):
@@ -1024,6 +1154,9 @@ static func _outer_asteroids(root: Node3D, rng: RandomNumberGenerator, layout: M
 		# Push out to the square's edge, not a circle, so corners get some too.
 		var sq := maxf(absf(dir.x), absf(dir.y))
 		var p := dir / sq * d
+		# Not under the pulled-out base corners (Relay Prime's kite).
+		if layout.base_corner_pull > 0.0 and Geometry2D.is_point_in_polygon(p, kite(layout.map_half + DECK_MARGIN + 4.0, layout.base_corner_pull)):
+			continue
 		var s := rng.randf_range(1.0, 5.5)
 		var y := rng.randf_range(-12.0, -3.0) - s * 0.5
 		var b := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)).scaled(Vector3(s, s * rng.randf_range(0.6, 1.0), s))

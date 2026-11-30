@@ -30,8 +30,8 @@ const TEAM_COLORS := [Color(0.3, 0.55, 1.0), Color(1.0, 0.32, 0.28), Color(0.45,
 
 ## Map bounds of the single-lane map (the lane runs along X). The map in
 ## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
-const MAP_HALF_X := 61.0  # The Spire: lane 20% longer, end walls past the fountain pads (map/lane_map.gd)
-const MAP_HALF_Z := 11.0
+const MAP_HALF_X := 65.6  # The Spire: end walls behind the walled bases and fountain pads (map/lane_map.gd)
+const MAP_HALF_Z := 17.5  # The Spire: 35 m between the clamp lines (was 22), room beside the lane
 const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
 
 ## Teams in play this match: 2 (5v5 and the small modes) or 3 (3v3v3). Set

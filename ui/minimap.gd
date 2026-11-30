@@ -161,7 +161,16 @@ func _draw() -> void:
 		draw_polyline(outline, Color(DarkRelay.NEBULA, 0.6), 1.0)
 	# River (three-lane map): corner to corner.
 	elif not pits.is_empty():
-		var h := Game.map_half.x
+		var lay = Game.map_info.get("layout")
+		# The square's corners (Relay Prime's kite reaches further only at the bases).
+		var h: float = lay.map_half if lay != null else Game.map_half.x
+		if lay != null and lay.base_corner_pull > 0.0:
+			var kite := PackedVector2Array()
+			for p in Game.map_bounds:
+				kite.append(to_map(Vector3(p.x, 0, p.y)))
+			draw_colored_polygon(kite, Color(DarkRelay.HULL, 0.55))
+			kite.append(kite[0])
+			draw_polyline(kite, Color(DarkRelay.NEBULA, 0.6), 1.0)
 		var layout = Game.map_info.get("layout")
 		var rw: float = layout.river_width if layout != null else 10.0
 		draw_line(to_map(Vector3(-h, 0, -h)), to_map(Vector3(h, 0, h)), Color(DarkRelay.NEBULA, 0.35), rw * scale_x)

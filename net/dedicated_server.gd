@@ -210,7 +210,10 @@ signal disconnected
 ## 64: "caps" in the player's own state (sight caps on its team's units,
 ##     net id -> meters); rpc_place_null_buoy also fires "sweep"
 ##     consumables (Sweep Flare); Sensor Buoys only seen by true sight.
-const PROTOCOL_VERSION := 64
+## 65: bigger walled bases and larger maps (a client must build the same map
+##     layout as the server: base walls, moved bases, longer lanes), and a
+##     gate per team on The Spire.
+const PROTOCOL_VERSION := 65
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
