@@ -142,6 +142,7 @@ func _run() -> void:
 		_check(discord.tooltip_text.contains("Discord"), "its tooltip says Discord")
 		var web: Button = menu.find_child("WebsiteButton", true, false)
 		_check(web != null and web.icon != null and web.text == "", "the website button is an icon, no text")
+		_check(RelayLogo.mark_texture(40) != null and RelayLogo.mark_texture(40).get_width() == 40, "the Relay logo mark rasterizes square")
 		if web != null:
 			_check(web.get_parent() == discord.get_parent() and web.get_index() == 0 and discord.get_index() == 2,
 				"website, Quit and Discord share the last row, website on the left")

@@ -25,3 +25,20 @@ static func lockup_texture(height: float) -> ImageTexture:
 static func lockup_size() -> Vector2:
 	var m := RegEx.create_from_string("viewBox=\"0 0 ([0-9.]+) ([0-9.]+)\"").search(LOCKUP_SVG)
 	return Vector2(float(m.get_string(1)), float(m.get_string(2)))
+
+
+## Just the mark (Beepis in the relay gate ring), square, without the
+## wordmark: the lockup cropped to the ring. Rasterized `px` pixels wide.
+static func mark_texture(px: float) -> ImageTexture:
+	var svg := LOCKUP_SVG.replace("viewBox=\"0 0 579.9 118.0\" width=\"580\" height=\"118\"",
+		"viewBox=\"%s %s %s %s\" width=\"%s\" height=\"%s\"" % [MARK_BOX.position.x, MARK_BOX.position.y,
+			MARK_BOX.size.x, MARK_BOX.size.y, MARK_BOX.size.x, MARK_BOX.size.y])
+	var img := Image.new()
+	if img.load_svg_from_string(svg, px / MARK_BOX.size.x) != OK:
+		push_error("RelayLogo: could not read the mark SVG")
+		return null
+	return ImageTexture.create_from_image(img)
+
+
+## Where the mark sits in the lockup's SVG units (its glow ring included).
+const MARK_BOX := Rect2(9, 9, 100, 100)

@@ -38,11 +38,10 @@ extends Control
 ## The Official Ryan's Relay Discord invite (the Discord icon button).
 const DISCORD_INVITE := "https://discord.gg/hCCgKKyq9p"
 const COL_DISCORD := Color("8EA1FF")
-## The game's website (the globe button opposite the Discord button).
+## The game's website (the Relay logo button opposite the Discord button).
 const WEBSITE_URL := "https://relaymoba.com"
-const COL_WEBSITE := Color("8CD9FF")
-## A simple globe, 24x24, white strokes.
-const WEBSITE_SVG := '<svg viewBox="0 0 24 24" width="24" height="24" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="4.3" ry="9.6"/><path d="M2.4 12H21.6M4.1 7H19.9M4.1 17H19.9"/></g></svg>'
+## The logo fills most of its square (its ring has a soft glow at the edge).
+const WEBSITE_ICON := 40
 ## The Discord button is a square as tall as the menu buttons, with the icon inside.
 const DISCORD_SIZE := 48
 const DISCORD_ICON := 28
@@ -408,19 +407,20 @@ static func discord_icon(px: int) -> Texture2D:
 	return svg_icon(DISCORD_SVG, px)
 
 
-## The website button: a small square with a globe icon, in the corner
+## The website button: a small square with the Relay logo, in the corner
 ## opposite the Discord button, that opens the game's website in the browser.
 func _website_button() -> Button:
 	var b := Button.new()
 	b.name = "WebsiteButton"
 	b.custom_minimum_size = Vector2(DISCORD_SIZE, DISCORD_SIZE)
-	b.icon = svg_icon(WEBSITE_SVG, DISCORD_ICON)
+	# The logo keeps its own colors; hover only brightens it.
+	b.icon = RelayLogo.mark_texture(WEBSITE_ICON)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	b.add_theme_color_override("icon_normal_color", COL_WEBSITE)
-	b.add_theme_color_override("icon_hover_color", COL_WEBSITE.lightened(0.3))
-	b.add_theme_color_override("icon_pressed_color", COL_WEBSITE.darkened(0.2))
-	b.add_theme_color_override("icon_focus_color", COL_WEBSITE)
+	b.add_theme_color_override("icon_normal_color", Color.WHITE)
+	b.add_theme_color_override("icon_focus_color", Color.WHITE)
+	b.add_theme_color_override("icon_hover_color", Color(1.25, 1.25, 1.25))
+	b.add_theme_color_override("icon_pressed_color", Color(0.8, 0.8, 0.8))
 	b.pressed.connect(open_website)
 	_feature_tip(b, "Visit Our Website: Opens RelayMOBA.com In Your Browser", "website")
 	return b
