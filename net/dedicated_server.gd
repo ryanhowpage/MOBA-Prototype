@@ -62,7 +62,9 @@ extends Node
 ## would see (every unit, no fog) from each match's start to its result, at
 ## RECORD_EVERY ticks, into a compressed file in --replay-dir (default
 ## user://replays). The main menu's Replays screen plays them back through
-## the same client code (ReplayPlayer).
+## the same client code (ReplayPlayer). --replay-share serves that folder
+## for download on TCP at the game's port number (net/replay_share.gd), and
+## --replay-keep=N (default 200) deletes the oldest past N.
 ##
 ## Run a server from the project folder:
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2
@@ -296,6 +298,13 @@ var _match_draft := {}
 var _pause_sync_left := 0.0
 ## Seconds spectators' messages wait during a match (--spectator-delay).
 var spectator_delay := 0.0
+## Serve the replays folder for download over TCP on the game's port
+## number (--replay-share, net/replay_share.gd).
+var share_replays := false
+## Keep at most this many replay files; older ones are deleted when a new
+## recording ends (--replay-keep, 0 = keep all).
+var replay_keep := 200
+var _share: ReplayShare = null
 ## [release msec, peer id, method, args] waiting for spectators, oldest first.
 var _spec_queue: Array = []
 ## Replay recording (--record): the recorder, its view state like a
@@ -450,6 +459,11 @@ func start_server() -> Error:
 	Engine.max_fps = tick_rate
 	# Tick after the simulation has run this frame (see _process).
 	process_priority = 1000
+	if share_replays:
+		_share = ReplayShare.new()
+		_share.name = "ReplayShare"
+		add_child(_share)
+		_share.listen(port, replay_dir)
 	print("DedicatedServer: listening on UDP %d, up to %d players and %d spectators, %d ticks/s, protocol %d, %s %dv%d"
 		% [port, max_players, max_spectators, tick_rate, PROTOCOL_VERSION, MatchSetup.map_title(current_map()),
 		seats_per_team(), seats_per_team()])
@@ -485,6 +499,10 @@ func _read_args() -> void:
 			"replay-dir":
 				replay_dir = value if value != "" else replay_dir
 				record_replays = true
+			"replay-share":
+				share_replays = true
+			"replay-keep":
+				replay_keep = maxi(value.to_int(), 0)
 			"team-size":
 				team_size = clampi(value.to_int(), 0, 5)
 			"map":
@@ -610,15 +628,29 @@ func _start_recording() -> void:
 	_rec_view.welcomed = true
 	_send(RECORDER_ID, &"_welcome", [0, -1])
 	print("DedicatedServer: recording a replay to %s" % ProjectSettings.globalize_path(_rec.path))
+	if _share != null:
+		_share.recording_path = _rec.path
 
 
 func _stop_recording() -> void:
 	if _rec != null:
 		_rec.close()
 		print("DedicatedServer: replay saved (%d messages)" % _rec.count)
+		_prune_replays()
+	if _share != null:
+		_share.recording_path = ""
 	_rec = null
 	_rec_view = {}
 	_rec_effects = []
+
+
+## Deletes the oldest replays beyond replay_keep.
+func _prune_replays() -> void:
+	if replay_keep <= 0:
+		return
+	var files := ReplayRecorder.list(replay_dir)
+	for f in files.slice(replay_keep):
+		DirAccess.remove_absolute(f.path)
 
 
 ## The server tick runs at the end of each frame (process_priority, set in
@@ -2754,7 +2786,8 @@ func rpc_undo() -> void:
 ## of this game (headless, so no window). The host then joins it on 127.0.0.1
 ## like everyone else. Returns the process id, or 0 if it couldn't start.
 ## `map` is a MatchSetup.MAP_* id ("" picks by team size).
-func host_local_server(server_port: int, size: int, map := "") -> int:
+## `record`: save each match as a replay in this game's replays folder.
+func host_local_server(server_port: int, size: int, map := "", record := false) -> int:
 	stop_local_server()
 	var args := PackedStringArray()
 	if OS.has_feature("editor") or not OS.has_feature("template"):
@@ -2762,6 +2795,8 @@ func host_local_server(server_port: int, size: int, map := "") -> int:
 	args.append_array(["--headless", "--", "--server", "--port=%d" % server_port, "--team-size=%d" % size])
 	if map != "":
 		args.append("--map=" + map)
+	if record:
+		args.append("--record")
 	var pid := OS.create_process(OS.get_executable_path(), args)
 	hosted_pid = maxi(pid, 0)
 	return hosted_pid

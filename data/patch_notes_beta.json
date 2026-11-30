@@ -2,6 +2,19 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "replay-downloads",
+			"date": "2026-11-30",
+			"commit": "replay-downloads",
+			"title": "Record your hosted games, and download replays from the BETA server",
+			"notes": [
+				"Multiplayer has a new \"Record replays of hosted games\" checkbox under Host game. Every match you host is saved to your replays folder, and the setting is remembered.",
+				"Multiplayer > Replays has a \"Get replays from the BETA server\" button. It downloads the cloud BETA server's newest 20 recorded matches that you don't have yet, then lists them.",
+				"The cloud BETA server now records every match and keeps the newest 200.",
+				"Server options: --replay-share serves the replays folder for download over TCP on the game's port number. Only replay files are served, never the match still being recorded. --replay-keep=N deletes the oldest past N (default 200).",
+				"The network protocol is unchanged, so this build plays with the current BETA server."
+			]
+		},
+		{
 			"date": "2026-11-30",
 			"title": "Smoother maps",
 			"notes": [

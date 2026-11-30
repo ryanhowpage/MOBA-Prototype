@@ -209,7 +209,15 @@ everyone goes back to the lobby (same seats) for the next draft.
   plays one in the spectator view with every spectator tool. **K** pauses,
   **[** and **]** change the speed (0.25x to 8x), Esc leaves. There's no
   rewind yet: speed up to skip ahead. A replay plays only on a build with
-  the same network protocol it was recorded on. Test: record one (see
+  the same network protocol it was recorded on. **Record replays of hosted games**
+  (a checkbox under Host game, remembered) records the games you host
+  straight into your replays folder. **Get replays from the BETA server**
+  on the Replays screen downloads the cloud BETA server's newest 20 matches
+  (it runs with `--record --replay-share`). A server started with
+  `--replay-share` serves its replays folder, read-only, over TCP on its game
+  port number (only replay files, never the match being recorded), and
+  `--replay-keep=N` (default 200, 0 keeps all) deletes the oldest. Test:
+  `res://tests/replay_share_smoke.tscn` (see its header). Test: record one (see
   `res://tests/replay_smoke.tscn`'s header), then run that test.
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its Voyager, level, gold and items.
