@@ -18,6 +18,9 @@ extends Node
 ## 7. Bots: an ally and an enemy bot join with the bot AI and fight for a
 ##    few seconds; swapping Voyager reloads with the new one and keeps the
 ##    bots and items; Remove bots clears them.
+## 7b. Passives that need an enemy Voyager work on the dummies: Training
+##    Bolts knock Accretor's debris loose, a lethal hit counts as a takedown
+##    (Null's refund), Flashpoint scorches a dummy, Albedo reflects a bolt.
 ## 8. The main menu has a Practice Range button, the panel has its key (F4),
 ##    and the BETA patch notes mention the range. Settings (Esc) shows
 ##    Leave Match in the range.
@@ -60,6 +63,16 @@ func _open() -> PracticeRange:
 	get_tree().change_scene_to_file("res://practice.tscn")
 	await _frames(6)
 	return _range()
+
+
+func _swap_named(r: PracticeRange, name: String) -> PracticeRange:
+	for d in ChampionSelect.find_champions():
+		if d.display_name == name:
+			r.swap_to(d)
+			await _frames(8)
+			return _range()
+	_check(false, "found Voyager %s" % name)
+	return r
 
 
 func _dummy(r: PracticeRange, k: int) -> TrainingDummy:
@@ -257,6 +270,55 @@ func _run() -> void:
 	_check(settings._match_row.visible and settings._match_scene() == r, "Settings shows Leave Match in the range")
 	settings.set_open(false)
 	settings.queue_free()
+
+	# 7b. Passives that need an enemy Voyager work on the dummies.
+	r = await _swap_named(r, "Accretor")
+	_check(r.player.data.display_name == "Accretor", "swapped to Accretor")
+	PracticeRange.dummies_cast = true
+	var hit_dummy: TrainingDummy = _dummy(r, TrainingDummy.Kind.STATIONARY)
+	r.player.global_position = hit_dummy.home + Vector3(-6.0, 0, 0)
+	r.player._last_pos = r.player.global_position
+	r.player.move_target = null
+	var got_debris := false
+	for i in 40:
+		await _seconds(0.25)
+		if not Pickup.owned_by(r.player, ["debris"]).is_empty() or r.player.passive_stacks > 0:
+			got_debris = true
+			break
+	_check(got_debris, "dummies' Training Bolts knock Accretor's debris loose")
+	PracticeRange.dummies_cast = false
+	r.player.global_position = PracticeRange.PLAYER_HOME
+	r.player._last_pos = r.player.global_position
+	await _seconds(0.5)
+
+	r = await _swap_named(r, "Null")
+	var nk: String = r.player.ability_order[0]
+	r.player.ranks[nk] = 1
+	r.player._refresh_ability(nk)
+	r.player.cooldowns[nk] = 20.0
+	var victim: TrainingDummy = _dummy(r, TrainingDummy.Kind.STATIONARY)
+	victim.take_damage(999999.0, r.player, Unit.DMG_TRUE)
+	_check(victim.alive and r.player.cooldowns[nk] < 20.0, "a lethal hit on a dummy counts as a takedown (Null's refund: %.1f)" % r.player.cooldowns[nk])
+
+	r = await _swap_named(r, "Flashpoint")
+	var fk: String = r.player.ability_order[0]
+	r.player.ranks[fk] = 1
+	r.player._refresh_ability(fk)
+	r.meter.reset()
+	victim = _dummy(r, TrainingDummy.Kind.STATIONARY)
+	AbilityRunner.hit(r.player, victim, 100.0, r.player.abilities[fk])
+	await _frames(3)
+	_check(r.meter.rows.has(PracticeLog.OTHER) and r.meter.rows[PracticeLog.OTHER]["damage"] > 0.0,
+		"Flashpoint's Residual Heat scorches a dummy (%s)" % ", ".join(r.meter.rows.keys()))
+
+	r = await _swap_named(r, "Albedo")
+	var shooter: TrainingDummy = _dummy(r, TrainingDummy.Kind.FIGHTER)
+	shooter.take_damage(10.0, null, Unit.DMG_TRUE)
+	var full: float = shooter.max_hp
+	shooter.hp = full
+	AbilityRunner.hit(shooter, r.player, 200.0, shooter.abilities[TrainingDummy.BOLT.key])
+	await _frames(3)
+	_check(shooter.hp < full, "Albedo reflects a dummy's Training Bolt (%d -> %d)" % [full, shooter.hp])
 
 	# 8. Menu, key, patch notes.
 	_check(InputMap.has_action("practice_panel"), "practice panel key registered")

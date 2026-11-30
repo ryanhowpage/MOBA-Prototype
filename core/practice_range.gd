@@ -25,6 +25,8 @@ const FREE_GOLD := 99999
 ## Settings that outlive a reload (Voyager swap, level down, restart).
 static var no_cooldowns := false
 static var infinite_mana := false
+## Every dummy (not just the fighter) fires Training Bolt at you in range.
+static var dummies_cast := false
 static var free_items := false
 static var level := 1
 static var gold := 0

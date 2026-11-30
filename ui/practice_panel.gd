@@ -175,6 +175,8 @@ func _build() -> void:
 	col.add_child(_hp_label)
 	_hp = _slider(0.5, 10.0, 0.5, PracticeRange.dummy_hp_mult, "hp")
 	col.add_child(_hp)
+	col.add_child(_check("Dummies Cast At You", PracticeRange.dummies_cast, func(on: bool) -> void: PracticeRange.dummies_cast = on,
+		"Every dummy fires a Training Bolt (an enemy ability) at you when you're within 10 m, for passives that need enemy ability hits, like Accretor's. The fighter dummy always does"))
 	col.add_child(_small_button("Reset Dummies", func() -> void: practice.reset_dummies()))
 
 	# Bots.

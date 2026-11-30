@@ -11,7 +11,17 @@ extends Champion
 ## - MOVING walks side to side across the arena (for skillshots).
 ## - SHIELDED puts a shield back up SHIELD_REFRESH seconds after it breaks.
 ## - HEALING heals HEAL_PCT of its max health every second.
-## - FIGHTER hits back with basic attacks when you come close.
+## - FIGHTER hits back with basic attacks when you come close, and fires
+##   its Training Bolt at you.
+##
+## Every dummy has one ability, Training Bolt (data/practice/training_bolt.tres:
+## an energy skillshot run through AbilityRunner like any Voyager's), so
+## passives that need an enemy Voyager's ability (Accretor's Accrete, Albedo's
+## energy reflect) work here. The fighter always fires it at an enemy Voyager
+## in range; the others do too while the panel's Dummies Cast At You is on
+## (PracticeRange.dummies_cast). A hit that would kill a dummy counts as a
+## takedown for whoever landed it (takedown passives, resets and relics), but
+## the dummy refills instead of dying.
 
 enum Kind { STATIONARY, MOVING, SHIELDED, HEALING, FIGHTER }
 
@@ -25,6 +35,7 @@ const SHIELD_AMOUNT := 600.0
 const SHIELD_REFRESH := 2.0
 const HEAL_PCT := 0.03
 const FIGHT_REACH := 9.0
+const BOLT: AbilityData = preload("res://data/practice/training_bolt.tres")
 
 var kind: Kind = Kind.STATIONARY
 var home := Vector3.ZERO
@@ -41,6 +52,8 @@ static func make(k: Kind, resist: float, hp_mult := 1.0) -> TrainingDummy:
 	var d := TrainingDummy.new()
 	d.kind = k
 	d.apply_data(dummy_data(k, resist, hp_mult), Game.TEAM_RED)
+	d.ranks[BOLT.key] = 1
+	d._refresh_ability(BOLT.key)
 	return d
 
 
@@ -67,7 +80,7 @@ static func dummy_data(k: Kind, resist: float, hp_mult := 1.0) -> ChampionData:
 	cd.attack_range = 1.6
 	cd.projectile_speed = 0.0
 	cd.move_speed = 2.6
-	cd.abilities = []
+	cd.abilities = [BOLT]
 	cd.passive = null
 	cd.pet = null
 	cd.talents = []
@@ -105,9 +118,16 @@ func at_fountain() -> bool:
 	return false
 
 
-func _on_lethal(_killer) -> bool:
+func _on_lethal(killer) -> bool:
 	kills_taken += 1
 	hp = max_hp
+	# Counts as a takedown for the Voyager (or its pet's owner) that landed it.
+	var champ = killer if (killer != null and is_instance_valid(killer)) else null
+	if champ != null and champ.is_pet:
+		champ = champ.owner_champ
+	if champ != null and is_instance_valid(champ) and champ.is_champion and champ.team != team \
+			and champ.has_method("on_takedown"):
+		champ.on_takedown(self)
 	return true
 
 
@@ -144,6 +164,27 @@ func _simulate(delta: float) -> void:
 				heal(max_hp * HEAL_PCT * delta, self)
 		Kind.FIGHTER:
 			_fight()
+	if kind == Kind.FIGHTER or PracticeRange.dummies_cast:
+		_cast_bolt()
+
+
+## Fires Training Bolt at the nearest enemy Voyager within its range (when
+## it is off cooldown).
+func _cast_bolt() -> void:
+	if not can_cast(BOLT.key):
+		return
+	var reach: float = abilities[BOLT.key].cast_range
+	var best = null
+	var best_d := reach
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team != team and u.targetable:
+			var d := Game.flat_dist(u.global_position, global_position)
+			if d < best_d:
+				best_d = d
+				best = u
+	if best != null:
+		face_point(best.global_position)
+		cast(BOLT.key, best.global_position)
 
 
 ## FIGHTER: attack the nearest enemy Voyager within FIGHT_REACH of home,
