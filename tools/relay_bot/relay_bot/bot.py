@@ -132,20 +132,20 @@ class RelayKeeper(discord.Client):
         batch = scan_outbox(self.mailbox.outbox)
         if ch is None:
             return 0  # wait until Ryan picks the updates channel with /bot channel
-        if not (batch.items or batch.statuses or batch.attachments):
-            return 0
-        # Digest: everything waiting is posted together at most once per interval (Ryan: every 4 hours).
+        done = 0
+        # Text updates go out as a digest at most once per interval (Ryan: every 4 hours).
+        # Attachments (like the daily roadmap PDF) still post as soon as they arrive.
         hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
         last = float(self.store.get("updates:last_post", 0))
-        if time.time() - last < hours * 3600:
-            return 0
-        self.store.set("updates:last_post", time.time())
-        done = 0
-        # Only the newest status checklist matters; older ones are superseded.
-        for old in batch.statuses[:-1]:
-            self.mailbox.move(old, "sent", "superseded by a newer status")
-            done += 1
-        batch.statuses = batch.statuses[-1:]
+        if (batch.items or batch.statuses) and time.time() - last >= hours * 3600:
+            self.store.set("updates:last_post", time.time())
+            # Only the newest status checklist matters; older ones are superseded.
+            for old in batch.statuses[:-1]:
+                self.mailbox.move(old, "sent", "superseded by a newer status")
+                done += 1
+            batch.statuses = batch.statuses[-1:]
+        else:
+            batch.items, batch.statuses = [], []
         for f, cap in batch.attachments:
             try:
                 if f.stat().st_size > MAX_ATTACH:
