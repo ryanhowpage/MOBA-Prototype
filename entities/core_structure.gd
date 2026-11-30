@@ -1,11 +1,19 @@
 class_name CoreStructure
 extends Unit
-## The core. Destroying it ends the match. It cannot be hit until the inner
-## tower in front of it is down. Drawn as a reactor: a caged column of team
-## light that pulses harder as its health drops.
+## The core. Destroying it ends the match. It cannot be targeted or damaged
+## (attacks, abilities, area damage, minions) until both of its core towers
+## are down, on every map (`prerequisite` is the core tower pair). While it is
+## protected a shield dome in team color covers it. Drawn as a reactor: a caged
+## column of team light that pulses harder as its health drops.
 
 var _crystal_mat: StandardMaterial3D
 var _pulse := 0.0
+## Visual only: the shield dome shown while the core towers stand. Driven by
+## `targetable`, which the server syncs to online clients.
+var _shield: MeshInstance3D
+var _shield_mat: StandardMaterial3D
+var _shield_ring: MeshInstance3D
+var _shield_fade := 1.0
 
 
 func configure(t: int) -> void:
@@ -58,11 +66,71 @@ func _build_visual() -> void:
 	_crystal_mat = DarkRelay.glow_mat(team_color, 2.0)
 	crystal.material_override = _crystal_mat
 	add_child(crystal)
+	_build_shield()
+
+
+## Visual only: a translucent dome over the core and a bright ring on the
+## ground, in team color, shown while the core can't be hit.
+func _build_shield() -> void:
+	_shield = MeshInstance3D.new()
+	var dome := SphereMesh.new()
+	dome.radius = 3.3
+	dome.height = 6.6
+	dome.is_hemisphere = true
+	dome.radial_segments = 6
+	dome.rings = 4
+	_shield.mesh = dome
+	_shield_mat = StandardMaterial3D.new()
+	_shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shield_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shield_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_shield_mat.albedo_color = Color(team_color.lightened(0.35), 0.16)
+	_shield_mat.emission_enabled = true
+	_shield_mat.emission = team_color
+	_shield_mat.emission_energy_multiplier = 1.4
+	_shield.material_override = _shield_mat
+	_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shield)
+
+	_shield_ring = MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 3.15
+	ring.outer_radius = 3.45
+	ring.rings = 6
+	_shield_ring.mesh = ring
+	_shield_ring.position.y = 0.04
+	_shield_ring.scale.y = 0.05
+	_shield_ring.material_override = DarkRelay.glow_mat(team_color.lightened(0.2), 2.2)
+	add_child(_shield_ring)
+	_update_shield(0.0)
+
+
+## True while the core's shield is up (it can't be targeted or damaged).
+func is_protected() -> bool:
+	return alive and not targetable
+
+
+## Visual only: shows the dome while the core is protected, shimmering
+## slowly, and fades it out over half a second once the core opens.
+func _update_shield(delta: float) -> void:
+	if _shield == null:
+		return
+	var want := 1.0 if is_protected() else 0.0
+	_shield_fade = move_toward(_shield_fade, want, delta * 2.0) if delta > 0.0 else want
+	var on := _shield_fade > 0.01
+	_shield.visible = on
+	_shield_ring.visible = on and want > 0.5
+	if on:
+		var shimmer := 0.04 * sin(_pulse * 0.6)
+		_shield_mat.albedo_color.a = (0.14 + shimmer) * _shield_fade
+		_shield_mat.emission_energy_multiplier = (1.2 + 0.6 * sin(_pulse * 0.6)) * _shield_fade
+		_shield.scale = Vector3.ONE * (1.0 + 0.25 * (1.0 - _shield_fade))
 
 
 ## Visual only: the reactor pulses faster and brighter as it is damaged.
 func _process(delta: float) -> void:
 	super._process(delta)
+	_update_shield(delta)
 	if _crystal_mat == null or not alive:
 		return
 	var damage := 1.0 - clampf(hp / max_hp, 0.0, 1.0)
@@ -71,7 +139,12 @@ func _process(delta: float) -> void:
 
 
 ## In a 3v3v3 final duel cores take more damage (Game.structure_damage_taken_mult).
+## While a core tower stands the core takes no damage at all, from any source
+## (a shot already in flight, damage over time, area damage, item procs), even
+## in the frame before `targetable` updates.
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
+	if not prerequisites_cleared():
+		return 0.0
 	return super.take_damage(amount * Game.structure_damage_taken_mult(), source, kind)
 
 

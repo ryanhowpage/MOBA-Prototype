@@ -1,14 +1,19 @@
 class_name LaneMap
 extends RefCounted
-## Builds the Phase 1 map: one straight lane along the X axis with two towers
-## and a core per side, and a fountain behind each core.
+## Builds the Phase 1 map (The Spire): one straight lane along the X axis
+## with two lane towers, two core towers and a core per side, and a fountain
+## behind each core. The core towers stand either side of the lane in front
+## of the core; both must fall before the core can be hit, as on every map.
 ##
-##   blue fountain  core   inner   outer          outer   inner   core  red fountain
-##      -46         -42    -28     -14     0      14      28      42      46
+##   blue fountain  core  core twrs  inner   outer        outer   inner  core twrs  core  red fountain
+##      -46         -42     -37      -28     -14     0     14      28      37       42      46
 
 const OUTER_X := 14.0
 const INNER_X := 28.0
 const CORE_X := 42.0
+## Core towers: one each side of the lane, CORE_TOWER_Z off its center line.
+const CORE_TOWER_X := 37.0
+const CORE_TOWER_Z := 3.5
 const FOUNTAIN_X := 46.0
 const MINION_SPAWN_X := 39.0
 
@@ -29,9 +34,18 @@ static func build(parent: Node3D) -> Dictionary:
 		parent.add_child(inner)
 		inner.global_position = Vector3(side * INNER_X, 0, 0)
 
+		var core_towers: Array = []
+		for z in [-CORE_TOWER_Z, CORE_TOWER_Z]:
+			var ct := Tower.new()
+			ct.configure(t)
+			ct.prerequisite = inner
+			parent.add_child(ct)
+			ct.global_position = Vector3(side * CORE_TOWER_X, 0, z)
+			core_towers.append(ct)
+
 		var core := CoreStructure.new()
 		core.configure(t)
-		core.prerequisite = inner
+		core.prerequisite = core_towers
 		parent.add_child(core)
 		core.global_position = Vector3(side * CORE_X, 0, 0)
 
@@ -42,6 +56,7 @@ static func build(parent: Node3D) -> Dictionary:
 			"minion_spawns": [Vector3(side * MINION_SPAWN_X, 0, 0)],
 			"outer": outer,
 			"inner": inner,
+			"core_towers": core_towers,
 			"core": core,
 		}
 	# The single lane as a path, so minions and bots use the same code as on
