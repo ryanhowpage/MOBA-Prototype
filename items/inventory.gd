@@ -5,7 +5,7 @@ extends RefCounted
 ## rearranged between the six slots (swap_slots); number keys 1-6 use the
 ## item in that slot. Sums item stats for
 ## Champion.recalculate_stats() and runs item passives (the utility quest,
-## wounds, the low-health shield, ward charges, resist shred, energy bursts,
+## wounds, razorwire, the low-health shield, ward charges, resist shred, energy bursts,
 ## frost slows, stacking resists) and tracks item active
 ## cooldowns. The buying and selling rules live in Shop;
 ## this class only holds the items and their per-match state.
@@ -504,6 +504,42 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 				if _quest_hit_cooldown <= 0.0:
 					_quest_hit_cooldown = it.param("hit_cooldown", 8.0)
 					_earn_quest_gold(it, it.param("gold_per_champion_hit", 12.0))
+
+
+## "razorwire": an enemy Voyager's basic attack landed on this champion.
+## They take thorns damage and are wounded. Called before the attacker's
+## lifesteal, so that heal is already cut.
+func on_attacked_by(attacker) -> void:
+	if attacker == null or not is_instance_valid(attacker) or not attacker.is_champion \
+			or attacker.team == champ.team or not attacker.alive or not champ.alive:
+		return
+	var it := find_effect("razorwire")
+	if it == null:
+		return
+	attacker.apply_wounds(it.param("heal_reduction", 0.4), it.param("duration", 3.0))
+	var thorns: float = it.param("thorns", 10.0) + it.param("thorns_bonus_armor_ratio", 0.1) * bonus_armor()
+	Game.emit_fx("ability_hit", attacker, null, {"source": champ, "fx_key": "item:razorwire_plating"})
+	if thorns > 0.0:
+		attacker.take_damage(thorns, champ, Unit.DMG_KINETIC)
+
+
+## "razorwire": this champion just stunned enemy `target`.
+func on_stunned_enemy(target) -> void:
+	if target == null or not is_instance_valid(target) or not target.is_champion \
+			or target.team == champ.team or not target.alive:
+		return
+	var it := find_effect("razorwire")
+	if it == null:
+		return
+	target.apply_wounds(it.param("stun_heal_reduction", 0.6), it.param("stun_duration", 3.0))
+	Game.emit_fx("ability_hit", target, null, {"source": champ, "fx_key": "item:razorwire_plating"})
+
+
+## Kinetic Resist above the champion's base for its level.
+func bonus_armor() -> float:
+	if champ.data == null:
+		return 0.0
+	return maxf(0.0, champ.armor - (champ.data.armor + champ.data.armor_per_level * float(champ.level - 1)))
 
 
 ## The champion took damage from `source` (may be null); its health has

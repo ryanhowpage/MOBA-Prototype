@@ -55,3 +55,11 @@ extends Resource
 ## energy resist items back into their armor twins.
 @export var kinetic_threat_share := 0.3
 @export var kinetic_swaps: Dictionary = {}
+
+@export_group("Heal swaps")
+## When at least this many enemy Voyagers heal (lifesteal, drains, heals; see
+## Shop.enemy_heal_threat), recommended_build() also swaps items with
+## `heal_swaps` (item id -> anti-heal item id), so bots buy anti-heal
+## against sustain teams.
+@export var heal_threat_count := 2
+@export var heal_swaps: Dictionary = {}

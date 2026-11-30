@@ -1582,6 +1582,14 @@ func _try_item_actives(hp_ratio: float) -> bool:
 				var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
 				if dist >= 5.0 and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.4 and hp_ratio > 0.5:
 					return champ.use_active(i, _predict(dist / maxf(a.speed, 0.1)))
+			"field":
+				# Quarantine Field: drop it on an enemy Voyager in a fight,
+				# best on two of them or one already hurt.
+				if not _enemy_valid() or not enemy.is_champion or _in_enemy_tower_range(enemy.global_position, 0.0):
+					continue
+				var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+				if dist <= a.cast_range and (enemy.hp < enemy.max_hp * 0.6 or _enemy_champion_count_near(enemy.global_position, a.radius) >= 2):
+					return champ.use_active(i, enemy.global_position)
 			"reveal":
 				var spot = _scan_spot(a.cast_range)
 				if spot != null:
@@ -1608,6 +1616,15 @@ func _enemy_champion_near(u, dist: float) -> bool:
 		if e.is_champion and Game.flat_dist(e.global_position, u.global_position) <= dist:
 			return true
 	return false
+
+
+## How many visible enemy champions are within `dist` of `p`.
+func _enemy_champion_count_near(p: Vector3, dist: float) -> int:
+	var n := 0
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(e.global_position, p) <= dist:
+			n += 1
+	return n
 
 
 ## How many visible enemy units (not structures or wards) are within `dist` of `p`.

@@ -306,7 +306,8 @@ static func undo(champ) -> bool:
 ## Suggested item ids for the champion's class (a suggestion, never a restriction).
 ## Armor items turn into their energy resist twins when the enemy team deals
 ## mostly energy damage, and back when it deals mostly kinetic damage
-## (ShopRules energy_swaps / kinetic_swaps). Bots follow this list: their
+## (ShopRules energy_swaps / kinetic_swaps), and into anti-heal items when
+## the enemy team heals a lot (heal_swaps). Bots follow this list: their
 ## Voyager's path in Champion.build_path when they picked one (see
 ## bot_build_path()), else their class build.
 static func recommended_build(champ) -> Array:
@@ -321,10 +322,40 @@ static func recommended_build(champ) -> Array:
 		return ids
 	var r := rules()
 	if share >= r.energy_threat_share:
-		return swap_items(ids, r.energy_swaps)
-	if share <= r.kinetic_threat_share:
-		return swap_items(ids, r.kinetic_swaps)
+		ids = swap_items(ids, r.energy_swaps)
+	elif share <= r.kinetic_threat_share:
+		ids = swap_items(ids, r.kinetic_swaps)
+	if not r.heal_swaps.is_empty() and enemy_heal_threat(champ) >= r.heal_threat_count:
+		ids = swap_items(ids, r.heal_swaps)
 	return ids
+
+
+## How many enemy Voyagers heal: 10%+ lifesteal from items, or a kit with a
+## heal, drain or lifesteal buff. Bots answer with ShopRules.heal_swaps.
+static func enemy_heal_threat(champ) -> int:
+	if champ == null or not is_instance_valid(champ):
+		return 0
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team != champ.team and u.get("data") is ChampionData:
+			if float(u.get("lifesteal") if u.get("lifesteal") != null else 0.0) >= 0.1 or kit_heals(u.data):
+				n += 1
+	return n
+
+
+## True if a Voyager's abilities heal anyone (ally heals, medkits, drains,
+## heal-on-cast or a lifesteal buff).
+static func kit_heals(d: ChampionData) -> bool:
+	for a in d.abilities:
+		if a == null:
+			continue
+		if a.kind in ["ally_heal", "medkit"]:
+			return true
+		for f in ["drain_pct", "owner_heal_share", "lifesteal_buff_pct"]:
+			var v = a.get(f)
+			if v != null and float(v) > 0.0:
+				return true
+	return false
 
 
 ## Average energy share of the damage the champion's living-or-dead enemy

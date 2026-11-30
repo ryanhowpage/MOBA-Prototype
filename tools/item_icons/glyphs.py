@@ -391,3 +391,18 @@ GLYPHS.update({
   + S('<rect x="44" y="46" width="40" height="28" rx="5"/>')
   + L('<path d="M54,52 L54,68 M64,52 L64,68 M74,52 L74,68"/>', 4) + HALO(64, 60, 20)),
 })
+
+# ---- anti-heal items (Razorwire Plating, Quarantine Field)
+GLYPHS.update({
+"razorwire_plating": ("completed", "tank",
+  S('<path d="M36,34 L56,26 Q64,34 72,26 L92,34 L90,72 Q86,96 64,106 Q42,96 38,72 Z"/>')
+  + L('<path d="M30,60 Q40,50 50,60 T70,60 T90,60 T104,58"/>', 2.4, "ACC")
+  + L('<path d="M40,54 L44,48 M60,54 L64,48 M80,54 L84,48 M50,66 L46,72 M70,66 L66,72 M90,66 L86,72"/>', 2.2, "ACC")
+  + L('<path d="M34,100 L94,30"/>', 3.4) + HALO(64, 62, 18)),
+"quarantine_field": ("completed", "enchanter",
+  S('<path d="M64,26 L96,44 L96,80 L64,98 L32,80 L32,44 Z"/>')
+  + L('<path d="M64,26 L64,98 M32,44 L96,80 M96,44 L32,80"/>', 1.4, "ACC")
+  + L('<ellipse cx="64" cy="104" rx="40" ry="8"/>', 2, "ACC")
+  + L('<path d="M54,62 L74,62 M64,52 L64,72"/>', 4) + L('<path d="M40,88 L88,36"/>', 3.4)
+  + HALO(64, 62, 20)),
+})

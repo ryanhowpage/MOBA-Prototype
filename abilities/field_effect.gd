@@ -73,6 +73,9 @@ func _tick() -> void:
 			AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
 			AbilityRunner.notify_hit(src, e)
 			Relics.on_ability_hit(src, e, ability)
+		if dps <= 0.0 and ability.heal_cut_pct > 0.0 and e.is_champion:
+			# A damage-free field that only wounds (Quarantine Field).
+			e.apply_wounds(ability.heal_cut_pct, maxf(ability.heal_cut_duration, TICK + 0.1))
 		if ability.slow_pct > 0.0:
 			e.apply_slow(ability.slow_pct, maxf(ability.slow_duration, TICK + 0.1))
 			if e.cc_by != src or not e.cc_was_stun:

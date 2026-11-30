@@ -455,6 +455,9 @@ func mark_cc(src, duration: float, was_stun: bool) -> void:
 	cc_by = src
 	cc_until = Game.match_time + duration + 0.25
 	cc_was_stun = was_stun
+	# Razorwire Plating: the stunner's item wounds a stunned Voyager.
+	if was_stun and is_champion and is_instance_valid(src) and src.team != team and src.get("inventory") != null:
+		src.inventory.on_stunned_enemy(self)
 
 
 ## True once the structures in front of this one are down (see `prerequisite`).

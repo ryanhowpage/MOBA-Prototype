@@ -3,6 +3,15 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Two new anti-heal items",
+			"notes": [
+				"New item: Razorwire Plating (1500 gold, Hull Mesh + Flak Vest): +200 health, +40 Kinetic Resist. When an enemy Voyager's basic attack hits you, they take 10 + 10% of your bonus Kinetic Resist as kinetic damage and are wounded (40% less healing for 3 s), before their lifesteal heals them. Stunning an enemy Voyager wounds them 60% for 3 s. A tank's own answer to lifesteal.",
+				"New item: Quarantine Field (1500 gold, Focus Matrix + Vital Cell): +150 health, +25 NRG, +15 haste, +8% heal and shield power. Active (Z or X): a 6 m field at a spot within 10 m for 4 s; enemy Voyagers inside are wounded 50%, lasting 1 s after they leave. 90 s cooldown. The first anti-heal for enchanters and wardens.",
+				"Bots: when two or more enemy Voyagers heal (lifesteal, drains or heals), tank and engage bots buy Razorwire Plating instead of Reservoir Plating, and enchanter bots buy Quarantine Field instead of Stasis Projector. Bots now use Quarantine Field on enemy Voyagers in a fight."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "BETA server in the cloud",
 			"notes": [
 				"New: the BETA now has its own server online, so you can play it without the host's PC being on. The Multiplayer screen starts filled in with its address (64.177.120.206, port 7778); press Join. If you type a different address later, that one is remembered as before."
