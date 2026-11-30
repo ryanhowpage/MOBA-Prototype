@@ -548,6 +548,9 @@ func _pick_enemy():
 			score -= 1.0
 		# A kill streak bounty makes a target worth going a little further for.
 		score -= tune.bounty_focus * _bounty_weight(e)
+		# Follow up on a target the bond partner set up, to fire the combo.
+		if Game.synergies != null and Game.synergies.combo_ready_on(champ, e):
+			score -= tune.bond_focus
 		if e == enemy:
 			score -= 1.0
 		score -= _dive_peel_bonus(e, d, reach, allies)

@@ -32,8 +32,10 @@ var _quest_item: ItemData = null
 var _scores: Scoreboard
 var _respawn: Label
 ## Pair synergies of the player's champion: lit while active.
-var _bonds: Label
+var _bonds: BondBar
 var _combo_flash := 0.0
+## Combo hits seen so far per bond name, to call out new ones.
+var _bond_fires := {}
 var _post_game: PostGameScreen
 var _recall: ProgressBar
 var _help: Label
@@ -147,19 +149,9 @@ func _ready() -> void:
 		_relic_picker.champ = champ
 		add_child(_relic_picker)
 		_anchor(_relic_picker, 0.5, 0.5, 0.5, 0.5, -RelicPicker.SIZE.x / 2.0, 40, RelicPicker.SIZE.x / 2.0, 40 + RelicPicker.SIZE.y)
-	_bonds = Label.new()
-	_bonds.add_theme_font_size_override("font_size", 14)
-	_bonds.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_bonds.add_theme_constant_override("outline_size", 4)
-	_bonds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bonds = BondBar.new()
 	add_child(_bonds)
-	_anchor(_bonds, 0.5, 1.0, 0.5, 1.0, -300, -250, 300, -230)
-	_bonds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if Game.synergies != null:
-		Game.synergies.combo_fired.connect(func(bond, who, _t, _d):
-			if who == champ or bond.a == champ:
-				_combo_flash = 1.2
-				notice("%s!" % bond.data.display_name, Color(1.0, 0.82, 0.35)))
+	_anchor(_bonds, 0.5, 1.0, 0.5, 1.0, -400, -254, 400, -230)
 
 	_respawn = _label(Vector2.ZERO, 40)
 	_respawn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -479,27 +471,27 @@ func _on_minimap_clicked(p: Vector3) -> void:
 		cb.call(p)
 
 
-## Bond names over the ability bar: gold while active (or flashing when a
-## combo fires), dim otherwise.
+## Bond chips over the ability bar (ui/bond_bar.gd): gold while active,
+## flashing with a callout when a combo fires. Offline the rows come from
+## the match's Synergies; online from the server (NetChampion.bond_rows).
 func _update_bonds(delta: float) -> void:
 	if _bonds == null:
 		return
-	if Game.synergies == null:
-		_bonds.visible = false
-		return
-	var mine: Array = Game.synergies.bonds_of(champ)
-	_bonds.visible = not mine.is_empty()
-	if mine.is_empty():
-		return
+	var rows: Array = []
+	if Game.synergies != null:
+		rows = Game.synergies.hud_rows(champ)
+	elif champ != null and is_instance_valid(champ) and champ.get("bond_rows") is Array:
+		rows = champ.bond_rows
 	_combo_flash = maxf(0.0, _combo_flash - delta)
-	var parts := PackedStringArray()
-	var any_on := false
-	for b in mine:
-		var on: bool = b.on or (b.data.trigger == "combo" and _combo_flash > 0.0)
-		any_on = any_on or on
-		parts.append(("◆ " if on else "◇ ") + b.data.display_name)
-	_bonds.text = "   ".join(parts)
-	_bonds.modulate = Color(1.0, 0.82, 0.35) if any_on else Color(0.7, 0.72, 0.78, 0.8)
+	for r in rows:
+		var fires: int = int(r[3])
+		var seen: int = _bond_fires.get(r[0], -1)
+		_bond_fires[r[0]] = fires
+		if seen >= 0 and fires > seen:
+			_combo_flash = 1.2
+			notice("%s!" % r[0], BondBar.GOLD)
+			Audio.play_ui("ui_confirm", -4.0)
+	_bonds.show_rows(rows, _combo_flash)
 
 
 ## Opens the ping wheel around screen point `at`.

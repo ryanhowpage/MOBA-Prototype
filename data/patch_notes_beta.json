@@ -3,6 +3,20 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Pair bonds for every Voyager",
+			"notes": [
+				"New: 39 more pair bonds, so all 57 Voyagers now have at least two bond partners. The 33 newer Voyagers each get their first bonds, and eleven of the original Voyagers gain one more partner. Every bond is a buff; no existing number changes.",
+				"New combo bonds: Lights Out (Wane, Hush), Shard Forge (Crucible, Vigil), Landing Party (Parsec, Goobler), Pull and Peck (Magnetar, Corvid), Collapsing Field (Monolith, Magnetar), Frozen Wake (Oort, Comet), Debris Field (Regolith, Accretor), High Noon (Solstice, Perihelion) and Crater Beam (Parsec, Quasar). The first Voyager sets up the target and the second deals 60 + 8 per level extra damage (70 + 9 for Collapsing Field and Crater Beam), every 8 s.",
+				"New proximity bonds: Polar Night, Even Duel, Foundry Yard, Dry Dock Repairs, Ore Seam, Charted Course, Twin Orbits, Halo and Planets, Safe Corridor, Ground Support, Scrap Haul, Storm Debris, Iron Weather, Sun-Grazer, Duet, Stellar Core, Entangled Image, Oasis Garden, Mirror Pair and Blast Shield. Each gives both Voyagers a small stat bonus while they stand close together.",
+				"New passive bonds: Night Shift, Dock Lights, Firing Line, Tail Chasers, Link Relay, Scatter and Blur, Mission Control, Courier Run, Measured Tempo and Light Speed. Each gives both Voyagers a small bonus all match.",
+				"HUD: your bonds now show as chips above the ability bar, with an icon for each kind (two linked dots for proximity, a diamond for passive, a spark for combo). A chip glows gold while its bonus is on, or while a combo is ready. Hover a chip to see your partner, what the bond does and whether it is on. A combo hit flashes its chip, calls out its name and plays a sound.",
+				"Online: bonds now show on the HUD in online matches too, and the stats panel includes the bonus of an active bond.",
+				"Bots: a bot whose ability would fire a combo bond focuses the target its partner just set up. Draft bots sometimes pick a Voyager that completes a bond with their team.",
+				"Fixed: Goobler's Pickler rams never fired Goobler's combo bonds. They now count as Goobler's ability hits."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "The Core waits for both core towers on every map",
 			"notes": [
 				"Fixed: on every map (Relay Prime, The Delta and The Spire) a Core can't be targeted or damaged until both of its core towers are destroyed. Attacks, abilities, area damage, damage over time, shots already in flight and minions all do nothing to it before then.",

@@ -142,6 +142,7 @@ func _run() -> void:
 
 	# Passive gold is paid by the server and arrives with the private state.
 	_check(_me.has("assists"), "private state carries assists")
+	_check(_me.get("bonds") is Array, "private state carries our pair bonds (%d)" % (_me.get("bonds").size() if _me.get("bonds") is Array else -1))
 	var gold0: int = int(_me.get("gold", 0))
 	var interval := Shop.rules().passive_gold_interval
 	await _wait(interval + 1.5)

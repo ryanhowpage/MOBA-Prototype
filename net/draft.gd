@@ -519,7 +519,31 @@ func _bot_choice(team: int) -> ChampionData:
 		if not have.has(c.champion_class):
 			fresh.append(c)
 	var from := fresh if not fresh.is_empty() else any
+	# Sometimes complete a pair bond with a Voyager the team already has.
+	var chance: float = rules.bot_bond_chance if rules != null else 0.0
+	if chance > 0.0 and _rng.randf() < chance:
+		var bonded := _bond_partners(team, any)
+		if not bonded.is_empty():
+			from = bonded
 	return from[_rng.randi_range(0, from.size() - 1)] if not from.is_empty() else null
+
+
+## Of `choices`, the Voyagers that would form a pair bond with `team`'s picks.
+func _bond_partners(team: int, choices: Array) -> Array:
+	var have := []
+	for s in team_size:
+		if seats[team][s].pick != null:
+			have.append(seats[team][s].pick)
+	if have.is_empty():
+		return []
+	var out := []
+	var bonds := Synergies.load_all()
+	for c in choices:
+		for b in bonds:
+			if have.any(func(h): return b.is_pair(c, h)):
+				out.append(c)
+				break
+	return out
 
 
 func _random_free() -> ChampionData:

@@ -618,6 +618,21 @@ func _sample_at(id: int, t: float):
 	return arr[0][1]
 
 
+## The player's pair synergies from the server (Synergies.hud_rows): kept
+## for the HUD, and the stats of bonds that are on go into synergy_stats so
+## the stat panel matches the server.
+static func _set_bonds(c, rows: Array) -> void:
+	if "bond_rows" in c:
+		c.bond_rows = rows
+	var stats := {}
+	for r in rows:
+		if r is Array and r.size() >= 7 and r[6] is Dictionary and not r[6].is_empty():
+			stats[r[0]] = r[6]
+	if stats != c.synergy_stats:
+		c.synergy_stats = stats
+		c.recalculate_stats()
+
+
 ## Our champion's private state: gold, mana, cooldowns, ranks, items...
 ## Copies the server's relic state onto our champion, for the HUD's relic
 ## line and pick window (ui/relic_picker.gd).
@@ -721,6 +736,8 @@ func _apply_private(me: Dictionary) -> void:
 		_set_relic(c, me["relic"])
 	if me.has("buffs"):
 		c.team_buffs = me["buffs"]
+	if me.has("bonds"):
+		_set_bonds(c, me["bonds"])
 	var tp: Dictionary = me.get("teleport", {})
 	c.teleport_why = tp.get("why", "")
 	c.teleport_dests.clear()

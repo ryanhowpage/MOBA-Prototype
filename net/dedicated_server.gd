@@ -192,7 +192,9 @@ signal disconnected
 ##     "magnetized" (Ferrite).
 ## 56: The Delta's capture reactor: "reactor" in the player's private state
 ##     (CaptureReactor.state_dict); no Salvage drones or Relay gate there.
-const PROTOCOL_VERSION := 56
+## 57: "bonds" in the player's own state: their pair synergies as
+##     Synergies.hud_rows (on, combo hits, stats while on) for the HUD.
+const PROTOCOL_VERSION := 57
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1615,6 +1617,7 @@ func _private_state(c) -> Dictionary:
 		"reactor": Game.team_systems.reactor.state_dict() if Game.team_systems != null and Game.team_systems.reactor != null else {},
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
+		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
 	}
 
 
