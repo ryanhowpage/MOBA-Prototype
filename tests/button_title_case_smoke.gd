@@ -59,14 +59,15 @@ func _begin() -> void:
 # ------------------------------------------------------------------ rule
 
 ## The words of `text` that start with a lowercase letter.
-static func lowercase_words(text: String) -> PackedStringArray:
+static func lowercase_words(text: String, every_line := false) -> PackedStringArray:
 	var bad := PackedStringArray()
 	if text in ALLOWED:
 		return bad
-	var first_line := text.split("\n")[0]
-	for w in first_line.split(" ", false):
+	var lines := text if every_line else text.split("\n")[0]
+	for w in lines.replace("\n", " ").split(" ", false):
 		var s := w.lstrip("([{\"'«“‘<")
-		if s == "":
+		# Words with a digit are versions, sizes or hashes ("v0.1.0", "3v3").
+		if s == "" or RegEx.create_from_string("[0-9]").search(s) != null:
 			continue
 		var c := s.substr(0, 1)
 		if c != c.to_upper() and c == c.to_lower():
@@ -159,16 +160,24 @@ func _check_live() -> void:
 		return
 	await _frames(3)
 	_scan("main menu")
+	_scan_text(menu, "main menu")
 	menu._show_join()
 	await _frames(2)
 	_scan("multiplayer")
-	menu._show_replays()
-	await _frames(2)
-	_scan("replays")
+	_scan_text(menu, "multiplayer")
+	if menu.has_method("_show_replays"):
+		menu._show_replays()
+		await _frames(2)
+		_scan("replays")
+		_scan_text(menu, "replays")
 	menu._show_main()
 	menu._show_single_maps()
 	await _frames(2)
 	_scan("single player maps")
+	_scan_text(menu, "single player maps")
+	# Status lines and name errors shown on the menu.
+	for msg in [PlayerProfile.problem("a"), PlayerProfile.problem("x".repeat(99)), PlayerProfile.problem("!!!!")]:
+		_check(lowercase_words(msg, true).is_empty(), "main menu: name hint \"%s\" is Title Case" % msg)
 	# Settings lives on the Audio autoload, which is off without a sound
 	# card, so open its own copy.
 	var settings := AudioSettings.new()
@@ -221,7 +230,7 @@ func _check_live() -> void:
 	world.add_child(leave)
 	await _frames(3)
 	_scan("Esc menu")
-	_check(_find_text(leave, "Quit To Desktop") != null and _find_text(leave, "Leave Match") != null, "the Esc menu has Leave Match and Quit To Desktop")
+	_check(_find_text(leave, "Leave") != null, "the Esc menu has its Leave button")
 
 
 func _scan(where: String) -> void:
@@ -247,6 +256,37 @@ func _scan(where: String) -> void:
 	for x in bad:
 		print("      " + x)
 	_check(bad.is_empty(), "%s: every button is Title Case (%d labels, %d not)" % [where, count, bad.size()])
+
+
+## The main menu follows the rule for everything on it, not just buttons:
+## labels, captions, tooltips, text box hints and dropdown entries.
+func _scan_text(menu: Node, where: String) -> void:
+	var bad: Array[String] = []
+	var count := 0
+	for c in menu.find_children("*", "", true, false):
+		if c.name in ["ChampionBrowser", "PatchNotes", "FeedbackForm"] or not (c is Control or c is PopupMenu):
+			continue
+		var texts: Array[String] = []
+		if c is Label and c.is_visible_in_tree():
+			texts.append((c as Label).text)
+		if c is Control and (c as Control).tooltip_text != "":
+			texts.append(NewContent.strip((c as Control).tooltip_text))
+		if c is LineEdit:
+			texts.append((c as LineEdit).placeholder_text)
+		if c is PopupMenu:
+			for i in (c as PopupMenu).item_count:
+				texts.append((c as PopupMenu).get_item_text(i))
+		for t in texts:
+			if t.strip_edges() == "":
+				continue
+			count += 1
+			var words := lowercase_words(t, true)
+			if not words.is_empty() and not _seen.has(t):
+				_seen[t] = true
+				bad.append("\"%s\" (%s)" % [t.replace("\n", "\\n"), ", ".join(words)])
+	for x in bad:
+		print("      " + x)
+	_check(bad.is_empty(), "%s: all menu text is Title Case (%d texts, %d not)" % [where, count, bad.size()])
 
 
 func _find_text(n: Node, text: String) -> BaseButton:

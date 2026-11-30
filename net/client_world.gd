@@ -83,7 +83,7 @@ func _ready() -> void:
 func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
 	if not net.is_client() or net.my_champ_id == 0:
-		_back_to_menu("Not connected to a server.")
+		_back_to_menu("Not Connected To A Server.")
 		return
 	Game.world = self
 	FxDirector.attach(self, true)
@@ -933,7 +933,7 @@ func _on_lobby(info: Dictionary) -> void:
 
 
 func _on_disconnected() -> void:
-	_back_to_menu("Lost connection to the server.")
+	_back_to_menu("Lost Connection To The Server.")
 
 
 func _back_to_menu(notice: String) -> void:

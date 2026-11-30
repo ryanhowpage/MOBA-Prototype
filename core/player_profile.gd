@@ -45,17 +45,17 @@ static func save_name(raw: String) -> bool:
 static func problem(raw: String) -> String:
 	var s := _collapse(raw)
 	if s.length() < MIN_LENGTH:
-		return "Names need at least %d characters." % MIN_LENGTH
+		return "Names Need At Least %d Characters." % MIN_LENGTH
 	if s.length() > MAX_LENGTH:
-		return "Names can have at most %d characters." % MAX_LENGTH
+		return "Names Can Have At Most %d Characters." % MAX_LENGTH
 	var has_alnum := false
 	for ch in s:
 		if not _allowed(ch):
-			return "Names can use letters, digits, spaces, - _ and . only."
+			return "Names Can Use Letters, Digits, Spaces, - _ And . Only."
 		if _is_alnum(ch):
 			has_alnum = true
 	if not has_alnum:
-		return "Names need at least one letter or digit."
+		return "Names Need At Least One Letter Or Digit."
 	return ""
 
 
