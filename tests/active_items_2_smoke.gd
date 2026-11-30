@@ -130,7 +130,7 @@ func _run() -> void:
 	await _frames(3)
 
 	print("\n== Heal and shield power")
-	_give(me, ["stasis_projector", "interceptor_harness"])
+	_give(me, ["stasis_projector", "amplifier_array"])
 	_check(is_equal_approx(me.heal_shield_power, 0.16), "two items give +16%% (%.2f)" % me.heal_shield_power)
 	_check(is_equal_approx(AbilityRunner.ally_amount(me, ally, 100.0), 116.0), "a heal on an ally is 16% stronger")
 	_check(is_equal_approx(AbilityRunner.ally_amount(me, me, 100.0), 100.0), "a heal on yourself isn't")

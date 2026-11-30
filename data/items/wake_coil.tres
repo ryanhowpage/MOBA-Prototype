@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/wake_coil.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "wake_coil"
+display_name = "Wake Coil"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1500
+recipe = ["amplifying_shard", "amplifying_shard", "trim_fins"]
+identity = "Mage speed"
+description = "A coil that kicks back when you cast.\n\nAbility damage to an enemy Voyager gives +20% move speed for 1.5 s."
+unique = true
+ability_power = 50.0
+move_speed = 0.25
+effect = "cast_haste"
+effect_params = {"move_pct": 0.2, "duration": 1.5}

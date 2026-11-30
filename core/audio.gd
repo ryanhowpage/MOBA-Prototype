@@ -97,7 +97,7 @@ const MIX := {
 }
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",
-	"burn": "cast_skillshot", "jammer": "cast_hook", "cleanse": "cast_shield",
+	"burn": "cast_skillshot", "jammer": "cast_hook", "cleanse": "cast_shield", "ally_cleanse": "cast_ally_shield",
 	"salvage_claw": "cast_empower", "transit": "recall_start", "revive": "respawn",
 	# Astronaut's new kinds borrow the nearest generic cast sound.
 	"ally_pull": "cast_hook", "pin_shot": "cast_skillshot", "corridor": "cast_dash",

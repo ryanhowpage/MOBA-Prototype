@@ -39,7 +39,7 @@ func _run() -> void:
 		if it.tenacity > 0.0:
 			with_ten.append(it.id)
 	with_ten.sort()
-	_check(with_ten == ["insulated_greaves", "plated_greaves"], "only Armored and Insulated Thrusters have tenacity (%s)" % [with_ten])
+	_check(with_ten == ["insulated_greaves", "plated_greaves", "unyielding_core"], "only Armored and Insulated Thrusters and Unyielding Core have tenacity (%s)" % [with_ten])
 	_check(Shop.get_item("plated_greaves").stat_text().contains("tenacity"), "the stat line shows tenacity")
 
 	print("\n== Crowd control on the player")

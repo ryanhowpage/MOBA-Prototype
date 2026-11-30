@@ -72,6 +72,31 @@ var _charged_ward: ItemData = null
 ## Seconds since the champion last dealt or took damage (for "roaming").
 var _out_of_combat := 0.0
 var _roaming_active := false
+## New item passives (see ItemData's effect list). Per-champion state:
+var _since_damaged := 99.0
+var _aura_tick := 0.0
+var _immolate_tick := 0.0
+var _spin_stacks := 0
+var _spin_until := 0.0
+var _primed_until := 0.0
+var _primer_cooldown := 0.0
+var _lifeline_cooldown := 0.0
+var _bailout_cooldown := 0.0
+var _reactive_cooldown := 0.0
+var _chime_cooldown := 0.0
+var _double_tap_cooldown := 0.0
+## [time, amount] of recent damage from enemy Voyagers (reactive).
+var _recent_hits: Array = []
+var _momentum := 0.0
+var _momentum_shown := -1.0
+var _last_pos = null
+## Ally the bond item points at (the last one healed or shielded).
+var bonded = null
+## Enemy instance id -> match time of your last hit on them (opener) / of
+## your last slow-ground on them / [ability key, time] (double_tap).
+var _last_hit_on := {}
+var _ground_ready := {}
+var _tap_last := {}
 ## Snapshots taken before each buy or sell (at the fountain or while dead), newest last.
 var _undo: Array = []
 
@@ -376,6 +401,7 @@ func tick(delta: float) -> void:
 	_tick_ward_charges(delta)
 	_out_of_combat += delta
 	_update_roaming()
+	_tick_new_passives(delta)
 	# Undo only lasts for the current fountain visit or death (respawning
 	# in the fountain keeps it until you walk out).
 	if not _undo.is_empty() and not champ.can_shop():
@@ -500,6 +526,13 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 					var dur: float = it.param("duration", 1.5)
 					target.apply_slow(it.param("slow_pct", 0.25), dur)
 					target.mark_cc(champ, dur, false)
+			"hit_haste":
+				champ.add_timed_stats("item_hit_haste", {"move_speed": it.param("move_speed", 0.5)}, it.param("duration", 2.0))
+			"opener":
+				_opener(it, target)
+			_:
+				_on_damage_dealt_more(it, target, amount, kind)
+		match it.effect:
 			"utility_quest":
 				if _quest_hit_cooldown <= 0.0:
 					_quest_hit_cooldown = it.param("hit_cooldown", 8.0)
@@ -513,6 +546,10 @@ func on_attacked_by(attacker) -> void:
 	if attacker == null or not is_instance_valid(attacker) or not attacker.is_champion \
 			or attacker.team == champ.team or not attacker.alive or not champ.alive:
 		return
+	var slow_it := find_effect("attacker_slow")
+	if slow_it != null and attacker.has_method("add_timed_stats"):
+		attacker.add_timed_stats("item_attacker_slow", {"attack_speed_pct": -slow_it.param("attack_speed_pct", 0.2)}, slow_it.param("duration", 2.0))
+		Game.emit_fx("ability_hit", attacker, null, {"source": champ, "fx_key": "item:" + slow_it.id})
 	var it := find_effect("razorwire")
 	if it == null:
 		return
@@ -544,10 +581,12 @@ func bonus_armor() -> float:
 
 ## The champion took damage from `source` (may be null); its health has
 ## already dropped.
-func on_damaged(source = null) -> void:
+func on_damaged(source = null, taken := 0.0) -> void:
 	_enter_combat()
+	_since_damaged = 0.0
 	if not champ.alive or champ.hp <= 0.0:
 		return
+	_on_damaged_more(source, taken)
 	if source != null and is_instance_valid(source) and source.is_champion and source.team != champ.team:
 		_stack_resists()
 	if _last_stand_cooldown > 0.0:
@@ -752,3 +791,489 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 					break
 			if alone:
 				target.take_damage(amount * it.param("bonus_pct", 0.25), champ, kind)
+
+
+# ------------------------------------------------------- new item passives
+# Item passives added with the item pool update (crit, on-hit, burns, auras,
+# speed, support, tank and assassin items). Each reads its numbers from
+# effect_params (see ItemData's effect list).
+
+func _now() -> float:
+	return Game.match_time
+
+
+func _fx(target, it: ItemData) -> void:
+	if target != null and is_instance_valid(target):
+		Game.emit_fx("ability_hit", target, null, {"source": champ, "fx_key": "item:" + it.id})
+
+
+## Every item holding `effect`, in slot order.
+func find_effects(effect: String) -> Array:
+	var out := []
+	for it in items():
+		if it.effect == effect:
+			out.append(it)
+	return out
+
+
+## Bonus damage from an item passive: it is not an attack or ability, so it
+## sets no crit and no on-hit source while it lands.
+func _item_damage(target, amount: float, kind: int) -> float:
+	if amount <= 0.0 or target == null or not is_instance_valid(target) or not target.alive:
+		return 0.0
+	var was_source = Unit.pending_source
+	var was_crit := Unit.pending_crit
+	Unit.pending_source = null
+	Unit.pending_crit = Crits.NONE
+	var dealt: float = target.take_damage(amount, champ, kind)
+	Unit.pending_source = was_source
+	Unit.pending_crit = was_crit
+	return dealt
+
+
+static func _dtype(name: String) -> int:
+	return Unit.DMG_ENERGY if name == "energy" else (Unit.DMG_TRUE if name == "true" else Unit.DMG_KINETIC)
+
+
+func base_attack_damage() -> float:
+	if champ.data == null:
+		return champ.attack_damage
+	return champ.data.attack_damage + champ.data.ad_per_level * float(champ.level - 1)
+
+
+func bonus_attack_damage() -> float:
+	return maxf(0.0, champ.attack_damage - base_attack_damage())
+
+
+func bonus_health() -> float:
+	if champ.data == null:
+		return 0.0
+	return maxf(0.0, champ.max_hp - (champ.data.max_hp + champ.data.hp_per_level * float(champ.level - 1)))
+
+
+func _enemy_champ(t) -> bool:
+	return t != null and is_instance_valid(t) and t.alive and t.is_champion and t.team != champ.team
+
+
+## True while an ability (not a basic attack or item passive) is landing.
+static func ability_hit_now() -> bool:
+	return Unit.pending_source is AbilityData
+
+
+func _on_damage_dealt_more(it: ItemData, target, amount: float, kind: int) -> void:
+	var from_ability := ability_hit_now()
+	match it.effect:
+		"cast_haste":
+			if from_ability and target.is_champion:
+				champ.apply_haste(it.param("move_pct", 0.2), 0.0, it.param("duration", 1.5))
+		"censer":
+			if from_ability and target.is_champion:
+				target.censer_by = champ
+				target.censer_until = _now() + it.param("duration", 3.0)
+				target.censer_healed = []
+				_fx(target, it)
+		"double_tap":
+			if from_ability and target.is_champion:
+				_double_tap(it, target)
+		"immolate":
+			if from_ability and target.is_champion and it.param("ability_bonus", 0.0) > 0.0 \
+					and Game.flat_dist(champ.global_position, target.global_position) <= it.param("radius", 3.0) + target.radius:
+				_item_damage(target, it.param("ability_bonus", 0.0), Unit.DMG_ENERGY)
+	if it.effect == "burn" and from_ability and target.is_champion:
+		_apply_burns(target)
+
+
+## Every burn item adds into one item burn on the target.
+func _apply_burns(target) -> void:
+	var dps := 0.0
+	var dur := 0.0
+	for b in find_effects("burn"):
+		dps += b.param("damage", 0.0) + b.param("ap_ratio", 0.0) * champ.ability_power \
+				+ b.param("max_hp_ratio", 0.0) * target.max_hp
+		dur = maxf(dur, b.param("duration", 3.0))
+	if dps > 0.0 and target.has_method("apply_item_burn"):
+		var fresh: bool = target.item_burn_time <= 0.0
+		target.apply_item_burn(dps, dur, champ)
+		if fresh:
+			_fx(target, find_effect("burn"))
+
+
+## A basic attack of this champion landed on `target` for `amount`
+## (Champion._on_attack_landed). `crit` is true for a critical hit.
+func on_attack_landed(target, amount: float, crit: bool) -> void:
+	if target == null or not is_instance_valid(target) or target.team == champ.team or target.is_ward:
+		return
+	var is_unit: bool = not target.is_champion and not target.is_structure
+	for it in items():
+		if not is_instance_valid(target) or not target.alive:
+			return
+		match it.effect:
+			"minion_bonus":
+				if is_unit and not target.is_monster and not target.is_pet:
+					_item_damage(target, it.param("damage", 6.0), Unit.DMG_KINETIC)
+			"on_hit":
+				if not target.is_structure:
+					_on_hit(it, target)
+			"spin_up":
+				if target.is_champion:
+					_spin_up(it, target)
+			"primer":
+				if _primed_until > _now() and _primer_cooldown <= 0.0:
+					_primed_until = 0.0
+					_primer_cooldown = it.param("cooldown", 1.5)
+					var dmg: float = it.param("base_ad_ratio", 0.0) * base_attack_damage() + it.param("damage", 0.0) \
+							+ it.param("ap_ratio", 0.0) * champ.ability_power
+					_item_damage(target, dmg, _dtype(it.param_str("damage_type", "kinetic")))
+					_fx(target, it)
+			"crit_haste":
+				if crit:
+					champ.add_timed_stats("item_crit_haste", {"move_speed": it.param("move_speed", 0.4)}, it.param("duration", 1.5))
+			"crit_bounce":
+				if crit:
+					_crit_bounce(it, target, amount)
+			"momentum":
+				if _momentum >= 1.0 and not target.is_structure:
+					_momentum = 0.0
+					target.apply_slow(it.param("slow_pct", 0.4), it.param("slow_duration", 1.0))
+					target.mark_cc(champ, it.param("slow_duration", 1.0), false)
+					_fx(target, it)
+	# Harmonic Conduit's buff on this champion (given by an allied enchanter).
+	if champ.conduit_until > _now() and not target.is_structure and is_instance_valid(target) and target.alive:
+		_item_damage(target, champ.conduit_damage, Unit.DMG_ENERGY)
+
+
+func _on_hit(it: ItemData, target) -> void:
+	var dmg: float = it.param("damage", 0.0) + it.param("ap_ratio", 0.0) * champ.ability_power \
+			+ it.param("base_ad_ratio", 0.0) * base_attack_damage() \
+			+ it.param("self_max_hp_ratio", 0.0) * champ.max_hp \
+			+ it.param("target_hp_ratio", 0.0) * target.hp
+	dmg = maxf(dmg, it.param("min_damage", 0.0))
+	if not target.is_champion and it.param("max_vs_units", 0.0) > 0.0:
+		dmg = minf(dmg, it.param("max_vs_units", 0.0))
+	_item_damage(target, dmg, _dtype(it.param_str("damage_type", "kinetic")))
+
+
+func _spin_up(it: ItemData, target) -> void:
+	var dur: float = it.param("duration", 3.0)
+	var max_stacks := int(it.param("max_stacks", 6.0))
+	if _spin_until < _now():
+		_spin_stacks = 0
+	_spin_stacks = mini(_spin_stacks + 1, max_stacks)
+	_spin_until = _now() + dur
+	champ.add_timed_stats("item_spin_up", {"attack_speed_pct": it.param("as_per_stack", 0.05) * _spin_stacks}, dur)
+	if _spin_stacks >= max_stacks:
+		_item_damage(target, it.param("max_damage", 20.0), Unit.DMG_KINETIC)
+		_fx(target, it)
+
+
+func _crit_bounce(it: ItemData, target, amount: float) -> void:
+	var best = null
+	var best_d: float = it.param("radius", 4.0)
+	for e in Game.enemies_of(champ.team):
+		if not is_instance_valid(e) or e == target or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+			continue
+		var d := Game.flat_dist(e.global_position, target.global_position)
+		if d <= best_d:
+			best = e
+			best_d = d
+	if best != null:
+		_item_damage(best, amount * it.param("share", 0.4), champ.attack_damage_type)
+		_fx(best, it)
+
+
+func _opener(it: ItemData, target) -> void:
+	if not _enemy_champ(target):
+		return
+	var id: int = target.get_instance_id()
+	var last: float = float(_last_hit_on.get(id, -999.0))
+	_last_hit_on[id] = _now()
+	if _now() - last < it.param("reset_time", 4.0):
+		return
+	_item_damage(target, it.param("damage", 60.0) + it.param("bonus_ad_ratio", 0.2) * bonus_attack_damage(), Unit.DMG_KINETIC)
+	_fx(target, it)
+
+
+func _double_tap(it: ItemData, target) -> void:
+	var a: AbilityData = Unit.pending_source
+	var id: int = target.get_instance_id()
+	var prev: Array = _tap_last.get(id, [])
+	_tap_last[id] = [a.key, _now()]
+	if _double_tap_cooldown > 0.0 or prev.is_empty():
+		return
+	if str(prev[0]) == a.key or _now() - float(prev[1]) > it.param("window", 2.0):
+		return
+	_double_tap_cooldown = it.param("cooldown", 8.0)
+	_item_damage(target, it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power, Unit.DMG_ENERGY)
+	_fx(target, it)
+
+
+## The champion cast an ability (Champion._fire).
+func on_cast(_a: AbilityData) -> void:
+	var it := find_effect("primer")
+	if it != null:
+		_primed_until = _now() + it.param("window", 6.0)
+
+
+## The champion healed or shielded allied champion `target` (not itself).
+func on_support(target) -> void:
+	if target == null or not is_instance_valid(target) or target == champ or not target.alive:
+		return
+	for it in items():
+		match it.effect:
+			"support_haste":
+				target.apply_haste(it.param("move_pct", 0.15), 0.0, it.param("duration", 1.5))
+			"conduit":
+				var dur: float = it.param("duration", 3.0)
+				target.add_timed_stats("item_conduit", {"attack_speed_pct": it.param("attack_speed_pct", 0.2)}, dur)
+				target.conduit_until = _now() + dur
+				target.conduit_damage = it.param("damage", 15.0) + it.param("ap_ratio", 0.1) * champ.ability_power
+			"bond":
+				if bonded != target:
+					bonded = target
+					_fx(target, it)
+			"chime":
+				if _chime_cooldown <= 0.0 and ability_hit_now():
+					_chime_cooldown = it.param("cooldown", 2.0)
+					var a: AbilityData = Unit.pending_source
+					champ.mana = minf(champ.max_mana, champ.mana + a.mana_cost * it.param("mana_refund", 0.1))
+					for k in champ.cooldowns:
+						if k != "R" and k != a.key:
+							champ.cooldowns[k] = maxf(0.0, champ.cooldowns[k] - it.param("cooldown_cut", 0.5))
+
+
+## Heal/shield amount multiplier for `caster`'s items on ally `t` (Sanctum Lens).
+static func ally_power_mult(caster, t) -> float:
+	var inv = caster.get("inventory") if caster != null else null
+	if inv == null or t == null or not is_instance_valid(t) or t == caster:
+		return 1.0
+	var mult := 1.0
+	for it in inv.find_effects("low_hp_power"):
+		if t.hp < t.max_hp * it.param("hp_threshold", 0.4):
+			mult += it.param("bonus_pct", 0.2)
+	return mult
+
+
+## Healing past an ally's max health from this champion becomes a shield
+## (Overflow Vessel). Called by Champion.heal on the target.
+func on_overheal(target, excess: float) -> void:
+	var it := find_effect("overflow")
+	if it == null or excess <= 0.0 or target == champ:
+		return
+	var cap: float = it.param("cap", 150.0) + it.param("cap_ap_ratio", 0.2) * champ.ability_power
+	target.grant_shield(minf(excess * it.param("share", 0.5), cap), it.param("duration", 3.0), champ)
+
+
+## Damage multiplier for this champion's hits on `target` (execute, crit
+## execute, burn amp). Read by Champion.outgoing_damage_mult.
+func outgoing_mult(target) -> float:
+	if target == null or not is_instance_valid(target) or not target.is_champion or target.team == champ.team:
+		return 1.0
+	var mult := 1.0
+	for it in items():
+		match it.effect:
+			"execute":
+				var frac: float = target.hp / maxf(1.0, target.max_hp)
+				var full: float = it.param("full_at", 0.2)
+				mult += it.param("max_bonus", 0.2) * clampf((1.0 - frac) / maxf(0.01, 1.0 - full), 0.0, 1.0)
+			"crit_execute":
+				if Unit.pending_crit == Crits.ATTACK and target.hp < target.max_hp * it.param("hp_threshold", 0.5):
+					mult += it.param("bonus_pct", 0.15)
+			"burn":
+				if target.get("item_burn_source") == champ and target.item_burn_time > 0.0:
+					mult += it.param("amp_pct", 0.0)
+	return mult
+
+
+## Lifesteal multiplier on a crit (Crimson Scope).
+func crit_lifesteal_mult() -> float:
+	var mult := 1.0
+	for it in find_effects("crit_heal"):
+		mult += it.param("bonus_pct", 0.3)
+	return mult
+
+
+func _on_damaged_more(source, amount: float) -> void:
+	if source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != champ.team:
+		_recent_hits.append([_now(), amount])
+	var frac: float = champ.hp / maxf(1.0, champ.max_hp)
+	var lf := find_effect("lifeline")
+	if lf != null and _lifeline_cooldown <= 0.0 and frac < lf.param("hp_threshold", 0.3):
+		_lifeline_cooldown = lf.param("cooldown", 60.0)
+		var dur: float = lf.param("duration", 3.0)
+		champ.apply_lifesteal_buff(lf.param("lifesteal", 0.2), dur, 0.0)
+		champ.add_timed_stats("item_lifeline", {"move_speed": lf.param("move_speed", 0.4)}, dur)
+		_fx(champ, lf)
+	var bo := find_effect("bailout")
+	if bo != null and _bailout_cooldown <= 0.0 and frac < bo.param("hp_threshold", 0.35):
+		_bailout_cooldown = bo.param("cooldown", 45.0)
+		champ.slow_time = 0.0
+		champ.apply_haste(bo.param("move_pct", 0.6), 0.0, bo.param("duration", 1.0))
+		_fx(champ, bo)
+	var re := find_effect("reactive")
+	if re != null and _reactive_cooldown <= 0.0:
+		var window: float = re.param("window", 3.0)
+		var total := 0.0
+		for h in _recent_hits:
+			if _now() - float(h[0]) <= window:
+				total += float(h[1])
+		if total >= re.param("threshold", 400.0):
+			_reactive_cooldown = re.param("cooldown", 10.0)
+			_recent_hits.clear()
+			_reactive_pulse(re)
+
+
+func _reactive_pulse(it: ItemData) -> void:
+	var dmg: float = it.param("damage", 60.0) + it.param("bonus_hp_ratio", 0.08) * bonus_health()
+	var r: float = it.param("radius", 3.5)
+	for e in Game.enemies_of(champ.team):
+		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward:
+			continue
+		if Game.flat_dist(e.global_position, champ.global_position) > r + e.radius:
+			continue
+		_item_damage(e, dmg, Unit.DMG_ENERGY)
+		if is_instance_valid(e) and e.alive:
+			e.apply_slow(it.param("slow_pct", 0.3), it.param("slow_duration", 1.5))
+			e.mark_cc(champ, it.param("slow_duration", 1.5), false)
+	_fx(champ, it)
+
+
+## The champion was stunned or rooted (Unyielding Core).
+func on_hard_cc() -> void:
+	var it := find_effect("unyielding")
+	if it == null:
+		return
+	var r: float = it.param("resist", 15.0)
+	champ.add_timed_stats("item_unyielding", {"armor": r, "energy_resist": r}, it.param("duration", 3.0))
+	_fx(champ, it)
+
+
+## This champion just slowed or stunned enemy `target` (Unit.mark_cc).
+func on_cc_applied(target) -> void:
+	var it := find_effect("slow_ground")
+	if it == null or target == null or not is_instance_valid(target) or not target.alive or target.team == champ.team:
+		return
+	if target.is_structure or not target.is_slowed():
+		return
+	var id: int = target.get_instance_id()
+	if float(_ground_ready.get(id, 0.0)) > _now():
+		return
+	_ground_ready[id] = _now() + it.param("cooldown", 6.0)
+	target.apply_grounded(it.param("ground_duration", 0.5))
+	_fx(target, it)
+
+
+## Takedowns and assists on enemy Voyagers (Champion.on_takedown / on_assist).
+func on_takedown() -> void:
+	for it in items():
+		match it.effect:
+			"takedown_haste":
+				champ.add_timed_stats("item_takedown_haste", {"move_speed": it.param("move_speed", 0.8)}, it.param("duration", 3.0))
+				_fx(champ, it)
+			"takedown_refund":
+				for k in champ.abilities:
+					if k == "R" or not champ.cooldowns.has(k) or champ.cooldowns[k] <= 0.0:
+						continue
+					champ.cooldowns[k] = maxf(0.0, champ.cooldowns[k] - champ.cooldown_after_haste(champ.abilities[k]) * it.param("share", 0.4))
+				_fx(champ, it)
+
+
+func _tick_new_passives(delta: float) -> void:
+	_since_damaged += delta
+	_primer_cooldown = maxf(0.0, _primer_cooldown - delta)
+	_lifeline_cooldown = maxf(0.0, _lifeline_cooldown - delta)
+	_bailout_cooldown = maxf(0.0, _bailout_cooldown - delta)
+	_reactive_cooldown = maxf(0.0, _reactive_cooldown - delta)
+	_chime_cooldown = maxf(0.0, _chime_cooldown - delta)
+	_double_tap_cooldown = maxf(0.0, _double_tap_cooldown - delta)
+	if not _recent_hits.is_empty() and _now() - float(_recent_hits[0][0]) > 6.0:
+		_recent_hits.pop_front()
+	if not champ.alive or champ.puppet:
+		_last_pos = null
+		return
+	_tick_recovery(delta)
+	_tick_momentum(delta)
+	_aura_tick -= delta
+	if _aura_tick <= 0.0:
+		_aura_tick = 0.25
+		_tick_auras()
+	_immolate_tick -= delta
+	if _immolate_tick <= 0.0:
+		_immolate_tick = 0.5
+		_tick_immolate(0.5)
+
+
+func _tick_recovery(delta: float) -> void:
+	var it := find_effect("recovery")
+	if it == null or _since_damaged < it.param("delay", 6.0) or champ.hp >= champ.max_hp:
+		return
+	var pct: float = it.param("max_hp_pct", 0.02)
+	# Doesn't stack with Drydock's Running Repairs: the higher one applies.
+	var p = champ.data.passive if champ.data != null else null
+	if p != null and p.effect == "repairs":
+		pct = maxf(0.0, pct - float(p.get("regen_pct")))
+	if pct > 0.0:
+		champ.heal(champ.max_hp * pct * delta, null)
+
+
+func _tick_momentum(delta: float) -> void:
+	var it := find_effect("momentum")
+	if it == null:
+		_momentum = 0.0
+		_last_pos = null
+		return
+	var pos: Vector3 = champ.global_position
+	var moving: bool = _last_pos != null and Game.flat_dist(pos, _last_pos) > 0.5 * delta
+	_last_pos = pos
+	var build: float = maxf(0.1, it.param("build_time", 3.0))
+	_momentum = clampf(_momentum + (delta / build if moving else -delta), 0.0, 1.0)
+	# Shown in steps of a tenth so the stats don't rebuild every frame.
+	var shown := snappedf(_momentum, 0.1)
+	if shown != _momentum_shown:
+		_momentum_shown = shown
+		champ.add_timed_stats("item_momentum", {"move_speed": it.param("max_move_speed", 0.6) * shown}, 3600.0)
+
+
+func _tick_auras() -> void:
+	for it in find_effects("aura"):
+		var stats: Dictionary = it.effect_params.get("stats", {})
+		for u in Game.units:
+			if not is_instance_valid(u) or u == champ or not u.alive or not u.is_champion or u.team != champ.team:
+				continue
+			if Game.flat_dist(u.global_position, champ.global_position) <= it.param("radius", 6.0):
+				u.add_timed_stats("item_aura_" + it.id, stats, 0.5)
+	var bond_it := find_effect("bond")
+	if bond_it == null:
+		bonded = null
+	elif bonded != null and is_instance_valid(bonded) and bonded.alive \
+			and Game.flat_dist(bonded.global_position, champ.global_position) <= bond_it.param("radius", 8.0):
+		bonded.add_timed_stats("item_bond", bond_it.effect_params.get("stats", {}), 0.5)
+
+
+func _tick_immolate(step: float) -> void:
+	if _out_of_combat > 4.0:
+		return
+	for it in find_effects("immolate"):
+		var dps: float = it.param("damage", 10.0) + it.param("ap_ratio", 0.0) * champ.ability_power \
+				+ it.param("bonus_hp_ratio", 0.0) * bonus_health()
+		var r: float = it.param("radius", 3.5)
+		var healed := 0.0
+		var any := false
+		for e in Game.enemies_of(champ.team):
+			if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+				continue
+			if Game.flat_dist(e.global_position, champ.global_position) > r + e.radius:
+				continue
+			var amt := dps * step
+			if not e.is_champion:
+				amt *= it.param("unit_mult", 1.0)
+			var was_source = Unit.pending_source
+			Unit.pending_source = "dot"
+			var dealt: float = e.take_damage(amt, champ, Unit.DMG_ENERGY)
+			Unit.pending_source = was_source
+			any = true
+			if e.is_champion:
+				healed += dealt
+		if healed > 0.0 and it.param("heal_share", 0.0) > 0.0:
+			champ.heal(healed * it.param("heal_share", 0.0), champ)
+		if any:
+			_fx(champ, it)

@@ -95,6 +95,9 @@ var _d_reason: Label
 var _buy: Button
 var _sell: Button
 var _undo: Button
+var _forge_box: VBoxContainer
+var _forge_buttons: Array = []
+var _forge_texts: Array = []
 
 ## Recommended build for the current champion (Shop.champion_paths).
 var _rec_paths: Array = []
@@ -189,6 +192,7 @@ func _ready() -> void:
 	_d_box.add_theme_constant_override("separation", 6)
 	det_scroll.add_child(_d_box)
 	_build_details()
+	_build_forge_offer()
 
 	# Footer: suggested next item and a hint.
 	var footer := HBoxContainer.new()
@@ -368,6 +372,61 @@ func _build_details() -> void:
 
 	_d_desc = _wrapped(13)
 	_d_box.add_child(_d_desc)
+
+
+## The two stats a Forge Core offers, at the top of the details while an
+## offer waits for a pick. Overcharged offers show in gold.
+func _build_forge_offer() -> void:
+	_forge_box = VBoxContainer.new()
+	_forge_box.add_theme_constant_override("separation", 4)
+	_forge_box.visible = false
+	_d_box.add_child(_forge_box)
+	_d_box.move_child(_forge_box, 0)
+	var title := DarkRelay.label("Forge Core: pick one stat to keep", 16)
+	title.add_theme_color_override("font_color", COL_GOLD)
+	_forge_box.add_child(title)
+	for i in 2:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		_forge_box.add_child(row)
+		var b := _button("")
+		b.custom_minimum_size = Vector2(150, 30)
+		b.pressed.connect(func() -> void: _on_forge_pick(i))
+		row.add_child(b)
+		var t := _wrapped(14, DETAILS_WIDTH - 158)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(t)
+		_forge_buttons.append(b)
+		_forge_texts.append(t)
+
+
+func _refresh_forge() -> void:
+	if _forge_box == null:
+		return
+	var offer: Array = champ.forge_offer
+	_forge_box.visible = not offer.is_empty()
+	if offer.is_empty():
+		return
+	var rules := ForgeRules.get_rules()
+	for i in 2:
+		var b: Button = _forge_buttons[i]
+		var t: Label = _forge_texts[i]
+		var o: ForgeOption = rules.find(offer[i]["id"]) if i < offer.size() else null
+		b.visible = o != null
+		t.visible = o != null
+		if o == null:
+			continue
+		var over: bool = offer[i].get("over", false)
+		b.text = ("Overcharged " if over else "") + o.display_name
+		t.text = o.stat_text(rules.overcharge_mult if over else 1.0)
+		var col := COL_GOLD if over else COL_OK
+		b.add_theme_color_override("font_color", col)
+		t.add_theme_color_override("font_color", col)
+
+
+func _on_forge_pick(i: int) -> void:
+	if champ != null and champ.order_forge_pick(i):
+		_forge_box.visible = false
 
 
 # ------------------------------------------------------ search, filters
@@ -598,7 +657,7 @@ func _show_details() -> void:
 		info += " (ward slot)"
 	if selected.unique:
 		info += ", limit one"
-	if selected.is_consumable():
+	if selected.is_consumable() and selected.effect != "forge_core":
 		info += ", stacks to %d in one slot" % selected.max_stack
 	if selected.identity != "":
 		info += "\n" + selected.identity
@@ -631,6 +690,7 @@ func _process(_delta: float) -> void:
 func _refresh() -> void:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
 		return
+	_refresh_forge()
 	_gold.text = "Gold %d" % champ.gold
 	if Shop.spendable_gold(champ) > champ.gold:
 		_gold.text += "  + pool %d" % Game.pool.available(champ.team)

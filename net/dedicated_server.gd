@@ -198,7 +198,9 @@ signal disconnected
 ##     Synergies.hud_rows (on, combo hits, stats while on) for the HUD.
 ## 58: Lyra renamed to Cadence: her champion id, model, fx and sound keys are
 ##     now "cadence", so older clients can't resolve her.
-const PROTOCOL_VERSION := 59
+## 60: "forge" in the player's own state (Forge Core picks, Overcharged
+##     picks, Cores bought, the open offer) and rpc_forge_pick.
+const PROTOCOL_VERSION := 60
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1634,7 +1636,8 @@ func _private_state(c) -> Dictionary:
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
-		"talents": c.talent_picks.duplicate(), "stat_points": c.stat_point_picks.duplicate(), "target": _id_of(c.attack_target),
+		"talents": c.talent_picks.duplicate(), "stat_points": c.stat_point_picks.duplicate(),
+		"forge": [c.forge_picks.duplicate(), c.forge_over.duplicate(), c.forge_bought, c.forge_offer.duplicate(true)], "target": _id_of(c.attack_target),
 		"ward_charges": inv.ward_charges if inv != null else 0,
 		"active_cooldowns": inv.active_cooldowns.duplicate() if inv != null else {},
 		"counts": inv.counts.duplicate() if inv != null else [],
@@ -2676,6 +2679,14 @@ func rpc_stat_point(index: int) -> void:
 		c.order_stat_point(index)
 
 
+## Takes stat `index` (0 or 1) offered by the last Forge Core.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_forge_pick(index: int) -> void:
+	var c = _order_champ()
+	if c != null and index >= 0 and index < 2:
+		c.order_forge_pick(index)
+
+
 ## G: recapture a ruin or pick up the salvage (5v5). The answer comes back
 ## as a notice when it didn't work.
 @rpc("any_peer", "call_remote", "reliable")
@@ -2931,6 +2942,7 @@ func send_use_spell(index: int, p: Vector3) -> void: rpc_use_spell.rpc_id(1, ind
 func send_level_ability(key: String) -> void: rpc_level_ability.rpc_id(1, key)
 func send_pick_talent(index: int) -> void: rpc_pick_talent.rpc_id(1, index)
 func send_stat_point(index: int) -> void: rpc_stat_point.rpc_id(1, index)
+func send_forge_pick(index: int) -> void: rpc_forge_pick.rpc_id(1, index)
 func send_interact() -> void: rpc_interact.rpc_id(1)
 func send_place_ward(p: Vector3) -> void: rpc_place_ward.rpc_id(1, Vector2(p.x, p.z))
 func send_place_null_buoy(p: Vector3, item_id: String) -> void: rpc_place_null_buoy.rpc_id(1, Vector2(p.x, p.z), item_id)

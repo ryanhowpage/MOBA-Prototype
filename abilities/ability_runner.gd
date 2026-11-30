@@ -273,8 +273,20 @@ static func ally_target(caster, point: Vector3, max_range: float, with_minions :
 ## ally_heal_shield_mult (data/modes/: 1.2 on The Delta).
 static func ally_amount(caster, t, amount: float) -> float:
 	if t != caster and caster != null and "heal_shield_power" in caster:
-		return amount * (1.0 + caster.heal_shield_power) * Game.mode_rules().ally_heal_shield_mult
+		return amount * (1.0 + caster.heal_shield_power) * Game.mode_rules().ally_heal_shield_mult \
+				* Inventory.ally_power_mult(caster, t)
 	return amount
+
+
+## Kinds whose hits land on an area or over time: spell drain heals a third
+## from them (Champion.SPELL_DRAIN_AREA_SHARE).
+const AREA_KINDS := ["area", "field", "cone", "wave", "storm", "flashover", "burnout", "beam",
+		"channel_beam", "trail_charge", "repulse", "dome", "corridor", "laser", "lens", "anchor",
+		"gather", "fortify", "flare_aura", "ram", "dock_ring", "planet_spin", "grand_orrery", "orbit_lock"]
+
+
+static func is_area_hit(a: AbilityData) -> bool:
+	return a.kind in AREA_KINDS or a.zone_radius > 0.0
 
 
 ## Why `a` would do nothing for `caster` aimed at `point`, or "" if it can go.
@@ -413,6 +425,30 @@ static func _guard_land(caster, t, a: AbilityData) -> void:
 		return
 	t.set_guard(caster, a.guard_share, a.duration)
 	Game.emit_fx("guarded", t, null, {"ability": a, "guard": caster})
+	if a.radius <= 0.0 or (a.slow_pct <= 0.0 and a.guard_resist_per_enemy <= 0.0):
+		return
+	# Interceptor Harness: slow enemies where you land, resists per enemy near.
+	var near := 0
+	for e in Game.enemies_of(caster.team):
+		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward:
+			continue
+		if Game.flat_dist(e.global_position, caster.global_position) > a.radius + e.radius:
+			continue
+		if a.slow_pct > 0.0:
+			e.apply_slow(a.slow_pct, a.slow_duration)
+			e.mark_cc(caster, a.slow_duration, false)
+		if e.is_champion:
+			near += 1
+	near = mini(near, a.guard_resist_max_enemies)
+	if near > 0 and a.guard_resist_per_enemy > 0.0 and caster.has_method("add_timed_stats"):
+		var r := a.guard_resist_per_enemy * near
+		caster.add_timed_stats("item_guard_resist", {"armor": r, "energy_resist": r}, a.duration)
+	var ring := AreaEffect.new()
+	ring.setup(caster, 0.0, a.radius, 0.0, null)
+	ring.fx_style = FxCatalog.key_for(caster, a)
+	ring.visual_only = true
+	Game.world.add_child(ring)
+	ring.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 
 
 static func _give_shield(t, amount: float, duration: float, caster = null) -> void:
@@ -825,6 +861,22 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:
 				dash_to_unit(caster, t, a.speed, func(): AbilityRunner._guard_land(caster, t, a))
+		"ally_cleanse":
+			for u in Game.units:
+				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team):
+					continue
+				if Game.flat_dist(u.global_position, origin) > a.radius + u.radius:
+					continue
+				u.cleanse(0.0)
+				if a.cleanse_tenacity > 0.0 and u.has_method("add_timed_stats"):
+					u.add_timed_stats("item_cleanse_tenacity", {"tenacity": a.cleanse_tenacity}, a.duration)
+				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
+			var pulse := AreaEffect.new()
+			pulse.setup(caster, 0.0, a.radius, 0.0, null)
+			pulse.fx_style = FxCatalog.key_for(caster, a)
+			pulse.visual_only = true
+			Game.world.add_child(pulse)
+			pulse.global_position = Vector3(origin.x, 0.0, origin.z)
 		"reveal":
 			var target := Vector3(point.x, 0.0, point.z)
 			if Game.flat_dist(origin, target) > a.cast_range:

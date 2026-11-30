@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/colossus_frame.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "colossus_frame"
+display_name = "Colossus Frame"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1800
+recipe = ["ruby_shard", "ruby_shard", "focus_crystal"]
+identity = "Health becomes damage"
+description = "A frame that turns sheer mass into force.\n\nBasic attacks deal 2% of your max health as bonus energy damage on hit."
+unique = true
+max_hp = 450.0
+ability_haste = 15.0
+max_hp_pct = 0.06
+effect = "on_hit"
+effect_params = {"self_max_hp_ratio": 0.02, "damage_type": "energy"}

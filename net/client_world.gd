@@ -736,6 +736,14 @@ func _apply_private(me: Dictionary) -> void:
 	if c.stat_point_picks != sp:
 		c.stat_point_picks = sp
 		restat = true
+	var fg: Array = me.get("forge", [])
+	if fg.size() == 4:
+		if c.forge_picks != fg[0] or c.forge_over != fg[1]:
+			c.forge_picks = fg[0]
+			c.forge_over = fg[1]
+			restat = true
+		c.forge_bought = int(fg[2])
+		c.forge_offer = fg[3]
 	c.charges = me.get("charges", {})
 	var inv: Inventory = c.inventory
 	if _set_items(c, me.items):

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/hullbreaker_lance.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "hullbreaker_lance"
+display_name = "Hullbreaker Lance"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1750
+recipe = ["trigger_assembly", "iron_edge"]
+identity = "Crit through Kinetic Resist"
+description = "A lance-tipped rail built to split plating."
+unique = true
+crit_chance = 0.25
+attack_damage = 30.0
+armor_pen = 0.2

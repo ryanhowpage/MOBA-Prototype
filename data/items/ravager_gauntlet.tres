@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/ravager_gauntlet.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "ravager_gauntlet"
+display_name = "Ravager Gauntlet"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1650
+recipe = ["tempo_knife", "drain_filament"]
+identity = "Fighter ability sustain"
+description = "A gauntlet that feeds on every swing.\n\nSpell drain heals you for a share of the ability damage you deal (a third for area and over-time hits)."
+unique = true
+attack_damage = 25.0
+max_hp = 150.0
+ability_haste = 15.0
+spell_drain = 0.1

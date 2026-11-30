@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/ricochet_coilgun.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "ricochet_coilgun"
+display_name = "Ricochet Coilgun"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1650
+recipe = ["sight_rail", "quick_gloves"]
+identity = "Crits bounce"
+description = "A coilgun whose slugs skip off hull plating.\n\nAttack crits bounce to the nearest other enemy within 4 m for 40% of the hit."
+unique = true
+crit_chance = 0.25
+attack_speed_pct = 0.3
+effect = "crit_bounce"
+effect_params = {"radius": 4.0, "share": 0.4}

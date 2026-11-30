@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/trigger_assembly.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "trigger_assembly"
+display_name = "Trigger Assembly"
+icon = ExtResource("2_icon")
+tier = "advanced"
+cost = 800
+recipe = ["targeting_lens", "iron_edge"]
+identity = "Crit and Kinetic"
+description = "A heavy trigger group tuned for clean hits."
+crit_chance = 0.12
+attack_damage = 12.0
