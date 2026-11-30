@@ -155,6 +155,20 @@ static func death(parent: Node, pos: Vector3, id: String, c: Color, size := 0.5)
 	_drop(parent, root, pos, size)
 
 
+## A minion's shot leaving it at `pos`: a bright flash and a few sparks, and
+## with `smoke` a short puff (the cannon's muzzle). `size` scales it.
+static func muzzle(parent: Node, pos: Vector3, c: Color, size := 0.5, smoke := false) -> void:
+	var root := Node3D.new()
+	_emit(root, {"col": c.lightened(0.5), "amount": 1, "life": 0.14, "speed": 0.0,
+		"size": 1.4, "grow_out": true, "once": true})
+	_emit(root, {"col": c.lightened(0.3), "amount": 6, "life": 0.22, "sphere": 0.1, "speed": 3.5,
+		"spread": 180.0, "size": 0.06, "tex": "spark", "gravity": Vector3(0, -4, 0), "once": true})
+	if smoke:
+		_emit(root, {"col": Color(DarkRelay.HULL.lightened(0.25), 0.7), "amount": 5, "life": 0.7, "sphere": 0.15,
+			"speed": 0.6, "spread": 180.0, "size": 0.45, "tex": "smoke", "add": false, "grow": 2.2, "once": true})
+	_drop(parent, root, pos, size)
+
+
 # ------------------------------------------------------------------ helpers
 
 ## Adds `n` under `parent` at `pos`, scaled by `size`, and frees it once its

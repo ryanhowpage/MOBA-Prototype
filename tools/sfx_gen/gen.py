@@ -336,6 +336,18 @@ def attack_ranged():
 
 
 @sfx
+def cannon_shot():
+    """A siege crawler's shell leaving the barrel: a low thump, a crack and a short smoky tail."""
+    d = 0.42
+    n = int(SR * d)
+    thump = drive(osc(sweep(150, 45, d), shape="sine"), 2.5) * perc(n, decay=0.09)
+    crack = crush(bandpass(noise(d), 900, 4500), 6, 2) * perc(n, decay=0.025)
+    whistle = fm(sweep(900, 520, 0.18), 1.0, 1.2, None) * perc(int(SR * 0.18), decay=0.06) * 0.25
+    tail = lp2(noise(d), 900) * perc(n, decay=0.14) * 0.35
+    return space(mix(thump, crack * 0.8, at(whistle, 0.02), tail), 0.15, 0.4)
+
+
+@sfx
 def hit():
     d = 0.14
     n = int(SR * d)

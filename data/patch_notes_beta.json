@@ -3,6 +3,18 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Lane minions are animated",
+			"notes": [
+				"Melee minions rear back and open their blades on the wind-up, then lunge and scissor the blades shut when they hit.",
+				"Caster minions rise and spin up their ring on the wind-up, then kick back with a flash at the lens and fire a team-colored energy bolt.",
+				"Cannon minions squat and raise the barrel on the wind-up, then recoil with a muzzle flash and a puff of smoke. They now fire a real shell that arcs through the air, with its own cannon sound, and their legs step while they walk.",
+				"Minions lean into their walk, and when they die they collapse (melee topple over, casters spin out and drop, cannons slump onto their legs) before the wreck vanishes.",
+				"Wind-ups match the existing attack timing, so the moment a minion swings is the moment it hits. Nothing about minion damage, range or speed changed.",
+				"Fix: online, minion attacks and deaths made no sound, and dying minions vanished without their burst. They now sound and look the same as offline."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "The Delta: plated, brighter floor",
 			"notes": [
 				"Fix: The Delta's floor inside the triangle was nearly black (it was lit from underneath). It now uses the same hull plating as Relay Prime, with seams, bolts, grates, hex panels and vents, and is about two and a half times brighter.",

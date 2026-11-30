@@ -21,6 +21,10 @@ const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
 const SOUND_KINDS := ["attack"]
+## Events only the server sends, for things puppets can't show on their own:
+## a lane minion dying (its puppet just vanishes from the snapshot). Offline
+## the unit already showed them, so _on_fx ignores these.
+const NET_KINDS := ["creep_died"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -166,6 +170,17 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["spd"] = float(info["spd"])
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
+	if kind == "creep_died":
+		# Enough to draw the wreck even if the puppet is already gone.
+		ev["mk"] = str(info.get("kind", "melee"))
+		ev["tm"] = unit.team if unit != null and is_instance_valid(unit) else 0
+		ev["r"] = float(info.get("radius", 0.45))
+		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
+	if unit is Minion and kind in ["attack", "creep_died"]:
+		# Minions fire often: send only what the client uses.
+		ev.erase("src")
+		ev.erase("st")
+		ev.erase("ak")
 	if kind == "crit":
 		ev["ck"] = int(info.get("crit", Crits.ATTACK))
 		ev["amt"] = roundf(float(info.get("amount", 0.0)))
@@ -179,6 +194,14 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary) -> void:
 	match ev.get("e", ""):
+		"attack":
+			# Online: a minion puppet strikes when the server says it fired
+			# (offline Minion._release_attack already did).
+			var au = ev.get("unit")
+			if au is Minion and au.puppet:
+				au.play_strike()
+		"creep_died":
+			_creep_died(ev)
 		"cast":
 			AbilityFx.cast(ev)
 			_puppet_cast_pose(ev)
@@ -324,6 +347,34 @@ static func decode(msg: Dictionary, unit_of: Callable) -> Dictionary:
 			_:
 				ev[key] = msg[key]
 	return ev
+
+
+## Online: a lane minion died on the server. Its puppet (if still here)
+## shows the burst and collapse; if the snapshot already removed it, a fresh
+## wreck of the same kind collapses where it fell.
+static func _creep_died(ev: Dictionary) -> void:
+	if not Game.presentation:
+		return
+	var u = ev.get("unit")
+	if u is Minion and is_instance_valid(u):
+		u.show_death()
+		return
+	var world = Game.world
+	if world == null or not world.is_inside_tree():
+		return
+	var kind := str(ev.get("mk", "melee"))
+	var tc := Game.team_color(int(ev.get("tm", 0)))
+	var r := float(ev.get("r", 0.45))
+	var pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	NpcFx.death(world, pos, kind, tc, r)
+	var model := NpcModels.lane_creep(kind, tc)
+	model.scale = Vector3.ONE * r
+	world.add_child(model)
+	model.global_position = pos
+	model.rotation.y = float(ev.get("ry", 0.0))
+	var a = model.get_node_or_null("CreepAnim")
+	if a is CreepAnim:
+		a.die_in(world)
 
 
 ## Settings > Camera "Teleport landing preview": the player's own teleport
