@@ -30,7 +30,7 @@ func main() {
 		DataPath:  dataPath,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "Ryan's Relay Launcher",
+			Title:  "Ryan's Relay Launcher " + Version,
 			Width:  900,
 			Height: 580,
 			IconId: 1,
