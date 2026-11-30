@@ -7,7 +7,7 @@ extends Node
 ##   GET /replays/<name>   -> that .rrep file
 ## Nothing else is served: names must look like replay files the recorder
 ## writes (no paths), so no other file on the server can be read. The
-## Replays screen's "Get Replays From The BETA Server" button
+## Replays screen's "Get Replays From The DEV Server" button
 ## (net/replay_fetch.gd) uses it.
 ##
 ## Small on purpose: a few connections at a time, each dropped if its

@@ -118,7 +118,9 @@ var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
 var _space: MenuSpaceFX
 var _title: TextureRect
-## The small "BETA" tag under the logo (BETA client only), else null.
+## The small "DEV BUILD" tag under the logo (BETA client only), else null.
+## Window title the BETA client shows; players know it as the DEV BUILD.
+const DEV_BUILD_TITLE := "Ryan's Relay DEV BUILD"
 var _beta_tag: Label = null
 
 
@@ -183,9 +185,12 @@ func _build() -> void:
 	col.add_child(title)
 	_space.ring_from = title
 	if _is_beta_client():
+		# Players see the BETA client as the DEV BUILD. The project name stays
+		# "Ryan's Relay BETA" so the settings folder and replays stay put.
+		get_window().title = DEV_BUILD_TITLE
 		_beta_tag = Label.new()
 		_beta_tag.name = "BetaTag"
-		_beta_tag.text = "B E T A"
+		_beta_tag.text = "D E V   B U I L D"
 		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_beta_tag.add_theme_font_size_override("font_size", 16)
 		_beta_tag.add_theme_color_override("font_color", DarkRelay.UI_LINE)
@@ -324,8 +329,8 @@ func _build() -> void:
 	_replay_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_replay_list)
 	if BETA_SERVER != "":
-		_fetch_button = _button("Get Replays From The BETA Server", _fetch_replays)
-		_fetch_button.tooltip_text = NewContent.tag_feature("Download The Newest Matches Recorded On The Cloud BETA Server (%s) Into Your Replays Folder" % BETA_SERVER, "record_replays")
+		_fetch_button = _button("Get Replays From The DEV Server", _fetch_replays)
+		_fetch_button.tooltip_text = NewContent.tag_feature("Download The Newest Matches Recorded On The Cloud DEV Server (%s) Into Your Replays Folder" % BETA_SERVER, "record_replays")
 		_replay_box.add_child(_fetch_button)
 	_replay_box.add_child(_button("Open The Replays Folder", func() -> void:
 		DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
@@ -580,7 +585,7 @@ func _show_replays() -> void:
 		c.queue_free()
 	var files := ReplayRecorder.list(REPLAY_DIR)
 	if files.is_empty():
-		_replay_list.add_child(_caption("No Replays Yet. Tick \"Record Replays Of Hosted Games\" Before Hosting, Get Them From The BETA Server, Or Copy .rrep Files Into The Replays Folder."))
+		_replay_list.add_child(_caption("No Replays Yet. Tick \"Record Replays Of Hosted Games\" Before Hosting, Get Them From The DEV Server, Or Copy .rrep Files Into The Replays Folder."))
 	for f in files.slice(0, 40):
 		var b := Button.new()
 		b.text = "%s   (%.1f MB)" % [str(f.name).trim_prefix("replay_").get_basename(), f.bytes / 1048576.0]
@@ -608,7 +613,7 @@ func _fetch_replays() -> void:
 		if error != "":
 			_status.text = error + (" Got %d First." % count if count > 0 else "")
 		elif count == 0:
-			_status.text = "You Already Have The BETA Server's Newest Replays."
+			_status.text = "You Already Have The DEV Server's Newest Replays."
 		else:
 			_status.text = "Got %d New Replay%s." % [count, "" if count == 1 else "s"]
 		if _replay_box.visible:

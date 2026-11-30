@@ -37,7 +37,7 @@ func _ready() -> void:
 	_build()
 	var beta := load_entries(BETA_FILE)
 	if not beta.is_empty():
-		_section("BETA: Nebula-Touched test client", COL_BETA)
+		_section("DEV BUILD: Nebula-Touched test client", COL_BETA)
 		_add_entries(beta, "beta")
 		_section("Main game", DarkRelay.UI_LINE)
 	var main := load_entries(MAIN_FILE)
@@ -173,7 +173,7 @@ func _entry_panel(e: Dictionary, section: String) -> PanelContainer:
 
 	var tags: Array = []
 	if section == "beta":
-		tags.append("BETA")
+		tags.append("DEV BUILD")
 	if e.has("build"):
 		tags.append("Build %s" % e["build"])
 	if e.has("pr"):
