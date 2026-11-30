@@ -1,0 +1,225 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=25 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q_night"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Sunbolt"
+kind = "skillshot"
+cooldown = 6.5
+mana_cost = 45.0
+damage = 50.0
+ap_ratio = 0.45
+damage_type = "energy"
+cast_range = 10.0
+speed = 22.0
+width = 0.7
+slow_pct = 0.3
+slow_duration = 1.5
+fx_variant = "night"
+damage_per_rank = 30.0
+cooldown_per_rank = -0.25
+
+[sub_resource type="Resource" id="Resource_w_night"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Noon"
+kind = "area"
+cooldown = 11.0
+mana_cost = 60.0
+damage = 40.0
+ap_ratio = 0.3
+damage_type = "energy"
+cast_range = 9.0
+radius = 2.2
+delay = 0.6
+root_duration = 1.0
+fx_variant = "night"
+damage_per_rank = 20.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Sunbolt"
+kind = "skillshot"
+cooldown = 6.5
+mana_cost = 45.0
+damage = 80.0
+ap_ratio = 0.65
+damage_type = "energy"
+cast_range = 10.0
+speed = 22.0
+width = 0.7
+damage_per_rank = 40.0
+cooldown_per_rank = -0.25
+night_variant = SubResource("Resource_q_night")
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Noon"
+kind = "field"
+cooldown = 11.0
+mana_cost = 60.0
+damage = 40.0
+ap_ratio = 0.25
+damage_type = "energy"
+cast_range = 9.0
+radius = 2.2
+delay = 0.5
+duration = 3.0
+damage_per_rank = 20.0
+cooldown_per_rank = -0.5
+night_variant = SubResource("Resource_w_night")
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Twilight"
+kind = "blink"
+cooldown = 14.0
+mana_cost = 50.0
+damage = 50.0
+ap_ratio = 0.3
+damage_type = "energy"
+cast_range = 4.0
+radius = 2.2
+delay = 0.0
+arrival_burst = true
+swaps_stance = true
+damage_per_rank = 25.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Solstice"
+kind = "dual_stance"
+cooldown = 90.0
+mana_cost = 100.0
+damage = 0.0
+cast_range = 0.0
+duration = 6.0
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Season"
+description = "Solstice is in Day (more damage) or Night (more control). Sunbolt and Noon change with her stance; Twilight swaps it instantly."
+trigger = "always"
+effect = "season"
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Solar Flare"
+description = "Sunbolt deals 30 more damage, Day or Night."
+ability_mods = {"Q": {"damage": 30.0}}
+bot_weight = 0.9
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Long Shadow"
+description = "Night Sunbolt's slow lasts 1 s longer."
+ability_mods = {"Q": {"slow_duration": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "High Noon"
+description = "Noon covers 0.5 m more, Day or Night."
+ability_mods = {"W": {"radius": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Long Afternoon"
+description = "Day Noon burns for 1 s longer."
+ability_mods = {"W": {"duration": 1.0}}
+bot_weight = 0.9
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Long Twilight"
+description = "Twilight carries you 2 m farther."
+ability_mods = {"E": {"cast_range": 2.0}}
+bot_weight = 0.9
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Twilight Flare"
+description = "Twilight's landing burst deals 40 more damage."
+ability_mods = {"E": {"damage": 40.0}}
+bot_weight = 0.9
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Eternal Solstice"
+description = "Solstice lasts 3 s longer."
+ability_mods = {"R": {"duration": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Turning Year"
+description = "Solstice's cooldown is 20 s shorter."
+ability_mods = {"R": {"cooldown": -20.0}}
+bot_weight = 0.9
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Solstice"
+champion_class = "Mage"
+color_tint = Color(0.5, 0.72, 1.0, 1)
+color_mark = "dots"
+title = "Day and Night"
+faction = "Halcyon"
+lore = "Halcyon's keeper of the long calendar carries the longest day on one shoulder and the longest night on the other. Solstice decides which of them the battlefield gets."
+description = "Stance mage. Day hits harder; Night slows and roots. Twilight blinks, bursts where she lands and swaps between them, and Solstice puts her in both at once."
+max_hp = 560.0
+hp_per_level = 90.0
+hp_regen = 1.5
+max_mana = 400.0
+mana_per_level = 28.0
+mana_regen = 4.4
+mana_regen_per_level = 0.2
+attack_damage = 52.0
+ad_per_level = 3.0
+attack_speed = 0.67
+attack_range = 5.0
+windup_fraction = 0.13
+projectile_speed = 24.0
+armor = 20.0
+armor_per_level = 4.0
+energy_resist = 30.0
+energy_resist_per_level = 1.0
+move_speed = 3.8
+skill_priority = PackedStringArray("Q", "W", "E")
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

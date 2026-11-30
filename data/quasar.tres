@@ -1,0 +1,191 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Pulse"
+kind = "beam"
+cooldown = 6.0
+mana_cost = 40.0
+damage = 80.0
+ap_ratio = 0.65
+damage_type = "energy"
+cast_range = 10.0
+width = 0.9
+delay = 0.3
+damage_per_rank = 40.0
+cooldown_per_rank = -0.25
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Lensing"
+kind = "lens"
+cooldown = 10.0
+mana_cost = 30.0
+damage = 0.0
+cast_range = 8.0
+duration = 5.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Recoil"
+kind = "blink"
+cooldown = 14.0
+mana_cost = 55.0
+damage = 60.0
+ap_ratio = 0.4
+damage_type = "energy"
+cast_range = 4.0
+radius = 2.2
+delay = 0.15
+backward = true
+blink_burst = true
+damage_per_rank = 30.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Quasar"
+kind = "channel_beam"
+cooldown = 100.0
+mana_cost = 120.0
+damage = 120.0
+ap_ratio = 0.45
+damage_type = "energy"
+cast_range = 20.0
+width = 1.2
+delay = 0.4
+duration = 3.0
+sweep_speed = 35.0
+damage_per_rank = 60.0
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Feed"
+description = "Damaging enemy Voyagers with abilities charges her core (one charge every 0.75 s, up to 3). At full charge, her next damaging ability deals 30% more damage. Charges fade 12 s after the last one."
+trigger = "ability_hit"
+effect = "feed_core"
+count = 3
+amount = 0.3
+cooldown = 0.75
+stack_duration = 12.0
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Wide Pulse"
+description = "Pulse's beam is 0.5 m wider."
+ability_mods = {"Q": {"width": 0.5}}
+bot_weight = 0.9
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Pulse Refit"
+description = "Hitting an enemy Voyager with Pulse gives back 40% of its cooldown."
+ability_mods = {"Q": {"refund_on_hit": 0.4}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Long Lens"
+description = "Lensing reaches 2 m farther and the lens lasts 4 s longer."
+ability_mods = {"W": {"cast_range": 2.0, "duration": 4.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Lens"
+description = "Lensing's cooldown is 4 s shorter."
+ability_mods = {"W": {"cooldown": -4.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Scorching Recoil"
+description = "Recoil's burst also burns for 50% of its damage over 3 s."
+ability_mods = {"E": {"burn_share": 0.5}}
+bot_weight = 0.9
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Long Recoil"
+description = "Recoil carries you 2 m farther."
+ability_mods = {"E": {"cast_range": 2.0}}
+bot_weight = 0.9
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Fast Sweep"
+description = "Quasar's beam turns 25 degrees a second faster."
+ability_mods = {"R": {"sweep_speed": 25.0}}
+bot_weight = 0.9
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Long Burn"
+description = "Quasar's beam lasts 1 s longer."
+ability_mods = {"R": {"duration": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Quasar"
+champion_class = "Mage"
+color_tint = Color(0.45, 0.3, 0.9, 1)
+color_mark = "waves"
+title = "Charge Beam"
+faction = "Drifter"
+lore = "A Drifter artillerist wired to a salvaged galactic core that feeds on the fight. Quasar sells beam work up and down the corridor, and the core gets hungrier with every job."
+description = "Long-range beam mage. Line up Pulse (bend it around a corner with Lensing), blink back with Recoil when divers close in, and sweep Quasar's beam across a fight. Hitting Voyagers feeds her core for a 30% stronger next spell."
+max_hp = 550.0
+hp_per_level = 88.0
+hp_regen = 1.4
+max_mana = 410.0
+mana_per_level = 28.0
+mana_regen = 4.4
+mana_regen_per_level = 0.2
+attack_damage = 51.0
+ad_per_level = 3.0
+attack_speed = 0.66
+attack_range = 5.2
+windup_fraction = 0.14
+projectile_speed = 24.0
+armor = 20.0
+armor_per_level = 4.0
+energy_resist = 30.0
+energy_resist_per_level = 1.0
+move_speed = 3.75
+skill_priority = PackedStringArray("Q", "E", "W")
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

@@ -78,6 +78,12 @@ const MOTIFS := {
 	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
 	# Cinder: hot streaks of slag that fall fast.
 	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
+	# Tachyon: clock-tick frames and crosshairs that stall in the air.
+	"chrono": {"tex": "frame", "tex2": "cross", "g": Vector3.ZERO, "size": 0.16, "life": 0.6, "speed": 2.6, "spin": true, "damping": 2.5},
+	# Quasar: fast sparks jetting outward with bright star cores.
+	"jets": {"tex": "spark", "tex2": "star", "g": Vector3.ZERO, "size": 0.12, "life": 0.45, "speed": 6.0, "radial": 4.0},
+	# Solstice: slow-rising sun stars and frost-like moon flakes.
+	"solar": {"tex": "star", "tex2": "flake", "g": Vector3(0, 0.8, 0), "size": 0.2, "life": 1.1, "speed": 1.2, "spin": true, "grow": 1.3},
 	# Ansible: paired link glyphs drawn toward each other.
 	"entangle": {"tex": "link", "tex2": "dot", "g": Vector3.ZERO, "size": 0.17, "life": 0.7, "speed": 1.4, "radial": -2.5, "spin": true},
 	# Lyra: carrier chevrons riding out on rings.
@@ -205,7 +211,7 @@ static func cast(ev: Dictionary) -> void:
 				nova(arrive, Vector3(0, 1.0, 0), rec.color, 1.3, 0.4)
 				burst(arrive, Vector3(0, 1.0, 0), rec, 1.0)
 				shock_ring(arrive, Vector3.ZERO, rec.accent, 1.8, 0.4)
-		"shield", "empower", "haste", "stasis", "cleanse":
+		"shield", "empower", "haste", "stasis", "cleanse", "replay", "dual_stance":
 			aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), ak)
 		"reveal":
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
@@ -316,6 +322,18 @@ static func passive(ev: Dictionary) -> void:
 	if pe == "charged_off":
 		root.queue_free()
 		return
+	# Roadmap Voyagers (visuals/beam_fx.gd): Tachyon's Pre-fire tracer,
+	# Quasar's Feed charges and Solstice's stance changes.
+	match pe:
+		"prefire":
+			BeamFx.prefire(u, ev.get("tgt"), rec)
+			return
+		"feed_core", "core_full", "core_spent":
+			BeamFx.feed(u, pe, rec, root)
+			return
+		"day", "night", "dual":
+			BeamFx.stance(u, pe, root)
+			return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:

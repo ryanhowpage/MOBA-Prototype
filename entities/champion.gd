@@ -183,6 +183,27 @@ var permanent_max_hp := 0.0
 var passive_stacks := 0
 var passive_stack_left := 0.0
 var charged_until := 0.0
+## Tachyon: the next auto-attack is a Pre-fire (Step Back), and Causality
+## Loop's replays (AbilityData kind "replay") run for loop_time seconds.
+var prefire_ready := false
+var loop_time := 0.0
+var replay_ability: AbilityData = null
+## Quasar: the lens her next beam bends at (LensEffect, Lensing), the beam she
+## is channeling (BeamEffect, kind "channel_beam") with where she is aiming it
+## and the seconds left on it, and when Feed can next add a charge.
+var lens_node = null
+var beam_node = null
+var beam_aim := Vector3.ZERO
+var beam_channel_left := 0.0
+var _feed_ready_at := 0.0
+## 1 while Quasar's core is fully fed (Feed at full charge), else 0.
+var fed_full := 0.0
+## Solstice: 1 in Night stance (0 is Day), and the seconds left on her dual
+## stance (Solstice, kind "dual_stance"). Statuses loop_time, fed_full,
+## night_stance and dual_time ride in snapshot flags2 (StatusFx.FLAGS2), so
+## puppets online show them too.
+var night_stance := 0.0
+var dual_time := 0.0
 ## Mass Shell (AbilityData.shield_burst_share): the shield ability whose
 ## leftover bursts when the shield runs out, and the match time it must run
 ## out by (a longer shield from someone else doesn't count).
@@ -994,6 +1015,7 @@ func _simulate(delta: float) -> void:
 			var was_full: bool = passive_stacks >= maxi(data.passive.count, 1) if data != null and data.passive != null else false
 			passive_stacks = 0
 			passive_stack_left = 0.0
+			fed_full = 0.0
 			if was_full:
 				# Online, other players' puppets drop the charged look on this.
 				Game.emit_fx("passive", self, null, {"effect": "charged_off"})
@@ -1033,6 +1055,25 @@ func _simulate(delta: float) -> void:
 				done.call()
 		return
 
+	if loop_time > 0.0:
+		loop_time = maxf(0.0, loop_time - delta)
+	if dual_time > 0.0:
+		dual_time = maxf(0.0, dual_time - delta)
+		if dual_time <= 0.0:
+			# Back to one stance: a flash in its colors.
+			Game.emit_fx("passive", self, null, {"effect": stance_name()})
+
+	if beam_channel_left > 0.0:
+		# Channeling a beam (Quasar): rooted, no attacks; a stun, silence,
+		# knock-up or stasis ends it.
+		beam_channel_left -= delta
+		if is_stunned() or is_silenced() or knocked or in_stasis() or beam_node == null or not is_instance_valid(beam_node):
+			end_beam_channel()
+		elif beam_channel_left > 0.0:
+			return
+		else:
+			beam_channel_left = 0.0
+
 	super._simulate(delta)
 
 
@@ -1059,6 +1100,10 @@ func can_shop() -> bool:
 func order_move(p: Vector3) -> void:
 	if not alive or dashing:
 		return
+	if is_beam_channeling():
+		# Channeling a beam roots you: a move order steers the beam instead.
+		beam_aim = p
+		return
 	cancel_recall()
 	cancel_attack()
 	attack_target = null
@@ -1067,6 +1112,9 @@ func order_move(p: Vector3) -> void:
 
 func order_attack(t) -> void:
 	if not alive or dashing or t == null:
+		return
+	if is_beam_channeling():
+		beam_aim = t.global_position
 		return
 	cancel_recall()
 	if attack_target == t:
@@ -1231,7 +1279,7 @@ func can_cast(key: String) -> bool:
 	if ranks.get(key, 0) <= 0 or charging_key == key:
 		return false
 	var a: AbilityData = abilities[key]
-	if scatter_time > 0.0:
+	if scatter_time > 0.0 or beam_channel_left > 0.0:
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		return true
@@ -1405,7 +1453,11 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 		model.on_cast(a.kind)
 	_dash_origin = global_position if a.kind == "engage_dash" else null
 	_recast_point = target_point
-	AbilityRunner.execute(self, a, target_point)
+	var fed := _spend_feed(a)
+	for c in stance_casts(fed):
+		AbilityRunner.execute(self, c, target_point)
+	if a.swaps_stance:
+		swap_stance()
 	if a.kind == "pet_heel":
 		if not pet_was_up:
 			# Rebuilt the pet early: a longer cooldown.
@@ -1800,6 +1852,10 @@ func on_ability_hit(target) -> void:
 	note_flock_hit(target)
 	_flux_hit(target)
 	if target != null and is_instance_valid(target) and target.is_champion:
+		# Feed adds at most one charge every `cooldown` seconds (a channel
+		# beam's ticks don't fill the core at once).
+		if data != null and data.passive != null and data.passive.effect == "feed_core" and Game.match_time < _feed_ready_at:
+			return
 		_passive_event("ability_hit", target)
 
 
@@ -1909,6 +1965,9 @@ func passive_condition_met(p: PassiveData, target) -> bool:
 func _fire_passive(p: PassiveData, target) -> void:
 	if p.effect == "heal_near_target":
 		_heal_near_target(p, target)
+		return
+	if p.effect == "feed_core":
+		_feed(p)
 		return
 	passive_cooldown_left = p.cooldown
 	var eff: String = p.effect
@@ -2279,6 +2338,21 @@ func _release_attack(t) -> void:
 			_hunt_ready[t] = Game.match_time + p.cooldown
 			_hunt_hits.erase(t)
 			Game.emit_fx("passive", self, null, {"target": t})
+	# Tachyon's Pre-fire: every count-th attack (or the one after Step Back)
+	# lands at once, with no projectile to dodge or block.
+	if t != null and is_instance_valid(t) and t.team != team and ((fire and p.effect == "prefire") or prefire_ready):
+		instant_attack = true
+		prefire_ready = false
+		Game.emit_fx("passive", self, null, {"target": t, "effect": "prefire"})
+		if fire and p.effect == "prefire":
+			fire = false
+	# Echo Round and Causality Loop: the attack hits again a beat later.
+	var echoes := []
+	if empower_ability != null and empower_ability.echo_share > 0.0:
+		echoes.append([empower_ability.echo_share, empower_ability.echo_delay, empower_ability])
+	if replay_ability != null and loop_time > 0.0 and replay_ability.replay_share > 0.0:
+		echoes.append([replay_ability.replay_share, replay_ability.echo_delay, replay_ability])
+	attack_echoes = echoes
 	if empower_ability != null:
 		# Melee attacks land inside super._release_attack; shots land later.
 		_empower_landing.append(empower_ability)
@@ -2661,6 +2735,14 @@ func _on_death(killer) -> void:
 	parry_time = 0.0
 	last_hit_by = null
 	last_hit_at = -100.0
+	end_beam_channel()
+	prefire_ready = false
+	loop_time = 0.0
+	replay_ability = null
+	dual_time = 0.0
+	if lens_node != null and is_instance_valid(lens_node):
+		lens_node.consume()
+	lens_node = null
 	deaths += 1
 	if killer != null and is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
@@ -2909,3 +2991,141 @@ func _flux_hit(target) -> void:
 	passive_stack_left = p.stack_duration
 	if passive_stacks >= full:
 		Game.emit_fx("passive", self, null, {"effect": "charged_on"})
+
+
+# ------------------------------------- Tachyon, Quasar and Solstice (BETA)
+
+## Causality Loop: every attack for the ability's duration is replayed.
+func start_replay(a: AbilityData) -> void:
+	loop_time = a.duration
+	replay_ability = a
+
+
+## True while Causality Loop replays attacks.
+func is_replaying() -> bool:
+	return replay_ability != null and loop_time > 0.0
+
+
+## Lensing: `l` is the lens the next beam bends at (an older one fades).
+func set_lens(l) -> void:
+	if lens_node != null and is_instance_valid(lens_node) and lens_node != l:
+		lens_node.consume()
+	lens_node = l
+
+
+## Pulse: the lens's spot if one is ready (it is used up), else null.
+func take_lens():
+	if lens_node == null or not is_instance_valid(lens_node) or not lens_node.is_ready():
+		lens_node = null
+		return null
+	var at: Vector3 = lens_node.global_position
+	lens_node.consume()
+	lens_node = null
+	return at
+
+
+## True while a channel beam roots this champion.
+func is_beam_channeling() -> bool:
+	return beam_channel_left > 0.0
+
+
+## Quasar (kind "channel_beam"): roots her for the beam's wind-up and duration.
+func start_beam_channel(beam, point: Vector3, a: AbilityData) -> void:
+	cancel_recall()
+	stop()
+	beam_node = beam
+	beam_aim = point
+	beam_channel_left = a.delay + a.duration + 0.05
+
+
+## Ends the channel beam early (a stun, death) or once it is over.
+func end_beam_channel() -> void:
+	var b = beam_node
+	beam_node = null
+	beam_channel_left = 0.0
+	if b != null and is_instance_valid(b) and b.has_method("interrupt"):
+		b.interrupt()
+
+
+## BeamEffect tells its caster it ended (time ran out or it was interrupted).
+func on_beam_channel_ended(beam) -> void:
+	if beam_node == beam:
+		beam_node = null
+		beam_channel_left = 0.0
+
+
+## Feed (passive effect "feed_core"): a charge for hitting an enemy Voyager
+## with an ability, at most one every `cooldown` seconds, up to `count`.
+func _feed(p: PassiveData) -> void:
+	var full := maxi(p.count, 1)
+	passive_stack_left = p.stack_duration
+	_feed_ready_at = Game.match_time + p.cooldown
+	if passive_stacks >= full:
+		# Already full: the hit keeps the core topped up (and it flares).
+		Game.emit_fx("passive", self, null, {"effect": "core_full"})
+		return
+	passive_stacks += 1
+	if passive_stacks >= full:
+		fed_full = 1.0
+		Game.emit_fx("passive", self, null, {"effect": "core_full"})
+	else:
+		Game.emit_fx("passive", self, null, {"effect": "feed_core"})
+
+
+## Feed at full charge: a damaging ability cast now deals `amount` more (0.3 =
+## +30%) and uses the charges up. Returns the ability to cast.
+func _spend_feed(a: AbilityData) -> AbilityData:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.effect != "feed_core" or passive_stacks < maxi(p.count, 1) or not a.deals_damage():
+		return a
+	var c: AbilityData = a.duplicate()
+	var mult := 1.0 + p.amount
+	c.damage = a.damage * mult
+	c.ad_ratio = a.ad_ratio * mult
+	c.ap_ratio = a.ap_ratio * mult
+	passive_stacks = 0
+	passive_stack_left = 0.0
+	fed_full = 0.0
+	c.fx_variant = "fed"
+	Game.emit_fx("passive", self, null, {"effect": "core_spent"})
+	return c
+
+
+## "day", "night" or "dual": Solstice's stance right now.
+func stance_name() -> String:
+	if dual_time > 0.0:
+		return "dual"
+	return "night" if night_stance > 0.0 else "day"
+
+
+## Twilight: switches between Day and Night.
+func swap_stance() -> void:
+	night_stance = 0.0 if night_stance > 0.0 else 1.0
+	Game.emit_fx("passive", self, null, {"effect": stance_name()})
+
+
+## Solstice (kind "dual_stance"): both stances for the ability's duration.
+func start_dual_stance(a: AbilityData) -> void:
+	dual_time = a.duration
+	Game.emit_fx("passive", self, null, {"effect": "dual"})
+
+
+## The abilities one cast of `a` makes, for Solstice's stances: `a` itself
+## without a night_variant or in Day, the night variant in Night, and in dual
+## stance Day's version with Night's control added (same kind) or both
+## versions (different kinds).
+func stance_casts(a: AbilityData) -> Array:
+	var night: AbilityData = a.night_variant
+	if night == null:
+		return [a]
+	if dual_time > 0.0:
+		if night.kind != a.kind:
+			return [a, night]
+		var both: AbilityData = a.duplicate()
+		both.slow_pct = maxf(a.slow_pct, night.slow_pct)
+		both.slow_duration = maxf(a.slow_duration, night.slow_duration)
+		both.stun_duration = maxf(a.stun_duration, night.stun_duration)
+		both.root_duration = maxf(a.root_duration, night.root_duration)
+		both.fx_variant = "dual"
+		return [both]
+	return [night] if night_stance > 0.0 else [a]

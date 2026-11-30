@@ -183,7 +183,9 @@ signal disconnected
 ##     construct kinds "lock" and "scales", flags2 bits 28-31.
 ## 52: Ansible, Lyra and Orrery: "tangle", "hop" and "planet" effect events
 ##     (Entangle, SignalHop, PlanetOrbiter) and flags2 bits 16-19.
-const PROTOCOL_VERSION := 52
+## 53: Tachyon, Quasar and Solstice: "dstrike", "beam" and "lens" effects,
+##     "beam_left" in the player's own state, FLAGS2 bits 24-27.
+const PROTOCOL_VERSION := 53
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1586,6 +1588,7 @@ func _private_state(c) -> Dictionary:
 		"chord": c.passive_alternate,
 		"crate": c.supply_next,
 		"stacks": c.passive_stacks,
+		"beam_left": c.beam_channel_left,
 		"objectives": ObjectiveTimers.known(c.team),
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
@@ -1821,6 +1824,8 @@ func _on_world_child(node: Node) -> void:
 			or node is AllyStorm or node is TrailZone \
 			or node is Entangle or node is SignalHop or node is PlanetOrbiter:
 		_new_effects.append(node)
+	elif node is DelayedStrike or node is BeamEffect or node is LensEffect:
+		_new_effects.append(node)
 
 
 ## Turns the effect nodes and effect events since the last tick into messages:
@@ -1903,6 +1908,31 @@ func _collect_effects() -> Array:
 			# Seen from either end, like a corridor.
 			out.append({"team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "fx": fx})
 			continue
+		elif n is DelayedStrike:
+			# Tachyon's late shots: a spot (Lead Shot) or an echo following its
+			# target (Echo Round, Causality Loop).
+			team = n.team
+			fx = {"k": "dstrike", "team": team, "x": pos.x, "z": pos.z, "ox": n.origin.x, "oz": n.origin.z,
+				"unit": n.mode == "unit", "dst": _id_of(n.target), "r": n.radius, "dl": n.time_left(),
+				"st": n.fx_style, "src": _id_of(n.caster)}
+		elif n is BeamEffect:
+			# Quasar's beams: a line (two or three points; three when a lens
+			# bent it) or a channel that follows its caster's facing.
+			team = n.team
+			var pts := []
+			for p in n.points:
+				pts.append(p.x)
+				pts.append(p.z)
+			fx = {"k": "beam", "team": team, "x": pos.x, "z": pos.z, "pts": pts, "w": n.width, "dl": n.time_left(), "st": n.fx_style,
+				"src": _id_of(n.caster), "ch": n.channel, "len": n.length, "dur": n.duration,
+				"dx": n.dir.x, "dz": n.dir.z}
+			var last: Vector3 = n.points[n.points.size() - 1] if n.points.size() > 0 else pos
+			out.append({"team": team, "x": pos.x, "z": pos.z, "x2": last.x, "z2": last.z, "fx": fx})
+			continue
+		elif n is LensEffect:
+			team = n.team
+			fx = {"k": "lens", "team": team, "x": pos.x, "z": pos.z, "dur": n.time_left(), "st": n.fx_style,
+				"src": _id_of(n.caster)}
 		elif n is CorridorEffect:
 			team = n.team
 			fx = {"k": "corridor", "team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,
