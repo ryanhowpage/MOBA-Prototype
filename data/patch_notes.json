@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "A brighter battlefield and a Brightness slider",
+			"notes": [
+				"Visuals: every map (Relay Prime, The Delta and The Spire) is a little brighter. The key light and the ambient light are both turned up, so hulls, floors and Voyagers read more clearly; glowing ability effects and team colors keep the same strength.",
+				"New: Settings (F10) > Display has a Brightness slider (70% to 140%, default 100%). It changes the match picture straight away and is saved; menus and the HUD stay the same."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Death animations, and a separate animation for every ability",
 			"notes": [
 				"Voyagers now fall when they die instead of vanishing: the body stays on screen for about 1.6 s while it collapses and its glow fades out, with the health bar and name hidden, then disappears until respawn. Online too.",

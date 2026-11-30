@@ -2,7 +2,7 @@ class_name AudioSettings
 extends CanvasLayer
 ## The Settings panel, opened and closed with F10 (Esc also closes it).
 ## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
-## switch). Audio: one slider per bus (Master, Effects, Interface, Music,
+## switch) and a Brightness slider for the match picture. Audio: one slider per bus (Master, Effects, Interface, Music,
 ## Voice) and a mute box. Controls: the Key bindings window
 ## (ui/keybind_menu.gd). Changes apply at once; the display mode saves
 ## straight away and volumes when the panel closes. Owned by the Audio
@@ -14,6 +14,7 @@ var _panel: PanelContainer
 var _sliders := {}
 var _mute: CheckBox
 var _display_mode: OptionButton
+var _brightness: HSlider
 
 
 func _ready() -> void:
@@ -56,6 +57,31 @@ func _ready() -> void:
 	_display_mode.item_selected.connect(func(i: int) -> void: Display.set_mode(i))
 	display_row.add_child(_display_mode)
 	Display.mode_changed.connect(func(m: int) -> void: _display_mode.select(m))
+	var bright_row := HBoxContainer.new()
+	bright_row.add_theme_constant_override("separation", 14)
+	box.add_child(bright_row)
+	var bright_label := Label.new()
+	bright_label.text = "Brightness"
+	bright_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	bright_row.add_child(bright_label)
+	_brightness = HSlider.new()
+	_brightness.min_value = Display.BRIGHTNESS_MIN
+	_brightness.max_value = Display.BRIGHTNESS_MAX
+	_brightness.step = 0.05
+	_brightness.value = Display.brightness
+	_brightness.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_brightness.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_brightness.tooltip_text = "How bright the match looks. The middle mark (100%) is the default; menus and the HUD don't change."
+	bright_row.add_child(_brightness)
+	var bright_value := Label.new()
+	bright_value.custom_minimum_size = Vector2(44, 0)
+	bright_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bright_value.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
+	bright_row.add_child(bright_value)
+	_brightness.value_changed.connect(func(v: float) -> void:
+		Display.set_brightness(v)
+		bright_value.text = "%d%%" % roundi(v * 100.0))
 
 	box.add_child(_heading("Audio"))
 
@@ -130,6 +156,7 @@ func set_open(open: bool) -> void:
 			_sliders[bus].set_value_no_signal(Audio.get_volume(bus))
 		_mute.set_pressed_no_signal(Audio.muted)
 		_display_mode.select(Display.mode)
+		_brightness.set_value_no_signal(Display.brightness)
 		# Center it on the screen (anchors alone keep its top-left corner there).
 		_panel.reset_size()
 		_panel.position = (_panel.get_viewport_rect().size - _panel.size) * 0.5
