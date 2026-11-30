@@ -112,6 +112,8 @@ func _start_match() -> void:
 	panel.practice = self
 	add_child(panel)
 	_started = true
+	# Settings (Esc) shows Leave Match and Quit To Desktop here too.
+	add_to_group(AudioSettings.LEAVE_GROUP)
 
 
 ## The deck: the Spire's nebula floor and center strip, a docking pad at
@@ -201,6 +203,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			panel.show_panel()
 		return
 	super._unhandled_input(event)
+
+
+## Settings > Leave Match's tooltip.
+func leave_note() -> String:
+	return "Back to the main menu."
+
+
+## Settings > Leave Match: back to the main menu. Bots and items stay
+## behind; the next visit starts fresh with the last Voyager.
+func leave_match() -> void:
+	carried_items = []
+	carried_bots = []
+	super.leave_match()
 
 
 # ----------------------------------------------------- panel actions
