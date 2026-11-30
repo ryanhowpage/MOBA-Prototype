@@ -41,9 +41,13 @@ func _check(ok: bool, what: String) -> void:
 
 func _run() -> void:
 	var champions := ChampionSelect.find_champions()
+	# The player's Voyager idles; with names= it is one outside the list.
+	var idler = null
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("names="):
 			var want := arg.substr(6).split(",")
+			var others := champions.filter(func(d): return not d.resource_path.get_file().get_basename() in want)
+			idler = others[0] if not others.is_empty() else null
 			champions = champions.filter(func(d): return d.resource_path.get_file().get_basename() in want)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	var old_blue := setup.blue_team.duplicate()
@@ -55,7 +59,7 @@ func _run() -> void:
 		for j in 5:
 			group.append(champions[(i + j) % champions.size()])
 		i += 5
-		setup.blue_team = [champions[(i + 7) % champions.size()], group[0], group[1]]
+		setup.blue_team = [idler if idler != null else champions[(i + 7) % champions.size()], group[0], group[1]]
 		setup.red_team = [group[2], group[3], group[4]]
 		await _play(group)
 	setup.blue_team = old_blue
