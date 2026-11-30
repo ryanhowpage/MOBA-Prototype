@@ -185,7 +185,8 @@ func _run(size: int) -> void:
 				break
 		for c in all:
 			c.assist_marks.clear()
-		v2.take_damage(1.0, blue[1], Unit.DMG_TRUE)
+		# A stun earns the assist; damage within 15 s would make it their kill.
+		v2.mark_cc(blue[1], 1.0, true)
 		_zero(all)
 		await _kill(v2, tower)
 		_check(absf(blue[1].gold - _kept(r.kill_gold * r.assist_gold_share + b.base_bounty * b.assist_share)) <= 1.0,

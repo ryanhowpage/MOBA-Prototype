@@ -270,6 +270,8 @@ func _test_shell_burst(p, enemy, a: AbilityData) -> void:
 	Game.fx.connect(count)
 	_check(p.cast(a.key, p.global_position), label + ": casts for the burst test")
 	await _frames(2)
+	if a.move_speed_pct > 0.0 and a.buff_duration > 0.0:
+		_check(p.haste_time > 0.0, label + ": also speeds you up (%.1f s)" % p.haste_time)
 	var hp0: float = enemy.hp
 	await _wait(a.duration + 0.3)
 	_check(bursts[0] == 1 and enemy.hp < hp0 - 1.0, label + ": what's left of the shield bursts on nearby enemies when it runs out (%d bursts, %d -> %d)" % [bursts[0], int(hp0), int(enemy.hp)])

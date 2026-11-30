@@ -22,6 +22,10 @@ extends Resource
 ## gets 150, three get 50 each). Paid on top of the killer's kill_gold, and
 ## also when a tower or minion lands the last hit.
 @export var assist_gold_share := 0.5
+## A Voyager finished off by a minion, tower, monster or other non-Voyager
+## counts as killed by the last enemy Voyager who damaged them within this
+## many seconds (kill gold, kill feed, streaks). 0 turns it off.
+@export var kill_credit_window := 15.0
 @export_group("")
 ## Share of an item's total cost returned when selling it.
 @export var sell_ratio := 0.7

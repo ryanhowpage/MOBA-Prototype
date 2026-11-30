@@ -675,23 +675,47 @@ func _my_spectator_name(names: Array) -> String:
 	return mine if names.has(mine) else ""
 
 
+## Who is banning right now, e.g. "Blue and Red teams are banning (bans
+## show when the turn ends)" or "Red team is banning". Teams ban at once.
+func _banning_text(st: Dictionary) -> String:
+	var teams := []
+	for a in st.get("active", []):
+		if a[2] >= 0 and not teams.has(a[0]):
+			teams.append(a[0])
+	teams.sort()
+	var names: Array = teams.map(func(t): return Game.team_name(t) if t < TEAM_NAMES.size() else "Team %d" % t)
+	if names.is_empty():
+		return "Teams are banning"
+	var mine: int = net.lobby.get("team", -1)
+	if names.size() == 1:
+		return ("Your team is banning" if teams[0] == mine else "%s is banning" % _team_title(teams[0]))
+	var list: String = ", ".join(names.slice(0, names.size() - 1)) + " and " + names[names.size() - 1]
+	return "%s teams are banning at the same time (bans show when the turn ends)" % list
+
+
 func _draw_teams(drafting: bool) -> void:
 	var l := net.lobby
 	var seats: Array = l.get("seats", [])
 	var st := net.draft_state
 	var active := {}
+	# Team -> "BANNING" or "PICKING" while one of its seats has to act.
+	var acting := {}
 	for a in st.get("active", []):
 		active["%d:%d" % [a[0], a[1]]] = a[2]
+		acting[a[0]] = "BANNING" if a[2] >= 0 else "PICKING"
 	for t in _team_boxes.size():
 		var box: Dictionary = _team_boxes[t]
 		box.panel.visible = t < seats.size()
 		if t >= seats.size():
 			continue
 		var col := Game.team_color(t) if t <= Game.TEAM_RED else Color(0.45, 0.9, 0.5)
-		box.head.text = Game.team_name(t) if Game.team_name(t) != TEAM_NAMES[t] else TEAM_NAMES[t] + " team"
+		# The team (or teams, in the ban turn) whose move it is gets a thick
+		# border and a BANNING / PICKING tag on its header.
+		var turn: String = acting.get(t, "") if drafting else ""
+		box.head.text = _team_title(t) + ("   ·   " + turn if turn != "" else "")
 		box.head.add_theme_color_override("font_color", col)
 		box.panel.add_theme_stylebox_override("panel", _team_style(col,
-			3 if st.get("picking_team", -1) == t and drafting else 1))
+			3 if turn != "" or (st.get("picking_team", -1) == t and drafting) else 1))
 		for c in box.seats.get_children():
 			c.queue_free()
 		for s in seats[t].size():
@@ -823,7 +847,7 @@ func _update_banner() -> void:
 					elif bt >= 0:
 						_status.text = "%s is banning  (%d s)" % [_team_title(bt), secs]
 					else:
-						_status.text = "Teams are banning  (%d s)" % secs
+						_status.text = "%s  (%d s)" % [_banning_text(st), secs]
 				Draft.PHASE_PICK:
 					var t: int = st.get("picking_team", -1)
 					if act != null:

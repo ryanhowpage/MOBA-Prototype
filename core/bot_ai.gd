@@ -1464,13 +1464,52 @@ func _ally_fighting_champion(max_range: float):
 	return self_ok
 
 
-## Drops a ward off to the side of the lane ahead of it, where enemies
-## could walk up unseen. Alternates sides. Returns true if it placed one.
+## An allied ward (any of its team's, Null Buoys aside) already watches
+## within this many meters of a spot: a new ward there would be wasted.
+const WARD_OVERLAP := 7.0
+## When Salvage drones spawn within this many seconds (or are up), a bot
+## near their pit wards it first.
+const OBJECTIVE_WARD_LEAD := 60.0
+
+
+## Drops a ward where it adds sight: the Salvage pit when drones are about
+## to spawn or are up and the bot is near, otherwise off to the side of the
+## lane ahead, where enemies could walk up unseen. Skips spots an allied
+## ward already covers. Returns true if it placed one.
 func _try_ward() -> bool:
 	if champ.inventory.ward_charges <= 0:
 		return false
-	var spot = _ward_spot()
+	var spot = _objective_ward_spot()
+	if spot == null:
+		spot = _ward_spot()
 	return spot != null and champ.order_place_ward(spot)
+
+
+## True if one of the team's own wards already sees `p`.
+func _ally_ward_near(p: Vector3, r := WARD_OVERLAP) -> bool:
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_ward and u.team == champ.team and not u is NullBuoy \
+				and Game.flat_dist(u.global_position, p) <= r:
+			return true
+	return false
+
+
+## The edge of the Salvage pit nearest the bot, if drones spawn soon or are
+## up, the bot is within 28 m and no allied ward already watches it.
+func _objective_ward_spot():
+	var ts = Game.team_systems
+	if ts == null or ts.drone_timer > OBJECTIVE_WARD_LEAD:
+		return null
+	var pits: Dictionary = Game.map_info.get("pits", {})
+	if not pits.has("salvage"):
+		return null
+	var pit: Vector3 = pits["salvage"]
+	var d := Game.flat_dist(champ.global_position, pit)
+	if d > 28.0 or _ally_ward_near(pit, WARD_OVERLAP + 2.0):
+		return null
+	var to: Vector3 = pit - champ.global_position
+	to.y = 0.0
+	return Game.clamp_to_map(champ.global_position + to.normalized() * maxf(d - 4.0, 0.0))
 
 
 ## Where to put a ward: just ahead along the lane, on the side that sees
@@ -1490,6 +1529,8 @@ func _ward_spot():
 	for off in [2.5, 4.5]:
 		for side in [_ward_side, -_ward_side]:
 			var c: Vector3 = Game.clamp_to_map(p + n * side * (l.width * 0.5 + off))
+			if _ally_ward_near(c):
+				continue
 			var score := _sight_area(blk, c, 9.0)
 			if score > best_score * 1.15:
 				best = c
@@ -1501,7 +1542,7 @@ func _ward_spot():
 		for v in poly:
 			mid += v
 		mid /= poly.size()
-		if here.distance_to(mid) < 8.0:
+		if here.distance_to(mid) < 8.0 and not _ally_ward_near(Vector3(mid.x, 0.0, mid.y)):
 			return Vector3(mid.x, 0.0, mid.y)
 	return best
 
