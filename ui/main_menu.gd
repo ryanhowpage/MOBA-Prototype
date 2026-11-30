@@ -39,6 +39,11 @@ const ONLINE_SCENE := "res://net/client.tscn"
 const LOBBY_SCENE := "res://net/lobby.tscn"
 const SERVER_SCENE := "res://net/server.tscn"
 const CONFIG_PATH := "user://client.cfg"
+## The BETA test server (its own Vultr box, deploy/server/beta-host.txt). The
+## BETA client fills it into the Multiplayer screen: on first launch, and once
+## more whenever this address changes, after which your own edits stick.
+const BETA_SERVER_ADDRESS := "64.177.120.206"
+const BETA_SERVER_PORT := 7778
 const CONNECT_TIMEOUT := 8.0
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Seconds the logo takes to fade in on the first menu of a launch.
@@ -638,14 +643,26 @@ func _load_config() -> void:
 			_select_single_map(str(cfg.get_value("single_player", "map")))
 		else:
 			_select_single_mode(int(cfg.get_value("single_player", "mode", MatchSetup.Mode.CLASSIC)))
+	# BETA client: point the Multiplayer screen at the BETA server, unless the
+	# player already changed it since this address was last filled in.
+	if _is_beta_client() and str(cfg.get_value("join", "beta_default", "")) != BETA_SERVER_ADDRESS:
+		_address.text = BETA_SERVER_ADDRESS
+		_port.value = BETA_SERVER_PORT
+		_save_config(BETA_SERVER_ADDRESS, BETA_SERVER_PORT)
 	if _address.text == "":
 		_address.text = "127.0.0.1"
+
+
+func _is_beta_client() -> bool:
+	return String(ProjectSettings.get_setting("application/config/name", "")).ends_with("BETA")
 
 
 func _save_config(address: String, port: int) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("join", "address", address)
 	cfg.set_value("join", "port", port)
+	if _is_beta_client():
+		cfg.set_value("join", "beta_default", BETA_SERVER_ADDRESS)
 	cfg.set_value("host", "team_size", int(_host_size.value))
 	cfg.set_value("host", "map", _host_map_id())
 	cfg.set_value("single_player", "map", _single_map_id())

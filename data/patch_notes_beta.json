@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "The BETA server is filled in for you",
+			"notes": [
+				"New: the BETA test server now runs on its own machine. The BETA client's Multiplayer screen fills in its address (64.177.120.206, port 7778) for you, so you can press Connect straight away. If you change the address it remembers yours, until the BETA server moves again."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Pair bonds for every Voyager",
 			"notes": [
 				"New: 39 more pair bonds, so all 57 Voyagers now have at least two bond partners. The 33 newer Voyagers each get their first bonds, and eleven of the original Voyagers gain one more partner. Every bond is a buff; no existing number changes.",
