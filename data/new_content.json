@@ -101,6 +101,11 @@
 			"kind": "feature",
 			"name": "items_and_builds",
 			"added": "2026-11-28"
+		},
+		{
+			"kind": "feature",
+			"name": "website",
+			"added": "2026-11-30"
 		}
 	]
 }

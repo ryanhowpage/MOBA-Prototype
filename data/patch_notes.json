@@ -3,6 +3,20 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Main menu: website button shows the Relay logo",
+			"notes": [
+				"The website button in the bottom-left corner of the main menu now shows the Ryan's Relay logo instead of a globe."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"title": "Main menu: website button",
+			"notes": [
+				"New: a globe button in the bottom-left corner of the main menu, opposite the Discord button, opens the Ryan's Relay website (relaymoba.com) in your browser. Quit stays centered between them."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Main menu: Quit lines up with the buttons above",
 			"notes": [
 				"Fix: the Quit button's text is centered on the same line as the main menu buttons above it (it sat a little left of center beside the Discord icon)."
