@@ -3,6 +3,16 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "The Spire: bigger waves, faster pace and overtime",
+			"notes": [
+				"The Spire's minion waves grow with team size: 1 extra minion at 2v2, 2 at 3v3 and 4 at 4v4, and a cannon minion comes every 2nd wave at 3v3 and 4v4 (was every 3rd), so a shared lane still feeds every Voyager.",
+				"Faster pace on The Spire: respawns take 3 s + 1 s per level (were 4 s + 1.5 s, so 28 s at level 25 instead of 41.5 s), recall takes 6 s (was 8 s) and every Voyager starts with 100 extra gold.",
+				"New on The Spire: overtime from 18:00. Every wave comes out as super minions, and towers and cores take 50% more damage, plus 25% more for every minute after that. The kill feed announces it. Even matches now end.",
+				"Relay Prime and The Delta are unchanged."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Towers ramp up on Voyagers",
 			"notes": [
 				"Towers now hit harder with each shot in a row at Voyagers: 150, then 210, then 270 energy damage from the third shot on. The ramp follows the tower, not the target, so it keeps going if the tower switches to another Voyager.",

@@ -656,7 +656,8 @@ func structure_damage_taken_mult() -> float:
 	if in_final_duel():
 		m *= mode_rules().final_duel_structure_damage_mult
 	if in_overtime():
-		m *= mode_rules().overtime_structure_damage_mult
+		var mr := mode_rules()
+		m *= mr.overtime_structure_damage_mult + mr.overtime_ramp_per_minute * (match_time - mr.overtime_seconds) / 60.0
 	return m
 
 

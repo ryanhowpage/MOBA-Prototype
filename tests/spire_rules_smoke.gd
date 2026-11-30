@@ -6,7 +6,7 @@ extends Node
 ## 2. Pace: shorter respawns, a 6 s recall and the starting gold bonus.
 ## 3. Waves grow with team size (wave_extra_minions, cannon_every_by_size).
 ## 4. Overtime: from overtime_seconds every minion comes out super and
-##    structures take more damage; the kill feed says so once.
+##    structures take more damage, more each minute; the kill feed says so once.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 var _failures := 0
@@ -106,6 +106,10 @@ func _spire(size: int) -> void:
 	tower.take_damage(100.0, null)
 	var after := hp1 - tower.hp
 	_check(after > before * (rules.overtime_structure_damage_mult - 0.05), "towers take x%.2f damage (%.0f vs %.0f)" % [after / maxf(before, 0.01), after, before])
+	Game.match_time = rules.overtime_seconds + 300.0
+	var want_mult := rules.overtime_structure_damage_mult + rules.overtime_ramp_per_minute * 5.0
+	_check(rules.overtime_ramp_per_minute > 0.0 and is_equal_approx(Game.structure_damage_taken_mult(), want_mult),
+		"five minutes in, structures take x%.2f (want x%.2f)" % [Game.structure_damage_taken_mult(), want_mult])
 	await _frames(3)
 	var feed: KillFeed = null
 	for n in get_tree().root.find_children("*", "", true, false):

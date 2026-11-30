@@ -63,6 +63,10 @@ extends Resource
 ## even matches end. 0: no overtime.
 @export var overtime_seconds := 0.0
 @export var overtime_structure_damage_mult := 1.0
+## Overtime keeps biting: structures take this much more damage for every
+## minute of overtime, on top of overtime_structure_damage_mult (0.25: x1.5
+## at the start, x2.75 five minutes in).
+@export var overtime_ramp_per_minute := 0.0
 
 
 ## The entry of `table` for team size `size` (see wave_extra_minions), or
