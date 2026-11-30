@@ -1,7 +1,7 @@
 class_name Terrain
 extends RefCounted
 ## Terrain and surface detail for the 5v5 map, in the Ryan's Relay style: the
-## playable square is a plated deck floating in the nebula, with a low rim
+## playable square is a plated deck floating in the nebula, with a rim
 ## wall, team plazas around the bases, darkened banks along the river, and
 ## asteroid rocks in the jungle that shape the paths between camps, and
 ## plated walls along the lanes with entryways into the jungle.
@@ -590,47 +590,84 @@ static func _deck(root: Node3D, layout: MapLayout) -> void:
 		root.add_child(s)
 
 
-## A low hull wall just outside the playable square, with pylons whose tips glow.
+## How far the rim wall's inner face stands outside map_half. Voyagers'
+## centers stop at map_half (Game.clamp_to_map), so with a 0.5 m body they
+## stand right against the wall instead of in it or short of it.
+const RIM_INSET := 0.5
+## The rim wall's thickness and height.
+const RIM_THICK := 1.0
+const RIM_HEIGHT := 1.8
+
+
+## The boundary of the playable square: a plated hull wall all round, its inner
+## face just outside the line movement is clamped to (Game.map_half), a glowing
+## line on the deck along its foot so the edge reads at any zoom, and pylons
+## whose tips glow. Nothing walks, dashes, blinks or gets knocked past it:
+## every move clamps to map_half (and Unit._keep_on_map catches the rest).
 static func _rim(root: Node3D, layout: MapLayout) -> void:
+	var rim := Node3D.new()
+	rim.name = "RimWall"
+	root.add_child(rim)
 	var h := layout.map_half
-	var body := DarkRelay.hull_mat(DarkRelay.HULL)
-	DarkRelay.add_rim(body, DarkRelay.NEBULA.darkened(0.2), 0.03, 1.2)
-	var len := (h + 1.5) * 2.0
+	var m := ShaderMaterial.new()
+	m.shader = _shader(WALL_SHADER)
+	m.set_shader_parameter("hull_col", DarkRelay.HULL.lightened(0.04))
+	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("glow_col", DarkRelay.UI_LINE)
+	m.set_shader_parameter("height", RIM_HEIGHT)
+	m.set_shader_parameter("half_thick", RIM_THICK * 0.5)
+	_register_fog(m)
+	var mid := h + RIM_INSET + RIM_THICK * 0.5
+	var len := (h + RIM_INSET + RIM_THICK) * 2.0
+	var line_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.8)
 	for side in 4:
-		var w := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(len, 0.7, 0.8)
-		w.mesh = b
-		w.material_override = body
 		var a := side * PI * 0.5
+		var out := Vector3(sin(a), 0, cos(a))
+		var w := MeshInstance3D.new()
+		w.name = "Wall%d" % side
+		var b := BoxMesh.new()
+		b.size = Vector3(len, RIM_HEIGHT, RIM_THICK)
+		w.mesh = b
+		w.material_override = m
 		w.rotation.y = a
-		w.position = Vector3(sin(a) * (h + 1.1), 0.35, cos(a) * (h + 1.1))
-		root.add_child(w)
+		w.position = out * mid + Vector3(0, RIM_HEIGHT * 0.5, 0)
+		rim.add_child(w)
+		# The glowing line on the deck at the wall's foot.
+		var l := MeshInstance3D.new()
+		l.name = "EdgeLine%d" % side
+		var lb := BoxMesh.new()
+		lb.size = Vector3((h + RIM_INSET) * 2.0, 0.04, 0.16)
+		l.mesh = lb
+		l.material_override = line_mat
+		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l.rotation.y = a
+		l.position = out * (h + RIM_INSET - 0.08) + Vector3(0, 0.03, 0)
+		rim.add_child(l)
 	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
 	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
-	var step := (h * 2.0) / 8.0
+	var pyl_mesh := CylinderMesh.new()
+	pyl_mesh.radial_segments = 6
+	pyl_mesh.top_radius = 0.42
+	pyl_mesh.bottom_radius = 0.62
+	pyl_mesh.height = RIM_HEIGHT + 0.9
+	var tip_mesh := SphereMesh.new()
+	tip_mesh.radius = 0.2
+	tip_mesh.height = 0.4
+	var step := (mid * 2.0) / 8.0
 	for i in 9:
-		var t := -h + i * step
-		for p in [Vector3(t, 0, -h - 1.1), Vector3(t, 0, h + 1.1), Vector3(-h - 1.1, 0, t), Vector3(h + 1.1, 0, t)]:
+		var t := -mid + i * step
+		for p in [Vector3(t, 0, -mid), Vector3(t, 0, mid), Vector3(-mid, 0, t), Vector3(mid, 0, t)]:
 			var pyl := MeshInstance3D.new()
-			var c := CylinderMesh.new()
-			c.radial_segments = 6
-			c.top_radius = 0.28
-			c.bottom_radius = 0.45
-			c.height = 1.4
-			pyl.mesh = c
+			pyl.mesh = pyl_mesh
 			pyl.material_override = pylon_mat
-			pyl.position = p + Vector3(0, 0.7, 0)
-			root.add_child(pyl)
+			pyl.position = p + Vector3(0, (RIM_HEIGHT + 0.9) * 0.5, 0)
+			rim.add_child(pyl)
 			var tip := MeshInstance3D.new()
-			var tm := SphereMesh.new()
-			tm.radius = 0.16
-			tm.height = 0.32
-			tip.mesh = tm
+			tip.mesh = tip_mesh
 			tip.material_override = tip_mat
 			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			tip.position = p + Vector3(0, 1.5, 0)
-			root.add_child(tip)
+			tip.position = p + Vector3(0, RIM_HEIGHT + 1.1, 0)
+			rim.add_child(tip)
 
 
 ## The lane walls: a plated hull run per segment, with a pylon at each end

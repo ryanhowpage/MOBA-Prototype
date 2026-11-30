@@ -105,7 +105,7 @@ extends Resource
 ## After a fight ends (won or not) the creature reforms this much later.
 @export var gate_reform_seconds := 180.0
 ## The arena: a separate area off the edge of the map.
-@export var arena_center := Vector2(95, 95)
+@export var arena_center := Vector2(108, 108)
 @export var arena_half := 13.0
 ## The creature in the arena. Its health is fixed, whoever comes.
 @export var beast_hp := 9000.0

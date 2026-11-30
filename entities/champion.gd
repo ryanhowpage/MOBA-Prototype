@@ -2182,7 +2182,7 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
 ## shell), then land at `dest`.
 func start_long_jump(dest: Vector3, seconds: float) -> void:
 	note_dash()
-	jump_dest = dest
+	jump_dest = Game.clamp_near(global_position, dest)
 	jump_time = maxf(seconds, 0.05)
 	enter_stasis(jump_time)
 	attack_target = null
