@@ -160,7 +160,9 @@ signal disconnected
 ##     on rpc_hello / rpc_spectate, and "comp" in the lobby message.
 ## 47: snapshot rows carry a second status word, flags2 (mask bit 512), for
 ##     the roadmap Voyagers' statuses (StatusFx.FLAGS2).
-const PROTOCOL_VERSION := 47
+## 48: line hazards ("line" effect messages: x1, z1, x2, z2, w, dur, look),
+##     "fence" and "waypoint" constructs, and FLAGS2 "frosted" (Comet).
+const PROTOCOL_VERSION := 48
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
