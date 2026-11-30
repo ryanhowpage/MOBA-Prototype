@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/coolant_halo.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "coolant_halo"
+display_name = "Coolant Halo"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1350
+recipe = ["reactor_loop", "coolant_loop"]
+identity = "Spell power, steady mana"
+description = "A ring of coolant around a hot reactor core.\n\nEnergy and the most mana regen of any item, for Voyagers who cast on every cooldown."
+unique = true
+ability_power = 45.0
+mana_regen = 3.0
