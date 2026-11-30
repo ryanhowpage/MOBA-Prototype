@@ -266,6 +266,11 @@ func _test_online() -> void:
 	# Drawn on a client: the champion's RecallFx counts the channel itself.
 	var r: RecallFx = red.get_node("RecallFx")
 	r.online = true
+	# Red stands in blue's fountain here: switch the fountain turrets off so
+	# their shots don't cancel the channel being drawn.
+	for u in Game.units:
+		if is_instance_valid(u) and u is FountainTurret:
+			u.process_mode = Node.PROCESS_MODE_DISABLED
 	_place(red, me.global_position + Vector3(3, 0, 0))
 	await _wait(0.4)
 	var bev := FxDirector.describe("teleport_start", red, red.global_position,
