@@ -19,6 +19,16 @@ What it does when you press the button:
    then starts the game.
 
 If the server can't be reached, **Play Installed** still starts what's there.
+**Verify Game Files** re-hashes every installed file of the picked version and
+re-downloads any that are missing or damaged (it never starts the game).
+
+**BETA is private.** The dropdown shows only Main until a tester presses
+**Tester Code** and enters the BETA code; the launcher remembers it. BETA is
+published to `channels/beta-<code>/`, the bucket can't be listed, and every
+file is stored under its hash, so without the code there's no way to find it.
+The code is `RELAY_BETA_CODE` in the storage env file (and in
+`.moba-secrets\beta-tester-code.txt` on Ryan's PC). To change it, publish the
+BETA with a new code and `remove` the old `channels/beta-<old>/` keys.
 On start it also checks `launcher/latest.json` and replaces itself when a newer
 launcher has been published.
 
@@ -30,7 +40,7 @@ service, so they never take bandwidth or CPU from a live match.
 
 ```
 channels/main/manifest.json            Main (LIVE) build
-channels/beta/manifest.json            BETA build
+channels/beta-<code>/manifest.json     BETA build (private: needs the tester code)
 channels/<channel>/history/<v>.json    every published build, for rollback
 objects/<ab>/<sha256>                  each file, stored once by its hash
 launcher/latest.json                   newest launcher (self-update)

@@ -20,7 +20,7 @@ func (c *capture) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestSignatureMatchesBotocore(t *testing.T) {
 	cap := &capture{}
 	httpClient = &http.Client{Transport: cap}
-	c := config{"https://ewr1.vultrobjects.com", "relay-updates", "AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", "us-east-1"}
+	c := config{"https://ewr1.vultrobjects.com", "relay-updates", "AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", "us-east-1", ""}
 	_, _, err := c.request("PUT", "channels/beta/manifest.json", []byte(`{"hello": "world"}`), "",
 		map[string]string{"content-type": "application/json", "x-amz-acl": "public-read", "cache-control": "no-cache, max-age=0"},
 		time.Date(2026, 11, 30, 19, 0, 0, 0, time.UTC))

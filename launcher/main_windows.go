@@ -55,6 +55,8 @@ func main() {
 	w.Bind("launcherView", func() View { return app.View() })
 	w.Bind("launcherPick", func(id string) { go app.Pick(id) })
 	w.Bind("launcherPress", func() { go app.Press() })
+	w.Bind("launcherVerify", func() { go app.Verify() })
+	w.Bind("launcherCode", func(code string) { go app.EnterCode(code) })
 	w.Bind("launcherOpenFolder", func() { openPath(app.InstallDir()) })
 	w.SetHtml(uiHTML)
 	go func() {

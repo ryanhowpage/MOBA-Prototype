@@ -8,6 +8,10 @@
 //	RelayPublish.exe [-env FILE] launcher -file RelayLauncher.exe [-version V]
 //	RelayPublish.exe [-env FILE] rollback -channel beta -version V
 //	RelayPublish.exe [-env FILE] status
+//	RelayPublish.exe [-env FILE] remove channels/beta/manifest.json ...
+//
+// BETA is private: it is published to channels/beta-<RELAY_BETA_CODE>/ and
+// the launcher shows it only after a tester enters that code.
 //
 // Keys come from the env file (RELAY_S3_ENDPOINT, RELAY_S3_BUCKET,
 // RELAY_S3_ACCESS_KEY, RELAY_S3_SECRET_KEY, optional RELAY_S3_REGION) or
@@ -43,6 +47,18 @@ var excludes = []string{"*.zip", "*.zip.part*", "join-parts.bat", ".relay-instal
 
 type config struct {
 	endpoint, bucket, access, secret, region string
+	betaCode                                 string // RELAY_BETA_CODE: BETA lives at channels/beta-<code>/
+}
+
+// channelPath is the channel's folder under channels/. BETA needs the tester code.
+func (c config) channelPath(channel string) string {
+	if channel != "beta" {
+		return channel
+	}
+	if !updater.ValidCode(c.betaCode) {
+		fail("BETA is private: set RELAY_BETA_CODE (6-40 lowercase letters, digits or dashes) in the env file.")
+	}
+	return updater.BetaPath(c.betaCode)
 }
 
 var httpClient = &http.Client{Timeout: 30 * time.Minute}
@@ -83,7 +99,7 @@ func loadConfig(file string) config {
 		}
 		f.Close()
 	}
-	for _, k := range []string{"RELAY_S3_ENDPOINT", "RELAY_S3_BUCKET", "RELAY_S3_ACCESS_KEY", "RELAY_S3_SECRET_KEY", "RELAY_S3_REGION"} {
+	for _, k := range []string{"RELAY_S3_ENDPOINT", "RELAY_S3_BUCKET", "RELAY_S3_ACCESS_KEY", "RELAY_S3_SECRET_KEY", "RELAY_S3_REGION", "RELAY_BETA_CODE"} {
 		if e := os.Getenv(k); e != "" {
 			v[k] = e
 		}
@@ -105,7 +121,8 @@ func loadConfig(file string) config {
 	if region == "" {
 		region = "us-east-1"
 	}
-	return config{strings.TrimRight(ep, "/"), v["RELAY_S3_BUCKET"], v["RELAY_S3_ACCESS_KEY"], v["RELAY_S3_SECRET_KEY"], region}
+	return config{strings.TrimRight(ep, "/"), v["RELAY_S3_BUCKET"], v["RELAY_S3_ACCESS_KEY"], v["RELAY_S3_SECRET_KEY"], region,
+		strings.ToLower(v["RELAY_BETA_CODE"])}
 }
 
 func (c config) publicBase() string { return c.endpoint + "/" + c.bucket + "/" }
@@ -355,17 +372,40 @@ func main() {
 		}
 		c := loadConfig(*envFile)
 		var m updater.Manifest
-		if !c.getJSON("channels/"+*channel+"/history/"+*version+".json", &m) {
+		cp := c.channelPath(*channel)
+		if !c.getJSON("channels/"+cp+"/history/"+*version+".json", &m) {
 			fail("No published %s build called %s.", *channel, *version)
 		}
 		b, _ := json.MarshalIndent(m, "", " ")
-		c.put("channels/"+*channel+"/manifest.json", b, "application/json", "", true)
+		c.put("channels/"+cp+"/manifest.json", b, "application/json", "", true)
 		fmt.Printf("%s now serves %s.\n", *channel, *version)
+	case "remove":
+		// Deletes single keys, e.g. an old public manifest. Objects and
+		// launcher files can't be removed this way.
+		c := loadConfig(*envFile)
+		for _, key := range args {
+			if !strings.HasPrefix(key, "channels/") {
+				fail("Only keys under channels/ can be removed: %s", key)
+			}
+			st, out, err := c.request("DELETE", key, nil, "", nil, time.Now())
+			if err != nil || (st != 204 && st != 200 && st != 404) {
+				fail("Could not remove %s: %v HTTP %d %s", key, err, st, truncate(string(out), 200))
+			}
+			fmt.Println("removed", key)
+		}
 	case "status":
 		c := loadConfig(*envFile)
 		for _, ch := range []string{"main", "beta"} {
 			var m updater.Manifest
-			if !c.getJSON("channels/"+ch+"/manifest.json", &m) {
+			cp := ch
+			if ch == "beta" {
+				if !updater.ValidCode(c.betaCode) {
+					fmt.Println("beta  (no RELAY_BETA_CODE set)")
+					continue
+				}
+				cp = updater.BetaPath(c.betaCode)
+			}
+			if !c.getJSON("channels/"+cp+"/manifest.json", &m) {
 				fmt.Printf("%-5s not published\n", ch)
 				continue
 			}
@@ -439,10 +479,11 @@ func build(envFile, channel, dir, exe, version, notes string, notesCount int, li
 		return
 	}
 	c := loadConfig(envFile)
+	cp := c.channelPath(channel)
 	sent, skipped := c.uploadObjects(files)
 	b, _ := json.MarshalIndent(m, "", " ")
-	c.put("channels/"+channel+"/history/"+version+".json", b, "application/json", "", false)
-	c.put("channels/"+channel+"/manifest.json", b, "application/json", "", true)
+	c.put("channels/"+cp+"/history/"+version+".json", b, "application/json", "", false)
+	c.put("channels/"+cp+"/manifest.json", b, "application/json", "", true)
 	fmt.Printf("Published %s: %d new files uploaded, %d already there.\n", version, sent, skipped)
 	fmt.Println("Launcher address:", c.publicBase())
 }

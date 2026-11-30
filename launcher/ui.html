@@ -50,6 +50,12 @@
 	button { height: 44px; padding: 0 18px; cursor: pointer; }
 	button:disabled { opacity: .45; cursor: default; }
 	#play { min-width: 200px; font-size: 18px; font-weight: 600; border: 2px solid var(--line); }
+	button.small { height: 36px; font-size: 13px; padding: 0 14px; }
+	#codeRow { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+	#codeRow[hidden] { display: none; }
+	#code { height: 36px; width: 220px; padding: 0 10px; font: inherit; color: var(--signal);
+		background: #121A2B; border: 1px solid var(--edge); outline: none; }
+	#code:focus { border-color: var(--line); }
 	#ver { position: fixed; right: 10px; bottom: 4px; font-size: 11px; color: #5a6178; }
 </style>
 </head>
@@ -61,7 +67,14 @@
 			<option value="main">Main</option>
 			<option value="beta">BETA</option>
 		</select>
+		<button id="codeBtn" class="small">Tester Code</button>
 	</header>
+	<form id="codeRow" hidden>
+		<label for="code">BETA tester code</label>
+		<input id="code" autocomplete="off" spellcheck="false" maxlength="40">
+		<button type="submit" class="small">Unlock</button>
+		<button type="button" id="codeCancel" class="small">Cancel</button>
+	</form>
 	<div class="panel">
 		<div id="title">&nbsp;</div>
 		<div class="meta">Installed: <b id="installed">&nbsp;</b></div>
@@ -72,6 +85,7 @@
 	<div class="bar"><div id="fill"></div></div>
 	<footer>
 		<div id="status"></div>
+		<button id="verify">Verify Game Files</button>
 		<button id="folder">Open Folder</button>
 		<button id="play" disabled>Checking</button>
 	</footer>
@@ -80,6 +94,10 @@
 	const $ = (id) => document.getElementById(id);
 	function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 	function render(v) {
+		$("pick").querySelector('[value="beta"]').hidden = !v.betaUnlocked;
+		$("pick").querySelector('[value="beta"]').disabled = !v.betaUnlocked;
+		$("codeBtn").hidden = !!v.betaUnlocked;
+		if (v.betaUnlocked) $("codeRow").hidden = true;
 		$("pick").value = v.channel;
 		$("pick").disabled = v.busy;
 		$("title").textContent = (v.label || "") + " client";
@@ -96,12 +114,17 @@
 		$("status").className = v.bad ? "bad" : "";
 		$("play").textContent = v.button || "Checking";
 		$("play").disabled = !v.canPress || v.busy;
+		$("verify").disabled = v.busy || v.button === "Running";
 		$("ver").textContent = "Launcher " + (v.version || "");
 	}
 	window.render = render;
 	$("pick").addEventListener("change", (e) => window.launcherPick(e.target.value));
 	$("play").addEventListener("click", () => window.launcherPress());
 	$("folder").addEventListener("click", () => window.launcherOpenFolder());
+	$("verify").addEventListener("click", () => window.launcherVerify());
+	$("codeBtn").addEventListener("click", () => { $("codeRow").hidden = false; $("code").focus(); });
+	$("codeCancel").addEventListener("click", () => { $("codeRow").hidden = true; });
+	$("codeRow").addEventListener("submit", (e) => { e.preventDefault(); window.launcherCode($("code").value); });
 	document.addEventListener("contextmenu", (e) => e.preventDefault());
 	window.launcherView && window.launcherView().then(render);
 </script>

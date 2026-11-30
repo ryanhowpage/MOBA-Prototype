@@ -23,7 +23,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.0.2"
+const Version = "1.0.3"
 
 var channelIDs = []string{"main", "beta"}
 
@@ -41,6 +41,9 @@ type View struct {
 	Bad       bool           `json:"bad"`
 	Percent   float64        `json:"percent"`
 	Version   string         `json:"version"`
+	// BetaUnlocked is true once a tester code is saved; until then the
+	// dropdown offers only Main.
+	BetaUnlocked bool `json:"betaUnlocked"`
 }
 
 // App holds the launcher's state between the UI and the updater.
@@ -50,7 +53,13 @@ type App struct {
 	channels map[string]*updater.Channel
 	view     View
 	checkErr map[string]error
+	betaCode string
 	push     func(View) // sends the view to the window
+}
+
+type prefs struct {
+	Channel  string `json:"channel"`
+	BetaCode string `json:"beta_code,omitempty"`
 }
 
 func baseURL(dir string) string {
@@ -83,28 +92,67 @@ func NewApp(dir string) *App {
 	for _, id := range channelIDs {
 		a.channels[id] = &updater.Channel{ID: id, BaseURL: url, InstallDir: filepath.Join(dir, "games", id)}
 	}
-	a.view.Channel = a.loadPref()
+	p := a.loadPrefs()
+	if updater.ValidCode(p.BetaCode) {
+		a.setBetaCode(p.BetaCode)
+	}
+	a.view.Channel = "main"
+	if p.Channel == "beta" && a.betaCode != "" {
+		a.view.Channel = "beta"
+	}
 	a.view.Version = Version
 	return a
 }
 
+func (a *App) setBetaCode(code string) {
+	a.betaCode = code
+	a.channels["beta"].Path = updater.BetaPath(code)
+	a.view.BetaUnlocked = code != ""
+}
+
 func (a *App) prefPath() string { return filepath.Join(a.dir, "games", "launcher-prefs.json") }
 
-func (a *App) loadPref() string {
-	var p struct{ Channel string }
+func (a *App) loadPrefs() prefs {
+	var p prefs
 	if b, err := os.ReadFile(a.prefPath()); err == nil {
 		_ = json.Unmarshal(b, &p)
 	}
-	if p.Channel == "main" {
-		return "main"
-	}
-	return "beta"
+	return p
 }
 
-func (a *App) savePref(id string) {
+func (a *App) savePrefs(channel string) {
 	os.MkdirAll(filepath.Dir(a.prefPath()), 0o755)
-	b, _ := json.Marshal(map[string]string{"channel": id})
+	b, _ := json.Marshal(prefs{Channel: channel, BetaCode: a.betaCode})
 	os.WriteFile(a.prefPath(), b, 0o644)
+}
+
+// EnterCode unlocks BETA with a tester code: it must match a published BETA
+// build on the server.
+func (a *App) EnterCode(code string) {
+	code = strings.ToLower(strings.TrimSpace(code))
+	if a.View().Busy {
+		return
+	}
+	if !updater.ValidCode(code) {
+		a.update(func(v *View) { v.Status, v.Bad = "That tester code isn't recognized.", true })
+		return
+	}
+	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), BaseURL: a.channels["beta"].BaseURL}
+	var m updater.Manifest
+	if err := probe.FetchJSON("channels/"+probe.ServerPath()+"/manifest.json", &m); err != nil {
+		msg := "That tester code isn't recognized."
+		if !errors.Is(err, updater.ErrNotPublished) {
+			msg = sentence(err.Error())
+		}
+		a.update(func(v *View) { v.Status, v.Bad = msg, true })
+		return
+	}
+	a.mu.Lock()
+	a.setBetaCode(code)
+	a.mu.Unlock()
+	a.savePrefs("beta")
+	a.update(func(v *View) { v.Channel = "beta" })
+	a.Refresh()
 }
 
 func (a *App) update(f func(v *View)) {
@@ -144,13 +192,13 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 
 // Pick switches the dropdown's channel.
 func (a *App) Pick(id string) {
-	if id != "main" && id != "beta" {
+	if id != "main" && !(id == "beta" && a.betaCode != "") {
 		return
 	}
 	if a.View().Busy {
 		return
 	}
-	a.savePref(id)
+	a.savePrefs(id)
 	a.update(func(v *View) { v.Channel = id })
 	a.Refresh()
 }
@@ -274,6 +322,82 @@ func (a *App) Press() {
 		v.Busy = false
 		v.Button, v.CanPress = "Running", false
 		v.Status = updater.Label(id) + " is running. Updates wait until it closes."
+	})
+}
+
+// Verify re-checks every installed file of the picked version against the
+// server and re-downloads any that are missing or damaged. It never starts
+// the game.
+func (a *App) Verify() {
+	v0 := a.View()
+	if v0.Busy {
+		return
+	}
+	id := v0.Channel
+	c := a.channels[id]
+	label := updater.Label(id)
+	if c.State().Version == "" {
+		a.update(func(v *View) {
+			v.Status, v.Bad = "The "+label+" game isn't installed yet, so there's nothing to verify.", false
+		})
+		return
+	}
+	if c.Running() {
+		a.update(func(v *View) { v.Status, v.Bad = "Close the "+label+" game first.", true })
+		return
+	}
+	a.update(func(v *View) {
+		v.Busy, v.CanPress, v.Bad, v.Percent = true, false, false, 0
+		v.Button = "Verifying"
+	})
+	err := c.Verify(func(done, total int64, text string) {
+		a.update(func(v *View) {
+			if total > 0 {
+				v.Percent = 100 * float64(done) / float64(total)
+			}
+			v.Status = text + "..."
+		})
+	})
+	if err != nil {
+		a.update(func(v *View) {
+			v.Busy, v.CanPress, v.Bad = false, c.State().Version != "", true
+			v.Button = "Play Installed"
+			v.Status = sentence(err.Error())
+		})
+		return
+	}
+	damaged := len(c.Needed)
+	if damaged > 0 {
+		a.update(func(v *View) { v.Button = "Repairing" })
+		err = c.Update(func(done, total int64, text string) {
+			a.update(func(v *View) {
+				if total > 0 {
+					v.Percent = 100 * float64(done) / float64(total)
+					v.Status = fmt.Sprintf("Repairing %d file(s)... %s of %s", damaged, updater.SizeText(done), updater.SizeText(total))
+				}
+			})
+		})
+		if err != nil {
+			a.update(func(v *View) {
+				v.Busy, v.CanPress, v.Bad = false, true, true
+				v.Button = "Try Again"
+				v.Status = sentence(err.Error())
+			})
+			return
+		}
+	} else if c.UpdateNeeded() {
+		// Files are fine but the record is behind the server: install the record.
+		_ = c.Update(nil)
+	}
+	a.update(func(v *View) {
+		v.Busy, v.CanPress, v.Bad, v.Percent = false, true, false, 100
+		v.Installed = c.State().Version
+		v.Button = "Play"
+		if damaged > 0 {
+			v.Status = fmt.Sprintf("Repaired %d file(s). Everything checks out now.", damaged)
+		} else {
+			v.Status = "All game files are verified and intact."
+		}
 	})
 }
 
