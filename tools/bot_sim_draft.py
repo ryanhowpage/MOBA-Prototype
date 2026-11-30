@@ -172,6 +172,13 @@ def main():
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--state", default="")
     ap.add_argument("--seed", type=int, default=0, help="draft RNG seed (default: batch number)")
+    ap.add_argument("--until", type=float, default=0.0,
+                    help="continuous mode: keep every job busy until this Unix time (no new game "
+                         "starts within --last-start seconds of it); the policy updates every "
+                         "2 x --drafts finished games, and each update counts as a batch")
+    ap.add_argument("--last-start", type=float, default=900.0)
+    ap.add_argument("--after-batch", default="", help="shell command to run after each batch")
+    ap.add_argument("--export", default="", help="only write the in-game weights JSON from --state to this path")
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
     state_path = args.state or os.path.join(args.out_dir, "draft_state.json")
@@ -180,7 +187,13 @@ def main():
             state = json.load(f)
     else:
         state = new_state(voyagers("."))
+    if args.export:
+        export_weights(state, args.export)
+        print("wrote", args.export)
+        return 0
     print("pool: %d Voyagers" % len(state["pool"]), flush=True)
+    if args.until > 0:
+        return continuous(args, state, state_path)
 
     for _ in range(args.batches):
         b = state["batches"] + 1
@@ -213,6 +226,91 @@ def main():
                                 "pick_odds_first": first_pick_odds(state)}) + "\n")
         print("batch %d done in %.0f min: %d/%d decided" % (b, (time.time() - t0) / 60, ok, len(results)), flush=True)
     return 0
+
+
+def continuous(args, state, state_path):
+    """Keeps --jobs games running until --until. Each draft is played on both
+    sides; new drafts use the newest policy. Every 2 x --drafts finished games
+    the policy is re-learned (one batch)."""
+    import queue
+    import threading
+    done = queue.Queue()
+    per_batch = 2 * args.drafts
+    rng = random.Random(args.seed or int(time.time()))
+    next_draft = [0]
+    with open(os.path.join(args.out_dir, "games.jsonl")) as f:
+        for line in f:
+            next_draft[0] = max(next_draft[0], json.loads(line).get("draft", 0) + 1)
+    pending = []      # jobs waiting for a free worker: (draft id, batch, teams, picks, swapped)
+    running = [0]
+    finished = []
+
+    def worker(job):
+        did, b, teams, picks, sw = job
+        r = run_one(args, teams, sw)
+        done.put((did, b, teams, picks, sw, r))
+
+    def start_more():
+        while running[0] < args.jobs and time.time() < args.until - args.last_start:
+            if not pending:
+                teams, picks = draft(state, rng)
+                b = state["batches"] + 1
+                pending.append((next_draft[0], b, teams, picks, False))
+                pending.append((next_draft[0], b, teams, picks, True))
+                next_draft[0] += 1
+            job = pending.pop(0)
+            running[0] += 1
+            threading.Thread(target=worker, args=(job,), daemon=True).start()
+
+    t0 = time.time()
+    start_more()
+    while running[0] > 0:
+        did, b, teams, picks, sw, r = done.get()
+        running[0] -= 1
+        w = r.get("winner", -1)
+        dwin = -1 if w < 0 else (1 - w if sw else w)
+        if "error" not in r and dwin >= 0:
+            add_result(state, teams, dwin)
+        with open(os.path.join(args.out_dir, "games.jsonl"), "a") as f:
+            f.write(json.dumps({"batch": b, "draft": did, "swapped": sw, "draft_teams": teams,
+                                "picks": picks, "draft_winner": dwin, "sim": r}) + "\n")
+        finished.append(r)
+        print("game done: draft %d%s, winner %s (%d this batch)" % (did, " swapped" if sw else "", dwin, len(finished)), flush=True)
+        if len(finished) >= per_batch or (running[0] == 0 and finished and not pending):
+            end_batch(args, state, state_path, finished, t0)
+            finished = []
+            t0 = time.time()
+        start_more()
+    return 0
+
+
+def end_batch(args, state, state_path, results, t0):
+    b = state["batches"] + 1
+    weights_before = dict(state["strength"])
+    update(state)
+    state["batches"] = b
+    with open(state_path, "w") as f:
+        json.dump(state, f)
+    ok = sum(1 for r in results if "error" not in r and r.get("winner", -1) >= 0)
+    with open(os.path.join(args.out_dir, "weights.jsonl"), "a") as f:
+        f.write(json.dumps({"batch": b, "decided": ok, "games": len(results),
+                            "strength_before": weights_before, "strength": state["strength"],
+                            "pick_odds_first": first_pick_odds(state)}) + "\n")
+    print("batch %d done in %.0f min: %d/%d decided" % (b, (time.time() - t0) / 60, ok, len(results)), flush=True)
+    if args.after_batch:
+        subprocess.run(args.after_batch, shell=True)
+
+
+def export_weights(state, path):
+    """Writes the learned policy for the in-game bot draft (net/learned_draft.gd)."""
+    def clean(d):
+        return {k: round(v, 4) for k, v in sorted(d.items()) if abs(v) >= 0.001}
+    games = sum(g for _, g in state["totals"]["solo"].values()) // 10
+    with open(path, "w") as f:
+        json.dump({"version": 1, "batches": state["batches"], "games": games, "learn": LEARN, "floor": FLOOR,
+                   "strength": clean(state["strength"]), "synergy": clean(state["synergy"]),
+                   "counter": clean(state["counter"])}, f, indent="\t", sort_keys=True)
+        f.write("\n")
 
 
 def first_pick_odds(state):
