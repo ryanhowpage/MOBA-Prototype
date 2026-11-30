@@ -108,7 +108,7 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse",
 	# Comet, Magnetar and Meridian.
 	"trail_charge": "cast_engage_dash", "route_line": "cast_haste", "waypoint": "cast_blink", "meridian_line": "cast_field",
-	# Ansible, Lyra and Orrery.
+	# Ansible, Cadence and Orrery.
 	"ally_swap": "cast_blink", "quantum_pair": "cast_ally_shield", "bounce_signal": "cast_skillshot",
 	"broadcast": "cast_haste", "planet_align": "cast_skillshot", "planet_spin": "cast_haste", "grand_orrery": "cast_area",
 	# Keel's Last Line.

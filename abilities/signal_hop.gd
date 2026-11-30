@@ -2,7 +2,7 @@ class_name SignalHop
 extends Node3D
 ## A homing bolt that flies from where it is to `target` and, on the server,
 ## calls `on_arrive(target)` when it gets there. Chains are built from hops:
-## the callback can start the next hop from the target (Lyra's Carrier
+## the callback can start the next hop from the target (Cadence's Carrier
 ## bouncing between allies and enemies), and single hops make homing shots
 ## (Orrery's planets firing on Align). A reusable system for any bouncing or
 ## homing ability.

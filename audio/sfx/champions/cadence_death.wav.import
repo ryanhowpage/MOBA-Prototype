@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://l056rqwquqo7"
-path="res://.godot/imported/lyra_death.wav-28bafa1532ca81d63a1fde8b511dbb58.sample"
+path="res://.godot/imported/cadence_death.wav-5e8ede7f9e2c71f972c4b58422c8e508.sample"
 
 [deps]
 
-source_file="res://audio/sfx/champions/lyra_death.wav"
-dest_files=["res://.godot/imported/lyra_death.wav-28bafa1532ca81d63a1fde8b511dbb58.sample"]
+source_file="res://audio/sfx/champions/cadence_death.wav"
+dest_files=["res://.godot/imported/cadence_death.wav-5e8ede7f9e2c71f972c4b58422c8e508.sample"]
 
 [params]
 

@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://dg8p717dqki4e"
-path="res://.godot/imported/lyra_attack.wav-8da17a252d2511416fe656334d8db34d.sample"
+path="res://.godot/imported/cadence_attack.wav-f2ccfb5633490667b5e599aafa2f9c00.sample"
 
 [deps]
 
-source_file="res://audio/sfx/champions/lyra_attack.wav"
-dest_files=["res://.godot/imported/lyra_attack.wav-8da17a252d2511416fe656334d8db34d.sample"]
+source_file="res://audio/sfx/champions/cadence_attack.wav"
+dest_files=["res://.godot/imported/cadence_attack.wav-f2ccfb5633490667b5e599aafa2f9c00.sample"]
 
 [params]
 

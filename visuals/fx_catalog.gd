@@ -124,12 +124,12 @@ const RECIPES := {
 	"ansible:E": ["9D6BFF", "E8D8FF", "entangle", "chevrons", "implode", ""],
 	"ansible:R": ["8A55FF", "FFB8F4", "entangle", "spiral", "pillar", ""],
 	"passive:ansible": ["C9A8FF", "FFFFFF", "entangle", "", "crown", ""],
-	# Lyra: sky-blue signal light on the "carrier" motif.
-	"lyra:Q": ["8FD6FF", "B0FFD8", "carrier", "", "burst", "disc"],
-	"lyra:W": ["A8E4FF", "FFFFFF", "carrier", "waves", "ring", ""],
-	"lyra:E": ["6CC4FF", "D8C8FF", "carrier", "", "spiral", "front"],
-	"lyra:R": ["7FE3FF", "FFFFFF", "carrier", "rings", "nova", ""],
-	"passive:lyra": ["7FE3FF", "E8F8FF", "carrier", "", "crown", ""],
+	# Cadence: sky-blue signal light on the "carrier" motif.
+	"cadence:Q": ["8FD6FF", "B0FFD8", "carrier", "", "burst", "disc"],
+	"cadence:W": ["A8E4FF", "FFFFFF", "carrier", "waves", "ring", ""],
+	"cadence:E": ["6CC4FF", "D8C8FF", "carrier", "", "spiral", "front"],
+	"cadence:R": ["7FE3FF", "FFFFFF", "carrier", "rings", "nova", ""],
+	"passive:cadence": ["7FE3FF", "E8F8FF", "carrier", "", "crown", ""],
 	# Orrery: periwinkle planets and brass on the "orbits" motif.
 	"orrery:Q": ["9AB0FF", "FFD08A", "orbits", "", "ring", ""],
 	"orrery:W": ["7F98FF", "FFFFFF", "orbits", "reticle", "burst", ""],

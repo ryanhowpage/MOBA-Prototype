@@ -56,7 +56,7 @@ const FLAG_MARKED := 1 << 25
 ## for the roadmap Voyager groups so parallel branches never collide:
 ##   0-3 Comet/Magnetar/Meridian, 4-7 Sable/Ferrite/Redshift,
 ##   8-11 Capcom/Accretor/Rover, 12-15 Photon/Albedo/Mirage,
-##   16-19 Ansible/Lyra/Orrery, 20-23 Oort/Gyre/Cinder,
+##   16-19 Ansible/Cadence/Orrery, 20-23 Oort/Gyre/Cinder,
 ##   24-27 Tachyon/Quasar/Solstice, 28-31 Perihelion/Equinox/Parsec.
 const FLAGS2 := {
 	# Comet's Coma: frost built, his next ability slows more.
@@ -74,7 +74,7 @@ const FLAGS2 := {
 	"dual": [27, "dual_time"],
 	"taunted": [28, "taunt_time"], "parrying": [29, "parry_time"],
 	"jumping": [30, "jump_time"], "flaring": [31, "flare_time"],
-	# Ansible's Paired link (on her and her Linked ally), Lyra's Harmony
+	# Ansible's Paired link (on her and her Linked ally), Cadence's Harmony
 	# speed and her Broadcast, and Orrery's planets spinning.
 	"linked": [16, "linked_time"],
 	"harmony": [17, "harmony_time"],
@@ -693,14 +693,14 @@ func _build(id: String) -> Node3D:
 			p.scale_amount_curve = null
 			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.45, "link", head + Vector3(0, 0.55, 0)))
 		"harmony":
-			# Lyra's Harmony: pale-cyan chevrons stream up in step, like a
+			# Cadence's Harmony: pale-cyan chevrons stream up in step, like a
 			# signal locked on, with a beat ring at the feet.
 			_emit(n, {"tex": "chevron", "col": c, "box": Vector3(0.25, 0.1, 0.25) * sc, "pos": Vector3(0, 0.4, 0), "amount": 10,
 				"life": 0.7, "speed": 1.5, "dir": Vector3.UP, "spread": 5.0, "size": 0.3})
 			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 3, "life": 0.5,
 				"speed": 0.0, "size": 1.1 * sc, "grow_out": true})
 		"broadcasting":
-			# Lyra's Broadcast: wide signal rings roll out to her reach and an
+			# Cadence's Broadcast: wide signal rings roll out to her reach and an
 			# antenna glint pulses over her head.
 			var reach := 10.0
 			if unit.has_meta("broadcast_radius"):

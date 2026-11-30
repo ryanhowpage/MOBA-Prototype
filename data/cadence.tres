@@ -68,7 +68,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Harmony"
-description = "Allies touched by two different Lyra abilities within 4 s gain 15% attack speed and 10% move speed for 3 s."
+description = "Allies touched by two different Cadence abilities within 4 s gain 15% attack speed and 10% move speed for 3 s."
 trigger = "always"
 effect = "harmony"
 combo_window = 4.0
@@ -154,7 +154,7 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-display_name = "Lyra"
+display_name = "Cadence"
 champion_class = "Enchanter"
 color_tint = Color(0.56, 0.84, 1.0, 1)
 color_mark = "dots"

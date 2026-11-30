@@ -175,9 +175,9 @@ var split_time := 0.0
 ## link holds (refreshed a few times a second). Each sees link_sight meters farther.
 var linked_time := 0.0
 const LINK_SIGHT := 2.0
-## Harmony (Lyra): attack and move speed from two different Lyra abilities.
+## Harmony (Cadence): attack and move speed from two different Cadence abilities.
 var harmony_time := 0.0
-## Orrery's Spin (on Orrery) and Lyra's Broadcast (on Lyra): shown online by
+## Orrery's Spin (on Orrery) and Cadence's Broadcast (on Cadence): shown online by
 ## status flags, so they live on the unit.
 var orbit_spin_time := 0.0
 var broadcast_time := 0.0

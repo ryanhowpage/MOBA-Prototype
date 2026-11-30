@@ -262,7 +262,7 @@ def m_entangle(P, s):  # Ansible: two paired pings answering each other
     return mix(at(a, 0.0), at(b, 0.11), at(a * 0.6, 0.22), hum) * 0.45
 
 
-def m_carrier(P, s):  # Lyra: a plucked carrier string over a tuning whistle
+def m_carrier(P, s):  # Cadence: a plucked carrier string over a tuning whistle
     d = 0.4
     n = int(SR * d)
     pluck = mix(*[at(osc(np.full(int(SR * 0.3), f), shape="tri") * perc(int(SR * 0.3), decay=0.08), t)
@@ -529,7 +529,7 @@ PROFILES = {
     "albedo":   dict(pitch=0.6, wave="tri", band=(1500, 8000), grit=0, tail=0.35, motif=m_glare, mg=0.85),
     "mirage":   dict(pitch=1.05, wave="sine", band=(2500, 8000), grit=0, tail=0.45, motif=m_haze, mg=0.9),
     "ansible":  dict(pitch=1.15, wave="fm", fmr=1.5, band=(2000, 8000), grit=2, tail=0.25, motif=m_entangle, mg=0.9),
-    "lyra":     dict(pitch=1.2, wave="tri", band=(2500, 9000), grit=0, tail=0.35, motif=m_carrier, mg=0.9),
+    "cadence":     dict(pitch=1.2, wave="tri", band=(2500, 9000), grit=0, tail=0.35, motif=m_carrier, mg=0.9),
     "orrery":   dict(pitch=0.9, wave="fm", fmr=2.0, band=(1500, 6000), grit=0, tail=0.3, motif=m_orbits, mg=0.9),
 }
 
@@ -1213,8 +1213,8 @@ OWN_ABILITIES = {
     "gyre": {"R": (k_redspot, 1.1)},
     # Backward escapes read as a recoil, not a forward dash.
     "tachyon": {"E": (k_blink, 0.3)},
-    # Lyra's Static is a silencing line, not Ion's storm: a short jam burst.
-    "lyra": {"E": (k_cone, 0.4)},
+    # Cadence's Static is a silencing line, not Ion's storm: a short jam burst.
+    "cadence": {"E": (k_cone, 0.4)},
     "sable": {"R": (k_nightfall, 0.8)},
     "ferrite": {"E": (k_dash, 0.5), "R": (k_slam_magnet, 0.8)},
     "redshift": {"E": (k_blink, 0.38), "R": (k_light_delay, 0.9)},

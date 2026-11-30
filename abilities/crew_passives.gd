@@ -7,10 +7,10 @@ extends RefCounted
 ##                 them).
 ##   planet_model  Orrery: each ally she buffs gets one of her planets
 ##                 (abilities/planet_orbiter.gd).
-##   harmony       Lyra: two different Lyra abilities on an ally within the
+##   harmony       Cadence: two different Cadence abilities on an ally within the
 ##                 window give it attack and move speed
 ##                 (abilities/combo_tracker.gd).
-## Also Lyra's Broadcast reach (broadcast_allies) and Ansible's linked-ally
+## Also Cadence's Broadcast reach (broadcast_allies) and Ansible's linked-ally
 ## helpers. Simulation only (server side online); looks come from the
 ## "passive" effect events and the linked / harmony status flags.
 
@@ -138,7 +138,7 @@ static func pair_target(caster, point: Vector3, a: AbilityData):
 	return near if near != caster else null
 
 
-# ------------------------------------------------------------ Lyra
+# ------------------------------------------------------------ Cadence
 
 ## Broadcast: while the caster broadcasts, every other allied Voyager within
 ## its broadcast reach (not already in `have`).
