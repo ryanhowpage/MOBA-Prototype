@@ -105,13 +105,13 @@ func _ready() -> void:
 
 	box.add_child(_heading("Combat text"))
 	_damage_numbers = CheckBox.new()
-	_damage_numbers.text = "Damage numbers"
+	_damage_numbers.text = "Damage Numbers"
 	_damage_numbers.tooltip_text = "Numbers over what you hit (Kinetic orange, Energy violet, true damage white, crits with \"!\"),\ndamage you take in red, and heals and shields you give or get."
 	_damage_numbers.button_pressed = Display.damage_numbers
 	_damage_numbers.toggled.connect(func(on: bool) -> void: Display.set_damage_numbers(on))
 	box.add_child(_damage_numbers)
 	_gold_popups = CheckBox.new()
-	_gold_popups.text = "Gold on last hits"
+	_gold_popups.text = "Gold On Last Hits"
 	_gold_popups.tooltip_text = "\"+N gold\" over anything you last hit. The coin sound plays either way."
 	_gold_popups.button_pressed = Display.gold_popups
 	_gold_popups.toggled.connect(func(on: bool) -> void: Display.set_gold_popups(on))
@@ -139,14 +139,14 @@ func _ready() -> void:
 		_sliders[bus] = s
 
 	_mute = CheckBox.new()
-	_mute.text = "Mute all"
+	_mute.text = "Mute All"
 	_mute.button_pressed = Audio.muted
 	_mute.toggled.connect(func(on): Audio.set_muted(on))
 	box.add_child(_mute)
 
 	box.add_child(_heading("Controls"))
 	var keys := Button.new()
-	keys.text = "Key bindings..."
+	keys.text = "Key Bindings..."
 	keys.tooltip_text = "Change the keys for abilities, spells, items, talents, camera, shop and more."
 	keys.pressed.connect(open_keybinds)
 	box.add_child(keys)

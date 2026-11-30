@@ -108,7 +108,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Hold the Breach"
+display_name = "Hold The Breach"
 description = "Breakwater also shields you for 8% of your max health."
 ability_mods = {"W": {"self_shield_hp_ratio": 0.08}}
 bot_weight = 1.0

@@ -195,10 +195,10 @@ func _build() -> void:
 	_main_box.add_child(_single_player_button())
 	_main_box.add_child(_button("Multiplayer", _show_join))
 	_main_box.add_child(_button("Voyagers", open_champions))
-	_main_box.add_child(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())))
-	_main_box.add_child(_button("Patch notes", open_patch_notes))
-	_main_box.add_child(_button("Settings and key bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
-	_main_box.add_child(_button("Feedback / Report bug", _open_feedback))
+	_main_box.add_child(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())))
+	_main_box.add_child(_button("Patch Notes", open_patch_notes))
+	_main_box.add_child(_button("Settings And Key Bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
+	_main_box.add_child(_button("Feedback / Report Bug", _open_feedback))
 	_main_box.add_child(_button("Quit", func() -> void: get_tree().quit()))
 
 	_join_box = VBoxContainer.new()
@@ -270,10 +270,10 @@ func _build() -> void:
 	_host_size.custom_minimum_size = Vector2(102, 44)
 	host_row.add_child(_host_size)
 	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
-	_host = _button("Host game on this port", _on_host)
+	_host = _button("Host Game On This Port", _on_host)
 	_join_box.add_child(_host)
 	_host_record = CheckBox.new()
-	_host_record.text = "Record replays of hosted games"
+	_host_record.text = "Record Replays Of Hosted Games"
 	_host_record.tooltip_text = "Save every match you host to your replays folder (Multiplayer > Replays)"
 	_host_record.add_theme_font_size_override("font_size", 16)
 	_join_box.add_child(_host_record)
@@ -293,10 +293,10 @@ func _build() -> void:
 	_replay_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_replay_list)
 	if BETA_SERVER != "":
-		_fetch_button = _button("Get replays from the BETA server", _fetch_replays)
+		_fetch_button = _button("Get Replays From The BETA Server", _fetch_replays)
 		_fetch_button.tooltip_text = "Download the newest matches recorded on the cloud BETA server (%s) into your replays folder" % BETA_SERVER
 		_replay_box.add_child(_fetch_button)
-	_replay_box.add_child(_button("Open the replays folder", func() -> void:
+	_replay_box.add_child(_button("Open The Replays Folder", func() -> void:
 		DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
 		OS.shell_open(ProjectSettings.globalize_path(REPLAY_DIR))))
 	_replay_box.add_child(_button("Back", _show_join))
@@ -504,7 +504,7 @@ func _show_replays() -> void:
 		c.queue_free()
 	var files := ReplayRecorder.list(REPLAY_DIR)
 	if files.is_empty():
-		_replay_list.add_child(_caption("No replays yet. Tick \"Record replays\" before hosting, get them from the BETA server, or copy .rrep files into the replays folder."))
+		_replay_list.add_child(_caption("No replays yet. Tick \"Record Replays Of Hosted Games\" before hosting, get them from the BETA server, or copy .rrep files into the replays folder."))
 	for f in files.slice(0, 40):
 		var b := Button.new()
 		b.text = "%s   (%.1f MB)" % [str(f.name).trim_prefix("replay_").get_basename(), f.bytes / 1048576.0]

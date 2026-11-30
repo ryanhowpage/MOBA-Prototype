@@ -25,7 +25,7 @@ signal closed
 const LIST_WIDTH := 260.0
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_KEY_OFF := Color(0.45, 0.5, 0.6)
-const ALL_CLASSES := "All classes"
+const ALL_CLASSES := "All Classes"
 
 var _champions: Array = []
 ## Indices into _champions of the rows the class filter shows.

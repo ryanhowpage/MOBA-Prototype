@@ -214,7 +214,7 @@ func _build() -> void:
 		_send_settings(_map_pick.get_item_metadata(i), _lobby_size()))
 	_settings_row.add_child(_map_pick)
 	_next_map_btn = Button.new()
-	_next_map_btn.text = "Next map  (M)"
+	_next_map_btn.text = "Next Map  (M)"
 	_next_map_btn.custom_minimum_size = Vector2(0, 40)
 	_next_map_btn.add_theme_font_size_override("font_size", 16)
 	_next_map_btn.focus_mode = Control.FOCUS_NONE
@@ -294,10 +294,10 @@ func _build() -> void:
 	col.add_child(buttons)
 	_ready_btn = _button("Ready  (Enter)", _toggle_ready)
 	buttons.add_child(_ready_btn)
-	_start_btn = _button("Start now", func() -> void: net.send_start())
+	_start_btn = _button("Start Now", func() -> void: net.send_start())
 	_start_btn.tooltip_text = "Start the draft without waiting for everyone to be ready (lobby leader only)"
 	buttons.add_child(_start_btn)
-	_lock_btn = _button("Lock in  (Enter)", _lock)
+	_lock_btn = _button("Lock In  (Enter)", _lock)
 	buttons.add_child(_lock_btn)
 	_spectate_btn = _button("Spectate", func() -> void: net.send_spectate(not net.spectating))
 	_spectate_btn.tooltip_text = "Watch the next match instead of playing (a bot takes your seat)"
@@ -347,7 +347,7 @@ func _build_comp_row(col: VBoxContainer) -> void:
 		_comp_row.add_child(e)
 		_name_edits.append(e)
 	_reset_series_btn = Button.new()
-	_reset_series_btn.text = "Reset series"
+	_reset_series_btn.text = "Reset Series"
 	_reset_series_btn.custom_minimum_size = Vector2(0, 36)
 	_reset_series_btn.focus_mode = Control.FOCUS_NONE
 	_reset_series_btn.pressed.connect(func() -> void: net.send_series_reset())
@@ -638,15 +638,15 @@ func _refresh() -> void:
 	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and _is_leader()
 	_lock_btn.visible = drafting and not watching
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
-	_spectate_btn.text = "Play (take a seat)" if watching else "Spectate"
+	_spectate_btn.text = "Play (Take A Seat)" if watching else "Spectate"
 	var me := _my_seat()
-	_ready_btn.text = ("Not ready" if me.get("ready", false) else "Ready") + "  (Enter)"
+	_ready_btn.text = ("Not Ready" if me.get("ready", false) else "Ready") + "  (Enter)"
 	_lock_btn.disabled = _my_action() == null or _selected == ""
 	var act = _my_action()
 	if act != null:
-		_lock_btn.text = ("Ban " if act[2] >= 0 else "Lock in ") + (_name_of(_selected) if _selected != "" else "") + "  (Enter)"
+		_lock_btn.text = ("Ban " if act[2] >= 0 else "Lock In ") + (_name_of(_selected) if _selected != "" else "") + "  (Enter)"
 	else:
-		_lock_btn.text = "Lock in  (Enter)"
+		_lock_btn.text = "Lock In  (Enter)"
 	_draw_teams(drafting)
 	_draw_spectators()
 	if drafting:
@@ -739,7 +739,7 @@ func _draw_teams(drafting: bool) -> void:
 				if active.has("%d:%d" % [t, s]):
 					line += "   « banning" if active["%d:%d" % [t, s]] >= 0 else "   « picking"
 			elif seat.peer != 0:
-				line = "Ready" if seat.ready else "Not ready"
+				line = "Ready" if seat.ready else "Not Ready"
 			var b := Button.new()
 			b.text = "%s\n%s" % [who, line]
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT

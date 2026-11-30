@@ -121,7 +121,7 @@ func _exercise(world: Node, label: String) -> void:
 	p = _prompt(world)
 	_check(p != null and not (p.find_child("LeaveMatch", true, false) as Button).visible \
 		and (p.find_child("QuitToDesktop", true, false) as Button).visible \
-		and "Quit to Desktop" in p._label.text, "%s: the box says why and offers Quit to Desktop" % label)
+		and "Quit To Desktop" in p._label.text, "%s: the box says why and offers Quit to Desktop" % label)
 	if _net != null:
 		_check(_net.is_client(), "%s: you are still connected, so you can keep playing" % label)
 	if p != null:
