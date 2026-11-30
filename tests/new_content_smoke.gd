@@ -140,6 +140,13 @@ func _run() -> void:
 			var mid_box: float = menu._main_box.get_global_rect().get_center().x
 			_check(absf(mid_quit - mid_box) <= 1.0, "Quit is centered with the buttons above (%.1f vs %.1f)" % [mid_quit, mid_box])
 		_check(discord.tooltip_text.contains("Discord"), "its tooltip says Discord")
+		var web: Button = menu.find_child("WebsiteButton", true, false)
+		_check(web != null and web.icon != null and web.text == "", "the website button is an icon, no text")
+		if web != null:
+			_check(web.get_parent() == discord.get_parent() and web.get_index() == 0 and discord.get_index() == 2,
+				"website, Quit and Discord share the last row, website on the left")
+			_check(web.size == discord.size, "the website and Discord squares match")
+		_check(menu.WEBSITE_URL == "https://relaymoba.com", "it opens relaymoba.com")
 		_check(NewContent.has_tag(discord.tooltip_text), "its tooltip carries the NEW badge")
 	_check(menu.DISCORD_INVITE == "https://discord.gg/hCCgKKyq9p", "it opens the Official Ryan's Relay invite")
 	menu.queue_free()

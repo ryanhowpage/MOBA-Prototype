@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Main menu: website button",
+			"notes": [
+				"New: a globe button in the bottom-left corner of the main menu, opposite the Discord button, opens the Ryan's Relay website (relaymoba.com) in your browser. Quit stays centered between them."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Launcher shows the client version",
 			"notes": [
 				"The launcher shows the installed client's version in a badge next to Main client or DEV BUILD client, and its own version in the corner is easier to read."
