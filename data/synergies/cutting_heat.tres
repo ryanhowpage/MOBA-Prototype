@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Cutting Heat"
-description = "Flashpoint's reactor heat powers Shear's torch: +6 attack damage and +8 ability power for both while within 6 m."
+description = "Flashpoint's reactor heat powers Shear's torch: +6 KIN and +8 NRG for both while within 6 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"

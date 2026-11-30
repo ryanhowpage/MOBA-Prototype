@@ -2,7 +2,7 @@
 
 Canon reference for the setting of Ryan's Relay. It sits on top of the in-game text: when this file and a Voyager's in-game lore line disagree, the in-game line wins until Ryan approves a fix (see `CONSISTENCY.md`). Nothing here changes kits, stats or balance. Backstories for every Voyager are in `VOYAGERS.md`.
 
-Last reviewed: 30 November 2026, against `beta/nebula-touched` (57 Voyagers; Lagrange in design).
+Last reviewed: 30 November 2026, against `beta/nebula-touched` (58 Voyagers, Lagrange included).
 
 ## 1. The pitch
 
@@ -14,7 +14,7 @@ That one fact is the engine of every story in the game. Each Voyager is a person
 
 | Rule | What it means for writing |
 | --- | --- |
-| Worn, not shiny | Everything is salvage. Tools become weapons, cargo frames become armour, nothing is new. Hulls are dark and scuffed; light means somebody is there. |
+| Worn, not shiny | Everything is salvage. Tools become weapons, cargo frames become armor, nothing is new. Hulls are dark and scuffed; light means somebody is there. |
 | Grounded first, strange second | Most Voyagers are workers with jobs (dockhand, cartographer, medic, hauler). The strange ones (Null, Monolith, the nebula-touched) are strange against that working-class baseline. |
 | Nobody is evil | Halcyon and Kestrel both have a real claim to the crossing. Write each side as right about something. |
 | The dark is not empty | The nebula is a place with weather, things living in it, and something that may be listening. Never fully explain it. |
@@ -53,16 +53,14 @@ The Relay is a chain of twelve buoys threaded through the Shroud, numbered One t
 
 | | Halcyon | Kestrel | Drifters | Home |
 | --- | --- | --- | --- | --- |
-| Colour | Cyan | Amber | Violet (no team colour of their own) | Warm cream |
+| Color | Cyan | Amber | Violet (no team color of their own) | Warm cream |
 | What it is | The habitat, medical and research half of the Wayfarer, rebuilt as a station | The engine, foundry and mining half of the Wayfarer, anchored to the asteroid Anvil | Freelancers born or settled in the corridor itself: couriers, haulers, salvagers, pirates | Earth's mission control on the far side of the Prime Gate |
 | Runs on | The Evacuation Charter, kept by the Charter Council | The Shift Assembly: every dock and foundry crew gets a vote | Contracts, favours and reputation. The Courier Ring and the Haulers' Tally keep score | Mission protocol |
 | Believes | People first. The Charter says the colonists go home, whatever happens to the station | Work earns passage. Kestrel kept the reactors, ships and food running; it built the means to go home | Home is wherever the job is. Many Drifters were born out here and are not sure they want to leave | Bring them home. It does not yet know how many it can bring |
 | Strengths | Light, navigation, medicine, communications, shields | Industry, mining, reactors, salvage, heavy frames | Speed, mobility, knowing every gap in the corridor | Old, careful technology; outside perspective |
 | Weakness | Brittle and proud; protective to the point of paranoia | Burns hot; spends people like tools | Loyal to the contract, not the cause | Far away, and short on the truth |
 | Look | Pale panels, lighthouse mirrors, hard-light, clean lines on worn hulls | Rust, ore dust, rivets, heat vents, crystal seams | Patched suits, mismatched parts, travel gear | Retro-future mission kit, white and cream |
-| Voyagers (BETA) | Albedo, Bulkhead, Cadence, Chorus, Cordon, Equinox, Hush, Keel, Lodestar, Lumen, Meridian, Orrery, Photon, Sable, Solstice, Vesper, Vigil, Wane (18) | Accretor, Bloom, Breach, Corona, Corvid, Crucible, Drydock, Ferrite, Flashpoint, Gyre, Magnetar, Monolith, Perihelion, Regolith, Rivet, Shear, Spall, Tachyon (18) | Ansible, Ballast, Beepis, Cinder, Coil, Comet, Glass, Goobler, Ion, Kite, Mirage, Null, Oort, Parsec, Quasar, Redshift, Rime, Salvor (18) | Astronaut, Capcom, Rover (3) |
-
-Lagrange (in design) is Halcyon.
+| Voyagers (BETA) | Albedo, Bulkhead, Cadence, Chorus, Cordon, Equinox, Hush, Keel, Lagrange, Lodestar, Lumen, Meridian, Orrery, Photon, Sable, Solstice, Vesper, Vigil, Wane (19) | Accretor, Bloom, Breach, Corona, Corvid, Crucible, Drydock, Ferrite, Flashpoint, Gyre, Magnetar, Monolith, Perihelion, Regolith, Rivet, Shear, Spall, Tachyon (18) | Ansible, Ballast, Beepis, Cinder, Coil, Comet, Glass, Goobler, Ion, Kite, Mirage, Null, Oort, Parsec, Quasar, Redshift, Rime, Salvor (18) | Astronaut, Capcom, Rover (3) |
 
 **Why anyone fights for the other side.** Every Voyager is a pattern on file at the reactor, and any station can print any registered pattern. The war is fought with prints: a Halcyon reactor can print a Kestrel dockworker, and the print fights for whoever printed it. Each pattern is printed once per engagement. This is why the same face can come at you from both ends of the corridor, and why a Voyager's faction is their story, not their team.
 
@@ -177,7 +175,7 @@ Open threads the roster already sets up. Use them for events, patch-note flavour
 | Halcyon | The cyan station: habitat, medical and research half of the Wayfarer |
 | Haulers' Tally | Drifter haulers' record of deliveries; Ballast's unbroken record tops it |
 | Hollow Star | The magnetar at the heart of the Shroud |
-| Home | Earth and its mission control, through the Prime Gate. Capitalised as a place or faction; "home" lowercase means the idea |
+| Home | Earth and its mission control, through the Prime Gate. Capitalized as a place or faction; "home" lowercase means the idea |
 | Icebelt | The comet belt at the cold edge of the system |
 | Kestrel | The amber station: engine, foundry and mining half of the Wayfarer |
 | Long Calendar | Halcyon's lamp schedule that keeps Home's days and seasons. It is why Halcyon has solstices and equinoxes inside a nebula |

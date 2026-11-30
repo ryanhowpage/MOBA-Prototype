@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Twin Suns"
-description = "Kestrel's two solar mages burn brighter together: +10 ability power for both while within 9 m."
+description = "Kestrel's star-watcher and reactor venter burn brighter together: +10 NRG for both while within 9 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"

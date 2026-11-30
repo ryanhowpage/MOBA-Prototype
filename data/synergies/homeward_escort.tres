@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Homeward Escort"
-description = "Keel flew the first escort for the visitor from home: a small move speed bonus for both, all match."
+description = "Keel flew the first escort for the visitor from Home: a small move speed bonus for both, all match."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "passive"

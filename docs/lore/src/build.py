@@ -71,14 +71,15 @@ LAGRANGE = dict(id="lagrange", name="Lagrange", cls="Engage / Tank", title="The 
 
 def entries():
 	rows = [VOY[k] for k in sorted(VOY)]
-	rows.append(LAGRANGE)
+	if "lagrange" not in VOY:
+		rows.append(LAGRANGE)
 	return rows
 
 
 # ---------------------------------------------------------------- markdown
 def write_voyagers_md():
 	L = ["# Ryan's Relay: Voyager backstories", "",
-		"Full backstories for every Voyager on `beta/nebula-touched`, plus Lagrange (in design). "
+		"Full backstories for every Voyager on `beta/nebula-touched`. "
 		"Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in "
 		"`docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. "
 		"See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.", ""]
@@ -108,14 +109,14 @@ def write_voyagers_md():
 def write_consistency_md():
 	L = ["# Ryan's Relay: lore consistency review", "",
 		"Contradictions and loose ends found across the in-game lore, bonds, README, primer, the concept dossier page "
-		"and the Lagrange design, with proposed fixes. Reviewed 30 November 2026 against `beta/nebula-touched`. "
-		"Rows marked \"Yes\" change in-game text and wait for Ryan's okay; nothing in the game has been changed.", "",
-		"| # | Area | Conflict | Sources | Proposed fix | In-game change |", "| --- | --- | --- | --- | --- | --- |"]
+		"and the Lagrange design, with their fixes. Reviewed 30 November 2026 against `beta/nebula-touched`; "
+		"Ryan approved the fixes the same day and the in-game ones shipped on BETA (see the BETA patch notes).", "",
+		"| # | Area | Conflict | Sources | Fix | Status |", "| --- | --- | --- | --- | --- | --- |"]
 	for r in review.ISSUES:
 		L.append("| " + " | ".join(x.replace("|", "/") for x in r) + " |")
-	L += ["", "## Proposed titles", "",
+	L += ["", "## Title changes (applied)", "",
 		"Titles should be a role or an epithet, never a mechanic name.", "",
-		"| Voyager | Current title | Proposed title |", "| --- | --- | --- |"]
+		"| Voyager | Old title | New title |", "| --- | --- | --- |"]
 	for r in review.TITLES:
 		L.append("| %s | %s | %s |" % r)
 	L.append("")
@@ -255,7 +256,7 @@ def build_pdf(path):
 	story += [Spacer(1, 70 * mm), Paragraph("RYAN'S RELAY", ParagraphStyle("k", parent=cover_s, textColor=colors.HexColor("#B9A8F0"), fontSize=12)),
 		Spacer(1, 6), Paragraph("<font color='#FFFFFF'>World Bible</font>", cover_t), Spacer(1, 10),
 		Paragraph("<font color='#D8D4EA'>Setting, factions, history, the Relay, the maps, themes and storylines, "
-			"backstories for all 57 Voyagers and Lagrange, a consistency review and a glossary.</font>", cover_s),
+			"backstories for all 58 Voyagers, a consistency review and a glossary.</font>", cover_s),
 		Spacer(1, 40 * mm),
 		Paragraph("<font color='#9A96B4'>BETA branch (beta/nebula-touched) · 30 November 2026<br/>"
 			"Lore only: nothing here changes kits, numbers or balance.</font>", ParagraphStyle("c2", parent=cover_s, fontSize=9.5)),
@@ -329,7 +330,7 @@ def build_pdf(path):
 	story.append(Paragraph("Part 2. Voyager backstories", h1))
 	story.append(Paragraph("Each Voyager's profile is read from the game's data files (class, faction, title, the one-line lore on "
 		"the select screen, and bonds). The backstory expands that line without contradicting it. Where an entry "
-		"depends on a fix in Part 3, it follows the proposed fix.", body))
+		"depends on a fix in Part 3, it follows that fix.", body))
 	roster = [["Voyager", "Title", "Class", "Faction"]] + [[v["name"], v["title"], v["cls"], v["faction"]] for v in entries()]
 	story.append(table(roster, [W * 0.22, W * 0.38, W * 0.2, W * 0.2]))
 	story.append(PageBreak())
@@ -357,10 +358,10 @@ def build_pdf(path):
 	# review
 	story.append(Paragraph("Part 3. Consistency review", h1))
 	story.append(Paragraph("Contradictions and loose ends found across the in-game lore, bonds, README, primer, the concept "
-		"dossier page and the Lagrange design. Rows marked \"Yes\" would change in-game text and wait for Ryan's okay. "
-		"Nothing in the game has been changed.", body))
-	story.append(Paragraph("Issues and proposed fixes", h2))
-	rows = [[Paragraph(x, smallb) for x in ["#", "Area", "Conflict", "Proposed fix", "In-game change"]]]
+		"dossier page and the Lagrange design. Ryan approved the fixes on 30 November 2026; the in-game ones shipped on "
+		"BETA with a patch notes entry. The Status column says where each fix landed.", body))
+	story.append(Paragraph("Issues and fixes", h2))
+	rows = [[Paragraph(x, smallb) for x in ["#", "Area", "Conflict", "Fix", "Status"]]]
 	for r in review.ISSUES:
 		rows.append([Paragraph(inline(r[0]), small), Paragraph(inline(r[1]), small),
 			Paragraph(inline(r[2]) + " <i>Sources: " + inline(r[3]) + ".</i>", small),
@@ -369,10 +370,9 @@ def build_pdf(path):
 	t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, GRID), ("VALIGN", (0, 0), (-1, -1), "TOP"),
 		("BACKGROUND", (0, 0), (-1, 0), HEAD), ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
 	story.append(t)
-	story.append(Paragraph("Proposed titles", h2))
-	story.append(Paragraph("Titles should be a role or an epithet, never a mechanic name. These 17 would change the "
-		"select screen and dossier, so they wait for Ryan's okay.", body))
-	story.append(table([["Voyager", "Current title", "Proposed title"]] + [list(r) for r in review.TITLES], [W * 0.25, W * 0.3, W * 0.45]))
+	story.append(Paragraph("Title changes (applied)", h2))
+	story.append(Paragraph("Titles should be a role or an epithet, never a mechanic name. These 17 changed on BETA.", body))
+	story.append(table([["Voyager", "Old title", "New title"]] + [list(r) for r in review.TITLES], [W * 0.25, W * 0.3, W * 0.45]))
 	story.append(PageBreak())
 
 	# glossary

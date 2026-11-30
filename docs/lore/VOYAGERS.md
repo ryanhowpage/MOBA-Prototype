@@ -1,8 +1,8 @@
 # Ryan's Relay: Voyager backstories
 
-Full backstories for every Voyager on `beta/nebula-touched`, plus Lagrange (in design). Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
+Full backstories for every Voyager on `beta/nebula-touched`. Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
 
-## Accretor, Pickups
+## Accretor, The Gathering Orbit
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ When the war reached the lanes, nobody came to collect its load, and Accretor ne
 
 **Ties:** Salvor resents it for taking salvage before the tug arrives; Gyre's storms feed its orbit.
 
-## Albedo, Reflect
+## Albedo, The Polished Sail
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ Something in the frame woke up during the polishing, and he has called himself A
 
 **Ties:** Photon cut and polished many of its plates; Bulkhead holds the gap beside it.
 
-## Ansible, Entangled
+## Ansible, The Paired Signal
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ She still keeps the two particles paired, but now she chooses who carries the ot
 
 **Ties:** Lodestar shares her link channel; Mirage and she trade tricks for hiding where an ally really is.
 
-## Astronaut, Visitor from home
+## Astronaut, Visitor from Home
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -108,7 +108,7 @@ When the war reached the farm decks, Bloom stopped arguing with the people tramp
 
 **In-game lore:** Kestrel's boarding crews used to cut into derelicts for parts. Breach was the one who went through the hole first, and still does.
 
-Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The armour has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.
+Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The armor has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.
 
 The war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them.
 
@@ -128,7 +128,7 @@ Oda refused to evacuate then, and refuses to step back now. The frame stands at 
 
 **Ties:** Trained by Cordon; holds the gap beside Albedo; moves with Keel's escorts.
 
-## Cadence, Signal Chords
+## Cadence, Signal-keeper
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -142,13 +142,13 @@ She thinks of a crew as a chord: separate notes that sound right only when they 
 
 **Ties:** Shares a channel with Chorus; keeps the beat that Equinox keeps even.
 
-## Capcom, Supply Drops
+## Capcom, Voice of mission control
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Home | Home's mission control, then the field; crossed through the Prime Gate after Astronaut | Ground Support (with Rover); Mission Control (with Astronaut) |
+| Enchanter | Home | Home's mission control, then the field; crossed through the Prime Gate after Astronaut | Ground Support (with Rover); Mission Control (with Astronaut); Station Link (with Lagrange) |
 
-**In-game lore:** The voice in every Voyager's ear. Capcom ran the supply desk at Home's mission control for twelve years before deciding the shortest route to the front was to stand on it, tablet in hand, calling drops down from orbit by name.
+**In-game lore:** The voice in every Voyager's ear. Capcom ran the supply desk at Home's mission control for twelve years, then followed Astronaut through the gate, deciding the shortest route to the front was to stand on it, tablet in hand, calling drops down from orbit by name.
 
 Capcom ran the supply desk at Home's mission control for twelve years, talking probes and rovers through a nebula no one at Home had ever seen. When the gate opened for Astronaut, Capcom was on the channel. When it opened again, Capcom decided the shortest route to the front was to stand on it, tablet in hand, calling drops down by name from the probes still in orbit.
 
@@ -170,7 +170,7 @@ Chorus holds the comms officer's post on Halcyon's roster, the first AI to do so
 
 **Ties:** Duets with Cadence; Lumen hums along when they are close; relays Vesper's targets.
 
-## Cinder, Burn Trails
+## Cinder, The White-Hot Courier
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -220,7 +220,7 @@ He still runs the long routes between outposts, faster than anyone with a tow li
 
 **In-game lore:** Swore to protect Halcyon's colonists before the station was stranded. When Cordon seals off a corridor, nothing gets through.
 
-Halcyon's security corps swear on the Evacuation Charter: protect the colonists, whatever happens to the station. Most officers treat it as a formality. Cordon memorised it before the station was stranded, and has kept it to the letter for every year since. When Cordon seals a corridor, nothing gets through.
+Halcyon's security corps swear on the Evacuation Charter: protect the colonists, whatever happens to the station. Most officers treat it as a formality. Cordon memorized it before the station was stranded, and has kept it to the letter for every year since. When Cordon seals a corridor, nothing gets through.
 
 The war has made the oath complicated. When the gate opens and can carry only one station's people home, the Charter says protect the colonists, and Cordon has started to ask why Kestrel's children are not colonists too. Cordon has not said this to the Charter Council yet. Lumen knows, and so does Bulkhead, and both have decided to stand where Cordon stands.
 
@@ -344,7 +344,7 @@ The knives slip half out of phase, so Kinetic Resist barely slows them, and they
 | --- | --- | --- | --- |
 | Fighter | Drifter | The Scrap Belts, out of a patched salvage skiff | Landing Party (with Parsec); Tail Chasers (with Comet) |
 
-**In-game lore:** A lone salvage pilot in the relay's debris rings. The Pickler was a survey probe sent out from home generations ago; its mission clock ran out in the rings. Goobler rebooted it with a salvaged reactor core, and now it follows him like it has found its way back.
+**In-game lore:** A lone salvage pilot in the relay's debris rings. The Pickler was a survey probe sent out from Home generations ago; its mission clock ran out in the rings. Goobler rebooted it with a salvaged reactor core, and now it follows him like it has found its way back.
 
 Goobler is a lone salvage pilot who works the debris rings, sorting dead drones from wreckage. In Year 39 he found a four-legged survey probe half-buried in a hull fragment, stamped with Home's mission markings. It was one of the probes that laid the Relay generations ago, and its mission clock had run out in the rings. Goobler named it the Pickler and rebooted it with a salvaged reactor core.
 
@@ -422,6 +422,20 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
 
+## Lagrange, The Still Point
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Halcyon | Halcyon's buoy keepers, at the corridor's still points | Station Link (with Capcom); Still Point (with Monolith) |
+
+**In-game lore:** Lagrange kept Halcyon's relay buoys parked at the still points of the corridor, out where the two stations' pulls cancel and nothing ever drifts. When the corridor war began she learned to ride the same balance lines from buoy to buoy, faster than any shuttle. Now, when a crew calls for help anywhere along the relay, the dark above them lights up and a hull the size of a cargo pod comes down to hold the line.
+
+Lagrange kept Halcyon's relay buoys parked at the still points of the corridor, out where the two stations' pulls cancel and nothing ever drifts. When the Corridor War began she learned to ride the same balance lines from buoy to buoy, faster than any shuttle.
+
+Now, when a Halcyon crew calls for help anywhere along the Relay, the dark above them lights up and a hull the size of a cargo pod comes down to hold the line. Clone printing lets her answer either side's call, and she has never asked which side a distress call comes from before she answers it.
+
+**Ties:** Answers distress calls from every Halcyon crew; works with Meridian and Lodestar on buoy positions.
+
 ## Lodestar, The Fixed Star
 
 | Class | Faction | Base | Bonds |
@@ -450,7 +464,7 @@ On the field, a Halcyon Lumen and a Kestrel Lumen will sometimes stall for half 
 
 **Ties:** Guards Cordon and is guarded by Cordon; hums with Chorus; circles with Orrery; flies with Beepis.
 
-## Magnetar, Field Lines
+## Magnetar, The Collapsed Star
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -464,7 +478,7 @@ Everything on the battlefield leans a little toward her. Compasses spin, loose b
 
 **Ties:** Monolith's gravity and Magnetar's field collapse together; pulls targets into Corvid's flock.
 
-## Meridian, Routes
+## Meridian, Chief cartographer
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -478,7 +492,7 @@ Meridian walks the lines they draw, and everyone who follows them gets home fast
 
 **Ties:** Lodestar lights the routes Meridian draws; Cordon holds them.
 
-## Mirage, Decoys
+## Mirage, Keeper of the Glare
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -496,7 +510,7 @@ A shimmer to hide a friend, a double to draw the fire, a pool of cool shade to w
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Kestrel | Kestrel's gate, out of the rock of Anvil | Collapsing Field (with Magnetar); Gravity Drill (with Regolith); Root and Rock (with Bloom) |
+| Tank | Kestrel | Kestrel's gate, out of the rock of Anvil | Collapsing Field (with Magnetar); Gravity Drill (with Regolith); Root and Rock (with Bloom); Still Point (with Lagrange) |
 
 **In-game lore:** A derelict station's gravity core that woke up and walked to Kestrel. Monolith bends space around itself and doesn't say why it came.
 
@@ -520,7 +534,7 @@ Null steps through the dark as if it were a door. Glass claims to have known Nul
 
 **Ties:** Glass claims Null was a crewmate; Ion stuns what Null finishes.
 
-## Oort, Icebelt
+## Oort, The Icebelt Hauler
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -534,17 +548,17 @@ She lends them out the way other haulers lend a tow line: without asking, and ex
 
 **Ties:** Taught Comet to haul; Orrery's planets and Oort's shards circle together.
 
-## Orrery, Planets
+## Orrery, The Wound Model
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
 | Enchanter | Halcyon | Halcyon's old schoolroom | Halo and Planets (with Lumen); Twin Orbits (with Oort) |
 
-**In-game lore:** Built as a teaching model of the home system, Orrery kept every planet turning long after the classroom emptied. Halcyon's engineers wound her up for war, and now her little worlds circle whoever she protects and strike on command.
+**In-game lore:** Built as a teaching model of the Home system, Orrery kept every planet turning long after the classroom emptied. Halcyon's engineers wound her up for war, and now her little worlds circle whoever she protects and strike on command.
 
 Orrery was built as a teaching model of Home's solar system for the Wayfarer's school, a brass-and-glass machine of little worlds on spinning arms. After the Split the classroom emptied as the children grew up, but Orrery kept every planet turning for decades, waiting for the next class.
 
-When the war came, Halcyon's engineers wound her up for it. Now her little worlds circle whoever she protects and strike on command. She still lectures while she fights, naming each planet as it hits. Lumen's halo and Orrery's planets circle together when they work as a pair, and Oort's ice shards have become her favourite new moons.
+When the war came, Halcyon's engineers wound her up for it. Now her little worlds circle whoever she protects and strike on command. She still lectures while she fights, naming each planet as it hits. Lumen's halo and Orrery's planets circle together when they work as a pair, and Oort's ice shards have become her favorite new moons.
 
 **Ties:** Circles Lumen's halo; her planets and Oort's shards orbit together.
 
@@ -562,7 +576,7 @@ He arrives from far away, lands hard, and never once has he turned around to see
 
 **Ties:** Knocks targets up for Quasar's beam and for Goobler's landing.
 
-## Perihelion, Closest pass
+## Perihelion, The Sun-Grazer
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -576,7 +590,7 @@ She fights the same way: in, out, and back again, never staying close long enoug
 
 **Ties:** Cinder is the only pilot who has matched her heat; strikes what Solstice slows.
 
-## Photon, Mirror Array
+## Photon, Lighthouse keeper
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -590,7 +604,7 @@ Every pane she sets now is a second barrel. She also polished every plate on Alb
 
 **Ties:** Polished Albedo's plates; bends light with Tachyon.
 
-## Quasar, Charge Beam
+## Quasar, The Hungry Core
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -660,7 +674,7 @@ Rivet doesn't see why fighting should need a different tool, and still clocks in
 
 **Ties:** Same shift as Shear for ten years; Bloom patches Rivet's dents with moss.
 
-## Rover, Momentum
+## Rover, Home's first explorer
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -716,7 +730,7 @@ Shear finishes what's already broken. Rivet and Shear have worked the same dock 
 
 **Ties:** Same shift as Rivet for ten years; Flashpoint's heat runs the torch.
 
-## Solstice, Day and Night
+## Solstice, Keeper of the Long Calendar
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -738,13 +752,13 @@ Solstice decides which of them the battlefield gets. Wane, who sees in the dark,
 
 **In-game lore:** Cuts nebula crystal from a mined asteroid into rifle rounds and is proud to be the first. Spall is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid.
 
-Spall works a mined-out asteroid in the belt off Anvil, where nebula crystal grows in the old tunnels. He was the first to cut it into rifle rounds, and is proud of it: a crystal round shreds armour plating like nothing else. Kestrel pays by the contract, and Spall has a lot of contracts.
+Spall works a mined-out asteroid in the belt off Anvil, where nebula crystal grows in the old tunnels. He was the first to cut it into rifle rounds, and is proud of it: a crystal round shreds armor plating like nothing else. Kestrel pays by the contract, and Spall has a lot of contracts.
 
 He is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid. Spall is one of the Nebula-Touched, and the medics on Kestrel say the dust is in his lungs to stay. Tachyon holds the firing line beside him and has asked him to stop. Ferrite, who came out of the same seams, lets Spall chip crystal off his shoulders.
 
 **Ties:** Holds the firing line with Tachyon; cuts crystal from the same seams as Ferrite.
 
-## Tachyon, Pre-fire
+## Tachyon, The Early Shot
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
@@ -799,17 +813,3 @@ Wane was a navigator on Halcyon's watch during the Darkening, when the station l
 Wane now sees the dark as light and charts routes no instrument can find. Halcyon quietly keeps her off the reactor deck, because whenever she goes near it the lights flicker. She is one of the Nebula-Touched. Solstice shares her night, and Hush is the only one she talks to about what she sees.
 
 **Ties:** Shares the dark with Solstice; Hush's silence follows Wane's shadow.
-
-## Lagrange, The Still Point
-
-| Class | Faction | Base | Bonds |
-| --- | --- | --- | --- |
-| Engage / Tank | Halcyon | Halcyon's buoy keepers, at the corridor's still points (in design, not on BETA yet) | None yet |
-
-**In-game lore:** (In design. Not on BETA yet.)
-
-Lagrange kept Halcyon's relay buoys parked at the still points of the corridor, out where the two stations' pulls cancel and nothing ever drifts. When the Corridor War began she learned to ride the same balance lines from buoy to buoy, faster than any shuttle.
-
-Now, when a Halcyon crew calls for help anywhere along the Relay, the dark above them lights up and a hull the size of a cargo pod comes down to hold the line. Clone printing lets her answer either side's call. This entry follows the approved-pending design PDF and changes if Ryan changes the design.
-
-**Ties:** Answers distress calls from every Halcyon crew; works with Meridian and Lodestar on buoy positions.

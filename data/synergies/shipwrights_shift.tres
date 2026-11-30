@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Shipwright's Shift"
-description = "Kestrel shipyard workers on the same shift: +8 attack damage and +5% lifesteal for both while within 6 m."
+description = "Kestrel shipyard workers on the same shift: +8 KIN and +5% lifesteal for both while within 6 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"

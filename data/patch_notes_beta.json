@@ -2,6 +2,19 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"date": "2026-11-30",
+			"title": "Lore fixes: new titles, clearer ability names",
+			"notes": [
+				"Lore: every Voyager now has a full backstory and the setting has a world bible (in the repo's docs/lore folder). These fixes come from its consistency review.",
+				"Titles: 17 Voyagers' titles named a mechanic instead of who they are. New titles: Accretor, The Gathering Orbit; Albedo, The Polished Sail; Ansible, The Paired Signal; Cadence, Signal-keeper; Capcom, Voice of mission control; Cinder, The White-Hot Courier; Magnetar, The Collapsed Star; Meridian, Chief cartographer; Mirage, Keeper of the Glare; Oort, The Icebelt Hauler; Orrery, The Wound Model; Perihelion, The Sun-Grazer; Photon, Lighthouse keeper; Quasar, The Hungry Core; Rover, Home's first explorer; Solstice, Keeper of the Long Calendar; Tachyon, The Early Shot.",
+				"Fix: seven abilities shared a name with another Voyager's. Renamed (kit and numbers unchanged): Cadence's R Broadcast is now Open Channel (talents Long Channel and Far Channel), Rover's Q Ram is now Dozer Push and E Tow Cable is now Winch Line, Mirage's E Fade is now Heat Fade, Comet's W Frost Shell is now Coma Shell, Sable's E Step is now Night Step, and Kite's W Afterburn is now Boost Pack.",
+				"Fix: the Twin Suns bond called Flashpoint a solar mage; it now reads \"Kestrel's star-watcher and reactor venter\".",
+				"Fix: four bonds named stats the old way. Twin Suns, Cutting Heat, Photosynthesis and Shipwright's Shift now say KIN and NRG.",
+				"Fix: Home is capitalized when it means Earth: Astronaut is now the Visitor from Home, and Goobler's, Orrery's and the Homeward Escort bond's text match.",
+				"Fix: Capcom's lore now says Capcom followed Astronaut through the gate, so Astronaut is still the first person from Home. Lagrange's lore no longer says the sky lights up amber (Kestrel's color) for a Halcyon Voyager."
+			]
+		},
+		{
 			"build": "lagrange",
 			"date": "2026-11-30",
 			"commit": "lagrange",

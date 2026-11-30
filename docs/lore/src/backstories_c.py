@@ -48,7 +48,7 @@ BACK = {
 	ties="Circles Lumen's halo; her planets and Oort's shards orbit together.",
 	story=[
 		"Orrery was built as a teaching model of Home's solar system for the Wayfarer's school, a brass-and-glass machine of little worlds on spinning arms. After the Split the classroom emptied as the children grew up, but Orrery kept every planet turning for decades, waiting for the next class.",
-		"When the war came, Halcyon's engineers wound her up for it. Now her little worlds circle whoever she protects and strike on command. She still lectures while she fights, naming each planet as it hits. Lumen's halo and Orrery's planets circle together when they work as a pair, and Oort's ice shards have become her favourite new moons.",
+		"When the war came, Halcyon's engineers wound her up for it. Now her little worlds circle whoever she protects and strike on command. She still lectures while she fights, naming each planet as it hits. Lumen's halo and Orrery's planets circle together when they work as a pair, and Oort's ice shards have become her favorite new moons.",
 	]),
 "parsec": dict(
 	base="The long-haul jump routes",
