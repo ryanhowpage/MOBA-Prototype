@@ -3,6 +3,16 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Fixes for Accretor and Rover",
+			"notes": [
+				"Fixed: Accretor's Gather and Roll were marked as energy damage though they scale with max health; they now deal kinetic damage, so Kinetic Resist blocks them.",
+				"Fixed: Accretor and Rover now have the same Energy Resist as other Tanks (Rover 32 base, both +2 per level).",
+				"Rover's Dust Cloud costs 40 mana (was 50) so a full rotation fits the mana budget other Voyagers follow.",
+				"Fixed: the six new ability types behind Capcom, Accretor and Rover now have a fallback cast sound, so a Voyager that reuses them later is never silent."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "New Voyagers: Oort, Gyre and Cinder",
 			"notes": [
 				"New Voyager: Oort, the Drifter (Warden). Passive Belt: three ice shards circle Oort and each one stops an enemy skillshot, regrowing after 8 s. Q Fling Shard is a slowing skillshot, W Lend Belt moves the belt onto an ally for 4 s, E Glide leaves a frost trail that slows, and R Heliopause swells the belt to 8 shards in a wide ring for 5 s.",
