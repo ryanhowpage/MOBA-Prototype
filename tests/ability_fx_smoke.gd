@@ -503,6 +503,14 @@ func _set_status(u, id: String, on: bool) -> void:
 		"frosted":
 			if "coma_frost" in u:
 				u.coma_frost = 1.0 if on else 0.0
+		"focused":
+			u.mirror_focus_time = t
+		"reflecting":
+			u.reflect_time = t
+		"ghosted":
+			u.ghost_time = t
+		"veiled":
+			u.veil_time = t
 
 
 # ------------------------------------------------------------------ online
