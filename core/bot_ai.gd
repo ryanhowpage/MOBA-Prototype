@@ -416,13 +416,55 @@ func _forge() -> void:
 		var o: ForgeOption = rules.find(champ.forge_offer[i]["id"])
 		if o == null:
 			continue
-		var w: float = float(o.bot_weights[kit]) if kit < o.bot_weights.size() else 1.0
+		var w: float = (float(o.bot_weights[kit]) if kit < o.bot_weights.size() else 1.0) * _forge_fit(o)
 		if champ.forge_offer[i].get("over", false):
 			w *= rules.overcharge_mult
 		if w > best_w:
 			best_w = w
 			best = i
 	champ.order_forge_pick(best)
+
+
+## How well a Forge Core stat fits what this bot already built, times its
+## kit weight: crit is worth more on a crit build and nothing once crit is
+## capped at 100%, Kinetic or Energy follows the bot's ability ratios (an
+## Energy frontliner takes Energy), haste suits Enchanters, drain suits a
+## build that already heals off damage, and speed suits boots-only movers.
+func _forge_fit(o: ForgeOption) -> float:
+	var f := 1.0
+	var ap_kit := _forge_caster()
+	for stat in o.stats:
+		match stat:
+			"crit_chance":
+				if champ.crit_chance >= 1.0:
+					return 0.02
+				f *= 1.4 if champ.crit_chance >= 0.25 else (0.4 if champ.crit_chance <= 0.0 else 1.0)
+			"attack_damage":
+				f *= 0.5 if ap_kit else 1.1
+			"ability_power":
+				f *= 1.1 if ap_kit else 0.5
+			"ability_haste":
+				if champ.data.champion_class == "Enchanter":
+					f *= 1.3
+			"lifesteal", "spell_drain":
+				var drain: float = float(champ.get("lifesteal") if champ.get("lifesteal") != null else 0.0) \
+						+ float(champ.get("spell_drain") if champ.get("spell_drain") != null else 0.0)
+				if drain >= 0.1:
+					f *= 1.25
+			"attack_speed_pct":
+				if ap_kit:
+					f *= 0.5
+	return f
+
+
+## True if its abilities lean on Energy rather than Kinetic ratios.
+func _forge_caster() -> bool:
+	var ad := 0.0
+	var ap := 0.0
+	for k in champ.ability_order:
+		ad += champ.base_abilities[k].ad_ratio
+		ap += champ.base_abilities[k].ap_ratio
+	return ap > ad
 
 
 ## 0 for spell casters, 1 for attackers, 2 for classes that start fights or
@@ -1612,6 +1654,12 @@ func _try_item_actives(hp_ratio: float) -> bool:
 				if dist <= a.cast_range and enemy.hp > enemy.max_hp * 0.3:
 					return champ.use_active(i, _predict(dist / maxf(a.speed, 0.1)))
 			"haste":
+				if a.attack_speed_pct <= 0.0 and a.move_speed_pct > 0.0:
+					# Charge Beacon: a team move speed burst to run down a
+					# hurt enemy Voyager with allies along, or to get away.
+					if _charge_ready(a, hp_ratio):
+						return champ.use_active(i, champ.global_position)
+					continue
 				# Burst of attack speed on a champion or a tower it is already hitting.
 				var t = champ.attack_target
 				if t != null and is_instance_valid(t) and t.alive and (t.is_champion or t.is_structure) \
@@ -1634,6 +1682,14 @@ func _try_item_actives(hp_ratio: float) -> bool:
 				var ally = _ally_in_danger(a.cast_range, 0.4, 4.0)
 				if ally != null and hp_ratio > 0.5:
 					return champ.use_active(i, ally.global_position)
+				# Interceptor Harness slows enemies where it lands and adds
+				# resists per enemy Voyager there: frontliners also dash to an
+				# ally who is trading with two or more of them.
+				if a.slow_pct > 0.0 and hp_ratio > 0.6 and _has_class(PackedStringArray(["Engage", "Warden", "Tank"])):
+					ally = _ally_fighting_champion(a.cast_range)
+					if ally != null and Game.flat_dist(champ.global_position, ally.global_position) > 3.0 \
+							and _enemy_champion_count_near(ally.global_position, maxf(a.radius, 3.5)) >= 2:
+						return champ.use_active(i, ally.global_position)
 			"grapple":
 				# Chase down a low enemy champion that is just out of reach.
 				if not _enemy_valid() or not enemy.is_champion or _in_enemy_tower_range(enemy.global_position, 0.0):
@@ -1641,6 +1697,12 @@ func _try_item_actives(hp_ratio: float) -> bool:
 				var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
 				if dist >= 5.0 and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.4 and hp_ratio > 0.5:
 					return champ.use_active(i, _predict(dist / maxf(a.speed, 0.1)))
+			"field" when a.ally_heal_max_hp_pct > 0.0:
+				# Mender Pylon: heal the most hurt ally (itself included) in a
+				# fight, or two hurt allies standing together.
+				var ally = _hurt_ally(a.cast_range, 0.6)
+				if ally != null and (_enemy_champion_near(ally, 8.0) or _hurt_allies_near(ally.global_position, a.radius, 0.75) >= 2):
+					return champ.use_active(i, ally.global_position)
 			"field":
 				# Quarantine Field: drop it on an enemy Voyager in a fight,
 				# best on two of them or one already hurt.
@@ -1653,7 +1715,67 @@ func _try_item_actives(hp_ratio: float) -> bool:
 				var spot = _scan_spot(a.cast_range)
 				if spot != null:
 					return champ.use_active(i, spot)
+			"ally_cleanse":
+				# Clarity Relay: free a stunned or rooted ally (or two slowed
+				# ones) inside the pulse while enemy Voyagers are on them.
+				if _cc_allies_in(a.radius) > 0:
+					return champ.use_active(i, champ.global_position)
+			"blink":
+				# Phase Blinker: hop away when low with an enemy Voyager on top
+				# of it, or onto a nearly dead one just out of reach.
+				if hp_ratio < 0.25 and _enemy_champion_near(champ, 5.0):
+					return champ.use_active(i, champ.spawn_point)
+				if _enemy_valid() and enemy.is_champion and hp_ratio > 0.4 and enemy.hp < enemy.max_hp * 0.25 \
+						and not _in_enemy_tower_range(enemy.global_position, 1.0):
+					var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+					var reach: float = champ.attack_range + champ.radius + enemy.radius
+					if dist > reach and dist <= reach + a.cast_range:
+						champ.use_active(i, enemy.global_position)
+						champ.order_attack(enemy)
+						return true
 	return false
+
+
+## Charge Beacon trigger: low and chased (run), or healthy with a hurt enemy
+## Voyager between 4 m past attack reach and 12 m away and no fewer allies
+## than enemies near it (chase).
+func _charge_ready(a: AbilityData, hp_ratio: float) -> bool:
+	if hp_ratio < 0.3 and _enemy_champion_near(champ, 6.0):
+		return true
+	if not (_enemy_valid() and enemy.is_champion) or hp_ratio < 0.5 or _in_enemy_tower_range(enemy.global_position, 1.0):
+		return false
+	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+	var reach: float = champ.attack_range + champ.radius + enemy.radius
+	if dist <= reach or dist > 12.0 or enemy.hp > enemy.max_hp * 0.55:
+		return false
+	return _numbers_advantage_at(enemy.global_position) >= 0
+
+
+## Allied Voyagers (itself included) within `r` below `ratio` health.
+func _hurt_allies_near(p: Vector3, r: float, ratio: float) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+				and u.hp < u.max_hp * ratio and Game.flat_dist(u.global_position, p) <= r + u.radius:
+			n += 1
+	return n
+
+
+## Clarity Relay: allied Voyagers within `r` it would free, counted as 1 for
+## any stunned or rooted with an enemy Voyager within 6 m, else 1 if two or
+## more are slowed with one near, else 0.
+func _cc_allies_in(r: float) -> int:
+	var slowed := 0
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team) or u == champ:
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > r + u.radius or not _enemy_champion_near(u, 6.0):
+			continue
+		if u.is_stunned() or u.is_rooted():
+			return 1
+		if u.is_slowed():
+			slowed += 1
+	return 1 if slowed >= 2 or (slowed >= 1 and champ.is_slowed() and _enemy_champion_near(champ, 6.0)) else 0
 
 
 ## True if an enemy skillshot within `dist` meters is flying toward it.
