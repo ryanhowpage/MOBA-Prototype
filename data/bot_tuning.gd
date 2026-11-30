@@ -82,6 +82,40 @@ static var _cached: BotTuning = null
 @export var peel_bonus := 4.0
 @export var peel_range := 10.0
 
+@export_group("Escorting and support casts")
+## Bots of these classes escort: in lane and in fights they stay a few
+## meters behind the ally they protect (the one doing the most damage,
+## `backline_classes` first) instead of walking into the enemy.
+@export var escort_classes: PackedStringArray = ["Enchanter"]
+## How near (meters) an ally must be for it to escort it.
+@export var escort_range := 14.0
+## How far behind the escorted ally (toward its own base) it stands.
+@export var escort_back := 2.5
+## Seconds between heal, shield and buff casts on allies (random in this
+## range). Kept apart from its attack-ability timer so a damage spell
+## never delays a save.
+@export var support_delay_min := 0.25
+@export var support_delay_max := 0.6
+## An ally counts as under fire while an enemy Voyager hit or crowd-
+## controlled it within this many seconds, or is attacking it now.
+@export var under_fire_window := 1.5
+## Single-target heals go to an ally below this health share, or below
+## `heal_under_fire_below` while it is under fire.
+@export_range(0.1, 1.0) var heal_below := 0.6
+@export_range(0.1, 1.0) var heal_under_fire_below := 0.8
+## Group heals (no cast range, a radius around the caster or the whole
+## team) wait for `group_heal_count` allies below `group_heal_below`
+## health, or one ally below `group_heal_emergency`.
+@export var group_heal_count := 2
+@export_range(0.1, 1.0) var group_heal_below := 0.6
+@export_range(0.05, 1.0) var group_heal_emergency := 0.3
+## Shields go to an ally under fire below this health share (any ally
+## under fire from two or more enemy Voyagers).
+@export_range(0.1, 1.0) var shield_below := 0.9
+## When picking which ally to heal, shield or speed up, a damage dealer
+## (`backline_classes` other than escorts) counts as this much more hurt.
+@export var carry_priority := 0.15
+
 @export_group("Pushing")
 ## It hits an enemy tower only while the tower is shooting its minions (or
 ## the tower is nearly dead), it has at least `siege_min_hp` health and the

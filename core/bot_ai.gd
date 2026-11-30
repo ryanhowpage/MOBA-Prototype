@@ -51,6 +51,8 @@ var awareness_range := 16.0
 @export var group_after_seconds := 1200.0
 var _decide := 0.0
 var _ability_delay := 2.0
+## Heals, shields and buffs on allies run on their own timer (see _try_support).
+var _support_delay := 1.0
 var _ward_delay := 20.0
 ## Bots buy and plant Null Buoys only after this much match time.
 const NULL_BUOY := "null_buoy"
@@ -95,6 +97,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_decide -= delta
 	_ability_delay -= delta
+	_support_delay -= delta
 	_ward_delay -= delta
 	_buff_delay -= delta
 	if _decide > 0.0:
@@ -139,6 +142,12 @@ func _think_common() -> bool:
 	enemy = _pick_enemy()
 	# Spells never wait for an attack to finish, so they don't end the think.
 	_try_spells(hp_ratio)
+	# Heals, shields and buffs on allies come before everything else that
+	# moves it (retreating, pings, objective calls, pushes), so a bot keeps
+	# its team alive in the fights those lead to, not only while laning.
+	if _support_delay <= 0.0 and not champ.at_fountain() and _try_support():
+		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
+		return true
 
 	# Low health: back off, then recall when no one is close. Winning a
 	# fight against a lower enemy, it stays in a little longer.
@@ -185,9 +194,6 @@ func _think_common() -> bool:
 	if champ.at_fountain() and _try_transit():
 		return true
 
-	if _ability_delay <= 0.0 and _try_support():
-		_ability_delay = _rng.randf_range(0.6, 1.4)
-		return true
 	return false
 
 
@@ -251,7 +257,16 @@ func _think_lane(hp_ratio: float) -> void:
 	if _try_collect_sample():
 		return
 	var hold := _hold_position()
-	if Game.flat_dist(champ.global_position, hold) > 0.6:
+	var slack := 0.6
+	# Escorts stand behind the ally they protect while it plays near here.
+	if _is_escort():
+		var ea = _escort_ally()
+		if ea != null and Game.flat_dist(ea.global_position, hold) <= tune.escort_range + 4.0:
+			var spot = _escort_spot(ea)
+			if spot != null:
+				hold = spot
+				slack = 1.0
+	if Game.flat_dist(champ.global_position, hold) > slack:
 		champ.order_move(hold)
 	elif champ.attack_target == null:
 		var push = _push_target()
@@ -885,6 +900,9 @@ func _arena_think(hp_ratio: float) -> void:
 			if d < best_d and _wants_fight(e, tune.contest_odds):
 				best_d = d
 				enemy = e
+	if _support_delay <= 0.0 and _try_support():
+		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
+		return
 	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
 		_ability_delay = _rng.randf_range(0.8, 1.6)
 		return
@@ -2126,9 +2144,16 @@ func _try_support() -> bool:
 		var a: AbilityData = champ.abilities[k]
 		match a.kind:
 			"ally_heal":
-				var t = _hurt_ally(maxf(a.cast_range, a.ally_radius), 0.6)
+				var t = _heal_target(a)
 				if t != null:
 					return champ.cast(k, t.global_position)
+			"haste":
+				# Tempo, Uplink: a haste it can hand to an ally goes to the
+				# ally who needs it (the self-only kind is in _try_abilities).
+				if a.cast_range > 0.0:
+					var t = _haste_target(a)
+					if t != null:
+						return champ.cast(k, t.global_position)
 			"co_orbit":
 				# Lagrange's Co-Orbit: shield an ally in trouble anywhere on the
 				# map, or itself when it is the one under fire.
@@ -2145,7 +2170,7 @@ func _try_support() -> bool:
 					if t != null and _numbers_advantage_at(t.global_position) >= -1:
 						return champ.cast(k, t.global_position)
 			"ally_shield":
-				var t = _threatened_ally(maxf(a.cast_range, a.ally_radius))
+				var t = _shield_target(maxf(a.cast_range, a.ally_radius))
 				if t != null:
 					return champ.cast(k, t.global_position)
 			"guard_allies":
@@ -2160,7 +2185,7 @@ func _try_support() -> bool:
 						return champ.cast(k, t.global_position)
 			"belt_lend":
 				# Oort's Lend Belt: hand the shards to a hurt ally under fire.
-				var t = _threatened_ally(a.cast_range)
+				var t = _shield_target(a.cast_range)
 				if t != null and t != champ:
 					return champ.cast(k, t.global_position)
 			"storm":
@@ -2184,7 +2209,7 @@ func _try_support() -> bool:
 						return champ.cast(k, champ.global_position)
 			"bounce_signal":
 				# Carrier: heal a hurt ally in reach (it hops on from there).
-				var t = _hurt_ally(a.cast_range, 0.6)
+				var t = _support_pick(a.cast_range, tune.heal_below, tune.heal_under_fire_below)
 				if t != null and t != champ:
 					return champ.cast(k, t.global_position)
 			"quantum_pair":
@@ -2223,6 +2248,181 @@ func _try_support() -> bool:
 				if t != null and Game.flat_dist(t.global_position, champ.global_position) > 3.0:
 					return champ.cast(k, t.global_position)
 	return false
+
+
+# ------------------------------------------------- support targeting
+
+## True if an enemy Voyager hit or crowd-controlled ally `u` within
+## tune.under_fire_window seconds (Unit.assist_marks), or is attacking it now.
+func _under_fire(u) -> bool:
+	var marks = u.get("assist_marks")
+	if marks is Dictionary:
+		for src in marks:
+			if is_instance_valid(src) and src.team != u.team and Game.match_time - float(marks[src]) <= tune.under_fire_window:
+				return true
+	for e in _visible_enemies():
+		if e.is_champion and e.attack_target == u:
+			return true
+	return false
+
+
+## True if allied Voyager `u` is one of its team's damage dealers
+## (tune.backline_classes, escorts aside): heals and shields favor them.
+func _is_carry(u) -> bool:
+	var d = u.get("data")
+	return d is ChampionData and tune.backline_classes.has(d.champion_class) and not tune.escort_classes.has(d.champion_class)
+
+
+## The allied Voyager (itself included) within `max_range` that most needs
+## help: below `below` health, or below `below_fire` while under fire
+## (only under fire with `need_fire`). The lowest health share wins, with
+## damage dealers and allies under fire counted a little lower. Null if none.
+func _support_pick(max_range: float, below: float, below_fire: float, need_fire := false):
+	var best = null
+	var best_score := INF
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > max_range + u.radius:
+			continue
+		var fire := _under_fire(u)
+		if need_fire and not fire:
+			continue
+		var r: float = u.hp / maxf(u.max_hp, 1.0)
+		if r >= (below_fire if fire else below):
+			continue
+		var score := r
+		if _is_carry(u):
+			score -= tune.carry_priority
+		if fire:
+			score -= 0.1
+		if score < best_score:
+			best_score = score
+			best = u
+	return best
+
+
+## Who a heal goes to. A group heal with no cast range (a ring around the
+## caster, or the whole team) waits until it lands on tune.group_heal_count
+## hurt allies, or saves one nearly dead ally under fire; it returns the
+## caster then, since it centers on it. A single heal picks with
+## _support_pick. Null to hold it.
+func _heal_target(a: AbilityData):
+	if a.cast_range > 0.0 or a.ally_radius <= 0.0:
+		return _support_pick(maxf(a.cast_range, a.ally_radius), tune.heal_below, tune.heal_under_fire_below)
+	var hurt := 0
+	var emergency := false
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > a.ally_radius + u.radius or Game.in_arena(u.global_position) != Game.in_arena(champ.global_position):
+			continue
+		var r: float = u.hp / maxf(u.max_hp, 1.0)
+		if r < tune.group_heal_below:
+			hurt += 1
+		if r < tune.group_heal_emergency and _under_fire(u):
+			emergency = true
+	if hurt >= tune.group_heal_count or emergency:
+		return champ
+	return null
+
+
+## Who a shield goes to: an ally under fire below tune.shield_below health
+## (damage dealers first), or else a hurt ally with an enemy Voyager close
+## (_threatened_ally). Null if no one needs it yet.
+func _shield_target(max_range: float):
+	var t = _support_pick(max_range, tune.shield_below, tune.shield_below, true)
+	if t == null:
+		t = _threatened_ally(max_range)
+	return t
+
+
+## Who an ally haste goes to (never itself; _try_abilities covers that):
+## an ally low and under fire, to get away, or else the ally hitting an
+## enemy Voyager who does the most damage (for an attack speed buff, the
+## most Kinetic). Null if no one needs it.
+func _haste_target(a: AbilityData):
+	var best = null
+	var best_score := -INF
+	for u in Game.units:
+		if u == champ or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > a.cast_range + u.radius:
+			continue
+		var score := -INF
+		if u.hp < u.max_hp * 0.35 and _under_fire(u):
+			score = 10000.0
+		else:
+			var t = u.attack_target
+			if t == null or not is_instance_valid(t) or not t.alive or not t.is_champion or t.team == champ.team:
+				continue
+			if not u.in_attack_range(t) and Game.flat_dist(u.global_position, t.global_position) > 6.0:
+				continue
+			score = u.attack_damage if a.attack_speed_pct > 0.0 else u.attack_damage + u.ability_power * 0.6
+			if _is_carry(u):
+				score *= 1.3
+		if score > best_score:
+			best_score = score
+			best = u
+	return best
+
+
+# ----------------------------------------------------------- escorting
+
+## True if this bot's class escorts an ally (tune.escort_classes).
+func _is_escort() -> bool:
+	return _has_class(tune.escort_classes)
+
+
+## The ally an escort sticks with: the allied Voyager within
+## tune.escort_range doing the most damage (damage dealers first, nearer
+## ones preferred), not recalling, not home and not another escort. Null
+## if none is near.
+func _escort_ally():
+	var best = null
+	var best_score := -INF
+	for u in Game.units:
+		if u == champ or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		var d: float = Game.flat_dist(u.global_position, champ.global_position)
+		if d > tune.escort_range or Game.in_arena(u.global_position):
+			continue
+		if (u.has_method("is_recalling") and u.is_recalling()) or (u.has_method("at_fountain") and u.at_fountain()):
+			continue
+		var ud = u.get("data")
+		if ud is ChampionData and tune.escort_classes.has(ud.champion_class):
+			continue
+		var score: float = u.attack_damage + u.ability_power * 0.6
+		if _is_carry(u):
+			score *= 1.5
+		score -= d * 2.0
+		if score > best_score:
+			best_score = score
+			best = u
+	return best
+
+
+## Where an escort stands for ally `u`: tune.escort_back meters behind it,
+## away from the nearest visible enemy Voyager (or toward home when none is
+## near), a little to the side. Null when that spot is in enemy tower reach.
+func _escort_spot(u):
+	var home: Vector3 = Game.map_info[champ.team]["fountain"]
+	var back := Vector3(home.x - u.global_position.x, 0.0, home.z - u.global_position.z)
+	var near_d := 12.0
+	for e in _visible_enemies():
+		if e.is_champion:
+			var d: float = Game.flat_dist(e.global_position, u.global_position)
+			if d < near_d:
+				near_d = d
+				back = Vector3(u.global_position.x - e.global_position.x, 0.0, u.global_position.z - e.global_position.z)
+	if back.length() < 0.01:
+		return null
+	back = back.normalized()
+	var side := Vector3(-back.z, 0.0, back.x) * hold_z * 0.4
+	var spot: Vector3 = Game.clamp_to_map(Game.push_out_of_rocks(u.global_position + back * tune.escort_back + side, champ.radius))
+	if _in_enemy_tower_range(spot, 1.0):
+		return null
+	return spot
 
 
 ## Where to drop a supply crate (Capcom), or null to hold it. Resupply
@@ -2679,6 +2879,16 @@ func _fight(e, hp_ratio: float) -> void:
 	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
 		_ability_delay = _rng.randf_range(0.5, 1.2)
 		return
+	# An escort out of reach of `e` stays behind an ally who is nearer the
+	# enemy, in range to heal and shield, instead of walking in first.
+	if _is_escort() and not champ.in_attack_range(e):
+		var ea = _escort_ally()
+		if ea != null and Game.flat_dist(ea.global_position, e.global_position) < Game.flat_dist(champ.global_position, e.global_position):
+			var spot = _escort_spot(ea)
+			if spot != null:
+				if not champ.is_winding_up() and Game.flat_dist(champ.global_position, spot) > 1.0:
+					champ.order_move(spot)
+				return
 	if champ.attack_target != e:
 		champ.order_attack(e)
 
