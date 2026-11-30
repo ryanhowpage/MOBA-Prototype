@@ -32,6 +32,7 @@ func _ready() -> void:
 	load_settings()
 	if enabled:
 		_apply.call_deferred()
+		DarkRelay.style_tooltips()
 
 
 func is_fullscreen() -> bool:

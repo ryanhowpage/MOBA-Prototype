@@ -88,18 +88,10 @@ func _get_tooltip(at_position: Vector2) -> String:
 	return ""
 
 
-## Ability, passive and spell tooltips show the icon beside the text; others
-## (the level badge) use the default tooltip.
+## Ability, passive and spell tooltips show the icon beside the text; all
+## use the larger, wrapped tooltip text (DarkRelay.tooltip).
 func _make_custom_tooltip(for_text: String) -> Object:
-	if _tip_icon == null:
-		return null
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.add_child(AbilityIcons.rect(_tip_icon, 56))
-	var l := Label.new()
-	l.text = for_text
-	row.add_child(l)
-	return row
+	return DarkRelay.tooltip(for_text, _tip_icon)
 
 
 ## Left-click an ability with a gold + to learn its next rank.
