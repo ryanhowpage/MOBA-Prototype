@@ -138,6 +138,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "Blasts a %s m circle %s for %s damage." % [rad, where, dmg]
 			if _field(a, "pull_in_radius", 0.0) > 0.0:
 				s = "Pulls every enemy within %s m in to you. " % _n(a.pull_in_radius) + s
+			if _field(a, "drag_speed", 0.0) > 0.0:
+				s += " While it charges, enemies inside are dragged toward its center."
+			if _field(a, "land_pull", 0.0) > 0.0:
+				s += " Enemies hit are pulled up to %s m in toward you." % _n(a.land_pull)
 		"field":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			s = "Creates a %s m zone %s that lasts %s s." % [rad, where, dur]
@@ -165,6 +169,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Your next attack within %s s deals %s bonus damage and resets your attack timer, so it comes out at once." % [dur, dmg]
 		"shield":
 			s = "Shields you for %s for %s s." % [dmg, dur]
+			if _field(a, "shield_burst_share", 0.0) > 0.0:
+				s += " When it runs out, what's left bursts for %d%% of it as damage to enemies within %s m." % [roundi(a.shield_burst_share * 100.0), _n(a.shield_burst_radius)]
 			if _field(a, "root_duration", 0.0) > 0.0:
 				s += " Roots every enemy within %s m of you for %s s: they can't move or dash, but can still attack and cast." % [rad, _n(a.root_duration)]
 				if _field(a, "perm_hp_per_champion", 0.0) > 0.0:

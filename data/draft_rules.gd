@@ -24,6 +24,11 @@ extends Resource
 @export var bans_by_team_size := PackedInt32Array([0, 1, 1, 1, 2, 2])
 ## Seconds for the (simultaneous) ban step.
 @export var ban_time := 25.0
+## Tournament draft (net/draft.gd): bans per team, indexed by champions per
+## team, cast one at a time in two phases. 5v5 gets 5 each, 3v3 (and 3v3v3) 2.
+@export var tournament_bans_by_team_size := PackedInt32Array([0, 1, 1, 2, 3, 5])
+## Seconds for each single ban in a tournament draft.
+@export var tournament_ban_time := 30.0
 
 @export_group("Picks")
 ## Seconds for each pick turn. A team picking two in a row shares one timer,
@@ -34,6 +39,13 @@ extends Resource
 ## Bots wait this long before locking, so their picks can be followed on
 ## screen. 0 picks instantly.
 @export var bot_pick_delay := 1.0
+
+
+## Tournament bans each team gets with `team_size` champions per team.
+func tournament_bans_for(team_size: int) -> int:
+	if tournament_bans_by_team_size.is_empty():
+		return 0
+	return maxi(0, tournament_bans_by_team_size[clampi(team_size, 0, tournament_bans_by_team_size.size() - 1)])
 
 
 ## Bans each team gets with `team_size` champions per team.

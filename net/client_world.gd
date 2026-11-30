@@ -97,6 +97,7 @@ func _boot() -> void:
 	Game.world = self
 	Game.spectating = watching
 	FxDirector.attach(self, true)
+	var combat_text := CombatText.attach(self, true)
 	_build_environment()
 	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any
@@ -119,6 +120,9 @@ func _boot() -> void:
 	net.snapshot_received.connect(_on_snapshot)
 	net.roster_received.connect(_apply_roster)
 	net.effects_received.connect(_on_effects)
+	if combat_text != null:
+		net.combat_text_received.connect(func(data: PackedInt32Array) -> void:
+			combat_text.show_packed(data, func(id: int): return _units.get(id)))
 	net.unit_died.connect(_on_died)
 	net.props_received.connect(_on_props)
 	net.notice_received.connect(func(text: String, col: Color) -> void:
@@ -143,6 +147,9 @@ func _boot() -> void:
 		_build_spectator_view()
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
+	var banner := PauseBanner.new()
+	banner.net = net
+	add_child(banner)
 	_started = true
 	net.send_loaded()
 
@@ -168,6 +175,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_leave.confirmed.connect(func() -> void: _back_to_menu(""))
 		_leave.tree_exited.connect(func() -> void: _leave = null)
 		add_child(_leave)
+	elif Keybinds.pressed(event, "pause_match") and not Game.game_over:
+		# Tournament pause (net/competition.gd): the server decides who may.
+		get_viewport().set_input_as_handled()
+		net.send_pause(not Game.paused)
 
 
 func _process(delta: float) -> void:
@@ -303,6 +314,9 @@ func _make_unit(d: Dictionary):
 			u.configure(d.minion, team)
 		"tower":
 			u = Tower.new()
+			u.configure(team)
+		"fountain_turret":
+			u = FountainTurret.new()
 			u.configure(team)
 		"core":
 			u = CoreStructure.new()
@@ -507,6 +521,7 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u.blind_time = 1.0 if flags & DedicatedServer.FLAG_BLINDED else 0.0
 		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
 		StatusFx.apply_extra_flags(u, flags)
+		StatusFx.apply_extra_flags2(u, r[10] if r.size() > 10 else 0)
 		if u is ScanProbe:
 			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_SCANNING else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0

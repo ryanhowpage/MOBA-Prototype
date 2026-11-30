@@ -2,7 +2,8 @@ class_name AudioSettings
 extends CanvasLayer
 ## The Settings panel, opened and closed with F10 (Esc also closes it).
 ## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
-## switch). Audio: one slider per bus (Master, Effects, Interface, Music,
+## switch). Combat text: damage numbers and "+N gold" on last hits
+## (visuals/combat_text.gd), saved with the display settings. Audio: one slider per bus (Master, Effects, Interface, Music,
 ## Voice) and a mute box. Controls: the Key bindings window
 ## (ui/keybind_menu.gd). Changes apply at once; the display mode saves
 ## straight away and volumes when the panel closes. Owned by the Audio
@@ -14,6 +15,8 @@ var _panel: PanelContainer
 var _sliders := {}
 var _mute: CheckBox
 var _display_mode: OptionButton
+var _damage_numbers: CheckBox
+var _gold_popups: CheckBox
 
 
 func _ready() -> void:
@@ -56,6 +59,20 @@ func _ready() -> void:
 	_display_mode.item_selected.connect(func(i: int) -> void: Display.set_mode(i))
 	display_row.add_child(_display_mode)
 	Display.mode_changed.connect(func(m: int) -> void: _display_mode.select(m))
+
+	box.add_child(_heading("Combat text"))
+	_damage_numbers = CheckBox.new()
+	_damage_numbers.text = "Damage numbers"
+	_damage_numbers.tooltip_text = "Numbers over what you hit (Kinetic orange, Energy violet, true damage white, crits with \"!\"),\ndamage you take in red, and heals and shields you give or get."
+	_damage_numbers.button_pressed = Display.damage_numbers
+	_damage_numbers.toggled.connect(func(on: bool) -> void: Display.set_damage_numbers(on))
+	box.add_child(_damage_numbers)
+	_gold_popups = CheckBox.new()
+	_gold_popups.text = "Gold on last hits"
+	_gold_popups.tooltip_text = "\"+N gold\" over anything you last hit. The coin sound plays either way."
+	_gold_popups.button_pressed = Display.gold_popups
+	_gold_popups.toggled.connect(func(on: bool) -> void: Display.set_gold_popups(on))
+	box.add_child(_gold_popups)
 
 	box.add_child(_heading("Audio"))
 
@@ -130,6 +147,8 @@ func set_open(open: bool) -> void:
 			_sliders[bus].set_value_no_signal(Audio.get_volume(bus))
 		_mute.set_pressed_no_signal(Audio.muted)
 		_display_mode.select(Display.mode)
+		_damage_numbers.set_pressed_no_signal(Display.damage_numbers)
+		_gold_popups.set_pressed_no_signal(Display.gold_popups)
 		# Center it on the screen (anchors alone keep its top-left corner there).
 		_panel.reset_size()
 		_panel.position = (_panel.get_viewport_rect().size - _panel.size) * 0.5

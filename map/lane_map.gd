@@ -186,6 +186,11 @@ static func _ground(parent: Node3D) -> void:
 
 
 static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
+	# The turret that stops spawn camping (entities/fountain_turret.gd).
+	var turret := FountainTurret.new()
+	turret.configure(t)
+	parent.add_child(turret)
+	turret.global_position = Vector3(pos.x, 0.0, pos.z)
 	var team_col := Game.team_color(t)
 	var mi := MeshInstance3D.new()
 	var disc := CylinderMesh.new()

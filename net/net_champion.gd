@@ -260,7 +260,7 @@ func current_move_speed() -> float:
 
 ## True when a move order would be walking us right now on the server.
 func can_predict_move() -> bool:
-	return predict_target != null and alive and attack_target == null and not dashing \
+	return predict_target != null and alive and attack_target == null and not dashing and not Game.paused \
 		and not is_stunned() and not in_stasis() and channel_left <= 0.0 and recall_left < 0.0 \
 		and move_speed > 0.0
 
@@ -269,7 +269,7 @@ func can_predict_move() -> bool:
 ## on the server (Unit._simulate chases until in range).
 func can_predict_chase() -> bool:
 	return attack_target != null and is_instance_valid(attack_target) and attack_target.alive \
-		and alive and not dashing and not is_stunned() and not in_stasis() \
+		and alive and not dashing and not is_stunned() and not in_stasis() and not Game.paused \
 		and channel_left <= 0.0 and recall_left < 0.0 and move_speed > 0.0 \
 		and not in_attack_range(attack_target)
 

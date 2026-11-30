@@ -393,6 +393,15 @@ def tower_shot():
 
 
 @sfx
+def tower_warning():
+    """An enemy tower just picked you: a sharp rising two-tone alarm."""
+    d = 0.11
+    a = lp2(osc(sweep(880, 1320, d), shape="square", pw=0.35), 3200) * env(int(SR * d), 0.003, 0.03, 0.6, 0.04)
+    b = lp2(osc(sweep(1100, 1650, d), shape="square", pw=0.35), 3200) * env(int(SR * d), 0.003, 0.03, 0.6, 0.04)
+    return space(mix(a, at(b, 0.13)), 0.18)
+
+
+@sfx
 def minion_death():
     d = 0.3
     n = int(SR * d)
@@ -445,6 +454,17 @@ def gold():
     a = osc(1318, 0.12, "sine") * perc(int(SR * 0.12), decay=0.05)
     b = osc(1976, 0.25, "sine") * perc(int(SR * 0.25), decay=0.09)
     return space(mix(a, at(b, 0.05)) * 0.8, 0.15)
+
+
+@sfx
+def last_hit_coin():
+    # A bright two-strike coin: a metallic FM "clink" and a higher ring with
+    # a tiny noise tick on the attack, short so rapid last hits stay clean.
+    tick = highpass(noise(0.015), 5000) * perc(int(SR * 0.015), decay=0.004) * 0.35
+    a = fm(2093, 3.5, 1.2, 0.14) * perc(int(SR * 0.14), decay=0.045)
+    b = fm(3136, 2.76, 0.8, 0.28) * perc(int(SR * 0.28), decay=0.1)
+    shimmer = osc(4186, 0.2, "sine") * perc(int(SR * 0.2), decay=0.06) * 0.25
+    return space(mix(tick, a * 0.8, at(b, 0.055), at(shimmer, 0.055)), 0.12)
 
 
 @sfx

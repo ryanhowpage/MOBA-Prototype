@@ -502,6 +502,33 @@ static func _repulse(caster, a: AbilityData) -> void:
 	ring.global_position = Vector3(c.x, 0.0, c.z)
 
 
+## Mass Shell running out: what's left of the shield bursts, dealing
+## shield_burst_share of it as damage to every enemy near the caster.
+static func shell_burst(caster, a: AbilityData, left: float) -> void:
+	if caster == null or not is_instance_valid(caster) or not caster.alive or a == null:
+		return
+	var dmg := left * a.shield_burst_share
+	if dmg < 1.0:
+		return
+	var c: Vector3 = caster.global_position
+	var burst: AbilityData = a.duplicate()
+	burst.stun_duration = 0.0
+	burst.slow_pct = 0.0
+	for e in Game.enemies_of(caster.team):
+		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:
+			continue
+		if Game.flat_dist(c, e.global_position) > a.shield_burst_radius + e.radius:
+			continue
+		hit(caster, e, dmg, burst)
+	Game.emit_fx("shell_burst", caster, null, {"ability": a, "source": caster})
+	var ring := AreaEffect.new()
+	ring.setup(caster, 0.0, a.shield_burst_radius, 0.0, null)
+	ring.fx_style = FxCatalog.key_for(caster, a)
+	ring.visual_only = true
+	Game.world.add_child(ring)
+	ring.global_position = Vector3(c.x, 0.0, c.z)
+
+
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	var origin: Vector3 = caster.global_position
 	var dir := Vector3(point.x - origin.x, 0.0, point.z - origin.z)
@@ -554,6 +581,9 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Relics.on_support(caster, caster, "shield")
 			if a.root_duration > 0.0:
 				_root_around(caster, a)
+			if a.shield_burst_share > 0.0 and "shell_burst" in caster:
+				caster.shell_burst = a
+				caster.shell_burst_until = Game.match_time + a.duration + 0.1
 			if a.next_attack_window > 0.0 and "empower_ability" in caster:
 				caster._attack_cooldown = 0.0
 				caster.empower_time = a.next_attack_window

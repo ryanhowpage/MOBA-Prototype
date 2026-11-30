@@ -17,6 +17,11 @@ const MODE_FULLSCREEN := 1
 const MODE_NAMES := ["Windowed", "Fullscreen"]
 
 var mode := MODE_WINDOWED
+## Floating combat text (visuals/combat_text.gd): damage, heal and shield
+## numbers, and the "+N gold" popup on your last hits. Both on by default;
+## Settings (F10) > Combat text turns them off.
+var damage_numbers := true
+var gold_popups := true
 ## False on a headless server or in --headless tests (no window to change).
 var enabled := true
 
@@ -27,6 +32,7 @@ func _ready() -> void:
 	load_settings()
 	if enabled:
 		_apply.call_deferred()
+		DarkRelay.style_tooltips()
 
 
 func is_fullscreen() -> bool:
@@ -43,6 +49,19 @@ func set_mode(m: int) -> void:
 	save_settings()
 	if changed:
 		mode_changed.emit(mode)
+
+
+## Turns damage, heal and shield numbers on or off and saves it.
+func set_damage_numbers(on: bool) -> void:
+	damage_numbers = on
+	save_settings()
+
+
+## Turns the "+N gold" last-hit popup on or off and saves it (the coin
+## sound still plays; the Interface volume sets it).
+func set_gold_popups(on: bool) -> void:
+	gold_popups = on
+	save_settings()
 
 
 func set_fullscreen(on: bool) -> void:
@@ -71,9 +90,13 @@ func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
 		mode = clampi(int(cfg.get_value("display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
+		damage_numbers = bool(cfg.get_value("combat_text", "damage_numbers", true))
+		gold_popups = bool(cfg.get_value("combat_text", "gold_popups", true))
 
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "mode", mode)
+	cfg.set_value("combat_text", "damage_numbers", damage_numbers)
+	cfg.set_value("combat_text", "gold_popups", gold_popups)
 	cfg.save(SETTINGS_PATH)

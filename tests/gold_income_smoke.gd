@@ -152,11 +152,13 @@ func _run(size: int) -> void:
 		_check(tower != null, "found a blue tower")
 		for c in all:
 			c.assist_marks.clear()
-		victim2.take_damage(1.0, blue[1], Unit.DMG_TRUE)
+		# A stun (not damage) earns the assist: damage within 15 s would make
+		# it their kill instead (ShopRules.kill_credit_window).
+		victim2.mark_cc(blue[1], 1.0, true)
 		_zero(blue)
 		victim2.hp = 1.0
 		victim2.take_damage(9999.0, tower, Unit.DMG_TRUE)
 		await _frames(1)
 		_check(absf(blue[1].gold - _kept(r.kill_gold * r.assist_gold_share)) <= 1.0,
-			"the only Voyager who hit them gets the whole assist share (%d)" % blue[1].gold)
+			"the only Voyager who stunned them gets the whole assist share (%d)" % blue[1].gold)
 		_check(blue[0].gold == 0, "a Voyager who didn't fight gets nothing")

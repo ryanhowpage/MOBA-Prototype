@@ -59,6 +59,13 @@ var player = null
 ## team id draws that team's fog of war and hides what it can't see.
 var spectating := false
 var spectate_team := -1
+## Online tournament names for the teams (blue, red, green), from the
+## server's lobby (net/competition.gd); "" keeps Blue / Red / Green. Not
+## cleared by reset(): the online client sets and clears it.
+var team_labels: Array = ["", "", ""]
+## True while an online tournament match is paused (net/competition.gd): the
+## clock and passive gold stop. The server also freezes the world.
+var paused := false
 var camera: Camera3D = null
 var world: Node3D = null
 var match_time := 0.0
@@ -156,7 +163,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not game_over:
+	if not game_over and not paused:
 		match_time += delta
 		_tick_passive_gold()
 
@@ -386,10 +393,10 @@ func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
 ## Gives `champ` gold they earned. With the team pool on, a small share
 ## (TeamRules.pool_skim) goes to their team's pool instead. `skim` false pays
 ## the full amount (objective rewards, refunds). Fractions carry over so
-## small gains aren't rounded away.
-func award_gold(champ, amount: float, skim := true) -> void:
+## small gains aren't rounded away. Returns what `champ` kept.
+func award_gold(champ, amount: float, skim := true) -> float:
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
-		return
+		return 0.0
 	var keep := amount
 	if skim and pool != null and is_team(champ.team):
 		var cut := amount * rules.pool_skim
@@ -401,6 +408,17 @@ func award_gold(champ, amount: float, skim := true) -> void:
 	var whole := int(floor(champ.gold_carry + 0.0001))
 	champ.gold += whole
 	champ.gold_carry -= whole
+	return keep
+
+
+## Pays `champ` for landing the last hit on `victim` and reports it as a
+## "last_hit_gold" fx event (the "+N gold" popup and coin sound,
+## visuals/combat_text.gd). Returns what `champ` kept.
+func award_last_hit(champ, victim, amount: float, skim := true) -> float:
+	var kept := award_gold(champ, amount, skim)
+	if kept > 0.0:
+		emit_fx("last_hit_gold", victim, null, {"champ": champ, "amount": kept})
+	return kept
 
 
 ## Passive income: every champion (players and bots, alive or dead) gets
@@ -488,6 +506,8 @@ func team_color(t: int) -> Color:
 
 ## "Blue", "Red" or "Green" ("Neutral" for anything else).
 func team_name(t: int) -> String:
+	if t >= 0 and t < team_labels.size() and str(team_labels[t]) != "":
+		return team_labels[t]
 	return TEAM_NAMES[t] if t >= 0 and t < TEAM_NAMES.size() else "Neutral"
 
 
@@ -638,7 +658,7 @@ func _on_unit_died(u, killer) -> void:
 	# A pet pays its gold to the champion who killed it: no XP, no streak.
 	if u.is_pet:
 		if killer_champ != null and killer_champ.team != u.team:
-			award_gold(killer_champ, u.gold_value)
+			award_last_hit(killer_champ, u, u.gold_value)
 		return
 
 	if u.is_champion:
@@ -658,8 +678,10 @@ func _on_unit_died(u, killer) -> void:
 			if not first_blood_taken:
 				first_blood_taken = true
 				killer_champ.stats.first_blood = true
+		# The killer's kill gold and any bounty show as one "+N gold".
+		var killer_paid := 0.0
 		if killer_champ != null:
-			award_gold(killer_champ, econ.kill_gold)
+			killer_paid += award_gold(killer_champ, econ.kill_gold)
 			var xp_gain: float = kill_xp
 			if enemy_kill:
 				xp_gain += kill_xp * comeback_share(killer_champ, u)
@@ -679,14 +701,16 @@ func _on_unit_died(u, killer) -> void:
 					c.gain_xp(bonus)
 			if bounty > 0 and (enemy_kill or not helpers.is_empty()):
 				if enemy_kill:
-					award_gold(killer_champ, bounty)
+					killer_paid += award_gold(killer_champ, bounty)
 				u.last_shutdown = bounty
+		if killer_paid > 0.0:
+			emit_fx("last_hit_gold", u, null, {"champ": killer_champ, "amount": killer_paid})
 		u.assist_marks.clear()
 		return
 
 	if u.is_monster:
 		if killer_champ != null:
-			award_gold(killer_champ, u.gold_value)
+			award_last_hit(killer_champ, u, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
 			killer_champ.stats.monsters += 1
 		# Objectives: the Relay creature, and the drone that carries the salvage.
@@ -698,7 +722,7 @@ func _on_unit_died(u, killer) -> void:
 
 	if u.is_ward:
 		if killer_champ != null and killer_champ.team != u.team:
-			award_gold(killer_champ, u.gold_value)
+			award_last_hit(killer_champ, u, u.gold_value)
 			killer_champ.stats.wards_destroyed += 1
 			# The ward's team sees who broke it for a moment (Ward.kill_reveal).
 			var reveal: float = u.get("kill_reveal") if u.get("kill_reveal") != null else 0.0
@@ -712,14 +736,19 @@ func _on_unit_died(u, killer) -> void:
 		if u is Tower or u is LaneGate:
 			for c in MatchStats.takedown_champions(u, killer_champ, u.team):
 				c.stats.towers += 1
+		# Everyone on the team is paid; the champion who landed the last hit
+		# also sees it as "+N gold".
 		for c in units:
 			if is_instance_valid(c) and c.is_champion and c.team == credited:
-				award_gold(c, u.gold_value)
+				if c == killer_champ:
+					award_last_hit(c, u, u.gold_value)
+				else:
+					award_gold(c, u.gold_value)
 		return
 
 	# Minion: gold only for the last hit.
 	if killer_champ != null and killer_champ.team != u.team:
-		award_gold(killer_champ, u.gold_value)
+		award_last_hit(killer_champ, u, u.gold_value)
 		killer_champ.cs += 1
 
 	# XP is split between nearby champions of the team that killed the minion.
@@ -785,6 +814,7 @@ func _setup_input() -> void:
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
+	_add_key("pause_match", KEY_F9)
 	_add_key("playtest_note", KEY_F3)
 	_add_key("toggle_fullscreen", KEY_F11)
 	_add_key("toggle_fullscreen", KEY_ENTER, false, true)

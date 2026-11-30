@@ -62,6 +62,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Voyager select:** Single player opens a pick screen. Click a Voyager (or use the arrow keys) in the Voyager window, which shows two rows at a time (scroll with the mouse wheel; hover a Voyager for its model and abilities, Shift + wheel steps through them), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first Voyager takes their place. The **Bots** rows under the team size let you pick each bot's Voyager ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a Voyager already on that team swaps the two. Under the bots, **Spells** picks your two utility spells (D and F; see [Utility spells](#utility-spells)): click D or F, then a spell. They follow your Voyager's class pair until you change them. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
+**Combat text:** your hits show damage numbers over the target (Kinetic orange, Energy violet, true damage white; crits are bigger and end in "!"), damage you take shows in red, and heals and shields you give or get show in green and pale blue. Every last hit you land pops "+N gold" with a coin sound. Only numbers that involve you are shown, quick hits on one target add up into one number, and at most 24 are on screen. Settings (F10) > Combat text turns damage numbers or gold popups off. Online, the server sends each player only their own numbers. Test: `godot --headless --path . res://tests/combat_text_smoke.tscn` (and `tests/combat_text_online_smoke.tscn -- --port=N` against a `--quick-draft` server).
+
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each Voyager, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your Voyager. It prints PASS/FAIL lines and exits with code 1 on any failure. `tests/talents_smoke.tscn` checks every Voyager's talents (levels, two options, real ability changes) and plays out charges, cooldown refunds, empowered stuns, drain, burns, healing cuts, cleanses, buffs and takedown resets.
 
 **Minimap test (optional):** `godot --headless --path . res://tests/minimap_smoke.tscn` clicks and drags on the minimap in a 1v1 and a 5v5 and checks the camera follows, snaps back when locked, and that right-click walks your Voyager there. Add `-- --port=N` with a server running (`res://net/server.tscn -- --port=N --quick-draft`) to check the same online.
@@ -129,6 +131,31 @@ everyone goes back to the lobby (same seats) for the next draft.
   your Voyager instead of the Voyager's name (offline too); bots show their
   Voyager's name marked "(Bot)". The server cleans names up and numbers
   duplicates ("Ryan 2"). Test: `godot --headless --path . res://tests/player_names_smoke.tscn`.
+- **Tournaments and scrims (BETA):** a server started with competition
+  options runs organized matches. `--tournament` turns on the tournament
+  draft (one ban at a time, seen by everyone, in two phases around the
+  picks: in 5v5 bans A B A B A B, picks A, B B, A A, B, bans B A B A, picks
+  B, A A, B; ban counts in `data/draft_rules.tres`) and team pauses.
+  `--series=3` (or 5) plays a best-of series and counts wins in the lobby;
+  `--team-names=Comets,Void Eaters` names the teams (shown everywhere instead
+  of Blue / Red / Green); `--password=X` keeps strangers out (type it in the
+  Multiplayer screen's Password field); `--admin-password=Y` makes whoever
+  joins with it a **referee**, who can change every lobby setting, start, and
+  pause or resume at any time (with no referee online the lobby leader holds
+  those rights). In the lobby the competition row sets the draft (Standard
+  or Tournament), the series length and team names, and resets the series.
+  **Pause:** F9 (rebindable) pauses a match for your team: 3 pauses and 5
+  minutes a team per game in a tournament draft (`--pauses` allows them in
+  standard drafts too, `--pause-seconds=N` changes the time). The world and
+  the clock freeze and orders are refused; the pausing team resumes at any
+  time, the other team after 30 s, and play restarts after a 3 s count. A
+  referee's pause only a referee can lift. **Results:** every finished match
+  is written as JSON (map, team names, draft picks and bans, winner, series
+  score, pauses and every player's stats) to `--results-dir` (default the
+  game's `user://results` folder), for brackets and stats sites. Tests:
+  `res://tests/competition_smoke.tscn` (offline) and
+  `res://tests/tournament_online_smoke.tscn` (see its header for the server
+  line).
 - **Spectate (BETA):** Multiplayer, type the address and port, press
   **Spectate** instead of Join. Spectators take no seat, don't count toward
   Ready, the lobby leader or the draft, and can't give orders. In the lobby a
@@ -276,7 +303,7 @@ Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on th
 **G** interacts with what's next to you: recapture a ruin, pick up salvage, pick up a relay cell, or use the cell you carry. **T** in your fountain starts a base teleport.
 
 - **Recapturable ruins.** A destroyed tower leaves a ruin. Stand next to it and press G to bring it back for your team (pool gold first, then your own; damage cancels the channel). Each flip costs more and comes back stronger: 300 / 450 / 675 gold at 40 / 50 / 60% strength, then x1.5 cost and +10% strength each time, no cap. Destroying a recaptured tower pays a third of what it cost. A recaptured tower never re-gates what's behind it.
-- **Salvage drones.** At 6:00 four drones spawn in their pit and fight back as a pack. Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 150 gold each and 250 to the pool. The next pack comes 5 minutes after one is taken. The first team to take three can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
+- **Salvage drones.** At 6:00 four drones spawn in their pit and fight back as a pack (1600 health, 35 Kinetic and Energy Resist, 60 damage shots). Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 250 gold each and 400 to the pool. The next pack comes 5 minutes after one is taken. The first team to take three can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
 - **Relay cells.** Each side has a major camp that drops a **Power Cell** and one that drops a **Signal Cell** (3-minute respawn). Pick one up with G. Carriers are 10% slower, show on the enemy minimap and can't recall or base-teleport; the cell drops if they die and fades 60 s after it first dropped. Power Cell: G at an empty ruin recaptures it free, G at an allied tower overloads it (+50% damage and range for 90 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it.
 - **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: your furthest standing tower in each lane, any ruin your team holds, or a beacon. 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good. Works the same online: the server sends your destinations and checks the teleport, and says why if it can't start.
 - **Team buffs.** F5 to F8, or click one in the strip on the left. Each costs 400 (pool gold first, then your own), only one runs per team at a time, and each has its own 3-minute cooldown after it ends. **Overcharge** (F5): +10% attack speed and +10 ability haste for every ally, 60 s. **Shield Lattice** (F6): every ally gets a 150 + 15 per level shield, and your towers and ruins take 25% less damage, 60 s. **Relay Sweep** (F7): the whole map is revealed for 8 s and enemy wards for 60 s. **Reinforced Wave** (F8): your next 3 waves in every lane get +30% health and damage. The strip also shows the enemy's running buff. Bots use them too, from pool gold only.
@@ -341,7 +368,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Keel | Warden (melee) | Halcyon | Tow Cable: pull an ally toward you; they take less damage | Brace: shield an ally and yourself | Anchor Drop: delayed knock-up with a slowing shockwave |
 | Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Afterburn: speed boost | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
-| Monolith | Tank (melee) | Kestrel | Grav Well: circle around you that slows | Mass Shell: shield yourself | Displacement: knock nearby enemies away |
+| Monolith | Tank (melee) | Kestrel | Grav Well: circle around you that slows and pulls enemies in | Mass Shell: shield yourself and speed up; what's left bursts when it runs out | Gravity Hook: pull enemies within 4 m in to you |
 | Null | Assassin (melee) | Drifter | Blink: instant teleport that strikes where you land and shields you | Void Edge: empowered next attack that deals more damage to wounded targets | Fade: speed boost |
 | Rime | Tank (melee) | Drifter | Ice Lance: skillshot that slows | Cryo Field: lingering zone that slows | Frost Shell: shield yourself |
 | Rivet | Fighter (melee) | Kestrel | Rivet Slam: empowered next attack | Shoulder Check: dash in, hits where you land; slows | Second Wind: speed boost |
@@ -537,6 +564,7 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Vital Cell | Component | 400 | | +150 health | Health |
 | Mag Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
 | Charge Cell | Component | 350 | | +250 mana | Mana |
+| Coolant Loop | Component | 300 | | +1.0 mana/s | Mana regen |
 | Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
 | Targeting Lens | Component | 400 | | +12% crit chance | Attack crit chance |
 | Overload Coil | Component | 450 | | +10% spell crit chance | Spell crit chance |
@@ -547,6 +575,8 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Autoloader | Advanced | 750 | Vibro Knife, Servo Gloves | +12 KIN, +15% attack speed | Kinetic and attack speed |
 | Focus Matrix | Advanced | 800 | Flux Cell, Tempo Chip | +22 NRG, +12 ability haste | Energy and ability haste |
 | Flux Battery | Advanced | 850 | Flux Cell, Charge Cell | +22 NRG, +300 mana | Energy and mana |
+| Charged Edge | Advanced | 800 | Vibro Knife, Charge Cell | +15 KIN, +250 mana | Kinetic and mana |
+| Reactor Loop | Advanced | 800 | Flux Cell, Coolant Loop | +20 NRG, +1.2 mana/s | Energy and mana regen |
 | Pulse Repeater | Completed | 1450 | Autoloader, Servo Gloves | +50% attack speed, +15 KIN | Attack much faster |
 | Hull Piercer | Completed | 1450 | Vibro Knife, Tungsten Slug | +35 KIN, 35% kinetic pen | Pierce through enemy Kinetic Resist |
 | Quantum Shiv | Completed | 1600 | Tempo Knife, Tungsten Slug | +30 KIN, +18 kinetic pen, +10 ability haste | Cut through light Kinetic Resist |
@@ -565,6 +595,10 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Drift Thrusters | Completed (boots) | 900 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
 | Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 KIN, +16% lifesteal | Heal big from attacks |
 | Fusion Lattice | Completed | 1250 | Flux Battery | +450 mana, +2.0 mana/s, +35 NRG | Never run out of mana |
+| Coolant Halo | Completed | 1350 | Reactor Loop, Coolant Loop | +45 NRG, +3.0 mana/s | Spell power, steady mana |
+| Arc Driver | Completed | 1450 | Charged Edge, Tempo Chip | +30 KIN, +350 mana, +15 ability haste | Kinetic casters with deep tanks |
+| Thermal Cutter | Completed | 1400 | Breach Knife, Coolant Loop | +20 KIN, +200 health, +2.0 mana/s | Brawl without running dry |
+| Reservoir Plating | Completed | 1350 | Vital Cell, Charge Cell, Flak Vest | +250 health, +20 Kinetic Resist, +300 mana | Tanky with mana to spare |
 | Cycle Edge | Completed | 1350 | Tempo Knife, Tempo Chip | +30 KIN, +20 ability haste, +1.0 mana/s | Hit hard, cast often |
 | Riot Gauntlet | Completed | 1500 | Breach Knife, Flak Vest | +20 KIN, +30 Kinetic Resist, +150 health | Hit back and hold ground |
 | Polarity Edge | Completed | 1500 | Breach Knife, Faraday Weave | +20 KIN, +30 Energy Resist, +150 health | Hit back against spells |

@@ -30,6 +30,11 @@ var _time := 0.0
 var riders := {}
 ## Enemies already frozen by an exit pulse -> true.
 var _frozen := {}
+## Champions who finished a ride and still stand in the mouth -> true. They
+## can't board again until they step out, so a short corridor (cast into a
+## wall or the map's edge, its end inside its own mouth) can't re-board its
+## rider every frame and hold them in place for the whole duration.
+var _landed := {}
 var _strip_mat: StandardMaterial3D
 var _chevrons: Array = []
 
@@ -80,7 +85,7 @@ func in_mouth(p: Vector3, r := 0.0) -> bool:
 
 ## True if champion `u` may ride it (team and state allow it).
 func can_ride(u) -> bool:
-	if not (is_instance_valid(u) and u.alive and u.is_champion) or riders.has(u):
+	if not (is_instance_valid(u) and u.alive and u.is_champion) or riders.has(u) or _landed.has(u):
 		return false
 	if ability != null and ability.allies_only and u.team != team:
 		return false
@@ -93,6 +98,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if not visual_only:
 		_tick_riders()
+		_tick_landed()
 		if is_open():
 			for u in Game.units:
 				if can_ride(u) and in_mouth(u.global_position, u.radius):
@@ -117,12 +123,20 @@ func _tick_riders() -> void:
 		if u.knocked:
 			continue
 		riders.erase(u)
+		_landed[u] = true
 		if Game.flat_dist(u.global_position, end) > ARRIVE or u.team != team:
 			continue
 		if ability.exit_move_speed_pct > 0.0 and ability.exit_buff_duration > 0.0:
 			u.apply_haste(ability.exit_move_speed_pct, 0.0, ability.exit_buff_duration)
 		if ability.exit_pulse_radius > 0.0 and ability.exit_pulse_stun > 0.0:
 			_pulse(u.global_position)
+
+
+## Forgets landed riders once they have stepped out of the mouth.
+func _tick_landed() -> void:
+	for u in _landed.keys():
+		if not is_instance_valid(u) or not u.alive or not in_mouth(u.global_position, u.radius):
+			_landed.erase(u)
 
 
 ## Zero-G pulse at an ally's arrival: freezes each enemy near it once.

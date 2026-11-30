@@ -203,6 +203,10 @@ func _on_unit_died(u, killer) -> void:
 		return
 	var r := TowerRuin.new()
 	r.rules = rules
+	r.origin_team = u.team
+	var info = Game.map_info.get(u.team)
+	if info is Dictionary and info.has("core_towers"):
+		r.core_tower_index = info["core_towers"].find(u)
 	Game.world.add_child(r)
 	r.global_position = Vector3(u.global_position.x, 0.0, u.global_position.z)
 	ruins.append(r)

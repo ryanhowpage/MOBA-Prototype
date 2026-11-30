@@ -26,6 +26,16 @@ extends Resource
 ## among the destroying team.
 @export var recaptured_kill_share := 0.33
 
+@export_group("Fountain turret")
+## Every map: a turret in each fountain shoots enemy Voyagers (and pets)
+## that come in, so a team can't camp the other's spawn. It can't be hit.
+## True damage per shot.
+@export var fountain_turret_damage := 400.0
+## Shots per second.
+@export var fountain_turret_attack_speed := 2.0
+## Reach from the fountain's center, in meters (the pad is 6 m across).
+@export var fountain_turret_range := 9.0
+
 @export_group("Salvage drones")
 @export var drones_first_spawn := 360.0
 ## Next pack spawns this long after the previous one is taken.

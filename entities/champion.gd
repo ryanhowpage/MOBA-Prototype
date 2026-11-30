@@ -181,6 +181,13 @@ var permanent_max_hp := 0.0
 var passive_stacks := 0
 var passive_stack_left := 0.0
 var charged_until := 0.0
+## Mass Shell (AbilityData.shield_burst_share): the shield ability whose
+## leftover bursts when the shield runs out, and the match time it must run
+## out by (a longer shield from someone else doesn't count).
+var shell_burst: AbilityData = null
+var shell_burst_until := 0.0
+## Event Horizon (PassiveData.slow_aura_radius): seconds to the next pulse.
+var _slow_aura_left := 0.0
 ## Field samples (PassiveData "Field samples"): how many this champion's
 ## team has collected for it, and the match time the next one drifts in.
 var samples_collected := 0
@@ -776,6 +783,10 @@ func _simulate(delta: float) -> void:
 		inventory.tick(delta)
 	for i in spell_cooldowns.size():
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
+	# Ability cooldowns and charges keep running while dead, like spells and items.
+	for k in cooldowns.keys():
+		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
+	_tick_charges()
 	if not alive:
 		# Last team standing: a knocked-out team never comes back.
 		if Game.is_eliminated(team):
@@ -790,9 +801,6 @@ func _simulate(delta: float) -> void:
 	_last_pos = global_position
 	_tick_relic_state()
 
-	for k in cooldowns.keys():
-		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
-	_tick_charges()
 	_tick_charge(delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
@@ -801,6 +809,8 @@ func _simulate(delta: float) -> void:
 		_tick_samples()
 	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs", "escort_aura"]:
 		_tick_aura(delta)
+	if data != null and data.passive != null and data.passive.slow_aura_radius > 0.0:
+		_tick_slow_aura(delta)
 	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
 		_phase_at = -1.0
 		if not _enemy_within(2.5):
@@ -2154,7 +2164,7 @@ func recalculate_stats() -> void:
 	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
 	move_speed = data.move_speed + float(b.get("move_speed", 0.0))
 	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
-	mana_regen = data.mana_regen + float(b.get("mana_regen", 0.0))
+	mana_regen = data.mana_regen + data.mana_regen_per_level * lv + float(b.get("mana_regen", 0.0))
 	ability_power = float(b.get("ability_power", 0.0))
 	ability_haste = float(b.get("ability_haste", 0.0))
 	lifesteal = float(b.get("lifesteal", 0.0))
@@ -2204,6 +2214,9 @@ func heal(amount: float, source = null) -> void:
 	var before := hp
 	hp = minf(max_hp, hp + amount)
 	MatchStats.record_heal(source, self, hp - before)
+	# Combat text (visuals/combat_text.gd); regen has no source and is skipped there.
+	if source != null and hp - before > 0.0:
+		Game.emit_fx("heal_gain", self, null, {"source": source, "amount": hp - before})
 	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
 		source.on_support_or_damage(self)
 
@@ -2312,6 +2325,32 @@ func _on_stasis() -> void:
 	_dash_arrive = Callable()
 
 
+## Event Horizon: every quarter second, enemies (not structures or wards)
+## within slow_aura_radius are slowed by the passive's slow_pct for a moment,
+## so the slow holds while they stay near and fades soon after they leave.
+func _tick_slow_aura(delta: float) -> void:
+	_slow_aura_left -= delta
+	if _slow_aura_left > 0.0:
+		return
+	_slow_aura_left = 0.25
+	if not alive:
+		return
+	var p: PassiveData = data.passive
+	for e in Game.enemies_of(team):
+		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+			continue
+		if Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius + e.radius:
+			continue
+		e.apply_slow(p.slow_pct, 0.5)
+
+
+func _on_shield_expired(left: float) -> void:
+	var a := shell_burst
+	shell_burst = null
+	if a != null and Game.match_time <= shell_burst_until:
+		AbilityRunner.shell_burst(self, a, left)
+
+
 func _on_knocked() -> void:
 	cancel_recall()
 	dashing = false
@@ -2319,12 +2358,36 @@ func _on_knocked() -> void:
 	move_target = null
 
 
+## A Voyager finished off by a minion, tower, monster or anything else that
+## isn't a Voyager (or a Voyager's pet) is credited to the last enemy Voyager
+## who damaged them within ShopRules.kill_credit_window seconds, so the kill
+## feed, kill gold, streaks and assists all treat it as their kill.
+func die(killer) -> void:
+	super.die(kill_credit_for(killer))
+
+
+## Who gets the kill if this Voyager dies to `killer` now.
+func kill_credit_for(killer):
+	var k = killer if (killer != null and is_instance_valid(killer)) else null
+	if k != null and (k.is_champion or k.is_pet):
+		return killer
+	var window: float = Shop.rules().kill_credit_window
+	if window <= 0.0 or last_hit_by == null or not is_instance_valid(last_hit_by):
+		return killer
+	if last_hit_by.team == team or Game.match_time - last_hit_at > window:
+		return killer
+	return last_hit_by
+
+
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
 	if _amount > 0.0:
 		_last_damaged_at = Game.match_time
-	if _source != null and is_instance_valid(_source) and _source.is_champion and _source.team != team:
-		last_hit_by = _source
+	var hitter = _source if (_source != null and is_instance_valid(_source)) else null
+	if hitter != null and hitter.is_pet and hitter.get("owner_champ") != null:
+		hitter = hitter.owner_champ
+	if hitter != null and is_instance_valid(hitter) and hitter.is_champion and hitter.team != team:
+		last_hit_by = hitter
 		last_hit_at = Game.match_time
 	Relics.on_damaged(self, _amount)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
@@ -2335,6 +2398,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 func _on_death(killer) -> void:
 	cancel_charge()
+	last_hit_by = null
+	last_hit_at = -100.0
 	deaths += 1
 	if killer != null and is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
@@ -2344,6 +2409,7 @@ func _on_death(killer) -> void:
 		pet.power_down()
 	_recast_until.clear()
 	_hunt_hits.clear()
+	shell_burst = null
 	dashing = false
 	_dash_arrive = Callable()
 	phase_until = 0.0

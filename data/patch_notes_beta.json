@@ -11,6 +11,134 @@
 			]
 		},
 		{
+			"build": "13fb958",
+			"date": "2026-11-30",
+			"commit": "13fb958",
+			"title": "Tournaments and scrims: tournament draft, team names, best-of series, pauses and referees",
+			"notes": [
+				"Tournament draft: one ban at a time that everyone sees, in two phases around the picks (5v5: bans A B A B A B, picks A, B B, A A, B, bans B A B A, picks B, A A, B).",
+				"The lobby has a competition row: draft format, best of 1, 3 or 5 with the series score, and team names that replace Blue, Red and Green everywhere in the match.",
+				"F9 pauses a tournament match for your team: 3 pauses and 5 minutes a team per game. The world and clock freeze; the pausing team resumes at any time, the other team after 30 s, with a 3 s countdown.",
+				"Servers can have a password (new Password field on the Multiplayer screen) and an admin password that makes you a referee: change every setting, start, and pause or resume at any time.",
+				"Every finished match is saved as a JSON file with the teams, draft, winner, series score and every player's stats, for brackets and stats sites.",
+				"Server options: --tournament, --series=3, --team-names=A,B, --password, --admin-password, --pauses, --results-dir.",
+				"Network protocol 46: BETA servers and clients must both be this build."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"commit": "playtest-fixes-nov29",
+			"title": "Playtest fixes from the Nov 29 Discord session",
+			"notes": [
+				"Bug fix: Astronaut's Slingshot Corridor cast into a wall or the map's edge no longer freezes him in place. The corridor was shorter than its own entrance, so he boarded it again every frame for the full 10 s (and the boost effect fired every frame). A rider now has to step out of the entrance before boarding again.",
+				"Bug fix: ability cooldowns and charges keep counting down while you're dead and waiting to respawn, like spells and item actives already did.",
+				"Bug fix: a core tower its own team recaptures at a ruin now guards the core again, so the core can't be hit while it stands. Before, rebuilt core towers never protected the core.",
+				"Kill credit: a Voyager who dies to minions, towers, monsters or anything else that isn't a Voyager now counts as killed by the last enemy Voyager who damaged them in the previous 15 s. That Voyager gets the kill, the kill gold, any bounty and their streak, it shows in the kill feed, and assists work as usual. Damage from a Voyager's pet counts as theirs.",
+				"Bug fix: right-clicking an item slot no longer opens the shop mid-fight. Right-click sells while the shop is open and does nothing otherwise; left-click still opens the item in the shop.",
+				"HUD: your items moved from the row above the ability panel to a compact 3 x 2 grid right beside it, on the left, with the ward slot at the end of the top row. The talent and stat pickers sit just above the grid.",
+				"Salvage drones are tougher and pay more: health 1100 to 1600, Kinetic and Energy Resist 25 to 35, shot damage 40 to 60, attack speed 0.8 to 0.9. The salvage now pays 250 gold to each Voyager on the team that takes it (was 150) and 400 to the team pool (was 250).",
+				"Draft: it's clearer who is banning. Every team that has a ban to make gets a thick border and a BANNING tag on its header (PICKING during picks), and the status line names the teams, for example \"Blue and Red teams are banning at the same time\" or \"Your team is banning\".",
+				"Readability: every tooltip has larger text (16 px) on a solid dark panel instead of small text over the map. Ability, passive and spell tooltips wrap cleanly beside their icon.",
+				"Readability: hover an item on the Tab scoreboard, yours or an enemy's, to see its name, whose it is, its stats and what it does.",
+				"New: fountain turrets stop spawn camping. Each team's fountain has a turret that shoots enemy Voyagers and pets within 9 m for 400 true damage twice a second. It can't be targeted or damaged, pays nothing and doesn't count as a tower. Online version 45: clients and servers must update together.",
+				"New: hover an ability icon to see its reach on the ground around your Voyager. A ring shows the cast range, with the ability's shape inside it, pointing the way you face: a strip for skillshots, hooks, waves, dashes and corridors, a fan for cones, a circle at the far end for ground-targeted areas, and a circle around you for abilities centered on you.",
+				"New: a sharp two-tone warning plays when an enemy tower starts shooting you (once per stretch of tower fire, not on every shot). Works online too.",
+				"Bots ward smarter: they no longer drop a ward where one of their team's wards already sees, and when Salvage drones are under a minute from spawning (or up), a bot near the pit wards toward it first. Jungle bots skip a pit their team already watches."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"commit": "monolith-w-speed",
+			"title": "Monolith's Mass Shell speeds him up",
+			"notes": [
+				"Monolith, W, Mass Shell: now also gives Monolith 25% move speed for 2 s, so he can close in on enemies before Gravity Hook. Shield, burst, cooldown and cost (55 mana) unchanged.",
+				"Monolith talents: Momentum Shell (which gave this speed) is replaced by Graviton Shell: Mass Shell's burst deals 50% of the shield left instead of 30%."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"title": "Floating combat text and a gold popup on every last hit",
+			"notes": [
+				"New: damage numbers. Your hits show a number over the target, colored by damage type: Kinetic orange, Energy violet, true damage white. Crits are bigger and end in \"!\".",
+				"New: damage you take shows in red (\"-120\") beside your Voyager, and heals and shields you give or get show as green \"+N\" and pale blue \"[+N]\".",
+				"New: \"+N gold\" pops over anything you last hit (minions, monsters and objectives, wards, pets, Voyagers and structures) with a new coin sound, so every last hit is easy to see and hear. A Voyager takedown shows the kill gold and any bounty together.",
+				"Teamfights stay readable: you only see numbers for damage you deal or take and heals or shields you're part of. Fast hits on the same target add up into one number, and at most 24 numbers are on screen at once. Other players' crits keep their flash and sound but no longer draw a number.",
+				"Settings (F10) has a new Combat text section: turn Damage numbers and Gold on last hits on or off. The coin sound plays either way (Interface volume).",
+				"Works online: the server sends each player only their own numbers."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"title": "Mana items for Kinetic, Energy and tank builds",
+			"notes": [
+				"New item: Coolant Loop (component, 300 gold): +1.0 mana/s. The first component that only adds mana regen.",
+				"New item: Charged Edge (advanced, 800 gold, Vibro Knife + Charge Cell): +15 KIN, +250 mana.",
+				"New item: Reactor Loop (advanced, 800 gold, Flux Cell + Coolant Loop): +20 NRG, +1.2 mana/s.",
+				"New item: Arc Driver (completed, 1450 gold, Charged Edge + Tempo Chip): +30 KIN, +350 mana, +15 ability haste. A mana pool for Kinetic Voyagers who cast a lot.",
+				"New item: Thermal Cutter (completed, 1400 gold, Breach Knife + Coolant Loop): +20 KIN, +200 health, +2.0 mana/s. For Kinetic Voyagers who cast through long fights.",
+				"New item: Coolant Halo (completed, 1350 gold, Reactor Loop + Coolant Loop): +45 NRG, +3.0 mana/s, the most mana regen of any item.",
+				"New item: Reservoir Plating (completed, 1350 gold, Vital Cell + Charge Cell + Flak Vest): +250 health, +20 Kinetic Resist, +300 mana. For tanks and engagers.",
+				"Bots: Tank and Engage bots buy Reservoir Plating, Fighter bots Thermal Cutter (instead of Riot Gauntlet) and Assassin bots Arc Driver (instead of Cycle Edge).",
+				"Recommended builds: Vesper, Beepis, Kite and Glass suggest Arc Driver; Shear and Coil suggest Thermal Cutter; Rime, Drydock, Monolith and Regolith suggest Reservoir Plating; Flashpoint, Ion, Lumen and Lodestar have a path with Coolant Halo instead of Fusion Lattice."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"commit": "monolith-rework",
+			"title": "Monolith rework: Gravity Hook, pulling Grav Well, bursting Mass Shell and a dragging Singularity",
+			"notes": [
+				"Monolith, Dense Core (passive): keeps its bonus Kinetic Resist, Energy Resist and health, and adds Event Horizon: enemies (not structures) within 2.5 m of Monolith are slowed by 10% while they stay there.",
+				"Monolith, Q, Grav Well: when it lands, every enemy it hits is now pulled up to 1.5 m in toward Monolith. Slow 40% to 35%. Damage, cooldown and cost (35 mana) unchanged. New stamp animation and sound, and the icon shows the pull.",
+				"Monolith, W, Mass Shell: when the shield runs out on its own, what's left of it bursts for 30% of that amount as energy damage to enemies within 3 m. A shield that was fully broken doesn't burst. Shield, cooldown and cost (55 mana) unchanged. New plate-lock animation and cast effect, a hexagonal burst effect and its own burst sound.",
+				"Monolith, E: Displacement is replaced by Gravity Hook. Monolith pulls every enemy within 4 m in to melee range, dealing 50 (+20 per rank) + 30% NRG energy damage and slowing them 30% for 1 s, so Grav Well always lands after it. Cooldown 14 s (-0.5 s per rank), 55 mana (unchanged). New animation, collapsing-ring effect, sound and icon.",
+				"Monolith, R, Singularity: goes off after 1 s (was 1.5 s), and while it charges it drags enemies inside toward its center at 2.4 m/s, so they can't simply walk out from the middle (from near the rim they still can). Stun, damage, range and cost (100 mana) unchanged. New charge animation, spiral drag effect, sound and icon.",
+				"Monolith's full Q, W, E and R still costs 245 mana, 52% of his level 6 pool after the mana rebalance.",
+				"Monolith talents: Inversion is now Deep Hook (Gravity Hook reaches and pulls 1.5 m farther). Event Push is now Tidal Lock (Gravity Hook stuns for 0.5 s). Collapse makes Singularity go off 0.4 s sooner (was 0.6 s, since the base charge is shorter now).",
+				"Monolith bots use Gravity Hook only on enemy Voyagers 2.5 m or more away (not on minions), then follow with Grav Well. Monolith's Voyager select description and README row match the new kit.",
+				"Online: the pulls, the Singularity drag, the animations, effects and sounds all show for every player, including Mass Shell's burst sound. Protocol version 43 on BETA."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"title": "Mana rebalance: bigger pools, regen that grows with level, cheaper high-drain abilities",
+			"notes": [
+				"Every Voyager's mana regen now grows with level instead of staying flat all match. Every mana pool is bigger, and abilities that drained mana fastest cost less. Ultimate costs are unchanged. Goal: a full Q, W, E and R costs about half your bar at level 6, and an empty bar refills in about 100 seconds without items (it used to take 2 to 3 minutes).",
+				"Astronaut: mana 320 (+24 per level) to 360 (+26), mana regen 3.2/s to 3.8/s +0.18 per level, Safety Tether (Q) costs 50 mana (was 60), Lifeline (W) costs 60 mana (was 70), Momentum Shot (E) costs 40 mana (was 55).",
+				"Ballast: mana 300 (+20 per level) to 350 (+25), mana regen 3.2/s to 3.8/s +0.18 per level, Heave (Q) costs 50 mana (was 55), Dead Weight (E) costs 45 mana (was 55).",
+				"Beepis: mana 300 (+20 per level) to 320 (+24), mana regen 3/s to 3.4/s +0.16 per level, Rail Spike (Q) costs 35 mana (was 40).",
+				"Bloom: mana 400 (+25 per level) to 420 (+28), mana regen 4.5/s to 4.6/s +0.2 per level, Graft (Q) costs 50 mana (was 65), Bark Weave (E) costs 55 mana (was 60).",
+				"Breach: mana 300 (+20 per level) to 350 (+25), mana regen 3.2/s to 3.8/s +0.18 per level, Breaching Charge (Q) costs 50 mana (was 60), Shockwave (W) costs 45 mana (was 50).",
+				"Bulkhead: mana 320 (+22 per level) to 360 (+26), mana regen 3.4/s to 3.8/s +0.18 per level, Seal Off (W) costs 45 mana (was 60), Lockdown (E) costs 55 mana (was 60).",
+				"Chorus: mana 400 (+25 per level) to 420 (+28), mana regen 4.5/s to 4.6/s +0.2 per level.",
+				"Coil: mana 280 (+20 per level) to 320 (+24), mana regen 3.2/s to 3.6/s +0.18 per level.",
+				"Cordon: mana 320 (+22 per level) to 360 (+26), mana regen 3.4/s to 3.8/s +0.18 per level, Drag Line (Q) costs 35 mana (was 50), Hard-Light Barrier (W) costs 40 mana (was 55), Stand Firm (E) costs 55 mana (was 60).",
+				"Corona: mana 380 (+25 per level) to 400 (+28), mana regen 4/s to 4.4/s +0.2 per level, Sunspot (Q) costs 45 mana (was 60), Coronal Drop (W) costs 65 mana (was 75).",
+				"Corvid: mana 280 (+24 per level) to 300 (+24), mana regen 3/s to 3.6/s +0.18 per level, Peck Swarm (Q) costs 30 mana (was 35).",
+				"Crucible: mana 320 (+22 per level) to 360 (+26), mana regen 3.4/s to 3.8/s +0.18 per level.",
+				"Drydock: mana 300 (+24 per level) to 350 (+25), mana regen 3/s to 3.8/s +0.18 per level, Rivet Gun (Q) costs 35 mana (was 40).",
+				"Flashpoint: mana 380 (+25 per level) to 400 (+28), mana regen 4/s to 4.4/s +0.2 per level, Vent Flare (Q) costs 35 mana (was 50), Plasma Bolt (W) costs 35 mana (was 50).",
+				"Glass: mana 260 (+18 per level) to 300 (+22), mana regen 3.2/s to 3.6/s +0.18 per level, Phase Knife (Q) costs 30 mana (was 40), Shatter (E) costs 35 mana (was 50).",
+				"Goobler: mana 300 (+22 per level) to 320 (+24), mana regen 3/s to 3.6/s +0.18 per level, Intercept Course (Q) costs 30 mana (was 40).",
+				"Hush: mana 280 (+20 per level) to 300 (+22), mana regen 3.4/s to 3.6/s +0.18 per level, Feedback Spike (Q) costs 30 mana (was 40), Dead Air (W) costs 40 mana (was 50).",
+				"Ion: mana 380 (+25 per level) to 400 (+28), mana regen 4/s to 4.4/s +0.2 per level, Arc Pulse (Q) costs 45 mana (was 55).",
+				"Keel: mana 320 (+22 per level) to 360 (+26), mana regen 3.4/s to 3.8/s +0.18 per level, Brace (W) costs 50 mana (was 60), Anchor Drop (E) costs 50 mana (was 60).",
+				"Kite: mana 300 (+20 per level) to 320 (+24), mana regen 3/s to 3.4/s +0.16 per level, Drone Volley (Q) costs 35 mana (was 40).",
+				"Lodestar: mana 380 (+28 per level) to 420 (+28), mana regen 3.6/s to 4.6/s +0.2 per level.",
+				"Lumen: mana 400 (+25 per level) to 420 (+28), mana regen 4.5/s to 4.6/s +0.2 per level, Glint (Q) costs 30 mana (was 45), Nanite Mend (W) costs 55 mana (was 70), Halo Field (E) costs 55 mana (was 60).",
+				"Monolith: mana 300 (+20 per level) to 350 (+25), mana regen 3.2/s to 3.8/s +0.18 per level, Grav Well (Q) costs 35 mana (was 50).",
+				"Null: mana 260 (+18 per level) to 300 (+22), mana regen 3.2/s to 3.6/s +0.18 per level, Blink (Q) costs 40 mana (was 45), Void Edge (W) costs 30 mana (was 40).",
+				"Regolith: mana 300 (+20 per level) to 350 (+25), mana regen 3.2/s to 3.8/s +0.18 per level, Seismic Charge (W) costs 35 mana (was 45).",
+				"Rime: mana 300 (+20 per level) to 350 (+25), mana regen 3.2/s to 3.8/s +0.18 per level, Ice Lance (Q) costs 35 mana (was 50).",
+				"Rivet: mana 280 (+20 per level) to 320 (+24), mana regen 3.2/s to 3.6/s +0.18 per level.",
+				"Salvor: mana 300 (+20 per level) to 350 (+25), mana regen 3.2/s to 3.8/s +0.18 per level, Tow Line (Q) costs 55 mana (was 65), Magclamp (E) costs 45 mana (was 55).",
+				"Shear: mana 280 (+20 per level) to 320 (+24), mana regen 3.2/s to 3.6/s +0.18 per level.",
+				"Spall: mana 300 (+20 per level) to 320 (+24), mana regen 3/s to 3.4/s +0.16 per level.",
+				"Vesper: mana 300 (+20 per level) to 320 (+24), mana regen 3/s to 3.4/s +0.16 per level, Longshot (Q) costs 40 mana (was 55), Proximity Mine (W) costs 40 mana (was 50).",
+				"Vigil: mana 280 (+20 per level) to 320 (+24), mana regen 3.2/s to 3.6/s +0.18 per level.",
+				"Wane: mana 380 (+25 per level) to 400 (+28), mana regen 4/s to 4.4/s +0.2 per level."
+			]
+		},
+		{
 			"date": "2026-11-29",
 			"title": "Salvor's Voyager select description matches the new kit",
 			"notes": [

@@ -542,6 +542,9 @@ func _try_ward() -> bool:
 			spots.append(pits[k])
 	for p in spots:
 		var d := Game.flat_dist(champ.global_position, p)
+		# An allied ward already watches this pit: try the next one.
+		if _ally_ward_near(p, WARD_OVERLAP + 2.0):
+			continue
 		if d < best_d:
 			best_d = d
 			best = p

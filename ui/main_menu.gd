@@ -79,6 +79,8 @@ var _port: SpinBox
 var _connect: Button
 ## Join the same server as a spectator (no seat, sees the whole map).
 var _spectate: Button
+## Server password (tournament servers), sent with Join and Spectate. Not saved.
+var _password: LineEdit
 var _host: Button
 var _host_size: SpinBox
 var _host_map: OptionButton
@@ -210,6 +212,13 @@ func _build() -> void:
 	_address.custom_minimum_size = Vector2(360, 40)
 	_address.text_submitted.connect(func(_t: String) -> void: _on_connect())
 	_join_box.add_child(_address)
+	_join_box.add_child(_caption("Password (only if the server has one)"))
+	_password = LineEdit.new()
+	_password.secret = true
+	_password.placeholder_text = "leave empty for open servers"
+	_password.custom_minimum_size = Vector2(360, 40)
+	_password.text_submitted.connect(func(_t: String) -> void: _on_connect())
+	_join_box.add_child(_password)
 	_join_box.add_child(_caption("Port"))
 	_port = SpinBox.new()
 	_port.min_value = 1
@@ -481,6 +490,7 @@ func _on_connect(spectate := false) -> void:
 	if not _name_ok():
 		return
 	_net.want_spectate = spectate
+	_net.join_password = _password.text
 	var address := _address.text.strip_edges()
 	if address == "":
 		_status.text = "Enter the server's address."

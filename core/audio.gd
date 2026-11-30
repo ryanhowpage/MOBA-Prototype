@@ -31,6 +31,10 @@ const AUDIO_EXT := ["ogg", "wav", "mp3"]
 const BUSES := ["Master", "SFX", "UI", "Music", "Voice"]
 const DEFAULT_VOLUME := {"Master": 0.8, "SFX": 1.0, "UI": 0.8, "Music": 0.6, "Voice": 1.0}
 
+## A tower that keeps shooting you only warns again after this long without a shot.
+const TOWER_WARNING_GAP_MS := 3000
+var _tower_aim_ms := -100000
+
 ## Full volume within this many meters of the listener, then it falls off.
 const NEAR_DISTANCE := 11.0
 ## Sounds farther away than this are not played at all.
@@ -73,6 +77,8 @@ const MIX := {
 	"ruin_recapture": [-3.0, 0.0, 2],
 	# UI bus (heard the same wherever the camera is).
 	"gold": [-12.0, 0.04, 3], "gold_big": [-6.0, 0.0, 2],
+	# Your last hit: a bright coin, loud enough to cut through a fight.
+	"last_hit_coin": [-5.0, 0.05, 3],
 	"level_up": [-5.0, 0.0, 1], "skill_learn": [-9.0, 0.0, 2],
 	"item_buy": [-7.0, 0.0, 2], "item_sell": [-8.0, 0.0, 2],
 	"respawn": [-6.0, 0.0, 1], "kill_enemy": [-6.0, 0.0, 2],
@@ -83,6 +89,7 @@ const MIX := {
 	"match_defeat": [-2.0, 0.0, 1], "ui_click": [-10.0, 0.04, 3],
 	"ui_hover": [-18.0, 0.04, 2], "ui_open": [-10.0, 0.0, 2],
 	"ui_close": [-10.0, 0.0, 2], "ui_error": [-10.0, 0.0, 1],
+	"tower_warning": [-4.0, 0.0, 1],
 	# Team pings (core/pings.gd): heard anywhere, two of a kind at most.
 	"ping_alert": [-7.0, 0.0, 2], "ping_danger": [-6.0, 0.0, 2],
 	"ping_on_my_way": [-8.0, 0.0, 2], "ping_missing": [-7.0, 0.0, 2],
@@ -377,6 +384,12 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if not enabled:
 		return
 	match kind:
+		"tower_aim":
+			# A tower starts shooting you: warn once, not on every shot.
+			var now := Time.get_ticks_msec()
+			if now - _tower_aim_ms > TOWER_WARNING_GAP_MS:
+				play_ui("tower_warning")
+			_tower_aim_ms = now
 		"cast":
 			var a: AbilityData = info.get("ability")
 			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)
@@ -414,6 +427,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"hooked":
 			if _heard(unit):
 				play_at("hook_hit", pos)
+		"shell_burst":
+			play_shell_burst(unit, pos)
 		"area_land":
 			play_at("area_land", pos)
 		"ward_place":
@@ -519,6 +534,15 @@ func play_passive(unit, pe: String, pos: Vector3) -> void:
 		play_at(own, pos, 0.0, "passive_proc")
 
 
+## A shield bursting as it runs out (Monolith's Mass Shell): the Voyager's
+## own champions/<id>_w_burst, else the generic area landing.
+func play_shell_burst(unit, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	var own := champion_sound(unit, "w_burst")
+	play_at(own if own != "" else "area_land", pos)
+
+
 ## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
 ## (Anchor Drop) or "cooldown_reset" (Scatter on a takedown, the Voyager's
 ## own champions/<id>_reset if it has one).
@@ -572,6 +596,8 @@ func play_net_event(ev: Dictionary) -> void:
 		"hooked":
 			if _heard(u):
 				play_at("hook_hit", pos)
+		"shell_burst":
+			play_shell_burst(u, pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":
@@ -657,13 +683,11 @@ func _on_unit_died(u, killer) -> void:
 	elif u.is_ward:
 		if _heard(u) or mine:
 			play_at("ward_destroyed", pos)
-		if mine:
-			play_ui("gold")
 	else:
+		# Your last hits ring "last_hit_coin" with their "+N gold" popup
+		# (visuals/combat_text.gd), offline and online alike.
 		if _heard(u):
 			play_at("drone_death" if u is SalvageDrone else "minion_death", pos)
-		if mine:
-			play_ui("gold")
 
 
 func _on_match_ended(winner: int) -> void:

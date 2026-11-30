@@ -5,7 +5,8 @@ extends Unit
 
 var _range_ring: MeshInstance3D
 ## Set on a tower brought back online at a ruin (core/team_systems.gd). A
-## recaptured tower never gates the structures behind it.
+## recaptured tower doesn't gate lane structures behind it; a core tower its
+## own team recaptures guards the core again (TowerRuin._guard_core).
 var is_recaptured := false
 var ruin = null
 ## Overloaded by a Power Cell: seconds left (bonus damage and range meanwhile).

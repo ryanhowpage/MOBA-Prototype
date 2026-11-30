@@ -183,6 +183,123 @@ func _test_champion(d: ChampionData) -> void:
 	for k in p.ability_order:
 		if p.abilities[k].kind == "empower":
 			await _test_attack_reset(p, enemy, k)
+	# Monolith's rework: Grav Well's pull, Singularity's drag, Mass Shell's
+	# burst and Event Horizon's slow aura.
+	for k in p.ability_order:
+		var ab: AbilityData = p.abilities[k]
+		if ab.kind == "area" and ab.land_pull > 0.0:
+			await _test_land_pull(p, enemy, ab)
+		if ab.kind == "area" and ab.drag_speed > 0.0:
+			await _test_drag(p, enemy, ab)
+		if ab.kind == "shield" and ab.shield_burst_share > 0.0:
+			await _test_shell_burst(p, enemy, ab)
+	if d.passive != null and d.passive.slow_aura_radius > 0.0:
+		await _test_slow_aura(p, enemy, d.passive)
+
+
+## A full-health enemy with no crowd control on it, rooted in place (so
+## its bot can't walk it around mid-test; roots don't stop pulls or drags).
+func _fresh_enemy(enemy) -> void:
+	_revive(enemy)
+	enemy.hp = enemy.max_hp
+	enemy.stun_time = 0.0
+	enemy.slow_time = 0.0
+	enemy.shield = 0.0
+	enemy.knocked = false
+	enemy.airborne_until = 0.0
+	enemy.root_until = Game.match_time + 30.0
+
+
+func _ready_cast(p, a: AbilityData) -> void:
+	p.cooldowns[a.key] = 0.0
+	p.mana = p.max_mana
+	p.stun_time = 0.0
+	p.shield = 0.0
+	p.shield_time = 0.0
+
+
+## Grav Well: an enemy inside the circle ends up closer to the caster after
+## it lands (pulled in, but not through the caster).
+func _test_land_pull(p, enemy, a: AbilityData) -> void:
+	var label := "%s %s" % [a.key, a.display_name]
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(minf(a.radius - 0.2, 2.6), 0, 0))
+	_ready_cast(p, a)
+	var gap := _flat(p.global_position, enemy.global_position)
+	_check(p.cast(a.key, p.global_position), label + ": casts for the pull test")
+	await _wait(a.delay + 0.45)
+	var after := _flat(p.global_position, enemy.global_position)
+	_check(after < gap - 0.5, label + ": pulls the enemy it hits in toward you (%.1f -> %.1f m)" % [gap, after])
+	_check(after >= p.radius + enemy.radius, label + ": stops at melee range (%.1f m)" % after)
+
+
+## Singularity: an enemy standing inside, trying to walk out, is dragged
+## toward the center while it charges and is still caught when it lands.
+func _test_drag(p, enemy, a: AbilityData) -> void:
+	var label := "%s %s" % [a.key, a.display_name]
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	var center := me + Vector3(5.0, 0, 0)
+	_place(enemy, center + Vector3(0, 0, a.radius * 0.4))
+	_ready_cast(p, a)
+	var start := _flat(enemy.global_position, center)
+	_check(p.cast(a.key, center), label + ": casts for the drag test")
+	await _wait(a.delay * 0.6)
+	var mid := _flat(enemy.global_position, center)
+	_check(mid < start - 0.2, label + ": drags an enemy toward the center while it charges (%.1f -> %.1f m)" % [start, mid])
+	await _wait(a.delay * 0.4 + 0.2)
+	_check(enemy.stun_time > 0.0, label + ": the dragged enemy is still caught by the stun")
+
+
+## Mass Shell: if the shield runs out with some left, enemies near the
+## caster take damage; a shield broken to zero doesn't burst.
+func _test_shell_burst(p, enemy, a: AbilityData) -> void:
+	var label := "%s %s" % [a.key, a.display_name]
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(minf(a.shield_burst_radius - 0.5, 2.0), 0, 0))
+	_ready_cast(p, a)
+	var bursts := [0]
+	var count := func(kind: String, _u, _pos, _info) -> void:
+		if kind == "shell_burst":
+			bursts[0] += 1
+	Game.fx.connect(count)
+	_check(p.cast(a.key, p.global_position), label + ": casts for the burst test")
+	await _frames(2)
+	if a.move_speed_pct > 0.0 and a.buff_duration > 0.0:
+		_check(p.haste_time > 0.0, label + ": also speeds you up (%.1f s)" % p.haste_time)
+	var hp0: float = enemy.hp
+	await _wait(a.duration + 0.3)
+	_check(bursts[0] == 1 and enemy.hp < hp0 - 1.0, label + ": what's left of the shield bursts on nearby enemies when it runs out (%d bursts, %d -> %d)" % [bursts[0], int(hp0), int(enemy.hp)])
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(1.5, 0, 0))
+	_ready_cast(p, a)
+	p.cast(a.key, p.global_position)
+	await _frames(2)
+	p.shield = 0.0
+	await _wait(a.duration + 0.3)
+	_check(bursts[0] == 1, label + ": a broken shield doesn't burst (%d bursts)" % bursts[0])
+	Game.fx.disconnect(count)
+
+
+## Event Horizon: an enemy near the Voyager is slowed; one far away isn't.
+func _test_slow_aura(p, enemy, pd: PassiveData) -> void:
+	var label := "passive %s" % pd.display_name
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(pd.slow_aura_radius * 0.6, 0, 0))
+	await _wait(0.4)
+	_check(enemy.is_slowed(), label + ": slows an enemy %.1f m away" % (pd.slow_aura_radius * 0.6))
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(pd.slow_aura_radius + 3.0, 0, 0))
+	enemy.slow_time = 0.0
+	await _wait(0.6)
+	_check(not enemy.is_slowed(), label + ": doesn't slow an enemy outside %.1f m" % pd.slow_aura_radius)
 
 
 ## attack_stacks passives (Coil's Polarity): stacks cap at `count`, only the

@@ -10,7 +10,8 @@ extends Node
 ##   falls)  --out=path.json (also write the summary there)
 ##   --items=path.json (every champion's item buys and sells with timings)
 ##   --verbose (a line a minute)  --tune=name=value (try another data/bot_tuning.tres value; repeatable)
-##   --roster-seed=N (5v5: ten random Voyagers from every data file, seeded,
+##   --feature=a,b (with --roster-seed: two of these Voyagers on opposite
+##   teams every seed, rotating)  --roster-seed=N (5v5: ten random Voyagers from every data file, seeded,
 ##   so the same N always gives the same two teams)  --swap-sides (with
 ##   --roster-seed: the same two teams on the other sides, to cancel side bias)
 ## The summary lists each team's Voyagers under "rosters" (data file names)
@@ -53,6 +54,10 @@ var _drone_kills := [0, 0, 0]
 var _delta := false
 var _roster_seed := -1
 var _swap_sides := false
+## --feature=a,b,c: with --roster-seed, Voyagers (data file names) to test.
+## Each seed puts two of them on opposite teams, rotating through the list,
+## so every featured Voyager plays often and both sides with --swap-sides.
+var _feature: PackedStringArray = PackedStringArray()
 ## Monsters each champion killed (works without post-game stats).
 var _monsters := {}
 var _first_drone_contest := -1.0
@@ -85,6 +90,8 @@ func _ready() -> void:
 			_roster_seed = a.get_slice("=", 1).to_int()
 		elif a == "--swap-sides":
 			_swap_sides = true
+		elif a.begins_with("--feature="):
+			_feature = a.get_slice("=", 1).split(",", false)
 		elif a == "--delta":
 			_delta = true
 		elif a == "--verbose":
@@ -482,6 +489,18 @@ func _pick_random_rosters() -> void:
 		var tmp = pool[i]
 		pool[i] = pool[j]
 		pool[j] = tmp
+	if _feature.size() >= 2:
+		# Featured Voyagers: seed N pits feature[N % n] against feature[N+1 % n].
+		var n := _feature.size()
+		var want := [_feature[_roster_seed % n], _feature[(_roster_seed + 1) % n]]
+		for k in 2:
+			for i in pool.size():
+				if pool[i].resource_path.get_file().get_basename() == want[k]:
+					var slot := 0 if k == 0 else 5
+					var tmp3 = pool[slot]
+					pool[slot] = pool[i]
+					pool[i] = tmp3
+					break
 	var a: Array = pool.slice(0, 5)
 	var b: Array = pool.slice(5, 10)
 	if _swap_sides:

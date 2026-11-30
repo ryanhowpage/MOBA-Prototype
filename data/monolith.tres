@@ -12,15 +12,16 @@ key = "Q"
 display_name = "Grav Well"
 kind = "area"
 cooldown = 9.0
-mana_cost = 50.0
+mana_cost = 35.0
 damage = 55.0
 ap_ratio = 0.3
 damage_type = "energy"
 cast_range = 0.0
 radius = 2.8
 delay = 0.4
-slow_pct = 0.4
+slow_pct = 0.35
 slow_duration = 1.5
+land_pull = 1.5
 damage_per_rank = 20.0
 cooldown_per_rank = -0.5
 
@@ -34,13 +35,17 @@ mana_cost = 55.0
 damage = 180.0
 ap_ratio = 0.3
 duration = 3.0
+shield_burst_share = 0.3
+shield_burst_radius = 3.0
+move_speed_pct = 0.25
+buff_duration = 2.0
 damage_per_rank = 65.0
 cooldown_per_rank = -0.5
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Displacement"
+display_name = "Gravity Hook"
 kind = "repulse"
 cooldown = 14.0
 mana_cost = 55.0
@@ -49,8 +54,10 @@ ap_ratio = 0.3
 damage_type = "energy"
 cast_range = 0.0
 speed = 16.0
-radius = 2.4
-knockback = 3.5
+radius = 4.0
+slow_pct = 0.3
+slow_duration = 1.0
+knockback = -4.0
 damage_per_rank = 20.0
 cooldown_per_rank = -0.5
 
@@ -66,7 +73,8 @@ ap_ratio = 0.5
 damage_type = "energy"
 cast_range = 8.0
 radius = 3.5
-delay = 1.5
+delay = 1.0
+drag_speed = 2.4
 stun_duration = 1.5
 damage_per_rank = 80.0
 cooldown_per_rank = -10.0
@@ -75,11 +83,14 @@ stun_per_rank = 0.25
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Dense Core"
-description = "Permanently tougher: extra Kinetic Resist, Energy Resist and health that grow with level."
+description = "Permanently tougher: extra Kinetic Resist, Energy Resist and health that grow with level. Event Horizon: enemies within 2.5 m of you are slowed by 10%."
 trigger = "always"
 effect = "stats"
 stats = {"armor": 6.0, "energy_resist": 4.0, "max_hp": 60.0}
 stats_per_level = {"armor": 0.8, "energy_resist": 0.5}
+radius = 2.5
+slow_pct = 0.1
+slow_aura_radius = 2.5
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -102,9 +113,9 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Momentum Shell"
-description = "Mass Shell also gives you 25% move speed for 3 s."
-ability_mods = {"W": {"move_speed_pct": 0.25, "buff_duration": 3.0}}
+display_name = "Graviton Shell"
+description = "Mass Shell's burst deals 50% of the shield left instead of 30%."
+ability_mods = {"W": {"shield_burst_share": 0.2}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_15_2"]
@@ -121,15 +132,15 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Inversion"
-description = "Displacement pulls enemies 2.5 m in toward you instead of throwing them away."
-ability_mods = {"E": {"knockback": -6.0}}
+display_name = "Deep Hook"
+description = "Gravity Hook reaches 1.5 m further and pulls from that far."
+ability_mods = {"E": {"radius": 1.5, "knockback": -1.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Event Push"
-description = "Displacement also stuns everyone it hits for 0.5 s."
+display_name = "Tidal Lock"
+description = "Gravity Hook also stuns everyone it hits for 0.5 s."
 ability_mods = {"E": {"stun_duration": 0.5}}
 bot_weight = 0.8
 
@@ -141,8 +152,8 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Collapse"
-description = "Singularity goes off 0.6 s sooner."
-ability_mods = {"R": {"delay": -0.6}}
+description = "Singularity goes off 0.4 s sooner."
+ability_mods = {"R": {"delay": -0.4}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
@@ -165,13 +176,14 @@ color_tint = Color(0.521, 0.360, 0.800, 1)
 title = "Walking station core"
 faction = "Kestrel"
 lore = "A derelict station's gravity core that woke up and walked to Kestrel. Monolith bends space around itself and doesn't say why it came."
-description = "Durable tank. Slow everyone near you with Grav Well, absorb damage with Mass Shell, and Displacement to throw enemies off your team."
+description = "Gravity tank that keeps enemies close. Gravity Hook drags them in, Grav Well slows and pulls them tighter, Mass Shell soaks damage, speeds you in and bursts, and Singularity drags a crowd together before it crushes them."
 max_hp = 720.0
 hp_per_level = 112.0
 hp_regen = 2.0
-max_mana = 300.0
-mana_per_level = 20.0
-mana_regen = 3.2
+max_mana = 350.0
+mana_per_level = 25.0
+mana_regen = 3.8
+mana_regen_per_level = 0.18
 attack_damage = 56.0
 ad_per_level = 3.0
 attack_speed = 0.6

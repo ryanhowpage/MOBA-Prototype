@@ -199,7 +199,8 @@ const RECIPES := {
 
 	"monolith:Q": ["9D5AFF", "CCB0FF", "gravity", "vortex", "implode", ""],
 	"monolith:W": ["785AB0", "D8C8FF", "gravity", "hex", "nova", ""],
-	"monolith:E": ["B38AFF", "FFFFFF", "gravity", "rings", "ring", ""],
+	# Gravity Hook (rework): space folds in, a ring collapsing onto Monolith.
+	"monolith:E": ["B38AFF", "FFFFFF", "gravity", "spokes", "implode", ""],
 	"monolith:R": ["792AFF", "FF6AC9", "gravity", "spiral", "pillar", ""],
 	"passive:monolith": ["886AC0", "BEA0FF", "gravity", "", "crown", ""],
 
