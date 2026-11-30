@@ -10,6 +10,11 @@ var _orbit := 0.0
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "throw:r", "W": "vanish", "E": "spin", "R": "sweep:l"}
+	death_style = "crumple"
+	death_side = -1.0
 	humanoid({"hip": 0.98, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.55, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.62})
 	# Faceted helmet: a low-poly sphere with a hard-edged visor.
 	part(sphere(0.15, 6), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.15, 1), head)

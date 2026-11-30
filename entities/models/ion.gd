@@ -11,6 +11,11 @@ var _cape: Array[Node3D] = []
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "throw:r", "W": "plant:l", "E": "sweep:r", "R": "thrust"}
+	death_style = "side"
+	death_side = -1.0
 	humanoid({"hip": 0.95, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.26, "head_r": 0.0, "arm_len": 0.58})
 	arm_swing = 0.2
 	# Deep hood with two eye points.

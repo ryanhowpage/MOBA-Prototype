@@ -12,6 +12,9 @@ var _legs: Array[Node3D] = []
 
 
 func _build() -> void:
+	# Each ability has its own pose at the end of _pose().
+	custom_casts = ["Q", "W", "E", "R"]
+	death_style = "topple"
 	hip_height = 0.5
 	stride = 0.45
 	step_scale = 1.5
@@ -56,3 +59,38 @@ func _pose(_delta: float) -> void:
 	_arms[0].position.z = 0.05 + attack_kick * 0.25
 	_arms[1].position.z = 0.05 - windup_blend * 0.1 + attack_kick * 0.1
 	_slat_mat.emission_energy_multiplier = 0.9 + cast_pulse * 4.0 + windup_blend
+
+	# Joints only the ability poses move start from rest each frame.
+	_frame.rotation.y = 0.0
+	_arms[0].rotation.x = 0.0
+	_arms[1].rotation.x = 0.0
+	_legs[0].rotation.z = 0.0
+	_legs[1].rotation.z = 0.0
+	# Each ability has its own pose over the cast pulse.
+	var t := cast_t()
+	var env := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Blast Door: the whole frame slams forward, both pistons punching.
+			var slam := ease01((t - 0.15) / 0.15)
+			_frame.rotation.x += lerpf(-0.12, 0.35, slam) * env
+			_arms[0].position.z += 0.4 * slam * env
+			_arms[1].position.z += 0.4 * slam * env
+		"W":
+			# Seal Off: turns to the ally and reaches one piston out to them.
+			_frame.rotation.y += 0.35 * env
+			_arms[1].position.z += 0.5 * env
+			_arms[1].rotation.x -= 0.4 * env
+		"E":
+			# Lockdown: hops and stamps the frame down onto the floor.
+			var hop := sin(PI * clampf(t / 0.35, 0.0, 1.0))
+			var land := ease01((t - 0.35) / 0.1)
+			_frame.position.y += (0.2 * hop - 0.15 * land) * env
+			_legs[0].rotation.z -= 0.25 * land * env
+			_legs[1].rotation.z += 0.25 * land * env
+		"R":
+			# Emergency Seal: rises tall, pistons thrown up, slats blazing.
+			_frame.position.y += 0.15 * env
+			_frame.rotation.x -= 0.12 * env
+			_arms[0].rotation.x -= 1.2 * env
+			_arms[1].rotation.x -= 1.2 * env

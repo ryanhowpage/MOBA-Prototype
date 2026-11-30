@@ -17,6 +17,10 @@ var _glove: MeshInstance3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "pull:r", "W": "bless:l", "E": "aim:r", "R": "summon"}
+	death_style = "back"
 	# The shared dark hull and team edge (mat_hull from setup()), so the suit
 	# reads like every other Voyager; the white of the suit lives in its seams.
 	humanoid({"hip": 0.92, "hip_w": 0.15, "leg_w": 0.17, "torso_w": 0.5, "torso_h": 0.55, "torso_d": 0.34, "head_r": 0.0, "arm_w": 0.13, "arm_len": 0.6})

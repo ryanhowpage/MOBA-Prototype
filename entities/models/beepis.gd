@@ -16,6 +16,9 @@ var _flame_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	# Each ability has its own pose at the end of _pose().
+	custom_casts = ["Q", "W", "E", "R"]
+	death_style = "topple"
 	_hips = pivot(Vector3(0, 0.95, 0))
 	for side in [-1.0, 1.0]:
 		var leg := pivot(Vector3(0.13 * side, 0, 0), _hips)
@@ -88,3 +91,41 @@ func _pose(_delta: float) -> void:
 	_flame_l.scale = Vector3(1.0 + burst * 0.6, flare, 1.0 + burst * 0.6)
 	_flame_r.scale = _flame_l.scale
 	_flame_mat.emission_energy_multiplier = 2.0 + burst * 4.0
+
+	# Joints only the ability poses move start from rest each frame.
+	_gun.position.y = 0.3
+	_gun.rotation.y = deg_to_rad(12.0)
+	# Each ability has its own pose over the cast pulse.
+	var t := cast_t()
+	var env := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Rail Spike: the railgun comes up to the shoulder, then kicks back.
+			var kick := ease01((t - 0.3) / 0.1) * (1.0 - ease01((t - 0.5) / 0.3))
+			_gun.position.y += 0.3 * env
+			_gun.position.z -= 0.35 * kick
+			_gun.rotation.x -= 0.3 * kick
+			_torso.rotation.y += 0.25 * env
+			_torso.rotation.x -= 0.2 * kick
+		"W":
+			# Thruster Burst: crouch, then the packs blast Beepis forward.
+			var crouch := ease01(t / 0.2)
+			_hips.position.y -= 0.18 * crouch * (1.0 - ease01((t - 0.3) / 0.3)) * env
+			_torso.rotation.x += 0.55 * env
+			_leg_l.rotation.x += 0.5 * env
+			_leg_r.rotation.x -= 0.3 * env
+		"E":
+			# Charged Slug: the gun swings muzzle-up to load, then snaps level.
+			var up := ease01(t / 0.25)
+			var down := ease01((t - 0.35) / 0.15)
+			_gun.rotation.x -= 1.3 * up * (1.0 - down) * env
+			_torso.rotation.x -= 0.15 * up * env
+		"R":
+			# Long Haul: drops to one knee and sights down the barrel.
+			var go := ease01(t * 3.0)
+			_hips.position.y -= 0.32 * go * env
+			_leg_l.rotation.x -= 1.0 * go * env
+			_leg_r.rotation.x += 0.9 * go * env
+			_gun.position.y += 0.22 * go * env
+			_gun.rotation.y -= 0.2 * go * env
+			_torso.rotation.x += 0.2 * go * env

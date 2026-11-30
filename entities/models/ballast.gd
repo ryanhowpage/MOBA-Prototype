@@ -9,6 +9,10 @@ var _load_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "lunge:r", "W": "guard", "E": "slam", "R": "leap"}
+	death_style = "forward"
 	humanoid({"hip": 0.85, "hip_w": 0.2, "leg_w": 0.22, "torso_w": 0.7, "torso_h": 0.55, "torso_d": 0.4, "head_r": 0.13, "arm_w": 0.17, "arm_len": 0.6})
 	stride = 0.4
 	lean = 0.2
