@@ -69,6 +69,31 @@ const RECIPES := {
 	"passive:corvid": ["5A5F78", "FF4A5A", "drones", "", "crown", ""],
 	# Flock Mark pop (BETA): the drones burst red and fold back as a shield.
 	"passive:corvid/flock_pop": ["FF2A44", "8A90B8", "drones", "", "burst", ""],
+	# Sable: night-watch blue blades and star specks ("nightblade").
+	"sable:Q": ["6F8DFF", "E8F0FF", "nightblade", "", "burst", ""],
+	"sable:W": ["A9BCFF", "6F8DFF", "nightblade", "", "ring", "knife"],
+	"sable:E": ["3A4FA8", "A9BCFF", "nightblade", "", "implode", ""],
+	"sable:R": ["2B3A8C", "D8E2FF", "nightblade", "reticle", "nova", ""],
+	"passive:sable": ["8FA6FF", "E8F0FF", "nightblade", "", "crown", ""],
+	"passive:sable/marks": ["6F8DFF", "FFFFFF", "nightblade", "", "ring", ""],
+	"passive:sable/detonate": ["DDE6FF", "4A63E0", "nightblade", "", "burst", ""],
+	# Ferrite: rust and iron filings, with a hot red pole ("filings").
+	"ferrite:Q": ["C98A5A", "FFB070", "filings", "", "burst", "orb"],
+	"ferrite:W": ["E0A070", "FF5A3A", "filings", "rings", "wings", ""],
+	"ferrite:E": ["B0703F", "FFD0A0", "filings", "chevrons", "spiral", ""],
+	"ferrite:R": ["8C4A2A", "FFB070", "filings", "cracks", "nova", ""],
+	"passive:ferrite": ["D49A6A", "5FA8FF", "filings", "", "ring", ""],
+	"passive:ferrite/magnetized": ["E07A3A", "FFD0A0", "filings", "", "implode", ""],
+	"passive:ferrite/repel": ["FF5A3A", "E07A3A", "filings", "", "burst", ""],
+	# Redshift: red-shifted pink streaks ("doppler").
+	"redshift:Q": ["FF5A7A", "FFD0DA", "doppler", "", "burst", ""],
+	"redshift:W": ["FF8AA0", "FFE0E8", "doppler", "", "wings", ""],
+	"redshift:E": ["D03A5A", "FF8AA0", "doppler", "", "implode", ""],
+	"redshift:R": ["B01E44", "FFB0C0", "doppler", "reticle", "pillar", ""],
+	"passive:redshift": ["FF6A88", "FFFFFF", "doppler", "", "spiral", ""],
+	"passive:redshift/afterimage": ["FF4A6A", "FFC0CC", "doppler", "", "ring", ""],
+	"passive:redshift/image_pop": ["FFC0CC", "FF4A6A", "doppler", "", "burst", ""],
+	"passive:redshift/image_swap": ["FF2A55", "FFE0E8", "doppler", "", "implode", ""],
 	# Drydock: yard-yellow sparks and welding light ("rivets").
 	"drydock:Q": ["FFC83A", "FF8A20", "rivets", "", "burst", "bolt"],
 	"drydock:W": ["FFD84A", "5FC8FF", "rivets", "grid", "pillar", ""],

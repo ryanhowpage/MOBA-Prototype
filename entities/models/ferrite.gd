@@ -1,0 +1,116 @@
+extends ChampionModel
+## Ferrite, Engage: a Kestrel ore golem. Broad and heavy, built of rust-red
+## ore plates over a dark core that glows through the seams, with boulder
+## shoulders, a small head sunk between them behind a single slit of core
+## light, and fists like ingots. A big horseshoe magnet rides on his back,
+## its poles team-lit, and a few iron filings orbit it, spinning faster when
+## he casts. Each spell has its own move: a heave of ore (Q), arms crossed
+## behind a magnetic guard while the plates lift off his skin (W), a lunge
+## along the rail (E) and a two-fisted slam (R). He crumples into a heap of
+## ore when he falls, and the magnet drops off his back.
+
+var _magnet: Node3D
+var _filings: Node3D
+var _plates: Array = []
+var _core_mat: StandardMaterial3D
+var _seam_mat: StandardMaterial3D
+var _pole_mats: Array = []
+
+
+func _build() -> void:
+	ability_anims = {"Q": "throw:r", "W": "guard", "E": "lunge:l", "R": "slam"}
+	death_style = "crumple"
+	var ore := DarkRelay.hull_mat(Color(0.48, 0.26, 0.16))
+	ore.roughness = 0.9
+	ore.metallic = 0.3
+	DarkRelay.add_rim(ore, team_color, 0.04, 2.0)
+	mat_hull = DarkRelay.hull_mat(Color(0.12, 0.08, 0.07))
+	DarkRelay.add_rim(mat_hull, team_color, 0.04, 2.0)
+	humanoid({"hip": 0.9, "hip_w": 0.18, "leg_w": 0.22, "torso_w": 0.62, "torso_h": 0.58, "torso_d": 0.42, "head_r": 0.0, "arm_w": 0.18, "arm_len": 0.64})
+	stride = 0.42
+	arm_swing = 0.25
+	lean = 0.1
+	_seam_mat = DarkRelay.glow_mat(tint.lerp(Color(1.0, 0.5, 0.2), 0.5), 1.6)
+	# Ore plates over the chest and back, the core showing through the seams.
+	for i in 6:
+		var x := -0.24 + float(i % 3) * 0.24
+		var y := 0.18 + float(i / 3) * 0.26
+		var pl := part(box(0.22, 0.2, 0.08), ore, Vector3(x, y, 0.22), Vector3(float(i % 2) * 8.0 - 4.0, 0, -12 + i * 5), Vector3.ONE, torso)
+		_plates.append(pl)
+	for i in 3:
+		part(box(0.24, 0.22, 0.08), ore, Vector3(-0.24 + i * 0.24, 0.32, -0.22), Vector3(0, 0, 8 - i * 8), Vector3.ONE, torso)
+	part(box(0.5, 0.42, 0.02), _seam_mat, Vector3(0, 0.3, 0.19), Vector3.ZERO, Vector3.ONE, torso)
+	_core_mat = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.4), 3.0)
+	part(sphere(0.1, 10), _core_mat, Vector3(0, 0.44, 0.27), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(0.6, 0.05, 0.43), mat_team, Vector3(0, 0.02, 0), Vector3.ZERO, Vector3.ONE, torso)
+	# Boulder shoulders and a small sunken head with one slit of light.
+	for s in [-1.0, 1.0]:
+		part(sphere(0.2, 8), ore, Vector3(0.38 * s, 0.62, 0), Vector3(0, 20 * s, 0), Vector3(1.0, 0.8, 1.0), torso)
+	head = pivot(Vector3(0, 0.68, 0.04), torso)
+	part(box(0.24, 0.2, 0.22), ore, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head)
+	part(box(0.16, 0.025, 0.02), mat_core, Vector3(0, 0.02, 0.115), Vector3.ZERO, Vector3.ONE, head)
+	# Ore greaves and heavy feet.
+	for leg in [leg_l, leg_r]:
+		part(box(0.26, 0.32, 0.26), ore, Vector3(0, -0.3, 0.02), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(0.28, 0.12, 0.34), mat_trim, Vector3(0, -0.86, 0.05), Vector3.ZERO, Vector3.ONE, leg)
+	# Ingot fists.
+	for h in [hand_l, hand_r]:
+		part(box(0.26, 0.2, 0.24), ore, Vector3(0, -0.08, 0), Vector3.ZERO, Vector3.ONE, h)
+		part(box(0.27, 0.03, 0.25), _seam_mat, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3.ONE, h)
+	# The horseshoe magnet on his back, with team-lit poles and orbiting filings.
+	_magnet = pivot(Vector3(0, 0.62, -0.3), torso)
+	part(torus(0.18, 0.28, 18), mat_tint, Vector3.ZERO, Vector3(90, 0, 0), Vector3(1, 1, 1), _magnet)
+	for s in [-1.0, 1.0]:
+		var pm := DarkRelay.glow_mat(team_color if s < 0.0 else Color(1.0, 0.35, 0.25), 2.4)
+		_pole_mats.append(pm)
+		part(box(0.13, 0.13, 0.13), pm, Vector3(0.23 * s, -0.2, 0), Vector3.ZERO, Vector3.ONE, _magnet)
+	_filings = pivot(Vector3(0, 0.0, -0.05), _magnet)
+	for i in 6:
+		var ang := TAU * i / 6.0
+		part(box(0.04, 0.04, 0.08), DarkRelay.hull_mat(Color(0.3, 0.3, 0.32)), Vector3(cos(ang) * 0.4, sin(ang * 2.0) * 0.08, sin(ang) * 0.4), Vector3(0, -rad_to_deg(ang), 0), Vector3.ONE, _filings)
+
+
+func _pose(delta: float) -> void:
+	pose_humanoid()
+	var env := cast_env()
+	# Basic attack: a short, heavy hook with the right ingot.
+	arm_r.rotation.x -= windup_blend * 1.3 + attack_kick * 0.5
+	arm_r.rotation.z -= windup_blend * 0.3
+	torso.rotation.y = windup_blend * 0.25 - attack_kick * 0.2
+	var spin_rate := 1.2
+	var lift := 0.0
+	var core := 3.0
+	if cast_pulse > 0.0:
+		match cast_key:
+			"Q":
+				core += 2.0 * env
+			"W":
+				# Polarity Shield: the plates lift off his skin on a field.
+				lift = 0.06 * env
+				spin_rate += 8.0 * env
+				core += 3.0 * env
+			"E":
+				spin_rate += 5.0 * env
+			"R":
+				# Slam: the magnet swings up and every seam blazes.
+				spin_rate += 10.0 * env
+				core += 6.0 * env
+	_filings.rotation.y += delta * spin_rate
+	_magnet.rotation.z = sin(time * 1.2) * 0.05 + (0.5 * env if cast_key == "R" else 0.0)
+	for i in _plates.size():
+		_plates[i].position.z = 0.22 + lift * (1.0 + float(i % 2))
+	_core_mat.emission_energy_multiplier = core + sin(time * 2.0) * 0.3
+	_seam_mat.emission_energy_multiplier = 1.6 + windup_blend * 1.0 + env * 2.0
+	for m in _pole_mats:
+		m.emission_energy_multiplier = 2.4 + env * 2.0
+	if stunned:
+		head.rotation.z = sin(time * 5.0) * 0.1
+	else:
+		head.rotation.z = 0.0
+
+
+## The magnet drops off his back as he crumples.
+func _death_extra(d: float) -> void:
+	var k := ease01(d)
+	_magnet.position = Vector3(0, 0.62 - 0.5 * k, -0.3 - 0.35 * k)
+	_magnet.rotation.x = 1.2 * k

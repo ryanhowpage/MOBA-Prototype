@@ -95,6 +95,11 @@ const MOTIFS := {
 	"carrier": {"tex": "chevron", "tex2": "ring", "g": Vector3(0, 0.3, 0), "size": 0.18, "life": 0.6, "speed": 1.6, "grow": 1.8},
 	# Orrery: little worlds and orbit rings flung outward.
 	"orbits": {"tex": "dot", "tex2": "ring", "g": Vector3.ZERO, "size": 0.16, "life": 0.9, "speed": 1.1, "radial": 2.0},
+	# Roadmap Voyagers (BETA): Sable's night blades, Ferrite's iron filings,
+	# Redshift's red-shifted streaks.
+	"nightblade": {"tex": "slash", "tex2": "star", "g": Vector3(0, -0.3, 0), "size": 0.2, "life": 0.6, "speed": 2.4, "spin": true},
+	"filings": {"tex": "square", "tex2": "ring", "g": Vector3.ZERO, "size": 0.08, "life": 0.7, "speed": 2.0, "radial": -4.0, "spin": true},
+	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -207,6 +212,19 @@ static func cast(ev: Dictionary) -> void:
 		"anchor":
 			# The drill bites: a column punching down and a crack ring.
 			pillar(root, Vector3.ZERO, rec.accent, 3.0, 0.5, maxf(float(ev.get("dl", 0.5)), 0.4))
+		"slip", "mark_step", "rail_slide":
+			# Slip, Step and Rail Slide: dashes with their Voyager's trail.
+			dash_trail(u, rec)
+		"nightfall":
+			# Dead of Night: a dark ring rolls out as far as it reaches.
+			var r := _ability_radius(u, "R", 10.0)
+			shock_ring(root, Vector3(0, 0.06, 0), rec.color, r, 0.6, 0.16)
+			shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r * 0.55, 0.45, 0.06)
+			nova(root, Vector3(0, 1.0, 0), rec.accent, 1.4, 0.5)
+		"light_delay":
+			# Light Delay: a thin red line to the marked Voyager.
+			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
+			beam(origin + Vector3(0, 1.2, 0), aim + Vector3(0, 1.0, 0), rec.color, 0.4, 0.05)
 		"blink":
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z)
@@ -424,6 +442,59 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 					burst(hit, Vector3.ZERO, rec, 1.0)
 				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.07)
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
+			return true
+		"marks":
+			# Sable's Mark: a thin blade-flash on the enemy for each new mark
+			# (StatusFx keeps the pips); nothing on Sable herself.
+			if _ok(t) and int(ev.get("n", 0)) > 0:
+				var hit := spawn_root(t.global_position + Vector3(0, 1.6 * _scale(t), 0), 0.5)
+				if hit != null:
+					flash(hit, Vector3.ZERO, rec.color, 0.45 + 0.15 * float(ev.get("n", 1)), 0.2)
+			root.queue_free()
+			return true
+		"detonate":
+			# A full set of marks detonates: a white-blue starburst on the target.
+			if _ok(t):
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
+				if hit != null:
+					nova(hit, Vector3.ZERO, rec.color, 1.3, 0.4)
+					burst(hit, Vector3.ZERO, rec, 1.0)
+			flash(root, Vector3(0.4 * sc, 1.0 * sc, 0), rec.accent, 0.6 * sc, 0.2)
+			return true
+		"magnetized":
+			# Ferrite's magnetize: filings snap onto the enemy.
+			if _ok(t):
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 0.7)
+				if hit != null:
+					var s := motif_spec(rec, "burst", 0.7, true)
+					particles(hit, s)
+					shock_ring(hit, Vector3.ZERO, rec.color, 0.9, 0.35, 0.06)
+			root.queue_free()
+			return true
+		"repel":
+			# Polarity Shield: a spark jumps from Ferrite to the magnetized attacker.
+			if _ok(t):
+				beam(u.global_position + Vector3(0, 1.1, 0), t.global_position + Vector3(0, 1.0, 0), rec.color, 0.25, 0.08)
+			shock_ring(root, Vector3.ZERO, rec.accent, 1.0 * sc, 0.3)
+			return true
+		"afterimage", "image_swap":
+			# Redshift's Lag: a pink streak from where her image stands to her.
+			if _ok(t):
+				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.0, 0), rec.color, 0.3, 0.06)
+				var g := spawn_root(t.global_position + Vector3(0, 0.05, 0), 0.5)
+				if g != null:
+					shock_ring(g, Vector3.ZERO, rec.accent, 0.9, 0.35, 0.05)
+			if pe == "image_swap":
+				nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 0.9 * sc, 0.35)
+			return true
+		"image_pop":
+			# An attack wasted on the afterimage: it shatters into streaks.
+			if _ok(t):
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0, 0), 0.8)
+				if hit != null:
+					flash(hit, Vector3.ZERO, rec.color, 1.2, 0.25)
+					burst(hit, Vector3.ZERO, rec, 1.0)
+			root.queue_free()
 			return true
 		"spellblade":
 			# Fixation charges: violet glass crawls up the arm in a quick spiral
