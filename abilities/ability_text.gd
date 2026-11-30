@@ -54,6 +54,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "Fires a shot up to %s m that hits every enemy in its line for %s damage." % [rng, dmg]
 			else:
 				s = "Fires a shot up to %s m that hits the first enemy for %s damage." % [rng, dmg]
+			if _field(a, "trail_duration", 0.0) > 0.0:
+				s += " The path it flies stays as a line for %s s that slows enemies crossing it by %d%%." % [_n(a.trail_duration), roundi(a.trail_slow_pct * 100.0)]
 		"hook":
 			var who := "every enemy in its line" if _field(a, "pierce", false) else "the first enemy hit"
 			s = "Throws a hook up to %s m. It deals %s damage to %s and pulls them %s m toward you." % [rng, dmg, who, _n(a.pull_distance)]
@@ -126,13 +128,27 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Allies on your side of it regenerate %s%% of their max health per second." % _n(a.regen_pct * 100.0)
 			if a.blocks_dashes:
 				s += " It also stops enemy dashes."
+			if not _field(a, "blocks_shots", true):
+				s = "After %s s, raises a %s m fence at the cursor (up to %s m away) for %s s. Enemy dashes stop at it (blinks still cross); shots and walkers pass." % [_n(a.delay), _n(a.wall_length), rng, dur]
+		"trail_charge":
+			s = "Charges up to %s m toward the cursor. The first enemy Voyager you reach takes %s damage and the charge stops there." % [rng, dmg]
+			if _field(a, "trail_duration", 0.0) > 0.0:
+				s += " The path you covered freezes for %s s, slowing enemies on it by %d%%." % [_n(a.trail_duration), roundi(a.trail_slow_pct * 100.0)]
+		"route_line":
+			s = "Draws a %s m route from you toward the cursor for %s s. Allied Voyagers standing on it take %s%% less damage." % [rng, dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0)]
+		"waypoint":
+			s = "Places a waypoint at the cursor (up to %s m away) for %s s. Cast again while it stands to blink to it, once." % [rng, dur]
+		"meridian_line":
+			s = "Draws a %s m line across the cursor (up to %s m away) for %s s. Allied Voyagers who cross it are%s shielded for %s for %s s, once each; enemies on it are slowed." % [_n(a.line_length), rng, dur, " cleansed and" if _field(a, "cleanses", false) else "", dmg, _n(a.shield_duration)]
 		"dock_ring":
 			s = "After %s s, builds a %s m ring around you for %s s. Enemies inside are pushed to its edge, enemy shots from outside stop at it, and allies inside heal %s%% of their max health over its duration." % [_n(a.delay), rad, dur, _ranked_scaled(a, "ring_heal_pct", "ring_heal_pct_per_rank", rank, 100.0)]
 			if a.cleanses:
 				s += " Allies inside are cleansed when it goes up."
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
-			if a.delay > 0.05:
+			if not a.deals_damage():
+				s = "After %s s, grabs every enemy in a %s m circle %s." % [_n(a.delay), rad, where]
+			elif a.delay > 0.05:
 				s = "After %s s, blasts a %s m circle %s for %s damage." % [_n(a.delay), rad, where, dmg]
 			else:
 				s = "Blasts a %s m circle %s for %s damage." % [rad, where, dmg]
@@ -142,6 +158,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " While it charges, enemies inside are dragged toward its center."
 			if _field(a, "land_pull", 0.0) > 0.0:
 				s += " Enemies hit are pulled up to %s m in toward you." % _n(a.land_pull)
+			if _field(a, "center_pull", 0.0) > 0.0:
+				s += " Enemies hit are pulled up to %s m toward its center." % _n(a.center_pull)
 		"field":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			s = "Creates a %s m zone %s that lasts %s s." % [rad, where, dur]
@@ -169,6 +187,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Your next attack within %s s deals %s bonus damage and resets your attack timer, so it comes out at once." % [dur, dmg]
 		"shield":
 			s = "Shields you for %s for %s s." % [dmg, dur]
+			if _field(a, "expire_slow_pct", 0.0) > 0.0:
+				s += " When it ends, enemies within %s m of you are slowed by %d%% for %s s." % [_n(a.expire_slow_radius), roundi(a.expire_slow_pct * 100.0), _n(a.expire_slow_duration)]
 			if _field(a, "shield_burst_share", 0.0) > 0.0:
 				s += " When it runs out, what's left bursts for %d%% of it as damage to enemies within %s m." % [roundi(a.shield_burst_share * 100.0), _n(a.shield_burst_radius)]
 			if _field(a, "root_duration", 0.0) > 0.0:
@@ -265,7 +285,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave"] \
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge"] \
 		or (a.kind == "blink" and _field(a, "blink_burst", false))
 
 

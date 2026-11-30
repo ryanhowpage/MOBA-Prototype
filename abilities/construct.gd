@@ -13,6 +13,10 @@ extends Node3D
 ##           the target's damage taken and gives it the caster's passive speed.
 ##   "flock" Corvid's Flock Strike: drones circling `target`, hitting it
 ##           `passes` times.
+##   "fence" Meridian's Fence: a segment from `a` to `b` like a wall, but it
+##           only stops enemy dashes (clip_dash); shots fly over it.
+##   "waypoint" Meridian's Waypoint: a survey marker the caster can blink to
+##           once (AbilityRunner.recast) while it stands.
 ## Each one lives `delay` + `duration` seconds. Online clients build it with
 ## visual_only (drawn, no effect); the server runs the logic.
 
@@ -53,7 +57,7 @@ var _accent := Color.WHITE
 func _ready() -> void:
 	if fx_style == "" and caster != null and is_instance_valid(caster) and ability != null:
 		fx_style = FxCatalog.key_for(caster, ability)
-	if kind == "wall":
+	if kind in ["wall", "fence"]:
 		var mid := (a + b) * 0.5
 		if caster != null and is_instance_valid(caster):
 			_side = signf(_cross(b - a, caster.global_position - a))
@@ -89,7 +93,7 @@ func _go_up() -> void:
 	_next_tick = _time
 	if _root != null:
 		_root.visible = true
-	if kind in ["wall", "ring"]:
+	if kind in ["wall", "ring", "fence"]:
 		barriers.append(self)
 	if visual_only:
 		return
@@ -159,7 +163,7 @@ func _animate(delta: float) -> void:
 		if _passes_done >= total:
 			duration = minf(duration, _time - delay + 0.2)
 	if _spin != null:
-		_spin.rotation.y += delta * (1.2 if kind == "star" else 5.0)
+		_spin.rotation.y += delta * (1.2 if kind in ["star", "waypoint"] else 5.0)
 	if kind == "link" and _beam != null:
 		if not _target_ok() or caster == null or not is_instance_valid(caster):
 			_beam.visible = false
@@ -254,6 +258,8 @@ static func blocks(shot_team: int, from: Vector3, to: Vector3, visual := false) 
 		if not is_instance_valid(c) or c.team == shot_team or c.visual_only != visual or not c._up:
 			continue
 		if c.kind == "wall":
+			if c.ability != null and not c.ability.blocks_shots:
+				continue
 			if _segments_cross(from, to, c.a, c.b):
 				return true
 		elif c.kind == "ring":
@@ -276,9 +282,9 @@ static func spark_at(pos: Vector3, col: Color) -> void:
 ## of the first enemy wall that blocks dashes (Reinforced), or `dest`.
 static func clip_dash(dash_team: int, from: Vector3, dest: Vector3) -> Vector3:
 	for c in barriers:
-		if not is_instance_valid(c) or c.team == dash_team or c.kind != "wall" or not c._up:
+		if not is_instance_valid(c) or c.team == dash_team or not (c.kind in ["wall", "fence"]) or not c._up:
 			continue
-		if c.ability == null or not c.ability.blocks_dashes:
+		if c.kind == "wall" and (c.ability == null or not c.ability.blocks_dashes):
 			continue
 		if _segments_cross(from, dest, c.a, c.b):
 			var t := _cross_t(from, dest, c.a, c.b)
@@ -411,6 +417,49 @@ func _build_visual() -> void:
 			_beam.material_override = DarkRelay.glow_mat(_col, 3.0)
 			_beam.top_level = true
 			_root.add_child(_beam)
+		"fence":
+			# Survey fence: short stakes, a taut glowing line between them and
+			# hazard tape low down, in the builder's colors (no panel: shots pass).
+			var flen := Game.flat_dist(a, b)
+			var fdir := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+			_root.rotation.y = atan2(fdir.x, fdir.z) + PI / 2.0
+			var fn := maxi(2, int(flen / 0.8) + 1)
+			for i in fn:
+				var x := -flen / 2.0 + flen * float(i) / float(fn - 1)
+				_box(Vector3(0.1, 1.1, 0.1), Vector3(x, 0.55, 0), DarkRelay.hull_mat(Color(0.3, 0.32, 0.4)))
+				_box(Vector3(0.14, 0.08, 0.14), Vector3(x, 1.12, 0), DarkRelay.glow_mat(_accent, 3.0))
+			for y in [0.35, 0.95]:
+				_box(Vector3(flen, 0.05, 0.05), Vector3(0, y, 0), DarkRelay.glow_mat(_col, 2.4))
+			_box(Vector3(flen, 0.12, 0.02), Vector3(0, 0.65, 0), DarkRelay.glow_mat(tc, 1.6))
+		"waypoint":
+			# A surveyor's marker: a tripod, a spinning diamond and a ground ring.
+			for i in 3:
+				var ang := TAU * i / 3.0
+				var leg := _box(Vector3(0.06, 1.3, 0.06), Vector3(cos(ang) * 0.25, 0.6, sin(ang) * 0.25), DarkRelay.hull_mat(Color(0.3, 0.32, 0.4)))
+				leg.rotation = Vector3(sin(ang) * 0.3, 0, -cos(ang) * 0.3)
+			_spin = Node3D.new()
+			_spin.position.y = 1.45
+			_root.add_child(_spin)
+			var dm := MeshInstance3D.new()
+			var pr := PrismMesh.new()
+			pr.size = Vector3(0.3, 0.28, 0.3)
+			dm.mesh = pr
+			dm.material_override = DarkRelay.glow_mat(_col, 3.5)
+			_spin.add_child(dm)
+			var dm2 := MeshInstance3D.new()
+			dm2.mesh = pr
+			dm2.material_override = DarkRelay.glow_mat(_col, 3.5)
+			dm2.rotation.x = PI
+			dm2.position.y = -0.28
+			_spin.add_child(dm2)
+			var wring := MeshInstance3D.new()
+			var wtm := TorusMesh.new()
+			wtm.inner_radius = 0.6
+			wtm.outer_radius = 0.7
+			wring.mesh = wtm
+			wring.material_override = DarkRelay.glow_mat(tc, 2.0)
+			wring.position.y = 0.05
+			_root.add_child(wring)
 		"flock":
 			_spin = Node3D.new()
 			_spin.position.y = 1.1

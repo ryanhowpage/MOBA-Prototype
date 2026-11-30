@@ -191,6 +191,8 @@ func _test_champion(d: ChampionData) -> void:
 			await _test_land_pull(p, enemy, ab)
 		if ab.kind == "area" and ab.drag_speed > 0.0:
 			await _test_drag(p, enemy, ab)
+		if ab.kind == "area" and ab.center_pull > 0.0:
+			await _test_center_pull(p, enemy, ab)
 		if ab.kind == "shield" and ab.shield_burst_share > 0.0:
 			await _test_shell_burst(p, enemy, ab)
 	if d.passive != null and d.passive.slow_aura_radius > 0.0:
@@ -251,7 +253,27 @@ func _test_drag(p, enemy, a: AbilityData) -> void:
 	var mid := _flat(enemy.global_position, center)
 	_check(mid < start - 0.2, label + ": drags an enemy toward the center while it charges (%.1f -> %.1f m)" % [start, mid])
 	await _wait(a.delay * 0.4 + 0.2)
-	_check(enemy.stun_time > 0.0, label + ": the dragged enemy is still caught by the stun")
+	if a.stun_duration > 0.0:
+		_check(enemy.stun_time > 0.0, label + ": the dragged enemy is still caught by the stun")
+	else:
+		_check(enemy.hp < enemy.max_hp, label + ": the dragged enemy is still caught when it lands")
+
+
+## Attract: an enemy inside the circle, off its center, is pulled toward the
+## center when it lands.
+func _test_center_pull(p, enemy, a: AbilityData) -> void:
+	var label := "%s %s" % [a.key, a.display_name]
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	var center := me + Vector3(minf(5.0, a.cast_range - 1.0), 0, 0)
+	_place(enemy, center + Vector3(0, 0, a.radius * 0.8))
+	_ready_cast(p, a)
+	var start := _flat(enemy.global_position, center)
+	_check(p.cast(a.key, center), label + ": casts for the pull test")
+	await _wait(a.delay + 0.45)
+	var after := _flat(enemy.global_position, center)
+	_check(after < start - 0.5, label + ": pulls the enemy toward its center (%.1f -> %.1f m)" % [start, after])
 
 
 ## Mass Shell: if the shield runs out with some left, enemies near the
@@ -427,6 +449,18 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			enemy.note_dash()
 		"always":
 			pass
+		"flux":
+			p.passive_stacks = 0
+			for i in pd.count:
+				p._cast_serial += 1
+				p.on_ability_hit(enemy)
+				p.on_ability_hit(enemy)
+			_check(p.passive_stacks == pd.count, label + ": one stack per cast, %d casts fill it (%d)" % [pd.count, p.passive_stacks])
+			before["gap"] = _flat(p.global_position, enemy.global_position)
+			enemy.root_until = 0.0
+			p._cast_serial += 1
+			p.on_ability_hit(enemy)
+			await _wait(0.4)
 		"flock_mark":
 			for i in pd.count + 1:
 				p.note_flock_hit(enemy)
@@ -524,6 +558,33 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				ally.shield = 0.0
 				await _wait(0.6)
 				_check(ally.shield <= 0.0, label + ": the same ally can't be escorted again right away")
+		"momentum_frost":
+			p.coma_frost = 0.0
+			p._coma_time = 0.0
+			p.move_target = p.global_position + Vector3(0, 0, -30)
+			await _wait(pd.build_time + 0.6)
+			p.move_target = null
+			ok = p.coma_frost > 0.0
+			if ok:
+				var q: AbilityData = p.abilities["Q"]
+				var boosted: AbilityData = p._coma_boost(q)
+				_check(boosted.slow_pct >= q.slow_pct + pd.slow_pct - 0.001 and p.coma_frost <= 0.0, label + ": the next ability slows %d%% more, then the frost is spent" % roundi(pd.slow_pct * 100.0))
+				_check(StatusFx.FLAGS2.has("frosted"), label + ": the frost shows online (FLAGS2)")
+		"flux_pull":
+			ok = enemy.hp < before["enemy_hp"] - 1.0 and p.passive_stacks == 0
+			_check(_flat(p.global_position, enemy.global_position) < before.get("gap", 0.0) - 0.5, label + ": the full-stack hit pulls the target toward you (%.1f -> %.1f m)" % [before.get("gap", 0.0), _flat(p.global_position, enemy.global_position)])
+		"route_haste":
+			var line := LineHazard.new()
+			line.caster = p
+			line.team = p.team
+			line.a = ally.global_position - Vector3(2, 0, 0)
+			line.b = ally.global_position + Vector3(2, 0, 0)
+			line.duration = 2.0
+			Game.world.add_child(line)
+			ally.haste_time = 0.0
+			await _wait(0.5)
+			ok = ally.haste_time > 0.0 and ally.haste_move_pct >= pd.move_speed_pct - 0.001
+			line.queue_free()
 		"repairs":
 			p.hp = p.max_hp * 0.5
 			p._last_damaged_at = -100.0
@@ -779,7 +840,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				await get_tree().process_frame
 			if a.knockup:
 				_check(was_airborne, label + ": knocks the enemy up")
-			_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.deals_damage():
+				_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.stun_duration > 0.0:
 				_check(was_stunned, label + ": stuns")
 			if a.slow_pct > 0.0:
@@ -931,6 +993,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"flock_strike":
 			await _wait(a.delay + 0.4 + a.pass_interval * a.passes + 0.3)
 			_check(enemy.hp < hp_before, label + ": the flock hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"wall" when not a.blocks_shots:
+			# Meridian's Fence: stops enemy dashes across it, not shots.
+			await _wait(a.delay + 0.1)
+			var fences: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "fence")
+			var from: Vector3 = p.global_position + fwd * (dist + 3.0)
+			var to: Vector3 = p.global_position - fwd * 1.0
+			_check(not fences.is_empty(), label + ": puts up a fence")
+			_check(not Construct.blocks(enemy.team, from + Vector3(0, 1, 0), to + Vector3(0, 1, 0)), label + ": enemy shots fly over the fence")
+			_check(_flat(Construct.clip_dash(enemy.team, from, to), to) > 0.5, label + ": an enemy dash across it stops at the fence")
+			for n in fences:
+				n.queue_free()
 		"wall":
 			await _wait(a.delay + 0.1)
 			var walls: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "wall")
@@ -988,6 +1061,62 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.hp < p_hp, label + ": you take part of the ally's damage")
 			ally.guard_time = 0.0
 			p.resist_bonus_time = 0.0
+		"trail_charge":
+			var was_stunned := false
+			var until := Time.get_ticks_msec() + 1200
+			while Time.get_ticks_msec() < until:
+				was_stunned = was_stunned or enemy.stun_time > 0.0
+				await get_tree().process_frame
+			_check(enemy.hp < hp_before, label + ": charges into the enemy Voyager and hits it (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(was_stunned, label + ": stuns the first Voyager it reaches")
+			_check(_flat(p.global_position, me) > 1.0 and _flat(p.global_position, enemy.global_position) < 2.5, label + ": stops at the Voyager it hit")
+			var trails: Array = LineHazard.live.filter(func(l): return is_instance_valid(l) and l.caster == p and l.look == "frost")
+			_check(not trails.is_empty() and trails[0].enemy_slow_pct >= a.trail_slow_pct - 0.001, label + ": the path freezes into a slowing line")
+			for l in trails:
+				l.queue_free()
+		"route_line":
+			var routes: Array = LineHazard.live.filter(func(l): return is_instance_valid(l) and l.caster == p and l.look == "route")
+			_check(not routes.is_empty() and absf(routes[0].length() - a.cast_range) < 0.5, label + ": draws a %s m route" % a.cast_range)
+			_place(ally, p.global_position + fwd * 3.0)
+			ally.damage_cut_time = 0.0
+			await _wait(0.5)
+			_check(ally.damage_cut_time > 0.0 and ally.damage_cut >= a.damage_cut_pct - 0.001, label + ": an ally on it takes %d%% less damage" % roundi(ally.damage_cut * 100.0))
+			for l in routes:
+				l.queue_free()
+		"waypoint":
+			await _frames(2)
+			var marks: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "waypoint" and not n.is_queued_for_deletion())
+			_check(marks.size() == 1, label + ": places a waypoint")
+			if marks.size() == 1:
+				var spot: Vector3 = marks[0].global_position
+				_place(p, me)
+				_check(p.can_cast(a.key) and p.cast(a.key, me), label + ": can cast again to jump to it")
+				_check(_flat(p.global_position, spot) < 0.5, label + ": blinks you to the waypoint")
+				await _frames(2)
+				_check(not is_instance_valid(marks[0]) or marks[0].is_queued_for_deletion(), label + ": the waypoint is used up")
+				_check(not p.can_cast(a.key), label + ": only once (then the cooldown)")
+		"meridian_line":
+			var lines: Array = LineHazard.live.filter(func(l): return is_instance_valid(l) and l.caster == p and l.look == "meridian")
+			_check(not lines.is_empty() and absf(lines[0].length() - a.line_length) < 1.0, label + ": draws a %s m line" % a.line_length)
+			if not lines.is_empty():
+				var l: LineHazard = lines[0]
+				var along: Vector3 = (l.b - l.a).normalized()
+				_place(ally, (l.a + l.b) * 0.5 + along * 3.0)
+				ally.shield = 0.0
+				ally.slow_time = 0.0
+				ally.slow_pct = 0.0
+				ally.apply_slow(0.3, 3.0)
+				_place(enemy, (l.a + l.b) * 0.5 - along * 3.0)
+				await _wait(0.5)
+				_check(ally.shield > 0.0, label + ": an ally who crosses it is shielded (%d)" % int(ally.shield))
+				_check(a.cleanses == false or ally.slow_time <= 0.0, label + ": and cleansed")
+				_check(enemy.slow_time > 0.0 and enemy.slow_pct >= a.slow_pct - 0.001, label + ": an enemy on it is slowed %d%%" % roundi(enemy.slow_pct * 100.0))
+				var sh: float = ally.shield
+				ally.shield = 0.0
+				await _wait(0.5)
+				_check(ally.shield <= 0.0, label + ": each ally is shielded only once (%d earlier)" % int(sh))
+			for l in lines:
+				l.queue_free()
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

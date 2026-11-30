@@ -56,6 +56,24 @@ const RECIPES := {
 	"drydock:E": ["FFB020", "FFFFFF", "rivets", "chevrons", "implode", ""],
 	"drydock:R": ["FFE070", "5FFFB0", "rivets", "hex", "nova", ""],
 	"passive:drydock": ["FFD060", "5FFFB0", "rivets", "", "ring", ""],
+	# Comet: glacier blue and white ice streaming off a comet ("comet").
+	"comet:Q": ["9FE3FF", "FFFFFF", "comet", "", "burst", "spear"],
+	"comet:W": ["C8F2FF", "7FD8FF", "comet", "cracks", "crown", ""],
+	"comet:E": ["7FD8FF", "E8FBFF", "comet", "spiral", "spiral", ""],
+	"comet:R": ["5CC8FF", "FFFFFF", "comet", "chevrons", "wings", ""],
+	"passive:comet": ["B8EEFF", "FFFFFF", "comet", "", "ring", ""],
+	# Magnetar: collapsed-star orange on bending field lines ("field").
+	"magnetar:Q": ["FF8A4D", "FFE0C8", "field", "", "ring", "bolt"],
+	"magnetar:W": ["FF6A2A", "FFD0A0", "field", "rings", "nova", ""],
+	"magnetar:E": ["FFA060", "FFFFFF", "field", "vortex", "implode", ""],
+	"magnetar:R": ["FF5A1E", "FFE8D0", "field", "spiral", "pillar", ""],
+	"passive:magnetar": ["FFB080", "FFFFFF", "field", "", "crown", ""],
+	# Meridian: pale survey blue, map crosses and grid lines ("survey").
+	"meridian:Q": ["B4CCFF", "FFFFFF", "survey", "", "wings", ""],
+	"meridian:W": ["9AB6FF", "E8EEFF", "survey", "reticle", "sigil", ""],
+	"meridian:E": ["C8D8FF", "7A9CFF", "survey", "grid", "burst", ""],
+	"meridian:R": ["8CA8FF", "FFFFFF", "survey", "waves", "pillar", ""],
+	"passive:meridian": ["D0DCFF", "FFFFFF", "survey", "", "ring", ""],
 	# Goobler and the Pickler: stellar colors on a shared "debris" motif.
 	"goobler:Q": ["FFF6E0", "FFB347", "debris", "", "burst", "star"],
 	"goobler:W": ["FFC93C", "FF8A1E", "debris", "spokes", "crown", ""],

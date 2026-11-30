@@ -171,7 +171,9 @@ signal disconnected
 ##     on rpc_hello / rpc_spectate, and "comp" in the lobby message.
 ## 47: snapshot rows carry a second status word, flags2 (mask bit 512), for
 ##     the roadmap Voyagers' statuses (StatusFx.FLAGS2).
-const PROTOCOL_VERSION := 47
+## 48: line hazards ("line" effect messages: x1, z1, x2, z2, w, dur, look),
+##     "fence" and "waypoint" constructs, and FLAGS2 "frosted" (Comet).
+const PROTOCOL_VERSION := 48
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1804,7 +1806,7 @@ func _send_combat_text(peer_id: int) -> void:
 
 
 func _on_world_child(node: Node) -> void:
-	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect:
+	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard:
 		_new_effects.append(node)
 
 
@@ -1839,7 +1841,7 @@ func _collect_effects() -> Array:
 				"delay": maxf(0.0, n.delay - n._time), "dur": n.duration, "st": n.fx_style,
 				"src": _id_of(n.caster), "dst": _id_of(n.target),
 				"sr": n.ability.radius if n.ability != null else 0.0}
-			if n.kind in ["wall", "ring", "star"]:
+			if n.kind in ["wall", "ring", "star", "fence"]:
 				# Built things show to both teams (counterplay).
 				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 				continue
@@ -1847,6 +1849,13 @@ func _collect_effects() -> Array:
 			team = n.team
 			fx = {"k": "cone", "team": team, "x": pos.x, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z,
 				"len": n.length, "ang": n.angle, "st": n.fx_style, "slow": n.ability != null and n.ability.slow_pct > 0.0}
+		elif n is LineHazard:
+			team = n.team
+			fx = {"k": "line", "team": team, "x1": n.a.x, "z1": n.a.z, "x2": n.b.x, "z2": n.b.z,
+				"w": n.width, "dur": n.time_left(), "look": n.look, "st": n.fx_style, "src": _id_of(n.caster)}
+			# Seen from either end, like a corridor.
+			out.append({"team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "fx": fx})
+			continue
 		elif n is CorridorEffect:
 			team = n.team
 			fx = {"k": "corridor", "team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,

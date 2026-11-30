@@ -17,6 +17,18 @@
 		},
 		{
 			"date": "2026-11-30",
+			"title": "New Voyagers in BETA: Comet, Magnetar and Meridian",
+			"notes": [
+				"Comet, The Long Tail (engage, melee): Ice Shard chills a line, Frost Shell shields and pulses a chill when it ends, Tail Spin throws nearby enemies back, and Long Burn charges across the fight, stunning the first enemy Voyager it reaches and freezing the path behind it so enemies crossing it are slowed. Passive Coma: moving 3 s in a straight line builds frost, and your next ability slows 25% more.",
+				"Magnetar, Field Lines (control mage): Field Line leaves a slowing line where the shot travelled, Repulse pushes divers off, Attract grabs every enemy in an area and drags them together, and Neutron Core pulls a whole fight inward before it detonates. Passive Flux: each ability that hits an enemy Voyager adds a stack; at 4 your next hit yanks the target 1.5 m toward you for bonus energy damage.",
+				"Meridian, Routes (warden): Draw Route gives allies standing on it less damage taken, Waypoint drops a marker you can recast to jump back to, Fence stops enemy dashes (blinks and shots still pass), and Prime Meridian draws a long line that cleanses and shields allies who cross it and slows enemies on it. Passive Mapped: allies on Meridian's routes move 15% faster.",
+				"All three have their own model, idle, walk, attack and death animations, a cast animation for each ability, sounds, icons, portraits, talents, recommended builds and bot support, and their lines, fences, markers and frost show online.",
+				"Kit changes from the road map: Long Burn now deals 120/180/240 (+50% NRG) to the first Voyager it hits and stops there. Flux stacks come only from enemy Voyager hits (one per cast) and last 12 s. Neutron Core's 6 m core is a 3 m radius and drags like Monolith's Singularity. Coma gives an ability with no slow a 25% slow for 1.5 s. Frost Shell's chill pulses when its 3 s end, even if the shield broke early. Prime Meridian shields for 120/200/280 (+50% NRG) for 3 s and its slow lingers 1 s. Draw Route's damage cut is 10/12/14/16%.",
+				"Bug fix: an area ability that deals no damage (such as Attract) no longer says \"for 0 damage\" in its tooltip."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Every Voyager has a separate animation for each ability and its own fall",
 			"notes": [
 				"The other 24 Voyagers now have four different cast animations too, one per ability. For example Rime throws Ice Lance, kneels for Cryo Field, braces behind Frost Shell and slams for Deep Freeze. Beepis shoulders the railgun for Rail Spike and drops to one knee for Long Haul. Lumen stands its ring up like a halo for Halo Field. Chorus bows toward the ally it heals with Patch Note.",

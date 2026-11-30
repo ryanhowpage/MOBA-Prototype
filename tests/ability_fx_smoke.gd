@@ -500,6 +500,9 @@ func _set_status(u, id: String, on: bool) -> void:
 			if "passive_stacks" in u:
 				u.passive_stacks = StatusFx.stack_cap(u) if on else 0
 				u.passive_stack_left = t
+		"frosted":
+			if "coma_frost" in u:
+				u.coma_frost = 1.0 if on else 0.0
 
 
 # ------------------------------------------------------------------ online

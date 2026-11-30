@@ -21,7 +21,7 @@ extends Node3D
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged"]
+	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged", "frosted"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -52,6 +52,8 @@ const FLAG_MARKED := 1 << 25
 ##   16-19 Ansible/Lyra/Orrery, 20-23 Oort/Gyre/Cinder,
 ##   24-27 Tachyon/Quasar/Solstice, 28-31 Perihelion/Equinox/Parsec.
 const FLAGS2 := {
+	# Comet's Coma: frost built, his next ability slows more.
+	"frosted": [0, "coma_frost"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -84,6 +86,7 @@ const COLORS := {
 	"airborne": Color("9FE8FF"),
 	"spellblade": Color("B39CFF"),
 	"charged": Color("E9B8FF"),
+	"frosted": Color("CFF6FF"),
 }
 
 var unit: Node3D
@@ -202,7 +205,7 @@ static func active(u) -> Dictionary:
 ## testable on them.
 static func stack_cap(u) -> int:
 	var d = u.get("data")
-	if d != null and d.get("passive") != null and d.passive.trigger == "attack_stacks":
+	if d != null and d.get("passive") != null and d.passive.trigger in ["attack_stacks", "flux"]:
 		return maxi(d.passive.count, 1)
 	return 5
 
@@ -527,6 +530,15 @@ func _build(id: String) -> Node3D:
 			# A white crosshair over the head: Vigil has chosen you.
 			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
 			n.add_child(Pulse.new())
+		"frosted":
+			# Comet's Coma: frost crystals spiral round the body and a pale
+			# cold mist streams off the shoulders.
+			var p := _emit(n, {"tex": "flake", "col": c, "ring": [0.45 * sc, 0.55 * sc], "pos": chest, "amount": 12,
+				"life": 0.9, "speed": 0.2, "dir": Vector3.UP, "size": 0.2, "spin": true})
+			p.tangential_accel_min = 5.0
+			p.tangential_accel_max = 5.0
+			_emit(n, {"tex": "smoke", "col": Color(c, 0.35), "sphere": 0.35 * sc, "pos": chest + Vector3(0, 0.4 * sc, 0), "amount": 8,
+				"life": 0.8, "speed": 0.3, "dir": Vector3.DOWN, "size": 0.45, "grow": 1.6})
 		"charged":
 			# Coil's Polarity at 5 charges: violet-white sparks crackle up and
 			# down both arms and a thin arc ring hums around the waist.

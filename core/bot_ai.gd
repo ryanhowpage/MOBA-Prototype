@@ -1194,6 +1194,32 @@ func _try_abilities(hp_ratio: float) -> bool:
 						hurt += 1
 				if hurt >= 2 or (hp_ratio < 0.4 and dist <= 6.0):
 					return champ.cast(k, champ.global_position)
+			"trail_charge":
+				# Long Burn: charge an enemy Voyager when healthy and not outnumbered.
+				if enemy.is_champion and dist > 3.0 and dist <= a.cast_range and hp_ratio > 0.45 \
+						and _numbers_advantage() >= 0 and not _in_enemy_tower_range(enemy.global_position, 1.0):
+					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
+			"route_line":
+				# Draw Route toward the fight so allies stand on it.
+				if enemy.is_champion and dist <= 9.0:
+					return champ.cast(k, enemy.global_position)
+			"waypoint":
+				if champ._recast_until.get(k, 0.0) > Game.match_time:
+					# Jump back to the marker when the fight turns.
+					if hp_ratio < 0.35 and dist <= 7.0:
+						return champ.cast(k, champ.global_position)
+					continue
+				# Drop the marker behind it as a fight starts: an exit.
+				if enemy.is_champion and dist <= 10.0:
+					var away: Vector3 = champ.global_position - enemy.global_position
+					away.y = 0.0
+					if away.length() < 0.1:
+						away = Vector3(1, 0, 0)
+					return champ.cast(k, Game.clamp_to_map(champ.global_position + away.normalized() * a.cast_range * 0.7))
+			"meridian_line":
+				# Prime Meridian between the team and the enemy Voyager.
+				if enemy.is_champion and dist <= a.cast_range + 3.0 and hp_ratio > 0.2:
+					return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.5))
 			"pet_leap":
 				# Send the pet at an enemy in reach (Intercept Course).
 				if dist <= a.cast_range and AbilityRunner.pet_leap_target(champ, enemy.global_position, a.cast_range) != null:

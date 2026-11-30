@@ -118,6 +118,23 @@ extends Resource
 ## wave:       a wide front `width` meters across that travels `cast_range`
 ##             meters at `speed`, hitting every enemy it passes once (Ion's
 ##             Ion Storm). A Skillshot with a flat front; see skillshot.gd.
+## trail_charge: charges toward the cursor up to cast_range at `speed`. The
+##             first enemy Voyager it reaches takes `damage` and is stunned
+##             for stun_duration, and the charge stops there. The path it
+##             covered freezes into a line hazard (abilities/line_hazard.gd)
+##             trail_width wide for trail_duration seconds that slows enemies
+##             on it by trail_slow_pct (Comet's Long Burn).
+## route_line: draws a line cast_range long from the caster toward the cursor,
+##             trail_width wide, for `duration` seconds. Allied Voyagers on it
+##             take damage_cut_pct less damage (Meridian's Draw Route).
+## waypoint:  places a marker at the cursor (up to cast_range) for `duration`
+##             seconds; casting again while it stands blinks the caster to it
+##             once (Meridian's Waypoint).
+## meridian_line: a line line_length long across the cursor (up to cast_range
+##             away), trail_width wide, for `duration` seconds. Allied Voyagers
+##             who cross it are cleansed (with `cleanses`) and shielded for
+##             `damage` once each; enemies on it are slowed by slow_pct
+##             (Meridian's Prime Meridian).
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
@@ -140,7 +157,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -379,6 +396,35 @@ extends Resource
 @export var shield_burst_share := 0.0
 @export var shield_burst_radius := 3.0
 
+@export_group("Lines and routes (BETA)")
+## skillshot: where the shot stops (a hit or its full range), the path it
+## flew stays on the ground as a line hazard for this many seconds that slows
+## enemies crossing it by trail_slow_pct (Magnetar's Field Line).
+## trail_charge: how long the frozen path lasts.
+@export var trail_duration := 0.0
+## Line hazards (trail, route, meridian): how wide the line is.
+@export var trail_width := 1.2
+## Line hazards: the slow on enemies standing on the line, and how long it
+## lingers after they step off.
+@export var trail_slow_pct := 0.0
+@export var trail_slow_linger := 0.6
+## meridian_line: the line's length (it runs across the cast direction).
+@export var line_length := 20.0
+## shield: when its duration ends, enemies within expire_slow_radius of the
+## caster are slowed by expire_slow_pct for expire_slow_duration (Comet's
+## Frost Shell). 0 = nothing.
+@export var expire_slow_pct := 0.0
+@export var expire_slow_radius := 2.5
+@export var expire_slow_duration := 1.5
+## area: when it lands, every enemy it hit is pulled up to this many meters
+## toward the circle's center (Magnetar's Attract). 0 = none.
+@export var center_pull := 0.0
+## meridian_line: how long the shield on allies who cross it lasts.
+@export var shield_duration := 2.5
+## wall: enemy shots stop at it. False makes it a fence that only stops
+## enemy dashes (Meridian's Fence).
+@export var blocks_shots := true
+
 @export_group("Pets")
 ## pet_leap: a second ram right after the first, for this share of its damage
 ## (0 = one ram).
@@ -524,13 +570,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave"] or (kind == "blink" and blink_burst)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge"] or (kind == "blink" and blink_burst)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike"] \
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 

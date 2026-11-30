@@ -251,7 +251,7 @@ func _draw_passive(font: Font) -> void:
 		for i in n:
 			var px := r.position.x + 4 + i * (r.size.x - 8) / n
 			draw_rect(Rect2(px, r.end.y - 7, (r.size.x - 8) / n - 2, 4), COL_PASSIVE if i < champ.attack_counter else Color(0.25, 0.22, 0.32))
-	elif p.trigger == "attack_stacks":
+	elif p.trigger in ["attack_stacks", "flux"]:
 		# Charges built by attacks (Coil's Polarity): pips plus the count,
 		# both bright at full charge, and a bar for the time left on them.
 		var n := maxi(p.count, 1)
