@@ -3,6 +3,16 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Esc opens Settings in a match",
+			"notes": [
+				"Esc now opens and closes Settings during a match, offline and online (F10 still works too). Leave Match is a new button at the bottom of Settings; it opens the same Leave Match / Quit To Desktop / Stay box as before.",
+				"Esc still closes whatever is open first: the shop, the shop search box, the playtest note, Key Bindings and the leave box. Only when nothing is open does it toggle Settings.",
+				"Fix: Esc now cancels a pending ward placement, base teleport pick or attack-move click instead of ignoring it.",
+				"The controls reminder and Key Bindings list show the new Esc behavior."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Pair bond chips sit right on the ability bar",
 			"notes": [
 				"HUD: your pair bond chips now sit directly above the ability bar, instead of floating about 100 pixels higher over the play area."

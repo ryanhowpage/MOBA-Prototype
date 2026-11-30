@@ -257,7 +257,7 @@ func _set_help_expanded(on: bool) -> void:
 	if not on:
 		_help.text = _keep_hints_whole(["%s: playtest note   %s: show controls" % [_k("playtest_note"), _k("toggle_controls")]])
 		return
-	var menu_keys := "Esc: leave the match" if online else "%s: Voyager select (restarts)   Esc: main menu" % _k("champion_select")
+	var menu_keys := "" if online else "%s: Voyager select (restarts)   " % _k("champion_select")
 	_help.text = _keep_hints_whole([
 		"Right-click: move / attack   %s + left-click: attack-move   %s: stop" % [_k("attack_move"), _k("stop")],
 		"%s: abilities at cursor   %s: learn a rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
@@ -274,7 +274,7 @@ func _set_help_expanded(on: bool) -> void:
 				("   %s (hold): newest alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
-		menu_keys + "   %s: settings and key bindings" % _k("audio_settings"),
+		menu_keys + "Esc or %s: settings, key bindings and Leave Match" % _k("audio_settings"),
 		"%s: send a playtest note (with a screenshot)   %s: hide controls" % [_k("playtest_note"), _k("toggle_controls")],
 	])
 

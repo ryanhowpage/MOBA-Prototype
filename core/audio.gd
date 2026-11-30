@@ -251,6 +251,12 @@ func open_settings() -> void:
 		_settings_panel.set_open(true)
 
 
+## Opens or closes the Settings panel (Esc in a match, F10 anywhere).
+func toggle_settings() -> void:
+	if _settings_panel != null:
+		_settings_panel.toggle()
+
+
 # --------------------------------------------------------------- playing
 
 ## Plays `sound` in 3D at `pos` on the SFX bus. Returns the player or null.

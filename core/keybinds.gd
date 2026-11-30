@@ -81,7 +81,7 @@ const ACTIONS := [
 ]
 
 ## Shown in the menu but not editable.
-const FIXED := {"main_menu": "Esc: leave the match / close menus"}
+const FIXED := {"main_menu": "Esc: settings in a match (Leave Match is there) / close menus"}
 
 ## Keys that only modify another key; a capture waits for the real key.
 const MODIFIER_KEYS := [KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META]

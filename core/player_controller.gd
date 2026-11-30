@@ -168,6 +168,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Keybinds.pressed(event, "restart"):
 			get_tree().reload_current_scene()
 		return
+	# Esc cancels a pending pick (ward preview, base teleport, attack-move)
+	# before it can open Settings.
+	if event.is_action_pressed("main_menu") and (_ward_preview != null or teleport_picking or _awaiting_attack_move):
+		if _ward_preview != null:
+			_ward_preview.queue_free()
+			_ward_preview = null
+		teleport_picking = false
+		_awaiting_attack_move = false
+		get_viewport().set_input_as_handled()
+		return
 
 	# Left and right click move, attack and pick; the wheel zooms. Other mouse
 	# buttons (middle, back, forward) can be bound to actions below.

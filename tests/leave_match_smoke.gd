@@ -1,10 +1,13 @@
 extends Node
-## Headless test for leaving a match from the Esc menu (ui/leave_prompt.gd):
+## Headless test for Esc in a match and leaving it (ui/audio_settings.gd,
+## ui/leave_prompt.gd):
 ##   godot --headless --path . res://tests/leave_match_smoke.tscn
 ## Add `-- --port=N` with a server running to check the same online:
 ##   godot --headless --path . res://net/server.tscn -- --port=N --quick-draft &
-## Checks, offline and online: Esc opens the box with Leave Match, Quit to
-## Desktop and Stay; Esc again closes it; when the main menu can't be loaded
+## Checks, offline and online: Esc opens Settings and Esc closes it; Esc
+## closes the shop or cancels attack-move before it opens Settings (offline);
+## Settings > Leave Match opens the box with Leave Match, Quit to Desktop and
+## Stay; Esc closes the box; when the main menu can't be loaded
 ## (the game's files were replaced mid-match), Leave Match keeps you in the
 ## match (still connected online, so you can keep playing) and the box says
 ## why, hides Leave Match and offers Quit to Desktop; clicking Leave Match
@@ -25,6 +28,10 @@ func _start() -> void:
 	get_tree().create_timer(150.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
+	# Headless runs skip the Settings panel; make one like the game does.
+	if Audio._settings_panel == null:
+		Audio._settings_panel = load("res://ui/audio_settings.gd").new()
+		Audio.add_child(Audio._settings_panel)
 	var port := 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--port="):
@@ -89,16 +96,69 @@ func _prompt(world: Node) -> LeavePrompt:
 	return null
 
 
+func _find_hud(world: Node) -> Hud:
+	for c in world.get_children():
+		if c is Hud:
+			return c
+	return null
+
+
+func _find_controller(world: Node) -> PlayerController:
+	for c in world.get_children():
+		if c is PlayerController:
+			return c
+	return null
+
+
 func _scene() -> String:
 	var s = get_tree().current_scene
 	return s.scene_file_path if s != null else ""
 
 
-## The Esc box in `world`: buttons, closing, a failed leave, then a real one.
+func _settings() -> AudioSettings:
+	return Audio._settings_panel
+
+
+## Esc opens Settings; its Leave Match button opens the leave box.
+func _open_prompt(world: Node) -> LeavePrompt:
+	if not _settings().is_open():
+		await _key(KEY_ESCAPE)
+	await _frames(2)
+	var b: Button = _settings().find_child("SettingsLeaveMatch", true, false)
+	if b == null or not b.visible:
+		return null
+	await _click(b)
+	await _frames(1)
+	return _prompt(world)
+
+
+## Esc in `world`: Settings, closing panels first, the leave box's buttons,
+## closing, a failed leave, then a real one.
 func _exercise(world: Node, label: String) -> void:
 	await _key(KEY_ESCAPE)
-	var p := _prompt(world)
-	_check(p != null, "%s: Esc opens the leave box" % label)
+	await _frames(1)
+	_check(_settings().is_open() and _prompt(world) == null, "%s: Esc opens Settings" % label)
+	var lb: Button = _settings().find_child("SettingsLeaveMatch", true, false)
+	_check(lb != null and lb.visible, "%s: Settings has Leave Match in a match" % label)
+	await _key(KEY_ESCAPE)
+	await _frames(1)
+	_check(not _settings().is_open(), "%s: Esc closes Settings" % label)
+
+	var hud := _find_hud(world)
+	if hud != null and label == "offline":
+		hud._shop.show()
+		await _key(KEY_ESCAPE)
+		await _frames(1)
+		_check(not hud._shop.visible and not _settings().is_open(), "%s: Esc closes the shop first, without opening Settings" % label)
+		var pc := _find_controller(world)
+		if pc != null:
+			pc._awaiting_attack_move = true
+			await _key(KEY_ESCAPE)
+			await _frames(1)
+			_check(not pc._awaiting_attack_move and not _settings().is_open(), "%s: Esc cancels attack-move first" % label)
+
+	var p := await _open_prompt(world)
+	_check(p != null and not _settings().is_open(), "%s: Settings > Leave Match opens the leave box" % label)
 	if p == null:
 		return
 	await _frames(2)
@@ -112,8 +172,7 @@ func _exercise(world: Node, label: String) -> void:
 
 	# The build changed on disk: the menu can't be loaded.
 	LeavePrompt.menu_path = "res://missing_menu_for_test.tscn"
-	await _key(KEY_ESCAPE)
-	p = _prompt(world)
+	p = await _open_prompt(world)
 	await _frames(2)
 	await _click(p.find_child("LeaveMatch", true, false))
 	await _frames(5)
@@ -128,8 +187,7 @@ func _exercise(world: Node, label: String) -> void:
 		await _key(KEY_ESCAPE)
 	LeavePrompt.menu_path = "res://menu.tscn"
 
-	await _key(KEY_ESCAPE)
-	p = _prompt(world)
+	p = await _open_prompt(world)
 	await _frames(2)
 	await _click(p.find_child("LeaveMatch", true, false))
 	await _wait(0.5)
