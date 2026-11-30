@@ -50,6 +50,10 @@ if command -v ufw >/dev/null; then
 	ufw allow OpenSSH
 	# ufw rejects apostrophes in rule comments.
 	ufw allow $PORT/udp comment "Ryans Relay $INST"
+	# Replay downloads (--replay-share) use TCP on the same port number.
+	if grep -qE '^EXTRA_ARGS=.*--replay-share' /etc/moba/$INST.env; then
+		ufw allow $PORT/tcp comment "Ryans Relay $INST replays"
+	fi
 	if [ "$INST" = main ]; then
 		ufw delete allow 7778/udp >/dev/null 2>&1 || true
 	fi

@@ -107,3 +107,21 @@ without Ryan's PC. It never shares a machine with LIVE.
 - **On the box:** the instance is `beta` (`moba-server@beta`, `/opt/moba/beta`,
   `/etc/moba/beta.env`). `~/playtest-monitor.sh` (see its header) watches
   that instance during a playtest.
+- **Replays:** `beta.env` sets `EXTRA_ARGS=--record --replay-share
+  --replay-keep=200`. Every match is saved to
+  `/home/moba/.local/share/godot/app_userdata/Ryan's Relay BETA/replays/`
+  (the newest 200 are kept), and players download them from the BETA client
+  (Multiplayer > Replays > *Get replays from the BETA server*) over TCP 7778.
+  On a box set up before this, turn it on once as root:
+
+  ```sh
+  curl -fsSL -o /etc/systemd/system/moba-server@.service \
+    https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/moba-server@.service
+  grep -q '^EXTRA_ARGS=' /etc/moba/beta.env || \
+    echo 'EXTRA_ARGS=--record --replay-share --replay-keep=200' >> /etc/moba/beta.env
+  ufw allow 7778/tcp comment "Ryans Relay beta replays"
+  systemctl daemon-reload && systemctl restart moba-server@beta
+  ```
+
+  Downloads need a BETA build with replay sharing; an older build ignores
+  the options it doesn't know (one with replays still records).
