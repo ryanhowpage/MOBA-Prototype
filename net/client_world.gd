@@ -304,6 +304,12 @@ func _make_unit(d: Dictionary):
 			if c != null:
 				c.player_name = str(d.get("ign", ""))
 			return c
+		"decoy":
+			u = Decoy.new()
+			u.setup_puppet(team, DedicatedServer.load_champion(str(d.get("data", ""))), d.get("max_hp", 600.0),
+				int(d.get("lv", 1)), str(d.get("label", "")))
+			u.unit_name = d.name
+			return _add_puppet(u, d.id, Vector3(d.x, 0.0, d.z))
 		"pet":
 			var owner_data := DedicatedServer.load_champion(str(d.get("data", "")))
 			if owner_data == null or owner_data.pet == null:
@@ -899,6 +905,47 @@ func _on_effects(effects: Array) -> void:
 				l.caster = _units.get(fx.get("src", 0))
 				l.visual_only = true
 				add_child(l)
+			"mirror":
+				var known = Mirror.by_id(int(fx.get("id", 0)))
+				if known != null and known.visual_only:
+					known.duration = fx.dur
+					known.refresh()
+					continue
+				var m := Mirror.new()
+				m.team = fx.team
+				m.duration = fx.dur
+				m.mirror_id = int(fx.get("id", 0))
+				m.fx_style = fx.get("st", "")
+				m.caster = _units.get(fx.get("src", 0))
+				m.visual_only = true
+				add_child(m)
+				m.global_position = Vector3(fx.x, 0.0, fx.z)
+			"beam":
+				var b := LightBeam.new()
+				b.team = fx.team
+				b.start = Vector3(fx.x, 0.0, fx.z)
+				b.end = Vector3(fx.x2, 0.0, fx.z2)
+				b.width = fx.w
+				b.delay = fx.delay
+				b.flash_only = fx.get("fo", false)
+				b.branches = false
+				b.fx_style = fx.get("st", "")
+				b.visual_only = true
+				add_child(b)
+			"dome":
+				var dm := VisionDome.new()
+				dm.team = fx.team
+				dm.radius = fx.r
+				dm.duration = fx.dur
+				dm.blind = fx.get("bl", false)
+				dm.conceal = fx.get("cc", false)
+				dm.fx_style = fx.get("st", "")
+				if fx.get("slow", false):
+					dm.ability = AbilityData.new()
+					dm.ability.slow_pct = 0.3
+				dm.visual_only = true
+				add_child(dm)
+				dm.global_position = Vector3(fx.x, 0.0, fx.z)
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).

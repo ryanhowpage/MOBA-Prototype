@@ -587,10 +587,25 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	_on_damaged(dmg, source)
 	if src != null:
 		src._on_damage_dealt(self, dealt, kind)
+	_after_hit(dealt, src, kind)
+	if hp <= 0.0 and alive and _on_lethal(source):
+		# Saved (Mirage's Shimmer): it stays at 1 health.
+		hp = maxf(hp, 1.0)
 	if hp <= 0.0:
 		hp = 0.0
 		die(source)
 	return dealt
+
+
+## After every hit that landed (Albedo reflects energy damage). Overridden.
+func _after_hit(_dealt: float, _src, _kind: int) -> void:
+	pass
+
+
+## A hit is about to kill this unit. Return true to keep it alive at 1
+## health (Champion: an allied Mirage's Shimmer). Overridden.
+func _on_lethal(_killer) -> bool:
+	return false
 
 
 ## Raises this unit's shield to at least `amount` for at least `duration`

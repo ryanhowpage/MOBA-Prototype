@@ -241,8 +241,32 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " and knocks them %s m away." % _n(a.knockback)
 			else:
 				s += "."
+		"mirror":
+			s = "Sets a mirror at the cursor (up to %s m away) for %s s. Up to %d stand at once; a new one replaces the oldest." % [rng, dur, _field(a, "max_mirrors", 2)]
+		"mirror_step":
+			s = "Blinks to your mirror nearest the cursor (within %s m) and refreshes its timer." % rng
+		"laser":
+			s = "After %s s, fires a %s m beam toward the cursor that pierces every enemy in it for %s damage. Each of your mirrors it passes sends a branch up to %s m toward the nearest enemy Voyager." % [_n(a.delay), rng, dmg, _n(_field(a, "branch_range", 14.0))]
+		"mirror_plate":
+			s = "For %s s, the next enemy skillshot that reaches you flies back at whoever threw it." % dur
+		"dome":
+			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
+			s = "Raises a %s m dome %s for %s s." % [rad, where, dur]
+			if _field(a, "dome_blind", false):
+				s += " Enemies inside can't see out of it"
+				if a.damage > 0.0 or a.ap_ratio > 0.0 or _field(a, "max_hp_ratio", 0.0) > 0.0:
+					s += ", take %s damage when it goes up" % dmg
+				s += "."
+			if _field(a, "dome_conceal", false):
+				s += " Allies inside are hidden from enemies outside it and heal %s per second." % dmg
+		"decoy":
+			s = "Makes a decoy of %s for %s s. It copies their movement, and enemies attacking them switch to it." % [_ally_target(a), dur]
 		_:
 			s = a.kind
+	if _field(a, "mirror_bounces", 0) > 0:
+		s += " While it lasts, your attacks bounce off mirrors %d more time%s." % [a.mirror_bounces, "" if a.mirror_bounces == 1 else "s"]
+	if _field(a, "ghost", false):
+		s += " Enemy skillshots pass through you while it lasts, and it removes slows."
 	if _deals_damage(a):
 		# "80 damage" -> "80 energy damage" (kinetic, energy or true).
 		var kind := a.damage_type_name()
@@ -285,8 +309,8 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge"] \
-		or (a.kind == "blink" and _field(a, "blink_burst", false))
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "laser"] \
+		or (a.kind == "blink" and _field(a, "blink_burst", false)) or (a.kind == "dome" and _field(a, "dome_blind", false))
 
 
 static func _ally_target(a: AbilityData) -> String:
@@ -310,6 +334,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%d%% NRG" % roundi(a.ap_ratio * 100.0))
 	if _field(a, "resist_ratio", 0.0) > 0.0:
 		ratios.append("%d%% bonus K.Res and E.Res" % roundi(a.resist_ratio * 100.0))
+	if _field(a, "max_hp_ratio", 0.0) > 0.0:
+		ratios.append("%d%% max health" % roundi(a.max_hp_ratio * 100.0))
 	if ratios.size() > 0:
 		t += " (+%s)" % " +".join(ratios)
 	return t
