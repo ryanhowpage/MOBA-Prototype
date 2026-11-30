@@ -227,7 +227,10 @@ class RelayKeeper(discord.Client):
                 msg = await ch.send(text[:1990])
                 self.store.set(key, msg.id)
                 if op.get("pin"):
-                    await msg.pin(reason="Relay Keeper")
+                    try:
+                        await msg.pin(reason="Relay Keeper")
+                    except discord.Forbidden:
+                        log.warning("No permission to pin in #%s; message left unpinned", ch.name)
             return msg.jump_url
         return ch.jump_url
 
