@@ -1851,7 +1851,7 @@ func _collect_effects() -> Array:
 			team = n.team
 			fx = {"k": "pick", "id": n.pid, "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
 				"delay": maxf(0.0, n.delay - n._time), "dur": n.time_left(), "r": n.pickup_radius,
-				"pw": n.power, "st": n.fx_style, "src": _id_of(n.owner)}
+				"pw": n.power, "st": n.fx_style, "src": _id_of(n.dropper)}
 		elif n is ConeEffect:
 			team = n.team
 			fx = {"k": "cone", "team": team, "x": pos.x, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z,

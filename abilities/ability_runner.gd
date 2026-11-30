@@ -1186,7 +1186,7 @@ static func supply_drop(caster, a: AbilityData, point: Vector3) -> void:
 	if a.drop_all:
 		var face := Vector3(sin(caster.rotation.y), 0.0, cos(caster.rotation.y))
 		for i in 3:
-			var off := face.rotated(Vector3.UP, TAU * float(i) / 3.0) * 1.8
+			var off := face.rotated(Vector3.UP, TAU * float(i) / 3.0) * 3.2
 			spots.append([Pickup.KINDS[i], Game.clamp_to_map(Vector3(origin.x, 0.0, origin.z) + off)])
 	else:
 		var target := Vector3(point.x, 0.0, point.z)
@@ -1201,7 +1201,7 @@ static func supply_drop(caster, a: AbilityData, point: Vector3) -> void:
 		var crate := Pickup.new()
 		crate.kind = s[0]
 		crate.team = caster.team
-		crate.owner = caster
+		crate.dropper = caster
 		crate.ability = a
 		crate.power = a.crate_power
 		crate.amount = crate_amount(caster, a, s[0], rank)

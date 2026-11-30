@@ -909,7 +909,7 @@ func _on_effects(effects: Array) -> void:
 				k.pickup_radius = fx.get("r", 1.0)
 				k.power = fx.get("pw", 1.0)
 				k.fx_style = fx.get("st", "")
-				k.owner = _units.get(fx.get("src", 0))
+				k.dropper = _units.get(fx.get("src", 0))
 				k.visual_only = true
 				add_child(k)
 				k.global_position = Vector3(fx.x, 0.0, fx.z)

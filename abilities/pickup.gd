@@ -5,7 +5,7 @@ extends Node3D
 ##   "crate_heal", "crate_shield", "crate_speed"  Capcom's supply crates: the
 ##        first allied Voyager to touch one gets a heal, a shield or a burst
 ##        of move speed (`amount`, worked out when it was dropped).
-##   "debris"  Accretor's Accrete debris: only its `owner` can collect it,
+##   "debris"  Accretor's Accrete debris: only its `dropper` can collect it,
 ##        for a shield (see Champion.collect_debris).
 ## A pickup falls for `delay` seconds (it can't be taken until it lands),
 ## then lies there for `duration` seconds. Who gets what is decided by
@@ -35,7 +35,7 @@ static var _next_pid := 1
 var kind := "debris"
 var team := 0
 ## The champion that dropped it (the only one who can take it with only_owner).
-var owner = null
+var dropper = null
 var ability: AbilityData = null
 ## Heal, shield or speed share for crates; shield for debris. `apply` reads it.
 var amount := 0.0
@@ -70,8 +70,8 @@ func _ready() -> void:
 		pid = _next_pid
 		_next_pid += 1
 	live[_key()] = self
-	if fx_style == "" and owner != null and is_instance_valid(owner) and ability != null:
-		fx_style = FxCatalog.key_for(owner, ability)
+	if fx_style == "" and dropper != null and is_instance_valid(dropper) and ability != null:
+		fx_style = FxCatalog.key_for(dropper, ability)
 	_build_visual()
 	if delay <= 0.0:
 		_land()
@@ -131,13 +131,13 @@ func _land() -> void:
 
 # ------------------------------------------------------------ logic
 
-## Who can take it: allied Voyagers of `team` (or only the owner).
+## Who can take it: allied Voyagers of `team` (or only the dropper).
 func can_take(u) -> bool:
 	if u == null or not is_instance_valid(u) or not u.alive or not u.is_champion or u.team != team:
 		return false
-	if only_owner and u != owner:
+	if only_owner and u != dropper:
 		return false
-	return u.targetable or u == owner
+	return u.targetable or u == dropper
 
 
 func _tick() -> void:
@@ -194,14 +194,14 @@ func _tick_pull(delta: float) -> void:
 			queue_free()
 		return
 	global_position += to.normalized() * step
-	if visual_only or pull_damage <= 0.0 or owner == null or not is_instance_valid(owner):
+	if visual_only or pull_damage <= 0.0 or dropper == null or not is_instance_valid(dropper):
 		return
 	for e in Game.enemies_of(team):
 		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable or _pull_hit.has(e):
 			continue
 		if Game.flat_dist(e.global_position, global_position) <= 0.6 + e.radius:
 			_pull_hit[e] = true
-			AbilityRunner.hit(owner, e, pull_damage, ability)
+			AbilityRunner.hit(dropper, e, pull_damage, ability)
 
 
 ## Pickups of `kinds` within `r` of `p` that `u` could take (or that belong
@@ -214,7 +214,7 @@ static func near(p: Vector3, r: float, kinds: Array = [], u = null) -> Array:
 			continue
 		if not kinds.is_empty() and not k.kind in kinds:
 			continue
-		if u != null and k.owner != u and not (k.team == u.team and not k.only_owner):
+		if u != null and k.dropper != u and not (k.team == u.team and not k.only_owner):
 			continue
 		if Game.flat_dist(k.global_position, p) <= r:
 			out.append(k)
@@ -222,12 +222,12 @@ static func near(p: Vector3, r: float, kinds: Array = [], u = null) -> Array:
 	return out
 
 
-## Every live pickup of `owner_u` (server side).
-static func owned_by(owner_u, kinds: Array = []) -> Array:
+## Every live pickup of `dropper_u` (server side).
+static func owned_by(dropper_u, kinds: Array = []) -> Array:
 	var out := []
 	for id in live:
 		var k: Pickup = live[id]
-		if is_instance_valid(k) and not k.visual_only and not k._taken and k.owner == owner_u \
+		if is_instance_valid(k) and not k.visual_only and not k._taken and k.dropper == dropper_u \
 				and (kinds.is_empty() or k.kind in kinds) and not k.is_queued_for_deletion():
 			out.append(k)
 	return out
@@ -314,7 +314,7 @@ func _build_visual() -> void:
 		if delay > 0.0:
 			_body.position.y = 9.0
 	else:
-		# Debris: a few jagged hull fragments in the owner's color, slowly turning.
+		# Debris: a few jagged hull fragments in the dropper's color, slowly turning.
 		for i in 3:
 			var shard := _box(Vector3(0.28, 0.16, 0.2) * (1.0 - i * 0.18), Vector3(cos(i * 2.1) * 0.16, 0.12 + i * 0.07, sin(i * 2.1) * 0.16),
 				DarkRelay.hull_mat(_col.darkened(0.55)), _body)

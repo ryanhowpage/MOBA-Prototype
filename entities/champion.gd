@@ -431,7 +431,7 @@ func drop_debris(near_pos: Vector3) -> void:
 	var k := Pickup.new()
 	k.kind = "debris"
 	k.team = team
-	k.owner = self
+	k.dropper = self
 	k.only_owner = true
 	k.duration = p.stack_duration
 	k.pickup_radius = 0.8

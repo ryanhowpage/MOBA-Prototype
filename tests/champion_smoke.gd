@@ -77,12 +77,18 @@ func _run() -> void:
 	_check(game.player != null and game.player.data == next, "Right + Enter starts as %s" % next.display_name)
 	_check(_find(get_tree().current_scene, "ChampionSelect") == null, "select screen is gone once the match starts")
 
-	# 2. Every champion.
+	# 2. Every champion (or only `-- names=capcom,rover`).
+	var only: PackedStringArray = []
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("names="):
+			only = arg.substr(6).split(",")
 	for d in champions:
+		if not only.is_empty() and not d.resource_path.get_file().get_basename() in only:
+			continue
 		await _test_champion(d)
 
 	# 3. Restart keeps the pick, F1 picks again.
-	var last: ChampionData = champions[-1]
+	var last: ChampionData = game.player.data if game.player != null else champions[-1]
 	game.end_match(game.TEAM_RED)
 	await _frames(2)
 	await _key(KEY_R)
@@ -585,6 +591,44 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			await _wait(0.5)
 			ok = ally.haste_time > 0.0 and ally.haste_move_pct >= pd.move_speed_pct - 0.001
 			line.queue_free()
+		"supply_cycle":
+			# Manifest: crates cycle heal, shield, speed.
+			ok = "supply_next" in p and pd.effect_label != ""
+		"accrete":
+			# An enemy ability lands next to you: debris drops; walk over it.
+			for k in Pickup.owned_by(p):
+				k.queue_free()
+			p._debris_ready_at = 0.0
+			p.passive_stacks = 0
+			AbilityRunner.hit(enemy, p, 1.0, null)
+			var pieces: Array = Pickup.owned_by(p, ["debris"])
+			ok = pieces.size() == 1
+			if ok:
+				await _wait(0.1)
+				_place(p, pieces[0].global_position)
+				await _wait(0.3)
+				ok = p.shield > 0.0 and p.passive_stacks == 1
+				# The ally can't take Accretor's debris.
+				p._debris_ready_at = 0.0
+				AbilityRunner.hit(enemy, p, 1.0, null)
+				var again: Array = Pickup.owned_by(p, ["debris"])
+				if not again.is_empty():
+					_place(p, me + Vector3(-4, 0, -4))
+					_place(ally, again[0].global_position)
+					await _wait(0.3)
+					_check(is_instance_valid(again[0]) and not again[0].is_queued_for_deletion(), label + ": allies can't pick up the debris")
+					again[0].queue_free()
+		"treads":
+			# Moving builds Kinetic Resist and Energy Resist; stopping fades it.
+			p.treads = 0.0
+			var still: float = p.bonus_resist()
+			p.move_target = p.global_position + Vector3(0, 0, -8)
+			await _wait(1.2)
+			var moving: float = p.bonus_resist()
+			p.stop()
+			await _wait(1.4)
+			ok = moving >= still + pd.amount * 0.8 and p.bonus_resist() < moving - pd.amount * 0.5
+			_check(ok, label + ": %.0f resist standing, %.0f moving, %.0f after stopping" % [still, moving, p.bonus_resist()])
 		"repairs":
 			p.hp = p.max_hp * 0.5
 			p._last_damaged_at = -100.0
@@ -773,7 +817,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
 	if a.kind == "repulse" and a.knockback < 0.0:
 		dist = clampf(a.radius - 1.0, 2.5, 6.0)
+	if a.kind == "anchor":
+		dist = clampf(a.radius - 1.5, 1.5, 3.0)
 	_place(enemy, me + fwd * dist)
+	if a.kind == "gather":
+		# Debris to pull: one piece past the enemy, so it is hit on the way in.
+		for k in Pickup.owned_by(p):
+			k.queue_free()
+		p._debris_ready_at = 0.0
+		p.drop_debris(me + fwd * 7.0)
+		for k in Pickup.owned_by(p, ["debris"]):
+			k.global_position = me + fwd * minf(a.cast_range - 0.5, dist + 2.5)
 	if a.kind in ["ally_pull", "ally_link"] or (a.kind == "ally_shield" and a.dash_to_ally):
 		_place(ally, me + Vector3(0, 0, minf(5.0, a.cast_range - 1.0)))
 	p.scatter_time = 0.0
@@ -1117,6 +1171,64 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(ally.shield <= 0.0, label + ": each ally is shielded only once (%d earlier)" % int(sh))
 			for l in lines:
 				l.queue_free()
+		"supply_drop":
+			# Step away so nobody grabs a crate before it is counted.
+			_place(ally, me + Vector3(0, 0, 9))
+			_place(p, me + Vector3(0, 0, -9) if not a.drop_all else me)
+			await _wait(a.delay + 0.2)
+			var crates: Array = Pickup.owned_by(p).filter(func(k): return k.kind.begins_with("crate"))
+			_check(crates.size() == (3 if a.drop_all else 1), label + ": %d crate(s) land" % crates.size())
+			if not crates.is_empty():
+				# The hurt ally walks over each crate and gets what it holds.
+				ally.shield = 0.0
+				ally.haste_time = 0.0
+				for k in crates:
+					_place(ally, k.global_position)
+					await _wait(0.2)
+				_check(crates.all(func(k): return not is_instance_valid(k) or k.is_queued_for_deletion()), label + ": the ally picks the crates up")
+				if a.drop_all:
+					_check(ally.hp > ally_hp_before and ally.shield > 0.0 and ally.haste_time > 0.0, label + ": heal, shield and speed (%d -> %d hp, %d shield)" % [int(ally_hp_before), int(ally.hp), int(ally.shield)])
+				else:
+					_check(ally.hp > ally_hp_before or ally.shield > 0.0 or ally.haste_time > 0.0, label + ": the crate heals, shields or speeds up the ally")
+					# The next crate is a different type (Manifest).
+					var before_next: int = p.supply_next
+					p.cooldowns[a.key] = 0.0
+					p.cast(a.key, me + Vector3(0, 0, -3))
+					_check(p.supply_next != before_next, label + ": the next crate is a different type")
+			for k in Pickup.owned_by(p):
+				k.queue_free()
+		"sight_boost":
+			var base: float = p.sight_radius
+			_check(p.effective_sight() >= base + a.sight_bonus - 0.01 and ally.effective_sight() >= ally.sight_radius + a.sight_bonus - 0.01,
+				label + ": you and the nearby ally see %s m farther (%.1f m)" % [a.sight_bonus, p.effective_sight()])
+			p.sight_bonus_until = 0.0
+			ally.sight_bonus_until = 0.0
+		"fortify":
+			_check(p.bonus_resist() >= a.resist_buff - 0.01, label + ": +%d Kinetic Resist and Energy Resist" % roundi(p.bonus_resist()))
+			p.resist_bonus_time = 0.0
+		"ram":
+			var gap_line := absf(enemy.global_position.z - me.z)
+			await _wait(0.8)
+			_check(_flat(p.global_position, me) > 1.0, label + ": charges you %.1f m" % _flat(p.global_position, me))
+			if a.damage > 0.0 or a.ap_ratio > 0.0 or a.max_hp_ratio > 0.0:
+				_check(enemy.hp < hp_before, label + ": hits the enemy in your path (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.knockback > 0.0:
+				if a.knock_aside:
+					_check(absf(enemy.global_position.z - me.z) > gap_line + 0.5, label + ": knocks the enemy aside (%.1f m off the line)" % absf(enemy.global_position.z - me.z))
+				else:
+					_check(enemy.global_position.x > me.x + dist + 0.5, label + ": knocks the enemy back (%.1f m)" % (enemy.global_position.x - me.x - dist))
+		"anchor":
+			await _wait(a.delay + 0.15)
+			_check(enemy.is_rooted() and p.is_rooted(), label + ": roots you and the nearby enemy")
+			_check(p.damage_cut_time > 0.0 and absf(p.damage_cut - a.damage_cut_pct) < 0.01, label + ": you take %d%% less damage" % roundi(p.damage_cut * 100.0))
+			enemy.root_until = 0.0
+			p.root_until = 0.0
+			p.damage_cut_time = 0.0
+		"gather":
+			await _wait(0.9)
+			_check(Pickup.owned_by(p, ["debris"]).is_empty(), label + ": pulls the debris in")
+			_check(enemy.hp < hp_before, label + ": the debris hits the enemy on the way (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(p.shield > 0.0, label + ": collecting it shields you (%d)" % int(p.shield))
 		_:
 			_check(false, label + ": unknown kind, not tested")
 
