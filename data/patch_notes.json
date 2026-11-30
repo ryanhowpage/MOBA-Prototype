@@ -2,6 +2,19 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-11-30",
+			"title": "The Delta reworked: bigger map, jungle walls, a map edge and the Reactor",
+			"notes": [
+				"The Delta is 20% larger: lanes run 96 m (were 80 m) and outer towers stand 32 m from each base, leaving 32 m of open lane between them (was 20 m).",
+				"New terrain on The Delta, like Relay Prime: solid hull blocks shape each jungle into corridors and lane entrances, and brush clouds hide you from enemies outside them. All three jungles are identical and each is mirrored, so no seat has an edge.",
+				"Bug fix: you can no longer walk, dash or get knocked off The Delta into the empty space beyond the lanes. A rim wall marks the edge and shots stop at it.",
+				"New objective: the Reactor at the center of The Delta opens at 8:00. Stand in its ring with no enemy Voyager there for 20 s to capture it. Two teams in the ring freeze it, and your charge drains when you leave. The captor gets 150 gold each, 150 pool gold and 3 empowered minion waves (+35% health and damage). It recharges 3 minutes later.",
+				"Removed from The Delta: Salvage drones, the Relay gate and relics. Base teleport now opens at 11:00 and pool items unlock at 18:00 for every team.",
+				"The Delta economy: lane minions pay 30% more gold. Scrap mites pay 27 gold each (were 18) and the Hull crawler pays 165 (was 105).",
+				"Bots on The Delta go for the Reactor as a team, contest it and capture it."
+			]
+		},
+		{
 			"date": "2026-11-29",
 			"title": "Salvor's Voyager select description matches the new kit",
 			"notes": [

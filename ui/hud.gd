@@ -415,6 +415,9 @@ func _process(_delta: float) -> void:
 
 ## "Relic: Railcharge II" plus the active's state, or the loadout before a win.
 func _relic_text() -> String:
+	# No Relay gate on this mode (The Delta): no relics to win.
+	if champ.relic == null and not Game.mode_rules().relay_gate:
+		return ""
 	if champ.relic == null:
 		var names := PackedStringArray()
 		for r in champ.relic_loadout:
