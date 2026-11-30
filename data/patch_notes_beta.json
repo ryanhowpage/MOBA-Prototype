@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Launcher shows the client version",
+			"notes": [
+				"The launcher shows the installed client's version in a badge next to Main client or DEV BUILD client, and its own version in the corner is easier to read."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Launcher: BETA is now DEV BUILD",
 			"notes": [
 				"The launcher's dropdown and tester code box now call the BETA channel DEV BUILD. Your saved tester code and installed files carry over; nothing re-downloads."
