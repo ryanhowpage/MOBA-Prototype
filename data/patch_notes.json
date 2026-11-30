@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "NEW tags on tooltips, and a Discord button",
+			"notes": [
+				"New: tooltips for recently added Voyagers, items and features show a gold NEW badge: the Voyager hover card in Voyager select and the lobby, the Voyagers list, shop and Items and builds tiles, the build tree, your item bar, and main menu and Settings options. A badge stays for 14 days after the content was added.",
+				"New: a \"Join our Discord\" button on the main menu opens the Official Ryan's Relay Discord in your browser."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "A brighter battlefield and a Brightness slider",
 			"notes": [
 				"Visuals: every map (Relay Prime, The Delta and The Spire) is a little brighter. The key light and the ambient light are both turned up, so hulls, floors and Voyagers read more clearly; glowing ability effects and team colors keep the same strength.",
