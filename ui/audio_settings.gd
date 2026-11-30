@@ -4,7 +4,8 @@ extends CanvasLayer
 ## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
 ## switch), a Brightness slider for the match picture and an Antialiasing
 ## quality picker. Combat text: damage numbers and "+N gold" on last hits
-## (visuals/combat_text.gd), saved with the display settings. Audio: one slider per bus (Master, Effects, Interface, Music,
+## (visuals/combat_text.gd), saved with the display settings. Camera: the
+## extra camera controls (Display.CAMERA_OPTIONS), each switchable for testing. Audio: one slider per bus (Master, Effects, Interface, Music,
 ## Voice) and a mute box. Controls: the Key bindings window
 ## (ui/keybind_menu.gd). Changes apply at once; the display mode saves
 ## straight away and volumes when the panel closes. Owned by the Audio
@@ -20,6 +21,8 @@ var _brightness: HSlider
 var _antialiasing: OptionButton
 var _damage_numbers: CheckBox
 var _gold_popups: CheckBox
+## Settings > Camera switches, key -> CheckBox.
+var _camera_boxes := {}
 
 
 func _ready() -> void:
@@ -116,6 +119,22 @@ func _ready() -> void:
 	_gold_popups.button_pressed = Display.gold_popups
 	_gold_popups.toggled.connect(func(on: bool) -> void: Display.set_gold_popups(on))
 	box.add_child(_gold_popups)
+
+	# Camera extras (core/camera_rig.gd), each switchable for testing.
+	box.add_child(_heading("Camera"))
+	var cam_grid := GridContainer.new()
+	cam_grid.columns = 2
+	cam_grid.add_theme_constant_override("h_separation", 14)
+	box.add_child(cam_grid)
+	for row in Display.CAMERA_OPTIONS:
+		var key: String = row[0]
+		var cb := CheckBox.new()
+		cb.text = row[1]
+		cb.tooltip_text = row[2]
+		cb.button_pressed = Display.camera_option(key)
+		cb.toggled.connect(func(on: bool) -> void: Display.set_camera_option(key, on))
+		cam_grid.add_child(cb)
+		_camera_boxes[key] = cb
 
 	box.add_child(_heading("Audio"))
 

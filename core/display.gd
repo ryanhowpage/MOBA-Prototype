@@ -12,6 +12,8 @@ extends Node
 signal mode_changed(mode: int)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
+## A Settings > Camera option was switched (key, on).
+signal camera_option_changed(key: String, on: bool)
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -33,8 +35,23 @@ const AA_MEDIUM := 2
 const AA_HIGH := 3
 const AA_NAMES := ["Off", "Low (FXAA)", "Medium (MSAA 2x + SMAA)", "High (MSAA 4x + SMAA)"]
 const AA_DEFAULT := AA_HIGH
+## Settings (F10) > Camera: the extra camera controls, each switchable for
+## testing. [key, checkbox text, tooltip, on by default]. Jump to alert and
+## Smooth camera return start off (Ryan's call); the rest start on. Read with
+## camera_option(key); core/camera_rig.gd, ui/ally_portraits.gd,
+## ui/offscreen_arrows.gd and visuals/fx_director.gd check them.
+const CAMERA_OPTIONS := [
+	["ally_keys", "Ally Camera Keys", "Hold an ally camera key (Alt + 1-4 by default) to look at that ally; let go to look back.", true],
+	["ally_portraits", "Ally Portraits", "Your allies' portraits beside the top bar. Hold left-click on one to look at that ally.", true],
+	["alert_key", "Jump To Alert", "Hold the alert key (Backspace by default) to look at the newest alert: a team ping or an ally in trouble.", false],
+	["smooth_return", "Smooth Camera Return", "After a teleport, respawn or long jump, or when you stop looking elsewhere, the camera glides back to your Voyager instead of snapping.", false],
+	["offscreen_arrows", "Off-Screen Ally Arrows", "An arrow on the screen edge points to each ally in trouble (low health and taking damage) who is off screen.", true],
+	["travel_preview", "Teleport Landing Preview", "While you channel a base teleport or Relay Transit, the camera shows where you will land.", true],
+]
 
 var mode := MODE_WINDOWED
+## Where settings load and save (tests point it at a scratch file).
+var settings_path := SETTINGS_PATH
 ## Floating combat text (visuals/combat_text.gd): damage, heal and shield
 ## numbers, and the "+N gold" popup on your last hits. Both on by default;
 ## Settings (F10) > Combat text turns them off.
@@ -42,6 +59,8 @@ var damage_numbers := true
 var gold_popups := true
 var brightness := 1.0
 var antialiasing := AA_DEFAULT
+## Settings > Camera switches, key -> bool (see CAMERA_OPTIONS).
+var camera_options := {}
 ## False on a headless server or in --headless tests (no window to change).
 var enabled := true
 
@@ -148,9 +167,27 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## True when the Settings > Camera option `key` is on (unknown keys: off).
+func camera_option(key: String) -> bool:
+	return bool(camera_options.get(key, false))
+
+
+## Switches a Settings > Camera option and saves it.
+func set_camera_option(key: String, on: bool) -> void:
+	if not camera_options.has(key):
+		return
+	camera_options[key] = on
+	save_settings()
+	camera_option_changed.emit(key, on)
+
+
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) == OK:
+	for row in CAMERA_OPTIONS:
+		camera_options[row[0]] = row[3]
+	if cfg.load(settings_path) == OK:
+		for row in CAMERA_OPTIONS:
+			camera_options[row[0]] = bool(cfg.get_value("camera", row[0], row[3]))
 		mode = clampi(int(cfg.get_value("display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
 		damage_numbers = bool(cfg.get_value("combat_text", "damage_numbers", true))
 		gold_popups = bool(cfg.get_value("combat_text", "gold_popups", true))
@@ -165,4 +202,6 @@ func save_settings() -> void:
 	cfg.set_value("display", "antialiasing", antialiasing)
 	cfg.set_value("combat_text", "damage_numbers", damage_numbers)
 	cfg.set_value("combat_text", "gold_popups", gold_popups)
-	cfg.save(SETTINGS_PATH)
+	for key in camera_options:
+		cfg.set_value("camera", key, camera_options[key])
+	cfg.save(settings_path)

@@ -818,6 +818,11 @@ func _setup_input() -> void:
 	_add_key("recall", KEY_B)
 	_add_key("center_camera", KEY_SPACE)
 	_add_key("toggle_camera_lock", KEY_Y)
+	# Settings > Camera extras (core/camera_rig.gd): hold to look at an ally
+	# or at the newest alert.
+	for i in 4:
+		_add_key("camera_ally_%d" % (i + 1), KEY_1 + i, false, true)
+	_add_key("camera_alert", KEY_BACKSPACE)
 	_add_key("toggle_range", KEY_C)
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
@@ -859,14 +864,16 @@ func _setup_input() -> void:
 
 ## Binds `key` to `action`, registering the action if it's new. Call it again
 ## with the same action to add a second key (F11 and Alt+Enter).
-func _add_key(action: String, key: Key, ctrl := false, alt := false) -> void:
+func _add_key(action: String, key: Key, ctrl := false, alt := false, shift := false) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action)
 	var ev := InputEventKey.new()
 	ev.physical_keycode = key
 	ev.ctrl_pressed = ctrl
 	ev.alt_pressed = alt
+	ev.shift_pressed = shift
 	for old in InputMap.action_get_events(action):
-		if old is InputEventKey and old.physical_keycode == key and old.ctrl_pressed == ctrl and old.alt_pressed == alt:
+		if old is InputEventKey and old.physical_keycode == key and old.ctrl_pressed == ctrl and old.alt_pressed == alt \
+				and old.shift_pressed == shift:
 			return
 	InputMap.action_add_event(action, ev)
