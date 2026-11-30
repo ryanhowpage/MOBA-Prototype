@@ -171,6 +171,9 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 		return
 	if a.burn_share > 0.0 and base > 0.0 and target.has_method("apply_burn"):
 		target.apply_burn(base * a.burn_share, a.burn_duration, src, damage_type_of(a))
+	elif a.burn_flat > 0.0 and target.has_method("apply_burn"):
+		# A flat burn (Cinder's Ember Slash).
+		target.apply_burn(a.burn_flat, a.burn_duration, src, damage_type_of(a))
 	if a.heal_cut_pct > 0.0 and champ_hit and target.has_method("apply_wounds"):
 		target.apply_wounds(a.heal_cut_pct, a.heal_cut_duration)
 	if a.refund_on_hit > 0.0 and champ_hit and src != null and src.has_method("refund_cooldown_on_hit"):
@@ -271,6 +274,10 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No target in range"
 	if a.kind in ["ally_stasis", "ally_dash", "ally_pull", "ally_link"] and ally_target(caster, point, a.cast_range) == caster:
 		return "No ally in range"
+	if a.kind == "belt_lend" and (ally_target(caster, point, a.cast_range) == caster or caster.get("belt") == null):
+		return "No ally in range"
+	if a.kind == "belt_grow" and caster.get("belt") == null:
+		return "No belt"
 	if a.kind == "reform" and flock_target(caster, point, a) == null:
 		return "No marked enemy in range"
 	if a.kind == "flock_strike" and strike_target(caster, point, a.cast_range) == null:
@@ -560,7 +567,11 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"dash":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			dist = maxf(dist, 1.0)
-			caster.start_dash(origin + dir * dist, a.speed)
+			if a.trail_duration > 0.0:
+				# Oort's Glide: frost along the path once it lands.
+				caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner.lay_trail(caster, origin, a))
+			else:
+				caster.start_dash(origin + dir * dist, a.speed)
 		"area":
 			var target := Vector3(point.x, 0.0, point.z)
 			if Game.flat_dist(origin, target) > a.cast_range:
@@ -608,6 +619,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					u.apply_resist_bonus(a.resist_buff, a.duration)
 				if a.removes_slows:
 					u.slow_time = 0.0
+				if caster.has_method("note_buffed"):
+					caster.note_buffed(u, a.duration)
 				_ally_extras(u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 			if a.dash_to_ally and main_t != caster and is_instance_valid(main_t):
@@ -881,6 +894,44 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"gather":
 			for k in Pickup.near(origin, a.cast_range, ["debris"], caster):
 				k.pull_to(caster, a.speed, scaled_damage(caster, a), a)
+		"belt_lend":
+			var t = ally_target(caster, point, a.cast_range)
+			var belt = caster.get("belt")
+			if t != caster and belt != null:
+				belt.lend(t, a.duration)
+				if caster.has_method("note_buffed"):
+					caster.note_buffed(t, a.duration)
+				Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
+		"belt_grow":
+			var belt = caster.get("belt")
+			if belt != null:
+				belt.grow(a.belt_shards, a.belt_radius, a.duration)
+				for u in Game.units:
+					if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team \
+							and Game.flat_dist(u.global_position, caster.global_position) <= a.belt_radius:
+						Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
+		"storm":
+			var t = ally_target(caster, point, a.cast_range)
+			var storm := AllyStorm.new()
+			storm.caster = caster
+			storm.team = caster.team
+			storm.target = t
+			storm.ability = a
+			storm.radius = a.radius
+			storm.duration = a.duration
+			storm.push_every = a.storm_push_every
+			storm.damage = scaled_damage(caster, a)
+			Game.world.add_child(storm)
+			if caster.has_method("note_buffed"):
+				caster.note_buffed(t, a.duration)
+			Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
+		"flashover":
+			flashover(caster, a)
+		"burnout":
+			# The whole length even when aimed short: it's a dash through.
+			var dist := a.cast_range
+			caster.set("trail_override", a.trail_duration)
+			caster.start_dash(origin + dir * dist, maxf(a.speed, 18.0), func(): AbilityRunner.burnout_hits(caster, origin, a))
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			var dest := Game.clamp_near(origin, origin + dir * dist)
@@ -1287,3 +1338,49 @@ static func anchor(caster, a: AbilityData) -> void:
 		go.call()
 	else:
 		caster.get_tree().create_timer(a.delay, false).timeout.connect(go)
+# ------------------------------------------------------------ Oort, Gyre and Cinder
+
+## A dash with trail_duration (Glide) lands: a trail from `from` to where
+## the caster stands now.
+static func lay_trail(caster, from: Vector3, a: AbilityData) -> void:
+	if caster == null or not is_instance_valid(caster) or not caster.alive:
+		return
+	var look := "frost" if a.trail_slow_pct > 0.0 else "burn"
+	TrailZone.lay(caster, from, caster.global_position, a.trail_duration, a.trail_width,
+		a.trail_slow_pct, a.trail_dps, look, FxCatalog.key_for(caster, a), damage_type_of(a))
+
+
+## Flashover: every trail the caster has burning flares, and each enemy
+## standing on any of them takes the ability's damage once.
+static func flashover(caster, a: AbilityData) -> void:
+	var dmg := scaled_damage(caster, a)
+	var hit_once := {}
+	for t in TrailZone.of(caster):
+		t.ignite()
+		for e in t.enemies_on():
+			if hit_once.has(e):
+				continue
+			hit_once[e] = true
+			hit(caster, e, dmg, a)
+
+
+## Burnout lands: every enemy Voyager within width/2 of the path from
+## `from` (up to max_hits, nearest the start first) takes the damage.
+static func burnout_hits(caster, from: Vector3, a: AbilityData) -> void:
+	if caster == null or not is_instance_valid(caster) or not caster.alive:
+		return
+	var to: Vector3 = caster.global_position
+	var seg := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	var picks := []
+	for e in Game.enemies_of(caster.team):
+		if not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable:
+			continue
+		var ap := Vector3(e.global_position.x - from.x, 0.0, e.global_position.z - from.z)
+		var t := clampf(ap.dot(seg) / maxf(seg.length_squared(), 0.0001), 0.0, 1.0)
+		if (ap - seg * t).length() <= a.width * 0.5 + e.radius:
+			picks.append([t, e])
+	picks.sort_custom(func(x, y): return x[0] < y[0])
+	var dmg := scaled_damage(caster, a)
+	var limit := a.max_hits if a.max_hits > 0 else 3
+	for i in mini(limit, picks.size()):
+		hit(caster, picks[i][1], dmg, a)

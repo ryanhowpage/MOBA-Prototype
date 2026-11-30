@@ -914,6 +914,30 @@ func _on_effects(effects: Array) -> void:
 				k.visual_only = true
 				k.position = Vector3(fx.x, 0.0, fx.z)   # the client world sits at the origin
 				add_child(k)
+			"storm":
+				var st := AllyStorm.new()
+				st.team = fx.team
+				st.radius = fx.r
+				st.duration = fx.dur
+				st.push_every = fx.get("pe", 0.0)
+				st.fx_style = fx.get("st", "")
+				st.caster = _units.get(fx.get("src", 0))
+				st.target = _units.get(fx.get("dst", 0))
+				st.visual_only = true
+				add_child(st)
+				st.global_position = Vector3(fx.x, 0.0, fx.z)
+			"trail":
+				var tr := TrailZone.new()
+				tr.team = fx.team
+				tr.a = Vector3(fx.x, 0.0, fx.z)
+				tr.b = Vector3(fx.x2, 0.0, fx.z2)
+				tr.width = fx.w
+				tr.duration = fx.dur
+				tr.look = fx.get("lk", "burn")
+				tr.fx_style = fx.get("st", "")
+				tr.caster = _units.get(fx.get("src", 0))
+				tr.visual_only = true
+				add_child(tr)
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).

@@ -452,6 +452,9 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			else:
 				p.on_takedown(enemy)
 		"enemy_dash":
+			if pd.from_buffed_allies:
+				# Pressure Front: measured from an ally under the caster's buff.
+				p.note_buffed(ally, 3.0)
 			enemy.note_dash()
 		"always":
 			pass
@@ -629,6 +632,39 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			await _wait(1.4)
 			ok = moving >= still + pd.amount * 0.8 and p.bonus_resist() < moving - pd.amount * 0.5
 			_check(ok, label + ": %.0f resist standing, %.0f moving, %.0f after stopping" % [still, moving, p.bonus_resist()])
+		"orbit_belt":
+			# Belt: the shards are up, and an enemy shot at you breaks one and stops.
+			var belt = p.belt
+			ok = belt != null and belt.alive_count() == pd.count
+			if ok:
+				var hp0: float = p.hp
+				var shot := Skillshot.new()
+				shot.setup(enemy, Vector3(-1, 0, 0), 80.0, 20.0, 8.0, 0.5, null)
+				get_tree().current_scene.add_child(shot)
+				shot.global_position = enemy.global_position + Vector3(0, 1.0, 0)
+				await _wait(0.5)
+				_check(p.hp >= hp0 - 0.01 and belt.alive_count() == pd.count - 1, label + ": a shard stops an enemy shot (%d -> %d hp, %d shards left)" % [int(hp0), int(p.hp), belt.alive_count()])
+				belt.reset()
+		"afterburn":
+			# Afterburn: a dash leaves a burning trail; it burns enemies on it
+			# and you recharge Re-entry faster standing in it.
+			for t in TrailZone.of(p):
+				t.queue_free()
+			p.start_dash(me + Vector3(4, 0, 0), 20.0)
+			await _wait(0.4)
+			var trails := TrailZone.of(p)
+			ok = not trails.is_empty()
+			if ok:
+				_place(enemy, me + Vector3(2, 0, 0))
+				var hp0: float = enemy.hp
+				await _wait(0.6)
+				_check(enemy.hp < hp0 - 1.0, label + ": the trail burns an enemy on it (%d -> %d)" % [int(hp0), int(enemy.hp)])
+				_place(p, me + Vector3(3, 0, 0))
+				p.cooldowns[pd.recharge_key] = 5.0
+				await _wait(0.5)
+				_check(p.cooldowns[pd.recharge_key] < 5.0 - 0.5 * 1.3, label + ": standing in it recharges %s faster (%.2f left)" % [pd.recharge_key, p.cooldowns[pd.recharge_key]])
+				for t in TrailZone.of(p):
+					t.queue_free()
 		"repairs":
 			p.hp = p.max_hp * 0.5
 			p._last_damaged_at = -100.0
@@ -844,7 +880,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	var mana_before: float = p.mana
 	var hp_before: float = enemy.hp
@@ -977,6 +1013,16 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"dash":
 			await _wait(0.8)
 			_check(_flat(p.global_position, me) > 1.0, label + ": moves you %.1f m" % _flat(p.global_position, me))
+			if a.trail_duration > 0.0:
+				var trails := TrailZone.of(p)
+				_check(not trails.is_empty() and trails[0].slow_pct > 0.0, label + ": leaves a slowing trail")
+				if not trails.is_empty():
+					_place(enemy, trails[0].a.lerp(trails[0].b, 0.5))
+					enemy.slow_time = 0.0
+					await _wait(0.4)
+					_check(enemy.slow_time > 0.0, label + ": the trail slows an enemy on it")
+				for t in trails:
+					t.queue_free()
 		"empower":
 			_check(p.bonus_next_attack > 0.0 and p.empower_time > 0.0, label + ": next attack empowered")
 		"shield":
@@ -1070,6 +1116,62 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(not rings.is_empty() and _flat(enemy.global_position, me) >= a.radius, label + ": the ring pushes the enemy out (%.1f m)" % _flat(enemy.global_position, me))
 			for n in rings:
 				n.queue_free()
+		"belt_lend":
+			var belt = p.belt
+			_check(belt != null and belt.current_host() == ally, label + ": the belt moves to the ally")
+			if belt != null:
+				var at: Vector3 = ally.global_position
+				_check(OrbitBelt.blocks(enemy.team, at + Vector3(6, 1, 0), at + Vector3(0, 1, 0), 0.3), label + ": its shards stop a shot at the ally")
+				await _wait(a.duration + 0.2)
+				_check(belt.current_host() == p, label + ": the belt comes back after %.1f s" % a.duration)
+				belt.reset()
+		"belt_grow":
+			var belt = p.belt
+			_check(belt != null and belt.is_big() and belt.alive_count() == a.belt_shards, label + ": the belt grows to %d shards" % a.belt_shards)
+			if belt != null:
+				var c: Vector3 = p.global_position
+				_check(OrbitBelt.blocks(enemy.team, c + Vector3(-a.belt_radius - 3.0, 1, 0), c + Vector3(-a.belt_radius + 0.5, 1, 0), 0.3)
+					and belt.alive_count() == a.belt_shards - 1, label + ": a shot crossing into the ring breaks a shard")
+				belt.reset()
+		"storm":
+			await _wait(0.1)
+			var storms: Array = AllyStorm.storms.filter(func(n): return is_instance_valid(n) and n.caster == p)
+			_check(not storms.is_empty(), label + ": wraps an ally in a storm")
+			if not storms.is_empty():
+				var st = storms[0]
+				var c: Vector3 = st.global_position
+				_place(enemy, c + Vector3(0.8, 0, 0))
+				var hp0: float = enemy.hp
+				await _wait((a.storm_push_every if a.storm_push_every > 0.0 else 0.2) + 0.4)
+				var d := _flat(enemy.global_position, st.global_position)
+				if a.storm_push_every > 0.0:
+					_check(enemy.hp < hp0 and d >= a.radius - 1.0, label + ": hurts enemies inside and pushes them to the edge (%d -> %d, %.1f m)" % [int(hp0), int(enemy.hp), d])
+				else:
+					_check(d >= a.radius, label + ": pushes an enemy who walks in back out (%.1f m)" % d)
+			for n in AllyStorm.storms.duplicate():
+				if is_instance_valid(n):
+					n.queue_free()
+		"flashover":
+			# Light a trail under the enemy, then Flashover it.
+			var at: Vector3 = enemy.global_position
+			TrailZone.lay(p, at - Vector3(1, 0, 0), at + Vector3(1, 0, 0), 3.0, 1.6, 0.0, 0.0, "burn", "")
+			await _frames(2)
+			p.cooldowns[a.key] = 0.0
+			var hp0: float = enemy.hp
+			_check(p.cast(a.key, at), label + ": casts with a trail down")
+			await _frames(2)
+			_check(enemy.hp < hp0, label + ": burns the enemy standing on your trail (%d -> %d)" % [int(hp0), int(enemy.hp)])
+			for t in TrailZone.of(p):
+				t.queue_free()
+		"burnout":
+			await _wait(a.cast_range / maxf(a.speed, 18.0) + 0.4)
+			_check(_flat(p.global_position, me) > a.cast_range * 0.6, label + ": dashes %.1f m" % _flat(p.global_position, me))
+			_check(enemy.hp < hp_before, label + ": hits the enemy Voyager on the path (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			var trails := TrailZone.of(p)
+			if a.trail_duration > 0.0 and p.data.passive != null and p.data.passive.effect == "afterburn":
+				_check(trails.any(func(t): return t.duration >= a.trail_duration - 0.01), label + ": leaves a %.0f s trail" % a.trail_duration)
+			for t in trails:
+				t.queue_free()
 		"pet_leap":
 			await _wait(a.delay + 1.0)
 			_check(enemy.hp < hp_before, label + ": the pet lands on the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
@@ -1088,6 +1190,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"cone":
 			await _frames(3)
 			_check(enemy.hp < hp_before, label + ": hits the enemy in front of you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.knockback > 0.0:
+				await _wait(0.4)
+				_check(_flat(p.global_position, enemy.global_position) > dist + a.knockback * 0.6, label + ": knocks the enemy back (%.1f -> %.1f m)" % [dist, _flat(p.global_position, enemy.global_position)])
+			if a.burn_flat > 0.0:
+				_check(enemy.burn_time > 0.0, label + ": burns the enemy")
 			if a.slow_pct > 0.0:
 				_check(enemy.slow_time > 0.0, label + ": slows")
 			var behind: Vector3 = p.global_position - fwd * 3.0

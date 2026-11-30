@@ -279,6 +279,29 @@ const RECIPES := {
 	"vesper:R": ["FF2A52", "FFD0E0", "scope", "", "pillar", "lance"],
 	"passive:vesper": ["FF7A8F", "FFFFFF", "scope", "", "crown", ""],
 
+	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
+	# and growth each get their own look.
+	"oort:Q": ["A8D8FF", "FFFFFF", "icebelt", "", "burst", "knife"],
+	"oort:W": ["C8E8FF", "7FB8E8", "icebelt", "rings", "wings", ""],
+	"oort:E": ["90C8F0", "E8F8FF", "icebelt", "dots", "spiral", ""],
+	"oort:R": ["E0F4FF", "A8D8FF", "icebelt", "hex", "nova", ""],
+	"passive:oort": ["B8E0FF", "FFFFFF", "icebelt", "", "crown", ""],
+	"passive:oort/belt_break": ["E8F8FF", "8FC8FF", "icebelt", "cracks", "burst", ""],
+	"passive:oort/belt_lend": ["B0DCFF", "FFFFFF", "icebelt", "", "wings", ""],
+	"passive:oort/belt_grow": ["D0ECFF", "7FB8E8", "icebelt", "rings", "nova", ""],
+	# Gyre: gas-giant cream and rust bands spun outward ("storm").
+	"gyre:Q": ["FFB36B", "FFF0D8", "storm", "waves", "wings", ""],
+	"gyre:W": ["FFA04A", "FFE0B0", "storm", "vortex", "spiral", ""],
+	"gyre:E": ["FFC88A", "FFFFFF", "storm", "", "implode", ""],
+	"gyre:R": ["E8502A", "FFB36B", "storm", "spiral", "pillar", ""],
+	"passive:gyre": ["FFBE80", "FFFFFF", "storm", "", "ring", ""],
+	# Cinder: re-entry red-orange with white-hot accents ("cinders").
+	"cinder:Q": ["FF6A3D", "FFD08A", "cinders", "", "burst", ""],
+	"cinder:W": ["FF4A20", "FFE0A0", "cinders", "cracks", "pillar", ""],
+	"cinder:E": ["FF8A50", "FFF0C0", "cinders", "chevrons", "wings", ""],
+	"cinder:R": ["FF3A10", "FFB060", "cinders", "spokes", "nova", ""],
+	"passive:cinder": ["FF7A48", "FFE0B0", "cinders", "", "spiral", ""],
+
 	"item:amplifier_array": ["FF5AD8", "FFE070", "hexes", "sigil", "crown", ""],
 	"item:burst_capacitor": ["FFE84A", "FFFFFF", "arcs", "chevrons", "wings", ""],
 	"item:grapnel_launcher": ["B0B8C8", "FFC040", "scrap", "", "burst", "claw"],

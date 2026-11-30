@@ -87,7 +87,7 @@ func _voyager(d: ChampionData, id: String) -> void:
 		p.cooldowns[k] = 0.0
 		p.mana = p.max_mana
 		var a: AbilityData = p.abilities[k]
-		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
+		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] else enemy.global_position
 		_heard.clear()
 		_events.clear()
 		# Mark-and-strike kits (Corvid) need a live, marked enemy, and can't

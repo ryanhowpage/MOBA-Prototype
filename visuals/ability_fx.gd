@@ -72,6 +72,12 @@ const MOTIFS := {
 	"dust": {"tex": "smoke", "tex2": "dot", "dark2": true, "g": Vector3(0, -1.0, 0), "size": 0.34, "life": 1.1, "speed": 1.7, "grow": 1.8, "damping": 1.2},
 	# Accretor: hull fragments pulled inward.
 	"accrete": {"tex": "shard", "tex2": "square", "g": Vector3.ZERO, "size": 0.15, "life": 0.8, "speed": 2.4, "spin": true, "radial": -4.0},
+	# Oort: drifting ice shards and flakes that hang in the air.
+	"icebelt": {"tex": "shard", "tex2": "flake", "g": Vector3(0, -0.4, 0), "size": 0.17, "life": 1.1, "speed": 1.3, "spin": true, "damping": 0.6},
+	# Gyre: cloud rings flung outward in a spin.
+	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
+	# Cinder: hot streaks of slag that fall fast.
+	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -203,6 +209,12 @@ static func cast(ev: Dictionary) -> void:
 				shock_ring(land, Vector3.ZERO, rec.color, 2.0, 0.5)
 		"revive":
 			pillar(root, Vector3.ZERO, rec.accent, 6.0, 1.0, 0.9)
+		"flashover":
+			# Online the trails are drawn copies: flare them here (offline the
+			# simulation's own trails flared when it fired).
+			for t in TrailZone.of(u):
+				if t.visual_only:
+					t.ignite()
 
 
 ## A buff landing on `ev.unit` from `ev.src` (shields, heals, haste, stasis,

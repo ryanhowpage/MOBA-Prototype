@@ -302,6 +302,15 @@ var _model_primed := false
 var _death_anim_left := 0.0
 ## Overlays (bars, labels, status looks) hidden while the death plays.
 var _death_hidden: Array = []
+## Oort's Belt (passive effect "orbit_belt"): the shards circling this
+## champion or an ally it lent them to. Null for everyone else.
+var belt: OrbitBelt = null
+## Cinder's Burnout: the next dash's afterburn trail lasts this long instead
+## of the passive's duration (0 = the passive's).
+var trail_override := 0.0
+## Allies this champion's buffs are on, unit -> match time they end (Gyre's
+## Pressure Front measures from them).
+var _buffed := {}
 
 
 func apply_data(d: ChampionData, t: int) -> void:
@@ -335,6 +344,8 @@ func _ready() -> void:
 	bar_priority = 10
 	super._ready()
 	Game.unit_died.connect(_on_any_unit_died)
+	if data != null and data.passive != null and data.passive.effect == "orbit_belt" and belt == null:
+		belt = OrbitBelt.attach(self, data.passive)
 	if data != null and data.pet != null and not puppet:
 		_spawn_pet.call_deferred()
 
@@ -903,6 +914,11 @@ func _simulate(delta: float) -> void:
 	_last_pos = global_position
 	_tick_relic_state()
 
+	if data != null and data.passive != null and data.passive.recharge_bonus > 0.0 \
+			and cooldowns.has(data.passive.recharge_key) and TrailZone.on_own_trail(self):
+		# Afterburn: standing in your own trail recharges Re-entry faster.
+		var rk: String = data.passive.recharge_key
+		cooldowns[rk] = maxf(0.0, cooldowns[rk] - delta * passive_value("recharge_bonus"))
 	_tick_charge(delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
@@ -2037,6 +2053,8 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
 func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
+	if not puppet and data != null and data.passive != null and data.passive.effect == "afterburn":
+		on_arrive = _afterburn_arrival(on_arrive)
 	note_dash()
 	dashing = true
 	if not Construct.barriers.is_empty():
@@ -2061,14 +2079,61 @@ func note_dash() -> void:
 
 
 ## An enemy champion started a dash or blink somewhere; fires an "enemy_dash"
-## passive when it is within the passive's radius.
+## passive when it is within the passive's radius (of an ally this champion
+## has buffed, with from_buffed_allies: Gyre's Pressure Front).
 func on_enemy_dash(enemy) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p == null or p.trigger != "enemy_dash":
 		return
-	if Game.flat_dist(global_position, enemy.global_position) > p.radius + enemy.radius:
+	if p.from_buffed_allies:
+		var near := false
+		for u in buffed_allies():
+			if Game.flat_dist(u.global_position, enemy.global_position) <= p.radius + enemy.radius:
+				near = true
+				break
+		if not near:
+			return
+	elif Game.flat_dist(global_position, enemy.global_position) > p.radius + enemy.radius:
 		return
 	_passive_event("enemy_dash", enemy)
+
+
+## Remembers that this champion's buff is on ally `u` for `secs` seconds.
+func note_buffed(u, secs: float) -> void:
+	if u == null or not is_instance_valid(u):
+		return
+	_buffed[u] = maxf(float(_buffed.get(u, 0.0)), Game.match_time + secs)
+
+
+## Living allies this champion's buffs are on right now (a lent belt counts).
+func buffed_allies() -> Array:
+	var out := []
+	for u in _buffed.keys():
+		if not is_instance_valid(u):
+			_buffed.erase(u)
+			continue
+		if float(_buffed[u]) > Game.match_time and u.alive and u.team == team:
+			out.append(u)
+	if belt != null and belt.current_host() != self:
+		var h = belt.current_host()
+		if h != null and is_instance_valid(h) and not out.has(h):
+			out.append(h)
+	return out
+
+
+## Afterburn: wraps a dash's arrival so it also lays a burning trail from
+## where the dash started (Burnout's trail_override lasts longer).
+func _afterburn_arrival(inner: Callable) -> Callable:
+	var from := global_position
+	var secs := trail_override if trail_override > 0.0 else passive_value("duration")
+	trail_override = 0.0
+	return func():
+		if alive:
+			var p: PassiveData = data.passive
+			TrailZone.lay(self, from, global_position, secs, p.trail_width, 0.0, p.amount_for(self),
+				"burn", "passive:" + FxCatalog.champion_id(self), p.damage_type_id())
+		if inner.is_valid():
+			inner.call()
 
 
 ## Starts a lifesteal surge: `pct` more lifesteal for `duration` seconds, then

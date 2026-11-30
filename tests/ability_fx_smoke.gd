@@ -241,7 +241,7 @@ func _test_champion(d: ChampionData) -> void:
 			await _frames(2)
 		_events.clear()
 		var before := _fx_count()
-		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
+		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] else enemy.global_position
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).

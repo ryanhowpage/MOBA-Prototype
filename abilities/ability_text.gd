@@ -265,8 +265,32 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "After %s s, drills into the ground: you and every enemy within %s m are rooted for %s s (no walking or dashing; attacks and casts still work), and you take %d%% less damage while anchored." % [_n(a.delay), rad, dur, roundi(a.damage_cut_pct * 100.0)]
 		"gather":
 			s = "Pulls all your debris within %s m to you. Each piece deals %s damage to every enemy along its path, and you collect it as it arrives." % [rng, dmg]
+		"belt_lend":
+			s = "Moves your orbiting belt to the ally nearest the cursor within %s m for %s s. Its shards stop enemy skillshots aimed at them instead of you." % [rng, dur]
+		"belt_grow":
+			s = "For %s s your belt grows to %d shards on a ring %s m wide around you, shielding every ally inside. Each enemy skillshot that crosses into the ring breaks a shard and stops." % [dur, a.belt_shards, _n(a.belt_radius * 2.0)]
+		"storm":
+			if a.storm_push_every > 0.0:
+				s = "Wraps the ally nearest the cursor within %s m (or you) in a %s m storm for %s s. Every %s s, enemies inside are pushed to its edge and take %s damage." % [rng, rad, dur, _n(a.storm_push_every), dmg]
+			else:
+				s = "Wraps the ally nearest the cursor within %s m (or you) in a %s m spinning storm for %s s. Enemies who enter it are pushed back out." % [rng, rad, dur]
+		"flashover":
+			s = "Ignites every trail you have burning. Each enemy standing on one takes %s damage." % dmg
+		"burnout":
+			s = "Dashes %s m toward the cursor, hitting up to %d enemy Voyagers along the path for %s damage each." % [rng, a.max_hits if a.max_hits > 0 else 3, dmg]
+			if _field(a, "trail_duration", 0.0) > 0.0:
+				s += " Its trail burns for %s s." % _n(a.trail_duration)
 		_:
 			s = a.kind
+	if a.kind == "cone" and _field(a, "knockback", 0.0) > 0.0:
+		s += " Knocks them %s m away." % _n(a.knockback)
+	if a.kind == "dash" and _field(a, "trail_duration", 0.0) > 0.0:
+		var what := PackedStringArray()
+		if a.trail_slow_pct > 0.0:
+			what.append("slows enemies on it by %d%%" % roundi(a.trail_slow_pct * 100.0))
+		if a.trail_dps > 0.0:
+			what.append("burns them for %s a second" % _n(a.trail_dps))
+		s += " Leaves a trail for %s s%s." % [_n(a.trail_duration), (" that " + " and ".join(what)) if not what.is_empty() else ""]
 	if _deals_damage(a):
 		# "80 damage" -> "80 energy damage" (kinetic, energy or true).
 		var kind := a.damage_type_name()
@@ -309,7 +333,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather"] \
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout"] \
 		or (a.kind == "blink" and _field(a, "blink_burst", false))
 
 
@@ -341,6 +365,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%d%% KIN" % roundi(a.ad_ratio * 100.0))
 	if a.ap_ratio > 0.0:
 		ratios.append("%d%% NRG" % roundi(a.ap_ratio * 100.0))
+	if _field(a, "bonus_ad_ratio", 0.0) > 0.0:
+		ratios.append("%d%% bonus KIN" % roundi(a.bonus_ad_ratio * 100.0))
 	if _field(a, "resist_ratio", 0.0) > 0.0:
 		ratios.append("%d%% bonus K.Res and E.Res" % roundi(a.resist_ratio * 100.0))
 	if _field(a, "max_hp_ratio", 0.0) > 0.0:
@@ -421,6 +447,8 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Can be cast again within %s s on a different marked enemy." % _n(a.recast_window))
 	if _field(a, "burn_share", 0.0) > 0.0:
 		parts.append("Burns for %s%% of the hit over %s s." % [_n(a.burn_share * 100.0), _n(a.burn_duration)])
+	elif _field(a, "burn_flat", 0.0) > 0.0:
+		parts.append("Burns for %s over %s s." % [_ranked(a, "burn_flat", "burn_flat_per_rank", 0), _n(a.burn_duration)])
 	if _field(a, "heal_cut_pct", 0.0) > 0.0:
 		parts.append("Cuts Voyagers' healing by %s%% for %s s." % [_n(a.heal_cut_pct * 100.0), _n(a.heal_cut_duration)])
 	if _field(a, "drain_pct", 0.0) > 0.0:

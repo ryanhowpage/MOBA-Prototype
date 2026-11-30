@@ -902,3 +902,75 @@ GLYPHS.update({
   S('<path d="M22,58 L106,58 L106,82 L22,82 Z"/>', 3.4) + DOT(36, 90, 8) + DOT(64, 90, 8) + DOT(92, 90, 8)
   + S(f'<path d="M64,20 L82,26 L82,42 Q80,52 64,56 Q48,52 46,42 L46,26 Z"/>', 3),
 })
+
+# Oort, Gyre and Cinder (roadmap Voyagers, BETA).
+SHARD = "M0,-16 L6,-4 L4,14 L-4,14 L-6,-4 Z"
+GLYPHS.update({
+# Oort: Drifter ice-hauler whose shards orbit and stop skillshots.
+"oort_passive":
+  S('<circle cx="64" cy="64" r="13"/>', 3) + RING(64, 64, 30, 1.8, "ACC", "4 6")
+  + F(f'<path d="{SHARD}" transform="translate(64,34) rotate(0)"/>', "WHT")
+  + F(f'<path d="{SHARD}" transform="translate(90,79) rotate(120)"/>', "ACC")
+  + F(f'<path d="{SHARD}" transform="translate(38,79) rotate(240)"/>', "ACC"),
+"oort_q":
+  L('<path d="M18,96 L46,72 M22,108 L44,90"/>', 2.4, "ACC")
+  + S(f'<path d="{SHARD}" transform="translate(76,50) rotate(45) scale(2.2)"/>', 3.4)
+  + L('<path d="M70,44 L84,58"/>', 2) + flake(30, 34, 10, 2),
+"oort_w":
+  S('<circle cx="40" cy="74" r="12"/>', 3) + S('<circle cx="92" cy="58" r="12"/>', 3)
+  + L('<path d="M52,70 Q66,40 80,56"/>', 2.6, "ACC") + arrow(70, 46, 80, 56, 2.6, "ACC", 7)
+  + RING(92, 58, 24, 1.6, "ACC", "3 5")
+  + F(f'<path d="{SHARD}" transform="translate(92,30) scale(0.8)"/>', "WHT")
+  + F(f'<path d="{SHARD}" transform="translate(70,70) rotate(-100) scale(0.8)"/>', "WHT"),
+"oort_e":
+  L('<path d="M18,92 L82,52"/>', 3, "ACC") + S('<circle cx="94" cy="44" r="12"/>', 3)
+  + flake(30, 86, 9, 2.2) + flake(50, 74, 8, 2.2) + flake(68, 62, 7, 2.2, "ACC"),
+"oort_r":
+  RING(64, 64, 46, 2, "ACC", "2 5") + S('<circle cx="64" cy="64" r="12"/>', 3) + HALO(64, 64, 14)
+  + "".join(f'<g transform="translate({64 + 38 * __import__("math").cos(i * 0.785):.1f},{64 + 38 * __import__("math").sin(i * 0.785):.1f}) rotate({i * 45 + 90}) scale(0.7)">' + F(f'<path d="{SHARD}"/>', "WHT" if i % 2 == 0 else "ACC") + '</g>' for i in range(8)),
+
+# Gyre: Kestrel storm who wraps allies in weather.
+"gyre_passive":
+  S('<circle cx="64" cy="60" r="14"/>', 3) + L('<path d="M30,60 Q64,22 98,60 M36,74 Q64,98 92,74"/>', 2.6, "ACC")
+  + arrow(20, 96, 40, 84, 2.6, "WHT", 7) + L('<path d="M14,102 L20,96"/>', 2, "WHT"),
+"gyre_q":
+  S('<circle cx="24" cy="64" r="10"/>', 3)
+  + L('<path d="M36,52 Q66,40 100,30 M36,64 L104,64 M36,76 Q66,88 100,98"/>', 3, "ACC")
+  + L('<path d="M54,46 Q60,56 56,64 M74,40 Q82,56 76,70 M92,34 Q102,56 94,80"/>', 2.2),
+"gyre_w":
+  S('<circle cx="64" cy="64" r="12"/>', 3)
+  + L('<path d="M64,26 A38,38 0 0 1 102,64 M64,102 A38,38 0 0 1 26,64"/>', 3.4, "ACC")
+  + L('<path d="M90,36 A28,28 0 0 1 92,80 M38,92 A28,28 0 0 1 36,48"/>', 2.4)
+  + arrow(102, 64, 116, 64, 2.4, "WHT", 6) + arrow(26, 64, 12, 64, 2.4, "WHT", 6),
+"gyre_e":
+  S(f'<path d="{SHIELD}" transform="translate(84,66) scale(0.55) translate(-64,-64)"/>', 3)
+  + S(f'<path d="{SHIELD}" transform="translate(44,66) scale(0.55) translate(-64,-64)"/>', 3)
+  + L('<path d="M30,40 Q64,14 98,40"/>', 2.6, "ACC") + arrow(80, 30, 98, 40, 2.6, "ACC", 7)
+  + HALO(64, 64, 10) + DOT(64, 64, 4),
+"gyre_r":
+  F('<ellipse cx="64" cy="64" rx="40" ry="26"/>', "#2A1210")
+  + L('<path d="M24,56 Q64,40 104,56 M24,72 Q64,88 104,72"/>', 2.4, "ACC")
+  + S('<ellipse cx="72" cy="64" rx="18" ry="11"/>', 3.4) + HALO(72, 64, 12) + F('<ellipse cx="72" cy="64" rx="8" ry="5"/>', "#FF5030"),
+
+# Cinder: Drifter re-entry burn, fast and fragile.
+"cinder_passive":
+  L('<path d="M14,98 Q44,90 64,70 Q84,50 112,44"/>', 4, "ACC")
+  + F(f'<path d="{FLAME}" transform="translate(34,84) scale(0.32) translate(-64,-64)"/>', "ACC")
+  + F(f'<path d="{FLAME}" transform="translate(62,66) scale(0.36) translate(-64,-64)"/>', "WHT")
+  + F(f'<path d="{FLAME}" transform="translate(90,50) scale(0.3) translate(-64,-64)"/>', "ACC"),
+"cinder_q":
+  L('<path d="M22,84 Q64,20 106,84"/>', 5, "ACC") + L('<path d="M30,82 Q64,32 98,82"/>', 2, "WHT")
+  + F(f'<path d="{FLAME}" transform="translate(64,88) scale(0.3) translate(-64,-64)"/>', "ACC"),
+"cinder_w":
+  L('<path d="M14,96 L52,72 L80,86 L114,58"/>', 3, "ACC")
+  + F(f'<path d="{FLAME}" transform="translate(30,74) scale(0.4) translate(-64,-64)"/>', "WHT")
+  + F(f'<path d="{FLAME}" transform="translate(64,62) scale(0.5) translate(-64,-64)"/>', "ACC")
+  + F(f'<path d="{FLAME}" transform="translate(98,56) scale(0.4) translate(-64,-64)"/>', "WHT"),
+"cinder_e":
+  L('<path d="M16,96 L58,58 M28,106 L62,74"/>', 3, "ACC") + arrow(58, 58, 92, 28, 3.4, "WHT", 9)
+  + S('<circle cx="70" cy="48" r="8"/>', 3) + L('<path d="M84,64 L104,44"/>', 2.2, "ACC"),
+"cinder_r":
+  L('<path d="M10,104 L118,24"/>', 6, "ACC") + L('<path d="M10,104 L118,24"/>', 2, "WHT")
+  + S('<circle cx="40" cy="82" r="9"/>', 3) + S('<circle cx="64" cy="64" r="9"/>', 3) + S('<circle cx="88" cy="46" r="9"/>', 3)
+  + arrow(96, 40, 116, 26, 3, "WHT", 8),
+})
