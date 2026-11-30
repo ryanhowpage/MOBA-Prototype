@@ -5,8 +5,11 @@ extends RefCounted
 ## bottom-right, green top), one lane along each edge shared by the two bases
 ## at its ends, two towers and a gate per team on each of its two lanes, two
 ## core towers and a core per base, one jungle zone per team between its two
-## lanes (three minor camps and a major camp), the Relay gate pit at the
-## center and three Salvage drone pockets, one between each pair of jungles.
+## lanes (three minor camps and a major camp) shaped by solid hull blocks and
+## brush clouds like Relay Prime's jungle, the Relay gate pit at the center
+## and, on modes with Salvage drones, three drone pockets, one between each
+## pair of jungles. A low rim runs round the deck and Game.map_bounds keeps
+## everyone on it.
 ##
 ##   (-z is up on screen)        green
 ##                                 ●
@@ -35,7 +38,14 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 	Game.tower_early_damage_taken = layout.tower_early_damage_taken
 	Game.tower_early_seconds = layout.tower_early_seconds
 
+	# Nobody walks, dashes or is knocked off the triangle into the void.
+	var bounds := PackedVector2Array()
+	for p in deck_outline(layout):
+		bounds.append(Vector2(p.x, p.z) * (1.0 - EDGE_INSET / layout.corner_cut))
+	Game.map_bounds = bounds
+
 	_ground(parent, layout)
+	_terrain(parent, layout)
 
 	# Lanes: one per edge, lane i from team i's end to team i + 1's.
 	var lanes: Array = []
@@ -115,19 +125,30 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 	# The Relay gate at the center, the same distance from every base, and the
 	# three drone pockets between the jungles.
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
-	_pit(parent, relay, layout.pit_radius, "RELAY GATE")
-	var portal := NpcModels.relay_gate()
-	parent.add_child(portal)
-	portal.global_position = relay
-	portal.scale = Vector3.ONE * 0.8
+	var gate_on: bool = Game.mode_rules().relay_gate
+	if gate_on:
+		_pit(parent, relay, layout.pit_radius, "RELAY GATE")
+		var portal := NpcModels.relay_gate()
+		parent.add_child(portal)
+		portal.global_position = relay
+		portal.scale = Vector3.ONE * 0.8
 	var pockets: Array = []
 	for i in 3:
-		var p := layout.pocket(i)
-		pockets.append(p)
-		_pit(parent, p, layout.pit_radius, "SALVAGE")
-	# "salvage" is where the first pack lands. Team systems move each new pack
-	# to the next pocket clockwise on screen: "pocket_order" lists them so.
-	result["pits"] = {"salvage": pockets[0], "relay": relay, "radius": layout.pit_radius, "pockets": pockets, "pocket_order": [0, 2, 1]}
+		pockets.append(layout.pocket(i))
+	if Game.mode_rules().salvage_drones:
+		for p in pockets:
+			_pit(parent, p, layout.pit_radius, "SALVAGE")
+		# "salvage" is where the first pack lands. Team systems move each new pack
+		# to the next pocket clockwise on screen: "pocket_order" lists them so.
+		result["pits"] = {"salvage": pockets[0], "relay": relay, "radius": layout.pit_radius, "pockets": pockets, "pocket_order": [0, 2, 1]}
+	else:
+		# No drones on this mode: the pockets are open ground (with brush)
+		# between the jungles, not objectives.
+		result["pits"] = {"relay": relay, "radius": layout.pit_radius}
+	# No Relay gate on this mode: the center is open ground ("center" marks it).
+	if not gate_on:
+		result["pits"].erase("relay")
+		result["pits"]["center"] = relay
 
 	# Jungle: one zone per team, blue's as laid out, the others turned.
 	var camps: Array = []
@@ -147,6 +168,79 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 
 	Game.map_info = result
 	return result
+
+
+## How far inside the deck's edge the walkable bounds sit, in meters (along
+## the corner directions; the rim wall stands in this strip).
+const EDGE_INSET := 1.4
+
+
+## Jungle blocks (solid, block walking and sight, units path round them),
+## brush clouds and the rim, from the layout's wedge pieces (TriangleLayout).
+static func _terrain(parent: Node3D, layout: TriangleLayout) -> void:
+	FogOverlay.tinted.clear()
+	var root := Node3D.new()
+	root.name = "Terrain"
+	parent.add_child(root)
+	_rim(root, layout)
+	var blocks := layout.all_images(layout.blocks)
+	Game.obstacles = PackedVector3Array()
+	if not blocks.is_empty():
+		Game.walls = LaneWalls.new(PackedVector4Array(), layout.wall_thickness, PackedVector3Array(), layout.corner_cut, blocks)
+		Terrain._blocks(root, layout, blocks)
+	var clouds := layout.all_images(layout.clouds)
+	Game.clouds = clouds
+	Terrain._clouds(root, clouds)
+
+
+## A low hull wall along the deck's edge with glowing pylons at the corners
+## and along each side, so the edge of the map reads at a glance.
+static func _rim(root: Node3D, layout: TriangleLayout) -> void:
+	var c := deck_outline(layout)
+	var body := DarkRelay.hull_mat(DarkRelay.HULL)
+	DarkRelay.add_rim(body, DarkRelay.NEBULA.darkened(0.2), 0.03, 1.2)
+	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
+	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
+	var center := Vector3.ZERO
+	for i in c.size():
+		var a := c[i]
+		var b := c[(i + 1) % c.size()]
+		var d := b - a
+		# Set the wall just inside the edge, on the deck.
+		var mid := (a + b) * 0.5
+		var inward := (center - mid)
+		inward.y = 0.0
+		inward = inward.normalized()
+		var w := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(d.length(), 0.7, 0.8)
+		w.mesh = box
+		w.material_override = body
+		w.position = mid + inward * 0.5 + Vector3(0, 0.35, 0)
+		w.rotation.y = atan2(-d.z, d.x)
+		root.add_child(w)
+		var steps := maxi(1, int(d.length() / 14.0))
+		for k in steps:
+			var p := a.lerp(b, float(k) / steps) + inward * 0.5
+			var pyl := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.radial_segments = 6
+			cyl.top_radius = 0.28
+			cyl.bottom_radius = 0.45
+			cyl.height = 1.4
+			pyl.mesh = cyl
+			pyl.material_override = pylon_mat
+			pyl.position = p + Vector3(0, 0.7, 0)
+			root.add_child(pyl)
+			var tip := MeshInstance3D.new()
+			var tm := SphereMesh.new()
+			tm.radius = 0.16
+			tm.height = 0.32
+			tip.mesh = tm
+			tip.material_override = tip_mat
+			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tip.position = p + Vector3(0, 1.5, 0)
+			root.add_child(tip)
 
 
 ## The deck's outline, counter-clockwise on screen: a triangle wide enough

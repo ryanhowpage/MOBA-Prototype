@@ -252,6 +252,10 @@ func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
 		var p := _clear_of_rocks(c, rocks)
 		if absf(p.x) > map_half - 0.8 or absf(p.y) > map_half - 0.8:
 			continue
+		# A shaped deck (The Delta's triangle): no waypoints off its edge.
+		var p3 := Vector3(p.x, 0.0, p.y)
+		if not Game.map_bounds.is_empty() and Game.flat_dist(Game.inside_bounds(p3, 0.8), p3) > 0.01:
+			continue
 		if _near_wall(p, half + 0.6) or block_at(p) >= 0:
 			continue
 		var dup := false
