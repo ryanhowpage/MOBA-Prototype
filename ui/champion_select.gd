@@ -660,7 +660,7 @@ func _refresh() -> void:
 		spell_ids = Spells.default_ids(pick.champion_class)
 	_spell_picker.set_class(pick.champion_class)
 	_spell_picker.show_ids(spell_ids)
-	_relic_row.visible = (_team_size >= 5 or _three()) and not online
+	_relic_row.visible = _team_size >= 5 and not _three() and not online
 	_sync_relic_picks()
 	var fc: Color = FACTION_COLORS.get(pick.faction, COL_DIM)
 	# Name and one-line blurb; the lore is in the tooltip, not a third line.

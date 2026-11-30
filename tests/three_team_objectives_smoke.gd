@@ -1,9 +1,9 @@
 extends Node
 ## Headless test for the 3v3v3 objectives (step 4). Run from the project folder:
 ##   godot --headless --path . res://tests/three_team_objectives_smoke.tscn
-## Starts a 3v3v3 match with bots off and checks: drone packs visit the three
-## pockets in turn; the Relay gate sits at the center, every team leaves it on
-## its own side and arrives in the arena at its own spot; a destroyed tower
+## Starts a 3v3v3 match with bots off and checks: no Salvage drones and no
+## Relay gate, base teleport and pool items still open on schedule, lanes and
+## camps pay the Delta's higher gold; a destroyed tower
 ## leaves a ruin any team can take; a team's base teleport reaches ruins it
 ## holds on both of its lanes; a team's one major camp drops a Power Cell and
 ## a Signal Cell in turn. Prints PASS/FAIL lines; exits 1 on any failure.
@@ -58,64 +58,27 @@ func _run() -> void:
 	var pits: Dictionary = Game.map_info["pits"]
 	_check(ts != null and Game.pool != null, "3v3v3 has team systems and a team pool")
 
-	print("\n== Salvage drones rotate")
-	var pockets: Array = pits["pockets"]
-	var visited := []
-	for i in 4:
-		ts._spawn_drones()
-		await _frames(1)
-		var center := Vector3.ZERO
-		for d in ts.drones:
-			center += d.home
-		center /= ts.drones.size()
-		var at := -1
-		for k in pockets.size():
-			if Game.flat_dist(center, pockets[k]) < 0.5:
-				at = k
-		visited.append(at)
-		for d in ts.drones:
-			d.queue_free()
-		ts.drones.clear()
-		await _frames(1)
-	_check(visited.slice(0, 3).duplicate().all(func(k): return k >= 0) and visited[0] != visited[1] and visited[1] != visited[2] and visited[0] != visited[2] and visited[3] == visited[0], "packs 1-4 visit all three pockets, then start over (%s)" % str(visited))
-	var clockwise := true
-	for k in 3:
-		var a: Vector3 = pockets[visited[k]]
-		var b: Vector3 = pockets[visited[k + 1]]
-		# Screen y is -z, so a positive angle in (x, z) is clockwise on screen.
-		clockwise = clockwise and Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)) > 0.0
-	_check(clockwise, "each new pack moves to the next pocket clockwise on screen")
-
-	print("\n== Relay gate")
-	var relay: Vector3 = pits["relay"]
-	_check(Game.flat_dist(relay, Vector3.ZERO) < 0.01, "the gate is at the center")
-	var exits := []
-	var arena_spots := []
-	for t in Game.TEAMS:
-		var e := ts.gate_exit_point(t)
-		exits.append(e)
-		var home: Vector3 = Game.map_info[t]["fountain"]
-		var nearest_own := Game.enemy_teams(t).all(func(o): return Game.flat_dist(e, home) < Game.flat_dist(e, Game.map_info[o]["fountain"]))
-		_check(nearest_own, "%s comes out of the gate on its own side" % Game.team_name(t))
-		var a := ts.arena.spawn_point(t)
-		arena_spots.append(a)
-		_check(Game.arena_rect.has_point(Vector2(a.x, a.z)), "%s arrives inside the arena" % Game.team_name(t))
-	_check(arena_spots[0].distance_to(arena_spots[1]) > 5.0 and arena_spots[1].distance_to(arena_spots[2]) > 5.0 and arena_spots[2].distance_to(arena_spots[0]) > 5.0, "each team has its own arena spot")
-	ts.drone_packs_spawned = 2
-	ts._tick_relay_gate()
-	_check(ts.gate_state == "ready", "the gate opens once the second pack has spawned")
+	print("\n== No Salvage drones or Relay gate on The Delta")
+	_check(not ts.drones_on and ts.drone_timer == INF and not pits.has("pockets"), "drones are off: no pack is scheduled and there are no pockets")
+	_check(ts.gate_state == "off" and ts.arena == null and not pits.has("relay"), "the Relay gate is gone (no gate, no arena)")
 	var green := _champ(Game.TEAM_GREEN)
-	Game.pool.gold[Game.TEAM_GREEN] = 2000.0
-	ts._finish_enter(green)
-	_check(ts.gate_state == "fight" and ts.gate_starting_team == Game.TEAM_GREEN and Game.in_arena(green.global_position), "green starts a gate fight")
-	_check(ts.gate_status_text().contains("other teams"), "the gate says either other team can follow")
 	var red := _champ(Game.TEAM_RED)
-	Game.pool.gold[Game.TEAM_RED] = 2000.0
-	ts._finish_enter(red)
-	_check(Game.in_arena(red.global_position) and ts.gate_entered[Game.TEAM_RED].has(red), "red follows into the fight")
-	ts._end_fight(Game.TEAM_GREEN)
-	await _frames(1)
-	_check(ts.gate_wins[Game.TEAM_GREEN] == 1 and not Game.in_arena(green.global_position) and not Game.in_arena(red.global_position), "green wins the fight; everyone comes back out")
+	green.global_position = Vector3.ZERO
+	_check(not ts.near_gate(green), "standing at the center offers no gate")
+	var saved_time := Game.match_time
+	Game.match_time = ts.second_pack_time() - 1.0
+	_check(not ts.teleport_available(), "base teleport is closed just before 11:00")
+	Game.match_time = ts.second_pack_time() + 1.0
+	ts._tick_relay_gate()
+	_check(ts.teleport_available() and ts.gate_state == "off", "base teleport opens at 11:00; the gate stays off")
+	_check(absf(ts.pool_unlock_in(Game.TEAM_BLUE) - (Game.mode_rules().pool_unlock_seconds - Game.match_time)) < 1.0, "pool items unlock at %d:00 for every team" % int(Game.mode_rules().pool_unlock_seconds / 60.0))
+	Game.match_time = saved_time
+	var minion := Minion.new()
+	minion.configure("melee", Game.TEAM_RED)
+	_check(Game.mode_rules().minion_gold_mult > 1.0, "lane minions pay more on The Delta (x%.2f)" % Game.mode_rules().minion_gold_mult)
+	minion.free()
+	var camp_gold: int = load("res://data/map/delta_minor_camp.tres").gold
+	_check(camp_gold > load("res://data/map/minor_camp.tres").gold, "Delta jungle camps pay more than Relay Prime's (%d a monster)" % camp_gold)
 
 	print("\n== Ruins and base teleport")
 	var blue := _champ(Game.TEAM_BLUE)
@@ -151,7 +114,7 @@ func _run() -> void:
 	var camps: Array = Game.map_info["camps"]
 	var major: JungleCamp = null
 	for c in camps:
-		if c.is_major and Game.flat_dist(c.global_position, Game.map_info[Game.TEAM_RED]["core"].global_position) < 40.0:
+		if c.is_major and Game.flat_dist(c.global_position, Game.map_info[Game.TEAM_RED]["core"].global_position) < 48.0:
 			major = c
 	var kinds := []
 	for i in 2:

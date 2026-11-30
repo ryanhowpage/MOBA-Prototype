@@ -31,7 +31,7 @@ static func known(team: int) -> Array:
 				"cell": "" if camp.alternate_cells else camp.cell_kind, "at": ceilf(at)})
 	var ts = Game.team_systems
 	if ts != null:
-		if ts.drone_timer > 0.0:
+		if ts.drone_timer > 0.0 and ts.drone_timer < INF:
 			out.append({"kind": "drones", "side": -1, "name": "Salvage drones", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})
 		if ts.gate_state == "reforming" and ts.gate_reform_at > Game.match_time:
 			out.append({"kind": "gate", "side": -1, "name": "Relay gate", "cell": "", "at": ceilf(ts.gate_reform_at)})
