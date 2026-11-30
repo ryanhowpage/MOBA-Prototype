@@ -173,7 +173,10 @@ signal disconnected
 ##     the roadmap Voyagers' statuses (StatusFx.FLAGS2).
 ## 48: line hazards ("line" effect messages: x1, z1, x2, z2, w, dur, look),
 ##     "fence" and "waypoint" constructs, and FLAGS2 "frosted" (Comet).
-const PROTOCOL_VERSION := 48
+## 49: Photon, Albedo and Mirage: "mirror", "beam" and "dome" effects, the
+##     "decoy" unit kind, and FLAGS2 bits 12-15 (focused, reflecting,
+##     ghosted, veiled).
+const PROTOCOL_VERSION := 49
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
