@@ -1,0 +1,125 @@
+extends Node
+## Headless checks for the Nov 29 playtest fixes. Run from the project folder:
+##   godot --headless --path . res://tests/playtest_fixes_smoke.tscn
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
+	reparent(get_tree().root)
+	get_tree().create_timer(240.0).timeout.connect(func() -> void:
+		_check(false, "finished in time")
+		_finish())
+	await _run()
+	_finish()
+
+
+func _finish() -> void:
+	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _frames(n := 2) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _champs(team: int) -> Array:
+	return Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == team)
+
+
+func _place(u, pos: Vector3) -> void:
+	u.global_position = pos
+	u._last_pos = pos
+	u.stop()
+	u.hp = u.max_hp
+
+
+func _run() -> void:
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	Game.picked_champion = setup.blue_team[0]
+	Game.picked_team_size = 5
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(5)
+	for n in get_tree().root.find_children("*", "BotAI", true, false):
+		n.queue_free()
+	for u in Game.units.duplicate():
+		if is_instance_valid(u) and u is Minion:
+			u.queue_free()
+	await _frames()
+	await _cooldowns_while_dead()
+	await _core_towers()
+
+
+func _cooldowns_while_dead() -> void:
+	print("\n== Ability cooldowns run while dead")
+	var c = _champs(Game.TEAM_BLUE)[1]
+	for k in c.cooldowns:
+		c.cooldowns[k] = 10.0
+	c.take_damage(c.max_hp * 100.0, null, Unit.DMG_TRUE)
+	await _frames()
+	_check(not c.alive, "the Voyager is dead")
+	await _wait(1.5)
+	var k: String = c.cooldowns.keys()[0]
+	_check(c.cooldowns[k] < 9.0, "%s's cooldown kept running while dead (10.0 -> %.1f)" % [k, c.cooldowns[k]])
+
+
+func _core_towers() -> void:
+	print("\n== Core towers")
+	var red: Dictionary = Game.map_info[Game.TEAM_RED]
+	var core = red["core"]
+	var cts: Array = red["core_towers"]
+	var me = _champs(Game.TEAM_BLUE)[0]
+	_check(not core.targetable, "the core starts protected")
+	var hp0: float = core.hp
+	_place(me, core.global_position + Vector3(3, 0, 3))
+	me.order_attack(core) if me.has_method("order_attack") else null
+	await _wait(2.0)
+	_check(core.hp >= hp0, "the core can't be hit while its core towers stand (%.0f -> %.0f)" % [hp0, core.hp])
+	# Open a gate: the core towers can now be hit, and they shoot.
+	red["gates"][0].take_damage(1e9, me, Unit.DMG_TRUE)
+	await _frames(3)
+	for ct in cts:
+		print("  core tower targetable=%s range=%.1f dmg=%.0f at %s" % [ct.targetable, ct.attack_range, ct.attack_damage, ct.global_position])
+	var ct = cts[0]
+	_place(me, ct.global_position + Vector3(ct.attack_range * 0.6, 0, 0))
+	var me_hp: float = me.hp
+	await _wait(3.0)
+	_check(me.hp < me_hp, "a core tower shoots a Voyager in its range (%.0f -> %.0f)" % [me_hp, me.hp])
+	# Both core towers fall: the core opens.
+	var ct0_pos: Vector3 = cts[0].global_position
+	for t in cts.duplicate():
+		t.take_damage(1e9, me, Unit.DMG_TRUE)
+	await _frames(3)
+	_check(core.targetable, "with both core towers down the core can be hit")
+	# Red recaptures one of its core towers: the core is protected again.
+	var ruin = null
+	for r in Game.team_systems.ruins:
+		if is_instance_valid(r) and Game.flat_dist(r.global_position, ct0_pos) < 0.5:
+			ruin = r
+	_check(ruin != null, "a ruin stands where the core tower fell")
+	if ruin == null:
+		return
+	var defender = _champs(Game.TEAM_RED)[0]
+	_place(defender, ruin.global_position + Vector3(1, 0, 0))
+	defender.gold += 5000
+	ruin._finish_recapture(defender, null)
+	await _frames(3)
+	_check(ruin.has_tower(), "red brings its core tower back")
+	_check(not core.targetable, "a core tower its own team recaptured guards the core again")
+	_check(core.prerequisite.has(ruin.tower), "the new tower took the old one's place")

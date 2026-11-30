@@ -5,7 +5,9 @@
 			"date": "2026-11-30",
 			"title": "Playtest fixes from the Nov 29 Discord session",
 			"notes": [
-				"Bug fix: Astronaut's Slingshot Corridor cast into a wall or the map's edge no longer freezes him in place. The corridor was shorter than its own entrance, so he boarded it again every frame for the full 10 s (and the boost effect fired every frame). A rider now has to step out of the entrance before boarding again."
+				"Bug fix: Astronaut's Slingshot Corridor cast into a wall or the map's edge no longer freezes him in place. The corridor was shorter than its own entrance, so he boarded it again every frame for the full 10 s (and the boost effect fired every frame). A rider now has to step out of the entrance before boarding again.",
+				"Bug fix: ability cooldowns and charges keep counting down while you're dead and waiting to respawn, like spells and item actives already did.",
+				"Bug fix: a core tower its own team recaptures at a ruin now guards the core again, so the core can't be hit while it stands. Before, rebuilt core towers never protected the core."
 			]
 		},
 		{

@@ -739,6 +739,10 @@ func _simulate(delta: float) -> void:
 		inventory.tick(delta)
 	for i in spell_cooldowns.size():
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
+	# Ability cooldowns and charges keep running while dead, like spells and items.
+	for k in cooldowns.keys():
+		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
+	_tick_charges()
 	if not alive:
 		# Last team standing: a knocked-out team never comes back.
 		if Game.is_eliminated(team):
@@ -753,9 +757,6 @@ func _simulate(delta: float) -> void:
 	_last_pos = global_position
 	_tick_relic_state()
 
-	for k in cooldowns.keys():
-		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
-	_tick_charges()
 	_tick_charge(delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
