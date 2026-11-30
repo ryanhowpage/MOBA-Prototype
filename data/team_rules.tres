@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_rules")
-pool_skim = 0.03
+pool_bonus = 0.1
 flip_costs = PackedInt32Array(300, 450, 675)
 flip_strengths = PackedFloat32Array(0.4, 0.5, 0.6)
 flip_cost_growth = 1.5

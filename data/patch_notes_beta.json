@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Team gold pool: you keep all your gold, the pool gets 10% on top",
+			"notes": [
+				"Balance: the team gold pool no longer takes 3% of the gold you earn. You keep 100% of it, and your team's pool gains an extra 10% of every gold gain on top, as new gold. Applies on every map with a team pool (5v5 and The Delta).",
+				"Passive income and objective rewards still add nothing to the pool, as before."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "A brighter battlefield and a Brightness slider",
 			"notes": [
 				"Visuals: every map (Relay Prime, The Delta and The Spire) is a little brighter. The key light and the ambient light are both turned up, so hulls, floors and Voyagers read more clearly; glowing ability effects and team colors keep the same strength.",
