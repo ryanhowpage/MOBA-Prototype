@@ -92,6 +92,7 @@ type Progress func(done, total int64, text string)
 // Channel is one installable version of the game.
 type Channel struct {
 	ID         string // "main" or "beta"
+	Path       string // folder under channels/ on the server; "" means ID. BETA lives at beta-<tester code>.
 	BaseURL    string // server address, ending in "/"
 	InstallDir string
 	Client     *http.Client
@@ -102,6 +103,32 @@ type Channel struct {
 
 	mu   sync.Mutex
 	proc *os.Process
+}
+
+// ServerPath is the channel's folder under channels/ on the server.
+func (c *Channel) ServerPath() string {
+	if c.Path != "" {
+		return c.Path
+	}
+	return c.ID
+}
+
+// BetaPath is where the BETA build lives for a tester code. The code keeps
+// BETA private: without it the manifest can't be found (the bucket can't be
+// listed), and every file is stored under its unguessable hash.
+func BetaPath(code string) string { return "beta-" + code }
+
+// ValidCode reports whether a tester code is well formed (letters, digits, dashes).
+func ValidCode(code string) bool {
+	if len(code) < 6 || len(code) > 40 {
+		return false
+	}
+	for _, r := range code {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 // Label is the channel's name for players.
@@ -156,14 +183,20 @@ func (c *Channel) Running() bool {
 }
 
 // Check fetches the channel's manifest and works out which files need
-// downloading.
-func (c *Channel) Check(progress Progress) error {
+// downloading. Files untouched since install are trusted from the record.
+func (c *Channel) Check(progress Progress) error { return c.check(progress, true) }
+
+// Verify is Check without trusting the install record: it re-hashes every
+// installed file, so damaged or edited files show up in Needed.
+func (c *Channel) Verify(progress Progress) error { return c.check(progress, false) }
+
+func (c *Channel) check(progress Progress, trustRecord bool) error {
 	c.Manifest, c.Needed, c.NeededBytes = nil, nil, 0
 	if c.BaseURL == "" {
 		return errors.New("no update server is set up yet")
 	}
 	var m Manifest
-	if err := c.FetchJSON("channels/"+c.ID+"/manifest.json", &m); err != nil {
+	if err := c.FetchJSON("channels/"+c.ServerPath()+"/manifest.json", &m); err != nil {
 		return err
 	}
 	if err := Validate(&m); err != nil {
@@ -173,7 +206,13 @@ func (c *Channel) Check(progress Progress) error {
 		progress(0, 0, "Checking installed files...")
 	}
 	known := c.State().Files
-	for _, f := range m.Files {
+	if !trustRecord {
+		known = nil
+	}
+	for i, f := range m.Files {
+		if progress != nil && !trustRecord {
+			progress(int64(i), int64(len(m.Files)), "Verifying "+f.Path)
+		}
 		if !c.fileMatches(f, known[f.Path]) {
 			c.Needed = append(c.Needed, f)
 			c.NeededBytes += f.Size

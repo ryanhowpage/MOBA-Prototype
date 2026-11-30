@@ -75,7 +75,7 @@ def load_config(env_file):
                 k, v = line.split("=", 1)
                 values[k.strip()] = v.strip().strip('"').strip("'")
     for k in ("RELAY_S3_ENDPOINT", "RELAY_S3_BUCKET", "RELAY_S3_ACCESS_KEY",
-              "RELAY_S3_SECRET_KEY", "RELAY_S3_REGION"):
+              "RELAY_S3_SECRET_KEY", "RELAY_S3_REGION", "RELAY_BETA_CODE"):
         if os.environ.get(k):
             values[k] = os.environ[k]
     local = values.get("RELAY_S3_ENDPOINT", "").lower().startswith("file://")
@@ -90,7 +90,8 @@ def load_config(env_file):
         if len(folder) > 2 and folder[0] == "/" and folder[2] == ":":
             folder = folder[1:]  # file:///C:/x
         return {"endpoint": endpoint.rstrip("/"), "bucket": values["RELAY_S3_BUCKET"],
-                "local": os.path.join(folder, values["RELAY_S3_BUCKET"])}
+                "local": os.path.join(folder, values["RELAY_S3_BUCKET"]),
+                "beta_code": values.get("RELAY_BETA_CODE", "").lower()}
     if "://" not in endpoint:
         endpoint = "https://" + endpoint
     return {
@@ -99,7 +100,19 @@ def load_config(env_file):
         "access": values["RELAY_S3_ACCESS_KEY"],
         "secret": values["RELAY_S3_SECRET_KEY"],
         "region": values.get("RELAY_S3_REGION") or "us-east-1",
+        "beta_code": values.get("RELAY_BETA_CODE", "").lower(),
     }
+
+
+def channel_path(cfg, channel):
+    """BETA is private: it lives at channels/beta-<RELAY_BETA_CODE>/."""
+    if channel != "beta":
+        return channel
+    code = cfg.get("beta_code", "")
+    import re
+    if not re.fullmatch(r"[a-z0-9-]{6,40}", code or ""):
+        sys.exit("BETA is private: set RELAY_BETA_CODE (6-40 lowercase letters, digits or dashes) in the env file.")
+    return "beta-" + code
 
 
 def public_base(cfg):
@@ -301,8 +314,9 @@ def cmd_build(args, cfg):
         return
     sent, skipped = upload_objects(cfg, files)
     body = json.dumps(manifest, indent=1).encode("utf-8")
-    put(cfg, "channels/%s/history/%s.json" % (args.channel, version), body, "application/json")
-    put(cfg, "channels/%s/manifest.json" % args.channel, body, "application/json", no_cache=True)
+    cp = channel_path(cfg, args.channel)
+    put(cfg, "channels/%s/history/%s.json" % (cp, version), body, "application/json")
+    put(cfg, "channels/%s/manifest.json" % cp, body, "application/json", no_cache=True)
     print("Published %s: %d new files uploaded, %d already there." % (version, sent, skipped))
     print("Launcher address: %s" % public_base(cfg))
 
@@ -328,17 +342,21 @@ def cmd_launcher(args, cfg):
 def cmd_rollback(args, cfg):
     if args.channel == "main" and not args.live_approved:
         sys.exit("The Main channel is LIVE and frozen. Roll it back only on Ryan's go-ahead, with --live-approved.")
-    old = get_json(cfg, "channels/%s/history/%s.json" % (args.channel, args.version))
+    cp = channel_path(cfg, args.channel)
+    old = get_json(cfg, "channels/%s/history/%s.json" % (cp, args.version))
     if old is None:
         sys.exit("No published %s build called %s." % (args.channel, args.version))
-    put(cfg, "channels/%s/manifest.json" % args.channel, json.dumps(old, indent=1).encode("utf-8"),
+    put(cfg, "channels/%s/manifest.json" % cp, json.dumps(old, indent=1).encode("utf-8"),
         "application/json", no_cache=True)
     print("%s now serves %s." % (args.channel, args.version))
 
 
 def cmd_status(args, cfg):
     for ch in CHANNELS:
-        m = get_json(cfg, "channels/%s/manifest.json" % ch)
+        if ch == "beta" and not cfg.get("beta_code"):
+            print("beta  (no RELAY_BETA_CODE set)")
+            continue
+        m = get_json(cfg, "channels/%s/manifest.json" % channel_path(cfg, ch))
         if m is None:
             print("%-5s not published" % ch)
         else:
