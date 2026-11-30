@@ -180,8 +180,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		net.send_pause(not Game.paused)
 
 
-## The Leave Match box (Leave Match, Quit to Desktop, Stay). Opened from the
-## Settings panel's Leave Match button.
+## Settings > Leave Match: leave the server and go to the main menu. If the
+## menu can't be loaded, stays connected and the leave box says why.
+func leave_match() -> void:
+	_back_to_menu("")
+
+
+## Settings > Quit To Desktop: disconnect (stops a hosted server), then quit.
+func quit_to_desktop() -> void:
+	if net != null:
+		net.leave()
+	get_tree().quit()
+
+
+## Settings > Leave Match's tooltip: what leaving does here.
+func leave_note() -> String:
+	if net.hosted_pid > 0:
+		return "Back to the main menu. This stops the server you are hosting."
+	return "Back to the main menu. You stop spectating." if Game.spectating \
+		else "Back to the main menu. A bot takes over your Voyager."
+
+
+## The leave box (Leave Match, Quit To Desktop, Stay).
 func open_leave_prompt() -> void:
 	if _leave != null:
 		return
