@@ -328,7 +328,9 @@ func _simulate(delta: float) -> void:
 	if shield_time > 0.0:
 		shield_time -= delta
 		if shield_time <= 0.0:
+			var left := shield
 			shield = 0.0
+			_on_shield_expired(left)
 	if slow_time > 0.0:
 		slow_time = maxf(0.0, slow_time - delta)
 	if silence_time > 0.0:
@@ -961,6 +963,11 @@ func _tick_knock(delta: float) -> void:
 		knocked = false
 	else:
 		global_position += to / d * step
+
+
+## The shield ran out on its own, with `_left` of it unspent (Mass Shell bursts).
+func _on_shield_expired(_left: float) -> void:
+	pass
 
 
 ## Subclasses cancel channels, dashes and so on here.

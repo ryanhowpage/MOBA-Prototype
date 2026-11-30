@@ -414,6 +414,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"hooked":
 			if _heard(unit):
 				play_at("hook_hit", pos)
+		"shell_burst":
+			play_shell_burst(unit, pos)
 		"area_land":
 			play_at("area_land", pos)
 		"ward_place":
@@ -519,6 +521,15 @@ func play_passive(unit, pe: String, pos: Vector3) -> void:
 		play_at(own, pos, 0.0, "passive_proc")
 
 
+## A shield bursting as it runs out (Monolith's Mass Shell): the Voyager's
+## own champions/<id>_w_burst, else the generic area landing.
+func play_shell_burst(unit, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	var own := champion_sound(unit, "w_burst")
+	play_at(own if own != "" else "area_land", pos)
+
+
 ## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
 ## (Anchor Drop) or "cooldown_reset" (Scatter on a takedown, the Voyager's
 ## own champions/<id>_reset if it has one).
@@ -572,6 +583,8 @@ func play_net_event(ev: Dictionary) -> void:
 		"hooked":
 			if _heard(u):
 				play_at("hook_hit", pos)
+		"shell_burst":
+			play_shell_burst(u, pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":

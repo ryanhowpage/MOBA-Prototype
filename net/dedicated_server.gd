@@ -142,7 +142,9 @@ signal disconnected
 ## 42: Coil's Polarity: "stacks" in the player's own state (main's 33; the
 ##     charged look rides on the passive's effect events, since BETA's
 ##     status flag bits are full).
-const PROTOCOL_VERSION := 42
+## 43: Monolith's Mass Shell: "shell_burst" effect events (its sound; the
+##     ring rides on a visual_only AreaEffect).
+const PROTOCOL_VERSION := 43
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0

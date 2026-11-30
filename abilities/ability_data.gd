@@ -366,6 +366,18 @@ extends Resource
 ## shield: the caster gains this much max health for the rest of the match for
 ## each enemy Voyager the root catches (Ballast Plating).
 @export var perm_hp_per_champion := 0.0
+## area: when it lands, pulls every enemy it hits up to this many meters in
+## toward the caster, stopping at melee range (Monolith's Grav Well). 0 = none.
+@export var land_pull := 0.0
+## area: while it charges (its delay), drags every enemy inside toward its
+## center at this many meters per second, so they can't simply walk out
+## (Monolith's Singularity). 0 = no drag.
+@export var drag_speed := 0.0
+## shield: when the shield runs out, it bursts for this share of whatever is
+## left of it, as damage to every enemy within shield_burst_radius (Monolith's
+## Mass Shell). 0 = no burst.
+@export var shield_burst_share := 0.0
+@export var shield_burst_radius := 3.0
 
 @export_group("Pets")
 ## pet_leap: a second ram right after the first, for this share of its damage
