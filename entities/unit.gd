@@ -59,6 +59,9 @@ var is_champion := false
 var is_structure := false
 var is_ward := false
 var is_monster := false
+## A champion's pet (entities/pet.gd): minions and towers treat its attacks on
+## champions like a champion's, and its kills count for its owner.
+var is_pet := false
 ## Who last stunned or slowed this unit with an ability, until when, and
 ## whether it was a stun (for pair synergy combos, core/synergies.gd).
 var cc_by = null
@@ -149,34 +152,65 @@ var _knock_speed := 0.0
 # Stasis (Stasis Projector, Hardlight Cocoon): the unit can't be targeted or
 # damaged and can't act. Apply through enter_stasis.
 var stasis_time := 0.0
-## Bonus Kinetic Resist and Energy Resist from an ally's shield (Halo Field)
-## or Last Line, while resist_bonus_time lasts.
-var resist_bonus := 0.0
-var resist_bonus_time := 0.0
-## Tow Cable and the like: takes damage_cut less damage while it lasts.
-var damage_cut := 0.0
-var damage_cut_time := 0.0
-## Rooted (Ballast Plating): can't walk, dash or blink until this match time,
-## but can still attack and cast. A match time so a puppet can show it from
-## one effect event without ticking it down.
-var root_until := 0.0
-## Airborne (knocked up, Anchor Drop): shown thrown into the air until this
-## match time. The stun that comes with it does the stopping.
-var airborne_until := 0.0
 
 # Guard (Interceptor Harness): while guard_time lasts, guard_share of the
 # damage this unit takes goes to guard_by instead. Apply through set_guard.
 var guard_by = null
 var guard_share := 0.0
 var guard_time := 0.0
+## Bonus armor and energy resist from an ally's shield (Halo Field), while
+## resist_bonus_time lasts.
+var resist_bonus := 0.0
+var resist_bonus_time := 0.0
 ## True while this unit is taking damage redirected to it, so two units
 ## guarding each other can't bounce it back and forth.
 var _taking_redirect := false
+
+## Hunted (Binary Lock, PassiveData "pack_hunt"): `hunted_by`'s next attack on
+## this unit deals bonus damage while hunted_time lasts.
+var hunted_by = null
+var hunted_time := 0.0
+## Flock Mark (Corvid's passive): drones on this unit, whose they are, and how
+## long they stay.
+var flock_by = null
+var flock_stacks := 0
+var flock_time := 0.0
+## Guiding Link and the like: takes damage_cut less damage while it lasts.
+var damage_cut := 0.0
+var damage_cut_time := 0.0
+## Scatter (Corvid): broken into a flock; untargetable, can't attack or cast.
+var scatter_time := 0.0
 
 ## Sees stealthed units (wards) anywhere in its sight_radius (Survey Drone).
 var true_sight := false
 ## A blinded unit reveals no fog until this runs out (Survey Drone on wards).
 var blind_time := 0.0
+## Sight capped (Nightfall, Dropout): until sight_cap_time runs out this unit
+## sees at most sight_cap meters (see effective_sight). Fog shrinks around it.
+var sight_cap := 0.0
+var sight_cap_time := 0.0
+## Rooted (Ballast Plating): can't walk, dash or blink until this match time,
+## but can still attack and cast. Kept as a match time so a puppet can show
+## it from one effect event without ticking it down.
+var root_until := 0.0
+## Airborne (knocked up, Anchor Drop): shown thrown into the air until this
+## match time. The stun that comes with it does the stopping.
+var airborne_until := 0.0
+## Grounded (Crucible's zone): can't dash, blink or engage-dash until this
+## runs out. Knockbacks and pulls still move it.
+var grounded_time := 0.0
+## Armor shred (Spall's Fracture): shred_stacks stacks of shred_pct_per each,
+## cutting armor until shred_time runs out (stacks fall off together).
+var shred_stacks := 0
+var shred_pct_per := 0.0
+var shred_time := 0.0
+## Match time this unit last started a dash or blink (Crucible's Quench and
+## Heat Sink punish it).
+var last_dash_at := -100.0
+## Marked (Vigil's Fixation): the champion that marked this unit, and how
+## long the mark lasts.
+var marked_by = null
+var mark_time := 0.0
 
 ## Seconds left during which this champion counts as having attacked an
 ## enemy champion. Nearby enemy minions and towers switch to it.
@@ -249,12 +283,35 @@ func _simulate(delta: float) -> void:
 		guard_time = maxf(0.0, guard_time - delta)
 	if resist_bonus_time > 0.0:
 		resist_bonus_time = maxf(0.0, resist_bonus_time - delta)
+	if blind_time > 0.0:
+		blind_time = maxf(0.0, blind_time - delta)
+	if sight_cap_time > 0.0:
+		sight_cap_time = maxf(0.0, sight_cap_time - delta)
+	if shred_time > 0.0:
+		shred_time = maxf(0.0, shred_time - delta)
+		if shred_time <= 0.0:
+			shred_stacks = 0
+	if mark_time > 0.0:
+		mark_time = maxf(0.0, mark_time - delta)
+		if mark_time <= 0.0:
+			marked_by = null
+	if hunted_time > 0.0:
+		hunted_time = maxf(0.0, hunted_time - delta)
+		if hunted_time <= 0.0:
+			hunted_by = null
+	if flock_time > 0.0:
+		flock_time = maxf(0.0, flock_time - delta)
+		if flock_time <= 0.0:
+			flock_stacks = 0
+			flock_by = null
 	if damage_cut_time > 0.0:
 		damage_cut_time = maxf(0.0, damage_cut_time - delta)
 		if damage_cut_time <= 0.0:
 			damage_cut = 0.0
-	if blind_time > 0.0:
-		blind_time = maxf(0.0, blind_time - delta)
+	if scatter_time > 0.0:
+		scatter_time = maxf(0.0, scatter_time - delta)
+		if scatter_time <= 0.0:
+			_end_scatter()
 	if stasis_time > 0.0:
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
@@ -278,6 +335,8 @@ func _simulate(delta: float) -> void:
 		cc_immune_time = maxf(0.0, cc_immune_time - delta)
 	if leash_time > 0.0:
 		_tick_leash(delta)
+	if grounded_time > 0.0:
+		grounded_time = maxf(0.0, grounded_time - delta)
 	if knocked:
 		_tick_knock(delta)
 		return
@@ -364,7 +423,7 @@ func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC) -> float:
 			return Unit.mitigate(amount, t.energy_resist + t.bonus_resist(), energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
-	return Unit.mitigate(amount, t.armor + t.bonus_resist(), armor_pen, flat_armor_pen)
+	return Unit.mitigate(amount, t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), armor_pen, flat_armor_pen)
 
 
 ## Kinetic damage after `t`'s armor. Kept for callers written before damage
@@ -399,6 +458,10 @@ func is_winding_up() -> bool:
 
 
 func _tick_combat(delta: float) -> void:
+	if scatter_time > 0.0:
+		attack_target = null
+		_windup_left = -1.0
+		return
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable or not Game.can_see(team, attack_target)):
 		attack_target = null
 		_windup_left = -1.0
@@ -509,10 +572,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if crit_kind != Crits.NONE and not _taking_redirect:
 		MatchStats.record_crit(src, crit_kind)
 		Game.emit_fx("crit", self, null, {"source": src, "amount": dealt, "crit": crit_kind})
-	if is_champion and source != null and is_instance_valid(source) and source.is_champion and source.team != team:
+	if is_champion and source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != team:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:
-			note_assist(source)
+			note_assist(source.owner_champ if source.is_pet else source)
 	_on_damaged(dmg, source)
 	if src != null:
 		src._on_damage_dealt(self, dealt, kind)
@@ -536,6 +599,30 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 
 func _on_damaged(_amount: float, _source) -> void:
 	pass
+
+
+## Damage reduction for `duration` seconds (the stronger cut wins).
+func apply_damage_cut(pct: float, duration: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	damage_cut = maxf(pct, damage_cut if damage_cut_time > 0.0 else 0.0)
+	damage_cut_time = maxf(damage_cut_time, duration)
+
+
+## Scatter: breaks into a flock for `duration` seconds (untargetable, can't
+## attack or cast).
+func start_scatter(duration: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	scatter_time = duration
+	targetable = false
+	cancel_attack()
+	attack_target = null
+
+
+func _end_scatter() -> void:
+	if alive and stasis_time <= 0.0:
+		targetable = true
 
 
 # --------------------------------------------------------- crowd control
@@ -590,6 +677,101 @@ func reveals_fog() -> bool:
 ## `duration` shortened by this unit's tenacity.
 func cc_duration(duration: float) -> float:
 	return duration * (1.0 - clampf(tenacity, 0.0, 0.9))
+
+
+## How far this unit sees right now: sight_radius, or less while sight capped.
+func effective_sight() -> float:
+	if sight_cap_time > 0.0:
+		return minf(sight_radius, sight_cap)
+	return sight_radius
+
+
+## Caps this unit's sight at `radius` meters for `duration` seconds. The
+## tighter cap wins while both last; a longer one keeps the time.
+func apply_sight_cap(radius: float, duration: float) -> void:
+	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
+		return
+	sight_cap = minf(radius, sight_cap) if sight_cap_time > 0.0 else radius
+	sight_cap_time = maxf(sight_cap_time, duration)
+
+
+## Stops dashes, blinks and engage dashes for `duration` seconds.
+func apply_grounded(duration: float) -> void:
+	if not alive or in_stasis() or is_structure or duration <= 0.0 or cc_immune_time > 0.0:
+		return
+	grounded_time = maxf(grounded_time, duration)
+
+
+func is_grounded() -> bool:
+	return grounded_time > 0.0 or is_rooted()
+
+
+## Pins the unit in place for `duration` seconds: no walking, dashing or
+## blinking, but it can still attack and cast. A longer root replaces a
+## shorter one. Returns true if it took hold.
+func apply_root(duration: float) -> bool:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
+		return false
+	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
+	return true
+
+
+## Knocks the unit up for `duration` seconds: a stun that shows it airborne.
+## Returns true if it took hold.
+func apply_knockup(duration: float) -> bool:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
+		return false
+	apply_stun(duration)
+	airborne_until = maxf(airborne_until, Game.match_time + cc_duration(duration))
+	return true
+
+
+func is_rooted() -> bool:
+	return root_until > Game.match_time
+
+
+## Adds `stacks` stacks of armor shred, each cutting `pct_per` of armor, up to
+## `max_stacks`, and restarts the timer at `duration`.
+func apply_shred(pct_per: float, stacks: int, max_stacks: int, duration: float) -> void:
+	if not alive or in_stasis() or is_structure or pct_per <= 0.0 or stacks <= 0 or duration <= 0.0:
+		return
+	shred_pct_per = maxf(pct_per, shred_pct_per if shred_time > 0.0 else 0.0)
+	shred_stacks = mini(shred_stacks + stacks, maxi(max_stacks, 1))
+	shred_time = maxf(shred_time, duration)
+
+
+## Gives `amount` bonus armor and energy resist for `duration` seconds
+## (the larger of this and any bonus already running).
+func apply_resist_bonus(amount: float, duration: float) -> void:
+	if not alive or amount <= 0.0 or duration <= 0.0:
+		return
+	resist_bonus = maxf(amount, resist_bonus if resist_bonus_time > 0.0 else 0.0)
+	resist_bonus_time = maxf(resist_bonus_time, duration)
+
+
+## Bonus armor and energy resist right now (Halo Field).
+func bonus_resist() -> float:
+	return resist_bonus if resist_bonus_time > 0.0 else 0.0
+
+
+## Share of armor cut by shred right now (0-0.9).
+func armor_shred() -> float:
+	if shred_time <= 0.0 or shred_stacks <= 0:
+		return 0.0
+	return clampf(shred_pct_per * shred_stacks, 0.0, 0.9)
+
+
+## True if this unit started a dash or blink within the last `seconds`.
+func dashed_within(seconds: float) -> bool:
+	return Game.match_time - last_dash_at <= seconds
+
+
+## Marks this unit for champion `by` for `duration` seconds (Vigil's Fixation).
+func apply_mark(by, duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	marked_by = by
+	mark_time = duration
 
 
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
@@ -737,54 +919,11 @@ func cleanse(immunity: float) -> void:
 	silence_time = 0.0
 	leash_time = 0.0
 	leash_by = null
+	grounded_time = 0.0
 	root_until = 0.0
 	airborne_until = 0.0
+	sight_cap_time = 0.0
 	cc_immune_time = maxf(cc_immune_time, immunity)
-
-
-## Gives `amount` bonus Kinetic Resist and Energy Resist for `duration`
-## seconds (the larger of this and any bonus already running).
-func apply_resist_bonus(amount: float, duration: float) -> void:
-	if not alive or amount <= 0.0 or duration <= 0.0:
-		return
-	resist_bonus = maxf(amount, resist_bonus if resist_bonus_time > 0.0 else 0.0)
-	resist_bonus_time = maxf(resist_bonus_time, duration)
-
-
-## Bonus Kinetic Resist and Energy Resist right now (Halo Field, Last Line).
-func bonus_resist() -> float:
-	return resist_bonus if resist_bonus_time > 0.0 else 0.0
-
-
-## Takes `pct` less damage for `duration` seconds (the larger cut wins).
-func apply_damage_cut(pct: float, duration: float) -> void:
-	if not alive or pct <= 0.0 or duration <= 0.0:
-		return
-	damage_cut = clampf(maxf(pct, damage_cut if damage_cut_time > 0.0 else 0.0), 0.0, 0.9)
-	damage_cut_time = maxf(damage_cut_time, duration)
-
-
-## Pins the unit in place for `duration` seconds: no walking, dashing or
-## blinking, but it can still attack and cast. Returns true if it took hold.
-func apply_root(duration: float) -> bool:
-	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
-		return false
-	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
-	return true
-
-
-func is_rooted() -> bool:
-	return root_until > Game.match_time
-
-
-## Knocks the unit up for `duration` seconds: a stun that shows it airborne.
-## Returns true if it took hold.
-func apply_knockup(duration: float) -> bool:
-	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
-		return false
-	apply_stun(duration)
-	airborne_until = maxf(airborne_until, Game.match_time + cc_duration(duration))
-	return true
 
 
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
@@ -841,12 +980,13 @@ func die(killer) -> void:
 		targetable = true
 	stasis_time = 0.0
 	guard_time = 0.0
-	leash_time = 0.0
-	leash_by = null
-	root_until = 0.0
-	airborne_until = 0.0
 	resist_bonus_time = 0.0
 	damage_cut_time = 0.0
+	damage_cut = 0.0
+	root_until = 0.0
+	airborne_until = 0.0
+	leash_time = 0.0
+	leash_by = null
 	Game.unit_died.emit(self, killer)
 	died.emit(self, killer)
 	_on_death(killer)
@@ -981,7 +1121,9 @@ func _bar_color() -> Color:
 ## simulation keeps running for hidden units. False when it hid this unit.
 func _apply_fog() -> bool:
 	var p = Game.player
-	if p == null or not is_instance_valid(p) or p.team == team:
+	if p == null or not is_instance_valid(p):
+		return true
+	if p.team == team:
 		return true
 	visible = _shown_when_seen() and Game.can_see(p.team, self)
 	return visible

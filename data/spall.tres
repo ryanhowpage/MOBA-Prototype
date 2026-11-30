@@ -1,0 +1,196 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Crystal Shot"
+kind = "skillshot"
+cooldown = 8.0
+mana_cost = 45.0
+damage = 50.0
+ad_ratio = 0.9
+damage_type = "kinetic"
+cast_range = 9.0
+speed = 30.0
+width = 0.5
+pierce = true
+shred_pct = 0.05
+shred_stacks = 1
+shred_max_stacks = 4
+shred_duration = 4.0
+damage_per_rank = 30.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Kickback"
+kind = "dash"
+cooldown = 14.0
+mana_cost = 30.0
+damage = 0.0
+cast_range = 3.5
+speed = 18.0
+attack_speed_pct = 0.3
+buff_duration = 2.5
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Hot Seam"
+kind = "haste"
+cooldown = 16.0
+mana_cost = 40.0
+damage = 0.0
+cast_range = 0.0
+duration = 4.0
+move_speed_pct = 0.1
+attack_speed_pct = 0.3
+attack_speed_pct_per_rank = 0.1
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Mother Lode"
+kind = "area"
+cooldown = 100.0
+mana_cost = 100.0
+damage = 150.0
+ad_ratio = 1.0
+damage_type = "kinetic"
+cast_range = 10.0
+radius = 3.0
+delay = 0.8
+shred_pct = 0.05
+shred_stacks = 4
+shred_max_stacks = 4
+shred_duration = 5.0
+damage_per_rank = 100.0
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Fracture"
+description = "Your attacks crack the target's Kinetic Resist: each adds a stack that cuts 5% of its Kinetic Resist for 4 s, up to 4 stacks (20%)."
+trigger = "attack_count"
+count = 1
+effect = "shred_target"
+duration = 4.0
+shred_pct = 0.05
+shred_max_stacks = 4
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Deep Cracks"
+description = "Crystal Shot's shred lasts 2 s longer."
+ability_mods = {"Q": {"shred_duration": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Fast Cuts"
+description = "Crystal Shot's cooldown is 1.5 s shorter."
+ability_mods = {"Q": {"cooldown": -1.5}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Big Kick"
+description = "Kickback reaches 1.5 m farther."
+ability_mods = {"W": {"cast_range": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Run Hot"
+description = "Hot Seam gives 20% more move speed."
+ability_mods = {"E": {"move_speed_pct": 0.2}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Split Seam"
+description = "Crystal Shot adds 2 stacks of shred instead of 1."
+ability_mods = {"Q": {"shred_stacks": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Sharp Crystal"
+description = "Crystal Shot deals 50 more damage."
+ability_mods = {"Q": {"damage": 50.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Rich Vein"
+description = "Mother Lode covers 1 m more."
+ability_mods = {"R": {"radius": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Strike It Rich"
+description = "Kills and assists reset Kickback."
+ability_mods = {"W": {"takedown_refund": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Spall"
+champion_class = "Marksman"
+color_tint = Color(1.0, 0.68, 0.35, 1)
+color_mark = "stripes"
+title = "Crystal-round miner"
+faction = "Kestrel"
+lore = "Cuts nebula crystal from a mined asteroid into rifle rounds and is proud to be the first. Spall is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid."
+description = "Tank-breaking marksman. Every attack and Crystal Shot cracks Kinetic Resist, Hot Seam speeds up the shredding, and Mother Lode cracks a whole group at once."
+max_hp = 590.0
+hp_per_level = 92.0
+hp_regen = 1.5
+max_mana = 300.0
+mana_per_level = 20.0
+mana_regen = 3.0
+attack_damage = 58.0
+ad_per_level = 3.0
+attack_speed = 0.68
+attack_range = 5.5
+windup_fraction = 0.12
+projectile_speed = 28.0
+armor = 24.0
+armor_per_level = 4.0
+energy_resist = 28.0
+energy_resist_per_level = 1.0
+move_speed = 3.65
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

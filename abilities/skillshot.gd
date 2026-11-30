@@ -35,6 +35,10 @@ var _hit := {}
 ## Pin shot: the first enemy hit, and how far the shot still flies after it.
 var _pinned = null
 var _pin_left := 0.0
+## Starline: the first ally it passed through has been shielded.
+var _shielded_ally := false
+## Several shots from one cast (Peck Swarm) share this: enemy -> hits so far.
+var shared_hits = null
 
 
 func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
@@ -64,8 +68,16 @@ func _dress() -> void:
 
 func _process(delta: float) -> void:
 	var step := speed * delta
+	var before := global_position
 	global_position += dir * step
 	_traveled += step
+	# An enemy Scaffold Wall or Dry Dock ring stops it.
+	if not Construct.barriers.is_empty() and Construct.blocks(team, before, global_position, visual_only):
+		Construct.spark_at(global_position, Game.team_color(team))
+		queue_free()
+		return
+	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
+		_try_ally_shield()
 	if _pinned != null:
 		_pin_step(step)
 		return
@@ -77,7 +89,14 @@ func _process(delta: float) -> void:
 		if _hit.has(e):
 			continue
 		if _touches(e):
-			AbilityRunner.hit(caster, e, damage, ability)
+			var dmg := damage
+			if shared_hits is Dictionary:
+				if shared_hits.has(e) and ability != null:
+					dmg *= ability.extra_shot_share
+				shared_hits[e] = int(shared_hits.get(e, 0)) + 1
+			AbilityRunner.hit(caster, e, dmg, ability)
+			if ability != null and ability.wall_speedup > 0.0 and e.is_champion and caster != null and is_instance_valid(caster):
+				caster.set("wall_speedup", ability.wall_speedup)
 			if ability != null and ability.kind == "hook" and e.alive:
 				AbilityRunner.pull(caster, e, ability)
 				AbilityRunner.leash(caster, e, ability)
@@ -89,10 +108,10 @@ func _process(delta: float) -> void:
 				return
 			if ability != null and ability.kind == "grapple" and e.alive:
 				AbilityRunner.grapple_to(caster, e, ability)
-			if ability == null or not (ability.pierce or ability.kind == "wave"):
+			_hit[e] = true
+			if ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
 				queue_free()
 				return
-			_hit[e] = true
 	if not visual_only and ability != null and ability.kind == "hook" and ability.hook_terrain \
 			and _hits_wall(global_position, width * 0.5):
 		AbilityRunner.pull_to_terrain(caster, global_position, dir, ability)
@@ -103,6 +122,19 @@ func _process(delta: float) -> void:
 				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
 			caster.refund_active_cooldown(ability, 0.5)
 		queue_free()
+
+
+## Starline: shields the first allied champion it passes through.
+func _try_ally_shield() -> void:
+	for u in Game.units:
+		if u == caster or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+			continue
+		if Game.flat_dist(global_position, u.global_position) <= width * 0.5 + u.radius:
+			_shielded_ally = true
+			var amt: float = AbilityRunner.ally_amount(caster, u, ability.ally_pass_shield)
+			AbilityRunner._give_shield(u, amt, 2.5, caster)
+			Game.emit_fx("shielded", u, null, {"ability": ability, "source": caster})
+			return
 
 
 ## True if enemy `e` is under the shot: within a circle of the shot's

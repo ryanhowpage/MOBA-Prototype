@@ -202,9 +202,15 @@ func _test_attack_stacks(p, red: Array, pd: PassiveData) -> void:
 	p.passive_stacks = 0
 	p.passive_cooldown_left = 0.0
 	var near_hp: float = near.hp if near != null else 0.0
+	var seen := []
+	var watch := func(kind: String, unit, _pos, info: Dictionary) -> void:
+		if kind == "passive" and unit == p and str(info.get("effect", "")).begins_with("charged_"):
+			seen.append(str(info["effect"]))
+	Game.fx.connect(watch)
 	for i in pd.count:
 		p._release_attack(target)
 	await _frames(2)
+	_check(seen == ["charged_on"], label + ": full charge sends a charged_on event for online puppets (%s)" % [seen])
 	_check(p.passive_stacks == pd.count, label + ": %d attacks build %d stacks (%d)" % [pd.count, pd.count, p.passive_stacks])
 	if near != null:
 		_check(near.hp >= near_hp - 0.5, label + ": no shock before the stacks are full")
@@ -221,6 +227,8 @@ func _test_attack_stacks(p, red: Array, pd: PassiveData) -> void:
 		_check(near.hp >= near_hp - 0.5, label + ": the shock doesn't reach past %.1f m" % pd.radius)
 	await _wait(pd.stack_duration + 0.4)
 	_check(p.passive_stacks == 0, label + ": stacks fall off after %.1f s without attacking (%d left)" % [pd.stack_duration, p.passive_stacks])
+	_check(seen.size() == 2 and seen[1] == "charged_off", label + ": and a charged_off event when they fall off (%s)" % [seen])
+	Game.fx.disconnect(watch)
 
 
 ## An empower (Charged Fist) resets the attack timer, so the empowered attack
@@ -256,6 +264,13 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 	p.attack_counter = 0
 	for k in p.cooldowns:
 		p.cooldowns[k] = 5.0
+	enemy.mark_time = 0.0
+	enemy.marked_by = null
+	enemy.shred_time = 0.0
+	enemy.shred_stacks = 0
+	# A condition the passive needs: blind the target so it can't see you.
+	if pd.condition == "unaware":
+		enemy.apply_sight_cap(0.5, 2.0)
 	if pd.effect == "cleave_heal":
 		p.hp = p.max_hp * 0.5
 	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana, "hp": p.hp}
@@ -291,8 +306,21 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				label += " on an assist"
 			else:
 				p.on_takedown(enemy)
+		"enemy_dash":
+			enemy.note_dash()
 		"always":
 			pass
+		"flock_mark":
+			for i in pd.count + 1:
+				p.note_flock_hit(enemy)
+			await _wait(0.1)
+		"pack_hunt":
+			# Pet and owner both hit inside the window: the target is Hunted,
+			# and the owner's next attack cashes it in.
+			p.note_hunt_hit(enemy, true)
+			p.note_hunt_hit(enemy, false)
+			p._release_attack(enemy)
+			await _wait(0.6)
 	var ok := false
 	match pd.effect:
 		"bonus_damage":
@@ -309,8 +337,43 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = p.hp > 0.0
 		"cleave_heal":
 			ok = p.hp > before["hp"] + 1.0
-		"damage_enemies", "chain_shock":
+		"chain_shock":
 			ok = enemy.hp < before["enemy_hp"] - 1.0
+		"shield_allies":
+			ok = ally.shield > 0.0 and p.shield > 0.0
+		"heal_allies":
+			ok = ally.hp > before["ally_hp"]
+		"haste_self":
+			ok = p.haste_time > 0.0
+		"mana_restore":
+			ok = p.mana > before["mana"]
+		"cooldown_refund":
+			ok = p.cooldowns["Q"] < 5.0
+		"mark_target":
+			ok = enemy.mark_time > 0.0 and enemy.marked_by == p
+			if ok:
+				# An attack on the marked target deals its bonus.
+				var hp0: float = enemy.hp
+				p._mark_bonus(enemy)
+				ok = enemy.hp < hp0 - 1.0
+		"spellblade":
+			ok = p.spellblade_time > 0.0
+			if ok:
+				# The next attack cashes the charge in.
+				var hp0: float = enemy.hp
+				p._on_attack_landed(enemy, 0.0)
+				ok = enemy.hp < hp0 - 1.0 and p.spellblade_time <= 0.0
+		"shred_target":
+			ok = enemy.armor_shred() > 0.0
+		"stats":
+			var st: Dictionary = pd.stats_at(p.level)
+			ok = st.size() > 0
+		"toward_haste":
+			ally.haste_time = 0.0
+			ally.global_position = p.global_position + Vector3(0, 0, 5)
+			ally.move_target = p.global_position
+			await _wait(0.6)
+			ok = ally.haste_time > 0.0
 		"heal_near_target":
 			ok = ally.hp > before["ally_hp"]
 			if ok:
@@ -337,7 +400,6 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ally.shield = 0.0
 			p.haste_time = 0.0
 			p._escort_ready.clear()
-			_place(ally, p.global_position + Vector3(0, 0, pd.radius * 0.5))
 			await _wait(0.6)
 			ok = ally.haste_time > 0.0 and ally.shield > 0.0 and p.haste_time > 0.0
 			if ok:
@@ -345,26 +407,25 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				ally.shield = 0.0
 				await _wait(0.6)
 				_check(ally.shield <= 0.0, label + ": the same ally can't be escorted again right away")
-		"shield_allies":
-			ok = ally.shield > 0.0 and p.shield > 0.0
-		"heal_allies":
-			ok = ally.hp > before["ally_hp"]
-		"haste_self":
-			ok = p.haste_time > 0.0
-		"mana_restore":
-			ok = p.mana > before["mana"]
-		"cooldown_refund":
-			ok = p.cooldowns["Q"] < 5.0
-		"stats":
-			var st: Dictionary = pd.stats_at(p.level)
-			ok = st.size() > 0
+		"repairs":
+			p.hp = p.max_hp * 0.5
+			p._last_damaged_at = -100.0
+			var hp0: float = p.hp
+			await _wait(0.6)
+			ok = p.hp > hp0 + 1.0
 	_check(ok, label + ": works")
+	if pd.trigger == "flock_mark" and pd.pop_shield_share > 0.0:
+		_check(p.shield > 0.0, label + ": popping the drones shields you (%d)" % int(p.shield))
+	for k in p.abilities:
+		if p.abilities[k].reset_on_takedown:
+			p.cooldowns[k] = 5.0
+			p.on_takedown(enemy)
+			_check(p.cooldowns[k] <= 0.0, "%s %s: a takedown resets its cooldown" % [k, p.abilities[k].display_name])
 	if pd.has_alternate() and pd.trigger == "ability_cast":
 		# Alternating passives (Chorus): the next firing does the other effect.
 		_check(p.passive_alternate, label + ": the next firing is %s" % pd.alternate_effect)
 		p.passive_cooldown_left = 0.0
 		var hp1: float = enemy.hp
-		_place(enemy, p.global_position + Vector3(maxf(pd.alternate_radius - 1.0, 1.0), 0, 0))
 		p._passive_event("ability_cast", null)
 		if pd.alternate_effect == "damage_enemies":
 			_check(enemy.hp < hp1 - 1.0, label + ": then %s hurts a nearby enemy" % pd.alternate_effect)
@@ -516,13 +577,18 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	enemy.slow_time = 0.0
 	enemy.shield = 0.0
 	enemy.knocked = false
+	enemy.sight_cap_time = 0.0
+	enemy.grounded_time = 0.0
 	enemy.root_until = 0.0
 	enemy.airborne_until = 0.0
+	enemy.shred_time = 0.0
+	enemy.shred_stacks = 0
+	p.grounded_time = 0.0
 	p.root_until = 0.0
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind == "repulse" or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
+	if a.kind in ["repulse", "dock_ring"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
 			or (a.kind == "shield" and a.root_duration > 0.0):
 		dist = 1.0
 	if a.kind == "hook":
@@ -530,8 +596,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	if a.kind == "repulse" and a.knockback < 0.0:
 		dist = clampf(a.radius - 1.0, 2.5, 6.0)
 	_place(enemy, me + fwd * dist)
-	if a.kind == "ally_pull" or (a.kind == "ally_shield" and a.dash_to_ally):
+	if a.kind in ["ally_pull", "ally_link"] or (a.kind == "ally_shield" and a.dash_to_ally):
 		_place(ally, me + Vector3(0, 0, minf(5.0, a.cast_range - 1.0)))
+	p.scatter_time = 0.0
+	p.targetable = true
+	if a.kind in ["reform", "flock_strike"]:
+		enemy.flock_by = p
+		enemy.flock_stacks = 1
+		enemy.flock_time = 5.0
 	ally.hp = ally.max_hp * 0.5
 	ally.shield = 0.0
 	p.shield = 0.0
@@ -540,12 +612,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	var mana_before: float = p.mana
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
+	if a.kind in ["pet_leap", "reform", "flock_strike"]:
+		# Leap targets come from fog vision, which updates a beat after the move.
+		await _wait(0.3)
+		if p.pet != null:
+			_place(p.pet, me + Vector3(-1, 0, 1))
 	var label := "%s %s (%s)" % [a.key, a.display_name, a.kind]
 	if a.resist_ratio > 0.0:
 		var plain := AbilityRunner.scaled_damage(p, a)
@@ -592,11 +669,16 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(enemy.slow_time > 0.0, label + ": slows")
 			if a.kind == "engage_dash":
 				_check(_flat(p.global_position, me) > 1.0, label + ": dashes in")
-			if a.self_shield > 0.0:
+				if a.self_shield > 0.0:
+					_check(p.shield > 0.0, label + ": shields you")
+			if a.self_shield > 0.0 and a.stun_duration > 0.0 and a.kind != "engage_dash":
+				# Polar Slam: shields you, and the shield has to outlast the stun to be worth it.
 				_check(p.shield > 0.0, label + ": shields you")
-				if a.stun_duration > 0.0 and a.kind != "engage_dash":
-					# Polar Slam: the shield has to outlast the stun to be worth it.
-					_check(a.duration > a.delay + a.stun_duration, label + ": shield (%.2f s) outlasts the stun (%.2f s after cast)" % [a.duration, a.delay + a.stun_duration])
+				_check(a.duration > a.delay + a.stun_duration, label + ": shield (%.2f s) outlasts the stun (%.2f s after cast)" % [a.duration, a.delay + a.stun_duration])
+			if a.sight_cap_radius > 0.0 and a.sight_cap_duration > 0.0:
+				_check(enemy.sight_cap_time > 0.0, label + ": caps the target's sight")
+			if a.shred_pct > 0.0:
+				_check(enemy.armor_shred() > 0.0, label + ": shreds armor (%d%%)" % roundi(enemy.armor_shred() * 100.0))
 		"hook":
 			var gap_before := _flat(p.global_position, enemy.global_position)
 			await _wait(0.9)
@@ -621,6 +703,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(was_slowed, label + ": slows")
 			if a.stun_duration > 0.0:
 				_check(was_stunned, label + ": stuns")
+			if a.ground_duration > 0.0:
+				_check(enemy.grounded_time > 0.0, label + ": grounds enemies inside")
 		"repulse":
 			var gap_before := _flat(p.global_position, enemy.global_position)
 			await _wait(0.6)
@@ -649,6 +733,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			if a.damage > 0.0 and a.radius > 0.0:
 				await _wait(0.3)
 				_check(enemy.hp < hp_before, label + ": hits the enemy where you land (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.blink_burst:
+				# The spot left behind bursts: put the enemy on it.
+				_place(enemy, me)
+				await _wait(a.delay + 0.4)
+				_check(enemy.hp < hp_before, label + ": the spot you left bursts (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"global_sight_cap":
+			_check(enemy.sight_cap_time > 0.0 and enemy.effective_sight() <= a.sight_cap_radius + 0.01,
+				label + ": caps enemy sight (%.1f m for %.1f s)" % [enemy.effective_sight(), enemy.sight_cap_time])
 		"dash":
 			await _wait(0.8)
 			_check(_flat(p.global_position, me) > 1.0, label + ": moves you %.1f m" % _flat(p.global_position, me))
@@ -657,7 +749,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"shield":
 			_check(p.shield > 0.0, label + ": shields you (%d)" % int(p.shield))
 			if a.root_duration > 0.0:
-				_check(enemy.is_rooted() and enemy.current_move_speed() == 0.0, label + ": roots the nearby enemy")
+				_check(enemy.is_rooted() and enemy.current_move_speed() == 0.0 and enemy.is_grounded(), label + ": roots the nearby enemy")
 				if a.perm_hp_per_champion > 0.0:
 					_check(p.permanent_max_hp > perm_before and p.max_hp > max_hp_before,
 						label + ": rooting a Voyager adds max health (%d -> %d)" % [int(max_hp_before), int(p.max_hp)])
@@ -674,8 +766,6 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
 			if a.also_caster:
 				_check(p.shield > 0.0, label + ": shields you too")
-			if a.resist_buff > 0.0:
-				_check(ally.bonus_resist() > 0.0, label + ": the ally gets bonus resists")
 			if a.dash_to_ally:
 				await _wait(0.5)
 				_check(_flat(p.global_position, ally.global_position) < ally_gap_before - 0.5, label + ": dashes you to the ally")
@@ -700,6 +790,57 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			for n in game.world.get_children():
 				if n is CorridorEffect:
 					n.queue_free()
+		"ally_link":
+			await _wait(0.4)
+			_check(not AbilityRunner.links_of(p).is_empty() and ally.damage_cut_time > 0.0, label + ": links the ally (damage cut)")
+			var gap_linked := _flat(p.global_position, ally.global_position)
+			_check(p.cast(a.key, ally.global_position), label + ": recast reels the ally in")
+			await _wait(maxf(a.delay, 0.3) + 0.4)
+			var gap_reeled := _flat(p.global_position, ally.global_position)
+			_check(gap_reeled < gap_linked - 1.0 and AbilityRunner.links_of(p).is_empty(), label + ": the ally comes to you (%.1f -> %.1f m)" % [gap_linked, gap_reeled])
+		"beacon":
+			await _wait(0.1)
+			var stars: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "star")
+			_check(not stars.is_empty(), label + ": plants the star")
+			for n in stars:
+				n.queue_free()
+		"scatter":
+			_check(p.scatter_time > 0.0 and not p.targetable and not p.can_cast("Q"), label + ": scattered (untargetable, can't cast)")
+			await _wait(a.duration + 0.2)
+			_check(p.targetable, label + ": reforms")
+		"reform":
+			await _wait(0.2)
+			_check(enemy.hp < hp_before and _flat(p.global_position, enemy.global_position) < 2.5, label + ": blinks onto the marked enemy and hits it (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"flock_strike":
+			await _wait(a.delay + 0.4 + a.pass_interval * a.passes + 0.3)
+			_check(enemy.hp < hp_before, label + ": the flock hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"wall":
+			await _wait(a.delay + 0.1)
+			var walls: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "wall")
+			_check(not walls.is_empty() and Construct.blocks(enemy.team, me + Vector3(8, 1, 0), me + Vector3(-1, 1, 0)), label + ": the wall stops an enemy shot across it")
+			for n in walls:
+				n.queue_free()
+		"dock_ring":
+			await _wait(a.delay + 0.5)
+			var rings: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "ring")
+			_check(not rings.is_empty() and _flat(enemy.global_position, me) >= a.radius, label + ": the ring pushes the enemy out (%.1f m)" % _flat(enemy.global_position, me))
+			for n in rings:
+				n.queue_free()
+		"pet_leap":
+			await _wait(a.delay + 1.0)
+			_check(enemy.hp < hp_before, label + ": the pet lands on the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.slow_pct > 0.0:
+				_check(enemy.slow_time > 0.0, label + ": slows")
+		"pet_frenzy":
+			if p.pet_up():
+				_check(p.pet.frenzy_time > 0.0, label + ": the pet frenzies")
+			else:
+				_check(p.haste_time > 0.0, label + ": you gain speed (pet offline)")
+		"pet_heel":
+			_check(p.shield > 0.0 and p.pet_up() and p.pet.shield > 0.0, label + ": shields you and the pet")
+		"pet_grow":
+			await _wait(a.delay + 0.2)
+			_check(p.pet.grow_time > 0.0 and p.pet.size_scale > 1.0, label + ": the pet grows")
 		"cone":
 			await _frames(3)
 			_check(enemy.hp < hp_before, label + ": hits the enemy in front of you (%d -> %d)" % [int(hp_before), int(enemy.hp)])

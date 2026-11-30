@@ -4,7 +4,7 @@ extends Control
 ## ring (a gold badge shows unspent skill points), the passive, the Q/W/E/R
 ## ability boxes with cooldowns and rank pips, the D and F utility spell
 ## boxes, health (with any shield) and mana bars, gold, CS, K/D and a compact
-## stats grid. Abilities, the passive and spells show their icons
+## stats grid, and a pet's health strip under the passive. Abilities, the passive and spells show their icons
 ## (AbilityIcons), or their names when they have none. Hover a spell for its numbers. Hover an ability or the
 ## passive for its numbers. An ability that can take a skill point shows a
 ## gold +; clicking it (or Ctrl + its key) learns the next rank through
@@ -33,12 +33,12 @@ const COL_XP := Color(0.75, 0.45, 1.0)
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_READY := Color(0.55, 0.8, 1.0)
 const COL_NO_MANA := Color(0.25, 0.35, 0.8)
-## Passives that alternate (Chorus): the first effect (a protective chord) and the alternate.
-const COL_CHORD := DarkRelay.CRIT_SPELL
-const COL_CHORD_ALT := Color(1.0, 0.45, 0.7)
 const COL_EMPOWER := Color(1.0, 0.8, 0.3)
 const COL_LEARN := Color(1.0, 0.78, 0.2)
 const COL_PASSIVE := Color(0.75, 0.55, 1.0)  ## Lighter than DarkRelay.NEBULA so it reads on the panel.
+## Passives that alternate (Chorus): the first effect (a protective chord) and the alternate.
+const COL_CHORD := DarkRelay.CRIT_SPELL
+const COL_CHORD_ALT := Color(1.0, 0.45, 0.7)
 ## Polarity at full charges: the violet-white of the "charged" status look.
 const COL_STACKS_FULL := Color("E9B8FF")
 const COL_TEXT := Color(1, 1, 1)
@@ -185,6 +185,7 @@ func _draw() -> void:
 	for i in mini(champ.spells.size(), Spells.KEYS.size()):
 		_draw_spell(font, i)
 	_draw_bars(font)
+	_draw_pet(font)
 	_draw_economy(font)
 	_draw_stats(font)
 	if not champ.alive:
@@ -426,6 +427,27 @@ func _draw_bars(font: Font) -> void:
 		draw_rect(Rect2(mp_r.position, Vector2(w * clampf(champ.mana / champ.max_mana, 0.0, 1.0), mp_r.size.y)), COL_MANA)
 	draw_rect(mp_r, Color(0, 0, 0, 0.8), false, 1.0)
 	_text(font, Vector2(x0, 115), "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## A pet (Goobler's Pickler): a thin health strip under the passive, or the
+## reboot countdown while it is down.
+func _draw_pet(font: Font) -> void:
+	var p = champ.get("pet")
+	if p == null or not is_instance_valid(p):
+		return
+	var r := Rect2(PASSIVE_RECT.position.x, PASSIVE_RECT.end.y + 3, PASSIVE_RECT.size.x, 8)
+	draw_rect(r, COL_HP_BACK)
+	if p.is_up():
+		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0), r.size.y)), COL_HP)
+		if p.shield > 0.0:
+			draw_rect(Rect2(r.position.x, r.position.y, r.size.x * clampf(p.shield / maxf(p.max_hp, 1.0), 0.0, 1.0), 2), COL_SHIELD)
+	elif champ.alive and p.respawn_left > 0.0:
+		var total: float = maxf(p.reboot_time(), 0.1)
+		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(1.0 - p.respawn_left / total, 0.0, 1.0), r.size.y)), Color(1.0, 0.6, 0.25, 0.6))
+		# The seconds left sit at the foot of the passive box.
+		draw_rect(Rect2(r.position.x + 8, PASSIVE_RECT.end.y - 15, r.size.x - 16, 14), Color(0, 0, 0, 0.75))
+		_text(font, Vector2(r.position.x, PASSIVE_RECT.end.y - 3), str(int(ceilf(p.respawn_left))), 12, Color(1.0, 0.7, 0.4), r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(r, Color(0, 0, 0, 0.8), false, 1.0)
 
 
 ## Faint marks every 100 health so the bar reads at a glance.

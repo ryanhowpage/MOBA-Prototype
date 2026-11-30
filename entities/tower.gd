@@ -144,11 +144,11 @@ func _think(_delta: float) -> void:
 
 
 ## `enemies`: the visible enemies in attack range, in Game.units order.
-## The first champion among them that called for help, if an allied
+## The first champion (or pet) among them that called for help, if an allied
 ## champion stands near this tower.
 func _help_target(enemies: Array):
 	for e in enemies:
-		if e.is_champion and e.call_for_help_time > 0.0:
+		if (e.is_champion or e.is_pet) and e.call_for_help_time > 0.0:
 			for a in Game.units:
 				if is_instance_valid(a) and a.alive and a.is_champion and a.team == team:
 					if Game.flat_dist(a.global_position, global_position) <= attack_range + radius + 3.0:

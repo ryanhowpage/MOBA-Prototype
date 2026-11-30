@@ -97,6 +97,9 @@ func damage_taken_total() -> float:
 static func record_damage(src, target, amount: float, mitigated: float, kind: int) -> void:
 	if amount <= 0.0 and mitigated <= 0.0:
 		return
+	# A pet's damage counts for its owner.
+	if src != null and src.is_pet and src.owner_champ != null and is_instance_valid(src.owner_champ):
+		src = src.owner_champ
 	var k := clampi(kind, 0, 2)
 	if src != null and src.is_champion and src.stats != null and src.team != target.team:
 		var s: MatchStats = src.stats

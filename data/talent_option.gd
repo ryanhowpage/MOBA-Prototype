@@ -19,6 +19,8 @@ extends Resource
 ## PassiveData field -> change, for the champion's passive (numbers add):
 ## {"sample_interval": -8.0} makes field samples come 8 s sooner.
 @export var passive_mods: Dictionary = {}
+## Added to the champion's pet (PetData field -> amount), like "hp_mult": 0.2.
+@export var pet_mods: Dictionary = {}
 ## How much bots like this option over the other one in its tier (higher wins;
 ## a tie is a coin flip). 0 = let the bot judge from the stats.
 @export var bot_weight := 0.0
@@ -44,7 +46,8 @@ func add_mods_for(key: String, mods: Dictionary) -> void:
 	var m: Dictionary = ability_mods.get(key, {})
 	for f in m:
 		var v = m[f]
-		if typeof(v) == TYPE_BOOL:
+		# Flags and lists (such as takedown_resets) replace; numbers add up.
+		if typeof(v) in [TYPE_BOOL, TYPE_STRING, TYPE_PACKED_STRING_ARRAY]:
 			mods[f] = v
 		else:
 			mods[f] = float(mods.get(f, 0.0)) + float(v)

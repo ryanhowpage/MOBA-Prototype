@@ -1,0 +1,196 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Starline"
+kind = "skillshot"
+cooldown = 7.0
+mana_cost = 50.0
+damage = 70.0
+ap_ratio = 0.5
+damage_type = "energy"
+cast_range = 9.0
+speed = 22.0
+width = 0.6
+slow_pct = 0.25
+slow_duration = 1.5
+ally_pass_shield = 40.0
+ally_pass_shield_per_rank = 20.0
+damage_per_rank = 35.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Guiding Link"
+kind = "ally_link"
+cooldown = 16.0
+mana_cost = 60.0
+damage = 0.0
+cast_range = 8.0
+duration = 6.0
+delay = 0.35
+damage_cut_pct = 0.1
+damage_cut_pct_per_rank = 0.02
+pull_share = 1.0
+cooldown_per_rank = -1.333
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Polaris Ward"
+kind = "ally_shield"
+cooldown = 12.0
+mana_cost = 55.0
+damage = 70.0
+ap_ratio = 0.45
+cast_range = 7.0
+duration = 3.0
+removes_slows = true
+damage_per_rank = 40.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "North Star"
+kind = "beacon"
+cooldown = 110.0
+mana_cost = 100.0
+damage = 120.0
+ap_ratio = 0.4
+cast_range = 12.0
+radius = 2.5
+duration = 6.0
+move_speed_pct = 0.4
+beacon_range = 14.0
+stun_duration = 1.0
+damage_per_rank = 60.0
+stun_per_rank = 0.25
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "True North"
+description = "Allied Voyagers within 10 m who move toward Lodestar get 10% move speed. Allies she heals, shields or links get it for 3 s wherever they are."
+trigger = "always"
+effect = "toward_haste"
+radius = 10.0
+move_speed_pct = 0.1
+duration = 3.0
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Twin Line"
+description = "Starline goes through the first enemy and hits a second."
+ability_mods = {"Q": {"max_hits": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Long Light"
+description = "Starline reaches 12 m."
+ability_mods = {"Q": {"cast_range": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Double Bind"
+description = "Guiding Link can be on two allies at once."
+ability_mods = {"W": {"max_links": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Steady Hand"
+description = "Reeling an ally in also shields them for 80."
+ability_mods = {"W": {"damage": 80.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Clear Skies"
+description = "Polaris Ward removes all crowd control, not only slows."
+ability_mods = {"E": {"cleanses": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Wide Ward"
+description = "Polaris Ward also shields allies within 3 m of the target for half."
+ability_mods = {"E": {"ally_radius": 3.0, "splash_share": -0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Fixed Point"
+description = "North Star's stun circle is 4 m."
+ability_mods = {"R": {"radius": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Second Star"
+description = "North Star can be planted twice within 4 s."
+ability_mods = {"R": {"replant_window": 4.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Lodestar"
+champion_class = "Enchanter"
+color_tint = Color(1.0, 0.93, 0.62, 1)
+color_mark = "dots"
+title = "The Fixed Star"
+faction = "Halcyon"
+lore = "Halcyon's navigation beacon, given a body so the station could never lose its way again. She still turns slowly toward wherever the station needs to go."
+description = "An enchanter who moves her team. Link an ally to protect and reel them in, shield and free them with Polaris Ward, and plant North Star to rush your team to a point that stuns whoever is left standing on it."
+max_hp = 570.0
+hp_per_level = 84.0
+hp_regen = 1.4
+max_mana = 380.0
+mana_per_level = 28.0
+mana_regen = 3.6
+attack_damage = 46.0
+ad_per_level = 2.4
+attack_speed = 0.62
+attack_range = 6.0
+windup_fraction = 0.25
+projectile_speed = 20.0
+armor = 27.0
+armor_per_level = 3.6
+energy_resist = 30.0
+energy_resist_per_level = 1.0
+move_speed = 3.7
+sight_radius = 10.0
+skill_priority = PackedStringArray("E", "Q", "W")
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

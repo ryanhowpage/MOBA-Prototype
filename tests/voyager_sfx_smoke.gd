@@ -90,6 +90,13 @@ func _voyager(d: ChampionData, id: String) -> void:
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
 		_heard.clear()
 		_events.clear()
+		# Mark-and-strike kits (Corvid) need a live, marked enemy, and can't
+		# cast while still scattered from the slot before.
+		enemy.hp = enemy.max_hp
+		p.scatter_time = 0.0
+		if "flock_by" in enemy:
+			enemy.flock_by = p
+			enemy.flock_stacks = maxi(enemy.flock_stacks, 1)
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).

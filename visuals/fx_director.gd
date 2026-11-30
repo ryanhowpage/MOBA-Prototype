@@ -15,7 +15,7 @@ extends Node
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
-	"crit", "rooted", "knocked_up", "hooked", "charge_start", "charge_end"]
+	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -96,6 +96,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			if pe != "":
 				ev["pe"] = pe
+			# Vigil's charge: how long it lasts, so puppets show it.
+			if pe == "spellblade" and unit.get("data") != null and unit.data.passive != null:
+				ev["dur"] = unit.data.passive.duration
 		# Alternating passives (Chorus): which effect comes next, so puppets show it.
 		if kind == "passive" and unit != null and unit.get("passive_alternate") != null \
 				and unit.data != null and unit.data.passive != null and unit.data.passive.has_alternate():
@@ -162,17 +165,25 @@ static func play(ev: Dictionary) -> void:
 			var pu = ev.get("unit")
 			if ev.has("ch") and pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				pu.passive_alternate = int(ev["ch"]) == 1
+			# Coil's Polarity: other players' Coil shows its charged look from
+			# "charged_on" until "charged_off" (BETA has no status bit left for
+			# it).
+			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true and "charged_until" in pu:
+				# Every attack at full charge shocks, so each shock keeps it on;
+				# a missed "charged_off" (out of sight) still runs out.
+				var life: float = pu.data.passive.stack_duration if pu.get("data") != null and pu.data.passive != null else 4.0
+				match ev.get("pe", ""):
+					"charged_on", "chain_shock":
+						pu.charged_until = Game.match_time + life
+					"charged_off":
+						pu.charged_until = 0.0
+			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
+			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
+				if ev.get("pe", "") == "spellblade":
+					pu.set_meta("spellblade_until", Game.match_time + float(ev.get("dur", 0.0)))
+				elif ev.get("pe", "") == "spellblade_hit":
+					pu.set_meta("spellblade_until", 0.0)
 			AbilityFx.passive(ev)
-		"rooted", "knocked_up":
-			# Offline the unit already has it; a puppet learns it here and
-			# StatusFx shows it until that match time runs out.
-			var ru = ev.get("unit")
-			if ru != null and is_instance_valid(ru) and ru.get("puppet") == true:
-				var until: float = Game.match_time + float(ev.get("dur", 0.0))
-				if ev["e"] == "rooted":
-					ru.root_until = maxf(ru.root_until, until)
-				else:
-					ru.airborne_until = maxf(ru.airborne_until, until)
 		"recall_depart":
 			RecallFx.depart(ev)
 		"recall_done":
@@ -183,6 +194,18 @@ static func play(ev: Dictionary) -> void:
 			RecallFx.teleport_cancel(ev)
 		"crit":
 			CritFx.pop(ev)
+		"cooldown_reset":
+			AbilityFx.reset(ev)
+		"rooted":
+			# Offline the unit is already rooted; a puppet learns it here and
+			# StatusFx shows it until the root's match time runs out.
+			var ru = ev.get("unit")
+			if ru != null and is_instance_valid(ru) and ru.get("puppet") == true:
+				ru.root_until = maxf(ru.root_until, Game.match_time + float(ev.get("dur", 0.0)))
+		"knocked_up":
+			var ku = ev.get("unit")
+			if ku != null and is_instance_valid(ku) and ku.get("puppet") == true:
+				ku.airborne_until = maxf(ku.airborne_until, Game.match_time + float(ev.get("dur", 0.0)))
 		"charge_start", "charge_end":
 			# A puppet learns it is charging here; its ChargeFx draws the rings.
 			# (Offline the simulation's own charge state drives ChargeFx.)

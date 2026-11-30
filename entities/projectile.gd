@@ -60,4 +60,10 @@ func _process(delta: float) -> void:
 			src._on_attack_landed(target, dealt)
 		queue_free()
 	else:
+		var before := global_position
 		global_position += to / d * step
+		# An enemy Scaffold Wall or Dry Dock ring stops the shot.
+		if not Construct.barriers.is_empty() and source != null and is_instance_valid(source) and not source.is_structure \
+				and Construct.blocks(source.team, before, global_position, visual_only):
+			Construct.spark_at(global_position, color)
+			queue_free()

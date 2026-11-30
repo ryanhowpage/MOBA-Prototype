@@ -208,7 +208,7 @@ func _pick_target():
 		if not _may_fight(e):
 			continue
 		var score := d
-		if e.is_champion:
+		if e.is_champion or e.is_pet:
 			if e.call_for_help_time > 0.0 and _ally_champion_near(e.global_position):
 				score -= 100.0
 			else:

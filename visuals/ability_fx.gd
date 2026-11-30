@@ -58,6 +58,11 @@ const MOTIFS := {
 	"scrap": {"tex": "link", "tex2": "spark", "g": Vector3(0, -5, 0), "size": 0.15, "life": 0.8, "speed": 2.6, "spin": true},
 	"molten": {"tex": "spark", "tex2": "dot", "g": Vector3(0, -9, 0), "size": 0.09, "life": 0.7, "speed": 5.0},
 	"scope": {"tex": "cross", "tex2": "dot", "g": Vector3.ZERO, "size": 0.24, "life": 0.5, "speed": 0.3, "grow": 0.5},
+	"dusk": {"tex": "star", "tex2": "dot", "dark2": true, "g": Vector3(0, -0.4, 0), "size": 0.16, "life": 1.2, "speed": 0.9, "radial": -2.0},
+	"crystal": {"tex": "shard", "tex2": "flake", "g": Vector3(0, -6, 0), "size": 0.18, "life": 0.8, "speed": 3.0, "spin": true},
+	"static": {"tex": "square", "tex2": "bolt", "g": Vector3.ZERO, "size": 0.1, "life": 0.2, "speed": 2.4},
+	"grit": {"tex": "shard", "tex2": "dot", "dark2": true, "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.9, "speed": 2.8, "spin": true},
+	"slag": {"tex": "hex", "tex2": "smoke", "dark2": true, "g": Vector3(0, -2, 0), "size": 0.2, "life": 1.0, "speed": 1.4, "grow": 1.2},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -253,6 +258,9 @@ static func passive(ev: Dictionary) -> void:
 	var root := attach_root(u, 1.4)
 	if root == null:
 		return
+	if pe == "charged_off":
+		root.queue_free()
+		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
@@ -339,6 +347,46 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.07)
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
 			return true
+		"spellblade":
+			# Fixation charges: violet glass crawls up the arm in a quick spiral
+			# and flares at the hand (StatusFx "spellblade" holds the glow).
+			spiral(root, rec, sc)
+			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.accent, 0.8 * sc, 0.25)
+			return true
+		"spellblade_hit":
+			# The charged hit: a glass blade cracks across the target and
+			# shatters into shards, true damage, and the heal flows back.
+			if _ok(t):
+				var tsc := _scale(t)
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * tsc, 0), 1.0)
+				if hit != null:
+					flash(hit, Vector3.ZERO, Color(1, 1, 1), 1.3 * tsc, 0.2)
+					nova(hit, Vector3.ZERO, rec.color, 0.9 * tsc, 0.3, 1.0)
+					burst(hit, Vector3.ZERO, rec, 1.1 * tsc)
+				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.06)
+			shock_ring(root, Vector3.ZERO, rec.accent, 1.1 * sc, 0.35)
+			return true
+		"heal_near_target":
+			# Pollinate: a pollen bloom bursts from whoever Bloom touched and
+			# drifts out as far as it heals (each healed ally gets its own
+			# rising petals from the "healed" event).
+			var r: float = p.radius if p != null and p.radius > 0.0 else 5.0
+			var cpos: Vector3 = t.global_position if _ok(t) else u.global_position
+			var g := spawn_root(Vector3(cpos.x, 0.0, cpos.z), 1.4)
+			if g != null:
+				shock_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.8, 0.1)
+				shock_ring(g, Vector3(0, 0.06, 0), rec.accent, r * 0.5, 0.6, 0.06)
+				var ps := motif_spec(rec, "burst", 1.2)
+				ps["pos"] = Vector3(0, 0.8, 0)
+				particles(g, ps)
+			crown(root, rec, sc)
+			return true
+		"charged_on":
+			# Polarity reaches 5 charges: the coils flare and a spark ring
+			# snaps around Coil (StatusFx "charged" holds the glow after).
+			shock_ring(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.0 * sc, 0.3, 0.06)
+			flash(root, Vector3(0, 1.1 * sc, 0), rec.color, 1.0 * sc, 0.25)
+			return true
 		"chain_shock":
 			# Polarity at full charge: the punch discharges, a crackling ring
 			# around the target as far as the shock reaches and an arc to
@@ -361,21 +409,6 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 					continue
 				_zap(from, e.global_position + Vector3(0, 1.0, 0), rec)
 			_zap(u.global_position + Vector3(0, 1.1 * sc, 0), from, rec)
-			return true
-		"heal_near_target":
-			# Pollinate: a pollen bloom bursts from whoever Bloom touched and
-			# drifts out as far as it heals (each healed ally gets its own
-			# rising petals from the "healed" event).
-			var r: float = p.radius if p != null and p.radius > 0.0 else 5.0
-			var cpos: Vector3 = t.global_position if _ok(t) else u.global_position
-			var g := spawn_root(Vector3(cpos.x, 0.0, cpos.z), 1.4)
-			if g != null:
-				shock_ring(g, Vector3(0, 0.06, 0), rec.color, r, 0.8, 0.1)
-				shock_ring(g, Vector3(0, 0.06, 0), rec.accent, r * 0.5, 0.6, 0.06)
-				var ps := motif_spec(rec, "burst", 1.2)
-				ps["pos"] = Vector3(0, 0.8, 0)
-				particles(g, ps)
-			crown(root, rec, sc)
 			return true
 		"escort_aura":
 			# Full Escort: a wake line from Keel to the ally, who gets swept
@@ -448,7 +481,7 @@ static func latch(ev: Dictionary) -> void:
 
 
 ## The always-on look of a passive that never "fires" (stat passives such as
-## Keel's Escort Rig): a faint idle shimmer on the champion, kept for life.
+## Keel's Full Escort): a faint idle shimmer on the champion, kept for life.
 static func passive_idle(champ, key: String) -> Node3D:
 	var rec := FxCatalog.recipe(key)
 	var sc := _scale(champ)
