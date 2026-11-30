@@ -49,7 +49,7 @@ func _champs(team: int) -> Array:
 
 
 func _kept(amount: float) -> float:
-	return amount * (1.0 - Game.rules.pool_skim) if Game.pool != null else amount
+	return amount
 
 
 func _zero(cs: Array) -> void:

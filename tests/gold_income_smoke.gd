@@ -3,7 +3,7 @@ extends Node
 ## single lane) and Relay Prime (5v5). Run from the project folder:
 ##   godot --headless --path . res://tests/gold_income_smoke.tscn
 ## 1. Every champion, player and bots, alive or dead, gets ShopRules.passive_gold
-##    each passive_gold_interval seconds, unskimmed.
+##    each passive_gold_interval seconds, with no pool bonus.
 ## 2. A kill pays the killer kill_gold; enemies who damaged or slowed the victim
 ##    within assist_window seconds, and allies who healed or shielded them,
 ##    split assist_gold_share of it. Older help earns nothing.
@@ -44,9 +44,9 @@ func _champs(team: int) -> Array:
 	return out
 
 
-## What award_gold leaves the champion after the team pool's skim.
+## What award_gold leaves the champion: all of it (the pool bonus comes on top).
 func _kept(amount: float) -> float:
-	return amount * (1.0 - Game.rules.pool_skim) if Game.pool != null else amount
+	return amount
 
 
 func _zero(cs: Array) -> void:

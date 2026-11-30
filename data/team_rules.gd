@@ -6,9 +6,10 @@ extends Resource
 ## the three-lane 5v5 map.
 
 @export_group("Team pool")
-## Share of every gold gain (last hits, kills, quest gold, camps, towers) that
-## goes to the team pool instead of the player. Skims income, not savings.
-@export_range(0.0, 0.2) var pool_skim := 0.03
+## Bonus gold the team pool gains on top of every gold gain (last hits,
+## kills, quest gold, camps, towers), as a share of that gain. The player
+## keeps the full amount; this is new gold, not a cut of theirs.
+@export_range(0.0, 0.5) var pool_bonus := 0.10
 
 @export_group("Recapturable ruins")
 ## Cost and strength (share of a fresh tower's damage and health) of the

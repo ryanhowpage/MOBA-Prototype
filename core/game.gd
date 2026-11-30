@@ -390,18 +390,18 @@ func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
 	return obstacles.size()
 
 
-## Gives `champ` gold they earned. With the team pool on, a small share
-## (TeamRules.pool_skim) goes to their team's pool instead. `skim` false pays
-## the full amount (objective rewards, refunds). Fractions carry over so
-## small gains aren't rounded away. Returns what `champ` kept.
+## Gives `champ` gold they earned, in full. With the team pool on, their
+## team's pool also gains a bonus on top (TeamRules.pool_bonus, a share of
+## the gain); nothing is taken from `champ`. `skim` false (the name is kept
+## for older call sites) adds no pool bonus (objective rewards, refunds,
+## passive income). Fractions carry over so small gains aren't rounded away.
+## Returns what `champ` kept.
 func award_gold(champ, amount: float, skim := true) -> float:
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
 		return 0.0
 	var keep := amount
 	if skim and pool != null and is_team(champ.team):
-		var cut := amount * rules.pool_skim
-		pool.add(champ.team, cut)
-		keep -= cut
+		pool.add(champ.team, amount * rules.pool_bonus)
 	champ.gold_carry += keep
 	if champ.stats != null:
 		champ.stats.gold_earned += keep

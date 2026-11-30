@@ -78,7 +78,7 @@ func _run() -> void:
 	me.gold = 0
 	me.gold_carry = 0.0
 	inv._earn_quest_gold(kit, 4.0)
-	var expect_min := int(reward)  # the 4 quest gold may be skimmed by the team pool
+	var expect_min := int(reward)  # the player keeps the full quest gold; the pool bonus comes on top
 	_check(me.gold >= expect_min and me.gold <= expect_min + 4, "completion pays %d plus the last quest gold (has %d)" % [int(reward), me.gold])
 	_check(inv.slots[0] == null, "the kit leaves its slot")
 	_check(inv.ward != null and inv.ward.id == kit.upgrades_to, "its upgrade is in the ward slot")
