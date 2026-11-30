@@ -3,14 +3,15 @@
 # (LIVE is a different box and is never touched by this). Paste these two
 # lines as "Cloud-Init User-Data" when creating the server:
 #   #!/bin/bash
-#   curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/cloud-init-beta.sh | bash
-# It downloads the setup files from the public repository and runs
+#   curl -fsSL https://ewr1.vultrobjects.com/relay-updates/server/setup/cloud-init-beta.sh | bash
+# It downloads the setup files from the launcher bucket and runs
 # setup-vps.sh for the `beta` instance (UDP 7778); the update timer then
-# installs each build published to the server-beta release.
+# installs each build published to server/beta/ in the bucket.
 set -euxo pipefail
 exec > >(tee -a /var/log/moba-cloud-init.log) 2>&1
-REPO=ryanhowpage/MOBA-Prototype
-RAW=https://raw.githubusercontent.com/$REPO/main/deploy/server
+# The GitHub repository is private, so the setup files come from the
+# public-read launcher bucket (published from main by deploy-server.yml).
+RAW=${MOBA_STORAGE_URL:-https://ewr1.vultrobjects.com/relay-updates/server}/setup
 ADMIN_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFq7QwYNL0J32d2nQ9I8S169X6vwuiU+626yfvTzPQpw ryans-relay-deploy"
 mkdir -p /root/moba-setup
 cd /root/moba-setup

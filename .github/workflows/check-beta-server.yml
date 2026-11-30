@@ -53,7 +53,10 @@ jobs:
           set -uo pipefail
           host="$ADDRESS"
           if [ -z "$host" ]; then
-            host=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/deploy/server/beta-host.txt" | grep -v '^#' | head -1 | tr -d '[:space:]')
+            # Read from main (the repository is private, so no raw URL).
+            git fetch -q --depth=1 origin main 2>/dev/null || true
+            host=$(git show FETCH_HEAD:deploy/server/beta-host.txt 2>/dev/null || cat deploy/server/beta-host.txt)
+            host=$(echo "$host" | grep -v '^#' | head -1 | tr -d '[:space:]')
           fi
           [ -n "$host" ] || { echo "::error::No BETA host set"; exit 1; }
           ~/godot-editor/godot --headless --path . --import > /dev/null 2>&1 || true

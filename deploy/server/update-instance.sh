@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
-# Pulls the newest server build for one instance from the repository's
-# GitHub release and installs it with moba-deploy. Run by the timer
+# Pulls the newest server build for one instance from the public-read
+# launcher bucket and installs it with moba-deploy. Run by the timer
 # moba-update@main.timer every two minutes, as the `moba` user:
 #   moba-update main
-# The "Deploy server" workflow publishes each tested build to the release
-# server-main as MOBA.x86_64 plus MOBA.x86_64.sha256. A build is only
+# The deploy workflows publish each tested build to server/<inst>/ in the
+# bucket as MOBA.x86_64 plus MOBA.x86_64.sha256 (publish-to-storage.sh). A build is only
 # fetched when that checksum changes, and a build that failed its health
 # check is not retried until a newer one appears.
 set -euo pipefail
 INST="$1"
 case "$INST" in main|beta) ;; *) echo "instance must be main or beta"; exit 2;; esac
-REPO="${MOBA_REPO:-ryanhowpage/MOBA-Prototype}"
 DIR=/opt/moba/$INST
-URL="https://github.com/$REPO/releases/download/server-$INST"
+URL="${MOBA_STORAGE_URL:-https://ewr1.vultrobjects.com/relay-updates/server}/$INST"
 
 want=$(curl -fsSL --max-time 30 "$URL/MOBA.x86_64.sha256" 2>/dev/null | awk '{print $1}') || true
 [ -n "$want" ] || exit 0    # no release yet, or it is being replaced right now

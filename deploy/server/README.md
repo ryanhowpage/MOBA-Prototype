@@ -12,9 +12,11 @@ Players join with **Join** in the main menu and `IP:7777`.
 `.github/workflows/deploy-server.yml` exports the Linux build ("Linux" preset),
 runs `tests/server_smoke.tscn` against it. Pushes to `main` stop there: the
 live server is frozen until Ryan says go. Running the workflow by hand
-(Actions → Deploy server → Run workflow) also publishes the build to the GitHub
-release `server-main` (a prerelease, not meant for players).
-On the VPS, the timer `moba-update@main.timer` checks that release every
+(Actions → Deploy server → Run workflow) also publishes the build to `server/main/` in the
+public-read launcher bucket (`publish-to-storage.sh`; the GitHub release
+`server-main` is still written too). The GitHub repository is private, so the
+servers never read from GitHub.
+On the VPS, the timer `moba-update@main.timer` checks the bucket every
 two minutes. When the checksum changes, `moba-update` downloads the build,
 checks its checksum, and runs `moba-deploy`, which:
 
@@ -27,7 +29,11 @@ checks its checksum, and runs `moba-deploy`, which:
 Players sitting in the lobby (no match started yet) are not counted, because the
 server only logs player counts during a match, so a deploy can drop a lobby.
 
-The server pulls builds itself, so the workflow needs no secrets or SSH access.
+The server pulls builds itself, so no SSH access is needed. Publishing needs the
+Actions secrets `RELAY_S3_ENDPOINT`, `RELAY_S3_BUCKET`, `RELAY_S3_ACCESS_KEY` and
+`RELAY_S3_SECRET_KEY` (the launcher bucket keys). Every run on `main` also
+publishes `deploy/server/*` to `server/setup/`, which the cloud-init scripts and
+`moba-setup-refresh` download.
 You can also run the workflow by hand (Actions → Deploy server → Run workflow).
 
 ## First-time setup of a new VPS
@@ -94,13 +100,13 @@ without Ryan's PC. It never shares a machine with LIVE.
 
   ```
   #!/bin/bash
-  curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/cloud-init-beta.sh | bash
+  curl -fsSL https://ewr1.vultrobjects.com/relay-updates/server/setup/cloud-init-beta.sh | bash
   ```
 
   Then put its IP in `beta-host.txt`.
 - **Update it:** run the *Deploy BETA server* workflow with the BETA branch or
   commit (`deploy-beta-server.yml`, input `ref`). It builds, smoke tests and
-  publishes to the release `server-beta`; the box installs it within about two
+  publishes to `server/beta/` in the launcher bucket; the box installs it within about two
   minutes (it waits for a match in progress to end).
 - **Check it:** run *Check BETA server* (`check-beta-server.yml`) with the
   same `ref`; a client from that branch joins UDP 7778.
