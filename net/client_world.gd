@@ -273,6 +273,12 @@ func _make_unit(d: Dictionary):
 			if c != null:
 				c.player_name = str(d.get("ign", ""))
 			return c
+		"pet":
+			var owner_data := DedicatedServer.load_champion(str(d.get("data", "")))
+			if owner_data == null or owner_data.pet == null:
+				return null
+			u = Pet.new()
+			u.setup_puppet(team, owner_data.pet, int(d.get("owner", -1)))
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
@@ -799,6 +805,25 @@ func _on_effects(effects: Array) -> void:
 				c.visual_only = true
 				add_child(c)
 				c.global_position = c.start
+			"cons":
+				var c := Construct.new()
+				c.kind = fx.kind
+				c.team = fx.team
+				c.a = Vector3(fx.x1, 0.0, fx.z1)
+				c.b = Vector3(fx.x2, 0.0, fx.z2)
+				c.radius = fx.r
+				c.delay = fx.delay
+				c.duration = fx.dur
+				c.fx_style = fx.get("st", "")
+				c.caster = _units.get(fx.get("src", 0))
+				c.target = _units.get(fx.get("dst", 0))
+				if fx.get("sr", 0.0) > 0.0:
+					c.ability = AbilityData.new()
+					c.ability.radius = fx.sr
+				c.visual_only = true
+				add_child(c)
+				if c.kind != "wall":
+					c.global_position = Vector3(fx.x, 0.0, fx.z)
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).

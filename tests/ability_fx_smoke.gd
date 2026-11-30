@@ -17,6 +17,9 @@ extends Node
 ##    effect event survives encode() / decode() unchanged.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+## Statuses only a pet carries: checked on a pet instead of a champion.
+const PET_STATUSES := ["frenzied", "enlarged"]
+
 var _failures := 0
 ## Effect events seen this test, from FxDirector.describe().
 var _events: Array = []
@@ -70,7 +73,8 @@ func _run() -> void:
 
 
 ## Snapshot status bits: DedicatedServer's FLAG_* and StatusFx's FLAG_* share
-## one u32 field, so no two may use the same bit, and none may pass bit 31.
+## one u32 field, so no two may use the same bit (a main-to-BETA sync once
+## brought Coil's 1 << 22 over BETA's sight cap), and none may pass bit 31.
 func _test_flag_bits() -> void:
 	var seen := {}
 	var clash := []
@@ -221,7 +225,15 @@ func _test_champion(d: ChampionData) -> void:
 		p.stun_time = 0.0
 		p.cooldowns[k] = 0.0
 		p.dashing = false
+		p.scatter_time = 0.0
+		p.targetable = true
 		await _frames(2)
+		if a.kind in ["reform", "flock_strike"]:
+			# Reform needs Flock Mark on the target; both need fresh vision of it.
+			enemy.flock_by = p
+			enemy.flock_stacks = 1
+			enemy.flock_time = 5.0
+			await get_tree().create_timer(0.3).timeout
 		_events.clear()
 		var before := _fx_count()
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
@@ -373,28 +385,43 @@ func _test_statuses() -> void:
 	_check(sfx != null, "units get their status effects")
 	if sfx == null:
 		return
+	# Pet-only statuses (Solar Flare, Red Giant) show on a pet.
+	var pet := Pet.new()
+	var pd := PetData.new()
+	pet.setup(u, pd)
+	u.get_parent().add_child(pet)
+	pet.global_position = Vector3(4, 0, 4)
+	await _wait(0.6)
+	var pet_sfx: StatusFx = pet.get_node_or_null("StatusFx")
+	_check(pet_sfx != null, "pets get their status effects")
 	for id in StatusFx.IDS:
-		_clear(u)
+		var who = pet if id in PET_STATUSES else u
+		var fx: StatusFx = pet_sfx if id in PET_STATUSES else sfx
+		if fx == null:
+			continue
+		_clear(who)
 		await _frames(2)
-		_set_status(u, id, true)
+		_set_status(who, id, true)
 		await _frames(2)
-		var n: Node = sfx.get_node_or_null(id)
+		var n: Node = fx.get_node_or_null(id)
 		var others := []
 		for other in StatusFx.IDS:
-			var on := sfx.get_node_or_null(other)
+			var on := fx.get_node_or_null(other)
 			if other != id and on != null and on.get_meta("on", false):
 				others.append(other)
 		_check(n != null and n.get_meta("on", false) and n.get_child_count() > 0 and others.is_empty(),
 			"%s shows its own effect%s" % [id, (" (also showing %s)" % [others]) if not others.is_empty() else ""])
-		_set_status(u, id, false)
+		_set_status(who, id, false)
 		await _frames(2)
 		_check(n != null and not n.get_meta("on", true), "%s hides when it ends" % id)
 	_clear(u)
+	pet.queue_free()
 
 
 func _clear(u) -> void:
 	for id in StatusFx.IDS:
-		_set_status(u, id, false)
+		if (u is Pet) == (id in PET_STATUSES):
+			_set_status(u, id, false)
 
 
 ## Turns status `id` on or off on `u` the way the simulation would.
@@ -437,12 +464,36 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.blind_time = t
 		"leashed":
 			u.leash_time = t
+		"sight_capped":
+			u.sight_cap_time = t
+			u.sight_cap = 4.0
+		"grounded":
+			u.grounded_time = t
+		"shredded":
+			u.shred_time = t
+			u.shred_stacks = 2 if on else 0
+			u.shred_pct_per = 0.05
+		"marked":
+			u.mark_time = t
+		"hunted":
+			u.hunted_time = t
+		"flocked":
+			u.flock_stacks = 2 if on else 0
+			u.flock_time = t
+		"scattered":
+			u.scatter_time = t
+		"frenzied":
+			u.frenzy_time = t
+		"enlarged":
+			u.grow_time = t
 		"dissonant":
 			u.passive_alternate = on
 		"rooted":
 			u.root_until = Game.match_time + t if on else 0.0
 		"airborne":
 			u.airborne_until = Game.match_time + t if on else 0.0
+		"spellblade":
+			u.spellblade_time = t
 		"charged":
 			if "passive_stacks" in u:
 				u.passive_stacks = StatusFx.stack_cap(u) if on else 0
@@ -460,7 +511,8 @@ func _test_online() -> void:
 	var u = champs[0]
 	var puppet = champs[1]
 	var server := DedicatedServer.new()
-	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen", "leashed"]
+	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen", "leashed",
+		"sight_capped", "grounded", "shredded", "marked", "hunted", "flocked", "scattered"]
 	for id in extra:
 		_clear(u)
 		_set_status(u, id, true)

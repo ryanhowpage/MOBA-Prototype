@@ -1,0 +1,448 @@
+class_name Construct
+extends Node3D
+## Something a new BETA Voyager builds in the world, one class for all of
+## them so they share the online path ("cons" effects):
+##   "wall"  Drydock's Scaffold Wall: a segment from `a` to `b` that stops enemy
+##           skillshots and attack projectiles crossing it (see blocks()) and
+##           regenerates allies on the builder's side.
+##   "ring"  Drydock's Dry Dock: a ring of `radius` that pushes enemies out when
+##           it goes up, stops enemy shots from outside and heals allies inside.
+##   "star"  Lodestar's North Star: speeds allies moving toward it, shields
+##           each the first time it arrives, stuns enemies near it at the end.
+##   "link"  Lodestar's Guiding Link: a beam from `caster` to `target` that cuts
+##           the target's damage taken and gives it the caster's passive speed.
+##   "flock" Corvid's Flock Strike: drones circling `target`, hitting it
+##           `passes` times.
+## Each one lives `delay` + `duration` seconds. Online clients build it with
+## visual_only (drawn, no effect); the server runs the logic.
+
+const TICK := 0.25
+
+## Every live construct that can stop shots (walls and rings), for blocks().
+static var barriers: Array = []
+
+var kind := "wall"
+var caster = null
+var team := 0
+var ability: AbilityData = null
+var a := Vector3.ZERO
+var b := Vector3.ZERO
+var radius := 2.0
+var delay := 0.0
+var duration := 4.0
+var target = null
+## star: the shield; link: damage cut; flock: damage per pass.
+var amount := 0.0
+var fx_style := ""
+var visual_only := false
+var _time := 0.0
+var _next_tick := 0.0
+var _up := false
+## wall: which side of the line the builder stood on (+1 / -1).
+var _side := 1.0
+## star: allies already shielded. flock: passes done.
+var _reached := {}
+var _passes_done := 0
+var _root: Node3D
+var _spin: Node3D
+var _beam: MeshInstance3D
+var _col := Color.WHITE
+var _accent := Color.WHITE
+
+
+func _ready() -> void:
+	if fx_style == "" and caster != null and is_instance_valid(caster) and ability != null:
+		fx_style = FxCatalog.key_for(caster, ability)
+	if kind == "wall":
+		var mid := (a + b) * 0.5
+		if caster != null and is_instance_valid(caster):
+			_side = signf(_cross(b - a, caster.global_position - a))
+			if _side == 0.0:
+				_side = 1.0
+		global_position = Vector3(mid.x, 0.0, mid.z)
+	_build_visual()
+	if delay <= 0.0:
+		_go_up()
+
+
+func _exit_tree() -> void:
+	barriers.erase(self)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if not _up and _time >= delay:
+		_go_up()
+	_animate(delta)
+	if _up and not visual_only:
+		while _time >= _next_tick:
+			_next_tick += TICK
+			_tick()
+			if is_queued_for_deletion():
+				return
+	if _time >= delay + duration:
+		_finish()
+
+
+func _go_up() -> void:
+	_up = true
+	_next_tick = _time
+	if _root != null:
+		_root.visible = true
+	if kind in ["wall", "ring"]:
+		barriers.append(self)
+	if visual_only:
+		return
+	if kind == "ring":
+		_raise_ring()
+
+
+## The time left for an online client joining partway.
+func time_left() -> float:
+	return maxf(0.0, delay + duration - _time)
+
+
+# ------------------------------------------------------------ logic
+
+func _tick() -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	match kind:
+		"wall":
+			if ability == null or ability.regen_pct <= 0.0:
+				return
+			for u in _allies():
+				var p: Vector3 = u.global_position
+				if signf(_cross(b - a, p - a)) == _side and _seg_dist(p) <= 3.0:
+					u.heal(u.max_hp * ability.regen_pct * TICK, src)
+		"ring":
+			if ability == null:
+				return
+			var share := ability.ring_heal_pct * TICK / maxf(duration, 0.1)
+			for u in _allies():
+				if Game.flat_dist(u.global_position, global_position) <= radius:
+					u.heal(u.max_hp * share, src)
+		"star":
+			var haste := ability.move_speed_pct if ability != null else 0.4
+			var rng := ability.beacon_range if ability != null else 14.0
+			for u in _allies():
+				var d := Game.flat_dist(u.global_position, global_position)
+				if d <= 1.6 + u.radius and not _reached.has(u):
+					_reached[u] = true
+					if amount > 0.0:
+						u.grant_shield(amount, 3.0, src)
+						Relics.on_support(src, u, "shield")
+						Game.emit_fx("shielded", u, null, {"ability": ability, "source": src})
+				elif d <= rng and Construct.moving_toward(u, global_position):
+					u.apply_haste(haste, 0.0, TICK + 0.15)
+		"link":
+			if not _target_ok() or src == null or not src.alive:
+				queue_free()
+				return
+			target.apply_damage_cut(amount, TICK + 0.15)
+			var speed := 0.0
+			if src.data != null and src.data.passive != null and src.data.passive.effect == "toward_haste":
+				speed = src.data.passive.move_speed_pct
+			if speed > 0.0:
+				target.apply_haste(speed, 0.0, TICK + 0.15)
+		"flock":
+			pass
+
+
+## Flock passes run on their own clock (pass_interval), not TICK.
+func _animate(delta: float) -> void:
+	if kind == "flock" and not visual_only and _up:
+		var interval := ability.pass_interval if ability != null else 0.25
+		var total := ability.passes if ability != null else 3
+		while _passes_done < total and _time >= delay + interval * (_passes_done + 1):
+			_passes_done += 1
+			_flock_pass()
+		if _passes_done >= total:
+			duration = minf(duration, _time - delay + 0.2)
+	if _spin != null:
+		_spin.rotation.y += delta * (1.2 if kind == "star" else 5.0)
+	if kind == "link" and _beam != null:
+		if not _target_ok() or caster == null or not is_instance_valid(caster):
+			_beam.visible = false
+		else:
+			_aim_beam(caster.global_position + Vector3(0, 1.1, 0), target.global_position + Vector3(0, 1.1, 0))
+	if kind == "flock" and _target_ok():
+		global_position = Vector3(target.global_position.x, 0.0, target.global_position.z)
+
+
+func _flock_pass() -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if not _target_ok() or src == null:
+		return
+	AbilityRunner.hit(src, target, amount, ability)
+	Game.emit_fx("ability_hit", target, null, {"ability": ability, "source": src, "pass": _passes_done})
+
+
+func _raise_ring() -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	for e in Game.enemies_of(team):
+		if e.is_structure or e.is_ward or not e.alive:
+			continue
+		var to: Vector3 = e.global_position - global_position
+		to.y = 0.0
+		if to.length() > radius:
+			continue
+		if to.length() < 0.05:
+			to = Vector3(1, 0, 0)
+		e.knock_to(global_position + to.normalized() * (radius + e.radius + 0.3), 14.0)
+		e.mark_cc(src, 0.4, false)
+	if ability != null and ability.cleanses:
+		for u in _allies():
+			if Game.flat_dist(u.global_position, global_position) <= radius:
+				u.cleanse(0.0)
+
+
+func _finish() -> void:
+	if kind == "star" and not visual_only and ability != null and ability.stun_duration > 0.0:
+		var src = caster if (caster != null and is_instance_valid(caster)) else null
+		for e in Game.enemies_of(team):
+			if e.is_structure or e.is_ward or not e.alive:
+				continue
+			if Game.flat_dist(e.global_position, global_position) <= ability.radius + e.radius:
+				e.apply_stun(ability.stun_duration)
+				e.mark_cc(src, ability.stun_duration, true)
+				Game.emit_fx("stunned", e, null, {"ability": ability, "source": src})
+	if kind == "star" and AbilityFx.enabled():
+		var root := AbilityFx.spawn_root(global_position, 0.8)
+		if root != null:
+			AbilityFx.nova(root, Vector3(0, 0.2, 0), _col, ability.radius if ability != null else 2.5)
+	queue_free()
+
+
+func _allies() -> Array:
+	var out := []
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team:
+			out.append(u)
+	return out
+
+
+func _target_ok() -> bool:
+	return target != null and is_instance_valid(target) and target.alive
+
+
+## True if `u` is walking toward `point` (its velocity, or else its move
+## order, points within 60 degrees of it).
+static func moving_toward(u, point: Vector3) -> bool:
+	var go := Vector3.ZERO
+	var v = u.get("velocity")
+	if v is Vector3 and Vector3(v.x, 0.0, v.z).length() > 0.5:
+		go = Vector3(v.x, 0.0, v.z)
+	else:
+		var mt = u.get("move_target")
+		if not (mt is Vector3):
+			return false
+		go = Vector3(mt.x - u.global_position.x, 0.0, mt.z - u.global_position.z)
+	var to := Vector3(point.x - u.global_position.x, 0.0, point.z - u.global_position.z)
+	if go.length() < 0.3 or to.length() < 0.3:
+		return false
+	return go.normalized().dot(to.normalized()) >= 0.5
+
+
+# ------------------------------------------------------------ blocking
+
+## True if a shot of team `shot_team` moving from `from` to `to` hits an enemy
+## wall, or crosses into an enemy ring from outside.
+## `visual` is true for an online client's drawn shots, which stop at the
+## drawn walls the same way.
+static func blocks(shot_team: int, from: Vector3, to: Vector3, visual := false) -> bool:
+	for c in barriers:
+		if not is_instance_valid(c) or c.team == shot_team or c.visual_only != visual or not c._up:
+			continue
+		if c.kind == "wall":
+			if _segments_cross(from, to, c.a, c.b):
+				return true
+		elif c.kind == "ring":
+			var r: float = c.radius
+			if Game.flat_dist(from, c.global_position) > r and Game.flat_dist(to, c.global_position) <= r:
+				return true
+	return false
+
+
+## A spark where a shot hit a wall (drawn on every screen, server or client).
+static func spark_at(pos: Vector3, col: Color) -> void:
+	if not AbilityFx.enabled():
+		return
+	var root := AbilityFx.spawn_root(pos, 0.5)
+	if root != null:
+		AbilityFx.flash(root, Vector3.ZERO, col, 0.8)
+
+
+## Where a dash of team `dash_team` from `from` toward `dest` stops: just short
+## of the first enemy wall that blocks dashes (Reinforced), or `dest`.
+static func clip_dash(dash_team: int, from: Vector3, dest: Vector3) -> Vector3:
+	for c in barriers:
+		if not is_instance_valid(c) or c.team == dash_team or c.kind != "wall" or not c._up:
+			continue
+		if c.ability == null or not c.ability.blocks_dashes:
+			continue
+		if _segments_cross(from, dest, c.a, c.b):
+			var t := _cross_t(from, dest, c.a, c.b)
+			var d := dest - from
+			d.y = 0.0
+			var stop := from + d * maxf(0.0, t - 0.6 / maxf(d.length(), 0.6))
+			return Vector3(stop.x, dest.y, stop.z)
+	return dest
+
+
+static func _cross(u: Vector3, v: Vector3) -> float:
+	return u.x * v.z - u.z * v.x
+
+
+static func _segments_cross(p1: Vector3, p2: Vector3, q1: Vector3, q2: Vector3) -> bool:
+	var d1 := _cross(q2 - q1, p1 - q1)
+	var d2 := _cross(q2 - q1, p2 - q1)
+	var d3 := _cross(p2 - p1, q1 - p1)
+	var d4 := _cross(p2 - p1, q2 - p1)
+	return ((d1 > 0.0) != (d2 > 0.0)) and ((d3 > 0.0) != (d4 > 0.0))
+
+
+## How far along p1 -> p2 (0-1) it meets the line q1 -> q2.
+static func _cross_t(p1: Vector3, p2: Vector3, q1: Vector3, q2: Vector3) -> float:
+	var r := p2 - p1
+	var s := q2 - q1
+	var den := _cross(r, s)
+	if absf(den) < 0.0001:
+		return 1.0
+	return clampf(_cross(q1 - p1, s) / den, 0.0, 1.0)
+
+
+func _seg_dist(p: Vector3) -> float:
+	var ab := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var ap := Vector3(p.x - a.x, 0.0, p.z - a.z)
+	var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	return (ap - ab * t).length()
+
+
+# ------------------------------------------------------------ visuals
+
+func _build_visual() -> void:
+	if not AbilityFx.enabled():
+		return
+	var rec := FxCatalog.recipe(fx_style, kind)
+	_col = rec.color
+	_accent = rec.accent
+	var tc := Game.team_color(team)
+	_root = Node3D.new()
+	add_child(_root)
+	_root.visible = _up or delay <= 0.0
+	match kind:
+		"wall":
+			# Scaffold: posts every meter, two rails, glowing struts in the team color.
+			var len := Game.flat_dist(a, b)
+			var dir := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+			_root.rotation.y = atan2(dir.x, dir.z) + PI / 2.0
+			var n := maxi(2, int(len) + 1)
+			for i in n:
+				var x := -len / 2.0 + len * float(i) / float(n - 1)
+				_box(Vector3(0.12, 2.0, 0.12), Vector3(x, 1.0, 0), DarkRelay.hull_mat(Color(0.25, 0.25, 0.28)))
+			for y in [0.5, 1.6]:
+				_box(Vector3(len, 0.1, 0.1), Vector3(0, y, 0), DarkRelay.glow_mat(_col, 2.0))
+			var panel := _box(Vector3(len, 1.9, 0.04), Vector3(0, 1.0, 0), DarkRelay.glow_mat(tc, 0.6))
+			var pm: StandardMaterial3D = panel.material_override
+			pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pm.albedo_color.a = 0.22
+		"ring":
+			var t := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = radius - 0.12
+			tm.outer_radius = radius + 0.12
+			t.mesh = tm
+			t.material_override = DarkRelay.glow_mat(_col, 2.5)
+			t.position.y = 0.15
+			_root.add_child(t)
+			var wall := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = radius
+			cm.bottom_radius = radius
+			cm.height = 2.0
+			cm.cap_top = false
+			cm.cap_bottom = false
+			wall.mesh = cm
+			var wm := DarkRelay.glow_mat(tc, 0.5)
+			wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			wm.albedo_color.a = 0.16
+			wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			wall.material_override = wm
+			wall.position.y = 1.0
+			_root.add_child(wall)
+			_spin = Node3D.new()
+			_root.add_child(_spin)
+			for i in 8:
+				var ang := TAU * i / 8.0
+				var post := _box(Vector3(0.14, 2.2, 0.14), Vector3(cos(ang) * radius, 1.1, sin(ang) * radius), DarkRelay.hull_mat(Color(0.3, 0.28, 0.2)))
+				post.reparent(_spin, false)
+		"star":
+			_spin = Node3D.new()
+			_spin.position.y = 2.2
+			_root.add_child(_spin)
+			for i in 4:
+				var ray := _box(Vector3(0.14, 0.14, 1.1), Vector3.ZERO, DarkRelay.glow_mat(_col, 3.5))
+				ray.reparent(_spin, false)
+				ray.rotation.y = TAU * i / 4.0
+				ray.position = Vector3(sin(ray.rotation.y), 0, cos(ray.rotation.y)) * 0.45
+			var core := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.22
+			sm.height = 0.44
+			core.mesh = sm
+			core.material_override = DarkRelay.glow_mat(Color.WHITE.lerp(_col, 0.3), 4.0)
+			_spin.add_child(core)
+			var r := ability.radius if ability != null else 2.5
+			var ring := MeshInstance3D.new()
+			var tm2 := TorusMesh.new()
+			tm2.inner_radius = r - 0.06
+			tm2.outer_radius = r + 0.06
+			ring.mesh = tm2
+			ring.material_override = DarkRelay.glow_mat(_accent, 1.8)
+			ring.position.y = 0.06
+			_root.add_child(ring)
+		"link":
+			_beam = MeshInstance3D.new()
+			var cm2 := CylinderMesh.new()
+			cm2.top_radius = 0.04
+			cm2.bottom_radius = 0.04
+			cm2.height = 1.0
+			_beam.mesh = cm2
+			_beam.material_override = DarkRelay.glow_mat(_col, 3.0)
+			_beam.top_level = true
+			_root.add_child(_beam)
+		"flock":
+			_spin = Node3D.new()
+			_spin.position.y = 1.1
+			_root.add_child(_spin)
+			for i in 6:
+				var ang := TAU * i / 6.0
+				var dr := _box(Vector3(0.18, 0.08, 0.26), Vector3(cos(ang) * 1.1, sin(ang * 2.0) * 0.25, sin(ang) * 1.1), DarkRelay.hull_mat(Color(0.08, 0.08, 0.1)))
+				dr.reparent(_spin, false)
+				dr.rotation.y = -ang
+				var eye := _box(Vector3(0.05, 0.05, 0.05), Vector3(0, 0.03, 0.13), DarkRelay.glow_mat(tc, 3.0))
+				eye.reparent(dr, false)
+
+
+func _box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	_root.add_child(mi)
+	return mi
+
+
+func _aim_beam(p: Vector3, q: Vector3) -> void:
+	var d := q - p
+	var l := d.length()
+	if l < 0.05:
+		_beam.visible = false
+		return
+	_beam.visible = true
+	var up := d / l
+	var x := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	var z := x.cross(up).normalized()
+	_beam.global_transform = Transform3D(Basis(x, up * l, z), (p + q) * 0.5)

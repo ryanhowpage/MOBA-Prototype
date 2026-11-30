@@ -156,6 +156,8 @@ var channel_label := ""
 var channel_teleport := ""
 var _channel_done := Callable()
 var empower_time := 0.0
+## Spellblade passive: seconds left on the charged next attack (0 when none).
+var spellblade_time := 0.0
 ## The empower ability waiting on the next attack, so its talent effects
 ## (stun, slow, drain...) land with it; then queued until that attack lands.
 var empower_ability: AbilityData = null
@@ -167,28 +169,29 @@ var amplify_time := 0.0
 
 ## Passive state: internal cooldown left and auto-attacks counted.
 var passive_cooldown_left := 0.0
-## Alternating passives (Chorus): true when the next firing is the alternate
-## effect (Dissonance).
+## Passives with an alternate_effect: true when the next firing uses it.
 var passive_alternate := false
+var attack_counter := 0
 ## Max health earned for the rest of the match (Ballast Plating roots on
 ## enemy Voyagers). Never resets on death; a new match makes a new champion.
 var permanent_max_hp := 0.0
-## escort_aura (Keel): match time each ally (by instance id) can be escorted
-## again, and the timer between checks.
-var _escort_ready := {}
-var _aura_left := 0.0
-var attack_counter := 0
 ## attack_stacks passives (Coil's Polarity): stacks built by auto-attacks and
-## seconds until they fall off. Online, a puppet's stack count comes from the
-## player's own state; other players only see the "charged" look.
+## seconds until they fall off, and (puppets) the match time Coil's charged
+## look lasts until, from its shock effect events.
 var passive_stacks := 0
 var passive_stack_left := 0.0
+var charged_until := 0.0
 ## Field samples (PassiveData "Field samples"): how many this champion's
 ## team has collected for it, and the match time the next one drifts in.
 var samples_collected := 0
 var _sample_next := -1.0
 ## Charged Glove bonuses waiting for the attack that carries them to land.
 var _charged_landing: Array = []
+## Lifesteal surge (AbilityData.lifesteal_buff_pct): extra lifesteal until
+## surge_time runs out, then surge_hp_cost of current health is lost.
+var surge_lifesteal := 0.0
+var surge_time := 0.0
+var surge_hp_cost := 0.0
 ## Heal over time from abilities (ally_heal with a duration).
 var hot_rate := 0.0
 var hot_time := 0.0
@@ -226,6 +229,39 @@ var _nose_mat: StandardMaterial3D
 var model: ChampionModel = null
 var _model_last_pos := Vector3.ZERO
 var _model_was_winding := false
+## This champion's pet (entities/pet.gd), if its data has one.
+var pet = null
+## The last thing this champion's attack was released at, and when (a pet
+## joins in).
+var last_attack_target = null
+var last_attack_at := -100.0
+## The last enemy champion that damaged this champion, and when (a pet
+## guards against it).
+var last_hit_by = null
+var last_hit_at := -100.0
+## Binary Lock (passive "pack_hunt"): target -> {"self": time, "pet": time}
+## of the last hits, and target -> match time it can be Hunted again.
+var _hunt_hits := {}
+var _hunt_ready := {}
+## New BETA Voyagers: Scaffold Wall goes up this much faster after a Rivet Gun
+## hit; Reform's kill refund watch; Flock Strike's takedown resets; Scatter's
+## hide-after; Tow Back's start point; Running Repairs' last hit time.
+var wall_speedup := 0.0
+var _refund_watch := {}
+var _reset_keys := PackedStringArray()
+var _reset_until := 0.0
+var _phase_at := -1.0
+var _phase_secs := 0.0
+var _dash_origin = null
+var _recast_point = null
+var _recast_exclude = null
+var _last_damaged_at := -100.0
+var _aura_left := 0.0
+## escort_aura: match time each ally (by instance id) can be escorted again.
+var _escort_ready := {}
+## Ability key -> match time until which casting it again recasts it
+## (AbilityData.recast_window: Orbital Swap).
+var _recast_until := {}
 var _model_was_dashing := false
 var _model_primed := false
 
@@ -261,6 +297,63 @@ func _ready() -> void:
 	bar_priority = 10
 	super._ready()
 	Game.unit_died.connect(_on_any_unit_died)
+	if data != null and data.pet != null and not puppet:
+		_spawn_pet.call_deferred()
+
+
+## Creates this champion's pet beside it (servers and offline play; online
+## clients get the pet as a puppet from the server).
+func _spawn_pet() -> void:
+	if pet != null or get_parent() == null:
+		return
+	var p := Pet.new()
+	p.setup(self, data.pet)
+	get_parent().add_child(p)
+	p.global_position = Game.push_out_of_rocks(p._heel_spot(), p.radius)
+	pet = p
+
+
+## True while this champion's pet is up and fighting.
+func pet_up() -> bool:
+	return pet != null and is_instance_valid(pet) and pet.is_up()
+
+
+## The pet's display name ("The Pickler"), or "Pet".
+func pet_name() -> String:
+	return data.pet.display_name if data != null and data.pet != null else "Pet"
+
+
+## Kinetic above this champion's base for its level (items and the like).
+func bonus_attack_damage() -> float:
+	if data == null:
+		return 0.0
+	return maxf(0.0, attack_damage - (data.attack_damage + data.ad_per_level * float(level - 1)))
+
+
+## Adds `amount` max health (and as much current health) for the rest of the match.
+func add_permanent_health(amount: float) -> void:
+	if amount <= 0.0 or data == null:
+		return
+	permanent_max_hp += amount
+	recalculate_stats()
+
+
+## Kinetic Resist plus Energy Resist above this champion's base for its
+## level (items, talents, Halo Field and the like).
+func bonus_resists() -> float:
+	if data == null:
+		return 0.0
+	var lv := float(level - 1)
+	var ka := maxf(0.0, armor - (data.armor + data.armor_per_level * lv))
+	var ea := maxf(0.0, energy_resist - (data.energy_resist + data.energy_resist_per_level * lv))
+	return ka + ea + 2.0 * bonus_resist()
+
+
+## Health above this champion's base for its level.
+func bonus_health() -> float:
+	if data == null:
+		return 0.0
+	return maxf(0.0, max_hp - (data.max_hp + data.hp_per_level * float(level - 1)))
 
 
 func _build_visual() -> void:
@@ -662,8 +755,12 @@ func _simulate(delta: float) -> void:
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	if data != null and data.passive != null and data.passive.sample_interval > 0.0:
 		_tick_samples()
-	if data != null and data.passive != null and data.passive.effect == "escort_aura":
-		_tick_escort(delta)
+	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs", "escort_aura"]:
+		_tick_aura(delta)
+	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
+		_phase_at = -1.0
+		if not _enemy_within(2.5):
+			start_phase(_phase_secs)
 	if hot_time > 0.0:
 		heal(hot_rate * minf(delta, hot_time), hot_source)
 		hot_time = maxf(0.0, hot_time - delta)
@@ -676,7 +773,13 @@ func _simulate(delta: float) -> void:
 
 	if amplify_time > 0.0:
 		amplify_time = maxf(0.0, amplify_time - delta)
+	if surge_time > 0.0:
+		surge_time = maxf(0.0, surge_time - delta)
+		if surge_time <= 0.0:
+			_end_surge()
 
+	if spellblade_time > 0.0:
+		spellblade_time = maxf(0.0, spellblade_time - delta)
 	if empower_time > 0.0:
 		empower_time -= delta
 		if empower_time <= 0.0:
@@ -687,8 +790,12 @@ func _simulate(delta: float) -> void:
 	if passive_stacks > 0:
 		passive_stack_left -= delta
 		if passive_stack_left <= 0.0:
+			var was_full: bool = passive_stacks >= maxi(data.passive.count, 1) if data != null and data.passive != null else false
 			passive_stacks = 0
 			passive_stack_left = 0.0
+			if was_full:
+				# Online, other players' puppets drop the charged look on this.
+				Game.emit_fx("passive", self, null, {"effect": "charged_off"})
 
 	if at_fountain():
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
@@ -915,7 +1022,13 @@ func can_cast(key: String) -> bool:
 	if ranks.get(key, 0) <= 0 or charging_key == key:
 		return false
 	var a: AbilityData = abilities[key]
-	if is_rooted() and a.is_mobility():
+	if scatter_time > 0.0:
+		return false
+	if _recast_until.get(key, 0.0) > Game.match_time:
+		return true
+	if is_grounded() and a.is_mobility():
+		return false
+	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
 		return false
 	if a.charges > 1:
 		return charges.get(key, 0) > 0 and mana >= a.mana_cost
@@ -965,6 +1078,11 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
 	var a: AbilityData = abilities[key]
+	# A recast within the window (Orbital Swap) is free.
+	if _recast_until.get(key, 0.0) > Game.match_time:
+		_recast_until.erase(key)
+		AbilityRunner.recast(self, a)
+		return true
 	# Ally-only abilities (Lifeline) with no ally in range cost nothing.
 	if AbilityRunner.why_no_target(self, a, target_point) != "":
 		return false
@@ -1056,6 +1174,7 @@ func _tick_charge(delta: float) -> void:
 ## Spends the mana and cooldown for `a` (the ability in slot `key`, or a
 ## charged copy of it) and makes it happen at `target_point`.
 func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
+	var pet_was_up := pet_up()
 	cancel_recall()
 	cancel_attack()
 	mana -= a.mana_cost
@@ -1072,7 +1191,22 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
+	_dash_origin = global_position if a.kind == "engage_dash" else null
+	_recast_point = target_point
 	AbilityRunner.execute(self, a, target_point)
+	if a.kind == "pet_heel":
+		if not pet_was_up:
+			# Rebuilt the pet early: a longer cooldown.
+			cooldowns[key] *= a.rebuild_cooldown_mult
+		elif a.recast_window > 0.0:
+			_recast_until[key] = Game.match_time + a.recast_window
+	elif a.kind == "ally_link":
+		# Recast while linked to reel the ally in.
+		_recast_until[key] = Game.match_time + a.duration
+	elif a.recast_window > 0.0:
+		_recast_until[key] = Game.match_time + a.recast_window
+	elif a.replant_window > 0.0:
+		_recast_until[key] = Game.match_time + a.replant_window
 	_passive_event("ability_cast", null)
 	return true
 
@@ -1194,6 +1328,8 @@ func why_cannot_spell(index: int) -> String:
 		return "In stasis"
 	if is_stunned() and s.kind != "cleanse":
 		return "Stunned"
+	if s.kind == "blink" and is_grounded():
+		return "Grounded"
 	if is_channeling() and s.kind == "transit":
 		return "Already channeling"
 	return ""
@@ -1449,6 +1585,7 @@ func talents_for(key: String) -> Array:
 
 ## Called by AbilityRunner when one of this champion's abilities damages `target`.
 func on_ability_hit(target) -> void:
+	note_flock_hit(target)
 	if target != null and is_instance_valid(target) and target.is_champion:
 		_passive_event("ability_hit", target)
 
@@ -1492,6 +1629,18 @@ func _heal_near_target(p: PassiveData, target) -> void:
 ## Called by Game when this champion kills an enemy champion.
 func on_takedown(victim) -> void:
 	_passive_event("takedown", victim)
+	if Game.match_time <= _reset_until:
+		for k in _reset_keys:
+			if cooldowns.has(k):
+				cooldowns[k] = 0.0
+	for k in abilities:
+		if abilities[k].reset_on_takedown and cooldowns.has(k):
+			# Shown (and heard) only when there was a cooldown to wipe.
+			if cooldowns[k] > 0.0:
+				Game.emit_fx("cooldown_reset", self, null, {"ability": abilities[k], "source": self, "key": k})
+			cooldowns[k] = 0.0
+	if pet_up():
+		pet.on_owner_takedown()
 	Relics.on_takedown(self)
 	refund_takedown_cooldowns()
 
@@ -1518,7 +1667,30 @@ func _passive_event(trigger: String, target) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p == null or p.trigger != trigger or not alive or passive_cooldown_left > 0.0:
 		return
+	if not passive_condition_met(p, target):
+		return
 	_fire_passive(p, target)
+
+
+## PassiveData.condition: "isolated" needs no allied champion of the target
+## within condition_radius of it; "unaware" needs the target unable to see
+## this champion (in its team's fog) or sight capped when the hit lands.
+func passive_condition_met(p: PassiveData, target) -> bool:
+	if p.condition == "" or p.condition == "none":
+		return true
+	if target == null or not is_instance_valid(target):
+		return false
+	match p.condition:
+		"isolated":
+			for u in Game.units:
+				if u == target or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == target.team):
+					continue
+				if Game.flat_dist(u.global_position, target.global_position) <= p.condition_radius:
+					return false
+			return true
+		"unaware":
+			return target.sight_cap_time > 0.0 or not Game.can_see(target.team, self)
+	return true
 
 
 func _fire_passive(p: PassiveData, target) -> void:
@@ -1527,11 +1699,9 @@ func _fire_passive(p: PassiveData, target) -> void:
 		return
 	passive_cooldown_left = p.cooldown
 	var eff: String = p.effect
-	var as_alt := false
 	if p.has_alternate():
 		if passive_alternate:
 			eff = p.alternate_effect
-			as_alt = true
 		passive_alternate = not passive_alternate
 	Game.emit_fx("passive", self, null, {"target": target, "effect": eff})
 	var amt := p.amount_for(self)
@@ -1551,29 +1721,6 @@ func _fire_passive(p: PassiveData, target) -> void:
 			Relics.on_support(self, self, "shield")
 		"heal_self":
 			heal(amt, self)
-		"shield_allies", "heal_allies":
-			for u in Game.units:
-				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
-					continue
-				if Game.flat_dist(u.global_position, global_position) > p.radius:
-					continue
-				# Per-mode boost for what you give allies (ModeRules), not yourself.
-				var given: float = amt if u == self else amt * Game.mode_rules().ally_heal_shield_mult
-				if p.low_health_bonus > 0.0 and u.hp < u.max_hp * p.low_health_below:
-					given *= 1.0 + p.low_health_bonus
-				if eff == "heal_allies":
-					u.heal(given, self)
-				else:
-					u.grant_shield(given, p.duration, self)
-				Relics.on_support(self, u, "heal" if eff == "heal_allies" else "shield")
-		"damage_enemies":
-			# Chorus's Dissonance: light damage to every enemy Voyager close by.
-			var reach: float = p.alternate_radius if as_alt and p.alternate_radius > 0.0 else p.radius
-			for e in Game.enemies_of(team):
-				if not (is_instance_valid(e) and e.alive and e.is_champion and e.targetable):
-					continue
-				if Game.flat_dist(e.global_position, global_position) <= reach + e.radius:
-					e.take_damage(amt, self, p.damage_type_id())
 		"cleave_heal":
 			# The attack already hit the target (it may have died to it).
 			var hits := 0
@@ -1603,6 +1750,21 @@ func _fire_passive(p: PassiveData, target) -> void:
 				if Game.flat_dist(center, e.global_position) > p.radius + e.radius:
 					continue
 				e.take_damage(amt, self, p.damage_type_id())
+		"shield_allies", "heal_allies":
+			for u in Game.units:
+				if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+					continue
+				if Game.flat_dist(u.global_position, global_position) > p.radius:
+					continue
+				# Per-mode boost for what you give allies (ModeRules), not yourself.
+				var given: float = amt if u == self else amt * Game.mode_rules().ally_heal_shield_mult
+				if p.low_health_bonus > 0.0 and u.hp < u.max_hp * p.low_health_below:
+					given *= 1.0 + p.low_health_bonus
+				if eff == "heal_allies":
+					u.heal(given, self)
+				else:
+					u.grant_shield(given, p.duration, self)
+				Relics.on_support(self, u, "heal" if eff == "heal_allies" else "shield")
 		"haste_self":
 			apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
 		"mana_restore":
@@ -1611,58 +1773,50 @@ func _fire_passive(p: PassiveData, target) -> void:
 			for k in cooldowns:
 				if not base_abilities.has(k) or not base_abilities[k].is_ultimate():
 					cooldowns[k] = maxf(0.0, cooldowns[k] - amt)
+		"mark_target":
+			if t_ok:
+				target.apply_mark(self, p.duration)
+		"spellblade":
+			spellblade_time = p.duration
+		"shred_target":
+			if t_ok:
+				target.apply_shred(p.shred_pct, 1, p.shred_max_stacks, p.duration)
+		"damage_enemies":
+			# Enemy champions around this one (alternate_radius when it's the alternate).
+			var r: float = p.alternate_radius if eff == p.alternate_effect and p.alternate_radius > 0.0 else p.radius
+			for e in Game.enemies_of(team):
+				if is_instance_valid(e) and e.alive and e.is_champion \
+						and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
+					e.take_damage(amt, self, p.damage_type_id())
+	if p.reveal_duration > 0.0 and t_ok:
+		target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
 
 
-## Keel's Full Escort, a few times a second: each ally Keel comes close to
-## gets speed and a shield, once per ally every ally_cooldown seconds.
-func _tick_escort(delta: float) -> void:
-	_aura_left -= delta
-	if _aura_left > 0.0:
+## Binary Lock (passive "pack_hunt"): a hit on `target` by this champion
+## (by_pet false) or its pet (true). Both within hunt_window marks it Hunted.
+func note_hunt_hit(target, by_pet: bool) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "pack_hunt" or target == null or not is_instance_valid(target):
 		return
-	_aura_left = 0.25
-	var p: PassiveData = data.passive
-	for u in Game.units:
-		if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
-			continue
-		if Game.flat_dist(u.global_position, global_position) > p.radius + u.radius:
-			continue
-		var id: int = u.get_instance_id()
-		if Game.match_time < float(_escort_ready.get(id, -1.0)):
-			continue
-		_escort_ready[id] = Game.match_time + p.ally_cooldown
-		u.apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
-		var amt: float = p.amount_for(self) * Game.mode_rules().ally_heal_shield_mult
-		if amt > 0.0:
-			u.grant_shield(amt, p.duration, self)
-			Relics.on_support(self, u, "shield")
-		apply_haste(p.move_speed_pct, 0.0, p.duration)
-		Game.emit_fx("passive", self, null, {"target": u, "effect": p.effect})
-
-
-## Adds `amount` max health (and as much current health) for the rest of the match.
-func add_permanent_health(amount: float) -> void:
-	if amount <= 0.0 or data == null:
+	if not target.alive or target.team == team or target.is_structure or target.is_ward:
 		return
-	permanent_max_hp += amount
-	recalculate_stats()
-
-
-## Health above this champion's base for its level.
-func bonus_health() -> float:
-	if data == null:
-		return 0.0
-	return maxf(0.0, max_hp - (data.max_hp + data.hp_per_level * float(level - 1)))
-
-
-## Kinetic Resist plus Energy Resist above this champion's base for its level
-## (items, talents, Halo Field and the like).
-func bonus_resists() -> float:
-	if data == null:
-		return 0.0
-	var lv := float(level - 1)
-	var ka := maxf(0.0, armor - (data.armor + data.armor_per_level * lv))
-	var ea := maxf(0.0, energy_resist - (data.energy_resist + data.energy_resist_per_level * lv))
-	return ka + ea + 2.0 * bonus_resist()
+	var now := Game.match_time
+	var rec: Dictionary = _hunt_hits.get(target, {})
+	rec["pet" if by_pet else "self"] = now
+	_hunt_hits[target] = rec
+	if _hunt_hits.size() > 24:
+		for k in _hunt_hits.keys():
+			if not is_instance_valid(k):
+				_hunt_hits.erase(k)
+	if target.hunted_by == self and target.hunted_time > 0.0:
+		return
+	if now < float(_hunt_ready.get(target, 0.0)):
+		return
+	var window := passive_value("hunt_window")
+	if rec.has("self") and rec.has("pet") and now - float(rec["self"]) <= window and now - float(rec["pet"]) <= window:
+		target.hunted_by = self
+		target.hunted_time = passive_value("mark_duration")
+		Game.emit_fx("passive", self, null, {"target": target, "hunted": true})
 
 
 ## The passive's value of `field` with talents' passive_mods added.
@@ -1712,12 +1866,56 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
 func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
+	note_dash()
 	dashing = true
+	if not Construct.barriers.is_empty():
+		dest = Construct.clip_dash(team, global_position, dest)
 	_dash_target = Game.clamp_near(global_position, dest)
 	_dash_speed = spd
 	_dash_arrive = on_arrive
 	attack_target = null
 	move_target = null
+
+
+## Remembers that this champion just dashed or blinked, and tells enemy
+## champions near it (passive trigger "enemy_dash").
+func note_dash() -> void:
+	last_dash_at = Game.match_time
+	if puppet:
+		return
+	for u in Game.enemies_of(team):
+		if not (is_instance_valid(u) and u.alive and u.is_champion) or not u.has_method("on_enemy_dash"):
+			continue
+		u.on_enemy_dash(self)
+
+
+## An enemy champion started a dash or blink somewhere; fires an "enemy_dash"
+## passive when it is within the passive's radius.
+func on_enemy_dash(enemy) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "enemy_dash":
+		return
+	if Game.flat_dist(global_position, enemy.global_position) > p.radius + enemy.radius:
+		return
+	_passive_event("enemy_dash", enemy)
+
+
+## Starts a lifesteal surge: `pct` more lifesteal for `duration` seconds, then
+## `hp_cost` of current health is lost when it ends.
+func apply_lifesteal_buff(pct: float, duration: float, hp_cost: float) -> void:
+	if not alive or duration <= 0.0:
+		return
+	var active := surge_time > 0.0
+	surge_lifesteal = maxf(pct, surge_lifesteal if active else 0.0)
+	surge_hp_cost = maxf(hp_cost, surge_hp_cost if active else 0.0)
+	surge_time = maxf(surge_time, duration)
+
+
+func _end_surge() -> void:
+	surge_lifesteal = 0.0
+	if alive and surge_hp_cost > 0.0:
+		hp = maxf(1.0, hp - hp * surge_hp_cost)
+	surge_hp_cost = 0.0
 
 
 func _tick_dash(delta: float) -> void:
@@ -1755,8 +1953,14 @@ func _release_attack(t) -> void:
 	if p != null and p.trigger == "attack_stacks" and t != null and not t.is_structure and not t.is_ward:
 		var full := maxi(p.count, 1)
 		shock = passive_stacks >= full and passive_cooldown_left <= 0.0
+		var was := passive_stacks
 		passive_stacks = mini(passive_stacks + 1, full)
 		passive_stack_left = p.stack_duration
+		if was < full and passive_stacks >= full:
+			# Fully charged: a flash on Coil, and online other players'
+			# puppets pick up the charged look from this event (BETA has no
+			# status flag bit left for it).
+			Game.emit_fx("passive", self, null, {"effect": "charged_on"})
 	var charged := 0.0
 	if p != null and p.trigger == "charged_attack" and t != null and not t.is_structure and passive_cooldown_left <= 0.0:
 		charged = p.amount_for(self)
@@ -1767,6 +1971,17 @@ func _release_attack(t) -> void:
 		_charged_landing.append(charged)
 		if _charged_landing.size() > 4:
 			_charged_landing.pop_front()
+	if t != null and is_instance_valid(t) and t.team != team:
+		last_attack_target = t
+		last_attack_at = Game.match_time
+		# Binary Lock: the attack on a Hunted target carries the bonus.
+		if p != null and p.trigger == "pack_hunt" and t.hunted_by == self and t.hunted_time > 0.0:
+			bonus_next_attack += p.amount_for(self)
+			t.hunted_time = 0.0
+			t.hunted_by = null
+			_hunt_ready[t] = Game.match_time + p.cooldown
+			_hunt_hits.erase(t)
+			Game.emit_fx("passive", self, null, {"target": t})
 	if empower_ability != null:
 		# Melee attacks land inside super._release_attack; shots land later.
 		_empower_landing.append(empower_ability)
@@ -1956,8 +2171,11 @@ func apply_wounds(strength: float, duration: float) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
-	if lifesteal > 0.0:
-		heal(amount * lifesteal, self)
+	note_hunt_hit(target, false)
+	note_flock_hit(target)
+	var steal := lifesteal + (surge_lifesteal if surge_time > 0.0 else 0.0)
+	if steal > 0.0:
+		heal(amount * steal, self)
 	if not _charged_landing.is_empty():
 		var bonus: float = _charged_landing.pop_front()
 		if bonus > 0.0 and target != null and is_instance_valid(target) and target.alive and target.team != team:
@@ -1966,6 +2184,8 @@ func _on_attack_landed(target, amount: float) -> void:
 			if p.slow_pct > 0.0 and p.duration > 0.0 and is_instance_valid(target) and target.alive:
 				target.apply_slow(p.slow_pct, p.duration)
 				target.mark_cc(self, p.duration, false)
+	_mark_bonus(target)
+	_spellblade_hit(target)
 	if not _empower_landing.is_empty():
 		var a: AbilityData = _empower_landing.pop_front()
 		if target != null and is_instance_valid(target) and target.team != team and not target.is_structure:
@@ -1980,6 +2200,41 @@ func _on_attack_landed(target, amount: float) -> void:
 				target.mark_cc(self, a.slow_duration, false)
 
 
+## Fixation (passive effect mark_target): an attack on the unit this
+## champion marked deals a share of its max health and heals for part of it.
+func _mark_bonus(target) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.effect != "mark_target" or target == null or not is_instance_valid(target):
+		return
+	if not target.alive or target.marked_by != self or target.mark_time <= 0.0:
+		return
+	var dealt: float = target.take_damage(target.max_hp * p.target_max_hp_ratio, self, p.damage_type_id())
+	if dealt > 0.0 and p.heal_share > 0.0:
+		heal(dealt * p.heal_share, self)
+	# "spellblade_hit" tells effects and sound the charge was spent.
+	Game.emit_fx("passive", self, null, {"target": target, "effect": "spellblade_hit"})
+
+
+## Spellblade (passive effect spellblade): the first attack after a cast
+## deals a share of the target's max health (less against structures) and
+## heals for part of what it dealt.
+func _spellblade_hit(target) -> void:
+	if spellblade_time <= 0.0 or target == null or not is_instance_valid(target):
+		return
+	if not target.alive or target.team == team:
+		return
+	var p: PassiveData = data.passive if data != null else null
+	spellblade_time = 0.0
+	if p == null or p.effect != "spellblade":
+		return
+	var ratio: float = p.structure_hp_ratio if target.is_structure else p.target_max_hp_ratio
+	var dealt: float = target.take_damage(target.max_hp * ratio, self, p.damage_type_id())
+	if dealt > 0.0 and p.heal_share > 0.0:
+		heal(dealt * p.heal_share, self)
+	# "spellblade_hit" tells effects and sound the charge was spent.
+	Game.emit_fx("passive", self, null, {"target": target, "effect": "spellblade_hit"})
+
+
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 	if amount > 0.0 and target != null and is_instance_valid(target) and target.team != team:
 		on_support_or_damage(target)
@@ -1990,6 +2245,12 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 func _on_any_unit_died(u, killer) -> void:
 	if puppet:
 		return
+	if _refund_watch.has(u):
+		var w: Array = _refund_watch[u]
+		_refund_watch.erase(u)
+		if Game.match_time <= float(w[1]) and cooldowns.has(w[0].key):
+			var a: AbilityData = w[0]
+			cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * a.refund_on_kill)
 	if inventory != null and u != self:
 		inventory.on_unit_died(u, killer)
 
@@ -2013,6 +2274,11 @@ func _on_knocked() -> void:
 
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
+	if _amount > 0.0:
+		_last_damaged_at = Game.match_time
+	if _source != null and is_instance_valid(_source) and _source.is_champion and _source.team != team:
+		last_hit_by = _source
+		last_hit_at = Game.match_time
 	Relics.on_damaged(self, _amount)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		_passive_event("low_health", _source)
@@ -2023,8 +2289,14 @@ func _on_damaged(_amount: float, _source) -> void:
 func _on_death(killer) -> void:
 	cancel_charge()
 	deaths += 1
+	if killer != null and is_instance_valid(killer) and killer.is_pet:
+		killer = killer.owner_champ
 	if killer != null and is_instance_valid(killer) and killer.is_champion:
 		killer.kills += 1
+	if pet != null and is_instance_valid(pet) and not puppet:
+		pet.power_down()
+	_recast_until.clear()
+	_hunt_hits.clear()
 	dashing = false
 	_dash_arrive = Callable()
 	phase_until = 0.0
@@ -2037,7 +2309,10 @@ func _on_death(killer) -> void:
 	shield = 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
+	spellblade_time = 0.0
 	_charged_landing.clear()
+	if data != null and data.passive != null and data.passive.trigger == "attack_stacks" and passive_stacks >= maxi(data.passive.count, 1):
+		Game.emit_fx("passive", self, null, {"effect": "charged_off"})
 	passive_stacks = 0
 	passive_stack_left = 0.0
 	knocked = false
@@ -2068,3 +2343,109 @@ func _respawn() -> void:
 	_last_pos = spawn_point
 	visible = true
 	Game.emit_fx("respawn", self)
+	if pet != null and is_instance_valid(pet) and not puppet:
+		pet.rebuild(1.0)
+
+
+# ------------------------------------------------------------ new BETA Voyagers
+
+## Flock Mark (passive trigger "flock_mark"): each hit leaves a drone on the
+## enemy, up to `count`; a hit on one that already has them all pops them.
+func note_flock_hit(target) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "flock_mark" or target == null or not is_instance_valid(target):
+		return
+	if not target.alive or target.team == team or target.is_structure or target.is_ward:
+		return
+	if target.flock_by != self:
+		target.flock_by = self
+		target.flock_stacks = 0
+	if target.flock_stacks >= p.count:
+		target.flock_stacks = 0
+		target.flock_time = 0.0
+		target.flock_by = null
+		var bonus := p.amount_for(self) + p.missing_hp_share * maxf(0.0, target.max_hp - target.hp)
+		Game.emit_fx("passive", self, null, {"target": target, "flock_pop": true})
+		target.take_damage(bonus, self, p.damage_type_id())
+		if p.pop_shield_share > 0.0:
+			grant_shield(bonus * p.pop_shield_share, p.pop_shield_duration, self)
+		if p.reveal_duration > 0.0 and is_instance_valid(target):
+			target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
+		return
+	target.flock_stacks += 1
+	target.flock_time = p.duration
+
+
+## True North and Running Repairs, a few times a second.
+func _tick_aura(delta: float) -> void:
+	_aura_left -= delta
+	if _aura_left > 0.0:
+		return
+	_aura_left = 0.25
+	var p: PassiveData = data.passive
+	if p.effect == "toward_haste":
+		for u in Game.units:
+			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+				continue
+			if Game.flat_dist(u.global_position, global_position) <= p.radius and Construct.moving_toward(u, global_position):
+				u.apply_haste(p.move_speed_pct, 0.0, 0.4)
+	elif p.effect == "escort_aura":
+		for u in Game.units:
+			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+				continue
+			if Game.flat_dist(u.global_position, global_position) > p.radius + u.radius:
+				continue
+			var id: int = u.get_instance_id()
+			if Game.match_time < float(_escort_ready.get(id, -1.0)):
+				continue
+			_escort_ready[id] = Game.match_time + p.ally_cooldown
+			u.apply_haste(p.move_speed_pct, p.attack_speed_pct, p.duration)
+			var amt: float = p.amount_for(self) * Game.mode_rules().ally_heal_shield_mult
+			if amt > 0.0:
+				u.grant_shield(amt, p.duration, self)
+				Relics.on_support(self, u, "shield")
+			apply_haste(p.move_speed_pct, 0.0, p.duration)
+			Game.emit_fx("passive", self, null, {"target": u, "effect": p.effect})
+	elif p.effect == "repairs":
+		if Game.match_time - _last_damaged_at < p.idle_time:
+			return
+		heal(max_hp * p.regen_pct * 0.25, self)
+		for u in Game.units:
+			if u == self or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
+				continue
+			if Game.flat_dist(u.global_position, global_position) <= p.radius:
+				u.heal(u.max_hp * p.ally_regen_pct * 0.25, self)
+
+
+## An ally this champion just healed, shielded or linked (True North gives
+## them its speed for the passive's duration).
+func on_support(u) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.effect != "toward_haste" or u == self or u == null or not is_instance_valid(u):
+		return
+	u.apply_haste(p.move_speed_pct, 0.0, p.duration)
+
+
+## Scatter (with phase_after): hidden `secs` seconds once it has reformed,
+## `after` seconds from now, unless an enemy is close.
+func queue_phase(after: float, secs: float) -> void:
+	_phase_at = Game.match_time + after
+	_phase_secs = secs
+
+
+func _enemy_within(r: float) -> bool:
+	for e in Game.enemies_of(team):
+		if (e.is_champion or e is Minion) and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
+			return true
+	return false
+
+
+## Reform: if `t` dies within `secs`, refund the ability's refund_on_kill.
+func watch_refund(t, a: AbilityData, secs: float) -> void:
+	_refund_watch[t] = [a, Game.match_time + secs]
+
+
+## Flock Strike (takedown_resets): a takedown within `secs` resets `keys`.
+func open_takedown_resets(keys: PackedStringArray, secs: float) -> void:
+	_reset_keys = keys
+	_reset_until = Game.match_time + secs

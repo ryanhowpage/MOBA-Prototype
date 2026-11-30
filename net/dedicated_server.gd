@@ -116,7 +116,13 @@ signal disconnected
 ##     existing "shot" message.
 ## 35: hold-to-charge abilities (Salvor's Reel In): rpc_release_charge, and
 ##     "charge_start" / "charge_end" effect events.
-const PROTOCOL_VERSION := 35
+## 36: the BETA Voyagers come to main: Hush, Wane, Vigil, Spall, Crucible,
+##     Goobler, Lodestar, Corvid and Drydock. Status bits 23-31 (sight
+##     capped, grounded, shredded, marked, frenzied, hunted, enlarged,
+##     flocked, scattered), unit kind "pet" (Goobler's Pickler, with its
+##     owner), "cons" effects (walls, rings, stars, links, flocks) and the
+##     "cooldown_reset" effect event.
+const PROTOCOL_VERSION := 36
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1064,6 +1070,10 @@ func _describe(u) -> Dictionary:
 		d.rl = u.recall_left
 		# The player's name over its head ("" for a bot).
 		d.ign = u.player_name
+	elif u is Pet:
+		d.kind = "pet"
+		d.owner = _id_of(u.owner_champ)
+		d.data = u.owner_champ.data.resource_path if u.owner_champ != null and is_instance_valid(u.owner_champ) else ""
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
@@ -1359,7 +1369,7 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 
 
 func _on_world_child(node: Node) -> void:
-	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is ConeEffect:
+	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect:
 		_new_effects.append(node)
 
 
@@ -1387,6 +1397,17 @@ func _collect_effects() -> Array:
 			fx = {"k": "field", "x": pos.x, "z": pos.z, "r": n.ability.radius,
 				"delay": maxf(0.0, n.ability.delay - n._time),
 				"dur": n.ability.duration, "st": n.fx_style}
+		elif n is Construct:
+			team = n.team
+			fx = {"k": "cons", "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
+				"x1": n.a.x, "z1": n.a.z, "x2": n.b.x, "z2": n.b.z, "r": n.radius,
+				"delay": maxf(0.0, n.delay - n._time), "dur": n.duration, "st": n.fx_style,
+				"src": _id_of(n.caster), "dst": _id_of(n.target),
+				"sr": n.ability.radius if n.ability != null else 0.0}
+			if n.kind in ["wall", "ring", "star"]:
+				# Built things show to both teams (counterplay).
+				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
+				continue
 		elif n is ConeEffect:
 			team = n.team
 			fx = {"k": "cone", "team": team, "x": pos.x, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z,

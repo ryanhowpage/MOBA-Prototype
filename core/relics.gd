@@ -84,6 +84,9 @@ static func _tier_of(champ, id: String) -> int:
 
 ## `caster` shielded or healed `target` (`kind` is "shield" or "heal").
 static func on_support(caster, target, kind: String) -> void:
+	# Lodestar's True North: allies she heals or shields get her speed.
+	if caster != null and is_instance_valid(caster) and caster.has_method("on_support") and target != caster:
+		caster.on_support(target)
 	# Healing or shielding an ally counts toward assists on kills they join.
 	if target != null and is_instance_valid(target) and caster != null and is_instance_valid(caster) and target.team == caster.team:
 		target.note_assist(caster)

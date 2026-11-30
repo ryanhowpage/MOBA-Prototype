@@ -4,9 +4,11 @@ extends Node3D
 ## slow, silence, stasis, shield, burn, wounds, jammed (deals less, takes
 ## more), haste, revealed, empowered, amplified, guarded, crowd-control
 ## immunity (System Purge), healing over time, blinded wards, leashed
-## (Safety Tether), Chorus's next chord being Dissonance (a pink ring as wide
-## as it reaches), rooted (Ballast Plating: cargo straps pinning the feet) and
-## airborne (knocked up by Anchor Drop). Each has its
+## (Safety Tether), and for pets and their prey: frenzied (Solar Flare),
+## hunted (Binary Lock) and enlarged (Red Giant), and Chorus's next chord
+## being Dissonance (a pink ring as wide as it reaches), and rooted (Ballast
+## Plating: cargo straps pinning the feet), and airborne (knocked up by
+## Anchor Drop: thrown into the air over a dust ring). Each has its
 ## own look. Presentation only: it reads the unit's state every frame and
 ## never changes it.
 ##
@@ -18,7 +20,8 @@ extends Node3D
 ## Every status this draws, in drawing order.
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
-	"dissonant", "rooted", "airborne", "charged"]
+	"sight_capped", "grounded", "shredded", "marked",
+	"frenzied", "hunted", "enlarged", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -34,6 +37,22 @@ const FLAG_REGEN := 1 << 20
 const FLAG_LEASHED := 1 << 21
 ## Coil's Polarity at full charges (protocol 33+).
 const FLAG_CHARGED := 1 << 22
+## The BETA Voyagers' statuses (protocol 36+): Hush, Wane, Crucible, Spall
+## and Vigil use bits 23-26.
+const FLAG_SIGHT_CAPPED := 1 << 23
+const FLAG_GROUNDED := 1 << 24
+const FLAG_SHREDDED := 1 << 25
+const FLAG_MARKED := 1 << 26
+## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
+const PUPPET_SIGHT_CAP := 4.0
+## Pets (Goobler's Pickler) use bits 27-29.
+const FLAG_FRENZIED := 1 << 27
+const FLAG_HUNTED := 1 << 28
+const FLAG_ENLARGED := 1 << 29
+## Corvid: Flock Mark drones on a unit, and Corvid scattered into her flock.
+## Bit 31 is the last one the u32 snapshot field holds.
+const FLAG_FLOCKED := 1 << 30
+const FLAG_SCATTERED := 1 << 31
 
 ## Colors, one per status, picked to stay apart from each other and from the
 ## team colors.
@@ -43,7 +62,13 @@ const COLORS := {
 	"haste": Color("6CFFB4"), "revealed": Color("FF8A3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
 	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
 	"leashed": Color("FFB347"),
-	"dissonant": Color("FF73B3"), "rooted": Color("D9C27A"), "airborne": Color("9FE8FF"),
+	"sight_capped": Color("5B3FD0"), "grounded": Color("FF9A3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
+	"frenzied": Color("FFC93C"), "hunted": Color("FF4F6D"), "enlarged": Color("FF7A3A"),
+	"flocked": Color("2B2F3A"), "scattered": Color("101218"),
+	"dissonant": Color("FF73B3"),
+	"rooted": Color("D9C27A"),
+	"airborne": Color("9FE8FF"),
+	"spellblade": Color("B39CFF"),
 	"charged": Color("E9B8FF"),
 }
 
@@ -102,6 +127,10 @@ static func active(u) -> Dictionary:
 		on["revealed"] = true
 	if _num(u, "empower_time") > 0.0:
 		on["empowered"] = true
+	# Vigil's Fixation charge. Puppets learn it from the passive's effect
+	# events (FxDirector.play keeps a "spellblade_until" match time on them).
+	if _num(u, "spellblade_time") > 0.0 or (u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time):
+		on["spellblade"] = true
 	if _num(u, "amplify_time") > 0.0:
 		on["amplified"] = true
 	if u.guard_time > 0.0:
@@ -114,18 +143,37 @@ static func active(u) -> Dictionary:
 		on["blinded"] = true
 	if _num(u, "leash_time") > 0.0:
 		on["leashed"] = true
-	# Chorus: her next chord is Dissonance. Online, puppets learn this from
-	# her passive's effect events.
+	if _num(u, "sight_cap_time") > 0.0:
+		on["sight_capped"] = true
+	if _num(u, "grounded_time") > 0.0:
+		on["grounded"] = true
+	if _num(u, "shred_time") > 0.0:
+		on["shredded"] = true
+	if _num(u, "mark_time") > 0.0:
+		on["marked"] = true
+	if _num(u, "flock_stacks") > 0.0:
+		on["flocked"] = true
+	if _num(u, "scatter_time") > 0.0:
+		on["scattered"] = true
+	if _num(u, "frenzy_time") > 0.0:
+		on["frenzied"] = true
+	if _num(u, "hunted_time") > 0.0:
+		on["hunted"] = true
+	if _num(u, "grow_time") > 0.0:
+		on["enlarged"] = true
+	# Chorus: her next chord is Dissonance (it hurts enemies close to her).
+	# Online, puppets learn this from her passive's effect events.
 	if u.get("passive_alternate") == true:
 		on["dissonant"] = true
-	# Rooted and airborne are match times, so puppets show them from the
-	# "rooted" and "knocked_up" effect events.
+	# Rooted is a match time, so puppets show it from the "rooted" effect event.
 	if _num(u, "root_until") > Game.match_time:
 		on["rooted"] = true
+	# Airborne too: puppets show it from the "knocked_up" effect event.
 	if _num(u, "airborne_until") > Game.match_time:
 		on["airborne"] = true
 	# Coil's Polarity at full charges: every attack shocks the crowd.
-	if _num(u, "passive_stacks") >= float(stack_cap(u)):
+	# Puppets (online): from FLAG_CHARGED, and the passive's effect events.
+	if _num(u, "passive_stacks") >= float(stack_cap(u)) or _num(u, "charged_until") > Game.match_time:
 		on["charged"] = true
 	return on
 
@@ -147,7 +195,10 @@ static func extra_flags(u) -> int:
 	for pair in [["haste", FLAG_HASTE], ["jammed", FLAG_JAMMED], ["burn", FLAG_BURN], ["wounds", FLAG_WOUNDS],
 			["revealed", FLAG_REVEALED], ["empowered", FLAG_EMPOWERED], ["amplified", FLAG_AMPLIFIED],
 			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED],
-			["charged", FLAG_CHARGED]]:
+			["sight_capped", FLAG_SIGHT_CAPPED], ["grounded", FLAG_GROUNDED], ["shredded", FLAG_SHREDDED],
+			["marked", FLAG_MARKED], ["charged", FLAG_CHARGED],
+			["frenzied", FLAG_FRENZIED], ["hunted", FLAG_HUNTED], ["enlarged", FLAG_ENLARGED],
+			["flocked", FLAG_FLOCKED], ["scattered", FLAG_SCATTERED]]:
 		if on.has(pair[0]):
 			f |= pair[1]
 	return f
@@ -162,6 +213,18 @@ static func apply_extra_flags(u, flags: int) -> void:
 	u.guard_time = 1.0 if flags & FLAG_GUARDED else 0.0
 	u.cc_immune_time = 1.0 if flags & FLAG_IMMUNE else 0.0
 	u.leash_time = 1.0 if flags & FLAG_LEASHED else 0.0
+	u.sight_cap_time = 1.0 if flags & FLAG_SIGHT_CAPPED else 0.0
+	u.sight_cap = PUPPET_SIGHT_CAP
+	u.grounded_time = 1.0 if flags & FLAG_GROUNDED else 0.0
+	u.shred_time = 1.0 if flags & FLAG_SHREDDED else 0.0
+	u.shred_stacks = 1 if flags & FLAG_SHREDDED else 0
+	u.mark_time = 1.0 if flags & FLAG_MARKED else 0.0
+	u.hunted_time = 1.0 if flags & FLAG_HUNTED else 0.0
+	u.flock_stacks = 1 if flags & FLAG_FLOCKED else 0
+	u.scatter_time = 1.0 if flags & FLAG_SCATTERED else 0.0
+	if u is Pet:
+		u.frenzy_time = 1.0 if flags & FLAG_FRENZIED else 0.0
+		u.grow_time = 1.0 if flags & FLAG_ENLARGED else 0.0
 	if "burn_time" in u:
 		u.burn_time = 1.0 if flags & FLAG_BURN else 0.0
 		u.wounded_time = 1.0 if flags & FLAG_WOUNDS else 0.0
@@ -184,6 +247,11 @@ static func _num(u, field: String) -> float:
 
 func _show(n: Node3D, on: bool) -> void:
 	n.set_meta("on", on)
+	if n.name == "scattered" and unit != null and is_instance_valid(unit):
+		# Scatter: the body is gone, only the flock shows.
+		var m = unit.get("model")
+		if m != null and is_instance_valid(m):
+			m.visible = not on
 	for c in n.get_children():
 		if c is CPUParticles3D:
 			c.emitting = on
@@ -325,20 +393,108 @@ func _build(id: String) -> Node3D:
 			spin.add_child(loop)
 			_emit(n, {"tex": "ring", "col": c.lightened(0.2), "ring": [0.5 * sc, 0.55 * sc], "pos": Vector3(0, 0.9 * sc, 0),
 				"amount": 8, "life": 0.8, "speed": 0.0, "size": 0.16})
+		"frenzied":
+			# Solar Flare: a pulsing golden corona round the body, flares licking up.
+			var pulse := MeshInstance3D.new()
+			var pt := TorusMesh.new()
+			pt.inner_radius = unit.radius + 0.05
+			pt.outer_radius = unit.radius + 0.16
+			pulse.mesh = pt
+			pulse.material_override = DarkRelay.glow_mat(c, 3.0)
+			pulse.position.y = 0.55 * sc
+			pulse.scale.y = 0.3
+			n.add_child(pulse)
+			_emit(n, {"tex": "spark", "col": c, "ring": [0.35 * sc, 0.45 * sc], "pos": Vector3(0, 0.4 * sc, 0), "amount": 16,
+				"life": 0.5, "speed": 1.6, "dir": Vector3.UP, "spread": 12.0, "size": 0.22})
+		"hunted":
+			# Binary Lock: two crimson reticle rings orbit the target in step.
+			var spin := AbilityFx.Spin.new()
+			spin.rate = -2.4
+			n.add_child(spin)
+			for i in 2:
+				var r := MeshInstance3D.new()
+				var rt := TorusMesh.new()
+				rt.inner_radius = 0.16
+				rt.outer_radius = 0.21
+				r.mesh = rt
+				r.material_override = DarkRelay.glow_mat(c, 2.6)
+				var ang := PI * i
+				r.position = Vector3(cos(ang) * (unit.radius + 0.35), 1.6 * sc, sin(ang) * (unit.radius + 0.35))
+				r.rotation_degrees.x = 90.0
+				spin.add_child(r)
+			_emit(n, {"tex": "ring", "col": c, "ring": [0.3 * sc, 0.32 * sc], "pos": Vector3(0, 0.05, 0), "amount": 6,
+				"life": 0.9, "speed": 0.0, "size": 0.5})
+		"flocked":
+			# Flock Mark: small black drones with pinpoint eyes circling the head.
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 3.2
+			n.add_child(spin)
+			for i in 3:
+				var dr := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.14, 0.06, 0.2)
+				dr.mesh = bm
+				dr.material_override = DarkRelay.hull_mat(c)
+				var ang := TAU * i / 3.0
+				dr.position = Vector3(cos(ang) * (unit.radius + 0.3), 2.0 * sc, sin(ang) * (unit.radius + 0.3))
+				dr.rotation.y = -ang
+				spin.add_child(dr)
+				var eye := MeshInstance3D.new()
+				var em := SphereMesh.new()
+				em.radius = 0.03
+				em.height = 0.06
+				eye.mesh = em
+				eye.material_override = DarkRelay.glow_mat(Color(1.0, 0.3, 0.35), 3.0)
+				eye.position = Vector3(0, 0, 0.1)
+				dr.add_child(eye)
+		"scattered":
+			# Scatter: a tight cloud of dark drones where the body was.
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 6.0
+			n.add_child(spin)
+			for i in 10:
+				var dr := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.16, 0.07, 0.22)
+				dr.mesh = bm
+				dr.material_override = DarkRelay.hull_mat(c)
+				var ang := TAU * i / 10.0
+				var rr := 0.35 + 0.25 * float(i % 3)
+				dr.position = Vector3(cos(ang) * rr, (0.5 + 0.35 * float(i % 4)) * sc, sin(ang) * rr)
+				dr.rotation.y = -ang
+				spin.add_child(dr)
+			_emit(n, {"tex": "smoke", "col": Color(0.1, 0.1, 0.14, 0.5), "sphere": 0.6 * sc, "pos": chest, "amount": 10,
+				"life": 0.5, "speed": 0.8, "size": 0.5})
+		"enlarged":
+			# Red Giant: a slow red-orange heat haze rising off the body.
+			_emit(n, {"tex": "smoke", "col": Color(c, 0.55), "sphere": 0.5 * sc, "pos": chest, "amount": 12,
+				"life": 1.2, "speed": 0.6, "dir": Vector3.UP, "size": 0.7, "grow": 1.8})
+			_emit(n, {"tex": "spark", "col": c.lightened(0.25), "ring": [0.6 * sc, 0.7 * sc], "pos": Vector3(0, 0.1, 0),
+				"amount": 12, "life": 0.7, "speed": 1.2, "dir": Vector3.UP, "spread": 20.0, "size": 0.12})
 		"blinded":
 			_emit(n, {"tex": "smoke", "col": Color(c, 0.7), "sphere": 0.4 * sc, "pos": chest, "amount": 10,
 				"life": 1.4, "speed": 0.2, "size": 0.8, "grow": 1.6})
-		"dissonant":
-			# Chorus's next chord hurts: a pink ring on the floor as wide as
-			# Dissonance reaches, pulsing, with sour notes jittering around her.
-			var reach := 1.4 * sc
-			var d = unit.get("data")
-			if d != null and d.passive != null and d.passive.alternate_radius > 0.0:
-				reach = d.passive.alternate_radius
-			_emit(n, {"tex": "ring", "col": Color(c, 0.45), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.1,
-				"speed": 0.0, "size": reach * 2.0})
-			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
-				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
+		"sight_capped":
+			# Dark violet motes drifting close around the head: the dark closes in.
+			var p := _emit(n, {"tex": "dot", "col": c, "ring": [0.35 * sc, 0.45 * sc], "pos": head, "amount": 12,
+				"life": 1.2, "speed": 0.05, "size": 0.16})
+			p.tangential_accel_min = 1.5
+			p.tangential_accel_max = 1.5
+			n.add_child(AbilityFx.sprite(c.lightened(0.3), 0.6, "eye", head + Vector3(0, 0.45, 0)))
+		"grounded":
+			# Amber chains of rings pinned to the floor: no dashing.
+			_emit(n, {"tex": "link", "col": c, "ring": [0.55 * sc, 0.6 * sc], "pos": Vector3(0, 0.12, 0), "amount": 8,
+				"life": 0.9, "speed": 0.0, "size": 0.3})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.0,
+				"speed": 0.0, "size": 1.2 * sc})
+		"shredded":
+			# Crystal flakes chipping off the body: armor is cracked.
+			_emit(n, {"tex": "flake", "col": c, "box": Vector3(0.35, 0.5, 0.35) * sc, "pos": chest, "amount": 10,
+				"life": 0.8, "speed": 0.6, "dir": Vector3.DOWN, "gravity": Vector3(0, -3.0, 0), "size": 0.2, "spin": true})
+		"marked":
+			# A white crosshair over the head: Vigil has chosen you.
+			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
+			n.add_child(Pulse.new())
 		"charged":
 			# Coil's Polarity at 5 charges: violet-white sparks crackle up and
 			# down both arms and a thin arc ring hums around the waist.
@@ -371,6 +527,27 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "spark", "col": c, "box": Vector3(0.3, 0.6, 0.3) * sc, "pos": chest, "amount": 8,
 				"life": 0.4, "speed": 2.5, "dir": Vector3.DOWN, "size": 0.14})
 			n.add_child(Lift.new())
+		"spellblade":
+			# Fixation charged: violet glass shards orbit the arm and a blade
+			# of light hangs off the hand, so everyone sees the next hit is loaded.
+			var p := _emit(n, {"tex": "shard", "col": c, "ring": [0.45 * sc, 0.5 * sc], "pos": chest, "amount": 10,
+				"life": 0.7, "speed": 0.0, "size": 0.2})
+			p.tangential_accel_min = 7.0
+			p.tangential_accel_max = 7.0
+			_emit(n, {"tex": "flake", "col": Color(1, 1, 1, 0.8), "box": Vector3(0.12, 0.35, 0.12) * sc,
+				"pos": chest + Vector3(0.45 * sc, -0.2 * sc, 0), "amount": 8, "life": 0.4, "speed": 0.2, "size": 0.12})
+		"dissonant":
+			# Chorus's next chord hurts: a pink ring on the floor as wide as
+			# Dissonance reaches, pulsing, with sour notes jittering around her.
+			var reach := 1.4 * sc
+			var d = unit.get("data")
+			if d != null and d.passive != null and d.passive.alternate_radius > 0.0:
+				reach = d.passive.alternate_radius
+			_emit(n, {"tex": "ring", "col": Color(c, 0.45), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.1,
+				"speed": 0.0, "size": reach * 2.0})
+			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
+				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
+			n.add_child(Pulse.new())
 	return n
 
 

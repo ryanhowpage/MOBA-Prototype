@@ -30,6 +30,66 @@ const RECIPES := {
 	"astronaut:E": ["FFC04A", "B8F0FF", "stars", "", "burst", "orb"],
 	"astronaut:R": ["E8F4FF", "FFD27A", "stars", "chevrons", "nova", ""],
 	"passive:astronaut": ["F2F6FF", "FFD27A", "stars", "", "crown", ""],
+	# Nebula-Touched update: violet nebula accents over each champion's light.
+	"wane:Q": ["8A6BFF", "E8ECF4", "dusk", "", "spiral", "star"],
+	"wane:W": ["4A2FB0", "8A6BFF", "dusk", "vortex", "sigil", ""],
+	"wane:E": ["B39CFF", "4FC3F7", "dusk", "dots", "wings", ""],
+	"wane:R": ["2A1A70", "B39CFF", "dusk", "spiral", "nova", ""],
+	"passive:wane": ["6A4FD8", "E8ECF4", "dusk", "", "crown", ""],
+	# Lodestar: warm gold starlight on the "stars" motif.
+	"lodestar:Q": ["FFE38A", "FFFFFF", "stars", "", "ring", "lance"],
+	"lodestar:W": ["FFD25A", "FFF4C8", "stars", "", "wings", ""],
+	"lodestar:E": ["FFF0B8", "9FE8FF", "stars", "hex", "crown", ""],
+	"lodestar:R": ["FFC93C", "FFFFFF", "stars", "spokes", "pillar", ""],
+	"passive:lodestar": ["FFE9A0", "FFFFFF", "stars", "", "ring", ""],
+	# Corvid: black drones with red eyes ("drones").
+	"corvid:Q": ["3A3F52", "FF4A5A", "drones", "", "burst", "swarm"],
+	"corvid:W": ["1E2230", "8A90B8", "drones", "", "implode", ""],
+	"corvid:E": ["FF4A5A", "2A2E3C", "drones", "", "spiral", ""],
+	"corvid:R": ["C21E3A", "3A3F52", "drones", "reticle", "nova", ""],
+	"passive:corvid": ["5A5F78", "FF4A5A", "drones", "", "crown", ""],
+	# Flock Mark pop (BETA): the drones burst red and fold back as a shield.
+	"passive:corvid/flock_pop": ["FF2A44", "8A90B8", "drones", "", "burst", ""],
+	# Drydock: yard-yellow sparks and welding light ("rivets").
+	"drydock:Q": ["FFC83A", "FF8A20", "rivets", "", "burst", "bolt"],
+	"drydock:W": ["FFD84A", "5FC8FF", "rivets", "grid", "pillar", ""],
+	"drydock:E": ["FFB020", "FFFFFF", "rivets", "chevrons", "implode", ""],
+	"drydock:R": ["FFE070", "5FFFB0", "rivets", "hex", "nova", ""],
+	"passive:drydock": ["FFD060", "5FFFB0", "rivets", "", "ring", ""],
+	# Goobler and the Pickler: stellar colors on a shared "debris" motif.
+	"goobler:Q": ["FFF6E0", "FFB347", "debris", "", "burst", "star"],
+	"goobler:W": ["FFC93C", "FF8A1E", "debris", "spokes", "crown", ""],
+	"goobler:E": ["5FC8FF", "D8F4FF", "debris", "hex", "implode", ""],
+	"goobler:R": ["C8261E", "FF7A3A", "debris", "waves", "nova", ""],
+	"passive:goobler": ["FFE9A8", "FF6A3A", "debris", "", "spiral", ""],
+
+	"vigil:Q": ["6A4FB8", "4FC3F7", "crystal", "chevrons", "pillar", ""],
+	"vigil:W": ["B39CFF", "FFFFFF", "crystal", "cracks", "ring", ""],
+	"vigil:E": ["9A7FE8", "4FC3F7", "crystal", "", "burst", "lance"],
+	"vigil:R": ["C9A6FF", "6A4FB8", "crystal", "cracks", "nova", ""],
+	"passive:vigil": ["8F7AE0", "E8ECF4", "crystal", "", "crown", ""],
+	# Fixation (BETA spellblade): the charge creeps up the glass arm, the
+	# charged hit shatters white-violet on the target.
+	"passive:vigil/spellblade": ["B39CFF", "E8ECF4", "crystal", "", "spiral", ""],
+	"passive:vigil/spellblade_hit": ["E8ECF4", "9A7FE8", "crystal", "cracks", "burst", ""],
+
+	"hush:Q": ["4FC3F7", "B39CFF", "static", "", "burst", "bolt"],
+	"hush:W": ["7AE0FF", "B39CFF", "static", "waves", "nova", ""],
+	"hush:E": ["B39CFF", "4FC3F7", "static", "", "spiral", ""],
+	"hush:R": ["5B3FD0", "7AE0FF", "static", "reticle", "implode", ""],
+	"passive:hush": ["66D0FF", "D8C8FF", "static", "", "crown", ""],
+
+	"spall:Q": ["FFA94D", "B39CFF", "grit", "", "burst", "spear"],
+	"spall:W": ["FFC27A", "FFFFFF", "grit", "", "ring", ""],
+	"spall:E": ["FF8A2A", "FFD9A0", "grit", "chevrons", "spiral", ""],
+	"spall:R": ["9A7FE8", "FFA94D", "grit", "cracks", "nova", ""],
+	"passive:spall": ["E09A50", "C9A6FF", "grit", "", "crown", ""],
+
+	"crucible:Q": ["FF9A3C", "FFE0A0", "slag", "rings", "ring", ""],
+	"crucible:W": ["FFC070", "B39CFF", "slag", "hex", "wings", ""],
+	"crucible:E": ["FF7A2A", "B39CFF", "slag", "", "burst", "disc"],
+	"crucible:R": ["B39CFF", "FF9A3C", "slag", "sigil", "pillar", ""],
+	"passive:crucible": ["FFB060", "E8ECF4", "slag", "", "crown", ""],
 
 	"ballast:Q": ["D9953A", "FFCC7A", "rivets", "cracks", "ring", ""],
 	"ballast:W": ["B87E33", "FFE0A0", "rivets", "hex", "pillar", ""],

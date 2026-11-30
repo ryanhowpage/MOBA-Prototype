@@ -39,8 +39,8 @@ extends Resource
 ##             goes to the caster instead.
 ## guard_allies: every other allied champion within `ally_radius` of the caster
 ##             sends `guard_share` of the damage it takes to the caster for
-##             `duration` seconds; the caster gets `resist_buff` Kinetic Resist
-##             and Energy Resist for as long (Keel's Last Line).
+##             `duration` seconds, and the caster gets `resist_buff` Kinetic
+##             Resist and Energy Resist for as long (Keel's Last Line).
 ## grapple:   a skillshot that passes through minions; the first enemy champion
 ##             it hits is slowed and the caster dashes to it at `speed`. An item
 ##             active that misses gets half its cooldown back.
@@ -61,6 +61,57 @@ extends Resource
 ##             with `allies_only`), rides it to the far end at
 ##             `ride_speed_mult` times its move speed and can't act until it
 ##             gets there. See abilities/corridor_effect.gd.
+## ally_link: links the ally nearest the cursor within cast_range for
+##             `duration` seconds (max_links allies with a talent): they take
+##             damage_cut_pct less damage and get the caster's passive speed.
+##             Recast while linked to reel every linked ally to the caster's
+##             side (like ally_pull, with pull_share and `damage` as a shield).
+## beacon:    plants a star at the cursor (up to cast_range) for `duration`
+##             seconds (abilities/construct.gd). Allies within beacon_range who
+##             move toward it get move_speed_pct; each gets a `damage` shield
+##             the first time it reaches the star. When it ends, enemies within
+##             `radius` are stunned for stun_duration.
+## scatter:   the caster breaks into a flock for `duration` seconds: it can't
+##             be targeted, moves move_speed_pct faster, and can't attack or
+##             cast. With phase_after > 0 it is hidden that long after it reforms.
+## reform:    blinks next to the enemy nearest the cursor within cast_range
+##             that carries the caster's Flock Mark and hits it for `damage`.
+##             If that target dies within 3 s, refund_on_kill of the cooldown
+##             comes back.
+## flock_strike: after `delay`, dashes through the enemy champion nearest
+##             the cursor within cast_range (hitting it once), then the flock
+##             passes through it `passes` times, pass_interval apart, each
+##             hit for `damage`.
+## wall:      after `delay`, raises a wall wall_length long at the cursor (up
+##             to cast_range), across the line from the caster, for `duration`
+##             seconds. Enemy skillshots and attack projectiles that cross it
+##             stop; units walk through. Allies on the caster's side within
+##             3 m regenerate regen_pct of their max health per second.
+## dock_ring: after `delay`, builds a ring of `radius` around the caster for
+##             `duration` seconds. Enemies inside are pushed to its edge, enemy
+##             shots from outside stop at it, and allies inside heal
+##             ring_heal_pct of their max health over its duration.
+## global_sight_cap: every living enemy champion, anywhere, has its sight
+##             capped at `sight_cap_radius` meters for `sight_cap_duration`
+##             seconds (Wane's Nightfall). Wards, towers and minions still see.
+## pet_leap:  the caster's pet (ChampionData.pet, entities/pet.gd) crouches for
+##             `delay` seconds, then leaps at the enemy nearest the cursor
+##             within cast_range of the caster, rams it (damage, slow) and
+##             stays on it for `duration` seconds. Needs the pet up.
+## pet_frenzy: for `duration` seconds the pet gets attack_speed_pct and
+##             move_speed_pct, and its rams slow (slow_pct, slow_duration),
+##             cut healing (heal_cut_pct) and heal the caster (owner_heal_share).
+##             With the pet down, the caster gets the attack speed instead.
+## pet_heel:  the pet dashes back to the caster and both are shielded for
+##             `duration` seconds. With the pet down it rebuilds at once at
+##             rebuild_hp_share health, and the cooldown is rebuild_cooldown_mult
+##             times longer. Each rank cuts the pet's reboot by
+##             pet_respawn_cut_per_rank seconds.
+## pet_grow:  after `delay` seconds the pet grows for `duration` seconds:
+##             pet_scale size, pet_bonus_hp more health, its rams hit every
+##             enemy within `radius` of the target, its first ram on each enemy
+##             champion stuns for stun_duration, and it can't be slowed.
+##             Needs the pet up.
 ## cone:       instantly hits every enemy within `cast_range` meters in front
 ##             of the caster, inside a `cone_angle`-degree wedge toward the
 ##             cursor (Ion's Static Fan). See abilities/cone_effect.gd.
@@ -72,7 +123,8 @@ extends Resource
 ##
 ## Any ability that hits enemies (skillshot, area, engage_dash, hook, field,
 ## repulse, pin_shot, cone, wave) also applies `stun_duration` and `slow_pct` / `slow_duration` to
-## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too).
+## each enemy it hits, plus `missing_hp_ratio` bonus damage (empower too),
+## and the "Vision, grounding and shred" effects below.
 ## With cast_range 0, an area lands on the caster itself.
 ##
 ## Damage type: `damage_type` says how enemies resist the damage. Kinetic is
@@ -88,7 +140,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "guard_allies", "cone", "wave") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -97,6 +149,13 @@ extends Resource
 @export var ad_ratio := 0.0
 ## Extra damage (or shield) as a share of the caster's Energy (from items).
 @export var ap_ratio := 0.0
+## Extra damage (or shield) as a share of the caster's bonus Kinetic
+## (Kinetic above its base for its level, from items and the like).
+@export var bonus_ad_ratio := 0.0
+## Extra damage (or shield) as a share of the caster's bonus Kinetic Resist
+## plus bonus Energy Resist (above its base for its level, from items and the
+## like). Ballast.
+@export var resist_ratio := 0.0
 ## How enemies resist this ability's damage (see "Damage type" above).
 @export_enum("auto", "kinetic", "energy", "true") var damage_type: String = "auto"
 @export var cast_range := 8.0
@@ -157,57 +216,6 @@ extends Resource
 ## KIN and NRG ratios: damage is multiplied by 1 + this x heal_shield_power
 ## (2.0 with +16% heal and shield power = +32% damage).
 @export var heal_shield_power_ratio := 0.0
-## ally_heal: heals this share more for each allied Voyager who is dead
-## (Chorus's Broadcast).
-@export var heal_per_dead_ally := 0.0
-## ally_shield: shielded Voyagers also get this much Kinetic Resist and Energy
-## Resist while the shield lasts (Lumen's Halo Field). guard_allies: the
-## caster gets it for the duration (Keel's Last Line).
-@export var resist_buff := 0.0
-@export var resist_buff_per_rank := 0.0
-## Extra damage (or shield) as a share of the caster's bonus Kinetic Resist
-## plus bonus Energy Resist (Ballast).
-@export var resist_ratio := 0.0
-## engage_dash: also shields the caster for this much (plus bonus_hp_ratio of
-## its bonus health) for `duration` seconds, plus self_shield_per_target for
-## each enemy Voyager within `radius` of where it lands (Regolith's Ram Boost).
-## Any other kind shields the caster for self_shield (plus bonus_hp_ratio of
-## its bonus health) for `duration` seconds when cast (Coil's Polar Slam).
-@export var self_shield := 0.0
-@export var self_shield_per_rank := 0.0
-@export var self_shield_per_target := 0.0
-@export var self_shield_per_target_per_rank := 0.0
-@export var bonus_hp_ratio := 0.0
-## area (cast_range 0, landing on the caster): first pulls every enemy within
-## this many meters in to melee range of the caster, so the area's delayed
-## hit catches them (Coil's Attract talent). 0 = no pull.
-@export var pull_in_radius := 0.0
-## shield: also roots every enemy within `radius` of the caster for this many
-## seconds, and the caster gains perm_hp_per_champion max health for the rest
-## of the match for each enemy Voyager caught (Ballast Plating).
-@export var root_duration := 0.0
-## shield: also resets your attack timer, and your next auto-attack within
-## this many seconds carries next_attack_root (Salvor's Hull Patch).
-@export var next_attack_window := 0.0
-## The auto-attack readied by next_attack_window roots its target for this
-## many seconds.
-@export var next_attack_root := 0.0
-@export var perm_hp_per_champion := 0.0
-## The stun is a knock-up: hit enemies are thrown into the air for
-## stun_duration (Keel's Anchor Drop).
-@export var knockup := false
-## ally_shield: the caster also dashes to the chosen target at `speed`, and the
-## target can be an allied minion as well as a Voyager (Keel's Brace).
-@export var dash_to_ally := false
-## area: a shockwave past `radius` out to this many meters slows the enemies
-## it reaches (no damage).
-@export var shockwave_radius := 0.0
-@export var shockwave_slow_pct := 0.0
-@export var shockwave_slow_duration := 0.0
-## ally_pull: the reeled ally takes this share less damage for `duration`
-## seconds (Keel's Tow Cable).
-@export var damage_cut_pct := 0.0
-@export var damage_cut_pct_per_rank := 0.0
 
 @export_group("Tethers, pins and corridors")
 ## hook: the enemy hit is leashed to the caster for this many seconds. If it
@@ -239,6 +247,151 @@ extends Resource
 ## samples") adds this much to cast_range, up to sample_range_cap meters.
 @export var cast_range_per_sample := 0.0
 @export var sample_range_cap := 0.0
+
+@export_group("Vision, grounding and shred")
+## Each enemy champion hit sees at most this many meters for
+## sight_cap_duration seconds (0 = off). Also read by global_sight_cap.
+@export var sight_cap_radius := 0.0
+@export var sight_cap_duration := 0.0
+## Each enemy hit can't dash, blink or engage-dash for this many seconds.
+## A field grounds everyone inside it on every tick.
+@export var ground_duration := 0.0
+## Each enemy hit gets shred_stacks stacks of armor shred, each cutting
+## shred_pct of its armor, up to shred_max_stacks, for shred_duration seconds.
+@export var shred_pct := 0.0
+@export var shred_stacks := 1
+@export var shred_max_stacks := 4
+@export var shred_duration := 4.0
+## An enemy hit that dashed or blinked within the last dash_punish_window
+## seconds is stunned for dash_punish_stun seconds (instead of only slowed).
+@export var dash_punish_stun := 0.0
+@export var dash_punish_window := 2.0
+## blink: the spot you leave bursts after `delay` seconds, hitting every
+## enemy within `radius` for the ability's damage.
+@export var blink_burst := false
+## haste: also lifesteal_buff_pct lifesteal on your attacks for `duration`;
+## when it ends you lose end_hp_cost_pct of your current health (never lethal).
+@export var lifesteal_buff_pct := 0.0
+@export var end_hp_cost_pct := 0.0
+@export_group("New Voyagers (BETA)")
+## skillshot: also shields the first ally it passes through for this much.
+@export var ally_pass_shield := 0.0
+@export var ally_pass_shield_per_rank := 0.0
+## skillshot: hits this many enemies before stopping (0 = the pierce flag
+## decides: one, or all).
+@export var max_hits := 0
+## skillshot: fires this many shots in a fan spread_deg wide. A target hit by
+## more than one takes extra_shot_share of the damage from each extra shot.
+@export var shots := 1
+@export var spread_deg := 0.0
+@export var extra_shot_share := 0.5
+## Damage also grows with this share of the caster's max health.
+@export var max_hp_ratio := 0.0
+## skillshot: an enemy champion hit makes the caster's next wall go up this
+## many seconds faster.
+@export var wall_speedup := 0.0
+## ally_shield: also removes slows from everyone it lands on.
+@export var removes_slows := false
+## ally_shield: allies within ally_radius of the target (not the target)
+## get this share of the shield.
+@export var splash_share := 1.0
+## ally_link: damage reduction on linked allies, and how many at once.
+@export var damage_cut_pct := 0.0
+@export var damage_cut_pct_per_rank := 0.0
+@export var max_links := 1
+## ally_link / reform / engage_dash: share of the way an ally is reeled in.
+@export var pull_share_link := 1.0
+## beacon: allies this close who move toward the star get move_speed_pct.
+@export var beacon_range := 14.0
+## beacon: the star can be planted again within this many seconds (0 = once).
+@export var replant_window := 0.0
+## scatter: hidden this long after reforming, unless next to an enemy.
+@export var phase_after := 0.0
+## reform: range when the target was revealed by Flock Mark (0 = cast_range).
+@export var revealed_range := 0.0
+## reform: share of the cooldown refunded if the target dies within 3 s.
+@export var refund_on_kill := 0.0
+## flock_strike: passes after the dash, and the time between them.
+@export var passes := 3
+@export var pass_interval := 0.25
+## flock_strike: a takedown during it resets these ability keys' cooldowns.
+@export var takedown_resets: PackedStringArray = PackedStringArray()
+## Any takedown (kill or assist on an enemy Voyager) resets this ability's
+## cooldown (Corvid's Scatter).
+@export var reset_on_takedown := false
+## The stun is a knock-up: hit enemies are thrown into the air for
+## stun_duration (it acts as a stun and shows as airborne). Keel's Anchor Drop.
+@export var knockup := false
+## ally_shield: the caster also dashes to the chosen ally at `speed` (Keel's
+## Brace), and the target can be an allied minion as well as a Voyager. A
+## rooted caster can't cast it.
+@export var dash_to_ally := false
+## area: a shockwave past `radius` out to this many meters slows the enemies
+## it reaches by shockwave_slow_pct for shockwave_slow_duration (no damage).
+@export var shockwave_radius := 0.0
+@export var shockwave_slow_pct := 0.0
+@export var shockwave_slow_duration := 0.0
+## wall: its length; whether it also stops enemy dashes that would cross it;
+## regen for allies behind it.
+@export var wall_length := 5.0
+@export var blocks_dashes := false
+@export var regen_pct := 0.0
+## dock_ring: share of max health allies inside heal over its duration, and
+## whether it cleanses them when it goes up.
+@export var ring_heal_pct := 0.0
+@export var ring_heal_pct_per_rank := 0.0
+## engage_dash: also shields the caster for this much (plus bonus_hp_ratio of
+## its bonus health) for `duration` seconds.
+## Any other kind shields the caster for self_shield (plus bonus_hp_ratio of
+## its bonus health) for `duration` seconds when cast (Coil's Polar Slam).
+@export var self_shield := 0.0
+@export var self_shield_per_rank := 0.0
+## engage_dash: plus this much more shield for each enemy Voyager within
+## `radius` of where it lands (Regolith's Ram Boost).
+@export var self_shield_per_target := 0.0
+@export var self_shield_per_target_per_rank := 0.0
+## area (cast_range 0, landing on the caster): first pulls every enemy within
+## this many meters in to melee range of the caster, so the area's delayed
+## hit catches them (Coil's Attract talent). 0 = no pull.
+@export var pull_in_radius := 0.0
+## shield: also roots every enemy within `radius` of the caster for this many
+## seconds (no walking, dashing or blinking; they can still attack and cast).
+@export var root_duration := 0.0
+## shield: also resets your attack timer, and your next auto-attack within
+## this many seconds carries next_attack_root (Salvor's Hull Patch).
+@export var next_attack_window := 0.0
+## The auto-attack readied by next_attack_window roots its target for this
+## many seconds.
+@export var next_attack_root := 0.0
+## shield: the caster gains this much max health for the rest of the match for
+## each enemy Voyager the root catches (Ballast Plating).
+@export var perm_hp_per_champion := 0.0
+
+@export_group("Pets")
+## pet_leap: a second ram right after the first, for this share of its damage
+## (0 = one ram).
+@export var repeat_share := 0.0
+## pet_frenzy: the caster heals for this share of the damage the pet's rams
+## deal while it lasts.
+@export var owner_heal_share := 0.0
+## pet_heel: shield also grows with this share of the caster's bonus health.
+@export var bonus_hp_ratio := 0.0
+## pet_heel: a dead pet rebuilds with this share of its health...
+@export var rebuild_hp_share := 0.5
+## ...and the cooldown is this many times longer.
+@export var rebuild_cooldown_mult := 2.0
+## pet_heel: each rank cuts the pet's reboot time by this many seconds.
+@export var pet_respawn_cut_per_rank := 0.0
+## pet_heel: within this many seconds of the cast, casting again swaps places
+## with the pet (0 = no recast).
+@export var recast_window := 0.0
+## pet_grow: extra pet health while big, and its size.
+@export var pet_bonus_hp := 0.0
+@export var pet_bonus_hp_per_rank := 0.0
+@export var pet_scale := 1.5
+## pet_grow: a takedown while it lasts sets the time left to at least this
+## many seconds (0 = off).
+@export var refresh_on_takedown := 0.0
 
 @export_group("Talent effects")
 ## These are usually 0 in a champion's data and switched on by talents
@@ -273,6 +426,13 @@ extends Resource
 ## ally_shield / ally_heal / haste: also removes stuns, slows and silences
 ## from everyone it lands on.
 @export var cleanses := false
+## ally_heal: heals this much more (0.25 = +25%) for each allied Voyager
+## who is dead when it is cast (Chorus's Broadcast).
+@export var heal_per_dead_ally := 0.0
+## ally_shield: everyone it shields also gets this much bonus armor and
+## energy resist for the shield's duration (Lumen's Halo Field).
+@export var resist_buff := 0.0
+@export var resist_buff_per_rank := 0.0
 
 @export_group("Hold to charge")
 ## Above 0, the ability charges while its key is held: pressing starts the
@@ -300,6 +460,12 @@ extends Resource
 @export var cast_range_per_rank := 0.0
 @export var leash_stun_per_rank := 0.0
 @export var pin_stun_per_rank := 0.0
+## Added per rank to dash_punish_stun.
+@export var dash_punish_stun_per_rank := 0.0
+## Added per rank to sight_cap_duration.
+@export var sight_cap_duration_per_rank := 0.0
+## Added per rank to attack_speed_pct (haste).
+@export var attack_speed_pct_per_rank := 0.0
 ## Champion levels at which each rank can be learned. Empty = the defaults
 ## in data/leveling.tres (basic abilities 1/3/5/7, ultimate 6/12/18).
 @export var rank_levels: PackedInt32Array = PackedInt32Array()
@@ -333,12 +499,6 @@ func charged(held: float) -> AbilityData:
 	return c
 
 
-## Kinds that move the caster on their own: a rooted caster can't use them.
-func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple"] \
-		or (kind == "ally_shield" and dash_to_ally)
-
-
 func is_ultimate() -> bool:
 	return key == "R"
 
@@ -352,8 +512,14 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "cone", "wave"] \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave"] or (kind == "blink" and blink_burst)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
+
+
+## Kinds that move the caster on their own: a grounded caster can't use them.
+func is_mobility() -> bool:
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike"] \
+		or (kind == "ally_shield" and dash_to_ally)
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.
@@ -377,10 +543,16 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
 	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
 	c.pin_stun = maxf(0.0, pin_stun + pin_stun_per_rank * n)
-	c.resist_buff = resist_buff + resist_buff_per_rank * n
+	c.dash_punish_stun = maxf(0.0, dash_punish_stun + dash_punish_stun_per_rank * n)
+	c.sight_cap_duration = maxf(0.0, sight_cap_duration + sight_cap_duration_per_rank * n)
+	c.attack_speed_pct = attack_speed_pct + attack_speed_pct_per_rank * n
+	c.pet_bonus_hp = pet_bonus_hp + pet_bonus_hp_per_rank * n
+	c.ally_pass_shield = ally_pass_shield + ally_pass_shield_per_rank * n
+	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)
+	c.ring_heal_pct = ring_heal_pct + ring_heal_pct_per_rank * n
 	c.self_shield = self_shield + self_shield_per_rank * n
 	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
-	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)
+	c.resist_buff = resist_buff + resist_buff_per_rank * n
 	for f in mods:
 		if not (f in c):
 			continue
@@ -392,6 +564,8 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 				c.set(f, cur + int(mods[f]))
 			TYPE_BOOL:
 				c.set(f, bool(mods[f]))
+			TYPE_PACKED_STRING_ARRAY:
+				c.set(f, PackedStringArray(mods[f]))
 	c.charges = maxi(c.charges, 1)
 	c.slow_pct = clampf(c.slow_pct, 0.0, 0.99)
 	c.delay = maxf(c.delay, 0.0)

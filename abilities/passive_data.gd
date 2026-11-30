@@ -14,13 +14,24 @@ extends Resource
 ##                when you get an assist on one).
 ## charged_attack: your next auto-attack once the internal `cooldown` is over
 ##                (Charged Glove: every 8 s).
+## support_or_damage: you heal or shield an ally (yourself included) or
+##                damage an enemy unit; the target is that unit. Heals from
+##                the passive itself never fire it again (Bloom's Pollinate).
+## enemy_dash:    an enemy champion within `radius` of you starts a dash or blink.
+## flock_mark:   attacks and ability hits leave a drone on the enemy hit (up to
+##                `count`, lasting `duration` s). A hit on an enemy that already
+##                has `count` drones consumes them: `amount` (+ per level) +
+##                missing_hp_share of its missing health bonus damage, and
+##                reveal_duration seconds of reveal.
+## pack_hunt:    the champion and its pet (ChampionData.pet) both hit the same
+##                enemy within hunt_window seconds: it is Hunted for
+##                mark_duration seconds, and the champion's next attack on it
+##                deals `amount` (+ amount_per_level) bonus damage and ends the
+##                mark. `cooldown` is per target.
 ## attack_stacks: every auto-attack on a unit (not a structure) adds a stack,
 ##                up to `count`. Stacks last `stack_duration` seconds, and
 ##                each attack refreshes them. Once you are at `count` stacks,
 ##                every further attack fires the effect (Coil's Polarity).
-## support_or_damage: you heal or shield an ally (yourself included) or
-##                damage an enemy unit; the target is that unit. Heals from
-##                the passive itself never fire it again (Bloom's Pollinate).
 ##
 ## Effects:
 ## stats:          adds `stats` (+ `stats_per_level` per level above 1) to your
@@ -37,22 +48,26 @@ extends Resource
 ##                 target (the target too if it is an ally, and you if in
 ##                 range) for `amount`, raised by heal and shield power. Each
 ##                 ally is healed at most once every `per_ally_cooldown` s.
-## damage_enemies: `amount` damage to every enemy Voyager within `radius`
-##                 (alternate_radius when it fires as the alternate effect).
+## mark_target:    marks the target for `duration`; your auto-attacks on it deal
+##                 target_max_hp_ratio of its max health more and heal you for
+##                 heal_share of that.
+## spellblade:     (trigger ability_cast) your next attack within `duration`
+##                 deals target_max_hp_ratio of the target's max health
+##                 (structure_hp_ratio against towers and other structures)
+##                 as bonus damage and heals you for heal_share of it.
+##                 `cooldown` is the gap before another cast can charge it.
+## shred_target:   one stack of armor shred (shred_pct each, up to
+##                 shred_max_stacks) on the target for `duration`.
 ## cleave_heal:    the attack also hits every other enemy within `radius` of
 ##                 the target for your attack damage, and you heal `amount`
 ##                 for each enemy the attack hit, the target included (Ballast).
-## escort_aura (with "always"): each allied Voyager who comes within `radius`
-##                 gets move_speed_pct and attack_speed_pct for `duration`
-##                 seconds and a shield of `amount` for as long, then can't get
-##                 it again for ally_cooldown seconds. You get the speed too
-##                 (Keel's Full Escort).
 ## chain_shock:    `amount` damage to the attack's target and every other
 ##                 enemy unit within `radius` of it (Coil's Polarity).
 ##
-## alternate_effect: when set (not "none"), every other firing does this effect
-## instead of `effect` (Chorus: Resonance shields allies, then Dissonance
-## damages enemies). effect_label / alternate_label name them on the HUD.
+## `condition` (optional) must hold for the passive to fire: "isolated" (no
+## allied champion of the target within condition_radius of it) or "unaware"
+## (the target can't see you: you are in its team's fog, or its sight is capped). With reveal_duration, the target is
+## revealed to your team that long whenever the passive fires on it.
 ##
 ## `amount` = amount + amount_per_level * (level - 1) + ad_ratio * attack
 ## damage + ap_ratio * Energy + max_hp_ratio * max health
@@ -73,21 +88,34 @@ extends Resource
 ## {10: {"W": {"ally_heal_share": 0.5}}, 20: {"R": {"cooldown": -20.0}}}.
 ## Talents change these numbers through TalentOption.passive_mods.
 
+## toward_haste (with "always"): allied champions within `radius` who move
+##                toward this champion get move_speed_pct; allies it heals,
+##                shields or links get it for `duration` seconds anywhere.
+## repairs (with "always"): after idle_time seconds without taking damage,
+##                regenerates regen_pct of max health per second, and allies
+##                within `radius` regenerate ally_regen_pct of theirs.
+## escort_aura (with "always"): each allied Voyager who comes within `radius`
+##                gets move_speed_pct and attack_speed_pct for `duration`
+##                seconds and a shield of `amount` for as long, then can't get
+##                it again for ally_cooldown seconds. You get the speed too
+##                whenever it fires (Keel's Full Escort).
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "support_or_damage", "attack_stacks") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "damage_enemies", "cleave_heal", "escort_aura", "heal_near_target", "chain_shock") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock") var effect: String = "stats"
+## When set, every other time the passive fires it does this effect instead of
+## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
+## Shares amount and duration with `effect`.
 @export_enum("none", "shield_allies", "heal_allies", "damage_enemies", "slow_target", "haste_self") var alternate_effect: String = "none"
-## alternate_effect damage_enemies: its reach around you.
-@export var alternate_radius := 0.0
-@export var effect_label := ""
-@export var alternate_label := ""
-## shield_allies / heal_allies: allies below low_health_below of their max
-## health get low_health_bonus more (Lumen's Triage Protocol).
+## heal_allies / shield_allies: Voyagers below low_health_below of their max
+## health get this much more (1.5 = +150%; Lumen's Triage Protocol).
 @export var low_health_bonus := 0.0
 @export var low_health_below := 0.25
-## escort_aura: seconds before the same ally can be escorted again.
-@export var ally_cooldown := 12.0
+## Radius for the alternate effect (0 = use `radius`).
+@export var alternate_radius := 0.0
+## Names shown on the HUD for which of the two comes next (Chorus's chords).
+@export var effect_label := ""
+@export var alternate_label := ""
 
 @export_group("Trigger")
 ## attack_count: fires on every Nth landed auto-attack.
@@ -101,6 +129,10 @@ extends Resource
 ## takedown: also fires when you get an assist on an enemy champion, not just
 ## the kill.
 @export var include_assists := false
+## Must also hold to fire: "none", "isolated" or "unaware" (see the doc above).
+@export_enum("none", "isolated", "unaware") var condition: String = "none"
+## condition "isolated": how close an ally of the target may stand.
+@export var condition_radius := 5.0
 
 @export_group("Effect")
 @export var amount := 0.0
@@ -118,6 +150,18 @@ extends Resource
 @export var slow_pct := 0.0
 @export var move_speed_pct := 0.0
 @export var attack_speed_pct := 0.0
+## mark_target: share of the marked target's max health each attack adds.
+@export var target_max_hp_ratio := 0.0
+## mark_target / spellblade: share of that bonus damage healed back.
+@export var heal_share := 0.0
+## spellblade: share of a structure's max health the charged attack adds
+## (target_max_hp_ratio applies to everything else).
+@export var structure_hp_ratio := 0.0
+## shred_target: armor cut per stack, and the most stacks.
+@export var shred_pct := 0.0
+@export var shred_max_stacks := 4
+## Reveals the target to your team for this long when it fires (0 = off).
+@export var reveal_duration := 0.0
 ## effect "stats": item stat name -> bonus.
 @export var stats: Dictionary = {}
 ## effect "stats": item stat name -> bonus per champion level above 1.
@@ -128,6 +172,26 @@ extends Resource
 @export var bonus_stats_per_level: Dictionary = {}
 ## heal_near_target: seconds before the same ally can be healed again.
 @export var per_ally_cooldown := 0.0
+
+@export_group("New Voyagers (BETA)")
+## flock_mark: share of the target's missing health added to the pop.
+@export var missing_hp_share := 0.0
+## escort_aura: seconds before the same ally can be escorted again.
+@export var ally_cooldown := 12.0
+## flock_mark: popping the drones also shields you for this share of the
+## pop's damage, for pop_shield_duration seconds.
+@export var pop_shield_share := 0.0
+@export var pop_shield_duration := 2.0
+## repairs: seconds without damage before it starts, and the regen shares.
+@export var idle_time := 4.0
+@export var regen_pct := 0.0
+@export var ally_regen_pct := 0.0
+
+@export_group("Pack hunt")
+## pack_hunt: how close together the two hits must land, and how long the
+## Hunted mark lasts.
+@export var hunt_window := 2.0
+@export var mark_duration := 4.0
 
 @export_group("Field samples")
 ## Seconds between samples (0 = this passive spawns none).
@@ -145,16 +209,16 @@ extends Resource
 
 
 ## The effect's number for `champ` right now.
+## True if this passive alternates between `effect` and `alternate_effect`.
+func has_alternate() -> bool:
+	return alternate_effect != "" and alternate_effect != "none"
+
+
 func amount_for(champ) -> float:
 	var samples = champ.get("samples_collected")
 	return amount + amount_per_level * (champ.level - 1) + ad_ratio * champ.attack_damage \
 		+ ap_ratio * champ.ability_power + max_hp_ratio * champ.max_hp \
 		+ amount_per_sample * (float(samples) if samples != null else 0.0)
-
-
-## True when the passive alternates between two effects (Chorus).
-func has_alternate() -> bool:
-	return alternate_effect != "" and alternate_effect != "none"
 
 
 ## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for bonus_damage.

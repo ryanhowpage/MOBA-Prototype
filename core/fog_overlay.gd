@@ -194,7 +194,7 @@ func _process(_delta: float) -> void:
 	for u in Game.vision.sight_sources(p.team):
 		if pts.size() >= MAX_SOURCES:
 			break
-		pts.append(Vector4(u.global_position.x, u.global_position.z, u.sight_radius, source_flags(u, blk)))
+		pts.append(Vector4(u.global_position.x, u.global_position.z, u.effective_sight(), source_flags(u, blk)))
 	var count := pts.size()
 	pts.resize(MAX_SOURCES)
 	_mat.set_shader_parameter("fog_sources", pts)

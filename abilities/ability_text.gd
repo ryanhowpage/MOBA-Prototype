@@ -47,6 +47,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 	var dur := _ranked(a, "duration", "duration_per_rank", rank)
 	var s := ""
 	match a.kind:
+		"skillshot" when _field(a, "shots", 1) > 1:
+			s = "Fires %d shots in a fan up to %s m. Each hits the first enemy in its path for %s damage; a target hit by more than one takes %d%% from each extra shot." % [a.shots, rng, dmg, roundi(a.extra_shot_share * 100.0)]
 		"skillshot":
 			if _field(a, "pierce", false):
 				s = "Fires a shot up to %s m that hits every enemy in its line for %s damage." % [rng, dmg]
@@ -77,6 +79,57 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Allies exiting gain %d%% move speed for %s s." % [roundi(a.exit_move_speed_pct * 100.0), _n(a.exit_buff_duration)]
 			if _field(a, "exit_pulse_radius", 0.0) > 0.0:
 				s += " Each ally's exit freezes enemies within %s m for %s s." % [_n(a.exit_pulse_radius), _n(a.exit_pulse_stun)]
+		"pet_leap":
+			s = "Your pet leaps at the enemy nearest the cursor (up to %s m from you), dealing %s damage, then keeps attacking them for %s s." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dmg, dur]
+			if _field(a, "repeat_share", 0.0) > 0.0:
+				s += " It rams them again for %d%% damage." % roundi(a.repeat_share * 100.0)
+			s += " Needs your pet online."
+		"pet_frenzy":
+			s = "Your pet gains +%s%% attack speed and +%d%% move speed for %s s, and its rams slow." % [_ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), roundi(a.move_speed_pct * 100.0), dur]
+			if _field(a, "owner_heal_share", 0.0) > 0.0:
+				s += " Each ram heals you for %d%% of its damage." % roundi(a.owner_heal_share * 100.0)
+			s += " If your pet is offline, you gain the move speed instead."
+		"pet_heel":
+			s = "Your pet returns to your side and you both get a shield of %s (+%d%% of your bonus health) for %s s. If your pet is offline, it rebuilds at once with %d%% health, and the cooldown is %sx as long. Each rank cuts your pet's reboot time by %s s." % [dmg, roundi(a.bonus_hp_ratio * 100.0), dur, roundi(a.rebuild_hp_share * 100.0), _n(a.rebuild_cooldown_mult), _n(a.pet_respawn_cut_per_rank)]
+			if _field(a, "recast_window", 0.0) > 0.0:
+				s += " Recast within %s s to swap places with your pet." % _n(a.recast_window)
+		"pet_grow":
+			s = "Your pet grows %sx bigger for %s s: +%s health, immune to slows, and every ram stuns and splashes enemies within %s m." % [_n(a.pet_scale), dur, _ranked(a, "pet_bonus_hp", "pet_bonus_hp_per_rank", rank), rad]
+			if _field(a, "refresh_on_takedown", 0.0) > 0.0:
+				s += " A Voyager takedown adds %s s." % _n(a.refresh_on_takedown)
+			s += " Needs your pet online."
+		"ally_link":
+			s = "Links %s to you for %s s. They take %s%% less damage and get your passive's speed. Recast while linked to reel them to your side." % ["up to %d allies within %s m" % [a.max_links, rng] if a.max_links > 1 else "the ally nearest the cursor within %s m" % rng, dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0)]
+			if a.damage > 0.0:
+				s += " Reeling shields them for %s." % dmg
+		"beacon":
+			s = "Plants a star at the cursor (up to %s m away) for %s s. Allies within %s m who move toward it get %d%% move speed, and each gets a %s shield when it reaches the star. When it ends, enemies within %s m of it are stunned." % [rng, dur, _n(a.beacon_range), roundi(a.move_speed_pct * 100.0), dmg, rad]
+			if a.replant_window > 0.0:
+				s += " Can be planted again within %s s." % _n(a.replant_window)
+		"scatter":
+			s = "Breaks into a flock for %s s: you can't be targeted and move %d%% faster, but can't attack or cast." % [dur, roundi(a.move_speed_pct * 100.0)]
+			if a.phase_after > 0.0:
+				s += " You stay hidden for %s s after you reform, unless an enemy is next to you." % _n(a.phase_after)
+			if _field(a, "reset_on_takedown", false):
+				s += " A takedown on an enemy Voyager resets its cooldown."
+		"reform":
+			s = "Blinks to the enemy nearest the cursor within %s m that carries your Flock Mark and hits it for %s damage." % [rng, dmg]
+			if a.revealed_range > 0.0:
+				s += " Reaches %s m on a revealed enemy Voyager." % _n(a.revealed_range)
+			if a.refund_on_kill > 0.0:
+				s += " Refunds %d%% of the cooldown if it dies within 3 s." % roundi(a.refund_on_kill * 100.0)
+		"flock_strike":
+			s = "After %s s, dashes through the enemy Voyager nearest the cursor within %s m, hitting it for %s damage, then your flock passes through it %d times, %s s apart, for %s damage each." % [_n(a.delay), rng, dmg, a.passes, _n(a.pass_interval), dmg]
+		"wall":
+			s = "After %s s, raises a %s m scaffold wall at the cursor (up to %s m away) for %s s. Enemy shots that reach it stop; units walk through." % [_n(a.delay), _n(a.wall_length), rng, dur]
+			if a.regen_pct > 0.0:
+				s += " Allies on your side of it regenerate %s%% of their max health per second." % _n(a.regen_pct * 100.0)
+			if a.blocks_dashes:
+				s += " It also stops enemy dashes."
+		"dock_ring":
+			s = "After %s s, builds a %s m ring around you for %s s. Enemies inside are pushed to its edge, enemy shots from outside stop at it, and allies inside heal %s%% of their max health over its duration." % [_n(a.delay), rad, dur, _ranked_scaled(a, "ring_heal_pct", "ring_heal_pct_per_rank", rank, 100.0)]
+			if a.cleanses:
+				s += " Allies inside are cleansed when it goes up."
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			if a.delay > 0.05:
@@ -104,6 +157,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Teleports you up to %s m toward the cursor, instantly." % rng
 			if a.damage > 0.0 and a.radius > 0.0:
 				s += " The nearest enemy within %s m of where you land (Voyagers first) takes %s damage." % [rad, dmg]
+			if _field(a, "blink_burst", false):
+				s += " The spot you leave bursts after %s s, hitting enemies within %s m for %s damage." % [_n(a.delay), rad, dmg]
+		"global_sight_cap":
+			s = "Every enemy Voyager, anywhere, sees at most %s m for %s s. Wards, towers and minions still see." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)]
 		"empower":
 			s = "Your next attack within %s s deals %s bonus damage and resets your attack timer, so it comes out at once." % [dur, dmg]
 		"shield":
@@ -127,8 +184,6 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "Heals %s for %s." % [_ally_target(a), dmg]
 			if _field(a, "heal_per_dead_ally", 0.0) > 0.0:
 				s += " Heals %d%% more for each allied Voyager who is dead." % roundi(a.heal_per_dead_ally * 100.0)
-		"guard_allies":
-			s = "For %s s, every allied Voyager within %s m of you when you cast it sends %d%% of the damage it takes to you instead, and you get +%s Kinetic Resist and Energy Resist." % [dur, _n(a.ally_radius), roundi(a.guard_share * 100.0), _ranked(a, "resist_buff", "resist_buff_per_rank", rank)]
 		"haste":
 			var parts := PackedStringArray()
 			if a.move_speed_pct > 0.0:
@@ -136,7 +191,21 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			if a.attack_speed_pct > 0.0:
 				parts.append("%d%% attack speed" % roundi(a.attack_speed_pct * 100.0))
 			var who := "you" if a.cast_range <= 0.0 else _ally_target(a)
+			if _field(a, "attack_speed_pct_per_rank", 0.0) != 0.0:
+				var vals := PackedStringArray()
+				for r in _rank_count(a):
+					vals.append(_mark(str(roundi((a.attack_speed_pct + a.attack_speed_pct_per_rank * r) * 100.0)), r, rank))
+				parts = PackedStringArray()
+				if a.move_speed_pct > 0.0:
+					parts.append("%d%% move speed" % roundi(a.move_speed_pct * 100.0))
+				parts.append("%s%% attack speed" % " / ".join(vals))
 			s = "Gives %s +%s for %s s." % [who, " and +".join(parts), dur]
+			if _field(a, "lifesteal_buff_pct", 0.0) > 0.0:
+				s += " Your attacks also heal you for %s%% of their damage." % _n(a.lifesteal_buff_pct * 100.0)
+			if _field(a, "end_hp_cost_pct", 0.0) > 0.0:
+				s += " When it ends you lose %s%% of your current health." % _n(a.end_hp_cost_pct * 100.0)
+		"guard_allies":
+			s = "For %s s, every allied Voyager within %s m of you when you cast it sends %d%% of the damage it takes to you instead, and you get +%s Kinetic Resist and Energy Resist." % [dur, _n(a.ally_radius), roundi(a.guard_share * 100.0), _ranked(a, "resist_buff", "resist_buff_per_rank", rank)]
 		"repulse":
 			s = "Hits every enemy within %s m of you" % rad
 			s += (" for %s damage" % dmg) if a.damage > 0.0 else ""
@@ -190,7 +259,8 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "cone", "wave"]
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave"] \
+		or (a.kind == "blink" and _field(a, "blink_burst", false))
 
 
 static func _ally_target(a: AbilityData) -> String:
@@ -242,15 +312,52 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 			parts.append("Slows by %s%% for %s s." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 	if a.missing_hp_ratio > 0.0:
 		parts.append("Deals +%s%% of the target's missing health." % _n(a.missing_hp_ratio * 100.0))
+	parts.append_array(_nebula_text(a, rank))
 	if a.heal_shield_power_ratio > 0.0:
 		parts.append("Damage also grows %s%% for every 1%% heal and shield power." % _n(a.heal_shield_power_ratio))
 	parts.append_array(_talent_effect_text(a))
 	return " ".join(parts)
 
 
+## Sentences for the "Vision, grounding and shred" fields.
+static func _nebula_text(a: AbilityData, rank: int) -> PackedStringArray:
+	var parts := PackedStringArray()
+	if _field(a, "sight_cap_radius", 0.0) > 0.0 and _field(a, "sight_cap_duration", 0.0) > 0.0 and a.kind != "global_sight_cap":
+		parts.append("Voyagers hit see at most %s m for %s s." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)])
+	if _field(a, "ground_duration", 0.0) > 0.0:
+		if a.kind == "field":
+			parts.append("Enemies inside are grounded: no dashes or blinks.")
+		else:
+			parts.append("Grounds enemies hit for %s s: no dashes or blinks." % _n(a.ground_duration))
+	if _field(a, "shred_pct", 0.0) > 0.0:
+		var n: int = a.shred_stacks
+		parts.append("Adds %s of Kinetic Resist shred (%s%% each, up to %d) for %s s." % ["1 stack" if n == 1 else "%d stacks" % n, _n(a.shred_pct * 100.0), a.shred_max_stacks, _n(a.shred_duration)])
+	if _field(a, "dash_punish_stun", 0.0) > 0.0:
+		parts.append("Stuns for %s s instead if the target dashed or blinked in the last %s s." % [_ranked(a, "dash_punish_stun", "dash_punish_stun_per_rank", rank), _n(a.dash_punish_window)])
+	return parts
+
+
 ## Sentences for the "Talent effects" fields (normally switched on by talents).
 static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 	var parts := PackedStringArray()
+	if _field(a, "max_hp_ratio", 0.0) > 0.0:
+		parts.append("Damage grows with %s%% of your max health." % _n(a.max_hp_ratio * 100.0))
+	if _field(a, "ally_pass_shield", 0.0) > 0.0:
+		parts.append("Shields the first ally it passes through for %s." % _ranked(a, "ally_pass_shield", "ally_pass_shield_per_rank", 0))
+	if _field(a, "max_hits", 0) > 1 and not _field(a, "pierce", false):
+		parts.append("Hits up to %d enemies." % a.max_hits)
+	if _field(a, "wall_speedup", 0.0) > 0.0:
+		parts.append("Hitting an enemy Voyager makes your next wall go up %s s faster." % _n(a.wall_speedup))
+	if _field(a, "removes_slows", false) and not _field(a, "cleanses", false):
+		parts.append("Removes slows.")
+	if _field(a, "self_shield_per_target", 0.0) > 0.0:
+		parts.append("Shields you for %s for each enemy Voyager it hits, for %s s." % [_ranked(a, "self_shield_per_target", "self_shield_per_target_per_rank", 0), _n(maxf(a.duration, 1.0))])
+	if _field(a, "self_shield", 0.0) > 0.0:
+		parts.append("Shields you for %s%s for %s s." % [_ranked(a, "self_shield", "self_shield_per_rank", 0), (" (+%d%% of your bonus health)" % roundi(a.bonus_hp_ratio * 100.0)) if a.bonus_hp_ratio > 0.0 else "", _n(maxf(a.duration, 1.0))])
+	if _field(a, "recast_window", 0.0) > 0.0 and a.kind == "engage_dash":
+		parts.append("Recast within %s s to dash back." % _n(a.recast_window))
+	if _field(a, "recast_window", 0.0) > 0.0 and a.kind == "reform":
+		parts.append("Can be cast again within %s s on a different marked enemy." % _n(a.recast_window))
 	if _field(a, "burn_share", 0.0) > 0.0:
 		parts.append("Burns for %s%% of the hit over %s s." % [_n(a.burn_share * 100.0), _n(a.burn_duration)])
 	if _field(a, "heal_cut_pct", 0.0) > 0.0:
@@ -259,10 +366,6 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Heals you for %s%% of its damage to Voyagers." % _n(a.drain_pct * 100.0))
 	if _field(a, "cleanses", false):
 		parts.append("Removes stuns, slows and silences.")
-	if _field(a, "self_shield_per_target", 0.0) > 0.0:
-		parts.append("Shields you for %s for each enemy Voyager it hits, for %s s." % [_ranked(a, "self_shield_per_target", "self_shield_per_target_per_rank", 0), _n(maxf(a.duration, 1.0))])
-	if _field(a, "self_shield", 0.0) > 0.0:
-		parts.append("Shields you for %s%s for %s s." % [_ranked(a, "self_shield", "self_shield_per_rank", 0), (" (+%d%% of your bonus health)" % roundi(a.bonus_hp_ratio * 100.0)) if a.bonus_hp_ratio > 0.0 else "", _n(maxf(a.duration, 1.0))])
 	if _field(a, "buff_duration", 0.0) > 0.0 and not (a.kind in ["haste", "ally_amplify"]):
 		var buff := PackedStringArray()
 		if a.move_speed_pct > 0.0:
@@ -293,6 +396,18 @@ static func _ranked_pct(a: AbilityData, rank: int) -> String:
 
 
 ## "80" or, when the ability grows with rank, "80 / 110 / 140 / 170".
+## Like _ranked, for a fraction shown as a percentage (0.4 -> "40").
+static func _ranked_scaled(a: AbilityData, field: String, per_field: String, rank: int, mult: float) -> String:
+	var base: float = a.get(field)
+	var per = _field(a, per_field, 0.0)
+	if per == 0.0:
+		return _n(base * mult)
+	var vals := PackedStringArray()
+	for r in _rank_count(a):
+		vals.append(_mark(_n((base + per * r) * mult), r, rank))
+	return " / ".join(vals)
+
+
 static func _ranked(a: AbilityData, field: String, per_field: String, rank: int) -> String:
 	var base: float = a.get(field)
 	var per = _field(a, per_field, 0.0)

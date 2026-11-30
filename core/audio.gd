@@ -52,7 +52,7 @@ const MIX := {
 	"cast_blink": [-5.0, 0.06, 3], "cast_ally_amplify": [-7.0, 0.04, 3],
 	"cast_stasis": [-7.0, 0.03, 2], "cast_ally_stasis": [-7.0, 0.03, 2],
 	"cast_ally_dash": [-5.0, 0.05, 3], "cast_grapple": [-5.0, 0.05, 3],
-	"cast_reveal": [-8.0, 0.03, 2],
+	"cast_reveal": [-8.0, 0.03, 2], "cast_global_sight_cap": [-6.0, 0.02, 2],
 	"cast_ult": [-3.0, 0.02, 2],
 	# Passives that fire (the mix row for a Voyager's own
 	# champions/<id>_passive[_<effect>] sound; passive_proc.wav is the soft
@@ -94,8 +94,15 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"salvage_claw": "cast_empower", "transit": "recall_start", "revive": "respawn",
 	# Astronaut's new kinds borrow the nearest generic cast sound.
 	"ally_pull": "cast_hook", "pin_shot": "cast_skillshot", "corridor": "cast_dash",
+	# Goobler's pet orders.
+	"pet_leap": "cast_engage_dash", "pet_frenzy": "cast_haste", "pet_heel": "cast_shield", "pet_grow": "cast_area",
+	# Lodestar, Corvid and Drydock.
+	"ally_link": "cast_hook", "beacon": "cast_area", "scatter": "cast_dash", "reform": "cast_dash",
+	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse",
 	# Keel's Last Line.
-	"guard_allies": "cast_ally_shield", "cone": "cast_area", "wave": "cast_skillshot"}
+	"guard_allies": "cast_ally_shield",
+	# Ion's Static Fan and Ion Storm.
+	"cone": "cast_area", "wave": "cast_skillshot"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
