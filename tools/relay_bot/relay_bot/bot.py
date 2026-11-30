@@ -20,6 +20,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 from . import config as cfgmod
+from . import layout
 from .formatting import (build_announcement, entry_key, format_items, new_entries, patch_notes_text,
                          scrub_mentions, split_post, with_ping)
 from .mailbox import MAX_ATTACH, Mailbox, scan_ops, scan_outbox
@@ -183,6 +184,8 @@ class RelayKeeper(discord.Client):
                 kind = op.get("op")
                 if kind == "create_channel":
                     result = await self.op_create_channel(g, op)
+                elif kind == "layout":
+                    result = await layout.run_layout(self, g, op)
                 else:
                     raise ValueError(f"unknown op {kind!r}")
                 self.mailbox.move(f, "sent", result)

@@ -116,6 +116,17 @@ class StoreTests(unittest.TestCase):
             self.assertIsNone(s.get("missing"))
 
 
+class LayoutTests(unittest.TestCase):
+    def test_find_by_name_or_id(self):
+        from types import SimpleNamespace as NS
+        from relay_bot import layout
+        items = [NS(id=11, name="General"), NS(id=22, name="patch-notes")]
+        self.assertEqual(layout._find(items, "general").id, 11)
+        self.assertEqual(layout._find(items, "#patch-notes").id, 22)
+        self.assertEqual(layout._find(items, "22").name, "patch-notes")
+        self.assertIsNone(layout._find(items, "nope"))
+
+
 class ImportTests(unittest.TestCase):
     def test_bot_imports_and_registers_commands(self):
         import os
