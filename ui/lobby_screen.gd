@@ -94,14 +94,14 @@ func _ready() -> void:
 func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
 	if not net.is_client():
-		_back_to_menu("Not connected to a server.")
+		_back_to_menu("Not Connected To A Server.")
 		return
 	net.lobby_received.connect(func(_i: Dictionary) -> void: _refresh())
 	net.draft_received.connect(_on_draft)
 	net.welcomed.connect(func(_c: int, _t: int) -> void: _open_match())
 	net.notice_received.connect(func(text: String, _c: Color) -> void: _status.text = text)
-	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The server said: " + reason))
-	net.disconnected.connect(func() -> void: _back_to_menu("Lost connection to the server."))
+	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The Server Said: " + reason))
+	net.disconnected.connect(func() -> void: _back_to_menu("Lost Connection To The Server."))
 	if net.my_champ_id != 0 or net.watch_ready:
 		_open_match()
 		return

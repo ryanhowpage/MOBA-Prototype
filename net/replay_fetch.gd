@@ -33,7 +33,7 @@ func start(server_host: String, server_port: int, replay_dir := "user://replays"
 	_http.request_completed.connect(_on_list)
 	progress.emit("Asking %s for its replays..." % host)
 	if _http.request(_url("/replays")) != OK:
-		_done("Couldn't reach %s." % host)
+		_done("Couldn't Reach %s." % host)
 
 
 func _url(path: String) -> String:
@@ -43,11 +43,11 @@ func _url(path: String) -> String:
 func _on_list(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_http.request_completed.disconnect(_on_list)
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		_done("The server didn't answer (it may not share replays yet).")
+		_done("The Server Didn't Answer (It May Not Share Replays Yet).")
 		return
 	var rows = JSON.parse_string(body.get_string_from_utf8())
 	if not rows is Array:
-		_done("The server's replay list didn't make sense.")
+		_done("The Server's Replay List Didn't Make Sense.")
 		return
 	for r in rows.slice(0, newest):
 		var file_name := str(r.get("name", "")) if r is Dictionary else ""
@@ -70,7 +70,7 @@ func _next() -> void:
 	# never shows up as a broken replay.
 	_http.download_file = dir + "/" + file_name + ".part"
 	if _http.request(_url("/replays/" + file_name.uri_encode())) != OK:
-		_done("Couldn't download %s." % file_name)
+		_done("Couldn't Download %s." % file_name)
 
 
 func _on_file(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
@@ -78,7 +78,7 @@ func _on_file(result: int, code: int, _headers: PackedStringArray, _body: Packed
 	var part := dir + "/" + file_name + ".part"
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		DirAccess.remove_absolute(part)
-		_done("Downloading %s failed." % file_name)
+		_done("Downloading %s Failed." % file_name)
 		return
 	DirAccess.rename_absolute(part, dir + "/" + file_name)
 	_got += 1
