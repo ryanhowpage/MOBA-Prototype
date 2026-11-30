@@ -107,6 +107,13 @@ var talent_picks := {}
 ## StatPointOption id -> points spent on it (leftover skill points, see
 ## data/stat_points.tres).
 var stat_point_picks := {}
+## Forge Cores (ForgeRules, data/forge_rules.tres): option id -> normal picks,
+## option id -> Overcharged picks, Cores bought, and the two stats on offer
+## from the last Core ([{"id", "over"}], empty once picked).
+var forge_picks := {}
+var forge_over := {}
+var forge_bought := 0
+var forge_offer: Array = []
 var cooldowns := {}       ## key -> seconds left (with charges: until the next charge)
 ## key -> charges ready, for abilities that hold more than one (AbilityData.charges).
 var charges := {}
@@ -1854,6 +1861,25 @@ func order_stat_point(index: int) -> bool:
 	return true
 
 
+## Takes offer `index` (0 or 1) from the last Forge Core: the stat is ours
+## for the rest of the match.
+func order_forge_pick(index: int) -> bool:
+	if index < 0 or index >= forge_offer.size():
+		return false
+	var o: Dictionary = forge_offer[index]
+	var id: String = o.get("id", "")
+	if ForgeRules.get_rules().find(id) == null:
+		return false
+	var into := forge_over if o.get("over", false) else forge_picks
+	into[id] = int(into.get(id, 0)) + 1
+	forge_offer = []
+	Game.emit_fx("skill_learn", self, null, {"stat": id})
+	recalculate_stats()
+	if inventory != null:
+		inventory.notify_changed()
+	return true
+
+
 ## Total stat points spent.
 func stat_points_spent() -> int:
 	var n := 0
@@ -2568,6 +2594,7 @@ func recalculate_stats() -> void:
 	_add_bonuses(b, buff_stats)
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
+	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()
 	for id in stat_point_picks:

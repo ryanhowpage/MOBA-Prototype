@@ -23,7 +23,7 @@ const NEW_IDS := ["recon_sidearm", "leech_coil", "insulated_liner", "scout_fins"
 	"resonant_chime", "starlight_censer", "mender_pylon", "recovery_matrix", "leech_furnace",
 	"frostbound_hull", "gravlock_bulwark", "unyielding_core", "colossus_frame", "reactive_ablative",
 	"lattice_bastion", "cutthroat_edge", "reaper_coil", "nightfall_shard", "bailout_harness", "coup_blade",
-	"phase_blinker"]
+	"phase_blinker", "forge_core"]
 
 var _failures := 0
 
@@ -377,3 +377,37 @@ func _run() -> void:
 	_check(me.use_active(0, ally.global_position), "Interceptor Harness dashes to an ally")
 	await get_tree().create_timer(1.0).timeout
 	_check(foe.is_slowed() and me.timed_stats.has("item_guard_resist"), "and slows enemies where it lands, with resists per enemy")
+
+	print("\n== Forge Cores")
+	_reset(me)
+	var core := Shop.get_item("forge_core")
+	var build := ["overclock_rail", "crimson_scope", "deadeye_scope", "hullbreaker_lance", "strider_optics", "lifeline_tracer"]
+	_put(me, me.spawn_point)
+	me.gold = 5000
+	_give(me, build.slice(0, 5))
+	_check(Shop.why_cannot_buy(me, core) == "Needs 6 completed items", "Forge Cores need 6 completed items (%s)" % Shop.why_cannot_buy(me, core))
+	_give(me, build)
+	_check(Shop.buy_price(me, core) == 500 and me.order_buy("forge_core"), "with a full build a Core costs 500 g and can be bought")
+	_check(me.gold == 4500 and me.forge_offer.size() == 2 and me.forge_offer[0]["id"] != me.forge_offer[1]["id"], "it offers two different stats (%s)" % str(me.forge_offer))
+	_check(not Shop.can_buy(me, core) and Shop.buy_price(me, core) == 550, "the next one waits for a pick and costs 550 g")
+	_check(me.inventory.free_slot_count() == 0 and me.inventory.consumable_count("forge_core") == 0, "the Core takes no slot")
+	me.forge_offer = [{"id": "hull", "over": false}, {"id": "kinetic", "over": true}]
+	var hp0 := me.max_hp
+	var ad0 := me.attack_damage
+	_check(me.order_forge_pick(1) and is_equal_approx(me.attack_damage - ad0, 13.5) and is_equal_approx(me.max_hp, hp0), "an Overcharged Kinetic pick gives +13.5 KIN (%.1f)" % (me.attack_damage - ad0))
+	_check(me.forge_offer.is_empty() and me.order_buy("forge_core") and me.forge_offer.size() == 2, "after the pick the next Core rolls a new offer")
+	me.forge_offer = []
+	for id in ["kinetic", "energy", "hull", "bulwark", "tempo", "servo", "stride", "vamp", "precision"]:
+		me.forge_picks[id] = 5
+	me.forge_over = {}
+	_check(Shop.why_cannot_buy(me, core) == "Every stat is maxed", "a stat picked 5 times stops showing up")
+	me.forge_picks = {"tempo": 4}
+	var seen_tempo := 0
+	for i in 200:
+		for o in ForgeRules.get_rules().roll(me):
+			if o["id"] == "tempo":
+				seen_tempo += 1
+	_check(seen_tempo > 10 and seen_tempo < 80, "each stat shows up about 20%% of the time (%d of 200)" % seen_tempo)
+	me.forge_picks = {}
+	me.forge_offer = []
+	me.recalculate_stats()

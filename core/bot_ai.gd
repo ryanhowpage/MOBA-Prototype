@@ -396,6 +396,46 @@ func _shop() -> void:
 			break
 	_restock_consumables()
 	_buy_null_buoy()
+	_forge()
+
+
+## With a full build, bots buy Forge Cores with spare gold and take the
+## offer that suits their kit (ForgeOption.bot_weights).
+func _forge() -> void:
+	if champ.forge_offer.is_empty():
+		var core := Shop.get_item(ForgeRules.ITEM_ID)
+		if core == null or not Shop.can_buy(champ, core) or not champ.order_buy(core.id):
+			return
+	if champ.forge_offer.is_empty():
+		return
+	var kit := _forge_kit()
+	var rules := ForgeRules.get_rules()
+	var best := 0
+	var best_w := -1.0
+	for i in champ.forge_offer.size():
+		var o: ForgeOption = rules.find(champ.forge_offer[i]["id"])
+		if o == null:
+			continue
+		var w: float = float(o.bot_weights[kit]) if kit < o.bot_weights.size() else 1.0
+		if champ.forge_offer[i].get("over", false):
+			w *= rules.overcharge_mult
+		if w > best_w:
+			best_w = w
+			best = i
+	champ.order_forge_pick(best)
+
+
+## 0 for spell casters, 1 for attackers, 2 for classes that start fights or
+## protect allies (the column of ForgeOption.bot_weights).
+func _forge_kit() -> int:
+	if champ.data.champion_class in ["Engage", "Warden", "Tank"]:
+		return 2
+	var ad := 0.0
+	var ap := 0.0
+	for k in champ.ability_order:
+		ad += champ.base_abilities[k].ad_ratio
+		ap += champ.base_abilities[k].ap_ratio
+	return 0 if ap > ad else 1
 
 
 ## After the laning phase, with gold left over and a slot to spare, picks

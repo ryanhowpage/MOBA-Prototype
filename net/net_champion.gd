@@ -534,6 +534,14 @@ func order_stat_point(index: int) -> bool:
 	return true
 
 
+func order_forge_pick(index: int) -> bool:
+	if index < 0 or index >= forge_offer.size():
+		return false
+	net.send_forge_pick(index)
+	forge_offer = []
+	return true
+
+
 func order_buy(item_id: String) -> bool:
 	var item := Shop.get_item(item_id)
 	if item == null or not Shop.can_buy(self, item):

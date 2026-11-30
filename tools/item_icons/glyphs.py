@@ -649,3 +649,13 @@ GLYPHS.update({
   + L('<path d="M54,30 L64,40 L74,30 M54,98 L64,88 L74,98 M30,56 L44,52 L40,38 M98,72 L84,76 L88,90 M98,56 L84,52 L88,38 M30,72 L44,76 L40,90"/>', 3.2)
   + S('<path d="M64,50 L76,64 L64,78 L52,64 Z"/>')),
 })
+
+# ---- Forge Core (late-game stat pick): an anvil under a glowing core
+GLYPHS.update({
+"forge_core": ("consumable", "shared",
+  S('<path d="M30,66 L98,66 L98,74 Q84,76 80,84 L80,92 L90,100 L90,108 L38,108 L38,100 L48,92 L48,84 Q44,76 30,74 Z"/><path d="M98,66 L110,62 L110,70 L98,74 Z"/>')
+  + L('<path d="M30,66 L98,66"/>', 2.4, "ACC")
+  + HALO(64, 40, 20) + L('<path d="M64,24 L78,40 L64,56 L50,40 Z"/>', 3.2)
+  + L('<path d="M64,32 L70,40 L64,48 L58,40 Z"/>', 1.8, "ACC")
+  + L('<path d="M40,30 L46,36 M88,30 L82,36 M36,48 L44,48 M92,48 L84,48"/>', 2.2, "ACC")),
+})

@@ -116,6 +116,8 @@ static func builds_into(id: String) -> Array:
 static func buy_price(champ, item: ItemData) -> int:
 	if item == null:
 		return 0
+	if item.effect == "forge_core":
+		return ForgeRules.get_rules().price(champ)
 	return item.cost - _plan(champ.inventory, item, [])
 
 
@@ -132,6 +134,11 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 	if not champ.can_shop():
 		return "Only at your fountain or while dead"
 	var inv: Inventory = champ.inventory
+	if item.effect == "forge_core":
+		var why_forge := ForgeRules.get_rules().why_not(champ)
+		if why_forge != "":
+			return why_forge
+		return "Not enough gold" if spendable_gold(champ) < buy_price(champ, item) else ""
 	if item.is_consumable():
 		var held := inv.consumable_count(item.id)
 		if held >= item.max_stack:
@@ -195,6 +202,8 @@ static func can_buy(champ, item: ItemData) -> bool:
 static func buy(champ, item: ItemData) -> bool:
 	if not can_buy(champ, item):
 		return false
+	if item.effect == "forge_core":
+		return _buy_forge_core(champ, item)
 	var inv: Inventory = champ.inventory
 	var used := []
 	var price := item.cost - (0 if item.is_consumable() else _plan(inv, item, used))
@@ -217,6 +226,25 @@ static func buy(champ, item: ItemData) -> bool:
 		Game.pool.changed.emit(champ.team)
 	champ.gold -= price - from_pool
 	inv.notify_changed()
+	return true
+
+
+## A Forge Core takes no slot and can't be undone: pay (team pool first, as
+## for items), count it, and roll the two stats on offer.
+static func _buy_forge_core(champ, item: ItemData) -> bool:
+	var price := buy_price(champ, item)
+	var from_pool := 0
+	if spendable_gold(champ) > champ.gold:
+		from_pool = mini(price, Game.pool.available(champ.team))
+	if from_pool > 0:
+		Game.pool.gold[champ.team] -= from_pool
+		Game.pool.changed.emit(champ.team)
+	champ.gold -= price - from_pool
+	champ.forge_bought += 1
+	champ.forge_offer = ForgeRules.get_rules().roll(champ)
+	# Undoing the item that unlocked the Core would refund it for free.
+	champ.inventory._undo.clear()
+	champ.inventory.notify_changed()
 	return true
 
 
