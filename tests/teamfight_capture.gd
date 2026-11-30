@@ -14,7 +14,11 @@ extends Node
 ##   min=N (champions in a group before it counts as a fight, default 5),
 ##   cine=1 (title screen look: a lower, closer camera that drifts slowly
 ##   around the fight and keeps it off the middle, where the menu sits, with
-##   health bars and name plates hidden).
+##   health bars and name plates hidden), blue=a,b,c / red=... / green=...
+##   (pick the Voyagers on a team by file name in data/, e.g. blue=lagrange,sable;
+##   the default rosters come from data/match_setup.tres), seed=N (fixed
+##   random seed), dmg=N (damage that saves a fight with no takedown,
+##   default 1800).
 ## Writes <out>/fight_NN/frame_NNNNN.png plus fight_NN/info.txt, then quits.
 ## Turn the frames into video with ffmpeg (see info.txt).
 
@@ -36,6 +40,10 @@ var _zoom := 1.35
 var _keep_hud := false
 var _min_champs := 5
 var _cine := false
+## Team picks from blue=/red=/green= (file names in data/), by team index.
+var _picks := {}
+## Damage that makes a fight with no takedown worth saving (dmg=).
+var _big_damage := 1800.0
 ## Cinematic camera (cine=1): offset from the fight's centre, and field of view.
 const CINE_OFFSET := Vector3(0, 11.5, 14.0)
 const CINE_FOV := 40.0
@@ -45,6 +53,11 @@ var _cine_angle := 0.0
 ## Ground units the camera aims beside the fight, and which side (-1 or 1).
 const CINE_SIDE_SHIFT := 4.0
 var _cine_side := 1.0
+## Smoothed point the cinematic camera looks at, and how fast it is moving.
+const CINE_DEAD_ZONE := 1.0   ## Ground units the fight can shift before the camera follows.
+const CINE_MAX_SPEED := 5.0   ## Fastest the camera glides, in ground units a second.
+var _cine_look := Vector3.INF
+var _cine_vel := Vector3.ZERO
 
 var _fps := 30.0
 var _saved := 0
@@ -75,6 +88,21 @@ func _ready() -> void:
 			_min_champs = v.to_int()
 		elif a.begins_with("cine="):
 			_cine = v == "1"
+		elif a.begins_with("dmg="):
+			_big_damage = v.to_float()
+		elif a.begins_with("seed="):
+			seed(v.to_int())
+		elif a.begins_with("blue=") or a.begins_with("red=") or a.begins_with("green="):
+			var team := ["blue", "red", "green"].find(a.get_slice("=", 0))
+			var list := []
+			for id in v.split(",", false):
+				var path := "res://data/%s.tres" % id.strip_edges()
+				var c = load(path) if ResourceLoader.exists(path) else null
+				if c is ChampionData:
+					list.append(c)
+				else:
+					print("CAPTURE WARN: no Voyager at %s" % path)
+			_picks[team] = list
 	DirAccess.make_dir_recursive_absolute(_out)
 	_start.call_deferred()
 
@@ -95,6 +123,11 @@ func _start() -> void:
 	else:
 		setup.mode = MatchSetup.Mode.CLASSIC
 		Game.picked_team_size = 5
+	for team in _picks:
+		match team:
+			0: setup.blue_team = _picks[team]
+			1: setup.red_team = _picks[team]
+			2: setup.green_team = _picks[team]
 	Game.picked_champion = setup.blue_team[0]
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(3)
@@ -139,6 +172,21 @@ func _reveal_map() -> void:
 ## Places the cinematic camera on `focus`, drifting a little each frame.
 func _aim_cine(focus: Vector3, dt: float) -> void:
 	_cine_angle += CINE_SWING / MAX_SECONDS * dt
+	# Glide after the fight instead of snapping to it: small shifts of the
+	# fight's centre are ignored, and the camera eases toward bigger ones at
+	# a capped speed, speeding up and slowing down gently.
+	if dt <= 0.0 or _cine_look == Vector3.INF:
+		_cine_look = focus
+		_cine_vel = Vector3.ZERO
+	else:
+		var gap := focus - _cine_look
+		gap.y = 0.0
+		var want := Vector3.ZERO
+		if gap.length() > CINE_DEAD_ZONE:
+			want = gap.normalized() * minf((gap.length() - CINE_DEAD_ZONE) * 0.9, CINE_MAX_SPEED)
+		_cine_vel = _cine_vel.lerp(want, minf(1.0, dt * 2.5))
+		_cine_look += _cine_vel * dt
+	focus = _cine_look
 	var off := CINE_OFFSET.rotated(Vector3.UP, _cine_angle)
 	# The menu column covers the middle of the title screen, so the fight sits
 	# in the left or right third (alternating clip to clip).
@@ -147,7 +195,8 @@ func _aim_cine(focus: Vector3, dt: float) -> void:
 	_cine_cam.look_at_from_position(aim + off, aim + Vector3(0, 1.0, 0), Vector3.UP)
 
 
-## Hides health bars, name plates and range rings for title screen clips.
+## Hides health bars, name plates, range rings and the labels over objectives
+## and decoys (such as "Reactor contested") for title screen clips.
 func _hide_overheads() -> void:
 	for u in Game.units:
 		if not is_instance_valid(u):
@@ -156,6 +205,10 @@ func _hide_overheads() -> void:
 			var n = u.get(k)
 			if n is Node3D and is_instance_valid(n):
 				n.visible = false
+	for l in get_tree().root.find_children("*", "Label3D", true, false):
+		var owner_node = l.get_parent()
+		if owner_node is CaptureReactor or owner_node is Decoy or owner_node is RelayCell:
+			l.visible = false
 
 
 func _champs() -> Array:
@@ -304,7 +357,7 @@ func _hunt() -> void:
 				break
 		Game.unit_died.disconnect(on_death)
 		cam.end_peek()
-		if recording and ((_deaths > 0 and damage > 900.0) or damage > 1800.0):
+		if recording and ((_deaths > 0 and damage > 900.0) or damage > _big_damage):
 			_save(buffer, t0, _deaths, damage, last_hit)
 			next_look = Game.match_time + GAP_AFTER_CLIP
 		else:
