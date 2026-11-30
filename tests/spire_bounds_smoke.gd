@@ -115,6 +115,7 @@ func _run() -> void:
 	Engine.time_scale = SPEED
 	_rim_nodes("The Spire")
 	_deck_nodes("The Spire")
+	_base_plazas()
 	_structures_inside()
 	_longer_layout()
 	await _unwalkable()
@@ -196,7 +197,7 @@ func _longer_layout() -> void:
 	print("\n== The longer Spire")
 	var s := LaneMap.LENGTH_SCALE
 	_check(is_equal_approx(s, 1.2), "the lane is 20%% longer (scale %.2f)" % s)
-	_check(is_equal_approx(Game.map_half.x, 61.0) and is_equal_approx(Game.map_half.y, 11.0), "the deck is %.1f x %.1f m (was 96 x 22)" % [Game.map_half.x * 2.0, Game.map_half.y * 2.0])
+	_check(is_equal_approx(Game.map_half.x, 65.6) and is_equal_approx(Game.map_half.y, 17.5), "the deck is %.1f x %.1f m (was 96 x 22; 122 x 35 before the walled bases)" % [Game.map_half.x * 2.0, Game.map_half.y * 2.0])
 	# Each fountain's pad (FOUNTAIN_RADIUS round it) is wholly inside the
 	# walls, and so inside map_bounds.
 	var pads_ok := true
@@ -209,7 +210,8 @@ func _longer_layout() -> void:
 	_check(pads_ok, "both fountain pads sit wholly inside the end walls")
 	var red: Dictionary = Game.map_info[Game.TEAM_RED]
 	var blue: Dictionary = Game.map_info[Game.TEAM_BLUE]
-	var want := {"fountain": 46.0, "minion_spawn": 39.0}
+	# The fountains moved back into the walled bases (LaneMap.FOUNTAIN_X).
+	var want := {"fountain": LaneMap.FOUNTAIN_X / s, "minion_spawn": 39.0}
 	var ok := true
 	for k in want:
 		if not is_equal_approx(red[k].x, want[k] * s) or not is_equal_approx(blue[k].x, -want[k] * s):
@@ -224,6 +226,14 @@ func _longer_layout() -> void:
 		if not is_equal_approx(ct.global_position.x, 37.0 * s):
 			ok = false
 	_check(ok, "fountains, spawns, towers and cores sit at the old spots x %.1f" % s)
+	var spread := true
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		for ct in Game.map_info[t]["core_towers"]:
+			if not is_equal_approx(absf(ct.global_position.z), LaneMap.CORE_TOWER_Z) or LaneMap.CORE_TOWER_Z < 4.5:
+				spread = false
+	_check(spread, "the core towers stand %.1f m either side of the lane, in the larger base" % LaneMap.CORE_TOWER_Z)
+	var lane0: Lane = Game.lanes[0]
+	_check(absf(lane0.points[0].z) < 0.01 and absf(lane0.points[lane0.points.size() - 1].z) < 0.01, "the lane stays centered across the wider deck")
 	var lane: Lane = Game.lanes[0]
 	_check(is_equal_approx(lane.points[0].x, -39.0 * s) and is_equal_approx(lane.points[lane.points.size() - 1].x, 39.0 * s), "the minion lane runs spawn to spawn (%.1f m)" % (39.0 * s * 2.0))
 	_check(Game.floor_size.x >= Game.map_half.x * 2.0 + 40.0, "the nebula floor reaches well past the deck (%.0f m)" % Game.floor_size.x)
@@ -246,7 +256,7 @@ func _unwalkable() -> void:
 		me.order_move(outside[i])
 		_check(me.move_target != null and _on_map(me.move_target), "a move order to %s aims inside (%s)" % [outside[i], me.move_target])
 		_escapes = 0
-		await _watch(4.0, "walk")
+		await _watch(7.0, "walk")
 		var p := me.global_position
 		var at_edge := absf(p.x) > hx - 1.5 or absf(p.z) > hz - 1.5
 		_check(_escapes == 0 and _on_map(p) and at_edge, "walking at %s stops at the edge (%s)" % [outside[i], p])
@@ -500,3 +510,32 @@ func _deck_nodes(where: String) -> void:
 	var need := (Game.map_half + Vector2.ONE * Terrain.RIM_INSET) * 2.0
 	_check(size.x >= need.x and size.y >= need.y and absf(deck.global_position.x) < 0.01 and absf(deck.global_position.z) < 0.01, "%s: it covers the whole walled area (%s)" % [where, size])
 	_check(get_tree().root.find_child("SpireSlab", true, false) != null, "%s: a slab sits under it" % where)
+
+
+## Each base's plaza on the deck is 1.5x the first one (14.25 m round the
+## core), takes in the core towers, the core and the fountain, and fits
+## between the side walls.
+func _base_plazas() -> void:
+	print("\n== Larger bases")
+	var deck := get_tree().root.find_child("SpireDeck", true, false) as MeshInstance3D
+	if deck == null:
+		_check(false, "the deck exists for the base check")
+		return
+	var m := deck.material_override as ShaderMaterial
+	var r: float = m.get_shader_parameter("plaza_radius")
+	var bb: Vector2 = m.get_shader_parameter("blue_base")
+	var rb: Vector2 = m.get_shader_parameter("red_base")
+	_check(r >= 9.5 * 1.45, "each base plaza is about 1.5x the old 9.5 m (%.2f m)" % r)
+	_check(r <= Game.map_half.y + Terrain.RIM_INSET, "and fits between the side walls (wall face %.1f m)" % (Game.map_half.y + Terrain.RIM_INSET))
+	var ok := true
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		var c: Vector2 = bb if t == Game.TEAM_BLUE else rb
+		var info: Dictionary = Game.map_info[t]
+		var pts: Array = [info["core"].global_position, info["fountain"]]
+		for ct in info["core_towers"]:
+			pts.append(ct.global_position)
+		for p in pts:
+			if Vector2(p.x, p.z).distance_to(c) > r - 1.0:
+				ok = false
+				print("  %s outside the plaza round %s" % [p, c])
+	_check(ok, "the core, core towers and fountain all stand inside their base plaza")

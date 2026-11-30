@@ -211,7 +211,9 @@ func _walls(layout: MapLayout, me: Champion) -> void:
 	var edges := 0
 	for poly in layout.blocks:
 		edges += poly.size()
-	_check(segs.size() == (layout.walls.size() + edges) * 4, "walls and block edges mirrored into four quadrants (%d)" % segs.size())
+	# Plus the two base walls (map/base_walls.gd), which come after them.
+	var base_n := BaseWalls.for_layout(layout, Game.lanes, [Game.TEAM_BLUE, Game.TEAM_RED], Terrain.kite(layout.map_half + Terrain.RIM_INSET + 0.4, layout.base_corner_pull)).size()
+	_check(base_n > 0 and segs.size() == (layout.walls.size() + edges) * 4 + base_n, "walls and block edges mirrored into four quadrants, plus %d base wall pieces (%d)" % [base_n, segs.size()])
 	var half: float = Game.walls.half
 	var clear := true
 	for w in segs:
