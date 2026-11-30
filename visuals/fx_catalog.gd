@@ -258,6 +258,26 @@ const RECIPES := {
 	"vesper:R": ["FF2A52", "FFD0E0", "scope", "", "pillar", "lance"],
 	"passive:vesper": ["FF7A8F", "FFFFFF", "scope", "", "crown", ""],
 
+	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces
+	# and a charging laser.
+	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "hex", "crown", ""],
+	"photon:W": ["FFE36A", "FFF8D8", "prism", "", "spiral", ""],
+	"photon:E": ["FFF8D0", "FFD24A", "prism", "rings", "wings", ""],
+	"photon:R": ["FFE680", "FFFFFF", "prism", "spokes", "pillar", ""],
+	"passive:photon": ["FFF0A0", "FFFFFF", "prism", "", "burst", ""],
+	# Albedo (BETA): ice-white glare; a flash cone, a mirror plate, a dome.
+	"albedo:Q": ["E6F6FF", "FFF8D0", "glare", "", "burst", ""],
+	"albedo:W": ["CDEBFF", "FFFFFF", "glare", "hex", "ring", ""],
+	"albedo:E": ["B8E2FF", "FFFFFF", "glare", "chevrons", "wings", ""],
+	"albedo:R": ["F2FAFF", "A8DCFF", "glare", "rings", "nova", ""],
+	"passive:albedo": ["D6F0FF", "FFFFFF", "glare", "", "crown", ""],
+	# Mirage (BETA): lilac heat haze with warm sand accents; decoys, an oasis.
+	"mirage:Q": ["D9A6FF", "FFE0B0", "haze", "", "ring", ""],
+	"mirage:W": ["C990FF", "FFFFFF", "haze", "", "spiral", ""],
+	"mirage:E": ["E8C8FF", "FFD9A0", "haze", "dots", "wings", ""],
+	"mirage:R": ["B880F0", "FFE0A0", "haze", "sigil", "pillar", ""],
+	"passive:mirage": ["E0B8FF", "FFFFFF", "haze", "", "crown", ""],
+
 	"item:amplifier_array": ["FF5AD8", "FFE070", "hexes", "sigil", "crown", ""],
 	"item:burst_capacitor": ["FFE84A", "FFFFFF", "arcs", "chevrons", "wings", ""],
 	"item:grapnel_launcher": ["B0B8C8", "FFC040", "scrap", "", "burst", "claw"],
