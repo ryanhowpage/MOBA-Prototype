@@ -46,12 +46,16 @@ var stunned := false
 ## keep the model's own cast pose. Every Voyager's four abilities use four
 ## different moves, so each one reads apart.
 var ability_anims := {}
+## Keys this model poses itself in _pose() (cast_key == "Q" ...), instead of
+## a move from ability_anims. Listed so tests know every key is covered.
+var custom_casts: Array = []
 
 ## Death: on_death() starts it, on_revive() puts the body back. It plays for
 ## DEATH_TIME seconds (the champion stays drawn that long, then hides).
 ## `death_style` picks the fall (see _death_pose): "back", "forward",
-## "side", "kneel", "crumple", "spin" or "power_down" (bodies without
-## humanoid joints). `death_side` (1 or -1) mirrors side falls and twists.
+## "side", "kneel", "crumple", "spin", "topple" (stiff bodies tip over whole)
+## or "power_down" (sags and tips; any body without humanoid joints that
+## doesn't pick "topple"). `death_side` (1 or -1) mirrors side falls and twists.
 const DEATH_TIME := 1.6
 var dying := false
 var death_t := 0.0
@@ -647,6 +651,13 @@ func _death_pose(d: float) -> void:
 	var b := ease01((d - 0.25) / 0.45)  # the fall
 	var c := ease01((d - 0.8) / 0.2)    # settles and sinks a little
 	position.y = -0.05 * c
+	if death_style == "topple":
+		# Stiff bodies tip over whole, forward (death_side 1) or back (-1),
+		# with a little bounce as they land.
+		var land := sin(PI * clampf((d - 0.7) / 0.2, 0.0, 1.0)) * 0.06
+		scale = Vector3(1.0, 1.0 - 0.08 * a, 1.0)
+		rotation.x = (1.45 * b - land) * death_side
+		return
 	if hips == null or death_style == "power_down":
 		# Systems fail: the body sags, tips over and settles.
 		scale = Vector3(1.0, 1.0 - 0.25 * a, 1.0)

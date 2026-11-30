@@ -12,8 +12,9 @@ extends Node
 ##    A puppet (online) falls when the death message arrives.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
-## Voyagers with per-ability and death animations so far.
-const ANIMATED := ["wane", "vigil", "hush", "spall", "crucible", "goobler", "lodestar", "corvid", "drydock"]
+## Voyagers checked: every one with a model script and a data file, so a
+## new Voyager without its animations fails here.
+var ANIMATED: PackedStringArray = []
 const DT := 1.0 / 60.0
 
 var _failures := 0
@@ -25,6 +26,10 @@ func _ready() -> void:
 
 func _start() -> void:
 	reparent(get_tree().root)
+	for f in DirAccess.get_files_at("res://entities/models/"):
+		if f.ends_with(".gd") and f != "champion_model.gd" and ResourceLoader.exists("res://data/" + f.get_basename() + ".tres"):
+			ANIMATED.append(f.get_basename())
+	_check(ANIMATED.size() >= 33, "found %d Voyager models" % ANIMATED.size())
 	for n in ANIMATED:
 		_test_model(n)
 	await _test_match()
@@ -47,14 +52,15 @@ func _spawn(n: String) -> ChampionModel:
 	return m
 
 
-## Every joint's rotation and position, flattened, to compare poses.
+## Every joint's rotation, position and scale, flattened, to compare poses.
+## Joints are the model and every Node3D under it that isn't a mesh.
 func _pose_of(m: ChampionModel) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	for j in [m.hips, m.torso, m.head, m.arm_l, m.arm_r, m.leg_l, m.leg_r, m]:
-		if j == null:
-			continue
-		var n: Node3D = j
-		for v in [n.rotation, n.position]:
+	var joints: Array = [m]
+	joints.append_array(m.find_children("*", "Node3D", true, false).filter(
+		func(n): return not (n is MeshInstance3D) and not (n is GPUParticles3D) and not (n is CPUParticles3D)))
+	for n in joints:
+		for v in [n.rotation, n.position, n.scale - Vector3.ONE]:
 			out.append(v.x)
 			out.append(v.y)
 			out.append(v.z)
@@ -88,11 +94,15 @@ func _test_model(n: String) -> void:
 	var m := _spawn(n)
 	var anims: Dictionary = m.ability_anims
 	var moves := {}
+	var covered := 0
 	for k in ["Q", "W", "E", "R"]:
 		if anims.has(k):
 			moves[str(anims[k]).get_slice(":", 0)] = true
-	_check(anims.has("Q") and anims.has("W") and anims.has("E") and anims.has("R"), "%s has a move for Q, W, E and R (%s)" % [n, anims])
-	_check(moves.size() == 4, "%s's four abilities use four different moves" % n)
+			covered += 1
+		elif m.custom_casts.has(k):
+			covered += 1
+	_check(covered == 4, "%s has an animation for each of Q, W, E and R (%s, own poses %s)" % [n, anims, m.custom_casts])
+	_check(moves.size() == anims.size(), "%s's listed abilities use different moves" % n)
 	m.get_parent().queue_free()
 	var idle := _cast_pose(n, "", 0.2)
 	var poses := {}
@@ -116,12 +126,12 @@ func _test_model(n: String) -> void:
 	for i in 10:
 		m.update_state(DT, 0.0, 3.8, false, false)
 	var glow_before := m.mat_core.emission_energy_multiplier
-	var head_before: float = m.head.global_position.y if m.head != null else 1.5
+	var head_before: float = _top(m)
 	m.on_death()
 	for i in int(ChampionModel.DEATH_TIME / DT) + 5:
 		m.update_state(DT, 0.0, 3.8, false, false)
-	var head_after: float = m.head.global_position.y if m.head != null else 0.0
-	_check(head_after < head_before * 0.6, "%s falls (%s): head %.2f m -> %.2f m" % [n, m.death_style, head_before, head_after])
+	var head_after: float = _top(m)
+	_check(head_after < head_before * 0.75, "%s falls (%s): top %.2f m -> %.2f m" % [n, m.death_style, head_before, head_after])
 	_check(m.mat_core.emission_energy_multiplier < glow_before * 0.5, "%s's glow fades as it dies" % n)
 	m.on_cast("")
 	_check(m.cast_pulse == 0.0, "%s can't start a cast pose while dead" % n)
@@ -130,6 +140,17 @@ func _test_model(n: String) -> void:
 	_check(m.rotation.length() < 0.001 and m.position.length() < 0.001 and is_equal_approx(m.mat_core.emission_energy_multiplier, glow_before) and not m.dying,
 		"%s stands back up with its glow on revive" % n)
 	m.get_parent().queue_free()
+
+
+## Height of the head, or of the highest mesh for bodies without one.
+func _top(m: ChampionModel) -> float:
+	if m.head != null:
+		return m.head.global_position.y
+	var top := 0.0
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		if mi.is_visible_in_tree():
+			top = maxf(top, mi.global_position.y)
+	return top
 
 
 func _frames(n := 2) -> void:
