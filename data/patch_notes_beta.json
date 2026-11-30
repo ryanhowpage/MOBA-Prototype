@@ -61,7 +61,7 @@
 			"notes": [
 				"Fixed: clicking or buying a part in an item's build path took you off the item you were building. The build path now stays on that item: left-click a part to see its stats and Buy button (it's framed white in the tree, with a Back To <item> button), and right-click a part to buy it without leaving the view.",
 				"Fixed: right-clicking a part of the item you're building in the shop's item list (or in the recommended build) also buys it and keeps the build path where it was. Right-clicking any other item still opens it.",
-				"Fixed: the shop's stat chips showed Armor Pen, a second Energy Pen, Crit Chance and Spell Crit Chance as separate chips, and Crit, Kinetic Pen, Energy Pen and Spell Crit missed items with those stats. Each stat now has one chip that finds every item with it.",
+				"Fixed: the shop's stat chips showed a duplicate Kinetic Pen chip under its old name, a second Energy Pen, Crit Chance and Spell Crit Chance as separate chips, and Crit, Kinetic Pen, Energy Pen and Spell Crit missed items with those stats. Each stat now has one chip that finds every item with it.",
 				"Shop: clicking an item you own in the item list now offers Sell, the same as clicking it in your item bar, and a consumable stack can be sold one at a time without reopening it.",
 				"Shop: Undo Last Buy Or Sell now sits right under Buy and Sell, so it's on screen at 1280x720 without scrolling."
 			]
