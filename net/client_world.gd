@@ -657,6 +657,7 @@ func _apply_private(me: Dictionary) -> void:
 			c._refresh_ability(k)
 		restat = true
 	c.passive_alternate = bool(me.get("chord", false))
+	c.supply_next = int(me.get("crate", 0))
 	if c.samples_collected != int(me.get("samples", 0)):
 		c.samples_collected = int(me.get("samples", 0))
 		for k in c.base_abilities:

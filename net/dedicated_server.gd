@@ -1574,6 +1574,7 @@ func _private_state(c) -> Dictionary:
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
 		"chord": c.passive_alternate,
+		"crate": c.supply_next,
 		"stacks": c.passive_stacks,
 		"objectives": ObjectiveTimers.known(c.team),
 		"relic": _relic_state(c),
