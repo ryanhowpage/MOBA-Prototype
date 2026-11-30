@@ -18,6 +18,8 @@ var _robe: Node3D
 
 
 func _build() -> void:
+	ability_anims = {"Q": "bless", "W": "summon", "E": "spin", "R": "raise"}
+	death_style = "crumple"
 	humanoid({"hip": 1.0, "hip_w": 0.09, "leg_w": 0.1, "torso_w": 0.38, "torso_h": 0.52, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1})
 	stride = 0.42
 	var sand := DarkRelay.hull_mat(Color(0.42, 0.32, 0.26))

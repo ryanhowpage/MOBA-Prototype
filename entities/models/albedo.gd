@@ -22,6 +22,8 @@ var _plate_glow := 0.0
 
 
 func _build() -> void:
+	ability_anims = {"Q": "thrust:l", "W": "guard", "E": "lunge", "R": "slam"}
+	death_style = "kneel"
 	humanoid({"hip": 0.94, "hip_w": 0.17, "leg_w": 0.2, "torso_w": 0.62, "torso_h": 0.6, "torso_d": 0.38, "head_r": 0.0, "arm_w": 0.16})
 	stride = 0.45
 	step_scale = 1.1
