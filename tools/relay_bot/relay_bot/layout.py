@@ -1,8 +1,8 @@
 """Server layout operations for Relay Keeper, requested through mailbox ops/*.json.
 
 A "layout" op holds a list of steps, run in order; each step's result is
-reported, and a failing step doesn't stop the rest. Nothing here deletes a
-channel: retiring one means moving it to the Archive category (read-only).
+reported, and a failing step doesn't stop the rest. Prefer "archive" (move to
+a read-only Archive category); "delete_channel" removes a text or voice channel for good.
 
 Steps (channels and categories are matched by id, or by exact name, case-insensitive):
   {"do": "snapshot"}                                   write status/guild.json
@@ -17,6 +17,7 @@ Steps (channels and categories are matched by id, or by exact name, case-insensi
   {"do": "archive", "channel": "old-channel"}          move to Archive, read-only
   {"do": "order_categories", "order": ["Start Here", "News", ...]}
   {"do": "ensure_role", "name": "Tester", "color": "#45e680", "mentionable": false}
+  {"do": "delete_channel", "channel": "old-channel"}    text or voice; Ryan allowed removals (2026-11-30)
 """
 from __future__ import annotations
 
@@ -179,6 +180,13 @@ async def run_step(bot, g: discord.Guild, step: dict) -> str:
             if cat is not None and cat.position != i:
                 await cat.edit(position=i, reason="Relay Keeper layout")
         return "categories ordered"
+    if do == "delete_channel":
+        ch = channel(g, step["channel"])
+        if any(str(ch.id) == str(v) for v in bot.store.items("channel:").values()):
+            raise ValueError(f"#{ch.name} is one of the bot's channels; point that purpose elsewhere first")
+        name = ch.name
+        await ch.delete(reason="Relay Keeper layout")
+        return f"#{name} deleted"
     if do == "ensure_role":
         r = _find(g.roles, step["name"])
         if r is None:

@@ -28,6 +28,7 @@ from .store import Store
 
 log = logging.getLogger("relay_bot")
 UA = {"User-Agent": "RelayKeeper (discord bot, 1.0)"}
+DEFAULT_DIGEST_HOURS = 4.0
 
 
 def utcnow() -> dt.datetime:
@@ -132,6 +133,19 @@ class RelayKeeper(discord.Client):
         if ch is None:
             return 0  # wait until Ryan picks the updates channel with /bot channel
         done = 0
+        # Text updates go out as a digest at most once per interval (Ryan: every 4 hours).
+        # Attachments (like the daily roadmap PDF) still post as soon as they arrive.
+        hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
+        last = float(self.store.get("updates:last_post", 0))
+        if (batch.items or batch.statuses) and time.time() - last >= hours * 3600:
+            self.store.set("updates:last_post", time.time())
+            # Only the newest status checklist matters; older ones are superseded.
+            for old in batch.statuses[:-1]:
+                self.mailbox.move(old, "sent", "superseded by a newer status")
+                done += 1
+            batch.statuses = batch.statuses[-1:]
+        else:
+            batch.items, batch.statuses = [], []
         for f, cap in batch.attachments:
             try:
                 if f.stat().st_size > MAX_ATTACH:
@@ -428,9 +442,19 @@ def register_commands(bot: RelayKeeper) -> None:
         up = dt.timedelta(seconds=info["uptime_s"])
         lines = [f"**Relay Keeper** {info['version']}, up {up}"]
         lines += [f"- {k}: {v}" for k, v in sorted(info["loops"].items())] or ["- loops starting"]
+        hours = float(bot.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
+        nxt = float(bot.store.get("updates:last_post", 0)) + hours * 3600
+        lines.append(f"Update digest: every {hours:g} h, next window " +
+                     (f"<t:{int(nxt)}:R>" if nxt > time.time() else "open now"))
         lines.append("Channels: " + ", ".join(f"{k} = {('#' + v) if v else 'not set'}"
                                                for k, v in info["channels"].items()))
         await inter.response.send_message("\n".join(lines)[:1990], ephemeral=True)
+
+    @botgrp.command(name="digest", description="How often thread updates are posted (hours)")
+    @app_commands.describe(hours="Hours between update posts, e.g. 4 (0 posts as soon as they arrive)")
+    async def digest(inter: discord.Interaction, hours: app_commands.Range[float, 0, 48]):
+        bot.store.set("digest_hours", hours)
+        await inter.response.send_message(f"Thread updates now post at most every {hours:g} hours.", ephemeral=True)
 
     @botgrp.command(name="test", description="Post a test message to the updates channel")
     async def test(inter: discord.Interaction):
