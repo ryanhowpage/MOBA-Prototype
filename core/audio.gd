@@ -121,6 +121,9 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	# Oort, Gyre and Cinder.
 	"belt_lend": "cast_ally_shield", "belt_grow": "cast_field", "storm": "cast_field",
 	"flashover": "cast_area", "burnout": "cast_engage_dash",
+	# Perihelion, Equinox and Parsec.
+	"orbit_lock": "cast_hook", "parry": "cast_shield", "even_scales": "cast_field",
+	"long_jump": "cast_engage_dash", "flare_aura": "cast_area",
 	# Tachyon, Quasar and Solstice.
 	"delayed_shot": "cast_skillshot", "beam": "cast_skillshot", "lens": "cast_area",
 	"channel_beam": "cast_area", "replay": "cast_haste", "dual_stance": "cast_haste"}

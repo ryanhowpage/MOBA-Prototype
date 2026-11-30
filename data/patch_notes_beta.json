@@ -37,7 +37,8 @@
 				"Equinox (Fighter): a balance duelist. Equal Measure (passive) deals more damage the lower Equinox's health share is than the target's. Balance Cut is a cone that heals while Equinox is lower; Parry blocks the next hit and stuns the attacker; Step is a short dash; Even Scales tethers an enemy Voyager and moves both health shares toward even over a few seconds.",
 				"Parsec (Engage): a riot-shield jumper. Distance (passive) gives damage reduction after a dash, more for a longer dash. Ram dashes in and knocks up; Bulwark knocks enemies back and taunts them; Hop is a short dash; Parsec Jump launches into the air for 1.5 s and crashes down up to 25 m away, knocking up everyone in the crater.",
 				"New statuses with their own look, synced online: taunted (forced to attack the taunter, no casting), parrying, airborne (Parsec Jump) and flaring (Heat Flare).",
-				"All three have their own models with idle, walk, attack, death and per-ability animations, portraits, ability icons and sounds, Voyager builds in the shop, and bot support."
+				"All three have their own models with idle, walk, attack, death and per-ability animations, portraits, ability icons and sounds, Voyager builds in the shop, and bot support.",
+				"Fix: Orbit Lock, Parry, Even Scales, Parsec Jump and Heat Flare now have a fallback cast sound, so they still make a sound when a Voyager's own ability sound is missing or turned off."
 			]
 		},
 		{
