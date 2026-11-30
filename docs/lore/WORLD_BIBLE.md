@@ -10,7 +10,67 @@ Two halves of one colony ship are stranded in a dark nebula, at either end of th
 
 That one fact is the engine of every story in the game. Each Voyager is a person, machine or something stranger who has decided what they will do about it.
 
-## 2. Tone and rules of the setting
+## 2. The narrator and the main characters
+
+The story of Ryan's Relay is told by **Astronaut**, and centers on five **main characters**, all from the original roster of 24. The other Voyagers are the wider cast: they matter, but the big story moves through these six.
+
+### The narrator: Astronaut
+
+Astronaut tells the story through his **field log**, the voice notes and written entries he keeps for the report he plans to carry back through the Prime Gate. He arrived in Year 43, a year before the story's present, so he sees the corridor the way a player does: new, strange and full of people with forty years of history he has to piece together.
+
+| | |
+| --- | --- |
+| Why him | He belongs to neither station, so he can visit both, interview anyone and be trusted (mostly) by everyone. He is the outsider who has the setting explained to him, so it gets explained to the audience. |
+| What he believes | That the gate can take everyone home. He is wrong, and the audience will usually suspect it before he does. |
+| What he does not know | Capcom has read Home's report: one crossing, one station's people. Capcom is the voice in his ear and has not told him. |
+| His blind spot | He calls the stations "the colony" and the Drifters "the locals". He thinks of Home as the place everyone is going back to, when many people here were born in the corridor. |
+| Voice | Warm, curious, precise, a little formal. Logs are dated in Home's calendar and the station year ("Day 212, Year 44"). He records samples and names, and he describes people by what they do with their hands. He never writes in abilities or numbers. |
+| How the log is used | Voyager reveal text, patch-note flavour, loading-screen lines, the in-game Voyagers screen, event intros and any future story mode. Each main character gets a run of entries in which Astronaut meets them, gets something wrong about them, and learns. |
+| His arc | Observer to participant. Act 1, he catalogues. Act 2, he takes sides without meaning to. Act 3, he learns the truth about the gate, and his last entries are about what he chooses to do with it. |
+
+**Sample entries** (tone reference, not final copy):
+
+> Day 9, Year 44. Halcyon keeps the lamps on a schedule so the colonists still get mornings. Kestrel keeps theirs on all the time, because the reactor never sleeps, so neither do they. I asked a dockworker which was right. He said "the one with the reactor" and went back to work.
+
+> Day 61, Year 44. The courier Beepis has died eleven times. I asked what that was like. "No idea," Beepis said. "That's the bit they leave out." Capcom tells me not to put that in the report. I am putting it in the report.
+
+> Day 140, Year 44. I asked Capcom again how many the gate can take. There was a long pause on the channel, and then static. Capcom says it was the nebula.
+
+### The five main characters
+
+| Character | Faction | Role in the story | Wants | Fears | Secret |
+| --- | --- | --- | --- | --- | --- |
+| **Cordon** | Halcyon | The conscience: the one-way door made personal | To keep the Evacuation Charter to the letter: get the colonists home | Being the officer who closed the door on children | Has decided Kestrel's children are colonists too, and will hold the gate open for them against the Charter Council |
+| **Flashpoint** | Kestrel | The claim: why Kestrel has earned the crossing | For Kestrel to be paid back for keeping everyone alive through the Long Shutdown | Another nine days in the vent chamber, alone | The reactor has been getting hotter since the Darkening, and the venting is not keeping up. Flashpoint thinks something in the nebula is pulling on it |
+| **Beepis** | Drifter | The go-between: carries the story from station to station | To keep flying, keep delivering and stay out of the war | Finding out what happened in the eleven lost minutes | Carried a sealed package for Capcom across the gate stretch in Year 43, unopened as always. It was Home's report on the gate |
+| **Lumen** | Halcyon, printed by both | The mirror: one mind on both sides of the war | To heal everyone, which the war makes impossible | Being the copy that is not the original | Every copy is starting to remember the Split vote differently. The Halcyon copies and the Kestrel copies no longer agree on who voted for what |
+| **Null** | Unknown | The mystery: the thread to the First Station | Unknown. Null walks toward the Prime Gate whenever it stirs | Unknown | Null's pattern is older than the colony, and the same mark is cut into Monolith's core. Whoever made Null was here before Home's probes |
+
+### How the five meet
+
+| Beat | What happens | What Astronaut logs |
+| --- | --- | --- |
+| 1. The arrival | Year 43: the gate opens and Astronaut steps out. Beepis is the courier on the gate stretch that day and flies him to Halcyon's escort. | First contact. He thinks Beepis is a pilot from the colony; Beepis lets him think so. |
+| 2. The two stations | Astronaut is taken in by Halcyon, where Cordon is assigned to guard him and Lumen gives him his medical. A month later Beepis smuggles him to Kestrel, where he meets Flashpoint in the vent chamber. | He writes that both stations are kind to him and both want something from him. He is right twice. |
+| 3. The shadow | Every time Astronaut goes near the gate, Null is already there, watching it. Null never speaks to him, and saves his life once. | He starts a separate log section titled "the one in the helmet". |
+| 4. The war starts | Word spreads that the gate can carry one station. Cordon and Flashpoint end up on opposite sides of the same fight at Relay Prime. Two Lumen copies treat each other's wounded. | He refuses to believe the rumor, because Capcom tells him it is only a rumor. |
+| 5. The package | Beepis works out what was in the package delivered for Capcom, and brings the truth to Cordon, not to Astronaut. | Nothing. This is the first big event he misses, and later he has to piece it together from the others. |
+| 6. Open | What Cordon does with the truth, what is pulling on Flashpoint's reactor, and what Null wants with the gate are left open for future story and events. Ryan decides how they resolve. | His last entry so far: "Tomorrow I am going to ask Capcom the question properly." |
+
+### Supporting cast closest to the main story
+
+| Voyager | Tie to the main characters |
+| --- | --- |
+| Capcom | The voice in Astronaut's ear, and the keeper of the gate secret |
+| Bulkhead | Cordon's trainee and closest ally on Halcyon |
+| Corona | The only person Flashpoint lets near the vents; carries a piece of the Hollow Star |
+| Kite | Flies wing for Beepis; first to notice Beepis is keeping something back |
+| Chorus | Shares Lumen's network and hums along; hears the Lumen copies disagree |
+| Glass | Claims to have known Null before the helmet |
+| Monolith | Carries the same mark as Null in its core |
+| Keel | Captained the escort that brought Astronaut in, and lost the ship on the way back |
+
+## 3. Tone and rules of the setting
 
 | Rule | What it means for writing |
 | --- | --- |
@@ -22,7 +82,7 @@ That one fact is the engine of every story in the game. Each Voyager is a person
 | No positions in the fiction either | A Voyager is never "the support" or "the jungler" in lore. Describe what they do, not a role. |
 | Short and concrete | One-line lore on the select screen: one or two sentences, a job, a detail, a hook. Backstories: two short paragraphs. |
 
-## 3. The system
+## 4. The system
 
 | Place | What it is | Who it matters to |
 | --- | --- | --- |
@@ -36,7 +96,7 @@ That one fact is the engine of every story in the game. Each Voyager is a person
 | The Icebelt | The comet belt at the cold edge of the system, older than anything the colonists built. | Oort, Comet |
 | Home | Earth and its mission control, on the far side of the Prime Gate. Mostly a memory or a promise; three Voyagers actually came from there. | Astronaut, Capcom, Rover |
 
-## 4. The Relay
+## 5. The Relay
 
 The Relay is a chain of twelve buoys threaded through the Shroud, numbered One to Twelve from the Halcyon end. Home's survey probes laid it generations ago (the Pickler, Goobler's pet, is one of those probes). The colony ship Wayfarer followed the chain out, and both stations still depend on it for navigation, power relays and talk.
 
@@ -49,7 +109,7 @@ The Relay is a chain of twelve buoys threaded through the Shroud, numbered One t
 | Relay storms | Interference that rolls down the chain when the Hollow Star flares. Photon kept the lighthouse mirrors aligned through ten years of them. |
 | The Darkening (Year 41) | Every buoy went dark for twelve hours at once. Halcyon lost its lights; Wane stared into the dark the whole time. When the buoys came back they were weaker, and the nebula was closer. |
 
-## 5. Factions
+## 6. Factions
 
 | | Halcyon | Kestrel | Drifters | Home |
 | --- | --- | --- | --- | --- |
@@ -64,7 +124,7 @@ The Relay is a chain of twelve buoys threaded through the Shroud, numbered One t
 
 **Why anyone fights for the other side.** Every Voyager is a pattern on file at the reactor, and any station can print any registered pattern. The war is fought with prints: a Halcyon reactor can print a Kestrel dockworker, and the print fights for whoever printed it. Each pattern is printed once per engagement. This is why the same face can come at you from both ends of the corridor, and why a Voyager's faction is their story, not their team.
 
-## 6. History
+## 7. History
 
 Years are counted from the Wayfarer's arrival (Year 0). The present day is Year 44.
 
@@ -86,7 +146,7 @@ Years are counted from the Wayfarer's arrival (Year 0). The present day is Year 
 | 43 | The gate opens again and Astronaut steps out, the first person from Home in living memory. Capcom follows soon after. Keel's escort brings Astronaut in from the gate and is lost in the nebula on the way back. Word spreads that the gate can carry one station's people. The Corridor War begins. |
 | 44 (now) | The war is a year old. Both stations print Voyagers and fight over the stretch of corridor around the Prime Gate. The nebula is creeping in; some who were touched by it are now on the field (the Nebula-Touched). |
 
-## 7. Maps in the fiction
+## 8. Maps in the fiction
 
 | Map | In the fiction |
 | --- | --- |
@@ -115,7 +175,7 @@ Years are counted from the Wayfarer's arrival (Year 0). The present day is Year 
 | Relics | Fragments of gate technology freed when the leviathan falls |
 | The Reactor (The Delta) | The derelict reactor at the junction's heart |
 
-## 8. Themes
+## 9. Themes
 
 These are the ideas the roster keeps coming back to. A new Voyager should touch at least one.
 
@@ -130,7 +190,7 @@ These are the ideas the roster keeps coming back to. A new Voyager should touch 
 | Where is home? | Is home a place to go back to, or the place you are? | Glass, Kite, Oort, Comet, Mirage, Goobler, Astronaut |
 | Burning bright | Going faster and hotter than is safe, because stopping is worse | Cinder, Perihelion, Redshift, Flashpoint, Quasar, Parsec, Spall |
 
-## 9. Storylines in motion
+## 10. Storylines in motion
 
 Open threads the roster already sets up. Use them for events, patch-note flavour and future Voyagers. None of them should be resolved without Ryan.
 
@@ -144,17 +204,17 @@ Open threads the roster already sets up. Use them for events, patch-note flavour
 | The glass is spreading | Vigil's arm creeps an inch a month; Crucible's ring of violet glass grows; Spall is coughing violet. | What happens when someone is mostly glass. |
 | The Courier Ring | Beepis, Kite, Cinder and Redshift all run the corridor. Couriers carry both stations' messages. | Couriers know about the gate before the stations do. |
 
-## 10. Writing checklist for a new Voyager
+## 11. Writing checklist for a new Voyager
 
 1. A job, a place and a reason to be on the field. Where were they in Year 41 (the Darkening) and Year 43 (the war)?
 2. A faction: Halcyon, Kestrel, Drifter or Home. Home is rare; keep it for people who came through the gate.
-3. One clear link to a theme in section 8 and, ideally, one storyline in section 9.
+3. One clear link to a theme in section 9 and, ideally, one storyline in section 10.
 4. At least one relationship with an existing Voyager. If they share a bond in `data/synergies/`, the backstory should explain it.
 5. A title that is a role or an epithet ("Escort captain", "The Night Watch"), never a mechanic name ("Pickups", "Reflect").
 6. Check the dates and places in this file and the glossary before you write. If you need a new place, add it here.
 7. No Kinetic/Energy numbers or ability rules in lore; abilities can be described as the tools they were before the war.
 
-## 11. Glossary
+## 12. Glossary
 
 | Term | Meaning |
 | --- | --- |
@@ -168,6 +228,7 @@ Open threads the roster already sets up. Use them for events, patch-note flavour
 | Courier Ring | The loose guild of Drifter couriers who carry cargo and messages along the Relay |
 | Darkening, the | Year 41: every buoy went dark for twelve hours |
 | Drifter | Anyone who lives and works in the corridor and answers to neither station |
+| Field log | Astronaut's running record of the corridor, kept for his report to Home; the narration of the story |
 | Evacuation Charter | Halcyon's founding oath: the colonists go home, whatever happens to the station |
 | First Station | Working name for whoever built the core buried in Anvil, before the colony arrived |
 | Flare of 38 | The Hollow Star's largest flare in memory, which caused the Long Shutdown |
@@ -178,6 +239,7 @@ Open threads the roster already sets up. Use them for events, patch-note flavour
 | Home | Earth and its mission control, through the Prime Gate. Capitalized as a place or faction; "home" lowercase means the idea |
 | Icebelt | The comet belt at the cold edge of the system |
 | Kestrel | The amber station: engine, foundry and mining half of the Wayfarer |
+| Main characters | The five Voyagers the story centers on: Cordon, Flashpoint, Beepis, Lumen and Null, with Astronaut as narrator |
 | Long Calendar | Halcyon's lamp schedule that keeps Home's days and seasons. It is why Halcyon has solstices and equinoxes inside a nebula |
 | Long Shutdown | Nine days in Year 38 when Kestrel's reactor ran hot with its coolant cut |
 | Nebula glass | Violet crystal that grows where the Shroud touches matter or people. Also called violet glass or nebula crystal |

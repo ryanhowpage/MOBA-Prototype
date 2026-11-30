@@ -56,7 +56,7 @@ In Year 43 the Prime Gate opened for eleven seconds and a man in a cream EVA sui
 
 Astronaut belongs to neither station. He catalogs nebula samples for the trip back, logs every Voyager he meets, and fights only to keep people alive long enough to make the crossing. He believes the gate can take everyone. Capcom knows it can carry only one station's people, and so far has not found the words to tell him.
 
-**Ties:** Capcom is the voice in his ear and is keeping the gate's limit from him; Keel's escort brought him in.
+**Ties:** The narrator of the story: his field log is how the corridor is told. Capcom is the voice in his ear and is keeping the gate's limit from him; Keel's escort brought him in; Beepis flew him off the gate stretch.
 
 ## Ballast, Cargo hauler
 

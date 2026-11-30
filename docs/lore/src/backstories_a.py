@@ -25,7 +25,7 @@ BACK = {
 	]),
 "astronaut": dict(
 	base="Arrived through the Prime Gate in Year 43; now walks the corridor between both stations",
-	ties="Capcom is the voice in his ear and is keeping the gate's limit from him; Keel's escort brought him in.",
+	ties="The narrator of the story: his field log is how the corridor is told. Capcom is the voice in his ear and is keeping the gate's limit from him; Keel's escort brought him in; Beepis flew him off the gate stretch.",
 	story=[
 		"In Year 43 the Prime Gate opened for eleven seconds and a man in a cream EVA suit stepped out onto a buoy that had not seen a person from Home in two generations. His capsule log says one thing: home is waiting. Keel's escort brought him in to Halcyon, and was lost in the nebula on the way back for the rest of the convoy.",
 		"Astronaut belongs to neither station. He catalogs nebula samples for the trip back, logs every Voyager he meets, and fights only to keep people alive long enough to make the crossing. He believes the gate can take everyone. Capcom knows it can carry only one station's people, and so far has not found the words to tell him.",
