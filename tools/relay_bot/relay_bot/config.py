@@ -26,7 +26,6 @@ class Config:
     data_dir: str
     update_base: str
     beta_code: str
-    repo: str
     version: str
 
     @property
@@ -50,6 +49,5 @@ def load() -> Config:
         data_dir=data_dir,
         update_base=base if base.endswith("/") else base + "/",
         beta_code=env.get("RELAY_BETA_CODE", "").strip(),
-        repo=env.get("RELAY_REPO", "ryanhowpage/MOBA-Prototype"),
         version=env.get("RELAY_BOT_VERSION", "dev"),
     )

@@ -314,10 +314,6 @@ def register_commands(bot: RelayKeeper) -> None:
         if m:
             notes = m.get("notes", [])
             label += f" {m.get('version', '')}"
-        if not notes:
-            raw = f"https://raw.githubusercontent.com/{bot.cfg.repo}/main/data/patch_notes.json"
-            data = await bot.fetch_json(raw) or {}
-            notes = data.get("entries", [])[:3]
         text = patch_notes_text(notes[:3], f"Patch notes ({label.strip()})") if notes else "No patch notes found."
         chunks = split_post(text)
         await inter.followup.send(chunks[0], ephemeral=True)
