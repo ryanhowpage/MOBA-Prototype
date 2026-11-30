@@ -581,12 +581,8 @@ func eliminate_team(t: int, by_team: int) -> void:
 		if gone and not u.puppet:
 			unregister(u)
 			u.queue_free()
-	# Each core needs both core towers down, but one of them faces the team
-	# that is now out, where no waves go: either one is enough from now on.
-	for o in alive_teams():
-		var core = map_info.get(o, {}).get("core")
-		if core != null and is_instance_valid(core):
-			core.prerequisite_any = true
+	# Each core still needs both of its core towers down, even the one that
+	# faces the team that is now out (see CoreStructure).
 	team_eliminated.emit(t, by_team)
 	var left := alive_teams()
 	if left.size() == 1:

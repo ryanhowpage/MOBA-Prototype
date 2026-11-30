@@ -3,6 +3,17 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "The Core waits for both core towers on every map",
+			"notes": [
+				"Fixed: on every map (Relay Prime, The Delta and The Spire) a Core can't be targeted or damaged until both of its core towers are destroyed. Attacks, abilities, area damage, damage over time, shots already in flight and minions all do nothing to it before then.",
+				"Fixed: in a 3v3v3 final duel on The Delta, the remaining Cores no longer open after only one core tower falls; both must go, as in the rest of the match.",
+				"Map: The Spire now has two core towers per side, standing either side of the lane in front of the Core (they open once the inner tower falls). Before, its Core opened as soon as the inner tower fell.",
+				"Visuals: a protected Core sits under a shimmering shield dome in its team color, with a bright ring on the ground. The dome fades away the moment the second core tower falls. It shows online too.",
+				"Bots: bots never try to siege a protected Core; they go for its core towers first."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Team gold pool: you keep all your gold, the pool gets 10% on top",
 			"notes": [
 				"Balance: the team gold pool no longer takes 3% of the gold you earn. You keep 100% of it, and your team's pool gains an extra 10% of every gold gain on top, as new gold. Applies on every map with a team pool (5v5 and The Delta).",

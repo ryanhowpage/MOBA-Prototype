@@ -112,7 +112,7 @@ func _run() -> void:
 	_check(is_equal_approx(hp0 - gt.hp, 150.0), "final duel: structures take 1.5x damage (%.0f from 100)" % (hp0 - gt.hp))
 
 	var gcore = Game.map_info[Game.TEAM_GREEN]["core"]
-	_check(gcore.prerequisite_any, "final duel: green's core opens once either core tower falls")
+	_check(not gcore.prerequisite_any and gcore.prerequisite is Array and gcore.prerequisite.size() == 2, "final duel: green's core still needs both core towers down")
 
 	print("\n== The last team left wins")
 	var blue_core = _team_units(Game.TEAM_BLUE, func(u): return u is CoreStructure)[0]
