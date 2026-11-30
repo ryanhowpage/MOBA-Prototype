@@ -474,6 +474,19 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			for i in pd.count + 1:
 				p.note_flock_hit(enemy)
 			await _wait(0.1)
+		"stack_marks":
+			StackMarks.clear(enemy)
+			for i in pd.count:
+				p.on_ability_hit(enemy)
+			_check(StackMarks.count(p, enemy) == pd.count, label + ": ability hits stack %d marks" % StackMarks.count(p, enemy))
+			before["enemy_hp"] = enemy.hp
+			p._roadmap_hit(enemy, false)
+		"magnetize":
+			p.on_ability_hit(enemy)
+			await _wait(0.4)
+		"afterimage":
+			p.note_dash()
+			await _frames(2)
 		"pack_hunt":
 			# Pet and owner both hit inside the window: the target is Hunted,
 			# and the owner's next attack cashes it in.
@@ -745,6 +758,16 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"season":
 			# Day and Night: some ability has a Night version.
 			ok = p.abilities.values().any(func(ab): return ab.night_variant != null) and p.stance_name() in ["day", "night"]
+		"mark_detonate":
+			ok = enemy.hp < before["enemy_hp"] - 1.0 and StackMarks.count(p, enemy) == 0
+		"ferrous_skin":
+			ok = Magnetize.is_on(enemy, p) and p.ferrous_resist > 0.0 and p.bonus_resist() >= p.ferrous_resist
+		"afterimage":
+			var img = Afterimage.live_of(p)
+			ok = img != null
+			if ok:
+				img.take_damage(100.0, enemy)
+				_check(not img.alive or img.is_queued_for_deletion(), label + ": a hit on the afterimage is wasted and breaks it")
 		"repairs":
 			p.hp = p.max_hp * 0.5
 			p._last_damaged_at = -100.0
@@ -982,6 +1005,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		enemy.flock_by = p
 		enemy.flock_stacks = 1
 		enemy.flock_time = 5.0
+	# Roadmap Voyagers: Sable's Step and Dead of Night need marks, Ferrite's
+	# Rail Slide and Slam a magnetized enemy, Redshift's Recall Image an
+	# afterimage standing 3 m away.
+	StackMarks.clear(enemy)
+	if a.kind in ["mark_step", "nightfall"]:
+		StackMarks.add(p, enemy, 2, 3, 6.0)
+	if a.kind == "rail_slide" or a.magnetized_only:
+		Magnetize.apply(p, enemy, 4.0)
+	if a.kind == "image_swap":
+		Afterimage.spawn(p, 3.0)
+		_place(p, me + Vector3(0, 0, -3.0))
 	ally.hp = ally.max_hp * 0.5
 	ally.shield = 0.0
 	p.shield = 0.0
@@ -1014,7 +1048,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
 	if a.kind == "even_scales":
 		p.hp = p.max_hp * 0.4
-	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales"]:
+	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -1643,6 +1677,26 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			await _frames(2)
 			_check(PlanetOrbiter.planets_on(ally, p).size() >= mini(a.planets, PlanetOrbiter.MAX_PER_HOST) and PlanetOrbiter.planets_on(p, p).size() >= 1,
 				label + ": every ally gets planets (%d on the ally)" % PlanetOrbiter.planets_on(ally, p).size())
+		"mark_step":
+			await _wait(0.6)
+			_check(_flat(p.global_position, enemy.global_position) < 2.5 and StackMarks.count(p, enemy) == 2 + a.marks_on_arrive,
+				label + ": dashes to the marked enemy and marks it again (%d marks)" % StackMarks.count(p, enemy))
+		"nightfall":
+			await _frames(2)
+			_check(enemy.hp < hp_before and StackMarks.count(p, enemy) == 0, label + ": detonates the marks (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"rail_slide":
+			await _wait(0.7)
+			_check(_flat(p.global_position, enemy.global_position) < 2.5 and Magnetize.is_on(enemy, p), label + ": slides to the magnetized enemy")
+		"slip":
+			await _wait(0.6)
+			_check(_flat(p.global_position, me) > 2.0, label + ": dashes you %.1f m" % _flat(p.global_position, me))
+			_check(enemy.hp < hp_before, label + ": hits the enemy you pass through (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"image_swap":
+			await _frames(2)
+			_check(_flat(p.global_position, me) < 0.5 and Afterimage.has_live(p), label + ": swaps you with your afterimage")
+		"light_delay":
+			await _wait(a.delay + 0.4)
+			_check(enemy.hp < hp_before and _flat(p.global_position, enemy.global_position) < 2.5, label + ": you reappear behind the target and hit it (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

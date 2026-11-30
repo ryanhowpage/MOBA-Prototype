@@ -148,6 +148,19 @@ extends Resource
 ## treads (with "always"): Rover's Treads. Moving builds up to `amount`
 ##                Kinetic Resist and Energy Resist over stack_duration s; it
 ##                fades over `duration` s after you stop.
+## stack_marks (effect mark_detonate): your ability hits leave a mark on the
+##                enemy hit (abilities/stack_marks.gd), up to `count`, lasting
+##                `duration` s. Your next hit (attack or ability) on an enemy
+##                with `count` marks detonates them for `amount` (+ per level
+##                + ratios) bonus damage (Sable's Mark).
+## magnetize (effect ferrous_skin): your ability hits magnetize enemies for
+##                `duration` s (abilities/magnetize.gd), and you get
+##                resist_per_enemy Kinetic Resist and Energy Resist for each
+##                enemy Voyager within `radius`, up to resist_cap (Ferrite).
+## afterimage (effect afterimage): every dash, blink or swap leaves an
+##                afterimage (entities/afterimage.gd) where it started, for
+##                `duration` s: a decoy that wastes the first enemy attack,
+##                shot or ability that lands on it (Redshift's Lag).
 ## escort_aura (with "always"): each allied Voyager who comes within `radius`
 ##                gets move_speed_pct and attack_speed_pct for `duration`
 ##                seconds and a shield of `amount` for as long, then can't get
@@ -186,8 +199,8 @@ extends Resource
 ##                abilities/combo_tracker.gd).
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal", "stack_marks", "magnetize", "afterimage") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -300,6 +313,10 @@ extends Resource
 @export var reflect_share_per_level := 0.0
 ## ally_lethal: how recent your shield on the ally must be.
 @export var shield_window := 3.0
+## ferrous_skin: Kinetic Resist and Energy Resist per enemy Voyager within
+## `radius`, and the most it can give.
+@export var resist_per_enemy := 0.0
+@export var resist_cap := 0.0
 
 @export_group("Signal and orbit Voyagers (BETA)")
 ## paired: share of the heals and shields you get that your Linked ally gets too.

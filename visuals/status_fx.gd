@@ -27,7 +27,8 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"looping", "fed", "night", "dual",
 	"taunted", "parrying", "jumping", "flaring",
 	"linked", "harmony", "broadcasting", "orbit_spin",
-	"focused", "reflecting", "ghosted", "veiled"]
+	"focused", "reflecting", "ghosted", "veiled",
+	"nightmarked", "magnetized"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -79,6 +80,10 @@ const FLAGS2 := {
 	"harmony": [17, "harmony_time"],
 	"broadcasting": [18, "broadcast_time"],
 	"orbit_spin": [19, "orbit_spin_time"],
+	# Sable, Ferrite and Redshift (bits 4-7): Sable's Mark and Ferrite's
+	# magnetize. The mark count rides on "marks" passive events (StackMarks).
+	"nightmarked": [4, "marks_time"],
+	"magnetized": [5, "magnet_time"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -125,6 +130,9 @@ const COLORS := {
 	"harmony": Color("7FE3FF"),
 	"broadcasting": Color("A8EEFF"),
 	"orbit_spin": Color("D9B36A"),
+	# Sable's Mark and Ferrite's magnetize ride on passive effect events
+	# online (StackMarks / Magnetize note_shown), not snapshot bits.
+	"nightmarked": Color("6F8DFF"), "magnetized": Color("E07A3A"),
 }
 
 var unit: Node3D
@@ -708,6 +716,41 @@ func _build(id: String) -> Node3D:
 				"life": 0.5, "speed": 0.0, "size": 0.14, "spin": true})
 			p.tangential_accel_min = 16.0
 			p.tangential_accel_max = 16.0
+		"nightmarked":
+			# Sable's Mark: up to three thin crescent blades hang over the head,
+			# one lit per mark; all three flare white-blue when the next hit
+			# detonates them. MarkPips shows the count.
+			var pips := MarkPips.new()
+			pips.name = "Pips"
+			n.add_child(pips)
+			for i in 3:
+				var blade := MeshInstance3D.new()
+				var bm := PrismMesh.new()
+				bm.size = Vector3(0.09, 0.32, 0.03)
+				blade.mesh = bm
+				blade.material_override = DarkRelay.glow_mat(c, 2.4)
+				blade.position = head + Vector3((float(i) - 1.0) * 0.22, 0.55, 0)
+				blade.rotation.z = PI + (float(i) - 1.0) * 0.35
+				pips.add_child(blade)
+			_emit(n, {"tex": "star", "col": Color(c, 0.7), "box": Vector3(0.3, 0.12, 0.3) * sc, "pos": head + Vector3(0, 0.55, 0),
+				"amount": 5, "life": 0.8, "speed": 0.1, "size": 0.1})
+		"magnetized":
+			# Ferrite's magnetize: rust-orange field rings pulling in toward the
+			# body and two small pole caps orbiting the chest.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "ring": [0.7 * sc, 0.75 * sc], "pos": chest, "amount": 6,
+				"life": 0.6, "speed": 0.0, "size": 0.3, "radial": -2.5})
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 2.4
+			n.add_child(spin)
+			for i in 2:
+				var cap := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.12, 0.12, 0.12)
+				cap.mesh = bm
+				cap.material_override = DarkRelay.glow_mat(c if i == 0 else Color("FF4A3A"), 2.2)
+				var ang := PI * i
+				cap.position = Vector3(cos(ang) * (unit.radius + 0.25), 1.1 * sc, sin(ang) * (unit.radius + 0.25))
+				spin.add_child(cap)
 		"branded":
 			# An acid-green chevron seared over the head, embers lifting off it:
 			# a Fixation Brand burns for its owner from the dark.
@@ -853,3 +896,22 @@ class Pulse extends Node:
 		for c in get_parent().get_children():
 			if c is MeshInstance3D:
 				c.scale = Vector3.ONE * k
+
+
+## Sable's Mark: lights one blade per mark on the unit (StackMarks), and
+## flares them all at a full set. Presentation only.
+class MarkPips extends Node3D:
+	var _t := 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		var sfx: Node = get_parent().get_parent() if get_parent() != null else null
+		var u = sfx.get("unit") if sfx != null else null
+		var n := StackMarks.shown_count(u)
+		var i := 0
+		for c in get_children():
+			if c is MeshInstance3D:
+				c.visible = i < n
+				var full := n >= 3
+				c.scale = Vector3.ONE * ((1.15 + 0.15 * sin(_t * 10.0)) if full else 1.0)
+				i += 1

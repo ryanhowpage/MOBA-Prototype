@@ -366,6 +366,28 @@ def m_thruster(P, s):  # Parsec: a riot-shield clank and a thruster boom
     clank = drive(osc(sweep(260, 140, 0.12), shape="square", pw=0.3), 2) * perc(int(SR * 0.12), decay=0.03) * 0.35
     boom = lp2(noise(d), sweep(1800, 250, d)) * env(n, 0.005, 0.1, 0.5, 0.25) * 0.5
     return mix(clank, at(boom, 0.05))
+def m_nightblade(P, s):  # Sable: a thin blade ring and a muffled cloak rustle
+    d = 0.3
+    n = int(SR * d)
+    ring = fm(np.full(n, 2400.0), 1.41, 0.7, 0.2) * perc(n, decay=0.06) * 0.25
+    cloak = bandpass(noise(d), 300, 1400) * env(n, 0.03, 0.08, 0.4, 0.12) * 0.35
+    return mix(ring, cloak)
+
+
+def m_filings(P, s):  # Ferrite: iron filings rattling into a magnetic hum
+    d = 0.4
+    n = int(SR * d)
+    rattle = mix(*[at(bandpass(noise(0.03), 2000, 6000) * perc(int(SR * 0.03), decay=0.008) * 0.6, k * 0.022) for k in range(10)])
+    hum = osc(np.full(n, 60.0 * P["pitch"]), shape="saw") * (0.6 + 0.4 * np.sin(np.linspace(0, 40, n))) * env(n, 0.05, 0.1, 0.6, 0.15) * 0.2
+    return mix(rattle * 0.5, lp2(hum, 700))
+
+
+def m_doppler(P, s):  # Redshift: a tone that slides down as it passes, with a ghost echo
+    d = 0.35
+    n = int(SR * d)
+    pass_by = osc(sweep(1400, 520, d), shape="sine") * env(n, 0.02, 0.1, 0.5, 0.15) * 0.3
+    ghost = at(osc(sweep(1400, 520, d), shape="sine") * env(n, 0.02, 0.1, 0.5, 0.15) * 0.12, 0.09)
+    return mix(pass_by, ghost)
 
 
 def m_icebelt(P, s):  # Oort: slow grinding ice and a low glacial creak, shards chiming
@@ -490,6 +512,9 @@ PROFILES = {
     "tachyon":  dict(pitch=1.1, wave="square", band=(2000, 8000), grit=0, tail=0.2, motif=m_chrono, mg=0.85),
     "quasar":   dict(pitch=0.75, wave="fm", fmr=2.0, band=(800, 6000), grit=0, tail=0.4, motif=m_quasar, mg=0.9),
     "solstice": dict(pitch=1.05, wave="sine", band=(1500, 7000), grit=0, tail=0.4, motif=m_sunmoon, mg=0.85),
+    "sable":    dict(pitch=1.05, wave="tri", band=(1200, 6000), grit=0, tail=0.2, motif=m_nightblade, mg=0.9),
+    "ferrite":  dict(pitch=0.6, wave="fm", fmr=0.5, band=(400, 3000), grit=3, tail=0.25, motif=m_filings, mg=0.9),
+    "redshift": dict(pitch=1.2, wave="saw", band=(2000, 8000), grit=0, tail=0.3, motif=m_doppler, mg=0.9),
     "crucible": dict(pitch=0.5, wave="saw", band=(250, 2000), grit=0, tail=0.3, motif=m_slag, mg=0.9),
     "comet":    dict(pitch=1.3, wave="tri", band=(3000, 10000), grit=0, tail=0.3, motif=m_comet, mg=0.9),
     "magnetar": dict(pitch=0.75, wave="fm", fmr=1.41, band=(400, 3000), grit=0, tail=0.35, motif=m_field, mg=0.9),
@@ -894,6 +919,26 @@ def k_jump(P, d):
     m = int(SR * 0.4)
     crash = mix(drive(osc(sweep(120, 30, 0.4), shape="sine"), 4) * perc(m, decay=0.15), lp2(noise(0.4), 3000) * perc(m, decay=0.05) * 0.7)
     return mix(launch, at(whistle, up), at(crash, up + fall))
+def k_nightfall(P, d):  # Sable, Dead of Night: the light drops out, then every mark cuts at once
+    n = int(SR * d)
+    drop = lp2(noise(d), sweep(5000, 200, d)) * env(n, 0.01, 0.2, 0.3, 0.3) * 0.5
+    cuts = mix(*[at(highpass(noise(0.05), 3000) * perc(int(SR * 0.05), decay=0.012) * 0.7, d * 0.45 + k * 0.035) for k in range(5)])
+    return mix(drop, cuts)
+
+
+def k_slam_magnet(P, d):  # Ferrite, Slam: a magnetic suck-in that ends in a heavy clang
+    n = int(SR * d)
+    suck = osc(sweep(60, 220, d * 0.6), shape="saw") * env(int(SR * d * 0.6), 0.2, 0.1, 0.8, 0.05) * 0.35
+    clang = fm(np.full(int(SR * 0.5), 180.0 * P["pitch"]), 2.76, 2.2) * perc(int(SR * 0.5), decay=0.15) * 0.6
+    thud = lp2(noise(0.15), 400) * perc(int(SR * 0.15), decay=0.05) * 1.2
+    return mix(lp2(suck, 1500), at(clang, d * 0.6), at(thud, d * 0.6))
+
+
+def k_light_delay(P, d):  # Redshift, Light Delay: a ticking ring that winds down, then a bright crack
+    n = int(SR * d)
+    ticks = mix(*[at(osc(np.full(int(SR * 0.03), 2600.0 - k * 180), shape="sine") * perc(int(SR * 0.03), decay=0.01) * 0.3, k * d / 9) for k in range(8)])
+    crack = mix(highpass(noise(0.12), 2500) * perc(int(SR * 0.12), decay=0.03), osc(sweep(3000, 400, 0.25), shape="sine") * perc(int(SR * 0.25), decay=0.08) * 0.4)
+    return mix(ticks, at(crack, d * 0.85))
 
 
 def k_lend(P, d):
@@ -1145,6 +1190,8 @@ KINDS = {
     "ally_swap": (k_swap, 0.4), "quantum_pair": (k_entangle, 0.9), "bounce_signal": (k_bounce, 0.45),
     "broadcast": (k_broadcast, 0.9), "planet_align": (k_align, 0.4), "planet_spin": (k_orbit_spin, 0.6),
     "grand_orrery": (k_orrery, 0.9),
+    "mark_step": (k_blink, 0.4), "nightfall": (k_area, 0.8), "rail_slide": (k_dash, 0.5),
+    "slip": (k_dash, 0.32), "image_swap": (k_blink, 0.38), "light_delay": (k_field, 0.8),
     "pet_leap": (k_engage, 0.5), "pet_frenzy": (k_haste, 0.5), "pet_heel": (k_shield, 0.7), "pet_grow": (k_area, 0.6),
     "supply_drop": (k_drop, 0.75), "sight_boost": (k_sonar, 0.7), "fortify": (k_fortify, 0.55),
     "ram": (k_ram, 0.55), "anchor": (k_anchor, 0.8), "gather": (k_gather, 0.6),
@@ -1168,6 +1215,9 @@ OWN_ABILITIES = {
     "tachyon": {"E": (k_blink, 0.3)},
     # Lyra's Static is a silencing line, not Ion's storm: a short jam burst.
     "lyra": {"E": (k_cone, 0.4)},
+    "sable": {"R": (k_nightfall, 0.8)},
+    "ferrite": {"E": (k_dash, 0.5), "R": (k_slam_magnet, 0.8)},
+    "redshift": {"E": (k_blink, 0.38), "R": (k_light_delay, 0.9)},
 }
 
 
@@ -1345,6 +1395,27 @@ def p_dash_guard(P):  # Parsec, Momentum Guard: shield plates lock after a dash
     lock = drive(osc(sweep(300, 180, 0.1), shape="square", pw=0.3), 2) * perc(int(SR * 0.1), decay=0.025) * 0.4
     hum = V(P, np.full(n, 220.0)) * env(n, 0.02, 0.1, 0.4, 0.15) * 0.25
     return space(mix(lock, at(hum, 0.04)), P["tail"] * 0.5)
+def p_mark_detonate(P):  # Sable, Mark at three: a sharp triple blade ring
+    return space(mix(*[at(fm(np.full(int(SR * 0.2), f), 1.41, 0.9) * perc(int(SR * 0.2), decay=0.05) * 0.35, t)
+                       for f, t in [(1800, 0.0), (2400, 0.04), (3200, 0.08)]]), P["tail"] * 0.5)
+
+
+def p_repel(P):  # Ferrite, Polarity Shield repel: a magnetic snap and a push
+    snap = fm(np.full(int(SR * 0.18), 300.0), 3.0, 2.0) * perc(int(SR * 0.18), decay=0.04) * 0.5
+    push = lp2(noise(0.25), sweep(3000, 500, 0.25)) * perc(int(SR * 0.25), decay=0.08) * 0.4
+    return space(mix(snap, push), P["tail"] * 0.5)
+
+
+def p_image(P):  # Redshift, Lag: a faint doppler ghost left behind
+    return space(m_doppler(P, 1.0) * 0.6, P["tail"] * 0.6)
+
+
+def p_image_swap(P):  # Redshift, Recall Image: two blinks folding into one
+    return space(mix(k_blink(P, 0.3) * 0.6, at(osc(sweep(500, 1500, 0.15), shape="sine") * perc(int(SR * 0.15), decay=0.05) * 0.3, 0.08)), P["tail"] * 0.5)
+
+
+def p_image_pop(P):  # Redshift, an afterimage struck: glassy light breaking
+    return space(mix(*[at(bandpass(noise(0.04), 4000, 9000) * perc(int(SR * 0.04), decay=0.01) * 0.5, k * 0.02) for k in range(5)]), P["tail"] * 0.4)
 
 
 def p_belt_break(P):  # Oort, a shard stops a shot: a sharp ice crack and a falling tinkle
@@ -1457,6 +1528,9 @@ PASSIVES = {
     "tachyon": {"passive_prefire": p_prefire},
     "quasar": {"passive_core_full": p_core_full, "passive_core_spent": p_core_spent},
     "solstice": {"passive_day": p_day, "passive_night": p_night, "passive_dual": p_dual},
+    "sable": {"passive_detonate": p_mark_detonate},
+    "ferrite": {"passive_repel": p_repel},
+    "redshift": {"passive_afterimage": p_image, "passive_image_swap": p_image_swap, "passive_image_pop": p_image_pop},
 }
 
 

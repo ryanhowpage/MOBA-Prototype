@@ -1191,3 +1191,55 @@ GLYPHS.update({
   S('<circle cx="64" cy="44" r="12"/><path d="M46,62 L82,62 L78,104 L50,104 Z"/>', 3)
   + L('<path d="M30,40 Q40,32 50,40 M78,40 Q88,32 98,40"/>', 2.4),
 })
+
+
+GLYPHS.update({
+# Sable: Halcyon assassin, night marks and a blade.
+"sable_passive":
+  S('<circle cx="64" cy="60" r="30"/>', 3) + F('<path d="M64,34 Q48,60 64,86 Q54,60 64,34 Z"/>', "ACC")
+  + DOT(40, 100, 4, "ACC") + DOT(56, 100, 4, "ACC") + DOT(72, 100, 4),
+"sable_q":
+  L('<path d="M24,92 Q40,30 104,26"/>', 4, "ACC") + L('<path d="M30,98 Q52,46 108,42"/>', 2.2)
+  + S('<path d="M20,104 L30,94 L34,98 L24,108 Z"/>', 3),
+"sable_w":
+  S('<path d="M22,96 L84,34 L94,44 L32,106 Z"/>', 3) + F('<path d="M84,34 L104,22 L94,44 Z"/>', "ACC")
+  + L('<path d="M30,70 L44,70 M40,58 L54,58"/>', 2, "ACC"),
+"sable_e":
+  RING(40, 80, 14, 2, "ACC", "3 4") + arrow(50, 70, 86, 38, 3, "WHT", 9)
+  + S('<circle cx="94" cy="32" r="10"/>', 3) + DOT(94, 32, 3, "ACC"),
+"sable_r":
+  HALO(64, 58, 40) + F('<path d="M84,24 A36,36 0 1,0 98,72 A28,28 0 1,1 84,24 Z"/>', "ACC")
+  + L('<path d="M30,96 L52,74 M50,104 L70,82 M70,104 L88,86"/>', 3),
+# Ferrite: Kestrel engage, iron and magnetism.
+"ferrite_passive":
+  S(f'<path d="{MAGNET}"/>', 3) + F('<rect x="36" y="30" width="16" height="10"/><rect x="76" y="30" width="16" height="10"/>', "ACC")
+  + L('<path d="M24,58 L30,62 M104,58 L98,62 M20,80 L28,80 M108,80 L100,80"/>', 2.4),
+"ferrite_q":
+  S(hexa(80, 46, 20), 3) + L('<path d="M70,40 L82,52 L90,42"/>', 2, "ACC")
+  + L('<path d="M18,96 L52,66 M28,106 L58,78 M14,82 L44,58"/>', 2.6, "ACC"),
+"ferrite_w":
+  S(f'<path d="{SHIELD}"/>', 4) + L('<path d="M46,50 L82,50 M46,64 L82,64"/>', 2.6, "ACC")
+  + F('<path d="M56,74 L72,74 L72,90 L64,96 L56,90 Z"/>', "WHT"),
+"ferrite_e":
+  L('<path d="M14,90 L102,40 M20,100 L108,50"/>', 2.4, "ACC") + S('<rect x="42" y="60" width="26" height="18" rx="3" transform="rotate(-30 55 69)"/>', 3)
+  + arrow(74, 54, 100, 40, 3, "WHT", 9),
+"ferrite_r":
+  ZONE(64, 90, 44, 14) + S('<path d="M40,30 L88,30 L88,52 L40,52 Z"/>', 4) + L('<path d="M64,52 L64,78"/>', 5)
+  + arrow(22, 70, 44, 80, 2.6, "ACC", 7) + arrow(106, 70, 84, 80, 2.6, "ACC", 7),
+# Redshift: Drifter assassin, afterimages and slow light.
+"redshift_passive":
+  F('<path d="M44,30 L60,30 L52,98 L36,98 Z"/>', "ACC") + S('<path d="M70,30 L86,30 L78,98 L62,98 Z"/>', 3)
+  + L('<path d="M20,64 L32,64 M16,76 L30,76"/>', 2),
+"redshift_q":
+  L('<path d="M14,64 L90,64"/>', 3, "ACC") + L('<path d="M20,52 L70,52 M20,76 L70,76"/>', 1.8)
+  + F('<path d="M90,52 L112,64 L90,76 Z"/>', "WHT"),
+"redshift_w":
+  L('<path d="M20,40 L60,40 M14,58 L66,58 M20,76 L60,76"/>', 2.6, "ACC")
+  + S('<path d="M70,30 L104,58 L70,86 L80,58 Z"/>', 3),
+"redshift_e":
+  S('<circle cx="36" cy="70" r="12"/>', 3) + RING(92, 44, 12, 2, "ACC", "3 3")
+  + L('<path d="M46,58 Q64,30 84,36"/>', 2.6) + L('<path d="M82,56 Q64,84 46,80"/>', 2.6, "ACC"),
+"redshift_r":
+  RING(64, 58, 40, 2, "ACC", "4 5") + RING(64, 58, 26, 2.4, "ACC") + S('<circle cx="64" cy="58" r="12"/>', 3)
+  + L('<path d="M64,58 L64,38 M64,58 L78,64"/>', 2.6),
+})

@@ -3,6 +3,19 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Three new Voyagers: Sable, Ferrite and Redshift",
+			"notes": [
+				"New Voyager: Sable, The Night Watch (Halcyon assassin). Passive Mark: her abilities mark enemies for 6 s; her next hit on an enemy with three marks bursts them for 60 (+6 a level) +60% KIN kinetic damage. Q Cut: a short blade arc. W Throw: a thrown blade skillshot. E Step: dash onto a marked enemy near the cursor and add a mark on arrival. R Dead of Night: every marked enemy within 10 m takes damage for each mark on them, and marks stop running out while it plays.",
+				"New Voyager: Ferrite, The Iron Hull (Kestrel engage). Passive Ferrous Skin: his abilities magnetize enemies for 4 s, and he gains 2 Kinetic Resist and Energy Resist for each enemy Voyager within 6 m (up to 10). Q Ore Throw: an energy skillshot that magnetizes. W Polarity Shield: a shield; magnetized enemies who hit him while it holds are slowed 25% for 1.5 s. E Rail Slide: dash onto a magnetized enemy within 10 m. R Slam: after 0.5 s, stuns magnetized enemies in 8 m for 0.75 s and deals 150/250/350 +60% NRG energy damage to them only.",
+				"New Voyager: Redshift, The Afterimage (Drifter assassin). Passive Lag: every dash leaves an afterimage where she started for 1.5 s; it looks like her and wastes the first enemy hit on it, then pops. Q Slip: dash 4 m and cut everything on the path; resets on a takedown. W Blur: 35/40/45% move speed for 2 s. E Recall Image: swap places with her afterimage. R Light Delay: mark an enemy; 2 s later they take 150/250/350 +120% bonus KIN kinetic damage, +30% for each Slip that hit them meanwhile.",
+				"Kit changes from the roadmap: Sable's R is named Dead of Night (Wane already has Nightfall), and Step marks on arrival instead of dealing damage. Ferrous Skin gives both Kinetic Resist and Energy Resist. Redshift's Blur is plain move speed, since Voyagers already walk through units. Bots aren't fooled by afterimages, though bots and towers may still shoot them.",
+				"Each of the three has its own model, four cast animations, a death animation, ability effects, sounds, icons, a portrait, talents, item builds and bot play, and all of it works online. New status looks: Night-marked (pips over the target) and Magnetized.",
+				"Bug fix: ability tooltips now show bonus Kinetic ratios (for example Corvid's and Sable's \"+90% bonus KIN\"). They were added to the damage but left out of the text.",
+				"Network protocol 55: BETA servers and clients must both be this build."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "New Voyagers: Photon, Albedo and Mirage",
 			"notes": [
 				"Photon (Marksman) joins the BETA: Place Mirror sets up to two mirrors, Focus speeds up attacks and makes every auto bounce off a mirror, Lightstep teleports to a mirror, and Laser fires a long beam after a short telegraph that splits at every mirror it passes. Passive Reflection: autos that pass a mirror bounce half their damage to a nearby enemy.",

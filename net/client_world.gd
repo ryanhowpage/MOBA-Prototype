@@ -353,6 +353,12 @@ func _make_unit(d: Dictionary):
 			nb_item.effect_params = {"sight_radius": d.sight, "hits_to_kill": d.max_hp}
 			u = NullBuoy.new()
 			u.configure(team, null, nb_item)
+		"afterimage":
+			var ai_data := DedicatedServer.load_champion(str(d.get("data", "")))
+			if ai_data == null:
+				return null
+			u = Afterimage.new()
+			u.setup_puppet(team, ai_data, str(d.name), float(d.get("life", 1.5)))
 		"ward":
 			var item := ItemData.new()
 			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}

@@ -298,6 +298,16 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No debris in range"
 	if a.kind == "mirror_step" and Mirror.nearest(caster, point, a.cast_range) == null:
 		return "No mirror in range"
+	if a.kind == "mark_step" and StackMarks.nearest_marked(caster, point, a.cast_range) == null:
+		return "No marked enemy in range"
+	if a.kind == "nightfall" and StackMarks.marked_enemies(caster, caster.global_position, a.radius).is_empty():
+		return "No marked enemy in range"
+	if a.kind == "rail_slide" and Magnetize.nearest(caster, point, a.cast_range) == null:
+		return "No magnetized enemy in range"
+	if a.kind == "image_swap" and not Afterimage.has_live(caster):
+		return "No afterimage"
+	if a.kind == "light_delay" and strike_target(caster, point, a.cast_range) == null:
+		return "No enemy Voyager in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
 	return DuelKits.why_no_target(caster, a, point)
@@ -623,6 +633,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Relics.on_support(caster, caster, "shield")
 			if a.root_duration > 0.0:
 				_root_around(caster, a)
+			if a.magnet_slow_pct > 0.0 and "magnet_shield" in caster:
+				# Polarity Shield: magnetized attackers are slowed while it lasts.
+				caster.magnet_shield = a
+				caster.magnet_shield_until = Game.match_time + a.duration
 			if a.shield_burst_share > 0.0 and "shell_burst" in caster:
 				caster.shell_burst = a
 				caster.shell_burst_until = Game.match_time + a.duration + 0.1
@@ -1036,6 +1050,35 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
 				if t != caster and caster.has_method("on_support"):
 					caster.on_support(t)
+		"mark_step":
+			var t = StackMarks.nearest_marked(caster, point, a.cast_range)
+			if t != null:
+				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._mark_step_land(caster, t, a))
+		"nightfall":
+			nightfall(caster, a)
+		"rail_slide":
+			var t = Magnetize.nearest(caster, point, a.cast_range)
+			if t != null:
+				dash_to_unit(caster, t, maxf(a.speed, 12.0), func(): AbilityRunner._rail_slide_land(caster, t, a))
+		"slip":
+			var dest := origin + dir * a.cast_range
+			caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 12.0), func(): AbilityRunner._slip_land(caster, origin, a))
+		"image_swap":
+			Afterimage.swap(caster)
+		"light_delay":
+			var t = strike_target(caster, point, a.cast_range)
+			if t != null:
+				var mark := Construct.new()
+				mark.kind = "delay"
+				mark.caster = caster
+				mark.team = caster.team
+				mark.ability = a
+				mark.target = t
+				mark.duration = maxf(a.delay, 0.1)
+				mark.amount = scaled_damage(caster, a)
+				Game.world.add_child(mark)
+				mark.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
+				Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			var bdir := dir
@@ -1724,3 +1767,88 @@ static func planet_spin(caster, a: AbilityData) -> void:
 		u.apply_haste(a.move_speed_pct, 0.0, a.duration)
 		CrewPassives.on_buff(caster, u, a)
 		Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
+# ------------------------------------------------- roadmap Voyagers (BETA)
+
+## Step: arrived beside a marked enemy; add marks_on_arrive more.
+static func _mark_step_land(caster, t, a: AbilityData) -> void:
+	if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
+		return
+	caster.face_point(t.global_position)
+	if a.marks_on_arrive > 0 and caster.has_method("add_marks"):
+		caster.add_marks(t, a.marks_on_arrive)
+	Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})
+
+
+## Dead of Night: every marked enemy within `radius` takes, per mark,
+## the ability's damage plus a 1/count share of the Mark detonation.
+static func nightfall(caster, a: AbilityData) -> void:
+	var per := scaled_damage(caster, a)
+	var share := 0.0
+	var p = caster.data.passive if caster.get("data") != null and caster.data != null else null
+	if p != null and p.trigger == "stack_marks":
+		share = p.amount_for(caster) / float(maxi(p.count, 1))
+	caster.set("marks_paused", true)
+	for e in StackMarks.marked_enemies(caster, caster.global_position, a.radius):
+		var n := StackMarks.consume(caster, e)
+		if n <= 0:
+			continue
+		Game.emit_fx("passive", caster, null, {"target": e, "effect": "detonate"})
+		hit(caster, e, (per + share) * n, a)
+	caster.set("marks_paused", false)
+
+
+## Rail Slide: arrived beside a magnetized enemy; refresh its charge.
+static func _rail_slide_land(caster, t, a: AbilityData) -> void:
+	if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
+		return
+	caster.face_point(t.global_position)
+	var p = caster.data.passive if caster.get("data") != null and caster.data != null else null
+	Magnetize.apply(caster, t, p.duration if p != null and p.duration > 0.0 else 4.0)
+	Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})
+
+
+## Slip: the dash from `from` ended; every enemy within `width` of the path
+## takes one hit. A hit on Light Delay's target makes it land harder.
+static func _slip_land(caster, from: Vector3, a: AbilityData) -> void:
+	if not is_instance_valid(caster) or not caster.alive:
+		return
+	var to: Vector3 = caster.global_position
+	var dmg := scaled_damage(caster, a)
+	for e in Game.enemies_of(caster.team):
+		if not (is_instance_valid(e) and e.alive and e.targetable) or e.is_structure or e.is_ward:
+			continue
+		if _seg_dist(from, to, e.global_position) > a.width + e.radius:
+			continue
+		hit(caster, e, dmg, a)
+		for c in Construct.of_kind("delay", caster):
+			if c.target == e:
+				c.note_slip()
+
+
+## Distance on the ground from `p` to the segment `a`-`b`.
+static func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> float:
+	var ab := Vector2(b.x - a.x, b.z - a.z)
+	var ap := Vector2(p.x - a.x, p.z - a.z)
+	var l := ab.length_squared()
+	var t := 0.0 if l < 0.0001 else clampf(ap.dot(ab) / l, 0.0, 1.0)
+	return (ap - ab * t).length()
+
+
+## Light Delay lands: the caster reappears behind `t` (on the side away from
+## where it stands now) and hits it, +slip_bonus per Slip hit meanwhile.
+static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int) -> void:
+	if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
+		return
+	var away := Vector3(t.global_position.x - caster.global_position.x, 0.0, t.global_position.z - caster.global_position.z)
+	if away.length() < 0.05:
+		away = Vector3(sin(t.rotation.y), 0.0, cos(t.rotation.y)) * -1.0
+	var dest: Vector3 = t.global_position + away.normalized() * (t.radius + caster.radius + 0.3)
+	dest = Game.clamp_near(t.global_position, dest)
+	if caster.has_method("note_dash"):
+		caster.note_dash()
+	caster.dashing = false
+	caster.global_position = Vector3(dest.x, caster.global_position.y, dest.z)
+	caster._last_pos = caster.global_position
+	caster.move_target = null
+	caster.face_point(t.global_position)
+	hit(caster, t, base * (1.0 + a.slip_bonus * float(slips)), a)

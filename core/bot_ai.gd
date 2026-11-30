@@ -1059,6 +1059,17 @@ func _try_abilities(hp_ratio: float) -> bool:
 					var lead := dist / maxf(a.speed, 0.1)
 					return champ.cast(k, _predict(lead))
 			"area":
+				if a.magnetized_only:
+					# Ferrite's Slam: only for magnetized enemy Voyagers in reach
+					# (or a crowd of magnetized minions).
+					var champs := 0
+					var caught := Magnetize.magnetized_near(champ, champ.global_position, a.radius - 0.5)
+					for u in caught:
+						if u.is_champion:
+							champs += 1
+					if champs >= 1 or caught.size() >= 4:
+						return champ.cast(k, champ.global_position)
+					continue
 				if a.cast_range <= 0.0 and a.stun_duration > 0.0 and a.self_shield > 0.0:
 					# A stun slam on itself (Coil's Polar Slam): save it for an
 					# enemy Voyager within 2 m (4 m with Attract's pull-in), so
@@ -1202,6 +1213,56 @@ func _try_abilities(hp_ratio: float) -> bool:
 							break
 					if alone:
 						return champ.cast(k, enemy.global_position)
+			"mark_step":
+				# Sable's Step: onto a marked enemy, when the fight looks good.
+				var mt = StackMarks.nearest_marked(champ, enemy.global_position, a.cast_range)
+				if mt != null and hp_ratio > 0.35 and (mt.hp < mt.max_hp * 0.5 or _numbers_advantage() >= 0) \
+						and Game.flat_dist(champ.global_position, mt.global_position) > champ.attack_range + 1.0 \
+						and not _in_enemy_tower_range(mt.global_position, 1.0):
+					return champ.cast(k, mt.global_position)
+			"nightfall":
+				# Dead of Night: cash in once enough marks are up (a full set on a
+				# Voyager, or several marks around), or to finish a marked Voyager.
+				var marks := 0
+				var best := 0
+				var finish := false
+				for e in StackMarks.marked_enemies(champ, champ.global_position, a.radius - 0.5):
+					var n := StackMarks.count(champ, e)
+					marks += n
+					if e.is_champion:
+						best = maxi(best, n)
+						finish = finish or e.hp < e.max_hp * 0.3
+				if best >= 3 or (best >= 1 and finish) or marks >= 5:
+					return champ.cast(k, champ.global_position)
+			"rail_slide":
+				# Ferrite's Rail Slide: engage a magnetized enemy when not outnumbered.
+				var mt = Magnetize.nearest(champ, enemy.global_position, a.cast_range)
+				if mt != null and mt.is_champion and hp_ratio > 0.4 and _numbers_advantage() >= 0 \
+						and Game.flat_dist(champ.global_position, mt.global_position) > 2.5 \
+						and not _in_enemy_tower_range(mt.global_position, 1.0):
+					return champ.cast(k, mt.global_position)
+			"slip":
+				# Redshift's Slip: dash through an enemy in reach (it also leaves
+				# an afterimage behind).
+				if dist <= a.cast_range + enemy.radius and hp_ratio > 0.3 \
+						and (not _in_enemy_tower_range(enemy.global_position, 0.0) or enemy.hp < enemy.max_hp * 0.25):
+					var through: Vector3 = enemy.global_position - champ.global_position
+					through.y = 0.0
+					return champ.cast(k, enemy.global_position + through.normalized() * 1.5)
+			"image_swap":
+				# Recall Image: back to the afterimage to escape when hurt, or to
+				# jump on a low enemy that is closer to it.
+				var img = Afterimage.live_of(champ)
+				if img != null:
+					var img_d: float = Game.flat_dist(img.global_position, enemy.global_position)
+					if (hp_ratio < 0.35 and img_d > dist + 2.0) or (enemy.is_champion and enemy.hp < enemy.max_hp * 0.3 and img_d < dist - 1.5):
+						return champ.cast(k, img.global_position)
+			"light_delay":
+				# Light Delay: mark an enemy Voyager in reach for a kill or a good fight.
+				if enemy.is_champion and dist <= a.cast_range and hp_ratio > 0.35 \
+						and (enemy.hp < enemy.max_hp * 0.6 or _numbers_advantage() >= 0) \
+						and not _in_enemy_tower_range(enemy.global_position, 0.0):
+					return champ.cast(k, enemy.global_position)
 			"wall":
 				# Block their shots: a wall between us and an enemy Voyager.
 				if enemy.is_champion and dist <= 10.0 and dist >= 3.0:
@@ -2440,10 +2501,16 @@ func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
-		if a.kind in ["dash", "blink"] and champ.can_cast(k):
+		if a.kind in ["dash", "blink", "slip"] and champ.can_cast(k):
 			# A backward dash (Step Back, Recoil) goes away from its aim.
 			champ.cast(k, champ.global_position * 2.0 - home if a.backward else home)
 			return
+		if a.kind == "image_swap" and champ.can_cast(k) and _enemy_valid():
+			# Back to an afterimage that is farther from the enemy.
+			var img = Afterimage.live_of(champ)
+			if img != null and Game.flat_dist(img.global_position, enemy.global_position) > Game.flat_dist(champ.global_position, enemy.global_position) + 2.0:
+				champ.cast(k, img.global_position)
+				return
 		if a.kind == "haste" and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
 		if a.kind in ["shield", "pet_heel", "scatter", "mirror_plate", "decoy"] and champ.can_cast(k):

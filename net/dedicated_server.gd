@@ -188,7 +188,9 @@ signal disconnected
 ## 54: Photon, Albedo and Mirage: "mirror", "light_beam" and "dome" effects, the
 ##     "decoy" unit kind, and FLAGS2 bits 12-15 (focused, reflecting,
 ##     ghosted, veiled).
-const PROTOCOL_VERSION := 54
+## 55: "afterimage" units (Redshift) and FLAGS2 "nightmarked" (Sable) and
+##     "magnetized" (Ferrite).
+const PROTOCOL_VERSION := 55
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1522,6 +1524,11 @@ func _describe(u) -> Dictionary:
 		d.life = u.life
 		d.max_life = u.max_life
 		d.sight = u.sight_radius
+	elif u is Afterimage:
+		# Redshift's Lag: a decoy with its owner's look (and name).
+		d.kind = "afterimage"
+		d.data = u._data.resource_path if u._data != null else ""
+		d.life = u.life
 	else:
 		d.radius = u.radius
 		d.max_hp = u.max_hp

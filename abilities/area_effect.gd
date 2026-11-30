@@ -58,6 +58,9 @@ func _explode() -> void:
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward:
 			continue
+		# Ferrite's Slam: only enemies its caster has magnetized.
+		if ability != null and ability.magnetized_only and not Magnetize.is_on(e, caster):
+			continue
 		if Game.flat_dist(global_position, e.global_position) <= radius + e.radius:
 			AbilityRunner.hit(caster, e, damage, ability)
 			caught.append(e)
