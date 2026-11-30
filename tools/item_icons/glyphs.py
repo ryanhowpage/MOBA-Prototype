@@ -354,3 +354,40 @@ GLYPHS.update({
   CRESCENT + S('<path d="M46,96 L58,40 L70,96 Z"/>') + L('<path d="M36,46 Q58,24 80,46 M42,54 Q58,38 74,54"/>', 2.5, "ACC")
   + DOT(58, 40, 4)),
 })
+
+# ---- mana items (Coolant Loop line, Charged Edge line, Reservoir Plating)
+GLYPHS.update({
+"coolant_loop": ("component", "enchanter",
+  S('<path d="M64,26 A38,30 0 1 1 63.9,26 Z M64,42 A22,16 0 1 0 64.1,42 Z" fill-rule="evenodd"/>')
+  + L('<path d="M34,56 L46,56 M82,72 L94,72"/>', 2.2, "ACC")
+  + S('<path d="M64,62 Q74,78 64,88 Q54,78 64,62 Z"/>') + HALO(64, 78, 14) + DOT(64, 80, 3)),
+"charged_edge": ("advanced", "marksman",
+  S('<path d="M50,74 L92,24 L104,20 L100,34 L58,82 Z"/>')
+  + S('<rect x="26" y="78" width="30" height="20" rx="4" transform="rotate(-45 41 88)"/>')
+  + L('<path d="M34,92 L40,86 M40,98 L46,92"/>', 3)
+  + L('<path d="M96,30 L84,44 L90,46 L76,60"/>', 2) + HALO(40, 88, 14)),
+"reactor_loop": ("advanced", "mage",
+  '<circle cx="64" cy="64" r="40" fill="none" stroke="ACC" stroke-width="5" filter="url(#g1)"/>'
+  + L('<path d="M64,18 L64,30 M64,98 L64,110 M18,64 L30,64 M98,64 L110,64"/>', 3, "ACC")
+  + S('<path d="M64,44 L81,54 L81,74 L64,84 L47,74 L47,54 Z"/>') + HALO(64, 64, 20) + DOT(64, 64, 5)),
+"arc_driver": ("completed", "marksman",
+  S('<path d="M16,60 L80,60 L88,54 L110,54 L110,68 L88,68 L82,74 L52,74 L46,96 L34,96 L38,74 L16,74 Z"/>')
+  + S('<rect x="52" y="40" width="24" height="14" rx="3"/>')
+  + L('<path d="M58,44 L58,50 M64,44 L64,50 M70,44 L70,50"/>', 2)
+  + L('<path d="M110,40 L100,50 L108,52 L98,62 M110,82 L102,74"/>', 2.2) + DOT(110, 61, 4) + HALO(110, 61, 14)),
+"thermal_cutter": ("completed", "fighter",
+  S('<path d="M30,34 L94,34 L102,46 L94,70 L44,70 L44,58 L30,58 Z"/><rect x="50" y="70" width="14" height="36" rx="4"/>')
+  + L('<path d="M42,46 L88,46"/>', 1.8, "ACC")
+  + L('<path d="M70,82 Q76,90 70,98 Q64,106 70,114 M86,80 Q92,88 86,96 Q80,104 86,112"/>', 2.4)
+  + HALO(57, 82, 12)),
+"coolant_halo": ("completed", "enchanter",
+  '<ellipse cx="64" cy="40" rx="40" ry="12" fill="none" stroke="ACC" stroke-width="5" filter="url(#g1)"/>'
+  + S('<circle cx="64" cy="76" r="22"/>') + HALO(64, 76, 26)
+  + '<circle cx="64" cy="76" r="9" fill="VOID" stroke="WHT" stroke-width="3" filter="url(#g1)"/>' + DOT(64, 76, 3.5)
+  + S('<path d="M30,92 Q36,102 30,108 Q24,102 30,92 Z M98,92 Q104,102 98,108 Q92,102 98,92 Z"/>')),
+"reservoir_plating": ("completed", "tank",
+  S('<path d="M64,18 L100,30 L100,64 Q100,94 64,110 Q28,94 28,64 L28,30 Z"/>')
+  + L('<path d="M64,18 L64,110"/>', 1.6, "ACC")
+  + S('<rect x="44" y="46" width="40" height="28" rx="5"/>')
+  + L('<path d="M54,52 L54,68 M64,52 L64,68 M74,52 L74,68"/>', 4) + HALO(64, 60, 20)),
+})

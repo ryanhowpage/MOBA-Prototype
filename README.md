@@ -537,6 +537,7 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Vital Cell | Component | 400 | | +150 health | Health |
 | Mag Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
 | Charge Cell | Component | 350 | | +250 mana | Mana |
+| Coolant Loop | Component | 300 | | +1.0 mana/s | Mana regen |
 | Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
 | Targeting Lens | Component | 400 | | +12% crit chance | Attack crit chance |
 | Overload Coil | Component | 450 | | +10% spell crit chance | Spell crit chance |
@@ -547,6 +548,8 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Autoloader | Advanced | 750 | Vibro Knife, Servo Gloves | +12 KIN, +15% attack speed | Kinetic and attack speed |
 | Focus Matrix | Advanced | 800 | Flux Cell, Tempo Chip | +22 NRG, +12 ability haste | Energy and ability haste |
 | Flux Battery | Advanced | 850 | Flux Cell, Charge Cell | +22 NRG, +300 mana | Energy and mana |
+| Charged Edge | Advanced | 800 | Vibro Knife, Charge Cell | +15 KIN, +250 mana | Kinetic and mana |
+| Reactor Loop | Advanced | 800 | Flux Cell, Coolant Loop | +20 NRG, +1.2 mana/s | Energy and mana regen |
 | Pulse Repeater | Completed | 1450 | Autoloader, Servo Gloves | +50% attack speed, +15 KIN | Attack much faster |
 | Hull Piercer | Completed | 1450 | Vibro Knife, Tungsten Slug | +35 KIN, 35% kinetic pen | Pierce through enemy Kinetic Resist |
 | Quantum Shiv | Completed | 1600 | Tempo Knife, Tungsten Slug | +30 KIN, +18 kinetic pen, +10 ability haste | Cut through light Kinetic Resist |
@@ -565,6 +568,10 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Drift Thrusters | Completed (boots) | 900 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
 | Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 KIN, +16% lifesteal | Heal big from attacks |
 | Fusion Lattice | Completed | 1250 | Flux Battery | +450 mana, +2.0 mana/s, +35 NRG | Never run out of mana |
+| Coolant Halo | Completed | 1350 | Reactor Loop, Coolant Loop | +45 NRG, +3.0 mana/s | Spell power, steady mana |
+| Arc Driver | Completed | 1450 | Charged Edge, Tempo Chip | +30 KIN, +350 mana, +15 ability haste | Kinetic casters with deep tanks |
+| Thermal Cutter | Completed | 1400 | Breach Knife, Coolant Loop | +20 KIN, +200 health, +2.0 mana/s | Brawl without running dry |
+| Reservoir Plating | Completed | 1350 | Vital Cell, Charge Cell, Flak Vest | +250 health, +20 Kinetic Resist, +300 mana | Tanky with mana to spare |
 | Cycle Edge | Completed | 1350 | Tempo Knife, Tempo Chip | +30 KIN, +20 ability haste, +1.0 mana/s | Hit hard, cast often |
 | Riot Gauntlet | Completed | 1500 | Breach Knife, Flak Vest | +20 KIN, +30 Kinetic Resist, +150 health | Hit back and hold ground |
 | Polarity Edge | Completed | 1500 | Breach Knife, Faraday Weave | +20 KIN, +30 Energy Resist, +150 health | Hit back against spells |

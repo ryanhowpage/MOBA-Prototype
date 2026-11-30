@@ -3,6 +3,21 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Mana items for Kinetic, Energy and tank builds",
+			"notes": [
+				"New item: Coolant Loop (component, 300 gold): +1.0 mana/s. The first component that only adds mana regen.",
+				"New item: Charged Edge (advanced, 800 gold, Vibro Knife + Charge Cell): +15 KIN, +250 mana.",
+				"New item: Reactor Loop (advanced, 800 gold, Flux Cell + Coolant Loop): +20 NRG, +1.2 mana/s.",
+				"New item: Arc Driver (completed, 1450 gold, Charged Edge + Tempo Chip): +30 KIN, +350 mana, +15 ability haste. A mana pool for Kinetic Voyagers who cast a lot.",
+				"New item: Thermal Cutter (completed, 1400 gold, Breach Knife + Coolant Loop): +20 KIN, +200 health, +2.0 mana/s. For Kinetic Voyagers who cast through long fights.",
+				"New item: Coolant Halo (completed, 1350 gold, Reactor Loop + Coolant Loop): +45 NRG, +3.0 mana/s, the most mana regen of any item.",
+				"New item: Reservoir Plating (completed, 1350 gold, Vital Cell + Charge Cell + Flak Vest): +250 health, +20 Kinetic Resist, +300 mana. For tanks and engagers.",
+				"Bots: Tank and Engage bots buy Reservoir Plating, Fighter bots Thermal Cutter (instead of Riot Gauntlet) and Assassin bots Arc Driver (instead of Cycle Edge).",
+				"Recommended builds: Vesper, Beepis, Kite and Glass suggest Arc Driver; Shear and Coil suggest Thermal Cutter; Rime, Drydock, Monolith and Regolith suggest Reservoir Plating; Flashpoint, Ion, Lumen and Lodestar have a path with Coolant Halo instead of Fusion Lattice."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"commit": "monolith-rework",
 			"title": "Monolith rework: Gravity Hook, pulling Grav Well, bursting Mass Shell and a dragging Singularity",
 			"notes": [
