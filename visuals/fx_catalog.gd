@@ -37,6 +37,12 @@ const RECIPES := {
 	"equinox:E": ["7FBFFF", "1E2A50", "dusk", "", "spiral", ""],
 	"equinox:R": ["9FD0FF", "10162E", "dusk", "sigil", "implode", ""],
 	"passive:equinox": ["6AB4FF", "F4F1E0", "dusk", "", "crown", ""],
+	# Lagrange (BETA): still-point teal with amber buoy lights.
+	"lagrange:Q": ["2EC4B5", "FFC24A", "moorings", "vortex", "implode", ""],
+	"lagrange:W": ["5FE0D0", "FFE2A0", "moorings", "", "ring", ""],
+	"lagrange:E": ["23A89B", "FFB030", "moorings", "", "burst", "spear"],
+	"lagrange:R": ["7AF0E2", "FFC24A", "moorings", "rings", "pillar", ""],
+	"passive:lagrange": ["2EC4B5", "FFD890", "moorings", "", "crown", ""],
 	# Parsec (roadmap): jump-drive violet, thruster steam.
 	"parsec:Q": ["9A7BFF", "D8CCFF", "steam", "", "burst", ""],
 	"parsec:W": ["7E5CF0", "FFD27A", "steam", "hex", "ring", ""],

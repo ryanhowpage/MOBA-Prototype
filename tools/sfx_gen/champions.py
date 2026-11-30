@@ -366,6 +366,15 @@ def m_thruster(P, s):  # Parsec: a riot-shield clank and a thruster boom
     clank = drive(osc(sweep(260, 140, 0.12), shape="square", pw=0.3), 2) * perc(int(SR * 0.12), decay=0.03) * 0.35
     boom = lp2(noise(d), sweep(1800, 250, d)) * env(n, 0.005, 0.1, 0.5, 0.25) * 0.5
     return mix(clank, at(boom, 0.05))
+def m_buoy(P, s):  # Lagrange: a marker-buoy bell and a low gyroscope hum
+    d = 0.55
+    n = int(SR * d)
+    bell = mix(fm(np.full(n, 620.0 * P["pitch"] * 2), 2.76, 1.2, 0.5) * perc(n, decay=0.18) * 0.22,
+               osc(np.full(n, 930.0 * P["pitch"] * 2), shape="sine") * perc(n, decay=0.12) * 0.12)
+    hum = osc(sweep(55, 75, d), shape="tri") * env(n, 0.05, 0.2, 0.5, 0.25) * 0.35
+    return mix(hum, bell)
+
+
 def m_nightblade(P, s):  # Sable: a thin blade ring and a muffled cloak rustle
     d = 0.3
     n = int(SR * d)
@@ -476,6 +485,7 @@ def m_haze(P, s):  # Mirage: a wavering heat-shimmer pad and a whisper of sand
 PROFILES = {
     "perihelion": dict(pitch=0.9, wave="saw", band=(500, 3500), grit=0, tail=0.35, motif=m_molten, mg=0.9),
     "equinox":  dict(pitch=1.25, wave="fm", fmr=2.0, band=(2500, 9000), grit=0, tail=0.3, motif=m_blade, mg=0.9),
+    "lagrange": dict(pitch=0.6, wave="tri", band=(200, 1800), grit=0, tail=0.4, motif=m_buoy, mg=0.7),
     "parsec":   dict(pitch=0.7, wave="square", band=(300, 2500), grit=4, tail=0.3, motif=m_thruster, mg=0.9),
     "ballast":  dict(pitch=0.6, wave="saw", band=(300, 2500), grit=0, tail=0.25, motif=m_chains, mg=0.8),
     "bloom":    dict(pitch=1.1, wave="sine", band=(2000, 7000), grit=0, tail=0.35, motif=m_bloom, mg=0.8),
@@ -1204,7 +1214,53 @@ KINDS = {
 
 # Abilities with their own sound instead of their kind's (a kind shared with
 # the same Voyager's ultimate, or one that reads wrong): id -> {key: (fn, d)}.
+def k_lockpoint(P, d):
+    """Lagrange's Lock Point: a rising gyro whine as the field charges, then a
+    hard clamp and a low inward drag as enemies are pulled to the still point."""
+    pre = int(SR * 0.3)
+    whine = osc(sweep(300, 900, 0.3), shape="tri") * np.linspace(0, 1, pre) ** 2 * 0.25
+    m = int(SR * (d - 0.3))
+    clamp = drive(osc(sweep(180, 60, d - 0.3), shape="square", pw=0.4), 2) * perc(m, decay=0.08) * 0.45
+    drag = lp2(noise(d - 0.3), sweep(2400, 200, d - 0.3)) * env(m, 0.01, 0.2, 0.4, 0.3) * 0.4
+    return mix(whine, at(mix(clamp, drag), 0.3))
+
+
+def k_coorbit(P, d):
+    """Lagrange's Co-Orbit: a soft shield bloom with two notes circling each other."""
+    n = int(SR * d)
+    bloom = lp2(noise(d), sweep(600, 4000, d)) * env(n, 0.05, 0.3, 0.3, 0.3) * 0.25
+    a = fm(sweep(520, 780, d), 2.0, 0.4) * env(n, 0.02, 0.3, 0.5, 0.3) * 0.2
+    b = fm(sweep(780, 520, d), 2.0, 0.4) * env(n, 0.02, 0.3, 0.5, 0.3) * 0.2
+    return mix(bloom, a, b)
+
+
+def k_mooring(P, d):
+    """Lagrange's Mooring Line: a cable whip, a heavy anchor thunk and a buoy bell."""
+    whip = bandpass(noise(0.18), 1200, sweep(6000, 1500, 0.18)) * env(int(SR * 0.18), 0.005, 0.1, 0.3, 0.3) * 0.5
+    m = int(SR * (d - 0.15))
+    thunk = drive(osc(sweep(140, 45, d - 0.15), shape="sine"), 3) * perc(m, decay=0.15) * 0.7
+    return mix(whip, at(thunk, 0.15))
+
+
+def k_transfer(P, d):
+    """Lagrange's Transfer Orbit: the gyro spins up through the wind-up into a
+    launch roar that drops away into the distance."""
+    n = int(SR * d)
+    spin = osc(sweep(80, 700, d), shape="saw") * env(n, 0.3, 0.3, 0.5, 0.2) * 0.18
+    roar = lp2(noise(d), sweep(400, 5000, d)) * env(n, 0.5, 0.2, 0.5, 0.3) * 0.4
+    return mix(spin, roar)
+
+
+def p_orbit_land(P):  # Lagrange, Transfer Orbit landing: a deep shock and ringing buoys
+    d = 0.8
+    n = int(SR * d)
+    boom = drive(osc(sweep(90, 22, d), shape="sine"), 3) * perc(n, decay=0.3)
+    ring = mix(*[at(fm(np.full(int(SR * 0.5), f), 2.76, 1.0, 0.4) * perc(int(SR * 0.5), decay=0.2) * 0.15, k * 0.06) for k, f in enumerate([620, 740, 930])])
+    return space(mix(boom, ring, at(P["motif"](P, 1.0) * 0.3, 0.05)), P["tail"])
+
+
 OWN_ABILITIES = {
+    "lagrange": {"Q": (k_lockpoint, 0.7), "W": (k_coorbit, 0.6), "E": (k_mooring, 0.5), "R": (k_transfer, 1.1)},
     "coil": {"Q": (k_spin, 0.5), "W": (k_slam, 0.6)},
     "monolith": {"Q": (k_gravwell, 0.6), "E": (k_gravhook, 0.55), "R": (k_singularity, 1.15)},
     "comet": {"Q": (k_iceshard, 0.36), "W": (k_frostshell, 0.7), "E": (k_tailspin, 0.5), "R": (k_longburn, 1.0)},
@@ -1502,6 +1558,7 @@ def p_lethal_decoy(P):  # Mirage, Shimmer: a gasp of heat haze as an ally vanish
 
 
 PASSIVES = {
+    "lagrange": {"land": p_orbit_land},
     "equinox": {"parry": p_parry},
     "parsec": {"land": p_land, "passive_dash_guard": p_dash_guard},
     "vigil": {"passive_spellblade": p_charge, "passive_spellblade_hit": p_shatter},

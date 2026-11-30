@@ -1,0 +1,93 @@
+extends ChampionModel
+## Lagrange, Engage/Tank: a broad, squat station-keeper. A gyroscope ring turns
+## around the waist (faster while casting, and spun up hard through the
+## Transfer Orbit wind-up), folded solar fins on the back open wide for the
+## jump, two amber marker buoys ride the shoulders, and a wide visor band
+## wraps the head. Teal hull, amber running lights.
+
+var _gyro: Node3D
+var _gyro_mat: StandardMaterial3D
+var _fins: Array[Node3D] = []
+var _buoys: Array[Node3D] = []
+var _lamp_mat: StandardMaterial3D
+var _spin := 0.0
+
+const AMBER := Color(1.0, 0.76, 0.29)
+
+
+func _build() -> void:
+	ability_anims = {"Q": "plant:r", "W": "bless:l", "E": "pull:r", "R": "power"}
+	death_style = "power_down"
+	humanoid({"hip": 0.86, "hip_w": 0.18, "leg_w": 0.2, "torso_w": 0.62, "torso_h": 0.5, "torso_d": 0.38, "head_r": 0.15, "arm_w": 0.15})
+	lean = 0.08
+	_lamp_mat = DarkRelay.glow_mat(AMBER, 2.6)
+	_gyro_mat = DarkRelay.glow_mat(tint, 2.4)
+	# Wide visor band and a low crest.
+	part(box(0.34, 0.06, 0.08), mat_core, Vector3(0, 0.0, 0.12), Vector3.ZERO, Vector3.ONE, head)
+	part(box(0.36, 0.1, 0.3), mat_hull, Vector3(0, 0.1, -0.02), Vector3.ZERO, Vector3.ONE, head)
+	part(box(0.05, 0.05, 0.3), mat_tint, Vector3(0, 0.17, -0.02), Vector3.ZERO, Vector3.ONE, head)
+	# Chest plate with the team bar and a still-point core.
+	part(box(0.5, 0.3, 0.06), mat_trim, Vector3(0, 0.3, 0.2), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(0.52, 0.05, 0.07), mat_team, Vector3(0, 0.44, 0.2), Vector3.ZERO, Vector3.ONE, torso)
+	part(sphere(0.07), mat_core, Vector3(0, 0.28, 0.24), Vector3.ZERO, Vector3.ONE, torso)
+	# Gyroscope ring around the waist: two crossed hoops on a pivot.
+	_gyro = pivot(Vector3(0, 0.02, 0), torso)
+	part(torus(0.46, 0.53, 28), _gyro_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _gyro)
+	part(torus(0.5, 0.54, 28), mat_trim, Vector3.ZERO, Vector3(0, 0, 18), Vector3.ONE, _gyro)
+	for i in 4:
+		var a := TAU * i / 4.0
+		part(box(0.06, 0.06, 0.06), _lamp_mat, Vector3(cos(a) * 0.5, 0, sin(a) * 0.5), Vector3.ZERO, Vector3.ONE, _gyro)
+	# Folded solar fins on the back.
+	for s in [-1.0, 1.0]:
+		var fin := pivot(Vector3(0.14 * s, 0.42, -0.22), torso)
+		part(box(0.04, 0.5, 0.26), mat_hull, Vector3(0, 0.12, -0.08), Vector3.ZERO, Vector3.ONE, fin)
+		part(box(0.045, 0.44, 0.03), mat_tint, Vector3(0, 0.12, -0.2), Vector3.ZERO, Vector3.ONE, fin)
+		fin.rotation_degrees = Vector3(-10, 0, 8 * s)
+		_fins.append(fin)
+	# Shoulder buoys: amber marker floats with a cap ring.
+	for arm in [arm_l, arm_r]:
+		var b := pivot(Vector3(0, 0.12, 0), arm)
+		part(cyl(0.12, 0.14, 0.18, 10), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, b)
+		part(cyl(0.13, 0.13, 0.05, 10), _lamp_mat, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3.ONE, b)
+		part(sphere(0.04), _lamp_mat, Vector3(0, 0.16, 0), Vector3.ZERO, Vector3.ONE, b)
+		_buoys.append(b)
+	# Heavy mooring gauntlets and wide boots.
+	for h in [hand_l, hand_r]:
+		part(box(0.2, 0.18, 0.2), mat_trim, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, h)
+		part(box(0.21, 0.04, 0.21), mat_tint, Vector3(0, 0.07, 0), Vector3.ZERO, Vector3.ONE, h)
+	for leg in [leg_l, leg_r]:
+		part(box(0.26, 0.12, 0.34), mat_hull, Vector3(0, -0.8, 0.04), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(0.27, 0.03, 0.3), mat_tint, Vector3(0, -0.74, 0.04), Vector3.ZERO, Vector3.ONE, leg)
+
+
+func _pose(delta: float) -> void:
+	pose_humanoid()
+	var c = get_parent()
+	var winding: bool = c != null and c.get("orbit_windup") != null and c.orbit_windup > 0.0
+	var jumping: bool = c != null and c.get("jump_time") != null and c.jump_time > 0.0
+	var rate := 1.2 + move_blend * 1.5 + cast_pulse * 6.0
+	if winding:
+		rate = 14.0
+	elif jumping:
+		rate = 9.0
+	_spin += rate * delta
+	_gyro.rotation.y = _spin
+	_gyro.rotation.x = sin(time * 0.9) * 0.12 + (0.5 if jumping else 0.0)
+	_gyro_mat.emission_energy_multiplier = 2.4 + cast_pulse * 2.5 + (3.0 if winding or jumping else 0.0)
+	# Fins open for the jump and its wind-up.
+	var open := 1.0 if (winding or jumping) else cast_pulse * 0.4
+	for i in _fins.size():
+		var s := -1.0 if i == 0 else 1.0
+		_fins[i].rotation_degrees = Vector3(-10 - 20 * open, 0, (8 + 62 * open) * s)
+	# Shoulder buoys bob gently.
+	for i in _buoys.size():
+		_buoys[i].position.y = 0.12 + sin(time * 2.2 + i * PI) * 0.02
+	_lamp_mat.emission_energy_multiplier = 2.6 + sin(time * 3.0) * 0.6
+	if winding:
+		hips.position.y -= 0.08
+		arm_l.rotation.z += 0.9
+		arm_r.rotation.z -= 0.9
+	# Basic attack: a two-handed gauntlet hammer.
+	arm_r.rotation.x -= windup_blend * 1.5 + attack_kick * 0.6
+	arm_l.rotation.x -= windup_blend * 1.1 + attack_kick * 0.4
+	torso.rotation.x += attack_kick * 0.15

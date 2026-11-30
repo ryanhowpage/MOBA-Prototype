@@ -99,6 +99,8 @@ const MOTIFS := {
 	# Redshift's red-shifted streaks.
 	"nightblade": {"tex": "slash", "tex2": "star", "g": Vector3(0, -0.3, 0), "size": 0.2, "life": 0.6, "speed": 2.4, "spin": true},
 	"filings": {"tex": "square", "tex2": "ring", "g": Vector3.ZERO, "size": 0.08, "life": 0.7, "speed": 2.0, "radial": -4.0, "spin": true},
+	# Lagrange: amber marker buoys that stop dead and hold station.
+	"moorings": {"tex": "plus", "tex2": "ring", "g": Vector3.ZERO, "size": 0.2, "life": 1.2, "speed": 1.4, "damping": 3.0, "grow": 0.8},
 	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
 }
 

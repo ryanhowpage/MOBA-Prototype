@@ -995,6 +995,24 @@ GLYPHS.update({
   HALO(64, 64, 24) + S('<path d="M60,24 L68,24 L68,96 L60,96 Z"/>', 3) + L('<path d="M22,48 L106,48"/>', 3)
   + F('<path d="M14,56 L40,56 L34,72 L20,72 Z"/>') + F('<path d="M88,56 L114,56 L108,72 L94,72 Z"/>', "ACC")
   + L('<path d="M20,28 L44,28 M84,28 L108,28"/>', 2, "ACC"),
+# Lagrange: Engage/Tank station-keeper (BETA).
+"lagrange_passive":
+  RING(64, 60, 40, 2, "ACC", "4 5") + S('<path d="M64,26 L92,60 L64,94 L36,60 Z"/>', 3)
+  + DOT(64, 60, 7) + L('<path d="M64,16 L64,28 M64,92 L64,104 M20,60 L32,60 M96,60 L108,60"/>', 2.4),
+"lagrange_q":
+  HALO(64, 60, 30) + RING(64, 60, 34, 2.4, "ACC") + RING(64, 60, 20, 2, "WHT", "3 4")
+  + L('<path d="M22,30 L46,46 M106,30 L82,46 M22,90 L46,74 M106,90 L82,74"/>', 3, "ACC") + DOT(64, 60, 6),
+"lagrange_w":
+  RING(64, 64, 42, 2, "ACC", "5 5") + S(f'<path d="{SHIELD}" transform="translate(64,64) scale(0.55) translate(-64,-62)"/>', 3)
+  + DOT(64, 22, 6, "ACC") + L('<path d="M40,30 Q64,14 88,30"/>', 2.4),
+"lagrange_e":
+  S('<path d="M70,26 L84,26 L84,62 Q84,74 77,74 Q70,74 70,62 Z"/>', 3)
+  + L('<path d="M77,74 L77,86 M66,86 L88,86"/>', 2.6) + L('<path d="M18,40 Q40,62 70,50"/>', 2.6, "ACC")
+  + DOT(24, 92, 6, "ACC") + L('<path d="M24,80 L24,86"/>', 2),
+"lagrange_r":
+  L('<path d="M20,96 Q64,4 108,96"/>', 3, "ACC") + RING(108, 92, 10, 2.4, "WHT")
+  + S('<circle cx="20" cy="94" r="9"/>', 3) + S('<path d="M56,40 L72,40 L76,56 L52,56 Z"/>', 3)
+  + L('<path d="M46,60 L36,70 M82,60 L92,70"/>', 2.4),
 # Parsec: Drifter long-haul jumper (roadmap).
 "parsec_passive":
   S(f'<path d="{SHIELD}" transform="translate(64,60) scale(0.6) translate(-64,-62)"/>', 3)
