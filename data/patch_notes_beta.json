@@ -3,6 +3,19 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Bigger walled bases, larger maps, a wider Spire and a Spire gate",
+			"notes": [
+				"Every base is bigger (1.6x across) and sits behind a base wall. Each lane's last tower stands in the middle of the wall's opening, with 4.5 m to walk past on either side. On Relay Prime the three openings join into one wide front gate. Walls block movement and sight; walk round through the openings.",
+				"The bases moved outward and the maps grew to fit. Relay Prime's two base corners reach further out, The Delta's triangle is 8 m bigger at each corner, and The Spire is 131 m long. The outer towers, jungle, camps, brush and objectives haven't moved.",
+				"The lanes run on to the moved bases, so they are longer: on Relay Prime the top and bottom lanes are 34 m longer and mid is 43 m longer; on The Delta each lane is 20 m longer. The Spire's lane is unchanged. Cores, core towers and fountains moved back with their bases.",
+				"The super-minion gates now stand 6 m inside each base opening, behind the lane tower.",
+				"New: The Spire has a gate per team, just inside its base wall. Destroy it and the other team's minions spawn as super minions, as on the other maps.",
+				"The Spire is now 36 m wide (was 22), with room to fight and dodge beside the lane.",
+				"Lane plating now runs as one unbroken strip per lane from gate to gate, and the base plazas follow the new bases. The old base spots are plain deck."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "New on The Spire: the Spire Beacon",
 			"notes": [
 				"New objective on The Spire: the Spire Beacon at mid-lane opens at 5:00. Stand in its ring with no enemy Voyager there for 15 s to capture it. Two teams in the ring freeze it, and your charge drains when you leave.",
