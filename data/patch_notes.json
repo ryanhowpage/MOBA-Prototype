@@ -16,7 +16,8 @@
 				"Readability: every tooltip has larger text (16 px) on a solid dark panel instead of small text over the map. Ability, passive and spell tooltips wrap cleanly beside their icon.",
 				"Readability: hover an item on the Tab scoreboard, yours or an enemy's, to see its name, whose it is, its stats and what it does.",
 				"New: fountain turrets stop spawn camping. Each team's fountain has a turret that shoots enemy Voyagers and pets within 9 m for 400 true damage twice a second. It can't be targeted or damaged, pays nothing and doesn't count as a tower. Online version 45: clients and servers must update together.",
-				"New: hover an ability icon to see its reach on the ground around your Voyager. A ring shows the cast range, with the ability's shape inside it, pointing the way you face: a strip for skillshots, hooks, waves, dashes and corridors, a fan for cones, a circle at the far end for ground-targeted areas, and a circle around you for abilities centered on you."
+				"New: hover an ability icon to see its reach on the ground around your Voyager. A ring shows the cast range, with the ability's shape inside it, pointing the way you face: a strip for skillshots, hooks, waves, dashes and corridors, a fan for cones, a circle at the far end for ground-targeted areas, and a circle around you for abilities centered on you.",
+				"New: a sharp two-tone warning plays when an enemy tower starts shooting you (once per stretch of tower fire, not on every shot). Works online too."
 			]
 		},
 		{

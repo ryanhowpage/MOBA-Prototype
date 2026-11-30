@@ -161,9 +161,16 @@ func _core_towers() -> void:
 	for ct in cts:
 		print("  core tower targetable=%s range=%.1f dmg=%.0f at %s" % [ct.targetable, ct.attack_range, ct.attack_damage, ct.global_position])
 	var ct = cts[0]
+	if Game.player != null:
+		me = Game.player
+	var aims := []
+	var on_fx := func(kind, unit, _pos, _info): if kind == "tower_aim" and unit == me: aims.append(1)
+	Game.fx.connect(on_fx)
 	_place(me, ct.global_position + Vector3(ct.attack_range * 0.6, 0, 0))
 	var me_hp: float = me.hp
 	await _wait(3.0)
+	Game.fx.disconnect(on_fx)
+	_check(not aims.is_empty(), "a tower shooting you raises the tower warning (%d shots)" % aims.size())
 	_check(me.hp < me_hp, "a core tower shoots a Voyager in its range (%.0f -> %.0f)" % [me_hp, me.hp])
 	# Both core towers fall: the core opens.
 	var ct0_pos: Vector3 = cts[0].global_position
