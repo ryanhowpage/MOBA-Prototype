@@ -1246,7 +1246,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# an afterimage behind).
 				if dist <= a.cast_range + enemy.radius and hp_ratio > 0.3 \
 						and (not _in_enemy_tower_range(enemy.global_position, 0.0) or enemy.hp < enemy.max_hp * 0.25):
-					var through := enemy.global_position - champ.global_position
+					var through: Vector3 = enemy.global_position - champ.global_position
 					through.y = 0.0
 					return champ.cast(k, enemy.global_position + through.normalized() * 1.5)
 			"image_swap":
