@@ -38,6 +38,18 @@
 		},
 		{
 			"date": "2026-11-30",
+			"title": "New Voyagers: Photon, Albedo and Mirage",
+			"notes": [
+				"Photon (Marksman) joins the BETA: Place Mirror sets up to two mirrors, Focus speeds up attacks and makes every auto bounce off a mirror, Lightstep teleports to a mirror, and Laser fires a long beam after a short telegraph that splits at every mirror it passes. Passive Reflection: autos that pass a mirror bounce half their damage to a nearby enemy.",
+				"Albedo (Tank) joins the BETA: Flash blinds a cone (sight drops to 2 m), Mirror Plate sends skillshots back at whoever cast them, Step In dashes to an ally and shields you both, and White Out raises a dome that blinds and slows enemies inside. Passive Reflect: returns 10% of the energy damage Albedo takes.",
+				"Mirage (Enchanter) joins the BETA: Heat Haze shields an ally, Double sends out a decoy copy that walks like you, Fade speeds you up and lets skillshots pass through you, and Oasis hides allies inside from enemies outside while healing them. Passive Shimmer: once a minute per ally, a hit that would kill an ally leaves them at 1 health, briefly unseen, and leaves a decoy behind.",
+				"Kit changes from the planned versions: Albedo's Mirror Plate also gives a small shield, White Out now deals damage and slows as well as blinding, and Mirage's Fade lets skillshots pass through her (the game has no unit collision to walk through). Shimmer leaves the ally at 1 health and hides them for a second instead of making them fully invulnerable.",
+				"New status looks: Focused (gold shimmer), Reflecting (white mirror sheen), Ghosted (violet haze) and Veiled (faint pale outline).",
+				"All three have their own models, cast and death animations, sounds, ability icons, portraits, item builds and bot play, and their mirrors, beams, domes and decoys show for everyone online."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Death animations, and a separate animation for every ability of the nine BETA Voyagers",
 			"notes": [
 				"Voyagers now fall when they die instead of vanishing: the body stays on screen for about 1.6 s while it collapses and its glow fades out, with the health bar and name hidden, then disappears until respawn. It plays online too when the server reports the death.",
