@@ -141,6 +141,7 @@ func _run() -> void:
 	await _samples()
 	await _charged_glove()
 	await _corridor()
+	await _corridor_into_edge()
 	await _talents()
 	await _bot_collects()
 	_online()
@@ -369,6 +370,31 @@ func _corridor() -> void:
 	await _wait(r.cast_range / (flashpoint.move_speed * r.ride_speed_mult) + 0.3)
 	_check(not flashpoint.knocked and flashpoint.haste_time <= 0.0, "enemies get no speed boost at the end")
 	corridor.queue_free()
+	await _frames()
+
+
+## Playtest bug: casting Slingshot Corridor at the map's edge made a corridor
+## shorter than its own mouth, so Astronaut landed in the mouth and boarded
+## again every frame, frozen in place for the whole 10 s.
+func _corridor_into_edge() -> void:
+	print("\n== Slingshot Corridor cast into the map's edge")
+	var me := Vector3(0, 0, Game.map_half.y - 0.8)
+	_place(astro, me)
+	_ready_all()
+	_check(astro.cast("R", me + Vector3(0, 0, 10)), "Slingshot Corridor cast at the edge")
+	var corridor: CorridorEffect = null
+	for n in Game.world.get_children():
+		if n is CorridorEffect:
+			corridor = n
+	var held := 0
+	for i in 90:
+		await get_tree().process_frame
+		if astro.knocked:
+			held += 1
+	_check(held < 30, "Astronaut isn't held in place by his own short corridor (knocked %d of 90 frames)" % held)
+	_check(not astro.knocked, "and can act again")
+	if corridor != null and is_instance_valid(corridor):
+		corridor.queue_free()
 	await _frames()
 
 

@@ -2,6 +2,13 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-11-30",
+			"title": "Playtest fixes from the Nov 29 Discord session",
+			"notes": [
+				"Bug fix: Astronaut's Slingshot Corridor cast into a wall or the map's edge no longer freezes him in place. The corridor was shorter than its own entrance, so he boarded it again every frame for the full 10 s (and the boost effect fired every frame). A rider now has to step out of the entrance before boarding again."
+			]
+		},
+		{
 			"date": "2026-11-29",
 			"title": "Salvor's Voyager select description matches the new kit",
 			"notes": [
