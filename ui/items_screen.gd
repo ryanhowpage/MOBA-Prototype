@@ -220,7 +220,7 @@ func _make_tile(it: ItemData) -> Button:
 		tip += "\n" + it.stat_text()
 	if it.identity != "":
 		tip += "\n" + it.identity
-	b.tooltip_text = tip + "\nRight-click: add to build"
+	b.tooltip_text = NewContent.tag_item(tip + "\nRight-click: add to build", it)
 	var box := HBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 4)

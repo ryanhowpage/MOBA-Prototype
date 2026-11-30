@@ -71,7 +71,7 @@ func _ready() -> void:
 	_brightness.value = Display.brightness
 	_brightness.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_brightness.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_brightness.tooltip_text = "How bright the match looks. The middle mark (100%) is the default; menus and the HUD don't change."
+	_brightness.tooltip_text = NewContent.tag_feature("How bright the match looks. The middle mark (100%) is the default; menus and the HUD don't change.", "brightness")
 	bright_row.add_child(_brightness)
 	var bright_value := Label.new()
 	bright_value.custom_minimum_size = Vector2(44, 0)

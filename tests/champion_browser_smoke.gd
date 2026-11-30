@@ -94,13 +94,14 @@ func _run() -> void:
 		_finish()
 		return
 	var labels := []
-	for b in menu._main_box.get_children():
+	var buttons: Array = menu._main_box.find_children("*", "Button", true, false)
+	for b in buttons:
 		labels.append(b.text)
 	var at := labels.find("Voyagers")
 	_check(at >= 0, "the main menu has a Voyagers button (%s)" % ", ".join(labels))
 	_check(at > labels.find("Single Player") and at > labels.find("Multiplayer") and at < labels.find("Quit"),
 		"Voyagers sits after Single player and Multiplayer")
-	menu._main_box.get_child(at).pressed.emit()
+	buttons[at].pressed.emit()
 	await _wait(0.2)
 	var br: ChampionBrowser = menu.get_node_or_null("ChampionBrowser")
 	_check(br != null and br.is_visible_in_tree(), "Voyagers opens the Voyager browser")

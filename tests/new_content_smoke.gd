@@ -1,0 +1,139 @@
+extends Node
+## Smoke test for the NEW tooltip badges and the Discord button:
+##   godot --headless --path . res://tests/new_content_smoke.tscn
+## Checks data/new_content.json parses and every Voyager and item it names
+## exists, an entry is NEW inside its window and not after it, tagged
+## tooltip text strips back to the original, an engine-style tooltip label
+## with the marker gets a NEW badge, the Voyager hover card shows the badge
+## for a new Voyager only, and the main menu has a Discord button that opens
+## the Official Ryan's Relay invite.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_begin.call_deferred()
+
+
+func _begin() -> void:
+	var tree := get_tree()
+	get_parent().remove_child(self)
+	tree.root.add_child(self)
+	tree.create_timer(30.0).timeout.connect(func() -> void:
+		_check(false, "finished in time")
+		_finish())
+	await _run()
+	_finish()
+
+
+func _run() -> void:
+	var raw = JSON.parse_string(FileAccess.get_file_as_string(NewContent.DATA_FILE))
+	_check(typeof(raw) == TYPE_DICTIONARY and raw.get("entries", []).size() > 0, "data/new_content.json parses and has entries")
+	if typeof(raw) != TYPE_DICTIONARY:
+		return
+	var voyagers := {}
+	for d in ChampionSelect.find_champions():
+		voyagers[d.display_name.to_lower()] = d
+	var items := {}
+	for it in Shop.all_items():
+		items[it.display_name.to_lower()] = it
+		items[it.id.to_lower()] = it
+	var newest := 0.0
+	var a_voyager: ChampionData = null
+	var an_item: ItemData = null
+	for e in raw["entries"]:
+		var kind := str(e["kind"])
+		var n := str(e["name"]).to_lower()
+		_check(kind in ["voyager", "item", "feature"], "%s: kind %s is known" % [n, kind])
+		_check(Time.get_unix_time_from_datetime_string(str(e["added"]) + "T00:00:00") > 0, "%s: date %s reads" % [n, e["added"]])
+		newest = maxf(newest, Time.get_unix_time_from_datetime_string(str(e["added"]) + "T00:00:00"))
+		if kind == "voyager":
+			_check(voyagers.has(n), "Voyager %s exists" % n)
+			if voyagers.has(n):
+				a_voyager = voyagers[n]
+		elif kind == "item":
+			_check(items.has(n), "item %s exists" % n)
+			if items.has(n):
+				an_item = items[n]
+
+	# Inside the window, then after it.
+	NewContent.reload()
+	NewContent.now_override = newest + 3600.0
+	_check(NewContent.is_new("feature", "discord"), "the Discord button is NEW")
+	if a_voyager != null:
+		_check(NewContent.is_new_voyager(a_voyager), "%s is NEW" % a_voyager.display_name)
+	if an_item != null:
+		_check(NewContent.is_new_item(an_item), "%s is NEW" % an_item.display_name)
+	_check(not NewContent.is_new("voyager", "no such voyager"), "an unlisted name is not NEW")
+	var old_voyager: ChampionData = null
+	for n in voyagers:
+		if not NewContent.is_new_voyager(voyagers[n]):
+			old_voyager = voyagers[n]
+			break
+	_check(old_voyager != null, "older Voyagers are not NEW")
+	var raw_days := int(raw.get("days", NewContent.DEFAULT_DAYS))
+	NewContent.now_override = newest + (raw_days + 1) * 86400.0
+	_check(NewContent.new_names("voyager").is_empty() and NewContent.new_names("item").is_empty(), "nothing is NEW %d days later" % (raw_days + 1))
+	NewContent.now_override = newest + 3600.0
+
+	# Tagging.
+	var plain := "Phase Lens\n+20 NRG"
+	var tagged := NewContent.tag(plain, true)
+	_check(NewContent.has_tag(tagged) and NewContent.strip(tagged) == plain, "tag and strip round-trip")
+	_check(NewContent.tag(plain, false) == plain, "untagged text is unchanged")
+	_check(NewContent.tag(tagged, true) == tagged, "tagging twice adds one marker")
+
+	# An engine tooltip label (a plain Label with the text) gets the badge.
+	NewContent.install(get_tree())
+	var l := Label.new()
+	l.text = tagged
+	add_child(l)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var badge := l.get_node_or_null("NewBadge")
+	_check(badge != null, "a tagged tooltip label gets a NEW badge")
+	if badge != null:
+		_check(badge.size.y <= l.get_line_height() + 2, "the badge fits the label's empty first line")
+	var l2 := Label.new()
+	l2.text = plain
+	add_child(l2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(l2.get_node_or_null("NewBadge") == null, "an untagged label gets no badge")
+
+	# The Voyager hover card.
+	if a_voyager != null and old_voyager != null:
+		var card := ChampionHoverCard.new()
+		add_child(card)
+		card.show_for(a_voyager, Rect2(100, 100, 50, 50))
+		_check(card._new_row.visible, "the hover card shows NEW for %s" % a_voyager.display_name)
+		card.show_for(old_voyager, Rect2(100, 100, 50, 50))
+		_check(not card._new_row.visible, "the hover card hides NEW for %s" % old_voyager.display_name)
+		card.queue_free()
+
+	# The main menu's Discord button.
+	var menu = load("res://menu.tscn").instantiate()
+	add_child(menu)
+	await get_tree().process_frame
+	var discord: Button = menu.find_child("DiscordButton", true, false)
+	_check(discord != null, "the main menu has a Discord button")
+	if discord != null:
+		_check(discord.text.contains("Discord"), "it says Discord (%s)" % discord.text)
+		_check(NewContent.has_tag(discord.tooltip_text), "its tooltip carries the NEW badge")
+	_check(menu.DISCORD_INVITE == "https://discord.gg/hCCgKKyq9p", "it opens the Official Ryan's Relay invite")
+	menu.queue_free()
+	NewContent.now_override = 0.0
+
+
+func _check(ok: bool, what: String) -> void:
+	if ok:
+		print("PASS: ", what)
+	else:
+		_failures += 1
+		print("FAIL: ", what)
+
+
+func _finish() -> void:
+	print("new_content_smoke: %s (%d failures)" % ["OK" if _failures == 0 else "FAILED", _failures])
+	get_tree().quit(1 if _failures > 0 else 0)

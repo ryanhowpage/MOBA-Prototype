@@ -34,6 +34,9 @@ extends Control
 ## Started with `-- --server` (for example `MOBA.exe --headless -- --server
 ## --port=7777`), it skips the menu and runs a dedicated server instead.
 
+## The Official Ryan's Relay Discord invite (the "Join our Discord" button).
+const DISCORD_INVITE := "https://discord.gg/hCCgKKyq9p"
+const COL_DISCORD := Color("8EA1FF")
 const OFFLINE_SCENE := "res://main.tscn"
 const ONLINE_SCENE := "res://net/client.tscn"
 const LOBBY_SCENE := "res://net/lobby.tscn"
@@ -180,11 +183,22 @@ func _build() -> void:
 	_main_box.add_child(_single_player_button())
 	_main_box.add_child(_button("Multiplayer", _show_join))
 	_main_box.add_child(_button("Voyagers", open_champions))
-	_main_box.add_child(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())))
-	_main_box.add_child(_button("Patch notes", open_patch_notes))
+	_main_box.add_child(_feature_tip(_button("Items and builds", func() -> void: add_child(ItemsScreen.new())),
+		"Browse every item and make your own builds", "items_and_builds"))
+	_main_box.add_child(_feature_tip(_button("Patch notes", open_patch_notes), "Every change to the game, newest first", "patch_notes"))
 	_main_box.add_child(_button("Settings and key bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
 	_main_box.add_child(_button("Feedback / Report bug", _open_feedback))
-	_main_box.add_child(_button("Quit", func() -> void: get_tree().quit()))
+	# Discord and Quit share the last row so the menu still fits a 720p window.
+	var last_row := HBoxContainer.new()
+	last_row.add_theme_constant_override("separation", 8)
+	var discord := _discord_button()
+	discord.custom_minimum_size.x = 0
+	discord.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	last_row.add_child(discord)
+	var quit := _button("Quit", func() -> void: get_tree().quit())
+	quit.custom_minimum_size.x = 110
+	last_row.add_child(quit)
+	_main_box.add_child(last_row)
 
 	_join_box = VBoxContainer.new()
 	_join_box.add_theme_constant_override("separation", 12)
@@ -287,6 +301,28 @@ func _button(text: String, cb: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(cb)
 	return b
+
+
+## Gives a menu button its tooltip, with a NEW badge while the feature is in
+## data/new_content.json's window (core/new_content.gd).
+func _feature_tip(b: Control, tip: String, feature: String) -> Control:
+	b.tooltip_text = NewContent.tag_feature(tip, feature)
+	return b
+
+
+## The "Join our Discord" button: opens the Official Ryan's Relay Discord
+## invite in the player's browser.
+func _discord_button() -> Button:
+	var b := _button("Join our Discord", open_discord)
+	b.name = "DiscordButton"
+	b.add_theme_color_override("font_color", COL_DISCORD)
+	b.add_theme_color_override("font_hover_color", COL_DISCORD.lightened(0.3))
+	_feature_tip(b, "Opens the Official Ryan's Relay Discord in your browser: news, playtests and feedback", "discord")
+	return b
+
+
+func open_discord() -> void:
+	OS.shell_open(DISCORD_INVITE)
 
 
 ## The "Single Player" button, centered like the others. Clicking it opens

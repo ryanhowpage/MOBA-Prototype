@@ -255,7 +255,7 @@ func _make_tile(it: ItemData) -> Button:
 		tip += "\n" + it.identity
 	if it.restore_text() != "":
 		tip += "\n" + it.restore_text()
-	b.tooltip_text = tip
+	b.tooltip_text = NewContent.tag_item(tip, it)
 
 	# One line per tile: name on the left, price on the right.
 	var box := HBoxContainer.new()
@@ -782,7 +782,7 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 		tip += "\n" + str(pick[1])
 	if it.stat_text() != "":
 		tip += "\n" + it.stat_text()
-	b.tooltip_text = tip
+	b.tooltip_text = NewContent.tag_item(tip, it)
 	b.pressed.connect(_select.bind(it, -1))
 	b.gui_input.connect(_on_tile_input.bind(it))
 	box.add_child(b)
