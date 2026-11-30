@@ -22,7 +22,7 @@ from discord.ext import tasks
 from . import config as cfgmod
 from .formatting import (build_announcement, entry_key, format_items, new_entries, patch_notes_text,
                          scrub_mentions, split_post, with_ping)
-from .mailbox import MAX_ATTACH, Mailbox, scan_outbox
+from .mailbox import MAX_ATTACH, Mailbox, scan_ops, scan_outbox
 from .store import Store
 
 log = logging.getLogger("relay_bot")
@@ -114,6 +114,7 @@ class RelayKeeper(discord.Client):
             try:
                 await asyncio.to_thread(self.mailbox.pull)
                 posted = await self.process_outbox()
+                posted += await self.process_ops()
                 if time.time() - self._last_heartbeat > 1800:
                     self._last_heartbeat = time.time()
                     await asyncio.to_thread(self.mailbox.heartbeat, self.health_info())
@@ -167,6 +168,68 @@ class RelayKeeper(discord.Client):
                 self.mailbox.move(p, "failed", f"{type(e).__name__}: {e}")
             done += 1
         return done
+
+    # -- mailbox: server actions requested by threads -----------------------
+    async def process_ops(self) -> int:
+        """Run ops/*.json requests (see README). Each file moves to sent/ or failed/ with the result."""
+        g = self.guild
+        if g is None:
+            return 0
+        done = 0
+        for f, op in scan_ops(self.mailbox.path / "ops"):
+            try:
+                if isinstance(op, Exception):
+                    raise op
+                kind = op.get("op")
+                if kind == "create_channel":
+                    result = await self.op_create_channel(g, op)
+                else:
+                    raise ValueError(f"unknown op {kind!r}")
+                self.mailbox.move(f, "sent", result)
+            except Exception as e:
+                self.mailbox.move(f, "failed", f"{type(e).__name__}: {e}")
+            done += 1
+        return done
+
+    async def op_create_channel(self, g: discord.Guild, op: dict) -> str:
+        """Create (or reuse) a text channel, optionally read-only, and post or update a pinned message."""
+        name = str(op["name"]).strip().lower().replace(" ", "-")[:90]
+        category = None
+        if op.get("category"):
+            category = discord.utils.find(lambda c: c.name.lower() == str(op["category"]).lower(), g.categories)
+        ch = discord.utils.get(g.text_channels, name=name)
+        if ch is None:
+            overwrites = {}
+            if op.get("read_only"):
+                overwrites = {
+                    g.default_role: discord.PermissionOverwrite(send_messages=False, add_reactions=True,
+                                                                create_public_threads=False),
+                    g.me: discord.PermissionOverwrite(send_messages=True, view_channel=True),
+                }
+            extra = {"position": int(op["position"])} if op.get("position") is not None else {}
+            ch = await g.create_text_channel(name, topic=str(op.get("topic", ""))[:1024] or None,
+                                             category=category, overwrites=overwrites,
+                                             reason="Relay Keeper: requested via relay-mailbox", **extra)
+        elif op.get("topic") is not None:
+            await ch.edit(topic=str(op["topic"])[:1024])
+        text = scrub_mentions(str(op.get("message", "")).strip())
+        if text:
+            key = f"op_msg:{ch.id}"
+            mid = self.store.get(key)
+            msg = None
+            if mid:
+                try:
+                    msg = await ch.fetch_message(int(mid))
+                    await msg.edit(content=text[:1990])
+                except discord.NotFound:
+                    msg = None
+            if msg is None:
+                msg = await ch.send(text[:1990])
+                self.store.set(key, msg.id)
+                if op.get("pin"):
+                    await msg.pin(reason="Relay Keeper")
+            return msg.jump_url
+        return ch.jump_url
 
     # -- builds and launcher -----------------------------------------------
     async def fetch_json(self, url: str):

@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from relay_bot import formatting as fm  # noqa: E402
-from relay_bot.mailbox import Mailbox, scan_outbox  # noqa: E402
+from relay_bot.mailbox import Mailbox, scan_ops, scan_outbox  # noqa: E402
 from relay_bot.store import Store  # noqa: E402
 
 
@@ -67,6 +67,17 @@ class OutboxTests(unittest.TestCase):
             self.assertEqual([p.name for p in b.statuses], ["20261130-2-status.txt"])
             self.assertEqual([(f.name, c.name if c else None) for f, c in b.attachments],
                              [("20261130-3-x.pdf", "20261130-3-x.pdf.caption"), ("20261130-4-y.png", None)])
+
+    def test_scan_ops(self):
+        with tempfile.TemporaryDirectory() as d:
+            ops = pathlib.Path(d)
+            (ops / "1-a.json").write_text('{"op": "create_channel", "name": "website"}')
+            (ops / "2-b.json").write_text("not json")
+            (ops / "3-c.txt").write_text("ignored")
+            got = scan_ops(ops)
+            self.assertEqual([p.name for p, _ in got], ["1-a.json", "2-b.json"])
+            self.assertEqual(got[0][1]["name"], "website")
+            self.assertIsInstance(got[1][1], Exception)
 
     def test_git_round_trip(self):
         """Pull, move a file to sent/, push: against a local bare repo standing in for GitHub."""

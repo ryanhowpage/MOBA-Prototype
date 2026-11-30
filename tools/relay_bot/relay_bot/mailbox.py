@@ -43,6 +43,22 @@ def scan_outbox(outbox: pathlib.Path) -> OutboxBatch:
     return batch
 
 
+def scan_ops(folder: pathlib.Path) -> list[tuple[pathlib.Path, dict | Exception]]:
+    """ops/*.json requests, oldest first; a file that isn't valid JSON comes back as its error."""
+    out: list = []
+    if not folder.is_dir():
+        return out
+    for p in sorted(folder.glob("*.json")):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("an op file must hold a JSON object")
+            out.append((p, data))
+        except Exception as e:  # report it instead of retrying forever
+            out.append((p, e))
+    return out
+
+
 class Mailbox:
     def __init__(self, path: str | os.PathLike, remote: str, ssh_key: str | None = None, branch: str = "main"):
         self.path = pathlib.Path(path)
