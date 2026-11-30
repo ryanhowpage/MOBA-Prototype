@@ -27,7 +27,7 @@ cooldown_per_rank = -0.5
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Afterburn"
+display_name = "Boost Pack"
 kind = "haste"
 cooldown = 12.0
 mana_cost = 40.0
@@ -105,14 +105,14 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Twin Burners"
-description = "Afterburn holds 2 charges."
+description = "Boost Pack holds 2 charges."
 ability_mods = {"W": {"charges": 1}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Hot Burners"
-description = "Afterburn gives 25% more attack speed."
+description = "Boost Pack gives 25% more attack speed."
 ability_mods = {"W": {"attack_speed_pct": 0.25}}
 bot_weight = 0.8
 
@@ -168,7 +168,7 @@ color_mark = "stripes"
 title = "Drone handler"
 faction = "Drifter"
 lore = "Flies a swarm of scavenged survey drones and never stands still long enough to be hit. Kite was Beepis's wingmate before the relay went dark."
-description = "Hit-and-run marksman. Slow with Drone Volley, keep your distance with Afterburn, and knock divers away with Recoil Blast."
+description = "Hit-and-run marksman. Slow with Drone Volley, keep your distance with Boost Pack, and knock divers away with Recoil Blast."
 max_hp = 600.0
 hp_per_level = 95.0
 hp_regen = 1.5

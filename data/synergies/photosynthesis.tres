@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Photosynthesis"
-description = "Bloom grows faster in Corona's sunlight: +8% heal and shield power and +12 ability power for both while within 8 m."
+description = "Bloom grows faster in Corona's sunlight: +8% heal and shield power and +12 NRG for both while within 8 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"

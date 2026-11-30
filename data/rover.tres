@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
 key = "Q"
-display_name = "Ram"
+display_name = "Dozer Push"
 kind = "ram"
 cooldown = 12.0
 mana_cost = 55.0
@@ -42,7 +42,7 @@ cooldown_per_rank = -1.0
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Tow Cable"
+display_name = "Winch Line"
 kind = "hook"
 cooldown = 13.0
 mana_cost = 55.0
@@ -85,14 +85,14 @@ duration = 1.0
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Battering Ram"
-description = "Ram knocks enemies 1.5 m farther."
+description = "Dozer Push knocks enemies 1.5 m farther."
 ability_mods = {"Q": {"knockback": 1.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Long Haul"
-description = "Ram charges 2 m farther."
+description = "Dozer Push charges 2 m farther."
 ability_mods = {"Q": {"cast_range": 2.0}}
 bot_weight = 0.8
 
@@ -123,14 +123,14 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Steel Cable"
-description = "Tow Cable drags 1.5 m farther."
+description = "Winch Line drags 1.5 m farther."
 ability_mods = {"E": {"pull_distance": 1.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Long Cable"
-description = "Tow Cable reaches 2 m farther."
+description = "Winch Line reaches 2 m farther."
 ability_mods = {"E": {"cast_range": 2.0}}
 bot_weight = 0.8
 
@@ -164,10 +164,10 @@ display_name = "Rover"
 champion_class = "Tank"
 color_tint = Color(0.910, 0.753, 0.439, 1)
 color_mark = "chevrons"
-title = "Momentum"
+title = "Home's first explorer"
 faction = "Home"
 lore = "Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams. When the corridor war came it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving."
-description = "Tank that's toughest on the move. Ram through enemies to knock them aside, slow them in a Dust Cloud, drag one back with Tow Cable, and plant Drill Anchor to root everyone around you, yourself included, while you shrug off damage."
+description = "Tank that's toughest on the move. Dozer Push through enemies to knock them aside, slow them in a Dust Cloud, drag one back with Winch Line, and plant Drill Anchor to root everyone around you, yourself included, while you shrug off damage."
 max_hp = 680.0
 hp_per_level = 108.0
 hp_regen = 1.9

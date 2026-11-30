@@ -27,7 +27,7 @@ cooldown_per_rank = -0.5
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Frost Shell"
+display_name = "Coma Shell"
 kind = "shield"
 cooldown = 14.0
 mana_cost = 55.0
@@ -109,14 +109,14 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Permafrost"
-description = "Frost Shell's chill reaches 3.5 m."
+description = "Coma Shell's chill reaches 3.5 m."
 ability_mods = {"W": {"expire_slow_radius": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Thick Ice"
-description = "Frost Shell shields for 60 more."
+description = "Coma Shell shields for 60 more."
 ability_mods = {"W": {"damage": 60.0}}
 bot_weight = 1.0
 
@@ -172,7 +172,7 @@ color_mark = "waves"
 title = "The Long Tail"
 faction = "Drifter"
 lore = "A Drifter ice-hauler who rode a comet's tail through the nebula on a bet and came out the other side made of it. Comet still runs the long routes between outposts, and leaves a frozen wake wherever he goes."
-description = "Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Frost Shell, spin divers away with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you."
+description = "Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Coma Shell, spin divers away with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you."
 max_hp = 640.0
 hp_per_level = 102.0
 hp_regen = 1.8

@@ -55,7 +55,7 @@ BACK = {
 	base="Kestrel's boarding crews",
 	ties="Goes through every hole Regolith cracks open; leaves stunned targets for Coil's magnets; Salvor has hauled Breach out of more wrecks than either will admit.",
 	story=[
-		"Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The armour has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.",
+		"Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The armor has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.",
 		"The war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them.",
 	]),
 "bulkhead": dict(
@@ -111,7 +111,7 @@ BACK = {
 	base="Halcyon station security",
 	ties="Trained Bulkhead and the door-frame corps; holds Meridian's routes; Lumen and Cordon guard each other.",
 	story=[
-		"Halcyon's security corps swear on the Evacuation Charter: protect the colonists, whatever happens to the station. Most officers treat it as a formality. Cordon memorised it before the station was stranded, and has kept it to the letter for every year since. When Cordon seals a corridor, nothing gets through.",
+		"Halcyon's security corps swear on the Evacuation Charter: protect the colonists, whatever happens to the station. Most officers treat it as a formality. Cordon memorized it before the station was stranded, and has kept it to the letter for every year since. When Cordon seals a corridor, nothing gets through.",
 		"The war has made the oath complicated. When the gate opens and can carry only one station's people home, the Charter says protect the colonists, and Cordon has started to ask why Kestrel's children are not colonists too. Cordon has not said this to the Charter Council yet. Lumen knows, and so does Bulkhead, and both have decided to stand where Cordon stands.",
 	]),
 }

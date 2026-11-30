@@ -35,7 +35,7 @@ cooldown_per_rank = -1.5
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Fade"
+display_name = "Heat Fade"
 kind = "haste"
 ghost = true
 cooldown = 14.0
@@ -94,7 +94,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Second Wind"
-description = "Fade lasts 0.75 s longer."
+description = "Heat Fade lasts 0.75 s longer."
 ability_mods = {"E": {"duration": 0.75}}
 bot_weight = 1.0
 
@@ -120,7 +120,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Swift Fade"
-description = "Fade gives 15% more move speed."
+description = "Heat Fade gives 15% more move speed."
 ability_mods = {"E": {"move_speed_pct": 0.15}}
 bot_weight = 0.8
 
@@ -154,10 +154,10 @@ display_name = "Mirage"
 champion_class = "Enchanter"
 color_tint = Color(0.851, 0.651, 1.0, 1)
 color_mark = "waves"
-title = "Decoys"
+title = "Keeper of the Glare"
 faction = "Drifter"
 lore = "Kept a relay station on the desert rim of the corridor, where the heat bends light into lakes that are not there. Mirage learned to bend it on purpose: a shimmer to hide a friend, a double to draw the fire, a pool of cool shade to wait the fight out."
-description = "Decoy enchanter. Heat Haze shields an ally, and a shielded ally who would die leaves a decoy and vanishes instead. Double makes a moving copy of an ally, Fade lets shots pass through her, and Oasis hides and heals allies inside it."
+description = "Decoy enchanter. Heat Haze shields an ally, and a shielded ally who would die leaves a decoy and vanishes instead. Double makes a moving copy of an ally, Heat Fade lets shots pass through her, and Oasis hides and heals allies inside it."
 max_hp = 560.0
 hp_per_level = 85.0
 hp_regen = 1.4

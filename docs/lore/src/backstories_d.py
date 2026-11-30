@@ -1,4 +1,4 @@
-"""Voyager backstories, Rivet to Wane, plus Lagrange (in design)."""
+"""Voyager backstories, Rivet to Wane, plus Lagrange."""
 
 BACK = {
 "rivet": dict(
@@ -47,7 +47,7 @@ BACK = {
 	base="A mined asteroid in the belt off Anvil",
 	ties="Holds the firing line with Tachyon; cuts crystal from the same seams as Ferrite.",
 	story=[
-		"Spall works a mined-out asteroid in the belt off Anvil, where nebula crystal grows in the old tunnels. He was the first to cut it into rifle rounds, and is proud of it: a crystal round shreds armour plating like nothing else. Kestrel pays by the contract, and Spall has a lot of contracts.",
+		"Spall works a mined-out asteroid in the belt off Anvil, where nebula crystal grows in the old tunnels. He was the first to cut it into rifle rounds, and is proud of it: a crystal round shreds armor plating like nothing else. Kestrel pays by the contract, and Spall has a lot of contracts.",
 		"He is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid. Spall is one of the Nebula-Touched, and the medics on Kestrel say the dust is in his lungs to stay. Tachyon holds the firing line beside him and has asked him to stop. Ferrite, who came out of the same seams, lets Spall chip crystal off his shoulders.",
 	]),
 "tachyon": dict(
@@ -79,10 +79,10 @@ BACK = {
 		"Wane now sees the dark as light and charts routes no instrument can find. Halcyon quietly keeps her off the reactor deck, because whenever she goes near it the lights flicker. She is one of the Nebula-Touched. Solstice shares her night, and Hush is the only one she talks to about what she sees.",
 	]),
 "lagrange": dict(
-	base="Halcyon's buoy keepers, at the corridor's still points (in design, not on BETA yet)",
+	base="Halcyon's buoy keepers, at the corridor's still points",
 	ties="Answers distress calls from every Halcyon crew; works with Meridian and Lodestar on buoy positions.",
 	story=[
 		"Lagrange kept Halcyon's relay buoys parked at the still points of the corridor, out where the two stations' pulls cancel and nothing ever drifts. When the Corridor War began she learned to ride the same balance lines from buoy to buoy, faster than any shuttle.",
-		"Now, when a Halcyon crew calls for help anywhere along the Relay, the dark above them lights up and a hull the size of a cargo pod comes down to hold the line. Clone printing lets her answer either side's call. This entry follows the approved-pending design PDF and changes if Ryan changes the design.",
+		"Now, when a Halcyon crew calls for help anywhere along the Relay, the dark above them lights up and a hull the size of a cargo pod comes down to hold the line. Clone printing lets her answer either side's call, and she has never asked which side a distress call comes from before she answers it.",
 	]),
 }

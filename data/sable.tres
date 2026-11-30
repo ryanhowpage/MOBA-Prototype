@@ -40,7 +40,7 @@ cooldown_per_rank = -0.75
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Step"
+display_name = "Night Step"
 kind = "mark_step"
 cooldown = 12.0
 mana_cost = 40.0
@@ -119,14 +119,14 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Shadow Step"
-description = "Step leaves two marks on arrival."
+description = "Night Step leaves two marks on arrival."
 ability_mods = {"E": {"marks_on_arrive": 1}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Far Step"
-description = "Step reaches 3 m farther."
+description = "Night Step reaches 3 m farther."
 ability_mods = {"E": {"cast_range": 3.0}}
 bot_weight = 1.0
 
@@ -163,7 +163,7 @@ color_mark = "waves"
 title = "The Night Watch"
 faction = "Halcyon"
 lore = "Halcyon keeps a light on every dock, and Sable keeps the dark between them. She walked the night watch on the outer rings for nine years, long enough to learn that the gaps between stars are never empty. She marks what she hunts with three cuts, and the third one is a promise."
-description = "An assassin who stacks marks and cashes them in. Cut and Throw leave marks, Step dashes onto anything marked, and a third mark makes your next hit detonate. Dead of Night detonates every mark on every enemy around you at once."
+description = "An assassin who stacks marks and cashes them in. Cut and Throw leave marks, Night Step dashes onto anything marked, and a third mark makes your next hit detonate. Dead of Night detonates every mark on every enemy around you at once."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.6
