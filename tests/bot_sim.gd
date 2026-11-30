@@ -1,7 +1,7 @@
 extends Node
 ## Headless bot-vs-bot simulation: bots play a full match on every seat (the
 ## player's champion is handed to a bot too), a 5v5 on Relay Prime (or a
-## 3v3v3 on The Delta with --delta, where that mode exists), and it measures how they
+## 3v3v3 on The Delta with --delta, or The Spire with --spire), and it measures how they
 ## play: team fights, fights over neutral objectives, jungle farm, objectives
 ## taken and match length. Used to tune core/bot_ai.gd and core/jungle_ai.gd.
 ## Run from the project folder (fixed fps runs far faster than real time):
@@ -52,6 +52,9 @@ var _objective_alive_samples := 0
 var _major_kills := [0, 0, 0]
 var _drone_kills := [0, 0, 0]
 var _delta := false
+## --spire: The Spire at _size a side (1 to 4); otherwise 5 a side.
+var _spire := false
+var _size := 5
 var _roster_seed := -1
 var _swap_sides := false
 ## --roster=a,b,c,d,e/f,g,h,i,j: play exactly these two teams (data file
@@ -99,12 +102,18 @@ func _ready() -> void:
 			_feature = a.get_slice("=", 1).split(",", false)
 		elif a == "--delta":
 			_delta = true
+		elif a == "--spire":
+			_spire = true
+		elif a.begins_with("--team-size="):
+			_size = a.get_slice("=", 1).to_int()
 		elif a == "--verbose":
 			_verbose = true
 		elif a.begins_with("--tune="):
 			var kv := a.trim_prefix("--tune=")
 			if not BotTuning.override(kv.get_slice("=", 0), kv.get_slice("=", 1)):
 				print("SIM: unknown tuning value " + kv)
+	if _spire:
+		_size = clampi(_size if _size < 5 else 3, 1, MatchSetup.THREE_LANE_SIZE - 1)
 	_start.call_deferred()
 
 
@@ -118,7 +127,8 @@ func _start() -> void:
 		Game.picked_bot_champions = [[], [], []]
 		Game.picked_bot_lanes = [[], [], []]
 	else:
-		Game.picked_team_size = 5
+		# Below five a side the match plays The Spire (MatchSetup.default_map).
+		Game.picked_team_size = _size
 		if _roster_spec != "":
 			if not _pick_named_rosters():
 				print("SIM FAIL: bad --roster " + _roster_spec)
@@ -394,7 +404,12 @@ func _report(wall_s: float) -> String:
 				contests[kind] += 1
 	var ts = Game.team_systems
 	var summary := {
-		"sim": "bot_sim_delta" if _delta else "bot_sim_5v5",
+		"sim": "bot_sim_delta" if _delta else ("bot_sim_spire_%dv%d" % [_size, _size] if _spire else "bot_sim_5v5"),
+		"map": Game.map_id,
+		"team_size": _size,
+		"avg_level": _avg_by_team("level"),
+		"avg_gold_earned": _avg_by_team("gold_earned"),
+		"avg_cs": _avg_by_team("cs"),
 		"game_minutes": snappedf(minutes, 0.01),
 		"wall_seconds": snappedf(wall_s, 0.1),
 		"winner": _winner,
@@ -506,13 +521,13 @@ func _pick_random_rosters() -> void:
 		for k in 2:
 			for i in pool.size():
 				if pool[i].resource_path.get_file().get_basename() == want[k]:
-					var slot := 0 if k == 0 else 5
+					var slot := 0 if k == 0 else _size
 					var tmp3 = pool[slot]
 					pool[slot] = pool[i]
 					pool[i] = tmp3
 					break
-	var a: Array = pool.slice(0, 5)
-	var b: Array = pool.slice(5, 10)
+	var a: Array = pool.slice(0, _size)
+	var b: Array = pool.slice(_size, _size * 2)
 	if _swap_sides:
 		var tmp2 := a
 		a = b
@@ -521,8 +536,8 @@ func _pick_random_rosters() -> void:
 	Game.picked_bot_champions = [[null] + a.slice(1), b, []]
 
 
-## --roster: the two named teams of five (data file names). False if a name
-## is unknown or a team isn't five.
+## --roster: the two named teams (data file names), five a side or --team-size
+## on The Spire. False if a name is unknown or a team is the wrong size.
 func _pick_named_rosters() -> bool:
 	var by_name := {}
 	for d in ChampionSelect.find_champions():
@@ -535,7 +550,7 @@ func _pick_named_rosters() -> bool:
 				return false
 			t.append(by_name[n])
 		teams.append(t)
-	if teams.size() != 2 or teams[0].size() != 5 or teams[1].size() != 5:
+	if teams.size() != 2 or teams[0].size() != _size or teams[1].size() != _size:
 		return false
 	Game.picked_champion = teams[0][0]
 	Game.picked_bot_champions = [[null] + teams[0].slice(1), teams[1], []]
@@ -582,4 +597,23 @@ func _inventories() -> Array:
 			row["monsters"] = st.monsters
 			row["wards"] = st.wards_placed
 		out[u.team].append(row)
+	return out
+
+
+## Per team, the average of `key` ("level", "cs" or "gold_earned") over its
+## Voyagers at the end of the match, to compare pacing across team sizes.
+func _avg_by_team(key: String) -> Array:
+	var out := []
+	for t in _teams():
+		var total := 0.0
+		var n := 0
+		for u in Game.units:
+			if not (is_instance_valid(u) and u.is_champion and u.team == t):
+				continue
+			n += 1
+			if key == "gold_earned":
+				total += u.stats.gold_earned if u.stats != null else 0.0
+			else:
+				total += float(u.get(key))
+		out.append(snappedf(total / maxf(n, 1), 0.1))
 	return out
