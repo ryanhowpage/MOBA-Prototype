@@ -258,6 +258,31 @@ const RECIPES := {
 	"vesper:R": ["FF2A52", "FFD0E0", "scope", "", "pillar", "lance"],
 	"passive:vesper": ["FF7A8F", "FFFFFF", "scope", "", "crown", ""],
 
+	# Tachyon: amber clockwork, ticks and crosshairs that hang in the air.
+	"tachyon:Q": ["FFA040", "FFF0D0", "chrono", "", "burst", ""],
+	"tachyon:W": ["FF8C2A", "FFE2A0", "chrono", "reticle", "sigil", ""],
+	"tachyon:E": ["FFB45A", "FFFFFF", "chrono", "chevrons", "wings", ""],
+	"tachyon:R": ["FF9E3D", "FFD9A0", "chrono", "spiral", "spiral", ""],
+	"passive:tachyon": ["FFC070", "FFFFFF", "chrono", "", "ring", ""],
+
+	# Quasar: violet jets from a white-hot core.
+	"quasar:Q": ["8A78FF", "E6E0FF", "jets", "", "burst", ""],
+	"quasar:W": ["6E5CFF", "C8F0FF", "jets", "rings", "ring", ""],
+	"quasar:E": ["9C8CFF", "FFFFFF", "jets", "vortex", "implode", ""],
+	"quasar:R": ["7D6BFF", "F0E8FF", "jets", "spokes", "pillar", ""],
+	"passive:quasar": ["A496FF", "FFFFFF", "jets", "", "crown", ""],
+
+	# Solstice: sky blue with sun gold by Day, deep moon blue by Night
+	# ("/night" recipes), both together in her dual stance ("/dual").
+	"solstice:Q": ["7FB8FF", "FFD27A", "solar", "", "burst", "star"],
+	"solstice:Q/night": ["5F7BFF", "D8E4FF", "solar", "", "spiral", "disc"],
+	"solstice:Q/dual": ["9FC8FF", "FFC860", "solar", "", "nova", "star"],
+	"solstice:W": ["8FC4FF", "FFB84A", "solar", "petals", "pillar", ""],
+	"solstice:W/night": ["4F6CE0", "BFD0FF", "solar", "dots", "sigil", ""],
+	"solstice:E": ["A8D0FF", "FFE0A0", "solar", "chevrons", "wings", ""],
+	"solstice:R": ["7FB8FF", "FFD060", "solar", "sigil", "crown", ""],
+	"passive:solstice": ["B0D4FF", "FFE6A0", "solar", "", "crown", ""],
+
 	"item:amplifier_array": ["FF5AD8", "FFE070", "hexes", "sigil", "crown", ""],
 	"item:burst_capacitor": ["FFE84A", "FFFFFF", "arcs", "chevrons", "wings", ""],
 	"item:grapnel_launcher": ["B0B8C8", "FFC040", "scrap", "", "burst", "claw"],
@@ -293,6 +318,13 @@ static func key_for(caster, a, info := {}) -> String:
 		return ""
 	if caster.get("abilities") is Dictionary:
 		var champ := champion_id(caster)
+		var variant = a.get("fx_variant")
+		if variant != null and str(variant) != "":
+			# A stance variant (Solstice's Night casts) has its own recipe.
+			for k in caster.abilities:
+				if caster.abilities[k].display_name == a.display_name:
+					var vk := champ + ":" + str(k) + "/" + str(variant)
+					return vk if RECIPES.has(vk) else champ + ":" + str(k)
 		for k in caster.abilities:
 			if caster.abilities[k] == a:
 				return champ + ":" + str(k)

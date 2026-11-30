@@ -64,6 +64,17 @@ extends Resource
 ## chain_shock:    `amount` damage to the attack's target and every other
 ##                 enemy unit within `radius` of it (Coil's Polarity).
 ##
+## prefire:        (trigger attack_count) every `count`-th attack lands at
+##                 once, with no projectile to dodge or block (Tachyon).
+## feed_core:      (trigger ability_hit) each enemy Voyager your abilities hit
+##                 adds a charge (at most one every `cooldown` s), up to
+##                 `count`; they last stack_duration s after the last one. At
+##                 full charge your next damaging ability deals `amount` more
+##                 (0.3 = +30%) and uses them up (Quasar's Feed).
+## season:         (trigger always) Solstice's Day and Night stances: abilities
+##                 with a night_variant cast that version in Night; Twilight
+##                 (swaps_stance) switches, Solstice (dual_stance) is both.
+##
 ## `condition` (optional) must hold for the passive to fire: "isolated" (no
 ## allied champion of the target within condition_radius of it) or "unaware"
 ## (the target can't see you: you are in its team's fog, or its sight is capped). With reveal_duration, the target is
@@ -113,7 +124,7 @@ extends Resource
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "prefire", "feed_core", "season") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.

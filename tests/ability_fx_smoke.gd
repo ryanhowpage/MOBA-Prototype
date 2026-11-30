@@ -503,6 +503,10 @@ func _set_status(u, id: String, on: bool) -> void:
 		"frosted":
 			if "coma_frost" in u:
 				u.coma_frost = 1.0 if on else 0.0
+		_:
+			# Second-word statuses (StatusFx.FLAGS2) are on while their field is above 0.
+			if StatusFx.FLAGS2.has(id) and StatusFx.FLAGS2[id][1] in u:
+				u.set(StatusFx.FLAGS2[id][1], t if on else 0.0)
 
 
 # ------------------------------------------------------------------ online

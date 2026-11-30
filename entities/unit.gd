@@ -508,7 +508,19 @@ func _attack_damage_against(_t) -> float:
 	return attack_damage
 
 
+## Set just before _release_attack: this attack lands at once, with no
+## projectile (Tachyon's Pre-fire); and echoes, [share, delay, AbilityData]
+## each, hit the target again `delay` seconds after it lands for `share` of
+## its damage (Echo Round, Causality Loop). Both clear once the attack fires.
+var instant_attack := false
+var attack_echoes: Array = []
+
+
 func _release_attack(t) -> void:
+	var instant := instant_attack
+	instant_attack = false
+	var echoes := attack_echoes
+	attack_echoes = []
 	var dmg := _attack_damage_against(t) + bonus_next_attack
 	if bonus_next_attack > 0.0 and bonus_missing_hp_ratio > 0.0:
 		dmg += bonus_missing_hp_ratio * maxf(0.0, t.max_hp - t.hp)
@@ -517,22 +529,36 @@ func _release_attack(t) -> void:
 	var crit := Crits.roll_attack(self, t)
 	if crit:
 		dmg *= Crits.attack_mult(self)
-	Game.emit_fx("attack", self, null, {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0, "crit": crit})
+	Game.emit_fx("attack", self, null, {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0, "crit": crit, "instant": instant})
 	expose_from_cloud()
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
-	if projectile_speed <= 0.0:
+	if projectile_speed <= 0.0 or instant:
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
 		var dealt: float = t.take_damage(dmg, self, attack_damage_type)
 		Unit.pending_crit = Crits.NONE
 		_on_attack_landed(t, dealt)
+		spawn_echoes(t, dmg, echoes)
 	else:
 		var p := Projectile.new()
 		p.setup(self, t, dmg, projectile_speed, team_color)
 		p.damage_type = attack_damage_type
 		p.crit = crit
+		p.echoes = echoes
 		Game.world.add_child(p)
 		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
+
+
+## An attack that dealt `dmg` (before resists) to `t` just landed: each echo
+## ([share, delay, AbilityData]) hits it again later (a DelayedStrike).
+func spawn_echoes(t, dmg: float, echoes: Array) -> void:
+	if echoes.is_empty() or t == null or not is_instance_valid(t) or not t.alive:
+		return
+	for e in echoes:
+		var strike := DelayedStrike.new()
+		strike.setup_unit(self, t, dmg * float(e[0]), attack_damage_type, float(e[1]), e[2])
+		Game.world.add_child(strike)
+		strike.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 
 
 ## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and

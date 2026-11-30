@@ -13,6 +13,9 @@ var damage_type := Unit.DMG_KINETIC
 var crit := false
 var speed := 20.0
 var color := Color.WHITE
+## Echoes of this attack ([share, delay, AbilityData]; Unit.attack_echoes)
+## that hit the target again after it lands.
+var echoes: Array = []
 ## Online clients draw the shot but the server deals the damage.
 var visual_only := false
 
@@ -62,6 +65,8 @@ func _process(delta: float) -> void:
 		Unit.pending_crit = Crits.NONE
 		if src != null:
 			src._on_attack_landed(target, dealt)
+			if not echoes.is_empty():
+				src.spawn_echoes(target, damage, echoes)
 		queue_free()
 	else:
 		var before := global_position
