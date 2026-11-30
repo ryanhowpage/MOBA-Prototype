@@ -198,7 +198,7 @@ signal disconnected
 ##     Synergies.hud_rows (on, combo hits, stats while on) for the HUD.
 ## 58: Lyra renamed to Cadence: her champion id, model, fx and sound keys are
 ##     now "cadence", so older clients can't resolve her.
-const PROTOCOL_VERSION := 58
+const PROTOCOL_VERSION := 59
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
