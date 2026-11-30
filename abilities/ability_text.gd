@@ -154,8 +154,22 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Draws a %s m route from you toward the cursor for %s s. Allied Voyagers standing on it take %s%% less damage." % [rng, dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0)]
 		"waypoint":
 			s = "Places a waypoint at the cursor (up to %s m away) for %s s. Cast again while it stands to blink to it, once." % [rng, dur]
+			if _deals_damage(a):
+				s += " The blink leaves a marker where you stood; after %s s the marker and the waypoint each send out a %s m shockwave for %s damage (an enemy hit by both takes %d%% from the second)." % [_n(a.delay), rad, dmg, roundi(a.repeat_hit_share * 100.0)]
+			if _field(a, "trail_duration", 0.0) > 0.0:
+				s += " A route joins the two points for %s s." % _n(a.trail_duration)
 		"meridian_line":
 			s = "Draws a %s m line across the cursor (up to %s m away) for %s s. Allied Voyagers who cross it are%s shielded for %s for %s s, once each; enemies on it are slowed." % [_n(a.line_length), rng, dur, " cleansed and" if _field(a, "cleanses", false) else "", dmg, _n(a.shield_duration)]
+			if _field(a, "line_burst", 0.0) > 0.0:
+				var burst := _ranked(a, "line_burst", "line_burst_per_rank", rank)
+				var br := PackedStringArray()
+				if a.line_burst_ap_ratio > 0.0:
+					br.append("%d%% NRG" % roundi(a.line_burst_ap_ratio * 100.0))
+				if a.line_burst_pace_ratio > 0.0:
+					br.append("%d%% Pace" % roundi(a.line_burst_pace_ratio * 100.0))
+				if br.size() > 0:
+					burst += " (+%s)" % " +".join(br)
+				s += " After %s s, enemies on it take %s energy damage, once." % [_n(a.line_burst_delay), burst]
 		"dock_ring":
 			s = "After %s s, builds a %s m ring around you for %s s. Enemies inside are pushed to its edge, enemy shots from outside stop at it, and allies inside heal %s%% of their max health over its duration." % [_n(a.delay), rad, dur, _ranked_scaled(a, "ring_heal_pct", "ring_heal_pct_per_rank", rank, 100.0)]
 			if a.cleanses:
@@ -377,6 +391,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Allies inside are hidden from enemies outside it and heal %s per second." % dmg
 		"decoy":
 			s = "Makes a decoy of %s for %s s. It copies their movement, and enemies attacking them switch to it." % [_ally_target(a), dur]
+			s += decoy_extra_text(a, rank)
 		_ when DuelKits.handles(a.kind):
 			s = DuelKits.effect_text(a, dmg, rng, rad, dur)
 		_ when OrbitKit.handles(a.kind):
@@ -423,6 +438,21 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 
 ## "Deals energy damage." for a bonus_damage passive ("" otherwise). On
 ## attack_count the bonus rides on the auto-attack, so it is kinetic.
+## What a decoy does beyond drawing attacks (Double; Shimmer quotes it too).
+static func decoy_extra_text(a: AbilityData, rank := 0) -> String:
+	var s := ""
+	if _field(a, "taunt_duration", 0.0) > 0.0 and _field(a, "taunt_radius", 0.0) > 0.0:
+		s += " When it appears it taunts enemy Voyagers within %s m for %s s." % [_n(a.taunt_radius), _ranked(a, "taunt_duration", "taunt_per_rank", rank)]
+	if _field(a, "decoy_attack_share", 0.0) > 0.0:
+		s += " It attacks nearby enemies (Voyagers first) for %d%% of the ally's Kinetic." % roundi(a.decoy_attack_share * 100.0)
+	if _field(a, "feedback_damage", 0.0) > 0.0:
+		var fb := _ranked(a, "feedback_damage", "feedback_per_rank", rank)
+		if a.feedback_ap_ratio > 0.0:
+			fb += " (+%d%% NRG)" % roundi(a.feedback_ap_ratio * 100.0)
+		s += " Every enemy that hits it takes %s energy damage (once per %s s each)." % [fb, _n(a.feedback_interval)]
+	return s
+
+
 static func passive_damage_line(p) -> String:
 	if not (p is PassiveData) or not (p.effect in ["bonus_damage", "chain_shock"]):
 		return ""
@@ -448,7 +478,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay"] \
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "waypoint"] \
 		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
 
 
@@ -486,6 +516,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%d%% bonus K.Res and E.Res" % roundi(a.resist_ratio * 100.0))
 	if _field(a, "max_hp_ratio", 0.0) > 0.0:
 		ratios.append("%s%% max health" % _n(a.max_hp_ratio * 100.0))
+	if _field(a, "pace_ratio", 0.0) > 0.0:
+		ratios.append("%d%% Pace" % roundi(a.pace_ratio * 100.0))
 	if ratios.size() > 0:
 		t += " (+%s)" % " +".join(ratios)
 	return t

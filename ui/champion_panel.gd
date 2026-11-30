@@ -515,8 +515,12 @@ func _draw_stats(font: Font) -> void:
 	# Spell crit chance, and crit multipliers once items raise them (the
 	# attack crit chance is in the grid above).
 	var crit_on: bool = champ.spell_crit_chance > 0.0 or champ.crit_damage > 0.0 or champ.spell_crit_damage > 0.0
-	if crit_on or champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0 or champ.tenacity > 0.0 or _starless_ready(champ):
+	var pace_on: bool = champ.has_method("uses_pace") and champ.uses_pace()
+	if pace_on or crit_on or champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0 or champ.tenacity > 0.0 or _starless_ready(champ):
 		var extra := PackedStringArray()
+		# Pace (Meridian): bonus move speed as points, 1 per 0.01 m/s.
+		if pace_on:
+			extra.append("Pace %d" % roundi(champ.pace()))
 		if champ.spell_crit_chance > 0.0:
 			extra.append("SCrit %d%%" % roundi(Crits.spell_chance(champ) * 100.0))
 		if champ.crit_damage > 0.0:

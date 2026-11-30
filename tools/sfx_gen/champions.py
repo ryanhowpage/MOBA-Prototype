@@ -1557,6 +1557,23 @@ def p_lethal_decoy(P):  # Mirage, Shimmer: a gasp of heat haze as an ally vanish
     return space(mix(whoosh, shimmer, at(P["motif"](P, 0.8) * 0.4, 0.1)), P["tail"])
 
 
+def p_route_toll(P):  # Meridian, Toll: a dry survey-tick, a meter clicking over
+    d = 0.22
+    n = int(SR * d)
+    tick = V(P, 1760, d) * perc(n, decay=0.03) * 0.3
+    click = bandpass(noise(0.05), 3000, 7000) * perc(int(SR * 0.05), decay=0.01) * 0.3
+    low = osc(sweep(520, 440, d), shape="sine") * perc(n, decay=0.06) * 0.2
+    return space(mix(click, tick, at(low, 0.02)), P["tail"] * 0.4)
+
+
+def p_decoy_feedback(P):  # Mirage, Feedback: the false image snapping back at its attacker
+    d = 0.3
+    n = int(SR * d)
+    snap = fm(sweep(1400, 700, d), 1.5, 2.0 * perc(n, decay=0.04)) * perc(n, decay=0.08) * 0.32
+    haze = bandpass(noise(d), 2000, sweep(7000, 3000, d)) * env(n, 0.005, 0.08, 0.2, 0.15) * 0.25
+    return space(mix(snap, haze), P["tail"] * 0.5)
+
+
 PASSIVES = {
     "lagrange": {"land": p_orbit_land},
     "equinox": {"parry": p_parry},
@@ -1581,7 +1598,8 @@ PASSIVES = {
     "gyre": {"passive_slow_target": p_pressure},
     "photon": {"passive_mirror_bounce": p_mirror_bounce},
     "albedo": {"passive_reflect_damage": p_reflect},
-    "mirage": {"passive_lethal_decoy": p_lethal_decoy},
+    "mirage": {"passive_lethal_decoy": p_lethal_decoy, "passive_decoy_feedback": p_decoy_feedback},
+    "meridian": {"passive_route_toll": p_route_toll},
     "tachyon": {"passive_prefire": p_prefire},
     "quasar": {"passive_core_full": p_core_full, "passive_core_spent": p_core_spent},
     "solstice": {"passive_day": p_day, "passive_night": p_night, "passive_dual": p_dual},

@@ -68,6 +68,8 @@ extends Resource
 @export var energy_resist := 30.0
 @export var energy_resist_per_level := 1.25
 @export var move_speed := 3.4
+## Move speed gained per level after the first (Meridian). 0 for most Voyagers.
+@export var move_speed_per_level := 0.0
 ## How far this champion reveals enemies through the fog of war.
 @export var sight_radius := 10.0
 

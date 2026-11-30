@@ -2,10 +2,14 @@ class_name Decoy
 extends Unit
 ## A light-made copy of a Voyager (Mirage's Double and Shimmer). It wears the
 ## copied Voyager's model, health bar and name plate so enemies can't tell it
-## apart at a glance, lives `life` seconds, and does no damage. Shared so any
-## later Voyager can make decoys:
+## apart at a glance and lives `life` seconds. On its own it does no damage.
+## Shared so any later Voyager can make decoys:
 ##   Decoy.spawn(source, team, life, offset, mirror_moves)  makes one
 ##   Decoy.draw_attacks(source, decoy)  enemies attacking `source` switch to it
+##   decoy.arm(maker, ability)  Mirage's decoys: taunts nearby enemy Voyagers,
+##       attacks nearby enemies (Voyagers first) for a share of its source's
+##       Kinetic, and hurts every enemy that hits it (Feedback). Its kills and
+##       damage are credited to `maker`.
 ## With mirror_moves it walks exactly as its source walks (same step each
 ## frame, offset to the side). It can be hit and broken; breaking it gives no
 ## gold, XP or kill. Online clients build it as unit kind "decoy" (see
@@ -25,6 +29,14 @@ var _model_last_pos := Vector3.INF
 var _label: Label3D
 var _level := 1
 var _name := ""
+## The Voyager whose ability made it (Mirage): credited with its kills.
+var maker = null
+## Feedback: energy damage dealt to each enemy that hits it, at most once
+## per feedback_interval s per enemy.
+var feedback := 0.0
+var feedback_interval := 0.5
+var _feedback_due := {}
+var _arm_ability: AbilityData = null
 
 
 ## Makes a decoy of `src` (a Voyager) for `team`, `offset` meters from it.
@@ -78,6 +90,84 @@ func setup(src, t: int, seconds: float, copies_moves := true) -> void:
 	bar_priority = src.bar_priority
 	_level = src.level
 	_name = src.overhead_name() if src.has_method("overhead_name") else src.unit_name
+
+
+## Mirage's decoys (see the class comment). Call right after spawn().
+func arm(by, a: AbilityData) -> void:
+	if a == null or by == null or not is_instance_valid(by):
+		return
+	maker = by
+	_arm_ability = a
+	if a.feedback_damage > 0.0:
+		feedback = a.feedback_damage + a.feedback_ap_ratio * float(by.get("ability_power") if by.get("ability_power") != null else 0.0)
+		feedback_interval = maxf(a.feedback_interval, 0.1)
+	if a.decoy_attack_share > 0.0 and source != null and is_instance_valid(source):
+		attack_damage = source.attack_damage * a.decoy_attack_share
+		attack_range = source.attack_range
+		attack_speed = source.attack_speed
+		windup_fraction = source.windup_fraction
+		projectile_speed = source.projectile_speed
+		attack_damage_type = source.attack_damage_type
+		projectile_origin_height = source.projectile_origin_height
+	if a.taunt_duration > 0.0 and a.taunt_radius > 0.0:
+		for e in Game.enemies_of(team):
+			if not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable:
+				continue
+			if Game.flat_dist(e.global_position, global_position) <= a.taunt_radius + e.radius:
+				e.apply_taunt(self, a.taunt_duration)
+				if e.taunt_by == self:
+					e.mark_cc(by, e.taunt_time, true)
+				Game.emit_fx("ability_hit", e, null, {"ability": a, "source": by})
+
+
+## Picks what to hit: an enemy in range, Voyagers first. Never chases: it
+## keeps mirroring its source, so a target out of range is dropped.
+func _think(_delta: float) -> void:
+	if attack_damage <= 0.0:
+		attack_target = null
+		return
+	if attack_target != null and is_instance_valid(attack_target) and attack_target.alive \
+			and attack_target.targetable and in_attack_range(attack_target) and (attack_target.is_champion or _no_voyager_in_range()):
+		return
+	attack_target = _pick_target()
+
+
+func _pick_target():
+	var best = null
+	var best_d := INF
+	var best_champ := false
+	for e in Game.enemies_of(team):
+		if not is_instance_valid(e) or not e.alive or not e.targetable or e.is_structure or e.is_ward:
+			continue
+		if not in_attack_range(e) or not Game.can_see(team, e):
+			continue
+		var d := Game.flat_dist(global_position, e.global_position)
+		var champ: bool = e.is_champion
+		if (champ and not best_champ) or (champ == best_champ and d < best_d):
+			best = e
+			best_d = d
+			best_champ = champ
+	return best
+
+
+func _no_voyager_in_range() -> bool:
+	for e in Game.enemies_of(team):
+		if is_instance_valid(e) and e.alive and e.is_champion and e.targetable and in_attack_range(e) and Game.can_see(team, e):
+			return false
+	return true
+
+
+## Feedback: whoever hits it takes energy damage back, from its maker.
+func take_damage(amount: float, src, kind: int = DMG_KINETIC) -> float:
+	var dealt := super.take_damage(amount, src, kind)
+	if feedback > 0.0 and src != null and is_instance_valid(src) and src.team != team and src.alive \
+			and not src.is_structure and maker != null and is_instance_valid(maker):
+		var t = src.owner_champ if (src.is_pet and src.get("owner_champ") != null) else src
+		if Game.match_time >= float(_feedback_due.get(t, -1.0)) and is_instance_valid(t) and t.alive:
+			_feedback_due[t] = Game.match_time + feedback_interval
+			t.take_damage(feedback, maker, DMG_ENERGY)
+			Game.emit_fx("passive", maker, null, {"target": t, "effect": "decoy_feedback"})
+	return dealt
 
 
 ## Online client: built from a "decoy" spawn message.

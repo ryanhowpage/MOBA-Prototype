@@ -104,7 +104,7 @@ static func on_hit(src, target, a: AbilityData, dealt: float) -> void:
 			and src.hp / maxf(src.max_hp, 1.0) < target.hp / maxf(target.max_hp, 1.0) + dealt / maxf(target.max_hp, 1.0):
 		src.heal(dealt * a.heal_share_if_lower, src)
 		Game.emit_fx("buffed", src, null, {"ability": a, "source": src})
-	if a.taunt_duration > 0.0 and target.alive and target.has_method("apply_taunt"):
+	if a.taunt_duration > 0.0 and a.taunt_radius <= 0.0 and target.alive and target.has_method("apply_taunt"):
 		target.apply_taunt(src, a.taunt_duration)
 
 
@@ -206,6 +206,7 @@ static func extra_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Heals you for %s%% of your missing health." % AbilityText._n(a.self_heal_missing_pct * 100.0))
 	if a.heal_share_if_lower > 0.0:
 		parts.append("While your health share is lower than the target's, heals you for %d%% of the damage." % roundi(a.heal_share_if_lower * 100.0))
-	if a.taunt_duration > 0.0:
+	# A decoy's taunt is on the decoy (AbilityText.decoy_extra_text).
+	if a.taunt_duration > 0.0 and a.taunt_radius <= 0.0:
 		parts.append("Taunts enemies hit for %s s (they must attack you)." % AbilityText._n(a.taunt_duration))
 	return parts

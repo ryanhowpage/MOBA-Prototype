@@ -353,6 +353,10 @@ extends Resource
 ## plus bonus Energy Resist (above its base for its level, from items and the
 ## like). Ballast.
 @export var resist_ratio := 0.0
+## Extra damage (or shield) as a share of the caster's Pace: its bonus move
+## speed (current move speed above its level-1 base) x 100, so +0.7 m/s from
+## boots is 70 Pace. Meridian.
+@export var pace_ratio := 0.0
 ## How enemies resist this ability's damage (see "Damage type" above).
 @export_enum("auto", "kinetic", "energy", "true") var damage_type: String = "auto"
 @export var cast_range := 8.0
@@ -601,6 +605,33 @@ extends Resource
 @export var center_pull := 0.0
 ## meridian_line: how long the shield on allies who cross it lasts.
 @export var shield_duration := 2.5
+## meridian_line: a burst of damage to enemies standing on the line
+## line_burst_delay s after it is drawn: line_burst (+line_burst_per_rank)
+## + line_burst_ap_ratio x Energy + line_burst_pace_ratio x Pace. 0 = none.
+@export var line_burst := 0.0
+@export var line_burst_per_rank := 0.0
+@export var line_burst_ap_ratio := 0.0
+@export var line_burst_pace_ratio := 0.0
+@export var line_burst_delay := 0.5
+## waypoint: when the recast blink fires, a marker is left where the caster
+## stood and, after `delay`, the marker and the waypoint each send out a
+## shockwave (`radius`, `damage`, slow_pct for slow_duration). An enemy hit by
+## both takes the second at repeat_hit_share. A route (trail_width wide, for
+## trail_duration s) joins the two points.
+@export var repeat_hit_share := 0.5
+## decoy (Double, and Shimmer's decoy at Double's rank): the decoy attacks
+## nearby enemies (Voyagers first) for decoy_attack_share of its copied ally's
+## Kinetic, taunts enemy Voyagers within taunt_radius for taunt_duration
+## (+taunt_per_rank) when it appears, and every enemy that hits it takes
+## feedback_damage (+feedback_per_rank) + feedback_ap_ratio x the caster's
+## Energy as energy damage, at most once per feedback_interval s each.
+@export var decoy_attack_share := 0.0
+@export var taunt_radius := 0.0
+@export var taunt_per_rank := 0.0
+@export var feedback_damage := 0.0
+@export var feedback_per_rank := 0.0
+@export var feedback_ap_ratio := 0.0
+@export var feedback_interval := 0.5
 ## wall: enemy shots stop at it. False makes it a fence that only stops
 ## enemy dashes (Meridian's Fence).
 @export var blocks_shots := true
@@ -907,7 +938,7 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "lock_point", "mooring_line", "transfer_orbit"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "lock_point", "mooring_line", "transfer_orbit", "waypoint"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
@@ -950,6 +981,9 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
 	c.resist_buff = resist_buff + resist_buff_per_rank * n
 	c.burn_flat = burn_flat + burn_flat_per_rank * n
+	c.line_burst = line_burst + line_burst_per_rank * n
+	c.feedback_damage = feedback_damage + feedback_per_rank * n
+	c.taunt_duration = taunt_duration + taunt_per_rank * n
 	c.replay_share = replay_share + replay_share_per_rank * n
 	if night_variant != null:
 		c.night_variant = night_variant.at_rank(r, mods)
