@@ -7,3 +7,5 @@ feedback.cfg
 
 # Local secrets (tokens, keys)
 .moba-secrets/
+__pycache__/
+*.pyc
