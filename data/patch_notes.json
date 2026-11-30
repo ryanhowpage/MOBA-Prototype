@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Main menu: Discord icon button and a wider Quit",
+			"notes": [
+				"The Discord button on the main menu is now a small square with the Discord icon (same link, tooltip on hover), and Quit takes the rest of the bottom row."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Passive counters show online",
 			"notes": [
 				"Bug fix: online, Beepis's Courier's Rhythm now shows how many attacks he has stacked toward his charged round. The same fix fills the attack pips for Ballast, Rime, Rivet and Vesper.",
