@@ -3,6 +3,15 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Voyager portraits on champion select",
+			"notes": [
+				"New: every Voyager has a head-and-shoulders portrait, rendered from its in-game model over a backdrop in its own color.",
+				"Single player champion select: each Voyager card shows its portrait in place of the colored bar.",
+				"The bot Voyager dropdowns show the new portraits, a little larger, in place of the tiny full-body models. The HUD ally portraits and off-screen arrows use them too."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "New main menu clips",
 			"notes": [
 				"New: the main menu's background clips were re-recorded on the brighter, smoother Relay Prime with its walled-in edges, and feature the newest Voyagers: Lagrange, Sable, Ferrite, Redshift, Tachyon, Photon, Quasar, Comet, Corvid, Cinder and more. The Delta clip shows Mirage, Oort, Equinox, Parsec and Perihelion.",
