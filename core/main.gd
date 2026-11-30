@@ -33,6 +33,7 @@ var _wave_timer := FIRST_WAVE_DELAY
 var _wave_count := 0
 var _started := false
 var _leave: LeavePrompt = null
+var _env: Environment = null
 
 
 func _ready() -> void:
@@ -325,14 +326,18 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	m.global_position = spawn + lane.normal_at(lane.progress(spawn)) * m.lane_z
 
 
-## Ryan's Relay lighting: near-black space, a cool dim key light and glow, so
-## anything self-lit (team edges, reactors, shots) blooms.
+## Ryan's Relay lighting: near-black space, a cool key light and glow, so
+## anything self-lit (team edges, reactors, shots) blooms. The key and ambient
+## light were raised a little (key 0.85 to 1.05, ambient 0.6 to 0.8) so the
+## lit hulls and floors read brighter on every map while self-lit effects and
+## team colors keep the same glow. The player's Brightness setting (Display,
+## Settings > Brightness) scales the whole picture on top.
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
 	sun.shadow_enabled = true
 	sun.light_color = Color(0.78, 0.84, 1.0)
-	sun.light_energy = 0.85
+	sun.light_energy = 1.05
 	add_child(sun)
 
 	var env := Environment.new()
@@ -340,7 +345,7 @@ func _build_environment() -> void:
 	env.background_color = DarkRelay.VOID
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.55, 0.55, 0.85)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_energy = 0.8
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.9
@@ -348,6 +353,16 @@ func _build_environment() -> void:
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.adjustment_enabled = true
+	env.adjustment_brightness = Display.brightness
+	_env = env
+	if not Display.brightness_changed.is_connected(_on_brightness_changed):
+		Display.brightness_changed.connect(_on_brightness_changed)
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
+
+
+func _on_brightness_changed(v: float) -> void:
+	if _env:
+		_env.adjustment_brightness = v
