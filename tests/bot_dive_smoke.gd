@@ -64,10 +64,12 @@ func _run() -> void:
 		return
 	# Everyone away from the lanes and each other, the scene on the mid line.
 	var base := _open_spot(brains["glass"])
-	var far := base + Vector3(0, 0, 40)
+	# Parking spot for everyone not in the scene: 30 m along the lane, inside
+	# The Spire's walls (enemies parked across the lane from allies).
+	var far := Vector3(base.x + 30.0 if base.x < 0.0 else base.x - 30.0, 0, 8)
 	for u in Game.units:
 		if u.is_champion:
-			_put(u, far + Vector3(randf() * 4.0, 0, randf() * 4.0) if u.team == Game.player.team else far + Vector3(0, 0, 30))
+			_put(u, far + Vector3(randf() * 4.0, 0, randf() * 4.0) if u.team == Game.player.team else far + Vector3(0, 0, -16))
 			u.attack_target = null
 
 	print("\n== Diving")
@@ -88,7 +90,7 @@ func _run() -> void:
 	print("\n== Peeling")
 	var kite: Champion = brains["kite"].champ
 	var coil: Champion = units["coil_foe"]
-	_put(units["vesper_foe"], far + Vector3(0, 0, 30))
+	_put(units["vesper_foe"], far + Vector3(0, 0, -16))
 	_put(kite, base + Vector3(-6.0, 0, 0))
 	_put(coil, base + Vector3(-7.2, 0, 0))
 	coil.attack_target = kite
@@ -107,10 +109,11 @@ func _run() -> void:
 ## A spot with no tower within reach of it or 10 m along X, so tower
 ## penalties stay out of the scores.
 func _open_spot(brain) -> Vector3:
-	for x in range(-80, 81, 5):
+	for x in range(-40, 41, 5):
 		for z in [0, 8, -8, 16, -16]:
 			var p := Vector3(x, 0, z)
-			var clear := true
+			# On the deck: The Spire's walls push anyone off it back on.
+			var clear := Game.flat_dist(Game.clamp_to_map(p), p) < 0.01
 			for dx in [-10.0, 0.0, 10.0]:
 				if brain._in_enemy_tower_range(p + Vector3(dx, 0, 0), 3.0):
 					clear = false

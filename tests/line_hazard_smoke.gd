@@ -239,7 +239,8 @@ func _frost_shell() -> void:
 
 func _mapped() -> void:
 	print("\n== Mapped and Fence")
-	var o := Vector3(-10, 0, 14)
+	# Inside The Spire's walls (z within 11 m).
+	var o := Vector3(-10, 0, 6)
 	_place(meridian, o)
 	meridian.root_until = 0.0
 	_place(comet, o + Vector3(3, 0, 0))
@@ -249,7 +250,7 @@ func _mapped() -> void:
 	await _wait(0.4)
 	_check(comet.haste_time > 0.0 and comet.haste_move_pct >= meridian.data.passive.move_speed_pct - 0.001, "an ally on the route is sped up by Mapped")
 	_check(comet.damage_cut_time > 0.0, "and takes less damage")
-	_place(comet, o + Vector3(3, 0, 6))
+	_place(comet, o + Vector3(3, 0, 4.5))
 	await _wait(0.8)
 	_check(comet.haste_time <= 0.0, "off the route, the speed fades")
 	for l in LineHazard.live.duplicate():
