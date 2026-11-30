@@ -10,6 +10,11 @@ var _blade_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "throw:l", "W": "spin", "E": "vanish:l", "R": "lunge:r"}
+	death_style = "crumple"
+	death_side = -1.0
 	humanoid({"hip": 0.82, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.44, "torso_d": 0.22, "head_r": 0.14, "arm_w": 0.08, "arm_len": 0.5})
 	lean = 0.3
 	# Oversized headset: a band and two big cracked earcups.

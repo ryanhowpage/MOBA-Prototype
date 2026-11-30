@@ -539,7 +539,7 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 					u.recall_left = Champion.RECALL_TIME
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
-			u.visible = u.alive
+			u.visible = u.alive or (u.is_champion and u.is_dying())
 
 
 ## Keeps _clock near the newest server tick and measures the tick rate.

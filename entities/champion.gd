@@ -271,6 +271,11 @@ var _escort_ready := {}
 var _recast_until := {}
 var _model_was_dashing := false
 var _model_primed := false
+## Seconds of death animation left (ChampionModel.DEATH_TIME): the body stays
+## drawn while it falls, its bars and labels hidden, then hides.
+var _death_anim_left := 0.0
+## Overlays (bars, labels, status looks) hidden while the death plays.
+var _death_hidden: Array = []
 
 
 func apply_data(d: ChampionData, t: int) -> void:
@@ -659,6 +664,45 @@ func _process(delta: float) -> void:
 		_nose_mat.emission_enabled = is_winding_up()
 	if model != null:
 		_update_model(delta)
+	if _death_anim_left > 0.0:
+		_death_anim_left -= delta
+		if _death_anim_left <= 0.0 or alive:
+			_end_death_anim()
+
+
+## Starts the model's death animation (presentation only; offline from
+## _on_death, online from the server's death message). Without a model or
+## a display the body just hides, as before.
+func _start_death_anim() -> void:
+	if model == null or not Game.presentation:
+		visible = false
+		return
+	if _death_anim_left > 0.0:
+		return
+	_death_anim_left = ChampionModel.DEATH_TIME + 0.15
+	model.on_death()
+	for c in get_children():
+		if c != model and c is Node3D and c.visible:
+			c.visible = false
+			_death_hidden.append(c)
+	visible = true
+
+
+func _end_death_anim() -> void:
+	_death_anim_left = 0.0
+	for c in _death_hidden:
+		if is_instance_valid(c):
+			c.visible = true
+	_death_hidden.clear()
+	if model != null:
+		model.on_revive()
+	if not alive:
+		visible = false
+
+
+## True while the death animation plays (the body is still drawn).
+func is_dying() -> bool:
+	return _death_anim_left > 0.0 and not alive
 
 
 ## Feeds the model what it needs to animate. Speed comes from how far the
@@ -2257,6 +2301,9 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 
 func _on_any_unit_died(u, killer) -> void:
 	if puppet:
+		# Online: the server's death message plays our puppet's fall.
+		if u == self:
+			_start_death_anim()
 		return
 	if _refund_watch.has(u):
 		var w: Array = _refund_watch[u]
@@ -2394,11 +2441,11 @@ func _on_death(killer) -> void:
 	revealed_until = 0.0
 	haste_fade_total = 0.0
 	respawn_left = 4.0 + 1.5 * level
-	visible = false
+	_start_death_anim()
 
 
 func _shown_when_seen() -> bool:
-	return alive
+	return alive or is_dying()
 
 
 func _respawn() -> void:
