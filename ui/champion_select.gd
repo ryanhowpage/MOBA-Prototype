@@ -251,7 +251,7 @@ func _build() -> void:
 	_mode_pick.item_selected.connect(_on_mode_pick)
 	mode_box.add_child(_mode_pick)
 	_enemy_cd_box = CheckBox.new()
-	_enemy_cd_box.text = "Enemy cooldowns"
+	_enemy_cd_box.text = "Enemy Cooldowns"
 	_enemy_cd_box.tooltip_text = "1v1 practice: an enemy's ability and spell cooldowns show over its head once you have seen them used."
 	_enemy_cd_box.focus_mode = Control.FOCUS_NONE
 	_enemy_cd_box.add_theme_font_size_override("font_size", 14)
@@ -298,7 +298,7 @@ func _build() -> void:
 	col.add_child(_lineup)
 
 	var start := Button.new()
-	start.text = "Join match  (Enter)" if online else "Start match  (Enter)"
+	start.text = "Join Match  (Enter)" if online else "Start Match  (Enter)"
 	start.custom_minimum_size = Vector2(260, 48)
 	start.add_theme_font_size_override("font_size", 20)
 	start.focus_mode = Control.FOCUS_NONE
@@ -726,7 +726,7 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 		b.set_item_icon(0, AbilityIcons.portrait(list[slot]))
 		for j in _champions.size():
 			var taken := _taken_elsewhere(_champions[j], team, slot)
-			b.set_item_text(j + 1, _champions[j].display_name + (" (taken)" if taken else ""))
+			b.set_item_text(j + 1, _champions[j].display_name + (" (Taken)" if taken else ""))
 			b.set_item_disabled(j + 1, taken)
 		var cur = bot_champions[team][slot]
 		b.select(_index_of(cur) + 1 if cur != null else 0)

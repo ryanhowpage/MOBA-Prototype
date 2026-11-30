@@ -65,7 +65,7 @@ static func go_to_menu(tree: SceneTree) -> bool:
 
 
 ## What the player sees when the menu can't be loaded.
-const FAIL_TEXT := "The main menu couldn't be loaded.\nThe game's files probably changed while it was running (a new build was copied in).\nQuit to Desktop and start the game again."
+const FAIL_TEXT := "The main menu couldn't be loaded.\nThe game's files probably changed while it was running (a new build was copied in).\nQuit To Desktop and start the game again."
 
 
 func _ready() -> void:
@@ -101,7 +101,7 @@ func _ready() -> void:
 		confirmed.emit()
 		if not _failed:
 			queue_free())
-	_quit_btn = _button("Quit to Desktop", row)
+	_quit_btn = _button("Quit To Desktop", row)
 	_quit_btn.name = "QuitToDesktop"
 	_quit_btn.pressed.connect(quit_to_desktop)
 	var stay := _button("Stay", row)

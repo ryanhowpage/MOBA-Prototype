@@ -121,7 +121,7 @@ func _ready() -> void:
 	bottom.add_theme_constant_override("separation", 12)
 	box.add_child(bottom)
 	_reset_all = Button.new()
-	_reset_all.text = "Reset all to defaults"
+	_reset_all.text = "Reset All To Defaults"
 	_reset_all.custom_minimum_size = Vector2(220, 36)
 	_reset_all.pressed.connect(_on_reset_all)
 	bottom.add_child(_reset_all)
@@ -243,13 +243,13 @@ func _on_reset_all() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now > _reset_armed_until:
 		_reset_armed_until = now + 3.0
-		_reset_all.text = "Click again to reset all"
+		_reset_all.text = "Click Again To Reset All"
 		get_tree().create_timer(3.0, true, false, true).timeout.connect(func() -> void:
 			if is_instance_valid(_reset_all):
-				_reset_all.text = "Reset all to defaults")
+				_reset_all.text = "Reset All To Defaults")
 		return
 	_reset_armed_until = 0.0
-	_reset_all.text = "Reset all to defaults"
+	_reset_all.text = "Reset All To Defaults"
 	Keybinds.reset_all()
 	_say("Every key is back on its default.")
 	refresh()

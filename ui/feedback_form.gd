@@ -118,7 +118,7 @@ func _build() -> void:
 	info_row.add_theme_constant_override("separation", 10)
 	box.add_child(info_row)
 	_info = CheckBox.new()
-	_info.text = "Attach system info and recent log"
+	_info.text = "Attach System Info And Recent Log"
 	_info.button_pressed = true
 	_info.tooltip_text = "Game version, OS, CPU, graphics card, screen and window size, and the last %d lines of the game's log." % FeedbackReport.LOG_LINES
 	_info.toggled.connect(func(_on: bool) -> void: _refresh_info())
@@ -127,7 +127,7 @@ func _build() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info_row.add_child(spacer)
 	_preview_toggle = Button.new()
-	_preview_toggle.text = "See what's attached"
+	_preview_toggle.text = "See What's Attached"
 	_preview_toggle.flat = true
 	_preview_toggle.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	_preview_toggle.pressed.connect(_toggle_preview)
@@ -202,7 +202,7 @@ func _refresh_info() -> void:
 
 func _toggle_preview() -> void:
 	_preview.visible = not _preview.visible
-	_preview_toggle.text = "Hide what's attached" if _preview.visible else "See what's attached"
+	_preview_toggle.text = "Hide What's Attached" if _preview.visible else "See What's Attached"
 
 
 func _update_send() -> void:

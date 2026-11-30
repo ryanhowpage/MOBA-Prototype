@@ -156,7 +156,7 @@ func _run() -> void:
 	var grid: GridContainer = _find(sel, "GridContainer")
 	var start: Button = null
 	for b in sel.find_children("*", "Button", true, false):
-		if b.text.begins_with("Start match"):
+		if b.text.begins_with("Start Match"):
 			start = b
 	_check(scroll != null and grid != null and start != null, "Voyager select has its scroll area, card grid and Start button")
 	if scroll == null or grid == null or start == null:

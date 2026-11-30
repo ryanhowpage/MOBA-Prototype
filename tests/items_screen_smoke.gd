@@ -84,7 +84,7 @@ func _run() -> void:
 	var menu := get_tree().current_scene
 	var open_btn: Button = null
 	for b in menu.find_children("*", "Button", true, false):
-		if b.text == "Items and builds":
+		if b.text == "Items And Builds":
 			open_btn = b
 	_check(open_btn != null, "main menu has an Items and builds button")
 	if open_btn == null:

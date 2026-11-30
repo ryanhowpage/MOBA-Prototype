@@ -75,7 +75,7 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Main menu:** the game opens on a menu with a centered **Single Player** button: click it and a map dropdown opens under it with **Relay Prime (5v5)**, **The Delta (3v3v3)** and **The Spire (1v1 to 4v4)**; pick one for the offline match below, with Voyager select set to that map (the team size buttons and The Delta toggle still switch it, and the dropdown checks your last pick). The maps are named **The Spire** (one lane, 1v1 to 4v4), **Relay Prime** (three lanes, 5v5) and **The Delta** (the 3v3v3 triangle); Voyager select, the Tab scoreboard and the match's first feed line show which one you are on. Each Voyager plays at most once per match, across every team (no mirror picks), **Multiplayer** (see [Online play](#online-play)), **Voyagers** (browse every Voyager: its 3D model, title, class, faction, base stats, lore, how it plays, and its passive and Q / W / E / R with every rank's numbers; Up / Down change Voyager, Left / Right or Shift + mouse wheel step through abilities, a class filter narrows the list, Esc goes back), **Items and builds** (see below), **Patch notes** (see below), **Settings** (windowed or fullscreen, volume and **Key bindings**; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
 
-**Key bindings:** Settings (F10, on the menu or in a match) > Key bindings lists every hotkey by group (abilities, learning ranks, talents and stats, spells and items, movement, team buffs, camera, interface) with a primary and a secondary key. Click one and press a key, a Ctrl / Shift / Alt combo or a spare mouse button (middle, back, forward); Esc cancels; right-click clears. A key that's already used moves over and the other action gets your old key (or goes unbound, shown in red), with a note saying what moved. The arrow on a row restores that action's default, and Reset all to defaults (click twice) restores everything. Bindings save to `user://keybinds.cfg` straight away and load at startup, on both maps; the HUD's controls reminder, ability, spell and item badges show your keys. Esc is fixed. Test: `godot --headless --path . res://tests/keybinds_smoke.tscn`.
+**Key bindings:** Settings (F10, on the menu or in a match) > Key bindings lists every hotkey by group (abilities, learning ranks, talents and stats, spells and items, movement, team buffs, camera, interface) with a primary and a secondary key. Click one and press a key, a Ctrl / Shift / Alt combo or a spare mouse button (middle, back, forward); Esc cancels; right-click clears. A key that's already used moves over and the other action gets your old key (or goes unbound, shown in red), with a note saying what moved. The arrow on a row restores that action's default, and Reset All To Defaults (click twice) restores everything. Bindings save to `user://keybinds.cfg` straight away and load at startup, on both maps; the HUD's controls reminder, ability, spell and item badges show your keys. Esc is fixed. Test: `godot --headless --path . res://tests/keybinds_smoke.tscn`.
 
 **Voyager select:** Single player opens a pick screen. Click a Voyager (or use the arrow keys) in the Voyager window, which shows two rows at a time (scroll with the mouse wheel; hover a Voyager for its model and abilities, Shift + wheel steps through them), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first Voyager takes their place. The **Bots** rows under the team size let you pick each bot's Voyager ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a Voyager already on that team swaps the two. Under the bots, **Spells** picks your two utility spells (D and F; see [Utility spells](#utility-spells)): click D or F, then a spell. They follow your Voyager's class pair until you change them. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
 
@@ -209,9 +209,9 @@ everyone goes back to the lobby (same seats) for the next draft.
   plays one in the spectator view with every spectator tool. **K** pauses,
   **[** and **]** change the speed (0.25x to 8x), Esc leaves. There's no
   rewind yet: speed up to skip ahead. A replay plays only on a build with
-  the same network protocol it was recorded on. **Record replays of hosted games**
+  the same network protocol it was recorded on. **Record Replays Of Hosted Games**
   (a checkbox under Host game, remembered) records the games you host
-  straight into your replays folder. **Get replays from the BETA server**
+  straight into your replays folder. **Get Replays From The BETA Server**
   on the Replays screen downloads the cloud BETA server's newest 20 matches
   (it runs with `--record --replay-share`). A server started with
   `--replay-share` serves its replays folder, read-only, over TCP on its game
@@ -762,6 +762,10 @@ Everything balance-related lives in data, not code:
 - `core/main.gd`: wave timing. `core/bot_ai.gd`: `miss_last_hit_chance` makes the bot easier or harder.
 
 To swap who you play, put a different Voyager first in `blue_team` in `data/match_setup.tres`. To make the fog lighter or darker, change `fog_alpha` in `core/fog_overlay.gd`.
+
+## UI style
+
+**Buttons use Title Case.** Every word on every button label starts with a capital letter, short words included: Quit To Desktop, Open The Replays Folder, Add To Build. That covers buttons, checkboxes and dropdown entries, whether set in code, scenes or data (talent and stat choices, build names). Body text, tooltips and status lines stay in sentence case. Test: `godot --headless --path . res://tests/button_title_case_smoke.tscn` scans the UI code for button labels and opens the menus, Voyager select, the HUD, shop and Esc menu to read every button on screen.
 
 ## Project layout
 

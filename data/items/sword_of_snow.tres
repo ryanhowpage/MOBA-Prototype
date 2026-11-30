@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_item")
 id = "sword_of_snow"
-display_name = "Sword of Snow"
+display_name = "Sword Of Snow"
 icon = ExtResource("2_icon")
 tier = "completed"
 cost = 1650

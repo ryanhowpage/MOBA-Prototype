@@ -2,6 +2,16 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "title-case-buttons",
+			"date": "2026-11-30",
+			"commit": "title-case-buttons",
+			"title": "Every button label is in Title Case",
+			"notes": [
+				"Bug fix: button labels are now consistent. Every word on every button starts with a capital letter, across the main menu, Multiplayer and replays, Voyager select, the lobby and draft, Settings and Key Bindings, Feedback, Items And Builds, the shop and the Esc menu (for example Quit To Desktop, Open The Replays Folder, Record Replays Of Hosted Games, Undo Last Buy Or Sell).",
+				"Dropdowns and option buttons follow the same rule: stat filters and shop chips (Attack Speed, Kinetic Pen), recommended build names, talent choices (Hold The Line), stat point choices (+2% Move Speed), and the items Mask Of Marples and Sword Of Snow."
+			]
+		},
+		{
 			"build": "replay-downloads",
 			"date": "2026-11-30",
 			"commit": "replay-downloads",
