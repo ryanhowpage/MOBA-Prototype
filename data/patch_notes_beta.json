@@ -11,7 +11,7 @@
 				"Kit changes from the roadmap: Sable's R is named Dead of Night (Wane already has Nightfall), and Step marks on arrival instead of dealing damage. Ferrous Skin gives both Kinetic Resist and Energy Resist. Redshift's Blur is plain move speed, since Voyagers already walk through units. Bots aren't fooled by afterimages, though bots and towers may still shoot them.",
 				"Each of the three has its own model, four cast animations, a death animation, ability effects, sounds, icons, a portrait, talents, item builds and bot play, and all of it works online. New status looks: Night-marked (pips over the target) and Magnetized.",
 				"Bug fix: Sable, Ferrite and Redshift's abilities have a fallback cast sound (used when a Voyager's own sound is missing), like every other ability.",
-				"Bug fix: ability tooltips now show bonus Kinetic ratios (for example Corvid's and Sable's \"+90% bonus KIN\"). They were added to the damage but left out of the text.",
+				"Bug fix: ability tooltips no longer show the bonus Kinetic ratio twice (for example \"+90% bonus KIN +90% bonus KIN\" on Sable's Cut).",
 				"Network protocol 55: BETA servers and clients must both be this build."
 			]
 		},
