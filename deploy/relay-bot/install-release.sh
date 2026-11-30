@@ -6,7 +6,8 @@
 set -euo pipefail
 REL="$1"
 cd /opt/relay-bot
-PREV=$(readlink -f current 2>/dev/null || true)
+PREV=""
+[ -L current ] && PREV=$(readlink -f current)
 [ -d venv ] || python3 -m venv venv
 venv/bin/pip install -q --disable-pip-version-check -r "$REL/requirements.txt"
 ln -sfn "$REL" current.new && mv -T current.new current
