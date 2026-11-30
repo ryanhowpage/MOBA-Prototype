@@ -200,7 +200,9 @@ signal disconnected
 ##     now "cadence", so older clients can't resolve her.
 ## 60: "forge" in the player's own state (Forge Core picks, Overcharged
 ##     picks, Cores bought, the open offer) and rpc_forge_pick.
-const PROTOCOL_VERSION := 60
+## 61: "rush" in the player's own state (Astronaut's Sample Rush stacks and
+##     seconds left).
+const PROTOCOL_VERSION := 61
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1653,6 +1655,7 @@ func _private_state(c) -> Dictionary:
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
+		"rush": [c.sample_rush_stacks, snappedf(c.sample_rush_left, 0.1)],
 		"chord": c.passive_alternate,
 		"crate": c.supply_next,
 		"stacks": c.passive_stacks,

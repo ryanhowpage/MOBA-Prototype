@@ -7,15 +7,18 @@ extends Node
 ##    target into a second enemy (both stunned) or the map's edge.
 ## 3. Lifeline reels a stunned ally in and shields them.
 ## 4. Field Samples: they drift in on schedule near Astronaut, only his team
-##    sees them, allies (not enemies) collect them, at most 3 lie around,
+##    sees them, only he collects them (not allies or enemies), each gives
+##    XP and a Sample Rush stack whose time and speed grow if he chains
+##    another before it wears off, at most 3 lie around,
 ##    each lengthens Safety Tether (capped), and the 10 and 20 sample
 ##    milestones make Lifeline heal and cut Slingshot Corridor's cooldown.
-##    Charged Glove grows with samples and slows. Bots walk over samples.
+##    Charged Glove grows with samples and slows. Bot Astronauts walk over
+##    their samples; other bots leave them be.
 ## 5. Slingshot Corridor: Astronaut and enemies ride it to the far end,
 ##    allies come out faster; talents make it allies-only and add a Zero-G
 ##    pulse; Backstop pins against a tower; Sample Survey speeds samples up.
 ## 6. Online: samples go only to their team, the sample count and the
-##    corridor reach the client.
+##    corridor reach the client, and so do Sample Rush stacks.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -278,10 +281,39 @@ func _samples() -> void:
 	var range0: float = astro.abilities["Q"].cast_range
 	bloom.global_position = s.global_position
 	await _frames(3)
-	_check(not is_instance_valid(s) or s.is_queued_for_deletion(), "an ally walking over it collects it")
-	_check(astro.samples_collected == 1, "Astronaut has 1 sample")
-	_check(absf(astro.abilities["Q"].cast_range - range0 - 0.15) < 0.01, "Safety Tether reaches 0.15 m farther (%.2f m)" % astro.abilities["Q"].cast_range)
+	_check(is_instance_valid(s) and astro.samples_collected == 0, "an ally can't collect it")
 	bloom.global_position = Vector3(-20, 0, 6)
+	var xp0: float = astro.xp
+	var lvl0: int = astro.level
+	var speed0: float = astro.current_move_speed()
+	astro.global_position = s.global_position
+	await _frames(3)
+	_check(not is_instance_valid(s) or s.is_queued_for_deletion(), "Astronaut walking over it collects it")
+	_check(astro.samples_collected == 1, "Astronaut has 1 sample")
+	_check(astro.level > lvl0 or absf(astro.xp - xp0 - p.sample_xp) < 0.01, "it grants him %d XP (%.0f -> %.0f)" % [int(p.sample_xp), xp0, astro.xp])
+	_check(astro.sample_rush_stacks == 1 and absf(astro.sample_rush_left - p.sample_rush_duration) < 0.2, "and a Sample Rush stack for %.0f s (%.1f s)" % [p.sample_rush_duration, astro.sample_rush_left])
+	_check(absf(astro.current_move_speed() - speed0 * (1.0 + p.sample_rush_move_pct)) < 0.01, "+%d%% move speed (%.2f -> %.2f)" % [roundi(p.sample_rush_move_pct * 100.0), speed0, astro.current_move_speed()])
+	_check(absf(astro.abilities["Q"].cast_range - range0 - 0.15) < 0.01, "Safety Tether reaches 0.15 m farther (%.2f m)" % astro.abilities["Q"].cast_range)
+	# Chaining samples before it wears off adds stacks and time, both capped.
+	var left1: float = astro.sample_rush_left
+	astro.add_sample()
+	_check(astro.sample_rush_stacks == 2 and absf(astro.sample_rush_left - (left1 + p.sample_rush_extend)) < 0.2, "another before it wears off: 2 stacks, %.0f s more (%.1f s)" % [p.sample_rush_extend, astro.sample_rush_left])
+	_check(absf(astro.current_move_speed() - speed0 * (1.0 + 2.0 * p.sample_rush_move_pct)) < 0.01, "and +%d%% move speed" % roundi(2.0 * p.sample_rush_move_pct * 100.0))
+	for i in 4:
+		astro.add_sample()
+	_check(astro.sample_rush_stacks == p.sample_rush_max_stacks and astro.sample_rush_left <= p.sample_rush_time_cap + 0.01, "stacks stop at %d and time at %.0f s (%d, %.1f s)" % [p.sample_rush_max_stacks, p.sample_rush_time_cap, astro.sample_rush_stacks, astro.sample_rush_left])
+	var srv := DedicatedServer.new()
+	var rush: Array = srv._private_state(astro).get("rush", [])
+	_check(rush.size() == 2 and int(rush[0]) == astro.sample_rush_stacks, "online, his client is sent the Sample Rush stacks")
+	srv.free()
+	astro.sample_rush_left = 0.05
+	await _wait(0.2)
+	_check(astro.sample_rush_stacks == 0 and absf(astro.current_move_speed() - speed0) < 0.01, "when it wears off the stacks and speed are gone")
+	astro.add_sample()
+	_check(astro.sample_rush_stacks == 1 and absf(astro.sample_rush_left - p.sample_rush_duration) < 0.2, "the next sample starts over at 1 stack")
+	astro.sample_rush_left = 0.0
+	astro.sample_rush_stacks = 0
+	_place(astro, me)
 	# At most three on the ground.
 	for i in 6:
 		astro._sample_next = Game.match_time
@@ -473,14 +505,34 @@ func _bot_collects() -> void:
 	var ai := BotAI.new()
 	ai.champ = bloom
 	get_tree().current_scene.add_child(ai)
-	_check(ai._try_collect_sample(), "a bot heads for its team's sample")
+	_check(not ai._try_collect_sample(), "an allied bot leaves Astronaut's sample alone")
+	ai.queue_free()
+	_place(astro, Vector3(-2, 0, -4))
+	var aai := BotAI.new()
+	aai.champ = astro
+	get_tree().current_scene.add_child(aai)
+	_check(aai._try_collect_sample(), "a bot Astronaut heads for his sample")
 	var n0: int = astro.samples_collected
 	var until := Time.get_ticks_msec() + 3000
 	while Time.get_ticks_msec() < until and is_instance_valid(s):
-		ai._try_collect_sample()
+		aai._try_collect_sample()
 		await get_tree().process_frame
-	_check(astro.samples_collected == n0 + 1, "and collects it for Astronaut")
-	ai.queue_free()
+	_check(astro.samples_collected == n0 + 1, "and collects it")
+	# While rushing, he goes farther for the next one to keep it going.
+	var far := FieldSample.drop(astro, 0.0)
+	far.global_position = astro.global_position + Vector3(-11, 0, 0)
+	far._time = FieldSample.DRIFT
+	astro.sample_rush_left = 0.0
+	astro.sample_rush_stacks = 0
+	_check(not aai._try_collect_sample(), "a sample 11 m off isn't worth it without Sample Rush")
+	astro.sample_rush_stacks = 1
+	astro.sample_rush_left = 4.0
+	_check(aai._try_collect_sample(), "but is while Sample Rush runs")
+	far.free()
+	astro.sample_rush_left = 0.0
+	astro.sample_rush_stacks = 0
+	astro.stop()
+	aai.queue_free()
 	# A bot Astronaut reels in a stunned ally with an enemy on it.
 	_place(astro, Vector3(0, 0, -4))
 	_place(bloom, Vector3(0, 0, 3))

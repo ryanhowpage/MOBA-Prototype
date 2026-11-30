@@ -140,6 +140,9 @@ func _passive_tooltip() -> String:
 				next = " (next unlock at %d)" % at
 				break
 		lines.append("Samples collected: %d%s" % [champ.samples_collected, next])
+		if p.sample_rush_move_pct > 0.0 and champ.sample_rush_stacks > 0 and champ.sample_rush_left > 0.0:
+			lines.append("Sample Rush: %d stack%s, +%d%% move speed, %.1fs left" % [champ.sample_rush_stacks,
+				"" if champ.sample_rush_stacks == 1 else "s", roundi(champ.sample_rush_move_pct() * 100.0), champ.sample_rush_left])
 	return "\n".join(lines)
 
 
@@ -287,6 +290,17 @@ func _draw_passive(font: Font) -> void:
 		# Field samples collected, bottom right.
 		draw_rect(Rect2(r.end - Vector2(22, 16), Vector2(20, 14)), Color(0, 0, 0, 0.75))
 		_text(font, r.end - Vector2(22, 4), str(champ.samples_collected), 12, COL_TEXT, 20, HORIZONTAL_ALIGNMENT_CENTER)
+		if p.sample_rush_move_pct > 0.0 and champ.sample_rush_stacks > 0 and champ.sample_rush_left > 0.0:
+			# Sample Rush: a pip per stack along the top, the stack count top
+			# right and a bar for the time left before it wears off.
+			var rn := maxi(p.sample_rush_max_stacks, 1)
+			for i in rn:
+				var rx := r.position.x + 18 + i * (r.size.x - 22) / rn
+				draw_rect(Rect2(rx, r.position.y + 4, (r.size.x - 22) / rn - 2, 4), COL_STACKS_FULL if i < champ.sample_rush_stacks else Color(0.25, 0.22, 0.32))
+			draw_rect(Rect2(Vector2(r.end.x - 22, r.position.y + 10), Vector2(20, 14)), Color(0, 0, 0, 0.75))
+			_text(font, Vector2(r.end.x - 22, r.position.y + 22), "x%d" % champ.sample_rush_stacks, 11, COL_STACKS_FULL, 20, HORIZONTAL_ALIGNMENT_CENTER)
+			var cap := maxf(p.sample_rush_time_cap, p.sample_rush_duration)
+			draw_rect(Rect2(r.position.x + 4, r.end.y - 4, (r.size.x - 8) * clampf(champ.sample_rush_left / cap, 0.0, 1.0), 2), COL_STACKS_FULL)
 	draw_rect(r, border, false, 2.0)
 	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(14, 14)), Color(0, 0, 0, 0.75))
 	_text(font, r.position + Vector2(2, 14), "P", 12, COL_PASSIVE, 14, HORIZONTAL_ALIGNMENT_CENTER)

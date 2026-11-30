@@ -264,6 +264,10 @@ var _slow_aura_left := 0.0
 ## team has collected for it, and the match time the next one drifts in.
 var samples_collected := 0
 var _sample_next := -1.0
+## Sample Rush (PassiveData.sample_rush_move_pct): stacks of bonus move
+## speed from samples, and seconds left before they all wear off.
+var sample_rush_stacks := 0
+var sample_rush_left := 0.0
 ## Charged Glove bonuses waiting for the attack that carries them to land.
 var _charged_landing: Array = []
 ## Lifesteal surge (AbilityData.lifesteal_buff_pct): extra lifesteal until
@@ -1040,6 +1044,11 @@ func _simulate(delta: float) -> void:
 	_tick_light(delta)
 	if data != null and data.passive != null and data.passive.sample_interval > 0.0:
 		_tick_samples()
+	if sample_rush_left > 0.0:
+		sample_rush_left -= delta
+		if sample_rush_left <= 0.0 or not alive:
+			sample_rush_left = 0.0
+			sample_rush_stacks = 0
 	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs", "escort_aura"]:
 		_tick_aura(delta)
 	if data != null and data.passive != null and data.passive.slow_aura_radius > 0.0:
@@ -1172,6 +1181,8 @@ func _simulate(delta: float) -> void:
 ## Carrying a relay cell slows you (TeamRules.carrier_slow).
 func current_move_speed() -> float:
 	var s := super.current_move_speed()
+	if s > 0.0 and sample_rush_left > 0.0 and sample_rush_stacks > 0:
+		s *= 1.0 + sample_rush_move_pct()
 	if carried_cell != null and Game.rules != null:
 		s *= 1.0 - Game.rules.carrier_slow
 	return s
@@ -2245,10 +2256,30 @@ func _tick_samples() -> void:
 	FieldSample.drop(self, p.sample_radius)
 
 
-## Called when an ally walks over one of this champion's samples. Abilities
-## are rebuilt, since samples lengthen ranges and unlock milestones.
+## The move speed bonus Sample Rush gives right now (0.1 = +10%).
+func sample_rush_move_pct() -> float:
+	if sample_rush_left <= 0.0 or data == null or data.passive == null:
+		return 0.0
+	return passive_value("sample_rush_move_pct") * sample_rush_stacks
+
+
+## Called when this champion walks over one of its samples. Abilities are
+## rebuilt, since samples lengthen ranges and unlock milestones. It also
+## gains the sample's XP and a Sample Rush stack: the first one starts the
+## timer, one picked up before it runs out adds a stack and more time.
 func add_sample() -> void:
 	samples_collected += 1
+	var p: PassiveData = data.passive if data != null else null
+	if p != null:
+		if p.sample_xp > 0.0:
+			gain_xp(passive_value("sample_xp"))
+		if p.sample_rush_move_pct > 0.0:
+			if sample_rush_left > 0.0 and sample_rush_stacks > 0:
+				sample_rush_stacks = mini(sample_rush_stacks + 1, maxi(p.sample_rush_max_stacks, 1))
+				sample_rush_left = minf(sample_rush_left + p.sample_rush_extend, maxf(p.sample_rush_time_cap, p.sample_rush_duration))
+			else:
+				sample_rush_stacks = 1
+				sample_rush_left = p.sample_rush_duration
 	for k in ability_order:
 		_refresh_ability(k)
 	Game.emit_fx("passive", self, null, {"target": null})

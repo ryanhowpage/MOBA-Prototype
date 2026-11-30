@@ -259,13 +259,18 @@ func _think_lane(hp_ratio: float) -> void:
 			champ.order_attack(push)
 
 
-## Walks over a field sample of its team's (Astronaut's passive) when one is
-## close and no enemy champion is near it. Returns true if it went for one.
+## Walks over one of its own field samples (Astronaut's passive; allies
+## can't collect them) when one is close and no enemy champion is near it.
+## While Sample Rush is running it reaches farther, to chain the next sample
+## before the speed wears off. Returns true if it went for one.
 func _try_collect_sample() -> bool:
 	var best = null
 	var best_d := 9.0
+	if champ.sample_rush_left > 0.0:
+		# Rushing: worth a longer detour if it can get there in time.
+		best_d = clampf(champ.current_move_speed() * champ.sample_rush_left, 9.0, 16.0)
 	for smp in FieldSample.all():
-		if smp.team != champ.team or smp.visual_only:
+		if smp.owner_champ != champ or smp.visual_only:
 			continue
 		var d: float = Game.flat_dist(champ.global_position, smp.global_position)
 		if d < best_d and not _in_enemy_tower_range(smp.global_position, 1.0):

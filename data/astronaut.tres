@@ -85,7 +85,7 @@ cast_range_per_rank = 8.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Field Samples"
-description = "From 1:30, a sample drifts into place every 30 s within 25 m of Astronaut, seen only by his team. Any ally who walks over it collects it for good. Every 8 s his next attack is a Charged Glove: 20 + 6 per sample bonus energy damage and a 20% slow for 1 s. Each sample adds 0.15 m to Safety Tether's range (up to +3 m). At 10 samples Lifeline also heals for half its shield; at 20, Slingshot Corridor's cooldown drops 20 s."
+description = "From 1:30, a sample drifts into place every 30 s within 25 m of Astronaut, seen only by his team. Only Astronaut can collect it (allies can't), by walking over it, for good: each sample grants 40 XP and a Sample Rush stack, +5% move speed per stack (up to 3) for 4 s. Collecting another before Sample Rush wears off adds a stack and 3 s more (up to 10 s). Every 8 s his next attack is a Charged Glove: 20 + 6 per sample bonus energy damage and a 20% slow for 1 s. Each sample adds 0.15 m to Safety Tether's range (up to +3 m). At 10 samples Lifeline also heals for half its shield; at 20, Slingshot Corridor's cooldown drops 20 s."
 trigger = "charged_attack"
 effect = "bonus_damage"
 cooldown = 8.0
@@ -99,6 +99,12 @@ sample_start = 90.0
 sample_radius = 25.0
 sample_max = 3
 sample_pickup_radius = 1.2
+sample_xp = 40.0
+sample_rush_move_pct = 0.05
+sample_rush_max_stacks = 3
+sample_rush_duration = 4.0
+sample_rush_extend = 3.0
+sample_rush_time_cap = 10.0
 milestones = {
 10: {
 "W": {

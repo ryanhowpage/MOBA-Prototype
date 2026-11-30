@@ -112,10 +112,10 @@ extends Resource
 ## Field samples (Astronaut): with sample_interval above 0, from
 ## `sample_start` seconds into the match a sample drifts into place every
 ## sample_interval seconds at a random spot within `sample_radius` meters of
-## the champion, seen only by its team (at most `sample_max` at once). Any
-## allied champion who walks over one collects it for good
-## (Champion.samples_collected). `milestones` maps a sample count to talent
-## style ability changes that switch on at that count, e.g.
+## the champion, seen only by its team (at most `sample_max` at once). Only
+## the champion itself collects one, by walking over it, for good
+## (Champion.samples_collected), gaining `sample_xp` and a Sample Rush stack.
+## `milestones` maps a sample count to talent style ability changes that switch on at that count, e.g.
 ## {10: {"W": {"ally_heal_share": 0.5}}, 20: {"R": {"cooldown": -20.0}}}.
 ## Talents change these numbers through TalentOption.passive_mods.
 
@@ -354,8 +354,19 @@ extends Resource
 @export var sample_radius := 25.0
 ## Most samples on the ground at once; no new one drifts in past this.
 @export var sample_max := 3
-## How close an allied champion has to walk to collect one.
+## How close the owner has to walk to collect one.
 @export var sample_pickup_radius := 1.2
+## XP the owner gains for each sample collected.
+@export var sample_xp := 0.0
+## Sample Rush: move speed bonus per stack (0.05 = +5%), 0 = none. Each
+## sample adds a stack (up to sample_rush_max_stacks). The first stack lasts
+## sample_rush_duration seconds; a sample picked up before it wears off adds
+## a stack and sample_rush_extend seconds (up to sample_rush_time_cap).
+@export var sample_rush_move_pct := 0.0
+@export var sample_rush_max_stacks := 3
+@export var sample_rush_duration := 4.0
+@export var sample_rush_extend := 3.0
+@export var sample_rush_time_cap := 10.0
 ## Sample count -> {ability key -> {AbilityData field -> change}}.
 @export var milestones: Dictionary = {}
 
