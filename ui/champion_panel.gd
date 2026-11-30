@@ -102,9 +102,11 @@ func hovered_ability() -> AbilityData:
 	return null
 
 
-## Ability, passive and spell tooltips show the icon beside the text; all
-## use the larger, wrapped tooltip text (DarkRelay.tooltip).
+## Ability, passive and spell tooltips show the icon beside the text, wrapped
+## (DarkRelay.tooltip); others (the level badge) use the default tooltip.
 func _make_custom_tooltip(for_text: String) -> Object:
+	if _tip_icon == null:
+		return null
 	return DarkRelay.tooltip(for_text, _tip_icon)
 
 
