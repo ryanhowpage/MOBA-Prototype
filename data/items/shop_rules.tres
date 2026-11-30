@@ -36,6 +36,11 @@ energy_swaps = {
 "plated_greaves": "insulated_greaves",
 "riot_gauntlet": "polarity_edge"
 }
+heal_swaps = {
+"reservoir_plating": "razorwire_plating",
+"stasis_projector": "quarantine_field"
+}
+heal_threat_count = 2
 kinetic_threat_share = 0.3
 kinetic_swaps = {
 "faraday_shroud": "bulwark_plate",

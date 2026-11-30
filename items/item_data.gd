@@ -17,6 +17,11 @@ extends Resource
 ##                  completion_gold.
 ##   wounds:        your damage to enemy champions cuts their healing.
 ##                  Params: heal_reduction (0-1), duration.
+##   razorwire:     an enemy Voyager whose basic attack hits you takes
+##                  `thorns` + `thorns_bonus_armor_ratio` x your bonus armor
+##                  as kinetic damage and is wounded (heal_reduction for
+##                  duration). Stunning an enemy Voyager wounds them
+##                  stun_heal_reduction for stun_duration.
 ##   last_stand:    dropping below a health share grants a shield.
 ##                  Params: hp_threshold (0-1), shield, shield_per_level,
 ##                  duration, cooldown.
@@ -171,7 +176,7 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var spell_crit_damage := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "starless") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "starless", "razorwire") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""

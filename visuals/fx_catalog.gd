@@ -416,6 +416,8 @@ const RECIPES := {
 	"item:ion_lance": ["7A9AFF", "E0F0FF", "arcs", "", "burst", "lance"],
 	"item:stasis_projector": ["FFC850", "FFF4D0", "hexes", "sigil", "pillar", ""],
 	"item:survey_drone": ["7AFFD8", "FFFFFF", "drones", "reticle", "ring", ""],
+	"item:quarantine_field": ["FF5D7A", "FFE0E6", "nanites", "grid", "ring", ""],
+	"item:razorwire_plating": ["4FE07A", "FF5D4A", "scrap", "", "burst", ""],
 
 	"spell:barrier_pulse": ["8AD8FF", "FFFFFF", "hexes", "rings", "ring", ""],
 	"spell:field_medkit": ["5AFF8A", "FFFFFF", "nanites", "sigil", "crown", ""],

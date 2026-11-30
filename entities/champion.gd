@@ -2574,6 +2574,10 @@ func apply_wounds(strength: float, duration: float) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	# Razorwire Plating on the target wounds us before our lifesteal heals.
+	if target != null and is_instance_valid(target) and target.is_champion and target.team != team \
+			and target.get("inventory") != null:
+		target.inventory.on_attacked_by(self)
 	_mirror_bounce(target, amount)
 	note_hunt_hit(target, false)
 	note_flock_hit(target)
