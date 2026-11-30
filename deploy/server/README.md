@@ -105,5 +105,5 @@ without Ryan's PC. It never shares a machine with LIVE.
 - **Check it:** run *Check BETA server* (`check-beta-server.yml`) with the
   same `ref`; a client from that branch joins UDP 7778.
 - **On the box:** the instance is `beta` (`moba-server@beta`, `/opt/moba/beta`,
-  `/etc/moba/beta.env`). For the playtest monitor, set
-  `MOBA_UNIT=moba-server@beta`.
+  `/etc/moba/beta.env`). `~/playtest-monitor.sh` (see its header) watches
+  that instance during a playtest.
