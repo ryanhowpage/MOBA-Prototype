@@ -111,7 +111,10 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	# Keel's Last Line.
 	"guard_allies": "cast_ally_shield",
 	# Ion's Static Fan and Ion Storm.
-	"cone": "cast_area", "wave": "cast_skillshot"}
+	"cone": "cast_area", "wave": "cast_skillshot",
+	# Oort, Gyre and Cinder.
+	"belt_lend": "cast_ally_shield", "belt_grow": "cast_field", "storm": "cast_field",
+	"flashover": "cast_area", "burnout": "cast_engage_dash"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).

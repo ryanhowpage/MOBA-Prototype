@@ -1810,7 +1810,8 @@ func _send_combat_text(peer_id: int) -> void:
 
 
 func _on_world_child(node: Node) -> void:
-	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard or node is Pickup:
+	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard or node is Pickup \
+			or node is AllyStorm or node is TrailZone:
 		_new_effects.append(node)
 
 
@@ -1856,6 +1857,18 @@ func _collect_effects() -> Array:
 			fx = {"k": "pick", "id": n.pid, "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
 				"delay": maxf(0.0, n.delay - n._time), "dur": n.time_left(), "r": n.pickup_radius,
 				"pw": n.power, "st": n.fx_style, "src": _id_of(n.dropper)}
+		elif n is AllyStorm:
+			# Gyre's storms follow their target on the client.
+			team = n.team
+			fx = {"k": "storm", "team": team, "x": pos.x, "z": pos.z, "r": n.radius, "dur": n.time_left(),
+				"pe": n.push_every, "st": n.fx_style, "src": _id_of(n.caster), "dst": _id_of(n.target)}
+		elif n is TrailZone:
+			# Burn and frost trails: seen from either end, like corridors.
+			team = n.team
+			fx = {"k": "trail", "team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "w": n.width,
+				"dur": n.time_left(), "lk": n.look, "st": n.fx_style, "src": _id_of(n.caster)}
+			out.append({"team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "fx": fx})
+			continue
 		elif n is ConeEffect:
 			team = n.team
 			fx = {"k": "cone", "team": team, "x": pos.x, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z,

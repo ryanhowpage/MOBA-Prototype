@@ -1220,6 +1220,45 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Prime Meridian between the team and the enemy Voyager.
 				if enemy.is_champion and dist <= a.cast_range + 3.0 and hp_ratio > 0.2:
 					return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.5))
+			"belt_grow":
+				# Heliopause: when a fight is on and allies stand inside the ring,
+				# or to save itself under fire.
+				var inside := 0
+				for u in Game.units:
+					if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+							and Game.flat_dist(u.global_position, champ.global_position) <= a.belt_radius:
+						inside += 1
+				if enemy.is_champion and dist <= 10.0 and (inside >= 2 or hp_ratio < 0.5):
+					return champ.cast(k, champ.global_position)
+			"storm":
+				# A storm on whoever an enemy Voyager is closing on (itself when
+				# nobody else is): Storm Wall shoves divers off, Great Red Spot
+				# needs them inside to hurt.
+				if enemy.is_champion:
+					var t = champ
+					var best := INF
+					for u in Game.units:
+						if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+							continue
+						if Game.flat_dist(u.global_position, champ.global_position) > a.cast_range:
+							continue
+						var d: float = Game.flat_dist(u.global_position, enemy.global_position)
+						if d < best:
+							best = d
+							t = u
+					if best <= a.radius + (1.0 if a.storm_push_every > 0.0 else 2.5):
+						return champ.cast(k, t.global_position)
+			"flashover":
+				# Light the trails once an enemy stands on one.
+				for tr in TrailZone.of(champ):
+					if not tr.enemies_on().is_empty():
+						return champ.cast(k, champ.global_position)
+			"burnout":
+				# Dash through a hurt enemy Voyager in reach when the fight is good.
+				if enemy.is_champion and dist <= a.cast_range - 1.0 and hp_ratio > 0.35 \
+						and (enemy.hp < enemy.max_hp * 0.6 or _numbers_advantage() >= 1) \
+						and not _in_enemy_tower_range(enemy.global_position, 1.0):
+					return champ.cast(k, enemy.global_position)
 			"pet_leap":
 				# Send the pet at an enemy in reach (Intercept Course).
 				if dist <= a.cast_range and AbilityRunner.pet_leap_target(champ, enemy.global_position, a.cast_range) != null:
@@ -1662,6 +1701,16 @@ func _try_support() -> bool:
 					var t = _hurt_ally(a.cast_range, 0.65)
 					if t != null:
 						return champ.cast(k, t.global_position)
+			"belt_lend":
+				# Oort's Lend Belt: hand the shards to a hurt ally under fire.
+				var t = _threatened_ally(a.cast_range)
+				if t != null and t != champ:
+					return champ.cast(k, t.global_position)
+			"storm":
+				# Gyre's storms: wrap the ally (or itself) an enemy Voyager is on.
+				var t = _threatened_ally(a.cast_range)
+				if t != null and _enemy_champion_near(t, a.radius + 2.0):
+					return champ.cast(k, t.global_position)
 			"ally_pull":
 				# Reel in an ally who is low or stunned with an enemy on top of it.
 				var t = _ally_in_danger(a.cast_range, 0.4, 5.0)

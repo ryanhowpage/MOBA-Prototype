@@ -97,6 +97,11 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			if pe != "":
 				ev["pe"] = pe
+			# Oort's Belt: shards left, how long a lend or growth lasts, and the
+			# grown ring's radius, so puppets' belts follow the server's.
+			for k in ["n", "dur", "r"]:
+				if info.has(k):
+					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
 			if pe == "spellblade" and unit.get("data") != null and unit.data.passive != null:
 				ev["dur"] = unit.data.passive.duration
@@ -198,6 +203,12 @@ static func play(ev: Dictionary) -> void:
 						pu.charged_until = Game.match_time + life
 					"charged_off":
 						pu.charged_until = 0.0
+			# Oort's Belt: a puppet's drawn belt follows the server's breaks,
+			# lends and growth (the server's own belt already changed).
+			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true and str(ev.get("pe", "")).begins_with("belt_"):
+				var belt = pu.get("belt")
+				if belt != null and is_instance_valid(belt):
+					belt.apply_event(ev)
 			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
 			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				if ev.get("pe", "") == "spellblade":
