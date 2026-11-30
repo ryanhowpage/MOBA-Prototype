@@ -165,6 +165,7 @@ color_mark = "waves"
 title = "The Gathering Orbit"
 faction = "Kestrel"
 lore = "Kestrel built Accretor to sweep the shipping lanes clean of wreckage. It never learned to stop: every bolt and hull plate that falls near it is pulled into its orbit, and the longer a fight runs, the more of the fight it is wearing."
+backstory = "Kestrel's Shift Assembly voted to build Accretor in Year 30, after a loose hull plate punched through a freighter cockpit near Buoy Ten. It was meant to be simple: a ball of magnets and a slow mind that drifts the shipping lanes and pulls in anything that should not be floating there. For eleven years it did exactly that, and dumped its catch at Kestrel's scrap yard every shift change.\n\nWhen the war reached the lanes, nobody came to collect its load, and Accretor never learned to let go. Now it wears what it gathers: bolts, plating, drone shells, the odd boot. The longer a fight runs, the bigger it gets, and Kestrel's dock crews have started placing bets on what it will be wearing when it comes home."
 description = "Tank that grows in long fights. Enemy abilities near you knock debris loose; walk over it (or Gather it, hitting enemies along the way) to stack shields, harden with Dense, Roll in to knock enemies back, and Core Collapse a group into a stun."
 max_hp = 690.0
 hp_per_level = 110.0

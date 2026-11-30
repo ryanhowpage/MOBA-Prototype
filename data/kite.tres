@@ -168,6 +168,7 @@ color_mark = "stripes"
 title = "Drone handler"
 faction = "Drifter"
 lore = "Flies a swarm of scavenged survey drones and never stands still long enough to be hit. Kite was Beepis's wingmate before the relay went dark."
+backstory = "Kite grew up in the Scrap Belts, catching dead survey drones and teaching them to fly again. Beepis found the kid stealing buoy batteries, decided that was a skill, and spent a season teaching Kite to thread the relay at speed. Kite was Beepis's wingmate before the relay went dark, and still signs contracts only where Beepis does.\n\nThe drones are named, and Kite will tell you their names whether you ask or not. Kite never stands still long enough to be hit, and has never once fought from the same spot twice. Ion lets Kite's drones charge off the static, which Beepis disapproves of loudly and Kite does anyway."
 description = "Hit-and-run marksman. Slow with Drone Volley, keep your distance with Boost Pack, and knock divers away with Recoil Blast."
 max_hp = 600.0
 hp_per_level = 95.0

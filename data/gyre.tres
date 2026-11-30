@@ -167,6 +167,7 @@ color_mark = "waves"
 title = "The Eye"
 faction = "Kestrel"
 lore = "A Kestrel weather pilot who flew into the great storm of a gas giant on a dare and came out as its eye. The storm never left her. Now she wraps it around whoever is in trouble, and anyone who dives at them gets thrown back out into the weather."
+backstory = "Gyre flew weather recon for Kestrel, mapping storms on Brume so freighters could skim its atmosphere safely. On a dare from her wing she flew into the great storm itself. The wing lost her on scanners for six hours. When she came out she was the storm's eye, and the storm never left her.\n\nShe can wrap it around whoever is in trouble now, and anyone who dives at them gets thrown back out into the weather. Kestrel uses her to anchor its front: Ferrite stands still, Gyre spins around him, and Accretor collects whatever the storm throws off. She misses being able to see the stars."
 description = "A storm that keeps divers off one ally. Squall blasts a cone that knocks enemies back, Storm Wall wraps an ally in a storm that pushes enemies out, Eye of the Storm dashes to an ally and shields you both, and Great Red Spot holds enemies at the edge of a huge storm while it hurts them. Enemies who dash near an ally you buffed are slowed."
 max_hp = 600.0
 hp_per_level = 95.0

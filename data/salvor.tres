@@ -171,6 +171,7 @@ color_tint = Color(0.663, 0.850, 0.340, 1)
 title = "Salvage tug pilot"
 faction = "Drifter"
 lore = "Tows wrecks out of the nebula for scrap rights. Salvor's tow line has hauled in cargo pods, hull plates and, lately, people."
+backstory = "Salvor's tug, the Patience, has hauled more wrecks out of the nebula than any ship on record, for scrap rights. When the war closed the salvage lanes, Salvor parked the tug at a buoy, unbolted its tow winch and strapped it on. It turns out a hook that can drag a freighter can drag a person very easily.\n\nSalvor's tow line has hauled in cargo pods, hull plates and, lately, people, and Salvor still charges both stations the old salvage rate, by the kilo. Coil learned to time a pull from Salvor. Ballast crushes whatever Salvor hooks, and Astronaut, who tethers people out of danger, has started bringing Salvor along to haul them the rest of the way."
 description = "Pick-off engage. Tow Line hooks an enemy in, or latches onto a wall and hauls you to it. Hull Patch shields you and your next attack roots, Magclamp stuns around you, and holding Reel In charges a longer stun on everyone it pulls."
 max_hp = 660.0
 hp_per_level = 105.0

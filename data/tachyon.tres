@@ -162,6 +162,7 @@ color_mark = "dots"
 title = "The Early Shot"
 faction = "Kestrel"
 lore = "A Kestrel gunner whose rounds land a beat before she pulls the trigger. Tachyon trained on a range where every target was already hit, and she has been trying to catch up with her own shots ever since."
+backstory = "Tachyon trained on Kestrel's gunnery range in the months after the Flare of 38, when the Hollow Star's field was still bending everything on the station. On her first day every target on the range was already hit when she walked in. The hole in each one matched her rifle. She had not fired yet.\n\nHer rounds land a beat before she pulls the trigger, and she has been trying to catch up with her own shots ever since. She treats it as a discipline: if the round has already landed, she has to make sure she fires it. Spall holds the firing line beside her, and Photon trades notes with her on what light does at the edges."
 description = "Marksman who shoots ahead of time. Every 4th attack lands instantly; Echo Round and Causality Loop make attacks hit again a second later, Lead Shot lands where the enemy will be, and Step Back opens room for an instant Pre-fire."
 max_hp = 590.0
 hp_per_level = 94.0

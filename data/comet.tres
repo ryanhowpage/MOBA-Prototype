@@ -172,6 +172,7 @@ color_mark = "waves"
 title = "The Long Tail"
 faction = "Drifter"
 lore = "A Drifter ice-hauler who rode a comet's tail through the nebula on a bet and came out the other side made of it. Comet still runs the long routes between outposts, and leaves a frozen wake wherever he goes."
+backstory = "Comet learned to haul ice from Oort, towing comet chunks in from the Icebelt for the stations' water tanks. He was always the one who took bets. On a dare, he rode a comet's tail through the thickest part of the nebula instead of going around, and came out the other side made of it: frost in his veins, a frozen wake behind him wherever he goes.\n\nHe still runs the long routes between outposts, faster than anyone with a tow line, because the tail carries him. Oort says he never listened, and is quietly proud. Goobler is his regular partner on the long hauls, and the two of them have a standing argument about whose ride is weirder."
 description = "Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Coma Shell, spin divers away with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you."
 max_hp = 640.0
 hp_per_level = 102.0

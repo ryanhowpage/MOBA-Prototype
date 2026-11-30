@@ -164,6 +164,7 @@ color_mark = "chevrons"
 title = "Hull-cutter"
 faction = "Kestrel"
 lore = "Cuts salvage out of wrecks with a plasma saw. Shear works fast because air runs out, and finishes what's already broken."
+backstory = "Shear cuts salvage out of wrecks with a plasma saw, splitting hulls into pieces small enough to haul. Every ship has a seam where it comes apart easily, and Shear can find it by eye. Shear works fast because air runs out. People, it turns out, are the same: the more damaged something is, the faster the saw goes through it.\n\nShear finishes what's already broken. Rivet and Shear have worked the same dock shift for ten years and still argue about whose tool is louder. Flashpoint feeds the saw extra heat from the reactor vents when they fight together, which makes the saw louder, which settles the argument for the day."
 description = "Melee finisher. Slow a crowd with Spin Cut, dash in with Cutting Torch Dash, and execute wounded targets with Finishing Cut."
 max_hp = 640.0
 hp_per_level = 100.0

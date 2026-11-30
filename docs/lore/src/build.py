@@ -2,6 +2,8 @@
 
 Usage (from the repo root):
 	python3 -I docs/lore/src/build.py . out.pdf
+	python3 -I docs/lore/src/build.py . --sync-data   (writes backstories, story
+	    roles and lore updates from ingame.py into data/<voyager>.tres)
 
 Reads WORLD_BIBLE.md, the backstories_*.py files, review.py and the Voyager
 data files (data/*.tres, data/synergies/*.tres) for class, faction, title,
@@ -20,7 +22,7 @@ SRC = os.path.join(LORE, "src")
 sys.dont_write_bytecode = True
 sys.path.insert(0, SRC)
 
-import backstories_a, backstories_b, backstories_c, backstories_d, review  # noqa: E402
+import backstories_a, backstories_b, backstories_c, backstories_d, ingame, review  # noqa: E402
 
 BACK = {}
 for m in (backstories_a, backstories_b, backstories_c, backstories_d):
@@ -76,10 +78,53 @@ def entries():
 	return rows
 
 
+# ---------------------------------------------------------------- data sync
+def _tres_str(s):
+	return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+
+
+def sync_data():
+	changed = []
+	for fid in sorted(VOY):
+		p = os.path.join(ROOT, "data", fid + ".tres")
+		t = open(p, encoding="utf-8").read()
+		cut = t.rfind("[resource]")
+		head, main = t[:cut], t[cut:]
+		orig = main
+		vals = {}
+		if fid in ingame.LORE:
+			vals["lore"] = ingame.LORE[fid]
+		if fid in BACK:
+			vals["backstory"] = "\n\n".join(BACK[fid]["story"])
+		vals["story_role"] = ingame.STORY_ROLES.get(fid, "")
+		for key in ("lore", "backstory", "story_role"):
+			if key not in vals:
+				continue
+			pat = re.compile(r'^' + key + r' = "(?:[^"\\]|\\.)*"\n', re.M | re.S)
+			line = key + " = " + _tres_str(vals[key]) + "\n"
+			if key == "story_role" and vals[key] == "":
+				main = pat.sub("", main)
+				continue
+			if pat.search(main):
+				main = pat.sub(lambda m: line, main, count=1)
+			else:
+				anchor = re.search(r'^lore = "(?:[^"\\]|\\.)*"\n', main, re.M | re.S)
+				pos = anchor.end() if anchor else len(main)
+				if key == "story_role":
+					b = re.search(r'^backstory = "(?:[^"\\]|\\.)*"\n', main, re.M | re.S)
+					pos = b.end() if b else pos
+				main = main[:pos] + line + main[pos:]
+		if main != orig:
+			open(p, "w", encoding="utf-8").write(head + main)
+			changed.append(fid)
+	print("synced data files:", len(changed))
+
+
 # ---------------------------------------------------------------- markdown
 def write_voyagers_md():
 	L = ["# Ryan's Relay: Voyager backstories", "",
-		"Full backstories for every Voyager on `beta/nebula-touched`. "
+		"Full backstories for every Voyager on `beta/nebula-touched`. They are also in the game: the main menu's Voyagers screen "
+		"shows each one (`backstory` in `data/<voyager>.tres`, written by `build.py . --sync-data`). "
 		"Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in "
 		"`docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. "
 		"See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.", ""]
@@ -393,6 +438,9 @@ def build_pdf(path):
 
 
 if __name__ == "__main__":
+	if OUT_PDF == "--sync-data":
+		sync_data()
+		sys.exit(0)
 	write_voyagers_md()
 	write_consistency_md()
 	missing = [v["name"] for v in entries() if v["id"] not in BACK]

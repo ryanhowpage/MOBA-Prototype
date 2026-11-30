@@ -167,6 +167,7 @@ color_mark = "chevrons"
 title = "Home's first explorer"
 faction = "Home"
 lore = "Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams. When the corridor war came it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving."
+backstory = "Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams on worlds closer to Home. When mission control needed to know whether the Prime Gate could carry anything at all, they sent Rover first. In Year 42 it rolled out onto Buoy Six, the first thing from Home to cross in two generations, and sent back one word: clear.\n\nWhen the Corridor War came, it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving. Rover is a long way from spare parts, and Drydock has patched it more often than anyone. Capcom still talks it through every field, the way mission control always has."
 description = "Tank that's toughest on the move. Dozer Push through enemies to knock them aside, slow them in a Dust Cloud, drag one back with Winch Line, and plant Drill Anchor to root everyone around you, yourself included, while you shrug off damage."
 max_hp = 680.0
 hp_per_level = 108.0

@@ -169,6 +169,7 @@ color_mark = "dots"
 title = "The Polished Sail"
 faction = "Halcyon"
 lore = "Albedo was plated in salvage from Halcyon's old solar sails and polished until it threw back anything aimed at it. He walks the front of the relay works now, and every bolt fired at the station comes back as light."
+backstory = "Halcyon's original solar sails were stripped in the Split and left folded on the hull for forty years. When the war started, the engineers needed something that could stand in front of the relay works and take fire. They built a frame, plated it with the old sail panels, and asked Photon to help polish every plate until it threw light back like a mirror.\n\nSomething in the frame woke up during the polishing, and he has called himself Albedo ever since: the measure of how much light a surface gives back. He speaks rarely and stands very still. Every bolt fired at the station comes back as light, and Halcyon's crews say that on a quiet shift you can see the whole station reflected in him, slightly brighter than it really is."
 description = "Mirror-plated tank. Flash blinds a cone of enemies, Mirror Plate throws the next skillshot back at its owner, Step In dashes to an ally and shields you both, and White Out traps enemies in a dome they can't see out of. Energy damage you take bounces back."
 max_hp = 720.0
 hp_per_level = 110.0

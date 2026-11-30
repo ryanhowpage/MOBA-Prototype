@@ -175,6 +175,7 @@ color_tint = Color(0.280, 0.757, 0.800, 1)
 title = "Escort captain"
 faction = "Halcyon"
 lore = "Captained the escort ship that brought Halcyon's colonists out, until the ship was lost in the nebula. Keel still fights like there's a convoy behind them."
+backstory = "The Steadfast was the escort ship that brought the Wayfarer's colonists out from Home, and Keel has captained it for most of the forty-four years since, shepherding Halcyon's convoys along the Relay. In Year 43 the Steadfast brought Astronaut in from the Prime Gate, and on the way back out to collect the rest of the convoy it was lost in the nebula with most of its crew. Keel was reprinted at Halcyon with no memory of the last minutes.\n\nKeel still fights like there's a convoy behind them, on foot now, with the Steadfast's grav anchor and tow cable worked into the suit. Vesper's platform on Buoy Nine was always the last stop on every run, and Keel never leaves without checking she has eaten. Keel has not stopped looking for the Steadfast."
 description = "Escort captain. Full Escort speeds and shields every ally Keel reaches, Tow Cable pulls a caught ally out, Brace shields, Anchor Drop knocks up, and Last Line takes the team's damage."
 max_hp = 620.0
 hp_per_level = 100.0

@@ -48,7 +48,7 @@ BACK = {
 	ties="Corona's flare and Flashpoint's plasma burn together; heats Shear's torch; erupts on targets Regolith stuns.",
 	story=[
 		"During the Long Shutdown in Year 38, Kestrel's reactor ran hot for nine days with its coolant lines cut. Flashpoint stayed in the vent chamber the whole time, bleeding plasma off by hand so the station would not melt. For six years since, they have kept the reactor alive by venting the excess. The crew started calling them Flashpoint after the third time the vents caught fire.",
-		"The suit has never fully cooled, and neither has Flashpoint's temper. Kestrel's engineers used to treat venting as a last resort; Flashpoint turned it into a weapon. Halcyon calls this reckless. Kestrel calls it the reason they still have a reactor to defend. Shear borrows Flashpoint's heat for the plasma saw, and Corona is the only person Flashpoint lets near the vents.",
+		"The suit has never fully cooled, and neither has Flashpoint's temper. Kestrel's engineers used to treat venting as a last resort; Flashpoint turned it into a weapon. Halcyon calls this reckless. Kestrel calls it the reason they still have a reactor to defend. Shear borrows Flashpoint's heat for the plasma saw, and Corona is the only person Flashpoint lets near the vents. Since the Darkening the reactor has run hotter every month, faster than any venting can keep up with, and Flashpoint has started to believe something out in the nebula is pulling on it.",
 	]),
 "glass": dict(
 	base="The corridor itself; born on a buoy, never set foot on either station",
@@ -111,6 +111,6 @@ BACK = {
 	ties="Guards Cordon and is guarded by Cordon; hums with Chorus; circles with Orrery; flies with Beepis.",
 	story=[
 		"Lumen is not one drone. It is a medical intelligence licensed to the Wayfarer's sick bay before the Split, and every copy shares the same first memory: the night the crew voted to separate. Halcyon runs most of them, but Kestrel kept a licence too. Both stations print Lumen units, and every one of them believes it is the original.",
-		"On the field, a Halcyon Lumen and a Kestrel Lumen will sometimes stall for half a second when their eyes meet, both waiting for the other to triage first. Beepis ferries spare units between stations. Cordon and Lumen guard each other, Chorus and Lumen hum on the same network, and Orrery's little planets circle Lumen's halo when they work together.",
+		"On the field, a Halcyon Lumen and a Kestrel Lumen will sometimes stall for half a second when their eyes meet, both waiting for the other to triage first. Beepis ferries spare units between stations. Cordon and Lumen guard each other, Chorus and Lumen hum on the same network, and Orrery's little planets circle Lumen's halo when they work together. Lately the copies have started to remember the Split differently, and the Halcyon Lumens and the Kestrel Lumens no longer agree on who voted for what.",
 	]),
 }

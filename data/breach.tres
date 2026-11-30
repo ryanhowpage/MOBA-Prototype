@@ -168,6 +168,7 @@ color_mark = "stripes"
 title = "Boarding juggernaut"
 faction = "Kestrel"
 lore = "Kestrel's boarding crews used to cut into derelicts for parts. Breach was the one who went through the hole first, and still does."
+backstory = "Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The plating has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.\n\nThe war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them."
 description = "Front-line engage. Breaching Charge stuns everyone where you land, Shockwave scatters a crowd, and Assault Plating lets you survive the dive."
 max_hp = 660.0
 hp_per_level = 105.0

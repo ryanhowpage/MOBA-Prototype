@@ -160,6 +160,7 @@ color_mark = "checks"
 title = "The Icebelt Hauler"
 faction = "Drifter"
 lore = "A Drifter ice-hauler who spent forty years towing comets in from the cold edge of the system, until the ice started following her home. Three shards circle her now, older than any station, and they move to answer anything aimed at the people she keeps. She lends them out the way other haulers lend a tow line: without asking, and expecting them back."
+backstory = "Oort was one of the first Drifters, an ice-hauler who spent forty years towing comets in from the Icebelt so both stations had water. Somewhere past the thirtieth year, the ice started following her home. Three shards circle her now, older than any station, and they move on their own to answer anything aimed at the people she keeps.\n\nShe lends them out the way other haulers lend a tow line: without asking, and expecting them back. Oort taught Comet to haul and has never stopped telling him he rides too fast. Orrery likes to set her little planets circling alongside Oort's shards, and Oort pretends not to like it."
 description = "A keeper who stops skillshots. Three orbiting ice shards each block one enemy skillshot and regrow. Fling Shard slows from range, Lend Belt moves the shards to an ally, Glide leaves slowing frost, and Heliopause grows the belt into a wide ring of eight shards around your whole team."
 max_hp = 620.0
 hp_per_level = 98.0

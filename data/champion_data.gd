@@ -19,6 +19,14 @@ extends Resource
 @export_enum("Halcyon", "Kestrel", "Drifter", "Home") var faction: String = "Drifter"
 ## One or two sentences of background.
 @export_multiline var lore := ""
+## Full backstory (a few short paragraphs, blank line between them), shown
+## on the main menu's Voyagers screen. The source text lives in
+## docs/lore/src/backstories_*.py; docs/lore/src/build.py --sync-data
+## writes it here.
+@export_multiline var backstory := ""
+## The Voyager's part in the main story: "" (wider cast), "Narrator"
+## (Astronaut) or "Main character". Shown on the Voyagers screen.
+@export var story_role := ""
 ## How the champion plays, in a sentence or two, for the pick screen.
 @export_multiline var description := ""
 

@@ -27,8 +27,8 @@ BACK = {
 	base="Arrived through the Prime Gate in Year 43; now walks the corridor between both stations",
 	ties="The narrator of the story: his field log is how the corridor is told. Capcom is the voice in his ear and is keeping the gate's limit from him; Keel's escort brought him in; Beepis flew him off the gate stretch.",
 	story=[
-		"In Year 43 the Prime Gate opened for eleven seconds and a man in a cream EVA suit stepped out onto a buoy that had not seen a person from Home in two generations. His capsule log says one thing: home is waiting. Keel's escort brought him in to Halcyon, and was lost in the nebula on the way back for the rest of the convoy.",
-		"Astronaut belongs to neither station. He catalogs nebula samples for the trip back, logs every Voyager he meets, and fights only to keep people alive long enough to make the crossing. He believes the gate can take everyone. Capcom knows it can carry only one station's people, and so far has not found the words to tell him.",
+		"In Year 43 the Prime Gate opened for eleven seconds and a man in a cream EVA suit stepped out onto a buoy that had not seen a person from Home in two generations. The first line of his field log says one thing: home is waiting. Keel's escort brought him in to Halcyon, and was lost in the nebula on the way back for the rest of the convoy.",
+		"Astronaut belongs to neither station. He catalogs nebula samples for the trip back, logs every Voyager he meets, and fights only to keep people alive long enough to make the crossing. He believes the gate can take everyone. Capcom knows it can carry only one station's people, and so far has not found the words to tell him. Everything the corridor knows about this war, it learns from his log: he is the one telling the story.",
 	]),
 "ballast": dict(
 	base="The open corridor between the stations, on foot",
@@ -42,7 +42,7 @@ BACK = {
 	ties="Taught Kite to fly the corridor; flies Lumen units between stations; a founding name in the Courier Ring.",
 	story=[
 		"Beepis has flown the relay corridor more times than any pilot alive, and has died in it eleven times. Each reprint climbs out of the reactor vat with the same flight log, minus the last few minutes. Beepis has stopped asking what happened in them. Every dockhand on both stations knows the three-note beep the courier ship sends on approach.",
-		"The railgun is a buoy capacitor pulled out of a dead relay and bolted to a courier rifle. Beepis carries parts, messages and the occasional Lumen unit for whichever station pays on delivery, and has never once opened a package. Beepis also never shoots first. Anyone who does finds out what the capacitor is for.",
+		"The railgun is a buoy capacitor pulled out of a dead relay and bolted to a courier rifle. Beepis carries parts, messages and the occasional Lumen unit for whichever station pays on delivery, and has never once opened a package. Beepis also never shoots first. Anyone who does finds out what the capacitor is for. In Year 43 Beepis carried a sealed case for Capcom off the gate stretch, unopened as always, and has lately started to wonder what was in it.",
 	]),
 "bloom": dict(
 	base="The hydroponic ring on Kestrel",
@@ -55,7 +55,7 @@ BACK = {
 	base="Kestrel's boarding crews",
 	ties="Goes through every hole Regolith cracks open; leaves stunned targets for Coil's magnets; Salvor has hauled Breach out of more wrecks than either will admit.",
 	story=[
-		"Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The armor has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.",
+		"Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The plating has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.",
 		"The war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them.",
 	]),
 "bulkhead": dict(

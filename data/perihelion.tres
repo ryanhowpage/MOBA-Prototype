@@ -162,6 +162,7 @@ color_mark = "checks"
 title = "The Sun-Grazer"
 faction = "Kestrel"
 lore = "A Kestrel heat-shield pilot who flew a sun-grazing courier run forty times and came back scorched white every time. She learned that the closer you pass, the harder you hit, and that the only way to survive the pass is to swing straight back out."
+backstory = "Perihelion flew Kestrel's sun-grazer run: a courier route that dives out of the nebula, swings close past the Pale Sun to build speed, and slingshots back in. She flew it forty times and came back scorched white every time. She learned that the closer you pass, the harder you hit, and that the only way to survive the pass is to swing straight back out.\n\nShe fights the same way: in, out, and back again, never staying close long enough to burn. Cinder is the only other pilot who understands what the heat does to you. Solstice is Halcyon, and Perihelion should not like her, but the two of them make high noon together and both know it."
 description = "Sticky duelist. Hits harder the closer she is: Swing In to the target, burn them with Heat Flare, swing back out with Aphelion to heal, and Orbit Lock a Voyager so they can't shake her."
 max_hp = 640.0
 hp_per_level = 100.0

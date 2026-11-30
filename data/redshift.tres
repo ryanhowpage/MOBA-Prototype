@@ -157,6 +157,7 @@ color_mark = "waves"
 title = "The Afterimage"
 faction = "Drifter"
 lore = "A Drifter courier who once outran light on a dare and never quite came back in one piece. Her image still arrives a moment after she does, and she has learned to use the gap: by the time you swing at her, she is already behind you."
+backstory = "Redshift was a Drifter courier who once tried to outrun a relay storm's light-front on a dare, with a stolen drive and no shielding. She won. She never quite came back in one piece: her image still arrives a moment after she does, and on the scanners she shows up twice.\n\nShe has learned to use the gap. By the time you swing at her, she is already behind you. Cinder and Redshift have raced for the title of fastest courier in the Ring for years and neither will concede. Corvid shares her habit of leaving something behind for the enemy to hit, and the two assassins trade tips on misdirection."
 description = "An assassin who fights in two places at once. Every dash leaves an afterimage that wastes an enemy's attack, Slip dashes through enemies, Recall Image swaps you back to your afterimage, and Light Delay marks a Voyager so you reappear behind them two seconds later, harder for every Slip hit meanwhile."
 max_hp = 550.0
 hp_per_level = 88.0

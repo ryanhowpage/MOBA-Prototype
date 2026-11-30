@@ -163,6 +163,7 @@ color_mark = "waves"
 title = "The Iron Hull"
 faction = "Kestrel"
 lore = "Kestrel miners woke Ferrite by accident, drilling into a seam that answered back. The ore golem has a slow, patient mind and a body that thickens under pressure: every enemy that crowds him pulls more iron to his skin. He signed on with the Kestrel fleet because they were the first to ask instead of dig."
+backstory = "Kestrel's miners woke Ferrite by accident in Year 40, drilling into an iron seam that answered back. The seam was slow and patient and very old, and it pulled itself together into a body that thickens under pressure. Every enemy that crowds him pulls more iron to his skin. The miners still argue about whether Ferrite is a creature or a mineral that learned to think.\n\nHe signed on with the Kestrel fleet because they were the first to ask instead of dig. He is unhurried in all things, speaks in long pauses, and treats the miners as distant cousins. Gyre flies above his line in battle, and Spall, who cuts crystal from the same seams, is the only one Ferrite lets chip at him."
 description = "An engage tank who magnetizes, slides in and slams. Ore Throw magnetizes an enemy, Rail Slide dashes onto anyone magnetized, and Slam stuns every magnetized enemy around you. Polarity Shield slows magnetized attackers, and Ferrous Skin grows tougher the more enemies surround him."
 max_hp = 650.0
 hp_per_level = 105.0

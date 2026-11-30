@@ -165,6 +165,7 @@ color_mark = "chevrons"
 title = "Static listener"
 faction = "Halcyon"
 lore = "Monitored the relay chatter until the static started whispering back. Hush hides it from the station and slips away during shifts to follow the voice toward the reactors, and it is getting louder."
+backstory = "Hush monitored the relay chatter for Halcyon, listening for distress calls and Kestrel traffic. During the Darkening, every channel went silent for twelve hours except one, and Hush listened to it the whole time. The static was whispering. When the buoys came back on, it did not stop.\n\nHush hides it from the station and slips away during shifts to follow the voice toward the reactors, and it is getting louder. Hush is one of the Nebula-Touched: able to cut a target off from everyone else and leave them alone in the dark. Sable hunts the gaps between the dock lights with Hush, and suspects. Wane knows, and is the only one Hush talks to about it."
 description = "Pick-off assassin. Feedback Spike and Dead Air hit much harder on anyone standing alone; Dead Air silences, Signal Jump repositions, and Dropout dives a target and blinds them."
 max_hp = 560.0
 hp_per_level = 90.0

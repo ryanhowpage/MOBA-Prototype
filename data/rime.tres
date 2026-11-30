@@ -167,6 +167,7 @@ color_tint = Color(0.700, 0.860, 1.000, 1)
 title = "Cryo-pod survivor"
 faction = "Drifter"
 lore = "Thawed out of a cryo pod found drifting in the corridor, with no record of which ship it came from. Rime is still cold to the touch."
+backstory = "Rime was thawed out of a cryo pod found drifting near Buoy Eleven, with no record of which ship it came from. Neither station has lost a pod; neither station built one like it. The thaw failed halfway. Rime walks and talks but runs cold enough to frost the deck, and ice keeps growing back no matter how often it is chipped off.\n\nRime does not remember the ship, and is not sure the name is real. Ion found the pod and spends nights scanning the nebula for the ship that left it. Rime rides Ballast's hold on long runs to keep the medical freight cold, and Glass has learned that anything Rime freezes shatters nicely."
 description = "Slowing tank. Ice Lance and Cryo Field make enemies crawl, and Frost Shell keeps you up while your team catches them."
 max_hp = 700.0
 hp_per_level = 112.0

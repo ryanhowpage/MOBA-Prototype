@@ -166,6 +166,7 @@ color_mark = "waves"
 title = "Dockworker"
 faction = "Kestrel"
 lore = "Fifteen years in Kestrel's docking bay, fixing everything with one hammer. Rivet doesn't see why fighting should need a different tool."
+backstory = "Rivet has spent fifteen years in Kestrel's docking bay, riveting hull plates on freighters that Halcyon then refused to let through the Relay. When the fighting started, the dock crews walked to the corridor with the tools they had. Rivet's was a pneumatic rivet driver the size of a door, and it turned out to be enough.\n\nRivet doesn't see why fighting should need a different tool, and still clocks in at the docks every morning, war or not. Shear has worked the same shift for ten years and the two still argue about whose tool is louder. Bloom patches Rivet's dents with moss after every fight, and Rivet pretends to complain about it."
 description = "Straightforward melee bruiser. Close in with Shoulder Check, hit hard with Rivet Slam, and Second Wind to keep up the pressure."
 max_hp = 640.0
 hp_per_level = 100.0

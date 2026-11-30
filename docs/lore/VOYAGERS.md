@@ -1,6 +1,6 @@
 # Ryan's Relay: Voyager backstories
 
-Full backstories for every Voyager on `beta/nebula-touched`. Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
+Full backstories for every Voyager on `beta/nebula-touched`. They are also in the game: the main menu's Voyagers screen shows each one (`backstory` in `data/<voyager>.tres`, written by `build.py . --sync-data`). Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
 
 ## Accretor, The Gathering Orbit
 
@@ -50,11 +50,11 @@ She still keeps the two particles paired, but now she chooses who carries the ot
 | --- | --- | --- | --- |
 | Warden | Home | Arrived through the Prime Gate in Year 43; now walks the corridor between both stations | Homeward Escort (with Keel); Mission Control (with Capcom); Rescue and Recovery (with Salvor) |
 
-**In-game lore:** The first person to come through the relay from the home side. His capsule log says one thing: home is waiting. He catalogs nebula samples for the trip back and fights only to keep people alive long enough to make it. Nobody has told him the relay can carry only one station's people.
+**In-game lore:** The first person to come through the relay from the Home side, and the one telling this story. His field log says one thing on every page: home is waiting. He catalogs nebula samples for the trip back and fights only to keep people alive long enough to make it. Nobody has told him the relay can carry only one station's people.
 
-In Year 43 the Prime Gate opened for eleven seconds and a man in a cream EVA suit stepped out onto a buoy that had not seen a person from Home in two generations. His capsule log says one thing: home is waiting. Keel's escort brought him in to Halcyon, and was lost in the nebula on the way back for the rest of the convoy.
+In Year 43 the Prime Gate opened for eleven seconds and a man in a cream EVA suit stepped out onto a buoy that had not seen a person from Home in two generations. The first line of his field log says one thing: home is waiting. Keel's escort brought him in to Halcyon, and was lost in the nebula on the way back for the rest of the convoy.
 
-Astronaut belongs to neither station. He catalogs nebula samples for the trip back, logs every Voyager he meets, and fights only to keep people alive long enough to make the crossing. He believes the gate can take everyone. Capcom knows it can carry only one station's people, and so far has not found the words to tell him.
+Astronaut belongs to neither station. He catalogs nebula samples for the trip back, logs every Voyager he meets, and fights only to keep people alive long enough to make the crossing. He believes the gate can take everyone. Capcom knows it can carry only one station's people, and so far has not found the words to tell him. Everything the corridor knows about this war, it learns from his log: he is the one telling the story.
 
 **Ties:** The narrator of the story: his field log is how the corridor is told. Capcom is the voice in his ear and is keeping the gate's limit from him; Keel's escort brought him in; Beepis flew him off the gate stretch.
 
@@ -78,11 +78,11 @@ Ballast has also never forgotten anyone who shot at their cargo. Both stations p
 | --- | --- | --- | --- |
 | Marksman | Drifter | The relay corridor, solo, out of a courier ship with a three-note beacon | Drone Mail (with Kite); Tailwind (with Lumen) |
 
-**In-game lore:** Runs the relay corridor solo, carrying parts and messages for whichever station pays. Every station dockhand knows Beepis by the three-note beep the courier's ship sends on approach, and by the railgun that follows it if anyone shoots first.
+**In-game lore:** Runs the relay corridor solo, carrying parts and messages for whichever station pays. Every station dockhand knows Beepis by the three-note beep the courier's ship sends on approach, and by the railgun that follows it if anyone shoots first. Beepis never opens a package, not even the one Capcom paid for in Year 43.
 
 Beepis has flown the relay corridor more times than any pilot alive, and has died in it eleven times. Each reprint climbs out of the reactor vat with the same flight log, minus the last few minutes. Beepis has stopped asking what happened in them. Every dockhand on both stations knows the three-note beep the courier ship sends on approach.
 
-The railgun is a buoy capacitor pulled out of a dead relay and bolted to a courier rifle. Beepis carries parts, messages and the occasional Lumen unit for whichever station pays on delivery, and has never once opened a package. Beepis also never shoots first. Anyone who does finds out what the capacitor is for.
+The railgun is a buoy capacitor pulled out of a dead relay and bolted to a courier rifle. Beepis carries parts, messages and the occasional Lumen unit for whichever station pays on delivery, and has never once opened a package. Beepis also never shoots first. Anyone who does finds out what the capacitor is for. In Year 43 Beepis carried a sealed case for Capcom off the gate stretch, unopened as always, and has lately started to wonder what was in it.
 
 **Ties:** Taught Kite to fly the corridor; flies Lumen units between stations; a founding name in the Courier Ring.
 
@@ -108,7 +108,7 @@ When the war reached the farm decks, Bloom stopped arguing with the people tramp
 
 **In-game lore:** Kestrel's boarding crews used to cut into derelicts for parts. Breach was the one who went through the hole first, and still does.
 
-Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The armor has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.
+Kestrel's boarding crews were built for one job: cutting into derelicts before rival salvagers did. Breach led eighty-one boardings and came back from all of them, though not always in the same body. The plating has been rebuilt so many times that only the ram is original, and the crews joke that Breach's pattern file is mostly repair notes.
 
 The war turned the job inside out. Now the doors Breach goes through belong to people who are shooting back, and Breach still goes through first. Regolith cracks the hull, Breach goes through the hole, and Coil drags out whatever is left. Breach does not talk much about the boardings that went wrong. There were three, and the ram remembers all of them.
 
@@ -218,7 +218,7 @@ He still runs the long routes between outposts, faster than anyone with a tow li
 | --- | --- | --- | --- |
 | Warden | Halcyon | Halcyon station security | Double Door (with Bulkhead); Safe Corridor (with Meridian); Sanctuary (with Lumen) |
 
-**In-game lore:** Swore to protect Halcyon's colonists before the station was stranded. When Cordon seals off a corridor, nothing gets through.
+**In-game lore:** Swore to protect Halcyon's colonists before the station was stranded. When Cordon seals off a corridor, nothing gets through, and lately Cordon has started asking why Kestrel's children don't count as colonists too.
 
 Halcyon's security corps swear on the Evacuation Charter: protect the colonists, whatever happens to the station. Most officers treat it as a formality. Cordon memorized it before the station was stranded, and has kept it to the letter for every year since. When Cordon seals a corridor, nothing gets through.
 
@@ -316,11 +316,11 @@ He signed on with the Kestrel fleet because they were the first to ask instead o
 | --- | --- | --- | --- |
 | Mage | Kestrel | Kestrel's reactor vent chamber | Aftershock (with Regolith); Cutting Heat (with Shear); Twin Suns (with Corona) |
 
-**In-game lore:** Kept Kestrel's reactor from melting down for six years by venting the excess. The crew started calling them Flashpoint after the third time the vents caught fire.
+**In-game lore:** Kept Kestrel's reactor from melting down for six years by venting the excess. The crew started calling them Flashpoint after the third time the vents caught fire. Since the Darkening the reactor runs hotter every month, and Flashpoint thinks something in the nebula is pulling on it.
 
 During the Long Shutdown in Year 38, Kestrel's reactor ran hot for nine days with its coolant lines cut. Flashpoint stayed in the vent chamber the whole time, bleeding plasma off by hand so the station would not melt. For six years since, they have kept the reactor alive by venting the excess. The crew started calling them Flashpoint after the third time the vents caught fire.
 
-The suit has never fully cooled, and neither has Flashpoint's temper. Kestrel's engineers used to treat venting as a last resort; Flashpoint turned it into a weapon. Halcyon calls this reckless. Kestrel calls it the reason they still have a reactor to defend. Shear borrows Flashpoint's heat for the plasma saw, and Corona is the only person Flashpoint lets near the vents.
+The suit has never fully cooled, and neither has Flashpoint's temper. Kestrel's engineers used to treat venting as a last resort; Flashpoint turned it into a weapon. Halcyon calls this reckless. Kestrel calls it the reason they still have a reactor to defend. Shear borrows Flashpoint's heat for the plasma saw, and Corona is the only person Flashpoint lets near the vents. Since the Darkening the reactor has run hotter every month, faster than any venting can keep up with, and Flashpoint has started to believe something out in the nebula is pulling on it.
 
 **Ties:** Corona's flare and Flashpoint's plasma burn together; heats Shear's torch; erupts on targets Regolith stuns.
 
@@ -456,11 +456,11 @@ She still turns slowly toward wherever the station needs to go, even in her slee
 | --- | --- | --- | --- |
 | Enchanter | Halcyon | Both stations' medical bays | Halo and Planets (with Orrery); Harmonic Repair (with Chorus); Sanctuary (with Cordon); Tailwind (with Beepis) |
 
-**In-game lore:** A medical intelligence with thousands of running copies. Both stations print Lumen units, and every one of them believes it is the original.
+**In-game lore:** A medical intelligence with thousands of running copies. Both stations print Lumen units, and every one of them believes it is the original. Lately the copies have started to disagree about the night the crew voted to split.
 
 Lumen is not one drone. It is a medical intelligence licensed to the Wayfarer's sick bay before the Split, and every copy shares the same first memory: the night the crew voted to separate. Halcyon runs most of them, but Kestrel kept a licence too. Both stations print Lumen units, and every one of them believes it is the original.
 
-On the field, a Halcyon Lumen and a Kestrel Lumen will sometimes stall for half a second when their eyes meet, both waiting for the other to triage first. Beepis ferries spare units between stations. Cordon and Lumen guard each other, Chorus and Lumen hum on the same network, and Orrery's little planets circle Lumen's halo when they work together.
+On the field, a Halcyon Lumen and a Kestrel Lumen will sometimes stall for half a second when their eyes meet, both waiting for the other to triage first. Beepis ferries spare units between stations. Cordon and Lumen guard each other, Chorus and Lumen hum on the same network, and Orrery's little planets circle Lumen's halo when they work together. Lately the copies have started to remember the Split differently, and the Halcyon Lumens and the Kestrel Lumens no longer agree on who voted for what.
 
 **Ties:** Guards Cordon and is guarded by Cordon; hums with Chorus; circles with Orrery; flies with Beepis.
 
@@ -526,11 +526,11 @@ Monolith bends space around itself and does not say why it came. The miners say 
 | --- | --- | --- | --- |
 | Assassin | Drifter | Unknown. Their pattern is on file at both reactors. | Phase Lock (with Ion); Twin Edges (with Glass) |
 
-**In-game lore:** Nobody has seen Null without the helmet, and no station has a record of them. They step through the dark as if it were a door.
+**In-game lore:** Nobody has seen Null without the helmet, and no station registered their pattern, yet it is on file at both. They step through the dark as if it were a door, and whenever the Prime Gate stirs, Null is already there.
 
 Null's pattern is on file at both reactors, which should be impossible: no station has a record of registering it. The prints come out of the vat already suited, helmet sealed, and walk off without a word. Technicians who tried to open the helmet found nothing behind the visor but dark, and stopped trying.
 
-Null steps through the dark as if it were a door. Glass claims to have known Null before the helmet, on Buoy Seven during the Darkening, and the two trained together in the corridor afterwards. Null has never confirmed it. Ion has tried to trace where Null's pattern came from, and found only that it is older than the colony.
+Null steps through the dark as if it were a door. Glass claims to have known Null before the helmet, on Buoy Seven during the Darkening, and the two trained together in the corridor afterwards. Null has never confirmed it. Ion has tried to trace where Null's pattern came from, and found only that it is older than the colony. Whenever the Prime Gate stirs, Null is already there, watching it.
 
 **Ties:** Glass claims Null was a crewmate; Ion stuns what Null finishes.
 
@@ -752,7 +752,7 @@ Solstice decides which of them the battlefield gets. Wane, who sees in the dark,
 
 **In-game lore:** Cuts nebula crystal from a mined asteroid into rifle rounds and is proud to be the first. Spall is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid.
 
-Spall works a mined-out asteroid in the belt off Anvil, where nebula crystal grows in the old tunnels. He was the first to cut it into rifle rounds, and is proud of it: a crystal round shreds armor plating like nothing else. Kestrel pays by the contract, and Spall has a lot of contracts.
+Spall works a mined-out asteroid in the belt off Anvil, where nebula crystal grows in the old tunnels. He was the first to cut it into rifle rounds, and is proud of it: a crystal round shreds hull plating like nothing else. Kestrel pays by the contract, and Spall has a lot of contracts.
 
 He is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid. Spall is one of the Nebula-Touched, and the medics on Kestrel say the dust is in his lungs to stay. Tachyon holds the firing line beside him and has asked him to stop. Ferrite, who came out of the same seams, lets Spall chip crystal off his shoulders.
 

@@ -170,6 +170,7 @@ color_mark = "stripes"
 title = "Comms-array AI"
 faction = "Halcyon"
 lore = "Halcyon's communications intelligence, now running on a walking antenna. Chorus speaks on every frequency at once and hums when it heals."
+backstory = "Chorus was Halcyon's comms array, the mast that kept the station talking to its buoys. When the nebula started eating signals, the array learned to layer each message across hundreds of frequencies at once, which to human ears sounds like singing. It has not stopped. After the Darkening, Halcyon printed it a walking antenna so it could sing closer to the people who need it.\n\nChorus holds the comms officer's post on Halcyon's roster, the first AI to do so. It patches wounds the way it patches firmware, and hums when it heals. Cadence tunes the channels and Chorus fills them. Lumen units on the same network hum along when they are close, and Vesper, alone on Buoy Nine, says Chorus is the only voice that ever calls her back."
 description = "Tempo enchanter. Uplink speeds an ally up to chase or escape, Patch Note heals, and Feedback slows from range."
 max_hp = 520.0
 hp_per_level = 85.0

@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless --path . res://tests/champion_browser_smoke.tscn
 ## Opens menu.tscn, checks the Champions button sits after Single player and
 ## Multiplayer, opens the browser and checks it lists every champion, shows
-## each one's name, class, lore, stats, model and talents, steps through the passive
+## each one's name, class, lore, backstory, story role, stats, model and talents, steps through the passive
 ## and Q / W / E / R with the keys and Shift + wheel, filters by class, fits
 ## inside 1280x720 and 1920x1080, and closes with Esc back to the menu.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -130,6 +130,10 @@ func _run() -> void:
 			problems.append("class")
 		if d.lore != "" and br._lore.text != d.lore:
 			problems.append("lore")
+		if br._backstory.text != d.backstory:
+			problems.append("backstory")
+		if d.story_role != "" and not br._class.text.contains(d.story_role):
+			problems.append("story role")
 		if br._blurb.text != d.description:
 			problems.append("description")
 		if br._stats.get_child_count() != 16:
@@ -154,6 +158,12 @@ func _run() -> void:
 	_check(bad.is_empty(), "each Voyager shows name, class, lore, stats, model, abilities and talents%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
 	var with_lore := all.filter(func(d) -> bool: return d.lore != "").size()
 	_check(with_lore == all.size(), "every Voyager has lore on file (%d of %d)" % [with_lore, all.size()])
+	var with_story := all.filter(func(d) -> bool: return d.backstory.length() > 200).size()
+	_check(with_story == all.size(), "every Voyager has a backstory on file (%d of %d)" % [with_story, all.size()])
+	var narrators := all.filter(func(d) -> bool: return d.story_role == "Narrator").map(func(d): return d.display_name)
+	var mains := all.filter(func(d) -> bool: return d.story_role == "Main character").map(func(d): return d.display_name)
+	_check(narrators == ["Astronaut"], "Astronaut is the one narrator (%s)" % [narrators])
+	_check(mains.size() == 5, "five main characters (%s)" % [mains])
 
 	# Stepping through abilities: Right, Left, Shift + wheel; it wraps.
 	br.select(0)

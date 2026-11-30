@@ -172,6 +172,7 @@ color_mark = "dots"
 title = "Breach guard"
 faction = "Halcyon"
 lore = "Sealed a hull breach with her own arm while the nebula poured through. The arm is violet glass now and creeps an inch a month, faster when she fights, and she keeps fighting because someone has to stand at the breach."
+backstory = "During the Darkening, a hull breach opened on Halcyon's outer ring and the nebula poured through. Vigil sealed it with her own arm and held it there until the doors came back. The arm is violet glass now, and creeps an inch a month, faster when she fights.\n\nShe keeps fighting because someone has to stand at the breach. Vigil is one of the Nebula-Touched, and Halcyon's medics give her a year, maybe two. Equinox trains with her between shifts and has never once let her lose. Crucible, on the other side of the war, carries the same glass, and the two of them can feel each other across the field."
 description = "Duelist. Every ability charges her next crystal-arm attack with max-health true damage that heals her. Let It Take Me turns a duel into a slugfest, at a price."
 max_hp = 650.0
 hp_per_level = 102.0

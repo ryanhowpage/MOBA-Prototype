@@ -155,6 +155,7 @@ color_mark = "chevrons"
 title = "Balance-sworn duelist"
 faction = "Halcyon"
 lore = "Halcyon keeps one duelist for the days when night and day are the same length, sworn to settle every quarrel evenly. Equinox carries one blade lit and one dark, and has never once fought an opponent who was losing."
+backstory = "Halcyon keeps Home's days and seasons on its Long Calendar, and twice a year the lamps run day and night at exactly the same length. On those days, by old Charter custom, any quarrel aboard can be brought to the station's duelist and settled evenly. Equinox has held that post for nine years, sworn to make every fight fair.\n\nEquinox carries one blade lit and one dark, and has never once fought an opponent who was losing. If a fight tips, Equinox tips it back. The war has made that hard; nothing about it is even. Vigil trains with Equinox between shifts, and Cadence plays a steady beat in the dueling ring that both of them fight to."
 description = "Comeback duelist. Strongest when he's behind: Balance Cut heals him while he's lower, Parry turns an attack back on its owner, and Even Scales drags a healthier Voyager down to his level."
 max_hp = 630.0
 hp_per_level = 100.0

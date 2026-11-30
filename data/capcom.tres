@@ -171,6 +171,7 @@ color_mark = "checks"
 title = "Voice of mission control"
 faction = "Home"
 lore = "The voice in every Voyager's ear. Capcom ran the supply desk at Home's mission control for twelve years, then followed Astronaut through the gate, deciding the shortest route to the front was to stand on it, tablet in hand, calling drops down from orbit by name."
+backstory = "Capcom ran the supply desk at Home's mission control for twelve years, talking probes and rovers through a nebula no one at Home had ever seen. When the gate opened for Astronaut, Capcom was on the channel. When it opened again, Capcom decided the shortest route to the front was to stand on it, tablet in hand, calling drops down by name from the probes still in orbit.\n\nCapcom is the only person on the field who has read Home's full report on the Prime Gate. It says one crossing, one station's people. Capcom has not told Astronaut, has not told either station's council, and has not decided what to do. In the meantime Capcom does what mission control does: keeps everyone supplied, and keeps talking."
 description = "Ranged enchanter. Call crates to your allies with Drop Crate (heal, shield, speed, in turn), silence a line of enemies with Comms Burst, light up the fight with Ground Track, and Resupply the whole team at once."
 max_hp = 545.0
 hp_per_level = 84.0

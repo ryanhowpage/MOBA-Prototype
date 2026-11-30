@@ -176,6 +176,7 @@ color_tint = Color(0.521, 0.360, 0.800, 1)
 title = "Walking station core"
 faction = "Kestrel"
 lore = "A derelict station's gravity core that woke up and walked to Kestrel. Monolith bends space around itself and doesn't say why it came."
+backstory = "When Kestrel anchored to Anvil, the miners found an older station core buried deep in the rock. Nobody knows who made it, or when. It lay cold for decades until the reactor heart came online nearby and the core began to answer it. One shift change, it stood up, shook off the rock and walked to Kestrel's gate. It has stood guard there ever since.\n\nMonolith bends space around itself and does not say why it came. The miners say it remembers the mines. Regolith, which also came out of them, is the only Voyager it lets stand close, and Bloom has been allowed to grow roots on its stone. Some researchers believe Monolith came from the same place as Null. Monolith does not answer the question."
 description = "Gravity tank that keeps enemies close. Gravity Hook drags them in, Grav Well slows and pulls them tighter, Mass Shell soaks damage, speeds you in and bursts, and Singularity drags a crowd together before it crushes them."
 max_hp = 720.0
 hp_per_level = 112.0
