@@ -1,0 +1,118 @@
+class_name DelayedStrike
+extends Node3D
+## A hit that lands a set time after it was fired: shots that arrive "a beat
+## late". Reusable for any Voyager whose attacks or abilities land later than
+## they are fired (Tachyon's Lead Shot, Echo Round and Causality Loop).
+##
+## Two modes:
+##   point: lands on a spot (global_position) after `delay`, hitting every
+##          enemy within `radius` with AbilityRunner.hit (the ability's slows
+##          and stuns too), and reveals each enemy it hits for reveal_duration.
+##          A shrinking ring on the ground shows when and where it lands.
+##   unit:  follows `target` and hits only it after `delay`, for a flat
+##          `damage` of `damage_type` (an echo or replay of an auto-attack).
+##          A small clock ring ticks down over the target until it lands.
+## Either way, when it lands a tracer streaks in from `origin` (where it was
+## fired from), so the late hit reads as the shot that was fired earlier.
+## Online clients get a visual_only copy that only draws (the server deals
+## the damage); DedicatedServer._collect_effects describes it as "dstrike".
+
+## Seconds the node stays after landing so AbilityFx can draw the hit.
+const LINGER := 0.35
+
+var caster = null
+var team := 0
+var mode := "point"
+var target = null
+var origin := Vector3.ZERO
+var damage := 0.0
+var damage_type := Unit.DMG_KINETIC
+var radius := 1.5
+var delay := 1.0
+var ability: AbilityData = null
+## Which effect recipe draws it (FxCatalog key); see Skillshot.fx_style.
+var fx_style := ""
+var visual_only := false
+var _time := 0.0
+var _landed := false
+
+
+## A strike on the ground at the node's position (set it after add_child).
+func setup_point(c, dmg: float, a: AbilityData) -> void:
+	caster = c
+	team = c.team
+	mode = "point"
+	ability = a
+	damage = dmg
+	damage_type = AbilityRunner.damage_type_of(a)
+	radius = a.radius
+	delay = a.delay
+	origin = c.global_position
+
+
+## A strike that follows `t` and hits it alone, `dmg` after `secs` seconds.
+## `a` (optional) names the recipe and carries no crowd control here.
+func setup_unit(c, t, dmg: float, kind: int, secs: float, a: AbilityData = null) -> void:
+	caster = c
+	team = c.team
+	mode = "unit"
+	target = t
+	ability = a
+	damage = dmg
+	damage_type = kind
+	delay = secs
+	radius = 0.6
+	origin = c.global_position
+
+
+func _ready() -> void:
+	if fx_style == "" and caster != null and ability != null:
+		fx_style = FxCatalog.key_for(caster, ability)
+	if AbilityFx.enabled():
+		BeamFx.dress_delayed.call_deferred(self)
+
+
+## Seconds left before it lands (0 once it has).
+func time_left() -> float:
+	return maxf(0.0, delay - _time)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if mode == "unit":
+		if target != null and is_instance_valid(target) and target.alive:
+			global_position = Vector3(target.global_position.x, 0.0, target.global_position.z)
+		elif not _landed:
+			# The target died or left: the echo fizzles.
+			queue_free()
+			return
+	if not _landed and _time >= delay:
+		_landed = true
+		if AbilityFx.enabled():
+			BeamFx.delayed_land(self)
+		if not visual_only:
+			_land()
+	if _landed and _time >= delay + LINGER:
+		queue_free()
+
+
+func _land() -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if mode == "unit":
+		if target == null or not is_instance_valid(target) or not target.alive or target.team == team:
+			return
+		target.take_damage(damage, src, damage_type)
+		if ability != null:
+			Game.emit_fx("ability_hit", target, null, {"ability": ability, "source": src})
+		return
+	if src != null:
+		Game.emit_fx("area_land", src, global_position, {"ability": ability})
+	var c := global_position
+	for e in Game.enemies_of(team):
+		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:
+			continue
+		if Game.flat_dist(c, e.global_position) > radius + e.radius:
+			continue
+		AbilityRunner.hit(src, e, damage, ability)
+		if ability != null and ability.reveal_duration > 0.0 and is_instance_valid(e) and e.alive:
+			e.revealed_until = maxf(e.revealed_until, Game.match_time + ability.reveal_duration)

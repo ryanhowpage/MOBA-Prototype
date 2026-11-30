@@ -28,7 +28,7 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 		if champ.get("abilities") is Dictionary and champ.abilities.has(a.key):
 			now = champ.abilities[a.key]
 		if rank > 0:
-			lines.append("Right now: %d %s damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), a.damage_type_name(), " per second" if a.kind == "field" else ""])
+			lines.append("Right now: %d %s damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), a.damage_type_name(), " per second" if a.kind in ["field", "channel_beam"] else ""])
 		else:
 			lines.append("Not learned yet")
 	return "\n".join(lines)
@@ -174,17 +174,48 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"engage_dash":
 			s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
 		"dash":
-			s = "Dashes up to %s m toward the cursor." % rng
+			if _field(a, "backward", false):
+				s = "Dashes %s m away from the cursor." % rng
+			else:
+				s = "Dashes up to %s m toward the cursor." % rng
+			if _field(a, "prefire_next", false):
+				s += " Your next attack is a Pre-fire: it lands at once, with no shot to dodge."
 		"blink":
-			s = "Teleports you up to %s m toward the cursor, instantly." % rng
+			if _field(a, "backward", false):
+				s = "Teleports you %s m away from the cursor, instantly." % rng
+			else:
+				s = "Teleports you up to %s m toward the cursor, instantly." % rng
 			if a.damage > 0.0 and a.radius > 0.0:
 				s += " The nearest enemy within %s m of where you land (Voyagers first) takes %s damage." % [rad, dmg]
 			if _field(a, "blink_burst", false):
 				s += " The spot you leave bursts after %s s, hitting enemies within %s m for %s damage." % [_n(a.delay), rad, dmg]
+			if _field(a, "arrival_burst", false):
+				s += " Where you land bursts, hitting enemies within %s m for %s damage." % [rad, dmg]
+			if _field(a, "swaps_stance", false):
+				s += " Swaps you between Day and Night."
+		"delayed_shot":
+			s = "Fires at a spot up to %s m away. The shot arrives %s s later, hitting every enemy within %s m of it for %s damage." % [rng, _n(a.delay), rad, dmg]
+			if _field(a, "reveal_duration", 0.0) > 0.0:
+				s += " Enemies it hits are revealed for %s s." % _n(a.reveal_duration)
+		"beam":
+			s = "After %s s, fires a beam %s m long that hits every enemy in its line for %s damage." % [_n(a.delay), rng, dmg]
+		"lens":
+			s = "Places a lens up to %s m away for %s s. Your next Pulse runs to it, then bends 90 degrees toward the cursor's side." % [rng, dur]
+		"channel_beam":
+			s = "After %s s, channels a %s m beam for %s s that deals %s damage per second to every enemy in it. It slowly follows the cursor (%s degrees a second); you can't move or attack while it lasts, and a stun or silence ends it." % [_n(a.delay), rng, dur, dmg, _n(a.sweep_speed)]
+		"replay":
+			var shares := PackedStringArray()
+			for r in _rank_count(a):
+				shares.append(_mark(str(roundi((a.replay_share + a.replay_share_per_rank * r) * 100.0)), r, rank))
+			s = "For %s s, every attack you make is replayed %s s later for %s%% of its damage." % [dur, _n(a.echo_delay), " / ".join(shares)]
+		"dual_stance":
+			s = "For %s s you are in Day and Night at once: your abilities deal Day's damage and carry Night's control." % dur
 		"global_sight_cap":
 			s = "Every enemy Voyager, anywhere, sees at most %s m for %s s. Wards, towers and minions still see." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)]
 		"empower":
 			s = "Your next attack within %s s deals %s bonus damage and resets your attack timer, so it comes out at once." % [dur, dmg]
+			if _field(a, "echo_share", 0.0) > 0.0:
+				s += " It fires twice: the second hit lands %s s later for %d%% of the first." % [_n(a.echo_delay), roundi(a.echo_share * 100.0)]
 		"shield":
 			s = "Shields you for %s for %s s." % [dmg, dur]
 			if _field(a, "expire_slow_pct", 0.0) > 0.0:
@@ -303,6 +334,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 	var extra := _cc_text(a, rank)
 	if extra != "":
 		s += " " + extra
+	var night = _field(a, "night_variant", null)
+	if night is AbilityData:
+		# Solstice's stances: the Day text, then what Night casts instead.
+		s = "Day: %s Night: %s" % [s, effect(night, rank, short)]
 	return s
 
 
@@ -333,8 +368,8 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout"] \
-		or (a.kind == "blink" and _field(a, "blink_burst", false))
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam"] \
+		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false)))
 
 
 ## A crate's heal or shield at every rank ("90 / 115 / 140 / 165"), doubled
@@ -387,6 +422,8 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 			parts.append("Stuns for %s s." % _ranked(a, "stun_duration", "stun_per_rank", rank))
 	if _field(a, "shockwave_radius", 0.0) > 0.0:
 		parts.append("A shockwave out to %s m slows the enemies it reaches by %d%% for %s s." % [_n(a.shockwave_radius), roundi(a.shockwave_slow_pct * 100.0), _n(a.shockwave_slow_duration)])
+	if a.kind != "shield" and _field(a, "root_duration", 0.0) > 0.0:
+		parts.append("Roots for %s s (no walking or dashing)." % _n(a.root_duration))
 	var silence = _field(a, "silence_duration", 0.0)
 	if silence > 0.0:
 		parts.append("Silences for %s s (no casting)." % _n(silence))

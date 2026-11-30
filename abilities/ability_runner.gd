@@ -62,6 +62,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 			target.mark_cc(src, a.stun_duration, true)
 		elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
 			target.mark_cc(src, a.slow_duration, false)
+		elif a.root_duration > 0.0 and a.kind != "shield":
+			target.mark_cc(src, a.root_duration, false)
 	notify_hit(src, target)
 
 
@@ -134,6 +136,9 @@ static func apply_on_hit(target, a: AbilityData) -> void:
 		target.apply_slow(a.slow_pct, slow_for)
 	if a.silence_duration > 0.0:
 		target.apply_silence(a.silence_duration)
+	if a.root_duration > 0.0 and a.kind != "shield" and target.has_method("apply_root") and target.apply_root(a.root_duration):
+		# A root on a hit (Solstice's Night Noon); shields root their own way.
+		Game.emit_fx("rooted", target, null, {"ability": a})
 	apply_nebula_hit(target, a)
 
 
@@ -567,11 +572,22 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"dash":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			dist = maxf(dist, 1.0)
+			var ddir := dir
+			var dest: Vector3 = origin + dir * dist
+			if a.backward:
+				# Step Back: always the full distance, away from the cursor.
+				ddir = -dir
+				dist = a.cast_range
+				caster.face_point(origin + dir)
+				dest = Game.clamp_near(origin, origin + ddir * dist)
 			if a.trail_duration > 0.0:
 				# Oort's Glide: frost along the path once it lands.
-				caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner.lay_trail(caster, origin, a))
+				caster.start_dash(dest, a.speed, func(): AbilityRunner.lay_trail(caster, origin, a))
 			else:
-				caster.start_dash(origin + dir * dist, a.speed)
+				caster.start_dash(dest, a.speed)
+			if a.prefire_next and "prefire_ready" in caster:
+				caster.prefire_ready = true
+				caster._attack_cooldown = 0.0
 		"area":
 			var target := Vector3(point.x, 0.0, point.z)
 			if Game.flat_dist(origin, target) > a.cast_range:
@@ -934,20 +950,79 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.start_dash(origin + dir * dist, maxf(a.speed, 18.0), func(): AbilityRunner.burnout_hits(caster, origin, a))
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
-			var dest := Game.clamp_near(origin, origin + dir * dist)
+			var bdir := dir
+			if a.backward:
+				# Recoil: always the full distance, away from the cursor.
+				bdir = -dir
+				dist = a.cast_range
+			var dest := Game.clamp_near(origin, origin + bdir * dist)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
 			caster.global_position = Vector3(dest.x, origin.y, dest.z)
 			caster._last_pos = caster.global_position
 			caster.move_target = null
 			# A blink with damage and a radius (Null's) hits one enemy where it lands.
-			if a.damage > 0.0 and a.radius > 0.0:
+			if a.damage > 0.0 and a.radius > 0.0 and not a.blink_burst and not a.arrival_burst:
 				_blink_strike(caster, a)
 			if a.blink_burst:
 				var burst := AreaEffect.new()
 				burst.setup(caster, scaled_damage(caster, a), a.radius, a.delay, a)
 				Game.world.add_child(burst)
 				burst.global_position = Vector3(origin.x, 0.0, origin.z)
+			if a.arrival_burst:
+				var burst := AreaEffect.new()
+				burst.setup(caster, scaled_damage(caster, a), a.radius, a.delay, a)
+				Game.world.add_child(burst)
+				burst.global_position = Vector3(dest.x, 0.0, dest.z)
+			if a.backward:
+				caster.face_point(origin + dir)
+		"delayed_shot":
+			# Lead Shot: fired now, lands `delay` later where the cursor was.
+			var target := Vector3(point.x, 0.0, point.z)
+			if Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			var strike := DelayedStrike.new()
+			strike.setup_point(caster, scaled_damage(caster, a), a)
+			Game.world.add_child(strike)
+			strike.global_position = Game.clamp_to_map(target)
+		"beam":
+			# Pulse: an instant line after a short aiming delay; an active
+			# lens (Lensing) bends it.
+			var lens = null
+			if caster.has_method("take_lens"):
+				lens = caster.take_lens()
+			var path := BeamEffect.lensed_path(origin, point, a.cast_range, lens)
+			var beam := BeamEffect.new()
+			beam.setup_line(caster, origin, path, scaled_damage(caster, a), a)
+			Game.world.add_child(beam)
+			beam.global_position = Vector3(origin.x, 0.0, origin.z)
+		"lens":
+			var target := Vector3(point.x, 0.0, point.z)
+			if Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			var lens := LensEffect.new()
+			lens.setup(caster, a)
+			Game.world.add_child(lens)
+			lens.global_position = Game.clamp_to_map(target)
+			if caster.has_method("set_lens"):
+				caster.set_lens(lens)
+		"channel_beam":
+			var beam := BeamEffect.new()
+			beam.setup_channel(caster, dir, scaled_damage(caster, a), a)
+			Game.world.add_child(beam)
+			beam.global_position = Vector3(origin.x, 0.0, origin.z)
+			if caster.has_method("start_beam_channel"):
+				caster.start_beam_channel(beam, point, a)
+		"replay":
+			if caster.has_method("start_replay"):
+				caster.start_replay(a)
+			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+		"dual_stance":
+			if caster.has_method("start_dual_stance"):
+				caster.start_dual_stance(a)
+			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
 	_apply_cast_buffs(caster, a)
 
 

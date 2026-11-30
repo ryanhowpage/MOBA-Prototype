@@ -342,6 +342,11 @@ func _process(_delta: float) -> void:
 	_update_hover()
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		return
+	# Channeling a beam (Quasar's ultimate): the beam follows the cursor.
+	if champ.get("beam_channel_left") != null and champ.beam_channel_left > 0.0:
+		if hud == null or not hud.mouse_over_ui():
+			champ.order_move(cam.mouse_ground_point())
+		return
 	# Holding right mouse on open ground keeps steering toward the cursor.
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and champ.attack_target == null:
 		if hud != null and (hud.mouse_over_ui() or hud.minimap_busy()):
