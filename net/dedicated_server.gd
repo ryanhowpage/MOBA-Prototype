@@ -176,7 +176,10 @@ signal disconnected
 ## 49: Capcom, Accretor and Rover: "pick" effects (crates and debris on the
 ##     ground), "pickup" effect events (take / pull), the sight boost ("sb")
 ##     on buffed events, and "crate" in the player's own state.
-const PROTOCOL_VERSION := 49
+## 50: Oort, Gyre and Cinder: "storm" and "trail" effect messages (Gyre's
+##     storms, dash trails) and belt_lend / belt_grow / belt_break passive
+##     events carrying n, dur and r (Oort's belt).
+const PROTOCOL_VERSION := 50
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
