@@ -3,6 +3,16 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Fixes for the new BETA Voyagers",
+			"notes": [
+				"Fix: Photon, Albedo and Mirage abilities (Mirror, Mirror Step, the laser, Mirror Plate, the domes and Decoy) now have a fallback cast sound.",
+				"Fix: Albedo's Flash and White Out deal energy damage, so they now scale with NRG (Flash +30% NRG, White Out +40% NRG).",
+				"Balance: Albedo's base Energy Resist is 32, like every other Tank (was 34).",
+				"Fix: Photon, Albedo, Mirage, Sable, Ferrite and Redshift portraits now have the same glow and backdrop as the rest of the roster."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Three new Voyagers: Sable, Ferrite and Redshift",
 			"notes": [
 				"New Voyager: Sable, The Night Watch (Halcyon assassin). Passive Mark: her abilities mark enemies for 6 s; her next hit on an enemy with three marks bursts them for 60 (+6 a level) +60% KIN kinetic damage. Q Cut: a short blade arc. W Throw: a thrown blade skillshot. E Step: dash onto a marked enemy near the cursor and add a mark on arrival. R Dead of Night: every marked enemy within 10 m takes damage for each mark on them, and marks stop running out while it plays.",
