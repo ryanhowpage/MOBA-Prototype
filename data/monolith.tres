@@ -37,6 +37,8 @@ ap_ratio = 0.3
 duration = 3.0
 shield_burst_share = 0.3
 shield_burst_radius = 3.0
+move_speed_pct = 0.25
+buff_duration = 2.0
 damage_per_rank = 65.0
 cooldown_per_rank = -0.5
 
@@ -111,9 +113,9 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Momentum Shell"
-description = "Mass Shell also gives you 25% move speed for 3 s."
-ability_mods = {"W": {"move_speed_pct": 0.25, "buff_duration": 3.0}}
+display_name = "Graviton Shell"
+description = "Mass Shell's burst deals 50% of the shield left instead of 30%."
+ability_mods = {"W": {"shield_burst_share": 0.2}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_15_2"]
@@ -174,7 +176,7 @@ color_tint = Color(0.521, 0.360, 0.800, 1)
 title = "Walking station core"
 faction = "Kestrel"
 lore = "A derelict station's gravity core that woke up and walked to Kestrel. Monolith bends space around itself and doesn't say why it came."
-description = "Gravity tank that keeps enemies close. Gravity Hook drags them in, Grav Well slows and pulls them tighter, Mass Shell soaks damage and bursts, and Singularity drags a crowd together before it crushes them."
+description = "Gravity tank that keeps enemies close. Gravity Hook drags them in, Grav Well slows and pulls them tighter, Mass Shell soaks damage, speeds you in and bursts, and Singularity drags a crowd together before it crushes them."
 max_hp = 720.0
 hp_per_level = 112.0
 hp_regen = 2.0
