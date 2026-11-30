@@ -167,6 +167,7 @@ color_tint = Color(1.000, 0.800, 0.250, 1)
 title = "Solar physicist"
 faction = "Kestrel"
 lore = "Was studying the dead star at the nebula's heart when the station went dark. Corona caught one of its last flares in a magnetic bottle and has been letting it out a little at a time."
+backstory = "Before the war, Corona ran Kestrel's star-watch, logging flares from the Hollow Star, the dead star at the nebula's heart. During the Flare of 38, when the station went dark and the reactor ran hot, she caught a filament of the flare in a magnetic bottle, the only time anyone has done it. It should have decayed in an hour. It has been burning in her lantern for six years.\n\nShe lets it out a little at a time: a sunspot on the deck, a hammer of light from above. Kestrel's engineers are a little afraid of her. Flashpoint is the only one who asks to hold the lantern, and Bloom borrows it to light the greenhouse on bad weeks. Corona is quietly sure the flare is not decaying at all. It is growing."
 description = "Zone-control mage. Burn an area with Sunspot, then land the big, slow Coronal Drop stun on anyone still standing in it."
 max_hp = 560.0
 hp_per_level = 90.0

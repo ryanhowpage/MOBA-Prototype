@@ -171,6 +171,7 @@ color_mark = "stripes"
 title = "The Mobile Yard"
 faction = "Kestrel"
 lore = "A Kestrel repair rig that walked off its berth when the shipyard fell silent. It still patches anything that limps in, and it has never once asked who sent them."
+backstory = "Drydock was the repair rig of Kestrel's shipyard: a gantry, a tow clamp and a rivet gun, bolted to the berth for thirty years. When the war emptied the yard, the shipyard fell silent, and one day Drydock pulled its feet out of the deck and walked off its berth to find the ships instead.\n\nIt still patches anything that limps in, and it has never once asked who sent them. Halcyon crews have woken up in Drydock's scaffold with their hulls fixed and no bill. Rover, a long way from Home and short on spare parts, has been patched by it more times than anyone, and Crucible keeps the foundry running so Drydock always has rivets."
 description = "A tank who walls off shots and patches the team up. Slow with Rivet Gun, raise a Scaffold Wall that stops enemy shots, clamp onto a target with Tow Clamp, and build the Dry Dock ring to push enemies out and heal everyone inside."
 max_hp = 660.0
 hp_per_level = 105.0

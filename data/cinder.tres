@@ -167,6 +167,7 @@ color_mark = "chevrons"
 title = "The White-Hot Courier"
 faction = "Drifter"
 lore = "A Drifter courier who took her last descent too steep and never cooled down. She moves in short, white-hot streaks now, and everywhere she has been stays on fire for a while. Fast, bright and fragile, she would rather burn out than slow down."
+backstory = "Cinder ran the fastest courier route in the Ring: down into Brume's upper atmosphere and out again, skimming the gas giant to save three hours on a delivery. On her last run she came in too steep. The heat shield held. She did not quite. When the ship came out the other side, Cinder was white-hot, and she has never cooled down.\n\nShe moves in short, bright streaks now, and everywhere she has been stays on fire for a while. Doctors on both stations have told her the burn is using her up. She knows. She would rather burn out than slow down. Redshift still races her for the title of fastest courier alive, and Perihelion is the only other pilot who understands why she keeps going."
 description = "A fast, fragile assassin who lights the ground she crosses. Every dash leaves a burning trail. Ember Slash cuts and burns, Re-entry dashes twice, Flashover ignites every trail you have left, and Burnout dashes through up to three enemy Voyagers and leaves a long trail behind. Stand in your trails to get Re-entry back faster."
 max_hp = 550.0
 hp_per_level = 88.0

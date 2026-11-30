@@ -163,6 +163,7 @@ color_mark = "waves"
 title = "The Night Watch"
 faction = "Halcyon"
 lore = "Halcyon keeps a light on every dock, and Sable keeps the dark between them. She walked the night watch on the outer rings for nine years, long enough to learn that the gaps between stars are never empty. She marks what she hunts with three cuts, and the third one is a promise."
+backstory = "Halcyon keeps a light on every dock, and Sable keeps the dark between them. She walked the night watch on the outer rings for nine years, starting in Year 35, long enough to learn that the gaps between stars are never empty. After the Darkening she was the only watch officer who did not ask for a transfer.\n\nShe marks what she hunts with three cuts, and the third one is a promise. Vesper keeps the light on the same docks from Buoy Nine, and the two of them have never met in person. Sable hunts the gaps with Hush now, and has noticed that Hush keeps slipping away toward the reactors. She has not reported it yet."
 description = "An assassin who stacks marks and cashes them in. Cut and Throw leave marks, Night Step dashes onto anything marked, and a third mark makes your next hit detonate. Dead of Night detonates every mark on every enemy around you at once."
 max_hp = 560.0
 hp_per_level = 90.0

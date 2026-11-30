@@ -200,6 +200,7 @@ color_mark = "dots"
 title = "Keeper of the Long Calendar"
 faction = "Halcyon"
 lore = "Halcyon's keeper of the long calendar carries the longest day on one shoulder and the longest night on the other. Solstice decides which of them the battlefield gets."
+backstory = "Halcyon has no sun inside the nebula, so it keeps Home's days and seasons on the Long Calendar: a lamp schedule that brightens and dims the whole station through a year that no longer exists. Solstice is its keeper. Twice a year they run the longest day and the longest night, and they have carried both for so long that one shoulder burns and the other is cold.\n\nSolstice decides which of them the battlefield gets. Wane, who sees in the dark, shares Solstice's night, and Perihelion, who is Kestrel, shares the noon. Solstice keeps careful track of how many solstices are left until the gate opens, and does not say which day they are counting toward."
 description = "Stance mage. Day hits harder; Night slows and roots. Twilight blinks, bursts where she lands and swaps between them, and Solstice puts her in both at once."
 max_hp = 560.0
 hp_per_level = 90.0

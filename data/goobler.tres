@@ -197,6 +197,7 @@ color_mark = "checks"
 title = "Debris Field Wrangler"
 faction = "Drifter"
 lore = "A lone salvage pilot in the relay's debris rings. The Pickler was a survey probe sent out from Home generations ago; its mission clock ran out in the rings. Goobler rebooted it with a salvaged reactor core, and now it follows him like it has found its way back."
+backstory = "Goobler is a lone salvage pilot who works the debris rings, sorting dead drones from wreckage. In Year 39 he found a four-legged survey probe half-buried in a hull fragment, stamped with Home's mission markings. It was one of the probes that laid the Relay generations ago, and its mission clock had run out in the rings. Goobler named it the Pickler and rebooted it with a salvaged reactor core.\n\nThe Pickler follows him everywhere now, like it has found its way back. It guards him, copies him, and occasionally wanders off to scan a buoy as if its old mission is still running. Capcom has asked to read its logs. Goobler said no. Comet runs the long routes with him, and Parsec is the only person who has ever made the Pickler jump."
 description = "A fighter with a star-probe at his side. Launch the Pickler at a target with Intercept Course, flare its core with Solar Flare, call it home for a shared shield with Docking Burn, and swell it into a Red Giant that stuns and cleaves. Hit the same enemy with both of you to lock it for a bonus attack."
 max_hp = 560.0
 hp_per_level = 88.0

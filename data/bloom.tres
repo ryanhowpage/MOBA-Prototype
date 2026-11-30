@@ -166,6 +166,7 @@ color_tint = Color(0.382, 0.850, 0.476, 1)
 title = "Hydroponics botanist"
 faction = "Kestrel"
 lore = "Keeps Kestrel fed from a greenhouse ring that should have died years ago. Bloom's spores heal friends and choke everyone else."
+backstory = "Kestrel is a mining station, and nothing grows on an ore rock. Bloom built the hydroponic ring anyway, out of salvaged cargo pods and stolen grow lamps, and kept it alive through the Long Shutdown when the lights went out for nine days. Half the station eats because of that greenhouse ring, which by every engineering estimate should have died years ago.\n\nWhen the war reached the farm decks, Bloom stopped arguing with the people trampling the beds and started breeding spores. Some close wounds. Some make the people trampling the beds very, very slow. Bloom keeps a cutting of every plant aboard in the dome on their back, in case the station ever has to be abandoned, and hopes it will not be needed."
 description = "Sustain enchanter. Heal with Graft, shield with Bark Weave, and choke a lane or a chokepoint with Spore Cloud."
 max_hp = 560.0
 hp_per_level = 85.0

@@ -172,6 +172,7 @@ color_mark = "stripes"
 title = "Crystal-round miner"
 faction = "Kestrel"
 lore = "Cuts nebula crystal from a mined asteroid into rifle rounds and is proud to be the first. Spall is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid."
+backstory = "Spall works a mined-out asteroid in the belt off Anvil, where nebula crystal grows in the old tunnels. He was the first to cut it into rifle rounds, and is proud of it: a crystal round shreds hull plating like nothing else. Kestrel pays by the contract, and Spall has a lot of contracts.\n\nHe is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid. Spall is one of the Nebula-Touched, and the medics on Kestrel say the dust is in his lungs to stay. Tachyon holds the firing line beside him and has asked him to stop. Ferrite, who came out of the same seams, lets Spall chip crystal off his shoulders."
 description = "Tank-breaking marksman. Every attack and Crystal Shot cracks Kinetic Resist, Hot Seam speeds up the shredding, and Mother Lode cracks a whole group at once."
 max_hp = 590.0
 hp_per_level = 92.0

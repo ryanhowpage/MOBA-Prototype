@@ -172,6 +172,7 @@ color_mark = "chevrons"
 title = "The Scattered Eye"
 faction = "Kestrel"
 lore = "A Kestrel recon pilot who wired herself into a swarm of scout drones, and can now break apart into them. Her squadron never found the body. She prefers it that way."
+backstory = "Corvid flew recon for Kestrel, mapping the corridor with a swarm of scout drones she controlled through a neural rig. During a storm in Year 42 her ship broke up near Buoy Eight. The squadron found the drones, still flying in formation, and never found the body. A week later the swarm flew home on its own and pulled itself into the shape of a pilot.\n\nNow she can break apart into the flock and reform wherever she likes. Kestrel's medics keep asking her to come in for a proper reprint from her old pattern. She declines. She is not sure the print would be her, and she prefers it this way: scattered, watching, never all in one place to be hit."
 description = "An assassin who marks, scatters and reforms. Tag a target with Peck Swarm, slip through danger with Scatter, blink onto anything marked with Reform, and finish it with Flock Strike. Three drones on a target pop for missing-health damage."
 max_hp = 560.0
 hp_per_level = 90.0

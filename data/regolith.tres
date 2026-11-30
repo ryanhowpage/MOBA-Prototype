@@ -177,6 +177,7 @@ color_mark = "dots"
 title = "Asteroid-mining mech"
 faction = "Kestrel"
 lore = "A mining frame salvaged from the belt and rebuilt for the corridor, still caked in the asteroid dust it is named for. Nobody is sure whether the pilot is still inside."
+backstory = "Regolith was a mining frame working the asteroid belt around Anvil, abandoned when its seam ran out and left caked in the dust it is named for. A Kestrel dock crew salvaged it, rebuilt it for the corridor, and wired a printed pilot into its cab on a dare. The rig woke up.\n\nNobody is sure now whether the pilot is still inside. The pilot answers to the name, but so does the mech when the cab is empty. Regolith cracks the hull, Breach goes through it, Monolith holds the target still, and Flashpoint and Accretor finish the job. Kestrel calls it the demolition crew."
 description = "Tanky engage. Ram Boost into a group to slow everyone and shield up for each Voyager hit, stun them with Seismic Charge, and run them down behind Ore Plating."
 max_hp = 660.0
 hp_per_level = 105.0

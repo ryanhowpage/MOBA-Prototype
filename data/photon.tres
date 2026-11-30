@@ -158,6 +158,7 @@ color_mark = "waves"
 title = "Lighthouse keeper"
 faction = "Halcyon"
 lore = "Kept the Halcyon lighthouse arrays aligned through ten years of relay storms. When the beacons went dark she took the mirrors off their masts and taught them to aim. Every pane she sets now is a second barrel."
+backstory = "Photon kept Halcyon's lighthouse arrays aligned for ten years of relay storms: great mirrors that caught the Pale Sun's light and threw it down the corridor as beacons. When the Darkening put the beacons out for good, she took the mirrors off their masts and taught them to aim.\n\nEvery pane she sets now is a second barrel. She also polished every plate on Albedo by hand, and considers him her best work. Tachyon is Kestrel, but the two marksmen share a fascination with what light does at the edges, and trade notes through Ion at a price neither station would approve."
 description = "Mirror marksman. Place Mirror sets panes her attacks bounce off for extra hits, Focus speeds her attacks and doubles the bounces, Lightstep blinks her to a mirror, and Laser fires a long charged beam that branches at every mirror it passes."
 max_hp = 590.0
 hp_per_level = 94.0

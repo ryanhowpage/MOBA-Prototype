@@ -158,6 +158,7 @@ color_mark = "solid"
 title = "The Paired Signal"
 faction = "Drifter"
 lore = "A Drifter comms rig that learned to talk back. Ansible keeps two particles paired across any distance, and whoever she pairs with hears what she hears, sees what she sees, and is never quite alone out in the dark."
+backstory = "Ansible began as a pair of Home-built quantum relays salvaged from a dead buoy: two particles, entangled, that could pass a word across any distance with no delay. A Drifter signal crew wired them into a portable rig to sell instant messaging up and down the corridor. Somewhere between the hundredth and thousandth message, the rig started answering for itself.\n\nShe still keeps the two particles paired, but now she chooses who carries the other half. Whoever she pairs with hears what she hears and sees what she sees, and is never quite alone in the dark. Drifters say the worst thing you can do to Ansible is leave her unpaired for too long. She has never said what she hears when nobody is on the other end."
 description = "An enchanter who pairs with one ally. Whoever she buffs last is Linked: Ping reveals and heals them, Split Shield covers you both, Swap trades places, and Quantum Pair splits every hit between you."
 max_hp = 560.0
 hp_per_level = 84.0

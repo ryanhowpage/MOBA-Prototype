@@ -47,7 +47,7 @@ BACK = {
 	base="A mined asteroid in the belt off Anvil",
 	ties="Holds the firing line with Tachyon; cuts crystal from the same seams as Ferrite.",
 	story=[
-		"Spall works a mined-out asteroid in the belt off Anvil, where nebula crystal grows in the old tunnels. He was the first to cut it into rifle rounds, and is proud of it: a crystal round shreds armor plating like nothing else. Kestrel pays by the contract, and Spall has a lot of contracts.",
+		"Spall works a mined-out asteroid in the belt off Anvil, where nebula crystal grows in the old tunnels. He was the first to cut it into rifle rounds, and is proud of it: a crystal round shreds hull plating like nothing else. Kestrel pays by the contract, and Spall has a lot of contracts.",
 		"He is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid. Spall is one of the Nebula-Touched, and the medics on Kestrel say the dust is in his lungs to stay. Tachyon holds the firing line beside him and has asked him to stop. Ferrite, who came out of the same seams, lets Spall chip crystal off his shoulders.",
 	]),
 "tachyon": dict(

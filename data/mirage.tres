@@ -157,6 +157,7 @@ color_mark = "waves"
 title = "Keeper of the Glare"
 faction = "Drifter"
 lore = "Kept a relay station on the desert rim of the corridor, where the heat bends light into lakes that are not there. Mirage learned to bend it on purpose: a shimmer to hide a friend, a double to draw the fire, a pool of cool shade to wait the fight out."
+backstory = "Mirage kept the relay station on the Glare, the small sun-facing rock on the corridor's rim, for twenty years. Out there the heat bends light into lakes that are not there, and sensors see ships that are not coming. Mirage spent long shifts alone learning how the shimmer worked, and then learned to bend it on purpose.\n\nA shimmer to hide a friend, a double to draw the fire, a pool of cool shade to wait the fight out. Mirage came off the Glare when the war started, because both stations kept mistaking Mirage's decoys for real ships and shooting at them. Bloom planted a garden in Mirage's oasis, the only other garden in the corridor, and Ansible trades tricks with Mirage about hiding where an ally really is."
 description = "Decoy enchanter. Heat Haze shields an ally, and a shielded ally who would die leaves a decoy and vanishes instead. Double makes a moving copy of an ally, Heat Fade lets shots pass through her, and Oasis hides and heals allies inside it."
 max_hp = 560.0
 hp_per_level = 85.0

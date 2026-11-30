@@ -3,6 +3,16 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Every Voyager's backstory, now in the game",
+			"notes": [
+				"New: the Voyagers screen on the main menu shows a full backstory for all 58 Voyagers, under their talents.",
+				"Story: the story now has a narrator and main characters. Astronaut narrates through his field log, and the Voyagers screen marks him as Narrator. Cordon, Flashpoint, Beepis, Lumen and Null are marked Main character.",
+				"Lore updates for the six of them: Astronaut is the one telling the story; Cordon wonders why Kestrel's children don't count as colonists; Flashpoint's reactor runs hotter every month; Beepis never opened the package Capcom paid for; the Lumen copies disagree about the Split; and Null is always at the Prime Gate when it stirs.",
+				"Fix: backstories now match the world bible's dates and places."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Bug fixes: Lagrange scaling, draft hovers, online error spam",
 			"notes": [
 				"Lagrange's Lock Point, Mooring Line and Transfer Orbit now scale with NRG (40%, 35% and 50% NRG), matching their energy damage. Mooring Line costs 50 mana (was 55).",

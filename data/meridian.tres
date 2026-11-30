@@ -164,6 +164,7 @@ color_mark = "checks"
 title = "Chief cartographer"
 faction = "Halcyon"
 lore = "Halcyon's chief cartographer, who mapped the safe corridors through the nebula and swore no colonist would get lost on their watch. Meridian walks the lines they draw, and everyone who follows them gets home faster."
+backstory = "Meridian is Halcyon's chief cartographer, the one who mapped the safe corridors through the nebula after the Split. Every route Halcyon flies today started as a line on Meridian's board. After the Darkening moved half the safe channels, Meridian walked every one of them on foot to redraw the map, and swore no colonist would get lost on their watch.\n\nMeridian walks the lines they draw, and everyone who follows them gets home faster. They are the most hopeful person on Halcyon's roster: they believe there is a second route through the Shroud, and that if they map far enough they will find a way for both stations to go home. Lodestar lights Meridian's routes, and Cordon holds them."
 description = "Route warden. Draw Route gives allies on it less damage and Mapped speed, Waypoint marks a way out, Fence stops enemy dashes, and Prime Meridian draws a long line that cleanses and shields allies who cross it and slows enemies on it."
 max_hp = 620.0
 hp_per_level = 100.0

@@ -34,7 +34,7 @@ BACK = {
 	ties="Glass claims Null was a crewmate; Ion stuns what Null finishes.",
 	story=[
 		"Null's pattern is on file at both reactors, which should be impossible: no station has a record of registering it. The prints come out of the vat already suited, helmet sealed, and walk off without a word. Technicians who tried to open the helmet found nothing behind the visor but dark, and stopped trying.",
-		"Null steps through the dark as if it were a door. Glass claims to have known Null before the helmet, on Buoy Seven during the Darkening, and the two trained together in the corridor afterwards. Null has never confirmed it. Ion has tried to trace where Null's pattern came from, and found only that it is older than the colony.",
+		"Null steps through the dark as if it were a door. Glass claims to have known Null before the helmet, on Buoy Seven during the Darkening, and the two trained together in the corridor afterwards. Null has never confirmed it. Ion has tried to trace where Null's pattern came from, and found only that it is older than the colony. Whenever the Prime Gate stirs, Null is already there, watching it.",
 	]),
 "oort": dict(
 	base="The Icebelt and the long tow routes",

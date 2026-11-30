@@ -171,6 +171,7 @@ color_mark = "dots"
 title = "The Fixed Star"
 faction = "Halcyon"
 lore = "Halcyon's navigation beacon, given a body so the station could never lose its way again. She still turns slowly toward wherever the station needs to go."
+backstory = "During the Darkening, Halcyon lost its way. The station's navigation beacon failed with the buoys, and for twelve hours nobody aboard could tell which way the corridor ran. When the lights came back, the engineers gave the beacon's mind a body so the station could never lose its way again.\n\nShe still turns slowly toward wherever the station needs to go, even in her sleep. Lodestar does not fight so much as point: allies who move toward her move faster, and those who reach her are safe. Meridian draws the routes and Lodestar lights them. Ansible shares her link channel, and the two of them argue gently over who keeps better track of their people."
 description = "An enchanter who moves her team. Link an ally to protect and reel them in, shield and free them with Polaris Ward, and plant North Star to rush your team to a point that stuns whoever is left standing on it."
 max_hp = 570.0
 hp_per_level = 84.0

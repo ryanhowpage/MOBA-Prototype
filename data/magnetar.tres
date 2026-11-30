@@ -172,6 +172,7 @@ color_mark = "dots"
 title = "The Collapsed Star"
 faction = "Kestrel"
 lore = "A Kestrel field researcher who survived a magnetar flare by becoming part of it. Her containment suit holds a collapsed star where her head should be, and everything on the battlefield leans a little toward her."
+backstory = "Magnetar led Kestrel's field research team, studying the Hollow Star from a lab ship parked at the nebula's edge. When the Flare of 38 hit, the lab ship was inside the storm. Her team did not survive. She did, by becoming part of the flare: her containment suit now holds a tiny collapsed star where her head should be.\n\nEverything on the battlefield leans a little toward her. Compasses spin, loose bolts drift, and people who stand too close feel heavier. Kestrel keeps her away from the docks. Monolith is the only one whose own gravity holds steady near her, and Corvid uses Magnetar's pull to gather targets for her flock."
 description = "Control mage. Field Line leaves a slowing line, Repulse throws divers off, Attract drags a group together, and Neutron Core pulls a whole fight in before it detonates. At four Flux stacks, her next hit yanks the target toward her for bonus damage."
 max_hp = 560.0
 hp_per_level = 90.0

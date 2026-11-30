@@ -162,6 +162,7 @@ color_mark = "dots"
 title = "Phase-knife thrower"
 faction = "Drifter"
 lore = "Throws knives tuned to slip half out of phase, so Kinetic Resist barely slows them. Glass grew up in the corridor and has never set foot on either station."
+backstory = "Glass was born on Buoy Seven to a Drifter buoy crew and grew up in the corridor, maintaining relays. When a buoy phase-slipped during the Darkening, Glass was standing too close. Parts of Glass came back slightly out of step with everything else, and the shoulder plates and knives are crystal that grew where the slip touched.\n\nThe knives slip half out of phase, so Kinetic Resist barely slows them, and they hurt more the more broken their target already is. Glass has never set foot on either station and does not intend to. Glass insists that Null was a crewmate on that buoy, the one who did not come back. Null has never confirmed it, but they trained together in the corridor, and fight like they have done it for years."
 description = "Skirmishing assassin. Poke with Phase Knife, Slipstream in, and Shatter around you to finish anyone already hurt."
 max_hp = 560.0
 hp_per_level = 90.0
