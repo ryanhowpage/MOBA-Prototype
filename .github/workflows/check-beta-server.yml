@@ -1,0 +1,64 @@
+# Joins the BETA test server (UDP 7778) as a client built from a BETA branch,
+# to check it is up and on a matching protocol. Run by hand:
+#   gh api -X POST repos/<owner>/<repo>/actions/workflows/check-beta-server.yml/dispatches \
+#     -f ref=main -f 'inputs[ref]=beta/nebula-touched'
+name: Check BETA server
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: BETA branch or commit whose client joins (must match the server's protocol)
+        required: true
+        default: beta/nebula-touched
+      address:
+        description: Server address (empty = deploy/server/beta-host.txt on main)
+        required: false
+        default: ""
+
+env:
+  GODOT_VERSION: "4.7.1"
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-editor
+          key: godot-${{ env.GODOT_VERSION }}-editor
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-editor
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-editor/godot
+          chmod +x ~/godot-editor/godot
+
+      - name: Join BETA as a client
+        env:
+          ADDRESS: ${{ inputs.address }}
+        run: |
+          set -uo pipefail
+          host="$ADDRESS"
+          if [ -z "$host" ]; then
+            host=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/deploy/server/beta-host.txt" | grep -v '^#' | head -1 | tr -d '[:space:]')
+          fi
+          [ -n "$host" ] || { echo "::error::No BETA host set"; exit 1; }
+          ~/godot-editor/godot --headless --path . --import > /dev/null 2>&1 || true
+          timeout 120 ~/godot-editor/godot --headless --path . res://tests/server_smoke.tscn -- \
+            --address="$host" --port=7778 | tee smoke.log
+          # Reaching the server and being seated in its lobby is what matters here;
+          # the later draft checks assume a --quick-draft test server.
+          grep -q "PASS  the lobby seats us" smoke.log

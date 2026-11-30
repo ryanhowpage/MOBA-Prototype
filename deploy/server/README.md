@@ -2,7 +2,7 @@
 
 The live server runs on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
 1 vCPU / 2 GB) at the address in `live-host.txt`. It runs one copy of the
-headless server, built from `main`. BETA is hosted on Ryan's own PC, not here.
+headless server, built from `main`. BETA has its own separate box (see "BETA test server" below).
 
 
 Players join with **Join** in the main menu and `IP:7777`.
@@ -83,3 +83,27 @@ journalctl -u moba-server@main | grep "playtest note"   # one line per note
 
 To start fresh for the next session, move the folder away (the server makes a
 new one): `mv /opt/moba/main/playtest_reports ~/playtest_reports_$(date +%F)` (as moba).
+
+## BETA test server
+
+A second, separate Vultr instance runs the BETA build so it can be tested
+without Ryan's PC. It never shares a machine with LIVE.
+
+- **Create it:** a new instance (Chicago, Ubuntu 24.04) with these two lines as
+  Cloud-Init User-Data:
+
+  ```
+  #!/bin/bash
+  curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/cloud-init-beta.sh | bash
+  ```
+
+  Then put its IP in `beta-host.txt`.
+- **Update it:** run the *Deploy BETA server* workflow with the BETA branch or
+  commit (`deploy-beta-server.yml`, input `ref`). It builds, smoke tests and
+  publishes to the release `server-beta`; the box installs it within about two
+  minutes (it waits for a match in progress to end).
+- **Check it:** run *Check BETA server* (`check-beta-server.yml`) with the
+  same `ref`; a client from that branch joins UDP 7778.
+- **On the box:** the instance is `beta` (`moba-server@beta`, `/opt/moba/beta`,
+  `/etc/moba/beta.env`). For the playtest monitor, set
+  `MOBA_UNIT=moba-server@beta`.

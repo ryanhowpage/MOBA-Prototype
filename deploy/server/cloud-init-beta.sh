@@ -1,0 +1,24 @@
+#!/bin/bash
+# First-boot script for the BETA test server, a Vultr instance of its own
+# (LIVE is a different box and is never touched by this). Paste these two
+# lines as "Cloud-Init User-Data" when creating the server:
+#   #!/bin/bash
+#   curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/cloud-init-beta.sh | bash
+# It downloads the setup files from the public repository and runs
+# setup-vps.sh for the `beta` instance (UDP 7778); the update timer then
+# installs each build published to the server-beta release.
+set -euxo pipefail
+exec > >(tee -a /var/log/moba-cloud-init.log) 2>&1
+REPO=ryanhowpage/MOBA-Prototype
+RAW=https://raw.githubusercontent.com/$REPO/main/deploy/server
+ADMIN_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFq7QwYNL0J32d2nQ9I8S169X6vwuiU+626yfvTzPQpw ryans-relay-deploy"
+mkdir -p /root/moba-setup
+cd /root/moba-setup
+for f in setup-vps.sh deploy-instance.sh update-instance.sh moba-server@.service \
+		moba-update@.service moba-update@.timer beta.env playtest-monitor.sh; do
+	curl -fsSL --retry 5 -o "$f" "$RAW/$f"
+done
+bash setup-vps.sh "$ADMIN_KEY" beta
+install -o moba -g moba -m 755 playtest-monitor.sh /home/moba/playtest-monitor.sh
+# Install the current build now instead of waiting for the first timer run.
+systemctl start moba-update@beta.service || true
