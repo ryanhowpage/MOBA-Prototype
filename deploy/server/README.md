@@ -112,16 +112,19 @@ without Ryan's PC. It never shares a machine with LIVE.
   `/home/moba/.local/share/godot/app_userdata/Ryan's Relay BETA/replays/`
   (the newest 200 are kept), and players download them from the BETA client
   (Multiplayer > Replays > *Get replays from the BETA server*) over TCP 7778.
-  On a box set up before this, turn it on once as root:
-
-  ```sh
-  curl -fsSL -o /etc/systemd/system/moba-server@.service \
-    https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/moba-server@.service
-  grep -q '^EXTRA_ARGS=' /etc/moba/beta.env || \
-    echo 'EXTRA_ARGS=--record --replay-share --replay-keep=200' >> /etc/moba/beta.env
-  ufw allow 7778/tcp comment "Ryans Relay beta replays"
-  systemctl daemon-reload && systemctl restart moba-server@beta
-  ```
-
   Downloads need a BETA build with replay sharing; an older build ignores
   the options it doesn't know (one with replays still records).
+- **Changing its setup:** the BETA box's settings, service file and firewall
+  rules come from `deploy/server/` on `main` (`beta.env` is replaced on each
+  run, so edit it in the repository, not on the box). After a change merges,
+  apply it without root:
+
+  ```sh
+  ssh moba@<BETA IP> 'touch /opt/moba/beta/refresh-setup'
+  ```
+
+  A root service (`moba-setup-refresh`) then re-runs `cloud-init-beta.sh` from
+  `main` and restarts the game server; the log is `/var/log/moba-cloud-init.log`
+  (`journalctl -u moba-setup-refresh`). This means whatever is on `main` under
+  `deploy/server/` runs as root on the BETA box when asked. LIVE has no such
+  service.
