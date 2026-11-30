@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 	# An enemy Scaffold Wall or Dry Dock ring stops it.
 	if not Construct.barriers.is_empty() and Construct.blocks(team, before, global_position, visual_only):
 		Construct.spark_at(global_position, Game.team_color(team))
-		queue_free()
+		_done()
 		return
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
 		_try_ally_shield()
@@ -104,24 +104,33 @@ func _process(delta: float) -> void:
 				_pinned = e
 				_pin_left = ability.pin_distance
 				if _pin_left <= 0.0 or not e.alive:
-					queue_free()
+					_done()
 				return
 			if ability != null and ability.kind == "grapple" and e.alive:
 				AbilityRunner.grapple_to(caster, e, ability)
 			_hit[e] = true
 			if ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
-				queue_free()
+				_done()
 				return
 	if not visual_only and ability != null and ability.kind == "hook" and ability.hook_terrain \
 			and _hits_wall(global_position, width * 0.5):
 		AbilityRunner.pull_to_terrain(caster, global_position, dir, ability)
-		queue_free()
+		_done()
 		return
 	if _traveled >= max_range:
 		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
 				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
 			caster.refund_active_cooldown(ability, 0.5)
-		queue_free()
+		_done()
+
+
+## Frees the shot. Field Line (trail_duration) leaves the path it flew on
+## the ground first.
+func _done() -> void:
+	if not visual_only and ability != null and ability.trail_duration > 0.0 and not is_queued_for_deletion():
+		var here := Vector3(global_position.x, 0.0, global_position.z)
+		AbilityRunner.shot_trail(caster, ability, here - dir * _traveled, here)
+	queue_free()
 
 
 ## Starline: shields the first allied champion it passes through.

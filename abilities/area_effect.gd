@@ -63,6 +63,8 @@ func _explode() -> void:
 			caught.append(e)
 	if ability != null and ability.land_pull > 0.0:
 		_pull_toward_caster(caught)
+	if ability != null and ability.center_pull > 0.0:
+		_pull_to_center(caught)
 	if ability != null and ability.shockwave_radius > radius:
 		_shockwave()
 
@@ -82,6 +84,21 @@ func _pull_toward_caster(caught: Array) -> void:
 		if dist <= 0.05:
 			continue
 		e.knock_to(e.global_position + to.normalized() * dist, maxf(dist / 0.18, 10.0))
+		Game.emit_fx("hooked", e, null, {"ability": ability})
+
+
+## Attract: every enemy it hit is pulled up to center_pull meters toward the
+## circle's center.
+func _pull_to_center(caught: Array) -> void:
+	var c := Vector3(global_position.x, 0.0, global_position.z)
+	for e in caught:
+		if not is_instance_valid(e) or not e.alive or not e.targetable:
+			continue
+		var to := Vector3(c.x - e.global_position.x, 0.0, c.z - e.global_position.z)
+		var dist := minf(ability.center_pull, to.length() - 0.3)
+		if dist <= 0.05:
+			continue
+		e.knock_to(e.global_position + to.normalized() * dist, maxf(dist / 0.2, 10.0))
 		Game.emit_fx("hooked", e, null, {"ability": ability})
 
 

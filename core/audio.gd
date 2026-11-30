@@ -106,6 +106,8 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	# Lodestar, Corvid and Drydock.
 	"ally_link": "cast_hook", "beacon": "cast_area", "scatter": "cast_dash", "reform": "cast_dash",
 	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse",
+	# Comet, Magnetar and Meridian.
+	"trail_charge": "cast_engage_dash", "route_line": "cast_haste", "waypoint": "cast_blink", "meridian_line": "cast_field",
 	# Keel's Last Line.
 	"guard_allies": "cast_ally_shield",
 	# Ion's Static Fan and Ion Storm.

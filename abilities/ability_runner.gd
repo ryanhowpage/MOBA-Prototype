@@ -319,6 +319,9 @@ static func recast(caster, a: AbilityData) -> void:
 		if t != null:
 			reform_onto(caster, t, a)
 		return
+	if a.kind == "waypoint":
+		jump_to_waypoint(caster, a)
+		return
 	if a.kind == "pet_heel" and caster.pet_up():
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
@@ -588,6 +591,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				caster._attack_cooldown = 0.0
 				caster.empower_time = a.next_attack_window
 				caster.empower_ability = a
+			if a.expire_slow_pct > 0.0 and "frost_shell" in caster:
+				# Frost Shell: a chill pulse when the shield's time is up.
+				caster.frost_shell = a
+				caster.frost_shell_at = Game.match_time + a.duration
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
 			var main_t = ally_target(caster, point, a.cast_range, a.dash_to_ally)
@@ -787,7 +794,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				target.y = 0.0
 			var across := Vector3(-dir.z, 0.0, dir.x) * a.wall_length * 0.5
 			var wall := Construct.new()
-			wall.kind = "wall"
+			wall.kind = "wall" if a.blocks_shots else "fence"
 			wall.caster = caster
 			wall.team = caster.team
 			wall.ability = a
@@ -809,6 +816,44 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			ring.duration = a.duration
 			Game.world.add_child(ring)
 			ring.global_position = Vector3(origin.x, 0.0, origin.z)
+		"trail_charge":
+			start_trail_charge(caster, a, origin, dir, point)
+		"route_line":
+			var line := make_line(caster, a, origin, Game.clamp_to_map(origin + dir * a.cast_range), "route")
+			line.ally_damage_cut = a.damage_cut_pct
+			line.duration = a.duration
+			Game.world.add_child(line)
+		"meridian_line":
+			var target := Vector3(point.x, 0.0, point.z)
+			if Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			var across := Vector3(-dir.z, 0.0, dir.x) * a.line_length * 0.5
+			var line := make_line(caster, a, Game.clamp_to_map(target - across), Game.clamp_to_map(target + across), "meridian")
+			line.duration = a.duration
+			line.enemy_slow_pct = a.slow_pct
+			line.slow_linger = a.slow_duration
+			line.cross_shield = scaled_damage(caster, a)
+			line.cross_cleanse = a.cleanses
+			line.shield_duration = a.shield_duration
+			Game.world.add_child(line)
+		"waypoint":
+			var target := Vector3(point.x, 0.0, point.z)
+			if Game.flat_dist(origin, target) > a.cast_range:
+				target = origin + dir * a.cast_range
+				target.y = 0.0
+			var old_wp = caster.get("_waypoint")
+			if old_wp != null and is_instance_valid(old_wp):
+				old_wp.queue_free()
+			var wp := Construct.new()
+			wp.kind = "waypoint"
+			wp.caster = caster
+			wp.team = caster.team
+			wp.ability = a
+			wp.duration = a.duration
+			Game.world.add_child(wp)
+			wp.global_position = Game.clamp_to_map(target)
+			caster.set("_waypoint", wp)
 		"blink":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			var dest := Game.clamp_near(origin, origin + dir * dist)
@@ -968,3 +1013,125 @@ static func start_flock_strike(caster, t, a: AbilityData) -> void:
 		flock.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 		if not a.takedown_resets.is_empty() and caster.has_method("open_takedown_resets"):
 			caster.open_takedown_resets(a.takedown_resets, flock.duration + 0.5))
+
+
+# ------------------------------------------------------------ lines and routes
+
+## A LineHazard from `from` to `to` for ability `a`, owned by the caster, not
+## yet added to the world (set its effects, then add it).
+static func make_line(caster, a: AbilityData, from: Vector3, to: Vector3, look: String) -> LineHazard:
+	var line := LineHazard.new()
+	line.caster = caster
+	line.team = caster.team
+	line.ability = a
+	line.a = Vector3(from.x, 0.0, from.z)
+	line.b = Vector3(to.x, 0.0, to.z)
+	line.width = a.trail_width
+	line.look = look
+	return line
+
+
+## Long Burn: charges toward the cursor. The first enemy Voyager reached is hit
+## and stunned and the charge stops there; the path covered freezes.
+static func start_trail_charge(caster, a: AbilityData, origin: Vector3, dir: Vector3, point: Vector3) -> void:
+	var dist := clampf(Game.flat_dist(origin, point), 3.0, a.cast_range)
+	var dest := origin + dir * dist
+	var state := {"hit": null}
+	var base := scaled_damage(caster, a)
+	if "dash_step" in caster:
+		caster.dash_step = func(): _trail_charge_step(caster, a, state, base)
+	caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 8.0), func(): _trail_charge_end(caster, a, origin))
+
+
+static func _trail_charge_step(caster, a: AbilityData, state: Dictionary, base: float) -> void:
+	if state.hit != null or not is_instance_valid(caster) or not caster.alive:
+		return
+	for e in Game.enemies_of(caster.team):
+		if not (is_instance_valid(e) and e.alive and e.is_champion and e.targetable):
+			continue
+		if Game.flat_dist(caster.global_position, e.global_position) > caster.radius + e.radius + 0.4:
+			continue
+		state.hit = e
+		hit(caster, e, base, a)
+		if caster.has_method("stop_dash"):
+			caster.stop_dash()
+		return
+
+
+static func _trail_charge_end(caster, a: AbilityData, origin: Vector3) -> void:
+	if not is_instance_valid(caster):
+		return
+	if "dash_step" in caster:
+		caster.dash_step = Callable()
+	freeze_trail(caster, a, origin, caster.global_position)
+
+
+## The frozen path of a charge, from `from` to `to` (Long Burn).
+static func freeze_trail(caster, a: AbilityData, from: Vector3, to: Vector3) -> void:
+	if a.trail_duration <= 0.0 or Game.flat_dist(from, to) < 0.5 or Game.world == null:
+		return
+	var line := make_line(caster, a, from, to, "frost")
+	line.duration = a.trail_duration
+	line.enemy_slow_pct = a.trail_slow_pct
+	line.slow_linger = a.trail_slow_linger
+	Game.world.add_child(line)
+
+
+## Field Line: the path a skillshot flew, left on the ground as a slowing line.
+static func shot_trail(caster, a: AbilityData, from: Vector3, to: Vector3) -> void:
+	if a == null or a.trail_duration <= 0.0 or caster == null or not is_instance_valid(caster) \
+			or Game.world == null or Game.flat_dist(from, to) < 0.5:
+		return
+	var line := make_line(caster, a, from, to, "field")
+	line.duration = a.trail_duration
+	line.enemy_slow_pct = a.trail_slow_pct
+	line.slow_linger = a.trail_slow_linger
+	Game.world.add_child(line)
+
+
+## Frost Shell running out: enemies near the caster are chilled.
+static func frost_pulse(caster, a: AbilityData) -> void:
+	if caster == null or not is_instance_valid(caster) or not caster.alive or a == null:
+		return
+	var c: Vector3 = caster.global_position
+	for e in Game.enemies_of(caster.team):
+		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:
+			continue
+		if Game.flat_dist(c, e.global_position) > a.expire_slow_radius + e.radius:
+			continue
+		e.apply_slow(a.expire_slow_pct, a.expire_slow_duration)
+		e.mark_cc(caster, a.expire_slow_duration, false)
+		Game.emit_fx("ability_hit", e, null, {"ability": a, "source": caster})
+		notify_hit(caster, e)
+	var ring := AreaEffect.new()
+	ring.setup(caster, 0.0, a.expire_slow_radius, 0.0, null)
+	ring.fx_style = FxCatalog.key_for(caster, a)
+	ring.visual_only = true
+	Game.world.add_child(ring)
+	ring.global_position = Vector3(c.x, 0.0, c.z)
+
+
+## Waypoint recast: blinks the caster to its marker (once) and takes it down.
+static func jump_to_waypoint(caster, a: AbilityData) -> void:
+	var wp = caster.get("_waypoint")
+	caster.set("_waypoint", null)
+	if wp == null or not is_instance_valid(wp) or wp.is_queued_for_deletion():
+		return
+	var origin: Vector3 = caster.global_position
+	var dest: Vector3 = wp.global_position
+	wp.queue_free()
+	if caster.has_method("is_grounded") and caster.is_grounded():
+		return
+	if caster.has_method("note_dash"):
+		caster.note_dash()
+	caster.global_position = Vector3(dest.x, origin.y, dest.z)
+	caster._last_pos = caster.global_position
+	caster.move_target = null
+	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+	for p in [origin, dest]:
+		var ring := AreaEffect.new()
+		ring.setup(caster, 0.0, 1.2, 0.0, null)
+		ring.fx_style = FxCatalog.key_for(caster, a)
+		ring.visual_only = true
+		Game.world.add_child(ring)
+		ring.global_position = Vector3(p.x, 0.0, p.z)

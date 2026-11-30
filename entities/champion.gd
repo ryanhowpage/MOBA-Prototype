@@ -210,6 +210,24 @@ var _dash_target := Vector3.ZERO
 var _dash_speed := 0.0
 ## Called once when the current dash reaches its destination (engage dashes).
 var _dash_arrive := Callable()
+## Runs every step of the current dash (Long Burn looks for a Voyager to hit).
+var dash_step := Callable()
+## Frost Shell (expire_slow_pct): the shield ability and when its chill pulses.
+var frost_shell: AbilityData = null
+var frost_shell_at := 0.0
+## Waypoint: the marker this champion can blink to (a Construct), or null.
+var _waypoint = null
+## Coma (passive effect "momentum_frost"): frost is built, and the next
+## ability slows more. _coma_time is how long it has moved straight so far.
+## 1 while frost is built, 0 otherwise (a number so the snapshot's FLAGS2
+## carries it: StatusFx "frosted").
+var coma_frost := 0.0
+var _coma_time := 0.0
+var _coma_gap := 0.0
+var _coma_dir := Vector3.ZERO
+## Flux (passive trigger "flux"): which cast already added its stack.
+var _cast_serial := 0
+var _flux_counted := -1
 
 ## Approximate movement per second, used by the bot to lead its skillshots.
 var velocity := Vector3.ZERO
@@ -811,6 +829,12 @@ func _simulate(delta: float) -> void:
 		_tick_aura(delta)
 	if data != null and data.passive != null and data.passive.slow_aura_radius > 0.0:
 		_tick_slow_aura(delta)
+	if data != null and data.passive != null and data.passive.effect == "momentum_frost":
+		_tick_coma(delta)
+	if frost_shell != null and Game.match_time >= frost_shell_at:
+		var fs := frost_shell
+		frost_shell = null
+		AbilityRunner.frost_pulse(self, fs)
 	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
 		_phase_at = -1.0
 		if not _enemy_within(2.5):
@@ -1229,6 +1253,9 @@ func _tick_charge(delta: float) -> void:
 ## charged copy of it) and makes it happen at `target_point`.
 func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	var pet_was_up := pet_up()
+	_cast_serial += 1
+	if coma_frost > 0.0:
+		a = _coma_boost(a)
 	cancel_recall()
 	cancel_attack()
 	mana -= a.mana_cost
@@ -1640,6 +1667,7 @@ func talents_for(key: String) -> Array:
 ## Called by AbilityRunner when one of this champion's abilities damages `target`.
 func on_ability_hit(target) -> void:
 	note_flock_hit(target)
+	_flux_hit(target)
 	if target != null and is_instance_valid(target) and target.is_champion:
 		_passive_event("ability_hit", target)
 
@@ -1972,6 +2000,12 @@ func _end_surge() -> void:
 	surge_hp_cost = 0.0
 
 
+## Ends the current dash where the champion stands now (its on-arrive still runs).
+func stop_dash() -> void:
+	if dashing:
+		_dash_target = global_position
+
+
 func _tick_dash(delta: float) -> void:
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
 	var d := to.length()
@@ -1986,6 +2020,8 @@ func _tick_dash(delta: float) -> void:
 	else:
 		global_position += to / d * step
 		face_point(_dash_target)
+		if dash_step.is_valid():
+			dash_step.call()
 
 
 func _release_attack(t) -> void:
@@ -2323,6 +2359,7 @@ func _on_stasis() -> void:
 	cancel_recall()
 	dashing = false
 	_dash_arrive = Callable()
+	dash_step = Callable()
 
 
 ## Event Horizon: every quarter second, enemies (not structures or wards)
@@ -2355,6 +2392,7 @@ func _on_knocked() -> void:
 	cancel_recall()
 	dashing = false
 	_dash_arrive = Callable()
+	dash_step = Callable()
 	move_target = null
 
 
@@ -2410,8 +2448,12 @@ func _on_death(killer) -> void:
 	_recast_until.clear()
 	_hunt_hits.clear()
 	shell_burst = null
+	frost_shell = null
+	coma_frost = 0.0
+	_coma_time = 0.0
 	dashing = false
 	_dash_arrive = Callable()
+	dash_step = Callable()
 	phase_until = 0.0
 	stealthed = false
 	stun_time = 0.0
@@ -2562,3 +2604,85 @@ func watch_refund(t, a: AbilityData, secs: float) -> void:
 func open_takedown_resets(keys: PackedStringArray, secs: float) -> void:
 	_reset_keys = keys
 	_reset_until = Game.match_time + secs
+
+
+# ------------------------------------------------- Comet, Magnetar, Meridian
+
+## Coma: moving in a straight line for the passive's build_time seconds builds
+## frost. Short stops (under a quarter second) and gentle curves don't break it.
+func _tick_coma(delta: float) -> void:
+	if coma_frost > 0.0 or not alive or puppet:
+		return
+	var p: PassiveData = data.passive
+	var v := Vector3(velocity.x, 0.0, velocity.z)
+	if v.length() < 1.0 or knocked:
+		_coma_gap += delta
+		if _coma_gap > 0.25:
+			_coma_time = 0.0
+			_coma_dir = Vector3.ZERO
+		return
+	_coma_gap = 0.0
+	var vn := v.normalized()
+	if _coma_dir != Vector3.ZERO and vn.dot(_coma_dir) < 0.9:
+		# Turned: start over in the new direction.
+		_coma_time = 0.0
+		_coma_dir = vn
+		return
+	_coma_dir = vn if _coma_dir == Vector3.ZERO else _coma_dir.lerp(vn, 0.08).normalized()
+	_coma_time += delta
+	if _coma_time >= p.build_time:
+		coma_frost = 1.0
+		Game.emit_fx("passive", self, null, {"effect": "coma_ready"})
+
+
+## Coma spent: a copy of `a` whose slows are the passive's slow_pct stronger
+## (an ability with no slow gets one for the passive's duration).
+func _coma_boost(a: AbilityData) -> AbilityData:
+	var p: PassiveData = data.passive if data != null else null
+	coma_frost = 0.0
+	_coma_time = 0.0
+	if p == null or p.effect != "momentum_frost":
+		return a
+	var b: AbilityData = a.duplicate()
+	b.slow_pct = minf(b.slow_pct + p.slow_pct, 0.9)
+	if b.slow_duration <= 0.0:
+		b.slow_duration = p.duration
+	if b.trail_slow_pct > 0.0:
+		b.trail_slow_pct = minf(b.trail_slow_pct + p.slow_pct, 0.9)
+	if b.expire_slow_pct > 0.0:
+		b.expire_slow_pct = minf(b.expire_slow_pct + p.slow_pct, 0.9)
+	Game.emit_fx("passive", self, null, {"effect": "coma_spent"})
+	return b
+
+
+## Flux: the first enemy Voyager each cast hits adds a stack (up to the
+## passive's count, lasting stack_duration s). At full stacks the next ability
+## hit on an enemy Voyager pulls it pull_distance m toward this champion and
+## deals the passive's amount as bonus damage, spending the stacks.
+func _flux_hit(target) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "flux" or puppet or not alive:
+		return
+	if target == null or not is_instance_valid(target) or not target.alive or not target.is_champion or target.team == team:
+		return
+	var full := maxi(p.count, 1)
+	if passive_stacks >= full and _flux_counted != _cast_serial:
+		passive_stacks = 0
+		passive_stack_left = 0.0
+		_flux_counted = _cast_serial
+		Game.emit_fx("passive", self, null, {"target": target, "effect": "flux_pop"})
+		Game.emit_fx("passive", self, null, {"effect": "charged_off"})
+		var to := Vector3(global_position.x - target.global_position.x, 0.0, global_position.z - target.global_position.z)
+		var dist: float = minf(p.pull_distance, to.length() - (radius + target.radius + 0.3))
+		target.take_damage(p.amount_for(self), self, p.damage_type_id())
+		if target.alive and dist > 0.05:
+			target.knock_to(target.global_position + to.normalized() * dist, 12.0)
+			target.mark_cc(self, 0.2, false)
+		return
+	if _flux_counted == _cast_serial:
+		return
+	_flux_counted = _cast_serial
+	passive_stacks = mini(passive_stacks + 1, full)
+	passive_stack_left = p.stack_duration
+	if passive_stacks >= full:
+		Game.emit_fx("passive", self, null, {"effect": "charged_on"})

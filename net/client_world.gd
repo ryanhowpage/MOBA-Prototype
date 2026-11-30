@@ -884,8 +884,20 @@ func _on_effects(effects: Array) -> void:
 					c.ability.radius = fx.sr
 				c.visual_only = true
 				add_child(c)
-				if c.kind != "wall":
+				if not (c.kind in ["wall", "fence"]):
 					c.global_position = Vector3(fx.x, 0.0, fx.z)
+			"line":
+				var l := LineHazard.new()
+				l.team = fx.team
+				l.a = Vector3(fx.x1, 0.0, fx.z1)
+				l.b = Vector3(fx.x2, 0.0, fx.z2)
+				l.width = fx.w
+				l.duration = fx.dur
+				l.look = fx.get("look", "")
+				l.fx_style = fx.get("st", "")
+				l.caster = _units.get(fx.get("src", 0))
+				l.visual_only = true
+				add_child(l)
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).

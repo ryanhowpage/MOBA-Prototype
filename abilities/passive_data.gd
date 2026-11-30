@@ -94,6 +94,17 @@ extends Resource
 ## repairs (with "always"): after idle_time seconds without taking damage,
 ##                regenerates regen_pct of max health per second, and allies
 ##                within `radius` regenerate ally_regen_pct of theirs.
+## momentum_frost (with "always"): moving build_time seconds in a straight
+##                line builds frost; the next ability's slows are slow_pct
+##                stronger (one with no slow slows by slow_pct for `duration`).
+##                Comet's Coma.
+## route_haste (with "always"): allied Voyagers on a line this champion drew
+##                (LineHazard) get move_speed_pct. Meridian's Mapped.
+## flux_pull (with trigger "flux"): the first enemy Voyager each of your casts
+##                hits adds a stack, up to `count` (they last stack_duration
+##                s). At full stacks your next ability hit on an enemy Voyager
+##                pulls it pull_distance m toward you and deals `amount` bonus
+##                damage, spending them. Magnetar's Flux.
 ## escort_aura (with "always"): each allied Voyager who comes within `radius`
 ##                gets move_speed_pct and attack_speed_pct for `duration`
 ##                seconds and a shield of `amount` for as long, then can't get
@@ -101,8 +112,8 @@ extends Resource
 ##                whenever it fires (Keel's Full Escort).
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -189,6 +200,10 @@ extends Resource
 ## Any passive: enemies within this many meters of you are slowed by
 ## `slow_pct` while they stay there (Monolith's Event Horizon). 0 = none.
 @export var slow_aura_radius := 0.0
+## momentum_frost: seconds of moving in a straight line that build frost.
+@export var build_time := 3.0
+## flux_pull: how far the full-stack hit pulls the target toward you.
+@export var pull_distance := 1.5
 
 @export_group("Pack hunt")
 ## pack_hunt: how close together the two hits must land, and how long the
