@@ -90,6 +90,8 @@ var _password: LineEdit
 ## --record into user://replays (Host game servers write there too).
 var _replay_box: VBoxContainer
 var _replay_list: VBoxContainer
+var _host_record: CheckBox
+var _fetch_button: Button
 var _host: Button
 var _host_size: SpinBox
 var _host_map: OptionButton
@@ -270,6 +272,11 @@ func _build() -> void:
 	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
 	_host = _button("Host game on this port", _on_host)
 	_join_box.add_child(_host)
+	_host_record = CheckBox.new()
+	_host_record.text = "Record replays of hosted games"
+	_host_record.tooltip_text = "Save every match you host to your replays folder (Multiplayer > Replays)"
+	_host_record.add_theme_font_size_override("font_size", 16)
+	_join_box.add_child(_host_record)
 	_join_box.add_child(_button("Replays", _show_replays))
 	_join_box.add_child(_button("Back", _show_main))
 	_replay_box = VBoxContainer.new()
@@ -285,6 +292,10 @@ func _build() -> void:
 	_replay_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_replay_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_replay_list)
+	if BETA_SERVER != "":
+		_fetch_button = _button("Get replays from the BETA server", _fetch_replays)
+		_fetch_button.tooltip_text = "Download the newest matches recorded on the cloud BETA server (%s) into your replays folder" % BETA_SERVER
+		_replay_box.add_child(_fetch_button)
 	_replay_box.add_child(_button("Open the replays folder", func() -> void:
 		DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
 		OS.shell_open(ProjectSettings.globalize_path(REPLAY_DIR))))
@@ -493,7 +504,7 @@ func _show_replays() -> void:
 		c.queue_free()
 	var files := ReplayRecorder.list(REPLAY_DIR)
 	if files.is_empty():
-		_replay_list.add_child(_caption("No replays yet. Start a server with --record, or copy .rrep files into the replays folder."))
+		_replay_list.add_child(_caption("No replays yet. Tick \"Record replays\" before hosting, get them from the BETA server, or copy .rrep files into the replays folder."))
 	for f in files.slice(0, 40):
 		var b := Button.new()
 		b.text = "%s   (%.1f MB)" % [str(f.name).trim_prefix("replay_").get_basename(), f.bytes / 1048576.0]
@@ -505,6 +516,28 @@ func _show_replays() -> void:
 			if why != "":
 				_status.text = why)
 		_replay_list.add_child(b)
+
+
+## Downloads the BETA server's newest replays (it serves them with
+## --replay-share on its game port number, over TCP), then lists them.
+func _fetch_replays() -> void:
+	if _fetch_button != null:
+		_fetch_button.disabled = true
+	var fetch := ReplayFetch.new()
+	add_child(fetch)
+	fetch.progress.connect(func(text: String) -> void: _status.text = text)
+	fetch.finished.connect(func(count: int, error: String) -> void:
+		if _fetch_button != null:
+			_fetch_button.disabled = false
+		if error != "":
+			_status.text = error + (" Got %d first." % count if count > 0 else "")
+		elif count == 0:
+			_status.text = "You already have the BETA server's newest replays."
+		else:
+			_status.text = "Got %d new replay%s." % [count, "" if count == 1 else "s"]
+		if _replay_box.visible:
+			_show_replays())
+	fetch.start(BETA_SERVER, BETA_SERVER_PORT, REPLAY_DIR)
 
 
 func _show_join() -> void:
@@ -580,7 +613,7 @@ func _on_host() -> void:
 		return
 	var port := int(_port.value)
 	var size := mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))
-	if _net.host_local_server(port, size, _host_map_id()) == 0:
+	if _net.host_local_server(port, size, _host_map_id(), _host_record.button_pressed) == 0:
 		_status.text = "Couldn't start a server."
 		return
 	_address.text = "127.0.0.1"
@@ -639,6 +672,7 @@ func _load_config() -> void:
 		_port.value = cfg.get_value("join", "port", DedicatedServer.DEFAULT_PORT)
 		_host_size.value = clampi(int(cfg.get_value("host", "team_size", _host_size.value)), 1, int(_host_size.max_value))
 		_select_host_map(MatchSetup.checked_map(str(cfg.get_value("host", "map", "")), int(_host_size.value)))
+		_host_record.button_pressed = bool(cfg.get_value("host", "record", false))
 		if cfg.has_section_key("single_player", "map"):
 			_select_single_map(str(cfg.get_value("single_player", "map")))
 		else:
@@ -666,5 +700,6 @@ func _save_config(address: String, port: int) -> void:
 		cfg.set_value("join", "beta_server_seen", BETA_SERVER)
 	cfg.set_value("host", "team_size", int(_host_size.value))
 	cfg.set_value("host", "map", _host_map_id())
+	cfg.set_value("host", "record", _host_record.button_pressed)
 	cfg.set_value("single_player", "map", _single_map_id())
 	cfg.save(CONFIG_PATH)
