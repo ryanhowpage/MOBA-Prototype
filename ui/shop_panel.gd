@@ -8,6 +8,12 @@ extends PanelContainer
 ## you own); right-click it (or press Buy) to buy it. Prices shown are what
 ## you would pay now, after components you already own.
 ##
+## The build path stays on the item you are building (build_target): clicking
+## one of its parts in the tree shows that part's details and Buy button
+## without leaving the tree, and right-clicking a part of it anywhere (tree,
+## catalog tile or recommended pick) buys it and keeps the view where it is.
+## An item you own opens with its slot, so it can be sold from the catalog too.
+##
 ## The search box matches item names, identities and stat names ("NRG",
 ## "kinetic", "lifesteal"). The stat chips under it filter by the stats an item gives;
 ## pick several to see only items with all of them. Chips come from
@@ -34,9 +40,9 @@ const REC_ICON := 40
 ## hidden, so this list never has to keep up with item changes.
 const STAT_CHIPS := [
 	["KIN", ["attack_damage"]], ["NRG", ["ability_power"]],
-	["Attack Speed", ["attack_speed_pct"]], ["Crit", ["Crit_chance", "crit_damage"]],
-	["Spell Crit", ["Spell_crit_chance", "spell_crit_damage"]],
-	["Kinetic Pen", ["Armor_pen", "flat_armor_pen"]], ["Energy Pen", ["Energy_pen", "flat_energy_pen"]],
+	["Attack Speed", ["attack_speed_pct"]], ["Crit", ["crit_chance", "crit_damage"]],
+	["Spell Crit", ["spell_crit_chance", "spell_crit_damage"]],
+	["Kinetic Pen", ["armor_pen", "flat_armor_pen"]], ["Energy Pen", ["energy_pen", "flat_energy_pen"]],
 	["Lifesteal", ["lifesteal"]], ["Haste", ["ability_haste"]],
 	["Health", ["max_hp"]], ["Kinetic Resist", ["armor"]], ["Energy Resist", ["energy_resist"]],
 	["Tenacity", ["tenacity"]], ["Mana", ["max_mana"]], ["Health Regen", ["hp_regen"]],
@@ -54,6 +60,9 @@ var selected: ItemData = null
 ## Inventory slot the selection was opened from (0-5 or Inventory.WARD_SLOT),
 ## or -1 when it was picked from the catalog. Enables the Sell button.
 var selected_slot := -1
+## Item whose build path the tree shows. Usually `selected`; stays on the
+## item being built while one of its parts is selected.
+var build_target: ItemData = null
 
 ## item id -> {item, button, name, price}
 var _tiles := {}
@@ -80,6 +89,7 @@ var _d_stats: Label
 var _d_desc: Label
 var _d_tree_title: Label
 var _d_tree: BuildTree
+var _d_back: Button
 var _d_price: Label
 var _d_reason: Label
 var _buy: Button
@@ -336,6 +346,11 @@ func _build_details() -> void:
 	_sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sell.pressed.connect(_on_sell_pressed)
 	row.add_child(_sell)
+	# Right under Buy and Sell, so it fits on screen at 1280x720 without scrolling.
+	_undo = _button("Undo Last Buy Or Sell")
+	_undo.tooltip_text = "Full refund. Only during this fountain visit or death."
+	_undo.pressed.connect(_on_undo_pressed)
+	_d_box.add_child(_undo)
 
 	_d_tree_title = DarkRelay.label("Build path", 14)
 	_d_tree_title.add_theme_color_override("font_color", COL_DIM)
@@ -343,20 +358,16 @@ func _build_details() -> void:
 	_d_tree = BuildTree.new()
 	_d_tree.champ = champ
 	_d_tree.layout_width = DETAILS_WIDTH
-	_d_tree.item_clicked.connect(func(it: ItemData) -> void: _select(it, -1))
-	_d_tree.item_right_clicked.connect(func(it: ItemData) -> void:
-		_select(it, -1)
-		if champ != null:
-			champ.order_buy(it.id))
+	_d_tree.item_clicked.connect(_on_tree_clicked)
+	_d_tree.item_right_clicked.connect(_buy_item)
 	_d_box.add_child(_d_tree)
+	_d_back = _button("")
+	_d_back.tooltip_text = "Show the item you are building again."
+	_d_back.pressed.connect(func() -> void: _select(build_target, -1))
+	_d_box.add_child(_d_back)
 
 	_d_desc = _wrapped(13)
 	_d_box.add_child(_d_desc)
-
-	_undo = _button("Undo Last Buy Or Sell")
-	_undo.tooltip_text = "Full refund. Only during this fountain visit or death."
-	_undo.pressed.connect(_on_undo_pressed)
-	_d_box.add_child(_undo)
 
 
 # ------------------------------------------------------ search, filters
@@ -519,10 +530,51 @@ func _input(event: InputEvent) -> void:
 
 # ------------------------------------------------------------ updating
 
-func _select(it: ItemData, slot: int) -> void:
+## Selects `it` for the details. With `keep_tree`, the build path stays on
+## build_target when `it` is one of its parts. `slot` is the inventory slot
+## it was opened from; -1 finds the item's slot if you own it.
+func _select(it: ItemData, slot: int, keep_tree := false) -> void:
 	selected = it
-	selected_slot = slot
+	selected_slot = slot if slot >= 0 else _owned_slot(it)
+	if not (keep_tree and is_part_of_target(it)):
+		build_target = it
 	_show_details()
+
+
+## True if `it` appears in build_target's recipe tree (at any depth).
+func is_part_of_target(it: ItemData) -> bool:
+	return it != null and build_target != null and it != build_target \
+			and _in_recipe(build_target, it.id)
+
+
+static func _in_recipe(root: ItemData, id: String) -> bool:
+	for cid in root.recipe:
+		if str(cid) == id:
+			return true
+		var comp := Shop.get_item(str(cid))
+		if comp != null and _in_recipe(comp, id):
+			return true
+	return false
+
+
+## The inventory slot holding `it`, or -1. Sell works on that slot.
+func _owned_slot(it: ItemData) -> int:
+	if it == null or champ == null or not is_instance_valid(champ) or champ.inventory == null:
+		return -1
+	return champ.inventory.find_slot_with(it.id, [])
+
+
+## Right-click buy (tile, recommended pick or tree node). Buying a part of
+## the item you are building keeps the view on it; anything else opens.
+func _buy_item(it: ItemData) -> void:
+	if selected == null or not is_part_of_target(it):
+		_select(it, -1)
+	if champ != null:
+		champ.order_buy(it.id)
+
+
+func _on_tree_clicked(it: ItemData) -> void:
+	_select(it, -1, true)
 
 
 ## Rebuilds the parts of the details that only change with the selection or
@@ -531,10 +583,11 @@ func _show_details() -> void:
 	var has := selected != null
 	_d_empty.visible = not has
 	for c in [_d_name, _d_info, _d_stats, _d_desc, _d_tree_title, _d_tree,
-			_d_price, _d_reason, _buy, _sell]:
+			_d_price, _d_reason, _buy, _sell, _d_back]:
 		c.visible = has
 	_d_icon.visible = has and selected.icon != null
 	if not has:
+		build_target = null
 		_d_tree.show_item(null)
 		return
 
@@ -556,11 +609,16 @@ func _show_details() -> void:
 	_d_desc.visible = selected.description != ""
 
 	# Consumables are never part of builds; the tree only adds noise there.
-	var tree_shown := not selected.is_consumable() and \
-			(not selected.recipe.is_empty() or not Shop.builds_into(selected.id).is_empty())
+	var root: ItemData = build_target if build_target != null else selected
+	var tree_shown := not root.is_consumable() and \
+			(not root.recipe.is_empty() or not Shop.builds_into(root.id).is_empty())
 	_d_tree_title.visible = tree_shown
+	_d_tree_title.text = "Build path" if root == selected else "Build path of %s" % root.display_name
 	_d_tree.visible = tree_shown
-	_d_tree.show_item(selected if tree_shown else null)
+	_d_tree.highlight = selected if root != selected else null
+	_d_tree.show_item(root if tree_shown else null)
+	_d_back.visible = root != selected
+	_d_back.text = "Back To %s" % root.display_name
 	_refresh()
 
 
@@ -650,8 +708,7 @@ func _refresh() -> void:
 func _on_tile_input(event: InputEvent, it: ItemData) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		accept_event()
-		_select(it, -1)
-		champ.order_buy(it.id)
+		_buy_item(it)
 
 
 func _on_buy_pressed() -> void:
@@ -661,7 +718,9 @@ func _on_buy_pressed() -> void:
 
 func _on_sell_pressed() -> void:
 	if selected != null and selected_slot >= 0 and sell_slot(selected_slot):
-		selected_slot = -1
+		# Offline the inventory signal already moved it; online it arrives later.
+		if champ.inventory.get_slot(selected_slot) != selected:
+			selected_slot = _owned_slot(selected)
 		_refresh()
 
 
@@ -677,8 +736,8 @@ func _on_suggest_pressed() -> void:
 
 func _on_inventory_changed(_c) -> void:
 	# Slots may have moved (a buy consumes components, undo restores them).
-	if selected_slot >= 0 and champ.inventory.get_slot(selected_slot) != selected:
-		selected_slot = -1
+	if selected_slot < 0 or champ.inventory.get_slot(selected_slot) != selected:
+		selected_slot = _owned_slot(selected)
 	if visible:
 		_show_details()
 

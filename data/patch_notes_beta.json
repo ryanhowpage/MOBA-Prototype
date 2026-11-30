@@ -23,6 +23,17 @@
 		},
 		{
 			"date": "2026-11-30",
+			"title": "Shop fixes: the build path stays on the item you're building",
+			"notes": [
+				"Fixed: clicking or buying a part in an item's build path took you off the item you were building. The build path now stays on that item: left-click a part to see its stats and Buy button (it's framed white in the tree, with a Back To <item> button), and right-click a part to buy it without leaving the view.",
+				"Fixed: right-clicking a part of the item you're building in the shop's item list (or in the recommended build) also buys it and keeps the build path where it was. Right-clicking any other item still opens it.",
+				"Fixed: the shop's stat chips showed Armor Pen, a second Energy Pen, Crit Chance and Spell Crit Chance as separate chips, and Crit, Kinetic Pen, Energy Pen and Spell Crit missed items with those stats. Each stat now has one chip that finds every item with it.",
+				"Shop: clicking an item you own in the item list now offers Sell, the same as clicking it in your item bar, and a consumable stack can be sold one at a time without reopening it.",
+				"Shop: Undo Last Buy Or Sell now sits right under Buy and Sell, so it's on screen at 1280x720 without scrolling."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "NEW tags on tooltips, and a Discord button",
 			"notes": [
 				"New: tooltips for recently added Voyagers, items and features show a gold NEW badge: the Voyager hover card in Voyager select and the lobby, the Voyagers list, shop and Items And Builds tiles, the build tree, your item bar, the scoreboard, and main menu and Settings options (Practice Range, Spectate, replays, camera options and more). A badge stays for 14 days after the content was added.",
