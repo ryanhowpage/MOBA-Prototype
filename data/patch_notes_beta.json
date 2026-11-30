@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Launcher: BETA is now DEV BUILD",
+			"notes": [
+				"The launcher's dropdown and tester code box now call the BETA channel DEV BUILD. Your saved tester code and installed files carry over; nothing re-downloads."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "The BETA is now the DEV BUILD",
 			"notes": [
 				"The test client is now called the DEV BUILD: the tag under the logo, the window title, the patch notes section and the exe's details all say DEV BUILD, and the replay button reads Get Replays From The DEV Server.",
