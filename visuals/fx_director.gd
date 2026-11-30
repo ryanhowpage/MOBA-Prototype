@@ -16,7 +16,7 @@ extends Node
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
-	"shell_burst"]
+	"shell_burst", "pickup"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -117,6 +117,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# A cast root (Ballast Plating) or a readied attack's (Hull Patch).
 			var nar = a.get("next_attack_root")
 			ev["dur"] = maxf(a.root_duration, float(nar) if nar != null else 0.0)
+			if info.has("dur"):
+				# Roots that last the ability's duration (Drill Anchor).
+				ev["dur"] = float(info["dur"])
+		if kind == "buffed" and a.kind == "sight_boost":
+			# Ground Track: puppets need the bonus to draw the wider sight.
+			ev["sb"] = a.sight_bonus
 		# A hook that latched onto a wall and pulls its caster there (Tow Line).
 		if kind == "hooked" and info.get("terrain", false):
 			ev["tr"] = true
@@ -140,6 +146,14 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["dur"] = info["dur"]
 		if kind == "charge_end":
 			ev["fired"] = info.get("fired", false)
+	if kind == "pickup":
+		# A pickup taken or pulled (abilities/pickup.gd): which one, what
+		# happened, its kind and (pull) its speed.
+		ev["pid"] = int(info.get("pid", 0))
+		ev["act"] = str(info.get("act", ""))
+		ev["pk"] = str(info.get("pk", ""))
+		if info.has("spd"):
+			ev["spd"] = float(info["spd"])
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
 	if kind == "crit":
@@ -159,7 +173,13 @@ static func play(ev: Dictionary) -> void:
 			AbilityFx.cast(ev)
 			_puppet_cast_pose(ev)
 		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
+			var bu = ev.get("unit")
+			# (Offline the unit already has it; applying it again changes nothing.)
+			if ev.has("sb") and bu != null and is_instance_valid(bu) and bu.has_method("apply_sight_bonus"):
+				bu.apply_sight_bonus(float(ev["sb"]), float(ev.get("dur", 0.0)))
 			AbilityFx.buff(ev)
+		"pickup":
+			Pickup.on_event(ev)
 		"ability_hit", "spell_hit":
 			AbilityFx.impact(ev)
 		"passive":

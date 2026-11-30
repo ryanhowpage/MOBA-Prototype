@@ -899,6 +899,20 @@ func _on_effects(effects: Array) -> void:
 				l.caster = _units.get(fx.get("src", 0))
 				l.visual_only = true
 				add_child(l)
+			"pick":
+				var k := Pickup.new()
+				k.pid = int(fx.id)
+				k.kind = fx.kind
+				k.team = fx.team
+				k.delay = fx.delay
+				k.duration = maxf(0.0, fx.dur - fx.delay)
+				k.pickup_radius = fx.get("r", 1.0)
+				k.power = fx.get("pw", 1.0)
+				k.fx_style = fx.get("st", "")
+				k.owner = _units.get(fx.get("src", 0))
+				k.visual_only = true
+				add_child(k)
+				k.global_position = Vector3(fx.x, 0.0, fx.z)
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).

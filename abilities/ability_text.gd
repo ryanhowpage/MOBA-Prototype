@@ -241,6 +241,30 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " and knocks them %s m away." % _n(a.knockback)
 			else:
 				s += "."
+		"supply_drop":
+			var heal := _crate_ranked(a, "crate_heal", rank)
+			var shield := _crate_ranked(a, "crate_shield", rank)
+			var nrg := (" (+%d%% NRG)" % roundi(a.ap_ratio * 100.0)) if a.ap_ratio > 0.0 else ""
+			var spd := roundi(a.crate_speed_pct * a.crate_power * 100.0)
+			if _field(a, "drop_all", false):
+				s = "Drops one crate of each type around you at once, all %sx as strong: heal %s%s, shield %s%s for %s s, and +%d%% move speed for %s s. The first allied Voyager to touch each crate gets it." % [_n(a.crate_power), heal, nrg, shield, nrg, dur, spd, dur]
+			else:
+				s = "Calls the next crate to a spot up to %s m away; it lands after %s s and stays %s s. The first allied Voyager to touch it gets it: heal %s%s, shield %s%s for %s s, or +%d%% move speed for %s s. Crates cycle heal, shield, speed." % [rng, _n(a.delay), _n(a.crate_life), heal, nrg, shield, nrg, dur, spd, dur]
+		"sight_boost":
+			s = "You and every allied Voyager within %s m see %s m farther for %s s." % [_n(a.ally_radius), _n(a.sight_bonus), dur]
+		"fortify":
+			s = "Gives you +%s Kinetic Resist and Energy Resist for %s s." % [_ranked(a, "resist_buff", "resist_buff_per_rank", rank), dur]
+		"ram":
+			s = "Charges up to %s m toward the cursor" % rng
+			s += (", hitting every enemy in your path for %s damage" % dmg) if (a.damage > 0.0 or a.ap_ratio > 0.0 or a.max_hp_ratio > 0.0) else ""
+			if a.knockback > 0.0:
+				s += " and knocking them %s m %s." % [_n(a.knockback), "aside" if a.knock_aside else "back"]
+			else:
+				s += "."
+		"anchor":
+			s = "After %s s, drills into the ground: you and every enemy within %s m are rooted for %s s (no walking or dashing; attacks and casts still work), and you take %d%% less damage while anchored." % [_n(a.delay), rad, dur, roundi(a.damage_cut_pct * 100.0)]
+		"gather":
+			s = "Pulls all your debris within %s m to you. Each piece deals %s damage to every enemy along its path, and you collect it as it arrives." % [rng, dmg]
 		_:
 			s = a.kind
 	if _deals_damage(a):
@@ -285,8 +309,17 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge"] \
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather"] \
 		or (a.kind == "blink" and _field(a, "blink_burst", false))
+
+
+## A crate's heal or shield at every rank ("90 / 115 / 140 / 165"), doubled
+## by crate_power.
+static func _crate_ranked(a: AbilityData, field: String, rank: int) -> String:
+	var vals := PackedStringArray()
+	for r in _rank_count(a):
+		vals.append(_mark(_n((float(a.get(field)) + a.crate_per_rank * r) * a.crate_power), r, rank))
+	return " / ".join(vals)
 
 
 static func _ally_target(a: AbilityData) -> String:
@@ -310,6 +343,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%d%% NRG" % roundi(a.ap_ratio * 100.0))
 	if _field(a, "resist_ratio", 0.0) > 0.0:
 		ratios.append("%d%% bonus K.Res and E.Res" % roundi(a.resist_ratio * 100.0))
+	if _field(a, "max_hp_ratio", 0.0) > 0.0:
+		ratios.append("%s%% max health" % _n(a.max_hp_ratio * 100.0))
 	if ratios.size() > 0:
 		t += " (+%s)" % " +".join(ratios)
 	return t

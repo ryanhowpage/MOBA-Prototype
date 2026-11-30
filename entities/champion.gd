@@ -288,6 +288,14 @@ var _escort_ready := {}
 ## (AbilityData.recast_window: Orbital Swap).
 var _recast_until := {}
 var _model_was_dashing := false
+## Capcom's Manifest: which crate type Drop Crate calls next (0 heal, 1
+## shield, 2 speed; index into Pickup.KINDS).
+var supply_next := 0
+## Accretor's Accrete: seconds until the next piece of debris can drop.
+var _debris_ready_at := 0.0
+## Rover's Treads: 0..1, how much of the moving armor is up right now.
+var treads := 0.0
+var _treads_still := 0.0
 var _model_primed := false
 ## Seconds of death animation left (ChampionModel.DEATH_TIME): the body stays
 ## drawn while it falls, its bars and labels hidden, then hides.
@@ -377,6 +385,82 @@ func bonus_resists() -> float:
 	var ka := maxf(0.0, armor - (data.armor + data.armor_per_level * lv))
 	var ea := maxf(0.0, energy_resist - (data.energy_resist + data.energy_resist_per_level * lv))
 	return ka + ea + 2.0 * bonus_resist()
+
+
+## Bonus Kinetic Resist and Energy Resist right now: timed bonuses (Halo
+## Field, Dense) plus Rover's Treads while moving.
+func bonus_resist() -> float:
+	var b := super.bonus_resist()
+	if treads > 0.0 and data != null and data.passive != null and data.passive.effect == "treads":
+		b += treads * data.passive.amount_for(self)
+	return b
+
+
+## Rover's Treads: the moving armor builds up over `stack_duration` seconds
+## of moving and fades over `duration` seconds once stopped. A dash or a
+## charge counts as moving; being rooted or stunned does not.
+func _tick_treads(delta: float) -> void:
+	var p: PassiveData = data.passive
+	var moving: bool = (Vector3(velocity.x, 0.0, velocity.z).length() > 0.6 or dashing) and not is_rooted() and not is_stunned()
+	if moving:
+		_treads_still = 0.0
+		treads = minf(1.0, treads + delta / maxf(p.stack_duration, 0.05))
+	else:
+		_treads_still += delta
+		treads = maxf(0.0, treads - delta / maxf(p.duration, 0.05))
+
+
+## Accretor's Accrete: an enemy ability landed near `near_pos`; drop a piece
+## of debris between it and this champion (one per passive cooldown, at most
+## `count` lying around).
+func drop_debris(near_pos: Vector3) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or not alive or Game.world == null or Game.match_time < _debris_ready_at:
+		return
+	if Pickup.owned_by(self, ["debris"]).size() >= maxi(p.count, 1):
+		return
+	_debris_ready_at = Game.match_time + maxf(p.cooldown, 0.1)
+	var from := Vector3(near_pos.x, 0.0, near_pos.z)
+	var me := Vector3(global_position.x, 0.0, global_position.z)
+	var side := randf_range(-1.0, 1.0)
+	var away := (from - me)
+	if away.length() < 0.3:
+		away = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	away = away.normalized()
+	var spot := me + away.rotated(Vector3.UP, side * 1.2) * randf_range(1.6, 3.0)
+	var k := Pickup.new()
+	k.kind = "debris"
+	k.team = team
+	k.owner = self
+	k.only_owner = true
+	k.duration = p.stack_duration
+	k.pickup_radius = 0.8
+	k.fx_style = "passive:" + FxCatalog.champion_id(self)
+	k.apply = func(u, _k: Pickup): u.collect_debris()
+	Game.world.add_child(k)
+	k.global_position = Game.push_out_of_rocks(Game.clamp_to_map(spot), 0.4) as Vector3
+	Game.emit_fx("passive", self, null, {"effect": "accrete_drop"})
+
+
+## Accretor walks over (or Gathers) a piece of debris: a shield of
+## max_hp_ratio of max health per piece, stacking up to `count` pieces, for
+## `duration` seconds.
+func collect_debris() -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or not alive:
+		return
+	var per := p.amount_for(self)
+	if passive_stacks >= maxi(p.count, 1):
+		# Full: the shield just lasts longer.
+		shield_time = maxf(shield_time, p.duration)
+	else:
+		passive_stacks += 1
+		shield += per
+		shield_time = maxf(shield_time, p.duration)
+		MatchStats.record_shield(self, self, per)
+		Game.emit_fx("shield_gain", self, null, {"source": self, "amount": per})
+	passive_stack_left = p.duration
+	Game.emit_fx("passive", self, null, {"effect": "accrete"})
 
 
 ## Health above this champion's base for its level.
@@ -835,6 +919,11 @@ func _simulate(delta: float) -> void:
 		var fs := frost_shell
 		frost_shell = null
 		AbilityRunner.frost_pulse(self, fs)
+	if data != null and data.passive != null and data.passive.effect == "treads":
+		_tick_treads(delta)
+	if passive_stacks > 0 and shield <= 0.0 and data != null and data.passive != null and data.passive.effect == "accrete":
+		# The debris shield broke or ran out: the pieces fall away.
+		passive_stacks = 0
 	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
 		_phase_at = -1.0
 		if not _enemy_within(2.5):

@@ -189,6 +189,10 @@ var blind_time := 0.0
 ## sees at most sight_cap meters (see effective_sight). Fog shrinks around it.
 var sight_cap := 0.0
 var sight_cap_time := 0.0
+## Ground Track (Capcom): until this match time the unit sees sight_bonus
+## meters farther (a match time, so online puppets keep it from one event).
+var sight_bonus := 0.0
+var sight_bonus_until := 0.0
 ## Rooted (Ballast Plating): can't walk, dash or blink until this match time,
 ## but can still attack and cast. Kept as a match time so a puppet can show
 ## it from one effect event without ticking it down.
@@ -691,9 +695,23 @@ func cc_duration(duration: float) -> float:
 
 ## How far this unit sees right now: sight_radius, or less while sight capped.
 func effective_sight() -> float:
+	var base := sight_radius
+	if sight_bonus_until > Game.match_time and sight_radius > 0.0:
+		base += sight_bonus
 	if sight_cap_time > 0.0:
-		return minf(sight_radius, sight_cap)
-	return sight_radius
+		return minf(base, sight_cap)
+	return base
+
+
+## Sees `bonus` meters farther for `duration` seconds (the bigger bonus wins).
+func apply_sight_bonus(bonus: float, duration: float) -> void:
+	if not alive or bonus <= 0.0 or duration <= 0.0:
+		return
+	if sight_bonus_until <= Game.match_time:
+		sight_bonus = bonus
+	else:
+		sight_bonus = maxf(sight_bonus, bonus)
+	sight_bonus_until = maxf(sight_bonus_until, Game.match_time + duration)
 
 
 ## Caps this unit's sight at `radius` meters for `duration` seconds. The

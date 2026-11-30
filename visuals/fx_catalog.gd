@@ -80,6 +80,27 @@ const RECIPES := {
 	"goobler:E": ["5FC8FF", "D8F4FF", "debris", "hex", "implode", ""],
 	"goobler:R": ["C8261E", "FF7A3A", "debris", "waves", "nova", ""],
 	"passive:goobler": ["FFE9A8", "FF6A3A", "debris", "", "spiral", ""],
+	# Capcom: mission-control gold with comm chevrons ("signal").
+	"capcom:Q": ["FFD86A", "FFFFFF", "signal", "reticle", "pillar", ""],
+	"capcom:W": ["FFE9A0", "8AE8FF", "signal", "", "burst", "wave"],
+	"capcom:E": ["FFF2C0", "8AFFC8", "signal", "rings", "ring", ""],
+	"capcom:R": ["FFCC4A", "FFFFFF", "signal", "grid", "nova", ""],
+	"passive:capcom": ["FFE48F", "FFFFFF", "signal", "", "crown", ""],
+	# Accretor: copper hull fragments drawn inward ("accrete").
+	"accretor:Q": ["E0955A", "FFD0A0", "accrete", "vortex", "implode", ""],
+	"accretor:W": ["C07848", "FFC890", "accrete", "hex", "pillar", ""],
+	"accretor:E": ["F0A868", "FFFFFF", "accrete", "chevrons", "burst", ""],
+	"accretor:R": ["D06A30", "FFB070", "accrete", "spokes", "spiral", ""],
+	"passive:accretor": ["E8A070", "FFFFFF", "accrete", "", "ring", ""],
+	# Accrete: debris knocked loose, and debris locking on as plating.
+	"passive:accretor/accrete_drop": ["B87048", "FFE0C0", "accrete", "", "burst", ""],
+	"passive:accretor/accrete": ["FFB880", "FFFFFF", "accrete", "", "crown", ""],
+	# Rover: sand-gold planetary dust kicked up by treads ("dust").
+	"rover:Q": ["E8C070", "FFFFFF", "dust", "", "burst", ""],
+	"rover:W": ["C8A870", "FFE0A0", "dust", "dots", "ring", ""],
+	"rover:E": ["F0D090", "8AD0FF", "dust", "", "implode", "claw"],
+	"rover:R": ["D8A848", "FFF0C0", "dust", "cracks", "pillar", ""],
+	"passive:rover": ["E0C080", "FFFFFF", "dust", "", "crown", ""],
 
 	"vigil:Q": ["6A4FB8", "4FC3F7", "crystal", "chevrons", "pillar", ""],
 	"vigil:W": ["B39CFF", "FFFFFF", "crystal", "cracks", "ring", ""],
