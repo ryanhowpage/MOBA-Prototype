@@ -73,6 +73,8 @@ const MIX := {
 	"ruin_recapture": [-3.0, 0.0, 2],
 	# UI bus (heard the same wherever the camera is).
 	"gold": [-12.0, 0.04, 3], "gold_big": [-6.0, 0.0, 2],
+	# Your last hit: a bright coin, loud enough to cut through a fight.
+	"last_hit_coin": [-5.0, 0.05, 3],
 	"level_up": [-5.0, 0.0, 1], "skill_learn": [-9.0, 0.0, 2],
 	"item_buy": [-7.0, 0.0, 2], "item_sell": [-8.0, 0.0, 2],
 	"respawn": [-6.0, 0.0, 1], "kill_enemy": [-6.0, 0.0, 2],
@@ -670,13 +672,11 @@ func _on_unit_died(u, killer) -> void:
 	elif u.is_ward:
 		if _heard(u) or mine:
 			play_at("ward_destroyed", pos)
-		if mine:
-			play_ui("gold")
 	else:
+		# Your last hits ring "last_hit_coin" with their "+N gold" popup
+		# (visuals/combat_text.gd), offline and online alike.
 		if _heard(u):
 			play_at("drone_death" if u is SalvageDrone else "minion_death", pos)
-		if mine:
-			play_ui("gold")
 
 
 func _on_match_ended(winner: int) -> void:

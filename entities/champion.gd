@@ -2169,6 +2169,9 @@ func heal(amount: float, source = null) -> void:
 	var before := hp
 	hp = minf(max_hp, hp + amount)
 	MatchStats.record_heal(source, self, hp - before)
+	# Combat text (visuals/combat_text.gd); regen has no source and is skipped there.
+	if source != null and hp - before > 0.0:
+		Game.emit_fx("heal_gain", self, null, {"source": source, "amount": hp - before})
 	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
 		source.on_support_or_damage(self)
 

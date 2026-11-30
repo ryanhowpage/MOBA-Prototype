@@ -97,6 +97,7 @@ func _boot() -> void:
 	Game.world = self
 	Game.spectating = watching
 	FxDirector.attach(self, true)
+	var combat_text := CombatText.attach(self, true)
 	_build_environment()
 	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any
@@ -119,6 +120,9 @@ func _boot() -> void:
 	net.snapshot_received.connect(_on_snapshot)
 	net.roster_received.connect(_apply_roster)
 	net.effects_received.connect(_on_effects)
+	if combat_text != null:
+		net.combat_text_received.connect(func(data: PackedInt32Array) -> void:
+			combat_text.show_packed(data, func(id: int): return _units.get(id)))
 	net.unit_died.connect(_on_died)
 	net.props_received.connect(_on_props)
 	net.notice_received.connect(func(text: String, col: Color) -> void:

@@ -276,7 +276,8 @@ func _run() -> void:
 		await _frames(3)
 		heard = await _listen(func():
 			minion.take_damage(99999.0, me))
-		_check(heard.has("minion_death") and heard.has("gold"), "last-hitting a minion plays minion_death and gold %s" % [heard])
+		# The last-hit coin rides with the "+N gold" popup (tests/combat_text_smoke.gd).
+		_check(heard.has("minion_death"), "last-hitting a minion plays minion_death %s" % [heard])
 
 	print("\n== Objectives")
 	var ts = Game.team_systems

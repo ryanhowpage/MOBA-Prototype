@@ -601,6 +601,8 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 	shield = maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
 	MatchStats.record_shield(source, self, shield - before)
+	if shield - before > 0.0:
+		Game.emit_fx("shield_gain", self, null, {"source": source, "amount": shield - before})
 	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
 		source.on_support_or_damage(self)
 
