@@ -68,6 +68,8 @@ const FEED_HEIGHT := 170.0
 const FEED_WIDTH := 404.0
 ## Room for two kill feed lines, the least it keeps in a short window.
 const FEED_MIN_HEIGHT := 58.0
+## Talent and stat pickers sit above the item grid (bottom left).
+const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
 
 
 func _ready() -> void:
@@ -87,17 +89,21 @@ func _ready() -> void:
 	_talents = TalentPicker.new()
 	_talents.champ = champ
 	add_child(_talents)
-	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -8 - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -8)
+	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -PICKER_BOTTOM)
 	# Leftover skill points buy stats, in the same spot (never both at once).
 	_stat_points = StatPointPicker.new()
 	_stat_points.champ = champ
 	add_child(_stat_points)
-	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -8 - StatPointPicker.SIZE.y, 16 + StatPointPicker.SIZE.x, -8)
+	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM - StatPointPicker.SIZE.y, 16 + StatPointPicker.SIZE.x, -PICKER_BOTTOM)
 
+	# Items: a 3 x 2 grid (plus the ward slot) right beside the ability panel,
+	# on its left, bottom-aligned with it, so items sit next to the abilities
+	# instead of floating over the play area.
 	_items = InventoryBar.new()
 	_items.champ = champ
 	add_child(_items)
-	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -370, -200, 370, -140)
+	var grid := InventoryBar.GRID_SIZE
+	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -pw - 8 - grid.x, -8 - grid.y, -pw - 8, -8)
 
 	_recall = ProgressBar.new()
 	_recall.max_value = Champion.RECALL_TIME
@@ -158,7 +164,6 @@ func _ready() -> void:
 	_respawn.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
 	_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -300, -160, 300, -100)
 	_respawn.visible = false
-	_items.alignment = BoxContainer.ALIGNMENT_CENTER
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
 	_items.slot_dropped.connect(_on_slot_dropped)
@@ -630,14 +635,14 @@ func _on_slot_left_clicked(slot: int) -> void:
 	_shop.open_slot(slot)
 
 
-## Right-click an item slot: sell it if the shop is open, otherwise open it.
+## Right-click an item slot: sell it if the shop is open, otherwise nothing.
 func _on_slot_right_clicked(slot: int) -> void:
 	if Game.game_over:
 		return
+	# Only sells while the shop is open: a stray right-click in a fight (a
+	# move order that lands on the grid) never pops the shop up.
 	if _shop.visible:
 		_shop.sell_slot(slot)
-	else:
-		_shop.open_slot(slot)
 
 
 ## An item was dragged onto another slot: swap them (an order, so it reaches

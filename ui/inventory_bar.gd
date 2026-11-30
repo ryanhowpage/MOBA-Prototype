@@ -1,9 +1,11 @@
 class_name InventoryBar
-extends HBoxContainer
-## Always-visible item bar at the bottom of the screen: the six item slots and
-## the ward slot. Hover a slot for the item's stats. The bar only reads the
-## inventory; clicks are reported through signals and the HUD decides what
-## they do (open the item in the shop, or sell it while the shop is open).
+extends GridContainer
+## Always-visible item grid beside the ability panel: the six item slots in
+## two rows of three, with the ward slot at the end of the top row. Hover a
+## slot for the item's stats. The grid only reads the inventory; clicks are
+## reported through signals and the HUD decides what they do (left-click
+## opens the item in the shop; right-click sells it while the shop is open
+## and does nothing otherwise, so it never opens the shop mid-fight).
 ## Each slot shows its number key (1-6, 7 for the ward slot) in the top-left
 ## corner; items with an active add their Z or X and darken with a countdown
 ## while the active recharges. A consumable shows its stack count, its
@@ -17,8 +19,10 @@ signal slot_right_clicked(slot: int)
 ## An item was dragged from item slot `from` onto item slot `to` (both 0-5).
 signal slot_dropped(from: int, to: int)
 
-const SLOT_SIZE := Vector2(96, 60)
-const WARD_GAP := 14
+const SLOT_SIZE := Vector2(56, 56)
+const SEPARATION := 4
+## Size of the whole grid (three item columns plus the ward column, two rows).
+const GRID_SIZE := Vector2(SLOT_SIZE.x * 4 + SEPARATION * 3, SLOT_SIZE.y * 2 + SEPARATION)
 const COL_EMPTY := Color(1, 1, 1, 0.35)
 const COL_QUEST := Color(1.0, 0.85, 0.35)
 const COL_WARD := Color(0.55, 1.0, 0.6)
@@ -34,14 +38,25 @@ var _slots: Array = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("separation", 6)
+	columns = 4
+	add_theme_constant_override("h_separation", SEPARATION)
+	add_theme_constant_override("v_separation", SEPARATION)
+	# _slots stays in slot order (0-5, then the ward); the grid shows
+	# 1 2 3 W on top and 4 5 6 below.
+	var half := 3
+	var made := {}
+	for i in half:
+		made[i] = _make_slot(i)
+	made[Inventory.WARD_SLOT] = _make_slot(Inventory.WARD_SLOT)
+	for i in range(half, Inventory.ITEM_SLOTS):
+		made[i] = _make_slot(i)
+	var filler := Control.new()
+	filler.custom_minimum_size = SLOT_SIZE
+	filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(filler)
 	for i in Inventory.ITEM_SLOTS:
-		_slots.append(_make_slot(i))
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(WARD_GAP, 0)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(gap)
-	_slots.append(_make_slot(Inventory.WARD_SLOT))
+		_slots.append(made[i])
+	_slots.append(made[Inventory.WARD_SLOT])
 
 
 func _make_slot(slot: int) -> Dictionary:
