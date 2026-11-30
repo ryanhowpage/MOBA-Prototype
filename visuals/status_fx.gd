@@ -22,7 +22,8 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
 	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged", "frosted",
-	"taunted", "parrying", "jumping", "flaring"]
+	"taunted", "parrying", "jumping", "flaring",
+	"linked", "harmony", "broadcasting", "orbit_spin"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -57,6 +58,12 @@ const FLAGS2 := {
 	"frosted": [0, "coma_frost"],
 	"taunted": [28, "taunt_time"], "parrying": [29, "parry_time"],
 	"jumping": [30, "jump_time"], "flaring": [31, "flare_time"],
+	# Ansible's Paired link (on her and her Linked ally), Lyra's Harmony
+	# speed and her Broadcast, and Orrery's planets spinning.
+	"linked": [16, "linked_time"],
+	"harmony": [17, "harmony_time"],
+	"broadcasting": [18, "broadcast_time"],
+	"orbit_spin": [19, "orbit_spin_time"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -91,6 +98,10 @@ const COLORS := {
 	"charged": Color("E9B8FF"),
 	"frosted": Color("CFF6FF"),
 	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
+	"linked": Color("C9A8FF"),
+	"harmony": Color("7FE3FF"),
+	"broadcasting": Color("A8EEFF"),
+	"orbit_spin": Color("D9B36A"),
 }
 
 var unit: Node3D
@@ -599,6 +610,39 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
 				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
 			n.add_child(Pulse.new())
+		"linked":
+			# Ansible's Paired: two small violet signal orbs circle the head,
+			# always facing each other, under a link glyph.
+			var p := _emit(n, {"tex": "dot", "col": c, "ring": [0.42 * sc, 0.45 * sc], "pos": head + Vector3(0, 0.25, 0),
+				"amount": 2, "life": 1.0, "speed": 0.0, "size": 0.2})
+			p.tangential_accel_min = 5.0
+			p.tangential_accel_max = 5.0
+			p.scale_amount_curve = null
+			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.45, "link", head + Vector3(0, 0.55, 0)))
+		"harmony":
+			# Lyra's Harmony: pale-cyan chevrons stream up in step, like a
+			# signal locked on, with a beat ring at the feet.
+			_emit(n, {"tex": "chevron", "col": c, "box": Vector3(0.25, 0.1, 0.25) * sc, "pos": Vector3(0, 0.4, 0), "amount": 10,
+				"life": 0.7, "speed": 1.5, "dir": Vector3.UP, "spread": 5.0, "size": 0.3})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 3, "life": 0.5,
+				"speed": 0.0, "size": 1.1 * sc, "grow_out": true})
+		"broadcasting":
+			# Lyra's Broadcast: wide signal rings roll out to her reach and an
+			# antenna glint pulses over her head.
+			var reach := 10.0
+			if unit.has_meta("broadcast_radius"):
+				reach = float(unit.get_meta("broadcast_radius"))
+			_emit(n, {"tex": "ring", "col": Color(c, 0.35), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 1.2,
+				"speed": 0.0, "size": reach * 2.0, "grow_out": true})
+			n.add_child(AbilityFx.sprite(c, 0.5, "chevron", head + Vector3(0, 0.55, 0)))
+			n.add_child(Pulse.new())
+		"orbit_spin":
+			# Orrery's Spin: brass gear teeth whirl round her waist (her
+			# planets race on their own).
+			var p := _emit(n, {"tex": "square", "col": c, "ring": [0.65 * sc, 0.7 * sc], "pos": chest, "amount": 12,
+				"life": 0.5, "speed": 0.0, "size": 0.14, "spin": true})
+			p.tangential_accel_min = 16.0
+			p.tangential_accel_max = 16.0
 		"branded":
 			# An acid-green chevron seared over the head, embers lifting off it:
 			# a Fixation Brand burns for its owner from the dark.

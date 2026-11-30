@@ -78,6 +78,12 @@ const MOTIFS := {
 	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
 	# Cinder: hot streaks of slag that fall fast.
 	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
+	# Ansible: paired link glyphs drawn toward each other.
+	"entangle": {"tex": "link", "tex2": "dot", "g": Vector3.ZERO, "size": 0.17, "life": 0.7, "speed": 1.4, "radial": -2.5, "spin": true},
+	# Lyra: carrier chevrons riding out on rings.
+	"carrier": {"tex": "chevron", "tex2": "ring", "g": Vector3(0, 0.3, 0), "size": 0.18, "life": 0.6, "speed": 1.6, "grow": 1.8},
+	# Orrery: little worlds and orbit rings flung outward.
+	"orbits": {"tex": "dot", "tex2": "ring", "g": Vector3.ZERO, "size": 0.16, "life": 0.9, "speed": 1.1, "radial": 2.0},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).

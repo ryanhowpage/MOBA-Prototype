@@ -34,6 +34,8 @@ var gold_carry := 0.0
 var cs := 0
 var kills := 0
 var deaths := 0
+## Ansible's Paired: the ally her abilities buffed last (CrewPassives).
+var link_partner = null
 ## Enemy champion kills this champion helped with (see Game._assisters).
 var assists := 0
 ## Gold on this champion's head for its current kill streak (BountyRules),
@@ -954,6 +956,8 @@ func _simulate(delta: float) -> void:
 	if passive_stacks > 0 and shield <= 0.0 and data != null and data.passive != null and data.passive.effect == "accrete":
 		# The debris shield broke or ran out: the pieces fall away.
 		passive_stacks = 0
+	if data != null and data.passive != null and data.passive.effect == "paired":
+		CrewPassives.tick_paired(self)
 	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
 		_phase_at = -1.0
 		if not _enemy_within(2.5):
@@ -2453,6 +2457,9 @@ func heal(amount: float, source = null) -> void:
 	var before := hp
 	hp = minf(max_hp, hp + amount)
 	MatchStats.record_heal(source, self, hp - before)
+	if linked_time > 0.0 and source != null and hp - before > 0.0:
+		# Paired: Ansible's Linked ally gets a share of her heals.
+		CrewPassives.echo(self, hp - before, "heal")
 	# Combat text (visuals/combat_text.gd); regen has no source and is skipped there.
 	if source != null and hp - before > 0.0:
 		Game.emit_fx("heal_gain", self, null, {"source": source, "amount": hp - before})

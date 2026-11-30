@@ -1122,6 +1122,19 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"pin_shot":
 				if dist <= a.cast_range:
 					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
+			"bounce_signal":
+				# Carrier on an enemy in reach; it hops on to allies and enemies near it.
+				if dist <= a.cast_range:
+					return champ.cast(k, enemy.global_position)
+			"planet_align":
+				# Fire the planets once an enemy is in reach of at least one.
+				for p in PlanetOrbiter.planets_of(champ):
+					if Game.flat_dist(p.global_position, enemy.global_position) <= a.radius:
+						return champ.cast(k, champ.global_position)
+			"planet_spin":
+				# Spin up in a brawl (planets strike what they touch), or to chase.
+				if enemy.is_champion and (dist <= 3.0 or (dist <= 9.0 and not champ.in_attack_range(enemy) and hp_ratio > 0.4)):
+					return champ.cast(k, champ.global_position)
 			"cone":
 				# Instant: aim straight at the enemy once it is inside the cone's reach.
 				if dist <= a.cast_range + enemy.radius - 0.2:
@@ -1749,6 +1762,39 @@ func _try_support() -> bool:
 				var t = _threatened_ally(a.cast_range)
 				if t != null and _enemy_champion_near(t, a.radius + 2.0):
 					return champ.cast(k, t.global_position)
+			"bounce_signal":
+				# Carrier: heal a hurt ally in reach (it hops on from there).
+				var t = _hurt_ally(a.cast_range, 0.6)
+				if t != null and t != champ:
+					return champ.cast(k, t.global_position)
+			"quantum_pair":
+				# Split the damage when the Linked ally (or we) are in trouble.
+				var pt = CrewPassives.pair_target(champ, champ.global_position, a)
+				if pt != null and _enemy_champion_near(pt, 6.0) and (pt.hp < pt.max_hp * 0.5 or champ.hp < champ.max_hp * 0.4):
+					return champ.cast(k, pt.global_position)
+			"ally_swap":
+				# Swap a low ally out of danger while healthy, or swap away ourselves when low.
+				var t = _ally_in_danger(a.cast_range, 0.35, 4.0)
+				if t != null and champ.hp > champ.max_hp * 0.6 and Game.flat_dist(t.global_position, champ.global_position) > 3.0:
+					return champ.cast(k, t.global_position)
+				if champ.hp < champ.max_hp * 0.3 and _enemy_champion_near(champ, 4.0):
+					var safe = _hurt_ally(a.cast_range, 1.01)
+					for u in Game.units:
+						if u != champ and is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+								and u.hp > u.max_hp * 0.6 and not _enemy_champion_near(u, 4.0) \
+								and Game.flat_dist(u.global_position, champ.global_position) <= a.cast_range:
+							safe = u
+							break
+					if safe != null and safe != champ:
+						return champ.cast(k, safe.global_position)
+			"broadcast":
+				# Go on the air in a team fight: two or more allies close by and an enemy Voyager near.
+				if _allies_within(a.ally_radius) >= 2 and _enemy_champions_within(10.0) >= 1:
+					return champ.cast(k, champ.global_position)
+			"grand_orrery":
+				# Everyone gets planets: worth it when a fight is on.
+				if _allies_within(10.0) >= 1 and _enemy_champions_within(8.0) >= 1:
+					return champ.cast(k, champ.global_position)
 			"ally_pull":
 				# Reel in an ally who is low or stunned with an enemy on top of it.
 				var t = _ally_in_danger(a.cast_range, 0.4, 5.0)
@@ -2272,3 +2318,13 @@ func _retreat() -> void:
 			champ.cast(k, home)
 			return
 	champ.order_move(home)
+
+
+## Other living allied Voyagers within `r` of this bot.
+func _allies_within(r: float) -> int:
+	var n := 0
+	for u in Game.units:
+		if u != champ and is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+				and Game.flat_dist(u.global_position, champ.global_position) <= r:
+			n += 1
+	return n
