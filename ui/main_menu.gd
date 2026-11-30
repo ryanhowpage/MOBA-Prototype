@@ -35,6 +35,9 @@ extends Control
 ## Started with `-- --server` (for example `MOBA.exe --headless -- --server
 ## --port=7777`), it skips the menu and runs a dedicated server instead.
 
+## The Official Ryan's Relay Discord invite (the "Join Our Discord" button).
+const DISCORD_INVITE := "https://discord.gg/hCCgKKyq9p"
+const COL_DISCORD := Color("8EA1FF")
 const OFFLINE_SCENE := "res://main.tscn"
 const PRACTICE_SCENE := "res://practice.tscn"
 const ONLINE_SCENE := "res://net/client.tscn"
@@ -196,15 +199,26 @@ func _build() -> void:
 	col.add_child(_main_box)
 	_main_box.add_child(_single_player_button())
 	var practice := _button("Practice Range", open_practice_range)
-	practice.tooltip_text = "Try any Voyager's kit on training dummies: no cooldowns, free items, bots and a damage meter"
+	practice.tooltip_text = NewContent.tag_feature("Try any Voyager's kit on training dummies: no cooldowns, free items, bots and a damage meter", "practice_range")
 	_main_box.add_child(practice)
 	_main_box.add_child(_button("Multiplayer", _show_join))
-	_main_box.add_child(_button("Voyagers", open_champions))
-	_main_box.add_child(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())))
-	_main_box.add_child(_button("Patch Notes", open_patch_notes))
+	_main_box.add_child(_feature_tip(_button("Voyagers", open_champions), "Every Voyager's kit, talents and backstory", "voyager_backstories"))
+	_main_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
+		"Browse every item and make your own builds", "items_and_builds"))
+	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes), "Every change to the game, newest first", "patch_notes"))
 	_main_box.add_child(_button("Settings And Key Bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
 	_main_box.add_child(_button("Feedback / Report Bug", _open_feedback))
-	_main_box.add_child(_button("Quit", func() -> void: get_tree().quit()))
+	# Discord and Quit share the last row so the menu still fits a 720p window.
+	var last_row := HBoxContainer.new()
+	last_row.add_theme_constant_override("separation", 8)
+	var discord := _discord_button()
+	discord.custom_minimum_size.x = 0
+	discord.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	last_row.add_child(discord)
+	var quit := _button("Quit", func() -> void: get_tree().quit())
+	quit.custom_minimum_size.x = 110
+	last_row.add_child(quit)
+	_main_box.add_child(last_row)
 
 	_join_box = VBoxContainer.new()
 	_join_box.add_theme_constant_override("separation", 12)
@@ -245,7 +259,7 @@ func _build() -> void:
 	_connect = _button("Join", _on_connect)
 	_join_box.add_child(_connect)
 	_spectate = _button("Spectate", _on_spectate)
-	_spectate.tooltip_text = "Watch matches on this server without a seat: free camera, follow any Voyager, every team's view"
+	_spectate.tooltip_text = NewContent.tag_feature("Watch matches on this server without a seat: free camera, follow any Voyager, every team's view", "spectate")
 	_join_box.add_child(_spectate)
 	# Host game: map and team size, then the button.
 	_join_box.add_child(_caption("Host a game: map and team size"))
@@ -279,7 +293,7 @@ func _build() -> void:
 	_join_box.add_child(_host)
 	_host_record = CheckBox.new()
 	_host_record.text = "Record Replays Of Hosted Games"
-	_host_record.tooltip_text = "Save every match you host to your replays folder (Multiplayer > Replays)"
+	_host_record.tooltip_text = NewContent.tag_feature("Save every match you host to your replays folder (Multiplayer > Replays)", "record_replays")
 	_host_record.add_theme_font_size_override("font_size", 16)
 	_join_box.add_child(_host_record)
 	_join_box.add_child(_button("Replays", _show_replays))
@@ -299,7 +313,7 @@ func _build() -> void:
 	scroll.add_child(_replay_list)
 	if BETA_SERVER != "":
 		_fetch_button = _button("Get Replays From The BETA Server", _fetch_replays)
-		_fetch_button.tooltip_text = "Download the newest matches recorded on the cloud BETA server (%s) into your replays folder" % BETA_SERVER
+		_fetch_button.tooltip_text = NewContent.tag_feature("Download the newest matches recorded on the cloud BETA server (%s) into your replays folder" % BETA_SERVER, "record_replays")
 		_replay_box.add_child(_fetch_button)
 	_replay_box.add_child(_button("Open The Replays Folder", func() -> void:
 		DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
@@ -344,6 +358,28 @@ func _button(text: String, cb: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(cb)
 	return b
+
+
+## Gives a menu button its tooltip, with a NEW badge while the feature is in
+## data/new_content.json's window (core/new_content.gd).
+func _feature_tip(b: Control, tip: String, feature: String) -> Control:
+	b.tooltip_text = NewContent.tag_feature(tip, feature)
+	return b
+
+
+## The "Join Our Discord" button: opens the Official Ryan's Relay Discord
+## invite in the player's browser.
+func _discord_button() -> Button:
+	var b := _button("Join Our Discord", open_discord)
+	b.name = "DiscordButton"
+	b.add_theme_color_override("font_color", COL_DISCORD)
+	b.add_theme_color_override("font_hover_color", COL_DISCORD.lightened(0.3))
+	_feature_tip(b, "Opens the Official Ryan's Relay Discord in your browser: news, playtests and feedback", "discord")
+	return b
+
+
+func open_discord() -> void:
+	OS.shell_open(DISCORD_INVITE)
 
 
 ## The "Single Player" button, centered like the others. Clicking it opens

@@ -80,6 +80,8 @@ func _ready() -> void:
 	load_settings()
 	if enabled:
 		_apply.call_deferred()
+		# NEW badges on engine tooltips (core/new_content.gd).
+		NewContent.install(get_tree())
 		DarkRelay.style_tooltips()
 
 

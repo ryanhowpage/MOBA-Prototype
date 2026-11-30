@@ -334,7 +334,7 @@ func _get_tooltip(at_position: Vector2) -> String:
 				tip += "\n" + stats
 			if it.identity != "":
 				tip += "\n" + it.identity
-			return tip
+			return NewContent.tag_item(tip, it)
 	return ""
 
 
@@ -343,7 +343,7 @@ func _make_custom_tooltip(for_text: String) -> Object:
 		return null
 	var icon: Texture2D = null
 	for b in _item_boxes:
-		if for_text.begins_with((b[1] as ItemData).display_name + "  ("):
+		if NewContent.strip(for_text).begins_with((b[1] as ItemData).display_name + "  ("):
 			icon = (b[1] as ItemData).icon
 			break
 	return DarkRelay.tooltip(for_text, icon)

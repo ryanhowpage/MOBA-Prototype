@@ -89,7 +89,7 @@ func _ready() -> void:
 		_antialiasing.add_item(Display.AA_NAMES[i], i)
 	_antialiasing.select(Display.antialiasing)
 	_antialiasing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_antialiasing.tooltip_text = "Smooths jagged edges on the map, Voyagers and effects. High looks best; pick a lower level if the match runs slowly."
+	_antialiasing.tooltip_text = NewContent.tag_feature("Smooths jagged edges on the map, Voyagers and effects. High looks best; pick a lower level if the match runs slowly.", "antialiasing")
 	_antialiasing.item_selected.connect(func(i: int) -> void: Display.set_antialiasing(i))
 	aa_row.add_child(_antialiasing)
 	var bright_row := HBoxContainer.new()
@@ -106,7 +106,7 @@ func _ready() -> void:
 	_brightness.value = Display.brightness
 	_brightness.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_brightness.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_brightness.tooltip_text = "How bright the match looks. The middle mark (100%) is the default; menus and the HUD don't change."
+	_brightness.tooltip_text = NewContent.tag_feature("How bright the match looks. The middle mark (100%) is the default; menus and the HUD don't change.", "brightness")
 	bright_row.add_child(_brightness)
 	var bright_value := Label.new()
 	bright_value.custom_minimum_size = Vector2(44, 0)
@@ -142,7 +142,7 @@ func _ready() -> void:
 		var key: String = row[0]
 		var cb := CheckBox.new()
 		cb.text = row[1]
-		cb.tooltip_text = row[2]
+		cb.tooltip_text = NewContent.tag_feature(row[2], "camera_" + key)
 		cb.button_pressed = Display.camera_option(key)
 		cb.toggled.connect(func(on: bool) -> void: Display.set_camera_option(key, on))
 		cam_grid.add_child(cb)
@@ -159,7 +159,7 @@ func _ready() -> void:
 		_portrait_place.add_item(Display.PORTRAIT_PLACE_NAMES[i], i)
 	_portrait_place.select(maxi(Display.PORTRAIT_PLACES.find(Display.portrait_place), 0))
 	_portrait_place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_portrait_place.tooltip_text = "Where the ally portraits sit: in a row above the minimap, or in a column on the left or right edge of the screen."
+	_portrait_place.tooltip_text = NewContent.tag_feature("Where the ally portraits sit: in a row above the minimap, or in a column on the left or right edge of the screen.", "camera_portrait_place")
 	_portrait_place.item_selected.connect(func(i: int) -> void: Display.set_portrait_place(Display.PORTRAIT_PLACES[i]))
 	place_row.add_child(_portrait_place)
 

@@ -250,7 +250,16 @@ func _make_row(i: int, d: ChampionData) -> PanelContainer:
 	names.add_theme_constant_override("separation", 0)
 	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(names)
-	names.add_child(_label(d.display_name, 17))
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 6)
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_row.add_child(_label(d.display_name, 17))
+	if NewContent.is_new_voyager(d):
+		var pill := NewContent.badge(11)
+		pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_row.add_child(pill)
+		row.tooltip_text = NewContent.tag("New Voyager: %s" % d.display_name, true)
+	names.add_child(name_row)
 	names.add_child(_label("%s · %s" % [d.champion_class, d.faction], 12, COL_DIM))
 	return row
 
