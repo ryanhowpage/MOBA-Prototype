@@ -535,6 +535,20 @@ func ping_wheel_open() -> bool:
 
 ## World point under screen point `m` if it is over the minimap, else null
 ## (so a ping can be dropped on the minimap).
+## The ally whose portrait (beside the top bar) or off-screen arrow is under
+## screen point `m`, or null. Global abilities (Lagrange's W and R) aim there.
+func ally_under(m: Vector2):
+	if _portraits != null and _portraits.visible and _portraits.get_global_rect().has_point(m):
+		var i: int = _portraits._index_at(m - _portraits.get_global_rect().position)
+		if i >= 0:
+			return _portraits._allies()[i]
+	if _arrows != null:
+		for a in _arrows.arrows():
+			if m.distance_to(a.at) <= OffscreenArrows.RADIUS + 6.0:
+				return a.unit
+	return null
+
+
 func minimap_point(m: Vector2):
 	if _minimap == null or not _minimap.visible or not _minimap.get_global_rect().has_point(m):
 		return null

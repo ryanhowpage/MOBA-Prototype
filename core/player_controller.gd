@@ -143,6 +143,22 @@ func _mouse() -> Vector2:
 	return _mouse_pos if _mouse_pos != null else get_viewport().get_mouse_position()
 
 
+## Where ability `key` aims: the ground under the cursor, or for a global
+## ability (Lagrange's Co-Orbit and Transfer Orbit) the ally whose portrait or
+## edge arrow is under the cursor, or the minimap spot under it.
+func cast_point(key: String) -> Vector3:
+	var a: AbilityData = champ.abilities.get(key) if champ != null else null
+	if OrbitKit.is_global(a) and hud != null:
+		var m := _mouse()
+		var u = hud.ally_under(m)
+		if u != null and is_instance_valid(u):
+			return u.global_position
+		var mp = hud.minimap_point(m)
+		if mp is Vector3:
+			return mp
+	return cam.mouse_ground_point()
+
+
 ## The ground point under screen point `m`.
 func _ground_at(m: Vector2) -> Vector3:
 	var origin := cam.project_ray_origin(m)
@@ -219,7 +235,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if level_key != "":
 		champ.order_level_ability(level_key)
 	elif key != "":
-		champ.cast(key, cam.mouse_ground_point())
+		champ.cast(key, cast_point(key))
 	elif _pick_key(event) >= 0:
 		_pick(_pick_key(event))
 	elif _slot_key(event) >= 0:

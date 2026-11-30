@@ -17,6 +17,14 @@ const SIZE := Vector2(MAX_ALLIES * SLOT + (MAX_ALLIES - 1) * GAP, SLOT + BAR_H +
 var _held = null
 
 
+## Lagrange's Distress Call (passive "station_keeping"): her player always
+## gets the ally portraits and edge arrows, whatever Settings > Camera says.
+static func distress_call() -> bool:
+	var p = Game.player
+	return p != null and is_instance_valid(p) and p.get("data") != null and p.data.passive != null \
+		and p.data.passive.effect == "station_keeping"
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = SIZE
@@ -33,7 +41,7 @@ func _allies() -> Array:
 
 
 func _process(_delta: float) -> void:
-	var on := Display.camera_option("ally_portraits") and not _allies().is_empty()
+	var on := (Display.camera_option("ally_portraits") or AllyPortraits.distress_call()) and not _allies().is_empty()
 	if visible != on:
 		visible = on
 		if not on:

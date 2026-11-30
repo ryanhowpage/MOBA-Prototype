@@ -23,7 +23,7 @@ func _process(_delta: float) -> void:
 ## in trouble who is off screen right now.
 func arrows() -> Array:
 	var out := []
-	if not Display.camera_option("offscreen_arrows"):
+	if not (Display.camera_option("offscreen_arrows") or AllyPortraits.distress_call()):
 		return out
 	var cam = Game.camera
 	if not (cam is CameraRig) or not is_instance_valid(cam) or cam.watch == null:
