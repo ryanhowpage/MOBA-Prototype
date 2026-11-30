@@ -18,6 +18,14 @@ const CRIT_ATTACK := Color("FFC94A") ## Attack crit numbers and sparks.
 const CRIT_SPELL := Color("5FF2E6")  ## Spell crit numbers and sparks.
 const MANA := Color("7FE3FF")      ## Mana bars over champions (paler than blue team).
 const STATIC_CLOUD := Color("3FB8A8") ## Static clouds (the map's brush).
+## Floating combat text (visuals/combat_text.gd).
+const KINETIC_TEXT := Color("FF8F3F") ## Kinetic damage numbers.
+const ENERGY_TEXT := Color("B583FF")  ## Energy damage numbers.
+const TRUE_TEXT := Color("F4F6FA")    ## True damage numbers.
+const HURT_TEXT := Color("FF5A52")    ## Damage your own Voyager takes.
+const HEAL_TEXT := Color("6BF08A")    ## Heals.
+const SHIELD_TEXT := Color("BFE6FF")  ## Shields.
+const GOLD_TEXT := Color("FFD54F")    ## "+N gold" on a last hit.
 
 ## Background of every UI panel.
 const UI_BG := Color(0.043, 0.059, 0.102, 0.9)

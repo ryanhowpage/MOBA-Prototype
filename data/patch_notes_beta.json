@@ -3,6 +3,18 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Floating combat text and a gold popup on every last hit",
+			"notes": [
+				"New: damage numbers. Your hits show a number over the target, colored by damage type: Kinetic orange, Energy violet, true damage white. Crits are bigger and end in \"!\".",
+				"New: damage you take shows in red (\"-120\") beside your Voyager, and heals and shields you give or get show as green \"+N\" and pale blue \"[+N]\".",
+				"New: \"+N gold\" pops over anything you last hit (minions, monsters and objectives, wards, pets, Voyagers and structures) with a new coin sound, so every last hit is easy to see and hear. A Voyager takedown shows the kill gold and any bounty together.",
+				"Teamfights stay readable: you only see numbers for damage you deal or take and heals or shields you're part of. Fast hits on the same target add up into one number, and at most 24 numbers are on screen at once. Other players' crits keep their flash and sound but no longer draw a number.",
+				"Settings (F10) has a new Combat text section: turn Damage numbers and Gold on last hits on or off. The coin sound plays either way (Interface volume).",
+				"Works online: the server sends each player only their own numbers."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Mana items for Kinetic, Energy and tank builds",
 			"notes": [
 				"New item: Coolant Loop (component, 300 gold): +1.0 mana/s. The first component that only adds mana regen.",

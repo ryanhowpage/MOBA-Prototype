@@ -69,6 +69,8 @@ signal units_gone(ids: PackedInt32Array)
 signal snapshot_received(tick: int, units: Array, me: Dictionary)
 signal roster_received(rows: Array)
 signal effects_received(effects: Array)
+## Client: this player's own combat text events (visuals/combat_text.gd).
+signal combat_text_received(data: PackedInt32Array)
 ## `shutdown` is the kill streak bounty collected on a champion (0 if none).
 signal unit_died(victim_id: int, killer_id: int, shutdown: int)
 ## 5v5 map objects that aren't units: tower ruins and the salvage drop.
@@ -144,7 +146,11 @@ signal disconnected
 ##     status flag bits are full).
 ## 43: Monolith's Mass Shell: "shell_burst" effect events (its sound; the
 ##     ring rides on a visual_only AreaEffect).
-const PROTOCOL_VERSION := 43
+## 44: floating combat text: rpc _combat_text (each player's own damage,
+##     heal, shield and last-hit gold events, packed by CombatText.pack).
+const PROTOCOL_VERSION := 44
+## Ticks between combat text messages (each carries every event since the last).
+const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -274,6 +280,8 @@ var _restart_left := -1.0
 var _new_effects: Array = []
 ## Ability effect events (FxDirector.describe) since the last tick.
 var _new_fx_events: Array = []
+## Combat text waiting to be sent: peer id -> PackedInt32Array (CombatText.pack).
+var _combat_text := {}
 ## Projectiles and skillshots still in flight: {node, sent: {peer_id: true}}.
 ## One fired from fog is sent to each player the first tick their team sees
 ## it, from where it is then, not dropped because its start was hidden.
@@ -468,6 +476,7 @@ func attach_world(w) -> void:
 	if not Game.fx.is_connected(_on_game_fx):
 		Game.fx.connect(_on_game_fx)
 	_new_fx_events.clear()
+	_combat_text.clear()
 	w.child_entered_tree.connect(_on_world_child)
 	Pings.ensure().pinged.connect(_on_ping_placed)
 	var ts = Game.team_systems
@@ -934,6 +943,8 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	if champ == null or not is_instance_valid(champ):
 		return
 	_send_units(peer_id, p, champ.team, effects)
+	if _tick % COMBAT_TEXT_EVERY == 0:
+		_send_combat_text(peer_id)
 	if _tick % PRIVATE_EVERY == 0 or p.get("private_now", false):
 		p.private_now = false
 		_send_private(peer_id, p, champ)
@@ -1456,8 +1467,46 @@ static func merge_roster(rows: Array, msg: Dictionary) -> Array:
 
 ## Casts, hits, buffs and passives clients draw effects for (visuals/fx_director.gd).
 func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	if is_server and world != null and CombatText.FX_KINDS.has(kind):
+		_queue_combat_text(kind, unit, pos, info)
 	if is_server and world != null and (kind in FxDirector.KINDS or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and unit.is_champion)):
 		_new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
+
+
+## Queues a combat text event for each player it concerns (the same rule as
+## offline, CombatText.relevant): who dealt or took the damage, who gave or
+## got the heal or shield, who landed the last hit. Most events (minions
+## and towers trading blows) concern nobody and stop at the first check.
+func _queue_combat_text(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	var k: int = CombatText.FX_KINDS[kind]
+	var src = info.get("champ") if k == CombatText.KIND_GOLD else info.get("source")
+	var owner = CombatText.owner_of(src)
+	var target_champ: bool = unit != null and is_instance_valid(unit) and unit.is_champion
+	var owner_champ: bool = owner != null and owner.get("is_champion") == true
+	if not target_champ and not owner_champ:
+		return
+	var amount := float(info.get("amount", 0.0))
+	if amount < CombatText.MIN_AMOUNT and k != CombatText.KIND_GOLD:
+		return
+	for peer_id in _peers:
+		var c = _peers[peer_id].champ
+		if c == null or (c != unit and c != owner):
+			continue
+		if not CombatText.relevant(k, unit, src, c):
+			continue
+		var buf: PackedInt32Array = _combat_text.get(peer_id, PackedInt32Array())
+		CombatText.pack(buf, k, int(info.get("damage_type", 0)), int(info.get("crit", 0)), _id_of(unit), amount, pos)
+		_combat_text[peer_id] = buf
+
+
+## Sends `peer_id` its combat text since the last send.
+func _send_combat_text(peer_id: int) -> void:
+	var buf = _combat_text.get(peer_id)
+	if buf == null or buf.is_empty():
+		return
+	_combat_text.erase(peer_id)
+	_combat_text_rpc.rpc_id(peer_id, buf)
+	_tally("combat_text", buf)
 
 
 func _on_world_child(node: Node) -> void:
@@ -2580,6 +2629,13 @@ func _roster(msg: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _effects(effects: Array) -> void:
 	effects_received.emit(effects)
+
+
+## This player's own combat text (visuals/combat_text.gd). Reliable, so
+## the last-hit gold cue never goes missing.
+@rpc("authority", "call_remote", "reliable")
+func _combat_text_rpc(data: PackedInt32Array) -> void:
+	combat_text_received.emit(data)
 
 
 @rpc("authority", "call_remote", "reliable")

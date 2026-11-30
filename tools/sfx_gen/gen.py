@@ -448,6 +448,17 @@ def gold():
 
 
 @sfx
+def last_hit_coin():
+    # A bright two-strike coin: a metallic FM "clink" and a higher ring with
+    # a tiny noise tick on the attack, short so rapid last hits stay clean.
+    tick = highpass(noise(0.015), 5000) * perc(int(SR * 0.015), decay=0.004) * 0.35
+    a = fm(2093, 3.5, 1.2, 0.14) * perc(int(SR * 0.14), decay=0.045)
+    b = fm(3136, 2.76, 0.8, 0.28) * perc(int(SR * 0.28), decay=0.1)
+    shimmer = osc(4186, 0.2, "sine") * perc(int(SR * 0.2), decay=0.06) * 0.25
+    return space(mix(tick, a * 0.8, at(b, 0.055), at(shimmer, 0.055)), 0.12)
+
+
+@sfx
 def gold_big():
     notes = [988, 1318, 1568, 1976]
     parts = [at(fm(f, 2.0, 0.6, 0.3) * perc(int(SR * 0.3), decay=0.1), i * 0.05) for i, f in enumerate(notes)]

@@ -322,14 +322,19 @@ func _check_match() -> void:
 	_check(back.get("e") == "crit" and int(back.get("ck", 0)) == Crits.ATTACK and back.get("unit") == target and _near(float(back.get("amt", 0)), 200.0), "a crit event survives the network encoding")
 	_check("crit" in FxDirector.KINDS, "crit events are sent to clients")
 	AbilityFx.force = true
+	# With combat text's damage numbers off, CritFx numbers every crit itself
+	# (on, CombatText numbers your own: tests/combat_text_smoke.gd).
+	var had_numbers: bool = Display.damage_numbers
+	Display.damage_numbers = false
 	CritFx.pop(back)
+	Display.damage_numbers = had_numbers
 	await _frames()
 	var label: Label3D = null
 	for n in get_tree().get_nodes_in_group("crit_fx"):
 		for c in n.get_children():
 			if c is Label3D:
 				label = c
-	_check(label != null and label.text == "200!", "a crit draws a floating number (%s)" % (label.text if label != null else "none"))
+	_check(label != null and label.text == "200!", "with damage numbers off, a crit draws a floating number (%s)" % (label.text if label != null else "none"))
 	AbilityFx.force = false
 	var s0: int = mark.stats.attack_crits
 	mark.crit_chance = 1.0
