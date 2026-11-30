@@ -179,7 +179,9 @@ signal disconnected
 ## 50: Oort, Gyre and Cinder: "storm" and "trail" effect messages (Gyre's
 ##     storms, dash trails) and belt_lend / belt_grow / belt_break passive
 ##     events carrying n, dur and r (Oort's belt).
-const PROTOCOL_VERSION := 50
+## 51: Tachyon, Quasar and Solstice: "dstrike", "beam" and "lens" effects,
+##     "beam_left" in the player's own state, FLAGS2 bits 24-27.
+const PROTOCOL_VERSION := 51
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1901,7 +1903,7 @@ func _collect_effects() -> Array:
 			for p in n.points:
 				pts.append(p.x)
 				pts.append(p.z)
-			fx = {"k": "beam", "team": team, "pts": pts, "w": n.width, "dl": n.time_left(), "st": n.fx_style,
+			fx = {"k": "beam", "team": team, "x": pos.x, "z": pos.z, "pts": pts, "w": n.width, "dl": n.time_left(), "st": n.fx_style,
 				"src": _id_of(n.caster), "ch": n.channel, "len": n.length, "dur": n.duration,
 				"dx": n.dir.x, "dz": n.dir.z}
 			var last: Vector3 = n.points[n.points.size() - 1] if n.points.size() > 0 else pos
