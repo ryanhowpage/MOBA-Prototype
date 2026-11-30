@@ -39,6 +39,11 @@ const ONLINE_SCENE := "res://net/client.tscn"
 const LOBBY_SCENE := "res://net/lobby.tscn"
 const SERVER_SCENE := "res://net/server.tscn"
 const CONFIG_PATH := "user://client.cfg"
+## The BETA test server in the cloud (its own Vultr box; the address is also in
+## deploy/server/beta-host.txt on main). The BETA client's Join screen starts
+## filled in with it. Empty on a client that has no such server.
+const BETA_SERVER := "64.177.120.206"
+const BETA_SERVER_PORT := 7778
 const CONNECT_TIMEOUT := 8.0
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Seconds the logo takes to fade in on the first menu of a launch.
@@ -165,7 +170,7 @@ func _build() -> void:
 	title.resized.connect(_on_title_resized)
 	col.add_child(title)
 	_space.ring_from = title
-	if String(ProjectSettings.get_setting("application/config/name", "")).ends_with("BETA"):
+	if _is_beta_client():
 		_beta_tag = Label.new()
 		_beta_tag.name = "BetaTag"
 		_beta_tag.text = "B E T A"
@@ -638,14 +643,27 @@ func _load_config() -> void:
 			_select_single_map(str(cfg.get_value("single_player", "map")))
 		else:
 			_select_single_mode(int(cfg.get_value("single_player", "mode", MatchSetup.Mode.CLASSIC)))
+	# BETA client: start on the cloud BETA server. A saved address from before
+	# that server existed (or before it moved) gives way once; after that the
+	# player's own choice is kept, like any other address.
+	if _is_beta_client() and BETA_SERVER != "" and str(cfg.get_value("join", "beta_server_seen", "")) != BETA_SERVER:
+		_address.text = BETA_SERVER
+		_port.value = BETA_SERVER_PORT
 	if _address.text == "":
 		_address.text = "127.0.0.1"
+
+
+## True in the BETA client (its project name ends with "BETA").
+func _is_beta_client() -> bool:
+	return String(ProjectSettings.get_setting("application/config/name", "")).ends_with("BETA")
 
 
 func _save_config(address: String, port: int) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("join", "address", address)
 	cfg.set_value("join", "port", port)
+	if _is_beta_client():
+		cfg.set_value("join", "beta_server_seen", BETA_SERVER)
 	cfg.set_value("host", "team_size", int(_host_size.value))
 	cfg.set_value("host", "map", _host_map_id())
 	cfg.set_value("single_player", "map", _single_map_id())
