@@ -63,6 +63,9 @@ const MOTIFS := {
 	"static": {"tex": "square", "tex2": "bolt", "g": Vector3.ZERO, "size": 0.1, "life": 0.2, "speed": 2.4},
 	"grit": {"tex": "shard", "tex2": "dot", "dark2": true, "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.9, "speed": 2.8, "spin": true},
 	"slag": {"tex": "hex", "tex2": "smoke", "dark2": true, "g": Vector3(0, -2, 0), "size": 0.2, "life": 1.0, "speed": 1.4, "grow": 1.2},
+	"comet": {"tex": "flake", "tex2": "spark", "g": Vector3(0, -0.5, 0), "size": 0.15, "life": 0.7, "speed": 3.0, "spin": true, "damping": 2.0},
+	"field": {"tex": "chevron", "tex2": "dot", "g": Vector3.ZERO, "size": 0.18, "life": 0.7, "speed": 1.6, "radial": -4.0, "spin": true},
+	"survey": {"tex": "cross", "tex2": "dot", "g": Vector3(0, 0.2, 0), "size": 0.18, "life": 0.9, "speed": 0.8, "grow": 1.3},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
