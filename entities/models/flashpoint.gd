@@ -12,6 +12,10 @@ var _halo: MeshInstance3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "thrust", "W": "throw:r", "E": "guard", "R": "slam"}
+	death_style = "spin"
 	humanoid({"hip": 0.82, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.5, "torso_h": 0.6, "torso_d": 0.38, "head_r": 0.18, "arm_w": 0.16, "arm_len": 0.5})
 	stride = 0.45
 	# Padded, rounded body over the box torso.

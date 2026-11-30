@@ -13,6 +13,11 @@ var _halo: MeshInstance3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "throw:r", "W": "pull:l", "E": "bless:r", "R": "plant:l"}
+	death_style = "kneel"
+	death_side = -1.0
 	var plate := DarkRelay.hull_mat(Color(0.92, 0.9, 0.84))
 	plate.roughness = 0.35
 	plate.emission_enabled = true

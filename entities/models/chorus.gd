@@ -15,6 +15,9 @@ var _ring_next := 0
 
 
 func _build() -> void:
+	# Each ability has its own pose at the end of _pose().
+	custom_casts = ["Q", "W", "E", "R"]
+	death_style = "power_down"
 	var disc_mat := DarkRelay.glow_mat(team_color, 1.2)
 	disc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	disc_mat.albedo_color.a = 0.35
@@ -71,3 +74,37 @@ func _pose(delta: float) -> void:
 			_rings[i].scale = Vector3(s, 0.1, s)
 			_ring_mats[i].albedo_color.a = 1.0 - a
 			_ring_mats[i].emission_energy_multiplier = 2.5 * (1.0 - a)
+
+	# Joints only the ability poses move start from rest each frame.
+	_crown.rotation.x = 0.0
+	_mast.rotation.z = 0.0
+	_crown.scale = Vector3.ONE
+	# Each ability has its own pose over the cast pulse.
+	var t := cast_t()
+	var env := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Uplink: the mast springs up and the crown whirls.
+			_mast.position.y += 0.3 * sin(PI * clampf(t / 0.6, 0.0, 1.0))
+			_crown.rotation.y += delta * 12.0 * env
+		"W":
+			# Patch Note: the mast bows toward the ally it mends.
+			_mast.rotation.x += 0.4 * env
+			_crown.rotation.x += 0.3 * env
+		"E":
+			# Feedback: rears back, then snaps forward as the blast leaves.
+			var snap := ease01((t - 0.25) / 0.12)
+			_mast.rotation.x += lerpf(-0.35, 0.3, snap) * env
+			_crown.scale = Vector3.ONE * (1.0 + 0.4 * snap * env)
+		"R":
+			# Broadcast: rises high, the crown opening wide and swaying.
+			_mast.position.y += 0.45 * env
+			_mast.rotation.z += sin(time * 6.0) * 0.08 * env
+			_crown.scale = Vector3.ONE * (1.0 + 0.6 * env)
+
+
+## Death: the mast loses its hover, drops onto its pod and the crown stops.
+func _death_extra(d: float) -> void:
+	var fall := ease01(d / 0.45)
+	_mast.position.y = lerpf(HOVER, 0.12, fall)
+	_crown.scale = Vector3.ONE * (1.0 - 0.3 * fall)

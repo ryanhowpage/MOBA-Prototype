@@ -19,6 +19,10 @@ var _jets: Array = []
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "thrust", "W": "raise", "E": "pull:l", "R": "summon"}
+	death_style = "spin"
 	# Burnt-orange suit, matte and dented, with the team's glowing edge.
 	_suit = DarkRelay.hull_mat(Color(0.62, 0.36, 0.2))
 	_suit.roughness = 0.8

@@ -9,6 +9,10 @@ var _crack_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "lunge:r", "W": "uppercut:r", "E": "sweep:r", "R": "power"}
+	death_style = "forward"
 	humanoid({"hip": 0.98, "hip_w": 0.15, "leg_w": 0.18, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.32, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.62})
 	stride = 0.45
 	# Square helmet with a visor line.

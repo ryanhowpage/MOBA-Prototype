@@ -14,6 +14,11 @@ var _blades: Array = []
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "sweep:r", "W": "vanish", "E": "lunge:l", "R": "spin:l"}
+	death_style = "spin"
+	death_side = -1.0
 	var shell := DarkRelay.hull_mat(Color(0.14, 0.15, 0.2))
 	shell.roughness = 0.3
 	shell.metallic = 0.5

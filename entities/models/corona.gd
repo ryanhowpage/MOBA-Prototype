@@ -12,6 +12,10 @@ var _arcs: Node3D
 
 
 func _build() -> void:
+	# Each ability has its own move (ChampionModel._ability_pose) and
+	# the death its own fall.
+	ability_anims = {"Q": "plant:r", "W": "throw:l", "E": "guard", "R": "raise"}
+	death_style = "crumple"
 	humanoid({"hip": 0.95, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.26, "head_r": 0.15, "arm_len": 0.6})
 	arm_swing = 0.25
 	# Long flared coat, gold lining at the hem.
