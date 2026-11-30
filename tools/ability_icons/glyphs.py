@@ -901,6 +901,58 @@ GLYPHS.update({
 "rover_passive":
   S('<path d="M22,58 L106,58 L106,82 L22,82 Z"/>', 3.4) + DOT(36, 90, 8) + DOT(64, 90, 8) + DOT(92, 90, 8)
   + S(f'<path d="M64,20 L82,26 L82,42 Q80,52 64,56 Q48,52 46,42 L46,26 Z"/>', 3),
+# Perihelion: Kestrel sun-grazer duelist (roadmap).
+"perihelion_passive":
+  HALO(64, 64, 22) + S('<circle cx="64" cy="64" r="14"/>', 3)
+  + L('<path d="M64,64 m-38,0 a38,24 0 1,0 76,0 a38,24 0 1,0 -76,0"/>', 2, "ACC")
+  + F('<circle cx="40" cy="80" r="6"/>') + L('<path d="M48,74 L58,68"/>', 2.4),
+"perihelion_q":
+  L('<path d="M18,96 Q40,30 92,40"/>', 3, "ACC") + S('<path d="M80,30 L104,40 L84,56 Z"/>', 3)
+  + S(f'<path d="{SHIELD}" transform="translate(16,62) scale(0.35)"/>', 2.6),
+"perihelion_w":
+  HALO(64, 64, 40) + RING(64, 64, 36, 3, "ACC") + S(f'<path d="{FLAME}" transform="translate(64,64) scale(0.6) translate(-64,-62)"/>', 3)
+  + F('<circle cx="28" cy="40" r="3"/><circle cx="100" cy="36" r="3"/><circle cx="24" cy="80" r="2.5"/>', "ACC"),
+"perihelion_e":
+  L('<path d="M96,98 Q26,92 32,28"/>', 3, "ACC") + S('<path d="M22,40 L32,18 L44,40 Z"/>', 3)
+  + F(CROSS.join(['<path d="', '" transform="translate(84,40) scale(0.32) translate(-64,-64)"/>'])),
+"perihelion_r":
+  HALO(64, 64, 18) + S('<circle cx="64" cy="64" r="12"/>', 3)
+  + L('<path d="M64,64 m-34,0 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0"/>', 3, "ACC")
+  + S('<circle cx="98" cy="64" r="8"/>', 2.6) + L('<path d="M76,64 L90,64"/>', 3) + DOT(30, 64, 5),
+# Equinox: Halcyon balance-sworn duelist (roadmap).
+"equinox_passive":
+  S('<path d="M64,26 L64,90"/>', 4) + L('<path d="M26,44 L102,36"/>', 3)
+  + F('<path d="M18,52 L42,52 L36,66 L24,66 Z"/>', "WHT") + S('<path d="M86,44 L110,44 L104,58 L92,58 Z"/>', 2.6),
+"equinox_q":
+  L('<path d="M24,92 Q40,26 104,34"/>', 5, "ACC") + L('<path d="M24,92 Q40,26 104,34"/>', 2)
+  + S('<path d="M88,28 L110,34 L92,44 Z"/>', 3),
+"equinox_w":
+  S('<path d="M30,30 L98,98"/>', 6) + L('<path d="M98,30 L30,98"/>', 6, "ACC") + L('<path d="M98,30 L30,98"/>', 2)
+  + HALO(64, 64, 16),
+"equinox_e":
+  F('<path d="M24,74 L60,74 L60,62 L86,80 L60,98 L60,86 L24,86 Z"/>', "ACC") + S('<path d="M30,30 L56,30 L56,54 L30,54 Z"/>', 2.6)
+  + L('<path d="M70,30 L96,30 L96,54 L70,54 Z"/>', 2.4),
+"equinox_r":
+  HALO(64, 64, 24) + S('<path d="M60,24 L68,24 L68,96 L60,96 Z"/>', 3) + L('<path d="M22,48 L106,48"/>', 3)
+  + F('<path d="M14,56 L40,56 L34,72 L20,72 Z"/>') + F('<path d="M88,56 L114,56 L108,72 L94,72 Z"/>', "ACC")
+  + L('<path d="M20,28 L44,28 M84,28 L108,28"/>', 2, "ACC"),
+# Parsec: Drifter long-haul jumper (roadmap).
+"parsec_passive":
+  S(f'<path d="{SHIELD}" transform="translate(64,60) scale(0.6) translate(-64,-62)"/>', 3)
+  + L('<path d="M14,96 L40,96 M22,84 L44,84 M18,72 L36,72"/>', 3, "ACC"),
+"parsec_q":
+  L('<path d="M14,64 L40,64 M18,50 L36,50 M18,78 L36,78"/>', 3, "ACC")
+  + S('<path d="M44,40 L84,40 L108,64 L84,88 L44,88 Z"/>', 3) + L('<path d="M60,52 L60,76"/>', 2),
+"parsec_w":
+  S(f'<path d="{SHIELD}"/>', 4) + L('<path d="M50,52 L78,52 M64,40 L64,84"/>', 3, "ACC")
+  + RING(64, 64, 52, 2, "ACC", "4 6"),
+"parsec_e":
+  L('<path d="M24,96 Q64,24 104,96"/>', 3, "ACC") + S('<path d="M56,40 L72,40 L72,58 L56,58 Z"/>', 3)
+  + L('<path d="M58,62 L54,74 M70,62 L74,74"/>', 2.4),
+"parsec_r":
+  RING(64, 84, 26, 3, "ACC") + RING(64, 84, 14, 2, "WHT", "3 4")
+  + S('<path d="M56,14 L72,14 L72,44 L80,44 L64,62 L48,44 L56,44 Z"/>', 3)
+  + L('<path d="M30,30 L40,40 M98,30 L88,40"/>', 2.4),
 })
 
 # Oort, Gyre and Cinder (roadmap Voyagers, BETA).
