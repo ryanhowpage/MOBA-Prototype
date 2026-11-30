@@ -50,6 +50,18 @@
 		},
 		{
 			"date": "2026-11-30",
+			"title": "Relay Prime gets a real edge, and the Relay gets its own floor",
+			"notes": [
+				"Bug fix: nothing on Relay Prime can end up in the dead space past the edge of the map any more. Walking, dashes, blinks, leaps, knockbacks, pulls and swaps all stop at the edge (a blink aimed past it lands at the nearest point inside), and every unit is checked every frame on the server too, so online players can't leave either. Bots, minions and monsters path as before.",
+				"Bug fix: leaps (like Parsec Jump) aimed past the edge now land at the edge instead of outside.",
+				"Map: Relay Prime's rim is now a tall plated wall with a glowing line along its foot and lit pylons, standing exactly where movement stops, so you can see the edge at any zoom.",
+				"Map: the Relay gate arena has its own violet Relay floor (rings, spokes and a pulse running out from the middle, darker toward the rim) and a raised glowing lip round all four sides. The exit portals are still the way out.",
+				"Map: the Relay gate pit on Relay Prime uses the same Relay floor and has a raised glowing hex lip, so it no longer looks like lane or jungle deck. Visual only: you walk in and out as before.",
+				"Map: the Relay gate arena sits a little further off the map's corner, so a move aimed just past that corner can no longer land you in the arena."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Smoother maps",
 			"notes": [
 				"Graphics: Relay Prime, The Delta and The Spire look smoother. Plate seams, bolts, grating, wall trim, lane guide strips, the center line and the stars in the nebula no longer come out stair-stepped or shimmer as the camera moves; fine patterns fade softly into their average color when you zoom out.",
