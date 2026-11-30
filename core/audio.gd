@@ -70,6 +70,7 @@ const MIX := {
 	"hit_structure": [-11.0, 0.1, 3], "tower_shot": [-6.0, 0.04, 3],
 	# A siege crawler (cannon minion) firing its shell.
 	"cannon_shot": [-10.0, 0.08, 4],
+	"tower_shot_ramp": [-5.0, 0.03, 3], "tower_shot_max": [-4.0, 0.03, 3], "tower_splash": [-3.0, 0.05, 3],
 	"crit_attack": [-5.0, 0.06, 3], "crit_spell": [-6.0, 0.06, 3],
 	"minion_death": [-11.0, 0.12, 4], "champion_death": [-2.0, 0.03, 2],
 	"structure_destroyed": [0.0, 0.0, 2], "ward_place": [-8.0, 0.03, 2],
@@ -426,7 +427,10 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			var a: AbilityData = info.get("ability")
 			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)
 		"attack":
-			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos)
+			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)))
+		"tower_splash":
+			if _heard(info.get("source")):
+				play_at("tower_splash", pos)
 		"hit":
 			if not _heard(unit):
 				return
@@ -612,11 +616,18 @@ func play_status(kind: String, unit, pos: Vector3) -> void:
 
 
 ## A basic attack by `unit` (towers, minions and monsters have their own).
-func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3) -> void:
+## `ramp`: a tower's ramp stage on a Voyager (-1 otherwise): stage 1 and the
+## cap each have a heavier shot sound (data/tower_rules.gd).
+func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1) -> void:
 	if not _heard(unit):
 		return
 	if unit is Tower:
-		play_at("tower_shot", pos)
+		if ramp >= TowerRules.get_rules().ramp_max_stage:
+			play_at("tower_shot_max", pos, 0.0, "tower_shot_max")
+		elif ramp >= 1:
+			play_at("tower_shot_ramp", pos, 0.0, "tower_shot_ramp")
+		else:
+			play_at("tower_shot", pos)
 	elif unit is Minion and unit.kind == "cannon":
 		play_at("cannon_shot", pos)
 	elif unit is Minion or unit is Monster:
@@ -651,7 +662,7 @@ func play_net_event(ev: Dictionary) -> void:
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
 			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
-			play_attack(u, spd > 0.0, ev.get("emp", false), pos)
+			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)))
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos)
 		"hooked":

@@ -903,6 +903,8 @@ func _on_effects(effects: Array) -> void:
 				var p := Projectile.new()
 				p.setup(_units.get(fx.src), t, 0.0, fx.speed, fx.col)
 				p.visual_only = true
+				p.ramp_stage = int(fx.get("rs", -1))
+				p.splash_radius = float(fx.get("spl", 0.0))
 				add_child(p)
 				p.global_position = Vector3(fx.x, fx.y, fx.z)
 			"shot":

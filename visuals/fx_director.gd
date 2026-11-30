@@ -181,6 +181,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev.erase("src")
 		ev.erase("st")
 		ev.erase("ak")
+	if kind == "attack" and info.has("rs"):
+		# A tower's ramp stage, for its shot sound online. Additive.
+		ev["rs"] = int(info["rs"])
 	if kind == "crit":
 		ev["ck"] = int(info.get("crit", Crits.ATTACK))
 		ev["amt"] = roundf(float(info.get("amount", 0.0)))

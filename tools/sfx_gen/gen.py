@@ -405,6 +405,42 @@ def tower_shot():
 
 
 @sfx
+def tower_shot_ramp():
+    """A tower's second shot in a row at a Voyager: tower_shot, higher and with
+    a hotter charge-up (data/tower_rules.gd ramp)."""
+    d = 0.5
+    n = int(SR * d)
+    charge = osc(sweep(400, 1300, 0.12), shape="saw") * env(int(SR * 0.12), 0.08, 0.01, 0, 0.01)
+    beam = fm(sweep(950, 230, d - 0.1), 1.0, 3.2, None) * perc(int(SR * (d - 0.1)), decay=0.16)
+    return space(mix(lp2(charge, 4000) * 0.4, at(drive(beam, 2.6), 0.1)), 0.25)
+
+
+@sfx
+def tower_shot_max():
+    """A tower shot at the ramp cap: a doubled, overdriven bolt with a
+    crackling charge, the cue that it will splash."""
+    d = 0.55
+    n = int(SR * d)
+    charge = osc(sweep(500, 1800, 0.14), shape="square", pw=0.3) * env(int(SR * 0.14), 0.08, 0.01, 0, 0.01)
+    crackle = bandpass(noise(0.14), 2500, 8000) * perc(int(SR * 0.14), decay=0.06) * 0.5
+    beam = fm(sweep(1200, 260, d - 0.12), 1.0, 4.0, None) * perc(int(SR * (d - 0.12)), decay=0.18)
+    sub = osc(sweep(180, 60, d - 0.12), shape="sine") * perc(int(SR * (d - 0.12)), decay=0.14) * 0.6
+    return space(mix(lp2(charge, 4500) * 0.4, crackle, at(drive(beam, 3.2), 0.12), at(sub, 0.12)), 0.28)
+
+
+@sfx
+def tower_splash():
+    """A capped tower bolt bursting on its target: a short energy blast with
+    a plasma hiss and a low thump."""
+    d = 0.7
+    n = int(SR * d)
+    thump = drive(osc(sweep(140, 40, d), shape="sine"), 2.5) * perc(n, decay=0.18)
+    blast = lp2(noise(d), sweep(6000, 400, d)) * perc(n, decay=0.12)
+    zap = fm(sweep(1600, 300, 0.25), 1.41, 3.0, None) * perc(int(SR * 0.25), decay=0.07) * 0.5
+    return space(mix(thump, blast * 0.8, zap), 0.3, 1.2)
+
+
+@sfx
 def tower_warning():
     """An enemy tower just picked you: a sharp rising two-tone alarm."""
     d = 0.11

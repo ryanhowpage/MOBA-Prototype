@@ -584,6 +584,16 @@ func _attack_damage_against(_t) -> float:
 	return attack_damage
 
 
+## Adds extra keys to an attack's "attack" event (towers: their ramp stage).
+func _attack_info(_t, _info: Dictionary) -> void:
+	pass
+
+
+## Dresses an attack's projectile before it flies (towers: ramp and splash).
+func _setup_projectile(_p) -> void:
+	pass
+
+
 ## Set just before _release_attack: this attack lands at once, with no
 ## projectile (Tachyon's Pre-fire); and echoes, [share, delay, AbilityData]
 ## each, hit the target again `delay` seconds after it lands for `share` of
@@ -605,7 +615,9 @@ func _release_attack(t) -> void:
 	var crit := Crits.roll_attack(self, t)
 	if crit:
 		dmg *= Crits.attack_mult(self)
-	Game.emit_fx("attack", self, null, {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0, "crit": crit, "instant": instant})
+	var attack_info := {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0, "crit": crit, "instant": instant}
+	_attack_info(t, attack_info)
+	Game.emit_fx("attack", self, null, attack_info)
 	expose_from_cloud()
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
@@ -624,6 +636,7 @@ func _release_attack(t) -> void:
 		p.damage_type = attack_damage_type
 		p.crit = crit
 		p.echoes = echoes
+		_setup_projectile(p)
 		Game.world.add_child(p)
 		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
 

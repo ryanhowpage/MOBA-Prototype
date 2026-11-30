@@ -18,6 +18,12 @@ var color := Color.WHITE
 var echoes: Array = []
 ## Online clients draw the shot but the server deals the damage.
 var visual_only := false
+## A tower's ramping shot at a Voyager (data/tower_rules.gd): its stage (-1
+## for any other shot; higher draws a bigger, hotter bolt), and at the cap
+## the splash it deals around the target (meters, share of its damage).
+var ramp_stage := -1
+var splash_radius := 0.0
+var splash_share := 0.0
 
 
 func setup(s, t, dmg: float, spd: float, c: Color) -> void:
@@ -33,6 +39,10 @@ func _ready() -> void:
 	# the local player (online too, where this is a visual_only copy).
 	if source is Tower and target != null and target == Game.player:
 		Game.emit_fx("tower_aim", target, null, {"source": source})
+	# Online, puppet towers send no attack event: the bolt's visual copy plays
+	# the tower's shot sound (heavier as the ramp builds).
+	if visual_only and source is Tower and is_instance_valid(source):
+		Game.emit_fx("attack", source, null, {"target": target, "ranged": true, "rs": ramp_stage})
 	# Minion shots have their own look (the source is a puppet online, so
 	# this needs nothing from the server).
 	if source is Minion and is_instance_valid(source) and source.kind in ["caster", "cannon"]:
@@ -42,16 +52,22 @@ func _ready() -> void:
 		return
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.15
-	sphere.height = 0.3
+	# A ramping tower bolt swells and heats toward white with each stage.
+	var stage := maxi(ramp_stage, 0)
+	sphere.radius = 0.15 + 0.07 * stage
+	sphere.height = sphere.radius * 2.0
 	mi.mesh = sphere
 	var m := StandardMaterial3D.new()
-	m.albedo_color = color.lightened(0.3)
+	m.albedo_color = color.lightened(0.3 + 0.25 * stage)
 	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = 3.0
+	m.emission = color.lerp(Color(1.0, 0.95, 0.85), 0.3 * stage)
+	m.emission_energy_multiplier = 3.0 + 2.0 * stage
 	mi.material_override = m
 	add_child(mi)
+	if ramp_stage >= 1 and AbilityFx.enabled():
+		# A spark trail behind charged bolts, thicker at the cap.
+		AbilityFx.particles(self, {"pos": Vector3.ZERO, "col": m.emission, "amount": 6 * ramp_stage,
+			"life": 0.25, "speed": 0.3, "size": sphere.radius * 1.2})
 
 
 ## "caster" or "cannon" for a minion's shot, else "".
@@ -158,6 +174,8 @@ func _process(delta: float) -> void:
 	var d := to.length()
 	var step := speed * delta
 	if d <= step + 0.1:
+		if splash_radius > 0.0:
+			_splash_fx()
 		if visual_only:
 			queue_free()
 			return
@@ -172,6 +190,8 @@ func _process(delta: float) -> void:
 			if not echoes.is_empty():
 				src.spawn_echoes(target, damage, echoes)
 		Unit.pending_source = was_source
+		if splash_radius > 0.0:
+			_splash(src)
 		queue_free()
 	else:
 		if _visual != null:
@@ -183,3 +203,36 @@ func _process(delta: float) -> void:
 				and Construct.blocks(source.team, before, global_position, visual_only):
 			Construct.spark_at(global_position, color)
 			queue_free()
+
+
+## A tower bolt at the ramp cap: hits the other enemy Voyagers, pets and
+## minions within splash_radius of the target for splash_share of its damage
+## (structures, wards and monsters are left out).
+func _splash(src) -> void:
+	if src == null or splash_share <= 0.0:
+		return
+	var at: Vector3 = target.global_position
+	var team: int = src.team
+	for u in Game.enemies_of(team):
+		if u == target or u.is_structure or u.is_ward or u.is_monster or u.team == Game.TEAM_NEUTRAL:
+			continue
+		if Game.flat_dist(at, u.global_position) > splash_radius + u.radius:
+			continue
+		u.take_damage(damage * splash_share, src, damage_type)
+
+
+## The splash's look and sound, where the bolt lands (online too: the
+## client's visual copy of the bolt lands at the same spot).
+func _splash_fx() -> void:
+	var at: Vector3 = target.global_position
+	Game.emit_fx("tower_splash", target, Vector3(at.x, 0.0, at.z), {"radius": splash_radius, "source": source})
+	if not AbilityFx.enabled():
+		return
+	var root := AbilityFx.spawn_root(Vector3(at.x, 0.0, at.z), 0.8)
+	if root == null:
+		return
+	var hot := color.lerp(Color(1.0, 0.95, 0.85), 0.5)
+	AbilityFx.shock_ring(root, Vector3.ZERO, hot, splash_radius, 0.45, 0.16)
+	AbilityFx.shock_ring(root, Vector3.ZERO, color, splash_radius * 0.7, 0.35, 0.08)
+	AbilityFx.flash(root, Vector3(0, 1.0, 0), hot, 2.2, 0.3)
+	AbilityFx.nova(root, Vector3(0, 0.4, 0), color, splash_radius * 0.6, 0.35)

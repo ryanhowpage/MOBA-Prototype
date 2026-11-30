@@ -138,6 +138,10 @@ static var _cached: BotTuning = null
 ## The team defends its own structure when this many visible enemy
 ## champions stand near it.
 @export var defend_structure_enemies := 2
+## A tower that has turned on it with its damage ramp going (shot 2 or
+## later, data/tower_rules.gd) is only tanked to finish it off at this much
+## health or more (otherwise half health is enough).
+@export_range(0.3, 1.0) var tower_ramp_stay_hp := 0.75
 
 @export_group("Jungle")
 ## Seconds of travel a camp on the enemy's side counts as costing extra.

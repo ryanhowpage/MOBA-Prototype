@@ -3,6 +3,18 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Towers ramp up on Voyagers",
+			"notes": [
+				"Towers now hit harder with each shot in a row at Voyagers: 150, then 210, then 270 energy damage from the third shot on. The ramp follows the tower, not the target, so it keeps going if the tower switches to another Voyager.",
+				"At full ramp (third shot and on) tower bolts also splash: other enemy Voyagers, pets and minions within 2.5 m of the target take half the shot's damage (135).",
+				"The ramp drops back to 150 after 2 shots in a row at minions, or 5 seconds without a shot at a Voyager, whichever comes first.",
+				"Charged bolts grow bigger and hotter, with a spark trail and a heavier shot sound at each step. A full-ramp bolt bursts with a shockwave and its own blast sound on impact.",
+				"Bots step out of the splash when a full-ramp tower shoots a teammate next to them, and only tank a ramping tower to finish it off when they are healthy.",
+				"Fix: online, tower shots now play their sound (they were silent)."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Lane minions are animated",
 			"notes": [
 				"Melee minions rear back and open their blades on the wind-up, then lunge and scissor the blades shut when they hit.",

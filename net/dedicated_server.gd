@@ -2098,8 +2098,15 @@ func _shot_effect(n) -> Dictionary:
 		if dst_id == 0:
 			return {}
 		var team: int = n.source.team if src_id != 0 else -1
-		return {"team": team, "x": pos.x, "z": pos.z, "fx": {"k": "proj", "src": src_id, "dst": dst_id,
-			"speed": n.speed, "col": n.color, "x": pos.x, "y": pos.y, "z": pos.z}}
+		var proj := {"k": "proj", "src": src_id, "dst": dst_id,
+			"speed": n.speed, "col": n.color, "x": pos.x, "y": pos.y, "z": pos.z}
+		# A ramping tower bolt (stage, and its splash radius at the cap).
+		# Additive keys: an older client draws a plain bolt.
+		if n.ramp_stage >= 0:
+			proj["rs"] = n.ramp_stage
+		if n.splash_radius > 0.0:
+			proj["spl"] = n.splash_radius
+		return {"team": team, "x": pos.x, "z": pos.z, "fx": proj}
 	var range_left: float = n.max_range - n._traveled
 	if range_left <= 0.0:
 		return {}
