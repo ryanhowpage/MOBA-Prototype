@@ -1,0 +1,2 @@
+# Public address of the BETA test server (a separate Vultr instance, UDP 7778).
+# Not secret. Empty until the server exists; the Check BETA server workflow reads it.

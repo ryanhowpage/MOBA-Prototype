@@ -1,6 +1,6 @@
-# Ryan's Relay dedicated server. The VPS runs one instance:
-#   moba-server@main  -> /opt/moba/main, settings in /etc/moba/main.env (port 7777)
-# (BETA is hosted on Ryan's own PC, not here.)
+# Ryan's Relay dedicated server. Each VPS runs one instance:
+#   moba-server@main  -> /opt/moba/main, settings in /etc/moba/main.env (port 7777), the LIVE box
+#   moba-server@beta  -> /opt/moba/beta, settings in /etc/moba/beta.env (port 7778), the BETA test box
 # Installed by setup-vps.sh. Start / stop / logs:
 #   sudo systemctl restart moba-server@main
 #   journalctl -u moba-server@main -f

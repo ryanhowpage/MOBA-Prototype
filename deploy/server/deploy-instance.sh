@@ -8,7 +8,7 @@
 # after putting the previous build back.
 set -euo pipefail
 INST="$1"; NEW="$2"; WAIT="${3:-900}"
-case "$INST" in main) ;; *) echo "instance must be main"; exit 2;; esac
+case "$INST" in main|beta) ;; *) echo "instance must be main or beta"; exit 2;; esac
 DIR=/opt/moba/$INST
 UNIT=moba-server@$INST
 [ -s "$NEW" ] || { echo "no build at $NEW"; exit 2; }
