@@ -30,6 +30,8 @@ var _gold_popups: CheckBox
 var _leave_match: Button
 ## Settings > Camera switches, key -> CheckBox.
 var _camera_boxes := {}
+## Settings > Camera "Portrait Position" dropdown (Display.PORTRAIT_PLACES).
+var _portrait_place: OptionButton
 
 
 func _ready() -> void:
@@ -142,6 +144,21 @@ func _ready() -> void:
 		cb.toggled.connect(func(on: bool) -> void: Display.set_camera_option(key, on))
 		cam_grid.add_child(cb)
 		_camera_boxes[key] = cb
+	var place_row := HBoxContainer.new()
+	place_row.add_theme_constant_override("separation", 14)
+	box.add_child(place_row)
+	var place_label := Label.new()
+	place_label.text = "Portrait Position"
+	place_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	place_row.add_child(place_label)
+	_portrait_place = OptionButton.new()
+	for i in Display.PORTRAIT_PLACE_NAMES.size():
+		_portrait_place.add_item(Display.PORTRAIT_PLACE_NAMES[i], i)
+	_portrait_place.select(maxi(Display.PORTRAIT_PLACES.find(Display.portrait_place), 0))
+	_portrait_place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_portrait_place.tooltip_text = "Where the ally portraits sit: in a row above the minimap, or in a column on the left or right edge of the screen."
+	_portrait_place.item_selected.connect(func(i: int) -> void: Display.set_portrait_place(Display.PORTRAIT_PLACES[i]))
+	place_row.add_child(_portrait_place)
 
 	box.add_child(_heading("Audio"))
 

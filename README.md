@@ -313,7 +313,7 @@ lobby and the next draft.
 | Mouse wheel | Zoom |
 | Left-click / drag on the minimap | Move the camera there (locked: it goes back to your Voyager when you let go; unlocked: it stays) |
 | Right-click on the minimap | Move your Voyager there (hold and drag to steer) |
-| Alt + 1-4 (hold) or hold left-click on an ally portrait | Look at that ally (portraits sit left of the top bar; let go to look back) |
+| Alt + 1-4 (hold) or hold left-click on an ally portrait | Look at that ally (portraits sit above the minimap or on a screen edge: Settings > Camera > Portrait Position; let go to look back) |
 | Backspace (hold) | Look at the newest alert: a team ping or an ally in trouble (Jump To Alert, off by default) |
 | Settings (F10) > Camera | Switch each camera extra on or off: Ally Camera Keys, Ally Portraits, Jump To Alert (off), Smooth Camera Return (off: the camera glides back after a teleport, respawn or look elsewhere), Off-Screen Ally Arrows (edge arrows to allies under 35% health taking damage) and Teleport Landing Preview (the camera shows where your base teleport or Relay Transit lands). Test: `godot --headless --path . res://tests/camera_controls_smoke.tscn` |
 | V (tap) or Alt + left-click | Quick ping "Look here" at the cursor, on the ground or the minimap |

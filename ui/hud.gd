@@ -22,7 +22,7 @@ var enemy = null
 var online := false
 
 var _top: TopBar
-## Settings > Camera: ally portraits beside the top bar, edge arrows.
+## Settings > Camera: ally portraits (above the minimap or on a screen edge), edge arrows.
 var _portraits: AllyPortraits
 var _arrows: OffscreenArrows
 var _panel: ChampionPanel
@@ -85,13 +85,15 @@ func _ready() -> void:
 	var bar := TopBar.bar_size()
 	var half_w := bar.x / 2.0
 	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -half_w, 0, half_w, bar.y)
-	# Settings > Camera extras: ally portraits just left of the top bar (hold
+	# Settings > Camera extras: ally portraits (placed by _place_portraits; hold
 	# one to look at that ally) and edge arrows to allies in trouble.
 	_arrows = OffscreenArrows.new()
 	add_child(_arrows)
 	_portraits = AllyPortraits.new()
 	add_child(_portraits)
-	_anchor(_portraits, 0.5, 0.0, 0.5, 0.0, -half_w - 8 - AllyPortraits.SIZE.x, 6, -half_w - 8, 6 + AllyPortraits.SIZE.y)
+	Display.portrait_place_changed.connect(func(_p: String) -> void:
+		_place_portraits()
+		_place_feed())
 
 	_panel = ChampionPanel.new()
 	_panel.champ = champ
@@ -136,6 +138,7 @@ func _ready() -> void:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -246, -246, -16, -16)
 	else:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
+	_place_portraits()
 
 	_feed = KillFeed.new()
 	add_child(_feed)
@@ -348,6 +351,27 @@ func _join_keys(keys: Array) -> String:
 	return " ".join(keys) if keys.size() > 2 else "/".join(keys)
 
 
+## Puts the ally portraits where Settings > Camera > Portrait Position says:
+## a row just above the minimap, or a column on the left edge (below the
+## team buff and relic panels) or the right edge (between the kill feed and
+## the minimap).
+func _place_portraits() -> void:
+	if _portraits == null:
+		return
+	var place := Display.portrait_place
+	_portraits.vertical = place != "minimap"
+	var v := AllyPortraits.VSIZE
+	match place:
+		"left":
+			_anchor(_portraits, 0.0, 0.5, 0.0, 0.5, 12, -v.y / 2.0 + 40, 12 + v.x, v.y / 2.0 + 40)
+		"right":
+			_anchor(_portraits, 1.0, 0.5, 1.0, 0.5, -12 - v.x, -v.y / 2.0 - 24, -12, v.y / 2.0 - 24)
+		_:
+			var s := AllyPortraits.SIZE
+			var top := _minimap.offset_top if _minimap != null else -262.0
+			_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
+
+
 ## Keeps the kill feed just under the controls reminder, whatever its height,
 ## and inside the window: never wider than the screen, never down into the
 ## minimap. In a short window it gets fewer lines (KillFeed drops the oldest).
@@ -362,6 +386,10 @@ func _place_feed() -> void:
 	if _minimap != null and _minimap.visible:
 		# The minimap's top edge, measured from the top of the window.
 		bottom = minf(bottom, screen.y + _minimap.offset_top - 10.0)
+	if _portraits != null and Display.portrait_place != "left" \
+			and (Display.camera_option("ally_portraits") or AllyPortraits.distress_call()):
+		# Ally portraits above the minimap or on the right edge: stop above them.
+		bottom = minf(bottom, screen.y * _portraits.anchor_top + _portraits.offset_top - 10.0)
 	bottom = minf(bottom, screen.y - 16.0)
 	# A tall controls reminder in a short window: pull the feed up over it
 	# rather than lose it, keeping room for at least two lines.
@@ -535,7 +563,7 @@ func ping_wheel_open() -> bool:
 
 ## World point under screen point `m` if it is over the minimap, else null
 ## (so a ping can be dropped on the minimap).
-## The ally whose portrait (beside the top bar) or off-screen arrow is under
+## The ally whose portrait or off-screen arrow is under
 ## screen point `m`, or null. Global abilities (Lagrange's W and R) aim there.
 func ally_under(m: Vector2):
 	if _portraits != null and _portraits.visible and _portraits.get_global_rect().has_point(m):

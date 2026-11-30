@@ -124,6 +124,7 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	# Perihelion, Equinox and Parsec.
 	"orbit_lock": "cast_hook", "parry": "cast_shield", "even_scales": "cast_field",
 	"long_jump": "cast_engage_dash", "flare_aura": "cast_area",
+	"lock_point": "cast_area", "co_orbit": "cast_ally_shield", "mooring_line": "cast_hook", "transfer_orbit": "cast_engage_dash",
 	# Photon, Albedo and Mirage.
 	"mirror": "cast_shield", "mirror_step": "cast_blink", "laser": "cast_skillshot",
 	"mirror_plate": "cast_shield", "dome": "cast_field", "decoy": "cast_blink",

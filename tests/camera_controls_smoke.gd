@@ -185,11 +185,31 @@ func _run() -> void:
 
 	print("\n== Ally portraits")
 	await _frames(2)
-	_check(hud._portraits.visible, "ally portraits show beside the top bar")
+	_check(hud._portraits.visible, "ally portraits show")
+	_check(Display.portrait_place == "minimap", "portraits start above the minimap")
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var m_rect: Rect2 = hud._minimap.get_global_rect()
 	var p_rect: Rect2 = hud._portraits.get_global_rect()
-	var t_rect: Rect2 = hud._top.get_global_rect()
-	_check(p_rect.end.x <= t_rect.position.x and p_rect.position.x >= 16.0 + ObjectiveTimersPanel.WIDTH,
-		"they sit between the objective timers and the top bar (%s)" % p_rect)
+	_check(p_rect.end.y <= m_rect.position.y and p_rect.position.y >= m_rect.position.y - 70.0 \
+			and absf(p_rect.end.x - m_rect.end.x) < 1.0 and not p_rect.intersects(hud._feed.get_global_rect()),
+		"above the minimap: a row right over it, clear of the kill feed (%s, minimap %s)" % [p_rect, m_rect])
+	Display.set_portrait_place("left")
+	await _frames(2)
+	p_rect = hud._portraits.get_global_rect()
+	_check(hud._portraits.vertical and p_rect.position.x < 20.0 and p_rect.size.y > p_rect.size.x * 3.0 \
+			and p_rect.end.y < screen.y - 8.0, "Left Edge: a column on the left edge (%s)" % p_rect)
+	var a_first = hud._portraits._allies()[0]
+	_check(hud._portraits._index_at(hud._portraits._slot_rect(0, 1).get_center()) == 0 and a_first != null,
+		"in a column, clicking the first slot finds the first ally")
+	Display.set_portrait_place("right")
+	await _frames(2)
+	p_rect = hud._portraits.get_global_rect()
+	m_rect = hud._minimap.get_global_rect()
+	_check(p_rect.end.x > screen.x - 20.0 and p_rect.end.y <= m_rect.position.y and not p_rect.intersects(hud._feed.get_global_rect()),
+		"Right Edge: a column on the right edge, above the minimap and clear of the kill feed (%s)" % p_rect)
+	Display.set_portrait_place("minimap")
+	await _frames(2)
+	_check(not hud._portraits.vertical, "back above the minimap it is a row again")
 	hud._portraits._hold(a1)
 	await _frames(3)
 	_check(_near(cam._focus, a1.global_position), "holding a portrait looks at that ally")
@@ -231,6 +251,15 @@ func _run() -> void:
 		settings._camera_boxes["smooth_return"].button_pressed = false
 		_check(not Display.camera_option("smooth_return"), "unticking a box switches the option off")
 		settings._camera_boxes["smooth_return"].button_pressed = true
+	_check(settings._portrait_place != null and settings._portrait_place.item_count == 3 \
+			and settings._portrait_place.get_item_text(0) == "Above Minimap", "Settings has a Portrait Position dropdown with three choices")
+	settings._portrait_place.select(2)
+	settings._portrait_place.item_selected.emit(2)
+	_check(Display.portrait_place == "right", "picking Right Edge moves the portraits there")
+	Display.portrait_place = "minimap"
+	Display.load_settings()
+	_check(Display.portrait_place == "right", "the portrait position saves and loads back")
+	Display.set_portrait_place("minimap")
 	_opt("offscreen_arrows", false)
 	Display.camera_options["offscreen_arrows"] = true
 	Display.load_settings()

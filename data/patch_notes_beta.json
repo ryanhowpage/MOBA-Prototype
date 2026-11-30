@@ -50,7 +50,7 @@
 			"title": "New camera controls, each switchable in Settings",
 			"notes": [
 				"New: hold Alt + 1-4 to look at each ally; let go to look back. The keys are under Camera in Key Bindings.",
-				"New: your allies' portraits sit left of the top bar, with health bars. Hold left-click on one to look at that ally. A portrait pulses red while that ally is in trouble (under 35% health and taking damage).",
+				"New: your allies' portraits, with health bars, sit in a row above the minimap. Settings > Camera > Portrait Position moves them to a column on the left or right edge of the screen instead. Hold left-click on one to look at that ally. A portrait pulses red while that ally is in trouble (under 35% health and taking damage).",
 				"New: an arrow on the screen edge points to each ally in trouble who is off screen.",
 				"New: while you channel a base teleport or Relay Transit, the camera shows where you will land.",
 				"New, off by default: hold Backspace to look at the newest alert (a team ping or an ally in trouble).",
