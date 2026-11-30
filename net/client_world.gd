@@ -96,6 +96,7 @@ func _boot() -> void:
 		return
 	Game.world = self
 	Game.spectating = watching
+	LeavePrompt.preload_menu()
 	FxDirector.attach(self, true)
 	var combat_text := CombatText.attach(self, true)
 	_build_environment()
@@ -173,7 +174,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var why := "This stops the server you are hosting." if net.hosted_pid > 0 \
 			else "You stop spectating." if Game.spectating else "A bot takes over your Voyager."
 		_leave.message = "Leave the online match?\n" + why
-		_leave.confirmed.connect(func() -> void: _back_to_menu(""))
+		_leave.confirmed.connect(func() -> void:
+			if not _back_to_menu(""):
+				_leave.fail())
+		_leave.quit_action = func() -> void:
+			if net != null:
+				net.leave()
 		_leave.tree_exited.connect(func() -> void: _leave = null)
 		add_child(_leave)
 	elif Keybinds.pressed(event, "pause_match") and not Game.game_over and not net.replaying:
@@ -1209,8 +1215,24 @@ func _on_disconnected() -> void:
 	_back_to_menu("Lost connection to the server.")
 
 
-func _back_to_menu(notice: String) -> void:
+## Leaves the server and goes to the main menu. If the menu can't be loaded
+## (the game's files were replaced while it ran), stays connected, so the
+## player can keep playing, shows why with Quit to Desktop, and returns false.
+func _back_to_menu(notice: String) -> bool:
+	var menu := LeavePrompt.menu_scene()
+	if menu == null:
+		push_error("ClientWorld: can't load %s to leave the match" % MENU_SCENE)
+		if _leave == null:
+			_leave = LeavePrompt.new()
+			_leave.quit_action = func() -> void:
+				if net != null:
+					net.leave()
+			_leave.tree_exited.connect(func() -> void: _leave = null)
+			_leave.fail(((notice + "\n") if notice != "" else "") + LeavePrompt.FAIL_TEXT)
+			add_child(_leave)
+		return false
 	if net != null:
 		net.leave()
 	MainMenu.notice = notice
-	get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
+	get_tree().change_scene_to_packed.call_deferred(menu)
+	return true
