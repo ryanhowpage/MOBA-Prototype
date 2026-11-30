@@ -84,6 +84,12 @@ const MOTIFS := {
 	"jets": {"tex": "spark", "tex2": "star", "g": Vector3.ZERO, "size": 0.12, "life": 0.45, "speed": 6.0, "radial": 4.0},
 	# Solstice: slow-rising sun stars and frost-like moon flakes.
 	"solar": {"tex": "star", "tex2": "flake", "g": Vector3(0, 0.8, 0), "size": 0.2, "life": 1.1, "speed": 1.2, "spin": true, "grow": 1.3},
+	# Ansible: paired link glyphs drawn toward each other.
+	"entangle": {"tex": "link", "tex2": "dot", "g": Vector3.ZERO, "size": 0.17, "life": 0.7, "speed": 1.4, "radial": -2.5, "spin": true},
+	# Lyra: carrier chevrons riding out on rings.
+	"carrier": {"tex": "chevron", "tex2": "ring", "g": Vector3(0, 0.3, 0), "size": 0.18, "life": 0.6, "speed": 1.6, "grow": 1.8},
+	# Orrery: little worlds and orbit rings flung outward.
+	"orbits": {"tex": "dot", "tex2": "ring", "g": Vector3.ZERO, "size": 0.16, "life": 0.9, "speed": 1.1, "radial": 2.0},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).

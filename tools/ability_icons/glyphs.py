@@ -1012,6 +1012,64 @@ GLYPHS.update({
   RING(64, 84, 26, 3, "ACC") + RING(64, 84, 14, 2, "WHT", "3 4")
   + S('<path d="M56,14 L72,14 L72,44 L80,44 L64,62 L48,44 L56,44 Z"/>', 3)
   + L('<path d="M30,30 L40,40 M98,30 L88,40"/>', 2.4),
+# ---------------------------------------------------------------- Ansible
+# Drifter comms: paired orbs, link lines, dishes.
+"ansible_passive":
+  S('<circle cx="40" cy="64" r="13"/>', 3) + S('<circle cx="88" cy="64" r="13"/>', 3)
+  + L('<path d="M53,64 L75,64"/>', 3, "WHT") + DOT(40, 64, 4) + DOT(88, 64, 4)
+  + RING(64, 64, 40, 1.4, "ACC", "3 6"),
+"ansible_q":
+  S('<path d="M22,96 Q22,60 52,48 L58,58 Q36,70 36,96 Z"/>', 3)
+  + L('<path d="M52,48 L100,28"/>', 3, "ACC") + HALO(100, 28, 12) + DOT(100, 28, 6)
+  + L('<path d="M78,52 Q88,42 84,30 M88,62 Q104,48 98,26"/>', 2, "WHT"),
+"ansible_w":
+  S(f'<path d="{SHIELD}" transform="translate(44,66) scale(0.55) translate(-64,-64)"/>', 3)
+  + S(f'<path d="{SHIELD}" transform="translate(86,66) scale(0.55) translate(-64,-64)"/>', 3)
+  + L('<path d="M54,62 L76,62"/>', 2.6, "WHT") + DOT(64, 62, 4, "ACC"),
+"ansible_e":
+  S('<circle cx="34" cy="82" r="12"/>', 3) + S('<circle cx="94" cy="46" r="12"/>', 3)
+  + arrow(44, 72, 82, 44, 3, "ACC", 8) + arrow(84, 56, 46, 84, 3, "WHT", 8),
+"ansible_r":
+  HALO(64, 64, 28) + S('<circle cx="42" cy="64" r="11"/>', 3) + S('<circle cx="86" cy="64" r="11"/>', 3)
+  + L('<path d="M42,64 C54,40 74,88 86,64"/>', 2.6, "ACC") + L('<path d="M42,64 C54,88 74,40 86,64"/>', 2.6, "WHT")
+  + RING(64, 64, 44, 1.6, "ACC", "6 4"),
+# ---------------------------------------------------------------- Lyra
+# Halcyon signal-keeper: lyre, carrier chevrons, broadcast rings.
+"lyra_passive":
+  L('<path d="M30,84 L44,70 L58,84 M58,70 L72,56 L86,70"/>', 3, "ACC")
+  + L('<path d="M70,98 L84,84 L98,98"/>', 3, "WHT") + RING(64, 64, 42, 1.4, "ACC", "2 5"),
+"lyra_q":
+  S('<circle cx="24" cy="92" r="9"/>', 3) + S('<circle cx="64" cy="44" r="9"/>', 3) + S('<circle cx="104" cy="88" r="9"/>', 3)
+  + L('<path d="M30,84 Q44,52 58,48 M70,48 Q88,52 98,80"/>', 2.6, "ACC") + DOT(64, 44, 4) + DOT(104, 88, 3, "ACC"),
+"lyra_w":
+  ZONE(64, 84, 42, 15) + L('<path d="M34,66 L48,54 L62,66 M54,66 L68,54 L82,66 M74,66 L88,54 L102,66"/>', 3, "ACC")
+  + arrow(64, 46, 64, 22, 3, "WHT", 7),
+"lyra_e":
+  S('<rect x="18" y="52" width="92" height="24" rx="6"/>', 3)
+  + L('<path d="M26,64 L34,56 L42,72 L50,56 L58,72 L66,56 L74,72 L82,56 L90,72 L98,64"/>', 2.4, "WHT")
+  + L('<path d="M40,40 L88,88"/>', 3.4, "ACC"),
+"lyra_r":
+  S('<path d="M52,100 L52,52 Q52,34 64,34 Q76,34 76,52 L76,100 Z"/>', 3) + L('<path d="M58,42 L58,96 M64,40 L64,96 M70,42 L70,96"/>', 1.4, "WHT")
+  + RING(64, 52, 30, 2, "ACC", "6 4") + RING(64, 52, 44, 1.6, "ACC", "2 6"),
+# ---------------------------------------------------------------- Orrery
+# Clockwork system: planets on brass arms, gears, orbit rings.
+"orrery_passive":
+  RING(64, 64, 34, 2, "ACC", "4 4") + HALO(64, 64, 14) + DOT(64, 64, 8)
+  + S('<circle cx="98" cy="64" r="8"/>', 3) + S('<circle cx="40" cy="40" r="6"/>', 3),
+"orrery_q":
+  S(f'<path d="{SHIELD}" transform="translate(76,68) scale(0.62) translate(-64,-64)"/>', 3)
+  + S('<circle cx="30" cy="40" r="10"/>', 3) + L('<path d="M40,44 Q56,46 62,54"/>', 2.6, "ACC")
+  + RING(76, 68, 34, 1.6, "WHT", "3 5"),
+"orrery_w":
+  L('<path d="M20,64 L108,64"/>', 1.6, "WHT") + S('<circle cx="30" cy="64" r="9"/>', 3) + S('<circle cx="56" cy="64" r="11"/>', 3)
+  + S('<circle cx="84" cy="64" r="8"/>', 3) + arrow(92, 64, 116, 64, 3, "ACC", 7) + DOT(56, 64, 4, "ACC"),
+"orrery_e":
+  RING(64, 64, 30, 2.4, "ACC") + L('<path d="M94,64 A30,30 0 0 1 64,94"/>', 4, "WHT")
+  + S('<circle cx="94" cy="64" r="8"/>', 3) + S('<circle cx="34" cy="64" r="8"/>', 3)
+  + L('<path d="M24,40 L36,46 M104,88 L92,82"/>', 2.4, "ACC"),
+"orrery_r":
+  HALO(64, 64, 16) + DOT(64, 64, 9) + RING(64, 64, 24, 1.6, "ACC") + RING(64, 64, 38, 1.6, "ACC", "4 3") + RING(64, 64, 52, 1.4, "WHT", "2 6")
+  + S('<circle cx="88" cy="64" r="6"/>', 2.6) + S('<circle cx="37" cy="37" r="6"/>', 2.6) + S('<circle cx="64" cy="116" r="5"/>', 2.6),
 })
 
 # Oort, Gyre and Cinder (roadmap Voyagers, BETA).

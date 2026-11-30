@@ -253,6 +253,33 @@ def m_starlight(P, s):  # Lodestar: a bright rising star chime over a soft pad
     return mix(pad, chimes)
 
 
+def m_entangle(P, s):  # Ansible: two paired pings answering each other
+    d = 0.36
+    a = fm(np.full(int(SR * 0.12), 1320.0), 1.5, 1.2) * perc(int(SR * 0.12), decay=0.03)
+    b = fm(np.full(int(SR * 0.12), 1980.0), 1.5, 1.2) * perc(int(SR * 0.12), decay=0.03)
+    hum = osc(np.full(int(SR * d), 220.0), shape="sine") * (0.5 + 0.5 * np.sin(phase(np.full(int(SR * d), 7.0)))) \
+        * env(int(SR * d), 0.03, 0.15, 0.4, 0.12) * 0.15
+    return mix(at(a, 0.0), at(b, 0.11), at(a * 0.6, 0.22), hum) * 0.45
+
+
+def m_carrier(P, s):  # Lyra: a plucked carrier string over a tuning whistle
+    d = 0.4
+    n = int(SR * d)
+    pluck = mix(*[at(osc(np.full(int(SR * 0.3), f), shape="tri") * perc(int(SR * 0.3), decay=0.08), t)
+                  for f, t in [(880, 0.0), (1108, 0.05), (1318, 0.1)]]) * 0.35
+    whistle = osc(sweep(2400, 2700, d), shape="sine") * env(n, 0.05, 0.15, 0.3, 0.15) * 0.08
+    return mix(pluck, whistle)
+
+
+def m_orbits(P, s):  # Orrery: clockwork ticks and a slow brass orbit hum
+    d = 0.42
+    n = int(SR * d)
+    ticks = mix(*[at(bandpass(noise(0.015), 3000, 7000) * perc(int(SR * 0.015), decay=0.003), t)
+                  for t in (0.0, 0.07, 0.14, 0.21, 0.28)]) * 0.5
+    hum = fm(sweep(330, 360, d), 2.0, 0.6) * env(n, 0.05, 0.2, 0.4, 0.15) * 0.18
+    return mix(ticks, hum)
+
+
 def m_drones(P, s):  # Corvid: a swarm of tiny rotors buzzing past
     d = 0.35
     n = int(SR * d)
@@ -447,6 +474,9 @@ PROFILES = {
     "oort":     dict(pitch=0.7, wave="tri", band=(1800, 7000), grit=0, tail=0.45, motif=m_icebelt, mg=0.9),
     "gyre":     dict(pitch=0.8, wave="fm", fmr=0.5, band=(400, 3000), grit=0, tail=0.4, motif=m_storm, mg=0.9),
     "cinder":   dict(pitch=1.1, wave="saw", band=(1200, 6000), grit=4, tail=0.15, motif=m_burn, mg=0.9),
+    "ansible":  dict(pitch=1.15, wave="fm", fmr=1.5, band=(2000, 8000), grit=2, tail=0.25, motif=m_entangle, mg=0.9),
+    "lyra":     dict(pitch=1.2, wave="tri", band=(2500, 9000), grit=0, tail=0.35, motif=m_carrier, mg=0.9),
+    "orrery":   dict(pitch=0.9, wave="fm", fmr=2.0, band=(1500, 6000), grit=0, tail=0.3, motif=m_orbits, mg=0.9),
 }
 
 
@@ -937,6 +967,77 @@ def k_dual(P, d):
     return mix(hi * env(n, 0.05, d * 0.3, 0.6, d * 0.4), at(lo * env(n, 0.1, d * 0.3, 0.6, d * 0.4), 0.08)) * 0.6
 
 
+def k_swap(P, d):
+    """Trading places (Ansible's Swap): a tone that splits in two and the
+    halves cross over, one rising, one falling, with a click at the crossing."""
+    n = int(SR * d)
+    up = V(P, sweep(300, 1200, d)) * env(n, 0.01, d * 0.5, 0.3, d * 0.3) * 0.4
+    down = V(P, sweep(1200, 300, d)) * env(n, 0.01, d * 0.5, 0.3, d * 0.3) * 0.4
+    click = at(N(P, 0.03) * perc(int(SR * 0.03), decay=0.006), d * 0.5)
+    return mix(up, down, click)
+
+
+def k_entangle(P, d):
+    """Two lives tied together (Quantum Pair): two detuned drones that beat
+    against each other and slowly lock into one, under paired chimes."""
+    n = int(SR * d)
+    a = V(P, np.full(n, 220.0))
+    b = V(P, sweep(212, 220, d))
+    lock = env(n, 0.1, d * 0.4, 0.6, d * 0.4)
+    chimes = mix(*[at(fm(np.full(int(SR * 0.3), f), 2.0, 1.0) * perc(int(SR * 0.3), decay=0.08), t)
+                   for f, t in [(880, 0.05), (880, 0.35), (1320, 0.6)]]) * 0.3
+    return mix((a + b) * lock * 0.35, chimes)
+
+
+def k_bounce(P, d):
+    """A signal bouncing (Carrier): three quick pinging hops, each a little
+    higher, with a carrier whoosh between them."""
+    hops = mix(*[at(V(P, sweep(700 + 250 * k, 1400 + 250 * k, 0.1)) * perc(int(SR * 0.1), decay=0.035) * 0.55, k * 0.11)
+                 for k in range(3)])
+    n = int(SR * d)
+    whoosh = lp2(noise(d), 2500) * np.sin(np.linspace(0, np.pi, n)) * 0.25
+    return mix(hops, whoosh)
+
+
+def k_broadcast(P, d):
+    """Going on the air (Broadcast): a rising carrier sweep that opens into
+    a wide shimmering chord, with a radio squelch at the start."""
+    n = int(SR * d)
+    squelch = crush(bandpass(noise(0.12), 1500, 6000), 5, 3) * perc(int(SR * 0.12), decay=0.04) * 0.5
+    sweep_up = V(P, sweep(200, 900, d * 0.5)) * env(int(SR * d * 0.5), 0.02, d * 0.3, 0.6, 0.05) * 0.35
+    chord = sum(V(P, f, d) * (0.7 ** i) for i, f in enumerate([440, 554, 659, 880])) \
+        * (1 + 0.2 * np.sin(phase(np.full(n, 6.0)))) * env(n, d * 0.35, d * 0.3, 0.4, d * 0.3) * 0.3
+    return mix(squelch, sweep_up, chord)
+
+
+def k_align(P, d):
+    """Planets lining up and firing (Align): ratchet clicks as they line up,
+    then a volley of three bright launches."""
+    clicks = mix(*[at(bandpass(noise(0.015), 2500, 7000) * perc(int(SR * 0.015), decay=0.003), k * 0.03) for k in range(5)])
+    shots = mix(*[at(V(P, sweep(1800, 600, 0.15)) * perc(int(SR * 0.15), decay=0.05) * 0.5, 0.17 + k * 0.05) for k in range(3)])
+    return mix(clicks * 0.8, shots)
+
+
+def k_orbit_spin(P, d):
+    """Planets whirling up (Spin): a winding clockwork ratchet that speeds up
+    into a whirring hum."""
+    n = int(SR * d)
+    times = np.cumsum(np.linspace(0.06, 0.015, 18))
+    ratchet = mix(*[at(bandpass(noise(0.012), 2500, 7000) * perc(int(SR * 0.012), decay=0.003), float(t)) for t in times if t < d])
+    whirr = V(P, sweep(150, 600, d)) * (0.6 + 0.4 * np.sin(phase(sweep(4.0, 30.0, d)))) * env(n, 0.05, d * 0.6, 0.4, d * 0.3) * 0.3
+    return mix(ratchet * 0.7, whirr)
+
+
+def k_orrery(P, d):
+    """The whole system unfolding (Grand Orrery): a deep brass bell, then
+    gears turning and a rising chord as planets spread out."""
+    n = int(SR * d)
+    bell = fm(np.full(n, 165.0), 1.4, 4.0 * perc(n, decay=0.2)) * perc(n, decay=0.5) * 0.45
+    gears = mix(*[at(bandpass(noise(0.02), 2000, 6000) * perc(int(SR * 0.02), decay=0.004), 0.1 + k * 0.06) for k in range(10)]) * 0.5
+    rise = sum(V(P, sweep(f, f * 1.5, d), None) * 0.25 for f in (220, 330))
+    return mix(bell, gears, rise * env(n, d * 0.3, d * 0.3, 0.3, d * 0.3))
+
+
 KINDS = {
     "skillshot": (k_skillshot, 0.34), "dash": (k_dash, 0.38), "area": (k_area, 0.55),
     "empower": (k_empower, 0.42), "shield": (k_shield, 0.7), "ally_shield": (k_shield, 0.7),
@@ -951,6 +1052,9 @@ KINDS = {
     "flashover": (k_flashover, 0.6), "burnout": (k_burnout, 0.55),
     "orbit_lock": (k_hook, 0.6), "parry": (k_guard, 0.6), "even_scales": (k_field, 0.9),
     "long_jump": (k_jump, 1.1), "flare_aura": (k_area, 0.7),
+    "ally_swap": (k_swap, 0.4), "quantum_pair": (k_entangle, 0.9), "bounce_signal": (k_bounce, 0.45),
+    "broadcast": (k_broadcast, 0.9), "planet_align": (k_align, 0.4), "planet_spin": (k_orbit_spin, 0.6),
+    "grand_orrery": (k_orrery, 0.9),
     "pet_leap": (k_engage, 0.5), "pet_frenzy": (k_haste, 0.5), "pet_heel": (k_shield, 0.7), "pet_grow": (k_area, 0.6),
     "supply_drop": (k_drop, 0.75), "sight_boost": (k_sonar, 0.7), "fortify": (k_fortify, 0.55),
     "ram": (k_ram, 0.55), "anchor": (k_anchor, 0.8), "gather": (k_gather, 0.6),
@@ -970,6 +1074,8 @@ OWN_ABILITIES = {
     "gyre": {"R": (k_redspot, 1.1)},
     # Backward escapes read as a recoil, not a forward dash.
     "tachyon": {"E": (k_blink, 0.3)},
+    # Lyra's Static is a silencing line, not Ion's storm: a short jam burst.
+    "lyra": {"E": (k_cone, 0.4)},
 }
 
 

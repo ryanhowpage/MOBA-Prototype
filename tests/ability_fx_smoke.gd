@@ -241,7 +241,7 @@ func _test_champion(d: ChampionData) -> void:
 			await _frames(2)
 		_events.clear()
 		var before := _fx_count()
-		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] else enemy.global_position
+		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
@@ -433,6 +433,14 @@ func _clear(u) -> void:
 func _set_status(u, id: String, on: bool) -> void:
 	var t := 3.0 if on else 0.0
 	match id:
+		"linked":
+			u.linked_time = t
+		"harmony":
+			u.harmony_time = t
+		"broadcasting":
+			u.broadcast_time = t
+		"orbit_spin":
+			u.orbit_spin_time = t
 		"stun":
 			u.stun_time = t
 		"slow":
@@ -562,6 +570,19 @@ func _test_online() -> void:
 	StatusFx.apply_extra_flags2(puppet, 0)
 	_clear(u)
 	StatusFx.apply_extra_flags(puppet, 0)
+	# Statuses in the second status word (StatusFx.FLAGS2).
+	for id in StatusFx.FLAGS2:
+		_clear(u)
+		_set_status(u, id, true)
+		StatusFx.apply_extra_flags2(puppet, StatusFx.extra_flags2(u))
+		var got2 := StatusFx.active(puppet)
+		var shown2 := []
+		for e in StatusFx.FLAGS2:
+			if got2.has(e):
+				shown2.append(e)
+		_check(shown2 == [id], "%s reaches online clients through flags2 (client shows %s)" % [id, shown2])
+		_set_status(u, id, false)
+	StatusFx.apply_extra_flags2(puppet, 0)
 	server.free()
 	# An effect event, as the server sends it and the client reads it.
 	_events.clear()

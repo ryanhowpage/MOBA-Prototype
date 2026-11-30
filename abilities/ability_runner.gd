@@ -54,6 +54,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	Unit.pending_crit = Crits.NONE
 	Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
 	accrete_from_hit(src, target)
+	CrewPassives.on_ability_damage(src, target, a, dealt)
 	apply_on_hit(target, a)
 	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a)
@@ -279,12 +280,16 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "%s offline" % caster.pet_name()
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
 		return "No target in range"
-	if a.kind in ["ally_stasis", "ally_dash", "ally_pull", "ally_link"] and ally_target(caster, point, a.cast_range) == caster:
+	if a.kind in ["ally_stasis", "ally_dash", "ally_pull", "ally_link", "ally_swap"] and ally_target(caster, point, a.cast_range) == caster:
 		return "No ally in range"
 	if a.kind == "belt_lend" and (ally_target(caster, point, a.cast_range) == caster or caster.get("belt") == null):
 		return "No ally in range"
 	if a.kind == "belt_grow" and caster.get("belt") == null:
 		return "No belt"
+	if a.kind == "quantum_pair" and CrewPassives.pair_target(caster, point, a) == null:
+		return "No ally in range"
+	if a.kind == "bounce_signal" and bounce_first(caster, point, a) == null:
+		return "No target in range"
 	if a.kind == "reform" and flock_target(caster, point, a) == null:
 		return "No marked enemy in range"
 	if a.kind == "flock_strike" and strike_target(caster, point, a.cast_range) == null:
@@ -630,7 +635,11 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"ally_shield":
 			var amount := scaled_damage(caster, a)
 			var main_t = ally_target(caster, point, a.cast_range, a.dash_to_ally)
-			for u in ally_recipients(caster, main_t, a):
+			if a.prefer_link:
+				main_t = CrewPassives.prefer_link(caster, main_t, a)
+			var shielded := ally_recipients(caster, main_t, a)
+			shielded.append_array(CrewPassives.broadcast_allies(caster, shielded))
+			for u in shielded:
 				var share := 1.0 if (u == main_t or (a.also_caster and u == caster)) else a.splash_share
 				_give_shield(u, ally_amount(caster, u, amount) * share, a.duration, caster)
 				if a.resist_buff > 0.0 and u.has_method("apply_resist_bonus"):
@@ -640,6 +649,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				if caster.has_method("note_buffed"):
 					caster.note_buffed(u, a.duration)
 				_ally_extras(u, a)
+				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 			if a.dash_to_ally and main_t != caster and is_instance_valid(main_t):
 				dash_to_unit(caster, main_t, maxf(a.speed, 10.0))
@@ -656,6 +666,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					u.heal(given, caster)
 				Relics.on_support(caster, u, "heal")
 				_ally_extras(u, a)
+				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
@@ -691,9 +702,14 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var t = caster
 			if a.cast_range > 0.0:
 				t = ally_target(caster, point, a.cast_range)
-			for u in ally_recipients(caster, t, a):
+			var sped := ally_recipients(caster, t, a)
+			if a.zone_radius > 0.0:
+				sped = haste_zone(caster, origin, dir, point, a)
+			sped.append_array(CrewPassives.broadcast_allies(caster, sped))
+			for u in sped:
 				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
 				_ally_extras(u, a)
+				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 			if a.lifesteal_buff_pct > 0.0 and caster.has_method("apply_lifesteal_buff"):
 				caster.apply_lifesteal_buff(a.lifesteal_buff_pct, a.duration, a.end_hp_cost_pct)
@@ -1025,6 +1041,32 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if caster.has_method("start_dual_stance"):
 				caster.start_dual_stance(a)
 			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+		"ally_swap":
+			var t = ally_target(caster, point, a.cast_range)
+			if t != caster:
+				swap_places(caster, t, a)
+		"quantum_pair":
+			var t = CrewPassives.pair_target(caster, point, a)
+			if t != null:
+				quantum_pair(caster, t, a)
+		"bounce_signal":
+			var t = bounce_first(caster, point, a)
+			if t != null:
+				bounce_hop(caster, caster.global_position + Vector3(0, 1.2, 0), t, a, scaled_damage(caster, a), a.bounces, [])
+				# Broadcast: every ally in reach also gets the signal's heal.
+				for u in CrewPassives.broadcast_allies(caster, [t]):
+					bounce_land(caster, u, a, scaled_damage(caster, a))
+		"broadcast":
+			broadcast(caster, a)
+		"planet_align":
+			PlanetOrbiter.fire_all(caster, a, scaled_damage(caster, a))
+		"planet_spin":
+			planet_spin(caster, a)
+		"grand_orrery":
+			for u in Game.units:
+				if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team:
+					PlanetOrbiter.grant(caster, u, a.planets, a.duration, a)
+					Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		_ when DuelKits.handles(a.kind):
 			DuelKits.execute(caster, a, point, dir)
 	_apply_cast_buffs(caster, a)
@@ -1292,6 +1334,8 @@ static func jump_to_waypoint(caster, a: AbilityData) -> void:
 		ring.visual_only = true
 		Game.world.add_child(ring)
 		ring.global_position = Vector3(p.x, 0.0, p.z)
+
+
 # ------------------------------------------------------------ pickups and momentum
 
 ## The amount a crate of `kind` from `a` gives when dropped by `caster`: a heal
@@ -1417,6 +1461,8 @@ static func anchor(caster, a: AbilityData) -> void:
 		go.call()
 	else:
 		caster.get_tree().create_timer(a.delay, false).timeout.connect(go)
+
+
 # ------------------------------------------------------------ Oort, Gyre and Cinder
 
 ## A dash with trail_duration (Glide) lands: a trail from `from` to where
@@ -1463,3 +1509,148 @@ static func burnout_hits(caster, from: Vector3, a: AbilityData) -> void:
 	var limit := a.max_hits if a.max_hits > 0 else 3
 	for i in mini(limit, picks.size()):
 		hit(caster, picks[i][1], dmg, a)
+
+
+# ------------------------------------------------------------ signal and orbit Voyagers
+
+## Lyra's Tempo (haste with zone_radius): every allied Voyager within
+## zone_radius of the cursor (pulled in to cast_range), with a ring drawn there.
+static func haste_zone(caster, origin: Vector3, dir: Vector3, point: Vector3, a: AbilityData) -> Array:
+	var c := Vector3(point.x, 0.0, point.z)
+	if Game.flat_dist(origin, c) > a.cast_range:
+		c = origin + dir * a.cast_range
+		c.y = 0.0
+	var out := []
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team \
+				and Game.flat_dist(u.global_position, c) <= a.zone_radius + u.radius:
+			out.append(u)
+	var ring := AreaEffect.new()
+	ring.setup(caster, 0.0, a.zone_radius, 0.0, null)
+	ring.fx_style = FxCatalog.key_for(caster, a)
+	ring.visual_only = true
+	Game.world.add_child(ring)
+	ring.global_position = c
+	return out
+
+
+## Ansible's Swap: the caster and ally `t` trade places at once.
+static func swap_places(caster, t, a: AbilityData) -> void:
+	var here: Vector3 = caster.global_position
+	var there: Vector3 = t.global_position
+	if caster.has_method("note_dash"):
+		caster.note_dash()
+	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+	caster.global_position = Vector3(there.x, here.y, there.z)
+	caster._last_pos = caster.global_position
+	caster.move_target = null
+	t.global_position = Vector3(here.x, there.y, here.z)
+	if "_last_pos" in t:
+		t._last_pos = t.global_position
+	t.knocked = false
+	t.move_target = null
+	AbilityFx.beam(here + Vector3(0, 1.1, 0), there + Vector3(0, 1.1, 0), FxCatalog.recipe(FxCatalog.key_for(caster, a)).color, 0.4, 0.06)
+	CrewPassives.on_buff(caster, t, a)
+	Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
+
+
+## Ansible's Quantum Pair: an Entangle between the caster and `t`.
+static func quantum_pair(caster, t, a: AbilityData) -> void:
+	for old in Entangle.on(caster):
+		old.queue_free()
+	var e := Entangle.new()
+	e.caster = caster
+	e.target = t
+	e.team = caster.team
+	e.ability = a
+	e.share = a.split_share
+	e.move_pct = a.move_speed_pct
+	e.duration = a.duration
+	Game.world.add_child(e)
+	e.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
+	CrewPassives.on_buff(caster, t, a)
+	Game.emit_fx("buffed", t, null, {"ability": a, "source": caster})
+	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+
+
+## Carrier's first target: the allied Voyager (not the caster) or enemy unit
+## nearest `point` within cast_range of the caster. Null if there is none.
+static func bounce_first(caster, point: Vector3, a: AbilityData):
+	return _bounce_pick(caster, point, a.cast_range, caster.global_position, [])
+
+
+## The nearest unit to `point` within `reach` of `from` that a Carrier can
+## touch and hasn't yet (`done`): allied Voyagers and visible enemies (no
+## structures or wards), Voyagers first.
+static func _bounce_pick(caster, point: Vector3, reach: float, from: Vector3, done: Array):
+	var best = null
+	var best_score := INF
+	var pool := []
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team and u != caster:
+			pool.append(u)
+	pool.append_array(Game.visible_enemies_of(caster.team))
+	for u in pool:
+		if done.has(u) or u.is_structure or u.is_ward or not u.targetable or not u.alive:
+			continue
+		if Game.flat_dist(from, u.global_position) > reach + u.radius:
+			continue
+		var score: float = Game.flat_dist(u.global_position, point) - (2.0 if u.is_champion else 0.0)
+		if score < best_score:
+			best_score = score
+			best = u
+	return best
+
+
+## One Carrier hop to `t`, then `left` more from there.
+static func bounce_hop(caster, from: Vector3, t, a: AbilityData, amount: float, left: int, done: Array) -> void:
+	done.append(t)
+	var mode := "heal" if t.team == caster.team else "hit"
+	SignalHop.launch(caster, from, t, a, maxf(a.speed, 14.0), func(hit_t):
+		if not is_instance_valid(caster) or not is_instance_valid(hit_t) or not hit_t.alive:
+			return
+		bounce_land(caster, hit_t, a, amount)
+		if left <= 0:
+			return
+		var at: Vector3 = hit_t.global_position
+		var next = AbilityRunner._bounce_pick(caster, at, a.bounce_range, at, done)
+		if next != null:
+			AbilityRunner.bounce_hop(caster, at + Vector3(0, 1.0, 0), next, a, amount, left - 1, done), mode)
+
+
+## Carrier landing on `u`: heals an ally, hits an enemy.
+static func bounce_land(caster, u, a: AbilityData, amount: float) -> void:
+	if u.team == caster.team:
+		u.heal(ally_amount(caster, u, amount), caster)
+		Relics.on_support(caster, u, "heal")
+		CrewPassives.on_buff(caster, u, a)
+		Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
+	else:
+		hit(caster, u, amount, a)
+
+
+## Lyra's Broadcast: for its duration her ally abilities reach every ally
+## within ally_radius; allies in reach now count it as a Lyra ability.
+static func broadcast(caster, a: AbilityData) -> void:
+	caster.broadcast_time = maxf(caster.broadcast_time, a.duration)
+	caster.set_meta("broadcast_radius", a.ally_radius)
+	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+	for u in CrewPassives.broadcast_allies(caster, []):
+		CrewPassives.on_buff(caster, u, a)
+		Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
+	CrewPassives.on_buff(caster, caster, a)
+
+
+## Orrery's Spin: her planets whirl and strike, and she and every ally with
+## one of her planets get the move speed.
+static func planet_spin(caster, a: AbilityData) -> void:
+	caster.orbit_spin_time = maxf(caster.orbit_spin_time, a.duration)
+	caster.set_meta("spin_ability", a)
+	var sped := [caster]
+	for p in PlanetOrbiter.planets_of(caster):
+		if is_instance_valid(p.host) and p.host.alive and not sped.has(p.host) and p.host.is_champion:
+			sped.append(p.host)
+	for u in sped:
+		u.apply_haste(a.move_speed_pct, 0.0, a.duration)
+		CrewPassives.on_buff(caster, u, a)
+		Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})

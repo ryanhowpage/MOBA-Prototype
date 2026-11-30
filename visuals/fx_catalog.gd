@@ -93,6 +93,24 @@ const RECIPES := {
 	"meridian:E": ["C8D8FF", "7A9CFF", "survey", "grid", "burst", ""],
 	"meridian:R": ["8CA8FF", "FFFFFF", "survey", "waves", "pillar", ""],
 	"passive:meridian": ["D0DCFF", "FFFFFF", "survey", "", "ring", ""],
+	# Ansible: violet comms light on the "entangle" motif.
+	"ansible:Q": ["B58CFF", "FFFFFF", "entangle", "", "ring", "orb"],
+	"ansible:W": ["C6A6FF", "8AE8FF", "entangle", "hex", "wings", ""],
+	"ansible:E": ["9D6BFF", "E8D8FF", "entangle", "chevrons", "implode", ""],
+	"ansible:R": ["8A55FF", "FFB8F4", "entangle", "spiral", "pillar", ""],
+	"passive:ansible": ["C9A8FF", "FFFFFF", "entangle", "", "crown", ""],
+	# Lyra: sky-blue signal light on the "carrier" motif.
+	"lyra:Q": ["8FD6FF", "B0FFD8", "carrier", "", "burst", "disc"],
+	"lyra:W": ["A8E4FF", "FFFFFF", "carrier", "waves", "ring", ""],
+	"lyra:E": ["6CC4FF", "D8C8FF", "carrier", "", "spiral", "front"],
+	"lyra:R": ["7FE3FF", "FFFFFF", "carrier", "rings", "nova", ""],
+	"passive:lyra": ["7FE3FF", "E8F8FF", "carrier", "", "crown", ""],
+	# Orrery: periwinkle planets and brass on the "orbits" motif.
+	"orrery:Q": ["9AB0FF", "FFD08A", "orbits", "", "ring", ""],
+	"orrery:W": ["7F98FF", "FFFFFF", "orbits", "reticle", "burst", ""],
+	"orrery:E": ["B4C2FF", "D9B36A", "orbits", "spiral", "spiral", ""],
+	"orrery:R": ["8AA0FF", "FFC870", "orbits", "rings", "crown", ""],
+	"passive:orrery": ["A8B8FF", "FFD08A", "orbits", "", "ring", ""],
 	# Goobler and the Pickler: stellar colors on a shared "debris" motif.
 	"goobler:Q": ["FFF6E0", "FFB347", "debris", "", "burst", "star"],
 	"goobler:W": ["FFC93C", "FF8A1E", "debris", "spokes", "crown", ""],
