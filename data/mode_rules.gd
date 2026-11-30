@@ -33,3 +33,6 @@ extends Resource
 ## False removes the Relay gate (and with it the arena fight and the relics
 ## it awards) from the mode (The Delta).
 @export var relay_gate := true
+## The capture reactor at the map's center (data/reactor_rules.gd), or null
+## for none. The Delta's replaces the Relay gate.
+@export var reactor: ReactorRules = null

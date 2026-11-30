@@ -25,7 +25,8 @@ static var _plans := {}
 static var _world_id := 0
 
 var team := 0
-## "" (nothing), "drones", "gate", "defend_major", "defend_structure" or "push".
+## "" (nothing), "drones", "gate", "reactor", "defend_major",
+## "defend_structure" or "push".
 var objective := ""
 var pos := Vector3.ZERO
 ## The major camp under attack, for "defend_major".
@@ -112,6 +113,10 @@ func _pick_objective(tune: BotTuning) -> void:
 	elif gate:
 		objective = "gate"
 		pos = pits.get("relay", Vector3.ZERO)
+	elif _reactor_soon(ts, tune):
+		# The Delta: take the capture reactor at the center.
+		objective = "reactor"
+		pos = ts.reactor.global_position
 	elif _pick_defense(tune):
 		objective = "defend_structure"
 	elif _pick_push(tune):
@@ -120,6 +125,13 @@ func _pick_objective(tune: BotTuning) -> void:
 		push_lane = null
 	if objective not in ["push", "defend_structure"]:
 		target_structure = null
+
+
+## True when the capture reactor is open, or opens within the rally lead.
+func _reactor_soon(ts, tune: BotTuning) -> bool:
+	if ts.reactor == null:
+		return false
+	return ts.reactor.state == "ready" or ts.reactor.opens_in() <= tune.rally_lead
 
 
 ## Champions alive on `t`'s side; a dead one whose respawn is nearly done counts too.

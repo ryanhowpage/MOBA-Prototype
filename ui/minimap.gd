@@ -178,7 +178,7 @@ func _draw() -> void:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 	# Objective pits.
 	var pit_spots: Array = []
-	for key in ["salvage", "relay"]:
+	for key in ["salvage", "relay", "reactor"]:
 		if pits.has(key):
 			pit_spots.append(pits[key])
 	# 3v3v3: every drone pocket (the "salvage" spot is one of them).

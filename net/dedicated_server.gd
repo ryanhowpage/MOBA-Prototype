@@ -190,7 +190,9 @@ signal disconnected
 ##     ghosted, veiled).
 ## 55: "afterimage" units (Redshift) and FLAGS2 "nightmarked" (Sable) and
 ##     "magnetized" (Ferrite).
-const PROTOCOL_VERSION := 55
+## 56: The Delta's capture reactor: "reactor" in the player's private state
+##     (CaptureReactor.state_dict); no Salvage drones or Relay gate there.
+const PROTOCOL_VERSION := 56
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -568,6 +570,9 @@ func attach_world(w) -> void:
 			Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 		ts.pool_items_unlocked.connect(func(t): _notice_all("%s can now buy items with pool gold"
 			% Game.team_name(t), Game.team_color(t)))
+		if ts.reactor != null:
+			ts.reactor.opened.connect(func(): _notice_all(CaptureReactor.open_notice(), ThreeLaneMap.PIT_GLOW))
+			ts.reactor.captured.connect(func(t): _notice_all(CaptureReactor.capture_notice(t, ts.reactor.rules), Game.team_color(t)))
 	for peer_id in _peers.keys():
 		var p: Dictionary = _peers[peer_id]
 		p.champ = null
@@ -1607,6 +1612,7 @@ func _private_state(c) -> Dictionary:
 		"stacks": c.passive_stacks,
 		"beam_left": c.beam_channel_left,
 		"objectives": ObjectiveTimers.known(c.team),
+		"reactor": Game.team_systems.reactor.state_dict() if Game.team_systems != null and Game.team_systems.reactor != null else {},
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
 	}

@@ -145,10 +145,19 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		# No drones on this mode: the pockets are open ground (with brush)
 		# between the jungles, not objectives.
 		result["pits"] = {"relay": relay, "radius": layout.pit_radius}
-	# No Relay gate on this mode: the center is open ground ("center" marks it).
+	# No Relay gate on this mode: the center is open ground ("center" marks it),
+	# with the capture reactor on it when the mode has one.
 	if not gate_on:
 		result["pits"].erase("relay")
 		result["pits"]["center"] = relay
+	var reactor_rules: ReactorRules = Game.mode_rules().reactor
+	if reactor_rules != null:
+		var reactor := CaptureReactor.new()
+		reactor.setup(reactor_rules)
+		parent.add_child(reactor)
+		reactor.global_position = relay
+		result["reactor"] = reactor
+		result["pits"]["reactor"] = relay
 
 	# Jungle: one zone per team, blue's as laid out, the others turned.
 	var camps: Array = []

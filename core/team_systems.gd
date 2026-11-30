@@ -42,6 +42,8 @@ var drones: Array = []
 var drop: SalvageDrop = null
 ## Seconds until the next pack spawns; < 0 while a pack (or its drop) is up.
 var drone_timer := 0.0
+## The capture reactor (The Delta), or null on maps without one.
+var reactor: CaptureReactor = null
 ## Base teleports completed this match (for tests and stats).
 var teleports_done := 0
 ## Match time at which each team's pool items unlock (INF until known).
@@ -88,6 +90,8 @@ func _ready() -> void:
 		var at: float = Game.mode_rules().pool_unlock_seconds
 		_unlock_at = [at, at, at]
 	buffs = load_buffs()
+	var r = Game.map_info.get("reactor")
+	reactor = r if r is CaptureReactor else null
 	if Game.mode_rules().relay_gate:
 		_build_relay_gate()
 	else:
@@ -97,6 +101,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if Game.game_over:
 		return
+	if reactor != null:
+		reactor.tick(delta)
 	if drone_timer >= 0.0 and drone_timer < INF:
 		drone_timer -= delta
 		if drone_timer <= 0.0:
@@ -580,7 +586,8 @@ func structure_damage_mult(team: int) -> float:
 func take_reinforced_wave(team: int, mults: Dictionary) -> bool:
 	var b = active_buff[team]
 	if reinforced_waves[team] <= 0 or b == null or b.effect != "wave":
-		return false
+		# A reactor capture (The Delta) empowers waves too.
+		return reactor != null and reactor.take_wave(team, mults)
 	reinforced_waves[team] -= 1
 	mults["hp"] = b.minion_hp_mult
 	mults["damage"] = b.minion_damage_mult
