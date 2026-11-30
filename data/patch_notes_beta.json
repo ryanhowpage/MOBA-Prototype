@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Jump Drive reaches farther",
+			"notes": [
+				"Jump Drive: blink distance raised from 4 m to 5 m. Cooldown unchanged at 300 s."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Voyager portraits on champion select",
 			"notes": [
 				"New: every Voyager has a head-and-shoulders portrait, rendered from its in-game model over a backdrop in its own color.",
