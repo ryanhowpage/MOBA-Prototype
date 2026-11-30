@@ -103,7 +103,7 @@ static func shown_count(u) -> int:
 		# The snapshot says whether any marks are on; the last event, how many.
 		if float(u.get("marks_time")) <= 0.0:
 			return 0
-		var s = u.get_meta(SHOWN_META, null)
+		var s = u.get_meta(SHOWN_META) if u.has_meta(SHOWN_META) else null
 		if s == null or float(s[1]) < Game.match_time:
 			return 1
 		return maxi(int(s[0]), 1)
