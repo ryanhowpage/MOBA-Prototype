@@ -24,6 +24,9 @@ extends Node
 var _failures := 0
 var _net: DedicatedServer
 var _draft_states: Array = []
+## --stay=SECONDS: keep watching this long before quitting (to test the
+## server's --spectator-delay, whose stats line shows the held messages).
+var _stay := 0.0
 
 
 func _ready() -> void:
@@ -35,6 +38,8 @@ func _start() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--port="):
 			port = a.get_slice("=", 1).to_int()
+		elif a.begins_with("--stay="):
+			_stay = a.get_slice("=", 1).to_float()
 	get_tree().create_timer(150.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
@@ -180,10 +185,43 @@ func _run() -> void:
 	await get_tree().create_timer(0.2).timeout
 	_check(hud.following == null and not cam.locked and cam.follow == null, "Space frees the camera")
 
+	# O: the auto director takes the camera; picking a Voyager hands it back.
+	hud._unhandled_input(_key(KEY_O))
+	await get_tree().create_timer(0.3).timeout
+	_check(hud.director and hud.following != null and cam.follow == hud.following,
+		"O turns on the auto director and it picks a Voyager (%s)" % SpectatorHud._name_of(hud.following))
+	var lone = hud._order[0]
+	_check(SpectatorHud.fight_score(lone, [lone]) == 0.0, "a Voyager alone scores no fight")
+	hud._unhandled_input(_key(KEY_1))
+	_check(not hud.director and hud.following == hud._order[0], "picking a Voyager turns the director off")
+	hud._unhandled_input(_key(KEY_SPACE))
+	# I: the gold graph samples each team's net worth.
+	hud._unhandled_input(_key(KEY_I))
+	await _until(func(): return hud.gold_history.size() >= 2, 12.0)
+	var lines: Dictionary = hud.gold_lines()
+	var want := 1 if Scoreboard.display_teams().size() == 2 else Scoreboard.display_teams().size()
+	_check(hud._graph.visible and hud.gold_history.size() >= 2 and lines.size() == want,
+		"I shows the gold graph (%d samples, %d lines)" % [hud.gold_history.size(), lines.size()])
+	hud._unhandled_input(_key(KEY_I))
+	# U: hide the HUD, then bring it back.
+	hud._unhandled_input(_key(KEY_U))
+	var hidden := not hud.visible
+	hud._unhandled_input(_key(KEY_U))
+	_check(hidden and hud.visible, "U hides the HUD and brings it back")
+
 	var t0 := Game.match_time
 	await get_tree().create_timer(1.5).timeout
 	_check(Game.match_time > t0 and Game.match_time > 1.0, "the match clock comes from the server (%.1f s)" % Game.match_time)
+	if _stay > 0.0:
+		await get_tree().create_timer(_stay).timeout
 	_finish()
+
+
+func _key(k: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = true
+	return e
 
 
 func _until(cond: Callable, timeout: float) -> bool:
