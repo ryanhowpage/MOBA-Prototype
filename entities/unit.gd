@@ -51,6 +51,12 @@ var spell_crit_damage := 0.0
 ## Set by whoever rolled a crit (Crits.ATTACK or Crits.SPELL) around the
 ## take_damage call that lands it, so the hit is reported as a crit.
 static var pending_crit := 0
+## What the hit, heal or shield landing right now comes from, for the
+## Practice Range's per-ability readout (core/practice_log.gd): the
+## AbilityData while an ability or item active runs, "attack" while a basic
+## attack lands (on-hit effects included), null otherwise. Set and restored
+## around the call, like pending_crit.
+static var pending_source = null
 
 # Flags
 var alive := true
@@ -598,10 +604,13 @@ func _release_attack(t) -> void:
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	if projectile_speed <= 0.0 or instant:
+		var was_source = Unit.pending_source
+		Unit.pending_source = "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
 		var dealt: float = t.take_damage(dmg, self, attack_damage_type)
 		Unit.pending_crit = Crits.NONE
 		_on_attack_landed(t, dealt)
+		Unit.pending_source = was_source
 		spawn_echoes(t, dmg, echoes)
 	else:
 		var p := Projectile.new()

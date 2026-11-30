@@ -97,6 +97,8 @@ func damage_taken_total() -> float:
 static func record_damage(src, target, amount: float, mitigated: float, kind: int) -> void:
 	if amount <= 0.0 and mitigated <= 0.0:
 		return
+	if Game.practice != null:
+		Game.practice.meter.note_damage(src, target, amount)
 	# A pet's damage counts for its owner.
 	if src != null and src.is_pet and src.owner_champ != null and is_instance_valid(src.owner_champ):
 		src = src.owner_champ
@@ -125,6 +127,8 @@ static func record_crit(src, crit_kind: int) -> void:
 
 ## Credits a heal of `amount` (what health actually went up by) from `src` on `target`.
 static func record_heal(src, target, amount: float) -> void:
+	if Game.practice != null and amount > 0.0:
+		Game.practice.meter.note_heal(src, target, amount)
 	if amount <= 0.0 or src == null or not is_instance_valid(src) or not src.is_champion or src.stats == null:
 		return
 	src.stats.healing += amount
@@ -134,6 +138,8 @@ static func record_heal(src, target, amount: float) -> void:
 
 ## Credits a shield of `amount` (what the shield went up by) from `src` on `target`.
 static func record_shield(src, target, amount: float) -> void:
+	if Game.practice != null and amount > 0.0:
+		Game.practice.meter.note_shield(src, target, amount)
 	if amount <= 0.0 or src == null or not is_instance_valid(src) or not src.is_champion or src.stats == null:
 		return
 	src.stats.shielding += amount

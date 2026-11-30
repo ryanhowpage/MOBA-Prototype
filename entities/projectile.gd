@@ -60,6 +60,8 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 		var src = source if (source != null and is_instance_valid(source)) else null
+		var was_source = Unit.pending_source
+		Unit.pending_source = "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
 		var dealt: float = target.take_damage(damage, src, damage_type)
 		Unit.pending_crit = Crits.NONE
@@ -67,6 +69,7 @@ func _process(delta: float) -> void:
 			src._on_attack_landed(target, dealt)
 			if not echoes.is_empty():
 				src.spawn_echoes(target, damage, echoes)
+		Unit.pending_source = was_source
 		queue_free()
 	else:
 		var before := global_position

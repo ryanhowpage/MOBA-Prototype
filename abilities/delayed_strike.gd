@@ -101,7 +101,11 @@ func _land() -> void:
 	if mode == "unit":
 		if target == null or not is_instance_valid(target) or not target.alive or target.team == team:
 			return
+		var was_source = Unit.pending_source
+		if ability != null:
+			Unit.pending_source = ability
 		target.take_damage(damage, src, damage_type)
+		Unit.pending_source = was_source
 		if ability != null:
 			Game.emit_fx("ability_hit", target, null, {"ability": ability, "source": src})
 		return

@@ -50,7 +50,11 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	if src != null and src.has_method("amplify_bonus"):
 		amount += src.amplify_bonus()
 	Unit.pending_crit = Crits.SPELL if crit else Crits.NONE
+	var was_source = Unit.pending_source
+	if a != null:
+		Unit.pending_source = a
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
+	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
 	Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
 	accrete_from_hit(src, target)

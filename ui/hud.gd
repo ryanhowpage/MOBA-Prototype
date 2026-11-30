@@ -646,6 +646,9 @@ func mouse_over_ui() -> bool:
 	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
+	# The Practice Range panel (ui/practice_panel.gd).
+	if Game.practice != null and Game.practice.panel != null and Game.practice.panel.mouse_over():
+		return true
 	return false
 
 
