@@ -3,6 +3,16 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Bug fixes: Lagrange scaling, draft hovers, online error spam",
+			"notes": [
+				"Lagrange's Lock Point, Mooring Line and Transfer Orbit now scale with NRG (40%, 35% and 50% NRG), matching their energy damage. Mooring Line costs 50 mana (was 55).",
+				"In the draft, bots no longer take a Voyager a teammate is hovering, so a human who runs out of time still gets the Voyager they hovered.",
+				"Online, Sable's marks no longer log an error every frame on other players' screens.",
+				"Rover's Drill Anchor no longer errors if its ring ends on the same frame it lands."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Lore fixes: new titles, clearer ability names",
 			"notes": [
 				"Lore: every Voyager now has a full backstory and the setting has a world bible (in the repo's docs/lore folder). These fixes come from its consistency review.",

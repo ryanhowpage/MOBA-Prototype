@@ -1564,7 +1564,9 @@ static func anchor(caster, a: AbilityData) -> void:
 	var go := func():
 		if not is_instance_valid(caster) or not caster.alive:
 			return
-		ring.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
+		# The ring can time out on the same frame the anchor lands.
+		if is_instance_valid(ring):
+			ring.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 		for e in Game.enemies_of(caster.team):
 			if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
 				continue

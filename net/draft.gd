@@ -513,7 +513,8 @@ func _bot_choice(team: int) -> ChampionData:
 	var fresh: Array = []
 	var any: Array = []
 	for c in pool:
-		if not is_free(c):
+		# Never take a Voyager a teammate is hovering.
+		if not is_free(c) or _hovered_on(team, c):
 			continue
 		any.append(c)
 		if not have.has(c.champion_class):
@@ -526,6 +527,15 @@ func _bot_choice(team: int) -> ChampionData:
 		if not bonded.is_empty():
 			from = bonded
 	return from[_rng.randi_range(0, from.size() - 1)] if not from.is_empty() else null
+
+
+## True if a seat on `team` that hasn't locked in is hovering `champ`.
+func _hovered_on(team: int, champ: ChampionData) -> bool:
+	for s in team_size:
+		var seat = seats[team][s]
+		if seat.pick == null and _same(seat.hover, champ):
+			return true
+	return false
 
 
 ## Of `choices`, the Voyagers that would form a pair bond with `team`'s picks.
