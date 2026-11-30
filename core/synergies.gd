@@ -11,7 +11,8 @@ const DIR := "res://data/synergies/"
 ## A combo bond fired: `who` dealt `damage` to `target`.
 signal combo_fired(bond, who, target, damage)
 
-## Active bonds this match: [{"data": SynergyData, "a": Champion, "b": Champion, "on": bool, "ready_at": float}]
+## Active bonds this match: [{"data": SynergyData, "a": Champion, "b": Champion,
+## "on": bool, "ready_at": float, "fires": int (combo hits so far)}]
 var bonds: Array = []
 
 
@@ -52,7 +53,7 @@ func _ready() -> void:
 			var a = _find(team_champs, s.champion_a)
 			var b = _find(team_champs, s.champion_b)
 			if a != null and b != null and a != b:
-				bonds.append({"data": s, "a": a, "b": b, "on": false, "ready_at": 0.0})
+				bonds.append({"data": s, "a": a, "b": b, "on": false, "ready_at": 0.0, "fires": 0})
 	for bond in bonds:
 		if bond.data.trigger == "passive":
 			_set_on(bond, true)
@@ -94,6 +95,39 @@ func bonds_of(champ) -> Array:
 	return bonds.filter(func(b): return b.a == champ or b.b == champ)
 
 
+## `champ`'s bonds as plain rows for the HUD, and online for the player's
+## private state (DedicatedServer._private_state -> NetChampion.bond_rows):
+## [name, kind, on, fires, description, partner name, stats while on].
+## Passive and proximity rows are on while their stats apply; a combo row is
+## on while its cooldown is ready. `fires` counts combo hits, so the HUD can
+## flash and call out each one.
+func hud_rows(champ) -> Array:
+	var out := []
+	for b in bonds_of(champ):
+		var s: SynergyData = b.data
+		var partner = b.b if b.a == champ else b.a
+		var pname: String = partner.data.display_name if is_instance_valid(partner) and partner.data != null else ""
+		var on: bool = b.on if s.trigger != "combo" else Game.match_time >= float(b.ready_at)
+		out.append([s.display_name, s.trigger, on, int(b.get("fires", 0)), s.description, pname,
+				s.stats if (b.on and s.trigger != "combo") else {}])
+	return out
+
+
+## True if `caster`'s next ability hit on `target` would fire a combo bond:
+## the partner set the target up and the bond is off cooldown (bots use it
+## to pick whom to focus).
+func combo_ready_on(caster, target) -> bool:
+	if caster == null or target == null or not is_instance_valid(target):
+		return false
+	for bond in bonds:
+		var s: SynergyData = bond.data
+		if s.trigger != "combo" or bond.b != caster or Game.match_time < bond.ready_at:
+			continue
+		if target.cc_by == bond.a and Game.match_time <= target.cc_until and (s.combo_any_cc or target.cc_was_stun):
+			return true
+	return false
+
+
 ## AbilityRunner calls this when `caster`'s ability hits `target`, before the
 ## hit's own stun or slow lands. Fires combo bonds.
 func on_ability_hit(caster, target) -> void:
@@ -110,6 +144,7 @@ func on_ability_hit(caster, target) -> void:
 		if not s.combo_any_cc and not target.cc_was_stun:
 			continue
 		bond.ready_at = Game.match_time + s.combo_cooldown
+		bond.fires = int(bond.get("fires", 0)) + 1
 		var dmg: float = s.combo_damage + s.combo_damage_per_level * (caster.level - 1)
 		target.take_damage(dmg, caster, Unit.damage_type_from(s.combo_damage_type))
 		combo_fired.emit(bond, caster, target, dmg)
