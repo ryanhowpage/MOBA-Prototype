@@ -2,6 +2,17 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "10e7b68",
+			"date": "2026-11-30",
+			"commit": "10e7b68",
+			"title": "Bots draft with what they learned from bot-vs-bot games",
+			"notes": [
+				"In the online draft, bots now pick with a policy learned from bot-vs-bot sims on BETA: they favor Voyagers that have been winning, Voyagers that pair well with their team's picks, and Voyagers that have done well against the enemy picks so far.",
+				"Every Voyager can still be picked: a small share of the odds is always spread over everyone. Bots still sometimes complete a pair bond first.",
+				"The learned weights come from the bot sims and are refreshed as more games are played."
+			]
+		},
+		{
 			"date": "2026-11-30",
 			"title": "NEW tags on tooltips, and a Discord button",
 			"notes": [
