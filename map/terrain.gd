@@ -599,17 +599,33 @@ const RIM_THICK := 1.0
 const RIM_HEIGHT := 1.8
 
 
-## The boundary of the playable square: a plated hull wall all round, its inner
-## face just outside the line movement is clamped to (Game.map_half), a glowing
-## line on the deck along its foot so the edge reads at any zoom, and pylons
-## whose tips glow. Nothing walks, dashes, blinks or gets knocked past it:
-## every move clamps to map_half, and Game.map_bounds (set to this wall's inner
-## face in ThreeLaneMap.build) pushes any unit that ends up past it back in.
+## The boundary of the playable square: a plated hull wall all round (see
+## rim_wall). Game.map_bounds is set to its inner face in ThreeLaneMap.build.
 static func _rim(root: Node3D, layout: MapLayout) -> void:
+	rim_wall(root, Vector2(layout.map_half, layout.map_half))
+
+
+## Game.map_bounds for a rim_wall round the box of half-extents `half` (x, z):
+## the rectangle at the wall's inner face, RIM_INSET outside the clamp line.
+static func rim_bounds(half: Vector2) -> PackedVector2Array:
+	var ex := half.x + RIM_INSET
+	var ez := half.y + RIM_INSET
+	return PackedVector2Array([Vector2(-ex, -ez), Vector2(ex, -ez), Vector2(ex, ez), Vector2(-ex, ez)])
+
+
+## The boundary of a rectangular playable area of half-extents `half` (x, z),
+## centered on the origin: a plated hull wall all round, its inner face just
+## outside the line movement is clamped to (Game.map_half), a glowing line on
+## the deck along its foot so the edge reads at any zoom, and pylons whose tips
+## glow. Nothing walks, dashes, blinks or gets knocked past it: every move
+## clamps to map_half, and Game.map_bounds (rim_bounds, set by the map builder)
+## pushes any unit that ends up past it back in. Used by Relay Prime (a square)
+## and The Spire (map/lane_map.gd). Its walls darken under the fog of war, so
+## call it after FogOverlay.tinted is cleared for the map.
+static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
 	var rim := Node3D.new()
 	rim.name = "RimWall"
 	root.add_child(rim)
-	var h := layout.map_half
 	var m := ShaderMaterial.new()
 	m.shader = _shader(WALL_SHADER)
 	m.set_shader_parameter("hull_col", DarkRelay.HULL.lightened(0.04))
@@ -618,31 +634,35 @@ static func _rim(root: Node3D, layout: MapLayout) -> void:
 	m.set_shader_parameter("height", RIM_HEIGHT)
 	m.set_shader_parameter("half_thick", RIM_THICK * 0.5)
 	_register_fog(m)
-	var mid := h + RIM_INSET + RIM_THICK * 0.5
-	var len := (h + RIM_INSET + RIM_THICK) * 2.0
+	# How far the walls' centers stand off the origin along x and along z.
+	var mid := half + Vector2.ONE * (RIM_INSET + RIM_THICK * 0.5)
 	var line_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.8)
 	for side in 4:
 		var a := side * PI * 0.5
 		var out := Vector3(sin(a), 0, cos(a))
+		# Sides 0 and 2 stand at +z / -z and run along x; 1 and 3 run along z.
+		var along_x := side % 2 == 0
+		var run := half.x if along_x else half.y
+		var off := mid.y if along_x else mid.x
 		var w := MeshInstance3D.new()
 		w.name = "Wall%d" % side
 		var b := BoxMesh.new()
-		b.size = Vector3(len, RIM_HEIGHT, RIM_THICK)
+		b.size = Vector3((run + RIM_INSET + RIM_THICK) * 2.0, RIM_HEIGHT, RIM_THICK)
 		w.mesh = b
 		w.material_override = m
 		w.rotation.y = a
-		w.position = out * mid + Vector3(0, RIM_HEIGHT * 0.5, 0)
+		w.position = out * off + Vector3(0, RIM_HEIGHT * 0.5, 0)
 		rim.add_child(w)
 		# The glowing line on the deck at the wall's foot.
 		var l := MeshInstance3D.new()
 		l.name = "EdgeLine%d" % side
 		var lb := BoxMesh.new()
-		lb.size = Vector3((h + RIM_INSET) * 2.0, 0.04, 0.16)
+		lb.size = Vector3((run + RIM_INSET) * 2.0, 0.04, 0.16)
 		l.mesh = lb
 		l.material_override = line_mat
 		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		l.rotation.y = a
-		l.position = out * (h + RIM_INSET - 0.08) + Vector3(0, 0.03, 0)
+		l.position = out * (off - RIM_THICK * 0.5 - 0.08) + Vector3(0, 0.03, 0)
 		rim.add_child(l)
 	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
 	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
@@ -654,21 +674,33 @@ static func _rim(root: Node3D, layout: MapLayout) -> void:
 	var tip_mesh := SphereMesh.new()
 	tip_mesh.radius = 0.2
 	tip_mesh.height = 0.4
-	var step := (mid * 2.0) / 8.0
-	for i in 9:
-		var t := -mid + i * step
-		for p in [Vector3(t, 0, -mid), Vector3(t, 0, mid), Vector3(-mid, 0, t), Vector3(mid, 0, t)]:
-			var pyl := MeshInstance3D.new()
-			pyl.mesh = pyl_mesh
-			pyl.material_override = pylon_mat
-			pyl.position = p + Vector3(0, (RIM_HEIGHT + 0.9) * 0.5, 0)
-			rim.add_child(pyl)
-			var tip := MeshInstance3D.new()
-			tip.mesh = tip_mesh
-			tip.material_override = tip_mat
-			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			tip.position = p + Vector3(0, RIM_HEIGHT + 1.1, 0)
-			rim.add_child(tip)
+	# Eight gaps along the longer sides; the shorter sides get about the same
+	# spacing. One pylon per corner.
+	var spacing := maxf(mid.x, mid.y) * 2.0 / 8.0
+	var nx := maxi(1, roundi(mid.x * 2.0 / spacing))
+	var nz := maxi(1, roundi(mid.y * 2.0 / spacing))
+	var spots: Array[Vector3] = []
+	for i in nx + 1:
+		var t := -mid.x + i * mid.x * 2.0 / nx
+		spots.append(Vector3(t, 0, -mid.y))
+		spots.append(Vector3(t, 0, mid.y))
+	for i in range(1, nz):
+		var t := -mid.y + i * mid.y * 2.0 / nz
+		spots.append(Vector3(-mid.x, 0, t))
+		spots.append(Vector3(mid.x, 0, t))
+	for p in spots:
+		var pyl := MeshInstance3D.new()
+		pyl.mesh = pyl_mesh
+		pyl.material_override = pylon_mat
+		pyl.position = p + Vector3(0, (RIM_HEIGHT + 0.9) * 0.5, 0)
+		rim.add_child(pyl)
+		var tip := MeshInstance3D.new()
+		tip.mesh = tip_mesh
+		tip.material_override = tip_mat
+		tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tip.position = p + Vector3(0, RIM_HEIGHT + 1.1, 0)
+		rim.add_child(tip)
+	return rim
 
 
 ## The lane walls: a plated hull run per segment, with a pylon at each end

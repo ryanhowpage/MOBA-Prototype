@@ -313,8 +313,9 @@ func _process(delta: float) -> void:
 		targetable = prerequisites_cleared()
 	if not Game.game_over and not puppet:
 		_simulate(delta)
-		# Landing from a dash, blink or knockback inside a rock: step out of it.
-		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null) and get("dashing") != true:
+		# Landing from a dash, blink or knockback inside a rock, or past the
+		# map's edge (Game.map_bounds; The Spire has no rocks): step back out.
+		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null or not Game.map_bounds.is_empty()) and get("dashing") != true:
 			_push_out_of_rocks()
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither.

@@ -657,7 +657,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"momentum_frost":
 			p.coma_frost = 0.0
 			p._coma_time = 0.0
-			p.move_target = p.global_position + Vector3(0, 0, -30)
+			# Along the lane: The Spire is only 22 m across between its walls.
+			p.move_target = Game.clamp_to_map(p.global_position + Vector3(-30, 0, 0))
 			await _wait(pd.build_time + 0.6)
 			p.move_target = null
 			ok = p.coma_frost > 0.0

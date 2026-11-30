@@ -4,22 +4,32 @@ extends RefCounted
 ## with two lane towers, two core towers and a core per side, and a fountain
 ## behind each core. The core towers stand either side of the lane in front
 ## of the core; both must fall before the core can be hit, as on every map.
+## A rim wall runs round the deck (edge) and nobody can leave it.
 ##
 ##   blue fountain  core  core twrs  inner   outer        outer   inner  core twrs  core  red fountain
-##      -46         -42     -37      -28     -14     0     14      28      37       42      46
+##     -55.2      -50.4    -44.4    -33.6   -16.8   0    16.8    33.6    44.4    50.4     55.2
+##
+## Every distance along the lane is the original layout (fountains at +-46,
+## walls at +-48) times LENGTH_SCALE, so the spacing stays in proportion.
+## Game.MAP_HALF_X (57.6) is 48 x LENGTH_SCALE too.
 
-const OUTER_X := 14.0
-const INNER_X := 28.0
-const CORE_X := 42.0
+## How much longer The Spire is than its first layout (1.0 = 96 m clamp line;
+## 1.2 = 115.2 m). Minions walk 46.8 m to the middle instead of 39 m (about
+## 14.6 s instead of 12.2 s at 3.2 m/s), well inside the 30 s wave interval.
+const LENGTH_SCALE := 1.2
+const OUTER_X := 14.0 * LENGTH_SCALE
+const INNER_X := 28.0 * LENGTH_SCALE
+const CORE_X := 42.0 * LENGTH_SCALE
 ## Core towers: one each side of the lane, CORE_TOWER_Z off its center line.
-const CORE_TOWER_X := 37.0
+const CORE_TOWER_X := 37.0 * LENGTH_SCALE
 const CORE_TOWER_Z := 3.5
-const FOUNTAIN_X := 46.0
-const MINION_SPAWN_X := 39.0
+const FOUNTAIN_X := 46.0 * LENGTH_SCALE
+const MINION_SPAWN_X := 39.0 * LENGTH_SCALE
 
 
 static func build(parent: Node3D) -> Dictionary:
 	_ground(parent)
+	edge(parent)
 	var result := {}
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		var side := -1.0 if t == Game.TEAM_BLUE else 1.0
@@ -72,9 +82,23 @@ static func build(parent: Node3D) -> Dictionary:
 	return result
 
 
+## The Spire's edge: the same plated rim wall as Relay Prime's (Terrain.rim_wall)
+## round the map_half box, and Game.map_bounds at its inner face, so walks,
+## dashes, blinks, leaps, knockbacks and pulls all end on the deck instead of
+## out in the nebula (every clamp and each unit's per-frame push out of terrain
+## honour map_bounds). The box is convex, so the one outline covers it all.
+## Also used by the Practice Range, which plays on the Spire's deck.
+static func edge(parent: Node3D) -> void:
+	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)
+	Game.map_bounds = Terrain.rim_bounds(Game.map_half)
+	# Only the rim is fog-tinted here; drop the last map's materials.
+	FogOverlay.tinted.clear()
+	Terrain.rim_wall(parent, Game.map_half)
+
+
 ## Size of the nebula floor. Bigger than the playable area so the camera
 ## never sees its edge.
-const FLOOR_SIZE := Vector2(170, 90)
+const FLOOR_SIZE := Vector2(170.0 * LENGTH_SCALE, 90)
 
 ## Off-lane: open nebula. Near-black space with slow violet haze and a few
 ## faint stars.
@@ -188,7 +212,7 @@ static func _ground(parent: Node3D) -> void:
 
 	var lane := MeshInstance3D.new()
 	var strip := PlaneMesh.new()
-	strip.size = Vector2(92, 7)
+	strip.size = Vector2(FOUNTAIN_X * 2.0, 7)
 	lane.mesh = strip
 	lane.position.y = 0.01
 	var plating := ShaderMaterial.new()

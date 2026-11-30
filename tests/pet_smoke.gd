@@ -132,7 +132,8 @@ func _follow() -> void:
 	var gap := Game.flat_dist(pet.global_position, goobler.global_position)
 	_check(gap < 3.5, "The Pickler follows Goobler (%.1f m behind)" % gap)
 	# A recall (or any jump past warp range) brings it straight back.
-	_place(goobler, me + Vector3(0, 0, 30))
+	# Along the lane: The Spire's walls stop anything 30 m off to the side.
+	_place(goobler, me + Vector3(30, 0, 0))
 	await _wait(0.4)
 	gap = Game.flat_dist(pet.global_position, goobler.global_position)
 	_check(gap < 3.0, "The Pickler warps back when Goobler is %d m away (now %.1f m)" % [int(pet.value("warp_range")) + 10, gap])
