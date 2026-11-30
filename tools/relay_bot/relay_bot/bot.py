@@ -49,6 +49,7 @@ class RelayKeeper(discord.Client):
         self.health: dict[str, str] = {}
         self._last_heartbeat = 0.0
         self._mail_lock = asyncio.Lock()
+        self._last_sent: list = []
         register_commands(self)
 
     # -- lifecycle ----------------------------------------------------------
@@ -104,9 +105,25 @@ class RelayKeeper(discord.Client):
         uid = self.ping_id() if ping else None
         mentions = discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(uid)] if uid else False)
         links = []
+        self._last_sent = []
         for i, chunk in enumerate(split_post(text, 1990 - 25)):
             msg = await ch.send(with_ping(chunk, uid) if i == 0 else chunk, allowed_mentions=mentions)
             links.append(msg.jump_url)
+            self._last_sent.append(msg)
+        return links
+
+    async def post_replacing(self, key: str, ch: discord.abc.Messageable, text: str) -> list[str]:
+        """Post a version announcement and delete the bot's previous post about the same item
+        (Ryan: each channel shows only the latest post per game version / launcher)."""
+        links = await self.send_text(ch, text, ping=False)
+        new = [[m.channel.id, m.id] for m in self._last_sent]
+        for cid, mid in self.store.get(f"lastpost:{key}", []):
+            try:
+                old_ch = self.get_channel(int(cid)) or await self.fetch_channel(int(cid))
+                await old_ch.get_partial_message(int(mid)).delete()
+            except (discord.NotFound, discord.Forbidden):
+                pass  # already gone, or no longer reachable
+        self.store.set(f"lastpost:{key}", new)
         return links
 
     # -- mailbox: thread updates -> Discord --------------------------------
@@ -200,6 +217,16 @@ class RelayKeeper(discord.Client):
                     result = await self.op_create_channel(g, op)
                 elif kind == "layout":
                     result = await layout.run_layout(self, g, op)
+                elif kind == "post":
+                    # A version post for any channel; "key" (e.g. "main", "beta", "launcher") replaces
+                    # the bot's previous post with the same key, wherever it was.
+                    ch = layout.channel(g, op["channel"])
+                    text = scrub_mentions(str(op.get("text", "")).strip())
+                    if op.get("key"):
+                        links = await self.post_replacing(f"post:{op['key']}", ch, text)
+                    else:
+                        links = await self.send_text(ch, text, ping=False)
+                    result = " ".join(links)
                 elif kind == "set_avatar":
                     img = (self.mailbox.path / op["file"]).resolve()
                     if self.mailbox.path.resolve() not in img.parents:
@@ -303,7 +330,7 @@ class RelayKeeper(discord.Client):
                 if target is None:
                     continue  # not set up yet: keep it pending until a channel is picked
                 fresh = new_entries(notes, seen)
-                await self.send_text(target, build_announcement(ch, m, fresh, self.cfg.download_url), ping=False)
+                await self.post_replacing(f"build:{ch}", target, build_announcement(ch, m, fresh, self.cfg.download_url))
                 self.store.set(f"build:{ch}", version)
                 self.store.set(f"notes_seen:{ch}", sorted(seen | {entry_key(e) for e in notes}))
             lv = builds.get("launcher")
@@ -312,8 +339,8 @@ class RelayKeeper(discord.Client):
                 if last is None:
                     self.store.set("build:launcher", lv.get("sha256"))
                 elif lv.get("sha256") != last and (target := self.channel_for("builds")):
-                    await self.send_text(target, f"## A new launcher is out\nIt updates itself the next time you "
-                                                 f"open it. New players: <{self.cfg.download_url}>", ping=False)
+                    await self.post_replacing("launcher", target, f"## A new launcher is out\nIt updates itself the next time you "
+                                                 f"open it. New players: <{self.cfg.download_url}>")
                     self.store.set("build:launcher", lv.get("sha256"))
             self.ok("builds")
         except Exception as e:
