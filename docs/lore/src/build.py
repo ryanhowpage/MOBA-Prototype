@@ -238,14 +238,16 @@ def build_pdf(path):
 		minw = [wd * 5.0 + 12 for wd in words]
 		base = [max(l, 6) for l in lens]
 		out = [W * b / sum(base) for b in base]
-		for _ in range(4):
-			short = [i for i in range(n) if out[i] < minw[i]]
+		fixed_set = set()
+		for _ in range(n):
+			short = [i for i in range(n) if i not in fixed_set and out[i] < minw[i]]
 			if not short:
 				break
-			fixed = sum(minw[i] for i in short)
-			rest = [i for i in range(n) if i not in short]
-			tot = sum(base[i] for i in rest)
-			for i in short:
+			fixed_set.update(short)
+			fixed = sum(minw[i] for i in fixed_set)
+			rest = [i for i in range(n) if i not in fixed_set]
+			tot = sum(base[i] for i in rest) or 1
+			for i in fixed_set:
 				out[i] = minw[i]
 			for i in rest:
 				out[i] = (W - fixed) * base[i] / tot
@@ -304,12 +306,19 @@ def build_pdf(path):
 				rows = []
 				while i < len(lines) and lines[i].startswith("|"):
 					cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
-					if not all(re.fullmatch(r"-+", c) for c in cells if c):
+					if not (any(c for c in cells) and all(re.fullmatch(r"-+", c) for c in cells if c)):
 						rows.append(cells)
 					i += 1
-				out.append(table(rows, widths_for(rows), colhead=(rows[0][0] == "")))
+				if all(c == "" for c in rows[0]):
+					rows = rows[1:]
+					out.append(table(rows, widths_for(rows), head=False, colhead=True))
+				else:
+					out.append(table(rows, widths_for(rows), colhead=(rows[0][0] == "")))
 				out.append(Spacer(1, 6))
 				continue
+			elif ln.startswith("> "):
+				flush()
+				out.append(Paragraph(inline(ln[2:]), quote))
 			elif re.match(r"\d+\. ", ln):
 				flush()
 				out.append(Paragraph(inline(ln), ParagraphStyle("li", parent=body, leftIndent=12, firstLineIndent=-12)))
