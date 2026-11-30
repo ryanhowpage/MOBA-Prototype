@@ -597,6 +597,10 @@ func attach_world(w) -> void:
 	_combat_text.clear()
 	w.child_entered_tree.connect(_on_world_child)
 	Pings.ensure().pinged.connect(_on_ping_placed)
+	var reactor := Game.reactor()
+	if reactor != null:
+		reactor.opened.connect(func(): _notice_all(CaptureReactor.open_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
+		reactor.captured.connect(func(t): _notice_all(CaptureReactor.capture_notice(t, reactor.rules), Game.team_color(t)))
 	var ts = Game.team_systems
 	if ts != null:
 		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
@@ -604,9 +608,6 @@ func attach_world(w) -> void:
 			Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 		ts.pool_items_unlocked.connect(func(t): _notice_all("%s can now buy items with pool gold"
 			% Game.team_name(t), Game.team_color(t)))
-		if ts.reactor != null:
-			ts.reactor.opened.connect(func(): _notice_all(CaptureReactor.open_notice(), ThreeLaneMap.PIT_GLOW))
-			ts.reactor.captured.connect(func(t): _notice_all(CaptureReactor.capture_notice(t, ts.reactor.rules), Game.team_color(t)))
 	for peer_id in _peers.keys():
 		var p: Dictionary = _peers[peer_id]
 		p.champ = null
@@ -1673,7 +1674,7 @@ func _private_state(c) -> Dictionary:
 		"beam_left": c.beam_channel_left,
 		"orbit_left": c.orbit_windup,
 		"objectives": ObjectiveTimers.known(c.team),
-		"reactor": Game.team_systems.reactor.state_dict() if Game.team_systems != null and Game.team_systems.reactor != null else {},
+		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {},
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],

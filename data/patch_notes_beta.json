@@ -3,6 +3,18 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "New on The Spire: the Spire Beacon",
+			"notes": [
+				"New objective on The Spire: the Spire Beacon at mid-lane opens at 5:00. Stand in its ring with no enemy Voyager there for 15 s to capture it. Two teams in the ring freeze it, and your charge drains when you leave.",
+				"Capturing the Beacon gives every Voyager on your team 100 gold and makes your next 2 minion waves stronger (+30% health and damage). While you hold it, a light beam shines in your team's color and it reveals enemies within 14 m. It recharges 2:30 after a capture.",
+				"The Beacon has its own look (a slim mast with spinning halo rings and a crystal tip) and its own open and capture sounds. Its timer shows in the objective panel and it is marked on the minimap.",
+				"Bots on The Spire group up for the Beacon, contest it and capture it. They also team up to defend a tower under attack and push together when they're ahead or late in the match, like on Relay Prime.",
+				"Bug fix: online, the open and capture sounds of The Delta's Reactor now play for players too (they only played offline before).",
+				"Bug fix: the Practice Range no longer picks up The Spire's match rules (6 s recall, faster respawns, overtime)."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Vision: true-sight wards, sweepers, minimap fog and fixes",
 			"notes": [
 				"Sensor Buoys and Relay Beacons are now invisible to enemies unless they have true sight (Null Buoy, Sweep Flare, Sweeper Lens or Survey Drone). Walking up to a ward no longer shows it.",

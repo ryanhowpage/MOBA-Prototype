@@ -673,6 +673,31 @@ def relay_gate_taken():
 
 
 @sfx
+def beacon_open():
+    """The Spire Beacon comes online: a rising crystalline shimmer over a
+    soft low hum, then three bright bell pings climbing up the mast."""
+    d = 2.2
+    n = int(SR * d)
+    hum = lp2(osc(73.4, d, "saw") + osc(73.8, d, "saw"), sweep(300, 1200, d)) * env(n, 0.6, 0.6, 0.4, 0.6) * 0.25
+    shimmer = bandpass(noise(d), 4000, 9000) * env(n, 1.0, 0.3, 0.2, 0.9) * 0.12
+    pings = mix(*[at(fm(f, 2.0, 1.2, 0.5) * perc(int(SR * 0.5), decay=0.16) * 0.32, t)
+                  for f, t in ((1175, 0.7), (1568, 0.95), (2349, 1.2))])
+    return space(mix(hum, shimmer, pings), 0.4, 1.4)
+
+
+@sfx
+def beacon_captured():
+    """A team takes the Beacon: a bright beam-up sweep and a wide major chord
+    that rings out, shorter and lighter than the Relay gate."""
+    d = 1.8
+    n = int(SR * d)
+    beam = fm(sweep(400, 2400, 0.5), 1.0, 2.0 * perc(int(SR * 0.5), decay=0.2)) * perc(int(SR * 0.5), decay=0.25) * 0.4
+    chord = sum(lp2(osc(f, d, "tri") + osc(f * 1.003, d, "tri"), 3200) * 0.16 for f in [440, 554, 659, 880])
+    chord *= env(n, 0.05, 0.4, 0.4, 1.0)
+    return space(mix(beam, at(chord, 0.25)), 0.35, 1.5)
+
+
+@sfx
 def objective_alert():
     """A team-wide heads-up ping (enemy took an objective, etc.)."""
     blips = mix(*[at(osc(f, 0.16, "sine") * perc(int(SR * 0.16), decay=0.07), t)

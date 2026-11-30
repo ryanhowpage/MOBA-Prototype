@@ -1,7 +1,8 @@
 class_name CaptureReactor
 extends Node3D
-## The capture reactor at the center of The Delta (numbers in
-## data/reactor_rules.tres). It is "closed" until ReactorRules.open_seconds,
+## A capture objective: The Delta's Reactor at its center (numbers in
+## data/reactor_rules.tres) and The Spire's Beacon at mid-lane
+## (data/spire_beacon.tres, look "beacon"). It is "closed" until ReactorRules.open_seconds,
 ## then "ready": a team with living Voyagers in the ring and no enemy there
 ## charges it; two or more teams in the ring contest it and every charge
 ## freezes; a team that isn't charging loses charge slowly. The first team to
@@ -9,9 +10,14 @@ extends Node3D
 ## every Voyager on that team gets gold, its pool gets gold and its next few
 ## minion waves come out stronger.
 ##
-## TeamSystems ticks it in the simulation (offline and on the server). On an
-## online client it is visual only: apply_state() takes the server's
-## state_dict() from the player's private state.
+## While a captor holds it, enemy units near it are revealed
+## (ReactorRules.reveal_radius; The Spire's Beacon).
+##
+## TeamSystems ticks it in the simulation (offline and on the server; on The
+## Spire, which has no team systems, Main does). On an online client it is
+## visual only: apply_state() takes the server's state_dict() from the
+## player's private state, and plays the open and capture sounds when the
+## state changes.
 
 ## `team` captured the reactor (rewards already paid).
 signal captured(team)
@@ -42,6 +48,12 @@ var _core: MeshInstance3D = null
 var _fill: MeshInstance3D = null
 var _fill_mat: StandardMaterial3D = null
 var _label: Label3D = null
+## Beacon look: the halo rings that spin round the mast, and the light beam
+## that shines in the holder's color while it is held.
+var _halos: Array[MeshInstance3D] = []
+var _beam: MeshInstance3D = null
+var _beam_mat: StandardMaterial3D = null
+var _spin := 0.0
 
 
 func setup(r: ReactorRules) -> void:
@@ -66,10 +78,12 @@ func tick(delta: float) -> void:
 			if Game.match_time >= opens_at:
 				state = "ready"
 				charge = [0.0, 0.0, 0.0]
-				Game.emit_fx("reactor_open", null, global_position)
+				Game.emit_fx("reactor_open", null, global_position, {"sound": rules.open_sound})
 				opened.emit()
 		"ready":
 			_tick_capture(delta)
+	if state == "reforming":
+		_reveal_near()
 	if Game.presentation:
 		_refresh_visuals()
 
@@ -87,6 +101,17 @@ func _tick_capture(delta: float) -> void:
 			charge[t] = maxf(0.0, charge[t] - rules.decay_per_second * delta)
 	if charging >= 0 and charge[charging] >= rules.capture_seconds:
 		_capture(charging)
+
+
+## Held (reforming after a capture): enemies of the captor within
+## reveal_radius stay revealed to the holder (Unit.reveal_to).
+func _reveal_near() -> void:
+	if rules.reveal_radius <= 0.0 or not Game.is_team(last_captor):
+		return
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.team != last_captor and not u.is_structure \
+				and Game.flat_dist(u.global_position, global_position) <= rules.reveal_radius:
+			u.reveal_to(last_captor, 0.6)
 
 
 ## Teams (in Game.teams() order) with a living, targetable Voyager in the ring.
@@ -118,7 +143,7 @@ func _capture(t: int) -> void:
 				u.stats.objectives += 1
 	if Game.pool != null:
 		Game.pool.add(t, rules.pool_gold)
-	Game.emit_fx("reactor_captured", null, global_position, {"team": t})
+	Game.emit_fx("reactor_captured", null, global_position, {"team": t, "sound": rules.captured_sound})
 	captured.emit(t)
 
 
@@ -163,13 +188,18 @@ func status_text() -> String:
 
 
 ## Feed line when it opens.
-static func open_notice() -> String:
-	return "The Reactor is online at the center: hold its ring alone to capture it"
+static func open_notice(r: ReactorRules = null) -> String:
+	var name := r.display_name if r != null else "Reactor"
+	var where := r.where if r != null else "at the center"
+	return "The %s is online %s: hold its ring alone to capture it" % [name, where]
 
 
 ## Feed line when `t` captures it.
 static func capture_notice(t: int, r: ReactorRules) -> String:
-	return "%s captured the Reactor: +%d gold each and %d empowered waves" % [Game.team_name(t), r.gold_each, r.waves]
+	var text := "%s captured the %s: +%d gold each and %d empowered waves" % [Game.team_name(t), r.display_name, r.gold_each, r.waves]
+	if r.reveal_radius > 0.0:
+		text += ", and it reveals enemies near it"
+	return text
 
 
 static func _clock(t: float) -> String:
@@ -186,7 +216,14 @@ func state_dict() -> Dictionary:
 
 
 func apply_state(d: Dictionary) -> void:
+	var was := state
 	state = d.get("s", state)
+	# The server's open and capture sounds don't travel; play them here.
+	if visual_only and rules != null and state != was:
+		if state == "ready":
+			Game.emit_fx("reactor_open", null, global_position, {"sound": rules.open_sound})
+		elif state == "reforming" and was == "ready":
+			Game.emit_fx("reactor_captured", null, global_position, {"team": int(d.get("last", -1)), "sound": rules.captured_sound})
 	var c: Array = d.get("c", charge)
 	for i in mini(3, c.size()):
 		charge[i] = float(c[i])
@@ -238,7 +275,23 @@ func _build_visuals() -> void:
 	_fill.material_override = _fill_mat
 	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_fill)
-	# The reactor: a hull column on a plinth with a glowing core and three fins.
+	if rules != null and rules.look == "beacon":
+		_build_beacon()
+	else:
+		_build_column()
+	_label = Label3D.new()
+	_label.font_size = 64
+	_label.outline_size = 10
+	_label.pixel_size = 0.01
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.no_depth_test = true
+	_label.position.y = 6.4 if rules != null and rules.look == "beacon" else 4.2
+	add_child(_label)
+
+
+## The Delta's Reactor: a hull column on a plinth with a glowing core and
+## three fins.
+func _build_column() -> void:
 	var plinth := MeshInstance3D.new()
 	var pm := CylinderMesh.new()
 	pm.radial_segments = 6
@@ -269,14 +322,90 @@ func _build_visuals() -> void:
 	_core.material_override = _core_mat
 	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_core)
-	_label = Label3D.new()
-	_label.font_size = 64
-	_label.outline_size = 10
-	_label.pixel_size = 0.01
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.no_depth_test = true
-	_label.position.y = 4.2
-	add_child(_label)
+
+
+## The Spire Beacon: a slim tapered mast on a stepped octagonal base, a
+## glowing crystal at its tip, two halo rings that spin round it (faster while
+## a team charges), and a light beam into the sky in the holder's color while
+## it is held. Slim so it never hides the lane fight around it.
+func _build_beacon() -> void:
+	for i in 2:
+		var step := MeshInstance3D.new()
+		var sm := CylinderMesh.new()
+		sm.radial_segments = 8
+		sm.top_radius = 1.25 - i * 0.45
+		sm.bottom_radius = 1.4 - i * 0.45
+		sm.height = 0.3
+		step.mesh = sm
+		step.position.y = 0.15 + i * 0.3
+		step.material_override = DarkRelay.add_rim(DarkRelay.hull_mat(DarkRelay.HULL), DarkRelay.NEBULA, 0.03, 1.4)
+		add_child(step)
+	var mast := MeshInstance3D.new()
+	var mm := CylinderMesh.new()
+	mm.radial_segments = 8
+	mm.top_radius = 0.1
+	mm.bottom_radius = 0.32
+	mm.height = 4.6
+	mast.mesh = mm
+	mast.position.y = 0.6 + 2.3
+	mast.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
+	add_child(mast)
+	_core = MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.7, 0.9, 0.7)
+	_core.mesh = pm
+	_core.position.y = 5.55
+	_core.rotation.z = PI
+	var tip := MeshInstance3D.new()
+	tip.mesh = pm
+	tip.position.y = 0.9
+	tip.rotation.z = PI
+	_core.add_child(tip)
+	_core_mat = DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
+	_core.material_override = _core_mat
+	tip.material_override = _core_mat
+	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_core)
+	for i in 2:
+		var halo := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.75 + i * 0.3
+		tm.outer_radius = 0.85 + i * 0.3
+		halo.mesh = tm
+		halo.position.y = 2.6 + i * 1.3
+		halo.rotation.x = 0.35 if i == 0 else -0.35
+		halo.material_override = _ring_mat
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(halo)
+		_halos.append(halo)
+	_beam = MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 0.5
+	bm.bottom_radius = 0.22
+	bm.height = 24.0
+	bm.cap_top = false
+	bm.cap_bottom = false
+	_beam.mesh = bm
+	_beam.position.y = 6.0 + 12.0
+	_beam_mat = StandardMaterial3D.new()
+	_beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_beam.material_override = _beam_mat
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beam.visible = false
+	add_child(_beam)
+
+
+## Beacon look: spins the halo rings (visual only).
+func _process(delta: float) -> void:
+	if _halos.is_empty():
+		return
+	var fast := state == "ready" and present.size() == 1
+	_spin += delta * (2.4 if fast else (0.8 if state == "ready" else 0.25))
+	for i in _halos.size():
+		_halos[i].rotation.y = _spin * (1.0 if i == 0 else -1.3)
 
 
 func _refresh_visuals() -> void:
@@ -306,3 +435,14 @@ func _refresh_visuals() -> void:
 	_fill.visible = f > 0.01
 	_fill.scale = Vector3(maxf(f, 0.01), 1.0, maxf(f, 0.01))
 	_fill_mat.albedo_color = Color(col, 0.28)
+	# Beacon: the holder's light beam while it is held, and its crystal glows
+	# in the holder's color instead of going dim.
+	if _beam != null:
+		var held := state == "reforming" and Game.is_team(last_captor)
+		_beam.visible = held
+		if held:
+			var tc := Game.team_color(last_captor)
+			_beam_mat.albedo_color = Color(tc, 0.35)
+			_core_mat.albedo_color = tc
+			_core_mat.emission = tc
+			_core_mat.emission_energy_multiplier = 2.2

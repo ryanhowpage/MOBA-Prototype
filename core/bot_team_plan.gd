@@ -90,6 +90,20 @@ func _pick_objective(tune: BotTuning) -> void:
 	objective = ""
 	target_camp = null
 	if ts == null:
+		# The Spire: no team systems. Group for the Beacon, defend a structure
+		# under attack, or push together when ahead (or late on).
+		var beacon := Game.reactor()
+		if beacon != null and (beacon.state == "ready" or beacon.opens_in() <= tune.rally_lead):
+			objective = "reactor"
+			pos = beacon.global_position
+		elif _pick_defense(tune):
+			objective = "defend_structure"
+		elif _pick_push(tune):
+			objective = "push"
+		if objective != "push":
+			push_lane = null
+		if objective not in ["push", "defend_structure"]:
+			target_structure = null
 		return
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	var drones_soon: bool = ts.drones_alive() > 0 or (ts.drone_timer > 0.0 and ts.drone_timer <= tune.rally_lead) \
@@ -129,7 +143,7 @@ func _pick_objective(tune: BotTuning) -> void:
 
 ## True when the capture reactor is open, or opens within the rally lead.
 func _reactor_soon(ts, tune: BotTuning) -> bool:
-	if ts.reactor == null:
+	if ts == null or ts.reactor == null:
 		return false
 	return ts.reactor.state == "ready" or ts.reactor.opens_in() <= tune.rally_lead
 

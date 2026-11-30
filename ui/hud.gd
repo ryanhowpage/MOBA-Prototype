@@ -475,15 +475,18 @@ func _relic_text() -> String:
 
 ## 5v5: announce Salvage drone events in the feed.
 func _connect_team_systems() -> void:
+	# The capture objective (The Delta's Reactor, The Spire's Beacon). Offline
+	# only: online the server sends these lines as notices.
+	var reactor := Game.reactor()
+	if reactor != null and not reactor.visual_only:
+		reactor.opened.connect(func(): notice(CaptureReactor.open_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
+		reactor.captured.connect(func(t): notice(CaptureReactor.capture_notice(t, reactor.rules), Game.team_color(t)))
 	var ts = Game.team_systems
 	if ts == null:
 		return
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
-	if ts.reactor != null:
-		ts.reactor.opened.connect(func(): notice(CaptureReactor.open_notice(), ThreeLaneMap.PIT_GLOW))
-		ts.reactor.captured.connect(func(t): notice(CaptureReactor.capture_notice(t, ts.reactor.rules), Game.team_color(t)))
 	ts.gate_ready.connect(func(): notice("The Relay gate is ready: G at the gate to start the fight", ThreeLaneMap.PIT_GLOW))
 	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): %s can follow" % [who.unit_name, Game.team_name(t), "either team" if Game.team_count == 2 else "any team"], Game.team_color(t)))
 	ts.gate_fight_ended.connect(func(w):

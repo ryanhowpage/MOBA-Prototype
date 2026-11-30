@@ -589,7 +589,9 @@ func alive_teams() -> Array:
 ## The per-mode numbers (data/mode_rules.gd): The Delta's file with three
 ## teams, the defaults otherwise.
 func mode_rules() -> ModeRules:
-	var key := "delta" if team_count == 3 else ("spire" if map_id == MatchSetup.MAP_SPIRE else "default")
+	# The Practice Range plays on the Spire's deck but keeps the defaults
+	# (no overtime or Beacon there).
+	var key := "delta" if team_count == 3 else ("spire" if map_id == MatchSetup.MAP_SPIRE and practice == null else "default")
 	if _mode_rules == null or _mode_rules_key != key:
 		_mode_rules_key = key
 		match key:
@@ -638,6 +640,16 @@ func eliminate_team(t: int, by_team: int) -> void:
 ## out (see ModeRules' final_duel_* settings).
 func in_final_duel() -> bool:
 	return not eliminated.is_empty() and not game_over
+
+
+## The map's capture objective (The Delta's Reactor, The Spire's Beacon), or
+## null. TeamSystems holds it where the map has team systems; The Spire has
+## none, so it lives in map_info there.
+func reactor() -> CaptureReactor:
+	if team_systems != null:
+		return team_systems.reactor
+	var r = map_info.get("reactor")
+	return r if r is CaptureReactor else null
 
 
 ## Overtime (ModeRules.overtime_seconds, The Spire): true once the match has
