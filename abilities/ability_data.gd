@@ -257,9 +257,9 @@ extends Resource
 ##             cast_range (allied Voyager or enemy), then hops `bounces` more
 ##             times to the nearest unit it hasn't touched within
 ##             bounce_range. Allies are healed and enemies hit for `damage`
-##             (Lyra's Carrier; abilities/signal_hop.gd).
+##             (Cadence's Carrier; abilities/signal_hop.gd).
 ## broadcast: for `duration` seconds the caster's ally abilities also reach
-##             every allied Voyager within ally_radius of it (Lyra's Broadcast).
+##             every allied Voyager within ally_radius of it (Cadence's Broadcast).
 ## planet_align: every planet the caster owns fires at the nearest enemy
 ##             within `radius` of it for `damage`; an enemy hit by more than
 ##             one takes extra_shot_share from each extra planet (Orrery's
@@ -707,7 +707,7 @@ extends Resource
 @export var zone_radius := 0.0
 ## grand_orrery: planets each ally gets.
 @export var planets := 3
-## Added per rank to move_speed_pct (Lyra's Tempo, Redshift's Blur).
+## Added per rank to move_speed_pct (Cadence's Tempo, Redshift's Blur).
 @export var move_speed_pct_per_rank := 0.0
 
 @export_group("Pets")

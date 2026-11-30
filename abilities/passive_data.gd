@@ -195,7 +195,7 @@ extends Resource
 ##                abilities/planet_orbiter.gd's MAX_PER_HOST each (Orrery).
 ## harmony (with "always"): an allied Voyager touched by two different of
 ##                your abilities within combo_window seconds gets
-##                attack_speed_pct and move_speed_pct for `duration` (Lyra;
+##                attack_speed_pct and move_speed_pct for `duration` (Cadence;
 ##                abilities/combo_tracker.gd).
 @export var display_name := "Passive"
 @export_multiline var description := ""

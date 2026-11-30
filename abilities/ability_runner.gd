@@ -1626,7 +1626,7 @@ static func burnout_hits(caster, from: Vector3, a: AbilityData) -> void:
 
 # ------------------------------------------------------------ signal and orbit Voyagers
 
-## Lyra's Tempo (haste with zone_radius): every allied Voyager within
+## Cadence's Tempo (haste with zone_radius): every allied Voyager within
 ## zone_radius of the cursor (pulled in to cast_range), with a ring drawn there.
 static func haste_zone(caster, origin: Vector3, dir: Vector3, point: Vector3, a: AbilityData) -> Array:
 	var c := Vector3(point.x, 0.0, point.z)
@@ -1742,8 +1742,8 @@ static func bounce_land(caster, u, a: AbilityData, amount: float) -> void:
 		hit(caster, u, amount, a)
 
 
-## Lyra's Broadcast: for its duration her ally abilities reach every ally
-## within ally_radius; allies in reach now count it as a Lyra ability.
+## Cadence's Broadcast: for its duration her ally abilities reach every ally
+## within ally_radius; allies in reach now count it as a Cadence ability.
 static func broadcast(caster, a: AbilityData) -> void:
 	caster.broadcast_time = maxf(caster.broadcast_time, a.duration)
 	caster.set_meta("broadcast_radius", a.ally_radius)
