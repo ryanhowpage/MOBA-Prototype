@@ -912,8 +912,8 @@ func _on_effects(effects: Array) -> void:
 				k.fx_style = fx.get("st", "")
 				k.dropper = _units.get(fx.get("src", 0))
 				k.visual_only = true
+				k.position = Vector3(fx.x, 0.0, fx.z)   # the client world sits at the origin
 				add_child(k)
-				k.global_position = Vector3(fx.x, 0.0, fx.z)
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).
