@@ -3,6 +3,19 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Bots play Enchanters as a team",
+			"notes": [
+				"Bots: Enchanter and support heals, shields and buffs now go out during objective fights, group pushes, defending structures, while answering pings, while backing off and inside the Relay arena. Before, those calls took over and the bot's support abilities sat unused for the whole fight.",
+				"Bots: heals, shields and buffs on allies run on their own short timer, so casting a damage ability no longer delays a heal or shield.",
+				"Bots: shields go to the ally an enemy Voyager is actually hitting (damage dealers first), not just whoever has the least health. Single heals wait while an ally is only poked and go out once that ally is under fire.",
+				"Bots: group heals (Mass Reboot, Verdant Ring, Broadcast) wait until they reach two or more hurt allies, or save one nearly dead ally under fire, instead of going out for one poked ally.",
+				"Bots: Cadence's Tempo and Chorus's Uplink now go to the ally fighting an enemy Voyager (or a low ally getting away). Before, bots only ever cast them on themselves.",
+				"Bots: Enchanters stick with the ally doing the most damage near them, standing a few meters behind it, and in team fights stay behind their frontline in heal and shield range instead of walking in first.",
+				"No Voyager's kit or numbers changed."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Astronaut's Field Samples: XP and Sample Rush",
 			"notes": [
 				"Astronaut: Field Samples now grant him 40 XP each.",
