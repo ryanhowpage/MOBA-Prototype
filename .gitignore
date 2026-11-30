@@ -4,3 +4,6 @@
 build/
 feedback.cfg
 /build_info.cfg
+
+# Launcher build output and Windows resources
+launcher/build/

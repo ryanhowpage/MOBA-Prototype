@@ -1,0 +1,541 @@
+// Package updater keeps one channel's install (Main or BETA) in step with the
+// update server.
+//
+// The server is a plain static file host (an object storage bucket):
+//
+//	channels/<channel>/manifest.json  what the channel's build is made of
+//	objects/<ab>/<sha256>             every file, stored once by its hash
+//	launcher/latest.json              the newest launcher (self-update)
+//
+// tools/launcher_publish.py uploads the objects first and the manifest last,
+// so a launcher never sees a manifest whose files are missing.
+//
+// Each install lives in its own folder with a .relay-install.json recording
+// what was installed. An update downloads only files whose hash changed, into
+// .staging, checks each one's size and SHA-256, and only then moves them into
+// place. Nothing is touched while that channel's game is running. Files the
+// launcher never installed (settings, replays, logs) are never deleted.
+package updater
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+const (
+	StateFile = ".relay-install.json"
+	Staging   = ".staging"
+	parallel  = 3
+	retries   = 3
+)
+
+// ErrNotPublished means the channel has no manifest on the server yet.
+var ErrNotPublished = errors.New("not published yet")
+
+// File is one entry of a manifest.
+type File struct {
+	Path   string `json:"path"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
+}
+
+// Note is one patch notes entry shown in the launcher.
+type Note struct {
+	Title string   `json:"title"`
+	Date  string   `json:"date"`
+	Notes []string `json:"notes"`
+}
+
+// Manifest describes one published build of a channel.
+type Manifest struct {
+	Format    int      `json:"format"`
+	Channel   string   `json:"channel"`
+	Version   string   `json:"version"`
+	Published string   `json:"published"`
+	Exe       string   `json:"exe"`
+	Args      []string `json:"args"`
+	Notes     []Note   `json:"notes"`
+	Files     []File   `json:"files"`
+}
+
+type installedFile struct {
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+	MTime  int64  `json:"mtime"`
+}
+
+// State is the install record kept in each channel folder.
+type State struct {
+	Version string                   `json:"version"`
+	Exe     string                   `json:"exe"`
+	Args    []string                 `json:"args"`
+	Channel string                   `json:"channel"`
+	Files   map[string]installedFile `json:"files"`
+}
+
+// Progress reports download progress: bytes done of total, and a status line.
+type Progress func(done, total int64, text string)
+
+// Channel is one installable version of the game.
+type Channel struct {
+	ID         string // "main" or "beta"
+	BaseURL    string // server address, ending in "/"
+	InstallDir string
+	Client     *http.Client
+
+	Manifest    *Manifest // set by Check
+	Needed      []File    // files Check found missing or changed
+	NeededBytes int64
+
+	mu   sync.Mutex
+	proc *os.Process
+}
+
+// Label is the channel's name for players.
+func Label(id string) string {
+	if id == "beta" {
+		return "BETA"
+	}
+	return "Main"
+}
+
+func (c *Channel) client() *http.Client {
+	if c.Client != nil {
+		return c.Client
+	}
+	return fileAwareClient
+}
+
+// State reads the install record (empty when nothing is installed).
+func (c *Channel) State() State {
+	var s State
+	b, err := os.ReadFile(filepath.Join(c.InstallDir, StateFile))
+	if err == nil {
+		_ = json.Unmarshal(b, &s)
+	}
+	return s
+}
+
+// InstalledExe is the full path of the installed game, or "".
+func (c *Channel) InstalledExe() string {
+	s := c.State()
+	if s.Exe == "" {
+		return ""
+	}
+	return filepath.Join(c.InstallDir, filepath.FromSlash(s.Exe))
+}
+
+// Running reports whether this channel's game is running: either we started
+// it and it hasn't exited, or its exe is locked (Windows refuses to open a
+// running exe for writing).
+func (c *Channel) Running() bool {
+	c.mu.Lock()
+	p := c.proc
+	c.mu.Unlock()
+	if p != nil {
+		return true
+	}
+	exe := c.InstalledExe()
+	if exe == "" {
+		return false
+	}
+	return fileLocked(exe)
+}
+
+// Check fetches the channel's manifest and works out which files need
+// downloading.
+func (c *Channel) Check(progress Progress) error {
+	c.Manifest, c.Needed, c.NeededBytes = nil, nil, 0
+	if c.BaseURL == "" {
+		return errors.New("no update server is set up yet")
+	}
+	var m Manifest
+	if err := c.FetchJSON("channels/"+c.ID+"/manifest.json", &m); err != nil {
+		return err
+	}
+	if err := Validate(&m); err != nil {
+		return fmt.Errorf("the %s build on the server is broken (%v)", Label(c.ID), err)
+	}
+	if progress != nil {
+		progress(0, 0, "Checking installed files...")
+	}
+	known := c.State().Files
+	for _, f := range m.Files {
+		if !c.fileMatches(f, known[f.Path]) {
+			c.Needed = append(c.Needed, f)
+			c.NeededBytes += f.Size
+		}
+	}
+	c.Manifest = &m
+	return nil
+}
+
+// UpdateNeeded reports whether the last Check found anything to install.
+func (c *Channel) UpdateNeeded() bool {
+	if c.Manifest == nil {
+		return false
+	}
+	s := c.State()
+	return len(c.Needed) > 0 || s.Version != c.Manifest.Version || s.Exe != c.Manifest.Exe
+}
+
+// Update downloads, verifies and installs what Check found.
+func (c *Channel) Update(progress Progress) error {
+	if c.Manifest == nil {
+		return errors.New("nothing to install")
+	}
+	if c.Running() {
+		return fmt.Errorf("close the %s game first: files are never swapped while it runs", Label(c.ID))
+	}
+	staging := filepath.Join(c.InstallDir, Staging)
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		return fmt.Errorf("could not create %s: %v", staging, err)
+	}
+	var done atomic.Int64
+	total := c.NeededBytes
+	queue := make(chan File, len(c.Needed))
+	seen := map[string]bool{}
+	for _, f := range c.Needed {
+		if !seen[f.SHA256] {
+			seen[f.SHA256] = true
+			queue <- f
+		} else {
+			total -= f.Size // the same object serves several paths
+		}
+	}
+	close(queue)
+	var wg sync.WaitGroup
+	var firstErr error
+	var errMu sync.Mutex
+	stop := make(chan struct{})
+	for i := 0; i < parallel; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for f := range queue {
+				errMu.Lock()
+				failed := firstErr != nil
+				errMu.Unlock()
+				if failed {
+					return
+				}
+				if err := c.fetchObject(f, filepath.Join(staging, f.SHA256), &done); err != nil {
+					errMu.Lock()
+					if firstErr == nil {
+						firstErr = err
+					}
+					errMu.Unlock()
+				}
+			}
+		}()
+	}
+	go func() { wg.Wait(); close(stop) }()
+	tick := time.NewTicker(150 * time.Millisecond)
+	defer tick.Stop()
+	for running := true; running; {
+		select {
+		case <-stop:
+			running = false
+		case <-tick.C:
+		}
+		if progress != nil {
+			progress(done.Load(), total, "Downloading")
+		}
+	}
+	if firstErr != nil {
+		return firstErr
+	}
+	if c.Running() {
+		return errors.New("the game was started during the download: close it and press the button again")
+	}
+	if progress != nil {
+		progress(total, total, "Installing")
+	}
+	return c.apply(staging)
+}
+
+// Launch starts the installed game.
+func (c *Channel) Launch() error {
+	exe := c.InstalledExe()
+	if exe == "" {
+		return fmt.Errorf("the %s game is not installed", Label(c.ID))
+	}
+	cmd := exec.Command(exe, c.State().Args...)
+	cmd.Dir = filepath.Dir(exe)
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("could not start %s: %v", filepath.Base(exe), err)
+	}
+	c.mu.Lock()
+	c.proc = cmd.Process
+	c.mu.Unlock()
+	go func() {
+		_ = cmd.Wait()
+		c.mu.Lock()
+		c.proc = nil
+		c.mu.Unlock()
+	}()
+	return nil
+}
+
+// FetchJSON GETs BaseURL+rel and decodes it into v. A missing file returns
+// ErrNotPublished.
+func (c *Channel) FetchJSON(rel string, v any) error {
+	url := fmt.Sprintf("%s%s?t=%d", c.BaseURL, rel, time.Now().Unix()) // bust caches
+	resp, err := c.client().Get(url)
+	if err != nil {
+		return errors.New("could not reach the update server")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 404 || resp.StatusCode == 403 {
+		return ErrNotPublished
+	}
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("the update server answered %d", resp.StatusCode)
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(v); err != nil {
+		return errors.New("the update server sent something unreadable")
+	}
+	return nil
+}
+
+// DownloadObject fetches objects/<sha> to dest and checks size and hash.
+func (c *Channel) DownloadObject(f File, dest string) error {
+	var done atomic.Int64
+	return c.fetchObject(f, dest, &done)
+}
+
+func (c *Channel) fetchObject(f File, dest string, done *atomic.Int64) error {
+	// A finished download from an earlier, interrupted update still counts.
+	if sum, size, err := HashFile(dest); err == nil && sum == f.SHA256 && size == f.Size {
+		done.Add(f.Size)
+		return nil
+	}
+	url := fmt.Sprintf("%sobjects/%s/%s", c.BaseURL, f.SHA256[:2], f.SHA256)
+	name := f.Path
+	if name == "" {
+		name = "a file"
+	}
+	var last error
+	for attempt := 0; attempt < retries; attempt++ {
+		var got int64
+		last = func() error {
+			resp, err := c.client().Get(url)
+			if err != nil {
+				return fmt.Errorf("could not download %s (network error)", name)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != 200 {
+				return fmt.Errorf("could not download %s (HTTP %d)", name, resp.StatusCode)
+			}
+			out, err := os.Create(dest)
+			if err != nil {
+				return fmt.Errorf("could not write %s: %v", dest, err)
+			}
+			h := sha256.New()
+			w := io.MultiWriter(out, h, counter{done, &got})
+			_, err = io.Copy(w, io.LimitReader(resp.Body, f.Size+1))
+			cerr := out.Close()
+			if err != nil || cerr != nil {
+				return fmt.Errorf("download of %s was cut off", name)
+			}
+			if got != f.Size || hex.EncodeToString(h.Sum(nil)) != f.SHA256 {
+				return fmt.Errorf("%s came down damaged", name)
+			}
+			return nil
+		}()
+		if last == nil {
+			return nil
+		}
+		done.Add(-got)
+		os.Remove(dest)
+		time.Sleep(time.Duration(attempt+1) * 500 * time.Millisecond)
+	}
+	return last
+}
+
+type counter struct {
+	total *atomic.Int64
+	mine  *int64
+}
+
+func (w counter) Write(p []byte) (int, error) {
+	w.total.Add(int64(len(p)))
+	*w.mine += int64(len(p))
+	return len(p), nil
+}
+
+// HashFile returns a file's SHA-256 (hex) and size.
+func HashFile(p string) (string, int64, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", -1, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, f)
+	if err != nil {
+		return "", -1, err
+	}
+	return hex.EncodeToString(h.Sum(nil)), n, nil
+}
+
+// Validate checks a manifest is safe to install.
+func Validate(m *Manifest) error {
+	if m.Format != 1 {
+		return errors.New("unknown format")
+	}
+	if len(m.Files) == 0 {
+		return errors.New("no files")
+	}
+	if !SafePath(m.Exe) {
+		return errors.New("bad exe")
+	}
+	hasExe := false
+	for _, f := range m.Files {
+		if !SafePath(f.Path) {
+			return fmt.Errorf("bad file path %q", f.Path)
+		}
+		if b, err := hex.DecodeString(f.SHA256); err != nil || len(b) != 32 || strings.ToLower(f.SHA256) != f.SHA256 {
+			return errors.New("bad hash")
+		}
+		if f.Size < 0 {
+			return errors.New("bad size")
+		}
+		if f.Path == m.Exe {
+			hasExe = true
+		}
+	}
+	if !hasExe {
+		return errors.New("exe not in files")
+	}
+	return nil
+}
+
+// SafePath reports whether a manifest path stays inside the install folder.
+func SafePath(p string) bool {
+	if p == "" || strings.ContainsAny(p, "\\:\x00") || strings.HasPrefix(p, "/") {
+		return false
+	}
+	for _, part := range strings.Split(p, "/") {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+	}
+	first := strings.ToLower(strings.Split(p, "/")[0])
+	return first != strings.ToLower(Staging) && first != strings.ToLower(StateFile) && path.Clean(p) == p
+}
+
+func (c *Channel) fileMatches(f File, known installedFile) bool {
+	full := filepath.Join(c.InstallDir, filepath.FromSlash(f.Path))
+	info, err := os.Stat(full)
+	if err != nil || info.IsDir() || info.Size() != f.Size {
+		return false
+	}
+	// Trust the record when the file is untouched since we installed it.
+	if known.SHA256 == f.SHA256 && known.Size == f.Size && known.MTime == info.ModTime().UnixNano() {
+		return true
+	}
+	sum, _, err := HashFile(full)
+	return err == nil && sum == f.SHA256
+}
+
+// apply moves staged files into place, removes files the old build had and
+// the new one doesn't, and writes the install record.
+func (c *Channel) apply(staging string) error {
+	m := c.Manifest
+	old := c.State().Files
+	// Count how many paths use each object, so the last one can move it.
+	uses := map[string]int{}
+	for _, f := range c.Needed {
+		uses[f.SHA256]++
+	}
+	for _, f := range c.Needed {
+		dest := filepath.Join(c.InstallDir, filepath.FromSlash(f.Path))
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			return fmt.Errorf("could not create the folder for %s: %v", f.Path, err)
+		}
+		if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("could not replace %s: is the game still open?", f.Path)
+		}
+		src := filepath.Join(staging, f.SHA256)
+		uses[f.SHA256]--
+		var err error
+		if uses[f.SHA256] == 0 {
+			err = os.Rename(src, dest)
+		} else {
+			err = copyFile(src, dest)
+		}
+		if err != nil {
+			return fmt.Errorf("could not write %s: %v", f.Path, err)
+		}
+	}
+	files := map[string]installedFile{}
+	for _, f := range m.Files {
+		info, err := os.Stat(filepath.Join(c.InstallDir, filepath.FromSlash(f.Path)))
+		if err != nil {
+			return fmt.Errorf("%s is missing after the update", f.Path)
+		}
+		files[f.Path] = installedFile{SHA256: f.SHA256, Size: f.Size, MTime: info.ModTime().UnixNano()}
+	}
+	for p := range old {
+		if _, keep := files[p]; !keep && SafePath(p) {
+			os.Remove(filepath.Join(c.InstallDir, filepath.FromSlash(p)))
+		}
+	}
+	// Windows ignores this; elsewhere the game needs its exec bit.
+	os.Chmod(filepath.Join(c.InstallDir, filepath.FromSlash(m.Exe)), 0o755)
+	s := State{Version: m.Version, Exe: m.Exe, Args: m.Args, Channel: c.ID, Files: files}
+	b, _ := json.MarshalIndent(s, "", "\t")
+	tmp := filepath.Join(c.InstallDir, StateFile+".tmp")
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return fmt.Errorf("could not write the install record: %v", err)
+	}
+	if err := os.Rename(tmp, filepath.Join(c.InstallDir, StateFile)); err != nil {
+		return fmt.Errorf("could not write the install record: %v", err)
+	}
+	os.RemoveAll(staging)
+	c.Needed, c.NeededBytes = nil, 0
+	return nil
+}
+
+func copyFile(src, dest string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dest)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// SizeText formats a byte count for players.
+func SizeText(n int64) string {
+	switch {
+	case n >= 1<<30:
+		return fmt.Sprintf("%.1f GB", float64(n)/float64(1<<30))
+	case n >= 1<<20:
+		return fmt.Sprintf("%.0f MB", float64(n)/float64(1<<20))
+	default:
+		return fmt.Sprintf("%d KB", max(1, n>>10))
+	}
+}
