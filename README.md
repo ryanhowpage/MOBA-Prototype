@@ -173,6 +173,25 @@ everyone goes back to the lobby (same seats) for the next draft.
   take up to 4 (`--max-spectators=N`, 0 to 16). Test: start a server, a
   `client_smoke` with `--stay=45` and `res://tests/spectator_smoke.tscn`
   (see the network smoke tests below).
+- **Broadcast tools (BETA):** a spectator also has **O**, the auto
+  director, which follows the Voyager in the biggest fight (enemy Voyagers
+  close by count most, then allies and missing health) and only cuts to
+  another fight once the shot has run 4 s and the new fight is clearly
+  bigger; picking a Voyager or panning takes the camera back. **I** shows the
+  gold graph (the net worth lead over the match: one line in 5v5, each team
+  against the average in 3v3v3). **U** hides the whole HUD for a clean shot.
+  `--spectator-delay=SECONDS` (up to 600) makes spectators see the match that
+  many seconds late, so a stream can't be used to cheat; the lobby and draft
+  aren't delayed.
+- **Replays (BETA):** a server started with `--record` saves every match as a
+  replay file (`--replay-dir`, default the server's `user://replays`; files
+  end in `.rrep`). Copy them into your own game's replays folder and open
+  Multiplayer > **Replays**: the list shows the newest first, and a click
+  plays one in the spectator view with every spectator tool. **K** pauses,
+  **[** and **]** change the speed (0.25x to 8x), Esc leaves. There's no
+  rewind yet: speed up to skip ahead. A replay plays only on a build with
+  the same network protocol it was recorded on. Test: record one (see
+  `res://tests/replay_smoke.tscn`'s header), then run that test.
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its Voyager, level, gold and items.
 - **Host game:** Multiplayer > Host game starts a server in the background on

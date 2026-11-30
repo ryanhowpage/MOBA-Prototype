@@ -11,7 +11,15 @@ extends CanvasLayer
 ##   - V steps through the fog of war: all teams (no fog), then each team's
 ##     own vision, so a caster can show what one side knows;
 ##   - a panel for the followed Voyager: level, health, mana, score, gold and
-##     items.
+##     items;
+##   - O: the auto director, which follows the Voyager in the biggest fight
+##     (enemies close by, low health, recent deaths) and only cuts away when
+##     another fight is clearly bigger and the shot has run a few seconds.
+##     Picking a Voyager or panning hands the camera back;
+##   - I: the gold graph, each team's net worth lead over the match (one lead
+##     line in 5v5, each team against the average in 3v3v3);
+##   - U: hide the whole HUD for a clean broadcast shot (U again brings it
+##     back).
 ## The server sends a spectator every unit with no fog. Team vision is worked
 ## out on this client from the units' positions (core/vision.gd), the same
 ## rules the server uses, so it can differ from the server's for a moment.
@@ -21,6 +29,17 @@ const ROW_H := 24.0
 const FOLLOW_SIZE := Vector2(460, 104)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const NUMBER_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
+## The director looks for fights this often (seconds), this far around each
+## Voyager, holds a shot at least this long, and cuts only to a fight this
+## much bigger.
+const DIRECTOR_EVERY := 0.5
+const FIGHT_RADIUS := 14.0
+const DIRECTOR_HOLD := 4.0
+const DIRECTOR_MARGIN := 1.35
+## The gold graph samples every this many seconds and keeps this many points.
+const GOLD_EVERY := 5.0
+const GOLD_POINTS := 360
+const GRAPH_SIZE := Vector2(404, 150)
 
 ## The CameraRig to drive (client_world.gd sets it).
 var cam: CameraRig = null
@@ -38,6 +57,15 @@ var _help: Label
 var _post_game: PostGameScreen
 ## Voyagers in list order (team by team), rebuilt every frame.
 var _order: Array = []
+## The auto director is driving the camera.
+var director := false
+var _director_left := 0.0
+var _shot_time := 0.0
+var _shot_score := 0.0
+var _graph: Control
+## [match seconds, {team: net worth}] samples for the gold graph.
+var gold_history: Array = []
+var _gold_left := 0.0
 
 
 func _ready() -> void:
@@ -76,8 +104,15 @@ func _ready() -> void:
 	_help = _label(13)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.text = "1-9, 0 or click a name: follow   Space, arrows or WASD: free camera   V: vision   Tab: scoreboard   Wheel: zoom   Esc: leave"
+	_help.text = "1-9, 0 or click a name: follow   Space, arrows or WASD: free camera   O: auto director   V: vision   I: gold graph   U: hide HUD   Tab: scoreboard   Esc: leave"
 	_anchor(_help, 0.0, 1.0, 1.0, 1.0, 16, -30, -270, -8)
+
+	_graph = Control.new()
+	_graph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_graph.visible = false
+	_graph.draw.connect(_draw_graph)
+	add_child(_graph)
+	_anchor(_graph, 1.0, 0.0, 1.0, 0.0, -16 - GRAPH_SIZE.x, 196, -16, 196 + GRAPH_SIZE.y)
 
 	_scores = Scoreboard.new()
 	_scores.visible = false
@@ -88,13 +123,21 @@ func _ready() -> void:
 	(func() -> void: notice("Spectating %s" % Game.map_name(), DarkRelay.UI_LINE)).call_deferred()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_order = _voyagers()
 	if following != null and not is_instance_valid(following):
 		following = null
+	_sample_gold(delta)
+	if director:
+		_shot_time += delta
+		_director_left -= delta
+		if _director_left <= 0.0:
+			_director_left = DIRECTOR_EVERY
+			_direct()
 	if cam != null:
-		# Panning by key or screen edge takes the camera off the Voyager.
-		if following != null and _panning():
+		# Panning by key or screen edge takes the camera off the Voyager
+		# (and away from the director).
+		if (following != null or director) and _panning():
 			set_follow(null)
 		cam.follow = following
 		cam.locked = following != null
@@ -104,8 +147,12 @@ func _process(_delta: float) -> void:
 	_list.queue_redraw()
 	_follow_panel.visible = following != null
 	_follow_panel.queue_redraw()
-	_status.text = "Spectating   %s   Vision: %s" % [
-		"following " + _name_of(following) if following != null else "free camera", vision_label()]
+	var shot := "following " + _name_of(following) if following != null else "free camera"
+	if director:
+		shot = "auto director" + (", " + _name_of(following) if following != null else "")
+	_status.text = "Spectating   %s   Vision: %s" % [shot, vision_label()]
+	if _graph.visible:
+		_graph.queue_redraw()
 	_scores.visible = Input.is_action_pressed("scoreboard")
 	if _post_game != null:
 		_post_game.visible = not _scores.visible
@@ -122,6 +169,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if i < _order.size():
 			set_follow(_order[i])
 		get_viewport().set_input_as_handled()
+	elif k == KEY_O:
+		set_director(not director)
+		get_viewport().set_input_as_handled()
+	elif k == KEY_I:
+		_graph.visible = not _graph.visible
+		get_viewport().set_input_as_handled()
+	elif k == KEY_U:
+		set_hud_hidden(visible)
+		get_viewport().set_input_as_handled()
 	elif k == KEY_SPACE:
 		set_follow(null)
 		get_viewport().set_input_as_handled()
@@ -130,12 +186,123 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Follows `c` (a Voyager), or frees the camera where it is (null).
+## Follows `c` (a Voyager), or frees the camera where it is (null). Either
+## way the camera is ours again, so the director stops.
 func set_follow(c) -> void:
+	if director:
+		director = false
+		notice("Auto director off", DarkRelay.UI_LINE)
 	following = c
 	if c == null and cam != null:
 		cam.follow = null
 		cam.locked = false
+
+
+## Turns the auto director on (it picks a shot right away) or off (the
+## camera stays on whoever it was following).
+func set_director(on: bool) -> void:
+	director = on
+	_shot_score = 0.0
+	_shot_time = DIRECTOR_HOLD
+	_director_left = 0.0
+	notice("Auto director %s" % ("on" if on else "off"), DarkRelay.UI_LINE)
+	if on:
+		_direct()
+
+
+## Hides every panel for a clean shot, or brings them back.
+func set_hud_hidden(hide_it: bool) -> void:
+	visible = not hide_it
+	if not hide_it:
+		notice("HUD shown (U hides it)", DarkRelay.UI_LINE)
+
+
+## How much is going on around Voyager `c`: enemy Voyagers close by count
+## most, then nearby allies (only once there are enemies), missing health
+## and anyone dead or dying in the area. 0 is a quiet lane.
+static func fight_score(c, units: Array) -> float:
+	if c == null or not is_instance_valid(c) or not c.alive:
+		return 0.0
+	var enemies := 0
+	var allies := 0
+	var hurt: float = 1.0 - c.hp / maxf(c.max_hp, 1.0)
+	for u in units:
+		if u == c or not is_instance_valid(u) or not u.is_champion or not u.alive:
+			continue
+		if Game.flat_dist(u.global_position, c.global_position) > FIGHT_RADIUS:
+			continue
+		if u.team == c.team:
+			allies += 1
+		else:
+			enemies += 1
+		hurt += 1.0 - u.hp / maxf(u.max_hp, 1.0)
+	if enemies == 0:
+		return 0.0
+	return enemies * 2.0 + allies + hurt * 1.5
+
+
+## The director's pick: the Voyager in the biggest fight, kept for
+## DIRECTOR_HOLD seconds and replaced only by a fight DIRECTOR_MARGIN times
+## bigger (or when ours ends). With no fight anywhere it stays where it is,
+## or picks the first living Voyager.
+func _direct() -> void:
+	var best = null
+	var best_score := 0.0
+	for c in _order:
+		var sc := fight_score(c, _order)
+		if sc > best_score:
+			best = c
+			best_score = sc
+	var current := fight_score(following, _order) if following != null and is_instance_valid(following) else 0.0
+	_shot_score = current
+	var cut := false
+	if best != null and best != following:
+		if following == null or current <= 0.0:
+			cut = true
+		elif _shot_time >= DIRECTOR_HOLD and best_score > current * DIRECTOR_MARGIN:
+			cut = true
+	if best == null and (following == null or not following.alive):
+		for c in _order:
+			if c.alive:
+				best = c
+				cut = c != following
+				break
+	if cut and best != null:
+		following = best
+		_shot_time = 0.0
+		_shot_score = best_score
+
+
+## Adds a gold graph point every GOLD_EVERY seconds of match time.
+func _sample_gold(delta: float) -> void:
+	_gold_left -= delta
+	if _gold_left > 0.0 or _order.is_empty():
+		return
+	_gold_left = GOLD_EVERY
+	var row := {}
+	for t in Scoreboard.display_teams():
+		row[t] = Scoreboard.team_gold(t)
+	gold_history.append([Game.match_time, row])
+	if gold_history.size() > GOLD_POINTS:
+		gold_history.pop_front()
+
+
+## The lines the gold graph draws: {team: [leads]}. Two teams: one line, the
+## first team's lead (negative when behind). More: each team against the
+## average of all of them.
+func gold_lines() -> Dictionary:
+	var teams: Array = Scoreboard.display_teams()
+	var out := {}
+	if teams.size() == 2:
+		out[teams[0]] = gold_history.map(func(s): return float(s[1].get(teams[0], 0) - s[1].get(teams[1], 0)))
+		return out
+	for t in teams:
+		out[t] = gold_history.map(func(s):
+			var sum := 0.0
+			for tt in teams:
+				sum += s[1].get(tt, 0)
+			return float(s[1].get(t, 0)) - sum / teams.size())
+	return out
 
 
 ## Steps the fog through all teams, then each team in play.
@@ -244,6 +411,49 @@ func _draw_follow() -> void:
 	_follow_panel.draw_string(font, Vector2(14, 78), line, HORIZONTAL_ALIGNMENT_LEFT, w - 28, 13, Color(1, 1, 1))
 	_follow_panel.draw_string(font, Vector2(14, 96), ", ".join(items) if not items.is_empty() else "no items yet",
 		HORIZONTAL_ALIGNMENT_LEFT, w - 28, 12, COL_DIM)
+
+
+func _draw_graph() -> void:
+	var font := _graph.get_theme_default_font()
+	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.5), 1, 10)
+	box.bg_color.a = 0.84
+	_graph.draw_style_box(box, Rect2(Vector2.ZERO, GRAPH_SIZE))
+	var teams: Array = Scoreboard.display_teams()
+	var title := "Gold lead" if teams.size() == 2 else "Gold against the average"
+	_graph.draw_string(font, Vector2(12, 20), title, HORIZONTAL_ALIGNMENT_LEFT, 200, 14, Color(1, 1, 1))
+	var lines := gold_lines()
+	var plot := Rect2(12, 30, GRAPH_SIZE.x - 24, GRAPH_SIZE.y - 42)
+	var mid := plot.position.y + plot.size.y / 2.0
+	_graph.draw_line(Vector2(plot.position.x, mid), Vector2(plot.end.x, mid), Color(1, 1, 1, 0.25), 1.0)
+	if gold_history.size() < 2:
+		_graph.draw_string(font, Vector2(12, mid - 6), "Gathering data...", HORIZONTAL_ALIGNMENT_CENTER, plot.size.x, 12, COL_DIM)
+		return
+	var peak := 500.0
+	for t in lines:
+		for v in lines[t]:
+			peak = maxf(peak, absf(v))
+	var n: int = gold_history.size()
+	for t in lines:
+		var pts := PackedVector2Array()
+		var vals: Array = lines[t]
+		for i in n:
+			pts.append(Vector2(plot.position.x + plot.size.x * i / float(n - 1),
+				mid - (vals[i] / peak) * plot.size.y / 2.0))
+		var col := Game.team_color(t)
+		if teams.size() == 2:
+			# One line: the first team's color above the middle, the
+			# other's below.
+			col = Game.team_color(teams[0]) if vals[-1] >= 0.0 else Game.team_color(teams[1])
+		_graph.draw_polyline(pts, col, 2.0, true)
+	var now: float = lines[lines.keys()[0]][-1]
+	var lead_text := ""
+	if teams.size() == 2:
+		var ahead: int = teams[0] if now >= 0.0 else teams[1]
+		lead_text = "%s +%s" % [Game.team_name(ahead), Scoreboard.fmt_gold(int(absf(now)))]
+		_graph.draw_string(font, Vector2(GRAPH_SIZE.x - 232, 20), lead_text, HORIZONTAL_ALIGNMENT_RIGHT, 220, 13,
+			Game.team_color(ahead).lightened(0.25))
+	_graph.draw_string(font, Vector2(plot.end.x - 120, plot.end.y + 10), "±%s" % Scoreboard.fmt_gold(int(peak)),
+		HORIZONTAL_ALIGNMENT_RIGHT, 120, 10, COL_DIM)
 
 
 func _bar(at: Vector2, w: float, ratio: float, col: Color, text: String) -> void:

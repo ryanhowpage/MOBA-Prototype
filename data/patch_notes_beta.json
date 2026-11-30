@@ -2,6 +2,20 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "spectate-tools",
+			"date": "2026-11-30",
+			"commit": "spectate-tools",
+			"title": "Broadcast tools for spectators, replays and spectator delay",
+			"notes": [
+				"Auto director (O while spectating): the camera follows the Voyager in the biggest fight and cuts to another fight only once the shot has run a few seconds and the new one is clearly bigger. Picking a Voyager or panning takes the camera back.",
+				"Gold graph (I while spectating): the net worth lead over the match, one line in 5v5 and each team against the average in 3v3v3.",
+				"U hides the whole spectator HUD for a clean broadcast shot, and U again brings it back.",
+				"Replays: servers started with --record save every match as a .rrep file. Multiplayer > Replays lists them and plays one in the spectator view with every spectator tool. K pauses, [ and ] change the speed from 0.25x to 8x. There's no rewind yet.",
+				"Spectator delay: --spectator-delay=SECONDS makes spectators watch the match that many seconds late, so a stream can't give a team away. The lobby and draft are not delayed.",
+				"Needs the protocol 47 BETA server (the same one as the animation update): BETA servers and clients must both be this build or newer."
+			]
+		},
+		{
 			"date": "2026-11-30",
 			"title": "Every Voyager has a separate animation for each ability and its own fall",
 			"notes": [
