@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Leaving a match",
+			"notes": [
+				"Fix: Leave could fail online and leave you stuck in the match, unable to move, if the game's files were replaced while it was running (a new build copied over the one you were playing). The main menu is now loaded when the match starts, and if it still can't be loaded, Leave keeps you connected and in control and tells you to restart the game.",
+				"New: the Esc menu in a match has Leave Match, Quit to Desktop and Stay. Quit to Desktop disconnects you and closes the game in one click, online or offline."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "BETA server in the cloud",
 			"notes": [
 				"New: the BETA now has its own server online, so you can play it without the host's PC being on. The Multiplayer screen starts filled in with its address (64.177.120.206, port 7778); press Join. If you type a different address later, that one is remembered as before."

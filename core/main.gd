@@ -38,6 +38,7 @@ var _env: Environment = null
 
 func _ready() -> void:
 	Game.reset()
+	LeavePrompt.preload_menu()
 	if Game.picked_champion == null:
 		var select := ChampionSelect.new()
 		select.setup = SETUP
@@ -145,14 +146,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		_leave = LeavePrompt.new()
 		_leave.message = "Quit this match and go back to the main menu?"
-		_leave.confirmed.connect(_to_main_menu)
+		_leave.confirmed.connect(func() -> void:
+			if not _to_main_menu():
+				_leave.fail())
 		_leave.tree_exited.connect(func() -> void: _leave = null)
 		add_child(_leave)
 
 
-func _to_main_menu() -> void:
+## Back to the main menu. False if the menu can't be loaded (the game's
+## files changed while it ran); the leave box then offers Quit to Desktop.
+func _to_main_menu() -> bool:
+	if not LeavePrompt.go_to_menu(get_tree()):
+		return false
 	Game.picked_champion = null
-	get_tree().change_scene_to_file.call_deferred("res://menu.tscn")
+	return true
 
 
 func _physics_process(delta: float) -> void:
