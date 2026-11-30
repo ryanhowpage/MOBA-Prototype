@@ -1,6 +1,7 @@
 extends Node
 ## Headless bot soak test for the whole roster. Run from the project folder:
 ##   godot --headless --path . res://tests/bot_roster_smoke.tscn
+## Add `-- names=tachyon,quasar,solstice` for a short run over only those.
 ## Plays 3v3 bot matches at 4x speed, rotating every champion in res://data/
 ## through the bot slots, and checks that every bot casts at least MIN_CASTS
 ## of its three basic abilities (it prints the ones it skipped, with their kind),
@@ -39,6 +40,16 @@ func _check(ok: bool, what: String) -> void:
 
 func _run() -> void:
 	var champions := ChampionSelect.find_champions()
+	var short_player = null
+	# `-- names=tachyon,quasar` checks only those (a short run), with other
+	# Voyagers filling the rest of the match.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("names="):
+			var want := a.substr(6).split(",")
+			var picked := champions.filter(func(d): return d.resource_path.get_file().get_basename() in want)
+			var rest := champions.filter(func(d): return not d in picked)
+			champions = picked + rest.slice(0, maxi(0, 5 - picked.size()))
+			short_player = rest[maxi(0, 5 - picked.size())]
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
@@ -49,7 +60,8 @@ func _run() -> void:
 		for j in 5:
 			group.append(champions[(i + j) % champions.size()])
 		i += 5
-		setup.blue_team = [champions[(i + 7) % champions.size()], group[0], group[1]]
+		var player_pick = short_player if short_player != null else champions[(i + 7) % champions.size()]
+		setup.blue_team = [player_pick, group[0], group[1]]
 		setup.red_team = [group[2], group[3], group[4]]
 		await _play(group)
 	setup.blue_team = old_blue
