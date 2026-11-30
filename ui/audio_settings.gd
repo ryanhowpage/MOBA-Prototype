@@ -105,14 +105,14 @@ func _ready() -> void:
 		_sliders[bus] = s
 
 	_mute = CheckBox.new()
-	_mute.text = "Mute all"
+	_mute.text = "Mute All"
 	_mute.button_pressed = Audio.muted
 	_mute.toggled.connect(func(on): Audio.set_muted(on))
 	box.add_child(_mute)
 
 	box.add_child(_heading("Controls"))
 	var keys := Button.new()
-	keys.text = "Key bindings..."
+	keys.text = "Key Bindings..."
 	keys.tooltip_text = "Change the keys for abilities, spells, items, talents, camera, shop and more."
 	keys.pressed.connect(open_keybinds)
 	box.add_child(keys)

@@ -6,25 +6,25 @@
 [sub_resource type="Resource" id="opt_damage"]
 script = ExtResource("2_opt")
 id = "damage"
-display_name = "+2% Kinetic and Energy"
+display_name = "+2% Kinetic And Energy"
 stats_pct = {"ability_power": 0.02, "attack_damage": 0.02}
 
 [sub_resource type="Resource" id="opt_health"]
 script = ExtResource("2_opt")
 id = "health"
-display_name = "+2% health"
+display_name = "+2% Health"
 stats_pct = {"max_hp": 0.02}
 
 [sub_resource type="Resource" id="opt_haste"]
 script = ExtResource("2_opt")
 id = "haste"
-display_name = "+4 ability haste"
+display_name = "+4 Ability Haste"
 stats = {"ability_haste": 4.0}
 
 [sub_resource type="Resource" id="opt_speed"]
 script = ExtResource("2_opt")
 id = "speed"
-display_name = "+2% move speed"
+display_name = "+2% Move Speed"
 stats_pct = {"move_speed": 0.02}
 
 [resource]

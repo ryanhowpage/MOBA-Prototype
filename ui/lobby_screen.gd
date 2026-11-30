@@ -70,14 +70,14 @@ func _ready() -> void:
 func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
 	if not net.is_client():
-		_back_to_menu("Not connected to a server.")
+		_back_to_menu("Not Connected To A Server.")
 		return
 	net.lobby_received.connect(func(_i: Dictionary) -> void: _refresh())
 	net.draft_received.connect(_on_draft)
 	net.welcomed.connect(func(_c: int, _t: int) -> void: _open_match())
 	net.notice_received.connect(func(text: String, _c: Color) -> void: _status.text = text)
-	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The server said: " + reason))
-	net.disconnected.connect(func() -> void: _back_to_menu("Lost connection to the server."))
+	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The Server Said: " + reason))
+	net.disconnected.connect(func() -> void: _back_to_menu("Lost Connection To The Server."))
 	if net.my_champ_id != 0:
 		_open_match()
 		return
@@ -185,7 +185,7 @@ func _build() -> void:
 		_send_settings(_map_pick.get_item_metadata(i), _lobby_size()))
 	_settings_row.add_child(_map_pick)
 	_next_map_btn = Button.new()
-	_next_map_btn.text = "Next map  (M)"
+	_next_map_btn.text = "Next Map  (M)"
 	_next_map_btn.custom_minimum_size = Vector2(0, 40)
 	_next_map_btn.add_theme_font_size_override("font_size", 16)
 	_next_map_btn.focus_mode = Control.FOCUS_NONE
@@ -263,10 +263,10 @@ func _build() -> void:
 	col.add_child(buttons)
 	_ready_btn = _button("Ready  (Enter)", _toggle_ready)
 	buttons.add_child(_ready_btn)
-	_start_btn = _button("Start now", func() -> void: net.send_start())
+	_start_btn = _button("Start Now", func() -> void: net.send_start())
 	_start_btn.tooltip_text = "Start the draft without waiting for everyone to be ready (lobby leader only)"
 	buttons.add_child(_start_btn)
-	_lock_btn = _button("Lock in  (Enter)", _lock)
+	_lock_btn = _button("Lock In  (Enter)", _lock)
 	buttons.add_child(_lock_btn)
 	buttons.add_child(_button("Leave  (Esc)", func() -> void: _back_to_menu("")))
 	_hover_card = ChampionHoverCard.new()
@@ -499,9 +499,9 @@ func _refresh() -> void:
 	_lock_btn.disabled = _my_action() == null or _selected == ""
 	var act = _my_action()
 	if act != null:
-		_lock_btn.text = ("Ban " if act[2] >= 0 else "Lock in ") + (_name_of(_selected) if _selected != "" else "") + "  (Enter)"
+		_lock_btn.text = ("Ban " if act[2] >= 0 else "Lock In ") + (_name_of(_selected) if _selected != "" else "") + "  (Enter)"
 	else:
-		_lock_btn.text = "Lock in  (Enter)"
+		_lock_btn.text = "Lock In  (Enter)"
 	_draw_teams(drafting)
 	if drafting:
 		_draw_bans()

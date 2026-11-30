@@ -34,14 +34,14 @@ const REC_ICON := 40
 ## hidden, so this list never has to keep up with item changes.
 const STAT_CHIPS := [
 	["KIN", ["attack_damage"]], ["NRG", ["ability_power"]],
-	["Attack speed", ["attack_speed_pct"]], ["Crit", ["crit_chance", "crit_damage"]],
-	["Spell crit", ["spell_crit_chance", "spell_crit_damage"]],
-	["Kinetic pen", ["armor_pen", "flat_armor_pen"]], ["Energy pen", ["energy_pen", "flat_energy_pen"]],
+	["Attack Speed", ["attack_speed_pct"]], ["Crit", ["Crit_chance", "crit_damage"]],
+	["Spell Crit", ["Spell_crit_chance", "spell_crit_damage"]],
+	["Kinetic Pen", ["Armor_pen", "flat_armor_pen"]], ["Energy Pen", ["Energy_pen", "flat_energy_pen"]],
 	["Lifesteal", ["lifesteal"]], ["Haste", ["ability_haste"]],
 	["Health", ["max_hp"]], ["Kinetic Resist", ["armor"]], ["Energy Resist", ["energy_resist"]],
-	["Tenacity", ["tenacity"]], ["Mana", ["max_mana"]], ["Health regen", ["hp_regen"]],
-	["Mana regen", ["mana_regen"]], ["Move speed", ["move_speed"]],
-	["Heal and shield", ["heal_shield_power"]],
+	["Tenacity", ["tenacity"]], ["Mana", ["max_mana"]], ["Health Regen", ["hp_regen"]],
+	["Mana Regen", ["mana_regen"]], ["Move Speed", ["move_speed"]],
+	["Heal And Shield", ["heal_shield_power"]],
 ]
 ## Full stat names the search box also matches for a chip, so "kinetic"
 ## finds KIN items and "energy" finds NRG items.
@@ -353,7 +353,7 @@ func _build_details() -> void:
 	_d_desc = _wrapped(13)
 	_d_box.add_child(_d_desc)
 
-	_undo = _button("Undo last buy or sell")
+	_undo = _button("Undo Last Buy Or Sell")
 	_undo.tooltip_text = "Full refund. Only during this fountain visit or death."
 	_undo.pressed.connect(_on_undo_pressed)
 	_d_box.add_child(_undo)
@@ -379,7 +379,7 @@ func _build_filters(parent: VBoxContainer) -> void:
 	_match_count.add_theme_color_override("font_color", COL_DIM)
 	_match_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_match_count)
-	_clear = _button("Clear filters")
+	_clear = _button("Clear Filters")
 	_clear.pressed.connect(clear_filters)
 	row.add_child(_clear)
 
@@ -612,7 +612,7 @@ func _refresh() -> void:
 
 	var next := _suggested_next()
 	_suggest.disabled = next == null
-	_suggest.text = ("Suggested next: %s" % next.display_name) if next != null else "Suggested build complete"
+	_suggest.text = ("Suggested Next: %s" % next.display_name) if next != null else "Suggested Build Complete"
 
 	_undo.disabled = not Shop.can_undo(champ)
 	if selected == null:
@@ -639,7 +639,7 @@ func _refresh() -> void:
 	_sell.visible = can_sell
 	if can_sell:
 		var to_pool := Shop.sell_to_pool(champ, selected_slot)
-		_sell.text = ("Sell one for %d" if selected.is_consumable() else "Sell for %d") % (Shop.sell_price(selected) - to_pool)
+		_sell.text = ("Sell One For %d" if selected.is_consumable() else "Sell For %d") % (Shop.sell_price(selected) - to_pool)
 		if to_pool > 0:
 			_sell.text += " (+%d to team pool)" % to_pool
 		_sell.disabled = not Shop.can_sell(champ, selected_slot)

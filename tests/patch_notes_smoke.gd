@@ -54,7 +54,7 @@ func _run() -> void:
 		return
 	var menu: MainMenu = get_tree().current_scene
 	await get_tree().process_frame
-	var button := _find_button(menu, "Patch notes")
+	var button := _find_button(menu, "Patch Notes")
 	_check(button != null and button.is_visible_in_tree(), "menu has a \"Patch notes\" button")
 	if button == null:
 		_finish()
@@ -87,7 +87,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(not is_instance_valid(screen) or screen.is_queued_for_deletion(), "Esc closes the patch notes")
-	_check(_find_button(menu, "Patch notes").is_visible_in_tree(), "the menu is back")
+	_check(_find_button(menu, "Patch Notes").is_visible_in_tree(), "the menu is back")
 	_finish()
 
 

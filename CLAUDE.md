@@ -26,6 +26,16 @@ file holds the rules every contributor, human or agent, follows in the code.
   Armor and Armored Thrusters stay). The code keeps `armor`, `armor_pen`,
   `flat_armor_pen` and `energy_resist`; `tests/resist_names_smoke.gd` checks
   data and docs.
+- **Title Case buttons.** Every word on every button label starts with a
+  capital letter, short words included: "Quit To Desktop", "Open The Replays
+  Folder", "Add To Build". This covers Button, CheckBox, CheckButton and
+  dropdown (OptionButton) text, labels set in code or scenes, and data names
+  that show on buttons (talents, stat choices, build names). Body text,
+  tooltips and status lines elsewhere stay in normal sentence case. The main
+  menu goes further: everything on it is Title Case (captions, tooltips, text
+  box hints, status and error lines, key art captions, the version line).
+  `tests/button_title_case_smoke.tscn` scans the code and opens the menus to
+  check it; run it when you add or rename a button or main menu text.
 - **Positionless.** No role select, no role-locked items, spells or economy. Never
   write code that assumes a champion is a "support", "jungler" or "carry".
   Champion *classes* (engage, warden, enchanter, mage, marksman, fighter, tank,
