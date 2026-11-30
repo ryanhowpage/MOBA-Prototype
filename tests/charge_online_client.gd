@@ -106,9 +106,14 @@ func _run() -> void:
 		"the ring grows while charging (%.2f full)" % (fx.fraction() if fx != null else -1.0))
 	_check(me.release_charge(me.global_position), "letting go fires it")
 	_check(not me.is_charging() and not Audio._charge_players.has(me.get_instance_id()), "the ring and sound stop on release")
-	await _wait(1.0)
+	# Watch the lowest mana over the next second: in the fountain, its 12%/s
+	# regen refills a 100-mana cast within that second.
+	var low_mana: float = me.mana
+	for i in 10:
+		await _wait(0.1)
+		low_mana = minf(low_mana, me.mana)
 	_check(me.cooldowns.get("R", 0.0) > 10.0, "the server fired it: R is on cooldown (%.0f s)" % me.cooldowns.get("R", 0.0))
-	_check(me.mana < mana0 - 1.0, "and the mana is spent (%.0f -> %.0f)" % [mana0, me.mana])
+	_check(low_mana < mana0 - 1.0, "and the mana is spent (%.0f -> %.0f)" % [mana0, low_mana])
 	if fx != null:
 		_check(not fx.visible, "the ring is gone")
 
