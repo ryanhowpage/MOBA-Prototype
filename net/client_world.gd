@@ -728,6 +728,10 @@ func _apply_private(me: Dictionary) -> void:
 		restat = true
 	c.passive_alternate = bool(me.get("chord", false))
 	c.supply_next = int(me.get("crate", 0))
+	var rush: Array = me.get("rush", [0, 0.0])
+	if rush.size() == 2:
+		c.sample_rush_stacks = int(rush[0])
+		c.sample_rush_left = float(rush[1])
 	if c.samples_collected != int(me.get("samples", 0)):
 		c.samples_collected = int(me.get("samples", 0))
 		for k in c.base_abilities:

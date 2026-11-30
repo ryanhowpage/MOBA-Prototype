@@ -1,9 +1,9 @@
 class_name FieldSample
 extends Node3D
 ## One of Astronaut's field samples (PassiveData "Field samples"): a glowing
-## vial that drifts down into place and floats there until an allied
-## champion walks over it, which collects it for good for its owner
-## (Champion.add_sample). Only the owner's team sees it. It is not a unit:
+## vial that drifts down into place and floats there until its owner walks
+## over it, which collects it for good (Champion.add_sample). Allies can't
+## pick it up. Only the owner's team sees it. It is not a unit:
 ## nothing can attack it and it gives no vision.
 ##
 ## Online, the server keeps the real samples and sends each team only its
@@ -90,13 +90,10 @@ func _process(delta: float) -> void:
 	if _time < DRIFT:
 		return
 	var reach: float = owner_champ.data.passive.sample_pickup_radius if owner_champ.data != null and owner_champ.data.passive != null else 1.2
-	for u in Game.units:
-		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
-			continue
-		if Game.flat_dist(u.global_position, global_position) <= reach + u.radius:
-			owner_champ.add_sample()
-			queue_free()
-			return
+	var u = owner_champ
+	if u.alive and Game.flat_dist(u.global_position, global_position) <= reach + u.radius:
+		u.add_sample()
+		queue_free()
 
 
 ## Only the owning team sees it (everyone when there is no local player).

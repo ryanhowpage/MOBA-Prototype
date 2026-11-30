@@ -3,6 +3,15 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Astronaut's Field Samples: XP and Sample Rush",
+			"notes": [
+				"Astronaut: Field Samples now grant him 40 XP each.",
+				"Astronaut: each sample also gives a Sample Rush stack: +5% move speed per stack for 4 s. Collecting another sample before it wears off adds a stack (up to 3, +15%) and 3 s more (up to 10 s). His passive icon shows the stacks and the time left, online too.",
+				"Astronaut: allies can no longer pick up his samples; only Astronaut collects them. Ally bots now leave them alone, and a bot Astronaut goes a little farther for the next sample while Sample Rush runs. All other Field Samples effects are unchanged."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Bots learn the new items",
 			"notes": [
 				"Every Voyager has a new recommended build made from the new items (for example Crit Battery for Kinetic marksmen, Burn Lattice for mages, Sanctum Support for Enchanters, Charge Line for Engage and Frost Bulwark for tanks), and most older builds gained a new item as a flex pick. Bots follow these builds, so they now buy all 49 new completed items and the new starters.",

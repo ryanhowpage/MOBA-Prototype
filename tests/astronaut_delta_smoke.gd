@@ -250,8 +250,11 @@ func _samples(me: Vector3) -> void:
 		_place(enemy, Vector3(-60, 0, 10))
 	_place(ally, s.global_position)
 	await _frames(3)
-	_check(astro.samples_collected == n0 + 1, "a blue ally collects it")
+	_check(is_instance_valid(s) and astro.samples_collected == n0, "a blue ally can't collect it")
 	_place(ally, Vector3(-60, 0, 14))
+	_place(astro, s.global_position)
+	await _frames(3)
+	_check(astro.samples_collected == n0 + 1, "Astronaut collects it")
 
 
 func _corridor(me: Vector3) -> void:
