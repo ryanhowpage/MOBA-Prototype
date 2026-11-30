@@ -404,6 +404,19 @@ func _cast_on_monster(m) -> bool:
 			"shield":
 				if champ.hp < champ.max_hp * 0.6 and dist < 4.0:
 					return champ.cast(k, champ.global_position)
+			"ram":
+				# A charge that hits on the way (Rover's Ram, Accretor's Roll):
+				# drive through the monster from close range.
+				if dist <= a.cast_range and dist > 1.0:
+					return champ.cast(k, m.global_position)
+			"fortify":
+				# Harden while a camp is hitting us (Accretor's Dense).
+				if champ.hp < champ.max_hp * 0.85 and dist < 4.0:
+					return champ.cast(k, champ.global_position)
+			"gather":
+				# Pull our own debris in through the monster (Accretor's Gather).
+				if dist <= a.cast_range and not Pickup.near(champ.global_position, a.cast_range, ["debris"], champ).is_empty():
+					return champ.cast(k, m.global_position)
 	return false
 
 
