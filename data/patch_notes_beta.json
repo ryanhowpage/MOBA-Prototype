@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "New main menu clips",
+			"notes": [
+				"New: the main menu's background clips were re-recorded on the brighter, smoother Relay Prime with its walled-in edges, and feature the newest Voyagers: Lagrange, Sable, Ferrite, Redshift, Tachyon, Photon, Quasar, Comet, Corvid, Cinder and more. The Delta clip shows Mirage, Oort, Equinox, Parsec and Perihelion.",
+				"The menu clips' camera now glides after the fight instead of jumping, and labels over objectives and decoys no longer show in them."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "62 new items, Forge Cores and an Interceptor Harness rework",
 			"notes": [
 				"62 new items join the shop, filling the gaps from the item pool review. Every item with an active has its own cast animation and particle effects, and every new item has an icon.",
