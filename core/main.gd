@@ -131,6 +131,7 @@ func _start_match() -> void:
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
 	_started = true
+	add_to_group(AudioSettings.LEAVE_GROUP)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -138,19 +139,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _started and Keybinds.pressed(event, "champion_select"):
 		Game.picked_champion = null
 		get_tree().reload_current_scene()
-	# Esc: back to the main menu (asks first during a match).
+	# Esc: back to the main menu before the match starts. In a match it opens
+	# Settings (Leave Match is a button there); open panels, the shop and
+	# targeting see Esc first and close or cancel instead.
 	elif event.is_action_pressed("main_menu") and _leave == null:
 		get_viewport().set_input_as_handled()
 		if not _started:
 			_to_main_menu()
 			return
-		_leave = LeavePrompt.new()
-		_leave.message = "Quit this match and go back to the main menu?"
-		_leave.confirmed.connect(func() -> void:
-			if not _to_main_menu():
-				_leave.fail())
-		_leave.tree_exited.connect(func() -> void: _leave = null)
-		add_child(_leave)
+		Audio.toggle_settings()
+
+
+## The Leave Match box (Leave Match, Quit to Desktop, Stay). Opened from the
+## Settings panel's Leave Match button.
+func open_leave_prompt() -> void:
+	if _leave != null or not _started:
+		return
+	_leave = LeavePrompt.new()
+	_leave.message = "Quit this match and go back to the main menu?"
+	_leave.confirmed.connect(func() -> void:
+		if not _to_main_menu():
+			_leave.fail())
+	_leave.tree_exited.connect(func() -> void: _leave = null)
+	add_child(_leave)
 
 
 ## Back to the main menu. False if the menu can't be loaded (the game's

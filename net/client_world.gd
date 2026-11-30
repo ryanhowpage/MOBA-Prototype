@@ -85,6 +85,7 @@ var _ping_wait := 0.0
 
 func _ready() -> void:
 	Game.reset()
+	add_to_group(AudioSettings.LEAVE_GROUP)
 	_boot.call_deferred()
 
 
@@ -168,24 +169,34 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Esc opens Settings (Leave Match is a button there); open panels, the
+	# shop and targeting see Esc first and close or cancel instead.
 	if event.is_action_pressed("main_menu") and _leave == null:
 		get_viewport().set_input_as_handled()
-		_leave = LeavePrompt.new()
-		var why := "This stops the server you are hosting." if net.hosted_pid > 0 \
-			else "You stop spectating." if Game.spectating else "A bot takes over your Voyager."
-		_leave.message = "Leave the online match?\n" + why
-		_leave.confirmed.connect(func() -> void:
-			if not _back_to_menu(""):
-				_leave.fail())
-		_leave.quit_action = func() -> void:
-			if net != null:
-				net.leave()
-		_leave.tree_exited.connect(func() -> void: _leave = null)
-		add_child(_leave)
+		Audio.toggle_settings()
 	elif Keybinds.pressed(event, "pause_match") and not Game.game_over and not net.replaying:
 		# Tournament pause (net/competition.gd): the server decides who may.
 		get_viewport().set_input_as_handled()
 		net.send_pause(not Game.paused)
+
+
+## The Leave Match box (Leave Match, Quit to Desktop, Stay). Opened from the
+## Settings panel's Leave Match button.
+func open_leave_prompt() -> void:
+	if _leave != null:
+		return
+	_leave = LeavePrompt.new()
+	var why := "This stops the server you are hosting." if net.hosted_pid > 0 \
+		else "You stop spectating." if Game.spectating else "A bot takes over your Voyager."
+	_leave.message = "Leave the online match?\n" + why
+	_leave.confirmed.connect(func() -> void:
+		if not _back_to_menu(""):
+			_leave.fail())
+	_leave.quit_action = func() -> void:
+		if net != null:
+			net.leave()
+	_leave.tree_exited.connect(func() -> void: _leave = null)
+	add_child(_leave)
 
 
 func _process(delta: float) -> void:
