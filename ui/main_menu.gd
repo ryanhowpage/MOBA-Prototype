@@ -81,6 +81,10 @@ var _connect: Button
 var _spectate: Button
 ## Server password (tournament servers), sent with Join and Spectate. Not saved.
 var _password: LineEdit
+## Replays list (Multiplayer > Replays): files the server recorded with
+## --record into user://replays (Host game servers write there too).
+var _replay_box: VBoxContainer
+var _replay_list: VBoxContainer
 var _host: Button
 var _host_size: SpinBox
 var _host_map: OptionButton
@@ -261,7 +265,25 @@ func _build() -> void:
 	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
 	_host = _button("Host game on this port", _on_host)
 	_join_box.add_child(_host)
+	_join_box.add_child(_button("Replays", _show_replays))
 	_join_box.add_child(_button("Back", _show_main))
+	_replay_box = VBoxContainer.new()
+	_replay_box.add_theme_constant_override("separation", 10)
+	_replay_box.visible = false
+	col.add_child(_replay_box)
+	_replay_box.add_child(_caption("Replays (newest first). Servers save them with --record."))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(460, 300)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_replay_box.add_child(scroll)
+	_replay_list = VBoxContainer.new()
+	_replay_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_replay_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(_replay_list)
+	_replay_box.add_child(_button("Open the replays folder", func() -> void:
+		DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
+		OS.shell_open(ProjectSettings.globalize_path(REPLAY_DIR))))
+	_replay_box.add_child(_button("Back", _show_join))
 
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -452,11 +474,37 @@ func _open_feedback() -> void:
 func _show_main() -> void:
 	_cancel_connect()
 	_join_box.visible = false
+	_replay_box.visible = false
 	_main_box.visible = true
+
+
+const REPLAY_DIR := "user://replays"
+
+
+func _show_replays() -> void:
+	_join_box.visible = false
+	_replay_box.visible = true
+	for c in _replay_list.get_children():
+		c.queue_free()
+	var files := ReplayRecorder.list(REPLAY_DIR)
+	if files.is_empty():
+		_replay_list.add_child(_caption("No replays yet. Start a server with --record, or copy .rrep files into the replays folder."))
+	for f in files.slice(0, 40):
+		var b := Button.new()
+		b.text = "%s   (%.1f MB)" % [str(f.name).trim_prefix("replay_").get_basename(), f.bytes / 1048576.0]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(440, 40)
+		var path: String = f.path
+		b.pressed.connect(func() -> void:
+			var why := ReplayPlayer.play(get_tree(), path)
+			if why != "":
+				_status.text = why)
+		_replay_list.add_child(b)
 
 
 func _show_join() -> void:
 	_main_box.visible = false
+	_replay_box.visible = false
 	_join_box.visible = true
 	_connect.disabled = false
 	_spectate.disabled = false

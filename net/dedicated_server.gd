@@ -53,6 +53,17 @@ extends Node
 ## referee online the lobby leader holds those rights (rpc_lobby_rules,
 ## rpc_series_reset). A paused match freezes the world and refuses orders.
 ##
+## Spectator delay (--spectator-delay=SECONDS): during a match everything a
+## spectator is sent waits that long in _spec_queue first (_send), so a
+## stream can't be used to ghost. Messages keep their order; lobby messages
+## wait behind match ones until the queue is empty.
+##
+## Replays (--record, net/replay.gd): the server records what a spectator
+## would see (every unit, no fog) from each match's start to its result, at
+## RECORD_EVERY ticks, into a compressed file in --replay-dir (default
+## user://replays). The main menu's Replays screen plays them back through
+## the same client code (ReplayPlayer).
+##
 ## Run a server from the project folder:
 ##   godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2
 ## or from an exported game:  MOBA.exe --headless -- --server --port=7777 --map=prime
@@ -255,6 +266,20 @@ var _referees := {}
 var _match_draft := {}
 ## Seconds until the next lobby message while paused (keeps timers in step).
 var _pause_sync_left := 0.0
+## Seconds spectators' messages wait during a match (--spectator-delay).
+var spectator_delay := 0.0
+## [release msec, peer id, method, args] waiting for spectators, oldest first.
+var _spec_queue: Array = []
+## Replay recording (--record): the recorder, its view state like a
+## spectator's, and the effects of ticks it skipped.
+var record_replays := false
+var replay_dir := "user://replays"
+var _rec: ReplayRecorder = null
+var _rec_view := {}
+var _rec_effects: Array = []
+const RECORDER_ID := -1000
+## The recorder takes a view every this many ticks (60 ticks/s -> 15 a second).
+const RECORD_EVERY := 4
 
 ## Server state ----------------------------------------------------------
 ## The running match scene (net/server_main.gd), or null between matches.
@@ -310,6 +335,9 @@ var my_champ_id := 0
 var my_team := -1
 ## Client: ask to join as a spectator on the next connect (main menu sets it).
 var want_spectate := false
+## Client: a replay (net/replay_player.gd) is feeding this node instead of a
+## server. Nothing is sent; leave() ends the replay.
+var replaying := false
 ## Client: password sent with hello (the Multiplayer screen's field).
 var join_password := ""
 ## Client: the server has us as a spectator (from the lobby message).
@@ -364,6 +392,8 @@ static func instance(tree: SceneTree) -> DedicatedServer:
 
 ## True when this game is connected (or connecting) to a server as a client.
 func is_client() -> bool:
+	if replaying:
+		return true
 	return not is_server and multiplayer.multiplayer_peer != null \
 		and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 
@@ -420,6 +450,13 @@ func _read_args() -> void:
 				max_players = clampi(value.to_int(), 1, 32)
 			"max-spectators":
 				max_spectators = clampi(value.to_int(), 0, 16)
+			"spectator-delay":
+				spectator_delay = clampf(value.to_float(), 0.0, 600.0)
+			"record":
+				record_replays = true
+			"replay-dir":
+				replay_dir = value if value != "" else replay_dir
+				record_replays = true
 			"team-size":
 				team_size = clampi(value.to_int(), 0, 5)
 			"map":
@@ -521,6 +558,36 @@ func attach_world(w) -> void:
 		_assign_champion(peer_id)
 	for peer_id in _spectators.keys():
 		_welcome_spectator(peer_id)
+	if record_replays:
+		_start_recording()
+
+
+## Starts a replay file for the match that just started (--record).
+func _start_recording() -> void:
+	_stop_recording()
+	_rec = ReplayRecorder.new()
+	var header := {"protocol": PROTOCOL_VERSION, "build": BuildInfo.label(), "map": current_map(),
+		"map_name": MatchSetup.map_title(current_map()), "team_size": seats_per_team(),
+		"team_count": team_count(), "team_names": comp.team_names.duplicate(),
+		"started_at": Time.get_datetime_string_from_system(true)}
+	if not _rec.open(replay_dir, header):
+		_rec = null
+		return
+	_rec_view = _new_spectator("Replay", Time.get_ticks_msec())
+	_rec_effects = []
+	_send(RECORDER_ID, &"_lobby", [_lobby_state(RECORDER_ID)])
+	_rec_view.welcomed = true
+	_send(RECORDER_ID, &"_welcome", [0, -1])
+	print("DedicatedServer: recording a replay to %s" % ProjectSettings.globalize_path(_rec.path))
+
+
+func _stop_recording() -> void:
+	if _rec != null:
+		_rec.close()
+		print("DedicatedServer: replay saved (%d messages)" % _rec.count)
+	_rec = null
+	_rec_view = {}
+	_rec_effects = []
 
 
 ## The server tick runs at the end of each frame (process_priority, set in
@@ -563,6 +630,8 @@ func _flush() -> void:
 
 func _server_tick(delta: float) -> void:
 	_kick_silent_peers(delta)
+	if not _spec_queue.is_empty():
+		_flush_spec_queue()
 	for peer_id in _peers:
 		var p: Dictionary = _peers[peer_id]
 		p.tokens = minf(ORDER_BURST, p.tokens + ORDER_RATE * delta)
@@ -612,24 +681,68 @@ func _server_tick(delta: float) -> void:
 				_props.rpc_id(peer_id, pp)
 				_tally("props", pp)
 	var watch := _watch_state() if not _spectators.is_empty() and _tick % PRIVATE_EVERY == 0 else {}
-	for peer_id in _spectators:
-		var sp: Dictionary = _spectators[peer_id]
+	if _rec != null:
+		_rec_effects.append_array(effects)
+	for peer_id in _watchers():
+		var sp: Dictionary = _rec_view if peer_id == RECORDER_ID else _spectators[peer_id]
 		if not sp.get("welcomed", false):
 			continue
-		_send_spectator_view(peer_id, sp, effects)
+		if peer_id == RECORDER_ID:
+			# The recorder looks every RECORD_EVERY ticks, with every effect
+			# since its last look (the roster and props below still go out
+			# on their own ticks).
+			if _tick % RECORD_EVERY == 0:
+				_send_spectator_view(peer_id, sp, _rec_effects)
+				_rec_effects = []
+				if watch.is_empty() and _tick % (RECORD_EVERY * 3) == 0:
+					_send(peer_id, &"_watch", [_watch_state()])
+		else:
+			_send_spectator_view(peer_id, sp, effects)
 		if not roster.is_empty():
 			var srd := _roster_delta(sp, roster)
 			if not srd.is_empty():
-				_roster.rpc_id(peer_id, srd)
+				_send(peer_id, &"_roster", [srd])
 				_tally("roster", srd)
 			if not props.is_empty():
-				_props.rpc_id(peer_id, props)
+				_send(peer_id, &"_props", [props])
 		if not watch.is_empty():
-			_watch.rpc_id(peer_id, watch)
+			_send(peer_id, &"_watch", [watch])
 	_stats_left -= delta
 	if _stats_left <= 0.0:
 		_stats_left = STATS_INTERVAL
 		_print_stats()
+
+
+## Sends rpc `method` with `args` to `peer_id`. Spectators' messages wait
+## spectator_delay seconds during a match (and behind any still waiting);
+## the replay recorder's go to the replay file.
+func _send(peer_id: int, method: StringName, args: Array) -> void:
+	if peer_id == RECORDER_ID:
+		if _rec != null:
+			_rec.add(method, args)
+		return
+	if spectator_delay > 0.0 and _spectators.has(peer_id) \
+			and (phase == PHASE_MATCH or phase == PHASE_RESULTS or not _spec_queue.is_empty()):
+		_spec_queue.append([Time.get_ticks_msec() + int(spectator_delay * 1000.0), peer_id, method, args])
+		return
+	callv("rpc_id", [peer_id, method] + args)
+
+
+## Sends the spectators' messages whose delay is up.
+func _flush_spec_queue() -> void:
+	var now := Time.get_ticks_msec()
+	while not _spec_queue.is_empty() and _spec_queue[0][0] <= now:
+		var m: Array = _spec_queue.pop_front()
+		if _spectators.has(m[1]):
+			callv("rpc_id", [m[1], m[2]] + m[3])
+
+
+## Every spectator, plus the replay recorder while it records.
+func _watchers() -> Array:
+	var out: Array = _spectators.keys()
+	if _rec != null:
+		out.append(RECORDER_ID)
+	return out
 
 
 ## While paused: run the pause clock, resume when it says so, and keep every
@@ -659,8 +772,8 @@ func _set_frozen(on: bool) -> void:
 func _notice_everyone(text: String, color: Color) -> void:
 	for id in _peers:
 		_notice.rpc_id(id, text, color)
-	for id in _spectators:
-		_notice.rpc_id(id, text, color)
+	for id in _watchers():
+		_send(id, &"_notice", [text, color])
 
 
 ## Pause (on) or ask to resume (off). Players pause for their team within the
@@ -823,7 +936,7 @@ func _lobby_state(peer_id: int) -> Dictionary:
 	for id in _spectators:
 		watchers.append(_spectators[id].name)
 	return {"phase": phase, "team_size": seats_per_team(), "team_count": team_count(),
-		"spectator": _spectators.has(peer_id), "spectators": watchers,
+		"spectator": _spectators.has(peer_id) or peer_id == RECORDER_ID, "spectators": watchers,
 		"max_spectators": max_spectators,
 		"map": current_map(), "maps": MatchSetup.MAPS.duplicate(), "max_team_size": MAX_TEAM_SIZE,
 		"seats": rows, "leader": _leader, "you": peer_id,
@@ -870,7 +983,9 @@ func _broadcast_lobby() -> void:
 	for peer_id in _peers:
 		_lobby.rpc_id(peer_id, _lobby_state(peer_id))
 	for peer_id in _spectators:
-		_lobby.rpc_id(peer_id, _lobby_state(peer_id))
+		_send(peer_id, &"_lobby", [_lobby_state(peer_id)])
+	if _rec != null:
+		_send(RECORDER_ID, &"_lobby", [_lobby_state(RECORDER_ID)])
 
 
 ## A free seat for a newcomer: on the team with fewest players, lowest seat.
@@ -990,7 +1105,7 @@ func _send_draft() -> void:
 	# ban turn ends, so a stream can't leak them to a team.
 	var neutral := draft.state_for(-1) if not _spectators.is_empty() else {}
 	for id in _spectators:
-		_draft.rpc_id(id, neutral)
+		_send(id, &"_draft", [neutral])
 
 
 func _on_draft_finished() -> void:
@@ -1086,6 +1201,8 @@ func _build_tick_view() -> void:
 	for peer_id in _spectators:
 		if _spectators[peer_id].get("welcomed", false):
 			teams_wanted[-1] = true
+	if _rec != null and _rec_view.get("welcomed", false):
+		teams_wanted[-1] = true
 	if teams_wanted.is_empty():
 		return
 	for t in teams_wanted:
@@ -1167,18 +1284,18 @@ func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void
 			last2_rows.erase(id)
 	p.known = now_known
 	if not spawns.is_empty():
-		_spawn.rpc_id(peer_id, spawns)
+		_send(peer_id, &"_spawn", [spawns])
 		_tally("spawn", spawns)
 	if not gone.is_empty():
-		_gone.rpc_id(peer_id, gone)
+		_send(peer_id, &"_gone", [gone])
 		_tally("gone", gone)
 	var seen_fx := _effects_for(peer_id, team, effects)
 	if not seen_fx.is_empty():
-		_effects.rpc_id(peer_id, seen_fx)
+		_send(peer_id, &"_effects", [seen_fx])
 		_tally("effects", seen_fx)
 	packets.append(buf)
 	for packet in packets:
-		_snapshot.rpc_id(peer_id, _tick, packet)
+		_send(peer_id, &"_snapshot", [_tick, packet])
 		_tally("snapshot", packet)
 
 
@@ -1561,9 +1678,9 @@ func _notice_all(text: String, color: Color) -> void:
 	for peer_id in _peers:
 		if _peers[peer_id].champ != null:
 			_notice.rpc_id(peer_id, text, color)
-	for peer_id in _spectators:
-		if _spectators[peer_id].get("welcomed", false):
-			_notice.rpc_id(peer_id, text, color)
+	for peer_id in _watchers():
+		if peer_id == RECORDER_ID or _spectators[peer_id].get("welcomed", false):
+			_send(peer_id, &"_notice", [text, color])
 
 
 ## Every champion's public score line, for the scoreboard and top bar. Sent
@@ -1803,9 +1920,9 @@ func _on_unit_died(u, killer) -> void:
 	for peer_id in _peers:
 		if _peers[peer_id].champ != null:
 			_died.rpc_id(peer_id, vid, _id_of(killer), shutdown)
-	for peer_id in _spectators:
-		if _spectators[peer_id].get("welcomed", false):
-			_died.rpc_id(peer_id, vid, _id_of(killer), shutdown)
+	for peer_id in _watchers():
+		if peer_id == RECORDER_ID or _spectators[peer_id].get("welcomed", false):
+			_send(peer_id, &"_died", [vid, _id_of(killer), shutdown])
 
 
 func _on_match_ended(team: int) -> void:
@@ -1816,7 +1933,10 @@ func _on_match_ended(team: int) -> void:
 	# Post-game stats come from the server's simulation, scored once here so
 	# every client shows the same MVP.
 	var rows := MatchStats.summary_rows(team)
-	_match_over.rpc(team, rows, draft_rules.results_time)
+	for id in _peers:
+		_match_over.rpc_id(id, team, rows, draft_rules.results_time)
+	for id in _watchers():
+		_send(id, &"_match_over", [team, rows, draft_rules.results_time])
 	phase = PHASE_RESULTS
 	var series_line := comp.on_match_won(team)
 	if series_line != "":
@@ -1851,6 +1971,7 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 ## Ends the results screen: everyone keeps their seat, ready flags clear, and
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
+	_stop_recording()
 	Game.paused = false
 	comp.on_match_start()
 	world = null
@@ -1879,6 +2000,8 @@ func _print_stats() -> void:
 	if enet != null and enet.host != null:
 		var sent := enet.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
 		line += ", %.1f KB/s sent" % (sent / 1024.0 / STATS_INTERVAL)
+		if spectator_delay > 0.0 and not _spectators.is_empty():
+			line += ", spectators %.0f s behind (%d messages held)" % [spectator_delay, _spec_queue.size()]
 	print(line)
 
 
@@ -2043,7 +2166,7 @@ func _welcome_spectator(peer_id: int) -> void:
 	_reset_spectator(sp)
 	sp.welcomed = true
 	_assign_ids()
-	_welcome.rpc_id(peer_id, 0, -1)
+	_send(peer_id, &"_welcome", [0, -1])
 	_roster_left = 0.0
 
 
@@ -2518,6 +2641,8 @@ func _notification(what: int) -> void:
 	# Don't leave a hosted server running after the game closes.
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
 		stop_local_server()
+		# A server closing mid-match still saves the replay so far.
+		_stop_recording()
 
 
 # ===================================================================== client
@@ -2545,6 +2670,7 @@ func start_client(address: String, server_port := DEFAULT_PORT) -> Error:
 func leave() -> void:
 	if is_server:
 		return
+	replaying = false
 	if multiplayer.multiplayer_peer != null and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()

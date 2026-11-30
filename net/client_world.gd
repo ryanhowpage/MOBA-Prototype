@@ -151,7 +151,8 @@ func _boot() -> void:
 	banner.net = net
 	add_child(banner)
 	_started = true
-	net.send_loaded()
+	if not net.replaying:
+		net.send_loaded()
 
 
 ## No waves and no bots here: the server runs the match.
@@ -175,7 +176,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_leave.confirmed.connect(func() -> void: _back_to_menu(""))
 		_leave.tree_exited.connect(func() -> void: _leave = null)
 		add_child(_leave)
-	elif Keybinds.pressed(event, "pause_match") and not Game.game_over:
+	elif Keybinds.pressed(event, "pause_match") and not Game.game_over and not net.replaying:
 		# Tournament pause (net/competition.gd): the server decides who may.
 		get_viewport().set_input_as_handled()
 		net.send_pause(not Game.paused)
