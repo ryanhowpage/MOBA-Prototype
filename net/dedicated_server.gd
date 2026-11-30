@@ -179,7 +179,9 @@ signal disconnected
 ## 50: Oort, Gyre and Cinder: "storm" and "trail" effect messages (Gyre's
 ##     storms, dash trails) and belt_lend / belt_grow / belt_break passive
 ##     events carrying n, dur and r (Oort's belt).
-const PROTOCOL_VERSION := 50
+## 51: Perihelion, Equinox and Parsec: effect events "parried" and "landed",
+##     construct kinds "lock" and "scales", flags2 bits 28-31.
+const PROTOCOL_VERSION := 51
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"

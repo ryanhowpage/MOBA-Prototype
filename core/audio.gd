@@ -424,6 +424,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_passive(unit, pe, pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(kind, unit, pos)
+		"parried", "landed":
+			play_duel_event(kind, unit, pos)
 		"buffed", "healed", "shielded":
 			var ba = info.get("ability")
 			if ba != null and ba.get("cleanses") == true and _heard(unit):
@@ -624,6 +626,8 @@ func play_net_event(ev: Dictionary) -> void:
 			play_pickup(u, str(ev.get("st", "")), str(ev.get("act", "")), pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
+		"parried", "landed":
+			play_duel_event(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":
 			if ev.get("cl", false) and _heard(u):
 				play_at("cleanse", pos)
@@ -633,6 +637,14 @@ func play_net_event(ev: Dictionary) -> void:
 			play_charge(u, str(ev.get("key", "")))
 		"charge_end":
 			stop_charge(u)
+
+
+## Equinox's Parry blocking a hit ("parried": a ringing clash) and Parsec
+## landing his jump ("landed": a ground slam), each the Voyager's own sound.
+func play_duel_event(kind: String, unit, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	play_at("champions/equinox_parry" if kind == "parried" else "champions/parsec_land", pos)
 
 
 ## A hold-to-charge ability (Reel In) starts charging: the Voyager's own

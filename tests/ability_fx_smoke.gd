@@ -508,6 +508,18 @@ func _set_status(u, id: String, on: bool) -> void:
 		"frosted":
 			if "coma_frost" in u:
 				u.coma_frost = 1.0 if on else 0.0
+		"taunted":
+			# Taunt ends at once without a living taunter.
+			u.taunt_time = t
+			u.taunt_by = null
+			for v in Game.units:
+				if on and v != u and is_instance_valid(v) and v.alive:
+					u.taunt_by = v
+					break
+		_:
+			# Statuses in the second snapshot word are a timer field each.
+			if StatusFx.FLAGS2.has(id) and StatusFx.FLAGS2[id][1] in u:
+				u.set(StatusFx.FLAGS2[id][1], t)
 
 
 # ------------------------------------------------------------------ online
@@ -534,6 +546,20 @@ func _test_online() -> void:
 			if got.has(e):
 				shown.append(e)
 		_check(shown == [id], "%s reaches online clients through the snapshot flags (client shows %s)" % [id, shown])
+	# Statuses in the second word (flags2) reach clients the same way.
+	for id in StatusFx.FLAGS2:
+		if not (StatusFx.FLAGS2[id][1] in u and StatusFx.FLAGS2[id][1] in puppet):
+			continue
+		_clear(u)
+		_set_status(u, id, true)
+		StatusFx.apply_extra_flags2(puppet, StatusFx.extra_flags2(u))
+		var got2 := StatusFx.active(puppet)
+		var shown2 := []
+		for e in StatusFx.FLAGS2:
+			if got2.has(e):
+				shown2.append(e)
+		_check(shown2 == [id], "%s reaches online clients through the second status word (client shows %s)" % [id, shown2])
+	StatusFx.apply_extra_flags2(puppet, 0)
 	_clear(u)
 	StatusFx.apply_extra_flags(puppet, 0)
 	server.free()

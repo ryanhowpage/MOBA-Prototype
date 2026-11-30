@@ -135,10 +135,18 @@ extends Resource
 ## from_buffed_allies (with "enemy_dash"): measures `radius` from every ally
 ##                this champion's buffs are on right now (storms, shields,
 ##                a lent belt) instead of from itself (Gyre's Pressure Front).
+## proximity_damage (with "always"): up to `amount` more damage the closer
+##                the target: all of it in melee, none past `radius` meters
+##                (Perihelion). See abilities/duel_kits.gd.
+## equal_measure (with "always"): while your health share is below the
+##                target's, `amount` x the gap more damage (Equinox).
+## dash_guard (with "always"): after a dash or jump, take up to `amount` less
+##                damage for `duration` s: all of it after a dash of `radius`
+##                meters or more, a share for shorter ones (Parsec).
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
