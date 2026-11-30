@@ -149,6 +149,11 @@ func _think_common() -> bool:
 		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
 		return true
 
+	# An enemy tower at its ramp cap is shooting a teammate next to it: step
+	# out of the splash.
+	if _dodge_tower_splash():
+		return true
+
 	# Low health: back off, then recall when no one is close. Winning a
 	# fight against a lower enemy, it stays in a little longer.
 	if hp_ratio < _retreat_hp(hp_ratio):
@@ -203,7 +208,8 @@ func _think_lane(hp_ratio: float) -> void:
 	# A tower has turned on it: step back out of its reach, unless it is
 	# about to bring that tower down.
 	var tw = _tower_on_me()
-	if tw != null and not (tw.hp <= _burst(tw, 2.0) and hp_ratio > 0.5):
+	var stay_hp: float = tune.tower_ramp_stay_hp if (tw != null and tw.ramp_stage() >= 1) else 0.5
+	if tw != null and not (tw.hp <= _burst(tw, 2.0) and hp_ratio > stay_hp):
 		champ.order_move(_hold_position())
 		return
 	# Losing the fight around it: walk out before it gets low.
@@ -1014,6 +1020,28 @@ func _minions_tanking(t) -> int:
 				and Game.flat_dist(u.global_position, t.global_position) <= t.attack_range + t.radius + u.radius:
 			n += 1
 	return n
+
+
+## An enemy tower whose next shot splashes (ramp cap, data/tower_rules.gd)
+## is on a teammate standing within the splash of it: walks straight away
+## from that teammate. Returns true if it moved.
+func _dodge_tower_splash() -> bool:
+	var r := TowerRules.get_rules()
+	for t in Game.enemies_of(champ.team):
+		if not (t is Tower and t.alive and t.splash_ready()):
+			continue
+		var tgt = t.attack_target
+		if tgt == null or not is_instance_valid(tgt) or tgt == champ or not tgt.is_champion or tgt.team != champ.team:
+			continue
+		var away: Vector3 = champ.global_position - tgt.global_position
+		away.y = 0.0
+		if away.length() > r.splash_radius + champ.radius + 0.5:
+			continue
+		if away.length() < 0.05:
+			away = Vector3(1, 0, 0)
+		champ.order_move(Game.clamp_to_map(tgt.global_position + away.normalized() * (r.splash_radius + champ.radius + 1.5)))
+		return true
+	return false
 
 
 ## An enemy tower that is shooting at it, or null.
