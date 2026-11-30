@@ -209,6 +209,12 @@ var lens_node = null
 var beam_node = null
 var beam_aim := Vector3.ZERO
 var beam_channel_left := 0.0
+## Lagrange's Transfer Orbit wind-up (OrbitKit): seconds left (rooted, no
+## attacks or casts), what it lands beside, the ability and its landing ring.
+var orbit_windup := 0.0
+var orbit_target = null
+var orbit_ability: AbilityData = null
+var orbit_zone = null
 var _feed_ready_at := 0.0
 ## 1 while Quasar's core is fully fed (Feed at full charge), else 0.
 var fed_full := 0.0
@@ -1087,6 +1093,14 @@ func _simulate(delta: float) -> void:
 			# Back to one stance: a flash in its colors.
 			Game.emit_fx("passive", self, null, {"effect": stance_name()})
 
+	# Held Fast (Lagrange): less damage taken per enemy Voyager nearby.
+	passive_damage_cut = OrbitKit.held_fast(self) if data != null and data.passive != null \
+		and data.passive.effect == "station_keeping" else 0.0
+	if orbit_windup > 0.0 and OrbitKit.tick_windup(self, delta):
+		# Winding up Transfer Orbit: rooted, no attacks (timers still tick).
+		move_target = null
+		attack_target = null
+
 	if beam_channel_left > 0.0:
 		# Channeling a beam (Quasar): rooted, no attacks; a stun, silence,
 		# knock-up or stasis ends it.
@@ -1123,7 +1137,7 @@ func can_shop() -> bool:
 # ---------------------------------------------------------------- orders
 
 func order_move(p: Vector3) -> void:
-	if not alive or dashing:
+	if not alive or dashing or orbit_windup > 0.0:
 		return
 	if is_beam_channeling():
 		# Channeling a beam roots you: a move order steers the beam instead.
@@ -1136,7 +1150,7 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
-	if not alive or dashing or t == null:
+	if not alive or dashing or t == null or orbit_windup > 0.0:
 		return
 	if is_beam_channeling():
 		beam_aim = t.global_position
@@ -1304,7 +1318,7 @@ func can_cast(key: String) -> bool:
 	if ranks.get(key, 0) <= 0 or charging_key == key:
 		return false
 	var a: AbilityData = abilities[key]
-	if scatter_time > 0.0 or beam_channel_left > 0.0:
+	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0:
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		return true
@@ -2210,6 +2224,9 @@ func _tick_long_jump(delta: float) -> void:
 	targetable = true
 	Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
+	var r: AbilityData = abilities.get("R")
+	if r != null and r.kind == "transfer_orbit":
+		OrbitKit.on_landed(self, r)
 
 
 ## Remembers that this champion just dashed or blinked, and tells enemy
@@ -2734,6 +2751,8 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	if orbit_windup > 0.0:
+		OrbitKit.cancel_windup(self, false)
 	super.die(kill_credit_for(killer))
 
 

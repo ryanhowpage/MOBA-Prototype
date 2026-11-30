@@ -1556,6 +1556,13 @@ func _describe(u) -> Dictionary:
 		d.life = u.life
 		d.max_life = u.max_life
 		d.scan = u.scan_radius
+	elif u is MooringBuoy:
+		# Lagrange's Mooring: seen by both teams, a target for Transfer Orbit.
+		d.kind = "mooring"
+		d.life = u.life
+		d.max_life = u.max_life
+		d.sight = u.sight_radius
+		d.max_hp = u.max_hp
 	elif u is NullBuoy:
 		d.kind = "null_buoy"
 		d.sight = u.sight_radius
@@ -1647,6 +1654,7 @@ func _private_state(c) -> Dictionary:
 		"crate": c.supply_next,
 		"stacks": c.passive_stacks,
 		"beam_left": c.beam_channel_left,
+		"orbit_left": c.orbit_windup,
 		"objectives": ObjectiveTimers.known(c.team),
 		"reactor": Game.team_systems.reactor.state_dict() if Game.team_systems != null and Game.team_systems.reactor != null else {},
 		"relic": _relic_state(c),
@@ -1907,6 +1915,17 @@ func _collect_effects() -> Array:
 			var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0
 			fx = {"k": "area", "x": pos.x, "z": pos.z, "r": n.radius,
 				"delay": maxf(0.0, n.delay - n._time), "stun": stuns, "st": n.fx_style}
+			if n.follow_unit != null and is_instance_valid(n.follow_unit):
+				# Transfer Orbit's ring rides on its target during the wind-up.
+				fx["fol"] = _id_of(n.follow_unit)
+				fx["fu"] = maxf(0.0, n.follow_time - n._time)
+				fx["fox"] = n.follow_offset.x
+				fx["foz"] = n.follow_offset.z
+			if n.show_all:
+				fx["sa"] = true
+				fx["src"] = _id_of(n.caster)
+				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
+				continue
 		elif n is FieldEffect:
 			team = n.team
 			fx = {"k": "field", "x": pos.x, "z": pos.z, "r": n.ability.radius,

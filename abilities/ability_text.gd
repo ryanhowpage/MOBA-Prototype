@@ -379,6 +379,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Makes a decoy of %s for %s s. It copies their movement, and enemies attacking them switch to it." % [_ally_target(a), dur]
 		_ when DuelKits.handles(a.kind):
 			s = DuelKits.effect_text(a, dmg, rng, rad, dur)
+		_ when OrbitKit.handles(a.kind):
+			s = OrbitKit.effect_text(a, dmg, rng, rad, dur)
 		_:
 			s = a.kind
 	if a.kind == "cone" and _field(a, "knockback", 0.0) > 0.0:

@@ -288,6 +288,33 @@ extends Resource
 ##             for `delay` seconds (a Construct "delay"); then the caster
 ##             reappears behind it and hits it for `damage`, +slip_bonus for
 ##             each of the caster's Slip hits on it meanwhile (Light Delay).
+## lock_point: a gravity buoy flies toward the cursor and stops at the first
+##             enemy Voyager within `width` of its path (or at cast_range);
+##             after `delay` it collapses: a `radius` circle that hits for
+##             `damage`, pulls center_pull meters inward and applies the
+##             slow (Lagrange's Lock Point; abilities/orbit_kit.gd).
+## co_orbit:   shields the allied Voyager nearest the cursor anywhere on the
+##             map (or the caster) for `damage` (+ bonus_hp_ratio of the
+##             caster's bonus health) for `duration` s; the caster also gets
+##             ally_self_share of it when within ally_share_range, and
+##             move_speed_pct for haste_duration. The ally is Co-Orbiting for
+##             coorbit_time s (Lagrange's Co-Orbit).
+## mooring_line: reels the caster up to cast_range toward the cursor at
+##             `speed`; the first enemy Voyager within `width` of the path
+##             stops it, takes `damage` and the knock-up. Where it stops it
+##             leaves a Mooring buoy (entities/mooring_buoy.gd): mooring_sight
+##             m of sight for mooring_life s, mooring_max at a time
+##             (Lagrange's Mooring Line).
+## transfer_orbit: picks the allied Voyager, allied tower or own Mooring
+##             nearest the cursor anywhere on the map, winds up for `delay` s
+##             (rooted; coorbit_cut s less on a Co-Orbiting ally; a stun,
+##             silence or knock-up cancels it and refunds windup_refund of the
+##             cooldown), then flies flight_time s out of sight and lands
+##             beside it. The `radius` landing ring shows to every team the
+##             whole time; enemies inside take `damage` and the knock-up,
+##             allies get landing_cut_pct less damage for landing_cut_duration
+##             s. With crew_transfer, one ally within 4 m rides along
+##             (Lagrange's Transfer Orbit).
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
@@ -310,7 +337,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "lock_point", "co_orbit", "mooring_line", "transfer_orbit") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -813,6 +840,31 @@ extends Resource
 ## in data/leveling.tres (basic abilities 1/3/5/7, ultimate 6/12/18).
 @export var rank_levels: PackedInt32Array = PackedInt32Array()
 
+@export_group("Lagrange (orbit kit)")
+## co_orbit: the caster's share of the shield when the ally is this close.
+@export var ally_self_share := 0.0
+@export var ally_share_range := 10.0
+## co_orbit: seconds of move_speed_pct for the caster.
+@export var haste_duration := 0.0
+## co_orbit: seconds the ally counts as Co-Orbiting.
+@export var coorbit_time := 0.0
+## transfer_orbit: seconds off the wind-up on a Co-Orbiting ally.
+@export var coorbit_cut := 0.0
+## mooring_line: the buoy it leaves.
+@export var mooring_life := 45.0
+@export var mooring_sight := 6.0
+@export var mooring_max := 2
+@export var mooring_hits := 3.0
+## transfer_orbit: seconds out of sight after the wind-up.
+@export var flight_time := 1.25
+## transfer_orbit: share of the cooldown given back when the wind-up is cut.
+@export var windup_refund := 0.5
+## transfer_orbit: allies in the landing ring take this much less damage.
+@export var landing_cut_pct := 0.0
+@export var landing_cut_duration := 0.0
+## transfer_orbit: one ally within 4 m at launch rides along.
+@export var crew_transfer := false
+
 
 ## True for an ability that charges while its key is held (charge_time > 0).
 func is_charged() -> bool:
@@ -855,13 +907,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "lock_point", "mooring_line", "transfer_orbit"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap"] \
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 

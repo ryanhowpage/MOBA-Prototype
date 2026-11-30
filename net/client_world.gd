@@ -365,6 +365,10 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.scan, 0.0, d.max_life)
 			u.life = d.life
 			u.sight_radius = 0.0
+		"mooring":
+			u = MooringBuoy.new()
+			u.configure_mooring(team, null, d.max_life, d.sight, d.max_hp)
+			u.life = d.life
 		"null_buoy":
 			var nb_item := ItemData.new()
 			nb_item.effect_params = {"sight_radius": d.sight, "hits_to_kill": d.max_hp}
@@ -677,6 +681,7 @@ func _apply_private(me: Dictionary) -> void:
 	var restat := false
 	c.passive_stacks = int(me.get("stacks", 0))
 	c.beam_channel_left = float(me.get("beam_left", 0.0))
+	c.orbit_windup = float(me.get("orbit_left", 0.0))
 	c.gold = me.gold
 	c.xp = me.xp
 	c.kills = me.kills
@@ -886,6 +891,13 @@ func _on_effects(effects: Array) -> void:
 				if fx.stun:
 					a.ability = AbilityData.new()
 					a.ability.stun_duration = 1.0
+				if fx.get("sa", false):
+					a.show_all = true
+					a.caster = _units.get(fx.get("src", 0))
+				if fx.has("fol") and _units.has(fx.fol):
+					a.follow_unit = _units[fx.fol]
+					a.follow_time = float(fx.get("fu", 0.0))
+					a.follow_offset = Vector3(float(fx.get("fox", 0.0)), 0.0, float(fx.get("foz", 0.0)))
 				add_child(a)
 				a.global_position = Vector3(fx.x, 0.0, fx.z)
 			"field":

@@ -669,7 +669,15 @@ func play_net_event(ev: Dictionary) -> void:
 func play_duel_event(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
-	play_at("champions/equinox_parry" if kind == "parried" else "champions/parsec_land", pos)
+	if kind == "parried":
+		play_at("champions/equinox_parry", pos)
+		return
+	# Each jumper's own landing ("champions/<id>_land"), Parsec's otherwise.
+	var id := ""
+	if unit != null and is_instance_valid(unit) and unit.get("data") != null:
+		id = unit.data.resource_path.get_file().get_basename()
+	var own := "champions/%s_land" % id
+	play_at(own if id != "" and _sfx(own) != null else "champions/parsec_land", pos)
 
 
 ## A hold-to-charge ability (Reel In) starts charging: the Voyager's own

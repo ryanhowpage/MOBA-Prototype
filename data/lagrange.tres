@@ -1,0 +1,211 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Lock Point"
+kind = "lock_point"
+cooldown = 10.0
+mana_cost = 50.0
+damage = 70.0
+max_hp_ratio = 0.035
+damage_type = "energy"
+cast_range = 10.0
+width = 0.9
+delay = 0.6
+radius = 2.5
+center_pull = 1.5
+slow_pct = 0.3
+slow_duration = 1.5
+damage_per_rank = 40.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Co-Orbit"
+kind = "co_orbit"
+cooldown = 20.0
+mana_cost = 60.0
+damage = 70.0
+bonus_hp_ratio = 0.08
+cast_range = 0.0
+duration = 3.0
+move_speed_pct = 0.25
+damage_per_rank = 35.0
+cooldown_per_rank = -2.0
+ally_self_share = 0.5
+ally_share_range = 10.0
+haste_duration = 2.0
+coorbit_time = 5.0
+coorbit_cut = 1.0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Mooring Line"
+kind = "mooring_line"
+cooldown = 14.0
+mana_cost = 55.0
+damage = 60.0
+max_hp_ratio = 0.03
+damage_type = "energy"
+cast_range = 7.0
+speed = 20.0
+width = 0.8
+stun_duration = 0.75
+knockup = true
+damage_per_rank = 30.0
+cooldown_per_rank = -1.0
+mooring_life = 45.0
+mooring_sight = 6.0
+mooring_max = 2
+mooring_hits = 3.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Transfer Orbit"
+kind = "transfer_orbit"
+cooldown = 150.0
+mana_cost = 100.0
+damage = 150.0
+max_hp_ratio = 0.05
+damage_type = "energy"
+cast_range = 0.0
+delay = 2.0
+radius = 4.5
+stun_duration = 1.0
+knockup = true
+damage_per_rank = 100.0
+cooldown_per_rank = -20.0
+stun_per_rank = 0.25
+flight_time = 1.25
+windup_refund = 0.5
+landing_cut_pct = 0.15
+landing_cut_duration = 4.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Station Keeping"
+description = "Held Fast: Lagrange takes 4% less damage for each enemy Voyager within 6 m (up to 16%). Distress Call: allies anywhere on the map who fall under 35% health while taking damage flash on Lagrange's screen edge and portraits."
+trigger = "always"
+effect = "station_keeping"
+amount = 0.04
+radius = 6.0
+cap = 0.16
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Deep Well"
+description = "Lock Point's collapse is 0.75 m wider."
+ability_mods = {"Q": {"radius": 0.75}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Lock"
+description = "Lock Point collapses 0.2 s sooner."
+ability_mods = {"Q": {"delay": -0.2}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Shared Orbit"
+description = "Co-Orbit also removes slows from the ally."
+ability_mods = {"W": {"removes_slows": true}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Twin Moorings"
+description = "Up to 3 Moorings at a time, lasting 60 s."
+ability_mods = {"E": {"mooring_max": 1, "mooring_life": 15.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Short Cable"
+description = "Mooring Line knocks up 0.25 s longer."
+ability_mods = {"E": {"stun_duration": 0.25}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Heavy Anchor"
+description = "Held Fast cuts up to 24% instead of 16%."
+passive_mods = {"cap": 0.08}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Hohmann Transfer"
+description = "Transfer Orbit winds up in 1.25 s."
+ability_mods = {"R": {"delay": -0.75}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Crew Transfer"
+description = "One ally within 4 m at launch rides along and lands beside Lagrange."
+ability_mods = {"R": {"crew_transfer": true}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Lagrange"
+champion_class = "Engage"
+color_tint = Color(0.18, 0.77, 0.71, 1)
+color_mark = "solid"
+title = "The Still Point"
+faction = "Halcyon"
+lore = "Lagrange kept Halcyon's relay buoys parked at the still points of the corridor, out where the two stations' pulls cancel and nothing ever drifts. When the corridor war began she learned to ride the same balance lines from buoy to buoy, faster than any shuttle. Now, when a crew calls for help anywhere along the relay, the dark above them lights up amber and a hull the size of a cargo pod comes down to hold the line."
+description = "Global engage tank. Shield an ally anywhere with Co-Orbit, then Transfer Orbit onto them from across the map to knock up everyone in the ring. Up close, Lock Point pulls a group together and Mooring Line reels you into one of them, leaving a buoy you can return to."
+max_hp = 690.0
+hp_per_level = 108.0
+hp_regen = 1.9
+max_mana = 350.0
+mana_per_level = 25.0
+mana_regen = 3.6
+mana_regen_per_level = 0.18
+attack_damage = 58.0
+ad_per_level = 3.2
+attack_speed = 0.62
+attack_range = 1.4
+windup_fraction = 0.22
+projectile_speed = 0.0
+armor = 35.0
+armor_per_level = 4.6
+energy_resist = 32.0
+energy_resist_per_level = 1.75
+move_speed = 3.65
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

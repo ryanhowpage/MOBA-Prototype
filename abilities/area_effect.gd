@@ -16,6 +16,13 @@ var ability: AbilityData = null
 var fx_style := ""
 ## Only shows the flash (repulse uses it); deals no damage.
 var visual_only := false
+## Transfer Orbit: the circle rides along with this unit (plus
+## follow_offset) for its first follow_time seconds, then stays put.
+var follow_unit = null
+var follow_time := 0.0
+var follow_offset := Vector3.ZERO
+## Shown to every team, not only to those who can see the spot.
+var show_all := false
 var _time := 0.0
 var _fired := false
 
@@ -38,6 +45,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if follow_unit != null:
+		if is_instance_valid(follow_unit) and _time <= follow_time:
+			var p: Vector3 = follow_unit.global_position + follow_offset
+			global_position = Vector3(p.x, 0.0, p.z)
+		else:
+			follow_unit = null
 	if not _fired:
 		if not visual_only and ability != null and ability.drag_speed > 0.0:
 			_drag(delta)
@@ -46,6 +59,13 @@ func _process(delta: float) -> void:
 			_explode()
 	elif _time >= delay + 0.25:
 		queue_free()
+
+
+## Takes the circle away without it landing (a canceled Transfer Orbit).
+func cancel() -> void:
+	_fired = true
+	visual_only = true
+	queue_free()
 
 
 func _explode() -> void:

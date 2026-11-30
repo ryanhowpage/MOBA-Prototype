@@ -297,7 +297,7 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
-	if not alive:
+	if not alive or orbit_windup > 0.0:
 		return
 	if beam_channel_left > 0.0:
 		# Channeling a beam roots us: the move steers the beam on the server,

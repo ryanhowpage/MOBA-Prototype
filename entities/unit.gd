@@ -209,6 +209,8 @@ var parry_ability: AbilityData = null
 ## Guiding Link and the like: takes damage_cut less damage while it lasts.
 var damage_cut := 0.0
 var damage_cut_time := 0.0
+## A passive's always-on damage cut, set every frame (Lagrange's Held Fast).
+var passive_damage_cut := 0.0
 ## Scatter (Corvid): broken into a flock; untargetable, can't attack or cast.
 var scatter_time := 0.0
 ## Seconds left on any stacking marks (abilities/stack_marks.gd, Sable) and
@@ -659,6 +661,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		amount *= 1.0 + jam_taken_pct
 	if damage_cut_time > 0.0:
 		amount *= 1.0 - damage_cut
+	if passive_damage_cut > 0.0:
+		amount *= 1.0 - passive_damage_cut
 	if guard_time > 0.0 and not _taking_redirect and guard_by != null and is_instance_valid(guard_by) \
 			and guard_by != self and guard_by.alive and not guard_by.in_stasis():
 		var moved := amount * guard_share
