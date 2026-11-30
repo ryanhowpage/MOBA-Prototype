@@ -122,7 +122,10 @@ signal disconnected
 ##     flocked, scattered), unit kind "pet" (Goobler's Pickler, with its
 ##     owner), "cons" effects (walls, rings, stars, links, flocks) and the
 ##     "cooldown_reset" effect event.
-const PROTOCOL_VERSION := 36
+## 37: the passive counters in the player's own state for the HUD's P box:
+##     "acount" (attack_counter, Beepis's pips), "sleft" (passive_stack_left,
+##     the stack timer bar) and "pcd" (passive_cooldown_left).
+const PROTOCOL_VERSION := 37
 const NODE_NAME := "DedicatedServer"
 const DEFAULT_PORT := 7777
 const HELLO_TIMEOUT := 5.0
@@ -1179,6 +1182,9 @@ func _private_state(c) -> Dictionary:
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
 		"stacks": c.passive_stacks,
+		"sleft": snappedf(c.passive_stack_left, 0.1),
+		"acount": c.attack_counter,
+		"pcd": snappedf(c.passive_cooldown_left, 0.1),
 		"objectives": ObjectiveTimers.known(c.team),
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
