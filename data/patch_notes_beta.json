@@ -2,6 +2,21 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"build": "13fb958",
+			"date": "2026-11-30",
+			"commit": "13fb958",
+			"title": "Tournaments and scrims: tournament draft, team names, best-of series, pauses and referees",
+			"notes": [
+				"Tournament draft: one ban at a time that everyone sees, in two phases around the picks (5v5: bans A B A B A B, picks A, B B, A A, B, bans B A B A, picks B, A A, B).",
+				"The lobby has a competition row: draft format, best of 1, 3 or 5 with the series score, and team names that replace Blue, Red and Green everywhere in the match.",
+				"F9 pauses a tournament match for your team: 3 pauses and 5 minutes a team per game. The world and clock freeze; the pausing team resumes at any time, the other team after 30 s, with a 3 s countdown.",
+				"Servers can have a password (new Password field on the Multiplayer screen) and an admin password that makes you a referee: change every setting, start, and pause or resume at any time.",
+				"Every finished match is saved as a JSON file with the teams, draft, winner, series score and every player's stats, for brackets and stats sites.",
+				"Server options: --tournament, --series=3, --team-names=A,B, --password, --admin-password, --pauses, --results-dir.",
+				"Network protocol 46: BETA servers and clients must both be this build."
+			]
+		},
+		{
 			"date": "2026-11-30",
 			"commit": "playtest-fixes-nov29",
 			"title": "Playtest fixes from the Nov 29 Discord session",

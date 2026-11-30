@@ -131,6 +131,31 @@ everyone goes back to the lobby (same seats) for the next draft.
   your Voyager instead of the Voyager's name (offline too); bots show their
   Voyager's name marked "(Bot)". The server cleans names up and numbers
   duplicates ("Ryan 2"). Test: `godot --headless --path . res://tests/player_names_smoke.tscn`.
+- **Tournaments and scrims (BETA):** a server started with competition
+  options runs organized matches. `--tournament` turns on the tournament
+  draft (one ban at a time, seen by everyone, in two phases around the
+  picks: in 5v5 bans A B A B A B, picks A, B B, A A, B, bans B A B A, picks
+  B, A A, B; ban counts in `data/draft_rules.tres`) and team pauses.
+  `--series=3` (or 5) plays a best-of series and counts wins in the lobby;
+  `--team-names=Comets,Void Eaters` names the teams (shown everywhere instead
+  of Blue / Red / Green); `--password=X` keeps strangers out (type it in the
+  Multiplayer screen's Password field); `--admin-password=Y` makes whoever
+  joins with it a **referee**, who can change every lobby setting, start, and
+  pause or resume at any time (with no referee online the lobby leader holds
+  those rights). In the lobby the competition row sets the draft (Standard
+  or Tournament), the series length and team names, and resets the series.
+  **Pause:** F9 (rebindable) pauses a match for your team: 3 pauses and 5
+  minutes a team per game in a tournament draft (`--pauses` allows them in
+  standard drafts too, `--pause-seconds=N` changes the time). The world and
+  the clock freeze and orders are refused; the pausing team resumes at any
+  time, the other team after 30 s, and play restarts after a 3 s count. A
+  referee's pause only a referee can lift. **Results:** every finished match
+  is written as JSON (map, team names, draft picks and bans, winner, series
+  score, pauses and every player's stats) to `--results-dir` (default the
+  game's `user://results` folder), for brackets and stats sites. Tests:
+  `res://tests/competition_smoke.tscn` (offline) and
+  `res://tests/tournament_online_smoke.tscn` (see its header for the server
+  line).
 - **Spectate (BETA):** Multiplayer, type the address and port, press
   **Spectate** instead of Join. Spectators take no seat, don't count toward
   Ready, the lobby leader or the draft, and can't give orders. In the lobby a

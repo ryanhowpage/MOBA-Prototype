@@ -147,6 +147,9 @@ func _boot() -> void:
 		_build_spectator_view()
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
+	var banner := PauseBanner.new()
+	banner.net = net
+	add_child(banner)
 	_started = true
 	net.send_loaded()
 
@@ -172,6 +175,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_leave.confirmed.connect(func() -> void: _back_to_menu(""))
 		_leave.tree_exited.connect(func() -> void: _leave = null)
 		add_child(_leave)
+	elif Keybinds.pressed(event, "pause_match") and not Game.game_over:
+		# Tournament pause (net/competition.gd): the server decides who may.
+		get_viewport().set_input_as_handled()
+		net.send_pause(not Game.paused)
 
 
 func _process(delta: float) -> void:
