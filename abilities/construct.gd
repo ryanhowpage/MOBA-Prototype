@@ -22,6 +22,9 @@ extends Node3D
 ##           leash_range from the target (see DuelKits).
 ##   "scales" Equinox's Even Scales: a beam from `caster` to `target` that
 ##           keeps their health shares within `amount` of each other.
+##   "delay" Redshift's Light Delay: a closing red ring on `target`; when it
+##           ends the caster reappears behind the target and hits it for
+##           `amount`, more for each Slip hit on it meanwhile (note_slip).
 ## Each one lives `delay` + `duration` seconds. Online clients build it with
 ## visual_only (drawn, no effect); the server runs the logic.
 
@@ -158,7 +161,7 @@ func _tick() -> void:
 				speed = src.data.passive.move_speed_pct
 			if speed > 0.0:
 				target.apply_haste(speed, 0.0, TICK + 0.15)
-		"flock":
+		"flock", "delay":
 			pass
 		"scales":
 			_even_scales()
@@ -220,8 +223,14 @@ func _animate(delta: float) -> void:
 			_beam.visible = false
 		else:
 			_aim_beam(caster.global_position + Vector3(0, 1.1, 0), target.global_position + Vector3(0, 1.1, 0))
-	if kind == "flock" and _target_ok():
+	if kind in ["flock", "delay"] and _target_ok():
 		global_position = Vector3(target.global_position.x, 0.0, target.global_position.z)
+	if kind == "delay" and _spin != null:
+		# The ring closes in as the strike gets nearer.
+		var left := clampf(1.0 - _time / maxf(delay + duration, 0.01), 0.0, 1.0)
+		_spin.scale = Vector3.ONE * lerpf(0.45, 1.0, left)
+	if kind == "delay" and not visual_only and not _target_ok():
+		queue_free()
 
 
 func _flock_pass() -> void:
@@ -261,11 +270,31 @@ func _finish() -> void:
 				e.apply_stun(ability.stun_duration)
 				e.mark_cc(src, ability.stun_duration, true)
 				Game.emit_fx("stunned", e, null, {"ability": ability, "source": src})
+	if kind == "delay" and not visual_only and _target_ok():
+		AbilityRunner.light_delay_land(caster, target, ability, amount, _passes_done)
 	if kind == "star" and AbilityFx.enabled():
 		var root := AbilityFx.spawn_root(global_position, 0.8)
 		if root != null:
 			AbilityFx.nova(root, Vector3(0, 0.2, 0), _col, ability.radius if ability != null else 2.5)
 	queue_free()
+
+
+## Light Delay: one more Slip hit on the target before it lands.
+func note_slip() -> void:
+	_passes_done += 1
+	if AbilityFx.enabled() and _spin != null:
+		_spin.rotation.y += 0.6
+
+
+## Live constructs of `k` built by `who`.
+static func of_kind(k: String, who) -> Array:
+	var out := []
+	if Game.world == null:
+		return out
+	for n in Game.world.get_children():
+		if n is Construct and n.kind == k and n.caster == who and not n.is_queued_for_deletion():
+			out.append(n)
+	return out
 
 
 func _allies() -> Array:
@@ -516,6 +545,26 @@ func _build_visual() -> void:
 			wring.material_override = DarkRelay.glow_mat(tc, 2.0)
 			wring.position.y = 0.05
 			_root.add_child(wring)
+		"delay":
+			# Light Delay: a red-shifted ring of light around the target that
+			# closes in, with three streaks pointing at where she will land.
+			_spin = Node3D.new()
+			_spin.position.y = 0.08
+			_root.add_child(_spin)
+			var rim := MeshInstance3D.new()
+			var rt := TorusMesh.new()
+			rt.inner_radius = 1.5
+			rt.outer_radius = 1.65
+			rim.mesh = rt
+			rim.material_override = DarkRelay.glow_mat(_col, 3.0)
+			_spin.add_child(rim)
+			for i in 3:
+				var ang := TAU * i / 3.0
+				var st := _box(Vector3(0.08, 0.04, 0.7), Vector3(cos(ang) * 1.9, 0.0, sin(ang) * 1.9), DarkRelay.glow_mat(_accent, 2.4))
+				st.reparent(_spin, false)
+				st.rotation.y = -ang + PI / 2.0
+			var col := _box(Vector3(0.05, 2.4, 0.05), Vector3(0, 1.2, 0), DarkRelay.glow_mat(Color(_col, 0.8), 2.0))
+			col.reparent(_spin, false)
 		"flock":
 			_spin = Node3D.new()
 			_spin.position.y = 1.1

@@ -270,6 +270,24 @@ extends Resource
 ##             move_speed_pct (Orrery's Spin).
 ## grand_orrery: every allied Voyager gets `planets` planets for `duration`
 ##             seconds (Orrery's Grand Orrery).
+## mark_step:  dashes at `speed` to the enemy nearest the cursor within
+##             cast_range that carries the caster's marks (StackMarks), then
+##             adds marks_on_arrive more (Sable's Step).
+## nightfall:  every enemy within `radius` of the caster that carries its
+##             marks takes, for each mark, `damage` (+ ratios) plus a 1/count
+##             share of the caster's Mark detonation, and the marks are spent
+##             (Sable's Nightfall).
+## rail_slide: dashes at `speed` to the enemy nearest the cursor within
+##             cast_range that the caster has magnetized (Magnetize), and
+##             refreshes the charge on it (Ferrite's Rail Slide).
+## slip:       dashes cast_range toward the cursor, hitting every enemy within
+##             `width` of the path once for `damage` (Redshift's Slip).
+## image_swap: swaps places with the caster's afterimage (entities/
+##             afterimage.gd); needs one standing (Redshift's Recall Image).
+## light_delay: marks the enemy Voyager nearest the cursor within cast_range
+##             for `delay` seconds (a Construct "delay"); then the caster
+##             reappears behind it and hits it for `damage`, +slip_bonus for
+##             each of the caster's Slip hits on it meanwhile (Light Delay).
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
@@ -292,7 +310,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -625,6 +643,18 @@ extends Resource
 ## fast (share of max health per second) the one ahead is pulled down.
 @export var health_gap := 0.1
 @export var scales_rate := 0.24
+## area: only hits enemies the caster has magnetized (Ferrite's Slam).
+@export var magnetized_only := false
+## shield: while it lasts, an enemy the caster magnetized that hits the
+## caster is slowed by magnet_slow_pct for magnet_slow_duration (Ferrite's
+## Polarity Shield).
+@export var magnet_slow_pct := 0.0
+@export var magnet_slow_duration := 1.5
+## mark_step: marks added to the target on arrival.
+@export var marks_on_arrive := 0
+## light_delay: bonus damage share for each Slip hit on the target during
+## the delay (0.3 = +30% each).
+@export var slip_bonus := 0.0
 
 @export_group("Icebelt, storms and trails (BETA)")
 ## dash / burnout: trail_duration above leaves a trail along the path (0 =
@@ -677,7 +707,7 @@ extends Resource
 @export var zone_radius := 0.0
 ## grand_orrery: planets each ally gets.
 @export var planets := 3
-## Added per rank to move_speed_pct (Lyra's Tempo).
+## Added per rank to move_speed_pct (Lyra's Tempo, Redshift's Blur).
 @export var move_speed_pct_per_rank := 0.0
 
 @export_group("Pets")
@@ -825,13 +855,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step"] \
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 
@@ -859,6 +889,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.dash_punish_stun = maxf(0.0, dash_punish_stun + dash_punish_stun_per_rank * n)
 	c.sight_cap_duration = maxf(0.0, sight_cap_duration + sight_cap_duration_per_rank * n)
 	c.attack_speed_pct = attack_speed_pct + attack_speed_pct_per_rank * n
+	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n
 	c.pet_bonus_hp = pet_bonus_hp + pet_bonus_hp_per_rank * n
 	c.ally_pass_shield = ally_pass_shield + ally_pass_shield_per_rank * n
 	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)

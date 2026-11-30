@@ -1522,6 +1522,11 @@ func _describe(u) -> Dictionary:
 		d.life = u.life
 		d.max_life = u.max_life
 		d.sight = u.sight_radius
+	elif u is Afterimage:
+		# Redshift's Lag: a decoy with its owner's look (and name).
+		d.kind = "afterimage"
+		d.data = u._data.resource_path if u._data != null else ""
+		d.life = u.life
 	else:
 		d.radius = u.radius
 		d.max_hp = u.max_hp

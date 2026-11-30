@@ -362,6 +362,13 @@ var flare_tick := 0.0
 var jump_time := 0.0
 var jump_dest := Vector3.ZERO
 var _dash_from := Vector3.ZERO
+## Roadmap Voyagers (BETA): Sable's marks can be paused while Dead of Night
+## spends them; Ferrite's Ferrous Skin resists and Polarity Shield window.
+var marks_paused := false
+var ferrous_resist := 0.0
+var _ferrous_left := 0.0
+var magnet_shield: AbilityData = null
+var magnet_shield_until := 0.0
 
 
 func apply_data(d: ChampionData, t: int) -> void:
@@ -450,9 +457,9 @@ func bonus_resists() -> float:
 
 
 ## Bonus Kinetic Resist and Energy Resist right now: timed bonuses (Halo
-## Field, Dense) plus Rover's Treads while moving.
+## Field, Dense) plus Rover's Treads while moving and Ferrite's Ferrous Skin.
 func bonus_resist() -> float:
-	var b := super.bonus_resist()
+	var b := super.bonus_resist() + ferrous_resist
 	if treads > 0.0 and data != null and data.passive != null and data.passive.effect == "treads":
 		b += treads * data.passive.amount_for(self)
 	return b
@@ -994,6 +1001,8 @@ func _simulate(delta: float) -> void:
 		passive_stacks = 0
 	if data != null and data.passive != null and data.passive.effect == "paired":
 		CrewPassives.tick_paired(self)
+	if data != null and data.passive != null and data.passive.effect == "ferrous_skin":
+		_tick_ferrous(delta)
 	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
 		_phase_at = -1.0
 		if not _enemy_within(2.5):
@@ -1866,6 +1875,7 @@ func talents_for(key: String) -> Array:
 func on_ability_hit(target) -> void:
 	note_flock_hit(target)
 	_flux_hit(target)
+	_roadmap_hit(target, true)
 	if target != null and is_instance_valid(target) and target.is_champion:
 		# Feed adds at most one charge every `cooldown` seconds (a channel
 		# beam's ticks don't fill the core at once).
@@ -2198,6 +2208,7 @@ func note_dash() -> void:
 	last_dash_at = Game.match_time
 	if puppet:
 		return
+	_roadmap_dash()
 	for u in Game.enemies_of(team):
 		if not (is_instance_valid(u) and u.alive and u.is_champion) or not u.has_method("on_enemy_dash"):
 			continue
@@ -2566,6 +2577,7 @@ func _on_attack_landed(target, amount: float) -> void:
 	_mirror_bounce(target, amount)
 	note_hunt_hit(target, false)
 	note_flock_hit(target)
+	_roadmap_hit(target, false)
 	var steal := lifesteal + (surge_lifesteal if surge_time > 0.0 else 0.0)
 	if steal > 0.0:
 		heal(amount * steal, self)
@@ -2735,6 +2747,7 @@ func _on_damaged(_amount: float, _source) -> void:
 		last_hit_by = hitter
 		last_hit_at = Game.match_time
 	Relics.on_damaged(self, _amount)
+	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		_passive_event("low_health", _source)
 	if inventory != null:
@@ -2749,6 +2762,10 @@ func _on_death(killer) -> void:
 	jump_time = 0.0
 	taunt_time = 0.0
 	parry_time = 0.0
+	StackMarks.clear(self)
+	Magnetize.clear(self)
+	ferrous_resist = 0.0
+	magnet_shield = null
 	last_hit_by = null
 	last_hit_at = -100.0
 	end_beam_channel()
@@ -3296,3 +3313,70 @@ func stance_casts(a: AbilityData) -> Array:
 		both.fx_variant = "dual"
 		return [both]
 	return [night] if night_stance > 0.0 else [a]
+# ------------------------------------------------- roadmap Voyagers (BETA)
+
+## Sable's Mark (passive trigger "stack_marks") and Ferrite's magnetize
+## (trigger "magnetize") on a hit: `from_ability` for ability hits, false
+## for auto-attacks.
+func _roadmap_hit(target, from_ability: bool) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or puppet or target == null or not is_instance_valid(target):
+		return
+	if not target.alive or target.team == team or target.is_structure or target.is_ward:
+		return
+	match p.trigger:
+		"stack_marks":
+			if marks_paused:
+				return
+			if StackMarks.count(self, target) >= p.count:
+				# A full set: this hit detonates it.
+				StackMarks.consume(self, target)
+				Game.emit_fx("passive", self, null, {"target": target, "effect": "detonate"})
+				target.take_damage(p.amount_for(self), self, p.damage_type_id())
+			elif from_ability:
+				StackMarks.add(self, target, 1, p.count, p.duration)
+		"magnetize":
+			if from_ability:
+				Magnetize.apply(self, target, p.duration)
+
+
+## Adds `n` of this Voyager's marks to `target` (Sable's Step).
+func add_marks(target, n: int) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "stack_marks":
+		return
+	StackMarks.add(self, target, n, p.count, p.duration)
+
+
+## Redshift's Lag (passive trigger "afterimage"): a dash, blink or teleport
+## leaves an afterimage where it started.
+func _roadmap_dash() -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p != null and p.trigger == "afterimage" and alive:
+		Afterimage.spawn(self, p.duration if p.duration > 0.0 else 1.5)
+
+
+## Ferrous Skin: resists for each enemy Voyager close by, a few times a second.
+func _tick_ferrous(delta: float) -> void:
+	_ferrous_left -= delta
+	if _ferrous_left > 0.0:
+		return
+	_ferrous_left = 0.25
+	var p: PassiveData = data.passive
+	var n := 0
+	for e in Game.enemies_of(team):
+		if is_instance_valid(e) and e.alive and e.is_champion and Game.flat_dist(e.global_position, global_position) <= p.radius + e.radius:
+			n += 1
+	ferrous_resist = minf(p.resist_cap, p.resist_per_enemy * n)
+
+
+## Polarity Shield: while it lasts, a magnetized enemy who hits this
+## Voyager is slowed.
+func _polarity_repel(hitter) -> void:
+	if magnet_shield == null or Game.match_time > magnet_shield_until or hitter == null or not is_instance_valid(hitter):
+		return
+	if not hitter.alive or hitter.team == team or not Magnetize.is_on(hitter, self):
+		return
+	hitter.apply_slow(magnet_shield.magnet_slow_pct, magnet_shield.magnet_slow_duration)
+	hitter.mark_cc(self, magnet_shield.magnet_slow_duration, false)
+	Game.emit_fx("passive", self, null, {"target": hitter, "effect": "repel"})

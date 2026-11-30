@@ -205,6 +205,11 @@ var damage_cut := 0.0
 var damage_cut_time := 0.0
 ## Scatter (Corvid): broken into a flock; untargetable, can't attack or cast.
 var scatter_time := 0.0
+## Seconds left on any stacking marks (abilities/stack_marks.gd, Sable) and
+## on a magnetize charge (abilities/magnetize.gd, Ferrite). Shown through
+## StatusFx.FLAGS2; the counts and owners live in the systems' metadata.
+var marks_time := 0.0
+var magnet_time := 0.0
 
 ## Sees stealthed units (wards) anywhere in its sight_radius (Survey Drone).
 var true_sight := false
@@ -349,6 +354,10 @@ func _simulate(delta: float) -> void:
 		if flock_time <= 0.0:
 			flock_stacks = 0
 			flock_by = null
+	if marks_time > 0.0:
+		marks_time = maxf(0.0, marks_time - delta)
+	if magnet_time > 0.0:
+		magnet_time = maxf(0.0, magnet_time - delta)
 	if damage_cut_time > 0.0:
 		damage_cut_time = maxf(0.0, damage_cut_time - delta)
 		if damage_cut_time <= 0.0:

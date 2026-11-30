@@ -122,6 +122,22 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Refunds %d%% of the cooldown if it dies within 3 s." % roundi(a.refund_on_kill * 100.0)
 		"flock_strike":
 			s = "After %s s, dashes through the enemy Voyager nearest the cursor within %s m, hitting it for %s damage, then your flock passes through it %d times, %s s apart, for %s damage each." % [_n(a.delay), rng, dmg, a.passes, _n(a.pass_interval), dmg]
+		"mark_step":
+			s = "Dashes to the enemy nearest the cursor within %s m that carries your marks." % rng
+			if a.marks_on_arrive > 0:
+				s += " Adds %d more mark%s when you arrive." % [a.marks_on_arrive, "" if a.marks_on_arrive == 1 else "s"]
+		"nightfall":
+			s = "Every mark on every enemy within %s m of you detonates at once. Each mark deals %s damage plus a third of your Mark detonation." % [rad, dmg]
+		"rail_slide":
+			s = "Dashes to the enemy nearest the cursor within %s m that you have magnetized, and magnetizes it again." % rng
+		"slip":
+			s = "Dashes %s m toward the cursor, hitting every enemy you pass through for %s damage." % [_ranked(a, "cast_range", "cast_range_per_rank", rank), dmg]
+			if _field(a, "reset_on_takedown", false):
+				s += " A takedown on an enemy Voyager resets its cooldown."
+		"image_swap":
+			s = "Swaps places with your afterimage, which then stands its full time again where you were. Needs an afterimage standing."
+		"light_delay":
+			s = "Marks the enemy Voyager nearest the cursor within %s m. After %s s you reappear behind them and hit them for %s damage, +%d%% for each of your Slip hits on them meanwhile." % [rng, _n(a.delay), dmg, roundi(a.slip_bonus * 100.0)]
 		"wall":
 			s = "After %s s, raises a %s m scaffold wall at the cursor (up to %s m away) for %s s. Enemy shots that reach it stop; units walk through." % [_n(a.delay), _n(a.wall_length), rng, dur]
 			if a.regen_pct > 0.0:
@@ -166,6 +182,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "After %s s, blasts a %s m circle %s for %s damage." % [_n(a.delay), rad, where, dmg]
 			else:
 				s = "Blasts a %s m circle %s for %s damage." % [rad, where, dmg]
+			if _field(a, "magnetized_only", false):
+				s = s.trim_suffix(".") + ", but only hits enemies you have magnetized."
 			if _field(a, "pull_in_radius", 0.0) > 0.0:
 				s = "Pulls every enemy within %s m in to you. " % _n(a.pull_in_radius) + s
 			if _field(a, "drag_speed", 0.0) > 0.0:
@@ -237,6 +255,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Shields you for %s for %s s." % [dmg, dur]
 			if _field(a, "expire_slow_pct", 0.0) > 0.0:
 				s += " When it ends, enemies within %s m of you are slowed by %d%% for %s s." % [_n(a.expire_slow_radius), roundi(a.expire_slow_pct * 100.0), _n(a.expire_slow_duration)]
+			if _field(a, "magnet_slow_pct", 0.0) > 0.0:
+				s += " While it lasts, enemies you have magnetized who hit you are slowed by %d%% for %s s." % [roundi(a.magnet_slow_pct * 100.0), _n(a.magnet_slow_duration)]
 			if _field(a, "shield_burst_share", 0.0) > 0.0:
 				s += " When it runs out, what's left bursts for %d%% of it as damage to enemies within %s m." % [roundi(a.shield_burst_share * 100.0), _n(a.shield_burst_radius)]
 			if _field(a, "root_duration", 0.0) > 0.0:
@@ -426,7 +446,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser"] \
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay"] \
 		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
 
 

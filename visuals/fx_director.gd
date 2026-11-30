@@ -105,6 +105,11 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# Vigil's charge: how long it lasts, so puppets show it.
 			if pe == "spellblade" and unit.get("data") != null and unit.data.passive != null:
 				ev["dur"] = unit.data.passive.duration
+			# Stacking marks (Sable) and magnetize (Ferrite): the count and how
+			# long it lasts, so puppets show it (no snapshot bit needed).
+			if pe in ["marks", "magnetized"]:
+				ev["n"] = int(info.get("n", 1))
+				ev["dur"] = float(info.get("dur", 0.0))
 		# Alternating passives (Chorus): which effect comes next, so puppets show it.
 		if kind == "passive" and unit != null and unit.get("passive_alternate") != null \
 				and unit.data != null and unit.data.passive != null and unit.data.passive.has_alternate():
@@ -209,6 +214,12 @@ static func play(ev: Dictionary) -> void:
 				var belt = pu.get("belt")
 				if belt != null and is_instance_valid(belt):
 					belt.apply_event(ev)
+			# Sable's mark count on a puppet target (the snapshot says marks are on).
+			var mt = ev.get("tgt")
+			if mt != null and is_instance_valid(mt) and mt.get("puppet") == true:
+				match ev.get("pe", ""):
+					"marks":
+						StackMarks.note_shown(mt, int(ev.get("n", 0)), float(ev.get("dur", 0.0)))
 			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
 			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				if ev.get("pe", "") == "spellblade":
