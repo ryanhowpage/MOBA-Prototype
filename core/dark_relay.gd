@@ -98,6 +98,9 @@ const TOOLTIP_MAX_W := 620.0
 ## (narrower when every line is short), with `icon` beside it if given.
 ## Return it from a Control's _make_custom_tooltip.
 static func tooltip(text: String, icon: Texture2D = null) -> Control:
+	# Recently added content (core/new_content.gd): the NEW badge on top.
+	if NewContent.has_tag(text):
+		return NewContent.wrap(tooltip(NewContent.strip(text), icon))
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", TOOLTIP_FONT)

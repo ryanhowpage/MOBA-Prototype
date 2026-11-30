@@ -238,7 +238,7 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 			tip += "\nAnother %d goes back to the team pool (it paid for part of this)" % to_pool
 	if slot < Inventory.ITEM_SLOTS:
 		tip += "\nDrag to another slot to move it"
-	b.tooltip_text = tip
+	b.tooltip_text = NewContent.tag_item(tip, it)
 
 
 ## Sets a label's font color only when it changes: setting a theme override
