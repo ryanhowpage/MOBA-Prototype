@@ -31,7 +31,7 @@ func _start() -> void:
 		_finish())
 	var files := ReplayRecorder.list(_dir)
 	files = files.filter(func(f): return int(f.bytes) > 0)
-	if not _check(not files.is_empty(), "the replays list finds a recording (%d)" % files.size()):
+	if not _check(not files.is_empty(), "the replays list finds a recording (%d in %s; record one first with a --record server, see this file's header)" % [files.size(), _dir]):
 		_finish()
 		return
 	var path: String = files[0].path
