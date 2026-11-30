@@ -56,7 +56,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		lane.team_a = ends[0]
 		lane.team_b = ends[1]
 		lanes.append(lane)
-		_lane_strip(parent, lane)
+		_lane_strip(parent, lane, i)
 	Game.lanes = lanes
 
 	var result := {"layout": layout, "lanes": lanes}
@@ -315,39 +315,30 @@ static func _ground(parent: Node3D, layout: TriangleLayout) -> void:
 		parent.add_child(rim)
 
 
-## Lane plating as on the 5v5 map. The edge strips take the color of the end
-## of the lane they are nearer, with the signal-white line at the midpoint.
-static func _lane_strip(parent: Node3D, lane: Lane) -> void:
+## Lane plating as on the 5v5 map: one unbroken ribbon per lane with round
+## bends (map/lane_ribbon.gd). The edge strips take the color of the end of
+## the lane they are nearer, with the signal-white line at the midpoint.
+static func _lane_strip(parent: Node3D, lane: Lane, index: int) -> void:
 	var mid := lane.point_at(lane.length() * 0.5)
 	var axis := lane.points[lane.points.size() - 1] - lane.points[0]
 	axis = axis.normalized()
-	for i in range(1, lane.points.size()):
-		var a := lane.points[i - 1]
-		var b := lane.points[i]
-		var d := b - a
-		var seg := d.length()
-		var full := seg + lane.width
-		var mi := MeshInstance3D.new()
-		var plane := PlaneMesh.new()
-		plane.size = Vector2(full, lane.width)
-		mi.mesh = plane
-		mi.position = (a + b) * 0.5 + Vector3(0, 0.01 + 0.002 * i, 0)
-		mi.rotation.y = atan2(-d.z, d.x)
-		var mat := ShaderMaterial.new()
-		mat.shader = Shader.new()
-		mat.shader.code = ShaderAA.code(LANE_SHADER)
-		mat.set_shader_parameter("hull_col", DarkRelay.HULL)
-		mat.set_shader_parameter("seam_col", DarkRelay.VOID)
-		mat.set_shader_parameter("a_col", Game.team_color(lane.team_a))
-		mat.set_shader_parameter("b_col", Game.team_color(lane.team_b))
-		mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
-		mat.set_shader_parameter("mid_point", Vector2(mid.x, mid.z))
-		mat.set_shader_parameter("axis", Vector2(axis.x, axis.z))
-		mat.set_shader_parameter("seg_len", full)
-		mat.set_shader_parameter("half_width", lane.width * 0.5)
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mi)
+	var mi := MeshInstance3D.new()
+	mi.mesh = LaneRibbon.mesh(lane.points, lane.width, lane.width * 0.5)
+	mi.position.y = 0.01 + 0.002 * index
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = ShaderAA.code(LANE_SHADER)
+	mat.set_shader_parameter("hull_col", DarkRelay.HULL)
+	mat.set_shader_parameter("seam_col", DarkRelay.VOID)
+	mat.set_shader_parameter("a_col", Game.team_color(lane.team_a))
+	mat.set_shader_parameter("b_col", Game.team_color(lane.team_b))
+	mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
+	mat.set_shader_parameter("mid_point", Vector2(mid.x, mid.z))
+	mat.set_shader_parameter("axis", Vector2(axis.x, axis.z))
+	mat.set_shader_parameter("half_width", lane.width * 0.5)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 
 ## ThreeLaneMap's lane shader, with the team split taken along the lane's own
@@ -363,7 +354,6 @@ uniform vec3 b_col : source_color;
 uniform vec3 mid_col : source_color;
 uniform vec2 mid_point = vec2(0.0);
 uniform vec2 axis = vec2(1.0, 0.0);
-uniform float seg_len = 10.0;
 uniform float half_width = 4.5;
 varying vec3 world_pos;
 
@@ -375,7 +365,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 l = (UV - 0.5) * vec2(seg_len, half_width * 2.0);
+	// UV.x: metres along the lane ribbon; UV.y: 0..1 across it.
+	vec2 l = vec2(UV.x, (UV.y - 0.5) * half_width * 2.0);
 	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
 	vec2 cell = floor(l / plate);
 	vec2 f = fract(l / plate);

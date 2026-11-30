@@ -32,7 +32,6 @@ uniform vec3 seam_col : source_color;
 uniform vec3 blue_col : source_color;
 uniform vec3 red_col : source_color;
 uniform vec3 mid_col : source_color;
-uniform float seg_len = 10.0;
 uniform float half_width = 4.5;
 varying vec3 world_pos;
 
@@ -50,7 +49,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 l = (UV - 0.5) * vec2(seg_len, half_width * 2.0);
+	// UV.x: metres along the lane ribbon; UV.y: 0..1 across it.
+	vec2 l = vec2(UV.x, (UV.y - 0.5) * half_width * 2.0);
 	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
 	vec2 cell = floor(l / plate);
 	vec2 f = fract(l / plate);
@@ -133,7 +133,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 		var lane_name: String = layout.lane_names[i] if i < layout.lane_names.size() else "Lane %d" % (i + 1)
 		var lane := Lane.new(lane_name, pts, layout.lane_width)
 		lanes.append(lane)
-		_lane_strip(parent, lane)
+		_lane_strip(parent, lane, i)
 	Game.lanes = lanes
 
 	var result := {"layout": layout, "lanes": lanes}
@@ -268,33 +268,24 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	parent.add_child(river)
 
 
-static func _lane_strip(parent: Node3D, lane: Lane) -> void:
-	for i in range(1, lane.points.size()):
-		var a := lane.points[i - 1]
-		var b := lane.points[i]
-		var d := b - a
-		var seg := d.length()
-		# Each segment runs half a lane width past both ends so corners are covered.
-		var full := seg + lane.width
-		var mi := MeshInstance3D.new()
-		var plane := PlaneMesh.new()
-		plane.size = Vector2(full, lane.width)
-		mi.mesh = plane
-		mi.position = (a + b) * 0.5 + Vector3(0, 0.01 + 0.002 * i, 0)
-		mi.rotation.y = atan2(-d.z, d.x)
-		var mat := ShaderMaterial.new()
-		mat.shader = Shader.new()
-		mat.shader.code = ShaderAA.code(LANE_SHADER)
-		mat.set_shader_parameter("hull_col", DarkRelay.HULL)
-		mat.set_shader_parameter("seam_col", DarkRelay.VOID)
-		mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
-		mat.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
-		mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
-		mat.set_shader_parameter("seg_len", full)
-		mat.set_shader_parameter("half_width", lane.width * 0.5)
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mi)
+## One unbroken ribbon of plating per lane, with round bends
+## (map/lane_ribbon.gd), running half a lane width past both ends.
+static func _lane_strip(parent: Node3D, lane: Lane, index: int) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = LaneRibbon.mesh(lane.points, lane.width, lane.width * 0.5)
+	mi.position.y = 0.01 + 0.002 * index
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = ShaderAA.code(LANE_SHADER)
+	mat.set_shader_parameter("hull_col", DarkRelay.HULL)
+	mat.set_shader_parameter("seam_col", DarkRelay.VOID)
+	mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
+	mat.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
+	mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
+	mat.set_shader_parameter("half_width", lane.width * 0.5)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 
 ## An objective pit: a sunken hex pad with a glowing neutral rim and a label.
