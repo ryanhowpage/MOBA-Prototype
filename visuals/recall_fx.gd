@@ -105,7 +105,7 @@ func progress() -> float:
 		return clampf(1.0 - _chan_left / _chan_time, 0.0, 1.0)
 	if champ == null or not is_instance_valid(champ) or not champ.is_recalling():
 		return 0.0
-	return clampf(1.0 - champ.recall_left / Champion.RECALL_TIME, 0.0, 1.0)
+	return clampf(1.0 - champ.recall_left / Champion.recall_time(), 0.0, 1.0)
 
 
 ## True while a teleport channels (from its start event until it is canceled,

@@ -122,7 +122,7 @@ func _ready() -> void:
 	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -pw - 8 - grid.x, -8 - grid.y, -pw - 8, -8)
 
 	_recall = ProgressBar.new()
-	_recall.max_value = Champion.RECALL_TIME
+	_recall.max_value = Champion.recall_time()
 	_recall.show_percentage = false
 	_recall.visible = false
 	add_child(_recall)
@@ -446,8 +446,8 @@ func _process(_delta: float) -> void:
 			_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
-		_recall.max_value = Champion.RECALL_TIME
-		_recall.value = Champion.RECALL_TIME - champ.recall_left
+		_recall.max_value = Champion.recall_time()
+		_recall.value = Champion.recall_time() - champ.recall_left
 	elif champ.is_channeling():
 		_recall.max_value = maxf(champ.channel_time, 0.01)
 		_recall.value = champ.channel_time - champ.channel_left

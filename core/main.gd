@@ -31,6 +31,9 @@ const SPAWN_STAGGER := 0.6
 var map_info := {}
 var _wave_timer := FIRST_WAVE_DELAY
 var _wave_count := 0
+## Voyagers per team this match (set by _build_map, also on the server), for
+## ModeRules' per-size wave tables.
+var _map_size := 0
 var _started := false
 var _leave: LeavePrompt = null
 var _env: Environment = null
@@ -211,6 +214,7 @@ func _physics_process(delta: float) -> void:
 ## online client with `systems` false (it only draws the map; the server runs
 ## camps, ruins and drones).
 func _build_map(size: int, systems := true, map := "") -> void:
+	_map_size = size
 	if map == "" and Game.team_count == 3:
 		map = MatchSetup.MAP_DELTA
 	Game.map_id = MatchSetup.checked_map(map, size)
@@ -321,10 +325,17 @@ func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Cham
 
 func _spawn_wave() -> void:
 	_wave_count += 1
+	var rules := Game.mode_rules()
+	var size := _map_size if _map_size > 0 else _team_size()
 	var kinds := ["melee", "melee", "melee"]
-	if _wave_count % CANNON_EVERY == 0:
+	var cannon_every := ModeRules.by_size(rules.cannon_every_by_size, size, CANNON_EVERY)
+	if _wave_count % maxi(cannon_every if cannon_every > 0 else CANNON_EVERY, 1) == 0:
 		kinds.append("cannon")
 	kinds.append_array(["caster", "caster", "caster"])
+	# Bigger teams on one lane (The Spire): extra minions so the wave still
+	# feeds everyone (ModeRules.wave_extra_minions). Casters first, then melee.
+	for i in ModeRules.by_size(rules.wave_extra_minions, size, 0):
+		kinds.append("caster" if i % 2 == 0 else "melee")
 	for team in Game.alive_teams():
 		# Reinforced Wave team buff: this whole wave (every lane) comes out stronger.
 		var mults := {}
@@ -354,7 +365,7 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	var enemy := lane.enemy_of(team)
 	var layout: MapLayout = TRIANGLE if Game.team_count == 3 else THREE_LANE
 	var final_duel: bool = Game.mode_rules().final_duel_super_minions and Game.in_final_duel()
-	if lane.gate_down[enemy] or final_duel:
+	if lane.gate_down[enemy] or final_duel or Game.in_overtime():
 		m.make_super(layout.super_minion_hp_mult, layout.super_minion_damage_mult)
 	if not mults.is_empty():
 		m.reinforce(mults["hp"], mults["damage"])
