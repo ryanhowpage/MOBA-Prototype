@@ -126,15 +126,81 @@ func _run(info: Dictionary) -> void:
 
 	print("\n== Objectives")
 	var pits: Dictionary = info["pits"]
-	_check(_flat(pits["relay"]).length() < 0.01, "the Relay gate is at the center")
-	var pockets: Array = pits["pockets"]
-	_check(pockets.size() == 3, "three drone pockets")
-	for i in 3:
-		var p: Vector3 = pockets[i]
-		var a := (i) % 3
-		var b := (i + 1) % 3
-		var c := (i + 2) % 3
-		_check(_near(p.distance_to(cores[a]), p.distance_to(cores[b])) and p.distance_to(cores[c]) > p.distance_to(cores[a]) + 10.0, "pocket %d lies between %s's and %s's jungles" % [i, Game.team_name(a), Game.team_name(b)])
-		var free := camps.all(func(cp): return cp.global_position.distance_to(p) > LAYOUT.pit_radius + 4.0) and Game.lanes.all(func(l): return l.distance_to(p) > LAYOUT.pit_radius + LAYOUT.lane_width * 0.5)
-		_check(free, "pocket %d is clear of camps and lanes" % i)
-	_check(pockets.all(func(p): return p.distance_to(pits["relay"]) > LAYOUT.pit_radius * 2.0), "pockets don't overlap the gate pit")
+	_check(not pits.has("relay") and _flat(pits["center"]).length() < 0.01 and Game.mode_rules().relay_gate == false, "no Relay gate on The Delta; the center is marked")
+	_check(not Game.mode_rules().salvage_drones and not pits.has("pockets") and not pits.has("salvage"), "no Salvage drone pockets on The Delta (drones are off)")
+
+	print("\n== Size")
+	var lane_len: float = Game.lanes[0].length()
+	_check(lane_len > 95.0, "lanes are 20%% longer than before (%.1f m, was 80.2)" % lane_len)
+	var gap: float = lane_len - 2.0 * LAYOUT.lane_tower_distances[0][0]
+	_check(gap >= 30.0, "%.1f m of lane between opposing outer towers" % gap)
+
+	print("\n== Terrain")
+	var blocks: Array = Game.walls.blocks if Game.walls != null else []
+	_check(blocks.size() == LAYOUT.blocks.size() * 6, "%d jungle blocks, six of each wedge piece" % blocks.size())
+	_check(Game.clouds.size() == LAYOUT.clouds.size() * 6, "%d brush clouds" % Game.clouds.size())
+	# Every block's turned and reflected images are blocks too (fair for all three).
+	var fair := true
+	for b in blocks:
+		var c := _centroid(b)
+		for im in [c.rotated(-TAU / 3.0), c.rotated(TAU / 3.0), LAYOUT.mirror(c)]:
+			if not blocks.any(func(o): return _centroid(o).distance_to(im) < 0.05):
+				fair = false
+	_check(fair, "the jungle is the same for every team and mirrored inside each zone")
+	var spots := []
+	for t in Game.TEAMS:
+		spots.append(info[t]["fountain"])
+	for cp in camps:
+		spots.append(cp.global_position)
+	spots.append(pits["center"])
+	for u in Game.units:
+		if u.is_structure:
+			spots.append(u.global_position)
+	var blocked := spots.filter(func(p): return _block_dist(blocks, _flat(p)) < 3.0)
+	_check(blocked.is_empty(), "no block within 3 m of a fountain, camp, structure or the gate (%s)" % str(blocked))
+	var on_lane := blocks.filter(func(b): return Game.lanes.any(func(l): return Array(b).any(func(v): return l.distance_to(Vector3(v.x, 0, v.y)) < LAYOUT.lane_width * 0.5 + 1.0)))
+	_check(on_lane.is_empty(), "blocks stay off the lanes (%d too close)" % on_lane.size())
+	var narrow := 0
+	for i in blocks.size():
+		for j in range(i + 1, blocks.size()):
+			if _poly_gap(blocks[i], blocks[j]) < 2.5:
+				narrow += 1
+	_check(narrow == 0, "every gap between blocks is 2.5 m or wider (%d narrower)" % narrow)
+	var off_deck := blocks.filter(func(b): return not Array(b).all(func(v): return _inside(Vector3(v.x, 0, v.y), corners, 1.0)))
+	_check(off_deck.is_empty(), "every block sits on the deck")
+
+	print("\n== Map edge")
+	var outside := [Vector3(0, 0, 70), Vector3(-80, 0, 40), Vector3(0, 0, -95), Vector3(60, 0, -30), Vector3(83, 0, 83)]
+	var kept := outside.all(func(p): return _inside(Game.clamp_to_map(p), corners, 0.5) and _inside(Game.clamp_near(Vector3.ZERO, p), corners, 0.5))
+	_check(kept, "clamp_to_map and clamp_near keep points beyond the edge on the deck")
+	var pushed := outside.all(func(p): return _inside(Game.push_out_of_rocks(p, 0.6), corners, 1.0))
+	_check(pushed, "a unit off the edge is pushed back onto the deck")
+	var inner := Vector3(-10, 0, 30)
+	_check(Game.clamp_to_map(inner).distance_to(inner) < 0.01, "points on the deck are left alone")
+
+
+func _centroid(poly) -> Vector2:
+	var c := Vector2.ZERO
+	for v in poly:
+		c += v
+	return c / poly.size()
+
+
+## Shortest distance from `q` to any block's outline (0 inside one).
+func _block_dist(blocks: Array, q: Vector2) -> float:
+	var best := INF
+	for b in blocks:
+		if Geometry2D.is_point_in_polygon(q, b):
+			return 0.0
+		for i in b.size():
+			best = minf(best, q.distance_to(Geometry2D.get_closest_point_to_segment(q, b[i], b[(i + 1) % b.size()])))
+	return best
+
+
+func _poly_gap(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var best := INF
+	for v in a:
+		best = minf(best, _block_dist([b], v))
+	for v in b:
+		best = minf(best, _block_dist([a], v))
+	return best

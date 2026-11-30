@@ -136,6 +136,10 @@ var walls = null
 ## by map/terrain.gd from MapLayout.clouds. Units inside one are hidden from
 ## enemies outside it (core/vision.gd, core/sight_blockers.gd).
 var clouds: Array[PackedVector2Array] = []
+## Walkable outline of the map on the ground plane (x, z), convex, when the
+## deck isn't the map_half box (The Delta's triangle). Empty: the box only.
+## clamp_to_map, clamp_near and push_out_of_rocks keep points inside it.
+var map_bounds := PackedVector2Array()
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
 ## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
@@ -185,6 +189,7 @@ func reset() -> void:
 	team_count = 2
 	eliminated = []
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
+	map_bounds = PackedVector2Array()
 	floor_size = Vector2(170, 90)
 	lanes = []
 	map_info = {}
@@ -301,7 +306,7 @@ func clamp_to_map(p: Vector3) -> Vector3:
 	# Points in or near the Relay gate arena stay inside the arena instead.
 	if in_arena(p):
 		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
-	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
+	return inside_bounds(Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y)))
 
 
 ## Like clamp_to_map, but decided by where the unit is (`from`): a unit in the
@@ -310,7 +315,36 @@ func clamp_to_map(p: Vector3) -> Vector3:
 func clamp_near(from: Vector3, p: Vector3) -> Vector3:
 	if in_arena(from):
 		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
-	return Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))
+	return inside_bounds(Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y)))
+
+
+## `p` moved inside map_bounds, at least `margin` from its edges (unchanged
+## when there are no bounds or it is already inside). Pushes in along each
+## edge's inward normal, which is exact for a convex outline.
+func inside_bounds(p: Vector3, margin := 0.0) -> Vector3:
+	var n := map_bounds.size()
+	if n < 3:
+		return p
+	var q := Vector2(p.x, p.z)
+	var ccw := _bounds_ccw()
+	for pass_i in 2:
+		for i in n:
+			var a := map_bounds[i]
+			var e := map_bounds[(i + 1) % n] - a
+			var inward := Vector2(-e.y, e.x).normalized() if ccw else Vector2(e.y, -e.x).normalized()
+			var d := inward.dot(q - a)
+			if d < margin:
+				q += inward * (margin - d)
+	return Vector3(q.x, p.y, q.y)
+
+
+## True if map_bounds winds counter-clockwise in (x, z) (positive signed area).
+func _bounds_ccw() -> bool:
+	var area := 0.0
+	var n := map_bounds.size()
+	for i in n:
+		area += map_bounds[i].cross(map_bounds[(i + 1) % n])
+	return area > 0.0
 
 
 ## True if `p` is in (or within ARENA_MARGIN of) the Relay gate arena, the
@@ -326,6 +360,8 @@ func in_arena(p: Vector3) -> bool:
 ## (where the unit stands), if given, picks the wall face a point on a wall's
 ## center line goes to.
 func push_out_of_rocks(p: Vector3, radius := 0.0, from = null) -> Vector3:
+	if not map_bounds.is_empty() and not in_arena(p):
+		p = inside_bounds(p, radius)
 	if walls != null:
 		p = walls.push_out(p, radius, from)
 	for i in range(_first_rock_inside(p, radius), obstacles.size()):
