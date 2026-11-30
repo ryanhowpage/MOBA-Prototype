@@ -68,6 +68,8 @@ const MIX := {
 	"attack_melee": [-12.0, 0.12, 6], "attack_ranged": [-13.0, 0.1, 6],
 	"hit": [-15.0, 0.15, 6], "hit_champion": [-9.0, 0.1, 5],
 	"hit_structure": [-11.0, 0.1, 3], "tower_shot": [-6.0, 0.04, 3],
+	# A siege crawler (cannon minion) firing its shell.
+	"cannon_shot": [-10.0, 0.08, 4],
 	"crit_attack": [-5.0, 0.06, 3], "crit_spell": [-6.0, 0.06, 3],
 	"minion_death": [-11.0, 0.12, 4], "champion_death": [-2.0, 0.03, 2],
 	"structure_destroyed": [0.0, 0.0, 2], "ward_place": [-8.0, 0.03, 2],
@@ -615,6 +617,8 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3) -> void:
 		return
 	if unit is Tower:
 		play_at("tower_shot", pos)
+	elif unit is Minion and unit.kind == "cannon":
+		play_at("cannon_shot", pos)
 	elif unit is Minion or unit is Monster:
 		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
 	else:
@@ -629,6 +633,11 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3) -> void:
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
+	if ev.get("e", "") == "creep_died":
+		# A lane minion died where we can see (the server only sends it then);
+		# its puppet may already be gone.
+		play_at("minion_death", Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))))
+		return
 	var u = ev.get("unit")
 	if u == null or not is_instance_valid(u):
 		return
@@ -639,8 +648,10 @@ func play_net_event(ev: Dictionary) -> void:
 			var key := st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
 			play_cast(u, key, ev.get("ak", ""), pos)
 		"attack":
+			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
-			play_attack(u, d != null and d.projectile_speed > 0.0, ev.get("emp", false), pos)
+			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
+			play_attack(u, spd > 0.0, ev.get("emp", false), pos)
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos)
 		"hooked":

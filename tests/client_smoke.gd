@@ -392,6 +392,16 @@ func _run() -> void:
 			t3 += 0.5
 		var attacks := _sounds.filter(is_attack)
 		_check(attacks.size() > 0, "Voyagers' basic attacks are heard online (%d)" % attacks.size())
+		# Lane minions' attacks and deaths come from server events too (their
+		# puppets never fire or die themselves); cannons have their own shot.
+		var t4 := 0.0
+		while not (_sounds.has("attack_melee") and _sounds.has("attack_ranged") and _sounds.has("cannon_shot") \
+				and _sounds.has("minion_death")) and t4 < 60.0:
+			await _wait(0.5)
+			t4 += 0.5
+		_check(_sounds.has("attack_melee") and _sounds.has("attack_ranged"), "minions' melee and caster attacks are heard online")
+		_check(_sounds.has("cannon_shot"), "cannon minions fire with their own sound online")
+		_check(_sounds.has("minion_death"), "minion deaths are heard online")
 	if _stay > 0.0:
 		print("Staying %.0f s..." % _stay)
 		await _wait(_stay)

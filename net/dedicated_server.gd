@@ -205,7 +205,7 @@ signal disconnected
 ## 62: the passive counters in the player's own state for the HUD's P box:
 ##     "acount" (attack_counter, Beepis's pips), "sleft" (passive_stack_left,
 ##     the stack timer bar) and "pcd" (passive_cooldown_left).
-const PROTOCOL_VERSION := 62
+const PROTOCOL_VERSION := 63
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1859,7 +1859,8 @@ static func merge_roster(rows: Array, msg: Dictionary) -> Array:
 func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if is_server and world != null and CombatText.FX_KINDS.has(kind):
 		_queue_combat_text(kind, unit, pos, info)
-	if is_server and world != null and (kind in FxDirector.KINDS or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and unit.is_champion)):
+	if is_server and world != null and (kind in FxDirector.KINDS or kind in FxDirector.NET_KINDS \
+			or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and (unit.is_champion or unit is Minion))):
 		_new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
 
 
