@@ -199,15 +199,15 @@ func _build() -> void:
 	col.add_child(_main_box)
 	_main_box.add_child(_single_player_button())
 	var practice := _button("Practice Range", open_practice_range)
-	practice.tooltip_text = NewContent.tag_feature("Try any Voyager's kit on training dummies: no cooldowns, free items, bots and a damage meter", "practice_range")
+	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
 	_main_box.add_child(practice)
 	_main_box.add_child(_button("Multiplayer", _show_join))
 	_main_box.add_child(_feature_tip(_button("Voyagers", open_champions),
-		"Every Voyager's kit, talents and backstory", "voyager_backstories"))
+		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
 	_main_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
-		"Browse every item and make your own builds", "items_and_builds"))
+		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
-		"Every change to the game, newest first", "patch_notes"))
+		"Every Change To The Game, Newest First", "patch_notes"))
 	_main_box.add_child(_button("Settings And Key Bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
 	_main_box.add_child(_button("Feedback / Report Bug", _open_feedback))
 	# Discord and Quit share the last row so the menu still fits a 720p window.
@@ -226,11 +226,11 @@ func _build() -> void:
 	_join_box.add_theme_constant_override("separation", 12)
 	_join_box.visible = false
 	col.add_child(_join_box)
-	_join_box.add_child(_caption("Your name (shown over your Voyager)"))
+	_join_box.add_child(_caption("Your Name (Shown Over Your Voyager)"))
 	_name = LineEdit.new()
 	_name.text = PlayerProfile.player_name()
 	_name.max_length = PlayerProfile.MAX_LENGTH + 4
-	_name.placeholder_text = "%d to %d letters, digits, spaces, - _ ." % [PlayerProfile.MIN_LENGTH, PlayerProfile.MAX_LENGTH]
+	_name.placeholder_text = "%d To %d Letters, Digits, Spaces, - _ ." % [PlayerProfile.MIN_LENGTH, PlayerProfile.MAX_LENGTH]
 	_name.custom_minimum_size = Vector2(360, 40)
 	_name.text_changed.connect(_on_name_changed)
 	_join_box.add_child(_name)
@@ -238,16 +238,16 @@ func _build() -> void:
 	_name_hint.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
 	_name_hint.visible = false
 	_join_box.add_child(_name_hint)
-	_join_box.add_child(_caption("Server address"))
+	_join_box.add_child(_caption("Server Address"))
 	_address = LineEdit.new()
-	_address.placeholder_text = "for example 192.168.1.20 or 100.101.102.103"
+	_address.placeholder_text = "For Example 192.168.1.20 Or 100.101.102.103"
 	_address.custom_minimum_size = Vector2(360, 40)
 	_address.text_submitted.connect(func(_t: String) -> void: _on_connect())
 	_join_box.add_child(_address)
-	_join_box.add_child(_caption("Password (only if the server has one)"))
+	_join_box.add_child(_caption("Password (Only If The Server Has One)"))
 	_password = LineEdit.new()
 	_password.secret = true
-	_password.placeholder_text = "leave empty for open servers"
+	_password.placeholder_text = "Leave Empty For Open Servers"
 	_password.custom_minimum_size = Vector2(360, 40)
 	_password.text_submitted.connect(func(_t: String) -> void: _on_connect())
 	_join_box.add_child(_password)
@@ -261,10 +261,10 @@ func _build() -> void:
 	_connect = _button("Join", _on_connect)
 	_join_box.add_child(_connect)
 	_spectate = _button("Spectate", _on_spectate)
-	_spectate.tooltip_text = NewContent.tag_feature("Watch matches on this server without a seat: free camera, follow any Voyager, every team's view", "spectate")
+	_spectate.tooltip_text = NewContent.tag_feature("Watch Matches On This Server Without A Seat: Free Camera, Follow Any Voyager, Every Team's View", "spectate")
 	_join_box.add_child(_spectate)
 	# Host game: map and team size, then the button.
-	_join_box.add_child(_caption("Host a game: map and team size"))
+	_join_box.add_child(_caption("Host A Game: Map And Team Size"))
 	var host_row := HBoxContainer.new()
 	host_row.add_theme_constant_override("separation", 8)
 	_join_box.add_child(host_row)
@@ -272,7 +272,7 @@ func _build() -> void:
 	_host_map.custom_minimum_size = Vector2(0, 44)
 	_host_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_host_map.add_theme_font_size_override("font_size", 18)
-	_host_map.tooltip_text = "Map of the hosted match (you can change it in the lobby)"
+	_host_map.tooltip_text = "Map Of The Hosted Match (You Can Change It In The Lobby)"
 	for id in MatchSetup.MAPS:
 		_host_map.add_item(MatchSetup.map_title(id))
 		_host_map.set_item_metadata(_host_map.item_count - 1, id)
@@ -287,7 +287,7 @@ func _build() -> void:
 	_host_size.value = clampi(SETUP.team_size, 1, SETUP.max_team_size())
 	_host_size.suffix = "v" + str(int(_host_size.value))
 	_host_size.value_changed.connect(func(v: float) -> void: _host_size.suffix = "v%d" % int(v))
-	_host_size.tooltip_text = "Voyagers per team in the hosted match (you can change it in the lobby)"
+	_host_size.tooltip_text = "Voyagers Per Team In The Hosted Match (You Can Change It In The Lobby)"
 	_host_size.custom_minimum_size = Vector2(102, 44)
 	host_row.add_child(_host_size)
 	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
@@ -295,7 +295,7 @@ func _build() -> void:
 	_join_box.add_child(_host)
 	_host_record = CheckBox.new()
 	_host_record.text = "Record Replays Of Hosted Games"
-	_host_record.tooltip_text = NewContent.tag_feature("Save every match you host to your replays folder (Multiplayer > Replays)", "record_replays")
+	_host_record.tooltip_text = NewContent.tag_feature("Save Every Match You Host To Your Replays Folder (Multiplayer > Replays)", "record_replays")
 	_host_record.add_theme_font_size_override("font_size", 16)
 	_join_box.add_child(_host_record)
 	_join_box.add_child(_button("Replays", _show_replays))
@@ -304,7 +304,7 @@ func _build() -> void:
 	_replay_box.add_theme_constant_override("separation", 10)
 	_replay_box.visible = false
 	col.add_child(_replay_box)
-	_replay_box.add_child(_caption("Replays (newest first). Servers save them with --record."))
+	_replay_box.add_child(_caption("Replays (Newest First). Servers Save Them With --record."))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(460, 300)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -315,7 +315,7 @@ func _build() -> void:
 	scroll.add_child(_replay_list)
 	if BETA_SERVER != "":
 		_fetch_button = _button("Get Replays From The BETA Server", _fetch_replays)
-		_fetch_button.tooltip_text = NewContent.tag_feature("Download the newest matches recorded on the cloud BETA server (%s) into your replays folder" % BETA_SERVER, "record_replays")
+		_fetch_button.tooltip_text = NewContent.tag_feature("Download The Newest Matches Recorded On The Cloud BETA Server (%s) Into Your Replays Folder" % BETA_SERVER, "record_replays")
 		_replay_box.add_child(_fetch_button)
 	_replay_box.add_child(_button("Open The Replays Folder", func() -> void:
 		DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
@@ -342,7 +342,7 @@ func _on_title_resized() -> void:
 func _version_label() -> Label:
 	var l := Label.new()
 	l.name = "VersionLabel"
-	l.text = BuildInfo.label()
+	l.text = BuildInfo.label().replace(" · protocol ", " · Protocol ")
 	l.add_theme_font_size_override("font_size", 14)
 	l.add_theme_color_override("font_color", Color(0.72, 0.74, 0.8, 0.75))
 	l.add_theme_color_override("font_outline_color", DarkRelay.VOID)
@@ -376,7 +376,7 @@ func _discord_button() -> Button:
 	b.name = "DiscordButton"
 	b.add_theme_color_override("font_color", COL_DISCORD)
 	b.add_theme_color_override("font_hover_color", COL_DISCORD.lightened(0.3))
-	_feature_tip(b, "Opens the Official Ryan's Relay Discord in your browser: news, playtests and feedback", "discord")
+	_feature_tip(b, "Opens The Official Ryan's Relay Discord In Your Browser: News, Playtests And Feedback", "discord")
 	return b
 
 
@@ -388,14 +388,14 @@ func open_discord() -> void:
 ## the map dropdown under it; picking a map opens champion select.
 func _single_player_button() -> Button:
 	var b := _button("Single Player", _show_single_maps)
-	b.tooltip_text = "Play offline against bots: click, then pick a map"
+	b.tooltip_text = "Play Offline Against Bots: Click, Then Pick A Map"
 	_single_button = b
 	_single_map = PopupMenu.new()
 	_single_map.name = "SinglePlayerMaps"
 	_single_map.add_theme_font_size_override("font_size", 20)
 	_single_map.add_theme_constant_override("v_separation", 14)
 	for id in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP_SPIRE]:
-		var label: String = {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3v3v3", MatchSetup.MAP_SPIRE: "1v1 to 4v4"}[id]
+		var label: String = {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3v3v3", MatchSetup.MAP_SPIRE: "1v1 To 4v4"}[id]
 		_single_map.add_radio_check_item("%s (%s)" % [MatchSetup.map_title(id), label])
 		_single_map.set_item_metadata(_single_map.item_count - 1, id)
 	_single_map.index_pressed.connect(_on_single_map_picked)
@@ -455,7 +455,7 @@ func _process(delta: float) -> void:
 	if _connect_left >= 0.0:
 		_connect_left -= delta
 		if _connect_left < 0.0:
-			_fail("Couldn't reach %s:%d. Check the address and port, and that the server is running." % [_address.text.strip_edges(), int(_port.value)])
+			_fail("Couldn't Reach %s:%d. Check The Address And Port, And That The Server Is Running." % [_address.text.strip_edges(), int(_port.value)])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -555,7 +555,7 @@ func _show_replays() -> void:
 		c.queue_free()
 	var files := ReplayRecorder.list(REPLAY_DIR)
 	if files.is_empty():
-		_replay_list.add_child(_caption("No replays yet. Tick \"Record Replays Of Hosted Games\" before hosting, get them from the BETA server, or copy .rrep files into the replays folder."))
+		_replay_list.add_child(_caption("No Replays Yet. Tick \"Record Replays Of Hosted Games\" Before Hosting, Get Them From The BETA Server, Or Copy .rrep Files Into The Replays Folder."))
 	for f in files.slice(0, 40):
 		var b := Button.new()
 		b.text = "%s   (%.1f MB)" % [str(f.name).trim_prefix("replay_").get_basename(), f.bytes / 1048576.0]
@@ -581,11 +581,11 @@ func _fetch_replays() -> void:
 		if _fetch_button != null:
 			_fetch_button.disabled = false
 		if error != "":
-			_status.text = error + (" Got %d first." % count if count > 0 else "")
+			_status.text = error + (" Got %d First." % count if count > 0 else "")
 		elif count == 0:
-			_status.text = "You already have the BETA server's newest replays."
+			_status.text = "You Already Have The BETA Server's Newest Replays."
 		else:
-			_status.text = "Got %d new replay%s." % [count, "" if count == 1 else "s"]
+			_status.text = "Got %d New Replay%s." % [count, "" if count == 1 else "s"]
 		if _replay_box.visible:
 			_show_replays())
 	fetch.start(BETA_SERVER, BETA_SERVER_PORT, REPLAY_DIR)
@@ -616,7 +616,7 @@ func _on_name_changed(text: String) -> void:
 func _name_ok() -> bool:
 	var why := PlayerProfile.problem(_name.text)
 	if why != "":
-		_status.text = "Pick a name first. " + why
+		_status.text = "Pick A Name First. " + why
 		_name.grab_focus()
 		return false
 	PlayerProfile.save_name(_name.text)
@@ -630,18 +630,18 @@ func _on_connect(spectate := false) -> void:
 	_net.join_password = _password.text
 	var address := _address.text.strip_edges()
 	if address == "":
-		_status.text = "Enter the server's address."
+		_status.text = "Enter The Server's Address."
 		return
 	var port := int(_port.value)
 	_save_config(address, port)
 	var err := _net.start_client(address, port)
 	if err != OK:
-		_status.text = "Couldn't start connecting (error %d)." % err
+		_status.text = "Couldn't Start Connecting (Error %d)." % err
 		return
 	_connect.disabled = true
 	_spectate.disabled = true
 	_host.disabled = true
-	_status.text = ("Connecting to %s:%d to spectate..." if spectate else "Connecting to %s:%d...") % [address, port]
+	_status.text = ("Connecting To %s:%d To Spectate..." if spectate else "Connecting To %s:%d...") % [address, port]
 	_connect_left = CONNECT_TIMEOUT
 
 
@@ -665,19 +665,19 @@ func _on_host() -> void:
 	var port := int(_port.value)
 	var size := mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))
 	if _net.host_local_server(port, size, _host_map_id(), _host_record.button_pressed) == 0:
-		_status.text = "Couldn't start a server."
+		_status.text = "Couldn't Start A Server."
 		return
 	_address.text = "127.0.0.1"
 	_save_config("127.0.0.1", port)
 	# The server takes a moment to open its port; ENet keeps retrying meanwhile.
 	await get_tree().create_timer(1.0).timeout
 	_on_connect()
-	_status.text = "Hosting on port %d. Friends join your address (LAN or Tailscale) and port %d.\nConnecting..." % [port, port]
+	_status.text = "Hosting On Port %d. Friends Join Your Address (LAN Or Tailscale) And Port %d.\nConnecting..." % [port, port]
 
 
 func _on_connected() -> void:
 	_connect_left = -1.0
-	_status.text = "Connected. Waiting for the server..."
+	_status.text = "Connected. Waiting For The Server..."
 
 
 ## The server seated us. Mid-match, `_welcome` follows straight away and
@@ -685,7 +685,7 @@ func _on_connected() -> void:
 func _on_lobby(info: Dictionary) -> void:
 	_connect_left = -1.0
 	if info.get("phase", "") == DedicatedServer.PHASE_MATCH:
-		_status.text = "Joining the match in progress..."
+		_status.text = "Joining The Match In Progress..."
 		return
 	get_tree().change_scene_to_file(LOBBY_SCENE)
 
@@ -695,12 +695,12 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 
 
 func _on_rejected(reason: String) -> void:
-	_fail("The server said: " + reason)
+	_fail("The Server Said: " + reason)
 
 
 func _on_disconnected() -> void:
 	if _join_box.visible:
-		_fail("Disconnected from the server.")
+		_fail("Disconnected From The Server.")
 
 
 func _fail(message: String) -> void:

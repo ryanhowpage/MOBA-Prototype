@@ -93,7 +93,7 @@ func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
 	var watching := net.watch_ready and net.my_champ_id == 0
 	if not net.is_client() or (net.my_champ_id == 0 and not watching):
-		_back_to_menu("Not connected to a server.")
+		_back_to_menu("Not Connected To A Server.")
 		return
 	Game.world = self
 	Game.spectating = watching
@@ -1270,7 +1270,7 @@ func _on_lobby(info: Dictionary) -> void:
 
 
 func _on_disconnected() -> void:
-	_back_to_menu("Lost connection to the server.")
+	_back_to_menu("Lost Connection To The Server.")
 
 
 ## Leaves the server and goes to the main menu. If the menu can't be loaded
