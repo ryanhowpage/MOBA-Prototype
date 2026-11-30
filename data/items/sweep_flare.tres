@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/sweep_flare.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "sweep_flare"
+display_name = "Sweep Flare"
+icon = ExtResource("2_icon")
+tier = "consumable"
+cost = 30
+identity = "Cheap sweep for hidden wards"
+description = "A canister of charged dust that lights up every buoy it settles on.\n\nPress its item key to fire it at the cursor (up to 10 m). After 0.25 s it reveals a 7 m circle for 5 s with true sight, enemy wards included, and those wards see nothing until it ends. Walls block it. Carry up to 3."
+max_stack = 3
+effect = "sweep"
+effect_params = {
+"arm_delay": 0.25,
+"duration": 5.0,
+"place_range": 10.0,
+"radius": 7.0
+}

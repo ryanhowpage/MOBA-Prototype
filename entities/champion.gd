@@ -1282,7 +1282,13 @@ func order_place_ward(p: Vector3) -> bool:
 	var here := Vector3(global_position.x, 0.0, global_position.z)
 	if Game.flat_dist(here, dest) > reach:
 		dest = here + (dest - here).normalized() * reach
+	# Never inside a solid block, wall or rock, where it would see nothing.
+	dest = Game.push_out_of_rocks(dest, 0.3, here)
 	inventory.ward_charges -= 1
+	if it.effect == "sweeper":
+		_launch_sweep(dest, it)
+		inventory_changed.emit(self)
+		return true
 	stats.wards_placed += 1
 	var w := Ward.new()
 	w.configure(team, self, it)
@@ -1302,7 +1308,7 @@ func order_place_ward(p: Vector3) -> bool:
 ## item's place_range). Placing more than its max_active removes the oldest.
 func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 	var it := Shop.get_item(item_id)
-	if Game.world == null or inventory == null or it == null or it.effect != "null_ward" \
+	if Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
 			or inventory.why_cannot_use(it) != "":
 		Game.emit_fx("order_failed", self)
 		return false
@@ -1313,6 +1319,10 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 		dest = here + (dest - here).normalized() * reach
 	dest = Game.push_out_of_rocks(dest, 0.3, here)
 	inventory.take_one(inventory.find_slot_with(it.id, []))
+	if it.effect == "sweep":
+		_launch_sweep(dest, it)
+		inventory.notify_changed()
+		return true
 	stats.wards_placed += 1
 	var b := NullBuoy.new()
 	b.configure(team, self, it)
@@ -1331,6 +1341,16 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 ## Spire 6 s). RECALL_TIME is the default.
 static func recall_time() -> float:
 	return Game.mode_rules().recall_time
+
+
+## A sweep (Sweep Flare, Sweeper Lens) at `dest`: a scan probe that, after
+## arm_delay, sees every enemy unit and ward in `radius` with true sight for
+## `duration` seconds and jams the wards it sees.
+func _launch_sweep(dest: Vector3, it: ItemData) -> void:
+	var probe := ScanProbe.new()
+	probe.configure(team, it.param("radius", 6.0), it.param("arm_delay", 0.25), it.param("duration", 4.0))
+	Game.world.add_child(probe)
+	probe.global_position = dest
 
 
 func start_recall() -> void:
@@ -2209,7 +2229,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 						and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
 					e.take_damage(amt, self, p.damage_type_id())
 	if p.reveal_duration > 0.0 and t_ok:
-		target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
+		target.reveal_to(team, p.reveal_duration)
 
 
 ## Binary Lock (passive "pack_hunt"): a hit on `target` by this champion
@@ -3112,7 +3132,7 @@ func note_flock_hit(target) -> void:
 		if p.pop_shield_share > 0.0:
 			grant_shield(bonus * p.pop_shield_share, p.pop_shield_duration, self)
 		if p.reveal_duration > 0.0 and is_instance_valid(target):
-			target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
+			target.reveal_to(team, p.reveal_duration)
 		return
 	target.flock_stacks += 1
 	target.flock_time = p.duration

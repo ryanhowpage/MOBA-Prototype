@@ -57,6 +57,7 @@ var _ward_delay := 20.0
 ## Bots buy and plant Null Buoys only after this much match time.
 const NULL_BUOY := "null_buoy"
 const NULL_BUOY_AFTER := 360.0
+const SWEEP_FLARE := "sweep_flare"
 var _ward_side := 1.0
 var _buff_delay := 5.0
 var _rng := RandomNumberGenerator.new()
@@ -168,7 +169,12 @@ func _think_common() -> bool:
 		champ.start_recall()
 		return true
 
-	if _ward_delay <= 0.0 and not champ.at_fountain() and (_try_null_buoy() or _try_ward()):
+	# An enemy ward its team can see (a sweep found it): break it when no
+	# enemy Voyager is around to punish that.
+	if _try_clear_ward():
+		return true
+
+	if _ward_delay <= 0.0 and not champ.at_fountain() and (_try_null_buoy() or _try_sweep() or _try_ward()):
 		_ward_delay = _rng.randf_range(20.0, 35.0)
 
 	if _buff_delay <= 0.0:
@@ -422,6 +428,7 @@ func _shop() -> void:
 			break
 	_restock_consumables()
 	_buy_null_buoy()
+	_buy_sweep_flare()
 	_forge()
 
 
@@ -514,6 +521,16 @@ func _buy_null_buoy() -> void:
 		return
 	if champ.inventory.free_slot_count() >= 2 and Shop.can_buy(champ, it):
 		champ.order_buy(NULL_BUOY)
+
+
+## After the laning phase, with a slot to spare, picks up Sweep Flares to
+## find enemy wards with (Sensor Buoys only show to true sight).
+func _buy_sweep_flare() -> void:
+	var it := Shop.get_item(SWEEP_FLARE)
+	if it == null or Game.match_time < NULL_BUOY_AFTER or champ.inventory.consumable_count(SWEEP_FLARE) > 0:
+		return
+	if champ.inventory.free_slot_count() >= 2 and Shop.can_buy(champ, it):
+		champ.order_buy(SWEEP_FLARE)
 
 
 ## When the slots are full and the gold (with the refund) covers the next
@@ -833,7 +850,8 @@ func _numbers_advantage() -> int:
 			continue
 		if u.team == champ.team and Game.flat_dist(u.global_position, champ.global_position) <= 10.0:
 			n += 1
-		elif u.team != champ.team and u != enemy and _enemy_valid() and Game.flat_dist(u.global_position, enemy.global_position) <= 10.0:
+		elif u.team != champ.team and u != enemy and _enemy_valid() and Game.can_see(champ.team, u) \
+				and Game.flat_dist(u.global_position, enemy.global_position) <= 10.0:
 			n -= 1
 	return n
 
@@ -2164,6 +2182,39 @@ func _try_null_buoy() -> bool:
 	return spot != null and champ.order_place_null_buoy(spot, NULL_BUOY)
 
 
+## Fires a held Sweep Flare at the next ward spot ahead (where enemy wards
+## watching its lane would stand) once the laning phase is over.
+func _try_sweep() -> bool:
+	var it := Shop.get_item(SWEEP_FLARE)
+	if it == null or Game.match_time < NULL_BUOY_AFTER or champ.inventory.consumable_count(SWEEP_FLARE) <= 0 \
+			or champ.inventory.why_cannot_use(it) != "":
+		return false
+	var spot = _ward_spot()
+	return spot != null and champ.order_place_null_buoy(spot, SWEEP_FLARE)
+
+
+## Attacks an enemy ward its team can see within 9 m when no visible enemy
+## Voyager is near. Returns true while it is on one.
+func _try_clear_ward() -> bool:
+	var best = null
+	var best_d := 9.0
+	for u in Game.visible_enemies_of(champ.team):
+		if not (is_instance_valid(u) and u.alive and u.is_ward and u.targetable):
+			continue
+		var d: float = Game.flat_dist(u.global_position, champ.global_position)
+		if d < best_d:
+			best = u
+			best_d = d
+	if best == null:
+		return false
+	for e in Game.visible_enemies_of(champ.team):
+		if is_instance_valid(e) and e.alive and e.is_champion and Game.flat_dist(e.global_position, champ.global_position) <= 9.0:
+			return false
+	if champ.attack_target != best:
+		champ.order_attack(best)
+	return true
+
+
 ## Heals and shields for allies (or itself). Returns true if it cast one.
 func _try_support() -> bool:
 	for k in champ.ability_order:
@@ -2531,7 +2582,8 @@ func _numbers_advantage_at(p: Vector3) -> int:
 	var n := 1
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_champion and u != champ \
-				and Game.flat_dist(u.global_position, p) <= 10.0:
+				and Game.flat_dist(u.global_position, p) <= 10.0 \
+				and (u.team == champ.team or Game.can_see(champ.team, u)):
 			n += 1 if u.team == champ.team else -1
 	return n
 
