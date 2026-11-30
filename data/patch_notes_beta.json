@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Bug fix: leaving the Practice Range",
+			"notes": [
+				"Fix: Esc in the Practice Range now opens Settings with Leave Match and Quit To Desktop, so you can get back to the main menu. Before, the only way out was closing the game."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Every Voyager's backstory, now in the game",
 			"notes": [
 				"New: the Voyagers screen on the main menu shows a full backstory for all 58 Voyagers, under their talents.",

@@ -19,7 +19,8 @@ extends Node
 ##    few seconds; swapping Voyager reloads with the new one and keeps the
 ##    bots and items; Remove bots clears them.
 ## 8. The main menu has a Practice Range button, the panel has its key (F4),
-##    and the BETA patch notes mention the range.
+##    and the BETA patch notes mention the range. Settings (Esc) shows
+##    Leave Match in the range.
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -248,6 +249,14 @@ func _run() -> void:
 	_check(is_equal_approx(r.dummies[0].armor, 100.0) and is_equal_approx(r.dummies[0].energy_resist, 100.0) \
 		and is_equal_approx(r.dummies[0].max_hp, TrainingDummy.BASE_HP * 2.0), "dummy resist and health sliders apply")
 	r.set_dummy_toughness(0.0, 1.0)
+	# Esc opens Settings with the Match row (Leave Match), so you can get out.
+	var settings = load("res://ui/audio_settings.gd").new()
+	add_child(settings)
+	await _frames(1)
+	settings.set_open(true)
+	_check(settings._match_row.visible and settings._match_scene() == r, "Settings shows Leave Match in the range")
+	settings.set_open(false)
+	settings.queue_free()
 
 	# 8. Menu, key, patch notes.
 	_check(InputMap.has_action("practice_panel"), "practice panel key registered")
