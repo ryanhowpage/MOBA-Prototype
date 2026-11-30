@@ -39,6 +39,9 @@ extends Resource
 ## Bots wait this long before locking, so their picks can be followed on
 ## screen. 0 picks instantly.
 @export var bot_pick_delay := 1.0
+## Chance a bot picks a Voyager that forms a pair bond (data/synergies/)
+## with one its team already has, when one is free. 0 never looks.
+@export_range(0.0, 1.0) var bot_bond_chance := 0.5
 
 
 ## Tournament bans each team gets with `team_size` champions per team.

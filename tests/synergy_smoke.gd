@@ -221,3 +221,57 @@ func _run() -> void:
 	hp0 = c_beepis.hp
 	AbilityRunner.hit(c_rego, c_beepis, 10.0, rq)
 	_check(fired.size() == 1 and hp0 - c_beepis.hp > 60.0, "a slow sets up a bond that counts slows (%.0f extra)" % (fired[0] if fired.size() > 0 else 0.0))
+
+	print("\n== HUD rows, chips and tooltips")
+	var lrows: Array = syn.hud_rows(c_lumen)
+	var lnames := lrows.map(func(r): return r[0])
+	lnames.sort()
+	_check(lnames == ["Sanctuary", "Tailwind"], "Lumen's HUD rows: %s" % str(lnames))
+	var tw: Array = lrows.filter(func(r): return r[0] == "Tailwind")[0]
+	_check(tw[1] == "passive" and tw[2] == true and tw[5] == "Beepis" and not tw[6].is_empty(), "Tailwind row: passive, on, partner Beepis, stats while on")
+	var frows: Array = syn.hud_rows(c_flash).filter(func(r): return r[0] == "Aftershock")
+	_check(frows.size() == 1 and int(frows[0][3]) >= 1, "Aftershock row counts its combo hits")
+	var bar := BondBar.new()
+	add_child(bar)
+	bar.show_rows(lrows, 0.0)
+	await _frames()
+	_check(bar.get_child_count() == 2 and bar.visible, "the bond bar shows one chip per bond")
+	var tip := BondBar.tooltip_for(tw)
+	_check(tip.contains("Tailwind") and tip.contains("Beepis") and tip.contains("Passive bond") and tip.contains(tw[4]), "a chip's tooltip names the bond, kind, partner and effect")
+	bar.show_rows([], 0.0)
+	_check(not bar.visible, "no bonds, no bar")
+	bar.queue_free()
+	var huds := get_tree().root.find_children("*", "Hud", true, false)
+	if not huds.is_empty():
+		var hud = huds[0]
+		await _frames(3)
+		_check(hud._bonds is BondBar and hud._bonds.get_child_count() == syn.hud_rows(hud.champ).size(), "the HUD shows the player's bonds as chips")
+
+	print("\n== Online: the client applies the bonds the server sends")
+	var armor0: float = c_cordon.armor
+	var saved: Dictionary = c_cordon.synergy_stats.duplicate()
+	ClientWorld._set_bonds(c_cordon, [["Probe", "passive", true, 0, "", "Lumen", {"armor": 5.0}], ["Off", "proximity", false, 0, "", "Lumen", {}]])
+	_check(absf(c_cordon.armor - (armor0 - _stat_sum(saved, "armor") + 5.0)) < 0.01, "an active bond's stats from the server reach the client's stats")
+	c_cordon.synergy_stats = saved
+	c_cordon.recalculate_stats()
+
+	print("\n== Bots")
+	for b in syn.bonds:
+		if b.data.display_name == "Aftershock":
+			b.ready_at = 0.0
+	c_beepis.mark_cc(c_rego, 1.5, true)
+	_check(syn.combo_ready_on(c_flash, c_beepis), "Flashpoint sees Regolith's stunned target as a combo target")
+	_check(not syn.combo_ready_on(c_lumen, c_beepis), "an unbonded Voyager doesn't")
+	var draft := Draft.new()
+	draft.setup(DraftRules.new(), 2, 3, [beepis, lumen, cordon, flash, rego, load("res://data/kite.tres")])
+	draft.seats[0][0].pick = lumen
+	var partners := draft._bond_partners(0, [beepis, flash, cordon]).map(func(c): return c.display_name)
+	partners.sort()
+	_check(partners == ["Beepis", "Cordon"], "draft bots know Lumen's bond partners: %s" % str(partners))
+
+
+func _stat_sum(stats: Dictionary, key: String) -> float:
+	var t := 0.0
+	for k in stats:
+		t += float(stats[k].get(key, 0.0))
+	return t

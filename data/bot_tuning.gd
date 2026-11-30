@@ -156,6 +156,10 @@ static var _cached: BotTuning = null
 ## many meters closer when a bot picks whom to focus (smaller bounties
 ## scale down from there).
 @export var bounty_focus := 6.0
+## An enemy that a pair-synergy partner just stunned (or slowed, for bonds
+## that count slows) counts as this many meters closer for the bot whose
+## ability would fire the combo bond (core/synergies.gd), while it is ready.
+@export var bond_focus := 4.0
 ## ...and the fight odds a bot needs against it drop by this share (0.15:
 ## an even 1.0 trade becomes 0.85), so bots take a little more risk to end
 ## a streak.
