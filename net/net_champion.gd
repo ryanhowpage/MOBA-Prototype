@@ -249,6 +249,9 @@ func _count_down(delta: float) -> void:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	for i in spell_cooldowns.size():
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
+	# The passive's cooldown shade and stack timer bar on the HUD.
+	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
+	passive_stack_left = maxf(0.0, passive_stack_left - delta)
 	if inventory != null:
 		for k in inventory.active_cooldowns:
 			inventory.active_cooldowns[k] = maxf(0.0, inventory.active_cooldowns[k] - delta)
