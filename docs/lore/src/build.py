@@ -1,0 +1,393 @@
+"""Builds the lore docs and the world bible PDF.
+
+Usage (from the repo root):
+	python3 -I docs/lore/src/build.py . out.pdf
+
+Reads WORLD_BIBLE.md, the backstories_*.py files, review.py and the Voyager
+data files (data/*.tres, data/synergies/*.tres) for class, faction, title,
+in-game lore and bonds. Writes docs/lore/VOYAGERS.md and
+docs/lore/CONSISTENCY.md, then the PDF (needs reportlab).
+"""
+import glob
+import os
+import re
+import sys
+
+ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
+OUT_PDF = sys.argv[2] if len(sys.argv) > 2 else None
+LORE = os.path.join(ROOT, "docs", "lore")
+SRC = os.path.join(LORE, "src")
+sys.dont_write_bytecode = True
+sys.path.insert(0, SRC)
+
+import backstories_a, backstories_b, backstories_c, backstories_d, review  # noqa: E402
+
+BACK = {}
+for m in (backstories_a, backstories_b, backstories_c, backstories_d):
+	BACK.update(m.BACK)
+
+
+# ---------------------------------------------------------------- game data
+def _str(main, key):
+	m = re.search(r'^' + key + r' = "((?:[^"\\]|\\.)*)"', main, re.M | re.S)
+	return m.group(1).replace('\\"', '"').replace("\\n", "\n") if m else ""
+
+
+def load_voyagers():
+	out = {}
+	for f in sorted(glob.glob(os.path.join(ROOT, "data", "*.tres"))):
+		t = open(f, encoding="utf-8").read()
+		if 'script_class="ChampionData"' not in t:
+			continue
+		main = t[t.rfind("[resource]"):]
+		fid = os.path.basename(f)[:-5]
+		out[fid] = dict(id=fid, name=_str(main, "display_name"), cls=_str(main, "champion_class"),
+			title=_str(main, "title"), faction=_str(main, "faction") or "Drifter", lore=_str(main, "lore"))
+	return out
+
+
+def load_bonds(voy):
+	bonds = {k: [] for k in voy}
+	for f in sorted(glob.glob(os.path.join(ROOT, "data", "synergies", "*.tres"))):
+		t = open(f, encoding="utf-8").read()
+		a = re.search(r'path="res://data/(\w+)\.tres" id="2_a"', t)
+		b = re.search(r'path="res://data/(\w+)\.tres" id="3_b"', t)
+		if not (a and b):
+			continue
+		name = _str(t, "display_name")
+		a, b = a.group(1), b.group(1)
+		if a in bonds and b in voy:
+			bonds[a].append((name, voy[b]["name"]))
+		if b in bonds and a in voy:
+			bonds[b].append((name, voy[a]["name"]))
+	return bonds
+
+
+VOY = load_voyagers()
+BONDS = load_bonds(VOY)
+LAGRANGE = dict(id="lagrange", name="Lagrange", cls="Engage / Tank", title="The Still Point", faction="Halcyon",
+	lore="(In design. Not on BETA yet.)")
+
+
+def entries():
+	rows = [VOY[k] for k in sorted(VOY)]
+	rows.append(LAGRANGE)
+	return rows
+
+
+# ---------------------------------------------------------------- markdown
+def write_voyagers_md():
+	L = ["# Ryan's Relay: Voyager backstories", "",
+		"Full backstories for every Voyager on `beta/nebula-touched`, plus Lagrange (in design). "
+		"Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in "
+		"`docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. "
+		"See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.", ""]
+	for v in entries():
+		b = BACK.get(v["id"])
+		L.append("## %s, %s" % (v["name"], v["title"]))
+		L.append("")
+		L.append("| Class | Faction | Base | Bonds |")
+		L.append("| --- | --- | --- | --- |")
+		bonds = "; ".join("%s (with %s)" % x for x in BONDS.get(v["id"], [])) or "None yet"
+		L.append("| %s | %s | %s | %s |" % (v["cls"], v["faction"], b["base"] if b else "", bonds))
+		L.append("")
+		L.append("**In-game lore:** " + v["lore"])
+		L.append("")
+		if b:
+			for p in b["story"]:
+				L.append(p)
+				L.append("")
+			L.append("**Ties:** " + b["ties"])
+			L.append("")
+		else:
+			L.append("_Backstory missing._")
+			L.append("")
+	open(os.path.join(LORE, "VOYAGERS.md"), "w", encoding="utf-8").write("\n".join(L))
+
+
+def write_consistency_md():
+	L = ["# Ryan's Relay: lore consistency review", "",
+		"Contradictions and loose ends found across the in-game lore, bonds, README, primer, the concept dossier page "
+		"and the Lagrange design, with proposed fixes. Reviewed 30 November 2026 against `beta/nebula-touched`. "
+		"Rows marked \"Yes\" change in-game text and wait for Ryan's okay; nothing in the game has been changed.", "",
+		"| # | Area | Conflict | Sources | Proposed fix | In-game change |", "| --- | --- | --- | --- | --- | --- |"]
+	for r in review.ISSUES:
+		L.append("| " + " | ".join(x.replace("|", "/") for x in r) + " |")
+	L += ["", "## Proposed titles", "",
+		"Titles should be a role or an epithet, never a mechanic name.", "",
+		"| Voyager | Current title | Proposed title |", "| --- | --- | --- |"]
+	for r in review.TITLES:
+		L.append("| %s | %s | %s |" % r)
+	L.append("")
+	open(os.path.join(LORE, "CONSISTENCY.md"), "w", encoding="utf-8").write("\n".join(L))
+
+
+# ---------------------------------------------------------------- PDF
+def build_pdf(path):
+	from reportlab.lib import colors
+	from reportlab.lib.enums import TA_CENTER
+	from reportlab.lib.pagesizes import A4
+	from reportlab.lib.styles import ParagraphStyle
+	from reportlab.lib.units import mm
+	from reportlab.pdfbase import pdfmetrics
+	from reportlab.pdfbase.ttfonts import TTFont
+	from reportlab.platypus import (BaseDocTemplate, Frame, KeepTogether, PageBreak, PageTemplate,
+		Paragraph, Spacer, Table, TableStyle)
+	from reportlab.platypus.tableofcontents import TableOfContents
+
+	fd = "/usr/share/fonts/truetype/liberation/"
+	pdfmetrics.registerFont(TTFont("Sans", fd + "LiberationSans-Regular.ttf"))
+	pdfmetrics.registerFont(TTFont("Sans-Bold", fd + "LiberationSans-Bold.ttf"))
+	pdfmetrics.registerFont(TTFont("Sans-Oblique", fd + "LiberationSans-Italic.ttf"))
+	from reportlab.pdfbase.pdfmetrics import registerFontFamily
+	registerFontFamily("Sans", normal="Sans", bold="Sans-Bold", italic="Sans-Oblique", boldItalic="Sans-Bold")
+
+	INK = colors.HexColor("#1B1E2B")
+	VIOLET = colors.HexColor("#6B4FBF")
+	CYAN = colors.HexColor("#2C9FD9")
+	AMBER = colors.HexColor("#E08A2E")
+	DRIFT = colors.HexColor("#8A74C9")
+	HOME = colors.HexColor("#C9A84C")
+	FCOL = {"Halcyon": CYAN, "Kestrel": AMBER, "Drifter": DRIFT, "Home": HOME}
+	GRID = colors.HexColor("#C9C6D6")
+	HEAD = colors.HexColor("#ECE8F7")
+
+	body = ParagraphStyle("body", fontName="Sans", fontSize=9.2, leading=13.2, textColor=INK, spaceAfter=5)
+	small = ParagraphStyle("small", parent=body, fontSize=7.8, leading=10.2, spaceAfter=0)
+	smallb = ParagraphStyle("smallb", parent=small, fontName="Sans-Bold")
+	h1 = ParagraphStyle("h1", fontName="Sans-Bold", fontSize=19, leading=24, textColor=VIOLET, spaceBefore=4, spaceAfter=10)
+	h2 = ParagraphStyle("h2", fontName="Sans-Bold", fontSize=13, leading=17, textColor=INK, spaceBefore=10, spaceAfter=6)
+	h3 = ParagraphStyle("h3", fontName="Sans-Bold", fontSize=11.5, leading=15, textColor=INK, spaceBefore=6, spaceAfter=4)
+	quote = ParagraphStyle("quote", parent=body, fontName="Sans-Oblique", textColor=colors.HexColor("#4A4A5E"),
+		leftIndent=8, borderPadding=(4, 6, 4, 6), backColor=colors.HexColor("#F4F2FA"), spaceBefore=2, spaceAfter=7)
+	cover_t = ParagraphStyle("ct", fontName="Sans-Bold", fontSize=34, leading=40, alignment=TA_CENTER, textColor=VIOLET)
+	cover_s = ParagraphStyle("cs", fontName="Sans", fontSize=13, leading=18, alignment=TA_CENTER, textColor=INK)
+	toc1 = ParagraphStyle("toc1", fontName="Sans-Bold", fontSize=10.5, leading=15, leftIndent=0)
+	toc2 = ParagraphStyle("toc2", fontName="Sans", fontSize=8.8, leading=11.5, leftIndent=14)
+
+	def inline(s):
+		s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+		s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
+		s = re.sub(r"`(.+?)`", r"<font name='Sans-Oblique'>\1</font>", s)
+		s = re.sub(r"(?<![\w*])_(.+?)_(?![\w*])", r"<i>\1</i>", s)
+		return s
+
+	class Doc(BaseDocTemplate):
+		def __init__(self, fn, **kw):
+			super().__init__(fn, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=16 * mm,
+				bottomMargin=16 * mm, title="Ryan's Relay: World Bible", author="Ryan's Relay", **kw)
+			fr = Frame(self.leftMargin, self.bottomMargin, self.width, self.height, id="f")
+			self.addPageTemplates([PageTemplate(id="p", frames=[fr], onPage=self.deco)])
+			self.n = 0
+
+		def deco(self, c, d):
+			if d.page == 1:
+				c.saveState()
+				c.setFillColor(colors.HexColor("#14121F"))
+				c.rect(0, 0, A4[0], A4[1], fill=1, stroke=0)
+				c.restoreState()
+				return
+			c.saveState()
+			c.setFont("Sans", 7.5)
+			c.setFillColor(colors.HexColor("#7A7890"))
+			c.drawString(16 * mm, 9 * mm, "Ryan's Relay · World Bible · BETA (beta/nebula-touched) · 30 November 2026")
+			c.drawRightString(A4[0] - 16 * mm, 9 * mm, str(d.page))
+			c.setStrokeColor(VIOLET)
+			c.setLineWidth(1.2)
+			c.line(16 * mm, A4[1] - 11 * mm, A4[0] - 16 * mm, A4[1] - 11 * mm)
+			c.restoreState()
+
+		def beforeDocument(self):
+			self.n = 0
+
+		def afterFlowable(self, f):
+			if isinstance(f, Paragraph) and f.style.name in ("h1", "h2"):
+				lvl = 0 if f.style.name == "h1" else 1
+				txt = f.getPlainText()
+				key = "k%d" % self.n
+				self.n += 1
+				self.canv.bookmarkPage(key)
+				self.canv.addOutlineEntry(txt, key, level=lvl, closed=lvl > 0)
+				self.notify("TOCEntry", (lvl, txt, self.page, key))
+
+	W = A4[0] - 32 * mm
+
+	def table(rows, widths=None, head=True, font=small, colhead=None):
+		data = []
+		for i, r in enumerate(rows):
+			st = smallb if (head and i == 0) else font
+			data.append([Paragraph(inline(c), st) if not hasattr(c, "wrap") else c for c in r])
+		n = len(rows[0])
+		widths = widths or [W / n] * n
+		t = Table(data, colWidths=widths, repeatRows=1 if head else 0)
+		style = [("GRID", (0, 0), (-1, -1), 0.4, GRID), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+			("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+			("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]
+		if head:
+			style.append(("BACKGROUND", (0, 0), (-1, 0), HEAD))
+		if colhead:
+			style.append(("BACKGROUND", (0, 0), (0, -1), HEAD))
+		t.setStyle(TableStyle(style))
+		return t
+
+	def widths_for(rows):
+		n = len(rows[0])
+		lens = [min(max(len(r[i]) for r in rows), 160) for i in range(n)]
+		words = [max(len(w) for r in rows for w in (r[i].replace("*", "").split() or [""])) for i in range(n)]
+		minw = [wd * 5.0 + 12 for wd in words]
+		base = [max(l, 6) for l in lens]
+		out = [W * b / sum(base) for b in base]
+		for _ in range(4):
+			short = [i for i in range(n) if out[i] < minw[i]]
+			if not short:
+				break
+			fixed = sum(minw[i] for i in short)
+			rest = [i for i in range(n) if i not in short]
+			tot = sum(base[i] for i in rest)
+			for i in short:
+				out[i] = minw[i]
+			for i in rest:
+				out[i] = (W - fixed) * base[i] / tot
+		return out
+
+	story = []
+	# cover
+	story += [Spacer(1, 70 * mm), Paragraph("RYAN'S RELAY", ParagraphStyle("k", parent=cover_s, textColor=colors.HexColor("#B9A8F0"), fontSize=12)),
+		Spacer(1, 6), Paragraph("<font color='#FFFFFF'>World Bible</font>", cover_t), Spacer(1, 10),
+		Paragraph("<font color='#D8D4EA'>Setting, factions, history, the Relay, the maps, themes and storylines, "
+			"backstories for all 57 Voyagers and Lagrange, a consistency review and a glossary.</font>", cover_s),
+		Spacer(1, 40 * mm),
+		Paragraph("<font color='#9A96B4'>BETA branch (beta/nebula-touched) · 30 November 2026<br/>"
+			"Lore only: nothing here changes kits, numbers or balance.</font>", ParagraphStyle("c2", parent=cover_s, fontSize=9.5)),
+		PageBreak()]
+	# toc
+	toc = TableOfContents()
+	toc.levelStyles = [toc1, toc2]
+	story += [Paragraph("Contents", ParagraphStyle("tch", parent=h1)), toc, PageBreak()]
+
+	# world bible from markdown, glossary held back for the end
+	md = open(os.path.join(LORE, "WORLD_BIBLE.md"), encoding="utf-8").read()
+	glossary_md = None
+	parts = re.split(r"\n(?=## )", md)
+	bible_parts = []
+	for p in parts:
+		if p.startswith("## ") and "Glossary" in p.splitlines()[0]:
+			glossary_md = p
+		else:
+			bible_parts.append(p)
+
+	def render_md(text, first_h=None):
+		out = []
+		lines = text.split("\n")
+		i = 0
+		para = []
+
+		def flush():
+			if para:
+				out.append(Paragraph(inline(" ".join(para)), body))
+				para.clear()
+		while i < len(lines):
+			ln = lines[i]
+			if ln.startswith("# "):
+				flush()
+				i += 1
+				continue  # document title is on the cover
+			if ln.startswith("## "):
+				flush()
+				out.append(Paragraph(inline(ln[3:]), h2))
+			elif ln.startswith("### "):
+				flush()
+				out.append(Paragraph(inline(ln[4:]), h3))
+			elif ln.startswith("|"):
+				flush()
+				rows = []
+				while i < len(lines) and lines[i].startswith("|"):
+					cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+					if not all(re.fullmatch(r"-+", c) for c in cells if c):
+						rows.append(cells)
+					i += 1
+				out.append(table(rows, widths_for(rows), colhead=(rows[0][0] == "")))
+				out.append(Spacer(1, 6))
+				continue
+			elif re.match(r"\d+\. ", ln):
+				flush()
+				out.append(Paragraph(inline(ln), ParagraphStyle("li", parent=body, leftIndent=12, firstLineIndent=-12)))
+			elif ln.strip() == "":
+				flush()
+			else:
+				para.append(ln.strip())
+			i += 1
+		flush()
+		return out
+
+	story.append(Paragraph("Part 1. The world", h1))
+	for p in bible_parts:
+		story += render_md(p)
+	story.append(PageBreak())
+
+	# voyagers
+	story.append(Paragraph("Part 2. Voyager backstories", h1))
+	story.append(Paragraph("Each Voyager's profile is read from the game's data files (class, faction, title, the one-line lore on "
+		"the select screen, and bonds). The backstory expands that line without contradicting it. Where an entry "
+		"depends on a fix in Part 3, it follows the proposed fix.", body))
+	roster = [["Voyager", "Title", "Class", "Faction"]] + [[v["name"], v["title"], v["cls"], v["faction"]] for v in entries()]
+	story.append(table(roster, [W * 0.22, W * 0.38, W * 0.2, W * 0.2]))
+	story.append(PageBreak())
+	for v in entries():
+		b = BACK[v["id"]]
+		fc = FCOL.get(v["faction"], VIOLET)
+		head = Paragraph("%s <font size=10 color='#6E6A86'>· %s</font>" % (inline(v["name"]), inline(v["title"])),
+			ParagraphStyle("h2", parent=h2, textColor=fc))
+		bonds = "<br/>".join("%s (with %s)" % (inline(n), inline(o)) for n, o in BONDS.get(v["id"], [])) or "None yet"
+		info = Table([
+			[Paragraph("Class", smallb), Paragraph(inline(v["cls"]), small), Paragraph("Faction", smallb),
+				Paragraph("<font color='%s'><b>%s</b></font>" % (fc.hexval().replace("0x", "#"), v["faction"]), small)],
+			[Paragraph("Base", smallb), Paragraph(inline(b["base"]), small), Paragraph("Bonds", smallb), Paragraph(bonds, small)],
+			[Paragraph("Ties", smallb), Paragraph(inline(b["ties"]), small), "", ""],
+		], colWidths=[W * 0.1, W * 0.42, W * 0.1, W * 0.38])
+		info.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, GRID), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+			("BACKGROUND", (0, 0), (0, -1), HEAD), ("BACKGROUND", (2, 0), (2, 1), HEAD), ("SPAN", (1, 2), (3, 2)),
+			("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
+		block = [head, info, Spacer(1, 5), Paragraph("In-game lore: " + inline(v["lore"]), quote)]
+		block += [Paragraph(inline(p), body) for p in b["story"]]
+		story.append(KeepTogether(block))
+		story.append(Spacer(1, 8))
+	story.append(PageBreak())
+
+	# review
+	story.append(Paragraph("Part 3. Consistency review", h1))
+	story.append(Paragraph("Contradictions and loose ends found across the in-game lore, bonds, README, primer, the concept "
+		"dossier page and the Lagrange design. Rows marked \"Yes\" would change in-game text and wait for Ryan's okay. "
+		"Nothing in the game has been changed.", body))
+	story.append(Paragraph("Issues and proposed fixes", h2))
+	rows = [[Paragraph(x, smallb) for x in ["#", "Area", "Conflict", "Proposed fix", "In-game change"]]]
+	for r in review.ISSUES:
+		rows.append([Paragraph(inline(r[0]), small), Paragraph(inline(r[1]), small),
+			Paragraph(inline(r[2]) + " <i>Sources: " + inline(r[3]) + ".</i>", small),
+			Paragraph(inline(r[4]), small), Paragraph(inline(r[5]), small)])
+	t = Table(rows, colWidths=[W * 0.06, W * 0.13, W * 0.36, W * 0.33, W * 0.12], repeatRows=1)
+	t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, GRID), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+		("BACKGROUND", (0, 0), (-1, 0), HEAD), ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
+	story.append(t)
+	story.append(Paragraph("Proposed titles", h2))
+	story.append(Paragraph("Titles should be a role or an epithet, never a mechanic name. These 17 would change the "
+		"select screen and dossier, so they wait for Ryan's okay.", body))
+	story.append(table([["Voyager", "Current title", "Proposed title"]] + [list(r) for r in review.TITLES], [W * 0.25, W * 0.3, W * 0.45]))
+	story.append(PageBreak())
+
+	# glossary
+	story.append(Paragraph("Part 4. Glossary", h1))
+	story += render_md(glossary_md.split("\n", 1)[1])
+
+	doc = Doc(path)
+	doc.multiBuild(story)
+
+
+if __name__ == "__main__":
+	write_voyagers_md()
+	write_consistency_md()
+	missing = [v["name"] for v in entries() if v["id"] not in BACK]
+	print("voyagers:", len(entries()), "missing backstories:", missing)
+	if OUT_PDF:
+		build_pdf(OUT_PDF)
+		print("pdf:", OUT_PDF)
