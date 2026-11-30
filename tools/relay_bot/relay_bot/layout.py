@@ -16,6 +16,7 @@ Steps (channels and categories are matched by id, or by exact name, case-insensi
   {"do": "private", "target": "BETA Lab", "roles": ["Tester"]}   hidden except for these roles
   {"do": "archive", "channel": "old-channel"}          move to Archive, read-only
   {"do": "order_categories", "order": ["Start Here", "News", ...]}
+  {"do": "ensure_role", "name": "Tester", "color": "#45e680", "mentionable": false}
 """
 from __future__ import annotations
 
@@ -178,6 +179,14 @@ async def run_step(bot, g: discord.Guild, step: dict) -> str:
             if cat is not None and cat.position != i:
                 await cat.edit(position=i, reason="Relay Keeper layout")
         return "categories ordered"
+    if do == "ensure_role":
+        r = _find(g.roles, step["name"])
+        if r is None:
+            color = discord.Colour(int(str(step.get("color", "#99aab5")).lstrip("#"), 16))
+            r = await g.create_role(name=step["name"], colour=color, mentionable=bool(step.get("mentionable")),
+                                    reason="Relay Keeper layout")
+            return f"role {r.name} created"
+        return f"role {r.name} exists"
     raise ValueError(f"unknown step {do!r}")
 
 
