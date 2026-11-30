@@ -2,7 +2,7 @@ class_name ComboTracker
 extends RefCounted
 ## Combo buffs: remembers which of a source's abilities touched a unit and
 ## when, so a passive can reward landing two *different* ones inside a window
-## (Lyra's Harmony: two Lyra abilities on an ally within 4 s). Any Voyager can
+## (Cadence's Harmony: two Cadence abilities on an ally within 4 s). Any Voyager can
 ## reuse it: call note() each time one of its abilities lands on a unit and
 ## act when it returns true.
 ##

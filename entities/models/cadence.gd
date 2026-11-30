@@ -1,5 +1,5 @@
 extends ChampionModel
-## Lyra, Enchanter: Halcyon's signal-keeper. A slender figure in pale
+## Cadence, Enchanter: Halcyon's signal-keeper. A slender figure in pale
 ## Halcyon plating with a flared skirt of tuning fins, a crescent receiver
 ## crowning her head and a lyre-shaped antenna in her left hand whose glowing
 ## strings tremble as she works. Carrier-wave rings widen from the lyre on a

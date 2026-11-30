@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0xgjp4e15mht"
-path="res://.godot/imported/lyra_passive.png-568deab6d9c89bcd2db158d65eedc1db.ctex"
+uid="uid://n5m6j1rk65v1"
+path="res://.godot/imported/cadence_w.png-73aa101fa4e282ba326b6e91966f8f3c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/abilities/lyra_passive.png"
-dest_files=["res://.godot/imported/lyra_passive.png-568deab6d9c89bcd2db158d65eedc1db.ctex"]
+source_file="res://art/abilities/cadence_w.png"
+dest_files=["res://.godot/imported/cadence_w.png-73aa101fa4e282ba326b6e91966f8f3c.ctex"]
 
 [params]
 
