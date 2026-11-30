@@ -19,6 +19,10 @@ var _coat: Array = []
 
 
 func _build() -> void:
+	# Body moves per ability (ChampionModel ability_anims) and the fall on death;
+	# _pose() adds this Voyager's own prop and glow work on top.
+	ability_anims = {"Q": "thrust:r", "W": "power", "E": "pull", "R": "summon"}
+	death_style = "kneel"
 	humanoid({"hip": 0.97, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.42, "torso_h": 0.52, "torso_d": 0.27, "head_r": 0.0, "arm_w": 0.11, "arm_len": 0.62})
 	stride = 0.45
 	arm_swing = 0.3

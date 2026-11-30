@@ -50,7 +50,6 @@ kind = "area"
 cooldown = 13.0
 mana_cost = 60.0
 damage = 0.0
-damage_type = "energy"
 cast_range = 8.0
 radius = 2.5
 delay = 0.75

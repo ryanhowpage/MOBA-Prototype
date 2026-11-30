@@ -17,6 +17,10 @@ var _vents: Array = []
 
 
 func _build() -> void:
+	# Body moves per ability (ChampionModel ability_anims) and the fall on death;
+	# _pose() adds this Voyager's own prop and glow work on top.
+	ability_anims = {"Q": "throw:r", "W": "guard", "E": "spin", "R": "lunge"}
+	death_style = "forward"
 	humanoid({"hip": 0.95, "hip_w": 0.13, "leg_w": 0.15, "torso_w": 0.44, "torso_h": 0.52, "torso_d": 0.3, "head_r": 0.0, "arm_w": 0.13, "arm_len": 0.6})
 	stride = 0.6
 	arm_swing = 0.5

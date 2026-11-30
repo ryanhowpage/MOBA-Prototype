@@ -268,6 +268,31 @@ def m_dock(P, s):  # Drydock: a heavy clamp, a gantry groan and a weld hiss
     return mix(clamp, at(groan, 0.03), at(weld, 0.12))
 
 
+def m_comet(P, s):  # Comet: an icy rushing tail with crystal ticks
+    d = 0.4
+    n = int(SR * d)
+    rush = bandpass(noise(d), 2500, 9000) * np.linspace(1, 0, n) ** 1.5 * 0.35
+    ticks = mix(*[at(osc(f, 0.05, shape="tri") * perc(int(SR * 0.05), decay=0.012), t)
+                  for f, t in [(3520, 0.0), (2960, 0.05), (4180, 0.11), (3320, 0.18)]]) * 0.3
+    return mix(rush, ticks)
+
+
+def m_field(P, s):  # Magnetar: a humming field line bending, a magnetic warble
+    d = 0.45
+    n = int(SR * d)
+    wob = 1 + 0.4 * np.sin(phase(np.full(n, 9.0)))
+    hum = lp2(osc(sweep(120, 70, d) * wob, shape="saw"), 900) * env(n, 0.03, 0.15, 0.5, 0.2) * 0.35
+    zing = fm(sweep(900, 1500, d), 1.41, 2.0) * env(n, 0.05, 0.1, 0.3, 0.2) * 0.15
+    return mix(hum, zing)
+
+
+def m_survey(P, s):  # Meridian: a surveyor's two-tone sighting ping and a pen scratch
+    ping = mix(osc(1318, 0.18, shape="sine") * perc(int(SR * 0.18), decay=0.06),
+               at(osc(1760, 0.22, shape="sine") * perc(int(SR * 0.22), decay=0.08), 0.09)) * 0.35
+    scratch = bandpass(noise(0.14), 3000, 7000) * env(int(SR * 0.14), 0.02, 0.05, 0.4, 0.05) * 0.2
+    return mix(ping, at(scratch, 0.04))
+
+
 # ------------------------------------------------------------------ profiles
 # pitch: multiplies every tone; wave: base timbre; fmr: FM ratio when wave is
 # "fm"; grit: bit depth for digital crunch (0 = clean); band: noise color;
@@ -307,6 +332,9 @@ PROFILES = {
     "hush":     dict(pitch=1.2, wave="square", band=(1500, 7000), grit=4, tail=0.1, motif=m_static, mg=0.9),
     "spall":    dict(pitch=0.95, wave="saw", band=(1000, 5000), grit=6, tail=0.15, motif=m_grit, mg=0.9),
     "crucible": dict(pitch=0.5, wave="saw", band=(250, 2000), grit=0, tail=0.3, motif=m_slag, mg=0.9),
+    "comet":    dict(pitch=1.3, wave="tri", band=(3000, 10000), grit=0, tail=0.3, motif=m_comet, mg=0.9),
+    "magnetar": dict(pitch=0.75, wave="fm", fmr=1.41, band=(400, 3000), grit=0, tail=0.35, motif=m_field, mg=0.9),
+    "meridian": dict(pitch=1.05, wave="sine", band=(1500, 6000), grit=0, tail=0.3, motif=m_survey, mg=0.85),
 }
 
 
@@ -505,6 +533,101 @@ def k_singularity(P, d):
     return mix(mix(drone, whirl), at(mix(crush_, crack), ch))
 
 
+# ---- Comet
+def k_iceshard(P, d):  # a hard crystal crack that whistles away
+    n = int(SR * d)
+    crack = bandpass(noise(0.06), 3000, 11000) * perc(int(SR * 0.06), decay=0.01) * 1.2
+    whistle = V(P, sweep(2400, 900, d)) * perc(n, decay=d * 0.4) * 0.5
+    return mix(crack, whistle, at(N(P, d * 0.6) * perc(int(SR * d * 0.6), decay=0.05) * 0.4, 0.03))
+
+
+def k_frostshell(P, d):  # ice creaking over the body, a cold ringing glass chord
+    n = int(SR * d)
+    creak = mix(*[at(bandpass(noise(0.04), 1500, 5000) * perc(int(SR * 0.04), decay=0.015) * (0.6 - k * 0.05), k * 0.05) for k in range(8)])
+    chord = sum(V(P, f, d) * (0.6 ** i) for i, f in enumerate([660, 990, 1320])) * env(n, 0.05, d * 0.3, 0.3, d * 0.4) * 0.35
+    return mix(creak, chord)
+
+
+def k_tailspin(P, d):  # a fast circular whoosh with ice spray
+    n = int(SR * d)
+    swirl = 0.5 + 0.5 * np.sin(phase(np.full(n, 7.0)))
+    whoosh = lp2(noise(d), 800 + 4000 * swirl) * np.sin(np.linspace(0, np.pi, n)) * 0.9
+    spray = bandpass(noise(d), 5000, 11000) * env(n, 0.1, 0.2, 0.2, 0.1) * 0.3
+    return mix(whoosh, spray, V(P, sweep(300, 600, d)) * perc(n, decay=0.2) * 0.25)
+
+
+def k_longburn(P, d):  # a roaring launch that trails off into a freezing hiss
+    n = int(SR * d)
+    roar = lp2(noise(d), sweep(600, 6000, d)) * env(n, 0.05, d * 0.4, 0.6, d * 0.4) * 0.9
+    thrust = drive(V(P, sweep(70, 180, d)), 2.5) * env(n, 0.02, d * 0.5, 0.5, d * 0.3) * 0.5
+    freeze = at(bandpass(noise(0.5), 4000, 10000) * env(int(SR * 0.5), 0.05, 0.1, 0.4, 0.3) * 0.35, d * 0.6)
+    return mix(roar, thrust, freeze)
+
+
+# ---- Magnetar
+def k_fieldline(P, d):  # a bolt that snaps down a humming line
+    n = int(SR * d)
+    snap = fm(sweep(1800, 400, d), 1.41, 4 * perc(n, decay=0.05)) * perc(n, decay=d * 0.4) * 0.6
+    line = lp2(osc(np.full(n, 110.0), shape="saw"), 700) * env(n, 0.01, d, 0.4, 0.1) * 0.25
+    return mix(snap, line)
+
+
+def k_magrepulse(P, d):  # a magnetic shove: low boom with a ringing field flare
+    n = int(SR * d)
+    boom = drive(osc(sweep(120, 40, d), shape="sine"), 2.2) * perc(n, decay=0.2)
+    flare = fm(sweep(400, 900, d), 2.0, 2.5) * perc(n, decay=0.25) * 0.35
+    return mix(boom, flare, lp2(noise(d), sweep(4000, 300, d)) * perc(n, decay=0.1) * 0.5)
+
+
+def k_attract(P, d):  # a rising suck-in that clicks shut
+    n = int(SR * d)
+    suck = lp2(noise(d), sweep(300, 4000, d)) * np.linspace(0, 1, n) ** 2 * 0.7
+    rise = V(P, sweep(150, 600, d)) * np.linspace(0, 1, n) * 0.35
+    click = at(osc(1800, 0.04, shape="square") * perc(int(SR * 0.04), decay=0.01) * 0.4, d * 0.9)
+    return mix(suck, rise, click)
+
+
+def k_neutroncore(P, d):  # a deep gathering pull that swells and detonates
+    ch = d * 0.7
+    cn = int(SR * ch)
+    gather = lp2(osc(sweep(40, 90, ch), shape="saw") + osc(sweep(41, 92, ch), shape="saw"), 500) * np.linspace(0, 1, cn) ** 1.5 * 0.5
+    hiss = lp2(noise(ch), sweep(200, 3000, ch)) * np.linspace(0, 1, cn) ** 2 * 0.4
+    rest = max(d - ch, 0.5)
+    m = int(SR * rest)
+    blast = drive(osc(sweep(160, 25, rest), shape="sine"), 4) * perc(m, decay=0.4)
+    crack = lp2(noise(0.25), 6000) * perc(int(SR * 0.25), decay=0.04) * 0.8
+    return mix(mix(gather, hiss), at(mix(blast, crack), ch))
+
+
+# ---- Meridian
+def k_drawroute(P, d):  # a pen line drawn fast, ending in a confirm chime
+    n = int(SR * d)
+    pen = bandpass(noise(d), 2500, 6500) * (0.5 + 0.5 * np.sin(phase(np.full(n, 30.0)))) * env(n, 0.01, d * 0.6, 0.3, 0.05) * 0.5
+    chime = at(V(P, 1046, 0.25) * perc(int(SR * 0.25), decay=0.08) * 0.4, d * 0.7)
+    return mix(pen, chime)
+
+
+def k_waypoint(P, d):  # a stake hammered in and a sonar ping
+    knock = lp2(noise(0.05), 1500) * perc(int(SR * 0.05), decay=0.015) * 1.1
+    ping = at(V(P, 1568, 0.4) * perc(int(SR * 0.4), decay=0.15) * 0.4, 0.05)
+    return mix(knock, ping, at(V(P, 784, 0.3) * perc(int(SR * 0.3), decay=0.1) * 0.25, 0.12))
+
+
+def k_fence(P, d):  # posts driven in a row and a taut wire twang
+    posts = mix(*[at(lp2(noise(0.04), 1200) * perc(int(SR * 0.04), decay=0.012) * 0.8, k * 0.07) for k in range(4)])
+    n = int(SR * d)
+    twang = fm(np.full(n, 196.0), 3.0, 2.0 * perc(n, decay=0.1)) * perc(n, decay=d * 0.5) * 0.35
+    return mix(posts, at(twang, 0.25))
+
+
+def k_primemeridian(P, d):  # a long bright line drawn across the sky, a choral swell
+    n = int(SR * d)
+    line = V(P, sweep(400, 1600, d)) * env(n, 0.05, d * 0.5, 0.4, d * 0.3) * 0.35
+    choir = sum(V(P, f, d) * (0.7 ** i) for i, f in enumerate([523, 659, 784, 1046])) * env(n, d * 0.3, d * 0.3, 0.4, d * 0.3) * 0.3
+    sweepn = bandpass(noise(d), 2000, 8000) * np.sin(np.linspace(0, np.pi, n)) * 0.2
+    return mix(line, choir, sweepn)
+
+
 KINDS = {
     "skillshot": (k_skillshot, 0.34), "dash": (k_dash, 0.38), "area": (k_area, 0.55),
     "empower": (k_empower, 0.42), "shield": (k_shield, 0.7), "ally_shield": (k_shield, 0.7),
@@ -524,6 +647,9 @@ KINDS = {
 OWN_ABILITIES = {
     "coil": {"Q": (k_spin, 0.5), "W": (k_slam, 0.6)},
     "monolith": {"Q": (k_gravwell, 0.6), "E": (k_gravhook, 0.55), "R": (k_singularity, 1.15)},
+    "comet": {"Q": (k_iceshard, 0.36), "W": (k_frostshell, 0.7), "E": (k_tailspin, 0.5), "R": (k_longburn, 1.0)},
+    "magnetar": {"Q": (k_fieldline, 0.38), "W": (k_magrepulse, 0.6), "E": (k_attract, 0.75), "R": (k_neutroncore, 1.3)},
+    "meridian": {"Q": (k_drawroute, 0.45), "W": (k_waypoint, 0.5), "E": (k_fence, 0.6), "R": (k_primemeridian, 1.0)},
 }
 
 
@@ -668,6 +794,19 @@ def p_shell_burst(P):  # Monolith, Mass Shell running out: plates crack and blow
     return space(mix(boom, shards * 0.6, hexring), P["tail"] * 0.6)
 
 
+def p_coma(P):  # Comet, Coma ready: frost crystallizing with a bright chime
+    crys = mix(*[at(osc(f, 0.12, shape="tri") * perc(int(SR * 0.12), decay=0.04) * 0.3, i * 0.04) for i, f in enumerate([2093, 2637, 3136, 4186])])
+    return space(mix(crys, bandpass(noise(0.3), 4000, 10000) * env(int(SR * 0.3), 0.1, 0.1, 0.2, 0.1) * 0.2), P["tail"])
+
+
+def p_flux_pop(P):  # Magnetar, Flux at full stacks: a magnetic yank and a heavy snap
+    d = 0.4
+    n = int(SR * d)
+    yank = lp2(noise(d), sweep(5000, 400, d)) * perc(n, decay=0.1) * 0.6
+    snap = drive(osc(sweep(300, 80, 0.2), shape="sine"), 2) * perc(int(SR * 0.2), decay=0.05)
+    return space(mix(yank, snap, P["motif"](P, 0.6)[: int(SR * 0.25)] * 0.4), P["tail"] * 0.6)
+
+
 PASSIVES = {
     "vigil": {"passive_spellblade": p_charge, "passive_spellblade_hit": p_shatter},
     "bloom": {"passive_heal_near_target": p_pollinate},
@@ -679,6 +818,8 @@ PASSIVES = {
     "ballast": {"passive_cleave_heal": p_cleave},
     "corvid": {"passive_flock_pop": p_flock_pop, "reset": p_reset},
     "keel": {"passive_escort_aura": p_escort},
+    "comet": {"passive_coma_ready": p_coma},
+    "magnetar": {"passive_flux_pop": p_flux_pop},
 }
 
 

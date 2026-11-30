@@ -17,6 +17,10 @@ var _needle: Node3D
 
 
 func _build() -> void:
+	# Body moves per ability (ChampionModel ability_anims) and the fall on death;
+	# _pose() adds this Voyager's own prop and glow work on top.
+	ability_anims = {"Q": "sweep:r", "W": "plant:r", "E": "slam:r", "R": "raise"}
+	death_style = "back"
 	var plate := DarkRelay.hull_mat(Color(0.78, 0.82, 0.92))
 	plate.roughness = 0.4
 	plate.emission_enabled = true
