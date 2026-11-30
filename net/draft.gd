@@ -74,6 +74,8 @@ var _bot_wait := {}
 ## so this is what says it's done).
 var _done_bans := {}
 var _rng := RandomNumberGenerator.new()
+## The learned bot draft policy (DraftRules.bot_learned_draft), or null.
+var _learned: LearnedDraft = null
 
 
 ## Builds the seats and the turn order. `first_team` picks first; the others
@@ -81,6 +83,9 @@ var _rng := RandomNumberGenerator.new()
 func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 		first_team := 0, rng_seed := 0) -> void:
 	rules = draft_rules
+	_learned = null
+	if rules != null and rules.bot_learned_draft:
+		_learned = LearnedDraft.load_from(rules.bot_draft_weights)
 	team_count = maxi(1, teams)
 	team_size = maxi(1, size)
 	pool = champions.duplicate()
@@ -502,8 +507,10 @@ func _skip_ban(slot: Dictionary) -> void:
 	changed.emit()
 
 
-## A free champion for a bot on `team`: random, preferring a class the team
-## doesn't have yet so bot teams come out varied.
+## A free champion for a bot on `team`. With the learned policy
+## (DraftRules.bot_learned_draft): drawn by its odds from the team's and the
+## enemies' picks so far. Without it: random, preferring a class the team
+## doesn't have yet. Either way it sometimes completes a pair bond first.
 func _bot_choice(team: int) -> ChampionData:
 	var have := {}
 	for s in team_size:
@@ -526,6 +533,15 @@ func _bot_choice(team: int) -> ChampionData:
 		var bonded := _bond_partners(team, any)
 		if not bonded.is_empty():
 			from = bonded
+	elif _learned != null and not any.is_empty():
+		var mine := []
+		var theirs := []
+		for t in team_count:
+			for s in team_size:
+				var p = seats[t][s].pick
+				if p != null:
+					(mine if t == team else theirs).append(p)
+		return _learned.choose(any, mine, theirs, _rng)
 	return from[_rng.randi_range(0, from.size() - 1)] if not from.is_empty() else null
 
 

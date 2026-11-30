@@ -42,6 +42,13 @@ extends Resource
 ## Chance a bot picks a Voyager that forms a pair bond (data/synergies/)
 ## with one its team already has, when one is free. 0 never looks.
 @export_range(0.0, 1.0) var bot_bond_chance := 0.5
+## Bots pick with the draft policy learned from bot-vs-bot sims
+## (tools/bot_sim_draft.py exports it to this file; net/learned_draft.gd
+## reads it): strong Voyagers, good pairs with their team and counters to the
+## enemy picks. Off, or with no file, bots pick at random, preferring a class
+## their team lacks.
+@export var bot_learned_draft := true
+@export_file("*.json") var bot_draft_weights := "res://data/bot_draft_weights.json"
 
 
 ## Tournament bans each team gets with `team_size` champions per team.

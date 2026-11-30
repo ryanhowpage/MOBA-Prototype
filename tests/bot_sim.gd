@@ -54,6 +54,9 @@ var _drone_kills := [0, 0, 0]
 var _delta := false
 var _roster_seed := -1
 var _swap_sides := false
+## --roster=a,b,c,d,e/f,g,h,i,j: play exactly these two teams (data file
+## names, blue / red), e.g. from a draft (tools/bot_sim_draft.py).
+var _roster_spec := ""
 ## --feature=a,b,c: with --roster-seed, Voyagers (data file names) to test.
 ## Each seed puts two of them on opposite teams, rotating through the list,
 ## so every featured Voyager plays often and both sides with --swap-sides.
@@ -88,6 +91,8 @@ func _ready() -> void:
 			_items_path = a.get_slice("=", 1)
 		elif a.begins_with("--roster-seed="):
 			_roster_seed = a.get_slice("=", 1).to_int()
+		elif a.begins_with("--roster="):
+			_roster_spec = a.get_slice("=", 1)
 		elif a == "--swap-sides":
 			_swap_sides = true
 		elif a.begins_with("--feature="):
@@ -114,7 +119,12 @@ func _start() -> void:
 		Game.picked_bot_lanes = [[], [], []]
 	else:
 		Game.picked_team_size = 5
-		if _roster_seed >= 0:
+		if _roster_spec != "":
+			if not _pick_named_rosters():
+				print("SIM FAIL: bad --roster " + _roster_spec)
+				get_tree().quit(1)
+				return
+		elif _roster_seed >= 0:
 			_pick_random_rosters()
 	get_tree().change_scene_to_file("res://main.tscn")
 	await get_tree().process_frame
@@ -509,6 +519,27 @@ func _pick_random_rosters() -> void:
 		b = tmp2
 	Game.picked_champion = a[0]
 	Game.picked_bot_champions = [[null] + a.slice(1), b, []]
+
+
+## --roster: the two named teams of five (data file names). False if a name
+## is unknown or a team isn't five.
+func _pick_named_rosters() -> bool:
+	var by_name := {}
+	for d in ChampionSelect.find_champions():
+		by_name[d.resource_path.get_file().get_basename()] = d
+	var teams := []
+	for side in _roster_spec.split("/", false):
+		var t := []
+		for n in side.split(",", false):
+			if not by_name.has(n):
+				return false
+			t.append(by_name[n])
+		teams.append(t)
+	if teams.size() != 2 or teams[0].size() != 5 or teams[1].size() != 5:
+		return false
+	Game.picked_champion = teams[0][0]
+	Game.picked_bot_champions = [[null] + teams[0].slice(1), teams[1], []]
+	return true
 
 
 ## Each team's Voyagers by data file name, e.g. [["beepis", ...], [...]].
