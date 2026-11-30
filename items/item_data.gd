@@ -81,6 +81,15 @@ extends Resource
 ##                  blinds enemy wards it sees and stands until destroyed.
 ##                  Params: sight_radius, place_range, max_active (oldest is
 ##                  removed past this), hits_to_kill, kill_gold, kill_reveal.
+##   sweep:         a consumable that fires a sweep at the cursor when its item
+##                  key is pressed: a scan probe (entities/scan_probe.gd) that
+##                  sees everything in `radius` with true sight for `duration`
+##                  seconds after `arm_delay`, and blinds enemy wards it sees.
+##                  Params: radius, place_range, arm_delay, duration.
+##   sweeper:       a ward-slot item that sweeps instead of placing wards
+##                  (key 7, same charges as "ward"). Params: charges,
+##                  start_charges, recharge_time, radius, place_range,
+##                  arm_delay, duration, sight_radius (the key-held preview).
 ##   minion_bonus:  basic attacks deal `damage` bonus kinetic damage to minions.
 ##   on_hit:        basic attacks deal bonus damage on hit: `damage` +
 ##                  `ap_ratio` x NRG + `base_ad_ratio` x base KIN +
@@ -271,7 +280,7 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var max_hp_pct := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
@@ -288,6 +297,8 @@ func is_consumable() -> bool:
 func restore_text() -> String:
 	if effect == "null_ward":
 		return "Plants a visible Null Buoy: true sight in %s m, blinds enemy wards" % _num(param("sight_radius", 8.0))
+	if effect == "sweep":
+		return "Sweeps a %s m circle with true sight for %s s, blinds enemy wards" % [_num(param("radius", 7.0)), _num(param("duration", 5.0))]
 	if effect != "restore":
 		return ""
 	var parts := PackedStringArray()

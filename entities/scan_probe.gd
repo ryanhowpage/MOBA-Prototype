@@ -2,8 +2,8 @@ class_name ScanProbe
 extends Unit
 ## Survey Drone's probe: a small drone that hovers over a spot, and after a
 ## short arming delay reveals the fog in a circle for a few seconds. It sees
-## stealthed units (wards) anywhere in that circle, and enemy wards inside it
-## are blinded (reveal nothing) until it leaves. It can't be targeted or hurt.
+## stealthed units (wards) anywhere in that circle it has a clear line to, and
+## those enemy wards are blinded (reveal nothing) until it leaves. It can't be targeted or hurt.
 ## Enemies can see it like any other unit, so the scan is readable.
 
 var life := 4.0
@@ -56,9 +56,13 @@ func _simulate(delta: float) -> void:
 ## Starts revealing, and blinds enemy wards in the circle for as long as it lasts.
 func _arm() -> void:
 	sight_radius = scan_radius
+	# Walls block the scan like any sight: wards behind one stay unjammed.
+	var blk := SightBlockers.current()
+	var o := Vector2(global_position.x, global_position.z)
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_ward and u.team != team \
-				and Game.flat_dist(u.global_position, global_position) <= scan_radius + u.radius:
+				and Game.flat_dist(u.global_position, global_position) <= scan_radius + u.radius \
+				and blk.can_see_point(o, Vector2(u.global_position.x, u.global_position.z), u.radius):
 			u.blind_time = maxf(u.blind_time, life)
 	Game.emit_fx("scan", self, null, {"radius": scan_radius})
 	if _ring != null:

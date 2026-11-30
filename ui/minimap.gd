@@ -2,8 +2,9 @@ class_name Minimap
 extends Control
 ## Top-down map of the lane in the corner of the screen: towers, cores,
 ## minions, champions and wards as team-colored marks, and a box showing what
-## the camera sees. Enemy units hidden by the fog of war are left off (once the
-## fog exists; until then everything is shown).
+## the camera sees. Ground your team can't see is shaded (ui/minimap_fog.gd),
+## and enemy units hidden by the fog of war are left off (once the fog exists;
+## until then everything is shown).
 ##
 ## Left-click or drag: move the camera there (CameraRig.peek_at).
 ## Alt + left-click (or V over it): ping that spot (core/player_controller.gd).
@@ -36,6 +37,9 @@ var _dragging_camera := false
 var _steering := false
 var _move_mark := Vector2.ZERO
 var _move_mark_left := 0.0
+## Shading over the ground the viewer's team can't see (ui/minimap_fog.gd).
+var _fog := MinimapFog.new()
+var _fog_on := false
 
 
 func _ready() -> void:
@@ -46,6 +50,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_move_mark_left = maxf(0.0, _move_mark_left - delta)
+	_fog_on = _fog.update(delta, world_half)
 	# A release outside the window (or a lost focus) never reaches _gui_input.
 	if _dragging_camera and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_end_camera_drag()
@@ -202,6 +207,9 @@ func _draw() -> void:
 			draw_circle(c, r, Color(Game.NEUTRAL_COLOR, 0.75))
 		else:
 			draw_arc(c, r, 0.0, TAU, 10, Color(Game.NEUTRAL_COLOR, 0.35), 1.0)
+	# Fog of war: unseen ground is shaded, under every mark.
+	if _fog_on and _fog.texture != null:
+		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false)
 	# Fountains.
 	for t in Game.teams():
 		var info: Dictionary = Game.map_info.get(t, {})

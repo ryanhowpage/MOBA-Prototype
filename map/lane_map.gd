@@ -27,6 +27,11 @@ const CORE_TOWER_X := 37.0 * LENGTH_SCALE
 const CORE_TOWER_Z := 3.5
 const FOUNTAIN_X := 46.0 * LENGTH_SCALE
 const MINION_SPAWN_X := 39.0 * LENGTH_SCALE
+## Brush (static clouds, see core/sight_blockers.gd): one patch each side of
+## the lane between each team's outer and inner tower, so a Voyager can wait
+## unseen beside the wave. Blue's north patch as (x from, x to, z from, z to);
+## the others are its mirror images across the lane and the middle.
+const BRUSH := Vector4(-29.0, -21.0, 5.0, 9.6)
 
 
 static func build(parent: Node3D) -> Dictionary:
@@ -81,7 +86,35 @@ static func build(parent: Node3D) -> Dictionary:
 	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)
 	Game.floor_size = FLOOR_SIZE
 	Game.map_info = result
+	_brush(parent)
 	return result
+
+
+## The Spire's four brush patches (BRUSH mirrored), into Game.clouds for
+## vision and drawn like Relay Prime's clouds.
+static func _brush(parent: Node3D) -> void:
+	var clouds: Array[PackedVector2Array] = []
+	for sx in [1.0, -1.0]:
+		for sz in [1.0, -1.0]:
+			var x0: float = BRUSH.x * sx
+			var x1: float = BRUSH.y * sx
+			var z0: float = BRUSH.z * sz
+			var z1: float = BRUSH.w * sz
+			# A rough octagon so the patch doesn't read as a box.
+			var cx := (x0 + x1) * 0.5
+			var cz := (z0 + z1) * 0.5
+			var hx := absf(x1 - x0) * 0.5
+			var hz := absf(z1 - z0) * 0.5
+			var poly := PackedVector2Array()
+			for i in 8:
+				var a := TAU * (i + 0.5) / 8.0
+				poly.append(Vector2(cx + cos(a) * hx * 1.08, cz + sin(a) * hz * 1.08))
+			clouds.append(poly)
+	Game.clouds = clouds
+	var root := Node3D.new()
+	root.name = "SpireBrush"
+	parent.add_child(root)
+	Terrain._clouds(root, clouds)
 
 
 ## The Spire's edge: the same plated rim wall as Relay Prime's (Terrain.rim_wall)

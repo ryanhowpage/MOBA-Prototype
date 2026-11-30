@@ -171,9 +171,10 @@ func find_slot_with(id: String, exclude: Array) -> int:
 	return -1
 
 
-## The ward-slot item if it places wards (effect "ward"), otherwise null.
+## The ward-slot item if it uses ward charges (effect "ward", or "sweeper"
+## for the Sweeper Lens), otherwise null.
 func ward_item() -> ItemData:
-	return ward if ward != null and ward.effect == "ward" else null
+	return ward if ward != null and (ward.effect == "ward" or ward.effect == "sweeper") else null
 
 
 ## Held items with an active, in slot order: index 0 fires with Z, 1 with X.
@@ -422,7 +423,7 @@ func why_cannot_use(it: ItemData) -> String:
 		return "Can't use that now"
 	if active_cooldown(it) > 0.0:
 		return "Cooling down"
-	if it.effect == "null_ward":
+	if it.effect == "null_ward" or it.effect == "sweep":
 		return ""
 	var wants_hp: bool = it.param("hp", 0.0) > 0.0 and champ.hp < champ.max_hp
 	var wants_mana: bool = it.param("mana", 0.0) > 0.0 and champ.mana < champ.max_mana

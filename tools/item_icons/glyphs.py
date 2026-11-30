@@ -659,3 +659,19 @@ GLYPHS.update({
   + L('<path d="M64,32 L70,40 L64,48 L58,40 Z"/>', 1.8, "ACC")
   + L('<path d="M40,30 L46,36 M88,30 L82,36 M36,48 L44,48 M92,48 L84,48"/>', 2.2, "ACC")),
 })
+
+# ---- Sweepers (find hidden Sensor Buoys): a flare canister and a scanning lens
+GLYPHS.update({
+"sweep_flare": ("consumable", "warden",
+  S('<rect x="52" y="58" width="24" height="50" rx="5"/>')
+  + L('<path d="M52,72 L76,72 M52,94 L76,94"/>', 2, "ACC")
+  + L('<path d="M64,56 L64,40"/>', 3)
+  + HALO(64, 32, 16) + DOT(64, 32, 6)
+  + L('<path d="M40,26 A30,30 0 0 0 40,48 M88,26 A30,30 0 0 1 88,48 M30,18 A44,44 0 0 0 30,56 M98,18 A44,44 0 0 1 98,56"/>', 2, "ACC")),
+"sweeper_lens": ("starter", "warden",
+  L('<circle cx="58" cy="56" r="26"/>', 6)
+  + S('<path d="M76,74 L82,68 L106,92 L100,98 Z"/>')
+  + L('<path d="M58,36 L58,76 M38,56 L78,56"/>', 1.6, "ACC")
+  + L('<path d="M58,56 L74,40"/>', 2.6, "ACC")
+  + DOT(58, 56, 4) + HALO(58, 56, 16)),
+})

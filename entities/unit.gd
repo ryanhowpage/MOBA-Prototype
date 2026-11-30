@@ -136,8 +136,13 @@ var jam_dealt_cut := 0.0
 var jam_taken_pct := 0.0
 ## Seconds of immunity to new stuns, slows and silences (System Purge).
 var cc_immune_time := 0.0
-## Match time until which every enemy team sees this unit (Thermite Tag).
+## Match time until which this unit is revealed (Thermite Tag): the latest
+## reveal on it from any team, for status visuals. Which teams see it is in
+## reveal_team_until; set both through reveal_to.
 var revealed_until := 0.0
+## Per team: match time until which that team sees this unit through a reveal
+## it made (in 3v3v3 the third team doesn't share it).
+var reveal_team_until := [0.0, 0.0, 0.0]
 ## Match time until which a static cloud doesn't hide this unit: attacking or
 ## casting from one gives you away for CLOUD_EXPOSE seconds (core/vision.gd).
 var cloud_exposed_until := 0.0
@@ -855,6 +860,23 @@ func expose_from_cloud() -> void:
 
 
 ## True if this unit reveals the fog around it right now.
+## Shows this unit to `team` (and only it) for `seconds`.
+func reveal_to(team: int, seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	var until := Game.match_time + seconds
+	revealed_until = maxf(revealed_until, until)
+	if team >= 0 and team < reveal_team_until.size():
+		reveal_team_until[team] = maxf(reveal_team_until[team], until)
+
+
+## True while a reveal shows this unit to `team`. Clearing revealed_until
+## ends every reveal at once.
+func is_revealed_to(team: int) -> bool:
+	return revealed_until > Game.match_time and team >= 0 and team < reveal_team_until.size() \
+			and reveal_team_until[team] > Game.match_time
+
+
 func reveals_fog() -> bool:
 	return sight_radius > 0.0 and blind_time <= 0.0
 

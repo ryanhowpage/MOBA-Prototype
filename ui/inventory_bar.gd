@@ -213,7 +213,7 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	elif slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
 		_show_ward_charges(s, inv, it)
 		if tip_shown:
-			tip += "\nCharges %d / %d  (7 places a ward at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0))]
+			tip += "\nCharges %d / %d  (7 %s at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0)), "sweeps" if it.effect == "sweeper" else "places a ward"]
 			if inv.ward_charges < int(it.param("charges", 2.0)):
 				tip += "\nNext charge in %d s" % int(ceilf(inv.ward_recharge_left))
 	elif it.effect == "utility_quest":

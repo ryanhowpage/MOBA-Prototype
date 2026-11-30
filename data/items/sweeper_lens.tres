@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/sweeper_lens.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "sweeper_lens"
+display_name = "Sweeper Lens"
+icon = ExtResource("2_icon")
+tier = "starter"
+cost = 0
+identity = "Free sweeps instead of wards"
+description = "A hand lens tuned to buoy static. Swap it in for your Sensor Buoy when you'd rather clear vision than place it.\n\nPress 7 to sweep at the cursor (up to 8 m): after 0.25 s it reveals a 6 m circle for 4 s with true sight, enemy wards included, and those wards see nothing until it ends. Walls block it. 1 charge, back every 60 s. Takes the ward slot, so it replaces your wards."
+unique = true
+ward_slot = true
+effect = "sweeper"
+effect_params = {
+"arm_delay": 0.25,
+"charges": 1,
+"duration": 4.0,
+"place_range": 8.0,
+"radius": 6.0,
+"recharge_time": 60.0,
+"sight_radius": 6.0,
+"start_charges": 1
+}
