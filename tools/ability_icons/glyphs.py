@@ -854,4 +854,50 @@ GLYPHS.update({
 "crucible_passive":
   S('<path d="M64,22 L64,78"/>', 5) + F('<circle cx="64" cy="88" r="14"/>', "ACC")
   + L('<path d="M30,44 L48,44 M80,44 L98,44 M34,60 L48,60 M80,60 L94,60"/>', 3),
+# Photon: Halcyon marksman of mirrors and light.
+"photon_q":
+  S(hexa(64, 58, 30), 4) + F('<path d="M50,44 L70,40 L58,76 L44,72 Z"/>', "ACC")
+  + L('<path d="M64,88 L64,104 M48,104 L80,104"/>', 3.4),
+"photon_w":
+  S('<circle cx="64" cy="64" r="30"/>', 3.4) + L('<path d="M64,22 L64,40 M64,88 L64,106 M22,64 L40,64 M88,64 L106,64"/>', 3)
+  + F('<circle cx="64" cy="64" r="9"/>', "ACC"),
+"photon_e":
+  S(hexa(92, 50, 18), 3.4) + arrow(22, 96, 74, 62, 3.4, "ACC", 9)
+  + L('<path d="M24,74 L36,80 M30,60 L42,68"/>', 2.4),
+"photon_r":
+  F('<path d="M14,58 L114,52 L114,66 L14,70 Z"/>', "ACC") + S(hexa(86, 60, 16), 3)
+  + L('<path d="M86,60 L108,30 M86,60 L106,92"/>', 2.6),
+"photon_passive":
+  S(hexa(64, 64, 22), 3.4) + L('<path d="M18,96 L64,64 L110,96"/>', 3, "ACC")
+  + F('<circle cx="64" cy="64" r="5"/>'),
+# Albedo: Halcyon tank who turns light back on attackers.
+"albedo_q":
+  F('<path d="M30,64 L104,30 L104,98 Z"/>', "ACC") + F('<circle cx="30" cy="64" r="10"/>')
+  + L('<path d="M110,40 L120,34 M112,64 L124,64 M110,88 L120,94"/>', 2.6),
+"albedo_w":
+  S(f'<path d="{SHIELD}"/>', 4) + L('<path d="M44,50 L84,50 M44,66 L84,66"/>', 3, "ACC")
+  + arrow(92, 86, 112, 106, 3, "ACC", 7),
+"albedo_e":
+  arrow(18, 64, 54, 64, 3.4, "ACC", 9) + S(f'<path d="{SHIELD}" transform="translate(30,14) scale(0.72)"/>', 3.4)
+  + F('<circle cx="86" cy="60" r="8"/>', "ACC"),
+"albedo_r":
+  ZONE(64, 92, 46, 14) + S('<path d="M20,92 Q20,30 64,30 Q108,30 108,92"/>', 4)
+  + F('<circle cx="64" cy="62" r="12"/>', "ACC") + L('<path d="M64,38 L64,46 M40,62 L48,62 M80,62 L88,62"/>', 2.6),
+"albedo_passive":
+  S(hexa(64, 64, 32), 4) + arrow(28, 34, 60, 60, 3, "ACC", 8) + arrow(64, 64, 98, 38, 3, "ACC", 8),
+# Mirage: Drifter enchanter of heat shimmer and decoys.
+"mirage_q":
+  S(f'<path d="{SHIELD}"/>', 3.4) + L('<path d="M44,56 Q54,48 64,56 Q74,64 84,56 M44,74 Q54,66 64,74 Q74,82 84,74"/>', 3),
+"mirage_w":
+  F('<circle cx="46" cy="40" r="10"/><path d="M32,54 L60,54 L56,96 L36,96 Z"/>')
+  + S('<circle cx="84" cy="40" r="10"/><path d="M70,54 L98,54 L94,96 L74,96 Z"/>', 3),
+"mirage_e":
+  F('<circle cx="74" cy="34" r="9"/><path d="M62,48 L86,48 L82,90 L66,90 Z"/>', "ACC")
+  + L('<path d="M20,52 L46,52 M14,68 L46,68 M22,84 L48,84"/>', 2.6) + DOT(30, 100, 3),
+"mirage_r":
+  ZONE(64, 92, 46, 14) + S('<path d="M22,92 Q22,36 64,36 Q106,36 106,92"/>', 3.4)
+  + F('<path d="M64,52 Q76,64 64,84 Q52,64 64,52 Z"/>') + L('<path d="M40,98 Q52,92 64,98 Q76,104 88,98"/>', 2.4),
+"mirage_passive":
+  S('<circle cx="64" cy="44" r="12"/><path d="M46,62 L82,62 L78,104 L50,104 Z"/>', 3)
+  + L('<path d="M30,40 Q40,32 50,40 M78,40 Q88,32 98,40"/>', 2.4),
 })
