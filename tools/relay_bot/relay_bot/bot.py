@@ -62,6 +62,7 @@ class RelayKeeper(discord.Client):
         if guild is not None:
             self.tree.copy_global_to(guild=guild)
             await self.tree.sync(guild=guild)
+        await self.adopt_old_posts()
         for loop in (self.mailbox_loop, self.builds_loop, self.feedback_loop):
             if not loop.is_running():
                 loop.start()
@@ -125,6 +126,29 @@ class RelayKeeper(discord.Client):
                 pass  # already gone, or no longer reachable
         self.store.set(f"lastpost:{key}", new)
         return links
+
+    # Version posts made before the bot tracked them: (store key, channel purpose, first line).
+    ADOPT = (("launcher", "builds", "## A new launcher is out"),
+             ("build:main", "builds", "## LIVE build "),
+             ("build:beta", "beta_builds", "## BETA build "))
+
+    async def adopt_old_posts(self) -> None:
+        """Remember the bot's newest existing version post per item, so the next
+        announcement replaces it even if it was posted before replacing existed."""
+        for key, purpose, prefix in self.ADOPT:
+            if self.store.get(f"lastpost:{key}") is not None:
+                continue
+            ch = self.channel_for(purpose)
+            if ch is None:
+                continue
+            try:
+                async for msg in ch.history(limit=100):
+                    if msg.author.id == self.user.id and msg.content.startswith(prefix):
+                        self.store.set(f"lastpost:{key}", [[ch.id, msg.id]])
+                        log.info("Adopted %s post %s", key, msg.id)
+                        break
+            except discord.HTTPException as e:
+                await self.report(f"adopt {key}", e)
 
     # -- mailbox: thread updates -> Discord --------------------------------
     @tasks.loop(seconds=60)
