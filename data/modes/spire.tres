@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ModeRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/mode_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+respawn_base = 3.0
+respawn_per_level = 1.0
+recall_time = 6.0
+starting_gold_bonus = 100
+wave_extra_minions = PackedInt32Array(0, 0, 1, 2, 4)
+cannon_every_by_size = PackedInt32Array(3, 3, 3, 2, 2)
+overtime_seconds = 1080.0
+overtime_structure_damage_mult = 1.5

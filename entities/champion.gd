@@ -417,7 +417,8 @@ func apply_data(d: ChampionData, t: int) -> void:
 	stats = MatchStats.new()
 	unit_name = d.display_name
 	inventory = Inventory.new(self)
-	gold = Shop.starting_gold()
+	# Plus the mode's bonus (ModeRules.starting_gold_bonus; The Spire adds some).
+	gold = Shop.starting_gold() + Game.mode_rules().starting_gold_bonus
 	attack_range = d.attack_range
 	sight_radius = d.sight_radius
 	windup_fraction = d.windup_fraction
@@ -1326,11 +1327,17 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 	return true
 
 
+## Seconds a recall takes in this match: ModeRules.recall_time (8 s, The
+## Spire 6 s). RECALL_TIME is the default.
+static func recall_time() -> float:
+	return Game.mode_rules().recall_time
+
+
 func start_recall() -> void:
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
 	stop()
-	recall_left = RECALL_TIME
+	recall_left = recall_time()
 	Game.emit_fx("recall_start", self)
 
 
@@ -3061,7 +3068,8 @@ func _on_death(killer) -> void:
 	cc_immune_time = 0.0
 	revealed_until = 0.0
 	haste_fade_total = 0.0
-	respawn_left = 4.0 + 1.5 * level
+	var mr := Game.mode_rules()
+	respawn_left = mr.respawn_base + mr.respawn_per_level * level
 	_start_death_anim()
 
 

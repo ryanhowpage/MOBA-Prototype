@@ -36,3 +36,38 @@ extends Resource
 ## The capture reactor at the map's center (data/reactor_rules.gd), or null
 ## for none. The Delta's replaces the Relay gate.
 @export var reactor: ReactorRules = null
+
+@export_group("Pace")
+## Respawn timer: respawn_base + respawn_per_level seconds per level.
+## The Spire shortens it: a short lane needs short downtime.
+@export var respawn_base := 4.0
+@export var respawn_per_level := 1.5
+## Seconds a recall channels before it sends the Voyager to the fountain.
+@export var recall_time := 8.0
+## Extra gold every Voyager starts with, on top of ShopRules.starting_gold.
+@export var starting_gold_bonus := 0
+
+@export_group("Waves")
+## Extra lane minions in each wave, by team size (index 0 unused, 1 = 1v1,
+## and so on; sizes past the end use the last entry). The extras alternate
+## caster, melee, caster... so a lane shared by more Voyagers still feeds
+## them. Empty: the standard wave for every size.
+@export var wave_extra_minions := PackedInt32Array()
+## A cannon minion joins every Nth wave, by team size (same indexing). Empty
+## or 0: every 3rd wave (Main.CANNON_EVERY).
+@export var cannon_every_by_size := PackedInt32Array()
+
+@export_group("Overtime")
+## Match time (seconds) when overtime starts: every wave comes out as super
+## minions and structures take `overtime_structure_damage_mult` damage, so
+## even matches end. 0: no overtime.
+@export var overtime_seconds := 0.0
+@export var overtime_structure_damage_mult := 1.0
+
+
+## The entry of `table` for team size `size` (see wave_extra_minions), or
+## `fallback` when the table is empty.
+static func by_size(table: PackedInt32Array, size: int, fallback: int) -> int:
+	if table.is_empty():
+		return fallback
+	return table[clampi(size, 0, table.size() - 1)]

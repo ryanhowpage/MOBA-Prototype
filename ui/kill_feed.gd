@@ -4,7 +4,8 @@ extends VBoxContainer
 ## tower falls ("Beepis killed Flashpoint", "Red tower destroyed"). Each line fades
 ## after a few seconds. Ending a kill streak reads "Beepis shut down Kite (+325
 ## bounty)" (Champion.last_shutdown, see BountyRules). Listens to
-## Game.unit_died; never changes game state.
+## Game.unit_died; never changes game state. Also says when overtime starts
+## (Game.in_overtime, The Spire).
 ## Stays on screen whatever the window size: it never grows past the box the
 ## HUD gives it (long lines end in "…", names are cut to NAME_MAX letters), and
 ## the oldest lines drop out when the box is too short for all of them.
@@ -27,6 +28,8 @@ var max_height := 0.0:
 
 ## One entry per line: {label, age}.
 var _lines: Array = []
+## True once this match's overtime line has shown (Game.in_overtime).
+var _overtime_shown := false
 
 
 func _ready() -> void:
@@ -42,6 +45,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _overtime_shown and Game.in_overtime():
+		_overtime_shown = true
+		add_line("Overtime: super minions, structures take more damage", DarkRelay.CRIT_ATTACK)
 	for i in range(_lines.size() - 1, -1, -1):
 		var e: Dictionary = _lines[i]
 		e["age"] += delta

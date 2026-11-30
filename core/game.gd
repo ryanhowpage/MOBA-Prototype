@@ -41,8 +41,9 @@ var team_count := 2
 ## no respawns, and nobody counts them as an enemy. The last team left wins.
 var eliminated: Array = []
 const DELTA_RULES_PATH := "res://data/modes/delta.tres"
+const SPIRE_RULES_PATH := "res://data/modes/spire.tres"
 var _mode_rules: ModeRules = null
-var _mode_rules_teams := -1
+var _mode_rules_key := ""
 
 ## Radius around a dying minion in which enemy champions earn XP.
 const XP_SHARE_RADIUS := 12.0
@@ -588,9 +589,13 @@ func alive_teams() -> Array:
 ## The per-mode numbers (data/mode_rules.gd): The Delta's file with three
 ## teams, the defaults otherwise.
 func mode_rules() -> ModeRules:
-	if _mode_rules == null or _mode_rules_teams != team_count:
-		_mode_rules_teams = team_count
-		_mode_rules = load(DELTA_RULES_PATH) if team_count == 3 else ModeRules.new()
+	var key := "delta" if team_count == 3 else ("spire" if map_id == MatchSetup.MAP_SPIRE else "default")
+	if _mode_rules == null or _mode_rules_key != key:
+		_mode_rules_key = key
+		match key:
+			"delta": _mode_rules = load(DELTA_RULES_PATH)
+			"spire": _mode_rules = load(SPIRE_RULES_PATH)
+			_: _mode_rules = ModeRules.new()
 	return _mode_rules
 
 
@@ -635,9 +640,24 @@ func in_final_duel() -> bool:
 	return not eliminated.is_empty() and not game_over
 
 
-## Damage multiplier for structures right now (final duel boost, else 1).
+## Overtime (ModeRules.overtime_seconds, The Spire): true once the match has
+## run that long. Every wave comes out as super minions and structures take
+## more damage, so even matches end. Online clients follow the server's
+## match_time, so the HUD can announce it too.
+func in_overtime() -> bool:
+	var at := mode_rules().overtime_seconds
+	return at > 0.0 and match_time >= at and not game_over
+
+
+## Damage multiplier for structures right now (final duel and overtime
+## boosts, else 1).
 func structure_damage_taken_mult() -> float:
-	return mode_rules().final_duel_structure_damage_mult if in_final_duel() else 1.0
+	var m := 1.0
+	if in_final_duel():
+		m *= mode_rules().final_duel_structure_damage_mult
+	if in_overtime():
+		m *= mode_rules().overtime_structure_damage_mult
+	return m
 
 
 ## Online clients: the server's list of knocked-out teams. Reports each
