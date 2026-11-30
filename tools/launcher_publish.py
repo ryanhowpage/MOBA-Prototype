@@ -1,0 +1,384 @@
+#!/usr/bin/env python3
+"""Publish a game build (or the launcher itself) to the launcher's update bucket.
+
+The bucket is S3-compatible object storage (Vultr Object Storage), separate
+from the game servers, so downloads never touch a live match. Layout:
+
+  channels/<main|beta>/manifest.json           what the launcher installs
+  channels/<main|beta>/history/<version>.json  every published manifest (rollback)
+  objects/<ab>/<sha256>                        each file, stored once by hash
+  launcher/latest.json                         newest launcher, for self-update
+
+Only files whose hash is new get uploaded; the manifest goes up last, so a
+launcher never sees a build whose files are missing. Everything is uploaded
+public-read (game files are not secret); only publishing needs keys.
+
+Keys come from environment variables or an env file (default
+~/.moba-secrets/launcher-storage.env), never from the command line:
+
+  RELAY_S3_ENDPOINT=ewr1.vultrobjects.com
+  RELAY_S3_BUCKET=relay-updates
+  RELAY_S3_ACCESS_KEY=...
+  RELAY_S3_SECRET_KEY=...
+  RELAY_S3_REGION=us-east-1        (optional; Vultr accepts any)
+
+For a test without the bucket, set RELAY_S3_ENDPOINT=file:///C:/some/folder
+(no keys needed): the files are written there, and a launcher whose address
+is file:///C:/some/folder/<bucket>/ installs from it.
+
+Usage:
+  python tools/launcher_publish.py build --channel beta --dir builds/BETA-nebula-touched/MOBA-BETA-windows/MOBA-BETA \
+      --exe MOBA-BETA.exe --notes data/patch_notes_beta.json
+  python tools/launcher_publish.py build --channel main ... --live-approved   # only on Ryan's go-ahead
+  python tools/launcher_publish.py launcher --file launcher/build/RelayLauncher.exe
+  python tools/launcher_publish.py rollback --channel beta --version beta-20261130-1910
+  python tools/launcher_publish.py status
+
+Standard library only, so it runs on any Python 3.8+ with nothing to install.
+"""
+
+import argparse
+import datetime
+import fnmatch
+import hashlib
+import hmac
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+DEFAULT_ENV_FILE = os.path.join(os.path.expanduser("~"), ".moba-secrets", "launcher-storage.env")
+CHANNELS = ("main", "beta")
+# Never shipped through the launcher: split zips, helper scripts, install records.
+DEFAULT_EXCLUDES = ["*.zip", "*.zip.part*", "join-parts.bat", ".relay-install.json",
+                    ".staging/*", "*.log", "Thumbs.db", ".DS_Store", "desktop.ini"]
+FORBIDDEN_EXE_TEXT = "5v5-3v3v3"
+
+
+# ---------------------------------------------------------------- config
+
+def load_config(env_file):
+    values = {}
+    if env_file and os.path.isfile(env_file):
+        with open(env_file, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                values[k.strip()] = v.strip().strip('"').strip("'")
+    for k in ("RELAY_S3_ENDPOINT", "RELAY_S3_BUCKET", "RELAY_S3_ACCESS_KEY",
+              "RELAY_S3_SECRET_KEY", "RELAY_S3_REGION"):
+        if os.environ.get(k):
+            values[k] = os.environ[k]
+    local = values.get("RELAY_S3_ENDPOINT", "").lower().startswith("file://")
+    required = ("RELAY_S3_ENDPOINT", "RELAY_S3_BUCKET") if local else (
+        "RELAY_S3_ENDPOINT", "RELAY_S3_BUCKET", "RELAY_S3_ACCESS_KEY", "RELAY_S3_SECRET_KEY")
+    missing = [k for k in required if not values.get(k)]
+    if missing:
+        sys.exit("Missing settings: %s (set them in %s or the environment)." % (", ".join(missing), env_file))
+    endpoint = values["RELAY_S3_ENDPOINT"]
+    if local:
+        folder = urllib.parse.unquote(urllib.parse.urlparse(endpoint).path)
+        if len(folder) > 2 and folder[0] == "/" and folder[2] == ":":
+            folder = folder[1:]  # file:///C:/x
+        return {"endpoint": endpoint.rstrip("/"), "bucket": values["RELAY_S3_BUCKET"],
+                "local": os.path.join(folder, values["RELAY_S3_BUCKET"])}
+    if "://" not in endpoint:
+        endpoint = "https://" + endpoint
+    return {
+        "endpoint": endpoint.rstrip("/"),
+        "bucket": values["RELAY_S3_BUCKET"],
+        "access": values["RELAY_S3_ACCESS_KEY"],
+        "secret": values["RELAY_S3_SECRET_KEY"],
+        "region": values.get("RELAY_S3_REGION") or "us-east-1",
+    }
+
+
+def public_base(cfg):
+    """The address the launcher downloads from (path-style, ends in /)."""
+    return "%s/%s/" % (cfg["endpoint"], cfg["bucket"])
+
+
+# ---------------------------------------------------------------- S3 (SigV4)
+
+def _sign(key, msg):
+    return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
+
+
+def s3_request(cfg, method, key, body=None, body_sha=None, headers=None):
+    """One signed request. body is bytes or a path to a file. Returns (status, bytes)."""
+    if cfg.get("local"):
+        return local_request(cfg, method, key, body)
+    parsed = urllib.parse.urlparse(cfg["endpoint"])
+    host = parsed.netloc
+    path = "/%s/%s" % (cfg["bucket"], urllib.parse.quote(key, safe="/-_.~"))
+    now = datetime.datetime.now(datetime.timezone.utc)
+    amz_date = now.strftime("%Y%m%dT%H%M%SZ")
+    day = now.strftime("%Y%m%d")
+    data = None
+    length = 0
+    if isinstance(body, (bytes, bytearray)):
+        data = bytes(body)
+        length = len(data)
+        body_sha = hashlib.sha256(data).hexdigest()
+    elif isinstance(body, str):
+        length = os.path.getsize(body)
+        data = open(body, "rb")
+        body_sha = body_sha or sha256_file(body)
+    else:
+        body_sha = hashlib.sha256(b"").hexdigest()
+    h = {"host": host, "x-amz-date": amz_date, "x-amz-content-sha256": body_sha}
+    for k, v in (headers or {}).items():
+        h[k.lower()] = v
+    signed = sorted(h)
+    canonical = "\n".join([
+        method, path, "",
+        "".join("%s:%s\n" % (k, str(h[k]).strip()) for k in signed),
+        ";".join(signed), body_sha])
+    scope = "%s/%s/s3/aws4_request" % (day, cfg["region"])
+    to_sign = "\n".join(["AWS4-HMAC-SHA256", amz_date, scope,
+                         hashlib.sha256(canonical.encode("utf-8")).hexdigest()])
+    k = _sign(("AWS4" + cfg["secret"]).encode("utf-8"), day)
+    k = _sign(k, cfg["region"])
+    k = _sign(k, "s3")
+    k = _sign(k, "aws4_request")
+    sig = hmac.new(k, to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
+    h["authorization"] = "AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s" % (
+        cfg["access"], scope, ";".join(signed), sig)
+    if data is not None:
+        h["content-length"] = str(length)
+    del h["host"]
+    req = urllib.request.Request(cfg["endpoint"] + path, data=data, method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=600) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+    finally:
+        if hasattr(data, "close"):
+            data.close()
+
+
+def local_request(cfg, method, key, body):
+    """The same calls against a folder on disk (file:/// endpoint)."""
+    target = os.path.join(cfg["local"], *key.split("/"))
+    if method == "PUT":
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        if isinstance(body, str):
+            import shutil
+            shutil.copyfile(body, target)
+        else:
+            with open(target, "wb") as f:
+                f.write(body or b"")
+        return 200, b""
+    if not os.path.isfile(target):
+        return 404, b""
+    if method == "HEAD":
+        return 200, b""
+    with open(target, "rb") as f:
+        return 200, f.read()
+
+
+def put(cfg, key, body, content_type, body_sha=None, no_cache=False):
+    headers = {"content-type": content_type, "x-amz-acl": "public-read"}
+    if no_cache:
+        headers["cache-control"] = "no-cache, max-age=0"
+    status, out = s3_request(cfg, "PUT", key, body, body_sha, headers)
+    if status not in (200, 201):
+        sys.exit("Upload of %s failed: HTTP %d %s" % (key, status, out[:300].decode("utf-8", "replace")))
+
+
+def exists(cfg, key):
+    status, _ = s3_request(cfg, "HEAD", key)
+    return status == 200
+
+
+def get_json(cfg, key):
+    status, out = s3_request(cfg, "GET", key)
+    if status != 200:
+        return None
+    return json.loads(out.decode("utf-8"))
+
+
+# ---------------------------------------------------------------- build files
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def object_key(sha):
+    return "objects/%s/%s" % (sha[:2], sha)
+
+
+def scan_build(root, excludes):
+    files = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames.sort()
+        for name in sorted(filenames):
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, root).replace(os.sep, "/")
+            if any(fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(name, p) for p in excludes):
+                continue
+            files.append({"path": rel, "size": os.path.getsize(full), "sha256": sha256_file(full), "_full": full})
+    return files
+
+
+def read_notes(path, count):
+    """Top entries of a patch notes JSON ({"entries": [...]}) for the launcher."""
+    if not path:
+        return []
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    entries = data.get("entries", data) if isinstance(data, dict) else data
+    out = []
+    for e in entries[:count]:
+        out.append({"title": e.get("title", ""), "date": e.get("date", ""), "notes": e.get("notes", [])})
+    return out
+
+
+def upload_objects(cfg, files):
+    sent = skipped = 0
+    seen = set()
+    for f in files:
+        if f["sha256"] in seen:
+            continue
+        seen.add(f["sha256"])
+        key = object_key(f["sha256"])
+        if exists(cfg, key):
+            skipped += 1
+            continue
+        print("  uploading %s (%.1f MB)" % (f.get("path", key), f["size"] / 1048576.0))
+        put(cfg, key, f["_full"], "application/octet-stream", body_sha=f["sha256"])
+        sent += 1
+    return sent, skipped
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_build(args, cfg):
+    if args.channel == "main" and not args.live_approved:
+        sys.exit("The Main channel is LIVE and frozen. Publish to it only on Ryan's go-ahead, with --live-approved.")
+    exe = args.exe.replace("\\", "/")
+    if FORBIDDEN_EXE_TEXT in exe:
+        sys.exit("Exe names must not include %r." % FORBIDDEN_EXE_TEXT)
+    root = os.path.abspath(args.dir)
+    if not os.path.isdir(root):
+        sys.exit("No build folder at %s" % root)
+    files = scan_build(root, DEFAULT_EXCLUDES + (args.exclude or []))
+    if not any(f["path"] == exe for f in files):
+        sys.exit("%s is not in %s" % (exe, root))
+    for f in files:
+        if FORBIDDEN_EXE_TEXT in f["path"] and f["path"].lower().endswith(".exe"):
+            sys.exit("Exe names must not include %r: %s" % (FORBIDDEN_EXE_TEXT, f["path"]))
+    now = datetime.datetime.now(datetime.timezone.utc)
+    version = args.version or "%s-%s" % (args.channel, now.strftime("%Y%m%d-%H%M"))
+    manifest = {
+        "format": 1,
+        "channel": args.channel,
+        "version": version,
+        "published": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "exe": exe,
+        "args": args.arg or [],
+        "notes": read_notes(args.notes, args.notes_count),
+        "files": [{k: f[k] for k in ("path", "size", "sha256")} for f in files],
+    }
+    total = sum(f["size"] for f in files)
+    print("%s build %s: %d files, %.1f MB" % (args.channel, version, len(files), total / 1048576.0))
+    if args.dry_run:
+        print(json.dumps(manifest, indent=2)[:4000])
+        return
+    sent, skipped = upload_objects(cfg, files)
+    body = json.dumps(manifest, indent=1).encode("utf-8")
+    put(cfg, "channels/%s/history/%s.json" % (args.channel, version), body, "application/json")
+    put(cfg, "channels/%s/manifest.json" % args.channel, body, "application/json", no_cache=True)
+    print("Published %s: %d new files uploaded, %d already there." % (version, sent, skipped))
+    print("Launcher address: %s" % public_base(cfg))
+
+
+def cmd_launcher(args, cfg):
+    path = os.path.abspath(args.file)
+    if FORBIDDEN_EXE_TEXT in os.path.basename(path):
+        sys.exit("Exe names must not include %r." % FORBIDDEN_EXE_TEXT)
+    f = {"path": os.path.basename(path), "size": os.path.getsize(path), "sha256": sha256_file(path), "_full": path}
+    if args.dry_run:
+        print(f)
+        return
+    upload_objects(cfg, [f])
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    latest = {"version": args.version or now, "published": now, "size": f["size"], "sha256": f["sha256"],
+              "file": f["path"]}
+    put(cfg, "launcher/latest.json", json.dumps(latest, indent=1).encode("utf-8"), "application/json", no_cache=True)
+    # Also keep a stable download link for new players.
+    put(cfg, "launcher/%s" % f["path"], path, "application/octet-stream", body_sha=f["sha256"], no_cache=True)
+    print("Published launcher %s. Download link: %slauncher/%s" % (f["sha256"][:12], public_base(cfg), f["path"]))
+
+
+def cmd_rollback(args, cfg):
+    if args.channel == "main" and not args.live_approved:
+        sys.exit("The Main channel is LIVE and frozen. Roll it back only on Ryan's go-ahead, with --live-approved.")
+    old = get_json(cfg, "channels/%s/history/%s.json" % (args.channel, args.version))
+    if old is None:
+        sys.exit("No published %s build called %s." % (args.channel, args.version))
+    put(cfg, "channels/%s/manifest.json" % args.channel, json.dumps(old, indent=1).encode("utf-8"),
+        "application/json", no_cache=True)
+    print("%s now serves %s." % (args.channel, args.version))
+
+
+def cmd_status(args, cfg):
+    for ch in CHANNELS:
+        m = get_json(cfg, "channels/%s/manifest.json" % ch)
+        if m is None:
+            print("%-5s not published" % ch)
+        else:
+            size = sum(f["size"] for f in m["files"]) / 1048576.0
+            print("%-5s %s (%s, %d files, %.1f MB)" % (ch, m["version"], m["published"], len(m["files"]), size))
+    latest = get_json(cfg, "launcher/latest.json")
+    print("launcher %s" % (latest["version"] if latest else "not published"))
+    print("Launcher address: %s" % public_base(cfg))
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--env-file", default=DEFAULT_ENV_FILE)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("build", help="publish a game build to a channel")
+    b.add_argument("--channel", required=True, choices=CHANNELS)
+    b.add_argument("--dir", required=True, help="the exported build folder")
+    b.add_argument("--exe", required=True, help="the exe to launch, relative to --dir")
+    b.add_argument("--version")
+    b.add_argument("--notes", help="patch notes JSON; its newest entries show in the launcher")
+    b.add_argument("--notes-count", type=int, default=3)
+    b.add_argument("--arg", action="append", help="argument passed to the game (repeatable)")
+    b.add_argument("--exclude", action="append", help="extra glob to leave out (repeatable)")
+    b.add_argument("--live-approved", action="store_true")
+    b.add_argument("--dry-run", action="store_true")
+    l = sub.add_parser("launcher", help="publish a new launcher exe (players self-update)")
+    l.add_argument("--file", required=True)
+    l.add_argument("--version")
+    l.add_argument("--dry-run", action="store_true")
+    r = sub.add_parser("rollback", help="serve an earlier published build again")
+    r.add_argument("--channel", required=True, choices=CHANNELS)
+    r.add_argument("--version", required=True)
+    r.add_argument("--live-approved", action="store_true")
+    sub.add_parser("status", help="show what each channel serves")
+    args = p.parse_args(argv)
+    if getattr(args, "dry_run", False) and args.cmd == "build":
+        cfg = None
+        try:
+            cfg = load_config(args.env_file)
+        except SystemExit:
+            pass
+        return cmd_build(args, cfg)
+    cfg = load_config(args.env_file)
+    {"build": cmd_build, "launcher": cmd_launcher, "rollback": cmd_rollback, "status": cmd_status}[args.cmd](args, cfg)
+
+
+if __name__ == "__main__":
+    main()
