@@ -1,0 +1,121 @@
+"""Unit tests for Relay Keeper (no Discord connection). Run from tools/relay_bot:
+    python -m unittest discover -s tests
+"""
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from relay_bot import formatting as fm  # noqa: E402
+from relay_bot.mailbox import Mailbox, scan_outbox  # noqa: E402
+from relay_bot.store import Store  # noqa: E402
+
+
+class FormatTests(unittest.TestCase):
+    def test_groups_live_beta_other(self):
+        out = fm.format_items(["BETA: Cooldowns tick while dead\nLIVE: Server updated", "- note without tag"])
+        self.assertEqual(out, "\n".join([fm.LIVE_HEADER, "- Server updated", fm.BETA_HEADER,
+                                         "- Cooldowns tick while dead", fm.OTHER_HEADER, "- note without tag"]))
+
+    def test_splits_mixed_line_and_emoji_markers(self):
+        out = fm.format_items(["\U0001F9EA BETA: one \U0001F680 LIVE: two"])
+        self.assertIn("- one", out)
+        self.assertIn("- two", out)
+        self.assertLess(out.index(fm.LIVE_HEADER), out.index(fm.BETA_HEADER))
+
+    def test_merges_files(self):
+        out = fm.format_items(["BETA: a", "BETA: b"])
+        self.assertEqual(out.count(fm.BETA_HEADER), 1)
+
+    def test_no_mass_pings(self):
+        out = fm.format_items(["BETA: hi @everyone and <@123> and @here"])
+        self.assertNotIn("@everyone", out)
+        self.assertNotIn("<@123>", out)
+        self.assertNotIn("@here", out)
+
+    def test_split_post(self):
+        text = "\n".join(f"- line {i} " + "x" * 50 for i in range(100))
+        chunks = fm.split_post(text, 500)
+        self.assertTrue(all(len(c) <= 500 for c in chunks))
+        self.assertEqual("\n".join(chunks), text)
+        self.assertTrue(all(len(c) <= 100 for c in fm.split_post("y" * 450, 100)))
+
+    def test_new_entries_and_announcement(self):
+        notes = [{"date": "2026-12-01", "title": "New", "notes": ["Bug fix: a"]},
+                 {"date": "2026-11-30", "title": "Old", "notes": ["b"]}]
+        seen = {fm.entry_key(notes[1])}
+        fresh = fm.new_entries(notes, seen)
+        self.assertEqual([e["title"] for e in fresh], ["New"])
+        text = fm.build_announcement("beta", {"version": "beta-20261201-1200"}, fresh, "https://x/launcher.exe")
+        self.assertIn("BETA build beta-20261201-1200", text)
+        self.assertIn("- Bug fix: a", text)
+        self.assertNotIn("Old", text)
+
+
+class OutboxTests(unittest.TestCase):
+    def test_scan(self):
+        with tempfile.TemporaryDirectory() as d:
+            ob = pathlib.Path(d)
+            for n in ["20261130-1-a.txt", "20261130-2-status.txt", "20261130-3-x.pdf", "20261130-3-x.pdf.caption",
+                      "20261130-4-y.png", ".keep"]:
+                (ob / n).write_text("t")
+            b = scan_outbox(ob)
+            self.assertEqual([p.name for p in b.items], ["20261130-1-a.txt"])
+            self.assertEqual([p.name for p in b.statuses], ["20261130-2-status.txt"])
+            self.assertEqual([(f.name, c.name if c else None) for f, c in b.attachments],
+                             [("20261130-3-x.pdf", "20261130-3-x.pdf.caption"), ("20261130-4-y.png", None)])
+
+    def test_git_round_trip(self):
+        """Pull, move a file to sent/, push: against a local bare repo standing in for GitHub."""
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            run = lambda *a, cwd=None: subprocess.run(a, cwd=cwd, check=True, capture_output=True)  # noqa: E731
+            run("git", "init", "-q", "--bare", "-b", "main", str(d / "remote.git"))
+            run("git", "clone", "-q", str(d / "remote.git"), str(d / "thread"))
+            (d / "thread" / "outbox").mkdir()
+            (d / "thread" / "outbox" / "1-a.txt").write_text("BETA: hello")
+            run("git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(d / "thread"), "add", "-A")
+            run("git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(d / "thread"), "commit", "-qm", "x")
+            run("git", "-C", str(d / "thread"), "push", "-q", "origin", "HEAD:main")
+            mb = Mailbox(d / "bot" / "mailbox", str(d / "remote.git"))
+            mb.pull()
+            b = scan_outbox(mb.outbox)
+            self.assertEqual(len(b.items), 1)
+            mb.move(b.items[0], "sent", "https://discord.com/x")
+            mb.heartbeat({"version": "test"})
+            self.assertTrue(mb.push("posted"))
+            self.assertFalse(mb.push("nothing"))
+            run("git", "-C", str(d / "thread"), "pull", "-q", "origin", "main")
+            self.assertTrue((d / "thread" / "sent" / "1-a.txt").exists())
+            self.assertFalse((d / "thread" / "outbox" / "1-a.txt").exists())
+            self.assertTrue((d / "thread" / "status" / "heartbeat.json").exists())
+
+
+class StoreTests(unittest.TestCase):
+    def test_round_trip(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = Store(pathlib.Path(d) / "s.db")
+            s.set("channel:updates", 42)
+            s.set("channel:builds", 7)
+            self.assertEqual(Store(pathlib.Path(d) / "s.db").get("channel:updates"), 42)
+            self.assertEqual(s.items("channel:"), {"updates": 42, "builds": 7})
+            self.assertIsNone(s.get("missing"))
+
+
+class ImportTests(unittest.TestCase):
+    def test_bot_imports_and_registers_commands(self):
+        import os
+        os.environ.setdefault("DISCORD_BOT_TOKEN", "x")
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["RELAY_BOT_DATA"] = d
+            from relay_bot import bot as botmod, config
+            b = botmod.RelayKeeper(config.load())
+            names = {c.name for c in b.tree.get_commands()}
+            self.assertEqual(names, {"download", "patchnotes", "status", "bot"})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,20 @@
+[Unit]
+Description=Relay Keeper Discord bot for Ryan's Relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=relaybot
+Group=relaybot
+WorkingDirectory=/opt/relay-bot/current
+EnvironmentFile=/etc/relay-bot/env
+ExecStart=/opt/relay-bot/venv/bin/python -m relay_bot
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/relay-bot
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
