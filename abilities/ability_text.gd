@@ -144,6 +144,20 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "After %s s, builds a %s m ring around you for %s s. Enemies inside are pushed to its edge, enemy shots from outside stop at it, and allies inside heal %s%% of their max health over its duration." % [_n(a.delay), rad, dur, _ranked_scaled(a, "ring_heal_pct", "ring_heal_pct_per_rank", rank, 100.0)]
 			if a.cleanses:
 				s += " Allies inside are cleansed when it goes up."
+		"ally_swap":
+			s = "Trades places with the allied Voyager nearest the cursor within %s m, instantly." % rng
+		"quantum_pair":
+			s = "For %s s, you and your Linked ally (or the ally nearest the cursor within %s m) split all damage either of you takes, %d%% going to the other, and both get %d%% move speed." % [dur, rng, roundi(a.split_share * 100.0), roundi(a.move_speed_pct * 100.0)]
+		"bounce_signal":
+			s = "Sends a signal to the ally or enemy nearest the cursor within %s m. It heals allies and hits enemies for %s damage, then hops %d more time%s to the nearest ally or enemy within %s m it hasn't touched." % [rng, dmg, a.bounces, "" if a.bounces == 1 else "s", _n(a.bounce_range)]
+		"broadcast":
+			s = "For %s s, your abilities that help an ally also reach every allied Voyager within %s m of you." % [dur, _n(a.ally_radius)]
+		"planet_align":
+			s = "Every planet you own lines up and fires at the nearest enemy within %s m of it (Voyagers first) for %s damage. An enemy hit by more than one planet takes %d%% from each extra one." % [rad, dmg, roundi(a.extra_shot_share * 100.0)]
+		"planet_spin":
+			s = "For %s s your planets spin fast and hit enemies they pass through for %s damage (each enemy at most every 0.6 s). You and every ally carrying one of your planets get %d%% move speed." % [dur, dmg, roundi(a.move_speed_pct * 100.0)]
+		"grand_orrery":
+			s = "Every allied Voyager, wherever they are, gains %d of your planets for %s s." % [a.planets, dur]
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			if not a.deals_damage():
@@ -170,7 +184,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			if _field(a, "shield_hp_per_champion_hit", 0.0) > 0.0:
 				s += " Shields you for %s%% of your max health for each enemy Voyager it hits." % _n(a.shield_hp_per_champion_hit * 100.0)
 		"wave":
-			s = "Sends a %s m wide wave %s m forward at %s m/s. It passes through enemies, hitting each one once for %s damage." % [_n(a.width), _ranked(a, "cast_range", "cast_range_per_rank", rank), _n(a.speed), dmg]
+			if a.damage > 0.0 or a.ad_ratio > 0.0 or a.ap_ratio > 0.0:
+				s = "Sends a %s m wide wave %s m forward at %s m/s. It passes through enemies, hitting each one once for %s damage." % [_n(a.width), _ranked(a, "cast_range", "cast_range_per_rank", rank), _n(a.speed), dmg]
+			else:
+				s = "Sends a %s m wide wave %s m forward at %s m/s. It passes through enemies, catching each one once." % [_n(a.width), _ranked(a, "cast_range", "cast_range_per_rank", rank), _n(a.speed)]
 		"engage_dash":
 			s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
 		"dash":
@@ -216,6 +233,13 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				parts.append("%d%% move speed" % roundi(a.move_speed_pct * 100.0))
 			if a.attack_speed_pct > 0.0:
 				parts.append("%d%% attack speed" % roundi(a.attack_speed_pct * 100.0))
+			if _field(a, "move_speed_pct_per_rank", 0.0) != 0.0:
+				var mvals := PackedStringArray()
+				for r in _rank_count(a):
+					mvals.append(_mark(str(roundi((a.move_speed_pct + a.move_speed_pct_per_rank * r) * 100.0)), r, rank))
+				parts = PackedStringArray(["%s%% move speed" % " / ".join(mvals)])
+				if a.attack_speed_pct > 0.0:
+					parts.append("%d%% attack speed" % roundi(a.attack_speed_pct * 100.0))
 			var who := "you" if a.cast_range <= 0.0 else _ally_target(a)
 			if _field(a, "attack_speed_pct_per_rank", 0.0) != 0.0:
 				var vals := PackedStringArray()
@@ -225,6 +249,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				if a.move_speed_pct > 0.0:
 					parts.append("%d%% move speed" % roundi(a.move_speed_pct * 100.0))
 				parts.append("%s%% attack speed" % " / ".join(vals))
+			if _field(a, "zone_radius", 0.0) > 0.0:
+				who = "every allied Voyager in a %s m circle at the cursor (up to %s m away)" % [_n(a.zone_radius), rng]
 			s = "Gives %s +%s for %s s." % [who, " and +".join(parts), dur]
 			if _field(a, "lifesteal_buff_pct", 0.0) > 0.0:
 				s += " Your attacks also heal you for %s%% of their damage." % _n(a.lifesteal_buff_pct * 100.0)
@@ -302,6 +328,12 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		s = "Hold to charge for up to %s s, then let go (it fires by itself at full charge). %s" % [_n(a.charge_time), s]
 		if a.charge_min_share < 1.0:
 			s += " A tap deals %d%% of the damage, a full charge all of it." % roundi(a.charge_min_share * 100.0)
+	if _field(a, "reveal_on_hit", 0.0) > 0.0:
+		s += " Reveals an enemy Voyager it hits for %s s." % _n(a.reveal_on_hit)
+	if _field(a, "link_heal_share", 0.0) > 0.0:
+		s += " Heals your Linked ally for %d%% of the damage dealt." % roundi(a.link_heal_share * 100.0)
+	if _field(a, "prefer_link", false):
+		s += " With no other ally at the cursor, it goes to your Linked ally."
 	var extra := _cc_text(a, rank)
 	if extra != "":
 		s += " " + extra
