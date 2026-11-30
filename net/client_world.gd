@@ -638,6 +638,7 @@ func _apply_private(me: Dictionary) -> void:
 	var c := player
 	var restat := false
 	c.passive_stacks = int(me.get("stacks", 0))
+	c.beam_channel_left = float(me.get("beam_left", 0.0))
 	c.gold = me.gold
 	c.xp = me.xp
 	c.kills = me.kills
@@ -864,6 +865,53 @@ func _on_effects(effects: Array) -> void:
 				cone.visual_only = true
 				add_child(cone)
 				cone.global_position = Vector3(fx.x, 0.0, fx.z)
+			"dstrike":
+				var ds := DelayedStrike.new()
+				ds.team = fx.team
+				ds.mode = "unit" if fx.get("unit", false) else "point"
+				ds.target = _units.get(fx.get("dst", 0))
+				ds.caster = _units.get(fx.get("src", 0))
+				ds.origin = Vector3(fx.get("ox", fx.x), 0.0, fx.get("oz", fx.z))
+				ds.radius = fx.get("r", 1.0)
+				ds.delay = fx.get("dl", 0.5)
+				ds.fx_style = fx.get("st", "")
+				ds.visual_only = true
+				if ds.mode == "unit" and (ds.target == null or not is_instance_valid(ds.target)):
+					ds.free()
+					continue
+				add_child(ds)
+				ds.global_position = Vector3(fx.x, 0.0, fx.z)
+			"beam":
+				var bm := BeamEffect.new()
+				bm.team = fx.team
+				bm.caster = _units.get(fx.get("src", 0))
+				bm.width = fx.get("w", 1.0)
+				bm.delay = fx.get("dl", 0.0)
+				bm.fx_style = fx.get("st", "")
+				bm.channel = fx.get("ch", false)
+				bm.length = fx.get("len", 10.0)
+				bm.duration = fx.get("dur", 0.0)
+				bm.dir = Vector3(fx.get("dx", 0.0), 0.0, fx.get("dz", 1.0))
+				var pts: Array = fx.get("pts", [])
+				var path := PackedVector3Array()
+				for i in range(0, pts.size() - 1, 2):
+					path.append(Vector3(pts[i], 0.0, pts[i + 1]))
+				bm.points = path
+				if path.size() >= 3:
+					# Bent at a lens (Lensing): that lens is used up.
+					LensEffect.consume_near(get_tree(), fx.team, path[1])
+				bm.visual_only = true
+				add_child(bm)
+				bm.global_position = Vector3(fx.x, 0.0, fx.z)
+			"lens":
+				var ln := LensEffect.new()
+				ln.team = fx.team
+				ln.caster = _units.get(fx.get("src", 0))
+				ln.duration = fx.get("dur", 5.0)
+				ln.fx_style = fx.get("st", "")
+				ln.visual_only = true
+				add_child(ln)
+				ln.global_position = Vector3(fx.x, 0.0, fx.z)
 			"corridor":
 				var c := CorridorEffect.new()
 				c.team = fx.team
@@ -959,7 +1007,7 @@ func _on_effects(effects: Array) -> void:
 				m.visual_only = true
 				add_child(m)
 				m.global_position = Vector3(fx.x, 0.0, fx.z)
-			"beam":
+			"light_beam":
 				var b := LightBeam.new()
 				b.team = fx.team
 				b.start = Vector3(fx.x, 0.0, fx.z)

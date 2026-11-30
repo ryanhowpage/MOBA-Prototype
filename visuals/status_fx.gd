@@ -17,11 +17,14 @@ extends Node3D
 ## flags (extra_flags) and clients unpack them (apply_extra_flags), so a
 ## puppet shows exactly what the server's unit has.
 
-## Every status this draws, in drawing order.
+## Every status this draws, in drawing order. Roadmap Voyagers: Causality
+## Loop replaying Tachyon's attacks (looping), Quasar's full core (fed), and
+## Solstice's Night and dual stances (night, dual).
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
 	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged", "frosted",
+	"looping", "fed", "night", "dual",
 	"taunted", "parrying", "jumping", "flaring",
 	"linked", "harmony", "broadcasting", "orbit_spin",
 	"focused", "reflecting", "ghosted", "veiled"]
@@ -62,6 +65,12 @@ const FLAGS2 := {
 	"reflecting": [13, "reflect_time"],
 	"ghosted": [14, "ghost_time"],
 	"veiled": [15, "veil_time"],
+	# Tachyon's Causality Loop, Quasar's full core (Feed), Solstice's Night
+	# stance and her dual stance (Solstice).
+	"looping": [24, "loop_time"],
+	"fed": [25, "fed_full"],
+	"night": [26, "night_stance"],
+	"dual": [27, "dual_time"],
 	"taunted": [28, "taunt_time"], "parrying": [29, "parry_time"],
 	"jumping": [30, "jump_time"], "flaring": [31, "flare_time"],
 	# Ansible's Paired link (on her and her Linked ally), Lyra's Harmony
@@ -107,6 +116,10 @@ const COLORS := {
 	"reflecting": Color("D6F0FF"),
 	"ghosted": Color("D9A6FF"),
 	"veiled": Color("F2E2FF"),
+	"looping": Color("FFA94D"),
+	"fed": Color("9C8CFF"),
+	"night": Color("5F7BFF"),
+	"dual": Color("FFE6A0"),
 	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
 	"harmony": Color("7FE3FF"),
@@ -620,6 +633,48 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
 				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
 			n.add_child(Pulse.new())
+		"looping":
+			# Causality Loop: a clock face turning backwards at the feet, its
+			# tick marks orbiting, and orange afterimages trailing the body.
+			var p := _emit(n, {"tex": "frame", "col": c, "ring": [0.62 * sc, 0.66 * sc], "pos": Vector3(0, 0.12, 0),
+				"amount": 12, "life": 0.6, "speed": 0.0, "size": 0.16})
+			p.tangential_accel_min = -9.0
+			p.tangential_accel_max = -9.0
+			_emit(n, {"tex": "ring", "col": Color(c, 0.6), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.0,
+				"speed": 0.0, "size": 1.5 * sc})
+			_emit(n, {"tex": "dot", "col": Color(c.lightened(0.2), 0.5), "box": Vector3(0.25, 0.6, 0.25) * sc, "pos": chest,
+				"amount": 12, "life": 0.5, "speed": 0.0, "size": 0.3, "world": true})
+		"fed":
+			# Quasar's core fully fed: a violet star spinning in the chest and
+			# jets of light leaking up and down from it.
+			var p := _emit(n, {"tex": "star", "col": c, "ring": [0.2 * sc, 0.25 * sc], "pos": chest + Vector3(0, 0.2 * sc, 0),
+				"amount": 6, "life": 0.5, "speed": 0.0, "size": 0.22})
+			p.tangential_accel_min = 10.0
+			p.tangential_accel_max = 10.0
+			_emit(n, {"tex": "spark", "col": c.lightened(0.35), "pos": chest + Vector3(0, 0.2 * sc, 0), "amount": 12,
+				"life": 0.4, "speed": 2.4, "dir": Vector3.UP, "spread": 6.0, "size": 0.1})
+			_emit(n, {"tex": "spark", "col": c.lightened(0.35), "pos": chest + Vector3(0, 0.2 * sc, 0), "amount": 8,
+				"life": 0.3, "speed": 2.0, "dir": Vector3.DOWN, "spread": 6.0, "size": 0.08})
+		"night":
+			# Solstice in Night: pale blue stars drifting down around her and a
+			# cold ring of moonlight on the floor.
+			_emit(n, {"tex": "star", "col": c, "box": Vector3(0.45, 0.2, 0.45) * sc, "pos": head + Vector3(0, 0.3, 0),
+				"amount": 8, "life": 1.4, "speed": 0.15, "dir": Vector3.DOWN, "gravity": Vector3(0, -0.4, 0), "size": 0.14})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.4), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.6,
+				"speed": 0.0, "size": 1.3 * sc})
+		"dual":
+			# Solstice in both stances: a gold sun mote and a blue moon mote
+			# chasing each other round her, over a half-gold, half-blue ring.
+			var sun := _emit(n, {"tex": "star", "col": c, "ring": [0.7 * sc, 0.72 * sc], "pos": chest + Vector3(0, 0.3, 0),
+				"amount": 5, "life": 0.5, "speed": 0.0, "size": 0.26})
+			sun.tangential_accel_min = 8.0
+			sun.tangential_accel_max = 8.0
+			var moon := _emit(n, {"tex": "dot", "col": COLORS["night"], "ring": [0.7 * sc, 0.72 * sc], "pos": chest - Vector3(0, 0.1, 0),
+				"amount": 5, "life": 0.5, "speed": 0.0, "size": 0.24})
+			moon.tangential_accel_min = -8.0
+			moon.tangential_accel_max = -8.0
+			_emit(n, {"tex": "ring", "col": Color(c, 0.55), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 0.9,
+				"speed": 0.0, "size": 1.7 * sc, "grow_out": true})
 		"linked":
 			# Ansible's Paired: two small violet signal orbs circle the head,
 			# always facing each other, under a link glyph.

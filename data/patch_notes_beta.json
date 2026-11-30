@@ -15,6 +15,18 @@
 		},
 		{
 			"date": "2026-11-30",
+			"title": "Three new Voyagers: Tachyon, Quasar and Solstice",
+			"notes": [
+				"New Voyager, Tachyon (Kestrel marksman, Kinetic). Pre-fire: every 4th attack lands instantly, with no projectile to dodge. Q Echo Round: her next attack deals bonus damage and hits again for 50% a second later. W Lead Shot: marks a spot that is struck after a short delay, damaging and revealing the enemies there for 2 s. E Step Back: dashes 3 m away from the cursor and readies an instant Pre-fire shot. R Causality Loop: for a few seconds every attack replays a second later for 60/80/100% of its damage.",
+				"New Voyager, Quasar (Drifter mage, Energy). Feed: hitting enemy Voyagers with abilities charges her core (one charge every 0.75 s, up to 3, fading 12 s after the last); at full charge her next damaging ability deals 30% more. Q Pulse: a beam that strikes a line after 0.3 s. W Lensing: places a lens that bends her next Pulse through it. E Recoil: blinks 4 m backward and leaves a damaging burst where she stood. R Quasar: channels a 20 m beam for 3 s that she steers with the mouse (it turns 35 degrees a second) and that burns everything in it every quarter second.",
+				"New Voyager, Solstice (Halcyon mage, Energy). Season: she is in Day (more damage) or Night (more control). Q Sunbolt: a bolt that hits harder in Day and slows by 30% in Night. W Noon: in Day a field that burns for 3 s, in Night an area that roots for 1 s. E Twilight: blinks 4 m, bursts where she lands and swaps her stance. R Solstice: for 6 s she is in Day and Night at once, so Sunbolt and Noon do both.",
+				"Kit changes from the roadmap, so the class rules hold: Recoil and Twilight now deal damage (a burst where Quasar leaves, a burst where Solstice lands), Echo Round's first shot gets bonus damage of its own, Causality Loop replays at 60/80/100% by rank instead of a flat share, Lensing bends Pulse only (not the ultimate), Lead Shot reveals the enemies it hits, and Feed has a 0.75 s gap between charges and fades after 12 s.",
+				"Each of the three has its own model with idle, walk, attack and death animations and a separate animation per ability, its own sounds for every ability, attack, death and passive, ability icons, a portrait, two or three item builds, eight talents, bot support and online play (beams, lenses, delayed strikes, stance and core states are all sent to other players).",
+				"Engine: abilities can now root on hit, blink abilities can burst where they land, and dashes and blinks can go backward away from the cursor. Bots use the new Voyagers' kits, including steering Quasar's beam and placing a lens before Pulse."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "New Voyagers: Ansible, Lyra and Orrery",
 			"notes": [
 				"Ansible (Drifter enchanter) joins. Ping (Q) fires a signal that deals energy damage, reveals what it hits for 3 s and heals her Linked ally for 30% of the damage. Split Shield (W) shields an ally and Ansible herself, and picks her Linked ally first. Swap (E) trades places with an ally up to 9 m away. Quantum Pair (R) entangles her with an ally for 5 s: both move 30% faster and every hit on either one is split evenly between them.",
@@ -37,7 +49,8 @@
 				"Equinox (Fighter): a balance duelist. Equal Measure (passive) deals more damage the lower Equinox's health share is than the target's. Balance Cut is a cone that heals while Equinox is lower; Parry blocks the next hit and stuns the attacker; Step is a short dash; Even Scales tethers an enemy Voyager and moves both health shares toward even over a few seconds.",
 				"Parsec (Engage): a riot-shield jumper. Distance (passive) gives damage reduction after a dash, more for a longer dash. Ram dashes in and knocks up; Bulwark knocks enemies back and taunts them; Hop is a short dash; Parsec Jump launches into the air for 1.5 s and crashes down up to 25 m away, knocking up everyone in the crater.",
 				"New statuses with their own look, synced online: taunted (forced to attack the taunter, no casting), parrying, airborne (Parsec Jump) and flaring (Heat Flare).",
-				"All three have their own models with idle, walk, attack, death and per-ability animations, portraits, ability icons and sounds, Voyager builds in the shop, and bot support."
+				"All three have their own models with idle, walk, attack, death and per-ability animations, portraits, ability icons and sounds, Voyager builds in the shop, and bot support.",
+				"Fix: Orbit Lock, Parry, Even Scales, Parsec Jump and Heat Flare now have a fallback cast sound, so they still make a sound when a Voyager's own ability sound is missing or turned off."
 			]
 		},
 		{

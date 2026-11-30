@@ -297,6 +297,14 @@ func _flush_move() -> void:
 func order_move(p: Vector3) -> void:
 	if not alive:
 		return
+	if beam_channel_left > 0.0:
+		# Channeling a beam roots us: the move steers the beam on the server,
+		# so nothing walks here.
+		_pending_move = Game.clamp_to_map(p)
+		predict_target = null
+		if _move_wait <= 0.0:
+			_flush_move()
+		return
 	attack_target = null
 	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()

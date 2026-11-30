@@ -730,6 +730,21 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				_check(p.cooldowns[pd.recharge_key] < 5.0 - 0.5 * 1.3, label + ": standing in it recharges %s faster (%.2f left)" % [pd.recharge_key, p.cooldowns[pd.recharge_key]])
 				for t in TrailZone.of(p):
 					t.queue_free()
+		"prefire":
+			# Pre-fire: the counted attack lands instantly (no projectile).
+			ok = enemy.hp < before["enemy_hp"] - 1.0
+		"feed_core":
+			p._feed_ready_at = 0.0
+			p.passive_stacks = 0
+			p.on_ability_hit(enemy)
+			ok = p.passive_stacks == 1
+			if ok:
+				# One charge per gap: an instant second hit adds nothing.
+				p.on_ability_hit(enemy)
+				_check(p.passive_stacks == 1, label + ": a second hit inside the gap adds no charge")
+		"season":
+			# Day and Night: some ability has a Night version.
+			ok = p.abilities.values().any(func(ab): return ab.night_variant != null) and p.stance_name() in ["day", "night"]
 		"repairs":
 			p.hp = p.max_hp * 0.5
 			p._last_damaged_at = -100.0
@@ -943,6 +958,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		dist = 1.0
 	if a.kind == "hook":
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
+	if a.kind == "blink" and a.backward:
+		# Recoil: the burst is where you leave, right next to the enemy.
+		dist = 1.0
 	if a.kind == "repulse" and a.knockback < 0.0:
 		dist = clampf(a.radius - 1.0, 2.5, 6.0)
 	if a.kind == "anchor":
@@ -1116,10 +1134,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"blink":
 			await _frames(2)
 			_check(_flat(p.global_position, me) > 1.0, label + ": teleports you %.1f m" % _flat(p.global_position, me))
-			if a.damage > 0.0 and a.radius > 0.0:
+			if a.backward:
+				_check(_flat(p.global_position, enemy.global_position) > _flat(me, enemy.global_position) + 1.0, label + ": goes away from the cursor")
+			if a.damage > 0.0 and a.radius > 0.0 and not a.backward:
 				await _wait(0.3)
 				_check(enemy.hp < hp_before, label + ": hits the enemy where you land (%d -> %d)" % [int(hp_before), int(enemy.hp)])
-			if a.blink_burst:
+			if a.blink_burst and a.backward:
+				await _wait(a.delay + 0.4)
+				_check(enemy.hp < hp_before, label + ": the spot you left bursts on the enemy beside you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			elif a.blink_burst:
 				# The spot left behind bursts: put the enemy on it.
 				_place(enemy, me)
 				await _wait(a.delay + 0.4)
@@ -1504,6 +1527,34 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(not decoys.is_empty(), label + ": a decoy appears")
 			for n in decoys:
 				n.vanish()
+		"delayed_shot":
+			# Lead Shot: nothing at once, then the strike lands on the spot.
+			_check(enemy.hp >= hp_before - 0.01, label + ": nothing lands at once")
+			await _wait(a.delay + 0.4)
+			_check(enemy.hp < hp_before, label + ": the strike lands after %.1f s (%d -> %d)" % [a.delay, int(hp_before), int(enemy.hp)])
+			if a.reveal_duration > 0.0:
+				_check(enemy.revealed_until > Game.match_time, label + ": reveals the enemy it hit")
+		"beam":
+			await _wait(a.delay + 0.3)
+			_check(enemy.hp < hp_before, label + ": the beam hits the enemy on its line (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"lens":
+			var lenses: Array = game.world.get_children().filter(func(n): return n is LensEffect)
+			_check(lenses.size() == 1 and p.lens_node == lenses[0], label + ": places a lens for the next beam")
+			for n in lenses:
+				n.queue_free()
+			p.lens_node = null
+		"channel_beam":
+			_check(p.is_beam_channeling() and not p.can_cast("Q"), label + ": channels (no other casts meanwhile)")
+			await _wait(a.delay + 0.6)
+			_check(enemy.hp < hp_before, label + ": the beam burns the enemy in front (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			p.end_beam_channel()
+			_check(not p.is_beam_channeling(), label + ": ending the channel frees her")
+		"replay":
+			_check(p.is_replaying(), label + ": attacks are replayed for %.1f s" % a.duration)
+			p.loop_time = 0.0
+		"dual_stance":
+			_check(p.stance_name() == "dual", label + ": both stances at once for %.1f s" % a.duration)
+			p.dual_time = 0.0
 		"flare_aura":
 			_check(p.flare_time > 0.0, label + ": the flare is lit")
 			await _wait(1.2)

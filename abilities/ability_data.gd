@@ -206,6 +206,28 @@ extends Resource
 ##             within cast_range (or the caster) for `duration` seconds. It
 ##             copies their movement, and enemies attacking them switch to it
 ##             (Mirage's Double).
+## delayed_shot: a shot aimed at the cursor (up to cast_range) that arrives
+##             `delay` seconds later, hitting every enemy within `radius` of
+##             the spot, and reveals it for reveal_duration (Tachyon's Lead
+##             Shot). See abilities/delayed_strike.gd.
+## beam:       after `delay` (a thin aiming line), an instant line cast_range
+##             long and `width` wide from the caster toward the cursor, hitting
+##             every enemy on it once (Quasar's Pulse). With an active lens
+##             (kind "lens") the beam runs to the lens first, then bends 90
+##             degrees toward the cursor's side. See abilities/beam_effect.gd.
+## lens:       places a lens at the cursor (up to cast_range) for `duration`
+##             seconds; the caster's next beam bends at it (Quasar's Lensing).
+## channel_beam: after `delay`, the caster channels a beam cast_range long
+##             for `duration` seconds, rooted; `damage` is per second, dealt in
+##             ticks. It sweeps toward the cursor (a move order steers it) at
+##             sweep_speed degrees a second (Quasar's Quasar). A stun, silence,
+##             knock-up or stasis ends it.
+## replay:     for `duration` seconds every auto-attack is replayed echo_delay
+##             seconds later for replay_share of its damage (Tachyon's
+##             Causality Loop).
+## dual_stance: for `duration` seconds the caster is in both stances at once
+##             (Solstice): abilities with a night_variant use Day's damage and
+##             Night's control together.
 ## orbit_lock: tethers the caster to the enemy Voyager nearest the cursor within
 ##             cast_range for `duration` seconds (Perihelion's Orbit Lock): the
 ##             caster is dragged back whenever it gets more than leash_range
@@ -270,7 +292,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -554,6 +576,37 @@ extends Resource
 @export var sight_bonus := 0.0
 ## ram: knocks enemies out to the side of the charge instead of ahead of it.
 @export var knock_aside := false
+@export_group("Tachyon, Quasar, Solstice (BETA)")
+## empower: the empowered attack echoes, hitting its target again echo_delay
+## seconds later for this share of its damage (Tachyon's Echo Round).
+@export var echo_share := 0.0
+## empower / replay: seconds between an attack and its echo or replay.
+@export var echo_delay := 1.0
+## replay: share of each attack's damage its replay deals.
+@export var replay_share := 0.0
+@export var replay_share_per_rank := 0.0
+## dash / blink: goes away from the cursor instead of toward it.
+@export var backward := false
+## dash: the caster's next auto-attack is a Pre-fire (lands instantly).
+@export var prefire_next := false
+## delayed_shot: the spot it lands on is revealed this long, and so is every
+## enemy it hits.
+@export var reveal_duration := 0.0
+## channel_beam: how fast the beam turns toward the cursor, in degrees a second.
+@export var sweep_speed := 35.0
+## blink: the spot you land on bursts after `delay`, hitting every enemy
+## within `radius` for the ability's damage (Solstice's Twilight).
+@export var arrival_burst := false
+## Casting switches the caster's stance between Day and Night (Solstice).
+@export var swaps_stance := false
+## Solstice: the ability as it is cast in Night stance. Ranked with this one
+## (same rank, same talents). In dual stance an ability of the same kind is cast
+## with Day's numbers plus Night's slows, roots and stuns; one of another kind
+## is cast both ways.
+@export var night_variant: AbilityData = null
+## Picks a variant effect recipe: FxCatalog uses "<champion>:<key>/<variant>"
+## when it has one (Solstice's Night casts: "night"; both at once: "dual").
+@export var fx_variant := ""
 @export_group("Duelists (Perihelion, Equinox, Parsec)")
 ## On cast: the caster takes this share less damage for self_damage_cut_duration s.
 @export var self_damage_cut_pct := 0.0
@@ -772,7 +825,7 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "laser"] or (kind == "blink" and blink_burst) or (kind == "dome" and dome_blind)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
@@ -814,6 +867,9 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
 	c.resist_buff = resist_buff + resist_buff_per_rank * n
 	c.burn_flat = burn_flat + burn_flat_per_rank * n
+	c.replay_share = replay_share + replay_share_per_rank * n
+	if night_variant != null:
+		c.night_variant = night_variant.at_rank(r, mods)
 	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n
 	for f in mods:
 		if not (f in c):

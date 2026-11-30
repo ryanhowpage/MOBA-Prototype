@@ -124,6 +124,11 @@ func _think_common() -> bool:
 		_try_consumables()
 	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
 		return true
+	if champ.get("beam_channel_left") != null and champ.beam_channel_left > 0.0:
+		# Channeling a beam (Quasar): keep it on the enemy, leading a little.
+		if _enemy_valid():
+			champ.beam_aim = _predict(0.35)
+		return true
 	if champ.at_fountain():
 		_shop()
 	var hp_ratio: float = champ.hp / champ.max_hp
@@ -591,7 +596,7 @@ func _is_backline(u) -> bool:
 func _gap_closer() -> AbilityData:
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
-		if a.kind in ["dash", "blink"] and champ.can_cast(k):
+		if a.kind in ["dash", "blink"] and not a.backward and champ.can_cast(k):
 			return a
 	return null
 
@@ -1357,6 +1362,49 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Under attack: leave a copy for them to hit.
 				if enemy.is_champion and enemy.attack_target == champ and hp_ratio < 0.7:
 					return champ.cast(k, champ.global_position)
+			"delayed_shot":
+				# Lead Shot lands a second late: aim where the enemy will be.
+				if dist <= a.cast_range + a.radius * 0.5:
+					return champ.cast(k, _predict(a.delay * 0.9))
+			"beam":
+				# Let a ready Lensing go first (it sets up this beam's bend).
+				if _lens_ready() and champ.get("lens_node") == null and dist <= 11.0:
+					continue
+				if dist <= a.cast_range - 0.3:
+					return champ.cast(k, _predict(a.delay))
+			"lens":
+				# Bend the next Pulse into the enemy from the side: a lens on a
+				# line 45 degrees off, so the bent leg crosses the enemy.
+				if _beam_ready() and dist <= minf(11.0, a.cast_range * 1.38) and dist > 2.0:
+					return champ.cast(k, _lens_spot(_predict(0.4)))
+			"channel_beam":
+				# Quasar's channel: on an enemy Voyager in reach when the fight is
+				# even or better, or when it is low.
+				var low_e: bool = enemy.hp < enemy.max_hp * 0.45
+				if enemy.is_champion and dist <= a.cast_range * 0.75 and hp_ratio > 0.35 \
+						and (_numbers_advantage() >= 0 or low_e) and not _in_enemy_tower_range(champ.global_position, 0.0):
+					return champ.cast(k, _predict(a.delay))
+			"replay":
+				# Causality Loop when trading attacks with an enemy Voyager.
+				if enemy.is_champion and champ.in_attack_range(enemy) and hp_ratio > 0.3:
+					return champ.cast(k, champ.global_position)
+			"dual_stance":
+				if enemy.is_champion and dist <= 9.0 and hp_ratio > 0.3:
+					return champ.cast(k, champ.global_position)
+			"dash", "blink" when a.backward:
+				# Step Back / Recoil: away from the cursor, so aim at the enemy
+				# to back off. Kite a Voyager that got close, or leave a blink's
+				# parting burst on one in its reach.
+				var close: bool = dist <= maxf(3.0, a.radius + enemy.radius - 0.2)
+				if enemy.is_champion and (close or (hp_ratio < 0.35 and dist <= 6.0)):
+					return champ.cast(k, enemy.global_position)
+				if a.prefire_next and champ.in_attack_range(enemy) and dist <= champ.attack_range * 0.6:
+					return champ.cast(k, enemy.global_position)
+			"blink" when a.arrival_burst:
+				# Twilight: blink in so the landing burst catches an enemy Voyager.
+				if enemy.is_champion and dist <= a.cast_range + a.radius - 0.3 and dist > 1.5 and hp_ratio > 0.45 \
+						and not _in_enemy_tower_range(enemy.global_position, 1.0) and _wants_fight(enemy, tune.trade_odds):
+					return champ.cast(k, enemy.global_position)
 			"orbit_lock":
 				# Tether an enemy Voyager for a duel when healthy and not outnumbered.
 				if enemy.is_champion and dist <= a.cast_range and hp_ratio > 0.5 and _numbers_advantage() >= 0 \
@@ -1392,6 +1440,33 @@ func _try_abilities(hp_ratio: float) -> bool:
 						and not _in_enemy_tower_range(enemy.global_position, 1.0) and _wants_fight(enemy, tune.trade_odds):
 					return champ.cast(k, enemy.global_position)
 	return false
+
+
+## Quasar: true if a Lensing (kind "lens") is ready to cast.
+func _lens_ready() -> bool:
+	for k in champ.ability_order:
+		if champ.abilities[k].kind == "lens" and champ.can_cast(k):
+			return true
+	return false
+
+
+## Quasar: true if her Pulse (kind "beam") is off cooldown.
+func _beam_ready() -> bool:
+	for k in champ.ability_order:
+		if champ.abilities[k].kind == "beam" and champ.charges_ready(k) > 0 and champ.ranks.get(k, 0) > 0:
+			return true
+	return false
+
+
+## Where to put a lens so a beam bent there crosses `target`: on a line 45
+## degrees off the straight one, at the foot of the perpendicular from the
+## target (BeamEffect.lensed_path then turns toward it).
+func _lens_spot(target: Vector3) -> Vector3:
+	var c: Vector3 = champ.global_position
+	var to := Vector3(target.x - c.x, 0.0, target.z - c.z)
+	var side := 1.0 if randf() < 0.5 else -1.0
+	var d1 := to.normalized().rotated(Vector3.UP, side * PI * 0.25)
+	return Game.clamp_to_map(c + d1 * to.dot(d1))
 
 
 ## Uses item actives (Z / X) when their simple trigger is met. Returns true
@@ -2366,7 +2441,8 @@ func _retreat() -> void:
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
 		if a.kind in ["dash", "blink"] and champ.can_cast(k):
-			champ.cast(k, home)
+			# A backward dash (Step Back, Recoil) goes away from its aim.
+			champ.cast(k, champ.global_position * 2.0 - home if a.backward else home)
 			return
 		if a.kind == "haste" and champ.can_cast(k):
 			champ.cast(k, champ.global_position)
