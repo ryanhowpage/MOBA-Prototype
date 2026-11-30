@@ -476,6 +476,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 	var ratios := PackedStringArray()
 	if a.ad_ratio > 0.0:
 		ratios.append("%d%% KIN" % roundi(a.ad_ratio * 100.0))
+	if _field(a, "bonus_ad_ratio", 0.0) > 0.0:
+		ratios.append("%d%% bonus KIN" % roundi(a.bonus_ad_ratio * 100.0))
 	if a.ap_ratio > 0.0:
 		ratios.append("%d%% NRG" % roundi(a.ap_ratio * 100.0))
 	if _field(a, "bonus_ad_ratio", 0.0) > 0.0:
