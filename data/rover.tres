@@ -1,0 +1,192 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Ram"
+kind = "ram"
+cooldown = 12.0
+mana_cost = 55.0
+damage = 70.0
+ap_ratio = 0.4
+damage_type = "energy"
+cast_range = 6.0
+speed = 18.0
+radius = 1.4
+knockback = 2.5
+knock_aside = true
+damage_per_rank = 30.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Dust Cloud"
+kind = "field"
+cooldown = 14.0
+mana_cost = 40.0
+damage = 0.0
+cast_range = 6.0
+radius = 4.0
+duration = 3.0
+slow_pct = 0.3
+slow_duration = 0.5
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Tow Cable"
+kind = "hook"
+cooldown = 13.0
+mana_cost = 55.0
+damage = 40.0
+ap_ratio = 0.3
+damage_type = "energy"
+cast_range = 7.0
+speed = 24.0
+width = 0.7
+pull_distance = 3.0
+damage_per_rank = 20.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Drill Anchor"
+kind = "anchor"
+cooldown = 100.0
+mana_cost = 100.0
+damage = 0.0
+cast_range = 0.0
+radius = 4.0
+delay = 0.5
+duration = 1.25
+duration_per_rank = 0.25
+damage_cut_pct = 0.3
+cooldown_per_rank = -10.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Treads"
+description = "Gain up to 25 Kinetic Resist and Energy Resist while moving. It builds over 1 s of moving and fades over 1 s after you stop."
+trigger = "always"
+effect = "treads"
+amount = 25.0
+stack_duration = 1.0
+duration = 1.0
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Battering Ram"
+description = "Ram knocks enemies 1.5 m farther."
+ability_mods = {"Q": {"knockback": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Long Haul"
+description = "Ram charges 2 m farther."
+ability_mods = {"Q": {"cast_range": 2.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Choking Dust"
+description = "Dust Cloud slows 15% more."
+ability_mods = {"W": {"slow_pct": 0.15}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Big Cloud"
+description = "Dust Cloud covers 1 m more."
+ability_mods = {"W": {"radius": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Steel Cable"
+description = "Tow Cable drags 1.5 m farther."
+ability_mods = {"E": {"pull_distance": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Long Cable"
+description = "Tow Cable reaches 2 m farther."
+ability_mods = {"E": {"cast_range": 2.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Deep Drill"
+description = "Drill Anchor reaches 1.2 m farther."
+ability_mods = {"R": {"radius": 1.2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Bedrock Anchor"
+description = "You take 15% less damage again while anchored (45% in all)."
+ability_mods = {"R": {"damage_cut_pct": 0.15}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Rover"
+champion_class = "Tank"
+color_tint = Color(0.910, 0.753, 0.439, 1)
+color_mark = "chevrons"
+title = "Momentum"
+faction = "Home"
+lore = "Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams. When the corridor war came it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving."
+description = "Tank that's toughest on the move. Ram through enemies to knock them aside, slow them in a Dust Cloud, drag one back with Tow Cable, and plant Drill Anchor to root everyone around you, yourself included, while you shrug off damage."
+max_hp = 680.0
+hp_per_level = 108.0
+hp_regen = 1.9
+max_mana = 340.0
+mana_per_level = 25.0
+mana_regen = 3.8
+mana_regen_per_level = 0.18
+attack_damage = 58.0
+ad_per_level = 3.2
+attack_speed = 0.66
+attack_range = 1.3
+windup_fraction = 0.2
+projectile_speed = 0.0
+armor = 33.0
+armor_per_level = 4.6
+energy_resist = 32.0
+energy_resist_per_level = 2.0
+move_speed = 3.75
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

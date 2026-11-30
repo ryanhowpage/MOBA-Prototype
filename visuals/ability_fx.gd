@@ -66,6 +66,18 @@ const MOTIFS := {
 	"comet": {"tex": "flake", "tex2": "spark", "g": Vector3(0, -0.5, 0), "size": 0.15, "life": 0.7, "speed": 3.0, "spin": true, "damping": 2.0},
 	"field": {"tex": "chevron", "tex2": "dot", "g": Vector3.ZERO, "size": 0.18, "life": 0.7, "speed": 1.6, "radial": -4.0, "spin": true},
 	"survey": {"tex": "cross", "tex2": "dot", "g": Vector3(0, 0.2, 0), "size": 0.18, "life": 0.9, "speed": 0.8, "grow": 1.3},
+	# Capcom: comm-link chevrons rising like a signal.
+	"signal": {"tex": "chevron", "tex2": "dot", "g": Vector3(0, 1.2, 0), "size": 0.16, "life": 0.8, "speed": 1.2},
+	# Rover: low rolling dust clouds.
+	"dust": {"tex": "smoke", "tex2": "dot", "dark2": true, "g": Vector3(0, -1.0, 0), "size": 0.34, "life": 1.1, "speed": 1.7, "grow": 1.8, "damping": 1.2},
+	# Accretor: hull fragments pulled inward.
+	"accrete": {"tex": "shard", "tex2": "square", "g": Vector3.ZERO, "size": 0.15, "life": 0.8, "speed": 2.4, "spin": true, "radial": -4.0},
+	# Oort: drifting ice shards and flakes that hang in the air.
+	"icebelt": {"tex": "shard", "tex2": "flake", "g": Vector3(0, -0.4, 0), "size": 0.17, "life": 1.1, "speed": 1.3, "spin": true, "damping": 0.6},
+	# Gyre: cloud rings flung outward in a spin.
+	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
+	# Cinder: hot streaks of slag that fall fast.
+	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
 	# Photon: fast prism shards of light. Albedo: broad white glare frames.
 	# Mirage: slow rising heat haze.
 	"prism": {"tex": "shard", "tex2": "star", "g": Vector3(0, 0.2, 0), "size": 0.13, "life": 0.45, "speed": 4.2, "spin": true},
@@ -157,8 +169,32 @@ static func cast(ev: Dictionary) -> void:
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
 		dash_trail(u, rec)
 	match ak:
-		"dash", "engage_dash", "ally_dash":
+		"dash", "engage_dash", "ally_dash", "ram":
 			dash_trail(u, rec)
+		"supply_drop":
+			# A beacon flare where the crate is called, or (Resupply) three
+			# columns of light around the caller.
+			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
+			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z).limit_length(ev.get("rng", 9.0))
+			var spot := Vector3(origin.x, 0.0, origin.z) + to
+			if ev.get("rng", 9.0) <= 0.01 or str(ev.get("st", "")).ends_with(":R"):
+				spot = Vector3(origin.x, 0.0, origin.z)
+			var drop := spawn_root(spot, 1.4)
+			if drop != null:
+				pillar(drop, Vector3.ZERO, rec.color, 9.0, 0.35, maxf(float(ev.get("dl", 0.75)), 0.5))
+				shock_ring(drop, Vector3(0, 0.05, 0), rec.accent, 1.4, maxf(float(ev.get("dl", 0.75)), 0.5), 0.08)
+		"sight_boost":
+			# A radar sweep rolling out from the caller.
+			shock_ring(root, Vector3(0, 0.08, 0), rec.color, 6.0, 0.9, 0.08)
+			shock_ring(root, Vector3(0, 0.12, 0), rec.accent, 3.5, 0.6, 0.05)
+		"fortify":
+			aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), "shield")
+		"gather":
+			# Debris rushing in: a ring collapsing onto the caster.
+			collapse_ring(root, Vector3(0, 0.1, 0), rec.color, maxf(float(ev.get("rng", 8.0)), 2.0), 0.45, 0.12)
+		"anchor":
+			# The drill bites: a column punching down and a crack ring.
+			pillar(root, Vector3.ZERO, rec.accent, 3.0, 0.5, maxf(float(ev.get("dl", 0.5)), 0.4))
 		"blink":
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z)
@@ -178,6 +214,12 @@ static func cast(ev: Dictionary) -> void:
 				shock_ring(land, Vector3.ZERO, rec.color, 2.0, 0.5)
 		"revive":
 			pillar(root, Vector3.ZERO, rec.accent, 6.0, 1.0, 0.9)
+		"flashover":
+			# Online the trails are drawn copies: flare them here (offline the
+			# simulation's own trails flared when it fired).
+			for t in TrailZone.of(u):
+				if t.visual_only:
+					t.ignite()
 
 
 ## A buff landing on `ev.unit` from `ev.src` (shields, heals, haste, stasis,

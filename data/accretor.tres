@@ -1,0 +1,190 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Gather"
+kind = "gather"
+cooldown = 8.0
+mana_cost = 40.0
+damage = 30.0
+max_hp_ratio = 0.03
+damage_type = "kinetic"
+cast_range = 8.0
+speed = 16.0
+damage_per_rank = 15.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Dense"
+kind = "fortify"
+cooldown = 14.0
+mana_cost = 45.0
+damage = 0.0
+cast_range = 0.0
+duration = 3.0
+resist_buff = 20.0
+resist_buff_per_rank = 5.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Roll"
+kind = "ram"
+cooldown = 12.0
+mana_cost = 50.0
+damage = 40.0
+max_hp_ratio = 0.02
+damage_type = "kinetic"
+cast_range = 5.0
+speed = 16.0
+radius = 1.5
+knockback = 2.5
+damage_per_rank = 20.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Core Collapse"
+kind = "repulse"
+cooldown = 100.0
+mana_cost = 100.0
+damage = 0.0
+cast_range = 0.0
+radius = 4.5
+knockback = -3.0
+speed = 14.0
+stun_duration = 1.25
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Accrete"
+description = "Enemy ability hits near you knock debris loose. Walking over a piece shields you for 3% of your max health for 4 s, stacking up to 6 pieces."
+trigger = "always"
+effect = "accrete"
+radius = 5.0
+count = 6
+cooldown = 0.75
+duration = 4.0
+stack_duration = 8.0
+max_hp_ratio = 0.03
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Wide Net"
+description = "Gather reaches debris 3 m farther away."
+ability_mods = {"Q": {"cast_range": 3.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Heavy Debris"
+description = "Gather's debris deals 2% more of your max health."
+ability_mods = {"Q": {"max_hp_ratio": 0.02}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Bedrock"
+description = "Dense gives 10 more Kinetic Resist and Energy Resist."
+ability_mods = {"W": {"resist_buff": 10.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Long Haul"
+description = "Dense lasts 1.5 s longer."
+ability_mods = {"W": {"duration": 1.5}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Momentum"
+description = "Roll goes 2 m farther."
+ability_mods = {"E": {"cast_range": 2.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Bowling Ball"
+description = "Roll knocks enemies 1.5 m farther."
+ability_mods = {"E": {"knockback": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Event Horizon"
+description = "Core Collapse reaches 1.2 m farther."
+ability_mods = {"R": {"radius": 1.2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Crush Depth"
+description = "Core Collapse stuns 0.35 s longer."
+ability_mods = {"R": {"stun_duration": 0.35}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Accretor"
+champion_class = "Tank"
+color_tint = Color(0.851, 0.565, 0.353, 1)
+color_mark = "waves"
+title = "Pickups"
+faction = "Kestrel"
+lore = "Kestrel built Accretor to sweep the shipping lanes clean of wreckage. It never learned to stop: every bolt and hull plate that falls near it is pulled into its orbit, and the longer a fight runs, the more of the fight it is wearing."
+description = "Tank that grows in long fights. Enemy abilities near you knock debris loose; walk over it (or Gather it, hitting enemies along the way) to stack shields, harden with Dense, Roll in to knock enemies back, and Core Collapse a group into a stun."
+max_hp = 690.0
+hp_per_level = 110.0
+hp_regen = 2.0
+max_mana = 350.0
+mana_per_level = 25.0
+mana_regen = 3.8
+mana_regen_per_level = 0.18
+attack_damage = 57.0
+ad_per_level = 3.0
+attack_speed = 0.64
+attack_range = 1.3
+windup_fraction = 0.22
+projectile_speed = 0.0
+armor = 35.0
+armor_per_level = 4.8
+energy_resist = 32.0
+energy_resist_per_level = 2.0
+move_speed = 3.6
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

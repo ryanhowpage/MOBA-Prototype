@@ -14,6 +14,40 @@
 			]
 		},
 		{
+			"date": "2026-11-30",
+			"title": "Fixes for Accretor and Rover",
+			"notes": [
+				"Fixed: Accretor's Gather and Roll were marked as energy damage though they scale with max health; they now deal kinetic damage, so Kinetic Resist blocks them.",
+				"Fixed: Accretor and Rover now have the same Energy Resist as other Tanks (Rover 32 base, both +2 per level).",
+				"Rover's Dust Cloud costs 40 mana (was 50) so a full rotation fits the mana budget other Voyagers follow.",
+				"Fixed: the six new ability types behind Capcom, Accretor and Rover now have a fallback cast sound, so a Voyager that reuses them later is never silent."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"title": "New Voyagers: Oort, Gyre and Cinder",
+			"notes": [
+				"New Voyager: Oort, the Drifter (Warden). Passive Belt: three ice shards circle Oort and each one stops an enemy skillshot, regrowing after 8 s. Q Fling Shard is a slowing skillshot, W Lend Belt moves the belt onto an ally for 4 s, E Glide leaves a frost trail that slows, and R Heliopause swells the belt to 8 shards in a wide ring for 5 s.",
+				"New Voyager: Gyre, the Kestrel (Warden). Passive Pressure Front: enemies who dash near an ally Gyre has buffed are slowed. Q Squall is a cone that knocks enemies back, W Storm Wall puts a storm on an ally that shoves enemies out, E Eye of the Storm dashes to an ally and shields you both, and R Great Red Spot puts a big storm on an ally that damages and shoves enemies every second for 6 s.",
+				"New Voyager: Cinder, the Drifter (Assassin). Passive Afterburn: every dash leaves a burning trail, and Re-entry recharges faster while Cinder stands in it. Q Ember Slash is a cone that burns, W Flashover ignites every trail Cinder has laid for burst damage, E Re-entry is a two-charge dash, and R Burnout is a long dash through up to three enemy Voyagers that leaves a 6 s trail.",
+				"Cinder's damage scales with bonus Kinetic (Kinetic from items and level-ups beyond the base), like Corvid's.",
+				"Each of the three has its own model, cast and death animations, ability icons, sounds, portrait, talents, three recommended item builds and bot support, and their belts, storms and trails show for everyone online.",
+				"Ability tooltips that scale with bonus Kinetic now say \"% bonus KIN\" instead of \"% KIN\"."
+			]
+		},
+		{
+			"date": "2026-11-30",
+			"title": "New Voyagers in BETA: Capcom, Accretor and Rover",
+			"notes": [
+				"Capcom (Enchanter, Supply Drops): Drop Crate calls a crate onto the ground that any ally can open: Manifest cycles the next one between Heal, Shield and Speed, shown in a tab under the passive icon. Comms Burst is a piercing line that damages and silences. Ground Track gives Capcom and nearby allies +3 m sight for 5 s. Resupply drops all three crates around Capcom at double strength.",
+				"Accretor (Tank, Pickups): Accrete knocks a piece of debris loose whenever an enemy ability hits Accretor or an ally near it; walking over it (or pulling it in with Gather) adds a shield of 3% max health, stacking up to 6 pieces. Gather drags its debris back, hitting enemies in the way. Dense adds Kinetic Resist and Energy Resist for 3 s. Roll rams forward and knocks enemies back. Core Collapse pulls everyone nearby in and stuns them.",
+				"Rover (Tank, Momentum): Treads builds up to +25 Kinetic Resist and Energy Resist while moving and fades when standing still. Ram drives forward and knocks enemies aside. Dust Cloud leaves a slowing cloud. Tow Cable hooks an enemy and drags it in. Drill Anchor roots Rover and every enemy around it, and Rover takes 30% less damage while anchored.",
+				"Kit changes from the roadmap dossier: Accretor's Roll and Rover's Tow Cable now also deal damage (Roll 40 + 20 per rank + 2% max health, Tow Cable 40 + 20 per rank + 30% NRG), and Resupply's crates land 3.2 m out so Capcom doesn't pick them all up at once.",
+				"All three have their own model, cast animations for every ability, a death fall, sounds, ability icons, portraits, talents, recommended builds and bot play. Crates, debris and the new effects show online too.",
+				"New shared systems other Voyagers can reuse: ground pickups (crates and debris), rams that knock aside, anchors, and team sight boosts."
+			]
+		},
+		{
 			"build": "spectate-tools",
 			"date": "2026-11-30",
 			"commit": "spectate-tools",

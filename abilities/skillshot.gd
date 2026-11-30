@@ -78,6 +78,10 @@ func _process(delta: float) -> void:
 		Construct.spark_at(global_position, Game.team_color(team))
 		_done()
 		return
+	# An enemy Oort's orbiting shard stops it (and breaks).
+	if not OrbitBelt.belts.is_empty() and OrbitBelt.blocks(team, before, global_position, width * 0.5, visual_only):
+		queue_free()
+		return
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
 		_try_ally_shield()
 	if _pinned != null:

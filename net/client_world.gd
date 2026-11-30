@@ -663,6 +663,7 @@ func _apply_private(me: Dictionary) -> void:
 			c._refresh_ability(k)
 		restat = true
 	c.passive_alternate = bool(me.get("chord", false))
+	c.supply_next = int(me.get("crate", 0))
 	if c.samples_collected != int(me.get("samples", 0)):
 		c.samples_collected = int(me.get("samples", 0))
 		for k in c.base_abilities:
@@ -905,6 +906,44 @@ func _on_effects(effects: Array) -> void:
 				l.caster = _units.get(fx.get("src", 0))
 				l.visual_only = true
 				add_child(l)
+			"pick":
+				var k := Pickup.new()
+				k.pid = int(fx.id)
+				k.kind = fx.kind
+				k.team = fx.team
+				k.delay = fx.delay
+				k.duration = maxf(0.0, fx.dur - fx.delay)
+				k.pickup_radius = fx.get("r", 1.0)
+				k.power = fx.get("pw", 1.0)
+				k.fx_style = fx.get("st", "")
+				k.dropper = _units.get(fx.get("src", 0))
+				k.visual_only = true
+				k.position = Vector3(fx.x, 0.0, fx.z)   # the client world sits at the origin
+				add_child(k)
+			"storm":
+				var st := AllyStorm.new()
+				st.team = fx.team
+				st.radius = fx.r
+				st.duration = fx.dur
+				st.push_every = fx.get("pe", 0.0)
+				st.fx_style = fx.get("st", "")
+				st.caster = _units.get(fx.get("src", 0))
+				st.target = _units.get(fx.get("dst", 0))
+				st.visual_only = true
+				add_child(st)
+				st.global_position = Vector3(fx.x, 0.0, fx.z)
+			"trail":
+				var tr := TrailZone.new()
+				tr.team = fx.team
+				tr.a = Vector3(fx.x, 0.0, fx.z)
+				tr.b = Vector3(fx.x2, 0.0, fx.z2)
+				tr.width = fx.w
+				tr.duration = fx.dur
+				tr.look = fx.get("lk", "burn")
+				tr.fx_style = fx.get("st", "")
+				tr.caster = _units.get(fx.get("src", 0))
+				tr.visual_only = true
+				add_child(tr)
 			"mirror":
 				var known = Mirror.by_id(int(fx.get("id", 0)))
 				if known != null and known.visual_only:

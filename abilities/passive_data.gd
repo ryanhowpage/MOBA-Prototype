@@ -125,15 +125,40 @@ extends Resource
 ##                s). At full stacks your next ability hit on an enemy Voyager
 ##                pulls it pull_distance m toward you and deals `amount` bonus
 ##                damage, spending them. Magnetar's Flux.
+## supply_cycle (with "always"): Capcom's Manifest. Drop Crate's crates cycle
+##                heal, shield, speed; the HUD shows which comes next
+##                (Champion.supply_next).
+## accrete (with "always"): Accretor's Accrete. An enemy ability hit on an
+##                allied unit within `radius` of you drops a piece of debris
+##                near you (one every `cooldown` s, at most `count` on the
+##                ground, each lasting stack_duration s). Walking over one
+##                shields you for `amount` (+ max_hp_ratio of max health) for
+##                `duration` s, stacking up to `count` pieces.
+## treads (with "always"): Rover's Treads. Moving builds up to `amount`
+##                Kinetic Resist and Energy Resist over stack_duration s; it
+##                fades over `duration` s after you stop.
 ## escort_aura (with "always"): each allied Voyager who comes within `radius`
 ##                gets move_speed_pct and attack_speed_pct for `duration`
 ##                seconds and a shield of `amount` for as long, then can't get
 ##                it again for ally_cooldown seconds. You get the speed too
 ##                whenever it fires (Keel's Full Escort).
+## orbit_belt (with "always"): `count` shards orbit belt_radius meters out
+##                (abilities/orbit_belt.gd). Each enemy skillshot that would
+##                cross into the ring breaks one shard and stops; a broken
+##                shard regrows after regrow_time seconds (Oort's Belt).
+## afterburn (with "always"): every dash leaves a burning trail along its
+##                path for `duration` seconds (abilities/trail_zone.gd).
+##                Enemies on it take `amount` (+ per level, + ratios) damage a
+##                second. Standing in your own trail recharges the
+##                recharge_key ability recharge_bonus faster (Cinder's
+##                Afterburn).
+## from_buffed_allies (with "enemy_dash"): measures `radius` from every ally
+##                this champion's buffs are on right now (storms, shields,
+##                a lent belt) instead of from itself (Gyre's Pressure Front).
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "mirror_bounce", "reflect_damage", "lethal_decoy") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "mirror_bounce", "reflect_damage", "lethal_decoy") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -225,6 +250,17 @@ extends Resource
 ## flux_pull: how far the full-stack hit pulls the target toward you.
 @export var pull_distance := 1.5
 
+@export_group("Icebelt, storms and trails (BETA)")
+## orbit_belt: ring radius and seconds for a broken shard to regrow.
+@export var belt_radius := 1.5
+@export var regrow_time := 8.0
+## afterburn: trail width, and how much faster recharge_key recharges while
+## you stand in your own trail (0.5 = 50%).
+@export var trail_width := 1.6
+@export var recharge_key := "E"
+@export var recharge_bonus := 0.0
+## enemy_dash: measure from allies this champion buffed instead (see above).
+@export var from_buffed_allies := false
 @export_group("Light and mirrors (BETA)")
 ## mirror_attack: how close the attack's path must pass a mirror's center.
 @export var mirror_reach := 1.5

@@ -1220,6 +1220,45 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Prime Meridian between the team and the enemy Voyager.
 				if enemy.is_champion and dist <= a.cast_range + 3.0 and hp_ratio > 0.2:
 					return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.5))
+			"belt_grow":
+				# Heliopause: when a fight is on and allies stand inside the ring,
+				# or to save itself under fire.
+				var inside := 0
+				for u in Game.units:
+					if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+							and Game.flat_dist(u.global_position, champ.global_position) <= a.belt_radius:
+						inside += 1
+				if enemy.is_champion and dist <= 10.0 and (inside >= 2 or hp_ratio < 0.5):
+					return champ.cast(k, champ.global_position)
+			"storm":
+				# A storm on whoever an enemy Voyager is closing on (itself when
+				# nobody else is): Storm Wall shoves divers off, Great Red Spot
+				# needs them inside to hurt.
+				if enemy.is_champion:
+					var t = champ
+					var best := INF
+					for u in Game.units:
+						if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+							continue
+						if Game.flat_dist(u.global_position, champ.global_position) > a.cast_range:
+							continue
+						var d: float = Game.flat_dist(u.global_position, enemy.global_position)
+						if d < best:
+							best = d
+							t = u
+					if best <= a.radius + (1.0 if a.storm_push_every > 0.0 else 2.5):
+						return champ.cast(k, t.global_position)
+			"flashover":
+				# Light the trails once an enemy stands on one.
+				for tr in TrailZone.of(champ):
+					if not tr.enemies_on().is_empty():
+						return champ.cast(k, champ.global_position)
+			"burnout":
+				# Dash through a hurt enemy Voyager in reach when the fight is good.
+				if enemy.is_champion and dist <= a.cast_range - 1.0 and hp_ratio > 0.35 \
+						and (enemy.hp < enemy.max_hp * 0.6 or _numbers_advantage() >= 1) \
+						and not _in_enemy_tower_range(enemy.global_position, 1.0):
+					return champ.cast(k, enemy.global_position)
 			"pet_leap":
 				# Send the pet at an enemy in reach (Intercept Course).
 				if dist <= a.cast_range and AbilityRunner.pet_leap_target(champ, enemy.global_position, a.cast_range) != null:
@@ -1238,6 +1277,39 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if enemy.is_champion and champ.pet_up() and hp_ratio > 0.35 \
 						and Game.flat_dist(champ.pet.global_position, enemy.global_position) <= 5.0:
 					return champ.cast(k, champ.global_position)
+			"ram":
+				# Charge into an enemy Voyager (Rover's Ram, Accretor's Roll) when
+				# healthy and not outnumbered; a hurt bot uses it to peel instead
+				# when the enemy is on top of it.
+				if enemy.is_champion and dist <= a.cast_range + enemy.radius and dist > 1.2 and hp_ratio > 0.45 \
+						and _numbers_advantage() >= 0 and not _in_enemy_tower_range(enemy.global_position, 0.5):
+					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
+				if dist <= 2.5 and hp_ratio < 0.35:
+					return champ.cast(k, champ.global_position + (champ.global_position - enemy.global_position).normalized() * a.cast_range)
+			"anchor":
+				# Plant the drill with an enemy Voyager close enough that it can't
+				# walk out during the wind-up.
+				if _enemy_champions_within(a.radius - 0.8) >= 1 and hp_ratio > 0.25:
+					return champ.cast(k, champ.global_position)
+			"fortify":
+				# Brace when hurt or trading hits with an enemy Voyager.
+				if (hp_ratio < 0.7 and dist < 7.0) or (enemy.is_champion and dist < 5.0 and (enemy.attack_target == champ or _enemy_champions_within(5.0) >= 2)):
+					return champ.cast(k, champ.global_position)
+			"gather":
+				# Pull the debris in when an enemy is close enough to get hit
+				# along the way, or just for the shields when hurt.
+				var pieces := Pickup.near(champ.global_position, a.cast_range, ["debris"], champ)
+				if not pieces.is_empty() and (dist <= a.cast_range or hp_ratio < 0.6 or pieces.size() >= 3):
+					return champ.cast(k, champ.global_position)
+			"sight_boost":
+				# Light up the area as a fight starts or when hunting near fog.
+				if enemy.is_champion and dist <= 11.0:
+					return champ.cast(k, champ.global_position)
+			"supply_drop":
+				# Resupply in a fight; a single crate where it helps most.
+				var spot = _crate_spot(a)
+				if spot != null:
+					return champ.cast(k, spot)
 			"mirror":
 				# Set a mirror between it and the enemy so its attacks pass it.
 				if dist > 2.0 and dist <= a.cast_range * 2.0:
@@ -1668,6 +1740,22 @@ func _try_support() -> bool:
 				# Last Line: soak for a hurt ally under attack while healthy.
 				if champ.hp > champ.max_hp * 0.4 and _threatened_ally(a.ally_radius) != null:
 					return champ.cast(k, champ.global_position)
+			"supply_drop":
+				# Crates for hurt allies even with no enemy in sight.
+				if not a.drop_all:
+					var t = _hurt_ally(a.cast_range, 0.65)
+					if t != null:
+						return champ.cast(k, t.global_position)
+			"belt_lend":
+				# Oort's Lend Belt: hand the shards to a hurt ally under fire.
+				var t = _threatened_ally(a.cast_range)
+				if t != null and t != champ:
+					return champ.cast(k, t.global_position)
+			"storm":
+				# Gyre's storms: wrap the ally (or itself) an enemy Voyager is on.
+				var t = _threatened_ally(a.cast_range)
+				if t != null and _enemy_champion_near(t, a.radius + 2.0):
+					return champ.cast(k, t.global_position)
 			"decoy":
 				var t = _threatened_ally(a.cast_range)
 				if t != null:
@@ -1690,6 +1778,23 @@ func _try_support() -> bool:
 				if t != null and Game.flat_dist(t.global_position, champ.global_position) > 3.0:
 					return champ.cast(k, t.global_position)
 	return false
+
+
+## Where to drop a supply crate (Capcom), or null to hold it. Resupply
+## (drop_all) lands around the bot, so it goes off in a real fight with an
+## ally (or itself) hurt; a single crate goes to the most hurt ally in reach,
+## or at the bot's feet as a fight starts.
+func _crate_spot(a: AbilityData):
+	if a.drop_all:
+		if _enemy_champions_within(10.0) >= 1 and (_hurt_ally(6.0, 0.6) != null or champ.hp < champ.max_hp * 0.5):
+			return champ.global_position
+		return null
+	var t = _hurt_ally(a.cast_range, 0.8)
+	if t != null:
+		return t.global_position
+	if _enemy_champions_within(9.0) >= 1:
+		return champ.global_position
+	return null
 
 
 ## Another allied champion within `max_range` that is stunned with an enemy

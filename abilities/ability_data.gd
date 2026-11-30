@@ -135,6 +135,51 @@ extends Resource
 ##             who cross it are cleansed (with `cleanses`) and shielded for
 ##             `damage` once each; enemies on it are slowed by slow_pct
 ##             (Meridian's Prime Meridian).
+## supply_drop: after `delay`, a crate (abilities/pickup.gd) lands at the
+##             cursor (up to cast_range). The first allied Voyager to touch it
+##             gets it: heal crate_heal, shield crate_shield (for `duration`
+##             s) or crate_speed_pct move speed (for `duration` s), each +
+##             crate_per_rank per rank and ap_ratio of the caster's Energy
+##             (heal and shield). Which type comes next cycles (Capcom's
+##             Manifest passive). With drop_all, one crate of each type lands
+##             around the caster at once, crate_power times as strong.
+## sight_boost: the caster and every allied Voyager within ally_radius see
+##             sight_bonus meters farther for `duration` seconds (Capcom's
+##             Ground Track).
+## fortify:    the caster gets resist_buff Kinetic Resist and Energy Resist
+##             for `duration` seconds (Accretor's Dense).
+## ram:        charges toward the cursor up to cast_range at `speed`. Every
+##             enemy within `radius` of the caster's path is hit once (damage,
+##             crowd control) and knocked `knockback` meters: straight ahead
+##             along the charge, or out to the side with knock_aside (Rover's
+##             Ram, Accretor's Roll).
+## anchor:     after `delay`, roots the caster and every enemy within `radius`
+##             for `duration` seconds; the caster takes damage_cut_pct less
+##             damage while anchored (Rover's Drill Anchor).
+## gather:     pulls every one of the caster's pickups within cast_range to it
+##             at `speed`; each piece hits every enemy it passes once for the
+##             damage (Accretor's Gather), and the caster collects it.
+## belt_lend: moves the caster's orbiting belt (passive effect "orbit_belt",
+##             abilities/orbit_belt.gd) to the ally nearest the cursor within
+##             cast_range for `duration` seconds (Oort's Lend Belt).
+## belt_grow: for `duration` seconds the caster's belt grows to belt_shards
+##             shards on a ring belt_radius meters out; every enemy skillshot
+##             that crosses into it from outside breaks one (Oort's Heliopause).
+## storm:      wraps the ally nearest the cursor within cast_range (or the
+##             caster) in a storm of `radius` for `duration` seconds
+##             (abilities/ally_storm.gd). With storm_push_every 0 enemies who
+##             enter are pushed straight back out; above 0, every that many
+##             seconds enemies inside are pushed to its rim and take `damage`
+##             (Gyre's Storm Wall and Great Red Spot).
+## flashover:  ignites every trail the caster has burning
+##             (abilities/trail_zone.gd): each enemy standing on one takes
+##             `damage` once (Cinder's Flashover).
+## burnout:    dashes up to cast_range toward the cursor and hits up to
+##             max_hits enemy Voyagers within width/2 of the path for `damage`
+##             each; its trail lasts trail_duration seconds (Cinder's Burnout).
+## Any dash with trail_duration above 0 leaves a trail along its path that
+## slows enemies on it by trail_slow_pct and burns them for trail_dps per
+## second (Oort's Glide leaves frost).
 ## mirror:   sets a mirror (abilities/mirror.gd) at the cursor, up to
 ##             cast_range, for `duration` seconds; at most max_mirrors stand at
 ##             once (the oldest goes). The caster's attacks that pass one
@@ -183,7 +228,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -450,6 +495,38 @@ extends Resource
 ## wall: enemy shots stop at it. False makes it a fence that only stops
 ## enemy dashes (Meridian's Fence).
 @export var blocks_shots := true
+@export_group("Pickups, sight and momentum")
+## supply_drop: what each crate type gives, before ranks and ratios.
+@export var crate_heal := 0.0
+@export var crate_shield := 0.0
+@export var crate_speed_pct := 0.0
+## supply_drop: added to crate_heal and crate_shield per rank above 1.
+@export var crate_per_rank := 0.0
+## supply_drop: seconds a crate stays on the ground once it lands.
+@export var crate_life := 10.0
+## supply_drop: drops one crate of every type around the caster at once.
+@export var drop_all := false
+## supply_drop: crates from this cast are this many times as strong.
+@export var crate_power := 1.0
+## sight_boost: extra sight range in meters.
+@export var sight_bonus := 0.0
+## ram: knocks enemies out to the side of the charge instead of ahead of it.
+@export var knock_aside := false
+
+@export_group("Icebelt, storms and trails (BETA)")
+## dash / burnout: trail_duration above leaves a trail along the path (0 =
+## none; Cinder's passive gives Cinder's dashes their own), this wide, slowing
+## enemies on it by trail_slow_pct and burning them for trail_dps a second.
+@export var trail_dps := 0.0
+## belt_grow: shards and ring radius while it lasts.
+@export var belt_shards := 8
+@export var belt_radius := 3.0
+## storm: 0 pushes out every enemy who enters; above 0, every this many
+## seconds enemies inside are pushed to the rim and take `damage`.
+@export var storm_push_every := 0.0
+## Each enemy hit also burns for this much (flat) over burn_duration seconds.
+@export var burn_flat := 0.0
+@export var burn_flat_per_rank := 0.0
 @export_group("Light and mirrors (BETA)")
 ## mirror: how many of the caster's mirrors can stand at once.
 @export var max_mirrors := 2
@@ -613,13 +690,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "laser"] or (kind == "blink" and blink_burst) or (kind == "dome" and dome_blind)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "laser"] or (kind == "blink" and blink_burst) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "mirror_step"] \
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "mirror_step"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 
@@ -654,6 +731,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.self_shield = self_shield + self_shield_per_rank * n
 	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
 	c.resist_buff = resist_buff + resist_buff_per_rank * n
+	c.burn_flat = burn_flat + burn_flat_per_rank * n
 	for f in mods:
 		if not (f in c):
 			continue

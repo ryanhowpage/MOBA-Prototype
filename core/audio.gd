@@ -111,7 +111,13 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	# Keel's Last Line.
 	"guard_allies": "cast_ally_shield",
 	# Ion's Static Fan and Ion Storm.
-	"cone": "cast_area", "wave": "cast_skillshot"}
+	"cone": "cast_area", "wave": "cast_skillshot",
+	# Capcom, Accretor and Rover (each also has its own sound per ability).
+	"supply_drop": "cast_ally_heal", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
+	"ram": "cast_engage_dash", "anchor": "cast_repulse", "gather": "cast_hook",
+	# Oort, Gyre and Cinder.
+	"belt_lend": "cast_ally_shield", "belt_grow": "cast_field", "storm": "cast_field",
+	"flashover": "cast_area", "burnout": "cast_engage_dash"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -431,6 +437,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_at("hook_hit", pos)
 		"shell_burst":
 			play_shell_burst(unit, pos)
+		"pickup":
+			play_pickup(unit, str(info.get("fx_key", "")), str(info.get("act", "")), pos)
 		"area_land":
 			play_at("area_land", pos)
 		"ward_place":
@@ -536,6 +544,18 @@ func play_passive(unit, pe: String, pos: Vector3) -> void:
 		play_at(own, pos, 0.0, "passive_proc")
 
 
+## A pickup (abilities/pickup.gd) taken by `unit`: the dropping Voyager's own
+## champions/<id>_pickup (Capcom's crate popping open), named from the
+## pickup's recipe key `st` ("capcom:Q" or "passive:accretor"). Pulls make
+## no sound of their own (the cast already did).
+func play_pickup(unit, st: String, act: String, pos: Vector3) -> void:
+	if act != "take" or not _heard(unit):
+		return
+	var id := st.get_slice(":", 1) if st.begins_with("passive:") else st.get_slice(":", 0)
+	var own := "champions/%s_pickup" % id
+	play_at(own if id != "" and _sfx(own) != null else "cast_ally_heal", pos, 0.0, "pickup")
+
+
 ## A shield bursting as it runs out (Monolith's Mass Shell): the Voyager's
 ## own champions/<id>_w_burst, else the generic area landing.
 func play_shell_burst(unit, pos: Vector3) -> void:
@@ -600,6 +620,8 @@ func play_net_event(ev: Dictionary) -> void:
 				play_at("hook_hit", pos)
 		"shell_burst":
 			play_shell_burst(u, pos)
+		"pickup":
+			play_pickup(u, str(ev.get("st", "")), str(ev.get("act", "")), pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":

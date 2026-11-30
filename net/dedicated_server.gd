@@ -173,10 +173,16 @@ signal disconnected
 ##     the roadmap Voyagers' statuses (StatusFx.FLAGS2).
 ## 48: line hazards ("line" effect messages: x1, z1, x2, z2, w, dur, look),
 ##     "fence" and "waypoint" constructs, and FLAGS2 "frosted" (Comet).
-## 49: Photon, Albedo and Mirage: "mirror", "beam" and "dome" effects, the
+## 49: Capcom, Accretor and Rover: "pick" effects (crates and debris on the
+##     ground), "pickup" effect events (take / pull), the sight boost ("sb")
+##     on buffed events, and "crate" in the player's own state.
+## 50: Oort, Gyre and Cinder: "storm" and "trail" effect messages (Gyre's
+##     storms, dash trails) and belt_lend / belt_grow / belt_break passive
+##     events carrying n, dur and r (Oort's belt).
+## 51: Photon, Albedo and Mirage: "mirror", "beam" and "dome" effects, the
 ##     "decoy" unit kind, and FLAGS2 bits 12-15 (focused, reflecting,
 ##     ghosted, veiled).
-const PROTOCOL_VERSION := 49
+const PROTOCOL_VERSION := 51
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1584,6 +1590,7 @@ func _private_state(c) -> Dictionary:
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
 		"chord": c.passive_alternate,
+		"crate": c.supply_next,
 		"stacks": c.passive_stacks,
 		"objectives": ObjectiveTimers.known(c.team),
 		"relic": _relic_state(c),
@@ -1816,8 +1823,8 @@ func _send_combat_text(peer_id: int) -> void:
 
 
 func _on_world_child(node: Node) -> void:
-	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard \
-			or node is Mirror or node is LightBeam or node is VisionDome:
+	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard or node is Pickup \
+			or node is AllyStorm or node is TrailZone or node is Mirror or node is LightBeam or node is VisionDome:
 		_new_effects.append(node)
 
 
@@ -1856,6 +1863,24 @@ func _collect_effects() -> Array:
 				# Built things show to both teams (counterplay).
 				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 				continue
+		elif n is Pickup:
+			# Crates and debris: drawn by a visual_only Pickup on the client,
+			# removed by its "pickup" effect events (take / pull).
+			team = n.team
+			fx = {"k": "pick", "id": n.pid, "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
+				"delay": maxf(0.0, n.delay - n._time), "dur": n.time_left(), "r": n.pickup_radius,
+				"pw": n.power, "st": n.fx_style, "src": _id_of(n.dropper)}
+		elif n is AllyStorm:
+			# Gyre's storms follow their target on the client.
+			team = n.team
+			fx = {"k": "storm", "team": team, "x": pos.x, "z": pos.z, "r": n.radius, "dur": n.time_left(),
+				"pe": n.push_every, "st": n.fx_style, "src": _id_of(n.caster), "dst": _id_of(n.target)}
+		elif n is TrailZone:
+			# Burn and frost trails: seen from either end, like corridors.
+			team = n.team
+			fx = {"k": "trail", "team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "w": n.width,
+				"dur": n.time_left(), "lk": n.look, "st": n.fx_style, "src": _id_of(n.caster)}
+			out.append({"team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "fx": fx})
 		elif n is Mirror:
 			# Photon's mirrors show to both teams (counterplay); a refresh
 			# re-sends the same id and the client restarts its copy.

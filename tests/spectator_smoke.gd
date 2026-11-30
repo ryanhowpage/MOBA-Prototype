@@ -53,7 +53,7 @@ func _start() -> void:
 
 func _run() -> void:
 	if not await _until(func(): return not _net.lobby.is_empty(), 10.0):
-		_check(false, "the server sent its lobby")
+		_check(false, "the server sent its lobby (this test needs a server and a player running, see this file's header)")
 		_finish()
 		return
 	var l := _net.lobby
