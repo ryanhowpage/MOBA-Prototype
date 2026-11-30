@@ -109,7 +109,7 @@ static func on_ability_damage(src, target, a: AbilityData, dealt: float) -> void
 	if a == null or src == null or not is_instance_valid(src):
 		return
 	if a.reveal_on_hit > 0.0 and target != null and is_instance_valid(target) and target.is_champion:
-		target.revealed_until = maxf(target.revealed_until, Game.match_time + a.reveal_on_hit)
+		target.reveal_to(src.team, a.reveal_on_hit)
 	if a.link_heal_share > 0.0 and dealt > 0.0:
 		var t = link_of(src)
 		if t != null:

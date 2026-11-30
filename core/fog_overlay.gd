@@ -63,7 +63,9 @@ bool fog_blocked(vec2 p, vec2 s) {
 	dir /= len;
 	float t = 0.0;
 	while (t < len && fog_wall_at(p + dir * t) > 0.5) { t += 0.25; }
-	for (int i = 0; i < 40; i++) {
+	// Up to about 43 m: far enough for every sight source, and the loop
+	// stops at the source anyway, so short sources cost no more.
+	for (int i = 0; i < 96; i++) {
 		t += 0.45;
 		if (t >= len - 0.3) { return false; }
 		if (fog_wall_at(p + dir * t) > 0.5) { return true; }
@@ -178,6 +180,46 @@ func _bind_mask(blk: SightBlockers) -> void:
 			m.set_shader_parameter("fog_touch", SightBlockers.CLOUD_TOUCH)
 
 
+## Every sight source of `team` as the shader takes them: (x, z, radius,
+## flags). Also used by the minimap's fog.
+static func collect_sources(team: int, blk: SightBlockers) -> PackedVector4Array:
+	var pts := PackedVector4Array()
+	if Game.vision == null:
+		return pts
+	for u in Game.vision.sight_sources(team):
+		pts.append(Vector4(u.global_position.x, u.global_position.z, u.effective_sight(), source_flags(u, blk)))
+	return pts
+
+
+## The MAX_SOURCES sources whose circles come closest to `c` (the ground
+## under the middle of the screen), so a crowded late game drops sources far
+## off screen instead of whichever came last in the registry.
+static func _nearest_sources(pts: PackedVector4Array, c: Vector2) -> PackedVector4Array:
+	var order := []
+	for i in pts.size():
+		var s := pts[i]
+		order.append([Vector2(s.x, s.y).distance_to(c) - s.z, i])
+	order.sort_custom(func(a, b): return a[0] < b[0])
+	var out := PackedVector4Array()
+	for k in MAX_SOURCES:
+		out.append(pts[order[k][1]])
+	return out
+
+
+## The ground point under the middle of the screen (the camera's focus).
+func _view_center() -> Vector2:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		var vt = Game.player
+		return Vector2(vt.global_position.x, vt.global_position.z) if vt != null and is_instance_valid(vt) else Vector2.ZERO
+	var o := cam.global_position
+	var d := -cam.global_transform.basis.z
+	if absf(d.y) < 0.01:
+		return Vector2(o.x, o.z)
+	var t := -o.y / d.y
+	return Vector2(o.x + d.x * t, o.z + d.z * t)
+
+
 func _process(_delta: float) -> void:
 	var vt := Game.viewer_team()
 	if Game.vision == null or vt < 0:
@@ -190,11 +232,9 @@ func _process(_delta: float) -> void:
 	var blk := SightBlockers.current()
 	if blk != _mask_for:
 		_bind_mask(blk)
-	var pts := PackedVector4Array()
-	for u in Game.vision.sight_sources(vt):
-		if pts.size() >= MAX_SOURCES:
-			break
-		pts.append(Vector4(u.global_position.x, u.global_position.z, u.effective_sight(), source_flags(u, blk)))
+	var pts := FogOverlay.collect_sources(vt, blk)
+	if pts.size() > MAX_SOURCES:
+		pts = _nearest_sources(pts, _view_center())
 	var count := pts.size()
 	pts.resize(MAX_SOURCES)
 	_mat.set_shader_parameter("fog_sources", pts)

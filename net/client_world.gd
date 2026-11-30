@@ -53,6 +53,8 @@ var net: DedicatedServer = null
 var player: NetChampion = null
 ## net id -> puppet unit
 var _units := {}
+## Sight caps on our team's units (net id -> meters), from the private state.
+var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
 var _targets := {}
 var _hud: Hud = null
@@ -576,6 +578,8 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
 		StatusFx.apply_extra_flags(u, flags)
 		StatusFx.apply_extra_flags2(u, r[10] if r.size() > 10 else 0)
+		if u.sight_cap_time > 0.0 and _sight_caps.has(r[0]):
+			u.sight_cap = _sight_caps[r[0]]
 		if u is ScanProbe:
 			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_SCANNING else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
@@ -783,6 +787,8 @@ func _apply_private(me: Dictionary) -> void:
 	c.channel_label = me.channel_label
 	if me.has("objectives"):
 		c.objective_timers = me["objectives"]
+	if me.has("caps"):
+		_sight_caps = me["caps"]
 	var rs: Dictionary = me.get("reactor", {})
 	if not rs.is_empty():
 		var reactor = Game.map_info.get("reactor")

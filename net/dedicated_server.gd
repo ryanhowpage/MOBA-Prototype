@@ -205,7 +205,12 @@ signal disconnected
 ## 62: the passive counters in the player's own state for the HUD's P box:
 ##     "acount" (attack_counter, Beepis's pips), "sleft" (passive_stack_left,
 ##     the stack timer bar) and "pcd" (passive_cooldown_left).
-const PROTOCOL_VERSION := 63
+## 63: minion attack animations (Lane minions wind up, strike, walk and
+##     collapse; cannons fire a real shell).
+## 64: "caps" in the player's own state (sight caps on its team's units,
+##     net id -> meters); rpc_place_null_buoy also fires "sweep"
+##     consumables (Sweep Flare); Sensor Buoys only seen by true sight.
+const PROTOCOL_VERSION := 64
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1672,7 +1677,19 @@ func _private_state(c) -> Dictionary:
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
+		"caps": _sight_caps(c.team),
 	}
+
+
+## Sight caps on the team's units (net id -> meters), so the client draws
+## their fog as tight as the server's (Hush, Wane): the snapshot flag alone
+## only says a cap is on.
+static func _sight_caps(team: int) -> Dictionary:
+	var out := {}
+	for u in Game.units:
+		if is_instance_valid(u) and u.team == team and u.sight_cap_time > 0.0 and u.has_meta("net_id"):
+			out[u.get_meta("net_id")] = snappedf(u.effective_sight(), 0.1)
+	return out
 
 
 ## The champion's relic for the HUD: id, tier, when the active is ready,

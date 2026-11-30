@@ -119,4 +119,4 @@ func _land() -> void:
 			continue
 		AbilityRunner.hit(src, e, damage, ability)
 		if ability != null and ability.reveal_duration > 0.0 and is_instance_valid(e) and e.alive:
-			e.revealed_until = maxf(e.revealed_until, Game.match_time + ability.reveal_duration)
+			e.reveal_to(src.team if src != null and is_instance_valid(src) else team, ability.reveal_duration)

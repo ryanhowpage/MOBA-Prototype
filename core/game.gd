@@ -786,7 +786,7 @@ func _on_unit_died(u, killer) -> void:
 			killer_champ.stats.wards_destroyed += 1
 			# The ward's team sees who broke it for a moment (Ward.kill_reveal).
 			var reveal: float = u.get("kill_reveal") if u.get("kill_reveal") != null else 0.0
-			killer_champ.revealed_until = maxf(killer_champ.revealed_until, match_time + reveal)
+			killer_champ.reveal_to(u.team, reveal)
 		return
 
 	# Structures pay every champion of the team that destroyed them, and only

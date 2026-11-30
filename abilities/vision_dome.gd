@@ -139,7 +139,7 @@ static func filter_seen(seen: Array, src: Array) -> void:
 			for u in Game.units:
 				if not is_instance_valid(u) or not u.alive or u.team != dome.team or u.is_structure:
 					continue
-				if u.revealed_until > Game.match_time:
+				if u.is_revealed_to(t):
 					continue
 				var p := Vector2(u.global_position.x, u.global_position.z)
 				if p.distance_squared_to(c) <= r2:
