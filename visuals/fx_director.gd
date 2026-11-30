@@ -233,8 +233,11 @@ static func play(ev: Dictionary) -> void:
 			RecallFx.arrive(ev)
 		"teleport_start":
 			RecallFx.teleport_start(ev)
+			_camera_preview(ev)
 		"teleport_cancel":
 			RecallFx.teleport_cancel(ev)
+			if Game.camera is CameraRig:
+				Game.camera.end_travel_preview(ev.get("unit"))
 		"crit":
 			CritFx.pop(ev)
 		"cooldown_reset":
@@ -319,3 +322,12 @@ static func decode(msg: Dictionary, unit_of: Callable) -> Dictionary:
 			_:
 				ev[key] = msg[key]
 	return ev
+
+
+## Settings > Camera "Teleport landing preview": the player's own teleport
+## channel shows its landing (CameraRig.preview_travel checks it is theirs).
+static func _camera_preview(ev: Dictionary) -> void:
+	if not (Game.camera is CameraRig):
+		return
+	var land := Vector3(ev.get("px", ev.get("x", 0.0)), 0.0, ev.get("pz", ev.get("z", 0.0)))
+	Game.camera.preview_travel(ev.get("unit"), land, float(ev.get("dur", 3.0)))

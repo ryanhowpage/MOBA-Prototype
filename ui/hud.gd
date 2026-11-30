@@ -22,6 +22,9 @@ var enemy = null
 var online := false
 
 var _top: TopBar
+## Settings > Camera: ally portraits beside the top bar, edge arrows.
+var _portraits: AllyPortraits
+var _arrows: OffscreenArrows
 var _panel: ChampionPanel
 ## Ground preview of the ability whose icon is hovered (see ChampionPanel.hovered_ability).
 var _range_preview: AbilityRangePreview = null
@@ -82,6 +85,13 @@ func _ready() -> void:
 	var bar := TopBar.bar_size()
 	var half_w := bar.x / 2.0
 	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -half_w, 0, half_w, bar.y)
+	# Settings > Camera extras: ally portraits just left of the top bar (hold
+	# one to look at that ally) and edge arrows to allies in trouble.
+	_arrows = OffscreenArrows.new()
+	add_child(_arrows)
+	_portraits = AllyPortraits.new()
+	add_child(_portraits)
+	_anchor(_portraits, 0.5, 0.0, 0.5, 0.0, -half_w - 8 - AllyPortraits.SIZE.x, 6, -half_w - 8, 6 + AllyPortraits.SIZE.y)
 
 	_panel = ChampionPanel.new()
 	_panel.champ = champ
@@ -252,6 +262,7 @@ func _set_help_expanded(on: bool) -> void:
 		"%s (or click the strip): team buffs from pool gold   %s: relic" % [_ks(["team_buff_1", "team_buff_2", "team_buff_3", "team_buff_4"]), _k("relic_active")],
 		"%s: shop (at your fountain or while dead)   %s (hold): scoreboard   %s: attack range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
 		"%s: center camera   %s: camera lock   Wheel: zoom" % [_k("center_camera"), _k("toggle_camera_lock")],
+		"%s (hold) or ally portrait: look at an ally   %s (hold): newest alert" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]), _k("camera_alert")],
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
 		menu_keys + "   %s: settings and key bindings" % _k("audio_settings"),
@@ -320,6 +331,8 @@ func _ks(list: Array) -> String:
 func _join_keys(keys: Array) -> String:
 	if keys.size() > 1 and keys.all(func(k): return k.begins_with("Ctrl+")):
 		return "Ctrl + " + _join_keys(keys.map(func(k): return k.substr(5)))
+	if keys.size() > 1 and keys.all(func(k): return k.begins_with("Alt+")):
+		return "Alt + " + _join_keys(keys.map(func(k): return k.substr(4)))
 	for run in [["1", "2", "3", "4", "5", "6"], ["F5", "F6", "F7", "F8"]]:
 		if keys.size() > 2 and keys == run.slice(0, keys.size()):
 			return "%s-%s" % [keys[0], keys[-1]]
@@ -623,7 +636,7 @@ func minimap_busy() -> bool:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker]:
+	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
 	return false

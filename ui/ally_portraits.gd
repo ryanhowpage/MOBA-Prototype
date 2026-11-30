@@ -1,0 +1,132 @@
+class_name AllyPortraits
+extends Control
+## Settings > Camera "Ally portraits": a row of your allies' portraits beside
+## the top bar, in ally camera key order (AllyWatch.allies), each with a
+## health bar and its key. Hold left-click on one to look at that ally
+## (CameraRig.portrait_look); let go to look back. A portrait pulses red while
+## that ally is in trouble and greys out while they are dead. Read-only: it
+## only moves the camera. Hidden when the option is off or you have no allies.
+
+const SLOT := 36.0
+const GAP := 4.0
+const BAR_H := 4.0
+## Room for four allies: the most any mode has.
+const MAX_ALLIES := 4
+const SIZE := Vector2(MAX_ALLIES * SLOT + (MAX_ALLIES - 1) * GAP, SLOT + BAR_H + 14.0)
+
+var _held = null
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	custom_minimum_size = SIZE
+
+
+func _watch() -> AllyWatch:
+	var cam = Game.camera
+	return cam.watch if cam is CameraRig and is_instance_valid(cam) else null
+
+
+func _allies() -> Array:
+	var w := _watch()
+	return w.allies().slice(0, MAX_ALLIES) if w != null else []
+
+
+func _process(_delta: float) -> void:
+	var on := Display.camera_option("ally_portraits") and not _allies().is_empty()
+	if visible != on:
+		visible = on
+		if not on:
+			_release()
+	if visible:
+		queue_redraw()
+
+
+## The slot rectangle of ally `i`, right-aligned so the row hugs the top bar.
+func _slot_rect(i: int, count: int) -> Rect2:
+	var row_w := count * SLOT + maxi(count - 1, 0) * GAP
+	return Rect2(size.x - row_w + i * (SLOT + GAP), 0.0, SLOT, SLOT)
+
+
+func _index_at(p: Vector2) -> int:
+	var a := _allies()
+	for i in a.size():
+		if _slot_rect(i, a.size()).grow(1.0).has_point(p):
+			return i
+	return -1
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			var i := _index_at(event.position)
+			if i >= 0:
+				_hold(_allies()[i])
+				accept_event()
+		else:
+			_release()
+			accept_event()
+
+
+func _get_tooltip(at: Vector2) -> String:
+	var i := _index_at(at)
+	if i < 0:
+		return ""
+	var u = _allies()[i]
+	return "%s\nHold left-click to look at them (%s)." % [u.overhead_name(), Keybinds.labels("camera_ally_%d" % (i + 1))]
+
+
+func _hold(u) -> void:
+	_held = u
+	var cam = Game.camera
+	if cam is CameraRig:
+		cam.portrait_look = u
+
+
+func _release() -> void:
+	if _held == null:
+		return
+	_held = null
+	var cam = Game.camera
+	if cam is CameraRig:
+		cam.portrait_look = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE:
+		_release()
+
+
+func _draw() -> void:
+	var a := _allies()
+	var w := _watch()
+	var font := get_theme_default_font()
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
+	for i in a.size():
+		var u = a[i]
+		var r := _slot_rect(i, a.size())
+		draw_rect(r, DarkRelay.UI_BG)
+		var tex: Texture2D = AbilityIcons.portrait(u.data) if u.get("data") != null else null
+		var tint := Color.WHITE if u.alive else Color(0.35, 0.35, 0.4)
+		if tex != null:
+			draw_texture_rect(tex, r.grow(-2.0), false, tint)
+		var border: Color = Game.team_color(u.team)
+		var width := 1.0
+		if w != null and w.is_in_trouble(u):
+			border = Color(1.0, 0.25, 0.2).lerp(Color.WHITE, pulse * 0.4)
+			width = 3.0
+		elif u == _held:
+			border = DarkRelay.SIGNAL
+			width = 2.0
+		draw_rect(r, border, false, width)
+		# Health bar under the portrait.
+		var bar := Rect2(r.position.x, r.end.y + 2.0, r.size.x, BAR_H)
+		draw_rect(bar, Color(0, 0, 0, 0.7))
+		var share: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0) if u.alive else 0.0
+		var hp_col := Color(0.35, 0.9, 0.45) if share > 0.35 else Color(1.0, 0.35, 0.3)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), hp_col)
+		# Its camera key, small, under the bar.
+		var key := Keybinds.short_label("camera_ally_%d" % (i + 1)) if Display.camera_option("ally_keys") else ""
+		if key != "":
+			draw_string(font, Vector2(r.position.x, bar.end.y + 11.0), key, HORIZONTAL_ALIGNMENT_CENTER,
+				r.size.x, 10, Color(DarkRelay.SIGNAL, 0.7))

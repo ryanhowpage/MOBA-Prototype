@@ -143,7 +143,11 @@ func _exercise(me, hud: Hud, online: bool) -> void:
 	_check(Game.flat_dist(_focus(cam), drag) < 0.5, "dragging on the minimap follows the mouse")
 	_check(hud.minimap_busy(), "the HUD knows a minimap drag is going on")
 	_mouse(drag_px, MOUSE_BUTTON_LEFT, false)
-	await _frames(2)
+	# Settings > Camera "Smooth camera return" glides it back over a few frames.
+	for i in 240:
+		await _frames(1)
+		if Game.flat_dist(_focus(cam), me.global_position) < 0.5:
+			break
 	_check(Game.flat_dist(_focus(cam), me.global_position) < 0.5, "locked: letting go puts the camera back on the Voyager")
 	_check(not hud.minimap_busy(), "the drag ends on release")
 

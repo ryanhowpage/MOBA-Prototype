@@ -19,6 +19,9 @@ func _ready() -> void:
 
 func _start() -> void:
 	reparent(get_tree().root)
+	# Sounds are heard from the camera; after the test teleports the Voyager
+	# the camera must be there at once, not gliding (Settings > Camera).
+	Display.camera_options["smooth_return"] = false
 	await _run()
 	Engine.time_scale = 1.0
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
