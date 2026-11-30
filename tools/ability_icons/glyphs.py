@@ -901,6 +901,65 @@ GLYPHS.update({
 "rover_passive":
   S('<path d="M22,58 L106,58 L106,82 L22,82 Z"/>', 3.4) + DOT(36, 90, 8) + DOT(64, 90, 8) + DOT(92, 90, 8)
   + S(f'<path d="M64,20 L82,26 L82,42 Q80,52 64,56 Q48,52 46,42 L46,26 Z"/>', 3),
+
+# ---------------------------------------------------------------- Tachyon: Kestrel gunslinger who shoots a half second ahead
+"tachyon_passive":
+  S('<circle cx="64" cy="60" r="34"/>', 3.4) + L('<path d="M64,60 L64,36 M64,60 L80,70"/>', 3)
+  + L('<path d="M64,22 L64,28 M98,60 L92,60 M64,98 L64,92 M30,60 L36,60"/>', 2.4, "ACC")
+  + arrow(20, 22, 40, 34, 2.6, "ACC", 7),
+"tachyon_q":
+  S('<path d="M22,58 L70,58 L70,70 L22,70 Z"/>', 3) + F('<path d="M70,56 L84,64 L70,72 Z"/>', "ACC")
+  + L('<path d="M30,44 L78,44 L92,52" stroke-dasharray="5 4"/>', 2.4, "ACC").replace('<g ', '<g opacity="0.6" ')
+  + DOT(100, 64, 4),
+"tachyon_w":
+  RING(78, 52, 24, 2.6, "ACC", "6 4") + L('<path d="M78,22 L78,34 M78,70 L78,82 M48,52 L60,52 M96,52 L108,52"/>', 2.6)
+  + arrow(20, 104, 66, 62, 3, "WHT", 8) + DOT(78, 52, 4, "ACC"),
+"tachyon_e":
+  S('<path d="M70,40 L90,40 L90,90 L70,90 Z"/>', 3)
+  + arrow(64, 64, 18, 64, 3.6, "ACC", 10)
+  + L('<path d="M96,48 L110,48 M96,64 L114,64 M96,80 L110,80"/>', 2.2),
+"tachyon_r":
+  L('<path d="M64,20 A44,44 0 1 1 22,60"/>', 3.4, "ACC") + F('<path d="M14,52 L30,52 L22,68 Z"/>', "ACC")
+  + S('<circle cx="64" cy="64" r="18"/>', 3) + L('<path d="M64,64 L64,52 M64,64 L56,72"/>', 2.6),
+
+# ---------------------------------------------------------------- Quasar: Drifter who feeds a captured star core
+"quasar_passive":
+  HALO(64, 64, 30) + S('<circle cx="64" cy="64" r="20"/>', 3.4)
+  + L('<path d="M64,20 L64,40 M64,88 L64,108"/>', 4, "ACC")
+  + DOT(40, 52, 4) + DOT(88, 52, 4) + DOT(64, 64, 6),
+"quasar_q":
+  S('<circle cx="26" cy="64" r="12"/>', 3) + L('<path d="M38,64 L112,64"/>', 7, "ACC")
+  + L('<path d="M40,64 L110,64"/>', 2.4),
+"quasar_w":
+  RING(64, 64, 30, 3, "ACC") + RING(64, 64, 18, 2, "WHT")
+  + L('<path d="M14,40 Q50,44 64,64 Q78,84 114,88"/>', 2.6, "ACC").replace('<g ', '<g opacity="0.7" ')
+  + DOT(64, 64, 5),
+"quasar_e":
+  ZONE(80, 86, 22, 8) + F(star(80, 74, 16, 6, 8), "ACC")
+  + S('<circle cx="34" cy="44" r="12"/>', 3) + arrow(72, 66, 44, 50, 3, "WHT", 8),
+"quasar_r":
+  HALO(26, 64, 18) + S('<circle cx="26" cy="64" r="14"/>', 3.4)
+  + F('<path d="M40,56 L118,30 L118,98 L40,72 Z"/>', "ACC").replace('<g ', '<g opacity="0.55" ')
+  + L('<path d="M40,64 L118,64"/>', 3.4),
+
+# ---------------------------------------------------------------- Solstice: Halcyon caster who turns between Day and Night
+"solstice_passive":
+  F('<path d="M64,24 A40,40 0 0 1 64,104 Z"/>', "ACC")
+  + S('<path d="M64,24 A40,40 0 0 0 64,104 Z"/>', 3)
+  + L('<path d="M50,50 Q42,64 50,78"/>', 2.4),
+"solstice_q":
+  HALO(84, 48, 22) + F(star(84, 48, 18, 9, 10), "ACC") + DOT(84, 48, 6)
+  + L('<path d="M20,104 L66,62"/>', 3.4, "WHT").replace('<g ', '<g opacity="0.7" '),
+"solstice_w":
+  ZONE(64, 88, 44, 14) + S('<circle cx="64" cy="54" r="18"/>', 3)
+  + L('<path d="M64,22 L64,30 M64,78 L64,84 M32,54 L40,54 M88,54 L96,54 M42,32 L48,38 M86,32 L80,38"/>', 2.6, "ACC"),
+"solstice_e":
+  S('<circle cx="30" cy="70" r="12"/>', 3) + L('<path d="M36,58 Q64,18 92,58" stroke-dasharray="5 4"/>', 2.6, "ACC")
+  + F('<path d="M92,48 A14,14 0 1 0 106,66 A10,10 0 1 1 92,48 Z"/>', "ACC") + DOT(98, 60, 3),
+"solstice_r":
+  HALO(44, 48, 22) + F(star(44, 48, 16, 8, 10), "ACC")
+  + S('<path d="M86,62 A20,20 0 1 0 104,90 A15,15 0 1 1 86,62 Z"/>', 3)
+  + L('<path d="M20,100 L108,28"/>', 1.8, "WHT").replace('<g ', '<g opacity="0.5" '),
 })
 
 # Oort, Gyre and Cinder (roadmap Voyagers, BETA).

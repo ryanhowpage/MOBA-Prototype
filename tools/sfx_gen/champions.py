@@ -347,6 +347,30 @@ def m_burn(P, s):  # Cinder: a roaring re-entry burn with crackling embers
     return mix(roar, crackle * 0.7) * s
 
 
+def m_chrono(P, s):  # Tachyon: a fast clock tick that stutters and a reversed shimmer
+    ticks = mix(*[at(bandpass(noise(0.012), 3000, 8000) * perc(int(SR * 0.012), decay=0.003) * (0.9 - k * 0.12), t)
+                  for k, t in enumerate([0.0, 0.05, 0.1, 0.13, 0.16])])
+    d = 0.3
+    n = int(SR * d)
+    shimmer = fm(sweep(1800, 2600, d), 1.5, 1.2) * np.linspace(0, 1, n) ** 3 * 0.18
+    return mix(ticks * 0.8, shimmer)
+
+
+def m_quasar(P, s):  # Quasar: a deep core throb with twin jets hissing off it
+    d = 0.4
+    n = int(SR * d)
+    throb = osc(np.full(n, 55.0 * P["pitch"] * 2), shape="sine") * (0.6 + 0.4 * np.sin(np.linspace(0, 2 * np.pi * 6, n))) * env(n, 0.03, 0.1, 0.6, 0.2) * 0.45
+    jets = bandpass(noise(d), 2500, 7000) * env(n, 0.02, 0.1, 0.5, 0.2) * 0.25
+    return mix(throb, jets)
+
+
+def m_sunmoon(P, s):  # Solstice: a warm bright bell answered by a cool low one
+    d = 0.4
+    sun = fm(np.full(int(SR * d), 1320.0), 2.0, 1.0) * perc(int(SR * d), decay=0.12) * 0.3
+    moon = osc(np.full(int(SR * d), 330.0), shape="sine") * perc(int(SR * d), decay=0.18) * 0.3
+    return mix(sun, at(moon, 0.09))
+
+
 # ------------------------------------------------------------------ profiles
 # pitch: multiplies every tone; wave: base timbre; fmr: FM ratio when wave is
 # "fm"; grit: bit depth for digital crunch (0 = clean); band: noise color;
@@ -385,6 +409,9 @@ PROFILES = {
     "vigil":    dict(pitch=1.0, wave="fm", fmr=1.5, band=(2000, 8000), grit=0, tail=0.3, motif=m_crystal, mg=0.9),
     "hush":     dict(pitch=1.2, wave="square", band=(1500, 7000), grit=4, tail=0.1, motif=m_static, mg=0.9),
     "spall":    dict(pitch=0.95, wave="saw", band=(1000, 5000), grit=6, tail=0.15, motif=m_grit, mg=0.9),
+    "tachyon":  dict(pitch=1.1, wave="square", band=(2000, 8000), grit=0, tail=0.2, motif=m_chrono, mg=0.85),
+    "quasar":   dict(pitch=0.75, wave="fm", fmr=2.0, band=(800, 6000), grit=0, tail=0.4, motif=m_quasar, mg=0.9),
+    "solstice": dict(pitch=1.05, wave="sine", band=(1500, 7000), grit=0, tail=0.4, motif=m_sunmoon, mg=0.85),
     "crucible": dict(pitch=0.5, wave="saw", band=(250, 2000), grit=0, tail=0.3, motif=m_slag, mg=0.9),
     "comet":    dict(pitch=1.3, wave="tri", band=(3000, 10000), grit=0, tail=0.3, motif=m_comet, mg=0.9),
     "magnetar": dict(pitch=0.75, wave="fm", fmr=1.41, band=(400, 3000), grit=0, tail=0.35, motif=m_field, mg=0.9),
@@ -825,6 +852,55 @@ def k_redspot(P, d):
     return mix(vortex * 0.8, pulses * 0.5, V(P, sweep(55, 80, d)) * env(n, 0.2, 0.4, 0.5, 0.3) * 0.3)
 
 
+def k_delayed(P, d):
+    """A marked shot that lands later (Lead Shot): a click, a rising whine, a crack."""
+    n = int(SR * d)
+    click = bandpass(noise(0.02), 2000, 6000) * perc(int(SR * 0.02), decay=0.005)
+    whine = V(P, sweep(600, 1800, d)) * np.linspace(0, 1, n) ** 2 * 0.35
+    crack = lp2(noise(0.15), 6000) * perc(int(SR * 0.15), decay=0.03) * 0.8
+    return mix(click, whine, at(crack, d * 0.85))
+
+
+def k_beam(P, d):
+    """A straight energy beam (Pulse): a charge-up then a bright sustained zap."""
+    n = int(SR * d)
+    charge = V(P, sweep(200, 900, d * 0.4)) * np.linspace(0, 1, int(SR * d * 0.4)) * 0.3
+    zap = mix(fm(np.full(n, 880.0 * P["pitch"]), 1.5, 2.0), bandpass(noise(d), 3000, 9000) * 0.4) * perc(n, decay=d * 0.4) * 0.6
+    return mix(charge, at(zap, d * 0.35))
+
+
+def k_lens(P, d):
+    """A gravity lens forming (Lensing): a glassy bend in pitch that settles."""
+    n = int(SR * d)
+    bend = V(P, sweep(900, 600, d)) * env(n, 0.05, d * 0.3, 0.5, d * 0.4) * 0.4
+    ring = fm(np.full(n, 1500.0), 1.41, 1.2) * perc(n, decay=d * 0.35) * 0.25
+    return mix(bend, ring)
+
+
+def k_channel_beam(P, d):
+    """A long channelled beam (the Quasar ult): a roaring held tone that swells."""
+    n = int(SR * d)
+    roar = lp2(mix(V(P, np.full(n, 110.0)), V(P, np.full(n, 165.0)) * 0.6), sweep(800, 4000, d)) * env(n, 0.1, d * 0.3, 0.8, d * 0.3) * 0.6
+    hiss = bandpass(noise(d), 2000, 8000) * env(n, 0.15, d * 0.3, 0.6, d * 0.3) * 0.3
+    return mix(roar, hiss)
+
+
+def k_replay(P, d):
+    """Time folding back (Causality Loop): a reversed swell that snaps forward."""
+    n = int(SR * d)
+    rev = V(P, sweep(300, 1400, d)) * np.linspace(0, 1, n) ** 3 * 0.5
+    snap = bandpass(noise(0.08), 1500, 7000) * perc(int(SR * 0.08), decay=0.02) * 0.8
+    return mix(rev, at(snap, d * 0.95))
+
+
+def k_dual(P, d):
+    """Day and Night together (the Solstice ult): a major and a minor chord stacked."""
+    n = int(SR * d)
+    hi = sum(V(P, f, d) * 0.3 for f in [523, 659, 784])
+    lo = sum(V(P, f, d) * 0.3 for f in [220, 262, 330])
+    return mix(hi * env(n, 0.05, d * 0.3, 0.6, d * 0.4), at(lo * env(n, 0.1, d * 0.3, 0.6, d * 0.4), 0.08)) * 0.6
+
+
 KINDS = {
     "skillshot": (k_skillshot, 0.34), "dash": (k_dash, 0.38), "area": (k_area, 0.55),
     "empower": (k_empower, 0.42), "shield": (k_shield, 0.7), "ally_shield": (k_shield, 0.7),
@@ -840,6 +916,8 @@ KINDS = {
     "pet_leap": (k_engage, 0.5), "pet_frenzy": (k_haste, 0.5), "pet_heel": (k_shield, 0.7), "pet_grow": (k_area, 0.6),
     "supply_drop": (k_drop, 0.75), "sight_boost": (k_sonar, 0.7), "fortify": (k_fortify, 0.55),
     "ram": (k_ram, 0.55), "anchor": (k_anchor, 0.8), "gather": (k_gather, 0.6),
+    "delayed_shot": (k_delayed, 0.6), "beam": (k_beam, 0.5), "lens": (k_lens, 0.6),
+    "channel_beam": (k_channel_beam, 1.2), "replay": (k_replay, 0.6), "dual_stance": (k_dual, 0.9),
 }
 
 
@@ -852,6 +930,8 @@ OWN_ABILITIES = {
     "magnetar": {"Q": (k_fieldline, 0.38), "W": (k_magrepulse, 0.6), "E": (k_attract, 0.75), "R": (k_neutroncore, 1.3)},
     "meridian": {"Q": (k_drawroute, 0.45), "W": (k_waypoint, 0.5), "E": (k_fence, 0.6), "R": (k_primemeridian, 1.0)},
     "gyre": {"R": (k_redspot, 1.1)},
+    # Backward escapes read as a recoil, not a forward dash.
+    "tachyon": {"E": (k_blink, 0.3)},
 }
 
 
@@ -1033,6 +1113,41 @@ def p_pressure(P):  # Gyre, Pressure Front: a sudden gust that drags at a diver
     return space(gust * 0.6, P["tail"] * 0.5)
 
 
+def p_prefire(P):  # Tachyon, Pre-fire: a double click and an instant crack
+    d = 0.25
+    clicks = mix(*[at(bandpass(noise(0.01), 3000, 9000) * perc(int(SR * 0.01), decay=0.003), t) for t in (0.0, 0.03)])
+    crack = V(P, sweep(2400, 900, 0.12)) * perc(int(SR * 0.12), decay=0.03) * 0.5
+    return space(mix(clicks, at(crack, 0.05)), P["tail"] * 0.5)
+
+
+def p_core_full(P):  # Quasar, Feed full: the core throb locks onto a bright held tone
+    d = 0.45
+    n = int(SR * d)
+    rise = fm(sweep(440, 880, d), 2.0, 1.5) * env(n, 0.05, 0.1, 0.6, 0.2) * 0.35
+    return space(mix(rise, m_quasar(P, 1.0) * 0.6), P["tail"] * 0.6)
+
+
+def p_core_spent(P):  # Quasar, a fed cast: the stored charge dumps out
+    d = 0.35
+    n = int(SR * d)
+    dump = fm(sweep(880, 220, d), 2.0, 2.0) * perc(n, decay=0.12) * 0.4
+    return space(mix(dump, bandpass(noise(d), 2000, 8000) * perc(n, decay=0.08) * 0.3), P["tail"] * 0.6)
+
+
+def p_day(P):  # Solstice turning to Day: a rising warm bell
+    d = 0.4
+    return space(fm(sweep(880, 1320, d), 2.0, 1.0) * perc(int(SR * d), decay=0.15) * 0.4, P["tail"])
+
+
+def p_night(P):  # Solstice turning to Night: a falling cool tone
+    d = 0.45
+    return space(osc(sweep(440, 294, d), shape="sine") * perc(int(SR * d), decay=0.2) * 0.45, P["tail"])
+
+
+def p_dual(P):  # Solstice, both at once
+    return space(mix(p_day(P), p_night(P)) * 0.8, P["tail"])
+
+
 PASSIVES = {
     "vigil": {"passive_spellblade": p_charge, "passive_spellblade_hit": p_shatter},
     "bloom": {"passive_heal_near_target": p_pollinate},
@@ -1052,6 +1167,9 @@ PASSIVES = {
     "accretor": {"passive_accrete": p_debris_lock, "passive_accrete_drop": p_debris_drop},
     "oort": {"passive_belt_break": p_belt_break, "passive_belt_lend": p_belt_lend, "passive_belt_grow": p_belt_grow},
     "gyre": {"passive_slow_target": p_pressure},
+    "tachyon": {"passive_prefire": p_prefire},
+    "quasar": {"passive_core_full": p_core_full, "passive_core_spent": p_core_spent},
+    "solstice": {"passive_day": p_day, "passive_night": p_night, "passive_dual": p_dual},
 }
 
 
