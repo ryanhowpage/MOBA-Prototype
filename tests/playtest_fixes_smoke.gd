@@ -63,6 +63,7 @@ func _run() -> void:
 			u.queue_free()
 	await _frames()
 	await _cooldowns_while_dead()
+	await _kill_credit()
 	await _core_towers()
 
 
@@ -77,6 +78,39 @@ func _cooldowns_while_dead() -> void:
 	await _wait(1.5)
 	var k: String = c.cooldowns.keys()[0]
 	_check(c.cooldowns[k] < 9.0, "%s's cooldown kept running while dead (10.0 -> %.1f)" % [k, c.cooldowns[k]])
+
+
+func _kill_credit() -> void:
+	print("\n== A death to a minion credits the last enemy Voyager within 15 s")
+	var victim = _champs(Game.TEAM_BLUE)[2]
+	var hunter = _champs(Game.TEAM_RED)[2]
+	var minion := Minion.new()
+	_place(victim, Vector3(0, 0, 0))
+	victim.take_damage(50.0, hunter, Unit.DMG_TRUE)
+	var kills: int = hunter.kills
+	var gold: float = hunter.gold
+	var feed := []
+	var on_died := func(u, k): if u == victim: feed.append(k)
+	Game.unit_died.connect(on_died)
+	victim.take_damage(victim.max_hp * 100.0, minion, Unit.DMG_TRUE)
+	await _frames()
+	_check(feed.size() == 1 and feed[0] == hunter, "the kill is reported as the enemy Voyager's")
+	_check(hunter.kills == kills + 1 and hunter.gold > gold, "they get the kill and its gold (%d -> %d kills, +%.0f gold)" % [kills, hunter.kills, hunter.gold - gold])
+	# Too long ago: the minion keeps the kill.
+	victim.respawn_left = 0.0
+	await _frames(3)
+	_place(victim, Vector3(0, 0, 0))
+	victim.take_damage(50.0, hunter, Unit.DMG_TRUE)
+	victim.last_hit_at = Game.match_time - 16.0
+	feed.clear()
+	kills = hunter.kills
+	victim.take_damage(victim.max_hp * 100.0, minion, Unit.DMG_TRUE)
+	await _frames()
+	_check(feed.size() == 1 and feed[0] == minion and hunter.kills == kills, "after 15 s the minion keeps the kill")
+	Game.unit_died.disconnect(on_died)
+	minion.free()
+	victim.respawn_left = 0.0
+	await _frames(3)
 
 
 func _core_towers() -> void:

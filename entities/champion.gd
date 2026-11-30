@@ -2311,12 +2311,36 @@ func _on_knocked() -> void:
 	move_target = null
 
 
+## A Voyager finished off by a minion, tower, monster or anything else that
+## isn't a Voyager (or a Voyager's pet) is credited to the last enemy Voyager
+## who damaged them within ShopRules.kill_credit_window seconds, so the kill
+## feed, kill gold, streaks and assists all treat it as their kill.
+func die(killer) -> void:
+	super.die(kill_credit_for(killer))
+
+
+## Who gets the kill if this Voyager dies to `killer` now.
+func kill_credit_for(killer):
+	var k = killer if (killer != null and is_instance_valid(killer)) else null
+	if k != null and (k.is_champion or k.is_pet):
+		return killer
+	var window: float = Shop.rules().kill_credit_window
+	if window <= 0.0 or last_hit_by == null or not is_instance_valid(last_hit_by):
+		return killer
+	if last_hit_by.team == team or Game.match_time - last_hit_at > window:
+		return killer
+	return last_hit_by
+
+
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
 	if _amount > 0.0:
 		_last_damaged_at = Game.match_time
-	if _source != null and is_instance_valid(_source) and _source.is_champion and _source.team != team:
-		last_hit_by = _source
+	var hitter = _source if (_source != null and is_instance_valid(_source)) else null
+	if hitter != null and hitter.is_pet and hitter.get("owner_champ") != null:
+		hitter = hitter.owner_champ
+	if hitter != null and is_instance_valid(hitter) and hitter.is_champion and hitter.team != team:
+		last_hit_by = hitter
 		last_hit_at = Game.match_time
 	Relics.on_damaged(self, _amount)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
@@ -2327,6 +2351,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 func _on_death(killer) -> void:
 	cancel_charge()
+	last_hit_by = null
+	last_hit_at = -100.0
 	deaths += 1
 	if killer != null and is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
