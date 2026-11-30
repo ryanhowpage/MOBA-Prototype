@@ -3,6 +3,16 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Bots learn the new items",
+			"notes": [
+				"Every Voyager has a new recommended build made from the new items (for example Crit Battery for Kinetic marksmen, Burn Lattice for mages, Sanctum Support for Enchanters, Charge Line for Engage and Frost Bulwark for tanks), and most older builds gained a new item as a flex pick. Bots follow these builds, so they now buy all 49 new completed items and the new starters.",
+				"Bots now use the new item actives: Clarity Relay to cleanse a stunned, rooted or slowed ally in a fight, Mender Pylon on a hurt ally, Charge Beacon to run down a hurt enemy Voyager or escape, and Phase Blinker to escape when nearly dead or to reach a nearly dead target. Engage, Warden and Tank bots also use the reworked Interceptor Harness to dash to an ally trading with two or more enemy Voyagers.",
+				"Bots pick Forge Core stats that fit their build: Precision only on crit builds and never once they reach 100% crit, Energy over Kinetic on Energy frontliners, Tempo for Enchanters and Vamp when they already heal off damage.",
+				"Bug fix: bots used Mender Pylon like Quarantine Field (on an enemy) and never used Clarity Relay, Phase Blinker or Charge Beacon's speed burst."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Jump Drive reaches farther",
 			"notes": [
 				"Jump Drive: blink distance raised from 4 m to 5 m. Cooldown unchanged at 300 s."
