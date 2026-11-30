@@ -30,7 +30,7 @@ const TEAM_COLORS := [Color(0.3, 0.55, 1.0), Color(1.0, 0.32, 0.28), Color(0.45,
 
 ## Map bounds of the single-lane map (the lane runs along X). The map in
 ## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
-const MAP_HALF_X := 57.6  # 48 x LaneMap.LENGTH_SCALE (The Spire was lengthened 20%)
+const MAP_HALF_X := 61.0  # The Spire: lane 20% longer, end walls past the fountain pads (map/lane_map.gd)
 const MAP_HALF_Z := 11.0
 const NEUTRAL_COLOR := Color(0.85, 0.7, 0.35)
 

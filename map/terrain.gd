@@ -68,6 +68,8 @@ uniform vec2 red_base = vec2(50.0, -50.0);
 uniform float plaza_radius = 16.0;
 uniform float river_half = 5.0;
 uniform float map_half = 58.0;
+// Rectangular deck (The Spire): half-extents in x and z. Zero: the map_half square.
+uniform vec2 deck_half = vec2(0.0);
 varying vec3 world_pos;
 #NOISE
 #AA
@@ -143,8 +145,9 @@ void fragment() {
 	float ring_r = aa_soft_line(0.05, 0.16, abs(dr - plaza_radius));
 
 	// Edge of the deck: a darker band inside the rim wall.
-	float edge = max(abs(p.x), abs(p.y));
-	col *= 1.0 - 0.35 * smoothstep(map_half - 3.0, map_half + 0.5, edge);
+	vec2 eh = deck_half.x > 0.0 ? deck_half : vec2(map_half);
+	float edge = max(abs(p.x) - eh.x, abs(p.y) - eh.y);
+	col *= 1.0 - 0.35 * smoothstep(-3.0, 0.5, edge);
 
 	vec3 emit = glow_col * rlip * 0.5;
 	float pulse = step(0.8, hash(cell + 3.7)) * pow(0.5 + 0.5 * sin(TIME * 0.7 + h * 40.0), 4.0);

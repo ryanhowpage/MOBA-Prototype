@@ -9,12 +9,14 @@ extends RefCounted
 ##   blue fountain  core  core twrs  inner   outer        outer   inner  core twrs  core  red fountain
 ##     -55.2      -50.4    -44.4    -33.6   -16.8   0    16.8    33.6    44.4    50.4     55.2
 ##
-## Every distance along the lane is the original layout (fountains at +-46,
-## walls at +-48) times LENGTH_SCALE, so the spacing stays in proportion.
-## Game.MAP_HALF_X (57.6) is 48 x LENGTH_SCALE too.
+## Every distance along the lane is the original layout (fountains at +-46)
+## times LENGTH_SCALE, so the spacing stays in proportion. The end walls stand
+## a little further out (Game.MAP_HALF_X = 61, inner face 61.5) so each
+## fountain's 6 m pad (Champion.FOUNTAIN_RADIUS, reaching 61.2) sits wholly
+## inside them.
 
-## How much longer The Spire is than its first layout (1.0 = 96 m clamp line;
-## 1.2 = 115.2 m). Minions walk 46.8 m to the middle instead of 39 m (about
+## How much longer The Spire's lane is than its first layout (fountains 92 m
+## apart at 1.0, 110.4 m at 1.2). Minions walk 46.8 m to the middle instead of 39 m (about
 ## 14.6 s instead of 12.2 s at 3.2 m/s), well inside the 30 s wave interval.
 const LENGTH_SCALE := 1.2
 const OUTER_X := 14.0 * LENGTH_SCALE
@@ -93,7 +95,66 @@ static func edge(parent: Node3D) -> void:
 	Game.map_bounds = Terrain.rim_bounds(Game.map_half)
 	# Only the rim is fog-tinted here; drop the last map's materials.
 	FogOverlay.tinted.clear()
+	_deck(parent, Game.map_half)
 	Terrain.rim_wall(parent, Game.map_half)
+
+
+## Plates the whole walled area with Relay Prime's hull deck (Terrain's
+## DECK_SHADER, no river, a lighter plaza round each base) over a slab with
+## running lights, so the ground beside the lane reads as solid floor and the
+## open nebula starts only outside the wall. The lane strip draws on top.
+static func _deck(parent: Node3D, half: Vector2) -> void:
+	# Out to the wall's outer face, so no nebula shows at its foot.
+	var size := (half + Vector2.ONE * (Terrain.RIM_INSET + Terrain.RIM_THICK)) * 2.0
+	var deck := MeshInstance3D.new()
+	deck.name = "SpireDeck"
+	var plane := PlaneMesh.new()
+	plane.size = size
+	deck.mesh = plane
+	deck.position.y = 0.004
+	var m := ShaderMaterial.new()
+	m.shader = Terrain._shader(Terrain.DECK_SHADER)
+	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(0.32))
+	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
+	m.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
+	m.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
+	var base_x := (FOUNTAIN_X + CORE_X) * 0.5
+	m.set_shader_parameter("blue_base", Vector2(-base_x, 0.0))
+	m.set_shader_parameter("red_base", Vector2(base_x, 0.0))
+	m.set_shader_parameter("plaza_radius", 9.5)
+	# No river on this map: a negative half-width draws no channel or banks.
+	m.set_shader_parameter("river_half", -10.0)
+	m.set_shader_parameter("deck_half", half)
+	deck.material_override = m
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(deck)
+
+	# The slab under the deck, so the map reads as a platform over the nebula.
+	var slab := MeshInstance3D.new()
+	slab.name = "SpireSlab"
+	var box := BoxMesh.new()
+	box.size = Vector3(size.x, 4.0, size.y)
+	slab.mesh = box
+	slab.position.y = -2.03
+	slab.material_override = DarkRelay.hull_mat(DarkRelay.HULL.darkened(0.45))
+	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(slab)
+	# Running lights along the slab's sides.
+	var strip_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.6)
+	for side in 4:
+		var a := side * PI * 0.5
+		var along_x := side % 2 == 0
+		var s := MeshInstance3D.new()
+		var sb := BoxMesh.new()
+		sb.size = Vector3((size.x if along_x else size.y) * 0.96, 0.08, 0.04)
+		s.mesh = sb
+		s.material_override = strip_mat
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.rotation.y = a
+		var off := (size.y if along_x else size.x) * 0.5 + 0.02
+		s.position = Vector3(sin(a) * off, -0.8, cos(a) * off)
+		parent.add_child(s)
 
 
 ## Size of the nebula floor. Bigger than the playable area so the camera

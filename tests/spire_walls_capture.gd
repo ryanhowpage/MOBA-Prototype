@@ -4,8 +4,8 @@ extends Node
 ##   godot --path . res://tests/spire_walls_capture.tscn -- C:/shots
 ## Saves overview.png (the whole, longer deck from high up), edge.png (the end
 ## of the map behind the blue fountain and the side wall) and rim_closeup.png
-## (the side wall up close, with a Voyager pressed against it) into the folder
-## given.
+## (the side wall up close, with a Voyager pressed against it) and fountain.png
+## (the red fountain pad inside the end wall) into the folder given.
 
 var _dir := "user://"
 
@@ -55,6 +55,11 @@ func _start() -> void:
 	cam.look_at_from_position(p + Vector3(-8.0, 5.0, -9.0), p + Vector3(1.0, 0.6, 1.5), Vector3.UP)
 	await _frames(10)
 	await _shot("rim_closeup.png")
+	# The red fountain: its pad inside the end wall, the base plaza round it.
+	var rf: Vector3 = Game.map_info[Game.TEAM_RED]["fountain"]
+	cam.look_at_from_position(rf + Vector3(-16.0, 22.0, 18.0), rf + Vector3(1.0, 0, 0), Vector3.UP)
+	await _frames(10)
+	await _shot("fountain.png")
 	get_tree().quit()
 
 

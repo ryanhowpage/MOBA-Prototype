@@ -114,6 +114,7 @@ func _run() -> void:
 		return
 	Engine.time_scale = SPEED
 	_rim_nodes("The Spire")
+	_deck_nodes("The Spire")
 	_structures_inside()
 	_longer_layout()
 	await _unwalkable()
@@ -188,13 +189,24 @@ func _structures_inside() -> void:
 	_check(ok, "fountains, minion spawns, towers and cores are all inside the clamp line")
 
 
-## The Spire is 20% longer than its first layout (96 m -> 115.2 m between the
-## clamp lines), with every structure moved out in proportion.
+## The Spire's lane is 20% longer than its first layout, with every structure
+## moved out in proportion; the end walls stand past the fountain pads
+## (122 m between the clamp lines, was 96).
 func _longer_layout() -> void:
 	print("\n== The longer Spire")
 	var s := LaneMap.LENGTH_SCALE
 	_check(is_equal_approx(s, 1.2), "the lane is 20%% longer (scale %.2f)" % s)
-	_check(is_equal_approx(Game.map_half.x, 48.0 * s) and is_equal_approx(Game.map_half.y, 11.0), "the deck is %.1f x %.1f m (was 96 x 22)" % [Game.map_half.x * 2.0, Game.map_half.y * 2.0])
+	_check(is_equal_approx(Game.map_half.x, 61.0) and is_equal_approx(Game.map_half.y, 11.0), "the deck is %.1f x %.1f m (was 96 x 22)" % [Game.map_half.x * 2.0, Game.map_half.y * 2.0])
+	# Each fountain's pad (FOUNTAIN_RADIUS round it) is wholly inside the
+	# walls, and so inside map_bounds.
+	var pads_ok := true
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		var f: Vector3 = Game.map_info[t]["fountain"]
+		var reach := absf(f.x) + Champion.FOUNTAIN_RADIUS
+		if reach > Game.map_half.x + Terrain.RIM_INSET or Champion.FOUNTAIN_RADIUS > Game.map_half.y + Terrain.RIM_INSET:
+			pads_ok = false
+			print("  pad at %s reaches %.1f (wall face %.1f)" % [f, reach, Game.map_half.x + Terrain.RIM_INSET])
+	_check(pads_ok, "both fountain pads sit wholly inside the end walls")
 	var red: Dictionary = Game.map_info[Game.TEAM_RED]
 	var blue: Dictionary = Game.map_info[Game.TEAM_BLUE]
 	var want := {"fountain": 46.0, "minion_spawn": 39.0}
@@ -466,8 +478,25 @@ func _practice_range() -> void:
 		_check(false, "the Practice Range loads")
 		return
 	_rim_nodes("Practice Range")
+	_deck_nodes("Practice Range")
 	var me: Champion = Game.player
 	_place(me, Vector3(0.0, 0, 0.0))
 	me.order_move(Vector3(0.0, 0, Game.map_half.y + 20.0))
 	await _wait(4.0)
 	_check(_on_map(me.global_position), "walking off the side of the Practice Range stops at the wall (%s)" % me.global_position)
+
+
+## The walled area is plated: a hull deck (Relay Prime's deck shader) out to
+## the wall, over a slab, so no open nebula shows inside the walls.
+func _deck_nodes(where: String) -> void:
+	print("\n== Deck plating (%s)" % where)
+	var deck := get_tree().root.find_child("SpireDeck", true, false) as MeshInstance3D
+	_check(deck != null, "%s: the deck plating exists" % where)
+	if deck == null:
+		return
+	var m := deck.material_override as ShaderMaterial
+	_check(m != null and m.shader != null and m.shader.code.contains("uniform vec2 deck_half"), "%s: it uses the hull deck shader" % where)
+	var size: Vector2 = (deck.mesh as PlaneMesh).size
+	var need := (Game.map_half + Vector2.ONE * Terrain.RIM_INSET) * 2.0
+	_check(size.x >= need.x and size.y >= need.y and absf(deck.global_position.x) < 0.01 and absf(deck.global_position.z) < 0.01, "%s: it covers the whole walled area (%s)" % [where, size])
+	_check(get_tree().root.find_child("SpireSlab", true, false) != null, "%s: a slab sits under it" % where)
