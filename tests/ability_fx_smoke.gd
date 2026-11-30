@@ -234,6 +234,11 @@ func _test_champion(d: ChampionData) -> void:
 			enemy.flock_stacks = 1
 			enemy.flock_time = 5.0
 			await get_tree().create_timer(0.3).timeout
+		if a.kind == "gather":
+			# Gather pulls the caster's own debris: drop one near the enemy.
+			p._debris_ready_at = 0.0
+			p.drop_debris(enemy.global_position)
+			await _frames(2)
 		_events.clear()
 		var before := _fx_count()
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position

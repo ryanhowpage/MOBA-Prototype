@@ -164,6 +164,10 @@ func _run() -> void:
 
 	var key := ""
 	for k in me.ability_order:
+		# Skip abilities that need something on the ground first (Gather
+		# needs Accretor's debris), so the cast below can go through.
+		if me.abilities[k].kind == "gather":
+			continue
 		if me.can_level_ability(k):
 			key = k
 			break
@@ -325,11 +329,13 @@ func _run() -> void:
 	# Smoothness: follow a walking minion frame by frame at 60 fps. Its speed
 	# on screen should stay even (snapshots are interpolated), not lurch each
 	# time a packet lands.
+	# Take the minion farthest from mid: it is still walking, not stopped
+	# where the waves meet (slower Voyagers reach this step later).
 	var walker = null
 	for u in Game.units:
 		if u is Minion and u.alive and is_instance_valid(u):
-			walker = u
-			break
+			if walker == null or absf(u.global_position.x) > absf(walker.global_position.x):
+				walker = u
 	if walker != null:
 		var fps_before := Engine.max_fps
 		Engine.max_fps = 60

@@ -274,6 +274,15 @@ func _draw_passive(font: Font) -> void:
 		draw_rect(tab, Color(0, 0, 0, 0.8))
 		draw_rect(Rect2(tab.position, Vector2(3, tab.size.y)), COL_CHORD_ALT if alt else COL_CHORD)
 		_text(font, tab.position + Vector2(3, 10), p.alternate_label if alt else p.effect_label, 9, COL_CHORD_ALT if alt else COL_CHORD, tab.size.x - 3, HORIZONTAL_ALIGNMENT_CENTER)
+	if p.effect == "supply_cycle":
+		# Which crate Capcom's next single drop holds (Manifest cycles
+		# Heal, Shield, Speed), as a colored tab under the icon.
+		var ck: String = Pickup.KINDS[clampi(champ.supply_next, 0, 2)]
+		var ccol: Color = Pickup.kind_color(ck, COL_PASSIVE)
+		var ctab := Rect2(r.position.x, r.end.y + 2, 64.0, 12)
+		draw_rect(ctab, Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(ctab.position, Vector2(3, ctab.size.y)), ccol)
+		_text(font, ctab.position + Vector2(3, 10), ["Heal", "Shield", "Speed"][clampi(champ.supply_next, 0, 2)], 9, ccol, ctab.size.x - 3, HORIZONTAL_ALIGNMENT_CENTER)
 	if p.sample_interval > 0.0:
 		# Field samples collected, bottom right.
 		draw_rect(Rect2(r.end - Vector2(22, 16), Vector2(20, 14)), Color(0, 0, 0, 0.75))

@@ -135,6 +135,30 @@ extends Resource
 ##             who cross it are cleansed (with `cleanses`) and shielded for
 ##             `damage` once each; enemies on it are slowed by slow_pct
 ##             (Meridian's Prime Meridian).
+## supply_drop: after `delay`, a crate (abilities/pickup.gd) lands at the
+##             cursor (up to cast_range). The first allied Voyager to touch it
+##             gets it: heal crate_heal, shield crate_shield (for `duration`
+##             s) or crate_speed_pct move speed (for `duration` s), each +
+##             crate_per_rank per rank and ap_ratio of the caster's Energy
+##             (heal and shield). Which type comes next cycles (Capcom's
+##             Manifest passive). With drop_all, one crate of each type lands
+##             around the caster at once, crate_power times as strong.
+## sight_boost: the caster and every allied Voyager within ally_radius see
+##             sight_bonus meters farther for `duration` seconds (Capcom's
+##             Ground Track).
+## fortify:    the caster gets resist_buff Kinetic Resist and Energy Resist
+##             for `duration` seconds (Accretor's Dense).
+## ram:        charges toward the cursor up to cast_range at `speed`. Every
+##             enemy within `radius` of the caster's path is hit once (damage,
+##             crowd control) and knocked `knockback` meters: straight ahead
+##             along the charge, or out to the side with knock_aside (Rover's
+##             Ram, Accretor's Roll).
+## anchor:     after `delay`, roots the caster and every enemy within `radius`
+##             for `duration` seconds; the caster takes damage_cut_pct less
+##             damage while anchored (Rover's Drill Anchor).
+## gather:     pulls every one of the caster's pickups within cast_range to it
+##             at `speed`; each piece hits every enemy it passes once for the
+##             damage (Accretor's Gather), and the caster collects it.
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
@@ -157,7 +181,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -424,6 +448,23 @@ extends Resource
 ## wall: enemy shots stop at it. False makes it a fence that only stops
 ## enemy dashes (Meridian's Fence).
 @export var blocks_shots := true
+@export_group("Pickups, sight and momentum")
+## supply_drop: what each crate type gives, before ranks and ratios.
+@export var crate_heal := 0.0
+@export var crate_shield := 0.0
+@export var crate_speed_pct := 0.0
+## supply_drop: added to crate_heal and crate_shield per rank above 1.
+@export var crate_per_rank := 0.0
+## supply_drop: seconds a crate stays on the ground once it lands.
+@export var crate_life := 10.0
+## supply_drop: drops one crate of every type around the caster at once.
+@export var drop_all := false
+## supply_drop: crates from this cast are this many times as strong.
+@export var crate_power := 1.0
+## sight_boost: extra sight range in meters.
+@export var sight_bonus := 0.0
+## ram: knocks enemies out to the side of the charge instead of ahead of it.
+@export var knock_aside := false
 
 @export_group("Pets")
 ## pet_leap: a second ram right after the first, for this share of its damage
@@ -570,13 +611,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge"] or (kind == "blink" and blink_burst)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather"] or (kind == "blink" and blink_burst)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge"] \
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 

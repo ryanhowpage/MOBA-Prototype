@@ -854,4 +854,51 @@ GLYPHS.update({
 "crucible_passive":
   S('<path d="M64,22 L64,78"/>', 5) + F('<circle cx="64" cy="88" r="14"/>', "ACC")
   + L('<path d="M30,44 L48,44 M80,44 L98,44 M34,60 L48,60 M80,60 L94,60"/>', 3),
+# Capcom: Home enchanter, supply crates and comms.
+"capcom_q":
+  S(CRATE, 3.4) + L('<path d="M38,60 L90,60 M64,44 L64,90"/>', 2.4, "ACC")
+  + L('<path d="M64,8 L64,32 M56,24 L64,34 L72,24"/>', 3, "ACC"),
+"capcom_w":
+  S('<path d="M18,52 L36,52 L52,40 L52,88 L36,76 L18,76 Z"/>', 3.4)
+  + L('<path d="M64,50 Q72,64 64,78 M76,42 Q90,64 76,86 M88,34 Q108,64 88,94"/>', 3, "ACC"),
+"capcom_e":
+  RING(64, 64, 40, 2.4, "ACC", "4 5") + RING(64, 64, 24, 2.4, "ACC")
+  + L('<path d="M64,64 L94,40"/>', 3.4) + DOT(64, 64, 6) + DOT(90, 82, 4, "ACC"),
+"capcom_r":
+  S('<rect x="14" y="70" width="30" height="28" rx="3"/><rect x="49" y="40" width="30" height="28" rx="3"/><rect x="84" y="70" width="30" height="28" rx="3"/>', 3)
+  + L('<path d="M64,10 L64,30 M29,46 L29,62 M99,46 L99,62"/>', 3, "ACC"),
+"capcom_passive":
+  S('<path d="M30,96 L30,40 L98,40 L98,96 Z"/>', 3) + L('<path d="M44,56 L84,56 M44,70 L76,70 M44,84 L66,84"/>', 2.6)
+  + F('<path d="M86,76 L98,88 L86,100 Z"/>', "ACC"),
+# Accretor: Kestrel tank, debris drawn into orbit.
+"accretor_q":
+  DOT(64, 64, 12, "ACC") + arrow(16, 30, 50, 54, 3, "ACC", 8) + arrow(112, 30, 78, 54, 3, "ACC", 8) + arrow(64, 116, 64, 80, 3, "ACC", 8)
+  + F('<path d="M10,22 L20,18 L22,28 Z M108,18 L118,24 L110,30 Z M58,110 L70,110 L64,120 Z"/>'),
+"accretor_w":
+  S(hexa(64, 64, 40), 4) + S(hexa(64, 64, 24), 3) + L('<path d="M64,24 L64,40 M64,88 L64,104 M30,44 L44,52 M84,76 L98,84"/>', 2.6, "ACC"),
+"accretor_e":
+  S('<circle cx="58" cy="66" r="28"/>', 4) + L('<path d="M40,52 L76,80 M40,80 L76,52"/>', 2.4, "ACC")
+  + L('<path d="M96,48 L118,64 L96,80"/>', 3.4, "ACC"),
+"accretor_r":
+  RING(64, 64, 44, 2.4, "ACC", "5 5") + DOT(64, 64, 14)
+  + arrow(20, 64, 44, 64, 3, "ACC", 7) + arrow(108, 64, 84, 64, 3, "ACC", 7) + arrow(64, 20, 64, 44, 3, "ACC", 7) + arrow(64, 108, 64, 84, 3, "ACC", 7),
+"accretor_passive":
+  S(f'<path d="{SHIELD}"/>', 3.4) + F('<path d="M48,50 L62,44 L66,58 Z M70,66 L84,62 L80,78 Z M50,74 L60,72 L58,86 Z"/>', "ACC"),
+# Rover: Home tank, a planetary rover on the move.
+"rover_q":
+  S('<path d="M20,60 L84,60 L84,84 L20,84 Z"/>', 3.4) + S('<path d="M88,52 L104,48 L104,96 L88,92 Z"/>', 3)
+  + DOT(34, 92, 7) + DOT(70, 92, 7) + L('<path d="M6,64 L14,64 M4,76 L14,76"/>', 3, "ACC")
+  + L('<path d="M110,40 L122,30 M110,104 L122,114"/>', 3, "ACC"),
+"rover_w":
+  F('<path d="M18,84 Q24,60 46,66 Q52,44 74,52 Q96,44 102,66 Q120,68 112,88 Z"/>', "ACC")
+  + L('<path d="M30,98 L44,98 M58,100 L72,100 M86,98 L100,98"/>', 2.6),
+"rover_e":
+  S('<path d="M14,70 L46,70 L46,92 L14,92 Z"/>', 3) + L('<path d="M46,76 Q76,56 96,60"/>', 3, "ACC")
+  + S('<path d="M96,48 Q112,52 110,66 Q108,80 94,78"/>', 3.4) + DOT(24, 98, 5) + DOT(38, 98, 5),
+"rover_r":
+  S('<path d="M30,30 L98,30 L98,54 L30,54 Z"/>', 3.4) + F('<path d="M52,54 L76,54 L64,104 Z"/>', "ACC")
+  + L('<path d="M20,104 L44,96 M108,104 L84,96 M30,116 L50,108 M98,116 L78,108"/>', 2.6, "ACC"),
+"rover_passive":
+  S('<path d="M22,58 L106,58 L106,82 L22,82 Z"/>', 3.4) + DOT(36, 90, 8) + DOT(64, 90, 8) + DOT(92, 90, 8)
+  + S(f'<path d="M64,20 L82,26 L82,42 Q80,52 64,56 Q48,52 46,42 L46,26 Z"/>', 3),
 })

@@ -173,7 +173,10 @@ signal disconnected
 ##     the roadmap Voyagers' statuses (StatusFx.FLAGS2).
 ## 48: line hazards ("line" effect messages: x1, z1, x2, z2, w, dur, look),
 ##     "fence" and "waypoint" constructs, and FLAGS2 "frosted" (Comet).
-const PROTOCOL_VERSION := 48
+## 49: Capcom, Accretor and Rover: "pick" effects (crates and debris on the
+##     ground), "pickup" effect events (take / pull), the sight boost ("sb")
+##     on buffed events, and "crate" in the player's own state.
+const PROTOCOL_VERSION := 49
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1574,6 +1577,7 @@ func _private_state(c) -> Dictionary:
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
 		"chord": c.passive_alternate,
+		"crate": c.supply_next,
 		"stacks": c.passive_stacks,
 		"objectives": ObjectiveTimers.known(c.team),
 		"relic": _relic_state(c),
@@ -1806,7 +1810,7 @@ func _send_combat_text(peer_id: int) -> void:
 
 
 func _on_world_child(node: Node) -> void:
-	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard:
+	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard or node is Pickup:
 		_new_effects.append(node)
 
 
@@ -1845,6 +1849,13 @@ func _collect_effects() -> Array:
 				# Built things show to both teams (counterplay).
 				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 				continue
+		elif n is Pickup:
+			# Crates and debris: drawn by a visual_only Pickup on the client,
+			# removed by its "pickup" effect events (take / pull).
+			team = n.team
+			fx = {"k": "pick", "id": n.pid, "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
+				"delay": maxf(0.0, n.delay - n._time), "dur": n.time_left(), "r": n.pickup_radius,
+				"pw": n.power, "st": n.fx_style, "src": _id_of(n.dropper)}
 		elif n is ConeEffect:
 			team = n.team
 			fx = {"k": "cone", "team": team, "x": pos.x, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z,

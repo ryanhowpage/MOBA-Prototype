@@ -657,6 +657,7 @@ func _apply_private(me: Dictionary) -> void:
 			c._refresh_ability(k)
 		restat = true
 	c.passive_alternate = bool(me.get("chord", false))
+	c.supply_next = int(me.get("crate", 0))
 	if c.samples_collected != int(me.get("samples", 0)):
 		c.samples_collected = int(me.get("samples", 0))
 		for k in c.base_abilities:
@@ -899,6 +900,20 @@ func _on_effects(effects: Array) -> void:
 				l.caster = _units.get(fx.get("src", 0))
 				l.visual_only = true
 				add_child(l)
+			"pick":
+				var k := Pickup.new()
+				k.pid = int(fx.id)
+				k.kind = fx.kind
+				k.team = fx.team
+				k.delay = fx.delay
+				k.duration = maxf(0.0, fx.dur - fx.delay)
+				k.pickup_radius = fx.get("r", 1.0)
+				k.power = fx.get("pw", 1.0)
+				k.fx_style = fx.get("st", "")
+				k.dropper = _units.get(fx.get("src", 0))
+				k.visual_only = true
+				k.position = Vector3(fx.x, 0.0, fx.z)   # the client world sits at the origin
+				add_child(k)
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).

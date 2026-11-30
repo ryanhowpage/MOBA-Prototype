@@ -291,6 +291,32 @@ def m_survey(P, s):  # Meridian: a surveyor's two-tone sighting ping and a pen s
                at(osc(1760, 0.22, shape="sine") * perc(int(SR * 0.22), decay=0.08), 0.09)) * 0.35
     scratch = bandpass(noise(0.14), 3000, 7000) * env(int(SR * 0.14), 0.02, 0.05, 0.4, 0.05) * 0.2
     return mix(ping, at(scratch, 0.04))
+def m_comms(P, s):  # Capcom: a radio squelch, a two-tone comm chirp and static
+    d = 0.32
+    n = int(SR * d)
+    squelch = bandpass(noise(0.07), 1500, 5000) * perc(int(SR * 0.07), decay=0.02) * 0.6
+    chirp = mix(at(osc(1180, 0.06, "sine") * perc(int(SR * 0.06), decay=0.03), 0.06),
+                at(osc(1560, 0.07, "sine") * perc(int(SR * 0.07), decay=0.03), 0.12)) * 0.45
+    hiss = bandpass(noise(d), 2500, 6000) * env(n, 0.02, 0.05, 0.3, 0.15) * 0.12
+    return mix(squelch, chirp, hiss)
+
+
+def m_debris(P, s):  # Accretor: loose hull plates clattering into orbit
+    rng_d = np.random.default_rng(23)
+    hits = []
+    for k, t in enumerate(np.sort(rng_d.uniform(0.0, 0.28, 6))):
+        f = float(rng_d.choice([340, 420, 510, 610, 280]))
+        hits.append(at(fm(np.full(int(SR * 0.12), f), 2.31, 3 * perc(int(SR * 0.12), decay=0.02)) * perc(int(SR * 0.12), decay=0.04) * (0.6 - k * 0.05), float(t)))
+    hum = osc(sweep(70, 55, 0.35), shape="sine") * env(int(SR * 0.35), 0.05, 0.1, 0.5, 0.15) * 0.3
+    return mix(mix(*hits), hum)
+
+
+def m_rover(P, s):  # Rover: a servo whine and gravel crunching under wheels
+    d = 0.36
+    n = int(SR * d)
+    servo = lp2(osc(sweep(420, 780, d), shape="square", pw=0.3), 2400) * env(n, 0.03, 0.1, 0.4, 0.12) * 0.25
+    crunch = mix(*[at(lp2(noise(0.04), 2200) * perc(int(SR * 0.04), decay=0.012) * 0.7, t) for t in (0.0, 0.07, 0.15, 0.22, 0.29)])
+    return mix(servo, crunch)
 
 
 # ------------------------------------------------------------------ profiles
@@ -335,6 +361,9 @@ PROFILES = {
     "comet":    dict(pitch=1.3, wave="tri", band=(3000, 10000), grit=0, tail=0.3, motif=m_comet, mg=0.9),
     "magnetar": dict(pitch=0.75, wave="fm", fmr=1.41, band=(400, 3000), grit=0, tail=0.35, motif=m_field, mg=0.9),
     "meridian": dict(pitch=1.05, wave="sine", band=(1500, 6000), grit=0, tail=0.3, motif=m_survey, mg=0.85),
+    "capcom":   dict(pitch=1.15, wave="tri", band=(1500, 6000), grit=3, tail=0.25, motif=m_comms, mg=0.9),
+    "accretor": dict(pitch=0.5, wave="fm", fmr=0.62, band=(300, 2500), grit=0, tail=0.35, motif=m_debris, mg=0.9),
+    "rover":    dict(pitch=0.6, wave="square", band=(500, 3500), grit=4, tail=0.2, motif=m_rover, mg=0.9),
 }
 
 
@@ -626,6 +655,92 @@ def k_primemeridian(P, d):  # a long bright line drawn across the sky, a choral 
     choir = sum(V(P, f, d) * (0.7 ** i) for i, f in enumerate([523, 659, 784, 1046])) * env(n, d * 0.3, d * 0.3, 0.4, d * 0.3) * 0.3
     sweepn = bandpass(noise(d), 2000, 8000) * np.sin(np.linspace(0, np.pi, n)) * 0.2
     return mix(line, choir, sweepn)
+def k_drop(P, d):
+    """A supply drop called from orbit (Capcom's crates): a radio call-in
+    click, a falling whistle, then a heavy crate thud and a latch."""
+    click = bandpass(noise(0.03), 2000, 6000) * perc(int(SR * 0.03), decay=0.008)
+    fall_d = d * 0.55
+    wv = V(P, sweep(2200, 500, fall_d))
+    whistle = wv * env(len(wv), 0.05, fall_d * 0.6, 0.3, fall_d * 0.2) * 0.35
+    rest = d - fall_d
+    thud = drive(osc(sweep(120, 45, rest), shape="sine"), 2.5) * perc(int(SR * rest), decay=0.12)
+    latch = fm(np.full(int(SR * 0.08), 900.0), 2.0, 2.0) * perc(int(SR * 0.08), decay=0.02) * 0.3
+    return mix(click * 0.6, at(whistle, 0.03), at(mix(thud, at(latch, 0.06)), fall_d))
+
+
+def k_sonar(P, d):
+    """A tracking sweep (Ground Track): a clean ping that rings out, an echo
+    coming back quieter, and a soft scanning swish."""
+    n = int(SR * d)
+    pv = V(P, 1320, d)
+    ping = pv * perc(len(pv), decay=d * 0.35) * 0.5
+    ev = V(P, 1320, d * 0.6)
+    echo = at(ev * perc(len(ev), decay=d * 0.2) * 0.25, d * 0.35)
+    swish = bandpass(noise(d), 800, 3000) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.2
+    return mix(ping, echo, swish)
+
+
+def k_fortify(P, d):
+    """Hardening plates (Dense): plates slamming shut one after another over a
+    low braced hum."""
+    n = int(SR * d)
+    hv = sum(V(P, f, d) * (0.7 ** i) for i, f in enumerate([98, 147]))
+    hum = hv * env(len(hv), 0.02, d * 0.4, 0.5, d * 0.4) * 0.4
+    slams = mix(*[at(drive(osc(sweep(260 - 40 * k, 90, 0.12), shape="sine"), 2.0) * perc(int(SR * 0.12), decay=0.03) * 0.6, 0.05 * k) for k in range(4)])
+    return mix(hum, slams)
+
+
+def k_ram(P, d):
+    """A charge that bowls through (Ram, Roll): engines surging, a rumble,
+    and a crunching impact two-thirds in."""
+    n = int(SR * d)
+    surge = lp2(noise(d), sweep(300, 2500, d)) * env(n, 0.05, d * 0.5, 0.5, d * 0.2) * 0.6
+    rv = drive(V(P, sweep(55, 110, d)), 2.0)
+    rumble = rv * env(len(rv), 0.02, d * 0.5, 0.5, d * 0.2) * 0.5
+    crunch = lp2(noise(0.12), 3500) * perc(int(SR * 0.12), decay=0.03)
+    return mix(surge, rumble, at(crunch, d * 0.6))
+
+
+def k_anchor(P, d):
+    """A drill boring in and locking (Drill Anchor): a whine spinning up and
+    down in pitch, grinding rock, then a heavy clamp."""
+    n = int(SR * d)
+    wv = V(P, sweep(300, 900, d * 0.6))
+    whine = wv * env(len(wv), 0.05, d * 0.3, 0.6, d * 0.2) * 0.35
+    grind = lp2(noise(d), 1400) * (0.6 + 0.4 * np.sin(phase(np.full(n, 30.0)))) * env(n, 0.1, d * 0.4, 0.5, d * 0.3) * 0.5
+    clamp = drive(osc(sweep(150, 40, 0.3), shape="sine"), 3) * perc(int(SR * 0.3), decay=0.1)
+    return mix(whine, grind, at(clamp, d * 0.45))
+
+
+def k_gather(P, d):
+    """Debris rushing in (Gather): a reversed whoosh from all around, metal
+    pieces clacking together as they land."""
+    n = int(SR * d)
+    rush = lp2(noise(d), sweep(500, 4000, d)) * np.linspace(0, 1, n) ** 2 * 0.7
+    rng_g = np.random.default_rng(5)
+    clacks = mix(*[at(fm(np.full(int(SR * 0.06), float(f)), 2.4, 2.5) * perc(int(SR * 0.06), decay=0.015) * 0.4, float(t))
+                   for f, t in zip(rng_g.uniform(400, 900, 5), np.sort(rng_g.uniform(d * 0.55, d * 0.95, 5)))])
+    return mix(rush, clacks)
+
+
+def p_crate_open(P):  # Capcom: a crate popping open, a pickup chime
+    d = 0.35
+    pop = bandpass(noise(0.05), 800, 4000) * perc(int(SR * 0.05), decay=0.015)
+    tones = [(V(P, f, 0.18), t) for f, t in [(880, 0.03), (1320, 0.09)]]
+    chime = mix(*[at(v * perc(len(v), decay=0.06) * 0.35, t) for v, t in tones])
+    return space(mix(pop * 0.8, chime), P["tail"] * 0.6)
+
+
+def p_debris_lock(P):  # Accretor: a plate clamping on as shielding
+    d = 0.3
+    clank = fm(np.full(int(SR * d), 420.0), 2.31, 3 * perc(int(SR * d), decay=0.03)) * perc(int(SR * d), decay=0.08) * 0.5
+    hv = V(P, 196, d)
+    hum = hv * env(len(hv), 0.02, 0.1, 0.4, 0.15) * 0.3
+    return space(mix(clank, hum), P["tail"] * 0.5)
+
+
+def p_debris_drop(P):  # Accretor: debris knocked loose and clattering down
+    return space(m_debris(P, 0.6)[: int(SR * 0.3)] * 0.6, P["tail"] * 0.4)
 
 
 KINDS = {
@@ -639,6 +754,8 @@ KINDS = {
     "flock_strike": (k_engage, 0.6), "wall": (k_shield, 0.7), "dock_ring": (k_repulse, 0.7),
     "guard_allies": (k_guard, 0.8), "cone": (k_cone, 0.4), "wave": (k_wave, 1.1),
     "pet_leap": (k_engage, 0.5), "pet_frenzy": (k_haste, 0.5), "pet_heel": (k_shield, 0.7), "pet_grow": (k_area, 0.6),
+    "supply_drop": (k_drop, 0.75), "sight_boost": (k_sonar, 0.7), "fortify": (k_fortify, 0.55),
+    "ram": (k_ram, 0.55), "anchor": (k_anchor, 0.8), "gather": (k_gather, 0.6),
 }
 
 
@@ -820,6 +937,10 @@ PASSIVES = {
     "keel": {"passive_escort_aura": p_escort},
     "comet": {"passive_coma_ready": p_coma},
     "magnetar": {"passive_flux_pop": p_flux_pop},
+    # Not passives: the sound of someone opening one of Capcom's crates
+    # (champions/capcom_pickup, core/audio.gd play_pickup).
+    "capcom": {"pickup": p_crate_open},
+    "accretor": {"passive_accrete": p_debris_lock, "passive_accrete_drop": p_debris_drop},
 }
 
 
