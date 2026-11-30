@@ -4,10 +4,10 @@ extends Node
 ##   godot --headless --path . res://tests/leave_match_smoke.tscn
 ## Add `-- --port=N` with a server running to check the same online:
 ##   godot --headless --path . res://net/server.tscn -- --port=N --quick-draft &
-## Checks, offline and online: Esc opens Settings and Esc closes it; Esc
-## closes the shop or cancels attack-move before it opens Settings (offline);
-## Settings > Leave Match opens the box with Leave Match, Quit to Desktop and
-## Stay; Esc closes the box; when the main menu can't be loaded
+## Checks, offline and online: Esc opens Settings and Esc or Resume closes
+## it; Settings has Resume, Leave Match and Quit To Desktop in a match (not on
+## the menu); Esc closes the shop or cancels attack-move before it opens
+## Settings (offline); when the main menu can't be loaded
 ## (the game's files were replaced mid-match), Leave Match keeps you in the
 ## match (still connected online, so you can keep playing) and the box says
 ## why, hides Leave Match and offers Quit to Desktop; clicking Leave Match
@@ -119,30 +119,32 @@ func _settings() -> AudioSettings:
 	return Audio._settings_panel
 
 
-## Esc opens Settings; its Leave Match button opens the leave box.
-func _open_prompt(world: Node) -> LeavePrompt:
+## Opens Settings with Esc (if needed) and returns its button `node_name`.
+func _settings_button(node_name: String) -> Button:
 	if not _settings().is_open():
 		await _key(KEY_ESCAPE)
 	await _frames(2)
-	var b: Button = _settings().find_child("SettingsLeaveMatch", true, false)
-	if b == null or not b.visible:
-		return null
-	await _click(b)
-	await _frames(1)
-	return _prompt(world)
+	return _settings().find_child(node_name, true, false)
 
 
-## Esc in `world`: Settings, closing panels first, the leave box's buttons,
-## closing, a failed leave, then a real one.
+## Esc in `world`: Settings and its Match row (Resume, Leave Match, Quit To
+## Desktop), closing panels first, a failed leave, then a real one.
 func _exercise(world: Node, label: String) -> void:
 	await _key(KEY_ESCAPE)
-	await _frames(1)
+	await _frames(2)
 	_check(_settings().is_open() and _prompt(world) == null, "%s: Esc opens Settings" % label)
+	var resume: Button = _settings().find_child("SettingsResume", true, false)
 	var lb: Button = _settings().find_child("SettingsLeaveMatch", true, false)
-	_check(lb != null and lb.visible, "%s: Settings has Leave Match in a match" % label)
+	var qb: Button = _settings().find_child("SettingsQuitToDesktop", true, false)
+	_check(resume != null and lb != null and qb != null and resume.is_visible_in_tree() \
+		and lb.is_visible_in_tree() and qb.is_visible_in_tree(), "%s: Settings has Resume, Leave Match and Quit To Desktop" % label)
+	_check(lb != null and lb.tooltip_text.begins_with("Back to the main menu"), "%s: Leave Match says what leaving does (%s)" % [label, lb.tooltip_text if lb != null else ""])
 	await _key(KEY_ESCAPE)
 	await _frames(1)
 	_check(not _settings().is_open(), "%s: Esc closes Settings" % label)
+	await _click(await _settings_button("SettingsResume"))
+	await _frames(1)
+	_check(not _settings().is_open(), "%s: Resume closes Settings" % label)
 
 	var hud := _find_hud(world)
 	if hud != null and label == "offline":
@@ -157,43 +159,34 @@ func _exercise(world: Node, label: String) -> void:
 			await _frames(1)
 			_check(not pc._awaiting_attack_move and not _settings().is_open(), "%s: Esc cancels attack-move first" % label)
 
-	var p := await _open_prompt(world)
-	_check(p != null and not _settings().is_open(), "%s: Settings > Leave Match opens the leave box" % label)
-	if p == null:
-		return
-	await _frames(2)
-	var leave: Button = p.find_child("LeaveMatch", true, false)
-	var quit: Button = p.find_child("QuitToDesktop", true, false)
-	var stay: Button = p.find_child("Stay", true, false)
-	_check(leave != null and quit != null and stay != null, "%s: it has Leave Match, Quit to Desktop and Stay" % label)
-	await _key(KEY_ESCAPE)
-	await _frames(1)
-	_check(_prompt(world) == null, "%s: Esc closes it again" % label)
-
 	# The build changed on disk: the menu can't be loaded.
 	LeavePrompt.menu_path = "res://missing_menu_for_test.tscn"
-	p = await _open_prompt(world)
-	await _frames(2)
-	await _click(p.find_child("LeaveMatch", true, false))
+	await _click(await _settings_button("SettingsLeaveMatch"))
 	await _frames(5)
 	_check(is_instance_valid(world) and get_tree().current_scene == world, "%s: a menu that won't load keeps you in the match" % label)
-	p = _prompt(world)
+	var p := _prompt(world)
 	_check(p != null and not (p.find_child("LeaveMatch", true, false) as Button).visible \
 		and (p.find_child("QuitToDesktop", true, false) as Button).visible \
-		and "Quit To Desktop" in p._label.text, "%s: the box says why and offers Quit to Desktop" % label)
+		and p.find_child("Stay", true, false) != null \
+		and "Quit To Desktop" in p._label.text, "%s: a box says why and offers Quit To Desktop and Stay" % label)
 	if _net != null:
 		_check(_net.is_client(), "%s: you are still connected, so you can keep playing" % label)
 	if p != null:
 		await _key(KEY_ESCAPE)
+		await _frames(1)
+		_check(_prompt(world) == null, "%s: Esc closes that box" % label)
 	LeavePrompt.menu_path = "res://menu.tscn"
 
-	p = await _open_prompt(world)
-	await _frames(2)
-	await _click(p.find_child("LeaveMatch", true, false))
+	await _click(await _settings_button("SettingsLeaveMatch"))
 	await _wait(0.5)
 	_check(_scene() == "res://menu.tscn", "%s: Leave Match goes back to the main menu (%s)" % [label, _scene()])
 	if _net != null:
 		_check(not _net.is_client(), "%s: and disconnects from the server" % label)
+	await _frames(2)
+	_check(not _settings().is_open(), "%s: Settings is closed on the main menu" % label)
+	_settings().set_open(true)
+	_check(not (_settings().find_child("SettingsLeaveMatch", true, false) as Button).is_visible_in_tree(), "%s: the Match row is hidden outside a match" % label)
+	_settings().set_open(false)
 
 
 func _run_offline() -> void:
