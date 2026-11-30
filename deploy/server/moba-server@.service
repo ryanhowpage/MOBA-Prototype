@@ -15,9 +15,12 @@ User=moba
 Group=moba
 WorkingDirectory=/opt/moba/%i
 EnvironmentFile=/etc/moba/%i.env
+# EXTRA_ARGS (optional, in the .env file): more server options, split on
+# spaces; unset adds nothing. The BETA box uses it to record and share
+# replays.
 # stdbuf: print each log line straight away, so the journal (and the deploy
 # health check) sees it.
-ExecStart=/usr/bin/stdbuf -oL -eL /opt/moba/%i/MOBA.x86_64 --headless -- --server --port=${PORT} --map=${MAP} --team-size=${TEAM_SIZE} --max-players=${MAX_PLAYERS}
+ExecStart=/usr/bin/stdbuf -oL -eL /opt/moba/%i/MOBA.x86_64 --headless -- --server --port=${PORT} --map=${MAP} --team-size=${TEAM_SIZE} --max-players=${MAX_PLAYERS} $EXTRA_ARGS
 Restart=always
 RestartSec=3
 # The server only needs its own folder.
