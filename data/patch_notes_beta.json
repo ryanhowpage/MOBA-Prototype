@@ -3,6 +3,15 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Practice Range dummies count as enemy Voyagers for passives",
+			"notes": [
+				"Fixed: in the Practice Range, Accretor's Accrete never dropped debris, because the dummies never used an ability. Every dummy now has Training Bolt, an energy skillshot (40 damage, 10 m, 3 s cooldown). The fights-back dummy always fires it at you, and the new Dummies Cast At You checkbox makes every dummy fire it while you're within 10 m.",
+				"Fixed: a hit that would kill a Practice Range dummy now counts as a takedown, so takedown passives, resets and relics work (for example Null's cooldown refund). The dummy still refills instead of dying.",
+				"Practice Range: passives that react to enemy abilities or energy damage (Accretor's Accrete, Albedo's reflect) now work against the dummies, and ability-hit passives like Flashpoint's Residual Heat are covered by a test. Passives that need an enemy to dash (Gyre) still need an enemy bot."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "Bug fix: leaving the Practice Range",
 			"notes": [
 				"Fix: Esc in the Practice Range now opens Settings with Leave Match and Quit To Desktop, so you can get back to the main menu. Before, the only way out was closing the game."
