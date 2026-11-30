@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-11-30",
+			"title": "Main menu: Discord icon button and a wider Quit",
+			"notes": [
+				"The Discord button on the main menu is now a small square with the Discord icon (same link, tooltip on hover), and Quit takes the rest of the bottom row."
+			]
+		},
+		{
+			"date": "2026-11-30",
 			"title": "The Spire is walled in and 20% longer",
 			"notes": [
 				"Bug fix: you could walk off The Spire into the dead space past its edge, where nothing showed where the map ended. The Spire now has the same tall glowing rim wall as Relay Prime all the way round, and walking, dashes, blinks, leaps, knockbacks and pulls all stop at it; a blink aimed past it lands at the nearest point inside. Every unit is checked every frame, on the server too. The Practice Range, which uses The Spire's deck, has the wall as well.",
