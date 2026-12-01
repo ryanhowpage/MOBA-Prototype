@@ -3,7 +3,7 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
-			"title": "Consumable sales split gold correctly",
+			"title": "Bug fix: selling part of a consumable stack returns the right team gold",
 			"notes": ["Using part of a stack now preserves the personal and team shares of its remaining resale value."]
 		},
 		{
