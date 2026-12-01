@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CampData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/camp_data.gd" id="1_camp"]
+
+[resource]
+script = ExtResource("1_camp")
+model_id = "scrap_scout"
+display_name = "Scrap scouts"
+count = 2
+lead_scale = 1.35
+max_hp = 330.0
+armor = 6.0
+energy_resist = 6.0
+attack_damage = 12.0
+attack_range = 0.6
+attack_speed = 0.95
+move_speed = 3.9
+radius = 0.45
+gold = 24
+xp = 42.0
+first_spawn_seconds = 60.0
+respawn_seconds = 75.0
+leash_radius = 8.0

@@ -19,6 +19,9 @@ func _ready() -> void:
 
 func _start() -> void:
 	reparent(get_tree().root)
+	# Sounds are heard from the camera; after the test teleports the Voyager
+	# the camera must be there at once, not gliding (Settings > Camera).
+	Display.camera_options["smooth_return"] = false
 	await _run()
 	Engine.time_scale = 1.0
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -205,11 +208,26 @@ func _run() -> void:
 		me.cooldowns[k] = 0.0
 		me.mana = me.max_mana
 		var a: AbilityData = me.abilities[k]
+		var aim: Vector3 = me.global_position + Vector3(4, 0, 0)
+		# Targeted abilities (Beepis's Long Haul) need an enemy Voyager in
+		# reach and in sight: bring one over, and send it home afterwards.
+		var lent = null
+		if AbilityRunner.why_no_target(me, a, aim) != "":
+			# The last enemy Voyager: the death checks below use the first.
+			for u in Game.units:
+				if u.is_champion and u.alive and u.team != me.team:
+					lent = u
+			if lent != null:
+				_teleport(lent, aim)
+				await _wait(0.3)
 		heard = await _listen(func():
-			me.cast(k, me.global_position + Vector3(4, 0, 0)))
+			me.cast(k, aim))
 		var own := "champions/%s_%s" % [Audio.voice_id(me), k.to_lower()]
 		_check(heard.has(own), "casting %s (%s) plays %s's own sound %s" % [k, a.display_name, me.data.display_name, heard])
 		await _wait(1.0)
+		if lent != null and is_instance_valid(lent):
+			lent.hp = lent.max_hp
+			_teleport(lent, lent.spawn_point)
 
 	_teleport(me, me.spawn_point)
 	me.gold = 5000
@@ -276,7 +294,31 @@ func _run() -> void:
 		await _frames(3)
 		heard = await _listen(func():
 			minion.take_damage(99999.0, me))
-		_check(heard.has("minion_death") and heard.has("gold"), "last-hitting a minion plays minion_death and gold %s" % [heard])
+		# The last-hit coin rides with the "+N gold" popup (tests/combat_text_smoke.gd).
+		_check(heard.has("minion_death"), "last-hitting a minion plays minion_death %s" % [heard])
+
+	# Drift jellies (The Spire's flank camps, minor camps elsewhere) have their own sounds.
+	var jcamp := JungleCamp.new()
+	jcamp.setup(load("res://data/map/spire_camp.tres"), false)
+	Game.world.add_child(jcamp)
+	jcamp.global_position = me.global_position + Vector3(3, 0, 0)
+	heard = await _listen(func():
+		jcamp._spawn())
+	_check(heard.has("jelly_spawn"), "drift jellies spawning play jelly_spawn %s" % [heard])
+	var jelly = jcamp.monsters[0] if not jcamp.monsters.is_empty() else null
+	_check(jelly != null and Audio.monster_sound(jelly, "attack") == "jelly_attack", "a drift jelly attacks with jelly_attack")
+	if jelly != null:
+		heard = await _listen(func():
+			jelly.take_damage(99999.0, me))
+		_check(heard.has("jelly_death") and not heard.has("minion_death"), "a drift jelly dies with jelly_death %s" % [heard])
+	var mite := Monster.new()
+	mite.configure(load("res://data/map/minor_camp.tres"), false)
+	_check(mite.model_id() == "minor_a" and Audio.monster_sound(mite, "death") == "", "creatures without their own sounds fall back to the generic ones")
+	mite.free()
+	for m in jcamp.monsters:
+		if is_instance_valid(m):
+			m.queue_free()
+	jcamp.queue_free()
 
 	print("\n== Objectives")
 	var ts = Game.team_systems

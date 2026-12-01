@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/reservoir_plating.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "reservoir_plating"
+display_name = "Reservoir Plating"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1350
+recipe = ["ruby_shard", "sapphire_shard", "cloth_vest"]
+identity = "Tanky with mana to spare"
+description = "Hull plates with charge cells packed between the layers.\n\nHealth, Kinetic Resist and mana, for Voyagers who start fights and need mana to finish them."
+unique = true
+max_hp = 250.0
+armor = 20.0
+max_mana = 300.0

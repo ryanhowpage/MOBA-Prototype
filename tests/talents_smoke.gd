@@ -180,8 +180,8 @@ func _check_match() -> void:
 	_check(beepis != null and bloom != null and flashpoint != null and coil != null, "Voyagers spawned")
 	if beepis == null or bloom == null or flashpoint == null or coil == null:
 		return
-	# Off to an empty spot in the lane, out of tower range.
-	var spot := Vector3(0, 0, 30)
+	# Off to an empty spot beside the lane (inside the walls), out of tower range.
+	var spot := Vector3(0, 0, 9)
 	for c in [beepis, bloom, flashpoint, coil]:
 		c.global_position = spot
 		c._last_pos = spot
@@ -214,11 +214,16 @@ func _check_match() -> void:
 	_check(beepis.cast("Q", flashpoint.global_position), "Rail Spike cast")
 	var q: AbilityData = beepis.abilities["Q"]
 	var full: float = beepis.cooldowns["Q"]
-	AbilityRunner.hit(beepis, flashpoint, 10.0, q)
-	_check(_near(beepis.cooldowns["Q"], full - beepis.cooldown_after_haste(q) * 0.5), "Quick Reload: a Voyager hit gives back half the cooldown (%.2f of %.2f)" % [beepis.cooldowns["Q"], full])
-	var after: float = beepis.cooldowns["Q"]
-	AbilityRunner.hit(beepis, flashpoint, 10.0, q)
-	_check(_near(beepis.cooldowns["Q"], after), "only once per cast")
+	var spike: Skillshot = Game.world.get_child(-1)
+	for i in 3:
+		var creep := Unit.new()
+		creep.team = Game.TEAM_RED
+		Game.world.add_child(creep)
+		creep.global_position = beepis.global_position + Vector3(0, 0, 30 + 3 * i)
+		spike.global_position = creep.global_position
+		spike._process(0.0)
+		_check(_near(beepis.cooldowns["Q"], full - i * beepis.cooldown_after_haste(q) * 0.25), "Quick Reload refund after %d enemies" % (i + 1))
+	_check(spike.is_queued_for_deletion(), "Rail Spike stops after three enemies")
 
 	print("\n== Empower carries the talent")
 	flashpoint.stun_time = 0.0
@@ -250,6 +255,35 @@ func _check_match() -> void:
 	beepis.burn_time = 0.0
 	AbilityRunner.hit(flashpoint, beepis, 50.0, flashpoint.abilities["Q"])
 	_check(beepis.burn_time > 0.0 and beepis.burn_dps > 0.0, "Lingering Flame: Vent Flare burns")
+	# Burns land on lane minions and jungle monsters too, tick them down and
+	# reach the online client through the snapshot's burn flag.
+	var minion := Minion.new()
+	minion.configure("melee", Game.TEAM_BLUE)
+	Game.world.add_child(minion)
+	minion.global_position = spot + Vector3(-6, 0, 3)
+	var cd := CampData.new()
+	cd.display_name = "mite"
+	cd.model_id = "mite"
+	var monster := Monster.new()
+	monster.configure(cd, true)
+	monster.home = spot + Vector3(-6, 0, -3)
+	Game.world.add_child(monster)
+	monster.global_position = monster.home
+	await _frames()
+	for pair in [[minion, "lane minion"], [monster, "jungle monster"]]:
+		var u = pair[0]
+		u.max_hp = 5000.0
+		u.hp = 5000.0
+		AbilityRunner.hit(flashpoint, u, 50.0, flashpoint.abilities["Q"])
+		_check(u.burn_time > 0.0 and u.burn_dps > 0.0, "Lingering Flame burns a %s" % pair[1])
+		_check(StatusFx.extra_flags(u) & StatusFx.FLAG_BURN != 0, "the %s's burn rides the snapshot flags" % pair[1])
+	var mhp: float = minion.hp
+	var mohp: float = monster.hp
+	await get_tree().create_timer(1.2).timeout
+	_check(minion.hp < mhp - 1.0, "the minion takes burn damage (%.0f -> %.0f)" % [mhp, minion.hp])
+	_check(monster.hp < mohp - 1.0, "the monster takes burn damage (%.0f -> %.0f)" % [mohp, monster.hp])
+	minion.queue_free()
+	monster.queue_free()
 	beepis.wounded_time = 0.0
 	AbilityRunner.hit(flashpoint, beepis, 50.0, flashpoint.abilities["W"])
 	_check(beepis.wounded_time > 0.0 and _near(beepis.wound_strength, 0.4), "Searing Bolt: Plasma Bolt cuts healing by 40%")
@@ -287,7 +321,7 @@ func _check_match() -> void:
 		var tip: String = hud._panel._ability_tooltip(beepis.abilities["W"])
 		_check(tip.contains("Twin Thrusters"), "the W tooltip lists Twin Thrusters")
 		var lv: String = hud._panel._level_tooltip()
-		_check(lv.contains("Quick Reload") and lv.contains("half its cooldown"), "the level tooltip lists talents with what they do")
+		_check(lv.contains("Quick Reload") and lv.contains("25%"), "the level tooltip lists talents with what they do")
 	var bot := BotAI.new()
 	bot.champ = coil
 	var tier: TalentTier = coil.talent_tiers()[0]

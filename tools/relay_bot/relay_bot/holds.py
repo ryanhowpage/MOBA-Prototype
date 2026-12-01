@@ -2,7 +2,7 @@
 
 A build can land on main (and even reach the update server) before it is meant
 to go live. While an item is held, Relay Keeper does not announce it: the new
-LIVE build post (item "main"), BETA build post ("beta") or launcher post
+LIVE build post (item "main"), DEV build post ("beta") or launcher post
 ("launcher") waits, and outbox files with LIVE: lines stay in outbox/ when
 "main" is held. Once the time passes, everything that waited posts as normal.
 

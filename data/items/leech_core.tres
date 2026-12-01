@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/leech_core.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "leech_core"
+display_name = "Leech Core"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1550
+recipe = ["ruby_shard", "drain_filament", "amplifying_shard"]
+identity = "Bruiser energy sustain"
+description = "A reactor core that runs on what it takes.\n\nSpell drain heals you for a share of the ability damage you deal (a third for area and over-time hits)."
+unique = true
+ability_power = 35.0
+max_hp = 250.0
+spell_drain = 0.1

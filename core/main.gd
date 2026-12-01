@@ -25,12 +25,17 @@ const SPAWN_SPACING := 2.0
 
 const FIRST_WAVE_DELAY := 5.0
 const WAVE_INTERVAL := 30.0
+## The Spire: from this team size, one bot a team also farms the flank camps.
+const SPIRE_CAMP_BOT_SIZE := 3
 const CANNON_EVERY := 3
 const SPAWN_STAGGER := 0.6
 
 var map_info := {}
 var _wave_timer := FIRST_WAVE_DELAY
 var _wave_count := 0
+## Voyagers per team this match (set by _build_map, also on the server), for
+## ModeRules' per-size wave tables.
+var _map_size := 0
 var _started := false
 var _leave: LeavePrompt = null
 var _env: Environment = null
@@ -38,6 +43,7 @@ var _env: Environment = null
 
 func _ready() -> void:
 	Game.reset()
+	LeavePrompt.preload_menu()
 	if Game.picked_champion == null:
 		var select := ChampionSelect.new()
 		select.setup = SETUP
@@ -67,6 +73,7 @@ func _start_match() -> void:
 	Game.team_count = SETUP.team_count()
 	Game.show_enemy_cooldowns = Game.picked_enemy_cooldowns and Game.enemy_cooldowns_allowed(_team_size(), false)
 	FxDirector.attach(self)
+	CombatText.attach(self)
 	_build_environment()
 	_build_map(_team_size())
 
@@ -129,6 +136,7 @@ func _start_match() -> void:
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
 	_started = true
+	add_to_group(AudioSettings.LEAVE_GROUP)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -136,27 +144,66 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _started and Keybinds.pressed(event, "champion_select"):
 		Game.picked_champion = null
 		get_tree().reload_current_scene()
-	# Esc: back to the main menu (asks first during a match).
+	# Esc: back to the main menu before the match starts. In a match it opens
+	# Settings (Leave Match is a button there); open panels, the shop and
+	# targeting see Esc first and close or cancel instead.
 	elif event.is_action_pressed("main_menu") and _leave == null:
 		get_viewport().set_input_as_handled()
 		if not _started:
 			_to_main_menu()
 			return
-		_leave = LeavePrompt.new()
-		_leave.message = "Quit this match and go back to the main menu?"
-		_leave.confirmed.connect(_to_main_menu)
-		_leave.tree_exited.connect(func() -> void: _leave = null)
-		add_child(_leave)
+		Audio.toggle_settings()
 
 
-func _to_main_menu() -> void:
+## Settings > Leave Match: back to the main menu. If the menu can't be
+## loaded, the leave box comes up saying why, with Quit To Desktop.
+func leave_match() -> void:
+	if _to_main_menu():
+		return
+	open_leave_prompt()
+	if _leave != null:
+		_leave.fail()
+
+
+## Settings > Quit To Desktop.
+func quit_to_desktop() -> void:
+	get_tree().quit()
+
+
+## Settings > Leave Match's tooltip.
+func leave_note() -> String:
+	return "Back to the main menu. The match ends."
+
+
+## The leave box (Leave Match, Quit To Desktop, Stay); shown by leave_match()
+## when the main menu can't be loaded.
+func open_leave_prompt() -> void:
+	if _leave != null or not _started:
+		return
+	_leave = LeavePrompt.new()
+	_leave.message = "Quit this match and go back to the main menu?"
+	_leave.confirmed.connect(func() -> void:
+		if not _to_main_menu():
+			_leave.fail())
+	_leave.tree_exited.connect(func() -> void: _leave = null)
+	add_child(_leave)
+
+
+## Back to the main menu. False if the menu can't be loaded (the game's
+## files changed while it ran); the leave box then offers Quit to Desktop.
+func _to_main_menu() -> bool:
+	if not LeavePrompt.go_to_menu(get_tree()):
+		return false
 	Game.picked_champion = null
-	get_tree().change_scene_to_file.call_deferred("res://menu.tscn")
+	return true
 
 
 func _physics_process(delta: float) -> void:
 	if Game.game_over or not _started:
 		return
+	# The Spire's Beacon: no team systems there to tick it.
+	if Game.team_systems == null and Game.reactor() != null:
+		Game.reactor().tick(delta)
 	_wave_timer -= delta
 	if _wave_timer <= 0.0:
 		_wave_timer = WAVE_INTERVAL
@@ -172,6 +219,7 @@ func _physics_process(delta: float) -> void:
 ## online client with `systems` false (it only draws the map; the server runs
 ## camps, ruins and drones).
 func _build_map(size: int, systems := true, map := "") -> void:
+	_map_size = size
 	if map == "" and Game.team_count == 3:
 		map = MatchSetup.MAP_DELTA
 	Game.map_id = MatchSetup.checked_map(map, size)
@@ -219,9 +267,16 @@ func _new_bot(champ, slot: int) -> BotAI:
 ## Where the bot in `team`'s slot `slot` plays: a lane index or
 ## MatchSetup.LANE_JUNGLE. The select screen's pick wins; "Auto" uses the map
 ## data's bot_lanes (positionless: only a starting spread, never a role). The
-## single-lane map has no jungle, so everyone plays its one lane there.
+## single-lane map plays its one lane (see below for its flank camps).
 func _bot_route(team: int, slot: int) -> int:
 	if Game.lanes.size() <= 1:
+		# The Spire: everyone plays its one lane, except that at 3v3 and up the
+		# last bot of each team also farms the two flank camps (a JungleAI,
+		# which falls back to the lane when they are down). Only a starting
+		# spread, never a role.
+		var size := _map_size if _map_size > 0 else _team_size()
+		if size >= SPIRE_CAMP_BOT_SIZE and slot == size - 1 and not Game.map_info.get("camps", []).is_empty():
+			return MatchSetup.LANE_JUNGLE
 		return 0
 	var picks: Array = Game.picked_bot_lanes[team] if team < Game.picked_bot_lanes.size() else []
 	var route: int = picks[slot] if slot < picks.size() and picks[slot] != null else MatchSetup.LANE_AUTO
@@ -282,15 +337,25 @@ func _spawn_champion(d: ChampionData, team: int, offset := Vector3.ZERO) -> Cham
 
 func _spawn_wave() -> void:
 	_wave_count += 1
+	var rules := Game.mode_rules()
+	var size := _map_size if _map_size > 0 else _team_size()
 	var kinds := ["melee", "melee", "melee"]
-	if _wave_count % CANNON_EVERY == 0:
+	var cannon_every := ModeRules.by_size(rules.cannon_every_by_size, size, CANNON_EVERY)
+	if _wave_count % maxi(cannon_every if cannon_every > 0 else CANNON_EVERY, 1) == 0:
 		kinds.append("cannon")
 	kinds.append_array(["caster", "caster", "caster"])
+	# Bigger teams on one lane (The Spire): extra minions so the wave still
+	# feeds everyone (ModeRules.wave_extra_minions). Casters first, then melee.
+	for i in ModeRules.by_size(rules.wave_extra_minions, size, 0):
+		kinds.append("caster" if i % 2 == 0 else "melee")
 	for team in Game.alive_teams():
 		# Reinforced Wave team buff: this whole wave (every lane) comes out stronger.
 		var mults := {}
 		if Game.team_systems != null:
 			Game.team_systems.take_reinforced_wave(team, mults)
+		elif Game.reactor() != null:
+			# The Spire's Beacon empowers its holder's next waves.
+			Game.reactor().take_wave(team, mults)
 		for li in Game.lanes.size():
 			# Triangle: each base sends waves down its own two lanes only.
 			if not Game.lanes[li].has_team(team):
@@ -315,10 +380,14 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	var enemy := lane.enemy_of(team)
 	var layout: MapLayout = TRIANGLE if Game.team_count == 3 else THREE_LANE
 	var final_duel: bool = Game.mode_rules().final_duel_super_minions and Game.in_final_duel()
-	if lane.gate_down[enemy] or final_duel:
+	if lane.gate_down[enemy] or final_duel or Game.in_overtime():
 		m.make_super(layout.super_minion_hp_mult, layout.super_minion_damage_mult)
 	if not mults.is_empty():
 		m.reinforce(mults["hp"], mults["damage"])
+	# Per-mode lane gold (ModeRules.minion_gold_mult; The Delta pays more).
+	var gold_mult: float = Game.mode_rules().minion_gold_mult
+	if gold_mult != 1.0:
+		m.gold_value = int(round(m.gold_value * gold_mult))
 	add_child(m)
 	var spawns: Array = map_info[team]["minion_spawns"]
 	var spawn: Vector3 = spawns[lane_index]
@@ -335,6 +404,9 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
 	sun.shadow_enabled = true
+	# The camera never sees more than ~60 m of ground, so spend the shadow
+	# map there: sharper shadow edges with less stair-stepping.
+	sun.directional_shadow_max_distance = 70.0
 	sun.light_color = Color(0.78, 0.84, 1.0)
 	sun.light_energy = 1.05
 	add_child(sun)

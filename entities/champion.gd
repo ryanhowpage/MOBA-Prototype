@@ -34,6 +34,8 @@ var gold_carry := 0.0
 var cs := 0
 var kills := 0
 var deaths := 0
+## Ansible's Paired: the ally her abilities buffed last (CrewPassives).
+var link_partner = null
 ## Enemy champion kills this champion helped with (see Game._assisters).
 var assists := 0
 ## Gold on this champion's head for its current kill streak (BountyRules),
@@ -57,6 +59,28 @@ var lifesteal := 0.0
 ## Heals and shields this champion gives other champions are this much
 ## stronger (0.08 = 8%). From items.
 var heal_shield_power := 0.0
+## Spell drain: heals this share of ability damage dealt (area and
+## damage-over-time hits heal SPELL_DRAIN_AREA_SHARE of it). From items.
+var spell_drain := 0.0
+const SPELL_DRAIN_AREA_SHARE := 1.0 / 3.0
+## Harmonic Conduit (an ally's item): until this match time, your basic
+## attacks deal conduit_damage bonus energy damage on hit.
+var conduit_until := 0.0
+var conduit_damage := 0.0
+## Starlight Censer (an enemy's item): who marked this champion, until when,
+## and which of their allies already healed off this mark.
+var censer_by = null
+var censer_until := 0.0
+var censer_healed: Array = []
+## Item burns (Igniter Cell, Thermite Codex, Pyre Matrix): their own slot,
+## separate from Thermite Tag's burn. Energy damage in half-second ticks.
+var item_burn_dps := 0.0
+var item_burn_time := 0.0
+var item_burn_source = null
+var _item_burn_tick := 0.0
+## Whether the hit this champion just landed was an attack crit (read by
+## _on_attack_landed, after the crit flag is cleared).
+var _last_hit_crit := false
 ## heal_near_target passive: when each ally (instance id) can next be healed
 ## by it, in match time, and whether the passive's own heal is running.
 var _passive_heal_ready := {}
@@ -83,6 +107,13 @@ var talent_picks := {}
 ## StatPointOption id -> points spent on it (leftover skill points, see
 ## data/stat_points.tres).
 var stat_point_picks := {}
+## Forge Cores (ForgeRules, data/forge_rules.tres): option id -> normal picks,
+## option id -> Overcharged picks, Cores bought, and the two stats on offer
+## from the last Core ([{"id", "over"}], empty once picked).
+var forge_picks := {}
+var forge_over := {}
+var forge_bought := 0
+var forge_offer: Array = []
 var cooldowns := {}       ## key -> seconds left (with charges: until the next charge)
 ## key -> charges ready, for abilities that hold more than one (AbilityData.charges).
 var charges := {}
@@ -106,12 +137,8 @@ var spell_cooldowns: Array = [0.0, 0.0]
 var seen_spells := {}
 ## Why the last use_spell call did nothing ("" if it worked), for the HUD.
 var last_spell_error := ""
-## Thermite Tag: damage per second, seconds left, and who placed it.
-var burn_dps := 0.0
-var burn_time := 0.0
-var burn_source = null
-var burn_damage_type := DMG_KINETIC
-var _burn_tick := 0.0
+## Burn state (burn_dps, burn_time, burn_source...) lives on Unit so minions
+## and jungle monsters burn too; a champion ticks it in its own _simulate.
 
 ## Wards this champion has placed that are still standing, oldest first.
 var placed_wards: Array = []
@@ -147,6 +174,20 @@ var relic_counter := 0
 var relic_stack := 0.0
 ## Phase Drive: hidden until this match time (0 when not hidden).
 var phase_until := 0.0
+## Light and mirrors (Photon, Albedo, Mirage; BETA). Seconds left on each:
+## Mirror Plate's reflect (the next enemy skillshot turns around), Fade's
+## ghosting (skillshots pass through), Shimmer's veil (hidden, untargetable)
+## and Focus (attacks bounce off mirrors mirror_focus_bounces more times).
+var reflect_time := 0.0
+var reflect_ability: AbilityData = null
+var ghost_time := 0.0
+var veil_time := 0.0
+var mirror_focus_time := 0.0
+var mirror_focus_bounces := 0
+## Shimmer (passive "ally_lethal"): ally -> match time this champion last
+## shielded it, and ally -> match time it can be saved again.
+var _shimmer_shielded := {}
+var _shimmer_ready := {}
 ## The relay cell this champion carries (5v5), or null. Slows, blocks recall.
 var carried_cell = null
 var channel_time := 0.0
@@ -158,6 +199,10 @@ var _channel_done := Callable()
 var empower_time := 0.0
 ## Spellblade passive: seconds left on the charged next attack (0 when none).
 var spellblade_time := 0.0
+## Beepis's Courier's Rhythm (passive effect double_shot): seconds left
+## on the charge a cast gives; the next attack fires twice and spends it.
+## StatusFx draws it as "rhythm".
+var double_shot_time := 0.0
 ## The empower ability waiting on the next attack, so its talent effects
 ## (stun, slow, drain...) land with it; then queued until that attack lands.
 var empower_ability: AbilityData = null
@@ -181,10 +226,48 @@ var permanent_max_hp := 0.0
 var passive_stacks := 0
 var passive_stack_left := 0.0
 var charged_until := 0.0
+## Tachyon: the next auto-attack is a Pre-fire (Step Back), and Causality
+## Loop's replays (AbilityData kind "replay") run for loop_time seconds.
+var prefire_ready := false
+var loop_time := 0.0
+var replay_ability: AbilityData = null
+## Quasar: the lens her next beam bends at (LensEffect, Lensing), the beam she
+## is channeling (BeamEffect, kind "channel_beam") with where she is aiming it
+## and the seconds left on it, and when Feed can next add a charge.
+var lens_node = null
+var beam_node = null
+var beam_aim := Vector3.ZERO
+var beam_channel_left := 0.0
+## Lagrange's Transfer Orbit wind-up (OrbitKit): seconds left (rooted, no
+## attacks or casts), what it lands beside, the ability and its landing ring.
+var orbit_windup := 0.0
+var orbit_target = null
+var orbit_ability: AbilityData = null
+var orbit_zone = null
+var _feed_ready_at := 0.0
+## 1 while Quasar's core is fully fed (Feed at full charge), else 0.
+var fed_full := 0.0
+## Solstice: 1 in Night stance (0 is Day), and the seconds left on her dual
+## stance (Solstice, kind "dual_stance"). Statuses loop_time, fed_full,
+## night_stance and dual_time ride in snapshot flags2 (StatusFx.FLAGS2), so
+## puppets online show them too.
+var night_stance := 0.0
+var dual_time := 0.0
+## Mass Shell (AbilityData.shield_burst_share): the shield ability whose
+## leftover bursts when the shield runs out, and the match time it must run
+## out by (a longer shield from someone else doesn't count).
+var shell_burst: AbilityData = null
+var shell_burst_until := 0.0
+## Event Horizon exposure in seconds, tracked separately for each enemy.
+var _aura_exposure := {}
 ## Field samples (PassiveData "Field samples"): how many this champion's
 ## team has collected for it, and the match time the next one drifts in.
 var samples_collected := 0
 var _sample_next := -1.0
+## Sample Rush (PassiveData.sample_rush_move_pct): stacks of bonus move
+## speed from samples, and seconds left before they all wear off.
+var sample_rush_stacks := 0
+var sample_rush_left := 0.0
 ## Charged Glove bonuses waiting for the attack that carries them to land.
 var _charged_landing: Array = []
 ## Lifesteal surge (AbilityData.lifesteal_buff_pct): extra lifesteal until
@@ -203,6 +286,26 @@ var _dash_target := Vector3.ZERO
 var _dash_speed := 0.0
 ## Called once when the current dash reaches its destination (engage dashes).
 var _dash_arrive := Callable()
+## Runs every step of the current dash (Long Burn looks for a Voyager to hit).
+var dash_step := Callable()
+var _dash_heal: AbilityData
+var _dash_healed_units := {}
+## Frost Shell (expire_slow_pct): the shield ability and when its chill pulses.
+var frost_shell: AbilityData = null
+var frost_shell_at := 0.0
+## Waypoint: the marker this champion can blink to (a Construct), or null.
+var _waypoint = null
+## Coma (passive effect "momentum_frost"): frost is built, and the next
+## ability slows more. _coma_time is how long it has moved straight so far.
+## 1 while frost is built, 0 otherwise (a number so the snapshot's FLAGS2
+## carries it: StatusFx "frosted").
+var coma_frost := 0.0
+var _coma_time := 0.0
+var _coma_gap := 0.0
+var _coma_dir := Vector3.ZERO
+## Flux (passive trigger "flux"): which cast already added its stack.
+var _cast_serial := 0
+var _flux_counted := -1
 
 ## Approximate movement per second, used by the bot to lead its skillshots.
 var velocity := Vector3.ZERO
@@ -263,12 +366,50 @@ var _escort_ready := {}
 ## (AbilityData.recast_window: Orbital Swap).
 var _recast_until := {}
 var _model_was_dashing := false
+## Capcom's Manifest: which crate type Drop Crate calls next (0 heal, 1
+## shield, 2 speed; index into Pickup.KINDS).
+var supply_next := 0
+## Accretor's Accrete: seconds until the next piece of debris can drop.
+var _debris_ready_at := 0.0
+## Rover's Treads: 0..1, how much of the moving armor is up right now.
+var treads := 0.0
+var _treads_still := 0.0
 var _model_primed := false
 ## Seconds of death animation left (ChampionModel.DEATH_TIME): the body stays
 ## drawn while it falls, its bars and labels hidden, then hides.
 var _death_anim_left := 0.0
 ## Overlays (bars, labels, status looks) hidden while the death plays.
 var _death_hidden: Array = []
+## Oort's Belt (passive effect "orbit_belt"): the shards circling this
+## champion or an ally it lent them to. Null for everyone else.
+var belt: OrbitBelt = null
+## Cinder's Burnout: the next dash's afterburn trail lasts this long instead
+## of the passive's duration (0 = the passive's).
+var trail_override := 0.0
+## Allies this champion's buffs are on, unit -> match time they end (Gyre's
+## Pressure Front measures from them).
+var _buffed := {}
+## Duelists (abilities/duel_kits.gd). Orbit Lock: the enemy this champion is
+## tethered to, seconds left and the extra damage it deals to it.
+var lock_target = null
+var lock_time := 0.0
+var lock_amp := 0.0
+## Heat Flare: seconds left of the burn around this champion.
+var flare_time := 0.0
+var flare_ability: AbilityData = null
+var flare_damage := 0.0
+var flare_tick := 0.0
+## Parsec Jump: seconds left in the air, and where it lands.
+var jump_time := 0.0
+var jump_dest := Vector3.ZERO
+var _dash_from := Vector3.ZERO
+## Roadmap Voyagers (BETA): Sable's marks can be paused while Dead of Night
+## spends them; Ferrite's Ferrous Skin resists and Polarity Shield window.
+var marks_paused := false
+var ferrous_resist := 0.0
+var _ferrous_left := 0.0
+var magnet_shield: AbilityData = null
+var magnet_shield_until := 0.0
 
 
 func apply_data(d: ChampionData, t: int) -> void:
@@ -278,7 +419,8 @@ func apply_data(d: ChampionData, t: int) -> void:
 	stats = MatchStats.new()
 	unit_name = d.display_name
 	inventory = Inventory.new(self)
-	gold = Shop.starting_gold()
+	# Plus the mode's bonus (ModeRules.starting_gold_bonus; The Spire adds some).
+	gold = Shop.starting_gold() + Game.mode_rules().starting_gold_bonus
 	attack_range = d.attack_range
 	sight_radius = d.sight_radius
 	windup_fraction = d.windup_fraction
@@ -302,6 +444,8 @@ func _ready() -> void:
 	bar_priority = 10
 	super._ready()
 	Game.unit_died.connect(_on_any_unit_died)
+	if data != null and data.passive != null and data.passive.effect == "orbit_belt" and belt == null:
+		belt = OrbitBelt.attach(self, data.passive)
 	if data != null and data.pet != null and not puppet:
 		_spawn_pet.call_deferred()
 
@@ -343,6 +487,27 @@ func add_permanent_health(amount: float) -> void:
 	recalculate_stats()
 
 
+## True when this Voyager's kit scales with Pace (the stats panel shows it).
+func uses_pace() -> bool:
+	if data == null:
+		return false
+	if data.passive != null and data.passive.toll_pace_ratio > 0.0:
+		return true
+	for a in data.abilities:
+		if a != null and (a.pace_ratio > 0.0 or a.line_burst_pace_ratio > 0.0):
+			return true
+	return false
+
+
+## Pace (Meridian's scaling stat): move speed right now above the level-1
+## base, x 100. Boots (+0.7 m/s) are 70 Pace; level growth, items and haste
+## all count, and a slow can take it down to 0, never below.
+func pace() -> float:
+	if data == null:
+		return 0.0
+	return maxf(0.0, current_move_speed() - data.move_speed) * 100.0
+
+
 ## Kinetic Resist plus Energy Resist above this champion's base for its
 ## level (items, talents, Halo Field and the like).
 func bonus_resists() -> float:
@@ -352,6 +517,82 @@ func bonus_resists() -> float:
 	var ka := maxf(0.0, armor - (data.armor + data.armor_per_level * lv))
 	var ea := maxf(0.0, energy_resist - (data.energy_resist + data.energy_resist_per_level * lv))
 	return ka + ea + 2.0 * bonus_resist()
+
+
+## Bonus Kinetic Resist and Energy Resist right now: timed bonuses (Halo
+## Field, Dense) plus Rover's Treads while moving and Ferrite's Ferrous Skin.
+func bonus_resist() -> float:
+	var b := super.bonus_resist() + ferrous_resist
+	if treads > 0.0 and data != null and data.passive != null and data.passive.effect == "treads":
+		b += treads * data.passive.amount_for(self)
+	return b
+
+
+## Rover's Treads: the moving armor builds up over `stack_duration` seconds
+## of moving and fades over `duration` seconds once stopped. A dash or a
+## charge counts as moving; being rooted or stunned does not.
+func _tick_treads(delta: float) -> void:
+	var p: PassiveData = data.passive
+	var moving: bool = (Vector3(velocity.x, 0.0, velocity.z).length() > 0.6 or dashing) and not is_rooted() and not is_stunned()
+	if moving:
+		_treads_still = 0.0
+		treads = minf(1.0, treads + delta / maxf(p.stack_duration, 0.05))
+	else:
+		_treads_still += delta
+		treads = maxf(0.0, treads - delta / maxf(p.duration, 0.05))
+
+
+## Accretor's Accrete: an enemy ability landed near `near_pos`; drop a piece
+## of debris between it and this champion (one per passive cooldown, at most
+## `count` lying around).
+func drop_debris(near_pos: Vector3) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or not alive or Game.world == null or Game.match_time < _debris_ready_at:
+		return
+	if Pickup.owned_by(self, ["debris"]).size() >= maxi(p.count, 1):
+		return
+	_debris_ready_at = Game.match_time + maxf(p.cooldown, 0.1)
+	var from := Vector3(near_pos.x, 0.0, near_pos.z)
+	var me := Vector3(global_position.x, 0.0, global_position.z)
+	var side := randf_range(-1.0, 1.0)
+	var away := (from - me)
+	if away.length() < 0.3:
+		away = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	away = away.normalized()
+	var spot := me + away.rotated(Vector3.UP, side * 1.2) * randf_range(1.6, 3.0)
+	var k := Pickup.new()
+	k.kind = "debris"
+	k.team = team
+	k.dropper = self
+	k.only_owner = true
+	k.duration = p.stack_duration
+	k.pickup_radius = 0.8
+	k.fx_style = "passive:" + FxCatalog.champion_id(self)
+	k.apply = func(u, _k: Pickup): u.collect_debris()
+	Game.world.add_child(k)
+	k.global_position = Game.push_out_of_rocks(Game.clamp_to_map(spot), 0.4) as Vector3
+	Game.emit_fx("passive", self, null, {"effect": "accrete_drop"})
+
+
+## Accretor walks over (or Gathers) a piece of debris: a shield of
+## max_hp_ratio of max health per piece, stacking up to `count` pieces, for
+## `duration` seconds.
+func collect_debris() -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or not alive:
+		return
+	var per := p.amount_for(self)
+	if passive_stacks >= maxi(p.count, 1):
+		# Full: the shield just lasts longer.
+		shield_time = maxf(shield_time, p.duration)
+	else:
+		passive_stacks += 1
+		shield += per
+		shield_time = maxf(shield_time, p.duration)
+		MatchStats.record_shield(self, self, per)
+		Game.emit_fx("shield_gain", self, null, {"source": self, "amount": per})
+	passive_stack_left = p.duration
+	Game.emit_fx("passive", self, null, {"effect": "accrete"})
 
 
 ## Health above this champion's base for its level.
@@ -651,7 +892,7 @@ func _process(delta: float) -> void:
 	if _cd_label != null:
 		_cd_label.text = _seen_cooldown_text()
 	if _stasis_shell != null:
-		_stasis_shell.visible = alive and in_stasis()
+		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
@@ -741,7 +982,7 @@ func _status_text() -> String:
 		return "  guarded"
 	if is_jammed():
 		return "  jammed"
-	if burn_time > 0.0:
+	if burn_time > 0.0 or item_burn_time > 0.0:
 		return "  burning"
 	return ""
 
@@ -776,6 +1017,10 @@ func _simulate(delta: float) -> void:
 		inventory.tick(delta)
 	for i in spell_cooldowns.size():
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
+	# Ability cooldowns and charges keep running while dead, like spells and items.
+	for k in cooldowns.keys():
+		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
+	_tick_charges()
 	if not alive:
 		# Last team standing: a knocked-out team never comes back.
 		if Game.is_eliminated(team):
@@ -790,17 +1035,42 @@ func _simulate(delta: float) -> void:
 	_last_pos = global_position
 	_tick_relic_state()
 
-	for k in cooldowns.keys():
-		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
-	_tick_charges()
+	if data != null and data.passive != null and data.passive.recharge_bonus > 0.0 \
+			and cooldowns.has(data.passive.recharge_key) and TrailZone.on_own_trail(self):
+		# Afterburn: standing in your own trail recharges Re-entry faster.
+		var rk: String = data.passive.recharge_key
+		cooldowns[rk] = maxf(0.0, cooldowns[rk] - delta * passive_value("recharge_bonus"))
 	_tick_charge(delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
+	_tick_light(delta)
 	if data != null and data.passive != null and data.passive.sample_interval > 0.0:
 		_tick_samples()
+	if sample_rush_left > 0.0:
+		sample_rush_left -= delta
+		if sample_rush_left <= 0.0 or not alive:
+			sample_rush_left = 0.0
+			sample_rush_stacks = 0
 	if data != null and data.passive != null and data.passive.effect in ["toward_haste", "repairs", "escort_aura"]:
 		_tick_aura(delta)
+	if data != null and data.passive != null and data.passive.slow_aura_radius > 0.0:
+		_tick_slow_aura(delta)
+	if data != null and data.passive != null and data.passive.effect == "momentum_frost":
+		_tick_coma(delta)
+	if frost_shell != null and Game.match_time >= frost_shell_at:
+		var fs := frost_shell
+		frost_shell = null
+		AbilityRunner.frost_pulse(self, fs)
+	if data != null and data.passive != null and data.passive.effect == "treads":
+		_tick_treads(delta)
+	if passive_stacks > 0 and shield <= 0.0 and data != null and data.passive != null and data.passive.effect == "accrete":
+		# The debris shield broke or ran out: the pieces fall away.
+		passive_stacks = 0
+	if data != null and data.passive != null and data.passive.effect == "paired":
+		CrewPassives.tick_paired(self)
+	if data != null and data.passive != null and data.passive.effect == "ferrous_skin":
+		_tick_ferrous(delta)
 	if _phase_at >= 0.0 and Game.match_time >= _phase_at:
 		_phase_at = -1.0
 		if not _enemy_within(2.5):
@@ -814,6 +1084,10 @@ func _simulate(delta: float) -> void:
 		_tick_burn(delta)
 		if not alive:
 			return
+	if item_burn_time > 0.0:
+		_tick_item_burn(delta)
+		if not alive:
+			return
 
 	if amplify_time > 0.0:
 		amplify_time = maxf(0.0, amplify_time - delta)
@@ -824,6 +1098,8 @@ func _simulate(delta: float) -> void:
 
 	if spellblade_time > 0.0:
 		spellblade_time = maxf(0.0, spellblade_time - delta)
+	if double_shot_time > 0.0:
+		double_shot_time = maxf(0.0, double_shot_time - delta)
 	if empower_time > 0.0:
 		empower_time -= delta
 		if empower_time <= 0.0:
@@ -837,6 +1113,7 @@ func _simulate(delta: float) -> void:
 			var was_full: bool = passive_stacks >= maxi(data.passive.count, 1) if data != null and data.passive != null else false
 			passive_stacks = 0
 			passive_stack_left = 0.0
+			fed_full = 0.0
 			if was_full:
 				# Online, other players' puppets drop the charged look on this.
 				Game.emit_fx("passive", self, null, {"effect": "charged_off"})
@@ -844,6 +1121,12 @@ func _simulate(delta: float) -> void:
 	if at_fountain():
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
 		mana = minf(max_mana, mana + max_mana * 0.12 * delta)
+
+	if lock_time > 0.0 or flare_time > 0.0:
+		DuelKits.tick(self, delta)
+	if jump_time > 0.0:
+		_tick_long_jump(delta)
+		return
 
 	if dashing:
 		_tick_dash(delta)
@@ -870,12 +1153,41 @@ func _simulate(delta: float) -> void:
 				done.call()
 		return
 
+	if loop_time > 0.0:
+		loop_time = maxf(0.0, loop_time - delta)
+	if dual_time > 0.0:
+		dual_time = maxf(0.0, dual_time - delta)
+		if dual_time <= 0.0:
+			# Back to one stance: a flash in its colors.
+			Game.emit_fx("passive", self, null, {"effect": stance_name()})
+
+	# Held Fast (Lagrange): less damage taken per enemy Voyager nearby.
+	passive_damage_cut = OrbitKit.held_fast(self) if data != null and data.passive != null \
+		and data.passive.effect == "station_keeping" else 0.0
+	if orbit_windup > 0.0 and OrbitKit.tick_windup(self, delta):
+		# Winding up Transfer Orbit: rooted, no attacks (timers still tick).
+		move_target = null
+		attack_target = null
+
+	if beam_channel_left > 0.0:
+		# Channeling a beam (Quasar): rooted, no attacks; a stun, silence,
+		# knock-up or stasis ends it.
+		beam_channel_left -= delta
+		if is_stunned() or is_silenced() or knocked or in_stasis() or beam_node == null or not is_instance_valid(beam_node):
+			end_beam_channel()
+		elif beam_channel_left > 0.0:
+			return
+		else:
+			beam_channel_left = 0.0
+
 	super._simulate(delta)
 
 
 ## Carrying a relay cell slows you (TeamRules.carrier_slow).
 func current_move_speed() -> float:
 	var s := super.current_move_speed()
+	if s > 0.0 and sample_rush_left > 0.0 and sample_rush_stacks > 0:
+		s *= 1.0 + sample_rush_move_pct()
 	if carried_cell != null and Game.rules != null:
 		s *= 1.0 - Game.rules.carrier_slow
 	return s
@@ -886,15 +1198,20 @@ func at_fountain() -> bool:
 
 
 ## True when the shop lets this champion buy, sell and undo: inside their own
-## fountain, or anywhere while dead and waiting to respawn.
+## fountain, or anywhere while dead and waiting to respawn (and anywhere in
+## the Practice Range with Free items on).
 func can_shop() -> bool:
-	return not alive or at_fountain()
+	return not alive or at_fountain() or (is_player and Game.practice != null and Game.practice.shop_anywhere())
 
 
 # ---------------------------------------------------------------- orders
 
 func order_move(p: Vector3) -> void:
-	if not alive or dashing:
+	if not alive or dashing or orbit_windup > 0.0:
+		return
+	if is_beam_channeling():
+		# Channeling a beam roots you: a move order steers the beam instead.
+		beam_aim = p
 		return
 	cancel_recall()
 	cancel_attack()
@@ -903,7 +1220,10 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
-	if not alive or dashing or t == null:
+	if not alive or dashing or t == null or orbit_windup > 0.0:
+		return
+	if is_beam_channeling():
+		beam_aim = t.global_position
 		return
 	cancel_recall()
 	if attack_target == t:
@@ -966,7 +1286,13 @@ func order_place_ward(p: Vector3) -> bool:
 	var here := Vector3(global_position.x, 0.0, global_position.z)
 	if Game.flat_dist(here, dest) > reach:
 		dest = here + (dest - here).normalized() * reach
+	# Never inside a solid block, wall or rock, where it would see nothing.
+	dest = Game.push_out_of_rocks(dest, 0.3, here)
 	inventory.ward_charges -= 1
+	if it.effect == "sweeper":
+		_launch_sweep(dest, it)
+		inventory_changed.emit(self)
+		return true
 	stats.wards_placed += 1
 	var w := Ward.new()
 	w.configure(team, self, it)
@@ -986,7 +1312,7 @@ func order_place_ward(p: Vector3) -> bool:
 ## item's place_range). Placing more than its max_active removes the oldest.
 func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 	var it := Shop.get_item(item_id)
-	if Game.world == null or inventory == null or it == null or it.effect != "null_ward" \
+	if Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
 			or inventory.why_cannot_use(it) != "":
 		Game.emit_fx("order_failed", self)
 		return false
@@ -997,6 +1323,11 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 		dest = here + (dest - here).normalized() * reach
 	dest = Game.push_out_of_rocks(dest, 0.3, here)
 	inventory.take_one(inventory.find_slot_with(it.id, []))
+	inventory._undo.clear()
+	if it.effect == "sweep":
+		_launch_sweep(dest, it)
+		inventory.notify_changed()
+		return true
 	stats.wards_placed += 1
 	var b := NullBuoy.new()
 	b.configure(team, self, it)
@@ -1011,11 +1342,27 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 	return true
 
 
+## Seconds a recall takes in this match: ModeRules.recall_time (8 s, The
+## Spire 6 s). RECALL_TIME is the default.
+static func recall_time() -> float:
+	return Game.mode_rules().recall_time
+
+
+## A sweep (Sweep Flare, Sweeper Lens) at `dest`: a scan probe that, after
+## arm_delay, sees every enemy unit and ward in `radius` with true sight for
+## `duration` seconds and jams the wards it sees.
+func _launch_sweep(dest: Vector3, it: ItemData) -> void:
+	var probe := ScanProbe.new()
+	probe.configure(team, it.param("radius", 6.0), it.param("arm_delay", 0.25), it.param("duration", 4.0))
+	Game.world.add_child(probe)
+	probe.global_position = dest
+
+
 func start_recall() -> void:
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
 	stop()
-	recall_left = RECALL_TIME
+	recall_left = recall_time()
 	Game.emit_fx("recall_start", self)
 
 
@@ -1063,10 +1410,12 @@ func is_recalling() -> bool:
 func can_cast(key: String) -> bool:
 	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
 		return false
-	if ranks.get(key, 0) <= 0 or charging_key == key:
+	if is_taunted():
+		return false
+	if ranks.get(key, 0) <= 0 or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
-	if scatter_time > 0.0:
+	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0:
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		return true
@@ -1115,7 +1464,12 @@ func refund_cooldown_on_hit(a: AbilityData) -> void:
 	if a == null or not _refund_open.get(a.key, false) or not cooldowns.has(a.key):
 		return
 	_refund_open[a.key] = false
-	cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * a.refund_on_hit)
+	refund_cooldown_share(a, a.refund_on_hit)
+
+
+func refund_cooldown_share(a: AbilityData, share: float) -> void:
+	if cooldowns.has(a.key):
+		cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * share)
 
 
 func cast(key: String, target_point: Vector3) -> bool:
@@ -1155,6 +1509,10 @@ func begin_charge(key: String, target_point: Vector3, hold := -1.0) -> bool:
 	expose_from_cloud()
 	Game.emit_fx("charge_start", self, null, {"ability": a, "key": key, "dur": a.charge_time})
 	return true
+
+
+func update_charge_aim(point: Vector3) -> void:
+	charge_point = point
 
 
 func is_charging() -> bool:
@@ -1207,7 +1565,8 @@ func _clear_charge() -> void:
 func _tick_charge(delta: float) -> void:
 	if charging_key == "":
 		return
-	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or dashing:
+	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or dashing or is_taunted() \
+			or (is_grounded() and abilities[charging_key].is_mobility()):
 		cancel_charge()
 		return
 	charge_held += delta
@@ -1219,6 +1578,9 @@ func _tick_charge(delta: float) -> void:
 ## charged copy of it) and makes it happen at `target_point`.
 func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	var pet_was_up := pet_up()
+	_cast_serial += 1
+	if coma_frost > 0.0:
+		a = _coma_boost(a)
 	cancel_recall()
 	cancel_attack()
 	mana -= a.mana_cost
@@ -1231,13 +1593,22 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	_refund_open[key] = a.refund_on_hit > 0.0
 	seen_abilities[key] = true
 	Game.emit_fx("cast", self, null, {"ability": a, "key": key, "point": target_point})
+	if inventory != null:
+		inventory.on_cast(a)
 	expose_from_cloud()
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
 	_dash_origin = global_position if a.kind == "engage_dash" else null
 	_recast_point = target_point
-	AbilityRunner.execute(self, a, target_point)
+	var fed := _spend_feed(a)
+	var was_source = Unit.pending_source
+	Unit.pending_source = a
+	for c in stance_casts(fed):
+		AbilityRunner.execute(self, c, target_point)
+	Unit.pending_source = was_source
+	if a.swaps_stance:
+		swap_stance()
 	if a.kind == "pet_heel":
 		if not pet_was_up:
 			# Rebuilt the pet early: a longer cooldown.
@@ -1295,7 +1666,10 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	if model != null:
 		model.cast_key = ""
 		model.on_cast(a.kind)
+	var was_source = Unit.pending_source
+	Unit.pending_source = a
 	AbilityRunner.execute(self, a, target_point)
+	Unit.pending_source = was_source
 	inventory_changed.emit(self)
 	return true
 
@@ -1394,7 +1768,10 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	if s.kind != "revive" and s.kind != "transit":
 		cancel_recall()
 	var done := func() -> void: start_spell_cooldown(index)
+	var was_source = Unit.pending_source
+	Unit.pending_source = s
 	last_spell_error = SpellRunner.run(self, s, target_point, done)
+	Unit.pending_source = was_source
 	if last_spell_error != "":
 		return false
 	seen_spells[index] = true
@@ -1411,30 +1788,6 @@ func start_spell_cooldown(index: int) -> void:
 	var s := spell(index)
 	if s != null:
 		spell_cooldowns[index] = s.cooldown
-
-
-## Thermite Tag: `total` damage of type `kind` (kinetic unless given) over
-## `duration` seconds from `src`, dealt in half-second ticks. A new burn
-## replaces the old one.
-func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> void:
-	if not alive or duration <= 0.0:
-		return
-	burn_dps = total / duration
-	burn_time = duration
-	burn_source = src
-	burn_damage_type = kind
-	_burn_tick = 0.0
-
-
-func _tick_burn(delta: float) -> void:
-	var step := minf(delta, burn_time)
-	burn_time = maxf(0.0, burn_time - delta)
-	_burn_tick += step
-	if _burn_tick >= 0.5 or burn_time <= 0.0:
-		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
-		var amount := burn_dps * _burn_tick
-		_burn_tick = 0.0
-		take_damage(amount, src, burn_damage_type)
 
 
 ## Revive: back to life in the fountain at once.
@@ -1537,6 +1890,25 @@ func order_stat_point(index: int) -> bool:
 	return true
 
 
+## Takes offer `index` (0 or 1) from the last Forge Core: the stat is ours
+## for the rest of the match.
+func order_forge_pick(index: int) -> bool:
+	if index < 0 or index >= forge_offer.size():
+		return false
+	var o: Dictionary = forge_offer[index]
+	var id: String = o.get("id", "")
+	if ForgeRules.get_rules().find(id) == null:
+		return false
+	var into := forge_over if o.get("over", false) else forge_picks
+	into[id] = int(into.get(id, 0)) + 1
+	forge_offer = []
+	Game.emit_fx("skill_learn", self, null, {"stat": id})
+	recalculate_stats()
+	if inventory != null:
+		inventory.notify_changed()
+	return true
+
+
 ## Total stat points spent.
 func stat_points_spent() -> int:
 	var n := 0
@@ -1630,7 +2002,15 @@ func talents_for(key: String) -> Array:
 ## Called by AbilityRunner when one of this champion's abilities damages `target`.
 func on_ability_hit(target) -> void:
 	note_flock_hit(target)
-	if target != null and is_instance_valid(target) and target.is_champion:
+	_flux_hit(target)
+	_roadmap_hit(target, true)
+	if is_instance_valid(target) and data != null and data.passive != null:
+		if not target.is_champion and not (data.passive.hit_lane_and_jungle and (target is Minion or target.is_monster)):
+			return
+		# Feed adds at most one charge every `cooldown` seconds (a channel
+		# beam's ticks don't fill the core at once).
+		if data != null and data.passive != null and data.passive.effect == "feed_core" and Game.match_time < _feed_ready_at:
+			return
 		_passive_event("ability_hit", target)
 
 
@@ -1640,6 +2020,8 @@ func on_ability_hit(target) -> void:
 func on_support_or_damage(target) -> void:
 	if _in_passive_heal or puppet or target == null or not is_instance_valid(target) or target.is_ward:
 		return
+	if inventory != null and target != self and target.team == team and target.is_champion:
+		inventory.on_support(target)
 	_passive_event("support_or_damage", target)
 
 
@@ -1687,6 +2069,8 @@ func on_takedown(victim) -> void:
 		pet.on_owner_takedown()
 	Relics.on_takedown(self)
 	refund_takedown_cooldowns()
+	if inventory != null:
+		inventory.on_takedown()
 
 
 ## Called by Game when this champion assists on an enemy champion's death.
@@ -1696,6 +2080,8 @@ func on_assist(victim) -> void:
 	if p != null and p.include_assists:
 		_passive_event("takedown", victim)
 	refund_takedown_cooldowns()
+	if inventory != null:
+		inventory.on_takedown()
 
 
 ## takedown_refund talents (kills and assists on enemy champions): each
@@ -1741,6 +2127,9 @@ func _fire_passive(p: PassiveData, target) -> void:
 	if p.effect == "heal_near_target":
 		_heal_near_target(p, target)
 		return
+	if p.effect == "feed_core":
+		_feed(p)
+		return
 	passive_cooldown_left = p.cooldown
 	var eff: String = p.effect
 	if p.has_alternate():
@@ -1753,7 +2142,14 @@ func _fire_passive(p: PassiveData, target) -> void:
 	match eff:
 		"bonus_damage":
 			if t_ok:
-				target.take_damage(amt, self, p.damage_type_id())
+				var before: float = target.hp
+				var dealt: float = target.take_damage(amt, self, p.damage_type_id())
+				if p.heal_share > 0.0:
+					var lost := clampf(before - target.hp, 0.0, dealt)
+					var healed_from := hp
+					heal(lost * p.heal_share * (p.minion_heal_mult if target is Minion else 1.0), self)
+					if hp > healed_from:
+						Game.emit_fx("passive", self, null, {"effect": "molten_heal", "target": target})
 		"slow_target":
 			if t_ok:
 				target.apply_slow(p.slow_pct, p.duration)
@@ -1820,6 +2216,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"mark_target":
 			if t_ok:
 				target.apply_mark(self, p.duration)
+		"double_shot":
+			double_shot_time = p.duration
 		"spellblade":
 			spellblade_time = p.duration
 		"shred_target":
@@ -1833,7 +2231,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 						and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
 					e.take_damage(amt, self, p.damage_type_id())
 	if p.reveal_duration > 0.0 and t_ok:
-		target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
+		target.reveal_to(team, p.reveal_duration)
 
 
 ## Binary Lock (passive "pack_hunt"): a hit on `target` by this champion
@@ -1887,10 +2285,30 @@ func _tick_samples() -> void:
 	FieldSample.drop(self, p.sample_radius)
 
 
-## Called when an ally walks over one of this champion's samples. Abilities
-## are rebuilt, since samples lengthen ranges and unlock milestones.
+## The move speed bonus Sample Rush gives right now (0.1 = +10%).
+func sample_rush_move_pct() -> float:
+	if sample_rush_left <= 0.0 or data == null or data.passive == null:
+		return 0.0
+	return passive_value("sample_rush_move_pct") * sample_rush_stacks
+
+
+## Called when this champion walks over one of its samples. Abilities are
+## rebuilt, since samples lengthen ranges and unlock milestones. It also
+## gains the sample's XP and a Sample Rush stack: the first one starts the
+## timer, one picked up before it runs out adds a stack and more time.
 func add_sample() -> void:
 	samples_collected += 1
+	var p: PassiveData = data.passive if data != null else null
+	if p != null:
+		if p.sample_xp > 0.0:
+			gain_xp(passive_value("sample_xp"))
+		if p.sample_rush_move_pct > 0.0:
+			if sample_rush_left > 0.0 and sample_rush_stacks > 0:
+				sample_rush_stacks = mini(sample_rush_stacks + 1, maxi(p.sample_rush_max_stacks, 1))
+				sample_rush_left = minf(sample_rush_left + p.sample_rush_extend, maxf(p.sample_rush_time_cap, p.sample_rush_duration))
+			else:
+				sample_rush_stacks = 1
+				sample_rush_left = p.sample_rush_duration
 	for k in ability_order:
 		_refresh_ability(k)
 	Game.emit_fx("passive", self, null, {"target": null})
@@ -1909,8 +2327,13 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
-func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
+func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null) -> void:
+	_dash_heal = heal_ability
+	_dash_healed_units.clear()
+	if not puppet and data != null and data.passive != null and data.passive.effect == "afterburn":
+		on_arrive = _afterburn_arrival(on_arrive)
 	note_dash()
+	_dash_from = global_position
 	dashing = true
 	if not Construct.barriers.is_empty():
 		dest = Construct.clip_dash(team, global_position, dest)
@@ -1921,12 +2344,41 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
 	move_target = null
 
 
+## Parsec Jump: leave the ground for `seconds` (in stasis, so untargetable
+## and unable to act; the model flies up instead of showing the stasis
+## shell), then land at `dest`.
+func start_long_jump(dest: Vector3, seconds: float) -> void:
+	note_dash()
+	jump_dest = Game.clamp_near(global_position, dest)
+	jump_time = maxf(seconds, 0.05)
+	enter_stasis(jump_time)
+	attack_target = null
+	move_target = null
+
+
+func _tick_long_jump(delta: float) -> void:
+	jump_time = maxf(0.0, jump_time - delta)
+	if jump_time > 0.0:
+		return
+	var from := global_position
+	global_position = Vector3(jump_dest.x, global_position.y, jump_dest.z)
+	_last_pos = global_position
+	stasis_time = 0.0
+	targetable = true
+	Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
+	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
+	var r: AbilityData = abilities.get("R")
+	if r != null and r.kind == "transfer_orbit":
+		OrbitKit.on_landed(self, r)
+
+
 ## Remembers that this champion just dashed or blinked, and tells enemy
 ## champions near it (passive trigger "enemy_dash").
 func note_dash() -> void:
 	last_dash_at = Game.match_time
 	if puppet:
 		return
+	_roadmap_dash()
 	for u in Game.enemies_of(team):
 		if not (is_instance_valid(u) and u.alive and u.is_champion) or not u.has_method("on_enemy_dash"):
 			continue
@@ -1934,14 +2386,61 @@ func note_dash() -> void:
 
 
 ## An enemy champion started a dash or blink somewhere; fires an "enemy_dash"
-## passive when it is within the passive's radius.
+## passive when it is within the passive's radius (of an ally this champion
+## has buffed, with from_buffed_allies: Gyre's Pressure Front).
 func on_enemy_dash(enemy) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p == null or p.trigger != "enemy_dash":
 		return
-	if Game.flat_dist(global_position, enemy.global_position) > p.radius + enemy.radius:
+	if p.from_buffed_allies:
+		var near := false
+		for u in buffed_allies():
+			if Game.flat_dist(u.global_position, enemy.global_position) <= p.radius + enemy.radius:
+				near = true
+				break
+		if not near:
+			return
+	elif Game.flat_dist(global_position, enemy.global_position) > p.radius + enemy.radius:
 		return
 	_passive_event("enemy_dash", enemy)
+
+
+## Remembers that this champion's buff is on ally `u` for `secs` seconds.
+func note_buffed(u, secs: float) -> void:
+	if u == null or not is_instance_valid(u):
+		return
+	_buffed[u] = maxf(float(_buffed.get(u, 0.0)), Game.match_time + secs)
+
+
+## Living allies this champion's buffs are on right now (a lent belt counts).
+func buffed_allies() -> Array:
+	var out := []
+	for u in _buffed.keys():
+		if not is_instance_valid(u):
+			_buffed.erase(u)
+			continue
+		if float(_buffed[u]) > Game.match_time and u.alive and u.team == team:
+			out.append(u)
+	if belt != null and belt.current_host() != self:
+		var h = belt.current_host()
+		if h != null and is_instance_valid(h) and not out.has(h):
+			out.append(h)
+	return out
+
+
+## Afterburn: wraps a dash's arrival so it also lays a burning trail from
+## where the dash started (Burnout's trail_override lasts longer).
+func _afterburn_arrival(inner: Callable) -> Callable:
+	var from := global_position
+	var secs := trail_override if trail_override > 0.0 else passive_value("duration")
+	trail_override = 0.0
+	return func():
+		if alive:
+			var p: PassiveData = data.passive
+			TrailZone.lay(self, from, global_position, secs, p.trail_width, 0.0, p.amount_for(self),
+				"burn", "passive:" + FxCatalog.champion_id(self), p.damage_type_id())
+		if inner.is_valid():
+			inner.call()
 
 
 ## Starts a lifesteal surge: `pct` more lifesteal for `duration` seconds, then
@@ -1962,20 +2461,53 @@ func _end_surge() -> void:
 	surge_hp_cost = 0.0
 
 
+## Ends the current dash where the champion stands now (its on-arrive still runs).
+func stop_dash() -> void:
+	if dashing:
+		_dash_target = global_position
+
+
 func _tick_dash(delta: float) -> void:
+	var before := global_position
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
 	var d := to.length()
 	var step := _dash_speed * delta
 	if d <= step:
 		global_position = _dash_target
+		if _dash_heal != null:
+			_heal_on_dash_path(before)
+			_dash_heal = null
+			_dash_healed_units.clear()
 		dashing = false
+		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
 		if _dash_arrive.is_valid():
 			var cb := _dash_arrive
 			_dash_arrive = Callable()
 			cb.call()
 	else:
 		global_position += to / d * step
+		if _dash_heal != null:
+			_heal_on_dash_path(before)
 		face_point(_dash_target)
+		if dash_step.is_valid():
+			dash_step.call()
+
+
+func _heal_on_dash_path(before: Vector3) -> void:
+	var a := _dash_heal
+	for u in Game.enemies_of(team):
+		if _dash_healed_units.size() >= a.pass_heal_max:
+			return
+		if not (u.is_champion or u.is_monster or u is Minion) or _dash_healed_units.has(u):
+			continue
+		if AbilityRunner._seg_dist(before, global_position, u.global_position) > a.pass_heal_radius + u.radius:
+			continue
+		_dash_healed_units[u] = true
+		var amount := a.pass_heal + max_hp * a.pass_heal_hp_ratio
+		var previous_hp := hp
+		heal(amount * (a.pass_heal_minion_mult if u is Minion else 1.0), self)
+		if hp > previous_hp:
+			Game.emit_fx("healed", self, null, {"ability": a, "source": self})
 
 
 func _release_attack(t) -> void:
@@ -2026,11 +2558,33 @@ func _release_attack(t) -> void:
 			_hunt_ready[t] = Game.match_time + p.cooldown
 			_hunt_hits.erase(t)
 			Game.emit_fx("passive", self, null, {"target": t})
+	# Tachyon's Pre-fire: every count-th attack (or the one after Step Back)
+	# lands at once, with no projectile to dodge or block.
+	if t != null and is_instance_valid(t) and t.team != team and ((fire and p.effect == "prefire") or prefire_ready):
+		instant_attack = true
+		prefire_ready = false
+		Game.emit_fx("passive", self, null, {"target": t, "effect": "prefire"})
+		if fire and p.effect == "prefire":
+			fire = false
+	# Echo Round and Causality Loop: the attack hits again a beat later.
+	var echoes := []
+	if empower_ability != null and empower_ability.echo_share > 0.0:
+		echoes.append([empower_ability.echo_share, empower_ability.echo_delay, empower_ability])
+	if replay_ability != null and loop_time > 0.0 and replay_ability.replay_share > 0.0:
+		echoes.append([replay_ability.replay_share, replay_ability.echo_delay, replay_ability])
+	attack_echoes = echoes
 	if empower_ability != null:
 		# Melee attacks land inside super._release_attack; shots land later.
 		_empower_landing.append(empower_ability)
 		empower_ability = null
+	var double_shot: bool = not puppet and p != null and p.effect == "double_shot" and double_shot_time > 0.0 \
+			and is_instance_valid(t) and t.team != team and not t.is_ward
+	if double_shot:
+		double_shot_time = 0.0
+		Game.emit_fx("passive", self, null, {"effect": "double_shot_spent"})
 	super._release_attack(t)
+	if double_shot:
+		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
 	Relics.on_attack(self, t)
 	empower_time = 0.0
 	if fire and p.effect != "bonus_damage":
@@ -2039,6 +2593,24 @@ func _release_attack(t) -> void:
 		_fire_passive(p, t)
 	if model != null:
 		model.on_attack()
+
+
+func _fire_second_shot(target_ref: WeakRef, p: PassiveData) -> void:
+	var t = target_ref.get_ref()
+	if not alive or in_stasis() or not is_inside_tree() or not is_instance_valid(Game.world) or Game.game_over \
+			or not is_instance_valid(t) or not t.alive or not t.targetable or t.team == team:
+		return
+	var shot := Projectile.new()
+	shot.crit = Crits.roll_attack(self, t)
+	var damage := _attack_damage_against(t) * p.second_shot_share
+	if shot.crit:
+		damage *= Crits.attack_mult(self)
+	shot.setup(self, t, damage, projectile_speed, data.color_tint.lightened(0.3))
+	shot.damage_type = attack_damage_type
+	shot.follow_up = true
+	Game.world.add_child(shot)
+	shot.global_position = global_position + Vector3.UP * projectile_origin_height
+	Game.emit_fx("passive", self, null, {"target": t, "effect": "double_shot_fire", "dur": double_shot_time})
 
 
 # --------------------------------------------------------- level and death
@@ -2076,6 +2648,27 @@ func _level_up() -> void:
 func add_timed_stats(key: String, stats: Dictionary, seconds: float) -> void:
 	timed_stats[key] = {"stats": stats, "until": Game.match_time + seconds}
 	recalculate_stats()
+
+
+## Key of the jungle camp buff in timed_stats (one camp buff at a time).
+const CAMP_BUFF_KEY := "camp_overclock"
+
+
+## A jungle camp's buff (CampData.buff_id) for killing its monster: the
+## Overclock Sentinel's gives bonus attack speed and ability haste for
+## buff_duration seconds. Killing it again refreshes the timer. Ends on death.
+func grant_camp_buff(d: CampData) -> void:
+	if d == null or d.buff_id == "" or not alive:
+		return
+	var stats := {}
+	if d.buff_attack_speed_pct != 0.0:
+		stats["attack_speed_pct"] = d.buff_attack_speed_pct
+	if d.buff_ability_haste != 0.0:
+		stats["ability_haste"] = d.buff_ability_haste
+	add_timed_stats(CAMP_BUFF_KEY, stats, d.buff_duration)
+	if d.buff_id == "overclock":
+		overclock_time = d.buff_duration
+		Game.emit_fx("overclock_granted", self, global_position, {"duration": d.buff_duration})
 
 
 ## Phase Drive: hidden from enemies (except up close) for `seconds`.
@@ -2133,6 +2726,7 @@ func recalculate_stats() -> void:
 	_add_bonuses(b, buff_stats)
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
+	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()
 	for id in stat_point_picks:
@@ -2152,13 +2746,14 @@ func recalculate_stats() -> void:
 	armor = data.armor + data.armor_per_level * lv + float(b.get("armor", 0.0))
 	energy_resist = data.energy_resist + data.energy_resist_per_level * lv + float(b.get("energy_resist", 0.0))
 	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
-	move_speed = data.move_speed + float(b.get("move_speed", 0.0))
+	move_speed = data.move_speed + data.move_speed_per_level * lv + float(b.get("move_speed", 0.0))
 	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
-	mana_regen = data.mana_regen + float(b.get("mana_regen", 0.0))
+	mana_regen = data.mana_regen + data.mana_regen_per_level * lv + float(b.get("mana_regen", 0.0))
 	ability_power = float(b.get("ability_power", 0.0))
 	ability_haste = float(b.get("ability_haste", 0.0))
 	lifesteal = float(b.get("lifesteal", 0.0))
 	heal_shield_power = float(b.get("heal_shield_power", 0.0))
+	spell_drain = maxf(0.0, float(b.get("spell_drain", 0.0)))
 	armor_pen = clampf(float(b.get("armor_pen", 0.0)), 0.0, MAX_ARMOR_PEN)
 	energy_pen = clampf(float(b.get("energy_pen", 0.0)), 0.0, MAX_ENERGY_PEN)
 	flat_armor_pen = maxf(0.0, float(b.get("flat_armor_pen", 0.0)))
@@ -2171,7 +2766,7 @@ func recalculate_stats() -> void:
 	spell_crit_damage = maxf(0.0, data.spell_crit_damage + float(b.get("spell_crit_damage", 0.0)))
 	tenacity = clampf(float(b.get("tenacity", 0.0)), 0.0, MAX_TENACITY)
 	# Stat points' percent bonuses scale the totals above.
-	max_hp *= 1.0 + float(pct.get("max_hp", 0.0))
+	max_hp *= 1.0 + float(pct.get("max_hp", 0.0)) + float(b.get("max_hp_pct", 0.0))
 	max_mana *= 1.0 + float(pct.get("max_mana", 0.0))
 	attack_damage *= 1.0 + float(pct.get("attack_damage", 0.0))
 	ability_power *= 1.0 + float(pct.get("ability_power", 0.0))
@@ -2202,10 +2797,28 @@ func heal(amount: float, source = null) -> void:
 	if wounded_time > 0.0:
 		amount *= 1.0 - wound_strength
 	var before := hp
+	var excess := hp + amount - max_hp
 	hp = minf(max_hp, hp + amount)
 	MatchStats.record_heal(source, self, hp - before)
+	if excess > 0.0 and source != null and is_instance_valid(source) and source != self \
+			and source.team == team and source.get("inventory") != null:
+		source.inventory.on_overheal(self, excess)
+	if linked_time > 0.0 and source != null and hp - before > 0.0:
+		# Paired: Ansible's Linked ally gets a share of her heals.
+		CrewPassives.echo(self, hp - before, "heal")
+	# Combat text (visuals/combat_text.gd); regen has no source and is skipped there.
+	if source != null and hp - before > 0.0:
+		Game.emit_fx("heal_gain", self, null, {"source": source, "amount": hp - before})
 	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
 		source.on_support_or_damage(self)
+
+
+## Charged Slug and similar: while an empower with empower_range_pct is
+## ready, the empowered attack reaches that share farther.
+func attack_reach_bonus() -> float:
+	if empower_time > 0.0 and empower_ability != null and empower_ability.empower_range_pct > 0.0:
+		return attack_range * empower_ability.empower_range_pct
+	return 0.0
 
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
@@ -2215,11 +2828,23 @@ func apply_wounds(strength: float, duration: float) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	# Razorwire Plating on the target wounds us before our lifesteal heals.
+	if target != null and is_instance_valid(target) and target.is_champion and target.team != team \
+			and target.get("inventory") != null:
+		target.inventory.on_attacked_by(self)
+	_mirror_bounce(target, amount)
 	note_hunt_hit(target, false)
 	note_flock_hit(target)
+	_roadmap_hit(target, false)
+	var crit := _last_hit_crit
+	_last_hit_crit = false
 	var steal := lifesteal + (surge_lifesteal if surge_time > 0.0 else 0.0)
 	if steal > 0.0:
+		if crit and inventory != null:
+			steal *= inventory.crit_lifesteal_mult()
 		heal(amount * steal, self)
+	if inventory != null:
+		inventory.on_attack_landed(target, amount, crit)
 	if not _charged_landing.is_empty():
 		var bonus: float = _charged_landing.pop_front()
 		if bonus > 0.0 and target != null and is_instance_valid(target) and target.alive and target.team != team:
@@ -2268,9 +2893,9 @@ func _spellblade_hit(target) -> void:
 	if not target.alive or target.team == team:
 		return
 	var p: PassiveData = data.passive if data != null else null
-	spellblade_time = 0.0
 	if p == null or p.effect != "spellblade":
 		return
+	spellblade_time = 0.0
 	var ratio: float = p.structure_hp_ratio if target.is_structure else p.target_max_hp_ratio
 	var dealt: float = target.take_damage(target.max_hp * ratio, self, p.damage_type_id())
 	if dealt > 0.0 and p.heal_share > 0.0:
@@ -2280,10 +2905,76 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if Unit.pending_source is String and Unit.pending_source == "double_shot":
+		return
+	if Unit.pending_source is String and Unit.pending_source == "attack":
+		_last_hit_crit = Unit.pending_crit == Crits.ATTACK
 	if amount > 0.0 and target != null and is_instance_valid(target) and target.team != team:
 		on_support_or_damage(target)
+		_spell_drain(target, amount)
+		_censer_heal(target)
 	if inventory != null:
 		inventory.on_damage_dealt(target, amount, kind)
+
+
+## Spell drain: heals a share of ability damage (a third for area and
+## damage-over-time hits).
+func _spell_drain(target, amount: float) -> void:
+	if spell_drain <= 0.0 or puppet or target.is_structure or target.is_ward:
+		return
+	var src = Unit.pending_source
+	var share := 0.0
+	if src is AbilityData:
+		share = SPELL_DRAIN_AREA_SHARE if AbilityRunner.is_area_hit(src) else 1.0
+	elif src is String and src == "dot":
+		share = SPELL_DRAIN_AREA_SHARE
+	if share > 0.0:
+		heal(amount * spell_drain * share, self)
+
+
+## Starlight Censer: hitting an enemy an ally of ours marked heals us once.
+func _censer_heal(target) -> void:
+	if not target.is_champion or target.get("censer_until") == null or target.censer_until <= Game.match_time:
+		return
+	var by = target.censer_by
+	if by == null or not is_instance_valid(by) or by == self or by.team != team or censer_healed_has(target):
+		return
+	target.censer_healed.append(self)
+	var it: ItemData = by.inventory.find_effect("censer") if by.get("inventory") != null else null
+	if it == null:
+		return
+	heal(it.param("heal", 10.0) + it.param("heal_ap_ratio", 0.05) * by.ability_power, by)
+	Game.emit_fx("healed", self, null, {"source": by, "fx_key": "item:censer_heal"})
+
+
+func censer_healed_has(target) -> bool:
+	return target.censer_healed.has(self)
+
+
+## Item burns: `dps` energy damage per second for `duration` seconds from
+## `src`, refreshed by each new hit.
+func apply_item_burn(dps: float, duration: float, src) -> void:
+	if not alive or duration <= 0.0:
+		return
+	if item_burn_time <= 0.0:
+		_item_burn_tick = 0.0
+	item_burn_dps = dps
+	item_burn_time = duration
+	item_burn_source = src
+
+
+func _tick_item_burn(delta: float) -> void:
+	var step := minf(delta, item_burn_time)
+	item_burn_time = maxf(0.0, item_burn_time - delta)
+	_item_burn_tick += step
+	if _item_burn_tick >= 0.5 or item_burn_time <= 0.0:
+		var src = item_burn_source if (item_burn_source != null and is_instance_valid(item_burn_source)) else null
+		var amount := item_burn_dps * _item_burn_tick
+		_item_burn_tick = 0.0
+		var was_source = Unit.pending_source
+		Unit.pending_source = "dot"
+		take_damage(amount, src, DMG_ENERGY)
+		Unit.pending_source = was_source
 
 
 func _on_any_unit_died(u, killer) -> void:
@@ -2292,49 +2983,176 @@ func _on_any_unit_died(u, killer) -> void:
 		if u == self:
 			_start_death_anim()
 		return
+	_kill_reset_check(u, killer)
 	if _refund_watch.has(u):
 		var w: Array = _refund_watch[u]
 		_refund_watch.erase(u)
 		if Game.match_time <= float(w[1]) and cooldowns.has(w[0].key):
 			var a: AbilityData = w[0]
-			cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * a.refund_on_kill)
+			var before: float = cooldowns[a.key]
+			cooldowns[a.key] = maxf(0.0, before - cooldown_after_haste(a) * a.refund_on_kill)
+			if before > 0.0 and cooldowns[a.key] == 0.0:
+				Game.emit_fx("cooldown_reset", self, null, {"ability": a, "source": self, "key": a.key})
 	if inventory != null and u != self:
 		inventory.on_unit_died(u, killer)
 
 
 func _on_stunned() -> void:
 	cancel_recall()
+	if inventory != null and not puppet:
+		inventory.on_hard_cc()
+
+
+func _on_rooted() -> void:
+	if inventory != null and not puppet:
+		inventory.on_hard_cc()
 
 
 func _on_stasis() -> void:
+	_clear_slow_aura()
 	cancel_recall()
 	dashing = false
+	_dash_heal = null
+	_dash_healed_units.clear()
 	_dash_arrive = Callable()
+	dash_step = Callable()
+
+
+## Event Horizon tracks consecutive time inside the aura independently for each enemy.
+func _tick_slow_aura(delta: float) -> void:
+	if not alive or in_stasis():
+		return
+	var p: PassiveData = data.passive
+	for e in _aura_exposure.keys():
+		if not is_instance_valid(e) or not e.alive or not e.targetable or Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius:
+			if is_instance_valid(e):
+				e.proximity_slows.erase(self)
+			_aura_exposure.erase(e)
+	for e in Game.units:
+		if not is_instance_valid(e) or e.team == team or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+			continue
+		if Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius:
+			continue
+		var elapsed := float(_aura_exposure.get(e, -1.0))
+		var now := elapsed + delta if elapsed >= 0.0 else 0.0
+		var tier := mini(floori(now + 0.00001), p.slow_aura_steps)
+		if e.is_champion and (elapsed < 0.0 or tier > floori(elapsed + 0.00001)):
+			Game.emit_fx("passive", self, null, {"effect": "horizon_tick_%d" % (tier + 1), "target": e})
+		_aura_exposure[e] = now
+		e.proximity_slows[self] = p.slow_pct + tier * p.slow_aura_step
+
+
+func _clear_slow_aura() -> void:
+	for e in _aura_exposure:
+		if is_instance_valid(e):
+			e.proximity_slows.erase(self)
+	_aura_exposure.clear()
+
+
+func _exit_tree() -> void:
+	_clear_slow_aura()
+	super._exit_tree()
+
+
+func _on_shield_expired(left: float) -> void:
+	var a := shell_burst
+	shell_burst = null
+	if a != null and Game.match_time <= shell_burst_until:
+		AbilityRunner.shell_burst(self, a, left)
 
 
 func _on_knocked() -> void:
 	cancel_recall()
 	dashing = false
+	_dash_heal = null
+	_dash_healed_units.clear()
 	_dash_arrive = Callable()
+	dash_step = Callable()
 	move_target = null
+
+
+## Perihelion's and Equinox's passives and Orbit Lock (DuelKits).
+func outgoing_damage_mult(target) -> float:
+	if data == null:
+		return 1.0
+	var mult: float = DuelKits.outgoing_mult(self, target)
+	if inventory != null:
+		mult *= inventory.outgoing_mult(target)
+	return mult
+
+
+## A Voyager finished off by a minion, tower, monster or anything else that
+## isn't a Voyager (or a Voyager's pet) is credited to the last enemy Voyager
+## who damaged them within ShopRules.kill_credit_window seconds, so the kill
+## feed, kill gold, streaks and assists all treat it as their kill.
+func die(killer) -> void:
+	if orbit_windup > 0.0:
+		OrbitKit.cancel_windup(self, false)
+	# Camp buffs (the Overclock Sentinel's) end with the Voyager.
+	if alive and timed_stats.has(CAMP_BUFF_KEY):
+		timed_stats.erase(CAMP_BUFF_KEY)
+		recalculate_stats()
+	super.die(kill_credit_for(killer))
+
+
+## Who gets the kill if this Voyager dies to `killer` now.
+func kill_credit_for(killer):
+	var k = killer if (killer != null and is_instance_valid(killer)) else null
+	if k is Decoy and k.maker != null and is_instance_valid(k.maker):
+		return k.maker
+	if k != null and (k.is_champion or k.is_pet):
+		return killer
+	var window: float = Shop.rules().kill_credit_window
+	if window <= 0.0 or last_hit_by == null or not is_instance_valid(last_hit_by):
+		return killer
+	if last_hit_by.team == team or Game.match_time - last_hit_at > window:
+		return killer
+	return last_hit_by
 
 
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
 	if _amount > 0.0:
 		_last_damaged_at = Game.match_time
-	if _source != null and is_instance_valid(_source) and _source.is_champion and _source.team != team:
-		last_hit_by = _source
+	var hitter = _source if (_source != null and is_instance_valid(_source)) else null
+	if hitter != null and hitter.is_pet and hitter.get("owner_champ") != null:
+		hitter = hitter.owner_champ
+	if hitter is Decoy and hitter.maker != null and is_instance_valid(hitter.maker):
+		hitter = hitter.maker
+	if hitter != null and is_instance_valid(hitter) and hitter.is_champion and hitter.team != team:
+		last_hit_by = hitter
 		last_hit_at = Game.match_time
 	Relics.on_damaged(self, _amount)
+	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		_passive_event("low_health", _source)
 	if inventory != null:
-		inventory.on_damaged(_source)
+		inventory.on_damaged(_source, _amount)
 
 
 func _on_death(killer) -> void:
+	_clear_slow_aura()
 	cancel_charge()
+	lock_time = 0.0
+	lock_target = null
+	flare_time = 0.0
+	jump_time = 0.0
+	taunt_time = 0.0
+	parry_time = 0.0
+	StackMarks.clear(self)
+	Magnetize.clear(self)
+	ferrous_resist = 0.0
+	magnet_shield = null
+	last_hit_by = null
+	last_hit_at = -100.0
+	end_beam_channel()
+	prefire_ready = false
+	loop_time = 0.0
+	replay_ability = null
+	dual_time = 0.0
+	if lens_node != null and is_instance_valid(lens_node):
+		lens_node.consume()
+	lens_node = null
 	deaths += 1
 	if killer != null and is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
@@ -2344,10 +3162,23 @@ func _on_death(killer) -> void:
 		pet.power_down()
 	_recast_until.clear()
 	_hunt_hits.clear()
+	shell_burst = null
+	frost_shell = null
+	coma_frost = 0.0
+	_coma_time = 0.0
 	dashing = false
+	_dash_heal = null
+	_dash_healed_units.clear()
 	_dash_arrive = Callable()
+	dash_step = Callable()
 	phase_until = 0.0
 	stealthed = false
+	reflect_time = 0.0
+	ghost_time = 0.0
+	if veil_time > 0.0:
+		targetable = true
+	veil_time = 0.0
+	mirror_focus_time = 0.0
 	stun_time = 0.0
 	slow_time = 0.0
 	root_until = 0.0
@@ -2357,6 +3188,7 @@ func _on_death(killer) -> void:
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	spellblade_time = 0.0
+	double_shot_time = 0.0
 	_charged_landing.clear()
 	if data != null and data.passive != null and data.passive.trigger == "attack_stacks" and passive_stacks >= maxi(data.passive.count, 1):
 		Game.emit_fx("passive", self, null, {"effect": "charged_off"})
@@ -2374,7 +3206,8 @@ func _on_death(killer) -> void:
 	cc_immune_time = 0.0
 	revealed_until = 0.0
 	haste_fade_total = 0.0
-	respawn_left = 4.0 + 1.5 * level
+	var mr := Game.mode_rules()
+	respawn_left = mr.respawn_base + mr.respawn_per_level * level
 	_start_death_anim()
 
 
@@ -2417,7 +3250,7 @@ func note_flock_hit(target) -> void:
 		if p.pop_shield_share > 0.0:
 			grant_shield(bonus * p.pop_shield_share, p.pop_shield_duration, self)
 		if p.reveal_duration > 0.0 and is_instance_valid(target):
-			target.revealed_until = maxf(target.revealed_until, Game.match_time + p.reveal_duration)
+			target.reveal_to(team, p.reveal_duration)
 		return
 	target.flock_stacks += 1
 	target.flock_time = p.duration
@@ -2487,12 +3320,471 @@ func _enemy_within(r: float) -> bool:
 	return false
 
 
+## kill_reset (Molten Breach): an enemy Voyager killed by one of our
+## abilities that has it refreshes that ability's cooldown. The killing blow's
+## source is still in Unit.pending_source while the death is announced.
+func _kill_reset_check(u, killer) -> void:
+	if killer != self or u == self or not u.is_champion or u.team == team:
+		return
+	var src = Unit.pending_source
+	if not (src is AbilityData) or not src.kill_reset or not cooldowns.has(src.key):
+		return
+	if cooldowns[src.key] > 0.0:
+		cooldowns[src.key] = 0.0
+		Game.emit_fx("cooldown_reset", self, null, {"ability": src, "source": self, "key": src.key})
+
+
 ## Reform: if `t` dies within `secs`, refund the ability's refund_on_kill.
 func watch_refund(t, a: AbilityData, secs: float) -> void:
-	_refund_watch[t] = [a, Game.match_time + secs]
+	if is_instance_valid(t) and t.alive:
+		_refund_watch[t] = [a, Game.match_time + secs]
 
 
 ## Flock Strike (takedown_resets): a takedown within `secs` resets `keys`.
 func open_takedown_resets(keys: PackedStringArray, secs: float) -> void:
 	_reset_keys = keys
 	_reset_until = Game.match_time + secs
+
+
+# ------------------------------------------------- Comet, Magnetar, Meridian
+
+## Coma: moving in a straight line for the passive's build_time seconds builds
+## frost. Short stops (under a quarter second) and gentle curves don't break it.
+func _tick_coma(delta: float) -> void:
+	if coma_frost > 0.0 or not alive or puppet:
+		return
+	var p: PassiveData = data.passive
+	var v := Vector3(velocity.x, 0.0, velocity.z)
+	if v.length() < 1.0 or knocked:
+		_coma_gap += delta
+		if _coma_gap > 0.25:
+			_coma_time = 0.0
+			_coma_dir = Vector3.ZERO
+		return
+	_coma_gap = 0.0
+	var vn := v.normalized()
+	if _coma_dir != Vector3.ZERO and vn.dot(_coma_dir) < 0.9:
+		# Turned: start over in the new direction.
+		_coma_time = 0.0
+		_coma_dir = vn
+		return
+	_coma_dir = vn if _coma_dir == Vector3.ZERO else _coma_dir.lerp(vn, 0.08).normalized()
+	_coma_time += delta
+	if _coma_time >= p.build_time:
+		coma_frost = 1.0
+		Game.emit_fx("passive", self, null, {"effect": "coma_ready"})
+
+
+## Coma spent: a copy of `a` whose slows are the passive's slow_pct stronger
+## (an ability with no slow gets one for the passive's duration).
+func _coma_boost(a: AbilityData) -> AbilityData:
+	var p: PassiveData = data.passive if data != null else null
+	coma_frost = 0.0
+	_coma_time = 0.0
+	if p == null or p.effect != "momentum_frost":
+		return a
+	var b: AbilityData = a.duplicate()
+	b.slow_pct = minf(b.slow_pct + p.slow_pct, 0.9)
+	if b.slow_duration <= 0.0:
+		b.slow_duration = p.duration
+	if b.trail_slow_pct > 0.0:
+		b.trail_slow_pct = minf(b.trail_slow_pct + p.slow_pct, 0.9)
+	if b.expire_slow_pct > 0.0:
+		b.expire_slow_pct = minf(b.expire_slow_pct + p.slow_pct, 0.9)
+	Game.emit_fx("passive", self, null, {"effect": "coma_spent"})
+	return b
+
+
+## Flux: the first enemy Voyager each cast hits adds a stack (up to the
+## passive's count, lasting stack_duration s). At full stacks the next ability
+## hit on an enemy Voyager pulls it pull_distance m toward this champion and
+## deals the passive's amount as bonus damage, spending the stacks.
+func _flux_hit(target) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "flux" or puppet or not alive:
+		return
+	if target == null or not is_instance_valid(target) or not target.alive or not target.is_champion or target.team == team:
+		return
+	var full := maxi(p.count, 1)
+	if passive_stacks >= full and _flux_counted != _cast_serial:
+		passive_stacks = 0
+		passive_stack_left = 0.0
+		_flux_counted = _cast_serial
+		Game.emit_fx("passive", self, null, {"target": target, "effect": "flux_pop"})
+		Game.emit_fx("passive", self, null, {"effect": "charged_off"})
+		var to := Vector3(global_position.x - target.global_position.x, 0.0, global_position.z - target.global_position.z)
+		var dist: float = minf(p.pull_distance, to.length() - (radius + target.radius + 0.3))
+		target.take_damage(p.amount_for(self), self, p.damage_type_id())
+		if target.alive and dist > 0.05:
+			target.knock_to(target.global_position + to.normalized() * dist, 12.0)
+			target.mark_cc(self, 0.2, false)
+		return
+	if _flux_counted == _cast_serial:
+		return
+	_flux_counted = _cast_serial
+	passive_stacks = mini(passive_stacks + 1, full)
+	passive_stack_left = p.stack_duration
+	if passive_stacks >= full:
+		Game.emit_fx("passive", self, null, {"effect": "charged_on"})
+
+
+# ------------------------------------------------------------ light and mirrors
+
+func _tick_light(delta: float) -> void:
+	if reflect_time > 0.0:
+		reflect_time = maxf(0.0, reflect_time - delta)
+	if ghost_time > 0.0:
+		ghost_time = maxf(0.0, ghost_time - delta)
+	if mirror_focus_time > 0.0:
+		mirror_focus_time = maxf(0.0, mirror_focus_time - delta)
+	if veil_time > 0.0:
+		veil_time = maxf(0.0, veil_time - delta)
+		if veil_time <= 0.0:
+			targetable = scatter_time <= 0.0 and stasis_time <= 0.0
+			if phase_until <= 0.0:
+				stealthed = false
+				reveal_radius = 0.0
+
+
+## Reflection (passive "mirror_attack" / "mirror_bounce", Photon): an attack
+## that passed one of this champion's mirrors on its way to `target` bounces
+## from the mirror to the nearest other enemy (Voyagers first), and with
+## Focus on again from there, each bounce for bounce_share of `amount`.
+func _mirror_bounce(target, amount: float) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "mirror_attack" or p.effect != "mirror_bounce" or puppet:
+		return
+	if target == null or not is_instance_valid(target) or target.team == team or target.is_ward or amount <= 0.0:
+		return
+	var m = Mirror.passed(self, global_position, target.global_position, maxf(0.0, p.mirror_reach - 1.5))
+	if m == null:
+		return
+	var bounces := 1 + (mirror_focus_bounces if mirror_focus_time > 0.0 else 0)
+	var from: Vector3 = m.ground()
+	var done := [target]
+	var style := "passive:" + FxCatalog.champion_id(self)
+	LightBeam.flash_between(self, global_position, from, style)
+	Game.emit_fx("passive", self, null, {"target": target, "effect": "mirror_bounce"})
+	for i in bounces:
+		var next = _bounce_target(from, p.radius, done)
+		if next == null:
+			break
+		LightBeam.flash_between(self, from, next.global_position, style)
+		next.take_damage(amount * p.bounce_share, self, attack_damage_type)
+		done.append(next)
+		from = next.global_position
+
+
+## The enemy nearest `from` within `r` (Voyagers first) not in `skip`, or null.
+func _bounce_target(from: Vector3, r: float, skip: Array):
+	var best = null
+	var best_score := INF
+	for e in Game.visible_enemies_of(team):
+		if skip.has(e) or not e.alive or not e.targetable or e.is_structure or e.is_ward:
+			continue
+		var d := Game.flat_dist(from, e.global_position)
+		if d > r + e.radius:
+			continue
+		var score := d - (100.0 if e.is_champion else 0.0)
+		if score < best_score:
+			best_score = score
+			best = e
+	return best
+
+
+## Albedo (passive "energy_taken" / "reflect_damage"): sends a share of the
+## energy damage just taken back at `src` as energy damage.
+func _after_hit(dealt: float, src, kind: int) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "energy_taken" or p.effect != "reflect_damage" or puppet:
+		return
+	if kind != DMG_ENERGY or dealt <= 0.0 or src == null or not is_instance_valid(src) or src == self:
+		return
+	if src.team == team or src.is_structure or not src.alive or Champion._reflecting:
+		return
+	var back := dealt * (passive_value("reflect_share") + p.reflect_share_per_level * (level - 1))
+	if back < 0.5:
+		return
+	Champion._reflecting = true
+	src.take_damage(back, self, DMG_ENERGY)
+	Champion._reflecting = false
+	if passive_cooldown_left <= 0.0:
+		# A flash at most twice a second, so a burn doesn't strobe.
+		passive_cooldown_left = 0.5
+		Game.emit_fx("passive", self, null, {"target": src, "effect": "reflect_damage"})
+
+
+## True while a reflected hit is landing, so two Albedos can't bounce damage
+## back and forth forever.
+static var _reflecting := false
+
+
+## Shimmer bookkeeping: this champion just shielded ally `u`.
+func note_ally_shield(u) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "ally_lethal" or u == null or not is_instance_valid(u) or not u.is_champion:
+		return
+	_shimmer_shielded[u] = Game.match_time
+
+
+## Mirage's Shimmer: called on an allied Voyager about to die. True if this
+## champion saves it (1 health, veiled, a decoy where it stood).
+func try_shimmer_save(u, killer) -> bool:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "ally_lethal" or p.effect != "lethal_decoy" or not alive or puppet:
+		return false
+	if u == null or not is_instance_valid(u) or u.team != team or not u.is_champion:
+		return false
+	if Game.match_time - float(_shimmer_shielded.get(u, -100.0)) > p.shield_window:
+		return false
+	if Game.match_time < float(_shimmer_ready.get(u, 0.0)):
+		return false
+	_shimmer_ready[u] = Game.match_time + p.per_ally_cooldown
+	_shimmer_shielded.erase(u)
+	u.hp = 1.0
+	u.veil(p.duration)
+	var d := Decoy.spawn(u, u.team, p.duration, Vector3.ZERO, false)
+	if d != null:
+		d.arm(self, _ranked_decoy_ability())
+		Decoy.draw_attacks(u, d)
+	Game.emit_fx("passive", self, null, {"target": u, "effect": "lethal_decoy"})
+	return true
+
+
+## Mirage's learned decoy ability (Double) at its current rank, so
+## Shimmer's decoy taunts, attacks and deals Feedback like a cast one.
+## Null before it is learned: the decoy is then a plain distraction.
+func _ranked_decoy_ability() -> AbilityData:
+	for key in abilities:
+		var a: AbilityData = abilities[key]
+		if a != null and a.kind == "decoy" and int(ranks.get(key, 0)) > 0:
+			return a
+	return null
+
+
+## Shimmer's veil: hidden from enemies (except right next to them) and can't
+## be targeted for `seconds`; whatever was attacking it lets go.
+func veil(seconds: float) -> void:
+	veil_time = maxf(veil_time, seconds)
+	targetable = false
+	stealthed = true
+	reveal_radius = 1.0
+	for e in Game.units:
+		if is_instance_valid(e) and e.team != team and e.attack_target == self:
+			e.attack_target = null
+			if e.has_method("cancel_attack"):
+				e.cancel_attack()
+
+
+## Lethal damage on this champion: an allied Mirage's Shimmer may save it.
+func _on_lethal(killer) -> bool:
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == team and u.has_method("try_shimmer_save") \
+				and u.try_shimmer_save(self, killer):
+			return true
+	return false
+
+
+# ------------------------------------- Tachyon, Quasar and Solstice (BETA)
+
+## Causality Loop: every attack for the ability's duration is replayed.
+func start_replay(a: AbilityData) -> void:
+	loop_time = a.duration
+	replay_ability = a
+
+
+## True while Causality Loop replays attacks.
+func is_replaying() -> bool:
+	return replay_ability != null and loop_time > 0.0
+
+
+## Lensing: `l` is the lens the next beam bends at (an older one fades).
+func set_lens(l) -> void:
+	if lens_node != null and is_instance_valid(lens_node) and lens_node != l:
+		lens_node.consume()
+	lens_node = l
+
+
+## Pulse: the lens's spot if one is ready (it is used up), else null.
+func take_lens():
+	if lens_node == null or not is_instance_valid(lens_node) or not lens_node.is_ready():
+		lens_node = null
+		return null
+	var at: Vector3 = lens_node.global_position
+	lens_node.consume()
+	lens_node = null
+	return at
+
+
+## True while a channel beam roots this champion.
+func is_beam_channeling() -> bool:
+	return beam_channel_left > 0.0
+
+
+## Quasar (kind "channel_beam"): roots her for the beam's wind-up and duration.
+func start_beam_channel(beam, point: Vector3, a: AbilityData) -> void:
+	cancel_recall()
+	stop()
+	beam_node = beam
+	beam_aim = point
+	beam_channel_left = a.delay + a.duration + 0.05
+
+
+## Ends the channel beam early (a stun, death) or once it is over.
+func end_beam_channel() -> void:
+	var b = beam_node
+	beam_node = null
+	beam_channel_left = 0.0
+	if b != null and is_instance_valid(b) and b.has_method("interrupt"):
+		b.interrupt()
+
+
+## BeamEffect tells its caster it ended (time ran out or it was interrupted).
+func on_beam_channel_ended(beam) -> void:
+	if beam_node == beam:
+		beam_node = null
+		beam_channel_left = 0.0
+
+
+## Feed (passive effect "feed_core"): a charge for hitting an enemy Voyager
+## with an ability, at most one every `cooldown` seconds, up to `count`.
+func _feed(p: PassiveData) -> void:
+	var full := maxi(p.count, 1)
+	passive_stack_left = p.stack_duration
+	_feed_ready_at = Game.match_time + p.cooldown
+	if passive_stacks >= full:
+		# Already full: the hit keeps the core topped up (and it flares).
+		Game.emit_fx("passive", self, null, {"effect": "core_full"})
+		return
+	passive_stacks += 1
+	if passive_stacks >= full:
+		fed_full = 1.0
+		Game.emit_fx("passive", self, null, {"effect": "core_full"})
+	else:
+		Game.emit_fx("passive", self, null, {"effect": "feed_core"})
+
+
+## Feed at full charge: a damaging ability cast now deals `amount` more (0.3 =
+## +30%) and uses the charges up. Returns the ability to cast.
+func _spend_feed(a: AbilityData) -> AbilityData:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.effect != "feed_core" or passive_stacks < maxi(p.count, 1) or not a.deals_damage():
+		return a
+	var c: AbilityData = a.duplicate()
+	var mult := 1.0 + p.amount
+	c.damage = a.damage * mult
+	c.ad_ratio = a.ad_ratio * mult
+	c.ap_ratio = a.ap_ratio * mult
+	passive_stacks = 0
+	passive_stack_left = 0.0
+	fed_full = 0.0
+	c.fx_variant = "fed"
+	Game.emit_fx("passive", self, null, {"effect": "core_spent"})
+	return c
+
+
+## "day", "night" or "dual": Solstice's stance right now.
+func stance_name() -> String:
+	if dual_time > 0.0:
+		return "dual"
+	return "night" if night_stance > 0.0 else "day"
+
+
+## Twilight: switches between Day and Night.
+func swap_stance() -> void:
+	night_stance = 0.0 if night_stance > 0.0 else 1.0
+	Game.emit_fx("passive", self, null, {"effect": stance_name()})
+
+
+## Solstice (kind "dual_stance"): both stances for the ability's duration.
+func start_dual_stance(a: AbilityData) -> void:
+	dual_time = a.duration
+	Game.emit_fx("passive", self, null, {"effect": "dual"})
+
+
+## The abilities one cast of `a` makes, for Solstice's stances: `a` itself
+## without a night_variant or in Day, the night variant in Night, and in dual
+## stance Day's version with Night's control added (same kind) or both
+## versions (different kinds).
+func stance_casts(a: AbilityData) -> Array:
+	var night: AbilityData = a.night_variant
+	if night == null:
+		return [a]
+	if dual_time > 0.0:
+		if night.kind != a.kind:
+			return [a, night]
+		var both: AbilityData = a.duplicate()
+		both.slow_pct = maxf(a.slow_pct, night.slow_pct)
+		both.slow_duration = maxf(a.slow_duration, night.slow_duration)
+		both.stun_duration = maxf(a.stun_duration, night.stun_duration)
+		both.root_duration = maxf(a.root_duration, night.root_duration)
+		both.fx_variant = "dual"
+		return [both]
+	return [night] if night_stance > 0.0 else [a]
+# ------------------------------------------------- roadmap Voyagers (BETA)
+
+## Sable's Mark (passive trigger "stack_marks") and Ferrite's magnetize
+## (trigger "magnetize") on a hit: `from_ability` for ability hits, false
+## for auto-attacks.
+func _roadmap_hit(target, from_ability: bool) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or puppet or target == null or not is_instance_valid(target):
+		return
+	if not target.alive or target.team == team or target.is_structure or target.is_ward:
+		return
+	match p.trigger:
+		"stack_marks":
+			if marks_paused:
+				return
+			if StackMarks.count(self, target) >= p.count:
+				# A full set: this hit detonates it.
+				StackMarks.consume(self, target)
+				Game.emit_fx("passive", self, null, {"target": target, "effect": "detonate"})
+				target.take_damage(p.amount_for(self), self, p.damage_type_id())
+			elif from_ability:
+				StackMarks.add(self, target, 1, p.count, p.duration)
+		"magnetize":
+			if from_ability:
+				Magnetize.apply(self, target, p.duration)
+
+
+## Adds `n` of this Voyager's marks to `target` (Sable's Step).
+func add_marks(target, n: int) -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p == null or p.trigger != "stack_marks":
+		return
+	StackMarks.add(self, target, n, p.count, p.duration)
+
+
+## Redshift's Lag (passive trigger "afterimage"): a dash, blink or teleport
+## leaves an afterimage where it started.
+func _roadmap_dash() -> void:
+	var p: PassiveData = data.passive if data != null else null
+	if p != null and p.trigger == "afterimage" and alive:
+		Afterimage.spawn(self, p.duration if p.duration > 0.0 else 1.5)
+
+
+## Ferrous Skin: resists for each enemy Voyager close by, a few times a second.
+func _tick_ferrous(delta: float) -> void:
+	_ferrous_left -= delta
+	if _ferrous_left > 0.0:
+		return
+	_ferrous_left = 0.25
+	var p: PassiveData = data.passive
+	var n := 0
+	for e in Game.enemies_of(team):
+		if is_instance_valid(e) and e.alive and e.is_champion and Game.flat_dist(e.global_position, global_position) <= p.radius + e.radius:
+			n += 1
+	ferrous_resist = minf(p.resist_cap, p.resist_per_enemy * n)
+
+
+## Polarity Shield: while it lasts, a magnetized enemy who hits this
+## Voyager is slowed.
+func _polarity_repel(hitter) -> void:
+	if magnet_shield == null or Game.match_time > magnet_shield_until or hitter == null or not is_instance_valid(hitter):
+		return
+	if not hitter.alive or hitter.team == team or not Magnetize.is_on(hitter, self):
+		return
+	hitter.apply_slow(magnet_shield.magnet_slow_pct, magnet_shield.magnet_slow_duration)
+	hitter.mark_cc(self, magnet_shield.magnet_slow_duration, false)
+	Game.emit_fx("passive", self, null, {"target": hitter, "effect": "repel"})

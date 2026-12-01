@@ -1,0 +1,211 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Draw Route"
+kind = "route_line"
+cooldown = 10.0
+mana_cost = 50.0
+damage = 0.0
+cast_range = 8.0
+duration = 4.0
+trail_width = 1.6
+damage_cut_pct = 0.1
+damage_cut_pct_per_rank = 0.02
+cooldown_per_rank = -0.75
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Waypoint"
+kind = "waypoint"
+cooldown = 16.0
+mana_cost = 50.0
+damage = 35.0
+damage_type = "energy"
+pace_ratio = 0.4
+radius = 2.0
+delay = 0.25
+slow_pct = 0.25
+slow_duration = 1.0
+repeat_hit_share = 0.5
+trail_duration = 4.0
+trail_width = 1.6
+damage_per_rank = 15.0
+cast_range = 10.0
+duration = 6.0
+recast_window = 6.0
+cooldown_per_rank = -1.5
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Fence"
+kind = "wall"
+cooldown = 14.0
+mana_cost = 60.0
+damage = 0.0
+cast_range = 6.0
+delay = 0.25
+duration = 3.0
+wall_length = 4.0
+blocks_dashes = true
+blocks_shots = false
+duration_per_rank = 0.25
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Prime Meridian"
+kind = "meridian_line"
+cooldown = 120.0
+mana_cost = 100.0
+damage = 120.0
+ap_ratio = 0.5
+pace_ratio = 1.5
+line_burst = 60.0
+line_burst_per_rank = 30.0
+line_burst_ap_ratio = 0.25
+line_burst_pace_ratio = 1.1
+line_burst_delay = 0.5
+cast_range = 12.0
+line_length = 20.0
+trail_width = 1.2
+duration = 5.0
+slow_pct = 0.5
+slow_duration = 1.0
+cleanses = true
+shield_duration = 3.0
+damage_per_rank = 80.0
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Mapped"
+description = "Allied Voyagers on a route Meridian drew (Draw Route, a Waypoint route or Prime Meridian) gain 15% move speed. Toll: enemy Voyagers on any of his lines (routes, Fence, Prime Meridian) take 10 (+2 per level) + 15% Pace energy damage each second, the first the moment they step on."
+trigger = "always"
+effect = "route_haste"
+move_speed_pct = 0.15
+toll_damage = 10.0
+toll_per_level = 2.0
+toll_pace_ratio = 0.15
+toll_interval = 1.0
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Paved Road"
+description = "Draw Route lasts 6 s."
+ability_mods = {"Q": {"duration": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Long Route"
+description = "Draw Route is 12 m long."
+ability_mods = {"Q": {"cast_range": 4.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Far Marker"
+description = "Waypoint can be placed 14 m away."
+ability_mods = {"W": {"cast_range": 4.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Survey Speed"
+description = "Placing a Waypoint gives you 30% move speed for 2 s."
+ability_mods = {"W": {"move_speed_pct": 0.3, "buff_duration": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Long Fence"
+description = "Fence is 6 m long."
+ability_mods = {"E": {"wall_length": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Hard Fence"
+description = "Fence stands 1.5 s longer."
+ability_mods = {"E": {"duration": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Equator"
+description = "Prime Meridian is 28 m long."
+ability_mods = {"R": {"line_length": 8.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Safe Harbor"
+description = "Prime Meridian shields for 100 more."
+ability_mods = {"R": {"damage": 100.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Meridian"
+champion_class = "Warden"
+color_tint = Color(0.706, 0.8, 1.0, 1)
+color_mark = "checks"
+title = "Chief cartographer"
+faction = "Halcyon"
+lore = "Halcyon's chief cartographer, who mapped the safe corridors through the nebula and swore no colonist would get lost on their watch. Meridian walks the lines they draw, and everyone who follows them gets home faster."
+backstory = "Meridian is Halcyon's chief cartographer, the one who mapped the safe corridors through the nebula after the Split. Every route Halcyon flies today started as a line on Meridian's board. After the Darkening moved half the safe channels, Meridian walked every one of them on foot to redraw the map, and swore no colonist would get lost on their watch.\n\nMeridian walks the lines they draw, and everyone who follows them gets home faster. They are the most hopeful person on Halcyon's roster: they believe there is a second route through the Shroud, and that if they map far enough they will find a way for both stations to go home. Lodestar lights Meridian's routes, and Cordon holds them."
+description = "Route warden who scales with Pace, his bonus move speed. Draw Route gives allies on it less damage and Mapped speed, and every line he draws tolls enemies standing on it each second. Waypoint marks a way out and, when he blinks to it, both ends send out a slowing shockwave joined by a new route. Fence stops enemy dashes, and Prime Meridian draws a long line that cleanses and shields allies who cross it, slows enemies on it and hits them with a burst of energy damage."
+max_hp = 620.0
+hp_per_level = 100.0
+hp_regen = 1.7
+max_mana = 360.0
+mana_per_level = 26.0
+mana_regen = 3.8
+mana_regen_per_level = 0.18
+attack_damage = 55.0
+ad_per_level = 3.0
+attack_speed = 0.65
+attack_range = 1.7
+windup_fraction = 0.2
+projectile_speed = 0.0
+armor = 30.0
+armor_per_level = 4.5
+energy_resist = 30.0
+energy_resist_per_level = 1.75
+move_speed = 3.7
+move_speed_per_level = 0.015
+skill_priority = PackedStringArray("Q", "E", "W")
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

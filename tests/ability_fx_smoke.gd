@@ -65,6 +65,7 @@ func _run() -> void:
 	if OS.get_environment("FX_ONLY") != "items":
 		for d in ChampionSelect.find_champions():
 			await _test_champion(d)
+	await _test_monolith_rework()
 	await _test_items_and_spells()
 	await _test_statuses()
 	await _test_online()
@@ -234,9 +235,14 @@ func _test_champion(d: ChampionData) -> void:
 			enemy.flock_stacks = 1
 			enemy.flock_time = 5.0
 			await get_tree().create_timer(0.3).timeout
+		if a.kind == "gather":
+			# Gather pulls the caster's own debris: drop one near the enemy.
+			p._debris_ready_at = 0.0
+			p.drop_debris(enemy.global_position)
+			await _frames(2)
 		_events.clear()
 		var before := _fx_count()
-		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") else enemy.global_position
+		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
@@ -258,8 +264,15 @@ func _test_champion(d: ChampionData) -> void:
 			p.hp = p.max_hp * 0.5
 			p._passive_heal_ready.clear()
 		p._fire_passive(d.passive, enemy)
+		if d.passive.effect == "double_shot":
+			_place(enemy, p.global_position + Vector3.RIGHT * 4.0)
+			enemy.hp = enemy.max_hp
+			p._release_attack(enemy)
+			await _wait(d.passive.second_shot_delay + 0.1)
 		await _frames(2)
 		var ev := _event("passive", p)
+		if d.passive.effect == "double_shot":
+			_check(ev.get("pe") == "double_shot" and _events.any(func(event): return event.get("pe") == "double_shot_fire"), "Courier's Rhythm shows both the charge and the second shot")
 		_check(ev.get("st", "") == "passive:" + id and _fx_count() > before, "passive %s plays with recipe %s" % [d.passive.display_name, ev.get("st", "none")])
 
 
@@ -293,6 +306,91 @@ func _event(kind: String, u) -> Dictionary:
 		if ev.e == kind and (u == null or ev.unit == u):
 			return ev
 	return {}
+
+
+# ------------------------------------------------------ Monolith rework
+
+## Monolith's DEV rework looks: the singularity hook head, the pull and
+## lunge, Event Horizon's tiers, the 1.5 s Grav Well and the fading W trail.
+func _test_monolith_rework() -> void:
+	print("\n== Monolith rework effects")
+	var d: ChampionData = load("res://data/monolith.tres")
+	await _start_match(d)
+	var p = Game.player
+	var enemy = null
+	for u in Game.units:
+		if u.is_champion and u.team != p.team:
+			enemy = u
+			break
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_place(enemy, me + Vector3(12, 0, 0))
+	await _frames(2)
+	# The hook head.
+	var head := Node3D.new()
+	add_child(head)
+	AbilityFx._shape(head, FxCatalog.recipe("monolith:E", "hook"), 0.9)
+	_check(FxCatalog.recipe("monolith:E").shape == "singularity" and head.get_child_count() >= 3, "Gravity Hook flies as a singularity head (%d parts)" % head.get_child_count())
+	head.free()
+	# The pull and the lunge.
+	var before := _fx_count()
+	AbilityFx.gravity_hook_pull(p, enemy)
+	await _frames(2)
+	_check(_fx_count() - before >= 4, "Gravity Hook's catch draws the pull and the lunge (%d effect nodes)" % (_fx_count() - before))
+	# Event Horizon: steps up with time inside, resets outside.
+	var eh = p.find_child("EventHorizon", true, false)
+	_check(eh != null, "Event Horizon's aura rides on Monolith")
+	var tiers := [AbilityFx.event_horizon_tier(0.0), AbilityFx.event_horizon_tier(0.10), AbilityFx.event_horizon_tier(0.15),
+		AbilityFx.event_horizon_tier(0.20), AbilityFx.event_horizon_tier(0.25), AbilityFx.event_horizon_tier(0.4)]
+	_check(tiers == [0, 1, 2, 3, 4, 4], "Event Horizon's tiers are 10/15/20/25%% %s" % [tiers])
+	if eh != null:
+		_place(enemy, me + Vector3(1.5, 0, 0))
+		await _wait(0.3)
+		var t1: int = eh.level
+		await _wait(2.1)
+		var t3: int = eh.level
+		_check(t1 == 1 and t3 == 3 and eh._marks.size() == 1, "Event Horizon grows on an enemy inside (tier %d, then %d after 2 s)" % [t1, t3])
+		await _wait(1.2)
+		_check(eh.level == 4, "Event Horizon caps at 25%% (tier %d)" % eh.level)
+		_place(enemy, me + Vector3(8, 0, 0))
+		await _wait(0.3)
+		_check(eh.level == 0 and eh._marks.is_empty(), "Event Horizon resets when the enemy leaves (tier %d)" % eh.level)
+		# A late observer can receive a higher tier before its own timer reaches it.
+		p.puppet = true
+		_place(enemy, me + Vector3(1.5, 0, 0))
+		AbilityFx.passive({"unit": p, "st": "passive:monolith", "pe": "horizon_tick_4", "tgt": enemy})
+		eh._process(0.3)
+		_check(eh.level == 4, "replicated Event Horizon tier corrects the puppet immediately")
+		p.puppet = false
+	# Grav Well's lingering well, rimmed as a slow.
+	var q: AbilityData = p.abilities["Q"]
+	var field := FieldEffect.new()
+	field.visual_only = true
+	field.fx_style = "monolith:Q/well"
+	field.team = p.team
+	field.ability = q.duplicate()
+	field.ability.duration = q.slow_field_duration
+	field.ability.delay = 0.0
+	Game.world.add_child(field)
+	field.global_position = me + Vector3(3, 0, 0)
+	await _frames(2)
+	var well = null
+	for child in Game.world.get_children():
+		if child is AbilityFx.GravWell and child.global_position.is_equal_approx(field.global_position):
+			well = child
+			break
+	_check(well != null and int(well.mat.get_shader_parameter("rim_style")) == 2, "Grav Well leaves a well with a slow rim")
+	await _wait(1.2)
+	_check(is_instance_valid(well), "Grav Well's well is still there at 1.2 s")
+	await _wait(1.2)
+	_check(not is_instance_valid(well), "Grav Well's well is gone after 1.5 s")
+	# Mass Shell's slipstream fades over 2.5 s.
+	var trail := AbilityFx.speed_trail(p, 2.5)
+	await _wait(1.25)
+	var mid: float = trail.parts[0].color.a if is_instance_valid(trail) else -1.0
+	_check(mid > 0.3 and mid < 0.7, "Mass Shell's speed trail is half faded at 1.25 s (alpha %.2f)" % mid)
+	await _wait(2.4)
+	_check(not is_instance_valid(trail), "Mass Shell's speed trail is gone after 2.5 s")
 
 
 # ---------------------------------------------------------- items, spells
@@ -428,6 +526,14 @@ func _clear(u) -> void:
 func _set_status(u, id: String, on: bool) -> void:
 	var t := 3.0 if on else 0.0
 	match id:
+		"linked":
+			u.linked_time = t
+		"harmony":
+			u.harmony_time = t
+		"broadcasting":
+			u.broadcast_time = t
+		"orbit_spin":
+			u.orbit_spin_time = t
 		"stun":
 			u.stun_time = t
 		"slow":
@@ -475,6 +581,8 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.shred_pct_per = 0.05
 		"marked":
 			u.mark_time = t
+		"branded":
+			u.brand_time = t
 		"hunted":
 			u.hunted_time = t
 		"flocked":
@@ -494,10 +602,35 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.airborne_until = Game.match_time + t if on else 0.0
 		"spellblade":
 			u.spellblade_time = t
+		"rhythm":
+			u.double_shot_time = t
 		"charged":
 			if "passive_stacks" in u:
 				u.passive_stacks = StatusFx.stack_cap(u) if on else 0
 				u.passive_stack_left = t
+		"frosted":
+			if "coma_frost" in u:
+				u.coma_frost = 1.0 if on else 0.0
+		"focused":
+			u.mirror_focus_time = t
+		"reflecting":
+			u.reflect_time = t
+		"ghosted":
+			u.ghost_time = t
+		"veiled":
+			u.veil_time = t
+		"taunted":
+			# Taunt ends at once without a living taunter.
+			u.taunt_time = t
+			u.taunt_by = null
+			for v in Game.units:
+				if on and v != u and is_instance_valid(v) and v.alive:
+					u.taunt_by = v
+					break
+		_:
+			# Statuses in the second snapshot word are a timer field each.
+			if StatusFx.FLAGS2.has(id) and StatusFx.FLAGS2[id][1] in u:
+				u.set(StatusFx.FLAGS2[id][1], t)
 
 
 # ------------------------------------------------------------------ online
@@ -512,7 +645,7 @@ func _test_online() -> void:
 	var puppet = champs[1]
 	var server := DedicatedServer.new()
 	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen", "leashed",
-		"sight_capped", "grounded", "shredded", "marked", "hunted", "flocked", "scattered"]
+		"sight_capped", "grounded", "shredded", "marked", "branded", "hunted", "flocked", "scattered"]
 	for id in extra:
 		_clear(u)
 		_set_status(u, id, true)
@@ -524,8 +657,35 @@ func _test_online() -> void:
 			if got.has(e):
 				shown.append(e)
 		_check(shown == [id], "%s reaches online clients through the snapshot flags (client shows %s)" % [id, shown])
+	# Statuses in the second word (flags2) reach clients the same way.
+	for id in StatusFx.FLAGS2:
+		if not (StatusFx.FLAGS2[id][1] in u and StatusFx.FLAGS2[id][1] in puppet):
+			continue
+		_clear(u)
+		_set_status(u, id, true)
+		StatusFx.apply_extra_flags2(puppet, StatusFx.extra_flags2(u))
+		var got2 := StatusFx.active(puppet)
+		var shown2 := []
+		for e in StatusFx.FLAGS2:
+			if got2.has(e):
+				shown2.append(e)
+		_check(shown2 == [id], "%s reaches online clients through the second status word (client shows %s)" % [id, shown2])
+	StatusFx.apply_extra_flags2(puppet, 0)
 	_clear(u)
 	StatusFx.apply_extra_flags(puppet, 0)
+	# Statuses in the second status word (StatusFx.FLAGS2).
+	for id in StatusFx.FLAGS2:
+		_clear(u)
+		_set_status(u, id, true)
+		StatusFx.apply_extra_flags2(puppet, StatusFx.extra_flags2(u))
+		var got2 := StatusFx.active(puppet)
+		var shown2 := []
+		for e in StatusFx.FLAGS2:
+			if got2.has(e):
+				shown2.append(e)
+		_check(shown2 == [id], "%s reaches online clients through flags2 (client shows %s)" % [id, shown2])
+		_set_status(u, id, false)
+	StatusFx.apply_extra_flags2(puppet, 0)
 	server.free()
 	# An effect event, as the server sends it and the client reads it.
 	_events.clear()

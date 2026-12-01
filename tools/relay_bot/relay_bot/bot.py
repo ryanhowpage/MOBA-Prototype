@@ -2,7 +2,7 @@
 
 Runs 24/7 on its own server. Every minute it pulls the relay-mailbox repo and
 posts what threads left in outbox/; every few minutes it checks the launcher's
-update server for new LIVE/BETA builds and launcher versions and announces
+update server for new LIVE/DEV builds and launcher versions and announces
 them; it archives the feedback channel to the mailbox; and it answers
 /download, /patchnotes, /status and /bot.
 """
@@ -24,7 +24,7 @@ from . import holds
 from . import layout
 from . import matches as mx
 from .match_board import LobbyView, MatchBoard, MatchView
-from .formatting import (build_announcement, entry_key, format_items, new_entries, patch_notes_text,
+from .formatting import (build_announcement, entry_key, format_items, new_entries, patch_notes_text, report_text,
                          scrub_mentions, split_post, with_ping)
 from .mailbox import MAX_ATTACH, Mailbox, scan_ops, scan_outbox
 from .store import Store
@@ -137,6 +137,7 @@ class RelayKeeper(discord.Client):
     # Version posts made before the bot tracked them: (store key, channel purpose, first line).
     ADOPT = (("launcher", "builds", "## A new launcher is out"),
              ("build:main", "builds", "## LIVE build "),
+             ("build:beta", "beta_builds", "## DEV build "),
              ("build:beta", "beta_builds", "## BETA build "))
 
     async def adopt_old_posts(self) -> None:
@@ -431,11 +432,16 @@ class RelayKeeper(discord.Client):
             newest = int(after.id)
             for src in sources:
                 async for m in src.history(after=after, limit=500, oldest_first=True):
-                    if m.author.bot:
+                    # In-game Bug report / Feedback posts come through a webhook
+                    # (author.bot is set on those too), so keep them; skip other bots.
+                    from_game = m.webhook_id is not None and bool(m.embeds)
+                    if m.author.bot and not from_game:
                         continue
                     newest = max(newest, m.id)
                     where = f" (thread: {src.name})" if src is not ch else ""
                     text = m.content.replace("\n", " / ").strip()
+                    if from_game:
+                        text = (text + " " + report_text([e.to_dict() for e in m.embeds])).strip()
                     files = " ".join(a.url for a in m.attachments)
                     day = m.created_at.strftime("%Y-%m-%d")
                     lines.setdefault(day, []).append(
@@ -489,16 +495,16 @@ def register_commands(bot: RelayKeeper) -> None:
             "\"Windows protected your PC\": press **More info**, then **Run anyway**.", ephemeral=True)
 
     @tree.command(name="patchnotes", description="Latest patch notes")
-    @app_commands.describe(version="LIVE (default) or BETA")
+    @app_commands.describe(version="LIVE (default) or DEV")
     @app_commands.choices(version=[app_commands.Choice(name="LIVE", value="main"),
-                                   app_commands.Choice(name="BETA", value="beta")])
+                                   app_commands.Choice(name="DEV", value="beta")])
     async def patchnotes(inter: discord.Interaction, version: app_commands.Choice[str] | None = None):
         ch = version.value if version else "main"
         if ch == "beta" and not is_tester(inter.user):
-            await inter.response.send_message("BETA notes are for testers.", ephemeral=True)
+            await inter.response.send_message("DEV notes are for testers.", ephemeral=True)
             return
         await inter.response.defer(ephemeral=True)
-        notes, label = [], "LIVE" if ch == "main" else "BETA"
+        notes, label = [], "LIVE" if ch == "main" else "DEV"
         url = bot.manifest_url(ch)
         m = await bot.fetch_json(url) if url else None
         if m:
@@ -520,7 +526,7 @@ def register_commands(bot: RelayKeeper) -> None:
                      else "LIVE build: not published yet")
         if is_tester(inter.user):
             beta = b.get("beta")
-            lines.append(f"BETA build: **{beta.get('version')}**" if beta else "BETA build: unknown")
+            lines.append(f"DEV build: **{beta.get('version')}**" if beta else "DEV build: unknown")
         lv = b.get("launcher")
         if lv:
             lines.append(f"Launcher: published {lv.get('published', '?')}")
@@ -574,7 +580,7 @@ def register_commands(bot: RelayKeeper) -> None:
         if ch is None:
             await inter.response.send_message("Pick the updates channel first with /bot channel.", ephemeral=True)
             return
-        await bot.send_text(ch, format_items(["BETA: Relay Keeper test post"]))
+        await bot.send_text(ch, format_items(["DEV: Relay Keeper test post"]))
         await inter.response.send_message("Posted.", ephemeral=True)
 
     tree.add_command(botgrp)

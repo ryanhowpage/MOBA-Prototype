@@ -5,7 +5,8 @@ extends Node3D
 ## inside an `angle`-degree wedge around `dir`, applying its ability's slow or
 ## stun, then lingers briefly so AbilityFx can draw the blast. With
 ## `shield_hp_per_champion_hit` the caster is shielded for a share of its max
-## health per enemy Voyager hit. Online clients get a visual_only copy that
+## health per enemy Voyager hit. With a knockback each enemy hit is blown that
+## far straight away from the caster (Gyre's Squall). Online clients get a visual_only copy that
 ## only draws; the server decides hits.
 
 ## Seconds the node stays around for its effects after the hit.
@@ -80,6 +81,12 @@ func _strike() -> void:
 		if not covers(origin, dir, length, angle, e.global_position, e.radius):
 			continue
 		AbilityRunner.hit(caster, e, damage, ability)
+		if ability != null and ability.knockback > 0.0 and e.alive:
+			# Gyre's Squall: blown straight away from the caster.
+			var away := Vector3(e.global_position.x - origin.x, 0.0, e.global_position.z - origin.z)
+			if away.length() < 0.05:
+				away = dir
+			e.knock_to(e.global_position + away.normalized() * ability.knockback, maxf(ability.speed, 12.0))
 		if e.is_champion:
 			champs += 1
 	if ability != null and ability.shield_hp_per_champion_hit > 0.0 and champs > 0 \

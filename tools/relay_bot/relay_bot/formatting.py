@@ -2,7 +2,8 @@
 
 Pure functions (no Discord or network), so they are unit tested. The update
 format matches the old PC poster (tools/discord_feedback/post_updates.ps1):
-items start with "LIVE:" or "BETA:" and are grouped under bold headers.
+items start with "LIVE:" or "DEV:" ("BETA:" still works) and are grouped under
+bold headers. Posts always say DEV.
 """
 from __future__ import annotations
 
@@ -10,11 +11,11 @@ import re
 
 MAX_POST = 1990
 LIVE_HEADER = "**\U0001F680 LIVE**"
-BETA_HEADER = "**\U0001F9EA BETA**"
+DEV_HEADER = "**\U0001F9EA DEV**"
 OTHER_HEADER = "**Other**"
 
-_MARKER = re.compile(r"(?:\U0001F680|\U0001F9EA)?\s*\b(LIVE|BETA)\b\s*:")
-_ITEM = re.compile(r"^(LIVE|BETA):\s*(.*)$")
+_MARKER = re.compile(r"(?:\U0001F680|\U0001F9EA)?\s*\b(LIVE|DEV|BETA)\b\s*:")
+_ITEM = re.compile(r"^(LIVE|DEV|BETA):\s*(.*)$")
 # Never let a thread's text ping people: neutralise @everyone/@here and raw mentions.
 _MENTION = re.compile(r"@(everyone|here)|<@[!&]?\d+>")
 
@@ -25,7 +26,7 @@ def scrub_mentions(text: str) -> str:
 
 def format_items(texts: list[str]) -> str:
     """Merge update items from several files into one grouped post body."""
-    groups: dict[str, list[str]] = {LIVE_HEADER: [], BETA_HEADER: [], OTHER_HEADER: []}
+    groups: dict[str, list[str]] = {LIVE_HEADER: [], DEV_HEADER: [], OTHER_HEADER: []}
     for t in texts:
         marked = _MARKER.sub(lambda m: "\n" + m.group(1) + ":", t)
         for raw in marked.splitlines():
@@ -36,7 +37,7 @@ def format_items(texts: list[str]) -> str:
             if m:
                 item = m.group(2).strip()
                 if item:
-                    groups[LIVE_HEADER if m.group(1) == "LIVE" else BETA_HEADER].append("- " + item)
+                    groups[LIVE_HEADER if m.group(1) == "LIVE" else DEV_HEADER].append("- " + item)
             else:
                 groups[OTHER_HEADER].append("- " + line)
     out: list[str] = []
@@ -99,9 +100,30 @@ def patch_notes_text(entries: list[dict], heading: str) -> str:
 
 def build_announcement(channel: str, manifest: dict, notes: list[dict], download: str) -> str:
     version = manifest.get("version", "?")
-    name = "LIVE" if channel == "main" else "BETA"
+    name = "LIVE" if channel == "main" else "DEV"
     head = f"## {name} build {version} is out"
     body = [head, f"Open the launcher to update, or get it here: <{download}>"]
     if notes:
         body.append(patch_notes_text(notes, "What's new").split("\n", 1)[1])
     return scrub_mentions("\n".join(body))
+
+
+# Embed fields from the in-game report form worth keeping in the archive line.
+REPORT_FIELDS = ("From", "Game version", "OS", "Screen open")
+
+
+def report_text(embeds: list[dict]) -> str:
+    """One archive line's text for an in-game Bug report / Feedback embed
+    (ui/feedback_report.gd posts them through a webhook): title, message and the
+    key system info. Takes embeds as dicts (discord.Embed.to_dict())."""
+    parts = []
+    for e in embeds:
+        title = str(e.get("title") or "Report").strip()
+        desc = str(e.get("description") or "").replace("\n", " / ").strip()
+        fields = {str(f.get("name")): str(f.get("value")) for f in e.get("fields") or []}
+        extra = "; ".join(f"{k}: {fields[k]}" for k in REPORT_FIELDS if fields.get(k))
+        text = f"[in-game {title}] {desc}".strip()
+        if extra:
+            text += f" ({extra})"
+        parts.append(text)
+    return scrub_mentions(" | ".join(parts))

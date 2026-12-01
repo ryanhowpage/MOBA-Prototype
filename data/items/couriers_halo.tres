@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/couriers_halo.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "couriers_halo"
+display_name = "Courier's Halo"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1450
+recipe = ["focus_matrix", "trim_fins"]
+identity = "Heals and shields speed allies"
+description = "A halo that hums with forward motion.\n\nYour heals and shields on allies give them +15% move speed for 1.5 s."
+unique = true
+ability_power = 30.0
+heal_shield_power = 0.1
+ability_haste = 10.0
+move_speed = 0.25
+effect = "support_haste"
+effect_params = {"move_pct": 0.15, "duration": 1.5}

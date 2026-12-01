@@ -17,11 +17,19 @@ extends Node3D
 ## flags (extra_flags) and clients unpack them (apply_extra_flags), so a
 ## puppet shows exactly what the server's unit has.
 
-## Every status this draws, in drawing order.
+## Every status this draws, in drawing order. Roadmap Voyagers: Causality
+## Loop replaying Tachyon's attacks (looping), Quasar's full core (fed), and
+## Solstice's Night and dual stances (night, dual).
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged"]
+	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "rhythm", "charged", "frosted",
+	"looping", "fed", "night", "dual",
+	"taunted", "parrying", "jumping", "flaring",
+	"linked", "harmony", "broadcasting", "orbit_spin",
+	"focused", "reflecting", "ghosted", "veiled",
+	"nightmarked", "magnetized",
+	"overclocked"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -35,20 +43,62 @@ const FLAG_GUARDED := 1 << 18
 const FLAG_IMMUNE := 1 << 19
 const FLAG_REGEN := 1 << 20
 const FLAG_LEASHED := 1 << 21
-## Coil's Polarity at full charges (protocol 33+).
-const FLAG_CHARGED := 1 << 22
-## The BETA Voyagers' statuses (protocol 36+): Hush, Wane, Crucible, Spall
-## and Vigil use bits 23-26.
-const FLAG_SIGHT_CAPPED := 1 << 23
-const FLAG_GROUNDED := 1 << 24
-const FLAG_SHREDDED := 1 << 25
-const FLAG_MARKED := 1 << 26
+## Bit 21 is taken by "leashed" (Astronaut); the Nebula-Touched statuses
+## start at 22.
+const FLAG_SIGHT_CAPPED := 1 << 22
+const FLAG_GROUNDED := 1 << 23
+const FLAG_SHREDDED := 1 << 24
+const FLAG_MARKED := 1 << 25
+## Second status word (snapshot field flags2, protocol 45): status id ->
+## [bit, field]. The status is on while the unit's `field` (seconds left)
+## is above 0; online, a puppet's field is set to 1 or 0 from the bit. Add
+## a status here, in IDS and COLORS, and give it a look in _make; nothing
+## else in the netcode needs to change. Bits are reserved in blocks of four
+## for the roadmap Voyager groups so parallel branches never collide:
+##   0-3 Comet/Magnetar/Meridian, 4-7 Sable/Ferrite/Redshift,
+##   8-11 Capcom/Accretor/Rover, 12-15 Photon/Albedo/Mirage,
+##   16-19 Ansible/Cadence/Orrery, 20-23 Oort/Gyre/Cinder,
+##   24-27 Tachyon/Quasar/Solstice, 28-31 Perihelion/Equinox/Parsec.
+const FLAGS2 := {
+	# Comet's Coma: frost built, his next ability slows more.
+	"frosted": [0, "coma_frost"],
+	# Photon, Albedo, Mirage (bits 12-15).
+	"focused": [12, "mirror_focus_time"],
+	"reflecting": [13, "reflect_time"],
+	"ghosted": [14, "ghost_time"],
+	"veiled": [15, "veil_time"],
+	# Tachyon's Causality Loop, Quasar's full core (Feed), Solstice's Night
+	# stance and her dual stance (Solstice).
+	"looping": [24, "loop_time"],
+	"fed": [25, "fed_full"],
+	"night": [26, "night_stance"],
+	"dual": [27, "dual_time"],
+	"taunted": [28, "taunt_time"], "parrying": [29, "parry_time"],
+	"jumping": [30, "jump_time"], "flaring": [31, "flare_time"],
+	# Ansible's Paired link (on her and her Linked ally), Cadence's Harmony
+	# speed and her Broadcast, and Orrery's planets spinning.
+	"linked": [16, "linked_time"],
+	"harmony": [17, "harmony_time"],
+	"broadcasting": [18, "broadcast_time"],
+	"orbit_spin": [19, "orbit_spin_time"],
+	# Sable, Ferrite and Redshift (bits 4-7): Sable's Mark and Ferrite's
+	# magnetize. The mark count rides on "marks" passive events (StackMarks).
+	"nightmarked": [4, "marks_time"],
+	"magnetized": [5, "magnet_time"],
+	# Relay Prime: the Overclock Sentinel's buff (+attack speed and haste
+	# for its killer). Bit 11 of the Capcom/Accretor/Rover block, which they
+	# shipped without using.
+	"overclocked": [11, "overclock_time"],
+}
+
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
 const PUPPET_SIGHT_CAP := 4.0
-## Pets (Goobler's Pickler) use bits 27-29.
-const FLAG_FRENZIED := 1 << 27
-const FLAG_HUNTED := 1 << 28
-const FLAG_ENLARGED := 1 << 29
+## Pets (Goobler's Pickler) use bits 26-28.
+const FLAG_FRENZIED := 1 << 26
+const FLAG_HUNTED := 1 << 27
+const FLAG_ENLARGED := 1 << 28
+## Fixation Brand (Starless item), apart from Vigil's mark.
+const FLAG_BRANDED := 1 << 29
 ## Corvid: Flock Mark drones on a unit, and Corvid scattered into her flock.
 ## Bit 31 is the last one the u32 snapshot field holds.
 const FLAG_FLOCKED := 1 << 30
@@ -64,12 +114,33 @@ const COLORS := {
 	"leashed": Color("FFB347"),
 	"sight_capped": Color("5B3FD0"), "grounded": Color("FF9A3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
 	"frenzied": Color("FFC93C"), "hunted": Color("FF4F6D"), "enlarged": Color("FF7A3A"),
+	"branded": Color("B8FF3C"),
 	"flocked": Color("2B2F3A"), "scattered": Color("101218"),
 	"dissonant": Color("FF73B3"),
 	"rooted": Color("D9C27A"),
 	"airborne": Color("9FE8FF"),
 	"spellblade": Color("B39CFF"),
+	"rhythm": Color("6AD6FF"),
 	"charged": Color("E9B8FF"),
+	"frosted": Color("CFF6FF"),
+	"focused": Color("FFF3A8"),
+	"reflecting": Color("D6F0FF"),
+	"ghosted": Color("D9A6FF"),
+	"veiled": Color("F2E2FF"),
+	"looping": Color("FFA94D"),
+	"fed": Color("9C8CFF"),
+	"night": Color("5F7BFF"),
+	"dual": Color("FFE6A0"),
+	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
+	"linked": Color("C9A8FF"),
+	"harmony": Color("7FE3FF"),
+	"broadcasting": Color("A8EEFF"),
+	"orbit_spin": Color("D9B36A"),
+	# Sable's Mark and Ferrite's magnetize ride on passive effect events
+	# online (StackMarks / Magnetize note_shown), not snapshot bits.
+	"nightmarked": Color("6F8DFF"), "magnetized": Color("E07A3A"),
+	# The Overclock Sentinel's amber (NpcFx.SENTINEL family).
+	"overclocked": Color("FFA238"),
 }
 
 var unit: Node3D
@@ -131,6 +202,10 @@ static func active(u) -> Dictionary:
 	# events (FxDirector.play keeps a "spellblade_until" match time on them).
 	if _num(u, "spellblade_time") > 0.0 or (u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time):
 		on["spellblade"] = true
+	# Beepis's Courier's Rhythm charge; puppets keep a "rhythm_until" time
+	# from the passive's events (FxDirector.play), like Vigil's charge.
+	if _num(u, "double_shot_time") > 0.0 or (u.has_meta("rhythm_until") and float(u.get_meta("rhythm_until")) > Game.match_time):
+		on["rhythm"] = true
 	if _num(u, "amplify_time") > 0.0:
 		on["amplified"] = true
 	if u.guard_time > 0.0:
@@ -151,6 +226,8 @@ static func active(u) -> Dictionary:
 		on["shredded"] = true
 	if _num(u, "mark_time") > 0.0:
 		on["marked"] = true
+	if _num(u, "brand_time") > 0.0:
+		on["branded"] = true
 	if _num(u, "flock_stacks") > 0.0:
 		on["flocked"] = true
 	if _num(u, "scatter_time") > 0.0:
@@ -172,9 +249,15 @@ static func active(u) -> Dictionary:
 	if _num(u, "airborne_until") > Game.match_time:
 		on["airborne"] = true
 	# Coil's Polarity at full charges: every attack shocks the crowd.
-	# Puppets (online): from FLAG_CHARGED, and the passive's effect events.
+	# Puppets (online): from the shock effect events, see FxDirector.
 	if _num(u, "passive_stacks") >= float(stack_cap(u)) or _num(u, "charged_until") > Game.match_time:
 		on["charged"] = true
+	for id in FLAGS2:
+		if _num(u, FLAGS2[id][1]) > 0.0:
+			on[id] = true
+	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
+	if on.has("jumping"):
+		on.erase("stasis")
 	return on
 
 
@@ -183,7 +266,7 @@ static func active(u) -> Dictionary:
 ## testable on them.
 static func stack_cap(u) -> int:
 	var d = u.get("data")
-	if d != null and d.get("passive") != null and d.passive.trigger == "attack_stacks":
+	if d != null and d.get("passive") != null and d.passive.trigger in ["attack_stacks", "flux"]:
 		return maxi(d.passive.count, 1)
 	return 5
 
@@ -196,12 +279,31 @@ static func extra_flags(u) -> int:
 			["revealed", FLAG_REVEALED], ["empowered", FLAG_EMPOWERED], ["amplified", FLAG_AMPLIFIED],
 			["guarded", FLAG_GUARDED], ["immune", FLAG_IMMUNE], ["regen", FLAG_REGEN], ["leashed", FLAG_LEASHED],
 			["sight_capped", FLAG_SIGHT_CAPPED], ["grounded", FLAG_GROUNDED], ["shredded", FLAG_SHREDDED],
-			["marked", FLAG_MARKED], ["charged", FLAG_CHARGED],
+			["marked", FLAG_MARKED], ["branded", FLAG_BRANDED],
 			["frenzied", FLAG_FRENZIED], ["hunted", FLAG_HUNTED], ["enlarged", FLAG_ENLARGED],
 			["flocked", FLAG_FLOCKED], ["scattered", FLAG_SCATTERED]]:
 		if on.has(pair[0]):
 			f |= pair[1]
 	return f
+
+
+## Snapshot bits for the statuses in FLAGS2 (the second status word).
+static func extra_flags2(u) -> int:
+	if FLAGS2.is_empty() or u == null or not is_instance_valid(u) or not u.alive:
+		return 0
+	var f := 0
+	for id in FLAGS2:
+		if _num(u, FLAGS2[id][1]) > 0.0:
+			f |= 1 << int(FLAGS2[id][0])
+	return f
+
+
+## Sets a puppet's FLAGS2 status fields from snapshot `flags2` (client side).
+static func apply_extra_flags2(u, flags2: int) -> void:
+	for id in FLAGS2:
+		var field: String = FLAGS2[id][1]
+		if field in u:
+			u.set(field, 1.0 if flags2 & (1 << int(FLAGS2[id][0])) else 0.0)
 
 
 ## Sets a puppet's status timers from snapshot `flags` (client side). Only
@@ -219,25 +321,21 @@ static func apply_extra_flags(u, flags: int) -> void:
 	u.shred_time = 1.0 if flags & FLAG_SHREDDED else 0.0
 	u.shred_stacks = 1 if flags & FLAG_SHREDDED else 0
 	u.mark_time = 1.0 if flags & FLAG_MARKED else 0.0
+	u.brand_time = 1.0 if flags & FLAG_BRANDED else 0.0
 	u.hunted_time = 1.0 if flags & FLAG_HUNTED else 0.0
 	u.flock_stacks = 1 if flags & FLAG_FLOCKED else 0
 	u.scatter_time = 1.0 if flags & FLAG_SCATTERED else 0.0
 	if u is Pet:
 		u.frenzy_time = 1.0 if flags & FLAG_FRENZIED else 0.0
 		u.grow_time = 1.0 if flags & FLAG_ENLARGED else 0.0
+	# Every unit can burn now; the other timers are on champions only.
 	if "burn_time" in u:
 		u.burn_time = 1.0 if flags & FLAG_BURN else 0.0
+	if "wounded_time" in u:
 		u.wounded_time = 1.0 if flags & FLAG_WOUNDS else 0.0
 		u.empower_time = 1.0 if flags & FLAG_EMPOWERED else 0.0
 		u.amplify_time = 1.0 if flags & FLAG_AMPLIFIED else 0.0
 		u.hot_time = 1.0 if flags & FLAG_REGEN else 0.0
-	# Full or not; the player's own Voyager gets its exact count from its
-	# private state, so a partial count is left alone.
-	if "passive_stacks" in u:
-		if flags & FLAG_CHARGED:
-			u.passive_stacks = stack_cap(u)
-		elif u.passive_stacks >= stack_cap(u):
-			u.passive_stacks = 0
 
 
 static func _num(u, field: String) -> float:
@@ -495,6 +593,15 @@ func _build(id: String) -> Node3D:
 			# A white crosshair over the head: Vigil has chosen you.
 			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
 			n.add_child(Pulse.new())
+		"frosted":
+			# Comet's Coma: frost crystals spiral round the body and a pale
+			# cold mist streams off the shoulders.
+			var p := _emit(n, {"tex": "flake", "col": c, "ring": [0.45 * sc, 0.55 * sc], "pos": chest, "amount": 12,
+				"life": 0.9, "speed": 0.2, "dir": Vector3.UP, "size": 0.2, "spin": true})
+			p.tangential_accel_min = 5.0
+			p.tangential_accel_max = 5.0
+			_emit(n, {"tex": "smoke", "col": Color(c, 0.35), "sphere": 0.35 * sc, "pos": chest + Vector3(0, 0.4 * sc, 0), "amount": 8,
+				"life": 0.8, "speed": 0.3, "dir": Vector3.DOWN, "size": 0.45, "grow": 1.6})
 		"charged":
 			# Coil's Polarity at 5 charges: violet-white sparks crackle up and
 			# down both arms and a thin arc ring hums around the waist.
@@ -536,6 +643,16 @@ func _build(id: String) -> Node3D:
 			p.tangential_accel_max = 7.0
 			_emit(n, {"tex": "flake", "col": Color(1, 1, 1, 0.8), "box": Vector3(0.12, 0.35, 0.12) * sc,
 				"pos": chest + Vector3(0.45 * sc, -0.2 * sc, 0), "amount": 8, "life": 0.4, "speed": 0.2, "size": 0.12})
+		"rhythm":
+			# Courier's Rhythm charged: two cyan rail rounds circle the gun
+			# hand, one bright and one dim, so everyone sees the next attack
+			# fires twice.
+			var p2 := _emit(n, {"tex": "spark", "col": c, "ring": [0.4 * sc, 0.45 * sc], "pos": chest + Vector3(0, -0.1 * sc, 0),
+				"amount": 2, "life": 0.5, "speed": 0.0, "size": 0.22})
+			p2.tangential_accel_min = 9.0
+			p2.tangential_accel_max = 9.0
+			_emit(n, {"tex": "dot", "col": Color(1, 1, 1, 0.85), "box": Vector3(0.08, 0.08, 0.08) * sc,
+				"pos": chest + Vector3(0.45 * sc, -0.15 * sc, 0), "amount": 6, "life": 0.3, "speed": 0.3, "size": 0.09})
 		"dissonant":
 			# Chorus's next chord hurts: a pink ring on the floor as wide as
 			# Dissonance reaches, pulsing, with sour notes jittering around her.
@@ -548,6 +665,204 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "dot", "col": c, "ring": [0.55 * sc, 0.65 * sc], "pos": chest, "amount": 8,
 				"life": 0.5, "speed": 0.4, "spread": 180.0, "size": 0.12})
 			n.add_child(Pulse.new())
+		"looping":
+			# Causality Loop: a clock face turning backwards at the feet, its
+			# tick marks orbiting, and orange afterimages trailing the body.
+			var p := _emit(n, {"tex": "frame", "col": c, "ring": [0.62 * sc, 0.66 * sc], "pos": Vector3(0, 0.12, 0),
+				"amount": 12, "life": 0.6, "speed": 0.0, "size": 0.16})
+			p.tangential_accel_min = -9.0
+			p.tangential_accel_max = -9.0
+			_emit(n, {"tex": "ring", "col": Color(c, 0.6), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 1.0,
+				"speed": 0.0, "size": 1.5 * sc})
+			_emit(n, {"tex": "dot", "col": Color(c.lightened(0.2), 0.5), "box": Vector3(0.25, 0.6, 0.25) * sc, "pos": chest,
+				"amount": 12, "life": 0.5, "speed": 0.0, "size": 0.3, "world": true})
+		"fed":
+			# Quasar's core fully fed: a violet star spinning in the chest and
+			# jets of light leaking up and down from it.
+			var p := _emit(n, {"tex": "star", "col": c, "ring": [0.2 * sc, 0.25 * sc], "pos": chest + Vector3(0, 0.2 * sc, 0),
+				"amount": 6, "life": 0.5, "speed": 0.0, "size": 0.22})
+			p.tangential_accel_min = 10.0
+			p.tangential_accel_max = 10.0
+			_emit(n, {"tex": "spark", "col": c.lightened(0.35), "pos": chest + Vector3(0, 0.2 * sc, 0), "amount": 12,
+				"life": 0.4, "speed": 2.4, "dir": Vector3.UP, "spread": 6.0, "size": 0.1})
+			_emit(n, {"tex": "spark", "col": c.lightened(0.35), "pos": chest + Vector3(0, 0.2 * sc, 0), "amount": 8,
+				"life": 0.3, "speed": 2.0, "dir": Vector3.DOWN, "spread": 6.0, "size": 0.08})
+		"night":
+			# Solstice in Night: pale blue stars drifting down around her and a
+			# cold ring of moonlight on the floor.
+			_emit(n, {"tex": "star", "col": c, "box": Vector3(0.45, 0.2, 0.45) * sc, "pos": head + Vector3(0, 0.3, 0),
+				"amount": 8, "life": 1.4, "speed": 0.15, "dir": Vector3.DOWN, "gravity": Vector3(0, -0.4, 0), "size": 0.14})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.4), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.6,
+				"speed": 0.0, "size": 1.3 * sc})
+		"dual":
+			# Solstice in both stances: a gold sun mote and a blue moon mote
+			# chasing each other round her, over a half-gold, half-blue ring.
+			var sun := _emit(n, {"tex": "star", "col": c, "ring": [0.7 * sc, 0.72 * sc], "pos": chest + Vector3(0, 0.3, 0),
+				"amount": 5, "life": 0.5, "speed": 0.0, "size": 0.26})
+			sun.tangential_accel_min = 8.0
+			sun.tangential_accel_max = 8.0
+			var moon := _emit(n, {"tex": "dot", "col": COLORS["night"], "ring": [0.7 * sc, 0.72 * sc], "pos": chest - Vector3(0, 0.1, 0),
+				"amount": 5, "life": 0.5, "speed": 0.0, "size": 0.24})
+			moon.tangential_accel_min = -8.0
+			moon.tangential_accel_max = -8.0
+			_emit(n, {"tex": "ring", "col": Color(c, 0.55), "pos": Vector3(0, 0.07, 0), "amount": 2, "life": 0.9,
+				"speed": 0.0, "size": 1.7 * sc, "grow_out": true})
+		"linked":
+			# Ansible's Paired: two small violet signal orbs circle the head,
+			# always facing each other, under a link glyph.
+			var p := _emit(n, {"tex": "dot", "col": c, "ring": [0.42 * sc, 0.45 * sc], "pos": head + Vector3(0, 0.25, 0),
+				"amount": 2, "life": 1.0, "speed": 0.0, "size": 0.2})
+			p.tangential_accel_min = 5.0
+			p.tangential_accel_max = 5.0
+			p.scale_amount_curve = null
+			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.45, "link", head + Vector3(0, 0.55, 0)))
+		"harmony":
+			# Cadence's Harmony: pale-cyan chevrons stream up in step, like a
+			# signal locked on, with a beat ring at the feet.
+			_emit(n, {"tex": "chevron", "col": c, "box": Vector3(0.25, 0.1, 0.25) * sc, "pos": Vector3(0, 0.4, 0), "amount": 10,
+				"life": 0.7, "speed": 1.5, "dir": Vector3.UP, "spread": 5.0, "size": 0.3})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 3, "life": 0.5,
+				"speed": 0.0, "size": 1.1 * sc, "grow_out": true})
+		"broadcasting":
+			# Cadence's Broadcast: wide signal rings roll out to her reach and an
+			# antenna glint pulses over her head.
+			var reach := 10.0
+			if unit.has_meta("broadcast_radius"):
+				reach = float(unit.get_meta("broadcast_radius"))
+			_emit(n, {"tex": "ring", "col": Color(c, 0.35), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 1.2,
+				"speed": 0.0, "size": reach * 2.0, "grow_out": true})
+			n.add_child(AbilityFx.sprite(c, 0.5, "chevron", head + Vector3(0, 0.55, 0)))
+			n.add_child(Pulse.new())
+		"orbit_spin":
+			# Orrery's Spin: brass gear teeth whirl round her waist (her
+			# planets race on their own).
+			var p := _emit(n, {"tex": "square", "col": c, "ring": [0.65 * sc, 0.7 * sc], "pos": chest, "amount": 12,
+				"life": 0.5, "speed": 0.0, "size": 0.14, "spin": true})
+			p.tangential_accel_min = 16.0
+			p.tangential_accel_max = 16.0
+		"nightmarked":
+			# Sable's Mark: up to three thin crescent blades hang over the head,
+			# one lit per mark; all three flare white-blue when the next hit
+			# detonates them. MarkPips shows the count.
+			var pips := MarkPips.new()
+			pips.name = "Pips"
+			n.add_child(pips)
+			for i in 3:
+				var blade := MeshInstance3D.new()
+				var bm := PrismMesh.new()
+				bm.size = Vector3(0.09, 0.32, 0.03)
+				blade.mesh = bm
+				blade.material_override = DarkRelay.glow_mat(c, 2.4)
+				blade.position = head + Vector3((float(i) - 1.0) * 0.22, 0.55, 0)
+				blade.rotation.z = PI + (float(i) - 1.0) * 0.35
+				pips.add_child(blade)
+			_emit(n, {"tex": "star", "col": Color(c, 0.7), "box": Vector3(0.3, 0.12, 0.3) * sc, "pos": head + Vector3(0, 0.55, 0),
+				"amount": 5, "life": 0.8, "speed": 0.1, "size": 0.1})
+		"overclocked":
+			# Overclock Sentinel buff: two thin amber gear-tooth rings turning
+			# opposite ways at the waist, heat sparks rising off the shoulders.
+			for k in 2:
+				var g := _emit(n, {"tex": "square", "col": c if k == 0 else c.lightened(0.25),
+					"ring": [(0.62 + 0.12 * k) * sc, (0.64 + 0.12 * k) * sc], "pos": chest - Vector3(0, 0.15 + 0.12 * k, 0),
+					"amount": 14, "life": 0.45, "speed": 0.0, "size": 0.1, "spin": true})
+				var turn := 14.0 if k == 0 else -14.0
+				g.tangential_accel_min = turn
+				g.tangential_accel_max = turn
+			_emit(n, {"tex": "spark", "col": c.lightened(0.2), "box": Vector3(0.35, 0.05, 0.15) * sc,
+				"pos": chest + Vector3(0, 0.35 * sc, 0), "amount": 8, "life": 0.6, "speed": 1.4, "dir": Vector3.UP,
+				"spread": 15.0, "size": 0.07, "world": true})
+		"magnetized":
+			# Ferrite's magnetize: rust-orange field rings pulling in toward the
+			# body and two small pole caps orbiting the chest.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "ring": [0.7 * sc, 0.75 * sc], "pos": chest, "amount": 6,
+				"life": 0.6, "speed": 0.0, "size": 0.3, "radial": -2.5})
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 2.4
+			n.add_child(spin)
+			for i in 2:
+				var cap := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.12, 0.12, 0.12)
+				cap.mesh = bm
+				cap.material_override = DarkRelay.glow_mat(c if i == 0 else Color("FF4A3A"), 2.2)
+				var ang := PI * i
+				cap.position = Vector3(cos(ang) * (unit.radius + 0.25), 1.1 * sc, sin(ang) * (unit.radius + 0.25))
+				spin.add_child(cap)
+		"branded":
+			# An acid-green chevron seared over the head, embers lifting off it:
+			# a Fixation Brand burns for its owner from the dark.
+			n.add_child(AbilityFx.sprite(c, 0.55, "chevron", head + Vector3(0, 0.5, 0)))
+			_emit(n, {"tex": "tri", "col": c, "box": Vector3(0.25, 0.2, 0.25) * sc, "pos": head + Vector3(0, 0.3, 0),
+				"amount": 8, "life": 0.7, "speed": 0.5, "dir": Vector3.UP, "size": 0.14})
+		"focused":
+			# Photon's Focus: pale-gold shards of light spin fast around her
+			# hands and a thin halo hangs over the head.
+			var p := _emit(n, {"tex": "shard", "col": c, "ring": [0.5 * sc, 0.55 * sc], "pos": chest, "amount": 12,
+				"life": 0.5, "speed": 0.0, "size": 0.16, "spin": true})
+			p.tangential_accel_min = 16.0
+			p.tangential_accel_max = 16.0
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": head + Vector3(0, 0.25, 0), "amount": 2, "life": 0.6,
+				"speed": 0.0, "size": 0.6})
+		"reflecting":
+			# Albedo's Mirror Plate: a pale mirror shell all around him with
+			# glints sliding over it, so enemies see shots will bounce.
+			n.add_child(AbilityFx.sprite(Color(c, 0.35), 2.0 * sc, "hex", chest))
+			_emit(n, {"tex": "star", "col": Color.WHITE, "sphere": 0.85 * sc, "pos": chest, "amount": 8,
+				"life": 0.35, "speed": 0.0, "size": 0.22})
+			n.add_child(Pulse.new())
+		"ghosted":
+			# Mirage's Fade: lilac heat haze rising off her and soft
+			# afterimages trailing, shots pass straight through.
+			_emit(n, {"tex": "smoke", "col": Color(c, 0.35), "box": Vector3(0.3, 0.8, 0.3) * sc, "pos": chest,
+				"amount": 12, "life": 0.6, "speed": 0.6, "dir": Vector3.UP, "size": 0.5, "grow_out": true})
+			_emit(n, {"tex": "dot", "col": c, "ring": [0.4 * sc, 0.6 * sc], "pos": Vector3(0, 0.2, 0), "amount": 10,
+				"life": 0.8, "speed": 0.4, "dir": Vector3.UP, "size": 0.1})
+		"veiled":
+			# Shimmer's veil: saved from a lethal hit, the Voyager blurs into a
+			# bright lilac mirage ring, hidden and untargetable for a moment.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.8), "pos": Vector3(0, 0.08, 0), "amount": 3, "life": 0.5,
+				"speed": 0.0, "size": 1.6 * sc, "grow_out": true})
+			_emit(n, {"tex": "petal", "col": c, "sphere": 0.6 * sc, "pos": chest, "amount": 14, "life": 0.7,
+				"speed": 0.8, "spread": 180.0, "size": 0.16, "spin": true})
+		"taunted":
+			# Parsec's Bulwark: a red-orange crosshair over the head and an
+			# angry ring at the feet; this unit can only go for the taunter.
+			n.add_child(AbilityFx.sprite(c, 0.6, "cross", head + Vector3(0, 0.55, 0)))
+			_emit(n, {"tex": "ring", "col": Color(c, 0.7), "pos": Vector3(0, 0.06, 0), "amount": 3, "life": 0.5,
+				"speed": 0.0, "size": 1.1 * sc})
+			n.add_child(Pulse.new())
+		"parrying":
+			# Equinox's Parry: a bright blade-edge glint circling at chest
+			# height, crossed light and dark: the next hit is turned aside.
+			var p := _emit(n, {"tex": "shard", "col": c, "ring": [0.6 * sc, 0.62 * sc], "pos": chest, "amount": 8,
+				"life": 0.4, "speed": 0.0, "size": 0.32})
+			p.tangential_accel_min = 16.0
+			p.tangential_accel_max = 16.0
+			_emit(n, {"tex": "spark", "col": Color("2A2F55"), "ring": [0.5 * sc, 0.55 * sc], "pos": chest, "amount": 8,
+				"life": 0.35, "speed": 0.0, "size": 0.14})
+		"jumping":
+			# Parsec Jump: the body rockets out of sight; only a thruster
+			# trail is left where he took off.
+			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.5), 0.5), "ring": [0.3 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0),
+				"amount": 10, "life": 0.9, "speed": 1.2, "dir": Vector3.UP, "spread": 25.0, "size": 0.6, "grow": 1.5})
+			n.add_child(Launch.new())
+		"flaring":
+			# Perihelion's Heat Flare: a ring of fire as wide as the burn,
+			# with embers boiling off her.
+			var reach := 2.5
+			var fa = unit.get("flare_ability")
+			if fa != null:
+				reach = fa.radius
+			elif unit.get("data") != null and unit.data.abilities.size() > 1:
+				for ab in unit.data.abilities:
+					if ab != null and ab.kind == "flare_aura":
+						reach = ab.radius
+			_emit(n, {"tex": "ring", "col": Color(c, 0.65), "pos": Vector3(0, 0.07, 0), "amount": 3, "life": 0.6,
+				"speed": 0.0, "size": reach * 2.0})
+			_emit(n, {"tex": "dot", "col": c, "ring": [reach * 0.9, reach], "pos": Vector3(0, 0.15, 0), "amount": 26,
+				"life": 0.6, "speed": 1.0, "dir": Vector3.UP, "size": 0.3, "world": true})
+			_emit(n, {"tex": "spark", "col": Color("FFF0B0"), "box": Vector3(0.3, 0.5, 0.3) * sc, "pos": chest, "amount": 10,
+				"life": 0.5, "speed": 1.4, "dir": Vector3.UP, "spread": 30.0, "size": 0.1, "world": true})
 	return n
 
 
@@ -582,6 +897,32 @@ class Lift extends Node:
 			m.position.y = 0.0
 
 
+## Parsec Jump: flies the unit's model up out of sight while the status is
+## on and drops it back when it ends. Presentation only.
+class Launch extends Node:
+	var _t := 0.0
+	var _was_on := false
+
+	func _process(delta: float) -> void:
+		var st := get_parent()
+		var sfx: Node = st.get_parent() if st != null else null
+		var u = sfx.get("unit") if sfx != null else null
+		if u == null or not is_instance_valid(u):
+			return
+		var m = u.get("model")
+		if m == null or not is_instance_valid(m):
+			return
+		var on: bool = st.get_meta("on", false)
+		if on:
+			_t += delta
+			m.position.y = 14.0 * ease(clampf(_t / 0.45, 0.0, 1.0), 0.4)
+			_was_on = true
+		elif _was_on:
+			_was_on = false
+			_t = 0.0
+			m.position.y = 0.0
+
+
 ## Gently pulses its sibling sprites (silence, revealed) so they catch the eye.
 class Pulse extends Node:
 	var _t := 0.0
@@ -592,3 +933,22 @@ class Pulse extends Node:
 		for c in get_parent().get_children():
 			if c is MeshInstance3D:
 				c.scale = Vector3.ONE * k
+
+
+## Sable's Mark: lights one blade per mark on the unit (StackMarks), and
+## flares them all at a full set. Presentation only.
+class MarkPips extends Node3D:
+	var _t := 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		var sfx: Node = get_parent().get_parent() if get_parent() != null else null
+		var u = sfx.get("unit") if sfx != null else null
+		var n := StackMarks.shown_count(u)
+		var i := 0
+		for c in get_children():
+			if c is MeshInstance3D:
+				c.visible = i < n
+				var full := n >= 3
+				c.scale = Vector3.ONE * ((1.15 + 0.15 * sin(_t * 10.0)) if full else 1.0)
+				i += 1

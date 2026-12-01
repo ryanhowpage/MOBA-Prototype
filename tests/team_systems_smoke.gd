@@ -1,7 +1,7 @@
 extends Node
 ## Headless test for the 5v5 team systems. Run from the project folder:
 ##   godot --headless --path . res://tests/team_systems_smoke.tscn
-## Checks the team gold pool (3% skim, pool-funded items after unlock, undo
+## Checks the team gold pool (players keep all their gold, the pool gains 10% on top, pool-funded items after unlock, undo
 ## refunds the pool), tower ruins (a ruin appears where a tower falls,
 ## recapture with G costs pool gold then own gold, damage cancels the channel,
 ## strength and cost rise per flip, either team can flip, destroying a
@@ -74,13 +74,17 @@ func _run() -> void:
 	var g0 := me.gold
 	var p0: float = pool.gold[Game.TEAM_BLUE]
 	Game.award_gold(me, 1000.0)
-	_check(me.gold - g0 == 970 and is_equal_approx(pool.gold[Game.TEAM_BLUE] - p0, 30.0), "1000 gold earned: 970 to the player, 30 to the pool (%d, %.1f)" % [me.gold - g0, pool.gold[Game.TEAM_BLUE] - p0])
+	_check(is_equal_approx(rules.pool_bonus, 0.1), "the pool bonus is 10%% (%.2f)" % rules.pool_bonus)
+	_check(me.gold - g0 == 1000 and is_equal_approx(pool.gold[Game.TEAM_BLUE] - p0, 100.0), "1000 gold earned: all 1000 to the player, 100 extra to the pool (%d, %.1f)" % [me.gold - g0, pool.gold[Game.TEAM_BLUE] - p0])
 	var g1 := me.gold
+	var p1: float = pool.gold[Game.TEAM_BLUE]
 	for i in 10:
-		Game.award_gold(me, 21.0)
-	_check(me.gold - g1 == 203 or me.gold - g1 == 204, "small gains aren't rounded away (10 x 21 -> %d)" % (me.gold - g1))
+		Game.award_gold(me, 2.1)
+	_check(me.gold - g1 == 21 and is_equal_approx(pool.gold[Game.TEAM_BLUE] - p1, 2.1), "small gains aren't rounded away (10 x 2.1 -> %d, pool +%.2f)" % [me.gold - g1, pool.gold[Game.TEAM_BLUE] - p1])
+	var g2 := me.gold
+	var p2: float = pool.gold[Game.TEAM_BLUE]
 	Game.award_gold(me, 150.0, false)
-	_check(true, "unskimmed rewards pay in full")
+	_check(me.gold - g2 == 150 and is_equal_approx(pool.gold[Game.TEAM_BLUE], p2), "objective rewards pay in full and add no pool bonus")
 	_check(pool.available(Game.TEAM_RED) == 0, "red's pool is separate")
 
 	# Items with pool gold, once unlocked.

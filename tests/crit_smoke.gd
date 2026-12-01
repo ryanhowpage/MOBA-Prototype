@@ -239,7 +239,42 @@ func _check_match() -> void:
 	_check(_near(hp0 - target.hp, 150.0) and _crits.size() == 1, "it lands as a crit even after crit chance drops (%.1f)" % (hp0 - target.hp))
 
 	print("\n== Spells")
-	var q: AbilityData = mark.abilities["Q"]
+	target.armor = 0.0
+	mark.crit_chance = 1.0
+	mark.spell_crit_chance = 0.0
+	for key in ["Q", "R"]:
+		_crits.clear()
+		hp0 = target.hp
+		AbilityRunner.hit(mark, target, 100.0, mark.abilities[key])
+		_check(_near(hp0 - target.hp, 100.0 * Crits.attack_mult(mark)) and _crits.size() == 1 and _crits[0].ck == Crits.ATTACK, "Beepis %s uses kinetic crit" % key)
+	# The first round snapshots its own crit. Re-arming in flight must survive both impacts.
+	mark.crit_chance = 0.0
+	mark._passive_event("ability_cast", null)
+	mark._release_attack(target)
+	_check(mark.double_shot_time == 0.0, "the first attack spends the charge on release")
+	mark.crit_chance = 1.0
+	mark._passive_event("ability_cast", null)
+	await get_tree().create_timer(mark.data.passive.second_shot_delay + 0.05).timeout
+	var second: Projectile = null
+	for node in Game.world.get_children():
+		if node is Projectile and node.source == mark and node.follow_up:
+			second = node
+			break
+	_check(second != null and second.crit and _near(second.damage, 0.5 * mark._attack_damage_against(target) * Crits.attack_mult(mark)), "the delayed second round rolls its own kinetic crit at half strength")
+	if second != null:
+		second._process(3.0)
+	_check(mark.double_shot_time > 0.0, "a follow-up landing preserves the next cast's charge")
+	var cues: Array[String] = []
+	Game.fx.connect(func(kind, unit, _pos, info):
+		if kind == "passive" and unit == mark: cues.append(str(info.get("effect", ""))))
+	mark._release_attack(target)
+	target.targetable = false
+	await get_tree().create_timer(0.25).timeout
+	_check(cues.has("double_shot_spent") and not cues.has("double_shot_fire"), "the charge clears silently if the follow-up loses its target")
+	target.targetable = true
+	# Use an ordinary kinetic-damage spell to exercise the spell-crit rules.
+	var q := AbilityData.new()
+	q.damage_type = "kinetic"
 	target.armor = 0.0
 	target.energy_resist = 0.0
 	mark.recalculate_stats()
@@ -322,14 +357,19 @@ func _check_match() -> void:
 	_check(back.get("e") == "crit" and int(back.get("ck", 0)) == Crits.ATTACK and back.get("unit") == target and _near(float(back.get("amt", 0)), 200.0), "a crit event survives the network encoding")
 	_check("crit" in FxDirector.KINDS, "crit events are sent to clients")
 	AbilityFx.force = true
+	# With combat text's damage numbers off, CritFx numbers every crit itself
+	# (on, CombatText numbers your own: tests/combat_text_smoke.gd).
+	var had_numbers: bool = Display.damage_numbers
+	Display.damage_numbers = false
 	CritFx.pop(back)
+	Display.damage_numbers = had_numbers
 	await _frames()
 	var label: Label3D = null
 	for n in get_tree().get_nodes_in_group("crit_fx"):
 		for c in n.get_children():
 			if c is Label3D:
 				label = c
-	_check(label != null and label.text == "200!", "a crit draws a floating number (%s)" % (label.text if label != null else "none"))
+	_check(label != null and label.text == "200!", "with damage numbers off, a crit draws a floating number (%s)" % (label.text if label != null else "none"))
 	AbilityFx.force = false
 	var s0: int = mark.stats.attack_crits
 	mark.crit_chance = 1.0

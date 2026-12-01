@@ -194,7 +194,7 @@ func _run() -> void:
 	var from := me.global_position
 	_check(me.use_spell(0, base + Vector3(10, 0, 0)), "Jump Drive fires")
 	var moved := Game.flat_dist(from, me.global_position)
-	_check(moved > 3.0 and moved <= jd.cast_range + 0.01, "teleports up to 4 m (%.2f)" % moved)
+	_check(moved > 3.0 and moved <= jd.cast_range + 0.01, "teleports up to %s m (%.2f)" % [jd.cast_range, moved])
 	_check(is_equal_approx(me.spell_cooldown(0), 300.0), "300 s cooldown, ability haste ignored (%.1f)" % me.spell_cooldown(0))
 	_check(not me.use_spell(0, base) and me.last_spell_error.contains("cooling"), "can't use it again (%s)" % me.last_spell_error)
 	me.ability_haste = 0.0

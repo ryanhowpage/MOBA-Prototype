@@ -165,11 +165,10 @@ func _check_live() -> void:
 	await _frames(2)
 	_scan("multiplayer")
 	_scan_text(menu, "multiplayer")
-	if menu.has_method("_show_replays"):
-		menu._show_replays()
-		await _frames(2)
-		_scan("replays")
-		_scan_text(menu, "replays")
+	menu._show_replays()
+	await _frames(2)
+	_scan("replays")
+	_scan_text(menu, "replays")
 	menu._show_main()
 	menu._show_single_maps()
 	await _frames(2)
@@ -230,7 +229,7 @@ func _check_live() -> void:
 	world.add_child(leave)
 	await _frames(3)
 	_scan("Esc menu")
-	_check(_find_text(leave, "Leave") != null, "the Esc menu has its Leave button")
+	_check(_find_text(leave, "Quit To Desktop") != null and _find_text(leave, "Leave Match") != null, "the Esc menu has Leave Match and Quit To Desktop")
 
 
 func _scan(where: String) -> void:

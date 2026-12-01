@@ -118,6 +118,204 @@ extends Resource
 ## wave:       a wide front `width` meters across that travels `cast_range`
 ##             meters at `speed`, hitting every enemy it passes once (Ion's
 ##             Ion Storm). A Skillshot with a flat front; see skillshot.gd.
+## trail_charge: charges toward the cursor up to cast_range at `speed`. The
+##             first enemy Voyager it reaches takes `damage` and is stunned
+##             for stun_duration, and the charge stops there. The path it
+##             covered freezes into a line hazard (abilities/line_hazard.gd)
+##             trail_width wide for trail_duration seconds that slows enemies
+##             on it by trail_slow_pct (Comet's Long Burn).
+## route_line: draws a line cast_range long from the caster toward the cursor,
+##             trail_width wide, for `duration` seconds. Allied Voyagers on it
+##             take damage_cut_pct less damage (Meridian's Draw Route).
+## waypoint:  places a marker at the cursor (up to cast_range) for `duration`
+##             seconds; casting again while it stands blinks the caster to it
+##             once (Meridian's Waypoint).
+## meridian_line: a line line_length long across the cursor (up to cast_range
+##             away), trail_width wide, for `duration` seconds. Allied Voyagers
+##             who cross it are cleansed (with `cleanses`) and shielded for
+##             `damage` once each; enemies on it are slowed by slow_pct
+##             (Meridian's Prime Meridian).
+## supply_drop: after `delay`, a crate (abilities/pickup.gd) lands at the
+##             cursor (up to cast_range). The first allied Voyager to touch it
+##             gets it: heal crate_heal, shield crate_shield (for `duration`
+##             s) or crate_speed_pct move speed (for `duration` s), each +
+##             crate_per_rank per rank and ap_ratio of the caster's Energy
+##             (heal and shield). Which type comes next cycles (Capcom's
+##             Manifest passive). With drop_all, one crate of each type lands
+##             around the caster at once, crate_power times as strong.
+## sight_boost: the caster and every allied Voyager within ally_radius see
+##             sight_bonus meters farther for `duration` seconds (Capcom's
+##             Ground Track).
+## fortify:    the caster gets resist_buff Kinetic Resist and Energy Resist
+##             for `duration` seconds (Accretor's Dense).
+## ram:        charges toward the cursor up to cast_range at `speed`. Every
+##             enemy within `radius` of the caster's path is hit once (damage,
+##             crowd control) and knocked `knockback` meters: straight ahead
+##             along the charge, or out to the side with knock_aside (Rover's
+##             Ram, Accretor's Roll).
+## anchor:     after `delay`, roots the caster and every enemy within `radius`
+##             for `duration` seconds; the caster takes damage_cut_pct less
+##             damage while anchored (Rover's Drill Anchor).
+## gather:     pulls every one of the caster's pickups within cast_range to it
+##             at `speed`; each piece hits every enemy it passes once for the
+##             damage (Accretor's Gather), and the caster collects it.
+## belt_lend: moves the caster's orbiting belt (passive effect "orbit_belt",
+##             abilities/orbit_belt.gd) to the ally nearest the cursor within
+##             cast_range for `duration` seconds (Oort's Lend Belt).
+## belt_grow: for `duration` seconds the caster's belt grows to belt_shards
+##             shards on a ring belt_radius meters out; every enemy skillshot
+##             that crosses into it from outside breaks one (Oort's Heliopause).
+## storm:      wraps the ally nearest the cursor within cast_range (or the
+##             caster) in a storm of `radius` for `duration` seconds
+##             (abilities/ally_storm.gd). With storm_push_every 0 enemies who
+##             enter are pushed straight back out; above 0, every that many
+##             seconds enemies inside are pushed to its rim and take `damage`
+##             (Gyre's Storm Wall and Great Red Spot).
+## flashover:  ignites every trail the caster has burning
+##             (abilities/trail_zone.gd): each enemy standing on one takes
+##             `damage` once (Cinder's Flashover).
+## burnout:    dashes up to cast_range toward the cursor and hits up to
+##             max_hits enemy Voyagers within width/2 of the path for `damage`
+##             each; its trail lasts trail_duration seconds (Cinder's Burnout).
+## Any dash with trail_duration above 0 leaves a trail along its path that
+## slows enemies on it by trail_slow_pct and burns them for trail_dps per
+## second (Oort's Glide leaves frost).
+## mirror:   sets a mirror (abilities/mirror.gd) at the cursor, up to
+##             cast_range, for `duration` seconds; at most max_mirrors stand at
+##             once (the oldest goes). The caster's attacks that pass one
+##             bounce (PassiveData "mirror_attack"); a laser passing one
+##             branches (Photon's Place Mirror).
+## mirror_step: blinks to the caster's mirror nearest the cursor within
+##             cast_range and refreshes its timer (Photon's Lightstep).
+## laser:     after `delay`, a beam cast_range long and `width` wide fires
+##             from where the caster stood toward the cursor and hits every
+##             enemy in it once. Each of the caster's mirrors it passes sends a
+##             branch up to branch_range toward the nearest enemy Voyager
+##             (abilities/light_beam.gd; Photon's Laser).
+## mirror_plate: for `duration` seconds, the next enemy skillshot that
+##             reaches the caster flies back at whoever threw it, as the
+##             caster's own (Albedo's Mirror Plate).
+## dome:      a `radius` dome at the cursor (cast_range 0: on the caster) for
+##             `duration` seconds (abilities/vision_dome.gd). dome_blind:
+##             enemies inside can't see out (their sight shrinks to the dome),
+##             take `damage` once when it goes up and are slowed while inside
+##             (Albedo's White Out). dome_conceal: allies inside are hidden
+##             from enemies outside it and heal `damage` per second (Mirage's
+##             Oasis).
+## decoy:     a decoy (entities/decoy.gd) of the ally nearest the cursor
+##             within cast_range (or the caster) for `duration` seconds. It
+##             copies their movement, and enemies attacking them switch to it
+##             (Mirage's Double).
+## delayed_shot: a shot aimed at the cursor (up to cast_range) that arrives
+##             `delay` seconds later, hitting every enemy within `radius` of
+##             the spot, and reveals it for reveal_duration (Tachyon's Lead
+##             Shot). See abilities/delayed_strike.gd.
+## beam:       after `delay` (a thin aiming line), an instant line cast_range
+##             long and `width` wide from the caster toward the cursor, hitting
+##             every enemy on it once (Quasar's Pulse). With an active lens
+##             (kind "lens") the beam runs to the lens first, then bends 90
+##             degrees toward the cursor's side. See abilities/beam_effect.gd.
+## lens:       places a lens at the cursor (up to cast_range) for `duration`
+##             seconds; the caster's next beam bends at it (Quasar's Lensing).
+## channel_beam: after `delay`, the caster channels a beam cast_range long
+##             for `duration` seconds, rooted; `damage` is per second, dealt in
+##             ticks. It sweeps toward the cursor (a move order steers it) at
+##             sweep_speed degrees a second (Quasar's Quasar). A stun, silence,
+##             knock-up or stasis ends it.
+## replay:     for `duration` seconds every auto-attack is replayed echo_delay
+##             seconds later for replay_share of its damage (Tachyon's
+##             Causality Loop).
+## dual_stance: for `duration` seconds the caster is in both stances at once
+##             (Solstice): abilities with a night_variant use Day's damage and
+##             Night's control together.
+## orbit_lock: tethers the caster to the enemy Voyager nearest the cursor within
+##             cast_range for `duration` seconds (Perihelion's Orbit Lock): the
+##             caster is dragged back whenever it gets more than leash_range
+##             from them and deals damage_amp_pct more damage to them.
+## parry:      for `duration` seconds the next attack or ability hit from an
+##             enemy Voyager (or pet) is blocked and its source is stunned for
+##             stun_duration (Equinox's Parry).
+## even_scales: for `duration` seconds the caster and the enemy Voyager
+##             nearest the cursor within cast_range keep their health shares
+##             within health_gap of each other: whoever is higher loses health
+##             (true damage, at most scales_rate of its max health per
+##             second) down to the other's share + health_gap.
+## long_jump:  the caster leaps out of sight for `delay` seconds (untargetable,
+##             can't act) and lands at the cursor, up to cast_range away; a
+##             `radius` circle there is telegraphed for the whole jump and hits
+##             on landing (Parsec Jump). See abilities/duel_kits.gd.
+## flare_aura: for `duration` seconds the caster burns every enemy within
+##             `radius` of it for `damage` per second, in 0.5 s ticks, as it
+##             moves (Perihelion's Heat Flare).
+## ally_swap: trades places with the allied Voyager nearest the cursor within
+##             cast_range, instantly (Ansible's Swap).
+## quantum_pair: for `duration` seconds the caster and its Linked ally (or the
+##             ally nearest the cursor within cast_range) split all damage
+##             either takes, `split_share` going to the other, and both get
+##             move_speed_pct (Ansible's Quantum Pair; abilities/entangle.gd).
+## bounce_signal: a signal flies to the unit nearest the cursor within
+##             cast_range (allied Voyager or enemy), then hops `bounces` more
+##             times to the nearest unit it hasn't touched within
+##             bounce_range. Allies are healed and enemies hit for `damage`
+##             (Cadence's Carrier; abilities/signal_hop.gd).
+## broadcast: for `duration` seconds the caster's ally abilities also reach
+##             every allied Voyager within ally_radius of it (Cadence's Broadcast).
+## planet_align: every planet the caster owns fires at the nearest enemy
+##             within `radius` of it for `damage`; an enemy hit by more than
+##             one takes extra_shot_share from each extra planet (Orrery's
+##             Align; abilities/planet_orbiter.gd).
+## planet_spin: for `duration` seconds the caster's planets spin fast and hit
+##             enemies they touch for `damage` (each enemy at most every
+##             0.6 s), and the caster and every ally carrying one get
+##             move_speed_pct (Orrery's Spin).
+## grand_orrery: every allied Voyager gets `planets` planets for `duration`
+##             seconds (Orrery's Grand Orrery).
+## mark_step:  dashes at `speed` to the enemy nearest the cursor within
+##             cast_range that carries the caster's marks (StackMarks), then
+##             adds marks_on_arrive more (Sable's Step).
+## nightfall:  every enemy within `radius` of the caster that carries its
+##             marks takes, for each mark, `damage` (+ ratios) plus a 1/count
+##             share of the caster's Mark detonation, and the marks are spent
+##             (Sable's Nightfall).
+## rail_slide: dashes at `speed` to the enemy nearest the cursor within
+##             cast_range that the caster has magnetized (Magnetize), and
+##             refreshes the charge on it (Ferrite's Rail Slide).
+## slip:       dashes cast_range toward the cursor, hitting every enemy within
+##             `width` of the path once for `damage` (Redshift's Slip).
+## image_swap: swaps places with the caster's afterimage (entities/
+##             afterimage.gd); needs one standing (Redshift's Recall Image).
+## target_shot: a homing shot at the enemy Voyager nearest the cursor within cast_range.
+## light_delay: marks the enemy Voyager nearest the cursor within cast_range
+##             for `delay` seconds (a Construct "delay"); then the caster
+##             reappears behind it and hits it for `damage`, +slip_bonus for
+##             each of the caster's Slip hits on it meanwhile (Light Delay).
+## lock_point: a gravity buoy flies toward the cursor and stops at the first
+##             enemy Voyager within `width` of its path (or at cast_range);
+##             after `delay` it collapses: a `radius` circle that hits for
+##             `damage`, pulls center_pull meters inward and applies the
+##             slow (Lagrange's Lock Point; abilities/orbit_kit.gd).
+## co_orbit:   shields the allied Voyager nearest the cursor anywhere on the
+##             map (or the caster) for `damage` (+ bonus_hp_ratio of the
+##             caster's bonus health) for `duration` s; the caster also gets
+##             ally_self_share of it when within ally_share_range, and
+##             move_speed_pct for haste_duration. The ally is Co-Orbiting for
+##             coorbit_time s (Lagrange's Co-Orbit).
+## mooring_line: reels the caster up to cast_range toward the cursor at
+##             `speed`; the first enemy Voyager within `width` of the path
+##             stops it, takes `damage` and the knock-up. Where it stops it
+##             leaves a Mooring buoy (entities/mooring_buoy.gd): mooring_sight
+##             m of sight for mooring_life s, mooring_max at a time
+##             (Lagrange's Mooring Line).
+## transfer_orbit: picks the allied Voyager, allied tower or own Mooring
+##             nearest the cursor anywhere on the map, winds up for `delay` s
+##             (rooted; coorbit_cut s less on a Co-Orbiting ally; a stun,
+##             silence or knock-up cancels it and refunds windup_refund of the
+##             cooldown), then flies flight_time s out of sight and lands
+##             beside it. The `radius` landing ring shows to every team the
+##             whole time; enemies inside take `damage` and the knock-up,
+##             allies get landing_cut_pct less damage for landing_cut_duration
+##             s. With crew_transfer, one ally within 4 m rides along
+##             (Lagrange's Transfer Orbit).
 ## medkit, team_shield, burn, jammer, cleanse, salvage_claw, transit, revive:
 ##             utility spells only (data/spell_data.gd, abilities/spell_runner.gd).
 ##
@@ -140,7 +338,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -156,6 +354,10 @@ extends Resource
 ## plus bonus Energy Resist (above its base for its level, from items and the
 ## like). Ballast.
 @export var resist_ratio := 0.0
+## Extra damage (or shield) as a share of the caster's Pace: its bonus move
+## speed (current move speed above its level-1 base) x 100, so +0.7 m/s from
+## boots is 70 Pace. Meridian.
+@export var pace_ratio := 0.0
 ## How enemies resist this ability's damage (see "Damage type" above).
 @export_enum("auto", "kinetic", "energy", "true") var damage_type: String = "auto"
 @export var cast_range := 8.0
@@ -192,6 +394,10 @@ extends Resource
 @export_group("Movement and buffs")
 ## hook: how far the enemy hit is pulled toward the caster, in meters.
 @export var pull_distance := 0.0
+## A dual-ended hook passes through minions and moves its caster on a Voyager hit.
+@export var hook_lunge := 0.0
+@export var slow_field_duration := 0.0
+@export var haste_fades := false
 ## hook: if the hook reaches a wall, rock or the map edge before any enemy,
 ## the caster is pulled to that spot instead, stopping just short of it.
 @export var hook_terrain := false
@@ -366,6 +572,223 @@ extends Resource
 ## shield: the caster gains this much max health for the rest of the match for
 ## each enemy Voyager the root catches (Ballast Plating).
 @export var perm_hp_per_champion := 0.0
+## area: when it lands, pulls every enemy it hits up to this many meters in
+## toward the caster, stopping at melee range (Monolith's Grav Well). 0 = none.
+@export var land_pull := 0.0
+## area: while it charges (its delay), drags every enemy inside toward its
+## center at this many meters per second, so they can't simply walk out
+## (Monolith's Singularity). 0 = no drag.
+@export var drag_speed := 0.0
+## shield: when the shield runs out, it bursts for this share of whatever is
+## left of it, as damage to every enemy within shield_burst_radius (Monolith's
+## Mass Shell). 0 = no burst.
+@export var shield_burst_share := 0.0
+@export var shield_burst_radius := 3.0
+
+@export_group("Lines and routes (BETA)")
+## skillshot: where the shot stops (a hit or its full range), the path it
+## flew stays on the ground as a line hazard for this many seconds that slows
+## enemies crossing it by trail_slow_pct (Magnetar's Field Line).
+## trail_charge: how long the frozen path lasts.
+@export var trail_duration := 0.0
+## Line hazards (trail, route, meridian): how wide the line is.
+@export var trail_width := 1.2
+## Line hazards: the slow on enemies standing on the line, and how long it
+## lingers after they step off.
+@export var trail_slow_pct := 0.0
+@export var trail_slow_linger := 0.6
+## meridian_line: the line's length (it runs across the cast direction).
+@export var line_length := 20.0
+## shield: when its duration ends, enemies within expire_slow_radius of the
+## caster are slowed by expire_slow_pct for expire_slow_duration (Comet's
+## Frost Shell). 0 = nothing.
+@export var expire_slow_pct := 0.0
+@export var expire_slow_radius := 2.5
+@export var expire_slow_duration := 1.5
+## area: when it lands, every enemy it hit is pulled up to this many meters
+## toward the circle's center (Magnetar's Attract). 0 = none.
+@export var center_pull := 0.0
+## meridian_line: how long the shield on allies who cross it lasts.
+@export var shield_duration := 2.5
+## meridian_line: a burst of damage to enemies standing on the line
+## line_burst_delay s after it is drawn: line_burst (+line_burst_per_rank)
+## + line_burst_ap_ratio x Energy + line_burst_pace_ratio x Pace. 0 = none.
+@export var line_burst := 0.0
+@export var line_burst_per_rank := 0.0
+@export var line_burst_ap_ratio := 0.0
+@export var line_burst_pace_ratio := 0.0
+@export var line_burst_delay := 0.5
+## waypoint: when the recast blink fires, a marker is left where the caster
+## stood and, after `delay`, the marker and the waypoint each send out a
+## shockwave (`radius`, `damage`, slow_pct for slow_duration). An enemy hit by
+## both takes the second at repeat_hit_share. A route (trail_width wide, for
+## trail_duration s) joins the two points.
+@export var repeat_hit_share := 0.5
+## decoy (Double, and Shimmer's decoy at Double's rank): the decoy attacks
+## nearby enemies (Voyagers first) for decoy_attack_share of its copied ally's
+## Kinetic, taunts enemy Voyagers within taunt_radius for taunt_duration
+## (+taunt_per_rank) when it appears, and every enemy that hits it takes
+## feedback_damage (+feedback_per_rank) + feedback_ap_ratio x the caster's
+## Energy as energy damage, at most once per feedback_interval s each.
+@export var decoy_attack_share := 0.0
+@export var taunt_radius := 0.0
+@export var taunt_per_rank := 0.0
+@export var feedback_damage := 0.0
+@export var feedback_per_rank := 0.0
+@export var feedback_ap_ratio := 0.0
+@export var feedback_interval := 0.5
+## wall: enemy shots stop at it. False makes it a fence that only stops
+## enemy dashes (Meridian's Fence).
+@export var blocks_shots := true
+@export_group("Pickups, sight and momentum")
+## supply_drop: what each crate type gives, before ranks and ratios.
+@export var crate_heal := 0.0
+@export var crate_shield := 0.0
+@export var crate_speed_pct := 0.0
+## supply_drop: added to crate_heal and crate_shield per rank above 1.
+@export var crate_per_rank := 0.0
+## supply_drop: seconds a crate stays on the ground once it lands.
+@export var crate_life := 10.0
+## supply_drop: drops one crate of every type around the caster at once.
+@export var drop_all := false
+## supply_drop: crates from this cast are this many times as strong.
+@export var crate_power := 1.0
+## sight_boost: extra sight range in meters.
+@export var sight_bonus := 0.0
+## ram: knocks enemies out to the side of the charge instead of ahead of it.
+@export var knock_aside := false
+@export_group("Tachyon, Quasar, Solstice (BETA)")
+## empower: the empowered attack reaches this share farther than your
+## normal attack range (0.25 = 25% more) while it is ready (Beepis's
+## Charged Slug).
+@export var empower_range_pct := 0.0
+## empower: the empowered attack echoes, hitting its target again echo_delay
+## seconds later for this share of its damage (Tachyon's Echo Round).
+@export var echo_share := 0.0
+## empower / replay: seconds between an attack and its echo or replay.
+@export var echo_delay := 1.0
+## replay: share of each attack's damage its replay deals.
+@export var replay_share := 0.0
+@export var replay_share_per_rank := 0.0
+## dash / blink: goes away from the cursor instead of toward it.
+@export var backward := false
+## dash: the caster's next auto-attack is a Pre-fire (lands instantly).
+@export var prefire_next := false
+## delayed_shot: the spot it lands on is revealed this long, and so is every
+## enemy it hits.
+@export var reveal_duration := 0.0
+## channel_beam: how fast the beam turns toward the cursor, in degrees a second.
+@export var sweep_speed := 35.0
+## blink: the spot you land on bursts after `delay`, hitting every enemy
+## within `radius` for the ability's damage (Solstice's Twilight).
+@export var arrival_burst := false
+## Casting switches the caster's stance between Day and Night (Solstice).
+@export var swaps_stance := false
+## Solstice: the ability as it is cast in Night stance. Ranked with this one
+## (same rank, same talents). In dual stance an ability of the same kind is cast
+## with Day's numbers plus Night's slows, roots and stuns; one of another kind
+## is cast both ways.
+@export var night_variant: AbilityData = null
+## Picks a variant effect recipe: FxCatalog uses "<champion>:<key>/<variant>"
+## when it has one (Solstice's Night casts: "night"; both at once: "dual").
+@export var fx_variant := ""
+@export_group("Duelists (Perihelion, Equinox, Parsec)")
+## On cast: the caster takes this share less damage for self_damage_cut_duration s.
+@export var self_damage_cut_pct := 0.0
+@export var self_damage_cut_duration := 0.0
+## On cast: the caster heals this share of its missing health (Aphelion).
+@export var self_heal_missing_pct := 0.0
+## Each hit heals the caster for this share of the damage dealt, but only
+## while the caster's health share is below the target's (Balance Cut).
+@export var heal_share_if_lower := 0.0
+## Each enemy hit is taunted for this many seconds: it must attack the caster
+## and can't cast or move on its own (Bulwark).
+@export var taunt_duration := 0.0
+## orbit_lock: extra damage the caster deals to the locked target.
+@export var damage_amp_pct := 0.0
+## even_scales: the widest gap in health share the two may have, and how
+## fast (share of max health per second) the one ahead is pulled down.
+@export var health_gap := 0.1
+@export var scales_rate := 0.24
+## area: only hits enemies the caster has magnetized (Ferrite's Slam).
+@export var magnetized_only := false
+## shield: while it lasts, an enemy the caster magnetized that hits the
+## caster is slowed by magnet_slow_pct for magnet_slow_duration (Ferrite's
+## Polarity Shield).
+@export var magnet_slow_pct := 0.0
+@export var magnet_slow_duration := 1.5
+## mark_step: marks added to the target on arrival.
+@export var marks_on_arrive := 0
+## light_delay: bonus damage share for each Slip hit on the target during
+## the delay (0.3 = +30% each).
+@export var slip_bonus := 0.0
+
+@export_group("Icebelt, storms and trails (BETA)")
+## dash / burnout: trail_duration above leaves a trail along the path (0 =
+## none; Cinder's passive gives Cinder's dashes their own), this wide, slowing
+## enemies on it by trail_slow_pct and burning them for trail_dps a second.
+@export var trail_dps := 0.0
+## belt_grow: shards and ring radius while it lasts.
+@export var belt_shards := 8
+@export var belt_radius := 3.0
+## storm: 0 pushes out every enemy who enters; above 0, every this many
+## seconds enemies inside are pushed to the rim and take `damage`.
+@export var storm_push_every := 0.0
+## Each enemy hit also burns for this much (flat) over burn_duration seconds.
+@export var burn_flat := 0.0
+@export var burn_flat_per_rank := 0.0
+@export_group("Light and mirrors (BETA)")
+## mirror: how many of the caster's mirrors can stand at once.
+@export var max_mirrors := 2
+## haste: while it lasts, the caster's attacks bounce this many more times
+## off a mirror (Photon's Focus).
+@export var mirror_bounces := 0
+## laser: how far each mirror branch reaches.
+@export var branch_range := 14.0
+## dome: enemies inside can't see out of it, take `damage` once when it goes
+## up, and are slowed by slow_pct while inside (White Out).
+@export var dome_blind := false
+## dome: allies inside are hidden from enemies outside it and heal `damage`
+## (ranked, plus ratios) per second (Oasis).
+@export var dome_conceal := false
+## haste: for `duration`, enemy skillshots pass through the caster (Mirage's
+## Fade).
+@export var ghost := false
+
+@export_group("Signal and orbit Voyagers (BETA)")
+## skillshot: an enemy Voyager hit is revealed for this many seconds.
+@export var reveal_on_hit := 0.0
+## skillshot: your Linked ally (Ansible's Paired) is healed for this share of
+## the damage the hit deals.
+@export var link_heal_share := 0.0
+## ally_shield: with no other ally near the cursor, it lands on your Linked
+## ally instead of only you.
+@export var prefer_link := false
+## quantum_pair: share of the damage either one takes that goes to the other.
+@export var split_share := 0.5
+## bounce_signal: extra hops after the first target, and their reach.
+@export var bounces := 2
+@export var bounce_range := 5.0
+## haste: with zone_radius above 0 it lands on every allied Voyager within
+## that many meters of the cursor (up to cast_range away) instead of one ally.
+@export var zone_radius := 0.0
+## field: allied Voyagers inside regenerate this share of max health per
+## second (Mender Pylon).
+@export var ally_heal_max_hp_pct := 0.0
+## ally_dash: on arrival, the dasher gets this much Kinetic and Energy Resist
+## per enemy Voyager within `radius` m for `duration` s (up to
+## guard_resist_max_enemies), and enemies within `radius` are slowed by
+## slow_pct for slow_duration (Interceptor Harness).
+@export var guard_resist_per_enemy := 0.0
+@export var guard_resist_max_enemies := 3
+## ally_cleanse: removes stuns, slows, roots, silences and grounds from you
+## and allied Voyagers within `radius` m, and gives them this much tenacity
+## for `duration` s (Clarity Relay).
+@export var cleanse_tenacity := 0.0
+## grand_orrery: planets each ally gets.
+@export var planets := 3
+## Added per rank to move_speed_pct (Cadence's Tempo, Redshift's Blur).
+@export var move_speed_pct_per_rank := 0.0
 
 @export_group("Pets")
 ## pet_leap: a second ram right after the first, for this share of its damage
@@ -413,6 +836,10 @@ extends Resource
 ## Hitting an enemy champion gives back this share of the ability's cooldown,
 ## once per cast (0.5 = half).
 @export var refund_on_hit := 0.0
+## Cooldown share restored for each distinct hit after the first.
+@export var refund_per_extra_hit := 0.0
+## Roll attack crit chance and multiplier for this ability.
+@export var attack_crit := false
 ## A takedown on an enemy champion gives back this share of the ability's
 ## cooldown (1.0 = a full reset).
 @export var takedown_refund := 0.0
@@ -446,6 +873,13 @@ extends Resource
 @export var charge_min_share := 1.0
 ## Stun seconds a tap gives; a full charge gives stun_duration (with ranks).
 @export var charge_min_stun := 0.0
+## Above 0, the reach also grows with the charge: a tap reaches this many
+## meters, a full charge cast_range (Shear's Molten Breach). A charged ram
+## then always runs its whole charged reach toward the cursor.
+@export var charge_min_range := 0.0
+## An enemy Voyager killed by this ability (its hits, or the burn of the
+## trail it leaves) refreshes its cooldown at once (Shear's Molten Breach).
+@export var kill_reset := false
 
 @export_group("Ranks")
 ## Added per rank above 1. Leave at 0 for values that don't change.
@@ -457,6 +891,15 @@ extends Resource
 @export var stun_per_rank := 0.0
 @export var slow_pct_per_rank := 0.0
 @export var radius_per_rank := 0.0
+## Added per rank to trail_dps (Molten Breach's seam).
+@export var trail_dps_per_rank := 0.0
+## Dash healing for crossing a Voyager, jungle monster or lane minion.
+@export var pass_heal := 0.0
+@export var pass_heal_per_rank := 0.0
+@export var pass_heal_hp_ratio := 0.0
+@export var pass_heal_minion_mult := 1.0
+@export var pass_heal_radius := 1.0
+@export var pass_heal_max := 6
 @export var cast_range_per_rank := 0.0
 @export var leash_stun_per_rank := 0.0
 @export var pin_stun_per_rank := 0.0
@@ -469,6 +912,31 @@ extends Resource
 ## Champion levels at which each rank can be learned. Empty = the defaults
 ## in data/leveling.tres (basic abilities 1/3/5/7, ultimate 6/12/18).
 @export var rank_levels: PackedInt32Array = PackedInt32Array()
+
+@export_group("Lagrange (orbit kit)")
+## co_orbit: the caster's share of the shield when the ally is this close.
+@export var ally_self_share := 0.0
+@export var ally_share_range := 10.0
+## co_orbit: seconds of move_speed_pct for the caster.
+@export var haste_duration := 0.0
+## co_orbit: seconds the ally counts as Co-Orbiting.
+@export var coorbit_time := 0.0
+## transfer_orbit: seconds off the wind-up on a Co-Orbiting ally.
+@export var coorbit_cut := 0.0
+## mooring_line: the buoy it leaves.
+@export var mooring_life := 45.0
+@export var mooring_sight := 6.0
+@export var mooring_max := 2
+@export var mooring_hits := 3.0
+## transfer_orbit: seconds out of sight after the wind-up.
+@export var flight_time := 1.25
+## transfer_orbit: share of the cooldown given back when the wind-up is cut.
+@export var windup_refund := 0.5
+## transfer_orbit: allies in the landing ring take this much less damage.
+@export var landing_cut_pct := 0.0
+@export var landing_cut_duration := 0.0
+## transfer_orbit: one ally within 4 m at launch rides along.
+@export var crew_transfer := false
 
 
 ## True for an ability that charges while its key is held (charge_time > 0).
@@ -495,6 +963,8 @@ func charged(held: float) -> AbilityData:
 	c.ap_ratio = ap_ratio * share
 	if stun_duration > 0.0:
 		c.stun_duration = lerpf(minf(charge_min_stun, stun_duration), stun_duration, f)
+	if charge_min_range > 0.0:
+		c.cast_range = lerpf(minf(charge_min_range, cast_range), cast_range, f)
 	c.charge_time = 0.0
 	return c
 
@@ -512,13 +982,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave"] or (kind == "blink" and blink_burst)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike"] \
+	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 
@@ -540,12 +1010,15 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.stun_duration = maxf(0.0, stun_duration + stun_per_rank * n)
 	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.99)
 	c.radius = maxf(0.1, radius + radius_per_rank * n)
+	c.trail_dps = maxf(0.0, trail_dps + trail_dps_per_rank * n)
+	c.pass_heal = maxf(0.0, pass_heal + pass_heal_per_rank * n)
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
 	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
 	c.pin_stun = maxf(0.0, pin_stun + pin_stun_per_rank * n)
 	c.dash_punish_stun = maxf(0.0, dash_punish_stun + dash_punish_stun_per_rank * n)
 	c.sight_cap_duration = maxf(0.0, sight_cap_duration + sight_cap_duration_per_rank * n)
 	c.attack_speed_pct = attack_speed_pct + attack_speed_pct_per_rank * n
+	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n
 	c.pet_bonus_hp = pet_bonus_hp + pet_bonus_hp_per_rank * n
 	c.ally_pass_shield = ally_pass_shield + ally_pass_shield_per_rank * n
 	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)
@@ -553,6 +1026,14 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.self_shield = self_shield + self_shield_per_rank * n
 	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
 	c.resist_buff = resist_buff + resist_buff_per_rank * n
+	c.burn_flat = burn_flat + burn_flat_per_rank * n
+	c.line_burst = line_burst + line_burst_per_rank * n
+	c.feedback_damage = feedback_damage + feedback_per_rank * n
+	c.taunt_duration = taunt_duration + taunt_per_rank * n
+	c.replay_share = replay_share + replay_share_per_rank * n
+	if night_variant != null:
+		c.night_variant = night_variant.at_rank(r, mods)
+	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n
 	for f in mods:
 		if not (f in c):
 			continue

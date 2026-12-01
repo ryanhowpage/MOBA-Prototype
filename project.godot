@@ -15,7 +15,9 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Ryan's Relay"
+config/name.dev="Ryan's Relay BETA"
 config/version="0.1.0"
+config/version.dev="0.1.0-beta.nebula"
 config/description="Positionless 5v5 MOBA prototype: offline testing with bots, and online matches on a dedicated server."
 run/main_scene="res://menu.tscn"
 config/icon="res://icon.png"
@@ -40,3 +42,5 @@ enabled=PackedStringArray("res://addons/build_info/plugin.cfg")
 [rendering]
 
 anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3

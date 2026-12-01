@@ -143,6 +143,22 @@ func _mouse() -> Vector2:
 	return _mouse_pos if _mouse_pos != null else get_viewport().get_mouse_position()
 
 
+## Where ability `key` aims: the ground under the cursor, or for a global
+## ability (Lagrange's Co-Orbit and Transfer Orbit) the ally whose portrait or
+## edge arrow is under the cursor, or the minimap spot under it.
+func cast_point(key: String) -> Vector3:
+	var a: AbilityData = champ.abilities.get(key) if champ != null else null
+	if OrbitKit.is_global(a) and hud != null:
+		var m := _mouse()
+		var u = hud.ally_under(m)
+		if u != null and is_instance_valid(u):
+			return u.global_position
+		var mp = hud.minimap_point(m)
+		if mp is Vector3:
+			return mp
+	return cam.mouse_ground_point()
+
+
 ## The ground point under screen point `m`.
 func _ground_at(m: Vector2) -> Vector3:
 	var origin := cam.project_ray_origin(m)
@@ -167,6 +183,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Game.game_over:
 		if Keybinds.pressed(event, "restart"):
 			get_tree().reload_current_scene()
+		return
+	# Esc cancels a pending pick (ward preview, base teleport, attack-move)
+	# before it can open Settings.
+	if event.is_action_pressed("main_menu") and (_ward_preview != null or teleport_picking or _awaiting_attack_move):
+		if _ward_preview != null:
+			_ward_preview.queue_free()
+			_ward_preview = null
+		teleport_picking = false
+		_awaiting_attack_move = false
+		get_viewport().set_input_as_handled()
 		return
 
 	# Left and right click move, attack and pick; the wheel zooms. Other mouse
@@ -209,7 +235,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if level_key != "":
 		champ.order_level_ability(level_key)
 	elif key != "":
-		champ.cast(key, cam.mouse_ground_point())
+		champ.cast(key, cast_point(key))
 	elif _pick_key(event) >= 0:
 		_pick(_pick_key(event))
 	elif _slot_key(event) >= 0:
@@ -312,7 +338,7 @@ func use_slot(slot: int) -> void:
 		return
 	if it.is_consumable():
 		why = champ.inventory.why_cannot_use(it)
-		if why == "" and it.effect == "null_ward":
+		if why == "" and (it.effect == "null_ward" or it.effect == "sweep"):
 			champ.order_place_null_buoy(cam.mouse_ground_point(), it.id)
 			return
 		if why == "":
@@ -341,6 +367,14 @@ func _process(_delta: float) -> void:
 			hud.ping_wheel_mouse(_mouse())
 	_update_hover()
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
+		return
+	if champ.is_charging() and champ.abilities[champ.charging_key].kind == "ram" and cam != null \
+			and Input.is_action_pressed("ability_" + champ.charging_key.to_lower()):
+		champ.update_charge_aim(cam.mouse_ground_point())
+	# Channeling a beam (Quasar's ultimate): the beam follows the cursor.
+	if champ.get("beam_channel_left") != null and champ.beam_channel_left > 0.0:
+		if hud == null or not hud.mouse_over_ui():
+			champ.order_move(cam.mouse_ground_point())
 		return
 	# Holding right mouse on open ground keeps steering toward the cursor.
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and champ.attack_target == null:

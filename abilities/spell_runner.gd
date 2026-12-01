@@ -33,7 +33,7 @@ static func run(caster, s: SpellData, point: Vector3, on_done: Callable) -> Stri
 			if s.wound_pct > 0.0:
 				t.apply_wounds(s.wound_pct, s.duration)
 			if s.reveal:
-				t.revealed_until = maxf(t.revealed_until, Game.match_time + s.duration)
+				t.reveal_to(caster.team, s.duration)
 			Game.emit_fx("spell_hit", t, null, {"ability": s, "source": caster})
 		"jammer":
 			var t = enemy_champion_near(caster, point, s.cast_range)

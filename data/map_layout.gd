@@ -18,6 +18,19 @@ extends Resource
 ## Two core towers in front of the core.
 @export var core_towers := PackedVector2Array([Vector2(-44, 41), Vector2(-41, 44)])
 
+@export_group("Base wall")
+## The round wall about each base (blue's center; the others are turned like
+## the bases). Each lane's last tower stands in an opening of
+## base_choke_width in it; openings that overlap merge into one wide gate.
+## Zero radius: no wall. Built by map/base_walls.gd into Game.walls, so it
+## blocks walking and sight like the jungle walls.
+@export var base_wall_center := Vector2.ZERO
+@export var base_wall_radius := 0.0
+@export var base_choke_width := 12.0
+## Relay Prime: how far the two base corners of the square are pulled out
+## along the diagonal to make room for the bases (the map becomes a kite).
+@export var base_corner_pull := 0.0
+
 @export_group("Lanes")
 ## Lane names, in the same order as the lane paths.
 @export var lane_names := PackedStringArray(["Top", "Middle", "Bottom"])
@@ -31,6 +44,10 @@ extends Resource
 @export var lane_tower_distances: Array[PackedFloat32Array] = []
 ## How far from your own end each lane's gate stands.
 @export var gate_distance := 5.0
+## Per lane, how far from your own end its gate stands (the super-minion
+## spawner, just inside the base wall's choke). Lanes not listed use
+## gate_distance.
+@export var lane_gate_distances := PackedFloat32Array()
 ## Minions spawn this far along the lane from your own end.
 @export var minion_spawn_distance := 1.5
 
@@ -60,6 +77,13 @@ extends Resource
 @export var major_camps := PackedVector2Array()
 @export var minor_camp: CampData
 @export var major_camp: CampData
+## More camps (Relay Prime: the Overclock Sentinel, Raider pack and Scrap
+## scouts in the strips outside the old side lanes), in blue's two quadrants
+## like minor_camps; red's are the mirror image. extra_camp_data[i] is the
+## kind of camp at extra_camps[i] (a buff camp gives the last hitter its
+## CampData.buff_stats).
+@export var extra_camps := PackedVector2Array()
+@export var extra_camp_data: Array[CampData] = []
 ## Relay cell each major camp drops, in the same order as major_camps
 ## ("power" or "signal"). Red's mirrored camps drop the same kinds, so each
 ## side has one of each.
@@ -102,6 +126,18 @@ extends Resource
 ## map) sends that bot to the jungle (core/jungle_ai.gd). Positionless: this
 ## is only where bots play, never a role.
 @export var bot_lanes := PackedInt32Array([0, 1, 2, 0, 3])
+
+
+## The middle of a base (the plaza and base wall center), in blue-side
+## (x, z): base_wall_center when there is a wall, else halfway between the
+## fountain and the core.
+func base_center() -> Vector2:
+	return base_wall_center if base_wall_radius > 0.0 else (fountain + core) * 0.5
+
+
+## Gate distance for lane `i` (see lane_gate_distances).
+func gate_distance_for(i: int) -> float:
+	return lane_gate_distances[i] if i < lane_gate_distances.size() else gate_distance
 
 
 ## Blue-side (x, z) to a world point for `team` (red is turned half a turn).

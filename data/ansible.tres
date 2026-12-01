@@ -1,0 +1,185 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Ping"
+kind = "skillshot"
+cooldown = 7.0
+mana_cost = 50.0
+damage = 60.0
+ap_ratio = 0.45
+damage_type = "energy"
+cast_range = 9.0
+speed = 24.0
+width = 0.5
+reveal_on_hit = 3.0
+link_heal_share = 0.3
+damage_per_rank = 30.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Split Shield"
+kind = "ally_shield"
+cooldown = 12.0
+mana_cost = 60.0
+damage = 80.0
+ap_ratio = 0.45
+cast_range = 8.0
+duration = 2.5
+also_caster = true
+prefer_link = true
+damage_per_rank = 35.0
+cooldown_per_rank = -0.75
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Swap"
+kind = "ally_swap"
+cooldown = 18.0
+mana_cost = 50.0
+damage = 0.0
+cast_range = 9.0
+cooldown_per_rank = -1.5
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Quantum Pair"
+kind = "quantum_pair"
+cooldown = 100.0
+mana_cost = 100.0
+damage = 0.0
+cast_range = 12.0
+duration = 5.0
+move_speed_pct = 0.3
+split_share = 0.5
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Paired"
+description = "The last ally your abilities buffed is Linked to you. You both see 2 m farther, and 25% of every heal and shield you get goes to them too."
+trigger = "always"
+effect = "paired"
+link_share = 0.25
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Long Wave"
+description = "Ping reaches 2 m farther."
+ability_mods = {"Q": {"cast_range": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Deep Scan"
+description = "Ping reveals its target 2 s longer."
+ability_mods = {"Q": {"reveal_on_hit": 2.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Wide Band"
+description = "Split Shield also shields allies within 3 m of its target."
+ability_mods = {"W": {"ally_radius": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Long Carrier"
+description = "Split Shield lasts 1 s longer."
+ability_mods = {"W": {"duration": 1.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Quick Swap"
+description = "Swap's cooldown is 4 s shorter."
+ability_mods = {"E": {"cooldown": -4.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Swap Shield"
+description = "Swap also shields you for 10% of your max health."
+ability_mods = {"E": {"self_shield_hp_ratio": 0.1}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Long Entanglement"
+description = "Quantum Pair lasts 2 s longer."
+ability_mods = {"R": {"duration": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Fast Pair"
+description = "Quantum Pair gives 15% more move speed."
+ability_mods = {"R": {"move_speed_pct": 0.15}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Ansible"
+champion_class = "Enchanter"
+color_tint = Color(0.71, 0.55, 1.0, 1)
+color_mark = "solid"
+title = "The Paired Signal"
+faction = "Drifter"
+lore = "A Drifter comms rig that learned to talk back. Ansible keeps two particles paired across any distance, and whoever she pairs with hears what she hears, sees what she sees, and is never quite alone out in the dark."
+backstory = "Ansible began as a pair of Home-built quantum relays salvaged from a dead buoy: two particles, entangled, that could pass a word across any distance with no delay. A Drifter signal crew wired them into a portable rig to sell instant messaging up and down the corridor. Somewhere between the hundredth and thousandth message, the rig started answering for itself.\n\nShe still keeps the two particles paired, but now she chooses who carries the other half. Whoever she pairs with hears what she hears and sees what she sees, and is never quite alone in the dark. Drifters say the worst thing you can do to Ansible is leave her unpaired for too long. She has never said what she hears when nobody is on the other end."
+description = "An enchanter who pairs with one ally. Whoever she buffs last is Linked: Ping reveals and heals them, Split Shield covers you both, Swap trades places, and Quantum Pair splits every hit between you."
+max_hp = 560.0
+hp_per_level = 84.0
+hp_regen = 1.4
+max_mana = 420.0
+mana_per_level = 28.0
+mana_regen = 4.6
+mana_regen_per_level = 0.2
+attack_damage = 45.0
+ad_per_level = 2.4
+attack_speed = 0.63
+attack_range = 6.0
+windup_fraction = 0.25
+projectile_speed = 22.0
+armor = 26.0
+armor_per_level = 3.6
+energy_resist = 30.0
+energy_resist_per_level = 1.0
+move_speed = 3.7
+sight_radius = 10.0
+skill_priority = PackedStringArray("W", "Q", "E")
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

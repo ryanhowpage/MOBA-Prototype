@@ -130,7 +130,7 @@ func _run() -> void:
 	await _frames(3)
 
 	print("\n== Heal and shield power")
-	_give(me, ["stasis_projector", "interceptor_harness"])
+	_give(me, ["stasis_projector", "amplifier_array"])
 	_check(is_equal_approx(me.heal_shield_power, 0.16), "two items give +16%% (%.2f)" % me.heal_shield_power)
 	_check(is_equal_approx(AbilityRunner.ally_amount(me, ally, 100.0), 116.0), "a heal on an ally is 16% stronger")
 	_check(is_equal_approx(AbilityRunner.ally_amount(me, me, 100.0), 100.0), "a heal on yourself isn't")
@@ -241,7 +241,7 @@ func _run() -> void:
 	var g: float = me.gold + me.gold_carry
 	me.inventory.on_unit_died(minion, null)
 	var got: float = me.gold + me.gold_carry - g
-	var expect: float = 2.0 * (1.0 - (Game.rules.pool_skim if Game.pool != null else 0.0))
+	var expect: float = 2.0  # the team pool's bonus comes on top, the player keeps it all
 	_check(absf(got - expect) < 0.01, "2 gold (less the team pool's cut) for an enemy minion dying nearby (%.2f)" % got)
 
 	print("\n== Bots")

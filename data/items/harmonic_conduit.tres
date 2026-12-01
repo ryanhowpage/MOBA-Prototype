@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/harmonic_conduit.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "harmonic_conduit"
+display_name = "Harmonic Conduit"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1550
+recipe = ["mending_prism", "amplifying_shard", "focus_crystal"]
+identity = "Power up attackers"
+description = "A conduit that tunes an ally's weapon to yours.\n\nYour heals and shields on an ally give them +20% attack speed and 15 (+10% NRG) energy damage on hit for 3 s."
+unique = true
+ability_power = 35.0
+heal_shield_power = 0.1
+ability_haste = 10.0
+effect = "conduit"
+effect_params = {"attack_speed_pct": 0.2, "damage": 15.0, "ap_ratio": 0.1, "duration": 3.0}

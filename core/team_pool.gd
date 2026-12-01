@@ -1,14 +1,14 @@
 class_name TeamPool
 extends RefCounted
-## Each team's shared gold pool (5v5 only). Fed by a small cut of every gold
-## gain (Game.award_gold); spent on ruin recaptures and, once Salvage drones
+## Each team's shared gold pool (5v5 only). Fed by a bonus on top of every gold
+## gain (Game.award_gold, TeamRules.pool_bonus; players keep their gold); spent on ruin recaptures and, once Salvage drones
 ## unlock it, items. When the pool can't cover a cost, the paying player
 ## makes up the rest from their own gold. Simulation only: the top bar reads it.
 
 signal changed(team)
 
 var rules: TeamRules
-## Pool gold per team (floats, so 3% of small gains isn't rounded away).
+## Pool gold per team (floats, so the bonus on small gains isn't rounded away).
 var gold := [0.0, 0.0, 0.0]
 ## Per team: true once the team may buy items with pool gold.
 var items_unlocked := [false, false, false]

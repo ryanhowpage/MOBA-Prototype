@@ -12,6 +12,15 @@ extends RefCounted
 ##   2. Pick turns in snake order. A team with two picks in a row gets one
 ##      turn with both seats active, sharing the timer.
 ##   3. A final look, then `done`.
+## Tournament format (`tournament` = true, set before setup()): bans are
+## one at a time and seen by everyone, in two phases around the picks, as in
+## competitive drafts. Two teams, 5v5 with 5 bans each:
+##   bans A B A B A B, picks A, B B, A A, B, bans B A B A, picks B, A A, B.
+## In general each team gets DraftRules.tournament_bans_for(team_size) bans:
+## the first phase holds 60% of them, rounded (at least one) (teams take turns, first team
+## first), then the first ceil(team_size / 2) picks of every team in snake
+## order, then the second phase (teams take turns in reverse), then the rest
+## of the picks.
 ## Every champion can be in the draft once: picked by one seat, or banned.
 ## Bots lock after `rules.bot_pick_delay`. When a timer runs out, a human's
 ## hovered champion is used if it is still free, else a random free one
@@ -57,12 +66,16 @@ var phase := PHASE_WAITING
 var time_left := 0.0
 ## Index in `turns` of the first pick turn.
 var _first_pick_turn := 0
+## Sequential, visible bans in two phases (see the top of this file).
+var tournament := false
 ## slot key -> seconds until that bot locks, for the bot slots of this turn
 var _bot_wait := {}
 ## Ban slot keys that have been decided (a skipped ban stays null in `bans`,
 ## so this is what says it's done).
 var _done_bans := {}
 var _rng := RandomNumberGenerator.new()
+## The learned bot draft policy (DraftRules.bot_learned_draft), or null.
+var _learned: LearnedDraft = null
 
 
 ## Builds the seats and the turn order. `first_team` picks first; the others
@@ -70,6 +83,9 @@ var _rng := RandomNumberGenerator.new()
 func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 		first_team := 0, rng_seed := 0) -> void:
 	rules = draft_rules
+	_learned = null
+	if rules != null and rules.bot_learned_draft:
+		_learned = LearnedDraft.load_from(rules.bot_draft_weights)
 	team_count = maxi(1, teams)
 	team_size = maxi(1, size)
 	pool = champions.duplicate()
@@ -106,6 +122,9 @@ static func snake_order(teams: int, size: int) -> PackedInt32Array:
 
 
 func _build_turns(first_team: int) -> void:
+	if tournament:
+		_build_tournament_turns(first_team)
+		return
 	turns.clear()
 	var n_bans := rules.bans_for(team_size) if rules != null else 0
 	if n_bans > 0 and pool.size() >= team_count * (team_size + n_bans):
@@ -127,6 +146,48 @@ func _build_turns(first_team: int) -> void:
 			turns[-1].slots.append(slot)
 		else:
 			turns.append({"phase": PHASE_PICK, "team": t, "slots": [slot]})
+
+
+func _build_tournament_turns(first_team: int) -> void:
+	turns.clear()
+	var n_bans := rules.tournament_bans_for(team_size) if rules != null else 0
+	if pool.size() < team_count * (team_size + n_bans):
+		n_bans = maxi(0, (pool.size() / maxi(team_count, 1)) - team_size)
+	for t in team_count:
+		bans[t].resize(n_bans)
+	var first_phase := maxi(1, roundi(n_bans * 0.6)) if n_bans > 0 else 0
+	var order: Array = []
+	for i in team_count:
+		order.append((first_team + i) % team_count)
+	var reverse: Array = order.duplicate()
+	reverse.reverse()
+	# Phase one: teams take turns banning, first team first.
+	for b in first_phase:
+		for t in order:
+			turns.append({"phase": PHASE_BAN, "team": t, "slots": [{"team": t, "seat": -1, "ban": b}]})
+	_first_pick_turn = turns.size()
+	var picks := snake_order(team_count, team_size)
+	var split := team_count * ceili(team_size / 2.0)
+	var next_seat: Array = []
+	next_seat.resize(team_count)
+	next_seat.fill(0)
+	for i in picks.size():
+		if i == split:
+			# Phase two: the rest of the bans, teams in reverse.
+			for b in range(first_phase, n_bans):
+				for t in reverse:
+					turns.append({"phase": PHASE_BAN, "team": t, "slots": [{"team": t, "seat": -1, "ban": b}]})
+		var t: int = (first_team + picks[i]) % team_count
+		var slot := {"team": t, "seat": next_seat[t], "ban": -1}
+		next_seat[t] += 1
+		if not turns.is_empty() and turns[-1].phase == PHASE_PICK and turns[-1].team == t:
+			turns[-1].slots.append(slot)
+		else:
+			turns.append({"phase": PHASE_PICK, "team": t, "slots": [slot]})
+	if split >= picks.size():
+		for b in range(first_phase, n_bans):
+			for t in reverse:
+				turns.append({"phase": PHASE_BAN, "team": t, "slots": [{"team": t, "seat": -1, "ban": b}]})
 
 
 ## Marks a seat as played by a person (`peer`), or gives it back to a bot. A
@@ -210,7 +271,9 @@ func lock(team: int, seat: int, champ: ChampionData) -> String:
 	if slot == null:
 		return "It isn't your turn."
 	if slot.ban >= 0:
-		if _banned_by(team, champ) or _picked(champ):
+		# Hidden simultaneous bans may overlap across teams; tournament bans
+		# are seen as they land, so each Voyager can be banned once.
+		if (_banned(champ) if tournament else _banned_by(team, champ)) or _picked(champ):
 			return "That Voyager is already banned."
 	elif not is_free(champ):
 		return "That Voyager is taken or banned."
@@ -305,16 +368,19 @@ func state_for(team: int) -> Dictionary:
 	var shown_bans: Array = []
 	for t in team_count:
 		var row: Array = []
-		var hidden := phase == PHASE_BAN and t != team
+		# Simultaneous bans stay hidden until the turn ends; tournament bans
+		# are one at a time and everyone sees each as it lands.
+		var hidden := phase == PHASE_BAN and t != team and not tournament
 		for c in bans[t]:
 			row.append("?" if hidden and c != null else _path(c))
 		shown_bans.append(row)
 	var active: Array = []
 	for slot in active_slots():
-		if slot.team == team or phase == PHASE_PICK:
+		if slot.team == team or phase == PHASE_PICK or tournament:
 			var who: int = slot.seat if slot.ban < 0 else _ban_seat(slot.team, slot.ban)
 			active.append([slot.team, who, slot.ban])
-	return {"phase": phase, "turn": turn, "turns": turns.size(),
+	return {"phase": phase, "turn": turn, "turns": turns.size(), "tournament": tournament,
+		"banning_team": turns[turn].team if phase == PHASE_BAN and tournament else -1,
 		"time_left": maxf(0.0, time_left), "teams": rows, "bans": shown_bans,
 		"active": active, "picking_team": turns[turn].team if phase == PHASE_PICK else -1}
 
@@ -324,7 +390,7 @@ func state_for(team: int) -> Dictionary:
 func _enter_turn(i: int) -> void:
 	turn = i
 	phase = turns[i].phase
-	time_left = rules.ban_time if phase == PHASE_BAN else rules.pick_time
+	time_left = (rules.tournament_ban_time if tournament else rules.ban_time) if phase == PHASE_BAN else rules.pick_time
 	_bot_wait.clear()
 	_plan_bots(false)
 	changed.emit()
@@ -441,8 +507,10 @@ func _skip_ban(slot: Dictionary) -> void:
 	changed.emit()
 
 
-## A free champion for a bot on `team`: random, preferring a class the team
-## doesn't have yet so bot teams come out varied.
+## A free champion for a bot on `team`. With the learned policy
+## (DraftRules.bot_learned_draft): drawn by its odds from the team's and the
+## enemies' picks so far. Without it: random, preferring a class the team
+## doesn't have yet. Either way it sometimes completes a pair bond first.
 func _bot_choice(team: int) -> ChampionData:
 	var have := {}
 	for s in team_size:
@@ -452,13 +520,56 @@ func _bot_choice(team: int) -> ChampionData:
 	var fresh: Array = []
 	var any: Array = []
 	for c in pool:
-		if not is_free(c):
+		# Never take a Voyager a teammate is hovering.
+		if not is_free(c) or _hovered_on(team, c):
 			continue
 		any.append(c)
 		if not have.has(c.champion_class):
 			fresh.append(c)
 	var from := fresh if not fresh.is_empty() else any
+	# Sometimes complete a pair bond with a Voyager the team already has.
+	var chance: float = rules.bot_bond_chance if rules != null else 0.0
+	if chance > 0.0 and _rng.randf() < chance:
+		var bonded := _bond_partners(team, any)
+		if not bonded.is_empty():
+			from = bonded
+	elif _learned != null and not any.is_empty():
+		var mine := []
+		var theirs := []
+		for t in team_count:
+			for s in team_size:
+				var p = seats[t][s].pick
+				if p != null:
+					(mine if t == team else theirs).append(p)
+		return _learned.choose(any, mine, theirs, _rng)
 	return from[_rng.randi_range(0, from.size() - 1)] if not from.is_empty() else null
+
+
+## True if a seat on `team` that hasn't locked in is hovering `champ`.
+func _hovered_on(team: int, champ: ChampionData) -> bool:
+	for s in team_size:
+		var seat = seats[team][s]
+		if seat.pick == null and _same(seat.hover, champ):
+			return true
+	return false
+
+
+## Of `choices`, the Voyagers that would form a pair bond with `team`'s picks.
+func _bond_partners(team: int, choices: Array) -> Array:
+	var have := []
+	for s in team_size:
+		if seats[team][s].pick != null:
+			have.append(seats[team][s].pick)
+	if have.is_empty():
+		return []
+	var out := []
+	var bonds := Synergies.load_all()
+	for c in choices:
+		for b in bonds:
+			if have.any(func(h): return b.is_pair(c, h)):
+				out.append(c)
+				break
+	return out
 
 
 func _random_free() -> ChampionData:

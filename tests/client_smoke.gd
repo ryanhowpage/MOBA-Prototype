@@ -164,9 +164,11 @@ func _run() -> void:
 
 	var key := ""
 	for k in me.ability_order:
-		# Skip abilities that need an enemy in reach (Goobler's Intercept
-		# Course): the cast below aims at empty ground by the fountain.
-		if me.can_level_ability(k) and not me.abilities[k].kind in ["pet_leap"]:
+		# Skip abilities that need something on the ground first (Gather
+		# needs Accretor's debris), so the cast below can go through.
+		if me.abilities[k].kind == "gather":
+			continue
+		if me.can_level_ability(k):
 			key = k
 			break
 	if key != "":
@@ -327,11 +329,13 @@ func _run() -> void:
 	# Smoothness: follow a walking minion frame by frame at 60 fps. Its speed
 	# on screen should stay even (snapshots are interpolated), not lurch each
 	# time a packet lands.
+	# Take the minion farthest from mid: it is still walking, not stopped
+	# where the waves meet (slower Voyagers reach this step later).
 	var walker = null
 	for u in Game.units:
 		if u is Minion and u.alive and is_instance_valid(u):
-			walker = u
-			break
+			if walker == null or absf(u.global_position.x) > absf(walker.global_position.x):
+				walker = u
 	if walker != null:
 		var fps_before := Engine.max_fps
 		Engine.max_fps = 60
@@ -349,6 +353,18 @@ func _run() -> void:
 			last = walker.global_position
 			last_usec = now
 		Engine.max_fps = fps_before
+		# Measure only while it walks: drop the first step (no motion yet) and
+		# stop where it halts (reached the wave fight), which isn't a lurch.
+		var walking: Array[float] = []
+		for i in range(1, steps.size()):
+			if steps[i] < 0.3 and i + 2 < steps.size() and steps[i + 1] < 0.3 and steps[i + 2] < 0.3:
+				break
+			walking.append(steps[i])
+		# Still in the slow-down: trim the last few steps before the halt.
+		if walking.size() < steps.size() - 1:
+			walking = walking.slice(0, maxi(0, walking.size() - 8))
+		if walking.size() >= 20:
+			steps = walking
 		var mean := 0.0
 		for v in steps:
 			mean += v
@@ -388,6 +404,16 @@ func _run() -> void:
 			t3 += 0.5
 		var attacks := _sounds.filter(is_attack)
 		_check(attacks.size() > 0, "Voyagers' basic attacks are heard online (%d)" % attacks.size())
+		# Lane minions' attacks and deaths come from server events too (their
+		# puppets never fire or die themselves); cannons have their own shot.
+		var t4 := 0.0
+		while not (_sounds.has("attack_melee") and _sounds.has("attack_ranged") and _sounds.has("cannon_shot") \
+				and _sounds.has("minion_death")) and t4 < 60.0:
+			await _wait(0.5)
+			t4 += 0.5
+		_check(_sounds.has("attack_melee") and _sounds.has("attack_ranged"), "minions' melee and caster attacks are heard online")
+		_check(_sounds.has("cannon_shot"), "cannon minions fire with their own sound online")
+		_check(_sounds.has("minion_death"), "minion deaths are heard online")
 	if _stay > 0.0:
 		print("Staying %.0f s..." % _stay)
 		await _wait(_stay)

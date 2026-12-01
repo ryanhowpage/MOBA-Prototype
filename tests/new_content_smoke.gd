@@ -4,7 +4,7 @@ extends Node
 ## Checks data/new_content.json parses and every Voyager and item it names
 ## exists, an entry is NEW inside its window and not after it, tagged
 ## tooltip text strips back to the original, an engine-style tooltip label
-## with the marker gets a NEW badge, the Voyager hover card shows the badge
+## and a custom one (DarkRelay.tooltip) with the marker get a NEW badge, the Voyager hover card shows the badge
 ## for a new Voyager only, and the main menu has a Discord button that opens
 ## the Official Ryan's Relay invite.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -101,6 +101,13 @@ func _run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(l2.get_node_or_null("NewBadge") == null, "an untagged label gets no badge")
+
+	# Custom tooltips (DarkRelay.tooltip: scoreboard items, HUD abilities).
+	var custom := DarkRelay.tooltip(tagged)
+	_check(custom.find_child("NewBadge", true, false) != null, "a custom tooltip gets the NEW badge")
+	var inner: Label = custom.find_children("*", "Label", true, false).filter(func(x): return x.text == plain).front() if not custom.find_children("*", "Label", true, false).filter(func(x): return x.text == plain).is_empty() else null
+	_check(inner != null, "its text has no marker")
+	custom.free()
 
 	# The Voyager hover card.
 	if a_voyager != null and old_voyager != null:

@@ -15,11 +15,22 @@ extends Node
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
-	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked"]
+	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
+	"shell_burst", "pickup", "parried", "landed"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
-const SOUND_KINDS := ["attack"]
+const SOUND_KINDS := ["attack", "monolith_cue"]
+## Events only the server sends, for things puppets can't show on their own:
+## a lane minion dying (its puppet just vanishes from the snapshot). Offline
+## the unit already showed them, so _on_fx ignores these.
+## Jungle monsters send their death (the puppet just leaves the snapshot),
+## spawn and aggro the same way, with their model id ("mid") so the client's
+## effects and sounds match the creature.
+## The camp monsters' own moves go the same way: the Raider pack's frenzy,
+## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
+const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
+	"sentinel_pulse", "scout_scatter", "overclock_granted"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -36,6 +47,11 @@ static func attach(world: Node, is_online := false) -> FxDirector:
 	d.name = "FxDirector"
 	d.online = is_online
 	world.add_child(d)
+	if is_online:
+		# Monster puppets' hits (the server sends no hit events): visuals/camp_fx.gd.
+		var camp := CampFx.new()
+		camp.name = "CampFx"
+		d.add_child(camp)
 	return d
 
 
@@ -69,7 +85,7 @@ static func dress_unit(u, is_online := false) -> void:
 
 
 func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
-	if kind in KINDS:
+	if kind in KINDS or CampFx.wants(kind, unit):
 		play(describe(kind, unit, pos, info))
 
 
@@ -96,9 +112,19 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			if pe != "":
 				ev["pe"] = pe
+			# Oort's Belt: shards left, how long a lend or growth lasts, and the
+			# grown ring's radius, so puppets' belts follow the server's.
+			for k in ["n", "dur", "r"]:
+				if info.has(k):
+					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
-			if pe == "spellblade" and unit.get("data") != null and unit.data.passive != null:
+			if pe in ["spellblade", "double_shot"] and unit.get("data") != null and unit.data.passive != null:
 				ev["dur"] = unit.data.passive.duration
+			# Stacking marks (Sable) and magnetize (Ferrite): the count and how
+			# long it lasts, so puppets show it (no snapshot bit needed).
+			if pe in ["marks", "magnetized"]:
+				ev["n"] = int(info.get("n", 1))
+				ev["dur"] = float(info.get("dur", 0.0))
 		# Alternating passives (Chorus): which effect comes next, so puppets show it.
 		if kind == "passive" and unit != null and unit.get("passive_alternate") != null \
 				and unit.data != null and unit.data.passive != null and unit.data.passive.has_alternate():
@@ -116,6 +142,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# A cast root (Ballast Plating) or a readied attack's (Hull Patch).
 			var nar = a.get("next_attack_root")
 			ev["dur"] = maxf(a.root_duration, float(nar) if nar != null else 0.0)
+			if info.has("dur"):
+				# Roots that last the ability's duration (Drill Anchor).
+				ev["dur"] = float(info["dur"])
+		if kind == "buffed" and a.kind == "sight_boost":
+			# Ground Track: puppets need the bonus to draw the wider sight.
+			ev["sb"] = a.sight_bonus
 		# A hook that latched onto a wall and pulls its caster there (Tow Line).
 		if kind == "hooked" and info.get("terrain", false):
 			ev["tr"] = true
@@ -137,14 +169,59 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["key"] = info.get("key", "")
 		if info.has("dur"):
 			ev["dur"] = info["dur"]
+		if kind == "charge_start" and unit != null and is_instance_valid(unit) and unit.get("charge_point") is Vector3:
+			# Where it aims, so a charge whose reach grows (Molten Breach)
+			# draws its aim lane the right way on every screen.
+			ev["px"] = unit.charge_point.x
+			ev["pz"] = unit.charge_point.z
 		if kind == "charge_end":
 			ev["fired"] = info.get("fired", false)
+	if kind == "pickup":
+		# A pickup taken or pulled (abilities/pickup.gd): which one, what
+		# happened, its kind and (pull) its speed.
+		ev["pid"] = int(info.get("pid", 0))
+		ev["act"] = str(info.get("act", ""))
+		ev["pk"] = str(info.get("pk", ""))
+		if info.has("spd"):
+			ev["spd"] = float(info["spd"])
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
+	if kind == "creep_died":
+		# Enough to draw the wreck even if the puppet is already gone.
+		ev["mk"] = str(info.get("kind", "melee"))
+		ev["tm"] = unit.team if unit != null and is_instance_valid(unit) else 0
+		ev["r"] = float(info.get("radius", 0.45))
+		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
+	if kind.begins_with("monster_"):
+		ev["mid"] = str(info.get("model", ""))
+		ev["ld"] = bool(info.get("lead", false))
+		ev["r"] = float(info.get("radius", 0.6))
+		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
+	if kind in ["monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted"]:
+		if info.has("r"):
+			ev["r"] = float(info["r"])
+		if info.has("delay"):
+			ev["dl"] = float(info["delay"])
+		if info.has("duration"):
+			ev["dur"] = float(info["duration"])
+		if info.has("stacks"):
+			ev["n"] = int(info["stacks"])
+	if (unit is Minion or unit is Monster) and kind in ["attack", "creep_died", "monster_died", "monster_spawn", "monster_aggro"]:
+		# Minions fire often: send only what the client uses.
+		ev.erase("src")
+		ev.erase("st")
+		ev.erase("ak")
+	if kind == "attack" and info.has("rs"):
+		# A tower's ramp stage, for its shot sound online. Additive.
+		ev["rs"] = int(info["rs"])
 	if kind == "crit":
 		ev["ck"] = int(info.get("crit", Crits.ATTACK))
 		ev["amt"] = roundf(float(info.get("amount", 0.0)))
 	var p = info.get("point")
+	if kind == "cast" and a is AbilityData and a.kind == "target_shot" and p is Vector3:
+		var locked = AbilityRunner.strike_target(caster, p, a.cast_range)
+		if locked != null:
+			p = locked.global_position
 	if p is Vector3:
 		ev["px"] = p.x
 		ev["pz"] = p.z
@@ -153,12 +230,46 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary) -> void:
+	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
+	# pulse and buff, scout scatter (visuals/camp_fx.gd).
+	CampFx.on_event(ev)
 	match ev.get("e", ""):
+		"attack":
+			# Online: a minion puppet strikes when the server says it fired
+			# (offline Minion._release_attack already did).
+			var au = ev.get("unit")
+			if (au is Minion or au is Monster) and au.puppet:
+				au.play_strike()
+		"creep_died":
+			_creep_died(ev)
+		"monster_died":
+			_monster_died(ev)
+		"monster_frenzy":
+			# Online: a Raider puppet's visor flares (offline RaiderBrain did it).
+			var fu = ev.get("unit")
+			if fu is Monster and fu.puppet and is_instance_valid(fu):
+				var fa := MonsterAnim.of(fu)
+				if fa != null and fa.has_method("frenzy"):
+					fa.frenzy(int(ev.get("n", 1)))
+		"sentinel_pulse":
+			# Online: the Overclock Sentinel puppet slams for its pulse
+			# (offline Monster._on_attack_landed did it).
+			var pu = ev.get("unit")
+			if pu is Monster and pu.puppet and is_instance_valid(pu):
+				var sa := SentinelAnim.of_sentinel(pu)
+				if sa != null:
+					sa.pulse()
 		"cast":
 			AbilityFx.cast(ev)
 			_puppet_cast_pose(ev)
 		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
+			var bu = ev.get("unit")
+			# (Offline the unit already has it; applying it again changes nothing.)
+			if ev.has("sb") and bu != null and is_instance_valid(bu) and bu.has_method("apply_sight_bonus"):
+				bu.apply_sight_bonus(float(ev["sb"]), float(ev.get("dur", 0.0)))
 			AbilityFx.buff(ev)
+		"pickup":
+			Pickup.on_event(ev)
 		"ability_hit", "spell_hit":
 			AbilityFx.impact(ev)
 		"passive":
@@ -177,25 +288,53 @@ static func play(ev: Dictionary) -> void:
 						pu.charged_until = Game.match_time + life
 					"charged_off":
 						pu.charged_until = 0.0
+			# Oort's Belt: a puppet's drawn belt follows the server's breaks,
+			# lends and growth (the server's own belt already changed).
+			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true and str(ev.get("pe", "")).begins_with("belt_"):
+				var belt = pu.get("belt")
+				if belt != null and is_instance_valid(belt):
+					belt.apply_event(ev)
+			# Sable's mark count on a puppet target (the snapshot says marks are on).
+			var mt = ev.get("tgt")
+			if mt != null and is_instance_valid(mt) and mt.get("puppet") == true:
+				match ev.get("pe", ""):
+					"marks":
+						StackMarks.note_shown(mt, int(ev.get("n", 0)), float(ev.get("dur", 0.0)))
 			# Vigil's Fixation: a puppet holds its charge until it's spent or runs out.
 			if pu != null and is_instance_valid(pu) and pu.get("puppet") == true:
 				if ev.get("pe", "") == "spellblade":
 					pu.set_meta("spellblade_until", Game.match_time + float(ev.get("dur", 0.0)))
 				elif ev.get("pe", "") == "spellblade_hit":
 					pu.set_meta("spellblade_until", 0.0)
-			AbilityFx.passive(ev)
+				# Beepis's Courier's Rhythm: same idea, its own status look.
+				elif ev.get("pe", "") == "double_shot":
+					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
+				elif ev.get("pe", "") in ["double_shot_spent", "double_shot_fire"]:
+					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
+			if ev.get("pe") != "double_shot_spent":
+				AbilityFx.passive(ev)
 		"recall_depart":
 			RecallFx.depart(ev)
 		"recall_done":
 			RecallFx.arrive(ev)
 		"teleport_start":
 			RecallFx.teleport_start(ev)
+			_camera_preview(ev)
 		"teleport_cancel":
 			RecallFx.teleport_cancel(ev)
+			if ev.get("tk", "") == "orbit":
+				_cancel_orbit_ring(ev.get("unit"))
+			if Game.camera is CameraRig:
+				Game.camera.end_travel_preview(ev.get("unit"))
 		"crit":
 			CritFx.pop(ev)
 		"cooldown_reset":
 			AbilityFx.reset(ev)
+		"shell_burst":
+			AbilityFx.shell_burst(ev)
+		"parried", "landed":
+			# Equinox's Parry blocking a hit, Parsec landing a jump.
+			AbilityFx.impact(ev)
 		"rooted":
 			# Offline the unit is already rooted; a puppet learns it here and
 			# StatusFx shows it until the root's match time runs out.
@@ -213,6 +352,8 @@ static func play(ev: Dictionary) -> void:
 			if cu != null and is_instance_valid(cu) and cu.get("puppet") == true and cu.get("charging_key") != null:
 				cu.charging_key = str(ev.get("key", "")) if ev["e"] == "charge_start" else ""
 				cu.charge_held = 0.0
+				if ev.has("px") and cu.get("charge_point") != null:
+					cu.charge_point = Vector3(float(ev["px"]), 0.0, float(ev.get("pz", 0.0)))
 		"hooked":
 			# Only the wall latch draws here; a caught unit already shows the
 			# hook's tether and impact. Online this event also carries the
@@ -271,3 +412,78 @@ static func decode(msg: Dictionary, unit_of: Callable) -> Dictionary:
 			_:
 				ev[key] = msg[key]
 	return ev
+
+
+## Online: a lane minion died on the server. Its puppet (if still here)
+## shows the burst and collapse; if the snapshot already removed it, a fresh
+## wreck of the same kind collapses where it fell.
+static func _creep_died(ev: Dictionary) -> void:
+	if not Game.presentation:
+		return
+	var u = ev.get("unit")
+	if u is Minion and is_instance_valid(u):
+		u.show_death()
+		return
+	var world = Game.world
+	if world == null or not world.is_inside_tree():
+		return
+	var kind := str(ev.get("mk", "melee"))
+	var tc := Game.team_color(int(ev.get("tm", 0)))
+	var r := float(ev.get("r", 0.45))
+	var pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	NpcFx.death(world, pos, kind, tc, r)
+	var model := NpcModels.lane_creep(kind, tc)
+	model.scale = Vector3.ONE * r
+	world.add_child(model)
+	model.global_position = pos
+	model.rotation.y = float(ev.get("ry", 0.0))
+	var a = model.get_node_or_null("CreepAnim")
+	if a is CreepAnim:
+		a.die_in(world)
+
+
+## Online: a jungle monster died on the server. Its puppet (if still here)
+## shows the burst and collapse; if the snapshot already removed it, a fresh
+## model of the same creature collapses where it fell.
+static func _monster_died(ev: Dictionary) -> void:
+	if not Game.presentation:
+		return
+	var u = ev.get("unit")
+	if u is Monster and is_instance_valid(u):
+		u.show_death()
+		return
+	var world = Game.world
+	if world == null or not world.is_inside_tree():
+		return
+	var id := str(ev.get("mid", "minor_a"))
+	var r := float(ev.get("r", 0.6))
+	var pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	NpcFx.death(world, pos, id, DarkRelay.NEBULA, r)
+	var model := NpcModels.jungle(id, bool(ev.get("ld", false)) and id != "major")
+	model.scale = Vector3.ONE * r
+	world.add_child(model)
+	model.global_position = pos
+	model.rotation.y = float(ev.get("ry", 0.0))
+	var a = model.get_node_or_null("MonsterAnim")
+	if a is MonsterAnim:
+		a.die_in(world)
+
+
+## Settings > Camera "Teleport landing preview": the player's own teleport
+## channel shows its landing (CameraRig.preview_travel checks it is theirs).
+static func _camera_preview(ev: Dictionary) -> void:
+	if not (Game.camera is CameraRig):
+		return
+	var land := Vector3(ev.get("px", ev.get("x", 0.0)), 0.0, ev.get("pz", ev.get("z", 0.0)))
+	Game.camera.preview_travel(ev.get("unit"), land, float(ev.get("dur", 3.0)))
+
+
+## A canceled Transfer Orbit: on an online client the landing ring is a
+## visual_only AreaEffect the server never ends, so take it away here.
+static func _cancel_orbit_ring(u) -> void:
+	if u == null or not is_instance_valid(u) or u.get("puppet") != true:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	for n in tree.root.find_children("*", "AreaEffect", true, false):
+		if n.show_all and n.caster == u and n.visual_only:
+			n.cancel()

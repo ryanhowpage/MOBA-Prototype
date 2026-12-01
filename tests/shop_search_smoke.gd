@@ -4,12 +4,15 @@ extends Node
 ##   godot --headless --path . res://tests/shop_search_smoke.tscn
 ## With a window, pass a folder to also save screenshots there:
 ##   godot --path . --resolution 1600x900 res://tests/shop_search_smoke.tscn -- /tmp/shots
-## 1. Every stat any item gives has a chip (read from ItemData.STAT_FIELDS).
+## 1. Every stat any item gives has a chip (read from ItemData.STAT_FIELDS),
+##    with no duplicate chip names and no misspelled fields.
 ## 2. Search matches names and stat names, case-insensitive; empty sections hide.
 ## 3. Chips filter by stat; two chips need both.
 ## 4. Clicking an item shows its tree: builds-into icons, every recipe part
 ##    down to base components, costs; owning a part marks it owned.
-## 5. Clicking a node in the tree selects that item.
+## 5. Clicking a node in the tree selects that item while the tree stays on
+##    the item being built; right-click buying a part (tree or catalog) keeps
+##    that view; an owned item opened from the catalog can be sold.
 ## 6. Typing in the search box does not ping or move the camera, and a click
 ##    elsewhere hands the keys back.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -126,6 +129,27 @@ func _run() -> void:
 		if not covered:
 			missing.append(f)
 	_check(missing.is_empty(), "every stat items give has a chip (%d chips) %s" % [shop._chips.size(), missing])
+	var labels := {}
+	var bad_fields: Array = []
+	for c in shop._chips:
+		labels[c["label"]] = labels.get(c["label"], 0) + 1
+		for f in c["fields"]:
+			if not ItemData.STAT_FIELDS.has(f):
+				bad_fields.append(f)
+	var dupes: Array = labels.keys().filter(func(k) -> bool: return labels[k] > 1)
+	_check(dupes.is_empty() and labels.size() == shop._chips.size(), "no two chips share a name %s" % [dupes])
+	_check(bad_fields.is_empty(), "every chip uses real stat fields %s" % [bad_fields])
+	for pair in [["Crit", "crit_chance"], ["Kinetic Pen", "armor_pen"], ["Energy Pen", "energy_pen"], ["Spell Crit", "spell_crit_chance"]]:
+		var ch = null
+		for c in shop._chips:
+			if c["label"] == pair[0]:
+				ch = c
+		var used_f := false
+		for it in Shop.all_items():
+			if it.purchasable and it.stat(pair[1]) != 0.0:
+				used_f = true
+		_check(not used_f or (ch != null and (ch["fields"] as Array).has(pair[1])),
+				"the %s chip covers %s" % [pair[0], pair[1]])
 	if ItemData.STAT_FIELDS.has("tenacity"):
 		var has_ten := false
 		for it in Shop.all_items():
@@ -225,6 +249,54 @@ func _run() -> void:
 	(tree.nodes[leaf_id][0] as Button).pressed.emit()
 	await _frames(2)
 	_check(shop.selected != null and shop.selected.id == leaf_id, "clicking a tree node selects %s" % leaf_id)
+	_check(tree.item == deep and shop.build_target == deep,
+			"the build path stays on %s while a part is open" % deep.display_name)
+	_check(shop._d_back.visible, "a Back button leads to the item being built")
+	shop._d_back.pressed.emit()
+	await _frames(2)
+	_check(shop.selected == deep and not shop._d_back.visible, "Back shows %s again" % deep.display_name)
+
+	# 5b. Right-click buying a part (tree or catalog) keeps the view on the
+	# item being built; right-clicking an unrelated item opens it.
+	var parts_left: Array = []
+	for id in want:
+		if id != deep.id and not p.inventory.has_item(id) and not parts_left.has(id):
+			parts_left.append(id)
+	if parts_left.size() >= 2:
+		var part1: ItemData = Shop.get_item(parts_left[0])
+		p.gold = maxi(p.gold, 5000)
+		tree.item_right_clicked.emit(part1)
+		await _frames(3)
+		_check(p.inventory.has_item(part1.id), "right-clicking %s in the tree buys it" % part1.display_name)
+		_check(shop.selected == deep and tree.item == deep,
+				"buying a part from the tree stays on %s" % deep.display_name)
+		var part2: ItemData = Shop.get_item(parts_left[1])
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_RIGHT
+		e.pressed = true
+		shop._on_tile_input(e, part2)
+		await _frames(3)
+		_check(p.inventory.has_item(part2.id) and shop.selected == deep and tree.item == deep,
+				"right-clicking %s in the catalog buys it and stays on %s" % [part2.display_name, deep.display_name])
+	else:
+		_check(false, "%s has two parts left to buy" % deep.display_name)
+	var other: ItemData = null
+	for it in Shop.items_by_tier("starter"):
+		if it.purchasable and not ShopPanel._in_recipe(deep, it.id):
+			other = it
+			break
+	shop._buy_item(other)
+	await _frames(2)
+	_check(shop.selected == other, "right-clicking an unrelated item opens it")
+
+	# 5c. An owned item picked from the catalog can be sold there.
+	shop._select(comp, -1)
+	await _frames(2)
+	_check(shop.selected_slot >= 0 and shop._sell.visible,
+			"an owned item opened from the catalog shows Sell (slot %d)" % shop.selected_slot)
+	shop._select(Shop.get_item("scout_ward"), -1)
+	_check(shop.selected_slot == Inventory.WARD_SLOT and shop._sell.visible,
+			"the equipped Sensor Buoy can be sold from its catalog entry")
 	shop._select(deep, -1)
 
 	# 6. Typing.

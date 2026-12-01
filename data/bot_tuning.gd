@@ -31,7 +31,7 @@ static var _cached: BotTuning = null
 ## ...unless the fight is going its way (odds at least `stay_odds` and the
 ## enemy lower than itself): then it stays in down to this share.
 @export_range(0.05, 0.6) var retreat_hp_winning := 0.18
-@export var stay_odds := 1.4
+@export var stay_odds := 1.15
 ## A bot already in a fight leaves it when the odds drop below this.
 @export var disengage_odds := 0.6
 
@@ -39,6 +39,66 @@ static var _cached: BotTuning = null
 ## of the fight below this health share instead of waiting to hit `retreat_hp`.
 @export_range(0.2, 1.0) var disengage_hp := 0.7
 
+## Reading a lost fight: with a visible enemy Voyager within
+## `fall_back_range` meters and the odds where it stands below
+## `fall_back_odds` (its own towers count), it walks back to its nearest
+## tower on the lane whatever its health, instead of holding by its wave.
+## 0 range: off.
+@export var fall_back_range := 13.0
+@export var fall_back_odds := 0.62
+@export_group("Lane pressure")
+## Two-team maps: a healthy bot shoves its wave (hits the lowest minions and
+## walks level with its front minion) instead of waiting for last hits while
+## no enemy Voyager it can see stands within `shove_enemy_range` meters, or
+## while the fight odds against the nearest one are at least `shove_odds`.
+## Off: it only last-hits and holds behind its wave.
+@export var shove_when_free := true
+@export var shove_enemy_range := 16.0
+@export var shove_odds := 1.15
+## Pressing a won lane: it walks after a hurt enemy Voyager (below
+## `press_enemy_hp` health share and lower than its own) up to `press_range`
+## meters away while the odds are at least `press_odds`, never under their
+## tower. 0 range turns it off.
+@export var press_range := 12.0
+@export_range(0.1, 1.0) var press_enemy_hp := 0.5
+@export var press_odds := 1.0
+## It also goes after an enemy Voyager who is recalling in the open within
+## `press_range` (damage doesn't stop a recall, so that is free damage).
+@export var press_recallers := true
+## Zoning: while the odds against the focused enemy Voyager are at least
+## `zone_odds` and it is above `zone_min_hp` health, it steps up to
+## `zone_step` meters beyond its reach to hit them (never under their tower).
+@export var zone_odds := 1.25
+@export var zone_step := 4.0
+@export_range(0.2, 1.0) var zone_min_hp := 0.6
+## Hurt (below `retreat_hp`) with a visible enemy Voyager within this many
+## meters, it keeps walking away instead of recalling in front of them,
+## unless one of its own towers covers it.
+@export var recall_safe_dist := 14.0
+## It doesn't start a recall with an enemy minion within this many meters
+## (they would keep hitting it): it walks back down its lane first. 0: off.
+@export var recall_minion_clear := 7.0
+## Resetting: below `reset_hp` health with no enemy Voyager in sight within
+## `reset_clear_range` meters, it recalls to heal instead of holding the
+## lane hurt. 0 turns it off.
+@export_range(0.0, 0.9) var reset_hp := 0.45
+@export var reset_clear_range := 22.0
+## Last hits: it works out which of its own minions' and towers' hits land
+## on a minion before its own attack would, and starts the swing when that
+## leaves the minion in killing range (off: it waits until its attack alone
+## kills). It walks up to `last_hit_walk` meters beyond its reach for one.
+@export var last_hit_lookahead := true
+@export var last_hit_walk := 4.0
+## Behind its wave it holds this far back from its front minion: its attack
+## range less `hold_reach_margin`, between `hold_back_min` and 2.5 m, so
+## melee Voyagers stand close enough to reach the enemy minions.
+@export var hold_reach_margin := 1.0
+@export var hold_back_min := 0.5
+## Finishing: it stays in below `retreat_hp` (and ignores a losing fight)
+## when its damage over this many seconds kills the focused enemy Voyager.
+@export var finish_seconds := 2.0
+## How close (meters) an enemy Voyager must be for an all in.
+@export var all_in_range := 11.0
 @export_group("Targeting")
 ## How a bot picks the enemy champion to hit. Each candidate gets a score
 ## (lower wins): seconds it needs to kill them times `target_kill_weight`,
@@ -61,6 +121,61 @@ static var _cached: BotTuning = null
 ## enemy champion, since those minions would turn on it.
 @export var melee_step_in_minions := 3
 
+@export_group("Diving and peeling")
+## Bots of these classes dive: they value an enemy of `backline_classes`
+## `dive_target_bonus` lower (better) when scoring targets. Fighters only
+## do it while a dash or blink is ready (`dive_needs_gap_closer`).
+@export var dive_classes: PackedStringArray = ["Assassin", "Fighter"]
+@export var dive_needs_gap_closer: PackedStringArray = ["Fighter"]
+@export var backline_classes: PackedStringArray = ["Marksman", "Mage", "Enchanter"]
+@export var dive_target_bonus := 4.0
+## With a dash or blink ready, a diver counts distance only beyond its
+## reach plus the ability's range, and walks up to `dive_approach` meters
+## past that range toward a backline target to get in range.
+@export var dive_approach := 4.0
+## Fight odds (as for trading) it needs around the backline target to dive.
+@export var dive_odds := 1.0
+## Bots of these classes peel: an enemy Voyager hitting one of their own
+## `backline_classes` allies within `peel_range` meters of it scores
+## `peel_bonus` lower.
+@export var peel_classes: PackedStringArray = ["Tank", "Warden", "Engage", "Enchanter"]
+@export var peel_bonus := 4.0
+@export var peel_range := 10.0
+
+@export_group("Escorting and support casts")
+## Bots of these classes escort: in lane and in fights they stay a few
+## meters behind the ally they protect (the one doing the most damage,
+## `backline_classes` first) instead of walking into the enemy.
+@export var escort_classes: PackedStringArray = ["Enchanter"]
+## How near (meters) an ally must be for it to escort it.
+@export var escort_range := 14.0
+## How far behind the escorted ally (toward its own base) it stands.
+@export var escort_back := 2.5
+## Seconds between heal, shield and buff casts on allies (random in this
+## range). Kept apart from its attack-ability timer so a damage spell
+## never delays a save.
+@export var support_delay_min := 0.25
+@export var support_delay_max := 0.6
+## An ally counts as under fire while an enemy Voyager hit or crowd-
+## controlled it within this many seconds, or is attacking it now.
+@export var under_fire_window := 1.5
+## Single-target heals go to an ally below this health share, or below
+## `heal_under_fire_below` while it is under fire.
+@export_range(0.1, 1.0) var heal_below := 0.6
+@export_range(0.1, 1.0) var heal_under_fire_below := 0.8
+## Group heals (no cast range, a radius around the caster or the whole
+## team) wait for `group_heal_count` allies below `group_heal_below`
+## health, or one ally below `group_heal_emergency`.
+@export var group_heal_count := 2
+@export_range(0.1, 1.0) var group_heal_below := 0.6
+@export_range(0.05, 1.0) var group_heal_emergency := 0.3
+## Shields go to an ally under fire below this health share (any ally
+## under fire from two or more enemy Voyagers).
+@export_range(0.1, 1.0) var shield_below := 0.9
+## When picking which ally to heal, shield or speed up, a damage dealer
+## (`backline_classes` other than escorts) counts as this much more hurt.
+@export var carry_priority := 0.15
+
 @export_group("Pushing")
 ## It hits an enemy tower only while the tower is shooting its minions (or
 ## the tower is nearly dead), it has at least `siege_min_hp` health and the
@@ -75,7 +190,30 @@ static var _cached: BotTuning = null
 ## champions alive than the enemy (a dead enemy counts only while their
 ## respawn has at least `push_min_respawn` seconds left)...
 @export var push_numbers := 2
+## ...or this many more with three or fewer a side (The Spire), where one
+## enemy down is already a big edge.
+@export var push_numbers_small := 1
 @export var push_min_respawn := 8.0
+## Lead push: from `lead_push_minute` on, a team whose Voyagers' levels add
+## up to at least `lead_push_levels` times the enemy's (or their earned gold
+## to `lead_push_gold` times) groups to push while
+## the numbers are even, instead of farming the lead.
+@export var lead_push_minute := 6.0
+@export var lead_push_levels := 1.07
+@export var lead_push_gold := 1.15
+## A push called on numbers carries on this long after the enemy is back up
+## (while the numbers stay even).
+@export var push_hold_seconds := 25.0
+## Following a push call, bots shove the wave (hit every minion, walk level
+## with their front minion) instead of only last-hitting.
+@export var push_shoves := true
+## It tanks a tower without minions when its damage plus that of allies
+## near the tower kills it within this many seconds (and it is above half
+## health). 0: only its own two seconds of damage count, as before.
+@export var siege_finish_seconds := 3.5
+## With no enemy Voyager in sight within this many meters, a bot in reach of
+## an enemy structure hits it before going for last hits. 0: off.
+@export var siege_first_clear := 16.0
 ## ...and from this minute on it groups to push whenever the numbers are even.
 @export var group_push_minute := 20.0
 ## The push lane is kept at least this long unless its target falls.
@@ -83,6 +221,10 @@ static var _cached: BotTuning = null
 ## The team defends its own structure when this many visible enemy
 ## champions stand near it.
 @export var defend_structure_enemies := 2
+## A tower that has turned on it with its damage ramp going (shot 2 or
+## later, data/tower_rules.gd) is only tanked to finish it off at this much
+## health or more (otherwise half health is enough).
+@export_range(0.3, 1.0) var tower_ramp_stay_hp := 0.75
 
 @export_group("Jungle")
 ## Seconds of travel a camp on the enemy's side counts as costing extra.
@@ -97,6 +239,29 @@ static var _cached: BotTuning = null
 ## It walks to a camp that will be up by the time it gets there, or within
 ## this many seconds after.
 @export var route_slack := 6.0
+## Relay Prime's typed camps count as this many seconds closer, keyed by
+## their CampData file name: the Overclock Sentinel (attack speed and haste
+## buff), the Raider pack and the Scrap scouts. Camps not listed get 0.
+@export var camp_bonus := {
+	"overclock_sentinel_camp": 7.0,
+	"raider_pack_camp": 3.0,
+	"scrap_scouts_camp": 1.0,
+}
+## Every camp counts as this many seconds closer per 100 XP its monsters
+## give in all, so between two camps about as far it takes the richer one.
+@export var camp_xp_seconds := 3.0
+## Too hurt for the camps that are up, it waits for one it can clear that
+## comes back soon instead of recalling, if it has this much health left.
+@export_range(0.0, 1.0) var wait_for_camp_hp := 0.5
+## The camp bonus counts from this level. Before it the bot clears the
+## camps nearest it, so the far strip camps don't slow its opening levels.
+@export var camp_bonus_level := 4
+## A buff camp (CampData.buff_id) is taken from this level on.
+@export var buff_camp_level := 4
+## A buff camp (CampData.buff_id) is left alone while the bot still holds
+## that buff for more than this many seconds (about a third of the 90 s
+## Overclock), so it doesn't waste a refresh.
+@export var buff_camp_hold_seconds := 30.0
 
 @export_group("Neutral objectives")
 ## Bots start grouping at the Salvage pit this many seconds before the
@@ -135,6 +300,10 @@ static var _cached: BotTuning = null
 ## many meters closer when a bot picks whom to focus (smaller bounties
 ## scale down from there).
 @export var bounty_focus := 6.0
+## An enemy that a pair-synergy partner just stunned (or slowed, for bonds
+## that count slows) counts as this many meters closer for the bot whose
+## ability would fire the combo bond (core/synergies.gd), while it is ready.
+@export var bond_focus := 4.0
 ## ...and the fight odds a bot needs against it drop by this share (0.15:
 ## an even 1.0 trade becomes 0.85), so bots take a little more risk to end
 ## a streak.
@@ -156,5 +325,8 @@ static func override(key: String, value: String) -> bool:
 	if not key in r:
 		return false
 	var cur = r.get(key)
-	r.set(key, value.to_int() if cur is int else value.to_float())
+	if cur is bool:
+		r.set(key, value in ["1", "true"])
+	else:
+		r.set(key, value.to_int() if cur is int else value.to_float())
 	return true

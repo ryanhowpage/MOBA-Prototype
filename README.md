@@ -40,6 +40,23 @@ uses `champion` in file, class and data names (`entities/champion.gd`,
 > defaults in `data/mode_rules.gd` (1.0x, no elimination gold, no final-duel
 > boosts). Test:
 > `godot --headless --path . res://tests/delta_elimination_smoke.tscn`.
+>
+> **The Delta's map and objective.** The triangle is about 20% larger than
+> it was (96 m lanes, outer towers 32 m from each base) and has terrain like
+> Relay Prime: solid hull blocks shape each jungle, brush clouds hide you,
+> and a rim plus a walkable outline (`Game.map_bounds`) keeps everyone on the
+> deck. Terrain is laid out once in `data/map/triangle.tres` for one sixth of
+> the map and mirrored and turned, so all three jungles match. There are no
+> Salvage drones, Relay gate or relics on The Delta (`salvage_drones`,
+> `relay_gate` in `delta.tres`); base teleport opens at 11:00 and pool items
+> unlock at 18:00. Lane minions pay 30% more (`minion_gold_mult`) and camps
+> read `data/map/delta_*_camp.tres`. Its objective is the **Reactor** at the
+> center (`entities/capture_reactor.gd`, numbers in `data/reactor_rules.tres`):
+> it opens at 8:00; stand in its ring with no enemy Voyager there for 20 s to
+> capture it (two teams in it freeze the charge, leaving drains yours) for
+> 150 gold each, 150 pool gold and 3 empowered waves; it recharges after 3
+> minutes. Tests: `res://tests/triangle_map_smoke.tscn`,
+> `res://tests/reactor_smoke.tscn`, `res://tests/three_team_objectives_smoke.tscn`.
 
 
 One lane, played offline with and against bots. Phase 1 asked whether laning
@@ -58,9 +75,11 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Main menu:** the game opens on a menu with a centered **Single Player** button: click it and a map dropdown opens under it with **Relay Prime (5v5)**, **The Delta (3v3v3)** and **The Spire (1v1 to 4v4)**; pick one for the offline match below, with Voyager select set to that map (the team size buttons and The Delta toggle still switch it, and the dropdown checks your last pick). The maps are named **The Spire** (one lane, 1v1 to 4v4), **Relay Prime** (three lanes, 5v5) and **The Delta** (the 3v3v3 triangle); Voyager select, the Tab scoreboard and the match's first feed line show which one you are on. Each Voyager plays at most once per match, across every team (no mirror picks), **Multiplayer** (see [Online play](#online-play)), **Voyagers** (browse every Voyager: its 3D model, title, class, faction, base stats, lore, how it plays, and its passive and Q / W / E / R with every rank's numbers; Up / Down change Voyager, Left / Right or Shift + mouse wheel step through abilities, a class filter narrows the list, Esc goes back), **Items and builds** (see below), **Patch notes** (see below), **Settings** (windowed or fullscreen, volume and **Key bindings**; also F10) and **Quit**. F11 or Alt+Enter switches fullscreen on any screen. Esc in a match asks, then goes back to the menu.
 
-**Key bindings:** Settings (F10, on the menu or in a match) > Key bindings lists every hotkey by group (abilities, learning ranks, talents and stats, spells and items, movement, team buffs, camera, interface) with a primary and a secondary key. Click one and press a key, a Ctrl / Shift / Alt combo or a spare mouse button (middle, back, forward); Esc cancels; right-click clears. A key that's already used moves over and the other action gets your old key (or goes unbound, shown in red), with a note saying what moved. The arrow on a row restores that action's default, and Reset all to defaults (click twice) restores everything. Bindings save to `user://keybinds.cfg` straight away and load at startup, on both maps; the HUD's controls reminder, ability, spell and item badges show your keys. Esc is fixed. Test: `godot --headless --path . res://tests/keybinds_smoke.tscn`.
+**Key bindings:** Settings (F10, on the menu or in a match) > Key bindings lists every hotkey by group (abilities, learning ranks, talents and stats, spells and items, movement, team buffs, camera, interface) with a primary and a secondary key. Click one and press a key, a Ctrl / Shift / Alt combo or a spare mouse button (middle, back, forward); Esc cancels; right-click clears. A key that's already used moves over and the other action gets your old key (or goes unbound, shown in red), with a note saying what moved. The arrow on a row restores that action's default, and Reset All To Defaults (click twice) restores everything. Bindings save to `user://keybinds.cfg` straight away and load at startup, on both maps; the HUD's controls reminder, ability, spell and item badges show your keys. Esc is fixed. Test: `godot --headless --path . res://tests/keybinds_smoke.tscn`.
 
 **Voyager select:** Single player opens a pick screen. Click a Voyager (or use the arrow keys) in the Voyager window, which shows two rows at a time (scroll with the mouse wheel; hover a Voyager for its model and abilities, Shift + wheel steps through them), choose 1v1 to 5v5 (5v5 plays the three-lane map, see [5v5 mode](#5v5-mode-map-and-team-systems)), and press Enter or Start. Bots fill every other slot from the rosters in `data/match_setup.tres`; if you pick one of your usual teammates, the roster's first Voyager takes their place. The **Bots** rows under the team size let you pick each bot's Voyager ("Auto" keeps the roster's), and in 5v5 the lane each bot plays: Top, Mid, Bottom or Jungle ("Auto" uses `bot_lanes` in `data/map/three_lane.tres`, which sends one bot per team to the jungle). Picking a Voyager already on that team swaps the two. Under the bots, **Spells** picks your two utility spells (D and F; see [Utility spells](#utility-spells)): click D or F, then a spell. They follow your Voyager's class pair until you change them. The line under the cards shows both teams before you start. R after a match replays with the same pick; F1 at any time goes back to the pick screen (the match restarts).
+
+**Combat text:** your hits show damage numbers over the target (Kinetic orange, Energy violet, true damage white; crits are bigger and end in "!"), damage you take shows in red, and heals and shields you give or get show in green and pale blue. Every last hit you land pops "+N gold" with a coin sound. Only numbers that involve you are shown, quick hits on one target add up into one number, and at most 24 are on screen. Settings (F10) > Combat text turns damage numbers or gold popups off. Online, the server sends each player only their own numbers. Test: `godot --headless --path . res://tests/combat_text_smoke.tscn` (and `tests/combat_text_online_smoke.tscn -- --port=N` against a `--quick-draft` server).
 
 **Smoke test (optional):** `godot --headless --path . res://tests/champion_smoke.tscn` plays a short match as each Voyager, learns every ability rank, casts Q, W, E and R, checks they hit, dash, shield or heal, triggers the passive, checks talents and that bots spend skill points, and checks the HUD follows your Voyager. It prints PASS/FAIL lines and exits with code 1 on any failure. `tests/talents_smoke.tscn` checks every Voyager's talents (levels, two options, real ability changes) and plays out charges, cooldown refunds, empowered stuns, drain, burns, healing cuts, cleanses, buffs and takedown resets.
 
@@ -77,6 +96,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 **Select screen check (optional):** `godot --path . res://tests/select_screenshot.tscn -- /tmp/shots` screenshots single player select at 1v1 and 5v5 and checks the Voyager window, bot pickers and Start fit the window. It needs a window too.
 
 **Display check (optional):** `godot --path . res://tests/display_fit_screenshot.tscn -- /tmp/shots` switches fullscreen with F11 / Alt+Enter and the Settings panel, checks the choice is saved, then screenshots Voyager select at 1280x720 and 1600x900. It needs a window.
+
+**Antialiasing and map smoothing (optional):** Settings (F10) > Antialiasing picks Off, Low (FXAA), Medium (MSAA 2x + SMAA) or High (MSAA 4x + SMAA, the default); it is saved with the display settings. The map shaders also soften their own seams, trims and fine patterns to about one pixel (`visuals/shader_aa.gd`). `godot --headless --path . res://tests/map_smoothness_smoke.tscn` checks the setting and that every map's shaders use the smoothing; `godot --path . res://tests/map_smoothness_capture.tscn -- /tmp/shots aa=3` saves zoomed-out and default-zoom shots of each map (it needs a window).
 
 **Hover card check (optional):** `godot --path . res://tests/hover_preview_screenshot.tscn -- /tmp/shots` hovers Voyagers in single player select and in a hosted draft, scrolls through their abilities, checks the hover card (3D model, passive, Q/W/E/R) and saves screenshots to the folder given. It needs a window, so it doesn't run with `--headless`.
 
@@ -100,7 +121,7 @@ everyone goes back to the lobby (same seats) for the next draft.
 
 - **Join:** Multiplayer, type the server's address and port, press Join.
   The live server is **149.28.122.181**, port **7777**; it runs main only.
-  The BETA is hosted locally on Ryan's PC (port **7778**). For another
+  The DEV server is hosted locally on Ryan's PC (port **7778**). For another
   server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any
   bot seat to move there.
 - **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
@@ -129,6 +150,75 @@ everyone goes back to the lobby (same seats) for the next draft.
   your Voyager instead of the Voyager's name (offline too); bots show their
   Voyager's name marked "(Bot)". The server cleans names up and numbers
   duplicates ("Ryan 2"). Test: `godot --headless --path . res://tests/player_names_smoke.tscn`.
+- **Tournaments and scrims (DEV):** a server started with competition
+  options runs organized matches. `--tournament` turns on the tournament
+  draft (one ban at a time, seen by everyone, in two phases around the
+  picks: in 5v5 bans A B A B A B, picks A, B B, A A, B, bans B A B A, picks
+  B, A A, B; ban counts in `data/draft_rules.tres`) and team pauses.
+  `--series=3` (or 5) plays a best-of series and counts wins in the lobby;
+  `--team-names=Comets,Void Eaters` names the teams (shown everywhere instead
+  of Blue / Red / Green); `--password=X` keeps strangers out (type it in the
+  Multiplayer screen's Password field); `--admin-password=Y` makes whoever
+  joins with it a **referee**, who can change every lobby setting, start, and
+  pause or resume at any time (with no referee online the lobby leader holds
+  those rights). In the lobby the competition row sets the draft (Standard
+  or Tournament), the series length and team names, and resets the series.
+  **Pause:** F9 (rebindable) pauses a match for your team: 3 pauses and 5
+  minutes a team per game in a tournament draft (`--pauses` allows them in
+  standard drafts too, `--pause-seconds=N` changes the time). The world and
+  the clock freeze and orders are refused; the pausing team resumes at any
+  time, the other team after 30 s, and play restarts after a 3 s count. A
+  referee's pause only a referee can lift. **Results:** every finished match
+  is written as JSON (map, team names, draft picks and bans, winner, series
+  score, pauses and every player's stats) to `--results-dir` (default the
+  game's `user://results` folder), for brackets and stats sites. Tests:
+  `res://tests/competition_smoke.tscn` (offline) and
+  `res://tests/tournament_online_smoke.tscn` (see its header for the server
+  line).
+- **Spectate (DEV):** Multiplayer, type the address and port, press
+  **Spectate** instead of Join. Spectators take no seat, don't count toward
+  Ready, the lobby leader or the draft, and can't give orders. In the lobby a
+  player can press **Spectate** to hand their seat to a bot, and a spectator
+  can press **Play** (or click a free seat) to take one again. The draft
+  shows as no team sees it: no hovers, and bans stay hidden until the ban
+  turn ends. In the match a spectator gets every unit on Relay Prime, The
+  Delta and The Spire with no fog: **1-9, 0** or a click on a name in the
+  left list follows that Voyager, **Space**, the arrow keys, WASD or the
+  screen edge free the camera, **V** steps the fog through all teams and then
+  each team's own vision (worked out on the spectator's machine from unit
+  positions, so it can differ from the server's for a moment), **Tab** shows
+  the scoreboard, and the followed Voyager's health, mana, score, gold and
+  items sit at the bottom. Spectators stay on from match to match. Servers
+  take up to 4 (`--max-spectators=N`, 0 to 16). Test: start a server, a
+  `client_smoke` with `--stay=45` and `res://tests/spectator_smoke.tscn`
+  (see the network smoke tests below).
+- **Broadcast tools (DEV):** a spectator also has **O**, the auto
+  director, which follows the Voyager in the biggest fight (enemy Voyagers
+  close by count most, then allies and missing health) and only cuts to
+  another fight once the shot has run 4 s and the new fight is clearly
+  bigger; picking a Voyager or panning takes the camera back. **I** shows the
+  gold graph (the net worth lead over the match: one line in 5v5, each team
+  against the average in 3v3v3). **U** hides the whole HUD for a clean shot.
+  `--spectator-delay=SECONDS` (up to 600) makes spectators see the match that
+  many seconds late, so a stream can't be used to cheat; the lobby and draft
+  aren't delayed.
+- **Replays (DEV):** a server started with `--record` saves every match as a
+  replay file (`--replay-dir`, default the server's `user://replays`; files
+  end in `.rrep`). Copy them into your own game's replays folder and open
+  Multiplayer > **Replays**: the list shows the newest first, and a click
+  plays one in the spectator view with every spectator tool. **K** pauses,
+  **[** and **]** change the speed (0.25x to 8x), Esc leaves. There's no
+  rewind yet: speed up to skip ahead. A replay plays only on a build with
+  the same network protocol it was recorded on. **Record Replays Of Hosted Games**
+  (a checkbox under Host game, remembered) records the games you host
+  straight into your replays folder. **Get Replays From The DEV Server**
+  on the Replays screen downloads the cloud DEV server's newest 20 matches
+  (it runs with `--record --replay-share`). A server started with
+  `--replay-share` serves its replays folder, read-only, over TCP on its game
+  port number (only replay files, never the match being recorded), and
+  `--replay-keep=N` (default 200, 0 keeps all) deletes the oldest. Test:
+  `res://tests/replay_share_smoke.tscn` (see its header). Test: record one (see
+  `res://tests/replay_smoke.tscn`'s header), then run that test.
 - **Joining mid-match:** you skip the draft and take over a bot's seat as it
   is: its Voyager, level, gold and items.
 - **Host game:** Multiplayer > Host game starts a server in the background on
@@ -138,7 +228,7 @@ everyone goes back to the lobby (same seats) for the next draft.
 - **Dedicated server:** from the project folder
   `godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2`,
   or from an exported game `MOBA.console.exe --headless -- --server --port=7777 --map=prime --team-size=5`.
-  Options: `--port`, `--map` (`prime` for Relay Prime, `spire` for The
+  Options: `--port`, `--max-spectators` (default 4), `--map` (`prime` for Relay Prime, `spire` for The
   Spire or `delta` for The Delta; without it 5v5 plays Relay Prime and
   smaller matches The Spire), `--team-size` (1 to 5 Voyagers per team on
   Relay Prime and The Spire, 1 to 3 on The Delta, which defaults to 3), `--max-players`, `--tick-rate`,
@@ -152,6 +242,8 @@ Project > Export > Windows Desktop, or from a terminal:
 That writes a single `MOBA.exe` (game) and `MOBA.console.exe` (same game with a
 console window, handy for running a server). `build/` is not committed.
 
+> **DEV branch (`beta/nebula-touched`).** This branch builds both clients. The "Windows Desktop" and "Linux" presets export the main client (Ryan's Relay, `build/windows/MOBA.exe`, Join starts on the LIVE server). The "Windows Desktop DEV" and "Linux DEV" presets add the custom feature `dev` and export the DEV BUILD (`build/windows-beta/MOBA-BETA.exe`, version `0.1.0-beta.nebula`, Join starts on the DEV server, its own "Ryan's Relay BETA" settings folder): `godot --headless --path . --export-release "Windows Desktop DEV" build/windows-beta/MOBA-BETA.exe`. From a checkout, add `-- --channel=dev` to run as the DEV client. See `core/build_channel.gd`.
+
 **Network smoke tests (optional):** start a server, then run as many clients
 as you like:
 
@@ -159,6 +251,19 @@ as you like:
 godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2 --quick-draft &
 godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
 godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/beepis.tres
+```
+
+Spectate: with a server and a player running, run
+`res://tests/spectator_smoke.tscn -- --port=7777`. It joins as a spectator
+and checks the seat swap in the lobby, the neutral draft view, the welcome
+with no Voyager, every team's units with no fog, one team's vision hiding an
+enemy, following and freeing the camera, and the server clock. It passes on
+Relay Prime 5v5, The Delta and The Spire, and when it joins mid-match:
+
+```
+godot --headless --path . res://net/server.tscn -- --port=7777 --map=prime --team-size=5 --quick-draft &
+godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --stay=45 &
+godot --headless --path . res://tests/spectator_smoke.tscn -- --port=7777
 ```
 
 Map choice: start a server with `--map=spire --team-size=5 --quick-draft`
@@ -208,6 +313,9 @@ lobby and the next draft.
 | Mouse wheel | Zoom |
 | Left-click / drag on the minimap | Move the camera there (locked: it goes back to your Voyager when you let go; unlocked: it stays) |
 | Right-click on the minimap | Move your Voyager there (hold and drag to steer) |
+| Alt + 1-4 (hold) or hold left-click on an ally portrait | Look at that ally (portraits sit above the minimap or on a screen edge: Settings > Camera > Portrait Position; let go to look back) |
+| Backspace (hold) | Look at the newest alert: a team ping or an ally in trouble (Jump To Alert, off by default) |
+| Settings (F10) > Camera | Switch each camera extra on or off: Ally Camera Keys, Ally Portraits, Jump To Alert (off), Smooth Camera Return (off: the camera glides back after a teleport, respawn or look elsewhere), Off-Screen Ally Arrows (edge arrows to allies under 35% health taking damage) and Teleport Landing Preview (the camera shows where your base teleport or Relay Transit lands). Test: `godot --headless --path . res://tests/camera_controls_smoke.tscn` |
 | V (tap) or Alt + left-click | Quick ping "Look here" at the cursor, on the ground or the minimap |
 | V (hold) or Alt + left-click and drag | Ping wheel: move toward Need help, On my way, Objective, Danger or Enemy missing and let go (right-click or Esc cancels) |
 | R | Play again after the match ends |
@@ -223,7 +331,7 @@ lobby and the next draft.
 | (mouse) | During a match the cursor stays inside the game window, windowed or fullscreen, so edge panning and clicks near the edge never land on another window. Alt+Tab (or the game losing focus) frees it; coming back confines it again; leaving the match frees it |
 | F3 | Playtest note: type a line about what just happened and press Enter; it's sent with a screenshot (see [Playtest notes](#playtest-notes-f3)) |
 
-**Shop:** type in the search box to find items by name or stat ("NRG", "kinetic", "lifesteal"; several words must all match), and click the stat chips under it (KIN, NRG, Crit, Tenacity and so on, one per stat any item gives) to see only items with those stats; several chips need all of them, and **Clear filters** resets. Enter, Esc or a click anywhere else hands the keys back to the game. Left-click an item for its stats and its **build path**: what it builds into on top, the item, and its recipe tree down to base components, with each part's cost and the parts you own framed green; click any part to open it, right-click to buy it. Right-click an item (or press Buy) to buy. Test: `godot --headless --path . res://tests/shop_search_smoke.tscn` (add `-- /tmp/shots` without `--headless` for screenshots). Buying, selling and undo work inside your fountain or anywhere while you're dead and waiting to respawn; you can browse anywhere. (Tests: `godot --headless --path . res://tests/shop_while_dead_smoke.tscn` offline; online, start `res://tests/shop_dead_server.tscn -- --port=7777 --quick-draft` and run `res://tests/shop_dead_client.tscn -- --port=7777`.) Prices show what you'd pay now, after components you own. At the top, "Recommended for <Voyager>" shows that Voyager's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
+**Shop:** type in the search box to find items by name or stat ("NRG", "kinetic", "lifesteal"; several words must all match), and click the stat chips under it (KIN, NRG, Crit, Tenacity and so on, one per stat any item gives) to see only items with those stats; several chips need all of them, and **Clear filters** resets. Enter, Esc or a click anywhere else hands the keys back to the game. Left-click an item for its stats and its **build path**: what it builds into on top, the item, and its recipe tree down to base components, with each part's cost and the parts you own framed green; click any part to see its details (the build path stays on the item you're building, with a Back button), right-click to buy it. Right-clicking a part of the item you're building, in the tree or the item list, buys it without leaving that item. Clicking an item you own offers Sell. Right-click an item (or press Buy) to buy. Test: `godot --headless --path . res://tests/shop_search_smoke.tscn` (add `-- /tmp/shots` without `--headless` for screenshots). Buying, selling and undo work inside your fountain or anywhere while you're dead and waiting to respawn; you can browse anywhere. (Tests: `godot --headless --path . res://tests/shop_while_dead_smoke.tscn` offline; online, start `res://tests/shop_dead_server.tscn -- --port=7777 --quick-draft` and run `res://tests/shop_dead_client.tscn -- --port=7777`.) Prices show what you'd pay now, after components you own. At the top, "Recommended for <Voyager>" shows that Voyager's build paths (buttons 1 to 3): starter, boots, three core items in buy order, flex picks for the last slots and a relic, with the reason for each pick in its tooltip. Left-click a pick for details, right-click to buy. "Suggested next" points at the next item you don't own on the path shown; it's only a suggestion.
 
 **Item bar** (bottom center): your six item slots plus the ward slot, each showing the item's icon. Hover a slot for its name and stats. Left-click opens it in the shop, where you can sell it; right-click sells it straight away while the shop is open. Each slot shows its number key (1 to 6, and 7 for the ward slot); press it to use that item. Drag an item onto another slot to swap them, online too. Salvager's Kit shows its quest progress as a gold strip. The ward slot shows its charges, with a green strip filling toward the next one. A consumable shows how many are in its stack, its cooldown, and a strip that drains while it restores.
 
@@ -237,14 +345,14 @@ Enemy cooldowns don't show over their heads. In 1v1 single player you can turn o
 
 Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on the single lane.
 
-**Map.** A mirrored square about 139 m across: blue bottom-left, red top-right. Three lanes (top, middle, bottom), each with three towers and a gate per team, then two core towers and the core. Each tower is shielded until the one in front of it falls, and a gate opens once the last tower in front of it falls; destroying it makes the other team's minions on that lane spawn as super minions, and opens the core towers (any one gate is enough). Towers take half damage for the first 6 minutes. A river runs corner to corner, with the **Salvage drone** pit on one side and the **Relay gate** pit on the other. Four jungle quadrants each hold three minor camps and one major camp. The jungle is solid hull blocks cut by corridors 4.5 m wide (half a lane) that open into a clearing around each camp, with entrances from both lanes beside it, the river and the objective pit; anyone can clear them, monsters fight back and walk home if you pull them too far. Bots spread across the lanes, and a bot set to Jungle plays the jungle instead (see below).
+**Map.** A mirrored square about 139 m across: blue bottom-left, red top-right. Three lanes (top, middle, bottom), each with three towers and a gate per team, then two core towers and the core. Each tower is shielded until the one in front of it falls, and a gate opens once the last tower in front of it falls; destroying it makes the other team's minions on that lane spawn as super minions, and opens the core towers (any one gate is enough). Towers take half damage for the first 6 minutes. Tower shots ramp up on Voyagers (DEV): 150, 210, then 270 from the third shot in a row, kept when the tower switches Voyagers; at full ramp each bolt also splashes half its damage on enemies within 2.5 m. The ramp drops after 2 shots in a row at minions or 5 s without a Voyager shot (`data/tower_rules.tres`; test: `tests/tower_ramp_smoke.tscn`). A river runs corner to corner, with the **Salvage drone** pit on one side and the **Relay gate** pit on the other. Four jungle quadrants each hold three minor camps and one major camp. The jungle is solid hull blocks cut by corridors 4.5 m wide (half a lane) that open into a clearing around each camp, with entrances from both lanes beside it, the river and the objective pit; anyone can clear them, monsters fight back and walk home if you pull them too far. Bots spread across the lanes, and a bot set to Jungle plays the jungle instead (see below).
 
-**Team gold pool** (top bar, under the clock): 3% of every gold gain goes to your team's pool. It pays for ruin recaptures, team buffs, and for items once your team has unlocked that with Salvage drones.
+**Team gold pool** (team buffs panel on the left, top right corner): whenever a Voyager earns gold, they keep all of it and their team's pool gains an extra 10% on top. It pays for ruin recaptures, team buffs, and for items once your team has unlocked that with Salvage drones.
 
 **G** interacts with what's next to you: recapture a ruin, pick up salvage, pick up a relay cell, or use the cell you carry. **T** in your fountain starts a base teleport.
 
 - **Recapturable ruins.** A destroyed tower leaves a ruin. Stand next to it and press G to bring it back for your team (pool gold first, then your own; damage cancels the channel). Each flip costs more and comes back stronger: 300 / 450 / 675 gold at 40 / 50 / 60% strength, then x1.5 cost and +10% strength each time, no cap. Destroying a recaptured tower pays a third of what it cost. A recaptured tower never re-gates what's behind it.
-- **Salvage drones.** At 6:00 four drones spawn in their pit and fight back as a pack. Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 150 gold each and 250 to the pool. The next pack comes 5 minutes after one is taken. The first team to take three can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
+- **Salvage drones.** At 6:00 four drones spawn in their pit and fight back as a pack (1600 health, 35 Kinetic and Energy Resist, 60 damage shots). Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 250 gold each and 400 to the pool. The next pack comes 5 minutes after one is taken. The first team to take three can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
 - **Relay cells.** Each side has a major camp that drops a **Power Cell** and one that drops a **Signal Cell** (3-minute respawn). Pick one up with G. Carriers are 10% slower, show on the enemy minimap and can't recall or base-teleport; the cell drops if they die and fades 60 s after it first dropped. Power Cell: G at an empty ruin recaptures it free, G at an allied tower overloads it (+50% damage and range for 90 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it.
 - **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: your furthest standing tower in each lane, any ruin your team holds, or a beacon. 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good. Works the same online: the server sends your destinations and checks the teleport, and says why if it can't start.
 - **Team buffs.** F5 to F8, or click one in the strip on the left. Each costs 400 (pool gold first, then your own), only one runs per team at a time, and each has its own 3-minute cooldown after it ends. **Overcharge** (F5): +10% attack speed and +10 ability haste for every ally, 60 s. **Shield Lattice** (F6): every ally gets a 150 + 15 per level shield, and your towers and ruins take 25% less damage, 60 s. **Relay Sweep** (F7): the whole map is revealed for 8 s and enemy wards for 60 s. **Reinforced Wave** (F8): your next 3 waves in every lane get +30% health and damage. The strip also shows the enemy's running buff. Bots use them too, from pool gold only.
@@ -261,9 +369,15 @@ Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on th
 
 **Bots pushing and picking fights.** Bots hit enemy towers while two or more of their minions stand in the tower's reach and the tower isn't shooting them (or when they can finish it off), and hit gates and the core whenever the enemy Voyagers there don't outweigh them. They step back out when a tower turns on them. When a team has two more Voyagers alive than the enemy (after a won fight), or from 20:00 whenever the numbers are even, it calls a group push down the lane whose enemy structure is closest, most hurt and has its own wave furthest up; the push ends when the enemy respawns or the team loses the fight there. When two or more enemy Voyagers gather at one of their structures, the nearest bots come to defend it. In fights a bot focuses the enemy Voyager it can kill fastest, favoring one its allies are already hitting and avoiding one under its own tower, steps in for a free hit when an enemy goes for a last hit, and walks out of a fight its side is losing before it gets low. The numbers are under Targeting and Pushing in `data/bot_tuning.tres`.
 
-**Bot sim (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30` plays a 5v5 with ten bots (add `--delta` for a 3v3v3 on The Delta) as fast as the machine allows and prints team fights, fights and contests at neutral objectives, jungle CS, objectives taken and match length, structures lost per team, won team fights and how many led to a structure within 90 s, and deaths under enemy towers, plus a `SIM_JSON` line. `--items=path.json` also writes every Voyager's item buys and sells with match time, level and gold. `--tune=name=value` tries another `data/bot_tuning.tres` value and `--verbose` prints a line a minute. Bots roll dice, so run it a few times and average.
+**The Spire's rules:** The Spire has its own tuning file, `data/modes/spire.tres` (see `data/mode_rules.gd`): shorter respawns (3 s + 1 s per level), a 6 s recall, 100 extra starting gold, bigger minion waves as teams grow (`wave_extra_minions`, `cannon_every_by_size`) and overtime (`overtime_seconds`): from then on every wave is super minions and structures take 50% more damage, plus 25% more each minute (`overtime_ramp_per_minute`), and the kill feed announces it. Test: `godot --headless --path . res://tests/spire_rules_smoke.tscn`.
 
-**Tests:** `tests/jungle_bot_smoke.tscn` (bot picks, lanes, jungle bots), `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (Relay gate, arena, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds), `tests/minion_lane_smoke.tscn` (minions stay in their lanes).
+**The Spire Beacon:** The Spire's capture objective at mid-lane (`data/spire_beacon.tres`, a `ReactorRules` with the "beacon" look; `ModeRules.reactor` in `data/modes/spire.tres`). It opens at 5:00. Hold its ring alone for 15 s to capture it: 100 gold for each Voyager, 2 empowered waves (+30%), and enemies within 14 m are revealed while you hold it. It recharges 2:30 later. Main ticks it, because The Spire has no team systems. `Game.reactor()` returns it, or The Delta's Reactor. Bots group for it through `BotTeamPlan`. Tests: `res://tests/spire_beacon_smoke.tscn`, and online `res://tests/spire_beacon_online_client.tscn` against a `--map=spire` server. Screenshots: `res://tests/spire_beacon_capture.tscn -- <folder>` (needs a display).
+
+**Spire cover and flank camps:** eight cover blocks (`LaneMap.COVER_BLOCKS`, blue's north quarter as `Rect2`s, mirrored by `LaneMap.cover_blocks()`) join the base walls in the map's one `LaneWalls`, so they block walking and sight and units path round their corners. Two flank camps (`data/map/spire_camp.tres`) sit at mid, 13 m either side of the lane. At 3v3 and up, the last bot of each team is a `JungleAI` that farms them (`Main.SPIRE_CAMP_BOT_SIZE`). Test: `res://tests/spire_flanks_smoke.tscn`.
+
+**Bot sim (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30` plays a 5v5 with ten bots (add `--delta` for a 3v3v3 on The Delta, or `--spire --team-size=N` for The Spire at 1v1 to 4v4, which also reports each team's average level, gold earned and CS) as fast as the machine allows and prints team fights, fights and contests at neutral objectives, jungle CS, objectives taken and match length, structures lost per team, won team fights and how many led to a structure within 90 s, and deaths under enemy towers, plus a `SIM_JSON` line. `--items=path.json` also writes every Voyager's item buys and sells with match time, level and gold. `--tune=name=value` tries another `data/bot_tuning.tres` value and `--verbose` prints a line a minute. Bots roll dice, so run it a few times and average.
+
+**Tests:** `tests/jungle_bot_smoke.tscn` (bot picks, lanes, jungle bots), `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (Relay gate, arena, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds), `tests/minion_lane_smoke.tscn` (minions stay in their lanes), `tests/relay_prime_bounds_smoke.tscn` (nothing leaves Relay Prime or the arena: walks, dashes, blinks, leaps, knockbacks, every Voyager's abilities, bots; rim wall and Relay floor nodes). Screenshots of the edge and the Relay floor: `godot --path . res://tests/relay_prime_walls_capture.tscn -- <folder>`.
 
 ## Leveling, ultimates and passives
 
@@ -278,7 +392,7 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 
 | Voyager | Ultimate (R) | Passive |
 | --- | --- | --- |
-| Beepis | Long Haul: very long skillshot that goes through every enemy in the line and slows | Courier's Rhythm: every 4th auto-attack deals bonus damage |
+| Beepis | Long Haul: homing shot that slows one enemy Voyager within 26 m and can score a kinetic crit | Courier's Rhythm: casting arms the next attack to fire a second round for 50% KIN |
 | Flashpoint | Core Meltdown: big delayed circle that stuns | Residual Heat: hitting an enemy Voyager with an ability deals bonus damage (3 s cooldown) |
 | Regolith | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
 | Cordon | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy Voyager with an ability shields you and nearby allies (8 s cooldown) |
@@ -300,16 +414,16 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
 | Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: empowered next attack that resets your attack timer |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
-| Beepis | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack, resets your attack timer |
+| Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
 | Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |
 | Ion | Mage | Drifter | Arc Pulse: wide, slow skillshot that stuns, then slows | Static Field: lingering zone that slows | Static Fan: 60-degree cone blast in front of you |
 | Cordon | Warden (melee) | Halcyon | Drag Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
 | Keel | Warden (melee) | Halcyon | Tow Cable: pull an ally toward you; they take less damage | Brace: shield an ally and yourself | Anchor Drop: delayed knock-up with a slowing shockwave |
-| Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Afterburn: speed boost | Recoil Blast: knock nearby enemies away |
+| Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Boost Pack: speed boost | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
-| Monolith | Tank (melee) | Kestrel | Grav Well: circle around you that slows | Mass Shell: shield yourself | Displacement: knock nearby enemies away |
+| Monolith | Tank (melee) | Kestrel | Grav Well: pull and slow nearby enemies, then refresh the slow inside the well for 1.5 s | Mass Shell: shield yourself and gain 35% move speed that fades over 2.5 s; the remaining shield bursts | Gravity Hook: fire a 6.5 m line through minions, pulling the first enemy Voyager up to 3 m as you lunge up to 2.5 m toward them |
 | Null | Assassin (melee) | Drifter | Blink: instant teleport that strikes where you land and shields you | Void Edge: empowered next attack that deals more damage to wounded targets | Fade: speed boost |
 | Rime | Tank (melee) | Drifter | Ice Lance: skillshot that slows | Cryo Field: lingering zone that slows | Frost Shell: shield yourself |
 | Rivet | Fighter (melee) | Kestrel | Rivet Slam: empowered next attack | Shoulder Check: dash in, hits where you land; slows | Second Wind: speed boost |
@@ -322,6 +436,9 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds Kinetic Resist | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
 
+
+On DEV, Monolith’s Event Horizon slows enemies within 2.5 m by 10%, gaining 5 percentage points each second up to 25%. Leaving the aura resets it. Gravity Hook keeps its 30% slow for 1 s and has a 16 s base cooldown. At level 20, Deep Hook extends its range to 8 m, or Tidal Lock stuns the Voyager it catches for 0.5 s.
+
 **Nebula-Touched (update package).** Wane, Vigil, Hush, Spall and Crucible are touched by the nebula itself, and each brings a new kind of effect:
 - **Sight caps.** Wane's Nightfall (R) shrinks every enemy Voyager's sight to 4 m for 5/6/7 s; Hush's Dropout (R) does it to one target for 3 s. Fog of war follows the cap, so they really can't see past it. Wane's passive, Dark Adaptation, deals bonus damage and reveals a target that can't see her.
 - **Grounded.** Crucible's Crucible (R) is a zone that slows and grounds: no dashes, blinks or engage dashes inside it (the HUD says "Grounded"). Her Quench (E) stuns a target that dashed in the last 2 s, and her passive, Heat Sink, shields her when an enemy dashes within 6 m.
@@ -329,17 +446,36 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 - **Spellblade.** Vigil's passive, Fixation, charges her next attack after every ability cast: it deals 5% of the target's max health as true damage (2.5% against towers) and heals her for half. Let It Take Me (R) adds attack speed and 20% lifesteal, then costs 15% of her current health when it ends.
 - **Isolation.** Hush's passive, Dead Signal, deals bonus damage to an enemy with no ally within 5 m.
 
-**Astronaut** (from home) has the most unusual kit. His passive, **Field Samples**, drops a sample every 30 s from 1:30 at a random spot within 25 m of him; only his team sees it, and any ally who walks over it collects it for good. Every 8 s his next attack is a Charged Glove (20 + 6 per sample bonus energy damage and a 20% slow); each sample adds 0.15 m to Safety Tether (up to +3 m), 10 samples make Lifeline heal too, and 20 take 20 s off his ultimate. His R, **Slingshot Corridor**, opens a one-way corridor (20 / 28 / 36 m) for 10 s that crosses walls; any Voyager who steps into its mouth, ally or enemy, rides it at 3x speed and can't act until the far end, where allies get 25% move speed for 3 s. Talents can make the corridor allies-only (level 20) or add a Zero-G pulse at the exit that freezes enemies for 1 s (level 25). Tests: `godot --headless --path . res://tests/astronaut_smoke.tscn`, and on The Delta (three teams) `res://tests/astronaut_delta_smoke.tscn`.
+The package lives on the `release/nebula-touched` branch.
 
-**Goobler** (the first pet Voyager) fights alongside **the Pickler**, a four-legged star-probe that follows him, guards him (it attacks a Voyager who hits him), assists (it attacks what he attacks) and warps back if he gets more than 20 m away. The Pickler copies Goobler's level and stats, takes 50% damage from towers, pays 60 gold (no XP) to whoever kills it, and reboots after 24 s (2 s less per Docking Burn rank). Its rams count as Goobler's hits for on-hit items, ability-hit effects and Relics, and its kills are his. **Binary Lock**: when Goobler and the Pickler both hit a target within 2 s it is Hunted, and Goobler's next attack on it deals bonus damage. Q **Intercept Course** sends the Pickler leaping at the enemy nearest the cursor; W **Solar Flare** frenzies it (attack and move speed, slowing rams); E **Docking Burn** recalls and shields both, or rebuilds a downed the Pickler at half health for twice the cooldown; R **Red Giant** makes it huge, slow-immune, and its rams stun and splash. Q and R say "The Pickler offline" while it's down. Goobler's death powers the Pickler down and his respawn rebuilds it. Test: `godot --headless --path . res://tests/pet_smoke.tscn`.
+**Nebula-Touched items (Starless).** Five completed items share one mechanic: after 2 s unseen by every enemy team, your next hit on an enemy Voyager (while still unseen, or within 3 s of being seen) is a Starless hit, at most once every 12 s. It caps the target's sight to 6 m for 1.5 s, and then:
+- Umbral Lens (1650, Focus Matrix + Flux Cell; 60 NRG, 15 haste): 20% of that hit again.
+- Fixation Brand (1600, Autoloader + Vibro Knife; 30 KIN, 20% attack speed): brands the target for 4 s; your hits on it deal 3% of its max health.
+- Shardglass Repeater (1650, Autoloader + Tungsten Slug; 25 KIN, 15% attack speed, 8 kinetic pen): 2 Kinetic Resist shred stacks.
+- Quench Anchor (1700, Hull Mesh + Ion Mesh; 250 health, 25 Kinetic Resist, 25 Energy Resist): grounds enemies within 5 m of the target for 1.5 s and shields you for 120 (+10 per level).
+- Hollow Signal (1600, Breach Knife + Tempo Chip; 25 KIN, 150 health, 15 haste): 25% of that hit again if the target has no ally within 5 m.
 
-**Lodestar, Corvid and Drydock** bring built things and new tricks. **Lodestar** (Enchanter): **True North** speeds allies who move toward her; Q **Starline** shields the first ally it passes through, then hits an enemy; W **Guiding Link** tethers an ally for damage reduction (recast to reel them in); E **Polaris Ward** shields an ally and clears slows; R **North Star** plants a beacon that rushes allies toward it, shields them on arrival, and stuns enemies near it when it ends. **Corvid** (Assassin): **Flock Mark** stacks drones on enemies she hits and pops at three for missing-health damage and a reveal; Q **Peck Swarm** fires a fan of three drones; W **Scatter** breaks her into an untargetable drone cloud; E **Reform** blinks onto a marked enemy; R **Flock Strike** makes three passes through a marked enemy Voyager. **Drydock** (Tank): **Running Repairs** regenerates him and nearby allies after 4 s out of damage; Q **Rivet Gun** adds 4% of his max health as damage; W **Scaffold Wall** builds a wall that stops enemy shots (not tower shots) and heals allies behind it; E **Tow Clamp** dashes in and shields him; R **Dry Dock** raises a ring that pushes enemies out and heals allies inside. Walls, rings and beacons show online for both teams (protocol 36).
+You can carry one (`unique_group = "starless"`). The champion panel shows STARLESS when one is ready (offline; online it isn't shown yet). Tune them in `data/items/<id>.tres` (`effect = "starless"`). Test: `godot --headless --path . res://tests/starless_items_smoke.tscn`. Merging it adds all five at once: the roster is read from `data/`, so nothing else needs switching on. `tests/nebula_touched_smoke.tscn` checks the new effects in a match.
+
+**Astronaut** (from home) has the most unusual kit. His passive, **Field Samples**, drops a sample every 30 s from 1:30 at a random spot within 25 m of him; only his team sees it, and only he can collect it (allies can't) by walking over it, for good. Each sample grants 40 XP and a Sample Rush stack (+5% move speed per stack, up to 3, for 4 s; collecting another before it wears off adds a stack and 3 s more, up to 10 s). Every 8 s his next attack is a Charged Glove (20 + 6 per sample bonus energy damage and a 20% slow); each sample adds 0.15 m to Safety Tether (up to +3 m), 10 samples make Lifeline heal too, and 20 take 20 s off his ultimate. His R, **Slingshot Corridor**, opens a one-way corridor (20 / 28 / 36 m) for 10 s that crosses walls; any Voyager who steps into its mouth, ally or enemy, rides it at 3x speed and can't act until the far end, where allies get 25% move speed for 3 s. Talents can make the corridor allies-only (level 20) or add a Zero-G pulse at the exit that freezes enemies for 1 s (level 25). Tests: `godot --headless --path . res://tests/astronaut_smoke.tscn`, and on The Delta (three teams) `res://tests/astronaut_delta_smoke.tscn`.
+
+**Goobler** (DEV only, the first pet Voyager) fights alongside **the Pickler**, a four-legged star-probe that follows him, guards him (it attacks a Voyager who hits him), assists (it attacks what he attacks) and warps back if he gets more than 20 m away. The Pickler copies Goobler's level and stats, takes 50% damage from towers, pays 60 gold (no XP) to whoever kills it, and reboots after 24 s (2 s less per Docking Burn rank). Its rams count as Goobler's hits for on-hit items, ability-hit effects and Relics, and its kills are his. **Binary Lock**: when Goobler and the Pickler both hit a target within 2 s it is Hunted, and Goobler's next attack on it deals bonus damage. Q **Intercept Course** sends the Pickler leaping at the enemy nearest the cursor; W **Solar Flare** frenzies it (attack and move speed, slowing rams); E **Docking Burn** recalls and shields both, or rebuilds a downed the Pickler at half health for twice the cooldown; R **Red Giant** makes it huge, slow-immune, and its rams stun and splash. Q and R say "The Pickler offline" while it's down. Goobler's death powers the Pickler down and his respawn rebuilds it. Test: `godot --headless --path . res://tests/pet_smoke.tscn`.
+
+**Lodestar, Corvid and Drydock** (DEV only) bring built things and new tricks. **Lodestar** (Enchanter): **True North** speeds allies who move toward her; Q **Starline** shields the first ally it passes through, then hits an enemy; W **Guiding Link** tethers an ally for damage reduction (recast to reel them in); E **Polaris Ward** shields an ally and clears slows; R **North Star** plants a beacon that rushes allies toward it, shields them on arrival, and stuns enemies near it when it ends. **Corvid** (Assassin): **Flock Mark** stacks drones on enemies she hits and pops at three for missing-health damage and a reveal; Q **Peck Swarm** fires a fan of three drones; W **Scatter** breaks her into an untargetable drone cloud; E **Reform** blinks onto a marked enemy; R **Flock Strike** makes three passes through a marked enemy Voyager. **Drydock** (Tank): **Running Repairs** regenerates him and nearby allies after 4 s out of damage; Q **Rivet Gun** adds 4% of his max health as damage; W **Scaffold Wall** builds a wall that stops enemy shots (not tower shots) and heals allies behind it; E **Tow Clamp** dashes in and shields him; R **Dry Dock** raises a ring that pushes enemies out and heals allies inside. Walls, rings and beacons show online for both teams (protocol 31).
+
+**Comet, Magnetar and Meridian** (DEV only) draw lines on the map. **Comet** (Engage): **Coma** builds frost while he moves 3 s in a straight line, so his next ability slows 25% more; Q **Ice Shard** chills a line; W **Coma Shell** shields him and pulses a chill when it ends; E **Tail Spin** throws nearby enemies back; R **Long Burn** charges across the fight, stuns the first enemy Voyager and freezes the path behind him. **Magnetar** (Mage): **Flux** stacks on enemy Voyager hits and at four yanks the next target toward her for bonus damage; Q **Field Line** leaves a slowing line; W **Repulse** pushes divers off; E **Attract** drags a group together; R **Neutron Core** pulls a fight inward before it detonates. **Meridian** (Warden, scales with **Pace**, his bonus move speed): **Mapped** speeds allies on Meridian's routes, and its Toll damages enemy Voyagers standing on any of his lines once a second; Q **Draw Route** cuts damage taken by allies on it; W **Waypoint** drops a marker to jump back to, and the jump leaves a marker behind, shockwaves both ends and joins them with a route; E **Fence** stops enemy dashes; R **Prime Meridian** cleanses and shields allies who cross it, slows enemies on it and hits them with a burst. **Mirage** (Enchanter): Double's decoys, and the one Shimmer leaves behind, taunt nearby enemy Voyagers, attack enemies in range and deal Feedback to anything that hits them. Lines, fences and markers show online for both teams.
+
+**Oort, Gyre and Cinder** (DEV only) guard and burn. **Oort** (Warden): **Belt** keeps three ice shards circling Oort, and each one stops an enemy skillshot before regrowing; Q **Fling Shard** is a slowing shot; W **Lend Belt** moves the belt onto an ally for 4 s; E **Glide** leaves a frost trail that slows; R **Heliopause** swells the belt to eight shards in a wide ring around the team. **Gyre** (Warden): **Pressure Front** slows enemies who dash near an ally Gyre has buffed; Q **Squall** knocks enemies back in a cone; W **Storm Wall** wraps an ally in a storm that shoves enemies out; E **Eye of the Storm** dashes to an ally and shields both; R **Great Red Spot** puts a big storm on an ally that hits and shoves enemies inside every second. **Cinder** (Assassin, scales with bonus Kinetic): **Afterburn** turns every dash into a burning trail, and Re-entry recharges faster while Cinder stands in it; Q **Ember Slash** burns a cone; W **Flashover** ignites every trail at once; E **Re-entry** is a two-charge dash; R **Burnout** dashes through up to three enemy Voyagers and leaves a long trail. Belts, storms and trails show online for both teams.
+
+**Tachyon, Quasar and Solstice** (DEV only) play with time and light. **Tachyon** (Marksman, Kestrel): **Pre-fire** makes every 4th attack land instantly; Q **Echo Round** empowers her next attack, which hits again for 50% a second later; W **Lead Shot** marks a spot that is struck after a delay and reveals who it hits; E **Step Back** dashes away from the cursor and readies an instant shot; R **Causality Loop** replays each of her attacks a second later for 60/80/100%. **Quasar** (Mage, Drifter): **Feed** charges her core when her abilities hit Voyagers, and a full core makes the next damaging spell 30% stronger; Q **Pulse** strikes a line after 0.3 s; W **Lensing** places a lens that bends the next Pulse; E **Recoil** blinks backward and bursts where she stood; R **Quasar** channels a 20 m beam for 3 s that follows the mouse (bots steer it too). **Solstice** (Mage, Halcyon): **Season** puts her in Day (damage) or Night (control); Q **Sunbolt** and W **Noon** change with the stance (Night Sunbolt slows, Night Noon roots); E **Twilight** blinks, bursts where she lands and swaps stance; R **Solstice** puts her in both stances for 6 s. Delayed strikes, beams, lenses, the stance and the core charge show online (protocol 53).
+
+**Ansible, Cadence and Orrery** (DEV only) are signal and orbit enchanters. **Ansible** (Enchanter): **Paired** Links the last ally her abilities buffed (both see 2 m farther, and 25% of her heals and shields echo to them); Q **Ping** damages, reveals and heals her Linked ally for part of the damage; W **Split Shield** shields an ally (her Linked one first) and herself; E **Swap** trades places with an ally; R **Quantum Pair** entangles her with an ally for 5 s: both move faster and every hit on either is split between them. **Cadence** (Enchanter): **Harmony** gives an ally hit by two different Cadence abilities within 4 s attack and move speed; Q **Carrier** hops between enemies and allies, damaging and healing; W **Tempo** hastes allies in a zone; E **Static** silences in a line; R **Open Channel** makes Tempo and Carrier's heal reach every ally within 10 m. **Orrery** (Enchanter): **Model** puts a planet around each ally she buffs; Q **Set Orbit** shields an ally; W **Align** fires every planet at the nearest enemy; E **Spin** whirls the planets so they hit what they touch; R **Grand Orrery** gives every ally 3 planets. Beams, hops and planets show online (protocol 53). (Test: `godot --headless --path . res://tests/signal_orbit_smoke.tscn`.)
 
 Ally abilities go to the allied Voyager nearest your cursor (within range), or to you if no ally is in range. Stunned Voyagers show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
 
 **Voyager models.** Every Voyager has its own low-poly body in the Ryan's Relay style, built in code in `entities/models/<name>.gd` from the Voyager dossier: a dark hull with a glowing team-colored edge and the Voyager's signature color on its key features. They animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A Voyager without a model file falls back to the plain capsule.
 
-**Setting: Ryan's Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each Voyager has a home (Halcyon, Kestrel, Drifter for corridor freelancers, or Home for Astronaut, who came through the relay from the home side), a title and a line of lore, shown on the Voyager select screen. Home is story only: clone printing lets any Voyager play for either team.
+**Setting: Ryan's Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each Voyager has a home (Halcyon, Kestrel, Drifter for corridor freelancers, or Home for Astronaut, who came through the relay from the home side), a title and a line of lore, shown on the Voyager select screen. Home is story only: clone printing lets any Voyager play for either team. The story is told by Astronaut (the narrator, through his field log) and follows five main characters: Cordon, Flashpoint, Beepis, Lumen and Null. The main menu's Voyagers screen shows each Voyager's full backstory under its talents, and Narrator or Main character next to its faction (`backstory` and `story_role` in `data/<voyager>.tres`, written from `docs/lore/src/` with `python3 -I docs/lore/src/build.py . --sync-data`). The full setting (world bible, a backstory for every Voyager, a lore consistency review and a glossary) lives in `docs/lore/`; `python3 -I docs/lore/src/build.py . world-bible.pdf` rebuilds the PDF.
 
 **Bots** play on both teams. They focus the closest, most hurt enemy Voyager they can see, trade when the fight odds around that enemy look good for their side (their allies and towers count, see [Bots as a team](#5v5-mode-map-and-team-systems)), go all in on a kill they expect to land, heal and shield hurt allies, and back off when the odds turn. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those), unless that ally holds a Kit too, so a shared lane still gets farmed.
 
@@ -362,7 +498,7 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 - Two towers and a core per side. Inner tower and core can't be hit until the structure in front falls.
 - Towers and minions switch to you if you hit the enemy Voyager near them.
 - Gold only for last hits. XP is shared between enemy Voyagers within range of a dying minion.
-- **Passive gold:** every Voyager, players and bots, earns 5 gold every 10 seconds, alive or dead (paid by the server online; never skimmed into the team pool).
+- **Passive gold:** every Voyager, players and bots, earns 5 gold every 10 seconds, alive or dead (paid by the server online; adds nothing to the team pool).
 - **Kills and assists:** a Voyager kill pays the killer 300 gold. Enemies of the victim who damaged, stunned or slowed them in the last 10 seconds, or healed or shielded the killer or one of those Voyagers in that time, split 150 (half the kill gold) and earn an assist, also when a tower or minion landed the last hit. The scoreboard and your panel show K/D/A. All of these numbers are in `data/items/shop_rules.tres` (Income group). Test: `godot --headless --path . res://tests/gold_income_smoke.tscn`.
 - **Kill streak bounties:** two kills in a row without dying put a 100 gold bounty on a Voyager, +75 for each kill after that, up to 500. Whoever ends the streak collects it on top of the kill gold, and the assisters split half of it on top of their assist gold (also when a tower or minion lands the last hit). Hold Tab to see bounties as gold badges next to Voyager names; the kill feed reads "Beepis shut down Kite (+325 bounty)". Bots go a little out of their way, and take slightly riskier fights, to end a big streak.
 - **Comeback XP:** a Voyager 2 or more levels below the enemy they kill or assist on, on a team whose average level is lower, earns 15% of the victim's kill XP per level of difference as a bonus (up to 60%). The killer gets it on top of the kill XP; each assister gets the bonus. Bounty and comeback numbers are in `data/bounty_rules.tres`; the bots' bounty weights are in `data/bot_tuning.tres` (Bounties group). Test: `godot --headless --path . res://tests/bounty_smoke.tscn`.
@@ -446,7 +582,7 @@ Every player takes two utility spells, on **D** and **F**, from a pool of ten op
 
 | Spell | What it does | Cooldown |
 | --- | --- | --- |
-| Jump Drive | Instant 4 m teleport toward the cursor | 300 s |
+| Jump Drive | Instant 5 m teleport toward the cursor | 300 s |
 | Sprint Jets | +45% move speed, fading over 3 s (units never block you) | 180 s |
 | Field Medkit | Heals you and the most hurt allied Voyager within 8 m for 90 + 15 per level after 1; both get +25% move speed for 2 s | 210 s |
 | Barrier Pulse | Shields you and every allied Voyager within 8 m for 70 + 10 per level after 1, for 2.5 s | 210 s |
@@ -469,7 +605,7 @@ Items use the Ryan's Relay theme. Each has an icon in `art/items/<id>.png`, draw
 
 Abilities and utility spells have icons too, in `art/abilities/` (`<champion file>_<q|w|e|r|passive>.png`, `spell_<id>.png`), drawn by `tools/ability_icons/` in the same style. Each Voyager's icons glow in that Voyager's color (spells in their own color); the passive has a dotted octagon frame, Q/W/E a plain rim and R a bright rim with white corners. A badge in the corner shows the damage type: an orange star for Kinetic, a violet bolt for Energy, none for shields, heals and buffs. They show on the HUD ability bar and spell boxes (and their tooltips), the Voyager select hover card, the spell picker and the Voyagers screen. `godot --headless --path . res://tests/ability_icons_smoke.tscn` checks every ability and spell has one and the UI shows it. To redraw: `python3 tools/ability_icons/gen.py . /tmp/svg`, then `node tools/ability_icons/render.js /tmp/svg art/abilities`.
 
-The main menu's background plays looping clips of real bot teamfights (`art/menu/loops/*.ogv`, Theora video) that crossfade from one fight to the next (`ui/menu_key_art.gd`); a caption in the corner names the map and the Voyagers in the fight. The clips are recorded from the game itself: `godot --path . --fixed-fps 30 --resolution 1600x900 res://tests/teamfight_capture.tscn -- out=/tmp/fights map=prime clips=4 cine=1 min=4` plays a bot match fast with drawing off, then films each fight that breaks out with a low camera that drifts around it, keeps it to one side of the menu column and hides the HUD and health bars (needs a window; `map=delta` films The Delta, leave out `cine=1` for the normal match camera). It saves PNG frames per fight plus an info.txt with the Voyagers and an ffmpeg line; encode with `ffmpeg -framerate 30 -i frame_%05d.png -c:v libtheora -b:v 3500k clip.ogv` and list the file in `MenuKeyArt.CLIPS`. A dark band behind the menu column keeps the text readable: `godot --path . res://tests/menu_art_screenshot.tscn -- /tmp/shots` checks it at 1280x720, 1600x900 and 1920x1080 at the start, middle and end of every clip and saves a screenshot of each.
+The main menu's background plays looping clips of real bot teamfights (`art/menu/loops/*.ogv`, Theora video) that crossfade from one fight to the next (`ui/menu_key_art.gd`); a caption in the corner names the map and the Voyagers in the fight. The clips are recorded from the game itself: `godot --path . --fixed-fps 30 --resolution 1600x900 res://tests/teamfight_capture.tscn -- out=/tmp/fights map=prime clips=4 cine=1 min=4` plays a bot match fast with drawing off, then films each fight that breaks out with a low camera that drifts around it, keeps it to one side of the menu column and hides the HUD and health bars (needs a window; `map=delta` films The Delta, leave out `cine=1` for the normal match camera). Pick who fights with `blue=lagrange,sable,...` (and `red=`, `green=`; file names in `data/`), and lower `dmg=` (default 1800) to keep fights with no takedown but less damage. The cinematic camera glides after the fight with a small dead zone instead of snapping to it, and hides the labels over objectives and decoys. It saves PNG frames per fight plus an info.txt with the Voyagers and an ffmpeg line; encode with `ffmpeg -framerate 30 -i frame_%05d.png -c:v libtheora -b:v 3500k clip.ogv` and list the file in `MenuKeyArt.CLIPS`. A dark band behind the menu column keeps the text readable: `godot --path . res://tests/menu_art_screenshot.tscn -- /tmp/shots` checks it at 1280x720, 1600x900 and 1920x1080 at the start, middle and end of every clip and saves a screenshot of each.
 
 Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Selling returns 70% of the total cost. Nothing is locked to a class: the suggested builds in `data/items/shop_rules.tres` are just what the bot follows and what the shop's "Suggested next" button points at. Every class has its own suggested build of a starter, boots and four completed items, which fills all six slots.
 
@@ -493,6 +629,7 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Vital Cell | Component | 400 | | +150 health | Health |
 | Mag Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
 | Charge Cell | Component | 350 | | +250 mana | Mana |
+| Coolant Loop | Component | 300 | | +1.0 mana/s | Mana regen |
 | Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
 | Targeting Lens | Component | 400 | | +12% crit chance | Attack crit chance |
 | Overload Coil | Component | 450 | | +10% spell crit chance | Spell crit chance |
@@ -503,6 +640,8 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Autoloader | Advanced | 750 | Vibro Knife, Servo Gloves | +12 KIN, +15% attack speed | Kinetic and attack speed |
 | Focus Matrix | Advanced | 800 | Flux Cell, Tempo Chip | +22 NRG, +12 ability haste | Energy and ability haste |
 | Flux Battery | Advanced | 850 | Flux Cell, Charge Cell | +22 NRG, +300 mana | Energy and mana |
+| Charged Edge | Advanced | 800 | Vibro Knife, Charge Cell | +15 KIN, +250 mana | Kinetic and mana |
+| Reactor Loop | Advanced | 800 | Flux Cell, Coolant Loop | +20 NRG, +1.2 mana/s | Energy and mana regen |
 | Pulse Repeater | Completed | 1450 | Autoloader, Servo Gloves | +50% attack speed, +15 KIN | Attack much faster |
 | Hull Piercer | Completed | 1450 | Vibro Knife, Tungsten Slug | +35 KIN, 35% kinetic pen | Pierce through enemy Kinetic Resist |
 | Quantum Shiv | Completed | 1600 | Tempo Knife, Tungsten Slug | +30 KIN, +18 kinetic pen, +10 ability haste | Cut through light Kinetic Resist |
@@ -521,6 +660,10 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Drift Thrusters | Completed (boots) | 900 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
 | Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 KIN, +16% lifesteal | Heal big from attacks |
 | Fusion Lattice | Completed | 1250 | Flux Battery | +450 mana, +2.0 mana/s, +35 NRG | Never run out of mana |
+| Coolant Halo | Completed | 1350 | Reactor Loop, Coolant Loop | +45 NRG, +3.0 mana/s | Spell power, steady mana |
+| Arc Driver | Completed | 1450 | Charged Edge, Tempo Chip | +30 KIN, +350 mana, +15 ability haste | Kinetic casters with deep tanks |
+| Thermal Cutter | Completed | 1400 | Breach Knife, Coolant Loop | +20 KIN, +200 health, +2.0 mana/s | Brawl without running dry |
+| Reservoir Plating | Completed | 1350 | Vital Cell, Charge Cell, Flak Vest | +250 health, +20 Kinetic Resist, +300 mana | Tanky with mana to spare |
 | Cycle Edge | Completed | 1350 | Tempo Knife, Tempo Chip | +30 KIN, +20 ability haste, +1.0 mana/s | Hit hard, cast often |
 | Riot Gauntlet | Completed | 1500 | Breach Knife, Flak Vest | +20 KIN, +30 Kinetic Resist, +150 health | Hit back and hold ground |
 | Polarity Edge | Completed | 1500 | Breach Knife, Faraday Weave | +20 KIN, +30 Energy Resist, +150 health | Hit back against spells |
@@ -545,7 +688,7 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 
 **Critical hits:** two separate systems, both from items. *Attack crit* is for basic attacks: crit chance, and a crit deals 150% plus your crit damage. *Spell crit* is for ability damage, item actives included: spell crit chance, and a crit deals 130% plus your spell crit damage. Every Voyager starts at 0% for both (a Voyager's data file has optional starting crit fields, all 0 on the current roster). Attack crit chance caps at 100% and spell crit chance at 50%. The whole attack crits, empowered bonus included; a ranged attack rolls when it fires and the shot keeps its roll. Spells roll per target; a damage zone rolls once when cast and crits for its whole duration or not at all. Crits apply before Kinetic Resist and Energy Resist. Heals, shields, utility spells and bonus damage from talents, relics, bonds and Amplifier Array never crit, and spells don't crit structures. A crit pops a floating number with "!" (gold for attacks, cyan for spells, bigger when it's yours), a spark ring and its own sound; only crits get numbers so fights stay readable. The stat panel shows Crit (chance) in the grid and SCrit, Crit xN and SCrit xN below once you have them. Post-game rows count crits landed. Rolls happen only in the simulation (the server online) with one match-seeded generator; clients draw the server's crit events. Bots buy the crit items in the Marksman, Fighter, Assassin and Mage builds and count crits at their average when judging trades and kills. Numbers: `data/crit_rules.tres`. Tests: `godot --headless --path . res://tests/crit_smoke.tscn`, and `res://tests/crit_delta_smoke.tscn` for crits between all three teams in The Delta.
 
-**Patch notes:** a main menu screen that lists every change to the game, newest at the top, in one scrolling list grouped by day; each entry shows its pull request number and commit. Back or Esc closes it. The notes are data in `data/patch_notes.json` (one entry per player-facing PR merged to main); after merges, rebuild it with `python3 tools/patch_notes_from_git.py` (it keeps any hand-written `notes`, skips test, tool and README PRs, and writes Voyager, never champion). A BETA client also ships `data/patch_notes_beta.json` (one entry per BETA build, matching README-BETA's patch notes), shown first under a BETA heading. Test: `godot --headless --path . res://tests/patch_notes_smoke.tscn`.
+**Patch notes:** a main menu screen that lists every change to the game, newest at the top, in one scrolling list grouped by day; each entry shows its pull request number and commit. Back or Esc closes it. The notes are data in `data/patch_notes.json` (one entry per player-facing PR merged to main); after merges, rebuild it with `python3 tools/patch_notes_from_git.py` (it keeps any hand-written `notes`, skips test, tool and README PRs, and writes Voyager, never champion). A DEV client also ships `data/patch_notes_beta.json` (one entry per DEV build, matching README-BETA's patch notes), shown first under a DEV heading. Test: `godot --headless --path . res://tests/patch_notes_smoke.tscn`.
 
 **Items and builds:** a main menu screen with an item browser and a build creator. The browser lists every item with a search box and tier and stat filters; left-click an item for its stats, active, recipe and what it builds into. The build creator picks a Voyager, starts empty or from one of its recommended paths or your saved builds, and takes a starter plus up to six items (right-click an item or press **Add to build**), in buy order, with an optional relic. It checks the shop's rules (one pair of boots, at most two actives, six slots). Saved builds live in `user://item_builds.cfg` on your computer (`items/saved_builds.gd`); in a match the shop lists them before the recommended paths, numbered in gold, and **Suggested next** follows the one shown. They are suggestions only. Test: `godot --headless --path . res://tests/items_screen_smoke.tscn` (add `-- /tmp/shots` without `--headless` to check it fits 1280x720 and 1600x900 and save screenshots).
 

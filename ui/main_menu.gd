@@ -2,7 +2,8 @@ class_name MainMenu
 extends Control
 ## The first screen (menu.tscn): Single Player (click it and a dropdown of
 ## maps opens under it: Relay Prime 5v5, The Delta 3v3v3 or The Spire, the
-## small modes from 1v1 to 4v4), Multiplayer,
+## small modes from 1v1 to 4v4), Practice Range (core/practice_range.gd),
+## Multiplayer,
 ## Champions, Items and builds, Patch notes (ui/patch_notes_screen.gd),
 ## Settings, Feedback / Report bug
 ## (ui/feedback_form.gd), Quit. The build's version, commit and network
@@ -47,10 +48,20 @@ const DISCORD_ICON := 28
 ## The Discord logo (Simple Icons, CC0), 24x24.
 const DISCORD_SVG := '<svg viewBox="0 0 24 24" width="24" height="24" xmlns="http://www.w3.org/2000/svg"><path fill="#FFFFFF" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>'
 const OFFLINE_SCENE := "res://main.tscn"
+const PRACTICE_SCENE := "res://practice.tscn"
 const ONLINE_SCENE := "res://net/client.tscn"
 const LOBBY_SCENE := "res://net/lobby.tscn"
 const SERVER_SCENE := "res://net/server.tscn"
 const CONFIG_PATH := "user://client.cfg"
+## The BETA test server in the cloud (its own Vultr box; the address is also in
+## deploy/server/beta-host.txt on main). The BETA client's Join screen starts
+## filled in with it. Empty on a client that has no such server.
+const BETA_SERVER := "64.177.120.206"
+const BETA_SERVER_PORT := 7778
+## The LIVE server. The main client's Join screen starts filled in with it
+## when the player has no saved address yet.
+const LIVE_SERVER := "149.28.122.181"
+const LIVE_SERVER_PORT := 7777
 const CONNECT_TIMEOUT := 8.0
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Seconds the logo takes to fade in on the first menu of a launch.
@@ -89,6 +100,16 @@ var _name: LineEdit
 var _name_hint: Label
 var _port: SpinBox
 var _connect: Button
+## Join the same server as a spectator (no seat, sees the whole map).
+var _spectate: Button
+## Server password (tournament servers), sent with Join and Spectate. Not saved.
+var _password: LineEdit
+## Replays list (Multiplayer > Replays): files the server recorded with
+## --record into user://replays (Host game servers write there too).
+var _replay_box: VBoxContainer
+var _replay_list: VBoxContainer
+var _host_record: CheckBox
+var _fetch_button: Button
 var _host: Button
 var _host_size: SpinBox
 var _host_map: OptionButton
@@ -105,7 +126,9 @@ var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
 var _space: MenuSpaceFX
 var _title: TextureRect
-## The small "BETA" tag under the logo (BETA client only), else null.
+## The small "DEV BUILD" tag under the logo (BETA client only), else null.
+## Window title the BETA client shows; players know it as the DEV BUILD.
+const DEV_BUILD_TITLE := "Ryan's Relay DEV BUILD"
 var _beta_tag: Label = null
 
 
@@ -119,6 +142,9 @@ func _ready() -> void:
 	_status.text = notice
 	notice = ""
 	_setup_net.call_deferred()
+	# F3 playtest notes Discord hasn't had yet (saved offline, or before
+	# they were sent) go out now (core/playtest_relay.gd).
+	PlaytestRelay.kick(get_tree())
 
 
 func _setup_net() -> void:
@@ -169,10 +195,14 @@ func _build() -> void:
 	title.resized.connect(_on_title_resized)
 	col.add_child(title)
 	_space.ring_from = title
-	if String(ProjectSettings.get_setting("application/config/name", "")).ends_with("BETA"):
+	if _is_beta_client():
+		# Players see the BETA client as the DEV BUILD. Its project name stays
+		# "Ryan's Relay BETA" (project.godot's ".dev" override) so the settings
+		# folder and replays stay put.
+		get_window().title = DEV_BUILD_TITLE
 		_beta_tag = Label.new()
 		_beta_tag.name = "BetaTag"
-		_beta_tag.text = "B E T A"
+		_beta_tag.text = "D E V   B U I L D"
 		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_beta_tag.add_theme_font_size_override("font_size", 16)
 		_beta_tag.add_theme_color_override("font_color", DarkRelay.UI_LINE)
@@ -190,8 +220,12 @@ func _build() -> void:
 	_main_box.add_theme_constant_override("separation", 12)
 	col.add_child(_main_box)
 	_main_box.add_child(_single_player_button())
+	var practice := _button("Practice Range", open_practice_range)
+	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
+	_main_box.add_child(practice)
 	_main_box.add_child(_button("Multiplayer", _show_join))
-	_main_box.add_child(_button("Voyagers", open_champions))
+	_main_box.add_child(_feature_tip(_button("Voyagers", open_champions),
+		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
 	_main_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
 		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
@@ -233,6 +267,13 @@ func _build() -> void:
 	_address.custom_minimum_size = Vector2(360, 40)
 	_address.text_submitted.connect(func(_t: String) -> void: _on_connect())
 	_join_box.add_child(_address)
+	_join_box.add_child(_caption("Password (Only If The Server Has One)"))
+	_password = LineEdit.new()
+	_password.secret = true
+	_password.placeholder_text = "Leave Empty For Open Servers"
+	_password.custom_minimum_size = Vector2(360, 40)
+	_password.text_submitted.connect(func(_t: String) -> void: _on_connect())
+	_join_box.add_child(_password)
 	_join_box.add_child(_caption("Port"))
 	_port = SpinBox.new()
 	_port.min_value = 1
@@ -242,6 +283,9 @@ func _build() -> void:
 	_join_box.add_child(_port)
 	_connect = _button("Join", _on_connect)
 	_join_box.add_child(_connect)
+	_spectate = _button("Spectate", _on_spectate)
+	_spectate.tooltip_text = NewContent.tag_feature("Watch Matches On This Server Without A Seat: Free Camera, Follow Any Voyager, Every Team's View", "spectate")
+	_join_box.add_child(_spectate)
 	# Host game: map and team size, then the button.
 	_join_box.add_child(_caption("Host A Game: Map And Team Size"))
 	var host_row := HBoxContainer.new()
@@ -272,7 +316,34 @@ func _build() -> void:
 	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
 	_host = _button("Host Game On This Port", _on_host)
 	_join_box.add_child(_host)
+	_host_record = CheckBox.new()
+	_host_record.text = "Record Replays Of Hosted Games"
+	_host_record.tooltip_text = NewContent.tag_feature("Save Every Match You Host To Your Replays Folder (Multiplayer > Replays)", "record_replays")
+	_host_record.add_theme_font_size_override("font_size", 16)
+	_join_box.add_child(_host_record)
+	_join_box.add_child(_button("Replays", _show_replays))
 	_join_box.add_child(_button("Back", _show_main))
+	_replay_box = VBoxContainer.new()
+	_replay_box.add_theme_constant_override("separation", 10)
+	_replay_box.visible = false
+	col.add_child(_replay_box)
+	_replay_box.add_child(_caption("Replays (Newest First). Servers Save Them With --record."))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(460, 300)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_replay_box.add_child(scroll)
+	_replay_list = VBoxContainer.new()
+	_replay_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_replay_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(_replay_list)
+	if _is_beta_client() and BETA_SERVER != "":
+		_fetch_button = _button("Get Replays From The DEV Server", _fetch_replays)
+		_fetch_button.tooltip_text = NewContent.tag_feature("Download The Newest Matches Recorded On The Cloud DEV Server (%s) Into Your Replays Folder" % BETA_SERVER, "record_replays")
+		_replay_box.add_child(_fetch_button)
+	_replay_box.add_child(_button("Open The Replays Folder", func() -> void:
+		DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
+		OS.shell_open(ProjectSettings.globalize_path(REPLAY_DIR))))
+	_replay_box.add_child(_button("Back", _show_join))
 
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -294,7 +365,7 @@ func _on_title_resized() -> void:
 func _version_label() -> Label:
 	var l := Label.new()
 	l.name = "VersionLabel"
-	l.text = BuildInfo.label().replace(" · protocol ", " · Protocol ").replace(" · protocol ", " · Protocol ")
+	l.text = BuildInfo.label().replace(" · protocol ", " · Protocol ")
 	l.add_theme_font_size_override("font_size", 14)
 	l.add_theme_color_override("font_color", Color(0.72, 0.74, 0.8, 0.75))
 	l.add_theme_color_override("font_outline_color", DarkRelay.VOID)
@@ -490,6 +561,14 @@ func _open_offline(id: String) -> void:
 	get_tree().change_scene_to_file(OFFLINE_SCENE)
 
 
+## Opens the Practice Range (practice.tscn, core/practice_range.gd) with the
+## Voyager you practiced last (the first one the first time).
+func open_practice_range() -> void:
+	_save_config(_address.text.strip_edges(), int(_port.value))
+	Game.picked_champion = PracticeRange.last_pick
+	get_tree().change_scene_to_file(PRACTICE_SCENE)
+
+
 ## Opens the champion browser over the menu; Back or Esc closes it.
 func open_champions() -> void:
 	if _browser == null:
@@ -528,13 +607,62 @@ func _open_feedback() -> void:
 func _show_main() -> void:
 	_cancel_connect()
 	_join_box.visible = false
+	_replay_box.visible = false
 	_main_box.visible = true
+
+
+const REPLAY_DIR := "user://replays"
+
+
+func _show_replays() -> void:
+	_join_box.visible = false
+	_replay_box.visible = true
+	for c in _replay_list.get_children():
+		c.queue_free()
+	var files := ReplayRecorder.list(REPLAY_DIR)
+	if files.is_empty():
+		_replay_list.add_child(_caption("No Replays Yet. Tick \"Record Replays Of Hosted Games\" Before Hosting, Get Them From The DEV Server, Or Copy .rrep Files Into The Replays Folder."))
+	for f in files.slice(0, 40):
+		var b := Button.new()
+		b.text = "%s   (%.1f MB)" % [str(f.name).trim_prefix("replay_").get_basename(), f.bytes / 1048576.0]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(440, 40)
+		var path: String = f.path
+		b.pressed.connect(func() -> void:
+			var why := ReplayPlayer.play(get_tree(), path)
+			if why != "":
+				_status.text = why)
+		_replay_list.add_child(b)
+
+
+## Downloads the BETA server's newest replays (it serves them with
+## --replay-share on its game port number, over TCP), then lists them.
+func _fetch_replays() -> void:
+	if _fetch_button != null:
+		_fetch_button.disabled = true
+	var fetch := ReplayFetch.new()
+	add_child(fetch)
+	fetch.progress.connect(func(text: String) -> void: _status.text = text)
+	fetch.finished.connect(func(count: int, error: String) -> void:
+		if _fetch_button != null:
+			_fetch_button.disabled = false
+		if error != "":
+			_status.text = error + (" Got %d First." % count if count > 0 else "")
+		elif count == 0:
+			_status.text = "You Already Have The DEV Server's Newest Replays."
+		else:
+			_status.text = "Got %d New Replay%s." % [count, "" if count == 1 else "s"]
+		if _replay_box.visible:
+			_show_replays())
+	fetch.start(BETA_SERVER, BETA_SERVER_PORT, REPLAY_DIR)
 
 
 func _show_join() -> void:
 	_main_box.visible = false
+	_replay_box.visible = false
 	_join_box.visible = true
 	_connect.disabled = false
+	_spectate.disabled = false
 	_host.disabled = false
 	_address.grab_focus.call_deferred()
 
@@ -561,9 +689,11 @@ func _name_ok() -> bool:
 	return true
 
 
-func _on_connect() -> void:
+func _on_connect(spectate := false) -> void:
 	if not _name_ok():
 		return
+	_net.want_spectate = spectate
+	_net.join_password = _password.text
 	var address := _address.text.strip_edges()
 	if address == "":
 		_status.text = "Enter The Server's Address."
@@ -575,9 +705,14 @@ func _on_connect() -> void:
 		_status.text = "Couldn't Start Connecting (Error %d)." % err
 		return
 	_connect.disabled = true
+	_spectate.disabled = true
 	_host.disabled = true
-	_status.text = "Connecting To %s:%d..." % [address, port]
+	_status.text = ("Connecting To %s:%d To Spectate..." if spectate else "Connecting To %s:%d...") % [address, port]
 	_connect_left = CONNECT_TIMEOUT
+
+
+func _on_spectate() -> void:
+	_on_connect(true)
 
 
 func _select_host_map(id: String) -> void:
@@ -595,7 +730,7 @@ func _on_host() -> void:
 		return
 	var port := int(_port.value)
 	var size := mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))
-	if _net.host_local_server(port, size, _host_map_id()) == 0:
+	if _net.host_local_server(port, size, _host_map_id(), _host_record.button_pressed) == 0:
 		_status.text = "Couldn't Start A Server."
 		return
 	_address.text = "127.0.0.1"
@@ -654,19 +789,38 @@ func _load_config() -> void:
 		_port.value = cfg.get_value("join", "port", DedicatedServer.DEFAULT_PORT)
 		_host_size.value = clampi(int(cfg.get_value("host", "team_size", _host_size.value)), 1, int(_host_size.max_value))
 		_select_host_map(MatchSetup.checked_map(str(cfg.get_value("host", "map", "")), int(_host_size.value)))
+		_host_record.button_pressed = bool(cfg.get_value("host", "record", false))
 		if cfg.has_section_key("single_player", "map"):
 			_select_single_map(str(cfg.get_value("single_player", "map")))
 		else:
 			_select_single_mode(int(cfg.get_value("single_player", "mode", MatchSetup.Mode.CLASSIC)))
+	# BETA client: start on the cloud BETA server. A saved address from before
+	# that server existed (or before it moved) gives way once; after that the
+	# player's own choice is kept, like any other address.
+	if _is_beta_client() and BETA_SERVER != "" and str(cfg.get_value("join", "beta_server_seen", "")) != BETA_SERVER:
+		_address.text = BETA_SERVER
+		_port.value = BETA_SERVER_PORT
+	# Main client, nothing saved yet: start on the LIVE server.
+	if not _is_beta_client() and _address.text == "":
+		_address.text = LIVE_SERVER
+		_port.value = LIVE_SERVER_PORT
 	if _address.text == "":
 		_address.text = "127.0.0.1"
+
+
+## True in the DEV client (exported with a DEV preset; see BuildChannel).
+func _is_beta_client() -> bool:
+	return BuildChannel.is_dev()
 
 
 func _save_config(address: String, port: int) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("join", "address", address)
 	cfg.set_value("join", "port", port)
+	if _is_beta_client():
+		cfg.set_value("join", "beta_server_seen", BETA_SERVER)
 	cfg.set_value("host", "team_size", int(_host_size.value))
 	cfg.set_value("host", "map", _host_map_id())
+	cfg.set_value("host", "record", _host_record.button_pressed)
 	cfg.set_value("single_player", "map", _single_map_id())
 	cfg.save(CONFIG_PATH)

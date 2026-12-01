@@ -3,7 +3,7 @@ extends Node
 ## single lane) and Relay Prime (5v5). Run from the project folder:
 ##   godot --headless --path . res://tests/gold_income_smoke.tscn
 ## 1. Every champion, player and bots, alive or dead, gets ShopRules.passive_gold
-##    each passive_gold_interval seconds, unskimmed.
+##    each passive_gold_interval seconds, with no pool bonus.
 ## 2. A kill pays the killer kill_gold; enemies who damaged or slowed the victim
 ##    within assist_window seconds, and allies who healed or shielded them,
 ##    split assist_gold_share of it. Older help earns nothing.
@@ -44,9 +44,9 @@ func _champs(team: int) -> Array:
 	return out
 
 
-## What award_gold leaves the champion after the team pool's skim.
+## What award_gold leaves the champion: all of it (the pool bonus comes on top).
 func _kept(amount: float) -> float:
-	return amount * (1.0 - Game.rules.pool_skim) if Game.pool != null else amount
+	return amount
 
 
 func _zero(cs: Array) -> void:
@@ -152,11 +152,13 @@ func _run(size: int) -> void:
 		_check(tower != null, "found a blue tower")
 		for c in all:
 			c.assist_marks.clear()
-		victim2.take_damage(1.0, blue[1], Unit.DMG_TRUE)
+		# A stun (not damage) earns the assist: damage within 15 s would make
+		# it their kill instead (ShopRules.kill_credit_window).
+		victim2.mark_cc(blue[1], 1.0, true)
 		_zero(blue)
 		victim2.hp = 1.0
 		victim2.take_damage(9999.0, tower, Unit.DMG_TRUE)
 		await _frames(1)
 		_check(absf(blue[1].gold - _kept(r.kill_gold * r.assist_gold_share)) <= 1.0,
-			"the only Voyager who hit them gets the whole assist share (%d)" % blue[1].gold)
+			"the only Voyager who stunned them gets the whole assist share (%d)" % blue[1].gold)
 		_check(blue[0].gold == 0, "a Voyager who didn't fight gets nothing")

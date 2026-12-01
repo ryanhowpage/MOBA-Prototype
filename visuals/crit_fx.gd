@@ -4,8 +4,9 @@ extends RefCounted
 ## gold for attack crits and cyan for spell crits, a flash and spark ring on
 ## the target, and a crit sound. Presentation only; FxDirector calls pop()
 ## for the "crit" event, offline from Game.fx and online from the server's
-## event stream, so both look the same. Only crits are numbered, so the
-## screen stays readable.
+## event stream, so both look the same. With combat text's damage numbers on
+## (visuals/combat_text.gd) the number is left to it; off, crits are still
+## numbered here.
 
 const LIFE := 0.9
 ## Font size of a crit dealt or taken by your own champion, and of anyone else's.
@@ -31,7 +32,11 @@ static func pop(ev: Dictionary) -> void:
 	root.add_to_group("crit_fx")
 	AbilityFx.flash(root, Vector3.ZERO, col, 1.5 * sc, 0.22)
 	AbilityFx.shock_ring(root, Vector3(0, -1.0 * sc, 0), col, (1.8 if spell else 1.4) * sc, 0.35, 0.14)
-	_number(root, int(round(float(ev.get("amt", 0.0)))), col, mine, sc)
+	# With damage numbers on, your own crits are numbered by CombatText (in
+	# their damage type's color) and other players' crits keep just the flash
+	# and sound, so teamfights stay readable. Off, every crit is numbered.
+	if not Display.damage_numbers:
+		_number(root, int(round(float(ev.get("amt", 0.0)))), col, mine, sc)
 	Audio.play_at("crit_spell" if spell else "crit_attack", u.global_position, 0.0 if mine else -6.0)
 
 

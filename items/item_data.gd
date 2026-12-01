@@ -17,6 +17,11 @@ extends Resource
 ##                  completion_gold.
 ##   wounds:        your damage to enemy champions cuts their healing.
 ##                  Params: heal_reduction (0-1), duration.
+##   razorwire:     an enemy Voyager whose basic attack hits you takes
+##                  `thorns` + `thorns_bonus_armor_ratio` x your bonus armor
+##                  as kinetic damage and is wounded (heal_reduction for
+##                  duration). Stunning an enemy Voyager wounds them
+##                  stun_heal_reduction for stun_duration.
 ##   last_stand:    dropping below a health share grants a shield.
 ##                  Params: hp_threshold (0-1), shield, shield_per_level,
 ##                  duration, cooldown.
@@ -46,6 +51,25 @@ extends Resource
 ##   frost_slow:    your kinetic damage to an enemy champion slows them, at
 ##                  most once every `cooldown` seconds.
 ##                  Params: slow_pct (0-1), duration, cooldown.
+##   starless:      Nebula-Touched items (unique_group "starless", one per
+##                  Voyager). After `shroud_time` seconds unseen by every enemy
+##                  team, your next hit on an enemy Voyager while still unseen
+##                  or within `window` seconds of being seen again is a
+##                  Starless hit (at most once every `cooldown` seconds). It
+##                  caps the target's sight at `sight_cap_radius` m for
+##                  `sight_cap_duration` s, then does what `starless` names:
+##                    "bonus_damage": bonus_pct of the hit again, same type.
+##                    "brand": marks the target for brand_duration s; your
+##                      hits on it deal brand_max_hp_ratio of its max health
+##                      (at most every brand_interval s).
+##                    "shred": shred_stacks armor shred stacks of
+##                      shred_pct_per each (up to shred_max_stacks) for
+##                      shred_duration s.
+##                    "ground": grounds enemies within ground_radius m of the
+##                      target for ground_duration s and shields you for
+##                      shield + shield_per_level * level for shield_duration s.
+##                    "isolated": bonus_pct of the hit again if the target has
+##                      no allied Voyager within isolated_radius m.
 ##   stacking_resist: each hit you take from an enemy champion adds a stack
 ##                  of armor and energy resist; all stacks fall off together
 ##                  `duration` seconds after the last hit.
@@ -57,6 +81,104 @@ extends Resource
 ##                  blinds enemy wards it sees and stands until destroyed.
 ##                  Params: sight_radius, place_range, max_active (oldest is
 ##                  removed past this), hits_to_kill, kill_gold, kill_reveal.
+##   sweep:         a consumable that fires a sweep at the cursor when its item
+##                  key is pressed: a scan probe (entities/scan_probe.gd) that
+##                  sees everything in `radius` with true sight for `duration`
+##                  seconds after `arm_delay`, and blinds enemy wards it sees.
+##                  Params: radius, place_range, arm_delay, duration.
+##   sweeper:       a ward-slot item that sweeps instead of placing wards
+##                  (key 7, same charges as "ward"). Params: charges,
+##                  start_charges, recharge_time, radius, place_range,
+##                  arm_delay, duration, sight_radius (the key-held preview).
+##   minion_bonus:  basic attacks deal `damage` bonus kinetic damage to minions.
+##   on_hit:        basic attacks deal bonus damage on hit: `damage` +
+##                  `ap_ratio` x NRG + `base_ad_ratio` x base KIN +
+##                  `self_max_hp_ratio` x your max health +
+##                  `target_hp_ratio` x the target's current health (at least
+##                  `min_damage`; at most `max_vs_units` to minions and
+##                  monsters). `damage_type` "kinetic" or "energy".
+##   spin_up:       each hit on an enemy Voyager adds `as_per_stack` attack
+##                  speed for `duration` s, up to `max_stacks`; at max stacks
+##                  attacks deal `max_damage` bonus kinetic damage on hit.
+##   primer:        after you cast an ability, your next attack within
+##                  `window` s deals bonus damage (`base_ad_ratio` x base KIN
+##                  + `damage` + `ap_ratio` x NRG, `damage_type`), at most
+##                  every `cooldown` s.
+##   burn:          ability damage to an enemy Voyager burns them for
+##                  `duration` s: per second `damage` + `ap_ratio` x NRG +
+##                  `max_hp_ratio` x their max health (energy). A new hit
+##                  refreshes it. Burning enemies take `amp_pct` more energy
+##                  damage from you.
+##   immolate:      in combat, enemies within `radius` m take per second
+##                  `damage` + `ap_ratio` x NRG + `bonus_hp_ratio` x your bonus
+##                  health (energy); minions and monsters take `unit_mult`
+##                  times that. You heal `heal_share` of what Voyagers take.
+##                  Your ability hits on enemy Voyagers in range deal
+##                  `ability_bonus` more energy damage.
+##   crit_haste:    attack crits give `move_speed` m/s for `duration` s.
+##   crit_bounce:   attack crits hit the nearest other enemy within `radius`
+##                  m for `share` of the hit.
+##   crit_execute:  attack crits on enemy Voyagers below `hp_threshold`
+##                  health deal `bonus_pct` more.
+##   crit_heal:     lifesteal from attack crits heals `bonus_pct` more.
+##   lifeline:      dropping below `hp_threshold` health gives `lifesteal`
+##                  more lifesteal and `move_speed` m/s for `duration` s
+##                  (`cooldown`).
+##   aura:          allied Voyagers within `radius` m (not you) get the
+##                  stats in effect_params["stats"].
+##   support_haste: your heals and shields on allies give them `move_pct`
+##                  move speed for `duration` s.
+##   hit_haste:     damaging an enemy Voyager gives you `move_speed` m/s for
+##                  `duration` s.
+##   cast_haste:    ability damage to an enemy Voyager gives you `move_pct`
+##                  move speed for `duration` s.
+##   takedown_haste: a takedown gives `move_speed` m/s for `duration` s.
+##   momentum:      moving builds up to `max_move_speed` m/s over
+##                  `build_time` s; your next hit at full momentum slows the
+##                  target `slow_pct` for `slow_duration` s and resets it.
+##   low_hp_power:  your heals and shields on allies below `hp_threshold`
+##                  health are `bonus_pct` stronger.
+##   conduit:       your heals and shields on an ally give them
+##                  `attack_speed_pct` attack speed and `damage` + `ap_ratio` x
+##                  your NRG energy damage on hit for `duration` s.
+##   overflow:      healing past an ally's max health becomes a shield of
+##                  `share` of the excess (at most `cap` + `cap_ap_ratio` x
+##                  NRG) for `duration` s.
+##   bond:          the ally you last healed or shielded gets the stats in
+##                  effect_params["stats"] while within `radius` m of you.
+##   chime:         healing or shielding an ally refunds `mana_refund` of
+##                  that ability's mana cost and cuts your other basic
+##                  cooldowns by `cooldown_cut` s (at most every `cooldown` s).
+##   censer:        your damaging abilities mark enemy Voyagers for
+##                  `duration` s; an ally who hits a marked enemy heals
+##                  `heal` + `heal_ap_ratio` x your NRG, once per mark.
+##   recovery:      after `delay` s without taking damage, regenerate
+##                  `max_hp_pct` of max health per second.
+##   attacker_slow: enemy Voyagers whose basic attacks hit you lose
+##                  `attack_speed_pct` attack speed for `duration` s.
+##   slow_ground:   when you slow an enemy, they are also grounded for
+##                  `ground_duration` s (at most every `cooldown` s each).
+##   unyielding:    when stunned or rooted, gain `resist` Kinetic and Energy
+##                  Resist for `duration` s.
+##   reactive:      after taking `threshold` damage from enemy Voyagers within
+##                  `window` s, pulse `damage` + `bonus_hp_ratio` x bonus
+##                  health energy damage within `radius` m and slow
+##                  `slow_pct` for `slow_duration` s (`cooldown`).
+##   opener:        your first hit on an enemy Voyager you haven't damaged in
+##                  `reset_time` s deals `damage` + `bonus_ad_ratio` x bonus
+##                  KIN more kinetic damage.
+##   takedown_refund: takedowns and assists refund `share` of your basic
+##                  ability cooldowns.
+##   double_tap:    hitting an enemy Voyager with two different abilities
+##                  within `window` s deals `damage` + `ap_ratio` x NRG energy
+##                  damage (`cooldown`).
+##   bailout:       dropping below `hp_threshold` health removes slows and
+##                  gives `move_pct` move speed for `duration` s (`cooldown`).
+##   execute:       up to `max_bonus` more damage to enemy Voyagers by their
+##                  missing health (full at `full_at` health or less).
+##   forge_core:    the Forge Core (tier "consumable"): buying it with a full
+##                  completed build offers two random permanent stats (see
+##                  ForgeRules, data/items/forge_rules.tres).
 ##   none:          no passive.
 ##
 ## Actives: an item with `active` set has a button (Z for the first active
@@ -77,7 +199,7 @@ const STAT_FIELDS := [
 	"energy_resist", "max_mana",
 	"hp_regen", "mana_regen", "move_speed", "heal_shield_power",
 	"crit_chance", "crit_damage", "spell_crit_chance", "spell_crit_damage",
-	"tenacity",
+	"tenacity", "spell_drain", "max_hp_pct",
 ]
 const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 
@@ -150,9 +272,15 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var spell_crit_chance := 0.0
 ## Added to the spell crit multiplier: 0.3 turns 130% into 160%.
 @export var spell_crit_damage := 0.0
+## Spell drain: heals this share of ability damage dealt to enemies (0.1
+## means 10%). Area and damage-over-time hits heal a third of that
+## (Champion.SPELL_DRAIN_AREA_SHARE). Wounds cut it like any healing.
+@export var spell_drain := 0.0
+## Max health raised by this share: 0.06 means 6% more (Colossus Frame).
+@export var max_hp_pct := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
@@ -169,6 +297,8 @@ func is_consumable() -> bool:
 func restore_text() -> String:
 	if effect == "null_ward":
 		return "Plants a visible Null Buoy: true sight in %s m, blinds enemy wards" % _num(param("sight_radius", 8.0))
+	if effect == "sweep":
+		return "Sweeps a %s m circle with true sight for %s s, blinds enemy wards" % [_num(param("radius", 7.0)), _num(param("duration", 5.0))]
 	if effect != "restore":
 		return ""
 	var parts := PackedStringArray()
@@ -190,6 +320,10 @@ func stat(field: String) -> float:
 
 func param(key: String, fallback: float) -> float:
 	return float(effect_params.get(key, fallback))
+
+
+func param_str(key: String, fallback := "") -> String:
+	return str(effect_params.get(key, fallback))
 
 
 ## Stats as short readable text, for example "+15 KIN, +50% attack speed".
@@ -222,4 +356,6 @@ func stat_text() -> String:
 			"spell_crit_chance": parts.append("+%d%% spell crit chance" % roundi(v * 100.0))
 			"spell_crit_damage": parts.append("+%d%% spell crit damage" % roundi(v * 100.0))
 			"tenacity": parts.append("+%d%% tenacity" % roundi(v * 100.0))
+			"spell_drain": parts.append("+%d%% spell drain" % roundi(v * 100.0))
+			"max_hp_pct": parts.append("+%d%% max health" % roundi(v * 100.0))
 	return ", ".join(parts)

@@ -127,6 +127,7 @@ func _reset(u) -> void:
 	u.shred_stacks = 0
 	u.mark_time = 0.0
 	u.marked_by = null
+	u.brand_time = 0.0
 	u.last_dash_at = -100.0
 	u.passive_cooldown_left = 0.0
 	u.mana = u.max_mana

@@ -116,6 +116,8 @@ static func builds_into(id: String) -> Array:
 static func buy_price(champ, item: ItemData) -> int:
 	if item == null:
 		return 0
+	if item.effect == "forge_core":
+		return ForgeRules.get_rules().price(champ)
 	return item.cost - _plan(champ.inventory, item, [])
 
 
@@ -132,6 +134,11 @@ static func why_cannot_buy(champ, item: ItemData) -> String:
 	if not champ.can_shop():
 		return "Only at your fountain or while dead"
 	var inv: Inventory = champ.inventory
+	if item.effect == "forge_core":
+		var why_forge := ForgeRules.get_rules().why_not(champ)
+		if why_forge != "":
+			return why_forge
+		return "Not enough gold" if spendable_gold(champ) < buy_price(champ, item) else ""
 	if item.is_consumable():
 		var held := inv.consumable_count(item.id)
 		if held >= item.max_stack:
@@ -195,6 +202,8 @@ static func can_buy(champ, item: ItemData) -> bool:
 static func buy(champ, item: ItemData) -> bool:
 	if not can_buy(champ, item):
 		return false
+	if item.effect == "forge_core":
+		return _buy_forge_core(champ, item)
 	var inv: Inventory = champ.inventory
 	var used := []
 	var price := item.cost - (0 if item.is_consumable() else _plan(inv, item, used))
@@ -217,6 +226,25 @@ static func buy(champ, item: ItemData) -> bool:
 		Game.pool.changed.emit(champ.team)
 	champ.gold -= price - from_pool
 	inv.notify_changed()
+	return true
+
+
+## A Forge Core takes no slot and can't be undone: pay (team pool first, as
+## for items), count it, and roll the two stats on offer.
+static func _buy_forge_core(champ, item: ItemData) -> bool:
+	var price := buy_price(champ, item)
+	var from_pool := 0
+	if spendable_gold(champ) > champ.gold:
+		from_pool = mini(price, Game.pool.available(champ.team))
+	if from_pool > 0:
+		Game.pool.gold[champ.team] -= from_pool
+		Game.pool.changed.emit(champ.team)
+	champ.gold -= price - from_pool
+	champ.forge_bought += 1
+	champ.forge_offer = ForgeRules.get_rules().roll(champ)
+	# Undoing the item that unlocked the Core would refund it for free.
+	champ.inventory._undo.clear()
+	champ.inventory.notify_changed()
 	return true
 
 
@@ -274,12 +302,9 @@ static func sell(champ, slot: int) -> bool:
 		return false
 	var inv: Inventory = champ.inventory
 	var value := sell_price(inv.get_slot(slot))
-	var share := int(inv.pool_paid[slot]) / maxi(1, inv.count_at(slot))  # one from a stack
 	var to_pool := sell_to_pool(champ, slot)
 	inv.record_undo(value - to_pool, to_pool)
 	inv.take_one(slot)
-	if inv.get_slot(slot) != null:
-		inv.pool_paid[slot] = int(inv.pool_paid[slot]) - share
 	if to_pool > 0:
 		Game.pool.gold[champ.team] += to_pool
 		Game.pool.changed.emit(champ.team)
@@ -306,7 +331,8 @@ static func undo(champ) -> bool:
 ## Suggested item ids for the champion's class (a suggestion, never a restriction).
 ## Armor items turn into their energy resist twins when the enemy team deals
 ## mostly energy damage, and back when it deals mostly kinetic damage
-## (ShopRules energy_swaps / kinetic_swaps). Bots follow this list: their
+## (ShopRules energy_swaps / kinetic_swaps), and into anti-heal items when
+## the enemy team heals a lot (heal_swaps). Bots follow this list: their
 ## Voyager's path in Champion.build_path when they picked one (see
 ## bot_build_path()), else their class build.
 static func recommended_build(champ) -> Array:
@@ -321,10 +347,40 @@ static func recommended_build(champ) -> Array:
 		return ids
 	var r := rules()
 	if share >= r.energy_threat_share:
-		return swap_items(ids, r.energy_swaps)
-	if share <= r.kinetic_threat_share:
-		return swap_items(ids, r.kinetic_swaps)
+		ids = swap_items(ids, r.energy_swaps)
+	elif share <= r.kinetic_threat_share:
+		ids = swap_items(ids, r.kinetic_swaps)
+	if not r.heal_swaps.is_empty() and enemy_heal_threat(champ) >= r.heal_threat_count:
+		ids = swap_items(ids, r.heal_swaps)
 	return ids
+
+
+## How many enemy Voyagers heal: 10%+ lifesteal from items, or a kit with a
+## heal, drain or lifesteal buff. Bots answer with ShopRules.heal_swaps.
+static func enemy_heal_threat(champ) -> int:
+	if champ == null or not is_instance_valid(champ):
+		return 0
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team != champ.team and u.get("data") is ChampionData:
+			if float(u.get("lifesteal") if u.get("lifesteal") != null else 0.0) >= 0.1 or kit_heals(u.data):
+				n += 1
+	return n
+
+
+## True if a Voyager's abilities heal anyone (ally heals, medkits, drains,
+## heal-on-cast or a lifesteal buff).
+static func kit_heals(d: ChampionData) -> bool:
+	for a in d.abilities:
+		if a == null:
+			continue
+		if a.kind in ["ally_heal", "medkit"]:
+			return true
+		for f in ["drain_pct", "owner_heal_share", "lifesteal_buff_pct"]:
+			var v = a.get(f)
+			if v != null and float(v) > 0.0:
+				return true
+	return false
 
 
 ## Average energy share of the damage the champion's living-or-dead enemy

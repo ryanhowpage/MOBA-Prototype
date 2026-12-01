@@ -1,0 +1,144 @@
+# Ryan's Relay Launcher
+
+`RelayLauncher.exe` is a small (about 7 MB) Windows app that installs, updates
+and starts the game. A dropdown picks **Main** or **DEV BUILD** (the `beta` channel in files and commands); both are installed
+side by side next to the launcher (`games\main`, `games\beta`), so switching
+never re-downloads anything. Players get the launcher once (it fits on
+Discord) and it keeps itself and the game up to date from then on.
+
+What it does when you press the button:
+
+1. Reads the channel's manifest from the update server: the build's version,
+   patch notes, and every file with its size and SHA-256 hash.
+2. Compares it with what is installed and downloads only the files that changed
+   (3 at a time, resuming finished ones if an update was interrupted).
+3. Checks every downloaded file's size and hash before using it.
+4. Refuses to swap files while that version of the game is running.
+5. Moves the new files into place, removes files the old build had and the new
+   one doesn't (never settings, replays or anything else it didn't install),
+   then starts the game.
+
+If the server can't be reached, **Play Installed** still starts what's there.
+**Verify Game Files** re-hashes every installed file of the picked version and
+re-downloads any that are missing or damaged (it never starts the game).
+
+**DEV is private.** The dropdown shows only Main until a tester presses
+**Tester Code** and enters the DEV code; the launcher remembers it. DEV is
+published to `channels/beta-<code>/`, the bucket can't be listed, and every
+file is stored under its hash, so without the code there's no way to find it.
+The code is `RELAY_BETA_CODE` in the storage env file (and in
+`.moba-secrets\beta-tester-code.txt` on Ryan's PC). To change it, publish the
+DEV with a new code and `remove` the old `channels/beta-<old>/` keys.
+On start it also checks `launcher/latest.json` and replaces itself when a newer
+launcher has been published.
+
+## The update server
+
+The files live in **object storage at Vultr** (the same host as the game
+server), not on the game server. Downloads go straight from the storage
+service, so they never take bandwidth or CPU from a live match.
+
+```
+channels/main/manifest.json            Main (LIVE) build
+channels/beta-<code>/manifest.json     DEV build (private: needs the tester code)
+channels/<channel>/history/<v>.json    every published build, for rollback
+objects/<ab>/<sha256>                  each file, stored once by its hash
+launcher/latest.json                   newest launcher (self-update)
+launcher/RelayLauncher.exe             stable download link for new players
+```
+
+Everything in the bucket is public-read (the game files aren't secret). Only
+publishing needs the keys, and they stay on Ryan's PC.
+
+### Setup (done 2026-11-30)
+
+Standard Object Storage `relay-updates` in New York (`ewr1.vultrobjects.com`,
+$18/month, 1 TB storage and 1 TB transfer included), bucket `relay-updates`.
+The launcher's address is `https://ewr1.vultrobjects.com/relay-updates/`. The
+keys are in the project's `.secrets/launcher-storage.env` (cloud threads); copy
+that file to `C:\Users\ryanh\.moba-secrets\` to publish from the PC. Note the
+cloud containers can't reach vultrobjects.com, so publishing runs on Ryan's PC.
+
+### Setting it up again from scratch
+
+1. In the Vultr dashboard: **Products → Cloud Storage → Object Storage → Add
+   Object Storage**. Pick the location closest to Chicago, the Standard tier,
+   label it `relay-updates`, and add it ($18 a month; the $6 Archival tier is for rarely read files).
+2. Open it. On **Overview**, note the **Hostname** (like
+   `ewr1.vultrobjects.com`) and the **Access Key** and **Secret Key**.
+3. On the **Buckets** tab, **Create Bucket** named `relay-updates` (or any
+   lowercase name).
+4. On your PC, create `C:\Users\ryanh\.moba-secrets\launcher-storage.env` in
+   Notepad with these four lines, filled in:
+
+   ```
+   RELAY_S3_ENDPOINT=<Hostname>
+   RELAY_S3_BUCKET=relay-updates
+   RELAY_S3_ACCESS_KEY=<Access Key>
+   RELAY_S3_SECRET_KEY=<Secret Key>
+   ```
+
+5. Tell the project the Hostname and bucket name (they're not secret). Never
+   paste the keys into chat. The Builds thread then bakes the address into the
+   launcher and publishes the first DEV build.
+
+## Publishing (Builds thread)
+
+Two identical tools: `RelayPublish.exe` (built by `build.sh`, no install
+needed; Ryan's PC has no Python) and `tools/launcher_publish.py` (Python 3.8+,
+standard library). Both read the keys from the env file above; on Ryan's PC it
+is `C:\Users\ryanh\MOBA-prototype\.moba-secrets\launcher-storage.env`
+(git-ignored), found automatically. The exe takes single-dash flags. In PowerShell, start the command with `.\` as below:
+
+```
+.\builds\Launcher\RelayPublish.exe build -channel beta -dir builds\BETA-nebula-touched\MOBA-BETA-windows\MOBA-BETA -exe MOBA-BETA.exe -notes data\patch_notes_beta.json
+.\builds\Launcher\RelayPublish.exe status
+```
+
+The Python equivalents:
+
+```
+# a new DEV build (from the exported folder)
+python tools\launcher_publish.py build --channel beta --dir builds\BETA-nebula-touched\MOBA-BETA-windows\MOBA-BETA --exe MOBA-BETA.exe --notes data\patch_notes_beta.json
+
+# Main is LIVE and frozen: only on Ryan's go-ahead
+python tools\launcher_publish.py build --channel main --dir <folder> --exe <exe> --notes data\patch_notes.json --live-approved
+
+python tools\launcher_publish.py launcher --file launcher\build\RelayLauncher.exe   # new launcher; players self-update
+python tools\launcher_publish.py rollback --channel beta --version beta-20261130-1910
+python tools\launcher_publish.py status
+```
+
+Uploads skip files the bucket already has, and the manifest goes up last, so
+players never see a half-uploaded build. Split zips, `join-parts.bat` and logs
+are left out. Exe names may not include `5v5-3v3v3`.
+
+To test without the bucket, set `RELAY_S3_ENDPOINT=file:///C:/some/folder` (no
+keys): files are written there, and a launcher with a `launcher.cfg` line
+`base_url=file:///C:/some/folder/relay-updates/` installs from it.
+
+## Building the launcher
+
+```
+cd launcher
+./build.sh            # Go 1.26+; writes build/RelayLauncher.exe
+go test ./...         # updater tests (install, incremental update, damaged
+                      # downloads, unsafe paths, no update while running)
+```
+
+The address of the bucket is baked in from `config.json` (`base_url`, ending
+in `/`, like `https://ewr1.vultrobjects.com/relay-updates/`). A `launcher.cfg`
+next to the exe (`base_url=...`) overrides it for testing.
+
+The window is an HTML page (`ui.html`) shown through Microsoft Edge WebView2,
+which comes with Windows 10 and 11. On a PC without it the launcher offers
+Microsoft's installer.
+
+## Windows SmartScreen
+
+The exe isn't code-signed, so the first time someone runs it Windows may show
+"Windows protected your PC". They click **More info → Run anyway**. Some
+antivirus tools are also wary of new unsigned exes. A code-signing certificate
+(roughly $100 to $400 a year, or Azure Trusted Signing at about $10 a month)
+removes the warning once the certificate builds reputation; until then the
+warning is harmless.

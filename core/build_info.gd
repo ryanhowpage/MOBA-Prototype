@@ -2,7 +2,7 @@ class_name BuildInfo
 extends RefCounted
 ## The game's version, commit and network protocol, for the main menu's
 ## corner label and feedback reports. The version is the project setting
-## application/config/version. The commit is the short git hash baked into
+## application/config/version (its ".dev" override in the DEV client). The commit is the short git hash baked into
 ## res://build_info.cfg by the export plugin (addons/build_info); when the game
 ## runs from the editor or a checkout instead, it asks git directly.
 
@@ -13,7 +13,8 @@ static var _commit := ""
 
 ## The project's version, like "0.1.0", or "dev" if none is set.
 static func version() -> String:
-	var v := str(ProjectSettings.get_setting("application/config/version", "")).strip_edges()
+	var raw: Variant = ProjectSettings.get_setting_with_override("application/config/version")
+	var v := "" if raw == null else str(raw).strip_edges()
 	return v if v != "" else "dev"
 
 

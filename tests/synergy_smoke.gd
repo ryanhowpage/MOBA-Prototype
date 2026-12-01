@@ -38,6 +38,75 @@ func _champ(team: int, file: String):
 	return null
 
 
+const LIVE := ["astronaut", "ballast", "beepis", "bloom", "breach", "bulkhead", "chorus", "coil",
+	"cordon", "corona", "flashpoint", "glass", "ion", "keel", "kite", "lumen", "monolith", "null",
+	"regolith", "rime", "rivet", "salvor", "shear", "vesper"]
+
+
+## The file names (ids) of every Voyager in data/.
+func _all_voyagers() -> Array:
+	var out := []
+	for f in DirAccess.get_files_at("res://data/"):
+		var file := f.trim_suffix(".remap")
+		if file.ends_with(".tres") and load("res://data/" + file) is ChampionData:
+			out.append(file.get_basename())
+	return out
+
+
+## Every bond names two different real Voyagers, no pair or name repeats,
+## every bonus is a buff, and every live Voyager has at least one bond.
+func _check_all_bonds() -> void:
+	var all := Synergies.load_all()
+	_check(all.size() >= 66, "%d bond files load" % all.size())
+	var names := {}
+	var pairs := {}
+	var count := {}
+	var bad := []
+	for s in all:
+		var a: ChampionData = s.champion_a
+		var b: ChampionData = s.champion_b
+		if a == null or b == null or SynergyData._same(a, b):
+			bad.append("%s: needs two different Voyagers" % s.display_name)
+			continue
+		var ids := [a.resource_path.get_file().get_basename(), b.resource_path.get_file().get_basename()]
+		ids.sort()
+		var key := "+".join(ids)
+		if pairs.has(key):
+			bad.append("%s repeats the pair %s" % [s.display_name, key])
+		pairs[key] = true
+		if names.has(s.display_name):
+			bad.append("two bonds are called %s" % s.display_name)
+		names[s.display_name] = true
+		if s.description.strip_edges() == "":
+			bad.append("%s has no description" % s.display_name)
+		for id in ids:
+			count[id] = count.get(id, 0) + 1
+		match s.trigger:
+			"proximity", "passive":
+				if s.stats.is_empty():
+					bad.append("%s gives no stats" % s.display_name)
+				for k in s.stats:
+					if float(s.stats[k]) <= 0.0:
+						bad.append("%s lowers %s" % [s.display_name, k])
+				if s.trigger == "proximity" and s.range <= 0.0:
+					bad.append("%s has no range" % s.display_name)
+			"combo":
+				if s.combo_damage <= 0.0 or s.combo_damage_per_level < 0.0 or s.combo_cooldown <= 0.0:
+					bad.append("%s combo numbers are off" % s.display_name)
+	_check(bad.is_empty(), "bond files are sound %s" % str(bad))
+	var lonely := LIVE.filter(func(id): return count.get(id, 0) < 2)
+	_check(lonely.is_empty(), "every live Voyager has at least two bonds %s" % str(lonely))
+	# Second pass: every Voyager in data/, roadmap ones included, has two.
+	var every := _all_voyagers()
+	_check(every.size() >= 57, "%d Voyagers in data/" % every.size())
+	var alone := every.filter(func(id): return count.get(id, 0) < 2)
+	_check(alone.is_empty(), "every Voyager has at least two bonds %s" % str(alone))
+	var load_c := func(id): return load("res://data/%s.tres" % id)
+	var tow := Synergies.bonds_for([load_c.call("salvor"), load_c.call("ballast"), load_c.call("coil")]).map(func(s): return s.display_name)
+	tow.sort()
+	_check(tow == ["Junkyard Crew", "Tow and Haul"], "Salvor, Ballast and Coil form Tow and Haul and Junkyard Crew: %s" % str(tow))
+
+
 func _run() -> void:
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	var beepis: ChampionData = load("res://data/beepis.tres")
@@ -50,6 +119,9 @@ func _run() -> void:
 	names.sort()
 	_check(names == ["Sanctuary", "Tailwind"], "Beepis, Lumen and Cordon are bonded: %s" % str(names))
 	_check(Synergies.bonds_for([beepis, flash]).is_empty(), "unbonded Voyagers show no bonds")
+
+	print("\n== Every bond file")
+	_check_all_bonds()
 
 	var old_blue := setup.blue_team.duplicate()
 	var old_red := setup.red_team.duplicate()
@@ -120,3 +192,86 @@ func _run() -> void:
 	c_beepis.mark_cc(c_flash, 1.5, true)
 	AbilityRunner.hit(c_flash, c_beepis, 10.0, q)
 	_check(fired.size() == 1, "only the partner's stun sets it up")
+
+	print("\n== Every bond's bonus reaches the stats")
+	var prop := {"attack_speed_pct": "attack_speed"}
+	var dead := []
+	for bond in Synergies.load_all():
+		if bond.trigger == "combo":
+			continue
+		for k in bond.stats:
+			var p: String = prop.get(k, k)
+			var before: float = float(c_cordon.get(p))
+			c_cordon.synergy_stats["_probe"] = {k: bond.stats[k]}
+			c_cordon.recalculate_stats()
+			if float(c_cordon.get(p)) <= before:
+				dead.append("%s %s" % [bond.display_name, k])
+			c_cordon.synergy_stats.erase("_probe")
+			c_cordon.recalculate_stats()
+	_check(dead.is_empty(), "every proximity and passive bonus raises its stat %s" % str(dead))
+
+	print("\n== A new combo bond on a slow (Gravity Drill)")
+	# Stand-in: Flashpoint plays Monolith's part, so no second match is needed.
+	var drill: SynergyData = load("res://data/synergies/gravity_drill.tres")
+	syn.bonds.append({"data": drill, "a": c_flash, "b": c_rego, "on": false, "ready_at": 0.0})
+	var rq: AbilityData = c_rego.abilities["Q"]
+	c_beepis.hp = c_beepis.max_hp
+	fired.clear()
+	c_beepis.mark_cc(c_flash, 1.5, false)
+	hp0 = c_beepis.hp
+	AbilityRunner.hit(c_rego, c_beepis, 10.0, rq)
+	_check(fired.size() == 1 and hp0 - c_beepis.hp > 60.0, "a slow sets up a bond that counts slows (%.0f extra)" % (fired[0] if fired.size() > 0 else 0.0))
+
+	print("\n== HUD rows, chips and tooltips")
+	var lrows: Array = syn.hud_rows(c_lumen)
+	var lnames := lrows.map(func(r): return r[0])
+	lnames.sort()
+	_check(lnames == ["Sanctuary", "Tailwind"], "Lumen's HUD rows: %s" % str(lnames))
+	var tw: Array = lrows.filter(func(r): return r[0] == "Tailwind")[0]
+	_check(tw[1] == "passive" and tw[2] == true and tw[5] == "Beepis" and not tw[6].is_empty(), "Tailwind row: passive, on, partner Beepis, stats while on")
+	var frows: Array = syn.hud_rows(c_flash).filter(func(r): return r[0] == "Aftershock")
+	_check(frows.size() == 1 and int(frows[0][3]) >= 1, "Aftershock row counts its combo hits")
+	var bar := BondBar.new()
+	add_child(bar)
+	bar.show_rows(lrows, 0.0)
+	await _frames()
+	_check(bar.get_child_count() == 2 and bar.visible, "the bond bar shows one chip per bond")
+	var tip := BondBar.tooltip_for(tw)
+	_check(tip.contains("Tailwind") and tip.contains("Beepis") and tip.contains("Passive bond") and tip.contains(tw[4]), "a chip's tooltip names the bond, kind, partner and effect")
+	bar.show_rows([], 0.0)
+	_check(not bar.visible, "no bonds, no bar")
+	bar.queue_free()
+	var huds := get_tree().root.find_children("*", "Hud", true, false)
+	if not huds.is_empty():
+		var hud = huds[0]
+		await _frames(3)
+		_check(hud._bonds is BondBar and hud._bonds.get_child_count() == syn.hud_rows(hud.champ).size(), "the HUD shows the player's bonds as chips")
+
+	print("\n== Online: the client applies the bonds the server sends")
+	var armor0: float = c_cordon.armor
+	var saved: Dictionary = c_cordon.synergy_stats.duplicate()
+	ClientWorld._set_bonds(c_cordon, [["Probe", "passive", true, 0, "", "Lumen", {"armor": 5.0}], ["Off", "proximity", false, 0, "", "Lumen", {}]])
+	_check(absf(c_cordon.armor - (armor0 - _stat_sum(saved, "armor") + 5.0)) < 0.01, "an active bond's stats from the server reach the client's stats")
+	c_cordon.synergy_stats = saved
+	c_cordon.recalculate_stats()
+
+	print("\n== Bots")
+	for b in syn.bonds:
+		if b.data.display_name == "Aftershock":
+			b.ready_at = 0.0
+	c_beepis.mark_cc(c_rego, 1.5, true)
+	_check(syn.combo_ready_on(c_flash, c_beepis), "Flashpoint sees Regolith's stunned target as a combo target")
+	_check(not syn.combo_ready_on(c_lumen, c_beepis), "an unbonded Voyager doesn't")
+	var draft := Draft.new()
+	draft.setup(DraftRules.new(), 2, 3, [beepis, lumen, cordon, flash, rego, load("res://data/kite.tres")])
+	draft.seats[0][0].pick = lumen
+	var partners := draft._bond_partners(0, [beepis, flash, cordon]).map(func(c): return c.display_name)
+	partners.sort()
+	_check(partners == ["Beepis", "Cordon"], "draft bots know Lumen's bond partners: %s" % str(partners))
+
+
+func _stat_sum(stats: Dictionary, key: String) -> float:
+	var t := 0.0
+	for k in stats:
+		t += float(stats[k].get(key, 0.0))
+	return t

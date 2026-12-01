@@ -1,0 +1,184 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Place Mirror"
+kind = "mirror"
+cooldown = 9.0
+mana_cost = 25.0
+damage = 0.0
+cast_range = 8.0
+duration = 8.0
+charges = 2
+max_mirrors = 2
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Focus"
+kind = "haste"
+cooldown = 12.0
+mana_cost = 40.0
+damage = 0.0
+cast_range = 0.0
+duration = 4.0
+attack_speed_pct = 0.35
+mirror_bounces = 1
+attack_speed_pct_per_rank = 0.05
+cooldown_per_rank = -0.75
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Lightstep"
+kind = "mirror_step"
+cooldown = 16.0
+mana_cost = 40.0
+damage = 0.0
+cast_range = 16.0
+cooldown_per_rank = -1.5
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Laser"
+kind = "laser"
+cooldown = 90.0
+mana_cost = 100.0
+damage = 200.0
+ad_ratio = 1.1
+damage_type = "kinetic"
+cast_range = 30.0
+width = 1.6
+delay = 0.8
+branch_range = 14.0
+damage_per_rank = 125.0
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Reflection"
+description = "Your attacks that pass one of your mirrors bounce from it to a second enemy for 50% damage (Voyagers first). During Focus they bounce twice."
+trigger = "mirror_attack"
+effect = "mirror_bounce"
+radius = 6.0
+mirror_reach = 1.5
+bounce_share = 0.5
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Polished Glass"
+description = "Place Mirror lasts 3 s longer."
+ability_mods = {"Q": {"duration": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Focus"
+description = "Focus comes back 2 s sooner."
+ability_mods = {"W": {"cooldown": -2.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Third Pane"
+description = "Place Mirror holds 3 charges and 3 mirrors can stand."
+ability_mods = {"Q": {"charges": 1, "max_mirrors": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Long Step"
+description = "Lightstep reaches 6 m farther."
+ability_mods = {"E": {"cast_range": 6.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Burning Focus"
+description = "Focus gives 15% more attack speed."
+ability_mods = {"W": {"attack_speed_pct": 0.15}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Wide Beam"
+description = "Laser is 0.6 m wider."
+ability_mods = {"R": {"width": 0.6}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Overcharge"
+description = "Laser fires 0.3 s sooner."
+ability_mods = {"R": {"delay": -0.3}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Prism Lattice"
+description = "Laser branches reach 6 m farther."
+ability_mods = {"R": {"branch_range": 6.0}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Photon"
+champion_class = "Marksman"
+color_tint = Color(1.0, 0.953, 0.659, 1)
+color_mark = "waves"
+title = "Lighthouse keeper"
+faction = "Halcyon"
+lore = "Kept the Halcyon lighthouse arrays aligned through ten years of relay storms. When the beacons went dark she took the mirrors off their masts and taught them to aim. Every pane she sets now is a second barrel."
+backstory = "Photon kept Halcyon's lighthouse arrays aligned for ten years of relay storms: great mirrors that caught the Pale Sun's light and threw it down the corridor as beacons. When the Darkening put the beacons out for good, she took the mirrors off their masts and taught them to aim.\n\nEvery pane she sets now is a second barrel. She also polished every plate on Albedo by hand, and considers him her best work. Tachyon is Kestrel, but the two marksmen share a fascination with what light does at the edges, and trade notes through Ion at a price neither station would approve."
+description = "Mirror marksman. Place Mirror sets panes her attacks bounce off for extra hits, Focus speeds her attacks and doubles the bounces, Lightstep blinks her to a mirror, and Laser fires a long charged beam that branches at every mirror it passes."
+max_hp = 590.0
+hp_per_level = 94.0
+hp_regen = 1.5
+max_mana = 320.0
+mana_per_level = 24.0
+mana_regen = 3.4
+mana_regen_per_level = 0.16
+attack_damage = 58.0
+ad_per_level = 3.0
+attack_speed = 0.68
+attack_range = 5.8
+windup_fraction = 0.12
+projectile_speed = 30.0
+armor = 24.0
+armor_per_level = 4.0
+energy_resist = 28.0
+energy_resist_per_level = 1.0
+move_speed = 3.65
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("W", "Q", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

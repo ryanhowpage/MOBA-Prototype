@@ -22,7 +22,12 @@ var enemy = null
 var online := false
 
 var _top: TopBar
+## Settings > Camera: ally portraits (above the minimap or on a screen edge), edge arrows.
+var _portraits: AllyPortraits
+var _arrows: OffscreenArrows
 var _panel: ChampionPanel
+## Ground preview of the ability whose icon is hovered (see ChampionPanel.hovered_ability).
+var _range_preview: AbilityRangePreview = null
 var _minimap: Minimap
 var _feed: KillFeed
 ## The utility quest item the player held last frame (to announce its reward).
@@ -30,8 +35,10 @@ var _quest_item: ItemData = null
 var _scores: Scoreboard
 var _respawn: Label
 ## Pair synergies of the player's champion: lit while active.
-var _bonds: Label
+var _bonds: BondBar
 var _combo_flash := 0.0
+## Combo hits seen so far per bond name, to call out new ones.
+var _bond_fires := {}
 var _post_game: PostGameScreen
 var _recall: ProgressBar
 var _help: Label
@@ -68,6 +75,8 @@ const FEED_HEIGHT := 170.0
 const FEED_WIDTH := 404.0
 ## Room for two kill feed lines, the least it keeps in a short window.
 const FEED_MIN_HEIGHT := 58.0
+## Talent and stat pickers sit above the item grid (bottom left).
+const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
 
 
 func _ready() -> void:
@@ -76,6 +85,15 @@ func _ready() -> void:
 	var bar := TopBar.bar_size()
 	var half_w := bar.x / 2.0
 	_anchor(_top, 0.5, 0.0, 0.5, 0.0, -half_w, 0, half_w, bar.y)
+	# Settings > Camera extras: ally portraits (placed by _place_portraits; hold
+	# one to look at that ally) and edge arrows to allies in trouble.
+	_arrows = OffscreenArrows.new()
+	add_child(_arrows)
+	_portraits = AllyPortraits.new()
+	add_child(_portraits)
+	Display.portrait_place_changed.connect(func(_p: String) -> void:
+		_place_portraits()
+		_place_feed())
 
 	_panel = ChampionPanel.new()
 	_panel.champ = champ
@@ -87,20 +105,24 @@ func _ready() -> void:
 	_talents = TalentPicker.new()
 	_talents.champ = champ
 	add_child(_talents)
-	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -8 - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -8)
+	_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM - TalentPicker.SIZE.y, 16 + TalentPicker.SIZE.x, -PICKER_BOTTOM)
 	# Leftover skill points buy stats, in the same spot (never both at once).
 	_stat_points = StatPointPicker.new()
 	_stat_points.champ = champ
 	add_child(_stat_points)
-	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -8 - StatPointPicker.SIZE.y, 16 + StatPointPicker.SIZE.x, -8)
+	_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -PICKER_BOTTOM - StatPointPicker.SIZE.y, 16 + StatPointPicker.SIZE.x, -PICKER_BOTTOM)
 
+	# Items: a 3 x 2 grid (plus the ward slot) right beside the ability panel,
+	# on its left, bottom-aligned with it, so items sit next to the abilities
+	# instead of floating over the play area.
 	_items = InventoryBar.new()
 	_items.champ = champ
 	add_child(_items)
-	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -370, -200, 370, -140)
+	var grid := InventoryBar.GRID_SIZE
+	_anchor(_items, 0.5, 1.0, 0.5, 1.0, -pw - 8 - grid.x, -8 - grid.y, -pw - 8, -8)
 
 	_recall = ProgressBar.new()
-	_recall.max_value = Champion.RECALL_TIME
+	_recall.max_value = Champion.recall_time()
 	_recall.show_percentage = false
 	_recall.visible = false
 	add_child(_recall)
@@ -116,6 +138,7 @@ func _ready() -> void:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -246, -246, -16, -16)
 	else:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
+	_place_portraits()
 
 	_feed = KillFeed.new()
 	add_child(_feed)
@@ -139,26 +162,17 @@ func _ready() -> void:
 		_relic_picker.champ = champ
 		add_child(_relic_picker)
 		_anchor(_relic_picker, 0.5, 0.5, 0.5, 0.5, -RelicPicker.SIZE.x / 2.0, 40, RelicPicker.SIZE.x / 2.0, 40 + RelicPicker.SIZE.y)
-	_bonds = Label.new()
-	_bonds.add_theme_font_size_override("font_size", 14)
-	_bonds.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_bonds.add_theme_constant_override("outline_size", 4)
-	_bonds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bonds = BondBar.new()
 	add_child(_bonds)
-	_anchor(_bonds, 0.5, 1.0, 0.5, 1.0, -300, -250, 300, -230)
-	_bonds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if Game.synergies != null:
-		Game.synergies.combo_fired.connect(func(bond, who, _t, _d):
-			if who == champ or bond.a == champ:
-				_combo_flash = 1.2
-				notice("%s!" % bond.data.display_name, Color(1.0, 0.82, 0.35)))
+	# Directly over the ability bar (the Voyager panel), with a small gap.
+	var bond_bottom := -8.0 - ChampionPanel.PANEL_SIZE.y - 4.0
+	_anchor(_bonds, 0.5, 1.0, 0.5, 1.0, -400, bond_bottom - BondBar.BondChip.H, 400, bond_bottom)
 
 	_respawn = _label(Vector2.ZERO, 40)
 	_respawn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_respawn.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
 	_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -300, -160, 300, -100)
 	_respawn.visible = false
-	_items.alignment = BoxContainer.ALIGNMENT_CENTER
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
 	_items.slot_dropped.connect(_on_slot_dropped)
@@ -180,6 +194,8 @@ func _ready() -> void:
 	_help.resized.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
 	_set_help_expanded(_load_help_expanded())
+	# Settings > Camera: the alert key hint shows only while that option is on.
+	Display.camera_option_changed.connect(_on_camera_option_changed)
 
 	# Added last so it draws over everything else.
 	_shop = ShopPanel.new()
@@ -234,13 +250,17 @@ func _notification(what: int) -> void:
 			_confine_mouse(false)
 
 
+func _on_camera_option_changed(_key: String, _on: bool) -> void:
+	_set_help_expanded(_help_expanded)
+
+
 func _set_help_expanded(on: bool) -> void:
 	_help_expanded = on
 	_help_keys_version = Keybinds.version
 	if not on:
 		_help.text = _keep_hints_whole(["%s: playtest note   %s: show controls" % [_k("playtest_note"), _k("toggle_controls")]])
 		return
-	var menu_keys := "Esc: leave the match" if online else "%s: Voyager select (restarts)   Esc: main menu" % _k("champion_select")
+	var menu_keys := "" if online else "%s: Voyager select (restarts)   " % _k("champion_select")
 	_help.text = _keep_hints_whole([
 		"Right-click: move / attack   %s + left-click: attack-move   %s: stop" % [_k("attack_move"), _k("stop")],
 		"%s: abilities at cursor   %s: learn a rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
@@ -253,9 +273,11 @@ func _set_help_expanded(on: bool) -> void:
 		"%s (or click the strip): team buffs from pool gold   %s: relic" % [_ks(["team_buff_1", "team_buff_2", "team_buff_3", "team_buff_4"]), _k("relic_active")],
 		"%s: shop (at your fountain or while dead)   %s (hold): scoreboard   %s: attack range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
 		"%s: center camera   %s: camera lock   Wheel: zoom" % [_k("center_camera"), _k("toggle_camera_lock")],
+		"%s (hold) or ally portrait: look at an ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
+				("   %s (hold): newest alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
-		menu_keys + "   %s: settings and key bindings" % _k("audio_settings"),
+		menu_keys + "Esc or %s: settings, key bindings, Leave Match and Quit To Desktop" % _k("audio_settings"),
 		"%s: send a playtest note (with a screenshot)   %s: hide controls" % [_k("playtest_note"), _k("toggle_controls")],
 	])
 
@@ -321,10 +343,33 @@ func _ks(list: Array) -> String:
 func _join_keys(keys: Array) -> String:
 	if keys.size() > 1 and keys.all(func(k): return k.begins_with("Ctrl+")):
 		return "Ctrl + " + _join_keys(keys.map(func(k): return k.substr(5)))
+	if keys.size() > 1 and keys.all(func(k): return k.begins_with("Alt+")):
+		return "Alt + " + _join_keys(keys.map(func(k): return k.substr(4)))
 	for run in [["1", "2", "3", "4", "5", "6"], ["F5", "F6", "F7", "F8"]]:
 		if keys.size() > 2 and keys == run.slice(0, keys.size()):
 			return "%s-%s" % [keys[0], keys[-1]]
 	return " ".join(keys) if keys.size() > 2 else "/".join(keys)
+
+
+## Puts the ally portraits where Settings > Camera > Portrait Position says:
+## a row just above the minimap, or a column on the left edge (below the
+## team buff and relic panels) or the right edge (between the kill feed and
+## the minimap).
+func _place_portraits() -> void:
+	if _portraits == null:
+		return
+	var place := Display.portrait_place
+	_portraits.vertical = place != "minimap"
+	var v := AllyPortraits.VSIZE
+	match place:
+		"left":
+			_anchor(_portraits, 0.0, 0.5, 0.0, 0.5, 12, -v.y / 2.0 + 40, 12 + v.x, v.y / 2.0 + 40)
+		"right":
+			_anchor(_portraits, 1.0, 0.5, 1.0, 0.5, -12 - v.x, -v.y / 2.0 - 24, -12, v.y / 2.0 - 24)
+		_:
+			var s := AllyPortraits.SIZE
+			var top := _minimap.offset_top if _minimap != null else -262.0
+			_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
 
 
 ## Keeps the kill feed just under the controls reminder, whatever its height,
@@ -341,6 +386,10 @@ func _place_feed() -> void:
 	if _minimap != null and _minimap.visible:
 		# The minimap's top edge, measured from the top of the window.
 		bottom = minf(bottom, screen.y + _minimap.offset_top - 10.0)
+	if _portraits != null and Display.portrait_place != "left" \
+			and (Display.camera_option("ally_portraits") or AllyPortraits.distress_call()):
+		# Ally portraits above the minimap or on the right edge: stop above them.
+		bottom = minf(bottom, screen.y * _portraits.anchor_top + _portraits.offset_top - 10.0)
 	bottom = minf(bottom, screen.y - 16.0)
 	# A tall controls reminder in a short window: pull the feed up over it
 	# rather than lose it, keeping room for at least two lines.
@@ -374,6 +423,7 @@ func _label(pos: Vector2, font_size: int) -> Label:
 
 
 func _process(_delta: float) -> void:
+	_update_range_preview()
 	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open()
 	if _help_keys_version != Keybinds.version:
 		_set_help_expanded(_help_expanded)
@@ -396,8 +446,8 @@ func _process(_delta: float) -> void:
 			_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
-		_recall.max_value = Champion.RECALL_TIME
-		_recall.value = Champion.RECALL_TIME - champ.recall_left
+		_recall.max_value = Champion.recall_time()
+		_recall.value = Champion.recall_time() - champ.recall_left
 	elif champ.is_channeling():
 		_recall.max_value = maxf(champ.channel_time, 0.01)
 		_recall.value = champ.channel_time - champ.channel_left
@@ -407,6 +457,9 @@ func _process(_delta: float) -> void:
 
 ## "Relic: Railcharge II" plus the active's state, or the loadout before a win.
 func _relic_text() -> String:
+	# No Relay gate on this mode (The Delta): no relics to win.
+	if champ.relic == null and not Game.mode_rules().relay_gate:
+		return ""
 	if champ.relic == null:
 		var names := PackedStringArray()
 		for r in champ.relic_loadout:
@@ -422,6 +475,12 @@ func _relic_text() -> String:
 
 ## 5v5: announce Salvage drone events in the feed.
 func _connect_team_systems() -> void:
+	# The capture objective (The Delta's Reactor, The Spire's Beacon). Offline
+	# only: online the server sends these lines as notices.
+	var reactor := Game.reactor()
+	if reactor != null and not reactor.visual_only:
+		reactor.opened.connect(func(): notice(CaptureReactor.open_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
+		reactor.captured.connect(func(t): notice(CaptureReactor.capture_notice(t, reactor.rules), Game.team_color(t)))
 	var ts = Game.team_systems
 	if ts == null:
 		return
@@ -465,27 +524,27 @@ func _on_minimap_clicked(p: Vector3) -> void:
 		cb.call(p)
 
 
-## Bond names over the ability bar: gold while active (or flashing when a
-## combo fires), dim otherwise.
+## Bond chips over the ability bar (ui/bond_bar.gd): gold while active,
+## flashing with a callout when a combo fires. Offline the rows come from
+## the match's Synergies; online from the server (NetChampion.bond_rows).
 func _update_bonds(delta: float) -> void:
 	if _bonds == null:
 		return
-	if Game.synergies == null:
-		_bonds.visible = false
-		return
-	var mine: Array = Game.synergies.bonds_of(champ)
-	_bonds.visible = not mine.is_empty()
-	if mine.is_empty():
-		return
+	var rows: Array = []
+	if Game.synergies != null:
+		rows = Game.synergies.hud_rows(champ)
+	elif champ != null and is_instance_valid(champ) and champ.get("bond_rows") is Array:
+		rows = champ.bond_rows
 	_combo_flash = maxf(0.0, _combo_flash - delta)
-	var parts := PackedStringArray()
-	var any_on := false
-	for b in mine:
-		var on: bool = b.on or (b.data.trigger == "combo" and _combo_flash > 0.0)
-		any_on = any_on or on
-		parts.append(("◆ " if on else "◇ ") + b.data.display_name)
-	_bonds.text = "   ".join(parts)
-	_bonds.modulate = Color(1.0, 0.82, 0.35) if any_on else Color(0.7, 0.72, 0.78, 0.8)
+	for r in rows:
+		var fires: int = int(r[3])
+		var seen: int = _bond_fires.get(r[0], -1)
+		_bond_fires[r[0]] = fires
+		if seen >= 0 and fires > seen:
+			_combo_flash = 1.2
+			notice("%s!" % r[0], BondBar.GOLD)
+			Audio.play_ui("ui_confirm", -4.0)
+	_bonds.show_rows(rows, _combo_flash)
 
 
 ## Opens the ping wheel around screen point `at`.
@@ -507,6 +566,20 @@ func ping_wheel_open() -> bool:
 
 ## World point under screen point `m` if it is over the minimap, else null
 ## (so a ping can be dropped on the minimap).
+## The ally whose portrait or off-screen arrow is under
+## screen point `m`, or null. Global abilities (Lagrange's W and R) aim there.
+func ally_under(m: Vector2):
+	if _portraits != null and _portraits.visible and _portraits.get_global_rect().has_point(m):
+		var i: int = _portraits._index_at(m - _portraits.get_global_rect().position)
+		if i >= 0:
+			return _portraits._allies()[i]
+	if _arrows != null:
+		for a in _arrows.arrows():
+			if m.distance_to(a.at) <= OffscreenArrows.RADIUS + 6.0:
+				return a.unit
+	return null
+
+
 func minimap_point(m: Vector2):
 	if _minimap == null or not _minimap.visible or not _minimap.get_global_rect().has_point(m):
 		return null
@@ -577,7 +650,9 @@ func playtest_note_open() -> bool:
 
 
 ## Online the note goes to the server, which adds the player, Voyager, map
-## and match time and saves it; offline it is saved on this computer.
+## and match time and saves it. Either way it is also saved on this computer
+## and posted to the Discord feedback channel (core/playtest_relay.gd), which
+## retries at the next launch if it couldn't send.
 func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 	_last_note_ms = Time.get_ticks_msec()
 	var details := {
@@ -587,8 +662,9 @@ func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 	if online:
 		var net := DedicatedServer.instance(get_tree())
 		if net.is_client():
-			net.send_playtest_note(text, jpg, details)
+			net.send_playtest_note(text, jpg, details.duplicate())
 			notice("Sending your playtest note...", DarkRelay.UI_LINE)
+			_save_note_copy(text, details, jpg, "online match")
 		else:
 			notice("Not connected: the playtest note wasn't sent.", Color(1.0, 0.6, 0.5))
 		return
@@ -603,8 +679,25 @@ func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 	var path := PlaytestReports.save(text, details, jpg)
 	if path == "":
 		notice("Couldn't save the playtest note.", Color(1.0, 0.6, 0.5))
+	elif FeedbackReport.webhook_url() != "":
+		notice("Playtest note saved and sent to the team.", DarkRelay.UI_LINE)
+		PlaytestRelay.kick(get_tree())
 	else:
 		notice("Playtest note saved in %s" % ProjectSettings.globalize_path(path.get_base_dir()), DarkRelay.UI_LINE)
+
+
+## Online: this computer's copy of a note the server also saves, so it can be
+## posted to Discord with what the client knows.
+func _save_note_copy(text: String, details: Dictionary, jpg: PackedByteArray, phase: String) -> void:
+	details["Player"] = PlayerProfile.player_name()
+	if champ != null and is_instance_valid(champ):
+		details["Voyager"] = champ.data.display_name
+		details["Team"] = Game.team_name(champ.team)
+	details["Map"] = Game.map_name()
+	details["Match time"] = PlaytestReports.clock_text(Game.match_time)
+	details["Phase"] = "post-game" if Game.game_over else phase
+	if PlaytestReports.save(text, details, jpg) != "":
+		PlaytestRelay.kick(get_tree())
 
 
 ## True while a button pressed on the minimap is still held (looking or
@@ -617,9 +710,12 @@ func minimap_busy() -> bool:
 ## controller doesn't steer the champion through the shop or item bar.
 func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
-	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker]:
+	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
+	# The Practice Range panel (ui/practice_panel.gd).
+	if Game.practice != null and Game.practice.panel != null and Game.practice.panel.mouse_over():
+		return true
 	return false
 
 
@@ -630,14 +726,28 @@ func _on_slot_left_clicked(slot: int) -> void:
 	_shop.open_slot(slot)
 
 
-## Right-click an item slot: sell it if the shop is open, otherwise open it.
+## Hovering an ability icon draws its range and shape on the ground around
+## your Voyager; moving off it (or the ability changing rank) redraws or clears it.
+func _update_range_preview() -> void:
+	var a: AbilityData = _panel.hovered_ability() if _panel != null else null
+	if _range_preview != null and (not is_instance_valid(_range_preview) or a == null or _range_preview.ability != a):
+		if is_instance_valid(_range_preview):
+			_range_preview.queue_free()
+		_range_preview = null
+	if a != null and _range_preview == null and Game.world != null and champ != null and is_instance_valid(champ):
+		_range_preview = AbilityRangePreview.new()
+		_range_preview.setup(champ, a)
+		Game.world.add_child(_range_preview)
+
+
+## Right-click an item slot: sell it if the shop is open, otherwise nothing.
 func _on_slot_right_clicked(slot: int) -> void:
 	if Game.game_over:
 		return
+	# Only sells while the shop is open: a stray right-click in a fight (a
+	# move order that lands on the grid) never pops the shop up.
 	if _shop.visible:
 		_shop.sell_slot(slot)
-	else:
-		_shop.open_slot(slot)
 
 
 ## An item was dragged onto another slot: swap them (an order, so it reaches

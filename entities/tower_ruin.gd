@@ -17,6 +17,13 @@ var holder := -1
 var tower: Tower = null
 ## What the current tower cost (for its kill gold).
 var paid := 0
+## The team whose tower first stood here.
+var origin_team := -1
+## Index in that team's map_info "core_towers" if this was a core tower, or -1.
+## When the team that lost a core tower recaptures it, the new tower guards
+## the core again (it takes the old tower's place in the core's
+## prerequisites). An enemy's tower here never does.
+var core_tower_index := -1
 var _label: Label3D
 var _ruin_model: Node3D
 var _base_model: Node3D
@@ -107,9 +114,27 @@ func _finish_recapture(champ, cell = null) -> void:
 	t.global_position = global_position
 	tower = t
 	holder = champ.team
+	_guard_core(t)
 	paid = cost
 	flips += 1
 	Game.emit_fx("ruin_recapture", champ, global_position, {"team": champ.team})
+
+
+## A core tower its own team recaptured shields the core again.
+func _guard_core(t: Tower) -> void:
+	if core_tower_index < 0 or t.team != origin_team:
+		return
+	var info = Game.map_info.get(origin_team)
+	if not (info is Dictionary and info.has("core_towers")):
+		return
+	var cts: Array = info["core_towers"]
+	if core_tower_index < cts.size():
+		# The core's prerequisite is this same array, so the core is gated again.
+		cts[core_tower_index] = t
+	var core = info.get("core")
+	if core != null and is_instance_valid(core) and core.alive and core.prerequisite is Array and core.prerequisite != cts \
+			and core_tower_index < core.prerequisite.size():
+		core.prerequisite[core_tower_index] = t
 
 
 ## Called when the recaptured tower here is destroyed: pays the destroying

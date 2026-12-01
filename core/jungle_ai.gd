@@ -11,7 +11,9 @@ extends BotAI
 ## chase after a while or at an enemy tower. With nothing up in the jungle
 ## soon, or while it is still too weak to clear a camp alone (it estimates
 ## the fight from both sides' damage and health), it helps out on the lane
-## nearest to it.
+## nearest to it. On Relay Prime it routes to the Overclock Sentinel buff camp
+## ahead of the others (bot_tuning camp_bonus) unless it still holds most of
+## the buff.
 ##
 ## The shared parts (shopping, recalling, skill points, team buffs, healing
 ## allies) come from BotAI. Positionless: any champion can be sent to the
@@ -114,10 +116,14 @@ func _think() -> void:
 		return
 	# Too hurt for any camp that is up: go heal rather than wander into a
 	# lane, where it would only get more hurt and miss camps for longer.
-	if hp_ratio < heal_before_lane_hp and not champ.at_fountain() and Game.match_time - _hurt_at > 2.0 and _camp_up():
+	var next = _next_camp()
+	# ...unless it is only a little hurt and a camp it can clear comes back
+	# soon: waiting there beats the walk back from the fountain.
+	var wait_instead: bool = hp_ratio >= tune.wait_for_camp_hp and next != null and not next.is_alive() \
+			and next.time_to_spawn() <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)
+	if hp_ratio < heal_before_lane_hp and not champ.at_fountain() and Game.match_time - _hurt_at > 2.0 and _camp_up() and not wait_instead:
 		champ.start_recall()
 		return
-	var next = _next_camp()
 	# Before the first camps spawn it waits at its first one: a level 1 jungle
 	# bot sent to a lane on the big map only gets hurt and comes back late.
 	var opening: bool = Game.match_time < opening_wait_until
@@ -174,6 +180,12 @@ func _own_side(p: Vector3) -> bool:
 func _can_take(c) -> bool:
 	if c.is_major and champ.level < major_camp_level:
 		return false
+	if _buff_held(c):
+		return false
+	# The buff camp is one tough monster: a weak bot loses most of a minute
+	# on it and has to back off empty-handed.
+	if _buff_id(c) != "" and champ.level < tune.buff_camp_level:
+		return false
 	if not _own_side(c.global_position) and champ.level < tune.far_side_level:
 		# Earlier when the enemy who farms there is busy elsewhere.
 		if champ.level < tune.counter_jungle_level or not _enemy_farmer_away(c.global_position):
@@ -208,14 +220,49 @@ func _enemy_farmer_away(p: Vector3) -> bool:
 
 ## How long a camp takes to reach and start on, in seconds, for routing:
 ## the walk (or the wait for it to spawn, whichever is longer), plus the
-## far-side cost, minus the bonus for a major camp.
+## far-side cost, minus the bonus for a major camp and for Relay Prime's
+## typed camps (bot_tuning camp_bonus: the Overclock Sentinel buff first).
 func _route_cost(c) -> float:
 	var t := maxf(_travel_time(c.global_position), c.time_to_spawn())
 	if not _own_side(c.global_position):
 		t += tune.far_side_seconds
 	if c.is_major:
 		t -= tune.major_camp_bonus
+	t -= camp_bonus(c)
+	# Between two camps about as far, the one worth more XP.
+	if c.data != null:
+		t -= tune.camp_xp_seconds * c.data.xp * c.data.count / 100.0
 	return t
+
+
+## Which kind of camp `c` is: its CampData file name without the extension
+## ("overclock_sentinel_camp", "raider_pack_camp", "scrap_scouts_camp",
+## "minor_camp", ...), or "" for data that isn't saved to a file. The file
+## name, not the model id, so a placeholder model still counts.
+static func camp_kind(c) -> String:
+	if c == null or not is_instance_valid(c) or c.data == null:
+		return ""
+	return c.data.resource_path.get_file().get_basename()
+
+
+## Seconds closer `c` counts as for routing (bot_tuning camp_bonus), from
+## bot_tuning camp_bonus_level on.
+func camp_bonus(c) -> float:
+	if champ.level < tune.camp_bonus_level:
+		return 0.0
+	return float(tune.camp_bonus.get(camp_kind(c), 0.0))
+
+
+## `c` is a buff camp (Overclock Sentinel) whose buff this bot still holds
+## for longer than bot_tuning buff_camp_hold_seconds.
+func _buff_held(c) -> bool:
+	var buff := _buff_id(c)
+	if buff == "":
+		return false
+	var field := "%s_time" % buff
+	if not field in champ:
+		return false
+	return float(champ.get(field)) > tune.buff_camp_hold_seconds
 
 
 ## A monster is fighting it.
@@ -256,14 +303,40 @@ func _can_clear(monsters: Array, data: CampData = null) -> bool:
 	# Weakest first: each one takes hp / mine seconds while all still alive hit back.
 	var order: Array = range(hps.size())
 	order.sort_custom(func(a, b): return hps[a] < hps[b])
+	# The Raider pack's Pack Frenzy: each kill speeds up the survivors' attacks.
+	var frenzy := RaiderBrain.FRENZY_ATTACK_SPEED if _camp_model(monsters, data) == "raider" else 0.0
 	var incoming := 0.0
 	for x in dps:
 		incoming += x
+	# A pulsing monster (the Overclock Sentinel) adds a stronger hit every few attacks.
+	var cd: CampData = data
+	for m in monsters:
+		if cd == null and is_instance_valid(m) and m.get("camp") != null and is_instance_valid(m.camp):
+			cd = m.camp.data
+	if cd != null and cd.pulse_every > 0:
+		incoming *= 1.0 + cd.pulse_damage_mult / float(cd.pulse_every)
 	var taken := 0.0
+	var kills := 0
 	for i in order:
-		taken += incoming * hps[i] / maxf(mine, 1.0)
+		taken += incoming * (1.0 + frenzy * kills) * hps[i] / maxf(mine, 1.0)
 		incoming -= dps[i]
+		kills += 1
 	return champ.hp - taken >= champ.max_hp * clear_health_margin
+
+
+## The buff `c` grants when cleared (CampData.buff_id), or "".
+func _buff_id(c) -> String:
+	var buff = c.data.get("buff_id") if c.data != null else null
+	return "" if buff == null else str(buff)
+
+
+## The model id of the camp `monsters` (or `data`) belong to, for camps with
+## their own behavior (entities/monster_brains.gd).
+func _camp_model(monsters: Array, data: CampData) -> String:
+	for m in monsters:
+		if is_instance_valid(m) and m.has_method("model_id"):
+			return m.model_id()
+	return data.model_id if data != null else ""
 
 
 ## The monster to hit next: the current camp's weakest monster while it is
@@ -404,6 +477,19 @@ func _cast_on_monster(m) -> bool:
 			"shield":
 				if champ.hp < champ.max_hp * 0.6 and dist < 4.0:
 					return champ.cast(k, champ.global_position)
+			"ram":
+				# A charge that hits on the way (Rover's Ram, Accretor's Roll):
+				# drive through the monster from close range.
+				if dist <= a.cast_range and dist > 1.0:
+					return champ.cast(k, m.global_position)
+			"fortify":
+				# Harden while a camp is hitting us (Accretor's Dense).
+				if champ.hp < champ.max_hp * 0.85 and dist < 4.0:
+					return champ.cast(k, champ.global_position)
+			"gather":
+				# Pull our own debris in through the monster (Accretor's Gather).
+				if dist <= a.cast_range and not Pickup.near(champ.global_position, a.cast_range, ["debris"], champ).is_empty():
+					return champ.cast(k, m.global_position)
 	return false
 
 
@@ -542,6 +628,9 @@ func _try_ward() -> bool:
 			spots.append(pits[k])
 	for p in spots:
 		var d := Game.flat_dist(champ.global_position, p)
+		# An allied ward already watches this pit: try the next one.
+		if _ally_ward_near(p, WARD_OVERLAP + 2.0):
+			continue
 		if d < best_d:
 			best_d = d
 			best = p

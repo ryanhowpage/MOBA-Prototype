@@ -9,7 +9,7 @@ from dataclasses import dataclass
 PURPOSES = {
     "updates": "Project updates from threads (the old PC poster's posts)",
     "builds": "New LIVE builds and launcher versions, with their patch notes",
-    "beta_builds": "New BETA builds and their patch notes (should be a testers-only channel)",
+    "beta_builds": "New DEV builds and their patch notes (should be a testers-only channel)",
     "feedback": "Channel archived to the mailbox for threads to read",
     "bot_log": "Errors and health warnings",
     "matches": "5v5 test-match sign-up board and match cards",

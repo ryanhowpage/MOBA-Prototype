@@ -1,0 +1,70 @@
+extends Node
+## Run headless with res://tests/snapshot_sight_caps.tscn.
+
+var failed := false
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	reparent(get_tree().root)
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	setup.mode = MatchSetup.Mode.CLASSIC
+	Game.picked_team_size = 5
+	Game.picked_champion = setup.blue_team[0]
+	get_tree().change_scene_to_file("res://main.tscn")
+	for i in 5:
+		await get_tree().process_frame
+	# Spawn a full wave immediately so both timing paths use the same units.
+	for team in Game.teams():
+		for lane in Game.lanes.size():
+			for kind in ["melee", "melee", "melee", "caster", "caster", "caster"]:
+				get_tree().current_scene._spawn_minion(kind, team, lane)
+	var owners := []
+	for u in Game.units:
+		u.set_meta("net_id", u.get_instance_id())
+		if u.is_champion:
+			owners.append(u)
+	_check(owners.size() == 10, "expected ten private-state recipients")
+	var server := DedicatedServer.new()
+	var player: Champion = Game.player
+	player.apply_sight_cap(2.34, 5.0)
+	for tick in 3:
+		server._build_tick_view()
+		for owner in owners:
+			var old := server._private_state(owner)
+			var caps := server._tick_sight_caps(owner.team)
+			var snapshot := server._private_state(owner, caps)
+			_check(snapshot.caps == old.caps, "caps differ for team %d on tick %d" % [owner.team, tick])
+		var sent := server._tick_sight_caps(player.team)
+		if tick == 0:
+			_check(sent.has(player.get_meta("net_id")), "active cap missing")
+			player.sight_cap_time = 0.0
+			_check(server._private_state(player).caps.is_empty(), "standalone lookup returned expired cap")
+			_check(not sent.is_empty(), "previous private delta mutated")
+		elif tick == 1:
+			_check(sent.is_empty(), "expired cap survived into the next tick")
+			player.apply_sight_cap(3.5, 5.0)
+	if "--profile" in OS.get_cmdline_user_args():
+		for cached in [false, true]:
+			var start := Time.get_ticks_usec()
+			for tick in 2000:
+				server._caps_by_team.clear()
+				for owner in owners:
+					if cached:
+						server._tick_sight_caps(owner.team)
+					else:
+						DedicatedServer._sight_caps(owner.team)
+			print("cached=%s units=%d usec/ten owners=%.2f" % [
+				cached, Game.units.size(), (Time.get_ticks_usec() - start) / 2000.0])
+	server.free()
+	print("FAIL" if failed else "PASS snapshot sight caps")
+	get_tree().quit(1 if failed else 0)
+
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		failed = true
+		push_error(message)

@@ -1,0 +1,198 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Ice Shard"
+kind = "skillshot"
+cooldown = 8.0
+mana_cost = 50.0
+damage = 70.0
+ap_ratio = 0.45
+damage_type = "energy"
+cast_range = 9.0
+speed = 20.0
+width = 0.7
+slow_pct = 0.3
+slow_duration = 1.5
+damage_per_rank = 35.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Coma Shell"
+kind = "shield"
+cooldown = 14.0
+mana_cost = 55.0
+damage = 80.0
+ap_ratio = 0.4
+duration = 3.0
+expire_slow_pct = 0.25
+expire_slow_radius = 2.5
+expire_slow_duration = 1.5
+damage_per_rank = 40.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Tail Spin"
+kind = "repulse"
+cooldown = 11.0
+mana_cost = 45.0
+damage = 50.0
+ap_ratio = 0.3
+damage_type = "energy"
+radius = 2.5
+knockback = 2.0
+speed = 14.0
+damage_per_rank = 30.0
+cooldown_per_rank = -0.75
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Long Burn"
+kind = "trail_charge"
+cooldown = 110.0
+mana_cost = 100.0
+damage = 120.0
+ap_ratio = 0.5
+damage_type = "energy"
+cast_range = 24.0
+speed = 20.0
+stun_duration = 1.0
+trail_duration = 4.0
+trail_width = 1.6
+trail_slow_pct = 0.45
+trail_slow_linger = 0.6
+damage_per_rank = 60.0
+stun_per_rank = 0.25
+cooldown_per_rank = -15.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Coma"
+description = "Moving 3 s in a straight line builds frost. Your next ability slows 25% more (an ability with no slow slows 25% for 1.5 s)."
+trigger = "always"
+effect = "momentum_frost"
+build_time = 3.0
+slow_pct = 0.25
+duration = 1.5
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Hailstorm"
+description = "Ice Shard goes through the first enemy and hits a second."
+ability_mods = {"Q": {"max_hits": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Long Shard"
+description = "Ice Shard reaches 12 m."
+ability_mods = {"Q": {"cast_range": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Permafrost"
+description = "Coma Shell's chill reaches 3.5 m."
+ability_mods = {"W": {"expire_slow_radius": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Thick Ice"
+description = "Coma Shell shields for 60 more."
+ability_mods = {"W": {"damage": 60.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Wide Spin"
+description = "Tail Spin reaches 3.3 m."
+ability_mods = {"E": {"radius": 0.8}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Snowball"
+description = "Tail Spin knocks enemies 3 m away."
+ability_mods = {"E": {"knockback": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Endless Tail"
+description = "Long Burn's frozen path lasts 6 s."
+ability_mods = {"R": {"trail_duration": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Glacier"
+description = "Long Burn stuns 0.5 s longer."
+ability_mods = {"R": {"stun_duration": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Comet"
+champion_class = "Engage"
+color_tint = Color(0.624, 0.890, 1.0, 1)
+color_mark = "waves"
+title = "The Long Tail"
+faction = "Drifter"
+lore = "A Drifter ice-hauler who rode a comet's tail through the nebula on a bet and came out the other side made of it. Comet still runs the long routes between outposts, and leaves a frozen wake wherever he goes."
+backstory = "Comet learned to haul ice from Oort, towing comet chunks in from the Icebelt for the stations' water tanks. He was always the one who took bets. On a dare, he rode a comet's tail through the thickest part of the nebula instead of going around, and came out the other side made of it: frost in his veins, a frozen wake behind him wherever he goes.\n\nHe still runs the long routes between outposts, faster than anyone with a tow line, because the tail carries him. Oort says he never listened, and is quietly proud. Goobler is his regular partner on the long hauls, and the two of them have a standing argument about whose ride is weirder."
+description = "Charging engage. Build frost by moving in a straight line (Coma), chill the front line with Ice Shard and Coma Shell, spin divers away with Tail Spin, and Long Burn across a fight to stun the first Voyager and freeze the path behind you."
+max_hp = 640.0
+hp_per_level = 102.0
+hp_regen = 1.8
+max_mana = 350.0
+mana_per_level = 25.0
+mana_regen = 3.8
+mana_regen_per_level = 0.18
+attack_damage = 58.0
+ad_per_level = 3.3
+attack_speed = 0.66
+attack_range = 1.4
+windup_fraction = 0.2
+projectile_speed = 0.0
+armor = 32.0
+armor_per_level = 4.5
+energy_resist = 32.0
+energy_resist_per_level = 1.75
+move_speed = 3.75
+skill_priority = PackedStringArray("Q", "W", "E")
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

@@ -2,8 +2,9 @@ class_name Minimap
 extends Control
 ## Top-down map of the lane in the corner of the screen: towers, cores,
 ## minions, champions and wards as team-colored marks, and a box showing what
-## the camera sees. Enemy units hidden by the fog of war are left off (once the
-## fog exists; until then everything is shown).
+## the camera sees. Ground your team can't see is shaded (ui/minimap_fog.gd),
+## and enemy units hidden by the fog of war are left off (once the fog exists;
+## until then everything is shown).
 ##
 ## Left-click or drag: move the camera there (CameraRig.peek_at).
 ## Alt + left-click (or V over it): ping that spot (core/player_controller.gd).
@@ -36,6 +37,9 @@ var _dragging_camera := false
 var _steering := false
 var _move_mark := Vector2.ZERO
 var _move_mark_left := 0.0
+## Shading over the ground the viewer's team can't see (ui/minimap_fog.gd).
+var _fog := MinimapFog.new()
+var _fog_on := false
 
 
 func _ready() -> void:
@@ -46,6 +50,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_move_mark_left = maxf(0.0, _move_mark_left - delta)
+	_fog_on = _fog.update(delta, world_half)
 	# A release outside the window (or a lost focus) never reaches _gui_input.
 	if _dragging_camera and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_end_camera_drag()
@@ -130,7 +135,9 @@ func _team_color(t: int) -> Color:
 ## Duck-typed so the minimap works with or without the fog of war.
 func _visible(u) -> bool:
 	if champ == null or not is_instance_valid(champ):
-		return true
+		# A spectator showing one team's vision sees that team's minimap.
+		var vt := Game.viewer_team()
+		return vt < 0 or Game.can_see(vt, u)
 	# A relay cell carrier shows on the enemy minimap.
 	if "carried_cell" in u and u.carried_cell != null:
 		return true
@@ -154,7 +161,16 @@ func _draw() -> void:
 		draw_polyline(outline, Color(DarkRelay.NEBULA, 0.6), 1.0)
 	# River (three-lane map): corner to corner.
 	elif not pits.is_empty():
-		var h := Game.map_half.x
+		var lay = Game.map_info.get("layout")
+		# The square's corners (Relay Prime's kite reaches further only at the bases).
+		var h: float = lay.map_half if lay != null else Game.map_half.x
+		if lay != null and lay.base_corner_pull > 0.0:
+			var kite := PackedVector2Array()
+			for p in Game.map_bounds:
+				kite.append(to_map(Vector3(p.x, 0, p.y)))
+			draw_colored_polygon(kite, Color(DarkRelay.HULL, 0.55))
+			kite.append(kite[0])
+			draw_polyline(kite, Color(DarkRelay.NEBULA, 0.6), 1.0)
 		var layout = Game.map_info.get("layout")
 		var rw: float = layout.river_width if layout != null else 10.0
 		draw_line(to_map(Vector3(-h, 0, -h)), to_map(Vector3(h, 0, h)), Color(DarkRelay.NEBULA, 0.35), rw * scale_x)
@@ -176,7 +192,7 @@ func _draw() -> void:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 	# Objective pits.
 	var pit_spots: Array = []
-	for key in ["salvage", "relay"]:
+	for key in ["salvage", "relay", "reactor"]:
 		if pits.has(key):
 			pit_spots.append(pits[key])
 	# 3v3v3: every drone pocket (the "salvage" spot is one of them).
@@ -190,16 +206,14 @@ func _draw() -> void:
 		for cell in Game.team_systems.cells:
 			if is_instance_valid(cell) and cell.carrier == null:
 				_diamond(to_map(cell.global_position), 4.0, cell.color())
-	# Jungle camps: a gold dot while the camp is up, a hollow ring while it waits.
+	# Jungle camps: a mark per camp kind (ui/camp_icons.gd), filled while up.
 	for camp in Game.map_info.get("camps", []):
 		if not is_instance_valid(camp):
 			continue
-		var c := to_map(camp.global_position)
-		var r := 3.0 if camp.is_major else 2.0
-		if camp.is_alive():
-			draw_circle(c, r, Color(Game.NEUTRAL_COLOR, 0.75))
-		else:
-			draw_arc(c, r, 0.0, TAU, 10, Color(Game.NEUTRAL_COLOR, 0.35), 1.0)
+		CampIcons.draw(self, to_map(camp.global_position), camp)
+	# Fog of war: unseen ground is shaded, under every mark.
+	if _fog_on and _fog.texture != null:
+		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false)
 	# Fountains.
 	for t in Game.teams():
 		var info: Dictionary = Game.map_info.get(t, {})

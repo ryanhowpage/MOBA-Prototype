@@ -5,7 +5,8 @@ extends Control
 ## joined by glowing connector lines. Each node shows its cost; parts you
 ## already own are framed green and say "owned" (and, like Shop prices them,
 ## an owned part is used whole, so its own parts are not shown). Left-click
-## a node to select that item, right-click to buy it.
+## a node to select that item, right-click to buy it. `highlight` frames one
+## part in bright white (the shop sets it to the part whose details are open).
 ##
 ## Everything comes from ItemData (recipe, cost, icon) and Shop.builds_into,
 ## so the tree follows item changes with no code changes, however many
@@ -29,9 +30,13 @@ const COL_OK := Color("4FE07A")
 const COL_GOLD := Color(1.0, 0.85, 0.35)
 const COL_LINE := Color(DarkRelay.UI_LINE, 0.9)
 const COL_DIM := Color(0.7, 0.72, 0.78)
+## Frame of the highlighted part: white, apart from the gold root and green owned parts.
+const COL_LIT := Color(0.96, 0.97, 1.0)
 
 var champ = null
 var item: ItemData = null
+## A part to frame in bright white, or null. Set it before show_item.
+var highlight: ItemData = null
 ## Width the tree lays out in. Nodes shrink when a wide recipe needs it.
 var layout_width := 300.0
 
@@ -202,8 +207,9 @@ func _caption(t: String, pos: Vector2) -> void:
 
 ## One icon node with its cost under it.
 func _node(it: ItemData, pos: Vector2, size: float, owned: bool, cost: String, is_root := false) -> void:
-	var col := COL_OK if owned else (DarkRelay.CRIT_ATTACK if is_root else DarkRelay.SIGNAL)
-	if _glow_tex != null and (is_root or owned):
+	var lit := highlight != null and it == highlight and not is_root
+	var col := COL_LIT if lit else (COL_OK if owned else (DarkRelay.CRIT_ATTACK if is_root else DarkRelay.SIGNAL))
+	if _glow_tex != null and (is_root or owned or lit):
 		var glow := TextureRect.new()
 		glow.texture = _glow_tex
 		glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

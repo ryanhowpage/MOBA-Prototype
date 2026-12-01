@@ -5,9 +5,18 @@ extends Unit
 
 var _range_ring: MeshInstance3D
 ## Set on a tower brought back online at a ruin (core/team_systems.gd). A
-## recaptured tower never gates the structures behind it.
+## recaptured tower doesn't gate lane structures behind it; a core tower its
+## own team recaptures guards the core again (TowerRuin._guard_core).
 var is_recaptured := false
 var ruin = null
+## Ramping shots on Voyagers (data/tower_rules.gd): stacks built by shots in
+## a row at Voyagers, shots since then at anything else, and when the last
+## Voyager shot went out. `shot_stage` is the stage of the shot being fired
+## (-1 for a shot at a non-Voyager), read by the projectile and its effects.
+var ramp_stacks := 0
+var _off_target_shots := 0
+var _last_voyager_shot_at := -100.0
+var shot_stage := -1
 ## Overloaded by a Power Cell: seconds left (bonus damage and range meanwhile).
 var overload_time := 0.0
 var _base_damage := 0.0
@@ -108,6 +117,10 @@ func _build_visual() -> void:
 	var reach := attack_range + radius
 	ring.inner_radius = reach - 0.06
 	ring.outer_radius = reach + 0.06
+	# A smooth circle: twice the default sides (the ring is flattened, so
+	# its cross-section needs few).
+	ring.rings = 128
+	ring.ring_segments = 6
 	_range_ring.mesh = ring
 	_range_ring.position.y = 0.03
 	_range_ring.scale.y = 0.05
@@ -169,6 +182,66 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	return super.take_damage(amount, source, kind)
 
 
+## Ramp stacks the next shot at a Voyager would use now (0 once the ramp
+## has fallen off). Bots read this to judge how dangerous the tower is.
+func ramp_stage() -> int:
+	var r := TowerRules.get_rules()
+	if Game.match_time - _last_voyager_shot_at > r.ramp_reset_time:
+		return 0
+	return ramp_stacks
+
+
+## True if this tower's next shot at a Voyager is at the cap and splashes.
+func splash_ready() -> bool:
+	return ramp_stage() >= TowerRules.get_rules().ramp_max_stage
+
+
+## Moves the ramp for a shot at `t`: a Voyager shot uses the current stage
+## and builds a stack (up to the cap); shots at anything else drop it after
+## ramp_reset_shots in a row; ramp_reset_time without a Voyager shot drops it.
+func _advance_ramp(t) -> void:
+	var r := TowerRules.get_rules()
+	ramp_stacks = ramp_stage()
+	if ramp_stacks == 0:
+		_off_target_shots = 0
+	if t != null and is_instance_valid(t) and t.is_champion:
+		shot_stage = ramp_stacks
+		ramp_stacks = mini(ramp_stacks + 1, r.ramp_max_stage)
+		_off_target_shots = 0
+		_last_voyager_shot_at = Game.match_time
+	else:
+		shot_stage = -1
+		_off_target_shots += 1
+		if _off_target_shots >= r.ramp_reset_shots:
+			ramp_stacks = 0
+			_off_target_shots = 0
+			_last_voyager_shot_at = -100.0
+
+
+func _release_attack(t) -> void:
+	_advance_ramp(t)
+	super._release_attack(t)
+	shot_stage = -1
+
+
+## The shot's ramp stage rides on its "attack" event (sound, online sync).
+func _attack_info(_t, info: Dictionary) -> void:
+	if shot_stage >= 0:
+		info["rs"] = shot_stage
+
+
+## The bolt carries the ramp stage (bigger and brighter) and, at the cap,
+## the splash.
+func _setup_projectile(p) -> void:
+	if shot_stage < 0:
+		return
+	var r := TowerRules.get_rules()
+	p.ramp_stage = shot_stage
+	if shot_stage >= r.ramp_max_stage:
+		p.splash_radius = r.splash_radius
+		p.splash_share = r.splash_share
+
+
 ## Towers deal a share of a minion's health instead of flat damage. Their
 ## shots are energy damage; the cannon share is scaled up to cancel its
 ## energy resist.
@@ -181,6 +254,8 @@ func _attack_damage_against(t) -> float:
 				return t.max_hp * 0.7
 			_:
 				return t.max_hp * 0.14 * (100.0 + t.energy_resist) / 100.0
+	if t != null and t.is_champion and shot_stage > 0:
+		return attack_damage * TowerRules.get_rules().ramp_mult(shot_stage)
 	return attack_damage
 
 

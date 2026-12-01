@@ -21,6 +21,7 @@ func _ready() -> void:
 	_test_leave_mid_turn()
 	_test_three_teams()
 	_test_double_turn()
+	_test_learned_policy()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -82,6 +83,44 @@ func _test_all_bots_5v5() -> void:
 			if c != null:
 				skipped = false
 	_check(skipped, "bot teams don't ban")
+
+
+## The learned bot draft: the shipped weights load and drive bot picks, a
+## strong Voyager is picked far more often, the floor keeps everyone's odds
+## above zero, and synergy and counter weights steer later picks.
+func _test_learned_policy() -> void:
+	_check(_rules.bot_learned_draft, "bots draft with the learned policy by default")
+	var shipped := LearnedDraft.load_from(_rules.bot_draft_weights)
+	_check(shipped != null and not shipped.strength.is_empty(), "learned draft weights load (%s batches)" % (shipped.batches if shipped != null else 0))
+	var d := _new(2, 5)
+	_check(d._learned != null, "the draft uses them")
+	d.start()
+	_run_out(d)
+	_check(d.is_done() and _all_unique(d), "an all-bot draft with learned weights finishes, every Voyager once")
+	var a: ChampionData = _pool[0]
+	var b: ChampionData = _pool[1]
+	var c: ChampionData = _pool[2]
+	var e: ChampionData = _pool[3]
+	var p := LearnedDraft.new()
+	p.strength = {LearnedDraft.id_of(a): 0.5}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var hits := 0
+	for i in 400:
+		if p.choose(_pool, [], [], rng) == a:
+			hits += 1
+	_check(hits > 400 * 3.0 / _pool.size(), "a strong Voyager is picked far more than an even share (%d of 400)" % hits)
+	var o := p.odds(_pool, [], [])
+	var lowest := 1.0
+	for x in o:
+		lowest = minf(lowest, x)
+	_check(lowest >= p.floor_share / _pool.size() - 0.0001, "every Voyager keeps at least the floor odds")
+	var ka := LearnedDraft.id_of(b)
+	var kc := LearnedDraft.id_of(c)
+	p.synergy = {(ka + "|" + kc) if ka < kc else (kc + "|" + ka): 0.4}
+	_check(p.score(c, [b], []) > p.score(c, [], []), "a good pair with a teammate scores higher")
+	p.counter = {kc + "|" + LearnedDraft.id_of(e): 0.4}
+	_check(p.score(c, [], [e]) > p.score(c, [], []), "countering an enemy pick scores higher")
 
 
 func _test_humans_5v5() -> void:

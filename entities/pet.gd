@@ -296,7 +296,12 @@ func _on_attack_landed(target, amount: float) -> void:
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 	var o = owner_champ
 	if o != null and is_instance_valid(o) and o.alive:
+		# Flagged so Starless items fire only on the owner's own hits.
+		if o.inventory != null:
+			o.inventory.pet_hit = true
 		o._on_damage_dealt(target, amount, kind)
+		if o.inventory != null:
+			o.inventory.pet_hit = false
 
 
 ## An ability ram (pet_leap): `amount` damage of the ability's type to `t`.
@@ -304,6 +309,10 @@ func ram(t, amount: float, a: AbilityData, first := true) -> void:
 	if not _valid_enemy(t):
 		return
 	face_point(t.global_position)
+	# A ram is the owner's ability hit, so it can fire pair synergy combos
+	# (Landing Party), before its own slow lands.
+	if Game.synergies != null and owner_champ != null and is_instance_valid(owner_champ):
+		Game.synergies.on_ability_hit(owner_champ, t)
 	Game.emit_fx("attack", self, null, {"target": t, "ranged": false, "empowered": true, "crit": false})
 	var dealt: float = t.take_damage(amount, self, a.damage_type_id() if a != null else DMG_KINETIC)
 	if a != null and a.slow_pct > 0.0 and a.slow_duration > 0.0 and is_instance_valid(t) and t.alive:

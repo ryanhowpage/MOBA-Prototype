@@ -33,6 +33,8 @@ var objective_timers: Array = []
 ## 5v5: the team buff strip from the server's private state
 ## (DedicatedServer._buff_state), drawn by ui/team_buff_bar.gd; {} elsewhere.
 var team_buffs: Dictionary = {}
+## Pair synergies from the server (Synergies.hud_rows), for the HUD.
+var bond_rows: Array = []
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
 var _move_wait := 0.0
 ## Where the last move order sent us (predicted locally), or null.
@@ -263,7 +265,7 @@ func current_move_speed() -> float:
 
 ## True when a move order would be walking us right now on the server.
 func can_predict_move() -> bool:
-	return predict_target != null and alive and attack_target == null and not dashing \
+	return predict_target != null and alive and attack_target == null and not dashing and not Game.paused \
 		and not is_stunned() and not in_stasis() and channel_left <= 0.0 and recall_left < 0.0 \
 		and move_speed > 0.0
 
@@ -272,7 +274,7 @@ func can_predict_move() -> bool:
 ## on the server (Unit._simulate chases until in range).
 func can_predict_chase() -> bool:
 	return attack_target != null and is_instance_valid(attack_target) and attack_target.alive \
-		and alive and not dashing and not is_stunned() and not in_stasis() \
+		and alive and not dashing and not is_stunned() and not in_stasis() and not Game.paused \
 		and channel_left <= 0.0 and recall_left < 0.0 and move_speed > 0.0 \
 		and not in_attack_range(attack_target)
 
@@ -298,7 +300,15 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
-	if not alive:
+	if not alive or orbit_windup > 0.0:
+		return
+	if beam_channel_left > 0.0:
+		# Channeling a beam roots us: the move steers the beam on the server,
+		# so nothing walks here.
+		_pending_move = Game.clamp_to_map(p)
+		predict_target = null
+		if _move_wait <= 0.0:
+			_flush_move()
 		return
 	attack_target = null
 	_ordered_usec = Time.get_ticks_usec()
@@ -387,6 +397,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 const CHARGE_ANSWER_GRACE := 0.5
 ## When we sent the press (usec), and whether the server accepted it.
 var _charge_sent_usec := 0
+var _charge_aim_sent_usec := 0
 var _charge_confirmed := false
 ## A release sent before the server's answer: [key, point], or [].
 var _release_unconfirmed: Array = []
@@ -404,6 +415,14 @@ func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	net.send_cast(key, target_point)
 	Audio.play_charge(self, key)
 	return true
+
+
+func update_charge_aim(point: Vector3) -> void:
+	super.update_charge_aim(point)
+	var now := Time.get_ticks_usec()
+	if net != null and charging_key != "" and now - _charge_aim_sent_usec >= 100000:
+		_charge_aim_sent_usec = now
+		net.rpc_charge_aim.rpc_id(1, charging_key, Vector2(point.x, point.z))
 
 
 func release_charge(target_point = null) -> bool:
@@ -524,6 +543,14 @@ func order_stat_point(index: int) -> bool:
 	if not can_buy_stat_point(index):
 		return false
 	net.send_stat_point(index)
+	return true
+
+
+func order_forge_pick(index: int) -> bool:
+	if index < 0 or index >= forge_offer.size():
+		return false
+	net.send_forge_pick(index)
+	forge_offer = []
 	return true
 
 

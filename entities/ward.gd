@@ -4,8 +4,9 @@ extends Unit
 ## it for its team until it expires. Its sight follows the terrain like any
 ## unit's (walls and rocks block it, and it sees into a static cloud only
 ## from inside it), so its ring on the ground shows the shape it really sees.
-## Enemies only see it when one of their units comes within its
-## reveal_radius, and it breaks after a few hits no matter how hard they are.
+## Enemies only see it with true sight (Null Buoy, Sweep Flare, Sweeper Lens,
+## Survey Drone), or within its reveal_radius if that is above 0 (0 by
+## default), and it breaks after a few hits no matter how hard they are.
 ## Breaking it shows the breaker to the ward's team for kill_reveal seconds.
 ## Minions, towers and abilities ignore it.
 ## Numbers come from the ward-slot item's effect_params (effect "ward").
@@ -31,7 +32,7 @@ func configure(t: int, placer, item: ItemData) -> void:
 	life = max_life
 	sight_radius = item.param("sight_radius", 9.0)
 	stealthed = true
-	reveal_radius = item.param("reveal_radius", 5.0)
+	reveal_radius = item.param("reveal_radius", 0.0)
 	max_hp = item.param("hits_to_kill", 3.0)
 	hp = max_hp
 	gold_value = int(item.param("kill_gold", 15.0))

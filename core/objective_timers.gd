@@ -1,7 +1,8 @@
 class_name ObjectiveTimers
 extends RefCounted
 ## Respawn timers for the neutral objectives a team can know about: the
-## major jungle camps, the Salvage drone pack and the Relay gate creature.
+## major jungle camps, the Salvage drone pack, the Relay gate creature and
+## The Delta's capture reactor.
 ## Read by the HUD (ui/objective_timers_panel.gd); online the server sends
 ## each player their team's list in the private state.
 ##
@@ -11,7 +12,7 @@ extends RefCounted
 ## announced to every team, so those timers are public.
 ##
 ## Each entry is a plain dictionary, so it can go over the wire as it is:
-## {"kind": "camp" | "drones" | "gate", "side": the camp's team side (-1 if
+## {"kind": "camp" | "drones" | "gate" | "reactor", "side": the camp's team side (-1 if
 ## none), "name": the camp's display name, "cell": the relay cell it drops
 ## ("" if none or it alternates), "at": the match second it comes back}.
 
@@ -29,9 +30,12 @@ static func known(team: int) -> Array:
 		if at > Game.match_time and not camp.is_alive():
 			out.append({"kind": "camp", "side": camp.side, "name": camp.data.display_name,
 				"cell": "" if camp.alternate_cells else camp.cell_kind, "at": ceilf(at)})
+	var reactor := Game.reactor()
+	if reactor != null and reactor.state != "ready":
+		out.append({"kind": "reactor", "side": -1, "name": reactor.rules.display_name, "cell": "", "at": ceilf(reactor.opens_at)})
 	var ts = Game.team_systems
 	if ts != null:
-		if ts.drone_timer > 0.0:
+		if ts.drone_timer > 0.0 and ts.drone_timer < INF:
 			out.append({"kind": "drones", "side": -1, "name": "Salvage drones", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})
 		if ts.gate_state == "reforming" and ts.gate_reform_at > Game.match_time:
 			out.append({"kind": "gate", "side": -1, "name": "Relay gate", "cell": "", "at": ceilf(ts.gate_reform_at)})

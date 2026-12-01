@@ -63,6 +63,45 @@ const MOTIFS := {
 	"static": {"tex": "square", "tex2": "bolt", "g": Vector3.ZERO, "size": 0.1, "life": 0.2, "speed": 2.4},
 	"grit": {"tex": "shard", "tex2": "dot", "dark2": true, "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.9, "speed": 2.8, "spin": true},
 	"slag": {"tex": "hex", "tex2": "smoke", "dark2": true, "g": Vector3(0, -2, 0), "size": 0.2, "life": 1.0, "speed": 1.4, "grow": 1.2},
+	"comet": {"tex": "flake", "tex2": "spark", "g": Vector3(0, -0.5, 0), "size": 0.15, "life": 0.7, "speed": 3.0, "spin": true, "damping": 2.0},
+	"field": {"tex": "chevron", "tex2": "dot", "g": Vector3.ZERO, "size": 0.18, "life": 0.7, "speed": 1.6, "radial": -4.0, "spin": true},
+	"survey": {"tex": "cross", "tex2": "dot", "g": Vector3(0, 0.2, 0), "size": 0.18, "life": 0.9, "speed": 0.8, "grow": 1.3},
+	# Capcom: comm-link chevrons rising like a signal.
+	"signal": {"tex": "chevron", "tex2": "dot", "g": Vector3(0, 1.2, 0), "size": 0.16, "life": 0.8, "speed": 1.2},
+	# Rover: low rolling dust clouds.
+	"dust": {"tex": "smoke", "tex2": "dot", "dark2": true, "g": Vector3(0, -1.0, 0), "size": 0.34, "life": 1.1, "speed": 1.7, "grow": 1.8, "damping": 1.2},
+	# Accretor: hull fragments pulled inward.
+	"accrete": {"tex": "shard", "tex2": "square", "g": Vector3.ZERO, "size": 0.15, "life": 0.8, "speed": 2.4, "spin": true, "radial": -4.0},
+	# Oort: drifting ice shards and flakes that hang in the air.
+	"icebelt": {"tex": "shard", "tex2": "flake", "g": Vector3(0, -0.4, 0), "size": 0.17, "life": 1.1, "speed": 1.3, "spin": true, "damping": 0.6},
+	# Gyre: cloud rings flung outward in a spin.
+	"storm": {"tex": "ring", "tex2": "smoke", "g": Vector3(0, 0.6, 0), "size": 0.22, "life": 0.9, "speed": 2.4, "radial": 2.5, "spin": true},
+	# Cinder: hot streaks of slag that fall fast.
+	"cinders": {"tex": "slash", "tex2": "spark", "g": Vector3(0, -3, 0), "size": 0.14, "life": 0.6, "speed": 4.2, "spin": true},
+	# Photon: fast prism shards of light. Albedo: broad white glare frames.
+	# Mirage: slow rising heat haze.
+	"prism": {"tex": "shard", "tex2": "star", "g": Vector3(0, 0.2, 0), "size": 0.13, "life": 0.45, "speed": 4.2, "spin": true},
+	"glare": {"tex": "frame", "tex2": "star", "g": Vector3.ZERO, "size": 0.26, "life": 0.5, "speed": 1.1, "grow": 2.2},
+	"haze": {"tex": "smoke", "tex2": "petal", "g": Vector3(0, 0.9, 0), "size": 0.24, "life": 1.3, "speed": 0.6, "damping": 1.0, "grow": 1.8},
+	# Tachyon: clock-tick frames and crosshairs that stall in the air.
+	"chrono": {"tex": "frame", "tex2": "cross", "g": Vector3.ZERO, "size": 0.16, "life": 0.6, "speed": 2.6, "spin": true, "damping": 2.5},
+	# Quasar: fast sparks jetting outward with bright star cores.
+	"jets": {"tex": "spark", "tex2": "star", "g": Vector3.ZERO, "size": 0.12, "life": 0.45, "speed": 6.0, "radial": 4.0},
+	# Solstice: slow-rising sun stars and frost-like moon flakes.
+	"solar": {"tex": "star", "tex2": "flake", "g": Vector3(0, 0.8, 0), "size": 0.2, "life": 1.1, "speed": 1.2, "spin": true, "grow": 1.3},
+	# Ansible: paired link glyphs drawn toward each other.
+	"entangle": {"tex": "link", "tex2": "dot", "g": Vector3.ZERO, "size": 0.17, "life": 0.7, "speed": 1.4, "radial": -2.5, "spin": true},
+	# Cadence: carrier chevrons riding out on rings.
+	"carrier": {"tex": "chevron", "tex2": "ring", "g": Vector3(0, 0.3, 0), "size": 0.18, "life": 0.6, "speed": 1.6, "grow": 1.8},
+	# Orrery: little worlds and orbit rings flung outward.
+	"orbits": {"tex": "dot", "tex2": "ring", "g": Vector3.ZERO, "size": 0.16, "life": 0.9, "speed": 1.1, "radial": 2.0},
+	# Roadmap Voyagers (BETA): Sable's night blades, Ferrite's iron filings,
+	# Redshift's red-shifted streaks.
+	"nightblade": {"tex": "slash", "tex2": "star", "g": Vector3(0, -0.3, 0), "size": 0.2, "life": 0.6, "speed": 2.4, "spin": true},
+	"filings": {"tex": "square", "tex2": "ring", "g": Vector3.ZERO, "size": 0.08, "life": 0.7, "speed": 2.0, "radial": -4.0, "spin": true},
+	# Lagrange: amber marker buoys that stop dead and hold station.
+	"moorings": {"tex": "plus", "tex2": "ring", "g": Vector3.ZERO, "size": 0.2, "life": 1.2, "speed": 1.4, "damping": 3.0, "grow": 0.8},
+	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -71,7 +110,7 @@ const GROUNDS := {"rings": 0, "hex": 1, "spokes": 2, "spiral": 3, "sigil": 4, "c
 ## Cast flashes.
 const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown"]
 ## Projectile heads.
-const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front"]
+const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity"]
 
 const SPRITES := ["ring", "frame", "square", "hex", "star", "petal", "flake", "bolt", "tri", "plus",
 	"link", "cross", "chevron", "slash", "eye"]
@@ -142,11 +181,73 @@ static func cast(ev: Dictionary) -> void:
 			whirl(root, rec, _scale(u))
 		"coil:W":
 			quake(root, rec, _scale(u), float(ev.get("dl", 0.25)))
+		"monolith:E":
+			if ak == "hook":
+				# DEV rework: a line skillshot (dress_shot draws the head).
+				gravity_hook_throw(root, rec, _scale(u))
+			else:
+				gravity_hook(root, rec, _ability_radius(u, "E", 4.0))
+		"monolith:W":
+			mass_shell(u, rec, _scale(u), float(ev.get("dur", 3.0)))
+			var sd := _w_speed_duration(u, 2.5)
+			if sd > 0.0:
+				speed_trail(u, sd)
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
 		dash_trail(u, rec)
 	match ak:
-		"dash", "engage_dash", "ally_dash":
+		"dash", "engage_dash", "ally_dash", "ram":
 			dash_trail(u, rec)
+		"target_shot":
+			# Long Haul (DEV rework): the targeting computer locks on. A
+			# reticle snaps shut on the enemy Voyager nearest the aim point
+			# and a thin lock line joins it to the gun; the homing slug
+			# itself is a SignalHop with the "lance" look.
+			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
+			var locked = lock_target(u, aim, float(ev.get("rng", 26.0)))
+			flash(root, Vector3(0.45, 1.1, 0), rec.color, 1.0, 0.2)
+			if locked != null:
+				var lr := spawn_root(Vector3(locked.global_position.x, 0.0, locked.global_position.z), 0.8)
+				if lr != null:
+					shock_ring(lr, Vector3(0, 1.0, 0), Color.WHITE, 1.4, 0.35, 0.05)
+					shock_ring(lr, Vector3(0, 0.06, 0), rec.accent, 1.1, 0.5, 0.08)
+				beam(origin + Vector3(0, 1.2, 0), locked.global_position + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.03)
+		"supply_drop":
+			# A beacon flare where the crate is called, or (Resupply) three
+			# columns of light around the caller.
+			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
+			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z).limit_length(ev.get("rng", 9.0))
+			var spot := Vector3(origin.x, 0.0, origin.z) + to
+			if ev.get("rng", 9.0) <= 0.01 or str(ev.get("st", "")).ends_with(":R"):
+				spot = Vector3(origin.x, 0.0, origin.z)
+			var drop := spawn_root(spot, 1.4)
+			if drop != null:
+				pillar(drop, Vector3.ZERO, rec.color, 9.0, 0.35, maxf(float(ev.get("dl", 0.75)), 0.5))
+				shock_ring(drop, Vector3(0, 0.05, 0), rec.accent, 1.4, maxf(float(ev.get("dl", 0.75)), 0.5), 0.08)
+		"sight_boost":
+			# A radar sweep rolling out from the caller.
+			shock_ring(root, Vector3(0, 0.08, 0), rec.color, 6.0, 0.9, 0.08)
+			shock_ring(root, Vector3(0, 0.12, 0), rec.accent, 3.5, 0.6, 0.05)
+		"fortify":
+			aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), "shield")
+		"gather":
+			# Debris rushing in: a ring collapsing onto the caster.
+			collapse_ring(root, Vector3(0, 0.1, 0), rec.color, maxf(float(ev.get("rng", 8.0)), 2.0), 0.45, 0.12)
+		"anchor":
+			# The drill bites: a column punching down and a crack ring.
+			pillar(root, Vector3.ZERO, rec.accent, 3.0, 0.5, maxf(float(ev.get("dl", 0.5)), 0.4))
+		"slip", "mark_step", "rail_slide":
+			# Slip, Step and Rail Slide: dashes with their Voyager's trail.
+			dash_trail(u, rec)
+		"nightfall":
+			# Dead of Night: a dark ring rolls out as far as it reaches.
+			var r := _ability_radius(u, "R", 10.0)
+			shock_ring(root, Vector3(0, 0.06, 0), rec.color, r, 0.6, 0.16)
+			shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r * 0.55, 0.45, 0.06)
+			nova(root, Vector3(0, 1.0, 0), rec.accent, 1.4, 0.5)
+		"light_delay":
+			# Light Delay: a thin red line to the marked Voyager.
+			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
+			beam(origin + Vector3(0, 1.2, 0), aim + Vector3(0, 1.0, 0), rec.color, 0.4, 0.05)
 		"blink":
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z)
@@ -156,7 +257,7 @@ static func cast(ev: Dictionary) -> void:
 				nova(arrive, Vector3(0, 1.0, 0), rec.color, 1.3, 0.4)
 				burst(arrive, Vector3(0, 1.0, 0), rec, 1.0)
 				shock_ring(arrive, Vector3.ZERO, rec.accent, 1.8, 0.4)
-		"shield", "empower", "haste", "stasis", "cleanse":
+		"shield", "empower", "haste", "stasis", "cleanse", "replay", "dual_stance":
 			aura(u, rec, clampf(ev.get("dur", 1.5), 0.8, 2.5), ak)
 		"reveal":
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
@@ -166,6 +267,12 @@ static func cast(ev: Dictionary) -> void:
 				shock_ring(land, Vector3.ZERO, rec.color, 2.0, 0.5)
 		"revive":
 			pillar(root, Vector3.ZERO, rec.accent, 6.0, 1.0, 0.9)
+		"flashover":
+			# Online the trails are drawn copies: flare them here (offline the
+			# simulation's own trails flared when it fired).
+			for t in TrailZone.of(u):
+				if t.visual_only:
+					t.ignite()
 
 
 ## A buff landing on `ev.unit` from `ev.src` (shields, heals, haste, stasis,
@@ -173,6 +280,11 @@ static func cast(ev: Dictionary) -> void:
 static func buff(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
+		return
+	if ev.get("e", "") in ["healed", "buffed"] and FxCatalog.RECIPES.has(str(ev.get("st", "")) + "/heal"):
+		# An ability with its own heal cue (Cutting Torch Dash's pass heal,
+		# sent as "healed" or "buffed").
+		heal_cue(u, FxCatalog.recipe(str(ev.st) + "/heal"), ev.get("tgt"))
 		return
 	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
 	var src = ev.get("src")
@@ -240,6 +352,9 @@ static func impact(ev: Dictionary) -> void:
 		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	burst(root, Vector3.ZERO, rec, 0.7 * sc)
+	if ev.get("st", "") == "monolith:E" and ev.get("ak", "") == "hook" and u.get("is_champion") == true:
+		# Gravity Hook caught a Voyager: the pull and Monolith's lunge.
+		gravity_hook_pull(ev.get("src"), u)
 	if ev.get("e", "") == "spell_hit":
 		var src = ev.get("src")
 		if _ok(src):
@@ -253,6 +368,12 @@ static func passive(ev: Dictionary) -> void:
 	if not _ok(u):
 		return
 	var pe: String = ev.get("pe", "")
+	if pe.begins_with("horizon_tick_"):
+		var aura = u.find_child("EventHorizon", true, false)
+		var target = ev.get("tgt")
+		if u.puppet and aura != null and is_instance_valid(target):
+			aura._inside[target] = float(clampi(pe.get_slice("_", 2).to_int() - 1, 0, 3))
+		return
 	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.get("st", ""), pe))
 	var sc := _scale(u)
 	var root := attach_root(u, 1.4)
@@ -261,6 +382,18 @@ static func passive(ev: Dictionary) -> void:
 	if pe == "charged_off":
 		root.queue_free()
 		return
+	# Roadmap Voyagers (visuals/beam_fx.gd): Tachyon's Pre-fire tracer,
+	# Quasar's Feed charges and Solstice's stance changes.
+	match pe:
+		"prefire":
+			BeamFx.prefire(u, ev.get("tgt"), rec)
+			return
+		"feed_core", "core_full", "core_spent":
+			BeamFx.feed(u, pe, rec, root)
+			return
+		"day", "night", "dual":
+			BeamFx.stance(u, pe, root)
+			return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
@@ -284,6 +417,39 @@ static func passive(ev: Dictionary) -> void:
 			burst(hit, Vector3.ZERO, rec, 0.5)
 
 
+## A heal cue on `u` in recipe `rec`'s colors (Shear's Molten Edge and
+## Cutting Torch Dash heals): if `from` is a unit (whoever the heal came
+## off), a thin streak of molten drops runs from it into `u`; then a warm
+## ring at the feet and pale "+" glints rising off the body. `size` scales
+## the whole cue (small for heals that fire often).
+static func heal_cue(u, rec: Dictionary, from = null, size := 1.0) -> void:
+	if not _ok(u):
+		return
+	var sc := _scale(u) * size
+	var root := attach_root(u, 1.2)
+	if root == null:
+		return
+	if _ok(from) and from != u:
+		var a: Vector3 = from.global_position + Vector3(0, 1.0 * _scale(from), 0)
+		var b: Vector3 = u.global_position + Vector3(0, 1.0 * _scale(u), 0)
+		beam(a, b, rec.color, 0.25, 0.05 * size + 0.02)
+		var drops := spawn_root(a, 0.8)
+		if drops != null:
+			var to := b - a
+			particles(drops, {"tex": "dot", "col": rec.color, "amount": int(6 + 6 * size), "life": 0.35,
+				"speed": to.length() / 0.35, "dir": to.normalized(), "spread": 6.0, "size": 0.09 * size + 0.03,
+				"once": true, "explosive": 0.6, "world": true})
+	shock_ring(root, Vector3(0, 0.06, 0), rec.color, 1.1 * sc, 0.5, 0.06 + 0.05 * size)
+	if size >= 1.0:
+		# The bigger heals (a pass heal) also flare up the body.
+		nova(root, Vector3(0, 1.0 * _scale(u), 0), rec.color, 0.8 * sc, 0.45)
+	var s := {"tex": "plus", "col": rec.accent, "pos": Vector3(0, 0.6 * _scale(u), 0), "amount": int(4 + 8 * size),
+		"life": 0.8, "speed": 1.2, "dir": Vector3.UP, "spread": 30.0, "size": 0.3 * sc, "once": true,
+		"sphere": 0.35 * _scale(u)}
+	particles(root, s)
+	flash(root, Vector3(0, 1.0 * _scale(u), 0), rec.accent, 0.7 * sc, 0.25)
+
+
 ## The looks of reworked passives that do more than flash on the Voyager
 ## (BETA reworks): Chorus's two chords, Ballast's Second Haul cleave,
 ## Corvid's Flock Mark pop shield and Keel's Full Escort hand-off. `pe` is the
@@ -293,6 +459,28 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 	var p = u.data.passive if u.get("data") != null and u.data != null else null
 	var t = ev.get("tgt")
 	match pe:
+		"molten_heal":
+			# Shear's Molten Edge heal: molten drops drawn from the cut back
+			# into Shear, and a small warm heal glint (fires on every hit,
+			# so it stays small).
+			root.queue_free()
+			heal_cue(u, rec, t, 0.6)
+			return true
+		"route_toll", "decoy_feedback":
+			# Meridian's Toll and Mirage's Feedback tick on the enemy, not on
+			# the Voyager (who may be far away): a small spark on whoever paid.
+			root.queue_free()
+			if _ok(t):
+				var tsc := _scale(t)
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * tsc, 0), 0.8)
+				if hit != null:
+					flash(hit, Vector3.ZERO, rec.color, 0.7 * tsc, 0.2)
+					burst(hit, Vector3.ZERO, rec, 0.4)
+				if pe == "route_toll":
+					var g := spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 0.6)
+					if g != null:
+						shock_ring(g, Vector3(0, 0.06, 0), rec.accent, 0.8 * tsc, 0.3, 0.06)
+			return true
 		"shield_allies":
 			# Resonance: a consonant ring rolls out as far as it shields, and a
 			# hex shell closes over Chorus.
@@ -347,11 +535,77 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.1, 0), rec.accent, 0.3, 0.07)
 			nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.6, 1.0)
 			return true
+		"marks":
+			# Sable's Mark: a thin blade-flash on the enemy for each new mark
+			# (StatusFx keeps the pips); nothing on Sable herself.
+			if _ok(t) and int(ev.get("n", 0)) > 0:
+				var hit := spawn_root(t.global_position + Vector3(0, 1.6 * _scale(t), 0), 0.5)
+				if hit != null:
+					flash(hit, Vector3.ZERO, rec.color, 0.45 + 0.15 * float(ev.get("n", 1)), 0.2)
+			root.queue_free()
+			return true
+		"detonate":
+			# A full set of marks detonates: a white-blue starburst on the target.
+			if _ok(t):
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
+				if hit != null:
+					nova(hit, Vector3.ZERO, rec.color, 1.3, 0.4)
+					burst(hit, Vector3.ZERO, rec, 1.0)
+			flash(root, Vector3(0.4 * sc, 1.0 * sc, 0), rec.accent, 0.6 * sc, 0.2)
+			return true
+		"magnetized":
+			# Ferrite's magnetize: filings snap onto the enemy.
+			if _ok(t):
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 0.7)
+				if hit != null:
+					var s := motif_spec(rec, "burst", 0.7, true)
+					particles(hit, s)
+					shock_ring(hit, Vector3.ZERO, rec.color, 0.9, 0.35, 0.06)
+			root.queue_free()
+			return true
+		"repel":
+			# Polarity Shield: a spark jumps from Ferrite to the magnetized attacker.
+			if _ok(t):
+				beam(u.global_position + Vector3(0, 1.1, 0), t.global_position + Vector3(0, 1.0, 0), rec.color, 0.25, 0.08)
+			shock_ring(root, Vector3.ZERO, rec.accent, 1.0 * sc, 0.3)
+			return true
+		"afterimage", "image_swap":
+			# Redshift's Lag: a pink streak from where her image stands to her.
+			if _ok(t):
+				beam(t.global_position + Vector3(0, 1.0, 0), u.global_position + Vector3(0, 1.0, 0), rec.color, 0.3, 0.06)
+				var g := spawn_root(t.global_position + Vector3(0, 0.05, 0), 0.5)
+				if g != null:
+					shock_ring(g, Vector3.ZERO, rec.accent, 0.9, 0.35, 0.05)
+			if pe == "image_swap":
+				nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 0.9 * sc, 0.35)
+			return true
+		"image_pop":
+			# An attack wasted on the afterimage: it shatters into streaks.
+			if _ok(t):
+				var hit := spawn_root(t.global_position + Vector3(0, 1.0, 0), 0.8)
+				if hit != null:
+					flash(hit, Vector3.ZERO, rec.color, 1.2, 0.25)
+					burst(hit, Vector3.ZERO, rec, 1.0)
+			root.queue_free()
+			return true
 		"spellblade":
 			# Fixation charges: violet glass crawls up the arm in a quick spiral
 			# and flares at the hand (StatusFx "spellblade" holds the glow).
 			spiral(root, rec, sc)
 			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.accent, 0.8 * sc, 0.25)
+			return true
+		"double_shot":
+			# Courier's Rhythm charges: the rail coils on the gun arm spin up
+			# with a cyan flash at the muzzle (StatusFx "rhythm" holds it).
+			spiral(root, rec, sc * 0.8)
+			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.accent, 0.6 * sc, 0.2)
+			return true
+		"double_shot_fire":
+			# The second shot leaves: a muzzle flash and a thin rail streak to
+			# the target (the round itself is the synced projectile).
+			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.color, 0.7 * sc, 0.15)
+			if _ok(t):
+				beam(u.global_position + Vector3(0, 1.1, 0), t.global_position + Vector3(0, 1.0, 0), rec.accent, 0.18, 0.035)
 			return true
 		"spellblade_hit":
 			# The charged hit: a glass blade cracks across the target and
@@ -493,6 +747,16 @@ static func passive_idle(champ, key: String) -> Node3D:
 	s["pos"] = Vector3(0, 0.1, 0)
 	s["col"] = Color(rec.color, 0.55)
 	particles(root, s)
+	if key == "passive:monolith" and champ.get("data") != null and champ.data.passive != null \
+			and float(champ.data.passive.slow_aura_radius) > 0.0:
+		# Event Horizon: the stacking slow aura (DEV rework).
+		var eh := EventHorizon.new()
+		eh.name = "EventHorizon"
+		eh.champ = champ
+		eh.radius = float(champ.data.passive.slow_aura_radius)
+		eh.rec = FxCatalog.recipe("passive:monolith/event_horizon")
+		eh.position = Vector3(0, 0.0, 0)
+		root.add_child(eh)
 	return root
 
 
@@ -550,11 +814,12 @@ static func dress_shot(shot) -> void:
 	if m != null:
 		flash(m, Vector3.ZERO, rec.accent, minf(w * 2.2, 3.0), 0.2)
 	var kind: String = shot.ability.kind if shot.ability != null else ""
-	if kind in ["hook", "grapple"] or rec.shape == "claw":
+	if kind in ["hook", "grapple"] or rec.shape in ["claw", "singularity"]:
 		var tether := Tether.new()
 		tether.shot = shot
 		tether.caster = shot.caster
-		tether.color = rec.accent
+		# Gravity Hook's line is violet, not its white-hot accent.
+		tether.color = rec.color.lerp(rec.accent, 0.35) if rec.shape == "singularity" else rec.accent
 		spawn_into_world(tether, shot.global_position)
 
 
@@ -652,6 +917,8 @@ static func dress_area(area) -> void:
 	tel.mat = ground_decal(tel, Vector3.ZERO, rec, area.radius, STUN_EDGE if stuns else DAMAGE_EDGE, rec.ground if rec.ground != "" else "rings")
 	mark_zone(tel.mat, area.team, area.ability)
 	tel.mat.set_shader_parameter("progress", 0.0)
+	if area.fx_style == "monolith:R":
+		singularity_drag(tel, rec, area.radius, area.delay)
 	var s := motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [area.radius * 0.85, area.radius]
 	s["radial"] = -area.radius * 2.2
@@ -695,6 +962,10 @@ static func area_land(area) -> void:
 ## the caster's team color) fading in over the delay, and its motif drifting
 ## inside for as long as it lasts.
 static func dress_field(field) -> void:
+	if field.fx_style == "monolith:Q/well":
+		# Field position is assigned after add_child, both locally and on puppets.
+		_dress_grav_well.call_deferred(field)
+		return
 	var rec := FxCatalog.recipe(field.fx_style, "field")
 	var r: float = field.ability.radius
 	var z := FieldGlow.new()
@@ -822,6 +1093,266 @@ static func whirl(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	shock_ring(root, waist, rec.accent, 2.2, 0.3, 0.06)
 
 
+## `key`'s radius for Voyager `u` (its learned rank, talents included),
+## or `fallback` when it can't be read (a puppet without abilities).
+static func _ability_radius(u, key: String, fallback: float) -> float:
+	var ab = u.get("abilities")
+	if ab is Dictionary and ab.has(key) and ab[key] != null:
+		return float(ab[key].radius)
+	return fallback
+
+
+## Gravity Hook: a violet ring contracts at the caught Voyager.
+static func gravity_hook(root: Node3D, rec: Dictionary, r: float) -> void:
+	var s := motif_spec(rec, "aura", 1.0)
+	s["ring"] = [r * 0.9, r]
+	s["ring_axis"] = Vector3.UP
+	s["pos"] = Vector3(0, 0.5, 0)
+	s["radial"] = -r * 9.0
+	s["speed"] = 0.0
+	s["gravity"] = Vector3.ZERO
+	s["life"] = 0.3
+	s["once"] = true
+	s["amount"] = clampi(int(r * 12.0), 24, 64)
+	var p := particles(root, s)
+	p.tangential_accel_min = 18.0
+	p.tangential_accel_max = 18.0
+	collapse_ring(root, Vector3(0, 0.08, 0), rec.accent, r, 0.3, 0.12)
+	flash(root, Vector3(0, 0.9, 0), rec.color.darkened(0.3), 1.1, 0.35)
+
+
+## Mass Shell (Monolith's W): hexagonal plates lock around him for the
+## shield's length; the burst when it runs out is shell_burst below.
+static func mass_shell(u, rec: Dictionary, sc: float, _dur: float) -> void:
+	var root := spawn_root(u.global_position, 0.6)
+	if root == null:
+		return
+	nova(root, Vector3(0, 1.0 * sc, 0), rec.accent, 1.3 * sc, 0.4, 1.0)
+	var s := motif_spec(rec, "aura", sc, true)
+	s["ring"] = [1.1 * sc, 1.25 * sc]
+	s["radial"] = -2.0
+	s["speed"] = 0.3
+	s["life"] = 0.35
+	s["once"] = true
+	s["amount"] = 18
+	particles(root, s)
+
+
+## Mass Shell bursting as it runs out: the plates blow outward in a hard
+## hexagonal shockwave out to the burst's reach.
+static func shell_burst(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	if not _ok(u):
+		return
+	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
+	var sc := _scale(u)
+	var root := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 0.9)
+	if root == null:
+		return
+	nova(root, Vector3(0, 1.0 * sc, 0), rec.accent, 2.0 * sc, 0.3, 1.0)
+	shock_ring(root, Vector3(0, 0.1, 0), rec.color, 3.0, 0.35, 0.18)
+	var b := motif_spec(rec, "burst", sc, true)
+	b["pos"] = Vector3(0, 1.0 * sc, 0)
+	b["tex"] = "shard"
+	b["amount"] = 26
+	b["speed"] = 6.0
+	particles(root, b)
+
+
+## Singularity charging (Monolith's R): two spiral arms of motes wind in
+## from the rim to the center for the whole charge, showing the drag pull.
+static func singularity_drag(parent: Node3D, rec: Dictionary, r: float, delay: float) -> void:
+	for accent in [false, true]:
+		var s := motif_spec(rec, "aura", 1.0, accent)
+		s["ring"] = [r * 0.8, r]
+		s["ring_axis"] = Vector3.UP
+		s["pos"] = Vector3(0, 0.25, 0)
+		s["radial"] = -r * 2.4
+		s["speed"] = 0.0
+		s["gravity"] = Vector3.ZERO
+		s["life"] = clampf(delay, 0.4, 1.0)
+		s["amount"] = clampi(int(r * 10.0), 16, 48)
+		var p := particles(parent, s)
+		var turn := 9.0 if accent else -9.0
+		p.tangential_accel_min = turn
+		p.tangential_accel_max = turn
+
+
+## Gravity Hook thrown (Monolith's E as a line skillshot, DEV rework): space
+## dimples at his hand as the singularity head leaves it. The head, tether
+## and ground streak are dress_shot's; the catch is gravity_hook_pull.
+static func gravity_hook_throw(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
+	var hand := Vector3(0, 1.0 * sc, 0)
+	var s := motif_spec(rec, "burst", sc, true)
+	s.erase("sphere")
+	s["ring"] = [0.7 * sc, 0.8 * sc]
+	s["ring_axis"] = Vector3.UP
+	s["pos"] = hand
+	s["radial"] = -8.0
+	s["speed"] = 0.0
+	s["gravity"] = Vector3.ZERO
+	s["life"] = 0.25
+	s["amount"] = 16
+	particles(root, s)
+	flash(root, hand, rec.color.darkened(0.2), 0.9 * sc, 0.25)
+	collapse_ring(root, Vector3(0, 0.06, 0), rec.accent, 1.2 * sc, 0.25, 0.08)
+
+
+## Gravity Hook catching an enemy Voyager: the tether snaps taut, the target
+## is dragged toward Monolith in a violet streak with space folding in around
+## it, and Monolith lunges the other way with his own trail. Drawn from the
+## hook's hit (impact), so it plays online for puppets too; Astra's code may
+## also call it directly, but only once per catch.
+static func gravity_hook_pull(caster, target) -> void:
+	if not _ok(caster) or not _ok(target):
+		return
+	var rec := FxCatalog.recipe("monolith:E", "hook")
+	var lunge := FxCatalog.recipe("monolith:E/lunge", "hook")
+	var tsc := _scale(target)
+	var csc := _scale(caster)
+	# The taut line, a hard flash where it bit, and a ring folding in on them.
+	beam(caster.global_position + Vector3(0, 1.0 * csc, 0), target.global_position + Vector3(0, 1.0 * tsc, 0), rec.accent, 0.3, 0.09)
+	var bite := spawn_root(target.global_position + Vector3(0, 1.0 * tsc, 0), 0.8)
+	if bite != null:
+		flash(bite, Vector3.ZERO, rec.accent, 1.2 * tsc, 0.2)
+		var fold := motif_spec(rec, "burst", tsc)
+		fold.erase("sphere")
+		fold["ring"] = [0.9 * tsc, 1.1 * tsc]
+		fold["ring_axis"] = Vector3.UP
+		fold["radial"] = -9.0
+		fold["speed"] = 0.0
+		fold["gravity"] = Vector3.ZERO
+		fold["life"] = 0.3
+		fold["amount"] = 22
+		particles(bite, fold)
+	var g := spawn_root(Vector3(target.global_position.x, 0.0, target.global_position.z), 0.6)
+	if g != null:
+		collapse_ring(g, Vector3(0, 0.06, 0), rec.color, 1.4 * tsc, 0.35, 0.12)
+	# The pull: a streak riding the target while it is dragged in.
+	var pull := Follow.new()
+	pull.target = target
+	pull.offset = Vector3(0, 0.8 * tsc, 0)
+	pull.max_time = 0.45
+	pull.linger = 0.6
+	if spawn_into_world(pull, target.global_position + pull.offset):
+		var t := motif_spec(rec, "trail", 1.1 * tsc)
+		t["amount"] = 36
+		t["radial"] = 0.0
+		particles(pull, t)
+		var t2 := motif_spec(rec, "trail", 0.9 * tsc, true)
+		t2["amount"] = 18
+		particles(pull, t2)
+		pull.add_child(sprite(Color(rec.color, 0.8), 1.1 * tsc, "dot", Vector3.ZERO))
+	# The lunge: Monolith's own trail for the short dive toward the target.
+	var dive := Follow.new()
+	dive.target = caster
+	dive.offset = Vector3(0, 0.6 * csc, 0)
+	dive.max_time = 0.45
+	dive.linger = 0.7
+	if spawn_into_world(dive, caster.global_position + dive.offset):
+		var d := motif_spec(lunge, "trail", 1.3 * csc)
+		d["amount"] = 40
+		particles(dive, d)
+		var d2 := motif_spec(lunge, "trail", 1.0 * csc, true)
+		d2["amount"] = 20
+		particles(dive, d2)
+		dive.add_child(sprite(lunge.color, 1.2 * csc, "dot", Vector3.ZERO))
+	var push := spawn_root(Vector3(caster.global_position.x, 0.0, caster.global_position.z), 0.6)
+	if push != null:
+		shock_ring(push, Vector3(0, 0.05, 0), lunge.accent, 1.3 * csc, 0.3, 0.1)
+
+
+## Event Horizon tiers: the passive's slow on one enemy (0.10 to 0.25) as
+## 0 (outside) to 4 (the 25% cap). Shared by the aura and the tests.
+static func event_horizon_tier(slow_pct: float) -> int:
+	if slow_pct <= 0.001:
+		return 0
+	return clampi(int(round((slow_pct - 0.10) / 0.05)) + 1, 1, 4)
+
+
+## Grav Well's lingering well (Monolith's Q, DEV rework): after the slam, a
+## vortex stays on the ground for `duration` seconds with a dotted slow rim
+## (mark_zone), motes spiralling in, then fades. The replicated field owns its timing.
+static func grav_well(pos: Vector3, team: int, ability, radius: float, duration := 1.5) -> Node3D:
+	var rec := FxCatalog.recipe("monolith:Q/well", "area")
+	var w := GravWell.new()
+	w.duration = maxf(duration, 0.1)
+	if not spawn_into_world(w, Vector3(pos.x, 0.0, pos.z)):
+		return null
+	w.mat = ground_decal(w, Vector3.ZERO, rec, radius, SLOW_EDGE, rec.ground)
+	# The rim says "slow" whatever else the slam did (its pull and damage
+	# are over by now): a stand-in ability with only the slow on it.
+	var rim := AbilityData.new()
+	rim.slow_pct = maxf(float(ability.slow_pct) if ability != null else 0.0, 0.01)
+	mark_zone(w.mat, team, rim)
+	w.mat.set_shader_parameter("spin", -2.2)
+	w.mat.set_shader_parameter("fade", 0.0)
+	for accent in [false, true]:
+		var s := motif_spec(rec, "aura", 1.0, accent)
+		s["ring"] = [radius * 0.75, radius * 0.95]
+		s["ring_axis"] = Vector3.UP
+		s["pos"] = Vector3(0, 0.15, 0)
+		s["dir"] = Vector3.UP
+		s["radial"] = -radius * 1.8
+		s["speed"] = 0.1
+		s["gravity"] = Vector3.ZERO
+		s["life"] = 0.7
+		s["amount"] = clampi(int(radius * (5.0 if accent else 9.0)), 8, 36)
+		var p := particles(w, s)
+		p.tangential_accel_min = -6.0 if accent else -4.0
+		p.tangential_accel_max = -6.0 if accent else -4.0
+	flash(w, Vector3(0, 0.2, 0), rec.color.darkened(0.3), radius * 0.8, 0.4)
+	return w
+
+
+static func _dress_grav_well(field) -> void:
+	if is_instance_valid(field) and field.is_inside_tree() and not field.is_queued_for_deletion():
+		grav_well(field.global_position, field.team, field.ability, field.ability.radius, field.ability.duration)
+
+
+## Mass Shell's speed burst (Monolith's W, DEV rework): a violet slipstream
+## trails him and thins out as the bonus decays to nothing over `duration`.
+static func speed_trail(u, duration := 2.5) -> Node3D:
+	if not _ok(u):
+		return null
+	var rec := FxCatalog.recipe("monolith:W/speed", "haste")
+	var sc := _scale(u)
+	var f := FadeTrail.new()
+	f.target = u
+	f.offset = Vector3(0, 0.25 * sc, 0)
+	f.duration = maxf(duration, 0.1)
+	if not spawn_into_world(f, u.global_position + f.offset):
+		return null
+	var a := motif_spec(rec, "trail", 1.1 * sc)
+	a["tex"] = "chevron"
+	a["amount"] = 36
+	a["box"] = Vector3(0.35 * sc, 0.2, 0.1)
+	a["radial"] = 0.0
+	f.parts.append(particles(f, a))
+	var b := motif_spec(rec, "trail", 0.9 * sc, true)
+	b["amount"] = 24
+	b["sphere"] = 0.4 * sc
+	b["radial"] = 0.0
+	b["pos"] = Vector3(0, 0.6 * sc, 0)
+	f.parts.append(particles(f, b))
+	var glow := sprite(Color(rec.color, 0.7), 1.2 * sc, "dot", Vector3(0, -0.15, 0))
+	f.add_child(glow)
+	f.glow = glow
+	var root := spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 0.6)
+	if root != null:
+		wings(root, rec, sc)
+		shock_ring(root, Vector3(0, 0.05, 0), rec.accent, 1.6 * sc, 0.35, 0.08)
+	return f
+
+
+## How long `u`'s W speed bonus lasts (its buff_duration), or `fallback`.
+static func _w_speed_duration(u, fallback: float) -> float:
+	var ab = u.get("abilities")
+	if ab is Dictionary and ab.has("W") and ab["W"] != null and float(ab["W"].move_speed_pct) > 0.0:
+		return float(ab["W"].buff_duration) if float(ab["W"].buff_duration) > 0.0 else fallback
+	return 0.0
+
+
 ## A two-fisted ground slam (Coil's Polar Slam): charge gathers at the fists
 ## while the slam winds up for `delay`, then the ground cracks, dust and
 ## sparks jump and a hard ring rolls out.
@@ -927,6 +1458,31 @@ static func shock_ring(root: Node3D, pos: Vector3, col: Color, radius: float, li
 	return mi
 
 
+## shock_ring in reverse: a ring that starts `radius` wide and collapses
+## onto its center (Monolith's Gravity Hook).
+static func collapse_ring(root: Node3D, pos: Vector3, col: Color, radius: float, life := 0.3, width := 0.1) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2, 2)
+	mi.mesh = pm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := ShaderMaterial.new()
+	m.shader = RING_SHADER
+	m.set_shader_parameter("color", col)
+	m.set_shader_parameter("width", width)
+	m.set_shader_parameter("radius", 0.95)
+	m.set_shader_parameter("alpha", 1.0)
+	mi.material_override = m
+	mi.position = pos + Vector3(0, 0.07, 0)
+	mi.scale = Vector3(radius, 1.0, radius)
+	root.add_child(mi)
+	var tw := mi.create_tween().set_parallel()
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("radius", v), 0.95, 0.08, life) \
+		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.2, life).set_ease(Tween.EASE_IN)
+	return mi
+
+
 ## A decal of the recipe's ground pattern, `radius` wide, rimmed in `edge`.
 static func ground_decal(root: Node3D, pos: Vector3, rec: Dictionary, radius: float, edge: Color, pattern: String) -> ShaderMaterial:
 	var mi := MeshInstance3D.new()
@@ -1002,6 +1558,12 @@ static func nova(root: Node3D, pos: Vector3, col: Color, radius: float, life := 
 
 
 ## A glowing beam from `a` to `b` (world positions) that fades.
+## The enemy Voyager a targeted shot locked onto, for looks only: the one
+## nearest `aim` within `rng` of `u` (null if none is in reach).
+static func lock_target(u, aim: Vector3, rng: float):
+	return AbilityRunner.strike_target(u, aim, rng)
+
+
 static func beam(a: Vector3, b: Vector3, col: Color, life := 0.35, width := 0.1) -> void:
 	var len := a.distance_to(b)
 	if len < 0.05:
@@ -1333,6 +1895,32 @@ static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
 			_mesh(spin, sph, core, Vector3.ZERO, Vector3.ZERO)
 			for k in 4:
 				_mesh(spin, _box(Vector3(w * 0.08, w * 1.1, w * 0.08)), hot, Vector3.ZERO, Vector3(0, 0, k * 45.0))
+		"singularity":
+			# Gravity Hook's head: a dark core with a spinning accretion
+			# disc and a white-hot rim, space puckering in around it.
+			var core_m := StandardMaterial3D.new()
+			core_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			core_m.albedo_color = Color(0.05, 0.02, 0.1)
+			var sph := SphereMesh.new()
+			sph.radius = w * 0.3
+			sph.height = w * 0.6
+			_mesh(head, sph, core_m, Vector3.ZERO, Vector3.ZERO)
+			var spin := Spin.new()
+			spin.rate = 10.0
+			head.add_child(spin)
+			var disc := TorusMesh.new()
+			disc.inner_radius = w * 0.38
+			disc.outer_radius = w * 0.55
+			_mesh(spin, disc, hot, Vector3.ZERO, Vector3(12, 0, 0))
+			var rim := TorusMesh.new()
+			rim.inner_radius = w * 0.31
+			rim.outer_radius = w * 0.35
+			_mesh(spin, rim, core, Vector3.ZERO, Vector3(12, 0, 0))
+			var pull := {"tex": "dot", "col": rec.color, "amount": 12, "life": 0.25, "speed": 0.0,
+				"size": w * 0.2, "radial": -6.0}
+			pull["ring"] = [w * 0.9, w * 1.0]
+			pull["ring_axis"] = Vector3.UP
+			particles(head, pull)
 		_:  # orb
 			var sph := SphereMesh.new()
 			sph.radius = w * 0.45
@@ -1569,3 +2157,231 @@ class Tether extends MeshInstance3D:
 			return
 		global_position = (a + b) * 0.5
 		global_basis = AbilityFx._basis_along(b - a) * Basis.from_scale(Vector3(1.0, len, 1.0))
+
+
+## Grav Well's lingering well (grav_well): fades in, spins for its
+## duration, then fades out and frees itself.
+class GravWell extends Node3D:
+	var duration := 1.5
+	var mat: ShaderMaterial
+	var _t := 0.0
+	var _stopped := false
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if mat != null:
+			var f := clampf(_t / 0.15, 0.0, 1.0) * clampf((duration - _t) / 0.3, 0.0, 1.0)
+			mat.set_shader_parameter("fade", f)
+		if _t >= duration and not _stopped:
+			_stopped = true
+			for c in get_children():
+				if c is CPUParticles3D:
+					c.emitting = false
+		if _t >= duration + 0.7:
+			queue_free()
+
+
+## Mass Shell's slipstream (speed_trail): follows its Voyager and thins out
+## linearly over `duration`, as the speed bonus decays, then frees itself.
+class FadeTrail extends Node3D:
+	var target: Node3D
+	var offset := Vector3.ZERO
+	var duration := 2.5
+	var parts: Array = []
+	var glow: MeshInstance3D
+	var _t := 0.0
+	var _done := false
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _done:
+			return
+		var on: bool = target != null and is_instance_valid(target) and target.is_inside_tree() \
+				and target.get("alive") != false and _t < duration
+		if not on:
+			_done = true
+			for p in parts:
+				if is_instance_valid(p):
+					p.emitting = false
+			if glow != null:
+				glow.visible = false
+			get_tree().create_timer(1.0, false).timeout.connect(queue_free)
+			return
+		global_position = target.global_position + offset
+		var k := 1.0 - _t / duration
+		for p in parts:
+			if is_instance_valid(p):
+				p.color = Color(1, 1, 1, k)
+				p.scale_amount_min = 0.4 + 0.3 * k
+				p.scale_amount_max = 0.5 + 0.5 * k
+		if glow != null:
+			glow.scale = Vector3.ONE * (0.4 + 0.6 * k)
+			glow.transparency = 1.0 - k
+
+
+## Event Horizon (Monolith's passive, DEV rework): a vortex ring on the
+## ground as far as the slow reaches, and a ring under each enemy Voyager
+## inside it that thickens, brightens and gains a pip at every step of the
+## slow (10%, 15%, 20%, 25%). The ring under Monolith grows with the
+## strongest slow it is applying. Offline reads this caster's actual slow.
+## Puppets time exposure between replicated tier events.
+class EventHorizon extends Node3D:
+	const SCAN := 0.1
+	var champ: Node3D
+	var radius := 2.5
+	var rec: Dictionary
+	var mat: ShaderMaterial
+	var motes: CPUParticles3D
+	## The strongest tier on any enemy inside (0 to 4).
+	var level := 0
+	var _inside := {}
+	var _marks := {}
+	var _scan := 0.0
+
+	func _ready() -> void:
+		mat = AbilityFx.ground_decal(self, Vector3.ZERO, rec, radius, rec.accent, rec.ground)
+		var rim := AbilityData.new()
+		rim.slow_pct = 0.1
+		AbilityFx.mark_zone(mat, champ.team, rim)
+		var s := AbilityFx.motif_spec(rec, "aura", 1.0, true)
+		s["ring"] = [radius * 0.85, radius]
+		s["ring_axis"] = Vector3.UP
+		s["pos"] = Vector3(0, 0.12, 0)
+		s["radial"] = -radius * 1.6
+		s["speed"] = 0.05
+		s["gravity"] = Vector3.ZERO
+		s["life"] = 0.8
+		s["amount"] = 6
+		s["world"] = false
+		motes = AbilityFx.particles(self, s)
+		motes.tangential_accel_min = 3.0
+		motes.tangential_accel_max = 3.0
+		_apply_level()
+
+	## The slow `e` is under from Event Horizon (0 when outside).
+	func slow_on(e) -> float:
+		if not champ.puppet:
+			return float(e.proximity_slows.get(champ, 0.0))
+		if not _inside.has(e):
+			return 0.0
+		return minf(0.10 + 0.05 * floorf(_inside[e]), 0.25)
+
+	func _process(delta: float) -> void:
+		if champ == null or not is_instance_valid(champ):
+			_clear()
+			queue_free()
+			return
+		for e in _inside.keys():
+			_inside[e] += delta
+		_scan -= delta
+		if _scan > 0.0:
+			return
+		_scan = SCAN
+		var shown: bool = champ.get("alive") != false and champ.is_visible_in_tree()
+		visible = shown
+		var c: Vector3 = champ.global_position
+		var still := {}
+		if shown:
+			for e in Game.units:
+				if not AbilityFx._ok(e) or e.team == champ.team or e.get("is_champion") != true or e.get("alive") == false:
+					continue
+				if Game.flat_dist(c, e.global_position) <= radius:
+					still[e] = _inside.get(e, 0.0)
+		_inside = still
+		var top := 0
+		for e in _marks.keys():
+			if not _inside.has(e) or not is_instance_valid(e):
+				if is_instance_valid(_marks[e]):
+					_marks[e].queue_free()
+				_marks.erase(e)
+		for e in _inside:
+			var tier := AbilityFx.event_horizon_tier(slow_on(e))
+			top = maxi(top, tier)
+			if not _marks.has(e):
+				var m := HorizonMark.new()
+				m.unit = e
+				m.rec = rec
+				if not AbilityFx.spawn_into_world(m, e.global_position):
+					continue
+				_marks[e] = m
+			_marks[e].set_tier(tier)
+		if top != level:
+			level = top
+			_apply_level()
+
+	func _apply_level() -> void:
+		var k := float(level) / 4.0
+		mat.set_shader_parameter("intensity", 0.35 + 0.65 * k)
+		mat.set_shader_parameter("spin", -0.5 - 2.0 * k)
+		mat.set_shader_parameter("edge_width", 0.04 + 0.05 * k)
+		mat.set_shader_parameter("color", rec.color.lerp(rec.accent, k * 0.5))
+		motes.amount = 6 + 6 * level
+
+	func _clear() -> void:
+		for e in _marks:
+			if is_instance_valid(_marks[e]):
+				_marks[e].queue_free()
+		_marks.clear()
+
+	func _exit_tree() -> void:
+		_clear()
+
+
+## The ring under an enemy Voyager inside Event Horizon: follows it, and
+## shows the slow's tier (1 to 4) as width, brightness and orbiting pips.
+## A step up snaps a small ring in on the enemy.
+class HorizonMark extends Node3D:
+	var unit: Node3D
+	var rec: Dictionary
+	var tier := 0
+	var _ring: ShaderMaterial
+	var _pips: Node3D
+	var _sc := 1.0
+
+	func _ready() -> void:
+		_sc = AbilityFx._scale(unit)
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(2, 2)
+		mi.mesh = pm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ring = ShaderMaterial.new()
+		_ring.shader = AbilityFx.RING_SHADER
+		_ring.set_shader_parameter("radius", 0.85)
+		mi.material_override = _ring
+		mi.position = Vector3(0, 0.09, 0)
+		mi.scale = Vector3(0.95 * _sc, 1.0, 0.95 * _sc)
+		add_child(mi)
+		var spin := AbilityFx.Spin.new()
+		spin.rate = 2.5
+		spin.position = Vector3(0, 0.15, 0)
+		add_child(spin)
+		_pips = spin
+
+	func set_tier(t: int) -> void:
+		if t == tier:
+			return
+		var up := t > tier
+		tier = t
+		var k := float(t) / 4.0
+		_ring.set_shader_parameter("color", rec.color.lerp(rec.accent, k))
+		_ring.set_shader_parameter("width", 0.06 + 0.05 * float(t))
+		_ring.set_shader_parameter("alpha", 0.45 + 0.55 * k)
+		for c in _pips.get_children():
+			c.queue_free()
+		for i in t:
+			var a := float(i) * TAU / 4.0
+			var pip := AbilityFx.sprite(rec.accent, 0.22 * _sc, "hex", Vector3(cos(a), 0.0, sin(a)) * 0.8 * _sc)
+			_pips.add_child(pip)
+		_pips.rate = 1.5 + 1.0 * float(t)
+		if up and t > 1:
+			var root := AbilityFx.spawn_root(Vector3(global_position.x, 0.0, global_position.z), 0.5)
+			if root != null:
+				AbilityFx.collapse_ring(root, Vector3(0, 0.05, 0), rec.accent, 1.3 * _sc, 0.25, 0.06 + 0.02 * float(t))
+
+	func _process(_delta: float) -> void:
+		if unit == null or not is_instance_valid(unit) or not unit.is_inside_tree():
+			queue_free()
+			return
+		global_position = Vector3(unit.global_position.x, 0.0, unit.global_position.z)
+		visible = unit.is_visible_in_tree()

@@ -33,9 +33,12 @@ GLYPHS = {
 
 # ---------------------------------------------------------------- Beepis (beepis)
 "beepis_passive":
-  S('<path d="M30,26 L60,26 L66,34 L66,52 L30,52 Z"/>', 3) + DOT(40, 39, 3)
-  + F('<rect x="24" y="88" width="14" height="10" rx="2"/><rect x="48" y="78" width="14" height="20" rx="2"/>', "ACC") + F('<rect x="72" y="64" width="14" height="34" rx="2"/>')
-  + HALO(79, 60, 16) + L('<path d="M76,32 Q84,40 76,48 M86,24 Q98,40 86,56 M96,16 Q112,40 96,64"/>', 2.4, "ACC"),
+  F('<path d="M18,34 L22,44 L32,46 L22,50 L18,60 L14,50 L4,46 L14,44 Z" transform="translate(6,0)"/>', "ACC")
+  + L('<path d="M34,42 L54,42 M30,54 L48,54"/>', 2, "ACC")
+  + S('<path d="M56,30 L88,30 Q102,36 88,42 L56,42 Z"/>', 3) + L('<path d="M62,36 L84,36"/>', 2)
+  + S('<path d="M48,60 L74,60 Q86,65 74,70 L48,70 Z"/>', 2.6) + L('<path d="M30,65 L44,65"/>', 2, "ACC")
+  + HALO(94, 36, 12) + DOT(98, 36, 3)
+  + L('<path d="M22,84 L30,92 M40,84 L48,92"/>', 2.4, "ACC"),
 "beepis_q":
   L('<path d="M16,48 L112,48 M16,80 L112,80"/>', 2, "ACC")
   + L('<path d="M24,48 L24,80 M40,48 L40,80 M56,48 L56,80"/>', 1.4, "ACC")
@@ -49,9 +52,11 @@ GLYPHS = {
   + S('<path d="M36,56 L72,56 Q88,56 92,64 Q88,72 72,72 L36,72 Z"/>') + L('<path d="M48,56 L48,72 M58,56 L58,72"/>', 2)
   + L('<path d="M86,32 L80,44 L88,44 L82,56"/>', 2.4),
 "beepis_r":
-  L('<path d="M14,104 L100,30"/>', 9, "ACC") + L('<path d="M14,104 L100,30"/>', 3)
-  + RING(100, 30, 14, 2.5, "WHT") + L('<path d="M100,10 L100,20 M100,40 L100,50 M80,30 L90,30 M110,30 L120,30"/>', 2.4)
-  + S('<rect x="10" y="94" width="22" height="14" rx="3" transform="rotate(-41 21 101)"/>', 3),
+  L('<path d="M14,108 Q26,58 70,48"/>', 8, "ACC") + L('<path d="M14,108 Q26,58 70,48"/>', 2.6)
+  + S('<rect x="60" y="42" width="22" height="12" rx="3" transform="rotate(-14 71 48)"/>', 3)
+  + HALO(92, 40, 22) + RING(92, 40, 20, 2.5, "WHT") + RING(92, 40, 11, 2, "ACC", "4 4")
+  + L('<path d="M92,12 L92,24 M92,56 L92,68 M64,40 L76,40 M108,40 L120,40"/>', 2.6)
+  + DOT(92, 40, 4),
 
 # ---------------------------------------------------------------- Bloom
 "bloom_passive":
@@ -229,6 +234,75 @@ GLYPHS.update({
   RING(64, 70, 46, 1.6, "ACC", "2 6") + RING(64, 70, 30, 2, "ACC", "6 4")
   + HALO(64, 50, 20) + F(star(64, 50, 20, 6, 4), "WHT")
   + L('<path d="M64,74 L64,110"/>', 3, "ACC"),
+
+# ---------------------------------------------------------------- Comet
+"comet_passive":
+  L('<path d="M18,96 L60,54"/>', 9, "ACC").replace('<g ', '<g opacity="0.35" ')
+  + L('<path d="M24,90 L60,54"/>', 2.4, "WHT")
+  + HALO(74, 42, 18) + S('<circle cx="74" cy="42" r="14"/>', 3) + flake(74, 42, 9, 2.2, "WHT")
+  + F('<path d="M30,98 l4,-8 l4,8 z M46,82 l4,-8 l4,8 z"/>', "ACC"),
+"comet_q":
+  L('<path d="M14,100 L70,52"/>', 8, "ACC").replace('<g ', '<g opacity="0.35" ')
+  + S('<path d="M64,48 L104,24 L86,64 Z"/>', 3) + L('<path d="M74,48 L98,30"/>', 2, "WHT")
+  + F('<path d="M26,86 l6,-3 l-2,6 z M40,74 l6,-3 l-2,6 z"/>', "WHT"),
+"comet_w":
+  S(f'<path d="{SHIELD}"/>', 3) + flake(64, 60, 18, 3, "WHT")
+  + RING(64, 64, 50, 1.6, "ACC", "2 6"),
+"comet_e":
+  L('<path d="M64,26 A38,38 0 1,1 26,64"/>', 4, "ACC") + arrow(34, 48, 26, 66, 3, "ACC", 9)
+  + HALO(64, 64, 14) + S('<circle cx="64" cy="64" r="12"/>', 3) + flake(64, 64, 7, 2, "WHT")
+  + F('<path d="M98,40 l6,-6 l2,8 z M100,86 l8,0 l-4,7 z"/>', "WHT"),
+"comet_r":
+  F('<path d="M10,96 L76,52 L82,62 L16,104 Z"/>', "ACC").replace('<g ', '<g opacity="0.35" ')
+  + L('<path d="M14,98 L78,56"/>', 2.6, "WHT")
+  + HALO(92, 42, 18) + S('<circle cx="92" cy="42" r="14"/>', 3) + DOT(92, 42, 5)
+  + flake(32, 92, 7, 2, "WHT") + flake(56, 76, 6, 2, "WHT"),
+
+# ---------------------------------------------------------------- Magnetar
+"magnetar_passive":
+  HALO(64, 64, 14) + DOT(64, 64, 8)
+  + L('<path d="M64,64 Q30,30 64,18 Q98,30 64,64 Q30,98 64,110 Q98,98 64,64"/>', 2.2, "ACC")
+  + arrow(104, 64, 80, 64, 3, "WHT", 8) + arrow(24, 64, 48, 64, 3, "WHT", 8),
+"magnetar_q":
+  L('<path d="M14,64 L82,64"/>', 7, "ACC").replace('<g ', '<g opacity="0.3" ')
+  + L('<path d="M22,52 L22,76 M38,52 L38,76 M54,52 L54,76"/>', 2, "ACC")
+  + S('<path d="M72,50 L108,64 L72,78 L80,64 Z"/>', 3) + HALO(96, 64, 10),
+"magnetar_w":
+  HALO(64, 64, 14) + S('<circle cx="64" cy="64" r="11"/>', 3)
+  + arrow(64, 46, 64, 16, 3, "ACC", 9) + arrow(64, 82, 64, 112, 3, "ACC", 9)
+  + arrow(46, 64, 16, 64, 3, "ACC", 9) + arrow(82, 64, 112, 64, 3, "WHT", 9)
+  + RING(64, 64, 30, 1.6, "WHT", "3 5"),
+"magnetar_e":
+  RING(64, 64, 40, 2, "ACC", "4 4") + RING(64, 64, 24, 1.6, "ACC")
+  + arrow(24, 30, 50, 52, 3, "WHT", 8) + arrow(104, 30, 78, 52, 3, "WHT", 8) + arrow(64, 108, 64, 80, 3, "WHT", 8)
+  + DOT(64, 64, 5, "ACC"),
+"magnetar_r":
+  HALO(64, 62, 30) + S('<circle cx="64" cy="62" r="18"/>', 3) + DOT(64, 62, 7)
+  + L('<path d="M64,62 m-40,0 a40,16 0 1,0 80,0 a40,16 0 1,0 -80,0"/>', 2, "ACC")
+  + L('<path d="M64,62 m-16,-38 a16,38 0 1,0 32,0 a16,38 0 1,0 -32,0"/>', 1.6, "ACC")
+  + RING(64, 62, 46, 1.4, "WHT", "2 6"),
+
+# ---------------------------------------------------------------- Meridian
+"meridian_passive":
+  L('<path d="M16,96 Q48,70 64,64 Q86,56 112,30"/>', 3, "ACC").replace('<g ', '<g stroke-dasharray="8 6" ')
+  + arrow(40, 98, 58, 78, 3, "WHT", 8) + arrow(70, 74, 90, 54, 3, "WHT", 8)
+  + RING(100, 36, 8, 2, "WHT"),
+"meridian_q":
+  L('<path d="M14,100 L108,30"/>', 3.2, "ACC").replace('<g ', '<g stroke-dasharray="10 6" ')
+  + S('<path d="M30,82 L46,70 L50,88 Z"/>', 2.4) + S('<path d="M66,56 L82,44 L86,62 Z"/>', 2.4)
+  + RING(108, 30, 7, 2.2, "WHT"),
+"meridian_w":
+  L('<path d="M64,100 L44,60 M64,100 L84,60 M64,100 L64,56"/>', 2.6, "WHT")
+  + S('<path d="M64,20 L80,40 L64,60 L48,40 Z"/>', 3) + HALO(64, 40, 10)
+  + RING(64, 104, 16, 1.6, "ACC", "3 4"),
+"meridian_e":
+  S('<rect x="22" y="36" width="10" height="64" rx="2"/><rect x="59" y="36" width="10" height="64" rx="2"/><rect x="96" y="36" width="10" height="64" rx="2"/>', 2.6)
+  + L('<path d="M22,52 L106,52 M22,76 L106,76"/>', 2.6, "ACC")
+  + arrow(64, 18, 64, 30, 2.4, "WHT", 6),
+"meridian_r":
+  RING(64, 64, 44, 1.6, "ACC", "3 5") + L('<path d="M64,14 L64,114"/>', 4, "WHT")
+  + L('<path d="M22,44 Q64,34 106,44 M22,84 Q64,94 106,84"/>', 1.6, "ACC")
+  + HALO(64, 64, 12) + DOT(64, 64, 5, "ACC"),
 
 # ---------------------------------------------------------------- Corvid
 "corvid_passive":
@@ -534,22 +608,29 @@ GLYPHS.update({
 
 # ---------------------------------------------------------------- Monolith
 "monolith_passive":
-  S('<path d="M48,108 L52,26 L76,20 L80,108 Z"/>') + L('<path d="M52,26 L64,34 L76,20 M64,34 L64,108"/>', 1.6, "ACC")
+  RING(64, 64, 48, 2, "ACC", "3 7")
+  + S('<path d="M48,108 L52,26 L76,20 L80,108 Z"/>') + L('<path d="M52,26 L64,34 L76,20 M64,34 L64,108"/>', 1.6, "ACC")
   + HALO(64, 66, 18) + DOT(64, 66, 6),
 "monolith_q":
   L('<ellipse cx="64" cy="64" rx="48" ry="18"/>', 2, "ACC") + L('<ellipse cx="64" cy="66" rx="32" ry="11"/>', 2.4, "ACC")
   + L('<ellipse cx="64" cy="68" rx="16" ry="5"/>', 2.6) + HALO(64, 70, 14)
-  + arrow(18, 30, 42, 50, 2.4, "WHT", 6) + arrow(110, 30, 86, 50, 2.4, "WHT", 6),
+  + arrow(18, 30, 42, 50, 2.4, "WHT", 6) + arrow(110, 30, 86, 50, 2.4, "WHT", 6)
+  + arrow(64, 104, 64, 84, 2.4, "WHT", 6),
 "monolith_w":
-  S(hexa(64, 64, 42), 6) + L(hexa(64, 64, 28), 2, "ACC") + DOT(64, 64, 7) + HALO(64, 64, 18),
+  S(hexa(64, 64, 42), 6) + L(hexa(64, 64, 28), 2, "ACC") + DOT(64, 64, 7) + HALO(64, 64, 18)
+  + L('<path d="M64,10 L64,18 M110,37 L103,41 M110,91 L103,87 M64,118 L64,110 M18,91 L25,87 M18,37 L25,41"/>', 2.4, "ACC"),
 "monolith_e":
-  S('<path d="M52,104 L56,30 L72,26 L76,104 Z"/>', 3)
-  + arrow(42, 64, 14, 64, 3, "WHT", 7) + arrow(86, 64, 114, 64, 3, "WHT", 7)
-  + arrow(42, 40, 20, 24, 2.4, "ACC", 6) + arrow(86, 40, 108, 24, 2.4, "ACC", 6),
+  RING(64, 66, 50, 2, "ACC", "8 6")
+  + S('<path d="M54,100 L57,34 L71,30 L74,100 Z"/>', 3)
+  + arrow(10, 66, 42, 66, 3, "WHT", 7) + arrow(118, 66, 86, 66, 3, "WHT", 7)
+  + arrow(24, 26, 44, 44, 2.4, "ACC", 6) + arrow(104, 26, 84, 44, 2.4, "ACC", 6)
+  + L('<path d="M30,104 Q46,88 52,92 M98,104 Q82,88 76,92"/>', 2.4, "ACC"),
 "monolith_r":
   L('<ellipse cx="64" cy="64" rx="52" ry="16" transform="rotate(-18 64 64)"/>', 3, "ACC") + HALO(64, 64, 34)
   + '<circle cx="64" cy="64" r="20" fill="VOID" stroke="WHT" stroke-width="3" filter="url(#g1)"/>'
-  + L('<path d="M14,80 A52,16 -18 0 0 112,48"/>', 4, "ACC"),
+  + L('<path d="M14,80 A52,16 -18 0 0 112,48"/>', 4, "ACC")
+  + L('<path d="M64,14 Q96,20 98,44 M64,114 Q32,108 30,84"/>', 2.4, "WHT")
+  + F('<path d="M98,44 L92,36 L104,36 Z M30,84 L36,92 L24,92 Z"/>', "WHT"),
 
 # ---------------------------------------------------------------- Null
 "null_passive":
@@ -647,9 +728,15 @@ GLYPHS.update({
   + L(f'<path d="{FLAME}" transform="translate(48,64) rotate(-90) scale(0.55) translate(-64,-60)"/>', 3, "ACC")
   + L('<path d="M14,44 L32,48 M14,84 L32,80"/>', 2.4),
 "shear_r":
-  HALO(70, 64, 34) + S('<path d="M46,18 Q110,30 110,64 Q110,98 46,110 Q82,88 82,64 Q82,40 46,18 Z"/>')
-  + L('<path d="M60,30 Q98,44 98,64 Q98,84 60,98"/>', 2)
-  + L('<path d="M14,48 L44,52 M10,64 L46,64 M14,80 L44,76"/>', 2.6, "ACC"),
+  # Molten Breach: a toothed saw prow rams forward and leaves a burning seam.
+  L('<path d="M8,98 L24,92 L34,100 L48,90 L60,98 L74,90 L86,96"/>', 8, "ACC").replace('<g ', '<g opacity="0.5" ')
+  + L('<path d="M8,98 L24,92 L34,100 L48,90 L60,98 L74,90 L86,96"/>', 2.4)
+  + S('<path d="M26,90 Q28,78 33,74 Q34,82 38,86 Z M52,88 Q55,74 61,70 Q61,80 65,84 Z"/>', 2.2)
+  + HALO(84, 48, 26)
+  + S('<path d="M50,24 L74,24 L82,30 L88,28 L94,36 L100,36 L104,44 L112,46 L112,50 L104,52 L100,60 L94,60 L88,68 L82,66 L74,72 L50,72 L60,48 Z"/>', 3.2)
+  + L('<path d="M64,36 L84,36 M66,48 L96,48 M64,60 L84,60"/>', 2.2)
+  + L('<path d="M10,30 L40,32 M6,48 L46,48 M10,66 L40,64"/>', 2.6, "ACC")
+  + DOT(116, 34, 2.6) + DOT(118, 62, 2.2) + DOT(122, 48, 1.8),
 
 # ---------------------------------------------------------------- Vesper
 "vesper_passive":
@@ -778,4 +865,410 @@ GLYPHS.update({
 "crucible_passive":
   S('<path d="M64,22 L64,78"/>', 5) + F('<circle cx="64" cy="88" r="14"/>', "ACC")
   + L('<path d="M30,44 L48,44 M80,44 L98,44 M34,60 L48,60 M80,60 L94,60"/>', 3),
+# Capcom: Home enchanter, supply crates and comms.
+"capcom_q":
+  S(CRATE, 3.4) + L('<path d="M38,60 L90,60 M64,44 L64,90"/>', 2.4, "ACC")
+  + L('<path d="M64,8 L64,32 M56,24 L64,34 L72,24"/>', 3, "ACC"),
+"capcom_w":
+  S('<path d="M18,52 L36,52 L52,40 L52,88 L36,76 L18,76 Z"/>', 3.4)
+  + L('<path d="M64,50 Q72,64 64,78 M76,42 Q90,64 76,86 M88,34 Q108,64 88,94"/>', 3, "ACC"),
+"capcom_e":
+  RING(64, 64, 40, 2.4, "ACC", "4 5") + RING(64, 64, 24, 2.4, "ACC")
+  + L('<path d="M64,64 L94,40"/>', 3.4) + DOT(64, 64, 6) + DOT(90, 82, 4, "ACC"),
+"capcom_r":
+  S('<rect x="14" y="70" width="30" height="28" rx="3"/><rect x="49" y="40" width="30" height="28" rx="3"/><rect x="84" y="70" width="30" height="28" rx="3"/>', 3)
+  + L('<path d="M64,10 L64,30 M29,46 L29,62 M99,46 L99,62"/>', 3, "ACC"),
+"capcom_passive":
+  S('<path d="M30,96 L30,40 L98,40 L98,96 Z"/>', 3) + L('<path d="M44,56 L84,56 M44,70 L76,70 M44,84 L66,84"/>', 2.6)
+  + F('<path d="M86,76 L98,88 L86,100 Z"/>', "ACC"),
+# Accretor: Kestrel tank, debris drawn into orbit.
+"accretor_q":
+  DOT(64, 64, 12, "ACC") + arrow(16, 30, 50, 54, 3, "ACC", 8) + arrow(112, 30, 78, 54, 3, "ACC", 8) + arrow(64, 116, 64, 80, 3, "ACC", 8)
+  + F('<path d="M10,22 L20,18 L22,28 Z M108,18 L118,24 L110,30 Z M58,110 L70,110 L64,120 Z"/>'),
+"accretor_w":
+  S(hexa(64, 64, 40), 4) + S(hexa(64, 64, 24), 3) + L('<path d="M64,24 L64,40 M64,88 L64,104 M30,44 L44,52 M84,76 L98,84"/>', 2.6, "ACC"),
+"accretor_e":
+  S('<circle cx="58" cy="66" r="28"/>', 4) + L('<path d="M40,52 L76,80 M40,80 L76,52"/>', 2.4, "ACC")
+  + L('<path d="M96,48 L118,64 L96,80"/>', 3.4, "ACC"),
+"accretor_r":
+  RING(64, 64, 44, 2.4, "ACC", "5 5") + DOT(64, 64, 14)
+  + arrow(20, 64, 44, 64, 3, "ACC", 7) + arrow(108, 64, 84, 64, 3, "ACC", 7) + arrow(64, 20, 64, 44, 3, "ACC", 7) + arrow(64, 108, 64, 84, 3, "ACC", 7),
+"accretor_passive":
+  S(f'<path d="{SHIELD}"/>', 3.4) + F('<path d="M48,50 L62,44 L66,58 Z M70,66 L84,62 L80,78 Z M50,74 L60,72 L58,86 Z"/>', "ACC"),
+# Rover: Home tank, a planetary rover on the move.
+"rover_q":
+  S('<path d="M20,60 L84,60 L84,84 L20,84 Z"/>', 3.4) + S('<path d="M88,52 L104,48 L104,96 L88,92 Z"/>', 3)
+  + DOT(34, 92, 7) + DOT(70, 92, 7) + L('<path d="M6,64 L14,64 M4,76 L14,76"/>', 3, "ACC")
+  + L('<path d="M110,40 L122,30 M110,104 L122,114"/>', 3, "ACC"),
+"rover_w":
+  F('<path d="M18,84 Q24,60 46,66 Q52,44 74,52 Q96,44 102,66 Q120,68 112,88 Z"/>', "ACC")
+  + L('<path d="M30,98 L44,98 M58,100 L72,100 M86,98 L100,98"/>', 2.6),
+"rover_e":
+  S('<path d="M14,70 L46,70 L46,92 L14,92 Z"/>', 3) + L('<path d="M46,76 Q76,56 96,60"/>', 3, "ACC")
+  + S('<path d="M96,48 Q112,52 110,66 Q108,80 94,78"/>', 3.4) + DOT(24, 98, 5) + DOT(38, 98, 5),
+"rover_r":
+  S('<path d="M30,30 L98,30 L98,54 L30,54 Z"/>', 3.4) + F('<path d="M52,54 L76,54 L64,104 Z"/>', "ACC")
+  + L('<path d="M20,104 L44,96 M108,104 L84,96 M30,116 L50,108 M98,116 L78,108"/>', 2.6, "ACC"),
+"rover_passive":
+  S('<path d="M22,58 L106,58 L106,82 L22,82 Z"/>', 3.4) + DOT(36, 90, 8) + DOT(64, 90, 8) + DOT(92, 90, 8)
+  + S(f'<path d="M64,20 L82,26 L82,42 Q80,52 64,56 Q48,52 46,42 L46,26 Z"/>', 3),
+
+# ---------------------------------------------------------------- Tachyon: Kestrel gunslinger who shoots a half second ahead
+"tachyon_passive":
+  S('<circle cx="64" cy="60" r="34"/>', 3.4) + L('<path d="M64,60 L64,36 M64,60 L80,70"/>', 3)
+  + L('<path d="M64,22 L64,28 M98,60 L92,60 M64,98 L64,92 M30,60 L36,60"/>', 2.4, "ACC")
+  + arrow(20, 22, 40, 34, 2.6, "ACC", 7),
+"tachyon_q":
+  S('<path d="M22,58 L70,58 L70,70 L22,70 Z"/>', 3) + F('<path d="M70,56 L84,64 L70,72 Z"/>', "ACC")
+  + L('<path d="M30,44 L78,44 L92,52" stroke-dasharray="5 4"/>', 2.4, "ACC").replace('<g ', '<g opacity="0.6" ')
+  + DOT(100, 64, 4),
+"tachyon_w":
+  RING(78, 52, 24, 2.6, "ACC", "6 4") + L('<path d="M78,22 L78,34 M78,70 L78,82 M48,52 L60,52 M96,52 L108,52"/>', 2.6)
+  + arrow(20, 104, 66, 62, 3, "WHT", 8) + DOT(78, 52, 4, "ACC"),
+"tachyon_e":
+  S('<path d="M70,40 L90,40 L90,90 L70,90 Z"/>', 3)
+  + arrow(64, 64, 18, 64, 3.6, "ACC", 10)
+  + L('<path d="M96,48 L110,48 M96,64 L114,64 M96,80 L110,80"/>', 2.2),
+"tachyon_r":
+  L('<path d="M64,20 A44,44 0 1 1 22,60"/>', 3.4, "ACC") + F('<path d="M14,52 L30,52 L22,68 Z"/>', "ACC")
+  + S('<circle cx="64" cy="64" r="18"/>', 3) + L('<path d="M64,64 L64,52 M64,64 L56,72"/>', 2.6),
+
+# ---------------------------------------------------------------- Quasar: Drifter who feeds a captured star core
+"quasar_passive":
+  HALO(64, 64, 30) + S('<circle cx="64" cy="64" r="20"/>', 3.4)
+  + L('<path d="M64,20 L64,40 M64,88 L64,108"/>', 4, "ACC")
+  + DOT(40, 52, 4) + DOT(88, 52, 4) + DOT(64, 64, 6),
+"quasar_q":
+  S('<circle cx="26" cy="64" r="12"/>', 3) + L('<path d="M38,64 L112,64"/>', 7, "ACC")
+  + L('<path d="M40,64 L110,64"/>', 2.4),
+"quasar_w":
+  RING(64, 64, 30, 3, "ACC") + RING(64, 64, 18, 2, "WHT")
+  + L('<path d="M14,40 Q50,44 64,64 Q78,84 114,88"/>', 2.6, "ACC").replace('<g ', '<g opacity="0.7" ')
+  + DOT(64, 64, 5),
+"quasar_e":
+  ZONE(80, 86, 22, 8) + F(star(80, 74, 16, 6, 8), "ACC")
+  + S('<circle cx="34" cy="44" r="12"/>', 3) + arrow(72, 66, 44, 50, 3, "WHT", 8),
+"quasar_r":
+  HALO(26, 64, 18) + S('<circle cx="26" cy="64" r="14"/>', 3.4)
+  + F('<path d="M40,56 L118,30 L118,98 L40,72 Z"/>', "ACC").replace('<g ', '<g opacity="0.55" ')
+  + L('<path d="M40,64 L118,64"/>', 3.4),
+
+# ---------------------------------------------------------------- Solstice: Halcyon caster who turns between Day and Night
+"solstice_passive":
+  F('<path d="M64,24 A40,40 0 0 1 64,104 Z"/>', "ACC")
+  + S('<path d="M64,24 A40,40 0 0 0 64,104 Z"/>', 3)
+  + L('<path d="M50,50 Q42,64 50,78"/>', 2.4),
+"solstice_q":
+  HALO(84, 48, 22) + F(star(84, 48, 18, 9, 10), "ACC") + DOT(84, 48, 6)
+  + L('<path d="M20,104 L66,62"/>', 3.4, "WHT").replace('<g ', '<g opacity="0.7" '),
+"solstice_w":
+  ZONE(64, 88, 44, 14) + S('<circle cx="64" cy="54" r="18"/>', 3)
+  + L('<path d="M64,22 L64,30 M64,78 L64,84 M32,54 L40,54 M88,54 L96,54 M42,32 L48,38 M86,32 L80,38"/>', 2.6, "ACC"),
+"solstice_e":
+  S('<circle cx="30" cy="70" r="12"/>', 3) + L('<path d="M36,58 Q64,18 92,58" stroke-dasharray="5 4"/>', 2.6, "ACC")
+  + F('<path d="M92,48 A14,14 0 1 0 106,66 A10,10 0 1 1 92,48 Z"/>', "ACC") + DOT(98, 60, 3),
+"solstice_r":
+  HALO(44, 48, 22) + F(star(44, 48, 16, 8, 10), "ACC")
+  + S('<path d="M86,62 A20,20 0 1 0 104,90 A15,15 0 1 1 86,62 Z"/>', 3)
+  + L('<path d="M20,100 L108,28"/>', 1.8, "WHT").replace('<g ', '<g opacity="0.5" '),
+# Perihelion: Kestrel sun-grazer duelist (roadmap).
+"perihelion_passive":
+  HALO(64, 64, 22) + S('<circle cx="64" cy="64" r="14"/>', 3)
+  + L('<path d="M64,64 m-38,0 a38,24 0 1,0 76,0 a38,24 0 1,0 -76,0"/>', 2, "ACC")
+  + F('<circle cx="40" cy="80" r="6"/>') + L('<path d="M48,74 L58,68"/>', 2.4),
+"perihelion_q":
+  L('<path d="M18,96 Q40,30 92,40"/>', 3, "ACC") + S('<path d="M80,30 L104,40 L84,56 Z"/>', 3)
+  + S(f'<path d="{SHIELD}" transform="translate(16,62) scale(0.35)"/>', 2.6),
+"perihelion_w":
+  HALO(64, 64, 40) + RING(64, 64, 36, 3, "ACC") + S(f'<path d="{FLAME}" transform="translate(64,64) scale(0.6) translate(-64,-62)"/>', 3)
+  + F('<circle cx="28" cy="40" r="3"/><circle cx="100" cy="36" r="3"/><circle cx="24" cy="80" r="2.5"/>', "ACC"),
+"perihelion_e":
+  L('<path d="M96,98 Q26,92 32,28"/>', 3, "ACC") + S('<path d="M22,40 L32,18 L44,40 Z"/>', 3)
+  + F(CROSS.join(['<path d="', '" transform="translate(84,40) scale(0.32) translate(-64,-64)"/>'])),
+"perihelion_r":
+  HALO(64, 64, 18) + S('<circle cx="64" cy="64" r="12"/>', 3)
+  + L('<path d="M64,64 m-34,0 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0"/>', 3, "ACC")
+  + S('<circle cx="98" cy="64" r="8"/>', 2.6) + L('<path d="M76,64 L90,64"/>', 3) + DOT(30, 64, 5),
+# Equinox: Halcyon balance-sworn duelist (roadmap).
+"equinox_passive":
+  S('<path d="M64,26 L64,90"/>', 4) + L('<path d="M26,44 L102,36"/>', 3)
+  + F('<path d="M18,52 L42,52 L36,66 L24,66 Z"/>', "WHT") + S('<path d="M86,44 L110,44 L104,58 L92,58 Z"/>', 2.6),
+"equinox_q":
+  L('<path d="M24,92 Q40,26 104,34"/>', 5, "ACC") + L('<path d="M24,92 Q40,26 104,34"/>', 2)
+  + S('<path d="M88,28 L110,34 L92,44 Z"/>', 3),
+"equinox_w":
+  S('<path d="M30,30 L98,98"/>', 6) + L('<path d="M98,30 L30,98"/>', 6, "ACC") + L('<path d="M98,30 L30,98"/>', 2)
+  + HALO(64, 64, 16),
+"equinox_e":
+  F('<path d="M24,74 L60,74 L60,62 L86,80 L60,98 L60,86 L24,86 Z"/>', "ACC") + S('<path d="M30,30 L56,30 L56,54 L30,54 Z"/>', 2.6)
+  + L('<path d="M70,30 L96,30 L96,54 L70,54 Z"/>', 2.4),
+"equinox_r":
+  HALO(64, 64, 24) + S('<path d="M60,24 L68,24 L68,96 L60,96 Z"/>', 3) + L('<path d="M22,48 L106,48"/>', 3)
+  + F('<path d="M14,56 L40,56 L34,72 L20,72 Z"/>') + F('<path d="M88,56 L114,56 L108,72 L94,72 Z"/>', "ACC")
+  + L('<path d="M20,28 L44,28 M84,28 L108,28"/>', 2, "ACC"),
+# Lagrange: Engage/Tank station-keeper (BETA).
+"lagrange_passive":
+  RING(64, 60, 40, 2, "ACC", "4 5") + S('<path d="M64,26 L92,60 L64,94 L36,60 Z"/>', 3)
+  + DOT(64, 60, 7) + L('<path d="M64,16 L64,28 M64,92 L64,104 M20,60 L32,60 M96,60 L108,60"/>', 2.4),
+"lagrange_q":
+  HALO(64, 60, 30) + RING(64, 60, 34, 2.4, "ACC") + RING(64, 60, 20, 2, "WHT", "3 4")
+  + L('<path d="M22,30 L46,46 M106,30 L82,46 M22,90 L46,74 M106,90 L82,74"/>', 3, "ACC") + DOT(64, 60, 6),
+"lagrange_w":
+  RING(64, 64, 42, 2, "ACC", "5 5") + S(f'<path d="{SHIELD}" transform="translate(64,64) scale(0.55) translate(-64,-62)"/>', 3)
+  + DOT(64, 22, 6, "ACC") + L('<path d="M40,30 Q64,14 88,30"/>', 2.4),
+"lagrange_e":
+  S('<path d="M70,26 L84,26 L84,62 Q84,74 77,74 Q70,74 70,62 Z"/>', 3)
+  + L('<path d="M77,74 L77,86 M66,86 L88,86"/>', 2.6) + L('<path d="M18,40 Q40,62 70,50"/>', 2.6, "ACC")
+  + DOT(24, 92, 6, "ACC") + L('<path d="M24,80 L24,86"/>', 2),
+"lagrange_r":
+  L('<path d="M20,96 Q64,4 108,96"/>', 3, "ACC") + RING(108, 92, 10, 2.4, "WHT")
+  + S('<circle cx="20" cy="94" r="9"/>', 3) + S('<path d="M56,40 L72,40 L76,56 L52,56 Z"/>', 3)
+  + L('<path d="M46,60 L36,70 M82,60 L92,70"/>', 2.4),
+# Parsec: Drifter long-haul jumper (roadmap).
+"parsec_passive":
+  S(f'<path d="{SHIELD}" transform="translate(64,60) scale(0.6) translate(-64,-62)"/>', 3)
+  + L('<path d="M14,96 L40,96 M22,84 L44,84 M18,72 L36,72"/>', 3, "ACC"),
+"parsec_q":
+  L('<path d="M14,64 L40,64 M18,50 L36,50 M18,78 L36,78"/>', 3, "ACC")
+  + S('<path d="M44,40 L84,40 L108,64 L84,88 L44,88 Z"/>', 3) + L('<path d="M60,52 L60,76"/>', 2),
+"parsec_w":
+  S(f'<path d="{SHIELD}"/>', 4) + L('<path d="M50,52 L78,52 M64,40 L64,84"/>', 3, "ACC")
+  + RING(64, 64, 52, 2, "ACC", "4 6"),
+"parsec_e":
+  L('<path d="M24,96 Q64,24 104,96"/>', 3, "ACC") + S('<path d="M56,40 L72,40 L72,58 L56,58 Z"/>', 3)
+  + L('<path d="M58,62 L54,74 M70,62 L74,74"/>', 2.4),
+"parsec_r":
+  RING(64, 84, 26, 3, "ACC") + RING(64, 84, 14, 2, "WHT", "3 4")
+  + S('<path d="M56,14 L72,14 L72,44 L80,44 L64,62 L48,44 L56,44 Z"/>', 3)
+  + L('<path d="M30,30 L40,40 M98,30 L88,40"/>', 2.4),
+# ---------------------------------------------------------------- Ansible
+# Drifter comms: paired orbs, link lines, dishes.
+"ansible_passive":
+  S('<circle cx="40" cy="64" r="13"/>', 3) + S('<circle cx="88" cy="64" r="13"/>', 3)
+  + L('<path d="M53,64 L75,64"/>', 3, "WHT") + DOT(40, 64, 4) + DOT(88, 64, 4)
+  + RING(64, 64, 40, 1.4, "ACC", "3 6"),
+"ansible_q":
+  S('<path d="M22,96 Q22,60 52,48 L58,58 Q36,70 36,96 Z"/>', 3)
+  + L('<path d="M52,48 L100,28"/>', 3, "ACC") + HALO(100, 28, 12) + DOT(100, 28, 6)
+  + L('<path d="M78,52 Q88,42 84,30 M88,62 Q104,48 98,26"/>', 2, "WHT"),
+"ansible_w":
+  S(f'<path d="{SHIELD}" transform="translate(44,66) scale(0.55) translate(-64,-64)"/>', 3)
+  + S(f'<path d="{SHIELD}" transform="translate(86,66) scale(0.55) translate(-64,-64)"/>', 3)
+  + L('<path d="M54,62 L76,62"/>', 2.6, "WHT") + DOT(64, 62, 4, "ACC"),
+"ansible_e":
+  S('<circle cx="34" cy="82" r="12"/>', 3) + S('<circle cx="94" cy="46" r="12"/>', 3)
+  + arrow(44, 72, 82, 44, 3, "ACC", 8) + arrow(84, 56, 46, 84, 3, "WHT", 8),
+"ansible_r":
+  HALO(64, 64, 28) + S('<circle cx="42" cy="64" r="11"/>', 3) + S('<circle cx="86" cy="64" r="11"/>', 3)
+  + L('<path d="M42,64 C54,40 74,88 86,64"/>', 2.6, "ACC") + L('<path d="M42,64 C54,88 74,40 86,64"/>', 2.6, "WHT")
+  + RING(64, 64, 44, 1.6, "ACC", "6 4"),
+# ---------------------------------------------------------------- Cadence
+# Halcyon signal-keeper: lyre, carrier chevrons, broadcast rings.
+"cadence_passive":
+  L('<path d="M30,84 L44,70 L58,84 M58,70 L72,56 L86,70"/>', 3, "ACC")
+  + L('<path d="M70,98 L84,84 L98,98"/>', 3, "WHT") + RING(64, 64, 42, 1.4, "ACC", "2 5"),
+"cadence_q":
+  S('<circle cx="24" cy="92" r="9"/>', 3) + S('<circle cx="64" cy="44" r="9"/>', 3) + S('<circle cx="104" cy="88" r="9"/>', 3)
+  + L('<path d="M30,84 Q44,52 58,48 M70,48 Q88,52 98,80"/>', 2.6, "ACC") + DOT(64, 44, 4) + DOT(104, 88, 3, "ACC"),
+"cadence_w":
+  ZONE(64, 84, 42, 15) + L('<path d="M34,66 L48,54 L62,66 M54,66 L68,54 L82,66 M74,66 L88,54 L102,66"/>', 3, "ACC")
+  + arrow(64, 46, 64, 22, 3, "WHT", 7),
+"cadence_e":
+  S('<rect x="18" y="52" width="92" height="24" rx="6"/>', 3)
+  + L('<path d="M26,64 L34,56 L42,72 L50,56 L58,72 L66,56 L74,72 L82,56 L90,72 L98,64"/>', 2.4, "WHT")
+  + L('<path d="M40,40 L88,88"/>', 3.4, "ACC"),
+"cadence_r":
+  S('<path d="M52,100 L52,52 Q52,34 64,34 Q76,34 76,52 L76,100 Z"/>', 3) + L('<path d="M58,42 L58,96 M64,40 L64,96 M70,42 L70,96"/>', 1.4, "WHT")
+  + RING(64, 52, 30, 2, "ACC", "6 4") + RING(64, 52, 44, 1.6, "ACC", "2 6"),
+# ---------------------------------------------------------------- Orrery
+# Clockwork system: planets on brass arms, gears, orbit rings.
+"orrery_passive":
+  RING(64, 64, 34, 2, "ACC", "4 4") + HALO(64, 64, 14) + DOT(64, 64, 8)
+  + S('<circle cx="98" cy="64" r="8"/>', 3) + S('<circle cx="40" cy="40" r="6"/>', 3),
+"orrery_q":
+  S(f'<path d="{SHIELD}" transform="translate(76,68) scale(0.62) translate(-64,-64)"/>', 3)
+  + S('<circle cx="30" cy="40" r="10"/>', 3) + L('<path d="M40,44 Q56,46 62,54"/>', 2.6, "ACC")
+  + RING(76, 68, 34, 1.6, "WHT", "3 5"),
+"orrery_w":
+  L('<path d="M20,64 L108,64"/>', 1.6, "WHT") + S('<circle cx="30" cy="64" r="9"/>', 3) + S('<circle cx="56" cy="64" r="11"/>', 3)
+  + S('<circle cx="84" cy="64" r="8"/>', 3) + arrow(92, 64, 116, 64, 3, "ACC", 7) + DOT(56, 64, 4, "ACC"),
+"orrery_e":
+  RING(64, 64, 30, 2.4, "ACC") + L('<path d="M94,64 A30,30 0 0 1 64,94"/>', 4, "WHT")
+  + S('<circle cx="94" cy="64" r="8"/>', 3) + S('<circle cx="34" cy="64" r="8"/>', 3)
+  + L('<path d="M24,40 L36,46 M104,88 L92,82"/>', 2.4, "ACC"),
+"orrery_r":
+  HALO(64, 64, 16) + DOT(64, 64, 9) + RING(64, 64, 24, 1.6, "ACC") + RING(64, 64, 38, 1.6, "ACC", "4 3") + RING(64, 64, 52, 1.4, "WHT", "2 6")
+  + S('<circle cx="88" cy="64" r="6"/>', 2.6) + S('<circle cx="37" cy="37" r="6"/>', 2.6) + S('<circle cx="64" cy="116" r="5"/>', 2.6),
+})
+
+# Oort, Gyre and Cinder (roadmap Voyagers, BETA).
+SHARD = "M0,-16 L6,-4 L4,14 L-4,14 L-6,-4 Z"
+GLYPHS.update({
+# Oort: Drifter ice-hauler whose shards orbit and stop skillshots.
+"oort_passive":
+  S('<circle cx="64" cy="64" r="13"/>', 3) + RING(64, 64, 30, 1.8, "ACC", "4 6")
+  + F(f'<path d="{SHARD}" transform="translate(64,34) rotate(0)"/>', "WHT")
+  + F(f'<path d="{SHARD}" transform="translate(90,79) rotate(120)"/>', "ACC")
+  + F(f'<path d="{SHARD}" transform="translate(38,79) rotate(240)"/>', "ACC"),
+"oort_q":
+  L('<path d="M18,96 L46,72 M22,108 L44,90"/>', 2.4, "ACC")
+  + S(f'<path d="{SHARD}" transform="translate(76,50) rotate(45) scale(2.2)"/>', 3.4)
+  + L('<path d="M70,44 L84,58"/>', 2) + flake(30, 34, 10, 2),
+"oort_w":
+  S('<circle cx="40" cy="74" r="12"/>', 3) + S('<circle cx="92" cy="58" r="12"/>', 3)
+  + L('<path d="M52,70 Q66,40 80,56"/>', 2.6, "ACC") + arrow(70, 46, 80, 56, 2.6, "ACC", 7)
+  + RING(92, 58, 24, 1.6, "ACC", "3 5")
+  + F(f'<path d="{SHARD}" transform="translate(92,30) scale(0.8)"/>', "WHT")
+  + F(f'<path d="{SHARD}" transform="translate(70,70) rotate(-100) scale(0.8)"/>', "WHT"),
+"oort_e":
+  L('<path d="M18,92 L82,52"/>', 3, "ACC") + S('<circle cx="94" cy="44" r="12"/>', 3)
+  + flake(30, 86, 9, 2.2) + flake(50, 74, 8, 2.2) + flake(68, 62, 7, 2.2, "ACC"),
+"oort_r":
+  RING(64, 64, 46, 2, "ACC", "2 5") + S('<circle cx="64" cy="64" r="12"/>', 3) + HALO(64, 64, 14)
+  + "".join(f'<g transform="translate({64 + 38 * __import__("math").cos(i * 0.785):.1f},{64 + 38 * __import__("math").sin(i * 0.785):.1f}) rotate({i * 45 + 90}) scale(0.7)">' + F(f'<path d="{SHARD}"/>', "WHT" if i % 2 == 0 else "ACC") + '</g>' for i in range(8)),
+
+# Gyre: Kestrel storm who wraps allies in weather.
+"gyre_passive":
+  S('<circle cx="64" cy="60" r="14"/>', 3) + L('<path d="M30,60 Q64,22 98,60 M36,74 Q64,98 92,74"/>', 2.6, "ACC")
+  + arrow(20, 96, 40, 84, 2.6, "WHT", 7) + L('<path d="M14,102 L20,96"/>', 2, "WHT"),
+"gyre_q":
+  S('<circle cx="24" cy="64" r="10"/>', 3)
+  + L('<path d="M36,52 Q66,40 100,30 M36,64 L104,64 M36,76 Q66,88 100,98"/>', 3, "ACC")
+  + L('<path d="M54,46 Q60,56 56,64 M74,40 Q82,56 76,70 M92,34 Q102,56 94,80"/>', 2.2),
+"gyre_w":
+  S('<circle cx="64" cy="64" r="12"/>', 3)
+  + L('<path d="M64,26 A38,38 0 0 1 102,64 M64,102 A38,38 0 0 1 26,64"/>', 3.4, "ACC")
+  + L('<path d="M90,36 A28,28 0 0 1 92,80 M38,92 A28,28 0 0 1 36,48"/>', 2.4)
+  + arrow(102, 64, 116, 64, 2.4, "WHT", 6) + arrow(26, 64, 12, 64, 2.4, "WHT", 6),
+"gyre_e":
+  S(f'<path d="{SHIELD}" transform="translate(84,66) scale(0.55) translate(-64,-64)"/>', 3)
+  + S(f'<path d="{SHIELD}" transform="translate(44,66) scale(0.55) translate(-64,-64)"/>', 3)
+  + L('<path d="M30,40 Q64,14 98,40"/>', 2.6, "ACC") + arrow(80, 30, 98, 40, 2.6, "ACC", 7)
+  + HALO(64, 64, 10) + DOT(64, 64, 4),
+"gyre_r":
+  F('<ellipse cx="64" cy="64" rx="40" ry="26"/>', "#2A1210")
+  + L('<path d="M24,56 Q64,40 104,56 M24,72 Q64,88 104,72"/>', 2.4, "ACC")
+  + S('<ellipse cx="72" cy="64" rx="18" ry="11"/>', 3.4) + HALO(72, 64, 12) + F('<ellipse cx="72" cy="64" rx="8" ry="5"/>', "#FF5030"),
+
+# Cinder: Drifter re-entry burn, fast and fragile.
+"cinder_passive":
+  L('<path d="M14,98 Q44,90 64,70 Q84,50 112,44"/>', 4, "ACC")
+  + F(f'<path d="{FLAME}" transform="translate(34,84) scale(0.32) translate(-64,-64)"/>', "ACC")
+  + F(f'<path d="{FLAME}" transform="translate(62,66) scale(0.36) translate(-64,-64)"/>', "WHT")
+  + F(f'<path d="{FLAME}" transform="translate(90,50) scale(0.3) translate(-64,-64)"/>', "ACC"),
+"cinder_q":
+  L('<path d="M22,84 Q64,20 106,84"/>', 5, "ACC") + L('<path d="M30,82 Q64,32 98,82"/>', 2, "WHT")
+  + F(f'<path d="{FLAME}" transform="translate(64,88) scale(0.3) translate(-64,-64)"/>', "ACC"),
+"cinder_w":
+  L('<path d="M14,96 L52,72 L80,86 L114,58"/>', 3, "ACC")
+  + F(f'<path d="{FLAME}" transform="translate(30,74) scale(0.4) translate(-64,-64)"/>', "WHT")
+  + F(f'<path d="{FLAME}" transform="translate(64,62) scale(0.5) translate(-64,-64)"/>', "ACC")
+  + F(f'<path d="{FLAME}" transform="translate(98,56) scale(0.4) translate(-64,-64)"/>', "WHT"),
+"cinder_e":
+  L('<path d="M16,96 L58,58 M28,106 L62,74"/>', 3, "ACC") + arrow(58, 58, 92, 28, 3.4, "WHT", 9)
+  + S('<circle cx="70" cy="48" r="8"/>', 3) + L('<path d="M84,64 L104,44"/>', 2.2, "ACC"),
+"cinder_r":
+  L('<path d="M10,104 L118,24"/>', 6, "ACC") + L('<path d="M10,104 L118,24"/>', 2, "WHT")
+  + S('<circle cx="40" cy="82" r="9"/>', 3) + S('<circle cx="64" cy="64" r="9"/>', 3) + S('<circle cx="88" cy="46" r="9"/>', 3)
+  + arrow(96, 40, 116, 26, 3, "WHT", 8),
+
+
+# Photon: Halcyon marksman of mirrors and light.
+"photon_q":
+  S(hexa(64, 58, 30), 4) + F('<path d="M50,44 L70,40 L58,76 L44,72 Z"/>', "ACC")
+  + L('<path d="M64,88 L64,104 M48,104 L80,104"/>', 3.4),
+"photon_w":
+  S('<circle cx="64" cy="64" r="30"/>', 3.4) + L('<path d="M64,22 L64,40 M64,88 L64,106 M22,64 L40,64 M88,64 L106,64"/>', 3)
+  + F('<circle cx="64" cy="64" r="9"/>', "ACC"),
+"photon_e":
+  S(hexa(92, 50, 18), 3.4) + arrow(22, 96, 74, 62, 3.4, "ACC", 9)
+  + L('<path d="M24,74 L36,80 M30,60 L42,68"/>', 2.4),
+"photon_r":
+  F('<path d="M14,58 L114,52 L114,66 L14,70 Z"/>', "ACC") + S(hexa(86, 60, 16), 3)
+  + L('<path d="M86,60 L108,30 M86,60 L106,92"/>', 2.6),
+"photon_passive":
+  S(hexa(64, 64, 22), 3.4) + L('<path d="M18,96 L64,64 L110,96"/>', 3, "ACC")
+  + F('<circle cx="64" cy="64" r="5"/>'),
+# Albedo: Halcyon tank who turns light back on attackers.
+"albedo_q":
+  F('<path d="M30,64 L104,30 L104,98 Z"/>', "ACC") + F('<circle cx="30" cy="64" r="10"/>')
+  + L('<path d="M110,40 L120,34 M112,64 L124,64 M110,88 L120,94"/>', 2.6),
+"albedo_w":
+  S(f'<path d="{SHIELD}"/>', 4) + L('<path d="M44,50 L84,50 M44,66 L84,66"/>', 3, "ACC")
+  + arrow(92, 86, 112, 106, 3, "ACC", 7),
+"albedo_e":
+  arrow(18, 64, 54, 64, 3.4, "ACC", 9) + S(f'<path d="{SHIELD}" transform="translate(30,14) scale(0.72)"/>', 3.4)
+  + F('<circle cx="86" cy="60" r="8"/>', "ACC"),
+"albedo_r":
+  ZONE(64, 92, 46, 14) + S('<path d="M20,92 Q20,30 64,30 Q108,30 108,92"/>', 4)
+  + F('<circle cx="64" cy="62" r="12"/>', "ACC") + L('<path d="M64,38 L64,46 M40,62 L48,62 M80,62 L88,62"/>', 2.6),
+"albedo_passive":
+  S(hexa(64, 64, 32), 4) + arrow(28, 34, 60, 60, 3, "ACC", 8) + arrow(64, 64, 98, 38, 3, "ACC", 8),
+# Mirage: Drifter enchanter of heat shimmer and decoys.
+"mirage_q":
+  S(f'<path d="{SHIELD}"/>', 3.4) + L('<path d="M44,56 Q54,48 64,56 Q74,64 84,56 M44,74 Q54,66 64,74 Q74,82 84,74"/>', 3),
+"mirage_w":
+  F('<circle cx="46" cy="40" r="10"/><path d="M32,54 L60,54 L56,96 L36,96 Z"/>')
+  + S('<circle cx="84" cy="40" r="10"/><path d="M70,54 L98,54 L94,96 L74,96 Z"/>', 3),
+"mirage_e":
+  F('<circle cx="74" cy="34" r="9"/><path d="M62,48 L86,48 L82,90 L66,90 Z"/>', "ACC")
+  + L('<path d="M20,52 L46,52 M14,68 L46,68 M22,84 L48,84"/>', 2.6) + DOT(30, 100, 3),
+"mirage_r":
+  ZONE(64, 92, 46, 14) + S('<path d="M22,92 Q22,36 64,36 Q106,36 106,92"/>', 3.4)
+  + F('<path d="M64,52 Q76,64 64,84 Q52,64 64,52 Z"/>') + L('<path d="M40,98 Q52,92 64,98 Q76,104 88,98"/>', 2.4),
+"mirage_passive":
+  S('<circle cx="64" cy="44" r="12"/><path d="M46,62 L82,62 L78,104 L50,104 Z"/>', 3)
+  + L('<path d="M30,40 Q40,32 50,40 M78,40 Q88,32 98,40"/>', 2.4),
+})
+
+
+GLYPHS.update({
+# Sable: Halcyon assassin, night marks and a blade.
+"sable_passive":
+  S('<circle cx="64" cy="60" r="30"/>', 3) + F('<path d="M64,34 Q48,60 64,86 Q54,60 64,34 Z"/>', "ACC")
+  + DOT(40, 100, 4, "ACC") + DOT(56, 100, 4, "ACC") + DOT(72, 100, 4),
+"sable_q":
+  L('<path d="M24,92 Q40,30 104,26"/>', 4, "ACC") + L('<path d="M30,98 Q52,46 108,42"/>', 2.2)
+  + S('<path d="M20,104 L30,94 L34,98 L24,108 Z"/>', 3),
+"sable_w":
+  S('<path d="M22,96 L84,34 L94,44 L32,106 Z"/>', 3) + F('<path d="M84,34 L104,22 L94,44 Z"/>', "ACC")
+  + L('<path d="M30,70 L44,70 M40,58 L54,58"/>', 2, "ACC"),
+"sable_e":
+  RING(40, 80, 14, 2, "ACC", "3 4") + arrow(50, 70, 86, 38, 3, "WHT", 9)
+  + S('<circle cx="94" cy="32" r="10"/>', 3) + DOT(94, 32, 3, "ACC"),
+"sable_r":
+  HALO(64, 58, 40) + F('<path d="M84,24 A36,36 0 1,0 98,72 A28,28 0 1,1 84,24 Z"/>', "ACC")
+  + L('<path d="M30,96 L52,74 M50,104 L70,82 M70,104 L88,86"/>', 3),
+# Ferrite: Kestrel engage, iron and magnetism.
+"ferrite_passive":
+  S(f'<path d="{MAGNET}"/>', 3) + F('<rect x="36" y="30" width="16" height="10"/><rect x="76" y="30" width="16" height="10"/>', "ACC")
+  + L('<path d="M24,58 L30,62 M104,58 L98,62 M20,80 L28,80 M108,80 L100,80"/>', 2.4),
+"ferrite_q":
+  S(hexa(80, 46, 20), 3) + L('<path d="M70,40 L82,52 L90,42"/>', 2, "ACC")
+  + L('<path d="M18,96 L52,66 M28,106 L58,78 M14,82 L44,58"/>', 2.6, "ACC"),
+"ferrite_w":
+  S(f'<path d="{SHIELD}"/>', 4) + L('<path d="M46,50 L82,50 M46,64 L82,64"/>', 2.6, "ACC")
+  + F('<path d="M56,74 L72,74 L72,90 L64,96 L56,90 Z"/>', "WHT"),
+"ferrite_e":
+  L('<path d="M14,90 L102,40 M20,100 L108,50"/>', 2.4, "ACC") + S('<rect x="42" y="60" width="26" height="18" rx="3" transform="rotate(-30 55 69)"/>', 3)
+  + arrow(74, 54, 100, 40, 3, "WHT", 9),
+"ferrite_r":
+  ZONE(64, 90, 44, 14) + S('<path d="M40,30 L88,30 L88,52 L40,52 Z"/>', 4) + L('<path d="M64,52 L64,78"/>', 5)
+  + arrow(22, 70, 44, 80, 2.6, "ACC", 7) + arrow(106, 70, 84, 80, 2.6, "ACC", 7),
+# Redshift: Drifter assassin, afterimages and slow light.
+"redshift_passive":
+  F('<path d="M44,30 L60,30 L52,98 L36,98 Z"/>', "ACC") + S('<path d="M70,30 L86,30 L78,98 L62,98 Z"/>', 3)
+  + L('<path d="M20,64 L32,64 M16,76 L30,76"/>', 2),
+"redshift_q":
+  L('<path d="M14,64 L90,64"/>', 3, "ACC") + L('<path d="M20,52 L70,52 M20,76 L70,76"/>', 1.8)
+  + F('<path d="M90,52 L112,64 L90,76 Z"/>', "WHT"),
+"redshift_w":
+  L('<path d="M20,40 L60,40 M14,58 L66,58 M20,76 L60,76"/>', 2.6, "ACC")
+  + S('<path d="M70,30 L104,58 L70,86 L80,58 Z"/>', 3),
+"redshift_e":
+  S('<circle cx="36" cy="70" r="12"/>', 3) + RING(92, 44, 12, 2, "ACC", "3 3")
+  + L('<path d="M46,58 Q64,30 84,36"/>', 2.6) + L('<path d="M82,56 Q64,84 46,80"/>', 2.6, "ACC"),
+"redshift_r":
+  RING(64, 58, 40, 2, "ACC", "4 5") + RING(64, 58, 26, 2.4, "ACC") + S('<circle cx="64" cy="58" r="12"/>', 3)
+  + L('<path d="M64,58 L64,38 M64,58 L78,64"/>', 2.6),
 })

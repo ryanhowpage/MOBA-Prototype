@@ -8,12 +8,14 @@ extends Node
 ## from enemies outside it unless they touch it (SightBlockers.CLOUD_TOUCH)
 ## or have true sight. Attacking or casting from a cloud gives that away for
 ## a moment (Unit.cloud_exposed_until). Structures are always visible, and
-## their own sight is a full circle that ignores terrain and clouds. Stealthed units (wards) are only seen
-## within their reveal_radius, except by a source with true_sight (Survey
-## Drone's probe). A blinded unit (Unit.blind_time) reveals nothing; a sight
+## their own sight is a full circle that ignores terrain and clouds. Stealthed units are only seen
+## within their reveal_radius, except by a source with true_sight (Null Buoy,
+## the sweep probes); one with reveal_radius 0 (wards) only by true sight. A blinded unit (Unit.blind_time) reveals nothing; a sight
 ## capped one (Unit.sight_cap_time) sees only Unit.effective_sight(). A unit
-## marked by Thermite Tag (revealed_until) is seen by every enemy team until
-## then. Ask through Game.can_see / Game.visible_enemies_of.
+## marked by Thermite Tag (Unit.reveal_to) is seen by the team that marked
+## it until then. A concealing VisionDome (Mirage's Oasis) hides its team's units
+## inside it from enemy teams with no sight source inside it. Ask through
+## Game.can_see / Game.visible_enemies_of.
 ## Kept separate from rendering (core/fog_overlay.gd) so a server can run it.
 
 ## Per team: instance id -> true for each enemy unit that team sees.
@@ -92,9 +94,11 @@ func rebuild() -> void:
 		for t in Game.teams():
 			if t == u.team:
 				continue
-			if u.is_structure or u.revealed_until > Game.match_time or _swept(u, t) \
+			if u.is_structure or u.is_revealed_to(t) or _swept(u, t) \
 					or _spotted(u, p, cloud, grids[t], pos[t], sight[t], size[t], true_sight[t], flat[t], scloud[t], max_sight[t]):
 				seen[t][u.get_instance_id()] = true
+	# Mirage's Oasis: allies inside are hidden from enemies outside it.
+	VisionDome.filter_seen(seen, _src)
 	_seen = seen
 
 
@@ -131,6 +135,9 @@ func _spotted(u, p: Vector2, cloud: int, grid: Dictionary, pos: PackedVector2Arr
 			for i in grid[cell]:
 				var reach: float = sight[i] + radius
 				if stealthed and true_sight[i] == 0:
+					# A reveal radius of 0 (Sensor Buoys): only true sight finds it.
+					if reveal <= 0.0:
+						continue
 					reach = minf(reach, reveal + size[i] + radius)
 				if pos[i].distance_squared_to(p) <= reach * reach \
 						and see_from(pos[i], size[i], flat[i] == 1, true_sight[i] == 1, scloud[i], p, radius, cloud):

@@ -211,6 +211,13 @@ func _run() -> void:
 		gone = gone and g.unit != foe
 	_check(gone, "and it fades after %d s" % int(LastSeen.FADE))
 
+	_put(me, me.spawn_point)
+	me.gold = 1000
+	for id in ["null_buoy", "sweep_flare"]:
+		_check(me.order_buy(id) and Shop.can_undo(me), "can undo buying %s before placement" % id)
+		_check(me.order_place_null_buoy(me.spawn_point, id), "deploy %s at the fountain" % id)
+		_check(not me.order_undo(), "cannot refund a deployed %s" % id)
+
 
 func _key(k: Key, pressed: bool) -> void:
 	var ev := InputEventKey.new()

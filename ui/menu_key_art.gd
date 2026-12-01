@@ -15,11 +15,11 @@ const FADE := 1.6
 
 ## Clip, then its caption: the map, then the Voyagers on each side.
 const CLIPS := [
-	["res://art/menu/loops/prime_01_drones.ogv", "Relay Prime   ·   Lumen, Cordon, Breach   Vs   Flashpoint, Bloom, Corona"],
-	["res://art/menu/loops/delta_01_three_teams.ogv", "The Delta   ·   Lumen, Cordon   Vs   Bloom   Vs   Glass, Coil"],
-	["res://art/menu/loops/prime_02_tower.ogv", "Relay Prime   ·   Beepis, Vesper   Vs   Flashpoint, Salvor"],
-	["res://art/menu/loops/prime_03_lane.ogv", "Relay Prime   ·   Beepis, Vesper   Vs   Flashpoint, Salvor"],
-	["res://art/menu/loops/prime_04_takedown.ogv", "Relay Prime   ·   Beepis, Vesper   Vs   Flashpoint, Salvor"],
+	["res://art/menu/loops/prime_01_lagrange.ogv", "Relay Prime   ·   Lagrange, Tachyon   Vs   Sable, Photon"],
+	["res://art/menu/loops/delta_02_three_teams.ogv", "The Delta   ·   Mirage, Oort, Equinox   Vs   Parsec, Perihelion"],
+	["res://art/menu/loops/prime_02_corvid.ogv", "Relay Prime   ·   Lagrange, Comet   Vs   Corvid, Cinder"],
+	["res://art/menu/loops/prime_03_tower.ogv", "Relay Prime   ·   Lagrange   Vs   Ferrite, Redshift"],
+	["res://art/menu/loops/prime_04_quasar.ogv", "Relay Prime   ·   Ferrite, Tachyon   Vs   Quasar, Comet"],
 ]
 
 ## The menu column this art sits behind; the readability band follows its width.

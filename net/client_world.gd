@@ -14,6 +14,12 @@ extends "res://core/main.gd"
 ## classes in visual-only mode. Deaths of champions and structures are replayed
 ## through Game.unit_died for the kill feed (Game pays no rewards for puppets).
 ##
+## A spectator (the server welcomed us with no Voyager, net.watch_ready)
+## gets the same scene with every unit and no NetChampion: a free or
+## following camera and ui/spectator_hud.gd instead of the player HUD. Its fog
+## of war is off, or shows one team's vision worked out here by core/vision.gd
+## (V in the spectator HUD), since the server sends spectators everything.
+##
 ## Esc asks before leaving. When the server starts the next match it welcomes
 ## us again and this scene reloads.
 
@@ -47,9 +53,13 @@ var net: DedicatedServer = null
 var player: NetChampion = null
 ## net id -> puppet unit
 var _units := {}
+## Sight caps on our team's units (net id -> meters), from the private state.
+var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
 var _targets := {}
 var _hud: Hud = null
+## The spectator's HUD, when we watch instead of play.
+var _spec_hud: SpectatorHud = null
 var _attack_cleared_at := 0.0
 ## Our champion's drawn positions: [usec, Vector3], oldest first.
 var _history: Array = []
@@ -77,16 +87,21 @@ var _ping_wait := 0.0
 
 func _ready() -> void:
 	Game.reset()
+	add_to_group(AudioSettings.LEAVE_GROUP)
 	_boot.call_deferred()
 
 
 func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
-	if not net.is_client() or net.my_champ_id == 0:
+	var watching := net.watch_ready and net.my_champ_id == 0
+	if not net.is_client() or (net.my_champ_id == 0 and not watching):
 		_back_to_menu("Not Connected To A Server.")
 		return
 	Game.world = self
+	Game.spectating = watching
+	LeavePrompt.preload_menu()
 	FxDirector.attach(self, true)
+	var combat_text := CombatText.attach(self, true)
 	_build_environment()
 	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any
@@ -96,7 +111,9 @@ func _boot() -> void:
 			n.free()
 		elif n is JungleCamp:
 			n.data = null
-	var vision := ClientVision.new()
+	# A spectator is sent every unit, so team vision is worked out here with
+	# the offline rules; a player's comes from what the server sends.
+	var vision = Vision.new() if watching else ClientVision.new()
 	add_child(vision)
 	Game.vision = vision
 	add_child(FogOverlay.new())
@@ -107,11 +124,17 @@ func _boot() -> void:
 	net.snapshot_received.connect(_on_snapshot)
 	net.roster_received.connect(_apply_roster)
 	net.effects_received.connect(_on_effects)
+	if combat_text != null:
+		net.combat_text_received.connect(func(data: PackedInt32Array) -> void:
+			combat_text.show_packed(data, func(id: int): return _units.get(id)))
 	net.unit_died.connect(_on_died)
 	net.props_received.connect(_on_props)
 	net.notice_received.connect(func(text: String, col: Color) -> void:
 		if _hud != null:
-			_hud.notice(text, col))
+			_hud.notice(text, col)
+		elif _spec_hud != null:
+			_spec_hud.notice(text, col))
+	net.watch_received.connect(_on_watch)
 	net.ping_received.connect(_on_ping_received)
 	net.match_over.connect(_on_match_over)
 	net.welcomed.connect(_on_welcomed)
@@ -124,10 +147,16 @@ func _boot() -> void:
 	spawns.sort_custom(func(a, b) -> bool: return a.id == net.my_champ_id and b.id != net.my_champ_id)
 	_on_spawned(spawns)
 	_apply_roster(net.last_roster)
+	if watching:
+		_build_spectator_view()
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
+	var banner := PauseBanner.new()
+	banner.net = net
+	add_child(banner)
 	_started = true
-	net.send_loaded()
+	if not net.replaying:
+		net.send_loaded()
 
 
 ## No waves and no bots here: the server runs the match.
@@ -142,13 +171,54 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Esc opens Settings (Leave Match is a button there); open panels, the
+	# shop and targeting see Esc first and close or cancel instead.
 	if event.is_action_pressed("main_menu") and _leave == null:
 		get_viewport().set_input_as_handled()
-		_leave = LeavePrompt.new()
-		_leave.message = "Leave the online match?\n" + ("This stops the server you are hosting." if net.hosted_pid > 0 else "A bot takes over your Voyager.")
-		_leave.confirmed.connect(func() -> void: _back_to_menu(""))
-		_leave.tree_exited.connect(func() -> void: _leave = null)
-		add_child(_leave)
+		Audio.toggle_settings()
+	elif Keybinds.pressed(event, "pause_match") and not Game.game_over and not net.replaying:
+		# Tournament pause (net/competition.gd): the server decides who may.
+		get_viewport().set_input_as_handled()
+		net.send_pause(not Game.paused)
+
+
+## Settings > Leave Match: leave the server and go to the main menu. If the
+## menu can't be loaded, stays connected and the leave box says why.
+func leave_match() -> void:
+	_back_to_menu("")
+
+
+## Settings > Quit To Desktop: disconnect (stops a hosted server), then quit.
+func quit_to_desktop() -> void:
+	if net != null:
+		net.leave()
+	get_tree().quit()
+
+
+## Settings > Leave Match's tooltip: what leaving does here.
+func leave_note() -> String:
+	if net.hosted_pid > 0:
+		return "Back to the main menu. This stops the server you are hosting."
+	return "Back to the main menu. You stop spectating." if Game.spectating \
+		else "Back to the main menu. A bot takes over your Voyager."
+
+
+## The leave box (Leave Match, Quit To Desktop, Stay).
+func open_leave_prompt() -> void:
+	if _leave != null:
+		return
+	_leave = LeavePrompt.new()
+	var why := "This stops the server you are hosting." if net.hosted_pid > 0 \
+		else "You stop spectating." if Game.spectating else "A bot takes over your Voyager."
+	_leave.message = "Leave the online match?\n" + why
+	_leave.confirmed.connect(func() -> void:
+		if not _back_to_menu(""):
+			_leave.fail())
+	_leave.quit_action = func() -> void:
+		if net != null:
+			net.leave()
+	_leave.tree_exited.connect(func() -> void: _leave = null)
+	add_child(_leave)
 
 
 func _process(delta: float) -> void:
@@ -273,6 +343,12 @@ func _make_unit(d: Dictionary):
 			if c != null:
 				c.player_name = str(d.get("ign", ""))
 			return c
+		"decoy":
+			u = Decoy.new()
+			u.setup_puppet(team, DedicatedServer.load_champion(str(d.get("data", ""))), d.get("max_hp", 600.0),
+				int(d.get("lv", 1)), str(d.get("label", "")))
+			u.unit_name = d.name
+			return _add_puppet(u, d.id, Vector3(d.x, 0.0, d.z))
 		"pet":
 			var owner_data := DedicatedServer.load_champion(str(d.get("data", "")))
 			if owner_data == null or owner_data.pet == null:
@@ -285,6 +361,9 @@ func _make_unit(d: Dictionary):
 		"tower":
 			u = Tower.new()
 			u.configure(team)
+		"fountain_turret":
+			u = FountainTurret.new()
+			u.configure(team)
 		"core":
 			u = CoreStructure.new()
 			u.configure(team)
@@ -293,6 +372,7 @@ func _make_unit(d: Dictionary):
 			u.configure_drone(TEAM_RULES)
 		"monster":
 			u = Monster.new()
+			u.set_model(str(d.get("model", "minor_a")), bool(d.get("lead", false)))
 			u.team = Game.TEAM_NEUTRAL
 			u.is_monster = true
 			u.radius = d.radius
@@ -308,11 +388,21 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.scan, 0.0, d.max_life)
 			u.life = d.life
 			u.sight_radius = 0.0
+		"mooring":
+			u = MooringBuoy.new()
+			u.configure_mooring(team, null, d.max_life, d.sight, d.max_hp)
+			u.life = d.life
 		"null_buoy":
 			var nb_item := ItemData.new()
 			nb_item.effect_params = {"sight_radius": d.sight, "hits_to_kill": d.max_hp}
 			u = NullBuoy.new()
 			u.configure(team, null, nb_item)
+		"afterimage":
+			var ai_data := DedicatedServer.load_champion(str(d.get("data", "")))
+			if ai_data == null:
+				return null
+			u = Afterimage.new()
+			u.setup_puppet(team, ai_data, str(d.name), float(d.get("life", 1.5)))
 		"ward":
 			var item := ItemData.new()
 			item.effect_params = {"duration": d.max_life, "sight_radius": d.sight}
@@ -411,6 +501,34 @@ func _update_ping_label(delta: float) -> void:
 	_ping_label.modulate = Color(DarkRelay.CRIT_ATTACK if ms > 120 else DarkRelay.SIGNAL, 0.75)
 
 
+## Spectator: free camera over the middle of the map, and the spectator HUD.
+func _build_spectator_view() -> void:
+	var cam := CameraRig.new()
+	cam.locked = false
+	cam.key_pan = true
+	cam.zoom = 1.25
+	add_child(cam)
+	Game.camera = cam
+	_spec_hud = SpectatorHud.new()
+	_spec_hud.cam = cam
+	add_child(_spec_hud)
+
+
+## Spectator: the match clock, knocked out teams and pool gold from the server.
+func _on_watch(state: Dictionary) -> void:
+	Game.match_time = state.get("match_time", Game.match_time)
+	var out: Array = state.get("eliminated", [])
+	if out.size() != Game.eliminated.size():
+		Game.set_eliminated_from_server(out)
+	if Game.pool != null:
+		var pool: Array = state.get("pool_gold", [])
+		var unlocked: Array = state.get("pool_unlocked", [])
+		for t in mini(pool.size(), Game.pool.gold.size()):
+			Game.pool.gold[t] = float(pool[t])
+		for t in mini(unlocked.size(), Game.pool.items_unlocked.size()):
+			Game.pool.items_unlocked[t] = bool(unlocked[t])
+
+
 func _on_gone(ids: PackedInt32Array) -> void:
 	for id in ids:
 		var u = _units.get(id)
@@ -460,6 +578,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u.blind_time = 1.0 if flags & DedicatedServer.FLAG_BLINDED else 0.0
 		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
 		StatusFx.apply_extra_flags(u, flags)
+		StatusFx.apply_extra_flags2(u, r[10] if r.size() > 10 else 0)
+		if u.sight_cap_time > 0.0 and _sight_caps.has(r[0]):
+			u.sight_cap = _sight_caps[r[0]]
 		if u is ScanProbe:
 			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_SCANNING else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
@@ -474,7 +595,7 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 				if flags & DedicatedServer.FLAG_RECALLING == 0:
 					u.recall_left = -1.0
 				elif u.recall_left < 0.0:
-					u.recall_left = Champion.RECALL_TIME
+					u.recall_left = Champion.recall_time()
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive or (u.is_champion and u.is_dying())
@@ -543,6 +664,21 @@ func _sample_at(id: int, t: float):
 	return arr[0][1]
 
 
+## The player's pair synergies from the server (Synergies.hud_rows): kept
+## for the HUD, and the stats of bonds that are on go into synergy_stats so
+## the stat panel matches the server.
+static func _set_bonds(c, rows: Array) -> void:
+	if "bond_rows" in c:
+		c.bond_rows = rows
+	var stats := {}
+	for r in rows:
+		if r is Array and r.size() >= 7 and r[6] is Dictionary and not r[6].is_empty():
+			stats[r[0]] = r[6]
+	if stats != c.synergy_stats:
+		c.synergy_stats = stats
+		c.recalculate_stats()
+
+
 ## Our champion's private state: gold, mana, cooldowns, ranks, items...
 ## Copies the server's relic state onto our champion, for the HUD's relic
 ## line and pick window (ui/relic_picker.gd).
@@ -568,11 +704,12 @@ func _apply_private(me: Dictionary) -> void:
 		return
 	var c := player
 	var restat := false
-	c.passive_alternate = bool(me.get("chord", false))
 	c.passive_stacks = int(me.get("stacks", 0))
 	c.passive_stack_left = float(me.get("sleft", 0.0))
 	c.attack_counter = int(me.get("acount", 0))
 	c.passive_cooldown_left = float(me.get("pcd", 0.0))
+	c.beam_channel_left = float(me.get("beam_left", 0.0))
+	c.orbit_windup = float(me.get("orbit_left", 0.0))
 	c.gold = me.gold
 	c.xp = me.xp
 	c.kills = me.kills
@@ -597,6 +734,12 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	c.passive_alternate = bool(me.get("chord", false))
+	c.supply_next = int(me.get("crate", 0))
+	var rush: Array = me.get("rush", [0, 0.0])
+	if rush.size() == 2:
+		c.sample_rush_stacks = int(rush[0])
+		c.sample_rush_left = float(rush[1])
 	if c.samples_collected != int(me.get("samples", 0)):
 		c.samples_collected = int(me.get("samples", 0))
 		for k in c.base_abilities:
@@ -605,12 +748,23 @@ func _apply_private(me: Dictionary) -> void:
 	if c.stat_point_picks != sp:
 		c.stat_point_picks = sp
 		restat = true
+	var fg: Array = me.get("forge", [])
+	if fg.size() == 4:
+		if c.forge_picks != fg[0] or c.forge_over != fg[1]:
+			c.forge_picks = fg[0]
+			c.forge_over = fg[1]
+			restat = true
+		c.forge_bought = int(fg[2])
+		c.forge_offer = fg[3]
 	c.charges = me.get("charges", {})
 	var inv: Inventory = c.inventory
 	if _set_items(c, me.items):
 		restat = true
 	inv.ward_charges = me.ward_charges
 	inv.active_cooldowns = me.get("active_cooldowns", {}).duplicate()
+	var pool_paid: Array = me.get("pool_paid", [])
+	if pool_paid.size() == Inventory.ITEM_SLOTS + 1:
+		inv.pool_paid = pool_paid
 	var counts: Array = me.get("counts", [])
 	if counts.size() == Inventory.ITEM_SLOTS and counts != inv.counts:
 		inv.counts = counts
@@ -637,10 +791,20 @@ func _apply_private(me: Dictionary) -> void:
 	c.channel_label = me.channel_label
 	if me.has("objectives"):
 		c.objective_timers = me["objectives"]
+	if me.has("caps"):
+		_sight_caps = me["caps"]
+	var rs: Dictionary = me.get("reactor", {})
+	if not rs.is_empty():
+		var reactor = Game.map_info.get("reactor")
+		if reactor is CaptureReactor:
+			reactor.visual_only = true
+			reactor.apply_state(rs)
 	if me.has("relic"):
 		_set_relic(c, me["relic"])
 	if me.has("buffs"):
 		c.team_buffs = me["buffs"]
+	if me.has("bonds"):
+		_set_bonds(c, me["bonds"])
 	var tp: Dictionary = me.get("teleport", {})
 	c.teleport_why = tp.get("why", "")
 	c.teleport_dests.clear()
@@ -749,6 +913,8 @@ func _on_effects(effects: Array) -> void:
 				var p := Projectile.new()
 				p.setup(_units.get(fx.src), t, 0.0, fx.speed, fx.col)
 				p.visual_only = true
+				p.ramp_stage = int(fx.get("rs", -1))
+				p.splash_radius = float(fx.get("spl", 0.0))
 				add_child(p)
 				p.global_position = Vector3(fx.x, fx.y, fx.z)
 			"shot":
@@ -772,10 +938,18 @@ func _on_effects(effects: Array) -> void:
 				if fx.stun:
 					a.ability = AbilityData.new()
 					a.ability.stun_duration = 1.0
+				if fx.get("sa", false):
+					a.show_all = true
+					a.caster = _units.get(fx.get("src", 0))
+				if fx.has("fol") and _units.has(fx.fol):
+					a.follow_unit = _units[fx.fol]
+					a.follow_time = float(fx.get("fu", 0.0))
+					a.follow_offset = Vector3(float(fx.get("fox", 0.0)), 0.0, float(fx.get("foz", 0.0)))
 				add_child(a)
 				a.global_position = Vector3(fx.x, 0.0, fx.z)
 			"field":
 				var f := FieldEffect.new()
+				f.team = fx.get("team", 0)
 				f.ability = AbilityData.new()
 				f.ability.radius = fx.r
 				f.ability.delay = fx.delay
@@ -797,6 +971,53 @@ func _on_effects(effects: Array) -> void:
 				cone.visual_only = true
 				add_child(cone)
 				cone.global_position = Vector3(fx.x, 0.0, fx.z)
+			"dstrike":
+				var ds := DelayedStrike.new()
+				ds.team = fx.team
+				ds.mode = "unit" if fx.get("unit", false) else "point"
+				ds.target = _units.get(fx.get("dst", 0))
+				ds.caster = _units.get(fx.get("src", 0))
+				ds.origin = Vector3(fx.get("ox", fx.x), 0.0, fx.get("oz", fx.z))
+				ds.radius = fx.get("r", 1.0)
+				ds.delay = fx.get("dl", 0.5)
+				ds.fx_style = fx.get("st", "")
+				ds.visual_only = true
+				if ds.mode == "unit" and (ds.target == null or not is_instance_valid(ds.target)):
+					ds.free()
+					continue
+				add_child(ds)
+				ds.global_position = Vector3(fx.x, 0.0, fx.z)
+			"beam":
+				var bm := BeamEffect.new()
+				bm.team = fx.team
+				bm.caster = _units.get(fx.get("src", 0))
+				bm.width = fx.get("w", 1.0)
+				bm.delay = fx.get("dl", 0.0)
+				bm.fx_style = fx.get("st", "")
+				bm.channel = fx.get("ch", false)
+				bm.length = fx.get("len", 10.0)
+				bm.duration = fx.get("dur", 0.0)
+				bm.dir = Vector3(fx.get("dx", 0.0), 0.0, fx.get("dz", 1.0))
+				var pts: Array = fx.get("pts", [])
+				var path := PackedVector3Array()
+				for i in range(0, pts.size() - 1, 2):
+					path.append(Vector3(pts[i], 0.0, pts[i + 1]))
+				bm.points = path
+				if path.size() >= 3:
+					# Bent at a lens (Lensing): that lens is used up.
+					LensEffect.consume_near(get_tree(), fx.team, path[1])
+				bm.visual_only = true
+				add_child(bm)
+				bm.global_position = Vector3(fx.x, 0.0, fx.z)
+			"lens":
+				var ln := LensEffect.new()
+				ln.team = fx.team
+				ln.caster = _units.get(fx.get("src", 0))
+				ln.duration = fx.get("dur", 5.0)
+				ln.fx_style = fx.get("st", "")
+				ln.visual_only = true
+				add_child(ln)
+				ln.global_position = Vector3(fx.x, 0.0, fx.z)
 			"corridor":
 				var c := CorridorEffect.new()
 				c.team = fx.team
@@ -825,8 +1046,137 @@ func _on_effects(effects: Array) -> void:
 					c.ability.radius = fx.sr
 				c.visual_only = true
 				add_child(c)
-				if c.kind != "wall":
+				if not (c.kind in ["wall", "fence"]):
 					c.global_position = Vector3(fx.x, 0.0, fx.z)
+			"line":
+				var l := LineHazard.new()
+				l.team = fx.team
+				l.a = Vector3(fx.x1, 0.0, fx.z1)
+				l.b = Vector3(fx.x2, 0.0, fx.z2)
+				l.width = fx.w
+				l.duration = fx.dur
+				l.look = fx.get("look", "")
+				l.fx_style = fx.get("st", "")
+				l.caster = _units.get(fx.get("src", 0))
+				l.visual_only = true
+				add_child(l)
+			"pick":
+				var k := Pickup.new()
+				k.pid = int(fx.id)
+				k.kind = fx.kind
+				k.team = fx.team
+				k.delay = fx.delay
+				k.duration = maxf(0.0, fx.dur - fx.delay)
+				k.pickup_radius = fx.get("r", 1.0)
+				k.power = fx.get("pw", 1.0)
+				k.fx_style = fx.get("st", "")
+				k.dropper = _units.get(fx.get("src", 0))
+				k.visual_only = true
+				k.position = Vector3(fx.x, 0.0, fx.z)   # the client world sits at the origin
+				add_child(k)
+			"storm":
+				var st := AllyStorm.new()
+				st.team = fx.team
+				st.radius = fx.r
+				st.duration = fx.dur
+				st.push_every = fx.get("pe", 0.0)
+				st.fx_style = fx.get("st", "")
+				st.caster = _units.get(fx.get("src", 0))
+				st.target = _units.get(fx.get("dst", 0))
+				st.visual_only = true
+				add_child(st)
+				st.global_position = Vector3(fx.x, 0.0, fx.z)
+			"trail":
+				var tr := TrailZone.new()
+				tr.team = fx.team
+				tr.a = Vector3(fx.x, 0.0, fx.z)
+				tr.b = Vector3(fx.x2, 0.0, fx.z2)
+				tr.width = fx.w
+				tr.duration = fx.dur
+				tr.look = fx.get("lk", "burn")
+				tr.fx_style = fx.get("st", "")
+				tr.caster = _units.get(fx.get("src", 0))
+				tr.visual_only = true
+				add_child(tr)
+			"mirror":
+				var known = Mirror.by_id(int(fx.get("id", 0)))
+				if known != null and known.visual_only:
+					known.duration = fx.dur
+					known.refresh()
+					continue
+				var m := Mirror.new()
+				m.team = fx.team
+				m.duration = fx.dur
+				m.mirror_id = int(fx.get("id", 0))
+				m.fx_style = fx.get("st", "")
+				m.caster = _units.get(fx.get("src", 0))
+				m.visual_only = true
+				add_child(m)
+				m.global_position = Vector3(fx.x, 0.0, fx.z)
+			"light_beam":
+				var b := LightBeam.new()
+				b.team = fx.team
+				b.start = Vector3(fx.x, 0.0, fx.z)
+				b.end = Vector3(fx.x2, 0.0, fx.z2)
+				b.width = fx.w
+				b.delay = fx.delay
+				b.flash_only = fx.get("fo", false)
+				b.branches = false
+				b.fx_style = fx.get("st", "")
+				b.visual_only = true
+				add_child(b)
+			"dome":
+				var dm := VisionDome.new()
+				dm.team = fx.team
+				dm.radius = fx.r
+				dm.duration = fx.dur
+				dm.blind = fx.get("bl", false)
+				dm.conceal = fx.get("cc", false)
+				dm.fx_style = fx.get("st", "")
+				if fx.get("slow", false):
+					dm.ability = AbilityData.new()
+					dm.ability.slow_pct = 0.3
+				dm.visual_only = true
+				add_child(dm)
+				dm.global_position = Vector3(fx.x, 0.0, fx.z)
+			"tangle":
+				var e := Entangle.new()
+				e.team = fx.team
+				e.caster = _units.get(fx.get("src", 0))
+				e.target = _units.get(fx.get("dst", 0))
+				e.duration = fx.dur
+				e.fx_style = fx.get("st", "")
+				e.visual_only = true
+				if e.caster == null or e.target == null:
+					e.free()
+					continue
+				add_child(e)
+			"hop":
+				var t = _units.get(fx.get("dst", 0))
+				if t == null or not is_instance_valid(t):
+					continue
+				var h := SignalHop.new()
+				h.team = fx.team
+				h.target = t
+				h.speed = fx.speed
+				h.fx_style = fx.get("st", "")
+				h.mode = "heal" if fx.get("heal", false) else "hit"
+				h.visual_only = true
+				add_child(h)
+				h.global_position = Vector3(fx.x, fx.y, fx.z)
+			"planet":
+				var host = _units.get(fx.get("dst", 0))
+				if host == null or not is_instance_valid(host):
+					continue
+				var pl := PlanetOrbiter.new()
+				pl.team = fx.team
+				pl.owner_unit = _units.get(fx.get("src", 0))
+				pl.host = host
+				pl.duration = fx.dur
+				pl.fx_style = fx.get("st", "")
+				pl.visual_only = true
+				add_child(pl)
+				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).
@@ -843,6 +1193,10 @@ func _on_effects(effects: Array) -> void:
 				if ev.get("e", "") == "attack" and ev.get("unit") == player and player != null \
 						and player.consume_attack_echo():
 					continue
+				if ev.get("e") == "hooked" and ev.get("st") == "monolith:E" and ev.get("src") != null:
+					for child in get_children():
+						if child is Skillshot and child.fx_style == "monolith:E" and child.caster == ev.src:
+							child.queue_free()
 				FxDirector.play(ev)
 				Audio.play_net_event(ev)
 
@@ -936,8 +1290,24 @@ func _on_disconnected() -> void:
 	_back_to_menu("Lost Connection To The Server.")
 
 
-func _back_to_menu(notice: String) -> void:
+## Leaves the server and goes to the main menu. If the menu can't be loaded
+## (the game's files were replaced while it ran), stays connected, so the
+## player can keep playing, shows why with Quit to Desktop, and returns false.
+func _back_to_menu(notice: String) -> bool:
+	var menu := LeavePrompt.menu_scene()
+	if menu == null:
+		push_error("ClientWorld: can't load %s to leave the match" % MENU_SCENE)
+		if _leave == null:
+			_leave = LeavePrompt.new()
+			_leave.quit_action = func() -> void:
+				if net != null:
+					net.leave()
+			_leave.tree_exited.connect(func() -> void: _leave = null)
+			_leave.fail(((notice + "\n") if notice != "" else "") + LeavePrompt.FAIL_TEXT)
+			add_child(_leave)
+		return false
 	if net != null:
 		net.leave()
 	MainMenu.notice = notice
-	get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
+	get_tree().change_scene_to_packed.call_deferred(menu)
+	return true

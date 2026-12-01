@@ -183,6 +183,10 @@ func _draw() -> void:
 	var title := "Victory" if won else "Defeat"
 	if winner_team < 0:
 		title = "Match over"
+	elif my_team < 0:
+		# A spectator has no side: name the winner instead.
+		title = "%s wins" % team_name(winner_team)
+		won = true
 	draw_string(font, Vector2(0, 46), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, COL_WIN if won else COL_LOSS)
 	var sub := "%s   %s" % [map_name, clock(match_seconds)]
 	if winner_team >= 0:

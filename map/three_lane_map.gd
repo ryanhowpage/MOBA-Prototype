@@ -32,11 +32,11 @@ uniform vec3 seam_col : source_color;
 uniform vec3 blue_col : source_color;
 uniform vec3 red_col : source_color;
 uniform vec3 mid_col : source_color;
-uniform float seg_len = 10.0;
 uniform float half_width = 4.5;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#AA
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -49,31 +49,32 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 l = (UV - 0.5) * vec2(seg_len, half_width * 2.0);
+	// UV.x: metres along the lane ribbon; UV.y: 0..1 across it.
+	vec2 l = vec2(UV.x, (UV.y - 0.5) * half_width * 2.0);
 	vec2 plate = vec2(2.5, half_width * 2.0 / 3.0);
 	vec2 cell = floor(l / plate);
 	vec2 f = fract(l / plate);
-	float seam = 1.0 - step(0.025, f.x) * step(f.x, 0.975) * step(0.04, f.y) * step(f.y, 0.96);
+	float seam = max(aa_line(min(f.x, 1.0 - f.x), 0.025), aa_line(min(f.y, 1.0 - f.y), 0.04));
 	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
 	// Wear: worn grime in world space, and scuffs dragged along the lane.
 	float grime = noise(world_pos.xz * 0.11) * 0.6 + noise(world_pos.xz * 0.37) * 0.4;
 	col *= 0.78 + 0.34 * grime;
 	float scuff = noise(vec2(l.x * 0.12, l.y * 2.6) + 4.0);
-	col *= 1.0 - 0.18 * smoothstep(0.62, 0.85, scuff) * step(abs(l.y), half_width - 0.6);
-	col *= 0.93 + 0.12 * noise(world_pos.xz * 3.7);
+	col *= 1.0 - 0.18 * smoothstep(0.62, 0.85, scuff) * (1.0 - aa_step(half_width - 0.6, abs(l.y)));
+	col *= 0.99 + 0.12 * (noise(world_pos.xz * 3.7) - 0.5) * aa_detail(world_pos.xz, 3.7);
 	// Bolts at each plate's corners and a raised lip along the lane edges.
 	vec2 fe = min(f, 1.0 - f) * plate;
-	float bolt = 1.0 - smoothstep(0.05, 0.08, length(fe - vec2(0.28)));
-	col = mix(col, hull_col * 1.8, bolt * step(fe.x, 0.5) * step(fe.y, 0.5));
+	float bolt = aa_soft_line(0.05, 0.08, length(fe - vec2(0.28)));
+	col = mix(col, hull_col * 1.8, bolt * (1.0 - aa_step(0.5, fe.x)) * (1.0 - aa_step(0.5, fe.y)));
 	col = mix(col, seam_col, seam * 0.8);
 	float edge = abs(l.y);
-	col *= 1.0 + 0.35 * smoothstep(half_width - 0.7, half_width - 0.45, edge) * (1.0 - smoothstep(half_width - 0.45, half_width - 0.35, edge));
-	float strip = smoothstep(half_width - 0.3, half_width - 0.24, edge) * (1.0 - smoothstep(half_width - 0.18, half_width - 0.12, edge));
+	col *= 1.0 + 0.35 * aa_smooth(half_width - 0.7, half_width - 0.45, edge) * (1.0 - aa_smooth(half_width - 0.45, half_width - 0.35, edge));
+	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
 	float side = (world_pos.x - world_pos.z) * 0.7071;
 	vec3 team = side < 0.0 ? blue_col : red_col;
 	float fade = smoothstep(0.0, 6.0, abs(side));
 	vec3 glow = team * strip * fade * 1.1;
-	float mid = 1.0 - smoothstep(0.06, 0.12, abs(side));
+	float mid = aa_soft_line(0.06, 0.12, abs(side));
 	glow += mid_col * mid * 0.9;
 	ALBEDO = col;
 	ROUGHNESS = 0.55;
@@ -93,6 +94,7 @@ uniform float river_len = 100.0;
 uniform float half_width = 5.0;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+#AA
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -114,13 +116,16 @@ void fragment() {
 
 
 static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
-	Game.map_half = Vector2(layout.map_half, layout.map_half)
+	# The box round the playable area (the kite's corners on Relay Prime).
+	var half := layout.map_half + layout.base_corner_pull
+	Game.map_half = Vector2(half, half)
 	Game.floor_size = Vector2(layout.floor_size, layout.floor_size)
 	Game.tower_early_damage_taken = layout.tower_early_damage_taken
 	Game.tower_early_seconds = layout.tower_early_seconds
-
-	_ground(parent, layout)
-	Terrain.build(parent, layout)
+	# The playable area ends at the rim wall's inner face (map/terrain.gd):
+	# every clamp, and each unit's per-frame push out of terrain, keep units
+	# inside it, whatever moved them (walks, dashes, blinks, knockbacks, swaps).
+	Game.map_bounds = Terrain.kite_bounds(layout)
 
 	# Lanes (shared by both teams; paths run blue end to red end).
 	var lanes: Array = []
@@ -129,10 +134,20 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 		for p in layout.lane_paths[i]:
 			pts.append(layout.world(p, Game.TEAM_BLUE))
 		var lane_name: String = layout.lane_names[i] if i < layout.lane_names.size() else "Lane %d" % (i + 1)
-		var lane := Lane.new(lane_name, pts, layout.lane_width)
-		lanes.append(lane)
-		_lane_strip(parent, lane)
+		lanes.append(Lane.new(lane_name, pts, layout.lane_width))
 	Game.lanes = lanes
+	# The base walls, with an opening at each lane's last tower; they go into
+	# the map's one LaneWalls with the jungle (Terrain.build).
+	var base_walls := BaseWalls.for_layout(layout, lanes, [Game.TEAM_BLUE, Game.TEAM_RED], Terrain.kite(layout.map_half + Terrain.RIM_INSET + 0.4, layout.base_corner_pull))
+
+	_ground(parent, layout)
+	Terrain.build(parent, layout, base_walls)
+	var centers := {}
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		centers[t] = layout.world(layout.base_center(), t)
+	BaseWalls.build(parent, base_walls, func(p: Vector3) -> Color: return Game.team_color(BaseWalls.nearest_team(p, centers)))
+	for i in lanes.size():
+		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i))
 
 	var result := {"layout": layout, "lanes": lanes}
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
@@ -157,8 +172,8 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 			gate.prerequisite = chain.back() if not chain.is_empty() else null
 			gate.lane = lane
 			parent.add_child(gate)
-			gate.global_position = lane.team_point(t, layout.gate_distance)
-			gate.face_point(lane.team_point(t, layout.gate_distance + 5.0))
+			gate.global_position = lane.team_point(t, layout.gate_distance_for(i))
+			gate.face_point(lane.team_point(t, layout.gate_distance_for(i) + 5.0))
 			gates.append(gate)
 
 			lane.structures[t] = chain + [gate]
@@ -194,7 +209,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	var salvage := layout.world(layout.salvage_pit, Game.TEAM_BLUE)
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	_pit(parent, salvage, layout.pit_radius, "SALVAGE DRONES")
-	_pit(parent, relay, layout.pit_radius, "RELAY GATE")
+	_pit(parent, relay, layout.pit_radius, "RELAY GATE", true)
 	# The Relay gate portal stands in its pit (visual only for now).
 	var gate := NpcModels.relay_gate()
 	parent.add_child(gate)
@@ -216,6 +231,13 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 			c.side = t
 			c.cell_kind = layout.major_camp_cells[i] if i < layout.major_camp_cells.size() else ""
 			camps.append(c)
+		# Extra camps (Overclock Sentinel, Raider pack, Scrap scouts) in the
+		# strips outside the old side lanes; a buff camp gives a timed buff.
+		for i in mini(layout.extra_camps.size(), layout.extra_camp_data.size()):
+			if layout.extra_camp_data[i] != null:
+				var c := _camp(parent, layout.world(layout.extra_camps[i], t), layout.extra_camp_data[i], false)
+				c.side = t
+				camps.append(c)
 	result["camps"] = camps
 
 	Game.map_info = result
@@ -237,7 +259,7 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	ground.mesh = plane
 	var neb := ShaderMaterial.new()
 	neb.shader = Shader.new()
-	neb.shader.code = LaneMap.NEBULA_SHADER
+	neb.shader.code = ShaderAA.code(LaneMap.NEBULA_SHADER)
 	neb.set_shader_parameter("void_col", DarkRelay.VOID)
 	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
 	ground.material_override = neb
@@ -256,7 +278,7 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	river.rotation.y = atan2(-1.0, 1.0)
 	var rmat := ShaderMaterial.new()
 	rmat.shader = Shader.new()
-	rmat.shader.code = RIVER_SHADER
+	rmat.shader.code = ShaderAA.code(RIVER_SHADER)
 	rmat.set_shader_parameter("deep_col", DarkRelay.VOID.lightened(0.04))
 	rmat.set_shader_parameter("flow_col", DarkRelay.NEBULA)
 	rmat.set_shader_parameter("river_len", rlen)
@@ -266,37 +288,32 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	parent.add_child(river)
 
 
-static func _lane_strip(parent: Node3D, lane: Lane) -> void:
-	for i in range(1, lane.points.size()):
-		var a := lane.points[i - 1]
-		var b := lane.points[i]
-		var d := b - a
-		var seg := d.length()
-		# Each segment runs half a lane width past both ends so corners are covered.
-		var full := seg + lane.width
-		var mi := MeshInstance3D.new()
-		var plane := PlaneMesh.new()
-		plane.size = Vector2(full, lane.width)
-		mi.mesh = plane
-		mi.position = (a + b) * 0.5 + Vector3(0, 0.01 + 0.002 * i, 0)
-		mi.rotation.y = atan2(-d.z, d.x)
-		var mat := ShaderMaterial.new()
-		mat.shader = Shader.new()
-		mat.shader.code = LANE_SHADER
-		mat.set_shader_parameter("hull_col", DarkRelay.HULL)
-		mat.set_shader_parameter("seam_col", DarkRelay.VOID)
-		mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
-		mat.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
-		mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
-		mat.set_shader_parameter("seg_len", full)
-		mat.set_shader_parameter("half_width", lane.width * 0.5)
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mi)
+## One unbroken ribbon of plating per lane, with round bends
+## (map/lane_ribbon.gd), running half a lane width past both ends.
+static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "LaneStrip%d" % index
+	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
+	mi.position.y = 0.01 + 0.002 * index
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = ShaderAA.code(LANE_SHADER)
+	mat.set_shader_parameter("hull_col", DarkRelay.HULL)
+	mat.set_shader_parameter("seam_col", DarkRelay.VOID)
+	mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
+	mat.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
+	mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
+	mat.set_shader_parameter("half_width", lane.width * 0.5)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 
 ## An objective pit: a sunken hex pad with a glowing neutral rim and a label.
-static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:
+## The Relay gate's pit (`relay`) gets the Relay floor (the same plate as the
+## arena, see RelayArena.floor_material) and a raised outer lip, so it never
+## reads as lane or jungle deck. Both are visual only: units walk over them.
+static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay := false) -> void:
 	var pad := MeshInstance3D.new()
 	var hex := CylinderMesh.new()
 	hex.radial_segments = 6
@@ -305,7 +322,10 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:
 	hex.height = 0.04
 	pad.mesh = hex
 	pad.position = pos + Vector3(0, 0.02, 0)
-	pad.material_override = Unit.make_ground_mat(Color(DarkRelay.HULL_EDGE, 0.85))
+	pad.material_override = RelayArena.floor_material(r, true) if relay else Unit.make_ground_mat(Color(DarkRelay.HULL_EDGE, 0.85))
+	if relay:
+		pad.name = "RelayPitFloor"
+		_pit_lip(parent, pos, r)
 	parent.add_child(pad)
 
 	var rim := MeshInstance3D.new()
@@ -330,3 +350,32 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:
 	l.outline_size = 8
 	l.position = pos + Vector3(0, 0.6, r + 0.8)
 	parent.add_child(l)
+
+
+## The Relay gate pit's edge: a low hex lip just outside the pad, its top
+## glowing, so the pit reads as sunk into the deck. Visual only.
+static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
+	var lip := MeshInstance3D.new()
+	lip.name = "RelayPitEdge"
+	var ring := TorusMesh.new()
+	ring.ring_segments = 6
+	ring.rings = 6
+	ring.inner_radius = r + 0.05
+	ring.outer_radius = r + 0.55
+	lip.mesh = ring
+	lip.position = pos + Vector3(0, 0.02, 0)
+	lip.scale.y = 0.45
+	lip.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
+	parent.add_child(lip)
+	var glow := MeshInstance3D.new()
+	var g := TorusMesh.new()
+	g.ring_segments = 6
+	g.rings = 6
+	g.inner_radius = r + 0.42
+	g.outer_radius = r + 0.52
+	glow.mesh = g
+	glow.position = pos + Vector3(0, 0.13, 0)
+	glow.scale.y = 0.3
+	glow.material_override = DarkRelay.glow_mat(PIT_GLOW, 2.6)
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(glow)

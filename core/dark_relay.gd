@@ -18,6 +18,14 @@ const CRIT_ATTACK := Color("FFC94A") ## Attack crit numbers and sparks.
 const CRIT_SPELL := Color("5FF2E6")  ## Spell crit numbers and sparks.
 const MANA := Color("7FE3FF")      ## Mana bars over champions (paler than blue team).
 const STATIC_CLOUD := Color("3FB8A8") ## Static clouds (the map's brush).
+## Floating combat text (visuals/combat_text.gd).
+const KINETIC_TEXT := Color("FF8F3F") ## Kinetic damage numbers.
+const ENERGY_TEXT := Color("B583FF")  ## Energy damage numbers.
+const TRUE_TEXT := Color("F4F6FA")    ## True damage numbers.
+const HURT_TEXT := Color("FF5A52")    ## Damage your own Voyager takes.
+const HEAL_TEXT := Color("6BF08A")    ## Heals.
+const SHIELD_TEXT := Color("BFE6FF")  ## Shields.
+const GOLD_TEXT := Color("FFD54F")    ## "+N gold" on a last hit.
 
 ## Background of every UI panel.
 const UI_BG := Color(0.043, 0.059, 0.102, 0.9)
@@ -79,6 +87,52 @@ static func label(text: String, font_size: int, col = null) -> Label:
 		l.add_theme_color_override("font_color", col)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+
+## Tooltip text size and the widest a tooltip grows before it wraps.
+const TOOLTIP_FONT := 16
+const TOOLTIP_MAX_W := 620.0
+
+
+## A readable tooltip body: `text` at TOOLTIP_FONT, wrapped at TOOLTIP_MAX_W
+## (narrower when every line is short), with `icon` beside it if given.
+## Return it from a Control's _make_custom_tooltip.
+static func tooltip(text: String, icon: Texture2D = null) -> Control:
+	# Recently added content (core/new_content.gd): the NEW badge on top.
+	if NewContent.has_tag(text):
+		return NewContent.wrap(tooltip(NewContent.strip(text), icon))
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", TOOLTIP_FONT)
+	l.add_theme_constant_override("line_spacing", 3)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var font := ThemeDB.fallback_font
+	var widest := 0.0
+	for line in text.split("\n"):
+		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, TOOLTIP_FONT).x)
+	l.custom_minimum_size.x = minf(widest + 6.0, TOOLTIP_MAX_W)
+	if icon == null:
+		return l
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.add_child(AbilityIcons.rect(icon, 56))
+	row.add_child(l)
+	return row
+
+
+## Gives every tooltip in the game a solid dark panel and larger text (the
+## engine default is small and see-through over the map). Display calls it
+## once at startup.
+static func style_tooltips() -> void:
+	var th := ThemeDB.get_default_theme()
+	if th == null:
+		return
+	var box := panel_style(Color(UI_LINE, 0.8), 1, 6)
+	box.bg_color = Color(UI_BG, 0.97)
+	box.set_content_margin_all(10)
+	th.set_stylebox("panel", "TooltipPanel", box)
+	th.set_font_size("font_size", "TooltipLabel", TOOLTIP_FONT)
+	th.set_color("font_color", "TooltipLabel", Color(0.95, 0.96, 1.0))
 
 
 ## Solid fill of every button (never see-through, so text stays readable

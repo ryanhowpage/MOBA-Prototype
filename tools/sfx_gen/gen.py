@@ -336,6 +336,18 @@ def attack_ranged():
 
 
 @sfx
+def cannon_shot():
+    """A siege crawler's shell leaving the barrel: a low thump, a crack and a short smoky tail."""
+    d = 0.42
+    n = int(SR * d)
+    thump = drive(osc(sweep(150, 45, d), shape="sine"), 2.5) * perc(n, decay=0.09)
+    crack = crush(bandpass(noise(d), 900, 4500), 6, 2) * perc(n, decay=0.025)
+    whistle = fm(sweep(900, 520, 0.18), 1.0, 1.2, None) * perc(int(SR * 0.18), decay=0.06) * 0.25
+    tail = lp2(noise(d), 900) * perc(n, decay=0.14) * 0.35
+    return space(mix(thump, crack * 0.8, at(whistle, 0.02), tail), 0.15, 0.4)
+
+
+@sfx
 def hit():
     d = 0.14
     n = int(SR * d)
@@ -393,6 +405,51 @@ def tower_shot():
 
 
 @sfx
+def tower_shot_ramp():
+    """A tower's second shot in a row at a Voyager: tower_shot, higher and with
+    a hotter charge-up (data/tower_rules.gd ramp)."""
+    d = 0.5
+    n = int(SR * d)
+    charge = osc(sweep(400, 1300, 0.12), shape="saw") * env(int(SR * 0.12), 0.08, 0.01, 0, 0.01)
+    beam = fm(sweep(950, 230, d - 0.1), 1.0, 3.2, None) * perc(int(SR * (d - 0.1)), decay=0.16)
+    return space(mix(lp2(charge, 4000) * 0.4, at(drive(beam, 2.6), 0.1)), 0.25)
+
+
+@sfx
+def tower_shot_max():
+    """A tower shot at the ramp cap: a doubled, overdriven bolt with a
+    crackling charge, the cue that it will splash."""
+    d = 0.55
+    n = int(SR * d)
+    charge = osc(sweep(500, 1800, 0.14), shape="square", pw=0.3) * env(int(SR * 0.14), 0.08, 0.01, 0, 0.01)
+    crackle = bandpass(noise(0.14), 2500, 8000) * perc(int(SR * 0.14), decay=0.06) * 0.5
+    beam = fm(sweep(1200, 260, d - 0.12), 1.0, 4.0, None) * perc(int(SR * (d - 0.12)), decay=0.18)
+    sub = osc(sweep(180, 60, d - 0.12), shape="sine") * perc(int(SR * (d - 0.12)), decay=0.14) * 0.6
+    return space(mix(lp2(charge, 4500) * 0.4, crackle, at(drive(beam, 3.2), 0.12), at(sub, 0.12)), 0.28)
+
+
+@sfx
+def tower_splash():
+    """A capped tower bolt bursting on its target: a short energy blast with
+    a plasma hiss and a low thump."""
+    d = 0.7
+    n = int(SR * d)
+    thump = drive(osc(sweep(140, 40, d), shape="sine"), 2.5) * perc(n, decay=0.18)
+    blast = lp2(noise(d), sweep(6000, 400, d)) * perc(n, decay=0.12)
+    zap = fm(sweep(1600, 300, 0.25), 1.41, 3.0, None) * perc(int(SR * 0.25), decay=0.07) * 0.5
+    return space(mix(thump, blast * 0.8, zap), 0.3, 1.2)
+
+
+@sfx
+def tower_warning():
+    """An enemy tower just picked you: a sharp rising two-tone alarm."""
+    d = 0.11
+    a = lp2(osc(sweep(880, 1320, d), shape="square", pw=0.35), 3200) * env(int(SR * d), 0.003, 0.03, 0.6, 0.04)
+    b = lp2(osc(sweep(1100, 1650, d), shape="square", pw=0.35), 3200) * env(int(SR * d), 0.003, 0.03, 0.6, 0.04)
+    return space(mix(a, at(b, 0.13)), 0.18)
+
+
+@sfx
 def minion_death():
     d = 0.3
     n = int(SR * d)
@@ -445,6 +502,17 @@ def gold():
     a = osc(1318, 0.12, "sine") * perc(int(SR * 0.12), decay=0.05)
     b = osc(1976, 0.25, "sine") * perc(int(SR * 0.25), decay=0.09)
     return space(mix(a, at(b, 0.05)) * 0.8, 0.15)
+
+
+@sfx
+def last_hit_coin():
+    # A bright two-strike coin: a metallic FM "clink" and a higher ring with
+    # a tiny noise tick on the attack, short so rapid last hits stay clean.
+    tick = highpass(noise(0.015), 5000) * perc(int(SR * 0.015), decay=0.004) * 0.35
+    a = fm(2093, 3.5, 1.2, 0.14) * perc(int(SR * 0.14), decay=0.045)
+    b = fm(3136, 2.76, 0.8, 0.28) * perc(int(SR * 0.28), decay=0.1)
+    shimmer = osc(4186, 0.2, "sine") * perc(int(SR * 0.2), decay=0.06) * 0.25
+    return space(mix(tick, a * 0.8, at(b, 0.055), at(shimmer, 0.055)), 0.12)
 
 
 @sfx
@@ -605,6 +673,31 @@ def relay_gate_taken():
 
 
 @sfx
+def beacon_open():
+    """The Spire Beacon comes online: a rising crystalline shimmer over a
+    soft low hum, then three bright bell pings climbing up the mast."""
+    d = 2.2
+    n = int(SR * d)
+    hum = lp2(osc(73.4, d, "saw") + osc(73.8, d, "saw"), sweep(300, 1200, d)) * env(n, 0.6, 0.6, 0.4, 0.6) * 0.25
+    shimmer = bandpass(noise(d), 4000, 9000) * env(n, 1.0, 0.3, 0.2, 0.9) * 0.12
+    pings = mix(*[at(fm(f, 2.0, 1.2, 0.5) * perc(int(SR * 0.5), decay=0.16) * 0.32, t)
+                  for f, t in ((1175, 0.7), (1568, 0.95), (2349, 1.2))])
+    return space(mix(hum, shimmer, pings), 0.4, 1.4)
+
+
+@sfx
+def beacon_captured():
+    """A team takes the Beacon: a bright beam-up sweep and a wide major chord
+    that rings out, shorter and lighter than the Relay gate."""
+    d = 1.8
+    n = int(SR * d)
+    beam = fm(sweep(400, 2400, 0.5), 1.0, 2.0 * perc(int(SR * 0.5), decay=0.2)) * perc(int(SR * 0.5), decay=0.25) * 0.4
+    chord = sum(lp2(osc(f, d, "tri") + osc(f * 1.003, d, "tri"), 3200) * 0.16 for f in [440, 554, 659, 880])
+    chord *= env(n, 0.05, 0.4, 0.4, 1.0)
+    return space(mix(beam, at(chord, 0.25)), 0.35, 1.5)
+
+
+@sfx
 def objective_alert():
     """A team-wide heads-up ping (enemy took an objective, etc.)."""
     blips = mix(*[at(osc(f, 0.16, "sine") * perc(int(SR * 0.16), decay=0.07), t)
@@ -729,6 +822,45 @@ def ui_error():
     d = 0.22
     a = lp2(osc(196, 0.09, "square"), 1200) * env(int(SR * 0.09), 0.003, 0.04, 0.5, 0.03)
     return mix(a, at(a, 0.11))
+
+
+# ------------------------------------------------------------ jungle creatures
+# Each creature's own sounds (core/audio.gd MONSTER_SOUNDS maps a CampData
+# model_id to its prefix). Others use attack_melee and minion_death.
+
+@sfx
+def jelly_attack():
+    """A drift jelly's sting: a short wet electric zap with a soft bubble."""
+    d = 0.22
+    n = int(SR * d)
+    zap = fm(sweep(1800, 700, d), 1.41, 2.5, d) * perc(n, decay=0.05) * 0.4
+    fizz = bandpass(noise(d), 2500, 7000) * perc(n, decay=0.03) * 0.25
+    bub = osc(sweep(260, 520, d)) * perc(n, decay=0.08) * 0.35
+    return lp2(mix(zap, fizz, bub), 7000)
+
+
+@sfx
+def jelly_death():
+    """A drift jelly pops into its spore cloud: a soft wet burst, a falling
+    bubbly gurgle and a hiss of spores drifting off."""
+    d = 0.9
+    n = int(SR * d)
+    pop = lp2(noise(d), 1800) * perc(n, decay=0.04) * 0.6
+    gurgle = mix(*[at(osc(sweep(f, f * 0.45, 0.25)) * perc(int(SR * 0.25), decay=0.07) * 0.3, t)
+                   for f, t in ((620, 0.03), (480, 0.12), (700, 0.2), (390, 0.3))])
+    spores = bandpass(noise(d), 3500, 9000) * env(n, 0.05, 0.2, 0.3, 0.5) * 0.12
+    return space(mix(pop, gurgle, spores), 0.25, 0.8)
+
+
+@sfx
+def jelly_spawn():
+    """Drift jellies float in: a slow rising glassy bloom with soft chimes."""
+    d = 1.2
+    n = int(SR * d)
+    bloom = mix(fm(330, 2.0, 0.6, d), fm(495, 2.0, 0.4, d) * 0.6) * env(n, 0.5, 0.3, 0.3, 0.4) * 0.25
+    chimes = mix(*[at(fm(f, 3.0, 0.8, 0.4) * perc(int(SR * 0.4), decay=0.12) * 0.18, t)
+                   for f, t in ((990, 0.35), (1320, 0.55), (1760, 0.75))])
+    return space(mix(bloom, chimes), 0.35, 1.2)
 
 
 def main():

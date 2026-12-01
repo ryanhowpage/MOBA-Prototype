@@ -25,7 +25,8 @@ static var _plans := {}
 static var _world_id := 0
 
 var team := 0
-## "" (nothing), "drones", "gate", "defend_major", "defend_structure" or "push".
+## "" (nothing), "drones", "gate", "reactor", "defend_major",
+## "defend_structure" or "push".
 var objective := ""
 var pos := Vector3.ZERO
 ## The major camp under attack, for "defend_major".
@@ -35,6 +36,8 @@ var target_camp = null
 var push_lane = null
 var target_structure = null
 var _push_since := -INF
+## When it last had the numbers for a push.
+var _push_called_at := -INF
 ## Champions sent to the objective.
 var squad: Array = []
 ## Visible enemy champions near the objective at the last update.
@@ -89,6 +92,20 @@ func _pick_objective(tune: BotTuning) -> void:
 	objective = ""
 	target_camp = null
 	if ts == null:
+		# The Spire: no team systems. Group for the Beacon, defend a structure
+		# under attack, or push together when ahead (or late on).
+		var beacon := Game.reactor()
+		if beacon != null and (beacon.state == "ready" or beacon.opens_in() <= tune.rally_lead):
+			objective = "reactor"
+			pos = beacon.global_position
+		elif _pick_defense(tune):
+			objective = "defend_structure"
+		elif _pick_push(tune):
+			objective = "push"
+		if objective != "push":
+			push_lane = null
+		if objective not in ["push", "defend_structure"]:
+			target_structure = null
 		return
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	var drones_soon: bool = ts.drones_alive() > 0 or (ts.drone_timer > 0.0 and ts.drone_timer <= tune.rally_lead) \
@@ -112,6 +129,10 @@ func _pick_objective(tune: BotTuning) -> void:
 	elif gate:
 		objective = "gate"
 		pos = pits.get("relay", Vector3.ZERO)
+	elif _reactor_soon(ts, tune):
+		# The Delta: take the capture reactor at the center.
+		objective = "reactor"
+		pos = ts.reactor.global_position
 	elif _pick_defense(tune):
 		objective = "defend_structure"
 	elif _pick_push(tune):
@@ -120,6 +141,13 @@ func _pick_objective(tune: BotTuning) -> void:
 		push_lane = null
 	if objective not in ["push", "defend_structure"]:
 		target_structure = null
+
+
+## True when the capture reactor is open, or opens within the rally lead.
+func _reactor_soon(ts, tune: BotTuning) -> bool:
+	if ts == null or ts.reactor == null:
+		return false
+	return ts.reactor.state == "ready" or ts.reactor.opens_in() <= tune.rally_lead
 
 
 ## Champions alive on `t`'s side; a dead one whose respawn is nearly done counts too.
@@ -160,7 +188,13 @@ func _pick_push(tune: BotTuning) -> bool:
 		return false
 	var adv := _alive_count(team, tune) - _alive_count(1 - team, tune)
 	var late: bool = Game.match_time >= tune.group_push_minute * 60.0
-	if adv < tune.push_numbers and not (late and adv >= 0):
+	var need: int = tune.push_numbers_small if Game.picked_team_size <= 3 else tune.push_numbers
+	# A push called on numbers carries on for push_hold_seconds after the
+	# enemy is back up, so the wave it built still reaches the tower.
+	var carry: bool = Game.match_time - _push_called_at <= tune.push_hold_seconds
+	if adv >= need:
+		_push_called_at = Game.match_time
+	elif not ((late or carry or _level_lead(tune)) and adv >= 0):
 		return false
 	var keep: bool = push_lane != null and target_structure != null and is_instance_valid(target_structure) \
 			and target_structure.alive and Game.match_time - _push_since < tune.push_lane_seconds
@@ -185,6 +219,27 @@ func _pick_push(tune: BotTuning) -> bool:
 		target_structure = best[1]
 	pos = target_structure.global_position
 	return true
+
+
+## True from tune.lead_push_minute on while its team is ahead: its Voyagers'
+## levels add up to tune.lead_push_levels times the enemy's, or the gold
+## they earned to tune.lead_push_gold times. Ahead enough to push.
+func _level_lead(tune: BotTuning) -> bool:
+	if Game.match_time < tune.lead_push_minute * 60.0:
+		return false
+	var mine := 0.0
+	var theirs := 0.0
+	var gold_mine := 0.0
+	var gold_theirs := 0.0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion:
+			if u.team == team:
+				mine += u.level
+				gold_mine += u.stats.gold_earned if u.stats != null else 0.0
+			else:
+				theirs += u.level
+				gold_theirs += u.stats.gold_earned if u.stats != null else 0.0
+	return theirs > 0.0 and (mine >= theirs * tune.lead_push_levels or gold_mine >= maxf(gold_theirs, 1.0) * tune.lead_push_gold)
 
 
 ## The enemy's frontmost standing structure on lane `l` it can hit, or (with

@@ -5,7 +5,7 @@ extends Node
 ## player-facing titles say Voyager (never "champion" or a lowercase
 ## "voyager"), the menu has a "Patch notes" button that opens a scrolling
 ## list with the newest entry at the top, the list scrolls, and Esc closes
-## it and shows the menu again. A BETA build (data/patch_notes_beta.json)
+## it and shows the menu again. Add "-- --channel=dev" to check the DEV client. A BETA build (data/patch_notes_beta.json)
 ## must show its BETA entries first. With a display and a folder after
 ## "--", also saves patch_notes.png there.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -67,11 +67,15 @@ func _run() -> void:
 		return
 	for i in 4:
 		await get_tree().process_frame
-	var beta := PatchNotesScreen.load_entries(PatchNotesScreen.BETA_FILE)
+	var beta := PatchNotesScreen.load_entries(PatchNotesScreen.BETA_FILE) if BuildChannel.is_dev() else []
 	_check(screen.shown.size() == main.size() + beta.size(), "every entry is listed (%d)" % screen.shown.size())
 	if not beta.is_empty():
-		_check(screen.shown[0]["section"] == "beta", "a BETA build lists its BETA notes first")
+		_check(screen.shown[0]["section"] == "beta", "the DEV client lists its DEV notes first")
 	else:
+		var sections := {}
+		for row in screen.shown:
+			sections[row["section"]] = true
+		_check(sections.keys() == ["main"], "the main client shows no DEV notes (%s)" % [sections.keys()])
 		_check(screen.shown[0]["entry"] == main[0], "the newest entry is at the top (#%d)" % int(main[0].get("pr", 0)))
 	var bar := screen.scroll.get_v_scroll_bar()
 	_check(bar.max_value > screen.scroll.size.y, "the list is longer than the screen and scrolls")

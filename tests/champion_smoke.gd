@@ -77,12 +77,18 @@ func _run() -> void:
 	_check(game.player != null and game.player.data == next, "Right + Enter starts as %s" % next.display_name)
 	_check(_find(get_tree().current_scene, "ChampionSelect") == null, "select screen is gone once the match starts")
 
-	# 2. Every champion.
+	# 2. Every champion (or only `-- names=capcom,rover`).
+	var only: PackedStringArray = []
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("names="):
+			only = arg.substr(6).split(",")
 	for d in champions:
+		if not only.is_empty() and not d.resource_path.get_file().get_basename() in only:
+			continue
 		await _test_champion(d)
 
 	# 3. Restart keeps the pick, F1 picks again.
-	var last: ChampionData = champions[-1]
+	var last: ChampionData = game.player.data if game.player != null else champions[-1]
 	game.end_match(game.TEAM_RED)
 	await _frames(2)
 	await _key(KEY_R)
@@ -183,6 +189,145 @@ func _test_champion(d: ChampionData) -> void:
 	for k in p.ability_order:
 		if p.abilities[k].kind == "empower":
 			await _test_attack_reset(p, enemy, k)
+	# Monolith's rework: Grav Well's pull, Singularity's drag, Mass Shell's
+	# burst and Event Horizon's slow aura.
+	for k in p.ability_order:
+		var ab: AbilityData = p.abilities[k]
+		if ab.kind == "area" and ab.land_pull > 0.0:
+			await _test_land_pull(p, enemy, ab)
+		if ab.kind == "area" and ab.drag_speed > 0.0:
+			await _test_drag(p, enemy, ab)
+		if ab.kind == "area" and ab.center_pull > 0.0:
+			await _test_center_pull(p, enemy, ab)
+		if ab.kind == "shield" and ab.shield_burst_share > 0.0:
+			await _test_shell_burst(p, enemy, ab)
+	if d.passive != null and d.passive.slow_aura_radius > 0.0:
+		await _test_slow_aura(p, enemy, d.passive)
+
+
+## A full-health enemy with no crowd control on it, rooted in place (so
+## its bot can't walk it around mid-test; roots don't stop pulls or drags).
+func _fresh_enemy(enemy) -> void:
+	_revive(enemy)
+	enemy.hp = enemy.max_hp
+	enemy.stun_time = 0.0
+	enemy.slow_time = 0.0
+	enemy.shield = 0.0
+	enemy.knocked = false
+	enemy.airborne_until = 0.0
+	enemy.root_until = Game.match_time + 30.0
+
+
+func _ready_cast(p, a: AbilityData) -> void:
+	p.cooldowns[a.key] = 0.0
+	p.mana = p.max_mana
+	p.stun_time = 0.0
+	p.shield = 0.0
+	p.shield_time = 0.0
+
+
+## Grav Well: an enemy inside the circle ends up closer to the caster after
+## it lands (pulled in, but not through the caster).
+func _test_land_pull(p, enemy, a: AbilityData) -> void:
+	var label := "%s %s" % [a.key, a.display_name]
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(minf(a.radius - 0.2, 2.6), 0, 0))
+	_ready_cast(p, a)
+	var gap := _flat(p.global_position, enemy.global_position)
+	_check(p.cast(a.key, p.global_position), label + ": casts for the pull test")
+	await _wait(a.delay + 0.45)
+	var after := _flat(p.global_position, enemy.global_position)
+	_check(after < gap - 0.5, label + ": pulls the enemy it hits in toward you (%.1f -> %.1f m)" % [gap, after])
+	_check(after >= p.radius + enemy.radius, label + ": stops at melee range (%.1f m)" % after)
+
+
+## Singularity: an enemy standing inside, trying to walk out, is dragged
+## toward the center while it charges and is still caught when it lands.
+func _test_drag(p, enemy, a: AbilityData) -> void:
+	var label := "%s %s" % [a.key, a.display_name]
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	var center := me + Vector3(5.0, 0, 0)
+	_place(enemy, center + Vector3(0, 0, a.radius * 0.4))
+	_ready_cast(p, a)
+	var start := _flat(enemy.global_position, center)
+	_check(p.cast(a.key, center), label + ": casts for the drag test")
+	await _wait(a.delay * 0.6)
+	var mid := _flat(enemy.global_position, center)
+	_check(mid < start - 0.2, label + ": drags an enemy toward the center while it charges (%.1f -> %.1f m)" % [start, mid])
+	await _wait(a.delay * 0.4 + 0.2)
+	if a.stun_duration > 0.0:
+		_check(enemy.stun_time > 0.0, label + ": the dragged enemy is still caught by the stun")
+	else:
+		_check(enemy.hp < enemy.max_hp, label + ": the dragged enemy is still caught when it lands")
+
+
+## Attract: an enemy inside the circle, off its center, is pulled toward the
+## center when it lands.
+func _test_center_pull(p, enemy, a: AbilityData) -> void:
+	var label := "%s %s" % [a.key, a.display_name]
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	var center := me + Vector3(minf(5.0, a.cast_range - 1.0), 0, 0)
+	_place(enemy, center + Vector3(0, 0, a.radius * 0.8))
+	_ready_cast(p, a)
+	var start := _flat(enemy.global_position, center)
+	_check(p.cast(a.key, center), label + ": casts for the pull test")
+	await _wait(a.delay + 0.45)
+	var after := _flat(enemy.global_position, center)
+	_check(after < start - 0.5, label + ": pulls the enemy toward its center (%.1f -> %.1f m)" % [start, after])
+
+
+## Mass Shell: if the shield runs out with some left, enemies near the
+## caster take damage; a shield broken to zero doesn't burst.
+func _test_shell_burst(p, enemy, a: AbilityData) -> void:
+	var label := "%s %s" % [a.key, a.display_name]
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(minf(a.shield_burst_radius - 0.5, 2.0), 0, 0))
+	_ready_cast(p, a)
+	var bursts := [0]
+	var count := func(kind: String, _u, _pos, _info) -> void:
+		if kind == "shell_burst":
+			bursts[0] += 1
+	Game.fx.connect(count)
+	_check(p.cast(a.key, p.global_position), label + ": casts for the burst test")
+	await _frames(2)
+	if a.move_speed_pct > 0.0 and a.buff_duration > 0.0:
+		_check(p.haste_time > 0.0, label + ": also speeds you up (%.1f s)" % p.haste_time)
+	var hp0: float = enemy.hp
+	await _wait(a.duration + 0.3)
+	_check(bursts[0] == 1 and enemy.hp < hp0 - 1.0, label + ": what's left of the shield bursts on nearby enemies when it runs out (%d bursts, %d -> %d)" % [bursts[0], int(hp0), int(enemy.hp)])
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(1.5, 0, 0))
+	_ready_cast(p, a)
+	p.cast(a.key, p.global_position)
+	await _frames(2)
+	p.shield = 0.0
+	await _wait(a.duration + 0.3)
+	_check(bursts[0] == 1, label + ": a broken shield doesn't burst (%d bursts)" % bursts[0])
+	Game.fx.disconnect(count)
+
+
+## Event Horizon: an enemy near the Voyager is slowed; one far away isn't.
+func _test_slow_aura(p, enemy, pd: PassiveData) -> void:
+	var label := "passive %s" % pd.display_name
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(pd.slow_aura_radius * 0.6, 0, 0))
+	await _wait(0.4)
+	_check(enemy.is_slowed(), label + ": slows an enemy %.1f m away" % (pd.slow_aura_radius * 0.6))
+	_fresh_enemy(enemy)
+	_place(enemy, me + Vector3(pd.slow_aura_radius + 3.0, 0, 0))
+	enemy.slow_time = 0.0
+	await _wait(0.6)
+	_check(not enemy.is_slowed(), label + ": doesn't slow an enemy outside %.1f m" % pd.slow_aura_radius)
 
 
 ## attack_stacks passives (Coil's Polarity): stacks cap at `count`, only the
@@ -307,13 +452,41 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			else:
 				p.on_takedown(enemy)
 		"enemy_dash":
+			if pd.from_buffed_allies:
+				# Pressure Front: measured from an ally under the caster's buff.
+				p.note_buffed(ally, 3.0)
 			enemy.note_dash()
 		"always":
 			pass
+		"flux":
+			p.passive_stacks = 0
+			for i in pd.count:
+				p._cast_serial += 1
+				p.on_ability_hit(enemy)
+				p.on_ability_hit(enemy)
+			_check(p.passive_stacks == pd.count, label + ": one stack per cast, %d casts fill it (%d)" % [pd.count, p.passive_stacks])
+			before["gap"] = _flat(p.global_position, enemy.global_position)
+			enemy.root_until = 0.0
+			p._cast_serial += 1
+			p.on_ability_hit(enemy)
+			await _wait(0.4)
 		"flock_mark":
 			for i in pd.count + 1:
 				p.note_flock_hit(enemy)
 			await _wait(0.1)
+		"stack_marks":
+			StackMarks.clear(enemy)
+			for i in pd.count:
+				p.on_ability_hit(enemy)
+			_check(StackMarks.count(p, enemy) == pd.count, label + ": ability hits stack %d marks" % StackMarks.count(p, enemy))
+			before["enemy_hp"] = enemy.hp
+			p._roadmap_hit(enemy, false)
+		"magnetize":
+			p.on_ability_hit(enemy)
+			await _wait(0.4)
+		"afterimage":
+			p.note_dash()
+			await _frames(2)
 		"pack_hunt":
 			# Pet and owner both hit inside the window: the target is Hunted,
 			# and the owner's next attack cashes it in.
@@ -321,8 +494,52 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.note_hunt_hit(enemy, false)
 			p._release_attack(enemy)
 			await _wait(0.6)
+		"mirror_attack":
+			# A mirror on the line to the target: the hit bounces to a second enemy.
+			for m in Mirror.of(p):
+				m.queue_free()
+			await _frames(1)
+			Mirror.place(p, me + Vector3(1.5, 0, 0), 6.0, 2)
+			for u in Game.units:
+				if u != enemy and u.is_champion and u.team == enemy.team:
+					_revive(u)
+					_place(u, enemy.global_position + Vector3(0, 0, 2.0))
+					u.hp = u.max_hp
+					u.shield = 0.0
+					before["enemy2"] = u
+					before["enemy2_hp"] = u.hp
+					break
+			p._release_attack(enemy)
+			await _wait(0.6)
+		"energy_taken":
+			p.take_damage(200.0, enemy, Unit.DMG_ENERGY)
+			await _frames(1)
+		"ally_lethal":
+			p.note_ally_shield(ally)
+			ally.take_damage(ally.hp + 5000.0, enemy)
+			await _frames(2)
 	var ok := false
 	match pd.effect:
+		"mirror_bounce":
+			var e2 = before.get("enemy2")
+			ok = e2 != null and e2.hp < before["enemy2_hp"] - 1.0
+			for m in Mirror.of(p):
+				m.queue_free()
+		"reflect_damage":
+			ok = enemy.hp < before["enemy_hp"] - 1.0
+			var e_hp: float = enemy.hp
+			p.take_damage(200.0, enemy, Unit.DMG_KINETIC)
+			_check(absf(enemy.hp - e_hp) < 0.5, label + ": kinetic hits aren't reflected")
+		"lethal_decoy":
+			ok = ally.alive and ally.hp >= 1.0 and ally.veil_time > 0.0 and not ally.targetable
+			var decoys: Array = _game().world.get_children().filter(func(n): return n is Decoy)
+			_check(not decoys.is_empty(), label + ": leaves a decoy where the ally stood")
+			await _wait(pd.duration + 0.2)
+			_check(ally.targetable and ally.veil_time <= 0.0, label + ": the ally can be targeted again after %.1f s" % pd.duration)
+			p.note_ally_shield(ally)
+			ally.take_damage(ally.hp + 5000.0, enemy)
+			_check(not ally.alive, label + ": once per %d s per ally" % int(pd.per_ally_cooldown))
+			_revive(ally)
 		"bonus_damage":
 			ok = enemy.hp < before["enemy_hp"] - 1.0
 			if pd.trigger == "charged_attack" and pd.slow_pct > 0.0:
@@ -356,6 +573,13 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				var hp0: float = enemy.hp
 				p._mark_bonus(enemy)
 				ok = enemy.hp < hp0 - 1.0
+		"double_shot":
+			ok = p.double_shot_time > 0.0
+			var hp0: float = enemy.hp
+			var base: float = p.damage_after_resist(p._attack_damage_against(enemy), enemy, p.attack_damage_type)
+			p._release_attack(enemy)
+			await _wait(0.8)
+			ok = ok and p.double_shot_time <= 0.0 and hp0 - enemy.hp >= base * 1.45
 		"spellblade":
 			ok = p.spellblade_time > 0.0
 			if ok:
@@ -368,6 +592,36 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"proximity_damage":
+			# Up close it hits harder; far away it doesn't.
+			_place(enemy, p.global_position + Vector3(1.4, 0, 0))
+			var near: float = p.outgoing_damage_mult(enemy)
+			_place(enemy, p.global_position + Vector3(pd.radius + 2.0, 0, 0))
+			var far: float = p.outgoing_damage_mult(enemy)
+			ok = near > 1.0 + pd.amount * 0.8 and absf(far - 1.0) < 0.001
+			_check(ok, label + ": %.2fx in melee, %.2fx out of range" % [near, far])
+		"equal_measure":
+			p.hp = p.max_hp * 0.4
+			var behind: float = p.outgoing_damage_mult(enemy)
+			p.hp = p.max_hp
+			var even: float = p.outgoing_damage_mult(enemy)
+			ok = absf(behind - (1.0 + pd.amount * 0.6)) < 0.01 and absf(even - 1.0) < 0.001
+			_check(ok, label + ": %.2fx while 60%% behind, %.2fx when even" % [behind, even])
+		"station_keeping":
+			# Held Fast: an enemy Voyager next to you cuts the damage you take.
+			enemy.global_position = p.global_position + Vector3(1.5, 0, 0)
+			await _wait(0.2)
+			var cut: float = p.passive_damage_cut
+			enemy.global_position = p.global_position + Vector3(30, 0, 0)
+			await _wait(0.2)
+			ok = absf(cut - pd.amount) < 0.001 and p.passive_damage_cut == 0.0
+			_check(ok, label + ": %d%% less damage with an enemy near, none alone" % roundi(cut * 100.0))
+		"dash_guard":
+			p.damage_cut_time = 0.0
+			p.damage_cut = 0.0
+			p.start_dash(p.global_position + Vector3(0, 0, pd.radius), 30.0)
+			await _wait(0.5)
+			ok = p.damage_cut_time > 0.0 and absf(p.damage_cut - pd.amount) < 0.01
 		"toward_haste":
 			ally.haste_time = 0.0
 			ally.global_position = p.global_position + Vector3(0, 0, 5)
@@ -407,12 +661,163 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				ally.shield = 0.0
 				await _wait(0.6)
 				_check(ally.shield <= 0.0, label + ": the same ally can't be escorted again right away")
+		"momentum_frost":
+			p.coma_frost = 0.0
+			p._coma_time = 0.0
+			# Along the lane: The Spire is only 22 m across between its walls.
+			p.move_target = Game.clamp_to_map(p.global_position + Vector3(-30, 0, 0))
+			await _wait(pd.build_time + 0.6)
+			p.move_target = null
+			ok = p.coma_frost > 0.0
+			if ok:
+				var q: AbilityData = p.abilities["Q"]
+				var boosted: AbilityData = p._coma_boost(q)
+				_check(boosted.slow_pct >= q.slow_pct + pd.slow_pct - 0.001 and p.coma_frost <= 0.0, label + ": the next ability slows %d%% more, then the frost is spent" % roundi(pd.slow_pct * 100.0))
+				_check(StatusFx.FLAGS2.has("frosted"), label + ": the frost shows online (FLAGS2)")
+		"flux_pull":
+			ok = enemy.hp < before["enemy_hp"] - 1.0 and p.passive_stacks == 0
+			_check(_flat(p.global_position, enemy.global_position) < before.get("gap", 0.0) - 0.5, label + ": the full-stack hit pulls the target toward you (%.1f -> %.1f m)" % [before.get("gap", 0.0), _flat(p.global_position, enemy.global_position)])
+		"route_haste":
+			var line := LineHazard.new()
+			line.caster = p
+			line.team = p.team
+			line.a = ally.global_position - Vector3(2, 0, 0)
+			line.b = ally.global_position + Vector3(2, 0, 0)
+			line.duration = 2.0
+			Game.world.add_child(line)
+			ally.haste_time = 0.0
+			await _wait(0.5)
+			ok = ally.haste_time > 0.0 and ally.haste_move_pct >= pd.move_speed_pct - 0.001
+			line.queue_free()
+		"supply_cycle":
+			# Manifest: crates cycle heal, shield, speed.
+			ok = "supply_next" in p and pd.effect_label != ""
+		"accrete":
+			# An enemy ability lands next to you: debris drops; walk over it.
+			for k in Pickup.owned_by(p):
+				k.queue_free()
+			p._debris_ready_at = 0.0
+			p.passive_stacks = 0
+			AbilityRunner.hit(enemy, p, 1.0, null)
+			var pieces: Array = Pickup.owned_by(p, ["debris"])
+			ok = pieces.size() == 1
+			if ok:
+				await _wait(0.1)
+				_place(p, pieces[0].global_position)
+				await _wait(0.3)
+				ok = p.shield > 0.0 and p.passive_stacks == 1
+				# The ally can't take Accretor's debris.
+				p._debris_ready_at = 0.0
+				AbilityRunner.hit(enemy, p, 1.0, null)
+				var again: Array = Pickup.owned_by(p, ["debris"])
+				if not again.is_empty():
+					_place(p, me + Vector3(-4, 0, -4))
+					_place(ally, again[0].global_position)
+					await _wait(0.3)
+					_check(is_instance_valid(again[0]) and not again[0].is_queued_for_deletion(), label + ": allies can't pick up the debris")
+					again[0].queue_free()
+		"treads":
+			# Moving builds Kinetic Resist and Energy Resist; stopping fades it.
+			p.treads = 0.0
+			var still: float = p.bonus_resist()
+			p.move_target = p.global_position + Vector3(0, 0, -8)
+			await _wait(1.2)
+			var moving: float = p.bonus_resist()
+			p.stop()
+			await _wait(1.4)
+			ok = moving >= still + pd.amount * 0.8 and p.bonus_resist() < moving - pd.amount * 0.5
+			_check(ok, label + ": %.0f resist standing, %.0f moving, %.0f after stopping" % [still, moving, p.bonus_resist()])
+		"orbit_belt":
+			# Belt: the shards are up, and an enemy shot at you breaks one and stops.
+			var belt = p.belt
+			ok = belt != null and belt.alive_count() == pd.count
+			if ok:
+				var hp0: float = p.hp
+				var shot := Skillshot.new()
+				shot.setup(enemy, Vector3(-1, 0, 0), 80.0, 20.0, 8.0, 0.5, null)
+				get_tree().current_scene.add_child(shot)
+				shot.global_position = enemy.global_position + Vector3(0, 1.0, 0)
+				await _wait(0.5)
+				_check(p.hp >= hp0 - 0.01 and belt.alive_count() == pd.count - 1, label + ": a shard stops an enemy shot (%d -> %d hp, %d shards left)" % [int(hp0), int(p.hp), belt.alive_count()])
+				belt.reset()
+		"afterburn":
+			# Afterburn: a dash leaves a burning trail; it burns enemies on it
+			# and you recharge Re-entry faster standing in it.
+			for t in TrailZone.of(p):
+				t.queue_free()
+			p.start_dash(me + Vector3(4, 0, 0), 20.0)
+			await _wait(0.4)
+			var trails := TrailZone.of(p)
+			ok = not trails.is_empty()
+			if ok:
+				_place(enemy, me + Vector3(2, 0, 0))
+				var hp0: float = enemy.hp
+				await _wait(0.6)
+				_check(enemy.hp < hp0 - 1.0, label + ": the trail burns an enemy on it (%d -> %d)" % [int(hp0), int(enemy.hp)])
+				_place(p, me + Vector3(3, 0, 0))
+				p.cooldowns[pd.recharge_key] = 5.0
+				await _wait(0.5)
+				_check(p.cooldowns[pd.recharge_key] < 5.0 - 0.5 * 1.3, label + ": standing in it recharges %s faster (%.2f left)" % [pd.recharge_key, p.cooldowns[pd.recharge_key]])
+				for t in TrailZone.of(p):
+					t.queue_free()
+		"prefire":
+			# Pre-fire: the counted attack lands instantly (no projectile).
+			ok = enemy.hp < before["enemy_hp"] - 1.0
+		"feed_core":
+			p._feed_ready_at = 0.0
+			p.passive_stacks = 0
+			p.on_ability_hit(enemy)
+			ok = p.passive_stacks == 1
+			if ok:
+				# One charge per gap: an instant second hit adds nothing.
+				p.on_ability_hit(enemy)
+				_check(p.passive_stacks == 1, label + ": a second hit inside the gap adds no charge")
+		"season":
+			# Day and Night: some ability has a Night version.
+			ok = p.abilities.values().any(func(ab): return ab.night_variant != null) and p.stance_name() in ["day", "night"]
+		"mark_detonate":
+			ok = enemy.hp < before["enemy_hp"] - 1.0 and StackMarks.count(p, enemy) == 0
+		"ferrous_skin":
+			ok = Magnetize.is_on(enemy, p) and p.ferrous_resist > 0.0 and p.bonus_resist() >= p.ferrous_resist
+		"afterimage":
+			var img = Afterimage.live_of(p)
+			ok = img != null
+			if ok:
+				img.take_damage(100.0, enemy)
+				_check(not img.alive or img.is_queued_for_deletion(), label + ": a hit on the afterimage is wasted and breaks it")
 		"repairs":
 			p.hp = p.max_hp * 0.5
 			p._last_damaged_at = -100.0
 			var hp0: float = p.hp
 			await _wait(0.6)
 			ok = p.hp > hp0 + 1.0
+		"paired":
+			# Buffing the ally links it; then a heal on you echoes to it.
+			CrewPassives.on_buff(p, ally, null)
+			await _wait(0.4)
+			var linked: bool = p.link_partner == ally and ally.linked_time > 0.0 and p.linked_time > 0.0
+			_check(linked, label + ": the buffed ally is Linked")
+			_check(ally.effective_sight() > ally.sight_radius, label + ": the Linked ally sees farther")
+			p.hp = p.max_hp * 0.5
+			var a_hp: float = ally.hp
+			p.heal(200.0, ally)
+			ok = linked and ally.hp > a_hp + 10.0
+		"planet_model":
+			CrewPassives.on_buff(p, ally, null)
+			await _frames(2)
+			ok = PlanetOrbiter.planets_on(ally, p).size() >= 1
+		"harmony":
+			var q := AbilityData.new()
+			q.key = "Q"
+			var w := AbilityData.new()
+			w.key = "W"
+			ally.haste_time = 0.0
+			ally.harmony_time = 0.0
+			ally.remove_meta(ComboTracker.META)
+			CrewPassives.on_buff(p, ally, q)
+			_check(ally.harmony_time <= 0.0, label + ": one ability alone gives nothing")
+			CrewPassives.on_buff(p, ally, w)
+			ok = ally.harmony_time > 0.0 and ally.haste_time > 0.0 and ally.haste_attack_pct > 0.0
 	_check(ok, label + ": works")
 	if pd.trigger == "flock_mark" and pd.pop_shield_share > 0.0:
 		_check(p.shield > 0.0, label + ": popping the drones shields you (%d)" % int(p.shield))
@@ -588,14 +993,27 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind in ["repulse", "dock_ring"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
+	if a.kind in ["repulse", "dock_ring", "flare_aura"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
 			or (a.kind == "shield" and a.root_duration > 0.0):
 		dist = 1.0
 	if a.kind == "hook":
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
+	if a.kind == "blink" and a.backward:
+		# Recoil: the burst is where you leave, right next to the enemy.
+		dist = 1.0
 	if a.kind == "repulse" and a.knockback < 0.0:
 		dist = clampf(a.radius - 1.0, 2.5, 6.0)
+	if a.kind == "anchor":
+		dist = clampf(a.radius - 1.5, 1.5, 3.0)
 	_place(enemy, me + fwd * dist)
+	if a.kind == "gather":
+		# Debris to pull: one piece past the enemy, so it is hit on the way in.
+		for k in Pickup.owned_by(p):
+			k.queue_free()
+		p._debris_ready_at = 0.0
+		p.drop_debris(me + fwd * 7.0)
+		for k in Pickup.owned_by(p, ["debris"]):
+			k.global_position = me + fwd * minf(a.cast_range - 0.5, dist + 2.5)
 	if a.kind in ["ally_pull", "ally_link"] or (a.kind == "ally_shield" and a.dash_to_ally):
 		_place(ally, me + Vector3(0, 0, minf(5.0, a.cast_range - 1.0)))
 	p.scatter_time = 0.0
@@ -604,6 +1022,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		enemy.flock_by = p
 		enemy.flock_stacks = 1
 		enemy.flock_time = 5.0
+	# Roadmap Voyagers: Sable's Step and Dead of Night need marks, Ferrite's
+	# Rail Slide and Slam a magnetized enemy, Redshift's Recall Image an
+	# afterimage standing 3 m away.
+	StackMarks.clear(enemy)
+	if a.kind in ["mark_step", "nightfall"]:
+		StackMarks.add(p, enemy, 2, 3, 6.0)
+	if a.kind == "rail_slide" or a.magnetized_only:
+		Magnetize.apply(p, enemy, 4.0)
+	if a.kind == "image_swap":
+		Afterimage.spawn(p, 3.0)
+		_place(p, me + Vector3(0, 0, -3.0))
 	ally.hp = ally.max_hp * 0.5
 	ally.shield = 0.0
 	p.shield = 0.0
@@ -612,13 +1041,31 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy", "co_orbit", "transfer_orbit"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
+	if a.kind == "mirror_step":
+		# Lightstep needs a mirror to step to.
+		for m in Mirror.of(p):
+			m.queue_free()
+		Mirror.place(p, me + Vector3(0, 0, -minf(6.0, a.cast_range - 1.0)), 6.0, 2)
+		target = me + Vector3(0, 0, -6.0)
+	if a.kind == "laser":
+		# Line the shot up through a mirror so a branch can split off.
+		for m in Mirror.of(p):
+			m.queue_free()
+		await _frames(1)
+		Mirror.place(p, me + fwd * 2.0, 6.0, 2)
+	if a.kind == "planet_align":
+		# Align fires the planets already out: give the ally two to fire.
+		PlanetOrbiter.grant(p, ally, 2, 5.0)
+		await _wait(0.3)
 	var mana_before: float = p.mana
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
-	if a.kind in ["pet_leap", "reform", "flock_strike"]:
+	if a.kind == "even_scales":
+		p.hp = p.max_hp * 0.4
+	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -662,7 +1109,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				await get_tree().process_frame
 			if a.knockup:
 				_check(was_airborne, label + ": knocks the enemy up")
-			_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.deals_damage():
+				_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.stun_duration > 0.0:
 				_check(was_stunned, label + ": stuns")
 			if a.slow_pct > 0.0:
@@ -724,16 +1172,28 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				await _test_charge(p, enemy, a, label, me + fwd * dist)
 		"haste":
 			var who = ally if a.cast_range > 0.0 else p
-			_check(who.haste_time > 0.0 and who.current_move_speed() > who.move_speed, label + ": speeds up %s (%.1f -> %.1f)" % ["the ally" if who == ally else "you", who.move_speed, who.current_move_speed()])
+			if a.move_speed_pct <= 0.0 and a.attack_speed_pct > 0.0:
+				# An attack-speed-only haste (Photon's Focus).
+				_check(who.haste_time > 0.0 and who.current_attack_speed() > who.attack_speed,
+					label + ": speeds up %s attacks (%.2f -> %.2f)" % ["the ally's" if who == ally else "your", who.attack_speed, who.current_attack_speed()])
+				if a.mirror_bounces > 0:
+					_check(who.mirror_focus_time > 0.0, label + ": autos bounce off mirrors while it lasts")
+			else:
+				_check(who.haste_time > 0.0 and who.current_move_speed() > who.move_speed, label + ": speeds up %s (%.1f -> %.1f)" % ["the ally" if who == ally else "you", who.move_speed, who.current_move_speed()])
 			if a.also_caster and who != p:
 				_check(p.haste_time > 0.0, label + ": speeds you up too")
 		"blink":
 			await _frames(2)
 			_check(_flat(p.global_position, me) > 1.0, label + ": teleports you %.1f m" % _flat(p.global_position, me))
-			if a.damage > 0.0 and a.radius > 0.0:
+			if a.backward:
+				_check(_flat(p.global_position, enemy.global_position) > _flat(me, enemy.global_position) + 1.0, label + ": goes away from the cursor")
+			if a.damage > 0.0 and a.radius > 0.0 and not a.backward:
 				await _wait(0.3)
 				_check(enemy.hp < hp_before, label + ": hits the enemy where you land (%d -> %d)" % [int(hp_before), int(enemy.hp)])
-			if a.blink_burst:
+			if a.blink_burst and a.backward:
+				await _wait(a.delay + 0.4)
+				_check(enemy.hp < hp_before, label + ": the spot you left bursts on the enemy beside you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			elif a.blink_burst:
 				# The spot left behind bursts: put the enemy on it.
 				_place(enemy, me)
 				await _wait(a.delay + 0.4)
@@ -744,8 +1204,20 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"dash":
 			await _wait(0.8)
 			_check(_flat(p.global_position, me) > 1.0, label + ": moves you %.1f m" % _flat(p.global_position, me))
+			if a.trail_duration > 0.0:
+				var trails := TrailZone.of(p)
+				_check(not trails.is_empty() and trails[0].slow_pct > 0.0, label + ": leaves a slowing trail")
+				if not trails.is_empty():
+					_place(enemy, trails[0].a.lerp(trails[0].b, 0.5))
+					enemy.slow_time = 0.0
+					await _wait(0.4)
+					_check(enemy.slow_time > 0.0, label + ": the trail slows an enemy on it")
+				for t in trails:
+					t.queue_free()
 		"empower":
 			_check(p.bonus_next_attack > 0.0 and p.empower_time > 0.0, label + ": next attack empowered")
+			if a.empower_range_pct > 0.0:
+				_check(is_equal_approx(p.attack_reach_bonus(), p.attack_range * a.empower_range_pct), label + ": the empowered attack reaches %d%% farther" % roundi(a.empower_range_pct * 100.0))
 		"shield":
 			_check(p.shield > 0.0, label + ": shields you (%d)" % int(p.shield))
 			if a.root_duration > 0.0:
@@ -814,6 +1286,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"flock_strike":
 			await _wait(a.delay + 0.4 + a.pass_interval * a.passes + 0.3)
 			_check(enemy.hp < hp_before, label + ": the flock hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"wall" when not a.blocks_shots:
+			# Meridian's Fence: stops enemy dashes across it, not shots.
+			await _wait(a.delay + 0.1)
+			var fences: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "fence")
+			var from: Vector3 = p.global_position + fwd * (dist + 3.0)
+			var to: Vector3 = p.global_position - fwd * 1.0
+			_check(not fences.is_empty(), label + ": puts up a fence")
+			_check(not Construct.blocks(enemy.team, from + Vector3(0, 1, 0), to + Vector3(0, 1, 0)), label + ": enemy shots fly over the fence")
+			_check(_flat(Construct.clip_dash(enemy.team, from, to), to) > 0.5, label + ": an enemy dash across it stops at the fence")
+			for n in fences:
+				n.queue_free()
 		"wall":
 			await _wait(a.delay + 0.1)
 			var walls: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "wall")
@@ -826,6 +1309,62 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(not rings.is_empty() and _flat(enemy.global_position, me) >= a.radius, label + ": the ring pushes the enemy out (%.1f m)" % _flat(enemy.global_position, me))
 			for n in rings:
 				n.queue_free()
+		"belt_lend":
+			var belt = p.belt
+			_check(belt != null and belt.current_host() == ally, label + ": the belt moves to the ally")
+			if belt != null:
+				var at: Vector3 = ally.global_position
+				_check(OrbitBelt.blocks(enemy.team, at + Vector3(6, 1, 0), at + Vector3(0, 1, 0), 0.3), label + ": its shards stop a shot at the ally")
+				await _wait(a.duration + 0.2)
+				_check(belt.current_host() == p, label + ": the belt comes back after %.1f s" % a.duration)
+				belt.reset()
+		"belt_grow":
+			var belt = p.belt
+			_check(belt != null and belt.is_big() and belt.alive_count() == a.belt_shards, label + ": the belt grows to %d shards" % a.belt_shards)
+			if belt != null:
+				var c: Vector3 = p.global_position
+				_check(OrbitBelt.blocks(enemy.team, c + Vector3(-a.belt_radius - 3.0, 1, 0), c + Vector3(-a.belt_radius + 0.5, 1, 0), 0.3)
+					and belt.alive_count() == a.belt_shards - 1, label + ": a shot crossing into the ring breaks a shard")
+				belt.reset()
+		"storm":
+			await _wait(0.1)
+			var storms: Array = AllyStorm.storms.filter(func(n): return is_instance_valid(n) and n.caster == p)
+			_check(not storms.is_empty(), label + ": wraps an ally in a storm")
+			if not storms.is_empty():
+				var st = storms[0]
+				var c: Vector3 = st.global_position
+				_place(enemy, c + Vector3(0.8, 0, 0))
+				var hp0: float = enemy.hp
+				await _wait((a.storm_push_every if a.storm_push_every > 0.0 else 0.2) + 0.4)
+				var d := _flat(enemy.global_position, st.global_position)
+				if a.storm_push_every > 0.0:
+					_check(enemy.hp < hp0 and d >= a.radius - 1.0, label + ": hurts enemies inside and pushes them to the edge (%d -> %d, %.1f m)" % [int(hp0), int(enemy.hp), d])
+				else:
+					_check(d >= a.radius, label + ": pushes an enemy who walks in back out (%.1f m)" % d)
+			for n in AllyStorm.storms.duplicate():
+				if is_instance_valid(n):
+					n.queue_free()
+		"flashover":
+			# Light a trail under the enemy, then Flashover it.
+			var at: Vector3 = enemy.global_position
+			TrailZone.lay(p, at - Vector3(1, 0, 0), at + Vector3(1, 0, 0), 3.0, 1.6, 0.0, 0.0, "burn", "")
+			await _frames(2)
+			p.cooldowns[a.key] = 0.0
+			var hp0: float = enemy.hp
+			_check(p.cast(a.key, at), label + ": casts with a trail down")
+			await _frames(2)
+			_check(enemy.hp < hp0, label + ": burns the enemy standing on your trail (%d -> %d)" % [int(hp0), int(enemy.hp)])
+			for t in TrailZone.of(p):
+				t.queue_free()
+		"burnout":
+			await _wait(a.cast_range / maxf(a.speed, 18.0) + 0.4)
+			_check(_flat(p.global_position, me) > a.cast_range * 0.6, label + ": dashes %.1f m" % _flat(p.global_position, me))
+			_check(enemy.hp < hp_before, label + ": hits the enemy Voyager on the path (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			var trails := TrailZone.of(p)
+			if a.trail_duration > 0.0 and p.data.passive != null and p.data.passive.effect == "afterburn":
+				_check(trails.any(func(t): return t.duration >= a.trail_duration - 0.01), label + ": leaves a %.0f s trail" % a.trail_duration)
+			for t in trails:
+				t.queue_free()
 		"pet_leap":
 			await _wait(a.delay + 1.0)
 			_check(enemy.hp < hp_before, label + ": the pet lands on the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
@@ -844,6 +1383,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"cone":
 			await _frames(3)
 			_check(enemy.hp < hp_before, label + ": hits the enemy in front of you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.knockback > 0.0:
+				await _wait(0.4)
+				_check(_flat(p.global_position, enemy.global_position) > dist + a.knockback * 0.6, label + ": knocks the enemy back (%.1f -> %.1f m)" % [dist, _flat(p.global_position, enemy.global_position)])
+			if a.burn_flat > 0.0:
+				_check(enemy.burn_time > 0.0, label + ": burns the enemy")
 			if a.slow_pct > 0.0:
 				_check(enemy.slow_time > 0.0, label + ": slows")
 			var behind: Vector3 = p.global_position - fwd * 3.0
@@ -858,7 +1402,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				if enemy.slow_time > 0.0:
 					was_slowed = maxf(was_slowed, enemy.slow_pct)
 				await get_tree().process_frame
-			_check(enemy.hp < hp_before, label + ": the wave reaches and hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.damage > 0.0 or a.ap_ratio > 0.0:
+				_check(enemy.hp < hp_before, label + ": the wave reaches and hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.silence_duration > 0.0:
+				var silenced: bool = enemy.silence_time > 0.0
+				var until_s := Time.get_ticks_msec() + int((dist / maxf(a.speed, 0.1) + 0.8) * 1000.0)
+				while not silenced and Time.get_ticks_msec() < until_s:
+					await get_tree().process_frame
+					silenced = enemy.silence_time > 0.0
+				_check(silenced, label + ": the wave silences the enemy")
 			if a.slow_pct > 0.0:
 				_check(was_slowed >= a.slow_pct - 0.01, label + ": slows by %d%%" % roundi(was_slowed * 100.0))
 			enemy.slow_time = 0.0
@@ -871,6 +1423,328 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.hp < p_hp, label + ": you take part of the ally's damage")
 			ally.guard_time = 0.0
 			p.resist_bonus_time = 0.0
+		"trail_charge":
+			var was_stunned := false
+			var until := Time.get_ticks_msec() + 1200
+			while Time.get_ticks_msec() < until:
+				was_stunned = was_stunned or enemy.stun_time > 0.0
+				await get_tree().process_frame
+			_check(enemy.hp < hp_before, label + ": charges into the enemy Voyager and hits it (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(was_stunned, label + ": stuns the first Voyager it reaches")
+			_check(_flat(p.global_position, me) > 1.0 and _flat(p.global_position, enemy.global_position) < 2.5, label + ": stops at the Voyager it hit")
+			var trails: Array = LineHazard.live.filter(func(l): return is_instance_valid(l) and l.caster == p and l.look == "frost")
+			_check(not trails.is_empty() and trails[0].enemy_slow_pct >= a.trail_slow_pct - 0.001, label + ": the path freezes into a slowing line")
+			for l in trails:
+				l.queue_free()
+		"route_line":
+			var routes: Array = LineHazard.live.filter(func(l): return is_instance_valid(l) and l.caster == p and l.look == "route")
+			_check(not routes.is_empty() and absf(routes[0].length() - a.cast_range) < 0.5, label + ": draws a %s m route" % a.cast_range)
+			_place(ally, p.global_position + fwd * 3.0)
+			ally.damage_cut_time = 0.0
+			await _wait(0.5)
+			_check(ally.damage_cut_time > 0.0 and ally.damage_cut >= a.damage_cut_pct - 0.001, label + ": an ally on it takes %d%% less damage" % roundi(ally.damage_cut * 100.0))
+			for l in routes:
+				l.queue_free()
+		"waypoint":
+			await _frames(2)
+			var marks: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "waypoint" and not n.is_queued_for_deletion())
+			_check(marks.size() == 1, label + ": places a waypoint")
+			if marks.size() == 1:
+				var spot: Vector3 = marks[0].global_position
+				_place(p, me)
+				_check(p.can_cast(a.key) and p.cast(a.key, me), label + ": can cast again to jump to it")
+				_check(_flat(p.global_position, spot) < 0.5, label + ": blinks you to the waypoint")
+				await _frames(2)
+				_check(not is_instance_valid(marks[0]) or marks[0].is_queued_for_deletion(), label + ": the waypoint is used up")
+				_check(not p.can_cast(a.key), label + ": only once (then the cooldown)")
+		"meridian_line":
+			var lines: Array = LineHazard.live.filter(func(l): return is_instance_valid(l) and l.caster == p and l.look == "meridian")
+			_check(not lines.is_empty() and absf(lines[0].length() - a.line_length) < 1.0, label + ": draws a %s m line" % a.line_length)
+			if not lines.is_empty():
+				var l: LineHazard = lines[0]
+				var along: Vector3 = (l.b - l.a).normalized()
+				_place(ally, (l.a + l.b) * 0.5 + along * 3.0)
+				ally.shield = 0.0
+				ally.slow_time = 0.0
+				ally.slow_pct = 0.0
+				ally.apply_slow(0.3, 3.0)
+				_place(enemy, (l.a + l.b) * 0.5 - along * 3.0)
+				await _wait(0.5)
+				_check(ally.shield > 0.0, label + ": an ally who crosses it is shielded (%d)" % int(ally.shield))
+				_check(a.cleanses == false or ally.slow_time <= 0.0, label + ": and cleansed")
+				_check(enemy.slow_time > 0.0 and enemy.slow_pct >= a.slow_pct - 0.001, label + ": an enemy on it is slowed %d%%" % roundi(enemy.slow_pct * 100.0))
+				var sh: float = ally.shield
+				ally.shield = 0.0
+				await _wait(0.5)
+				_check(ally.shield <= 0.0, label + ": each ally is shielded only once (%d earlier)" % int(sh))
+			for l in lines:
+				l.queue_free()
+		"supply_drop":
+			# Step away so nobody grabs a crate before it is counted.
+			_place(ally, me + Vector3(0, 0, 9))
+			_place(p, me + Vector3(0, 0, -9) if not a.drop_all else me)
+			await _wait(a.delay + 0.2)
+			var crates: Array = Pickup.owned_by(p).filter(func(k): return k.kind.begins_with("crate"))
+			_check(crates.size() == (3 if a.drop_all else 1), label + ": %d crate(s) land" % crates.size())
+			if not crates.is_empty():
+				# The hurt ally walks over each crate and gets what it holds.
+				ally.shield = 0.0
+				ally.haste_time = 0.0
+				for k in crates:
+					_place(ally, k.global_position)
+					await _wait(0.2)
+				_check(crates.all(func(k): return not is_instance_valid(k) or k.is_queued_for_deletion()), label + ": the ally picks the crates up")
+				if a.drop_all:
+					_check(ally.hp > ally_hp_before and ally.shield > 0.0 and ally.haste_time > 0.0, label + ": heal, shield and speed (%d -> %d hp, %d shield)" % [int(ally_hp_before), int(ally.hp), int(ally.shield)])
+				else:
+					_check(ally.hp > ally_hp_before or ally.shield > 0.0 or ally.haste_time > 0.0, label + ": the crate heals, shields or speeds up the ally")
+					# The next crate is a different type (Manifest).
+					var before_next: int = p.supply_next
+					p.cooldowns[a.key] = 0.0
+					p.cast(a.key, me + Vector3(0, 0, -3))
+					_check(p.supply_next != before_next, label + ": the next crate is a different type")
+			for k in Pickup.owned_by(p):
+				k.queue_free()
+		"sight_boost":
+			var base: float = p.sight_radius
+			_check(p.effective_sight() >= base + a.sight_bonus - 0.01 and ally.effective_sight() >= ally.sight_radius + a.sight_bonus - 0.01,
+				label + ": you and the nearby ally see %s m farther (%.1f m)" % [a.sight_bonus, p.effective_sight()])
+			p.sight_bonus_until = 0.0
+			ally.sight_bonus_until = 0.0
+		"fortify":
+			_check(p.bonus_resist() >= a.resist_buff - 0.01, label + ": +%d Kinetic Resist and Energy Resist" % roundi(p.bonus_resist()))
+			p.resist_bonus_time = 0.0
+		"ram":
+			var gap_line := absf(enemy.global_position.z - me.z)
+			await _wait(0.8)
+			_check(_flat(p.global_position, me) > 1.0, label + ": charges you %.1f m" % _flat(p.global_position, me))
+			if a.damage > 0.0 or a.ap_ratio > 0.0 or a.max_hp_ratio > 0.0:
+				_check(enemy.hp < hp_before, label + ": hits the enemy in your path (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.knockback > 0.0:
+				if a.knock_aside:
+					_check(absf(enemy.global_position.z - me.z) > gap_line + 0.5, label + ": knocks the enemy aside (%.1f m off the line)" % absf(enemy.global_position.z - me.z))
+				else:
+					_check(enemy.global_position.x > me.x + dist + 0.5, label + ": knocks the enemy back (%.1f m)" % (enemy.global_position.x - me.x - dist))
+		"anchor":
+			await _wait(a.delay + 0.15)
+			_check(enemy.is_rooted() and p.is_rooted(), label + ": roots you and the nearby enemy")
+			_check(p.damage_cut_time > 0.0 and absf(p.damage_cut - a.damage_cut_pct) < 0.01, label + ": you take %d%% less damage" % roundi(p.damage_cut * 100.0))
+			enemy.root_until = 0.0
+			p.root_until = 0.0
+			p.damage_cut_time = 0.0
+		"gather":
+			await _wait(0.9)
+			_check(Pickup.owned_by(p, ["debris"]).is_empty(), label + ": pulls the debris in")
+			_check(enemy.hp < hp_before, label + ": the debris hits the enemy on the way (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(p.shield > 0.0, label + ": collecting it shields you (%d)" % int(p.shield))
+		"mirror":
+			var placed: Array = Mirror.of(p)
+			_check(placed.size() == 1, label + ": places a mirror (%d)" % placed.size())
+			for i in a.max_mirrors + 1:
+				Mirror.place(p, me + Vector3(0, 0, i), 4.0, a.max_mirrors)
+			await _frames(2)
+			_check(Mirror.of(p).size() <= a.max_mirrors, label + ": keeps at most %d mirrors" % a.max_mirrors)
+			for m in Mirror.of(p):
+				m.queue_free()
+		"mirror_step":
+			_check(_flat(p.global_position, me) > 3.0, label + ": steps to the mirror (%.1f m)" % _flat(p.global_position, me))
+			for m in Mirror.of(p):
+				m.queue_free()
+		"laser":
+			await _wait(a.delay * 0.5)
+			var mid_hp: float = enemy.hp
+			await _wait(a.delay * 0.5 + 0.4)
+			_check(absf(mid_hp - hp_before) < 0.5 or a.delay <= 0.0, label + ": waits for the telegraph before it hits")
+			_check(enemy.hp < hp_before, label + ": the beam hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			for m in Mirror.of(p):
+				m.queue_free()
+		"mirror_plate":
+			_check(p.reflect_time > 0.0, label + ": you reflect skillshots")
+			if a.self_shield > 0.0:
+				_check(p.shield > 0.0, label + ": shields you")
+			p.reflect_time = 0.0
+		"dome":
+			await _wait(0.5)
+			var domes: Array = game.world.get_children().filter(func(n): return n is VisionDome)
+			_check(not domes.is_empty(), label + ": raises the dome")
+			if a.dome_blind:
+				_check(enemy.hp < hp_before, label + ": hurts enemies inside (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+				_check(enemy.sight_cap_time > 0.0, label + ": blinds enemies inside")
+			if a.dome_conceal:
+				_check(ally.hp > ally_hp_before, label + ": heals allies inside (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
+			for n in domes:
+				n.queue_free()
+		"decoy":
+			await _frames(2)
+			var decoys: Array = game.world.get_children().filter(func(n): return n is Decoy)
+			_check(not decoys.is_empty(), label + ": a decoy appears")
+			for n in decoys:
+				n.vanish()
+		"delayed_shot":
+			# Lead Shot: nothing at once, then the strike lands on the spot.
+			_check(enemy.hp >= hp_before - 0.01, label + ": nothing lands at once")
+			await _wait(a.delay + 0.4)
+			_check(enemy.hp < hp_before, label + ": the strike lands after %.1f s (%d -> %d)" % [a.delay, int(hp_before), int(enemy.hp)])
+			if a.reveal_duration > 0.0:
+				_check(enemy.revealed_until > Game.match_time, label + ": reveals the enemy it hit")
+		"beam":
+			await _wait(a.delay + 0.3)
+			_check(enemy.hp < hp_before, label + ": the beam hits the enemy on its line (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"lens":
+			var lenses: Array = game.world.get_children().filter(func(n): return n is LensEffect)
+			_check(lenses.size() == 1 and p.lens_node == lenses[0], label + ": places a lens for the next beam")
+			for n in lenses:
+				n.queue_free()
+			p.lens_node = null
+		"channel_beam":
+			_check(p.is_beam_channeling() and not p.can_cast("Q"), label + ": channels (no other casts meanwhile)")
+			await _wait(a.delay + 0.6)
+			_check(enemy.hp < hp_before, label + ": the beam burns the enemy in front (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			p.end_beam_channel()
+			_check(not p.is_beam_channeling(), label + ": ending the channel frees her")
+		"replay":
+			_check(p.is_replaying(), label + ": attacks are replayed for %.1f s" % a.duration)
+			p.loop_time = 0.0
+		"dual_stance":
+			_check(p.stance_name() == "dual", label + ": both stances at once for %.1f s" % a.duration)
+			p.dual_time = 0.0
+		"flare_aura":
+			_check(p.flare_time > 0.0, label + ": the flare is lit")
+			await _wait(1.2)
+			_check(enemy.hp < hp_before, label + ": burns the enemy next to you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_place(enemy, p.global_position + Vector3(a.radius + 3.0, 0, 0))
+			var hp_far: float = enemy.hp
+			await _wait(1.1)
+			_check(enemy.hp >= hp_far - 0.5, label + ": doesn't reach an enemy far away")
+			p.flare_time = 0.0
+		"orbit_lock":
+			_check(p.lock_target == enemy and p.lock_time > 0.0, label + ": locks onto the enemy Voyager")
+			_check(p.outgoing_damage_mult(enemy) >= 1.0 + a.damage_amp_pct - 0.001, label + ": you deal %d%% more damage to it" % roundi(a.damage_amp_pct * 100.0))
+			await _frames(2)
+			_place(p, enemy.global_position - fwd * 9.0)
+			var far: float = _flat(p.global_position, enemy.global_position)
+			await _wait(0.6)
+			var after: float = _flat(p.global_position, enemy.global_position)
+			_check(after < far - 2.0, label + ": drags you back toward it (%.1f -> %.1f m)" % [far, after])
+			p.lock_time = 0.0
+			p.lock_target = null
+		"parry":
+			_check(p.parry_time > 0.0, label + ": you're on guard")
+			var hp0: float = p.hp
+			var dealt: float = p.take_damage(120.0, enemy, Unit.DMG_KINETIC)
+			_check(dealt == 0.0 and p.hp == hp0 and enemy.is_stunned(), label + ": blocks the hit and stuns the attacker")
+			p.take_damage(10.0, enemy, Unit.DMG_KINETIC)
+			_check(p.hp < hp0, label + ": only the first hit is blocked")
+			enemy.stun_time = 0.0
+		"even_scales":
+			await _wait(1.2)
+			_check(enemy.hp < hp_before - enemy.max_hp * 0.15, label + ": the healthier enemy loses health (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			for n in game.world.get_children():
+				if n is Construct and n.kind == "scales":
+					n.queue_free()
+		"long_jump":
+			_check(p.jump_time > 0.0 and p.in_stasis() and not p.targetable, label + ": you leave the ground (untargetable)")
+			await _wait(a.delay + 0.4)
+			_check(_flat(p.global_position, target) < 1.5 and p.targetable, label + ": you land on the spot (%.1f m off)" % _flat(p.global_position, target))
+			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if a.stun_duration > 0.0:
+				_check(enemy.is_stunned() or enemy.airborne_until > Game.match_time - 0.2, label + ": knocks up")
+		"ally_swap":
+			await _frames(2)
+			_check(_flat(p.global_position, me + Vector3(0, 0, 2.0)) < 0.5 and _flat(ally.global_position, me) < 0.5,
+				label + ": you and the ally trade places (you %.1f m, ally %.1f m from the other's spot)" % [_flat(p.global_position, me + Vector3(0, 0, 2.0)), _flat(ally.global_position, me)])
+			_place(p, me)
+		"quantum_pair":
+			await _wait(0.3)
+			_check(p.split_time > 0.0 and ally.split_time > 0.0 and ally.split_with == p, label + ": you and the ally are entangled")
+			_check(p.haste_time > 0.0 and ally.haste_time > 0.0, label + ": both get move speed")
+			var p_hp: float = p.hp
+			var a_hp: float = ally.hp
+			ally.take_damage(200.0, enemy, Unit.DMG_TRUE)
+			_check(p.hp < p_hp - 50.0 and a_hp - ally.hp < 150.0, label + ": a hit on the ally is split with you (%d / %d)" % [int(p_hp - p.hp), int(a_hp - ally.hp)])
+			for n in Entangle.on(p):
+				n.queue_free()
+		"bounce_signal":
+			# Aimed at the enemy: it hits, then hops to the hurt ally nearby.
+			_place(ally, enemy.global_position + Vector3(0, 0, 2.0))
+			await _wait(1.6)
+			_check(enemy.hp < hp_before, label + ": the signal hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(ally.hp > ally_hp_before, label + ": and hops on to heal the ally (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
+		"broadcast":
+			_check(p.broadcast_time > 0.0, label + ": you're broadcasting")
+			# While it lasts, an ally spell reaches the ally without aiming at it.
+			var ally_far: float = ally.current_move_speed()
+			for k2 in p.ability_order:
+				var b: AbilityData = p.abilities[k2]
+				if b.kind == "haste" and b.zone_radius > 0.0 and p.ability_rank(k2) > 0:
+					ally.haste_time = 0.0
+					p.cooldowns[k2] = 0.0
+					p.cast(k2, p.global_position + Vector3(-6, 0, 0))
+					_check(ally.haste_time > 0.0, label + ": Tempo reaches the ally through Broadcast (%.1f -> %.1f)" % [ally_far, ally.current_move_speed()])
+		"planet_align":
+			await _wait(1.2)
+			_check(enemy.hp < hp_before, label + ": the planets fire at the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"planet_spin":
+			_check(p.orbit_spin_time > 0.0 and p.haste_time > 0.0, label + ": your planets spin and you speed up")
+			# A planet on you whirls through an enemy standing next to you.
+			PlanetOrbiter.grant(p, p, 2, 3.0)
+			_place(enemy, p.global_position + Vector3(PlanetOrbiter.ORBIT_R, 0, 0))
+			var hp_spin: float = enemy.hp
+			await _wait(1.0)
+			_check(enemy.hp < hp_spin, label + ": spinning planets hit the enemy (%d -> %d)" % [int(hp_spin), int(enemy.hp)])
+		"grand_orrery":
+			await _frames(2)
+			_check(PlanetOrbiter.planets_on(ally, p).size() >= mini(a.planets, PlanetOrbiter.MAX_PER_HOST) and PlanetOrbiter.planets_on(p, p).size() >= 1,
+				label + ": every ally gets planets (%d on the ally)" % PlanetOrbiter.planets_on(ally, p).size())
+		"mark_step":
+			await _wait(0.6)
+			_check(_flat(p.global_position, enemy.global_position) < 2.5 and StackMarks.count(p, enemy) == 2 + a.marks_on_arrive,
+				label + ": dashes to the marked enemy and marks it again (%d marks)" % StackMarks.count(p, enemy))
+		"nightfall":
+			await _frames(2)
+			_check(enemy.hp < hp_before and StackMarks.count(p, enemy) == 0, label + ": detonates the marks (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"rail_slide":
+			await _wait(0.7)
+			_check(_flat(p.global_position, enemy.global_position) < 2.5 and Magnetize.is_on(enemy, p), label + ": slides to the magnetized enemy")
+		"slip":
+			await _wait(0.6)
+			_check(_flat(p.global_position, me) > 2.0, label + ": dashes you %.1f m" % _flat(p.global_position, me))
+			_check(enemy.hp < hp_before, label + ": hits the enemy you pass through (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"image_swap":
+			await _frames(2)
+			_check(_flat(p.global_position, me) < 0.5 and Afterimage.has_live(p), label + ": swaps you with your afterimage")
+		"target_shot":
+			await _wait(0.8)
+			_check(enemy.hp < hp_before and enemy.slow_time > 0.0, label + ": homing round hits and slows its target")
+		"light_delay":
+			await _wait(a.delay + 0.4)
+			_check(enemy.hp < hp_before and _flat(p.global_position, enemy.global_position) < 2.5, label + ": you reappear behind the target and hit it (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"lock_point":
+			await _wait(a.delay + 0.3)
+			_check(enemy.hp < hp_before, label + ": the buoy collapses on the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(enemy.slow_time > 0.0, label + ": slows")
+		"co_orbit":
+			await _frames(2)
+			_check(ally.shield > 0.0, label + ": shields the ally (%d)" % int(ally.shield))
+			_check(p.shield > 0.0, label + ": a nearby ally shares it with you (%d)" % int(p.shield))
+			_check(p.haste_time > 0.0, label + ": you speed up")
+			_check(OrbitKit.is_co_orbiting(ally, p), label + ": the ally is Co-Orbiting")
+		"mooring_line":
+			var was_airborne := false
+			var until := Time.get_ticks_msec() + 900
+			while Time.get_ticks_msec() < until:
+				was_airborne = was_airborne or enemy.airborne_until > Game.match_time
+				await get_tree().process_frame
+			_check(enemy.hp < hp_before, label + ": reels into the enemy and hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(was_airborne, label + ": knocks the enemy up")
+			_check(OrbitKit.moorings_of(p).size() >= 1, label + ": leaves a Mooring buoy")
+		"transfer_orbit":
+			_check(p.orbit_windup > 0.0 and p.orbit_zone != null, label + ": winds up with a landing ring")
+			_check(not p.can_cast("Q"), label + ": can't cast during the wind-up")
+			await _wait(a.delay + a.flight_time + 0.4)
+			_check(_flat(p.global_position, ally.global_position) < 2.5, label + ": lands beside the ally (%.1f m)" % _flat(p.global_position, ally.global_position))
+			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(ally.damage_cut_time > 0.0, label + ": allies in the ring take less damage")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

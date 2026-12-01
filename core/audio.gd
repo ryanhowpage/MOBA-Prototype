@@ -31,6 +31,14 @@ const AUDIO_EXT := ["ogg", "wav", "mp3"]
 const BUSES := ["Master", "SFX", "UI", "Music", "Voice"]
 const DEFAULT_VOLUME := {"Master": 0.8, "SFX": 1.0, "UI": 0.8, "Music": 0.6, "Voice": 1.0}
 
+## A tower that keeps shooting you only warns again after this long without a shot.
+const TOWER_WARNING_GAP_MS := 3000
+## Jungle creatures with their own sounds: CampData.model_id to the prefix of
+## audio/sfx/<prefix>_attack, _death and _spawn (tools/sfx_gen/gen.py).
+const MONSTER_SOUNDS := {"minor_b": "jelly"}
+
+var _tower_aim_ms := -100000
+
 ## Full volume within this many meters of the listener, then it falls off.
 const NEAR_DISTANCE := 11.0
 ## Sounds farther away than this are not played at all.
@@ -64,15 +72,22 @@ const MIX := {
 	"attack_melee": [-12.0, 0.12, 6], "attack_ranged": [-13.0, 0.1, 6],
 	"hit": [-15.0, 0.15, 6], "hit_champion": [-9.0, 0.1, 5],
 	"hit_structure": [-11.0, 0.1, 3], "tower_shot": [-6.0, 0.04, 3],
+	# A siege crawler (cannon minion) firing its shell.
+	"cannon_shot": [-10.0, 0.08, 4],
+	"tower_shot_ramp": [-5.0, 0.03, 3], "tower_shot_max": [-4.0, 0.03, 3], "tower_splash": [-3.0, 0.05, 3],
 	"crit_attack": [-5.0, 0.06, 3], "crit_spell": [-6.0, 0.06, 3],
 	"minion_death": [-11.0, 0.12, 4], "champion_death": [-2.0, 0.03, 2],
 	"structure_destroyed": [0.0, 0.0, 2], "ward_place": [-8.0, 0.03, 2],
 	"ward_destroyed": [-8.0, 0.05, 2], "drone_death": [-8.0, 0.08, 3],
+	# Jungle creatures' own sounds (MONSTER_SOUNDS): drift jellies.
+	"jelly_attack": [-12.0, 0.12, 6], "jelly_death": [-9.0, 0.08, 4], "jelly_spawn": [-10.0, 0.04, 2],
 	"recall_start": [-9.0, 0.0, 4], "recall_done": [-6.0, 0.0, 3], "recall_depart": [-6.0, 0.03, 3],
 	"teleport_lock": [-7.0, 0.02, 2],
 	"ruin_recapture": [-3.0, 0.0, 2],
 	# UI bus (heard the same wherever the camera is).
 	"gold": [-12.0, 0.04, 3], "gold_big": [-6.0, 0.0, 2],
+	# Your last hit: a bright coin, loud enough to cut through a fight.
+	"last_hit_coin": [-5.0, 0.05, 3],
 	"level_up": [-5.0, 0.0, 1], "skill_learn": [-9.0, 0.0, 2],
 	"item_buy": [-7.0, 0.0, 2], "item_sell": [-8.0, 0.0, 2],
 	"respawn": [-6.0, 0.0, 1], "kill_enemy": [-6.0, 0.0, 2],
@@ -83,14 +98,25 @@ const MIX := {
 	"match_defeat": [-2.0, 0.0, 1], "ui_click": [-10.0, 0.04, 3],
 	"ui_hover": [-18.0, 0.04, 2], "ui_open": [-10.0, 0.0, 2],
 	"ui_close": [-10.0, 0.0, 2], "ui_error": [-10.0, 0.0, 1],
+	"tower_warning": [-4.0, 0.0, 1],
 	# Team pings (core/pings.gd): heard anywhere, two of a kind at most.
 	"ping_alert": [-7.0, 0.0, 2], "ping_danger": [-6.0, 0.0, 2],
 	"ping_on_my_way": [-8.0, 0.0, 2], "ping_missing": [-7.0, 0.0, 2],
 	"ping_assist": [-7.0, 0.0, 2], "ping_objective": [-7.0, 0.0, 2],
 }
+## Mix rows for the Relay Prime jungle monsters' own sounds
+## (audio/sfx/monsters/<model>_<event>.wav, play_monster): one row per
+## event, shared by every model. Kept out of MIX, whose every key is a file.
+const MONSTER_MIX := {
+	"monster_attack": [-8.0, 0.08, 4], "monster_hit": [-12.0, 0.12, 4],
+	"monster_aggro": [-5.0, 0.03, 2], "monster_death": [-3.0, 0.05, 3],
+	"monster_spawn": [-6.0, 0.02, 2], "monster_pulse": [-3.0, 0.03, 2],
+	"monster_scatter": [-6.0, 0.06, 2], "monster_overclock": [-3.0, 0.0, 1],
+	"monster_frenzy": [-6.0, 0.04, 2],
+}
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",
-	"burn": "cast_skillshot", "jammer": "cast_hook", "cleanse": "cast_shield",
+	"burn": "cast_skillshot", "jammer": "cast_hook", "cleanse": "cast_shield", "ally_cleanse": "cast_ally_shield",
 	"salvage_claw": "cast_empower", "transit": "recall_start", "revive": "respawn",
 	# Astronaut's new kinds borrow the nearest generic cast sound.
 	"ally_pull": "cast_hook", "pin_shot": "cast_skillshot", "corridor": "cast_dash",
@@ -99,10 +125,34 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	# Lodestar, Corvid and Drydock.
 	"ally_link": "cast_hook", "beacon": "cast_area", "scatter": "cast_dash", "reform": "cast_dash",
 	"flock_strike": "cast_engage_dash", "wall": "cast_shield", "dock_ring": "cast_repulse",
+	# Comet, Magnetar and Meridian.
+	"trail_charge": "cast_engage_dash", "route_line": "cast_haste", "waypoint": "cast_blink", "meridian_line": "cast_field",
+	# Ansible, Cadence and Orrery.
+	"ally_swap": "cast_blink", "quantum_pair": "cast_ally_shield", "bounce_signal": "cast_skillshot",
+	"broadcast": "cast_haste", "planet_align": "cast_skillshot", "planet_spin": "cast_haste", "grand_orrery": "cast_area",
 	# Keel's Last Line.
 	"guard_allies": "cast_ally_shield",
 	# Ion's Static Fan and Ion Storm.
-	"cone": "cast_area", "wave": "cast_skillshot"}
+	"cone": "cast_area", "wave": "cast_skillshot",
+	# Capcom, Accretor and Rover (each also has its own sound per ability).
+	"supply_drop": "cast_ally_heal", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
+	"ram": "cast_engage_dash", "anchor": "cast_repulse", "gather": "cast_hook",
+	# Oort, Gyre and Cinder.
+	"belt_lend": "cast_ally_shield", "belt_grow": "cast_field", "storm": "cast_field",
+	"flashover": "cast_area", "burnout": "cast_engage_dash",
+	# Perihelion, Equinox and Parsec.
+	"orbit_lock": "cast_hook", "parry": "cast_shield", "even_scales": "cast_field",
+	"long_jump": "cast_engage_dash", "flare_aura": "cast_area",
+	"lock_point": "cast_area", "co_orbit": "cast_ally_shield", "mooring_line": "cast_hook", "transfer_orbit": "cast_engage_dash",
+	# Photon, Albedo and Mirage.
+	"mirror": "cast_shield", "mirror_step": "cast_blink", "laser": "cast_skillshot",
+	"mirror_plate": "cast_shield", "dome": "cast_field", "decoy": "cast_blink",
+	# Tachyon, Quasar and Solstice.
+	"delayed_shot": "cast_skillshot", "beam": "cast_skillshot", "lens": "cast_area",
+	"channel_beam": "cast_area", "replay": "cast_haste", "dual_stance": "cast_haste",
+	# Sable, Ferrite and Redshift.
+	"mark_step": "cast_blink", "nightfall": "cast_area", "rail_slide": "cast_engage_dash",
+	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "light_delay": "cast_field"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -221,6 +271,12 @@ func open_settings() -> void:
 		_settings_panel.set_open(true)
 
 
+## Opens or closes the Settings panel (Esc in a match, F10 anywhere).
+func toggle_settings() -> void:
+	if _settings_panel != null:
+		_settings_panel.toggle()
+
+
 # --------------------------------------------------------------- playing
 
 ## Plays `sound` in 3D at `pos` on the SFX bus. Returns the player or null.
@@ -271,12 +327,12 @@ func play_ui(sound: String, volume_db := 0.0) -> AudioStreamPlayer:
 func _can_start(sound: String) -> bool:
 	if not enabled or _voices >= MAX_VOICES:
 		return false
-	var m: Array = MIX.get(sound, [0.0, 0.0, 3])
+	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, [0.0, 0.0, 3]))
 	return _playing.get(sound, 0) < int(m[2])
 
 
 func _configure(p, sound: String, volume_db: float) -> void:
-	var m: Array = MIX.get(sound, [0.0, 0.0, 3])
+	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, [0.0, 0.0, 3]))
 	p.volume_db = float(m[0]) + volume_db
 	p.pitch_scale = 1.0 + randf_range(-m[1], m[1])
 	_playing[sound] = _playing.get(sound, 0) + 1
@@ -309,6 +365,35 @@ func champion_sound(champ, slot: String) -> String:
 		return ""
 	var name := "champions/%s_%s" % [id, slot]
 	return name if _sfx(name) != null else ""
+
+
+## A jungle creature's own sound for `slot` ("attack", "hit", "aggro",
+## "death", "spawn", ...), or "" if it has none (the caller falls back to
+## the generic sound): the Relay Prime camps' "monsters/<model>_<slot>"
+## (tools/sfx_gen/monsters.py), else "<prefix>_<slot>" where MONSTER_SOUNDS
+## maps its model id to a prefix (drift jellies, tools/sfx_gen/gen.py).
+func monster_sound(m, slot: String) -> String:
+	var id := NpcFx.model_of(m)
+	if id == "":
+		return ""
+	var name := "monsters/%s_%s" % [id, slot]
+	if _sfx(name) != null:
+		return name
+	var prefix: String = MONSTER_SOUNDS.get(id, "")
+	if prefix == "":
+		return ""
+	name = "%s_%s" % [prefix, slot]
+	return name if _sfx(name) != null else ""
+
+
+## A camp's monsters appearing: the creature's own spawn sound, once per
+## camp (the lead monster), where the player's team sees it.
+func play_monster_spawn(m, pos: Vector3, lead: bool) -> void:
+	if not lead or not _heard_at(m, pos):
+		return
+	var own := monster_sound(m, "spawn")
+	if own != "":
+		play_at(own, pos, 0.0, "monster_spawn" if own.begins_with("monsters/") else "")
 
 
 func _sfx(sound: String) -> AudioStream:
@@ -377,11 +462,22 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if not enabled:
 		return
 	match kind:
+		"tower_aim":
+			# A tower starts shooting you: warn once, not on every shot.
+			var now := Time.get_ticks_msec()
+			if now - _tower_aim_ms > TOWER_WARNING_GAP_MS:
+				play_ui("tower_warning")
+			_tower_aim_ms = now
 		"cast":
 			var a: AbilityData = info.get("ability")
 			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)
 		"attack":
-			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos)
+			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)))
+		"monster_spawn":
+			play_monster_spawn(unit, pos, bool(info.get("lead", false)))
+		"tower_splash":
+			if _heard(info.get("source")):
+				play_at("tower_splash", pos)
 		"hit":
 			if not _heard(unit):
 				return
@@ -392,28 +488,43 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 					play_at("shield_break", pos)
 			elif unit.is_structure:
 				play_at("hit_structure", pos)
+			elif unit is Monster and monster_sound(unit, "hit") != "":
+				play_monster(unit, "hit", pos)
 			elif not unit.is_ward:
 				var lane_noise: bool = src != null and is_instance_valid(src) and not src.is_champion
 				play_at("hit", pos, -6.0 if lane_noise else 0.0)
 		"stunned":
 			if _heard(unit):
 				play_at("stun_hit", pos)
+		"monster_aggro", "monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted":
+			play_camp_event(kind, unit, pos)
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			play_passive(unit, pe, pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(kind, unit, pos)
+		"parried", "landed":
+			play_duel_event(kind, unit, pos)
 		"buffed", "healed", "shielded":
 			var ba = info.get("ability")
+			if kind != "shielded" and ba != null and not (ba is SpellData):
+				play_heal(unit, FxCatalog.key_for(info.get("source", unit), ba), pos)
 			if ba != null and ba.get("cleanses") == true and _heard(unit):
 				play_at("cleanse", pos)
 			# A shield a Voyager gives itself from a cast (Null's Blink): a
 			# soft shield hum under the cast's own sound.
 			if kind == "shielded" and info.get("source") == unit and _heard(unit):
 				play_at("cast_shield", pos, -6.0)
+		"monolith_cue":
+			play_monolith_cue(unit, str(info.get("fx_key", "")), pos)
 		"hooked":
 			if _heard(unit):
-				play_at("hook_hit", pos)
+				var ability = info.get("ability")
+				play_at("champions/monolith_e_hit" if ability != null and ability.hook_lunge > 0.0 else "hook_hit", pos)
+		"shell_burst":
+			play_shell_burst(unit, pos)
+		"pickup":
+			play_pickup(unit, str(info.get("fx_key", "")), str(info.get("act", "")), pos)
 		"area_land":
 			play_at("area_land", pos)
 		"ward_place":
@@ -478,6 +589,10 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			if _is_me(unit):
 				play_ui("respawn")
 				play_voice_for(unit, "respawn")
+		"reactor_open":
+			play_ui(info.get("sound", "relay_gate_spawn"))
+		"reactor_captured":
+			play_ui(info.get("sound", "relay_gate_taken"))
 		"relay_gate_spawn":
 			play_ui("relay_gate_spawn")
 			play_announcer("relay_gate_spawn")
@@ -486,12 +601,24 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			_announce_for_team(info.get("team", -1), "relay_gate_taken", "relay_gate_lost")
 
 
-## A cast by `unit`: its own sound for ability `key` (Q, W, E, R) or the
-## sound for ability kind `kind`, and the ultimate swell and voice line for R.
+## Played at the authoritative landing or lunge position, offline or from a net event.
+func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
+	if cue == "q_hum":
+		var me = Game.player
+		if not is_instance_valid(me) or me.team == unit.team or Game.vision == null or Game.vision.point_seen(me.team, Vector2(pos.x, pos.z)):
+			play_at("champions/monolith_q_hum", pos)
+	elif cue == "e_lunge" and _heard(unit):
+		var sound := champion_sound(unit, cue)
+		if sound != "":
+			play_at(sound, pos)
+
+
 func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
 	var own := champion_sound(unit, key.to_lower())
+	if own == "champions/monolith_w":
+		play_at(champion_sound(unit, "w_speed"), pos)
 	if own != "":
 		# The champion's own cast; its ultimate already has the big swell.
 		play_at(own, pos, 0.0, "cast_" + (kind if kind != "" else "skillshot"))
@@ -508,15 +635,38 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
 func play_passive(unit, pe: String, pos: Vector3) -> void:
-	if not _heard(unit):
+	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	var own := ""
-	if pe != "":
+	if pe.begins_with("horizon_tick_"):
+		own = champion_sound(unit, pe)
+	elif pe != "":
 		own = champion_sound(unit, "passive_" + pe)
 	if own == "":
 		own = champion_sound(unit, "passive")
 	if own != "":
 		play_at(own, pos, 0.0, "passive_proc")
+
+
+## A pickup (abilities/pickup.gd) taken by `unit`: the dropping Voyager's own
+## champions/<id>_pickup (Capcom's crate popping open), named from the
+## pickup's recipe key `st` ("capcom:Q" or "passive:accretor"). Pulls make
+## no sound of their own (the cast already did).
+func play_pickup(unit, st: String, act: String, pos: Vector3) -> void:
+	if act != "take" or not _heard(unit):
+		return
+	var id := st.get_slice(":", 1) if st.begins_with("passive:") else st.get_slice(":", 0)
+	var own := "champions/%s_pickup" % id
+	play_at(own if id != "" and _sfx(own) != null else "cast_ally_heal", pos, 0.0, "pickup")
+
+
+## A shield bursting as it runs out (Monolith's Mass Shell): the Voyager's
+## own champions/<id>_w_burst, else the generic area landing.
+func play_shell_burst(unit, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	var own := champion_sound(unit, "w_burst")
+	play_at(own if own != "" else "area_land", pos)
 
 
 ## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
@@ -536,12 +686,23 @@ func play_status(kind: String, unit, pos: Vector3) -> void:
 
 
 ## A basic attack by `unit` (towers, minions and monsters have their own).
-func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3) -> void:
+## `ramp`: a tower's ramp stage on a Voyager (-1 otherwise): stage 1 and the
+## cap each have a heavier shot sound (data/tower_rules.gd).
+func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1) -> void:
 	if not _heard(unit):
 		return
 	if unit is Tower:
-		play_at("tower_shot", pos)
-	elif unit is Minion or unit is Monster:
+		if ramp >= TowerRules.get_rules().ramp_max_stage:
+			play_at("tower_shot_max", pos, 0.0, "tower_shot_max")
+		elif ramp >= 1:
+			play_at("tower_shot_ramp", pos, 0.0, "tower_shot_ramp")
+		else:
+			play_at("tower_shot", pos)
+	elif unit is Minion and unit.kind == "cannon":
+		play_at("cannon_shot", pos)
+	elif unit is Monster:
+		play_monster(unit, "attack", pos, ranged)
+	elif unit is Minion:
 		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
 	else:
 		var generic := "attack_ranged" if ranged else "attack_melee"
@@ -549,11 +710,46 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3) -> void:
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
 
 
+## A jungle monster's own sound for `event` ("attack", "hit", "aggro",
+## "death", "pulse", "scatter", "frenzy"; spawns go through
+## play_monster_spawn): monster_sound() for its model id, the same online
+## (puppets carry the model id). A model without that file gets today's generic sound for
+## attacks, hits and deaths, and silence for the rest. `ranged` picks the
+## generic attack.
+func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
+	if not enabled or not _heard(unit):
+		return
+	var own := monster_sound(unit, event)
+	if own.begins_with("monsters/"):
+		play_at(own, pos, 0.0, "monster_" + event)
+		return
+	if own != "":
+		# MONSTER_SOUNDS creatures (drift jellies) use their own MIX rows.
+		play_at(own, pos, -6.0 if event == "attack" else 0.0)
+		return
+	match event:
+		"attack":
+			play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
+		"hit":
+			play_at("hit", pos, -6.0)
+		"death":
+			play_at("minion_death", pos)
+
+
 ## Online: the sound for an effect event from the server (FxDirector.decode).
 ## Puppets never emit Game.fx, so without this an online client heard no
 ## casts or Voyager attacks at all.
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
+		return
+	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
+		# The server checked visibility at the well. The caster may have no local puppet.
+		play_at("champions/monolith_q_hum", Vector3(ev.x, 0.0, ev.z))
+		return
+	if ev.get("e", "") == "creep_died":
+		# A lane minion died where we can see (the server only sends it then);
+		# its puppet may already be gone.
+		play_at("minion_death", Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))))
 		return
 	var u = ev.get("unit")
 	if u == null or not is_instance_valid(u):
@@ -565,16 +761,30 @@ func play_net_event(ev: Dictionary) -> void:
 			var key := st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
 			play_cast(u, key, ev.get("ak", ""), pos)
 		"attack":
+			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
-			play_attack(u, d != null and d.projectile_speed > 0.0, ev.get("emp", false), pos)
+			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
+			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)))
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos)
+		"monolith_cue":
+			play_monolith_cue(u, str(ev.get("st", "")), pos)
 		"hooked":
 			if _heard(u):
-				play_at("hook_hit", pos)
+				play_at("champions/monolith_e_hit" if ev.get("st", "") == "monolith:E" else "hook_hit", pos)
+		"monster_spawn":
+			play_monster_spawn(u, pos, bool(ev.get("ld", false)))
+		"shell_burst":
+			play_shell_burst(u, pos)
+		"pickup":
+			play_pickup(u, str(ev.get("st", "")), str(ev.get("act", "")), pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
+		"parried", "landed":
+			play_duel_event(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":
+			if ev.get("e", "") != "shielded":
+				play_heal(u, str(ev.get("st", "")), pos)
 			if ev.get("cl", false) and _heard(u):
 				play_at("cleanse", pos)
 			if ev.get("e", "") == "shielded" and ev.get("src") == u and _heard(u):
@@ -583,6 +793,44 @@ func play_net_event(ev: Dictionary) -> void:
 			play_charge(u, str(ev.get("key", "")))
 		"charge_end":
 			stop_charge(u)
+		"monster_aggro", "monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted":
+			play_camp_event(ev.get("e", ""), u, pos)
+
+
+## The Relay Prime camp events (offline from Game.fx, online from the
+## server): a monster spawning or noticing its attacker, the Raider pack's
+## Pack Frenzy stacking up, the Sentinel's
+## Overclock pulse, a Scrap scout's scatter dash, and the Overclock buff
+## landing on a Voyager (heard by everyone who sees them).
+func play_camp_event(kind: String, unit, pos: Vector3) -> void:
+	match kind:
+		"monster_aggro":
+			play_monster(unit, "aggro", pos)
+		"monster_frenzy":
+			play_monster(unit, "frenzy", pos)
+		"sentinel_pulse":
+			play_monster(unit, "pulse", pos)
+		"scout_scatter":
+			play_monster(unit, "scatter", pos)
+		"overclock_granted":
+			if _heard(unit):
+				play_at("monsters/overclock_granted", pos, 0.0, "monster_overclock")
+
+
+## Equinox's Parry blocking a hit ("parried": a ringing clash) and Parsec
+## landing his jump ("landed": a ground slam), each the Voyager's own sound.
+func play_duel_event(kind: String, unit, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	if kind == "parried":
+		play_at("champions/equinox_parry", pos)
+		return
+	# Each jumper's own landing ("champions/<id>_land"), Parsec's otherwise.
+	var id := ""
+	if unit != null and is_instance_valid(unit) and unit.get("data") != null:
+		id = unit.data.resource_path.get_file().get_basename()
+	var own := "champions/%s_land" % id
+	play_at(own if id != "" and _sfx(own) != null else "champions/parsec_land", pos)
 
 
 ## A hold-to-charge ability (Reel In) starts charging: the Voyager's own
@@ -602,6 +850,32 @@ func play_charge(unit, key: String) -> void:
 	p.tree_exiting.connect(func():
 		if _charge_players.get(id) == p:
 			_charge_players.erase(id))
+
+
+## A dash trail catching (abilities/trail_zone.gd): its own sound, named
+## after the ability's effect key ("shear:R" -> champions/shear_r_trail,
+## Molten Breach's seam sizzle), heard by anyone who can see where it is.
+## Trails without one stay quiet. The online copy of a trail calls this
+## too, so clients hear it from the same "trail" effect message.
+## A heal from ability effect `st` ("shear:E") landing on `unit` (a
+## "healed" or "buffed" event): the ability's own heal cue,
+## champions/<id>_<key>_heal (Cutting Torch Dash's pass heal), heard by
+## whoever sees `unit`. Abilities without one stay quiet.
+func play_heal(unit, st: String, pos: Vector3) -> void:
+	if not enabled or st == "" or not st.contains(":") or st.begins_with("passive:") or not _heard(unit):
+		return
+	var name := "champions/%s_heal" % st.replace(":", "_").replace("/", "_").to_lower()
+	if _sfx(name) != null:
+		play_at(name, pos)
+
+
+func play_trail(caster, fx_style: String, pos: Vector3) -> void:
+	if not enabled or fx_style == "" or not fx_style.contains(":"):
+		return
+	var name := "champions/%s_trail" % fx_style.replace(":", "_").replace("/", "_").to_lower()
+	if _sfx(name) == null or not _heard_at(caster, pos):
+		return
+	play_at(name, pos)
 
 
 func stop_charge(unit) -> void:
@@ -657,13 +931,13 @@ func _on_unit_died(u, killer) -> void:
 	elif u.is_ward:
 		if _heard(u) or mine:
 			play_at("ward_destroyed", pos)
-		if mine:
-			play_ui("gold")
 	else:
-		if _heard(u):
+		# Your last hits ring "last_hit_coin" with their "+N gold" popup
+		# (visuals/combat_text.gd), offline and online alike.
+		if u is Monster and not u is SalvageDrone:
+			play_monster(u, "death", pos)
+		elif _heard(u):
 			play_at("drone_death" if u is SalvageDrone else "minion_death", pos)
-		if mine:
-			play_ui("gold")
 
 
 func _on_match_ended(winner: int) -> void:

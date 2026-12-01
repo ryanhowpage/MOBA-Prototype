@@ -63,10 +63,17 @@ const ACTIONS := [
 	["toggle_last_hit_helper", "Last-hit helper", "Movement and actions", "match"],
 	["center_camera", "Center camera (hold)", "Camera", "match"],
 	["toggle_camera_lock", "Camera lock", "Camera", "match"],
+	["camera_ally_1", "Look at ally 1 (hold)", "Camera", "match"],
+	["camera_ally_2", "Look at ally 2 (hold)", "Camera", "match"],
+	["camera_ally_3", "Look at ally 3 (hold)", "Camera", "match"],
+	["camera_ally_4", "Look at ally 4 (hold)", "Camera", "match"],
+	["camera_alert", "Look at newest alert (hold)", "Camera", "match"],
 	["toggle_shop", "Shop", "Interface", "match"],
 	["scoreboard", "Scoreboard (hold)", "Interface", "match"],
 	["toggle_controls", "Controls reminder", "Interface", "match"],
+	["pause_match", "Pause / resume (online tournament)", "Interface", "match"],
 	["playtest_note", "Playtest note (with screenshot)", "Interface", "match"],
+	["practice_panel", "Practice Range panel", "Interface", "match"],
 	["audio_settings", "Settings", "Interface", "match"],
 	["toggle_fullscreen", "Fullscreen", "Interface", "match"],
 	["champion_select", "Voyager select (single player)", "Interface", "match"],
@@ -74,7 +81,7 @@ const ACTIONS := [
 ]
 
 ## Shown in the menu but not editable.
-const FIXED := {"main_menu": "Esc: leave the match / close menus"}
+const FIXED := {"main_menu": "Esc: settings in a match (with Leave Match and Quit To Desktop) / close menus"}
 
 ## Keys that only modify another key; a capture waits for the real key.
 const MODIFIER_KEYS := [KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META]

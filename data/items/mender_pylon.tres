@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/mender_pylon.png" id="2_icon"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="3_abil"]
+
+[sub_resource type="Resource" id="Resource_active"]
+script = ExtResource("3_abil")
+key = "item"
+display_name = "Mender Pylon"
+kind = "field"
+cooldown = 80.0
+cast_range = 8.0
+radius = 4.0
+delay = 0.25
+duration = 4.0
+ally_heal_max_hp_pct = 0.02
+mana_cost = 0.0
+
+[resource]
+script = ExtResource("1_item")
+id = "mender_pylon"
+display_name = "Mender Pylon"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1600
+recipe = ["focus_matrix", "ruby_shard"]
+identity = "Healing zone"
+description = "Active (Z or X): places a pylon up to 8 m away for 4 s. Allied Voyagers within 4 m regenerate 2% max health per second. 80 s cooldown."
+unique = true
+ability_power = 35.0
+max_hp = 150.0
+ability_haste = 15.0
+active = SubResource("Resource_active")

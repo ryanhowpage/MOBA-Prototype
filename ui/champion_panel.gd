@@ -88,18 +88,26 @@ func _get_tooltip(at_position: Vector2) -> String:
 	return ""
 
 
-## Ability, passive and spell tooltips show the icon beside the text; others
-## (the level badge) use the default tooltip.
+## The ability whose icon the mouse is over, or null (the HUD draws its
+## range on the ground: AbilityRangePreview).
+func hovered_ability() -> AbilityData:
+	if not _has_champ() or not is_visible_in_tree():
+		return null
+	var at := get_local_mouse_position()
+	if not Rect2(Vector2.ZERO, size).has_point(at):
+		return null
+	for i in champ.ability_order.size():
+		if _ability_rect(i).has_point(at):
+			return champ.abilities.get(champ.ability_order[i])
+	return null
+
+
+## Ability, passive and spell tooltips show the icon beside the text, wrapped
+## (DarkRelay.tooltip); others (the level badge) use the default tooltip.
 func _make_custom_tooltip(for_text: String) -> Object:
 	if _tip_icon == null:
 		return null
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.add_child(AbilityIcons.rect(_tip_icon, 56))
-	var l := Label.new()
-	l.text = for_text
-	row.add_child(l)
-	return row
+	return DarkRelay.tooltip(for_text, _tip_icon)
 
 
 ## Left-click an ability with a gold + to learn its next rank.
@@ -132,6 +140,9 @@ func _passive_tooltip() -> String:
 				next = " (next unlock at %d)" % at
 				break
 		lines.append("Samples collected: %d%s" % [champ.samples_collected, next])
+		if p.sample_rush_move_pct > 0.0 and champ.sample_rush_stacks > 0 and champ.sample_rush_left > 0.0:
+			lines.append("Sample Rush: %d stack%s, +%d%% move speed, %.1fs left" % [champ.sample_rush_stacks,
+				"" if champ.sample_rush_stacks == 1 else "s", roundi(champ.sample_rush_move_pct() * 100.0), champ.sample_rush_left])
 	return "\n".join(lines)
 
 
@@ -243,9 +254,10 @@ func _draw_passive(font: Font) -> void:
 		for i in n:
 			var px := r.position.x + 4 + i * (r.size.x - 8) / n
 			draw_rect(Rect2(px, r.end.y - 7, (r.size.x - 8) / n - 2, 4), COL_PASSIVE if i < champ.attack_counter else Color(0.25, 0.22, 0.32))
-	elif p.trigger == "attack_stacks":
-		# Charges built by attacks (Coil's Polarity): pips plus the count,
-		# both bright at full charge, and a bar for the time left on them.
+	elif p.trigger in ["attack_stacks", "flux"] or p.effect in ["feed_core", "accrete"]:
+		# Charges built by attacks (Coil's Polarity), Quasar's Feed charges
+		# and Accretor's debris pieces: pips plus the count, both bright at
+		# full charge, and a bar for the time left on them.
 		var n := maxi(p.count, 1)
 		var full: bool = champ.passive_stacks >= n
 		for i in n:
@@ -254,8 +266,10 @@ func _draw_passive(font: Font) -> void:
 		if champ.passive_stacks > 0:
 			draw_rect(Rect2(r.end - Vector2(22, 24), Vector2(20, 14)), Color(0, 0, 0, 0.75))
 			_text(font, r.end - Vector2(22, 12), str(champ.passive_stacks), 12, COL_STACKS_FULL if full else COL_TEXT, 20, HORIZONTAL_ALIGNMENT_CENTER)
-			if p.stack_duration > 0.0 and champ.passive_stack_left > 0.0:
-				draw_rect(Rect2(r.position.x + 4, r.end.y - 10, (r.size.x - 8) * clampf(champ.passive_stack_left / p.stack_duration, 0.0, 1.0), 2), COL_PASSIVE)
+			# Accretor's pieces last the shield's duration, not stack_duration.
+			var span: float = p.duration if p.effect == "accrete" else p.stack_duration
+			if span > 0.0 and champ.passive_stack_left > 0.0:
+				draw_rect(Rect2(r.position.x + 4, r.end.y - 10, (r.size.x - 8) * clampf(champ.passive_stack_left / span, 0.0, 1.0), 2), COL_PASSIVE)
 		if full:
 			border = COL_STACKS_FULL
 	if p.has_alternate():
@@ -266,10 +280,30 @@ func _draw_passive(font: Font) -> void:
 		draw_rect(tab, Color(0, 0, 0, 0.8))
 		draw_rect(Rect2(tab.position, Vector2(3, tab.size.y)), COL_CHORD_ALT if alt else COL_CHORD)
 		_text(font, tab.position + Vector2(3, 10), p.alternate_label if alt else p.effect_label, 9, COL_CHORD_ALT if alt else COL_CHORD, tab.size.x - 3, HORIZONTAL_ALIGNMENT_CENTER)
+	if p.effect == "supply_cycle":
+		# Which crate Capcom's next single drop holds (Manifest cycles
+		# Heal, Shield, Speed), as a colored tab under the icon.
+		var ck: String = Pickup.KINDS[clampi(champ.supply_next, 0, 2)]
+		var ccol: Color = Pickup.kind_color(ck, COL_PASSIVE)
+		var ctab := Rect2(r.position.x, r.end.y + 2, 64.0, 12)
+		draw_rect(ctab, Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(ctab.position, Vector2(3, ctab.size.y)), ccol)
+		_text(font, ctab.position + Vector2(3, 10), ["Heal", "Shield", "Speed"][clampi(champ.supply_next, 0, 2)], 9, ccol, ctab.size.x - 3, HORIZONTAL_ALIGNMENT_CENTER)
 	if p.sample_interval > 0.0:
 		# Field samples collected, bottom right.
 		draw_rect(Rect2(r.end - Vector2(22, 16), Vector2(20, 14)), Color(0, 0, 0, 0.75))
 		_text(font, r.end - Vector2(22, 4), str(champ.samples_collected), 12, COL_TEXT, 20, HORIZONTAL_ALIGNMENT_CENTER)
+		if p.sample_rush_move_pct > 0.0 and champ.sample_rush_stacks > 0 and champ.sample_rush_left > 0.0:
+			# Sample Rush: a pip per stack along the top, the stack count top
+			# right and a bar for the time left before it wears off.
+			var rn := maxi(p.sample_rush_max_stacks, 1)
+			for i in rn:
+				var rx := r.position.x + 18 + i * (r.size.x - 22) / rn
+				draw_rect(Rect2(rx, r.position.y + 4, (r.size.x - 22) / rn - 2, 4), COL_STACKS_FULL if i < champ.sample_rush_stacks else Color(0.25, 0.22, 0.32))
+			draw_rect(Rect2(Vector2(r.end.x - 22, r.position.y + 10), Vector2(20, 14)), Color(0, 0, 0, 0.75))
+			_text(font, Vector2(r.end.x - 22, r.position.y + 22), "x%d" % champ.sample_rush_stacks, 11, COL_STACKS_FULL, 20, HORIZONTAL_ALIGNMENT_CENTER)
+			var cap := maxf(p.sample_rush_time_cap, p.sample_rush_duration)
+			draw_rect(Rect2(r.position.x + 4, r.end.y - 4, (r.size.x - 8) * clampf(champ.sample_rush_left / cap, 0.0, 1.0), 2), COL_STACKS_FULL)
 	draw_rect(r, border, false, 2.0)
 	draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(14, 14)), Color(0, 0, 0, 0.75))
 	_text(font, r.position + Vector2(2, 14), "P", 12, COL_PASSIVE, 14, HORIZONTAL_ALIGNMENT_CENTER)
@@ -498,8 +532,12 @@ func _draw_stats(font: Font) -> void:
 	# Spell crit chance, and crit multipliers once items raise them (the
 	# attack crit chance is in the grid above).
 	var crit_on: bool = champ.spell_crit_chance > 0.0 or champ.crit_damage > 0.0 or champ.spell_crit_damage > 0.0
-	if crit_on or champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0 or champ.tenacity > 0.0:
+	var pace_on: bool = champ.has_method("uses_pace") and champ.uses_pace()
+	if pace_on or crit_on or champ.lifesteal > 0.0 or champ.armor_pen > 0.0 or champ.energy_pen > 0.0 or champ.flat_armor_pen > 0.0 or champ.flat_energy_pen > 0.0 or champ.tenacity > 0.0 or _starless_ready(champ):
 		var extra := PackedStringArray()
+		# Pace (Meridian): bonus move speed as points, 1 per 0.01 m/s.
+		if pace_on:
+			extra.append("Pace %d" % roundi(champ.pace()))
 		if champ.spell_crit_chance > 0.0:
 			extra.append("SCrit %d%%" % roundi(Crits.spell_chance(champ) * 100.0))
 		if champ.crit_damage > 0.0:
@@ -514,7 +552,15 @@ func _draw_stats(font: Font) -> void:
 			extra.append("EPen " + _pen_text(champ.energy_pen, champ.flat_energy_pen))
 		if champ.tenacity > 0.0:
 			extra.append("Ten %d%%" % roundi(champ.tenacity * 100.0))
+		if _starless_ready(champ):
+			extra.append("STARLESS")
 		_text(font, Vector2(x, 112), "  ".join(extra), 12, COL_DIM, 132, HORIZONTAL_ALIGNMENT_LEFT)
+
+
+## True when a Nebula-Touched item's Starless hit is ready (offline: the
+## inventory lives on this machine).
+func _starless_ready(champ) -> bool:
+	return champ.inventory != null and champ.inventory.has_method("starless_ready") and champ.inventory.starless_ready()
 
 
 ## "30%", "12" or "30%+12": percent pen, flat pen or both.

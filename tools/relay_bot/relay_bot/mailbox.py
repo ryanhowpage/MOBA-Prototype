@@ -35,7 +35,7 @@ def post_time(name: str) -> dt.datetime | None:
 @dataclass
 class OutboxBatch:
     """What one pass over outbox/ found."""
-    items: list[pathlib.Path] = field(default_factory=list)      # LIVE:/BETA: item files
+    items: list[pathlib.Path] = field(default_factory=list)      # LIVE:/DEV: (or BETA:) item files
     statuses: list[pathlib.Path] = field(default_factory=list)   # *-status.txt checklists
     attachments: list[tuple[pathlib.Path, pathlib.Path | None]] = field(default_factory=list)  # (file, caption)
 

@@ -51,6 +51,12 @@ var spell_crit_damage := 0.0
 ## Set by whoever rolled a crit (Crits.ATTACK or Crits.SPELL) around the
 ## take_damage call that lands it, so the hit is reported as a crit.
 static var pending_crit := 0
+## What the hit, heal or shield landing right now comes from, for the
+## Practice Range's per-ability readout (core/practice_log.gd): the
+## AbilityData while an ability or item active runs, "attack" while a basic
+## attack lands (on-hit effects included), null otherwise. Set and restored
+## around the call, like pending_crit.
+static var pending_source = null
 
 # Flags
 var alive := true
@@ -109,6 +115,8 @@ var bonus_missing_hp_ratio := 0.0
 var stun_time := 0.0
 var slow_time := 0.0
 var slow_pct := 0.0
+## Continuous proximity slows, keyed by caster so leaving one aura preserves other slows.
+var proximity_slows := {}
 ## A silenced unit can move and attack but not cast. Apply through apply_silence.
 var silence_time := 0.0
 ## Share (0-1) cut from the stuns, slows and silences this unit receives.
@@ -123,6 +131,11 @@ var haste_attack_pct := 0.0
 ## 0 for a flat boost.
 var haste_fade_total := 0.0
 
+## Seconds left on the Overclock Sentinel's buff (Champion.grant_camp_buff
+## holds its stats). Counted down here, cleared on death; online it rides on
+## a status bit (StatusFx "overclocked").
+var overclock_time := 0.0
+
 # Jammed (Jammer spell): deals jam_dealt_cut less damage and takes
 # jam_taken_pct more while jam_time lasts. Apply through apply_jam.
 var jam_time := 0.0
@@ -130,8 +143,13 @@ var jam_dealt_cut := 0.0
 var jam_taken_pct := 0.0
 ## Seconds of immunity to new stuns, slows and silences (System Purge).
 var cc_immune_time := 0.0
-## Match time until which every enemy team sees this unit (Thermite Tag).
+## Match time until which this unit is revealed (Thermite Tag): the latest
+## reveal on it from any team, for status visuals. Which teams see it is in
+## reveal_team_until; set both through reveal_to.
 var revealed_until := 0.0
+## Per team: match time until which that team sees this unit through a reveal
+## it made (in 3v3v3 the third team doesn't share it).
+var reveal_team_until := [0.0, 0.0, 0.0]
 ## Match time until which a static cloud doesn't hide this unit: attacking or
 ## casting from one gives you away for CLOUD_EXPOSE seconds (core/vision.gd).
 var cloud_exposed_until := 0.0
@@ -152,6 +170,14 @@ var _knock_speed := 0.0
 # Stasis (Stasis Projector, Hardlight Cocoon): the unit can't be targeted or
 # damaged and can't act. Apply through enter_stasis.
 var stasis_time := 0.0
+## Burn (Thermite Tag, burn talents such as Shear's Spin Cut): damage per
+## second, seconds left, who placed it and its damage type. Every unit can
+## burn, so lane minions and jungle monsters take it too.
+var burn_dps := 0.0
+var burn_time := 0.0
+var burn_source = null
+var burn_damage_type := DMG_KINETIC
+var _burn_tick := 0.0
 
 # Guard (Interceptor Harness): while guard_time lasts, guard_share of the
 # damage this unit takes goes to guard_by instead. Apply through set_guard.
@@ -165,6 +191,22 @@ var resist_bonus_time := 0.0
 ## True while this unit is taking damage redirected to it, so two units
 ## guarding each other can't bounce it back and forth.
 var _taking_redirect := false
+## Split (Ansible's Quantum Pair, abilities/entangle.gd): while split_time
+## lasts, split_share of the damage this unit takes goes to split_with. The
+## Entangle node sets it on both ends, so the pair shares evenly.
+var split_with = null
+var split_share := 0.0
+var split_time := 0.0
+## Linked (Ansible's Paired): set on Ansible and her Linked ally while the
+## link holds (refreshed a few times a second). Each sees link_sight meters farther.
+var linked_time := 0.0
+const LINK_SIGHT := 2.0
+## Harmony (Cadence): attack and move speed from two different Cadence abilities.
+var harmony_time := 0.0
+## Orrery's Spin (on Orrery) and Cadence's Broadcast (on Cadence): shown online by
+## status flags, so they live on the unit.
+var orbit_spin_time := 0.0
+var broadcast_time := 0.0
 
 ## Hunted (Binary Lock, PassiveData "pack_hunt"): `hunted_by`'s next attack on
 ## this unit deals bonus damage while hunted_time lasts.
@@ -175,11 +217,27 @@ var hunted_time := 0.0
 var flock_by = null
 var flock_stacks := 0
 var flock_time := 0.0
+## Taunted (Parsec's Bulwark): must attack taunt_by and can't cast or move
+## on its own while taunt_time lasts.
+var taunt_by = null
+var taunt_time := 0.0
+## Parry (Equinox): the next enemy Voyager hit while parry_time lasts is
+## blocked and its source stunned for parry_stun.
+var parry_time := 0.0
+var parry_stun := 0.0
+var parry_ability: AbilityData = null
 ## Guiding Link and the like: takes damage_cut less damage while it lasts.
 var damage_cut := 0.0
 var damage_cut_time := 0.0
+## A passive's always-on damage cut, set every frame (Lagrange's Held Fast).
+var passive_damage_cut := 0.0
 ## Scatter (Corvid): broken into a flock; untargetable, can't attack or cast.
 var scatter_time := 0.0
+## Seconds left on any stacking marks (abilities/stack_marks.gd, Sable) and
+## on a magnetize charge (abilities/magnetize.gd, Ferrite). Shown through
+## StatusFx.FLAGS2; the counts and owners live in the systems' metadata.
+var marks_time := 0.0
+var magnet_time := 0.0
 
 ## Sees stealthed units (wards) anywhere in its sight_radius (Survey Drone).
 var true_sight := false
@@ -189,6 +247,10 @@ var blind_time := 0.0
 ## sees at most sight_cap meters (see effective_sight). Fog shrinks around it.
 var sight_cap := 0.0
 var sight_cap_time := 0.0
+## Ground Track (Capcom): until this match time the unit sees sight_bonus
+## meters farther (a match time, so online puppets keep it from one event).
+var sight_bonus := 0.0
+var sight_bonus_until := 0.0
 ## Rooted (Ballast Plating): can't walk, dash or blink until this match time,
 ## but can still attack and cast. Kept as a match time so a puppet can show
 ## it from one effect event without ticking it down.
@@ -211,6 +273,10 @@ var last_dash_at := -100.0
 ## long the mark lasts.
 var marked_by = null
 var mark_time := 0.0
+## Seconds left on a Fixation Brand (Starless item). Its own status, kept off
+## marked_by so it never counts as Vigil's mark or replaces one; the item
+## tracks its own target and bonus.
+var brand_time := 0.0
 
 ## Seconds left during which this champion counts as having attacked an
 ## enemy champion. Nearby enemy minions and towers switch to it.
@@ -267,8 +333,9 @@ func _process(delta: float) -> void:
 		targetable = prerequisites_cleared()
 	if not Game.game_over and not puppet:
 		_simulate(delta)
-		# Landing from a dash, blink or knockback inside a rock: step out of it.
-		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null) and get("dashing") != true:
+		# Landing from a dash, blink or knockback inside a rock, or past the
+		# map's edge (Game.map_bounds; The Spire has no rocks): step back out.
+		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null or not Game.map_bounds.is_empty()) and get("dashing") != true:
 			_push_out_of_rocks()
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither.
@@ -281,6 +348,16 @@ func _simulate(delta: float) -> void:
 		return
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
+	if split_time > 0.0:
+		split_time = maxf(0.0, split_time - delta)
+	if linked_time > 0.0:
+		linked_time = maxf(0.0, linked_time - delta)
+	if harmony_time > 0.0:
+		harmony_time = maxf(0.0, harmony_time - delta)
+	if orbit_spin_time > 0.0:
+		orbit_spin_time = maxf(0.0, orbit_spin_time - delta)
+	if broadcast_time > 0.0:
+		broadcast_time = maxf(0.0, broadcast_time - delta)
 	if resist_bonus_time > 0.0:
 		resist_bonus_time = maxf(0.0, resist_bonus_time - delta)
 	if blind_time > 0.0:
@@ -291,6 +368,8 @@ func _simulate(delta: float) -> void:
 		shred_time = maxf(0.0, shred_time - delta)
 		if shred_time <= 0.0:
 			shred_stacks = 0
+	if brand_time > 0.0:
+		brand_time = maxf(0.0, brand_time - delta)
 	if mark_time > 0.0:
 		mark_time = maxf(0.0, mark_time - delta)
 		if mark_time <= 0.0:
@@ -304,14 +383,31 @@ func _simulate(delta: float) -> void:
 		if flock_time <= 0.0:
 			flock_stacks = 0
 			flock_by = null
+	if marks_time > 0.0:
+		marks_time = maxf(0.0, marks_time - delta)
+	if magnet_time > 0.0:
+		magnet_time = maxf(0.0, magnet_time - delta)
 	if damage_cut_time > 0.0:
 		damage_cut_time = maxf(0.0, damage_cut_time - delta)
 		if damage_cut_time <= 0.0:
 			damage_cut = 0.0
+	if parry_time > 0.0:
+		parry_time = maxf(0.0, parry_time - delta)
+	if taunt_time > 0.0:
+		taunt_time = maxf(0.0, taunt_time - delta)
+		if taunt_time <= 0.0 or taunt_by == null or not is_instance_valid(taunt_by) or not taunt_by.alive:
+			taunt_time = 0.0
+			taunt_by = null
 	if scatter_time > 0.0:
 		scatter_time = maxf(0.0, scatter_time - delta)
 		if scatter_time <= 0.0:
 			_end_scatter()
+	# Champions tick their burn in Champion._simulate (next to their item
+	# burn); every other unit ticks it here.
+	if burn_time > 0.0 and not is_champion:
+		_tick_burn(delta)
+		if not alive:
+			return
 	if stasis_time > 0.0:
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
@@ -322,13 +418,17 @@ func _simulate(delta: float) -> void:
 	if shield_time > 0.0:
 		shield_time -= delta
 		if shield_time <= 0.0:
+			var left := shield
 			shield = 0.0
+			_on_shield_expired(left)
 	if slow_time > 0.0:
 		slow_time = maxf(0.0, slow_time - delta)
 	if silence_time > 0.0:
 		silence_time = maxf(0.0, silence_time - delta)
 	if haste_time > 0.0:
 		haste_time = maxf(0.0, haste_time - delta)
+	if overclock_time > 0.0:
+		overclock_time = maxf(0.0, overclock_time - delta)
 	if jam_time > 0.0:
 		jam_time = maxf(0.0, jam_time - delta)
 	if cc_immune_time > 0.0:
@@ -342,6 +442,12 @@ func _simulate(delta: float) -> void:
 		return
 	if stun_time > 0.0:
 		stun_time = maxf(0.0, stun_time - delta)
+		return
+	if taunt_time > 0.0 and taunt_by != null:
+		# Taunted: no thinking of its own, just go hit the taunter.
+		attack_target = taunt_by
+		move_target = null
+		_tick_combat(delta)
 		return
 	_think(delta)
 	_tick_combat(delta)
@@ -386,6 +492,12 @@ func mark_cc(src, duration: float, was_stun: bool) -> void:
 	cc_by = src
 	cc_until = Game.match_time + duration + 0.25
 	cc_was_stun = was_stun
+	# Razorwire Plating: the stunner's item wounds a stunned Voyager.
+	if was_stun and is_champion and is_instance_valid(src) and src.team != team and src.get("inventory") != null:
+		src.inventory.on_stunned_enemy(self)
+	# Gravlock Bulwark: the slower's item grounds a slowed enemy.
+	if is_instance_valid(src) and src.team != team and src.get("inventory") != null:
+		src.inventory.on_cc_applied(self)
 
 
 ## True once the structures in front of this one are down (see `prerequisite`).
@@ -411,7 +523,13 @@ func _think(_delta: float) -> void:
 # ---------------------------------------------------------------- combat
 
 func in_attack_range(t) -> bool:
-	return Game.flat_dist(global_position, t.global_position) <= attack_range + radius + t.radius
+	return Game.flat_dist(global_position, t.global_position) <= attack_range + attack_reach_bonus() + radius + t.radius
+
+
+## Extra attack reach right now, on top of attack_range (Champion: an
+## empowered attack with empower_range_pct).
+func attack_reach_bonus() -> float:
+	return 0.0
 
 
 ## Damage `amount` of type `kind` from this unit would deal to `t` after
@@ -500,7 +618,29 @@ func _attack_damage_against(_t) -> float:
 	return attack_damage
 
 
+## Adds extra keys to an attack's "attack" event (towers: their ramp stage).
+func _attack_info(_t, _info: Dictionary) -> void:
+	pass
+
+
+## Dresses an attack's projectile before it flies (towers: ramp and splash).
+func _setup_projectile(_p) -> void:
+	pass
+
+
+## Set just before _release_attack: this attack lands at once, with no
+## projectile (Tachyon's Pre-fire); and echoes, [share, delay, AbilityData]
+## each, hit the target again `delay` seconds after it lands for `share` of
+## its damage (Echo Round, Causality Loop). Both clear once the attack fires.
+var instant_attack := false
+var attack_echoes: Array = []
+
+
 func _release_attack(t) -> void:
+	var instant := instant_attack
+	instant_attack = false
+	var echoes := attack_echoes
+	attack_echoes = []
 	var dmg := _attack_damage_against(t) + bonus_next_attack
 	if bonus_next_attack > 0.0 and bonus_missing_hp_ratio > 0.0:
 		dmg += bonus_missing_hp_ratio * maxf(0.0, t.max_hp - t.hp)
@@ -509,32 +649,85 @@ func _release_attack(t) -> void:
 	var crit := Crits.roll_attack(self, t)
 	if crit:
 		dmg *= Crits.attack_mult(self)
-	Game.emit_fx("attack", self, null, {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0, "crit": crit})
+	var attack_info := {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0, "crit": crit, "instant": instant}
+	_attack_info(t, attack_info)
+	Game.emit_fx("attack", self, null, attack_info)
 	expose_from_cloud()
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
-	if projectile_speed <= 0.0:
+	if projectile_speed <= 0.0 or instant:
+		var was_source = Unit.pending_source
+		Unit.pending_source = "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
 		var dealt: float = t.take_damage(dmg, self, attack_damage_type)
 		Unit.pending_crit = Crits.NONE
 		_on_attack_landed(t, dealt)
+		Unit.pending_source = was_source
+		spawn_echoes(t, dmg, echoes)
 	else:
 		var p := Projectile.new()
 		p.setup(self, t, dmg, projectile_speed, team_color)
 		p.damage_type = attack_damage_type
 		p.crit = crit
+		p.echoes = echoes
+		_setup_projectile(p)
 		Game.world.add_child(p)
 		p.global_position = global_position + Vector3(0, projectile_origin_height, 0)
+
+
+## An attack that dealt `dmg` (before resists) to `t` just landed: each echo
+## ([share, delay, AbilityData]) hits it again later (a DelayedStrike).
+func spawn_echoes(t, dmg: float, echoes: Array) -> void:
+	if echoes.is_empty() or t == null or not is_instance_valid(t) or not t.alive:
+		return
+	for e in echoes:
+		var strike := DelayedStrike.new()
+		strike.setup_unit(self, t, dmg * float(e[0]), attack_damage_type, float(e[1]), e[2])
+		Game.world.add_child(strike)
+		strike.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 
 
 ## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and
 ## returns how much landed after armor or energy resist (shields included).
 ## The source's penetration counts, and the source is told about the hit.
+## Burn: `total` damage of type `kind` (kinetic unless given) over
+## `duration` seconds from `src`, dealt in half-second ticks. A new burn
+## replaces the old one. Structures don't burn.
+func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> void:
+	if not alive or duration <= 0.0 or is_structure:
+		return
+	burn_dps = total / duration
+	burn_time = duration
+	burn_source = src
+	burn_damage_type = kind
+	_burn_tick = 0.0
+
+
+func _tick_burn(delta: float) -> void:
+	var step := minf(delta, burn_time)
+	burn_time = maxf(0.0, burn_time - delta)
+	_burn_tick += step
+	if _burn_tick >= 0.5 or burn_time <= 0.0:
+		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
+		var amount := burn_dps * _burn_tick
+		_burn_tick = 0.0
+		take_damage(amount, src, burn_damage_type)
+
+
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if not alive or in_stasis():
 		return 0.0
 	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
+	if parry_time > 0.0 and src != null and src.team != team and (src.is_champion or src.is_pet) and not _taking_redirect:
+		# Parried: the hit is blocked and its source stunned.
+		parry_time = 0.0
+		src.apply_stun(parry_stun)
+		src.mark_cc(self, parry_stun, true)
+		Game.emit_fx("parried", self, src.global_position, {"source": self, "ability": parry_ability})
+		return 0.0
+	if src != null and not _taking_redirect:
+		amount *= src.outgoing_damage_mult(self)
 	# Jammer: a jammed source deals less, a jammed target takes more.
 	# (A guard's redirected share was already cut once.)
 	if src != null and src.jam_time > 0.0 and not _taking_redirect:
@@ -543,6 +736,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		amount *= 1.0 + jam_taken_pct
 	if damage_cut_time > 0.0:
 		amount *= 1.0 - damage_cut
+	if passive_damage_cut > 0.0:
+		amount *= 1.0 - passive_damage_cut
 	if guard_time > 0.0 and not _taking_redirect and guard_by != null and is_instance_valid(guard_by) \
 			and guard_by != self and guard_by.alive and not guard_by.in_stasis():
 		var moved := amount * guard_share
@@ -550,6 +745,14 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		guard_by._taking_redirect = true
 		guard_by.take_damage(moved, source, kind)
 		guard_by._taking_redirect = false
+	if split_time > 0.0 and not _taking_redirect and split_with != null and is_instance_valid(split_with) \
+			and split_with != self and split_with.alive and not split_with.in_stasis():
+		# Quantum Pair: the other end takes its share (after its own resists).
+		var shared := amount * split_share
+		amount -= shared
+		split_with._taking_redirect = true
+		split_with.take_damage(shared, source, kind)
+		split_with._taking_redirect = false
 	var dmg: float
 	if src != null:
 		dmg = src.damage_after_resist(amount, self, kind)
@@ -579,10 +782,25 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	_on_damaged(dmg, source)
 	if src != null:
 		src._on_damage_dealt(self, dealt, kind)
+	_after_hit(dealt, src, kind)
+	if hp <= 0.0 and alive and _on_lethal(source):
+		# Saved (Mirage's Shimmer): it stays at 1 health.
+		hp = maxf(hp, 1.0)
 	if hp <= 0.0:
 		hp = 0.0
 		die(source)
 	return dealt
+
+
+## After every hit that landed (Albedo reflects energy damage). Overridden.
+func _after_hit(_dealt: float, _src, _kind: int) -> void:
+	pass
+
+
+## A hit is about to kill this unit. Return true to keep it alive at 1
+## health (Champion: an allied Mirage's Shimmer). Overridden.
+func _on_lethal(_killer) -> bool:
+	return false
 
 
 ## Raises this unit's shield to at least `amount` for at least `duration`
@@ -593,6 +811,11 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 	shield = maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
 	MatchStats.record_shield(source, self, shield - before)
+	if shield - before > 0.0:
+		Game.emit_fx("shield_gain", self, null, {"source": source, "amount": shield - before})
+		if linked_time > 0.0:
+			# Paired: Ansible's Linked ally gets a share of her shields.
+			CrewPassives.echo(self, shield - before, "shield")
 	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
 		source.on_support_or_damage(self)
 
@@ -602,6 +825,26 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 ## Damage reduction for `duration` seconds (the stronger cut wins).
+## Damage this unit deals to `target` is multiplied by this (champion
+## passives such as Perihelion's and Orbit Lock; see DuelKits).
+func outgoing_damage_mult(_target) -> float:
+	return 1.0
+
+
+## Taunts this unit for `duration` seconds: it must attack `src`.
+func apply_taunt(src, duration: float) -> void:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
+		return
+	taunt_by = src
+	taunt_time = maxf(taunt_time, cc_duration(duration))
+	cancel_attack()
+	mark_cc(src, taunt_time, true)
+
+
+func is_taunted() -> bool:
+	return taunt_time > 0.0 and taunt_by != null and is_instance_valid(taunt_by)
+
+
 func apply_damage_cut(pct: float, duration: float) -> void:
 	if not alive or duration <= 0.0:
 		return
@@ -670,6 +913,23 @@ func expose_from_cloud() -> void:
 
 
 ## True if this unit reveals the fog around it right now.
+## Shows this unit to `team` (and only it) for `seconds`.
+func reveal_to(team: int, seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	var until := Game.match_time + seconds
+	revealed_until = maxf(revealed_until, until)
+	if team >= 0 and team < reveal_team_until.size():
+		reveal_team_until[team] = maxf(reveal_team_until[team], until)
+
+
+## True while a reveal shows this unit to `team`. Clearing revealed_until
+## ends every reveal at once.
+func is_revealed_to(team: int) -> bool:
+	return revealed_until > Game.match_time and team >= 0 and team < reveal_team_until.size() \
+			and reveal_team_until[team] > Game.match_time
+
+
 func reveals_fog() -> bool:
 	return sight_radius > 0.0 and blind_time <= 0.0
 
@@ -681,9 +941,25 @@ func cc_duration(duration: float) -> float:
 
 ## How far this unit sees right now: sight_radius, or less while sight capped.
 func effective_sight() -> float:
+	var base := sight_radius
+	if sight_bonus_until > Game.match_time and sight_radius > 0.0:
+		base += sight_bonus
 	if sight_cap_time > 0.0:
-		return minf(sight_radius, sight_cap)
-	return sight_radius
+		return minf(base, sight_cap)
+	if linked_time > 0.0 and sight_radius > 0.0:
+		base += LINK_SIGHT
+	return base
+
+
+## Sees `bonus` meters farther for `duration` seconds (the bigger bonus wins).
+func apply_sight_bonus(bonus: float, duration: float) -> void:
+	if not alive or bonus <= 0.0 or duration <= 0.0:
+		return
+	if sight_bonus_until <= Game.match_time:
+		sight_bonus = bonus
+	else:
+		sight_bonus = maxf(sight_bonus, bonus)
+	sight_bonus_until = maxf(sight_bonus_until, Game.match_time + duration)
 
 
 ## Caps this unit's sight at `radius` meters for `duration` seconds. The
@@ -713,7 +989,13 @@ func apply_root(duration: float) -> bool:
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
 	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
+	_on_rooted()
 	return true
+
+
+## Subclasses react to being rooted here (Champion: Unyielding Core).
+func _on_rooted() -> void:
+	pass
 
 
 ## Knocks the unit up for `duration` seconds: a stun that shows it airborne.
@@ -772,6 +1054,14 @@ func apply_mark(by, duration: float) -> void:
 		return
 	marked_by = by
 	mark_time = duration
+
+
+## Shows Fixation Brand's status for `duration` seconds (visual only; the
+## item keeps its own target, so Vigil's mark is untouched).
+func apply_brand(duration: float) -> void:
+	if not alive or is_structure or duration <= 0.0:
+		return
+	brand_time = maxf(brand_time, duration)
 
 
 ## Stops the unit from moving, attacking or casting for `duration` seconds.
@@ -843,14 +1133,18 @@ func is_stunned() -> bool:
 
 
 func is_slowed() -> bool:
-	return slow_time > 0.0
+	return slow_time > 0.0 or (not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis())
 
 
 ## Move speed after slows and haste.
 func current_move_speed() -> float:
 	if is_rooted():
 		return 0.0
-	var s := move_speed * (1.0 - slow_pct) if slow_time > 0.0 else move_speed
+	var slow := slow_pct if slow_time > 0.0 else 0.0
+	if not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis():
+		for strength in proximity_slows.values():
+			slow = maxf(slow, strength)
+	var s := move_speed * (1.0 - slow)
 	if haste_time > 0.0:
 		s *= 1.0 + current_haste_move_pct()
 	return s
@@ -949,6 +1243,11 @@ func _tick_knock(delta: float) -> void:
 		global_position += to / d * step
 
 
+## The shield ran out on its own, with `_left` of it unspent (Mass Shell bursts).
+func _on_shield_expired(_left: float) -> void:
+	pass
+
+
 ## Subclasses cancel channels, dashes and so on here.
 func _on_knocked() -> void:
 	pass
@@ -980,13 +1279,15 @@ func die(killer) -> void:
 		targetable = true
 	stasis_time = 0.0
 	guard_time = 0.0
+	split_time = 0.0
+	linked_time = 0.0
+	harmony_time = 0.0
+	orbit_spin_time = 0.0
+	broadcast_time = 0.0
 	resist_bonus_time = 0.0
-	damage_cut_time = 0.0
-	damage_cut = 0.0
-	root_until = 0.0
-	airborne_until = 0.0
 	leash_time = 0.0
 	leash_by = null
+	overclock_time = 0.0
 	Game.unit_died.emit(self, killer)
 	died.emit(self, killer)
 	_on_death(killer)
@@ -1122,6 +1423,12 @@ func _bar_color() -> Color:
 func _apply_fog() -> bool:
 	var p = Game.player
 	if p == null or not is_instance_valid(p):
+		if Game.spectating:
+			# A spectator: puppets don't simulate, so dead champions are
+			# hidden here; the chosen team's fog hides what it can't see.
+			var vt := Game.spectate_team
+			visible = _shown_when_seen() and (vt < 0 or vt == team or Game.can_see(vt, self))
+			return visible
 		return true
 	if p.team == team:
 		return true

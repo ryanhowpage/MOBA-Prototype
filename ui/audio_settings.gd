@@ -1,12 +1,22 @@
 class_name AudioSettings
 extends CanvasLayer
-## The Settings panel, opened and closed with F10 (Esc also closes it).
+## The Settings panel, opened and closed with F10, and with Esc in a match
+## (Esc closes it anywhere). In a match it also has a Match row with what the
+## old Esc box had: Resume (close), Leave Match and Quit To Desktop.
 ## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
-## switch) and a Brightness slider for the match picture. Audio: one slider per bus (Master, Effects, Interface, Music,
+## switch), a Brightness slider for the match picture and an Antialiasing
+## quality picker. Combat text: damage numbers and "+N gold" on last hits
+## (visuals/combat_text.gd), saved with the display settings. Camera: the
+## extra camera controls (Display.CAMERA_OPTIONS), each switchable for testing. Audio: one slider per bus (Master, Effects, Interface, Music,
 ## Voice) and a mute box. Controls: the Key bindings window
 ## (ui/keybind_menu.gd). Changes apply at once; the display mode saves
 ## straight away and volumes when the panel closes. Owned by the Audio
 ## autoload (core/audio.gd), so it works on every screen.
+
+## The match scene (core/main.gd, net/client_world.gd) joins this group and
+## has `leave_match()`, `quit_to_desktop()` and `leave_note()`; the Match row
+## shows only while one is in the tree.
+const LEAVE_GROUP := "match_leave"
 
 const LABELS := {"Master": "Master", "SFX": "Effects", "UI": "Interface", "Music": "Music", "Voice": "Voice"}
 
@@ -15,6 +25,16 @@ var _sliders := {}
 var _mute: CheckBox
 var _display_mode: OptionButton
 var _brightness: HSlider
+var _antialiasing: OptionButton
+var _damage_numbers: CheckBox
+var _gold_popups: CheckBox
+var _match_heading: Label
+var _match_row: HBoxContainer
+var _leave_match: Button
+## Settings > Camera switches, key -> CheckBox.
+var _camera_boxes := {}
+## Settings > Camera "Portrait Position" dropdown (Display.PORTRAIT_PLACES).
+var _portrait_place: OptionButton
 
 
 func _ready() -> void:
@@ -57,6 +77,21 @@ func _ready() -> void:
 	_display_mode.item_selected.connect(func(i: int) -> void: Display.set_mode(i))
 	display_row.add_child(_display_mode)
 	Display.mode_changed.connect(func(m: int) -> void: _display_mode.select(m))
+	var aa_row := HBoxContainer.new()
+	aa_row.add_theme_constant_override("separation", 14)
+	box.add_child(aa_row)
+	var aa_label := Label.new()
+	aa_label.text = "Antialiasing"
+	aa_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	aa_row.add_child(aa_label)
+	_antialiasing = OptionButton.new()
+	for i in Display.AA_NAMES.size():
+		_antialiasing.add_item(Display.AA_NAMES[i], i)
+	_antialiasing.select(Display.antialiasing)
+	_antialiasing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_antialiasing.tooltip_text = NewContent.tag_feature("Smooths jagged edges on the map, Voyagers and effects. High looks best; pick a lower level if the match runs slowly.", "antialiasing")
+	_antialiasing.item_selected.connect(func(i: int) -> void: Display.set_antialiasing(i))
+	aa_row.add_child(_antialiasing)
 	var bright_row := HBoxContainer.new()
 	bright_row.add_theme_constant_override("separation", 14)
 	box.add_child(bright_row)
@@ -82,6 +117,51 @@ func _ready() -> void:
 	_brightness.value_changed.connect(func(v: float) -> void:
 		Display.set_brightness(v)
 		bright_value.text = "%d%%" % roundi(v * 100.0))
+
+	box.add_child(_heading("Combat text"))
+	_damage_numbers = CheckBox.new()
+	_damage_numbers.text = "Damage Numbers"
+	_damage_numbers.tooltip_text = "Numbers over what you hit (Kinetic orange, Energy violet, true damage white, crits with \"!\"),\ndamage you take in red, and heals and shields you give or get."
+	_damage_numbers.button_pressed = Display.damage_numbers
+	_damage_numbers.toggled.connect(func(on: bool) -> void: Display.set_damage_numbers(on))
+	box.add_child(_damage_numbers)
+	_gold_popups = CheckBox.new()
+	_gold_popups.text = "Gold On Last Hits"
+	_gold_popups.tooltip_text = "\"+N gold\" over anything you last hit. The coin sound plays either way."
+	_gold_popups.button_pressed = Display.gold_popups
+	_gold_popups.toggled.connect(func(on: bool) -> void: Display.set_gold_popups(on))
+	box.add_child(_gold_popups)
+
+	# Camera extras (core/camera_rig.gd), each switchable for testing.
+	box.add_child(_heading("Camera"))
+	var cam_grid := GridContainer.new()
+	cam_grid.columns = 2
+	cam_grid.add_theme_constant_override("h_separation", 14)
+	box.add_child(cam_grid)
+	for row in Display.CAMERA_OPTIONS:
+		var key: String = row[0]
+		var cb := CheckBox.new()
+		cb.text = row[1]
+		cb.tooltip_text = NewContent.tag_feature(row[2], "camera_" + key)
+		cb.button_pressed = Display.camera_option(key)
+		cb.toggled.connect(func(on: bool) -> void: Display.set_camera_option(key, on))
+		cam_grid.add_child(cb)
+		_camera_boxes[key] = cb
+	var place_row := HBoxContainer.new()
+	place_row.add_theme_constant_override("separation", 14)
+	box.add_child(place_row)
+	var place_label := Label.new()
+	place_label.text = "Portrait Position"
+	place_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	place_row.add_child(place_label)
+	_portrait_place = OptionButton.new()
+	for i in Display.PORTRAIT_PLACE_NAMES.size():
+		_portrait_place.add_item(Display.PORTRAIT_PLACE_NAMES[i], i)
+	_portrait_place.select(maxi(Display.PORTRAIT_PLACES.find(Display.portrait_place), 0))
+	_portrait_place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_portrait_place.tooltip_text = NewContent.tag_feature("Where the ally portraits sit: in a row above the minimap, or in a column on the left or right edge of the screen.", "camera_portrait_place")
+	_portrait_place.item_selected.connect(func(i: int) -> void: Display.set_portrait_place(Display.PORTRAIT_PLACES[i]))
+	place_row.add_child(_portrait_place)
 
 	box.add_child(_heading("Audio"))
 
@@ -117,6 +197,22 @@ func _ready() -> void:
 	keys.pressed.connect(open_keybinds)
 	box.add_child(keys)
 
+	_match_heading = _heading("Match")
+	box.add_child(_match_heading)
+	_match_row = HBoxContainer.new()
+	_match_row.add_theme_constant_override("separation", 8)
+	box.add_child(_match_row)
+	var resume := _row_button("Resume", "SettingsResume")
+	resume.tooltip_text = "Close Settings and keep playing."
+	resume.pressed.connect(func() -> void: set_open(false))
+	_leave_match = _row_button("Leave Match", "SettingsLeaveMatch")
+	_leave_match.pressed.connect(_on_leave_match)
+	var quit := _row_button("Quit To Desktop", "SettingsQuitToDesktop")
+	quit.tooltip_text = "Close the game."
+	quit.pressed.connect(_on_quit_to_desktop)
+	_match_heading.visible = false
+	_match_row.visible = false
+
 	var hint := Label.new()
 	hint.text = "F11 or Alt+Enter: fullscreen.  F10 or Esc to close"
 	hint.add_theme_color_override("font_color", Color(DarkRelay.SIGNAL, 0.55))
@@ -139,6 +235,38 @@ func open_keybinds() -> KeybindMenu:
 	return KeybindMenu.open(get_tree())
 
 
+## The match scene that can open a leave box, or null outside a match.
+func _match_scene() -> Node:
+	if not is_inside_tree():
+		return null
+	var n := get_tree().get_first_node_in_group(LEAVE_GROUP)
+	return n if n != null and n.has_method("open_leave_prompt") else null
+
+
+func _row_button(text: String, node_name: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.name = node_name
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_match_row.add_child(b)
+	return b
+
+
+func _on_leave_match() -> void:
+	var scene := _match_scene()
+	set_open(false)
+	if scene != null:
+		scene.leave_match()
+
+
+func _on_quit_to_desktop() -> void:
+	var scene := _match_scene()
+	if scene != null:
+		scene.quit_to_desktop()
+	else:
+		get_tree().quit()
+
+
 func is_open() -> bool:
 	return _panel.visible
 
@@ -157,6 +285,14 @@ func set_open(open: bool) -> void:
 		_mute.set_pressed_no_signal(Audio.muted)
 		_display_mode.select(Display.mode)
 		_brightness.set_value_no_signal(Display.brightness)
+		_antialiasing.select(Display.antialiasing)
+		_damage_numbers.set_pressed_no_signal(Display.damage_numbers)
+		_gold_popups.set_pressed_no_signal(Display.gold_popups)
+		var scene := _match_scene()
+		_match_heading.visible = scene != null
+		_match_row.visible = scene != null
+		if scene != null:
+			_leave_match.tooltip_text = scene.leave_note()
 		# Center it on the screen (anchors alone keep its top-left corner there).
 		_panel.reset_size()
 		_panel.position = (_panel.get_viewport_rect().size - _panel.size) * 0.5

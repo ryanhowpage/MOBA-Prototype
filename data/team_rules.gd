@@ -6,9 +6,10 @@ extends Resource
 ## the three-lane 5v5 map.
 
 @export_group("Team pool")
-## Share of every gold gain (last hits, kills, quest gold, camps, towers) that
-## goes to the team pool instead of the player. Skims income, not savings.
-@export_range(0.0, 0.2) var pool_skim := 0.03
+## Bonus gold the team pool gains on top of every gold gain (last hits,
+## kills, quest gold, camps, towers), as a share of that gain. The player
+## keeps the full amount; this is new gold, not a cut of theirs.
+@export_range(0.0, 0.5) var pool_bonus := 0.10
 
 @export_group("Recapturable ruins")
 ## Cost and strength (share of a fresh tower's damage and health) of the
@@ -25,6 +26,16 @@ extends Resource
 ## Destroying a recaptured tower pays this share of what it cost, split
 ## among the destroying team.
 @export var recaptured_kill_share := 0.33
+
+@export_group("Fountain turret")
+## Every map: a turret in each fountain shoots enemy Voyagers (and pets)
+## that come in, so a team can't camp the other's spawn. It can't be hit.
+## True damage per shot.
+@export var fountain_turret_damage := 400.0
+## Shots per second.
+@export var fountain_turret_attack_speed := 2.0
+## Reach from the fountain's center, in meters (the pad is 6 m across).
+@export var fountain_turret_range := 9.0
 
 @export_group("Salvage drones")
 @export var drones_first_spawn := 360.0
@@ -94,7 +105,7 @@ extends Resource
 ## After a fight ends (won or not) the creature reforms this much later.
 @export var gate_reform_seconds := 180.0
 ## The arena: a separate area off the edge of the map.
-@export var arena_center := Vector2(95, 95)
+@export var arena_center := Vector2(108, 108)
 @export var arena_half := 13.0
 ## The creature in the arena. Its health is fixed, whoever comes.
 @export var beast_hp := 9000.0

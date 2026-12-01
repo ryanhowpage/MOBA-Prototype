@@ -19,6 +19,14 @@ extends Resource
 @export_enum("Halcyon", "Kestrel", "Drifter", "Home") var faction: String = "Drifter"
 ## One or two sentences of background.
 @export_multiline var lore := ""
+## Full backstory (a few short paragraphs, blank line between them), shown
+## on the main menu's Voyagers screen. The source text lives in
+## docs/lore/src/backstories_*.py; docs/lore/src/build.py --sync-data
+## writes it here.
+@export_multiline var backstory := ""
+## The Voyager's part in the main story: "" (wider cast), "Narrator"
+## (Astronaut) or "Main character". Shown on the Voyagers screen.
+@export var story_role := ""
 ## How the champion plays, in a sentence or two, for the pick screen.
 @export_multiline var description := ""
 
@@ -29,6 +37,8 @@ extends Resource
 @export var max_mana := 300.0
 @export var mana_per_level := 20.0
 @export var mana_regen := 3.0
+## Mana regen gained per level after 1 (so regen keeps up with the growing pool).
+@export var mana_regen_per_level := 0.0
 
 @export_group("Attack")
 @export var attack_damage := 58.0
@@ -58,6 +68,8 @@ extends Resource
 @export var energy_resist := 30.0
 @export var energy_resist_per_level := 1.25
 @export var move_speed := 3.4
+## Move speed gained per level after the first (Meridian). 0 for most Voyagers.
+@export var move_speed_per_level := 0.0
 ## How far this champion reveals enemies through the fog of war.
 @export var sight_radius := 10.0
 

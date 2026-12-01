@@ -41,6 +41,12 @@ static func lane_creep(kind: String, team_color: Color) -> Node3D:
 			m = _bulwark(team_color)
 	_batch(m)
 	NpcFx.add_idle(m, kind, team_color)
+	# Wind-up, strike, walk and death poses (visuals/creep_anim.gd).
+	var anim := CreepAnim.new()
+	anim.name = "CreepAnim"
+	anim.kind = kind
+	anim.team_color = team_color
+	m.add_child(anim)
 	return m
 
 
@@ -58,12 +64,16 @@ static func _bulwark(tc: Color) -> Node3D:
 	_mi(body, _box(1.6, 0.16, 0.24), dark, Vector3(0, 0.72, 0.5), Vector3(-14, 0, 0))
 	var eye := _mi(body, _box(0.8, 0.09, 0.05), DarkRelay.glow_mat(tc, 3.5), Vector3(0, 0.28, 0.74), Vector3(-14, 0, 0))
 	eye.name = "Eye"
-	# Side blades jutting forward.
+	# Side blades jutting forward, hinged near the back so they can sweep
+	# in for a scissor slash (CreepAnim).
 	for s in [-1.0, 1.0]:
-		_mi(body, _box(0.12, 0.3, 1.1), dark, Vector3(s * 0.85, -0.25, 0.45), Vector3(0, s * -8.0, 0))
-		_mi(body, _box(0.08, 0.06, 0.9), DarkRelay.glow_mat(tc, 2.5), Vector3(s * 0.85, -0.42, 0.5), Vector3(0, s * -8.0, 0))
+		var blade := _pivot(body, "", Vector3(s * 0.85, -0.25, -0.1))
+		_mi(blade, _box(0.12, 0.3, 1.1), dark, Vector3(0, 0, 0.55), Vector3(0, s * -8.0, 0))
+		_mi(blade, _box(0.08, 0.06, 0.9), DarkRelay.glow_mat(tc, 2.5), Vector3(0, -0.17, 0.6), Vector3(0, s * -8.0, 0))
+		rig.pose_part("blade_r" if s > 0.0 else "blade_l", blade)
 	# Thruster glow under the belly.
 	_thruster(body, tc, Vector3(0, -0.55, -0.1), 0.35)
+	rig.pose_part("body", body)
 	return rig
 
 
@@ -88,6 +98,9 @@ static func _lancet(tc: Color) -> Node3D:
 	var eye := _mi(body, _sph(0.2), DarkRelay.glow_mat(tc, 4.0), Vector3(0, 0.1, 0.42))
 	eye.name = "Eye"
 	_thruster(body, tc, Vector3(0, -0.95, 0), 0.2)
+	rig.pose_part("body", body)
+	rig.pose_part("ring", ring_node)
+	rig.pose_part("eye", eye)
 	return rig
 
 
@@ -107,16 +120,26 @@ static func _siege_crawler(tc: Color) -> Node3D:
 			var hip := _pivot(body, "", Vector3(sx * 0.62, -0.05, sz * 0.6))
 			_mi(hip, _box(0.18, 0.18, 0.6), dark, Vector3(sx * 0.18, -0.2, sz * 0.12), Vector3(sz * 20.0, 0, sx * 50.0))
 			_mi(hip, _box(0.25, 0.08, 0.3), dark, Vector3(sx * 0.42, -0.68, sz * 0.2))
+			# Legs step in diagonal pairs while it walks (CreepAnim).
+			rig.pose_part("leg_%s%s" % ["r" if sx > 0.0 else "l", "f" if sz > 0.0 else "b"], hip)
 	# Turret and barrel.
 	var turret := _pivot(body, "Turret", Vector3(0, 0.45, -0.1))
 	_mi(turret, _cyl(0.42, 0.5, 0.4, 8), hull)
-	_mi(turret, _cyl(0.11, 0.14, 1.5, 10), dark, Vector3(0, 0.08, 0.85), Vector3(90, 0, 0))
-	_mi(turret, _torus(0.12, 0.2), DarkRelay.glow_mat(tc, 3.0), Vector3(0, 0.08, 1.58), Vector3(90, 0, 0))
+	# The barrel elevates on the wind-up and kicks back when it fires.
+	var barrel := _pivot(turret, "Barrel", Vector3(0, 0.08, 0.1))
+	_mi(barrel, _cyl(0.11, 0.14, 1.5, 10), dark, Vector3(0, 0, 0.75), Vector3(90, 0, 0))
+	_mi(barrel, _torus(0.12, 0.2), DarkRelay.glow_mat(tc, 3.0), Vector3(0, 0, 1.48), Vector3(90, 0, 0))
+	var muzzle := _pivot(barrel, "Muzzle", Vector3(0, 0, 1.6))
 	# Power cells on the back.
 	var core := _mi(body, _box(0.8, 0.22, 0.22), DarkRelay.glow_mat(tc, 3.0), Vector3(0, 0.12, -0.85))
 	core.name = "Core"
 	var eye := _mi(body, _box(0.5, 0.07, 0.05), DarkRelay.glow_mat(DarkRelay.SIGNAL, 2.5), Vector3(0, 0.12, 1.06), Vector3(20, 0, 0))
 	eye.name = "Eye"
+	rig.pose_part("body", body)
+	rig.pose_part("turret", turret)
+	rig.pose_part("barrel", barrel)
+	rig.pose_part("muzzle", muzzle)
+	rig.pose_part("core", core)
 	return rig
 
 
@@ -124,7 +147,9 @@ static func _siege_crawler(tc: Color) -> Node3D:
 
 ## A neutral jungle monster. `model_id` comes from CampData.model_id:
 ## "minor_a" (shardback mites), "minor_b" (drift jellies), "minor_c" (scrap
-## hounds) or "major" (the hollow warden). `leader` is the big first monster of
+## hounds), "major" (the hollow warden), "raider" (the Raider pack,
+## visuals/raider_model.gd) or "sentinel" (the Overclock Sentinel buff camp,
+## visuals/sentinel_model.gd). `leader` is the big first monster of
 ## a minor camp: same creature, more crystal and armor.
 static func jungle(model_id: String, leader := false) -> Node3D:
 	var m: Node3D
@@ -133,13 +158,26 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 			m = _drift_jelly(leader)
 		"minor_c":
 			m = _scrap_hound(leader)
+		"scrap_scout":
+			m = ScrapScoutModel.build(leader)
 		"major":
 			m = _hollow_warden()
+		"raider":
+			m = RaiderModel.build(leader)
+		"sentinel":
+			m = SentinelModel.build()
 		_:
 			model_id = "minor_a"
 			m = _shardback(leader)
 	_batch(m)
 	NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)
+	# Attack and death poses (visuals/monster_anim.gd). A creature with its
+	# own moves adds its MonsterAnim subclass in its builder; the rest get
+	# the generic lunge and slump.
+	if m.get_node_or_null("MonsterAnim") == null:
+		var anim := MonsterAnim.new()
+		anim.model_id = model_id
+		m.add_child(anim)
 	return m
 
 
@@ -510,12 +548,26 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 static func _batch(model: Node3D) -> void:
 	if model is Rig:
 		var moving: Array = model._anims.map(func(a): return a[0])
+		for part in model.parts.values():
+			if not moving.has(part):
+				moving.append(part)
 		StaticBatch.merge(model, moving)
 
 ## Root node of every model: plays its idle animations. Presentation only.
 class Rig extends Node3D:
 	var _anims: Array = []
 	var _t := randf() * 10.0
+	## Parts another script poses (CreepAnim), by key. They stay separate
+	## when the model is batched, so they can move.
+	var parts := {}
+	## Added on top of every "bob" (a lunge or a recoil).
+	var bob_offset := Vector3.ZERO
+	## Multiplies every "spin" (a caster's ring spinning up to fire).
+	var spin_boost := 1.0
+
+	## Lets another script move `node` (kept out of batching), as parts[key].
+	func pose_part(key: String, node: Node3D) -> void:
+		parts[key] = node
 
 	func _ready() -> void:
 		# Nobody watches the dedicated server's models move.
@@ -534,9 +586,9 @@ class Rig extends Node3D:
 			var s := sin(_t * a[3] + a[4])
 			match a[1]:
 				"bob":
-					n.position = a[5] + Vector3(0, s * a[2], 0)
+					n.position = a[5] + Vector3(0, s * a[2], 0) + bob_offset
 				"spin":
-					n.rotation.y += a[3] * delta
+					n.rotation.y += a[3] * spin_boost * delta
 				"sway":
 					n.rotation.y = a[6].y + s * a[2]
 				"sway_x":

@@ -17,24 +17,36 @@ from relay_bot.store import Store  # noqa: E402
 class FormatTests(unittest.TestCase):
     def test_groups_live_beta_other(self):
         out = fm.format_items(["BETA: Cooldowns tick while dead\nLIVE: Server updated", "- note without tag"])
-        self.assertEqual(out, "\n".join([fm.LIVE_HEADER, "- Server updated", fm.BETA_HEADER,
+        self.assertEqual(out, "\n".join([fm.LIVE_HEADER, "- Server updated", fm.DEV_HEADER,
                                          "- Cooldowns tick while dead", fm.OTHER_HEADER, "- note without tag"]))
 
     def test_splits_mixed_line_and_emoji_markers(self):
         out = fm.format_items(["\U0001F9EA BETA: one \U0001F680 LIVE: two"])
         self.assertIn("- one", out)
         self.assertIn("- two", out)
-        self.assertLess(out.index(fm.LIVE_HEADER), out.index(fm.BETA_HEADER))
+        self.assertLess(out.index(fm.LIVE_HEADER), out.index(fm.DEV_HEADER))
 
     def test_merges_files(self):
+        out = fm.format_items(["DEV: c", "BETA: d"])
+        self.assertEqual(out, "\n".join([fm.DEV_HEADER, "- c", "- d"]))
         out = fm.format_items(["BETA: a", "BETA: b"])
-        self.assertEqual(out.count(fm.BETA_HEADER), 1)
+        self.assertEqual(out.count(fm.DEV_HEADER), 1)
 
     def test_no_mass_pings(self):
         out = fm.format_items(["BETA: hi @everyone and <@123> and @here"])
         self.assertNotIn("@everyone", out)
         self.assertNotIn("<@123>", out)
         self.assertNotIn("@here", out)
+
+    def test_report_text(self):
+        embed = {"title": "Bug report", "description": "Shop froze\nafter buying @everyone",
+                 "fields": [{"name": "From", "value": "Willard"}, {"name": "CPU", "value": "x"},
+                            {"name": "Game version", "value": "0.1 (commit abc)"}]}
+        t = fm.report_text([embed])
+        self.assertTrue(t.startswith("[in-game Bug report] Shop froze / after buying"))
+        self.assertIn("From: Willard; Game version: 0.1 (commit abc)", t)
+        self.assertNotIn("CPU", t)
+        self.assertNotIn("@everyone", t)
 
     def test_split_post(self):
         text = "\n".join(f"- line {i} " + "x" * 50 for i in range(100))
@@ -50,7 +62,7 @@ class FormatTests(unittest.TestCase):
         fresh = fm.new_entries(notes, seen)
         self.assertEqual([e["title"] for e in fresh], ["New"])
         text = fm.build_announcement("beta", {"version": "beta-20261201-1200"}, fresh, "https://x/launcher.exe")
-        self.assertIn("BETA build beta-20261201-1200", text)
+        self.assertIn("DEV build beta-20261201-1200", text)
         self.assertIn("- Bug fix: a", text)
         self.assertNotIn("Old", text)
 

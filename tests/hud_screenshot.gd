@@ -3,7 +3,8 @@ extends Node
 ## off the screen (needs a display, not --headless):
 ##   godot --path . --resolution 1280x720 res://tests/hud_screenshot.tscn -- /tmp/shots
 ## Saves hud_<width>x<height>.png, hud_<w>x<h>_collapsed.png with the controls
-## folded away (F2) and hud_<w>x<h>_shop.png with the shop open,
+## folded away (F2), hud_<w>x<h>_portraits_<place>.png for each ally
+## portrait position, and hud_<w>x<h>_shop.png with the shop open,
 ## into the folder given.
 
 var _dir := "user://"
@@ -36,6 +37,15 @@ func _start() -> void:
 		hud._set_help_expanded(false)
 		await _frames(5)
 		await _shot(tag + "_collapsed.png")
+		# Each Settings > Camera > Portrait Position.
+		var was := Display.portrait_place
+		for place in Display.PORTRAIT_PLACES:
+			Display.portrait_place = place
+			Display.portrait_place_changed.emit(place)
+			await _frames(5)
+			await _shot(tag + "_portraits_%s.png" % place)
+		Display.portrait_place = was
+		Display.portrait_place_changed.emit(was)
 		hud._set_help_expanded(true)
 		hud._shop.show()
 		await _frames(5)

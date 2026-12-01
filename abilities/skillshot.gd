@@ -39,6 +39,8 @@ var _pin_left := 0.0
 var _shielded_ally := false
 ## Several shots from one cast (Peck Swarm) share this: enemy -> hits so far.
 var shared_hits = null
+## Already turned around once by a Mirror Plate (it can't bounce forever).
+var _reflected := false
 
 
 func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
@@ -69,11 +71,23 @@ func _dress() -> void:
 func _process(delta: float) -> void:
 	var step := speed * delta
 	var before := global_position
+	var dual_hook := ability != null and ability.hook_lunge > 0.0
+	var candidates: Array = []
+	if dual_hook:
+		step = minf(step, max_range - _traveled)
+	if not visual_only:
+		candidates = Game.enemies_of(team)
+		if dual_hook:
+			step = _first_hook_contact(candidates, before, step)
 	global_position += dir * step
 	_traveled += step
 	# An enemy Scaffold Wall or Dry Dock ring stops it.
 	if not Construct.barriers.is_empty() and Construct.blocks(team, before, global_position, visual_only):
 		Construct.spark_at(global_position, Game.team_color(team))
+		_done()
+		return
+	# An enemy Oort's orbiting shard stops it (and breaks).
+	if not OrbitBelt.belts.is_empty() and OrbitBelt.blocks(team, before, global_position, width * 0.5, visual_only):
 		queue_free()
 		return
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
@@ -81,14 +95,21 @@ func _process(delta: float) -> void:
 	if _pinned != null:
 		_pin_step(step)
 		return
-	for e in ([] if visual_only else Game.enemies_of(team)):
+	for e in candidates:
 		if e.is_structure or e.is_ward:
 			continue
 		if ability != null and ability.kind == "grapple" and not e.is_champion:
 			continue
 		if _hit.has(e):
 			continue
-		if _touches(e):
+		if dual_hook or _touches(e):
+			# Fade (Mirage): shots pass through a ghosted Voyager.
+			if e.get("ghost_time") != null and e.ghost_time > 0.0:
+				continue
+			# Mirror Plate (Albedo): the shot turns around as theirs.
+			if e.get("reflect_time") != null and e.reflect_time > 0.0 and not _reflected:
+				_reflect(e)
+				return
 			var dmg := damage
 			if shared_hits is Dictionary:
 				if shared_hits.has(e) and ability != null:
@@ -104,24 +125,89 @@ func _process(delta: float) -> void:
 				_pinned = e
 				_pin_left = ability.pin_distance
 				if _pin_left <= 0.0 or not e.alive:
-					queue_free()
+					_done()
 				return
 			if ability != null and ability.kind == "grapple" and e.alive:
 				AbilityRunner.grapple_to(caster, e, ability)
+			if not _hit.is_empty() and ability != null and ability.refund_per_extra_hit > 0.0 and is_instance_valid(caster) and caster.has_method("refund_cooldown_share"):
+				caster.refund_cooldown_share(ability, ability.refund_per_extra_hit)
 			_hit[e] = true
 			if ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
-				queue_free()
+				_done()
 				return
 	if not visual_only and ability != null and ability.kind == "hook" and ability.hook_terrain \
 			and _hits_wall(global_position, width * 0.5):
 		AbilityRunner.pull_to_terrain(caster, global_position, dir, ability)
-		queue_free()
+		_done()
 		return
 	if _traveled >= max_range:
 		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
 				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
 			caster.refund_active_cooldown(ability, 0.5)
-		queue_free()
+		_done()
+
+
+## Sweep the full frame's segment and keep the nearest Voyager, even on a long frame.
+func _first_hook_contact(candidates: Array, before: Vector3, step: float) -> float:
+	var first = null
+	var nearest := INF
+	for e in candidates:
+		if not e.is_champion or (e.get("ghost_time") != null and e.ghost_time > 0.0):
+			continue
+		var offset := Vector3(e.global_position.x - before.x, 0.0, e.global_position.z - before.z)
+		var along := offset.dot(dir)
+		var reach: float = e.radius + width * 0.5
+		var chord_squared := reach * reach - (offset - dir * along).length_squared()
+		if chord_squared < 0.0:
+			continue
+		var half_chord := sqrt(chord_squared)
+		var entry := maxf(0.0, along - half_chord)
+		if along + half_chord >= 0.0 and entry <= step and entry < nearest:
+			nearest = entry
+			first = e
+	candidates.clear()
+	if first != null:
+		candidates.append(first)
+		return nearest
+	return step
+
+
+## Frees the shot. Field Line (trail_duration) leaves the path it flew on
+## the ground first.
+func _done() -> void:
+	if not visual_only and ability != null and ability.trail_duration > 0.0 and not is_queued_for_deletion():
+		var here := Vector3(global_position.x, 0.0, global_position.z)
+		AbilityRunner.shot_trail(caster, ability, here - dir * _traveled, here)
+	queue_free()
+
+
+## Mirror Plate: `e` reflects this shot. It flies back at whoever threw it
+## (or straight back), as `e`'s own, with the same damage and effects, and
+## this one ends. Uses up the plate.
+func _reflect(e) -> void:
+	e.reflect_time = 0.0
+	var aim := -dir
+	if caster != null and is_instance_valid(caster) and caster.alive:
+		var to := Vector3(caster.global_position.x - e.global_position.x, 0.0, caster.global_position.z - e.global_position.z)
+		if to.length() > 0.2:
+			aim = to.normalized()
+	var ab: AbilityData = null
+	if ability != null:
+		ab = ability.duplicate()
+		ab.refund_on_hit = 0.0
+		ab.refund_per_extra_hit = 0.0
+		ab.wall_speedup = 0.0
+		ab.ally_pass_shield = 0.0
+		ab.shots = 1
+	var back := Skillshot.new()
+	back.setup(e, aim, damage, speed, maxf(max_range, 6.0), width, ab)
+	back.fx_style = fx_style
+	back._reflected = true
+	Game.world.add_child(back)
+	back.global_position = Vector3(e.global_position.x, global_position.y, e.global_position.z) + aim * (e.radius + 0.3)
+	var plate = e.get("reflect_ability")
+	Game.emit_fx("ability_hit", e, null, {"ability": plate, "source": e, "reflected": true})
+	queue_free()
 
 
 ## Starline: shields the first allied champion it passes through.

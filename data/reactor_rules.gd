@@ -1,0 +1,42 @@
+class_name ReactorRules
+extends Resource
+## Numbers for the capture reactor (entities/capture_reactor.gd), the
+## objective at the center of The Delta: stand in its ring with no enemy
+## champion there to charge it for your team; the first team to fill it wins
+## gold and stronger minion waves, and it reforms a few minutes later.
+## Edit data/reactor_rules.tres to retune.
+
+@export var display_name := "Reactor"
+## Where it stands, for the feed line when it opens ("at the center").
+@export var where := "at the center"
+## How it looks: "reactor" (The Delta's caged column) or "beacon" (The
+## Spire's mast with halo rings and a light beam for its holder).
+@export_enum("reactor", "beacon") var look := "reactor"
+## Sounds (audio/sfx/<name>.wav) when it opens and when a team captures it.
+@export var open_sound := "relay_gate_spawn"
+@export var captured_sound := "relay_gate_taken"
+## Match time at which the reactor first opens.
+@export var open_seconds := 480.0
+## Radius of the capture ring, in meters.
+@export var radius := 6.0
+## Seconds of uncontested standing in the ring to capture it.
+@export var capture_seconds := 20.0
+## Charge a team loses per second while it isn't charging (nobody in the
+## ring, or another team charging). Contested rings (two or more teams in
+## it) freeze every team's charge.
+@export var decay_per_second := 1.5
+## Seconds after a capture until the reactor opens again.
+@export var reform_seconds := 180.0
+
+@export_group("Reward")
+## Gold paid to every champion of the capturing team (not skimmed into the pool).
+@export var gold_each := 150
+## Gold added to the capturing team's pool.
+@export var pool_gold := 150
+## The capturing team's next minion waves (every lane) come out stronger.
+@export var waves := 3
+@export var minion_hp_mult := 1.35
+@export var minion_damage_mult := 1.35
+## While the captor holds it (until it opens again), enemy units within this
+## many meters of it are revealed. 0: no reveal.
+@export var reveal_radius := 0.0

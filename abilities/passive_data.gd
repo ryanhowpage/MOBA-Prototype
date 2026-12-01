@@ -32,6 +32,14 @@ extends Resource
 ##                up to `count`. Stacks last `stack_duration` seconds, and
 ##                each attack refreshes them. Once you are at `count` stacks,
 ##                every further attack fires the effect (Coil's Polarity).
+## mirror_attack: an auto-attack lands on an enemy and its path from you to
+##                the target passed within mirror_reach of one of your mirrors
+##                (abilities/mirror.gd). Use with effect "mirror_bounce".
+## energy_taken:  you take energy damage from an enemy unit (not a structure).
+##                Use with effect "reflect_damage".
+## ally_lethal:   an allied Voyager you shielded within the last
+##                shield_window seconds would take lethal damage. Use with
+##                effect "lethal_decoy".
 ##
 ## Effects:
 ## stats:          adds `stats` (+ `stats_per_level` per level above 1) to your
@@ -51,6 +59,7 @@ extends Resource
 ## mark_target:    marks the target for `duration`; your auto-attacks on it deal
 ##                 target_max_hp_ratio of its max health more and heal you for
 ##                 heal_share of that.
+## double_shot:    an ability cast arms a delayed second attack for `duration`.
 ## spellblade:     (trigger ability_cast) your next attack within `duration`
 ##                 deals target_max_hp_ratio of the target's max health
 ##                 (structure_hp_ratio against towers and other structures)
@@ -63,6 +72,29 @@ extends Resource
 ##                 for each enemy the attack hit, the target included (Ballast).
 ## chain_shock:    `amount` damage to the attack's target and every other
 ##                 enemy unit within `radius` of it (Coil's Polarity).
+## mirror_bounce:  (trigger mirror_attack) the attack bounces from the mirror
+##                 to the nearest other enemy within `radius` of it (Voyagers
+##                 first) for bounce_share of the attack's damage; with Focus
+##                 (AbilityData.mirror_bounces) it bounces on again (Photon).
+## reflect_damage: (trigger energy_taken) deals reflect_share (+
+##                 reflect_share_per_level) of the energy damage you took back
+##                 to its source as energy damage (Albedo).
+## lethal_decoy:   (trigger ally_lethal) the ally stays at 1 health, is hidden
+##                 and can't be targeted for `duration` seconds, and a decoy
+##                 of them appears where they stood that enemies attacking
+##                 them switch to. Each ally can be saved once every
+##                 per_ally_cooldown seconds (Mirage's Shimmer).
+##
+## prefire:        (trigger attack_count) every `count`-th attack lands at
+##                 once, with no projectile to dodge or block (Tachyon).
+## feed_core:      (trigger ability_hit) each enemy Voyager your abilities hit
+##                 adds a charge (at most one every `cooldown` s), up to
+##                 `count`; they last stack_duration s after the last one. At
+##                 full charge your next damaging ability deals `amount` more
+##                 (0.3 = +30%) and uses them up (Quasar's Feed).
+## season:         (trigger always) Solstice's Day and Night stances: abilities
+##                 with a night_variant cast that version in Night; Twilight
+##                 (swaps_stance) switches, Solstice (dual_stance) is both.
 ##
 ## `condition` (optional) must hold for the passive to fire: "isolated" (no
 ## allied champion of the target within condition_radius of it) or "unaware"
@@ -81,10 +113,10 @@ extends Resource
 ## Field samples (Astronaut): with sample_interval above 0, from
 ## `sample_start` seconds into the match a sample drifts into place every
 ## sample_interval seconds at a random spot within `sample_radius` meters of
-## the champion, seen only by its team (at most `sample_max` at once). Any
-## allied champion who walks over one collects it for good
-## (Champion.samples_collected). `milestones` maps a sample count to talent
-## style ability changes that switch on at that count, e.g.
+## the champion, seen only by its team (at most `sample_max` at once). Only
+## the champion itself collects one, by walking over it, for good
+## (Champion.samples_collected), gaining `sample_xp` and a Sample Rush stack.
+## `milestones` maps a sample count to talent style ability changes that switch on at that count, e.g.
 ## {10: {"W": {"ally_heal_share": 0.5}}, 20: {"R": {"cooldown": -20.0}}}.
 ## Talents change these numbers through TalentOption.passive_mods.
 
@@ -94,15 +126,89 @@ extends Resource
 ## repairs (with "always"): after idle_time seconds without taking damage,
 ##                regenerates regen_pct of max health per second, and allies
 ##                within `radius` regenerate ally_regen_pct of theirs.
+## momentum_frost (with "always"): moving build_time seconds in a straight
+##                line builds frost; the next ability's slows are slow_pct
+##                stronger (one with no slow slows by slow_pct for `duration`).
+##                Comet's Coma.
+## route_haste (with "always"): allied Voyagers on a line this champion drew
+##                (LineHazard) get move_speed_pct. Meridian's Mapped. With
+##                toll_damage, enemy Voyagers on any of its lines (and its
+##                Fence) take toll_damage (+toll_per_level per level after the
+##                first, + toll_pace_ratio x Pace) energy damage every
+##                toll_interval s, once per interval however many lines
+##                overlap (abilities/route_toll.gd).
+## flux_pull (with trigger "flux"): the first enemy Voyager each of your casts
+##                hits adds a stack, up to `count` (they last stack_duration
+##                s). At full stacks your next ability hit on an enemy Voyager
+##                pulls it pull_distance m toward you and deals `amount` bonus
+##                damage, spending them. Magnetar's Flux.
+## supply_cycle (with "always"): Capcom's Manifest. Drop Crate's crates cycle
+##                heal, shield, speed; the HUD shows which comes next
+##                (Champion.supply_next).
+## accrete (with "always"): Accretor's Accrete. An enemy ability hit on an
+##                allied unit within `radius` of you drops a piece of debris
+##                near you (one every `cooldown` s, at most `count` on the
+##                ground, each lasting stack_duration s). Walking over one
+##                shields you for `amount` (+ max_hp_ratio of max health) for
+##                `duration` s, stacking up to `count` pieces.
+## treads (with "always"): Rover's Treads. Moving builds up to `amount`
+##                Kinetic Resist and Energy Resist over stack_duration s; it
+##                fades over `duration` s after you stop.
+## stack_marks (effect mark_detonate): your ability hits leave a mark on the
+##                enemy hit (abilities/stack_marks.gd), up to `count`, lasting
+##                `duration` s. Your next hit (attack or ability) on an enemy
+##                with `count` marks detonates them for `amount` (+ per level
+##                + ratios) bonus damage (Sable's Mark).
+## magnetize (effect ferrous_skin): your ability hits magnetize enemies for
+##                `duration` s (abilities/magnetize.gd), and you get
+##                resist_per_enemy Kinetic Resist and Energy Resist for each
+##                enemy Voyager within `radius`, up to resist_cap (Ferrite).
+## afterimage (effect afterimage): every dash, blink or swap leaves an
+##                afterimage (entities/afterimage.gd) where it started, for
+##                `duration` s: a decoy that wastes the first enemy attack,
+##                shot or ability that lands on it (Redshift's Lag).
 ## escort_aura (with "always"): each allied Voyager who comes within `radius`
 ##                gets move_speed_pct and attack_speed_pct for `duration`
 ##                seconds and a shield of `amount` for as long, then can't get
 ##                it again for ally_cooldown seconds. You get the speed too
 ##                whenever it fires (Keel's Full Escort).
+## orbit_belt (with "always"): `count` shards orbit belt_radius meters out
+##                (abilities/orbit_belt.gd). Each enemy skillshot that would
+##                cross into the ring breaks one shard and stops; a broken
+##                shard regrows after regrow_time seconds (Oort's Belt).
+## afterburn (with "always"): every dash leaves a burning trail along its
+##                path for `duration` seconds (abilities/trail_zone.gd).
+##                Enemies on it take `amount` (+ per level, + ratios) damage a
+##                second. Standing in your own trail recharges the
+##                recharge_key ability recharge_bonus faster (Cinder's
+##                Afterburn).
+## from_buffed_allies (with "enemy_dash"): measures `radius` from every ally
+##                this champion's buffs are on right now (storms, shields,
+##                a lent belt) instead of from itself (Gyre's Pressure Front).
+## proximity_damage (with "always"): up to `amount` more damage the closer
+##                the target: all of it in melee, none past `radius` meters
+##                (Perihelion). See abilities/duel_kits.gd.
+## equal_measure (with "always"): while your health share is below the
+##                target's, `amount` x the gap more damage (Equinox).
+## station_keeping (with "always", Lagrange): takes `amount` less damage for each
+## enemy Voyager within `radius`, up to `cap` (Held Fast; abilities/orbit_kit.gd).
+## dash_guard (with "always"): after a dash or jump, take up to `amount` less
+##                damage for `duration` s: all of it after a dash of `radius`
+##                meters or more, a share for shorter ones (Parsec).
+## paired (with "always"): the last ally your abilities buffed is Linked to you
+##                (abilities/crew_passives.gd). You both see 2 m farther, and
+##                link_share of every heal and shield you get goes to them too.
+## planet_model (with "always"): every ally your abilities buff (you included)
+##                gets one of your planets for `duration` seconds, up to
+##                abilities/planet_orbiter.gd's MAX_PER_HOST each (Orrery).
+## harmony (with "always"): an allied Voyager touched by two different of
+##                your abilities within combo_window seconds gets
+##                attack_speed_pct and move_speed_pct for `duration` (Cadence;
+##                abilities/combo_tracker.gd).
 @export var display_name := "Passive"
 @export_multiline var description := ""
-@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "spellblade", "heal_near_target", "chain_shock") var effect: String = "stats"
+@export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal", "stack_marks", "magnetize", "afterimage") var trigger: String = "always"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -147,13 +253,28 @@ extends Resource
 @export var duration := 0.0
 ## shield_allies / heal_allies: reach around you.
 @export var radius := 6.0
+## station_keeping: the most damage cut Held Fast gives (0 = no cap).
+@export var cap := 0.0
 @export var slow_pct := 0.0
 @export var move_speed_pct := 0.0
+## route_haste Toll: energy damage per tick to enemy Voyagers on the lines.
+@export var toll_damage := 0.0
+@export var toll_per_level := 0.0
+## Share of the owner's Pace (bonus move speed x 100) added to each tick.
+@export var toll_pace_ratio := 0.0
+@export var toll_interval := 1.0
 @export var attack_speed_pct := 0.0
 ## mark_target: share of the marked target's max health each attack adds.
 @export var target_max_hp_ratio := 0.0
+## Double Shot's share of attack damage and delay after the original attack.
+@export var second_shot_share := 0.5
+@export var second_shot_delay := 0.15
 ## mark_target / spellblade: share of that bonus damage healed back.
 @export var heal_share := 0.0
+## Multiplier for bonus-damage healing from lane minions.
+@export var minion_heal_mult := 1.0
+## Also trigger ability_hit against lane minions and jungle monsters.
+@export var hit_lane_and_jungle := false
 ## spellblade: share of a structure's max health the charged attack adds
 ## (target_max_hp_ratio applies to everything else).
 @export var structure_hp_ratio := 0.0
@@ -186,6 +307,47 @@ extends Resource
 @export var idle_time := 4.0
 @export var regen_pct := 0.0
 @export var ally_regen_pct := 0.0
+## Any passive: enemies within this many meters of you are slowed by
+## `slow_pct` while they stay there (Monolith's Event Horizon). 0 = none.
+@export var slow_aura_radius := 0.0
+@export var slow_aura_step := 0.0
+@export var slow_aura_steps := 0
+## momentum_frost: seconds of moving in a straight line that build frost.
+@export var build_time := 3.0
+## flux_pull: how far the full-stack hit pulls the target toward you.
+@export var pull_distance := 1.5
+
+@export_group("Icebelt, storms and trails (BETA)")
+## orbit_belt: ring radius and seconds for a broken shard to regrow.
+@export var belt_radius := 1.5
+@export var regrow_time := 8.0
+## afterburn: trail width, and how much faster recharge_key recharges while
+## you stand in your own trail (0.5 = 50%).
+@export var trail_width := 1.6
+@export var recharge_key := "E"
+@export var recharge_bonus := 0.0
+## enemy_dash: measure from allies this champion buffed instead (see above).
+@export var from_buffed_allies := false
+@export_group("Light and mirrors (BETA)")
+## mirror_attack: how close the attack's path must pass a mirror's center.
+@export var mirror_reach := 1.5
+## mirror_bounce: share of the attack's damage each bounce deals.
+@export var bounce_share := 0.5
+## reflect_damage: share of the energy damage taken that goes back.
+@export var reflect_share := 0.0
+@export var reflect_share_per_level := 0.0
+## ally_lethal: how recent your shield on the ally must be.
+@export var shield_window := 3.0
+## ferrous_skin: Kinetic Resist and Energy Resist per enemy Voyager within
+## `radius`, and the most it can give.
+@export var resist_per_enemy := 0.0
+@export var resist_cap := 0.0
+
+@export_group("Signal and orbit Voyagers (BETA)")
+## paired: share of the heals and shields you get that your Linked ally gets too.
+@export var link_share := 0.25
+## harmony: seconds between the two different abilities.
+@export var combo_window := 4.0
 
 @export_group("Pack hunt")
 ## pack_hunt: how close together the two hits must land, and how long the
@@ -202,8 +364,19 @@ extends Resource
 @export var sample_radius := 25.0
 ## Most samples on the ground at once; no new one drifts in past this.
 @export var sample_max := 3
-## How close an allied champion has to walk to collect one.
+## How close the owner has to walk to collect one.
 @export var sample_pickup_radius := 1.2
+## XP the owner gains for each sample collected.
+@export var sample_xp := 0.0
+## Sample Rush: move speed bonus per stack (0.05 = +5%), 0 = none. Each
+## sample adds a stack (up to sample_rush_max_stacks). The first stack lasts
+## sample_rush_duration seconds; a sample picked up before it wears off adds
+## a stack and sample_rush_extend seconds (up to sample_rush_time_cap).
+@export var sample_rush_move_pct := 0.0
+@export var sample_rush_max_stacks := 3
+@export var sample_rush_duration := 4.0
+@export var sample_rush_extend := 3.0
+@export var sample_rush_time_cap := 10.0
 ## Sample count -> {ability key -> {AbilityData field -> change}}.
 @export var milestones: Dictionary = {}
 
@@ -219,6 +392,11 @@ func amount_for(champ) -> float:
 	return amount + amount_per_level * (champ.level - 1) + ad_ratio * champ.attack_damage \
 		+ ap_ratio * champ.ability_power + max_hp_ratio * champ.max_hp \
 		+ amount_per_sample * (float(samples) if samples != null else 0.0)
+
+
+## reflect_damage: the share of energy damage sent back at `champ`'s level.
+func reflect_for(champ) -> float:
+	return reflect_share + reflect_share_per_level * (champ.level - 1)
 
 
 ## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for bonus_damage.

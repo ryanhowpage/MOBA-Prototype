@@ -27,7 +27,9 @@ extends CanvasLayer
 signal confirmed(pick: ChampionData, team_size: int)
 
 const DATA_DIR := "res://data/"
-const CARD_SIZE := Vector2(178, 0)
+const CARD_SIZE := Vector2(226, 0)
+## Side of the portrait on each card.
+const CARD_PORTRAIT := 64
 const GRID_COLUMNS := 8
 ## Rows of cards the champion window shows before it scrolls.
 const GRID_VISIBLE_ROWS := 2
@@ -37,6 +39,8 @@ const BOTS_MARGIN := 16.0
 const SHORT_WINDOW_H := 800.0
 ## Icon size in the dropdowns and their lists.
 const ICON := 24
+## Portrait size in the bot Voyager dropdowns.
+const BOT_PORTRAIT := 28
 ## Width of a bot's champion dropdown.
 const BOT_PICK_W := 165.0
 ## Mode dropdown metadata for The Delta (3v3v3); team sizes are 1 and up.
@@ -375,14 +379,28 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.gui_input.connect(_on_card_input.bind(i))
 
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(row)
+
+	# Head-and-shoulders portrait rendered from the Voyager's in-game model
+	# (tools/champion_portraits), over a backdrop in its own color.
+	var portrait := TextureRect.new()
+	portrait.texture = AbilityIcons.portrait(d)
+	portrait.custom_minimum_size = Vector2(CARD_PORTRAIT, CARD_PORTRAIT)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(portrait)
+
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(box)
-
-	var swatch := VoyagerSwatch.of(d)
-	swatch.custom_minimum_size = Vector2(0, 16)
-	box.add_child(swatch)
+	row.add_child(box)
 
 	var name_label := DarkRelay.label(d.display_name, 19)
 	box.add_child(name_label)
@@ -562,6 +580,9 @@ func _build_bots() -> void:
 				continue
 			var champ_pick := _dropdown(BOT_PICK_W, "This bot's Voyager")
 			champ_pick.add_theme_font_size_override("font_size", 13)
+			# Portraits read better a little larger than spell and relic icons.
+			champ_pick.add_theme_constant_override("icon_max_width", BOT_PORTRAIT)
+			champ_pick.get_popup().add_theme_constant_override("icon_max_width", BOT_PORTRAIT)
 			champ_pick.add_item("Auto")
 			for d in _champions:
 				champ_pick.add_icon_item(AbilityIcons.portrait(d), d.display_name)
@@ -660,7 +681,7 @@ func _refresh() -> void:
 		spell_ids = Spells.default_ids(pick.champion_class)
 	_spell_picker.set_class(pick.champion_class)
 	_spell_picker.show_ids(spell_ids)
-	_relic_row.visible = (_team_size >= 5 or _three()) and not online
+	_relic_row.visible = _team_size >= 5 and not _three() and not online
 	_sync_relic_picks()
 	var fc: Color = FACTION_COLORS.get(pick.faction, COL_DIM)
 	# Name and one-line blurb; the lore is in the tooltip, not a third line.

@@ -296,7 +296,7 @@ func _brute_seen() -> Array:
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			if t == u.team:
 				continue
-			if u.is_structure or u.revealed_until > Game.match_time or v._swept(u, t) or _spotted(u, sources[t]):
+			if u.is_structure or u.is_revealed_to(t) or v._swept(u, t) or _spotted(u, sources[t]):
 				seen[t][u.get_instance_id()] = true
 	return seen
 
@@ -305,6 +305,8 @@ func _spotted(u, srcs: Array) -> bool:
 	for s in srcs:
 		var reach: float = s.sight_radius + u.radius
 		if u.stealthed and not s.true_sight:
+			if u.reveal_radius <= 0.0:
+				continue
 			reach = minf(reach, u.reveal_radius + s.radius + u.radius)
 		if Game.flat_dist(s.global_position, u.global_position) > reach:
 			continue

@@ -13,6 +13,18 @@ extends Node3D
 ##           the target's damage taken and gives it the caster's passive speed.
 ##   "flock" Corvid's Flock Strike: drones circling `target`, hitting it
 ##           `passes` times.
+##   "fence" Meridian's Fence: a segment from `a` to `b` like a wall, but it
+##           only stops enemy dashes (clip_dash); shots fly over it.
+##   "waypoint" Meridian's Waypoint: a survey marker the caster can blink to
+##           once (AbilityRunner.recast) while it stands.
+##   "lock"  Perihelion's Orbit Lock: a beam from `caster` to `target`; the
+##           caster is dragged back whenever it gets more than the ability's
+##           leash_range from the target (see DuelKits).
+##   "scales" Equinox's Even Scales: a beam from `caster` to `target` that
+##           keeps their health shares within `amount` of each other.
+##   "delay" Redshift's Light Delay: a closing red ring on `target`; when it
+##           ends the caster reappears behind the target and hits it for
+##           `amount`, more for each Slip hit on it meanwhile (note_slip).
 ## Each one lives `delay` + `duration` seconds. Online clients build it with
 ## visual_only (drawn, no effect); the server runs the logic.
 
@@ -31,7 +43,8 @@ var radius := 2.0
 var delay := 0.0
 var duration := 4.0
 var target = null
-## star: the shield; link: damage cut; flock: damage per pass.
+## star: the shield; link: damage cut; flock: damage per pass; lock: damage
+## amp; scales: the widest health share gap.
 var amount := 0.0
 var fx_style := ""
 var visual_only := false
@@ -53,7 +66,7 @@ var _accent := Color.WHITE
 func _ready() -> void:
 	if fx_style == "" and caster != null and is_instance_valid(caster) and ability != null:
 		fx_style = FxCatalog.key_for(caster, ability)
-	if kind == "wall":
+	if kind in ["wall", "fence"]:
 		var mid := (a + b) * 0.5
 		if caster != null and is_instance_valid(caster):
 			_side = signf(_cross(b - a, caster.global_position - a))
@@ -74,6 +87,10 @@ func _process(delta: float) -> void:
 	if not _up and _time >= delay:
 		_go_up()
 	_animate(delta)
+	if kind == "lock" and _up and not visual_only:
+		_hold_lock(delta)
+		if is_queued_for_deletion():
+			return
 	if _up and not visual_only:
 		while _time >= _next_tick:
 			_next_tick += TICK
@@ -89,7 +106,7 @@ func _go_up() -> void:
 	_next_tick = _time
 	if _root != null:
 		_root.visible = true
-	if kind in ["wall", "ring"]:
+	if kind in ["wall", "ring", "fence"]:
 		barriers.append(self)
 	if visual_only:
 		return
@@ -144,8 +161,56 @@ func _tick() -> void:
 				speed = src.data.passive.move_speed_pct
 			if speed > 0.0:
 				target.apply_haste(speed, 0.0, TICK + 0.15)
-		"flock":
+		"fence":
+			# Meridian's Toll: enemy Voyagers at the fence pay it.
+			if src == null or RouteToll.passive_of(src) == null:
+				return
+			for e in Game.enemies_of(team):
+				if is_instance_valid(e) and e.alive and e.is_champion and _seg_dist(e.global_position) <= 0.5 + e.radius:
+					RouteToll.try_toll(src, e)
+		"flock", "delay":
 			pass
+		"scales":
+			_even_scales()
+
+
+## Orbit Lock: drag the caster back toward its target past leash_range.
+func _hold_lock(delta: float) -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if src == null or not src.alive or not _target_ok() or not target.targetable:
+		if src != null:
+			src.lock_time = 0.0
+			src.lock_target = null
+		queue_free()
+		return
+	var leash := ability.leash_range if ability != null else 3.0
+	var to: Vector3 = target.global_position - src.global_position
+	to.y = 0.0
+	var gap: float = to.length() - (src.radius + target.radius) - leash
+	if gap > 0.05 and not src.in_stasis():
+		if src.dashing or src.knocked:
+			# A dash or knockback away is pulled back the moment it ends.
+			return
+		var step := minf(gap, maxf(src.current_move_speed() * 2.5, 9.0) * delta)
+		src.global_position += to.normalized() * step
+
+
+## Even Scales: whoever is ahead in health share loses health (true damage)
+## down to the other's share plus the gap.
+func _even_scales() -> void:
+	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if src == null or not src.alive or not _target_ok():
+		queue_free()
+		return
+	var mine: float = src.hp / maxf(src.max_hp, 1.0)
+	var theirs: float = target.hp / maxf(target.max_hp, 1.0)
+	var rate := (ability.scales_rate if ability != null else 0.24) * TICK
+	if theirs > mine + amount:
+		var cut: float = minf(theirs - mine - amount, rate) * target.max_hp
+		target.take_damage(cut, src, Unit.DMG_TRUE)
+		Game.emit_fx("ability_hit", target, null, {"ability": ability, "source": src})
+	elif mine > theirs + amount:
+		src.hp = maxf(1.0, src.hp - minf(mine - theirs - amount, rate) * src.max_hp)
 
 
 ## Flock passes run on their own clock (pass_interval), not TICK.
@@ -159,14 +224,20 @@ func _animate(delta: float) -> void:
 		if _passes_done >= total:
 			duration = minf(duration, _time - delay + 0.2)
 	if _spin != null:
-		_spin.rotation.y += delta * (1.2 if kind == "star" else 5.0)
-	if kind == "link" and _beam != null:
+		_spin.rotation.y += delta * (1.2 if kind in ["star", "waypoint"] else 5.0)
+	if kind in ["link", "lock", "scales"] and _beam != null:
 		if not _target_ok() or caster == null or not is_instance_valid(caster):
 			_beam.visible = false
 		else:
 			_aim_beam(caster.global_position + Vector3(0, 1.1, 0), target.global_position + Vector3(0, 1.1, 0))
-	if kind == "flock" and _target_ok():
+	if kind in ["flock", "delay"] and _target_ok():
 		global_position = Vector3(target.global_position.x, 0.0, target.global_position.z)
+	if kind == "delay" and _spin != null:
+		# The ring closes in as the strike gets nearer.
+		var left := clampf(1.0 - _time / maxf(delay + duration, 0.01), 0.0, 1.0)
+		_spin.scale = Vector3.ONE * lerpf(0.45, 1.0, left)
+	if kind == "delay" and not visual_only and not _target_ok():
+		queue_free()
 
 
 func _flock_pass() -> void:
@@ -206,11 +277,31 @@ func _finish() -> void:
 				e.apply_stun(ability.stun_duration)
 				e.mark_cc(src, ability.stun_duration, true)
 				Game.emit_fx("stunned", e, null, {"ability": ability, "source": src})
+	if kind == "delay" and not visual_only and _target_ok():
+		AbilityRunner.light_delay_land(caster, target, ability, amount, _passes_done)
 	if kind == "star" and AbilityFx.enabled():
 		var root := AbilityFx.spawn_root(global_position, 0.8)
 		if root != null:
 			AbilityFx.nova(root, Vector3(0, 0.2, 0), _col, ability.radius if ability != null else 2.5)
 	queue_free()
+
+
+## Light Delay: one more Slip hit on the target before it lands.
+func note_slip() -> void:
+	_passes_done += 1
+	if AbilityFx.enabled() and _spin != null:
+		_spin.rotation.y += 0.6
+
+
+## Live constructs of `k` built by `who`.
+static func of_kind(k: String, who) -> Array:
+	var out := []
+	if Game.world == null:
+		return out
+	for n in Game.world.get_children():
+		if n is Construct and n.kind == k and n.caster == who and not n.is_queued_for_deletion():
+			out.append(n)
+	return out
 
 
 func _allies() -> Array:
@@ -254,6 +345,8 @@ static func blocks(shot_team: int, from: Vector3, to: Vector3, visual := false) 
 		if not is_instance_valid(c) or c.team == shot_team or c.visual_only != visual or not c._up:
 			continue
 		if c.kind == "wall":
+			if c.ability != null and not c.ability.blocks_shots:
+				continue
 			if _segments_cross(from, to, c.a, c.b):
 				return true
 		elif c.kind == "ring":
@@ -276,9 +369,9 @@ static func spark_at(pos: Vector3, col: Color) -> void:
 ## of the first enemy wall that blocks dashes (Reinforced), or `dest`.
 static func clip_dash(dash_team: int, from: Vector3, dest: Vector3) -> Vector3:
 	for c in barriers:
-		if not is_instance_valid(c) or c.team == dash_team or c.kind != "wall" or not c._up:
+		if not is_instance_valid(c) or c.team == dash_team or not (c.kind in ["wall", "fence"]) or not c._up:
 			continue
-		if c.ability == null or not c.ability.blocks_dashes:
+		if c.kind == "wall" and (c.ability == null or not c.ability.blocks_dashes):
 			continue
 		if _segments_cross(from, dest, c.a, c.b):
 			var t := _cross_t(from, dest, c.a, c.b)
@@ -401,16 +494,84 @@ func _build_visual() -> void:
 			ring.material_override = DarkRelay.glow_mat(_accent, 1.8)
 			ring.position.y = 0.06
 			_root.add_child(ring)
-		"link":
+		"link", "lock", "scales":
 			_beam = MeshInstance3D.new()
 			var cm2 := CylinderMesh.new()
-			cm2.top_radius = 0.04
-			cm2.bottom_radius = 0.04
+			var br := 0.04
+			if kind == "lock":
+				br = 0.08
+			elif kind == "scales":
+				br = 0.03
+			cm2.top_radius = br
+			cm2.bottom_radius = br
 			cm2.height = 1.0
 			_beam.mesh = cm2
 			_beam.material_override = DarkRelay.glow_mat(_col, 3.0)
 			_beam.top_level = true
 			_root.add_child(_beam)
+		"fence":
+			# Survey fence: short stakes, a taut glowing line between them and
+			# hazard tape low down, in the builder's colors (no panel: shots pass).
+			var flen := Game.flat_dist(a, b)
+			var fdir := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+			_root.rotation.y = atan2(fdir.x, fdir.z) + PI / 2.0
+			var fn := maxi(2, int(flen / 0.8) + 1)
+			for i in fn:
+				var x := -flen / 2.0 + flen * float(i) / float(fn - 1)
+				_box(Vector3(0.1, 1.1, 0.1), Vector3(x, 0.55, 0), DarkRelay.hull_mat(Color(0.3, 0.32, 0.4)))
+				_box(Vector3(0.14, 0.08, 0.14), Vector3(x, 1.12, 0), DarkRelay.glow_mat(_accent, 3.0))
+			for y in [0.35, 0.95]:
+				_box(Vector3(flen, 0.05, 0.05), Vector3(0, y, 0), DarkRelay.glow_mat(_col, 2.4))
+			_box(Vector3(flen, 0.12, 0.02), Vector3(0, 0.65, 0), DarkRelay.glow_mat(tc, 1.6))
+		"waypoint":
+			# A surveyor's marker: a tripod, a spinning diamond and a ground ring.
+			for i in 3:
+				var ang := TAU * i / 3.0
+				var leg := _box(Vector3(0.06, 1.3, 0.06), Vector3(cos(ang) * 0.25, 0.6, sin(ang) * 0.25), DarkRelay.hull_mat(Color(0.3, 0.32, 0.4)))
+				leg.rotation = Vector3(sin(ang) * 0.3, 0, -cos(ang) * 0.3)
+			_spin = Node3D.new()
+			_spin.position.y = 1.45
+			_root.add_child(_spin)
+			var dm := MeshInstance3D.new()
+			var pr := PrismMesh.new()
+			pr.size = Vector3(0.3, 0.28, 0.3)
+			dm.mesh = pr
+			dm.material_override = DarkRelay.glow_mat(_col, 3.5)
+			_spin.add_child(dm)
+			var dm2 := MeshInstance3D.new()
+			dm2.mesh = pr
+			dm2.material_override = DarkRelay.glow_mat(_col, 3.5)
+			dm2.rotation.x = PI
+			dm2.position.y = -0.28
+			_spin.add_child(dm2)
+			var wring := MeshInstance3D.new()
+			var wtm := TorusMesh.new()
+			wtm.inner_radius = 0.6
+			wtm.outer_radius = 0.7
+			wring.mesh = wtm
+			wring.material_override = DarkRelay.glow_mat(tc, 2.0)
+			wring.position.y = 0.05
+			_root.add_child(wring)
+		"delay":
+			# Light Delay: a red-shifted ring of light around the target that
+			# closes in, with three streaks pointing at where she will land.
+			_spin = Node3D.new()
+			_spin.position.y = 0.08
+			_root.add_child(_spin)
+			var rim := MeshInstance3D.new()
+			var rt := TorusMesh.new()
+			rt.inner_radius = 1.5
+			rt.outer_radius = 1.65
+			rim.mesh = rt
+			rim.material_override = DarkRelay.glow_mat(_col, 3.0)
+			_spin.add_child(rim)
+			for i in 3:
+				var ang := TAU * i / 3.0
+				var st := _box(Vector3(0.08, 0.04, 0.7), Vector3(cos(ang) * 1.9, 0.0, sin(ang) * 1.9), DarkRelay.glow_mat(_accent, 2.4))
+				st.reparent(_spin, false)
+				st.rotation.y = -ang + PI / 2.0
+			var col := _box(Vector3(0.05, 2.4, 0.05), Vector3(0, 1.2, 0), DarkRelay.glow_mat(Color(_col, 0.8), 2.0))
+			col.reparent(_spin, false)
 		"flock":
 			_spin = Node3D.new()
 			_spin.position.y = 1.1

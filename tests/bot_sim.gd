@@ -1,7 +1,7 @@
 extends Node
 ## Headless bot-vs-bot simulation: bots play a full match on every seat (the
 ## player's champion is handed to a bot too), a 5v5 on Relay Prime (or a
-## 3v3v3 on The Delta with --delta, where that mode exists), and it measures how they
+## 3v3v3 on The Delta with --delta, or The Spire with --spire), and it measures how they
 ## play: team fights, fights over neutral objectives, jungle farm, objectives
 ## taken and match length. Used to tune core/bot_ai.gd and core/jungle_ai.gd.
 ## Run from the project folder (fixed fps runs far faster than real time):
@@ -9,8 +9,10 @@ extends Node
 ## Options: --minutes=N (cap in game minutes, default 30; stops when a core
 ##   falls)  --out=path.json (also write the summary there)
 ##   --items=path.json (every champion's item buys and sells with timings)
-##   --verbose (a line a minute)  --tune=name=value (try another data/bot_tuning.tres value; repeatable)
-##   --roster-seed=N (5v5: ten random Voyagers from every data file, seeded,
+##   --trace=S (a line every S game seconds on what each bot is doing)
+##   --verbose (a line a minute; --verbose=S for every S game seconds)  --tune=name=value (try another data/bot_tuning.tres value; repeatable)
+##   --feature=a,b (with --roster-seed: two of these Voyagers on opposite
+##   teams every seed, rotating)  --roster-seed=N (5v5: ten random Voyagers from every data file, seeded,
 ##   so the same N always gives the same two teams)  --swap-sides (with
 ##   --roster-seed: the same two teams on the other sides, to cancel side bias)
 ## The summary lists each team's Voyagers under "rosters" (data file names)
@@ -28,7 +30,7 @@ extends Node
 ##   within 12 m of its center, 3+ of them engaged.
 ## - objective fight: a skirmish centered within 18 m of a live neutral
 ##   objective (Salvage drones up, the Relay gate open or fighting, a major
-##   camp up) or inside the Relay arena.
+##   camp up, the Reactor or Spire Beacon open) or inside the Relay arena.
 ## - objective contest: both teams with a living champion within 16 m of a
 ##   live neutral objective at once (one per objective spawn), fight or not.
 
@@ -43,6 +45,7 @@ const CONTEST_DIST := 16.0
 var _minutes := 30.0
 var _out := ""
 var _verbose := false
+var _verbose_every := 60
 var _winner := -1
 var _kills := [0, 0, 0]
 var _fights: Array = []          # {start, end, pos, most (champions), team_fight, objective}
@@ -51,13 +54,36 @@ var _objective_alive_samples := 0
 var _major_kills := [0, 0, 0]
 var _drone_kills := [0, 0, 0]
 var _delta := false
+## --spire: The Spire at _size a side (1 to 4); otherwise 5 a side.
+var _spire := false
+var _size := 5
 var _roster_seed := -1
 var _swap_sides := false
+## --roster=a,b,c,d,e/f,g,h,i,j: play exactly these two teams (data file
+## names, blue / red), e.g. from a draft (tools/bot_sim_draft.py).
+var _roster_spec := ""
+## --feature=a,b,c: with --roster-seed, Voyagers (data file names) to test.
+## Each seed puts two of them on opposite teams, rotating through the list,
+## so every featured Voyager plays often and both sides with --swap-sides.
+var _feature: PackedStringArray = PackedStringArray()
 ## Monsters each champion killed (works without post-game stats).
 var _monsters := {}
 var _first_drone_contest := -1.0
 ## Jungle bots' time by activity (samples), for tuning.
 var _jungle_time := {}
+## Every bot's time by decision (BotAI.note), in samples, and the total.
+var _activity := {}
+var _activity_n := 0
+## Samples the Spire Beacon stood open (ready to capture).
+var _beacon_open_samples := 0
+## Voyager deaths to enemy Voyagers while outnumbered within 12 m.
+var _deaths_outnumbered := 0
+## --trace=S: a line every S game seconds on what each bot is doing.
+var _trace := 0.0
+var _trace_next := 0.0
+## --trace-adv=S: a line every S game seconds while one team has more
+## Voyagers alive (two-team maps): what the team with the numbers does.
+var _trace_adv := 0.0
 ## Pushing: structures (towers, lane gates, core) each team lost, and when the first fell.
 var _structures_lost := [0, 0, 0]
 var _first_structure := -1.0
@@ -83,16 +109,32 @@ func _ready() -> void:
 			_items_path = a.get_slice("=", 1)
 		elif a.begins_with("--roster-seed="):
 			_roster_seed = a.get_slice("=", 1).to_int()
+		elif a.begins_with("--roster="):
+			_roster_spec = a.get_slice("=", 1)
 		elif a == "--swap-sides":
 			_swap_sides = true
+		elif a.begins_with("--feature="):
+			_feature = a.get_slice("=", 1).split(",", false)
 		elif a == "--delta":
 			_delta = true
-		elif a == "--verbose":
+		elif a == "--spire":
+			_spire = true
+		elif a.begins_with("--team-size="):
+			_size = a.get_slice("=", 1).to_int()
+		elif a.begins_with("--trace-adv="):
+			_trace_adv = a.get_slice("=", 1).to_float()
+		elif a.begins_with("--trace="):
+			_trace = a.get_slice("=", 1).to_float()
+		elif a == "--verbose" or a.begins_with("--verbose="):
 			_verbose = true
+			if a.contains("="):
+				_verbose_every = maxi(1, a.get_slice("=", 1).to_int())
 		elif a.begins_with("--tune="):
 			var kv := a.trim_prefix("--tune=")
 			if not BotTuning.override(kv.get_slice("=", 0), kv.get_slice("=", 1)):
 				print("SIM: unknown tuning value " + kv)
+	if _spire:
+		_size = clampi(_size if _size < 5 else 3, 1, MatchSetup.THREE_LANE_SIZE - 1)
 	_start.call_deferred()
 
 
@@ -106,8 +148,14 @@ func _start() -> void:
 		Game.picked_bot_champions = [[], [], []]
 		Game.picked_bot_lanes = [[], [], []]
 	else:
-		Game.picked_team_size = 5
-		if _roster_seed >= 0:
+		# Below five a side the match plays The Spire (MatchSetup.default_map).
+		Game.picked_team_size = _size
+		if _roster_spec != "":
+			if not _pick_named_rosters():
+				print("SIM FAIL: bad --roster " + _roster_spec)
+				get_tree().quit(1)
+				return
+		elif _roster_seed >= 0:
 			_pick_random_rosters()
 	get_tree().change_scene_to_file("res://main.tscn")
 	await get_tree().process_frame
@@ -130,7 +178,7 @@ func _start() -> void:
 			_sample()
 			if _items_path != "":
 				_sample_items()
-			if _verbose and int(Game.match_time) % 60 == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
+			if _verbose and int(Game.match_time) % _verbose_every == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
 	print(_report(wall_s))
@@ -149,12 +197,27 @@ func _log_minute() -> void:
 	var ts = Game.team_systems
 	var calls := []
 	var pools := []
+	var left := []
+	var alive := []
 	for t in _teams():
 		var p := BotTeamPlan.for_team(t)
 		calls.append("%s(%d)" % [p.objective, p.squad.size()])
-		pools.append(Game.pool.available(t))
-	print("  min %d: pools %s, gate %s, drones %d, calls %s, kills %s" % [int(Game.match_time / 60.0),
-		str(pools), ts.gate_state, ts.drones_alive(), str(calls), str(_kills)])
+		pools.append(Game.pool.available(t) if Game.pool != null else 0)
+		var n := 0
+		for u in Game.units:
+			if is_instance_valid(u) and u.alive and u.is_structure and u.team == t:
+				n += 1
+		left.append(n)
+		var a := 0
+		var lv := 0
+		for c in _champs():
+			if c.team == t:
+				lv += c.level
+				if c.alive:
+					a += 1
+		alive.append("%d/L%d" % [a, lv])
+	print("  %5.0f s: structures %s, alive %s, calls %s, kills %s, gate %s" % [Game.match_time,
+		str(left), str(alive), str(calls), str(_kills), ts.gate_state if ts != null else "-"])
 
 
 func _on_unit_died(u, killer) -> void:
@@ -167,6 +230,18 @@ func _on_unit_died(u, killer) -> void:
 	if u.is_champion:
 		if kc != null and kc.team != u.team:
 			_kills[kc.team] += 1
+			# A death with more enemy than allied Voyagers within 12 m (the
+			# victim counts as one ally): a fight it should not have been in.
+			var allies := 1
+			var foes := 0
+			for o in _champs():
+				if o != u and o.alive and Game.flat_dist(o.global_position, u.global_position) <= FIGHT_RADIUS:
+					if o.team == u.team:
+						allies += 1
+					else:
+						foes += 1
+			if foes > allies:
+				_deaths_outnumbered += 1
 			_kill_log.append({"t": Game.match_time, "team": kc.team, "pos": u.global_position})
 		for t in Game.units:
 			if is_instance_valid(t) and t.alive and t is Tower and t.team != u.team \
@@ -199,6 +274,10 @@ func _live_objectives() -> Array:
 			out.append({"key": "gate%d" % (ts.gate_wins[0] + ts.gate_wins[1]) + ts.gate_state, "pos": pits.get("relay", Vector3.ZERO)})
 		if ts.gate_state == "fight" and ts.arena != null:
 			out.append({"key": "arena%d" % (ts.gate_wins[0] + ts.gate_wins[1]), "pos": ts.arena.global_position})
+	# The capture objective (The Delta's Reactor, The Spire's Beacon) while open.
+	var r := Game.reactor()
+	if r != null and r.state == "ready":
+		out.append({"key": "reactor%d" % (r.captures[0] + r.captures[1] + r.captures[2]), "pos": r.global_position})
 	for c in Game.map_info.get("camps", []):
 		if is_instance_valid(c) and c.is_major and c.is_alive():
 			out.append({"key": "major%d@%d" % [c.get_instance_id(), int(c.get_meta("spawns", 0))], "pos": c.global_position})
@@ -208,6 +287,57 @@ func _live_objectives() -> Array:
 func _sample() -> void:
 	var now: float = Game.match_time
 	var champs := _champs()
+	if _trace_adv > 0.0 and now >= _trace_next:
+		_trace_next = now + _trace_adv
+		var alive := [0, 0, 0]
+		for c in champs:
+			if c.alive:
+				alive[c.team] += 1
+		if alive[0] != alive[1]:
+			var t := 0 if alive[0] > alive[1] else 1
+			var l = Game.lanes[0]
+			var front := 0.0
+			for u in Game.units:
+				if is_instance_valid(u) and u.alive and u is Minion and u.team == t:
+					front = maxf(front, l.team_progress(t, u.global_position))
+			var tw = BotTeamPlan.for_team(t)._front_structure(l)
+			var line := "A %5.0f t%d %dv%d call=%s wave s%.0f tower s%.0f hp%.0f |" % [now, t, alive[t], alive[1 - t], BotTeamPlan.for_team(t).objective, front,
+				l.team_progress(t, tw.global_position) if tw != null else -1.0, tw.hp if tw != null else -1.0]
+			for n in Game.world.get_children():
+				if n is BotAI and n.champ != null and is_instance_valid(n.champ) and n.champ.team == t:
+					line += " s%.0f hp%.0f %s |" % [l.team_progress(t, n.champ.global_position), 100.0 * n.champ.hp / n.champ.max_hp, n.note if n.champ.alive else "DEAD"]
+			for c in champs:
+				if c.team != t and c.alive:
+					line += " E s%.0f hp%.0f" % [l.team_progress(t, c.global_position), 100.0 * c.hp / c.max_hp]
+			print(line)
+	if _trace > 0.0 and now >= _trace_next:
+		_trace_next = now + _trace
+		var line := "T %5.0f" % now
+		for n in Game.world.get_children():
+			if n is BotAI and n.champ != null and is_instance_valid(n.champ):
+				var c = n.champ
+				var l = n._lane()
+				var minions := 0
+				for u in Game.units:
+					if is_instance_valid(u) and u.alive and u is Minion and u.team == c.team:
+						minions += 1
+				var near_d := 99.0
+				var low := 999.0
+				for u in Game.units:
+					if is_instance_valid(u) and u.alive and u is Minion and u.team != c.team:
+						near_d = minf(near_d, Game.flat_dist(u.global_position, c.global_position))
+						low = minf(low, u.hp)
+				line += " | t%d %s L%d hp%3.0f mp%3.0f s%5.1f cs%d m%d r%.1f ad%.0f emin d%.1f low%.0f %s" % [c.team, c.data.display_name.left(6), c.level, 100.0 * c.hp / c.max_hp, 100.0 * c.mana / maxf(c.max_mana, 1.0),
+					l.team_progress(0, c.global_position) if l != null else -1.0, c.cs, minions, c.attack_range, c.attack_damage, near_d, low, n.note if c.alive else "DEAD"]
+		print(line)
+	# What every bot is doing (BotAI.note), as a share of its samples.
+	for n in Game.world.get_children():
+		if n is BotAI and n.champ != null and is_instance_valid(n.champ):
+			var what: String = n.note if n.champ.alive else "dead"
+			if n.champ.alive and n.champ.at_fountain():
+				what = "base"
+			_activity[what] = int(_activity.get(what, 0)) + 1
+			_activity_n += 1
 	for n in Game.world.get_children():
 		if n is JungleAI and n.champ != null:
 			var what := "dead"
@@ -228,6 +358,9 @@ func _sample() -> void:
 				else:
 					what = "walk"
 			_jungle_time[what] = int(_jungle_time.get(what, 0)) + 1
+	var beacon = Game.reactor()
+	if beacon != null and beacon.state == "ready":
+		_beacon_open_samples += 1
 	var objs := _live_objectives()
 	if not objs.is_empty():
 		_objective_alive_samples += 1
@@ -370,14 +503,19 @@ func _report(wall_s: float) -> String:
 				converted += 1
 				break
 
-	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0}
+	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0, "reactor": 0}
 	for k in _contested:
 		for kind in contests:
 			if String(k).begins_with(kind):
 				contests[kind] += 1
 	var ts = Game.team_systems
 	var summary := {
-		"sim": "bot_sim_delta" if _delta else "bot_sim_5v5",
+		"sim": "bot_sim_delta" if _delta else ("bot_sim_spire_%dv%d" % [_size, _size] if _spire else "bot_sim_5v5"),
+		"map": Game.map_id,
+		"team_size": _size,
+		"avg_level": _avg_by_team("level"),
+		"avg_gold_earned": _avg_by_team("gold_earned"),
+		"avg_cs": _avg_by_team("cs"),
 		"game_minutes": snappedf(minutes, 0.01),
 		"wall_seconds": snappedf(wall_s, 0.1),
 		"winner": _winner,
@@ -401,9 +539,14 @@ func _report(wall_s: float) -> String:
 		"gate_wins": ts.gate_wins if ts != null else [],
 		"drone_packs_spawned": ts.drone_packs_spawned if ts != null else 0,
 		"jungle_time": _jungle_time,
+		"activity_pct": _activity_pct(),
+		"reactor_captures": Game.reactor().captures.slice(0, nt) if Game.reactor() != null else [],
 		"structures_lost": _structures_lost.slice(0, nt),
 		"first_structure_min": snappedf(_first_structure / 60.0, 0.1) if _first_structure >= 0.0 else -1,
 		"structures_left": structures_left,
+		"kills_converted": _kills_converted(),
+		"deaths_outnumbered": _deaths_outnumbered,
+		"beacon_open_seconds": snappedf(_beacon_open_samples * SAMPLE, 0.1),
 		"won_team_fights": won_fights,
 		"won_fights_converted": converted,
 		"tower_deaths": _tower_deaths,
@@ -411,7 +554,30 @@ func _report(wall_s: float) -> String:
 	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s, structures lost %s (first at %.1f min), structures left %s"
 		% [minutes, wall_s, _winner, str(summary.kills), _fights.size(), tfs.size(), obj_fights.size(), obj_tfs.size(),
 		_contested.size(), str(contests), str(jungle_cs), str(jungler_cs), str(summary.major_camps_taken), str(summary.drone_packs_taken), str(summary.gate_wins), str(summary.structures_lost), _first_structure / 60.0, str(structures_left)]) \
+		+ "\nactivity: " + str(summary.activity_pct) \
 		+ "\nSIM_JSON " + JSON.stringify(summary) + _write(summary)
+
+
+## Voyager kills after which the killer's team took an enemy structure
+## within 60 s: how often a kill is turned into progress toward the core.
+func _kills_converted() -> int:
+	var n := 0
+	for k in _kill_log:
+		for st in _structure_log:
+			if st.team != k.team and st.t >= k.t and st.t - k.t <= 60.0:
+				n += 1
+				break
+	return n
+
+
+## Share of all bot time (percent) by what the bots were doing, largest first.
+func _activity_pct() -> Dictionary:
+	var keys := _activity.keys()
+	keys.sort_custom(func(a, b): return _activity[a] > _activity[b])
+	var out := {}
+	for k in keys:
+		out[k] = snappedf(100.0 * _activity[k] / maxf(1.0, _activity_n), 0.1)
+	return out
 
 
 func _write(summary: Dictionary) -> String:
@@ -482,14 +648,47 @@ func _pick_random_rosters() -> void:
 		var tmp = pool[i]
 		pool[i] = pool[j]
 		pool[j] = tmp
-	var a: Array = pool.slice(0, 5)
-	var b: Array = pool.slice(5, 10)
+	if _feature.size() >= 2:
+		# Featured Voyagers: seed N pits feature[N % n] against feature[N+1 % n].
+		var n := _feature.size()
+		var want := [_feature[_roster_seed % n], _feature[(_roster_seed + 1) % n]]
+		for k in 2:
+			for i in pool.size():
+				if pool[i].resource_path.get_file().get_basename() == want[k]:
+					var slot := 0 if k == 0 else _size
+					var tmp3 = pool[slot]
+					pool[slot] = pool[i]
+					pool[i] = tmp3
+					break
+	var a: Array = pool.slice(0, _size)
+	var b: Array = pool.slice(_size, _size * 2)
 	if _swap_sides:
 		var tmp2 := a
 		a = b
 		b = tmp2
 	Game.picked_champion = a[0]
 	Game.picked_bot_champions = [[null] + a.slice(1), b, []]
+
+
+## --roster: the two named teams (data file names), five a side or --team-size
+## on The Spire. False if a name is unknown or a team is the wrong size.
+func _pick_named_rosters() -> bool:
+	var by_name := {}
+	for d in ChampionSelect.find_champions():
+		by_name[d.resource_path.get_file().get_basename()] = d
+	var teams := []
+	for side in _roster_spec.split("/", false):
+		var t := []
+		for n in side.split(",", false):
+			if not by_name.has(n):
+				return false
+			t.append(by_name[n])
+		teams.append(t)
+	if teams.size() != 2 or teams[0].size() != _size or teams[1].size() != _size:
+		return false
+	Game.picked_champion = teams[0][0]
+	Game.picked_bot_champions = [[null] + teams[0].slice(1), teams[1], []]
+	return true
 
 
 ## Each team's Voyagers by data file name, e.g. [["beepis", ...], [...]].
@@ -532,4 +731,23 @@ func _inventories() -> Array:
 			row["monsters"] = st.monsters
 			row["wards"] = st.wards_placed
 		out[u.team].append(row)
+	return out
+
+
+## Per team, the average of `key` ("level", "cs" or "gold_earned") over its
+## Voyagers at the end of the match, to compare pacing across team sizes.
+func _avg_by_team(key: String) -> Array:
+	var out := []
+	for t in _teams():
+		var total := 0.0
+		var n := 0
+		for u in Game.units:
+			if not (is_instance_valid(u) and u.is_champion and u.team == t):
+				continue
+			n += 1
+			if key == "gold_earned":
+				total += u.stats.gold_earned if u.stats != null else 0.0
+			else:
+				total += float(u.get(key))
+		out.append(snappedf(total / maxf(n, 1), 0.1))
 	return out

@@ -5,11 +5,11 @@ extends Control
 ## A scrolling list on the left (every ChampionData in res://data/, found the
 ## same way as champion select, so a new champion appears here as soon as its
 ## .tres file exists) and, for the champion picked, its 3D model turning on a
-## pad (ChampionPreview), name, title, class and faction, base stats, lore,
-## how it plays, its passive and Q / W / E / R with every rank's numbers
+## pad (ChampionPreview), name, title, class, faction and story role, base
+## stats, lore, how it plays, its passive and Q / W / E / R with every rank's numbers
 ## (AbilityText, the same text the in-match tooltips use), and its talents
 ## (the two choices at each talent level; the ones that change the ability on
-## show are listed under it too).
+## show are listed under it too), then the full backstory.
 ##
 ## Click a name or press Up / Down to change Voyager. Left / Right, the
 ## ability keys above the ability text, or Shift + mouse wheel (as on the
@@ -49,6 +49,7 @@ var _class: Label
 var _stats: GridContainer
 var _text_scroll: ScrollContainer
 var _lore: Label
+var _backstory: Label
 var _blurb: Label
 var _keys: HBoxContainer
 var _ability_panel: PanelContainer
@@ -218,6 +219,9 @@ func _build() -> void:
 	_talents = VBoxContainer.new()
 	_talents.add_theme_constant_override("separation", 6)
 	text.add_child(_talents)
+	text.add_child(_heading("Backstory"))
+	_backstory = _wrapped(15, COL_DIM)
+	text.add_child(_backstory)
 
 
 ## Every champion class in the roster, sorted.
@@ -319,8 +323,11 @@ func select(i: int) -> void:
 	_title.visible = d.title != ""
 	var fc: Color = ChampionSelect.FACTION_COLORS.get(d.faction, COL_DIM)
 	_class.text = "%s  ·  %s" % [d.champion_class, d.faction]
+	if d.story_role != "":
+		_class.text += "  ·  " + d.story_role
 	_class.add_theme_color_override("font_color", fc.lerp(DarkRelay.SIGNAL, 0.35))
 	_lore.text = d.lore if d.lore != "" else "No records on file."
+	_backstory.text = d.backstory if d.backstory != "" else "No records on file."
 	_blurb.text = d.description
 	_fill_stats(d)
 	var sb := DarkRelay.panel_style(Color(d.color_tint, 0.9), 2)

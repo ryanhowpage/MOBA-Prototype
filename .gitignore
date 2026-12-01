@@ -5,6 +5,9 @@ build/
 feedback.cfg
 /build_info.cfg
 
+# Launcher build output and Windows resources
+launcher/build/
+
 # Local secrets (tokens, keys)
 .moba-secrets/
 __pycache__/

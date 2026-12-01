@@ -42,8 +42,6 @@ extends AbilityData
 @export_group("Spell numbers")
 ## Added to damage (heal, shield) for each champion level above 1.
 @export var damage_per_level := 0.0
-## haste: the speed boost fades to nothing over its duration.
-@export var haste_fades := false
 ## burn: healing cut on the target (0.4 = 40% less healing).
 @export var wound_pct := 0.0
 ## burn: the target is visible to the caster's team while it burns.

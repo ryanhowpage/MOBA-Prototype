@@ -9,9 +9,9 @@ main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
 
 | Feature | How |
 | --- | --- |
-| Project updates | Posted as a digest at most every 4 hours (`/bot digest <hours>` changes it; only the newest status checklist is posted). PDFs and images, like the daily roadmap, post right away. Every minute it pulls the private `relay-mailbox` repo and posts `outbox/` files to the **updates** channel, same format as the old PC poster (`LIVE:` / `BETA:` lines grouped under headers, `*-status.txt` posted as written, PDFs/images with an optional `.caption`). Files then move to `sent/` (with the message link in `<name>.result`) or `failed/` (with the error). |
-| Build announcements | Every 3 minutes it reads the launcher's update server. A new LIVE build posts to **builds**, a new BETA build to **beta_builds** (needs `RELAY_BETA_CODE`), each with the patch notes that are new since the last build. A new launcher posts to **builds**. Old builds are never re-announced. |
-| Feedback archive | Every 10 minutes it copies new messages from **feedback** (default #reviews-and-suggestions, and its threads) to `feedback/<date>.md` in the mailbox. |
+| Project updates | Posted as a digest at most every 4 hours (`/bot digest <hours>` changes it; only the newest status checklist is posted). PDFs and images, like the daily roadmap, post right away. Every minute it pulls the private `relay-mailbox` repo and posts `outbox/` files to the **updates** channel, same format as the old PC poster (`LIVE:` / `DEV:` lines grouped under headers, `*-status.txt` posted as written, PDFs/images with an optional `.caption`). Files then move to `sent/` (with the message link in `<name>.result`) or `failed/` (with the error). |
+| Build announcements | Every 3 minutes it reads the launcher's update server. A new LIVE build posts to **builds**, a new DEV build to **beta_builds** (needs `RELAY_BETA_CODE`), each with the patch notes that are new since the last build. A new launcher posts to **builds**. Old builds are never re-announced. |
+| Feedback archive | Every 10 minutes it copies new messages from **feedback** (default #reviews-and-suggestions, and its threads) to `feedback/<date>.md` in the mailbox, including the game's in-game Bug report / Feedback posts (webhook embeds, archived as `[in-game Bug report] ...` with the sender, version and OS). |
 | Server actions | Threads drop `ops/<ts>-<slug>.json` in the mailbox; the bot runs it and moves it to `sent/` (result: message link) or `failed/`. Supported: `{"op": "create_channel", "name": "website", "topic": "...", "message": "...", "read_only": true, "pin": true, "category": "optional name"}`. It reuses a channel that already has the name and edits its earlier message instead of posting a new one. |
 | Server layout | `{"op": "layout", "steps": [...]}` in `ops/`: snapshot the server to `status/guild.json`, set the bot's channels, create or order categories, move, rename, archive (never delete), make channels read-only or role-only. Step list: `relay_bot/layout.py`. |
 | Version posts | New LIVE/BETA builds and launchers replace the bot's previous post about the same item, so each channel shows only the latest. Threads can do the same in any channel with `{"op": "post", "channel": "game-files", "key": "launcher", "text": "..."}`; a post with the same key replaces the last one. |
@@ -21,8 +21,8 @@ main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
 | Bot avatar | `{"op": "set_avatar", "file": "config/avatar.png"}` sets the bot's profile picture from a PNG in the mailbox. |
 | Heartbeat | `status/heartbeat.json` and `status/channels.json` in the mailbox, every 30 minutes. |
 | `/download` | Launcher link and the SmartScreen tip. |
-| `/patchnotes [LIVE/BETA]` | Notes of the current build (BETA for testers only). |
-| `/status` | Current LIVE build (and BETA for testers), launcher date. |
+| `/patchnotes [LIVE/DEV]` | Notes of the current build (DEV for testers only). |
+| `/status` | Current LIVE build (and DEV for testers), launcher date. |
 | `/bot channel`, `/bot health`, `/bot test` | Manage-server only: pick where each kind of post goes, see loop health, post a test. |
 
 The bot never pings anyone except Ryan (the server owner) on update posts, and
@@ -35,7 +35,7 @@ create the file with the contents API, for example:
 
 ```
 gh api -X PUT repos/ryanhowpage/relay-mailbox/contents/outbox/20261130-201500-my-fix.txt \
-  -f message="Update: my fix" -f content="$(printf 'BETA: Cooldowns tick while dead\n' | base64 -w0)"
+  -f message="Update: my fix" -f content="$(printf 'DEV: Cooldowns tick while dead\n' | base64 -w0)"
 ```
 
 Attachments (PDF, PNG, JPG, GIF, ZIP, MP4, WebM, MOV; 9.5 MB at most): put the caption first
@@ -56,7 +56,7 @@ into `/etc/relay-bot/` on the server, readable only by the bot's user.
 | `DISCORD_BOT_TOKEN` | Secret | The bot's token from the Discord developer portal |
 | `RELAY_BOT_SSH_KEY` | Secret | Private key `relay-keeper`. Lets Actions log in to the bot server, and lets the bot read and write `relay-mailbox` (added there as a deploy key with write access) |
 | `RELAY_BOT_HOST` | Secret | The bot server's IP address |
-| `RELAY_BETA_CODE` | Secret, optional | Enables BETA build announcements and `/patchnotes BETA` |
+| `RELAY_BETA_CODE` | Secret, optional | Enables DEV build announcements and `/patchnotes DEV` |
 | `RELAY_GUILD_ID` | Variable, optional | Server id; without it the bot uses the first server it's in |
 
 ## Server

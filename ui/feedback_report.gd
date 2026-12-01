@@ -12,6 +12,10 @@ extends RefCounted
 ## the URL never goes into the repository. With no URL, the form says reports
 ## aren't set up in this build and Send stays off.
 ##
+## Exports made where the project folder has no feedback.cfg (cloud builds from
+## a fresh git checkout) still get one: the build_info export plugin bundles
+## the first file export_config_path() finds (see EXPORT_CONFIG_*).
+##
 ## A report is one embed (type, message, optional name, system info) plus,
 ## when system info is on, the last lines of the game's log as an attached
 ## log.txt. Mentions are switched off, so text like @everyone can't ping.
@@ -21,6 +25,10 @@ const KIND_BUG := "bug"
 const KIND_FEEDBACK := "feedback"
 const CONFIG_FILES := ["user://feedback.cfg", "res://feedback.cfg"]
 const ENV_VAR := "RELAY_FEEDBACK_WEBHOOK"
+## At export: an environment variable naming a feedback.cfg to bundle, then the
+## project's shared secrets folder that cloud build sessions mount.
+const EXPORT_CONFIG_ENV := "RELAY_FEEDBACK_CFG"
+const EXPORT_CONFIG_FALLBACKS := ["/mnt/project-files/.secrets/feedback.cfg"]
 const MAX_MESSAGE := 1500
 const MAX_NAME := 64
 const LOG_LINES := 50
@@ -52,6 +60,29 @@ static func webhook_url() -> String:
 		if _looks_like_url(url):
 			return url
 	return ""
+
+
+## The feedback.cfg file an export should bundle when res://feedback.cfg is
+## missing: the file named by RELAY_FEEDBACK_CFG, else the first fallback that
+## exists and holds a webhook URL. "" when there is none.
+static func export_config_path(fallbacks: Array = EXPORT_CONFIG_FALLBACKS) -> String:
+	var candidates: Array = []
+	var env := OS.get_environment(EXPORT_CONFIG_ENV).strip_edges()
+	if env != "":
+		candidates.append(env)
+	candidates.append_array(fallbacks)
+	for path in candidates:
+		if config_has_url(str(path)):
+			return str(path)
+	return ""
+
+
+## True when the ConfigFile at `path` holds a webhook URL.
+static func config_has_url(path: String) -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return false
+	return _looks_like_url(str(cfg.get_value("discord", "webhook_url", "")).strip_edges())
 
 
 static func _looks_like_url(s: String) -> bool:
@@ -160,7 +191,7 @@ func payload() -> Dictionary:
 	if not include_info:
 		embed["footer"] = {"text": "The player chose not to attach system info."}
 	var out := {
-		"username": "%s feedback" % ProjectSettings.get_setting("application/config/name", "Game"),
+		"username": "%s feedback" % ProjectSettings.get_setting_with_override("application/config/name"),
 		"embeds": [embed],
 		"allowed_mentions": {"parse": []},
 	}
