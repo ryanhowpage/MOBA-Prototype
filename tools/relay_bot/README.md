@@ -1,0 +1,70 @@
+# Relay Keeper (Discord manager bot)
+
+The always-on bot for the Ryan's Relay Discord. It runs on its own small Vultr
+server (not the game servers) and is redeployed by GitHub Actions
+(`.github/workflows/relay-bot-deploy.yml`) whenever this folder changes on
+main. Project threads reach it through GitHub, so nothing needs Ryan's PC.
+
+## Phase 1 features
+
+| Feature | How |
+| --- | --- |
+| Project updates | Posted as a digest at most every 4 hours (`/bot digest <hours>` changes it; only the newest status checklist is posted). PDFs and images, like the daily roadmap, post right away. Every minute it pulls the private `relay-mailbox` repo and posts `outbox/` files to the **updates** channel, same format as the old PC poster (`LIVE:` / `BETA:` lines grouped under headers, `*-status.txt` posted as written, PDFs/images with an optional `.caption`). Files then move to `sent/` (with the message link in `<name>.result`) or `failed/` (with the error). |
+| Build announcements | Every 3 minutes it reads the launcher's update server. A new LIVE build posts to **builds**, a new BETA build to **beta_builds** (needs `RELAY_BETA_CODE`), each with the patch notes that are new since the last build. A new launcher posts to **builds**. Old builds are never re-announced. |
+| Feedback archive | Every 10 minutes it copies new messages from **feedback** (default #reviews-and-suggestions, and its threads) to `feedback/<date>.md` in the mailbox. |
+| Server actions | Threads drop `ops/<ts>-<slug>.json` in the mailbox; the bot runs it and moves it to `sent/` (result: message link) or `failed/`. Supported: `{"op": "create_channel", "name": "website", "topic": "...", "message": "...", "read_only": true, "pin": true, "category": "optional name"}`. It reuses a channel that already has the name and edits its earlier message instead of posting a new one. |
+| Server layout | `{"op": "layout", "steps": [...]}` in `ops/`: snapshot the server to `status/guild.json`, set the bot's channels, create or order categories, move, rename, archive (never delete), make channels read-only or role-only. Step list: `relay_bot/layout.py`. |
+| Version posts | New LIVE/BETA builds and launchers replace the bot's previous post about the same item, so each channel shows only the latest. Threads can do the same in any channel with `{"op": "post", "channel": "game-files", "key": "launcher", "text": "..."}`; a post with the same key replaces the last one. |
+| Bot avatar | `{"op": "set_avatar", "file": "config/avatar.png"}` sets the bot's profile picture from a PNG in the mailbox. |
+| Heartbeat | `status/heartbeat.json` and `status/channels.json` in the mailbox, every 30 minutes. |
+| `/download` | Launcher link and the SmartScreen tip. |
+| `/patchnotes [LIVE/BETA]` | Notes of the current build (BETA for testers only). |
+| `/status` | Current LIVE build (and BETA for testers), launcher date. |
+| `/bot channel`, `/bot health`, `/bot test` | Manage-server only: pick where each kind of post goes, see loop health, post a test. |
+
+The bot never pings anyone except Ryan (the server owner) on update posts, and
+it strips `@everyone`, `@here` and mentions from thread text.
+
+## Posting from a thread
+
+Threads add `relay-mailbox` to their session (`add_repo`, push access) and
+create the file with the contents API, for example:
+
+```
+gh api -X PUT repos/ryanhowpage/relay-mailbox/contents/outbox/20261130-201500-my-fix.txt \
+  -f message="Update: my fix" -f content="$(printf 'BETA: Cooldowns tick while dead\n' | base64 -w0)"
+```
+
+Attachments: put the caption first (`outbox/<name>.pdf.caption`), then the file.
+The bot posts within about a minute.
+
+## Secrets (GitHub only)
+
+Never in chat, Discord, the repo or a doc. Ryan adds them under the repo's
+**Settings > Secrets and variables > Actions**. The deploy writes them over SSH
+into `/etc/relay-bot/` on the server, readable only by the bot's user.
+
+| Name | Kind | What |
+| --- | --- | --- |
+| `DISCORD_BOT_TOKEN` | Secret | The bot's token from the Discord developer portal |
+| `RELAY_BOT_SSH_KEY` | Secret | Private key `relay-keeper`. Lets Actions log in to the bot server, and lets the bot read and write `relay-mailbox` (added there as a deploy key with write access) |
+| `RELAY_BOT_HOST` | Secret | The bot server's IP address |
+| `RELAY_BETA_CODE` | Secret, optional | Enables BETA build announcements and `/patchnotes BETA` |
+| `RELAY_GUILD_ID` | Variable, optional | Server id; without it the bot uses the first server it's in |
+
+## Server
+
+Created in Vultr (Cloud Compute, Ubuntu 24.04, about $6 a month) with
+`deploy/relay-bot/cloud-init.sh` as its Cloud-Init User-Data. It makes the
+`relaybot` user, allows key logins only and opens only SSH. Each deploy
+unpacks a release under `/opt/relay-bot/releases/`, switches `current` to it,
+restarts the `relay-bot` service and rolls back automatically if the new
+version doesn't log in within 45 seconds. Logs: `journalctl -u relay-bot`.
+
+## Tests
+
+```
+cd tools/relay_bot
+pip install -r requirements.txt
+python -m unittest discover -s tests
+```

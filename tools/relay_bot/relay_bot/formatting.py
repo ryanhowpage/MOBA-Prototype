@@ -1,0 +1,107 @@
+"""Text formatting for Relay Keeper posts.
+
+Pure functions (no Discord or network), so they are unit tested. The update
+format matches the old PC poster (tools/discord_feedback/post_updates.ps1):
+items start with "LIVE:" or "BETA:" and are grouped under bold headers.
+"""
+from __future__ import annotations
+
+import re
+
+MAX_POST = 1990
+LIVE_HEADER = "**\U0001F680 LIVE**"
+BETA_HEADER = "**\U0001F9EA BETA**"
+OTHER_HEADER = "**Other**"
+
+_MARKER = re.compile(r"(?:\U0001F680|\U0001F9EA)?\s*\b(LIVE|BETA)\b\s*:")
+_ITEM = re.compile(r"^(LIVE|BETA):\s*(.*)$")
+# Never let a thread's text ping people: neutralise @everyone/@here and raw mentions.
+_MENTION = re.compile(r"@(everyone|here)|<@[!&]?\d+>")
+
+
+def scrub_mentions(text: str) -> str:
+    return _MENTION.sub(lambda m: m.group(0).replace("@", "@​"), text)
+
+
+def format_items(texts: list[str]) -> str:
+    """Merge update items from several files into one grouped post body."""
+    groups: dict[str, list[str]] = {LIVE_HEADER: [], BETA_HEADER: [], OTHER_HEADER: []}
+    for t in texts:
+        marked = _MARKER.sub(lambda m: "\n" + m.group(1) + ":", t)
+        for raw in marked.splitlines():
+            line = raw.strip().lstrip("-•* ").strip()
+            if not line:
+                continue
+            m = _ITEM.match(line)
+            if m:
+                item = m.group(2).strip()
+                if item:
+                    groups[LIVE_HEADER if m.group(1) == "LIVE" else BETA_HEADER].append("- " + item)
+            else:
+                groups[OTHER_HEADER].append("- " + line)
+    out: list[str] = []
+    for header, items in groups.items():
+        if items:
+            out.append(header)
+            out.extend(items)
+    return scrub_mentions("\n".join(out))
+
+
+def split_post(text: str, limit: int = MAX_POST) -> list[str]:
+    """Split a long post at line breaks into chunks Discord accepts."""
+    text = text.strip()
+    if len(text) <= limit:
+        return [text] if text else []
+    chunks: list[str] = []
+    cur = ""
+    for line in text.splitlines():
+        while len(line) > limit:
+            if cur:
+                chunks.append(cur)
+                cur = ""
+            chunks.append(line[: limit - 1] + "…")
+            line = line[limit - 1:]
+        candidate = (cur + "\n" + line) if cur else line
+        if len(candidate) > limit:
+            chunks.append(cur)
+            cur = line
+        else:
+            cur = candidate
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def with_ping(text: str, user_id: int | None) -> str:
+    return (f"<@{user_id}>\n{text}" if user_id else text).strip()
+
+
+def entry_key(entry: dict) -> str:
+    return f"{entry.get('date', '')}|{entry.get('title', '')}"
+
+
+def new_entries(notes: list[dict], seen: set[str]) -> list[dict]:
+    """Patch note entries not announced yet, in the order given (newest first in a manifest)."""
+    return [e for e in notes if entry_key(e) not in seen]
+
+
+def patch_notes_text(entries: list[dict], heading: str) -> str:
+    """Patch note entries as Markdown, newest first, for a post or /patchnotes."""
+    lines = [f"## {heading}"]
+    for e in entries:
+        title = e.get("title", "").strip() or "Update"
+        date = e.get("date", "").strip()
+        lines.append(f"**{title}**" + (f" ({date})" if date else ""))
+        for n in e.get("notes", []):
+            lines.append(f"- {n}")
+    return scrub_mentions("\n".join(lines))
+
+
+def build_announcement(channel: str, manifest: dict, notes: list[dict], download: str) -> str:
+    version = manifest.get("version", "?")
+    name = "LIVE" if channel == "main" else "BETA"
+    head = f"## {name} build {version} is out"
+    body = [head, f"Open the launcher to update, or get it here: <{download}>"]
+    if notes:
+        body.append(patch_notes_text(notes, "What's new").split("\n", 1)[1])
+    return scrub_mentions("\n".join(body))

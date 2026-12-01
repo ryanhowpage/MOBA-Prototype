@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "DEV now includes everything on main",
+			"notes": [
+				"DEV now carries every fix and feature from the main client: the main menu's website button with the Ryan's Relay logo, the Discord icon button, Quit lined up under the menu, Title Case on every button, NEW tags, passive counters online, the Brightness slider, death and ability animations and the nine Voyagers from main. DEV's newer versions of these are kept.",
+				"Server and tools from main come along too (Relay Keeper Discord bot, DEV cloud server setup, playtest monitor); nothing changes in matches."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "The Spire: cover blocks and flank camps",
 			"notes": [
 				"New on The Spire: eight cover blocks on the flanks, two in each quarter of the map. They block movement and sight, so fights beside the lane have corners to juke round. Units walk round them.",
