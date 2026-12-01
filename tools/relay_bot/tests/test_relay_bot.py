@@ -215,3 +215,37 @@ class HoldTests(unittest.TestCase):
         self.assertTrue(h.has_live_line("BETA: a\nLIVE: Sunday update is live"))
         self.assertTrue(h.has_live_line("\U0001F680 LIVE: server updated"))
         self.assertFalse(h.has_live_line("BETA: Cooldowns tick while dead\nLive matches stay up"))
+
+
+class AwayTests(unittest.TestCase):
+    """Away mode (relay_bot/holds.py): status checklists post right away while Ryan is out."""
+
+    def setUp(self):
+        from relay_bot import holds
+        self.holds = holds
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = Store(pathlib.Path(self.tmp.name) / "s.db")
+        self.now = holds.parse_time("2026-12-01T22:40:00Z")
+
+    def tearDown(self):
+        self.store._db.close()
+        self.tmp.cleanup()
+
+    def test_off_by_default(self):
+        self.assertIsNone(self.holds.away_until(self.store, self.now))
+
+    def test_hours_turn_on_and_expire(self):
+        h = self.holds
+        self.assertEqual(h.set_away(self.store, {"op": "away", "hours": 4}, self.now),
+                         "away mode on until 2026-12-02T02:40:00Z")
+        self.assertIsNotNone(h.away_until(self.store, h.parse_time("2026-12-02T02:39:00Z")))
+        self.assertIsNone(h.away_until(self.store, h.parse_time("2026-12-02T02:40:00Z")))
+
+    def test_until_capped_and_off(self):
+        h = self.holds
+        self.assertEqual(h.set_away(self.store, {"op": "away", "until": "2026-12-09T00:00:00Z"}, self.now),
+                         "away mode on until 2026-12-02T22:40:00Z")  # 24 h cap
+        self.assertEqual(h.set_away(self.store, {"op": "away", "until": ""}, self.now), "away mode off")
+        self.assertIsNone(h.away_until(self.store, self.now))
+        h.set_away(self.store, {"op": "away"}, self.now)
+        self.assertIsNotNone(h.away_until(self.store, self.now))
