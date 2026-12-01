@@ -620,6 +620,8 @@ static func _in_recipe(root: ItemData, id: String) -> bool:
 func _owned_slot(it: ItemData) -> int:
 	if it == null or champ == null or not is_instance_valid(champ) or champ.inventory == null:
 		return -1
+	if champ.inventory.ward == it:
+		return Inventory.WARD_SLOT
 	return champ.inventory.find_slot_with(it.id, [])
 
 
