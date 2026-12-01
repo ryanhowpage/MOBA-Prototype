@@ -50,7 +50,8 @@ func _wait(game_seconds: float) -> void:
 
 
 func _on_map(p: Vector3) -> bool:
-	return absf(p.x) <= Game.map_half.x + SLACK and absf(p.z) <= Game.map_half.y + SLACK
+	# Inside Game.map_bounds (Relay Prime's kite) give or take SLACK.
+	return Game.flat_dist(Game.inside_bounds(p, -SLACK), p) < 0.001
 
 
 func _in_arena_rect(p: Vector3) -> bool:
@@ -132,11 +133,21 @@ func _run() -> void:
 
 func _rim_nodes() -> void:
 	print("\n== Rim wall")
-	var h: float = Game.map_half.x
 	var rim := get_tree().root.find_child("RimWall", true, false) as Node3D
 	_check(rim != null, "the rim wall exists")
 	if rim == null:
 		return
+	# Game.map_bounds is the wall's inner face (Relay Prime's kite: the
+	# square with its two base corners pulled out), so every clamp and the
+	# per-frame push out of terrain stop units right at the wall.
+	var layout: MapLayout = Game.map_info["layout"]
+	var b: PackedVector2Array = Game.map_bounds
+	var want := Terrain.kite_bounds(layout)
+	var bounds_ok := b.size() == 4 and layout.base_corner_pull > 0.0
+	for i in mini(b.size(), want.size()):
+		if b[i].distance_to(want[i]) > 0.01:
+			bounds_ok = false
+	_check(bounds_ok, "Game.map_bounds is the kite at the wall's inner face (%s)" % [b])
 	var walls := 0
 	var lines := 0
 	var faces_ok := true
@@ -144,33 +155,49 @@ func _rim_nodes() -> void:
 		if c.name.begins_with("Wall"):
 			walls += 1
 			var box := (c as MeshInstance3D).mesh as BoxMesh
-			var center := maxf(absf(c.position.x), absf(c.position.z))
-			var inner := center - box.size.z * 0.5
-			# Its inner face sits just past where movement stops, and it runs
-			# the deck's full length so the corners close.
-			if inner < h or inner > h + 0.8 or box.size.x < h * 2.0 + 1.0 or box.size.y < 1.2:
+			var p := Vector2(c.position.x, c.position.z)
+			# Its center stands half its thickness outside one edge of the
+			# bounds, and it runs that edge's full length so the corners close.
+			var found := false
+			for i in b.size():
+				var e0 := b[i]
+				var e1 := b[(i + 1) % b.size()]
+				var mid := (e0 + e1) * 0.5
+				var out := Vector2(e1.y - e0.y, -(e1.x - e0.x)).normalized()
+				if p.distance_to(mid + out * box.size.z * 0.5) < 0.3 and box.size.x >= e0.distance_to(e1) and box.size.y >= 1.2:
+					found = true
+			if not found:
 				faces_ok = false
-				print("  %s: inner face %.2f, length %.1f, height %.1f (clamp line %.1f)" % [c.name, inner, box.size.x, box.size.y, h])
+				print("  %s at %s, length %.1f, height %.1f" % [c.name, p, box.size.x, box.size.y])
 		elif c.name.begins_with("EdgeLine"):
 			lines += 1
 	_check(walls == 4, "four wall runs round the deck (%d)" % walls)
-	_check(faces_ok, "each wall's inner face stands 0 to 0.8 m outside the clamp line, at least 1.2 m tall, corner to corner")
+	_check(faces_ok, "each wall's inner face is on its edge of the bounds, at least 1.2 m tall, corner to corner")
 	_check(lines == 4, "a glowing edge line runs along the foot of each wall (%d)" % lines)
-	# Game.map_bounds is the wall's inner face, so every clamp and the
-	# per-frame push out of terrain stop units right at the wall.
+
+
+## The x of the map's right-hand edge (the wall's inner face) at depth z.
+func _ex(z: float) -> float:
 	var b: PackedVector2Array = Game.map_bounds
-	var bounds_ok := b.size() == 4
-	for q in b:
-		if absf(absf(q.x) - (h + Terrain.RIM_INSET)) > 0.01 or absf(absf(q.y) - (h + Terrain.RIM_INSET)) > 0.01:
-			bounds_ok = false
-	_check(bounds_ok, "Game.map_bounds is the square at the wall's inner face (%s)" % [b])
+	var best := -INF
+	for i in b.size():
+		var a := b[i]
+		var c := b[(i + 1) % b.size()]
+		if (a.y - z) * (c.y - z) <= 0.0 and absf(c.y - a.y) > 0.001:
+			best = maxf(best, lerpf(a.x, c.x, (z - a.y) / (c.y - a.y)))
+	return best
+
+
+## True if `p` is within `d` of the map's edge.
+func _near_edge(p: Vector3, d: float) -> bool:
+	return Game.flat_dist(Game.inside_bounds(p, d + Terrain.RIM_INSET), p) > 0.001
 
 
 # -------------------------------------------------------------- walking
 
 func _unwalkable() -> void:
 	print("\n== Points past the edge are unwalkable")
-	var h: float = Game.map_half.x
+	var h: float = _ex(8.0) - Terrain.RIM_INSET
 	var me: Champion = Game.player
 	var outside := [Vector3(h + 6.0, 0, 8.0), Vector3(-h - 15.0, 0, -30.0), Vector3(20.0, 0, -h - 4.0), Vector3(-h - 40.0, 0, h + 40.0), Vector3(h + 3.0, 0, h + 3.0)]
 	for p in outside:
@@ -182,17 +209,17 @@ func _unwalkable() -> void:
 		me.order_move(outside[i])
 		_check(me.move_target != null and _on_map(me.move_target), "a move order to %s aims inside (%s)" % [outside[i], me.move_target])
 		_escapes = 0
-		await _watch(4.0, "walk")
+		await _watch(10.0, "walk")
 		var p := me.global_position
-		var edge := maxf(absf(p.x), absf(p.z))
-		_check(_escapes == 0 and _on_map(p) and edge > h - 1.5, "walking at %s stops at the edge (%s)" % [outside[i], p])
+
+		_check(_escapes == 0 and _on_map(p) and _near_edge(p, 1.5), "walking at %s stops at the edge (%s)" % [outside[i], p])
 
 
 # -------------------------------------------------------------- movement kinds
 
 func _movement_kinds() -> void:
 	print("\n== Dashes, blinks, leaps, knockbacks and pulls")
-	var h: float = Game.map_half.x
+	var h: float = _ex(8.0) - Terrain.RIM_INSET
 	var me: Champion = Game.player
 	var from := Vector3(h - 4.0, 0, 8.0)
 	var far := Vector3(h + 30.0, 0, 8.0)
@@ -208,7 +235,7 @@ func _movement_kinds() -> void:
 	blink.cast_range = 40.0
 	AbilityRunner.execute(me, blink, far)
 	await _frames(2)
-	_check(_on_map(me.global_position) and me.global_position.x > h - 1.0, "a blink aimed past the edge lands at the nearest point inside (%s)" % me.global_position)
+	_check(_on_map(me.global_position) and _near_edge(me.global_position, 1.0), "a blink aimed past the edge lands at the nearest point inside (%s)" % me.global_position)
 
 	_place(me, Vector3(-h + 4.0, 0, -h + 4.0))
 	AbilityRunner.execute(me, blink, Vector3(-h - 30.0, 0, -h - 30.0))
@@ -365,7 +392,7 @@ func _ability_sweep() -> void:
 
 
 func _sweep_one(c) -> void:
-	var h: float = Game.map_half.x
+	var h: float = _ex(10.0) - Terrain.RIM_INSET
 	while c.level < 18:
 		c.gain_xp(c.xp_to_next())
 	c.skill_points = 20

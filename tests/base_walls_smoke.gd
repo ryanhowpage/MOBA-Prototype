@@ -86,6 +86,7 @@ func _map(map: String) -> void:
 	_openings(map, bases)
 	_lane_plating(map, bases)
 	_brush_clear(map, bases)
+	_no_pocket(map, bases)
 	await _blocks_walking(map, bases)
 	await _waves_and_gates(map)
 
@@ -384,3 +385,19 @@ func _brush_clear(map: String, bases: Dictionary) -> void:
 				elif Game.flat_dist(p, c) < r + 0.5:
 					bad += 1
 	_check(not Game.clouds.is_empty() and bad == 0, "%s: all %d brush patches are on the deck and outside the base walls" % [map, Game.clouds.size()])
+
+
+## Behind each base (toward the deck's corner) the wall leaves no walled-off
+## pocket: the way from the base to the corner is open.
+func _no_pocket(map: String, bases: Dictionary) -> void:
+	if map == "spire":
+		return
+	var ok := true
+	for t in bases:
+		var c: Vector3 = bases[t][0]
+		var r: float = bases[t][1]
+		var corner := Game.inside_bounds(c + c.normalized() * (r + 30.0), 2.0)
+		if Game.walls.crosses(Vector2(c.x, c.z), Vector2(corner.x, corner.z)):
+			ok = false
+			print("  team %d: a wall stands between the base and the corner at %s" % [t, corner])
+	_check(ok, "%s: no wall pocket behind any base" % map)

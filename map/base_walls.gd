@@ -56,7 +56,11 @@ static func ring(c: Vector2, r: float, gates: PackedVector2Array, width: float, 
 			j += 1
 		var a0 := TAU * float(start + i) / n
 		var a1 := TAU * float(start + j) / n
-		if a1 - a0 > 0.0:
+		# A run behind the base (facing away from the middle of the map, where
+		# the circle cuts across a corner of the deck) would only wall off an
+		# empty pocket nobody could reach: leave it out.
+		var behind := Vector2.from_angle((a0 + a1) * 0.5).dot(c.normalized()) > 0.5
+		if a1 - a0 > 0.0 and not behind:
 			_chords(c, r, a0, a1, out)
 		i = j + 1
 	return out

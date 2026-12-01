@@ -178,7 +178,8 @@ func _open_spot(brain) -> Vector3:
 	for x in range(-80, 81, 5):
 		for z in [0, 8, -8, 16, -16]:
 			var p := Vector3(x, 0, z)
-			var clear := true
+			# Well inside the deck, so nothing placed round it is clamped.
+			var clear := Game.flat_dist(Game.clamp_to_map(p), p) < 0.01 and Game.flat_dist(Game.inside_bounds(p, 16.0), p) < 0.01 and absf(p.x) < Game.map_half.x - 16.0
 			for dx in [-10.0, 0.0, 10.0]:
 				if brain._in_enemy_tower_range(p + Vector3(dx, 0, 0), 3.0):
 					clear = false
