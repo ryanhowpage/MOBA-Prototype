@@ -77,13 +77,19 @@ static func load_entries(path: String) -> Array:
 	return out
 
 
-## Sort order for entries: newest date first, then highest PR number.
+## Sort order for entries: newest date first, then highest PR number, then
+## lowest "order" (sections of one release keep their written order).
 static func newer(a: Dictionary, b: Dictionary) -> bool:
 	var da := str(a.get("date", ""))
 	var db := str(b.get("date", ""))
 	if da != db:
 		return da > db
-	return int(a.get("pr", 0)) > int(b.get("pr", 0))
+	var pa := int(a.get("pr", 0))
+	var pb := int(b.get("pr", 0))
+	if pa != pb:
+		return pa > pb
+	# Same date and PR (a release's sections): keep their written order.
+	return int(a.get("order", 0)) < int(b.get("order", 0))
 
 
 ## "2026-11-29" -> "November 29, 2026" (anything else comes back unchanged).
