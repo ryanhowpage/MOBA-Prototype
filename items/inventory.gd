@@ -303,7 +303,9 @@ func swap_slots(a: int, b: int) -> bool:
 ## Removes one item from the stack in `slot` (clearing the slot at zero).
 func take_one(slot: int) -> void:
 	if count_at(slot) > 1:
-		counts[slot] = count_at(slot) - 1
+		var count := count_at(slot)
+		pool_paid[slot] = int(pool_paid[slot]) - int(pool_paid[slot]) / count
+		counts[slot] = count - 1
 	else:
 		clear_slot(slot)
 
