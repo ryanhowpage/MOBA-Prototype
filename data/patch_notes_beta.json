@@ -52,7 +52,8 @@
 				"Killing the Overclock Sentinel gives the Voyager who lands the last hit Overclock for 90 s: +15% attack speed and +15 ability haste. A pet's kill counts for its Voyager. Killing it again refreshes the timer, and the buff ends if you die. It shows on you as an amber aura, online too.",
 				"The minimap marks the Overclock Sentinel with an amber cog, a size bigger than the other camps (a faint outline while it waits to come back).",
 				"Bug fix: the jungle bot test assumed every new camp first spawns at 1:00, so it failed once the real Overclock Sentinel (1:30) landed. Bots themselves were unaffected.",
-				"Six new camps in the strips outside Relay Prime's old side lanes, three on each side lane, so each team has one of each within reach: an Overclock Sentinel near each base (blue's in the top strip, red's in the bottom strip), Scrap scouts in the middle of the same strip, and a Raider pack near each base in the other strip."
+				"Six new camps in the strips outside Relay Prime's old side lanes, three on each side lane, so each team has one of each within reach: an Overclock Sentinel near each base (blue's in the top strip, red's in the bottom strip), Scrap scouts in the middle of the same strip, and a Raider pack near each base in the other strip.",
+				"Jungle bots open on the camps nearest them, and they leave the Raider pack alone until they can beat it, counting its Pack Frenzy. Before, a bot could stall on the Raider pack at level 1 and fall behind in levels."
 			]
 		},
 		{

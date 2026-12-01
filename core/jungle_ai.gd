@@ -292,14 +292,27 @@ func _can_clear(monsters: Array, data: CampData = null) -> bool:
 	# Weakest first: each one takes hp / mine seconds while all still alive hit back.
 	var order: Array = range(hps.size())
 	order.sort_custom(func(a, b): return hps[a] < hps[b])
+	# The Raider pack's Pack Frenzy: each kill speeds up the survivors' attacks.
+	var frenzy := RaiderBrain.FRENZY_ATTACK_SPEED if _camp_model(monsters, data) == "raider" else 0.0
 	var incoming := 0.0
 	for x in dps:
 		incoming += x
 	var taken := 0.0
+	var kills := 0
 	for i in order:
-		taken += incoming * hps[i] / maxf(mine, 1.0)
+		taken += incoming * (1.0 + frenzy * kills) * hps[i] / maxf(mine, 1.0)
 		incoming -= dps[i]
+		kills += 1
 	return champ.hp - taken >= champ.max_hp * clear_health_margin
+
+
+## The model id of the camp `monsters` (or `data`) belong to, for camps with
+## their own behavior (entities/monster_brains.gd).
+func _camp_model(monsters: Array, data: CampData) -> String:
+	for m in monsters:
+		if is_instance_valid(m) and m.has_method("model_id"):
+			return m.model_id()
+	return data.model_id if data != null else ""
 
 
 ## The monster to hit next: the current camp's weakest monster while it is
