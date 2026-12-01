@@ -62,14 +62,17 @@ func _run() -> void:
 	_check(river_off < 0.01 and pits["salvage"].distance_to(pits["relay"]) > 30.0, "pits sit on the river, on opposite sides of the map")
 	var camps: Array = Game.map_info["camps"]
 	var majors := camps.filter(func(c): return c.is_major).size()
-	_check(camps.size() == 16 and majors == 4, "16 jungle camps, 4 of them major (%d, %d)" % [camps.size(), majors])
-	# Every quadrant (split by the river x = z and the middle lane x = -z) gets 3 + 1.
+	var layout: MapLayout = Game.map_info["layout"]
+	var extra := layout.extra_camps.size() * 2
+	_check(camps.size() == 16 + extra and majors == 4 and extra == 6, "16 jungle camps plus %d in the strips outside the side lanes, 4 of them major (%d, %d)" % [extra, camps.size(), majors])
+	# Every quadrant (split by the river x = z and the middle lane x = -z) gets
+	# 3 + 1, plus its strip camps; each team's quadrants mirror the other's.
 	var quads := {}
 	for c in camps:
 		var p: Vector3 = c.global_position
 		var key := "%s%s" % ["B" if p.x - p.z < 0 else "R", "T" if p.x + p.z < 0 else "D"]
 		quads[key] = quads.get(key, 0) + 1
-	_check(quads.size() == 4 and quads.values().all(func(n): return n == 4), "four quadrants with four camps each %s" % str(quads))
+	_check(quads.size() == 4 and quads.get("BT", 0) == quads.get("RD", -1) and quads.get("BD", 0) == quads.get("RT", -1) and quads.values().all(func(n): return n >= 4), "four quadrants with four camps each plus strip camps, mirrored between the teams %s" % str(quads))
 	var clear := true
 	for c in camps:
 		for l in Game.lanes:
