@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bug fix: Sell shows for your equipped ward in the shop",
+			"notes": [
+				"Selecting your equipped ward in the shop catalog now shows its Sell button."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: online sale previews show the team pool share",
 			"notes": [
 				"Online sale previews now show how much gold goes to you and how much returns to the team pool.",
