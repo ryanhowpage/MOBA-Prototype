@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bot draft: learned from 333 bot games",
+			"notes": [
+				"Bots in the draft now pick with what they learned from 333 bot-vs-bot games (17 rounds of training, was 4). They favor Voyagers, pairs and counter-picks that won more often, and every Voyager can still be picked."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bot training: play for the core",
 			"notes": [
 				"Bots now play to end the game. A team that is ahead in levels or gold groups up and pushes a lane instead of farming its lead, and after a kill the push carries on for a while even once the enemy is back up.",
