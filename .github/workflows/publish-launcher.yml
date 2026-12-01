@@ -45,7 +45,9 @@ on:
 
 concurrency:
   group: publish-launcher-${{ github.event.inputs.channel || 'beta' }}
-  cancel-in-progress: false
+  # A newer DEV push replaces a queued or running one (the manifest goes up
+  # last, so a cancelled run never leaves a half build). Main never cancels.
+  cancel-in-progress: ${{ github.event.inputs.channel != 'main' }}
 
 env:
   GODOT_VERSION: "4.7.1"
