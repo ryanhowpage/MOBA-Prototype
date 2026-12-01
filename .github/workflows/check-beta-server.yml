@@ -74,6 +74,6 @@ jobs:
             grep -E "^(FAIL)" smoke.log | head -3 || true
             sleep 45
           done
-          grep -E "^(PASS|FAIL|SKIP|[0-9]+ FAILURE)" smoke.log || tail -20 smoke.log
+          grep -vE "^PASS" smoke.log | sed -E "s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g" | tail -150
           echo "::error::The BETA server did not seat a client in 8 tries over about 10 minutes."
           exit 1
