@@ -155,8 +155,14 @@ func _run() -> void:
 		await _wait(0.1)
 		t += 0.1
 	_check(me.can_cast("R"), "R is back (test server)")
-	_check(me.cast("R", me.global_position), "pressing R again starts a charge")
+	var held_from: Vector3 = me.global_position
+	_check(me.cast("R", held_from + Vector3.RIGHT * 10.0), "pressing R again starts a charge")
+	if a.kind == "ram":
+		await _wait(0.4)
+		me.update_charge_aim(held_from - Vector3.RIGHT * 10.0)
 	await _wait(a.charge_time + 1.0)
+	if a.kind == "ram":
+		_check(me.global_position.x < held_from.x - 2.0, "the server auto-released along the updated aim")
 	_check(not me.is_charging(), "holding past a full charge: the server fired it and told us")
 	_check(me.cooldowns.get("R", 0.0) > 10.0, "R is on cooldown after the server's release (%.0f s)" % me.cooldowns.get("R", 0.0))
 	_check(not Audio._charge_players.has(me.get_instance_id()), "the charge sound stopped")

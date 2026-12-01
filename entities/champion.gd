@@ -1404,7 +1404,7 @@ func can_cast(key: String) -> bool:
 		return false
 	if is_taunted():
 		return false
-	if ranks.get(key, 0) <= 0 or charging_key == key:
+	if ranks.get(key, 0) <= 0 or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
 	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0:
@@ -1498,6 +1498,10 @@ func begin_charge(key: String, target_point: Vector3, hold := -1.0) -> bool:
 	return true
 
 
+func update_charge_aim(point: Vector3) -> void:
+	charge_point = point
+
+
 func is_charging() -> bool:
 	return charging_key != ""
 
@@ -1548,7 +1552,8 @@ func _clear_charge() -> void:
 func _tick_charge(delta: float) -> void:
 	if charging_key == "":
 		return
-	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or dashing:
+	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or dashing or is_taunted() \
+			or (is_grounded() and abilities[charging_key].is_mobility()):
 		cancel_charge()
 		return
 	charge_held += delta
@@ -2907,7 +2912,10 @@ func _on_any_unit_died(u, killer) -> void:
 		_refund_watch.erase(u)
 		if Game.match_time <= float(w[1]) and cooldowns.has(w[0].key):
 			var a: AbilityData = w[0]
-			cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * a.refund_on_kill)
+			var before: float = cooldowns[a.key]
+			cooldowns[a.key] = maxf(0.0, before - cooldown_after_haste(a) * a.refund_on_kill)
+			if before > 0.0 and cooldowns[a.key] == 0.0:
+				Game.emit_fx("cooldown_reset", self, null, {"ability": a, "source": self, "key": a.key})
 	if inventory != null and u != self:
 		inventory.on_unit_died(u, killer)
 
@@ -3244,7 +3252,8 @@ func _kill_reset_check(u, killer) -> void:
 
 ## Reform: if `t` dies within `secs`, refund the ability's refund_on_kill.
 func watch_refund(t, a: AbilityData, secs: float) -> void:
-	_refund_watch[t] = [a, Game.match_time + secs]
+	if is_instance_valid(t) and t.alive:
+		_refund_watch[t] = [a, Game.match_time + secs]
 
 
 ## Flock Strike (takedown_resets): a takedown within `secs` resets `keys`.

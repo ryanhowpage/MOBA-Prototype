@@ -217,7 +217,8 @@ signal disconnected
 ##     camp as shardbacks), their attacks, and "monster_died",
 ##     "monster_spawn" and "monster_aggro" events (animations, effects and
 ##     sounds per creature).
-const PROTOCOL_VERSION := 68
+## 69: directional charges stream aim while held.
+const PROTOCOL_VERSION := 69
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -2706,6 +2707,14 @@ func rpc_cast(key: String, pos: Vector2) -> void:
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and c.abilities.has(key):
 		c.cast(key, _ground(pos))
+
+
+## Direction updates are disposable. The server still owns the release time.
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func rpc_charge_aim(key: String, pos: Vector2) -> void:
+	var c = _order_champ(false)
+	if c != null and not key.is_empty() and c.charging_key == key and _ok_pos(pos):
+		c.update_charge_aim(_ground(pos))
 
 
 ## A hold-to-charge ability's key came up (Reel In): fire the charge,

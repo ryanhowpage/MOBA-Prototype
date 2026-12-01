@@ -11,6 +11,12 @@
 				"If an enemy Voyager dies to Molten Breach, by the charge or the seam's burn, its cooldown refreshes at once.",
 				"Cooldown 90 s (-10 per rank), 100 mana. A stun, silence or knock-up while revving cancels it for free.",
 				"Level 25 talents: Salvage Cutter now lets assists refresh Molten Breach too (an enemy Voyager it hits who dies within 3 s, to anyone). Deep Seam replaces Wide Cutter: the seam lasts 2 s longer and a full charge reaches 2 m farther.",
+				"Shear keeps revving when you press another ability, and tracks your aim until the charge releases, including online.",
+				"Root, grounding and taunt interrupt the rev without spending mana or starting its cooldown.",
+				"Salvage Cutter counts allies finishing a Voyager hit only by the seam. A direct kill cannot grant another refund after a revive.",
+				"A full assist refund now plays the cooldown reset cue.",
+				"Shear bots track moving targets during the rev and check whether the dash would end under an enemy tower.",
+				"The tooltip shows seam damage at all three ranks, and Shear’s recommended build names Molten Breach.",
 				"Bots rev Molten Breach just long enough to reach their target and use it on low enemy Voyagers or crowds."
 			]
 		},

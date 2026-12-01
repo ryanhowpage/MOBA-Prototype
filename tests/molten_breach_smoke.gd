@@ -79,6 +79,7 @@ func _check_data() -> void:
 	_check(is_equal_approx(r3.trail_dps, 65.0) and is_equal_approx(r3.damage, 300.0) and is_equal_approx(r3.cooldown, 70.0), "rank 3: seam burns 65/s, 300 damage, 70 s cooldown")
 	var text := AbilityText.effect(r)
 	_check(text.contains("Hold to charge") and text.contains("3.5 m (a tap) to 9 m"), "tooltip: hold to charge, 3.5 m to 9 m")
+	_check(text.contains("35 / 50 / 65"), "tooltip shows seam damage at every rank")
 	_check(text.contains("burns") and text.contains("refreshes its cooldown"), "tooltip: the seam burns and kills refresh it")
 	_check(not text.contains("AD") and not text.contains("attack damage"), "tooltip uses Kinetic wording")
 
@@ -134,6 +135,22 @@ func _check_match() -> void:
 		c._last_pos = park
 		c.stop()
 	coil.global_position = park + Vector3(0, 0, 3)
+
+	print("\n== Interruptions while revving")
+	for status in ["root", "grounded", "taunt"]:
+		_reset(shear, spot)
+		var start_mana: float = shear.mana
+		_check(shear.cast("R", spot + Vector3.RIGHT * 8.0), "start rev before " + status)
+		_check(not shear.cast("E", spot + Vector3.RIGHT) and not shear.cast("Q", spot), "other abilities cannot interrupt the rev")
+		match status:
+			"root": shear.apply_root(1.0)
+			"grounded": shear.apply_grounded(1.0)
+			"taunt": shear.apply_taunt(glass, 1.0)
+		shear._tick_charge(0.01)
+		_check(not shear.is_charging() and shear.mana == start_mana and shear.cooldowns.R == 0.0, status + " cancels the rev for free")
+		shear.root_until = 0.0
+		shear.grounded_time = 0.0
+		shear.taunt_time = 0.0
 
 	print("\n== Reach grows with the charge")
 	_reset(shear, spot)
@@ -240,11 +257,21 @@ func _check_match() -> void:
 	await _frames(2)
 	shear.cooldowns["R"] = 40.0
 	coil.hp = coil.max_hp
-	shear.watch_refund(coil, salvage, 3.0)
+	var reset_events: Array = []
+	Game.fx.connect(func(kind, unit, _pos, info):
+		if kind == "cooldown_reset" and unit == shear and info.get("key") == "R":
+			reset_events.append(kind))
+	var assist_seam := TrailZone.lay(shear, coil.global_position, coil.global_position + Vector3.RIGHT, 2.0, 1.2, 0.3, 35.0, "burn", "")
+	assist_seam.ability = salvage
+	assist_seam._tick()
+	_check(shear._refund_watch.has(coil), "a seam-only hit starts the assist window")
 	coil.hp = 3.0
 	coil.shield = 0.0
 	coil.take_damage(100.0, bloom, Unit.DMG_TRUE)
 	await _frames(2)
 	_check(not coil.alive and shear.cooldowns["R"] == 0.0, "a Voyager it hit dying to an ally within 3 s refunds Molten Breach")
+	_check(reset_events.size() == 1, "a full assist refund emits one cooldown reset cue")
+	shear.watch_refund(coil, salvage, 3.0)
+	_check(not shear._refund_watch.has(coil), "a killed target cannot leave an assist watch behind")
 	shear.global_position = Vector3(0, 0, -30)
 

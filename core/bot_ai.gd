@@ -127,6 +127,19 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
+	if champ.is_charging():
+		var a: AbilityData = champ.abilities[champ.charging_key]
+		if a.kind == "ram" and _enemy_valid() and Game.can_see(champ.team, enemy):
+			var left: float = maxf(0.0, champ.charge_hold_for - champ.charge_held)
+			var travel := Game.flat_dist(champ.global_position, enemy.global_position) / maxf(a.speed, 0.1)
+			var aim := _predict(left + travel)
+			var reach := lerpf(a.charge_min_range, a.cast_range, a.charge_fraction(champ.charge_hold_for))
+			if _in_enemy_tower_range(champ.global_position + champ.global_position.direction_to(aim) * reach, 0.0):
+				champ.cancel_charge()
+			else:
+				champ.update_charge_aim(aim)
+		note = "cast"
+		return true
 	if champ.skill_points > 0:
 		_spend_skill_points()
 	# Item actives never interrupt an attack, so using one doesn't end the
@@ -1808,7 +1821,11 @@ func _try_abilities(hp_ratio: float) -> bool:
 						continue
 					var need := dist + 1.5
 					var frac := clampf((need - lo) / maxf(a.cast_range - lo, 0.1), 0.0, 1.0)
-					return champ.begin_charge(k, _predict(a.charge_time * frac + dist / maxf(a.speed, 0.1)), a.charge_time * frac)
+					var aim := _predict(a.charge_time * frac + dist / maxf(a.speed, 0.1))
+					var dest: Vector3 = champ.global_position + champ.global_position.direction_to(aim) * clampf(need, lo, a.cast_range)
+					if _in_enemy_tower_range(dest, 0.0):
+						continue
+					return champ.begin_charge(k, aim, a.charge_time * frac)
 				# Charge into an enemy Voyager (Rover's Ram, Accretor's Roll) when
 				# healthy and not outnumbered; a hurt bot uses it to peel instead
 				# when the enemy is on top of it.
