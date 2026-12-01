@@ -30,6 +30,12 @@ extends Node
 ## fight or late in the match. Fighting: it focuses the enemy it can kill
 ## fastest (and its allies are already hitting), trades when an enemy goes
 ## for a last hit, and walks out of fights its side is losing.
+##
+## Playing for the core (data/bot_tuning.tres, Lane pressure and Pushing): it
+## shoves its wave when the enemy laner is away or on a push call, hits a
+## tower before the minions when nobody can stop it, presses hurt and
+## recalling enemies, falls back to its tower from a fight it can't win
+## where it stands, and recalls only once clear of enemy minions and Voyagers.
 
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
@@ -78,6 +84,9 @@ var _careful_until := -1.0
 var _push_s := -INF
 ## True once it picked its Voyager's build path (Champion.build_path).
 var _build_picked := false
+## What its last decision was ("last_hit", "trade", "retreat"...), for the
+## sims' activity report (tests/bot_sim.gd). Play never reads it.
+var note := ""
 
 
 func _ready() -> void:
@@ -126,7 +135,14 @@ func _think_common() -> bool:
 		enemy = _pick_enemy()
 		_try_item_actives(champ.hp / champ.max_hp)
 		_try_consumables()
+	if champ.is_recalling() and (_recall_threatened() or _minions_on_recall()):
+		# An enemy Voyager is walking up on its recall: damage doesn't stop
+		# the recall, so it would die standing there.
+		note = "retreat"
+		_retreat()
+		return true
 	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
+		note = "recall" if champ.is_recalling() else "cast"
 		return true
 	if champ.get("beam_channel_left") != null and champ.beam_channel_left > 0.0:
 		# Channeling a beam (Quasar): keep it on the enemy, leading a little.
@@ -148,30 +164,41 @@ func _think_common() -> bool:
 	# its team alive in the fights those lead to, not only while laning.
 	if _support_delay <= 0.0 and not champ.at_fountain() and _try_support():
 		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
+		note = "support"
 		return true
 
 	# An enemy tower at its ramp cap is shooting a teammate next to it: step
 	# out of the splash.
 	if _dodge_tower_splash():
+		note = "dodge_splash"
 		return true
 
 	# Low health: back off, then recall when no one is close. Winning a
 	# fight against a lower enemy, it stays in a little longer.
-	if hp_ratio < _retreat_hp(hp_ratio):
-		if _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0:
+	if hp_ratio < _retreat_hp(hp_ratio) and not _can_finish():
+		if _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) < _recall_clear_dist():
+			note = "retreat"
 			_retreat()
 		elif not champ.at_fountain():
-			champ.start_recall()
+			note = "recall_low"
+			_recall_when_clear()
+		return true
+	# Hurt with nobody around to fight: go heal instead of holding the lane hurt.
+	if _wants_reset(hp_ratio):
+		note = "recall_reset"
+		_recall_when_clear()
 		return true
 
 	# Go shopping once the next item on the build is affordable and it is safe.
 	if not champ.at_fountain() and _wants_to_shop():
-		champ.start_recall()
+		note = "recall_shop"
+		_recall_when_clear()
 		return true
 
 	# An enemy ward its team can see (a sweep found it): break it when no
 	# enemy Voyager is around to punish that.
 	if _try_clear_ward():
+		note = "clear_ward"
 		return true
 
 	if _ward_delay <= 0.0 and not champ.at_fountain() and (_try_null_buoy() or _try_sweep() or _try_ward()):
@@ -185,17 +212,22 @@ func _think_common() -> bool:
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
 		champ.stop()
+		note = "fountain_heal"
 		return true
 
 	# A teammate's ping: help, objective, danger.
 	if _answer_pings(hp_ratio):
+		note = "ping"
 		return true
 
 	# The team's call on a neutral objective comes before its own lane or
 	# camps (but after a relay cell or salvage it is about to grab).
 	if _before_objective():
+		note = "pickup"
 		return true
+	note = ""
 	if _try_objective(hp_ratio):
+		note = "objective" if note == "" else "push_" + note
 		return true
 
 	# 5v5: base-teleport toward its lane when that beats the walk.
@@ -216,48 +248,78 @@ func _think_lane(hp_ratio: float) -> void:
 	var tw = _tower_on_me()
 	var stay_hp: float = tune.tower_ramp_stay_hp if (tw != null and tw.ramp_stage() >= 1) else 0.5
 	if tw != null and not (tw.hp <= _burst(tw, 2.0) and hp_ratio > stay_hp):
+		note = "tower_step_out"
 		champ.order_move(_hold_position())
 		return
-	# Losing the fight around it: walk out before it gets low.
-	if _enemy_valid() and enemy.is_champion and hp_ratio < tune.disengage_hp \
+	# A fight it can't win where it stands (outnumbered or outleveled): back
+	# to its tower before anyone gets hurt.
+	if _outmatched_here():
+		note = "fall_back"
+		champ.order_move(_tower_hold())
+		return
+	# Losing the fight around it: walk out before it gets low (unless the
+	# enemy is about to die to it).
+	if _enemy_valid() and enemy.is_champion and hp_ratio < tune.disengage_hp and not _can_finish() \
 			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0 \
 			and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament < tune.disengage_odds:
+		note = "disengage"
 		_back_off()
 		return
 
 	if _ability_delay <= 0.0 and _enemy_valid() and not _in_enemy_tower_range(enemy.global_position, 1.0):
 		if _try_abilities(hp_ratio):
 			_ability_delay = _rng.randf_range(0.8, 2.0)
+			note = "ability"
 			return
+
+	# Nobody to stop it: the tower comes before the minions.
+	# So it does on a push call while its minions tank the tower: the tower is
+	# why the team is there.
+	if tune.siege_first_clear > 0.0 and ((tune.push_shoves and _push_s > -INF) \
+			or _enemy_champion_count_near(champ.global_position, tune.siege_first_clear) == 0) \
+			and _try_siege(hp_ratio):
+		note = "siege"
+		return
 
 	var lh = _last_hit_target()
 	if lh != null:
+		note = "last_hit"
 		champ.order_attack(lh)
 		return
 
 	# All in on an enemy it expects to kill, when the fight around them is fair.
 	if _try_all_in(hp_ratio):
+		note = "all_in"
 		return
 
 	if _enemy_valid() and _in_trade_reach(enemy) and not _in_enemy_tower_range(enemy.global_position, 1.0):
 		# Trade while the fight around the enemy looks good for its side.
 		if _wants_fight(enemy, tune.trade_odds):
+			note = "trade"
 			champ.order_attack(enemy)
 			return
+
+	# A hurt enemy walking away from a lost trade: go after them.
+	if _try_press(hp_ratio):
+		note = "press"
+		return
 
 	# Divers walk up on a backline target until their dash or blink reaches;
 	# peelers go after an enemy hitting their own backline.
 	if _try_dive(hp_ratio) or _try_peel(hp_ratio):
+		note = "dive_peel"
 		return
 
 	# Hit an enemy structure while its minions tank it and the odds allow.
 	if _try_siege(hp_ratio):
+		note = "siege"
 		return
 	# 3v3v3: when it is free to (see _pushing), shove the wave instead of
 	# only last-hitting, so lanes don't stall in the middle forever.
-	if Game.team_count > 2 and _pushing(hp_ratio):
+	if _pushing(hp_ratio):
 		var shove = _shove_target()
 		if shove != null:
+			note = "shove"
 			if champ.attack_target != shove:
 				champ.order_attack(shove)
 			return
@@ -267,7 +329,9 @@ func _think_lane(hp_ratio: float) -> void:
 	if champ.is_winding_up():
 		return
 	if _try_collect_sample():
+		note = "pickup"
 		return
+	note = "hold"
 	var hold := _hold_position()
 	var slack := 0.6
 	# Escorts stand behind the ally they protect while it plays near here.
@@ -283,6 +347,7 @@ func _think_lane(hp_ratio: float) -> void:
 	elif champ.attack_target == null:
 		var push = _push_target()
 		if push != null:
+			note = "push_wave"
 			champ.order_attack(push)
 
 
@@ -810,6 +875,11 @@ func _in_trade_reach(e) -> bool:
 	if champ.attack_range < tune.melee_range and not (self is JungleAI) and d <= champ.attack_range + champ.radius + e.radius + tune.melee_step_in \
 			and _enemy_minions_near(e.global_position, 5.0) < tune.melee_step_in_minions:
 		return true
+	# Clearly ahead and healthy: step up to zone them off the wave.
+	if tune.zone_step > 0.0 and e.is_champion and champ.hp >= champ.max_hp * tune.zone_min_hp and not careful() \
+			and d <= champ.attack_range + champ.radius + e.radius + tune.zone_step \
+			and _odds_at(e.global_position, 12.0, e.team) * temperament >= tune.zone_odds:
+		return true
 	var t = e.attack_target
 	if t == null or not is_instance_valid(t) or not (t is Minion):
 		return false
@@ -974,7 +1044,7 @@ func _hold_position() -> Vector3:
 	var s: float
 	if front_s > -INF:
 		# 3v3v3: pushing, it walks level with its front minion.
-		s = front_s - (0.5 if Game.team_count > 2 and _pushing(champ.hp / champ.max_hp) else 2.5)
+		s = front_s - (0.5 if _pushing(champ.hp / champ.max_hp) else clampf(champ.attack_range - tune.hold_reach_margin, tune.hold_back_min, 2.5))
 	elif _push_s > -INF:
 		# Pushing with no wave of its own yet: wait just short of the target.
 		s = _push_s - 6.0
@@ -1097,7 +1167,8 @@ func _try_siege(hp_ratio: float) -> bool:
 	if s == null:
 		return false
 	if s is Tower:
-		var finishing: bool = s.hp <= _burst(s, 2.0) and hp_ratio > 0.5
+		var finishing: bool = hp_ratio > 0.5 and (s.hp <= _burst(s, 2.0) \
+				or (tune.siege_finish_seconds > 0.0 and s.hp <= _group_burst_on(s, tune.siege_finish_seconds)))
 		if not finishing and (s.attack_target == champ or _minions_tanking(s) < 2):
 			return false
 	if _odds_at(s.global_position, 12.0, s.team, false) * temperament < tune.siege_odds:
@@ -1105,6 +1176,17 @@ func _try_siege(hp_ratio: float) -> bool:
 	if champ.attack_target != s:
 		champ.order_attack(s)
 	return true
+
+
+## Damage it and the allied Voyagers within 10 m of structure `s` deal to it
+## in `seconds` (allies by their attacks only).
+func _group_burst_on(s, seconds: float) -> float:
+	var dmg := _burst(s, seconds)
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u != champ \
+				and Game.flat_dist(u.global_position, s.global_position) <= 10.0:
+			dmg += u.damage_after_resist(u.attack_damage, s, u.attack_damage_type) * u.current_attack_speed() * seconds * 0.8
+	return dmg
 
 
 ## Walks a few meters back toward its own side of the lane (or home).
@@ -1125,12 +1207,21 @@ func _last_hit_target():
 	for e in _visible_enemies():
 		if not (e is Minion):
 			continue
-		if Game.flat_dist(champ.global_position, e.global_position) > champ.attack_range + champ.radius + e.radius + 1.5:
+		if Game.flat_dist(champ.global_position, e.global_position) > champ.attack_range + champ.radius + e.radius + maxf(1.5, tune.last_hit_walk):
 			continue
 		if not _tower_safe(e.global_position, 0.5):
 			continue
 		var dmg: float = champ.damage_after_resist(champ.attack_damage, e, champ.attack_damage_type)
-		if e.hp <= dmg and e.hp < best_hp:
+		var left: float = e.hp
+		if tune.last_hit_lookahead:
+			# What its own side's hits leave by the time its attack lands. A
+			# minion that dies first isn't worth the walk.
+			left = _hp_after_allied_hits(e, _attack_lands_in(e))
+			if left <= 0.0 and e != champ.attack_target:
+				continue
+		elif Game.flat_dist(champ.global_position, e.global_position) > champ.attack_range + champ.radius + e.radius + 1.5:
+			continue
+		if left <= dmg and e.hp < best_hp:
 			best = e
 			best_hp = e.hp
 	if best != null and best != champ.attack_target and _rng.randf() < miss_last_hit_chance:
@@ -1172,12 +1263,185 @@ func _group_lane():
 func _pushing(hp_ratio: float) -> bool:
 	if hp_ratio < 0.5:
 		return false
+	if Game.team_count < 3:
+		# On a push call the whole point is to get the wave to the tower.
+		if tune.push_shoves and _push_s > -INF and not careful():
+			return true
+		return _shove_free()
 	if Game.match_time >= push_after_seconds:
 		return true
 	for e in _visible_enemies():
 		if e.is_champion and Game.flat_dist(champ.global_position, e.global_position) < 18.0:
 			return false
 	return true
+
+
+## Two teams: true while no enemy Voyager it can see stands near enough to
+## punish a shove, or the fight against the nearest one favors its side
+## (data/bot_tuning.tres, Lane pressure). Never while playing safe.
+func _shove_free() -> bool:
+	if not tune.shove_when_free or careful():
+		return false
+	var near = null
+	var near_d: float = tune.shove_enemy_range
+	for e in _visible_enemies():
+		if e.is_champion:
+			var d: float = Game.flat_dist(champ.global_position, e.global_position)
+			if d < near_d:
+				near_d = d
+				near = e
+	return near == null or _odds_at(near.global_position, 12.0, near.team) * temperament >= tune.shove_odds
+
+
+## Presses a won lane: walks after the focused enemy Voyager while they are
+## hurt and lower than it, the odds hold and they are out of their tower's
+## reach (data/bot_tuning.tres, Lane pressure). Returns true if it went.
+func _try_press(hp_ratio: float) -> bool:
+	if tune.press_range <= 0.0 or not _enemy_valid() or not enemy.is_champion or careful():
+		return false
+	if Game.flat_dist(champ.global_position, enemy.global_position) > tune.press_range \
+			or _in_enemy_tower_range(enemy.global_position, 1.5):
+		return false
+	var ehp: float = enemy.hp / enemy.max_hp
+	var recalling: bool = tune.press_recallers and enemy.has_method("is_recalling") and enemy.is_recalling()
+	if not recalling and (ehp > tune.press_enemy_hp or ehp >= hp_ratio):
+		return false
+	if not _wants_fight(enemy, tune.press_odds):
+		return false
+	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
+		_ability_delay = _rng.randf_range(0.5, 1.2)
+		return true
+	if champ.attack_target != enemy:
+		champ.order_attack(enemy)
+	return true
+
+
+## True if its damage over tune.finish_seconds kills the focused enemy
+## Voyager, who is close and not under their tower.
+func _can_finish() -> bool:
+	if not _enemy_valid() or not enemy.is_champion or tune.finish_seconds <= 0.0:
+		return false
+	var d: float = Game.flat_dist(champ.global_position, enemy.global_position)
+	if d > champ.attack_range + champ.radius + enemy.radius + 4.0 or _in_enemy_tower_range(enemy.global_position, 1.0):
+		return false
+	return _burst(enemy, tune.finish_seconds) >= enemy.hp + enemy.shield
+
+
+## How far a visible enemy Voyager must be before it recalls when hurt: the
+## short old distance under one of its own towers, tune.recall_safe_dist in
+## the open.
+func _recall_clear_dist() -> float:
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u is Tower and u.team == champ.team \
+				and Game.flat_dist(u.global_position, champ.global_position) <= u.attack_range + u.radius:
+			return 9.0
+	return maxf(9.0, tune.recall_safe_dist)
+
+
+## True when the fight where it stands can't be won: a visible enemy Voyager
+## within tune.fall_back_range and its side's odds here (towers included)
+## below tune.fall_back_odds. Not when the focused enemy is about to die.
+func _outmatched_here() -> bool:
+	if tune.fall_back_range <= 0.0 or _can_finish():
+		return false
+	var near = null
+	var near_d: float = tune.fall_back_range
+	for e in _visible_enemies():
+		if e.is_champion:
+			var d: float = Game.flat_dist(champ.global_position, e.global_position)
+			if d < near_d:
+				near_d = d
+				near = e
+	if near == null:
+		return false
+	# An enemy tower busy with its minions isn't part of the fight (yet).
+	return _odds_at(champ.global_position, tune.fall_back_range, near.team, true, not _tower_safe(champ.global_position, 0.5)) * temperament < tune.fall_back_odds
+
+
+## A spot just behind its furthest standing tower on its lane (its fountain
+## with none left): where it waits out a fight it can't take.
+func _tower_hold() -> Vector3:
+	var l = _lane()
+	if l == null:
+		return champ.spawn_point
+	var s: float = _own_front_tower_progress(l)
+	if s <= 0.0:
+		return champ.spawn_point
+	var p: Vector3 = l.team_point(champ.team, maxf(0.0, s - 2.0))
+	return Game.clamp_to_map(p + l.normal_at(l.progress(p)) * hold_z)
+
+
+## Starts its recall, or first walks back down its lane while enemy minions
+## stand close enough to keep hitting it (tune.recall_minion_clear).
+func _recall_when_clear() -> void:
+	if _minions_on_recall():
+		_back_off()
+	else:
+		champ.start_recall()
+
+
+## True if an enemy minion stands within tune.recall_minion_clear of it.
+func _minions_on_recall() -> bool:
+	return tune.recall_minion_clear > 0.0 and _enemy_minions_near(champ.global_position, tune.recall_minion_clear) > 0
+
+
+## True while it recalls with a visible enemy Voyager close enough to hit it
+## soon and no tower of its own covering it.
+func _recall_threatened() -> bool:
+	if _recall_clear_dist() <= 9.0:
+		return false
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(champ.global_position, e.global_position) <= e.attack_range + e.radius + champ.radius + 3.0:
+			return true
+	return false
+
+
+## True when it should recall to heal: hurt, away from its fountain, and no
+## enemy Voyager in sight near it (data/bot_tuning.tres, Lane pressure).
+func _wants_reset(hp_ratio: float) -> bool:
+	if tune.reset_hp <= 0.0 or hp_ratio >= tune.reset_hp or champ.at_fountain() or champ.carried_cell != null:
+		return false
+	# A jungle bot is hurt by its camps all the time and has its own rules
+	# for when to go home (core/jungle_ai.gd).
+	if self is JungleAI:
+		return false
+	if Game.flat_dist(champ.global_position, champ.spawn_point) < 25.0:
+		return false
+	for e in _visible_enemies():
+		if e.is_champion and Game.flat_dist(champ.global_position, e.global_position) <= tune.reset_clear_range:
+			return false
+	return true
+
+
+## Seconds until an attack it orders now on `e` lands: the walk into range,
+## the rest of its attack cooldown, the wind-up and the shot's flight.
+func _attack_lands_in(e) -> float:
+	var d: float = Game.flat_dist(champ.global_position, e.global_position) - champ.radius - e.radius
+	var t: float = maxf(0.0, d - champ.attack_range) / maxf(champ.move_speed, 1.0)
+	t = maxf(t, champ._attack_cooldown)
+	t += champ.windup_fraction / maxf(champ.current_attack_speed(), 0.1)
+	if champ.projectile_speed > 0.0:
+		t += minf(d, champ.attack_range) / champ.projectile_speed
+	return t
+
+
+## The health `e` will have left after the hits its side's minions and
+## towers land on it within `seconds` (each attacker's next swing and the
+## ones after it, with shot flight time). Can be below zero.
+func _hp_after_allied_hits(e, seconds: float) -> float:
+	var hp: float = e.hp
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u != champ and u.team == champ.team and not u.is_champion and u.attack_target == e):
+			continue
+		var period: float = 1.0 / maxf(u.attack_speed, 0.1)
+		var first: float = u._windup_left if u._windup_left > 0.0 else u._attack_cooldown + u.windup_fraction * period
+		if u.projectile_speed > 0.0:
+			first += Game.flat_dist(u.global_position, e.global_position) / u.projectile_speed
+		if first >= seconds:
+			continue
+		var hits: int = 1 + int((seconds - first) / period)
+		hp -= hits * u.damage_after_resist(u.attack_damage, e, u.attack_damage_type)
+	return hp
 
 
 ## The lowest-health enemy minion it can reach in a step or two, outside
@@ -2616,7 +2880,7 @@ func _power(u) -> Vector2:
 ## total damage, and the odds are the square root of their ratio. Champions
 ## it can see count, and so does a tower whose reach covers `p` (unless
 ## `towers` is false).
-func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true) -> float:
+func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers := true) -> float:
 	var mine := Vector2.ZERO
 	var theirs := Vector2.ZERO
 	for u in Game.units:
@@ -2635,7 +2899,7 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true) -> float:
 		elif towers and u is Tower and d <= u.attack_range + u.radius + 1.0:
 			if u.team == champ.team:
 				mine += _power(u)
-			else:
+			elif enemy_towers:
 				theirs += _power(u)
 	if champ.alive and Game.flat_dist(champ.global_position, p) > r:
 		mine += _power(champ)
@@ -2685,17 +2949,19 @@ func _burst(e, seconds: float) -> float:
 ## around them is fair, and they aren't under their tower. Returns true if
 ## it gave an order.
 func _try_all_in(hp_ratio: float) -> bool:
-	if not _enemy_valid() or not enemy.is_champion or hp_ratio < tune.retreat_hp or careful():
+	if not _enemy_valid() or not enemy.is_champion or careful():
+		return false
+	if hp_ratio < tune.retreat_hp and not _can_finish():
 		return false
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
-	if dist > 9.0 or _in_enemy_tower_range(enemy.global_position, 1.0):
+	if dist > tune.all_in_range or _in_enemy_tower_range(enemy.global_position, 1.0):
 		return false
 	var dmg := _burst(enemy, tune.all_in_seconds)
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u != champ \
 				and Game.flat_dist(u.global_position, enemy.global_position) <= 8.0:
 			dmg += u.attack_damage * u.current_attack_speed() * Crits.expected_attack_mult(u) * tune.all_in_seconds * 0.7
-	if dmg < enemy.hp + enemy.shield or not _wants_fight(enemy, tune.all_in_odds):
+	if dmg < enemy.hp + enemy.shield or not (_wants_fight(enemy, tune.all_in_odds) or _can_finish()):
 		return false
 	if _ability_delay <= 0.0 and _try_abilities(maxf(hp_ratio, 0.6)):
 		_ability_delay = _rng.randf_range(0.4, 0.9)
@@ -2925,9 +3191,11 @@ func _do_push(plan: BotTeamPlan, hp_ratio: float) -> bool:
 	var hold := _hold_position()
 	if Game.flat_dist(champ.global_position, hold) > 20.0 and not (_enemy_valid() and enemy.is_champion \
 			and Game.flat_dist(champ.global_position, enemy.global_position) < 7.0):
+		note = "walk"
 		if not champ.is_winding_up():
 			champ.order_move(hold)
 	else:
+		note = "hold"
 		_think_lane(hp_ratio)
 	lane = keep
 	_push_s = -INF
