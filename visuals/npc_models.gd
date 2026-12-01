@@ -156,6 +156,8 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 			m = _drift_jelly(leader)
 		"minor_c":
 			m = _scrap_hound(leader)
+		"scrap_scout":
+			m = ScrapScoutModel.build(leader)
 		"major":
 			m = _hollow_warden()
 		_:

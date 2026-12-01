@@ -22,7 +22,7 @@ func think(_m, _delta: float) -> bool:
 
 
 func damaged(m, _amount: float, source) -> void:
-	if scattered or not m.alive or m.hp > m.max_hp * SCATTER_HP:
+	if scattered or not m.alive or m.hp > m.max_hp * SCATTER_HP or m.is_resetting():
 		return
 	scattered = true
 	var away := Vector3(m.global_position.x, 0.0, m.global_position.z)
