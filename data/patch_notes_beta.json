@@ -30,7 +30,8 @@
 				"Raider pack numbers: raiders have 330 health, 6 Kinetic Resist and 6 Energy Resist and hit for 12 (the captain has 495 health and hits for 18). Each raider pays 20 gold and 58 XP (the captain 30 gold and 87 XP). The camp spawns at 1:00 and comes back 2:00 after it is cleared.",
 				"Every jungle monster now winds up, strikes and collapses when it dies, like lane minions do.",
 				"Bug fix: online, every jungle camp showed the same monster (scrap mites), and monsters never animated their attacks or deaths. Each camp now shows its own creature, and attacks, deaths and attack sounds play for players too.",
-				"Six new camps in the strips outside Relay Prime's old side lanes, three on each side lane, so each team has one of each within reach: an Overclock Sentinel near each base (blue's in the top strip, red's in the bottom strip), Scrap scouts in the middle of the same strip, and a Raider pack near each base in the other strip."
+				"Six new camps in the strips outside Relay Prime's old side lanes, three on each side lane, so each team has one of each within reach: an Overclock Sentinel near each base (blue's in the top strip, red's in the bottom strip), Scrap scouts in the middle of the same strip, and a Raider pack near each base in the other strip.",
+				"Jungle bots open on the camps nearest them, and they leave the Raider pack alone until they can beat it, counting its Pack Frenzy. Before, a bot could stall on the Raider pack at level 1 and fall behind in levels."
 			]
 		},
 		{
