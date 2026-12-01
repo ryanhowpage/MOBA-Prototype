@@ -74,8 +74,8 @@ func _run() -> void:
 		if (c as Label).text.begins_with("Ryan's Relay"):
 			old_text = true
 	_check(not old_text, "the old text title is gone")
-	var beta := String(ProjectSettings.get_setting("application/config/name", "")).ends_with("BETA")
-	_check((menu._beta_tag != null) == beta, "BETA tag only on the BETA client")
+	var beta := BuildChannel.is_dev()
+	_check((menu._beta_tag != null) == beta, "DEV BUILD tag only on the DEV client")
 	var b := Button.new()
 	menu.add_child(b)
 	var fill := (b.get_theme_stylebox("normal") as StyleBoxFlat)

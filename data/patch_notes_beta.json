@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bug fix: the main client no longer shows up as the DEV BUILD",
+			"notes": [
+				"Bug fix: a main client built from this code now calls itself Ryan's Relay, with no DEV BUILD tag or DEV patch notes, and its Multiplayer screen starts on the LIVE server the first time instead of the DEV server. The DEV BUILD keeps its name, tag, DEV server and its own settings folder."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Monolith on DEV",
 			"notes": [
 				"Gravity Hook fires a 6.5 m line through minions. Pull the first enemy Voyager up to 3 m and lunge up to 2.5 m toward them. Its base cooldown is now 16 s.",

@@ -58,6 +58,10 @@ const CONFIG_PATH := "user://client.cfg"
 ## filled in with it. Empty on a client that has no such server.
 const BETA_SERVER := "64.177.120.206"
 const BETA_SERVER_PORT := 7778
+## The LIVE server. The main client's Join screen starts filled in with it
+## when the player has no saved address yet.
+const LIVE_SERVER := "149.28.122.181"
+const LIVE_SERVER_PORT := 7777
 const CONNECT_TIMEOUT := 8.0
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Seconds the logo takes to fade in on the first menu of a launch.
@@ -192,8 +196,9 @@ func _build() -> void:
 	col.add_child(title)
 	_space.ring_from = title
 	if _is_beta_client():
-		# Players see the BETA client as the DEV BUILD. The project name stays
-		# "Ryan's Relay BETA" so the settings folder and replays stay put.
+		# Players see the BETA client as the DEV BUILD. Its project name stays
+		# "Ryan's Relay BETA" (project.godot's ".dev" override) so the settings
+		# folder and replays stay put.
 		get_window().title = DEV_BUILD_TITLE
 		_beta_tag = Label.new()
 		_beta_tag.name = "BetaTag"
@@ -331,7 +336,7 @@ func _build() -> void:
 	_replay_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_replay_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_replay_list)
-	if BETA_SERVER != "":
+	if _is_beta_client() and BETA_SERVER != "":
 		_fetch_button = _button("Get Replays From The DEV Server", _fetch_replays)
 		_fetch_button.tooltip_text = NewContent.tag_feature("Download The Newest Matches Recorded On The Cloud DEV Server (%s) Into Your Replays Folder" % BETA_SERVER, "record_replays")
 		_replay_box.add_child(_fetch_button)
@@ -795,13 +800,17 @@ func _load_config() -> void:
 	if _is_beta_client() and BETA_SERVER != "" and str(cfg.get_value("join", "beta_server_seen", "")) != BETA_SERVER:
 		_address.text = BETA_SERVER
 		_port.value = BETA_SERVER_PORT
+	# Main client, nothing saved yet: start on the LIVE server.
+	if not _is_beta_client() and _address.text == "":
+		_address.text = LIVE_SERVER
+		_port.value = LIVE_SERVER_PORT
 	if _address.text == "":
 		_address.text = "127.0.0.1"
 
 
-## True in the BETA client (its project name ends with "BETA").
+## True in the DEV client (exported with a DEV preset; see BuildChannel).
 func _is_beta_client() -> bool:
-	return String(ProjectSettings.get_setting("application/config/name", "")).ends_with("BETA")
+	return BuildChannel.is_dev()
 
 
 func _save_config(address: String, port: int) -> void:
