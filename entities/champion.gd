@@ -1315,6 +1315,7 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 		dest = here + (dest - here).normalized() * reach
 	dest = Game.push_out_of_rocks(dest, 0.3, here)
 	inventory.take_one(inventory.find_slot_with(it.id, []))
+	inventory._undo.clear()
 	if it.effect == "sweep":
 		_launch_sweep(dest, it)
 		inventory.notify_changed()
