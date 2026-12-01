@@ -3,6 +3,16 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Relay Prime: side lanes along the map edge, tier 2 towers centered",
+			"notes": [
+				"Relay Prime's top and bottom lanes now run along the map edge, 3.5 m in from the wall, so there's no empty deck left outside them. They're 13.5 m longer (238 to 251 m, minions take about 78 s end to end, was 73 s), and their towers and base openings moved with them.",
+				"The old lane strips became jungle: new blocks along the old lane line with entrances into the jungle between them, and new brush at the entrances.",
+				"Every tier 2 tower on Relay Prime now stands exactly halfway along its lane between its tier 1 and tier 3 towers (top and bottom: 37.8 m from each; middle: 25.2 m from each).",
+				"Lane plating follows the new lanes as one unbroken strip from base opening to base opening."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "DEV now includes everything on main",
 			"notes": [
 				"DEV now carries every fix and feature from the main client: the main menu's website button with the Ryan's Relay logo, the Discord icon button, Quit lined up under the menu, Title Case on every button, NEW tags, passive counters online, the Brightness slider, death and ability animations and the nine Voyagers from main. DEV's newer versions of these are kept.",
@@ -41,7 +51,8 @@
 				"New: the Overclock Sentinel, a buff camp on Relay Prime's outer strips (one per side). It's a stocky derelict guard construct with an amber overclocked core: 1500 health, 36 damage, and every 4th hit it slams the ground in an Overclock pulse that hurts everyone within 3 m after a short wind-up (step out of the ring to dodge it). First spawn 1:30, back 2:30 after it falls.",
 				"Killing the Overclock Sentinel gives the Voyager who lands the last hit Overclock for 90 s: +15% attack speed and +15 ability haste. A pet's kill counts for its Voyager. Killing it again refreshes the timer, and the buff ends if you die. It shows on you as an amber aura, online too.",
 				"The minimap marks the Overclock Sentinel with an amber cog, a size bigger than the other camps (a faint outline while it waits to come back).",
-				"Bug fix: the jungle bot test assumed every new camp first spawns at 1:00, so it failed once the real Overclock Sentinel (1:30) landed. Bots themselves were unaffected."
+				"Bug fix: the jungle bot test assumed every new camp first spawns at 1:00, so it failed once the real Overclock Sentinel (1:30) landed. Bots themselves were unaffected.",
+				"Six new camps in the strips outside Relay Prime's old side lanes, three on each side lane, so each team has one of each within reach: an Overclock Sentinel near each base (blue's in the top strip, red's in the bottom strip), Scrap scouts in the middle of the same strip, and a Raider pack near each base in the other strip."
 			]
 		},
 		{
