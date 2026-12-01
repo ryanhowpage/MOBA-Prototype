@@ -267,7 +267,10 @@ func _think_lane(hp_ratio: float) -> void:
 			return
 
 	# Nobody to stop it: the tower comes before the minions.
-	if tune.siege_first_clear > 0.0 and _enemy_champion_count_near(champ.global_position, tune.siege_first_clear) == 0 \
+	# So it does on a push call while its minions tank the tower: the tower is
+	# why the team is there.
+	if tune.siege_first_clear > 0.0 and ((tune.push_shoves and _push_s > -INF) \
+			or _enemy_champion_count_near(champ.global_position, tune.siege_first_clear) == 0) \
 			and _try_siege(hp_ratio):
 		note = "siege"
 		return
