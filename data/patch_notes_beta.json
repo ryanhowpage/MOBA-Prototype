@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bug fix: online error spam from burns",
+			"notes": [
+				"Bug fix: online, the game no longer logs an error for every tower, minion and monster many times a second. This started when burns began hitting minions and monsters, and could slow online matches."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Faster item checks during matches",
 			"notes": [
 				"Reduced temporary allocations when checking owned items and applying item effects during matches."
