@@ -133,10 +133,10 @@ func items() -> Array:
 
 
 func has_item(id: String) -> bool:
-	for it in items():
-		if it.id == id:
+	for it in slots:
+		if it != null and it.id == id:
 			return true
-	return false
+	return ward != null and ward.id == id
 
 
 ## True if any item slot (not the ward slot) holds a component or completed item.
@@ -203,10 +203,10 @@ func start_active_cooldown(it: ItemData) -> void:
 
 
 func find_effect(effect: String) -> ItemData:
-	for it in items():
-		if it.effect == effect:
+	for it in slots:
+		if it != null and it.effect == effect:
 			return it
-	return null
+	return ward if ward != null and ward.effect == effect else null
 
 
 ## How many items the stack in `slot` holds (1 for a non-consumable, 0 if empty).
@@ -813,9 +813,11 @@ func _fx(target, it: ItemData) -> void:
 ## Every item holding `effect`, in slot order.
 func find_effects(effect: String) -> Array:
 	var out := []
-	for it in items():
-		if it.effect == effect:
+	for it in slots:
+		if it != null and it.effect == effect:
 			out.append(it)
+	if ward != null and ward.effect == effect:
+		out.append(ward)
 	return out
 
 

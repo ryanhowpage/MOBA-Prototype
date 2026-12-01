@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Faster item checks during matches",
+			"notes": [
+				"Reduced temporary allocations when checking owned items and applying item effects during matches."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: Sell shows for your equipped ward in the shop",
 			"notes": [
 				"Selecting your equipped ward in the shop catalog now shows its Sell button."
