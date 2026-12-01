@@ -9,7 +9,11 @@
 				"Rail Spike now uses Kinetic Crit Chance and the kinetic crit multiplier.",
 				"Long Haul locks onto the enemy Voyager nearest the cursor within 26 m. Its homing round ignores minions, slows on impact and uses Kinetic Crit Chance.",
 				"Quick Reload lets Rail Spike hit up to three enemies. The second and third hits each refund 25% of its cooldown, including hits on minions.",
-				"Fragile Cargo's description now refers to Long Haul's single target."
+				"Fragile Cargo's description now refers to Long Haul's single target.",
+				"The cyan charge indicator clears when the first round fires, including on a last hit.",
+				"Stasis interrupts the second shot. Untargetable enemies avoid the follow-up, and attacks on wards preserve the charge.",
+				"Long Haul skips targets that become untargetable before impact. Its reticle follows the same visibility rules as its targeting.",
+				"Beepis’s recommended builds now describe the cast-triggered double shot."
 			]
 		},
 		{

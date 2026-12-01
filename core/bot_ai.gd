@@ -1688,7 +1688,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"target_shot":
 				if enemy.is_champion and dist <= a.cast_range:
 					var damage := AbilityRunner.damage_against(AbilityRunner.scaled_damage(champ, a), enemy, a)
-					damage = champ.damage_after_resist(damage, enemy, AbilityRunner.damage_type_of(a)) * Crits.expected_attack_mult(champ)
+					var crit_mult := Crits.expected_attack_mult(champ) if a.attack_crit else Crits.expected_spell_mult(champ)
+					damage = champ.damage_after_resist(damage, enemy, AbilityRunner.damage_type_of(a)) * crit_mult
 					if enemy.hp + enemy.shield <= 1.3 * damage or _wants_fight(enemy, tune.all_in_odds):
 						return champ.cast(k, enemy.global_position)
 			"light_delay":

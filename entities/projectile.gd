@@ -168,7 +168,7 @@ func _pose_minion_shot(to: Vector3, d: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if target == null or not is_instance_valid(target) or not target.alive:
+	if target == null or not is_instance_valid(target) or not target.alive or (follow_up and not target.targetable):
 		queue_free()
 		return
 	var aim: Vector3 = target.global_position + Vector3(0, 1.0, 0)

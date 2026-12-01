@@ -1141,7 +1141,9 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if t != null:
 				var base := scaled_damage(caster, a)
 				SignalHop.launch(caster, origin + Vector3.UP * 1.2, t, a, a.speed,
-					func(u): AbilityRunner.hit(caster, u, base, a))
+					func(u):
+						if u.targetable and not u.in_stasis():
+							AbilityRunner.hit(caster, u, base, a))
 		"light_delay":
 			var t = strike_target(caster, point, a.cast_range)
 			if t != null:

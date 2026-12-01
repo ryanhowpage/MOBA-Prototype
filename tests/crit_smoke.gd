@@ -264,6 +264,14 @@ func _check_match() -> void:
 	if second != null:
 		second._process(3.0)
 	_check(mark.double_shot_time > 0.0, "a follow-up landing preserves the next cast's charge")
+	var cues: Array[String] = []
+	Game.fx.connect(func(kind, unit, _pos, info):
+		if kind == "passive" and unit == mark: cues.append(str(info.get("effect", ""))))
+	mark._release_attack(target)
+	target.targetable = false
+	await get_tree().create_timer(0.25).timeout
+	_check(cues.has("double_shot_spent") and not cues.has("double_shot_fire"), "the charge clears silently if the follow-up loses its target")
+	target.targetable = true
 	# Use an ordinary kinetic-damage spell to exercise the spell-crit rules.
 	var q := AbilityData.new()
 	q.damage_type = "kinetic"

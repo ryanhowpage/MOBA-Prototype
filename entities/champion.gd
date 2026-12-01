@@ -2535,9 +2535,11 @@ func _release_attack(t) -> void:
 		# Melee attacks land inside super._release_attack; shots land later.
 		_empower_landing.append(empower_ability)
 		empower_ability = null
-	var double_shot: bool = not puppet and p != null and p.effect == "double_shot" and double_shot_time > 0.0 and is_instance_valid(t) and t.team != team
+	var double_shot: bool = not puppet and p != null and p.effect == "double_shot" and double_shot_time > 0.0 \
+			and is_instance_valid(t) and t.team != team and not t.is_ward
 	if double_shot:
 		double_shot_time = 0.0
+		Game.emit_fx("passive", self, null, {"effect": "double_shot_spent"})
 	super._release_attack(t)
 	if double_shot:
 		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
@@ -2553,7 +2555,8 @@ func _release_attack(t) -> void:
 
 func _fire_second_shot(target_ref: WeakRef, p: PassiveData) -> void:
 	var t = target_ref.get_ref()
-	if not alive or not is_inside_tree() or not is_instance_valid(t) or not t.alive or t.team == team:
+	if not alive or in_stasis() or not is_inside_tree() or not is_instance_valid(Game.world) or Game.game_over \
+			or not is_instance_valid(t) or not t.alive or not t.targetable or t.team == team:
 		return
 	var shot := Projectile.new()
 	shot.crit = Crits.roll_attack(self, t)

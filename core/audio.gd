@@ -633,7 +633,7 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
 func play_passive(unit, pe: String, pos: Vector3) -> void:
-	if not _heard(unit):
+	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	var own := ""
 	if pe.begins_with("horizon_tick_"):

@@ -70,7 +70,8 @@ func _process(delta: float) -> void:
 	if _head != null:
 		if _lance:
 			# Point the slug down its path (its -Z is the nose).
-			_head.look_at(aim, Vector3.UP)
+			if Vector2(to.x, to.z).length_squared() > 0.0001:
+				_head.look_at(aim, Vector3.UP)
 		else:
 			_head.rotation.y += delta * 9.0
 

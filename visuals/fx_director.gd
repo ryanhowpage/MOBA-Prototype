@@ -304,9 +304,10 @@ static func play(ev: Dictionary) -> void:
 				# Beepis's Courier's Rhythm: same idea, its own status look.
 				elif ev.get("pe", "") == "double_shot":
 					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
-				elif ev.get("pe", "") == "double_shot_fire":
+				elif ev.get("pe", "") in ["double_shot_spent", "double_shot_fire"]:
 					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
-			AbilityFx.passive(ev)
+			if ev.get("pe") != "double_shot_spent":
+				AbilityFx.passive(ev)
 		"recall_depart":
 			RecallFx.depart(ev)
 		"recall_done":

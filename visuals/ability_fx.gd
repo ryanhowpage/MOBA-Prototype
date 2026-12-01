@@ -1516,18 +1516,7 @@ static func nova(root: Node3D, pos: Vector3, col: Color, radius: float, life := 
 ## The enemy Voyager a targeted shot locked onto, for looks only: the one
 ## nearest `aim` within `rng` of `u` (null if none is in reach).
 static func lock_target(u, aim: Vector3, rng: float):
-	var best = null
-	var best_d := INF
-	for e in Game.units:
-		if not (is_instance_valid(e) and e.alive and e.is_champion and e.team != u.team):
-			continue
-		if Game.flat_dist(u.global_position, e.global_position) > rng + e.radius:
-			continue
-		var d := Game.flat_dist(e.global_position, aim)
-		if d < best_d:
-			best_d = d
-			best = e
-	return best
+	return AbilityRunner.strike_target(u, aim, rng)
 
 
 static func beam(a: Vector3, b: Vector3, col: Color, life := 0.35, width := 0.1) -> void:
