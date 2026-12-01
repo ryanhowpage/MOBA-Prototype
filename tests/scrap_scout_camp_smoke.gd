@@ -142,6 +142,7 @@ func _check_camp() -> void:
 		lead.hp = lead.max_hp * 0.35
 		lead.take_damage(5.0, champ)
 		_check(lead.knocked, "a real hit on a hurt scout scatters it through Monster")
+	_check_online(lead)
 	# Kill both and check the camp clears and pays.
 	var gold_before: int = champ.gold
 	for m in camp.monsters:
@@ -150,6 +151,29 @@ func _check_camp() -> void:
 	_check(not camp.is_alive(), "camp clears")
 	_check(champ.gold > gold_before, "killer gets gold")
 	_check(camp.time_to_spawn() > d.respawn_seconds - 2.0 and camp.time_to_spawn() <= d.respawn_seconds, "camp waits its respawn time (%.1f s)" % camp.time_to_spawn())
+
+
+## Online: clients get the scout model, its scatter and its death.
+func _check_online(lead: Monster) -> void:
+	print("\n== Online")
+	_check("scout_scatter" in FxDirector.NET_KINDS, "scout_scatter is sent to clients")
+	var server := DedicatedServer.new()
+	lead.set_meta("net_id", 4343)
+	var snap: Dictionary = server._describe(lead)
+	_check(snap.get("kind") == "monster" and snap.get("model") == "scrap_scout" and snap.get("lead") == true, "the snapshot sends the scout model and lead flag")
+	server.free()
+	var cw := ClientWorld.new()
+	var p = cw._make_unit({"kind": "monster", "team": Game.TEAM_NEUTRAL, "radius": lead.radius, "max_hp": lead.max_hp,
+		"name": "Scrap scouts", "model": "scrap_scout", "lead": true, "x": 0.0, "z": 0.0, "id": 1})
+	_check(p is Monster and p.model_id() == "scrap_scout" and p.is_lead(), "a client puppet takes the Scrap scout model")
+	if p is Node:
+		p.free()
+	cw.free()
+	var world: Node = Game.world
+	var before := world.get_child_count()
+	FxDirector._monster_died({"e": "monster_died", "unit": null, "x": 1.0, "z": 2.0, "mid": "scrap_scout", "ld": false, "r": 0.45})
+	var wreck = world.get_child(world.get_child_count() - 1) if world.get_child_count() > before else null
+	_check(wreck != null and wreck.get_node_or_null("MonsterAnim") is ScrapScoutAnim, "an online death draws a collapsing scout where it fell")
 
 
 func _on_fx(kind: String, _unit, _pos, _info) -> void:

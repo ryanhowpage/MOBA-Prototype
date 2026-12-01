@@ -19,7 +19,11 @@
 				"Raider pack: Pack Frenzy. Each time a raider falls, the others attack 30% faster and move 10% faster (stacking), and their visors burn brighter. It ends when they walk home. Take the captain down first.",
 				"Raider pack numbers: raiders have 330 health, 6 Kinetic Resist and 6 Energy Resist and hit for 12 (the captain has 495 health and hits for 18). Each raider pays 20 gold and 58 XP (the captain 30 gold and 87 XP). The camp spawns at 1:00 and comes back 2:00 after it is cleared.",
 				"Every jungle monster now winds up, strikes and collapses when it dies, like lane minions do.",
-				"Bug fix: online, every jungle camp showed the same monster (scrap mites), and monsters never animated their attacks or deaths. Each camp now shows its own creature, and attacks, deaths and attack sounds play for players too."
+				"Bug fix: online, every jungle camp showed the same monster (scrap mites), and monsters never animated their attacks or deaths. Each camp now shows its own creature, and attacks, deaths and attack sounds play for players too.",
+				"New camp: Scrap scouts. Two skittish scavenger drones (one bigger lead) in Relay Prime's outer jungle strips, one camp per side. They're quick and light, first spawn at 1:00 and come back every 75 seconds. Each pays 24 gold and 42 XP; the lead pays more.",
+				"Scrap scouts scatter: the first time a scout drops below 40% health it darts 3 m away from whoever hit it, then comes back to fight. Once per life, and never past its leash.",
+				"Scrap scouts have their own model and animations: a scanning idle, quick bird steps, a crouch-and-peck attack with a claw snap, a low sprint when they scatter and a topple-over death. They look and move the same online.",
+				"The minimap marks Scrap scouts camps with an amber chevron (faint outline while the camp is down)."
 			]
 		},
 		{
