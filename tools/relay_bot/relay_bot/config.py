@@ -12,6 +12,7 @@ PURPOSES = {
     "beta_builds": "New BETA builds and their patch notes (should be a testers-only channel)",
     "feedback": "Channel archived to the mailbox for threads to read",
     "bot_log": "Errors and health warnings",
+    "matches": "5v5 test-match sign-up board and match cards",
 }
 DEFAULT_FEEDBACK_CHANNEL = 1576311198834626783  # #reviews-and-suggestions
 
