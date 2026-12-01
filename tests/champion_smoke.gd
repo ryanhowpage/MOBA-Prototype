@@ -1209,6 +1209,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 					t.queue_free()
 		"empower":
 			_check(p.bonus_next_attack > 0.0 and p.empower_time > 0.0, label + ": next attack empowered")
+			if a.empower_range_pct > 0.0:
+				_check(is_equal_approx(p.attack_reach_bonus(), p.attack_range * a.empower_range_pct), label + ": the empowered attack reaches %d%% farther" % roundi(a.empower_range_pct * 100.0))
 		"shield":
 			_check(p.shield > 0.0, label + ": shields you (%d)" % int(p.shield))
 			if a.root_duration > 0.0:

@@ -45,6 +45,7 @@ damage = 35.0
 ad_ratio = 0.5
 damage_type = "kinetic"
 duration = 4.0
+empower_range_pct = 0.25
 damage_per_rank = 20.0
 cooldown_per_rank = -0.5
 

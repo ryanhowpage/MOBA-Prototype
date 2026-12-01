@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Beepis's Charged Slug reaches farther",
+			"notes": [
+				"Beepis, Charged Slug: while it's ready, the empowered attack reaches 25% farther than Beepis's normal attacks (6.25 m instead of 5 m). The reach goes back to normal once the shot fires or the 4 s window ends."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bot draft: learned from 333 bot games",
 			"notes": [
 				"Bots in the draft now pick with what they learned from 333 bot-vs-bot games (17 rounds of training, was 4). They favor Voyagers, pairs and counter-picks that won more often, and every Voyager can still be picked."

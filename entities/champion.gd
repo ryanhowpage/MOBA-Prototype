@@ -2760,6 +2760,14 @@ func heal(amount: float, source = null) -> void:
 		source.on_support_or_damage(self)
 
 
+## Charged Slug and similar: while an empower with empower_range_pct is
+## ready, the empowered attack reaches that share farther.
+func attack_reach_bonus() -> float:
+	if empower_time > 0.0 and empower_ability != null and empower_ability.empower_range_pct > 0.0:
+		return attack_range * empower_ability.empower_range_pct
+	return 0.0
+
+
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
 func apply_wounds(strength: float, duration: float) -> void:
 	wound_strength = maxf(strength, wound_strength if wounded_time > 0.0 else 0.0)

@@ -507,7 +507,13 @@ func _think(_delta: float) -> void:
 # ---------------------------------------------------------------- combat
 
 func in_attack_range(t) -> bool:
-	return Game.flat_dist(global_position, t.global_position) <= attack_range + radius + t.radius
+	return Game.flat_dist(global_position, t.global_position) <= attack_range + attack_reach_bonus() + radius + t.radius
+
+
+## Extra attack reach right now, on top of attack_range (Champion: an
+## empowered attack with empower_range_pct).
+func attack_reach_bonus() -> float:
+	return 0.0
 
 
 ## Damage `amount` of type `kind` from this unit would deal to `t` after
