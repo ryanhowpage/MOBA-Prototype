@@ -7,7 +7,7 @@ extends Control
 ## merged pull request on main (rebuild it with
 ## tools/patch_notes_from_git.py). A BETA client also has
 ## data/patch_notes_beta.json, one entry per BETA build, shown first under
-## its own BETA heading. Each entry is
+## its own DEV heading. Only the DEV client (BuildChannel.is_dev) shows them. Each entry is
 ## {"pr": 128, "build": "e5b0a01", "date": "2026-11-29", "commit": "a617d67",
 ##  "title": "...", "notes": ["...", ...]}; every key but "title" is optional.
 ## Entries are sorted newest first by date, then by PR number. Pure
@@ -35,12 +35,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
-	var beta := load_entries(BETA_FILE)
+	# Only the DEV client shows the DEV notes; the main client's own notes
+	# already sum up what DEV brought to main.
+	var beta := load_entries(BETA_FILE) if BuildChannel.is_dev() else []
+	var main := load_entries(MAIN_FILE)
 	if not beta.is_empty():
 		_section("DEV BUILD: Nebula-Touched test client", COL_BETA)
 		_add_entries(beta, "beta")
 		_section("Main game", DarkRelay.UI_LINE)
-	var main := load_entries(MAIN_FILE)
 	_add_entries(main, "main")
 	if beta.is_empty() and main.is_empty():
 		_list.add_child(DarkRelay.label("No patch notes in this build.", 18, COL_DIM))
@@ -71,13 +73,17 @@ static func load_entries(path: String) -> Array:
 	for e in data["entries"]:
 		if e is Dictionary and str(e.get("title", "")) != "":
 			out.append(e)
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var da := str(a.get("date", ""))
-		var db := str(b.get("date", ""))
-		if da != db:
-			return da > db
-		return int(a.get("pr", 0)) > int(b.get("pr", 0)))
+	out.sort_custom(newer)
 	return out
+
+
+## Sort order for entries: newest date first, then highest PR number.
+static func newer(a: Dictionary, b: Dictionary) -> bool:
+	var da := str(a.get("date", ""))
+	var db := str(b.get("date", ""))
+	if da != db:
+		return da > db
+	return int(a.get("pr", 0)) > int(b.get("pr", 0))
 
 
 ## "2026-11-29" -> "November 29, 2026" (anything else comes back unchanged).

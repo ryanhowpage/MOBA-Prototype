@@ -173,7 +173,7 @@ static func payload(rec: Dictionary, has_shot: bool) -> Dictionary:
 	if has_shot:
 		embed["image"] = {"url": "attachment://screenshot.jpg"}
 	var out := {
-		"username": "%s playtest notes" % ProjectSettings.get_setting("application/config/name", "Game"),
+		"username": "%s playtest notes" % ProjectSettings.get_setting_with_override("application/config/name"),
 		"embeds": [embed],
 		"allowed_mentions": {"parse": []},
 	}

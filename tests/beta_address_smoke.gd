@@ -1,8 +1,10 @@
 extends Node
-## Smoke test: the BETA client's Join screen starts filled in with the cloud
-## BETA server, even over an address saved before that server existed, and
-## keeps an address the player picks afterwards.
-##   godot --headless --path . res://tests/beta_address_smoke.tscn
+## Smoke test: the DEV client's Join screen starts filled in with the cloud
+## DEV server, even over an address saved before that server existed, and
+## keeps an address the player picks afterwards. The main client starts on
+## the LIVE server instead.
+##   godot --headless --path . res://tests/beta_address_smoke.tscn            (main)
+##   godot --headless --path . res://tests/beta_address_smoke.tscn -- --channel=dev
 ## It rewrites user://client.cfg while it runs and puts the old one back.
 
 const CONFIG := "user://client.cfg"
@@ -41,8 +43,9 @@ func _open_menu() -> Node:
 func _run() -> void:
 	var probe: Node = await _open_menu()
 	if not probe._is_beta_client():
-		print("SKIP  not the BETA client; its Join screen has no preset server")
 		probe.queue_free()
+		await get_tree().process_frame
+		await _run_main()
 		return
 	probe.queue_free()
 	await get_tree().process_frame
@@ -73,3 +76,22 @@ func _run() -> void:
 	_check(menu._address.text == menu.BETA_SERVER and int(menu._port.value) == menu.BETA_SERVER_PORT,
 		"a first launch starts on the BETA server (%s:%d)" % [menu._address.text, int(menu._port.value)])
 	menu.queue_free()
+
+
+## The main client: a first launch starts on the LIVE server, and a saved
+## address is kept.
+func _run_main() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CONFIG))
+	var menu: Node = await _open_menu()
+	_check(menu._address.text == menu.LIVE_SERVER and int(menu._port.value) == menu.LIVE_SERVER_PORT,
+		"main client: a first launch starts on the LIVE server (%s:%d)" % [menu._address.text, int(menu._port.value)])
+	_check(menu._address.text != menu.BETA_SERVER, "main client: never the DEV server")
+	_check(menu._fetch_button == null, "main client: no DEV server replay button")
+	menu._save_config("10.0.0.9", 7801)
+	menu.queue_free()
+	await get_tree().process_frame
+	menu = await _open_menu()
+	_check(menu._address.text == "10.0.0.9" and int(menu._port.value) == 7801,
+		"main client: a saved address is kept (%s:%d)" % [menu._address.text, int(menu._port.value)])
+	menu.queue_free()
+	await get_tree().process_frame

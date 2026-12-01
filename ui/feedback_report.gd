@@ -191,7 +191,7 @@ func payload() -> Dictionary:
 	if not include_info:
 		embed["footer"] = {"text": "The player chose not to attach system info."}
 	var out := {
-		"username": "%s feedback" % ProjectSettings.get_setting("application/config/name", "Game"),
+		"username": "%s feedback" % ProjectSettings.get_setting_with_override("application/config/name"),
 		"embeds": [embed],
 		"allowed_mentions": {"parse": []},
 	}
