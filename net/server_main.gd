@@ -38,6 +38,9 @@ func _boot() -> void:
 ## loaded in, long enough for them to time out.
 func _warm_up_maps() -> void:
 	var t0 := Time.get_ticks_msec()
+	# A server never draws: skip the visual-only work (start_server sets this
+	# too, after the warm-up).
+	Game.presentation = false
 	for map in MatchSetup.MAPS:
 		Game.reset()
 		Game.world = self
@@ -47,6 +50,8 @@ func _warm_up_maps() -> void:
 			child.free()
 		map_info = {}
 	Game.reset()
+	# The thrown-away maps registered their materials for fog tinting.
+	FogOverlay.tinted.clear()
 	print("ServerMain: maps warmed up in %d ms" % (Time.get_ticks_msec() - t0))
 
 
