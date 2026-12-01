@@ -156,6 +156,18 @@ static var _cached: BotTuning = null
 ## It walks to a camp that will be up by the time it gets there, or within
 ## this many seconds after.
 @export var route_slack := 6.0
+## Relay Prime's typed camps count as this many seconds closer, keyed by
+## their CampData file name: the Overclock Sentinel (attack speed and haste
+## buff), the Raider pack and the Scrap scouts. Camps not listed get 0.
+@export var camp_bonus := {
+	"overclock_sentinel_camp": 7.0,
+	"raider_pack_camp": 3.0,
+	"scrap_scouts_camp": 1.0,
+}
+## A buff camp (CampData.buff_id) is left alone while the bot still holds
+## that buff for more than this many seconds (about a third of the 90 s
+## Overclock), so it doesn't waste a refresh.
+@export var buff_camp_hold_seconds := 30.0
 
 @export_group("Neutral objectives")
 ## Bots start grouping at the Salvage pit this many seconds before the

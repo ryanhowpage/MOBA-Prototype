@@ -11,7 +11,9 @@ extends BotAI
 ## chase after a while or at an enemy tower. With nothing up in the jungle
 ## soon, or while it is still too weak to clear a camp alone (it estimates
 ## the fight from both sides' damage and health), it helps out on the lane
-## nearest to it.
+## nearest to it. On Relay Prime it routes to the Overclock Sentinel buff camp
+## ahead of the others (bot_tuning camp_bonus) unless it still holds most of
+## the buff.
 ##
 ## The shared parts (shopping, recalling, skill points, team buffs, healing
 ## allies) come from BotAI. Positionless: any champion can be sent to the
@@ -174,6 +176,8 @@ func _own_side(p: Vector3) -> bool:
 func _can_take(c) -> bool:
 	if c.is_major and champ.level < major_camp_level:
 		return false
+	if _buff_held(c):
+		return false
 	if not _own_side(c.global_position) and champ.level < tune.far_side_level:
 		# Earlier when the enemy who farms there is busy elsewhere.
 		if champ.level < tune.counter_jungle_level or not _enemy_farmer_away(c.global_position):
@@ -208,14 +212,43 @@ func _enemy_farmer_away(p: Vector3) -> bool:
 
 ## How long a camp takes to reach and start on, in seconds, for routing:
 ## the walk (or the wait for it to spawn, whichever is longer), plus the
-## far-side cost, minus the bonus for a major camp.
+## far-side cost, minus the bonus for a major camp and for Relay Prime's
+## typed camps (bot_tuning camp_bonus: the Overclock Sentinel buff first).
 func _route_cost(c) -> float:
 	var t := maxf(_travel_time(c.global_position), c.time_to_spawn())
 	if not _own_side(c.global_position):
 		t += tune.far_side_seconds
 	if c.is_major:
 		t -= tune.major_camp_bonus
+	t -= camp_bonus(c)
 	return t
+
+
+## Which kind of camp `c` is: its CampData file name without the extension
+## ("overclock_sentinel_camp", "raider_pack_camp", "scrap_scouts_camp",
+## "minor_camp", ...), or "" for data that isn't saved to a file. The file
+## name, not the model id, so a placeholder model still counts.
+static func camp_kind(c) -> String:
+	if c == null or not is_instance_valid(c) or c.data == null:
+		return ""
+	return c.data.resource_path.get_file().get_basename()
+
+
+## Seconds closer `c` counts as for routing (bot_tuning camp_bonus).
+func camp_bonus(c) -> float:
+	return float(tune.camp_bonus.get(camp_kind(c), 0.0))
+
+
+## `c` is a buff camp (Overclock Sentinel) whose buff this bot still holds
+## for longer than bot_tuning buff_camp_hold_seconds.
+func _buff_held(c) -> bool:
+	var buff = c.data.get("buff_id") if c.data != null else null
+	if buff == null or str(buff) == "":
+		return false
+	var field := "%s_time" % buff
+	if not field in champ:
+		return false
+	return float(champ.get(field)) > tune.buff_camp_hold_seconds
 
 
 ## A monster is fighting it.

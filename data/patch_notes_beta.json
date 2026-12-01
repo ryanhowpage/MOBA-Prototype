@@ -2,6 +2,13 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"date": "2026-12-01",
+			"title": "New Relay Prime jungle camps",
+			"notes": [
+				"Jungle bots now know the new Relay Prime camps. They go for the Overclock Sentinel first for its attack speed and haste buff, and leave it alone while they still hold more than 30 s of the buff. They also clear the Raider pack and the Scrap scouts on their routes."
+			]
+		},
+		{
 			"date": "2026-11-30",
 			"title": "Bigger walled bases, larger maps, a wider Spire and a Spire gate",
 			"notes": [
