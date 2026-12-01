@@ -53,7 +53,8 @@ func _build_visual() -> void:
 ## The model id it uses: its camp's override first, else its data's. Fx and
 ## sounds key off this ("raider", "minor_c"...); online it is sent to clients.
 func model_id() -> String:
-	if camp != null and camp.model_id != "":
+	# (A Salvage drone is a Monster too, but its `camp` is TeamSystems.)
+	if camp is JungleCamp and camp.model_id != "":
 		return camp.model_id
 	return _model_id
 
@@ -163,5 +164,5 @@ func take_aggro(u) -> void:
 		return
 	if attack_target == null or not is_instance_valid(attack_target) or not attack_target.alive:
 		attack_target = u
-		if u != null:
+		if u != null and camp is JungleCamp:
 			Game.emit_fx("monster_aggro", self, global_position, {"model": model_id(), "lead": _lead, "radius": radius})
