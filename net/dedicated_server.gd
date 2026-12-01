@@ -1674,6 +1674,7 @@ func _private_state(c) -> Dictionary:
 		"ward_charges": inv.ward_charges if inv != null else 0,
 		"active_cooldowns": inv.active_cooldowns.duplicate() if inv != null else {},
 		"counts": inv.counts.duplicate() if inv != null else [],
+		"pool_paid": inv.pool_paid.duplicate() if inv != null else [],
 		"restores": _restores_state(inv),
 		"spells": Spells.ids_of(c.spells), "spell_cooldowns": c.spell_cooldowns.duplicate(),
 		"quest_gold": inv.quest_gold if inv != null else 0.0,

@@ -762,6 +762,9 @@ func _apply_private(me: Dictionary) -> void:
 		restat = true
 	inv.ward_charges = me.ward_charges
 	inv.active_cooldowns = me.get("active_cooldowns", {}).duplicate()
+	var pool_paid: Array = me.get("pool_paid", [])
+	if pool_paid.size() == Inventory.ITEM_SLOTS + 1:
+		inv.pool_paid = pool_paid
 	var counts: Array = me.get("counts", [])
 	if counts.size() == Inventory.ITEM_SLOTS and counts != inv.counts:
 		inv.counts = counts
