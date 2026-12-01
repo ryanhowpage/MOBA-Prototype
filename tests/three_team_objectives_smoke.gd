@@ -114,8 +114,11 @@ func _run() -> void:
 	var camps: Array = Game.map_info["camps"]
 	var major: JungleCamp = null
 	for c in camps:
-		if c.is_major and Game.flat_dist(c.global_position, Game.map_info[Game.TEAM_RED]["core"].global_position) < 48.0:
+		if c.is_major and Game.flat_dist(c.global_position, Game.map_info[Game.TEAM_RED]["core"].global_position) < 60.0:
 			major = c
+	_check(major != null, "red has a major camp near its core")
+	if major == null:
+		return
 	var kinds := []
 	for i in 2:
 		major._spawn()
