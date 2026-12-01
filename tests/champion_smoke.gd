@@ -574,12 +574,12 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				p._mark_bonus(enemy)
 				ok = enemy.hp < hp0 - 1.0
 		"double_shot":
-			ok = p.spellblade_time > 0.0
+			ok = p.double_shot_time > 0.0
 			var hp0: float = enemy.hp
 			var base: float = p.damage_after_resist(p._attack_damage_against(enemy), enemy, p.attack_damage_type)
 			p._release_attack(enemy)
 			await _wait(0.8)
-			ok = ok and p.spellblade_time <= 0.0 and hp0 - enemy.hp >= base * 1.45
+			ok = ok and p.double_shot_time <= 0.0 and hp0 - enemy.hp >= base * 1.45
 		"spellblade":
 			ok = p.spellblade_time > 0.0
 			if ok:

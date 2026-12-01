@@ -271,6 +271,8 @@ func _test_champion(d: ChampionData) -> void:
 			await _wait(d.passive.second_shot_delay + 0.1)
 		await _frames(2)
 		var ev := _event("passive", p)
+		if d.passive.effect == "double_shot":
+			_check(ev.get("pe") == "double_shot" and _events.any(func(event): return event.get("pe") == "double_shot_fire"), "Courier's Rhythm shows both the charge and the second shot")
 		_check(ev.get("st", "") == "passive:" + id and _fx_count() > before, "passive %s plays with recipe %s" % [d.passive.display_name, ev.get("st", "none")])
 
 

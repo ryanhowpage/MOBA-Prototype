@@ -2115,9 +2115,6 @@ func passive_condition_met(p: PassiveData, target) -> bool:
 
 
 func _fire_passive(p: PassiveData, target) -> void:
-	if p.effect == "double_shot":
-		spellblade_time = p.duration
-		return
 	if p.effect == "heal_near_target":
 		_heal_near_target(p, target)
 		return
@@ -2203,6 +2200,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"mark_target":
 			if t_ok:
 				target.apply_mark(self, p.duration)
+		"double_shot":
+			double_shot_time = p.duration
 		"spellblade":
 			spellblade_time = p.duration
 		"shred_target":
@@ -2536,9 +2535,9 @@ func _release_attack(t) -> void:
 		# Melee attacks land inside super._release_attack; shots land later.
 		_empower_landing.append(empower_ability)
 		empower_ability = null
-	var double_shot: bool = not puppet and p != null and p.effect == "double_shot" and spellblade_time > 0.0 and is_instance_valid(t) and t.team != team
+	var double_shot: bool = not puppet and p != null and p.effect == "double_shot" and double_shot_time > 0.0 and is_instance_valid(t) and t.team != team
 	if double_shot:
-		spellblade_time = 0.0
+		double_shot_time = 0.0
 	super._release_attack(t)
 	if double_shot:
 		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
@@ -2566,7 +2565,7 @@ func _fire_second_shot(target_ref: WeakRef, p: PassiveData) -> void:
 	shot.follow_up = true
 	Game.world.add_child(shot)
 	shot.global_position = global_position + Vector3.UP * projectile_origin_height
-	Game.emit_fx("passive", self, null, {"target": t, "effect": "double_shot"})
+	Game.emit_fx("passive", self, null, {"target": t, "effect": "double_shot_fire", "dur": double_shot_time})
 
 
 # --------------------------------------------------------- level and death

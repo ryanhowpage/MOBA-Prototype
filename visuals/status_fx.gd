@@ -89,8 +89,6 @@ const FLAGS2 := {
 	# for its killer). Bit 11 of the Capcom/Accretor/Rover block, which they
 	# shipped without using.
 	"overclocked": [11, "overclock_time"],
-	# Armed next attack (Vigil and Beepis), including when a puppet enters vision.
-	"spellblade": [10, "spellblade_time"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.

@@ -305,7 +305,7 @@ static func play(ev: Dictionary) -> void:
 				elif ev.get("pe", "") == "double_shot":
 					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
 				elif ev.get("pe", "") == "double_shot_fire":
-					pu.set_meta("rhythm_until", 0.0)
+					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
 			AbilityFx.passive(ev)
 		"recall_depart":
 			RecallFx.depart(ev)

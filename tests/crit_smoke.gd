@@ -251,7 +251,7 @@ func _check_match() -> void:
 	mark.crit_chance = 0.0
 	mark._passive_event("ability_cast", null)
 	mark._release_attack(target)
-	_check(mark.spellblade_time == 0.0, "the first attack spends the charge on release")
+	_check(mark.double_shot_time == 0.0, "the first attack spends the charge on release")
 	mark.crit_chance = 1.0
 	mark._passive_event("ability_cast", null)
 	await get_tree().create_timer(mark.data.passive.second_shot_delay + 0.05).timeout
@@ -263,7 +263,7 @@ func _check_match() -> void:
 	_check(second != null and second.crit and _near(second.damage, 0.5 * mark._attack_damage_against(target) * Crits.attack_mult(mark)), "the delayed second round rolls its own kinetic crit at half strength")
 	if second != null:
 		second._process(3.0)
-	_check(mark.spellblade_time > 0.0, "a follow-up landing preserves the next cast's charge")
+	_check(mark.double_shot_time > 0.0, "a follow-up landing preserves the next cast's charge")
 	# Use an ordinary kinetic-damage spell to exercise the spell-crit rules.
 	var q := AbilityData.new()
 	q.damage_type = "kinetic"

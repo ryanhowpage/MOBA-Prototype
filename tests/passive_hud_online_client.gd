@@ -114,6 +114,13 @@ func _run() -> void:
 	print("== %s: %s (trigger %s, effect %s, count %d)" % [me.unit_name, p.display_name, p.trigger, p.effect, p.count])
 	_check(_world._hud != null and _world._hud.champ == me, "the HUD draws our own Voyager")
 
+	if p.effect == "double_shot":
+		me.order_level_ability("Q")
+		await _wait(0.5)
+		_check(me.cast("Q", me.global_position + Vector3.RIGHT), "Rail Spike casts to arm Courier's Rhythm")
+		await _wait(0.5)
+		_check(float(me.get_meta("rhythm_until", 0.0)) > Game.match_time, "the server shows Courier's Rhythm armed on our puppet")
+
 	# Attack enemy minions for up to 60 s (bots keep playing around us).
 	var counters := {}
 	var max_stacks := 0
