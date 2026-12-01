@@ -107,6 +107,10 @@ func _run() -> void:
 		_check(JungleAI.camp_kind(typed[k]) == k, "%s is known by its file" % k)
 		_check(is_equal_approx(_jungler.camp_bonus(typed[k]), float(tune.camp_bonus.get(k, 0.0))), "%s gets its bot_tuning bonus (%.1f s)" % [k, _jungler.camp_bonus(typed[k])])
 	var sentinel: JungleCamp = typed["overclock_sentinel_camp"]
+	# Compare the bonuses alone: every test camp due now (the real Sentinel
+	# first spawns at 1:30, later than plain camps).
+	for c in typed.values() + [plain]:
+		c._timer = 0.0
 	_check(_jungler._route_cost(sentinel) < _jungler._route_cost(plain), "the Sentinel routes ahead of a plain camp at the same spot")
 	for k in KINDS:
 		if k != "overclock_sentinel_camp":
