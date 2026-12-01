@@ -208,11 +208,26 @@ func _run() -> void:
 		me.cooldowns[k] = 0.0
 		me.mana = me.max_mana
 		var a: AbilityData = me.abilities[k]
+		var aim: Vector3 = me.global_position + Vector3(4, 0, 0)
+		# Targeted abilities (Beepis's Long Haul) need an enemy Voyager in
+		# reach and in sight: bring one over, and send it home afterwards.
+		var lent = null
+		if AbilityRunner.why_no_target(me, a, aim) != "":
+			# The last enemy Voyager: the death checks below use the first.
+			for u in Game.units:
+				if u.is_champion and u.alive and u.team != me.team:
+					lent = u
+			if lent != null:
+				_teleport(lent, aim)
+				await _wait(0.3)
 		heard = await _listen(func():
-			me.cast(k, me.global_position + Vector3(4, 0, 0)))
+			me.cast(k, aim))
 		var own := "champions/%s_%s" % [Audio.voice_id(me), k.to_lower()]
 		_check(heard.has(own), "casting %s (%s) plays %s's own sound %s" % [k, a.display_name, me.data.display_name, heard])
 		await _wait(1.0)
+		if lent != null and is_instance_valid(lent):
+			lent.hp = lent.max_hp
+			_teleport(lent, lent.spawn_point)
 
 	_teleport(me, me.spawn_point)
 	me.gold = 5000
