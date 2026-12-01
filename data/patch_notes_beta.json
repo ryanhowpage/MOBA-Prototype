@@ -13,7 +13,8 @@
 				"Deep Hook extends the shot by 1.5 m. Tidal Lock stuns the Voyager caught by the hook for 0.5 s.",
 				"Event Horizon starts at a 10% slow within 2.5 m and gains 5 percentage points each second, up to 25%. Leaving resets the slow.",
 				"Mass Shell grants 35% move speed that fades over 2.5 s.",
-				"Grav Well lingers for 1.5 s after impact and refreshes its slow on enemies inside."
+				"Grav Well lingers for 1.5 s after impact and refreshes its slow on enemies inside.",
+				"Network protocol 68 (was 67): update the game and the server together."
 			]
 		},
 		{
