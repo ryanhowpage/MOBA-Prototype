@@ -104,6 +104,12 @@ func _run() -> void:
 	var typed := {}
 	for k in KINDS:
 		typed[k] = _make_camp(k, spot)
+	if champ.level < tune.camp_bonus_level:
+		_check(_jungler.camp_bonus(typed["overclock_sentinel_camp"]) == 0.0, "no camp bonus before level %d: the opening clears the nearest camps" % tune.camp_bonus_level)
+	# Strong enough for any camp (no balance check here): level 9.
+	while champ.level < 9:
+		champ.gain_xp(200.0)
+	for k in KINDS:
 		_check(JungleAI.camp_kind(typed[k]) == k, "%s is known by its file" % k)
 		_check(is_equal_approx(_jungler.camp_bonus(typed[k]), float(tune.camp_bonus.get(k, 0.0))), "%s gets its bot_tuning bonus (%.1f s)" % [k, _jungler.camp_bonus(typed[k])])
 	var sentinel: JungleCamp = typed["overclock_sentinel_camp"]
@@ -139,9 +145,6 @@ func _run() -> void:
 				m.queue_free()
 		c.monsters = []
 		c.set_process(false)
-	# Strong enough for any camp (no balance check here): level 9.
-	while champ.level < 9:
-		champ.gain_xp(200.0)
 	Engine.time_scale = SPEED
 	for k in KINDS:
 		# Where the map places this kind on blue's side, once it does.

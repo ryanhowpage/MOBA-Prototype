@@ -234,8 +234,11 @@ static func camp_kind(c) -> String:
 	return c.data.resource_path.get_file().get_basename()
 
 
-## Seconds closer `c` counts as for routing (bot_tuning camp_bonus).
+## Seconds closer `c` counts as for routing (bot_tuning camp_bonus), from
+## bot_tuning camp_bonus_level on.
 func camp_bonus(c) -> float:
+	if champ.level < tune.camp_bonus_level:
+		return 0.0
 	return float(tune.camp_bonus.get(camp_kind(c), 0.0))
 
 
