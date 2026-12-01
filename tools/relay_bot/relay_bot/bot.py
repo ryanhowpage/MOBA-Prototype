@@ -21,7 +21,7 @@ from discord.ext import tasks
 
 from . import config as cfgmod
 from . import layout
-from .formatting import (build_announcement, entry_key, format_items, new_entries, patch_notes_text,
+from .formatting import (build_announcement, entry_key, format_items, new_entries, patch_notes_text, report_text,
                          scrub_mentions, split_post, with_ping)
 from .mailbox import MAX_ATTACH, Mailbox, scan_ops, scan_outbox
 from .store import Store
@@ -385,11 +385,16 @@ class RelayKeeper(discord.Client):
             newest = int(after.id)
             for src in sources:
                 async for m in src.history(after=after, limit=500, oldest_first=True):
-                    if m.author.bot:
+                    # In-game Bug report / Feedback posts come through a webhook
+                    # (author.bot is set on those too), so keep them; skip other bots.
+                    from_game = m.webhook_id is not None and bool(m.embeds)
+                    if m.author.bot and not from_game:
                         continue
                     newest = max(newest, m.id)
                     where = f" (thread: {src.name})" if src is not ch else ""
                     text = m.content.replace("\n", " / ").strip()
+                    if from_game:
+                        text = (text + " " + report_text([e.to_dict() for e in m.embeds])).strip()
                     files = " ".join(a.url for a in m.attachments)
                     day = m.created_at.strftime("%Y-%m-%d")
                     lines.setdefault(day, []).append(

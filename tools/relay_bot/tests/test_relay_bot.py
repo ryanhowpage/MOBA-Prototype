@@ -36,6 +36,16 @@ class FormatTests(unittest.TestCase):
         self.assertNotIn("<@123>", out)
         self.assertNotIn("@here", out)
 
+    def test_report_text(self):
+        embed = {"title": "Bug report", "description": "Shop froze\nafter buying @everyone",
+                 "fields": [{"name": "From", "value": "Willard"}, {"name": "CPU", "value": "x"},
+                            {"name": "Game version", "value": "0.1 (commit abc)"}]}
+        t = fm.report_text([embed])
+        self.assertTrue(t.startswith("[in-game Bug report] Shop froze / after buying"))
+        self.assertIn("From: Willard; Game version: 0.1 (commit abc)", t)
+        self.assertNotIn("CPU", t)
+        self.assertNotIn("@everyone", t)
+
     def test_split_post(self):
         text = "\n".join(f"- line {i} " + "x" * 50 for i in range(100))
         chunks = fm.split_post(text, 500)

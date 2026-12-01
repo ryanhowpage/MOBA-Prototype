@@ -8,7 +8,8 @@ extends Node
 ## sends a bug report with system info and checks what arrived (embed, mentions
 ## off, log.txt attached), checks the cooldown, a report without system info
 ## (plain JSON, no attachment), a failed send keeping the text, the message
-## cap, that the form fits 1280x720 and that Esc closes it.
+## cap, that the form fits 1280x720 and that Esc closes it. Also checks which
+## feedback.cfg an export bundles when the project folder has none.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 const PORT := 7803
@@ -129,7 +130,33 @@ func _press_send(form: FeedbackForm) -> void:
 	form._send.pressed.emit()
 
 
+## The export plugin's choice of feedback.cfg for builds made without one.
+func _check_export_config() -> void:
+	var dir := OS.get_user_data_dir().path_join("feedback_smoke")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var empty := dir.path_join("empty.cfg")
+	var good := dir.path_join("good.cfg")
+	var f := FileAccess.open(empty, FileAccess.WRITE)
+	f.store_string("[discord]\nwebhook_url=\"\"\n")
+	f.close()
+	f = FileAccess.open(good, FileAccess.WRITE)
+	f.store_string("[discord]\nwebhook_url=\"https://example.invalid/api/webhooks/1/x\"\n")
+	f.close()
+	var saved := OS.get_environment(FeedbackReport.EXPORT_CONFIG_ENV)
+	OS.unset_environment(FeedbackReport.EXPORT_CONFIG_ENV)
+	_check(FeedbackReport.export_config_path([dir.path_join("missing.cfg"), empty, good]) == good,
+		"export skips missing and empty feedback.cfg files and bundles one with a URL")
+	_check(FeedbackReport.export_config_path([empty]) == "", "export bundles nothing when no feedback.cfg has a URL")
+	OS.set_environment(FeedbackReport.EXPORT_CONFIG_ENV, good)
+	_check(FeedbackReport.export_config_path([]) == good, "%s points the export at a feedback.cfg" % FeedbackReport.EXPORT_CONFIG_ENV)
+	if saved == "":
+		OS.unset_environment(FeedbackReport.EXPORT_CONFIG_ENV)
+	else:
+		OS.set_environment(FeedbackReport.EXPORT_CONFIG_ENV, saved)
+
+
 func _run() -> void:
+	_check_export_config()
 	await _wait(0.5)
 	get_tree().root.size = SIZE
 	await _wait(0.3)
