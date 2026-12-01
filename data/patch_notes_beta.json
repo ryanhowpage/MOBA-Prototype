@@ -7,7 +7,8 @@
 			"notes": [
 				"New on The Spire: eight cover blocks on the flanks, two in each quarter of the map. They block movement and sight, so fights beside the lane have corners to juke round. Units walk round them.",
 				"New on The Spire: two flank camps of Drift jellies at mid, one on each side of the lane, the same walk from both bases. Each camp is 3 jellies (340 health; 24 gold and 60 XP each). They first spawn at 1:30 and respawn 1:30 after they are cleared. They sit inside the Spire Beacon's reveal ring, so the team holding the Beacon sees who takes them.",
-				"Bots on The Spire: at 3v3 and up, one bot on each team also farms the flank camps and heads back to the lane while they are down."
+				"Bots on The Spire: at 3v3 and up, one bot on each team also farms the flank camps and heads back to the lane while they are down.",
+				"Drift jellies (The Spire's flank camps and minor camps on the other maps) now have their own sounds: an electric sting when they attack, a bubbly spore pop when they die and a glassy chime when a camp spawns. Online too."
 			]
 		},
 		{
