@@ -33,6 +33,12 @@ var _root: Node3D
 var _mat: StandardMaterial3D
 var _col := Color(1.0, 0.42, 0.24)
 var _accent := Color.WHITE
+## Molten seam look (Molten Breach): scorched rock, a jagged glowing
+## fissure, a white-hot core line and rising sparks.
+var _seam := false
+var _core_mat: StandardMaterial3D
+var _scorch_mat: StandardMaterial3D
+var _embers: CPUParticles3D
 
 
 ## Makes a trail for `caster` from `from` to `to` and adds it to the world.
@@ -63,6 +69,9 @@ func _ready() -> void:
 	trails.append(self)
 	global_position = (a + b) * 0.5
 	_build_visual()
+	# Its own sound as it catches (Molten Breach's seam sizzle), if it has
+	# one; the online copy plays it too, so everyone who sees it hears it.
+	Audio.play_trail(caster, fx_style, global_position)
 
 
 func _exit_tree() -> void:
@@ -153,10 +162,37 @@ func _animate() -> void:
 	if _root == null:
 		return
 	var fade := clampf(minf(_time / 0.15, (duration - _time) / 0.5), 0.0, 1.0)
+	if _seam:
+		_animate_seam(fade)
+		return
 	_root.scale = Vector3(1.0, 1.0, 1.0) * maxf(fade, 0.01)
 	if _mat != null:
 		var flick := 0.25 * sin(_time * 17.0) if look == "burn" else 0.0
 		_mat.emission_energy_multiplier = (1.6 + flick + _flare * 4.0) * fade
+
+
+## The molten seam (FxCatalog.trail_look "seam"): it rips open along the
+## path in the first 0.15 s, glows white-hot, then cools from yellow toward
+## a dull orange crust as it runs out, flickering the whole time.
+func _animate_seam(fade: float) -> void:
+	var open := clampf(_time / 0.15, 0.0, 1.0)
+	_root.scale = Vector3(1.0, 1.0, maxf(open, 0.01))
+	var life := clampf(_time / maxf(duration, 0.1), 0.0, 1.0)
+	var flick := 0.3 * sin(_time * 19.0) + 0.15 * sin(_time * 31.0 + 1.3)
+	var cool := _col.lerp(Color(1.0, 0.45, 0.12), life * 0.7)
+	if _mat != null:
+		_mat.albedo_color = Color(cool, 0.55 * fade)
+		_mat.emission = cool
+		_mat.emission_energy_multiplier = (2.2 + flick + _flare * 4.0) * fade
+	if _core_mat != null:
+		var hot := _accent.lerp(cool, life)
+		_core_mat.albedo_color = Color(hot, fade)
+		_core_mat.emission = hot
+		_core_mat.emission_energy_multiplier = (4.0 * (1.0 - life * 0.6) + flick * 2.0 + _flare * 4.0) * fade
+	if _scorch_mat != null:
+		_scorch_mat.albedo_color.a = 0.7 * fade
+	if _embers != null:
+		_embers.emitting = fade > 0.3 and _time < duration - 0.4
 
 
 func _build_visual() -> void:
@@ -171,6 +207,9 @@ func _build_visual() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_root.rotation.y = atan2(dir.x, dir.z)
+	if FxCatalog.trail_look(fx_style, look) == "seam":
+		_build_seam(rec, tc, length)
+		return
 	var strip := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(width * 0.8, 0.04, length + width * 0.5)
@@ -211,3 +250,86 @@ func _build_visual() -> void:
 			m.material_override = DarkRelay.glow_mat(_accent, 2.6)
 			m.position = Vector3(x, pm2.size.y * 0.5, z)
 		_root.add_child(m)
+
+
+## Molten Breach's seam: the ground torn open along the charge. A dark
+## scorched band, a jagged fissure of molten metal down the middle in the
+## ability's color with a white-hot core line, slag crust chunks along the
+## edges, sparks spitting up the whole length, and the team edges.
+func _build_seam(rec: Dictionary, tc: Color, length: float) -> void:
+	_seam = true
+	var full := length + width * 0.4
+	# Scorched band.
+	var scorch := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = Vector3(width * 0.95, 0.02, full)
+	scorch.mesh = sm
+	_scorch_mat = StandardMaterial3D.new()
+	_scorch_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_scorch_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_scorch_mat.albedo_color = Color(0.08, 0.05, 0.03, 0.7)
+	scorch.material_override = _scorch_mat
+	scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scorch.position.y = 0.015
+	_root.add_child(scorch)
+	# The fissure: a zigzag of glowing segments, and a thin hot core on top.
+	_mat = DarkRelay.glow_mat(_col, 2.2)
+	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_core_mat = DarkRelay.glow_mat(_accent, 4.0)
+	_core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var segs := maxi(2, int(full / 0.55))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i(roundi(a.x * 10.0), roundi(a.z * 10.0)))
+	var prev := Vector3(0, 0, -full * 0.5)
+	for i in segs:
+		var z := -full * 0.5 + full * float(i + 1) / float(segs)
+		var x := 0.0 if i == segs - 1 else rng.randf_range(-0.22, 0.22) * width
+		var nxt := Vector3(x, 0, z)
+		var mid := (prev + nxt) * 0.5
+		var seg_len := prev.distance_to(nxt) + 0.08
+		var yaw := atan2(nxt.x - prev.x, nxt.z - prev.z)
+		for layer in 2:
+			var m := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(width * (0.32 if layer == 0 else 0.08), 0.03 + 0.02 * layer, seg_len)
+			m.mesh = bm
+			m.material_override = _mat if layer == 0 else _core_mat
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.position = Vector3(mid.x, 0.03 + 0.015 * layer, mid.z)
+			m.rotation.y = yaw
+			_root.add_child(m)
+		# Slag crust lumps flung to the sides of the cut.
+		if rng.randf() < 0.7:
+			var lump := MeshInstance3D.new()
+			var lm := BoxMesh.new()
+			var sz := rng.randf_range(0.08, 0.16)
+			lm.size = Vector3(sz, sz * 0.6, sz * 1.3)
+			lump.mesh = lm
+			lump.material_override = DarkRelay.glow_mat(_col.lerp(Color(1.0, 0.4, 0.1), 0.5), 1.2)
+			var side := -1.0 if rng.randf() < 0.5 else 1.0
+			lump.position = Vector3(mid.x + side * width * rng.randf_range(0.22, 0.4), sz * 0.3, mid.z)
+			lump.rotation = Vector3(rng.randf() * 0.6, rng.randf() * TAU, 0)
+			_root.add_child(lump)
+		prev = nxt
+	# Team edges down both sides (thick and bright for enemies).
+	for s in [-1.0, 1.0]:
+		var edge := MeshInstance3D.new()
+		var em := BoxMesh.new()
+		em.size = Vector3(0.06, 0.05, full)
+		edge.mesh = em
+		edge.material_override = DarkRelay.glow_mat(tc, 1.4 if AbilityFx.is_hostile(team) else 0.8)
+		edge.position = Vector3(s * width * 0.47, 0.04, 0)
+		_root.add_child(edge)
+	# Sparks spitting up from the whole seam.
+	var sp := AbilityFx.motif_spec(rec, "aura", 1.0)
+	sp["amount"] = clampi(int(full * 6.0), 12, 60)
+	sp["box"] = Vector3(width * 0.15, 0.02, full * 0.5)
+	sp["dir"] = Vector3.UP
+	sp["spread"] = 25.0
+	sp["speed"] = 3.2
+	sp["life"] = 0.6
+	sp["world"] = false
+	sp["col"] = _accent.lerp(_col, 0.4)
+	_embers = AbilityFx.particles(_root, sp)
+	_embers.position.y = 0.05
+	_embers.emitting = true

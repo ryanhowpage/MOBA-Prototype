@@ -1273,6 +1273,25 @@ def p_orbit_land(P):  # Lagrange, Transfer Orbit landing: a deep shock and ringi
     return space(mix(boom, ring, at(P["motif"](P, 1.0) * 0.3, 0.05)), P["tail"])
 
 
+def k_molten_breach(P, d):
+    """Shear's Molten Breach: the revved saw lets go. A motor roar lunging
+    forward, a grinding metal shriek as the blade cuts through, and a heavy
+    molten whoomp as the seam catches fire behind."""
+    n = int(SR * d)
+    x = np.linspace(0.0, 1.0, n, endpoint=False)
+    # Saw motor at full tilt, dropping as it bites.
+    motor_f = 150.0 * (1.0 + 0.25 * np.exp(-x * 6.0))
+    motor = lp2(osc(motor_f, shape="saw") + osc(motor_f * 1.5, shape="saw") * 0.5, 2200) * env(n, 0.005, 0.25, 0.4, 0.25) * 0.45
+    rush = k_dash(P, min(d, 0.5)) * 0.9
+    m = int(SR * 0.45)
+    shriek = fm(sweep(2400, 1500, 0.45), 1.33, 4.0) * env(m, 0.004, 0.12, 0.3, 0.2) * 0.22
+    grind = bandpass(noise(0.45), 2500, 9000) * (0.5 + 0.5 * (np.sin(phase(np.full(m, 38.0))) > 0)) * env(m, 0.005, 0.2, 0.3, 0.15) * 0.35
+    q = int(SR * 0.6)
+    whoomp = mix(drive(osc(sweep(120, 38, 0.6), shape="sine"), 2.5) * perc(q, decay=0.18) * 0.7,
+                 lp2(noise(0.6), sweep(2500, 400, 0.6)) * perc(q, decay=0.2) * 0.5)
+    return mix(drive(motor, 1.8), rush, at(shriek, 0.06), at(grind, 0.06), at(whoomp, 0.18))
+
+
 OWN_ABILITIES = {
     "lagrange": {"Q": (k_lockpoint, 0.7), "W": (k_coorbit, 0.6), "E": (k_mooring, 0.5), "R": (k_transfer, 1.1)},
     "coil": {"Q": (k_spin, 0.5), "W": (k_slam, 0.6)},
@@ -1288,6 +1307,8 @@ OWN_ABILITIES = {
     "sable": {"R": (k_nightfall, 0.8)},
     "ferrite": {"E": (k_dash, 0.5), "R": (k_slam_magnet, 0.8)},
     "redshift": {"E": (k_blink, 0.38), "R": (k_light_delay, 0.9)},
+    # Molten Breach: a revved saw ramming through (the rev itself is charge.py).
+    "shear": {"R": (k_molten_breach, 0.75)},
 }
 
 
@@ -1643,13 +1664,33 @@ def p_shell_speed(P):  # Monolith, Mass Shell speed: a heavy body lurching forwa
     return space(mix(push, whoosh, thrust), P["tail"] * 0.5)
 
 
+def p_molten_seam(P):  # Shear, Molten Breach's seam: molten metal hissing and popping as it cools
+    d = 2.2
+    n = int(SR * d)
+    x = np.linspace(0.0, 1.0, n, endpoint=False)
+    hiss = bandpass(noise(d), 3000, 9000) * (0.6 + 0.4 * np.sin(phase(np.full(n, 6.0))) ** 2)
+    hiss *= env(n, 0.03, 0.3, 0.6, 0.9) * 0.45
+    roar = lp2(noise(d), 500) * env(n, 0.02, 0.4, 0.4, 0.8) * 0.5
+    pops = np.zeros(n)
+    t = 0.02
+    k = int(SR * 0.03)
+    while t < d - 0.05:
+        i = int(t * SR)
+        pop = bandpass(noise(0.03), 1500, 7000) * perc(k, decay=0.006)
+        pops[i:i + k] += pop[: n - i] * (1.0 - 0.6 * t / d)
+        t += 0.05 + rng.uniform(0.0, 0.12) + 0.08 * t / d
+    tone = fm(np.full(n, 70.0), 1.33, 0.8) * env(n, 0.02, 0.3, 0.3, 0.6) * 0.2
+    return space(mix(hiss, roar, pops * 0.6, tone) * np.clip((1.0 - x) * 4.0, 0.0, 1.0), P["tail"])
+
+
 # Sounds written at a lower peak than the rest (so they sit under combat).
 QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "monolith_horizon_tick_3": 0.38, "monolith_horizon_tick_4": 0.42,
-         "monolith_q_hum": 0.42}
+         "monolith_q_hum": 0.42, "shear_r_trail": 0.5}
 
 
 PASSIVES = {
+    "shear": {"r_trail": p_molten_seam},
     "lagrange": {"land": p_orbit_land},
     "equinox": {"parry": p_parry},
     "parsec": {"land": p_land, "passive_dash_guard": p_dash_guard},
