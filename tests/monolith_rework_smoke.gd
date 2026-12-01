@@ -95,14 +95,14 @@ func run() -> void:
 	var srv := DedicatedServer.new()
 	srv._on_world_child(field)
 	var effects := srv._effects_for(2, mon.team, srv._collect_effects())
-	check(effects.size() == 1 and effects[0].k == "field" and effects[0].dur == 1.5 and effects[0].team == mon.team and effects[0].st == "monolith:Q", "server sends the well position, team, lifetime and recipe")
+	check(effects.size() == 1 and effects[0].k == "field" and effects[0].dur == 1.5 and effects[0].team == mon.team and effects[0].st == "monolith:Q/well", "server sends the well position, team, lifetime and recipe")
 	srv.free()
 	var hp := near.hp
 	near.slow_time = 0.0
 	near.stun_time = 0.0
 	field._process(0.6)
 	check(field.ability.duration == 1.5 and near.slow_time > 0.0 and near.hp == hp and near.stun_time == 0.0, "lingering well refreshes slow without repeating damage or stun")
-	check(field.fx_style == "monolith:Q" and events.any(func(ev): return ev.e == "monolith_cue" and ev.st == "q_hum"), "well carries its network visual style and hum")
+	check(field.fx_style == "monolith:Q/well" and events.any(func(ev): return ev.e == "monolith_cue" and ev.st == "q_hum"), "well carries its network visual style and hum")
 	field._process(0.91)
 	check(field.is_queued_for_deletion(), "well expires at 1.5 seconds")
 	var heard: Array[String] = []

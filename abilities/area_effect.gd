@@ -102,7 +102,7 @@ func _explode() -> void:
 		lingering.stun_duration = 0.0
 		var field := FieldEffect.new()
 		field.setup(caster, 0.0, lingering)
-		field.fx_style = fx_style
+		field.fx_style = fx_style + "/well"
 		get_parent().add_child(field)
 		field.global_position = global_position
 		Game.emit_fx("monolith_cue", caster, global_position, {"fx_key": "q_hum"})
