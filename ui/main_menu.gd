@@ -138,6 +138,9 @@ func _ready() -> void:
 	_status.text = notice
 	notice = ""
 	_setup_net.call_deferred()
+	# F3 playtest notes Discord hasn't had yet (saved offline, or before
+	# they were sent) go out now (core/playtest_relay.gd).
+	PlaytestRelay.kick(get_tree())
 
 
 func _setup_net() -> void:

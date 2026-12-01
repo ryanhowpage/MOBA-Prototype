@@ -650,7 +650,9 @@ func playtest_note_open() -> bool:
 
 
 ## Online the note goes to the server, which adds the player, Voyager, map
-## and match time and saves it; offline it is saved on this computer.
+## and match time and saves it. Either way it is also saved on this computer
+## and posted to the Discord feedback channel (core/playtest_relay.gd), which
+## retries at the next launch if it couldn't send.
 func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 	_last_note_ms = Time.get_ticks_msec()
 	var details := {
@@ -660,8 +662,9 @@ func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 	if online:
 		var net := DedicatedServer.instance(get_tree())
 		if net.is_client():
-			net.send_playtest_note(text, jpg, details)
+			net.send_playtest_note(text, jpg, details.duplicate())
 			notice("Sending your playtest note...", DarkRelay.UI_LINE)
+			_save_note_copy(text, details, jpg, "online match")
 		else:
 			notice("Not connected: the playtest note wasn't sent.", Color(1.0, 0.6, 0.5))
 		return
@@ -676,8 +679,25 @@ func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 	var path := PlaytestReports.save(text, details, jpg)
 	if path == "":
 		notice("Couldn't save the playtest note.", Color(1.0, 0.6, 0.5))
+	elif FeedbackReport.webhook_url() != "":
+		notice("Playtest note saved and sent to the team.", DarkRelay.UI_LINE)
+		PlaytestRelay.kick(get_tree())
 	else:
 		notice("Playtest note saved in %s" % ProjectSettings.globalize_path(path.get_base_dir()), DarkRelay.UI_LINE)
+
+
+## Online: this computer's copy of a note the server also saves, so it can be
+## posted to Discord with what the client knows.
+func _save_note_copy(text: String, details: Dictionary, jpg: PackedByteArray, phase: String) -> void:
+	details["Player"] = PlayerProfile.player_name()
+	if champ != null and is_instance_valid(champ):
+		details["Voyager"] = champ.data.display_name
+		details["Team"] = Game.team_name(champ.team)
+	details["Map"] = Game.map_name()
+	details["Match time"] = PlaytestReports.clock_text(Game.match_time)
+	details["Phase"] = "post-game" if Game.game_over else phase
+	if PlaytestReports.save(text, details, jpg) != "":
+		PlaytestRelay.kick(get_tree())
 
 
 ## True while a button pressed on the minimap is still held (looking or
