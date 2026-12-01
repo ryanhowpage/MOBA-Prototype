@@ -255,7 +255,14 @@ func _think_lane(hp_ratio: float) -> void:
 	# to its tower before anyone gets hurt.
 	if _outmatched_here():
 		note = "fall_back"
-		champ.order_move(_tower_hold())
+		var th := _tower_hold()
+		# Already there and still far behind: the tower is lost, not it too.
+		if tune.give_up_tower_odds > 0.0 and Game.flat_dist(champ.global_position, th) <= 5.0 \
+				and _enemy_valid() and _odds_at(champ.global_position, tune.fall_back_range, enemy.team) * temperament < tune.give_up_tower_odds:
+			note = "give_up_tower"
+			_retreat()
+			return
+		champ.order_move(th)
 		return
 	# Losing the fight around it: walk out before it gets low (unless the
 	# enemy is about to die to it).

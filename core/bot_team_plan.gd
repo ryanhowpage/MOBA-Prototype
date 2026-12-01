@@ -38,6 +38,9 @@ var target_structure = null
 var _push_since := -INF
 ## When it last had the numbers for a push.
 var _push_called_at := -INF
+## Drone packs and gate wins it has counted, and when the last one came.
+var _objectives_taken := 0
+var _objective_taken_at := -INF
 ## Champions sent to the objective.
 var squad: Array = []
 ## Visible enemy champions near the objective at the last update.
@@ -192,6 +195,10 @@ func _pick_push(tune: BotTuning) -> bool:
 	# A push called on numbers carries on for push_hold_seconds after the
 	# enemy is back up, so the wave it built still reaches the tower.
 	var carry: bool = Game.match_time - _push_called_at <= tune.push_hold_seconds
+	# An objective just taken (drone pack, gate win, Beacon waves on the way)
+	# is a lead to spend on a tower, not on more farm.
+	if _took_objective(tune):
+		carry = true
 	if adv >= need:
 		_push_called_at = Game.match_time
 	elif not ((late or carry or _level_lead(tune)) and adv >= 0):
@@ -219,6 +226,29 @@ func _pick_push(tune: BotTuning) -> bool:
 		target_structure = best[1]
 	pos = target_structure.global_position
 	return true
+
+
+## True while a neutral objective its team took should be turned into a
+## push: the Spire Beacon's empowered waves are still coming, or it took a
+## Salvage drone pack or won the Relay gate within tune.objective_push_seconds.
+func _took_objective(tune: BotTuning) -> bool:
+	if tune.objective_push_seconds <= 0.0:
+		return false
+	var beacon = Game.reactor()
+	if beacon != null and team < beacon.waves_left.size() and beacon.waves_left[team] > 0:
+		return true
+	var ts = Game.team_systems
+	if ts == null:
+		return false
+	var taken := 0
+	if team < ts.packs_taken.size():
+		taken += int(ts.packs_taken[team])
+	if team < ts.gate_wins.size():
+		taken += int(ts.gate_wins[team])
+	if taken > _objectives_taken:
+		_objectives_taken = taken
+		_objective_taken_at = Game.match_time
+	return Game.match_time - _objective_taken_at <= tune.objective_push_seconds
 
 
 ## True from tune.lead_push_minute on while its team is ahead: its Voyagers'

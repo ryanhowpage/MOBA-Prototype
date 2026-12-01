@@ -46,6 +46,10 @@ static var _cached: BotTuning = null
 ## 0 range: off.
 @export var fall_back_range := 13.0
 @export var fall_back_odds := 0.62
+## Already at that tower and the odds (tower included) still below this: the
+## tower can't be held, so it gives it up and walks home instead of dying
+## under it. 0: it stays.
+@export var give_up_tower_odds := 0.45
 @export_group("Lane pressure")
 ## Two-team maps: a healthy bot shoves its wave (hits the lowest minions and
 ## walks level with its front minion) instead of waiting for last hits while
@@ -204,6 +208,10 @@ static var _cached: BotTuning = null
 ## A push called on numbers carries on this long after the enemy is back up
 ## (while the numbers stay even).
 @export var push_hold_seconds := 25.0
+## After its team takes a Salvage drone pack or wins the Relay gate it
+## groups to push for this long while the numbers are even (on The Spire:
+## while the Beacon's stronger waves are still coming). 0: off.
+@export var objective_push_seconds := 45.0
 ## Following a push call, bots shove the wave (hit every minion, walk level
 ## with their front minion) instead of only last-hitting.
 @export var push_shoves := true
