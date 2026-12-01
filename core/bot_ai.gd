@@ -2839,7 +2839,9 @@ func _team_bots() -> Array:
 ## team there while the odds allow (its team backs off when they don't),
 ## and otherwise takes the objective. Returns true while it is busy with it.
 func _try_objective(hp_ratio: float) -> bool:
-	if Game.team_systems == null or champ.carried_cell != null:
+	# The Spire has no team systems but its bots still group (BotTeamPlan):
+	# for its Beacon, to defend and to push.
+	if (Game.team_systems == null and (Game.lanes.size() > 1 or Game.practice != null)) or champ.carried_cell != null:
 		return false
 	var plan := BotTeamPlan.for_team(champ.team)
 	plan.update(_team_bots())

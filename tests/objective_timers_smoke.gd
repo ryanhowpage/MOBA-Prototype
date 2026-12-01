@@ -7,8 +7,8 @@ extends Node
 ## team that cleared it (or saw it fall) gets the timer; Salvage drones and
 ## the reforming Relay gate show for everyone; the HUD panel draws them; the
 ## server sends the list in the private state and the client keeps it.
-## The Delta (3v3v3): one major camp per team, named by team. The Spire: no
-## objectives, so the panel stays empty. Prints PASS/FAIL lines; exits 1 on
+## The Delta (3v3v3): one major camp per team, named by team. The Spire: the
+## Spire Beacon only. Prints PASS/FAIL lines; exits 1 on
 ## any failure.
 
 var _failures := 0
@@ -194,6 +194,8 @@ func _spire() -> void:
 	print("\n== The Spire")
 	await _load_match(MatchSetup.Mode.CLASSIC, 1)
 	_check(Game.map_id == MatchSetup.MAP_SPIRE, "a 1v1 plays The Spire (%s)" % Game.map_id)
-	_check(ObjectiveTimers.known(Game.TEAM_BLUE).is_empty(), "no objectives on The Spire")
+	var known := ObjectiveTimers.known(Game.TEAM_BLUE)
+	_check(known.size() == 1 and known[0]["kind"] == "reactor" and known[0]["name"] == "Spire Beacon", "The Spire's one objective is the Spire Beacon (%s)" % str(known))
 	var panel := _panel()
-	_check(panel != null and panel.entries().is_empty(), "so the panel stays empty")
+	await _frames(2)
+	_check(panel != null and panel.entries().size() == 1, "so the panel shows it")

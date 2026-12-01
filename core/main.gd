@@ -199,6 +199,9 @@ func _to_main_menu() -> bool:
 func _physics_process(delta: float) -> void:
 	if Game.game_over or not _started:
 		return
+	# The Spire's Beacon: no team systems there to tick it.
+	if Game.team_systems == null and Game.reactor() != null:
+		Game.reactor().tick(delta)
 	_wave_timer -= delta
 	if _wave_timer <= 0.0:
 		_wave_timer = WAVE_INTERVAL
@@ -341,6 +344,9 @@ func _spawn_wave() -> void:
 		var mults := {}
 		if Game.team_systems != null:
 			Game.team_systems.take_reinforced_wave(team, mults)
+		elif Game.reactor() != null:
+			# The Spire's Beacon empowers its holder's next waves.
+			Game.reactor().take_wave(team, mults)
 		for li in Game.lanes.size():
 			# Triangle: each base sends waves down its own two lanes only.
 			if not Game.lanes[li].has_team(team):

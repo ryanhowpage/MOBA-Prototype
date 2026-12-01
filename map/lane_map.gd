@@ -82,6 +82,7 @@ static func build(parent: Node3D) -> Dictionary:
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 		lane.structures[t] = [result[t]["outer"], result[t]["inner"]]
 	result["lanes"] = [lane]
+	_beacon(parent, result)
 	Game.lanes = [lane]
 	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)
 	Game.floor_size = FLOOR_SIZE
@@ -115,6 +116,22 @@ static func _brush(parent: Node3D) -> void:
 	root.name = "SpireBrush"
 	parent.add_child(root)
 	Terrain._clouds(root, clouds)
+
+
+## The Spire Beacon (Game.mode_rules().reactor, data/spire_beacon.tres): a
+## capture objective at mid-lane, where the waves meet. Main ticks it, since
+## The Spire has no team systems. Also marks it as a pit for the minimap.
+static func _beacon(parent: Node3D, result: Dictionary) -> void:
+	var rules: ReactorRules = Game.mode_rules().reactor
+	if rules == null:
+		return
+	var beacon := CaptureReactor.new()
+	beacon.name = "SpireBeacon"
+	beacon.setup(rules)
+	parent.add_child(beacon)
+	beacon.global_position = Vector3.ZERO
+	result["reactor"] = beacon
+	result["pits"] = {"reactor": Vector3.ZERO, "radius": rules.radius}
 
 
 ## The Spire's edge: the same plated rim wall as Relay Prime's (Terrain.rim_wall)

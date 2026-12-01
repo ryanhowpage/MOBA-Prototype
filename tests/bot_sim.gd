@@ -29,7 +29,7 @@ extends Node
 ##   within 12 m of its center, 3+ of them engaged.
 ## - objective fight: a skirmish centered within 18 m of a live neutral
 ##   objective (Salvage drones up, the Relay gate open or fighting, a major
-##   camp up) or inside the Relay arena.
+##   camp up, the Reactor or Spire Beacon open) or inside the Relay arena.
 ## - objective contest: both teams with a living champion within 16 m of a
 ##   live neutral objective at once (one per objective spawn), fight or not.
 
@@ -226,6 +226,10 @@ func _live_objectives() -> Array:
 			out.append({"key": "gate%d" % (ts.gate_wins[0] + ts.gate_wins[1]) + ts.gate_state, "pos": pits.get("relay", Vector3.ZERO)})
 		if ts.gate_state == "fight" and ts.arena != null:
 			out.append({"key": "arena%d" % (ts.gate_wins[0] + ts.gate_wins[1]), "pos": ts.arena.global_position})
+	# The capture objective (The Delta's Reactor, The Spire's Beacon) while open.
+	var r := Game.reactor()
+	if r != null and r.state == "ready":
+		out.append({"key": "reactor%d" % (r.captures[0] + r.captures[1] + r.captures[2]), "pos": r.global_position})
 	for c in Game.map_info.get("camps", []):
 		if is_instance_valid(c) and c.is_major and c.is_alive():
 			out.append({"key": "major%d@%d" % [c.get_instance_id(), int(c.get_meta("spawns", 0))], "pos": c.global_position})
@@ -397,7 +401,7 @@ func _report(wall_s: float) -> String:
 				converted += 1
 				break
 
-	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0}
+	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0, "reactor": 0}
 	for k in _contested:
 		for kind in contests:
 			if String(k).begins_with(kind):
@@ -433,6 +437,7 @@ func _report(wall_s: float) -> String:
 		"gate_wins": ts.gate_wins if ts != null else [],
 		"drone_packs_spawned": ts.drone_packs_spawned if ts != null else 0,
 		"jungle_time": _jungle_time,
+		"reactor_captures": Game.reactor().captures.slice(0, nt) if Game.reactor() != null else [],
 		"structures_lost": _structures_lost.slice(0, nt),
 		"first_structure_min": snappedf(_first_structure / 60.0, 0.1) if _first_structure >= 0.0 else -1,
 		"structures_left": structures_left,

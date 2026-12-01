@@ -7,6 +7,14 @@ extends Resource
 ## Edit data/reactor_rules.tres to retune.
 
 @export var display_name := "Reactor"
+## Where it stands, for the feed line when it opens ("at the center").
+@export var where := "at the center"
+## How it looks: "reactor" (The Delta's caged column) or "beacon" (The
+## Spire's mast with halo rings and a light beam for its holder).
+@export_enum("reactor", "beacon") var look := "reactor"
+## Sounds (audio/sfx/<name>.wav) when it opens and when a team captures it.
+@export var open_sound := "relay_gate_spawn"
+@export var captured_sound := "relay_gate_taken"
 ## Match time at which the reactor first opens.
 @export var open_seconds := 480.0
 ## Radius of the capture ring, in meters.
@@ -29,3 +37,6 @@ extends Resource
 @export var waves := 3
 @export var minion_hp_mult := 1.35
 @export var minion_damage_mult := 1.35
+## While the captor holds it (until it opens again), enemy units within this
+## many meters of it are revealed. 0: no reveal.
+@export var reveal_radius := 0.0
