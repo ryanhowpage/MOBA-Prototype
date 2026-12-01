@@ -112,6 +112,7 @@ const MONSTER_MIX := {
 	"monster_aggro": [-5.0, 0.03, 2], "monster_death": [-3.0, 0.05, 3],
 	"monster_spawn": [-6.0, 0.02, 2], "monster_pulse": [-3.0, 0.03, 2],
 	"monster_scatter": [-6.0, 0.06, 2], "monster_overclock": [-3.0, 0.0, 1],
+	"monster_frenzy": [-6.0, 0.04, 2],
 }
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",
@@ -495,7 +496,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"stunned":
 			if _heard(unit):
 				play_at("stun_hit", pos)
-		"monster_aggro", "sentinel_pulse", "scout_scatter", "overclock_granted":
+		"monster_aggro", "monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted":
 			play_camp_event(kind, unit, pos)
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
@@ -765,18 +766,21 @@ func play_net_event(ev: Dictionary) -> void:
 			play_charge(u, str(ev.get("key", "")))
 		"charge_end":
 			stop_charge(u)
-		"monster_aggro", "sentinel_pulse", "scout_scatter", "overclock_granted":
+		"monster_aggro", "monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted":
 			play_camp_event(ev.get("e", ""), u, pos)
 
 
 ## The Relay Prime camp events (offline from Game.fx, online from the
-## server): a monster spawning or noticing its attacker, the Sentinel's
+## server): a monster spawning or noticing its attacker, the Raider pack's
+## Pack Frenzy stacking up, the Sentinel's
 ## Overclock pulse, a Scrap scout's scatter dash, and the Overclock buff
 ## landing on a Voyager (heard by everyone who sees them).
 func play_camp_event(kind: String, unit, pos: Vector3) -> void:
 	match kind:
 		"monster_aggro":
 			play_monster(unit, "aggro", pos)
+		"monster_frenzy":
+			play_monster(unit, "frenzy", pos)
 		"sentinel_pulse":
 			play_monster(unit, "pulse", pos)
 		"scout_scatter":

@@ -4,7 +4,8 @@ Run from anywhere:  python3 tools/sfx_gen/monsters.py <repo root> [name ...]
 
 Files: <model>_<slot>.wav for the models "sentinel" (Overclock Sentinel),
 "raider" (Raider pack) and "scrap_scout" (Scrap scouts), slots attack, hit,
-aggro, death and spawn, plus overclock_granted.wav (the Sentinel's buff
+aggro, death and spawn, plus sentinel_pulse, raider_frenzy, scrap_scout_scatter and
+overclock_granted.wav (the Sentinel's buff
 landing on whoever killed it). core/audio.gd plays them by model id and
 falls back to the generic creature sounds when a file is missing.
 
@@ -200,6 +201,17 @@ def raider_spawn():
     draw = bandpass(noise(0.3), 3000, 7000) * np.sin(np.linspace(0, np.pi, n_of(0.3))) * 0.35
     ring = clank(880, 0.4, 2.5, 0.12) * 0.35
     return space(mix(eng, at(draw, 0.55), at(ring, 0.75)), 0.2)
+
+
+@sfx
+def raider_frenzy():
+    # Pack Frenzy: the engine redlines with a crushed snarl.
+    d = 0.55
+    n = n_of(d)
+    rev = osc(sweep(80, 260, d), shape="saw") * env(n, 0.02, 0.1, 0.8, 0.12)
+    rev = crush(drive(lp2(rev, 1500) * 1.6, 3.0), 5, 2) * 0.55
+    snarl = bandpass(noise(d), 600, 2500) * (0.5 + 0.5 * np.sin(phase(np.full(n, 28.0)))) * env(n, 0.05, 0.1, 0.6, 0.15) * 0.4
+    return space(mix(rev, snarl), 0.18)
 
 
 # ----------------------------------------------------------- Scrap scout

@@ -25,7 +25,7 @@ static var _smoke: Texture2D
 ## sparks. Scrap scouts: rust orange with a pale-blue electrical fizz.
 const SENTINEL := Color("FF9A3C")
 const SENTINEL_CORE := Color("FFE2A8")
-const RAIDER := Color("FF4A2A")
+const RAIDER := Color("FF6A2B")  # RaiderModel.EMBER
 const RAIDER_STEEL := Color("D8DEE8")
 const SCOUT := Color("FFA040")
 const SCOUT_ARC := Color("7FE3FF")
@@ -315,18 +315,19 @@ static func prime_color(id: String) -> Color:
 
 
 ## The model id a monster draws with: its camp's override, else its own
-## (`model_id` on online puppets, `_model_id` offline). "" for non-monsters.
+## (Monster.model_id()). "" for non-monsters.
 static func model_of(u) -> String:
 	if u == null or not is_instance_valid(u) or not u.get("is_monster"):
 		return ""
+	# Monster.model_id() (camp override, else its data's; online the
+	# server's snapshot sets it on puppets).
+	if u.has_method("model_id"):
+		return str(u.model_id())
 	var camp = u.get("camp")
 	if camp != null and is_instance_valid(camp) and str(camp.get("model_id")) != "":
 		return str(camp.model_id)
-	for key in ["model_id", "_model_id"]:
-		var v = u.get(key)
-		if v != null and str(v) != "":
-			return str(v)
-	return ""
+	var v = u.get("_model_id")
+	return str(v) if v != null else ""
 
 
 ## The death burst for effect `id` at `pos`, sized by the unit's `size` (its

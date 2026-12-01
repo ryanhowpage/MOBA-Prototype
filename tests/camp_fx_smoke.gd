@@ -12,7 +12,7 @@ extends Node
 
 const IDS := ["sentinel", "raider", "scrap_scout"]
 const EVENTS := ["attack", "hit", "aggro", "death", "spawn"]
-const EXTRA := ["sentinel_pulse", "scrap_scout_scatter", "overclock_granted"]
+const EXTRA := ["sentinel_pulse", "raider_frenzy", "scrap_scout_scatter", "overclock_granted"]
 
 var _failures := 0
 var _heard: Array = []
