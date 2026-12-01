@@ -30,6 +30,12 @@ extends Node
 ## fight or late in the match. Fighting: it focuses the enemy it can kill
 ## fastest (and its allies are already hitting), trades when an enemy goes
 ## for a last hit, and walks out of fights its side is losing.
+##
+## Playing for the core (data/bot_tuning.tres, Lane pressure and Pushing): it
+## shoves its wave when the enemy laner is away or on a push call, hits a
+## tower before the minions when nobody can stop it, presses hurt and
+## recalling enemies, falls back to its tower from a fight it can't win
+## where it stands, and recalls only once clear of enemy minions and Voyagers.
 
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
