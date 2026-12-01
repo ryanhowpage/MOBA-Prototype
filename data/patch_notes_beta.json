@@ -11,7 +11,7 @@
 		},
 		{
 			"date": "2026-12-01",
-			"title": "Shop Undo after a vision item is deployed",
+			"title": "Bug fix: Undo no longer refunds a deployed Null Buoy or Sweep Flare",
 			"notes": ["Deploying a Null Buoy or Sweep Flare now closes the shop Undo history, just like drinking an injector."]
 		},
 		{
