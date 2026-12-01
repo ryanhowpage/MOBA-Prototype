@@ -231,6 +231,13 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 			c.side = t
 			c.cell_kind = layout.major_camp_cells[i] if i < layout.major_camp_cells.size() else ""
 			camps.append(c)
+		# Extra camps (Overclock Sentinel, Raider pack, Scrap scouts) in the
+		# strips outside the old side lanes; a buff camp gives a timed buff.
+		for i in mini(layout.extra_camps.size(), layout.extra_camp_data.size()):
+			if layout.extra_camp_data[i] != null:
+				var c := _camp(parent, layout.world(layout.extra_camps[i], t), layout.extra_camp_data[i], false)
+				c.side = t
+				camps.append(c)
 	result["camps"] = camps
 
 	Game.map_info = result
