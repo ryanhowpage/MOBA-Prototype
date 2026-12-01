@@ -162,6 +162,14 @@ func _match_checks() -> void:
 	_check(is_equal_approx(mon.max_hp, d.max_hp) and is_equal_approx(mon.attack_damage, d.attack_damage), "it has the data's health and damage")
 	_check(mon.unit_name == "Overclock Sentinel", "it is named Overclock Sentinel")
 
+	_check(CampIcons.id_of(camp) == "sentinel", "the minimap knows the camp as a Sentinel (amber cog icon)")
+	var canvas := Control.new()
+	add_child(canvas)
+	canvas.draw.connect(func(): CampIcons.draw(canvas, Vector2(10, 10), camp))
+	canvas.queue_redraw()
+	await _frames(2)
+	canvas.queue_free()
+
 	print("\n== Overclock pulse")
 	champ.global_position = mon.global_position + Vector3(0, 0, 1.6)
 	champ.hp = champ.max_hp

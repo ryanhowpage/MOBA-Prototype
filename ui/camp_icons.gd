@@ -12,6 +12,8 @@ extends RefCounted
 const RAIDER := Color("FF6A2B")
 ## Scrap scouts' amber, the same as their sensor eyes (ScrapScoutModel.SENSOR).
 const SCOUT := Color("FFA040")
+## The Overclock Sentinel's hot amber, the same as its core (SentinelModel.OVERCLOCK).
+const SENTINEL := Color("FF9A3C")
 
 
 ## The model id a camp's icon is chosen by, or "" if unknown.
@@ -36,6 +38,8 @@ static func draw(canvas: CanvasItem, c: Vector2, camp) -> void:
 			_scout(canvas, c, up)
 		"raider":
 			_raider(canvas, c, up)
+		"sentinel":
+			_sentinel(canvas, c, up)
 		_:
 			var r := 3.0 if camp.is_major else 2.0
 			if up:
@@ -68,3 +72,23 @@ static func _raider(canvas: CanvasItem, c: Vector2, up: bool) -> void:
 	else:
 		for l in [a, b]:
 			canvas.draw_line(l[0], l[1], Color(RAIDER, 0.4), 1.0)
+
+
+## The Overclock Sentinel (buff camp): a six-toothed amber cog with a dark
+## hub, a size up from the other camps so the buff reads first.
+static func _sentinel(canvas: CanvasItem, c: Vector2, up: bool) -> void:
+	var pts := PackedVector2Array()
+	for i in 24:
+		# Each tooth: two points out at the tip, two in at the root.
+		var a := TAU * (float(i) - 0.5) / 24.0
+		var r := 5.0 if (i % 4) in [0, 1] else 3.6
+		pts.append(c + Vector2(cos(a), sin(a)) * r)
+	if up:
+		canvas.draw_colored_polygon(pts, Color(SENTINEL, 0.95))
+		var ring := pts.duplicate()
+		ring.append(ring[0])
+		canvas.draw_polyline(ring, Color(DarkRelay.VOID, 0.8), 1.0)
+		canvas.draw_circle(c, 1.5, Color(DarkRelay.VOID, 0.9))
+	else:
+		pts.append(pts[0])
+		canvas.draw_polyline(pts, Color(SENTINEL, 0.4), 1.0)

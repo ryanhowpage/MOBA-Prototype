@@ -27,7 +27,9 @@
 				"The minimap marks Scrap scouts camps with an amber chevron (faint outline while the camp is down).",
 				"The Raider pack shows on the minimap as two crossed ember cleavers (a faint outline while it waits to come back).",
 				"New: the Overclock Sentinel, a buff camp on Relay Prime's outer strips (one per side). It's a stocky derelict guard construct with an amber overclocked core: 1500 health, 36 damage, and every 4th hit it slams the ground in an Overclock pulse that hurts everyone within 3 m after a short wind-up (step out of the ring to dodge it). First spawn 1:30, back 2:30 after it falls.",
-				"Killing the Overclock Sentinel gives the Voyager who lands the last hit Overclock for 90 s: +15% attack speed and +15 ability haste. A pet's kill counts for its Voyager. Killing it again refreshes the timer, and the buff ends if you die. It shows on you as an amber aura, online too."
+				"Killing the Overclock Sentinel gives the Voyager who lands the last hit Overclock for 90 s: +15% attack speed and +15 ability haste. A pet's kill counts for its Voyager. Killing it again refreshes the timer, and the buff ends if you die. It shows on you as an amber aura, online too.",
+				"The minimap marks the Overclock Sentinel with an amber cog, a size bigger than the other camps (a faint outline while it waits to come back).",
+				"Bug fix: the jungle bot test assumed every new camp first spawns at 1:00, so it failed once the real Overclock Sentinel (1:30) landed. Bots themselves were unaffected."
 			]
 		},
 		{
