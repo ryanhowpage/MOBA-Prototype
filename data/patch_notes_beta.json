@@ -3,6 +3,20 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bot training: play for the core",
+			"notes": [
+				"Bots now play to end the game. A team that is ahead in levels or gold groups up and pushes a lane instead of farming its lead, and after a kill the push carries on for a while even once the enemy is back up.",
+				"On a push, bots shove the wave to the tower and hit the tower first while their minions tank it. With no enemy Voyager near, a bot in reach of a tower hits it before going for last hits, and a group finishes off a low tower together.",
+				"Bots read fights better. A bot that is outnumbered or outmatched where it stands walks back to its tower instead of waiting by the wave, and a bot stays in a fight it is winning for longer.",
+				"Bots finish kills: they go all in from a little farther away, keep chasing a hurt enemy who walks away from a lost trade, and attack an enemy who recalls in the open.",
+				"Bots recall smarter: they walk away from enemy minions and enemy Voyagers before recalling, cancel a recall that is about to get them killed, and go heal when they are hurt and nobody is around to fight.",
+				"Bots farm better: they time last hits with their minions' hits, melee Voyagers stand close enough to reach the wave, and bots shove the wave when the enemy laner is away. On The Spire in 1v1 they stand idle far less.",
+				"Bug fix: bots no longer start a recall while enemy minions are still hitting them.",
+				"Bug fix: bots sieging a tower no longer run from it while it is busy shooting their minions."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Relay Prime: side lanes along the map edge, tier 2 towers centered",
 			"notes": [
 				"Relay Prime's top and bottom lanes now run along the map edge, 3.5 m in from the wall, so there's no empty deck left outside them. They're 13.5 m longer (238 to 251 m, minions take about 78 s end to end, was 73 s), and their towers and base openings moved with them.",
