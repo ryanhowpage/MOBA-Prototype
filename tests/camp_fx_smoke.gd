@@ -76,6 +76,8 @@ func _run() -> void:
 	var spot: Vector3 = me.global_position + Vector3(3, 0, 0)
 
 	for id in IDS:
+		# Let the last monster's sounds finish (each event has a polyphony cap).
+		await get_tree().create_timer(2.0).timeout
 		var m := _monster(world, id, spot)
 		await _frames(2)
 		_check(NpcFx.model_of(m) == id, "%s: the monster knows its model id" % id)
@@ -96,6 +98,7 @@ func _run() -> void:
 		await _frames(2)
 		_check("monsters/%s_death" % id in _heard, "%s: death plays its own sound" % id)
 
+	await get_tree().create_timer(2.0).timeout
 	print("\n== Specials")
 	var s := _monster(world, "sentinel", spot)
 	await _frames(2)

@@ -881,7 +881,7 @@ func _on_unit_died(u, killer) -> void:
 	else:
 		# Your last hits ring "last_hit_coin" with their "+N gold" popup
 		# (visuals/combat_text.gd), offline and online alike.
-		if u is Monster:
+		if u is Monster and not u is SalvageDrone:
 			play_monster(u, "death", pos)
 		elif _heard(u):
 			play_at("drone_death" if u is SalvageDrone else "minion_death", pos)
