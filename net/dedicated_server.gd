@@ -230,6 +230,14 @@ const HELLO_TIMEOUT := 5.0
 const PEER_TIMEOUT_LIMIT := 32
 const PEER_TIMEOUT_MIN_MS := 5000
 const PEER_TIMEOUT_MS := 10000
+## The client's timeout for the server (see _on_connected). The server's
+## main thread stands still while it builds each match's map (about 8 s on
+## the 1-vCPU DEV server before the waypoint cache, a few seconds on a
+## first build after it): with ENet's 5 s default the client gave up on the
+## server in the middle of that, and every online match dropped at its
+## start. A server that really went away is still noticed within 30 s.
+const SERVER_TIMEOUT_MIN_MS := 20000
+const SERVER_TIMEOUT_MS := 30000
 ## ENetPacketPeer.throttle_configure values for every player (see
 ## _on_peer_connected): ENet's default interval, and its largest step up.
 const THROTTLE_INTERVAL_MS := 5000
@@ -1202,7 +1210,9 @@ func _on_draft_finished() -> void:
 	draft = null
 	phase = PHASE_MATCH
 	_broadcast_lobby()
+	var built_at := Time.get_ticks_msec()
 	_scene.start_drafted_match(seats_per_team(), picks, spells, current_map())
+	print("DedicatedServer: match built in %d ms" % (Time.get_ticks_msec() - built_at))
 	if _human_count() > 0:
 		# Hold the world still until every player has loaded the match.
 		world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -2941,6 +2951,11 @@ func _clear_client_state() -> void:
 
 
 func _on_connected() -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet != null:
+		var server := enet.get_peer(1)
+		if server != null:
+			server.set_timeout(PEER_TIMEOUT_LIMIT, SERVER_TIMEOUT_MIN_MS, SERVER_TIMEOUT_MS)
 	connected_to_server.emit()
 	if want_spectate:
 		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password)

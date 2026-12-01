@@ -44,6 +44,17 @@ var _nodes := PackedVector2Array()
 ## row-major.
 var _dist := PackedFloat32Array()
 
+## Waypoints and their distances from earlier builds with the same walls,
+## rocks and bounds (input hash -> [nodes, dist]). Working them out is the
+## slowest part of building a map (well over a second on Relay Prime, about
+## 8 s on the 1-vCPU DEV server, which froze the server long enough for
+## clients to time out at match start). The server builds the same map
+## every match, so after the first build (or ServerMain's warm-up at boot)
+## this is instant. Kept for the few maps there are; never invalid, since
+## the key covers every input.
+static var _graph_cache := {}
+const GRAPH_CACHE_MAX := 8
+
 
 func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, rocks := PackedVector3Array(), map_half := 58.0, polys: Array[PackedVector2Array] = []) -> void:
 	segments = segs.duplicate()
@@ -69,7 +80,16 @@ func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, ro
 		_seg_boxes[k * 4 + 2] = maxf(sg.x, sg.z) + half
 		_seg_boxes[k * 4 + 3] = maxf(sg.y, sg.w) + half
 	_grid = ShapeGrid.new(boxes)
-	_build_nodes(rocks, map_half)
+	var key := hash([segments, half, rocks, map_half, blocks, Game.map_bounds])
+	var hit: Array = _graph_cache.get(key, [])
+	if hit.is_empty():
+		_build_nodes(rocks, map_half)
+		if _graph_cache.size() >= GRAPH_CACHE_MAX:
+			_graph_cache.clear()
+		_graph_cache[key] = [_nodes, _dist]
+	else:
+		_nodes = hit[0]
+		_dist = hit[1]
 
 
 func is_empty() -> bool:

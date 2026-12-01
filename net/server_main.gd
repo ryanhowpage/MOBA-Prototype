@@ -18,11 +18,36 @@ func _ready() -> void:
 
 
 func _boot() -> void:
-	var net := DedicatedServer.instance(get_tree())
-	if not net.is_server and net.start_server() != OK:
-		get_tree().quit(1)
+	# Tests build maps with a ServerMain that must not open a port.
+	if has_meta("no_boot"):
 		return
+	var net := DedicatedServer.instance(get_tree())
+	if not net.is_server:
+		# Once per process, before the port opens: nobody can be waiting yet.
+		_warm_up_maps()
+		if net.start_server() != OK:
+			get_tree().quit(1)
+			return
 	net.world_ready(self)
+
+
+## Builds every map once and throws it away, so the walls' waypoint graph
+## (LaneWalls' cache, the slow part of a map build) is ready before the
+## first match. Without it the first match on each map froze the server
+## for seconds (about 8 s on the 1-vCPU DEV server) right as clients
+## loaded in, long enough for them to time out.
+func _warm_up_maps() -> void:
+	var t0 := Time.get_ticks_msec()
+	for map in MatchSetup.MAPS:
+		Game.reset()
+		Game.world = self
+		_build_map(MatchSetup.max_size_on(map), false, map)
+		for child in get_children():
+			remove_child(child)
+			child.free()
+		map_info = {}
+	Game.reset()
+	print("ServerMain: maps warmed up in %d ms" % (Time.get_ticks_msec() - t0))
 
 
 ## Builds the match: `picks[team][seat]` is the ChampionData drafted for that
