@@ -425,6 +425,7 @@ var _snap_rows := {}
 ## descriptions by net id.
 var _rows_now := {}
 var _team_view := {}
+var _caps_by_team := {}
 var _pack_cache := {}
 var _describe_cache := {}
 ## The last whole private state; updates that only carry changed keys are
@@ -1285,6 +1286,7 @@ func _id_of(u) -> int:
 ## cost little more than one. Packed rows are shared too (_packed_row).
 func _build_tick_view() -> void:
 	_rows_now.clear()
+	_caps_by_team.clear()
 	_pack_cache.clear()
 	_describe_cache.clear()
 	_team_view.clear()
@@ -1439,7 +1441,7 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 ## Sends `peer_id` the keys of its private state that changed since the last
 ## send, or all of it every PRIVATE_FULL_EVERY sends (marked "_whole").
 func _send_private(peer_id: int, p: Dictionary, champ) -> void:
-	var state := _private_state(champ)
+	var state := _private_state(champ, _tick_sight_caps(champ.team))
 	var sends: int = p.get("private_sends", 0)
 	p.private_sends = sends + 1
 	var last: Dictionary = p.get("private_last", {})
@@ -1662,7 +1664,7 @@ static func _item_ids(c) -> Array:
 
 ## Only the owning player sees their own gold, mana, cooldowns, skill points
 ## and quest progress.
-func _private_state(c) -> Dictionary:
+func _private_state(c, caps: Variant = null) -> Dictionary:
 	var inv: Inventory = c.inventory
 	return {
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
@@ -1701,8 +1703,16 @@ func _private_state(c) -> Dictionary:
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
-		"caps": _sight_caps(c.team),
+		"caps": _sight_caps(c.team) if caps == null else caps,
 	}
+
+
+## Only snapshot sends share this dictionary. A team with no caps also counts
+## as scanned. Clearing the outer cache preserves previous private-state deltas.
+func _tick_sight_caps(team: int) -> Dictionary:
+	if not _caps_by_team.has(team):
+		_caps_by_team[team] = _sight_caps(team)
+	return _caps_by_team[team]
 
 
 ## Sight caps on the team's units (net id -> meters), so the client draws

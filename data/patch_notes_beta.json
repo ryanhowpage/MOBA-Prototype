@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Online fog updates",
+			"notes": [
+				"The server does less work updating teammates' fog when abilities limit sight."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: online error spam from burns",
 			"notes": [
 				"Bug fix: online, the game no longer logs an error for every tower, minion and monster many times a second. This started when burns began hitting minions and monsters, and could slow online matches."
