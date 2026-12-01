@@ -18,6 +18,11 @@
 		},
 		{
 			"date": "2026-12-01",
+			"title": "Bug fix: Undo no longer refunds a deployed Null Buoy or Sweep Flare",
+			"notes": ["Deploying a Null Buoy or Sweep Flare now closes the shop Undo history, just like drinking an injector."]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "F3 playtest notes reach the team on Discord",
 			"notes": [
 				"Fixed: F3 playtest notes from matches against bots were only saved on your own computer, so the team never saw them. Every F3 note (online or offline) now also posts to the Discord feedback channel with its screenshot.",
