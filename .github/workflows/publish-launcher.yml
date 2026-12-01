@@ -1,0 +1,206 @@
+# Exports the Windows client with Godot and publishes it to the launcher's
+# update bucket, the cloud version of builds\Launcher\publish-dev-build.bat and
+# publish-main.bat (those stay as the fallback on Ryan's PC).
+#
+# DEV BUILD (channel "beta"): every push to beta/nebula-touched. While
+#   .github/launcher-publish.cfg says dev_auto_publish=false it is a dry run
+#   (export, manifest, read-only bucket check); with true it publishes.
+# Main: never from a push. Only by hand, from main, with channel=main and
+#   confirm=PUBLISH MAIN (Ryan's go-ahead, like publish-main.bat):
+#   gh api -X POST repos/<owner>/<repo>/actions/workflows/publish-launcher.yml/dispatches \
+#     -f ref=main -f 'inputs[channel]=main' -f 'inputs[confirm]=PUBLISH MAIN'
+#
+# Credentials are the repo secrets RELAY_S3_ENDPOINT, RELAY_S3_BUCKET,
+# RELAY_S3_ACCESS_KEY, RELAY_S3_SECRET_KEY and RELAY_BETA_CODE (the same lines
+# as launcher-storage.env). RELAY_FEEDBACK_CFG (optional) is the whole
+# feedback.cfg, so bug reports work in cloud builds. Nothing here prints them.
+name: Publish launcher build
+
+on:
+  push:
+    branches: [beta/nebula-touched]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+      - "tools/relay_bot/**"
+      - "deploy/**"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "beta (DEV BUILD) or main"
+        required: true
+        default: beta
+        type: choice
+        options: [beta, main]
+      mode:
+        description: "publish, or dry-run (export and check only)"
+        required: true
+        default: dry-run
+        type: choice
+        options: [dry-run, publish]
+      confirm:
+        description: "For main only: type PUBLISH MAIN"
+        required: false
+        default: ""
+
+concurrency:
+  group: publish-launcher-${{ github.event.inputs.channel || 'beta' }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.7.1"
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decide channel and mode
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_CHANNEL: ${{ github.event.inputs.channel }}
+          IN_MODE: ${{ github.event.inputs.mode }}
+          IN_CONFIRM: ${{ github.event.inputs.confirm }}
+          HAS_KEYS: ${{ secrets.RELAY_S3_SECRET_KEY != '' }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse --short=7 HEAD)
+          if [ "$EVENT" = "push" ]; then
+            channel=beta
+            if grep -qx 'dev_auto_publish=true' .github/launcher-publish.cfg; then mode=publish; else mode=dry-run; fi
+          else
+            channel=$IN_CHANNEL
+            mode=$IN_MODE
+          fi
+          if [ "$channel" = "main" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Main is published only from the main branch."; exit 1
+            fi
+            if [ "$mode" = "publish" ] && [ "$IN_CONFIRM" != "PUBLISH MAIN" ]; then
+              echo "::error::Main is LIVE. To publish it, type PUBLISH MAIN in the confirm box."; exit 1
+            fi
+            preset="Windows Desktop"; out=build/windows; exe=MOBA.exe
+            notes=data/patch_notes.json; version=main-$sha
+          else
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "::error::The DEV BUILD is published from beta/nebula-touched, not main."; exit 1
+            fi
+            preset="Windows Desktop DEV"; out=build/windows-beta; exe=MOBA-BETA.exe
+            notes=data/patch_notes_beta.json; version=beta-$sha
+          fi
+          if [ "$mode" = "publish" ] && [ "$HAS_KEYS" != "true" ]; then
+            echo "::error::The RELAY_S3_* repo secrets are missing, so nothing can be published."; exit 1
+          fi
+          {
+            echo "channel=$channel"; echo "mode=$mode"; echo "preset=$preset"; echo "out=$out"
+            echo "exe=$exe"; echo "notes=$notes"; echo "version=$version"; echo "has_keys=$HAS_KEYS"
+          } >> "$GITHUB_OUTPUT"
+          echo "::notice::$channel $version: $mode"
+
+      - name: Cache Godot and its Windows export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-windows-template
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot/templates
+          gd=$(cygpath -w ~/godot)
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
+          7z e -y -o"$gd" "$RUNNER_TEMP/godot.zip" > /dev/null
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe ~/godot/godot.exe
+          rm -f ~/godot/Godot_v${GODOT_VERSION}-stable_win64.exe
+          # The templates archive is large; keep only the Windows release templates.
+          curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          7z e -y -o"$gd\\templates" "$RUNNER_TEMP/templates.tpz" \
+            templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe templates/version.txt > /dev/null
+          rm "$RUNNER_TEMP/templates.tpz"
+          ls -l ~/godot ~/godot/templates
+
+      - name: Install the export templates
+        run: |
+          dir="$(cygpath -u "$APPDATA")/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dir"
+          cp ~/godot/templates/* "$dir/"
+
+      - name: Bundle feedback.cfg (bug reports)
+        env:
+          FEEDBACK_CFG: ${{ secrets.RELAY_FEEDBACK_CFG }}
+        run: |
+          if [ -n "$FEEDBACK_CFG" ]; then
+            printf '%s\n' "$FEEDBACK_CFG" > "$RUNNER_TEMP/feedback.cfg"
+            echo "RELAY_FEEDBACK_CFG=$RUNNER_TEMP/feedback.cfg" >> "$GITHUB_ENV"
+            echo "feedback.cfg will be bundled."
+          else
+            echo "::warning::No RELAY_FEEDBACK_CFG secret, so bug reports are off in this build."
+          fi
+
+      - name: Export the ${{ steps.plan.outputs.preset }} client
+        env:
+          PRESET: ${{ steps.plan.outputs.preset }}
+          OUT: ${{ steps.plan.outputs.out }}
+          EXE: ${{ steps.plan.outputs.exe }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT"
+          ~/godot/godot.exe --headless --path . --import > import.log 2>&1 || true
+          ~/godot/godot.exe --headless --path . --export-release "$PRESET" "$OUT/$EXE" 2>&1 | tail -20
+          test -s "$OUT/$EXE"
+          ls -l "$OUT"
+
+      - name: Upload the export log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-import-log
+          path: import.log
+          retention-days: 3
+
+      - name: Publish to the launcher (${{ steps.plan.outputs.channel }}, ${{ steps.plan.outputs.mode }})
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+          RELAY_BETA_CODE: ${{ secrets.RELAY_BETA_CODE }}
+          CHANNEL: ${{ steps.plan.outputs.channel }}
+          MODE: ${{ steps.plan.outputs.mode }}
+          OUT: ${{ steps.plan.outputs.out }}
+          EXE: ${{ steps.plan.outputs.exe }}
+          NOTES: ${{ steps.plan.outputs.notes }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          HAS_KEYS: ${{ steps.plan.outputs.has_keys }}
+        run: |
+          set -euo pipefail
+          # Same switches as the .bat files; --env-file points nowhere so only
+          # the secrets above are used.
+          args=(--env-file "$RUNNER_TEMP/none.env" build --channel "$CHANNEL" --dir "$OUT" --exe "$EXE"
+                --version "$VERSION" --notes "$NOTES" --exclude '*.bat' --exclude 'README*.txt')
+          if [ "$CHANNEL" = "main" ]; then args+=(--live-approved); fi
+          if [ "$MODE" = "publish" ]; then
+            python tools/launcher_publish.py "${args[@]}"
+            python tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" status
+            echo "::notice::Published $VERSION to the launcher's $CHANNEL channel."
+          else
+            python tools/launcher_publish.py "${args[@]}" --dry-run
+            if [ "$HAS_KEYS" = "true" ]; then
+              echo "Checking the bucket with the repo secrets (read only):"
+              python tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" status
+            else
+              echo "::warning::No RELAY_S3_* secrets yet, so the bucket check was skipped."
+            fi
+            echo "::notice::Dry run of $VERSION passed; nothing was uploaded."
+          fi
