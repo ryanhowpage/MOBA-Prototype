@@ -164,6 +164,9 @@ static var _cached: BotTuning = null
 	"raider_pack_camp": 3.0,
 	"scrap_scouts_camp": 1.0,
 }
+## The camp bonus counts from this level. Before it the bot clears the
+## camps nearest it, so the far strip camps don't slow its opening levels.
+@export var camp_bonus_level := 4
 ## A buff camp (CampData.buff_id) is left alone while the bot still holds
 ## that buff for more than this many seconds (about a third of the 90 s
 ## Overclock), so it doesn't waste a refresh.
