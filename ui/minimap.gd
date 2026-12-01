@@ -206,16 +206,11 @@ func _draw() -> void:
 		for cell in Game.team_systems.cells:
 			if is_instance_valid(cell) and cell.carrier == null:
 				_diamond(to_map(cell.global_position), 4.0, cell.color())
-	# Jungle camps: a gold dot while the camp is up, a hollow ring while it waits.
+	# Jungle camps: a mark per camp kind (ui/camp_icons.gd), filled while up.
 	for camp in Game.map_info.get("camps", []):
 		if not is_instance_valid(camp):
 			continue
-		var c := to_map(camp.global_position)
-		var r := 3.0 if camp.is_major else 2.0
-		if camp.is_alive():
-			draw_circle(c, r, Color(Game.NEUTRAL_COLOR, 0.75))
-		else:
-			draw_arc(c, r, 0.0, TAU, 10, Color(Game.NEUTRAL_COLOR, 0.35), 1.0)
+		CampIcons.draw(self, to_map(camp.global_position), camp)
 	# Fog of war: unseen ground is shaded, under every mark.
 	if _fog_on and _fog.texture != null:
 		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false)
