@@ -65,6 +65,7 @@ func _run() -> void:
 	if OS.get_environment("FX_ONLY") != "items":
 		for d in ChampionSelect.find_champions():
 			await _test_champion(d)
+	await _test_monolith_rework()
 	await _test_items_and_spells()
 	await _test_statuses()
 	await _test_online()
@@ -298,6 +299,70 @@ func _event(kind: String, u) -> Dictionary:
 		if ev.e == kind and (u == null or ev.unit == u):
 			return ev
 	return {}
+
+
+# ------------------------------------------------------ Monolith rework
+
+## Monolith's DEV rework looks: the singularity hook head, the pull and
+## lunge, Event Horizon's tiers, the 1.5 s Grav Well and the fading W trail.
+func _test_monolith_rework() -> void:
+	print("\n== Monolith rework effects")
+	var d: ChampionData = load("res://data/monolith.tres")
+	await _start_match(d)
+	var p = Game.player
+	var enemy = null
+	for u in Game.units:
+		if u.is_champion and u.team != p.team:
+			enemy = u
+			break
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	_place(enemy, me + Vector3(12, 0, 0))
+	await _frames(2)
+	# The hook head.
+	var head := Node3D.new()
+	add_child(head)
+	AbilityFx._shape(head, FxCatalog.recipe("monolith:E", "hook"), 0.9)
+	_check(FxCatalog.recipe("monolith:E").shape == "singularity" and head.get_child_count() >= 3, "Gravity Hook flies as a singularity head (%d parts)" % head.get_child_count())
+	head.free()
+	# The pull and the lunge.
+	var before := _fx_count()
+	AbilityFx.gravity_hook_pull(p, enemy)
+	await _frames(2)
+	_check(_fx_count() - before >= 4, "Gravity Hook's catch draws the pull and the lunge (%d effect nodes)" % (_fx_count() - before))
+	# Event Horizon: steps up with time inside, resets outside.
+	var eh = p.find_child("EventHorizon", true, false)
+	_check(eh != null, "Event Horizon's aura rides on Monolith")
+	var tiers := [AbilityFx.event_horizon_tier(0.0), AbilityFx.event_horizon_tier(0.10), AbilityFx.event_horizon_tier(0.15),
+		AbilityFx.event_horizon_tier(0.20), AbilityFx.event_horizon_tier(0.25), AbilityFx.event_horizon_tier(0.4)]
+	_check(tiers == [0, 1, 2, 3, 4, 4], "Event Horizon's tiers are 10/15/20/25%% %s" % [tiers])
+	if eh != null:
+		_place(enemy, me + Vector3(1.5, 0, 0))
+		await _wait(0.3)
+		var t1: int = eh.level
+		await _wait(2.1)
+		var t3: int = eh.level
+		_check(t1 == 1 and t3 == 3 and eh._marks.size() == 1, "Event Horizon grows on an enemy inside (tier %d, then %d after 2 s)" % [t1, t3])
+		await _wait(1.2)
+		_check(eh.level == 4, "Event Horizon caps at 25%% (tier %d)" % eh.level)
+		_place(enemy, me + Vector3(8, 0, 0))
+		await _wait(0.3)
+		_check(eh.level == 0 and eh._marks.is_empty(), "Event Horizon resets when the enemy leaves (tier %d)" % eh.level)
+	# Grav Well's lingering well, rimmed as a slow.
+	var q: AbilityData = p.abilities["Q"]
+	var well := AbilityFx.grav_well(me + Vector3(3, 0, 0), p.team, q, q.radius, 1.5)
+	_check(well != null and int(well.mat.get_shader_parameter("rim_style")) == 2, "Grav Well leaves a well with a slow rim")
+	await _wait(1.2)
+	_check(is_instance_valid(well), "Grav Well's well is still there at 1.2 s")
+	await _wait(1.2)
+	_check(not is_instance_valid(well), "Grav Well's well is gone after 1.5 s")
+	# Mass Shell's slipstream fades over 2.5 s.
+	var trail := AbilityFx.speed_trail(p, 2.5)
+	await _wait(1.25)
+	var mid: float = trail.parts[0].color.a if is_instance_valid(trail) else -1.0
+	_check(mid > 0.3 and mid < 0.7, "Mass Shell's speed trail is half faded at 1.25 s (alpha %.2f)" % mid)
+	await _wait(2.4)
+	_check(not is_instance_valid(trail), "Mass Shell's speed trail is gone after 2.5 s")
 
 
 # ---------------------------------------------------------- items, spells

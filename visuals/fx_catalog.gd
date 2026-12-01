@@ -308,9 +308,18 @@ const RECIPES := {
 	"monolith:Q": ["9D5AFF", "CCB0FF", "gravity", "vortex", "implode", ""],
 	"monolith:W": ["785AB0", "D8C8FF", "gravity", "hex", "nova", ""],
 	# Gravity Hook (rework): space folds in, a ring collapsing onto Monolith.
-	"monolith:E": ["B38AFF", "FFFFFF", "gravity", "spokes", "implode", ""],
+	# DEV rework: the hook flies as a singularity on a violet tether, and
+	# Monolith lunges after it in a deeper violet trail.
+	"monolith:E": ["B38AFF", "FFFFFF", "gravity", "spokes", "implode", "singularity"],
+	"monolith:E/lunge": ["8E5CFF", "E4D6FF", "gravity", "", "burst", ""],
 	"monolith:R": ["792AFF", "FF6AC9", "gravity", "spiral", "pillar", ""],
 	"passive:monolith": ["886AC0", "BEA0FF", "gravity", "", "crown", ""],
+	# Event Horizon (DEV rework): the stacking slow aura and its tier rings.
+	"passive:monolith/event_horizon": ["6C4ACF", "D2BCFF", "gravity", "vortex", "ring", ""],
+	# Grav Well's lingering 1.5 s well (DEV rework).
+	"monolith:Q/well": ["7B4BE8", "C4A8FF", "gravity", "vortex", "sigil", ""],
+	# Mass Shell's speed slipstream, fading over 2.5 s (DEV rework).
+	"monolith:W/speed": ["A58CFF", "EEE6FF", "gravity", "chevrons", "wings", ""],
 
 	"null:Q": ["C14AFF", "FF4AC7", "void", "", "implode", ""],
 	"null:W": ["AA2AFF", "FF6AF8", "void", "", "spiral", ""],
