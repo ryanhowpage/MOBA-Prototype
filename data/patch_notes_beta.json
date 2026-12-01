@@ -3,6 +3,15 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "The Spire: cover blocks and flank camps",
+			"notes": [
+				"New on The Spire: eight cover blocks on the flanks, two in each quarter of the map. They block movement and sight, so fights beside the lane have corners to juke round. Units walk round them.",
+				"New on The Spire: two flank camps of Drift jellies at mid, one on each side of the lane, the same walk from both bases. Each camp is 3 jellies (340 health; 24 gold and 60 XP each). They first spawn at 1:30 and respawn 1:30 after they are cleared. They sit inside the Spire Beacon's reveal ring, so the team holding the Beacon sees who takes them.",
+				"Bots on The Spire: at 3v3 and up, one bot on each team also farms the flank camps and heads back to the lane while they are down."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "New Relay Prime jungle camps",
 			"notes": [
 				"Jungle bots now know the new Relay Prime camps. They go for the Overclock Sentinel first for its attack speed and haste buff, and leave it alone while they still hold more than 30 s of the buff. They also clear the Raider pack and the Scrap scouts on their routes."
