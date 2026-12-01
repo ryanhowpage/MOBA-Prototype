@@ -199,6 +199,10 @@ var _channel_done := Callable()
 var empower_time := 0.0
 ## Spellblade passive: seconds left on the charged next attack (0 when none).
 var spellblade_time := 0.0
+## Beepis's Courier's Rhythm (passive effect double_shot): seconds left
+## on the charge a cast gives; the next attack fires twice and spends it.
+## StatusFx draws it as "rhythm".
+var double_shot_time := 0.0
 ## The empower ability waiting on the next attack, so its talent effects
 ## (stun, slow, drain...) land with it; then queued until that attack lands.
 var empower_ability: AbilityData = null
@@ -1092,6 +1096,8 @@ func _simulate(delta: float) -> void:
 
 	if spellblade_time > 0.0:
 		spellblade_time = maxf(0.0, spellblade_time - delta)
+	if double_shot_time > 0.0:
+		double_shot_time = maxf(0.0, double_shot_time - delta)
 	if empower_time > 0.0:
 		empower_time -= delta
 		if empower_time <= 0.0:
@@ -3128,6 +3134,7 @@ func _on_death(killer) -> void:
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	spellblade_time = 0.0
+	double_shot_time = 0.0
 	_charged_landing.clear()
 	if data != null and data.passive != null and data.passive.trigger == "attack_stacks" and passive_stacks >= maxi(data.passive.count, 1):
 		Game.emit_fx("passive", self, null, {"effect": "charged_off"})

@@ -23,7 +23,7 @@ extends Node3D
 const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "jammed", "haste",
 	"revealed", "empowered", "amplified", "guarded", "immune", "regen", "blinded", "leashed",
 	"sight_capped", "grounded", "shredded", "marked",
-	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "charged", "frosted",
+	"frenzied", "hunted", "enlarged", "branded", "flocked", "scattered", "dissonant", "rooted", "airborne", "spellblade", "rhythm", "charged", "frosted",
 	"looping", "fed", "night", "dual",
 	"taunted", "parrying", "jumping", "flaring",
 	"linked", "harmony", "broadcasting", "orbit_spin",
@@ -122,6 +122,7 @@ const COLORS := {
 	"rooted": Color("D9C27A"),
 	"airborne": Color("9FE8FF"),
 	"spellblade": Color("B39CFF"),
+	"rhythm": Color("6AD6FF"),
 	"charged": Color("E9B8FF"),
 	"frosted": Color("CFF6FF"),
 	"focused": Color("FFF3A8"),
@@ -203,6 +204,10 @@ static func active(u) -> Dictionary:
 	# events (FxDirector.play keeps a "spellblade_until" match time on them).
 	if _num(u, "spellblade_time") > 0.0 or (u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time):
 		on["spellblade"] = true
+	# Beepis's Courier's Rhythm charge; puppets keep a "rhythm_until" time
+	# from the passive's events (FxDirector.play), like Vigil's charge.
+	if _num(u, "double_shot_time") > 0.0 or (u.has_meta("rhythm_until") and float(u.get_meta("rhythm_until")) > Game.match_time):
+		on["rhythm"] = true
 	if _num(u, "amplify_time") > 0.0:
 		on["amplified"] = true
 	if u.guard_time > 0.0:
@@ -640,6 +645,16 @@ func _build(id: String) -> Node3D:
 			p.tangential_accel_max = 7.0
 			_emit(n, {"tex": "flake", "col": Color(1, 1, 1, 0.8), "box": Vector3(0.12, 0.35, 0.12) * sc,
 				"pos": chest + Vector3(0.45 * sc, -0.2 * sc, 0), "amount": 8, "life": 0.4, "speed": 0.2, "size": 0.12})
+		"rhythm":
+			# Courier's Rhythm charged: two cyan rail rounds circle the gun
+			# hand, one bright and one dim, so everyone sees the next attack
+			# fires twice.
+			var p2 := _emit(n, {"tex": "spark", "col": c, "ring": [0.4 * sc, 0.45 * sc], "pos": chest + Vector3(0, -0.1 * sc, 0),
+				"amount": 2, "life": 0.5, "speed": 0.0, "size": 0.22})
+			p2.tangential_accel_min = 9.0
+			p2.tangential_accel_max = 9.0
+			_emit(n, {"tex": "dot", "col": Color(1, 1, 1, 0.85), "box": Vector3(0.08, 0.08, 0.08) * sc,
+				"pos": chest + Vector3(0.45 * sc, -0.15 * sc, 0), "amount": 6, "life": 0.3, "speed": 0.3, "size": 0.09})
 		"dissonant":
 			# Chorus's next chord hurts: a pink ring on the floor as wide as
 			# Dissonance reaches, pulsing, with sour notes jittering around her.

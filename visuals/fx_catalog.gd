@@ -254,6 +254,8 @@ const RECIPES := {
 	"beepis:E": ["7ADDFF", "FFF16A", "rails", "", "spiral", ""],
 	"beepis:R": ["A0E9FF", "3A6AFF", "rails", "", "pillar", "lance"],
 	"passive:beepis": ["6AD6FF", "FFFFFF", "rails", "", "crown", ""],
+	"passive:beepis/double_shot": ["6AD6FF", "FFF16A", "rails", "", "spiral", ""],
+	"passive:beepis/double_shot_fire": ["E8FAFF", "6AD6FF", "rails", "", "burst", "spear"],
 
 	"flashpoint:Q": ["FF7D2E", "FFD85C", "embers", "rings", "pillar", ""],
 	"flashpoint:W": ["FF913A", "FFF3A0", "embers", "", "burst", "orb"],

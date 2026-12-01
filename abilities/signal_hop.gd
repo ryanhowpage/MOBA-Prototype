@@ -24,6 +24,7 @@ var on_arrive := Callable()
 var _col := Color.WHITE
 var _accent := Color.WHITE
 var _head: Node3D
+var _lance := false
 var _life := 0.0
 
 
@@ -67,7 +68,11 @@ func _process(delta: float) -> void:
 		return
 	global_position += to / d * step
 	if _head != null:
-		_head.rotation.y += delta * 9.0
+		if _lance:
+			# Point the slug down its path (its -Z is the nose).
+			_head.look_at(aim, Vector3.UP)
+		else:
+			_head.rotation.y += delta * 9.0
 
 
 # ------------------------------------------------------------ visuals
@@ -82,6 +87,11 @@ func _build_visual() -> void:
 		_col = _col.lerp(Color(0.6, 1.0, 0.75), 0.5)
 	_head = Node3D.new()
 	add_child(_head)
+	if rec.get("shape", "") == "lance":
+		_build_lance()
+		var lspec := AbilityFx.motif_spec(rec, "trail", 1.0)
+		AbilityFx.particles(self, lspec)
+		return
 	var core := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.13
@@ -101,6 +111,40 @@ func _build_visual() -> void:
 		_head.add_child(ring)
 	var spec := AbilityFx.motif_spec(rec, "trail", 0.8)
 	AbilityFx.particles(self, spec)
+
+
+## A rail slug for shots whose recipe shape is "lance" (Beepis's Long
+## Haul): a long white-hot core in a colored sheath, pointed where it flies
+## (_process turns it), with a ring at the tail.
+func _build_lance() -> void:
+	_lance = true
+	var sheath := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.05
+	cm.bottom_radius = 0.16
+	cm.height = 1.1
+	sheath.mesh = cm
+	sheath.material_override = DarkRelay.glow_mat(_col, 3.0)
+	sheath.rotation_degrees = Vector3(-90, 0, 0)
+	_head.add_child(sheath)
+	var core := MeshInstance3D.new()
+	var cc := CylinderMesh.new()
+	cc.top_radius = 0.02
+	cc.bottom_radius = 0.07
+	cc.height = 1.2
+	core.mesh = cc
+	core.material_override = DarkRelay.glow_mat(Color.WHITE, 5.0)
+	core.rotation_degrees = Vector3(-90, 0, 0)
+	_head.add_child(core)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.2
+	tm.outer_radius = 0.25
+	ring.mesh = tm
+	ring.material_override = DarkRelay.glow_mat(_accent, 2.5)
+	ring.rotation_degrees = Vector3(90, 0, 0)
+	ring.position = Vector3(0, 0, 0.5)
+	_head.add_child(ring)
 
 
 func _pop() -> void:
