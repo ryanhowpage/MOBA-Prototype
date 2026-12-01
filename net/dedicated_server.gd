@@ -213,7 +213,11 @@ signal disconnected
 ## 65: bigger walled bases and larger maps (a client must build the same map
 ##     layout as the server: base walls, moved bases, longer lanes), and a
 ##     gate per team on The Spire.
-const PROTOCOL_VERSION := 65
+## 66: jungle monsters send their model id and lead flag (clients drew every
+##     camp as shardbacks), their attacks, and "monster_died",
+##     "monster_spawn" and "monster_aggro" events (animations, effects and
+##     sounds per creature).
+const PROTOCOL_VERSION := 66
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1564,6 +1568,8 @@ func _describe(u) -> Dictionary:
 		d.kind = "monster"
 		d.radius = u.radius
 		d.max_hp = u.max_hp
+		d.model = u.model_id()
+		d.lead = u.is_lead()
 	elif u is LaneGate:
 		d.kind = "gate"
 		d.max_hp = u.max_hp
@@ -1881,7 +1887,7 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 	if is_server and world != null and CombatText.FX_KINDS.has(kind):
 		_queue_combat_text(kind, unit, pos, info)
 	if is_server and world != null and (kind in FxDirector.KINDS or kind in FxDirector.NET_KINDS \
-			or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and (unit.is_champion or unit is Minion))):
+			or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and (unit.is_champion or unit is Minion or unit is Monster))):
 		_new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
 
 

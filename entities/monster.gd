@@ -12,6 +12,8 @@ var camp = null
 var _resetting := false
 var _model_id := "minor_a"
 var _lead := false
+## Per-creature behavior (entities/monster_brains.gd), or null for the default.
+var brain = null
 
 
 func configure(d: CampData, lead: bool) -> void:
@@ -37,28 +39,85 @@ func configure(d: CampData, lead: bool) -> void:
 	sight_radius = 0.0
 	bar_width = 1.0 + radius
 	bar_height_offset = radius * 2.4 + 0.6
+	brain = MonsterBrains.make(d.model_id)
 
 
 func _build_visual() -> void:
 	# Model per camp (see visuals/npc_models.gd); a camp can override its data's.
-	var id := _model_id
-	if camp != null and camp.model_id != "":
-		id = camp.model_id
+	var id := model_id()
 	var model := NpcModels.jungle(id, _lead and id != "major")
 	model.scale = Vector3.ONE * radius
 	add_child(model)
 
 
-## Visual only: the death burst for this camp's creature (visuals/npc_fx.gd).
-func _on_death(killer) -> void:
-	var id := _model_id
+## The model id it uses: its camp's override first, else its data's. Fx and
+## sounds key off this ("raider", "minor_c"...); online it is sent to clients.
+func model_id() -> String:
 	if camp != null and camp.model_id != "":
-		id = camp.model_id
-	NpcFx.death(get_parent(), global_position, id, DarkRelay.NEBULA, radius)
+		return camp.model_id
+	return _model_id
+
+
+## True while it walks home to heal after losing its fight.
+func is_resetting() -> bool:
+	return _resetting
+
+
+## True for the big first monster of its camp.
+func is_lead() -> bool:
+	return _lead
+
+
+## Online: a puppet takes its model from the server's snapshot (before it
+## enters the tree, so _build_visual builds the right creature).
+func set_model(id: String, lead: bool) -> void:
+	_model_id = id
+	_lead = lead
+
+
+func _on_death(killer) -> void:
+	# Online clients learn of the death from this event (the puppet just
+	# leaves the snapshot): FxDirector.play draws it, core/audio.gd sounds it.
+	Game.emit_fx("monster_died", self, global_position, {"model": model_id(), "lead": _lead, "radius": radius})
+	show_death()
 	super(killer)
 
 
+## The attack fires: offline the model strikes here; online the server's
+## "attack" event calls play_strike() (FxDirector.play).
+func _release_attack(t) -> void:
+	super(t)
+	play_strike()
+
+
+## Visual only: the model's strike (visuals/monster_anim.gd).
+func play_strike() -> void:
+	var a := MonsterAnim.of(self)
+	if a != null:
+		a.strike()
+
+
+var _death_shown := false
+
+
+## Visual only: the death burst (visuals/npc_fx.gd) and the model collapsing
+## where it fell (it outlives the unit for a moment). Shown once.
+func show_death() -> void:
+	if _death_shown or not Game.presentation:
+		return
+	_death_shown = true
+	var world := get_parent()
+	NpcFx.death(world, global_position, model_id(), DarkRelay.NEBULA, radius)
+	var a := MonsterAnim.of(self)
+	if a != null and world != null and is_visible_in_tree():
+		a.die_in(world)
+
+
 func _think(delta: float) -> void:
+	# A creature's own behavior runs first, every frame (walking home too:
+	# check is_resetting()); returning true skips the default below.
+	if brain != null and brain.think(self, delta):
+		return
 	if _resetting:
 		attack_target = null
 		hp = minf(max_hp, hp + max_hp * 0.25 * delta)
@@ -84,10 +143,12 @@ func _think(delta: float) -> void:
 	move_target = null
 
 
-func _on_damaged(_amount: float, source) -> void:
+func _on_damaged(amount: float, source) -> void:
 	NpcFx.hit(get_parent(), global_position, DarkRelay.NEBULA, radius)
 	if source == null or not is_instance_valid(source) or source.team == team:
 		return
+	if brain != null and not puppet:
+		brain.damaged(self, amount, source)
 	if _resetting:
 		return
 	if camp != null:
@@ -102,3 +163,5 @@ func take_aggro(u) -> void:
 		return
 	if attack_target == null or not is_instance_valid(attack_target) or not attack_target.alive:
 		attack_target = u
+		if u != null:
+			Game.emit_fx("monster_aggro", self, global_position, {"model": model_id(), "lead": _lead, "radius": radius})

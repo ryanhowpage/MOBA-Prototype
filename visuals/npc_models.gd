@@ -147,7 +147,8 @@ static func _siege_crawler(tc: Color) -> Node3D:
 
 ## A neutral jungle monster. `model_id` comes from CampData.model_id:
 ## "minor_a" (shardback mites), "minor_b" (drift jellies), "minor_c" (scrap
-## hounds) or "major" (the hollow warden). `leader` is the big first monster of
+## hounds), "major" (the hollow warden) or "raider" (the Raider pack,
+## visuals/raider_model.gd). `leader` is the big first monster of
 ## a minor camp: same creature, more crystal and armor.
 static func jungle(model_id: String, leader := false) -> Node3D:
 	var m: Node3D
@@ -158,11 +159,20 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 			m = _scrap_hound(leader)
 		"major":
 			m = _hollow_warden()
+		"raider":
+			m = RaiderModel.build(leader)
 		_:
 			model_id = "minor_a"
 			m = _shardback(leader)
 	_batch(m)
 	NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)
+	# Attack and death poses (visuals/monster_anim.gd). A creature with its
+	# own moves adds its MonsterAnim subclass in its builder; the rest get
+	# the generic lunge and slump.
+	if m.get_node_or_null("MonsterAnim") == null:
+		var anim := MonsterAnim.new()
+		anim.model_id = model_id
+		m.add_child(anim)
 	return m
 
 
