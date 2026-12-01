@@ -3,9 +3,10 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
-			"title": "Online shop sale previews",
+			"title": "Bug fix: online sale previews show the team pool share",
 			"notes": [
-				"Online sale previews now show how much gold goes to you and how much returns to the team pool."
+				"Online sale previews now show how much gold goes to you and how much returns to the team pool.",
+				"Network protocol 67 (was 66): update the game and the server together."
 			]
 		},
 		{

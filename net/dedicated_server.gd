@@ -217,7 +217,7 @@ signal disconnected
 ##     camp as shardbacks), their attacks, and "monster_died",
 ##     "monster_spawn" and "monster_aggro" events (animations, effects and
 ##     sounds per creature).
-const PROTOCOL_VERSION := 66
+const PROTOCOL_VERSION := 67
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
