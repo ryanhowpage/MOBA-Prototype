@@ -20,7 +20,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
-const SOUND_KINDS := ["attack"]
+const SOUND_KINDS := ["attack", "monolith_cue"]
 ## Events only the server sends, for things puppets can't show on their own:
 ## a lane minion dying (its puppet just vanishes from the snapshot). Offline
 ## the unit already showed them, so _on_fx ignores these.

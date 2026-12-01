@@ -155,6 +155,15 @@ func _run() -> void:
 		if u.is_champion and u.team == Game.TEAM_RED:
 			foe = u
 			break
+	var visible := Vector3(-38.0, 0.0, 10.5)
+	var hidden_well := Vector3(behind.x, 0.0, behind.y)
+	for caster_visible in [true, false]:
+		_put(foe, visible if caster_visible else hidden_well)
+		Game.vision.rebuild()
+		for point in [visible, hidden_well]:
+			srv._new_fx_events.append(FxDirector.describe("monolith_cue", foe, point, {"fx_key": "q_hum"}))
+		var cues := srv._effects_for(7, blue, srv._collect_effects())
+		_check(cues.size() == 1 and cues[0].x == visible.x, "well hum follows the landing spot with caster visible=%s" % caster_visible)
 	var target := Vector2.ZERO
 	var start := Vector2.ZERO
 	for attempt in 3000:

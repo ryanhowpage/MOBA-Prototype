@@ -423,7 +423,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Keel | Warden (melee) | Halcyon | Tow Cable: pull an ally toward you; they take less damage | Brace: shield an ally and yourself | Anchor Drop: delayed knock-up with a slowing shockwave |
 | Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Boost Pack: speed boost | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
-| Monolith | Tank (melee) | Kestrel | Grav Well: circle around you that slows and pulls enemies in | Mass Shell: shield yourself and speed up; what's left bursts when it runs out | Gravity Hook: pull enemies within 4 m in to you |
+| Monolith | Tank (melee) | Kestrel | Grav Well: pull and slow nearby enemies, then refresh the slow inside the well for 1.5 s | Mass Shell: shield yourself and gain 35% move speed that fades over 2.5 s; the remaining shield bursts | Gravity Hook: fire a 6.5 m line through minions, pulling the first enemy Voyager up to 3 m as you lunge up to 2.5 m toward them |
 | Null | Assassin (melee) | Drifter | Blink: instant teleport that strikes where you land and shields you | Void Edge: empowered next attack that deals more damage to wounded targets | Fade: speed boost |
 | Rime | Tank (melee) | Drifter | Ice Lance: skillshot that slows | Cryo Field: lingering zone that slows | Frost Shell: shield yourself |
 | Rivet | Fighter (melee) | Kestrel | Rivet Slam: empowered next attack | Shoulder Check: dash in, hits where you land; slows | Second Wind: speed boost |
@@ -436,6 +436,8 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds Kinetic Resist | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
 
+
+On DEV, Monolith’s Event Horizon slows enemies within 2.5 m by 10%, gaining 5 percentage points each second up to 25%. Leaving the aura resets it. Gravity Hook keeps its 30% slow for 1 s and has a 16 s base cooldown. At level 20, Deep Hook extends its range to 8 m, or Tidal Lock stuns the Voyager it catches for 0.5 s.
 
 **Nebula-Touched (update package).** Wane, Vigil, Hush, Spall and Crucible are touched by the nebula itself, and each brings a new kind of effect:
 - **Sight caps.** Wane's Nightfall (R) shrinks every enemy Voyager's sight to 4 m for 5/6/7 s; Hush's Dropout (R) does it to one target for 3 s. Fog of war follows the cap, so they really can't see past it. Wane's passive, Dark Adaptation, deals bonus damage and reveals a target that can't see her.

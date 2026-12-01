@@ -58,7 +58,11 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " The path it flies stays as a line for %s s that slows enemies crossing it by %d%%." % [_n(a.trail_duration), roundi(a.trail_slow_pct * 100.0)]
 		"hook":
 			var who := "every enemy in its line" if _field(a, "pierce", false) else "the first enemy hit"
+			if _field(a, "hook_lunge", 0.0) > 0.0:
+				who = "the first enemy Voyager hit"
 			s = "Throws a hook up to %s m. It deals %s damage to %s and pulls them %s m toward you." % [rng, dmg, who, _n(a.pull_distance)]
+			if _field(a, "hook_lunge", 0.0) > 0.0:
+				s += " You lunge up to %s m toward them." % _n(a.hook_lunge)
 			if _field(a, "hook_terrain", false):
 				s += " If it hits a wall first, it pulls you to the wall instead."
 			if _field(a, "leash_duration", 0.0) > 0.0:
@@ -202,6 +206,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "Pulls every enemy within %s m in to you. " % _n(a.pull_in_radius) + s
 			if _field(a, "drag_speed", 0.0) > 0.0:
 				s += " While it charges, enemies inside are dragged toward its center."
+			if _field(a, "slow_field_duration", 0.0) > 0.0:
+				s += " The well stays for %s s, refreshing its slow." % _n(a.slow_field_duration)
 			if _field(a, "land_pull", 0.0) > 0.0:
 				s += " Enemies hit are pulled up to %s m in toward you." % _n(a.land_pull)
 			if _field(a, "center_pull", 0.0) > 0.0:
@@ -610,7 +616,7 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 	if _field(a, "buff_duration", 0.0) > 0.0 and not (a.kind in ["haste", "ally_amplify"]):
 		var buff := PackedStringArray()
 		if a.move_speed_pct > 0.0:
-			buff.append("%d%% move speed" % roundi(a.move_speed_pct * 100.0))
+			buff.append("%d%% move speed%s" % [roundi(a.move_speed_pct * 100.0), " (fading)" if _field(a, "haste_fades", false) else ""])
 		if a.attack_speed_pct > 0.0:
 			buff.append("%d%% attack speed" % roundi(a.attack_speed_pct * 100.0))
 		if not buff.is_empty():

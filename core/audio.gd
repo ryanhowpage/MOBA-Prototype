@@ -513,9 +513,12 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			# soft shield hum under the cast's own sound.
 			if kind == "shielded" and info.get("source") == unit and _heard(unit):
 				play_at("cast_shield", pos, -6.0)
+		"monolith_cue":
+			play_monolith_cue(unit, str(info.get("fx_key", "")), pos)
 		"hooked":
 			if _heard(unit):
-				play_at("hook_hit", pos)
+				var ability = info.get("ability")
+				play_at("champions/monolith_e_hit" if ability != null and ability.hook_lunge > 0.0 else "hook_hit", pos)
 		"shell_burst":
 			play_shell_burst(unit, pos)
 		"pickup":
@@ -596,12 +599,24 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			_announce_for_team(info.get("team", -1), "relay_gate_taken", "relay_gate_lost")
 
 
-## A cast by `unit`: its own sound for ability `key` (Q, W, E, R) or the
-## sound for ability kind `kind`, and the ultimate swell and voice line for R.
+## Played at the authoritative landing or lunge position, offline or from a net event.
+func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
+	if cue == "q_hum":
+		var me = Game.player
+		if not is_instance_valid(me) or me.team == unit.team or Game.vision == null or Game.vision.point_seen(me.team, Vector2(pos.x, pos.z)):
+			play_at("champions/monolith_q_hum", pos)
+	elif cue == "e_lunge" and _heard(unit):
+		var sound := champion_sound(unit, cue)
+		if sound != "":
+			play_at(sound, pos)
+
+
 func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
 	var own := champion_sound(unit, key.to_lower())
+	if own == "champions/monolith_w":
+		play_at(champion_sound(unit, "w_speed"), pos)
 	if own != "":
 		# The champion's own cast; its ultimate already has the big swell.
 		play_at(own, pos, 0.0, "cast_" + (kind if kind != "" else "skillshot"))
@@ -621,7 +636,9 @@ func play_passive(unit, pe: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
 	var own := ""
-	if pe != "":
+	if pe.begins_with("horizon_tick_"):
+		own = champion_sound(unit, pe)
+	elif pe != "":
 		own = champion_sound(unit, "passive_" + pe)
 	if own == "":
 		own = champion_sound(unit, "passive")
@@ -723,6 +740,10 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
+	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
+		# The server checked visibility at the well. The caster may have no local puppet.
+		play_at("champions/monolith_q_hum", Vector3(ev.x, 0.0, ev.z))
+		return
 	if ev.get("e", "") == "creep_died":
 		# A lane minion died where we can see (the server only sends it then);
 		# its puppet may already be gone.
@@ -744,9 +765,11 @@ func play_net_event(ev: Dictionary) -> void:
 			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)))
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos)
+		"monolith_cue":
+			play_monolith_cue(u, str(ev.get("st", "")), pos)
 		"hooked":
 			if _heard(u):
-				play_at("hook_hit", pos)
+				play_at("champions/monolith_e_hit" if ev.get("st", "") == "monolith:E" else "hook_hit", pos)
 		"monster_spawn":
 			play_monster_spawn(u, pos, bool(ev.get("ld", false)))
 		"shell_burst":

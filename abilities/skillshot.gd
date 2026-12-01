@@ -71,6 +71,14 @@ func _dress() -> void:
 func _process(delta: float) -> void:
 	var step := speed * delta
 	var before := global_position
+	var dual_hook := ability != null and ability.hook_lunge > 0.0
+	var candidates: Array = []
+	if dual_hook:
+		step = minf(step, max_range - _traveled)
+	if not visual_only:
+		candidates = Game.enemies_of(team)
+		if dual_hook:
+			step = _first_hook_contact(candidates, before, step)
 	global_position += dir * step
 	_traveled += step
 	# An enemy Scaffold Wall or Dry Dock ring stops it.
@@ -87,14 +95,14 @@ func _process(delta: float) -> void:
 	if _pinned != null:
 		_pin_step(step)
 		return
-	for e in ([] if visual_only else Game.enemies_of(team)):
+	for e in candidates:
 		if e.is_structure or e.is_ward:
 			continue
 		if ability != null and ability.kind == "grapple" and not e.is_champion:
 			continue
 		if _hit.has(e):
 			continue
-		if _touches(e):
+		if dual_hook or _touches(e):
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
@@ -135,6 +143,31 @@ func _process(delta: float) -> void:
 				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
 			caster.refund_active_cooldown(ability, 0.5)
 		_done()
+
+
+## Sweep the full frame's segment and keep the nearest Voyager, even on a long frame.
+func _first_hook_contact(candidates: Array, before: Vector3, step: float) -> float:
+	var first = null
+	var nearest := INF
+	for e in candidates:
+		if not e.is_champion or (e.get("ghost_time") != null and e.ghost_time > 0.0):
+			continue
+		var offset := Vector3(e.global_position.x - before.x, 0.0, e.global_position.z - before.z)
+		var along := offset.dot(dir)
+		var reach: float = e.radius + width * 0.5
+		var chord_squared := reach * reach - (offset - dir * along).length_squared()
+		if chord_squared < 0.0:
+			continue
+		var half_chord := sqrt(chord_squared)
+		var entry := maxf(0.0, along - half_chord)
+		if along + half_chord >= 0.0 and entry <= step and entry < nearest:
+			nearest = entry
+			first = e
+	candidates.clear()
+	if first != null:
+		candidates.append(first)
+		return nearest
+	return step
 
 
 ## Frees the shot. Field Line (trail_duration) leaves the path it flew on
