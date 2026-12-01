@@ -49,7 +49,7 @@ jobs:
           sleep 1
           sudo pkill tcpdump; sleep 1
           sed -E "s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g" probe.log | grep -v "^STAT" | grep -E "^\[|ERROR|WARN" | head -400
-          sudo chmod 644 /tmp/cap.pcap; cp /tmp/cap.pcap cap.pcap; cp probe.log probe-full.log
+          sudo chmod 644 /tmp/cap.pcap; python3 tests/diag/pcap_summary.py /tmp/cap.pcap "$host" | sed -E "s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g" | head -400; cp /tmp/cap.pcap cap.pcap; cp probe.log probe-full.log
       - uses: actions/upload-artifact@v4
         with:
           name: capture
