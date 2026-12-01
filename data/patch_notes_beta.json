@@ -3,8 +3,18 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bug fix: online sale previews show the team pool share",
+			"notes": [
+				"Online sale previews now show how much gold goes to you and how much returns to the team pool.",
+				"Network protocol 67 (was 66): update the game and the server together."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: selling part of a consumable stack returns the right team gold",
-			"notes": ["Using part of a stack now preserves the personal and team shares of its remaining resale value."]
+			"notes": [
+				"Using part of a stack now preserves the personal and team shares of its remaining resale value."
+			]
 		},
 		{
 			"date": "2026-12-01",
@@ -24,7 +34,9 @@
 		{
 			"date": "2026-12-01",
 			"title": "Bug fix: Undo no longer refunds a deployed Null Buoy or Sweep Flare",
-			"notes": ["Deploying a Null Buoy or Sweep Flare now closes the shop Undo history, just like drinking an injector."]
+			"notes": [
+				"Deploying a Null Buoy or Sweep Flare now closes the shop Undo history, just like drinking an injector."
+			]
 		},
 		{
 			"date": "2026-12-01",
