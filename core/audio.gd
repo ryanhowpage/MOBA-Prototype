@@ -104,6 +104,15 @@ const MIX := {
 	"ping_on_my_way": [-8.0, 0.0, 2], "ping_missing": [-7.0, 0.0, 2],
 	"ping_assist": [-7.0, 0.0, 2], "ping_objective": [-7.0, 0.0, 2],
 }
+## Mix rows for the Relay Prime jungle monsters' own sounds
+## (audio/sfx/monsters/<model>_<event>.wav, play_monster): one row per
+## event, shared by every model. Kept out of MIX, whose every key is a file.
+const MONSTER_MIX := {
+	"monster_attack": [-8.0, 0.08, 4], "monster_hit": [-12.0, 0.12, 4],
+	"monster_aggro": [-5.0, 0.03, 2], "monster_death": [-3.0, 0.05, 3],
+	"monster_spawn": [-6.0, 0.02, 2], "monster_pulse": [-3.0, 0.03, 2],
+	"monster_scatter": [-6.0, 0.06, 2], "monster_overclock": [-3.0, 0.0, 1],
+}
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",
 	"burn": "cast_skillshot", "jammer": "cast_hook", "cleanse": "cast_shield", "ally_cleanse": "cast_ally_shield",
@@ -317,12 +326,12 @@ func play_ui(sound: String, volume_db := 0.0) -> AudioStreamPlayer:
 func _can_start(sound: String) -> bool:
 	if not enabled or _voices >= MAX_VOICES:
 		return false
-	var m: Array = MIX.get(sound, [0.0, 0.0, 3])
+	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, [0.0, 0.0, 3]))
 	return _playing.get(sound, 0) < int(m[2])
 
 
 func _configure(p, sound: String, volume_db: float) -> void:
-	var m: Array = MIX.get(sound, [0.0, 0.0, 3])
+	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, [0.0, 0.0, 3]))
 	p.volume_db = float(m[0]) + volume_db
 	p.pitch_scale = 1.0 + randf_range(-m[1], m[1])
 	_playing[sound] = _playing.get(sound, 0) + 1
@@ -357,16 +366,22 @@ func champion_sound(champ, slot: String) -> String:
 	return name if _sfx(name) != null else ""
 
 
-## A jungle creature's own sound for `slot` ("attack", "death", "spawn"):
-## "<prefix>_<slot>" where MONSTER_SOUNDS maps its model id to the prefix,
-## or "" if it has none (the caller falls back to the generic sound).
+## A jungle creature's own sound for `slot` ("attack", "hit", "aggro",
+## "death", "spawn", ...), or "" if it has none (the caller falls back to
+## the generic sound): the Relay Prime camps' "monsters/<model>_<slot>"
+## (tools/sfx_gen/monsters.py), else "<prefix>_<slot>" where MONSTER_SOUNDS
+## maps its model id to a prefix (drift jellies, tools/sfx_gen/gen.py).
 func monster_sound(m, slot: String) -> String:
-	if m == null or not is_instance_valid(m) or not m.has_method("model_id"):
+	var id := NpcFx.model_of(m)
+	if id == "":
 		return ""
-	var prefix: String = MONSTER_SOUNDS.get(m.model_id(), "")
+	var name := "monsters/%s_%s" % [id, slot]
+	if _sfx(name) != null:
+		return name
+	var prefix: String = MONSTER_SOUNDS.get(id, "")
 	if prefix == "":
 		return ""
-	var name := "%s_%s" % [prefix, slot]
+	name = "%s_%s" % [prefix, slot]
 	return name if _sfx(name) != null else ""
 
 
@@ -377,7 +392,7 @@ func play_monster_spawn(m, pos: Vector3, lead: bool) -> void:
 		return
 	var own := monster_sound(m, "spawn")
 	if own != "":
-		play_at(own, pos)
+		play_at(own, pos, 0.0, "monster_spawn" if own.begins_with("monsters/") else "")
 
 
 func _sfx(sound: String) -> AudioStream:
@@ -472,12 +487,16 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 					play_at("shield_break", pos)
 			elif unit.is_structure:
 				play_at("hit_structure", pos)
+			elif unit is Monster and monster_sound(unit, "hit") != "":
+				play_monster(unit, "hit", pos)
 			elif not unit.is_ward:
 				var lane_noise: bool = src != null and is_instance_valid(src) and not src.is_champion
 				play_at("hit", pos, -6.0 if lane_noise else 0.0)
 		"stunned":
 			if _heard(unit):
 				play_at("stun_hit", pos)
+		"monster_aggro", "sentinel_pulse", "scout_scatter", "overclock_granted":
+			play_camp_event(kind, unit, pos)
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			play_passive(unit, pe, pos)
@@ -661,14 +680,40 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1) 
 			play_at("tower_shot", pos)
 	elif unit is Minion and unit.kind == "cannon":
 		play_at("cannon_shot", pos)
-	elif unit is Monster and monster_sound(unit, "attack") != "":
-		play_at(monster_sound(unit, "attack"), pos, -6.0)
-	elif unit is Minion or unit is Monster:
+	elif unit is Monster:
+		play_monster(unit, "attack", pos, ranged)
+	elif unit is Minion:
 		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
 	else:
 		var generic := "attack_ranged" if ranged else "attack_melee"
 		var own := champion_sound(unit, "attack")
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
+
+
+## A jungle monster's own sound for `event` ("attack", "hit", "aggro",
+## "death", "pulse", "scatter", "frenzy"; spawns go through
+## play_monster_spawn): monster_sound() for its model id, the same online
+## (puppets carry the model id). A model without that file gets today's generic sound for
+## attacks, hits and deaths, and silence for the rest. `ranged` picks the
+## generic attack.
+func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
+	if not enabled or not _heard(unit):
+		return
+	var own := monster_sound(unit, event)
+	if own.begins_with("monsters/"):
+		play_at(own, pos, 0.0, "monster_" + event)
+		return
+	if own != "":
+		# MONSTER_SOUNDS creatures (drift jellies) use their own MIX rows.
+		play_at(own, pos, -6.0 if event == "attack" else 0.0)
+		return
+	match event:
+		"attack":
+			play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
+		"hit":
+			play_at("hit", pos, -6.0)
+		"death":
+			play_at("minion_death", pos)
 
 
 ## Online: the sound for an effect event from the server (FxDirector.decode).
@@ -720,6 +765,25 @@ func play_net_event(ev: Dictionary) -> void:
 			play_charge(u, str(ev.get("key", "")))
 		"charge_end":
 			stop_charge(u)
+		"monster_aggro", "sentinel_pulse", "scout_scatter", "overclock_granted":
+			play_camp_event(ev.get("e", ""), u, pos)
+
+
+## The Relay Prime camp events (offline from Game.fx, online from the
+## server): a monster spawning or noticing its attacker, the Sentinel's
+## Overclock pulse, a Scrap scout's scatter dash, and the Overclock buff
+## landing on a Voyager (heard by everyone who sees them).
+func play_camp_event(kind: String, unit, pos: Vector3) -> void:
+	match kind:
+		"monster_aggro":
+			play_monster(unit, "aggro", pos)
+		"sentinel_pulse":
+			play_monster(unit, "pulse", pos)
+		"scout_scatter":
+			play_monster(unit, "scatter", pos)
+		"overclock_granted":
+			if _heard(unit):
+				play_at("monsters/overclock_granted", pos, 0.0, "monster_overclock")
 
 
 ## Equinox's Parry blocking a hit ("parried": a ringing clash) and Parsec
@@ -813,9 +877,10 @@ func _on_unit_died(u, killer) -> void:
 	else:
 		# Your last hits ring "last_hit_coin" with their "+N gold" popup
 		# (visuals/combat_text.gd), offline and online alike.
-		if _heard(u):
-			var own := monster_sound(u, "death") if u is Monster else ""
-			play_at(own if own != "" else ("drone_death" if u is SalvageDrone else "minion_death"), pos)
+		if u is Monster:
+			play_monster(u, "death", pos)
+		elif _heard(u):
+			play_at("drone_death" if u is SalvageDrone else "minion_death", pos)
 
 
 func _on_match_ended(winner: int) -> void:

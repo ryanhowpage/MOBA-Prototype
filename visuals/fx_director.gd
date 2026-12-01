@@ -47,6 +47,11 @@ static func attach(world: Node, is_online := false) -> FxDirector:
 	d.name = "FxDirector"
 	d.online = is_online
 	world.add_child(d)
+	if is_online:
+		# Monster puppets' hits (the server sends no hit events): visuals/camp_fx.gd.
+		var camp := CampFx.new()
+		camp.name = "CampFx"
+		d.add_child(camp)
 	return d
 
 
@@ -80,7 +85,7 @@ static func dress_unit(u, is_online := false) -> void:
 
 
 func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
-	if kind in KINDS:
+	if kind in KINDS or CampFx.wants(kind, unit):
 		play(describe(kind, unit, pos, info))
 
 
@@ -216,6 +221,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 
 ## Draws event `ev` (from describe() or decode()).
 static func play(ev: Dictionary) -> void:
+	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
+	# pulse and buff, scout scatter (visuals/camp_fx.gd).
+	CampFx.on_event(ev)
 	match ev.get("e", ""):
 		"attack":
 			# Online: a minion puppet strikes when the server says it fired

@@ -28,7 +28,8 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"taunted", "parrying", "jumping", "flaring",
 	"linked", "harmony", "broadcasting", "orbit_spin",
 	"focused", "reflecting", "ghosted", "veiled",
-	"nightmarked", "magnetized"]
+	"nightmarked", "magnetized",
+	"overclocked"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -84,6 +85,10 @@ const FLAGS2 := {
 	# magnetize. The mark count rides on "marks" passive events (StackMarks).
 	"nightmarked": [4, "marks_time"],
 	"magnetized": [5, "magnet_time"],
+	# Relay Prime: the Overclock Sentinel's buff (+attack speed and haste
+	# for its killer). Bit 11 of the Capcom/Accretor/Rover block, which they
+	# shipped without using.
+	"overclocked": [11, "overclock_time"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -133,6 +138,8 @@ const COLORS := {
 	# Sable's Mark and Ferrite's magnetize ride on passive effect events
 	# online (StackMarks / Magnetize note_shown), not snapshot bits.
 	"nightmarked": Color("6F8DFF"), "magnetized": Color("E07A3A"),
+	# The Overclock Sentinel's amber (NpcFx.SENTINEL family).
+	"overclocked": Color("FFA238"),
 }
 
 var unit: Node3D
@@ -734,6 +741,19 @@ func _build(id: String) -> Node3D:
 				pips.add_child(blade)
 			_emit(n, {"tex": "star", "col": Color(c, 0.7), "box": Vector3(0.3, 0.12, 0.3) * sc, "pos": head + Vector3(0, 0.55, 0),
 				"amount": 5, "life": 0.8, "speed": 0.1, "size": 0.1})
+		"overclocked":
+			# Overclock Sentinel buff: two thin amber gear-tooth rings turning
+			# opposite ways at the waist, heat sparks rising off the shoulders.
+			for k in 2:
+				var g := _emit(n, {"tex": "square", "col": c if k == 0 else c.lightened(0.25),
+					"ring": [(0.62 + 0.12 * k) * sc, (0.64 + 0.12 * k) * sc], "pos": chest - Vector3(0, 0.15 + 0.12 * k, 0),
+					"amount": 14, "life": 0.45, "speed": 0.0, "size": 0.1, "spin": true})
+				var turn := 14.0 if k == 0 else -14.0
+				g.tangential_accel_min = turn
+				g.tangential_accel_max = turn
+			_emit(n, {"tex": "spark", "col": c.lightened(0.2), "box": Vector3(0.35, 0.05, 0.15) * sc,
+				"pos": chest + Vector3(0, 0.35 * sc, 0), "amount": 8, "life": 0.6, "speed": 1.4, "dir": Vector3.UP,
+				"spread": 15.0, "size": 0.07, "world": true})
 		"magnetized":
 			# Ferrite's magnetize: rust-orange field rings pulling in toward the
 			# body and two small pole caps orbiting the chest.

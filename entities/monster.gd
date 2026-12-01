@@ -157,7 +157,7 @@ func _think(delta: float) -> void:
 
 
 func _on_damaged(amount: float, source) -> void:
-	NpcFx.hit(get_parent(), global_position, DarkRelay.NEBULA, radius)
+	# The hit burst comes from the "hit" event (visuals/camp_fx.gd).
 	if source == null or not is_instance_valid(source) or source.team == team:
 		return
 	if brain != null and not puppet:
