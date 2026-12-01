@@ -188,7 +188,18 @@ class RelayKeeper(discord.Client):
         # Attachments (like the daily roadmap PDF) still post as soon as they arrive.
         hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
         last = float(self.store.get("updates:last_post", 0))
-        if (batch.items or batch.statuses) and time.time() - last >= hours * 3600:
+        if batch.statuses and holds.away_until(self.store, utcnow()):
+            # Away mode (holds.py): the newest status checklist posts right away with
+            # Ryan's ping; LIVE:/BETA: items still wait for their digest window.
+            for old in batch.statuses[:-1]:
+                self.mailbox.move(old, "sent", "superseded by a newer status")
+                done += 1
+            batch.statuses = batch.statuses[-1:]
+            if batch.items and time.time() - last >= hours * 3600:
+                self.store.set("updates:last_post", time.time())
+            else:
+                batch.items = []
+        elif (batch.items or batch.statuses) and time.time() - last >= hours * 3600:
             self.store.set("updates:last_post", time.time())
             # Only the newest status checklist matters; older ones are superseded.
             for old in batch.statuses[:-1]:
@@ -251,6 +262,8 @@ class RelayKeeper(discord.Client):
                     result = await self.op_create_channel(g, op)
                 elif kind == "layout":
                     result = await layout.run_layout(self, g, op)
+                elif kind == "away":
+                    result = holds.set_away(self.store, op, utcnow())
                 elif kind == "hold":
                     result = holds.set_hold(self.store, op)
                 elif kind == "post":
@@ -451,7 +464,9 @@ class RelayKeeper(discord.Client):
         return {"version": self.cfg.version, "uptime_s": up, "loops": dict(self.health),
                 "channels": {k: (v["name"] if v else None) for k, v in self.channel_map().items()},
                 "holds": {i: t.strftime("%Y-%m-%dT%H:%M:%SZ") for i in holds.ITEMS
-                          if (t := holds.hold_until(self.store, i, utcnow()))}}
+                          if (t := holds.hold_until(self.store, i, utcnow()))},
+                "away_until": (t.strftime("%Y-%m-%dT%H:%M:%SZ") if (t := holds.away_until(self.store, utcnow()))
+                               else None)}
 
 
 # ---------------------------------------------------------------- commands
@@ -540,6 +555,9 @@ def register_commands(bot: RelayKeeper) -> None:
                      (f"<t:{int(nxt)}:R>" if nxt > time.time() else "open now"))
         for item, until in info["holds"].items():
             lines.append(f"Held until go-live: {item} posts wait until <t:{int(holds.parse_time(until).timestamp())}:f>")
+        if info.get("away_until"):
+            lines.append(f"Away mode: status checklists post right away until "
+                         f"<t:{int(holds.parse_time(info['away_until']).timestamp())}:f>")
         lines.append("Channels: " + ", ".join(f"{k} = {('#' + v) if v else 'not set'}"
                                                for k, v in info["channels"].items()))
         await inter.response.send_message("\n".join(lines)[:1990], ephemeral=True)
