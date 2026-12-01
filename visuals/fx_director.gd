@@ -234,6 +234,14 @@ static func play(ev: Dictionary) -> void:
 				var fa := MonsterAnim.of(fu)
 				if fa != null and fa.has_method("frenzy"):
 					fa.frenzy(int(ev.get("n", 1)))
+		"sentinel_pulse":
+			# Online: the Overclock Sentinel puppet slams for its pulse
+			# (offline Monster._on_attack_landed did it).
+			var pu = ev.get("unit")
+			if pu is Monster and pu.puppet and is_instance_valid(pu):
+				var sa := SentinelAnim.of_sentinel(pu)
+				if sa != null:
+					sa.pulse()
 		"cast":
 			AbilityFx.cast(ev)
 			_puppet_cast_pose(ev)

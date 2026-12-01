@@ -14,6 +14,12 @@ var _model_id := "minor_a"
 var _lead := false
 ## Per-creature behavior (entities/monster_brains.gd), or null for the default.
 var brain = null
+## Its camp's data (null on an online puppet): buff and pulse numbers.
+var camp_data: CampData = null
+## Basic attacks landed since the last pulse (CampData.pulse_every).
+var _attacks_since_pulse := 0
+## Seconds until a started pulse deals its damage, or -1.
+var _pulse_left := -1.0
 
 
 func configure(d: CampData, lead: bool) -> void:
@@ -22,6 +28,7 @@ func configure(d: CampData, lead: bool) -> void:
 	unit_name = d.display_name
 	_model_id = d.model_id
 	_lead = lead
+	camp_data = d
 	var mult := d.lead_scale if lead else 1.0
 	max_hp = d.max_hp * mult
 	hp = max_hp
@@ -77,6 +84,7 @@ func set_model(id: String, lead: bool) -> void:
 
 
 func _on_death(killer) -> void:
+	_grant_buff(killer)
 	# Online clients learn of the death from this event (the puppet just
 	# leaves the snapshot): FxDirector.play draws it, core/audio.gd sounds it.
 	Game.emit_fx("monster_died", self, global_position, {"model": model_id(), "lead": _lead, "radius": radius})
@@ -115,6 +123,10 @@ func show_death() -> void:
 
 
 func _think(delta: float) -> void:
+	_tick_pulse(delta)
+	if _resetting:
+		_pulse_left = -1.0
+		_attacks_since_pulse = 0
 	# A creature's own behavior runs first, every frame (walking home too:
 	# check is_resetting()); returning true skips the default below.
 	if brain != null and brain.think(self, delta):
@@ -166,3 +178,51 @@ func take_aggro(u) -> void:
 		attack_target = u
 		if u != null and camp is JungleCamp:
 			Game.emit_fx("monster_aggro", self, global_position, {"model": model_id(), "lead": _lead, "radius": radius})
+
+
+## A buff camp's lead monster (the Overclock Sentinel) gives its buff to the
+## Voyager who killed it, or to the Voyager behind a pet or decoy that did.
+func _grant_buff(killer) -> void:
+	if puppet or not _lead or camp_data == null or camp_data.buff_id == "":
+		return
+	var champ = killer if killer != null and is_instance_valid(killer) else null
+	if champ != null and not champ.is_champion:
+		var owner = champ.get("owner_champ")
+		if owner == null:
+			owner = champ.get("maker")
+		champ = owner if owner != null and is_instance_valid(owner) else null
+	if champ != null and champ.is_champion and champ.has_method("grant_camp_buff"):
+		champ.grant_camp_buff(camp_data)
+
+
+## Every CampData.pulse_every landed attacks, the monster starts a ground
+## pulse (the Overclock Sentinel's Overclock pulse): its model slams and a
+## "sentinel_pulse" event fires now, damage hits everyone hostile within
+## pulse_radius after pulse_delay.
+func _on_attack_landed(t, dealt: float) -> void:
+	super(t, dealt)
+	if camp_data == null or camp_data.pulse_every <= 0 or _pulse_left >= 0.0:
+		return
+	_attacks_since_pulse += 1
+	if _attacks_since_pulse >= camp_data.pulse_every:
+		_attacks_since_pulse = 0
+		_pulse_left = camp_data.pulse_delay
+		Game.emit_fx("sentinel_pulse", self, global_position, {"r": camp_data.pulse_radius, "delay": camp_data.pulse_delay, "model": model_id(), "radius": radius})
+		var a := SentinelAnim.of_sentinel(self)
+		if a != null:
+			a.pulse()
+
+
+func _tick_pulse(delta: float) -> void:
+	if _pulse_left < 0.0:
+		return
+	_pulse_left -= delta
+	if _pulse_left > 0.0:
+		return
+	_pulse_left = -1.0
+	var dmg := attack_damage * camp_data.pulse_damage_mult
+	for u in Game.units.duplicate():
+		if not is_instance_valid(u) or not u.alive or not u.targetable or u.team == team:
+			continue
+		if Game.flat_dist(u.global_position, global_position) <= camp_data.pulse_radius + u.radius:
+			u.take_damage(dmg, self, DMG_KINETIC)

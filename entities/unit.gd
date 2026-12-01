@@ -129,6 +129,11 @@ var haste_attack_pct := 0.0
 ## 0 for a flat boost.
 var haste_fade_total := 0.0
 
+## Seconds left on the Overclock Sentinel's buff (Champion.grant_camp_buff
+## holds its stats). Counted down here, cleared on death; online it rides on
+## a status bit (StatusFx "overclocked").
+var overclock_time := 0.0
+
 # Jammed (Jammer spell): deals jam_dealt_cut less damage and takes
 # jam_taken_pct more while jam_time lasts. Apply through apply_jam.
 var jam_time := 0.0
@@ -406,6 +411,8 @@ func _simulate(delta: float) -> void:
 		silence_time = maxf(0.0, silence_time - delta)
 	if haste_time > 0.0:
 		haste_time = maxf(0.0, haste_time - delta)
+	if overclock_time > 0.0:
+		overclock_time = maxf(0.0, overclock_time - delta)
 	if jam_time > 0.0:
 		jam_time = maxf(0.0, jam_time - delta)
 	if cc_immune_time > 0.0:
@@ -1230,6 +1237,7 @@ func die(killer) -> void:
 	resist_bonus_time = 0.0
 	leash_time = 0.0
 	leash_by = null
+	overclock_time = 0.0
 	Game.unit_died.emit(self, killer)
 	died.emit(self, killer)
 	_on_death(killer)

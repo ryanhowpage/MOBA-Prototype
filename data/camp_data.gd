@@ -28,6 +28,27 @@ extends Resource
 @export var gold := 20
 @export var xp := 40.0
 
+@export_group("Buff")
+## Buff the champion who kills the camp's lead monster gets ("" for none).
+## "overclock": the Overclock Sentinel's buff (Champion.grant_camp_buff).
+@export var buff_id := ""
+@export var buff_duration := 90.0
+## Bonus attack speed while the buff runs (0.15 = +15%).
+@export var buff_attack_speed_pct := 0.0
+## Bonus ability haste while the buff runs.
+@export var buff_ability_haste := 0.0
+
+@export_group("Pulse")
+## Every Nth basic attack is a ground pulse that hits everyone hostile
+## around the monster instead (0 = never). The Overclock Sentinel's
+## Overclock pulse.
+@export var pulse_every := 0
+@export var pulse_radius := 3.0
+## Seconds from the pulse's flash to its damage, so it can be dodged.
+@export var pulse_delay := 0.35
+## Pulse damage as a multiple of the monster's attack damage.
+@export var pulse_damage_mult := 1.0
+
 @export_group("Timing")
 @export var first_spawn_seconds := 60.0
 @export var respawn_seconds := 120.0

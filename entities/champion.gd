@@ -2597,6 +2597,27 @@ func add_timed_stats(key: String, stats: Dictionary, seconds: float) -> void:
 	recalculate_stats()
 
 
+## Key of the jungle camp buff in timed_stats (one camp buff at a time).
+const CAMP_BUFF_KEY := "camp_overclock"
+
+
+## A jungle camp's buff (CampData.buff_id) for killing its monster: the
+## Overclock Sentinel's gives bonus attack speed and ability haste for
+## buff_duration seconds. Killing it again refreshes the timer. Ends on death.
+func grant_camp_buff(d: CampData) -> void:
+	if d == null or d.buff_id == "" or not alive:
+		return
+	var stats := {}
+	if d.buff_attack_speed_pct != 0.0:
+		stats["attack_speed_pct"] = d.buff_attack_speed_pct
+	if d.buff_ability_haste != 0.0:
+		stats["ability_haste"] = d.buff_ability_haste
+	add_timed_stats(CAMP_BUFF_KEY, stats, d.buff_duration)
+	if d.buff_id == "overclock":
+		overclock_time = d.buff_duration
+		Game.emit_fx("overclock_granted", self, global_position, {"duration": d.buff_duration})
+
+
 ## Phase Drive: hidden from enemies (except up close) for `seconds`.
 func start_phase(seconds: float) -> void:
 	phase_until = Game.match_time + seconds
@@ -2978,6 +2999,10 @@ func outgoing_damage_mult(target) -> float:
 func die(killer) -> void:
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
+	# Camp buffs (the Overclock Sentinel's) end with the Voyager.
+	if alive and timed_stats.has(CAMP_BUFF_KEY):
+		timed_stats.erase(CAMP_BUFF_KEY)
+		recalculate_stats()
 	super.die(kill_credit_for(killer))
 
 

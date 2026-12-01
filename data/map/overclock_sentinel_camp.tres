@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CampData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/camp_data.gd" id="1_camp"]
+
+[resource]
+script = ExtResource("1_camp")
+display_name = "Overclock Sentinel"
+model_id = "sentinel"
+count = 1
+lead_scale = 1.0
+max_hp = 1500.0
+armor = 18.0
+energy_resist = 18.0
+attack_damage = 36.0
+attack_range = 0.9
+attack_speed = 0.75
+move_speed = 3.0
+radius = 1.0
+gold = 90
+xp = 200.0
+buff_id = "overclock"
+buff_duration = 90.0
+buff_attack_speed_pct = 0.15
+buff_ability_haste = 15.0
+pulse_every = 4
+pulse_radius = 3.0
+pulse_delay = 0.35
+pulse_damage_mult = 1.25
+first_spawn_seconds = 90.0
+respawn_seconds = 150.0
+leash_radius = 9.0

@@ -147,8 +147,9 @@ static func _siege_crawler(tc: Color) -> Node3D:
 
 ## A neutral jungle monster. `model_id` comes from CampData.model_id:
 ## "minor_a" (shardback mites), "minor_b" (drift jellies), "minor_c" (scrap
-## hounds), "major" (the hollow warden) or "raider" (the Raider pack,
-## visuals/raider_model.gd). `leader` is the big first monster of
+## hounds), "major" (the hollow warden), "raider" (the Raider pack,
+## visuals/raider_model.gd) or "sentinel" (the Overclock Sentinel buff camp,
+## visuals/sentinel_model.gd). `leader` is the big first monster of
 ## a minor camp: same creature, more crystal and armor.
 static func jungle(model_id: String, leader := false) -> Node3D:
 	var m: Node3D
@@ -163,6 +164,8 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 			m = _hollow_warden()
 		"raider":
 			m = RaiderModel.build(leader)
+		"sentinel":
+			m = SentinelModel.build()
 		_:
 			model_id = "minor_a"
 			m = _shardback(leader)
