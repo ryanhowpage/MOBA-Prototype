@@ -323,8 +323,10 @@ static func apply_extra_flags(u, flags: int) -> void:
 	if u is Pet:
 		u.frenzy_time = 1.0 if flags & FLAG_FRENZIED else 0.0
 		u.grow_time = 1.0 if flags & FLAG_ENLARGED else 0.0
+	# Every unit can burn now; the other timers are on champions only.
 	if "burn_time" in u:
 		u.burn_time = 1.0 if flags & FLAG_BURN else 0.0
+	if "wounded_time" in u:
 		u.wounded_time = 1.0 if flags & FLAG_WOUNDS else 0.0
 		u.empower_time = 1.0 if flags & FLAG_EMPOWERED else 0.0
 		u.amplify_time = 1.0 if flags & FLAG_AMPLIFIED else 0.0
