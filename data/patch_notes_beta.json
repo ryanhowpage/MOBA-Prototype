@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bug fix: everything says DEV, not BETA",
+			"notes": [
+				"Bug fix: a few places still said BETA. Older patch notes, Relay Keeper's Discord posts and commands (/patchnotes DEV, /status), and the launcher publish tool now all say DEV. Your tester code, installs and settings are unchanged."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: the main client no longer shows up as the DEV BUILD",
 			"notes": [
 				"Bug fix: a main client built from this code now calls itself Ryan's Relay, with no DEV BUILD tag or DEV patch notes, and its Multiplayer screen starts on the LIVE server the first time instead of the DEV server. The DEV BUILD keeps its name, tag, DEV server and its own settings folder."
@@ -305,14 +312,14 @@
 		},
 		{
 			"date": "2026-11-30",
-			"title": "Launcher: BETA is now DEV BUILD",
+			"title": "Launcher: the test channel is now DEV BUILD",
 			"notes": [
-				"The launcher's dropdown and tester code box now call the BETA channel DEV BUILD. Your saved tester code and installed files carry over; nothing re-downloads."
+				"The launcher's dropdown and tester code box now call the test channel DEV BUILD. Your saved tester code and installed files carry over; nothing re-downloads."
 			]
 		},
 		{
 			"date": "2026-11-30",
-			"title": "The BETA is now the DEV BUILD",
+			"title": "The test client is now the DEV BUILD",
 			"notes": [
 				"The test client is now called the DEV BUILD: the tag under the logo, the window title, the patch notes section and the exe's details all say DEV BUILD, and the replay button reads Get Replays From The DEV Server.",
 				"Your settings, name and replays stay where they were, and the tester code and server address are unchanged."
@@ -1498,9 +1505,9 @@
 			"build": "b56ce4e",
 			"date": "2026-11-29",
 			"commit": "b56ce4e",
-			"title": "The BETA becomes its own client: Ryan's Relay BETA",
+			"title": "The DEV BUILD becomes its own client",
 			"notes": [
-				"Named \"Ryan's Relay BETA\" (version 0.1.0-beta.nebula) and exported as MOBA-BETA.exe.",
+				"Installs as its own client (version 0.1.0-beta.nebula, exe MOBA-BETA.exe), separate from the main game.",
 				"Keeps its own settings folder, so it never overwrites or shares settings with the main client, and DEV servers use port 7778 so they can run next to the main server."
 			]
 		},

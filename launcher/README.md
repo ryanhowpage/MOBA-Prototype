@@ -1,7 +1,7 @@
 # Ryan's Relay Launcher
 
 `RelayLauncher.exe` is a small (about 7 MB) Windows app that installs, updates
-and starts the game. A dropdown picks **Main** or **DEV BUILD** (the BETA channel, shown to players as DEV BUILD); both are installed
+and starts the game. A dropdown picks **Main** or **DEV BUILD** (the `beta` channel in files and commands); both are installed
 side by side next to the launcher (`games\main`, `games\beta`), so switching
 never re-downloads anything. Players get the launcher once (it fits on
 Discord) and it keeps itself and the game up to date from then on.
@@ -22,13 +22,13 @@ If the server can't be reached, **Play Installed** still starts what's there.
 **Verify Game Files** re-hashes every installed file of the picked version and
 re-downloads any that are missing or damaged (it never starts the game).
 
-**BETA is private.** The dropdown shows only Main until a tester presses
-**Tester Code** and enters the BETA code; the launcher remembers it. BETA is
+**DEV is private.** The dropdown shows only Main until a tester presses
+**Tester Code** and enters the DEV code; the launcher remembers it. DEV is
 published to `channels/beta-<code>/`, the bucket can't be listed, and every
 file is stored under its hash, so without the code there's no way to find it.
 The code is `RELAY_BETA_CODE` in the storage env file (and in
 `.moba-secrets\beta-tester-code.txt` on Ryan's PC). To change it, publish the
-BETA with a new code and `remove` the old `channels/beta-<old>/` keys.
+DEV with a new code and `remove` the old `channels/beta-<old>/` keys.
 On start it also checks `launcher/latest.json` and replaces itself when a newer
 launcher has been published.
 
@@ -40,7 +40,7 @@ service, so they never take bandwidth or CPU from a live match.
 
 ```
 channels/main/manifest.json            Main (LIVE) build
-channels/beta-<code>/manifest.json     BETA build (private: needs the tester code)
+channels/beta-<code>/manifest.json     DEV build (private: needs the tester code)
 channels/<channel>/history/<v>.json    every published build, for rollback
 objects/<ab>/<sha256>                  each file, stored once by its hash
 launcher/latest.json                   newest launcher (self-update)
@@ -80,7 +80,7 @@ cloud containers can't reach vultrobjects.com, so publishing runs on Ryan's PC.
 
 5. Tell the project the Hostname and bucket name (they're not secret). Never
    paste the keys into chat. The Builds thread then bakes the address into the
-   launcher and publishes the first BETA build.
+   launcher and publishes the first DEV build.
 
 ## Publishing (Builds thread)
 
@@ -98,7 +98,7 @@ is `C:\Users\ryanh\MOBA-prototype\.moba-secrets\launcher-storage.env`
 The Python equivalents:
 
 ```
-# a new BETA build (from the exported folder)
+# a new DEV build (from the exported folder)
 python tools\launcher_publish.py build --channel beta --dir builds\BETA-nebula-touched\MOBA-BETA-windows\MOBA-BETA --exe MOBA-BETA.exe --notes data\patch_notes_beta.json
 
 # Main is LIVE and frozen: only on Ryan's go-ahead

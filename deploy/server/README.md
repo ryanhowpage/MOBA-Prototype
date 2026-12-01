@@ -2,7 +2,7 @@
 
 The live server runs on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
 1 vCPU / 2 GB) at the address in `live-host.txt`. It runs one copy of the
-headless server, built from `main`. BETA has its own separate box (see "BETA test server" below).
+headless server, built from `main`. DEV has its own separate box (see "DEV test server" below).
 
 
 Players join with **Join** in the main menu and `IP:7777`.
@@ -84,9 +84,9 @@ journalctl -u moba-server@main | grep "playtest note"   # one line per note
 To start fresh for the next session, move the folder away (the server makes a
 new one): `mv /opt/moba/main/playtest_reports ~/playtest_reports_$(date +%F)` (as moba).
 
-## BETA test server
+## DEV test server
 
-A second, separate Vultr instance runs the BETA build so it can be tested
+A second, separate Vultr instance runs the DEV build so it can be tested
 without Ryan's PC. It never shares a machine with LIVE.
 
 - **Create it:** a new instance (Chicago, Ubuntu 24.04) with these two lines as
@@ -98,11 +98,11 @@ without Ryan's PC. It never shares a machine with LIVE.
   ```
 
   Then put its IP in `beta-host.txt`.
-- **Update it:** run the *Deploy BETA server* workflow with the BETA branch or
+- **Update it:** run the *Deploy DEV server* workflow with the DEV branch or
   commit (`deploy-beta-server.yml`, input `ref`). It builds, smoke tests and
   publishes to the release `server-beta`; the box installs it within about two
   minutes (it waits for a match in progress to end).
-- **Check it:** run *Check BETA server* (`check-beta-server.yml`) with the
+- **Check it:** run *Check DEV server* (`check-beta-server.yml`) with the
   same `ref`; a client from that branch joins UDP 7778.
 - **On the box:** the instance is `beta` (`moba-server@beta`, `/opt/moba/beta`,
   `/etc/moba/beta.env`). `~/playtest-monitor.sh` (see its header) watches
@@ -110,21 +110,21 @@ without Ryan's PC. It never shares a machine with LIVE.
 - **Replays:** `beta.env` sets `EXTRA_ARGS=--record --replay-share
   --replay-keep=200`. Every match is saved to
   `/home/moba/.local/share/godot/app_userdata/Ryan's Relay BETA/replays/`
-  (the newest 200 are kept), and players download them from the BETA client
-  (Multiplayer > Replays > *Get replays from the BETA server*) over TCP 7778.
-  Downloads need a BETA build with replay sharing; an older build ignores
+  (the newest 200 are kept), and players download them from the DEV client
+  (Multiplayer > Replays > *Get replays from the DEV server*) over TCP 7778.
+  Downloads need a DEV build with replay sharing; an older build ignores
   the options it doesn't know (one with replays still records).
-- **Changing its setup:** the BETA box's settings, service file and firewall
+- **Changing its setup:** the DEV box's settings, service file and firewall
   rules come from `deploy/server/` on `main` (`beta.env` is replaced on each
   run, so edit it in the repository, not on the box). After a change merges,
   apply it without root:
 
   ```sh
-  ssh moba@<BETA IP> 'touch /opt/moba/beta/refresh-setup'
+  ssh moba@<DEV IP> 'touch /opt/moba/beta/refresh-setup'
   ```
 
   A root service (`moba-setup-refresh`) then re-runs `cloud-init-beta.sh` from
   `main` and restarts the game server; the log is `/var/log/moba-cloud-init.log`
   (`journalctl -u moba-setup-refresh`). This means whatever is on `main` under
-  `deploy/server/` runs as root on the BETA box when asked. LIVE has no such
+  `deploy/server/` runs as root on the DEV box when asked. LIVE has no such
   service.

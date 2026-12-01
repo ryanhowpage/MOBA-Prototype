@@ -7,7 +7,7 @@
 # Run by hand, naming the branch or commit to build:
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/deploy-beta-server.yml/dispatches \
 #     -f ref=main -f 'inputs[ref]=beta/nebula-touched'
-name: Deploy BETA server
+name: Deploy DEV server
 
 on:
   workflow_dispatch:

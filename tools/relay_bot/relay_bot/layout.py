@@ -13,7 +13,7 @@ Steps (channels and categories are matched by id, or by exact name, case-insensi
   {"do": "rename", "channel": "old-name", "to": "new-name"}
   {"do": "topic", "channel": "general", "topic": "..."}
   {"do": "read_only", "target": "announcements"}       everyone can read, only the bot and admins post
-  {"do": "private", "target": "BETA Lab", "roles": ["Tester"]}   hidden except for these roles
+  {"do": "private", "target": "DEV Lab", "roles": ["Tester"]}   hidden except for these roles
   {"do": "archive", "channel": "old-channel"}          move to Archive, read-only
   {"do": "order_categories", "order": ["Start Here", "News", ...]}
   {"do": "ensure_role", "name": "Tester", "color": "#45e680", "hoist": true}   hoist = shown separately

@@ -2,7 +2,7 @@
 # to check it is up and on a matching protocol. Run by hand:
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/check-beta-server.yml/dispatches \
 #     -f ref=main -f 'inputs[ref]=beta/nebula-touched'
-name: Check BETA server
+name: Check DEV server
 
 on:
   workflow_dispatch:

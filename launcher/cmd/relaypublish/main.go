@@ -56,7 +56,7 @@ func (c config) channelPath(channel string) string {
 		return channel
 	}
 	if !updater.ValidCode(c.betaCode) {
-		fail("BETA is private: set RELAY_BETA_CODE (6-40 lowercase letters, digits or dashes) in the env file.")
+		fail("DEV BUILD is private: set RELAY_BETA_CODE (6-40 lowercase letters, digits or dashes) in the env file.")
 	}
 	return updater.BetaPath(c.betaCode)
 }
@@ -400,7 +400,7 @@ func main() {
 			cp := ch
 			if ch == "beta" {
 				if !updater.ValidCode(c.betaCode) {
-					fmt.Println("beta  (no RELAY_BETA_CODE set)")
+					fmt.Println("beta  (DEV BUILD; no RELAY_BETA_CODE set)")
 					continue
 				}
 				cp = updater.BetaPath(c.betaCode)
