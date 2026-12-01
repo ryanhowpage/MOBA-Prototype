@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bug fix: burns hit minions and jungle monsters",
+			"notes": [
+				"Fixed: burns from abilities and talents (such as Shear's Molten Spin on Spin Cut) only ever burned enemy Voyagers. They now also burn lane minions and jungle monsters, online too, with the burn look showing on them."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Beepis's Charged Slug reaches farther",
 			"notes": [
 				"Beepis, Charged Slug: while it's ready, the empowered attack reaches 25% farther than Beepis's normal attacks (6.25 m instead of 5 m). The reach goes back to normal once the shot fires or the 4 s window ends."

@@ -168,6 +168,14 @@ var _knock_speed := 0.0
 # Stasis (Stasis Projector, Hardlight Cocoon): the unit can't be targeted or
 # damaged and can't act. Apply through enter_stasis.
 var stasis_time := 0.0
+## Burn (Thermite Tag, burn talents such as Shear's Spin Cut): damage per
+## second, seconds left, who placed it and its damage type. Every unit can
+## burn, so lane minions and jungle monsters take it too.
+var burn_dps := 0.0
+var burn_time := 0.0
+var burn_source = null
+var burn_damage_type := DMG_KINETIC
+var _burn_tick := 0.0
 
 # Guard (Interceptor Harness): while guard_time lasts, guard_share of the
 # damage this unit takes goes to guard_by instead. Apply through set_guard.
@@ -392,6 +400,12 @@ func _simulate(delta: float) -> void:
 		scatter_time = maxf(0.0, scatter_time - delta)
 		if scatter_time <= 0.0:
 			_end_scatter()
+	# Champions tick their burn in Champion._simulate (next to their item
+	# burn); every other unit ticks it here.
+	if burn_time > 0.0 and not is_champion:
+		_tick_burn(delta)
+		if not alive:
+			return
 	if stasis_time > 0.0:
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
@@ -674,6 +688,30 @@ func spawn_echoes(t, dmg: float, echoes: Array) -> void:
 ## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and
 ## returns how much landed after armor or energy resist (shields included).
 ## The source's penetration counts, and the source is told about the hit.
+## Burn: `total` damage of type `kind` (kinetic unless given) over
+## `duration` seconds from `src`, dealt in half-second ticks. A new burn
+## replaces the old one. Structures don't burn.
+func apply_burn(total: float, duration: float, src, kind: int = DMG_KINETIC) -> void:
+	if not alive or duration <= 0.0 or is_structure:
+		return
+	burn_dps = total / duration
+	burn_time = duration
+	burn_source = src
+	burn_damage_type = kind
+	_burn_tick = 0.0
+
+
+func _tick_burn(delta: float) -> void:
+	var step := minf(delta, burn_time)
+	burn_time = maxf(0.0, burn_time - delta)
+	_burn_tick += step
+	if _burn_tick >= 0.5 or burn_time <= 0.0:
+		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
+		var amount := burn_dps * _burn_tick
+		_burn_tick = 0.0
+		take_damage(amount, src, burn_damage_type)
+
+
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if not alive or in_stasis():
 		return 0.0

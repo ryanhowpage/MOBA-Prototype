@@ -250,6 +250,35 @@ func _check_match() -> void:
 	beepis.burn_time = 0.0
 	AbilityRunner.hit(flashpoint, beepis, 50.0, flashpoint.abilities["Q"])
 	_check(beepis.burn_time > 0.0 and beepis.burn_dps > 0.0, "Lingering Flame: Vent Flare burns")
+	# Burns land on lane minions and jungle monsters too, tick them down and
+	# reach the online client through the snapshot's burn flag.
+	var minion := Minion.new()
+	minion.configure("melee", Game.TEAM_BLUE)
+	Game.world.add_child(minion)
+	minion.global_position = spot + Vector3(-6, 0, 3)
+	var cd := CampData.new()
+	cd.display_name = "mite"
+	cd.model_id = "mite"
+	var monster := Monster.new()
+	monster.configure(cd, true)
+	monster.home = spot + Vector3(-6, 0, -3)
+	Game.world.add_child(monster)
+	monster.global_position = monster.home
+	await _frames()
+	for pair in [[minion, "lane minion"], [monster, "jungle monster"]]:
+		var u = pair[0]
+		u.max_hp = 5000.0
+		u.hp = 5000.0
+		AbilityRunner.hit(flashpoint, u, 50.0, flashpoint.abilities["Q"])
+		_check(u.burn_time > 0.0 and u.burn_dps > 0.0, "Lingering Flame burns a %s" % pair[1])
+		_check(StatusFx.extra_flags(u) & StatusFx.FLAG_BURN != 0, "the %s's burn rides the snapshot flags" % pair[1])
+	var mhp: float = minion.hp
+	var mohp: float = monster.hp
+	await get_tree().create_timer(1.2).timeout
+	_check(minion.hp < mhp - 1.0, "the minion takes burn damage (%.0f -> %.0f)" % [mhp, minion.hp])
+	_check(monster.hp < mohp - 1.0, "the monster takes burn damage (%.0f -> %.0f)" % [mohp, monster.hp])
+	minion.queue_free()
+	monster.queue_free()
 	beepis.wounded_time = 0.0
 	AbilityRunner.hit(flashpoint, beepis, 50.0, flashpoint.abilities["W"])
 	_check(beepis.wounded_time > 0.0 and _near(beepis.wound_strength, 0.4), "Searing Bolt: Plasma Bolt cuts healing by 40%")
