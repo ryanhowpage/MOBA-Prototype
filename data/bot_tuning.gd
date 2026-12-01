@@ -31,7 +31,7 @@ static var _cached: BotTuning = null
 ## ...unless the fight is going its way (odds at least `stay_odds` and the
 ## enemy lower than itself): then it stays in down to this share.
 @export_range(0.05, 0.6) var retreat_hp_winning := 0.18
-@export var stay_odds := 1.4
+@export var stay_odds := 1.15
 ## A bot already in a fight leaves it when the odds drop below this.
 @export var disengage_odds := 0.6
 
@@ -39,6 +39,66 @@ static var _cached: BotTuning = null
 ## of the fight below this health share instead of waiting to hit `retreat_hp`.
 @export_range(0.2, 1.0) var disengage_hp := 0.7
 
+## Reading a lost fight: with a visible enemy Voyager within
+## `fall_back_range` meters and the odds where it stands below
+## `fall_back_odds` (its own towers count), it walks back to its nearest
+## tower on the lane whatever its health, instead of holding by its wave.
+## 0 range: off.
+@export var fall_back_range := 13.0
+@export var fall_back_odds := 0.62
+@export_group("Lane pressure")
+## Two-team maps: a healthy bot shoves its wave (hits the lowest minions and
+## walks level with its front minion) instead of waiting for last hits while
+## no enemy Voyager it can see stands within `shove_enemy_range` meters, or
+## while the fight odds against the nearest one are at least `shove_odds`.
+## Off: it only last-hits and holds behind its wave.
+@export var shove_when_free := true
+@export var shove_enemy_range := 16.0
+@export var shove_odds := 1.15
+## Pressing a won lane: it walks after a hurt enemy Voyager (below
+## `press_enemy_hp` health share and lower than its own) up to `press_range`
+## meters away while the odds are at least `press_odds`, never under their
+## tower. 0 range turns it off.
+@export var press_range := 12.0
+@export_range(0.1, 1.0) var press_enemy_hp := 0.5
+@export var press_odds := 1.0
+## It also goes after an enemy Voyager who is recalling in the open within
+## `press_range` (damage doesn't stop a recall, so that is free damage).
+@export var press_recallers := true
+## Zoning: while the odds against the focused enemy Voyager are at least
+## `zone_odds` and it is above `zone_min_hp` health, it steps up to
+## `zone_step` meters beyond its reach to hit them (never under their tower).
+@export var zone_odds := 1.25
+@export var zone_step := 4.0
+@export_range(0.2, 1.0) var zone_min_hp := 0.6
+## Hurt (below `retreat_hp`) with a visible enemy Voyager within this many
+## meters, it keeps walking away instead of recalling in front of them,
+## unless one of its own towers covers it.
+@export var recall_safe_dist := 14.0
+## It doesn't start a recall with an enemy minion within this many meters
+## (they would keep hitting it): it walks back down its lane first. 0: off.
+@export var recall_minion_clear := 7.0
+## Resetting: below `reset_hp` health with no enemy Voyager in sight within
+## `reset_clear_range` meters, it recalls to heal instead of holding the
+## lane hurt. 0 turns it off.
+@export_range(0.0, 0.9) var reset_hp := 0.45
+@export var reset_clear_range := 22.0
+## Last hits: it works out which of its own minions' and towers' hits land
+## on a minion before its own attack would, and starts the swing when that
+## leaves the minion in killing range (off: it waits until its attack alone
+## kills). It walks up to `last_hit_walk` meters beyond its reach for one.
+@export var last_hit_lookahead := true
+@export var last_hit_walk := 4.0
+## Behind its wave it holds this far back from its front minion: its attack
+## range less `hold_reach_margin`, between `hold_back_min` and 2.5 m, so
+## melee Voyagers stand close enough to reach the enemy minions.
+@export var hold_reach_margin := 1.0
+@export var hold_back_min := 0.5
+## Finishing: it stays in below `retreat_hp` (and ignores a losing fight)
+## when its damage over this many seconds kills the focused enemy Voyager.
+@export var finish_seconds := 2.0
+## How close (meters) an enemy Voyager must be for an all in.
+@export var all_in_range := 11.0
 @export_group("Targeting")
 ## How a bot picks the enemy champion to hit. Each candidate gets a score
 ## (lower wins): seconds it needs to kill them times `target_kill_weight`,
@@ -130,7 +190,30 @@ static var _cached: BotTuning = null
 ## champions alive than the enemy (a dead enemy counts only while their
 ## respawn has at least `push_min_respawn` seconds left)...
 @export var push_numbers := 2
+## ...or this many more with three or fewer a side (The Spire), where one
+## enemy down is already a big edge.
+@export var push_numbers_small := 1
 @export var push_min_respawn := 8.0
+## Lead push: from `lead_push_minute` on, a team whose Voyagers' levels add
+## up to at least `lead_push_levels` times the enemy's (or their earned gold
+## to `lead_push_gold` times) groups to push while
+## the numbers are even, instead of farming the lead.
+@export var lead_push_minute := 6.0
+@export var lead_push_levels := 1.07
+@export var lead_push_gold := 1.15
+## A push called on numbers carries on this long after the enemy is back up
+## (while the numbers stay even).
+@export var push_hold_seconds := 25.0
+## Following a push call, bots shove the wave (hit every minion, walk level
+## with their front minion) instead of only last-hitting.
+@export var push_shoves := true
+## It tanks a tower without minions when its damage plus that of allies
+## near the tower kills it within this many seconds (and it is above half
+## health). 0: only its own two seconds of damage count, as before.
+@export var siege_finish_seconds := 3.5
+## With no enemy Voyager in sight within this many meters, a bot in reach of
+## an enemy structure hits it before going for last hits. 0: off.
+@export var siege_first_clear := 16.0
 ## ...and from this minute on it groups to push whenever the numbers are even.
 @export var group_push_minute := 20.0
 ## The push lane is kept at least this long unless its target falls.
@@ -231,5 +314,8 @@ static func override(key: String, value: String) -> bool:
 	if not key in r:
 		return false
 	var cur = r.get(key)
-	r.set(key, value.to_int() if cur is int else value.to_float())
+	if cur is bool:
+		r.set(key, value in ["1", "true"])
+	else:
+		r.set(key, value.to_int() if cur is int else value.to_float())
 	return true
