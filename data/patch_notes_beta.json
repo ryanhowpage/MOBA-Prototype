@@ -23,6 +23,21 @@
 		},
 		{
 			"date": "2026-12-01",
+			"title": "Beepis on DEV",
+			"notes": [
+				"Courier's Rhythm: casting arms your next attack for 6 s. The second round follows 0.15 s later for 50% KIN, can crit independently, and applies no on-hit effects or lifesteal. Additional casts refresh the charge.",
+				"Rail Spike now uses Kinetic Crit Chance and the kinetic crit multiplier.",
+				"Long Haul locks onto the enemy Voyager nearest the cursor within 26 m. Its homing round ignores minions, slows on impact and uses Kinetic Crit Chance.",
+				"Quick Reload lets Rail Spike hit up to three enemies. The second and third hits each refund 25% of its cooldown, including hits on minions.",
+				"Fragile Cargo's description now refers to Long Haul's single target.",
+				"The cyan charge indicator clears when the first round fires, including on a last hit.",
+				"Stasis interrupts the second shot. Untargetable enemies avoid the follow-up, and attacks on wards preserve the charge.",
+				"Long Haul skips targets that become untargetable before impact. Its reticle follows the same visibility rules as its targeting.",
+				"Beepis’s recommended builds now describe the cast-triggered double shot."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: everything says DEV, not BETA",
 			"notes": [
 				"Bug fix: a few places still said BETA. Older patch notes, Relay Keeper's Discord posts and commands (/patchnotes DEV, /status), and the launcher publish tool now all say DEV. Your tester code, installs and settings are unchanged."

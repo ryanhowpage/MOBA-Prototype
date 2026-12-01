@@ -45,13 +45,14 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
 	var amount := damage_against(base, target, a)
-	var crit := base > 0.0 and Crits.roll_spell(src, target)
+	var kinetic := a != null and a.attack_crit
+	var crit := base > 0.0 and (Crits.roll_attack(src, target) if kinetic else Crits.roll_spell(src, target))
 	if crit:
-		amount *= Crits.spell_mult(src)
+		amount *= Crits.attack_mult(src) if kinetic else Crits.spell_mult(src)
 	# An amplified caster (Amplifier Array) adds its bonus to every ability hit.
 	if src != null and src.has_method("amplify_bonus"):
 		amount += src.amplify_bonus()
-	Unit.pending_crit = Crits.SPELL if crit else Crits.NONE
+	Unit.pending_crit = (Crits.ATTACK if kinetic else Crits.SPELL) if crit else Crits.NONE
 	var was_source = Unit.pending_source
 	if a != null:
 		Unit.pending_source = a
@@ -330,7 +331,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No magnetized enemy in range"
 	if a.kind == "image_swap" and not Afterimage.has_live(caster):
 		return "No afterimage"
-	if a.kind == "light_delay" and strike_target(caster, point, a.cast_range) == null:
+	if a.kind in ["target_shot", "light_delay"] and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
@@ -1135,6 +1136,14 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 12.0), func(): AbilityRunner._slip_land(caster, origin, a))
 		"image_swap":
 			Afterimage.swap(caster)
+		"target_shot":
+			var t = strike_target(caster, point, a.cast_range)
+			if t != null:
+				var base := scaled_damage(caster, a)
+				SignalHop.launch(caster, origin + Vector3.UP * 1.2, t, a, a.speed,
+					func(u):
+						if u.targetable and not u.in_stasis():
+							AbilityRunner.hit(caster, u, base, a))
 		"light_delay":
 			var t = strike_target(caster, point, a.cast_range)
 			if t != null:

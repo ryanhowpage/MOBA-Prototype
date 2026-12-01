@@ -197,6 +197,20 @@ static func cast(ev: Dictionary) -> void:
 	match ak:
 		"dash", "engage_dash", "ally_dash", "ram":
 			dash_trail(u, rec)
+		"target_shot":
+			# Long Haul (DEV rework): the targeting computer locks on. A
+			# reticle snaps shut on the enemy Voyager nearest the aim point
+			# and a thin lock line joins it to the gun; the homing slug
+			# itself is a SignalHop with the "lance" look.
+			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
+			var locked = lock_target(u, aim, float(ev.get("rng", 26.0)))
+			flash(root, Vector3(0.45, 1.1, 0), rec.color, 1.0, 0.2)
+			if locked != null:
+				var lr := spawn_root(Vector3(locked.global_position.x, 0.0, locked.global_position.z), 0.8)
+				if lr != null:
+					shock_ring(lr, Vector3(0, 1.0, 0), Color.WHITE, 1.4, 0.35, 0.05)
+					shock_ring(lr, Vector3(0, 0.06, 0), rec.accent, 1.1, 0.5, 0.08)
+				beam(origin + Vector3(0, 1.2, 0), locked.global_position + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.03)
 		"supply_drop":
 			# A beacon flare where the crate is called, or (Resupply) three
 			# columns of light around the caller.
@@ -579,6 +593,19 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			# and flares at the hand (StatusFx "spellblade" holds the glow).
 			spiral(root, rec, sc)
 			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.accent, 0.8 * sc, 0.25)
+			return true
+		"double_shot":
+			# Courier's Rhythm charges: the rail coils on the gun arm spin up
+			# with a cyan flash at the muzzle (StatusFx "rhythm" holds it).
+			spiral(root, rec, sc * 0.8)
+			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.accent, 0.6 * sc, 0.2)
+			return true
+		"double_shot_fire":
+			# The second shot leaves: a muzzle flash and a thin rail streak to
+			# the target (the round itself is the synced projectile).
+			flash(root, Vector3(0.45 * sc, 1.0 * sc, 0), rec.color, 0.7 * sc, 0.15)
+			if _ok(t):
+				beam(u.global_position + Vector3(0, 1.1, 0), t.global_position + Vector3(0, 1.0, 0), rec.accent, 0.18, 0.035)
 			return true
 		"spellblade_hit":
 			# The charged hit: a glass blade cracks across the target and
@@ -1531,6 +1558,12 @@ static func nova(root: Node3D, pos: Vector3, col: Color, radius: float, life := 
 
 
 ## A glowing beam from `a` to `b` (world positions) that fades.
+## The enemy Voyager a targeted shot locked onto, for looks only: the one
+## nearest `aim` within `rng` of `u` (null if none is in reach).
+static func lock_target(u, aim: Vector3, rng: float):
+	return AbilityRunner.strike_target(u, aim, rng)
+
+
 static func beam(a: Vector3, b: Vector3, col: Color, life := 0.35, width := 0.1) -> void:
 	var len := a.distance_to(b)
 	if len < 0.05:

@@ -264,8 +264,15 @@ func _test_champion(d: ChampionData) -> void:
 			p.hp = p.max_hp * 0.5
 			p._passive_heal_ready.clear()
 		p._fire_passive(d.passive, enemy)
+		if d.passive.effect == "double_shot":
+			_place(enemy, p.global_position + Vector3.RIGHT * 4.0)
+			enemy.hp = enemy.max_hp
+			p._release_attack(enemy)
+			await _wait(d.passive.second_shot_delay + 0.1)
 		await _frames(2)
 		var ev := _event("passive", p)
+		if d.passive.effect == "double_shot":
+			_check(ev.get("pe") == "double_shot" and _events.any(func(event): return event.get("pe") == "double_shot_fire"), "Courier's Rhythm shows both the charge and the second shot")
 		_check(ev.get("st", "") == "passive:" + id and _fx_count() > before, "passive %s plays with recipe %s" % [d.passive.display_name, ev.get("st", "none")])
 
 
@@ -595,6 +602,8 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.airborne_until = Game.match_time + t if on else 0.0
 		"spellblade":
 			u.spellblade_time = t
+		"rhythm":
+			u.double_shot_time = t
 		"charged":
 			if "passive_stacks" in u:
 				u.passive_stacks = StatusFx.stack_cap(u) if on else 0

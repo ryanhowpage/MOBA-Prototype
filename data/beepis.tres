@@ -10,6 +10,7 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Rail Spike"
+attack_crit = true
 kind = "skillshot"
 cooldown = 6.0
 mana_cost = 35.0
@@ -53,32 +54,29 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "R"
 display_name = "Long Haul"
-kind = "skillshot"
+attack_crit = true
+kind = "target_shot"
 cooldown = 70.0
 mana_cost = 100.0
 damage = 180.0
 ad_ratio = 1.2
 damage_type = "kinetic"
-cast_range = 22.0
+cast_range = 26.0
 speed = 34.0
-width = 1.0
 slow_pct = 0.3
 slow_duration = 1.5
-pierce = true
 damage_per_rank = 110.0
 cooldown_per_rank = -10.0
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Courier's Rhythm"
-description = "Every 4th auto-attack fires a charged round for bonus damage."
-trigger = "attack_count"
-effect = "bonus_damage"
-count = 4
-amount = 20.0
-amount_per_level = 4.0
-ad_ratio = 0.3
-damage_type = "kinetic"
+description = "After casting an ability, your next attack within 6 s fires a second round 0.15 s later for 50% KIN. It can crit independently and applies no on-hit effects or lifesteal. Casts refresh the charge."
+trigger = "ability_cast"
+effect = "double_shot"
+duration = 6.0
+second_shot_share = 0.5
+second_shot_delay = 0.15
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -90,8 +88,8 @@ bot_weight = 0.8
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Quick Reload"
-description = "Hitting an enemy Voyager with Rail Spike gives back half its cooldown."
-ability_mods = {"Q": {"refund_on_hit": 0.5}}
+description = "Rail Spike passes through to hit up to 3 enemies, and each enemy after the first gives back 25% of its cooldown."
+ability_mods = {"Q": {"max_hits": 3, "refund_per_extra_hit": 0.25}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_10"]
@@ -147,7 +145,7 @@ bot_weight = 0.8
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Fragile Cargo"
-description = "Long Haul also deals 12% of each target's missing health."
+description = "Long Haul also deals 12% of the target's missing health."
 ability_mods = {"R": {"missing_hp_ratio": 0.12}}
 bot_weight = 1.0
 
