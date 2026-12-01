@@ -7,7 +7,7 @@ first, with its number, date, merge commit and title.
     python3 tools/patch_notes_from_git.py --check    # list what it would skip
 
 Notes you wrote by hand (an entry's "notes" list) are kept when the file is
-rebuilt. PRs that only touch tests, tools or docs are left out (SKIP_WORDS).
+rebuilt, and so are entries with no PR number (release notes). PRs that only touch tests, tools or docs are left out (SKIP_WORDS).
 Player-facing text says "Voyager", never "champion", and KIN / NRG
 (Kinetic / Energy), never AD / AP (see CLAUDE.md).
 Needs enough history: git fetch --depth=1000 origin main.
@@ -63,9 +63,14 @@ def merged_prs(ref: str) -> list:
 
 def main() -> None:
 	keep = {}
+	# Entries with no PR (a release's written notes, see
+	# tools/patch_notes_release.py) are kept as they are.
+	handwritten = []
 	if OUT.exists():
 		for e in json.loads(OUT.read_text(encoding="utf-8")).get("entries", []):
-			if e.get("notes"):
+			if not e.get("pr"):
+				handwritten.append(e)
+			elif e.get("notes"):
 				keep[e.get("pr")] = e["notes"]
 	entries, skipped, seen = [], [], set()
 	for pr in sorted(merged_prs("origin/main" if "--local" not in sys.argv else "HEAD"), key=lambda p: p["pr"]):
@@ -87,7 +92,7 @@ def main() -> None:
 			print("skip #%d %s" % (pr["pr"], pr["title"]))
 		print("%d entries, %d skipped" % (len(entries), len(skipped)))
 		return
-	data = {"title": "Patch notes", "entries": entries}
+	data = {"title": "Patch notes", "entries": handwritten + entries}
 	OUT.write_text(json.dumps(data, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
 	print("wrote %d entries to %s" % (len(entries), OUT.relative_to(ROOT)))
 

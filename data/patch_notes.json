@@ -2,6 +2,247 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 1,
+			"title": "The Big Update: 25 new Voyagers, 79 new items, bigger maps",
+			"notes": [
+				"Everything the DEV build has been testing since November 29 is now in the main game. This is the biggest update yet, so here are the headlines; every change is listed in the sections below.",
+				"25 new Voyagers join the roster, for 58 in all, each with its own model, animations, sounds, icons, portrait, talents, builds, backstory and bot play.",
+				"79 new items: 62 from the item pool review, 7 mana items, 2 anti-heal items, 5 Nebula-Touched items and 2 new vision tools, plus Forge Cores for full inventories.",
+				"Bigger walled bases on every map, a reworked Relay Prime with new jungle camps, a reworked Delta with its Reactor, and a much bigger Spire with the Spire Beacon, cover, flank camps and overtime.",
+				"Every Voyager's mana was rebalanced, towers ramp up on Voyagers, wards are now hidden without true sight, and the team gold pool no longer takes a cut of your gold.",
+				"New ways to play and watch: the Practice Range, spectate mode with broadcast tools, replays, and a tournament mode with best-of series and pauses.",
+				"Monolith is reworked around Gravity Hook, and Salvor, Astronaut, Beepis and Kite get changes.",
+				"Network protocol 68: update the game to keep playing online. Servers and clients must be on the same version.",
+				"If you played the DEV build: it keeps its own settings, key bindings and replays, so the main game starts from your main game settings."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 2,
+			"title": "New Voyagers (part 1): Lagrange, Sable, Ferrite, Redshift, Photon, Albedo, Mirage, Tachyon",
+			"notes": [
+				"Lagrange, The Still Point (Engage, Tank): a station-keeper who holds fights together anywhere on the map. Station Keeping: takes 4% less damage per enemy Voyager within 6 m (up to 16%). Q Lock Point drops a pulling, slowing field. W Co-Orbit shields and hastes any ally anywhere on the map (aim with an ally portrait, an edge arrow or the minimap). E Mooring Line dashes, knocks up the first enemy and leaves a Mooring buoy. R Transfer Orbit flies to an ally, tower or Mooring anywhere on the map after a 2 s wind-up, knocks up enemies where it lands and gives nearby allies 15% damage reduction. Ally portraits and edge arrows always show while you play Lagrange.",
+				"Sable, The Night Watch (Assassin): her abilities mark enemies; a third mark sets up a 60 (+6 a level) +60% KIN burst on her next hit. Q Cut, W Throw, E Night Step dashes onto a marked enemy and marks them, R Dead of Night strikes every marked enemy within 10 m once per mark.",
+				"Ferrite, The Iron Hull (Engage): his abilities magnetize enemies, and he gains Kinetic and Energy Resist for each enemy Voyager near him. Q Ore Throw, W Polarity Shield slows magnetized attackers, E Rail Slide dashes to a magnetized enemy, R Slam stuns every magnetized enemy within 8 m.",
+				"Redshift, The Afterimage (Assassin): every dash leaves an afterimage that soaks the first hit. Q Slip dashes and cuts (resets on a takedown), W Blur gives move speed, E Recall Image swaps with the afterimage, R Light Delay marks an enemy for a delayed burst that grows with each Slip that hits them.",
+				"Photon, Lighthouse keeper (Marksman): places up to two mirrors. Passive Reflection bounces half an attack's damage off a mirror. Focus speeds up attacks and bounces every attack, Lightstep teleports to a mirror, and Laser fires a long beam that splits at every mirror.",
+				"Albedo, The Polished Sail (Tank): Flash blinds a cone, Mirror Plate sends skillshots back at their caster, Step In dashes to an ally and shields you both, White Out raises a dome that blinds, slows and damages. Passive Reflect returns 10% of the energy damage Albedo takes.",
+				"Mirage, Keeper of the Glare (Enchanter): Heat Haze shields an ally, Double sends out a decoy that taunts nearby enemies, attacks and hurts whoever hits it (Feedback), Heat Fade speeds Mirage up and lets skillshots pass through her, and Oasis hides and heals allies inside. Passive Shimmer: once a minute per ally, a killing blow leaves the ally at 1 health, briefly unseen, with a decoy behind.",
+				"Tachyon, The Early Shot (Marksman): every 4th attack lands instantly. Q Echo Round hits again a second later, W Lead Shot strikes and reveals a spot after a short delay, E Step Back dashes away and readies an instant shot, R Causality Loop replays every attack for 60 / 80 / 100% of its damage."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 3,
+			"title": "New Voyagers (part 2): Quasar, Solstice, Ansible, Cadence, Orrery, Perihelion, Equinox, Parsec, Oort",
+			"notes": [
+				"Quasar, The Hungry Core (Mage): ability hits on Voyagers charge her core; at full charge her next damaging ability deals 30% more. Q Pulse strikes a line, W Lensing bends the next Pulse, E Recoil blinks backward and bursts where she stood, R Quasar channels a 20 m beam she steers with the mouse.",
+				"Solstice, Keeper of the Long Calendar (Mage): switches between Day (more damage) and Night (more control). Q Sunbolt, W Noon (a burning field by Day, a rooting area by Night), E Twilight blinks, bursts and swaps her stance, R Solstice puts her in Day and Night at once for 6 s.",
+				"Ansible, The Paired Signal (Enchanter): the last ally she buffs becomes Linked, sees 2 m farther and gets an echo of her heals and shields. Q Ping damages, reveals and heals her Linked ally, W Split Shield, E Swap trades places with an ally, R Quantum Pair speeds both of them up and splits every hit between them.",
+				"Cadence, Signal-keeper (Enchanter): Q Carrier hops between enemies and allies, damaging and healing. W Tempo hastes allies in a zone, E Static silences, R Open Channel spreads Tempo and Carrier's heal to every ally within 10 m. Passive Harmony gives attack and move speed to an ally hit by two of her abilities.",
+				"Orrery, The Wound Model (Enchanter): allies she buffs get planets. Q Set Orbit shields an ally, W Align fires every planet at the nearest enemy, E Spin whirls them into enemies and speeds her up, R Grand Orrery gives every ally 3 planets.",
+				"Perihelion, The Sun-Grazer (Fighter): deals up to 20% more damage the closer she is. Q Swing In, W Heat Flare burns everything near her, E Aphelion dashes out and heals, R Orbit Lock tethers an enemy Voyager and pulls her back in if they run.",
+				"Equinox (Fighter): deals more damage the lower her health share is than her target's. Balance Cut heals while she is lower, Parry blocks a hit and stuns the attacker, Step dashes, Even Scales moves both Voyagers' health shares toward even.",
+				"Parsec (Engage): dashes give him damage reduction. Ram knocks up, Bulwark knocks back and taunts, Hop dashes, Parsec Jump crashes down up to 25 m away and knocks up everyone in the crater.",
+				"Oort, The Icebelt Hauler (Warden): three ice shards circle Oort and each stops an enemy skillshot. Q Fling Shard slows, W Lend Belt moves the belt to an ally, E Glide leaves a slowing frost trail, R Heliopause swells the belt to 8 shards."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 4,
+			"title": "New Voyagers (part 3): Gyre, Cinder, Capcom, Accretor, Rover, Comet, Magnetar, Meridian",
+			"notes": [
+				"Gyre (Warden): enemies who dash near an ally Gyre buffed are slowed. Q Squall knocks back a cone, W Storm Wall puts a shoving storm on an ally, E Eye of the Storm dashes to an ally and shields you both, R Great Red Spot puts a big damaging storm on an ally for 6 s.",
+				"Cinder, The White-Hot Courier (Assassin): every dash leaves a burning trail. Q Ember Slash, W Flashover ignites every trail, E Re-entry is a two-charge dash, R Burnout dashes through up to three enemy Voyagers. Scales with bonus Kinetic.",
+				"Capcom, Voice of mission control (Enchanter): Drop Crate calls a Heal, Shield or Speed crate any ally can open. Comms Burst damages and silences in a line, Ground Track gives allies more sight, Resupply drops all three crates at double strength.",
+				"Accretor, The Gathering Orbit (Tank): enemy abilities knock debris loose, and picking it up shields him. Gather drags debris back through enemies, Dense adds resists, Roll rams and knocks back, Core Collapse pulls everyone in and stuns them.",
+				"Rover, Home's first explorer (Tank): Treads builds resists while he moves. Dozer Push knocks enemies aside, Dust Cloud slows, Winch Line hooks an enemy in, Drill Anchor roots Rover and every enemy around him.",
+				"Comet, The Long Tail (Engage): moving in a straight line builds frost for a stronger slow. Ice Shard, Coma Shell shields and chills, Tail Spin throws enemies back, Long Burn charges across the fight and stuns the first Voyager it reaches.",
+				"Magnetar, The Collapsed Star (Mage): Field Line leaves a slowing line, Repulse pushes divers off, Attract drags enemies together, Neutron Core pulls a whole fight inward before it detonates. Every 4th ability hit yanks the target toward you.",
+				"Meridian, Chief cartographer (Warden): draws routes. Allies on his lines move faster and take less damage, and enemies on them pay a Toll every second. Waypoint blinks and shockwaves, Fence stops enemy dashes, Prime Meridian draws a long line that damages, cleanses and shields. His damage scales with Pace, a new stat for his bonus move speed.",
+				"Every new Voyager has its own model, idle, walk, attack and death animations, a separate animation for each ability, sounds, icons, a portrait, talents, recommended builds, a full backstory, pair bonds and bot play, and everything shows for every player online.",
+				"New status looks come with them: Night-marked, Magnetized, Focused, Reflecting, Ghosted, Veiled, Linked, Harmony, taunted, parrying, airborne and more.",
+				"New abilities can now root on hit, burst where a blink lands, and dash or blink backward. Slows can now reach 99% (was 90%)."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 5,
+			"title": "Voyager changes: Monolith rework, mana rebalance and balance",
+			"notes": [
+				"Monolith rework. Dense Core adds Event Horizon: enemies within 2.5 m of Monolith are slowed by 10%, rising 5 points a second up to 25%; leaving resets it.",
+				"Monolith, Q Grav Well: pulls every enemy it hits up to 1.5 m toward Monolith and lingers for 1.5 s, refreshing its slow on enemies inside. Slow 35% (was 40%), cost 35 mana (was 50).",
+				"Monolith, W Mass Shell: gives 35% move speed that fades over 2.5 s, and when the shield runs out on its own, what is left bursts for 30% of it as energy damage within 3 m.",
+				"Monolith, E: Displacement is replaced by Gravity Hook, a 6.5 m line that passes through minions, pulls the first enemy Voyager up to 3 m in and lunges Monolith up to 2.5 m toward them. 50 (+20 per rank) +30% NRG energy damage, 30% slow for 1 s, 16 s cooldown, 55 mana.",
+				"Monolith, R Singularity: goes off after 1 s (was 1.5 s) and drags enemies inside toward its center while it charges.",
+				"Monolith talents: Graviton Shell (Mass Shell's burst deals 50% instead of 30%), Deep Hook (Gravity Hook travels 1.5 m farther), Tidal Lock (Gravity Hook stuns the Voyager it catches for 0.5 s), and Collapse now makes Singularity go off 0.4 s sooner.",
+				"Mana rebalance for every Voyager: every mana pool is bigger, mana regen now grows with level, and the abilities that drained mana fastest cost less (ultimates unchanged). A full Q, W, E and R now costs about half your bar at level 6, and an empty bar refills in about 100 seconds without items.",
+				"Salvor: Reel In deals 160 / 240 / 320 (+50% NRG) at full charge (was 120 / 180 / 240). Hull Patch shields 140 (was 110).",
+				"Astronaut: Field Samples give him 40 XP each and a Sample Rush stack (+5% move speed, up to 3 stacks). Only Astronaut can collect his samples now.",
+				"Beepis, Charged Slug: while it is ready, the empowered attack reaches 25% farther (6.25 m instead of 5 m).",
+				"Jump Drive (spell): blinks 5 m (was 4 m).",
+				"Renamed, nothing else changed: Kite's W Afterburn is now Boost Pack. 17 Voyagers have new titles that say who they are, for example Astronaut is now the Visitor from Home."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 6,
+			"title": "Items: 79 new items, Forge Cores and a new shop",
+			"notes": [
+				"62 new items from the item pool review: 5 new starters (Recon Sidearm, Leech Coil, Insulated Liner, Scout Fins, Medic Satchel), 10 new components and advanced items, and completed items for every playstyle: Kinetic crit (four ways to reach 100% crit), on-hit attack speed, spell drain and lifesteal, mage burns, move speed outside of boots, enchanters, tanks and assassins.",
+				"New stat, spell drain: heals you for a share of the ability damage you deal (a third from area and over-time hits). New stat, heal and shield power, on more items.",
+				"New item actives with their own animations and effects: Charge Beacon (team speed burst), Clarity Relay (team cleanse), Mender Pylon (healing pylon) and Phase Blinker (short blink).",
+				"Forge Cores: once all six slots hold completed items, the shop sells Forge Cores (500 gold, +50 for each one). Each offers two random stats; pick one and keep it for the match. 15% of offers are Overcharged (1.5x).",
+				"7 mana items for Kinetic, Energy and tank builds: Coolant Loop, Charged Edge, Reactor Loop, Arc Driver, Thermal Cutter, Coolant Halo and Reservoir Plating.",
+				"2 anti-heal items: Razorwire Plating (a tank's answer to lifesteal) and Quarantine Field (an anti-heal zone for enchanters and wardens).",
+				"5 Nebula-Touched items that strike harder after you step out of enemy sight: Fixation Brand, Hollow Signal, Quench Anchor, Shardglass Repeater and Umbral Lens.",
+				"Vision tools: Sweep Flare (30 gold, carry up to 3) reveals a circle with true sight, and Sweeper Lens is a free ward-slot starter that sweeps for wards.",
+				"Interceptor Harness reworked into a Warden and Engage item: 1550 gold, +250 health, +20 Kinetic Resist, +20 Energy Resist and +10 ability haste (no more heal and shield power). Its dash now also slows enemies where you land and gives resists per nearby enemy Voyager.",
+				"Every Voyager has new recommended builds that use the new items.",
+				"Shop: the build path stays on the item you are building; left-click a part to see it, right-click to buy it. Clicking an item you own offers Sell, consumable stacks sell one at a time, and Undo Last Buy Or Sell sits right under Buy and Sell.",
+				"Shop: each stat has one chip that finds every item with it, 25 item icons no longer spill past their frame, and look-alike icons got their own art."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 7,
+			"title": "Maps: bigger walled bases, Relay Prime, The Delta and The Spire",
+			"notes": [
+				"Every map: bases are 1.6x bigger and sit behind a base wall, with the last lane tower in the middle of each opening. On Relay Prime the three openings join into one wide front gate. Lanes run on to the moved bases, so they are longer.",
+				"Every map: a Core can't be hit at all until both of its core towers are destroyed, and a protected Core sits under a shield dome. Super-minion gates stand just inside each base opening.",
+				"Relay Prime: the top and bottom lanes now run along the map edge, the old lane strips became jungle, and every tier 2 tower stands exactly halfway between its tier 1 and tier 3.",
+				"Relay Prime: six new jungle camps. The Overclock Sentinel (buff camp: +15% attack speed and +15 ability haste for 90 s), the Raider pack (gets faster each time a raider falls; take the captain first) and Scrap scouts (quick drones that scatter when hurt). Each has its own model, animations, sounds, effects and minimap icon.",
+				"Relay Prime: a tall glowing rim wall marks the map edge, and nothing can leave the map anymore. The Relay gate arena and pit have their own violet Relay floor.",
+				"The Delta: reworked (see The Delta reworked, below), and its floor is now plated and about two and a half times brighter, with team-colored base plazas.",
+				"The Spire: much bigger. It is walled in, 36 m wide (was 22 m), 131 m long, has hull deck plating, four brush patches, eight cover blocks on the flanks, two core towers per side and a gate per team that turns the other team's minions into super minions.",
+				"The Spire: the Spire Beacon at mid opens at 5:00. Capture it for 100 gold each, 2 stronger minion waves and a reveal ring while you hold it. Two flank camps of Drift jellies spawn at mid from 1:30.",
+				"The Spire: minion waves grow with team size, respawns and recall are faster, every Voyager starts with 100 extra gold, and from 18:00 overtime sends super minions and makes towers and cores take more and more damage, so even matches end.",
+				"Graphics: smoother maps with no stair-stepped or shimmering seams, round lane bends with unbroken plating, sharper shadows, and a new Antialiasing setting (Off, Low, Medium or High) in Settings."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 8,
+			"title": "Gameplay: vision, towers, gold and pair bonds",
+			"notes": [
+				"Vision: Sensor Buoys and Relay Beacons are invisible to enemies without true sight (Null Buoy, Sweep Flare, Sweeper Lens or Survey Drone). The minimap now shades ground your team can't see.",
+				"Towers ramp up on Voyagers: 150, then 210, then 270 energy damage from the third shot in a row, and full-ramp shots splash half their damage within 2.5 m. The ramp resets after 2 shots at minions or 5 s without a shot at a Voyager. Each step has its own bolt look and sound.",
+				"Fountain turrets stop spawn camping: each fountain shoots enemy Voyagers and pets within 9 m.",
+				"Team gold pool: you now keep 100% of your gold, and your team's pool gets an extra 10% on top (it used to take 3% of yours).",
+				"Kill credit: a Voyager who dies to minions, towers or monsters counts as killed by the last enemy Voyager who hit them in the last 15 s, with kill gold, bounty and streak.",
+				"Ability cooldowns keep counting down while you are dead.",
+				"Salvage drones are tougher (1600 health) and pay more: 250 gold to each Voyager and 400 to the team pool.",
+				"63 new pair bonds: every Voyager now has at least two bond partners. Bonds show as chips above your ability bar that glow when they are on, and they work online.",
+				"Burns from abilities, talents and items now also burn minions and jungle monsters.",
+				"Lane minions and jungle monsters are animated: wind-ups, strikes, walks and deaths. Cannon minions fire a real arcing shell. Nothing about their damage or timing changed."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 9,
+			"title": "New modes: Practice Range, spectating, replays and tournaments",
+			"notes": [
+				"Practice Range (main menu): an offline sandbox with five training dummies. Swap Voyagers at once, turn on No Cooldowns, Infinite Mana and Free Items, set your level and gold, add ally or enemy bots, and read a damage meter split by source with DPS.",
+				"Spectate: watch online matches on every map with no fog. Follow any Voyager, free the camera, switch team vision, and see the scoreboard. Servers take up to 4 spectators.",
+				"Broadcast tools for spectators: an auto director that follows the biggest fight (O), a gold graph (I) and a clean shot with the HUD hidden (U).",
+				"Replays: record the matches you host (Multiplayer > Host Game), then play them back with every spectator tool, pause and 0.25x to 8x speed. Servers can delay spectators so streams can't give a team away.",
+				"Tournaments: a tournament draft with bans everyone sees, team names, best of 1, 3 or 5 with a series score, team pauses (F9), server passwords and referees. Every finished match is saved with full stats."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 10,
+			"title": "Interface, controls and story",
+			"notes": [
+				"Esc opens and closes Settings during a match. Settings > Match has Resume, Leave Match and Quit To Desktop. Esc still closes the shop, a playtest note or a pending ward or teleport first.",
+				"New camera controls, each with its own switch in Settings > Camera: hold Alt + 1-4 to look at an ally, ally portraits with health bars (hold-click to look), edge arrows to allies in trouble, a landing preview while you teleport, Jump To Alert and Smooth Camera Return.",
+				"Floating combat text: damage numbers colored by damage type, damage you take, heals and shields, and +gold over every last hit with a coin sound. Turn them off in Settings > Combat Text.",
+				"Hover an ability icon to see its range and shape on the ground.",
+				"HUD: your items sit in a compact 3 x 2 grid beside the ability bar, pair bond chips sit right above it, and team pool gold shows only on the left panel.",
+				"A two-tone warning plays when an enemy tower starts shooting you.",
+				"Tooltips have bigger text on a solid panel, and you can hover any item on the Tab scoreboard to see it.",
+				"Draft: the teams banning or picking get a thick border and a BANNING or PICKING tag, and bots never take a Voyager a teammate is hovering.",
+				"Voyager portraits on Voyager select, the bot dropdowns and the HUD.",
+				"Story: the Voyagers screen shows a full backstory for all 58 Voyagers. Astronaut narrates, and Cordon, Flashpoint, Beepis, Lumen and Null are the main characters. Seven abilities that shared a name with another Voyager's were renamed.",
+				"New main menu clips on the brighter Relay Prime, featuring the newest Voyagers.",
+				"F3 playtest notes and the Feedback / Report Bug form now reach the team on Discord."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 11,
+			"title": "Bots",
+			"notes": [
+				"Bots play to end the game: a team that is ahead groups up and pushes, sieges towers with its minions, finishes low towers together and keeps pushing after a kill.",
+				"Bots read fights better, finish kills, recall in safer spots and farm better (timed last hits, shoving the wave when the enemy laner is away).",
+				"Bots draft with what they learned from 333 bot-vs-bot games, favoring Voyagers, pairs and counter-picks that won more often. Every Voyager can still be picked.",
+				"Enchanter bots heal, shield and buff through every fight, shield the ally actually under fire and stay behind their frontline.",
+				"Bots buy the new items, use the new actives (Clarity Relay, Mender Pylon, Charge Beacon, Phase Blinker, Quarantine Field, Interceptor Harness), pick Forge Core stats that fit their build and buy anti-heal against healing teams.",
+				"Bots know the new maps: they capture the Spire Beacon, farm The Spire's flank camps, take Relay Prime's new camps in a sensible order, step out of tower splash, never siege a protected Core and carry Sweep Flares to clear wards.",
+				"Bots dash in and shield during trades, ward smarter around Salvage drones, and play every new Voyager's kit."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 12,
+			"title": "Online and performance",
+			"notes": [
+				"Network protocol 68: update the game and the server together.",
+				"Slow computers no longer drop at the start of an online match: the server builds a match about six times faster and the game waits longer for a busy server.",
+				"The server does less work for fog, burns and item checks during matches.",
+				"Everything new in this update, from Voyager effects to jungle camps, tower ramps and minion animations, looks and sounds the same online."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"release": "2026-12-06",
+			"order": 13,
+			"title": "Bug fixes",
+			"notes": [
+				"Bug fix: nothing can leave Relay Prime or The Spire anymore. Walking, dashes, blinks, leaps, knockbacks and pulls all stop at the edge, and a blink or leap aimed past it lands at the edge.",
+				"Bug fix: a Core could be damaged after only one core tower fell (and in a 3v3v3 final duel). Both core towers must fall now.",
+				"Bug fix: a core tower its own team recaptures at a ruin now protects the core again.",
+				"Bug fix: Astronaut's Slingshot Corridor cast into a wall no longer freezes him in place.",
+				"Bug fix: right-clicking an item slot no longer opens the shop mid-fight.",
+				"Bug fix: wards can no longer be planted inside a solid block, wall or rock, and Survey Drone no longer jams wards behind a wall.",
+				"Bug fix (3v3v3): breaking a ward and other reveals show you only to the team that revealed you.",
+				"Bug fix: in big late-game fights, the fog no longer drops random sight sources. Walls now also shadow vision from sight sources far away.",
+				"Bug fix: online, the fog around a sight-capped Voyager (Hush, Wane) matches the real cap.",
+				"Bug fix: Leave could fail online and leave you stuck in the match if the game's files were replaced while it ran. Esc now also cancels a pending ward, teleport pick or attack-move click.",
+				"Bug fix: online, every jungle camp showed the same monster and monsters never animated. Each camp shows its own creature now.",
+				"Bug fix: online, tower shots, minion attacks and deaths, hook hits and The Delta's Reactor sounds were silent. They play for everyone now.",
+				"Bug fix: online, jungle monsters now show hit sparks when they take damage.",
+				"Bug fix: online error spam from burns, Sable's marks and every non-Voyager unit is gone, which could slow online matches.",
+				"Bug fix: the Feedback / Report Bug form said reports weren't set up, and F3 notes from bot games never reached the team.",
+				"Bug fix: selling or using part of a consumable stack now returns the right personal and team pool gold, and online sale previews show both shares.",
+				"Bug fix: deploying a Null Buoy or Sweep Flare can no longer be undone in the shop for a refund.",
+				"Bug fix: selecting your equipped ward in the shop now shows its Sell button.",
+				"Bug fix: clicking or buying a part in an item's build path no longer takes you off the item you are building, and the shop's stat chips no longer show duplicates or miss items.",
+				"Bug fix: lane bends no longer show stepped, overlapping plating, and map surfaces no longer have jagged, flickering edges.",
+				"Bug fix: The Spire's fountain pads no longer poke past its end walls.",
+				"Bug fix: The Delta's floor was nearly black; it is lit properly now.",
+				"Bug fix: Practice Range dummies trigger takedown and enemy-ability passives (Accretor, Albedo, Null's refund), the Practice Range no longer uses The Spire's match rules, and Esc there opens Settings with Leave Match.",
+				"Bug fix: bots no longer recall while minions hit them, run from a tower that is busy with their minions, count enemies hidden in fog, or stall on the Raider pack at level 1.",
+				"Bug fix: bots used Mender Pylon on enemies and never used Clarity Relay, Phase Blinker or Charge Beacon's speed burst.",
+				"Bug fix: ability tooltips no longer show the bonus Kinetic ratio twice or say \"for 0 damage\" on abilities that deal none.",
+				"Bug fix: Voyager backstories match the world's dates and places, the Twin Suns bond describes Flashpoint correctly, and four bonds use KIN and NRG.",
+				"Bug fix: Goobler's Pickler rams now fire Goobler's combo bonds."
+			]
+		},
+		{
 			"date": "2026-11-30",
 			"title": "Main menu: website button shows the Relay logo",
 			"notes": [
