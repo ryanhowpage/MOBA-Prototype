@@ -888,6 +888,13 @@ extends Resource
 @export var radius_per_rank := 0.0
 ## Added per rank to trail_dps (Molten Breach's seam).
 @export var trail_dps_per_rank := 0.0
+## Dash healing for crossing a Voyager, jungle monster or lane minion.
+@export var pass_heal := 0.0
+@export var pass_heal_per_rank := 0.0
+@export var pass_heal_hp_ratio := 0.0
+@export var pass_heal_minion_mult := 1.0
+@export var pass_heal_radius := 1.0
+@export var pass_heal_max := 6
 @export var cast_range_per_rank := 0.0
 @export var leash_stun_per_rank := 0.0
 @export var pin_stun_per_rank := 0.0
@@ -999,6 +1006,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.99)
 	c.radius = maxf(0.1, radius + radius_per_rank * n)
 	c.trail_dps = maxf(0.0, trail_dps + trail_dps_per_rank * n)
+	c.pass_heal = maxf(0.0, pass_heal + pass_heal_per_rank * n)
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
 	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
 	c.pin_stun = maxf(0.0, pin_stun + pin_stun_per_rank * n)

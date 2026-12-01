@@ -650,11 +650,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				dist = a.cast_range
 				caster.face_point(origin + dir)
 				dest = Game.clamp_near(origin, origin + ddir * dist)
+			var arrive := Callable()
 			if a.trail_duration > 0.0:
-				# Oort's Glide: frost along the path once it lands.
-				caster.start_dash(dest, a.speed, func(): AbilityRunner.lay_trail(caster, origin, a))
-			else:
-				caster.start_dash(dest, a.speed)
+				arrive = func(): AbilityRunner.lay_trail(caster, origin, a)
+			caster.start_dash(dest, a.speed, arrive, a if a.pass_heal > 0.0 or a.pass_heal_hp_ratio > 0.0 else null)
 			if a.prefire_next and "prefire_ready" in caster:
 				caster.prefire_ready = true
 				caster._attack_cooldown = 0.0

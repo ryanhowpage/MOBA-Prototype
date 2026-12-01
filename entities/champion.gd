@@ -284,6 +284,8 @@ var _dash_speed := 0.0
 var _dash_arrive := Callable()
 ## Runs every step of the current dash (Long Burn looks for a Voyager to hit).
 var dash_step := Callable()
+var _dash_heal: AbilityData
+var _dash_healed_units := {}
 ## Frost Shell (expire_slow_pct): the shield ability and when its chill pulses.
 var frost_shell: AbilityData = null
 var frost_shell_at := 0.0
@@ -1991,7 +1993,9 @@ func on_ability_hit(target) -> void:
 	note_flock_hit(target)
 	_flux_hit(target)
 	_roadmap_hit(target, true)
-	if target != null and is_instance_valid(target) and target.is_champion:
+	if is_instance_valid(target) and data != null and data.passive != null:
+		if not target.is_champion and not (data.passive.hit_lane_and_jungle and (target is Minion or target.is_monster)):
+			return
 		# Feed adds at most one charge every `cooldown` seconds (a channel
 		# beam's ticks don't fill the core at once).
 		if data != null and data.passive != null and data.passive.effect == "feed_core" and Game.match_time < _feed_ready_at:
@@ -2127,7 +2131,14 @@ func _fire_passive(p: PassiveData, target) -> void:
 	match eff:
 		"bonus_damage":
 			if t_ok:
-				target.take_damage(amt, self, p.damage_type_id())
+				var before: float = target.hp
+				var dealt: float = target.take_damage(amt, self, p.damage_type_id())
+				if p.heal_share > 0.0:
+					var lost := clampf(before - target.hp, 0.0, dealt)
+					var healed_from := hp
+					heal(lost * p.heal_share * (p.minion_heal_mult if target is Minion else 1.0), self)
+					if hp > healed_from:
+						Game.emit_fx("passive", self, null, {"effect": "molten_heal", "target": target})
 		"slow_target":
 			if t_ok:
 				target.apply_slow(p.slow_pct, p.duration)
@@ -2303,7 +2314,9 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
-func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
+func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null) -> void:
+	_dash_heal = heal_ability
+	_dash_healed_units.clear()
 	if not puppet and data != null and data.passive != null and data.passive.effect == "afterburn":
 		on_arrive = _afterburn_arrival(on_arrive)
 	note_dash()
@@ -2442,11 +2455,16 @@ func stop_dash() -> void:
 
 
 func _tick_dash(delta: float) -> void:
+	var before := global_position
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
 	var d := to.length()
 	var step := _dash_speed * delta
 	if d <= step:
 		global_position = _dash_target
+		if _dash_heal != null:
+			_heal_on_dash_path(before)
+			_dash_heal = null
+			_dash_healed_units.clear()
 		dashing = false
 		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
 		if _dash_arrive.is_valid():
@@ -2455,9 +2473,28 @@ func _tick_dash(delta: float) -> void:
 			cb.call()
 	else:
 		global_position += to / d * step
+		if _dash_heal != null:
+			_heal_on_dash_path(before)
 		face_point(_dash_target)
 		if dash_step.is_valid():
 			dash_step.call()
+
+
+func _heal_on_dash_path(before: Vector3) -> void:
+	var a := _dash_heal
+	for u in Game.enemies_of(team):
+		if _dash_healed_units.size() >= a.pass_heal_max:
+			return
+		if not (u.is_champion or u.is_monster or u is Minion) or _dash_healed_units.has(u):
+			continue
+		if AbilityRunner._seg_dist(before, global_position, u.global_position) > a.pass_heal_radius:
+			continue
+		_dash_healed_units[u] = true
+		var amount := a.pass_heal + max_hp * a.pass_heal_hp_ratio
+		var previous_hp := hp
+		heal(amount * (a.pass_heal_minion_mult if u is Minion else 1.0), self)
+		if hp > previous_hp:
+			Game.emit_fx("buffed", self, null, {"ability": a, "source": self, "effect": "pass_heal"})
 
 
 func _release_attack(t) -> void:

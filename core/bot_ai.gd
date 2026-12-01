@@ -165,6 +165,8 @@ func _think_common() -> bool:
 	if champ.at_fountain():
 		_shop()
 	var hp_ratio: float = champ.hp / champ.max_hp
+	if hp_ratio < 0.6 and _try_healing_dash():
+		return true
 	# 5v5 Relay gate: fight in the arena, or go through the gate.
 	if Game.in_arena(champ.global_position):
 		_arena_think(hp_ratio)
@@ -1480,6 +1482,34 @@ func _push_target():
 				best = e
 				best_hp = e.hp
 	return best
+
+
+func _try_healing_dash() -> bool:
+	var a: AbilityData = champ.abilities.get("E")
+	if a == null or a.pass_heal <= 0.0 or not champ.can_cast("E") or champ.at_fountain():
+		return false
+	var origin: Vector3 = champ.global_position
+	if _numbers_advantage_at(origin) < 0 or _in_enemy_tower_range(origin, 0.0):
+		return false
+	var nearby := []
+	for u in Game.visible_enemies_of(champ.team):
+		if (u is Minion or u.is_monster) and u.alive and u.targetable and Game.flat_dist(origin, u.global_position) <= a.cast_range + a.pass_heal_radius:
+			nearby.append(u)
+	var aim := origin
+	var best := 0.0
+	for u in nearby:
+		var dest: Vector3 = origin + origin.direction_to(u.global_position) * a.cast_range
+		dest = Game.clamp_near(origin, dest)
+		if _in_enemy_tower_range(dest, 0.0) or _numbers_advantage_at(dest) < 0:
+			continue
+		var score := 0.0
+		for n in nearby:
+			if AbilityRunner._seg_dist(origin, dest, n.global_position) <= a.pass_heal_radius:
+				score += a.pass_heal_minion_mult if n is Minion else 1.0
+		if score > best:
+			best = score
+			aim = dest
+	return best > 0.0 and champ.cast("E", aim)
 
 
 func _try_abilities(hp_ratio: float) -> bool:
