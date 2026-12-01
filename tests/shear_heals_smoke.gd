@@ -71,9 +71,14 @@ func _ready() -> void:
 		check(is_equal_approx(dash(shear, e), full * (0.4 if target is Minion else 1.0)), "one dash heal across repeated steps on " + target.unit_name)
 		check(target.hp == hp0, "the dash deals no damage")
 		target.position.x = 15.0
+	var cues := []
+	Game.fx.connect(func(kind, unit, _pos, info):
+		if kind == "healed" and unit == shear:
+			var event := FxDirector.describe(kind, unit, shear.global_position, info)
+			cues.append(FxDirector.encode(event, func(_unit): return 1)))
 	monster.position = Vector3(2.5, 0, e.pass_heal_radius + monster.radius * 0.5)
 	check(is_equal_approx(dash(shear, e), full), "a dash clipping a monster's edge heals once")
-	check(cues.size() == 2 and FxDirector.decode(cues.back(), func(_id): return shear).st == "shear:E", "the received heal cue identifies Shear E")
+	check(cues.size() == 1 and FxDirector.decode(cues.back(), func(_id): return shear).st == "shear:E", "the received heal cue identifies Shear E")
 	monster.position.x = 15.0
 	for i in 8:
 		var extra := minion()
