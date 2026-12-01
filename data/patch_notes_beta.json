@@ -3,6 +3,11 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Consumable sales split gold correctly",
+			"notes": ["Using part of a stack now preserves the personal and team shares of its remaining resale value."]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: online matches no longer drop at the start",
 			"notes": [
 				"Fixed: on the cloud DEV server, every online match dropped right after the draft. The lobby and draft worked, then the game lost its connection and went back to the menu about 20 seconds later.",

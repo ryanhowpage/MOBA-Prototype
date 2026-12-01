@@ -302,12 +302,9 @@ static func sell(champ, slot: int) -> bool:
 		return false
 	var inv: Inventory = champ.inventory
 	var value := sell_price(inv.get_slot(slot))
-	var share := int(inv.pool_paid[slot]) / maxi(1, inv.count_at(slot))  # one from a stack
 	var to_pool := sell_to_pool(champ, slot)
 	inv.record_undo(value - to_pool, to_pool)
 	inv.take_one(slot)
-	if inv.get_slot(slot) != null:
-		inv.pool_paid[slot] = int(inv.pool_paid[slot]) - share
 	if to_pool > 0:
 		Game.pool.gold[champ.team] += to_pool
 		Game.pool.changed.emit(champ.team)
