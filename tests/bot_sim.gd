@@ -179,9 +179,10 @@ func _log_minute() -> void:
 	for t in _teams():
 		var p := BotTeamPlan.for_team(t)
 		calls.append("%s(%d)" % [p.objective, p.squad.size()])
-		pools.append(Game.pool.available(t))
+		# The Spire has no team pool or team systems.
+		pools.append(Game.pool.available(t) if Game.pool != null else 0)
 	print("  min %d: pools %s, gate %s, drones %d, calls %s, kills %s" % [int(Game.match_time / 60.0),
-		str(pools), ts.gate_state, ts.drones_alive(), str(calls), str(_kills)])
+		str(pools), ts.gate_state if ts != null else "-", ts.drones_alive() if ts != null else 0, str(calls), str(_kills)])
 
 
 func _on_unit_died(u, killer) -> void:
