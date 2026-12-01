@@ -177,7 +177,7 @@ class RelayKeeper(discord.Client):
 
     async def process_outbox(self) -> int:
         ch = self.channel_for("updates")
-        batch = scan_outbox(self.mailbox.outbox)
+        batch = scan_outbox(self.mailbox.outbox, utcnow())
         if holds.hold_until(self.store, "main", utcnow()):
             # LIVE news waits in outbox/ until the go-live time (holds.py).
             batch.items = [p for p in batch.items if not holds.has_live_line(p.read_text(encoding="utf-8"))]
