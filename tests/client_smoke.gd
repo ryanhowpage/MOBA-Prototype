@@ -353,6 +353,18 @@ func _run() -> void:
 			last = walker.global_position
 			last_usec = now
 		Engine.max_fps = fps_before
+		# Measure only while it walks: drop the first step (no motion yet) and
+		# stop where it halts (reached the wave fight), which isn't a lurch.
+		var walking: Array[float] = []
+		for i in range(1, steps.size()):
+			if steps[i] < 0.3 and i + 2 < steps.size() and steps[i + 1] < 0.3 and steps[i + 2] < 0.3:
+				break
+			walking.append(steps[i])
+		# Still in the slow-down: trim the last few steps before the halt.
+		if walking.size() < steps.size() - 1:
+			walking = walking.slice(0, maxi(0, walking.size() - 8))
+		if walking.size() >= 20:
+			steps = walking
 		var mean := 0.0
 		for v in steps:
 			mean += v
