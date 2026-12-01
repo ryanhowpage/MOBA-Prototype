@@ -235,6 +235,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "Dashes %s m away from the cursor." % rng
 			else:
 				s = "Dashes up to %s m toward the cursor." % rng
+			if _field(a, "pass_heal", 0.0) > 0.0:
+				s += " Heals %s + %s%% max health for each enemy Voyager or jungle monster you pass through, %s%% of that per lane minion (up to %d)." % [_ranked(a, "pass_heal", "pass_heal_per_rank", rank), _n(a.pass_heal_hp_ratio * 100.0), _n(a.pass_heal_minion_mult * 100.0), a.pass_heal_max]
 			if _field(a, "prefire_next", false):
 				s += " Your next attack is a Pre-fire: it lands at once, with no shot to dodge."
 		"blink":
@@ -356,12 +358,22 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"fortify":
 			s = "Gives you +%s Kinetic Resist and Energy Resist for %s s." % [_ranked(a, "resist_buff", "resist_buff_per_rank", rank), dur]
 		"ram":
-			s = "Charges up to %s m toward the cursor" % rng
+			if _field(a, "charge_min_range", 0.0) > 0.0:
+				s = "Charges %s m (a tap) to %s m (a full charge) toward the cursor" % [_n(minf(a.charge_min_range, a.cast_range)), rng]
+			else:
+				s = "Charges up to %s m toward the cursor" % rng
 			s += (", hitting every enemy in your path for %s damage" % dmg) if (a.damage > 0.0 or a.ap_ratio > 0.0 or a.max_hp_ratio > 0.0) else ""
 			if a.knockback > 0.0:
 				s += " and knocking them %s m %s." % [_n(a.knockback), "aside" if a.knock_aside else "back"]
 			else:
 				s += "."
+			if _field(a, "trail_duration", 0.0) > 0.0:
+				var what := PackedStringArray()
+				if a.trail_slow_pct > 0.0:
+					what.append("slows enemies on it by %d%%" % roundi(a.trail_slow_pct * 100.0))
+				if a.trail_dps > 0.0:
+					what.append("burns them for %s a second" % _ranked(a, "trail_dps", "trail_dps_per_rank", rank))
+				s += " Your path burns for %s s%s." % [_n(a.trail_duration), (" and " + " and ".join(what)) if not what.is_empty() else ""]
 		"anchor":
 			s = "After %s s, drills into the ground: you and every enemy within %s m are rooted for %s s (no walking or dashing; attacks and casts still work), and you take %d%% less damage while anchored." % [_n(a.delay), rad, dur, roundi(a.damage_cut_pct * 100.0)]
 		"gather":
@@ -430,6 +442,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		s = "Hold to charge for up to %s s, then let go (it fires by itself at full charge). %s" % [_n(a.charge_time), s]
 		if a.charge_min_share < 1.0:
 			s += " A tap deals %d%% of the damage, a full charge all of it." % roundi(a.charge_min_share * 100.0)
+	if _field(a, "kill_reset", false):
+		s += " An enemy Voyager it kills, by the hit or the burn, refreshes its cooldown."
+	if a.kind == "ram" and _field(a, "refund_on_kill", 0.0) > 0.0:
+		s += " An enemy Voyager it hits who dies within 3 s refunds %d%% of the cooldown." % roundi(a.refund_on_kill * 100.0)
 	if _field(a, "reveal_on_hit", 0.0) > 0.0:
 		s += " Reveals an enemy Voyager it hits for %s s." % _n(a.reveal_on_hit)
 	if _field(a, "link_heal_share", 0.0) > 0.0:

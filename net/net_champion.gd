@@ -397,6 +397,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 const CHARGE_ANSWER_GRACE := 0.5
 ## When we sent the press (usec), and whether the server accepted it.
 var _charge_sent_usec := 0
+var _charge_aim_sent_usec := 0
 var _charge_confirmed := false
 ## A release sent before the server's answer: [key, point], or [].
 var _release_unconfirmed: Array = []
@@ -414,6 +415,14 @@ func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	net.send_cast(key, target_point)
 	Audio.play_charge(self, key)
 	return true
+
+
+func update_charge_aim(point: Vector3) -> void:
+	super.update_charge_aim(point)
+	var now := Time.get_ticks_usec()
+	if net != null and charging_key != "" and now - _charge_aim_sent_usec >= 100000:
+		_charge_aim_sent_usec = now
+		net.rpc_charge_aim.rpc_id(1, charging_key, Vector2(point.x, point.z))
 
 
 func release_charge(target_point = null) -> bool:

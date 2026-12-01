@@ -271,6 +271,10 @@ extends Resource
 @export var second_shot_delay := 0.15
 ## mark_target / spellblade: share of that bonus damage healed back.
 @export var heal_share := 0.0
+## Multiplier for bonus-damage healing from lane minions.
+@export var minion_heal_mult := 1.0
+## Also trigger ability_hit against lane minions and jungle monsters.
+@export var hit_lane_and_jungle := false
 ## spellblade: share of a structure's max health the charged attack adds
 ## (target_max_hp_ratio applies to everything else).
 @export var structure_hp_ratio := 0.0

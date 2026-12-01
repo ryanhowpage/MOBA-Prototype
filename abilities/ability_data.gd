@@ -873,6 +873,13 @@ extends Resource
 @export var charge_min_share := 1.0
 ## Stun seconds a tap gives; a full charge gives stun_duration (with ranks).
 @export var charge_min_stun := 0.0
+## Above 0, the reach also grows with the charge: a tap reaches this many
+## meters, a full charge cast_range (Shear's Molten Breach). A charged ram
+## then always runs its whole charged reach toward the cursor.
+@export var charge_min_range := 0.0
+## An enemy Voyager killed by this ability (its hits, or the burn of the
+## trail it leaves) refreshes its cooldown at once (Shear's Molten Breach).
+@export var kill_reset := false
 
 @export_group("Ranks")
 ## Added per rank above 1. Leave at 0 for values that don't change.
@@ -884,6 +891,15 @@ extends Resource
 @export var stun_per_rank := 0.0
 @export var slow_pct_per_rank := 0.0
 @export var radius_per_rank := 0.0
+## Added per rank to trail_dps (Molten Breach's seam).
+@export var trail_dps_per_rank := 0.0
+## Dash healing for crossing a Voyager, jungle monster or lane minion.
+@export var pass_heal := 0.0
+@export var pass_heal_per_rank := 0.0
+@export var pass_heal_hp_ratio := 0.0
+@export var pass_heal_minion_mult := 1.0
+@export var pass_heal_radius := 1.0
+@export var pass_heal_max := 6
 @export var cast_range_per_rank := 0.0
 @export var leash_stun_per_rank := 0.0
 @export var pin_stun_per_rank := 0.0
@@ -947,6 +963,8 @@ func charged(held: float) -> AbilityData:
 	c.ap_ratio = ap_ratio * share
 	if stun_duration > 0.0:
 		c.stun_duration = lerpf(minf(charge_min_stun, stun_duration), stun_duration, f)
+	if charge_min_range > 0.0:
+		c.cast_range = lerpf(minf(charge_min_range, cast_range), cast_range, f)
 	c.charge_time = 0.0
 	return c
 
@@ -992,6 +1010,8 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.stun_duration = maxf(0.0, stun_duration + stun_per_rank * n)
 	c.slow_pct = clampf(slow_pct + slow_pct_per_rank * n, 0.0, 0.99)
 	c.radius = maxf(0.1, radius + radius_per_rank * n)
+	c.trail_dps = maxf(0.0, trail_dps + trail_dps_per_rank * n)
+	c.pass_heal = maxf(0.0, pass_heal + pass_heal_per_rank * n)
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
 	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
 	c.pin_stun = maxf(0.0, pin_stun + pin_stun_per_rank * n)

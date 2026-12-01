@@ -368,6 +368,9 @@ func _process(_delta: float) -> void:
 	_update_hover()
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		return
+	if champ.is_charging() and champ.abilities[champ.charging_key].kind == "ram" and cam != null \
+			and Input.is_action_pressed("ability_" + champ.charging_key.to_lower()):
+		champ.update_charge_aim(cam.mouse_ground_point())
 	# Channeling a beam (Quasar's ultimate): the beam follows the cursor.
 	if champ.get("beam_channel_left") != null and champ.beam_channel_left > 0.0:
 		if hud == null or not hud.mouse_over_ui():

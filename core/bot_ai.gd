@@ -127,6 +127,19 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
+	if champ.is_charging():
+		var a: AbilityData = champ.abilities[champ.charging_key]
+		if a.kind == "ram" and _enemy_valid() and Game.can_see(champ.team, enemy):
+			var left: float = maxf(0.0, champ.charge_hold_for - champ.charge_held)
+			var travel := Game.flat_dist(champ.global_position, enemy.global_position) / maxf(a.speed, 0.1)
+			var aim := _predict(left + travel)
+			var reach := lerpf(a.charge_min_range, a.cast_range, a.charge_fraction(champ.charge_hold_for))
+			if _in_enemy_tower_range(champ.global_position + champ.global_position.direction_to(aim) * reach, 0.0):
+				champ.cancel_charge()
+			else:
+				champ.update_charge_aim(aim)
+		note = "cast"
+		return true
 	if champ.skill_points > 0:
 		_spend_skill_points()
 	# Item actives never interrupt an attack, so using one doesn't end the
@@ -187,6 +200,10 @@ func _think_common() -> bool:
 	if _wants_reset(hp_ratio):
 		note = "recall_reset"
 		_recall_when_clear()
+		return true
+
+	if hp_ratio < 0.6 and _try_healing_dash():
+		note = "heal_dash"
 		return true
 
 	# Go shopping once the next item on the build is affordable and it is safe.
@@ -1469,6 +1486,38 @@ func _push_target():
 	return best
 
 
+func _try_healing_dash() -> bool:
+	var a: AbilityData = champ.abilities.get("E")
+	if a == null or a.pass_heal <= 0.0 or not champ.can_cast("E") or champ.at_fountain():
+		return false
+	var origin: Vector3 = champ.global_position
+	if _numbers_advantage_at(origin) < 0 or _in_enemy_tower_range(origin, 0.0):
+		return false
+	var nearby := []
+	for u in Game.visible_enemies_of(champ.team):
+		if (u is Minion or u.is_monster) and u.alive and u.targetable and Game.flat_dist(origin, u.global_position) <= a.cast_range + a.pass_heal_radius + u.radius:
+			nearby.append(u)
+	var aim := origin
+	var best := 0.0
+	for u in nearby:
+		var direction: Vector3 = u.global_position - origin
+		direction.y = 0.0
+		if direction.length_squared() < 0.0001:
+			continue
+		var dest: Vector3 = origin + direction.normalized() * a.cast_range
+		dest = Game.clamp_near(origin, dest)
+		if Game.flat_dist(origin, dest) < 0.01 or _in_enemy_tower_range(dest, 0.0) or _numbers_advantage_at(dest) < 0:
+			continue
+		var score := 0.0
+		for n in nearby:
+			if AbilityRunner._seg_dist(origin, dest, n.global_position) <= a.pass_heal_radius + n.radius:
+				score += a.pass_heal_minion_mult if n is Minion else 1.0
+		if score > best:
+			best = score
+			aim = dest
+	return best > 0.0 and champ.cast("E", aim)
+
+
 func _try_abilities(hp_ratio: float) -> bool:
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
 	for k in champ.ability_order:
@@ -1802,6 +1851,24 @@ func _try_abilities(hp_ratio: float) -> bool:
 						and Game.flat_dist(champ.pet.global_position, enemy.global_position) <= 5.0:
 					return champ.cast(k, champ.global_position)
 			"ram":
+				if a.is_charged():
+					# Molten Breach: rev just long enough to run through the target
+					# (reach grows from charge_min_range to cast_range). Go for a
+					# low enemy Voyager, a crowd of 2+, or a fair fight while healthy.
+					var lo := minf(a.charge_min_range, a.cast_range) if a.charge_min_range > 0.0 else a.cast_range
+					if not enemy.is_champion or dist > a.cast_range + enemy.radius or _in_enemy_tower_range(enemy.global_position, 0.5):
+						continue
+					var low: bool = enemy.hp < enemy.max_hp * 0.35
+					var crowd: bool = _enemy_champions_within(a.cast_range) >= 2
+					if not (low or (crowd and hp_ratio > 0.3) or (hp_ratio > 0.45 and _numbers_advantage() >= 0)):
+						continue
+					var need := dist + 1.5
+					var frac := clampf((need - lo) / maxf(a.cast_range - lo, 0.1), 0.0, 1.0)
+					var aim := _predict(a.charge_time * frac + dist / maxf(a.speed, 0.1))
+					var dest: Vector3 = champ.global_position + champ.global_position.direction_to(aim) * clampf(need, lo, a.cast_range)
+					if _in_enemy_tower_range(dest, 0.0):
+						continue
+					return champ.begin_charge(k, aim, a.charge_time * frac)
 				# Charge into an enemy Voyager (Rover's Ram, Accretor's Roll) when
 				# healthy and not outnumbered; a hurt bot uses it to peel instead
 				# when the enemy is on top of it.

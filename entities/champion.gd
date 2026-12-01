@@ -288,6 +288,8 @@ var _dash_speed := 0.0
 var _dash_arrive := Callable()
 ## Runs every step of the current dash (Long Burn looks for a Voyager to hit).
 var dash_step := Callable()
+var _dash_heal: AbilityData
+var _dash_healed_units := {}
 ## Frost Shell (expire_slow_pct): the shield ability and when its chill pulses.
 var frost_shell: AbilityData = null
 var frost_shell_at := 0.0
@@ -1410,7 +1412,7 @@ func can_cast(key: String) -> bool:
 		return false
 	if is_taunted():
 		return false
-	if ranks.get(key, 0) <= 0 or charging_key == key:
+	if ranks.get(key, 0) <= 0 or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
 	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0:
@@ -1509,6 +1511,10 @@ func begin_charge(key: String, target_point: Vector3, hold := -1.0) -> bool:
 	return true
 
 
+func update_charge_aim(point: Vector3) -> void:
+	charge_point = point
+
+
 func is_charging() -> bool:
 	return charging_key != ""
 
@@ -1559,7 +1565,8 @@ func _clear_charge() -> void:
 func _tick_charge(delta: float) -> void:
 	if charging_key == "":
 		return
-	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or dashing:
+	if not alive or in_stasis() or knocked or is_stunned() or is_silenced() or dashing or is_taunted() \
+			or (is_grounded() and abilities[charging_key].is_mobility()):
 		cancel_charge()
 		return
 	charge_held += delta
@@ -1997,7 +2004,9 @@ func on_ability_hit(target) -> void:
 	note_flock_hit(target)
 	_flux_hit(target)
 	_roadmap_hit(target, true)
-	if target != null and is_instance_valid(target) and target.is_champion:
+	if is_instance_valid(target) and data != null and data.passive != null:
+		if not target.is_champion and not (data.passive.hit_lane_and_jungle and (target is Minion or target.is_monster)):
+			return
 		# Feed adds at most one charge every `cooldown` seconds (a channel
 		# beam's ticks don't fill the core at once).
 		if data != null and data.passive != null and data.passive.effect == "feed_core" and Game.match_time < _feed_ready_at:
@@ -2133,7 +2142,14 @@ func _fire_passive(p: PassiveData, target) -> void:
 	match eff:
 		"bonus_damage":
 			if t_ok:
-				target.take_damage(amt, self, p.damage_type_id())
+				var before: float = target.hp
+				var dealt: float = target.take_damage(amt, self, p.damage_type_id())
+				if p.heal_share > 0.0:
+					var lost := clampf(before - target.hp, 0.0, dealt)
+					var healed_from := hp
+					heal(lost * p.heal_share * (p.minion_heal_mult if target is Minion else 1.0), self)
+					if hp > healed_from:
+						Game.emit_fx("passive", self, null, {"effect": "molten_heal", "target": target})
 		"slow_target":
 			if t_ok:
 				target.apply_slow(p.slow_pct, p.duration)
@@ -2311,7 +2327,9 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
-func start_dash(dest: Vector3, spd: float, on_arrive := Callable()) -> void:
+func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null) -> void:
+	_dash_heal = heal_ability
+	_dash_healed_units.clear()
 	if not puppet and data != null and data.passive != null and data.passive.effect == "afterburn":
 		on_arrive = _afterburn_arrival(on_arrive)
 	note_dash()
@@ -2450,11 +2468,16 @@ func stop_dash() -> void:
 
 
 func _tick_dash(delta: float) -> void:
+	var before := global_position
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
 	var d := to.length()
 	var step := _dash_speed * delta
 	if d <= step:
 		global_position = _dash_target
+		if _dash_heal != null:
+			_heal_on_dash_path(before)
+			_dash_heal = null
+			_dash_healed_units.clear()
 		dashing = false
 		DuelKits.on_dash_end(self, Game.flat_dist(_dash_from, global_position))
 		if _dash_arrive.is_valid():
@@ -2463,9 +2486,28 @@ func _tick_dash(delta: float) -> void:
 			cb.call()
 	else:
 		global_position += to / d * step
+		if _dash_heal != null:
+			_heal_on_dash_path(before)
 		face_point(_dash_target)
 		if dash_step.is_valid():
 			dash_step.call()
+
+
+func _heal_on_dash_path(before: Vector3) -> void:
+	var a := _dash_heal
+	for u in Game.enemies_of(team):
+		if _dash_healed_units.size() >= a.pass_heal_max:
+			return
+		if not (u.is_champion or u.is_monster or u is Minion) or _dash_healed_units.has(u):
+			continue
+		if AbilityRunner._seg_dist(before, global_position, u.global_position) > a.pass_heal_radius + u.radius:
+			continue
+		_dash_healed_units[u] = true
+		var amount := a.pass_heal + max_hp * a.pass_heal_hp_ratio
+		var previous_hp := hp
+		heal(amount * (a.pass_heal_minion_mult if u is Minion else 1.0), self)
+		if hp > previous_hp:
+			Game.emit_fx("healed", self, null, {"ability": a, "source": self})
 
 
 func _release_attack(t) -> void:
@@ -2941,12 +2983,16 @@ func _on_any_unit_died(u, killer) -> void:
 		if u == self:
 			_start_death_anim()
 		return
+	_kill_reset_check(u, killer)
 	if _refund_watch.has(u):
 		var w: Array = _refund_watch[u]
 		_refund_watch.erase(u)
 		if Game.match_time <= float(w[1]) and cooldowns.has(w[0].key):
 			var a: AbilityData = w[0]
-			cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * a.refund_on_kill)
+			var before: float = cooldowns[a.key]
+			cooldowns[a.key] = maxf(0.0, before - cooldown_after_haste(a) * a.refund_on_kill)
+			if before > 0.0 and cooldowns[a.key] == 0.0:
+				Game.emit_fx("cooldown_reset", self, null, {"ability": a, "source": self, "key": a.key})
 	if inventory != null and u != self:
 		inventory.on_unit_died(u, killer)
 
@@ -2966,6 +3012,8 @@ func _on_stasis() -> void:
 	_clear_slow_aura()
 	cancel_recall()
 	dashing = false
+	_dash_heal = null
+	_dash_healed_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 
@@ -3016,6 +3064,8 @@ func _on_shield_expired(left: float) -> void:
 func _on_knocked() -> void:
 	cancel_recall()
 	dashing = false
+	_dash_heal = null
+	_dash_healed_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 	move_target = null
@@ -3117,6 +3167,8 @@ func _on_death(killer) -> void:
 	coma_frost = 0.0
 	_coma_time = 0.0
 	dashing = false
+	_dash_heal = null
+	_dash_healed_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 	phase_until = 0.0
@@ -3268,9 +3320,24 @@ func _enemy_within(r: float) -> bool:
 	return false
 
 
+## kill_reset (Molten Breach): an enemy Voyager killed by one of our
+## abilities that has it refreshes that ability's cooldown. The killing blow's
+## source is still in Unit.pending_source while the death is announced.
+func _kill_reset_check(u, killer) -> void:
+	if killer != self or u == self or not u.is_champion or u.team == team:
+		return
+	var src = Unit.pending_source
+	if not (src is AbilityData) or not src.kill_reset or not cooldowns.has(src.key):
+		return
+	if cooldowns[src.key] > 0.0:
+		cooldowns[src.key] = 0.0
+		Game.emit_fx("cooldown_reset", self, null, {"ability": src, "source": self, "key": src.key})
+
+
 ## Reform: if `t` dies within `secs`, refund the ability's refund_on_kill.
 func watch_refund(t, a: AbilityData, secs: float) -> void:
-	_refund_watch[t] = [a, Game.match_time + secs]
+	if is_instance_valid(t) and t.alive:
+		_refund_watch[t] = [a, Game.match_time + secs]
 
 
 ## Flock Strike (takedown_resets): a takedown within `secs` resets `keys`.

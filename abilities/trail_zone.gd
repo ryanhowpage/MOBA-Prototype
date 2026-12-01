@@ -25,6 +25,9 @@ var damage_type := Unit.DMG_KINETIC
 ## "burn" or "frost": how it looks.
 var look := "burn"
 var fx_style := ""
+## The ability that laid it, when its burn kills should count as that
+## ability's (kill_reset); null otherwise.
+var ability: AbilityData = null
 var visual_only := false
 var _time := 0.0
 var _next_tick := 0.0
@@ -103,7 +106,13 @@ func _tick() -> void:
 			e.apply_slow(slow_pct, TICK + 0.3)
 			e.mark_cc(src, TICK, false)
 		if dps > 0.0:
-			e.take_damage(dps * TICK, src, damage_type)
+			var was_source = Unit.pending_source
+			if ability != null:
+				Unit.pending_source = ability
+			var dealt: float = e.take_damage(dps * TICK, src, damage_type)
+			Unit.pending_source = was_source
+			if dealt > 0.0 and ability != null and ability.refund_on_kill > 0.0 and e.is_champion and e.alive and is_instance_valid(src):
+				src.watch_refund(e, ability, 3.0)
 
 
 ## Enemy units standing on the trail now.
