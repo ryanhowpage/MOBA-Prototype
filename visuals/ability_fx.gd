@@ -281,6 +281,11 @@ static func buff(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
+	if ev.get("e", "") in ["healed", "buffed"] and FxCatalog.RECIPES.has(str(ev.get("st", "")) + "/heal"):
+		# An ability with its own heal cue (Cutting Torch Dash's pass heal,
+		# sent as "healed" or "buffed").
+		heal_cue(u, FxCatalog.recipe(str(ev.st) + "/heal"), ev.get("tgt"))
+		return
 	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
 	var src = ev.get("src")
 	var sc := _scale(u)
@@ -412,6 +417,39 @@ static func passive(ev: Dictionary) -> void:
 			burst(hit, Vector3.ZERO, rec, 0.5)
 
 
+## A heal cue on `u` in recipe `rec`'s colors (Shear's Molten Edge and
+## Cutting Torch Dash heals): if `from` is a unit (whoever the heal came
+## off), a thin streak of molten drops runs from it into `u`; then a warm
+## ring at the feet and pale "+" glints rising off the body. `size` scales
+## the whole cue (small for heals that fire often).
+static func heal_cue(u, rec: Dictionary, from = null, size := 1.0) -> void:
+	if not _ok(u):
+		return
+	var sc := _scale(u) * size
+	var root := attach_root(u, 1.2)
+	if root == null:
+		return
+	if _ok(from) and from != u:
+		var a: Vector3 = from.global_position + Vector3(0, 1.0 * _scale(from), 0)
+		var b: Vector3 = u.global_position + Vector3(0, 1.0 * _scale(u), 0)
+		beam(a, b, rec.color, 0.25, 0.05 * size + 0.02)
+		var drops := spawn_root(a, 0.8)
+		if drops != null:
+			var to := b - a
+			particles(drops, {"tex": "dot", "col": rec.color, "amount": int(6 + 6 * size), "life": 0.35,
+				"speed": to.length() / 0.35, "dir": to.normalized(), "spread": 6.0, "size": 0.09 * size + 0.03,
+				"once": true, "explosive": 0.6, "world": true})
+	shock_ring(root, Vector3(0, 0.06, 0), rec.color, 1.1 * sc, 0.5, 0.06 + 0.05 * size)
+	if size >= 1.0:
+		# The bigger heals (a pass heal) also flare up the body.
+		nova(root, Vector3(0, 1.0 * _scale(u), 0), rec.color, 0.8 * sc, 0.45)
+	var s := {"tex": "plus", "col": rec.accent, "pos": Vector3(0, 0.6 * _scale(u), 0), "amount": int(4 + 8 * size),
+		"life": 0.8, "speed": 1.2, "dir": Vector3.UP, "spread": 30.0, "size": 0.3 * sc, "once": true,
+		"sphere": 0.35 * _scale(u)}
+	particles(root, s)
+	flash(root, Vector3(0, 1.0 * _scale(u), 0), rec.accent, 0.7 * sc, 0.25)
+
+
 ## The looks of reworked passives that do more than flash on the Voyager
 ## (BETA reworks): Chorus's two chords, Ballast's Second Haul cleave,
 ## Corvid's Flock Mark pop shield and Keel's Full Escort hand-off. `pe` is the
@@ -421,6 +459,13 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 	var p = u.data.passive if u.get("data") != null and u.data != null else null
 	var t = ev.get("tgt")
 	match pe:
+		"molten_heal":
+			# Shear's Molten Edge heal: molten drops drawn from the cut back
+			# into Shear, and a small warm heal glint (fires on every hit,
+			# so it stays small).
+			root.queue_free()
+			heal_cue(u, rec, t, 0.6)
+			return true
 		"route_toll", "decoy_feedback":
 			# Meridian's Toll and Mirage's Feedback tick on the enemy, not on
 			# the Voyager (who may be far away): a small spark on whoever paid.

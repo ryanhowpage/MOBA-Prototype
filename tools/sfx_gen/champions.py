@@ -1715,14 +1715,35 @@ def p_molten_seam(P):  # Shear, Molten Breach's seam: molten metal hissing and p
     return space(mix(hiss, roar, pops * 0.6, tone) * np.clip((1.0 - x) * 4.0, 0.0, 1.0), P["tail"])
 
 
+def p_molten_heal(P):  # Shear, Molten Edge heal: a short quench hiss and a warm rising glint (every ability hit, so small)
+    d = 0.32
+    n = int(SR * d)
+    quench = bandpass(noise(d), 3500, 9000) * env(n, 0.004, 0.08, 0.2, 0.12) * 0.35
+    glint = mix(osc(sweep(660, 990, d), shape="sine"), osc(sweep(990, 1485, d), shape="sine") * 0.4) * env(n, 0.01, 0.1, 0.3, 0.15) * 0.4
+    body = fm(sweep(330, 440, d), 1.33, 0.6) * env(n, 0.01, 0.12, 0.2, 0.1) * 0.25
+    return space(mix(quench, glint, body), P["tail"] * 0.6)
+
+
+def p_torch_heal(P):  # Shear, Cutting Torch Dash pass heal: a torch flare catching and a bright two-note heal chime
+    d = 0.45
+    n = int(SR * d)
+    flare = lp2(noise(d), sweep(1500, 6000, d)) * env(n, 0.005, 0.12, 0.2, 0.2) * 0.4
+    m = int(SR * 0.3)
+    c1 = osc(np.full(m, 784.0), shape="sine") * perc(m, decay=0.12) * 0.35
+    c2 = osc(np.full(m, 1175.0), shape="sine") * perc(m, decay=0.14) * 0.3
+    shimmer = fm(np.full(n, 1568.0), 1.33, 0.8) * env(n, 0.03, 0.1, 0.2, 0.2) * 0.1
+    return space(mix(flare, c1, at(c2, 0.07), shimmer), P["tail"])
+
+
 # Sounds written at a lower peak than the rest (so they sit under combat).
 QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "monolith_horizon_tick_3": 0.38, "monolith_horizon_tick_4": 0.42,
-         "monolith_q_hum": 0.42, "beepis_passive_double_shot": 0.4, "shear_r_trail": 0.5}
+         "monolith_q_hum": 0.42, "beepis_passive_double_shot": 0.4, "shear_r_trail": 0.5,
+         "shear_passive_molten_heal": 0.45, "shear_e_heal": 0.6}
 
 
 PASSIVES = {
-    "shear": {"r_trail": p_molten_seam},
+    "shear": {"r_trail": p_molten_seam, "passive_molten_heal": p_molten_heal, "e_heal": p_torch_heal},
     "lagrange": {"land": p_orbit_land},
     "equinox": {"parry": p_parry},
     "parsec": {"land": p_land, "passive_dash_guard": p_dash_guard},
