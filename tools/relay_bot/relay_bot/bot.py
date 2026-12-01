@@ -20,6 +20,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 from . import config as cfgmod
+from . import holds
 from . import layout
 from . import matches as mx
 from .match_board import LobbyView, MatchBoard, MatchView
@@ -177,6 +178,9 @@ class RelayKeeper(discord.Client):
     async def process_outbox(self) -> int:
         ch = self.channel_for("updates")
         batch = scan_outbox(self.mailbox.outbox)
+        if holds.hold_until(self.store, "main", utcnow()):
+            # LIVE news waits in outbox/ until the go-live time (holds.py).
+            batch.items = [p for p in batch.items if not holds.has_live_line(p.read_text(encoding="utf-8"))]
         if ch is None:
             return 0  # wait until Ryan picks the updates channel with /bot channel
         done = 0
@@ -247,6 +251,8 @@ class RelayKeeper(discord.Client):
                     result = await self.op_create_channel(g, op)
                 elif kind == "layout":
                     result = await layout.run_layout(self, g, op)
+                elif kind == "hold":
+                    result = holds.set_hold(self.store, op)
                 elif kind == "post":
                     # A version post for any channel; "key" (e.g. "main", "beta", "launcher") replaces
                     # the bot's previous post with the same key, wherever it was.
@@ -365,6 +371,8 @@ class RelayKeeper(discord.Client):
                     continue
                 if version == last:
                     continue
+                if holds.hold_until(self.store, ch, utcnow()):
+                    continue  # held until go-live: announce on the first pass after it
                 target = self.channel_for(purpose)
                 if target is None:
                     continue  # not set up yet: keep it pending until a channel is picked
@@ -377,7 +385,8 @@ class RelayKeeper(discord.Client):
                 last = self.store.get("build:launcher")
                 if last is None:
                     self.store.set("build:launcher", lv.get("sha256"))
-                elif lv.get("sha256") != last and (target := self.channel_for("builds")):
+                elif (lv.get("sha256") != last and not holds.hold_until(self.store, "launcher", utcnow())
+                      and (target := self.channel_for("builds"))):
                     await self.post_replacing("launcher", target, f"## A new launcher is out\nIt updates itself the next time you "
                                                  f"open it. New players: <{self.cfg.download_url}>")
                     self.store.set("build:launcher", lv.get("sha256"))
@@ -440,7 +449,9 @@ class RelayKeeper(discord.Client):
     def health_info(self) -> dict:
         up = int(time.time() - self.started)
         return {"version": self.cfg.version, "uptime_s": up, "loops": dict(self.health),
-                "channels": {k: (v["name"] if v else None) for k, v in self.channel_map().items()}}
+                "channels": {k: (v["name"] if v else None) for k, v in self.channel_map().items()},
+                "holds": {i: t.strftime("%Y-%m-%dT%H:%M:%SZ") for i in holds.ITEMS
+                          if (t := holds.hold_until(self.store, i, utcnow()))}}
 
 
 # ---------------------------------------------------------------- commands
@@ -527,6 +538,8 @@ def register_commands(bot: RelayKeeper) -> None:
         nxt = float(bot.store.get("updates:last_post", 0)) + hours * 3600
         lines.append(f"Update digest: every {hours:g} h, next window " +
                      (f"<t:{int(nxt)}:R>" if nxt > time.time() else "open now"))
+        for item, until in info["holds"].items():
+            lines.append(f"Held until go-live: {item} posts wait until <t:{int(holds.parse_time(until).timestamp())}:f>")
         lines.append("Channels: " + ", ".join(f"{k} = {('#' + v) if v else 'not set'}"
                                                for k, v in info["channels"].items()))
         await inter.response.send_message("\n".join(lines)[:1990], ephemeral=True)
