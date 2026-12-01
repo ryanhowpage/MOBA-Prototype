@@ -77,6 +77,13 @@ extends Resource
 @export var major_camps := PackedVector2Array()
 @export var minor_camp: CampData
 @export var major_camp: CampData
+## More camps (Relay Prime: the Overclock Sentinel, Raider pack and Scrap
+## scouts in the strips outside the old side lanes), in blue's two quadrants
+## like minor_camps; red's are the mirror image. extra_camp_data[i] is the
+## kind of camp at extra_camps[i] (a buff camp gives the last hitter its
+## CampData.buff_stats).
+@export var extra_camps := PackedVector2Array()
+@export var extra_camp_data: Array[CampData] = []
 ## Relay cell each major camp drops, in the same order as major_camps
 ## ("power" or "signal"). Red's mirrored camps drop the same kinds, so each
 ## side has one of each.

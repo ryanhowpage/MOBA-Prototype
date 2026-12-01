@@ -13,6 +13,10 @@ var cell_kind := ""
 var alternate_cells := false
 ## Which model its monsters use (visuals/npc_models.gd); "" uses the data's.
 var model_id := ""
+## The camp's kind (its CampData.model_id), kept when `data` is dropped:
+## online clients build the map themselves (so setup() runs there too) and
+## then clear `data`, since the server owns the monsters.
+var kind_id := ""
 ## Whose side of the map the camp sits on (-1 if nobody's), for the HUD.
 var side := -1
 ## Per team: the match second that team expects the camp back, or -1 if it
@@ -26,6 +30,7 @@ var _timer := 0.0
 
 func setup(d: CampData, major: bool) -> void:
 	data = d
+	kind_id = d.model_id
 	is_major = major
 	_timer = d.first_spawn_seconds
 	known_spawn_at = [d.first_spawn_seconds, d.first_spawn_seconds, d.first_spawn_seconds]

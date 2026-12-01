@@ -1021,7 +1021,7 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 	var camps: Array = []
 	for p in layout.minor_camps:
 		camps.append(p)
-	for p in layout.major_camps:
+	for p in layout.major_camps + layout.extra_camps:
 		camps.append(p)
 	var kinds := {
 		"pebble": [],
@@ -1112,8 +1112,14 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 static func _in_west_jungle(p: Vector2, layout: MapLayout, margin: float) -> bool:
 	var lane_half := layout.lane_width * 0.5 + margin
 	var river_half := layout.river_width * 0.5 + margin
-	var top_x := layout.lane_paths[0][0].x if layout.lane_paths.size() > 0 else -47.0
-	if p.x < top_x + lane_half:
+	# Not on any lane (Relay Prime's top lane bends out along the rim).
+	for l in Game.lanes:
+		if l.distance_to(Vector3(p.x, 0.0, p.y)) < lane_half:
+			return false
+	# Inside the side lanes (they run 8 m in from the rim): not between them
+	# and the rim.
+	var p3 := Vector3(p.x, 0.0, p.y)
+	if not Game.map_bounds.is_empty() and Game.flat_dist(Game.inside_bounds(p3, 8.0 + lane_half), p3) > 0.01:
 		return false
 	if (p.x - p.y) * 0.70710678 > -river_half:
 		return false
