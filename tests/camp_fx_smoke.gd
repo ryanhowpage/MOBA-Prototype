@@ -83,7 +83,7 @@ func _run() -> void:
 		_check(NpcFx.model_of(m) == id, "%s: the monster knows its model id" % id)
 		var n0 := world.get_child_count()
 		_heard.clear()
-		Game.emit_fx("monster_spawn", m, m.global_position, {})
+		Game.emit_fx("monster_spawn", m, m.global_position, {"model": id, "lead": true, "radius": m.radius})
 		Game.emit_fx("monster_aggro", m, m.global_position, {"target": me})
 		Game.emit_fx("attack", m, null, {"target": me, "ranged": false, "empowered": false, "crit": false})
 		Game.emit_fx("hit", m, null, {"source": me, "amount": 10.0, "damage_type": 0, "shield_broke": false, "crit": 0})
