@@ -11,6 +11,9 @@ extends Node
 ##    molten seam, and an online copy of it (visual_only) looks the same.
 ## 3. Online: the charge_start event carries the aim point, and a puppet
 ##    that gets it aims its lane there.
+## 4. Shear's heal cues (they key off events, so they run with or without
+##    the heal code): Molten Edge's "molten_heal" passive event and a
+##    Cutting Torch Dash "healed" event each draw their cue and have a sound.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -60,15 +63,6 @@ func _champ(team: int, file: String):
 
 func _run() -> void:
 	_check_assets()
-	# The art can land before or after the code: without the charged ram
-	# (DEV before Molten Breach's code merges) only the assets are checked.
-	var r: AbilityData = null
-	for a in (load("res://data/shear.tres") as ChampionData).abilities:
-		if a.key == "R":
-			r = a
-	if r == null or not r.is_charged() or ChargeFx.min_range(r) <= 0.0:
-		print("SKIP  match checks: Shear's R is not the charged ram yet (Molten Breach's code is not merged)")
-		return
 	await _check_match()
 
 
@@ -125,6 +119,13 @@ func _check_match() -> void:
 	shear.cooldowns["R"] = 0.0
 	shear.mana = shear.max_mana
 	await _frames()
+	await _check_heals(shear, glass)
+	# The art can land before or after the code: without the charged ram
+	# (DEV before Molten Breach's code merges) the R checks are skipped.
+	var r = shear.abilities.get("R")
+	if r == null or not r.is_charged() or ChargeFx.min_range(r) <= 0.0:
+		print("SKIP  Molten Breach match checks: Shear's R is not the charged ram yet (its code is not merged)")
+		return
 
 	print("\n== Aim lane while revving")
 	_check(Audio.champion_sound(shear, "r_charge") == "champions/shear_r_charge", "Audio finds Shear's rev loop")
@@ -202,3 +203,39 @@ func _check_match() -> void:
 	_check(cfx._aim_dir().dot(Vector3(1, 0, 0)) > 0.95, "and its lane points there")
 	shear.charging_key = ""
 	shear.puppet = false
+
+
+func _fx_count() -> int:
+	return get_tree().get_nodes_in_group("ability_fx").size()
+
+
+func _check_heals(shear, glass) -> void:
+	print("\n== Heal cues")
+	for n in ["shear_passive_molten_heal", "shear_e_heal"]:
+		_check(load("res://audio/sfx/champions/%s.wav" % n) is AudioStream, "sound %s loads" % n)
+	_check(Audio.champion_sound(shear, "passive_molten_heal") == "champions/shear_passive_molten_heal", "Audio finds Molten Edge's heal sound")
+	_check(Audio._sfx("champions/shear_e_heal") != null, "Audio finds Cutting Torch Dash's heal sound")
+	_check(FxCatalog.passive_key("passive:shear", "molten_heal") == "passive:shear/molten_heal", "Molten Edge's heal has its own recipe")
+	glass.global_position = shear.global_position + Vector3(2, 0, 0)
+	glass._last_pos = glass.global_position
+	await _frames()
+	var before := _fx_count()
+	var ev := FxDirector.describe("passive", shear, shear.global_position, {"effect": "molten_heal", "target": glass})
+	_check(ev.get("pe", "") == "molten_heal" and ev.get("st", "") == "passive:shear", "the passive event names the heal")
+	FxDirector.play(ev)
+	await _frames()
+	_check(_fx_count() > before, "Molten Edge's heal draws its cue (%d -> %d effects)" % [before, _fx_count()])
+	var e = shear.abilities.get("E")
+	var hv := FxDirector.describe("healed", shear, shear.global_position, {"ability": e, "source": shear})
+	_check(hv.get("st", "") == "shear:E", "a Cutting Torch Dash heal is keyed shear:E (%s)" % hv.get("st", ""))
+	before = _fx_count()
+	FxDirector.play(hv)
+	await _frames()
+	_check(_fx_count() > before, "Cutting Torch Dash's heal draws its cue")
+	var bv := FxDirector.describe("buffed", shear, shear.global_position, {"ability": e, "source": shear, "effect": "pass_heal"})
+	before = _fx_count()
+	FxDirector.play(bv)
+	await _frames()
+	_check(bv.get("st", "") == "shear:E" and _fx_count() > before, "the cue also plays when the heal comes as a buffed event")
+	glass.global_position = Vector3(20, 0, -9)
+	glass._last_pos = glass.global_position
