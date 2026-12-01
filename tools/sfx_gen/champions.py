@@ -723,6 +723,20 @@ def k_gravhook(P, d):
     return mix(mix(rush, bend), at(mix(clunk, knock), rush_d))
 
 
+
+def k_hookthrow(P, d):
+    """Monolith's reworked Gravity Hook being thrown: a heavy clank as the
+    grav-anchor fires, a chain paying out fast behind it, and a low warped
+    whistle as it flies down the line."""
+    n = int(SR * d)
+    clank = mix(fm(sweep(240, 200, 0.25), 2.76, 4 * perc(int(SR * 0.25), decay=0.03)) * perc(int(SR * 0.25), decay=0.07) * 0.6,
+                drive(osc(sweep(150, 60, 0.18), shape="sine"), 2.5) * perc(int(SR * 0.18), decay=0.05) * 0.7)
+    chain = mix(*[at(bandpass(noise(0.025), 1800, 6500) * perc(int(SR * 0.025), decay=0.005) * (1 - k / 14), 0.04 + k * 0.026 * (1 + k * 0.04))
+                  for k in range(12)])
+    whistle = V(P, sweep(700, 240, d)) * env(n, 0.02, d * 0.5, 0.2, d * 0.3) * 0.3
+    return mix(clank, chain * 0.7, whistle)
+
+
 def k_singularity(P, d):
     """A singularity charging then collapsing (Monolith's ultimate): a deep
     swirling drone that tightens and rises for the one-second charge, with
@@ -1262,7 +1276,7 @@ def p_orbit_land(P):  # Lagrange, Transfer Orbit landing: a deep shock and ringi
 OWN_ABILITIES = {
     "lagrange": {"Q": (k_lockpoint, 0.7), "W": (k_coorbit, 0.6), "E": (k_mooring, 0.5), "R": (k_transfer, 1.1)},
     "coil": {"Q": (k_spin, 0.5), "W": (k_slam, 0.6)},
-    "monolith": {"Q": (k_gravwell, 0.6), "E": (k_gravhook, 0.55), "R": (k_singularity, 1.15)},
+    "monolith": {"Q": (k_gravwell, 0.6), "E": (k_hookthrow, 0.5), "R": (k_singularity, 1.15)},
     "comet": {"Q": (k_iceshard, 0.36), "W": (k_frostshell, 0.7), "E": (k_tailspin, 0.5), "R": (k_longburn, 1.0)},
     "magnetar": {"Q": (k_fieldline, 0.38), "W": (k_magrepulse, 0.6), "E": (k_attract, 0.75), "R": (k_neutroncore, 1.3)},
     "meridian": {"Q": (k_drawroute, 0.45), "W": (k_waypoint, 0.5), "E": (k_fence, 0.6), "R": (k_primemeridian, 1.0)},
@@ -1574,6 +1588,67 @@ def p_decoy_feedback(P):  # Mirage, Feedback: the false image snapping back at i
     return space(mix(snap, haze), P["tail"] * 0.5)
 
 
+# ---- Monolith rework (Gravity Hook throw/latch/lunge, Event Horizon, Grav
+# Well hum, Mass Shell speed). Written with the passive sounds; the
+# horizon ticks are quiet on purpose (see QUIET).
+def p_hook_latch(P):  # Monolith, Gravity Hook landing: a magnetic clamp bites on
+    d = 0.45
+    n = int(SR * d)
+    thump = drive(osc(sweep(130, 42, d), shape="sine"), 3) * perc(n, decay=0.12)
+    clang = fm(np.full(n, 410.0), 1.41, 3.0 * perc(n, decay=0.04)) * perc(n, decay=0.16) * 0.4
+    ratchet = mix(*[at(bandpass(noise(0.018), 2500, 7000) * perc(int(SR * 0.018), decay=0.004) * (0.8 - k * 0.15), 0.05 + k * 0.03) for k in range(4)])
+    snap = highpass(noise(0.04), 3000) * perc(int(SR * 0.04), decay=0.006) * 0.6
+    return space(mix(snap, thump, clang, ratchet * 0.5, at(P["motif"](P, 0.6)[: int(SR * 0.3)] * 0.35, 0.02)), P["tail"] * 0.6)
+
+
+def p_lunge(P):  # Monolith, Gravity Hook lunge: dragged down the tether into the target
+    d = 0.55
+    n = int(SR * d)
+    rush = lp2(noise(d), sweep(300, 4200, d)) * np.linspace(0, 1, n) ** 1.6 * 0.9
+    drag = V(P, sweep(70, 260, d)) * env(n, 0.03, d * 0.6, 0.6, 0.08) * 0.4
+    tether = fm(sweep(180, 520, d), 2.0, 1.2) * env(n, 0.05, d * 0.6, 0.4, 0.1) * 0.15
+    arrive = drive(osc(sweep(110, 40, 0.25), shape="sine"), 2.5) * perc(int(SR * 0.25), decay=0.07)
+    return space(mix(rush, drag, tether, at(arrive, d - 0.06)), P["tail"] * 0.5)
+
+
+def _horizon_tick(step):
+    def fn(P):  # Monolith, Event Horizon stack: a soft gravity pulse, higher per step
+        d = 0.22
+        n = int(SR * d)
+        f = [196.0, 233.1, 277.2, 329.6][step]
+        pulse = osc(sweep(f * 0.5, f * 0.35, d), shape="sine") * perc(n, decay=0.07) * 0.8
+        ping = fm(np.full(n, f * 2), 1.5, 1.0 + 0.4 * step) * perc(n, decay=0.05 + 0.01 * step) * 0.3
+        return space(mix(pulse, ping), P["tail"] * 0.4)
+    return fn
+
+
+def p_well_hum(P):  # Monolith, Grav Well lingering 1.5 s: a low warped drone that holds, then lets go
+    d = 1.5
+    n = int(SR * d)
+    wob = 1 + 0.5 * np.sin(phase(np.full(n, 3.0)))
+    sub = (osc(41 * (1 + 0.01 * np.sin(phase(np.full(n, 0.7)))), shape="sine") + 0.45 * osc(np.full(n, 82.0), shape="sine")) * 0.7
+    drone = lp2(V(P, 110, d) + V(P, 110.8, d), 300 + 400 * wob) * 0.4
+    swirl = bandpass(noise(d), 200, 1400) * (0.5 + 0.5 * np.sin(phase(np.full(n, 2.0)))) * 0.18
+    e = env(n, 0.08, 0.2, 0.85, 0.25)
+    return drive(mix(sub, drone, swirl) * e, 1.5)
+
+
+def p_shell_speed(P):  # Monolith, Mass Shell speed: a heavy body lurching forward, a rising airy whoosh
+    d = 0.6
+    n = int(SR * d)
+    bell = np.sin(np.linspace(0, np.pi, n)) ** 1.4
+    whoosh = lp2(noise(d), sweep(500, 6000, d) * bell + 300) * bell * 1.1
+    thrust = V(P, sweep(80, 300, d)) * env(n, 0.02, d * 0.5, 0.3, d * 0.3) * 0.4
+    push = drive(osc(sweep(90, 50, 0.15), shape="sine"), 2) * perc(int(SR * 0.15), decay=0.05) * 0.5
+    return space(mix(push, whoosh, thrust), P["tail"] * 0.5)
+
+
+# Sounds written at a lower peak than the rest (so they sit under combat).
+QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
+         "monolith_horizon_tick_3": 0.38, "monolith_horizon_tick_4": 0.42,
+         "monolith_q_hum": 0.42}
+
+
 PASSIVES = {
     "lagrange": {"land": p_orbit_land},
     "equinox": {"parry": p_parry},
@@ -1583,7 +1658,10 @@ PASSIVES = {
     "coil": {"passive_chain_shock": p_chain_shock},
     # Not a passive: Mass Shell's burst (champions/monolith_w_burst), written
     # with the passive sounds so SLOTS=passive regenerates it.
-    "monolith": {"w_burst": p_shell_burst},
+    "monolith": {"w_burst": p_shell_burst, "e_hit": p_hook_latch, "e_lunge": p_lunge,
+                 "horizon_tick_1": _horizon_tick(0), "horizon_tick_2": _horizon_tick(1),
+                 "horizon_tick_3": _horizon_tick(2), "horizon_tick_4": _horizon_tick(3),
+                 "q_hum": p_well_hum, "w_speed": p_shell_speed},
     "chorus": {"passive_shield_allies": p_resonance, "passive_damage_enemies": p_dissonance},
     "ballast": {"passive_cleave_heal": p_cleave},
     "corvid": {"passive_flock_pop": p_flock_pop, "reset": p_reset},
@@ -1647,7 +1725,7 @@ def main():
             write(os.path.join(out, f"{cid}_death.wav"), death(P))
         if want("passive"):
             for name, fn in PASSIVES.get(cid, {}).items():
-                write(os.path.join(out, f"{cid}_{name}.wav"), fn(P))
+                write(os.path.join(out, f"{cid}_{name}.wav"), fn(P), QUIET.get(f"{cid}_{name}", 0.89))
         print("wrote", cid, kit, "ranged" if ranged else "melee")
 
 

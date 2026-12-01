@@ -302,6 +302,8 @@ extends Resource
 ## Any passive: enemies within this many meters of you are slowed by
 ## `slow_pct` while they stay there (Monolith's Event Horizon). 0 = none.
 @export var slow_aura_radius := 0.0
+@export var slow_aura_step := 0.0
+@export var slow_aura_steps := 0
 ## momentum_frost: seconds of moving in a straight line that build frost.
 @export var build_time := 3.0
 ## flux_pull: how far the full-stack hit pulls the target toward you.

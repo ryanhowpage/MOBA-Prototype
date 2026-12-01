@@ -217,7 +217,7 @@ signal disconnected
 ##     camp as shardbacks), their attacks, and "monster_died",
 ##     "monster_spawn" and "monster_aggro" events (animations, effects and
 ##     sounds per creature).
-const PROTOCOL_VERSION := 67
+const PROTOCOL_VERSION := 68
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1992,7 +1992,7 @@ func _collect_effects() -> Array:
 				continue
 		elif n is FieldEffect:
 			team = n.team
-			fx = {"k": "field", "x": pos.x, "z": pos.z, "r": n.ability.radius,
+			fx = {"k": "field", "team": team, "x": pos.x, "z": pos.z, "r": n.ability.radius,
 				"delay": maxf(0.0, n.ability.delay - n._time),
 				"dur": n.ability.duration, "st": n.fx_style}
 		elif n is Construct:
@@ -2123,7 +2123,7 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if team >= 0:
+		if team >= 0 and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
 			e["unit"] = u
 		if ev.e.begins_with("teleport_"):

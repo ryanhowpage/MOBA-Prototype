@@ -95,6 +95,17 @@ func _explode() -> void:
 			caught.append(e)
 	if ability != null and ability.land_pull > 0.0:
 		_pull_toward_caster(caught)
+	if ability != null and ability.slow_field_duration > 0.0 and is_instance_valid(caster):
+		var lingering := ability.duplicate() as AbilityData
+		lingering.delay = 0.0
+		lingering.duration = ability.slow_field_duration
+		lingering.stun_duration = 0.0
+		var field := FieldEffect.new()
+		field.setup(caster, 0.0, lingering)
+		field.fx_style = fx_style + "/well"
+		get_parent().add_child(field)
+		field.global_position = global_position
+		Game.emit_fx("monolith_cue", caster, global_position, {"fx_key": "q_hum"})
 	if ability != null and ability.center_pull > 0.0:
 		_pull_to_center(caught)
 	if ability != null and ability.shockwave_radius > radius:

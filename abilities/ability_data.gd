@@ -393,6 +393,10 @@ extends Resource
 @export_group("Movement and buffs")
 ## hook: how far the enemy hit is pulled toward the caster, in meters.
 @export var pull_distance := 0.0
+## A dual-ended hook passes through minions and moves its caster on a Voyager hit.
+@export var hook_lunge := 0.0
+@export var slow_field_duration := 0.0
+@export var haste_fades := false
 ## hook: if the hook reaches a wall, rock or the map edge before any enemy,
 ## the caster is pulled to that spot instead, stopping just short of it.
 @export var hook_terrain := false
