@@ -848,6 +848,20 @@ func play_charge(unit, key: String) -> void:
 			_charge_players.erase(id))
 
 
+## A dash trail catching (abilities/trail_zone.gd): its own sound, named
+## after the ability's effect key ("shear:R" -> champions/shear_r_trail,
+## Molten Breach's seam sizzle), heard by anyone who can see where it is.
+## Trails without one stay quiet. The online copy of a trail calls this
+## too, so clients hear it from the same "trail" effect message.
+func play_trail(caster, fx_style: String, pos: Vector3) -> void:
+	if not enabled or fx_style == "" or not fx_style.contains(":"):
+		return
+	var name := "champions/%s_trail" % fx_style.replace(":", "_").replace("/", "_").to_lower()
+	if _sfx(name) == null or not _heard_at(caster, pos):
+		return
+	play_at(name, pos)
+
+
 func stop_charge(unit) -> void:
 	if unit == null:
 		return

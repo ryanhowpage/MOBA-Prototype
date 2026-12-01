@@ -3,6 +3,17 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Molten Breach: look and sound",
+			"notes": [
+				"Molten Breach has its own look and sound. While you rev, an aim lane shows how far the charge will reach right now, growing from the tap reach to the full reach, with a chevron at its tip. Everyone who can see Shear sees it too.",
+				"Shear sinks into a braced crouch while revving, the saw arm cocked back and shaking, the blade heating from yellow to white and sparks spraying harder as the charge fills. On release Shear rams forward head down with the blade thrust ahead.",
+				"The path tears open into a molten seam: a jagged glowing fissure with a white-hot core, slag along the edges and sparks spitting up. It cools from yellow to orange as it runs out.",
+				"New sounds: a saw rev that climbs for the whole charge, a roaring cut when it fires, and a hiss and crackle as the seam catches. New Molten Breach icon.",
+				"Online, the aim lane, the seam and their sounds show for everyone who can see them."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Beepis on DEV",
 			"notes": [
 				"Courier's Rhythm: casting arms your next attack for 6 s. The second round follows 0.15 s later for 50% KIN, can crit independently, and applies no on-hit effects or lifesteal. Additional casts refresh the charge.",

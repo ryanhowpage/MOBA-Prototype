@@ -350,7 +350,7 @@ const RECIPES := {
 	"shear:Q": ["FFF130", "FFFFFF", "molten", "spokes", "ring", ""],
 	"shear:W": ["FFFA60", "FFBA20", "molten", "", "spiral", ""],
 	"shear:E": ["FFFCA0", "FFDA20", "molten", "", "wings", ""],
-	"shear:R": ["FFDD20", "FEFFC0", "molten", "", "burst", "wave"],
+	"shear:R": ["FFDD20", "FEFFC0", "molten", "chevrons", "burst", "wave"],
 	"passive:shear": ["FFF650", "FFFFFF", "molten", "", "crown", ""],
 
 	"vesper:Q": ["FF5A73", "FFFFFF", "scope", "", "burst", "spear"],
@@ -516,6 +516,18 @@ static func key_for(caster, a, info := {}) -> String:
 			if caster.abilities[k].display_name == a.display_name:
 				return champ + ":" + str(k)
 	return ""
+
+
+## Dash trails (abilities/trail_zone.gd) that draw their own look instead
+## of the plain "burn" or "frost" strip: effect key -> look.
+##   "seam"  a molten fissure torn into the ground (Molten Breach).
+const TRAIL_LOOKS := {"shear:R": "seam"}
+
+
+## How a trail laid by effect `key` looks: its own look from TRAIL_LOOKS,
+## else `look` ("burn" or "frost") as the simulation set it.
+static func trail_look(key: String, look: String) -> String:
+	return TRAIL_LOOKS.get(key, look)
 
 
 ## "flashpoint" for a champion built from res://data/flashpoint.tres.

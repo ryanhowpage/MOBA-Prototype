@@ -169,6 +169,11 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["key"] = info.get("key", "")
 		if info.has("dur"):
 			ev["dur"] = info["dur"]
+		if kind == "charge_start" and unit != null and is_instance_valid(unit) and unit.get("charge_point") is Vector3:
+			# Where it aims, so a charge whose reach grows (Molten Breach)
+			# draws its aim lane the right way on every screen.
+			ev["px"] = unit.charge_point.x
+			ev["pz"] = unit.charge_point.z
 		if kind == "charge_end":
 			ev["fired"] = info.get("fired", false)
 	if kind == "pickup":
@@ -347,6 +352,8 @@ static func play(ev: Dictionary) -> void:
 			if cu != null and is_instance_valid(cu) and cu.get("puppet") == true and cu.get("charging_key") != null:
 				cu.charging_key = str(ev.get("key", "")) if ev["e"] == "charge_start" else ""
 				cu.charge_held = 0.0
+				if ev.has("px") and cu.get("charge_point") != null:
+					cu.charge_point = Vector3(float(ev["px"]), 0.0, float(ev.get("pz", 0.0)))
 		"hooked":
 			# Only the wall latch draws here; a caught unit already shows the
 			# hook's tether and impact. Online this event also carries the
