@@ -37,8 +37,12 @@ gh api -X PUT repos/ryanhowpage/relay-mailbox/contents/outbox/20261130-201500-my
   -f message="Update: my fix" -f content="$(printf 'BETA: Cooldowns tick while dead\n' | base64 -w0)"
 ```
 
-Attachments: put the caption first (`outbox/<name>.pdf.caption`), then the file.
-The bot posts within about a minute.
+Attachments (PDF, PNG, JPG, GIF, ZIP, MP4, WebM, MOV; 9.5 MB at most): put the caption first
+(`outbox/<name>.pdf.caption`), then the file. The bot posts within about a minute.
+
+Scheduled posts: an attachment whose name starts with a UTC time still in the future,
+such as `outbox/20261205-220000-trailer.mp4` (with `20261205-220000-trailer.mp4.caption`),
+stays in `outbox/` and posts on the first minute check at or after that time.
 
 ## Secrets (GitHub only)
 

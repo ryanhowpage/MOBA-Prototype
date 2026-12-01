@@ -68,6 +68,20 @@ class OutboxTests(unittest.TestCase):
             self.assertEqual([(f.name, c.name if c else None) for f, c in b.attachments],
                              [("20261130-3-x.pdf", "20261130-3-x.pdf.caption"), ("20261130-4-y.png", None)])
 
+    def test_scheduled_attachment_waits(self):
+        import datetime as dt
+        with tempfile.TemporaryDirectory() as d:
+            ob = pathlib.Path(d)
+            for n in ["20261205-220000-trailer.mp4", "20261205-220000-trailer.mp4.caption", "20261201-120000-a.png"]:
+                (ob / n).write_text("t")
+            utc = dt.timezone.utc
+            before = scan_outbox(ob, dt.datetime(2026, 12, 5, 21, 59, tzinfo=utc))
+            self.assertEqual([f.name for f, _ in before.attachments], ["20261201-120000-a.png"])
+            after = scan_outbox(ob, dt.datetime(2026, 12, 5, 22, 0, tzinfo=utc))
+            self.assertEqual([(f.name, c.name if c else None) for f, c in after.attachments],
+                             [("20261201-120000-a.png", None),
+                              ("20261205-220000-trailer.mp4", "20261205-220000-trailer.mp4.caption")])
+
     def test_scan_ops(self):
         with tempfile.TemporaryDirectory() as d:
             ops = pathlib.Path(d)
