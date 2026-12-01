@@ -117,9 +117,14 @@ static func pull(caster, target, a: AbilityData) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.alive or not target.alive:
 		return
 	var to := Vector3(caster.global_position.x - target.global_position.x, 0.0, caster.global_position.z - target.global_position.z)
-	var gap: float = to.length() - (caster.radius + target.radius + 0.3)
+	var stop: float = caster.radius + target.radius + (0.0 if a.hook_lunge > 0.0 else 0.3)
+	var gap: float = to.length() - stop
 	var dist := minf(a.pull_distance, gap)
-	Game.emit_fx("hooked", target, null, {"ability": a})
+	Game.emit_fx("hooked", target, null, {"ability": a, "source": caster})
+	var lunge := minf(a.hook_lunge, gap - dist)
+	if lunge > 0.05 and not caster.is_rooted() and not caster.is_grounded():
+		caster.start_dash(caster.global_position - to.normalized() * lunge, maxf(a.speed, 12.0))
+		Game.emit_fx("monolith_cue", caster, null, {"fx_key": "e_lunge"})
 	if dist <= 0.05:
 		return
 	target.knock_to(target.global_position + to.normalized() * dist, maxf(a.speed, 12.0))
@@ -199,7 +204,7 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 static func _apply_cast_buffs(caster, a: AbilityData) -> void:
 	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal", "ally_pull", "pet_frenzy"]) \
 			and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
-		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration)
+		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration, a.haste_fades)
 		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
 	if a.self_shield > 0.0 and not (a.kind in SELF_SHIELD_OWN_KINDS):
 		# A flat shield on cast (Polar Slam), engage dashes give theirs on landing.

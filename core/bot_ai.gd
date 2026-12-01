@@ -1481,6 +1481,10 @@ func _try_abilities(hp_ratio: float) -> bool:
 					var lead := dist / maxf(a.speed, 0.1)
 					return champ.cast(k, _predict(lead))
 			"area":
+				if a.slow_field_duration > 0.0 and a.cast_range <= 0.0:
+					if Game.flat_dist(champ.global_position, _predict(a.delay)) <= a.radius + enemy.radius:
+						return champ.cast(k, champ.global_position)
+					continue
 				if a.magnetized_only:
 					# Ferrite's Slam: only for magnetized enemy Voyagers in reach
 					# (or a crowd of magnetized minions).
@@ -1517,6 +1521,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if champ.in_attack_range(enemy):
 					return champ.cast(k, enemy.global_position)
 			"hook":
+				if a.hook_lunge > 0.0 and not enemy.is_champion:
+					continue
 				# Pull only when healthy and not outnumbered, and not out from under its tower.
 				# Healthy enough, it also pulls when outnumbered by one or the target is low.
 				var enemy_low: bool = enemy.hp < enemy.max_hp * 0.4

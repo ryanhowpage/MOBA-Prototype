@@ -949,6 +949,7 @@ func _on_effects(effects: Array) -> void:
 				a.global_position = Vector3(fx.x, 0.0, fx.z)
 			"field":
 				var f := FieldEffect.new()
+				f.team = fx.get("team", 0)
 				f.ability = AbilityData.new()
 				f.ability.radius = fx.r
 				f.ability.delay = fx.delay
@@ -1192,6 +1193,10 @@ func _on_effects(effects: Array) -> void:
 				if ev.get("e", "") == "attack" and ev.get("unit") == player and player != null \
 						and player.consume_attack_echo():
 					continue
+				if ev.get("e") == "hooked" and ev.get("st") == "monolith:E" and ev.get("src") != null:
+					for child in get_children():
+						if child is Skillshot and child.fx_style == "monolith:E" and child.caster == ev.src:
+							child.queue_free()
 				FxDirector.play(ev)
 				Audio.play_net_event(ev)
 

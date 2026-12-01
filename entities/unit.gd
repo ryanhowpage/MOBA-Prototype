@@ -115,6 +115,8 @@ var bonus_missing_hp_ratio := 0.0
 var stun_time := 0.0
 var slow_time := 0.0
 var slow_pct := 0.0
+## Continuous proximity slows, keyed by caster so leaving one aura preserves other slows.
+var proximity_slows := {}
 ## A silenced unit can move and attack but not cast. Apply through apply_silence.
 var silence_time := 0.0
 ## Share (0-1) cut from the stuns, slows and silences this unit receives.
@@ -1131,14 +1133,18 @@ func is_stunned() -> bool:
 
 
 func is_slowed() -> bool:
-	return slow_time > 0.0
+	return slow_time > 0.0 or (not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis())
 
 
 ## Move speed after slows and haste.
 func current_move_speed() -> float:
 	if is_rooted():
 		return 0.0
-	var s := move_speed * (1.0 - slow_pct) if slow_time > 0.0 else move_speed
+	var slow := slow_pct if slow_time > 0.0 else 0.0
+	if not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis():
+		for strength in proximity_slows.values():
+			slow = maxf(slow, strength)
+	var s := move_speed * (1.0 - slow)
 	if haste_time > 0.0:
 		s *= 1.0 + current_haste_move_pct()
 	return s

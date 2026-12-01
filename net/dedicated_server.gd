@@ -1992,7 +1992,7 @@ func _collect_effects() -> Array:
 				continue
 		elif n is FieldEffect:
 			team = n.team
-			fx = {"k": "field", "x": pos.x, "z": pos.z, "r": n.ability.radius,
+			fx = {"k": "field", "team": team, "x": pos.x, "z": pos.z, "r": n.ability.radius,
 				"delay": maxf(0.0, n.ability.delay - n._time),
 				"dur": n.ability.duration, "st": n.fx_style}
 		elif n is Construct:

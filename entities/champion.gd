@@ -254,8 +254,8 @@ var dual_time := 0.0
 ## out by (a longer shield from someone else doesn't count).
 var shell_burst: AbilityData = null
 var shell_burst_until := 0.0
-## Event Horizon (PassiveData.slow_aura_radius): seconds to the next pulse.
-var _slow_aura_left := 0.0
+## Event Horizon exposure in seconds, tracked separately for each enemy.
+var _aura_exposure := {}
 ## Field samples (PassiveData "Field samples"): how many this champion's
 ## team has collected for it, and the match time the next one drifts in.
 var samples_collected := 0
@@ -2929,23 +2929,38 @@ func _on_stasis() -> void:
 	dash_step = Callable()
 
 
-## Event Horizon: every quarter second, enemies (not structures or wards)
-## within slow_aura_radius are slowed by the passive's slow_pct for a moment,
-## so the slow holds while they stay near and fades soon after they leave.
+## Event Horizon tracks consecutive time inside the aura independently for each enemy.
 func _tick_slow_aura(delta: float) -> void:
-	_slow_aura_left -= delta
-	if _slow_aura_left > 0.0:
-		return
-	_slow_aura_left = 0.25
-	if not alive:
-		return
 	var p: PassiveData = data.passive
-	for e in Game.enemies_of(team):
-		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+	for e in _aura_exposure.keys():
+		if not is_instance_valid(e) or not e.alive or not e.targetable or Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius:
+			if is_instance_valid(e):
+				e.proximity_slows.erase(self)
+			_aura_exposure.erase(e)
+	for e in Game.units:
+		if not is_instance_valid(e) or e.team == team or not e.alive or e.is_structure or e.is_ward or not e.targetable:
 			continue
-		if Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius + e.radius:
+		if Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius:
 			continue
-		e.apply_slow(p.slow_pct, 0.5)
+		var elapsed := float(_aura_exposure.get(e, -1.0))
+		var now := elapsed + delta if elapsed >= 0.0 else 0.0
+		var tier := mini(floori(now + 0.00001), p.slow_aura_steps)
+		if elapsed < 0.0 or tier > floori(elapsed + 0.00001):
+			Game.emit_fx("passive", self, null, {"effect": "horizon_tick_%d" % (tier + 1), "target": e})
+		_aura_exposure[e] = now
+		e.proximity_slows[self] = p.slow_pct + tier * p.slow_aura_step
+
+
+func _clear_slow_aura() -> void:
+	for e in _aura_exposure:
+		if is_instance_valid(e):
+			e.proximity_slows.erase(self)
+	_aura_exposure.clear()
+
+
+func _exit_tree() -> void:
+	_clear_slow_aura()
+	super._exit_tree()
 
 
 func _on_shield_expired(left: float) -> void:
@@ -3023,6 +3038,7 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	_clear_slow_aura()
 	cancel_charge()
 	lock_time = 0.0
 	lock_target = null

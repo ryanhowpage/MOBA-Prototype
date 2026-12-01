@@ -181,8 +181,6 @@ static func cast(ev: Dictionary) -> void:
 			whirl(root, rec, _scale(u))
 		"coil:W":
 			quake(root, rec, _scale(u), float(ev.get("dl", 0.25)))
-		"monolith:E":
-			gravity_hook(root, rec, _ability_radius(u, "E", 4.0))
 		"monolith:W":
 			mass_shell(u, rec, _scale(u), float(ev.get("dur", 3.0)))
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
@@ -326,6 +324,11 @@ static func impact(ev: Dictionary) -> void:
 		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	burst(root, Vector3.ZERO, rec, 0.7 * sc)
+	if ev.get("st", "") == "monolith:E":
+		var caster = ev.get("src")
+		if _ok(caster):
+			beam(caster.global_position + Vector3.UP, root.global_position, rec.accent, 0.2, 0.08)
+		gravity_hook(root, rec, sc)
 	if ev.get("e", "") == "spell_hit":
 		var src = ev.get("src")
 		if _ok(src):
@@ -999,9 +1002,7 @@ static func _ability_radius(u, key: String, fallback: float) -> float:
 	return fallback
 
 
-## Gravity Hook (Monolith's E): space folds in. A violet ring snaps in from
-## the hook's reach to Monolith, motes rush inward along it, and a dark core
-## flares at his feet as the caught enemies arrive.
+## Gravity Hook: a violet ring contracts at the caught Voyager.
 static func gravity_hook(root: Node3D, rec: Dictionary, r: float) -> void:
 	var s := motif_spec(rec, "aura", 1.0)
 	s["ring"] = [r * 0.9, r]

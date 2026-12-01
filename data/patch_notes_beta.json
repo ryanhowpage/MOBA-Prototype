@@ -3,6 +3,17 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Monolith on DEV",
+			"notes": [
+				"Gravity Hook fires a 6.5 m line through minions. Pull the first enemy Voyager up to 3 m and lunge up to 2.5 m toward them. Its base cooldown is now 16 s.",
+				"Deep Hook extends the shot by 1.5 m. Tidal Lock stuns the Voyager caught by the hook for 0.5 s.",
+				"Event Horizon starts at a 10% slow within 2.5 m and gains 5 percentage points each second, up to 25%. Leaving resets the slow.",
+				"Mass Shell grants 35% move speed that fades over 2.5 s.",
+				"Grav Well lingers for 1.5 s after impact and refreshes its slow on enemies inside."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Online fog updates",
 			"notes": [
 				"The server does less work updating teammates' fog when abilities limit sight."
