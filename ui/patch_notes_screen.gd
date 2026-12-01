@@ -5,14 +5,12 @@ extends Control
 ##
 ## The notes are data, not code: data/patch_notes.json holds one entry per
 ## merged pull request on main (rebuild it with
-## tools/patch_notes_from_git.py, or tools/patch_notes_release.py for a
-## release's written notes). The DEV client (project name ends with BETA) also has
+## tools/patch_notes_from_git.py). A BETA client also has
 ## data/patch_notes_beta.json, one entry per BETA build, shown first under
 ## its own BETA heading. Each entry is
 ## {"pr": 128, "build": "e5b0a01", "date": "2026-11-29", "commit": "a617d67",
 ##  "title": "...", "notes": ["...", ...]}; every key but "title" is optional.
-## Entries are sorted newest first by date, then by PR number, then by
-## "order" (a release's sections, in the order they were written). Pure
+## Entries are sorted newest first by date, then by PR number. Pure
 ## presentation: nothing here touches a match. Back or Esc closes it.
 
 signal closed
@@ -37,7 +35,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
-	var beta: Array = load_entries(BETA_FILE) if shows_dev_notes() else []
+	var beta := load_entries(BETA_FILE)
 	if not beta.is_empty():
 		_section("DEV BUILD: Nebula-Touched test client", COL_BETA)
 		_add_entries(beta, "beta")
@@ -78,19 +76,8 @@ static func load_entries(path: String) -> Array:
 		var db := str(b.get("date", ""))
 		if da != db:
 			return da > db
-		var pa := int(a.get("pr", 0))
-		var pb := int(b.get("pr", 0))
-		if pa != pb:
-			return pa > pb
-		return int(a.get("order", 0)) < int(b.get("order", 0)))
+		return int(a.get("pr", 0)) > int(b.get("pr", 0)))
 	return out
-
-
-## True in the DEV client (its project name ends with "BETA"). Only the DEV
-## client shows the DEV notes, so a promoted main build never lists them even
-## if data/patch_notes_beta.json comes along.
-static func shows_dev_notes() -> bool:
-	return String(ProjectSettings.get_setting("application/config/name", "")).ends_with("BETA")
 
 
 ## "2026-11-29" -> "November 29, 2026" (anything else comes back unchanged).

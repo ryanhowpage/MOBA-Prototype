@@ -15,6 +15,7 @@
 				"New ways to play and watch: the Practice Range, spectate mode with broadcast tools, replays, and a tournament mode with best-of series and pauses.",
 				"Monolith is reworked around Gravity Hook, and Salvor, Astronaut, Beepis and Kite get changes.",
 				"Network protocol 68: update the game to keep playing online. Servers and clients must be on the same version.",
+				"The Multiplayer screen starts filled in with the LIVE server's address the first time you launch, so you can press Join right away.",
 				"If you played the DEV build: it keeps its own settings, key bindings and replays, so the main game starts from your main game settings."
 			]
 		},

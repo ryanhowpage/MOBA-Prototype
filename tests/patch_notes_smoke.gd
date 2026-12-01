@@ -67,7 +67,7 @@ func _run() -> void:
 		return
 	for i in 4:
 		await get_tree().process_frame
-	var beta: Array = PatchNotesScreen.load_entries(PatchNotesScreen.BETA_FILE) if PatchNotesScreen.shows_dev_notes() else []
+	var beta := PatchNotesScreen.load_entries(PatchNotesScreen.BETA_FILE)
 	_check(screen.shown.size() == main.size() + beta.size(), "every entry is listed (%d)" % screen.shown.size())
 	if not beta.is_empty():
 		_check(screen.shown[0]["section"] == "beta", "a BETA build lists its BETA notes first")
