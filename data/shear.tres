@@ -53,20 +53,30 @@ cooldown_per_rank = -1.0
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
 key = "R"
-display_name = "Hull Cutter"
-kind = "skillshot"
-cooldown = 80.0
+display_name = "Molten Breach"
+kind = "ram"
+cooldown = 90.0
 mana_cost = 100.0
-damage = 150.0
+damage = 160.0
 ad_ratio = 0.9
 damage_type = "kinetic"
-cast_range = 8.0
-speed = 30.0
-width = 1.2
+cast_range = 9.0
+speed = 22.0
+radius = 1.0
 missing_hp_ratio = 0.15
-pierce = true
-damage_per_rank = 75.0
+knockback = 1.5
+knock_aside = true
+trail_duration = 4.0
+trail_width = 1.2
+trail_slow_pct = 0.3
+trail_dps = 35.0
+charge_time = 1.5
+charge_min_share = 0.5
+charge_min_range = 3.5
+kill_reset = true
+damage_per_rank = 70.0
 cooldown_per_rank = -10.0
+trail_dps_per_rank = 15.0
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
@@ -139,15 +149,15 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Salvage Cutter"
-description = "Kills and assists on enemy Voyagers reset Hull Cutter's cooldown."
-ability_mods = {"R": {"takedown_refund": 1.0}}
+description = "Assists refresh Molten Breach too: an enemy Voyager it hits who dies within 3 s, to anyone, refunds its whole cooldown."
+ability_mods = {"R": {"refund_on_kill": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
-display_name = "Wide Cutter"
-description = "Hull Cutter is 1.2 m wider and flies 3 m farther."
-ability_mods = {"R": {"width": 1.2, "cast_range": 3.0}}
+display_name = "Deep Seam"
+description = "Molten Breach's seam burns 2 s longer and a full charge reaches 2 m farther."
+ability_mods = {"R": {"trail_duration": 2.0, "cast_range": 2.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_25"]
@@ -165,7 +175,7 @@ title = "Hull-cutter"
 faction = "Kestrel"
 lore = "Cuts salvage out of wrecks with a plasma saw. Shear works fast because air runs out, and finishes what's already broken."
 backstory = "Shear cuts salvage out of wrecks with a plasma saw, splitting hulls into pieces small enough to haul. Every ship has a seam where it comes apart easily, and Shear can find it by eye. Shear works fast because air runs out. People, it turns out, are the same: the more damaged something is, the faster the saw goes through it.\n\nShear finishes what's already broken. Rivet and Shear have worked the same dock shift for ten years and still argue about whose tool is louder. Flashpoint feeds the saw extra heat from the reactor vents when they fight together, which makes the saw louder, which settles the argument for the day."
-description = "Melee finisher. Slow a crowd with Spin Cut, dash in with Cutting Torch Dash, and execute wounded targets with Finishing Cut."
+description = "Melee finisher. Slow a crowd with Spin Cut, dash in with Cutting Torch Dash, execute wounded targets with Finishing Cut, and hold Molten Breach to charge through a team fight, leaving a burning seam. Kills with it refresh it."
 max_hp = 640.0
 hp_per_level = 100.0
 hp_regen = 1.8

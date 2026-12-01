@@ -2901,6 +2901,7 @@ func _on_any_unit_died(u, killer) -> void:
 		if u == self:
 			_start_death_anim()
 		return
+	_kill_reset_check(u, killer)
 	if _refund_watch.has(u):
 		var w: Array = _refund_watch[u]
 		_refund_watch.erase(u)
@@ -3225,6 +3226,20 @@ func _enemy_within(r: float) -> bool:
 		if (e.is_champion or e is Minion) and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
 			return true
 	return false
+
+
+## kill_reset (Molten Breach): an enemy Voyager killed by one of our
+## abilities that has it refreshes that ability's cooldown. The killing blow's
+## source is still in Unit.pending_source while the death is announced.
+func _kill_reset_check(u, killer) -> void:
+	if killer != self or u == self or not u.is_champion or u.team == team:
+		return
+	var src = Unit.pending_source
+	if not (src is AbilityData) or not src.kill_reset or not cooldowns.has(src.key):
+		return
+	if cooldowns[src.key] > 0.0:
+		cooldowns[src.key] = 0.0
+		Game.emit_fx("cooldown_reset", self, null, {"ability": src, "source": self, "key": src.key})
 
 
 ## Reform: if `t` dies within `secs`, refund the ability's refund_on_kill.

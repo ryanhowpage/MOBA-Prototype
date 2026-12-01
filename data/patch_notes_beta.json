@@ -3,6 +3,19 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Shear's new ultimate: Molten Breach",
+			"notes": [
+				"Molten Breach replaces Hull Cutter. Hold R to rev the plasma saw, then let go to charge through the enemy team. A tap charges 3.5 m. Holding for up to 1.5 s stretches it to 9 m, and it fires by itself at full charge.",
+				"The charge hits every enemy in its path for 80 to 160 (+70 per rank) kinetic damage plus 45% to 90% KIN, scaled by how long you revved, and adds 15% of each target's missing health. Enemies hit are knocked 1.5 m aside.",
+				"The path becomes a molten seam for 4 s that slows enemies on it by 30% and burns them for 35 (+15 per rank) a second. It burns minions and monsters too.",
+				"If an enemy Voyager dies to Molten Breach, by the charge or the seam's burn, its cooldown refreshes at once.",
+				"Cooldown 90 s (-10 per rank), 100 mana. A stun, silence or knock-up while revving cancels it for free.",
+				"Level 25 talents: Salvage Cutter now lets assists refresh Molten Breach too (an enemy Voyager it hits who dies within 3 s, to anyone). Deep Seam replaces Wide Cutter: the seam lasts 2 s longer and a full charge reaches 2 m farther.",
+				"Bots rev Molten Breach just long enough to reach their target and use it on low enemy Voyagers or crowds."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: everything says DEV, not BETA",
 			"notes": [
 				"Bug fix: a few places still said BETA. Older patch notes, Relay Keeper's Discord posts and commands (/patchnotes DEV, /status), and the launcher publish tool now all say DEV. Your tester code, installs and settings are unchanged."

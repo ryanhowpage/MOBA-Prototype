@@ -1013,10 +1013,20 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
 		"ram":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
+			if a.charge_min_range > 0.0:
+				# Molten Breach: the charge sets the reach, so it runs all of it.
+				dist = maxf(a.cast_range, 1.0)
 			var ram := RamEffect.new()
 			ram.setup(caster, dir, scaled_damage(caster, a), a)
 			Game.world.add_child(ram)
-			caster.start_dash(origin + dir * dist, a.speed)
+			var ram_dest: Vector3 = origin + dir * dist
+			if a.charge_min_range > 0.0:
+				ram_dest = Game.clamp_near(origin, ram_dest)
+			if a.trail_duration > 0.0:
+				# Molten Breach: a burning seam along the path once it lands.
+				caster.start_dash(ram_dest, a.speed, func(): AbilityRunner.lay_trail(caster, origin, a))
+			else:
+				caster.start_dash(ram_dest, a.speed)
 		"anchor":
 			anchor(caster, a)
 		"gather":
@@ -1691,9 +1701,12 @@ static func anchor(caster, a: AbilityData) -> void:
 static func lay_trail(caster, from: Vector3, a: AbilityData) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.alive:
 		return
-	var look := "frost" if a.trail_slow_pct > 0.0 else "burn"
-	TrailZone.lay(caster, from, caster.global_position, a.trail_duration, a.trail_width,
+	var look := "frost" if (a.trail_slow_pct > 0.0 and a.trail_dps <= 0.0) else "burn"
+	var t := TrailZone.lay(caster, from, caster.global_position, a.trail_duration, a.trail_width,
 		a.trail_slow_pct, a.trail_dps, look, FxCatalog.key_for(caster, a), damage_type_of(a))
+	if t != null and a.kill_reset:
+		# Burn kills count as the ability's own (Molten Breach's reset).
+		t.ability = a
 
 
 ## Flashover: every trail the caster has burning flares, and each enemy

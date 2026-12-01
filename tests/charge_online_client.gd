@@ -4,7 +4,9 @@ extends Node
 ## spends every rank a few seconds into the match), then:
 ##   godot --headless --path . res://tests/charge_online_server.tscn -- --port=7777 --quick-draft &
 ##   godot --headless --path . res://tests/charge_online_client.tscn -- --port=7777
-## Options: --address=<server>  --port=N
+## Options: --address=<server>  --port=N  --voyager=shear (play Shear's
+## Molten Breach instead: also checks the charge moves Shear and leaves its
+## burning seam on our screen)
 ## (Use tests/charge_online_server.tscn in place of stat_points_server.tscn:
 ## it also gives the ultimate back 5 s after each cast.)
 ## It plays Salvor with effects and sound forced on, and checks: pressing R
@@ -16,6 +18,7 @@ extends Node
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
+var _voyager := "salvor"
 var _net: DedicatedServer
 
 
@@ -34,13 +37,15 @@ func _start() -> void:
 			port = a.get_slice("=", 1).to_int()
 		elif a.begins_with("--address="):
 			address = a.get_slice("=", 1)
+		elif a.begins_with("--voyager="):
+			_voyager = a.get_slice("=", 1)
 	get_tree().create_timer(150.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
 	_net = DedicatedServer.instance(get_tree())
 	var pilot := DraftAutopilot.new()
 	pilot.net = _net
-	pilot.champion = "res://data/salvor.tres"
+	pilot.champion = "res://data/%s.tres" % _voyager
 	add_child(pilot)
 	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
 	_check(_net.start_client(address, port) == OK, "client starts (%s:%d)" % [address, port])
@@ -80,7 +85,7 @@ func _run() -> void:
 	if me == null:
 		_finish()
 		return
-	_check(FxCatalog.champion_id(me) == "salvor", "we play Salvor")
+	_check(FxCatalog.champion_id(me) == _voyager, "we play %s" % _voyager)
 	t = 0.0
 	while me.ranks.get("R", 0) <= 0 and t < 30.0:
 		await _wait(0.1)
@@ -98,13 +103,17 @@ func _run() -> void:
 		await _wait(0.1)
 		t += 0.1
 	var mana0: float = me.mana
-	_check(me.cast("R", me.global_position), "pressing R starts the charge")
+	var pos0: Vector3 = me.global_position
+	var aim: Vector3 = me.global_position + Vector3(10, 0, 0)
+	if _voyager == "salvor":
+		aim = me.global_position
+	_check(me.cast("R", aim), "pressing R starts the charge")
 	_check(me.is_charging() and me.cooldowns.get("R", 0.0) <= 0.0, "the charge shows at once, nothing spent yet")
 	_check(Audio._charge_players.has(me.get_instance_id()), "the charge sound plays")
 	await _wait(0.3)
 	_check(fx != null and fx.visible and fx.fraction() > 0.1 and fx.fraction() < 0.5,
 		"the ring grows while charging (%.2f full)" % (fx.fraction() if fx != null else -1.0))
-	_check(me.release_charge(me.global_position), "letting go fires it")
+	_check(me.release_charge(aim), "letting go fires it")
 	_check(not me.is_charging() and not Audio._charge_players.has(me.get_instance_id()), "the ring and sound stop on release")
 	# Watch the lowest mana over the next second: in the fountain, its 12%/s
 	# regen refills a 100-mana cast within that second.
@@ -116,6 +125,13 @@ func _run() -> void:
 	_check(low_mana < mana0 - 1.0, "and the mana is spent (%.0f -> %.0f)" % [mana0, low_mana])
 	if fx != null:
 		_check(not fx.visible, "the ring is gone")
+	if a.kind == "ram":
+		_check(Game.flat_dist(pos0, me.global_position) > 2.5, "the charge moved us (%.1f m)" % Game.flat_dist(pos0, me.global_position))
+		var seams := 0
+		for z in TrailZone.trails:
+			if is_instance_valid(z) and z.visual_only:
+				seams += 1
+		_check(seams >= 1, "its burning seam shows on our screen (%d)" % seams)
 
 	# The server refuses a press it can't take (here: R is still on its
 	# cooldown though our screen says ready): the charge we show is dropped,

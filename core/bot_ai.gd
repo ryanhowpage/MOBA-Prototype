@@ -1795,6 +1795,20 @@ func _try_abilities(hp_ratio: float) -> bool:
 						and Game.flat_dist(champ.pet.global_position, enemy.global_position) <= 5.0:
 					return champ.cast(k, champ.global_position)
 			"ram":
+				if a.is_charged():
+					# Molten Breach: rev just long enough to run through the target
+					# (reach grows from charge_min_range to cast_range). Go for a
+					# low enemy Voyager, a crowd of 2+, or a fair fight while healthy.
+					var lo := minf(a.charge_min_range, a.cast_range) if a.charge_min_range > 0.0 else a.cast_range
+					if not enemy.is_champion or dist > a.cast_range + enemy.radius or _in_enemy_tower_range(enemy.global_position, 0.5):
+						continue
+					var low: bool = enemy.hp < enemy.max_hp * 0.35
+					var crowd: bool = _enemy_champions_within(a.cast_range) >= 2
+					if not (low or (crowd and hp_ratio > 0.3) or (hp_ratio > 0.45 and _numbers_advantage() >= 0)):
+						continue
+					var need := dist + 1.5
+					var frac := clampf((need - lo) / maxf(a.cast_range - lo, 0.1), 0.0, 1.0)
+					return champ.begin_charge(k, _predict(a.charge_time * frac + dist / maxf(a.speed, 0.1)), a.charge_time * frac)
 				# Charge into an enemy Voyager (Rover's Ram, Accretor's Roll) when
 				# healthy and not outnumbered; a hurt bot uses it to peel instead
 				# when the enemy is on top of it.
