@@ -23,6 +23,10 @@
 			"date": "2026-12-01",
 			"title": "New Relay Prime jungle camps",
 			"notes": [
+				"The Overclock Sentinel, the Raider pack and the Scrap scouts each have their own sounds: attacks, hits, a call when they notice you, deaths and a sound when the camp spawns.",
+				"New effects for the new camps: each creature has its own idle glow, attack flash, hit sparks, alert flash when it notices you, spawn burst and death burst. Before the Sentinel's Overclock pulse hits, a warning ring shows exactly where it will land, then the shockwave rolls out. The Raider pack snarls when Pack Frenzy stacks.",
+				"While you hold the Overclock buff, two amber gear rings turn at your waist and heat sparks rise off you. The buff lands with a burst and a rising chime. Scrap scouts kick up dust and sparks when they scatter.",
+				"All of this looks and sounds the same online. Online, jungle monsters now show hit sparks when they take damage too (before, only offline games showed them).",
 				"Jungle bots now know the new Relay Prime camps. They go for the Overclock Sentinel first for its attack speed and haste buff, and leave it alone while they still hold more than 30 s of the buff. They also clear the Raider pack and the Scrap scouts on their routes.",
 				"New: the Raider pack, a jungle camp of three raiders: a captain and two raiders, lean scavenger robots in plate cloaks with scrap cleavers and ember visors. The captain is broader, with spiked pauldrons, a buckler and a salvage banner. They have their own walk, wind-up and overhead chop, and drop to their knees and fall when they die.",
 				"Raider pack: Pack Frenzy. Each time a raider falls, the others attack 30% faster and move 10% faster (stacking), and their visors burn brighter. It ends when they walk home. Take the captain down first.",
