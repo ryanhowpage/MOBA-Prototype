@@ -507,6 +507,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_duel_event(kind, unit, pos)
 		"buffed", "healed", "shielded":
 			var ba = info.get("ability")
+			if kind != "shielded" and ba != null and not (ba is SpellData):
+				play_heal(unit, FxCatalog.key_for(info.get("source", unit), ba), pos)
 			if ba != null and ba.get("cleanses") == true and _heard(unit):
 				play_at("cleanse", pos)
 			# A shield a Voyager gives itself from a cast (Null's Blink): a
@@ -781,6 +783,8 @@ func play_net_event(ev: Dictionary) -> void:
 		"parried", "landed":
 			play_duel_event(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":
+			if ev.get("e", "") != "shielded":
+				play_heal(u, str(ev.get("st", "")), pos)
 			if ev.get("cl", false) and _heard(u):
 				play_at("cleanse", pos)
 			if ev.get("e", "") == "shielded" and ev.get("src") == u and _heard(u):
@@ -853,6 +857,18 @@ func play_charge(unit, key: String) -> void:
 ## Molten Breach's seam sizzle), heard by anyone who can see where it is.
 ## Trails without one stay quiet. The online copy of a trail calls this
 ## too, so clients hear it from the same "trail" effect message.
+## A heal from ability effect `st` ("shear:E") landing on `unit` (a
+## "healed" or "buffed" event): the ability's own heal cue,
+## champions/<id>_<key>_heal (Cutting Torch Dash's pass heal), heard by
+## whoever sees `unit`. Abilities without one stay quiet.
+func play_heal(unit, st: String, pos: Vector3) -> void:
+	if not enabled or st == "" or not st.contains(":") or st.begins_with("passive:") or not _heard(unit):
+		return
+	var name := "champions/%s_heal" % st.replace(":", "_").replace("/", "_").to_lower()
+	if _sfx(name) != null:
+		play_at(name, pos)
+
+
 func play_trail(caster, fx_style: String, pos: Vector3) -> void:
 	if not enabled or fx_style == "" or not fx_style.contains(":"):
 		return

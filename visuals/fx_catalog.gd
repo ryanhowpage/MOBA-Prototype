@@ -352,6 +352,10 @@ const RECIPES := {
 	"shear:E": ["FFFCA0", "FFDA20", "molten", "", "wings", ""],
 	"shear:R": ["FFDD20", "FEFFC0", "molten", "chevrons", "burst", "wave"],
 	"passive:shear": ["FFF650", "FFFFFF", "molten", "", "crown", ""],
+	# Shear's heals (Molten Edge's cut heal, Cutting Torch Dash's pass heal):
+	# a warm yellow drawn back into Shear, with a pale green heal glint.
+	"passive:shear/molten_heal": ["FFE45A", "D8FFA0", "molten", "", "ring", ""],
+	"shear:E/heal": ["FFEE80", "C8FF90", "molten", "", "nova", ""],
 
 	"vesper:Q": ["FF5A73", "FFFFFF", "scope", "", "burst", "spear"],
 	"vesper:W": ["FF3A56", "FFBA40", "scope", "reticle", "sigil", ""],

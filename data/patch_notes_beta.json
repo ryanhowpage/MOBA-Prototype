@@ -29,6 +29,15 @@
 		},
 		{
 			"date": "2026-12-01",
+			"title": "Shear's heals: look and sound",
+			"notes": [
+				"When Molten Edge heals Shear, molten drops run from the cut back into Shear with a small warm glint and a soft quench chime. It stays small because it fires on every ability hit.",
+				"Each heal from Cutting Torch Dash flares up Shear's body with a warm ring and rising glints, plus a torch flare and a bright two-note chime.",
+				"Online, both heal cues and their sounds show for everyone who can see Shear."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Molten Breach: look and sound",
 			"notes": [
 				"Molten Breach has its own look and sound. While you rev, an aim lane shows how far the charge will reach right now, growing from the tap reach to the full reach, with a chevron at its tip. Everyone who can see Shear sees it too.",
