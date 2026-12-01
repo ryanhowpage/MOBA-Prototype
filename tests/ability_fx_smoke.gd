@@ -595,6 +595,8 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.airborne_until = Game.match_time + t if on else 0.0
 		"spellblade":
 			u.spellblade_time = t
+		"rhythm":
+			u.double_shot_time = t
 		"charged":
 			if "passive_stacks" in u:
 				u.passive_stacks = StatusFx.stack_cap(u) if on else 0

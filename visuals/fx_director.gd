@@ -118,7 +118,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
-			if pe == "spellblade" and unit.get("data") != null and unit.data.passive != null:
+			if pe in ["spellblade", "double_shot"] and unit.get("data") != null and unit.data.passive != null:
 				ev["dur"] = unit.data.passive.duration
 			# Stacking marks (Sable) and magnetize (Ferrite): the count and how
 			# long it lasts, so puppets show it (no snapshot bit needed).
@@ -297,6 +297,11 @@ static func play(ev: Dictionary) -> void:
 					pu.set_meta("spellblade_until", Game.match_time + float(ev.get("dur", 0.0)))
 				elif ev.get("pe", "") == "spellblade_hit":
 					pu.set_meta("spellblade_until", 0.0)
+				# Beepis's Courier's Rhythm: same idea, its own status look.
+				elif ev.get("pe", "") == "double_shot":
+					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
+				elif ev.get("pe", "") == "double_shot_fire":
+					pu.set_meta("rhythm_until", 0.0)
 			AbilityFx.passive(ev)
 		"recall_depart":
 			RecallFx.depart(ev)
