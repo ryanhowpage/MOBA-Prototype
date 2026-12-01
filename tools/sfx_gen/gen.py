@@ -824,6 +824,45 @@ def ui_error():
     return mix(a, at(a, 0.11))
 
 
+# ------------------------------------------------------------ jungle creatures
+# Each creature's own sounds (core/audio.gd MONSTER_SOUNDS maps a CampData
+# model_id to its prefix). Others use attack_melee and minion_death.
+
+@sfx
+def jelly_attack():
+    """A drift jelly's sting: a short wet electric zap with a soft bubble."""
+    d = 0.22
+    n = int(SR * d)
+    zap = fm(sweep(1800, 700, d), 1.41, 2.5, d) * perc(n, decay=0.05) * 0.4
+    fizz = bandpass(noise(d), 2500, 7000) * perc(n, decay=0.03) * 0.25
+    bub = osc(sweep(260, 520, d)) * perc(n, decay=0.08) * 0.35
+    return lp2(mix(zap, fizz, bub), 7000)
+
+
+@sfx
+def jelly_death():
+    """A drift jelly pops into its spore cloud: a soft wet burst, a falling
+    bubbly gurgle and a hiss of spores drifting off."""
+    d = 0.9
+    n = int(SR * d)
+    pop = lp2(noise(d), 1800) * perc(n, decay=0.04) * 0.6
+    gurgle = mix(*[at(osc(sweep(f, f * 0.45, 0.25)) * perc(int(SR * 0.25), decay=0.07) * 0.3, t)
+                   for f, t in ((620, 0.03), (480, 0.12), (700, 0.2), (390, 0.3))])
+    spores = bandpass(noise(d), 3500, 9000) * env(n, 0.05, 0.2, 0.3, 0.5) * 0.12
+    return space(mix(pop, gurgle, spores), 0.25, 0.8)
+
+
+@sfx
+def jelly_spawn():
+    """Drift jellies float in: a slow rising glassy bloom with soft chimes."""
+    d = 1.2
+    n = int(SR * d)
+    bloom = mix(fm(330, 2.0, 0.6, d), fm(495, 2.0, 0.4, d) * 0.6) * env(n, 0.5, 0.3, 0.3, 0.4) * 0.25
+    chimes = mix(*[at(fm(f, 3.0, 0.8, 0.4) * perc(int(SR * 0.4), decay=0.12) * 0.18, t)
+                   for f, t in ((990, 0.35), (1320, 0.55), (1760, 0.75))])
+    return space(mix(bloom, chimes), 0.35, 1.2)
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
     only = set(sys.argv[2:])
