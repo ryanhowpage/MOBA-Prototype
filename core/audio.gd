@@ -33,6 +33,10 @@ const DEFAULT_VOLUME := {"Master": 0.8, "SFX": 1.0, "UI": 0.8, "Music": 0.6, "Vo
 
 ## A tower that keeps shooting you only warns again after this long without a shot.
 const TOWER_WARNING_GAP_MS := 3000
+## Jungle creatures with their own sounds: CampData.model_id to the prefix of
+## audio/sfx/<prefix>_attack, _death and _spawn (tools/sfx_gen/gen.py).
+const MONSTER_SOUNDS := {"minor_b": "jelly"}
+
 var _tower_aim_ms := -100000
 
 ## Full volume within this many meters of the listener, then it falls off.
@@ -75,6 +79,8 @@ const MIX := {
 	"minion_death": [-11.0, 0.12, 4], "champion_death": [-2.0, 0.03, 2],
 	"structure_destroyed": [0.0, 0.0, 2], "ward_place": [-8.0, 0.03, 2],
 	"ward_destroyed": [-8.0, 0.05, 2], "drone_death": [-8.0, 0.08, 3],
+	# Jungle creatures' own sounds (MONSTER_SOUNDS): drift jellies.
+	"jelly_attack": [-12.0, 0.12, 6], "jelly_death": [-9.0, 0.08, 4], "jelly_spawn": [-10.0, 0.04, 2],
 	"recall_start": [-9.0, 0.0, 4], "recall_done": [-6.0, 0.0, 3], "recall_depart": [-6.0, 0.03, 3],
 	"teleport_lock": [-7.0, 0.02, 2],
 	"ruin_recapture": [-3.0, 0.0, 2],
@@ -351,6 +357,29 @@ func champion_sound(champ, slot: String) -> String:
 	return name if _sfx(name) != null else ""
 
 
+## A jungle creature's own sound for `slot` ("attack", "death", "spawn"):
+## "<prefix>_<slot>" where MONSTER_SOUNDS maps its model id to the prefix,
+## or "" if it has none (the caller falls back to the generic sound).
+func monster_sound(m, slot: String) -> String:
+	if m == null or not is_instance_valid(m) or not m.has_method("model_id"):
+		return ""
+	var prefix: String = MONSTER_SOUNDS.get(m.model_id(), "")
+	if prefix == "":
+		return ""
+	var name := "%s_%s" % [prefix, slot]
+	return name if _sfx(name) != null else ""
+
+
+## A camp's monsters appearing: the creature's own spawn sound, once per
+## camp (the lead monster), where the player's team sees it.
+func play_monster_spawn(m, pos: Vector3, lead: bool) -> void:
+	if not lead or not _heard_at(m, pos):
+		return
+	var own := monster_sound(m, "spawn")
+	if own != "":
+		play_at(own, pos)
+
+
 func _sfx(sound: String) -> AudioStream:
 	if _streams.has(sound):
 		return _streams[sound]
@@ -428,6 +457,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)
 		"attack":
 			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)))
+		"monster_spawn":
+			play_monster_spawn(unit, pos, bool(info.get("lead", false)))
 		"tower_splash":
 			if _heard(info.get("source")):
 				play_at("tower_splash", pos)
@@ -630,6 +661,8 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1) 
 			play_at("tower_shot", pos)
 	elif unit is Minion and unit.kind == "cannon":
 		play_at("cannon_shot", pos)
+	elif unit is Monster and monster_sound(unit, "attack") != "":
+		play_at(monster_sound(unit, "attack"), pos, -6.0)
 	elif unit is Minion or unit is Monster:
 		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
 	else:
@@ -668,6 +701,8 @@ func play_net_event(ev: Dictionary) -> void:
 		"hooked":
 			if _heard(u):
 				play_at("hook_hit", pos)
+		"monster_spawn":
+			play_monster_spawn(u, pos, bool(ev.get("ld", false)))
 		"shell_burst":
 			play_shell_burst(u, pos)
 		"pickup":
@@ -779,7 +814,8 @@ func _on_unit_died(u, killer) -> void:
 		# Your last hits ring "last_hit_coin" with their "+N gold" popup
 		# (visuals/combat_text.gd), offline and online alike.
 		if _heard(u):
-			play_at("drone_death" if u is SalvageDrone else "minion_death", pos)
+			var own := monster_sound(u, "death") if u is Monster else ""
+			play_at(own if own != "" else ("drone_death" if u is SalvageDrone else "minion_death"), pos)
 
 
 func _on_match_ended(winner: int) -> void:

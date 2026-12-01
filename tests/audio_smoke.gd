@@ -282,6 +282,29 @@ func _run() -> void:
 		# The last-hit coin rides with the "+N gold" popup (tests/combat_text_smoke.gd).
 		_check(heard.has("minion_death"), "last-hitting a minion plays minion_death %s" % [heard])
 
+	# Drift jellies (The Spire's flank camps, minor camps elsewhere) have their own sounds.
+	var jcamp := JungleCamp.new()
+	jcamp.setup(load("res://data/map/spire_camp.tres"), false)
+	Game.world.add_child(jcamp)
+	jcamp.global_position = me.global_position + Vector3(3, 0, 0)
+	heard = await _listen(func():
+		jcamp._spawn())
+	_check(heard.has("jelly_spawn"), "drift jellies spawning play jelly_spawn %s" % [heard])
+	var jelly = jcamp.monsters[0] if not jcamp.monsters.is_empty() else null
+	_check(jelly != null and Audio.monster_sound(jelly, "attack") == "jelly_attack", "a drift jelly attacks with jelly_attack")
+	if jelly != null:
+		heard = await _listen(func():
+			jelly.take_damage(99999.0, me))
+		_check(heard.has("jelly_death") and not heard.has("minion_death"), "a drift jelly dies with jelly_death %s" % [heard])
+	var mite := Monster.new()
+	mite.configure(load("res://data/map/minor_camp.tres"), false)
+	_check(mite.model_id() == "minor_a" and Audio.monster_sound(mite, "death") == "", "creatures without their own sounds fall back to the generic ones")
+	mite.free()
+	for m in jcamp.monsters:
+		if is_instance_valid(m):
+			m.queue_free()
+	jcamp.queue_free()
+
 	print("\n== Objectives")
 	var ts = Game.team_systems
 	if ts != null:
