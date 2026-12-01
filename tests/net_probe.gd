@@ -15,7 +15,7 @@ func _ready() -> void:
 
 
 func _log(s: String) -> void:
-	print("[%7.2f] %s" % [(Time.get_ticks_msec() - _t0) / 1000.0, s])
+	print("[%7.2f] %s %s" % [(Time.get_ticks_msec() - _t0) / 1000.0, Time.get_time_string_from_system(true), s])
 
 
 func _count(kind: String, detail := "") -> void:

@@ -42,37 +42,17 @@ jobs:
           fi
           ~/godot-editor/godot --headless --path . --import > /dev/null 2>&1 || true
           ip link | grep mtu
-          sudo tcpdump -i any -n -w /tmp/cap.pcap "host $host" > /dev/null 2>&1 &
+          IF=$(ip route show default | awk '{print $5}' | head -1); echo "iface $IF"; sudo tcpdump -i "$IF" -n -s 200 -w /tmp/cap.pcap "host $host" > /dev/null 2>&1 &
           sleep 2
           timeout 150 ~/godot-editor/godot --headless --path . res://tests/net_probe.tscn -- \
             --address="$host" --port=7778 --seconds=110 > probe.log 2>&1 || true
           sleep 1
           sudo pkill tcpdump; sleep 1
           sed -E "s/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g" probe.log | grep -v "^STAT" | grep -E "^\[|ERROR|WARN" | head -400
-          echo "=== packets per second (direction, count, bytes, max size, frags)"
-          sudo tcpdump -r /tmp/cap.pcap -n -tt -v 2>/dev/null > /tmp/cap.txt || true
-          python3 - "$host" <<'PY'
-          import re, sys, collections
-          host = sys.argv[1]
-          lines = open('/tmp/cap.txt').read().splitlines()
-          stats = collections.OrderedDict()
-          t0 = None
-          cur = None
-          for ln in lines:
-              m = re.match(r'^(\d+\.\d+) IP \(.*?flags \[([^\]]*)\].*?length (\d+)\)', ln)
-              if m:
-                  t = float(m.group(1)); t0 = t0 or t
-                  cur = [int(t - t0), m.group(2), int(m.group(3))]
-                  continue
-              m = re.match(r'^\s+(\S+) > (\S+):', ln)
-              if m and cur:
-                  d = 'IN ' if m.group(1).startswith(host) else 'OUT'
-                  k = (cur[0], d)
-                  s = stats.setdefault(k, [0, 0, 0, 0])
-                  s[0] += 1; s[1] += cur[2]; s[2] = max(s[2], cur[2])
-                  if '+' in cur[1] or 'frag' in ln: s[3] += 1
-                  cur = None
-          for (sec, d), s in stats.items():
-              print(f"t={sec:4d} {d} n={s[0]:5d} bytes={s[1]:8d} max={s[2]:5d} frag={s[3]}")
-          PY
-          grep -c "frag\|offset [1-9]" /tmp/cap.txt || true
+          sudo chmod 644 /tmp/cap.pcap; cp /tmp/cap.pcap cap.pcap; cp probe.log probe-full.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capture
+          path: |
+            cap.pcap
+            probe-full.log
