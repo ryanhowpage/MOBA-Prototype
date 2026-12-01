@@ -3,7 +3,7 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
-			"title": "Inventory lookup performance",
+			"title": "Faster item checks during matches",
 			"notes": [
 				"Reduced temporary allocations when checking owned items and applying item effects during matches."
 			]
