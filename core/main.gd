@@ -25,6 +25,8 @@ const SPAWN_SPACING := 2.0
 
 const FIRST_WAVE_DELAY := 5.0
 const WAVE_INTERVAL := 30.0
+## The Spire: from this team size, one bot a team also farms the flank camps.
+const SPIRE_CAMP_BOT_SIZE := 3
 const CANNON_EVERY := 3
 const SPAWN_STAGGER := 0.6
 
@@ -265,9 +267,16 @@ func _new_bot(champ, slot: int) -> BotAI:
 ## Where the bot in `team`'s slot `slot` plays: a lane index or
 ## MatchSetup.LANE_JUNGLE. The select screen's pick wins; "Auto" uses the map
 ## data's bot_lanes (positionless: only a starting spread, never a role). The
-## single-lane map has no jungle, so everyone plays its one lane there.
+## single-lane map plays its one lane (see below for its flank camps).
 func _bot_route(team: int, slot: int) -> int:
 	if Game.lanes.size() <= 1:
+		# The Spire: everyone plays its one lane, except that at 3v3 and up the
+		# last bot of each team also farms the two flank camps (a JungleAI,
+		# which falls back to the lane when they are down). Only a starting
+		# spread, never a role.
+		var size := _map_size if _map_size > 0 else _team_size()
+		if size >= SPIRE_CAMP_BOT_SIZE and slot == size - 1 and not Game.map_info.get("camps", []).is_empty():
+			return MatchSetup.LANE_JUNGLE
 		return 0
 	var picks: Array = Game.picked_bot_lanes[team] if team < Game.picked_bot_lanes.size() else []
 	var route: int = picks[slot] if slot < picks.size() and picks[slot] != null else MatchSetup.LANE_AUTO

@@ -52,6 +52,29 @@ const BASE_CHOKE_WIDTH := 12.8
 ## The gate (super-minion spawner, entities/lane_gate.gd): 6 m inside the
 ## choke, between the inner tower and the core towers.
 const GATE_X := INNER_X + 6.0
+## Cover: solid hull blocks on the flanks (they block walking and sight, and
+## units path round them like Relay Prime's jungle blocks), so fights beside
+## the lane have corners to juke round. Blue's north quarter, as rectangles on
+## the ground plane (x, z, width, depth); mirrored copies
+## (cover_blocks) fill the other three quarters, so both teams and both
+## flanks play the same. One block frames each flank camp's pocket near the
+## middle, and one stands past each brush patch, between it and the rim.
+## Every gap is 2 m or more. Plain boxes: each outward corner is a pathing
+## waypoint (map/lane_walls.gd), and every extra corner makes path queries
+## slower. Rect2 constants, not a typed array of PackedVector2Array: such a
+## constant read back stray corners and froze matches.
+const COVER_BLOCKS: Array[Rect2] = [
+	# Beside the camp pocket, x -11.5 to -7.5, z 7.7 to 10.3.
+	Rect2(-11.5, 7.7, 4.0, 2.6),
+	# Past the brush, x -26.6 to -23.4, z 12.3 to 14.7.
+	Rect2(-26.6, 12.3, 3.2, 2.4),
+]
+const COVER_HEIGHT := 1.6
+## Flank camps: one each side of the lane at mid (x = 0, z = +-CAMP_Z), the
+## same walk from both bases, in a pocket between the cover blocks. Inside
+## the Beacon's reveal radius, so its holder sees who takes them.
+const CAMP_Z := 13.0
+const CAMP_DATA: CampData = preload("res://data/map/spire_camp.tres")
 const GATE_HP := 3000.0
 const GATE_ARMOR := 30.0
 
@@ -118,10 +141,19 @@ static func build(parent: Node3D) -> Dictionary:
 	Game.lanes = [lane]
 	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)
 	Game.floor_size = FLOOR_SIZE
-	# The base walls: the map's one LaneWalls (they block walking and sight).
+	# The base walls and the cover blocks: the map's one LaneWalls (they block
+	# walking and sight).
 	var walls := base_wall_segments()
-	Game.walls = LaneWalls.new(walls, BaseWalls.THICKNESS, PackedVector3Array(), Game.MAP_HALF_X)
+	var blocks := cover_blocks()
+	Game.walls = LaneWalls.new(walls, BaseWalls.THICKNESS, PackedVector3Array(), Game.MAP_HALF_X, blocks)
 	BaseWalls.build(parent, walls, func(p: Vector3) -> Color: return Game.team_color(Game.TEAM_BLUE if p.x < 0.0 else Game.TEAM_RED))
+	var cover := MapLayout.new()
+	cover.block_height = COVER_HEIGHT
+	var cover_root := Node3D.new()
+	cover_root.name = "SpireCover"
+	parent.add_child(cover_root)
+	Terrain._blocks(cover_root, cover, blocks)
+	_camps(parent, result)
 	Game.map_info = result
 	_brush(parent)
 	return result
@@ -159,6 +191,36 @@ static func base_wall_segments() -> PackedVector4Array:
 	var out := BaseWalls.straight(-INNER_X, half_z, BASE_CHOKE_WIDTH)
 	out.append_array(BaseWalls.straight(INNER_X, half_z, BASE_CHOKE_WIDTH))
 	return out
+
+
+## COVER_BLOCKS in all four quarters (mirrored across the lane and the
+## middle), each wound clockwise as LaneWalls expects.
+static func cover_blocks() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for r in COVER_BLOCKS:
+		var poly := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+		for sx in [1.0, -1.0]:
+			for sz in [1.0, -1.0]:
+				var img := PackedVector2Array()
+				for v in poly:
+					img.append(Vector2(v.x * sx, v.y * sz))
+				if not Geometry2D.is_polygon_clockwise(img):
+					img.reverse()
+				out.append(img)
+	return out
+
+
+## The two flank camps (CAMP_DATA) at mid, north and south of the lane.
+## Nobody's side (side -1): both teams are the same distance away.
+static func _camps(parent: Node3D, result: Dictionary) -> void:
+	var camps: Array = []
+	for z in [-CAMP_Z, CAMP_Z]:
+		var c := JungleCamp.new()
+		c.setup(CAMP_DATA, false)
+		parent.add_child(c)
+		c.global_position = Vector3(0, 0, z)
+		camps.append(c)
+	result["camps"] = camps
 
 
 ## The Spire Beacon (Game.mode_rules().reactor, data/spire_beacon.tres): a
