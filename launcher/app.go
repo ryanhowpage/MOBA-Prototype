@@ -270,6 +270,14 @@ func (a *App) Refresh() {
 	})
 }
 
+func (a *App) showRetry(err error) {
+	a.update(func(v *View) {
+		v.Busy, v.CanPress, v.Bad = false, true, true
+		v.Button = "Try Again"
+		v.Status = sentence(err.Error())
+	})
+}
+
 // Press runs the main button. When files need downloading it only installs
 // them and turns the button into Play; the game starts only on a press of
 // Play, never straight after an update.
@@ -281,13 +289,6 @@ func (a *App) Press() {
 	id := v0.Channel
 	c := a.channels[id]
 	a.update(func(v *View) { v.Busy, v.CanPress, v.Bad = true, false, false })
-	fail := func(err error) {
-		a.update(func(v *View) {
-			v.Busy, v.CanPress, v.Bad = false, true, true
-			v.Button = "Try Again"
-			v.Status = sentence(err.Error())
-		})
-	}
 	if c.UpdateNeeded() {
 		a.update(func(v *View) { v.Button = "Updating" })
 		err := c.Update(func(done, total int64, text string) {
@@ -301,7 +302,7 @@ func (a *App) Press() {
 			})
 		})
 		if err != nil {
-			fail(err)
+			a.showRetry(err)
 			return
 		}
 		a.update(func(v *View) {
@@ -315,7 +316,7 @@ func (a *App) Press() {
 	}
 	a.update(func(v *View) { v.Status = "Starting the " + updater.Label(id) + " game..." })
 	if err := c.Launch(); err != nil {
-		fail(err)
+		a.showRetry(err)
 		return
 	}
 	a.update(func(v *View) {
@@ -378,11 +379,7 @@ func (a *App) Verify() {
 			})
 		})
 		if err != nil {
-			a.update(func(v *View) {
-				v.Busy, v.CanPress, v.Bad = false, true, true
-				v.Button = "Try Again"
-				v.Status = sentence(err.Error())
-			})
+			a.showRetry(err)
 			return
 		}
 	} else if c.UpdateNeeded() {
