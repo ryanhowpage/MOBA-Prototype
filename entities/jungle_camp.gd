@@ -92,6 +92,7 @@ func _spawn() -> void:
 		m.global_position = m.home
 		m.face_point(Vector3.ZERO)
 		monsters.append(m)
+		Game.emit_fx("monster_spawn", m, m.home, {"model": m.model_id(), "lead": m.is_lead(), "radius": m.radius})
 
 
 func _on_monster_died(m, killer) -> void:

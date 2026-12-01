@@ -24,7 +24,13 @@ const SOUND_KINDS := ["attack"]
 ## Events only the server sends, for things puppets can't show on their own:
 ## a lane minion dying (its puppet just vanishes from the snapshot). Offline
 ## the unit already showed them, so _on_fx ignores these.
-const NET_KINDS := ["creep_died"]
+## Jungle monsters send their death (the puppet just leaves the snapshot),
+## spawn and aggro the same way, with their model id ("mid") so the client's
+## effects and sounds match the creature.
+## The camp monsters' own moves go the same way: the Raider pack's frenzy,
+## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
+const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
+	"sentinel_pulse", "scout_scatter", "overclock_granted"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -176,7 +182,21 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["tm"] = unit.team if unit != null and is_instance_valid(unit) else 0
 		ev["r"] = float(info.get("radius", 0.45))
 		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
-	if unit is Minion and kind in ["attack", "creep_died"]:
+	if kind.begins_with("monster_"):
+		ev["mid"] = str(info.get("model", ""))
+		ev["ld"] = bool(info.get("lead", false))
+		ev["r"] = float(info.get("radius", 0.6))
+		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
+	if kind in ["monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted"]:
+		if info.has("r"):
+			ev["r"] = float(info["r"])
+		if info.has("delay"):
+			ev["dl"] = float(info["delay"])
+		if info.has("duration"):
+			ev["dur"] = float(info["duration"])
+		if info.has("stacks"):
+			ev["n"] = int(info["stacks"])
+	if (unit is Minion or unit is Monster) and kind in ["attack", "creep_died", "monster_died", "monster_spawn", "monster_aggro"]:
 		# Minions fire often: send only what the client uses.
 		ev.erase("src")
 		ev.erase("st")
@@ -201,10 +221,19 @@ static func play(ev: Dictionary) -> void:
 			# Online: a minion puppet strikes when the server says it fired
 			# (offline Minion._release_attack already did).
 			var au = ev.get("unit")
-			if au is Minion and au.puppet:
+			if (au is Minion or au is Monster) and au.puppet:
 				au.play_strike()
 		"creep_died":
 			_creep_died(ev)
+		"monster_died":
+			_monster_died(ev)
+		"monster_frenzy":
+			# Online: a Raider puppet's visor flares (offline RaiderBrain did it).
+			var fu = ev.get("unit")
+			if fu is Monster and fu.puppet and is_instance_valid(fu):
+				var fa := MonsterAnim.of(fu)
+				if fa != null and fa.has_method("frenzy"):
+					fa.frenzy(int(ev.get("n", 1)))
 		"cast":
 			AbilityFx.cast(ev)
 			_puppet_cast_pose(ev)
@@ -377,6 +406,33 @@ static func _creep_died(ev: Dictionary) -> void:
 	model.rotation.y = float(ev.get("ry", 0.0))
 	var a = model.get_node_or_null("CreepAnim")
 	if a is CreepAnim:
+		a.die_in(world)
+
+
+## Online: a jungle monster died on the server. Its puppet (if still here)
+## shows the burst and collapse; if the snapshot already removed it, a fresh
+## model of the same creature collapses where it fell.
+static func _monster_died(ev: Dictionary) -> void:
+	if not Game.presentation:
+		return
+	var u = ev.get("unit")
+	if u is Monster and is_instance_valid(u):
+		u.show_death()
+		return
+	var world = Game.world
+	if world == null or not world.is_inside_tree():
+		return
+	var id := str(ev.get("mid", "minor_a"))
+	var r := float(ev.get("r", 0.6))
+	var pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	NpcFx.death(world, pos, id, DarkRelay.NEBULA, r)
+	var model := NpcModels.jungle(id, bool(ev.get("ld", false)) and id != "major")
+	model.scale = Vector3.ONE * r
+	world.add_child(model)
+	model.global_position = pos
+	model.rotation.y = float(ev.get("ry", 0.0))
+	var a = model.get_node_or_null("MonsterAnim")
+	if a is MonsterAnim:
 		a.die_in(world)
 
 
