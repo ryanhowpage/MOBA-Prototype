@@ -105,3 +105,24 @@ def build_announcement(channel: str, manifest: dict, notes: list[dict], download
     if notes:
         body.append(patch_notes_text(notes, "What's new").split("\n", 1)[1])
     return scrub_mentions("\n".join(body))
+
+
+# Embed fields from the in-game report form worth keeping in the archive line.
+REPORT_FIELDS = ("From", "Game version", "OS", "Screen open")
+
+
+def report_text(embeds: list[dict]) -> str:
+    """One archive line's text for an in-game Bug report / Feedback embed
+    (ui/feedback_report.gd posts them through a webhook): title, message and the
+    key system info. Takes embeds as dicts (discord.Embed.to_dict())."""
+    parts = []
+    for e in embeds:
+        title = str(e.get("title") or "Report").strip()
+        desc = str(e.get("description") or "").replace("\n", " / ").strip()
+        fields = {str(f.get("name")): str(f.get("value")) for f in e.get("fields") or []}
+        extra = "; ".join(f"{k}: {fields[k]}" for k in REPORT_FIELDS if fields.get(k))
+        text = f"[in-game {title}] {desc}".strip()
+        if extra:
+            text += f" ({extra})"
+        parts.append(text)
+    return scrub_mentions(" | ".join(parts))

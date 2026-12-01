@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bug fix: in-game bug reports reach Discord",
+			"notes": [
+				"Fixed: the Feedback / Report Bug form said reports weren't set up, so bug reports and feedback sent from the main menu never arrived. Every build now ships with the report destination, and reports post to the Discord server, where they're also archived for the team."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: burns hit minions and jungle monsters",
 			"notes": [
 				"Fixed: burns from abilities and talents (such as Shear's Molten Spin on Spin Cut) only ever burned enemy Voyagers. They now also burn lane minions and jungle monsters, online too, with the burn look showing on them."
