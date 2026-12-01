@@ -205,7 +205,9 @@ func _long_burn() -> void:
 	var trails: Array = LineHazard.live.filter(func(l): return is_instance_valid(l) and l.caster == comet and l.look == "frost")
 	_check(trails.size() == 1, "the path freezes")
 	if trails.size() == 1:
-		_place(red_a, (trails[0].a + trails[0].b) * 0.5)
+		# Dashes pass over lane walls, but a unit standing in one is pushed out,
+		# so stand the enemy on a clear stretch of the path.
+		_place(red_a, _clear_spot_on(trails[0], red_a.radius))
 		await _wait(0.3)
 		_check(red_a.slow_time > 0.0 and red_a.slow_pct >= a.trail_slow_pct - 0.01, "an enemy on the frozen path is slowed %d%%" % roundi(red_a.slow_pct * 100.0))
 		trails[0].queue_free()
@@ -297,3 +299,14 @@ func _online() -> void:
 
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## A point on line `l` clear of rocks and lane walls for a unit of `radius`,
+## nearest the middle (the middle if nothing on it is clear).
+func _clear_spot_on(l: LineHazard, radius: float) -> Vector3:
+	for i in 11:
+		for t in [0.5 + i * 0.05, 0.5 - i * 0.05]:
+			var p: Vector3 = l.a.lerp(l.b, t)
+			if Game.push_out_of_rocks(p, radius) == p:
+				return p
+	return (l.a + l.b) * 0.5
