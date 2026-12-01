@@ -601,7 +601,11 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 
 ## Played at the authoritative landing or lunge position, offline or from a net event.
 func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
-	if _heard(unit) and cue in ["e_lunge", "q_hum"]:
+	if cue == "q_hum":
+		var me = Game.player
+		if not is_instance_valid(me) or me.team == unit.team or Game.vision == null or Game.vision.point_seen(me.team, Vector2(pos.x, pos.z)):
+			play_at("champions/monolith_q_hum", pos)
+	elif cue == "e_lunge" and _heard(unit):
 		var sound := champion_sound(unit, cue)
 		if sound != "":
 			play_at(sound, pos)
@@ -735,6 +739,10 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 ## casts or Voyager attacks at all.
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
+		return
+	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
+		# The server checked visibility at the well. The caster may have no local puppet.
+		play_at("champions/monolith_q_hum", Vector3(ev.x, 0.0, ev.z))
 		return
 	if ev.get("e", "") == "creep_died":
 		# A lane minion died where we can see (the server only sends it then);

@@ -2923,6 +2923,7 @@ func _on_rooted() -> void:
 
 
 func _on_stasis() -> void:
+	_clear_slow_aura()
 	cancel_recall()
 	dashing = false
 	_dash_arrive = Callable()
@@ -2931,6 +2932,8 @@ func _on_stasis() -> void:
 
 ## Event Horizon tracks consecutive time inside the aura independently for each enemy.
 func _tick_slow_aura(delta: float) -> void:
+	if not alive or in_stasis():
+		return
 	var p: PassiveData = data.passive
 	for e in _aura_exposure.keys():
 		if not is_instance_valid(e) or not e.alive or not e.targetable or Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius:
@@ -2945,7 +2948,7 @@ func _tick_slow_aura(delta: float) -> void:
 		var elapsed := float(_aura_exposure.get(e, -1.0))
 		var now := elapsed + delta if elapsed >= 0.0 else 0.0
 		var tier := mini(floori(now + 0.00001), p.slow_aura_steps)
-		if elapsed < 0.0 or tier > floori(elapsed + 0.00001):
+		if e.is_champion and (elapsed < 0.0 or tier > floori(elapsed + 0.00001)):
 			Game.emit_fx("passive", self, null, {"effect": "horizon_tick_%d" % (tier + 1), "target": e})
 		_aura_exposure[e] = now
 		e.proximity_slows[self] = p.slow_pct + tier * p.slow_aura_step

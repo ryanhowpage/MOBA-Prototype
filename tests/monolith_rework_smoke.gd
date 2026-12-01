@@ -55,6 +55,15 @@ func run() -> void:
 	check(is_equal_approx(near.position.x, 3.8) and is_equal_approx(mon.position.x, 2.5), "3 m pull and 2.5 m lunge")
 	check(near.slow_pct == hook.slow_pct and near.slow_time > 0.0, "hook preserves its hit slow")
 	check(events.any(func(ev): return ev.e == "hooked" and ev.st == "monolith:E") and events.any(func(ev): return ev.e == "monolith_cue" and ev.st == "e_lunge"), "hook latch and lunge survive network encoding")
+	for status in ["stun_time", "stasis_time", "knocked"]:
+		mon.position = Vector3.ZERO
+		near.position.x = 6.8
+		AbilityRunner.execute(mon, tidal, Vector3.RIGHT * 6.5)
+		mon.set(status, true if status == "knocked" else 1.0)
+		(get_child(-1) as Skillshot)._process(1.0)
+		check(near.knocked and not mon.dashing, "hook still pulls without lunging under " + status)
+		near._tick_knock(1.0)
+		mon.set(status, false if status == "knocked" else 0.0)
 	near.position.z = 10.0
 	far.position.z = 10.0
 	mon.position = Vector3.ZERO
@@ -87,6 +96,12 @@ func run() -> void:
 	mon.haste_time = 0.0
 	check(mon.current_haste_move_pct() == 0.0, "Mass Shell haste expires")
 
+	check(creep.proximity_slows.has(mon) and not events.any(func(ev): return ev.get("tgt") == creep and str(ev.get("pe", "")).begins_with("horizon_tick_")), "creeps receive the aura silently")
+	mon.enter_stasis(1.0)
+	check(not near.proximity_slows.has(mon), "stasis clears the aura immediately")
+	mon._tick_slow_aura(0.1)
+	check(not near.proximity_slows.has(mon), "stasis suppresses aura ticks")
+	mon.stasis_time = 0.0
 	var q: AbilityData = mon.abilities.Q
 	AbilityRunner.execute(mon, q, mon.position)
 	var area := get_child(-1) as AreaEffect
@@ -109,6 +124,9 @@ func run() -> void:
 	Audio.enabled = true
 	Audio.played.connect(func(sound: String): heard.append(sound))
 	for ev in events:
+		if ev.get("st") == "q_hum":
+			ev = ev.duplicate()
+			ev["unit"] = null
 		Audio.play_net_event(ev)
 	for key in ["E", "W"]:
 		var ability: AbilityData = mon.abilities[key]

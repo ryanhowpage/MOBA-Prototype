@@ -122,7 +122,8 @@ static func pull(caster, target, a: AbilityData) -> void:
 	var dist := minf(a.pull_distance, gap)
 	Game.emit_fx("hooked", target, null, {"ability": a, "source": caster})
 	var lunge := minf(a.hook_lunge, gap - dist)
-	if lunge > 0.05 and not caster.is_rooted() and not caster.is_grounded():
+	if lunge > 0.05 and caster.has_method("start_dash") and not caster.knocked \
+			and not caster.is_stunned() and not caster.in_stasis() and not caster.is_rooted() and not caster.is_grounded():
 		caster.start_dash(caster.global_position - to.normalized() * lunge, maxf(a.speed, 12.0))
 		Game.emit_fx("monolith_cue", caster, null, {"fx_key": "e_lunge"})
 	if dist <= 0.05:
