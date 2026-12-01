@@ -653,6 +653,10 @@ extends Resource
 ## ram: knocks enemies out to the side of the charge instead of ahead of it.
 @export var knock_aside := false
 @export_group("Tachyon, Quasar, Solstice (BETA)")
+## empower: the empowered attack reaches this share farther than your
+## normal attack range (0.25 = 25% more) while it is ready (Beepis's
+## Charged Slug).
+@export var empower_range_pct := 0.0
 ## empower: the empowered attack echoes, hitting its target again echo_delay
 ## seconds later for this share of its damage (Tachyon's Echo Round).
 @export var echo_share := 0.0
