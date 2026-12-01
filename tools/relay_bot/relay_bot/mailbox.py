@@ -11,12 +11,25 @@ import datetime as dt
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
 
-ATTACH_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".zip"}
+ATTACH_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".zip", ".mp4", ".webm", ".mov"}
 MAX_ATTACH = int(9.5 * 1024 * 1024)
+_STAMP = re.compile(r"^(\d{8}-\d{6})-")
+
+
+def post_time(name: str) -> dt.datetime | None:
+    """The UTC time in an outbox name like 20261205-220000-trailer.mp4, or None if it has none."""
+    m = _STAMP.match(name)
+    if not m:
+        return None
+    try:
+        return dt.datetime.strptime(m.group(1), "%Y%m%d-%H%M%S").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
 
 
 @dataclass
@@ -27,8 +40,11 @@ class OutboxBatch:
     attachments: list[tuple[pathlib.Path, pathlib.Path | None]] = field(default_factory=list)  # (file, caption)
 
 
-def scan_outbox(outbox: pathlib.Path) -> OutboxBatch:
+def scan_outbox(outbox: pathlib.Path, now: dt.datetime | None = None) -> OutboxBatch:
+    """Sort outbox/ files by kind. Scheduled posts: an attachment whose name starts with a
+    UTC time still in the future (e.g. 20261205-220000-trailer.mp4) waits until that time."""
     batch = OutboxBatch()
+    now = now or dt.datetime.now(dt.timezone.utc)
     if not outbox.is_dir():
         return batch
     files = sorted(p for p in outbox.iterdir() if p.is_file() and not p.name.startswith("."))
@@ -36,6 +52,9 @@ def scan_outbox(outbox: pathlib.Path) -> OutboxBatch:
     for p in files:
         ext = p.suffix.lower()
         if ext in ATTACH_EXT:
+            when = post_time(p.name)
+            if when and when > now:
+                continue
             cap = outbox / (p.name + ".caption")
             batch.attachments.append((p, cap if cap.name in names else None))
         elif ext == ".txt":
