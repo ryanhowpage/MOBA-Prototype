@@ -106,6 +106,8 @@ func _run() -> void:
 		typed[k] = _make_camp(k, spot)
 	if champ.level < tune.camp_bonus_level:
 		_check(_jungler.camp_bonus(typed["overclock_sentinel_camp"]) == 0.0, "no camp bonus before level %d: the opening clears the nearest camps" % tune.camp_bonus_level)
+	if champ.level < tune.buff_camp_level:
+		_check(not _jungler._can_take(typed["overclock_sentinel_camp"]), "leaves the Sentinel alone before level %d" % tune.buff_camp_level)
 	# Strong enough for any camp (no balance check here): level 9.
 	while champ.level < 9:
 		champ.gain_xp(200.0)

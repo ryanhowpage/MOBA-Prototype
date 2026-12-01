@@ -247,9 +247,17 @@ static var _cached: BotTuning = null
 	"raider_pack_camp": 3.0,
 	"scrap_scouts_camp": 1.0,
 }
+## Every camp counts as this many seconds closer per 100 XP its monsters
+## give in all, so between two camps about as far it takes the richer one.
+@export var camp_xp_seconds := 3.0
+## Too hurt for the camps that are up, it waits for one it can clear that
+## comes back soon instead of recalling, if it has this much health left.
+@export_range(0.0, 1.0) var wait_for_camp_hp := 0.5
 ## The camp bonus counts from this level. Before it the bot clears the
 ## camps nearest it, so the far strip camps don't slow its opening levels.
 @export var camp_bonus_level := 4
+## A buff camp (CampData.buff_id) is taken from this level on.
+@export var buff_camp_level := 4
 ## A buff camp (CampData.buff_id) is left alone while the bot still holds
 ## that buff for more than this many seconds (about a third of the 90 s
 ## Overclock), so it doesn't waste a refresh.

@@ -116,10 +116,14 @@ func _think() -> void:
 		return
 	# Too hurt for any camp that is up: go heal rather than wander into a
 	# lane, where it would only get more hurt and miss camps for longer.
-	if hp_ratio < heal_before_lane_hp and not champ.at_fountain() and Game.match_time - _hurt_at > 2.0 and _camp_up():
+	var next = _next_camp()
+	# ...unless it is only a little hurt and a camp it can clear comes back
+	# soon: waiting there beats the walk back from the fountain.
+	var wait_instead: bool = hp_ratio >= tune.wait_for_camp_hp and next != null and not next.is_alive() \
+			and next.time_to_spawn() <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)
+	if hp_ratio < heal_before_lane_hp and not champ.at_fountain() and Game.match_time - _hurt_at > 2.0 and _camp_up() and not wait_instead:
 		champ.start_recall()
 		return
-	var next = _next_camp()
 	# Before the first camps spawn it waits at its first one: a level 1 jungle
 	# bot sent to a lane on the big map only gets hurt and comes back late.
 	var opening: bool = Game.match_time < opening_wait_until
@@ -178,6 +182,10 @@ func _can_take(c) -> bool:
 		return false
 	if _buff_held(c):
 		return false
+	# The buff camp is one tough monster: a weak bot loses most of a minute
+	# on it and has to back off empty-handed.
+	if _buff_id(c) != "" and champ.level < tune.buff_camp_level:
+		return false
 	if not _own_side(c.global_position) and champ.level < tune.far_side_level:
 		# Earlier when the enemy who farms there is busy elsewhere.
 		if champ.level < tune.counter_jungle_level or not _enemy_farmer_away(c.global_position):
@@ -221,6 +229,9 @@ func _route_cost(c) -> float:
 	if c.is_major:
 		t -= tune.major_camp_bonus
 	t -= camp_bonus(c)
+	# Between two camps about as far, the one worth more XP.
+	if c.data != null:
+		t -= tune.camp_xp_seconds * c.data.xp * c.data.count / 100.0
 	return t
 
 
@@ -245,8 +256,8 @@ func camp_bonus(c) -> float:
 ## `c` is a buff camp (Overclock Sentinel) whose buff this bot still holds
 ## for longer than bot_tuning buff_camp_hold_seconds.
 func _buff_held(c) -> bool:
-	var buff = c.data.get("buff_id") if c.data != null else null
-	if buff == null or str(buff) == "":
+	var buff := _buff_id(c)
+	if buff == "":
 		return false
 	var field := "%s_time" % buff
 	if not field in champ:
@@ -297,6 +308,13 @@ func _can_clear(monsters: Array, data: CampData = null) -> bool:
 	var incoming := 0.0
 	for x in dps:
 		incoming += x
+	# A pulsing monster (the Overclock Sentinel) adds a stronger hit every few attacks.
+	var cd: CampData = data
+	for m in monsters:
+		if cd == null and is_instance_valid(m) and m.get("camp") != null and is_instance_valid(m.camp):
+			cd = m.camp.data
+	if cd != null and cd.pulse_every > 0:
+		incoming *= 1.0 + cd.pulse_damage_mult / float(cd.pulse_every)
 	var taken := 0.0
 	var kills := 0
 	for i in order:
@@ -304,6 +322,12 @@ func _can_clear(monsters: Array, data: CampData = null) -> bool:
 		incoming -= dps[i]
 		kills += 1
 	return champ.hp - taken >= champ.max_hp * clear_health_margin
+
+
+## The buff `c` grants when cleared (CampData.buff_id), or "".
+func _buff_id(c) -> String:
+	var buff = c.data.get("buff_id") if c.data != null else null
+	return "" if buff == null else str(buff)
 
 
 ## The model id of the camp `monsters` (or `data`) belong to, for camps with
