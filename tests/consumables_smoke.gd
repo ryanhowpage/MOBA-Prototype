@@ -181,6 +181,16 @@ func _run() -> void:
 	me.gold = 20
 	_check(Shop.why_cannot_buy(me, vial) == "Not enough gold", "20 gold isn't enough")
 
+	Game.pool.items_unlocked[me.team] = true
+	Game.pool.gold[me.team] = gel.cost
+	me.gold = gel.cost
+	_check(me.order_buy(gel.id) and me.order_buy(gel.id), "buy one injector with team gold and one with personal gold")
+	me.hp = me.max_hp - 100.0
+	_check(me.order_use_consumable(gel.id), "use one injector from the mixed-funded stack")
+	_check(me.order_sell(0) and Game.pool.available(me.team) == 17 and me.gold == 18, "remaining injector splits its 35 gold resale proportionally")
+	Game.pool.items_unlocked[me.team] = false
+	Game.pool.gold[me.team] = 0
+
 	print("\n== Using a Nanogel Injector")
 	_clear(me)
 	_put(me, Vector3(0, me.global_position.y, 0))
