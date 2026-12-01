@@ -71,6 +71,10 @@ func _ready() -> void:
 		check(is_equal_approx(dash(shear, e), full * (0.4 if target is Minion else 1.0)), "one dash heal across repeated steps on " + target.unit_name)
 		check(target.hp == hp0, "the dash deals no damage")
 		target.position.x = 15.0
+	monster.position = Vector3(2.5, 0, e.pass_heal_radius + monster.radius * 0.5)
+	check(is_equal_approx(dash(shear, e), full), "a dash clipping a monster's edge heals once")
+	check(cues.size() == 2 and FxDirector.decode(cues.back(), func(_id): return shear).st == "shear:E", "the received heal cue identifies Shear E")
+	monster.position.x = 15.0
 	for i in 8:
 		var extra := minion()
 		extra.position = Vector3.RIGHT * (1.0 + 0.4 * i)
@@ -85,6 +89,17 @@ func _ready() -> void:
 	var bot := BotAI.new()
 	bot.champ = shear
 	check(bot._try_healing_dash() and shear.dashing, "a hurt bot can dash through a safe wave")
+	shear._on_stasis()
+	check(not shear.dashing and shear._dash_heal == null and shear._dash_healed_units.is_empty(), "stasis clears interrupted dash healing")
+	for u in Game.enemies_of(shear.team):
+		if u is Minion or u.is_monster:
+			u.position = shear.position
+	shear.cooldowns.E = 0.0
+	check(not bot._try_healing_dash(), "overlapping units cannot choose a dash direction")
+	shear.start_dash(shear.position + Vector3.RIGHT, e.speed, Callable(), e)
+	shear._dash_healed_units[foe] = true
+	shear._on_death(null)
+	check(shear._dash_heal == null and shear._dash_healed_units.is_empty(), "death clears interrupted dash healing")
 	bot.free()
 	print("Shear healing failures: ", failures)
 	get_tree().quit(1 if failures else 0)

@@ -2487,14 +2487,14 @@ func _heal_on_dash_path(before: Vector3) -> void:
 			return
 		if not (u.is_champion or u.is_monster or u is Minion) or _dash_healed_units.has(u):
 			continue
-		if AbilityRunner._seg_dist(before, global_position, u.global_position) > a.pass_heal_radius:
+		if AbilityRunner._seg_dist(before, global_position, u.global_position) > a.pass_heal_radius + u.radius:
 			continue
 		_dash_healed_units[u] = true
 		var amount := a.pass_heal + max_hp * a.pass_heal_hp_ratio
 		var previous_hp := hp
 		heal(amount * (a.pass_heal_minion_mult if u is Minion else 1.0), self)
 		if hp > previous_hp:
-			Game.emit_fx("buffed", self, null, {"ability": a, "source": self, "effect": "pass_heal"})
+			Game.emit_fx("healed", self, null, {"ability": a, "source": self})
 
 
 func _release_attack(t) -> void:
@@ -2972,6 +2972,8 @@ func _on_stasis() -> void:
 	_clear_slow_aura()
 	cancel_recall()
 	dashing = false
+	_dash_heal = null
+	_dash_healed_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 
@@ -3022,6 +3024,8 @@ func _on_shield_expired(left: float) -> void:
 func _on_knocked() -> void:
 	cancel_recall()
 	dashing = false
+	_dash_heal = null
+	_dash_healed_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 	move_target = null
@@ -3123,6 +3127,8 @@ func _on_death(killer) -> void:
 	coma_frost = 0.0
 	_coma_time = 0.0
 	dashing = false
+	_dash_heal = null
+	_dash_healed_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
 	phase_until = 0.0

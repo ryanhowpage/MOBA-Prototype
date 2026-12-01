@@ -7,6 +7,9 @@
 			"notes": [
 				"Molten Edge heals Shear for 30% of the health its bonus damage removes, or 10% against lane minions. Shields absorb the damage before the heal is calculated.",
 				"Cutting Torch Dash heals 25 plus 10 per additional rank and 3% max health per enemy Voyager or jungle monster crossed. Lane minions give 40% of that heal. Up to six different enemies count per dash.",
+				"Cutting Torch Dash heals when its path clips an enemy. Online players see the healing cue.",
+				"Stasis and death clear any healing left on an interrupted dash.",
+				"Shear bots prioritize retreat and tower dodges over healing dashes and skip targets directly underfoot.",
 				"Below 60% health, Shear bots can dash through minions or jungle monsters to heal when the path is safe.",
 				"Molten Breach replaces Hull Cutter. Hold R to rev the plasma saw, then let go to charge through the enemy team. A tap charges 3.5 m. Holding for up to 1.5 s stretches it to 9 m, and it fires by itself at full charge.",
 				"The charge hits every enemy in its path for 80 to 160 (+70 per rank) kinetic damage plus 45% to 90% KIN, scaled by how long you revved, and adds 15% of each target's missing health. Enemies hit are knocked 1.5 m aside.",

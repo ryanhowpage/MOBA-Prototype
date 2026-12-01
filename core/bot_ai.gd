@@ -165,8 +165,6 @@ func _think_common() -> bool:
 	if champ.at_fountain():
 		_shop()
 	var hp_ratio: float = champ.hp / champ.max_hp
-	if hp_ratio < 0.6 and _try_healing_dash():
-		return true
 	# 5v5 Relay gate: fight in the arena, or go through the gate.
 	if Game.in_arena(champ.global_position):
 		_arena_think(hp_ratio)
@@ -202,6 +200,10 @@ func _think_common() -> bool:
 	if _wants_reset(hp_ratio):
 		note = "recall_reset"
 		_recall_when_clear()
+		return true
+
+	if hp_ratio < 0.6 and _try_healing_dash():
+		note = "heal_dash"
 		return true
 
 	# Go shopping once the next item on the build is affordable and it is safe.
@@ -1493,18 +1495,22 @@ func _try_healing_dash() -> bool:
 		return false
 	var nearby := []
 	for u in Game.visible_enemies_of(champ.team):
-		if (u is Minion or u.is_monster) and u.alive and u.targetable and Game.flat_dist(origin, u.global_position) <= a.cast_range + a.pass_heal_radius:
+		if (u is Minion or u.is_monster) and u.alive and u.targetable and Game.flat_dist(origin, u.global_position) <= a.cast_range + a.pass_heal_radius + u.radius:
 			nearby.append(u)
 	var aim := origin
 	var best := 0.0
 	for u in nearby:
-		var dest: Vector3 = origin + origin.direction_to(u.global_position) * a.cast_range
+		var direction: Vector3 = u.global_position - origin
+		direction.y = 0.0
+		if direction.length_squared() < 0.0001:
+			continue
+		var dest: Vector3 = origin + direction.normalized() * a.cast_range
 		dest = Game.clamp_near(origin, dest)
-		if _in_enemy_tower_range(dest, 0.0) or _numbers_advantage_at(dest) < 0:
+		if Game.flat_dist(origin, dest) < 0.01 or _in_enemy_tower_range(dest, 0.0) or _numbers_advantage_at(dest) < 0:
 			continue
 		var score := 0.0
 		for n in nearby:
-			if AbilityRunner._seg_dist(origin, dest, n.global_position) <= a.pass_heal_radius:
+			if AbilityRunner._seg_dist(origin, dest, n.global_position) <= a.pass_heal_radius + n.radius:
 				score += a.pass_heal_minion_mult if n is Minion else 1.0
 		if score > best:
 			best = score
