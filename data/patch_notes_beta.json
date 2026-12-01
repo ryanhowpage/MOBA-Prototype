@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Shop ward selection",
+			"notes": [
+				"Selecting your equipped ward in the shop catalog now shows its Sell button."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "Bug fix: slow computers no longer drop at match start",
 			"notes": [
 				"Fixed: a slow computer could still lose its connection at the start of an online match while it built the map. The server now waits up to 10 seconds (was 5) before it gives up on a client that has gone quiet."

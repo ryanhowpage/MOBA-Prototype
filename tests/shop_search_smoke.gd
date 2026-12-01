@@ -294,6 +294,9 @@ func _run() -> void:
 	await _frames(2)
 	_check(shop.selected_slot >= 0 and shop._sell.visible,
 			"an owned item opened from the catalog shows Sell (slot %d)" % shop.selected_slot)
+	shop._select(Shop.get_item("scout_ward"), -1)
+	_check(shop.selected_slot == Inventory.WARD_SLOT and shop._sell.visible,
+			"the equipped Sensor Buoy can be sold from its catalog entry")
 	shop._select(deep, -1)
 
 	# 6. Typing.
