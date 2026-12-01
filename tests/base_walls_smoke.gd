@@ -87,6 +87,9 @@ func _map(map: String) -> void:
 	_lane_plating(map, bases)
 	_brush_clear(map, bases)
 	_no_pocket(map, bases)
+	_tier2_midpoint(map)
+	_prime_lanes_out(map)
+	_camp_kinds(map)
 	await _blocks_walking(map, bases)
 	await _waves_and_gates(map)
 
@@ -401,3 +404,89 @@ func _no_pocket(map: String, bases: Dictionary) -> void:
 			ok = false
 			print("  team %d: a wall stands between the base and the corner at %s" % [t, corner])
 	_check(ok, "%s: no wall pocket behind any base" % map)
+
+
+## Every lane with three towers: the middle one stands halfway along the lane
+## between the outer and the inner (base) tower.
+func _tier2_midpoint(map: String) -> void:
+	var checked := 0
+	var worst := 0.0
+	for lane in Game.lanes:
+		for t in Game.team_count:
+			if not lane.has_team(t):
+				continue
+			var towers: Array = []
+			for u in lane.structures[t]:
+				if u is Tower:
+					towers.append(u)
+			if towers.size() < 3:
+				continue
+			var d0: float = lane.team_progress(t, towers[0].global_position)
+			var d1: float = lane.team_progress(t, towers[1].global_position)
+			var d2: float = lane.team_progress(t, towers[towers.size() - 1].global_position)
+			worst = maxf(worst, absf(d1 - (d0 + d2) * 0.5))
+			checked += 1
+	if checked == 0:
+		print("  %s: no lane has a tier 2 tower" % map)
+		return
+	_check(worst <= 0.5, "%s: every tier 2 tower is halfway between tier 1 and tier 3 along its lane (%d checked, worst %.2f m off)" % [map, checked, worst])
+
+
+## Relay Prime: the side lanes run EDGE m from the rim (outside the bases), so
+## there's no walkable deck outside them beyond that margin, and the six
+## outer-strip camps are where the layout puts them, clear of blocks.
+const EDGE := 3.5
+func _prime_lanes_out(map: String) -> void:
+	if map != "prime":
+		return
+	var layout: MapLayout = Game.map_info["layout"]
+	var worst := 0.0
+	for i in [0, 2]:
+		var lane: Lane = Game.lanes[i]
+		for s in range(0, int(lane.length()), 2):
+			var p := lane.point_at(float(s))
+			var inside_base := false
+			for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+				if Game.flat_dist(p, layout.world(layout.base_center(), t)) < layout.base_wall_radius + 4.0:
+					inside_base = true
+			if inside_base:
+				continue
+			# Distance from the lane's outer edge to the map edge.
+			var d := _bounds_dist(Vector2(p.x, p.z)) - lane.width * 0.5
+			worst = maxf(worst, d)
+	_check(worst <= EDGE + 0.3, "prime: the side lanes keep %.1f m of deck outside them at most (wanted %.1f)" % [worst, EDGE])
+	var n := layout.extra_camps.size()
+	var found := 0
+	for camp in Game.map_info.get("camps", []):
+		for k in n:
+			for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+				if Game.flat_dist(camp.global_position, layout.world(layout.extra_camps[k], t)) < 0.1 and camp.data == layout.extra_camp_data[k]:
+					found += 1
+					var cp: Vector3 = camp.global_position
+					if Game.walls.block_at(Vector2(cp.x, cp.z)) >= 0:
+						found -= 100
+	_check(n == 3 and found == 6, "prime: the 6 outer-strip camps stand where the layout puts them, outside every block (%d)" % found)
+
+
+func _bounds_dist(p: Vector2) -> float:
+	var b: PackedVector2Array = Game.map_bounds
+	var area := 0.0
+	for i in b.size():
+		area += b[i].cross(b[(i + 1) % b.size()])
+	var best := INF
+	for i in b.size():
+		var a := b[i]
+		var e := b[(i + 1) % b.size()] - a
+		var n := Vector2(-e.y, e.x).normalized() if area > 0.0 else Vector2(e.y, -e.x).normalized()
+		best = minf(best, n.dot(p - a))
+	return best
+
+
+## Every camp knows its kind without its data (online clients drop `data`).
+func _camp_kinds(map: String) -> void:
+	var camps: Array = Game.map_info.get("camps", [])
+	var ok := not camps.is_empty() or map == "spire"
+	for c in camps:
+		if c.kind_id == "" or (c.data != null and c.kind_id != c.data.model_id):
+			ok = false
+	_check(ok, "%s: every camp has its kind_id (%d camps)" % [map, camps.size()])
