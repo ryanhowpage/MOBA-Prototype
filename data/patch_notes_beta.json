@@ -3,9 +3,20 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Relay Prime: side lanes along the map edge, tier 2 towers centered",
+			"notes": [
+				"Relay Prime's top and bottom lanes now run along the map edge, 3.5 m in from the wall, so there's no empty deck left outside them. They're 13.5 m longer (238 to 251 m, minions take about 78 s end to end, was 73 s), and their towers and base openings moved with them.",
+				"The old lane strips became jungle: new blocks along the old lane line with entrances into the jungle between them, and new brush at the entrances.",
+				"Every tier 2 tower on Relay Prime now stands exactly halfway along its lane between its tier 1 and tier 3 towers (top and bottom: 37.8 m from each; middle: 25.2 m from each).",
+				"Lane plating follows the new lanes as one unbroken strip from base opening to base opening."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "New Relay Prime jungle camps",
 			"notes": [
-				"Jungle bots now know the new Relay Prime camps. They go for the Overclock Sentinel first for its attack speed and haste buff, and leave it alone while they still hold more than 30 s of the buff. They also clear the Raider pack and the Scrap scouts on their routes."
+				"Jungle bots now know the new Relay Prime camps. They go for the Overclock Sentinel first for its attack speed and haste buff, and leave it alone while they still hold more than 30 s of the buff. They also clear the Raider pack and the Scrap scouts on their routes.",
+				"Six new camps in the strips outside Relay Prime's old side lanes, three on each side lane, so each team has one of each within reach: an Overclock Sentinel near each base (blue's in the top strip, red's in the bottom strip), Scrap scouts in the middle of the same strip, and a Raider pack near each base in the other strip."
 			]
 		},
 		{
