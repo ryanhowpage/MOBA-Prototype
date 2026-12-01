@@ -214,11 +214,16 @@ func _check_match() -> void:
 	_check(beepis.cast("Q", flashpoint.global_position), "Rail Spike cast")
 	var q: AbilityData = beepis.abilities["Q"]
 	var full: float = beepis.cooldowns["Q"]
-	AbilityRunner.hit(beepis, flashpoint, 10.0, q)
-	_check(_near(beepis.cooldowns["Q"], full - beepis.cooldown_after_haste(q) * 0.5), "Quick Reload: a Voyager hit gives back half the cooldown (%.2f of %.2f)" % [beepis.cooldowns["Q"], full])
-	var after: float = beepis.cooldowns["Q"]
-	AbilityRunner.hit(beepis, flashpoint, 10.0, q)
-	_check(_near(beepis.cooldowns["Q"], after), "only once per cast")
+	var spike: Skillshot = Game.world.get_child(-1)
+	for i in 3:
+		var creep := Unit.new()
+		creep.team = Game.TEAM_RED
+		Game.world.add_child(creep)
+		creep.global_position = beepis.global_position + Vector3(0, 0, 30 + 3 * i)
+		spike.global_position = creep.global_position
+		spike._process(0.0)
+		_check(_near(beepis.cooldowns["Q"], full - i * beepis.cooldown_after_haste(q) * 0.25), "Quick Reload refund after %d enemies" % (i + 1))
+	_check(spike.is_queued_for_deletion(), "Rail Spike stops after three enemies")
 
 	print("\n== Empower carries the talent")
 	flashpoint.stun_time = 0.0
@@ -316,7 +321,7 @@ func _check_match() -> void:
 		var tip: String = hud._panel._ability_tooltip(beepis.abilities["W"])
 		_check(tip.contains("Twin Thrusters"), "the W tooltip lists Twin Thrusters")
 		var lv: String = hud._panel._level_tooltip()
-		_check(lv.contains("Quick Reload") and lv.contains("half its cooldown"), "the level tooltip lists talents with what they do")
+		_check(lv.contains("Quick Reload") and lv.contains("25%"), "the level tooltip lists talents with what they do")
 	var bot := BotAI.new()
 	bot.champ = coil
 	var tier: TalentTier = coil.talent_tiers()[0]

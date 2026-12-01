@@ -392,7 +392,7 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 
 | Voyager | Ultimate (R) | Passive |
 | --- | --- | --- |
-| Beepis | Long Haul: very long skillshot that goes through every enemy in the line and slows | Courier's Rhythm: every 4th auto-attack deals bonus damage |
+| Beepis | Long Haul: homing shot that slows one enemy Voyager within 26 m and can score a kinetic crit | Courier's Rhythm: casting arms the next attack to fire a second round for 50% KIN |
 | Flashpoint | Core Meltdown: big delayed circle that stuns | Residual Heat: hitting an enemy Voyager with an ability deals bonus damage (3 s cooldown) |
 | Regolith | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
 | Cordon | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy Voyager with an ability shields you and nearby allies (8 s cooldown) |
@@ -414,7 +414,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
 | Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: empowered next attack that resets your attack timer |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
-| Beepis | Marksman | Drifter | Rail Spike: skillshot | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
+| Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
 | Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |

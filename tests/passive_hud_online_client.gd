@@ -7,7 +7,7 @@ extends Node
 ## the nearest enemy minion and auto-attacks for a while, sampling our puppet
 ## champion (the object the HUD draws) every frame. Then it checks what that
 ## Voyager's passive shows:
-## - attack_count (Beepis, Ballast, Rime, Rivet, Vesper, Tachyon): the pips
+## - attack_count (Ballast, Rime, Rivet, Vesper, Tachyon): the pips
 ##   fill (attack_counter takes more than one value between 1 and count-1).
 ## - attack_stacks / flux (Coil, Magnetar): the stack count and its timer bar
 ##   (passive_stacks and passive_stack_left).
@@ -168,6 +168,8 @@ func _run() -> void:
 	print("   attacked ~%.0f s; counters seen %s, max stacks %d, max stack time %.1f, max passive cooldown %.1f"
 		% [attacked, str(counters.keys()), max_stacks, max_stack_left, max_pcd])
 	_check(attacked > 3.0 or (by_ability and max_stacks > 0), "we got into range (%s)" % ("Q casts on enemy Voyagers" if by_ability else "attacks on enemy minions"))
+	if p.effect == "double_shot":
+		_check(counters.size() == 1 and counters.has(0), "Courier's Rhythm has no attack-count pips")
 	match p.trigger:
 		"attack_count":
 			if p.count > 1:

@@ -1456,7 +1456,12 @@ func refund_cooldown_on_hit(a: AbilityData) -> void:
 	if a == null or not _refund_open.get(a.key, false) or not cooldowns.has(a.key):
 		return
 	_refund_open[a.key] = false
-	cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * a.refund_on_hit)
+	refund_cooldown_share(a, a.refund_on_hit)
+
+
+func refund_cooldown_share(a: AbilityData, share: float) -> void:
+	if cooldowns.has(a.key):
+		cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * share)
 
 
 func cast(key: String, target_point: Vector3) -> bool:
@@ -2104,6 +2109,9 @@ func passive_condition_met(p: PassiveData, target) -> bool:
 
 
 func _fire_passive(p: PassiveData, target) -> void:
+	if p.effect == "double_shot":
+		spellblade_time = p.duration
+		return
 	if p.effect == "heal_near_target":
 		_heal_near_target(p, target)
 		return
@@ -2522,7 +2530,12 @@ func _release_attack(t) -> void:
 		# Melee attacks land inside super._release_attack; shots land later.
 		_empower_landing.append(empower_ability)
 		empower_ability = null
+	var double_shot: bool = not puppet and p != null and p.effect == "double_shot" and spellblade_time > 0.0 and is_instance_valid(t) and t.team != team
+	if double_shot:
+		spellblade_time = 0.0
 	super._release_attack(t)
+	if double_shot:
+		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
 	Relics.on_attack(self, t)
 	empower_time = 0.0
 	if fire and p.effect != "bonus_damage":
@@ -2531,6 +2544,23 @@ func _release_attack(t) -> void:
 		_fire_passive(p, t)
 	if model != null:
 		model.on_attack()
+
+
+func _fire_second_shot(target_ref: WeakRef, p: PassiveData) -> void:
+	var t = target_ref.get_ref()
+	if not alive or not is_inside_tree() or not is_instance_valid(t) or not t.alive or t.team == team:
+		return
+	var shot := Projectile.new()
+	shot.crit = Crits.roll_attack(self, t)
+	var damage := _attack_damage_against(t) * p.second_shot_share
+	if shot.crit:
+		damage *= Crits.attack_mult(self)
+	shot.setup(self, t, damage, projectile_speed, data.color_tint.lightened(0.3))
+	shot.damage_type = attack_damage_type
+	shot.follow_up = true
+	Game.world.add_child(shot)
+	shot.global_position = global_position + Vector3.UP * projectile_origin_height
+	Game.emit_fx("passive", self, null, {"target": t, "effect": "double_shot"})
 
 
 # --------------------------------------------------------- level and death
@@ -2813,9 +2843,9 @@ func _spellblade_hit(target) -> void:
 	if not target.alive or target.team == team:
 		return
 	var p: PassiveData = data.passive if data != null else null
-	spellblade_time = 0.0
 	if p == null or p.effect != "spellblade":
 		return
+	spellblade_time = 0.0
 	var ratio: float = p.structure_hp_ratio if target.is_structure else p.target_max_hp_ratio
 	var dealt: float = target.take_damage(target.max_hp * ratio, self, p.damage_type_id())
 	if dealt > 0.0 and p.heal_share > 0.0:
@@ -2825,6 +2855,8 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if Unit.pending_source is String and Unit.pending_source == "double_shot":
+		return
 	if Unit.pending_source is String and Unit.pending_source == "attack":
 		_last_hit_crit = Unit.pending_crit == Crits.ATTACK
 	if amount > 0.0 and target != null and is_instance_valid(target) and target.team != team:

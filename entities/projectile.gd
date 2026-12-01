@@ -11,6 +11,8 @@ var damage_type := Unit.DMG_KINETIC
 ## The attack was a critical hit (rolled when it was fired; damage already
 ## includes the multiplier).
 var crit := false
+## A second round deals damage without repeating attack callbacks.
+var follow_up := false
 var speed := 20.0
 var color := Color.WHITE
 ## Echoes of this attack ([share, delay, AbilityData]; Unit.attack_echoes)
@@ -181,11 +183,11 @@ func _process(delta: float) -> void:
 			return
 		var src = source if (source != null and is_instance_valid(source)) else null
 		var was_source = Unit.pending_source
-		Unit.pending_source = "attack"
+		Unit.pending_source = "double_shot" if follow_up else "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
 		var dealt: float = target.take_damage(damage, src, damage_type)
 		Unit.pending_crit = Crits.NONE
-		if src != null:
+		if src != null and not follow_up:
 			src._on_attack_landed(target, dealt)
 			if not echoes.is_empty():
 				src.spawn_echoes(target, damage, echoes)

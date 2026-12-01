@@ -230,8 +230,8 @@ static func cast(ev: Dictionary) -> void:
 			shock_ring(root, Vector3(0, 0.06, 0), rec.color, r, 0.6, 0.16)
 			shock_ring(root, Vector3(0, 0.06, 0), rec.accent, r * 0.55, 0.45, 0.06)
 			nova(root, Vector3(0, 1.0, 0), rec.accent, 1.4, 0.5)
-		"light_delay":
-			# Light Delay: a thin red line to the marked Voyager.
+		"target_shot", "light_delay":
+			# Trace the lock to the aimed point.
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 			beam(origin + Vector3(0, 1.2, 0), aim + Vector3(0, 1.0, 0), rec.color, 0.4, 0.05)
 		"blink":

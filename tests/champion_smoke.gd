@@ -573,6 +573,13 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				var hp0: float = enemy.hp
 				p._mark_bonus(enemy)
 				ok = enemy.hp < hp0 - 1.0
+		"double_shot":
+			ok = p.spellblade_time > 0.0
+			var hp0: float = enemy.hp
+			var base: float = p.damage_after_resist(p._attack_damage_against(enemy), enemy, p.attack_damage_type)
+			p._release_attack(enemy)
+			await _wait(0.8)
+			ok = ok and p.spellblade_time <= 0.0 and hp0 - enemy.hp >= base * 1.45
 		"spellblade":
 			ok = p.spellblade_time > 0.0
 			if ok:
@@ -1058,7 +1065,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
 	if a.kind == "even_scales":
 		p.hp = p.max_hp * 0.4
-	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay"]:
+	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -1706,6 +1713,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"image_swap":
 			await _frames(2)
 			_check(_flat(p.global_position, me) < 0.5 and Afterimage.has_live(p), label + ": swaps you with your afterimage")
+		"target_shot":
+			await _wait(0.8)
+			_check(enemy.hp < hp_before and enemy.slow_time > 0.0, label + ": homing round hits and slows its target")
 		"light_delay":
 			await _wait(a.delay + 0.4)
 			_check(enemy.hp < hp_before and _flat(p.global_position, enemy.global_position) < 2.5, label + ": you reappear behind the target and hit it (%d -> %d)" % [int(hp_before), int(enemy.hp)])

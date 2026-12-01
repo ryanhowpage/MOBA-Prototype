@@ -213,6 +213,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["ck"] = int(info.get("crit", Crits.ATTACK))
 		ev["amt"] = roundf(float(info.get("amount", 0.0)))
 	var p = info.get("point")
+	if kind == "cast" and a is AbilityData and a.kind == "target_shot" and p is Vector3:
+		var locked = AbilityRunner.strike_target(caster, p, a.cast_range)
+		if locked != null:
+			p = locked.global_position
 	if p is Vector3:
 		ev["px"] = p.x
 		ev["pz"] = p.z

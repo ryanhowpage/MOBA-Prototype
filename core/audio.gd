@@ -152,7 +152,7 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"channel_beam": "cast_area", "replay": "cast_haste", "dual_stance": "cast_haste",
 	# Sable, Ferrite and Redshift.
 	"mark_step": "cast_blink", "nightfall": "cast_area", "rail_slide": "cast_engage_dash",
-	"slip": "cast_dash", "image_swap": "cast_blink", "light_delay": "cast_field"}
+	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "light_delay": "cast_field"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).

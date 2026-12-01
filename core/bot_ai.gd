@@ -1685,6 +1685,12 @@ func _try_abilities(hp_ratio: float) -> bool:
 					var img_d: float = Game.flat_dist(img.global_position, enemy.global_position)
 					if (hp_ratio < 0.35 and img_d > dist + 2.0) or (enemy.is_champion and enemy.hp < enemy.max_hp * 0.3 and img_d < dist - 1.5):
 						return champ.cast(k, img.global_position)
+			"target_shot":
+				if enemy.is_champion and dist <= a.cast_range:
+					var damage := AbilityRunner.damage_against(AbilityRunner.scaled_damage(champ, a), enemy, a)
+					damage = champ.damage_after_resist(damage, enemy, AbilityRunner.damage_type_of(a)) * Crits.expected_attack_mult(champ)
+					if enemy.hp + enemy.shield <= 1.3 * damage or _wants_fight(enemy, tune.all_in_odds):
+						return champ.cast(k, enemy.global_position)
 			"light_delay":
 				# Light Delay: mark an enemy Voyager in reach for a kill or a good fight.
 				if enemy.is_champion and dist <= a.cast_range and hp_ratio > 0.35 \
@@ -2876,7 +2882,9 @@ func _power(u) -> Vector2:
 	# Crits count at their average (core/crits.gd).
 	var dps: float = u.attack_damage * u.current_attack_speed() * Crits.expected_attack_mult(u)
 	if u.is_champion:
-		dps += 0.35 * u.ability_power * Crits.expected_spell_mult(u) + 6.0 * u.level
+		var primary: AbilityData = u.abilities.get("Q")
+		var crit_mult := Crits.expected_attack_mult(u) if primary != null and primary.attack_crit else Crits.expected_spell_mult(u)
+		dps += 0.35 * u.ability_power * crit_mult + 6.0 * u.level
 	return Vector2(hp, dps)
 
 
@@ -2946,7 +2954,7 @@ func _burst(e, seconds: float) -> float:
 		if champ.can_cast(k):
 			var a: AbilityData = champ.abilities[k]
 			if a.damage > 0.0:
-				dmg += champ.damage_after_resist(a.damage + a.ad_ratio * champ.attack_damage + a.ap_ratio * champ.ability_power, e, Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio else Unit.DMG_KINETIC) * spell_mult
+				dmg += champ.damage_after_resist(a.damage + a.ad_ratio * champ.attack_damage + a.ap_ratio * champ.ability_power, e, Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio else Unit.DMG_KINETIC) * (Crits.expected_attack_mult(champ) if a.attack_crit else spell_mult)
 	return dmg
 
 
