@@ -18,6 +18,8 @@ Steps (channels and categories are matched by id, or by exact name, case-insensi
   {"do": "order_categories", "order": ["Start Here", "News", ...]}
   {"do": "ensure_role", "name": "Tester", "color": "#45e680", "hoist": true}   hoist = shown separately
   {"do": "delete_channel", "channel": "old-channel"}    text or voice; Ryan allowed removals (2026-11-30)
+  {"do": "voice", "name": "Match 1 · Team 1", "category": "5v5 Test Matches", "user_limit": 5, "position": 2}
+                                                       create (or update) a voice channel in that category
 """
 from __future__ import annotations
 
@@ -187,6 +189,18 @@ async def run_step(bot, g: discord.Guild, step: dict) -> str:
         name = ch.name
         await ch.delete(reason="Relay Keeper layout")
         return f"#{name} deleted"
+    if do == "voice":
+        cat = await ensure_category(g, step["category"]) if step.get("category") else None
+        name = str(step["name"]).strip()[:100]
+        vc = discord.utils.find(lambda c: c.name.lower() == name.lower() and c.category == cat, g.voice_channels)
+        kw = {"user_limit": max(0, min(99, int(step.get("user_limit", 0))))}
+        if step.get("position") is not None:
+            kw["position"] = int(step["position"])
+        if vc is None:
+            vc = await g.create_voice_channel(name, category=cat, reason="Relay Keeper layout", **kw)
+            return f"voice {vc.name} created"
+        await vc.edit(reason="Relay Keeper layout", **kw)
+        return f"voice {vc.name} updated"
     if do == "ensure_role":
         r = _find(g.roles, step["name"])
         color = discord.Colour(int(str(step.get("color", "#99aab5")).lstrip("#"), 16))

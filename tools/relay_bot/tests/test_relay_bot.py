@@ -146,7 +146,7 @@ class ImportTests(unittest.TestCase):
             from relay_bot import bot as botmod, config
             b = botmod.RelayKeeper(config.load())
             names = {c.name for c in b.tree.get_commands()}
-            self.assertEqual(names, {"download", "patchnotes", "status", "bot"})
+            self.assertEqual(names, {"download", "patchnotes", "status", "bot", "match"})
 
 
 if __name__ == "__main__":
