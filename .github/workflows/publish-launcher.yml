@@ -112,7 +112,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/godot
-          key: godot-${{ env.GODOT_VERSION }}-windows-template
+          key: godot-${{ env.GODOT_VERSION }}-windows-template-v2
 
       - name: Download Godot ${{ env.GODOT_VERSION }}
         if: steps.godot-cache.outputs.cache-hit != 'true'
@@ -123,8 +123,9 @@ jobs:
           base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
           curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
           7z e -y -o"$gd" "$RUNNER_TEMP/godot.zip" > /dev/null
-          mv ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe ~/godot/godot.exe
-          rm -f ~/godot/Godot_v${GODOT_VERSION}-stable_win64.exe
+          # Keep both files under their own names: the console exe is a small
+          # wrapper that starts the editor exe beside it by name.
+          test -f ~/godot/Godot_v${GODOT_VERSION}-stable_win64.exe
           # The templates archive is large; keep only the Windows release templates.
           curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           7z e -y -o"$gd\\templates" "$RUNNER_TEMP/templates.tpz" \
@@ -158,8 +159,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$OUT"
-          ~/godot/godot.exe --headless --path . --import > import.log 2>&1 || true
-          ~/godot/godot.exe --headless --path . --export-release "$PRESET" "$OUT/$EXE" 2>&1 | tail -20
+          ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --path . --import > import.log 2>&1 || true
+          ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --path . --export-release "$PRESET" "$OUT/$EXE" 2>&1 | tail -20
           test -s "$OUT/$EXE"
           ls -l "$OUT"
 
