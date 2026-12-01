@@ -1,609 +1,19 @@
 {
-	"title": "BETA patch notes",
+	"title": "DEV patch notes",
 	"entries": [
-		{
-			"date": "2026-12-01",
-			"title": "Bug fix: selling part of a consumable stack returns the right team gold",
-			"notes": [
-				"Using part of a stack now preserves the personal and team shares of its remaining resale value."
-			]
-		},
-		{
-			"date": "2026-12-01",
-			"title": "Bug fix: Undo no longer refunds a deployed Null Buoy or Sweep Flare",
-			"notes": [
-				"Deploying a Null Buoy or Sweep Flare now closes the shop Undo history, just like drinking an injector."
-			]
-		},
-		{
-			"date": "2026-12-01",
-			"title": "New Relay Prime jungle camps",
-			"notes": [
-				"The Overclock Sentinel, the Raider pack and the Scrap scouts each have their own sounds: attacks, hits, a call when they notice you, deaths and a sound when the camp spawns.",
-				"New effects for the new camps: each creature has its own idle glow, attack flash, hit sparks, alert flash when it notices you, spawn burst and death burst. Before the Sentinel's Overclock pulse hits, a warning ring shows exactly where it will land, then the shockwave rolls out. The Raider pack snarls when Pack Frenzy stacks.",
-				"While you hold the Overclock buff, two amber gear rings turn at your waist and heat sparks rise off you. The buff lands with a burst and a rising chime. Scrap scouts kick up dust and sparks when they scatter.",
-				"All of this looks and sounds the same online. Online, jungle monsters now show hit sparks when they take damage too (before, only offline games showed them).",
-				"Jungle bots now know the new Relay Prime camps. They go for the Overclock Sentinel first for its attack speed and haste buff, and leave it alone while they still hold more than 30 s of the buff. They also clear the Raider pack and the Scrap scouts on their routes.",
-				"New: the Raider pack, a jungle camp of three raiders: a captain and two raiders, lean scavenger robots in plate cloaks with scrap cleavers and ember visors. The captain is broader, with spiked pauldrons, a buckler and a salvage banner. They have their own walk, wind-up and overhead chop, and drop to their knees and fall when they die.",
-				"Raider pack: Pack Frenzy. Each time a raider falls, the others attack 30% faster and move 10% faster (stacking), and their visors burn brighter. It ends when they walk home. Take the captain down first.",
-				"Raider pack numbers: raiders have 330 health, 6 Kinetic Resist and 6 Energy Resist and hit for 12 (the captain has 495 health and hits for 18). Each raider pays 20 gold and 58 XP (the captain 30 gold and 87 XP). The camp spawns at 1:00 and comes back 2:00 after it is cleared.",
-				"Every jungle monster now winds up, strikes and collapses when it dies, like lane minions do.",
-				"Bug fix: online, every jungle camp showed the same monster (scrap mites), and monsters never animated their attacks or deaths. Each camp now shows its own creature, and attacks, deaths and attack sounds play for players too.",
-				"New camp: Scrap scouts. Two skittish scavenger drones (one bigger lead) in Relay Prime's outer jungle strips, one camp per side. They're quick and light, first spawn at 1:00 and come back every 75 seconds. Each pays 24 gold and 42 XP; the lead pays more.",
-				"Scrap scouts scatter: the first time a scout drops below 40% health it darts 3 m away from whoever hit it, then comes back to fight. Once per life, and never past its leash.",
-				"Scrap scouts have their own model and animations: a scanning idle, quick bird steps, a crouch-and-peck attack with a claw snap, a low sprint when they scatter and a topple-over death. They look and move the same online.",
-				"The minimap marks Scrap scout camps with an amber chevron (faint outline while the camp is down).",
-				"The Raider pack shows on the minimap as two crossed ember cleavers (a faint outline while it waits to come back).",
-				"New: the Overclock Sentinel, a buff camp on Relay Prime's outer strips (one per side). It's a stocky derelict guard construct with an amber overclocked core: 1500 health, 36 damage, and every 4th hit it slams the ground in an Overclock pulse that hurts everyone within 3 m after a short wind-up (step out of the ring to dodge it). First spawn 1:30, back 2:30 after it falls.",
-				"Killing the Overclock Sentinel gives the Voyager who lands the last hit Overclock for 90 s: +15% attack speed and +15 ability haste. A pet's kill counts for its Voyager. Killing it again refreshes the timer, and the buff ends if you die. It shows on you as an amber aura, online too.",
-				"The minimap marks the Overclock Sentinel with an amber cog, a size bigger than the other camps (a faint outline while it waits to come back).",
-				"Bug fix: the jungle bot test assumed every new camp first spawns at 1:00, so it failed once the real Overclock Sentinel (1:30) landed. Bots themselves were unaffected.",
-				"Six new camps in the strips outside Relay Prime's old side lanes, three on each side lane, so each team has one of each within reach: an Overclock Sentinel near each base (blue's in the top strip, red's in the bottom strip), Scrap scouts in the middle of the same strip, and a Raider pack near each base in the other strip.",
-				"Jungle bots open on the camps nearest them, and they leave the Raider pack alone until they can beat it, counting its Pack Frenzy. Before, a bot could stall on the Raider pack at level 1 and fall behind in levels.",
-				"Jungle bots level faster on Relay Prime. Between two camps about as far away they take the one worth more XP, they leave the Overclock Sentinel until level 4 instead of losing a fight to it early, and when they are only a little hurt they wait for a camp that comes back soon instead of recalling."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Launcher: Verify Game Files and tester codes",
-			"notes": [
-				"New: Verify Game Files button in the launcher. It re-checks every installed file of the picked version and re-downloads any that are missing or damaged, without starting the game.",
-				"DEV is now private in the launcher: the Version dropdown shows only Main until you press Tester Code and enter the DEV code. The launcher remembers the code.",
-				"Launcher 1.0.3. Older launchers update themselves."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "New game launcher (DEV)",
-			"notes": [
-				"New: Ryan's Relay Launcher, a small (about 7 MB) Windows app that installs, updates and starts the game. A Version dropdown picks Main or DEV, and both stay installed side by side.",
-				"Updates download only the files that changed, check every file before using it, and never swap files while that version of the game is running. Play Installed still works when the update server can't be reached.",
-				"The launcher updates itself when a newer one is published, and shows the latest patch notes for the picked version.",
-				"Game files come from a separate download server, so updates never slow down a live match. The server goes live once it is set up; until then the launcher says no update server is set up yet.",
-				"Installing or updating no longer starts the game by itself: when the download finishes, the button turns into Play and the game starts when you press it."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Voyager portraits on Voyager select",
-			"notes": [
-				"New: every Voyager has a head-and-shoulders portrait, rendered from its in-game model over a backdrop in its own color.",
-				"Single player Voyager select: each Voyager card shows its portrait in place of the colored bar.",
-				"The bot Voyager dropdowns show the new portraits, a little larger, in place of the tiny full-body models. The HUD ally portraits and off-screen arrows use them too."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "62 new items, Forge Cores and an Interceptor Harness rework",
-			"notes": [
-				"62 new items join the shop, filling the gaps from the item pool review. Every item with an active has its own cast animation and particle effects, and every new item has an icon.",
-				"New starting items: Recon Sidearm (450 g): +8 KIN, +10% attack speed. Basic attacks deal +6 kinetic damage to minions. Leech Coil (450 g): +12 NRG, +60 health, +4% spell drain. Spell drain heals you for a share of the ability damage you deal (a third for area and over-time hits). Insulated Liner (450 g): +80 health, +12 Energy Resist, +0.8 health regen. Scout Fins (400 g): +40 health, +0.15 move speed, +0.6 mana regen. After 5 s without dealing or taking damage, gain +0.2 more move speed until you fight again. Medic Satchel (400 g): +40 health, +1 mana regen, +4% heal and shield power. Heal and shield power makes heals and shields you give other Voyagers stronger.",
-				"New components: Trim Fins (300 g): +0.25 move speed. Not boots: stacks with a pair of boots. Drain Filament (400 g): +6% spell drain. Spell drain heals you for a share of the ability damage you deal (a third for area and over-time hits). Charged Rounds (450 g): +10% attack speed. Basic attacks deal +8 energy damage on hit. Igniter Cell (450 g): +15 NRG. Ability damage to an enemy Voyager burns them for 10 energy damage over 2 s. Mending Prism (400 g): +6% heal and shield power. Heal and shield power makes heals and shields you give other Voyagers stronger. Sight Rail (800 g): +12% crit, +15% attack speed. Trigger Assembly (800 g): +12% crit, +12 KIN. Care Matrix (800 g): +6% heal and shield power, +10 ability haste, +0.5 mana regen. Ultralight Thrusters (900 g): +1 move speed. Boots. You can carry one pair.",
-				"New Kinetic crit items (25% crit each; four different ways to reach 100% crit): Strider Optics (1650 g): +25% crit, +25% attack speed, +0.35 move speed. Attack crits give +0.4 move speed for 1.5 s. Ricochet Coilgun (1650 g): +25% crit, +30% attack speed. Attack crits bounce to the nearest other enemy within 4 m for 40% of the hit. Lifeline Tracer (1650 g): +25% crit, +20% attack speed, +20 Kinetic Resist. Dropping below 30% health gives +20% lifesteal and +0.4 move speed for 3 s. 60 s cooldown. Deadeye Scope (1750 g): +25% crit, +35 KIN, +12 kinetic pen. Attack crits on enemy Voyagers below 50% health deal 15% more damage. Hullbreaker Lance (1750 g): +25% crit, +30 KIN, +20% kinetic pen. Crimson Scope (1750 g): +25% crit, +30 KIN, +10% lifesteal. Lifesteal from attack crits heals 30% more.",
-				"New on-hit items for attack-speed Voyagers: Grinder Rounds (1650 g): +25% attack speed, +15 KIN. Basic attacks deal 4% of the target's current health as kinetic damage on hit (at least 15; at most 60 to minions and monsters). Arc Cartridge (1550 g): +35% attack speed, +25 NRG. Basic attacks deal 15 (+15% NRG) energy damage on hit. Spin-Up Barrel (1600 g): +30% attack speed, +10 KIN. Each hit on an enemy Voyager gives +5% attack speed for 3 s, up to 6 stacks. At 6 stacks, attacks deal +20 kinetic damage on hit. Primer Gauntlet (1550 g): +25 KIN, +150 health, +15 ability haste. After you cast an ability, your next attack within 6 s deals bonus kinetic damage equal to 80% of your base KIN. 1.5 s cooldown. Static Primer (1550 g): +45 NRG, +15 ability haste, +150 health. After you cast an ability, your next attack within 6 s deals 50 (+40% NRG) energy damage. 1.5 s cooldown.",
-				"Spell drain and lifesteal items (spell drain is a new stat: it heals you for a share of the ability damage you deal, a third from area and over-time hits): Drain Prism (1650 g): +60 NRG, +12% spell drain, +250 mana. Spell drain heals you for a share of the ability damage you deal (a third for area and over-time hits). Void Siphon (1700 g): +50 NRG, +10% spell drain, +15% energy pen. Spell drain heals you for a share of the ability damage you deal (a third for area and over-time hits). Ravager Gauntlet (1650 g): +25 KIN, +150 health, +15 ability haste, +10% spell drain. Spell drain heals you for a share of the ability damage you deal (a third for area and over-time hits). Leech Core (1550 g): +35 NRG, +250 health, +10% spell drain. Spell drain heals you for a share of the ability damage you deal (a third for area and over-time hits). Bloodglass Edge (1700 g): +35 KIN, +12 kinetic pen, +7% lifesteal, +7% spell drain. Spell drain heals you for a share of the ability damage you deal (a third for area and over-time hits).",
-				"New burn items for mages: Thermite Codex (1650 g): +60 NRG, +200 health. Ability damage burns enemy Voyagers for 1.5% of their max health as energy damage per second for 3 s. Pyre Matrix (1600 g): +50 NRG, +15 ability haste. Ability damage burns enemy Voyagers for 15 (+10% NRG) energy damage per second for 3 s. Burning enemies take 6% more damage from you. Scorch Mantle (1600 g): +45 NRG, +200 health. In combat, enemies within 3 m burn for 12 (+5% NRG) energy damage per second. Your ability hits on enemy Voyagers in range deal +10 energy damage.",
-				"Move speed outside of boots, for every class: Slipstream Mantle (1450 g): +200 health, +10 ability haste, +0.3 move speed. Aura: allied Voyagers within 6 m get +0.15 move speed. Courier's Halo (1450 g): +30 NRG, +10% heal and shield power, +10 ability haste, +0.25 move speed. Your heals and shields on allies give them +15% move speed for 1.5 s. Pursuit Servos (1550 g): +25 KIN, +150 health, +0.3 move speed. Damaging an enemy Voyager gives +0.5 move speed for 2 s. Wake Coil (1500 g): +50 NRG, +0.25 move speed. Ability damage to an enemy Voyager gives +20% move speed for 1.5 s. Ghost Vane (1600 g): +35 KIN, +10 kinetic pen, +0.3 move speed. Takedowns give +0.8 move speed for 3 s. Inertia Plating (1600 g): +300 health, +20 Kinetic Resist, +0.25 move speed. Moving builds up to +0.6 move speed over 3 s. Your next hit at full speed slows the target 40% for 1 s and resets it. Charge Beacon (1550 g): +250 health, +15 ability haste, +0.25 move speed. Active (Z or X): you and allied Voyagers within 8 m get +40% move speed for 4 s. 90 s cooldown.",
-				"More enchanter items: Clarity Relay (1650 g): +35 NRG, +15 ability haste, +8% heal and shield power, +1.5 mana regen. Active (Z or X): cleanses stuns, roots, slows, silences and grounds from you and allied Voyagers within 7 m, plus +20% tenacity for 2 s. 90 s cooldown. Sanctum Lens (1600 g): +40 NRG, +15% heal and shield power, +1 mana regen. Your heals and shields on allies below 40% health are 20% stronger. Harmonic Conduit (1550 g): +35 NRG, +10% heal and shield power, +10 ability haste. Your heals and shields on an ally give them +20% attack speed and 15 (+10% NRG) energy damage on hit for 3 s. Overflow Vessel (1500 g): +30 NRG, +200 health, +10% heal and shield power. Healing past an ally's max health becomes a shield worth 50% of the excess for 3 s (up to 150 + 20% NRG). Anchor Bond (1450 g): +200 health, +15 ability haste, +8% heal and shield power. The ally you last healed or shielded gets +10 Kinetic Resist, +10 Energy Resist and +10% tenacity while within 8 m of you. Resonant Chime (1500 g): +40 NRG, +20 ability haste, +1.5 mana regen. Healing or shielding an ally refunds 10% of the ability's mana cost and cuts your other basic cooldowns by 0.5 s (once every 2 s). Starlight Censer (1550 g): +45 NRG, +10 ability haste, +8% heal and shield power. Your damaging abilities mark enemy Voyagers for 3 s. Allies who hit a marked enemy heal 10 (+5% NRG), once each per mark. Mender Pylon (1600 g): +35 NRG, +150 health, +15 ability haste. Active (Z or X): places a pylon up to 8 m away for 4 s. Allied Voyagers within 4 m regenerate 2% max health per second. 80 s cooldown.",
-				"More tank items: Recovery Matrix (1500 g): +350 health, +2 health regen. After 6 s without taking damage, regenerate 2% max health per second. The higher of this and Drydock's Running Repairs applies. Leech Furnace (1750 g): +300 health, +20 Kinetic Resist, +20 Energy Resist. In combat, enemies within 3.5 m take 10 (+1.5% bonus health) energy damage per second; you heal 60% of what Voyagers take. Minions take double. Frostbound Hull (1650 g): +300 health, +45 Kinetic Resist. Enemy Voyagers whose basic attacks hit you lose 20% attack speed for 2 s. Gravlock Bulwark (1700 g): +300 health, +25 Kinetic Resist, +20 Energy Resist. When you slow an enemy, they are also grounded (no dashes or blinks) for 0.5 s, at most once every 6 s each. Unyielding Core (1550 g): +350 health, +20 Energy Resist, +20% tenacity. When you're stunned or rooted, gain +15 Kinetic Resist and +15 Energy Resist for 3 s. Colossus Frame (1800 g): +450 health, +15 ability haste, +6% max health. Basic attacks deal 2% of your max health as bonus energy damage on hit. Reactive Ablative (1600 g): +250 health, +25 Kinetic Resist, +25 Energy Resist. Taking 400 damage from Voyagers within 3 s releases a pulse: 60 (+8% bonus health) energy damage within 3.5 m, 30% slow for 1.5 s. 10 s cooldown. Lattice Bastion (1650 g): +250 health, +20 Kinetic Resist, +20 Energy Resist. Aura: allied Voyagers within 6 m get +8 Kinetic Resist and +8 Energy Resist.",
-				"More assassin items: Cutthroat Edge (1650 g): +40 KIN, +15 kinetic pen. Your first hit on an enemy Voyager you haven't damaged in 4 s deals +60 (+20% bonus KIN) kinetic damage. Reaper Coil (1700 g): +35 KIN, +15 ability haste. Takedowns refund 40% of your basic ability cooldowns. Nightfall Shard (1700 g): +65 NRG, +12 energy pen. Hitting an enemy Voyager with two different abilities within 2 s deals 50 (+25% NRG) bonus energy damage. 8 s cooldown. Bailout Harness (1600 g): +30 KIN, +12 kinetic pen, +150 health. Dropping below 35% health removes slows and gives +60% move speed for 1 s. 45 s cooldown. Coup Blade (1750 g): +40 KIN, +10% kinetic pen. Deal up to 20% more damage to enemy Voyagers based on their missing health (the full bonus at 20% health or less). Phase Blinker (1650 g): +35 KIN, +10 ability haste. Active (Z or X): blink 4 m toward the cursor. 60 s cooldown.",
-				"Forge Cores: once all six item slots hold completed items, the shop sells Forge Cores (500 g, +50 g for each one you buy). Each offers two random stats (Kinetic, Energy, Hull, Bulwark, Tempo, Servo, Stride, Vamp, Precision or Grit); pick one and keep it for the match. Offers have a 15% chance to be Overcharged (1.5x). No reroll, no slot, up to 5 picks per stat. Bots buy and pick them too.",
-				"Interceptor Harness reworked into a Warden and Engage item: now 1550 g (Hull Mesh, Faraday Weave, Tempo Chip) with +250 health, +20 Kinetic Resist, +20 Energy Resist and +10 ability haste; it no longer gives heal and shield power. The dash still redirects 40% of the ally's damage to you, and now also slows enemies where you land by 30% for 1.5 s and gives +10 Kinetic Resist and +10 Energy Resist per enemy Voyager nearby (up to 3) for 3 s."
-			]
-		},
-		{
-			"build": "10e7b68",
-			"date": "2026-11-30",
-			"commit": "10e7b68",
-			"title": "Bots draft with what they learned from bot-vs-bot games",
-			"notes": [
-				"In the online draft, bots now pick with a policy learned from bot-vs-bot sims on DEV: they favor Voyagers that have been winning, Voyagers that pair well with their team's picks, and Voyagers that have done well against the enemy picks so far.",
-				"Every Voyager can still be picked: a small share of the odds is always spread over everyone. Bots still sometimes complete a pair bond first.",
-				"The learned weights come from the bot sims and are refreshed as more games are played."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Practice Range dummies count as enemy Voyagers for passives",
-			"notes": [
-				"Fixed: in the Practice Range, Accretor's Accrete never dropped debris, because the dummies never used an ability. Every dummy now has Training Bolt, an energy skillshot (40 damage, 10 m, 3 s cooldown). The dummy that fights back always fires it at you, and the new Dummies Cast At You checkbox makes every dummy fire it while you're within 10 m.",
-				"Fixed: a hit that would kill a Practice Range dummy now counts as a takedown, so takedown passives, resets and relics work (for example Null's cooldown refund). The dummy still refills instead of dying.",
-				"Practice Range: passives that react to enemy abilities or energy damage (Accretor's Accrete, Albedo's reflect) now work against the dummies, and ability-hit passives like Flashpoint's Residual Heat are covered by a test. Passives that need an enemy to dash (Gyre) still need an enemy bot."
-			]
-		},
-		{
-			"build": "camera-controls",
-			"date": "2026-11-30",
-			"commit": "camera-controls",
-			"title": "New camera controls, each switchable in Settings",
-			"notes": [
-				"New: hold Alt + 1-4 to look at each ally; let go to look back. The keys are under Camera in Key Bindings.",
-				"New: your allies' portraits, with health bars, sit in a row above the minimap. Settings > Camera > Portrait Position moves them to a column on the left or right edge of the screen instead. Hold left-click on one to look at that ally. A portrait pulses red while that ally is in trouble (under 35% health and taking damage).",
-				"New: an arrow on the screen edge points to each ally in trouble who is off screen.",
-				"New: while you channel a base teleport or Relay Transit, the camera shows where you will land.",
-				"New, off by default: hold Backspace to look at the newest alert (a team ping or an ally in trouble).",
-				"New, off by default: Smooth Camera Return makes the camera glide back to your Voyager after a teleport, respawn or long jump, or when you stop looking elsewhere, instead of snapping.",
-				"Settings (F10) > Camera has a checkbox for each of these, saved with your display settings: Ally Camera Keys, Ally Portraits, Jump To Alert, Smooth Camera Return, Off-Screen Ally Arrows and Teleport Landing Preview.",
-				"Client only: the network protocol is unchanged, so this build plays with the current DEV server."
-			]
-		},
-		{
-			"build": "replay-downloads",
-			"date": "2026-11-30",
-			"commit": "replay-downloads",
-			"title": "Record your hosted games, and download replays from the DEV server",
-			"notes": [
-				"Multiplayer has a new \"Record Replays Of Hosted Games\" checkbox under Host Game. Every match you host is saved to your replays folder, and the setting is remembered.",
-				"Multiplayer > Replays has a \"Get Replays From The DEV Server\" button. It downloads the cloud DEV server's newest 20 recorded matches that you don't have yet, then lists them.",
-				"The cloud DEV server now records every match and keeps the newest 200.",
-				"Server options: --replay-share serves the replays folder for download over TCP on the game's port number. Only replay files are served, never the match still being recorded. --replay-keep=N deletes the oldest past N (default 200).",
-				"The network protocol is unchanged, so this build plays with the current DEV server."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Relay Prime gets a real edge, and the Relay gets its own floor",
-			"notes": [
-				"Bug fix: nothing on Relay Prime can end up in the dead space past the edge of the map anymore. Walking, dashes, blinks, leaps, knockbacks, pulls and swaps all stop at the edge (a blink aimed past it lands at the nearest point inside), and every unit is checked every frame on the server too, so online players can't leave either. Bots, minions and monsters path as before.",
-				"Bug fix: leaps (like Parsec Jump) aimed past the edge now land at the edge instead of outside.",
-				"Map: Relay Prime's rim is now a tall plated wall with a glowing line along its foot and lit pylons, standing exactly where movement stops, so you can see the edge at any zoom.",
-				"Map: the Relay gate arena has its own violet Relay floor (rings, spokes and a pulse running out from the middle, darker toward the rim) and a raised glowing lip round all four sides. The exit portals are still the way out.",
-				"Map: the Relay gate pit on Relay Prime uses the same Relay floor and has a raised glowing hex lip, so it no longer looks like lane or jungle deck. Visual only: you walk in and out as before.",
-				"Map: the Relay gate arena sits a little further off the map's corner, so a move aimed just past that corner can no longer land you in the arena."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Two new anti-heal items",
-			"notes": [
-				"New item: Razorwire Plating (1500 gold, Hull Mesh + Flak Vest): +200 health, +40 Kinetic Resist. When an enemy Voyager's basic attack hits you, they take 10 + 10% of your bonus Kinetic Resist as kinetic damage and are wounded (40% less healing for 3 s), before their lifesteal heals them. Stunning an enemy Voyager wounds them 60% for 3 s. A tank's own answer to lifesteal.",
-				"New item: Quarantine Field (1500 gold, Focus Matrix + Vital Cell): +150 health, +25 NRG, +15 ability haste, +8% heal and shield power. Active (Z or X): a 6 m field at a spot within 10 m for 4 s; enemy Voyagers inside are wounded 50%, lasting 1 s after they leave. 90 s cooldown. The first anti-heal for enchanters and wardens.",
-				"Bots: when two or more enemy Voyagers heal (lifesteal, drains or heals), tank and engage bots buy Razorwire Plating instead of Reservoir Plating, and enchanter bots buy Quarantine Field instead of Stasis Projector. Bots now use Quarantine Field on enemy Voyagers in a fight."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Leaving a match",
-			"notes": [
-				"Fix: Leave could fail online and leave you stuck in the match, unable to move, if the game's files were replaced while it was running (a new build copied over the one you were playing). The main menu is now loaded when the match starts, and if it still can't be loaded, Leave keeps you connected and in control and tells you to restart the game.",
-				"New: the Esc menu in a match has Leave Match, Quit To Desktop and Stay. Quit To Desktop disconnects you and closes the game in one click, online or offline."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Lyra is now Cadence",
-			"notes": [
-				"Rename: the enchanter Voyager Lyra is now called Cadence. Her kit, numbers, look and sounds are unchanged; the select screen, tooltips, Voyager browser, recommended builds, pair bonds (Duet, Measured Tempo), lore and bots all use the new name.",
-				"Online: the network protocol moves to version 58, so update the game to join DEV matches."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "DEV server in the cloud",
-			"notes": [
-				"New: DEV now has its own server online, so you can play it without the host's PC being on. The Multiplayer screen starts filled in with its address (64.177.120.206, port 7778); press Join. If you type a different address later, that one is remembered as before."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Fixes for the new DEV Voyagers",
-			"notes": [
-				"Fix: Photon, Albedo and Mirage abilities (Mirror, Mirror Step, the laser, Mirror Plate, the domes and Decoy) now have a fallback cast sound.",
-				"Fix: Albedo's Flash and White Out deal energy damage, so they now scale with NRG (Flash +30% NRG, White Out +40% NRG).",
-				"Balance: Albedo's base Energy Resist is 32, like every other Tank (was 34).",
-				"Fix: Photon, Albedo, Mirage, Sable, Ferrite and Redshift portraits now have the same glow and backdrop as the rest of the roster."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Three new Voyagers: Sable, Ferrite and Redshift",
-			"notes": [
-				"New Voyager: Sable, The Night Watch (Halcyon assassin). Passive Mark: her abilities mark enemies for 6 s; her next hit on an enemy with three marks bursts them for 60 (+6 a level) +60% KIN kinetic damage. Q Cut: a short blade arc. W Throw: a thrown blade skillshot. E Step: dash onto a marked enemy near the cursor and add a mark on arrival. R Dead of Night: every marked enemy within 10 m takes damage for each mark on them, and marks stop running out while it plays.",
-				"New Voyager: Ferrite, The Iron Hull (Kestrel engage). Passive Ferrous Skin: his abilities magnetize enemies for 4 s, and he gains 2 Kinetic Resist and Energy Resist for each enemy Voyager within 6 m (up to 10). Q Ore Throw: an energy skillshot that magnetizes. W Polarity Shield: a shield; magnetized enemies who hit him while it holds are slowed 25% for 1.5 s. E Rail Slide: dash onto a magnetized enemy within 10 m. R Slam: after 0.5 s, stuns magnetized enemies in 8 m for 0.75 s and deals 150/250/350 +60% NRG energy damage to them only.",
-				"New Voyager: Redshift, The Afterimage (Drifter assassin). Passive Lag: every dash leaves an afterimage where she started for 1.5 s; it looks like her and wastes the first enemy hit on it, then pops. Q Slip: dash 4 m and cut everything on the path; resets on a takedown. W Blur: 35/40/45% move speed for 2 s. E Recall Image: swap places with her afterimage. R Light Delay: mark an enemy; 2 s later they take 150/250/350 +120% bonus KIN kinetic damage, +30% for each Slip that hit them meanwhile.",
-				"Kit changes from the roadmap: Sable's R is named Dead of Night (Wane already has Nightfall), and Step marks on arrival instead of dealing damage. Ferrous Skin gives both Kinetic Resist and Energy Resist. Redshift's Blur is plain move speed, since Voyagers already walk through units. Bots aren't fooled by afterimages, though bots and towers may still shoot them.",
-				"Each of the three has its own model, four cast animations, a death animation, ability effects, sounds, icons, a portrait, talents, item builds and bot play, and all of it works online. New status looks: Night-marked (pips over the target) and Magnetized.",
-				"Bug fix: Sable, Ferrite and Redshift's abilities have a fallback cast sound (used when a Voyager's own sound is missing), like every other ability.",
-				"Bug fix: ability tooltips no longer show the bonus Kinetic ratio twice (for example \"+90% bonus KIN +90% bonus KIN\" on Sable's Cut).",
-				"Network protocol 55: DEV servers and clients must both be this build."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "New Voyagers: Photon, Albedo and Mirage",
-			"notes": [
-				"Photon (Marksman) joins DEV: Place Mirror sets up to two mirrors, Focus speeds up attacks and makes every auto bounce off a mirror, Lightstep teleports to a mirror, and Laser fires a long beam after a short telegraph that splits at every mirror it passes. Passive Reflection: autos that pass a mirror bounce half their damage to a nearby enemy.",
-				"Albedo (Tank) joins DEV: Flash blinds a cone (sight drops to 2 m), Mirror Plate sends skillshots back at whoever cast them, Step In dashes to an ally and shields you both, and White Out raises a dome that blinds and slows enemies inside. Passive Reflect: returns 10% of the energy damage Albedo takes.",
-				"Mirage (Enchanter) joins DEV: Heat Haze shields an ally, Double sends out a decoy copy that walks like you, Fade speeds you up and lets skillshots pass through you, and Oasis hides allies inside from enemies outside while healing them. Passive Shimmer: once a minute per ally, a hit that would kill an ally leaves them at 1 health, briefly unseen, and leaves a decoy behind.",
-				"Kit changes from the planned versions: Albedo's Mirror Plate also gives a small shield, White Out now deals damage and slows as well as blinding, and Mirage's Fade lets skillshots pass through her (the game has no unit collision to walk through). Shimmer leaves the ally at 1 health and hides them for a second instead of making them fully invulnerable.",
-				"New status looks: Focused (gold shimmer), Reflecting (white mirror sheen), Ghosted (violet haze) and Veiled (faint pale outline).",
-				"All three have their own models, cast and death animations, sounds, ability icons, portraits, item builds and bot play, and their mirrors, beams, domes and decoys show for everyone online."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "New Voyagers in DEV: Capcom, Accretor and Rover",
-			"notes": [
-				"Capcom (Enchanter, Supply Drops): Drop Crate calls a crate onto the ground that any ally can open: Manifest cycles the next one between Heal, Shield and Speed, shown in a tab under the passive icon. Comms Burst is a piercing line that damages and silences. Ground Track gives Capcom and nearby allies +3 m sight for 5 s. Resupply drops all three crates around Capcom at double strength.",
-				"Accretor (Tank, Pickups): Accrete knocks a piece of debris loose whenever an enemy ability hits Accretor or an ally near it; walking over it (or pulling it in with Gather) adds a shield of 3% max health, stacking up to 6 pieces. Gather drags its debris back, hitting enemies in the way. Dense adds Kinetic Resist and Energy Resist for 3 s. Roll rams forward and knocks enemies back. Core Collapse pulls everyone nearby in and stuns them.",
-				"Rover (Tank, Momentum): Treads builds up to +25 Kinetic Resist and Energy Resist while moving and fades when standing still. Ram drives forward and knocks enemies aside. Dust Cloud leaves a slowing cloud. Tow Cable hooks an enemy and drags it in. Drill Anchor roots Rover and every enemy around it, and Rover takes 30% less damage while anchored.",
-				"Kit changes from the roadmap dossier: Accretor's Roll and Rover's Tow Cable now also deal damage (Roll 40 + 20 per rank + 2% max health, Tow Cable 40 + 20 per rank + 30% NRG), and Resupply's crates land 3.2 m out so Capcom doesn't pick them all up at once.",
-				"All three have their own model, cast animations for every ability, a death fall, sounds, ability icons, portraits, talents, recommended builds and bot play. Crates, debris and the new effects show online too.",
-				"New shared systems other Voyagers can reuse: ground pickups (crates and debris), rams that knock aside, anchors, and team sight boosts."
-			]
-		},
-		{
-			"build": "spectate-tools",
-			"date": "2026-11-30",
-			"commit": "spectate-tools",
-			"title": "Broadcast tools for spectators, replays and spectator delay",
-			"notes": [
-				"Auto director (O while spectating): the camera follows the Voyager in the biggest fight and cuts to another fight only once the shot has run a few seconds and the new one is clearly bigger. Picking a Voyager or panning takes the camera back.",
-				"Gold graph (I while spectating): the net worth lead over the match, one line in 5v5 and each team against the average in 3v3v3.",
-				"U hides the whole spectator HUD for a clean broadcast shot, and U again brings it back.",
-				"Replays: servers started with --record save every match as a .rrep file. Multiplayer > Replays lists them and plays one in the spectator view with every spectator tool. K pauses, [ and ] change the speed from 0.25x to 8x. There's no rewind yet.",
-				"Spectator delay: --spectator-delay=SECONDS makes spectators watch the match that many seconds late, so a stream can't give a team away. The lobby and draft are not delayed.",
-				"Needs the protocol 47 DEV server (the same one as the animation update): DEV servers and clients must both be this build or newer."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "New Voyagers in DEV: Comet, Magnetar and Meridian",
-			"notes": [
-				"Comet, The Long Tail (engage, melee): Ice Shard chills a line, Frost Shell shields and pulses a chill when it ends, Tail Spin throws nearby enemies back, and Long Burn charges across the fight, stunning the first enemy Voyager it reaches and freezing the path behind it so enemies crossing it are slowed. Passive Coma: moving 3 s in a straight line builds frost, and your next ability slows 25% more.",
-				"Magnetar, Field Lines (control mage): Field Line leaves a slowing line where the shot traveled, Repulse pushes divers off, Attract grabs every enemy in an area and drags them together, and Neutron Core pulls a whole fight inward before it detonates. Passive Flux: each ability that hits an enemy Voyager adds a stack; at 4 your next hit yanks the target 1.5 m toward you for bonus energy damage.",
-				"Meridian, Routes (warden): Draw Route gives allies standing on it less damage taken, Waypoint drops a marker you can recast to jump back to, Fence stops enemy dashes (blinks and shots still pass), and Prime Meridian draws a long line that cleanses and shields allies who cross it and slows enemies on it. Passive Mapped: allies on Meridian's routes move 15% faster.",
-				"All three have their own model, idle, walk, attack and death animations, a cast animation for each ability, sounds, icons, portraits, talents, recommended builds and bot support, and their lines, fences, markers and frost show online.",
-				"Kit changes from the roadmap: Long Burn now deals 120/180/240 (+50% NRG) to the first Voyager it hits and stops there. Flux stacks come only from enemy Voyager hits (one per cast) and last 12 s. Neutron Core's 6 m core is a 3 m radius and drags like Monolith's Singularity. Coma gives an ability with no slow a 25% slow for 1.5 s. Frost Shell's chill pulses when its 3 s end, even if the shield broke early. Prime Meridian shields for 120/200/280 (+50% NRG) for 3 s and its slow lingers 1 s. Draw Route's damage cut is 10/12/14/16%.",
-				"Bug fix: an area ability that deals no damage (such as Attract) no longer says \"for 0 damage\" in its tooltip."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Death animations, and a separate animation for every ability of the nine DEV Voyagers",
-			"notes": [
-				"Voyagers now fall when they die instead of vanishing: the body stays on screen for about 1.6 s while it collapses and its glow fades out, with the health bar and name hidden, then disappears until respawn. It plays online too when the server reports the death.",
-				"Wane, Vigil, Hush, Spall, Crucible, Goobler, Lodestar, Corvid and Drydock each have four different cast animations, one per ability: for example Wane throws Lightless Bolt, kneels to pour Umbra Pool, folds away on Starfall Step and raises both arms for Nightfall. Other players see them online as well.",
-				"Each of the nine falls in its own way (backward, forward, sideways, to the knees, crumpling or spun round)."
-			]
-		},
-		{
-			"build": "13fb958",
-			"date": "2026-11-30",
-			"commit": "13fb958",
-			"title": "Tournaments and scrims: tournament draft, team names, best-of series, pauses and referees",
-			"notes": [
-				"Tournament draft: one ban at a time that everyone sees, in two phases around the picks (5v5: bans A B A B A B, picks A, B B, A A, B, bans B A B A, picks B, A A, B).",
-				"The lobby has a competition row: draft format, best of 1, 3 or 5 with the series score, and team names that replace Blue, Red and Green everywhere in the match.",
-				"F9 pauses a tournament match for your team: 3 pauses and 5 minutes a team per game. The world and clock freeze; the pausing team resumes at any time, the other team after 30 s, with a 3 s countdown.",
-				"Servers can have a password (new Password field on the Multiplayer screen) and an admin password that makes you a referee: change every setting, start, and pause or resume at any time.",
-				"Every finished match is saved as a JSON file with the teams, draft, winner, series score and every player's stats, for brackets and stats sites.",
-				"Server options: --tournament, --series=3, --team-names=A,B, --password, --admin-password, --pauses, --results-dir.",
-				"Network protocol 46: DEV servers and clients must both be this build."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Floating combat text and a gold popup on every last hit",
-			"notes": [
-				"New: damage numbers. Your hits show a number over the target, colored by damage type: Kinetic orange, Energy violet, true damage white. Crits are bigger and end in \"!\".",
-				"New: damage you take shows in red (\"-120\") beside your Voyager, and heals and shields you give or get show as green \"+N\" and pale blue \"[+N]\".",
-				"New: \"+N gold\" pops over anything you last hit (minions, monsters and objectives, wards, pets, Voyagers and structures) with a new coin sound, so every last hit is easy to see and hear. A Voyager takedown shows the kill gold and any bounty together.",
-				"Teamfights stay readable: you only see numbers for damage you deal or take and heals or shields you're part of. Fast hits on the same target add up into one number, and at most 24 numbers are on screen at once. Other players' crits keep their flash and sound but no longer draw a number.",
-				"Settings (F10) has a new Combat text section: turn Damage Numbers and Gold On Last Hits on or off. The coin sound plays either way (Interface volume).",
-				"Works online: the server sends each player only their own numbers."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"title": "Mana items for Kinetic, Energy and tank builds",
-			"notes": [
-				"New item: Coolant Loop (component, 300 gold): +1.0 mana/s. The first component that only adds mana regen.",
-				"New item: Charged Edge (advanced, 800 gold, Vibro Knife + Charge Cell): +15 KIN, +250 mana.",
-				"New item: Reactor Loop (advanced, 800 gold, Flux Cell + Coolant Loop): +20 NRG, +1.2 mana/s.",
-				"New item: Arc Driver (completed, 1450 gold, Charged Edge + Tempo Chip): +30 KIN, +350 mana, +15 ability haste. A mana pool for Kinetic Voyagers who cast a lot.",
-				"New item: Thermal Cutter (completed, 1400 gold, Breach Knife + Coolant Loop): +20 KIN, +200 health, +2.0 mana/s. For Kinetic Voyagers who cast through long fights.",
-				"New item: Coolant Halo (completed, 1350 gold, Reactor Loop + Coolant Loop): +45 NRG, +3.0 mana/s, the most mana regen of any item.",
-				"New item: Reservoir Plating (completed, 1350 gold, Vital Cell + Charge Cell + Flak Vest): +250 health, +20 Kinetic Resist, +300 mana. For Tanks and Engage Voyagers.",
-				"Bots: Tank and Engage bots buy Reservoir Plating, Fighter bots Thermal Cutter (instead of Riot Gauntlet) and Assassin bots Arc Driver (instead of Cycle Edge).",
-				"Recommended builds: Vesper, Beepis, Kite and Glass suggest Arc Driver; Shear and Coil suggest Thermal Cutter; Rime, Drydock, Monolith and Regolith suggest Reservoir Plating; Flashpoint, Ion, Lumen and Lodestar have a path with Coolant Halo instead of Fusion Lattice."
-			]
-		},
-		{
-			"date": "2026-11-30",
-			"commit": "monolith-rework",
-			"title": "Monolith rework: Gravity Hook, pulling Grav Well, bursting Mass Shell and a dragging Singularity",
-			"notes": [
-				"Monolith, Dense Core (passive): keeps its bonus Kinetic Resist, Energy Resist and health, and adds Event Horizon: enemies (not structures) within 2.5 m of Monolith are slowed by 10% while they stay there.",
-				"Monolith, Q, Grav Well: when it lands, every enemy it hits is now pulled up to 1.5 m in toward Monolith. Slow 40% to 35%. Damage, cooldown and cost (35 mana) unchanged. New stamp animation and sound, and the icon shows the pull.",
-				"Monolith, W, Mass Shell: when the shield runs out on its own, what's left of it bursts for 30% of that amount as energy damage to enemies within 3 m. A shield that was fully broken doesn't burst. Shield, cooldown and cost (55 mana) unchanged. New plate-lock animation and cast effect, a hexagonal burst effect and its own burst sound.",
-				"Monolith, E: Displacement is replaced by Gravity Hook. Monolith pulls every enemy within 4 m in to melee range, dealing 50 (+20 per rank) + 30% NRG energy damage and slowing them 30% for 1 s, so Grav Well always lands after it. Cooldown 14 s (-0.5 s per rank), 55 mana (unchanged). New animation, collapsing-ring effect, sound and icon.",
-				"Monolith, R, Singularity: goes off after 1 s (was 1.5 s), and while it charges it drags enemies inside toward its center at 2.4 m/s, so they can't simply walk out from the middle (from near the rim they still can). Stun, damage, range and cost (100 mana) unchanged. New charge animation, spiral drag effect, sound and icon.",
-				"Monolith's full Q, W, E and R still costs 245 mana, 52% of his level 6 pool after the mana rebalance.",
-				"Monolith talents: Inversion is now Deep Hook (Gravity Hook reaches and pulls 1.5 m farther). Event Push is now Tidal Lock (Gravity Hook stuns for 0.5 s). Collapse makes Singularity go off 0.4 s sooner (was 0.6 s, since the base charge is shorter now).",
-				"Monolith bots use Gravity Hook only on enemy Voyagers 2.5 m or more away (not on minions), then follow with Grav Well. Monolith's Voyager select description and README row match the new kit.",
-				"Online: the pulls, the Singularity drag, the animations, effects and sounds all show for every player, including Mass Shell's burst sound. Protocol version 43 on DEV."
-			]
-		},
-		{
-			"build": "PR 208",
-			"date": "2026-11-29",
-			"commit": "coil-rework",
-			"title": "Coil rework from main: Polarity charges, Magnet Spin and Polar Slam",
-			"notes": [
-				"Coil, Polarity (passive): no longer shields Coil every 3rd attack. Each auto-attack on a unit (minions and monsters too, not structures) now adds a charge, up to 5. Charges last 4 s and every attack refreshes them. Once Coil has 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level) + 20% KIN energy damage. The HUD passive icon shows the charge count and a timer bar, Coil sparks while fully charged, and each shock arcs lightning through the crowd with its own zap sound.",
-				"Coil, Q: Magnet Grab is replaced by Magnet Spin. Coil spins, hitting every enemy within 2.5 m for 50 (+25 per rank) + 50% KIN kinetic damage and slowing them 35% for 1.5 s. Cooldown 9 s (-0.5 s per rank), 45 mana. New spin animation, effect, sound and icon.",
-				"Coil, W: Repel is replaced by Polar Slam. Coil slams the ground: after 0.25 s, enemies within 2.5 m take 45 (+15 per rank) + 40% KIN kinetic damage and are stunned for 0.75 s. Coil gets a shield of 60 (+25 per rank) + 8% of bonus health for 2.5 s on cast, so it outlasts the stun. Cooldown 12 s (-0.5 s per rank), 45 mana. New slam animation, effect, sound and icon.",
-				"Coil, E: Charged Fist resets Coil's attack timer, so the empowered punch comes out at once (it already did; the tooltip now says so for every empowered attack). R Magnetic Collapse is unchanged.",
-				"Coil talents: Overcharged Grab is now Overcharged Spin (Magnet Spin stuns for 0.5 s). Long Cable is now Wide Spin (Magnet Spin reaches 1 m farther). Attract now makes Polar Slam pull every enemy within 4 m in to Coil before it lands. Shock Repel is now Shock Slam (Polar Slam stuns 0.25 s longer).",
-				"Coil bots spin when enemies are within 2.5 m and slam when an enemy Voyager is within 2 m. Coil's lore, kit text, suggested builds (Grab tank is now Slam tank) and README row match the new kit.",
-				"Online: Coil's charges, spark look, spin and slam animations, effects and sounds all show for every player. Other players' Voyagers now play their cast animations online too. Protocol version 42 on DEV. On DEV, other players see Coil's spark look from its first shock, since DEV has no status bit left for it."
-			]
-		},
-		{
-			"build": "ff6c22f",
-			"date": "2026-11-29",
-			"commit": "ff6c22f",
-			"title": "Ion: new Static Fan cone and Ion Storm wave ultimate",
-			"notes": [
-				"Ion, Static Fan (new E, replaces Phase Hop): an instant 60-degree cone, 6 m long, in front of Ion. 80 (+40 per rank) + 60% NRG energy damage to every enemy in it. 50 mana, 10 s cooldown (0.5 s less per rank). Its own crackling fan effect, sound and icon.",
-				"Ion, Ion Storm (new ultimate, replaces Blackout): a 6 m wide wall of static that rolls 14 m forward at 8 m/s and passes through enemies, hitting each once for 200 / 300 / 400 + 60% NRG energy damage and slowing them 99% for 1 s. No silence. 100 mana, 90 / 80 / 70 s cooldown. Its own wave effect with a team-colored band and ground streak, a rolling static sound and a new icon.",
-				"Ion talents: Wide Fan (level 20, replaces Double Hop) widens Static Fan to 90 degrees. Static Shield (level 20, replaces Phase Shield) shields Ion for 4% of max health for each enemy Voyager Static Fan hits. Dead Air (level 25, replaces Total Blackout) makes Ion Storm's slow last 0.5 s longer. Grid Collapse (level 25) now makes the wave 2 m wider and travel 4 m farther.",
-				"Bots aim Static Fan at enemies in reach and lead Ion Storm at enemy Voyagers or groups. Ion's suggested builds no longer mention Phase Hop or Blackout; Slippery mage is now Sturdy mage.",
-				"Both new abilities play their effects and sounds in online matches. DEV online version 40: DEV clients and the DEV server must update together.",
-				"Slows can now reach 99% (the cap was 90%)."
-			]
-		},
-		{
-			"build": "e3160a8",
-			"date": "2026-11-29",
-			"commit": "e3160a8",
-			"title": "Reworked Voyagers look and sound new: Chorus's chords, Ballast's cleave and root, Corvid's pop, Keel's new kit",
-			"notes": [
-				"Chorus, Harmonics: Resonance rolls a blue ring out as far as it shields and closes a hex shell over Chorus, with a bright chord. Dissonance is a jagged pink pulse out to 4 m with a sour buzz. New Harmonics icon showing both chords.",
-				"Chorus, Broadcast: each ally it cleanses gets a white column and a glassy chime as the crowd control lifts off.",
-				"Ballast, Second Haul: the cleave shows a ring around the target and a heal glow on Ballast, with a heavy swing sound. Ballast Plating's root has its own strap-and-clank sound. New icons for Second Haul and Ballast Plating.",
-				"Corvid, Flock Mark: the pop bursts on the target and folds back over Corvid as a shield, with its own sound. A takedown that resets Scatter flashes on Corvid and chirps.",
-				"Lumen, Halo Field and Keel, Last Line: the bonus Kinetic Resist and Energy Resist show as hex plates locking on.",
-				"Keel: new sounds for Tow Cable, Brace and Last Line, a horn hail when Full Escort hands off its speed and shield (with a wake line to the ally), a heavy thump when Anchor Drop knocks enemies up, and a dash trail on Brace. New icons for Full Escort, Tow Cable, Brace and Last Line.",
-				"Online: all of these effects and sounds also play in online matches.",
-				"Network protocol 39: update the DEV client and server together."
-			]
-		},
-		{
-			"build": "a0844f9",
-			"date": "2026-11-29",
-			"commit": "a0844f9",
-			"title": "Corvid escapes after the kill: takedowns reset Scatter, a bigger Scatter and a Flock Mark shield",
-			"notes": [
-				"Corvid, Scatter: a takedown on an enemy Voyager now resets its cooldown. Lasts 1.5 / 1.6 / 1.7 / 1.8 s (was 1.0 / 1.1 / 1.2 / 1.3 s) and moves Corvid 60% faster (was 40%).",
-				"Corvid, Flock Mark: popping the drones also shields Corvid for the pop's damage for 2 s.",
-				"Corvid: Kinetic 60 → 64, attack speed 0.68 → 0.70."
-			]
-		},
-		{
-			"build": "34c8b56",
-			"date": "2026-11-29",
-			"commit": "34c8b56",
-			"title": "Ballast reworked: a cleaving Second Haul, a rooting Ballast Plating and resist scaling",
-			"notes": [
-				"Ballast, Second Haul: every 4th auto-attack now also hits every enemy within 1.5 m of the target, and heals Ballast once for each enemy it hits (same heal as before: 20 + 6 per level + 1% max health).",
-				"Ballast, Heave: damage also grows with 40% of bonus Kinetic Resist and Energy Resist.",
-				"Ballast, Ballast Plating: the shield also grows with 60% of bonus Kinetic Resist and Energy Resist. It now roots every enemy within 3 m for 0.75 s (they can't walk or dash, but can still attack and cast), and each enemy Voyager rooted gives Ballast +10 max health for the rest of the match.",
-				"Ballast, Jettison: damage also grows with 60% of bonus Kinetic Resist and Energy Resist.",
-				"Ballast: attack speed 0.60 → 0.65.",
-				"Ballast talents: Overboard (Jettison stuns for 1 s) is replaced by Full Throttle: Jettison also gives 40% move speed for 3 s."
-			]
-		},
-		{
-			"build": "7b83378",
-			"date": "2026-11-29",
-			"commit": "7b83378",
-			"title": "Chorus reworked: alternating Resonance and Dissonance chords, and an instant, cleansing Broadcast",
-			"notes": [
-				"Chorus, Harmonics (passive): no longer refunds mana. Chorus's casts now alternate between two chords. Resonance shields Chorus and allied Voyagers within 7 m for 3 s. Dissonance deals energy damage to enemy Voyagers within 4 m. Both are worth 30 (+7 per level) + 15% NRG. 2 s cooldown. The HUD shows which chord comes next under the passive icon, and while Dissonance is next everyone sees a pink ring around Chorus as wide as it reaches.",
-				"Chorus, Broadcast (ultimate): the map-wide heal now lands instantly instead of over 4 s, removes stuns, slows and silences from every ally it heals, and heals 25% more for each allied Voyager who is dead when it's cast. Cooldown 100 / 90 / 80 s (was 110 / 100 / 90).",
-				"Chorus: every ability costs 10 less mana (Uplink 35, Patch Note 60, Feedback 40, Broadcast 140).",
-				"Network protocol 36: update the DEV client and server together."
-			]
-		},
-		{
-			"build": "1a1cc79",
-			"date": "2026-11-29",
-			"commit": "1a1cc79",
-			"title": "New game logo on the main menu, and solid menu buttons",
-			"notes": [
-				"The main menu shows the new Ryan's Relay logo in place of the plain text title: Beepis inside a relay gate ring, sending the courier's three-note beep, beside the RYAN'S RELAY wordmark. It keeps the light glint and the fade-in on first launch, and the DEV client shows a small DEV BUILD tag under it.",
-				"Buttons and dropdowns in every menu and screen are now solid instead of see-through, with a thin border that lights up when you hover or select them, so their text stays easy to read over the animated menu background and the map."
-			]
-		},
-		{
-			"build": "7a1a7f9",
-			"date": "2026-11-29",
-			"commit": "7a1a7f9",
-			"title": "Smoother online play: the server no longer drops updates after a hitch, and runs lighter",
-			"notes": [
-				"Fix: online, after any hitch (loading into the match, a connection blip) the server no longer drops a share of position updates and your own gold, ranks and cooldowns for the next few seconds.",
-				"The server uses about 40% less processor time per tick and sends about a quarter less data per player. Spectators get the same savings.",
-				"A player whose game crashes or loses connection is handed to a bot after 10 seconds instead of 30.",
-				"Network protocol 35: update the DEV client and server together."
-			]
-		},
-		{
-			"build": "f751ba0",
-			"date": "2026-11-29",
-			"commit": "f751ba0",
-			"title": "Chorus's ultimate is now Broadcast, and Cordon's Tether Line is now Drag Line",
-			"notes": [
-				"Chorus: Crescendo is renamed Broadcast. It works the same, and the Fortissimo and Encore talents and Singularity Core text use the new name.",
-				"Cordon: Tether Line is renamed Drag Line. It works the same, and the Taut Line and Long Line talents use the new name.",
-				"Network protocol 34 (unchanged)."
-			]
-		},
-		{
-			"build": "3d031c3",
-			"date": "2026-11-29",
-			"commit": "3d031c3",
-			"title": "Bug fixes for online play, sounds online, walk cycles, and bots that finish their item paths",
-			"notes": [
-				"Fix: online, other units no longer stutter when packets arrive unevenly, and your own Voyager ignores tiny corrections.",
-				"Online attacks and abilities answer on your screen at once.",
-				"Fix: online, moving right after an attack's wind-up no longer cancels the hit.",
-				"Fix: online, your Voyager keeps the facing you gave it, swings at the server's attack speed, no longer shows refused casts as if they went off, and stops sliding after a dash.",
-				"Fix: online, every Voyager's casts and basic attacks play their sounds again.",
-				"Fix: clicks inside the shop no longer move your Voyager.",
-				"Fix: bots shop along their own Voyager's item paths and finish them (9 items no bot finished before).",
-				"Voyagers (and the Pickler) step in time with how far they actually walk.",
-				"DEV Voyagers get portraits on Voyager select.",
-				"Network protocol 34 (unchanged)."
-			]
-		},
-		{
-			"build": "21fb1ff",
-			"date": "2026-11-29",
-			"commit": "21fb1ff",
-			"title": "Null and Salvor buffs (DEV test)",
-			"notes": [
-				"Null: Event Void deals 160 (+80 per rank), up from 120 (+60). Fade's cooldown is 13 s, down from 16 s.",
-				"Salvor: Reel In deals 160 (+80 per rank), up from 120 (+60), and stuns for 0.75 s, up from 0.5 s. Hull Patch shields 140, up from 110.",
-				"Both had among the lowest win rates in 120 bot matches (about 31%). Testing them in DEV before they go to the main client."
-			]
-		},
-		{
-			"build": "fc61208",
-			"date": "2026-11-29",
-			"commit": "fc61208",
-			"title": "Snappier online play, and 24 new pair bonds",
-			"notes": [
-				"Online clicks feel instant: an attack order starts walking at once, casts turn you at once, and your ping shows bottom-left.",
-				"The online server runs at 60 ticks a second, so it answers orders sooner.",
-				"A lone player in the online lobby is always its leader.",
-				"24 new pair bonds: every main-roster Voyager now has at least two partners, weighted toward the weaker ones (Lumen, Ballast, Null, Bloom, Coil, Salvor, Keel, Ion, Regolith). All buffs; no existing numbers change.",
-				"Network protocol 34 (unchanged): DEV servers and clients must both be this build."
-			]
-		},
-		{
-			"build": "746bef7",
-			"date": "2026-11-29",
-			"commit": "746bef7",
-			"title": "F3 playtest notes, the mouse stays in the window, hover outline, and name plates that stack",
-			"notes": [
-				"Press F3 in a match to send a playtest note: type what happened and press Enter. A screenshot and your match details go with it. Esc cancels.",
-				"During a match the mouse stays inside the game window, windowed or fullscreen. Alt+Tab frees it.",
-				"The unit under your cursor gets a white outline, so you can see what a click will pick. Units hidden in fog are never outlined.",
-				"When two Voyagers stand together, their name plates stack instead of overlapping.",
-				"Online, the server goes back to the lobby when every player leaves a match.",
-				"DEV Voyager cards get their own pattern marks, so no two look alike; Lodestar's card is paler.",
-				"Network protocol 34: DEV servers and clients must both be this build."
-			]
-		},
-		{
-			"build": "f94d65c",
-			"date": "2026-11-29",
-			"commit": "f94d65c",
-			"title": "Spectate mode: watch online matches on Relay Prime, The Delta and The Spire",
-			"notes": [
-				"Multiplayer has a Spectate button next to Join. Spectators take no seat and can't give orders.",
-				"In the lobby, Spectate hands your seat to a bot and Play (or clicking a free seat) takes one back.",
-				"Spectators watch the draft as no team sees it: no hovers, and bans stay hidden until the ban turn ends.",
-				"In the match spectators see every unit with no fog. 1-9 and 0 (or click a name in the left list) follow a Voyager; Space, the arrow keys, WASD or the screen edge free the camera; V steps through all teams and then each team's own vision; Tab shows the scoreboard.",
-				"The followed Voyager's health, mana, score, gold and items show at the bottom. The post-game screen names the winning team.",
-				"Servers take up to 4 spectators (--max-spectators=N).",
-				"Network protocol 33: DEV servers and clients must both be this build."
-			]
-		},
-		{
-			"build": "535d5a8",
-			"date": "2026-11-29",
-			"commit": "535d5a8",
-			"title": "Ballast and Lumen buffs (DEV test)",
-			"notes": [
-				"Ballast: Jettison now stuns for 0.75 s where it lands, on top of its slow.",
-				"Lumen: Nanite Mend heals 90 at rank 1 (was 70); Halo Field shields 100 at rank 1 (was 80).",
-				"These two had the lowest win rates in 60 bot matches (21% each). Testing them in DEV before they go to the main client."
-			]
-		},
-		{
-			"build": "5eed993",
-			"date": "2026-11-29",
-			"commit": "5eed993",
-			"title": "DEV catches up with main: title-screen teamfights, clearer readability, post-game aces, smarter bots",
-			"notes": [
-				"The title screen plays looping bot teamfights, including a three-team fight on The Delta, in place of the still key art.",
-				"Readability: your own and allied Voyagers show as a team-colored silhouette through towers and walls; Voyager name plates draw above minion health bars and stay readable when zoomed out; unseen ground is darker, with a glowing line where your team's sight ends.",
-				"Voyager cards match their spell colors and carry a pattern mark.",
-				"Post-game: the MVP comes from the winning team, the losing side's best player gets an ACE badge, and there's a Gold earned column.",
-				"HUD fixes: the welcome line shows once, the controls reminder wraps and hides under the scoreboard, The Delta's scoreboard rows go Blue, Green, Red, and the hover card on select is smaller.",
-				"Team buffs and relics work online, and online effects behind walls and in clouds stay hidden until they come into view.",
-				"Bots dash in and shield during trades.",
-				"Network protocol 32: DEV servers and clients must both be this build."
-			]
-		},
-		{
-			"build": "3d8ae79",
-			"date": "2026-11-29",
-			"commit": "3d8ae79",
-			"title": "Lodestar, Corvid and Drydock join DEV",
-			"notes": [
-				"New Voyager: Lodestar (Enchanter). Starline shields the first ally it passes, Guiding Link tethers an ally for damage reduction and reels them in, Polaris Ward shields and clears slows, and North Star rushes allies to a beacon that stuns when it ends.",
-				"New Voyager: Corvid (Assassin). Flock Mark stacks drones on enemies and pops at three; Peck Swarm fires a three-drone fan, Scatter turns her into an untargetable drone cloud, Reform blinks onto a marked enemy, and Flock Strike makes three passes through one.",
-				"New Voyager: Drydock (Tank). Rivet Gun scales with his max health, Scaffold Wall stops enemy shots (not tower shots), Tow Clamp dashes in with a shield, and Dry Dock raises a ring that pushes enemies out and heals allies inside.",
-				"Fix: Jump Drive can't be cast while grounded.",
-				"Network protocol 31: DEV servers and clients must both be this build."
-			]
-		},
-		{
-			"build": "70256b6",
-			"date": "2026-11-29",
-			"commit": "70256b6",
-			"title": "Shop fixes, smarter bots and a Patch notes screen, and Fixation Brand gets its own status",
-			"notes": [
-				"Fixation Brand has its own status now: it no longer triggers Vigil's Fixation or wipes a teammate Vigil's mark.",
-				"Team pool gold stays the team's: Green can spend it, items bought from the pool sell back into the pool, and undo can't return an item whose sale gold is already spent.",
-				"Melee bots step in to cast and trade, and jungle bots stay in the jungle early instead of stalling at level 3.",
-				"The main menu has a Patch Notes button that shows these DEV notes.",
-				"Network protocol 30: DEV servers and clients must both be this build."
-			]
-		},
-		{
-			"build": "e5b0a01",
-			"date": "2026-11-29",
-			"commit": "e5b0a01",
-			"title": "Goobler and the Pickler join DEV: the first pet Voyager",
-			"notes": [
-				"New Voyager: Goobler and the Pickler, the first pet Voyager. The Pickler, a star-probe pet, follows Goobler, guards him, attacks what he attacks and warps back when he strays.",
-				"The Pickler's rams count as Goobler's hits for on-hit items. It pays 60 gold to whoever kills it and reboots on its own (Docking Burn can rebuild it early).",
-				"Intercept Course, Solar Flare, Docking Burn and Red Giant command it. The HUD shows the pet's health and reboot timer.",
-				"Fix: Starless items trigger only on a Voyager's own hits, not on the Pickler's rams.",
-				"Network protocol 29: DEV servers and clients must both be this build."
-			]
-		},
-		{
-			"build": "ce5e0db",
-			"date": "2026-11-29",
-			"commit": "ce5e0db",
-			"title": "Nebula-Touched items, and DEV catches up with main through #127",
-			"notes": [
-				"Nebula-Touched items: five Starless items that strike harder after you step out of enemy sight: Fixation Brand, Hollow Signal, Quench Anchor, Shardglass Repeater and Umbral Lens.",
-				"Caught up with the main game through #127: Kite, Null, Ion and Rime hit harder; spells are easier to read (team bands on ground zones, crowd control rims, bigger skillshots with ground streaks); every Voyager has its own spell color; bot sim win-rate tooling."
-			]
-		},
-		{
-			"build": "b56ce4e",
-			"date": "2026-11-29",
-			"commit": "b56ce4e",
-			"title": "The BETA becomes its own client: Ryan's Relay BETA",
-			"notes": [
-				"Named \"Ryan's Relay BETA\" (version 0.1.0-beta.nebula) and exported as MOBA-BETA.exe.",
-				"Keeps its own settings folder, so it never overwrites or shares settings with the main client, and DEV servers use port 7778 so they can run next to the main server."
-			]
-		},
 		{
 			"date": "2026-12-01",
 			"title": "Bug fix: online sale previews show the team pool share",
 			"notes": [
 				"Online sale previews now show how much gold goes to you and how much returns to the team pool.",
 				"Network protocol 67 (was 66): update the game and the server together."
+			]
+		},
+		{
+			"date": "2026-12-01",
+			"title": "Bug fix: selling part of a consumable stack returns the right team gold",
+			"notes": [
+				"Using part of a stack now preserves the personal and team shares of its remaining resale value."
 			]
 		},
 		{
@@ -619,6 +29,13 @@
 			"notes": [
 				"Fixed: on the cloud DEV server, every online match dropped right after the draft. The lobby and draft worked, then the game lost its connection and went back to the menu about 20 seconds later.",
 				"The server stood still for about 8 seconds while it built the bigger maps, and the game gave up on it after 5. The server now builds a match about six times faster (the map's walking routes are worked out once when it starts, not every match), and the game waits up to 20 seconds for a busy server before it disconnects."
+			]
+		},
+		{
+			"date": "2026-12-01",
+			"title": "Bug fix: Undo no longer refunds a deployed Null Buoy or Sweep Flare",
+			"notes": [
+				"Deploying a Null Buoy or Sweep Flare now closes the shop Undo history, just like drinking an injector."
 			]
 		},
 		{
@@ -716,7 +133,7 @@
 				"New camp: Scrap scouts. Two skittish scavenger drones (one bigger lead) in Relay Prime's outer jungle strips, one camp per side. They're quick and light, first spawn at 1:00 and come back every 75 seconds. Each pays 24 gold and 42 XP; the lead pays more.",
 				"Scrap scouts scatter: the first time a scout drops below 40% health it darts 3 m away from whoever hit it, then comes back to fight. Once per life, and never past its leash.",
 				"Scrap scouts have their own model and animations: a scanning idle, quick bird steps, a crouch-and-peck attack with a claw snap, a low sprint when they scatter and a topple-over death. They look and move the same online.",
-				"The minimap marks Scrap scouts camps with an amber chevron (faint outline while the camp is down).",
+				"The minimap marks Scrap scout camps with an amber chevron (faint outline while the camp is down).",
 				"The Raider pack shows on the minimap as two crossed ember cleavers (a faint outline while it waits to come back).",
 				"New: the Overclock Sentinel, a buff camp on Relay Prime's outer strips (one per side). It's a stocky derelict guard construct with an amber overclocked core: 1500 health, 36 damage, and every 4th hit it slams the ground in an Overclock pulse that hurts everyone within 3 m after a short wind-up (step out of the ring to dodge it). First spawn 1:30, back 2:30 after it falls.",
 				"Killing the Overclock Sentinel gives the Voyager who lands the last hit Overclock for 90 s: +15% attack speed and +15 ability haste. A pet's kill counts for its Voyager. Killing it again refreshes the timer, and the buff ends if you die. It shows on you as an amber aura, online too.",
@@ -894,7 +311,7 @@
 			"title": "Launcher: Verify Game Files and tester codes",
 			"notes": [
 				"New: Verify Game Files button in the launcher. It re-checks every installed file of the picked version and re-downloads any that are missing or damaged, without starting the game.",
-				"BETA is now private in the launcher: the Version dropdown shows only Main until you press Tester Code and enter the BETA code. The launcher remembers the code.",
+				"DEV is now private in the launcher: the Version dropdown shows only Main until you press Tester Code and enter the DEV code. The launcher remembers the code.",
 				"Launcher 1.0.3. Older launchers update themselves."
 			]
 		},
@@ -909,9 +326,9 @@
 		},
 		{
 			"date": "2026-11-30",
-			"title": "New game launcher (BETA)",
+			"title": "New game launcher (DEV)",
 			"notes": [
-				"New: Ryan's Relay Launcher, a small (about 7 MB) Windows app that installs, updates and starts the game. A Version dropdown picks Main or BETA, and both stay installed side by side.",
+				"New: Ryan's Relay Launcher, a small (about 7 MB) Windows app that installs, updates and starts the game. A Version dropdown picks Main or DEV, and both stay installed side by side.",
 				"Updates download only the files that changed, check every file before using it, and never swap files while that version of the game is running. Play Installed still works when the update server can't be reached.",
 				"The launcher updates itself when a newer one is published, and shows the latest patch notes for the picked version.",
 				"Game files come from a separate download server, so updates never slow down a live match. The server goes live once it is set up; until then the launcher says no update server is set up yet.",
@@ -959,10 +376,10 @@
 		},
 		{
 			"date": "2026-11-30",
-			"title": "Voyager portraits on champion select",
+			"title": "Voyager portraits on Voyager select",
 			"notes": [
 				"New: every Voyager has a head-and-shoulders portrait, rendered from its in-game model over a backdrop in its own color.",
-				"Single player champion select: each Voyager card shows its portrait in place of the colored bar.",
+				"Single player Voyager select: each Voyager card shows its portrait in place of the colored bar.",
 				"The bot Voyager dropdowns show the new portraits, a little larger, in place of the tiny full-body models. The HUD ally portraits and off-screen arrows use them too."
 			]
 		},
@@ -990,7 +407,7 @@
 				"More tank items: Recovery Matrix (1500 g): +350 health, +2 health regen. After 6 s without taking damage, regenerate 2% max health per second. The higher of this and Drydock's Running Repairs applies. Leech Furnace (1750 g): +300 health, +20 Kinetic Resist, +20 Energy Resist. In combat, enemies within 3.5 m take 10 (+1.5% bonus health) energy damage per second; you heal 60% of what Voyagers take. Minions take double. Frostbound Hull (1650 g): +300 health, +45 Kinetic Resist. Enemy Voyagers whose basic attacks hit you lose 20% attack speed for 2 s. Gravlock Bulwark (1700 g): +300 health, +25 Kinetic Resist, +20 Energy Resist. When you slow an enemy, they are also grounded (no dashes or blinks) for 0.5 s, at most once every 6 s each. Unyielding Core (1550 g): +350 health, +20 Energy Resist, +20% tenacity. When you're stunned or rooted, gain +15 Kinetic Resist and +15 Energy Resist for 3 s. Colossus Frame (1800 g): +450 health, +15 ability haste, +6% max health. Basic attacks deal 2% of your max health as bonus energy damage on hit. Reactive Ablative (1600 g): +250 health, +25 Kinetic Resist, +25 Energy Resist. Taking 400 damage from Voyagers within 3 s releases a pulse: 60 (+8% bonus health) energy damage within 3.5 m, 30% slow for 1.5 s. 10 s cooldown. Lattice Bastion (1650 g): +250 health, +20 Kinetic Resist, +20 Energy Resist. Aura: allied Voyagers within 6 m get +8 Kinetic Resist and +8 Energy Resist.",
 				"More assassin items: Cutthroat Edge (1650 g): +40 KIN, +15 kinetic pen. Your first hit on an enemy Voyager you haven't damaged in 4 s deals +60 (+20% bonus KIN) kinetic damage. Reaper Coil (1700 g): +35 KIN, +15 ability haste. Takedowns refund 40% of your basic ability cooldowns. Nightfall Shard (1700 g): +65 NRG, +12 energy pen. Hitting an enemy Voyager with two different abilities within 2 s deals 50 (+25% NRG) bonus energy damage. 8 s cooldown. Bailout Harness (1600 g): +30 KIN, +12 kinetic pen, +150 health. Dropping below 35% health removes slows and gives +60% move speed for 1 s. 45 s cooldown. Coup Blade (1750 g): +40 KIN, +10% kinetic pen. Deal up to 20% more damage to enemy Voyagers based on their missing health (the full bonus at 20% health or less). Phase Blinker (1650 g): +35 KIN, +10 ability haste. Active (Z or X): blink 4 m toward the cursor. 60 s cooldown.",
 				"Forge Cores: once all six item slots hold completed items, the shop sells Forge Cores (500 g, +50 g for each one you buy). Each offers two random stats (Kinetic, Energy, Hull, Bulwark, Tempo, Servo, Stride, Vamp, Precision or Grit); pick one and keep it for the match. Offers have a 15% chance to be Overcharged (1.5x). No reroll, no slot, up to 5 picks per stat. Bots buy and pick them too.",
-				"Interceptor Harness reworked into a Warden and Engage item: now 1550 g (Hull Mesh, Faraday Weave, Focus Crystal) with +250 health, +20 Kinetic Resist, +20 Energy Resist and +10 ability haste; it no longer gives heal and shield power. The dash still redirects 40% of the ally's damage to you, and now also slows enemies where you land by 30% for 1.5 s and gives +10 Kinetic Resist and +10 Energy Resist per enemy Voyager nearby (up to 3) for 3 s."
+				"Interceptor Harness reworked into a Warden and Engage item: now 1550 g (Hull Mesh, Faraday Weave, Tempo Chip) with +250 health, +20 Kinetic Resist, +20 Energy Resist and +10 ability haste; it no longer gives heal and shield power. The dash still redirects 40% of the ally's damage to you, and now also slows enemies where you land by 30% for 1.5 s and gives +10 Kinetic Resist and +10 Energy Resist per enemy Voyager nearby (up to 3) for 3 s."
 			]
 		},
 		{
@@ -999,7 +416,7 @@
 			"commit": "10e7b68",
 			"title": "Bots draft with what they learned from bot-vs-bot games",
 			"notes": [
-				"In the online draft, bots now pick with a policy learned from bot-vs-bot sims on BETA: they favor Voyagers that have been winning, Voyagers that pair well with their team's picks, and Voyagers that have done well against the enemy picks so far.",
+				"In the online draft, bots now pick with a policy learned from bot-vs-bot sims on DEV: they favor Voyagers that have been winning, Voyagers that pair well with their team's picks, and Voyagers that have done well against the enemy picks so far.",
 				"Every Voyager can still be picked: a small share of the odds is always spread over everyone. Bots still sometimes complete a pair bond first.",
 				"The learned weights come from the bot sims and are refreshed as more games are played."
 			]
@@ -1051,7 +468,7 @@
 			"date": "2026-11-30",
 			"title": "Practice Range dummies count as enemy Voyagers for passives",
 			"notes": [
-				"Fixed: in the Practice Range, Accretor's Accrete never dropped debris, because the dummies never used an ability. Every dummy now has Training Bolt, an energy skillshot (40 damage, 10 m, 3 s cooldown). The fights-back dummy always fires it at you, and the new Dummies Cast At You checkbox makes every dummy fire it while you're within 10 m.",
+				"Fixed: in the Practice Range, Accretor's Accrete never dropped debris, because the dummies never used an ability. Every dummy now has Training Bolt, an energy skillshot (40 damage, 10 m, 3 s cooldown). The dummy that fights back always fires it at you, and the new Dummies Cast At You checkbox makes every dummy fire it while you're within 10 m.",
 				"Fixed: a hit that would kill a Practice Range dummy now counts as a takedown, so takedown passives, resets and relics work (for example Null's cooldown refund). The dummy still refills instead of dying.",
 				"Practice Range: passives that react to enemy abilities or energy damage (Accretor's Accrete, Albedo's reflect) now work against the dummies, and ability-hit passives like Flashpoint's Residual Heat are covered by a test. Passives that need an enemy to dash (Gyre) still need an enemy bot."
 			]
@@ -1151,7 +568,7 @@
 				"New, off by default: hold Backspace to look at the newest alert (a team ping or an ally in trouble).",
 				"New, off by default: Smooth Camera Return makes the camera glide back to your Voyager after a teleport, respawn or long jump, or when you stop looking elsewhere, instead of snapping.",
 				"Settings (F10) > Camera has a checkbox for each of these, saved with your display settings: Ally Camera Keys, Ally Portraits, Jump To Alert, Smooth Camera Return, Off-Screen Ally Arrows and Teleport Landing Preview.",
-				"Client only: the network protocol is unchanged, so this build plays with the current BETA server."
+				"Client only: the network protocol is unchanged, so this build plays with the current DEV server."
 			]
 		},
 		{
@@ -1168,13 +585,13 @@
 			"build": "replay-downloads",
 			"date": "2026-11-30",
 			"commit": "replay-downloads",
-			"title": "Record your hosted games, and download replays from the BETA server",
+			"title": "Record your hosted games, and download replays from the DEV server",
 			"notes": [
-				"Multiplayer has a new \"Record replays of hosted games\" checkbox under Host game. Every match you host is saved to your replays folder, and the setting is remembered.",
-				"Multiplayer > Replays has a \"Get replays from the BETA server\" button. It downloads the cloud BETA server's newest 20 recorded matches that you don't have yet, then lists them.",
-				"The cloud BETA server now records every match and keeps the newest 200.",
+				"Multiplayer has a new \"Record Replays Of Hosted Games\" checkbox under Host Game. Every match you host is saved to your replays folder, and the setting is remembered.",
+				"Multiplayer > Replays has a \"Get Replays From The DEV Server\" button. It downloads the cloud DEV server's newest 20 recorded matches that you don't have yet, then lists them.",
+				"The cloud DEV server now records every match and keeps the newest 200.",
 				"Server options: --replay-share serves the replays folder for download over TCP on the game's port number. Only replay files are served, never the match still being recorded. --replay-keep=N deletes the oldest past N (default 200).",
-				"The network protocol is unchanged, so this build plays with the current BETA server."
+				"The network protocol is unchanged, so this build plays with the current DEV server."
 			]
 		},
 		{
@@ -1189,7 +606,7 @@
 			"date": "2026-11-30",
 			"title": "Relay Prime gets a real edge, and the Relay gets its own floor",
 			"notes": [
-				"Bug fix: nothing on Relay Prime can end up in the dead space past the edge of the map any more. Walking, dashes, blinks, leaps, knockbacks, pulls and swaps all stop at the edge (a blink aimed past it lands at the nearest point inside), and every unit is checked every frame on the server too, so online players can't leave either. Bots, minions and monsters path as before.",
+				"Bug fix: nothing on Relay Prime can end up in the dead space past the edge of the map anymore. Walking, dashes, blinks, leaps, knockbacks, pulls and swaps all stop at the edge (a blink aimed past it lands at the nearest point inside), and every unit is checked every frame on the server too, so online players can't leave either. Bots, minions and monsters path as before.",
 				"Bug fix: leaps (like Parsec Jump) aimed past the edge now land at the edge instead of outside.",
 				"Map: Relay Prime's rim is now a tall plated wall with a glowing line along its foot and lit pylons, standing exactly where movement stops, so you can see the edge at any zoom.",
 				"Map: the Relay gate arena has its own violet Relay floor (rings, spokes and a pulse running out from the middle, darker toward the rim) and a raised glowing lip round all four sides. The exit portals are still the way out.",
@@ -1212,7 +629,7 @@
 			"title": "Two new anti-heal items",
 			"notes": [
 				"New item: Razorwire Plating (1500 gold, Hull Mesh + Flak Vest): +200 health, +40 Kinetic Resist. When an enemy Voyager's basic attack hits you, they take 10 + 10% of your bonus Kinetic Resist as kinetic damage and are wounded (40% less healing for 3 s), before their lifesteal heals them. Stunning an enemy Voyager wounds them 60% for 3 s. A tank's own answer to lifesteal.",
-				"New item: Quarantine Field (1500 gold, Focus Matrix + Vital Cell): +150 health, +25 NRG, +15 haste, +8% heal and shield power. Active (Z or X): a 6 m field at a spot within 10 m for 4 s; enemy Voyagers inside are wounded 50%, lasting 1 s after they leave. 90 s cooldown. The first anti-heal for enchanters and wardens.",
+				"New item: Quarantine Field (1500 gold, Focus Matrix + Vital Cell): +150 health, +25 NRG, +15 ability haste, +8% heal and shield power. Active (Z or X): a 6 m field at a spot within 10 m for 4 s; enemy Voyagers inside are wounded 50%, lasting 1 s after they leave. 90 s cooldown. The first anti-heal for enchanters and wardens.",
 				"Bots: when two or more enemy Voyagers heal (lifesteal, drains or heals), tank and engage bots buy Razorwire Plating instead of Reservoir Plating, and enchanter bots buy Quarantine Field instead of Stasis Projector. Bots now use Quarantine Field on enemy Voyagers in a fight."
 			]
 		},
@@ -1221,7 +638,7 @@
 			"title": "Leaving a match",
 			"notes": [
 				"Fix: Leave could fail online and leave you stuck in the match, unable to move, if the game's files were replaced while it was running (a new build copied over the one you were playing). The main menu is now loaded when the match starts, and if it still can't be loaded, Leave keeps you connected and in control and tells you to restart the game.",
-				"New: the Esc menu in a match has Leave Match, Quit to Desktop and Stay. Quit to Desktop disconnects you and closes the game in one click, online or offline."
+				"New: the Esc menu in a match has Leave Match, Quit To Desktop and Stay. Quit To Desktop disconnects you and closes the game in one click, online or offline."
 			]
 		},
 		{
@@ -1229,7 +646,7 @@
 			"title": "Lyra is now Cadence",
 			"notes": [
 				"Rename: the enchanter Voyager Lyra is now called Cadence. Her kit, numbers, look and sounds are unchanged; the select screen, tooltips, Voyager browser, recommended builds, pair bonds (Duet, Measured Tempo), lore and bots all use the new name.",
-				"Online: the network protocol moves to version 58, so update the game to join BETA matches."
+				"Online: the network protocol moves to version 58, so update the game to join DEV matches."
 			]
 		},
 		{
@@ -1241,9 +658,9 @@
 		},
 		{
 			"date": "2026-11-30",
-			"title": "BETA server in the cloud",
+			"title": "DEV server in the cloud",
 			"notes": [
-				"New: the BETA now has its own server online, so you can play it without the host's PC being on. The Multiplayer screen starts filled in with its address (64.177.120.206, port 7778); press Join. If you type a different address later, that one is remembered as before."
+				"New: DEV now has its own server online, so you can play it without the host's PC being on. The Multiplayer screen starts filled in with its address (64.177.120.206, port 7778); press Join. If you type a different address later, that one is remembered as before."
 			]
 		},
 		{
@@ -1297,7 +714,7 @@
 		},
 		{
 			"date": "2026-11-30",
-			"title": "Fixes for the new BETA Voyagers",
+			"title": "Fixes for the new DEV Voyagers",
 			"notes": [
 				"Fix: Photon, Albedo and Mirage abilities (Mirror, Mirror Step, the laser, Mirror Plate, the domes and Decoy) now have a fallback cast sound.",
 				"Fix: Albedo's Flash and White Out deal energy damage, so they now scale with NRG (Flash +30% NRG, White Out +40% NRG).",
@@ -1316,16 +733,16 @@
 				"Each of the three has its own model, four cast animations, a death animation, ability effects, sounds, icons, a portrait, talents, item builds and bot play, and all of it works online. New status looks: Night-marked (pips over the target) and Magnetized.",
 				"Bug fix: Sable, Ferrite and Redshift's abilities have a fallback cast sound (used when a Voyager's own sound is missing), like every other ability.",
 				"Bug fix: ability tooltips no longer show the bonus Kinetic ratio twice (for example \"+90% bonus KIN +90% bonus KIN\" on Sable's Cut).",
-				"Network protocol 55: BETA servers and clients must both be this build."
+				"Network protocol 55: DEV servers and clients must both be this build."
 			]
 		},
 		{
 			"date": "2026-11-30",
 			"title": "New Voyagers: Photon, Albedo and Mirage",
 			"notes": [
-				"Photon (Marksman) joins the BETA: Place Mirror sets up to two mirrors, Focus speeds up attacks and makes every auto bounce off a mirror, Lightstep teleports to a mirror, and Laser fires a long beam after a short telegraph that splits at every mirror it passes. Passive Reflection: autos that pass a mirror bounce half their damage to a nearby enemy.",
-				"Albedo (Tank) joins the BETA: Flash blinds a cone (sight drops to 2 m), Mirror Plate sends skillshots back at whoever cast them, Step In dashes to an ally and shields you both, and White Out raises a dome that blinds and slows enemies inside. Passive Reflect: returns 10% of the energy damage Albedo takes.",
-				"Mirage (Enchanter) joins the BETA: Heat Haze shields an ally, Double sends out a decoy copy that walks like you, Fade speeds you up and lets skillshots pass through you, and Oasis hides allies inside from enemies outside while healing them. Passive Shimmer: once a minute per ally, a hit that would kill an ally leaves them at 1 health, briefly unseen, and leaves a decoy behind.",
+				"Photon (Marksman) joins DEV: Place Mirror sets up to two mirrors, Focus speeds up attacks and makes every auto bounce off a mirror, Lightstep teleports to a mirror, and Laser fires a long beam after a short telegraph that splits at every mirror it passes. Passive Reflection: autos that pass a mirror bounce half their damage to a nearby enemy.",
+				"Albedo (Tank) joins DEV: Flash blinds a cone (sight drops to 2 m), Mirror Plate sends skillshots back at whoever cast them, Step In dashes to an ally and shields you both, and White Out raises a dome that blinds and slows enemies inside. Passive Reflect: returns 10% of the energy damage Albedo takes.",
+				"Mirage (Enchanter) joins DEV: Heat Haze shields an ally, Double sends out a decoy copy that walks like you, Fade speeds you up and lets skillshots pass through you, and Oasis hides allies inside from enemies outside while healing them. Passive Shimmer: once a minute per ally, a hit that would kill an ally leaves them at 1 health, briefly unseen, and leaves a decoy behind.",
 				"Kit changes from the planned versions: Albedo's Mirror Plate also gives a small shield, White Out now deals damage and slows as well as blinding, and Mirage's Fade lets skillshots pass through her (the game has no unit collision to walk through). Shimmer leaves the ally at 1 health and hides them for a second instead of making them fully invulnerable.",
 				"New status looks: Focused (gold shimmer), Reflecting (white mirror sheen), Ghosted (violet haze) and Veiled (faint pale outline).",
 				"All three have their own models, cast and death animations, sounds, ability icons, portraits, item builds and bot play, and their mirrors, beams, domes and decoys show for everyone online."
@@ -1395,7 +812,7 @@
 		},
 		{
 			"date": "2026-11-30",
-			"title": "New Voyagers in BETA: Capcom, Accretor and Rover",
+			"title": "New Voyagers in DEV: Capcom, Accretor and Rover",
 			"notes": [
 				"Capcom (Enchanter, Supply Drops): Drop Crate calls a crate onto the ground that any ally can open: Manifest cycles the next one between Heal, Shield and Speed, shown in a tab under the passive icon. Comms Burst is a piercing line that damages and silences. Ground Track gives Capcom and nearby allies +3 m sight for 5 s. Resupply drops all three crates around Capcom at double strength.",
 				"Accretor (Tank, Pickups): Accrete knocks a piece of debris loose whenever an enemy ability hits Accretor or an ally near it; walking over it (or pulling it in with Gather) adds a shield of 3% max health, stacking up to 6 pieces. Gather drags its debris back, hitting enemies in the way. Dense adds Kinetic Resist and Energy Resist for 3 s. Roll rams forward and knocks enemies back. Core Collapse pulls everyone nearby in and stuns them.",
@@ -1416,18 +833,18 @@
 				"U hides the whole spectator HUD for a clean broadcast shot, and U again brings it back.",
 				"Replays: servers started with --record save every match as a .rrep file. Multiplayer > Replays lists them and plays one in the spectator view with every spectator tool. K pauses, [ and ] change the speed from 0.25x to 8x. There's no rewind yet.",
 				"Spectator delay: --spectator-delay=SECONDS makes spectators watch the match that many seconds late, so a stream can't give a team away. The lobby and draft are not delayed.",
-				"Needs the protocol 47 BETA server (the same one as the animation update): BETA servers and clients must both be this build or newer."
+				"Needs the protocol 47 DEV server (the same one as the animation update): DEV servers and clients must both be this build or newer."
 			]
 		},
 		{
 			"date": "2026-11-30",
-			"title": "New Voyagers in BETA: Comet, Magnetar and Meridian",
+			"title": "New Voyagers in DEV: Comet, Magnetar and Meridian",
 			"notes": [
 				"Comet, The Long Tail (engage, melee): Ice Shard chills a line, Frost Shell shields and pulses a chill when it ends, Tail Spin throws nearby enemies back, and Long Burn charges across the fight, stunning the first enemy Voyager it reaches and freezing the path behind it so enemies crossing it are slowed. Passive Coma: moving 3 s in a straight line builds frost, and your next ability slows 25% more.",
-				"Magnetar, Field Lines (control mage): Field Line leaves a slowing line where the shot travelled, Repulse pushes divers off, Attract grabs every enemy in an area and drags them together, and Neutron Core pulls a whole fight inward before it detonates. Passive Flux: each ability that hits an enemy Voyager adds a stack; at 4 your next hit yanks the target 1.5 m toward you for bonus energy damage.",
+				"Magnetar, Field Lines (control mage): Field Line leaves a slowing line where the shot traveled, Repulse pushes divers off, Attract grabs every enemy in an area and drags them together, and Neutron Core pulls a whole fight inward before it detonates. Passive Flux: each ability that hits an enemy Voyager adds a stack; at 4 your next hit yanks the target 1.5 m toward you for bonus energy damage.",
 				"Meridian, Routes (warden): Draw Route gives allies standing on it less damage taken, Waypoint drops a marker you can recast to jump back to, Fence stops enemy dashes (blinks and shots still pass), and Prime Meridian draws a long line that cleanses and shields allies who cross it and slows enemies on it. Passive Mapped: allies on Meridian's routes move 15% faster.",
 				"All three have their own model, idle, walk, attack and death animations, a cast animation for each ability, sounds, icons, portraits, talents, recommended builds and bot support, and their lines, fences, markers and frost show online.",
-				"Kit changes from the road map: Long Burn now deals 120/180/240 (+50% NRG) to the first Voyager it hits and stops there. Flux stacks come only from enemy Voyager hits (one per cast) and last 12 s. Neutron Core's 6 m core is a 3 m radius and drags like Monolith's Singularity. Coma gives an ability with no slow a 25% slow for 1.5 s. Frost Shell's chill pulses when its 3 s end, even if the shield broke early. Prime Meridian shields for 120/200/280 (+50% NRG) for 3 s and its slow lingers 1 s. Draw Route's damage cut is 10/12/14/16%.",
+				"Kit changes from the roadmap: Long Burn now deals 120/180/240 (+50% NRG) to the first Voyager it hits and stops there. Flux stacks come only from enemy Voyager hits (one per cast) and last 12 s. Neutron Core's 6 m core is a 3 m radius and drags like Monolith's Singularity. Coma gives an ability with no slow a 25% slow for 1.5 s. Frost Shell's chill pulses when its 3 s end, even if the shield broke early. Prime Meridian shields for 120/200/280 (+50% NRG) for 3 s and its slow lingers 1 s. Draw Route's damage cut is 10/12/14/16%.",
 				"Bug fix: an area ability that deals no damage (such as Attract) no longer says \"for 0 damage\" in its tooltip."
 			]
 		},
@@ -1442,7 +859,7 @@
 		},
 		{
 			"date": "2026-11-30",
-			"title": "Death animations, and a separate animation for every ability of the nine BETA Voyagers",
+			"title": "Death animations, and a separate animation for every ability of the nine DEV Voyagers",
 			"notes": [
 				"Voyagers now fall when they die instead of vanishing: the body stays on screen for about 1.6 s while it collapses and its glow fades out, with the health bar and name hidden, then disappears until respawn. It plays online too when the server reports the death.",
 				"Wane, Vigil, Hush, Spall, Crucible, Goobler, Lodestar, Corvid and Drydock each have four different cast animations, one per ability: for example Wane throws Lightless Bolt, kneels to pour Umbra Pool, folds away on Starfall Step and raises both arms for Nightfall. Other players see them online as well.",
@@ -1461,7 +878,7 @@
 				"Servers can have a password (new Password field on the Multiplayer screen) and an admin password that makes you a referee: change every setting, start, and pause or resume at any time.",
 				"Every finished match is saved as a JSON file with the teams, draft, winner, series score and every player's stats, for brackets and stats sites.",
 				"Server options: --tournament, --series=3, --team-names=A,B, --password, --admin-password, --pauses, --results-dir.",
-				"Network protocol 46: BETA servers and clients must both be this build."
+				"Network protocol 46: DEV servers and clients must both be this build."
 			]
 		},
 		{
@@ -1502,7 +919,7 @@
 				"New: damage you take shows in red (\"-120\") beside your Voyager, and heals and shields you give or get show as green \"+N\" and pale blue \"[+N]\".",
 				"New: \"+N gold\" pops over anything you last hit (minions, monsters and objectives, wards, pets, Voyagers and structures) with a new coin sound, so every last hit is easy to see and hear. A Voyager takedown shows the kill gold and any bounty together.",
 				"Teamfights stay readable: you only see numbers for damage you deal or take and heals or shields you're part of. Fast hits on the same target add up into one number, and at most 24 numbers are on screen at once. Other players' crits keep their flash and sound but no longer draw a number.",
-				"Settings (F10) has a new Combat text section: turn Damage numbers and Gold on last hits on or off. The coin sound plays either way (Interface volume).",
+				"Settings (F10) has a new Combat text section: turn Damage Numbers and Gold On Last Hits on or off. The coin sound plays either way (Interface volume).",
 				"Works online: the server sends each player only their own numbers."
 			]
 		},
@@ -1516,7 +933,7 @@
 				"New item: Arc Driver (completed, 1450 gold, Charged Edge + Tempo Chip): +30 KIN, +350 mana, +15 ability haste. A mana pool for Kinetic Voyagers who cast a lot.",
 				"New item: Thermal Cutter (completed, 1400 gold, Breach Knife + Coolant Loop): +20 KIN, +200 health, +2.0 mana/s. For Kinetic Voyagers who cast through long fights.",
 				"New item: Coolant Halo (completed, 1350 gold, Reactor Loop + Coolant Loop): +45 NRG, +3.0 mana/s, the most mana regen of any item.",
-				"New item: Reservoir Plating (completed, 1350 gold, Vital Cell + Charge Cell + Flak Vest): +250 health, +20 Kinetic Resist, +300 mana. For tanks and engagers.",
+				"New item: Reservoir Plating (completed, 1350 gold, Vital Cell + Charge Cell + Flak Vest): +250 health, +20 Kinetic Resist, +300 mana. For Tanks and Engage Voyagers.",
 				"Bots: Tank and Engage bots buy Reservoir Plating, Fighter bots Thermal Cutter (instead of Riot Gauntlet) and Assassin bots Arc Driver (instead of Cycle Edge).",
 				"Recommended builds: Vesper, Beepis, Kite and Glass suggest Arc Driver; Shear and Coil suggest Thermal Cutter; Rime, Drydock, Monolith and Regolith suggest Reservoir Plating; Flashpoint, Ion, Lumen and Lodestar have a path with Coolant Halo instead of Fusion Lattice."
 			]
@@ -1534,7 +951,7 @@
 				"Monolith's full Q, W, E and R still costs 245 mana, 52% of his level 6 pool after the mana rebalance.",
 				"Monolith talents: Inversion is now Deep Hook (Gravity Hook reaches and pulls 1.5 m farther). Event Push is now Tidal Lock (Gravity Hook stuns for 0.5 s). Collapse makes Singularity go off 0.4 s sooner (was 0.6 s, since the base charge is shorter now).",
 				"Monolith bots use Gravity Hook only on enemy Voyagers 2.5 m or more away (not on minions), then follow with Grav Well. Monolith's Voyager select description and README row match the new kit.",
-				"Online: the pulls, the Singularity drag, the animations, effects and sounds all show for every player, including Mass Shell's burst sound. Protocol version 43 on BETA."
+				"Online: the pulls, the Singularity drag, the animations, effects and sounds all show for every player, including Mass Shell's burst sound. Protocol version 43 on DEV."
 			]
 		},
 		{
@@ -1627,7 +1044,7 @@
 				"Coil, E: Charged Fist resets Coil's attack timer, so the empowered punch comes out at once (it already did; the tooltip now says so for every empowered attack). R Magnetic Collapse is unchanged.",
 				"Coil talents: Overcharged Grab is now Overcharged Spin (Magnet Spin stuns for 0.5 s). Long Cable is now Wide Spin (Magnet Spin reaches 1 m farther). Attract now makes Polar Slam pull every enemy within 4 m in to Coil before it lands. Shock Repel is now Shock Slam (Polar Slam stuns 0.25 s longer).",
 				"Coil bots spin when enemies are within 2.5 m and slam when an enemy Voyager is within 2 m. Coil's lore, kit text, suggested builds (Grab tank is now Slam tank) and README row match the new kit.",
-				"Online: Coil's charges, spark look, spin and slam animations, effects and sounds all show for every player. Other players' Voyagers now play their cast animations online too. Protocol version 42 on BETA. On BETA, other players see Coil's spark look from its first shock, since BETA has no status bit left for it."
+				"Online: Coil's charges, spark look, spin and slam animations, effects and sounds all show for every player. Other players' Voyagers now play their cast animations online too. Protocol version 42 on DEV. On DEV, other players see Coil's spark look from its first shock, since DEV has no status bit left for it."
 			]
 		},
 		{
@@ -1677,7 +1094,7 @@
 				"Ion, Ion Storm (new ultimate, replaces Blackout): a 6 m wide wall of static that rolls 14 m forward at 8 m/s and passes through enemies, hitting each once for 200 / 300 / 400 + 60% NRG energy damage and slowing them 99% for 1 s. No silence. 100 mana, 90 / 80 / 70 s cooldown. Its own wave effect with a team-colored band and ground streak, a rolling static sound and a new icon.",
 				"Ion talents: Wide Fan (level 20, replaces Double Hop) widens Static Fan to 90 degrees. Static Shield (level 20, replaces Phase Shield) shields Ion for 4% of max health for each enemy Voyager Static Fan hits. Dead Air (level 25, replaces Total Blackout) makes Ion Storm's slow last 0.5 s longer. Grid Collapse (level 25) now makes the wave 2 m wider and travel 4 m farther.",
 				"Bots aim Static Fan at enemies in reach and lead Ion Storm at enemy Voyagers or groups. Ion's suggested builds no longer mention Phase Hop or Blackout; Slippery mage is now Sturdy mage.",
-				"Both new abilities play their effects and sounds in online matches. BETA online version 40: BETA clients and the BETA server must update together.",
+				"Both new abilities play their effects and sounds in online matches. DEV online version 40: DEV clients and the DEV server must update together.",
 				"Slows can now reach 99% (the cap was 90%)."
 			]
 		},
@@ -1735,7 +1152,7 @@
 				"Lumen, Halo Field and Keel, Last Line: the bonus Kinetic Resist and Energy Resist show as hex plates locking on.",
 				"Keel: new sounds for Tow Cable, Brace and Last Line, a horn hail when Full Escort hands off its speed and shield (with a wake line to the ally), a heavy thump when Anchor Drop knocks enemies up, and a dash trail on Brace. New icons for Full Escort, Tow Cable, Brace and Last Line.",
 				"Online: all of these effects and sounds also play in online matches.",
-				"Network protocol 39: update the BETA client and server together."
+				"Network protocol 39: update the DEV client and server together."
 			]
 		},
 		{
@@ -1760,7 +1177,7 @@
 			"notes": [
 				"Corvid, Scatter: a takedown on an enemy Voyager now resets its cooldown. Lasts 1.5 / 1.6 / 1.7 / 1.8 s (was 1.0 / 1.1 / 1.2 / 1.3 s) and moves Corvid 60% faster (was 40%).",
 				"Corvid, Flock Mark: popping the drones also shields Corvid for the pop's damage for 2 s.",
-				"Corvid: Kinetic 60 -> 64, attack speed 0.68 -> 0.70."
+				"Corvid: Kinetic 60 → 64, attack speed 0.68 → 0.70."
 			]
 		},
 		{
@@ -1773,7 +1190,7 @@
 				"Ballast, Heave: damage also grows with 40% of bonus Kinetic Resist and Energy Resist.",
 				"Ballast, Ballast Plating: the shield also grows with 60% of bonus Kinetic Resist and Energy Resist. It now roots every enemy within 3 m for 0.75 s (they can't walk or dash, but can still attack and cast), and each enemy Voyager rooted gives Ballast +10 max health for the rest of the match.",
 				"Ballast, Jettison: damage also grows with 60% of bonus Kinetic Resist and Energy Resist.",
-				"Ballast: attack speed 0.60 -> 0.65.",
+				"Ballast: attack speed 0.60 → 0.65.",
 				"Ballast talents: Overboard (Jettison stuns for 1 s) is replaced by Full Throttle: Jettison also gives 40% move speed for 3 s."
 			]
 		},
@@ -1821,7 +1238,7 @@
 				"Chorus, Harmonics (passive): no longer refunds mana. Chorus's casts now alternate between two chords. Resonance shields Chorus and allied Voyagers within 7 m for 3 s. Dissonance deals energy damage to enemy Voyagers within 4 m. Both are worth 30 (+7 per level) + 15% NRG. 2 s cooldown. The HUD shows which chord comes next under the passive icon, and while Dissonance is next everyone sees a pink ring around Chorus as wide as it reaches.",
 				"Chorus, Broadcast (ultimate): the map-wide heal now lands instantly instead of over 4 s, removes stuns, slows and silences from every ally it heals, and heals 25% more for each allied Voyager who is dead when it's cast. Cooldown 100 / 90 / 80 s (was 110 / 100 / 90).",
 				"Chorus: every ability costs 10 less mana (Uplink 35, Patch Note 60, Feedback 40, Broadcast 140).",
-				"Network protocol 36: update the BETA client and server together."
+				"Network protocol 36: update the DEV client and server together."
 			]
 		},
 		{
@@ -1830,8 +1247,8 @@
 			"commit": "1a1cc79",
 			"title": "New game logo on the main menu, and solid menu buttons",
 			"notes": [
-				"The main menu shows the new Ryan's Relay logo in place of the plain text title: Beepis inside a relay gate ring, sending the courier's three-note beep, beside the RYAN'S RELAY wordmark. It keeps the light glint and the fade-in on first launch, and the BETA client shows a small BETA tag under it.",
-				"Buttons and drop-downs in every menu and screen are now solid instead of see-through, with a thin border that lights up when you hover or select them, so their text stays easy to read over the animated menu background and the map."
+				"The main menu shows the new Ryan's Relay logo in place of the plain text title: Beepis inside a relay gate ring, sending the courier's three-note beep, beside the RYAN'S RELAY wordmark. It keeps the light glint and the fade-in on first launch, and the DEV client shows a small DEV BUILD tag under it.",
+				"Buttons and dropdowns in every menu and screen are now solid instead of see-through, with a thin border that lights up when you hover or select them, so their text stays easy to read over the animated menu background and the map."
 			]
 		},
 		{
@@ -1843,7 +1260,7 @@
 				"Fix: online, after any hitch (loading into the match, a connection blip) the server no longer drops a share of position updates and your own gold, ranks and cooldowns for the next few seconds.",
 				"The server uses about 40% less processor time per tick and sends about a quarter less data per player. Spectators get the same savings.",
 				"A player whose game crashes or loses connection is handed to a bot after 10 seconds instead of 30.",
-				"Network protocol 35: update the BETA client and server together."
+				"Network protocol 35: update the DEV client and server together."
 			]
 		},
 		{
@@ -1863,7 +1280,7 @@
 			"commit": "f751ba0",
 			"title": "Chorus's ultimate is now Broadcast, and Cordon's Tether Line is now Drag Line",
 			"notes": [
-				"Chorus: Crescendo is renamed Broadcast. It works the same, and the Fortissimo and Encore talents and Blazing Codex text use the new name.",
+				"Chorus: Crescendo is renamed Broadcast. It works the same, and the Fortissimo and Encore talents and Singularity Core text use the new name.",
 				"Cordon: Tether Line is renamed Drag Line. It works the same, and the Taut Line and Long Line talents use the new name.",
 				"Network protocol 34 (unchanged)."
 			]
@@ -1892,7 +1309,7 @@
 				"Fix: clicks inside the shop no longer move your Voyager.",
 				"Fix: bots shop along their own Voyager's item paths and finish them (9 items no bot finished before).",
 				"Voyagers (and the Pickler) step in time with how far they actually walk.",
-				"BETA Voyagers get portraits on Voyager select.",
+				"DEV Voyagers get portraits on Voyager select.",
 				"Network protocol 34 (unchanged)."
 			]
 		},
@@ -1900,11 +1317,11 @@
 			"build": "21fb1ff",
 			"date": "2026-11-29",
 			"commit": "21fb1ff",
-			"title": "Null and Salvor buffs (BETA test)",
+			"title": "Null and Salvor buffs (DEV test)",
 			"notes": [
 				"Null: Event Void deals 160 (+80 per rank), up from 120 (+60). Fade's cooldown is 13 s, down from 16 s.",
 				"Salvor: Reel In deals 160 (+80 per rank), up from 120 (+60), and stuns for 0.75 s, up from 0.5 s. Hull Patch shields 140, up from 110.",
-				"Both had among the lowest win rates in 120 bot matches (about 31%). Testing them in the BETA before they go to the main client."
+				"Both had among the lowest win rates in 120 bot matches (about 31%). Testing them in DEV before they go to the main client."
 			]
 		},
 		{
@@ -1917,7 +1334,7 @@
 				"The online server runs at 60 ticks a second, so it answers orders sooner.",
 				"A lone player in the online lobby is always its leader.",
 				"24 new pair bonds: every main-roster Voyager now has at least two partners, weighted toward the weaker ones (Lumen, Ballast, Null, Bloom, Coil, Salvor, Keel, Ion, Regolith). All buffs; no existing numbers change.",
-				"Network protocol 34 (unchanged): BETA servers and clients must both be this build."
+				"Network protocol 34 (unchanged): DEV servers and clients must both be this build."
 			]
 		},
 		{
@@ -1931,8 +1348,8 @@
 				"The unit under your cursor gets a white outline, so you can see what a click will pick. Units hidden in fog are never outlined.",
 				"When two Voyagers stand together, their name plates stack instead of overlapping.",
 				"Online, the server goes back to the lobby when every player leaves a match.",
-				"BETA Voyager cards get their own pattern marks, so no two look alike; Lodestar's card is paler.",
-				"Network protocol 34: BETA servers and clients must both be this build."
+				"DEV Voyager cards get their own pattern marks, so no two look alike; Lodestar's card is paler.",
+				"Network protocol 34: DEV servers and clients must both be this build."
 			]
 		},
 		{
@@ -1947,25 +1364,25 @@
 				"In the match spectators see every unit with no fog. 1-9 and 0 (or click a name in the left list) follow a Voyager; Space, the arrow keys, WASD or the screen edge free the camera; V steps through all teams and then each team's own vision; Tab shows the scoreboard.",
 				"The followed Voyager's health, mana, score, gold and items show at the bottom. The post-game screen names the winning team.",
 				"Servers take up to 4 spectators (--max-spectators=N).",
-				"Network protocol 33: BETA servers and clients must both be this build."
+				"Network protocol 33: DEV servers and clients must both be this build."
 			]
 		},
 		{
 			"build": "535d5a8",
 			"date": "2026-11-29",
 			"commit": "535d5a8",
-			"title": "Ballast and Lumen buffs (BETA test)",
+			"title": "Ballast and Lumen buffs (DEV test)",
 			"notes": [
 				"Ballast: Jettison now stuns for 0.75 s where it lands, on top of its slow.",
 				"Lumen: Nanite Mend heals 90 at rank 1 (was 70); Halo Field shields 100 at rank 1 (was 80).",
-				"These two had the lowest win rates in 60 bot matches (21% each). Testing them in the BETA before they go to the main client."
+				"These two had the lowest win rates in 60 bot matches (21% each). Testing them in DEV before they go to the main client."
 			]
 		},
 		{
 			"build": "5eed993",
 			"date": "2026-11-29",
 			"commit": "5eed993",
-			"title": "The BETA catches up with main: title-screen teamfights, clearer readability, post-game aces, smarter bots",
+			"title": "DEV catches up with main: title-screen teamfights, clearer readability, post-game aces, smarter bots",
 			"notes": [
 				"The title screen plays looping bot teamfights, including a three-team fight on The Delta, in place of the still key art.",
 				"Readability: your own and allied Voyagers show as a team-colored silhouette through towers and walls; Voyager name plates draw above minion health bars and stay readable when zoomed out; unseen ground is darker, with a glowing line where your team's sight ends.",
@@ -1974,20 +1391,20 @@
 				"HUD fixes: the welcome line shows once, the controls reminder wraps and hides under the scoreboard, The Delta's scoreboard rows go Blue, Green, Red, and the hover card on select is smaller.",
 				"Team buffs and relics work online, and online effects behind walls and in clouds stay hidden until they come into view.",
 				"Bots dash in and shield during trades.",
-				"Network protocol 32: BETA servers and clients must both be this build."
+				"Network protocol 32: DEV servers and clients must both be this build."
 			]
 		},
 		{
 			"build": "3d8ae79",
 			"date": "2026-11-29",
 			"commit": "3d8ae79",
-			"title": "Lodestar, Corvid and Drydock join the BETA",
+			"title": "Lodestar, Corvid and Drydock join DEV",
 			"notes": [
 				"New Voyager: Lodestar (Enchanter). Starline shields the first ally it passes, Guiding Link tethers an ally for damage reduction and reels them in, Polaris Ward shields and clears slows, and North Star rushes allies to a beacon that stuns when it ends.",
 				"New Voyager: Corvid (Assassin). Flock Mark stacks drones on enemies and pops at three; Peck Swarm fires a three-drone fan, Scatter turns her into an untargetable drone cloud, Reform blinks onto a marked enemy, and Flock Strike makes three passes through one.",
 				"New Voyager: Drydock (Tank). Rivet Gun scales with his max health, Scaffold Wall stops enemy shots (not tower shots), Tow Clamp dashes in with a shield, and Dry Dock raises a ring that pushes enemies out and heals allies inside.",
 				"Fix: Jump Drive can't be cast while grounded.",
-				"Network protocol 31: BETA servers and clients must both be this build."
+				"Network protocol 31: DEV servers and clients must both be this build."
 			]
 		},
 		{
@@ -1999,28 +1416,28 @@
 				"Fixation Brand has its own status now: it no longer triggers Vigil's Fixation or wipes a teammate Vigil's mark.",
 				"Team pool gold stays the team's: Green can spend it, items bought from the pool sell back into the pool, and undo can't return an item whose sale gold is already spent.",
 				"Melee bots step in to cast and trade, and jungle bots stay in the jungle early instead of stalling at level 3.",
-				"The main menu has a Patch notes button that shows these BETA notes.",
-				"Network protocol 30: BETA servers and clients must both be this build."
+				"The main menu has a Patch Notes button that shows these DEV notes.",
+				"Network protocol 30: DEV servers and clients must both be this build."
 			]
 		},
 		{
 			"build": "e5b0a01",
 			"date": "2026-11-29",
 			"commit": "e5b0a01",
-			"title": "Goobler and the Pickler join the BETA: the first pet Voyager",
+			"title": "Goobler and the Pickler join DEV: the first pet Voyager",
 			"notes": [
 				"New Voyager: Goobler and the Pickler, the first pet Voyager. The Pickler, a star-probe pet, follows Goobler, guards him, attacks what he attacks and warps back when he strays.",
 				"The Pickler's rams count as Goobler's hits for on-hit items. It pays 60 gold to whoever kills it and reboots on its own (Docking Burn can rebuild it early).",
 				"Intercept Course, Solar Flare, Docking Burn and Red Giant command it. The HUD shows the pet's health and reboot timer.",
 				"Fix: Starless items trigger only on a Voyager's own hits, not on the Pickler's rams.",
-				"Network protocol 29: BETA servers and clients must both be this build."
+				"Network protocol 29: DEV servers and clients must both be this build."
 			]
 		},
 		{
 			"build": "ce5e0db",
 			"date": "2026-11-29",
 			"commit": "ce5e0db",
-			"title": "Nebula-Touched items, and the BETA catches up with main through #127",
+			"title": "Nebula-Touched items, and DEV catches up with main through #127",
 			"notes": [
 				"Nebula-Touched items: five Starless items that strike harder after you step out of enemy sight: Fixation Brand, Hollow Signal, Quench Anchor, Shardglass Repeater and Umbral Lens.",
 				"Caught up with the main game through #127: Kite, Null, Ion and Rime hit harder; spells are easier to read (team bands on ground zones, crowd control rims, bigger skillshots with ground streaks); every Voyager has its own spell color; bot sim win-rate tooling."
@@ -2033,7 +1450,7 @@
 			"title": "The BETA becomes its own client: Ryan's Relay BETA",
 			"notes": [
 				"Named \"Ryan's Relay BETA\" (version 0.1.0-beta.nebula) and exported as MOBA-BETA.exe.",
-				"Keeps its own settings folder, so it never overwrites or shares settings with the main client, and BETA servers use port 7778 so they can run next to the main server."
+				"Keeps its own settings folder, so it never overwrites or shares settings with the main client, and DEV servers use port 7778 so they can run next to the main server."
 			]
 		},
 		{
