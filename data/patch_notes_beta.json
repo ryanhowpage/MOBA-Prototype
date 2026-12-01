@@ -2,6 +2,16 @@
 	"title": "BETA patch notes",
 	"entries": [
 		{
+			"date": "2026-12-01",
+			"title": "New Relay Prime jungle camps",
+			"notes": [
+				"New camp: Scrap scouts. Two skittish scavenger drones (one bigger lead) in Relay Prime's outer jungle strips, one camp per side. They're quick and light, first spawn at 1:00 and come back every 75 seconds. Each pays 24 gold and 42 XP; the lead pays more.",
+				"Scrap scouts scatter: the first time a scout drops below 40% health it darts 3 m away from whoever hit it, then comes back to fight. Once per life, and never past its leash.",
+				"Scrap scouts have their own model and animations: a scanning idle, quick bird steps, a crouch-and-peck attack with a claw snap, a low sprint when they scatter and a topple-over death. They look and move the same online.",
+				"The minimap marks Scrap scouts camps with an amber chevron (faint outline while the camp is down)."
+			]
+		},
+		{
 			"date": "2026-11-30",
 			"title": "Bigger walled bases, larger maps, a wider Spire and a Spire gate",
 			"notes": [
