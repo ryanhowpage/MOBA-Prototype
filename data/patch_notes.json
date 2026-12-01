@@ -75,13 +75,13 @@
 			"date": "2026-11-30",
 			"title": "Nine new Voyagers: Wane, Vigil, Hush, Spall, Crucible, Goobler, Lodestar, Corvid and Drydock",
 			"notes": [
-				"New Voyagers from the BETA join the main roster: Wane (Mage), Vigil (Fighter), Hush (Assassin), Spall (Marksman), Crucible (Warden), Goobler (Fighter, with the Pickler), Lodestar (Enchanter), Corvid (Assassin) and Drydock (Tank). Each has its own model, portrait, ability icons, sounds, effects, lore, talents, suggested builds and bot play, and works online.",
+				"New Voyagers from the DEV BUILD join the main roster: Wane (Mage), Vigil (Fighter), Hush (Assassin), Spall (Marksman), Crucible (Warden), Goobler (Fighter, with the Pickler), Lodestar (Enchanter), Corvid (Assassin) and Drydock (Tank). Each has its own model, portrait, ability icons, sounds, effects, lore, talents, suggested builds and bot play, and works online.",
 				"New effects come with them. Sight caps: Wane's Nightfall shrinks every enemy Voyager's sight, Hush's Dropout does it to one target, and the fog of war follows. Grounded: Crucible's zone stops dashes, blinks and engage dashes. Kinetic Resist shred: Spall's hits strip Kinetic Resist in stacks. Spellblade: Vigil's Fixation charges her next attack after every cast with bonus true damage that heals her.",
 				"Goobler is the first pet Voyager: the Pickler follows, guards and fights beside him, copies his level and stats, pays 60 gold to whoever kills it and reboots after 24 s. Its hits count as Goobler's for on-hit items and its kills are his. Minions and towers treat it like a Voyager when it attacks theirs.",
 				"Built things: Drydock's Scaffold Wall and Dry Dock ring stop enemy shots (not tower shots), Lodestar's North Star beacon rallies allies, and Corvid's Scatter breaks her into a drone cloud. Walls, rings and beacons show to both teams.",
 				"Bots know every new kit: they link allies and rally with Lodestar, scatter and reform with Corvid, wall off shots with Drydock, send in, frenzy and grow the Pickler with Goobler, and blind the enemy team with Wane.",
 				"Online: protocol 36. Older clients must update to join. New snapshot status bits for sight capped, grounded, shredded, marked, frenzied, hunted, enlarged, flocked and scattered, plus pet units and wall, ring and beacon effects.",
-				"Not in this update (BETA only for now): spectate mode, the Starless items, the 24 new pair bonds, bot diving and peeling, and the BETA's Salvor buffs. The new Voyagers' suggested builds skip the Starless items."
+				"Not in this update (DEV BUILD only for now): spectate mode, the Starless items, the 24 new pair bonds, bot diving and peeling, and the DEV BUILD's Salvor buffs. The new Voyagers' suggested builds skip the Starless items."
 			]
 		},
 		{
