@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-12-01",
+			"title": "Bug fix: online matches no longer drop at the start",
+			"notes": [
+				"Fixed: on the cloud DEV server, every online match dropped right after the draft. The lobby and draft worked, then the game lost its connection and went back to the menu about 20 seconds later.",
+				"The server stood still for about 8 seconds while it built the bigger maps, and the game gave up on it after 5. The server now builds a match about six times faster (the map's walking routes are worked out once when it starts, not every match), and the game waits up to 20 seconds for a busy server before it disconnects."
+			]
+		},
+		{
+			"date": "2026-12-01",
 			"title": "F3 playtest notes reach the team on Discord",
 			"notes": [
 				"Fixed: F3 playtest notes from matches against bots were only saved on your own computer, so the team never saw them. Every F3 note (online or offline) now also posts to the Discord feedback channel with its screenshot.",
