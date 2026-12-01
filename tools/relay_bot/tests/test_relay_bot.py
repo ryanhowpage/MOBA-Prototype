@@ -141,3 +141,51 @@ class ImportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HoldTests(unittest.TestCase):
+    """Go-live holds (relay_bot/holds.py): the Main post waits for 12 AM ET Monday 12-07."""
+
+    def setUp(self):
+        import datetime as dt
+        from relay_bot import holds
+        self.dt, self.holds = dt, holds
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = Store(pathlib.Path(self.tmp.name) / "s.db")
+
+    def tearDown(self):
+        self.store._db.close()
+        self.tmp.cleanup()
+
+    def t(self, s):
+        return self.holds.parse_time(s)
+
+    def test_default_main_hold_is_midnight_eastern_monday(self):
+        until = self.t(self.holds.DEFAULT_HOLDS["main"])
+        eastern = until.astimezone(self.dt.timezone(self.dt.timedelta(hours=-5)))
+        self.assertEqual((eastern.year, eastern.month, eastern.day, eastern.hour, eastern.minute), (2026, 12, 7, 0, 0))
+        self.assertEqual(eastern.weekday(), 0)  # Monday
+
+    def test_main_held_before_and_released_after(self):
+        h = self.holds
+        self.assertIsNotNone(h.hold_until(self.store, "main", self.t("2026-12-06T09:00:00Z")))  # Sunday after the merge
+        self.assertIsNotNone(h.hold_until(self.store, "main", self.t("2026-12-07T04:59:59Z")))
+        self.assertIsNone(h.hold_until(self.store, "main", self.t("2026-12-07T05:00:00Z")))
+        self.assertIsNone(h.hold_until(self.store, "beta", self.t("2026-12-06T09:00:00Z")))
+        self.assertIsNone(h.hold_until(self.store, "launcher", self.t("2026-12-06T09:00:00Z")))
+
+    def test_hold_op_moves_and_lifts(self):
+        h = self.holds
+        self.assertEqual(h.set_hold(self.store, {"op": "hold", "item": "main", "until": "2026-12-08T00:00:00-05:00"}),
+                         "main held until 2026-12-08T05:00:00Z")
+        self.assertIsNotNone(h.hold_until(self.store, "main", self.t("2026-12-07T06:00:00Z")))
+        self.assertEqual(h.set_hold(self.store, {"op": "hold", "item": "main", "until": ""}), "main hold lifted")
+        self.assertIsNone(h.hold_until(self.store, "main", self.t("2026-12-06T09:00:00Z")))
+        with self.assertRaises(ValueError):
+            h.set_hold(self.store, {"op": "hold", "item": "website", "until": "2026-12-08T00:00:00Z"})
+
+    def test_live_lines_detected(self):
+        h = self.holds
+        self.assertTrue(h.has_live_line("BETA: a\nLIVE: Sunday update is live"))
+        self.assertTrue(h.has_live_line("\U0001F680 LIVE: server updated"))
+        self.assertFalse(h.has_live_line("BETA: Cooldowns tick while dead\nLive matches stay up"))
