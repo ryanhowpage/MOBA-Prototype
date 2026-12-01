@@ -228,7 +228,10 @@ const HELLO_TIMEOUT := 5.0
 ## PEER_TIMEOUT_MIN_MS once PEER_TIMEOUT_LIMIT resends have gone unanswered.
 ## ENet's defaults are 32, 5000 and 30000.
 const PEER_TIMEOUT_LIMIT := 32
-const PEER_TIMEOUT_MIN_MS := 5000
+## The minimum is as long as the maximum: a client stands still while it
+## builds a match's map (seconds on a slow PC, the first time), and 5 s
+## could drop it at match start.
+const PEER_TIMEOUT_MIN_MS := 10000
 const PEER_TIMEOUT_MS := 10000
 ## The client's timeout for the server (see _on_connected). The server's
 ## main thread stands still while it builds each match's map (about 8 s on
