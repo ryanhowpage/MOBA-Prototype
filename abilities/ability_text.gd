@@ -140,6 +140,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " A takedown on an enemy Voyager resets its cooldown."
 		"image_swap":
 			s = "Swaps places with your afterimage, which then stands its full time again where you were. Needs an afterimage standing."
+		"target_shot":
+			s = "Fires a homing round at the enemy Voyager nearest the cursor within %s m for %s damage." % [rng, dmg]
 		"light_delay":
 			s = "Marks the enemy Voyager nearest the cursor within %s m. After %s s you reappear behind them and hit them for %s damage, +%d%% for each of your Slip hits on them meanwhile." % [rng, _n(a.delay), dmg, roundi(a.slip_bonus * 100.0)]
 		"wall":
@@ -486,7 +488,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "waypoint"] \
+	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
 		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
 
 
@@ -623,6 +625,10 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 			parts.append("Gives +%s for %s s." % [" and +".join(buff), _n(a.buff_duration)])
 	if _field(a, "self_shield_hp_ratio", 0.0) > 0.0:
 		parts.append("Shields you for %s%% of your max health." % _n(a.self_shield_hp_ratio * 100.0))
+	if _field(a, "attack_crit", false):
+		parts.append("Can critically strike (uses your Kinetic Crit Chance).")
+	if _field(a, "refund_per_extra_hit", 0.0) > 0.0:
+		parts.append("Each enemy hit after the first gives back %s%% of its cooldown." % _n(a.refund_per_extra_hit * 100.0))
 	if _field(a, "refund_on_hit", 0.0) > 0.0:
 		parts.append("Hitting a Voyager gives back %s%% of the cooldown." % _n(a.refund_on_hit * 100.0))
 	if _field(a, "takedown_refund", 0.0) > 0.0:

@@ -737,6 +737,22 @@ def k_hookthrow(P, d):
     return mix(clank, chain * 0.7, whistle)
 
 
+def k_longhaul_lock(P, d):
+    """Beepis's reworked Long Haul: a targeting computer beeps three times as
+    it locks on (the courier's three-note approach beep), then the railgun
+    capacitor dumps into a homing slug with a heavy crack and a rising seeker
+    whine that chases off after the target."""
+    n = int(SR * d)
+    beeps = mix(*[at(osc(np.full(int(SR * 0.05), f), shape="square", pw=0.4) * perc(int(SR * 0.05), decay=0.03) * 0.35, t)
+                  for f, t in [(1760, 0.0), (2093, 0.07), (2637, 0.14)]])
+    lock = osc(np.full(int(SR * 0.08), 3520), shape="sine") * env(int(SR * 0.08), 0.005, 0.05, 0.6, 0.02) * 0.25
+    crack = mix(drive(osc(sweep(220, 60, 0.22), shape="sine"), 3) * perc(int(SR * 0.22), decay=0.06),
+                highpass(noise(0.05), 2500) * perc(int(SR * 0.05), decay=0.008) * 0.8)
+    rem = max(d - 0.3, 0.2)
+    seeker = lp2(osc(sweep(900, 2600, rem), shape="saw"), 4000) * env(int(SR * rem), 0.02, rem * 0.5, 0.4, rem * 0.4) * 0.22
+    return mix(beeps, at(lock, 0.2), at(crack, 0.28), at(seeker, 0.3))
+
+
 def k_singularity(P, d):
     """A singularity charging then collapsing (Monolith's ultimate): a deep
     swirling drone that tightens and rises for the one-second charge, with
@@ -1293,6 +1309,7 @@ def k_molten_breach(P, d):
 
 
 OWN_ABILITIES = {
+    "beepis": {"R": (k_longhaul_lock, 0.8)},
     "lagrange": {"Q": (k_lockpoint, 0.7), "W": (k_coorbit, 0.6), "E": (k_mooring, 0.5), "R": (k_transfer, 1.1)},
     "coil": {"Q": (k_spin, 0.5), "W": (k_slam, 0.6)},
     "monolith": {"Q": (k_gravwell, 0.6), "E": (k_hookthrow, 0.5), "R": (k_singularity, 1.15)},
@@ -1533,6 +1550,21 @@ def p_pressure(P):  # Gyre, Pressure Front: a sudden gust that drags at a diver
     return space(gust * 0.6, P["tail"] * 0.5)
 
 
+def p_double_shot(P):  # Beepis, Courier's Rhythm second shot: a quick follow-up rail tick
+    d = 0.22
+    n = int(SR * d)
+    tick = osc(sweep(3200, 1400, 0.05), shape="square", pw=0.3) * perc(int(SR * 0.05), decay=0.015) * 0.5
+    zip_ = V(P, sweep(2200, 700, 0.12)) * perc(int(SR * 0.12), decay=0.035) * 0.45
+    return space(mix(lp2(tick, 7000), at(zip_, 0.01)), P["tail"] * 0.4)
+
+
+def p_rhythm_armed(P):  # Beepis, Courier's Rhythm charged after a cast: a two-note ready chirp
+    d = 0.2
+    notes = mix(*[at(osc(np.full(int(SR * 0.06), f), shape="square", pw=0.45) * perc(int(SR * 0.06), decay=0.03) * 0.3, t)
+                  for f, t in [(1568, 0.0), (2349, 0.06)]])
+    return space(lp2(notes, 6000), P["tail"] * 0.3)
+
+
 def p_prefire(P):  # Tachyon, Pre-fire: a double click and an instant crack
     d = 0.25
     clicks = mix(*[at(bandpass(noise(0.01), 3000, 9000) * perc(int(SR * 0.01), decay=0.003), t) for t in (0.0, 0.03)])
@@ -1686,7 +1718,7 @@ def p_molten_seam(P):  # Shear, Molten Breach's seam: molten metal hissing and p
 # Sounds written at a lower peak than the rest (so they sit under combat).
 QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "monolith_horizon_tick_3": 0.38, "monolith_horizon_tick_4": 0.42,
-         "monolith_q_hum": 0.42, "shear_r_trail": 0.5}
+         "monolith_q_hum": 0.42, "beepis_passive_double_shot": 0.4, "shear_r_trail": 0.5}
 
 
 PASSIVES = {
@@ -1720,6 +1752,7 @@ PASSIVES = {
     "mirage": {"passive_lethal_decoy": p_lethal_decoy, "passive_decoy_feedback": p_decoy_feedback},
     "meridian": {"passive_route_toll": p_route_toll},
     "tachyon": {"passive_prefire": p_prefire},
+    "beepis": {"passive_double_shot": p_rhythm_armed, "passive_double_shot_fire": p_double_shot},
     "quasar": {"passive_core_full": p_core_full, "passive_core_spent": p_core_spent},
     "solstice": {"passive_day": p_day, "passive_night": p_night, "passive_dual": p_dual},
     "sable": {"passive_detonate": p_mark_detonate},

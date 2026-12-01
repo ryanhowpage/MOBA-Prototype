@@ -129,6 +129,8 @@ func _process(delta: float) -> void:
 				return
 			if ability != null and ability.kind == "grapple" and e.alive:
 				AbilityRunner.grapple_to(caster, e, ability)
+			if not _hit.is_empty() and ability != null and ability.refund_per_extra_hit > 0.0 and is_instance_valid(caster) and caster.has_method("refund_cooldown_share"):
+				caster.refund_cooldown_share(ability, ability.refund_per_extra_hit)
 			_hit[e] = true
 			if ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
 				_done()
@@ -193,6 +195,7 @@ func _reflect(e) -> void:
 	if ability != null:
 		ab = ability.duplicate()
 		ab.refund_on_hit = 0.0
+		ab.refund_per_extra_hit = 0.0
 		ab.wall_speedup = 0.0
 		ab.ally_pass_shield = 0.0
 		ab.shots = 1

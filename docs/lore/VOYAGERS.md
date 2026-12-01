@@ -84,6 +84,8 @@ Beepis has flown the relay corridor more times than any pilot alive, and has die
 
 The railgun is a buoy capacitor pulled out of a dead relay and bolted to a courier rifle. Beepis carries parts, messages and the occasional Lumen unit for whichever station pays on delivery, and has never once opened a package. Beepis also never shoots first. Anyone who does finds out what the capacitor is for. In Year 43 Beepis carried a sealed case for Capcom off the gate stretch, unopened as always, and has lately started to wonder what was in it.
 
+**Kit:** Casting arms Courier’s Rhythm for 6 seconds. The next attack fires a second round 0.15 seconds later for 50% KIN. Rail Spike and Long Haul use Kinetic Crit Chance. Long Haul locks onto one enemy Voyager within 26 m and slows them on impact.
+
 **Ties:** Taught Kite to fly the corridor; flies Lumen units between stations; a founding name in the Courier Ring.
 
 ## Bloom, Hydroponics botanist

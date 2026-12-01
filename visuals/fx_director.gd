@@ -118,7 +118,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
-			if pe == "spellblade" and unit.get("data") != null and unit.data.passive != null:
+			if pe in ["spellblade", "double_shot"] and unit.get("data") != null and unit.data.passive != null:
 				ev["dur"] = unit.data.passive.duration
 			# Stacking marks (Sable) and magnetize (Ferrite): the count and how
 			# long it lasts, so puppets show it (no snapshot bit needed).
@@ -218,6 +218,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["ck"] = int(info.get("crit", Crits.ATTACK))
 		ev["amt"] = roundf(float(info.get("amount", 0.0)))
 	var p = info.get("point")
+	if kind == "cast" and a is AbilityData and a.kind == "target_shot" and p is Vector3:
+		var locked = AbilityRunner.strike_target(caster, p, a.cast_range)
+		if locked != null:
+			p = locked.global_position
 	if p is Vector3:
 		ev["px"] = p.x
 		ev["pz"] = p.z
@@ -302,7 +306,13 @@ static func play(ev: Dictionary) -> void:
 					pu.set_meta("spellblade_until", Game.match_time + float(ev.get("dur", 0.0)))
 				elif ev.get("pe", "") == "spellblade_hit":
 					pu.set_meta("spellblade_until", 0.0)
-			AbilityFx.passive(ev)
+				# Beepis's Courier's Rhythm: same idea, its own status look.
+				elif ev.get("pe", "") == "double_shot":
+					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
+				elif ev.get("pe", "") in ["double_shot_spent", "double_shot_fire"]:
+					pu.set_meta("rhythm_until", Game.match_time + float(ev.get("dur", 0.0)))
+			if ev.get("pe") != "double_shot_spent":
+				AbilityFx.passive(ev)
 		"recall_depart":
 			RecallFx.depart(ev)
 		"recall_done":

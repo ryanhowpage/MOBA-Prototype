@@ -152,7 +152,7 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"channel_beam": "cast_area", "replay": "cast_haste", "dual_stance": "cast_haste",
 	# Sable, Ferrite and Redshift.
 	"mark_step": "cast_blink", "nightfall": "cast_area", "rail_slide": "cast_engage_dash",
-	"slip": "cast_dash", "image_swap": "cast_blink", "light_delay": "cast_field"}
+	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "light_delay": "cast_field"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -633,7 +633,7 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
 func play_passive(unit, pe: String, pos: Vector3) -> void:
-	if not _heard(unit):
+	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	var own := ""
 	if pe.begins_with("horizon_tick_"):

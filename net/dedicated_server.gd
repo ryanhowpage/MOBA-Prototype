@@ -203,7 +203,7 @@ signal disconnected
 ## 61: "rush" in the player's own state (Astronaut's Sample Rush stacks and
 ##     seconds left).
 ## 62: the passive counters in the player's own state for the HUD's P box:
-##     "acount" (attack_counter, Beepis's pips), "sleft" (passive_stack_left,
+##     "acount" (attack_counter, attack-count passive pips), "sleft" (passive_stack_left,
 ##     the stack timer bar) and "pcd" (passive_cooldown_left).
 ## 63: minion attack animations (Lane minions wind up, strike, walk and
 ##     collapse; cannons fire a real shell).
