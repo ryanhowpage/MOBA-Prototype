@@ -196,11 +196,8 @@ func _think_common() -> bool:
 			note = "recall_low"
 			_recall_when_clear()
 		return true
-	for shell in ShelterDome.active:
-		if shell.team != champ.team and shell.alive and shell.hp <= shell.max_hp * 0.35 and Game.can_see(champ.team, shell) and Game.flat_dist(champ.global_position, shell.global_position) <= shell.shelter_radius:
-			champ.order_attack(shell)
-			note = "attack_dome"
-			return true
+	if _try_attack_dome():
+		return true
 	# Hurt with nobody around to fight: go heal instead of holding the lane hurt.
 	if _wants_reset(hp_ratio):
 		note = "recall_reset"
@@ -1523,6 +1520,15 @@ func _try_healing_dash() -> bool:
 	return best > 0.0 and champ.cast("E", aim)
 
 
+func _try_attack_dome() -> bool:
+	for shell in ShelterDome.active:
+		if shell.team != champ.team and shell.alive and shell.hp <= shell.max_hp * 0.35 and Game.can_see(champ.team, shell) and champ.in_attack_range(shell):
+			champ.order_attack(shell)
+			note = "attack_dome"
+			return true
+	return false
+
+
 func _try_bivouac_combat() -> bool:
 	var origin: Vector3 = champ.global_position
 	var targets := _visible_enemies().filter(func(u): return u.is_champion and u.alive and u.targetable)
@@ -1530,11 +1536,14 @@ func _try_bivouac_combat() -> bool:
 		return false
 	if champ.can_cast("R"):
 		var r: AbilityData = champ.abilities.R
-		var allies := 0
+		var nearby := 0
+		var alive_allies := 0
 		for u in Game.units:
-			if is_instance_valid(u) and u.alive and u.team == champ.team and u.is_champion and Game.flat_dist(origin, u.global_position) <= r.radius:
-				allies += 1
-		if allies >= 3 and _enemy_champions_near(origin, r.radius) < 3 and _enemy_champions_near(origin, r.radius + 3.0) > 0:
+			if is_instance_valid(u) and u.alive and u.team == champ.team and u.is_champion:
+				alive_allies += 1
+				if Game.flat_dist(origin, u.global_position) <= r.radius:
+					nearby += 1
+		if nearby >= mini(3, alive_allies) and _enemy_champions_near(origin, r.radius) < 3 and _enemy_champions_near(origin, r.radius + 3.0) > 0:
 			return champ.cast("R", origin)
 	for target in targets:
 		var point: Vector3 = target.global_position

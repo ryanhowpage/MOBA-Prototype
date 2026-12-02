@@ -42,7 +42,7 @@ static func damage_type_of(a: AbilityData) -> int:
 ## Damages one enemy with an ability hit and applies its stun and slow.
 static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
-	if Game.synergies != null:
+	if Game.synergies != null and not target is ShelterDome:
 		Game.synergies.on_ability_hit(src, target)
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
@@ -62,6 +62,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
 	Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
+	if target is ShelterDome:
+		return
 	accrete_from_hit(src, target)
 	CrewPassives.on_ability_damage(src, target, a, dealt)
 	apply_on_hit(target, a)
@@ -79,6 +81,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 
 ## Tells the caster one of its abilities damaged `target` (for passives).
 static func notify_hit(caster, target) -> void:
+	if target is ShelterDome:
+		return
 	if caster != null and is_instance_valid(caster) and caster.has_method("on_ability_hit"):
 		caster.on_ability_hit(target)
 

@@ -17,7 +17,7 @@ extends Node
 ## simulation.
 
 const SHADER := preload("res://visuals/shaders/hover_outline.gdshader")
-## Extra pick reach past a unit's radius, matching PlayerController.PICK_SLACK.
+## Extra pick reach past a unit's radius, shared with PlayerController.
 const PICK_SLACK := 0.7
 ## Meshes flatter than this (ground rings, team discs) are not outlined.
 const MIN_HEIGHT := 0.12
@@ -45,7 +45,7 @@ static func pick(units: Array, team: int, p: Vector3, exclude = null):
 		if not outlinable(u, team) or u == exclude:
 			continue
 		var d: float = Game.flat_dist(p, u.global_position)
-		if d > u.radius + PICK_SLACK:
+		if not within_pick_radius(u, d):
 			continue
 		var enemy: bool = u.team != team
 		if (enemy and not best_enemy) or (enemy == best_enemy and d < best_d):
@@ -53,6 +53,10 @@ static func pick(units: Array, team: int, p: Vector3, exclude = null):
 			best_d = d
 			best_enemy = enemy
 	return best
+
+
+static func within_pick_radius(u, distance: float) -> bool:
+	return distance <= u.radius + PICK_SLACK and (not u is ShelterDome or distance >= u.radius - 1.0)
 
 
 ## True if `u` may wear an outline for a viewer on `team`: alive, targetable,

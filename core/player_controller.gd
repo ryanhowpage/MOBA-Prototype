@@ -27,7 +27,6 @@ extends Node
 ## bindings (core/keybinds.gd), so input is checked with Keybinds.pressed.
 ## (P, the shop window, is handled by the HUD.)
 
-const PICK_SLACK := 0.7
 ## Ward preview (place_ward held): the sight shape drawn at the cursor.
 var _ward_preview: WardPreview = null
 
@@ -488,7 +487,7 @@ func _enemy_at(p: Vector3):
 	var best_d := INF
 	for e in Game.visible_enemies_of(champ.team):
 		var d: float = Game.flat_dist(p, e.global_position)
-		if d <= e.radius + PICK_SLACK and d < best_d:
+		if d < best_d and HoverOutline.within_pick_radius(e, d):
 			best_d = d
 			best = e
 	return best

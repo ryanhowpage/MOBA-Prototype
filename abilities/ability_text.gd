@@ -230,7 +230,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "Sends a %s m wide wave %s m forward at %s m/s. It passes through enemies, catching each one once." % [_n(a.width), _ranked(a, "cast_range", "cast_range_per_rank", rank), _n(a.speed)]
 		"engage_dash":
 			if a.leap_seconds > 0.0 and a.damage == 0.0:
-				s = "Leaps up to %s m and stuns enemies within %s m of the landing." % [rng, rad]
+				s = "Leaps up to %s m, affecting enemies within %s m of the landing." % [rng, rad]
 			else:
 				s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
 		"dash":

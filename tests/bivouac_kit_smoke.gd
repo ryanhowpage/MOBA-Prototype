@@ -76,6 +76,31 @@ func _ready() -> void:
 	check(is_equal_approx(ally.take_damage(10.0, enemy, Unit.DMG_TRUE), 7.0), "inside ally takes 30% less damage")
 	AbilityRunner.hit(enemy, dome, 100.0, c.abilities.Q)
 	check(is_equal_approx(dome.hp, 550.0) and not dome.is_slowed(), "enemy ability damages shell without resists or slow")
+	var tip := AbilityText.effect(c.abilities.E).to_lower()
+	check(tip.contains("knocks up") and not tip.contains("stuns") and not tip.contains("damage"), "Bounce describes knockup without damage")
+	var controller := PlayerController.new()
+	controller.champ = enemy
+	var rim := dome.position + Vector3.FORWARD * dome.radius
+	check(controller._enemy_at(dome.position) != dome and controller._enemy_at(rim) == dome, "right-click picks only the rim")
+	check(HoverOutline.pick([dome], enemy.team, dome.position) == null and HoverOutline.pick([dome], enemy.team, rim) == dome, "hover follows the rim")
+	controller.free()
+	enemy.lifesteal = 1
+	enemy.hp = enemy.max_hp * 0.5
+	var hp_before := enemy.hp
+	enemy._on_attack_landed(dome, 10)
+	var burn: AbilityData = c.abilities.Q.duplicate()
+	burn.burn_share = 1
+	burn.burn_duration = 1
+	AbilityRunner.hit(enemy, dome, 10, burn)
+	check(enemy.hp == hp_before and dome.burn_time == 0, "dome hits cannot grant lifesteal or apply burn")
+	var attacker := BotAI.new()
+	attacker.champ = enemy
+	var old_pos := enemy.position
+	enemy.position = rim + Vector3.FORWARD
+	dome.hp = dome.max_hp * 0.35
+	check(attacker._try_attack_dome() and enemy.attack_target == dome, "ranged bot attacks a weakened dome from outside")
+	enemy.position = old_pos
+	attacker.free()
 	var ending := []
 	dome.popped.connect(func(): ending.append("pop"))
 	dome.deflated.connect(func(): ending.append("deflate"))
@@ -123,6 +148,9 @@ func _ready() -> void:
 	check(bot._try_bivouac_combat() and c.dashing, "bot Bounces onto grouped opponents")
 	c._tick_dash(0.5)
 	c.position = Vector3.ZERO
+	c.cooldowns.R = 0.0
+	c.mana = c.max_mana
+	check(bot._try_bivouac_combat() and c.cooldowns.R > 0, "bot shelters two allies in a small match")
 	unit("glass", c.team, Vector3.LEFT)
 	c.cooldowns.R = 0.0
 	c.mana = c.max_mana

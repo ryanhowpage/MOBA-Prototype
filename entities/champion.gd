@@ -2936,6 +2936,11 @@ func apply_wounds(strength: float, duration: float) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	if target is ShelterDome:
+		_last_hit_crit = false
+		_charged_landing.pop_front()
+		_empower_landing.pop_front()
+		return
 	# Razorwire Plating on the target wounds us before our lifesteal heals.
 	if target != null and is_instance_valid(target) and target.is_champion and target.team != team \
 			and target.get("inventory") != null:
@@ -3013,6 +3018,8 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if target is ShelterDome:
+		return
 	if Unit.pending_source is String and Unit.pending_source == "double_shot":
 		return
 	if Unit.pending_source is String and Unit.pending_source == "attack":
