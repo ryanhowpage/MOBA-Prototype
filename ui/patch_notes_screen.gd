@@ -73,8 +73,19 @@ static func load_entries(path: String) -> Array:
 	for e in data["entries"]:
 		if e is Dictionary and str(e.get("title", "")) != "":
 			out.append(e)
-	out.sort_custom(newer)
-	return out
+	# sort_custom isn't stable, so ties fall back to each entry's place in
+	# the file (newest are written at the top).
+	var order: Array = range(out.size())
+	order.sort_custom(func(i: int, j: int) -> bool:
+		if newer(out[i], out[j]):
+			return true
+		if newer(out[j], out[i]):
+			return false
+		return i < j)
+	var sorted: Array = []
+	for i in order:
+		sorted.append(out[i])
+	return sorted
 
 
 ## Sort order for entries: newest date first, then highest PR number, then

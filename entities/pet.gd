@@ -312,7 +312,7 @@ func ram(t, amount: float, a: AbilityData, first := true) -> void:
 	# A ram is the owner's ability hit, so it can fire pair synergy combos
 	# (Landing Party), before its own slow lands.
 	if t.is_proc_target(true) and Game.synergies != null and owner_champ != null and is_instance_valid(owner_champ):
-		Game.synergies.on_ability_hit(owner_champ, t)
+		Game.synergies.on_ability_hit(owner_champ, t, a)
 	Game.emit_fx("attack", self, null, {"target": t, "ranged": false, "empowered": true, "crit": false})
 	var dealt: float = t.take_damage(amount, self, a.damage_type_id() if a != null else DMG_KINETIC)
 	if not is_instance_valid(t) or not t.is_proc_target(true):

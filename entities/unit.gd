@@ -821,6 +821,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:
 			note_assist(source.owner_champ if source.is_pet else source)
+	elif is_champion and dealt > 0.0 and source is Decoy and is_instance_valid(source) and source.team != team \
+			and source.maker != null and is_instance_valid(source.maker):
+		# A Mirage decoy's hits earn Mirage the assist.
+		note_assist(source.maker)
 	_on_damaged(dmg, source)
 	if src != null:
 		src._on_damage_dealt(self, dealt, kind)

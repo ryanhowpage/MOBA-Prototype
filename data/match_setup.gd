@@ -67,6 +67,15 @@ static func next_map(id: String) -> String:
 	return MAPS[(at + 1) % MAPS.size()]
 
 
+## The team-size label for `size` per team on map `id`: "3v3v3" on The
+## Delta (three teams), otherwise "5v5", "2v2" and so on.
+static func size_label(size: int, id := "") -> String:
+	var parts := PackedStringArray()
+	for i in teams_on(id):
+		parts.append(str(size))
+	return "v".join(parts)
+
+
 ## How many teams play on map `id`: three on The Delta, otherwise two.
 static func teams_on(id: String) -> int:
 	return 3 if id == MAP_DELTA else 2

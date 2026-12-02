@@ -159,12 +159,12 @@ func _level_tooltip() -> String:
 	else:
 		lines.append("Level %d (max)" % champ.level)
 	if champ.has_leftover_point():
-		lines.append("%d stat point%s: Ctrl + 1-4 or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s"])
+		lines.append("%d stat point%s: %s or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"])])
 	elif champ.skill_points > 0:
-		lines.append("%d skill point%s: Ctrl + Q/W/E/R or click a gold +" % [champ.skill_points, "" if champ.skill_points == 1 else "s"])
+		lines.append("%d skill point%s: %s or click a gold +" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])])
 	var tier: TalentTier = champ.open_talent_tier()
 	if tier != null:
-		lines.append("Talent open (level %d): Ctrl+1 / Ctrl+2" % tier.level)
+		lines.append("Talent open (level %d): %s" % [tier.level, Hud._ks(["talent_1", "talent_2"])])
 	for t in champ.talent_tiers():
 		if champ.talent_picks.has(t.level):
 			var opt: TalentOption = t.options[champ.talent_picks[t.level]]
@@ -355,7 +355,7 @@ func _draw_ability(font: Font, i: int) -> void:
 		var name_h := font.get_multiline_string_size(a.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6, 11).y
 		_text(font, Vector2(r.position.x + 3, r.position.y + (r.size.y - name_h) / 2.0 + 16), a.display_name, 11, COL_TEXT, r.size.x - 6, HORIZONTAL_ALIGNMENT_CENTER, true)
 	_draw_rank_pips(r, key, rank, learnable)
-	if champ.inactive_cooldowns.has(key):
+	if shows_inactive_dot(champ, key):
 		var inactive: float = champ.inactive_cooldowns[key]
 		var shade := COL_READY if inactive <= 0.0 else COL_DIM
 		draw_circle(Vector2(r.get_center().x, r.end.y + 12), 2.5, shade)
@@ -455,6 +455,13 @@ func _draw_spell(font: Font, i: int) -> void:
 
 ## One pip per rank under the box: gold when learned, outlined when the
 ## next rank can be learned now.
+## True when the slot `key` draws the small dot for its other-form ability
+## (Zerus's Shroud/Condensed swap): only once the slot has a rank, since an
+## unlearned ability is not Ready in either form.
+static func shows_inactive_dot(c, key: String) -> bool:
+	return c.inactive_cooldowns.has(key) and c.ability_rank(key) > 0
+
+
 func _draw_rank_pips(r: Rect2, key: String, rank: int, learnable: bool) -> void:
 	var n: int = champ.max_rank(key)
 	if n <= 0:
