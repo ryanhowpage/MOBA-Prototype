@@ -107,12 +107,16 @@ func _run() -> void:
 	seen.clear()
 	net._private_full({"_whole": true, "_seq": 10, "gold": 600, "items": ["iron_edge"]})
 	net._private({"_seq": 12, "gold": 650})
-	net._private_full({"_whole": true, "_seq": 11, "gold": 630, "items": ["iron_edge"]})
-	_check(seen.size() == 2 and seen[1].gold == 650 and not seen[1].has("_seq"),
-		"a whole private state older than an applied update is ignored")
+	# Late whole state 11: its gold is older than update 12's, but its items
+	# changed only in it (update 12 diffed against 11), so they must land.
+	net._private_full({"_whole": true, "_seq": 11, "gold": 630, "items": ["iron_edge", "pulse_core"]})
+	_check(seen.size() == 3 and seen[2].gold == 650 and not seen[2].has("_seq"),
+		"a late whole private state doesn't undo a newer update's keys")
+	_check(seen.size() == 3 and seen[2].items == ["iron_edge", "pulse_core"],
+		"a late whole private state still fills keys that only changed in it")
 	net._private_full({"_whole": true, "_seq": 20, "gold": 900, "items": []})
-	_check(seen.size() == 3 and seen[2].gold == 900 and seen[2].items == [], "a newer whole private state replaces the old one")
+	_check(seen.size() == 4 and seen[3].gold == 900 and seen[3].items == [], "a newer whole private state replaces the old one")
 	net._private({"_seq": 19, "gold": 880})
-	_check(seen.size() == 3 and seen[-1].gold == 900, "a changed-keys update older than an applied whole state is ignored")
+	_check(seen.size() == 4 and seen[-1].gold == 900, "a changed-keys update older than an applied whole state is ignored")
 	net._private({"_seq": 21, "gold": 910})
-	_check(seen.size() == 4 and seen[3].gold == 910 and seen[3].items == [], "a newer changed-keys update still merges")
+	_check(seen.size() == 5 and seen[4].gold == 910 and seen[4].items == [], "a newer changed-keys update still merges")

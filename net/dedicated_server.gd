@@ -445,6 +445,13 @@ var _describe_cache := {}
 var _private_whole := {}
 ## Send number of the newest private update applied (_private).
 var _private_seq := -1
+## Per private key, the send number its current value came from, so a late
+## whole state (reliable, its own channel) only fills keys no newer update
+## has set, and an older changed-keys update can't overwrite a newer value.
+var _private_key_seq := {}
+## True once a whole private state has arrived (changed keys before it are
+## kept but not shown).
+var _private_have_whole := false
 var last_roster: Array = []
 var winner_team := -1
 ## Client: every champion's post-game stats row (MatchStats.summary_rows),
@@ -3065,6 +3072,8 @@ func _clear_client_state() -> void:
 	_snap_rows.clear()
 	_private_whole = {}
 	_private_seq = -1
+	_private_key_seq = {}
+	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
 	final_stats = []
@@ -3238,6 +3247,8 @@ func _lobby(info: Dictionary) -> void:
 		_snap_rows.clear()
 		_private_whole = {}
 		_private_seq = -1
+		_private_key_seq = {}
+		_private_have_whole = false
 		winner_team = -1
 		final_stats = []
 	lobby_received.emit(info)
@@ -3256,6 +3267,8 @@ func _welcome(champ_id: int, team: int) -> void:
 	_snap_rows.clear()
 	_private_whole = {}
 	_private_seq = -1
+	_private_key_seq = {}
+	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
 	final_stats = []
@@ -3353,17 +3366,33 @@ func _private(me: Dictionary) -> void:
 	me.erase("_seq")
 	if me.get("_whole", false):
 		me.erase("_whole")
-		# Whole states come reliably, so one can land after a newer
-		# changed-keys update; keep the newer values we already have.
-		if not _private_whole.is_empty() and seq < _private_seq:
-			return
-		_private_whole = me
-	elif _private_whole.is_empty() or seq <= _private_seq:
-		# No whole state yet, or an update older than one already applied
-		# (a whole one can overtake it on its own channel).
-		return
+		# Whole states come reliably on their own channel, so one can land
+		# after newer changed-keys updates. Take its value for every key no
+		# newer update has set (steady keys such as items or ranks may only
+		# be in this whole state), and keep the newer values for the rest.
+		var merged := {}
+		for k in me:
+			if int(_private_key_seq.get(k, -1)) <= seq:
+				merged[k] = me[k]
+				_private_key_seq[k] = seq
+			else:
+				merged[k] = _private_whole.get(k, me[k])
+		for k in _private_whole:
+			if not merged.has(k) and int(_private_key_seq.get(k, -1)) > seq:
+				merged[k] = _private_whole[k]
+		_private_whole = merged
+		_private_have_whole = true
 	else:
-		_private_whole.merge(me, true)
+		# Changed keys: a key already set by a newer update (a whole state can
+		# overtake this one) keeps its newer value.
+		var changed := false
+		for k in me:
+			if int(_private_key_seq.get(k, -1)) < seq:
+				_private_whole[k] = me[k]
+				_private_key_seq[k] = seq
+				changed = true
+		if not _private_have_whole or not changed:
+			return
 	_private_seq = maxi(_private_seq, seq)
 	snapshot_received.emit(0, [], _private_whole.duplicate())
 
