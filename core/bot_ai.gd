@@ -1519,6 +1519,20 @@ func _try_healing_dash() -> bool:
 
 
 func _try_abilities(hp_ratio: float) -> bool:
+	var jump: AbilityData = champ.abilities.get("E")
+	if jump != null and jump.blink_land_hit and champ.can_cast("E"):
+		var pick = null
+		var lowest := 0.45
+		for unit in Game.enemies_of(champ.team):
+			if not unit.is_champion or not Game.can_see(champ.team, unit):
+				continue
+			var fraction: float = unit.hp / unit.max_hp
+			if fraction < lowest and Game.flat_dist(champ.global_position, unit.global_position) <= jump.cast_range + jump.land_hit_radius \
+					and champ.passive_condition_met(champ.data.passive, unit) and not _in_enemy_tower_range(unit.global_position, 1.0):
+				pick = unit
+				lowest = fraction
+		if pick != null:
+			return champ.cast("E", pick.global_position)
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
 	for k in champ.ability_order:
 		if not champ.can_cast(k):
@@ -1970,6 +1984,10 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if enemy.is_champion and (close or (hp_ratio < 0.35 and dist <= 6.0)):
 					return champ.cast(k, enemy.global_position)
 				if a.prefire_next and champ.in_attack_range(enemy) and dist <= champ.attack_range * 0.6:
+					return champ.cast(k, enemy.global_position)
+			"blink" when a.blink_land_hit:
+				if enemy.is_champion and dist <= a.cast_range + a.land_hit_radius and hp_ratio > 0.5 \
+						and _wants_fight(enemy, tune.trade_odds) and not _in_enemy_tower_range(enemy.global_position, 1.0):
 					return champ.cast(k, enemy.global_position)
 			"blink" when a.arrival_burst:
 				# Twilight: blink in so the landing burst catches an enemy Voyager.
