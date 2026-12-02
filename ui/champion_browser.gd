@@ -337,8 +337,8 @@ func select(i: int) -> void:
 	_blurb.text = d.description
 	var lines := PackedStringArray()
 	for bond in _all_bonds:
-		if d == bond.champion_a or d == bond.champion_b:
-			var partner: ChampionData = bond.champion_b if d == bond.champion_a else bond.champion_a
+		if SynergyData._same(d, bond.champion_a) or SynergyData._same(d, bond.champion_b):
+			var partner: ChampionData = bond.champion_b if SynergyData._same(d, bond.champion_a) else bond.champion_a
 			lines.append("%s (with %s)" % [bond.display_name, partner.display_name])
 	lines.sort()
 	_bonds.text = "\n".join(lines) if not lines.is_empty() else "None yet"
@@ -421,6 +421,9 @@ func _entries() -> Array:
 	for a in d.abilities:
 		if a != null:
 			out.append(a)
+	for a in d.abilities:
+		if a != null and a.form_variant != null:
+			out.append(a.form_variant)
 	return out
 
 
@@ -483,9 +486,9 @@ func _draw_ability() -> void:
 	_ability_icon.visible = _ability_icon.texture != null
 	if e is AbilityData:
 		var a: AbilityData = e
-		_ability_title.text = "%s  %s%s" % [a.key, a.display_name, "  (ultimate)" if a.key == "R" else ""]
+		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (ultimate)" if a.key == "R" else ""]
 		_ability_body.text = AbilityText.effect(a)
-		for line in _talent_lines_for(a.key):
+		for line in _talent_lines_for(_key_of(a)):
 			_ability_body.text += "\n" + line
 		_ability_cost.text = "Mana %s    Cooldown %s s" % [AbilityText._ranked(a, "mana_cost", "mana_cost_per_rank", 0), AbilityText._ranked(a, "cooldown", "cooldown_per_rank", 0)]
 	else:
@@ -563,7 +566,12 @@ func _fill_overview(entries: Array, tint: Color) -> void:
 
 
 func _key_of(e) -> String:
-	return e.key if e is AbilityData else "Passive"
+	if e is AbilityData:
+		for base in champion().abilities:
+			if base != null and base.form_variant == e:
+				return "C" + e.key
+		return e.key
+	return "Passive"
 
 
 # ------------------------------------------------------------ input

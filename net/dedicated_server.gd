@@ -1603,6 +1603,9 @@ func _describe(u) -> Dictionary:
 		d.kind = "fountain_turret"
 	elif u is Tower:
 		d.kind = "tower"
+		if u.is_recaptured:
+			# Brought back at a ruin: not counted in the top bar's tower pips.
+			d.recaptured = true
 	elif u is CoreStructure:
 		d.kind = "core"
 	elif u is SalvageDrone:
@@ -2116,7 +2119,7 @@ func _collect_effects() -> Array:
 			# Photon's mirrors show to both teams (counterplay); a refresh
 			# re-sends the same id and the client restarts its copy.
 			fx = {"k": "mirror", "team": n.team, "x": pos.x, "z": pos.z, "id": n.mirror_id,
-				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster)}
+				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster), "ev": n.evicted_ids}
 			out.append({"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 			continue
 		elif n is LightBeam:
@@ -2549,7 +2552,10 @@ func _watch_state() -> Dictionary:
 		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
 	return {"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null)}
+		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null),
+		# The capture objective (The Delta's Reactor, The Spire's Beacon):
+		# players get it in their private state; spectators and replays here.
+		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
 
 
 ## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a
@@ -2663,8 +2669,10 @@ func rpc_lobby_settings(map: String, size: int) -> void:
 	if peer_id == 0 or phase != PHASE_LOBBY:
 		return
 	if apply_lobby_settings(map, size):
-		var text := "%s changed the next match to %dv%d on %s" % [_sender_name(peer_id),
-			seats_per_team(), seats_per_team(), MatchSetup.map_title(current_map())]
+		var n := seats_per_team()
+		var size_text := ("%dv%dv%d" % [n, n, n]) if team_count() == 3 else ("%dv%d" % [n, n])
+		var text := "%s changed the next match to %s on %s" % [_sender_name(peer_id),
+			size_text, MatchSetup.map_title(current_map())]
 		for id in _peers:
 			_notice.rpc_id(id, text, DarkRelay.UI_LINE)
 

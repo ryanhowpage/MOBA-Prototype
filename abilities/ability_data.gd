@@ -1056,6 +1056,12 @@ func is_mobility() -> bool:
 		or (kind == "ally_shield" and dash_to_ally)
 
 
+## Kinds whose recast moves the caster (Tow Back, Second Pass, Waypoint,
+## Orbital Swap): a grounded caster can't recast them.
+func recast_moves_caster() -> bool:
+	return kind in ["engage_dash", "reform", "waypoint", "pet_heel"]
+
+
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.
 func damage_type_name() -> String:
 	return Unit.DAMAGE_TYPE_NAMES[damage_type_id()]
