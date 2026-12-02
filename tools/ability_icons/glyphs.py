@@ -1024,6 +1024,34 @@ GLYPHS.update({
   L('<path d="M20,96 Q64,4 108,96"/>', 3, "ACC") + RING(108, 92, 10, 2.4, "WHT")
   + S('<circle cx="20" cy="94" r="9"/>', 3) + S('<path d="M56,40 L72,40 L76,56 L52,56 Z"/>', 3)
   + L('<path d="M46,60 L36,70 M82,60 L92,70"/>', 2.4),
+# ---------------------------------------------------------------- Summit (summit): Home highpoint surveyor (formerly Apogee).
+"summit_passive":
+  S('<path d="M22,56 L58,48 Q66,47 68,55 L74,94 Q75,102 67,103 L36,107 Q28,108 27,100 Z"/>', 3)
+  + L('<path d="M24,58 Q30,70 62,64 Q70,63 68,55"/>', 2.4) + L('<path d="M38,82 L68,78"/>', 2, "ACC")
+  + L('<path d="M26,66 Q10,80 30,96 M30,62 Q16,48 30,42"/>', 2.6, "ACC") + RING(44, 44, 9, 2.6, "#D9443A")
+  + L('<path d="M74,44 Q84,28 98,34 Q110,42 102,52 Q94,58 90,50 Q88,44 96,42"/>', 2.6)
+  + F('<path d="M92,72 L100,72 L100,80 L108,80 L108,88 L100,88 L100,96 L92,96 L92,88 L84,88 L84,80 L92,80 Z"/>', "#BFFFD6"),
+"summit_q":
+  HALO(56, 84, 18) + '<ellipse cx="56" cy="84" rx="38" ry="12" fill="none" stroke="ACC" stroke-width="2.4" stroke-dasharray="3 5" filter="url(#g1)"/>'
+  + '<ellipse cx="56" cy="84" rx="15" ry="5" fill="none" stroke="WHT" stroke-width="3" filter="url(#g1)"/>'
+  + S('<path d="M36,24 L50,20 L56,32 L46,40 L34,36 Z"/>', 3) + S('<path d="M64,36 L80,34 L84,48 L72,56 L60,50 Z"/>', 3)
+  + S('<path d="M50,54 L60,52 L64,62 L56,68 L48,64 Z"/>', 2.6)
+  + L('<path d="M42,8 L42,16 M74,18 L74,28 M90,30 L90,38 M24,20 L24,30"/>', 2, "ACC"),
+"summit_w":
+  L('<path d="M64,92 L74,76 L70,66 L84,54 L82,44 L102,26"/>', 3.4, "ACC")
+  + L('<path d="M74,76 L84,80 M84,54 L94,60 M70,66 L60,62"/>', 2, "ACC")
+  + S('<path d="M16,22 L24,16 L52,70 L44,76 Z"/>', 3)
+  + S('<path d="M30,66 L56,60 Q62,62 62,68 L66,92 L58,76 Q46,72 34,80 Z"/>', 3)
+  + L('<path d="M30,8 L38,18 M12,34 L6,24"/>', 2.4) + HALO(64, 92, 14),
+"summit_e":
+  L('<path d="M12,100 Q48,0 96,84"/>', 2.6, "ACC") + '<ellipse cx="98" cy="94" rx="20" ry="7" fill="none" stroke="WHT" stroke-width="2.6" filter="url(#g1)"/>'
+  + S('<path d="M34,26 L52,26 L54,46 L74,50 Q80,53 78,60 L34,60 Z"/>', 3)
+  + L('<path d="M38,60 L36,68 M48,60 L46,68 M58,60 L56,68 M68,60 L66,68"/>', 2.4) + L('<path d="M34,40 L52,40"/>', 2, "ACC"),
+"summit_r":
+  S('<path d="M6,104 L38,34 L52,62 L60,52 L76,80 L70,104 Z"/>', 3) + L('<path d="M30,52 L38,34 L46,50"/>', 2.4)
+  + L('<path d="M14,104 Q20,60 38,34 L38,12"/>', 2.4, "#D9443A") + L('<path d="M32,16 L38,10 L44,16 M38,10 L38,20"/>', 2.4)
+  + HALO(84, 76, 20) + RING(84, 76, 15, 2.6, "ACC") + DOT(84, 76, 4)
+  + L('<path d="M60,22 L80,52 M80,52 L82,40 M80,52 L69,47"/>', 3),
 # Parsec: Drifter long-haul jumper (roadmap).
 "parsec_passive":
   S(f'<path d="{SHIELD}" transform="translate(64,60) scale(0.6) translate(-64,-62)"/>', 3)
