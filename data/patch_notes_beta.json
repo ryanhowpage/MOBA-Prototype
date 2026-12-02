@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Zerus: bigger starting mana pool", "notes": ["Zerus starts with 400 mana (was 380), the same as the other Mages. Mana per level (+26) and mana regen are unchanged."]},
 		{
 			"date": "2026-12-02",
 			"title": "Zerus bot fix",
