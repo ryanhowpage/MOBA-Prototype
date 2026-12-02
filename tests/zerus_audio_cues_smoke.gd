@@ -110,21 +110,36 @@ func _run() -> void:
 	await _wait(0.6)
 	check(not heard.has(SHATTER), "online: no shatter sound at a stale spot when the target is unknown")
 
-	# Online: no shatter if the target walked into fog during the wait.
-	Game.player = c
-	t.position = Vector3.RIGHT * 300.0
-	if not Game.can_see(c.team, t):
+	# Online: no shatter if the target walked into fog during the wait,
+	# for a player and for a spectator watching one team's fog.
+	var vision := Vision.new()
+	add_child(vision)
+	Game.vision = vision
+	for who in ["player", "spectator"]:
+		if who == "player":
+			Game.player = c
+		else:
+			Game.player = null
+			Game.spectating = true
+			Game.spectate_team = c.team
+		t.position = Vector3.RIGHT * 300.0
+		vision.rebuild()
+		check(not Game.can_see(c.team, t), "%s: a target 300 m away is in fog" % who)
 		t.position = Vector3.RIGHT * 2
+		vision.rebuild()
 		heard.clear()
 		Audio.play_net_event(FxDirector.decode(online, func(_id): return t))
 		await _wait(0.1)
 		t.position = Vector3.RIGHT * 300.0
+		vision.rebuild()
 		await _wait(0.6)
-		check(not heard.has(SHATTER), "online: no shatter sound if the target went into fog first")
-	else:
-		print("SKIP  fog check: no fog of war in this headless scene")
-	t.position = Vector3.RIGHT * 2
+		check(not heard.has(SHATTER), "%s: no shatter sound if the target went into fog first (heard %s)" % [who, heard])
+		t.position = Vector3.RIGHT * 2
 	Game.player = null
+	Game.spectating = false
+	Game.spectate_team = -1
+	Game.vision = null
+	vision.queue_free()
 
 	print("Zerus audio cue failures: %d" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

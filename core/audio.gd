@@ -464,14 +464,16 @@ func _follow_camera() -> void:
 		_listener.make_current()
 
 
-## True if the local player's team can see `u` (or there is no player yet).
+## True if the team on screen (the player's, or the one a spectator follows)
+## can see `u`; always true with no fog to follow.
 func _heard(u) -> bool:
 	if u == null or not is_instance_valid(u):
 		return true
-	var me = Game.player
-	if me == null or not is_instance_valid(me):
+	# The player's team, or the team a spectator watches; -1 sees everything.
+	var team := Game.viewer_team()
+	if team < 0:
 		return true
-	return Game.can_see(me.team, u)
+	return Game.can_see(team, u)
 
 
 ## True if the player's team sees `pos` (or `u` is on it).
