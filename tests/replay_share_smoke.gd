@@ -86,11 +86,11 @@ func _http_get(path: String) -> Array:
 	var buf := PackedByteArray()
 	while Time.get_ticks_msec() < end:
 		tcp.poll()
+		if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			break
 		var n := tcp.get_available_bytes()
 		if n > 0:
 			buf.append_array(tcp.get_data(n)[1])
-		elif tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
-			break
 		await get_tree().process_frame
 	var text := buf.get_string_from_ascii()
 	var split := text.find("\r\n\r\n")

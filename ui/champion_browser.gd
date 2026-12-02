@@ -337,8 +337,8 @@ func select(i: int) -> void:
 	_blurb.text = d.description
 	var lines := PackedStringArray()
 	for bond in _all_bonds:
-		if d == bond.champion_a or d == bond.champion_b:
-			var partner: ChampionData = bond.champion_b if d == bond.champion_a else bond.champion_a
+		if SynergyData._same(d, bond.champion_a) or SynergyData._same(d, bond.champion_b):
+			var partner: ChampionData = bond.champion_b if SynergyData._same(d, bond.champion_a) else bond.champion_a
 			lines.append("%s (with %s)" % [bond.display_name, partner.display_name])
 	lines.sort()
 	_bonds.text = "\n".join(lines) if not lines.is_empty() else "None yet"
