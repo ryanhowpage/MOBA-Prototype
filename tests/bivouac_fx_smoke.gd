@@ -195,10 +195,9 @@ func _test_r(p) -> void:
 	await _wait(5.5)
 	_check(is_instance_valid(dome) and not dome.finished, "a bound dome stands as long as its entity")
 	ent.hp = 0.0
-	ent.popped.emit()
+	ent.die(p)
 	await _frames(2)
 	_check((not is_instance_valid(dome) or dome.popped) and _find(Game.world, "DomePop") != null, "breaking it pops it into strips with a white ring")
-	ent.queue_free()
 	# Natural expiry: a quiet deflate, no pop.
 	var d2 := BivouacFx.dome_at(p.global_position, p.team, 5.0, 0.4)
 	await _wait(0.6)

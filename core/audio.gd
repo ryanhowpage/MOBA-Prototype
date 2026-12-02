@@ -468,10 +468,8 @@ func _follow_camera() -> void:
 func _heard(u) -> bool:
 	if u == null or not is_instance_valid(u):
 		return true
-	var me = Game.player
-	if me == null or not is_instance_valid(me):
-		return true
-	return Game.can_see(me.team, u)
+	var team := Game.viewer_team()
+	return team < 0 or Game.can_see(team, u)
 
 
 ## True if the player's team sees `pos` (or `u` is on it).
@@ -650,8 +648,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 ## Played at the authoritative landing or lunge position, offline or from a net event.
 func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
 	if cue == "q_hum":
-		var me = Game.player
-		if not is_instance_valid(me) or me.team == unit.team or Game.vision == null or Game.vision.point_seen(me.team, Vector2(pos.x, pos.z)):
+		if _heard_at(unit, pos):
 			play_at("champions/monolith_q_hum", pos)
 	elif cue == "e_lunge" and _heard(unit):
 		var sound := champion_sound(unit, cue)
@@ -688,7 +685,7 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	if pe == "off" and voice_id(unit) == "bivouac":
-		if Game.player == null or (unit.team == Game.player.team and Game.flat_dist(pos, Game.player.global_position) <= 12.0):
+		if (Game.player == null and (Game.viewer_team() < 0 or unit.team == Game.viewer_team())) or (Game.player != null and unit.team == Game.player.team and Game.flat_dist(pos, Game.player.global_position) <= 12.0):
 			play_at("champions/bivouac_passive_off", pos, -8.0)
 		return
 	var own := ""

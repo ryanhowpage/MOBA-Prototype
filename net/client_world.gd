@@ -221,14 +221,22 @@ func open_leave_prompt() -> void:
 	add_child(_leave)
 
 
+var _last_render_usec := 0
+
+
 func _process(delta: float) -> void:
-	var k := 1.0 - exp(-SMOOTHING * delta)
+	var now := Time.get_ticks_usec()
+	var render_delta := delta
+	if _last_render_usec > 0 and net != null and not net.replaying:
+		render_delta = (now - _last_render_usec) / 1000000.0 * Engine.time_scale
+	_last_render_usec = now
+	var k := 1.0 - exp(-SMOOTHING * render_delta)
 	_move_player(delta)
 	_update_ping_label(delta)
 	if _clock >= 0.0:
-		_clock += delta * _rate
+		_clock += render_delta * _rate
 	var render_tick := _clock - INTERP_DELAY * _rate
-	var k_soft := 1.0 - exp(-SOFTEN * delta)
+	var k_soft := 1.0 - exp(-SOFTEN * render_delta)
 	for id in _targets:
 		var u = _units.get(id)
 		if u == null or not is_instance_valid(u) or u == player:
@@ -655,8 +663,10 @@ func _push_sample(id: int, tick: int, pos: Vector3) -> void:
 			return
 		if Game.flat_dist(last[1], pos) > SNAP_DISTANCE:
 			arr.clear()
-		elif tick - last[0] > 1:
-			arr.append([tick - 1, last[1]])
+		else:
+			var interval := DedicatedServer.RECORD_EVERY if net != null and net.replaying else 1
+			if tick - last[0] > interval:
+				arr.append([tick - interval, last[1]])
 	arr.append([tick, pos])
 	while arr.size() > 24:
 		arr.pop_front()
