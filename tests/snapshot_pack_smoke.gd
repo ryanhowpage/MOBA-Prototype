@@ -7,7 +7,8 @@ extends Node
 ## share exactly, ids past 16 bits too), rows that carry only changed
 ## fields are filled in from the last whole row, a partial row for an unknown
 ## unit is skipped, several rows share one message, and private updates
-## with only changed keys merge into the last whole state.
+## with only changed keys merge into the last whole state, whole ones go
+## reliably and a stale whole one is ignored.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 var _failures := 0
@@ -96,3 +97,18 @@ func _run() -> void:
 	net._private({"gold": 520})
 	_check(seen.size() == 2 and seen[1].gold == 520 and seen[1].items == ["iron_edge"] and seen[1].mana == 80.0 and not seen[1].has("_whole"),
 		"a changed-keys update merges into the last whole state")
+
+	# Whole private states are reliable (2-3 KB is over ENet's ~1.4 KB MTU) and
+	# carry a send number, so a whole one landing after a newer update is dropped.
+	var cfg: Dictionary = net.get_script().get_rpc_config()
+	var full_cfg: Dictionary = cfg.get(&"_private_full", cfg.get("_private_full", {}))
+	_check(not full_cfg.is_empty() and int(full_cfg.get("transfer_mode", -1)) == MultiplayerPeer.TRANSFER_MODE_RELIABLE,
+		"whole private states go over a reliable RPC (no unreliable packets above the MTU)")
+	seen.clear()
+	net._private_full({"_whole": true, "_seq": 10, "gold": 600, "items": ["iron_edge"]})
+	net._private({"_seq": 12, "gold": 650})
+	net._private_full({"_whole": true, "_seq": 11, "gold": 630, "items": ["iron_edge"]})
+	_check(seen.size() == 2 and seen[1].gold == 650 and not seen[1].has("_seq"),
+		"a whole private state older than an applied update is ignored")
+	net._private_full({"_whole": true, "_seq": 20, "gold": 900, "items": []})
+	_check(seen.size() == 3 and seen[2].gold == 900 and seen[2].items == [], "a newer whole private state replaces the old one")

@@ -227,7 +227,8 @@ signal disconnected
 ## 75: Strafe transmits private Tally, alternating gun and combat timers.
 ## 76: Rockfall core, Peak Drop warning and window, Second Wind pack state (Summit).
 ## 77: rpc_attack_move: attack-move to a ground point (the server picks targets).
-const PROTOCOL_VERSION := 77
+## 78: Whole private states go reliably (_private_full) with a send number, not over the MTU unreliably.
+const PROTOCOL_VERSION := 78
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -442,6 +443,8 @@ var _describe_cache := {}
 ## The last whole private state; updates that only carry changed keys are
 ## merged into it. Empty until the first whole one arrives.
 var _private_whole := {}
+## Send number of the newest private update applied (_private).
+var _private_seq := -1
 var last_roster: Array = []
 var winner_team := -1
 ## Client: every champion's post-game stats row (MatchStats.summary_rows),
@@ -1486,7 +1489,14 @@ func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 				out[k] = state[k]
 	p.private_last2 = last
 	p.private_last = state
-	_private.rpc_id(peer_id, out)
+	out["_seq"] = sends
+	if out.has("_whole"):
+		# A whole private state runs 2-3 KB, over ENet's ~1.4 KB MTU, so it
+		# goes reliably (ENet splits and resends it). Changed keys stay small
+		# and unreliable; a lost one is covered by the next two sends.
+		_private_full.rpc_id(peer_id, out)
+	else:
+		_private.rpc_id(peer_id, out)
 	_tally("private", out)
 
 
@@ -3054,6 +3064,7 @@ func _clear_client_state() -> void:
 	known_units.clear()
 	_snap_rows.clear()
 	_private_whole = {}
+	_private_seq = -1
 	last_roster = []
 	winner_team = -1
 	final_stats = []
@@ -3226,6 +3237,7 @@ func _lobby(info: Dictionary) -> void:
 		known_units.clear()
 		_snap_rows.clear()
 		_private_whole = {}
+		_private_seq = -1
 		winner_team = -1
 		final_stats = []
 	lobby_received.emit(info)
@@ -3243,6 +3255,7 @@ func _welcome(champ_id: int, team: int) -> void:
 	known_units.clear()
 	_snap_rows.clear()
 	_private_whole = {}
+	_private_seq = -1
 	last_roster = []
 	winner_team = -1
 	final_stats = []
@@ -3336,14 +3349,28 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _private(me: Dictionary) -> void:
+	var seq := int(me.get("_seq", _private_seq + 1))
+	me.erase("_seq")
 	if me.get("_whole", false):
 		me.erase("_whole")
+		# Whole states come reliably, so one can land after a newer
+		# changed-keys update; keep the newer values we already have.
+		if not _private_whole.is_empty() and seq < _private_seq:
+			return
 		_private_whole = me
 	elif _private_whole.is_empty():
 		return
 	else:
 		_private_whole.merge(me, true)
+	_private_seq = maxi(_private_seq, seq)
 	snapshot_received.emit(0, [], _private_whole.duplicate())
+
+
+## Whole private states (_send_private): reliable, because they're bigger
+## than one unreliable packet may be.
+@rpc("authority", "call_remote", "reliable")
+func _private_full(me: Dictionary) -> void:
+	_private(me)
 
 
 ## Spectators: the clock, knocked out teams and pool gold (_watch_state).
