@@ -1524,12 +1524,21 @@ func _try_healing_dash() -> bool:
 
 ## Pick a reachable impact before spending an engage. Use visible enemies,
 ## including their movement during the windup and allies able to follow.
-func _try_summit(key: String, a: AbilityData) -> bool:
+## Axe Drop (W) skips structures and wards, which it can't hurt; the E and R
+## leaps hold off below half health or onto a target under an enemy tower,
+## like any other dive (_try_dive).
+func _try_summit(key: String, a: AbilityData, hp_ratio: float) -> bool:
+	if key != "W" and _leap_unsafe(hp_ratio):
+		return false
 	var foes := _visible_enemies()
 	var best = null
 	var best_score := -INF
 	for target in foes:
 		if not target.targetable or (key != "W" and not target.is_champion):
+			continue
+		if key == "W" and (target.is_structure or target.is_ward):
+			continue
+		if key != "W" and _in_enemy_tower_range(target.global_position, 1.0):
 			continue
 		var origin: Vector3 = champ.global_position
 		var offset: Vector3 = target.global_position - origin
@@ -1581,7 +1590,13 @@ func _try_attack_dome() -> bool:
 	return false
 
 
-func _try_bivouac_combat() -> bool:
+## True when a leap onto an enemy would be a bad dive at `hp_ratio`
+## health: the same health floor _try_dive keeps.
+func _leap_unsafe(hp_ratio: float) -> bool:
+	return hp_ratio < 0.5
+
+
+func _try_bivouac_combat(hp_ratio: float) -> bool:
 	var origin: Vector3 = champ.global_position
 	var targets := _visible_enemies().filter(func(u): return u.is_champion and u.alive and u.targetable)
 	if targets.is_empty():
@@ -1605,7 +1620,8 @@ func _try_bivouac_combat() -> bool:
 			var e: AbilityData = champ.abilities.E
 			var land := origin + (point - origin).limit_length(e.cast_range)
 			var diving: bool = chasing and _is_carry(victim) and Game.flat_dist(point, victim.global_position) <= e.radius
-			if Game.flat_dist(land, point) <= e.radius and (diving or _enemy_champions_near(land, e.radius) >= 2):
+			if Game.flat_dist(land, point) <= e.radius and (diving or _enemy_champions_near(land, e.radius) >= 2) \
+					and not _leap_unsafe(hp_ratio) and not _in_enemy_tower_range(land, 1.0):
 				return champ.cast("E", land)
 		if champ.can_cast("Q"):
 			var q: AbilityData = champ.abilities.Q
@@ -1627,7 +1643,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 	if champ.zerus != null:
 		return champ.zerus.bot_cast(champ, enemy)
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
-		return _try_bivouac_combat()
+		return _try_bivouac_combat(hp_ratio)
 	var jump: AbilityData = champ.abilities.get("E")
 	if jump != null and jump.blink_land_hit and champ.can_cast("E"):
 		var pick = null
@@ -1652,7 +1668,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 			continue
 		var a: AbilityData = champ.abilities[k]
 		if champ.data.passive != null and champ.data.passive.effect == "second_wind":
-			if _try_summit(k, a):
+			if _try_summit(k, a, hp_ratio):
 				return true
 			continue
 		match a.kind:

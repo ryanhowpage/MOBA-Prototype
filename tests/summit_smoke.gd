@@ -60,6 +60,36 @@ func check_peak_snapshot(s: Champion) -> void:
 	puppet.free()
 
 
+## The bot doesn't swing Axe Drop at towers (it can't hurt them) and doesn't
+## leap onto Voyagers under an enemy tower or while low.
+func check_bot_safety() -> void:
+	var at := Vector3(80, 0, 80)
+	var s := spawn("summit", 0, at)
+	for k in ["Q", "W", "E", "R"]:
+		s.ranks[k] = 1
+	s.mana = s.max_mana
+	var bot := BotAI.new()
+	bot.champ = s
+	var tower := Tower.new()
+	tower.configure(1)
+	add_child(tower)
+	tower.set_process(false)
+	tower.position = at + Vector3(2.5, 0, 0)
+	check(not bot._try_summit("W", s.abilities.W, 1.0) and s.cooldowns.W == 0.0, "bot won't Axe Drop a tower")
+	var nearby := spawn("glass", 1, at + Vector3(2.0, 0, -1.0))
+	check(bot._try_summit("W", s.abilities.W, 1.0), "bot still Axe Drops a Voyager by the tower")
+	nearby.free()
+	var a := spawn("glass", 1, at + Vector3(3.5, 0, 0))
+	var b := spawn("glass", 1, at + Vector3(3.5, 0, 1.0))
+	for u in [a, b]:
+		u.set_process(false)
+	check(not bot._try_summit("E", s.abilities.E, 1.0) and s.cooldowns.E == 0.0, "bot won't Bound onto Voyagers under their tower")
+	tower.free()
+	check(not bot._try_summit("E", s.abilities.E, 0.3) and s.cooldowns.E == 0.0, "bot won't Bound in below half health")
+	check(bot._try_summit("E", s.abilities.E, 1.0), "bot Bounds onto grouped Voyagers away from towers")
+	bot.free()
+
+
 func _ready() -> void:
 	Game.reset()
 	Game.world = self
@@ -177,5 +207,6 @@ func _ready() -> void:
 				latest(AreaEffect)._process(1.51)
 				var field: FieldEffect = latest(FieldEffect)
 				check(field != null and field.ability.slow_pct == 0.5 and field.ability.radius == 3.0, "Avalanche creates its slowing field")
+	check_bot_safety()
 	print("Summit failures: ", failures)
 	get_tree().quit(1 if failures else 0)

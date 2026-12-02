@@ -249,22 +249,32 @@ func _ready() -> void:
 	c.cooldowns.R = 10.0
 	enemy.position = Vector3.RIGHT * 2.0
 	far.position = Vector3.RIGHT * 5.0
-	check(bot._try_bivouac_combat() and c.cooldowns.Q > 0.0, "bot fires Q through two enemies in a line")
+	check(bot._try_bivouac_combat(1.0) and c.cooldowns.Q > 0.0, "bot fires Q through two enemies in a line")
 	c.cooldowns.E = 0.0
 	far.position = enemy.position + Vector3.BACK
-	check(bot._try_bivouac_combat() and c.dashing, "bot Bounces onto grouped opponents")
+	var guard := Tower.new()
+	guard.configure(enemy.team)
+	add_child(guard)
+	guard.set_process(false)
+	guard.position = enemy.position + Vector3.RIGHT * 3.0
+	bot._try_bivouac_combat(1.0)
+	check(not c.dashing and c.cooldowns.E == 0.0, "bot won't Bounce onto opponents under their tower")
+	guard.free()
+	bot._try_bivouac_combat(0.3)
+	check(not c.dashing and c.cooldowns.E == 0.0, "bot won't Bounce in below half health")
+	check(bot._try_bivouac_combat(1.0) and c.dashing, "bot Bounces onto grouped opponents")
 	c._tick_dash(0.5)
 	c.position = Vector3.ZERO
 	c.cooldowns.R = 0.0
 	c.mana = c.max_mana
-	check(bot._try_bivouac_combat() and c.cooldowns.R > 0, "bot shelters two allies in a small match")
+	check(bot._try_bivouac_combat(1.0) and c.cooldowns.R > 0, "bot shelters two allies in a small match")
 	unit("glass", c.team, Vector3.LEFT)
 	c.cooldowns.R = 0.0
 	c.mana = c.max_mana
 	var third := unit("glass", enemy.team, Vector3.FORWARD)
-	check(not bot._try_bivouac_combat() and c.cooldowns.R == 0.0, "bot holds R when three enemies would be inside")
+	check(not bot._try_bivouac_combat(1.0) and c.cooldowns.R == 0.0, "bot holds R when three enemies would be inside")
 	third.position = Vector3.RIGHT * 15.0
-	check(bot._try_bivouac_combat() and c.cooldowns.R > 0.0, "bot shelters three allies during a fight")
+	check(bot._try_bivouac_combat(1.0) and c.cooldowns.R > 0.0, "bot shelters three allies during a fight")
 	bot.free()
 	print("Bivouac kit failures: ", failures)
 	get_tree().quit(1 if failures else 0)
