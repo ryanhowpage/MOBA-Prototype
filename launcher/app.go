@@ -122,19 +122,48 @@ func (a *App) loadPrefs() prefs {
 
 func (a *App) savePrefs(channel string) {
 	os.MkdirAll(filepath.Dir(a.prefPath()), 0o755)
+	a.mu.Lock()
 	b, _ := json.Marshal(prefs{Channel: channel, BetaCode: a.betaCode})
+	a.mu.Unlock()
 	os.WriteFile(a.prefPath(), b, 0o644)
 }
 
-// EnterCode unlocks BETA with a tester code: it must match a published BETA
-// build on the server.
+// claim marks the launcher busy in one locked step, only if nothing else is
+// running and ok (when given) agrees with the current view, then runs set on
+// the view. Two actions started at once can't both go ahead.
+func (a *App) claim(ok func(v View) bool, set func(v *View)) bool {
+	a.mu.Lock()
+	if a.view.Busy || (ok != nil && !ok(a.view)) {
+		a.mu.Unlock()
+		return false
+	}
+	a.view.Busy = true
+	set(&a.view)
+	v := a.view
+	a.mu.Unlock()
+	if a.push != nil {
+		a.push(v)
+	}
+	return true
+}
+
+// EnterCode unlocks DEV with a tester code: it must match a published DEV
+// build on the server. The launcher stays busy while the server is asked, so
+// Play, Update, Verify and the channel picker wait for it.
 func (a *App) EnterCode(code string) {
 	code = strings.ToLower(strings.TrimSpace(code))
-	if a.View().Busy {
+	if !updater.ValidCode(code) {
+		if a.View().Busy {
+			return
+		}
+		a.update(func(v *View) { v.Status, v.Bad = "That tester code isn't recognized.", true })
 		return
 	}
-	if !updater.ValidCode(code) {
-		a.update(func(v *View) { v.Status, v.Bad = "That tester code isn't recognized.", true })
+	canPress := false
+	if !a.claim(nil, func(v *View) {
+		canPress = v.CanPress
+		v.Status, v.Bad, v.CanPress = "Checking the tester code...", false, false
+	}) {
 		return
 	}
 	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), BaseURL: a.channels["beta"].BaseURL}
@@ -144,13 +173,16 @@ func (a *App) EnterCode(code string) {
 		if !errors.Is(err, updater.ErrNotPublished) {
 			msg = sentence(err.Error())
 		}
-		a.update(func(v *View) { v.Status, v.Bad = msg, true })
+		// The picked channel didn't change: give its button back.
+		a.update(func(v *View) { v.Busy, v.CanPress, v.Status, v.Bad = false, canPress, msg, true })
 		return
 	}
 	a.mu.Lock()
 	a.setBetaCode(code)
 	a.mu.Unlock()
 	a.savePrefs("beta")
+	// Stay busy until Refresh has the DEV manifest, so Play can't start a
+	// launch with no manifest in between. Refresh clears Busy.
 	a.update(func(v *View) { v.Channel = "beta" })
 	a.Refresh()
 }
@@ -192,14 +224,18 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 
 // Pick switches the dropdown's channel.
 func (a *App) Pick(id string) {
-	if id != "main" && !(id == "beta" && a.betaCode != "") {
+	a.mu.Lock()
+	unlocked := a.betaCode != ""
+	a.mu.Unlock()
+	if id != "main" && !(id == "beta" && unlocked) {
 		return
 	}
-	if a.View().Busy {
+	// Claimed in one locked step so a code check or Play started at the
+	// same moment can't race it. Refresh clears Busy.
+	if !a.claim(nil, func(v *View) { v.Channel, v.CanPress = id, false }) {
 		return
 	}
 	a.savePrefs(id)
-	a.update(func(v *View) { v.Channel = id })
 	a.Refresh()
 }
 
@@ -254,7 +290,7 @@ func (a *App) Refresh() {
 		default:
 			if errors.Is(err, updater.ErrNotPublished) {
 				v.Latest = "not published yet"
-				v.Status = fmt.Sprintf("The %s build has not been published yet.", label)
+				v.Status = fmt.Sprintf("The %s has not been published yet.", updater.BuildName(id))
 			} else {
 				v.Latest = "unknown"
 				v.Status = sentence(err.Error())
@@ -288,7 +324,11 @@ func (a *App) Press() {
 	}
 	id := v0.Channel
 	c := a.channels[id]
-	a.update(func(v *View) { v.Busy, v.CanPress, v.Bad = true, false, false })
+	if !a.claim(func(v View) bool { return v.CanPress && v.Channel == id }, func(v *View) {
+		v.CanPress, v.Bad = false, false
+	}) {
+		return
+	}
 	if c.UpdateNeeded() {
 		a.update(func(v *View) { v.Button = "Updating" })
 		err := c.Update(func(done, total int64, text string) {
@@ -347,10 +387,12 @@ func (a *App) Verify() {
 		a.update(func(v *View) { v.Status, v.Bad = "Close the "+label+" game first.", true })
 		return
 	}
-	a.update(func(v *View) {
-		v.Busy, v.CanPress, v.Bad, v.Percent = true, false, false, 0
+	if !a.claim(func(v View) bool { return v.Channel == id }, func(v *View) {
+		v.CanPress, v.Bad, v.Percent = false, false, 0
 		v.Button = "Verifying"
-	})
+	}) {
+		return
+	}
 	err := c.Verify(func(done, total int64, text string) {
 		a.update(func(v *View) {
 			if total > 0 {
