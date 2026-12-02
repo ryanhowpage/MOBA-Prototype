@@ -395,6 +395,13 @@ func _make_unit(d: Dictionary):
 			u = MooringBuoy.new()
 			u.configure_mooring(team, null, d.max_life, d.sight, d.max_hp)
 			u.life = d.life
+		"beacon":
+			u = SignalBeacon.new()
+			u.configure(team, TEAM_RULES)
+			u.life = d.get("life", u.life)
+			u.sight_radius = d.get("sight", u.sight_radius)
+			u.max_hp = d.get("max_hp", u.max_hp)
+			u.hp = u.max_hp
 		"null_buoy":
 			var nb_item := ItemData.new()
 			nb_item.effect_params = {"sight_radius": d.sight, "hits_to_kill": d.max_hp}

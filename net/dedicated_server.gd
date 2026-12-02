@@ -1633,6 +1633,12 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 		d.radius = u.shelter_radius
 		d.life = u.remaining
+	elif u is SignalBeacon:
+		# A planted Signal Cell: its mast, and its team's 16 m fog reveal.
+		d.kind = "beacon"
+		d.life = u.life
+		d.sight = u.sight_radius
+		d.max_hp = u.max_hp
 	elif u is NullBuoy:
 		d.kind = "null_buoy"
 		d.sight = u.sight_radius
