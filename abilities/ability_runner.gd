@@ -45,7 +45,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if Game.synergies != null and target.is_proc_target(true):
-		Game.synergies.on_ability_hit(src, target)
+		Game.synergies.on_ability_hit(src, target, a)
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
 	var control_leap := a != null and a.leap_seconds > 0.0 and not a.deals_damage()
@@ -78,7 +78,10 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a)
 	if a != null and target != null and is_instance_valid(target):
-		if a.stun_duration > 0.0:
+		if a.dash_punish_stun > 0.0 and target.dashed_within(a.dash_punish_window):
+			if target.alive and not target.in_stasis() and target.cc_immune_time <= 0.0:
+				target.mark_cc(src, a.dash_punish_stun, true)
+		elif a.stun_duration > 0.0:
 			target.mark_cc(src, a.stun_duration, true)
 		elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
 			target.mark_cc(src, a.slow_duration, false)

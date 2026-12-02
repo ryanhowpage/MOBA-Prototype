@@ -144,6 +144,7 @@ func _ready() -> void:
 	Game.presentation = false
 	Game.world = self
 	var c := unit("bivouac", Game.TEAM_BLUE, Vector3.ZERO)
+	check(AbilityText.effect(c.data.abilities[3]).begins_with("After 0.3 s"), "Inflate describes the delay before the dome appears")
 	var ally := unit("glass", c.team, Vector3.BACK * 2.0)
 	var enemy := unit("glass", 1 - c.team, Vector3.RIGHT * 2.0)
 	var far := unit("glass", 1 - c.team, Vector3.RIGHT * 4.8)
