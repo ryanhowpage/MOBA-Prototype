@@ -13,7 +13,11 @@ extends Node
 ## 5. An attack-move given mid-dash starts when the dash ends.
 ## 6. Stop (or a cast) clears a pending A, so the next left-click is normal.
 ## 7. Online: the client trusts a target the server's attack-move picked,
-##    but not the stale one it had when it sent the order.
+##    but not the stale one it had when it sent the order. An A-click on
+##    open ground with an enemy already in range takes that enemy at once
+##    instead of walking off on screen, and an attack-move right after a
+##    swing is held (hold_left) like a move, and dropped if a newer order
+##    replaces it during the hold.
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -197,6 +201,64 @@ func _run() -> void:
 	nc._amove_old_id = -1
 	_check(not nc.trusts_server_target(9), "a plain order still waits for the server to catch up")
 	nc.free()
+	await _test_net_attack_move(me)
 	var srv := DedicatedServer.new()
 	_check(DedicatedServer.PROTOCOL_VERSION >= 77 and srv.has_method("rpc_attack_move"), "the server takes attack-move orders (protocol 77)")
 	srv.free()
+
+
+## Records the orders a NetChampion sends instead of sending them.
+class SpyNet extends DedicatedServer:
+	var attack_moves: Array = []
+	var moves: Array = []
+	func round_trip_ms() -> float:
+		return 60.0
+	func send_attack_move(p: Vector3) -> void:
+		attack_moves.append(p)
+	func send_move(p: Vector3) -> void:
+		moves.append(p)
+	func send_stop() -> void:
+		pass
+	func send_attack(_id: int) -> void:
+		pass
+
+
+func _test_net_attack_move(me) -> void:
+	print("\n== Online attack-move prediction")
+	var spy := SpyNet.new()
+	var nc := NetChampion.new()
+	nc.apply_data(me.data, me.team)
+	nc.puppet = true
+	nc.net = spy
+	nc.set_meta("net_id", 901)
+	Game.world.add_child(nc)
+	nc.process_mode = Node.PROCESS_MODE_DISABLED
+	var at: Vector3 = me.global_position + Vector3(0, 0, 30)
+	nc.global_position = at
+	var foe := _minion(1 - me.team if me.team <= 1 else 0, at + Vector3(nc.attack_range * 0.5, 0, 0))
+	foe.set_meta("net_id", 902)
+	_put(me, at + Vector3(-1.0, 0, 0))  # our team's sight on the spot
+	await _frames(6)
+	_check(nc.attack_move_candidate() == foe, "the stand-in enemy is in attack range and in sight")
+	nc.order_attack_move(at + Vector3(0, 0, -12))
+	_check(nc.attack_target == foe, "A-click on open ground with an enemy in range targets it at once (%s)" % [nc.attack_target])
+	_check(nc.predict_target == null, "and doesn't start a predicted walk away from it")
+	_check(nc.trusts_server_target(902), "the server's matching pick is trusted")
+	_check(spy.attack_moves.size() == 1, "the attack-move is sent at once when no swing is landing")
+	foe.queue_free()
+	await _frames(2)
+	nc.order_attack_move(at + Vector3(0, 0, -12))
+	_check(nc.attack_target == null and nc.predict_target != null, "with nothing in range it walks toward the click")
+	var sent: int = spy.attack_moves.size()
+	nc._hold_until_usec = Time.get_ticks_usec() + 300000
+	nc.order_attack_move(at + Vector3(0, 0, 8))
+	_check(spy.attack_moves.size() == sent, "right after a swing the attack-move is held so the server lands the swing")
+	await get_tree().create_timer(0.45).timeout
+	_check(spy.attack_moves.size() == sent + 1, "and it is sent once the hold ends")
+	nc._hold_until_usec = Time.get_ticks_usec() + 300000
+	nc.order_attack_move(at + Vector3(0, 0, 8))
+	nc.order_move(at + Vector3(3, 0, 0))
+	await get_tree().create_timer(0.45).timeout
+	_check(spy.attack_moves.size() == sent + 1, "a newer move during the hold replaces the held attack-move")
+	nc.queue_free()
+	spy.free()
