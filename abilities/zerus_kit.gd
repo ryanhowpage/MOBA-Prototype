@@ -284,8 +284,12 @@ func attack_landed(c, t) -> void:
 		add_mark(c, t, a.residue_gain)
 
 func tick(c, delta: float) -> void:
+	var interrupted: bool = c.is_stunned() or c.is_silenced() or c.is_taunted() or c.knocked or c.in_stasis()
 	for action in pending.duplicate():
-		if Game.match_time >= action.at:
+		if interrupted and action.a.kind in ["phase_change", "crystallize"]:
+			# Hard crowd control or stasis cancels the Phase Change and Crystallize wind-ups.
+			pending.erase(action)
+		elif Game.match_time >= action.at:
 			pending.erase(action)
 			if c.alive:
 				resolve(c, action.a, action.pos)
