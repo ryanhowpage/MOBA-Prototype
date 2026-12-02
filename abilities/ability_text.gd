@@ -258,7 +258,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "Teleports you %s m away from the cursor, instantly." % rng
 			else:
 				s = "Teleports you up to %s m toward the cursor, instantly." % rng
-			if a.damage > 0.0 and a.radius > 0.0:
+			if _field(a, "blink_land_hit", false):
+				s += " The nearest enemy within %s m of your landing takes %s damage." % [_n(a.land_hit_radius), dmg]
+				s += " A Voyager kill or assist within %s s restores this cooldown (one charge with Ghost Signal), once per cast." % _n(a.takedown_reset_window)
+			elif a.damage > 0.0 and a.radius > 0.0:
 				s += " The nearest enemy within %s m of where you land (Voyagers first) takes %s damage." % [rad, dmg]
 			if _field(a, "blink_burst", false):
 				s += " The spot you leave bursts after %s s, hitting enemies within %s m for %s damage." % [_n(a.delay), rad, dmg]
@@ -519,7 +522,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 
 static func _deals_damage(a: AbilityData) -> bool:
 	return a.kind in ["dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
-		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
+		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false) or _field(a, "blink_land_hit", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
 
 
 ## A crate's heal or shield at every rank ("90 / 115 / 140 / 165"), doubled

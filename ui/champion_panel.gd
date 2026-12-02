@@ -371,6 +371,10 @@ func _draw_ability(font: Font, i: int) -> void:
 	elif no_mana:
 		draw_rect(r, Color(COL_NO_MANA, 0.45))
 		border = COL_NO_MANA
+	if a.blink_land_hit:
+		var flash_left := int(champ.get_meta("signal_jump_flash_until", 0)) - Time.get_ticks_msec()
+		if flash_left > 0:
+			draw_rect(r, Color(Color("#B39CFF"), 0.6 * flash_left / 350.0))
 	if empowered:
 		border = COL_EMPOWER
 	if learnable:

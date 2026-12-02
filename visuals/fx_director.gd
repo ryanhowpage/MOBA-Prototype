@@ -152,6 +152,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["st"] = FxCatalog.key_for(caster, a, info)
 		if kind == "cast" and info.get("key", "") in ["CQ", "CW", "CE"]:
 			ev["st"] = FxCatalog.champion_id(caster) + ":" + str(info.key)
+		if kind == "ability_hit" and ev["st"] == "hush:E":
+			ev["st"] = "hush:E_hit"
 		if kind == "stunned" and ev["st"] == "":
 			# Stuns on hit often name only the ability (AbilityRunner's
 			# on-hit stun): find whose it is, so its own stun cue plays.
@@ -357,6 +359,8 @@ static func play(ev: Dictionary) -> void:
 		"crit":
 			CritFx.pop(ev)
 		"cooldown_reset":
+			if ev.get("st") == "hush:E" and is_instance_valid(ev.get("unit")):
+				ev.unit.set_meta("signal_jump_flash_until", Time.get_ticks_msec() + 350)
 			AbilityFx.reset(ev)
 		"shell_burst":
 			AbilityFx.shell_burst(ev)

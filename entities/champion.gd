@@ -356,6 +356,7 @@ var _hunt_ready := {}
 var wall_speedup := 0.0
 var _refund_watch := {}
 var _reset_keys := PackedStringArray()
+var _takedown_reset_until := {}
 var _reset_until := 0.0
 var _phase_at := -1.0
 var _phase_secs := 0.0
@@ -1657,6 +1658,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 			cooldowns[key] = cooldown_after_haste(a)
 	else:
 		cooldowns[key] = cooldown_after_haste(a)
+	if a.takedown_reset_window > 0.0:
+		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
 	seen_abilities[key] = true
 	if a.kind != "phase_change":
@@ -2174,6 +2177,15 @@ func on_assist(victim) -> void:
 func refund_takedown_cooldowns() -> void:
 	for k in abilities:
 		var a: AbilityData = abilities[k]
+		if _takedown_reset_until.has(k):
+			var in_window: bool = Game.match_time <= _takedown_reset_until[k]
+			_takedown_reset_until.erase(k)
+			if in_window:
+				if a.charges > 1:
+					charges[k] = mini(charges_ready(k) + 1, a.charges)
+				if a.charges == 1 or charges[k] == a.charges:
+					cooldowns[k] = 0.0
+				Game.emit_fx("cooldown_reset", self, null, {"ability": a, "source": self, "key": k})
 		if a.takedown_refund > 0.0 and cooldowns.get(k, 0.0) > 0.0:
 			cooldowns[k] = maxf(0.0, cooldowns[k] - cooldown_after_haste(a) * a.takedown_refund)
 
