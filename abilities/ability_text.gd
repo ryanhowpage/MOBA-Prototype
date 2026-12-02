@@ -47,6 +47,20 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 	var dur := _ranked(a, "duration", "duration_per_rank", rank)
 	var s := ""
 	match a.kind:
+		"dust_bank":
+			s = "Places a dust bank within %s m. After %s s it deals %s damage, then slows enemies and burns them each second for %s s. Up to %d banks persist." % [rng, _n(a.delay), dmg, dur, a.field_limit]
+		"veil_ring":
+			s = "Places a %s m ring for %s s. Crossing its edge deals %s damage, slows and adds %d Residue once per enemy." % [rad, dur, dmg, a.residue_gain]
+		"inversion":
+			s = "Collapses your fields within %s m. Enemies inside take %s damage, gain %d Residue and are pulled and rooted." % [rad, dmg, a.residue_gain]
+		"wick":
+			s = "Tethers an enemy within %s m for %s s. Every half second it takes %s damage and gains %d Residue. Breaks beyond %s m." % [rng, _n(a.leash_duration), dmg, a.residue_gain, _n(a.leash_range)]
+		"seep":
+			s = "Travels untargetably up to %s m, or between fields within %s m. Your next attack within %s s adds %s damage and %d Residue." % [rng, _n(a.field_reach), _n(a.buff_duration), dmg, a.residue_gain]
+		"crystallize":
+			s = "Shells enemies within %s m carrying at least %d Residue. After %s s they take %s damage plus damage per stack, increasing with missing health. At %d stacks Crystallize can execute a Voyager." % [rad, a.shell_min_stacks, dur, dmg, a.execute_stacks]
+		"phase_change":
+			s = "Switches form after %s s. Entering Condensed grants fading move speed. Returning to Shroud grants a shield for %s s. Crystallize executes at %s%% health." % [_n(a.delay), dur, _n(100.0 * (a.execute_threshold + maxf(rank - 1, 0) * a.execute_threshold_per_rank))]
 		"skillshot" when _field(a, "shots", 1) > 1:
 			s = "Fires %d shots in a fan up to %s m. Each hits the first enemy in its path for %s damage; a target hit by more than one takes %d%% from each extra shot." % [a.shots, rng, dmg, roundi(a.extra_shot_share * 100.0)]
 		"skillshot":
@@ -67,6 +81,16 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " If it hits a wall first, it pulls you to the wall instead."
 			if _field(a, "leash_duration", 0.0) > 0.0:
 				s += " The line holds them for %s s: if they get more than %s m from you, it snaps taut and stuns them for %s s." % [_n(a.leash_duration), _n(a.leash_range), _ranked(a, "leash_stun", "leash_stun_per_rank", rank)]
+		"slide_step":
+			s = "Dash %s m, reset your attack, and load both guns. Within %s s the next attack fires both for an extra %d%% KIN without advancing the gun order." % [rng, dur, roundi(a.reload_ad_ratio * 100.0)]
+		"hot_mags":
+			s = "Fire while moving for %s s with +%s%% attack speed. Each hit refunds %s s of Slide Step." % [dur, _ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), _n(a.slide_refund)]
+		"pin_down":
+			s = "Fire a %s m burst for %s damage and knock the enemy back %s m. A wall hit stuns for %s s." % [rng, dmg, _n(a.pin_distance), _n(a.pin_stun)]
+			if a.pierce:
+				s += " Pierces enemies."
+		"twin_overclock":
+			s = "Fire both guns for %s s with +%s KIN and +%d%% move speed. Slide Step has %d%% cooldown and gives %s s of camouflage." % [dur, _ranked(a, "gun_kin", "gun_kin_per_rank", rank), roundi(100 * a.move_speed_pct), roundi(100 * a.slide_cd_mult), _n(a.slide_camo)]
 		"pin_shot":
 			s = "Fires a shot up to %s m that hits the first enemy for %s damage. It flies on %s m: if it reaches a second enemy or a wall%s, both are stunned for %s s instead." % [rng, dmg, _n(a.pin_distance), " or tower" if _field(a, "pin_on_towers", false) else "", _ranked(a, "pin_stun", "pin_stun_per_rank", rank)]
 		"ally_pull":
@@ -194,6 +218,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "For %s s your planets spin fast and hit enemies they pass through for %s damage (each enemy at most every 0.6 s). You and every ally carrying one of your planets get %d%% move speed." % [dur, dmg, roundi(a.move_speed_pct * 100.0)]
 		"grand_orrery":
 			s = "Every allied Voyager, wherever they are, gains %d of your planets for %s s." % [a.planets, dur]
+		"midnight":
+			s = "After %s s, your clocks within %s m strike for %sx their normal damage." % [_n(a.delay), _n(a.radius), _ranked(a, "strike_mult", "strike_mult_per_rank", rank)]
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			if not a.deals_damage():
@@ -229,7 +255,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			else:
 				s = "Sends a %s m wide wave %s m forward at %s m/s. It passes through enemies, catching each one once." % [_n(a.width), _ranked(a, "cast_range", "cast_range_per_rank", rank), _n(a.speed)]
 		"engage_dash":
-			s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
+			if a.leap_seconds > 0.0 and a.damage == 0.0:
+				s = "Leaps up to %s m, affecting enemies within %s m of the landing." % [rng, rad]
+			else:
+				s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
 		"dash":
 			if _field(a, "backward", false):
 				s = "Dashes %s m away from the cursor." % rng
@@ -409,6 +438,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"dome":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			s = "Raises a %s m dome %s for %s s." % [rad, where, dur]
+			if a.dome_hp > 0.0:
+				s += " After %s s it gains %s health plus %s%% of your bonus health. Allied Voyagers inside take %s%% less damage. Breaking it pushes enemies to its edge over %s s." % [_n(a.delay), _ranked_scaled(a, "dome_hp", "dome_hp_per_rank", rank, a.dome_hp_mult), _n(a.dome_hp_ratio * a.dome_hp_mult * 100.0), _n(a.dome_dr * 100.0), _n(a.dome_push_time)]
 			if _field(a, "dome_blind", false):
 				s += " Enemies inside can't see out of it"
 				if a.damage > 0.0 or a.ap_ratio > 0.0 or _field(a, "max_hp_ratio", 0.0) > 0.0:
@@ -434,6 +465,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		if a.trail_dps > 0.0:
 			what.append("burns them for %s a second" % _n(a.trail_dps))
 		s += " Leaves a trail for %s s%s." % [_n(a.trail_duration), (" that " + " and ".join(what)) if not what.is_empty() else ""]
+	if a.clock_extend > 0.0:
+		s += " Sets a clock on each enemy hit, or adds %s s to your existing clock." % _n(a.clock_extend)
+		if a.clock_chimes > 0:
+			s += " Existing clocks also gain a chime."
 	if _field(a, "mirror_bounces", 0) > 0:
 		s += " While it lasts, your attacks bounce off mirrors %d more time%s." % [a.mirror_bounces, "" if a.mirror_bounces == 1 else "s"]
 	if _field(a, "ghost", false):
@@ -509,7 +544,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
+	return a.kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
 		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false) or _field(a, "blink_land_hit", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
 
 
@@ -547,6 +582,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%d%% bonus K.Res and E.Res" % roundi(a.resist_ratio * 100.0))
 	if _field(a, "max_hp_ratio", 0.0) > 0.0:
 		ratios.append("%s%% max health" % _n(a.max_hp_ratio * 100.0))
+	if a.bonus_hp_ratio > 0.0:
+		ratios.append("%s%% bonus health" % _n(a.bonus_hp_ratio * 100.0))
 	if _field(a, "pace_ratio", 0.0) > 0.0:
 		ratios.append("%d%% Pace" % roundi(a.pace_ratio * 100.0))
 	if ratios.size() > 0:

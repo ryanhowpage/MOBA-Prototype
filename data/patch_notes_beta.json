@@ -1,6 +1,38 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Zerus: execute seen by the victim's team, backstory and shop builds", "notes": ["Online, a Voyager executed by Crystallize while alone in fog now shows the execute flash and sound to their own team, not only to teams that can see the spot.", "Zerus's full backstory now shows on the Voyagers screen.", "The shop recommends two builds for Zerus: Shroud Zoner and Condensed Hunter, both with his own Zerus Blade."]},
+		{"date": "2026-12-02", "title": "Bivouac fixes", "notes": ["Pet attacks and rams still damage an enemy Shelter Dome. Hitting its shell no longer triggers pet healing, Railcharge, or crowd-control effects.", "Click the rim to attack an enemy dome or click inside to move. Attacks deal plain damage to the dome and preserve readied bonuses. Bounce, fields and skillshots no longer trigger control or hit effects on its shell.", "Bots use Inflate in small matches and can finish weakened enemy domes from attack range. Bounce now describes its knockup.", "Inflate protects allied Voyagers. Towers and minions ignore its shell, and breaking it grants no kill rewards.", "Burst Seal keeps its aim during the wind-up, including when cast at your feet. Burst Seal and Patch show bonus-health scaling."]},
+		{"date": "2026-12-02", "title": "New Voyager: Bivouac, the Shelter Specialist (Tank, Home)", "notes": ["Protective tank. Bounce in to break up a dive, Patch the ally being focused, and Inflate a dome the whole team can fight from.", "While above 70% health, take 15% less damage.", "Burst Seal: A piercing line of foam slows enemies.", "Patch: Shield a nearby ally or yourself.", "Bounce: Leap and knock enemies up where you land.", "Inflate: Raise a protective dome. Breaking it pushes enemies to its edge."]},
+		{
+			"date": "2026-12-02",
+			"title": "New Voyager: Epoch, The Master Clock (Mage, Home)",
+			"notes": [
+				"Epoch's first clock uses her NRG at death when the hit that sets it lands afterward.",
+				"Epoch's shots already in flight use his damage at death for their clocks. Midnight skips removed clocks, and each strike plays its impact once.",
+				"Clocks keep their face and sound at visible targets when Epoch leaves sight. Double Tap distinguishes a strike from Second Hand.",
+				"Strike the Hour sets clocks that strike for energy damage per chime.",
+				"Second Hand hits the first enemy and starts or extends a clock.",
+				"Wind Up damages enemies in a zone and adds time and a chime to existing clocks.",
+				"Leap Second blinks Epoch up to 5 m.",
+				"Midnight makes nearby clocks strike after 1 s at increased strength."
+			]
+		},
+		{
+			"date": "2026-12-02",
+			"title": "New Voyager: Zerus, Shroud skimmer (Mage / Assassin)",
+			"notes": [
+				"Zerus's execute flash and other hit effects now appear at a visible kill location online. Wick's tether disappears when either end dies.",
+				"Long Wick and Deep Seep now apply when picked. Wick and Residue visuals reflect talent upgrades, and the other form's cooldowns count down online.",
+				"Seep stops at terrain and restores targeting after death. Its dust trail follows the destination field.",
+				"Residue and Crystallize effects follow the target's visibility. Dead targets lose the execute indicator, and only Voyager takedowns grant the shatter refund. Spectators receive faster updates, and Wick shows a single tether on Voyagers, minions and monsters.",
+				"Zerus, a Drifter dust skimmer touched by the nebula, joins the DEV roster. He switches between two forms with his ultimate, Phase Change, which he has from level 1 and can rank 4 times.",
+				"Passive, Residue: enemies standing in his fields gain Residue marks over time (up to 6). They fade one at a time after 4 s and never go off on their own.",
+				"Shroud Form (control mage): Dust Bank drops a lingering, slowing cloud; Veil Ring raises a ring that only hurts enemies who cross its edge; Inversion collapses all his fields at once, pulling in and rooting everyone inside.",
+				"Condensed Form (assassin): Wick tethers an enemy and adds Residue; Seep dissolves him into dust to travel, even from one of his fields to another; Crystallize shatters the Residue on every nearby enemy, executing low-health Voyagers that carry 6.",
+				"New for every Voyager: the game now supports a free ultimate rank at level 1 and Voyagers whose whole ability bar swaps between forms, each form keeping its own cooldowns."
+			]
+		},
 		{
 			"date": "2026-12-02",
 			"title": "Shear: Finishing Cut stuns, Breach Surge",
@@ -8,6 +40,21 @@
 				"Finishing Cut's empowered attack now stuns its target for 0.5 s.",
 				"Each Molten Breach cast gives Shear +10% Kinetic, +5% lifesteal and +20% move speed. Each stack lasts 5 s and clears on death. The stack count and timer appear beside the health and mana bars.",
 				"Molten Breach's seam is now 1.5 m wide, up from 1.2 m."
+			]
+		},
+		{
+			"date": "2026-12-02",
+			"title": "New Voyager: Strafe, The Double Tap (Marksman, Fighter)",
+			"notes": [
+				"Backstop reliably pins enemies against towers. Strafe stays camouflaged while moving with Hot Mags, the Slide Step cooldown shade follows Overclock, and the Tally counter has a dark background.",
+				"Strafe's bonus true damage no longer takes a second hit off a ward. Tally Duelist is available as her second suggested build.",
+				"New Voyager: Strafe, a Drifter bounty hunter with two burst-fire SMGs who never fights from the same spot twice. Shortest range and lowest health of any marksman, and the strongest late-game duelist on the roster.",
+				"Passive, Twin Rhythm + Tally: attacks alternate guns. Right shots deal 15% KIN bonus kinetic damage; Left shots crack 6% Kinetic Resist for 4 s, stacking up to 5 times (30%). Tally (kept all match): hitting an enemy Voyager within 1 s after Slide Step gives 1 (once every 4 s), a Voyager takedown gives 3, up to 120. Each Tally gives +0.6 KIN and +0.4% attack speed. At 60 Tally, Right shots also deal 4% of the target's max health as true damage.",
+				"Q, Slide Step: dashes 2.8 m toward the cursor and reloads both guns: the next attack within 3 s fires both at once, with both guns' effects and +30% KIN bonus damage. Resets the attack timer. Cooldown 5 to 3 s.",
+				"W, Hot Mags: 5 s of +30 to 70% attack speed, and Strafe can fire while moving without slowing. Each hit takes 0.5 s off Slide Step's cooldown.",
+				"E, Pin Down: a heavy burst that hits the first enemy for 60 to 200 +50% bonus KIN kinetic damage and knocks them back 2.5 m. If they hit a wall they are stunned for 1.25 s and Strafe gains 1 Tally (once every 8 s).",
+				"R, Overclock: for 10 / 12 / 14 s both guns fire on every attack, Strafe gains 35 / 55 / 75 KIN and 20% move speed, and Slide Step's cooldown is halved and grants 1 s of camouflage.",
+				"Strafe has her own model, animations, portrait, ability icons, sounds and effects (orange Right tracers, cyan Left tracers), talents, a suggested build and bot play, and works online."
 			]
 		},
 		{

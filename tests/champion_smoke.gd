@@ -420,6 +420,11 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		p.hp = p.max_hp * 0.5
 	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana, "hp": p.hp}
 	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
+	if pd.effect == "residue":
+		p.zerus.make_field(p, p.base_abilities.Q.at_rank(1), enemy.global_position)
+		await _wait(1.2)
+		_check(p.zerus.stacks(enemy) > 0, label + ": staying in dust adds Residue")
+		return
 	match pd.trigger:
 		"attack_count":
 			for i in pd.count:
@@ -435,7 +440,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				p._release_attack(enemy)
 			await _wait(0.3)
 		"ability_hit":
-			p.on_ability_hit(enemy)
+			if pd.effect == "clock":
+				AbilityRunner.hit(p, enemy, 1.0, p.abilities["Q"])
+			else:
+				p.on_ability_hit(enemy)
 		"ability_cast":
 			p._passive_event("ability_cast", null)
 		"support_or_damage":
@@ -520,6 +528,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			await _frames(2)
 	var ok := false
 	match pd.effect:
+		"pressurized":
+			ok = p.passive_active and is_equal_approx(p.take_damage(100.0, null, Unit.DMG_TRUE), 85.0)
 		"mirror_bounce":
 			var e2 = before.get("enemy2")
 			ok = e2 != null and e2.hp < before["enemy2_hp"] - 1.0
@@ -592,6 +602,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"twin_rhythm":
+			var old_tally: int = p.strafe_tally
+			p.on_assist(enemy)
+			ok = p.strafe_tally == old_tally + pd.takedown_tally
 		"proximity_damage":
 			# Up close it hits harder; far away it doesn't.
 			_place(enemy, p.global_position + Vector3(1.4, 0, 0))
@@ -772,6 +786,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				# One charge per gap: an instant second hit adds nothing.
 				p.on_ability_hit(enemy)
 				_check(p.passive_stacks == 1, label + ": a second hit inside the gap adds no charge")
+		"clock":
+			ok = p.clocks != null and p.clocks.active.has(enemy)
 		"season":
 			# Day and Night: some ability has a Night version.
 			ok = p.abilities.values().any(func(ab): return ab.night_variant != null) and p.stance_name() in ["day", "night"]
@@ -1059,6 +1075,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		# Align fires the planets already out: give the ally two to fire.
 		PlanetOrbiter.grant(p, ally, 2, 5.0)
 		await _wait(0.3)
+	if a.kind == "midnight":
+		AbilityRunner.hit(p, enemy, 1.0, p.abilities["Q"])
 	var mana_before: float = p.mana
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
@@ -1098,7 +1116,20 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		refund = p.data.passive.amount_for(p)
 	_check(p.cooldowns[a.key] > 0.0 and absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": cooldown starts, mana spent")
 	match a.kind:
-		"skillshot", "area", "engage_dash", "pin_shot":
+		"midnight":
+			await _wait(a.delay + 0.2)
+			_check(enemy.hp < hp_before and not p.clocks.active.has(enemy), label + ": a clock strikes on delay")
+		"dust_bank":
+			await _wait(a.delay + 0.1)
+			_check(not p.zerus.fields.is_empty() and enemy.hp < hp_before, label + ": delayed bank hits and persists")
+		"veil_ring":
+			_check(p.zerus.fields.back().a.kind == "veil_ring", label + ": ring persists")
+		"inversion":
+			_check(p.zerus.fields.is_empty(), label + ": nearby fields collapse")
+		"phase_change":
+			await _wait(a.delay + 0.1)
+			_check(p.zerus_form == "condensed" and p.abilities.Q.kind == "wick", label + ": switches the active kit")
+		"skillshot", "area", "engage_dash", "pin_shot", "pin_down":
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false
 			var was_airborne := false
@@ -1565,7 +1596,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			p.reflect_time = 0.0
 		"dome":
 			await _wait(0.5)
-			var domes: Array = game.world.get_children().filter(func(n): return n is VisionDome)
+			var domes: Array = game.world.get_children().filter(func(n): return n is ShelterDome if a.dome_hp > 0.0 else n is VisionDome)
 			_check(not domes.is_empty(), label + ": raises the dome")
 			if a.dome_blind:
 				_check(enemy.hp < hp_before, label + ": hurts enemies inside (%d -> %d)" % [int(hp_before), int(enemy.hp)])
@@ -1574,6 +1605,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(ally.hp > ally_hp_before, label + ": heals allies inside (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
 			for n in domes:
 				n.queue_free()
+			await _frames(2)
 		"decoy":
 			await _frames(2)
 			var decoys: Array = game.world.get_children().filter(func(n): return n is Decoy)
@@ -1745,6 +1777,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(_flat(p.global_position, ally.global_position) < 2.5, label + ": lands beside the ally (%.1f m)" % _flat(p.global_position, ally.global_position))
 			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			_check(ally.damage_cut_time > 0.0, label + ": allies in the ring take less damage")
+		"slide_step":
+			await _wait(0.4)
+			_check(_flat(p.global_position, me) > 0.5 and p.strafe_reload_until > Game.match_time, label + ": dashes and reloads")
+		"twin_overclock", "hot_mags":
+			_check(p.timed_stats.has(a.kind), label + ": grants the gun buff")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

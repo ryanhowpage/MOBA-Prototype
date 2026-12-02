@@ -196,6 +196,8 @@ func _think_common() -> bool:
 			note = "recall_low"
 			_recall_when_clear()
 		return true
+	if _try_attack_dome():
+		return true
 	# Hurt with nobody around to fight: go heal instead of holding the lane hurt.
 	if _wants_reset(hp_ratio):
 		note = "recall_reset"
@@ -808,6 +810,8 @@ func _is_backline(u) -> bool:
 
 ## A dash or blink it can cast right now, or null.
 func _gap_closer() -> AbilityData:
+	if champ.data.passive != null and champ.data.passive.effect == "clock":
+		return null
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
 		if a.kind in ["dash", "blink"] and not a.backward and champ.can_cast(k):
@@ -1518,7 +1522,62 @@ func _try_healing_dash() -> bool:
 	return best > 0.0 and champ.cast("E", aim)
 
 
+func _try_attack_dome() -> bool:
+	for shell in ShelterDome.active:
+		if shell.team != champ.team and shell.alive and shell.hp <= shell.max_hp * 0.35 and Game.can_see(champ.team, shell) and champ.in_attack_range(shell):
+			champ.order_attack(shell)
+			note = "attack_dome"
+			return true
+	return false
+
+
+func _try_bivouac_combat() -> bool:
+	var origin: Vector3 = champ.global_position
+	var targets := _visible_enemies().filter(func(u): return u.is_champion and u.alive and u.targetable)
+	if targets.is_empty():
+		return false
+	if champ.can_cast("R"):
+		var r: AbilityData = champ.abilities.R
+		var nearby := 0
+		var alive_allies := 0
+		for u in Game.units:
+			if is_instance_valid(u) and u.alive and u.team == champ.team and u.is_champion:
+				alive_allies += 1
+				if Game.flat_dist(origin, u.global_position) <= r.radius:
+					nearby += 1
+		if nearby >= mini(3, alive_allies) and _enemy_champions_near(origin, r.radius) < 3 and _enemy_champions_near(origin, r.radius + 3.0) > 0:
+			return champ.cast("R", origin)
+	for target in targets:
+		var point: Vector3 = target.global_position
+		var victim = target.attack_target
+		var chasing: bool = is_instance_valid(victim) and victim.is_champion and victim.team == champ.team and victim != champ
+		if champ.can_cast("E"):
+			var e: AbilityData = champ.abilities.E
+			var land := origin + (point - origin).limit_length(e.cast_range)
+			var diving: bool = chasing and _is_carry(victim) and Game.flat_dist(point, victim.global_position) <= e.radius
+			if Game.flat_dist(land, point) <= e.radius and (diving or _enemy_champions_near(land, e.radius) >= 2):
+				return champ.cast("E", land)
+		if champ.can_cast("Q"):
+			var q: AbilityData = champ.abilities.Q
+			var distance := Game.flat_dist(origin, point)
+			if distance <= 0.001 or distance > q.cast_range:
+				continue
+			var end := origin + origin.direction_to(point) * q.cast_range
+			var lined := 0
+			for other in targets:
+				var nearest := Geometry3D.get_closest_point_to_segment(other.global_position, origin, end)
+				if Game.flat_dist(nearest, other.global_position) <= q.width * 0.5 + other.radius:
+					lined += 1
+			if chasing or lined >= 2:
+				return champ.cast("Q", point)
+	return false
+
+
 func _try_abilities(hp_ratio: float) -> bool:
+	if champ.zerus != null:
+		return champ.zerus.bot_cast(champ, enemy)
+	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
+		return _try_bivouac_combat()
 	var jump: AbilityData = champ.abilities.get("E")
 	if jump != null and jump.blink_land_hit and champ.can_cast("E"):
 		var pick = null
@@ -1534,16 +1593,49 @@ func _try_abilities(hp_ratio: float) -> bool:
 		if pick != null:
 			return champ.cast("E", pick.global_position)
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+	var clock_mage: bool = champ.data.passive != null and champ.data.passive.effect == "clock"
+	if clock_mage and champ.can_cast("E") and (hp_ratio < 0.35 or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.5)):
+		if _leap_away(enemy):
+			return true
 	for k in champ.ability_order:
 		if not champ.can_cast(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
 		match a.kind:
+			"slide_step":
+				if Game.match_time - champ.strafe_voyager_hit < 1.0:
+					var threat = enemy
+					for other in _visible_enemies():
+						if other.is_champion and Game.flat_dist(champ.global_position, other.global_position) < Game.flat_dist(champ.global_position, threat.global_position):
+							threat = other
+					var away: Vector3 = threat.global_position.direction_to(champ.global_position)
+					var dest: Vector3 = champ.global_position + away * a.cast_range
+					if not _in_enemy_tower_range(dest, 0.0):
+						return champ.cast(k, dest)
+			"hot_mags":
+				if enemy.is_champion and champ.in_attack_range(enemy):
+					return champ.cast(k, champ.global_position)
+			"pin_down":
+				if enemy.is_champion and dist <= a.cast_range and (dist < a.pin_distance or StrafeKit.knock_path(champ, enemy, a, Vector3.FORWARD).wall):
+					return champ.cast(k, _predict(dist / a.speed))
+			"twin_overclock":
+				if enemy.is_champion and champ.in_attack_range(enemy):
+					var nearby := 0
+					for other in _visible_enemies():
+						if other.is_champion and Game.flat_dist(champ.global_position, other.global_position) <= champ.attack_range * 2.0:
+							nearby += 1
+					if nearby >= 2 or enemy.hp < enemy.max_hp * 0.5:
+						return champ.cast(k, champ.global_position)
 			"skillshot":
 				if dist <= a.cast_range:
 					var lead := dist / maxf(a.speed, 0.1)
 					return champ.cast(k, _predict(lead))
+			"midnight":
+				if champ.clocks != null and champ.clocks.wants_midnight(champ, a):
+					return champ.cast(k, champ.global_position)
 			"area":
+				if a.clock_chimes > 0 and _enemies_near(enemy.global_position, a.radius) < 2 and not (enemy.is_champion and champ.clocks != null and champ.clocks.active.has(enemy)):
+					continue
 				if a.slow_field_duration > 0.0 and a.cast_range <= 0.0:
 					if Game.flat_dist(champ.global_position, _predict(a.delay)) <= a.radius + enemy.radius:
 						return champ.cast(k, champ.global_position)
@@ -2033,6 +2125,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if dist <= a.radius + enemy.radius - 0.3:
 					return champ.cast(k, champ.global_position)
 			"dash", "blink":
+				if clock_mage:
+					continue
 				# Close the gap on an enemy Voyager just out of reach, when healthy
 				# and the fight there looks good (it also escapes with these: _retreat).
 				var reach: float = champ.attack_range + champ.radius + enemy.radius
@@ -2579,6 +2673,30 @@ func _try_clear_ward() -> bool:
 
 ## Heals and shields for allies (or itself). Returns true if it cast one.
 func _try_support() -> bool:
+	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
+		if not champ.can_cast("W"):
+			return false
+		var best = null
+		var best_score := 0.0
+		var threats := _visible_enemies()
+		for ally in Game.units:
+			if not is_instance_valid(ally) or not ally.alive or not ally.is_champion or ally.team != champ.team or ally == champ:
+				continue
+			if ally.hp >= ally.max_hp * 0.6 or Game.flat_dist(champ.global_position, ally.global_position) > champ.abilities.W.cast_range:
+				continue
+			var focus := 0
+			for threat in threats:
+				if threat.is_champion and threat.attack_target == ally:
+					focus += 1
+			if focus == 0 and not _under_fire(ally):
+				continue
+			var score: float = focus + 1.0 - ally.hp / ally.max_hp
+			if score > best_score:
+				best_score = score
+				best = ally
+		if best != null:
+			return champ.cast("W", best.global_position)
+		return _under_fire(champ) and champ.cast("W", champ.global_position)
 	for k in champ.ability_order:
 		if not champ.can_cast(k):
 			continue
@@ -3433,11 +3551,31 @@ func _predict(seconds: float) -> Vector3:
 	return Game.clamp_to_map(p)
 
 
+## Leap Second is defensive. Check the actual landing point against visible
+## enemies so escaping one diver cannot blink Epoch into another.
+func _leap_away(threat) -> bool:
+	var origin: Vector3 = champ.global_position
+	var direction: Vector3 = threat.global_position.direction_to(origin)
+	if direction.is_zero_approx():
+		direction = origin.direction_to(champ.spawn_point)
+	var dest := Game.clamp_near(origin, origin + direction * champ.abilities.E.cast_range)
+	if Game.flat_dist(dest, threat.global_position) <= Game.flat_dist(origin, threat.global_position) or _in_enemy_tower_range(dest, 0.0):
+		return false
+	for other in _visible_enemies():
+		if other.is_champion and other != threat and Game.flat_dist(dest, other.global_position) <= other.attack_range and Game.flat_dist(dest, other.global_position) < Game.flat_dist(origin, other.global_position):
+			return false
+	return champ.cast("E", dest)
+
+
 func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
 		if a.kind in ["dash", "blink", "slip"] and champ.can_cast(k):
+			if champ.data.passive != null and champ.data.passive.effect == "clock":
+				if _enemy_valid() and _leap_away(enemy):
+					return
+				continue
 			# A backward dash (Step Back, Recoil) goes away from its aim.
 			champ.cast(k, champ.global_position * 2.0 - home if a.backward else home)
 			return

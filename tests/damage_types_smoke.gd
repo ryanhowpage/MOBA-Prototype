@@ -14,6 +14,8 @@ extends Node
 ##    energy resist ones against an energy-heavy team.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+# Approved Zerus design v2 gives this Mage/Assassin hybrid Assassin resist growth.
+const VOYAGER_RESIST := {"Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25]}
 const CLASS_RESIST := {
 	"Tank": [32.0, 2.0], "Engage": [32.0, 1.75], "Fighter": [32.0, 1.5],
 	"Warden": [30.0, 1.75], "Assassin": [30.0, 1.25], "Mage": [30.0, 1.0],
@@ -66,7 +68,7 @@ func _pace_only(a: AbilityData) -> bool:
 func _check_data() -> void:
 	print("\n== Voyager and ability data")
 	for d in ChampionSelect.find_champions():
-		var want: Array = CLASS_RESIST.get(d.champion_class, [])
+		var want: Array = VOYAGER_RESIST.get(d.display_name, CLASS_RESIST.get(d.champion_class, []))
 		_check(not want.is_empty() and _near(d.energy_resist, want[0]) and _near(d.energy_resist_per_level, want[1]),
 			"%s (%s): %d energy resist +%s per level" % [d.display_name, d.champion_class, int(d.energy_resist), AbilityText._n(d.energy_resist_per_level)])
 		var untagged := PackedStringArray()

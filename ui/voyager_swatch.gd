@@ -6,7 +6,7 @@ extends Control
 ## Voyagers that share a hue family always get different marks: about twelve
 ## hue families times six marks gives room for more than 66 Voyagers.
 
-const MARKS := ["solid", "stripes", "chevrons", "dots", "checks", "waves"]
+const MARKS := ["solid", "stripes", "chevrons", "dots", "checks", "waves", "dial_ticks"]
 
 var color := Color.WHITE:
 	set(v):
@@ -65,6 +65,12 @@ func _draw() -> void:
 					x += c * 2.0
 				y += c
 				row += 1
+		"dial_ticks":
+			var center := size * 0.5
+			var radius := minf(size.x, size.y) * 0.45
+			for tick in 12:
+				var dir := Vector2.UP.rotated(tick * TAU / 12.0)
+				draw_line(center + dir * radius * 0.65, center + dir * radius, ink, 1.5)
 		"waves":
 			var pts := PackedVector2Array()
 			var x := 0.0

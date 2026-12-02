@@ -135,6 +135,10 @@ func _passive_tooltip() -> String:
 		lines.append("Now: %d" % int(p.amount_for(champ)))
 	if p.cooldown > 0.0:
 		lines.append("Cooldown %.0fs" % p.cooldown)
+	if p.effect == "twin_rhythm":
+		lines.append("Tally %d/%d (+%.1f KIN, +%.1f%% attack speed). Next gun: %s." % [champ.strafe_tally, p.tally_cap, champ.strafe_tally * p.tally_kin, champ.strafe_tally * p.tally_as * 100.0, StrafeKit.next_gun(champ).capitalize()])
+		lines.append("Right: +%d%% KIN. Left: %d%% shred, up to %d stacks for %s s." % [roundi(champ.passive_value("right_kin") * 100), roundi(p.shred_pct * 100), int(champ.passive_value("shred_max_stacks")), str(p.duration)])
+		lines.append("At %d Tally: Right adds %d%% of target max health as true damage against non-structures." % [p.tally_unlock, roundi(p.tally_true * 100)])
 	if p.sample_interval > 0.0:
 		var next := ""
 		for at in p.milestone_counts():
@@ -176,7 +180,12 @@ func _level_tooltip() -> String:
 
 func _ability_tooltip(a: AbilityData) -> String:
 	var base: AbilityData = champ.base_abilities.get(a.key, a)
+	var shared := base.form_variant != null
+	if shared and champ.zerus_form == "condensed":
+		base = base.form_variant
 	var text := AbilityText.describe(base, champ, champ.ability_rank(a.key))
+	if shared:
+		text += "\nRank shared between forms."
 	if champ.has_method("talents_for"):
 		for opt in champ.talents_for(a.key):
 			text += "\n" + AbilityText.wrap_text("Talent %s: %s" % [opt.display_name, opt.text()])
@@ -220,6 +229,8 @@ func _draw_level(font: Font) -> void:
 		draw_arc(c, 36.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, COL_XP, 5.0, true)
 	_text(font, Vector2(c.x - 40, c.y - 12), "LEVEL", 11, COL_DIM, 80, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(font, Vector2(c.x - 40, c.y + 16), str(champ.level), 30, COL_TEXT, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	if champ.zerus != null:
+		_text(font, Vector2(4, 101), champ.zerus_form.capitalize(), 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(font, Vector2(4, 116), champ.unit_name, 13, COL_DIM, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	# Unspent skill points: a gold badge on the ring.
 	if champ.skill_points > 0:
@@ -250,6 +261,15 @@ func _draw_passive(font: Font) -> void:
 		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.65))
 		_text(font, Vector2(r.position.x, r.position.y + 40), str(int(ceilf(left))), 18, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		border = Color(0.35, 0.37, 0.42)
+	elif p.effect == "twin_rhythm":
+		var fill := float(champ.strafe_tally) / p.tally_cap
+		var width := r.size.x - 6.0
+		var origin := Vector2(r.position.x + 3, r.end.y - 5)
+		draw_rect(Rect2(origin, Vector2(width, 3)), Color(0.2, 0.2, 0.2))
+		draw_rect(Rect2(origin, Vector2(width * fill, 3)), COL_PASSIVE)
+		draw_rect(Rect2(origin + Vector2(width * p.tally_unlock / p.tally_cap, 0), Vector2(1, 3)), Color.WHITE)
+		draw_rect(Rect2(r.position.x + 1, r.end.y - 19, r.size.x - 2, 14), Color(0, 0, 0, 0.75))
+		_text(font, Vector2(r.position.x, r.end.y - 7), "%d %s" % [champ.strafe_tally, StrafeKit.next_gun(champ).capitalize()], 10, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	elif p.trigger == "attack_count":
 		# Pips fill toward the empowered attack.
 		var n := maxi(p.count, 1)
@@ -316,7 +336,7 @@ func _draw_ability(font: Font, i: int) -> void:
 	var key: String = champ.ability_order[i]
 	var a: AbilityData = champ.abilities[key]
 	var left: float = champ.cooldowns[key]
-	var full: float = maxf(a.cooldown * 100.0 / (100.0 + champ.ability_haste), 0.01)
+	var full: float = maxf(champ.cooldown_after_haste(a), 0.01)
 	var no_mana: bool = champ.mana < a.mana_cost
 	var empowered: bool = a.kind == "empower" and champ.empower_time > 0.0
 	var rank: int = champ.ability_rank(key)
@@ -334,6 +354,12 @@ func _draw_ability(font: Font, i: int) -> void:
 		var name_h := font.get_multiline_string_size(a.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6, 11).y
 		_text(font, Vector2(r.position.x + 3, r.position.y + (r.size.y - name_h) / 2.0 + 16), a.display_name, 11, COL_TEXT, r.size.x - 6, HORIZONTAL_ALIGNMENT_CENTER, true)
 	_draw_rank_pips(r, key, rank, learnable)
+	if champ.inactive_cooldowns.has(key):
+		var inactive: float = champ.inactive_cooldowns[key]
+		var shade := COL_READY if inactive <= 0.0 else COL_DIM
+		draw_circle(Vector2(r.get_center().x, r.end.y + 12), 2.5, shade)
+		if inactive > 0.0:
+			_text(font, Vector2(r.get_center().x + 5, r.end.y + 15), str(ceili(inactive)), 9, shade, 20, HORIZONTAL_ALIGNMENT_LEFT)
 
 	var border := COL_READY
 	if rank <= 0:
@@ -354,6 +380,9 @@ func _draw_ability(font: Font, i: int) -> void:
 		var t := ("%.1f" % maxf(left, 0.1)) if left < 1.0 else str(int(ceilf(left)))
 		_text(font, Vector2(r.position.x, r.position.y + 48), t, 24, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		border = Color(0.35, 0.37, 0.42)
+	elif a.kind == "inversion" and champ.zerus.blocked(champ, a, champ.global_position) != "":
+		draw_rect(r, Color(0, 0, 0, 0.6))
+		border = COL_DIM
 	elif no_mana:
 		draw_rect(r, Color(COL_NO_MANA, 0.45))
 		border = COL_NO_MANA

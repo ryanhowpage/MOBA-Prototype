@@ -1,0 +1,274 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=26 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="ability"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="option"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="tier"]
+
+[sub_resource type="Resource" id="CQ"]
+script = ExtResource("ability")
+key = "Q"
+display_name = "Wick"
+kind = "wick"
+residue_gain = 1
+cooldown = 8
+cooldown_per_rank = -0.5
+mana_cost = 35
+damage = 20
+damage_per_rank = 10
+ap_ratio = 0.12
+damage_type = "energy"
+cast_range = 5
+leash_duration = 2
+leash_range = 7
+move_speed_pct = 0.15
+
+[sub_resource type="Resource" id="CW"]
+script = ExtResource("ability")
+key = "W"
+display_name = "Seep"
+kind = "seep"
+residue_gain = 1
+cooldown = 13
+cooldown_per_rank = -1
+mana_cost = 40
+damage = 30
+damage_per_rank = 15
+ap_ratio = 0.2
+damage_type = "energy"
+cast_range = 6
+field_reach = 13
+duration = 0.35
+buff_duration = 3
+
+[sub_resource type="Resource" id="CE"]
+script = ExtResource("ability")
+key = "E"
+display_name = "Crystallize"
+kind = "crystallize"
+shell_min_stacks = 2
+execute_stacks = 6
+missing_health_bonus_cap = 0.6
+refund_on_kill = 0.6
+shatter_assist_window = 1.0
+cooldown = 16
+cooldown_per_rank = -1.5
+mana_cost = 50
+damage = 50
+damage_per_rank = 25
+ap_ratio = 0.25
+damage_type = "energy"
+radius = 8
+delay = 0.25
+duration = 0.5
+per_stack_damage = 18
+per_stack_damage_per_rank = 8
+per_stack_ap_ratio = 0.06
+
+[sub_resource type="Resource" id="Q"]
+script = ExtResource("ability")
+key = "Q"
+display_name = "Dust Bank"
+kind = "dust_bank"
+residue_gain = 1
+field_limit = 2
+field_tick_ap_ratio = 0.08
+cooldown = 9
+cooldown_per_rank = -0.5
+mana_cost = 55
+damage = 70
+damage_per_rank = 35
+ap_ratio = 0.5
+damage_type = "energy"
+cast_range = 9
+delay = 0.5
+radius = 2.5
+duration = 4
+slow_pct = 0.2
+trail_dps = 15
+trail_dps_per_rank = 5
+form_variant = SubResource("CQ")
+
+[sub_resource type="Resource" id="W"]
+script = ExtResource("ability")
+key = "W"
+display_name = "Veil Ring"
+kind = "veil_ring"
+residue_gain = 2
+cooldown = 15
+cooldown_per_rank = -1
+mana_cost = 70
+damage = 60
+damage_per_rank = 30
+ap_ratio = 0.4
+damage_type = "energy"
+cast_range = 7
+radius = 3.5
+width = 0.6
+duration = 3
+slow_pct = 0.4
+slow_duration = 1.25
+form_variant = SubResource("CW")
+
+[sub_resource type="Resource" id="E"]
+script = ExtResource("ability")
+key = "E"
+display_name = "Inversion"
+kind = "inversion"
+residue_gain = 1
+pull_speed = 18
+cooldown = 14
+cooldown_per_rank = -1
+mana_cost = 60
+damage = 50
+damage_per_rank = 30
+ap_ratio = 0.35
+damage_type = "energy"
+radius = 15
+pull_distance = 1.5
+root_duration = 1
+form_variant = SubResource("CE")
+
+[sub_resource type="Resource" id="R"]
+script = ExtResource("ability")
+key = "R"
+display_name = "Phase Change"
+kind = "phase_change"
+cooldown = 6
+cooldown_per_rank = -0.5
+mana_cost = 0
+damage = 50
+damage_per_rank = 35
+ap_ratio = 0.3
+damage_type = "energy"
+delay = 0.25
+duration = 2
+move_speed_pct = 0.25
+buff_duration = 1.5
+execute_threshold = 0.1
+execute_threshold_per_rank = 0.02
+rank_levels = PackedInt32Array(1, 6, 12, 18)
+
+[sub_resource type="Resource" id="pass"]
+script = ExtResource("passive")
+display_name = "Residue"
+description = "Dust Banks and abilities build up to 6 Residue. After 4 seconds without a new stack, one fades each second. In Condensed Form, attacks refresh Residue and your fields grant 20% move speed."
+trigger = "always"
+effect = "residue"
+count = 6
+stack_duration = 4
+move_speed_pct = 0.2
+
+[sub_resource type="Resource" id="t100"]
+script = ExtResource("option")
+display_name = "Thick Fog"
+description = "Dust Bank lingers 1.5 seconds longer."
+ability_mods = {"Q":{"duration":1.5}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="t101"]
+script = ExtResource("option")
+display_name = "Long Wick"
+description = "Wick reaches 2 m farther before breaking and slows its target by 15%."
+ability_mods = {"CQ":{"leash_range":2,"slow_pct":0.15}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="tier10"]
+script = ExtResource("tier")
+level = 10
+options = [SubResource("t100"), SubResource("t101")]
+
+[sub_resource type="Resource" id="t150"]
+script = ExtResource("option")
+display_name = "Wide Veil"
+description = "Veil Ring gains 0.75 m radius."
+ability_mods = {"W":{"radius":0.75}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="t151"]
+script = ExtResource("option")
+display_name = "Deep Seep"
+description = "Seep travels 2 m farther and can travel up to 16 m between fields."
+ability_mods = {"CW":{"cast_range":2,"field_reach":3}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="tier15"]
+script = ExtResource("tier")
+level = 15
+options = [SubResource("t150"), SubResource("t151")]
+
+[sub_resource type="Resource" id="t200"]
+script = ExtResource("option")
+display_name = "Hard Inversion"
+description = "Inversion roots enemies for 0.4 seconds longer."
+ability_mods = {"E":{"root_duration":0.4}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="t201"]
+script = ExtResource("option")
+display_name = "Saturated"
+description = "Enemies can carry up to 8 Residue. Crystallize can still execute at 6."
+passive_mods = {"count":2}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="tier20"]
+script = ExtResource("tier")
+level = 20
+options = [SubResource("t200"), SubResource("t201")]
+
+[sub_resource type="Resource" id="t250"]
+script = ExtResource("option")
+display_name = "Quick Change"
+description = "Phase Change's cooldown is 1.5 seconds shorter."
+ability_mods = {"R":{"cooldown":-1.5}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="t251"]
+script = ExtResource("option")
+display_name = "Shatterpoint"
+description = "Crystallize can execute Voyagers with 4% more of their maximum health remaining."
+ability_mods = {"R":{"execute_threshold":0.04}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="tier25"]
+script = ExtResource("tier")
+level = 25
+options = [SubResource("t250"), SubResource("t251")]
+
+[resource]
+script = ExtResource("champ")
+display_name = "Zerus"
+title = "Shroud skimmer"
+champion_class = "Mage"
+faction = "Drifter"
+color_tint = Color(0.42, 0.23, 0.72, 1)
+color_mark = "chevrons"
+lore = "Zerus skimmed the edge of the Shroud for fuel dust until the Darkening, when the scoop cracked open inside a thick bank and the dust came in. Twelve hours later the skimmer drifted back to the Relay with Zerus alive at the controls, breathing violet. Now the dust goes where he tells it, and comes back when called."
+backstory = "Born on a Drifter skimmer, Zerus spent years flying the nebula's edge with a scoop intake, collecting the fine violet dust the Drifters press into fuel. In Year 41, when every buoy went dark for twelve hours, he was deep in a dust bank. The scoop seal failed and the cabin filled. Nobody expected the skimmer back. When the buoys came on again it was drifting toward the Relay, and Zerus was alive inside, coughing up dust that would not stay on the floor. He has not stopped breathing violet since.\n\nThe dust never left. Zerus can let it out until a whole corridor is grey with it, or pull it in so hard it turns to black glass along his arms. When he condenses, the dust grinds against itself and builds a static charge. The first blade he grew this way snapped off in a fight, still humming, and Drifter smiths set it on a hilt: the Zerus Blade, which strikes with a thunderclap the moment a spell lands. Copies sold along the Relay carry his name. Both stations have tried to buy his pattern to print it; the Drifters refused both. He fights for whichever side pays the skimmer crews' fuel debts this month, and says the dust doesn't care which. He is one of the Nebula-Touched."
+description = "Control space in Shroud Form, then switch to Condensed Form to chase enemies and shatter their Residue."
+free_ult_rank = true
+max_hp = 560
+hp_per_level = 88
+hp_regen = 1.4
+max_mana = 380
+mana_per_level = 26
+mana_regen = 4.2
+attack_damage = 54
+ad_per_level = 3.1
+attack_speed = 0.68
+attack_range = 5
+form_attack_range = 1.6
+form_attack_speed_pct = 0.15
+form_move_speed = 0.15
+projectile_speed = 22
+armor = 21
+armor_per_level = 3.9
+energy_resist = 30
+energy_resist_per_level = 1.25
+move_speed = 3.8
+sight_radius = 10
+skill_priority = PackedStringArray("E", "Q", "W")
+abilities = [SubResource("Q"), SubResource("W"), SubResource("E"), SubResource("R")]
+passive = SubResource("pass")
+talents = [SubResource("tier10"), SubResource("tier15"), SubResource("tier20"), SubResource("tier25")]

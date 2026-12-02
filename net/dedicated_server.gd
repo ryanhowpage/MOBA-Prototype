@@ -221,7 +221,11 @@ signal disconnected
 ## 70: "dstrike" carries "loop" (a Causality Loop replay) so clients count
 ##     the attacks queued on each target (LoopTally).
 ## 71: Breach Surge stacks ride private and spectator state.
-const PROTOCOL_VERSION := 71
+## 72: Zerus forms, residue marks and target-only passive cues.
+## 73: Attackable shelter domes, Pressurized state and Bounce landing markers.
+## 74: Epoch clock and strike events identify their owner and follow target visibility.
+## 75: Strafe transmits private Tally, alternating gun and combat timers.
+const PROTOCOL_VERSION := 75
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1432,6 +1436,18 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 		var tr = e.get("tracker")
 		if tr != null and tr.sent.has(peer_id):
 			continue
+		if e.has("visible_target"):
+			var target = e.visible_target
+			if is_instance_valid(target) and target.alive:
+				if team < 0 or target.team == team or Game.can_see(team, target):
+					seen_fx.append(e.fx)
+			elif team < 0 or e.get("target_team", -1) == team or _point_seen(team, Vector3(e.x, 0.0, e.z)):
+				# Gone may arrive first. Render at the authorized event position.
+				var ground_fx: Dictionary = e.fx.duplicate()
+				ground_fx["t"] = 0
+				ground_fx["tt"] = e.get("target_team", -1)
+				seen_fx.append(ground_fx)
+			continue
 		var u = e.get("unit")
 		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
 				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
@@ -1439,6 +1455,11 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 			seen_fx.append(e.fx)
 			if tr != null:
 				tr.sent[peer_id] = true
+		elif e.fx.get("e") == "cast" and e.fx.get("st") == "bivouac:E":
+			# Enemies see the landing warning even if its caster is behind fog.
+			var cast: Dictionary = e.fx
+			seen_fx.append({"k": "bounce_marker", "x": cast.px, "z": cast.pz,
+				"team": cast.tm, "air": cast.dur, "r": cast.r})
 	return seen_fx
 
 
@@ -1604,6 +1625,11 @@ func _describe(u) -> Dictionary:
 		d.max_life = u.max_life
 		d.sight = u.sight_radius
 		d.max_hp = u.max_hp
+	elif u is ShelterDome:
+		d.kind = "shelter"
+		d.max_hp = u.max_hp
+		d.radius = u.shelter_radius
+		d.life = u.remaining
 	elif u is NullBuoy:
 		d.kind = "null_buoy"
 		d.sight = u.sight_radius
@@ -1636,7 +1662,7 @@ static func _flags_of(u) -> int:
 		f |= FLAG_TARGETABLE
 	if u.is_winding_up():
 		f |= FLAG_WINDING_UP
-	if u.is_stunned():
+	if u.is_stunned() or u.knocked:
 		f |= FLAG_STUNNED
 	if u.is_slowed():
 		f |= FLAG_SLOWED
@@ -1670,8 +1696,9 @@ static func _item_ids(c) -> Array:
 ## and quest progress.
 func _private_state(c, caps: Variant = null) -> Dictionary:
 	var inv: Inventory = c.inventory
-	return {
+	var state := {
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
+		"zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -1710,6 +1737,14 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
 		"caps": _sight_caps(c.team) if caps == null else caps,
 	}
+
+	if StrafeKit.owns(c):
+		state["tally"] = c.strafe_tally
+		state["gun"] = c.strafe_next_gun
+		state["reload"] = c.strafe_reload_until
+		state["mags_end"] = c.timed_stats.get("hot_mags", {}).get("until", 0.0)
+		state["overclock_end"] = c.timed_stats.get("twin_overclock", {}).get("until", 0.0)
+	return state
 
 
 ## Expiry times change only on a cast or expiry, so private deltas stay small.
@@ -1798,6 +1833,15 @@ static func _restores_state(inv: Inventory) -> Dictionary:
 
 ## 5v5: where the tower ruins are (and whether a tower stands on each), and
 ## the salvage drop if one is on the ground. Empty on the single lane.
+func _zerus_state(team: int, viewer) -> Dictionary:
+	var out := {}
+	for c in Game.units:
+		if not is_instance_valid(c) or not c.is_champion or c.zerus == null:
+			continue
+		out[_id_of(c)] = c.zerus.snapshot(c, team, viewer, _id_of, _point_seen)
+	return out
+
+
 func _props_state() -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
@@ -2138,7 +2182,16 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if team >= 0 and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
+		if ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
+			var marked = ev.get("tgt")
+			e["team"] = marked.team if is_instance_valid(marked) else -1
+			e["unit"] = marked
+		elif ZerusFx.is_target_passive(ev):
+			e["visible_target"] = ev.get("tgt")
+			var vt = ev.get("tgt")
+			# The victim's own team always sees what happens to them, even alone in fog.
+			e["target_team"] = vt.team if vt != null and is_instance_valid(vt) else -1
+		elif team >= 0 and ev.e != "shelter_end" and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
 			e["unit"] = u
 		if ev.e.begins_with("teleport_"):
@@ -2468,7 +2521,7 @@ func _watch_state() -> Dictionary:
 		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
 	return {"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1)}
+		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null)}
 
 
 ## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a

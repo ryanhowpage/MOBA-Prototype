@@ -72,14 +72,18 @@ func _process(delta: float) -> void:
 	var step := speed * delta
 	var before := global_position
 	var dual_hook := ability != null and ability.hook_lunge > 0.0
+	var pin_down := ability != null and ability.kind == "pin_down"
 	var candidates: Array = []
 	var strict_range := ability != null and ability.strict_shot_range
-	if dual_hook or strict_range:
+	var pin_shot := ability != null and ability.kind == "pin_shot" and _pinned == null
+	if _pinned != null:
+		step = minf(step, _pin_left)
+	elif dual_hook or pin_down or pin_shot or strict_range:
 		step = minf(step, max_range - _traveled)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
-		if dual_hook:
-			step = _first_hook_contact(candidates, before, step)
+		if dual_hook or pin_down or pin_shot:
+			step = _sweep_contacts(candidates, before, step, dual_hook, pin_down and ability.pierce)
 	global_position += dir * step
 	_traveled += step
 	# An enemy Scaffold Wall or Dry Dock ring stops it.
@@ -94,7 +98,7 @@ func _process(delta: float) -> void:
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
 		_try_ally_shield()
 	if _pinned != null:
-		_pin_step(step)
+		_pin_step(before, step)
 		return
 	for e in candidates:
 		if e.is_structure or e.is_ward:
@@ -111,7 +115,7 @@ func _process(delta: float) -> void:
 			touched = AbilityRunner._seg_dist(before, global_position, e.global_position) <= width * 0.5 + e.radius
 		else:
 			touched = _touches(e)
-		if dual_hook or touched:
+		if dual_hook or pin_down or pin_shot or touched:
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
@@ -125,22 +129,28 @@ func _process(delta: float) -> void:
 					dmg *= ability.extra_shot_share
 				shared_hits[e] = int(shared_hits.get(e, 0)) + 1
 			AbilityRunner.hit(caster, e, dmg, ability)
-			if ability != null and ability.wall_speedup > 0.0 and e.is_champion and caster != null and is_instance_valid(caster):
-				caster.set("wall_speedup", ability.wall_speedup)
-			if ability != null and ability.kind == "hook" and e.alive:
-				AbilityRunner.pull(caster, e, ability)
-				AbilityRunner.leash(caster, e, ability)
-			if ability != null and ability.kind == "pin_shot":
-				_pinned = e
-				_pin_left = ability.pin_distance
-				if _pin_left <= 0.0 or not e.alive:
-					_done()
-				return
-			if ability != null and ability.kind == "grapple" and e.alive:
-				AbilityRunner.grapple_to(caster, e, ability)
-			if not _hit.is_empty() and ability != null and ability.refund_per_extra_hit > 0.0 and is_instance_valid(caster) and caster.has_method("refund_cooldown_share"):
-				caster.refund_cooldown_share(ability, ability.refund_per_extra_hit)
-			_hit[e] = true
+			var can_proc: bool = e.is_proc_target()
+			if can_proc:
+				if ability != null and ability.wall_speedup > 0.0 and e.is_champion and caster != null and is_instance_valid(caster):
+					caster.set("wall_speedup", ability.wall_speedup)
+				if ability != null and ability.kind == "hook" and e.alive:
+					AbilityRunner.pull(caster, e, ability)
+					AbilityRunner.leash(caster, e, ability)
+				if ability != null and ability.kind == "pin_down":
+					StrafeKit.pin(caster, e, ability, dir)
+				if ability != null and ability.kind == "pin_shot":
+					_pinned = e
+					# Measure follow-through from the victim along the shot line.
+					# First contact is at the near edge of their collision radius.
+					_pin_left = ability.pin_distance + (e.global_position - global_position).dot(dir)
+					if _pin_left <= 0.0 or not e.alive:
+						_done()
+					return
+				if ability != null and ability.kind == "grapple" and e.alive:
+					AbilityRunner.grapple_to(caster, e, ability)
+				if ability != null and ability.refund_per_extra_hit > 0.0 and _hit.values().has(true) and is_instance_valid(caster) and caster.has_method("refund_cooldown_share"):
+					caster.refund_cooldown_share(ability, ability.refund_per_extra_hit)
+			_hit[e] = can_proc
 			if ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
 				_done()
 				return
@@ -156,12 +166,14 @@ func _process(delta: float) -> void:
 		_done()
 
 
-## Sweep the full frame's segment and keep the nearest Voyager, even on a long frame.
-func _first_hook_contact(candidates: Array, before: Vector3, step: float) -> float:
-	var first = null
-	var nearest := INF
+## Order contacts by entry along this frame's segment. Hook lunges stop on
+## the first Voyager; Pin Down stops on the first enemy unless it pierces.
+func _sweep_contacts(candidates: Array, before: Vector3, step: float, voyagers_only: bool, pierce: bool) -> float:
+	var contacts := []
 	for e in candidates:
-		if not e.is_champion or (e.get("ghost_time") != null and e.ghost_time > 0.0):
+		if e.is_structure or e.is_ward or _hit.has(e) or (voyagers_only and not e.is_champion):
+			continue
+		if e.get("ghost_time") != null and e.ghost_time > 0.0:
 			continue
 		var offset := Vector3(e.global_position.x - before.x, 0.0, e.global_position.z - before.z)
 		var along := offset.dot(dir)
@@ -171,13 +183,14 @@ func _first_hook_contact(candidates: Array, before: Vector3, step: float) -> flo
 			continue
 		var half_chord := sqrt(chord_squared)
 		var entry := maxf(0.0, along - half_chord)
-		if along + half_chord >= 0.0 and entry <= step and entry < nearest:
-			nearest = entry
-			first = e
+		if along + half_chord >= 0.0 and entry <= step:
+			contacts.append([entry, e])
 	candidates.clear()
-	if first != null:
-		candidates.append(first)
-		return nearest
+	contacts.sort_custom(func(a, b): return a[0] < b[0])
+	for contact in contacts:
+		candidates.append(contact[1])
+		if not pierce:
+			return contact[0]
 	return step
 
 
@@ -245,7 +258,7 @@ func _touches(e) -> bool:
 
 ## Momentum Shot after its first hit: flies on, and pins the first target
 ## if it reaches a second enemy or a wall within pin_distance.
-func _pin_step(step: float) -> void:
+func _pin_step(before: Vector3, step: float) -> void:
 	_pin_left -= step
 	var first = _pinned
 	if not is_instance_valid(first) or not first.alive:
@@ -254,9 +267,9 @@ func _pin_step(step: float) -> void:
 	for e in Game.enemies_of(team):
 		if e == first or e.is_ward or not e.alive:
 			continue
-		if e.is_structure and not (ability.pin_on_towers and e is Tower):
+		if not e.is_proc_target() and not (ability.pin_on_towers and e is Tower):
 			continue
-		if Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius:
+		if AbilityRunner._seg_dist(before, global_position, e.global_position) <= width * 0.5 + e.radius:
 			_pin(first, null if e.is_structure else e)
 			return
 	if _hits_wall(global_position, width * 0.5):

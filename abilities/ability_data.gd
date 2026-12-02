@@ -284,6 +284,7 @@ extends Resource
 ##             `width` of the path once for `damage` (Redshift's Slip).
 ## image_swap: swaps places with the caster's afterimage (entities/
 ##             afterimage.gd); needs one standing (Redshift's Recall Image).
+## midnight: after delay, the caster strikes each of its clocks within radius.
 ## target_shot: a homing shot at the enemy Voyager nearest the cursor within cast_range.
 ## light_delay: marks the enemy Voyager nearest the cursor within cast_range
 ##             for `delay` seconds (a Construct "delay"); then the caster
@@ -339,7 +340,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -434,6 +435,13 @@ extends Resource
 ## pin_shot: how far the shot flies on after the first hit, and the stun when
 ## it pins the target into a second enemy or a wall.
 @export var pin_distance := 0.0
+@export var reload_ad_ratio := 0.0
+@export var slide_refund := 0.0
+@export var gun_kin := 0.0
+@export var gun_kin_per_rank := 0.0
+@export var slide_camo := 0.0
+@export var slide_cd_mult := 1.0
+@export var takedown_extension := 0.0
 @export var pin_stun := 0.0
 ## pin_shot: towers count as a wall to pin against.
 @export var pin_on_towers := false
@@ -705,6 +713,22 @@ extends Resource
 ## with Day's numbers plus Night's slows, roots and stuns; one of another kind
 ## is cast both ways.
 @export var night_variant: AbilityData = null
+@export var form_variant: AbilityData
+@export var field_reach := 0.0
+@export var field_limit := 0
+@export var field_tick_ap_ratio := 0.0
+@export var residue_gain := 0
+@export var pull_speed := 0.0
+@export var shell_min_stacks := 0
+@export var execute_stacks := 0
+@export var missing_health_bonus_cap := 0.0
+@export var shatter_assist_window := 0.0
+@export var execute_threshold := 0.0
+@export var execute_threshold_per_rank := 0.0
+@export var per_stack_damage := 0.0
+@export var per_stack_damage_per_rank := 0.0
+@export var per_stack_ap_ratio := 0.0
+
 ## Picks a variant effect recipe: FxCatalog uses "<champion>:<key>/<variant>"
 ## when it has one (Solstice's Night casts: "night"; both at once: "dual").
 @export var fx_variant := ""
@@ -763,6 +787,16 @@ extends Resource
 @export var branch_range := 14.0
 ## dome: enemies inside can't see out of it, take `damage` once when it goes
 ## up, and are slowed by slow_pct while inside (White Out).
+## Delayed line cast, fixed-time hop and shared shelter traits.
+@export var projectile_windup := 0.0
+@export var leap_seconds := 0.0
+@export var self_shield_share := 1.0
+@export var dome_hp := 0.0
+@export var dome_hp_per_rank := 0.0
+@export var dome_hp_ratio := 0.0
+@export var dome_hp_mult := 1.0
+@export var dome_dr := 0.0
+@export var dome_push_time := 0.0
 @export var dome_blind := false
 ## dome: allies inside are hidden from enemies outside it and heal `damage`
 ## (ranked, plus ratios) per second (Oasis).
@@ -899,6 +933,12 @@ extends Resource
 
 @export_group("Ranks")
 ## Added per rank above 1. Leave at 0 for values that don't change.
+## Time and chimes added on repeat hits to a clock owned by this caster.
+@export var clock_extend := 0.0
+@export var clock_chimes := 0
+## Midnight multiplies each clock's normal damage at detonation.
+@export var strike_mult := 1.0
+@export var strike_mult_per_rank := 0.0
 @export var damage_per_rank := 0.0
 ## Negative shortens the cooldown at higher ranks.
 @export var cooldown_per_rank := 0.0
@@ -998,13 +1038,13 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit)) or (kind == "dome" and dome_blind)) \
+	return (kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit)) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit"] \
+	return kind in ["slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit"] \
 		or (kind == "ally_shield" and dash_to_ally)
 
 
@@ -1013,13 +1053,21 @@ func damage_type_name() -> String:
 	return Unit.DAMAGE_TYPE_NAMES[damage_type_id()]
 
 
+## Both variants share the hotkey and rank of the primary ability.
+func alternate_form() -> AbilityData:
+	return form_variant if form_variant != null else night_variant
+
+
 ## A copy of this ability with rank `r` applied (rank 0 is shown as rank 1).
 ## Talent modifiers (field -> amount) are added on top: numbers add (an int
 ## field stays an int), and a bool amount sets the field (pierce = true).
 func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	var c: AbilityData = duplicate()
 	var n := float(maxi(r, 1) - 1)
+	c.strike_mult = strike_mult + strike_mult_per_rank * n
 	c.damage = damage + damage_per_rank * n
+	c.execute_threshold += execute_threshold_per_rank * n
+	c.per_stack_damage += per_stack_damage_per_rank * n
 	c.cooldown = maxf(0.0, cooldown + cooldown_per_rank * n)
 	c.mana_cost = maxf(0.0, mana_cost + mana_cost_per_rank * n)
 	c.duration = maxf(0.0, duration + duration_per_rank * n)
@@ -1030,6 +1078,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.pass_heal = maxf(0.0, pass_heal + pass_heal_per_rank * n)
 	c.cast_range = maxf(0.0, cast_range + cast_range_per_rank * n)
 	c.leash_stun = maxf(0.0, leash_stun + leash_stun_per_rank * n)
+	c.gun_kin = gun_kin + gun_kin_per_rank * n
 	c.pin_stun = maxf(0.0, pin_stun + pin_stun_per_rank * n)
 	c.dash_punish_stun = maxf(0.0, dash_punish_stun + dash_punish_stun_per_rank * n)
 	c.sight_cap_duration = maxf(0.0, sight_cap_duration + sight_cap_duration_per_rank * n)
@@ -1039,6 +1088,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.ally_pass_shield = ally_pass_shield + ally_pass_shield_per_rank * n
 	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)
 	c.ring_heal_pct = ring_heal_pct + ring_heal_pct_per_rank * n
+	c.dome_hp = dome_hp + dome_hp_per_rank * n
 	c.self_shield = self_shield + self_shield_per_rank * n
 	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
 	c.resist_buff = resist_buff + resist_buff_per_rank * n

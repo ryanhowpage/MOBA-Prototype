@@ -104,6 +104,14 @@ const MOTIFS := {
 	# Bivouac: soft cream foam puffs that swell and settle, orange tape specks.
 	"foam": {"tex": "smoke", "tex2": "dot", "g": Vector3(0, -1.6, 0), "size": 0.26, "life": 0.9, "speed": 2.0, "grow": 1.8, "damping": 1.6},
 	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
+	# Strafe: short muzzle streaks with brass casings tumbling out and down.
+	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},
+	# Epoch: ivory clock hands flung out spinning, slowing to a stop, with
+	# small dial rings.
+	"clockwork": {"tex": "hand", "tex2": "ring", "g": Vector3(0, -0.5, 0), "size": 0.2, "life": 0.8, "speed": 2.4, "spin": true, "damping": 3.5},
+	# Zerus: violet Shroud dust that hangs and drifts back in, with dark
+	# smoke behind it.
+	"shroud": {"tex": "dot", "tex2": "smoke", "dark2": true, "g": Vector3(0, 0.15, 0), "size": 0.13, "life": 1.3, "speed": 1.2, "damping": 1.6, "radial": -1.5, "grow": 1.5},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -115,7 +123,7 @@ const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst",
 const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity"]
 
 const SPRITES := ["ring", "frame", "square", "hex", "star", "petal", "flake", "bolt", "tri", "plus",
-	"link", "cross", "chevron", "slash", "eye"]
+	"link", "cross", "chevron", "slash", "eye", "hand"]
 
 ## Builds effects even without a display (tests set this; a headless server
 ## never does).
@@ -172,6 +180,9 @@ static func cast(ev: Dictionary) -> void:
 		return
 	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
 	var ak: String = ev.get("ak", "")
+	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
+	if EpochFx.cast(ev, u, rec):
+		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
 	if root == null:
@@ -196,6 +207,10 @@ static func cast(ev: Dictionary) -> void:
 			var sd := _w_speed_duration(u, 2.5)
 			if sd > 0.0:
 				speed_trail(u, sd)
+		"zerus:CQ", "zerus:CW", "zerus:E", "zerus:R":
+			# Zerus: Wick's thread, the Seep streak, Inversion's collapse
+			# and the Phase Change ring (visuals/zerus_fx.gd).
+			ZerusFx.cast(ev, u, rec, root)
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
 		dash_trail(u, rec)
 	match ak:
@@ -380,7 +395,23 @@ static func impact(ev: Dictionary) -> void:
 
 ## A passive firing on `ev.unit` (and touching `ev.tgt`, if any).
 static func passive(ev: Dictionary) -> void:
+	if EpochFx.on_passive(ev, null):
+		return
 	var u = ev.get("unit")
+	if ZerusFx.is_target_passive(ev):
+		u = ev.get("tgt")
+		var team := Game.viewer_team()
+		if not _ok(u) or not u.alive:
+			var pos := Vector2(ev.x, ev.z)
+			# Online the server filters ground events for this viewer. Offline
+			# (and when spectating a team), use its vision of the impact point.
+			var own_team: bool = (_ok(u) and u.team == team) or int(ev.get("tt", -1)) == team
+			if team >= 0 and not own_team and Game.vision != null and Game.vision.has_method("point_seen") and not Game.vision.point_seen(team, pos):
+				return
+			ZerusFx.ground_passive(ev, Vector3(pos.x, 0.0, pos.y), _scale(u))
+			return
+		if team >= 0 and u.team != team and not Game.can_see(team, u):
+			return
 	if not _ok(u):
 		return
 	var pe: String = ev.get("pe", "")
@@ -410,6 +441,10 @@ static func passive(ev: Dictionary) -> void:
 		"day", "night", "dual":
 			BeamFx.stance(u, pe, root)
 			return
+	# Zerus: Residue motes, Crystallize's shell and shatter, the execute
+	# flash and the two Phase Change bursts (visuals/zerus_fx.gd).
+	if ev.get("st", "") == "passive:zerus" and ZerusFx.passive(ev, u, pe, rec, sc, root):
+		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
@@ -826,7 +861,13 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 		"bivouac:Q":
 			var length: float = a.cast_range if a != null and float(a.cast_range) > 0.0 else BivouacFx.Q_LENGTH
 			var width: float = a.width if a != null and float(a.width) > 0.0 else BivouacFx.Q_WIDTH
-			BivouacFx.foam_stream(u, aim, rec, length, width)
+			if a != null and a.projectile_windup > 0.0:
+				var dir := AbilityRunner.cast_direction(u, aim)
+				u.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
+					if is_instance_valid(u) and u.is_inside_tree() and u.alive:
+						BivouacFx.foam_stream(u, u.global_position + dir, rec, length, width))
+			else:
+				BivouacFx.foam_stream(u, aim, rec, length, width)
 		"bivouac:E":
 			var hop := float(ev.get("rng", BivouacFx.E_HOP))
 			if hop <= 0.01:
@@ -836,6 +877,10 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			if air <= 0.01 or air > 1.5:
 				air = BivouacFx.E_AIR
 			var land_r: float = a.radius if a != null and float(a.radius) > 0.0 else BivouacFx.E_LAND
+			if u.get("model") != null:
+				var hop_tween: Tween = u.model.create_tween()
+				hop_tween.tween_property(u.model, "position:y", 1.1, air * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+				hop_tween.tween_property(u.model, "position:y", 0.0, air * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 			BivouacFx.bounce(u, Vector3(origin.x, 0.0, origin.z) + to, rec, air, land_r, a)
 		"bivouac:R":
 			BivouacFx.ripcord(u, rec)
@@ -848,7 +893,8 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			# The kit's dome entity adopts this one through
 			# BivouacFx.dress_dome(); without one it stands its time and deflates.
 			u.get_tree().create_timer(float(ev.get("dl", BivouacFx.R_DELAY)), false).timeout.connect(func() -> void:
-				BivouacFx.dome_at(at, team, r, life))
+				if a == null or a.dome_hp <= 0.0:
+					BivouacFx.dome_at(at, team, r, life))
 
 
 ## The champion `u`'s ability in slot `key` ("Q"), or null.
@@ -903,7 +949,10 @@ static func dress_shot(shot) -> void:
 	var head := Node3D.new()
 	head.name = "FxHead"
 	shot.add_child(head)
-	_shape(head, rec, w)
+	if shot.fx_style == "epoch:Q":
+		EpochFx.second_hand_head(head, rec, w)
+	else:
+		_shape(head, rec, w)
 	var tc := Game.team_color(shot.team)
 	var front: bool = rec.shape == "front"
 	if front:
@@ -1050,6 +1099,8 @@ static func dress_area(area) -> void:
 	tel.mat.set_shader_parameter("progress", 0.0)
 	if area.fx_style == "monolith:R":
 		singularity_drag(tel, rec, area.radius, area.delay)
+	elif area.fx_style == "epoch:W":
+		EpochFx.wind_up_dial(tel, area)
 	var s := motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [area.radius * 0.85, area.radius]
 	s["radial"] = -area.radius * 2.2
@@ -1087,6 +1138,8 @@ static func area_land(area) -> void:
 	elif rec.form == "nova":
 		nova(root, Vector3(0, 0.3, 0), rec.color, r, 0.4)
 	flash(root, Vector3(0, 0.5, 0), rec.accent, r * 1.2, 0.25)
+	if area.fx_style == "epoch:W":
+		EpochFx.wind_up_land(area)
 
 
 ## Draws a FieldEffect: its ground pattern (in the recipe's colors, rimmed in
@@ -1930,6 +1983,11 @@ static func _sdf(kind: String, p: Vector2) -> float:
 			var ring := absf(r - 0.62) - 0.08
 			var cut := maxf(absf(p.x - p.y) * 0.707 - 0.07, r - 0.62)
 			return minf(ring, cut)
+		"hand":
+			# A clock hand: a long tapered blade from a small hub ring.
+			var blade := maxf(absf(p.x) - (0.09 - 0.07 * clampf((-p.y + 0.15) / 0.9, 0.0, 1.0)), absf(p.y + 0.35) - 0.55)
+			var hub := absf((p - Vector2(0, 0.28)).length() - 0.13) - 0.06
+			return minf(blade, hub)
 		"eye":
 			var lens := maxf((p - Vector2(0, 0.6)).length() - 0.95, (p + Vector2(0, 0.6)).length() - 0.95)
 			return minf(absf(lens) - 0.06, r - 0.2)

@@ -16,7 +16,7 @@ extends Node
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
-	"shell_burst", "pickup", "parried", "landed", "stunned"]
+	"shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -85,7 +85,8 @@ static func dress_unit(u, is_online := false) -> void:
 
 
 func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
-	if kind in KINDS or CampFx.wants(kind, unit):
+	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
+	if kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
 		play(describe(kind, unit, pos, info))
 
 
@@ -109,6 +110,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
+	if info.has("form"):
+		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
 	if kind == "passive" or kind.begins_with("recall_") or kind.begins_with("teleport_"):
 		ev["st"] = "passive:" + FxCatalog.champion_id(unit)
@@ -126,7 +129,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["pe"] = pe
 			# Oort's Belt: shards left, how long a lend or growth lasts, and the
 			# grown ring's radius, so puppets' belts follow the server's.
-			for k in ["n", "dur", "r"]:
+			if info.has("stacks"):
+				ev["n"] = int(info.stacks)
+			# Epoch's strikes: Midnight's strength multiplier ("mult").
+			for k in ["n", "dur", "r", "mult"]:
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
@@ -146,6 +152,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["st"] = str(info["fx_key"])
 	elif a != null:
 		ev["st"] = FxCatalog.key_for(caster, a, info)
+		if kind == "cast" and info.get("key", "") in ["CQ", "CW", "CE"]:
+			ev["st"] = FxCatalog.champion_id(caster) + ":" + str(info.key)
 		if kind == "ability_hit" and ev["st"] == "hush:E":
 			ev["st"] = "hush:E_hit"
 		if kind == "stunned" and ev["st"] == "":
@@ -154,6 +162,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
 		ev["ak"] = a.kind
 		ev["dur"] = a.duration
+		if a.kind == "seep":
+			ev["field_reach"] = a.field_reach
 		ev["rng"] = a.cast_range
 		ev["dl"] = a.delay
 		if kind == "rooted":
@@ -187,6 +197,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		var rb = a.get("resist_buff")
 		if kind in ["shielded", "buffed", "guarded"] and rb != null and float(rb) > 0.0:
 			ev["rb"] = true
+	if kind == "shelter_end":
+		ev["sid"] = unit.get_meta("net_id", 0)
 	if kind == "charge_start" or kind == "charge_end":
 		# Hold-to-charge (Reel In): which key, how long a full charge takes,
 		# and whether the charge ended by firing.
@@ -210,6 +222,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["spd"] = float(info["spd"])
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
+	if kind == "attack" and info.has("gun"):
+		# Which gun fired (Strafe's Twin Rhythm: "R", "L" or "both"), for
+		# its tracer colors and sound, and who it was fired at. Additive: an
+		# older client ignores it.
+		ev["gun"] = str(info["gun"])
+		ev["tgt"] = info.get("target")
 	if kind == "creep_died":
 		# Enough to draw the wreck even if the puppet is already gone.
 		ev["mk"] = str(info.get("kind", "melee"))
@@ -246,6 +264,15 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		var locked = AbilityRunner.strike_target(caster, p, a.cast_range)
 		if locked != null:
 			p = locked.global_position
+	if kind == "cast" and a is AbilityData and a.leap_seconds > 0.0 and p is Vector3:
+		var start: Vector3 = unit.global_position
+		var land: Vector3 = start + (p - start).limit_length(a.cast_range)
+		if not Construct.barriers.is_empty():
+			land = Construct.clip_dash(unit.team, start, land)
+		p = Game.clamp_near(start, land)
+		ev["tm"] = unit.team
+		ev["dur"] = a.leap_seconds
+		ev["r"] = a.radius
 	if p is Vector3:
 		ev["px"] = p.x
 		ev["pz"] = p.z
@@ -264,6 +291,17 @@ static func play(ev: Dictionary) -> void:
 			var au = ev.get("unit")
 			if (au is Minion or au is Monster) and au.puppet:
 				au.play_strike()
+			if ev.has("gun"):
+				BeamFx.gun_burst(au, ev.get("tgt"), str(ev["gun"]))
+		"shelter_end":
+			var id := int(ev.get("sid", 0))
+			if id > 0 and Game.world != null:
+				for look in Game.world.get_tree().get_nodes_in_group("bivouac_dome_fx"):
+					if look.get_meta("shelter_id", 0) == id:
+						if ev.st == "r_pop":
+							look.pop()
+						else:
+							look.deflate()
 		"creep_died":
 			_creep_died(ev)
 		"monster_died":
@@ -435,6 +473,8 @@ static func decode(msg: Dictionary, unit_of: Callable) -> Dictionary:
 			"k":
 				pass
 			"u":
+				if msg.get("e") == "passive" and msg.get("st") == "passive:epoch":
+					ev["uid"] = int(msg[key])
 				ev["unit"] = unit_of.call(msg[key])
 			"s":
 				ev["src"] = unit_of.call(msg[key])

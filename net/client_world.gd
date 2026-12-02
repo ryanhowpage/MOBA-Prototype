@@ -358,6 +358,9 @@ func _make_unit(d: Dictionary):
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
+		"shelter":
+			u = ShelterDome.new()
+			u.configure(team, d.radius, d.max_hp, d.life)
 		"tower":
 			u = Tower.new()
 			u.configure(team)
@@ -516,6 +519,8 @@ func _build_spectator_view() -> void:
 
 ## Spectator: the match clock, knocked out teams and pool gold from the server.
 func _on_watch(state: Dictionary) -> void:
+	if state.has("zerus_watch"):
+		_apply_zerus(state.zerus_watch)
 	Game.match_time = state.get("match_time", Game.match_time)
 	_apply_breach_surges(state.get("breach_surges", {}))
 	var out: Array = state.get("eliminated", [])
@@ -736,6 +741,10 @@ func _apply_private(me: Dictionary) -> void:
 	_apply_breach_surges(me.get("breach_surges", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
+	if me.has("zerus"):
+		_apply_zerus(me.zerus)
+	if c.zerus != null:
+		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
 	for k in me.cooldowns:
 		c.cooldowns[k] = me.cooldowns[k]
 	if c.level != me.level:
@@ -747,6 +756,20 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	if me.has("tally") and StrafeKit.owns(c):
+		restat = restat or c.strafe_tally != int(me.tally)
+		c.strafe_tally = int(me.tally)
+		c.strafe_next_gun = str(me.gun)
+		c.strafe_reload_until = float(me.reload)
+		for key in ["W", "R"]:
+			var a: AbilityData = c.abilities[key]
+			var ends := float(me.mags_end if key == "W" else me.overclock_end)
+			if ends > Game.match_time:
+				var bonus := {"attack_speed_pct": a.attack_speed_pct} if key == "W" else {"attack_damage": a.gun_kin}
+				restat = restat or not c.timed_stats.has(a.kind)
+				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
+			elif c.timed_stats.erase(a.kind):
+				restat = true
 	c.passive_alternate = bool(me.get("chord", false))
 	c.supply_next = int(me.get("crate", 0))
 	var rush: Array = me.get("rush", [0, 0.0])
@@ -919,6 +942,10 @@ func _apply_roster(rows: Array) -> void:
 func _on_effects(effects: Array) -> void:
 	for fx in effects:
 		match fx.k:
+			"bounce_marker":
+				if AbilityFx.enabled():
+					BivouacFx.landing_marker(Vector3(fx.x, 0.0, fx.z), fx.team,
+						FxCatalog.recipe("bivouac:E"), fx.air, fx.r)
 			"proj":
 				var t = _units.get(fx.dst)
 				if t == null or not is_instance_valid(t):
@@ -1193,6 +1220,13 @@ func _on_effects(effects: Array) -> void:
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				if ev.get("e") == "attack" and ev.has("gun") and is_instance_valid(ev.get("unit")):
+					var shooter = ev.unit
+					shooter.strafe_gun = ev.gun
+					if shooter.model != null:
+						shooter.model.on_attack()
+				if ev.has("form") and is_instance_valid(ev.unit) and ev.unit.get("zerus") != null:
+					ev.unit.zerus.change_form(ev.unit, ev.form)
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).
 				if ev.get("e", "") == "cast" and ev.get("unit") == player and player != null \
 						and player.consume_predicted_fx(ev.get("st", "")):
@@ -1206,6 +1240,9 @@ func _on_effects(effects: Array) -> void:
 				# Our own predicted swing already made its sound.
 				if ev.get("e", "") == "attack" and ev.get("unit") == player and player != null \
 						and player.consume_attack_echo():
+					# Its tracers still come from the server, which knows which gun fired.
+					if ev.has("gun"):
+						BeamFx.gun_burst(player, ev.get("tgt"), str(ev["gun"]))
 					continue
 				if ev.get("e") == "hooked" and ev.get("st") == "monolith:E" and ev.get("src") != null:
 					for child in get_children():
@@ -1220,6 +1257,13 @@ func _on_effects(effects: Array) -> void:
 ## A teammate's ping from the server (core/pings.gd draws it).
 func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -> void:
 	Pings.ensure().show_remote(type, pos, sender, label)
+
+
+func _apply_zerus(states: Dictionary) -> void:
+	for id in states:
+		var c = _units.get(id)
+		if is_instance_valid(c) and c.zerus != null:
+			c.zerus.apply_snapshot(c, states[id], _units)
 
 
 func _on_props(props: Dictionary) -> void:

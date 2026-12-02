@@ -59,6 +59,8 @@ const FLAG_MARKED := 1 << 25
 ##   8-11 Capcom/Accretor/Rover, 12-15 Photon/Albedo/Mirage,
 ##   16-19 Ansible/Cadence/Orrery, 20-23 Oort/Gyre/Cinder,
 ##   24-27 Tachyon/Quasar/Solstice, 28-31 Perihelion/Equinox/Parsec.
+## Bivouac's Pressurized state uses bit 1 of the second snapshot word.
+const PRESSURIZED_BIT := 1 << 1
 const FLAGS2 := {
 	# Comet's Coma: frost built, his next ability slows more.
 	"frosted": [0, "coma_frost"],
@@ -192,7 +194,7 @@ static func active(u) -> Dictionary:
 		on["wounds"] = true
 	if u.jam_time > 0.0:
 		on["jammed"] = true
-	if u.haste_time > 0.0:
+	if u.haste_time > 0.0 or (u.is_champion and u.timed_stats.has("hot_mags")):
 		on["haste"] = true
 	if u.revealed_until > Game.match_time:
 		on["revealed"] = true
@@ -255,6 +257,8 @@ static func active(u) -> Dictionary:
 	for id in FLAGS2:
 		if _num(u, FLAGS2[id][1]) > 0.0:
 			on[id] = true
+	if u.is_champion and u.timed_stats.has("twin_overclock"):
+		on["overclocked"] = true
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
 		on.erase("stasis")
@@ -291,7 +295,9 @@ static func extra_flags(u) -> int:
 static func extra_flags2(u) -> int:
 	if FLAGS2.is_empty() or u == null or not is_instance_valid(u) or not u.alive:
 		return 0
-	var f := 0
+	var f := PRESSURIZED_BIT if u.is_champion and u.passive_active else 0
+	if u.is_champion and u.timed_stats.has("twin_overclock"):
+		f |= 1 << int(FLAGS2["overclocked"][0])
 	for id in FLAGS2:
 		if _num(u, FLAGS2[id][1]) > 0.0:
 			f |= 1 << int(FLAGS2[id][0])
@@ -300,6 +306,8 @@ static func extra_flags2(u) -> int:
 
 ## Sets a puppet's FLAGS2 status fields from snapshot `flags2` (client side).
 static func apply_extra_flags2(u, flags2: int) -> void:
+	if u.is_champion:
+		u.net_passive_active = (flags2 & PRESSURIZED_BIT) != 0
 	for id in FLAGS2:
 		var field: String = FLAGS2[id][1]
 		if field in u:

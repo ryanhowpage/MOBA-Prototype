@@ -135,7 +135,8 @@ func _predict_windup(delta: float) -> void:
 		if _pred_windup < 0.0:
 			var behind := net.round_trip_ms() / 2000.0 + 1.5 / float(maxi(1, Engine.physics_ticks_per_second))
 			_hold_until_usec = Time.get_ticks_usec() + int(behind * 1000000.0)
-			if attack_target != null and is_instance_valid(attack_target):
+			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self):
+				# Strafe plays the authoritative gun sound with its replicated tracer.
 				# The swing's sound too, now; the server's echo of it is skipped.
 				Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
 				_attack_echoes.append(Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.4) * 1000000.0))
@@ -247,6 +248,8 @@ func consume_predicted_fx(st: String) -> bool:
 ## Puppets don't simulate, so count cooldowns down between private updates
 ## (each update sets them to the server's values again).
 func _count_down(delta: float) -> void:
+	for k in inactive_cooldowns:
+		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	for k in cooldowns:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	for i in spell_cooldowns.size():
@@ -493,6 +496,9 @@ func server_charge_event(ev: Dictionary) -> void:
 ## then corrects the cooldown (a refused cast comes back ready), and its echo
 ## of the effect is skipped (consume_predicted_fx).
 func _show_cast(key: String, target_point: Vector3) -> void:
+	if zerus != null:
+		# The authoritative form transition determines the cast sound and icon.
+		return
 	var a: AbilityData = abilities.get(key)
 	if a == null:
 		return

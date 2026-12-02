@@ -1274,6 +1274,162 @@ GLYPHS.update({
 })
 
 
+# Strafe: Drifter marksman with twin burst-fire SMGs. Right gun = hot orange
+# (ACC) tracers, Left gun = pale cyan tracers (CYAN), so the alternation reads.
+SMG = ("M-22,-8 L18,-8 L18,-4 L32,-4 L32,2 L18,2 L18,6 L6,6 L4,22 L-4,22 L-2,6 "
+       "L-12,6 L-16,18 L-24,18 L-22,6 Z")
+CYAN = "#A8ECFF"
+GLYPHS.update({
+# Twin Rhythm + Tally: two guns stacked, each with its own tracer burst, and a scratched tally.
+"strafe_passive":
+  S(f'<path d="{SMG}" transform="translate(52,36)"/>', 3) + L('<path d="M90,35 L96,35 M100,35 L106,35 M110,35 L116,35"/>', 3, "ACC")
+  + S(f'<path d="{SMG}" transform="translate(52,68)"/>', 3) + L('<path d="M90,67 L96,67 M100,67 L106,67 M110,67 L116,67"/>', 3, CYAN)
+  + L('<path d="M22,98 L22,112 M30,98 L30,112 M38,98 L38,112 M46,98 L46,112 M18,110 L52,100"/>', 2.2),
+# Slide Step: a low dash forward, both mags slapping home.
+"strafe_q":
+  L('<path d="M14,92 L50,92 M20,80 L44,80 M24,104 L46,104"/>', 2.6, "ACC")
+  + arrow(48, 92, 104, 60, 4, "WHT", 10)
+  + S('<rect x="40" y="26" width="14" height="30" rx="2" transform="rotate(-12 47 41)"/>', 3)
+  + S('<rect x="62" y="22" width="14" height="30" rx="2" transform="rotate(-12 69 37)"/>', 3)
+  + L('<path d="M44,34 L52,32 M66,30 L74,28"/>', 2, "ACC"),
+# Hot Mags: a glowing magazine with heat rising off it.
+"strafe_w":
+  HALO(56, 70, 30)
+  + S('<path d="M42,46 L70,46 L76,104 L50,104 Z"/>', 4)
+  + L('<path d="M48,60 L70,60 M50,74 L72,74 M52,88 L74,88"/>', 2.4, "ACC")
+  + F('<path d="M48,46 L64,46 L64,38 L48,38 Z"/>', "ACC")
+  + L('<path d="M84,58 Q92,48 84,38 Q76,28 84,18 M98,64 Q106,54 98,44 Q90,34 98,24"/>', 2.8, "ACC"),
+# Pin Down: a heavy round slamming a target back into a wall.
+"strafe_e":
+  F('<rect x="96" y="14" width="12" height="70"/>', "WHT")
+  + L('<path d="M100,24 L106,30 M100,44 L106,50 M100,64 L106,70"/>', 1.6, "VOID")
+  + L('<path d="M14,50 L42,50"/>', 3, "ACC") + F('<path d="M42,44 L58,44 Q66,50 58,56 L42,56 Z"/>', "ACC")
+  + S('<circle cx="80" cy="50" r="12"/>', 3)
+  + arrow(62, 74, 88, 74, 3, "WHT", 7)
+  + F(star(78, 28, 7, 2.6, 4), "ACC"),
+# Overclock: both guns crossed under a spinning overclock ring, firing at once.
+"strafe_r":
+  HALO(64, 56, 42) + RING(64, 56, 40, 2.4, "ACC", "6 4")
+  + S(f'<path d="{SMG}" transform="translate(80,76) rotate(-60)"/>', 3)
+  + S(f'<path d="{SMG}" transform="translate(48,76) scale(-1,1) rotate(-60)"/>', 3)
+  + L('<path d="M99,40 L105,29 M108,23 L113,14"/>', 3, "ACC")
+  + L('<path d="M29,40 L23,29 M20,23 L15,14"/>', 3, CYAN),
+})
+
+
+# Epoch: Mage master clock (DEV). Clock faces, hands, chimes and a winding key.
+def _ticks(cx, cy, r0, r1, skip=()):
+    import math
+    d = ""
+    for i in range(12):
+        if i in skip:
+            continue
+        a = math.radians(i * 30)
+        s, c = math.sin(a), -math.cos(a)
+        d += f"M{cx + s * r0:.1f},{cy + c * r0:.1f} L{cx + s * r1:.1f},{cy + c * r1:.1f} "
+    return d
+
+
+GLYPHS.update({
+"epoch_passive":
+  # A clock face with four chime marks (I to IV) lit around the top of its rim.
+  HALO(62, 60, 30) + S('<circle cx="62" cy="60" r="36"/>', 3.5)
+  + L(f'<path d="{_ticks(62, 60, 29, 33)}"/>', 1.8)
+  + L('<path d="M62,60 L62,34 M62,60 L76,68"/>', 3.2) + DOT(62, 60, 4)
+  + F('<path d="M57,13 L67,13 L66,21 L58,21 Z"/>', "ACC")
+  + F('<path d="M92,22 L99,29 L93,34 L87,28 Z"/>', "ACC")
+  + F('<path d="M106,55 L106,65 L98,64 L98,56 Z"/>', "ACC")
+  + F('<path d="M99,91 L92,98 L87,92 L93,86 Z" opacity="0.35"/>', "ACC"),
+"epoch_q":
+  # A long clock hand flung end over end: motion arcs behind it.
+  L('<path d="M24,82 Q20,50 44,30 M34,96 Q26,72 34,52"/>', 2.4, "ACC")
+  + HALO(70, 56, 26)
+  + S('<path d="M96,26 L101,31 L60,82 L52,86 L56,78 Z"/>', 3)
+  + S('<circle cx="62" cy="76" r="7"/>', 3) + DOT(62, 76, 2.5)
+  + L('<path d="M54,84 L44,94"/>', 3) + DOT(98, 28, 3),
+"epoch_w":
+  # A brass winding key turning over a dial.
+  RING(64, 70, 36, 2, "ACC", "3 6") + L(f'<path d="{_ticks(64, 70, 31, 36)}"/>', 1.6, "ACC")
+  + L('<path d="M30,48 Q38,30 58,26" />', 2.4) + L('<path d="M52,20 L59,26 L51,32"/>', 2.4)
+  + S('<path d="M50,34 Q38,34 38,46 Q38,58 50,58 L56,58 L56,52 Q60,46 68,46 Q76,46 80,52 L80,58 L86,58 Q98,58 98,46 Q98,34 86,34 L80,34 L80,40 Q76,46 68,46 Q60,46 56,40 L56,34 Z" transform="translate(-4,0)"/>', 3)
+  + S('<rect x="58" y="56" width="12" height="30" rx="2"/>', 3)
+  + L('<path d="M64,86 L64,96 M58,92 L64,92"/>', 3) + DOT(64, 70, 3, "ACC"),
+"epoch_e":
+  # A clock face with one tick missing: the rim breaks where the skipped
+  # second should be, and the hand jumps across the gap.
+  HALO(64, 60, 24)
+  + L('<path d="M78.0,24.6 A38,38 0 1 0 98.6,43.0"/>', 3, "ACC")
+  + L(f'<path d="{_ticks(64, 60, 28, 34, skip=(2,))}"/>', 2.6)
+  + RING(93, 43, 6, 2, "WHT", "2 3")
+  + L('<path d="M64,60 L84,48 M64,60 L64,34"/>', 3) + DOT(64, 60, 4)
+  + L('<path d="M74,30 Q90,26 96,34"/>', 2, "ACC"),
+"epoch_r":
+  # Midnight: both hands at twelve, a ring of bell light around the dial.
+  HALO(64, 60, 40) + RING(64, 60, 46, 2, "ACC", "6 4")
+  + S('<circle cx="64" cy="60" r="32"/>', 3.5)
+  + L(f'<path d="{_ticks(64, 60, 25, 29)}"/>', 1.8)
+  + S('<path d="M60,62 L62,22 L66,22 L68,62 Z"/>', 2.6) + S('<path d="M59,62 L62,36 L66,36 L69,62 Z"/>', 2.2)
+  + DOT(64, 60, 5) + DOT(64, 14, 4)
+  + L('<path d="M44,14 L50,22 M84,14 L78,22"/>', 2.4, "ACC"),
+})
+
+
+
+# Zerus: Drifter Shroud skimmer. Shroud Form (Q/W/E) is soft dust clouds and
+# rings; Condensed Form (CQ/CW/CE) is black glass with violet light. GLASS is
+# a faceted crystal; PUFF a heavy dust cloud.
+GLASS = "M0,-30 L16,-12 L12,22 L0,32 L-12,22 L-16,-12 Z"
+PUFF = "M34,78 A12,12 0 0 1 38,56 A20,20 0 0 1 72,40 A17,17 0 0 1 96,60 A10,10 0 0 1 94,78 Z"
+GLYPHS.update({
+# Residue: a cluster of six dust motes circling a mark, two of them lit.
+"zerus_passive":
+  HALO(64, 64, 18) + S('<circle cx="64" cy="64" r="9"/>', 3) + RING(64, 64, 32, 1.4, "ACC", "2 6")
+  + "".join(DOT(round(64 + 32 * __import__("math").cos(i * 1.047 - 1.57), 1), round(64 + 32 * __import__("math").sin(i * 1.047 - 1.57), 1),
+                6 if i < 2 else 4.5, "WHT" if i < 2 else "ACC") for i in range(6)),
+# Dust Bank: a heavy cloud settling on the ground, dust falling out of it.
+"zerus_q":
+  S(f'<path d="{PUFF}"/>', 3.4) + ZONE(64, 102, 40, 10)
+  + DOT(48, 90, 2.4, "ACC") + DOT(64, 94, 2.8) + DOT(80, 88, 2.2, "ACC") + DOT(56, 84, 1.8)
+  + L('<path d="M48,52 Q56,44 66,46"/>', 2.2),
+# Veil Ring: a dotted dust ring; an arrow crossing its edge sparks.
+"zerus_w":
+  RING(64, 66, 38, 3, "ACC", "3 6") + RING(64, 66, 30, 1.2, "WHT", "1 7")
+  + arrow(20, 30, 50, 50, 3, "WHT", 8) + F(star(54, 34, 10, 3.4, 4), "ACC")
+  + S('<circle cx="76" cy="76" r="8"/>', 2.6),
+# Inversion: arrows from every side pointing into a collapsing centre.
+"zerus_e":
+  HALO(64, 64, 20) + S('<circle cx="64" cy="64" r="10"/>', 3) + RING(64, 64, 46, 1.6, "ACC", "4 5")
+  + arrow(64, 16, 64, 44, 3, "WHT", 8) + arrow(64, 112, 64, 84, 3, "WHT", 8)
+  + arrow(16, 64, 44, 64, 3, "ACC", 8) + arrow(112, 64, 84, 64, 3, "ACC", 8),
+# Wick: a glowing thread from a glass forearm blade to a target, beads on it.
+"zerus_cq":
+  S(f'<path d="{GLASS}" transform="translate(30,88) rotate(55) scale(0.75)"/>', 3)
+  + L('<path d="M44,80 Q70,58 94,40"/>', 2.4, "ACC")
+  + DOT(58, 70, 3.2) + DOT(72, 60, 3.2, "ACC") + DOT(84, 50, 3.2)
+  + S('<circle cx="100" cy="34" r="11"/>', 3) + RING(100, 34, 18, 1.4, "ACC", "2 4"),
+# Seep: Zerus as a dust streak running between two fields.
+"zerus_cw":
+  RING(26, 92, 14, 2, "ACC", "2 4") + RING(102, 36, 14, 2, "ACC", "2 4")
+  + DOT(26, 92, 5, "ACC") + DOT(102, 36, 5)
+  + L('<path d="M36,82 L92,44"/>', 6, "ACC") + L('<path d="M40,84 L94,48 M34,78 L88,40"/>', 1.6)
+  + DOT(50, 78, 1.8) + DOT(62, 64, 2.2, "ACC") + DOT(80, 60, 1.6),
+# Crystallize: a black-glass crystal cracking open, shards flying off.
+"zerus_ce":
+  HALO(64, 64, 26) + S(f'<path d="{GLASS}" transform="translate(64,64) scale(1.3)"/>', 3.6)
+  + L('<path d="M64,30 L58,52 L70,62 L60,84 M58,52 L46,58 M70,62 L82,58"/>', 2.4)
+  + F(f'<path d="{SHARD}" transform="translate(100,32) rotate(40) scale(0.6)"/>', "ACC")
+  + F(f'<path d="{SHARD}" transform="translate(26,36) rotate(-40) scale(0.55)"/>', "WHT")
+  + F(f'<path d="{SHARD}" transform="translate(104,96) rotate(130) scale(0.5)"/>', "WHT"),
+# Phase Change: half dust cloud, half faceted crystal, split down the middle.
+"zerus_r":
+  HALO(64, 64, 40)
+  + S('<path d="M64,26 A14,14 0 0 0 42,40 A16,16 0 0 0 34,66 A14,14 0 0 0 40,92 A13,13 0 0 0 64,104 Z"/>', 3)
+  + S('<path d="M64,26 L92,52 L86,92 L64,104 Z"/>', 3)
+  + L('<path d="M64,34 L80,56 L76,88 M64,60 L86,56"/>', 1.8)
+  + L('<path d="M64,18 L64,110"/>', 2.6, "WHT")
+  + DOT(30, 40, 2.4, "ACC") + DOT(24, 58, 1.8) + DOT(28, 92, 2, "ACC"),
+})
+
 # Bivouac (Home): shelter specialist; cream canvas, safety-orange seal tape.
 TAPE = "#FF8A3D"
 GAUGE_OK = "#6FE39A"
