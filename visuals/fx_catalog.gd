@@ -435,6 +435,27 @@ const RECIPES := {
 	"solstice:R": ["7FB8FF", "FFD060", "solar", "sigil", "crown", ""],
 	"passive:solstice": ["B0D4FF", "FFE6A0", "solar", "", "crown", ""],
 
+	# Zerus: deep Shroud violet on the "shroud" dust motif. Shroud Form
+	# (Q/W/E) is soft violet haze with lilac light; Condensed Form (CQ/CW/CE)
+	# is black glass with hot violet in the cracks. The kit sets zerus_form,
+	# and key_for picks the CQ/CW/CE recipe for a Condensed cast.
+	"zerus:Q": ["6A3AB8", "C8B0F0", "shroud", "spiral", "burst", ""],
+	"zerus:W": ["7E4AD0", "E0D0FF", "shroud", "dots", "ring", ""],
+	"zerus:E": ["4E2A96", "B89CF0", "shroud", "vortex", "implode", ""],
+	"zerus:CQ": ["9050F0", "1C1230", "shroud", "", "spiral", ""],
+	"zerus:CW": ["5A2EA8", "D8C8FF", "shroud", "chevrons", "wings", ""],
+	"zerus:CE": ["9A5CFF", "140C24", "shroud", "cracks", "nova", ""],
+	"zerus:R": ["6C38C8", "F0E8FF", "shroud", "sigil", "sigil", ""],
+	"passive:zerus": ["7442C8", "D8C8FF", "shroud", "", "ring", ""],
+	# Residue motes (1 to 6, glowing from 2, a chime flash at 6), Crystallize's glass shell and
+	# shatter, the execute flash, and the two Phase Change bursts.
+	"passive:zerus/residue": ["8E5AE0", "E8DCFF", "shroud", "dots", "ring", ""],
+	"passive:zerus/residue_full": ["A070F0", "FFFFFF", "shroud", "dots", "crown", ""],
+	"passive:zerus/crystallize": ["B080FF", "1A1028", "shroud", "cracks", "implode", ""],
+	"passive:zerus/execute": ["E0C8FF", "7A2AFF", "shroud", "cracks", "nova", ""],
+	"passive:zerus/form_shroud": ["7A50D0", "C8B8F0", "shroud", "", "burst", ""],
+	"passive:zerus/form_condensed": ["2A1840", "9A5CFF", "shroud", "", "implode", ""],
+
 	"item:amplifier_array": ["FF5AD8", "FFE070", "hexes", "sigil", "crown", ""],
 	"item:burst_capacitor": ["FFE84A", "FFFFFF", "arcs", "chevrons", "wings", ""],
 	"item:grapnel_launcher": ["B0B8C8", "FFC040", "scrap", "", "burst", "claw"],
@@ -513,7 +534,7 @@ static func key_for(caster, a, info := {}) -> String:
 					return vk if RECIPES.has(vk) else champ + ":" + str(k)
 		for k in caster.abilities:
 			if caster.abilities[k] == a:
-				return champ + ":" + str(k)
+				return form_key(caster, champ, str(k))
 		var inv = caster.get("inventory")
 		if inv != null:
 			for it in inv.active_items():
@@ -522,8 +543,19 @@ static func key_for(caster, a, info := {}) -> String:
 		# A copy from an earlier rank: match by name.
 		for k in caster.abilities:
 			if caster.abilities[k].display_name == a.display_name:
-				return champ + ":" + str(k)
+				return form_key(caster, champ, str(k))
 	return ""
+
+
+## The recipe key for slot `k` of `champ`, following a form-swapping kit:
+## while Zerus is in Condensed Form (zerus_form == "condensed") his Q/W/E
+## slots cast the "C" recipes (zerus:CQ, CW, CE). Slots already named for a
+## form ("CQ") and every other champion pass through unchanged.
+static func form_key(caster, champ: String, k: String) -> String:
+	if k.length() == 1 and k in "QWE" and caster.get("zerus_form") == "condensed" \
+			and RECIPES.has(champ + ":C" + k):
+		return champ + ":C" + k
+	return champ + ":" + k
 
 
 ## Dash trails (abilities/trail_zone.gd) that draw their own look instead
