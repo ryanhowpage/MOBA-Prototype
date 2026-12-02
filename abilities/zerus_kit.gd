@@ -338,12 +338,29 @@ func tick(c, delta: float) -> void:
 		if not is_instance_valid(u) or Game.match_time > assists[u]:
 			assists.erase(u)
 
+func bot_should_crystallize(c) -> bool:
+	var a := condensed_e(c)
+	var heavy_voyagers := 0
+	for t in targets(c):
+		if not t.is_champion:
+			continue
+		var n := stacks(t)
+		if n < a.shell_min_stacks or Game.flat_dist(c.global_position, t.global_position) > a.radius or not Game.can_see(c.team, t):
+			continue
+		if lethal(c, t, a, n):
+			return true
+		if n >= 4:
+			heavy_voyagers += 1
+			if heavy_voyagers >= 2:
+				return true
+	return false
+
 func bot_cast(c, enemy) -> bool:
 	if not is_instance_valid(enemy):
 		return false
 	var d := Game.flat_dist(c.global_position, enemy.global_position)
 	if c.zerus_form == "shroud":
-		if d <= 8.0 and enemy.is_champion and (stacks(enemy) >= 3 or enemy.hp < enemy.max_hp * 0.35) and c.cast("R", enemy.global_position):
+		if c.ranks.E > 0 and c.inactive_cooldowns.E <= 0 and c.mana >= condensed_e(c).mana_cost and bot_should_crystallize(c) and c.cast("R", enemy.global_position):
 			return true
 		for f in fields:
 			if Game.flat_dist(c.global_position, f.pos) <= c.abilities.E.radius:
@@ -354,20 +371,15 @@ func bot_cast(c, enemy) -> bool:
 			if d <= c.abilities[key].cast_range and c.cast(key, enemy.global_position):
 				return true
 	else:
-		var heavy := 0
-		var kill := false
+		if c.ranks.E > 0 and c.cooldowns.E <= 0 and bot_should_crystallize(c) and c.cast("E", c.global_position):
+			return true
 		var most = null
 		for t in targets(c):
 			var dist := Game.flat_dist(c.global_position, t.global_position)
 			if not Game.can_see(c.team, t):
 				continue
-			if dist <= c.abilities.E.radius:
-				heavy += 1 if stacks(t) >= 4 else 0
-				kill = kill or lethal(c, t, c.abilities.E, stacks(t))
 			if dist <= c.abilities.Q.cast_range and (most == null or stacks(t) > stacks(most)):
 				most = t
-		if (kill or heavy >= 2) and c.cast("E", c.global_position):
-			return true
 		if (reset_ready or (c.cooldowns.Q > 0 and c.cooldowns.W > 0 and c.cooldowns.E > 0)) and c.cast("R", c.global_position):
 			return true
 		if most != null and c.cast("Q", most.global_position):
