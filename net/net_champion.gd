@@ -76,6 +76,11 @@ var _after_dash_amove = null
 ## target we had when we sent it, so only that stale target is distrusted
 ## (any other target the server reports is one the attack-move picked).
 var _amove_old_id := -1
+## Counts orders that replace an attack-move, so one held back after a swing
+## (hold_left) isn't sent after a newer move, attack or stop.
+var _amove_seq := 0
+## True while an attack-move waits out hold_left() before it is sent.
+var _amove_held := false
 var _order_delay_until_usec := 0
 ## When we last turned ourselves (predicted move, chase, swing or cast), so
 ## the server's lagging facing doesn't turn us back (takes_server_facing).
@@ -334,6 +339,8 @@ func order_move(p: Vector3) -> void:
 		return
 	attack_target = null
 	_amove_old_id = -1
+	_amove_seq += 1
+	_amove_held = false
 	_after_dash_amove = null
 	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
@@ -367,6 +374,8 @@ func order_attack(t) -> void:
 	_after_dash_move = null
 	_after_dash_amove = null
 	_amove_old_id = -1
+	_amove_seq += 1
+	_amove_held = false
 	if t != attack_target:
 		_cancel_predicted_swing()
 	attack_target = t
@@ -375,8 +384,11 @@ func order_attack(t) -> void:
 
 
 ## Attack-move: the server walks us to `p` and picks the targets on the way
-## (Champion.order_attack_move). Here we only start the predicted walk; the
-## targets it picks arrive with private state (trusts_server_target).
+## (Champion.order_attack_move). Here we start the predicted walk, or, when
+## an enemy is already in attack range, take the same target the server's
+## first attack-move tick will pick (attack_move_candidate), so we don't walk
+## off on screen while the server stands and attacks. Later targets arrive
+## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
 	if not alive or orbit_windup > 0.0 or beam_channel_left > 0.0:
 		return
@@ -384,18 +396,44 @@ func order_attack_move(p: Vector3) -> void:
 	if attack_target != null and is_instance_valid(attack_target) and attack_target.has_meta("net_id"):
 		ours = attack_target.get_meta("net_id")
 	_amove_old_id = ours
-	attack_target = null
+	_amove_seq += 1
+	_amove_held = false
 	_pending_move = null
 	_after_dash_move = null
 	_ordered_usec = Time.get_ticks_usec()
-	_cancel_predicted_swing()
 	var dest := Game.clamp_to_map(p)
+	var pick = null
+	if not dashing and scatter_time <= 0.0:
+		pick = attack_move_candidate()
+		if pick != null and not pick.has_meta("net_id"):
+			pick = null
+	_cancel_predicted_swing()  # the server's order_move cancels the wind-up
+	attack_target = pick
 	if dashing:
 		_after_dash_amove = dest
+	elif pick != null:
+		predict_target = null
+		recall_left = -1.0  # it cancels recall on the server too
 	else:
 		predict_target = Game.clamp_near(global_position, dest)
-		recall_left = -1.0  # it cancels recall on the server too
-	net.send_attack_move(dest)
+		recall_left = -1.0
+	# Right after a swing: let the server land it before the attack-move
+	# (which cancels a wind-up there) reaches it, as moves and casts do.
+	var held := hold_left()
+	if held <= 0.0:
+		net.send_attack_move(dest)
+		return
+	# Only a predicted walk lags the server by the hold; a standing attack
+	# or a dash leaves no delay for the next order to inherit.
+	if predict_target != null and not dashing:
+		_order_delay = held
+		_order_delay_until_usec = Time.get_ticks_usec() + int((held + 0.5) * 1000000.0)
+	var seq := _amove_seq
+	_amove_held = true
+	get_tree().create_timer(held).timeout.connect(func() -> void:
+		if net != null and seq == _amove_seq:
+			_amove_held = false
+			net.send_attack_move(dest))
 
 
 func stop() -> void:
@@ -404,11 +442,30 @@ func stop() -> void:
 	_after_dash_move = null
 	_after_dash_amove = null
 	_amove_old_id = -1
+	_amove_seq += 1
+	_amove_held = false
 	attack_target = null
 	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
 	if net != null:
 		net.send_stop()
+
+
+## A cast or charge the server will run replaces an attack-move still held
+## after a swing: never send it, and stop the walk we predicted for it.
+func _drop_held_attack_move() -> void:
+	if not _amove_held:
+		return
+	_amove_held = false
+	_amove_seq += 1
+	_after_dash_amove = null
+	_amove_old_id = -1
+	predict_target = null
+	_order_delay = 0.0
+	# The target it picked never reached the server: let the server's own
+	# target through again at once.
+	attack_target = null
+	_ordered_usec = 0
 
 
 func cast(key: String, target_point: Vector3) -> bool:
@@ -423,6 +480,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 		# range): send it so it answers with its notice, but draw nothing.
 		net.send_cast(key, target_point)
 		return true
+	_drop_held_attack_move()  # the server takes this cast instead
 	var wait := hold_left()
 	if wait > 0.0:
 		# Right after a swing: let the server land it first (see hold_left).
@@ -462,6 +520,7 @@ var _release_unconfirmed: Array = []
 func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	if charging_key != "" or not abilities.has(key) or not can_cast(key):
 		return false
+	_drop_held_attack_move()  # the server takes this charge instead
 	charging_key = key
 	charge_held = 0.0
 	charge_point = target_point
