@@ -29,8 +29,7 @@ extends Resource
 @export_group("")
 ## Share of an item's total cost returned when selling it.
 @export var sell_ratio := 0.7
-## Items with an active (ItemData.active) one champion can hold at once. The
-## first fires with Z, the second with X.
+## Items with an active (ItemData.active) one champion can hold at once.
 @export var max_active_items := 2
 ## Suggested build order per champion class (item ids), used by the bot and the
 ## shop window's "Suggested next" button. A suggestion only: anyone can buy any item.

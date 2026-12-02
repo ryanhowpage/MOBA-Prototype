@@ -261,7 +261,7 @@ func _run() -> void:
 	await _key(KEY_3)
 	var burst := Shop.get_item("burst_capacitor")
 	_check(me.inventory.active_cooldown(burst) > 0.0, "3 fires the Burst Capacitor active in slot 3")
-	_check(me.order_swap_slots(2, 5) and me.inventory.slots[5] == burst and me.inventory.active_item(0) == burst, "items rearrange too; Z still finds the active")
+	_check(me.order_swap_slots(2, 5) and me.inventory.slots[5] == burst and me.inventory.active_item(0) == burst, "items rearrange too; the active follows the item")
 	_check(me.order_swap_slots(1, 5) and me.inventory.slots[1] == burst and me.inventory.slots[5] == vial, "swapping two full slots trades them")
 	_check(not me.order_swap_slots(0, 2), "swapping two empty slots does nothing")
 	_check(not me.order_swap_slots(0, Inventory.WARD_SLOT), "the ward slot can't be swapped")
@@ -273,7 +273,7 @@ func _run() -> void:
 	_check((bar._slots[3]["label"] as Label).text == "2" and (bar._slots[3]["key"] as Label).text == "4",
 			"slot 4 shows its key and the stack (2)")
 	_check((bar._slots[3]["quest_bg"] as Control).visible, "a strip shows the restore running")
-	_check((bar._slots[1]["key"] as Label).text == "2 Z", "an active item shows its slot key and Z")
+	_check((bar._slots[1]["key"] as Label).text == "2", "an active item shows its slot key")
 	_check((bar._slots[Inventory.WARD_SLOT]["key"] as Label).text == "7", "the ward slot shows 7")
 	var dragged: Variant = bar._drag_data(Vector2.ZERO, 3, bar._slots[3]["button"])
 	_check(dragged is Dictionary and bar._can_drop(Vector2.ZERO, dragged, 0), "a slot can be dragged onto another")

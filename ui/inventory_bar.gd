@@ -7,7 +7,7 @@ extends GridContainer
 ## opens the item in the shop; right-click sells it while the shop is open
 ## and does nothing otherwise, so it never opens the shop mid-fight).
 ## Each slot shows its number key (1-6, 7 for the ward slot) in the top-left
-## corner; items with an active add their Z or X and darken with a countdown
+## corner; items with an active darken with a countdown
 ## while the active recharges. A consumable shows its stack count, its
 ## cooldown, and a strip that drains while it restores.
 ##
@@ -26,7 +26,6 @@ const GRID_SIZE := Vector2(SLOT_SIZE.x * 4 + SEPARATION * 3, SLOT_SIZE.y * 2 + S
 const COL_EMPTY := Color(1, 1, 1, 0.35)
 const COL_QUEST := Color(1.0, 0.85, 0.35)
 const COL_WARD := Color(0.55, 1.0, 0.6)
-const ACTIVE_KEYS := ["Z", "X"]
 const COL_RESTORE := Color(0.55, 1.0, 0.75)
 
 var champ = null
@@ -168,12 +167,10 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	var icon: TextureRect = s["icon"]
 	icon.texture = it.icon if it != null else null
 	icon.visible = icon.texture != null
-	var active_index := inv.active_items().find(it) if it != null and it.active != null else -1
+	var has_active := it != null and it.active != null
 	var consumable: bool = it != null and it.is_consumable()
-	var cd_left := inv.active_cooldown(it) if active_index >= 0 or consumable else 0.0
+	var cd_left := inv.active_cooldown(it) if has_active or consumable else 0.0
 	var key_text := Keybinds.short_label(_slot_action(slot), "")
-	if active_index >= 0 and active_index < ACTIVE_KEYS.size():
-		key_text += " " + _active_key(active_index)
 	# Empty slots show their key too, dimmed, so the 1-6 layout is always visible.
 	(s["key"] as Label).visible = true
 	(s["key"] as Label).text = key_text
@@ -201,9 +198,8 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 			tip += "\n" + stats
 		if it.identity != "":
 			tip += "\n" + it.identity
-		if active_index >= 0:
-			var key_name: String = _active_key(active_index) if active_index < ACTIVE_KEYS.size() else "?"
-			tip += "\nActive (%s or %s): %s" % [Hud._k(_slot_action(slot)), key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
+		if has_active:
+			tip += "\nActive (%s): %s" % [Hud._k(_slot_action(slot)), "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
 	if consumable:
 		_show_stack(s, inv, it, slot)
 		if tip_shown:
@@ -322,7 +318,6 @@ func _on_slot_input(event: InputEvent, slot: int) -> void:
 		slot_right_clicked.emit(slot)
 
 
-## The key for item active `index` (Z / X by default), as shown on the bar.
 ## What pressing a consumable's key does, for its tooltip: potions are
 ## drunk, a Null Buoy is placed and a Sweep Flare is fired.
 static func consumable_verb(it: ItemData) -> String:
@@ -331,10 +326,6 @@ static func consumable_verb(it: ItemData) -> String:
 		"sweep": return "fire one"
 		"restore": return "drink one"
 	return "use one"
-
-
-func _active_key(index: int) -> String:
-	return Keybinds.short_label("item_active_%d" % (index + 1), ACTIVE_KEYS[index])
 
 
 ## The action whose key uses `slot`: item_slot_1..6, or place_ward for the ward slot.

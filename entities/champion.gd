@@ -1853,7 +1853,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 
 # ------------------------------------------------------------ item actives
 
-## The item whose active fires with button `index` (0 = Z, 1 = X), or null.
+## The active item at `index` in the list of held actives, or null.
 func active_item(index: int) -> ItemData:
 	return inventory.active_item(index) if inventory != null else null
 

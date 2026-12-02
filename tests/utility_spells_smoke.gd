@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless --path . res://tests/utility_spells_smoke.tscn
 ## 1. The ten spells load from data/spells/ in the pool order, with the
 ##    design's cooldowns; every class has a valid bot pair; D and F are bound
-##    and nothing else uses them (item actives stay on Z and X).
+##    and nothing else uses them.
 ## 2. Your pick from champion select reaches your champion; bots get their
 ##    class pair; bad picks (repeats, unknown ids) are fixed up.
 ## 3. Each spell does its job: Jump Drive, Sprint Jets (fading), Field Medkit,
@@ -148,19 +148,19 @@ func _run() -> void:
 	_check(InputMap.has_action("spell_1") and InputMap.has_action("spell_2"), "spell_1 and spell_2 actions registered")
 	var d_users := []
 	var f_users := []
+	var legacy_keys_free := true
 	for action in InputMap.get_actions():
 		for ev in InputMap.action_get_events(action):
 			if ev is InputEventKey and not ev.ctrl_pressed and not ev.alt_pressed:
+				if ev.physical_keycode in [KEY_Z, KEY_X]:
+					legacy_keys_free = false
 				if ev.physical_keycode == KEY_D:
 					d_users.append(action)
 				elif ev.physical_keycode == KEY_F:
 					f_users.append(action)
 	_check(d_users.map(func(x): return str(x)) == ["spell_1"], "D is only spell_1 (%s)" % [d_users])
 	_check(f_users.map(func(x): return str(x)) == ["spell_2"], "F is only spell_2 (%s)" % [f_users])
-	var z_ok := false
-	for ev in InputMap.action_get_events("item_active_1"):
-		z_ok = z_ok or (ev is InputEventKey and ev.physical_keycode == KEY_Z)
-	_check(z_ok, "item actives stay on Z and X")
+	_check(legacy_keys_free, "Z and X are free by default")
 
 	print("\n== Picks reach the match")
 	await _start_match(["thermite_tag", "barrier_pulse"])
