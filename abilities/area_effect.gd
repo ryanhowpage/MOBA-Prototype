@@ -52,10 +52,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if not _warned and warning_lead > 0.0 and delay - _time <= warning_lead:
-		_warned = true
+	if not _warned and warning_lead > 0.0 and _time < delay and delay - _time <= warning_lead:
 		if Game.presentation and Audio.enabled and Game.viewer_sees_landing(team, global_position):
-			Audio.play_effect_cue(null, fx_style, "land", global_position)
+			_warned = Audio.play_at("champions/%s_land" % fx_style.replace(":", "_").to_lower(), global_position) != null
 	if follow_unit != null:
 		if is_instance_valid(follow_unit) and _time <= follow_time:
 			var p: Vector3 = follow_unit.global_position + follow_offset
@@ -84,7 +83,7 @@ func _explode() -> void:
 		AbilityFx.area_land(self)
 	if visual_only:
 		return
-	Game.emit_fx("area_land", caster, global_position, {"ability": ability})
+	Game.emit_fx("area_land", caster if is_instance_valid(caster) else null, global_position, {"ability": ability, "team": team})
 	var caught := []
 	var inner := ability
 	var outer := ability

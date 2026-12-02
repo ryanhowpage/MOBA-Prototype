@@ -177,6 +177,7 @@ func _run() -> void:
 			break
 	var visible := Vector3(-38.0, 0.0, 10.5)
 	var hidden_well := Vector3(behind.x, 0.0, behind.y)
+	_check_landing_audio(foe.team, visible, hidden_well)
 	for caster_visible in [true, false]:
 		_put(foe, visible if caster_visible else hidden_well)
 		Game.vision.rebuild()
@@ -192,6 +193,10 @@ func _run() -> void:
 			_put(foe, origin)
 			Game.vision.rebuild()
 			for land in [visible, hidden_well]:
+				if style == "summit:R":
+					var takeoff := {"k": "ev", "e": "cast", "st": style, "px": land.x, "pz": land.z, "rng": ability.cast_range}
+					var sent := srv._effects_for(7, blue, [{"team": foe.team, "x": origin.x, "z": origin.z, "unit": foe, "fx": takeoff}])
+					_check(sent.size() == (1 if origin == visible else 0), "Peak Drop cast follows caster visibility (%s to %s)" % [origin, land])
 				var events: Array
 				if key == "E":
 					var cast := {"k": "ev", "e": "cast", "st": style, "px": land.x, "pz": land.z,
@@ -267,3 +272,55 @@ func _run() -> void:
 	_check(first_pos.distance_to(start) > 1.0, "from where it is then, not where it was fired (%.1f m along)" % first_pos.distance_to(start))
 	if is_instance_valid(shot):
 		shot.queue_free()
+
+
+func _check_landing_audio(owner_team: int, visible: Vector3, hidden: Vector3) -> void:
+	var player = Game.player
+	var was_spectating := Game.spectating
+	var previous_team := Game.spectate_team
+	var presentation := Game.presentation
+	var audio_enabled := Audio.enabled
+	var listener_position := Audio._listener.global_position
+	Audio._listener.global_position = visible
+	var heard: Array[String] = []
+	var record := func(sound: String): heard.append(sound)
+	Audio.played.connect(record)
+	Audio.enabled = true
+	Game.presentation = true
+	for as_spectator in [false, true]:
+		if as_spectator:
+			Game.player = null
+			Game.spectating = true
+			Game.spectate_team = player.team
+		# A basic area can outlive its caster and has no ability-specific fog fields.
+		var area := AreaEffect.new()
+		area.team = owner_team
+		area.fx_style = "summit:R"
+		add_child(area)
+		area.position = hidden
+		heard.clear()
+		area._explode()
+		_check(not heard.has("area_land"), "hidden orphaned area is silent (team spectator %s)" % as_spectator)
+		area.position = visible
+		area._explode()
+		_check(heard.count("area_land") == 1, "visible orphaned area is audible (team spectator %s)" % as_spectator)
+		area.position = hidden
+		area.warning_lead = area.delay
+		heard.clear()
+		area._process(0.0)
+		_check(not area._warned and heard.is_empty(), "hidden warning stays pending")
+		if as_spectator:
+			Game.spectate_team = owner_team
+		else:
+			area.position = visible
+		area._process(0.0)
+		area._process(0.0)
+		_check(area._warned and heard.count("champions/summit_r_land") == 1, "gaining vision plays the pending warning once (team spectator %s)" % as_spectator)
+		area.free()
+	Audio.played.disconnect(record)
+	Game.player = player
+	Game.spectating = was_spectating
+	Game.spectate_team = previous_team
+	Game.presentation = presentation
+	Audio._listener.global_position = listener_position
+	Audio.enabled = audio_enabled

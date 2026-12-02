@@ -1454,7 +1454,7 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 		var cast: Dictionary = e.fx
 		var style: String = cast.get("st", "")
 		var leap := style in ["bivouac:E", "summit:E"]
-		if team >= 0 and team != e.team and cast.get("e") == "cast" and cast.has("px") and (leap or style in ["summit:Q", "summit:R"]):
+		if team >= 0 and team != e.team and cast.get("e") == "cast" and cast.has("px") and (leap or style == "summit:Q"):
 			var land := Vector3(float(cast.px), 0.0, float(cast.pz))
 			if not leap:
 				var origin := Vector3(e.x, 0.0, e.z)

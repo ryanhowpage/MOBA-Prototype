@@ -182,6 +182,15 @@ static func cast(ev: Dictionary) -> void:
 		return
 	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
 	var ak: String = ev.get("ak", "")
+	# A hidden leaper can still warn a viewer who sees its destination.
+	var team := Game.viewer_team()
+	if team >= 0 and ev.get("st", "") in ["summit:Q", "summit:E", "summit:R", "bivouac:E"] and not Game.can_see(team, u):
+		match ev.st:
+			"summit:E":
+				summit_cast(ev, u, rec)
+			"bivouac:E":
+				_bivouac_cast(ev, u, rec)
+		return
 	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
 	if EpochFx.cast(ev, u, rec):
 		return
@@ -1136,7 +1145,7 @@ static func dress_area(area) -> void:
 ## shockwave, the ground pattern flashing, the motif bursting up and, for
 ## pillar-form recipes, a column of light.
 static func area_land(area) -> void:
-	if area.fx_style in ["summit:Q", "summit:E", "summit:R"] and not Game.viewer_sees_landing(area.team, area.global_position):
+	if area.fx_style in ["summit:Q", "summit:E", "summit:R", "bivouac:E"] and not Game.viewer_sees_landing(area.team, area.global_position):
 		return
 	match area.fx_style:
 		"summit:Q":
@@ -1299,7 +1308,7 @@ static func summit_rockfall_mark(area) -> void:
 		return
 	var fall := 0.3
 	tree.create_timer(maxf(area.delay - fall, 0.0), false).timeout.connect(func() -> void:
-		if is_instance_valid(area) and area.is_inside_tree():
+		if is_instance_valid(area) and area.is_inside_tree() and Game.viewer_sees_landing(area.team, area.global_position):
 			_summit_boulders(area.global_position, core, minf(fall, area.delay)))
 
 
@@ -1486,7 +1495,8 @@ static func _crack_seg(root: Node3D, a: Vector3, b: Vector3, col: Color, w: floa
 static func summit_bound_takeoff(u, dest: Vector3, rec: Dictionary, air := 0.4) -> void:
 	var sc := _scale(u)
 	var feet := Vector3(u.global_position.x, 0.0, u.global_position.z)
-	var root := spawn_root(feet, 1.2)
+	var viewer := Game.viewer_team()
+	var root := spawn_root(feet, 1.2) if viewer < 0 or Game.can_see(viewer, u) else null
 	if root != null:
 		shock_ring(root, Vector3.ZERO, rec.color, 1.5 * sc, 0.35, 0.12)
 		particles(root, {"tex": "smoke", "col": Color(SUMMIT_ROCK.lightened(0.35), 0.6), "pos": Vector3(0, 0.15, 0),
