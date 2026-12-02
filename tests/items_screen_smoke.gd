@@ -118,7 +118,27 @@ func _run() -> void:
 	screen._search.text = sample.display_name.to_upper()
 	screen._apply_filters()
 	_check((screen._tiles[sample.id] as Button).visible and _visible_tiles(screen) < all, "search finds %s" % sample.display_name)
+	# Stat text is searched too ("NRG" finds Energy items), and every stat
+	# the in-match shop can filter on has a filter here.
+	screen._search.text = "nrg"
+	screen._apply_filters()
+	var nrg_items := Shop.all_items().filter(func(it): return it.stat("ability_power") != 0.0)
+	var nrg_shown := nrg_items.filter(func(it): return (screen._tiles[it.id] as Button).visible)
+	_check(not nrg_items.is_empty() and nrg_shown.size() == nrg_items.size(),
+			"searching NRG finds all %d Energy items (%d shown)" % [nrg_items.size(), nrg_shown.size()])
 	screen._search.text = ""
+	for f in ["heal_shield_power", "spell_drain", "max_hp_pct"]:
+		var idx := -1
+		for i in ItemsScreen.STAT_FILTERS.size():
+			if ItemsScreen.STAT_FILTERS[i][1] == f:
+				idx = i
+		var want := Shop.all_items().filter(func(it): return it.stat(f) != 0.0).size()
+		if idx >= 0:
+			screen._stat.select(idx)
+			screen._apply_filters()
+		_check(idx >= 0 and want > 0 and _visible_tiles(screen) == want,
+				"the %s filter exists and shows its %d items" % [f, want])
+	screen._stat.select(0)
 	screen._apply_filters()
 	screen.select_item(sample)
 	_check(screen._d_name.text == sample.display_name and screen._d_recipe_title.visible == not sample.recipe.is_empty(), "details show %s and its recipe" % sample.display_name)

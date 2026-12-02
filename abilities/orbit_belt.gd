@@ -61,6 +61,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	belts.erase(self)
+	if _root != null and is_instance_valid(_root) and _root.get_parent() != self:
+		_root.queue_free()
+		_root = null
 
 
 ## Sets up a belt for `champ` from its passive (PassiveData with effect
@@ -242,7 +245,12 @@ func _process(delta: float) -> void:
 	global_position = center()
 	if _root == null:
 		return
-	_root.visible = up
+	# The shards are drawn in the world, not under Oort, so a lent belt
+	# shows or hides with the ally it circles, never with Oort; nobody sees
+	# a belt on someone they can't see.
+	if _root.is_inside_tree():
+		_root.global_position = global_position
+	_root.visible = up and AbilityFx.viewer_sees(current_host())
 	_spin += delta * (2.6 if is_big() else 1.1)
 	var big := is_big()
 	var n := _shards.size()
@@ -283,7 +291,13 @@ func _build_visual() -> void:
 	_col = rec.color
 	_accent = rec.accent
 	_root = Node3D.new()
-	add_child(_root)
+	_root.name = "OrbitBeltShards"
+	var world = Game.world
+	if world != null and is_instance_valid(world) and world.is_inside_tree():
+		# Deferred: the world may be busy adding Oort right now.
+		world.add_child.call_deferred(_root)
+	else:
+		add_child(_root)
 	for i in count:
 		_shards.append(_make_shard(1.0))
 	_rebuild_big()

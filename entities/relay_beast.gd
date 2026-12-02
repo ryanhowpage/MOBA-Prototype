@@ -102,7 +102,9 @@ func _start_slam(at: Vector3) -> void:
 	_ring.material_override = Unit.make_ground_mat(Color(DarkRelay.NEBULA.lightened(0.2), 0.35))
 	get_parent().add_child(_ring)
 	_ring.global_position = _slam_at + Vector3(0, 0.06, 0)
-	Game.emit_fx("beast_slam_windup", self, _slam_at, {"radius": rules.beast_slam_radius})
+	# Online clients draw the ring from this event (visuals/fx_director.gd).
+	Game.emit_fx("beast_slam_windup", self, _slam_at, {"radius": rules.beast_slam_radius,
+		"r": rules.beast_slam_radius, "duration": rules.beast_slam_windup})
 
 
 func _land_slam() -> void:
@@ -111,6 +113,7 @@ func _land_slam() -> void:
 		if Game.flat_dist(f.global_position, _slam_at) <= rules.beast_slam_radius + f.radius:
 			f.take_damage(rules.beast_slam_damage, self, DMG_ENERGY)
 	NpcFx.death(get_parent(), _slam_at, "relay_beast", DarkRelay.NEBULA, 1.2)
+	Game.emit_fx("beast_slam", self, _slam_at, {"r": rules.beast_slam_radius})
 
 
 func _clear_ring() -> void:

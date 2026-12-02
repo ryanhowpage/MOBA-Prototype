@@ -378,7 +378,7 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(caster.team):
-		if e.is_structure or e.is_ward or not e.targetable:
+		if not e.is_proc_target() or not e.targetable:
 			continue
 		if Game.flat_dist(caster.global_position, e.global_position) > max_range + e.radius:
 			continue
@@ -555,7 +555,7 @@ static func _blink_strike(caster, a: AbilityData) -> void:
 	var best = null
 	var best_score := INF
 	for e in Game.enemies_of(caster.team):
-		if e.is_structure or e.is_ward or not e.alive:
+		if not e.is_proc_target() or not e.alive:
 			continue
 		var d := Game.flat_dist(c, e.global_position)
 		if d > a.radius + e.radius:
@@ -696,11 +696,16 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.clocks.start_midnight(a)
 		"skillshot":
 			if a.projectile_windup > 0.0:
-				var world = Game.world
+				# Weak refs: a captured node freed before the timer fires logs an error.
+				var caster_ref: WeakRef = weakref(caster)
+				var world_ref: WeakRef = weakref(Game.world)
 				var broken := watch_windup(caster)
 				caster.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
-					if not broken[0] and not windup_broken(caster) and is_instance_valid(world) and Game.world == world:
-						_fire_projectiles(caster, a, caster.global_position, dir))
+					var c = caster_ref.get_ref()
+					var w = world_ref.get_ref()
+					if c != null and c.alive and w != null and Game.world == w \
+							and not broken[0] and not windup_broken(c):
+						_fire_projectiles(c, a, c.global_position, dir))
 			else:
 				_fire_projectiles(caster, a, origin, dir)
 		"dash":
@@ -993,9 +998,13 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				caster.face_point(t.global_position)
 				if a.delay > 0.0:
 					# Wind-up, then the dash (if both are still standing).
+					var caster_ref: WeakRef = weakref(caster)
+					var target_ref: WeakRef = weakref(t)
 					caster.get_tree().create_timer(a.delay, false).timeout.connect(func():
-						if is_instance_valid(caster) and caster.alive and is_instance_valid(t) and t.alive and not caster.is_stunned():
-							start_flock_strike(caster, t, a))
+						var c = caster_ref.get_ref()
+						var victim = target_ref.get_ref()
+						if c != null and c.alive and victim != null and victim.alive and not c.is_stunned():
+							start_flock_strike(c, victim, a))
 				else:
 					start_flock_strike(caster, t, a)
 		"wall":
@@ -1259,7 +1268,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var nearest = null
 				var nearest_dist := a.land_hit_radius
 				for enemy in Game.enemies_of(caster.team):
-					if enemy.is_structure or enemy.is_ward:
+					if not enemy.is_proc_target():
 						continue
 					var distance := Game.flat_dist(dest, enemy.global_position)
 					if distance <= nearest_dist:
@@ -1765,26 +1774,31 @@ static func anchor(caster, a: AbilityData) -> void:
 	ring.visual_only = true
 	Game.world.add_child(ring)
 	ring.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
+	# Weak refs: a captured node freed before the timer fires logs an error.
+	var caster_ref: WeakRef = weakref(caster)
+	var ring_ref: WeakRef = weakref(ring)
 	var go := func():
-		if not is_instance_valid(caster) or not caster.alive:
+		var c = caster_ref.get_ref()
+		if c == null or not c.alive:
 			return
 		# The ring can time out on the same frame the anchor lands.
-		if is_instance_valid(ring):
-			ring.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
-		for e in Game.enemies_of(caster.team):
+		var zone = ring_ref.get_ref()
+		if zone != null:
+			zone.global_position = Vector3(c.global_position.x, 0.0, c.global_position.z)
+		for e in Game.enemies_of(c.team):
 			if not is_instance_valid(e) or not e.alive or not e.is_proc_target() or not e.targetable:
 				continue
-			if Game.flat_dist(caster.global_position, e.global_position) > a.radius + e.radius:
+			if Game.flat_dist(c.global_position, e.global_position) > a.radius + e.radius:
 				continue
 			if e.has_method("apply_root") and e.apply_root(a.duration):
-				e.mark_cc(caster, a.duration, false)
-				Game.emit_fx("rooted", e, null, {"ability": a, "source": caster, "dur": a.duration})
-				notify_hit(caster, e)
-		caster.root_until = maxf(caster.root_until, Game.match_time + a.duration)
-		caster.move_target = null
-		caster.apply_damage_cut(a.damage_cut_pct, a.duration)
-		Game.emit_fx("rooted", caster, null, {"ability": a, "source": caster, "dur": a.duration})
-		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
+				e.mark_cc(c, a.duration, false)
+				Game.emit_fx("rooted", e, null, {"ability": a, "source": c, "dur": a.duration})
+				notify_hit(c, e)
+		c.root_until = maxf(c.root_until, Game.match_time + a.duration)
+		c.move_target = null
+		c.apply_damage_cut(a.damage_cut_pct, a.duration)
+		Game.emit_fx("rooted", c, null, {"ability": a, "source": c, "dur": a.duration})
+		Game.emit_fx("buffed", c, null, {"ability": a, "source": c})
 	if a.delay <= 0.0:
 		go.call()
 	else:
@@ -1922,7 +1936,7 @@ static func _bounce_pick(caster, point: Vector3, reach: float, from: Vector3, do
 			pool.append(u)
 	pool.append_array(Game.visible_enemies_of(caster.team))
 	for u in pool:
-		if done.has(u) or u.is_structure or u.is_ward or not u.targetable or not u.alive:
+		if done.has(u) or not u.is_proc_target() or not u.targetable or not u.alive:
 			continue
 		if Game.flat_dist(from, u.global_position) > reach + u.radius:
 			continue
