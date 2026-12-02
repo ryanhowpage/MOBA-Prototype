@@ -103,6 +103,17 @@ func _run() -> void:
 	inv.on_damage_dealt(foe, 100.0, Unit.DMG_ENERGY)
 	var bonus: float = before - foe.hp
 	_check(bonus > 0.0, "Umbral Lens: the Starless hit deals bonus damage (%.1f)" % bonus)
+	# N34: the hit that landed was already past the target's resist, so
+	# "20% of that hit again" must not go through the resist a second time.
+	_arm(inv, lens)
+	_reset(foe)
+	var saved_er: float = foe.energy_resist
+	foe.energy_resist = 100.0
+	before = foe.hp
+	inv.on_damage_dealt(foe, 100.0, Unit.DMG_ENERGY)
+	bonus = before - foe.hp
+	foe.energy_resist = saved_er
+	_check(absf(bonus - 100.0 * lens.param("bonus_pct", 0.2)) < 0.5, "Umbral Lens: the bonus is 20%% of the landed hit through 100 Energy Resist (%.1f, not halved again)" % bonus)
 	_check(foe.sight_cap_time > 0.0 and is_equal_approx(foe.sight_cap, lens.param("sight_cap_radius", 6.0)), "the target's sight is capped to %s m" % lens.param("sight_cap_radius", 6.0))
 	_check(not inv.starless_ready(), "it goes on cooldown")
 	before = foe.hp
@@ -168,6 +179,14 @@ func _run() -> void:
 	before = foe.hp
 	inv.on_damage_dealt(foe, 100.0, Unit.DMG_KINETIC)
 	_check(before - foe.hp > 0.0, "an isolated target takes bonus damage (%.1f)" % (before - foe.hp))
+	_reset(foe)
+	_arm(inv, hollow)
+	var saved_armor: float = foe.armor
+	foe.armor = 100.0
+	before = foe.hp
+	inv.on_damage_dealt(foe, 100.0, Unit.DMG_KINETIC)
+	foe.armor = saved_armor
+	_check(absf((before - foe.hp) - 100.0 * hollow.param("bonus_pct", 0.25)) < 0.5, "Hollow Signal: the isolated bonus is %d%% of the landed hit through 100 Kinetic Resist (%.1f)" % [int(hollow.param("bonus_pct", 0.25) * 100), before - foe.hp])
 
 	print("\n== Pet hits")
 	inv.slots[0] = lens

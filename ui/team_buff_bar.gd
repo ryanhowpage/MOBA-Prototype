@@ -68,7 +68,7 @@ func _draw() -> void:
 			state = "-" if running != null else "gold"
 		else:
 			state = "ready"
-		_text(font, Vector2(10, y + 20), "F%d" % (5 + i), 12, Color(DarkRelay.SIGNAL, 0.6))
+		_text(font, Vector2(10, y + 20), Keybinds.short_label("team_buff_%d" % (i + 1)), 12, Color(DarkRelay.SIGNAL, 0.6))
 		_text(font, Vector2(38, y + 20), b.display_name, 15, col)
 		draw_string(font, Vector2(size.x - 70, y + 20), state, HORIZONTAL_ALIGNMENT_RIGHT, 60, 13, col)
 	# Enemy buffs, so their power spikes are readable (3v3v3: the first running one).
@@ -108,7 +108,7 @@ func _draw_rows(st: Dictionary) -> void:
 		elif busy or not afford:
 			col = Color(base, 0.4)
 			state = "-" if busy else "gold"
-		_text(font, Vector2(10, y + 20), "F%d" % (5 + i), 12, Color(DarkRelay.SIGNAL, 0.6))
+		_text(font, Vector2(10, y + 20), Keybinds.short_label("team_buff_%d" % (i + 1)), 12, Color(DarkRelay.SIGNAL, 0.6))
 		_text(font, Vector2(38, y + 20), row[0], 15, col)
 		draw_string(font, Vector2(size.x - 70, y + 20), state, HORIZONTAL_ALIGNMENT_RIGHT, 60, 13, col)
 	var enemy: Array = st.get("enemy", [])

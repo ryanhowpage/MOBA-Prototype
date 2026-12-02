@@ -329,18 +329,19 @@ func _refresh_side_panels() -> void:
 	_place_feed()
 
 
-## The key bound to `action`, for the controls reminder.
-func _k(action: String) -> String:
+## The key bound to `action`, for the controls reminder. Static so other
+## HUD panels (ChampionPanel) word key hints the same way.
+static func _k(action: String) -> String:
 	var t := Keybinds.label(action)
 	return t if t != "" else "(unbound)"
 
 
 ## Several actions' keys, e.g. "Q W E R", "1-6" or "Ctrl + 1-4".
-func _ks(list: Array) -> String:
+static func _ks(list: Array) -> String:
 	return _join_keys(list.map(func(a): return _k(a)))
 
 
-func _join_keys(keys: Array) -> String:
+static func _join_keys(keys: Array) -> String:
 	if keys.size() > 1 and keys.all(func(k): return k.begins_with("Ctrl+")):
 		return "Ctrl + " + _join_keys(keys.map(func(k): return k.substr(5)))
 	if keys.size() > 1 and keys.all(func(k): return k.begins_with("Alt+")):
@@ -469,7 +470,7 @@ func _relic_text() -> String:
 	var s := "Relic: %s %s" % [r.display_name, ["I", "II", "III"][clampi(champ.relic_tier - 1, 0, 2)]]
 	if r.active:
 		var left: float = champ.relic_ready_at - Game.match_time
-		s += "   5: %s" % ("ready" if left <= 0.0 else "%d s" % ceili(left))
+		s += "   %s: %s" % [_k("relic_active"), "ready" if left <= 0.0 else "%d s" % ceili(left)]
 	return s + "\n" + r.text_at(champ.relic_tier)
 
 
@@ -487,7 +488,7 @@ func _connect_team_systems() -> void:
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
-	ts.gate_ready.connect(func(): notice("The Relay gate is ready: G at the gate to start the fight", ThreeLaneMap.PIT_GLOW))
+	ts.gate_ready.connect(func(): notice("The Relay gate is ready: %s at the gate to start the fight" % _k("interact"), ThreeLaneMap.PIT_GLOW))
 	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): %s can follow" % [who.unit_name, Game.team_name(t), "either team" if Game.team_count == 2 else "any team"], Game.team_color(t)))
 	ts.gate_fight_ended.connect(func(w):
 		if w < 0:
