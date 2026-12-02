@@ -50,6 +50,15 @@ const RECIPES := {
 	"parsec:R": ["C9B8FF", "7E5CF0", "steam", "reticle", "nova", ""],
 	"passive:parsec": ["8A6CF8", "E8E0FF", "steam", "", "wings", ""],
 	"passive:parsec/dash_guard": ["A88CFF", "FFFFFF", "steam", "", "burst", ""],
+	# Bivouac (Home): cream canvas and setting foam with safety-orange seal
+	# tape ("foam"); the dome, patch and bounce draw on visuals/bivouac_fx.gd.
+	"bivouac:Q": ["FFE4A8", "FF8A3D", "foam", "dots", "burst", "wave"],
+	"bivouac:W": ["FFD98F", "FF8A3D", "foam", "hex", "ring", ""],
+	"bivouac:E": ["F2D49A", "FFF8E8", "foam", "rings", "implode", ""],
+	"bivouac:R": ["FFE7A0", "FF8A3D", "foam", "hex", "nova", ""],
+	"passive:bivouac": ["FFF1CC", "FF8A3D", "foam", "", "ring", ""],
+	"passive:bivouac/ripple": ["FFF4D8", "FFB070", "foam", "", "burst", ""],
+	"passive:bivouac/off": ["E8D6A8", "8A7A64", "foam", "", "implode", ""],
 	"astronaut:Q": ["FFD27A", "FFFFFF", "stars", "", "ring", "claw"],
 	"astronaut:W": ["9FE8FF", "FFE6A8", "stars", "rings", "wings", ""],
 	"astronaut:E": ["FFC04A", "B8F0FF", "stars", "", "burst", "orb"],
