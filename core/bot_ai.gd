@@ -1525,10 +1525,10 @@ func _try_healing_dash() -> bool:
 ## Pick a reachable impact before spending an engage. Use visible enemies,
 ## including their movement during the windup and allies able to follow.
 ## Axe Drop (W) skips structures and wards, which it can't hurt; the E and R
-## leaps hold off below half health or onto a target under an enemy tower,
+## leaps (not Q) hold off below half health or onto a target under an enemy tower,
 ## like any other dive (_try_dive).
 func _try_summit(key: String, a: AbilityData, hp_ratio: float) -> bool:
-	if key != "W" and _leap_unsafe(hp_ratio):
+	if key in ["E", "R"] and _leap_unsafe(hp_ratio):
 		return false
 	var foes := _visible_enemies()
 	var best = null
@@ -1538,7 +1538,7 @@ func _try_summit(key: String, a: AbilityData, hp_ratio: float) -> bool:
 			continue
 		if key == "W" and (target.is_structure or target.is_ward):
 			continue
-		if key != "W" and _in_enemy_tower_range(target.global_position, 1.0):
+		if key in ["E", "R"] and _in_enemy_tower_range(target.global_position, 1.0):
 			continue
 		var origin: Vector3 = champ.global_position
 		var offset: Vector3 = target.global_position - origin

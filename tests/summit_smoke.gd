@@ -84,6 +84,7 @@ func check_bot_safety() -> void:
 	for u in [a, b]:
 		u.set_process(false)
 	check(not bot._try_summit("E", s.abilities.E, 1.0) and s.cooldowns.E == 0.0, "bot won't Bound onto Voyagers under their tower")
+	check(bot._try_summit("Q", s.abilities.Q, 0.3), "Rockfall (Q) isn't held back by the leap guards, even low and by a tower")
 	tower.free()
 	check(not bot._try_summit("E", s.abilities.E, 0.3) and s.cooldowns.E == 0.0, "bot won't Bound in below half health")
 	check(bot._try_summit("E", s.abilities.E, 1.0), "bot Bounds onto grouped Voyagers away from towers")
