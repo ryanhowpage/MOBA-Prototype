@@ -48,7 +48,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 	var s := ""
 	match a.kind:
 		"dust_bank":
-			s = "Places a dust bank within %s m. After %s s it deals %s damage, then slows enemies and burns them each second for %s s. Up to %d banks persist." % [rng, _n(a.delay), dmg, dur, a.field_limit]
+			s = "Places a dust bank within %s m. After %s s it deals %s damage and lingers for %s s. Enemies inside are slowed by %s%% and take %s (+%s%% NRG) energy damage each second. Each second inside adds %d Residue. Up to %d banks persist." % [rng, _n(a.delay), dmg, dur, _ranked_pct(a, rank), _ranked(a, "trail_dps", "trail_dps_per_rank", rank), _n(a.field_tick_ap_ratio * 100), a.residue_gain, a.field_limit]
 		"veil_ring":
 			s = "Places a %s m ring for %s s. Crossing its edge deals %s damage, slows and adds %d Residue once per enemy." % [rad, dur, dmg, a.residue_gain]
 		"inversion":
@@ -58,7 +58,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"seep":
 			s = "Travels untargetably up to %s m, or between fields within %s m. Your next attack within %s s adds %s damage and %d Residue." % [rng, _n(a.field_reach), _n(a.buff_duration), dmg, a.residue_gain]
 		"crystallize":
-			s = "Shells enemies within %s m carrying at least %d Residue. After %s s they take %s damage plus damage per stack, increasing with missing health. At %d stacks Crystallize can execute a Voyager." % [rad, a.shell_min_stacks, dur, dmg, a.execute_stacks]
+			s = "Shells enemies within %s m carrying at least %d Residue. After %s s they take %s damage plus %s (+%s%% NRG) per stack. Damage increases by their missing health percentage, up to %s%%. At %d stacks Crystallize can execute a Voyager. A Voyager takedown within %s s of shattering refunds %s%% of Crystallize's cooldown and refreshes Phase Change." % [rad, a.shell_min_stacks, dur, dmg, _ranked(a, "per_stack_damage", "per_stack_damage_per_rank", rank), _n(a.per_stack_ap_ratio * 100), _n(a.missing_health_bonus_cap * 100), a.execute_stacks, _n(a.shatter_assist_window), _n(a.refund_on_kill * 100)]
 		"phase_change":
 			s = "Switches form after %s s. Entering Condensed grants fading move speed. Returning to Shroud grants a shield for %s s. Crystallize executes at %s%% health." % [_n(a.delay), dur, _n(100.0 * (a.execute_threshold + maxf(rank - 1, 0) * a.execute_threshold_per_rank))]
 		"skillshot" when _field(a, "shots", 1) > 1:
@@ -120,7 +120,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Each ram heals you for %d%% of its damage." % roundi(a.owner_heal_share * 100.0)
 			s += " If your pet is offline, you gain the move speed instead."
 		"pet_heel":
-			s = "Your pet returns to your side and you both get a shield of %s (+%d%% of your bonus health) for %s s. If your pet is offline, it rebuilds at once with %d%% health, and the cooldown is %sx as long. Each rank cuts your pet's reboot time by %s s." % [dmg, roundi(a.bonus_hp_ratio * 100.0), dur, roundi(a.rebuild_hp_share * 100.0), _n(a.rebuild_cooldown_mult), _n(a.pet_respawn_cut_per_rank)]
+			s = "Your pet returns to your side and you both get a shield of %s for %s s. If your pet is offline, it rebuilds at once with %d%% health, and the cooldown is %sx as long. Each rank cuts your pet's reboot time by %s s." % [dmg, dur, roundi(a.rebuild_hp_share * 100.0), _n(a.rebuild_cooldown_mult), _n(a.pet_respawn_cut_per_rank)]
 			if _field(a, "recast_window", 0.0) > 0.0:
 				s += " Recast within %s s to swap places with your pet." % _n(a.recast_window)
 		"pet_grow":
@@ -441,7 +441,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			s = "Raises a %s m dome %s for %s s." % [rad, where, dur]
 			if a.dome_hp > 0.0:
-				s += " After %s s it gains %s health plus %s%% of your bonus health. Allied Voyagers inside take %s%% less damage. Breaking it pushes enemies to its edge over %s s." % [_n(a.delay), _ranked_scaled(a, "dome_hp", "dome_hp_per_rank", rank, a.dome_hp_mult), _n(a.dome_hp_ratio * a.dome_hp_mult * 100.0), _n(a.dome_dr * 100.0), _n(a.dome_push_time)]
+				s = "After %s s, raises a %s m dome %s for %s s." % [_n(a.delay), rad, where, dur]
+				s += " It has %s health plus %s%% of your bonus health. Allied Voyagers inside take %s%% less damage. Breaking it pushes enemies to its edge over %s s." % [_ranked_scaled(a, "dome_hp", "dome_hp_per_rank", rank, a.dome_hp_mult), _n(a.dome_hp_ratio * a.dome_hp_mult * 100.0), _n(a.dome_dr * 100.0), _n(a.dome_push_time)]
 			if _field(a, "dome_blind", false):
 				s += " Enemies inside can't see out of it"
 				if a.damage > 0.0 or a.ap_ratio > 0.0 or _field(a, "max_hp_ratio", 0.0) > 0.0:

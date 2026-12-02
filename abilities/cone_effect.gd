@@ -54,6 +54,10 @@ func _process(delta: float) -> void:
 				or caster.in_stasis() or caster.knocked:
 			queue_free()
 			return
+	if not _fired and delay > 0.0 and is_instance_valid(caster):
+		# The strike lands where the caster is (Axe Drop's glint rides on
+		# Summit), not where the wind-up started.
+		global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 	if not _fired and _time >= delay:
 		_fired = true
 		if not visual_only:
@@ -92,7 +96,9 @@ func _strike() -> void:
 			var offset: Vector3 = e.global_position - origin
 			var along := offset.dot(dir)
 			var across := absf(offset.dot(Vector3(-dir.z, 0.0, dir.x)))
-			if along < 0.0 or along > length or across > ability.rectangle_width * 0.5:
+			var past_end := along - clampf(along, 0.0, length)
+			var past_side := maxf(0.0, across - ability.rectangle_width * 0.5)
+			if past_end * past_end + past_side * past_side > e.radius * e.radius:
 				continue
 		elif not covers(origin, dir, length, angle, e.global_position, e.radius):
 			continue

@@ -161,8 +161,58 @@ func _test_e(p) -> void:
 		var want: float = e.radius if e != null and e.radius > 0.0 else 2.0
 		_check(absf(m.get_child(0).scale.x - want) < 0.01, "it is as wide as Bounce's landing (%.1f m)" % m.get_child(0).scale.x)
 	await _wait(0.55)
-	_check(_find(Game.world, "BounceLand") != null, "the landing throws a dust and canvas shockwave")
+	_check(_find(Game.world, "BounceLand") == null, "the effect alone throws no shockwave: only a real landing does")
 	AbilityFx.viewer_team = -1
+	await _wait(1.0)
+	await _test_e_land(p)
+	await _test_e_interrupted(p)
+
+
+## Ground-level effect roots (BounceLand, or a generic area_land() ring and
+## flash) within 1 m of `at`; units and the hop's marker are left out.
+func _land_roots(at: Vector3) -> Array:
+	var out := []
+	for n in Game.world.get_children():
+		if not n is Node3D or n.is_queued_for_deletion() or n.get_script() != null:
+			continue
+		if str(n.name).contains("BounceMarker") or absf(n.global_position.y) > 0.05:
+			continue
+		if Game.flat_dist(n.global_position, at) < 1.0:
+			out.append(n)
+	return out
+
+
+func _cast_e(p, at: Vector3) -> void:
+	var a = p.abilities.E
+	AbilityFx.cast({"unit": p, "st": "bivouac:E", "ak": "dash", "px": at.x, "pz": at.z,
+		"rng": a.cast_range, "dur": a.leap_seconds})
+	AbilityRunner.execute(p, a, at)
+
+
+func _test_e_land(p) -> void:
+	print("\n== E Bounce lands (N42)")
+	p.global_position = Vector3(-6, p.global_position.y, -6)
+	await _frames(2)
+	var dest := Vector3(-1, 0.0, -6)
+	_cast_e(p, dest)
+	await _wait(0.75)
+	var roots := _land_roots(dest)
+	var shocks := roots.filter(func(n): return str(n.name).contains("BounceLand"))
+	_check(shocks.size() == 1, "a real landing throws exactly one shockwave (%d)" % shocks.size())
+	_check(roots.size() == shocks.size(), "no generic area ring or ground flash on top of it (%d extra)" % (roots.size() - shocks.size()))
+
+
+func _test_e_interrupted(p) -> void:
+	print("\n== E Bounce interrupted (N42)")
+	await _wait(1.0)
+	p.global_position = Vector3(-6, p.global_position.y, 6)
+	await _frames(2)
+	var dest := Vector3(-1, 0.0, 6)
+	_cast_e(p, dest)
+	await _wait(0.1)
+	p.knock_to(p.global_position + Vector3(0, 0, 2), 12.0)
+	await _wait(0.75)
+	_check(_land_roots(dest).is_empty(), "a hop knocked out of the air throws no landing shockwave")
 
 
 func _test_r(p) -> void:
@@ -195,10 +245,9 @@ func _test_r(p) -> void:
 	await _wait(5.5)
 	_check(is_instance_valid(dome) and not dome.finished, "a bound dome stands as long as its entity")
 	ent.hp = 0.0
-	ent.popped.emit()
+	ent.die(p)
 	await _frames(2)
 	_check((not is_instance_valid(dome) or dome.popped) and _find(Game.world, "DomePop") != null, "breaking it pops it into strips with a white ring")
-	ent.queue_free()
 	# Natural expiry: a quiet deflate, no pop.
 	var d2 := BivouacFx.dome_at(p.global_position, p.team, 5.0, 0.4)
 	await _wait(0.6)

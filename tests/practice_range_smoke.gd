@@ -246,6 +246,21 @@ func _run() -> void:
 	_check(ally.team == Game.TEAM_BLUE and enemy.team == Game.TEAM_RED, "ally and enemy bots on their teams")
 	_check(get_tree().root.find_children("*", "BotAI", true, false).size() == 2, "both bots run the bot AI")
 	_check(ally.level == r.player.level, "bots join at your level")
+	var scout: BotAI = get_tree().root.find_children("*", "BotAI", true, false)[0]
+	var start: Vector3 = scout.champ.position
+	scout.champ.position = Vector3.ZERO
+	scout.enemy = null
+	scout.champ.inventory.add(Shop.get_item("survey_drone"))
+	_check(Game.vision == null and not scout.champ.at_fountain(), "practice scout is outside its fountain without fog")
+	# A script error inside the bot (the old crash: Game.vision is null on the
+	# range) doesn't stop the call, so count the errors it logs.
+	var errors := ScriptErrorCounter.new()
+	OS.add_logger(errors)
+	var scanned: bool = scout._try_item_actives(1.0)
+	OS.remove_logger(errors)
+	_check(errors.count == 0, "Survey Drone scan logs no script error without fog (%d: %s)" % [errors.count, errors.first])
+	_check(not scanned, "Survey Drone skips its scan when the range has no fog")
+	scout.champ.position = start
 	await _seconds(4.0)
 	_check(is_instance_valid(ally) and is_instance_valid(enemy), "bots still fine after 4 s")
 	var other: ChampionData = all[all.size() - 1]
@@ -258,6 +273,34 @@ func _run() -> void:
 	r.clear_bots()
 	await _frames(3)
 	_check(get_tree().root.find_children("*", "BotAI", true, false).is_empty(), "Remove bots clears them")
+	# 7a. Pair bonds form with ally bots, come back after a reload, and go
+	# when the bots are removed.
+	var pair: SynergyData = null
+	for sd in Synergies.load_all():
+		if sd.trigger == "passive" and sd.champion_a != null and sd.champion_b != null:
+			pair = sd
+			break
+	_check(pair != null, "found a passive pair bond to test")
+	if pair != null:
+		r.swap_to(pair.champion_a)
+		await _frames(8)
+		r = _range()
+		_check(r.synergies.bonds.is_empty(), "no bond with no bots")
+		var partner := r.add_bot(Game.TEAM_BLUE, pair.champion_b)
+		await _frames(2)
+		_check(r.synergies.bonds.size() == 1 and r.synergies.bonds[0].data == pair,
+				"adding a bonded ally forms %s" % pair.display_name)
+		_check(r.player.synergy_stats.has(pair.display_name) and partner.synergy_stats.has(pair.display_name),
+				"%s stats apply to both" % pair.display_name)
+		r.restart()
+		await _frames(8)
+		r = _range()
+		_check(r.synergies.bonds.size() == 1 and r.player.synergy_stats.has(pair.display_name),
+				"bond forms again with the carried bot after a reload")
+		r.clear_bots()
+		await _frames(3)
+		_check(r.synergies.bonds.is_empty() and not r.player.synergy_stats.has(pair.display_name),
+				"Remove bots clears the bond and its stats")
 	r.set_dummy_toughness(100.0, 2.0)
 	_check(is_equal_approx(r.dummies[0].armor, 100.0) and is_equal_approx(r.dummies[0].energy_resist, 100.0) \
 		and is_equal_approx(r.dummies[0].max_hp, TrainingDummy.BASE_HP * 2.0), "dummy resist and health sliders apply")
@@ -334,3 +377,15 @@ func _run() -> void:
 	var notes := FileAccess.get_file_as_string("res://data/patch_notes_beta.json")
 	_check(notes.contains("Practice Range"), "BETA patch notes mention the Practice Range")
 
+
+
+## Counts script errors logged while it is installed (OS.add_logger).
+class ScriptErrorCounter extends Logger:
+	var count := 0
+	var first := ""
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			count += 1
+			if first == "":
+				first = "%s (%s:%d %s)" % [rationale if rationale != "" else code, file, line, function]

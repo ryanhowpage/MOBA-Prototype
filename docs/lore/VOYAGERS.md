@@ -48,7 +48,7 @@ She still keeps the two particles paired, but now she chooses who carries the ot
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Home | Arrived through the Prime Gate in Year 43; now walks the corridor between both stations | Homeward Escort (with Keel); Mission Control (with Capcom); Rescue and Recovery (with Salvor) |
+| Warden | Home | Arrived through the Prime Gate in Year 43; now walks the corridor between both stations | First Contact (with Beepis); First Footprints (with Summit); First Night (with Bivouac); Home Team (with Goobler); Homeward Escort (with Keel); Mission Control (with Capcom); Rescue and Recovery (with Salvor); Sample Jar (with Zerus) |
 
 **In-game lore:** The first person to come through the relay from the Home side, and the one telling this story. His field log says one thing on every page: home is waiting. He catalogs nebula samples for the trip back and fights only to keep people alive long enough to make it. Nobody has told him the relay can carry only one station's people.
 
@@ -76,7 +76,7 @@ Ballast has also never forgotten anyone who shot at their cargo. Both stations p
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Drifter | The relay corridor, solo, out of a courier ship with a three-note beacon | Drone Mail (with Kite); Tailwind (with Lumen) |
+| Marksman | Drifter | The relay corridor, solo, out of a courier ship with a three-note beacon | Drone Mail (with Kite); First Contact (with Astronaut); Junk Mail (with Goobler); Skimmer Run (with Zerus); Tailwind (with Lumen) |
 
 **In-game lore:** Runs the relay corridor solo, carrying parts and messages for whichever station pays. Every station dockhand knows Beepis by the three-note beep the courier's ship sends on approach, and by the railgun that follows it if anyone shoots first. Beepis never opens a package, not even the one Capcom paid for in Year 43.
 
@@ -148,7 +148,7 @@ She thinks of a crew as a chord: separate notes that sound right only when they 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Home | Home's mission control, then the field; crossed through the Prime Gate after Astronaut | Ground Support (with Rover); Mission Control (with Astronaut); Station Link (with Lagrange) |
+| Enchanter | Home | Home's mission control, then the field; crossed through the Prime Gate after Astronaut | Base Camp (with Bivouac); Beacon (with Summit); Ground Support (with Rover); Mission Control (with Astronaut); On The Count (with Epoch); Station Link (with Lagrange) |
 
 **In-game lore:** The voice in every Voyager's ear. Capcom ran the supply desk at Home's mission control for twelve years, then followed Astronaut through the gate, deciding the shortest route to the front was to stand on it, tablet in hand, calling drops down from orbit by name.
 
@@ -274,7 +274,7 @@ Things that move fast near her stall, like metal cooling. The foundry crews say 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Kestrel | Kestrel's old shipyard, now wherever damaged ships limp in | Dry Dock Repairs (with Rover); Foundry Yard (with Crucible) |
+| Tank | Kestrel | Kestrel's old shipyard, now wherever damaged ships limp in | Dry Dock Repairs (with Rover); Foundry Yard (with Crucible); Patch Kit (with Bivouac) |
 
 **In-game lore:** A Kestrel repair rig that walked off its berth when the shipyard fell silent. It still patches anything that limps in, and it has never once asked who sent them.
 
@@ -344,7 +344,7 @@ The knives slip half out of phase, so Kinetic Resist barely slows them, and they
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Drifter | The Scrap Belts, out of a patched salvage skiff | Landing Party (with Parsec); Tail Chasers (with Comet) |
+| Fighter | Drifter | The Scrap Belts, out of a patched salvage skiff | Dust Wranglers (with Zerus); Home Team (with Astronaut); Junk Mail (with Beepis); Landing Party (with Parsec); Tail Chasers (with Comet) |
 
 **In-game lore:** A lone salvage pilot in the relay's debris rings. The Pickler was a survey probe sent out from Home generations ago; its mission clock ran out in the rings. Goobler rebooted it with a salvaged reactor core, and now it follows him like it has found its way back.
 
@@ -514,7 +514,7 @@ A shimmer to hide a friend, a double to draw the fire, a pool of cool shade to w
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Kestrel | Kestrel's gate, out of the rock of Anvil | Collapsing Field (with Magnetar); Gravity Drill (with Regolith); Root and Rock (with Bloom); Still Point (with Lagrange); Pinned For The Kill (with Strafe) |
+| Tank | Kestrel | Kestrel's gate, out of the rock of Anvil | Collapsing Field (with Magnetar); Gravity Drill (with Regolith); Pinned For The Kill (with Strafe); Root and Rock (with Bloom); Still Point (with Lagrange) |
 
 **In-game lore:** A derelict station's gravity core that woke up and walked to Kestrel. Monolith bends space around itself and doesn't say why it came.
 
@@ -738,7 +738,7 @@ Shear finishes what's already broken. Rivet and Shear have worked the same dock 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Halcyon | Halcyon's Long Calendar | High Noon (with Perihelion); Polar Night (with Wane) |
+| Mage | Halcyon | Halcyon's Long Calendar | Calendar And Clock (with Epoch); High Noon (with Perihelion); Polar Night (with Wane) |
 
 **In-game lore:** Halcyon's keeper of the long calendar carries the longest day on one shoulder and the longest night on the other. Solstice decides which of them the battlefield gets.
 
@@ -834,6 +834,10 @@ Wane now sees the dark as light and charts routes no instrument can find. Halcyo
 
 ## Summit, The Highpoint Surveyor
 
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Home | The beacon site at the Prime Gate | Beacon (with Capcom); First Footprints (with Astronaut) |
+
 Home sends Summit up the tallest peak of every new world to plant the beacon the ships land on. At the Prime Gate there was no peak, so Summit made the high ground the only way left: by coming down on it.
 
 Before a Home ship can land on a new world, someone has to carry its beacon to the highest point. Summit climbs ahead of the landing party with the beacon strapped to a pack and an axe in hand. At the Prime Gate there was no peak to climb. Summit took the beacon up anyway and marked the landing site on the way down.
@@ -844,7 +848,11 @@ When you drop below 40% health, drop your outer pack: gain a shield of 150 (+8% 
 
 Rockfall: A delayed rockfall stuns in its core and slows around it. Axe Drop: Slam a rectangle in front of you. Bound: Leap and stun enemies where you land. Peak Drop: Vanish, then drop onto the marked circle and knock enemies up.
 
-## Epoch — The Master Clock
+## Epoch, The Master Clock
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Home | Home's master clock, carried out into the corridor | Calendar And Clock (with Solstice); On The Count (with Capcom) |
 
 Before Home launched anything, someone had to say what time it was. Epoch kept the master clock: the caesium core that every Home launch, every burn and every Home ship set itself by. In the corridor, time slips. Ships drift out of step, signals arrive late, and every station keeps its own hour. Epoch came out to keep Home on one clock, carrying the core in her chest. She found she could set a clock on anything, and anything running on her time strikes when she says it does.
 
@@ -854,7 +862,7 @@ Burst mage who lets damage build. Second Hand sets a clock on the first enemy hi
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Home | The camp at the Prime Gate | Base Camp (with Capcom); Patch Kit (with Drydock); First Night (with Astronaut) |
+| Tank | Home | The camp at the Prime Gate | Base Camp (with Capcom); First Night (with Astronaut); Patch Kit (with Drydock) |
 
 Home sends Bivouac first wherever people will need somewhere to sleep. Bivouac came through the Prime Gate with one order: build a camp at the gate big enough for the crossing. Bivouac built it big enough for both stations.
 
@@ -868,7 +876,7 @@ Burst Seal: A piercing line of foam slows enemies. Patch: Shield a nearby ally o
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage / Assassin | Drifter | A patched dust skimmer on the nebula's edge | None yet |
+| Mage / Assassin | Drifter | A patched dust skimmer on the nebula's edge | Dust Wranglers (with Goobler); Sample Jar (with Astronaut); Skimmer Run (with Beepis) |
 
 **In-game lore:** Zerus skimmed the edge of the Shroud for fuel dust until the Darkening, when the scoop cracked open inside a thick bank and the dust came in. Twelve hours later the skimmer drifted back to the Relay with Zerus alive at the controls, breathing violet. Now the dust goes where he tells it, and comes back when called.
 

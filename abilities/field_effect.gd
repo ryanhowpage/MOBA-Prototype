@@ -69,7 +69,7 @@ func _tick() -> void:
 		var can_proc: bool = e.is_proc_target()
 		if dps > 0.0:
 			if can_proc and Game.synergies != null and not _stunned.has(e):
-				Game.synergies.on_ability_hit(src, e)
+				Game.synergies.on_ability_hit(src, e, ability)
 			var amount := AbilityRunner.damage_against(dps * TICK, e, ability)
 			var crit_here: bool = crit and can_proc
 			if crit_here:

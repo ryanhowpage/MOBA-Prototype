@@ -158,6 +158,9 @@ func _process(delta: float) -> void:
 	var a := _angle + TAU * float(maxi(idx, 0)) / float(n)
 	var bob := sin(_time * 2.0 + idx) * 0.08
 	global_position = host.global_position + Vector3(cos(a) * ORBIT_R, HEIGHT + bob, sin(a) * ORBIT_R)
+	# Presentation only: planets on a host the viewer can't see would show
+	# where it hides. The spin still hits.
+	visible = AbilityFx.viewer_sees(host)
 	if _body != null:
 		_body.rotation.y += delta * 3.0
 		var fade := clampf((duration - _time) / 0.6, 0.0, 1.0)

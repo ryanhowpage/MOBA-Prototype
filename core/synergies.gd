@@ -43,17 +43,34 @@ static func bonds_for(champs: Array) -> Array:
 
 func _ready() -> void:
 	Game.synergies = self
+	rebuild()
+
+
+## Works out the bonds again from the champions now in play (the Practice
+## Range calls it when bots join or leave). Bonds that no longer form drop
+## their stats; bonds that still form keep their combo cooldown and count.
+func rebuild() -> void:
+	var old := bonds
+	bonds = []
+	for bond in old:
+		if bond.on:
+			_set_on(bond, false)
 	var all := load_all()
 	for t in Game.teams():
 		var team_champs := []
 		for u in Game.units:
-			if is_instance_valid(u) and u.is_champion and u.team == t:
+			if is_instance_valid(u) and u.is_champion and u.team == t and not u.is_queued_for_deletion():
 				team_champs.append(u)
 		for s in all:
 			var a = _find(team_champs, s.champion_a)
 			var b = _find(team_champs, s.champion_b)
 			if a != null and b != null and a != b:
-				bonds.append({"data": s, "a": a, "b": b, "on": false, "ready_at": 0.0, "fires": 0})
+				var bond := {"data": s, "a": a, "b": b, "on": false, "ready_at": 0.0, "fires": 0}
+				for o in old:
+					if o.data == s and o.a == a and o.b == b:
+						bond.ready_at = o.ready_at
+						bond.fires = o.fires
+				bonds.append(bond)
 	for bond in bonds:
 		if bond.data.trigger == "passive":
 			_set_on(bond, true)
@@ -130,7 +147,7 @@ func combo_ready_on(caster, target) -> bool:
 
 ## AbilityRunner calls this when `caster`'s ability hits `target`, before the
 ## hit's own stun or slow lands. Fires combo bonds.
-func on_ability_hit(caster, target) -> void:
+func on_ability_hit(caster, target, ability: AbilityData = null) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.is_champion:
 		return
 	if not is_instance_valid(target) or not target.alive or target.in_stasis() or target.can_parry_hit(caster):
@@ -138,6 +155,8 @@ func on_ability_hit(caster, target) -> void:
 	for bond in bonds:
 		var s: SynergyData = bond.data
 		if s.trigger != "combo" or bond.b != caster:
+			continue
+		if s.combo_ability_kind != "" and (ability == null or ability.kind != s.combo_ability_kind):
 			continue
 		if Game.match_time < bond.ready_at:
 			continue

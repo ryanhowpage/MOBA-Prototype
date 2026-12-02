@@ -1014,7 +1014,8 @@ func charge_fraction(held: float) -> float:
 
 
 ## A copy of this (ranked) ability as it fires after charging for `held`
-## seconds: damage and its ratios go from charge_min_share at a tap to all of
+## seconds: damage, its ratios and the missing-health bonus go from
+## charge_min_share at a tap to all of
 ## them at full charge, and the stun from charge_min_stun to stun_duration.
 func charged(held: float) -> AbilityData:
 	var c: AbilityData = duplicate()
@@ -1023,6 +1024,7 @@ func charged(held: float) -> AbilityData:
 	c.damage = damage * share
 	c.ad_ratio = ad_ratio * share
 	c.ap_ratio = ap_ratio * share
+	c.missing_hp_ratio = missing_hp_ratio * share
 	if stun_duration > 0.0:
 		c.stun_duration = lerpf(minf(charge_min_stun, stun_duration), stun_duration, f)
 	if charge_min_range > 0.0:
@@ -1057,6 +1059,12 @@ func damaging_kind() -> bool:
 func is_mobility() -> bool:
 	return kind in ["slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit"] \
 		or (kind == "ally_shield" and dash_to_ally)
+
+
+## Kinds whose recast moves the caster (Tow Back, Second Pass, Waypoint,
+## Orbital Swap): a grounded caster can't recast them.
+func recast_moves_caster() -> bool:
+	return kind in ["engage_dash", "reform", "waypoint", "pet_heel"]
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.

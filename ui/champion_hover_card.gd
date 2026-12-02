@@ -140,6 +140,9 @@ func _entries() -> Array:
 	for a in _data.abilities:
 		if a != null:
 			out.append(a)
+	for a in _data.abilities:
+		if a != null and a.form_variant != null:
+			out.append(a.form_variant)
 	return out
 
 
@@ -175,7 +178,7 @@ func _draw_ability() -> void:
 	var e = entries[_slot]
 	if e is AbilityData:
 		var a: AbilityData = e
-		_ability_title.text = "%s  %s%s" % [a.key, a.display_name, "  (ultimate)" if a.key == "R" else ""]
+		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (ultimate)" if a.key == "R" else ""]
 		_ability_body.text = AbilityText.effect(a)
 		_ability_cost.text = "Mana %s    Cooldown %s s" % [AbilityText._ranked(a, "mana_cost", "mana_cost_per_rank", 0), AbilityText._ranked(a, "cooldown", "cooldown_per_rank", 0)]
 	else:
@@ -187,7 +190,12 @@ func _draw_ability() -> void:
 
 
 func _key_of(e) -> String:
-	return e.key if e is AbilityData else "Passive"
+	if e is AbilityData:
+		for base in _data.abilities:
+			if base != null and base.form_variant == e:
+				return "C" + e.key
+		return e.key
+	return "Passive"
 
 
 ## Beside the anchor: on its right, or its left near the screen edge.
