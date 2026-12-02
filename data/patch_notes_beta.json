@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Bug fixes: Inertia Plating and ward swaps", "notes": ["Fixed: selling or undoing Inertia Plating kept the move speed it had built up for an hour, even through death. The speed now goes away with the item.", "Fixed: swapping between the Sensor Buoy, Relay Beacon and Sweeper Lens at the fountain refilled spent ward charges for free. Spent charges now carry over to the new ward item and keep recharging on their usual timer."]},
 		{"date": "2026-12-02", "title": "Bug fix: button labels", "notes": ["Fixed: the key bindings prompt (\"Press A Key...\") and the Items & Builds add button's reasons (\"Not Sold In The Shop\", \"Already In The Build\", \"Build Is Full\" and the consumables one) now use Title Case like every other button."]},
 		{"date": "2026-12-02", "title": "Bug fixes: patch notes and NEW badges", "notes": ["Fixed: Strafe's patch notes listed Slide Step, Hot Mags and Pin Down values for a fifth rank she doesn't have. They now show her real max-rank values.", "Fixed: one Epoch patch note called her \"his\".", "Fixed: Zerus and Epoch had no gold NEW badge on Voyager Select.", "Fixed: patch notes from the same day showed in a scrambled order. They now keep the order they were written in."]},
 		{"date":"2026-12-02","title":"Practice Range Survey Drone fix","notes":["Bots skip Survey Drone scans in the Practice Range, where there is no fog to reveal."]},
