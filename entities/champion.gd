@@ -274,6 +274,8 @@ var _charged_landing: Array = []
 ## surge_time runs out, then surge_hp_cost of current health is lost.
 var surge_lifesteal := 0.0
 var surge_time := 0.0
+## Absolute match times, oldest cast first. Sent to clients for the HUD and aura.
+var breach_surge_ends := PackedFloat64Array()
 var surge_hp_cost := 0.0
 ## Heal over time from abilities (ally_heal with a duration).
 var hot_rate := 0.0
@@ -1039,6 +1041,7 @@ func _simulate(delta: float) -> void:
 	for k in cooldowns.keys():
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	_tick_charges()
+	_tick_breach_surge()
 	if not alive:
 		# Last team standing: a knocked-out team never comes back.
 		if Game.is_eliminated(team):
@@ -2522,6 +2525,27 @@ func _afterburn_arrival(inner: Callable) -> Callable:
 			inner.call()
 
 
+func add_breach_surge(a: AbilityData) -> void:
+	breach_surge_ends.append(Game.match_time + a.cast_buff_duration)
+	recalculate_stats()
+	Game.emit_fx("buffed", self, null, {"ability": a, "source": self, "effect": "breach_surge", "stacks": breach_surge_ends.size()})
+
+
+func _tick_breach_surge() -> void:
+	if breach_surge_ends.is_empty() or breach_surge_ends[0] > Game.match_time:
+		return
+	while not breach_surge_ends.is_empty() and breach_surge_ends[0] <= Game.match_time:
+		breach_surge_ends.remove_at(0)
+	recalculate_stats()
+	sync_breach_surge_look()
+
+
+func sync_breach_surge_look() -> void:
+	var count := breach_surge_ends.size()
+	var left := maxf(0.0, breach_surge_ends[count - 1] - Game.match_time) if count > 0 else 0.0
+	AbilityFx.set_surge_aura(self, FxCatalog.recipe("shear:R/breach_surge"), count, left)
+
+
 ## Starts a lifesteal surge: `pct` more lifesteal for `duration` seconds, then
 ## `hp_cost` of current health is lost when it ends.
 func apply_lifesteal_buff(pct: float, duration: float, hp_cost: float) -> void:
@@ -2852,6 +2876,12 @@ func recalculate_stats() -> void:
 	armor *= 1.0 + float(pct.get("armor", 0.0))
 	energy_resist *= 1.0 + float(pct.get("energy_resist", 0.0))
 	move_speed *= 1.0 + float(pct.get("move_speed", 0.0))
+	if not breach_surge_ends.is_empty():
+		var r: AbilityData = abilities["R"]
+		var stacks := breach_surge_ends.size()
+		attack_damage *= 1.0 + stacks * r.cast_buff_ad_pct
+		move_speed *= 1.0 + stacks * r.cast_buff_move_pct
+		lifesteal += stacks * r.cast_buff_lifesteal
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
@@ -3171,8 +3201,10 @@ func die(killer) -> void:
 		clocks.freeze_damage(self)
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
-	# Camp buffs (the Overclock Sentinel's) end with the Voyager.
-	if alive and timed_stats.has(CAMP_BUFF_KEY):
+	if alive and (timed_stats.has(CAMP_BUFF_KEY) or not breach_surge_ends.is_empty()):
+		if not breach_surge_ends.is_empty():
+			breach_surge_ends.clear()
+			sync_breach_surge_look()
 		timed_stats.erase(CAMP_BUFF_KEY)
 		recalculate_stats()
 	super.die(kill_credit_for(killer))

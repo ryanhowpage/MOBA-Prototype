@@ -220,7 +220,8 @@ signal disconnected
 ## 69: directional charges stream aim while held.
 ## 70: "dstrike" carries "loop" (a Causality Loop replay) so clients count
 ##     the attacks queued on each target (LoopTally).
-const PROTOCOL_VERSION := 70
+## 71: Breach Surge stacks ride private and spectator state.
+const PROTOCOL_VERSION := 71
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1692,6 +1693,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
+		"breach_surges": _breach_surges(c.team),
 		"rush": [c.sample_rush_stacks, snappedf(c.sample_rush_left, 0.1)],
 		"chord": c.passive_alternate,
 		"crate": c.supply_next,
@@ -1708,6 +1710,16 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
 		"caps": _sight_caps(c.team) if caps == null else caps,
 	}
+
+
+## Expiry times change only on a cast or expiry, so private deltas stay small.
+static func _breach_surges(team: int) -> Dictionary:
+	var result := {}
+	for u in Game.units:
+		if u is Champion and not u.breach_surge_ends.is_empty() and u.has_meta("net_id"):
+			if team < 0 or u.team == team or (u.alive and Game.can_see(team, u)):
+				result[u.get_meta("net_id")] = u.breach_surge_ends.duplicate()
+	return result
 
 
 ## Only snapshot sends share this dictionary. A team with no caps also counts
@@ -2456,7 +2468,7 @@ func _watch_state() -> Dictionary:
 		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
 	return {"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked}
+		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1)}
 
 
 ## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a

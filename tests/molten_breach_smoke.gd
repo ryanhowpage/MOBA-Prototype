@@ -69,6 +69,17 @@ func _check_data() -> void:
 	if r == null:
 		return
 	_check(r.kind == "ram" and r.is_charged() and r.kill_reset, "a hold-to-charge ram with a kill reset")
+	_check(is_equal_approx(r.trail_width, 1.5), "seam width is 1.5 m")
+	_check(AbilityText.effect(d.abilities[1]).contains("Stuns for 0.5 s"), "Finishing Cut shows the stun duration")
+	_check(AbilityText.effect(r).contains("+10% Kinetic, +5% lifesteal and +20% move speed for 5 s"), "Breach Surge tooltip uses the cast bonuses")
+	for tier in d.talents:
+		if tier.level == 15:
+			for option in tier.options:
+				var mods := {}
+				option.add_mods_for("W", mods)
+				var w: AbilityData = d.abilities[1].at_rank(1, mods)
+				var keeps_bonus := is_equal_approx(w.heal_cut_pct, 0.5) if option.display_name == "Searing Cut" else is_equal_approx(w.missing_hp_ratio, 0.18)
+				_check(is_equal_approx(w.stun_duration, 0.5) and keeps_bonus, option.display_name + " stacks with the stun")
 	var tap := r.charged(0.0)
 	var full := r.charged(r.charge_time)
 	var half := r.charged(r.charge_time * 0.5)
@@ -136,6 +147,13 @@ func _check_match() -> void:
 		c.stop()
 	coil.global_position = park + Vector3(0, 0, 3)
 
+	_check(shear.cast("W", glass.global_position), "Finishing Cut arms")
+	shear._release_attack(glass)
+	_check(is_equal_approx(glass.stun_time, 0.5), "the empowered hit stuns a Voyager for 0.5 s")
+	var base_ad: float = shear.attack_damage
+	var base_ms: float = shear.move_speed
+	var base_ls: float = shear.lifesteal
+
 	print("\n== Interruptions while revving")
 	for status in ["root", "grounded", "taunt"]:
 		_reset(shear, spot)
@@ -148,6 +166,7 @@ func _check_match() -> void:
 			"taunt": shear.apply_taunt(glass, 1.0)
 		shear._tick_charge(0.01)
 		_check(not shear.is_charging() and shear.mana == start_mana and shear.cooldowns.R == 0.0, status + " cancels the rev for free")
+		_check(shear.breach_surge_ends.is_empty(), status + " grants no Breach Surge")
 		shear.root_until = 0.0
 		shear.grounded_time = 0.0
 		shear.taunt_time = 0.0
@@ -158,6 +177,7 @@ func _check_match() -> void:
 	_check(shear.is_charging(), "Shear is revving")
 	_check(shear.release_charge(), "a tap fires")
 	await _secs(1.0)
+	_check(shear.breach_surge_ends.size() == 1 and is_equal_approx(shear.attack_damage, base_ad * 1.1) and is_equal_approx(shear.move_speed, base_ms * 1.2) and is_equal_approx(shear.lifesteal, base_ls + 0.05), "tap applies one stack to total stats")
 	var tap_d: float = Game.flat_dist(spot, shear.global_position)
 	_check(tap_d > 2.8 and tap_d < 4.2, "a tap runs about 3.5 m (%.2f m)" % tap_d)
 	_check(TrailZone.of(shear).size() >= 1, "the charge leaves a seam")
@@ -167,6 +187,42 @@ func _check_match() -> void:
 	var full_d: float = Game.flat_dist(spot, shear.global_position)
 	_check(not shear.is_charging() and full_d > 8.0 and full_d < 9.8, "a full charge fires by itself and runs about 9 m (%.2f m)" % full_d)
 	_check(shear.cooldowns["R"] > 0.0, "R is on cooldown after firing")
+
+	_check(shear.breach_surge_ends.size() == 2 and is_equal_approx(shear.attack_damage, base_ad * 1.2) and is_equal_approx(shear.move_speed, base_ms * 1.4) and is_equal_approx(shear.lifesteal, base_ls + 0.1), "full charge adds a second stack without compounding")
+	if shear.breach_surge_ends.size() == 2:
+		shear.set_meta("net_id", 42)
+		var snapshot := DedicatedServer._breach_surges(shear.team)
+		var client := ClientWorld.new()
+		var puppet := NetChampion.new()
+		puppet.apply_data(shear_data, shear.team)
+		client._units[42] = puppet
+		client._apply_breach_surges(snapshot)
+		_check(puppet.breach_surge_ends == shear.breach_surge_ends and puppet.breach_surge_ends[0] < puppet.breach_surge_ends[1], "client restores both independent deadlines from snapshot")
+		client._apply_breach_surges({})
+		_check(puppet.breach_surge_ends.is_empty(), "client clears the buff when the server drops it")
+		puppet.free()
+		client.free()
+		shear.remove_meta("net_id")
+		await _secs(1.7)
+		_check(shear.breach_surge_ends.size() == 1 and is_equal_approx(shear.attack_damage, base_ad * 1.1), "only first cast expires after five seconds")
+		await _secs(2.6)
+		_check(shear.breach_surge_ends.is_empty() and is_equal_approx(shear.attack_damage, base_ad) and is_equal_approx(shear.move_speed, base_ms) and is_equal_approx(shear.lifesteal, base_ls), "second expiry restores base stats")
+
+	var strip := ChampionPanel.SURGE_RECT
+	var panel := ChampionPanel.new()
+	var r_box := panel._ability_rect(3)
+	var font := panel.get_theme_default_font()
+	var label_size := font.get_string_size("Breach Surge ×22  5.0 s", HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+	var economy := Rect2(ChampionPanel.SPELL_X, 58, ChampionPanel.BARS_RIGHT - ChampionPanel.SPELL_X, 23)
+	_check(not strip.intersects(economy) and strip.position.x > r_box.end.x and strip.position.y > panel._spell_rect(1).end.y and Rect2(Vector2.ZERO, ChampionPanel.PANEL_SIZE).encloses(strip) and label_size.x + 4 <= strip.size.x and label_size.y + 4 <= strip.size.y, "surge label fits beside the resource bars, clear of gold, income, spells and rank pips")
+	panel.free()
+	shear.add_breach_surge(shear.abilities.R)
+	shear.set_meta("net_id", 42)
+	shear.die(null)
+	_check(shear.breach_surge_ends.is_empty() and not DedicatedServer._breach_surges(shear.team).has(42), "death clears Breach Surge from the server snapshot")
+	shear.revive_now()
+	_check(shear.alive and is_equal_approx(shear.attack_damage, base_ad) and is_equal_approx(shear.move_speed, base_ms) and is_equal_approx(shear.lifesteal, base_ls), "immediate revive keeps stats and the cleared buff in sync")
+	shear.remove_meta("net_id")
 
 	print("\n== Hit, knock aside and seam burn")
 	_reset(shear, spot)
@@ -219,7 +275,8 @@ func _check_match() -> void:
 	_check(seams.size() >= 1, "the seam is down")
 	if seams.size() >= 1:
 		var seam: TrailZone = seams[0]
-		coil.global_position = (seam.a + seam.b) * 0.5
+		coil.global_position = (seam.a + seam.b) * 0.5 + Vector3(0, 0, 0.7)
+		_check(seam.covers(coil.global_position), "enemy centre 0.7 m from path lies on the seam")
 		coil._last_pos = coil.global_position
 		coil.stop()
 		coil.hp = 3.0
