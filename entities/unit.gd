@@ -577,9 +577,10 @@ func is_winding_up() -> bool:
 
 func _tick_combat(delta: float) -> void:
 	if scatter_time > 0.0:
+		# Scattered: no attacks, but move orders still steer the flock (the
+		# move_target step below), so Scatter's haste can carry Corvid away.
 		attack_target = null
 		_windup_left = -1.0
-		return
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable or not Game.can_see(team, attack_target)):
 		attack_target = null
 		_windup_left = -1.0

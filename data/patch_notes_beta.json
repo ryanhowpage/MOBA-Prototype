@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "Corvid: move during Scatter",
+			"notes": [
+				"Fix: Corvid can move again while Scatter (W) is up. Move orders were ignored while she was scattered, so she stood still; now the flock follows your clicks at Scatter's bonus move speed. She still can't attack, cast or be targeted while scattered."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Shear: stun, Breach Surge and seam look and sound",
 			"notes": [
 				"Finishing Cut's stun has its own cue: a molten ring snaps shut on the target, two white-hot cuts flash across it and it rings with a heavy metal clang. Online, stuns now make their sound for other players too.",
