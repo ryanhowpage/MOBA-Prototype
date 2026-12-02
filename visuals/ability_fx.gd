@@ -281,6 +281,11 @@ static func buff(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
+	var pe_key := str(ev.get("st", "")) + "/" + str(ev.get("pe", ""))
+	if ev.get("e", "") == "buffed" and ev.has("pe") and FxCatalog.RECIPES.has(pe_key):
+		# A buff with its own look (Breach Surge's stacking aura).
+		surge_aura(u, FxCatalog.recipe(pe_key), int(ev.get("n", 1)), float(ev.get("sd", 5.0)))
+		return
 	if ev.get("e", "") in ["healed", "buffed"] and FxCatalog.RECIPES.has(str(ev.get("st", "")) + "/heal"):
 		# An ability with its own heal cue (Cutting Torch Dash's pass heal,
 		# sent as "healed" or "buffed").
@@ -415,6 +420,67 @@ static func passive(ev: Dictionary) -> void:
 		var hit := spawn_root(t.global_position + Vector3(0, 1.0 * _scale(t), 0), 1.0)
 		if hit != null:
 			burst(hit, Vector3.ZERO, rec, 0.5)
+
+
+## Breach Surge on `u` (each Molten Breach cast stacks it, 5 s each): a
+## flare up the body and heat streaks on each new stack, then an aura that
+## lasts `secs`: one glowing ember pip per stack circling the waist, a heat
+## shimmer of rising sparks at the feet that grows with the stacks, fading
+## out over its last second. A new stack replaces the aura with the new count.
+static func surge_aura(u, rec: Dictionary, stacks: int, secs := 5.0) -> void:
+	if not _ok(u):
+		return
+	var sc := _scale(u)
+	var hit := attach_root(u, 0.8)
+	if hit != null:
+		flash(hit, Vector3(0, 1.1 * sc, 0), rec.accent, 1.0 * sc, 0.25)
+		shock_ring(hit, Vector3(0, 0.08, 0), rec.color, 1.4 * sc, 0.4, 0.1)
+		var up := {"tex": "spark", "col": rec.color, "pos": Vector3(0, 0.3 * sc, 0), "amount": 16,
+			"life": 0.5, "speed": 5.0, "dir": Vector3.UP, "spread": 12.0, "size": 0.12 * sc, "once": true,
+			"sphere": 0.3 * sc}
+		particles(hit, up)
+	var old = u.get_node_or_null("BreachSurge")
+	if old != null:
+		old.name = "BreachSurgeOld"
+		old.queue_free()
+	if not enabled():
+		return
+	var aura := SurgeAura.new()
+	aura.name = "BreachSurge"
+	aura.setup(rec, maxi(stacks, 1), secs, sc)
+	u.add_child(aura)
+
+
+## A stun cue on the stunned unit, in recipe "<st>/stun" (Shear's Finishing
+## Cut): a molten ring snapping shut on its feet, an X of white-hot cuts
+## flashing across the body, and sparks bursting off. StatusFx draws the
+## stun itself for as long as it lasts.
+static func stun_cue(ev: Dictionary) -> void:
+	var u = ev.get("unit")
+	if not _ok(u):
+		return
+	var rec := FxCatalog.recipe(str(ev.get("st", "")) + "/stun")
+	var sc := _scale(u)
+	var root := attach_root(u, 0.8)
+	if root == null:
+		return
+	collapse_ring(root, Vector3(0, 0.08, 0), rec.color, 1.3 * sc, 0.22, 0.12)
+	var mid := Vector3(0, 1.0 * sc, 0)
+	for side in [-1.0, 1.0]:
+		var cut := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.05, 1.1 * sc, 0.05)
+		cut.mesh = bm
+		cut.material_override = DarkRelay.glow_mat(rec.accent, 4.0)
+		cut.position = mid
+		cut.rotation.z = side * 0.75
+		root.add_child(cut)
+		var tw := cut.create_tween()
+		tw.tween_property(cut, "scale", Vector3(1.0, 1.0, 1.0), 0.06).from(Vector3(1.0, 0.1, 1.0))
+		tw.tween_property(cut, "scale", Vector3(0.2, 1.1, 0.2), 0.25)
+		tw.tween_callback(cut.queue_free)
+	flash(root, mid, rec.color, 1.0 * sc, 0.2)
+	burst(root, mid, rec, 0.7 * sc)
 
 
 ## A heal cue on `u` in recipe `rec`'s colors (Shear's Molten Edge and

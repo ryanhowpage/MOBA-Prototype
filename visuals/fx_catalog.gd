@@ -356,6 +356,10 @@ const RECIPES := {
 	# a warm yellow drawn back into Shear, with a pale green heal glint.
 	"passive:shear/molten_heal": ["FFE45A", "D8FFA0", "molten", "", "ring", ""],
 	"shear:E/heal": ["FFEE80", "C8FF90", "molten", "", "nova", ""],
+	# Finishing Cut's empowered hit stuns: a molten clamp snapping shut.
+	"shear:W/stun": ["FFC830", "FFFFFF", "molten", "", "implode", ""],
+	# Breach Surge, the stacking buff each Molten Breach cast gives.
+	"shear:R/breach_surge": ["FFB820", "FFF4B0", "molten", "", "crown", ""],
 
 	"vesper:Q": ["FF5A73", "FFFFFF", "scope", "", "burst", "spear"],
 	"vesper:W": ["FF3A56", "FFBA40", "scope", "reticle", "sigil", ""],

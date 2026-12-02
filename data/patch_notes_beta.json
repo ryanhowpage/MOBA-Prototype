@@ -3,6 +3,15 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "Shear: stun, Breach Surge and seam look and sound",
+			"notes": [
+				"Finishing Cut's stun has its own cue: a molten ring snaps shut on the target, two white-hot cuts flash across it and it rings with a heavy metal clang. Online, stuns now make their sound for other players too.",
+				"Breach Surge has its own look: each Molten Breach cast flares up Shear's body with a motor swell, and while it lasts one ember circles Shear's waist for each stack, with sparks rising off the feet.",
+				"Molten Breach's aim lane is never narrower than the seam it leaves, so it matches the wider seam."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Salvage Claw: shorter cooldown",
 			"notes": [
 				"Salvage Claw's cooldown is now 70 s, down from 90 s (about 22% shorter). Damage, range and the heal are unchanged.",

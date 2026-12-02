@@ -1735,15 +1735,36 @@ def p_torch_heal(P):  # Shear, Cutting Torch Dash pass heal: a torch flare catch
     return space(mix(flare, c1, at(c2, 0.07), shimmer), P["tail"])
 
 
+def p_cut_stun(P):  # Shear, Finishing Cut stun: a heavy metal clang and a molten hiss
+    d = 0.5
+    n = int(SR * d)
+    clang = mix(*[fm(np.full(n, f), 1.41, 2.5) * perc(n, decay=0.09 + 0.03 * k) * (0.35 - 0.08 * k) for k, f in enumerate([523.0, 790.0, 1240.0])])
+    thud = drive(osc(sweep(160, 60, 0.2), shape="sine"), 2.5) * perc(int(SR * 0.2), decay=0.05) * 0.6
+    hiss = bandpass(noise(d), 4000, 10000) * env(n, 0.01, 0.1, 0.3, 0.25) * 0.25
+    return space(mix(clang, thud, hiss), P["tail"])
+
+
+def p_breach_surge(P):  # Shear, Breach Surge stack: a molten whoosh rising into a bright, driven saw-motor swell
+    d = 0.7
+    n = int(SR * d)
+    x = np.linspace(0.0, 1.0, n, endpoint=False)
+    rise = lp2(noise(d), sweep(400, 6000, d)) * env(n, 0.05, 0.3, 0.4, 0.25) * 0.4
+    f = 120.0 * (2.5 ** x)
+    motor = drive(lp2(osc(f, shape="saw") + osc(f * 1.5, shape="saw") * 0.5, 2500), 2.0) * env(n, 0.08, 0.3, 0.4, 0.25) * 0.3
+    glint = fm(sweep(880, 1320, d), 1.33, 1.0) * env(n, 0.2, 0.2, 0.3, 0.2) * 0.15
+    return space(mix(rise, motor, glint), P["tail"])
+
+
 # Sounds written at a lower peak than the rest (so they sit under combat).
 QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "monolith_horizon_tick_3": 0.38, "monolith_horizon_tick_4": 0.42,
          "monolith_q_hum": 0.42, "beepis_passive_double_shot": 0.4, "shear_r_trail": 0.5,
-         "shear_passive_molten_heal": 0.45, "shear_e_heal": 0.6}
+         "shear_passive_molten_heal": 0.45, "shear_e_heal": 0.6, "shear_w_stun": 0.75,
+         "shear_r_breach_surge": 0.7}
 
 
 PASSIVES = {
-    "shear": {"r_trail": p_molten_seam, "passive_molten_heal": p_molten_heal, "e_heal": p_torch_heal},
+    "shear": {"r_trail": p_molten_seam, "passive_molten_heal": p_molten_heal, "e_heal": p_torch_heal, "w_stun": p_cut_stun, "r_breach_surge": p_breach_surge},
     "lagrange": {"land": p_orbit_land},
     "equinox": {"parry": p_parry},
     "parsec": {"land": p_land, "passive_dash_guard": p_dash_guard},
