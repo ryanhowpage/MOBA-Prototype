@@ -106,6 +106,9 @@ const MOTIFS := {
 	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
 	# Summit: chunky scree that drops hard, with snow flakes drifting after it.
 	"scree": {"tex": "square", "tex2": "flake", "g": Vector3(0, -9, 0), "size": 0.17, "life": 1.0, "speed": 3.4, "spin": true, "damping": 0.4},
+	# Zerus: violet Shroud dust that hangs and drifts back in, with dark
+	# smoke behind it.
+	"shroud": {"tex": "dot", "tex2": "smoke", "dark2": true, "g": Vector3(0, 0.15, 0), "size": 0.13, "life": 1.3, "speed": 1.2, "damping": 1.6, "radial": -1.5, "grow": 1.5},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -200,6 +203,10 @@ static func cast(ev: Dictionary) -> void:
 				speed_trail(u, sd)
 		"summit:Q", "summit:W", "summit:E", "summit:R":
 			summit_cast(ev, u, rec)
+		"zerus:CQ", "zerus:CW", "zerus:E", "zerus:R":
+			# Zerus: Wick's thread, the Seep streak, Inversion's collapse
+			# and the Phase Change ring (visuals/zerus_fx.gd).
+			ZerusFx.cast(ev, u, rec, root)
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
 		dash_trail(u, rec)
 	match ak:
@@ -388,6 +395,11 @@ static func impact(ev: Dictionary) -> void:
 ## A passive firing on `ev.unit` (and touching `ev.tgt`, if any).
 static func passive(ev: Dictionary) -> void:
 	var u = ev.get("unit")
+	if ZerusFx.is_target_passive(ev):
+		u = ev.get("tgt")
+		var team := Game.viewer_team()
+		if not _ok(u) or (team >= 0 and not Game.can_see(team, u)):
+			return
 	if not _ok(u):
 		return
 	var pe: String = ev.get("pe", "")
@@ -420,6 +432,10 @@ static func passive(ev: Dictionary) -> void:
 	if pe == "second_wind":
 		root.queue_free()
 		summit_second_wind(u, rec, float(ev.get("dur", 4.0)))
+		return
+	# Zerus: Residue motes, Crystallize's shell and shatter, the execute
+	# flash and the two Phase Change bursts (visuals/zerus_fx.gd).
+	if ev.get("st", "") == "passive:zerus" and ZerusFx.passive(ev, u, pe, rec, sc, root):
 		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return

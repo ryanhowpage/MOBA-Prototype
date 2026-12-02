@@ -176,7 +176,12 @@ func _level_tooltip() -> String:
 
 func _ability_tooltip(a: AbilityData) -> String:
 	var base: AbilityData = champ.base_abilities.get(a.key, a)
+	var shared := base.form_variant != null
+	if shared and champ.zerus_form == "condensed":
+		base = base.form_variant
 	var text := AbilityText.describe(base, champ, champ.ability_rank(a.key))
+	if shared:
+		text += "\nRank shared between forms."
 	if champ.has_method("talents_for"):
 		for opt in champ.talents_for(a.key):
 			text += "\n" + AbilityText.wrap_text("Talent %s: %s" % [opt.display_name, opt.text()])
@@ -220,6 +225,8 @@ func _draw_level(font: Font) -> void:
 		draw_arc(c, 36.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, COL_XP, 5.0, true)
 	_text(font, Vector2(c.x - 40, c.y - 12), "LEVEL", 11, COL_DIM, 80, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(font, Vector2(c.x - 40, c.y + 16), str(champ.level), 30, COL_TEXT, 80, HORIZONTAL_ALIGNMENT_CENTER)
+	if champ.zerus != null:
+		_text(font, Vector2(4, 101), champ.zerus_form.capitalize(), 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(font, Vector2(4, 116), champ.unit_name, 13, COL_DIM, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	# Unspent skill points: a gold badge on the ring.
 	if champ.skill_points > 0:
@@ -335,6 +342,12 @@ func _draw_ability(font: Font, i: int) -> void:
 		var name_h := font.get_multiline_string_size(a.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6, 11).y
 		_text(font, Vector2(r.position.x + 3, r.position.y + (r.size.y - name_h) / 2.0 + 16), a.display_name, 11, COL_TEXT, r.size.x - 6, HORIZONTAL_ALIGNMENT_CENTER, true)
 	_draw_rank_pips(r, key, rank, learnable)
+	if champ.inactive_cooldowns.has(key):
+		var inactive: float = champ.inactive_cooldowns[key]
+		var shade := COL_READY if inactive <= 0.0 else COL_DIM
+		draw_circle(Vector2(r.get_center().x, r.end.y + 12), 2.5, shade)
+		if inactive > 0.0:
+			_text(font, Vector2(r.get_center().x + 5, r.end.y + 15), str(ceili(inactive)), 9, shade, 20, HORIZONTAL_ALIGNMENT_LEFT)
 
 	var border := COL_READY
 	if rank <= 0:
@@ -355,6 +368,9 @@ func _draw_ability(font: Font, i: int) -> void:
 		var t := ("%.1f" % maxf(left, 0.1)) if left < 1.0 else str(int(ceilf(left)))
 		_text(font, Vector2(r.position.x, r.position.y + 48), t, 24, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		border = Color(0.35, 0.37, 0.42)
+	elif a.kind == "inversion" and champ.zerus.blocked(champ, a, champ.global_position) != "":
+		draw_rect(r, Color(0, 0, 0, 0.6))
+		border = COL_DIM
 	elif no_mana:
 		draw_rect(r, Color(COL_NO_MANA, 0.45))
 		border = COL_NO_MANA

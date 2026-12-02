@@ -28,6 +28,7 @@ extends Resource
 ## (Astronaut) or "Main character". Shown on the Voyagers screen.
 @export var story_role := ""
 ## How the champion plays, in a sentence or two, for the pick screen.
+@export var free_ult_rank := false
 @export_multiline var description := ""
 
 @export_group("Health and mana")
@@ -43,6 +44,10 @@ extends Resource
 @export_group("Attack")
 @export var attack_damage := 58.0
 @export var ad_per_level := 3.0
+## Basic attack profile and flat speed bonus while in Condensed Form.
+@export var form_attack_range := 0.0
+@export var form_attack_speed_pct := 0.0
+@export var form_move_speed := 0.0
 @export var attack_speed := 0.68
 @export var attack_range := 5.5
 @export var windup_fraction := 0.18

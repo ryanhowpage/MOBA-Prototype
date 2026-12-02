@@ -88,6 +88,8 @@ func _check_data() -> void:
 					for a in d.abilities:
 						if a.key == key:
 							base = a
+						elif a.form_variant != null and "C" + a.key == key:
+							base = a.alternate_form()
 					if base == null:
 						problems.append("%s: no ability %s" % [opt.display_name, key])
 						continue

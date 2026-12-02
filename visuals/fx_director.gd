@@ -109,6 +109,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
+	if info.has("form"):
+		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
 	if kind == "passive" or kind.begins_with("recall_") or kind.begins_with("teleport_"):
 		ev["st"] = "passive:" + FxCatalog.champion_id(unit)
@@ -126,6 +128,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["pe"] = pe
 			# Oort's Belt: shards left, how long a lend or growth lasts, and the
 			# grown ring's radius, so puppets' belts follow the server's.
+			if info.has("stacks"):
+				ev["n"] = int(info.stacks)
 			for k in ["n", "dur", "r"]:
 				if info.has(k):
 					ev[k] = info[k]
@@ -146,6 +150,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["st"] = str(info["fx_key"])
 	elif a != null:
 		ev["st"] = FxCatalog.key_for(caster, a, info)
+		if kind == "cast" and info.get("key", "") in ["CQ", "CW", "CE"]:
+			ev["st"] = FxCatalog.champion_id(caster) + ":" + str(info.key)
 		if kind == "ability_hit" and ev["st"] == "hush:E":
 			ev["st"] = "hush:E_hit"
 		if kind == "stunned" and ev["st"] == "":
@@ -156,6 +162,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["dur"] = a.duration
 		if kind == "ability_hit" and ev["st"] == "summit:Q":
 			ev["dur"] = a.slow_duration if a.slow_pct > 0.0 else 0.0
+		if a.kind == "seep":
+			ev["field_reach"] = a.field_reach
 		ev["rng"] = a.cast_range
 		if kind == "axe_drop_strike":
 			ev["width"] = a.rectangle_width

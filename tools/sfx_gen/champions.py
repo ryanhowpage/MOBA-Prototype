@@ -1,7 +1,8 @@
 """Generate each champion's own sounds into audio/sfx/champions/<id>_<slot>.wav.
 
 Run from anywhere:  python3 tools/sfx_gen/champions.py <repo root> [id ...]
-Slots: q, w, e, r (the ability casts), attack, death.
+Slots: q, w, e, r (the ability casts), attack, death (bespoke Voyagers such as
+Bivouac and Zerus list their own slots in BESPOKE).
 
 Every champion has a profile: a pitch, a base timbre (sine, saw, square,
 triangle or FM), a noise color, optional digital grit, and a motif: a
@@ -1888,7 +1889,9 @@ QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "monolith_q_hum": 0.42, "beepis_passive_double_shot": 0.4, "shear_r_trail": 0.5,
          "shear_passive_molten_heal": 0.45, "shear_e_heal": 0.6, "shear_w_stun": 0.75,
          "shear_r_breach_surge": 0.7,
-         "bivouac_passive_off": 0.6, "bivouac_r_deflate": 0.7}
+         "bivouac_passive_off": 0.6, "bivouac_r_deflate": 0.7,
+         "zerus_passive_residue": 0.3, "zerus_passive_residue_full": 0.6,
+         "zerus_passive_crystallize": 0.75}
 
 
 def p_static_crack(P):
@@ -2121,15 +2124,208 @@ def b_death(P):  # long deflating hiss, canvas flop, tired exhale
     return space(mix(hiss, sag, at(flop, 1.05), at(exhale, 1.45)), P["tail"] + 0.1, 1.2)
 
 
+# ------------------------------------------------------------------ Zerus
+# Zerus, Shroud skimmer (Drifter): violet nebula dust he can spread into a
+# cloud (Shroud Form) or pull tight into black glass (Condensed Form). Shroud
+# sounds are airy: soft hiss, sand grains, low breathy thumps. Condensed
+# sounds are hard: glassy clicks, a high ringing edge, shatters. Every slot is
+# bespoke (BESPOKE below): q/w/e are the Shroud kit, cq/cw/ce the Condensed
+# kit, r_condense / r_release the two directions of Phase Change, attack /
+# attack_condensed the two basic attacks (core/audio.gd picks by zerus_form).
+
+def _z_rng(seed):
+    return np.random.default_rng(seed)
+
+
+def _z_dust(d, lo=900, hi=6000, seed=41):
+    """Dust: soft noise with a sparse layer of sand grains in it."""
+    n = int(SR * d)
+    r = _z_rng(seed)
+    grains = np.zeros(n)
+    k = max(1, int(n * 0.004))
+    idx = r.choice(n, k, replace=False)
+    grains[idx] = r.uniform(-1, 1, k)
+    return mix(bandpass(r.uniform(-1, 1, n), lo, hi) * 0.6, bandpass(grains, 1500, 8000) * 2.0)
+
+
+def _z_glass(f, d=0.25, decay=0.06, bright=1.0):
+    """A struck shard of black glass: inharmonic FM partials, fast decay."""
+    n = int(SR * d)
+    body = fm(np.full(n, f), 2.76, 1.6 * bright) * perc(n, decay=decay)
+    over = osc(np.full(n, f * 2.41), shape="sine") * perc(n, decay=decay * 0.5) * 0.35
+    click = highpass(noise(0.006), 4000) * perc(int(SR * 0.006), decay=0.0015) * 0.6
+    return mix(body * 0.55, over, click)
+
+
+def _z_shatter(d=0.5, seed=7, scale=1.0, low=1.0):
+    """Glass breaking into dust: a crack, a spray of shards, then a hiss."""
+    r = _z_rng(seed)
+    crack = mix(bandpass(r.uniform(-1, 1, int(SR * 0.05)), 1500, 9000) * perc(int(SR * 0.05), decay=0.01),
+                drive(osc(sweep(220 * low, 60 * low, 0.18), shape="sine"), 2.5) * perc(int(SR * 0.18), decay=0.05) * 0.7)
+    shards = [at(_z_glass(r.uniform(1800, 4200), 0.18, r.uniform(0.02, 0.05)) * r.uniform(0.15, 0.35) * scale,
+                 0.01 + r.uniform(0, d * 0.45)) for _ in range(int(9 * scale))]
+    hiss = _z_dust(d, 2000, 8000, seed + 1) * env(int(SR * d), 0.03, d * 0.3, 0.4, d * 0.5) * 0.35
+    return mix(crack, at(hiss, 0.06), *shards)
+
+
+def z_q(P):  # Dust Bank: an underhand lob, a soft landing thump and a long settling hiss
+    lob_d = 0.45
+    lob = _z_dust(lob_d, 400, sweep(1500, 4500, lob_d), 11) * np.sin(np.linspace(0, np.pi, int(SR * lob_d))) ** 2 * 0.6
+    thump = drive(osc(sweep(130, 45, 0.35), shape="sine"), 2.2) * perc(int(SR * 0.35), decay=0.1)
+    puff = lp2(noise(0.3), sweep(5000, 600, 0.3)) * perc(int(SR * 0.3), decay=0.06) * 0.7
+    hd = 1.1
+    hiss = _z_dust(hd, 1200, 6000, 12) * env(int(SR * hd), 0.08, 0.2, 0.55, 0.6) * 0.35
+    swirl = hiss * (0.75 + 0.25 * np.sin(phase(np.full(len(hiss), 2.2))))
+    return space(mix(lob, at(thump, 0.5), at(puff, 0.5), at(swirl, 0.55)), P["tail"], 1.1)
+
+
+def z_w(P):  # Veil Ring: a wind rising all the way round, with a static crackle in it
+    d = 1.0
+    n = int(SR * d)
+    wind = lp2(_z_dust(d, 300, 5000, 21), sweep(500, 4500, d)) * env(n, 0.5, 0.1, 0.7, 0.35) * 0.8
+    pan = 0.6 + 0.4 * np.sin(phase(sweep(1.5, 6.0, d)))
+    whistle = osc(sweep(380, 760, d), shape="sine") * env(n, 0.45, 0.1, 0.4, 0.35) * 0.08
+    r = _z_rng(22)
+    crack = mix(*[at(bandpass(r.uniform(-1, 1, int(SR * 0.02)), 2500, 9000) * perc(int(SR * 0.02), decay=0.003) * r.uniform(0.2, 0.5),
+                     r.uniform(0.35, 0.95)) for _ in range(14)])
+    return space(mix(wind * pan, whistle, crack), P["tail"], 1.1)
+
+
+def z_e(P):  # Inversion: dust rushing backwards into a fist, then a heavy thud
+    d = 0.55
+    n = int(SR * d)
+    rush = _z_dust(d, 600, 7000, 31) * np.linspace(0.05, 1.0, n) ** 2.2 * 0.8
+    rush = lp2(rush, sweep(1200, 7000, d))
+    suck = osc(sweep(90, 420, d), shape="sine") * np.linspace(0, 1, n) ** 2 * 0.25
+    thud = drive(osc(sweep(160, 38, 0.4), shape="sine"), 3.0) * perc(int(SR * 0.4), decay=0.11)
+    grit = _z_dust(0.25, 1500, 6000, 32) * perc(int(SR * 0.25), decay=0.05) * 0.4
+    return space(mix(rush, suck, at(thud, d - 0.02), at(grit, d - 0.02)), P["tail"], 1.0)
+
+
+def z_cq(P):  # Wick: a taut thread humming, pulsing four times as it draws dust in
+    d = 2.05
+    n = int(SR * d)
+    hum = mix(osc(np.full(n, 196.0), shape="saw"), osc(np.full(n, 197.6), shape="saw")) * 0.5
+    hum = bandpass(hum, 300, 2500) * env(n, 0.05, 0.1, 0.8, 0.15) * 0.3
+    snap = _z_glass(1500, 0.2, 0.03) * 0.5
+    pulses = [at(mix(osc(sweep(900, 600, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * 0.4,
+                     _z_dust(0.12, 2500, 8000, 40 + k) * perc(int(SR * 0.12), decay=0.03) * 0.4), 0.45 + 0.5 * k)
+              for k in range(4)]
+    return space(mix(snap, hum, *pulses), P["tail"] * 0.6)
+
+
+def z_cw(P):  # Seep: Zerus pours into a streak of sand and reforms with a glass click
+    d = 0.5
+    n = int(SR * d)
+    sand = _z_dust(d, 800, sweep(3000, 9000, d), 51) * np.sin(np.linspace(0, np.pi, n)) ** 1.5
+    whoosh = lp2(noise(d), sweep(800, 5000, d)) * np.sin(np.linspace(0, np.pi, n)) ** 3 * 0.5
+    reform = mix(_z_glass(1250, 0.2, 0.04) * 0.6, at(_z_glass(1870, 0.15, 0.03) * 0.4, 0.03))
+    return space(mix(sand, whoosh, at(reform, d - 0.08)), P["tail"] * 0.7)
+
+
+def z_ce(P):  # Crystallize: a freezing crackle climbing as the shells form (the shatter is passive_crystallize)
+    d = 0.55
+    n = int(SR * d)
+    r = _z_rng(61)
+    ticks = mix(*[at(_z_glass(r.uniform(2000, 5000) * (1 + t), 0.08, 0.01) * (0.15 + 0.3 * t), t * 0.48)
+                  for t in np.sort(r.uniform(0, 1, 26))])
+    frost = _z_dust(d, 3000, 10000, 62) * np.linspace(0.1, 1, n) * 0.25
+    tone = fm(sweep(520, 1040, d), 1.5, 1.2) * np.linspace(0, 1, n) ** 2 * 0.2
+    clench = drive(osc(sweep(110, 60, 0.2), shape="sine"), 2.0) * perc(int(SR * 0.2), decay=0.05) * 0.5
+    return space(mix(clench, ticks, frost, tone), P["tail"] * 0.8)
+
+
+def z_r_condense(P):  # Phase Change to Condensed: a sharp inhale and the plates clacking shut
+    d = 0.3
+    n = int(SR * d)
+    inhale = _z_dust(d, 1000, 8000, 71) * np.linspace(0.1, 1, n) ** 2 * 0.8
+    inhale = lp2(inhale, sweep(2000, 8000, d))
+    clack = mix(_z_glass(780, 0.3, 0.05, 1.3), at(_z_glass(1170, 0.25, 0.04, 1.2) * 0.8, 0.035),
+                drive(osc(sweep(200, 70, 0.15), shape="sine"), 2.5) * perc(int(SR * 0.15), decay=0.04) * 0.6)
+    ring = fm(np.full(int(SR * 0.6), 1560.0), 2.0, 0.6) * perc(int(SR * 0.6), decay=0.2) * 0.15
+    return space(mix(inhale, at(clack, d - 0.02), at(ring, d)), P["tail"] * 0.8)
+
+
+def z_r_release(P):  # Phase Change to Shroud: plates loosen, then dust bursts outward into a soft rush
+    d = 0.8
+    n = int(SR * d)
+    crack = _z_shatter(0.3, 72, 0.5) * 0.5
+    burst = lp2(noise(0.25), sweep(6000, 900, 0.25)) * perc(int(SR * 0.25), decay=0.07) * 0.7
+    rush = _z_dust(d, 400, 5000, 73) * env(n, 0.01, 0.2, 0.5, 0.5) * 0.6
+    boom = drive(osc(sweep(90, 40, 0.3), shape="sine"), 1.8) * perc(int(SR * 0.3), decay=0.09) * 0.6
+    return space(mix(crack, at(burst, 0.04), at(boom, 0.04), at(rush, 0.06)), P["tail"], 1.1)
+
+
+def z_attack(P):  # Shroud basic attack: a dust bolt flicked off the fingers (puff, then a dry crack)
+    d = 0.22
+    n = int(SR * d)
+    puff = lp2(_z_dust(d, 500, 5000, 81), sweep(5000, 1200, d)) * perc(n, decay=0.05) * 0.8
+    tone = osc(sweep(700, 300, d), shape="tri") * perc(n, decay=0.04) * 0.25
+    crack = bandpass(noise(0.025), 2000, 9000) * perc(int(SR * 0.025), decay=0.004) * 0.6
+    return space(mix(puff, tone, at(crack, 0.03)), P["tail"] * 0.5)
+
+
+def z_attack_condensed(P):  # Condensed basic attack: a fast, sharp glassy slice off the forearm blade
+    d = 0.2
+    n = int(SR * d)
+    swish = bandpass(noise(d), 1500, sweep(3000, 9000, d)) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.7
+    edge = fm(sweep(2600, 1900, d), 2.76, 1.0) * perc(n, decay=0.045) * 0.35
+    tick = _z_glass(2200, 0.12, 0.02) * 0.5
+    return space(mix(swish, at(edge, 0.05), at(tick, 0.06)), P["tail"] * 0.45)
+
+
+def z_death(P):  # a long dusty exhale, the plates shattering, the dust hissing away
+    d = 1.6
+    n = int(SR * d)
+    ed = 0.9
+    exhale = lp2(_z_dust(ed, 300, 4000, 91), sweep(3000, 500, ed)) * env(int(SR * ed), 0.08, 0.3, 0.6, 0.4) * 0.6
+    sink = osc(sweep(220, 60, ed), shape="tri") * env(int(SR * ed), 0.05, 0.4, 0.4, 0.4) * 0.2
+    shatter = _z_shatter(0.6, 92, 1.0, 0.8)
+    hiss = _z_dust(0.9, 1500, 7000, 93) * env(int(SR * 0.9), 0.05, 0.2, 0.4, 0.6) * 0.3
+    out = mix(exhale, sink, at(shatter, 0.6), at(hiss, 0.85))
+    return space(out[: n + int(SR * 0.3)], P["tail"] + 0.15, 1.2)
+
+
+def z_residue(P):  # Residue gained: one faint grain tick (fires per stack, so tiny and quiet)
+    d = 0.12
+    n = int(SR * d)
+    tick = _z_glass(3300, d, 0.012, 0.6) * 0.6
+    grain = _z_dust(0.05, 3000, 9000, 101) * perc(int(SR * 0.05), decay=0.01) * 0.3
+    return mix(tick, grain)
+
+
+def z_residue_full(P):  # Residue at 6: a two-note violet chime (the target can be executed)
+    m = int(SR * 0.5)
+    a = fm(np.full(m, 1318.5), 2.0, 0.8) * perc(m, decay=0.14) * 0.4
+    b = fm(np.full(m, 1975.5), 2.0, 0.8) * perc(m, decay=0.16) * 0.4
+    return space(mix(a, at(b, 0.08)), P["tail"] * 0.8)
+
+
+def z_crystallize(P):  # a shell on one target shattering into dust (once per target hit)
+    return space(_z_shatter(0.5, 111, 1.0), P["tail"] * 0.6)
+
+
+def z_execute(P):  # the execute: a heavier, lower shatter with a bright violet flash ring
+    flash = fm(np.full(int(SR * 0.9), 880.0), 1.5, 1.4) * perc(int(SR * 0.9), decay=0.3) * 0.3
+    sub = drive(osc(sweep(120, 32, 0.6), shape="sine"), 3.0) * perc(int(SR * 0.6), decay=0.18) * 0.8
+    return space(mix(_z_shatter(0.8, 121, 1.6, 0.6), sub, at(flash, 0.02)), P["tail"] + 0.1, 1.2)
+
+
 # Champions whose every sound is bespoke: {id: {file suffix: fn}}. Written to
 # audio/sfx/champions/<id>_<suffix>.wav without reading data/<id>.tres.
 BESPOKE_PROFILES = {
     "bivouac": dict(pitch=1.0, wave="sine", band=(500, 4000), grit=0, tail=0.25),
+    "zerus": dict(pitch=1.0, wave="tri", band=(900, 6000), grit=0, tail=0.3),
 }
 BESPOKE = {
     "bivouac": {"attack": b_attack, "q": b_q, "w": b_w, "e": b_e, "r": b_r,
                 "r_pop": b_r_pop, "r_deflate": b_r_deflate,
                 "passive_off": b_passive_off, "death": b_death},
+    "zerus": {"q": z_q, "w": z_w, "e": z_e, "cq": z_cq, "cw": z_cw, "ce": z_ce,
+              "r_condense": z_r_condense, "r_release": z_r_release,
+              "attack": z_attack, "attack_condensed": z_attack_condensed, "death": z_death,
+              "passive_residue": z_residue, "passive_residue_full": z_residue_full,
+              "passive_crystallize": z_crystallize, "passive_execute": z_execute},
 }
 
 

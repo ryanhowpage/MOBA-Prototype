@@ -1,9 +1,33 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date": "2026-12-02", "title": "New Voyager: Summit, the Highpoint Surveyor (Engage, Home)", "notes": [
-				"Peak Drop follows Summit's airborne state online, including when the first update arrives mid-jump. Axe Drop only cracks the ground when the strike lands.",
-				"Bound takes its full air time even in place, alerts defenders and can be parried. Peak Drop uses one pose through landing, and health bars stay hidden during death.","Lead an engagement from high ground. Aim Rockfall's core, bound onto a diver, or drop onto a distant backline.", "When you drop below 40% health, drop your outer pack: gain a shield of 150 (+8% max health) for 4 s, 20% move speed for 3 s and 250% increased health regeneration for 5 s (90 s cooldown).", "Rockfall: A delayed rockfall stuns in its core and slows around it.", "Axe Drop previews its rectangular reach and strikes from the axe head. Rockfall shows the rim slow for its actual duration.", "Fresh Legs shows the reduced cooldown. Peak Drop plays its landing cue once.", "Bound: Leap and stun enemies where you land.", "Peak Drop: Vanish, then drop onto the marked circle and knock enemies up."]},
+		{
+			"date": "2026-12-02",
+			"title": "New Voyager: Summit, the Highpoint Surveyor (Engage, Home)",
+			"notes": [
+				"Summit is a Home climber who leads fights from high ground. Kinetic basic attacks, energy damage abilities.",
+				"Second Wind (passive): when you drop below 40% health, gain a shield of 150 (+8% max health) for 4 s, 20% move speed for 3 s and 250% increased health regeneration for 5 s (90 s cooldown).",
+				"Q Rockfall: after 0.5 s, rock falls in a 3.5 m circle for 60 / 90 / 120 / 150 (+40% NRG) energy damage. Enemies in the inner 1.2 m are stunned for 0.75 s; the rest are slowed 50% for 1.5 s.",
+				"W Axe Drop: after a 0.25 s wind-up, slam a 4 m by 3 m area in front of you for 75 / 105 / 135 / 165 (+45% NRG) energy damage and a 35% slow for 1.5 s.",
+				"E Bound: leap up to 5 m and stun enemies within 1.8 m of the landing for 0.5 s.",
+				"R Peak Drop: vanish for 1.5 s, then drop on a 3 m circle up to 20 m away for 180 / 270 / 360 (+60% NRG) energy damage and a 1 s knock-up. Enemies see the circle for the last 0.75 s.",
+				"Bonds: Beacon with Capcom, First Footprints with Astronaut."
+			]
+		},
+		{
+			"date": "2026-12-02",
+			"title": "New Voyager: Zerus, Shroud skimmer (Mage / Assassin)",
+			"notes": [
+				"Long Wick and Deep Seep now apply when picked. Wick and Residue visuals reflect talent upgrades, and the other form's cooldowns count down online.",
+				"Seep stops at terrain and restores targeting after death. Its dust trail follows the destination field.",
+				"Residue and Crystallize effects follow the target's visibility. Dead targets lose the execute indicator, and only Voyager takedowns grant the shatter refund. Spectators receive faster updates, and Wick shows a single tether on Voyagers, minions and monsters.",
+				"Zerus, a Drifter dust skimmer touched by the nebula, joins the DEV roster. He switches between two forms with his ultimate, Phase Change, which he has from level 1 and can rank 4 times.",
+				"Passive, Residue: enemies standing in his fields gain Residue marks over time (up to 6). They fade one at a time after 4 s and never go off on their own.",
+				"Shroud Form (control mage): Dust Bank drops a lingering, slowing cloud; Veil Ring raises a ring that only hurts enemies who cross its edge; Inversion collapses all his fields at once, pulling in and rooting everyone inside.",
+				"Condensed Form (assassin): Wick tethers an enemy and adds Residue; Seep dissolves him into dust to travel, even from one of his fields to another; Crystallize shatters the Residue on every nearby enemy, executing low-health Voyagers that carry 6.",
+				"New for every Voyager: the game now supports a free ultimate rank at level 1 and Voyagers whose whole ability bar swaps between forms, each form keeping its own cooldowns."
+			]
+		},
 		{
 			"date": "2026-12-02",
 			"title": "Shear: Finishing Cut stuns, Breach Surge",

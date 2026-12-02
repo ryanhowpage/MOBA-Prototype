@@ -254,6 +254,10 @@ var fed_full := 0.0
 ## night_stance and dual_time ride in snapshot flags2 (StatusFx.FLAGS2), so
 ## puppets online show them too.
 var night_stance := 0.0
+var zerus_form := "shroud"
+var zerus: ZerusKit
+var inactive_cooldowns := {}
+var inactive_abilities := {}
 var dual_time := 0.0
 ## Mass Shell (AbilityData.shield_burst_share): the shield ability whose
 ## leftover bursts when the shield runs out, and the match time it must run
@@ -438,9 +442,13 @@ func apply_data(d: ChampionData, t: int) -> void:
 	projectile_origin_height = 1.3
 	bar_width = 1.5
 	bar_height_offset = 2.7
+	if d.passive != null and d.passive.effect == "residue":
+		zerus = ZerusKit.new()
 	for a in d.abilities:
+		if a.form_variant != null:
+			inactive_cooldowns[a.key] = 0.0
 		base_abilities[a.key] = a
-		ranks[a.key] = 0
+		ranks[a.key] = 1 if a.key == "R" and d.free_ult_rank else 0
 		ability_order.append(a.key)
 		cooldowns[a.key] = 0.0
 		_refresh_ability(a.key)
@@ -888,6 +896,8 @@ func _process(delta: float) -> void:
 		# Dedicated server: only the simulation (no plates, labels or model).
 		super._process(delta)
 		return
+	if zerus != null:
+		zerus.present(self)
 	_update_plate_scale()
 	if _stack_frame != Engine.get_process_frames():
 		_stack_frame = Engine.get_process_frames()
@@ -1030,6 +1040,10 @@ func _simulate(delta: float) -> void:
 	# Ability cooldowns and charges keep running while dead, like spells and items.
 	for k in cooldowns.keys():
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
+	for k in inactive_cooldowns:
+		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
+	if zerus != null:
+		zerus.tick(self, delta)
 	_tick_charges()
 	_tick_breach_surge()
 	if not alive:
@@ -1203,6 +1217,8 @@ func _simulate(delta: float) -> void:
 ## Carrying a relay cell slows you (TeamRules.carrier_slow).
 func current_move_speed() -> float:
 	var s := super.current_move_speed()
+	if zerus != null:
+		s *= zerus.move_mult(self)
 	if s > 0.0 and sample_rush_left > 0.0 and sample_rush_stacks > 0:
 		s *= 1.0 + sample_rush_move_pct()
 	if carried_cell != null and Game.rules != null:
@@ -1473,6 +1489,8 @@ func is_recalling() -> bool:
 # ------------------------------------------------------------- abilities
 
 func can_cast(key: String) -> bool:
+	if zerus != null and zerus.winding_up():
+		return false
 	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
 		return false
 	if is_taunted():
@@ -1659,7 +1677,9 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
 	seen_abilities[key] = true
-	Game.emit_fx("cast", self, null, {"ability": a, "key": key, "point": target_point})
+	if a.kind != "phase_change":
+		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
+		Game.emit_fx("cast", self, null, {"ability": a, "key": cast_key, "point": target_point})
 	if inventory != null:
 		inventory.on_cast(a)
 	expose_from_cloud()
@@ -2028,12 +2048,27 @@ func picked_talents() -> Array:
 
 
 func _refresh_ability(key: String) -> void:
+	if key in ["CQ", "CW", "CE"]:
+		key = key.substr(1)
 	if not base_abilities.has(key):
 		return
+	var base: AbilityData = base_abilities[key]
+	var mod_key := key
+	if base.form_variant != null:
+		var other: AbilityData = base.form_variant
+		var other_key := "C" + key
+		if zerus_form == "condensed":
+			other = base
+			other_key = key
+			base = base.alternate_form()
+			mod_key = "C" + key
+		var other_mods := {}
+		for opt in picked_talents():
+			opt.add_mods_for(other_key, other_mods)
+		inactive_abilities[key] = other.at_rank(ranks.get(key, 0), other_mods)
 	var mods := {}
 	for opt in picked_talents():
-		opt.add_mods_for(key, mods)
-	var base: AbilityData = base_abilities[key]
+		opt.add_mods_for(mod_key, mods)
 	if data != null and data.passive != null and not data.passive.milestones.is_empty():
 		var m: Dictionary = data.passive.milestone_mods(samples_collected).get(key, {})
 		for f in m:
@@ -2057,6 +2092,9 @@ func _refresh_ability(key: String) -> void:
 
 ## Talents picked so far that change ability `key`, lowest tier first.
 func talents_for(key: String) -> Array:
+	var base: AbilityData = base_abilities.get(key)
+	if zerus_form == "condensed" and base != null and base.form_variant != null:
+		key = "C" + key
 	var out := []
 	for opt in picked_talents():
 		if key in opt.ability_keys():
@@ -2865,6 +2903,14 @@ func recalculate_stats() -> void:
 	energy_resist = data.energy_resist + data.energy_resist_per_level * lv + float(b.get("energy_resist", 0.0))
 	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
 	move_speed = data.move_speed + data.move_speed_per_level * lv + float(b.get("move_speed", 0.0))
+	if zerus_form == "condensed":
+		attack_speed = minf(MAX_ATTACK_SPEED, attack_speed * (1.0 + data.form_attack_speed_pct))
+		move_speed += data.form_move_speed
+		attack_range = data.form_attack_range
+		projectile_speed = 0.0
+	elif zerus != null:
+		attack_range = data.attack_range
+		projectile_speed = data.projectile_speed
 	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
 	mana_regen = data.mana_regen + data.mana_regen_per_level * lv + float(b.get("mana_regen", 0.0))
 	ability_power = float(b.get("ability_power", 0.0))
@@ -2951,7 +2997,15 @@ func apply_wounds(strength: float, duration: float) -> void:
 	wounded_time = maxf(wounded_time, duration)
 
 
+func _attack_info(t, info: Dictionary) -> void:
+	super._attack_info(t, info)
+	if zerus != null:
+		info["form"] = zerus_form
+
+
 func _on_attack_landed(target, amount: float) -> void:
+	if zerus != null:
+		zerus.attack_landed(self, target)
 	# Razorwire Plating on the target wounds us before our lifesteal heals.
 	if target != null and is_instance_valid(target) and target.is_champion and target.team != team \
 			and target.get("inventory") != null:
@@ -3102,6 +3156,8 @@ func _tick_item_burn(delta: float) -> void:
 
 
 func _on_any_unit_died(u, killer) -> void:
+	if zerus != null:
+		zerus.unit_died(self, u, killer)
 	if puppet:
 		# Online: the server's death message plays our puppet's fall.
 		if u == self:
@@ -3174,6 +3230,8 @@ func _clear_slow_aura() -> void:
 
 
 func _exit_tree() -> void:
+	if zerus != null:
+		zerus.clear_labels()
 	_clear_slow_aura()
 	super._exit_tree()
 
@@ -3836,7 +3894,7 @@ func start_dual_stance(a: AbilityData) -> void:
 ## stance Day's version with Night's control added (same kind) or both
 ## versions (different kinds).
 func stance_casts(a: AbilityData) -> Array:
-	var night: AbilityData = a.night_variant
+	var night: AbilityData = a.alternate_form() if a.night_variant != null else null
 	if night == null:
 		return [a]
 	if dual_time > 0.0:

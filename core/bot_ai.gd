@@ -1569,6 +1569,8 @@ func _try_summit(key: String, a: AbilityData) -> bool:
 
 
 func _try_abilities(hp_ratio: float) -> bool:
+	if champ.zerus != null:
+		return champ.zerus.bot_cast(champ, enemy)
 	var jump: AbilityData = champ.abilities.get("E")
 	if jump != null and jump.blink_land_hit and champ.can_cast("E"):
 		var pick = null

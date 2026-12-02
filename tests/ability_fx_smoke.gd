@@ -250,6 +250,8 @@ func _test_champion(d: ChampionData) -> void:
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
 			p.release_charge(aim)
+		if a.kind == "phase_change":
+			await _wait(a.delay + 0.1)
 		await _frames(3)
 		var cast_ev := _event("cast", p)
 		_check(ok and cast_ev.get("st", "") == "%s:%s" % [id, k], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
