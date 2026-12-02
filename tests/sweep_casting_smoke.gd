@@ -84,6 +84,8 @@ func _run() -> void:
 	await _check_kill_reset_proc()
 	await _start_match([load("res://data/meridian.tres")], [load("res://data/glass.tres")])
 	await _check_grounded_recast()
+	await _start_match([load("res://data/summit.tres"), load("res://data/bloom.tres")], [load("res://data/glass.tres"), load("res://data/coil.tres")])
+	await _check_axe_drop_follows()
 
 
 ## N22: a kill landed by Molten Edge, procced by Molten Breach's own hit,
@@ -154,3 +156,32 @@ func _check_grounded_recast() -> void:
 		_check(mer.can_cast("Q"), "the %s recast is ready again after Grounded" % kind)
 		mer._recast_until.erase("Q")
 		mer.abilities["Q"] = real
+
+
+
+## N44: Axe Drop strikes where Summit stands when the wind-up ends, not
+## where it started.
+func _check_axe_drop_follows() -> void:
+	print("\n== Axe Drop strikes where Summit is")
+	var summit = _champ(Game.TEAM_BLUE, "summit.tres")
+	var glass = _champ(Game.TEAM_RED, "glass.tres")
+	var coil = _champ(Game.TEAM_RED, "coil.tres")
+	_check(summit != null and glass != null and coil != null, "Voyagers spawned")
+	if summit == null or glass == null or coil == null:
+		return
+	var spot := Vector3(-4, 0, 9)
+	var moved := spot + Vector3(0, 0, 5)
+	_place(summit, spot)
+	_place(coil, spot + Vector3(1.5, 0, 0))
+	_place(glass, moved + Vector3(1.5, 0, 0))
+	for c in [glass, coil]:
+		c.hp = c.max_hp
+		c.shield = 0.0
+	summit.mana = summit.max_mana
+	summit.cooldowns["W"] = 0.0
+	_check(summit.cast("W", spot + Vector3(5, 0, 0)), "Axe Drop cast")
+	await _frames(1)
+	_place(summit, moved)
+	await _secs(0.5)
+	_check(glass.hp < glass.max_hp, "the enemy in front of Summit's new spot is hit")
+	_check(is_equal_approx(coil.hp, coil.max_hp), "the enemy at the old spot is not hit")
