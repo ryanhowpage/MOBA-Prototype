@@ -477,6 +477,15 @@ def m_haze(P, s):  # Mirage: a wavering heat-shimmer pad and a whisper of sand
     return mix(pad, sand)
 
 
+def m_smg(P, s):  # Strafe: a mag slapping home, a bolt click and brass casings tinkling down
+    slap = mix(bandpass(noise(0.03), 900, 4000) * perc(int(SR * 0.03), decay=0.006),
+               fm(np.full(int(SR * 0.05), 380.0), 1.41, 2.0) * perc(int(SR * 0.05), decay=0.012) * 0.4)
+    bolt = bandpass(noise(0.02), 2500, 8000) * perc(int(SR * 0.02), decay=0.003) * 0.7
+    brass = mix(*[at(fm(np.full(int(SR * 0.06), f), 2.76, 1.2) * perc(int(SR * 0.06), decay=0.015) * (0.22 - 0.04 * k), 0.09 + 0.045 * k + 0.01 * (k % 2))
+                  for k, f in enumerate([5200.0, 4700.0, 5600.0, 4400.0])])
+    return mix(slap, at(bolt, 0.05), brass)
+
+
 # ------------------------------------------------------------------ profiles
 # pitch: multiplies every tone; wave: base timbre; fmr: FM ratio when wave is
 # "fm"; grit: bit depth for digital crunch (0 = clean); band: noise color;
@@ -541,6 +550,7 @@ PROFILES = {
     "ansible":  dict(pitch=1.15, wave="fm", fmr=1.5, band=(2000, 8000), grit=2, tail=0.25, motif=m_entangle, mg=0.9),
     "cadence":     dict(pitch=1.2, wave="tri", band=(2500, 9000), grit=0, tail=0.35, motif=m_carrier, mg=0.9),
     "orrery":   dict(pitch=0.9, wave="fm", fmr=2.0, band=(1500, 6000), grit=0, tail=0.3, motif=m_orbits, mg=0.9),
+    "strafe":   dict(pitch=1.0, wave="square", band=(1500, 7000), grit=3, tail=0.12, motif=m_smg, mg=0.8),
 }
 
 
@@ -1308,6 +1318,119 @@ def k_molten_breach(P, d):
     return mix(drive(motor, 1.8), rush, at(shriek, 0.06), at(grind, 0.06), at(whoomp, 0.18))
 
 
+# ---- Strafe, The Double Tap: twin burst-fire SMGs. Every attack is a
+# three-round burst from one gun, alternating Right then Left; the Right gun
+# is pitched lower than the Left so the alternation reads by ear.
+
+def _smg_shot(P, f, d=0.055):
+    """One SMG round: a sharp noise crack, a pitched body thump at `f` and a
+    short mechanical tick."""
+    n = int(SR * d)
+    crack = bandpass(noise(d), 1200, 9000) * perc(n, decay=0.008)
+    body = drive(osc(sweep(f * 2.2, f, d), shape="square", pw=0.4), 1.8) * perc(n, decay=0.014) * 0.55
+    tick = highpass(noise(0.01), 5000) * perc(int(SR * 0.01), decay=0.002) * 0.4
+    return mix(crack, body, at(tick, 0.004))
+
+
+def _burst(P, f, gap=0.048, rounds=3, start=0.0, spread=1.0):
+    """A tight burst: `rounds` shots `gap` s apart, the last a hair softer."""
+    return mix(*[at(_smg_shot(P, f * (1.0 + 0.015 * k * spread)) * (1.0 - 0.08 * k), start + k * gap) for k in range(rounds)])
+
+
+GUN_RIGHT = 150.0  # Right gun: lower, heavier
+GUN_LEFT = 240.0   # Left gun: higher, snappier
+
+
+def a_strafe_right(P):  # Right gun burst (the first attack of each pair)
+    return space(_burst(P, GUN_RIGHT), P["tail"] * 0.5)
+
+
+def a_strafe_left(P):  # Left gun burst
+    return space(_burst(P, GUN_LEFT), P["tail"] * 0.5)
+
+
+def a_strafe_both(P):  # Both guns at once (Slide Step's reload, Overclock): two bursts interleaved
+    return space(mix(_burst(P, GUN_RIGHT), _burst(P, GUN_LEFT, start=0.022) * 0.9), P["tail"] * 0.55)
+
+
+def k_slide_step(P, d):
+    """Strafe's Slide Step: a boot scrape and low slide whoosh, then both
+    mags slapping home one after the other and a bolt rack."""
+    n = int(SR * d)
+    scrape = bandpass(noise(d), 800, sweep(5000, 1500, d)) * env(n, 0.005, d * 0.5, 0.3, d * 0.3) * 0.55
+    whoosh = k_dash(P, d) * 0.7
+    mag = lambda: mix(bandpass(noise(0.035), 700, 3500) * perc(int(SR * 0.035), decay=0.007),
+                      fm(np.full(int(SR * 0.05), 320.0), 1.41, 2.5) * perc(int(SR * 0.05), decay=0.012) * 0.45)
+    rack = mix(bandpass(noise(0.03), 2000, 8000) * perc(int(SR * 0.03), decay=0.005),
+               at(bandpass(noise(0.025), 2500, 9000) * perc(int(SR * 0.025), decay=0.004), 0.05)) * 0.7
+    return mix(scrape, whoosh, at(mag(), d * 0.55), at(mag(), d * 0.55 + 0.07), at(rack, d * 0.55 + 0.14))
+
+
+def k_hot_mags(P, d):
+    """Strafe's Hot Mags: two hot mags slammed in, a rising heat whine and a
+    sizzle as the barrels warm up."""
+    n = int(SR * d)
+    slam = mix(*[at(mix(bandpass(noise(0.04), 600, 3000) * perc(int(SR * 0.04), decay=0.008),
+                        fm(np.full(int(SR * 0.06), 280.0 + 60 * k), 1.41, 2.5) * perc(int(SR * 0.06), decay=0.015) * 0.5), 0.07 * k) for k in range(2)])
+    whine = lp2(osc(sweep(500, 2400, d), shape="saw"), 5000) * env(n, 0.05, d * 0.6, 0.4, d * 0.3) * 0.18
+    sizzle = bandpass(noise(d), 4000, 10000) * env(n, 0.1, d * 0.4, 0.5, d * 0.3) * 0.25
+    return mix(slam, at(mix(whine, sizzle), 0.1))
+
+
+def k_pin_down(P, d):
+    """Strafe's Pin Down: a heavy close burst (both guns, slugs) with a
+    concussive thump that shoves the target back."""
+    n = int(SR * d)
+    heavy = mix(*[at(_smg_shot(P, 110.0, 0.09) * 1.2, k * 0.06) for k in range(3)])
+    thump = drive(osc(sweep(140, 40, 0.3), shape="sine"), 3.0) * perc(int(SR * 0.3), decay=0.09) * 0.8
+    shove = lp2(noise(d), sweep(4000, 300, d)) * env(n, 0.005, d * 0.3, 0.2, d * 0.4) * 0.4
+    return mix(heavy, at(thump, 0.13), at(shove, 0.13))
+
+
+def k_overclock(P, d):
+    """Strafe's Overclock: both guns' motors spin up into a high whine, a
+    double bolt rack, then a long twin rattle as both guns open up."""
+    n = int(SR * d)
+    spin = lp2(osc(sweep(120, 1400, d * 0.5), shape="saw") + osc(sweep(180, 2100, d * 0.5), shape="square", pw=0.3) * 0.5, 5000)
+    spin = spin * env(int(SR * d * 0.5), d * 0.3, d * 0.15, 0.6, 0.05) * 0.25
+    rack = mix(bandpass(noise(0.03), 2000, 8000) * perc(int(SR * 0.03), decay=0.005),
+               at(bandpass(noise(0.03), 2500, 9000) * perc(int(SR * 0.03), decay=0.005), 0.06))
+    rattle = mix(_burst(P, GUN_RIGHT, gap=0.042, rounds=6), _burst(P, GUN_LEFT, gap=0.042, rounds=6, start=0.021) * 0.9) * 0.8
+    hold = lp2(osc(np.full(n, 1400.0), shape="saw"), 4000) * env(n, d * 0.45, 0.05, 0.5, d * 0.4) * 0.1
+    return mix(spin, hold, at(rack, d * 0.48), at(rattle, d * 0.58))
+
+
+def d_strafe(P):
+    """Strafe's death: the guns clatter to the deck and slide away, and the
+    visor's ammo counter blinks twice and goes dark at 00."""
+    d = 1.3
+    n = int(SR * d)
+    fall = V(P, sweep(440, 55, 0.7)) * env(int(SR * 0.7), 0.01, 0.35, 0.3, 0.3) * 0.35
+    clatter = mix(*[at(mix(bandpass(noise(0.05), 1500, 7000) * perc(int(SR * 0.05), decay=0.01),
+                           fm(np.full(int(SR * 0.12), f), 2.76, 2.0) * perc(int(SR * 0.12), decay=0.03) * 0.3), t)
+                    for t, f in [(0.12, 900.0), (0.2, 1250.0), (0.34, 1050.0), (0.41, 1400.0)]])
+    slide = bandpass(noise(0.4), 2000, 6000) * env(int(SR * 0.4), 0.02, 0.2, 0.3, 0.15) * 0.25
+    blink = lambda f: osc(np.full(int(SR * 0.09), f), shape="square", pw=0.5) * env(int(SR * 0.09), 0.003, 0.03, 0.7, 0.02) * 0.18
+    out = mix(fall, clatter, at(slide, 0.45), at(blink(1760.0), 0.75), at(blink(1760.0), 0.92), at(blink(880.0), 1.09))
+    return space(out[:n] if len(out) > n else out, P["tail"] + 0.15, 1.2)
+
+
+def p_tally(P):  # Strafe, Tally: a knife-scratch tick on the grip and a small bright counter chirp
+    d = 0.3
+    scratch = bandpass(noise(0.08), 3000, 9000) * env(int(SR * 0.08), 0.005, 0.05, 0.2, 0.02) * 0.4
+    m = int(SR * 0.12)
+    chirp = mix(osc(np.full(m, 1975.0), shape="square", pw=0.4) * perc(m, decay=0.04) * 0.2,
+                at(osc(np.full(m, 2637.0), shape="square", pw=0.4) * perc(m, decay=0.05) * 0.2, 0.06))
+    return space(mix(scratch, at(chirp, 0.07)), P["tail"] * 0.5)
+
+
+def p_true_shot(P):  # Strafe at 60 Tally: a Right-gun round that rings through armor
+    d = 0.35
+    n = int(SR * d)
+    ring = fm(np.full(n, 1100.0), 2.0, 1.5) * perc(n, decay=0.1) * 0.35
+    return space(mix(_smg_shot(P, GUN_RIGHT), ring), P["tail"] * 0.5)
+
+
 OWN_ABILITIES = {
     "beepis": {"R": (k_longhaul_lock, 0.8)},
     "lagrange": {"Q": (k_lockpoint, 0.7), "W": (k_coorbit, 0.6), "E": (k_mooring, 0.5), "R": (k_transfer, 1.1)},
@@ -1326,7 +1449,12 @@ OWN_ABILITIES = {
     "redshift": {"E": (k_blink, 0.38), "R": (k_light_delay, 0.9)},
     # Molten Breach: a revved saw ramming through (the rev itself is charge.py).
     "shear": {"R": (k_molten_breach, 0.75)},
+    "strafe": {"Q": (k_slide_step, 0.42), "W": (k_hot_mags, 0.55), "E": (k_pin_down, 0.55), "R": (k_overclock, 1.1)},
 }
+
+# Voyagers with their own basic attack or death sound in place of the generic one.
+OWN_ATTACK = {"strafe": a_strafe_right}
+OWN_DEATH = {"strafe": d_strafe}
 
 
 def ability(P, kind, ult=False, own=None):
@@ -1760,7 +1888,7 @@ QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "monolith_horizon_tick_3": 0.38, "monolith_horizon_tick_4": 0.42,
          "monolith_q_hum": 0.42, "beepis_passive_double_shot": 0.4, "shear_r_trail": 0.5,
          "shear_passive_molten_heal": 0.45, "shear_e_heal": 0.6, "shear_w_stun": 0.75,
-         "shear_r_breach_surge": 0.7}
+         "shear_r_breach_surge": 0.7, "strafe_passive_tally": 0.5, "strafe_passive_true_shot": 0.7}
 
 
 PASSIVES = {
@@ -1800,6 +1928,11 @@ PASSIVES = {
     "sable": {"passive_detonate": p_mark_detonate},
     "ferrite": {"passive_repel": p_repel},
     "redshift": {"passive_afterimage": p_image, "passive_image_swap": p_image_swap, "passive_image_pop": p_image_pop},
+    # Strafe's attack alternates guns: <id>_attack is the Right gun (lower),
+    # attack_left the Left gun (higher), attack_both both at once (the shot
+    # after Slide Step and every shot in Overclock).
+    "strafe": {"attack_left": a_strafe_left, "attack_both": a_strafe_both,
+               "passive_tally": p_tally, "passive_true_shot": p_true_shot},
 }
 
 
@@ -1807,7 +1940,10 @@ PASSIVES = {
 
 def read_kit(root, cid):
     """{Q: kind, W: kind, ...} and whether the attack is ranged, from data/<id>.tres."""
-    s = open(os.path.join(root, "data", cid + ".tres")).read()
+    path = os.path.join(root, "data", cid + ".tres")
+    if not os.path.exists(path):  # a Voyager still being built (its OWN_ABILITIES cover the kit)
+        return {}, True
+    s = open(path).read()
     kit = {}
     for block in re.split(r"\n\[", s):
         k = re.search(r'^key = "(\w)"', block, re.M)
@@ -1836,9 +1972,9 @@ def main():
             if want(key.lower()):
                 write(os.path.join(out, f"{cid}_{key.lower()}.wav"), ability(P, kit.get(key, "skillshot"), key == "R", OWN_ABILITIES.get(cid, {}).get(key)))
         if want("attack"):
-            write(os.path.join(out, f"{cid}_attack.wav"), attack(P, ranged))
+            write(os.path.join(out, f"{cid}_attack.wav"), OWN_ATTACK[cid](P) if cid in OWN_ATTACK else attack(P, ranged))
         if want("death"):
-            write(os.path.join(out, f"{cid}_death.wav"), death(P))
+            write(os.path.join(out, f"{cid}_death.wav"), OWN_DEATH[cid](P) if cid in OWN_DEATH else death(P))
         if want("passive"):
             for name, fn in PASSIVES.get(cid, {}).items():
                 write(os.path.join(out, f"{cid}_{name}.wav"), fn(P), QUIET.get(f"{cid}_{name}", 0.89))
