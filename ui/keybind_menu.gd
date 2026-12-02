@@ -32,7 +32,7 @@ signal closed
 const COL_DIM := Color(0.62, 0.66, 0.74)
 const COL_CHANGED := Color(1.0, 0.82, 0.35)
 const COL_UNBOUND := Color(1.0, 0.42, 0.38)
-const CAPTURE_TEXT := "Press a key..."
+const CAPTURE_TEXT := "Press A Key..."
 
 var _panel: PanelContainer
 var _scroll: ScrollContainer

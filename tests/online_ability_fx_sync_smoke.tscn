@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/online_ability_fx_sync_smoke.gd" id="1"]
+
+[node name="OnlineAbilityFxSyncSmoke" type="Node3D"]
+script = ExtResource("1")

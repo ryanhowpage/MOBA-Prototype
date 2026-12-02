@@ -116,6 +116,13 @@ func _boot() -> void:
 			n.free()
 		elif n is JungleCamp:
 			n.data = null
+	# The Relay gate arena deck: offline TeamSystems builds it, which a client
+	# doesn't run. It draws the floor, walls and exit portals and sets
+	# Game.arena_rect, which movement orders and the camera clamp to.
+	if Game.map_id != MatchSetup.MAP_SPIRE and Game.mode_rules().relay_gate:
+		var arena := RelayArena.new()
+		arena.setup(TEAM_RULES)
+		add_child(arena)
 	# A spectator is sent every unit, so team vision is worked out here with
 	# the offline rules; a player's comes from what the server sends.
 	var vision = Vision.new() if watching else ClientVision.new()
@@ -226,14 +233,22 @@ func open_leave_prompt() -> void:
 	add_child(_leave)
 
 
+var _last_render_usec := 0
+
+
 func _process(delta: float) -> void:
-	var k := 1.0 - exp(-SMOOTHING * delta)
+	var now := Time.get_ticks_usec()
+	var render_delta := delta
+	if _last_render_usec > 0 and net != null and not net.replaying:
+		render_delta = (now - _last_render_usec) / 1000000.0 * Engine.time_scale
+	_last_render_usec = now
+	var k := 1.0 - exp(-SMOOTHING * render_delta)
 	_move_player(delta)
 	_update_ping_label(delta)
 	if _clock >= 0.0:
-		_clock += delta * _rate
+		_clock += render_delta * _rate
 	var render_tick := _clock - INTERP_DELAY * _rate
-	var k_soft := 1.0 - exp(-SOFTEN * delta)
+	var k_soft := 1.0 - exp(-SOFTEN * render_delta)
 	for id in _targets:
 		var u = _units.get(id)
 		if u == null or not is_instance_valid(u) or u == player:
@@ -369,6 +384,7 @@ func _make_unit(d: Dictionary):
 		"tower":
 			u = Tower.new()
 			u.configure(team)
+			u.is_recaptured = bool(d.get("recaptured", false))
 		"fountain_turret":
 			u = FountainTurret.new()
 			u.configure(team)
@@ -400,6 +416,13 @@ func _make_unit(d: Dictionary):
 			u = MooringBuoy.new()
 			u.configure_mooring(team, null, d.max_life, d.sight, d.max_hp)
 			u.life = d.life
+		"beacon":
+			u = SignalBeacon.new()
+			u.configure(team, TEAM_RULES)
+			u.life = d.get("life", u.life)
+			u.sight_radius = d.get("sight", u.sight_radius)
+			u.max_hp = d.get("max_hp", u.max_hp)
+			u.hp = u.max_hp
 		"null_buoy":
 			var nb_item := ItemData.new()
 			nb_item.effect_params = {"sight_radius": d.sight, "hits_to_kill": d.max_hp}
@@ -592,6 +615,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u.max_hp = r[5]
 		u.hp = r[4]
 		u.shield = r[7]
+		# Puppets never tick shield_time; keep it set while a shield is up so
+		# HUD checks that gate on it (ChampionPanel's health bar) show it.
+		u.shield_time = 1.0 if u.shield > 0.0 else 0.0
 		u.alive = flags & DedicatedServer.FLAG_ALIVE != 0
 		u.targetable = flags & DedicatedServer.FLAG_TARGETABLE != 0
 		u.stun_time = 1.0 if flags & DedicatedServer.FLAG_STUNNED else 0.0
@@ -660,8 +686,10 @@ func _push_sample(id: int, tick: int, pos: Vector3) -> void:
 			return
 		if Game.flat_dist(last[1], pos) > SNAP_DISTANCE:
 			arr.clear()
-		elif tick - last[0] > 1:
-			arr.append([tick - 1, last[1]])
+		else:
+			var interval := DedicatedServer.RECORD_EVERY if net != null and net.replaying else 1
+			if tick - last[0] > interval:
+				arr.append([tick - interval, last[1]])
 	arr.append([tick, pos])
 	while arr.size() > 24:
 		arr.pop_front()
@@ -998,9 +1026,10 @@ func _on_effects(effects: Array) -> void:
 				a.delay = fx.delay
 				a.fx_style = fx.get("st", "")
 				a.visual_only = true
-				if fx.stun:
+				var area_rim: int = int(fx.get("rim", 1 if fx.stun else 0))
+				if area_rim != 0:
 					a.ability = AbilityData.new()
-					a.ability.stun_duration = 1.0
+					AbilityFx.apply_rim(a.ability, area_rim)
 				if fx.get("sa", false):
 					a.show_all = true
 					a.caster = _units.get(fx.get("src", 0))
@@ -1017,6 +1046,7 @@ func _on_effects(effects: Array) -> void:
 				f.ability.radius = fx.r
 				f.ability.delay = fx.delay
 				f.ability.duration = fx.dur
+				AbilityFx.apply_rim(f.ability, int(fx.get("rim", 0)))
 				f.fx_style = fx.get("st", "")
 				f.visual_only = true
 				add_child(f)
@@ -1163,8 +1193,8 @@ func _on_effects(effects: Array) -> void:
 				tr.visual_only = true
 				add_child(tr)
 			"mirror":
-				var known = Mirror.by_id(int(fx.get("id", 0)))
-				if known != null and known.visual_only:
+				var known = Mirror.visual_by_id(int(fx.get("id", 0)))
+				if known != null:
 					known.duration = fx.dur
 					known.refresh()
 					continue
@@ -1174,6 +1204,8 @@ func _on_effects(effects: Array) -> void:
 				m.mirror_id = int(fx.get("id", 0))
 				m.fx_style = fx.get("st", "")
 				m.caster = _units.get(fx.get("src", 0))
+				# The mirrors the server dropped to make room for this one.
+				Mirror.evict_visual(fx.get("ev", []))
 				m.visual_only = true
 				add_child(m)
 				m.global_position = Vector3(fx.x, 0.0, fx.z)
