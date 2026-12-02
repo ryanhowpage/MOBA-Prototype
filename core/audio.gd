@@ -821,18 +821,25 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 ## Zerus's passive cue `pe` on enemy `target` at `pos`. Residue only sounds
 ## when stacks are gained, never as they fade (`decay`). Crystallize's glass
 ## shatter waits for the shell to break, `dur` seconds after it forms, and is
-## skipped if the target died, went untargetable or entered stasis first
-## (the simulation skips the shatter then too). `check_fog`: offline, whether
+## skipped if the target died, went untargetable, entered stasis or went
+## out of sight first (the simulation skips the shatter then too). `check_fog`: offline, whether
 ## the player's team must see the target (online the server already checked).
 func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: bool, check_fog: bool) -> void:
 	if not enabled or (pe == "residue" and decay):
 		return
 	if pe == "crystallize" and dur > 0.0:
+		# The shatter plays where the shell is when it breaks, so it needs a
+		# live target to check then; without one it would sound at a stale spot.
+		if target == null:
+			return
 		await get_tree().create_timer(dur, false).timeout
-		if target != null:
-			if not is_instance_valid(target) or not target.alive or not target.targetable or (target.has_method("in_stasis") and target.in_stasis()):
-				return
-			pos = target.global_position
+		if not is_instance_valid(target) or not target.alive or not target.targetable or (target.has_method("in_stasis") and target.in_stasis()):
+			return
+		pos = target.global_position
+		# Online too: the server saw the shell form, but the target may have
+		# walked into fog during the wait.
+		if not _heard(target):
+			return
 	if check_fog and not _heard(target):
 		return
 	play_at("champions/zerus_passive_" + pe, pos)
