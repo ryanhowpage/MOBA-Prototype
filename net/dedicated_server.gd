@@ -2666,8 +2666,10 @@ func rpc_lobby_settings(map: String, size: int) -> void:
 	if peer_id == 0 or phase != PHASE_LOBBY:
 		return
 	if apply_lobby_settings(map, size):
-		var text := "%s changed the next match to %dv%d on %s" % [_sender_name(peer_id),
-			seats_per_team(), seats_per_team(), MatchSetup.map_title(current_map())]
+		var n := seats_per_team()
+		var size_text := ("%dv%dv%d" % [n, n, n]) if team_count() == 3 else ("%dv%d" % [n, n])
+		var text := "%s changed the next match to %s on %s" % [_sender_name(peer_id),
+			size_text, MatchSetup.map_title(current_map())]
 		for id in _peers:
 			_notice.rpc_id(id, text, DarkRelay.UI_LINE)
 
