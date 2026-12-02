@@ -149,3 +149,17 @@ func TestDevBuildCopyNotDoubled(t *testing.T) {
 		t.Fatalf("doubled build: %q", v.Status)
 	}
 }
+
+// A tester code the server rejects leaves the current channel's button as it was.
+func TestRejectedCodeKeepsButton(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	a.update(func(v *View) { v.Busy, v.CanPress, v.Button = false, true, "Play Installed" })
+	a.EnterCode("tester99")
+	v := a.View()
+	if v.Busy || !v.CanPress || !v.Bad || v.BetaUnlocked {
+		t.Fatalf("after a rejected code: %+v", v)
+	}
+}

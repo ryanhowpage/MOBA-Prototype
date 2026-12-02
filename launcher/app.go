@@ -159,7 +159,11 @@ func (a *App) EnterCode(code string) {
 		a.update(func(v *View) { v.Status, v.Bad = "That tester code isn't recognized.", true })
 		return
 	}
-	if !a.claim(nil, func(v *View) { v.Status, v.Bad, v.CanPress = "Checking the tester code...", false, false }) {
+	canPress := false
+	if !a.claim(nil, func(v *View) {
+		canPress = v.CanPress
+		v.Status, v.Bad, v.CanPress = "Checking the tester code...", false, false
+	}) {
 		return
 	}
 	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), BaseURL: a.channels["beta"].BaseURL}
@@ -169,7 +173,8 @@ func (a *App) EnterCode(code string) {
 		if !errors.Is(err, updater.ErrNotPublished) {
 			msg = sentence(err.Error())
 		}
-		a.update(func(v *View) { v.Busy, v.Status, v.Bad = false, msg, true })
+		// The picked channel didn't change: give its button back.
+		a.update(func(v *View) { v.Busy, v.CanPress, v.Status, v.Bad = false, canPress, msg, true })
 		return
 	}
 	a.mu.Lock()
