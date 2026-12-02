@@ -96,7 +96,7 @@ func _simulate(delta: float) -> void:
 
 
 static func protection(u: Unit) -> float:
-	if u is ShelterDome:
+	if not u.is_champion:
 		return 0.0
 	var cut := 0.0
 	for shell in active:
@@ -105,7 +105,11 @@ static func protection(u: Unit) -> float:
 	return cut
 
 
-func _on_death(_killer) -> void:
+func die(_killer) -> void:
+	if not alive:
+		return
+	alive = false
+	targetable = false
 	_finish(true)
 
 

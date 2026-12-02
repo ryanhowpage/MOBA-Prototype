@@ -79,7 +79,10 @@ func _ready() -> void:
 	var ending := []
 	dome.popped.connect(func(): ending.append("pop"))
 	dome.deflated.connect(func(): ending.append("deflate"))
+	var deaths := []
+	Game.unit_died.connect(func(unit, _killer): deaths.append(unit))
 	dome.take_damage(1000.0, enemy)
+	check(not deaths.has(dome), "breaking the shell emits no unit death")
 	check(ending == ["pop"] and enemy.knocked and far.knocked, "breaking the shell displaces every enemy inside")
 	enemy._tick_knock(0.5)
 	far._tick_knock(0.5)

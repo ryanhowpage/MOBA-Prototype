@@ -827,9 +827,10 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			var length: float = a.cast_range if a != null and float(a.cast_range) > 0.0 else BivouacFx.Q_LENGTH
 			var width: float = a.width if a != null and float(a.width) > 0.0 else BivouacFx.Q_WIDTH
 			if a != null and a.projectile_windup > 0.0:
+				var dir := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z).normalized()
 				u.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
 					if is_instance_valid(u) and u.is_inside_tree() and u.alive:
-						BivouacFx.foam_stream(u, aim, rec, length, width))
+						BivouacFx.foam_stream(u, u.global_position + dir, rec, length, width))
 			else:
 				BivouacFx.foam_stream(u, aim, rec, length, width)
 		"bivouac:E":

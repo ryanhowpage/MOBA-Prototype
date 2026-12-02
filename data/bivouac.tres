@@ -177,6 +177,7 @@ champion_class = "Tank"
 color_tint = Color(1, 0.960784, 0.843137, 1)
 color_mark = "stripes"
 title = "The Shelter Specialist"
+backstory = "Home sends Bivouac ahead of the ships whenever a crossing will leave people in need of shelter. At the Prime Gate, the order was to build a camp large enough for the crossing. Bivouac counted the people on both stations before deciding how many beds to lay out."
 faction = "Home"
 lore = "Home sends Bivouac first wherever people will need somewhere to sleep. Bivouac came through the Prime Gate with one order: build a camp at the gate big enough for the crossing. Bivouac built it big enough for both stations."
 description = "Protective tank. Bounce in to break up a dive, Patch the ally being focused, and Inflate a dome the whole team can fight from."
