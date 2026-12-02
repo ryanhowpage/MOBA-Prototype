@@ -761,7 +761,7 @@ func _refresh() -> void:
 		var to_pool := Shop.sell_to_pool(champ, selected_slot)
 		_sell.text = ("Sell One For %d" if selected.is_consumable() else "Sell For %d") % (Shop.sell_price(selected) - to_pool)
 		if to_pool > 0:
-			_sell.text += " (+%d to team pool)" % to_pool
+			_sell.text += " (+%d To Team Pool)" % to_pool
 		_sell.disabled = not Shop.can_sell(champ, selected_slot)
 
 

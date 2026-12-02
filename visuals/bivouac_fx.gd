@@ -204,7 +204,8 @@ static func hex_panel(radius: float, col: Color) -> Node3D:
 
 ## Bounce: a puff ring as `u` takes off, a `land_r` m landing marker at
 ## `dest` everyone can read for the `air` seconds of the hop (with the
-## caster's team band), then a dust and canvas shockwave when it lands.
+## caster's team band). The dust and canvas shockwave (landing_shock) comes
+## from the landing zone through AbilityFx.area_land(), only if it lands.
 static func bounce(u, dest: Vector3, rec: Dictionary, air := E_AIR, land_r := E_LAND, ability = null) -> void:
 	if not AbilityFx._ok(u):
 		return
@@ -217,12 +218,9 @@ static func bounce(u, dest: Vector3, rec: Dictionary, air := E_AIR, land_r := E_
 		AbilityFx.particles(start, {"tex": "smoke", "col": Color(CREAM, 0.8), "add": false, "amount": 14,
 			"life": 0.5, "once": true, "pos": Vector3(0, 0.15, 0), "ring": [0.2 * sc, 0.5 * sc], "radial": 3.0,
 			"speed": 0.6, "size": 0.32 * sc, "grow": 2.0})
-	var marker := landing_marker(dest, team, rec, air, land_r, ability)
-	if marker == null:
-		return
-	marker.get_tree().create_timer(maxf(air, 0.05), false).timeout.connect(func() -> void:
-		if Game.viewer_sees_landing(team, dest):
-			landing_shock(dest, rec, land_r))
+	# The landing shockwave is drawn by AbilityFx.area_land() when the hop's
+	# landing zone actually lands, so an interrupted hop shows none.
+	landing_marker(dest, team, rec, air, land_r, ability)
 
 
 ## The landing marker: a ring and the recipe's ground pattern, banded in

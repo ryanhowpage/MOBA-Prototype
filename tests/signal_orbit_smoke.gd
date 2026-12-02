@@ -281,7 +281,8 @@ func _test_online() -> void:
 	planets[0].queue_free()
 	await _frames(2)
 	# The client builds visual_only copies from those messages.
-	var cw := ClientWorld.new()
+	var cw := preload("res://tests/client_world_fixture.gd").new()
+	add_child(cw)
 	cw._units = ids
 	var list := []
 	for e in fx:
