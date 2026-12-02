@@ -5,8 +5,9 @@
 # DEV BUILD (channel "beta"): every push to beta/nebula-touched. While
 #   .github/launcher-publish.cfg says dev_auto_publish=false it is a dry run
 #   (export, manifest, read-only bucket check); with true it publishes.
-# Main: never from a push. Only by hand, from main, with channel=main and
-#   confirm=PUBLISH MAIN (Ryan's go-ahead, like publish-main.bat):
+# Main: by hand, from main, with channel=main and confirm=PUBLISH MAIN (Ryan's
+#   go-ahead, like publish-main.bat), or on every push to main while
+#   .github/launcher-publish.cfg says main_auto_publish=true:
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/publish-launcher.yml/dispatches \
 #     -f ref=main -f 'inputs[channel]=main' -f 'inputs[confirm]=PUBLISH MAIN'
 #
@@ -18,7 +19,7 @@ name: Publish launcher build
 
 on:
   push:
-    branches: [beta/nebula-touched]
+    branches: [beta/nebula-touched, main]
     paths-ignore:
       - "docs/**"
       - "**.md"
@@ -44,10 +45,10 @@ on:
         default: ""
 
 concurrency:
-  group: publish-launcher-${{ github.event.inputs.channel || 'beta' }}
+  group: publish-launcher-${{ github.event.inputs.channel || github.ref_name }}
   # A newer DEV push replaces a queued or running one (the manifest goes up
   # last, so a cancelled run never leaves a half build). Main never cancels.
-  cancel-in-progress: ${{ github.event.inputs.channel != 'main' }}
+  cancel-in-progress: ${{ github.event.inputs.channel != 'main' && github.ref_name != 'main' }}
 
 env:
   GODOT_VERSION: "4.7.1"
@@ -75,7 +76,15 @@ jobs:
         run: |
           set -euo pipefail
           sha=$(git rev-parse --short=7 HEAD)
-          if [ "$EVENT" = "push" ]; then
+          if [ "$EVENT" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            # Main publishes on push only while main_auto_publish=true (until
+            # Sunday 2026-12-06, LIVE keeps matching DEV); otherwise by hand.
+            if ! grep -qx 'main_auto_publish=true' .github/launcher-publish.cfg; then
+              echo "::notice::main_auto_publish is off; main publishes only by hand."
+              echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            channel=main; mode=publish; IN_CONFIRM="PUBLISH MAIN"
+          elif [ "$EVENT" = "push" ]; then
             channel=beta
             if grep -qx 'dev_auto_publish=true' .github/launcher-publish.cfg; then mode=publish; else mode=dry-run; fi
           else
@@ -108,6 +117,7 @@ jobs:
           echo "::notice::$channel $version: $mode"
 
       - name: Cache Godot and its Windows export templates
+        if: steps.plan.outputs.skip != 'true'
         id: godot-cache
         uses: actions/cache@v4
         with:
@@ -115,7 +125,7 @@ jobs:
           key: godot-${{ env.GODOT_VERSION }}-windows-template-v2
 
       - name: Download Godot ${{ env.GODOT_VERSION }}
-        if: steps.godot-cache.outputs.cache-hit != 'true'
+        if: steps.plan.outputs.skip != 'true' && steps.godot-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p ~/godot/templates
@@ -134,12 +144,14 @@ jobs:
           ls -l ~/godot ~/godot/templates
 
       - name: Install the export templates
+        if: steps.plan.outputs.skip != 'true'
         run: |
           dir="$(cygpath -u "$APPDATA")/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$dir"
           cp ~/godot/templates/* "$dir/"
 
       - name: Bundle feedback.cfg (bug reports)
+        if: steps.plan.outputs.skip != 'true'
         env:
           FEEDBACK_CFG: ${{ secrets.RELAY_FEEDBACK_CFG }}
         run: |
@@ -152,6 +164,7 @@ jobs:
           fi
 
       - name: Export the ${{ steps.plan.outputs.preset }} client
+        if: steps.plan.outputs.skip != 'true'
         env:
           PRESET: ${{ steps.plan.outputs.preset }}
           OUT: ${{ steps.plan.outputs.out }}
@@ -173,6 +186,7 @@ jobs:
           retention-days: 3
 
       - name: Publish to the launcher (${{ steps.plan.outputs.channel }}, ${{ steps.plan.outputs.mode }})
+        if: steps.plan.outputs.skip != 'true'
         env:
           RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
           RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
