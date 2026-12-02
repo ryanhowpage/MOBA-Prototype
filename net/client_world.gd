@@ -111,6 +111,13 @@ func _boot() -> void:
 			n.free()
 		elif n is JungleCamp:
 			n.data = null
+	# The Relay gate arena deck: offline TeamSystems builds it, which a client
+	# doesn't run. It draws the floor, walls and exit portals and sets
+	# Game.arena_rect, which movement orders and the camera clamp to.
+	if Game.map_id != MatchSetup.MAP_SPIRE and Game.mode_rules().relay_gate:
+		var arena := RelayArena.new()
+		arena.setup(TEAM_RULES)
+		add_child(arena)
 	# A spectator is sent every unit, so team vision is worked out here with
 	# the offline rules; a player's comes from what the server sends.
 	var vision = Vision.new() if watching else ClientVision.new()
