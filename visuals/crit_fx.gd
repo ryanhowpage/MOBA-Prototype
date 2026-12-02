@@ -19,7 +19,8 @@ static func pop(ev: Dictionary) -> void:
 	if u == null or not is_instance_valid(u) or not u.is_inside_tree():
 		return
 	var me = Game.player
-	if me != null and is_instance_valid(me) and not Game.can_see(me.team, u):
+	var team := Game.viewer_team()
+	if team >= 0 and not Game.can_see(team, u):
 		return
 	var spell := int(ev.get("ck", Crits.ATTACK)) == Crits.SPELL
 	var col: Color = DarkRelay.CRIT_SPELL if spell else DarkRelay.CRIT_ATTACK

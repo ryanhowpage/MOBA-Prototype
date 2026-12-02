@@ -1603,6 +1603,9 @@ func _describe(u) -> Dictionary:
 		d.kind = "fountain_turret"
 	elif u is Tower:
 		d.kind = "tower"
+		if u.is_recaptured:
+			# Brought back at a ruin: not counted in the top bar's tower pips.
+			d.recaptured = true
 	elif u is CoreStructure:
 		d.kind = "core"
 	elif u is SalvageDrone:
@@ -2116,7 +2119,7 @@ func _collect_effects() -> Array:
 			# Photon's mirrors show to both teams (counterplay); a refresh
 			# re-sends the same id and the client restarts its copy.
 			fx = {"k": "mirror", "team": n.team, "x": pos.x, "z": pos.z, "id": n.mirror_id,
-				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster)}
+				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster), "ev": n.evicted_ids}
 			out.append({"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 			continue
 		elif n is LightBeam:
@@ -2663,8 +2666,10 @@ func rpc_lobby_settings(map: String, size: int) -> void:
 	if peer_id == 0 or phase != PHASE_LOBBY:
 		return
 	if apply_lobby_settings(map, size):
-		var text := "%s changed the next match to %dv%d on %s" % [_sender_name(peer_id),
-			seats_per_team(), seats_per_team(), MatchSetup.map_title(current_map())]
+		var n := seats_per_team()
+		var size_text := ("%dv%dv%d" % [n, n, n]) if team_count() == 3 else ("%dv%d" % [n, n])
+		var text := "%s changed the next match to %s on %s" % [_sender_name(peer_id),
+			size_text, MatchSetup.map_title(current_map())]
 		for id in _peers:
 			_notice.rpc_id(id, text, DarkRelay.UI_LINE)
 

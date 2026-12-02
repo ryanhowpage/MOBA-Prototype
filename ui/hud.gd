@@ -470,7 +470,7 @@ func _relic_text() -> String:
 	var s := "Relic: %s %s" % [r.display_name, ["I", "II", "III"][clampi(champ.relic_tier - 1, 0, 2)]]
 	if r.active:
 		var left: float = champ.relic_ready_at - Game.match_time
-		s += "   5: %s" % ("ready" if left <= 0.0 else "%d s" % ceili(left))
+		s += "   %s: %s" % [_k("relic_active"), "ready" if left <= 0.0 else "%d s" % ceili(left)]
 	return s + "\n" + r.text_at(champ.relic_tier)
 
 
