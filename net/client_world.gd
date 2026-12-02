@@ -253,6 +253,12 @@ func _process(delta: float) -> void:
 			# (the scoreboard and spectator HUD show it).
 			if not Game.is_eliminated(u.team) and not Game.paused:
 				u.respawn_left = maxf(0.0, u.respawn_left - delta)
+				# An enemy respawning in our fog gets no snapshot to say so:
+				# count it alive again (fog still hides it until it's seen).
+				if u.respawn_left <= 0.0 and not Game.spectating and u.team != net.my_team \
+						and not u.get_meta("net_seen", true):
+					u.alive = true
+					u.hp = u.max_hp
 		elif u is Champion and u.recall_left > 0.0:
 			# Puppets don't simulate: count recall down here between updates,
 			# held above 0 until the snapshot clears the recalling flag.
@@ -1338,6 +1344,9 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 		# from the same rules the server uses; ours comes in the private state.
 		victim.alive = false
 		victim.hp = 0.0
+		# Whether we watched it die: an enemy that dies in our fog keeps its
+		# body hidden (no death animation where we last saw it).
+		victim.set_meta("net_died_seen", victim.team == net.my_team or Game.spectating or victim.get_meta("net_seen", true))
 		if victim != player:
 			var mr := Game.mode_rules()
 			victim.respawn_left = mr.respawn_base + mr.respawn_per_level * victim.level

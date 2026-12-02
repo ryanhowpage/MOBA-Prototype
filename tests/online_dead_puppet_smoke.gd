@@ -42,6 +42,7 @@ func _ready() -> void:
 	client._targets[2] = ally.global_position
 	check(enemy.alive and ally.alive, "both puppets start alive")
 	# The server sends the death, then drops the enemy from our view.
+	enemy.set_meta("net_seen", true)  # in sight, as _on_spawned leaves it
 	client._on_died(1, 2, 0)
 	client._on_gone(PackedInt32Array([1]))
 	check(not enemy.alive, "the dead enemy's puppet is marked dead")
@@ -56,6 +57,21 @@ func _ready() -> void:
 	Game.player = ally
 	enemy._process(0.016)
 	check(enemy.is_dying() and enemy.visible, "the dying enemy stays visible in our fog until its animation ends")
+	# An enemy that dies in our fog: no body pops up where we last saw it.
+	var hidden := spawn("glass", 1, Vector3(9, 0, 0))
+	client._units[3] = hidden
+	client._targets[3] = hidden.global_position
+	client._on_gone(PackedInt32Array([3]))
+	client._on_died(3, 2, 0)
+	hidden._process(0.016)
+	check(not hidden.is_dying() and not Game.can_see(ally.team, hidden) and not hidden.visible,
+		"an enemy that dies in our fog stays hidden (no death animation at its last spot)")
+	# It respawns in our fog: no snapshot comes, so the timer brings it back.
+	client._process(hidden.respawn_left + 1.0)
+	check(hidden.alive and hidden.respawn_left == 0.0, "an enemy that respawns in our fog counts as alive again")
+	check(not Game.can_see(ally.team, hidden), "and stays hidden until it's seen")
+	client._units.erase(3)
+	hidden.free()
 	Game.player = null
 	Game.vision = null
 	vision.free()

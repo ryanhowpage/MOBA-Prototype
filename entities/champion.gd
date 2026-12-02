@@ -3346,7 +3346,7 @@ func _on_any_unit_died(u, killer) -> void:
 		zerus.unit_died(self, u, killer)
 	if puppet:
 		# Online: the server's death message plays our puppet's fall.
-		if u == self:
+		if u == self and get_meta("net_died_seen", true):
 			_start_death_anim()
 		return
 	_kill_reset_check(u, killer)
