@@ -853,7 +853,9 @@ func _build(id: String) -> Node3D:
 			# trail is left where he took off.
 			_emit(n, {"tex": "smoke", "col": Color(c.darkened(0.5), 0.5), "ring": [0.3 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0),
 				"amount": 10, "life": 0.9, "speed": 1.2, "dir": Vector3.UP, "spread": 25.0, "size": 0.6, "grow": 1.5})
-			n.add_child(Launch.new())
+			# Summit animates the complete ascent and landing in its own model.
+			if FxCatalog.champion_id(unit) != "summit":
+				n.add_child(Launch.new())
 		"flaring":
 			# Perihelion's Heat Flare: a ring of fire as wide as the burn,
 			# with embers boiling off her.

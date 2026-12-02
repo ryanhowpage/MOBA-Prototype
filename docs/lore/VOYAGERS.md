@@ -832,6 +832,18 @@ Wane now sees the dark as light and charts routes no instrument can find. Halcyo
 
 **Ties:** Shares the dark with Solstice; Hush's silence follows Wane's shadow.
 
+## Summit, The Highpoint Surveyor
+
+Home sends Summit up the tallest peak of every new world to plant the beacon the ships land on. At the Prime Gate there was no peak, so Summit made the high ground the only way left: by coming down on it.
+
+Before a Home ship can land on a new world, someone has to carry its beacon to the highest point. Summit climbs ahead of the landing party with the beacon strapped to a pack and an axe in hand. At the Prime Gate there was no peak to climb. Summit took the beacon up anyway and marked the landing site on the way down.
+
+Lead an engagement from high ground. Aim Rockfall's core, bound onto a diver, or drop onto a distant backline.
+
+When you drop below 40% health, drop your outer pack: gain a shield of 150 (+8% max health) for 4 s, 20% move speed for 3 s and 250% increased health regeneration for 5 s (90 s cooldown).
+
+Rockfall: A delayed rockfall stuns in its core and slows around it. Axe Drop: Slam a rectangle in front of you. Bound: Leap and stun enemies where you land. Peak Drop: Vanish, then drop onto the marked circle and knock enemies up.
+
 ## Epoch — The Master Clock
 
 Before Home launched anything, someone had to say what time it was. Epoch kept the master clock: the caesium core that every Home launch, every burn and every Home ship set itself by. In the corridor, time slips. Ships drift out of step, signals arrive late, and every station keeps its own hour. Epoch came out to keep Home on one clock, carrying the core in her chest. She found she could set a clock on anything, and anything running on her time strikes when she says it does.

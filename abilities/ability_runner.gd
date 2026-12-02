@@ -48,21 +48,25 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		Game.synergies.on_ability_hit(src, target)
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
-	var amount := damage_against(base, target, a)
+	var control_leap := a != null and a.leap_seconds > 0.0 and not a.deals_damage()
+	var amount := 0.0 if control_leap else damage_against(base, target, a)
 	var kinetic := a != null and a.attack_crit
 	var crit := base > 0.0 and (Crits.roll_attack(src, target) if kinetic else Crits.roll_spell(src, target))
 	if crit:
 		amount *= Crits.attack_mult(src) if kinetic else Crits.spell_mult(src)
 	# An amplified caster (Amplifier Array) adds its bonus to every ability hit.
-	if src != null and src.has_method("amplify_bonus"):
+	if not control_leap and src != null and src.has_method("amplify_bonus"):
 		amount += src.amplify_bonus()
 	Unit.pending_crit = (Crits.ATTACK if kinetic else Crits.SPELL) if crit else Crits.NONE
 	var was_source = Unit.pending_source
 	if a != null:
 		Unit.pending_source = a
+	var parry_before: float = target.parry_time
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
+	if control_leap and parry_before > 0.0 and target.parry_time == 0.0:
+		return
 	if not is_instance_valid(target) or not target.is_proc_target(true):
 		return
 	# Strike the Hour already emitted its target-scoped strike visual.
@@ -495,12 +499,6 @@ static func _engage_land(caster, a: AbilityData) -> void:
 			amt += a.bonus_hp_ratio * caster.bonus_health()
 		caster.grant_shield(amt, maxf(a.duration, 1.0), caster)
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
-	if a.leap_seconds > 0.0 and not a.deals_damage():
-		for e in Game.enemies_of(caster.team):
-			if e.is_proc_target() and Game.flat_dist(e.global_position, caster.global_position) <= a.radius + e.radius:
-				apply_on_hit(e, a)
-				e.mark_cc(caster, a.stun_duration, true)
-		return
 	var zone := AreaEffect.new()
 	zone.setup(caster, scaled_damage(caster, a), a.radius, 0.0, a)
 	Game.world.add_child(zone)

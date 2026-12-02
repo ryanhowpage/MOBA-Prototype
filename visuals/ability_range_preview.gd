@@ -51,10 +51,10 @@ func _build() -> void:
 		add_child(_ring(reach, COL_RANGE, 0.05))
 	_shape = Node3D.new()
 	add_child(_shape)
-	if a.kind == "cone":
+	if a.kind == "cone" and a.rectangle_width <= 0.0:
 		_shape.add_child(_fan(reach, a.cone_angle))
-	elif a.kind in LINE_KINDS:
-		var w := maxf(a.width, 0.4)
+	elif a.kind in LINE_KINDS or a.rectangle_width > 0.0:
+		var w := a.rectangle_width if a.rectangle_width > 0.0 else maxf(a.width, 0.4)
 		var strip := _plane(Vector2(w, reach))
 		strip.position = Vector3(0, 0, reach * 0.5)
 		_shape.add_child(strip)

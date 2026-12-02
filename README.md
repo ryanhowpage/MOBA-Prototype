@@ -107,7 +107,7 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Readability check (optional):** `godot --path . res://tests/readability_screenshot.tscn -- /tmp/shots` saves `xray.png` (your Voyager behind your own tower shows as a team-colored silhouette), `crowd.png` (Voyager name plates draw above minion health bars) and `zoomed_out.png` (plates keep a readable size at the farthest zoom). It needs a window.
 
-**Voyager colors test (optional):** `godot --headless --path . res://tests/voyager_colors_smoke.tscn` checks every Voyager can be told apart on cards: each has a color and a pattern mark (solid, stripes, chevrons, dots, checks or waves), two Voyagers with the same mark need clearly different colors, and the card color matches the Voyager's spell colors. About twelve hue families times six marks leaves room for more than 66 Voyagers.
+**Voyager colors test (optional):** `godot --headless --path . res://tests/voyager_colors_smoke.tscn` checks every Voyager can be told apart on cards: each has a color and a pattern mark (solid, stripes, chevrons, dots, checks, waves or peaks), two Voyagers with the same mark need clearly different colors, and the card color matches the Voyager's spell colors. About twelve hue families times seven marks leaves room for more than 66 Voyagers.
 
 **Model showcase (optional):** `godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=beepis,regolith,lumen` renders Voyager models (leave out `names=` for all of them) on both teams and in every animation state, writes `lineup.png` and `poses.png` to `out`, and quits. It needs a window, so it doesn't run with `--headless`.
 
@@ -410,6 +410,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Ballast | Tank (melee) | Drifter | Heave: dash in, hits where you land; slows | Ballast Plating: shield yourself, root enemies nearby | Dead Weight: lingering zone around you that slows |
 | Bloom | Enchanter | Kestrel | Graft: heal an ally | Spore Cloud: lingering zone that slows | Bark Weave: shield an ally |
 | Breach | Engage (melee) | Kestrel | Breaching Charge: dash in, hits where you land; stuns | Shockwave: knock nearby enemies away | Assault Plating: shield yourself |
+| Summit | Engage (melee) | Home | Rockfall (stun the core, slow the outer ring) | Axe Drop (frontal slam) | Bound (leap and stun) |
 | Bivouac | Tank (melee) | Home | Burst Seal: foam line that hits every enemy in it; slows | Patch: shield an ally (or yourself) | Bounce: leap in, knocks up enemies where you land |
 | Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Lockdown: lingering zone that slows |
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |

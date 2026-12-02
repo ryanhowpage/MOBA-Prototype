@@ -134,7 +134,7 @@ func _passive_tooltip() -> String:
 	if p.effect != "stats" and p.effect != "cooldown_refund" and p.amount_for(champ) > 0.0:
 		lines.append("Now: %d" % int(p.amount_for(champ)))
 	if p.cooldown > 0.0:
-		lines.append("Cooldown %.0fs" % p.cooldown)
+		lines.append("Cooldown %.0fs" % champ.passive_value("cooldown"))
 	if p.effect == "twin_rhythm":
 		lines.append("Tally %d/%d (+%.1f KIN, +%.1f%% attack speed). Next gun: %s." % [champ.strafe_tally, p.tally_cap, champ.strafe_tally * p.tally_kin, champ.strafe_tally * p.tally_as * 100.0, StrafeKit.next_gun(champ).capitalize()])
 		lines.append("Right: +%d%% KIN. Left: %d%% shred, up to %d stacks for %s s." % [roundi(champ.passive_value("right_kin") * 100), roundi(p.shred_pct * 100), int(champ.passive_value("shred_max_stacks")), str(p.duration)])
@@ -256,8 +256,9 @@ func _draw_passive(font: Font) -> void:
 		_text(font, Vector2(r.position.x + 2, r.position.y + (r.size.y - name_h) / 2.0 + 14), p.display_name, 10, COL_TEXT, r.size.x - 4, HORIZONTAL_ALIGNMENT_CENTER, true)
 	var left: float = champ.passive_cooldown_left
 	var border := COL_PASSIVE
-	if left > 0.0 and p.cooldown > 0.0:
-		var shade_h: float = r.size.y * clampf(left / p.cooldown, 0.0, 1.0)
+	var cooldown: float = champ.passive_value("cooldown")
+	if left > 0.0 and cooldown > 0.0:
+		var shade_h: float = r.size.y * clampf(left / cooldown, 0.0, 1.0)
 		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.65))
 		_text(font, Vector2(r.position.x, r.position.y + 40), str(int(ceilf(left))), 18, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		border = Color(0.35, 0.37, 0.42)

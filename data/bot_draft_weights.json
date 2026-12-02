@@ -2843,6 +2843,7 @@
 		"beepis": 0.2326,
 		"bloom": -0.0472,
 		"breach": -0.0094,
+		"summit": 0.0,
 		"bivouac": 0.0,
 		"bulkhead": -0.0349,
 		"cadence": -0.0625,
