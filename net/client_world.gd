@@ -1156,6 +1156,8 @@ func _on_effects(effects: Array) -> void:
 				m.mirror_id = int(fx.get("id", 0))
 				m.fx_style = fx.get("st", "")
 				m.caster = _units.get(fx.get("src", 0))
+				# The server dropped the caster's oldest mirror to make room.
+				Mirror.evict_visual(m.caster, int(fx.get("max", 0)))
 				m.visual_only = true
 				add_child(m)
 				m.global_position = Vector3(fx.x, 0.0, fx.z)

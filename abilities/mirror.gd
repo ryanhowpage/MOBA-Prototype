@@ -25,6 +25,10 @@ var fx_style := ""
 var visual_only := false
 ## Server-unique id, sent online so a refresh finds the client's copy.
 var mirror_id := 0
+## How many mirrors its caster may keep at once when this one was set (0 =
+## unknown). Sent online so a client drops its oldest copy the way the
+## server's place() drops the real one.
+var max_count := 0
 var _time := 0.0
 var _root: Node3D
 var _panel: Node3D
@@ -95,6 +99,21 @@ func ground() -> Vector3:
 	return Vector3(global_position.x, 0.0, global_position.z)
 
 
+## Online client: before adding a visual copy for `c` whose server mirror
+## allows `max_count` at once, frees `c`'s oldest visual copies so the new one
+## fits, as place() does on the server (no removal message is sent).
+static func evict_visual(c, max_count: int) -> void:
+	if c == null or max_count <= 0:
+		return
+	var mine := []
+	for m in all:
+		if is_instance_valid(m) and not m.is_queued_for_deletion() and m.visual_only and m.caster == c:
+			mine.append(m)
+	mine.sort_custom(func(a, b): return a.mirror_id < b.mirror_id)
+	while mine.size() >= max_count:
+		mine.pop_front().queue_free()
+
+
 # ------------------------------------------------------------ queries
 
 ## `c`'s standing mirrors (not visual copies), oldest first.
@@ -153,6 +172,7 @@ static func place(c, pos: Vector3, life: float, max_count: int, style := "") -> 
 	m.team = c.team
 	m.duration = life
 	m.fx_style = style
+	m.max_count = maxi(max_count, 1)
 	Game.world.add_child(m)
 	m.global_position = Game.clamp_to_map(Vector3(pos.x, 0.0, pos.z))
 	return m
