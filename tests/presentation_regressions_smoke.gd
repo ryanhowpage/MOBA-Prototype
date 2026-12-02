@@ -1,5 +1,13 @@
 extends Node3D
 
+# Capture dispatch before mixer limits, distance culling or headless audio.
+class AudioProbe extends "res://core/audio.gd":
+	var sounds: Array[String] = []
+
+	func play_at(sound: String, _pos: Vector3, _volume_db := 0.0, _mix_key := "") -> AudioStreamPlayer3D:
+		sounds.append(sound)
+		return null
+
 var failures := 0
 
 func check(ok: bool, label: String) -> void:
@@ -15,6 +23,44 @@ func spawn(id: String, team: int) -> Champion:
 
 func _ready() -> void:
 	_run.call_deferred()
+
+func check_spectator_cues(enemy: Champion, ally: Champion) -> void:
+	var probe := AudioProbe.new()
+	var cases := [
+		[{"e": "passive", "st": "passive:epoch", "pe": "clock", "tgt": enemy}, "champions/epoch_passive_clock"],
+		[{"e": "passive", "st": "passive:epoch", "pe": "strike"}, "champions/epoch_passive_strike_1"],
+		[{"e": "shelter_end", "st": "r_pop", "unit": enemy}, "champions/bivouac_r_pop"],
+		[{"e": "passive", "st": "passive:zerus", "pe": "residue", "tgt": enemy}, "champions/zerus_passive_residue"],
+		[{"e": "passive", "st": "passive:zerus", "pe": "execute"}, "champions/zerus_passive_execute"],
+		[{"e": "monolith_cue", "st": "q_hum"}, "champions/monolith_q_hum"],
+		[{"e": "creep_died"}, "minion_death"],
+	]
+	for pair in cases:
+		var ev: Dictionary = pair[0]
+		ev.x = ally.global_position.x + 1000.0
+		ev.z = ally.global_position.z
+		probe.sounds.clear()
+		Game.spectate_team = ally.team
+		probe.play_net_event(ev)
+		check(probe.sounds.is_empty(), "team fog mutes " + pair[1])
+		Game.spectate_team = -1
+		probe.play_net_event(ev)
+		check(probe.sounds == [pair[1]], "all-team spectator hears " + pair[1])
+		Game.spectate_team = ally.team
+		ev.x = ally.global_position.x
+		enemy.set_meta("net_seen", true)
+		probe.sounds.clear()
+		probe.play_net_event(ev)
+		check(probe.sounds == [pair[1]], "team spectator hears visible " + pair[1])
+		enemy.set_meta("net_seen", false)
+	probe.free()
+	var before := get_tree().get_node_count_in_group("crit_fx")
+	CritFx.pop({"unit": enemy})
+	check(get_tree().get_node_count_in_group("crit_fx") == before, "team fog hides crit effects")
+	enemy.set_meta("net_seen", true)
+	CritFx.pop({"unit": enemy})
+	check(get_tree().get_node_count_in_group("crit_fx") == before + 1, "visible crit creates an effect")
+	enemy.set_meta("net_seen", false)
 
 func _run() -> void:
 	Game.reset()
@@ -59,6 +105,7 @@ func _run() -> void:
 	strafe.set_meta("net_seen", false)
 	check(AbilityFx.is_hostile(0) and not AbilityFx.is_hostile(1), "spectator zone hostility follows team")
 	check(not Audio._heard(strafe), "team spectator cannot hear unseen enemies")
+	check_spectator_cues(strafe, mirage)
 	var last := LastSeen.new()
 	add_child(last)
 	LastSeen.ghosts.append({"unit": strafe})

@@ -822,24 +822,29 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
+	var event_pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
 	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
-		# The server checks visibility at the clock even when the caster is gone.
-		_play_epoch_clock(ev.pe, Vector3(ev.x, 0.0, ev.z), ev)
+		if _heard_at(ev.get("tgt"), event_pos):
+			_play_epoch_clock(ev.pe, event_pos, ev)
 		return
 	if ev.get("e") == "shelter_end":
-		play_at("champions/bivouac_" + str(ev.st), Vector3(ev.x, 0.0, ev.z))
+		if _heard_at(ev.get("unit"), event_pos):
+			play_at("champions/bivouac_" + str(ev.st), event_pos)
 		return
 	if ZerusFx.is_target_passive(ev):
-		play_at("champions/zerus_passive_" + str(ev.pe), Vector3(ev.x, 0.0, ev.z))
+		var target = ev.get("tgt")
+		# If the target puppet has despawned, use sight at the event instead.
+		var heard := _heard(target) if is_instance_valid(target) else _heard_at(null, event_pos)
+		if heard:
+			play_at("champions/zerus_passive_" + str(ev.pe), event_pos)
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
-		# The server checked visibility at the well. The caster may have no local puppet.
-		play_at("champions/monolith_q_hum", Vector3(ev.x, 0.0, ev.z))
+		if _heard_at(ev.get("unit"), event_pos):
+			play_at("champions/monolith_q_hum", event_pos)
 		return
-	if ev.get("e", "") == "creep_died":
-		# A lane minion died where we can see (the server only sends it then);
-		# its puppet may already be gone.
-		play_at("minion_death", Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))))
+	if ev.get("e") == "creep_died":
+		if _heard_at(null, event_pos):
+			play_at("minion_death", event_pos)
 		return
 	var u = ev.get("unit")
 	if u == null or not is_instance_valid(u):
