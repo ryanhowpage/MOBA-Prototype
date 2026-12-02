@@ -18,6 +18,7 @@ func _ready() -> void:
 	_test_all_bots_5v5()
 	_test_humans_5v5()
 	_test_timeouts()
+	_test_tournament_ban_timeout()
 	_test_leave_mid_turn()
 	_test_three_teams()
 	_test_double_turn()
@@ -153,6 +154,19 @@ func _test_humans_5v5() -> void:
 	_check(d.is_done(), "the rest of the draft finishes")
 	_check(d.seats[1][2].pick == _pool[4], "a timed-out human gets their hovered Voyager")
 	_check(_all_unique(d), "no Voyager appears twice")
+
+
+func _test_tournament_ban_timeout() -> void:
+	var d := Draft.new()
+	d.tournament = true
+	d.setup(_rules, 2, 5, _pool, 0, 1234)
+	d.set_human(0, 0, true, 10)
+	d.set_human(1, 0, true, 11)
+	d.start()
+	_check(d.lock(0, 0, _pool[0]) == "", "first tournament ban locks")
+	d.hover(1, 0, _pool[0])
+	d.tick(_rules.tournament_ban_time + 0.1)
+	_check(not d.bans[1].has(_pool[0]), "timeout skips an opposing tournament ban")
 
 
 func _test_timeouts() -> void:

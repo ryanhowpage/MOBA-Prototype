@@ -2075,6 +2075,9 @@ func _collect_effects() -> Array:
 				# Built things show to both teams (counterplay).
 				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 				continue
+			if is_instance_valid(n.target):
+				out.append({"team": team, "x": pos.x, "z": pos.z, "unit": n.target, "fx": fx})
+				continue
 		elif n is Pickup:
 			# Crates and debris: drawn by a visual_only Pickup on the client,
 			# removed by its "pickup" effect events (take / pull).

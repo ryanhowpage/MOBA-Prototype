@@ -10,6 +10,17 @@ func is_visible_to(team: int, u) -> bool:
 	return u.team == team or u.get_meta("net_seen", true)
 
 
+func point_seen(team: int, pos: Vector2) -> bool:
+	var blockers := SightBlockers.current()
+	var cloud := blockers.cloud_at(pos)
+	for source in sight_sources(team):
+		var origin := Vector2(source.global_position.x, source.global_position.z)
+		if origin.distance_to(pos) <= source.effective_sight() and Vision.clear_line(blockers,
+				origin, source.radius, source.is_structure, source.true_sight, blockers.cloud_at(origin), pos, 0.0, cloud):
+			return true
+	return false
+
+
 ## Units on `team` that currently reveal the fog (for drawing it).
 func sight_sources(team: int) -> Array:
 	var out := []
