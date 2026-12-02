@@ -97,7 +97,7 @@ func _tick() -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if blind:
 		for e in Game.enemies_of(team):
-			if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward:
+			if not is_instance_valid(e) or not e.alive or not e.is_proc_target():
 				continue
 			var d := Game.flat_dist(e.global_position, global_position)
 			if d > radius:

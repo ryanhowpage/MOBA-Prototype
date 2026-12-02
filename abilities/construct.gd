@@ -251,7 +251,7 @@ func _flock_pass() -> void:
 func _raise_ring() -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	for e in Game.enemies_of(team):
-		if e.is_structure or e.is_ward or not e.alive:
+		if not e.is_proc_target() or not e.alive:
 			continue
 		var to: Vector3 = e.global_position - global_position
 		to.y = 0.0
@@ -271,7 +271,7 @@ func _finish() -> void:
 	if kind == "star" and not visual_only and ability != null and ability.stun_duration > 0.0:
 		var src = caster if (caster != null and is_instance_valid(caster)) else null
 		for e in Game.enemies_of(team):
-			if e.is_structure or e.is_ward or not e.alive:
+			if not e.is_proc_target() or not e.alive:
 				continue
 			if Game.flat_dist(e.global_position, global_position) <= ability.radius + e.radius:
 				e.apply_stun(ability.stun_duration)

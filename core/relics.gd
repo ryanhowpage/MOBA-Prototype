@@ -116,7 +116,7 @@ static func on_ability_hit(caster, target, a: AbilityData) -> void:
 ## `champ` released an attack at `target` (Railcharge counts them).
 static func on_attack(champ, target) -> void:
 	var t := _tier_of(champ, "railcharge")
-	if t <= 0 or target == null or not is_instance_valid(target) or target.is_structure:
+	if t <= 0 or not is_instance_valid(target) or target.is_structure or not target.is_proc_target(true):
 		return
 	champ.relic_counter += 1
 	if champ.relic_counter < 5:
