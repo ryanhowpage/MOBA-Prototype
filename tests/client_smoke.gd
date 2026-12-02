@@ -578,8 +578,15 @@ func _test_predicted_windup(me) -> void:
 	if foe != null:
 		me.order_attack(foe)
 		var waited := 0.0
+		var reordered := 0.0
 		while is_instance_valid(foe) and foe.alive and not me.in_attack_range(foe) and waited < 12.0:
-			me.order_attack(foe)
+			# Re-give the order a few times a second, as a player clicking
+			# would. Every frame (thousands a second headless) emptied the
+			# server's order allowance (ORDER_RATE), and the stop and the
+			# dash test's moves that came next were dropped on slow machines.
+			if waited - reordered >= 0.25:
+				me.order_attack(foe)
+				reordered = waited
 			await get_tree().process_frame
 			waited += get_process_delta_time()
 		if is_instance_valid(foe) and foe.alive and me.in_attack_range(foe):
