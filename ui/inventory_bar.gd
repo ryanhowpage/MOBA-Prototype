@@ -203,17 +203,17 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 			tip += "\n" + it.identity
 		if active_index >= 0:
 			var key_name: String = _active_key(active_index) if active_index < ACTIVE_KEYS.size() else "?"
-			tip += "\nActive (%s or %s): %s" % [Keybinds.label(_slot_action(slot)), key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
+			tip += "\nActive (%s or %s): %s" % [Hud._k(_slot_action(slot)), key_name, "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
 	if consumable:
 		_show_stack(s, inv, it, slot)
 		if tip_shown:
-			tip += "\n%d / %d   %s: %s\n%s" % [inv.count_at(slot), it.max_stack, Keybinds.label(_slot_action(slot)), consumable_verb(it), it.restore_text()]
+			tip += "\n%d / %d   %s: %s\n%s" % [inv.count_at(slot), it.max_stack, Hud._k(_slot_action(slot)), consumable_verb(it), it.restore_text()]
 			if inv.restore_left(it.id) > 0.0:
 				tip += "\nRestoring: %d s left" % int(ceilf(inv.restore_left(it.id)))
 	elif slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
 		_show_ward_charges(s, inv, it)
 		if tip_shown:
-			tip += "\nCharges %d / %d  (%s %s at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0)), Keybinds.label("place_ward"), "sweeps" if it.effect == "sweeper" else "places a ward"]
+			tip += "\nCharges %d / %d  (%s %s at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0)), Hud._k("place_ward"), "sweeps" if it.effect == "sweeper" else "places a ward"]
 			if inv.ward_charges < int(it.param("charges", 2.0)):
 				tip += "\nNext charge in %d s" % int(ceilf(inv.ward_recharge_left))
 	elif it.effect == "utility_quest":

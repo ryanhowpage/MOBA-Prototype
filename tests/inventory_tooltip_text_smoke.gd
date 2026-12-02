@@ -34,5 +34,8 @@ func _run() -> void:
 		if it.is_consumable() and it.effect != "restore":
 			_check(InventoryBar.consumable_verb(it) != "drink one", "%s isn't drunk" % it.display_name)
 	var src := FileAccess.get_file_as_string("res://ui/inventory_bar.gd")
-	_check(not src.contains("(7 ") and src.contains("Keybinds.label(\"place_ward\")"),
+	_check(not src.contains("(7 ") and src.contains("Hud._k(\"place_ward\")"),
 			"the ward slot tooltip shows the live ward key, not a hardcoded 7")
+	# An unbound key reads "(unbound)", never an empty gap like "( places a ward".
+	_check(not src.contains("Keybinds.label("), "inventory tooltips name keys through Hud._k, which says (unbound)")
+
