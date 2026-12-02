@@ -145,6 +145,9 @@ func _run() -> void:
 			problems.append("model")
 		var n := br._entries().size()
 		var want := (1 if d.passive != null else 0) + d.abilities.size()
+		for a in d.abilities:
+			if a.form_variant != null:
+				want += 1
 		if n != want or br._keys.get_child_count() != n:
 			problems.append("ability keys %d/%d" % [br._keys.get_child_count(), want])
 		if br._overview.get_child_count() != want:

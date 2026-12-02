@@ -60,7 +60,12 @@ var _targets := {}
 var _hud: Hud = null
 ## The spectator's HUD, when we watch instead of play.
 var _spec_hud: SpectatorHud = null
-var _attack_cleared_at := 0.0
+## When the server first reported no attack target while we still had one
+## (Time.get_ticks_usec), or 0 when we aren't waiting to drop it.
+var _attack_cleared_at := 0
+## How long the server must keep reporting no target before we drop ours,
+## so a click has time to reach the server first.
+const ATTACK_CLEAR_WAIT := 0.4
 ## Our champion's drawn positions: [usec, Vector3], oldest first.
 var _history: Array = []
 ## Server position minus where we were drawn when the server was there,
@@ -228,14 +233,22 @@ func open_leave_prompt() -> void:
 	add_child(_leave)
 
 
+var _last_render_usec := 0
+
+
 func _process(delta: float) -> void:
-	var k := 1.0 - exp(-SMOOTHING * delta)
+	var now := Time.get_ticks_usec()
+	var render_delta := delta
+	if _last_render_usec > 0 and net != null and not net.replaying:
+		render_delta = (now - _last_render_usec) / 1000000.0 * Engine.time_scale
+	_last_render_usec = now
+	var k := 1.0 - exp(-SMOOTHING * render_delta)
 	_move_player(delta)
 	_update_ping_label(delta)
 	if _clock >= 0.0:
-		_clock += delta * _rate
+		_clock += render_delta * _rate
 	var render_tick := _clock - INTERP_DELAY * _rate
-	var k_soft := 1.0 - exp(-SOFTEN * delta)
+	var k_soft := 1.0 - exp(-SOFTEN * render_delta)
 	for id in _targets:
 		var u = _units.get(id)
 		if u == null or not is_instance_valid(u) or u == player:
@@ -536,6 +549,7 @@ func _build_spectator_view() -> void:
 func _on_watch(state: Dictionary) -> void:
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
+	_apply_reactor(state.get("reactor", {}))
 	Game.match_time = state.get("match_time", Game.match_time)
 	_apply_breach_surges(state.get("breach_surges", {}))
 	var out: Array = state.get("eliminated", [])
@@ -548,6 +562,17 @@ func _on_watch(state: Dictionary) -> void:
 			Game.pool.gold[t] = float(pool[t])
 		for t in mini(unlocked.size(), Game.pool.items_unlocked.size()):
 			Game.pool.items_unlocked[t] = bool(unlocked[t])
+
+
+## The capture objective's state from the server (CaptureReactor.state_dict):
+## a player's private state or a spectator's / replay's watch state.
+func _apply_reactor(rs: Dictionary) -> void:
+	if rs.is_empty():
+		return
+	var reactor = Game.map_info.get("reactor")
+	if reactor is CaptureReactor:
+		reactor.visual_only = true
+		reactor.apply_state(rs)
 
 
 func _apply_breach_surges(state: Dictionary) -> void:
@@ -673,8 +698,10 @@ func _push_sample(id: int, tick: int, pos: Vector3) -> void:
 			return
 		if Game.flat_dist(last[1], pos) > SNAP_DISTANCE:
 			arr.clear()
-		elif tick - last[0] > 1:
-			arr.append([tick - 1, last[1]])
+		else:
+			var interval := DedicatedServer.RECORD_EVERY if net != null and net.replaying else 1
+			if tick - last[0] > interval:
+				arr.append([tick - interval, last[1]])
 	arr.append([tick, pos])
 	while arr.size() > 24:
 		arr.pop_front()
@@ -848,12 +875,7 @@ func _apply_private(me: Dictionary) -> void:
 		c.objective_timers = me["objectives"]
 	if me.has("caps"):
 		_sight_caps = me["caps"]
-	var rs: Dictionary = me.get("reactor", {})
-	if not rs.is_empty():
-		var reactor = Game.map_info.get("reactor")
-		if reactor is CaptureReactor:
-			reactor.visual_only = true
-			reactor.apply_state(rs)
+	_apply_reactor(me.get("reactor", {}))
 	if me.has("relic"):
 		_set_relic(c, me["relic"])
 	if me.has("buffs"):
@@ -868,19 +890,32 @@ func _apply_private(me: Dictionary) -> void:
 	if Game.pool != null:
 		Game.pool.gold[c.team] = me.pool_gold
 		Game.pool.items_unlocked[c.team] = me.pool_unlocked
-	var target: int = me.target
+	_apply_server_target(c, int(me.target))
+
+
+
+## Takes the attack target from the server's private state (`target` is its
+## net id, 0 for none). When the server says none but we still have one, we
+## wait ATTACK_CLEAR_WAIT seconds of real time before dropping it, so a click
+## has time to reach the server. This used to add one frame's delta per
+## private state update (20 a second), which stretched the wait to 1-3 s
+## depending on frame rate, so the target lingered after an attack-move.
+func _apply_server_target(c, target: int, now_usec := -1) -> void:
+	if now_usec < 0:
+		now_usec = Time.get_ticks_usec()
 	if c.has_method("trusts_server_target") and not c.trusts_server_target(target):
-		_attack_cleared_at = 0.0  # our newer order hasn't reached the server yet
+		_attack_cleared_at = 0  # our newer order hasn't reached the server yet
 	elif target != 0:
 		c.attack_target = _units.get(target)
-		_attack_cleared_at = 0.0
+		_attack_cleared_at = 0
 	elif c.attack_target != null:
-		# Give a click time to reach the server before dropping it.
-		_attack_cleared_at += get_process_delta_time()
-		if _attack_cleared_at > 0.4:
+		if _attack_cleared_at == 0:
+			_attack_cleared_at = now_usec
+		elif now_usec - _attack_cleared_at >= int(ATTACK_CLEAR_WAIT * 1000000.0):
 			c.attack_target = null
-			_attack_cleared_at = 0.0
-
+			_attack_cleared_at = 0
+	else:
+		_attack_cleared_at = 0
 
 ## Gives `c` the utility spells with these ids (D then F) if they changed.
 func _set_spells(c, ids: Array) -> void:
@@ -1168,8 +1203,8 @@ func _on_effects(effects: Array) -> void:
 				tr.visual_only = true
 				add_child(tr)
 			"mirror":
-				var known = Mirror.by_id(int(fx.get("id", 0)))
-				if known != null and known.visual_only:
+				var known = Mirror.visual_by_id(int(fx.get("id", 0)))
+				if known != null:
 					known.duration = fx.dur
 					known.refresh()
 					continue
@@ -1179,6 +1214,8 @@ func _on_effects(effects: Array) -> void:
 				m.mirror_id = int(fx.get("id", 0))
 				m.fx_style = fx.get("st", "")
 				m.caster = _units.get(fx.get("src", 0))
+				# The mirrors the server dropped to make room for this one.
+				Mirror.evict_visual(fx.get("ev", []))
 				m.visual_only = true
 				add_child(m)
 				m.global_position = Vector3(fx.x, 0.0, fx.z)

@@ -121,6 +121,14 @@ func from_map(m: Vector2) -> Vector3:
 	return Vector3(m.x / size.x * world_half.x * 2.0 - world_half.x, 0.0, m.y / size.y * world_half.y * 2.0 - world_half.y)
 
 
+## True when the map in `info` (Game.map_info) has a river to draw: only the
+## three-lane map (a MapLayout with objective pits). The Spire also marks a pit
+## for its Beacon but has no layout, and The Delta draws its deck instead.
+static func draws_river(info: Dictionary) -> bool:
+	var layout = info.get("layout")
+	return layout is MapLayout and not layout is TriangleLayout and not (info.get("pits", {}) as Dictionary).is_empty()
+
+
 ## World position on the ground -> minimap pixel.
 func to_map(p: Vector3) -> Vector2:
 	return Vector2(
@@ -161,8 +169,9 @@ func _draw() -> void:
 		draw_colored_polygon(outline, Color(DarkRelay.HULL, 0.55))
 		outline.append(outline[0])
 		draw_polyline(outline, Color(DarkRelay.NEBULA, 0.6), 1.0)
-	# River (three-lane map): corner to corner.
-	elif not pits.is_empty():
+	# River (three-lane map): corner to corner. The Spire has a pit too (its
+	# Beacon) but no layout and no river.
+	elif Minimap.draws_river(Game.map_info):
 		var lay = Game.map_info.get("layout")
 		# The square's corners (Relay Prime's kite reaches further only at the bases).
 		var h: float = lay.map_half if lay != null else Game.map_half.x
