@@ -437,6 +437,9 @@ func _draw_rank_pips(r: Rect2, key: String, rank: int, learnable: bool) -> void:
 func _draw_bars(font: Font) -> void:
 	var x0 := BARS_X
 	var w := BARS_RIGHT - x0
+	if not champ.breach_surge_ends.is_empty():
+		var left := maxf(0.0, champ.breach_surge_ends[0] - Game.match_time)
+		_text(font, Vector2(x0, 80), "Breach Surge ×%d   %.1f s" % [champ.breach_surge_ends.size(), left], 12, COL_EMPOWER, w, HORIZONTAL_ALIGNMENT_CENTER)
 	# Health, with any shield drawn as a white segment after it.
 	var hp_r := Rect2(x0, 82, w, 18)
 	draw_rect(hp_r, COL_HP_BACK)
