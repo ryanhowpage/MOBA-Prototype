@@ -436,7 +436,8 @@ static func decode(msg: Dictionary, unit_of: Callable) -> Dictionary:
 			"k":
 				pass
 			"u":
-				ev["uid"] = int(msg[key])
+				if msg.get("e") == "passive" and msg.get("st") == "passive:epoch":
+					ev["uid"] = int(msg[key])
 				ev["unit"] = unit_of.call(msg[key])
 			"s":
 				ev["src"] = unit_of.call(msg[key])
