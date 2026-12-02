@@ -122,7 +122,7 @@ def read_data(root):
         m = re.search(r"color_tint = Color\(([^)]*)\)", res)
         a = neon(*[float(x) for x in m.group(1).split(",")[:3]]) if m else "#DCE3F2"
         for sub in s.split("[sub_resource")[1:]:
-            k = re.search(r'^key = "(.)"', sub, re.M)
+            k = re.search(r'^key = "([A-Z]{1,2})"', sub, re.M)
             if not k and not re.search(r'^trigger = ', sub, re.M):
                 continue
             slot = k.group(1) if k else "P"
