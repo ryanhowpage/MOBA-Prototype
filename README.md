@@ -589,7 +589,7 @@ Every player takes two utility spells, on **D** and **F**, from a pool of ten op
 | Thermite Tag | The enemy Voyager nearest the cursor within 6 m burns for 70 + 14 per level after 1 energy damage over 5 s, is revealed and heals 40% less | 180 s |
 | Jammer | The enemy Voyager nearest the cursor within 6 m is slowed 30%, deals 20% less damage and takes 12% more for 2.5 s | 210 s |
 | System Purge | Removes stuns, slows and silences on you, then 1 s of immunity to new ones. Works while stunned | 210 s |
-| Salvage Claw | 400 + 30 per level after 1 kinetic damage to the monster, Salvage drone or enemy minion nearest the cursor within 5 m (never a Voyager); heals you 10% of max health | 90 s |
+| Salvage Claw | 400 + 30 per level after 1 kinetic damage to the monster, Salvage drone or enemy minion nearest the cursor within 5 m (never a Voyager); heals you 10% of max health | 70 s |
 | Relay Transit | 4 s channel, then you arrive at the allied tower (recaptured ruins too) or allied ward nearest the cursor. Damage cancels it at no cost; the cooldown starts when you land. Usable from 6:00. Channels on a sigil relay pad with a marker at the landing (your team, and enemies who can see the spot) | 300 s |
 | Revive | Only while dead: respawn at once in your fountain | 360 s |
 

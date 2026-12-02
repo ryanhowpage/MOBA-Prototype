@@ -120,7 +120,7 @@ func _run() -> void:
 	print("\n== Data")
 	var all := Spells.all()
 	var want := {"jump_drive": 300.0, "sprint_jets": 180.0, "field_medkit": 210.0, "barrier_pulse": 210.0,
-		"thermite_tag": 180.0, "jammer": 210.0, "system_purge": 210.0, "salvage_claw": 90.0,
+		"thermite_tag": 180.0, "jammer": 210.0, "system_purge": 210.0, "salvage_claw": 70.0,
 		"relay_transit": 300.0, "revive": 360.0}
 	_check(all.size() == 10, "ten spells in the pool (%d)" % all.size())
 	_check(Spells.ids_of(all) == Array(Spells.rules().pool), "in the pool order of spell_rules.tres")
@@ -348,7 +348,7 @@ func _run() -> void:
 	_check(me.use_spell(0, m.global_position), "Salvage Claw on an enemy minion")
 	_check(not m.alive or mh - m.hp > 300.0, "big hit (%d of %d)" % [int(mh - m.hp), int(mh)])
 	_check(absf(me.hp - my_hp - me.max_hp * 0.1) < 2.0, "heals you 10%% of max health (%d)" % int(me.hp - my_hp))
-	_check(is_equal_approx(me.spell_cooldown(0), sc.cooldown), "90 s cooldown")
+	_check(is_equal_approx(me.spell_cooldown(0), sc.cooldown), "%d s cooldown" % int(sc.cooldown))
 	if is_instance_valid(m):
 		m.queue_free()
 
