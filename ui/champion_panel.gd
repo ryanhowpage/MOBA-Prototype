@@ -22,6 +22,8 @@ const SPELL_X := ABILITY_X + 4 * (ABILITY_SIZE + ABILITY_GAP) + 4
 ## Left edge of the health and mana bars.
 const BARS_X := 98.0
 const BARS_RIGHT := 548.0
+## Free strip below the two utility spells, to the right of the rank pips.
+const SURGE_RECT := Rect2(SPELL_X, 60, BARS_RIGHT - SPELL_X, 20)
 
 const COL_BG := DarkRelay.UI_BG
 const COL_BORDER := Color(DarkRelay.UI_LINE, 0.7)
@@ -439,7 +441,8 @@ func _draw_bars(font: Font) -> void:
 	var w := BARS_RIGHT - x0
 	if not champ.breach_surge_ends.is_empty():
 		var left := maxf(0.0, champ.breach_surge_ends[0] - Game.match_time)
-		_text(font, Vector2(x0, 80), "Breach Surge ×%d   %.1f s" % [champ.breach_surge_ends.size(), left], 12, COL_EMPOWER, w, HORIZONTAL_ALIGNMENT_CENTER)
+		var baseline := SURGE_RECT.get_center().y + (font.get_ascent(11) - font.get_descent(11)) * 0.5
+		_text(font, Vector2(SURGE_RECT.position.x, baseline), "Breach Surge ×%d  %.1f s" % [champ.breach_surge_ends.size(), left], 11, COL_EMPOWER, SURGE_RECT.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# Health, with any shield drawn as a white segment after it.
 	var hp_r := Rect2(x0, 82, w, 18)
 	draw_rect(hp_r, COL_HP_BACK)
