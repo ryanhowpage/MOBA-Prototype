@@ -252,7 +252,14 @@ func _run() -> void:
 	scout.enemy = null
 	scout.champ.inventory.add(Shop.get_item("survey_drone"))
 	_check(Game.vision == null and not scout.champ.at_fountain(), "practice scout is outside its fountain without fog")
-	_check(not scout._try_item_actives(1.0), "Survey Drone skips its scan when the range has no fog")
+	# A script error inside the bot (the old crash: Game.vision is null on the
+	# range) doesn't stop the call, so count the errors it logs.
+	var errors := ScriptErrorCounter.new()
+	OS.add_logger(errors)
+	var scanned: bool = scout._try_item_actives(1.0)
+	OS.remove_logger(errors)
+	_check(errors.count == 0, "Survey Drone scan logs no script error without fog (%d: %s)" % [errors.count, errors.first])
+	_check(not scanned, "Survey Drone skips its scan when the range has no fog")
 	scout.champ.position = start
 	await _seconds(4.0)
 	_check(is_instance_valid(ally) and is_instance_valid(enemy), "bots still fine after 4 s")
@@ -342,3 +349,15 @@ func _run() -> void:
 	var notes := FileAccess.get_file_as_string("res://data/patch_notes_beta.json")
 	_check(notes.contains("Practice Range"), "BETA patch notes mention the Practice Range")
 
+
+
+## Counts script errors logged while it is installed (OS.add_logger).
+class ScriptErrorCounter extends Logger:
+	var count := 0
+	var first := ""
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			count += 1
+			if first == "":
+				first = "%s (%s:%d %s)" % [rationale if rationale != "" else code, file, line, function]
