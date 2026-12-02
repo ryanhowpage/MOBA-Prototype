@@ -89,7 +89,12 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 			if src.clocks == null:
 				src.clocks = ClockMarks.new()
 			src.clocks.mark(src, target, a)
+	# Procs from this hit (Molten Edge) that land the kill still count for
+	# the ability's kill reset.
+	var was_hit_ability = Unit.pending_hit_ability
+	Unit.pending_hit_ability = a
 	notify_hit(src, target)
+	Unit.pending_hit_ability = was_hit_ability
 
 
 ## Tells the caster one of its abilities damaged `target` (for passives).

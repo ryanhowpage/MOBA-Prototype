@@ -3721,6 +3721,8 @@ func _kill_reset_check(u, killer) -> void:
 	if killer != self or u == self or not u.is_champion or u.team == team:
 		return
 	var src = Unit.pending_source
+	if not (src is AbilityData and src.kill_reset) and Unit.pending_hit_ability is AbilityData:
+		src = Unit.pending_hit_ability
 	if not (src is AbilityData) or not src.kill_reset or not cooldowns.has(src.key):
 		return
 	if cooldowns[src.key] > 0.0:

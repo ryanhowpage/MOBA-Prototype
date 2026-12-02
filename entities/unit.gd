@@ -57,6 +57,10 @@ static var pending_crit := 0
 ## attack lands (on-hit effects included), null otherwise. Set and restored
 ## around the call, like pending_crit.
 static var pending_source = null
+## The AbilityData whose hit is resolving its follow-ups (passive procs from
+## AbilityRunner.notify_hit). A kill landed by such a proc still counts for
+## that ability's kill reset. Set and restored around the call.
+static var pending_hit_ability = null
 
 # Flags
 var alive := true
