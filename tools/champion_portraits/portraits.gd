@@ -60,12 +60,11 @@ func _run() -> void:
 	_vp.add_child(_cam)
 	_cam.current = true
 
-	var only := PackedStringArray()
+	var only := OS.get_environment("PORTRAITS_ONLY").split(",", false)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("only="):
 			only = arg.substr(5).split(",")
 	var count := 0
-	var only := OS.get_environment("PORTRAITS_ONLY").split(",", false)
 	for d in ChampionSelect.find_champions():
 		if not only.is_empty() and not only.has(d.resource_path.get_file().get_basename()):
 			continue
