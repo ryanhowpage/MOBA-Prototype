@@ -2552,7 +2552,10 @@ func _watch_state() -> Dictionary:
 		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
 	return {"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null)}
+		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null),
+		# The capture objective (The Delta's Reactor, The Spire's Beacon):
+		# players get it in their private state; spectators and replays here.
+		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
 
 
 ## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a

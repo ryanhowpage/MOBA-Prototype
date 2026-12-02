@@ -54,6 +54,10 @@ func _process(delta: float) -> void:
 				or caster.in_stasis() or caster.knocked:
 			queue_free()
 			return
+	if not _fired and delay > 0.0 and is_instance_valid(caster):
+		# The strike lands where the caster is (Axe Drop's glint rides on
+		# Summit), not where the wind-up started.
+		global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 	if not _fired and _time >= delay:
 		_fired = true
 		if not visual_only:

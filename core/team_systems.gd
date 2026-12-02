@@ -753,11 +753,23 @@ func _start_fight(champ) -> void:
 
 
 func _on_beast_died(_b, killer) -> void:
-	var winner := -1
-	if killer != null and is_instance_valid(killer) and killer.is_champion:
-		winner = killer.team
+	var winner := gate_winner(killer)
 	beast = null
 	_end_fight.call_deferred(winner)
+
+
+## The team that wins the Relay Gate when `killer` lands the killing blow on
+## the creature: a Voyager's team, or the team of the Voyager who owns the pet
+## or made the decoy that landed it. -1 for anything else.
+static func gate_winner(killer) -> int:
+	var c = killer
+	if c != null and is_instance_valid(c) and c.is_pet:
+		c = c.get("owner_champ")
+	elif c is Decoy:
+		c = c.maker
+	if c != null and is_instance_valid(c) and c.is_champion:
+		return c.team
+	return -1
 
 
 ## Ends the running fight: everyone still in the arena comes back out of the

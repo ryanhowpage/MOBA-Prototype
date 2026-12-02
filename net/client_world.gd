@@ -549,6 +549,7 @@ func _build_spectator_view() -> void:
 func _on_watch(state: Dictionary) -> void:
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
+	_apply_reactor(state.get("reactor", {}))
 	Game.match_time = state.get("match_time", Game.match_time)
 	_apply_breach_surges(state.get("breach_surges", {}))
 	var out: Array = state.get("eliminated", [])
@@ -561,6 +562,17 @@ func _on_watch(state: Dictionary) -> void:
 			Game.pool.gold[t] = float(pool[t])
 		for t in mini(unlocked.size(), Game.pool.items_unlocked.size()):
 			Game.pool.items_unlocked[t] = bool(unlocked[t])
+
+
+## The capture objective's state from the server (CaptureReactor.state_dict):
+## a player's private state or a spectator's / replay's watch state.
+func _apply_reactor(rs: Dictionary) -> void:
+	if rs.is_empty():
+		return
+	var reactor = Game.map_info.get("reactor")
+	if reactor is CaptureReactor:
+		reactor.visual_only = true
+		reactor.apply_state(rs)
 
 
 func _apply_breach_surges(state: Dictionary) -> void:
@@ -863,12 +875,7 @@ func _apply_private(me: Dictionary) -> void:
 		c.objective_timers = me["objectives"]
 	if me.has("caps"):
 		_sight_caps = me["caps"]
-	var rs: Dictionary = me.get("reactor", {})
-	if not rs.is_empty():
-		var reactor = Game.map_info.get("reactor")
-		if reactor is CaptureReactor:
-			reactor.visual_only = true
-			reactor.apply_state(rs)
+	_apply_reactor(me.get("reactor", {}))
 	if me.has("relic"):
 		_set_relic(c, me["relic"])
 	if me.has("buffs"):
