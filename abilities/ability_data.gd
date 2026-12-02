@@ -780,6 +780,16 @@ extends Resource
 @export var branch_range := 14.0
 ## dome: enemies inside can't see out of it, take `damage` once when it goes
 ## up, and are slowed by slow_pct while inside (White Out).
+## Delayed line cast, fixed-time hop and shared shelter traits.
+@export var projectile_windup := 0.0
+@export var leap_seconds := 0.0
+@export var self_shield_share := 1.0
+@export var dome_hp := 0.0
+@export var dome_hp_per_rank := 0.0
+@export var dome_hp_ratio := 0.0
+@export var dome_hp_mult := 1.0
+@export var dome_dr := 0.0
+@export var dome_push_time := 0.0
 @export var dome_blind := false
 ## dome: allies inside are hidden from enemies outside it and heal `damage`
 ## (ranked, plus ratios) per second (Oasis).
@@ -1070,6 +1080,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.ally_pass_shield = ally_pass_shield + ally_pass_shield_per_rank * n
 	c.damage_cut_pct = clampf(damage_cut_pct + damage_cut_pct_per_rank * n, 0.0, 0.9)
 	c.ring_heal_pct = ring_heal_pct + ring_heal_pct_per_rank * n
+	c.dome_hp = dome_hp + dome_hp_per_rank * n
 	c.self_shield = self_shield + self_shield_per_rank * n
 	c.self_shield_per_target = self_shield_per_target + self_shield_per_target_per_rank * n
 	c.resist_buff = resist_buff + resist_buff_per_rank * n

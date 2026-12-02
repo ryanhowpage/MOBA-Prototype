@@ -49,6 +49,12 @@ var last_shutdown := 0
 var mana := 0.0
 var max_mana := 0.0
 var mana_regen := 0.0
+var net_passive_active := false
+var passive_active: bool:
+	get:
+		if puppet:
+			return alive and net_passive_active
+		return alive and data != null and data.passive != null and data.passive.effect == "pressurized" and hp > max_hp * data.passive.threshold
 var hp_regen := 0.0
 ## Added to ability damage and shields through AbilityData.ap_ratio.
 var ability_power := 0.0
@@ -290,6 +296,7 @@ var hot_source = null
 var dashing := false
 var _dash_target := Vector3.ZERO
 var _dash_speed := 0.0
+var _leap_left := 0.0
 ## Called once when the current dash reaches its destination (engage dashes).
 var _dash_arrive := Callable()
 ## Runs every step of the current dash (Long Burn looks for a Voyager to hit).
@@ -2448,6 +2455,7 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
 func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null) -> void:
+	_leap_left = 0.0
 	_dash_heal = heal_ability
 	_dash_healed_units.clear()
 	if not puppet and data != null and data.passive != null and data.passive.effect == "afterburn":
@@ -2608,13 +2616,22 @@ func stop_dash() -> void:
 		_dash_target = global_position
 
 
+func start_leap(dest: Vector3, seconds: float, on_arrive: Callable) -> void:
+	start_dash(dest, 0.0, on_arrive)
+	_leap_left = seconds
+	_dash_speed = Game.flat_dist(_dash_from, _dash_target) / seconds
+
+
 func _tick_dash(delta: float) -> void:
+	_leap_left = maxf(0.0, _leap_left - delta)
 	var before := global_position
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
 	var d := to.length()
 	var step := _dash_speed * delta
 	if d <= step:
 		global_position = _dash_target
+		if _leap_left > 0.00001:
+			return
 		if _dash_heal != null:
 			_heal_on_dash_path(before)
 			_dash_heal = null
@@ -2652,6 +2669,11 @@ func _heal_on_dash_path(before: Vector3) -> void:
 
 
 func _release_attack(t) -> void:
+	if not t.is_proc_target(true):
+		_deliver_attack(t, attack_damage, false, [], false, false)
+		if model != null:
+			model.on_attack()
+		return
 	var p: PassiveData = data.passive if data != null else null
 	var fire := false
 	if p != null and p.trigger == "attack_count" and t != null and not t.is_structure:
@@ -2989,6 +3011,8 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
+		return
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	# Razorwire Plating on the target wounds us before our lifesteal heals.
@@ -3068,6 +3092,8 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if not target.is_proc_target(true):
+		return
 	if Unit.pending_source is String and Unit.pending_source == "double_shot":
 		return
 	if Unit.pending_source is String and Unit.pending_source == "attack":
@@ -3283,6 +3309,14 @@ func kill_credit_for(killer):
 	if last_hit_by.team == team or Game.match_time - last_hit_at > window:
 		return killer
 	return last_hit_by
+
+
+func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
+	var active := passive_active
+	var dealt := super.take_damage(amount * (1.0 - data.passive.amount) if active else amount, source, kind)
+	if active and not passive_active:
+		Game.emit_fx("passive", self, null, {"effect": "off"})
+	return dealt
 
 
 func _on_damaged(_amount: float, _source) -> void:

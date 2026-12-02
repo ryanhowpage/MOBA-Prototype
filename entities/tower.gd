@@ -145,7 +145,7 @@ func _think(_delta: float) -> void:
 	var best = null
 	var best_score := INF
 	for e in enemies:
-		if e.is_ward or e.is_monster:
+		if e.is_ward or e.is_monster or e is ShelterDome:
 			continue
 		var score: float = Game.flat_dist(global_position, e.global_position)
 		if e.is_champion:

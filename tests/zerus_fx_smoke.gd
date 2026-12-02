@@ -129,6 +129,27 @@ func _run() -> void:
 	await _frames(2)
 	_check(_made > before, "execute builds its flash (%d)" % (_made - before))
 
+	# An execute is queued while the target is alive. Gone clears the puppet's
+	# visibility before that tick's effects reach the client.
+	var server := DedicatedServer.new()
+	var client := ClientWorld.new()
+	var at: Vector3 = enemy.global_position
+	var id := 201
+	enemy.set_meta("net_id", id)
+	client._units[id] = enemy
+	server._new_fx_events.append(FxDirector.describe("passive", p, at, {"effect": "execute", "target": enemy}))
+	enemy.alive = false
+	var packets := server._effects_for(1, p.team, server._collect_effects())
+	client._on_gone(PackedInt32Array([id]))
+	before = _made
+	client._on_effects(packets)
+	var impact = Game.world.get_child(-1)
+	_check(_made > before and impact.is_in_group("ability_fx") and impact.global_position.is_equal_approx(Vector3(at.x, 0.0, at.z)), "the online execute flash survives gone-before-effects at the kill position")
+	enemy.alive = true
+	enemy.set_meta("net_seen", true)
+	client.free()
+	server.free()
+
 	print("\n== Casts")
 	for k in ["zerus:CQ", "zerus:CW", "zerus:E", "zerus:R"]:
 		before = _made

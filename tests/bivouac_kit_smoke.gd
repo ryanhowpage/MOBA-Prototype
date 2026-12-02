@@ -1,0 +1,213 @@
+extends Node3D
+## Mechanics use real casts and targets, with unit AI disabled for deterministic positions.
+var failures := 0
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failures += 1
+
+
+func unit(id: String, side: int, at: Vector3) -> Champion:
+	var c := Champion.new()
+	c.apply_data(load("res://data/%s.tres" % id), side)
+	c.position = at
+	add_child(c)
+	c.set_process(false)
+	return c
+
+
+func check_dome_hits(bivouac: Champion, dome: ShelterDome) -> void:
+	var original_position := dome.position
+	dome.position = Vector3.RIGHT * 35.0
+	var shooter := unit("astronaut", 1 - dome.team, dome.position + Vector3.RIGHT * 3.0)
+	AbilityRunner._engage_land(shooter, bivouac.abilities.E)
+	check(dome.cc_by == null and not dome.is_stunned(), "Bounce landing skips the shell's CC and assist callbacks")
+
+	var before := dome.hp
+	shooter.bonus_next_attack = 23.0
+	shooter.empower_ability = shooter.abilities.Q
+	shooter.attack_echoes = [[0.5, 0.1, shooter.abilities.Q]]
+	shooter.crit_chance = 1.0
+	shooter.spell_crit_chance = 1.0
+	shooter._release_attack(dome)
+	var shots := get_children().filter(func(n): return n is Projectile and n.target == dome)
+	if not shots.is_empty():
+		shots.back()._process(1.0)
+	check(is_equal_approx(before - dome.hp, shooter.attack_damage) and shooter.passive_cooldown_left == 0.0
+			and shooter.bonus_next_attack == 23.0 and shooter.empower_ability == shooter.abilities.Q
+			and shooter.attack_echoes.size() == 1 and not Crits.roll_spell(shooter, dome)
+			and not Crits.roll_attack(shooter, dome), "a basic shot deals plain damage and preserves charged attacks, empowerment and echoes")
+
+	var a: AbilityData = bivouac.abilities.Q.duplicate()
+	a.burn_share = 1
+	a.burn_duration = 1
+	a.stun_duration = 1
+	var field := FieldEffect.new()
+	field.setup(shooter, 10.0, a)
+	field.crit = true
+	add_child(field)
+	field.position = dome.position
+	before = dome.hp
+	field._tick()
+	check(is_equal_approx(before - dome.hp, 10.0 * FieldEffect.TICK) and dome.cc_by == null and dome.burn_time == 0, "a critical field deals plain damage without applying burn or control to the shell")
+	field.free()
+
+	var shot := Skillshot.new()
+	var pin: AbilityData = shooter.abilities.E
+	shot.setup(shooter, Vector3.LEFT, 3.0, pin.speed, pin.cast_range, pin.width, pin)
+	add_child(shot)
+	shot.position = dome.position
+	before = dome.hp
+	shot._process(0.0)
+	check(is_equal_approx(before - dome.hp, 3.0) and shot._pinned == null, "a pin shot damages the shell without pinning it")
+	shot.free()
+	shooter.free()
+	dome.position = original_position
+
+
+func _ready() -> void:
+	Game.reset()
+	Game.presentation = false
+	Game.world = self
+	var c := unit("bivouac", Game.TEAM_BLUE, Vector3.ZERO)
+	var ally := unit("glass", c.team, Vector3.BACK * 2.0)
+	var enemy := unit("glass", 1 - c.team, Vector3.RIGHT * 2.0)
+	var far := unit("glass", 1 - c.team, Vector3.RIGHT * 4.8)
+	for k in c.ability_order:
+		c.ranks[k] = 1
+		c._refresh_ability(k)
+	c.hp = c.max_hp * 0.71
+	check(c.passive_active and is_equal_approx(c.take_damage(10.0, enemy, Unit.DMG_TRUE), 8.5), "Pressurized reduces damage at 71%")
+	c.hp = c.max_hp * 0.69
+	check(not c.passive_active and is_equal_approx(c.take_damage(10.0, enemy, Unit.DMG_TRUE), 10.0), "no reduction at 69%")
+	c.max_hp += 200.0
+	c.ability_power = 50.0
+	enemy.energy_resist = 0.0
+	far.energy_resist = 0.0
+	var first_hp := enemy.hp
+	var far_hp := far.hp
+	AbilityRunner.execute(c, c.abilities.Q, Vector3.RIGHT * 6.0)
+	await get_tree().create_timer(0.12).timeout
+	check(enemy.hp == first_hp and get_children().all(func(n): return not n is Skillshot), "Burst Seal waits for its wind-up")
+	await get_tree().create_timer(0.6).timeout
+	check(is_equal_approx(first_hp - enemy.hp, 88.0) and is_equal_approx(far_hp - far.hp, 88.0), "Burst Seal pierces both enemies with NRG and bonus-health scaling")
+	check(is_equal_approx(enemy.slow_pct, 0.3) and is_equal_approx(far.slow_time, 1.5), "both enemies receive the specified slow")
+	AbilityRunner.execute(c, c.abilities.W, ally.position)
+	check(is_equal_approx(ally.shield, 132.0) and c.shield == 0.0, "Patch shields the ally nearest the cursor")
+	ally.position = Vector3.BACK * 10.0
+	AbilityRunner.execute(c, c.abilities.W, ally.position)
+	check(is_equal_approx(c.shield, 132.0), "Patch falls back to self outside range")
+	first_hp = far.hp
+	AbilityRunner.execute(c, c.abilities.E, Vector3.RIGHT * 9.0)
+	c._tick_dash(0.225)
+	check(is_equal_approx(c.position.x, 2.5) and c.dashing, "Bounce is halfway through a five-meter hop after 0.225 seconds")
+	c._tick_dash(0.23)
+	check(is_equal_approx(c.position.x, 5.0) and not c.dashing and is_equal_approx(far.stun_time, 0.5) and first_hp == far.hp, "Bounce lands, knocks up nearby enemies and deals zero damage")
+	AbilityRunner.execute(c, c.abilities.E, c.position)
+	c._tick_dash(0.2)
+	check(c.dashing and is_equal_approx(c.position.x, 5.0), "a stationary hop stays airborne at its origin")
+	c._tick_dash(0.26)
+	c.position = Vector3.ZERO
+	AbilityRunner.execute(c, c.abilities.R, c.position)
+	c.position = Vector3.LEFT * 8.0
+	c.max_hp += 100.0
+	await get_tree().create_timer(0.35).timeout
+	check(ShelterDome.active.size() == 1, "Inflate spawns a single shell")
+	if ShelterDome.active.is_empty():
+		get_tree().quit(1)
+		return
+	var dome: ShelterDome = ShelterDome.active[0]
+	check(dome.position.is_zero_approx() and is_equal_approx(dome.max_hp, 650.0), "shell stays at cast location and snapshots 25% bonus health")
+	ally.shield = 0.0
+	check(is_equal_approx(ally.take_damage(10.0, enemy, Unit.DMG_TRUE), 10.0), "outside ally takes full damage")
+	ally.position = Vector3.BACK
+	check(is_equal_approx(ally.take_damage(10.0, enemy, Unit.DMG_TRUE), 7.0), "inside ally takes 30% less damage")
+	AbilityRunner.hit(enemy, dome, 100.0, c.abilities.Q)
+	check(is_equal_approx(dome.hp, 550.0) and not dome.is_slowed(), "enemy ability damages shell without resists or slow")
+	var tip := AbilityText.effect(c.abilities.E).to_lower()
+	check(tip.contains("knocks up") and not tip.contains("stuns") and not tip.contains("damage"), "Bounce describes knockup without damage")
+	var controller := PlayerController.new()
+	controller.champ = enemy
+	var rim := dome.position + Vector3.FORWARD * dome.radius
+	check(controller._enemy_at(dome.position) != dome and controller._enemy_at(rim) == dome, "right-click picks only the rim")
+	check(HoverOutline.pick([dome], enemy.team, dome.position) == null and HoverOutline.pick([dome], enemy.team, rim) == dome, "hover follows the rim")
+	controller.free()
+	enemy.lifesteal = 1
+	enemy.hp = enemy.max_hp * 0.5
+	var hp_before := enemy.hp
+	enemy._on_attack_landed(dome, 10)
+	var burn: AbilityData = c.abilities.Q.duplicate()
+	burn.burn_share = 1
+	burn.burn_duration = 1
+	AbilityRunner.hit(enemy, dome, 10, burn)
+	check(enemy.hp == hp_before and dome.burn_time == 0, "dome hits cannot grant lifesteal or apply burn")
+	check_dome_hits(c, dome)
+	var attacker := BotAI.new()
+	attacker.champ = enemy
+	var old_pos := enemy.position
+	enemy.position = rim + Vector3.FORWARD
+	dome.hp = dome.max_hp * 0.35
+	check(attacker._try_attack_dome() and enemy.attack_target == dome, "ranged bot attacks a weakened dome from outside")
+	enemy.position = old_pos
+	attacker.free()
+	var ending := []
+	dome.popped.connect(func(): ending.append("pop"))
+	dome.deflated.connect(func(): ending.append("deflate"))
+	var deaths := []
+	Game.unit_died.connect(func(unit, _killer): deaths.append(unit))
+	dome.take_damage(1000.0, enemy)
+	check(not deaths.has(dome), "breaking the shell emits no unit death")
+	check(ending == ["pop"] and enemy.knocked and far.knocked, "breaking the shell displaces every enemy inside")
+	enemy._tick_knock(0.5)
+	far._tick_knock(0.5)
+	check(is_equal_approx(enemy.position.x, 3.5) and is_equal_approx(far.position.x, 4.9), "push takes one second even close to the edge")
+	enemy._tick_knock(0.51)
+	far._tick_knock(0.51)
+	check(is_equal_approx(enemy.position.x, 5.0) and not enemy.knocked and not enemy.is_stunned(), "push ends at edge and restores control immediately")
+	var natural := ShelterDome.new()
+	natural.configure(c.team, 5.0, 600.0, 5.0)
+	natural.ability = c.abilities.R
+	natural.maker = c
+	add_child(natural)
+	natural.deflated.connect(func(): ending.append("deflate"))
+	natural._simulate(5)
+	check(ending == ["pop","deflate"] and not enemy.knocked, "expiry deflates without knockback")
+	for row in [[10,0,"Q","slow_pct",0.45],[10,1,"Q","cast_range",8.0],[10,1,"Q","width",1.6],[15,0,"W","self_shield_share",0.5],[15,1,"W","cooldown",10.0],[20,0,"E","stun_duration",0.85],[20,1,"E","cast_range",7.0],[25,0,"R","dome_hp_mult",1.5],[25,1,"R","radius",6.5],[25,1,"R","duration",6.0]]:
+		c.talent_picks[row[0]] = row[1]
+		c._refresh_ability(row[2])
+		check(is_equal_approx(c.abilities[row[2]].get(row[3]), row[4]), "level %d option %d sets %s to %s" % [row[0],row[1]+1,row[3],row[4]])
+	var bot := BotAI.new()
+	bot.champ = c
+	bot.enemy = enemy
+	c.position = Vector3.ZERO
+	c.mana = c.max_mana
+	ally.hp = ally.max_hp * 0.5
+	ally.shield = 0.0
+	ally.position = Vector3.BACK * 2.0
+	enemy.attack_target = ally
+	check(bot._try_support() and ally.shield > 0.0, "bot Patches the focused ally below 60%")
+	enemy.attack_target = null
+	c.cooldowns.E = 10.0
+	c.cooldowns.R = 10.0
+	enemy.position = Vector3.RIGHT * 2.0
+	far.position = Vector3.RIGHT * 5.0
+	check(bot._try_bivouac_combat() and c.cooldowns.Q > 0.0, "bot fires Q through two enemies in a line")
+	c.cooldowns.E = 0.0
+	far.position = enemy.position + Vector3.BACK
+	check(bot._try_bivouac_combat() and c.dashing, "bot Bounces onto grouped opponents")
+	c._tick_dash(0.5)
+	c.position = Vector3.ZERO
+	c.cooldowns.R = 0.0
+	c.mana = c.max_mana
+	check(bot._try_bivouac_combat() and c.cooldowns.R > 0, "bot shelters two allies in a small match")
+	unit("glass", c.team, Vector3.LEFT)
+	c.cooldowns.R = 0.0
+	c.mana = c.max_mana
+	var third := unit("glass", enemy.team, Vector3.FORWARD)
+	check(not bot._try_bivouac_combat() and c.cooldowns.R == 0.0, "bot holds R when three enemies would be inside")
+	third.position = Vector3.RIGHT * 15.0
+	check(bot._try_bivouac_combat() and c.cooldowns.R > 0.0, "bot shelters three allies during a fight")
+	bot.free()
+	print("Bivouac kit failures: ", failures)
+	get_tree().quit(1 if failures else 0)

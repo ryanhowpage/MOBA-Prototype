@@ -399,7 +399,15 @@ static func passive(ev: Dictionary) -> void:
 	if ZerusFx.is_target_passive(ev):
 		u = ev.get("tgt")
 		var team := Game.viewer_team()
-		if not _ok(u) or (team >= 0 and not Game.can_see(team, u)):
+		if not _ok(u) or not u.alive:
+			var pos := Vector2(ev.x, ev.z)
+			# Online the server filters ground events for this viewer. Offline
+			# (and when spectating a team), use its vision of the impact point.
+			if team >= 0 and Game.vision != null and Game.vision.has_method("point_seen") and not Game.vision.point_seen(team, pos):
+				return
+			ZerusFx.ground_passive(ev, Vector3(pos.x, 0.0, pos.y), _scale(u))
+			return
+		if team >= 0 and not Game.can_see(team, u):
 			return
 	if not _ok(u):
 		return
@@ -850,7 +858,13 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 		"bivouac:Q":
 			var length: float = a.cast_range if a != null and float(a.cast_range) > 0.0 else BivouacFx.Q_LENGTH
 			var width: float = a.width if a != null and float(a.width) > 0.0 else BivouacFx.Q_WIDTH
-			BivouacFx.foam_stream(u, aim, rec, length, width)
+			if a != null and a.projectile_windup > 0.0:
+				var dir := AbilityRunner.cast_direction(u, aim)
+				u.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
+					if is_instance_valid(u) and u.is_inside_tree() and u.alive:
+						BivouacFx.foam_stream(u, u.global_position + dir, rec, length, width))
+			else:
+				BivouacFx.foam_stream(u, aim, rec, length, width)
 		"bivouac:E":
 			var hop := float(ev.get("rng", BivouacFx.E_HOP))
 			if hop <= 0.01:
@@ -860,6 +874,10 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			if air <= 0.01 or air > 1.5:
 				air = BivouacFx.E_AIR
 			var land_r: float = a.radius if a != null and float(a.radius) > 0.0 else BivouacFx.E_LAND
+			if u.get("model") != null:
+				var hop_tween: Tween = u.model.create_tween()
+				hop_tween.tween_property(u.model, "position:y", 1.1, air * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+				hop_tween.tween_property(u.model, "position:y", 0.0, air * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 			BivouacFx.bounce(u, Vector3(origin.x, 0.0, origin.z) + to, rec, air, land_r, a)
 		"bivouac:R":
 			BivouacFx.ripcord(u, rec)
@@ -872,7 +890,8 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			# The kit's dome entity adopts this one through
 			# BivouacFx.dress_dome(); without one it stands its time and deflates.
 			u.get_tree().create_timer(float(ev.get("dl", BivouacFx.R_DELAY)), false).timeout.connect(func() -> void:
-				BivouacFx.dome_at(at, team, r, life))
+				if a == null or a.dome_hp <= 0.0:
+					BivouacFx.dome_at(at, team, r, life))
 
 
 ## The champion `u`'s ability in slot `key` ("Q"), or null.
