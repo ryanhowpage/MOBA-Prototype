@@ -106,7 +106,7 @@ func _ready() -> void:
 	c.zerus.empower_until = Game.match_time + 3
 	enemy.hp = 1
 	c._release_attack(enemy)
-	check(not enemy.alive and c.cooldowns.R == 4, "Zerus's follow-up basic kill does not refund cooldowns")
+	check(not enemy.alive and c.cooldowns.R == 0, "Zerus's follow-up basic kill within the window refunds cooldowns")
 	check(c.zerus.empowered == null, "a lethal first attack consumes Seep")
 	var ally := Champion.new()
 	ally.apply_data(load("res://data/glass.tres"), Game.TEAM_BLUE)
@@ -204,7 +204,7 @@ func _ready() -> void:
 	c._respawn()
 	check(c.targetable and not c.dashing, "death during Seep restores targeting and cancels the dash")
 	var creep := Minion.new()
-	c.zerus.shattering = creep
+	c.zerus.assists[creep] = Game.match_time + crystal.shatter_assist_window
 	c.cooldowns.R = 8
 	c.cooldowns.E = 5
 	c.zerus.unit_died(c, creep, c)

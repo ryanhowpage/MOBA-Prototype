@@ -226,6 +226,8 @@ static func bounce(u, dest: Vector3, rec: Dictionary, air := E_AIR, land_r := E_
 ## The landing marker: a ring and the recipe's ground pattern, banded in
 ## `team`'s color (thick with teeth for enemies), pulling in as the hop lands.
 static func landing_marker(dest: Vector3, team: int, rec: Dictionary, air := E_AIR, land_r := E_LAND, ability = null) -> Node3D:
+	if not Game.viewer_sees_landing(team, dest):
+		return null
 	var root := AbilityFx.spawn_root(Vector3(dest.x, 0.0, dest.z), air + 0.2)
 	if root == null:
 		return null

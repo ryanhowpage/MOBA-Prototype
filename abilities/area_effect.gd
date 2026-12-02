@@ -36,8 +36,6 @@ var _fired := false
 func setup(c, dmg: float, r: float, d: float, ab: AbilityData = null) -> void:
 	ability = ab
 	warning_lead = ab.warning_lead if ab != null else 0.0
-	if warning_lead > 0.0 or (ab != null and ab.inner_radius > 0.0):
-		show_all = true
 	caster = c
 	team = c.team
 	damage = dmg
@@ -56,7 +54,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	if not _warned and warning_lead > 0.0 and delay - _time <= warning_lead:
 		_warned = true
-		if Game.presentation and Audio.enabled:
+		if Game.presentation and Audio.enabled and Game.viewer_sees_landing(team, global_position):
 			Audio.play_effect_cue(null, fx_style, "land", global_position)
 	if follow_unit != null:
 		if is_instance_valid(follow_unit) and _time <= follow_time:

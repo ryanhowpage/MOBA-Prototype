@@ -943,6 +943,9 @@ func _apply_roster(rows: Array) -> void:
 func _on_effects(effects: Array) -> void:
 	for fx in effects:
 		match fx.k:
+			"bound_marker":
+				if AbilityFx.enabled():
+					AbilityFx.summit_bound_marker(Vector3(fx.x, 0.0, fx.z), fx.team, FxCatalog.recipe("summit:E"), fx.air, fx.r)
 			"bounce_marker":
 				if AbilityFx.enabled():
 					BivouacFx.landing_marker(Vector3(fx.x, 0.0, fx.z), fx.team,

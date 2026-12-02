@@ -1136,6 +1136,8 @@ static func dress_area(area) -> void:
 ## shockwave, the ground pattern flashing, the motif bursting up and, for
 ## pillar-form recipes, a column of light.
 static func area_land(area) -> void:
+	if area.fx_style in ["summit:Q", "summit:E", "summit:R"] and not Game.viewer_sees_landing(area.team, area.global_position):
+		return
 	match area.fx_style:
 		"summit:Q":
 			summit_rockfall_land(area)
@@ -1231,6 +1233,8 @@ static func summit_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 	var dl := float(ev.get("dl", 0.0))
 	match ev.get("st", ""):
 		"summit:Q":
+			if not Game.viewer_sees_landing(u.team, dest):
+				return
 			summit_lob(u, dest, rec, clampf(dl * 0.6, 0.15, 0.4) if dl > 0.0 else 0.3)
 		"summit:W":
 			summit_axe_glint(u, rec, dl if dl > 0.0 else 0.25)
@@ -1491,11 +1495,17 @@ static func summit_bound_takeoff(u, dest: Vector3, rec: Dictionary, air := 0.4) 
 	var r := _ability_radius(u, "E", 1.8)
 	if r <= 0.0:
 		r = 1.8
+	summit_bound_marker(dest, u.team, rec, air, r)
+
+
+static func summit_bound_marker(dest: Vector3, team: int, rec: Dictionary, air: float, r: float) -> void:
+	if not Game.viewer_sees_landing(team, dest):
+		return
 	var mark := spawn_root(dest, air + 0.15)
 	if mark == null:
 		return
 	var m := ground_decal(mark, Vector3.ZERO, rec, r, STUN_EDGE, rec.ground if rec.ground != "" else "chevrons")
-	_summit_rim(m, u.team, STUN_EDGE, 1)
+	_summit_rim(m, team, STUN_EDGE, 1)
 	var tw := mark.create_tween()
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("progress", v), 0.0, 1.0, maxf(air, 0.05))
 	_still_ring(mark, Vector3(0, 0.03, 0), rec.accent, r, 0.06)
@@ -3195,8 +3205,8 @@ class SummitMark extends Node3D:
 	func _process(_delta: float) -> void:
 		if area == null or not is_instance_valid(area):
 			return
-		if area._fired:
-			visible = false
+		visible = not area._fired and Game.viewer_sees_landing(area.team, area.global_position)
+		if not visible:
 			return
 		var d: float = maxf(area.delay, 0.01)
 		var left: float = area.delay - area._time

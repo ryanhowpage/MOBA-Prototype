@@ -93,7 +93,7 @@ func _ready() -> void:
 	slam._process(0.24)
 	check(center.hp == before[0], "Axe Drop winds up")
 	slam._process(0.02)
-	check(center.hp < before[0] and outer.hp == before[1] and beyond.hp == before[2], "Axe Drop hits only its frontal rectangle")
+	check(center.hp < before[0] and outer.hp == before[1] and beyond.hp < before[2], "Axe Drop includes a body overlapping its side and misses a body behind it")
 	check(axe_strikes == 1, "one completed Axe Drop emits one crack")
 	for interrupt in ["death", "stun", "silence"]:
 		var interrupted_hp := center.hp
@@ -141,7 +141,7 @@ func _ready() -> void:
 	center.stun_time = 0
 	AbilityRunner.execute(s, r, Vector3.RIGHT * 40)
 	zone = latest(AreaEffect)
-	check(s.in_stasis() and not s.targetable and is_equal_approx(s.jump_time, 1.5) and zone.show_all and zone.warning_lead == 0.75, "Peak Drop blocks action and exposes its final warning to both teams")
+	check(s.in_stasis() and not s.targetable and is_equal_approx(s.jump_time, 1.5) and not zone.show_all and zone.warning_lead == 0.75, "Peak Drop blocks action and schedules a vision-limited final warning")
 	zone._process(1.49)
 	check(center.hp == hp0, "Peak Drop waits for the fall")
 	zone._process(0.02)

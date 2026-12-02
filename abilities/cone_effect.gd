@@ -92,7 +92,9 @@ func _strike() -> void:
 			var offset: Vector3 = e.global_position - origin
 			var along := offset.dot(dir)
 			var across := absf(offset.dot(Vector3(-dir.z, 0.0, dir.x)))
-			if along < 0.0 or along > length or across > ability.rectangle_width * 0.5:
+			var past_end := along - clampf(along, 0.0, length)
+			var past_side := maxf(0.0, across - ability.rectangle_width * 0.5)
+			if past_end * past_end + past_side * past_side > e.radius * e.radius:
 				continue
 		elif not covers(origin, dir, length, angle, e.global_position, e.radius):
 			continue
