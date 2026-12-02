@@ -281,5 +281,16 @@ func _test_net_attack_move(me) -> void:
 	_check(not nc._amove_held and nc.predict_target == null, "a cast during the hold stops the predicted attack-move walk")
 	await get_tree().create_timer(0.45).timeout
 	_check(spy.attack_moves.size() == before, "and the held attack-move is never sent")
+	# A dropped held attack-move that had picked a target standing in range
+	# lets go of it, so the server's own target is trusted again at once.
+	var foe3 := _minion(1 - me.team if me.team <= 1 else 0, nc.global_position + Vector3(nc.attack_range * 0.5, 0, 0))
+	foe3.set_meta("net_id", 904)
+	await _frames(6)
+	nc._hold_until_usec = Time.get_ticks_usec() + 300000
+	nc.order_attack_move(nc.global_position + Vector3(0, 0, -12))
+	_check(nc.attack_target == foe3, "the held standing attack-move picked the enemy in range")
+	nc._drop_held_attack_move()
+	_check(nc.attack_target == null and nc.trusts_server_target(0), "a cast dropping it clears that target and trusts the server again")
+	foe3.queue_free()
 	nc.queue_free()
 	spy.free()

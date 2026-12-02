@@ -454,11 +454,14 @@ func _drop_held_attack_move() -> void:
 		return
 	_amove_held = false
 	_amove_seq += 1
-	_amove_held = false
 	_after_dash_amove = null
 	_amove_old_id = -1
 	predict_target = null
 	_order_delay = 0.0
+	# The target it picked never reached the server: let the server's own
+	# target through again at once.
+	attack_target = null
+	_ordered_usec = 0
 
 
 func cast(key: String, target_point: Vector3) -> bool:
