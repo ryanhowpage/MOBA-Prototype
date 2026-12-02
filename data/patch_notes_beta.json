@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Online movement fixes", "notes": ["Aiming a channeled beam at an enemy keeps your Voyager in place on your screen.", "Cleansing a root lets your Voyager start walking on your screen immediately."]},
 		{"date": "2026-12-02", "title": "Bug fix: shield tooltips", "notes": ["Fixed: Goobler's Docking Burn and Lagrange's Co-Orbit tooltips listed their bonus health scaling twice. Each ratio now shows once."]},
 		{"date": "2026-12-02", "title": "Bug fix: lobby chat on The Delta", "notes": ["Fix: when the lobby leader switches the next match to The Delta, the lobby chat now says 3v3v3 instead of 3v3."]},
 		{"date": "2026-12-02", "title": "Bug fix: Zerus HUD Ready dots", "notes": ["Fixed: Zerus's HUD showed bright Ready dots for his other form under abilities he had not learned yet. The dot now appears only once the ability has a rank."]},
