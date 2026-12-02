@@ -21,8 +21,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Shows `rows` (Synergies.hud_rows format); `flash` (0..1) lights combo chips.
-func show_rows(rows: Array, flash: float) -> void:
+## Shows the bond rows and highlights each combo that recently fired.
+func show_rows(rows: Array, flashes: Dictionary) -> void:
 	visible = not rows.is_empty()
 	if rows.size() != _chips.size():
 		for c in _chips:
@@ -33,7 +33,7 @@ func show_rows(rows: Array, flash: float) -> void:
 			add_child(chip)
 			_chips.append(chip)
 	for i in rows.size():
-		_chips[i].set_row(rows[i], flash)
+		_chips[i].set_row(rows[i], flashes.get(rows[i][0], 0.0))
 
 
 ## The tooltip text for one row.
