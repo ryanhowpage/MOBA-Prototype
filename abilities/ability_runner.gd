@@ -42,7 +42,7 @@ static func damage_type_of(a: AbilityData) -> int:
 ## Damages one enemy with an ability hit and applies its stun and slow.
 static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
-	if Game.synergies != null and not target is ShelterDome:
+	if Game.synergies != null and target.is_proc_target(true):
 		Game.synergies.on_ability_hit(src, target)
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
@@ -62,7 +62,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
 	Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
-	if target is ShelterDome:
+	if not target.is_proc_target(true):
 		return
 	accrete_from_hit(src, target)
 	CrewPassives.on_ability_damage(src, target, a, dealt)
@@ -81,7 +81,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 
 ## Tells the caster one of its abilities damaged `target` (for passives).
 static func notify_hit(caster, target) -> void:
-	if target is ShelterDome:
+	if target != null and not target.is_proc_target(true):
 		return
 	if caster != null and is_instance_valid(caster) and caster.has_method("on_ability_hit"):
 		caster.on_ability_hit(target)
@@ -488,7 +488,7 @@ static func _engage_land(caster, a: AbilityData) -> void:
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 	if a.leap_seconds > 0.0 and not a.deals_damage():
 		for e in Game.enemies_of(caster.team):
-			if not e.is_structure and not e.is_ward and Game.flat_dist(e.global_position, caster.global_position) <= a.radius + e.radius:
+			if e.is_proc_target() and Game.flat_dist(e.global_position, caster.global_position) <= a.radius + e.radius:
 				apply_on_hit(e, a)
 				e.mark_cc(caster, a.stun_duration, true)
 		return

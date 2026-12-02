@@ -17,6 +17,55 @@ func unit(id: String, side: int, at: Vector3) -> Champion:
 	return c
 
 
+func check_dome_hits(bivouac: Champion, dome: ShelterDome) -> void:
+	var original_position := dome.position
+	dome.position = Vector3.RIGHT * 35.0
+	var shooter := unit("astronaut", 1 - dome.team, dome.position + Vector3.RIGHT * 3.0)
+	AbilityRunner._engage_land(shooter, bivouac.abilities.E)
+	check(dome.cc_by == null and not dome.is_stunned(), "Bounce landing skips the shell's CC and assist callbacks")
+
+	var before := dome.hp
+	shooter.bonus_next_attack = 23.0
+	shooter.empower_ability = shooter.abilities.Q
+	shooter.attack_echoes = [[0.5, 0.1, shooter.abilities.Q]]
+	shooter.crit_chance = 1.0
+	shooter.spell_crit_chance = 1.0
+	shooter._release_attack(dome)
+	var shots := get_children().filter(func(n): return n is Projectile and n.target == dome)
+	if not shots.is_empty():
+		shots.back()._process(1.0)
+	check(is_equal_approx(before - dome.hp, shooter.attack_damage) and shooter.passive_cooldown_left == 0.0
+			and shooter.bonus_next_attack == 23.0 and shooter.empower_ability == shooter.abilities.Q
+			and shooter.attack_echoes.size() == 1 and not Crits.roll_spell(shooter, dome)
+			and not Crits.roll_attack(shooter, dome), "a basic shot deals plain damage and preserves charged attacks, empowerment and echoes")
+
+	var a: AbilityData = bivouac.abilities.Q.duplicate()
+	a.burn_share = 1
+	a.burn_duration = 1
+	a.stun_duration = 1
+	var field := FieldEffect.new()
+	field.setup(shooter, 10.0, a)
+	field.crit = true
+	add_child(field)
+	field.position = dome.position
+	before = dome.hp
+	field._tick()
+	check(is_equal_approx(before - dome.hp, 10.0 * FieldEffect.TICK) and dome.cc_by == null and dome.burn_time == 0, "a critical field deals plain damage without applying burn or control to the shell")
+	field.free()
+
+	var shot := Skillshot.new()
+	var pin: AbilityData = shooter.abilities.E
+	shot.setup(shooter, Vector3.LEFT, 3.0, pin.speed, pin.cast_range, pin.width, pin)
+	add_child(shot)
+	shot.position = dome.position
+	before = dome.hp
+	shot._process(0.0)
+	check(is_equal_approx(before - dome.hp, 3.0) and shot._pinned == null, "a pin shot damages the shell without pinning it")
+	shot.free()
+	shooter.free()
+	dome.position = original_position
+
+
 func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
@@ -93,6 +142,7 @@ func _ready() -> void:
 	burn.burn_duration = 1
 	AbilityRunner.hit(enemy, dome, 10, burn)
 	check(enemy.hp == hp_before and dome.burn_time == 0, "dome hits cannot grant lifesteal or apply burn")
+	check_dome_hits(c, dome)
 	var attacker := BotAI.new()
 	attacker.champ = enemy
 	var old_pos := enemy.position

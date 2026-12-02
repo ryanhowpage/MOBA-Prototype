@@ -66,11 +66,12 @@ func _tick() -> void:
 			continue
 		if Game.flat_dist(global_position, e.global_position) > ability.radius + e.radius:
 			continue
+		var can_proc: bool = e.is_proc_target()
 		if dps > 0.0:
-			if Game.synergies != null and not _stunned.has(e):
+			if can_proc and Game.synergies != null and not _stunned.has(e):
 				Game.synergies.on_ability_hit(src, e)
 			var amount := AbilityRunner.damage_against(dps * TICK, e, ability)
-			var crit_here: bool = crit and (not e.is_structure or Crits.rules().spell_crits_hit_structures)
+			var crit_here: bool = crit and can_proc
 			if crit_here:
 				amount *= Crits.spell_mult(src)
 			Unit.pending_crit = Crits.SPELL if crit_here else Crits.NONE
@@ -79,9 +80,12 @@ func _tick() -> void:
 			var dealt: float = e.take_damage(amount, src, AbilityRunner.damage_type_of(ability))
 			Unit.pending_source = was_source
 			Unit.pending_crit = Crits.NONE
-			AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
-			AbilityRunner.notify_hit(src, e)
-			Relics.on_ability_hit(src, e, ability)
+			if can_proc:
+				AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
+				AbilityRunner.notify_hit(src, e)
+				Relics.on_ability_hit(src, e, ability)
+		if not can_proc:
+			continue
 		if dps <= 0.0 and ability.heal_cut_pct > 0.0 and e.is_champion:
 			# A damage-free field that only wounds (Quarantine Field).
 			e.apply_wounds(ability.heal_cut_pct, maxf(ability.heal_cut_duration, TICK + 0.1))

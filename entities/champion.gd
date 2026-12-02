@@ -2651,6 +2651,11 @@ func _heal_on_dash_path(before: Vector3) -> void:
 
 
 func _release_attack(t) -> void:
+	if not t.is_proc_target(true):
+		_deliver_attack(t, attack_damage, false, [], false, false)
+		if model != null:
+			model.on_attack()
+		return
 	var p: PassiveData = data.passive if data != null else null
 	var fire := false
 	if p != null and p.trigger == "attack_count" and t != null and not t.is_structure:
@@ -2988,13 +2993,10 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
+		return
 	if zerus != null:
 		zerus.attack_landed(self, target)
-	if target is ShelterDome:
-		_last_hit_crit = false
-		_charged_landing.pop_front()
-		_empower_landing.pop_front()
-		return
 	# Razorwire Plating on the target wounds us before our lifesteal heals.
 	if target != null and is_instance_valid(target) and target.is_champion and target.team != team \
 			and target.get("inventory") != null:
@@ -3072,7 +3074,7 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
-	if target is ShelterDome:
+	if not target.is_proc_target(true):
 		return
 	if Unit.pending_source is String and Unit.pending_source == "double_shot":
 		return
