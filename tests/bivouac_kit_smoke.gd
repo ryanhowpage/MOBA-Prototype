@@ -150,6 +150,10 @@ func _ready() -> void:
 	c._tick_dash(0.225)
 	check(is_equal_approx(c.position.x, 2.5) and c.dashing, "Bounce is halfway through a five-meter hop after 0.225 seconds")
 	c._tick_dash(0.23)
+	# The landing stun resolves through the landing AreaEffect (shared with Summit's Bound).
+	for n in get_children():
+		if n is AreaEffect:
+			n._process(0.01)
 	check(is_equal_approx(c.position.x, 5.0) and not c.dashing and is_equal_approx(far.stun_time, 0.5) and first_hp == far.hp, "Bounce lands, knocks up nearby enemies and deals zero damage")
 	AbilityRunner.execute(c, c.abilities.E, c.position)
 	c._tick_dash(0.2)

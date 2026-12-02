@@ -208,7 +208,7 @@ extends Resource
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal", "stack_marks", "magnetize", "afterimage") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -247,6 +247,9 @@ extends Resource
 @export var amount_per_sample := 0.0
 @export var ad_ratio := 0.0
 @export var ap_ratio := 0.0
+@export var haste_seconds := 0.0
+@export var regen_seconds := 0.0
+@export var regen_bonus := 0.0
 @export var max_hp_ratio := 0.0
 ## bonus_damage: how enemies resist it (see the doc above).
 @export_enum("auto", "kinetic", "energy", "true") var damage_type: String = "auto"

@@ -134,6 +134,8 @@ func _team_color(t: int) -> Color:
 
 ## Duck-typed so the minimap works with or without the fog of war.
 func _visible(u) -> bool:
+	if u is Champion and u.hidden_in_peak_drop():
+		return false
 	if champ == null or not is_instance_valid(champ):
 		# A spectator showing one team's vision sees that team's minimap.
 		var vt := Game.viewer_team()

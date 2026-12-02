@@ -49,6 +49,8 @@ var last_shutdown := 0
 var mana := 0.0
 var max_mana := 0.0
 var mana_regen := 0.0
+var second_wind_active := false
+var second_wind_left := 0.0
 var net_passive_active := false
 var passive_active: bool:
 	get:
@@ -752,14 +754,16 @@ func _build_bar() -> void:
 	_mana_fill.mesh = fq
 	_mana_fill.material_override = make_overlay_mat(DarkRelay.MANA, bar_priority + 1)
 	_mana_root.add_child(_mana_fill)
-	_mana_root.visible = uses_mana()
+	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
 
 
 func _update_bar() -> void:
 	super._update_bar()
+	if _bar_root != null:
+		_bar_root.visible = alive and not hidden_in_peak_drop()
 	if _mana_root == null:
 		return
-	_mana_root.visible = uses_mana()
+	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
 	if not _mana_root.visible:
 		return
 	var r := mana_ratio()
@@ -924,8 +928,10 @@ func _process(delta: float) -> void:
 		_apply_xray()
 	super._process(delta)
 	if _name_label != null:
+		_name_label.visible = alive and not hidden_in_peak_drop()
 		_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, _status_text()]
 	if _cd_label != null:
+		_cd_label.visible = alive and not hidden_in_peak_drop()
 		_cd_label.text = _seen_cooldown_text()
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
@@ -1094,7 +1100,12 @@ func _simulate(delta: float) -> void:
 		cooldowns[rk] = maxf(0.0, cooldowns[rk] - delta * passive_value("recharge_bonus"))
 	_tick_charge(delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
-	heal(hp_regen * delta)
+	var regen := hp_regen * delta
+	if second_wind_left > 0.0:
+		regen += hp_regen * data.passive.regen_bonus * minf(delta, second_wind_left)
+		second_wind_left = maxf(0.0, second_wind_left - delta)
+		second_wind_active = second_wind_left > 0.0
+	heal(regen)
 	_tick_jungle_regen(delta)
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	_tick_light(delta)
@@ -2302,6 +2313,12 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"stun_target":
 			if t_ok:
 				target.apply_stun(p.duration)
+		"second_wind":
+			passive_cooldown_left = passive_value("cooldown")
+			grant_shield(amt, p.duration, self)
+			apply_haste(p.move_speed_pct, 0.0, p.haste_seconds)
+			second_wind_left = p.regen_seconds
+			second_wind_active = true
 		"shield_self":
 			grant_shield(amt, p.duration, self)
 			Relics.on_support(self, self, "shield")
@@ -2503,6 +2520,10 @@ func start_long_jump(dest: Vector3, seconds: float) -> void:
 	move_target = null
 
 
+func hidden_in_peak_drop() -> bool:
+	return jump_time > 0.0 and abilities.get("R") != null and abilities.R.warning_lead > 0.0
+
+
 func _tick_long_jump(delta: float) -> void:
 	jump_time = maxf(0.0, jump_time - delta)
 	if jump_time > 0.0:
@@ -2512,7 +2533,8 @@ func _tick_long_jump(delta: float) -> void:
 	_last_pos = global_position
 	stasis_time = 0.0
 	targetable = true
-	Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
+	if abilities.get("R") == null or abilities.R.warning_lead <= 0.0:
+		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 	var r: AbilityData = abilities.get("R")
 	if r != null and r.kind == "transfer_orbit":
@@ -3329,6 +3351,8 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	second_wind_left = 0.0
+	second_wind_active = false
 	if alive and clocks == null and data != null and data.passive != null and data.passive.effect == "clock":
 		clocks = ClockMarks.new()
 	if alive and clocks != null:
@@ -3382,7 +3406,8 @@ func _on_damaged(_amount: float, _source) -> void:
 	Relics.on_damaged(self, _amount)
 	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
-		_passive_event("low_health", _source)
+		if data.passive.effect != "second_wind" or hp + _amount >= max_hp * data.passive.threshold:
+			_passive_event("low_health", _source)
 	if inventory != null:
 		inventory.on_damaged(_source, _amount)
 

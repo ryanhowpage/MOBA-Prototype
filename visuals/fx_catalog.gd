@@ -455,6 +455,18 @@ const RECIPES := {
 	"solstice:R": ["7FB8FF", "FFD060", "solar", "sigil", "crown", ""],
 	"passive:solstice": ["B0D4FF", "FFE6A0", "solar", "", "crown", ""],
 
+	# Summit (DEV): Home climber's warm gold with glacier white and rope red
+	# on the "scree" motif (rock chunks and snow). Rockfall's rings, Axe
+	# Drop's crack, Bound's chevrons, Peak Drop's beacon reticle; Second
+	# Wind's gold shell with a green-white regen mist (AbilityFx summit_*).
+	"summit:Q": ["F2B544", "E8F4FF", "scree", "rings", "burst", ""],
+	"summit:W": ["FFD27A", "E8F4FF", "scree", "cracks", "implode", ""],
+	"summit:E": ["E8C06A", "FFFFFF", "scree", "chevrons", "wings", ""],
+	"summit:R": ["FFC85A", "D9443A", "scree", "reticle", "pillar", ""],
+	"passive:summit": ["FFE0A0", "E8F4FF", "scree", "", "crown", ""],
+	"passive:summit/second_wind": ["FFD27A", "C8FFE0", "scree", "hex", "nova", ""],
+	# Avalanche talent: Peak Drop's landing leaves a snowy slow field.
+	"summit:R/well": ["E0B860", "E8F4FF", "scree", "dots", "sigil", ""],
 	# Strafe (DEV): hot gunmetal orange, twin SMGs. The Right gun's tracers
 	# are hot orange, the Left gun's pale cyan, so the alternation reads at a
 	# glance; "tracers" are short streaks with brass casings dropping out.

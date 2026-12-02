@@ -4,9 +4,9 @@ extends Control
 ## mark (ChampionData.color_mark) drawn over it in a darker shade. Hue alone
 ## runs out of clearly different colors long before the roster does, so
 ## Voyagers that share a hue family always get different marks: about twelve
-## hue families times six marks gives room for more than 66 Voyagers.
+## hue families times seven marks gives room for more than 66 Voyagers.
 
-const MARKS := ["solid", "stripes", "chevrons", "dots", "checks", "waves", "dial_ticks"]
+const MARKS := ["solid", "stripes", "chevrons", "dots", "checks", "waves", "dial_ticks", "peaks"]
 
 var color := Color.WHITE:
 	set(v):
@@ -65,6 +65,12 @@ func _draw() -> void:
 					x += c * 2.0
 				y += c
 				row += 1
+		"peaks":
+			var step := maxf(h, 7.0)
+			var x := 0.0
+			while x < size.x:
+				draw_colored_polygon(_clip([Vector2(x, h), Vector2(x + step * 0.5, h * 0.18), Vector2(x + step, h)]), ink)
+				x += step
 		"dial_ticks":
 			var center := size * 0.5
 			var radius := minf(size.x, size.y) * 0.45

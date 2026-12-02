@@ -8,7 +8,7 @@ extends Resource
 @export var color_tint := Color(1, 1, 1)
 ## The pattern drawn over color_tint on cards and swatches (VoyagerSwatch).
 ## Voyagers whose colors share a hue family must have different marks.
-@export_enum("solid", "stripes", "chevrons", "dots", "checks", "waves", "dial_ticks") var color_mark: String = "solid"
+@export_enum("solid", "stripes", "chevrons", "dots", "checks", "waves", "dial_ticks", "peaks") var color_mark: String = "solid"
 
 @export_group("Story")
 ## Short descriptor shown under the name, e.g. "Courier pilot".

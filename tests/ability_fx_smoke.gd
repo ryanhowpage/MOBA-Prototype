@@ -10,6 +10,8 @@ extends Node
 ##    builds its effect (shot heads, telegraphs, zones, cast flashes); the
 ##    passive's effect plays.
 ## 4. Every item active and every spell builds its effect with its recipe.
+##    Summit's (DEV) zone, crack, beacon and Second Wind hooks draw from
+##    their recipes even before its data lands.
 ## 5. Every status (stun, slow, silence, stasis, shield, burn, wounds,
 ##    jammed, haste, revealed, empowered, amplified, guarded, immune, regen,
 ##    blinded) shows its own effect while it lasts and hides after.
@@ -66,6 +68,7 @@ func _run() -> void:
 		for d in ChampionSelect.find_champions():
 			await _test_champion(d)
 	await _test_monolith_rework()
+	await _test_summit_fx()
 	await _test_items_and_spells()
 	await _test_statuses()
 	await _test_online()
@@ -404,6 +407,110 @@ func _test_monolith_rework() -> void:
 
 
 # ---------------------------------------------------------- items, spells
+
+## Summit's effects (DEV), drawn straight from their hooks so they are
+## checked even before Summit's data lands: Rockfall's two rings and landing,
+## Axe Drop's crack, Bound's marker and landing, Peak Drop's beacon and
+## late warning circle, Second Wind's shell, streaks and mist.
+func _test_summit_fx() -> void:
+	print("\n== Summit effects")
+	var tint := Color("ffd27a")
+	var keys := ["summit:Q", "summit:W", "summit:E", "summit:R", "passive:summit", "passive:summit/second_wind"]
+	var far := []
+	for k in keys:
+		var c: Color = FxCatalog.recipe(k).color
+		var gap := absf(c.ok_hsl_h - tint.ok_hsl_h) * 360.0
+		if not FxCatalog.RECIPES.has(k) or minf(gap, 360.0 - gap) > 40.0:
+			far.append(k)
+	_check(far.is_empty(), "Summit's recipes are all there, in its gold %s" % [far])
+	var shared := []
+	for k in FxCatalog.RECIPES:
+		if FxCatalog.RECIPES[k][2] == "scree" and not str(k).contains("summit"):
+			shared.append(k)
+	_check(shared.is_empty(), "Summit's scree motif is its own %s" % [shared])
+	_check(FxCatalog.passive_key("passive:summit", "second_wind") == "passive:summit/second_wind", "Second Wind has its own recipe")
+	var d: ChampionData = load("res://data/astronaut.tres")
+	await _start_match(d)
+	var p = Game.player
+	var me := Vector3(-6, 0, 0)
+	_place(p, me)
+	await _frames(2)
+	# Rockfall: outer and inner rings, the core read from the zone.
+	var q := _summit_zone("summit:Q", p.team, me + Vector3(4, 0, 0), 3.5, 0.5)
+	q.set_meta("inner_radius", 1.6)
+	Game.world.add_child(q)
+	q.global_position = me + Vector3(4, 0, 0)
+	await _frames(2)
+	var mark = _child_of_type(q, AbilityFx.SummitMark)
+	_check(mark != null and mark.mats.size() == 2 and mark.rings.size() == 1 and is_equal_approx(mark.rings[0].scale.x, 1.6),
+		"Rockfall shows its field and a %.1f m stun core" % (mark.rings[0].scale.x if mark != null and mark.rings.size() > 0 else -1.0))
+	_check(mark != null and int(mark.mats[0].get_shader_parameter("rim_style")) == 2 and int(mark.mats[1].get_shader_parameter("rim_style")) == 1,
+		"Rockfall's field has a slow rim and its core a hazard rim")
+	var before := _fx_count()
+	await _wait(0.6)
+	_check(_fx_count() - before >= 2, "Rockfall drops boulders and lands (%d effect nodes)" % (_fx_count() - before))
+	# Axe Drop: glint, then the crack.
+	before = _fx_count()
+	AbilityFx.cast({"unit": p, "st": "summit:W", "ak": "cone", "px": me.x + 4.0, "pz": me.z, "dl": 0.25, "rng": 4.0})
+	FxDirector.play({"e": "axe_drop_strike", "unit": p, "x": me.x, "z": me.z, "px": me.x + 1, "pz": me.z, "rng": 4.0, "width": 3.0})
+	await _wait(0.35)
+	var segs := 0
+	for n in get_tree().get_nodes_in_group("ability_fx"):
+		for c in n.get_children():
+			if c is MeshInstance3D and c.mesh is BoxMesh:
+				segs += 1
+	_check(_fx_count() - before >= 3 and segs >= 6, "Axe Drop glints, then cracks forward (%d effect nodes, %d crack segments)" % [_fx_count() - before, segs])
+	# Bound: take-off and marker from the cast, landing from its zone.
+	before = _fx_count()
+	AbilityFx.cast({"unit": p, "st": "summit:E", "ak": "engage_dash", "px": me.x + 4.0, "pz": me.z, "dl": 0.0, "rng": 5.0})
+	var e := _summit_zone("summit:E", p.team, me, 1.8, 0.0)
+	Game.world.add_child(e)
+	await _frames(3)
+	_check(_fx_count() - before >= 4, "Bound draws take-off, landing marker and landing (%d effect nodes)" % (_fx_count() - before))
+	# Peak Drop: the beacon stays behind; the landing circle shows late.
+	AbilityFx.cast({"unit": p, "st": "summit:R", "ak": "long_jump", "px": me.x + 10.0, "pz": me.z, "dl": 1.5, "rng": 20.0})
+	await _frames(2)
+	_check(Game.world.find_child("SummitBeacon", true, false) != null, "Peak Drop leaves a beacon where Summit rose")
+	AbilityFx.viewer_team = 1 - p.team
+	var r := _summit_zone("summit:R", p.team, me + Vector3(10, 0, 0), 3.0, 1.5)
+	Game.world.add_child(r)
+	r.global_position = me + Vector3(10, 0, 0)
+	await _wait(0.3)
+	var rm = _child_of_type(r, AbilityFx.SummitMark)
+	var hidden_early: bool = rm != null and float(rm.mats[0].get_shader_parameter("fade")) == 0.0 and not rm.shadow.visible and not rm.own_ring.visible
+	await _wait(0.75)
+	var shown_late: bool = rm != null and float(rm.mats[0].get_shader_parameter("fade")) == 1.0 and rm.shadow.visible
+	_check(hidden_early and shown_late, "Peak Drop's circle and shadow show enemies only the last 0.75 s (early hidden %s, late shown %s)" % [hidden_early, shown_late])
+	AbilityFx.viewer_team = -1
+	before = _fx_count()
+	await _wait(0.6)
+	_check(_fx_count() - before >= 1, "Peak Drop lands in a snow-and-rock burst (%d effect nodes)" % (_fx_count() - before))
+	# Second Wind.
+	AbilityFx.passive({"unit": p, "st": "passive:summit", "pe": "second_wind"})
+	await _frames(2)
+	var sw = p.find_child("SummitSecondWind", true, false)
+	_check(sw != null and sw.get_child_count() >= 3, "Second Wind shows its shell, regen mist and pack drop")
+	await _wait(3.5)
+	_check(is_instance_valid(sw), "Second Wind's regen mist is still up at 3.5 s")
+
+
+func _summit_zone(style: String, team: int, at: Vector3, r: float, delay: float) -> AreaEffect:
+	var z := AreaEffect.new()
+	z.visual_only = true
+	z.fx_style = style
+	z.team = team
+	z.radius = r
+	z.delay = delay
+	z.position = Vector3(at.x, 0.0, at.z)
+	return z
+
+
+func _child_of_type(n: Node, type) -> Node:
+	for c in n.get_children():
+		if is_instance_of(c, type):
+			return c
+	return null
+
 
 func _test_items_and_spells() -> void:
 	print("\n== Item actives and spells")

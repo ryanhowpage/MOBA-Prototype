@@ -182,7 +182,7 @@ func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 func is_visible_to(team: int, u) -> bool:
 	if u.team == team:
 		return true
-	return _seen[team].has(u.get_instance_id())
+	return not (u is Champion and u.hidden_in_peak_drop()) and _seen[team].has(u.get_instance_id())
 
 
 ## Units on `team` that currently reveal the fog (for drawing it).

@@ -28,11 +28,16 @@ var show_all := false
 var shared_hits = null
 var repeat_share := 1.0
 var _time := 0.0
+var warning_lead := 0.0
+var _warned := false
 var _fired := false
 
 
 func setup(c, dmg: float, r: float, d: float, ab: AbilityData = null) -> void:
 	ability = ab
+	warning_lead = ab.warning_lead if ab != null else 0.0
+	if warning_lead > 0.0 or (ab != null and ab.inner_radius > 0.0):
+		show_all = true
 	caster = c
 	team = c.team
 	damage = dmg
@@ -49,6 +54,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if not _warned and warning_lead > 0.0 and delay - _time <= warning_lead:
+		_warned = true
+		if Game.presentation and Audio.enabled:
+			Audio.play_effect_cue(null, fx_style, "land", global_position)
 	if follow_unit != null:
 		if is_instance_valid(follow_unit) and _time <= follow_time:
 			var p: Vector3 = follow_unit.global_position + follow_offset
@@ -79,19 +88,30 @@ func _explode() -> void:
 		return
 	Game.emit_fx("area_land", caster, global_position, {"ability": ability})
 	var caught := []
+	var inner := ability
+	var outer := ability
+	if ability != null and ability.inner_radius > 0.0:
+		inner = ability.duplicate()
+		inner.slow_pct = 0.0
+		outer = ability.duplicate()
+		outer.stun_duration = 0.0
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward:
 			continue
 		# Ferrite's Slam: only enemies its caster has magnetized.
 		if ability != null and ability.magnetized_only and not Magnetize.is_on(e, caster):
 			continue
-		if Game.flat_dist(global_position, e.global_position) <= radius + e.radius:
+		var reach: float = radius if inner != outer else radius + e.radius
+		if Game.flat_dist(global_position, e.global_position) <= reach:
 			var dmg: float = damage
 			if shared_hits is Dictionary:
 				if shared_hits.has(e):
 					dmg *= repeat_share
 				shared_hits[e] = true
-			AbilityRunner.hit(caster, e, dmg, ability)
+			var impact := outer
+			if inner != outer and Game.flat_dist(global_position, e.global_position) <= ability.inner_radius:
+				impact = inner
+			AbilityRunner.hit(caster, e, dmg, impact)
 			if e.is_proc_target():
 				caught.append(e)
 	if ability != null and ability.land_pull > 0.0:
@@ -101,12 +121,16 @@ func _explode() -> void:
 		lingering.delay = 0.0
 		lingering.duration = ability.slow_field_duration
 		lingering.stun_duration = 0.0
+		if ability.land_field_slow > 0.0:
+			lingering.slow_pct = ability.land_field_slow
+			lingering.slow_duration = FieldEffect.TICK + 0.05
 		var field := FieldEffect.new()
 		field.setup(caster, 0.0, lingering)
 		field.fx_style = fx_style + "/well"
 		get_parent().add_child(field)
 		field.global_position = global_position
-		Game.emit_fx("monolith_cue", caster, global_position, {"fx_key": "q_hum"})
+		if fx_style == "monolith:Q":
+			Game.emit_fx("monolith_cue", caster, global_position, {"fx_key": "q_hum"})
 	if ability != null and ability.center_pull > 0.0:
 		_pull_to_center(caught)
 	if ability != null and ability.shockwave_radius > radius:

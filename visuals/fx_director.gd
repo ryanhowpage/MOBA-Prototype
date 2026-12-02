@@ -16,7 +16,7 @@ extends Node
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
-	"shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end"]
+	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -162,9 +162,13 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
 		ev["ak"] = a.kind
 		ev["dur"] = a.duration
+		if kind == "ability_hit" and ev["st"] == "summit:Q":
+			ev["dur"] = a.slow_duration if a.slow_pct > 0.0 else 0.0
 		if a.kind == "seep":
 			ev["field_reach"] = a.field_reach
 		ev["rng"] = a.cast_range
+		if kind == "axe_drop_strike":
+			ev["width"] = a.rectangle_width
 		ev["dl"] = a.delay
 		if kind == "rooted":
 			# A cast root (Ballast Plating) or a readied attack's (Hull Patch).
@@ -321,6 +325,8 @@ static func play(ev: Dictionary) -> void:
 				var sa := SentinelAnim.of_sentinel(pu)
 				if sa != null:
 					sa.pulse()
+		"axe_drop_strike":
+			AbilityFx.summit_axe_strike(ev)
 		"cast":
 			AbilityFx.cast(ev)
 			_puppet_cast_pose(ev)

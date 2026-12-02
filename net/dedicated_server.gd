@@ -225,7 +225,8 @@ signal disconnected
 ## 73: Attackable shelter domes, Pressurized state and Bounce landing markers.
 ## 74: Epoch clock and strike events identify their owner and follow target visibility.
 ## 75: Strafe transmits private Tally, alternating gun and combat timers.
-const PROTOCOL_VERSION := 75
+## 76: Rockfall core, Peak Drop warning and window, Second Wind pack state (Summit).
+const PROTOCOL_VERSION := 76
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -303,7 +304,8 @@ const FLAG_TARGETABLE := 64
 const FLAG_SILENCED := 128
 const FLAG_BLINDED := 256
 const FLAG_STASIS := 512
-const FLAG_SCANNING := 1024
+## A ScanProbe is scanning or a Summit Voyager has Second Wind active.
+const FLAG_UNIT_MODE := 1024
 
 var is_server := false
 var port := DEFAULT_PORT
@@ -1656,6 +1658,8 @@ func _flags(u) -> int:
 
 static func _flags_of(u) -> int:
 	var f := 0
+	if u is Champion and u.second_wind_active:
+		f |= FLAG_UNIT_MODE
 	if u.alive:
 		f |= FLAG_ALIVE
 	if u.targetable:
@@ -1673,7 +1677,7 @@ static func _flags_of(u) -> int:
 	if u.in_stasis():
 		f |= FLAG_STASIS
 	if u is ScanProbe and u.sight_radius > 0.0:
-		f |= FLAG_SCANNING
+		f |= FLAG_UNIT_MODE
 	f |= StatusFx.extra_flags(u)
 	if u.is_champion:
 		if u.is_recalling():
@@ -2038,6 +2042,11 @@ func _collect_effects() -> Array:
 			var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0
 			fx = {"k": "area", "x": pos.x, "z": pos.z, "r": n.radius,
 				"delay": maxf(0.0, n.delay - n._time), "stun": stuns, "st": n.fx_style}
+			fx["team"] = team
+			if n.ability != null and n.ability.inner_radius > 0.0:
+				fx["ir"] = n.ability.inner_radius
+			if n.warning_lead > 0.0:
+				fx["warn"] = n.warning_lead
 			if n.follow_unit != null and is_instance_valid(n.follow_unit):
 				# Transfer Orbit's ring rides on its target during the wind-up.
 				fx["fol"] = _id_of(n.follow_unit)
