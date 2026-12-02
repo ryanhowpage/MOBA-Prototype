@@ -823,3 +823,19 @@ Wane now sees the dark as light and charts routes no instrument can find. Halcyo
 Before Home launched anything, someone had to say what time it was. Epoch kept the master clock: the caesium core that every Home launch, every burn and every Home ship set itself by. In the corridor, time slips. Ships drift out of step, signals arrive late, and every station keeps its own hour. Epoch came out to keep Home on one clock, carrying the core in her chest. She found she could set a clock on anything, and anything running on her time strikes when she says it does.
 
 Burst mage who lets damage build. Second Hand sets a clock on the first enemy hit, Wind Up adds time and a chime to every clock in a zone, Leap Second blinks you clear, and Midnight makes every clock in range strike at double strength.
+
+## Zerus, Shroud skimmer
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage / Assassin | Drifter | A patched dust skimmer on the nebula's edge | None yet |
+
+**In-game lore:** Zerus skimmed the edge of the Shroud for fuel dust until the Darkening, when the scoop cracked open inside a thick bank and the dust came in. Twelve hours later the skimmer drifted back to the Relay with Zerus alive at the controls, breathing violet. Now the dust goes where he tells it, and comes back when called.
+
+Born on a Drifter skimmer, Zerus spent years flying the nebula's edge with a scoop intake, collecting the fine violet dust the Drifters press into fuel. In Year 41, when every buoy went dark for twelve hours, he was deep in a dust bank. The scoop seal failed and the cabin filled. Nobody expected the skimmer back. When the buoys came on again it was drifting toward the Relay, and Zerus was alive inside, coughing up dust that would not stay on the floor. He has not stopped breathing violet since.
+
+The dust never left. Zerus can let it out until a whole corridor is grey with it, or pull it in so hard it turns to black glass along his arms. When he condenses, the dust grinds against itself and builds a static charge. The first blade he grew this way snapped off in a fight, still humming, and Drifter smiths set it on a hilt: the Zerus Blade, which strikes with a thunderclap the moment a spell lands. Copies sold along the Relay carry his name. Both stations have tried to buy his pattern to print it; the Drifters refused both. He fights for whichever side pays the skimmer crews' fuel debts this month, and says the dust doesn't care which. He is one of the Nebula-Touched.
+
+**Ties:** Compares what he saw in the Darkening with Wane; once skimmed the same Drifter routes Oort and Comet haul ice on; Hush says the static whisper is loudest near his clouds.
+
+**Kit:** Passive Residue (enemies in his fields gain marks over time, up to 6). R Phase Change (free at level 1, 4 ranks) switches forms. Shroud Form (control mage): Dust Bank, Veil Ring, Inversion. Condensed Form (assassin): Wick, Seep, Crystallize. Full numbers: design PDF v2 (zerus-mage-assassin-voyager.pdf).

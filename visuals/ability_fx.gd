@@ -107,6 +107,9 @@ const MOTIFS := {
 	# Epoch: ivory clock hands flung out spinning, slowing to a stop, with
 	# small dial rings.
 	"clockwork": {"tex": "hand", "tex2": "ring", "g": Vector3(0, -0.5, 0), "size": 0.2, "life": 0.8, "speed": 2.4, "spin": true, "damping": 3.5},
+	# Zerus: violet Shroud dust that hangs and drifts back in, with dark
+	# smoke behind it.
+	"shroud": {"tex": "dot", "tex2": "smoke", "dark2": true, "g": Vector3(0, 0.15, 0), "size": 0.13, "life": 1.3, "speed": 1.2, "damping": 1.6, "radial": -1.5, "grow": 1.5},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -202,6 +205,10 @@ static func cast(ev: Dictionary) -> void:
 			var sd := _w_speed_duration(u, 2.5)
 			if sd > 0.0:
 				speed_trail(u, sd)
+		"zerus:CQ", "zerus:CW", "zerus:E", "zerus:R":
+			# Zerus: Wick's thread, the Seep streak, Inversion's collapse
+			# and the Phase Change ring (visuals/zerus_fx.gd).
+			ZerusFx.cast(ev, u, rec, root)
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
 		dash_trail(u, rec)
 	match ak:
@@ -389,6 +396,11 @@ static func passive(ev: Dictionary) -> void:
 	if EpochFx.on_passive(ev, null):
 		return
 	var u = ev.get("unit")
+	if ZerusFx.is_target_passive(ev):
+		u = ev.get("tgt")
+		var team := Game.viewer_team()
+		if not _ok(u) or (team >= 0 and not Game.can_see(team, u)):
+			return
 	if not _ok(u):
 		return
 	var pe: String = ev.get("pe", "")
@@ -418,6 +430,10 @@ static func passive(ev: Dictionary) -> void:
 		"day", "night", "dual":
 			BeamFx.stance(u, pe, root)
 			return
+	# Zerus: Residue motes, Crystallize's shell and shatter, the execute
+	# flash and the two Phase Change bursts (visuals/zerus_fx.gd).
+	if ev.get("st", "") == "passive:zerus" and ZerusFx.passive(ev, u, pe, rec, sc, root):
+		return
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:

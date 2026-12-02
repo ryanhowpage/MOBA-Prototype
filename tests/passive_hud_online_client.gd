@@ -134,6 +134,19 @@ func _run() -> void:
 		_check(false, "the online client received and displayed a clock")
 		_finish()
 		return
+	if p.effect == "residue":
+		_check(me.ability_rank("R") == 1 and me.skill_points == 1, "free R rank and the initial point reach the client")
+		me.order_level_ability("Q")
+		await _wait(0.4)
+		me.cast("Q", me.global_position)
+		await _wait(1.0)
+		_check(not me.zerus.fields.is_empty(), "Dust Bank reaches its owner on the real server")
+		me.cast("R", me.global_position)
+		await _wait(0.8)
+		_check(me.zerus_form == "condensed" and me.abilities.Q.kind == "wick", "the server changes the puppet form and ability bar")
+		_check(me.cooldowns.Q == 0.0 and me.inactive_cooldowns.Q > 0, "independent cooldowns reach the client")
+		_finish()
+		return
 	if p.effect == "double_shot":
 		me.order_level_ability("Q")
 		await _wait(0.5)

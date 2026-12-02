@@ -221,8 +221,9 @@ signal disconnected
 ## 70: "dstrike" carries "loop" (a Causality Loop replay) so clients count
 ##     the attacks queued on each target (LoopTally).
 ## 71: Breach Surge stacks ride private and spectator state.
-## 72: Epoch clock and strike events identify their owner and follow target visibility.
-const PROTOCOL_VERSION := 72
+## 72: Zerus form and passive effects are replicated.
+## 73: Epoch clock and strike events identify their owner and follow target visibility.
+const PROTOCOL_VERSION := 73
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1433,6 +1434,11 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 		var tr = e.get("tracker")
 		if tr != null and tr.sent.has(peer_id):
 			continue
+		if e.has("visible_target"):
+			var target = e.visible_target
+			if team < 0 or (is_instance_valid(target) and Game.can_see(team, target)):
+				seen_fx.append(e.fx)
+			continue
 		var u = e.get("unit")
 		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
 				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
@@ -1673,6 +1679,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var inv: Inventory = c.inventory
 	return {
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
+		"zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -1799,6 +1806,15 @@ static func _restores_state(inv: Inventory) -> Dictionary:
 
 ## 5v5: where the tower ruins are (and whether a tower stands on each), and
 ## the salvage drop if one is on the ground. Empty on the single lane.
+func _zerus_state(team: int, viewer) -> Dictionary:
+	var out := {}
+	for c in Game.units:
+		if not is_instance_valid(c) or not c.is_champion or c.zerus == null:
+			continue
+		out[_id_of(c)] = c.zerus.snapshot(c, team, viewer, _id_of, _point_seen)
+	return out
+
+
 func _props_state() -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
@@ -2143,6 +2159,8 @@ func _collect_effects() -> Array:
 			var marked = ev.get("tgt")
 			e["team"] = marked.team if is_instance_valid(marked) else -1
 			e["unit"] = marked
+		elif ZerusFx.is_target_passive(ev):
+			e["visible_target"] = ev.get("tgt")
 		elif team >= 0 and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
 			e["unit"] = u
@@ -2473,7 +2491,7 @@ func _watch_state() -> Dictionary:
 		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
 	return {"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1)}
+		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null)}
 
 
 ## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a
