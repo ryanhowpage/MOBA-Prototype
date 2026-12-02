@@ -7,6 +7,7 @@ extends Node
 ## or changing a model. Needs a display, not --headless:
 ##   godot --path . res://tools/champion_portraits/portraits.tscn
 ## then `godot --headless --path . --import` so Godot picks up new files.
+## Add `-- only=epoch,lagrange` to redraw just those champions.
 ## A champion without a portrait still works: ChampionIcons draws a badge.
 
 const OUT_DIR := "res://art/portraits/"
@@ -58,8 +59,14 @@ func _run() -> void:
 	_vp.add_child(_cam)
 	_cam.current = true
 
+	var only := PackedStringArray()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("only="):
+			only = arg.substr(5).split(",")
 	var count := 0
 	for d in ChampionSelect.find_champions():
+		if not only.is_empty() and not only.has(d.resource_path.get_file().get_basename()):
+			continue
 		var m: ChampionModel = ChampionModel.create(d, RIM)
 		if m == null:
 			print("skip ", d.display_name, " (no model)")
