@@ -126,7 +126,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["pe"] = pe
 			# Oort's Belt: shards left, how long a lend or growth lasts, and the
 			# grown ring's radius, so puppets' belts follow the server's.
-			for k in ["n", "dur", "r"]:
+			# Epoch's strikes: Midnight's strength multiplier ("mult").
+			for k in ["n", "dur", "r", "mult"]:
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.

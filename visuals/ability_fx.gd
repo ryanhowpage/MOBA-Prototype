@@ -102,6 +102,9 @@ const MOTIFS := {
 	# Lagrange: amber marker buoys that stop dead and hold station.
 	"moorings": {"tex": "plus", "tex2": "ring", "g": Vector3.ZERO, "size": 0.2, "life": 1.2, "speed": 1.4, "damping": 3.0, "grow": 0.8},
 	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
+	# Epoch: ivory clock hands flung out spinning, slowing to a stop, with
+	# small dial rings.
+	"clockwork": {"tex": "hand", "tex2": "ring", "g": Vector3(0, -0.5, 0), "size": 0.2, "life": 0.8, "speed": 2.4, "spin": true, "damping": 3.5},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -113,7 +116,7 @@ const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst",
 const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity"]
 
 const SPRITES := ["ring", "frame", "square", "hex", "star", "petal", "flake", "bolt", "tri", "plus",
-	"link", "cross", "chevron", "slash", "eye"]
+	"link", "cross", "chevron", "slash", "eye", "hand"]
 
 ## Builds effects even without a display (tests set this; a headless server
 ## never does).
@@ -170,6 +173,9 @@ static func cast(ev: Dictionary) -> void:
 		return
 	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
 	var ak: String = ev.get("ak", "")
+	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
+	if EpochFx.cast(ev, u, rec):
+		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
 	if root == null:
@@ -380,6 +386,9 @@ static func passive(ev: Dictionary) -> void:
 			aura._inside[target] = float(clampi(pe.get_slice("_", 2).to_int() - 1, 0, 3))
 		return
 	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.get("st", ""), pe))
+	# Epoch's clocks and strikes (visuals/epoch_clock.gd, epoch_fx.gd).
+	if EpochFx.on_passive(ev, null):
+		return
 	var sc := _scale(u)
 	var root := attach_root(u, 1.4)
 	if root == null:
@@ -838,7 +847,10 @@ static func dress_shot(shot) -> void:
 	var head := Node3D.new()
 	head.name = "FxHead"
 	shot.add_child(head)
-	_shape(head, rec, w)
+	if shot.fx_style == "epoch:Q":
+		EpochFx.second_hand_head(head, rec, w)
+	else:
+		_shape(head, rec, w)
 	var tc := Game.team_color(shot.team)
 	var front: bool = rec.shape == "front"
 	if front:
@@ -985,6 +997,8 @@ static func dress_area(area) -> void:
 	tel.mat.set_shader_parameter("progress", 0.0)
 	if area.fx_style == "monolith:R":
 		singularity_drag(tel, rec, area.radius, area.delay)
+	elif area.fx_style == "epoch:W":
+		EpochFx.wind_up_dial(tel, area)
 	var s := motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [area.radius * 0.85, area.radius]
 	s["radial"] = -area.radius * 2.2
@@ -1022,6 +1036,8 @@ static func area_land(area) -> void:
 	elif rec.form == "nova":
 		nova(root, Vector3(0, 0.3, 0), rec.color, r, 0.4)
 	flash(root, Vector3(0, 0.5, 0), rec.accent, r * 1.2, 0.25)
+	if area.fx_style == "epoch:W":
+		EpochFx.wind_up_land(area)
 
 
 ## Draws a FieldEffect: its ground pattern (in the recipe's colors, rimmed in
@@ -1865,6 +1881,11 @@ static func _sdf(kind: String, p: Vector2) -> float:
 			var ring := absf(r - 0.62) - 0.08
 			var cut := maxf(absf(p.x - p.y) * 0.707 - 0.07, r - 0.62)
 			return minf(ring, cut)
+		"hand":
+			# A clock hand: a long tapered blade from a small hub ring.
+			var blade := maxf(absf(p.x) - (0.09 - 0.07 * clampf((-p.y + 0.15) / 0.9, 0.0, 1.0)), absf(p.y + 0.35) - 0.55)
+			var hub := absf((p - Vector2(0, 0.28)).length() - 0.13) - 0.06
+			return minf(blade, hub)
 		"eye":
 			var lens := maxf((p - Vector2(0, 0.6)).length() - 0.95, (p + Vector2(0, 0.6)).length() - 0.95)
 			return minf(absf(lens) - 0.06, r - 0.2)
