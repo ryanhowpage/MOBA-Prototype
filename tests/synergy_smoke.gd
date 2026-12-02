@@ -120,7 +120,7 @@ func _check_all_bonds() -> void:
 ## docs/lore/VOYAGERS.md lists every Voyager with a table whose Bonds cell
 ## names exactly the bonds in data/synergies.
 func _check_lore_doc_bonds(all: Array) -> void:
-	var doc := FileAccess.get_file_as_string("res://docs/lore/VOYAGERS.md")
+	var doc := FileAccess.get_file_as_string("res://docs/lore/VOYAGERS.md").replace("\r\n", "\n")
 	_check(doc != "", "docs/lore/VOYAGERS.md reads")
 	if doc == "":
 		return
@@ -138,7 +138,7 @@ func _check_lore_doc_bonds(all: Array) -> void:
 		var lines := sec.split("\n")
 		for i in lines.size():
 			if lines[i].begins_with("| Class |") and i + 2 < lines.size():
-				row = lines[i + 2]
+				row = lines[i + 2].strip_edges()
 				break
 		if row == "":
 			bad.append("%s has no Class/Faction/Base/Bonds table" % name)
