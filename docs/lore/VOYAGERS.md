@@ -402,7 +402,7 @@ Its suit is wired to discharge, and the static never quite leaves the air around
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Halcyon | Halcyon's escort service | Convoy (with Bulkhead); Escort Duty (with Vesper); Homeward Escort (with Astronaut) |
+| Warden | Halcyon | Halcyon's escort service | Convoy (with Bulkhead); Escort Duty (with Vesper); Homeward Escort (with Astronaut); Paid Escort (with Strafe) |
 
 **In-game lore:** Captained the escort ship that brought Halcyon's colonists out, until the ship was lost in the nebula. Keel still fights like there's a convoy behind them.
 
@@ -514,7 +514,7 @@ A shimmer to hide a friend, a double to draw the fire, a pool of cool shade to w
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Kestrel | Kestrel's gate, out of the rock of Anvil | Collapsing Field (with Magnetar); Gravity Drill (with Regolith); Root and Rock (with Bloom); Still Point (with Lagrange) |
+| Tank | Kestrel | Kestrel's gate, out of the rock of Anvil | Collapsing Field (with Magnetar); Gravity Drill (with Regolith); Root and Rock (with Bloom); Still Point (with Lagrange); Pinned For The Kill (with Strafe) |
 
 **In-game lore:** A derelict station's gravity core that woke up and walked to Kestrel. Monolith bends space around itself and doesn't say why it came.
 
@@ -766,7 +766,7 @@ He is coughing violet now and won't stop shooting, because every shard he fires 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Drifter | Drifter tugs on the station runs, now any dock that pays on time | None yet |
+| Marksman | Drifter | Drifter tugs on the station runs, now any dock that pays on time | Paid Escort (with Keel); Pinned For The Kill (with Monolith) |
 
 **In-game lore:** A Drifter bounty hunter with two burst-fire SMGs who learned on the tugs that the one who stops moving gets shot. She keeps a tally scratched into her left grip for every job she has finished, and has never fought from the same spot twice.
 
