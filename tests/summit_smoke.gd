@@ -64,6 +64,22 @@ func _ready() -> void:
 	s._tick_dash(0.02)
 	latest(AreaEffect)._process(0.01)
 	check(is_equal_approx(s.position.x, 5) and is_equal_approx(center.stun_time, 0.5) and center.hp == hp0, "Bound caps travel at five meters and stuns without damage")
+	check(s.call_for_help_time > 0, "Bound triggers the normal champion hit pipeline")
+	center.stun_time = 0
+	center.parry_time = 1
+	center.parry_stun = 0.5
+	AbilityRunner.execute(s, e, s.position)
+	s._tick_dash(0.2)
+	check(s.dashing, "a stationary Bound waits for its air time")
+	s._tick_dash(0.21)
+	latest(AreaEffect)._process(0.01)
+	check(not s.dashing and center.stun_time == 0 and center.parry_time == 0 and s.stun_time > 0, "Parry blocks Bound and stuns Summit")
+	var status := StatusFx.new()
+	status.unit = s
+	add_child(status)
+	var jumping := status._build("jumping")
+	check(not jumping.get_children().any(func(n): return n is StatusFx.Launch), "Summit model owns the Peak Drop pose")
+	status.queue_free()
 	s.position = Vector3.ZERO
 	center.position = Vector3.RIGHT * 20
 	center.stun_time = 0

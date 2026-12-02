@@ -44,21 +44,25 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		Game.synergies.on_ability_hit(src, target)
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
-	var amount := damage_against(base, target, a)
+	var control_leap := a != null and a.leap_seconds > 0.0 and not a.deals_damage()
+	var amount := 0.0 if control_leap else damage_against(base, target, a)
 	var kinetic := a != null and a.attack_crit
 	var crit := base > 0.0 and (Crits.roll_attack(src, target) if kinetic else Crits.roll_spell(src, target))
 	if crit:
 		amount *= Crits.attack_mult(src) if kinetic else Crits.spell_mult(src)
 	# An amplified caster (Amplifier Array) adds its bonus to every ability hit.
-	if src != null and src.has_method("amplify_bonus"):
+	if not control_leap and src != null and src.has_method("amplify_bonus"):
 		amount += src.amplify_bonus()
 	Unit.pending_crit = (Crits.ATTACK if kinetic else Crits.SPELL) if crit else Crits.NONE
 	var was_source = Unit.pending_source
 	if a != null:
 		Unit.pending_source = a
+	var parry_before: float = target.parry_time
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
+	if control_leap and parry_before > 0.0 and target.parry_time == 0.0:
+		return
 	Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
 	accrete_from_hit(src, target)
 	CrewPassives.on_ability_damage(src, target, a, dealt)
@@ -738,8 +742,12 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
-			var dist := clampf(Game.flat_dist(origin, point), 0.0 if a.leap_seconds > 0.0 else 1.0, a.cast_range)
-			caster.start_dash(origin + dir * dist, dist / a.leap_seconds if a.leap_seconds > 0.0 else a.speed, func(): AbilityRunner._engage_land(caster, a))
+			var dist := minf(Game.flat_dist(origin, point), a.cast_range)
+			var land := func(): AbilityRunner._engage_land(caster, a)
+			if a.leap_seconds > 0.0:
+				caster.start_leap(origin + dir * dist, a.leap_seconds, land)
+			else:
+				caster.start_dash(origin + dir * maxf(1.0, dist), a.speed, land)
 		"wave":
 			# A flat front that rolls forward; Skillshot handles it (pierces, hits each once).
 			var w := Skillshot.new()

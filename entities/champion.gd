@@ -290,6 +290,7 @@ var _dash_target := Vector3.ZERO
 var _dash_speed := 0.0
 ## Called once when the current dash reaches its destination (engage dashes).
 var _dash_arrive := Callable()
+var _leap_left := 0.0
 ## Runs every step of the current dash (Long Burn looks for a Voyager to hit).
 var dash_step := Callable()
 var _dash_heal: AbilityData
@@ -729,16 +730,16 @@ func _build_bar() -> void:
 	_mana_fill.mesh = fq
 	_mana_fill.material_override = make_overlay_mat(DarkRelay.MANA, bar_priority + 1)
 	_mana_root.add_child(_mana_fill)
-	_mana_root.visible = uses_mana() and not hidden_in_peak_drop()
+	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
 
 
 func _update_bar() -> void:
 	super._update_bar()
 	if _bar_root != null:
-		_bar_root.visible = not hidden_in_peak_drop()
+		_bar_root.visible = alive and not hidden_in_peak_drop()
 	if _mana_root == null:
 		return
-	_mana_root.visible = uses_mana() and not hidden_in_peak_drop()
+	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
 	if not _mana_root.visible:
 		return
 	var r := mana_ratio()
@@ -895,10 +896,10 @@ func _process(delta: float) -> void:
 		_apply_xray()
 	super._process(delta)
 	if _name_label != null:
-		_name_label.visible = not hidden_in_peak_drop()
+		_name_label.visible = alive and not hidden_in_peak_drop()
 		_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, _status_text()]
 	if _cd_label != null:
-		_cd_label.visible = not hidden_in_peak_drop()
+		_cd_label.visible = alive and not hidden_in_peak_drop()
 		_cd_label.text = _seen_cooldown_text()
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
@@ -2409,6 +2410,7 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
 func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null) -> void:
+	_leap_left = 0.0
 	_dash_heal = heal_ability
 	_dash_healed_units.clear()
 	if not puppet and data != null and data.passive != null and data.passive.effect == "afterburn":
@@ -2574,13 +2576,22 @@ func stop_dash() -> void:
 		_dash_target = global_position
 
 
+func start_leap(dest: Vector3, seconds: float, on_arrive: Callable) -> void:
+	start_dash(dest, 0.0, on_arrive)
+	_leap_left = seconds
+	_dash_speed = Game.flat_dist(_dash_from, _dash_target) / seconds
+
+
 func _tick_dash(delta: float) -> void:
+	_leap_left = maxf(0.0, _leap_left - delta)
 	var before := global_position
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
 	var d := to.length()
 	var step := _dash_speed * delta
 	if d <= step:
 		global_position = _dash_target
+		if _leap_left > 0.00001:
+			return
 		if _dash_heal != null:
 			_heal_on_dash_path(before)
 			_dash_heal = null
