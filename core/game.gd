@@ -250,6 +250,11 @@ func viewer_team() -> int:
 	return spectate_team if spectating else -1
 
 
+func viewer_sees_landing(owner_team: int, point: Vector3) -> bool:
+	var team := viewer_team()
+	return team < 0 or team == owner_team or vision == null or vision.point_seen(team, Vector2(point.x, point.z))
+
+
 func can_see(team: int, u) -> bool:
 	if vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true

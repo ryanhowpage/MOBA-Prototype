@@ -569,6 +569,9 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_pickup(unit, str(info.get("fx_key", "")), str(info.get("act", "")), pos)
 		"area_land":
 			var ability: AbilityData = info.get("ability")
+			var team: int = info.get("team", unit.team if is_instance_valid(unit) else -1)
+			if team >= 0 and not Game.viewer_sees_landing(team, pos):
+				return
 			if ability == null or ability.warning_lead <= 0.0:
 				play_at("area_land", pos)
 		"ward_place":

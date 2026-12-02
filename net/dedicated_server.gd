@@ -1461,6 +1461,16 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 				ground_fx["tt"] = e.get("target_team", -1)
 				seen_fx.append(ground_fx)
 			continue
+		var cast: Dictionary = e.fx
+		var style: String = cast.get("st", "")
+		var leap := style in ["bivouac:E", "summit:E"]
+		if team >= 0 and team != e.team and cast.get("e") == "cast" and cast.has("px") and (leap or style == "summit:Q"):
+			var land := Vector3(float(cast.px), 0.0, float(cast.pz))
+			if not leap:
+				var origin := Vector3(e.x, 0.0, e.z)
+				land = origin + (land - origin).limit_length(cast.rng)
+			if not _point_seen(team, land):
+				continue
 		var u = e.get("unit")
 		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
 				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
@@ -1468,10 +1478,9 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 			seen_fx.append(e.fx)
 			if tr != null:
 				tr.sent[peer_id] = true
-		elif e.fx.get("e") == "cast" and e.fx.get("st") == "bivouac:E":
-			# Enemies see the landing warning even if its caster is behind fog.
-			var cast: Dictionary = e.fx
-			seen_fx.append({"k": "bounce_marker", "x": cast.px, "z": cast.pz,
+		elif cast.get("e") == "cast" and leap:
+			# A visible destination gets only the marker when the caster is hidden.
+			seen_fx.append({"k": "bound_marker" if style == "summit:E" else "bounce_marker", "x": cast.px, "z": cast.pz,
 				"team": cast.tm, "air": cast.dur, "r": cast.r})
 	return seen_fx
 
