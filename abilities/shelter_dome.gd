@@ -15,15 +15,19 @@ static func inflate(caster: Champion, a: AbilityData, point: Vector3) -> void:
 	var world = Game.world
 	var shell_hp := (a.dome_hp + a.dome_hp_ratio * caster.bonus_health()) * a.dome_hp_mult
 	var side := caster.team
+	# Weak refs: a captured node freed before the timer fires logs an error.
+	var world_ref: WeakRef = weakref(world)
+	var caster_ref: WeakRef = weakref(caster)
 	world.get_tree().create_timer(a.delay, false).timeout.connect(func():
-		if not is_instance_valid(world) or world != Game.world or Game.game_over:
+		var w = world_ref.get_ref()
+		if w == null or w != Game.world or Game.game_over:
 			return
 		var shell := ShelterDome.new()
 		shell.configure(side, a.radius, shell_hp, a.duration)
 		shell.ability = a
-		shell.maker = caster if is_instance_valid(caster) else null
-		shell.position = world.to_local(point)
-		world.add_child(shell))
+		shell.maker = caster_ref.get_ref()
+		shell.position = w.to_local(point)
+		w.add_child(shell))
 
 
 func configure(side: int, size: float, health: float, life: float) -> void:
@@ -56,9 +60,11 @@ func _exit_tree() -> void:
 		# briefly for a pop cue, then discard a shell that just left vision.
 		var look := canvas
 		if puppet and look.is_inside_tree():
+			var look_ref: WeakRef = weakref(look)
 			look.get_tree().create_timer(0.35).timeout.connect(func():
-				if is_instance_valid(look) and not look.finished:
-					look.queue_free())
+				var canvas_now = look_ref.get_ref()
+				if canvas_now != null and not canvas_now.finished:
+					canvas_now.queue_free())
 		else:
 			look.queue_free()
 	super._exit_tree()

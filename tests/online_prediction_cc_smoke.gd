@@ -9,6 +9,13 @@ extends Node3D
 var failures := 0
 
 
+class RecordingServer extends DedicatedServer:
+	var aimed_at := 0
+
+	func send_attack(target_id: int) -> void:
+		aimed_at = target_id
+
+
 func check(ok: bool, label: String) -> void:
 	print(("PASS " if ok else "FAIL ") + label)
 	if not ok:
@@ -60,6 +67,20 @@ func _ready() -> void:
 	check(not me.can_predict_chase(), "Transfer Orbit wind-up: no predicted chase")
 	me.orbit_windup = 0.0
 
+	me.beam_channel_left = 1.0
+	check(not me.can_predict_chase(), "a beam channel holds an existing chase")
+	me.attack_target = null
+	var server := RecordingServer.new()
+	me.net = server
+	foe.set_meta("net_id", 7)
+	me.order_attack(foe)
+	check(server.aimed_at == 7 and me.attack_target == null, "attacking aims the beam without acquiring a chase target")
+	me.beam_channel_left = 0.0
+	me.order_attack(foe)
+	check(me.can_predict_chase(), "attacking after the channel starts a chase")
+	me.net = null
+	server.free()
+
 	# And the step itself: rooted for a second of frames, we stay put.
 	me.attack_target = null
 	me.predict_target = Vector3(10, 0, 0)
@@ -72,5 +93,17 @@ func _ready() -> void:
 		if me.can_predict_move():
 			me.predict_step(1.0 / 30.0)
 	check(Game.flat_dist(start, me.global_position) < 0.001, "rooted for a second, the drawn Voyager doesn't move")
+	# Mirror an authoritative unit's cleanse to our rooted puppet through the FX codec.
+	foe.puppet = false
+	foe.apply_root(1.5)
+	var forward_cleanse := func(kind: String, unit, pos: Vector3, info: Dictionary):
+		if unit == foe and kind in FxDirector.NET_KINDS:
+			var event := FxDirector.describe(kind, unit, pos, info)
+			var msg := FxDirector.encode(event, func(u): return 7 if u == foe else 0)
+			FxDirector.play(FxDirector.decode(msg, func(id): return me if id == 7 else null))
+	Game.fx.connect(forward_cleanse)
+	foe.cleanse(0.0)
+	Game.fx.disconnect(forward_cleanse)
+	check(me.can_predict_move(), "cleansing a root immediately releases the puppet's predicted walk")
 	print("\n%s: %d failure(s)" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)

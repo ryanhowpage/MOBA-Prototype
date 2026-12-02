@@ -793,7 +793,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 	target.apply_sight_cap(it.param("sight_cap_radius", 6.0), it.param("sight_cap_duration", 1.5))
 	match it.param_str("starless"):
 		"bonus_damage":
-			_item_damage(target, amount * it.param("bonus_pct", 0.2), kind)
+			_item_damage(target, _before_resist(target, amount, kind) * it.param("bonus_pct", 0.2), kind)
 		"brand":
 			_brand_target = target
 			_brand_time = it.param("brand_duration", 4.0)
@@ -818,7 +818,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 					alone = false
 					break
 			if alone:
-				_item_damage(target, amount * it.param("bonus_pct", 0.25), kind)
+				_item_damage(target, _before_resist(target, amount, kind) * it.param("bonus_pct", 0.25), kind)
 
 
 # ------------------------------------------------------- new item passives
@@ -859,6 +859,14 @@ func _item_damage(target, amount: float, kind: int) -> float:
 	Unit.pending_source = was_source
 	Unit.pending_crit = was_crit
 	return dealt
+
+
+## `landed` damage of type `kind` (already past `target`'s resist) scaled
+## back up to what it was before the resist, so a bonus of "N% of that hit"
+## lands as N% of what landed instead of going through the resist twice.
+func _before_resist(target, landed: float, kind: int) -> float:
+	var through: float = champ.damage_after_resist(1.0, target, kind)
+	return landed / through if through > 0.0 else landed
 
 
 static func _dtype(name: String) -> int:
@@ -1000,7 +1008,7 @@ func _crit_bounce(it: ItemData, target, amount: float) -> void:
 	var best = null
 	var best_d: float = it.param("radius", 4.0)
 	for e in Game.enemies_of(champ.team):
-		if not is_instance_valid(e) or e == target or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+		if not is_instance_valid(e) or e == target or not e.alive or not e.is_proc_target() or not e.targetable:
 			continue
 		var d := Game.flat_dist(e.global_position, target.global_position)
 		if d <= best_d:

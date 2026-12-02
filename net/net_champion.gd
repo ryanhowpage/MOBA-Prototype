@@ -289,7 +289,7 @@ func can_predict_move() -> bool:
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0
+	return is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -360,6 +360,10 @@ func order_attack(t) -> void:
 		return
 	_pending_move = null
 	predict_target = null
+	if beam_channel_left > 0.0:
+		# The server uses the target to aim the beam without starting a chase.
+		net.send_attack(t.get_meta("net_id"))
+		return
 	_after_dash_move = null
 	_after_dash_amove = null
 	_amove_old_id = -1

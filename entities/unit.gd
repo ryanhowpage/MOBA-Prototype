@@ -57,6 +57,10 @@ static var pending_crit := 0
 ## attack lands (on-hit effects included), null otherwise. Set and restored
 ## around the call, like pending_crit.
 static var pending_source = null
+## The AbilityData whose hit is resolving its follow-ups (passive procs from
+## AbilityRunner.notify_hit). A kill landed by such a proc still counts for
+## that ability's kill reset. Set and restored around the call.
+static var pending_hit_ability = null
 
 # Flags
 var alive := true
@@ -1261,7 +1265,10 @@ func cleanse(immunity: float) -> void:
 	leash_time = 0.0
 	leash_by = null
 	grounded_time = 0.0
+	var cleared_root := is_rooted()
 	root_until = 0.0
+	if cleared_root:
+		Game.emit_fx("root_cleansed", self)
 	airborne_until = 0.0
 	sight_cap_time = 0.0
 	cc_immune_time = maxf(cc_immune_time, immunity)
