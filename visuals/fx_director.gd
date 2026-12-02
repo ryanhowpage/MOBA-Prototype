@@ -160,6 +160,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
 		ev["ak"] = a.kind
 		ev["dur"] = a.duration
+		if a.kind == "seep":
+			ev["field_reach"] = a.field_reach
 		ev["rng"] = a.cast_range
 		ev["dl"] = a.delay
 		if kind == "rooted":

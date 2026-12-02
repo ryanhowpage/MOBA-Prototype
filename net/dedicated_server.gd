@@ -1432,6 +1432,11 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 		var tr = e.get("tracker")
 		if tr != null and tr.sent.has(peer_id):
 			continue
+		if e.has("visible_target"):
+			var target = e.visible_target
+			if team < 0 or (is_instance_valid(target) and Game.can_see(team, target)):
+				seen_fx.append(e.fx)
+			continue
 		var u = e.get("unit")
 		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
 				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
@@ -1811,7 +1816,7 @@ func _zerus_state(team: int, viewer) -> Dictionary:
 func _props_state() -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
-		return {"zerus_watch": _zerus_state(-1, null)}
+		return {}
 	var ruins := []
 	for r in ts.ruins:
 		if is_instance_valid(r):
@@ -1819,7 +1824,7 @@ func _props_state() -> Dictionary:
 	var drop := []
 	if ts.drop != null and is_instance_valid(ts.drop):
 		drop = [ts.drop.global_position.x, ts.drop.global_position.z, ts.drop.time_left]
-	return {"ruins": ruins, "drop": drop, "zerus_watch": _zerus_state(-1, null)}
+	return {"ruins": ruins, "drop": drop}
 
 
 ## A ping was placed on the server (a player's, or a bot's answer): send it
@@ -1842,8 +1847,6 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 	var champ = peer.champ
 	if champ == null or not is_instance_valid(champ):
 		return props
-	props = props.duplicate()
-	props.erase("zerus_watch")
 	var smp := FieldSample.positions_for(champ.team)
 	if smp.is_empty() and not peer.get("had_samples", false):
 		return props
@@ -2150,7 +2153,9 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if team >= 0 and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
+		if ZerusFx.is_target_passive(ev):
+			e["visible_target"] = ev.get("tgt")
+		elif team >= 0 and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
 			e["unit"] = u
 		if ev.e.begins_with("teleport_"):
@@ -2480,7 +2485,7 @@ func _watch_state() -> Dictionary:
 		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
 	return {"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1)}
+		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null)}
 
 
 ## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a

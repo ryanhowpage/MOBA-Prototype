@@ -2036,6 +2036,8 @@ func picked_talents() -> Array:
 
 
 func _refresh_ability(key: String) -> void:
+	if key in ["CQ", "CW", "CE"]:
+		key = key.substr(1)
 	if not base_abilities.has(key):
 		return
 	var base: AbilityData = base_abilities[key]

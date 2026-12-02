@@ -17,7 +17,7 @@ var dwell := {}
 var lethal_marks := {}
 var _labels := {}
 var _rings := {}
-var _tether_line: MeshInstance3D
+var _tether_line: ZerusFx.WickThread
 
 func stacks(target) -> int:
 	return marks.get(target, {}).get("n", 0)
@@ -29,10 +29,10 @@ func add_mark(c, target, amount: int) -> void:
 	var n := mini(old + amount, int(c.passive_value("count")))
 	marks[target] = {"n": n, "fade": Game.match_time + c.data.passive.stack_duration}
 	if n != old:
-		Game.emit_fx("passive", c, null, {"effect": "residue", "target": target, "stacks": n})
+		Game.emit_fx("passive", c, target.global_position, {"effect": "residue", "target": target, "stacks": n})
 		var threshold := condensed_e(c).execute_stacks
 		if old < threshold and n >= threshold:
-			Game.emit_fx("passive", c, null, {"effect": "residue_full", "target": target})
+			Game.emit_fx("passive", c, target.global_position, {"effect": "residue_full", "target": target, "stacks": n})
 
 func targets(c) -> Array:
 	var result := []
@@ -112,15 +112,7 @@ func cast(c, a: AbilityData, point: Vector3) -> bool:
 			if t != null:
 				tether = {"a": a, "target": t, "next": Game.match_time + 0.5, "ticks": roundi(a.leash_duration / 0.5)}
 		"seep":
-			var dest: Vector3 = c.global_position + (point - c.global_position).limit_length(a.cast_range)
-			if inside(c.global_position):
-				var best := INF
-				for f in fields:
-					var d := Game.flat_dist(point, f.pos)
-					if d <= f.a.radius and d < best and Game.flat_dist(c.global_position, f.pos) <= a.field_reach:
-						best = d
-						dest = f.pos
-			dest = Game.clamp_near(c.global_position, dest)
+			var dest := seep_destination(c.global_position, point, a.cast_range, a.field_reach, c.radius)
 			seeping = true
 			c.targetable = false
 			c.start_dash(dest, maxf(0.01, Game.flat_dist(c.global_position, dest) / a.duration), func():
@@ -131,6 +123,26 @@ func cast(c, a: AbilityData, point: Vector3) -> bool:
 		_:
 			return false
 	return true
+
+func seep_destination(origin: Vector3, point: Vector3, reach: float, field_reach: float, radius: float) -> Vector3:
+	var dest: Vector3 = origin + (point - origin).limit_length(reach)
+	if inside(origin):
+		var best := INF
+		for f in fields:
+			var d := Game.flat_dist(point, f.pos)
+			if d <= f.a.radius and d < best and Game.flat_dist(origin, f.pos) <= field_reach:
+				best = d
+				dest = f.pos
+	dest = Game.clamp_near(origin, dest)
+	# Check along the whole dash so a clear endpoint cannot skip a wall or rock.
+	var steps := maxi(1, ceili(Game.flat_dist(origin, dest) / maxf(radius * 0.5, 0.05)))
+	var clear := origin
+	for i in range(1, steps + 1):
+		var next := origin.lerp(dest, float(i) / steps)
+		if not Game.push_out_of_rocks(next, radius, clear).is_equal_approx(next):
+			break
+		clear = next
+	return clear
 
 func change_form(c, form: String) -> void:
 	if c.zerus_form == form:
@@ -200,7 +212,7 @@ func crystal_damage(c, u, a: AbilityData, n: int) -> float:
 	return raw * (1.0 + minf(a.missing_health_bonus_cap, 1.0 - u.hp / maxf(1.0, u.max_hp)))
 
 func lethal(c, u, a: AbilityData, n: int) -> bool:
-	if n < a.shell_min_stacks or not u.targetable or u.in_stasis() or u.can_parry_hit(c):
+	if not u.alive or n < a.shell_min_stacks or not u.targetable or u.in_stasis() or u.can_parry_hit(c):
 		return false
 	var damage: float = u.preview_damage(crystal_damage(c, u, a, n) + c.amplify_bonus(), c, Unit.DMG_ENERGY)
 	var after: float = u.hp - maxf(0.0, damage - u.shield)
@@ -225,15 +237,19 @@ func resolve(c, a: AbilityData, pos: Vector3) -> void:
 				if n >= a.shell_min_stacks and Game.flat_dist(c.global_position, u.global_position) <= a.radius:
 					shells[u] = {"a": a, "n": n, "at": Game.match_time + a.duration}
 					marks.erase(u)
-					Game.emit_fx("passive", c, null, {"effect": "crystallize", "target": u, "n": n, "dur": a.duration})
+					Game.emit_fx("passive", c, u.global_position, {"effect": "crystallize", "target": u, "n": n, "dur": a.duration})
 
 func unit_died(c, victim, killer) -> void:
 	if victim == c:
 		pending.clear()
 		tether.clear()
 		empowered = null
-		seeping = false
-	var direct: bool = victim == shattering and killer == c
+		if seeping:
+			seeping = false
+			c.dashing = false
+			c._dash_arrive = Callable()
+			c.targetable = true
+	var direct: bool = victim.is_champion and victim == shattering and killer == c
 	var assisted: bool = victim.is_champion and is_instance_valid(killer) and killer != c and killer.team == c.team and Game.match_time <= assists.get(victim, -1.0)
 	if direct or assisted:
 		var cds: Dictionary = c.cooldowns if c.zerus_form == "condensed" else c.inactive_cooldowns
@@ -278,7 +294,7 @@ func tick(c, delta: float) -> void:
 			marks[u].n = count
 			if count == 0:
 				marks.erase(u)
-			Game.emit_fx("passive", c, null, {"effect": "residue", "target": u, "stacks": count})
+			Game.emit_fx("passive", c, u.global_position, {"effect": "residue", "target": u, "stacks": count})
 	if seeping and not c.dashing:
 		seeping = false
 		if c.alive and not c.in_stasis():
@@ -313,7 +329,7 @@ func tick(c, delta: float) -> void:
 			shattering = u
 		AbilityRunner.hit(c, u, crystal_damage(c, u, shell.a, shell.n), shell.a)
 		if not parried and u.alive and u.is_champion and shell.n >= shell.a.execute_stacks and u.hp <= u.max_hp * c.abilities.R.execute_threshold:
-			Game.emit_fx("passive", c, null, {"effect": "execute", "target": u})
+			Game.emit_fx("passive", c, u.global_position, {"effect": "execute", "target": u})
 			u.die(c)
 		shattering = null
 	for u in assists.keys():
@@ -461,31 +477,20 @@ func present(c) -> void:
 			_rings[id].queue_free()
 			_rings.erase(id)
 
-	if not tether.is_empty() and is_instance_valid(tether.target):
-		if not is_instance_valid(_tether_line):
-			_tether_line = MeshInstance3D.new()
-			var rod := CylinderMesh.new()
-			rod.top_radius = 0.035
-			rod.bottom_radius = 0.035
-			rod.height = 1
-			rod.radial_segments = 6
-			_tether_line.mesh = rod
-			var mat := StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = c.data.color_tint.lightened(0.4)
-			_tether_line.material_override = mat
-			c.add_child(_tether_line)
-			_tether_line.top_level = true
-		var along: Vector3 = tether.target.global_position - c.global_position
-		_tether_line.visible = along.length_squared() > 0.0001
-		if _tether_line.visible:
-			var basis := Basis(Quaternion(Vector3.UP, along.normalized())).scaled_local(Vector3(1, along.length(), 1))
-			_tether_line.global_transform = Transform3D(basis, c.global_position + along * 0.5 + Vector3.UP)
-	elif is_instance_valid(_tether_line):
-		_tether_line.visible = false
+	var target = tether.get("target")
+	if is_instance_valid(target) and team >= 0 and (not Game.can_see(team, c) or not Game.can_see(team, target)):
+		target = null
+	if is_instance_valid(_tether_line) and _tether_line.target != target:
+		_tether_line.queue_free()
+		_tether_line = null
+	if is_instance_valid(target) and not is_instance_valid(_tether_line):
+		_tether_line = ZerusFx.wick(c, target)
 
 
 func clear_labels() -> void:
+	if is_instance_valid(_tether_line):
+		_tether_line.queue_free()
+		_tether_line = null
 	for label in _labels.values():
 		if is_instance_valid(label):
 			label.queue_free()

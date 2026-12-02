@@ -247,6 +247,8 @@ func consume_predicted_fx(st: String) -> bool:
 ## Puppets don't simulate, so count cooldowns down between private updates
 ## (each update sets them to the server's values again).
 func _count_down(delta: float) -> void:
+	for k in inactive_cooldowns:
+		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	for k in cooldowns:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	for i in spell_cooldowns.size():

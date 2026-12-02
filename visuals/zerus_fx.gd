@@ -45,6 +45,10 @@ const WICK_BREAK := 7.0
 
 ## Draws Zerus's passive effect `pe` from fx event `ev`. True when it was one
 ## of his (the caller then skips the generic passive look).
+static func is_target_passive(ev: Dictionary) -> bool:
+	return ev.get("st") == "passive:zerus" and ev.get("pe") in ["residue", "residue_full", "crystallize", "execute"]
+
+
 static func passive(ev: Dictionary, u, pe: String, rec: Dictionary, sc: float, root: Node3D) -> bool:
 	var t = ev.get("tgt")
 	match pe:
@@ -58,7 +62,7 @@ static func passive(ev: Dictionary, u, pe: String, rec: Dictionary, sc: float, r
 			# The sixth stack: all motes lit and a bright ring around them.
 			root.queue_free()
 			if _ok(t):
-				set_residue(t, RESIDUE_MAX, rec, float(ev.get("hold", RESIDUE_HOLD)), float(ev.get("fade", RESIDUE_FADE)))
+				set_residue(t, int(ev.get("n", RESIDUE_MAX)), rec, float(ev.get("hold", RESIDUE_HOLD)), float(ev.get("fade", RESIDUE_FADE)))
 				var tsc := _scale(t)
 				var hit := AbilityFx.attach_root(t, 0.8)
 				if hit != null:
@@ -90,14 +94,8 @@ static func cast(ev: Dictionary, u, rec: Dictionary, root: Node3D) -> void:
 	var origin: Vector3 = u.global_position
 	var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 	match ev.get("st", ""):
-		"zerus:CQ":
-			var t = ev.get("tgt")
-			if not _ok(t):
-				t = AbilityRunner.strike_target(u, aim, maxf(float(ev.get("rng", 5.0)), 5.0) + 1.0)
-			if _ok(t):
-				wick(u, t, rec, float(ev.get("dur", WICK_TIME)) if float(ev.get("dur", 0.0)) > 0.0 else WICK_TIME)
 		"zerus:CW":
-			seep(u, Vector3(origin.x, 0.0, origin.z), aim, rec, float(ev.get("rng", 6.0)))
+			seep(u, Vector3(origin.x, 0.0, origin.z), aim, rec, float(ev.get("rng", 6.0)), float(ev.get("field_reach", 0.0)))
 		"zerus:E":
 			inversion(u, rec)
 		"zerus:R":
@@ -129,8 +127,7 @@ static func set_residue(t, n: int, rec := {}, hold := RESIDUE_HOLD, fade := RESI
 		m.sc = _scale(t)
 		m.add_to_group("ability_fx")
 		t.add_child(m)
-		m.build()
-	m.set_count(mini(n, RESIDUE_MAX), hold, fade)
+	m.set_count(n, hold, fade)
 
 
 ## The Residue motes show on `t` right now (0 with none).
@@ -310,32 +307,27 @@ static func owned_fields(u, reach := 15.0) -> Array:
 
 ## Wick: a thin glowing dust thread from Zerus to `t` for `secs`; a bead runs
 ## down it to Zerus on each 0.5 s tick. Snaps (with a puff) past WICK_BREAK.
-static func wick(u, t, rec: Dictionary, secs := WICK_TIME) -> void:
+static func wick(u, t) -> WickThread:
 	if not AbilityFx.enabled():
-		return
+		return null
 	var th := WickThread.new()
 	th.caster = u
 	th.target = t
-	th.rec = rec
-	th.life = secs
+	th.rec = FxCatalog.recipe("zerus:CQ")
 	if not AbilityFx.spawn_into_world(th, u.global_position):
-		return
+		return null
 	th.build()
+	return th
 
 
 ## Seep: Zerus as a fast dust streak from `from` to `to` (clamped to `rng`
 ## unless he hops field to field, when the line runs between the fields).
-static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0) -> void:
-	var d := to - from
-	d.y = 0.0
-	var hop := false
-	for f in owned_fields(u, 1.0e9):
-		if Game.flat_dist(f.global_position, to) < 0.75:
-			hop = true
-			break
-	if not hop:
-		d = d.limit_length(maxf(rng, 0.5))
-	var dest := from + d
+static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, field_reach := 0.0) -> void:
+	var dest := from.move_toward(to, rng)
+	if u.get("zerus") != null:
+		dest = u.zerus.seep_destination(from, to, rng, field_reach, u.radius)
+	var d := dest - from
+	var hop := d.length() > rng
 	var len := d.length()
 	if len < 0.1:
 		return
@@ -429,15 +421,16 @@ class ResidueMotes extends Node3D:
 	var _quiet := 0.0
 	var _spin := 0.0
 
-	func build() -> void:
+	func ensure_motes(n: int) -> void:
 		position = Vector3(0, 1.15 * sc, 0)
-		for i in ZerusFx.RESIDUE_MAX:
+		while _motes.size() < n:
 			var m := AbilityFx.sprite(rec.color, 0.26 * sc, "dot", Vector3.ZERO)
 			m.visible = false
 			add_child(m)
 			_motes.append(m)
 
 	func set_count(n: int, hold: float, fade: float) -> void:
+		ensure_motes(n)
 		var grew := n > count
 		count = n
 		_hold = hold
@@ -486,7 +479,6 @@ class WickThread extends Node3D:
 	var caster
 	var target
 	var rec: Dictionary
-	var life := 2.0
 	var _t := 0.0
 	var _beam: MeshInstance3D
 	var _mat: ShaderMaterial
@@ -527,28 +519,13 @@ class WickThread extends Node3D:
 		global_position = (a + b) * 0.5
 		_beam.global_basis = AbilityFx._basis_along(b - a) * Basis.from_scale(Vector3(1.0, len, 1.0))
 
-	func _snap() -> void:
-		if ZerusFx._ok(target):
-			var p := AbilityFx.spawn_root(target.global_position + Vector3(0, 1.0, 0), 0.8)
-			if p != null:
-				AbilityFx.burst(p, Vector3.ZERO, rec, 0.4)
-		queue_free()
-
 	func _process(delta: float) -> void:
 		if not ZerusFx._ok(caster) or not ZerusFx._ok(target) or not caster.alive or not target.alive:
 			queue_free()
 			return
 		_t += delta
-		if Game.flat_dist(caster.global_position, target.global_position) > ZerusFx.WICK_BREAK + 0.25:
-			_snap()
-			return
-		if _t >= life:
-			_mat.set_shader_parameter("alpha", clampf(1.0 - (_t - life) / 0.2, 0.0, 1.0))
-			if _t >= life + 0.2:
-				queue_free()
-				return
 		_lay()
-		if _t >= _next_bead and _t < life:
+		if _t >= _next_bead:
 			_next_bead += 0.5
 			var bead := AbilityFx.sprite(rec.accent, 0.3, "dot", Vector3.ZERO)
 			bead.top_level = true

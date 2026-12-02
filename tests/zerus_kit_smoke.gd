@@ -126,6 +126,12 @@ func _ready() -> void:
 	enemy.set_meta("net_id", 43)
 	var delivered := server._zerus_state(enemy.team, enemy)
 	check(delivered.has(42) and delivered[42].marks.has(43), "dedicated server sends the hidden caster’s visible effects")
+	enemy.set_meta("net_seen", false)
+	var event := FxDirector.describe("passive", c, enemy.position, {"effect": "residue", "target": enemy})
+	server._new_fx_events.append(event)
+	var effects := server._collect_effects()
+	check(server._effects_for(1, c.team, effects).is_empty() and server._effects_for(2, enemy.team, effects).size() == 1, "target visibility controls passive events for both teams")
+	check(server._watch_state().has("zerus_watch") and not server._props_state().has("zerus_watch"), "spectator clocks carry Zerus state on the fast channel")
 	server.free()
 	var seen := func(_team, _p): return true
 	var id_of := func(u): return u.get_instance_id()
@@ -170,6 +176,31 @@ func _ready() -> void:
 	c.cooldowns.E = c.cooldown_after_haste(crystal)
 	shatter_now(c, enemy, 5)
 	check(not enemy.alive and is_equal_approx(c.cooldowns.E, c.cooldown_after_haste(crystal) * 0.75), "shatter applies its configured execute and cooldown refund")
+	c.level = 15
+	c.skill_points = 2
+	var leash: float = c.abilities.Q.leash_range
+	var reach: float = c.abilities.W.field_reach
+	check(c.order_pick_talent(1) and c.abilities.Q.leash_range > leash, "Long Wick applies on pick")
+	check(c.order_pick_talent(1) and c.abilities.W.field_reach > reach, "Deep Seep applies on pick")
+	c.position = Vector3.ZERO
+	Game.obstacles = PackedVector3Array([Vector3(2, 0, 0.5)])
+	c.zerus.cast(c, c.abilities.W, Vector3.RIGHT * 5)
+	c._tick_dash(1)
+	check(c.position.x < 2, "Seep stops on the near side of a rock")
+	Game.obstacles = PackedVector3Array()
+	Game.walls = LaneWalls.new(PackedVector4Array([Vector4(3,-3,3,3)]))
+	c.zerus.cast(c, c.abilities.W, Vector3.RIGHT * 5)
+	check(c._dash_target.x < 3, "Seep stops on the near side of a wall")
+	c.die(enemy)
+	c._respawn()
+	check(c.targetable and not c.dashing, "death during Seep restores targeting and cancels the dash")
+	var creep := Minion.new()
+	c.zerus.shattering = creep
+	c.cooldowns.R = 8
+	c.cooldowns.E = 5
+	c.zerus.unit_died(c, creep, c)
+	check(c.cooldowns.R == 8 and c.cooldowns.E == 5, "direct shatter on a minion gives no refund")
+	creep.free()
 	print("Zerus failures: ", failures)
 	get_tree().quit(1 if failures else 0)
 

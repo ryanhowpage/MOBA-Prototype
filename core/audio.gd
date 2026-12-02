@@ -526,7 +526,11 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_camp_event(kind, unit, pos)
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
-			play_passive(unit, pe, pos)
+			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.champion_id(unit), "pe": pe}):
+				if _heard(info.get("target")):
+					play_at("champions/zerus_passive_" + pe, pos)
+			else:
+				play_passive(unit, pe, pos)
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
@@ -790,6 +794,9 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 ## casts or Voyager attacks at all.
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
+		return
+	if ZerusFx.is_target_passive(ev):
+		play_at("champions/zerus_passive_" + str(ev.pe), Vector3(ev.x, 0.0, ev.z))
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
 		# The server checked visibility at the well. The caster may have no local puppet.

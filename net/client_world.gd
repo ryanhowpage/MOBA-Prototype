@@ -516,6 +516,8 @@ func _build_spectator_view() -> void:
 
 ## Spectator: the match clock, knocked out teams and pool gold from the server.
 func _on_watch(state: Dictionary) -> void:
+	if state.has("zerus_watch"):
+		_apply_zerus(state.zerus_watch)
 	Game.match_time = state.get("match_time", Game.match_time)
 	_apply_breach_surges(state.get("breach_surges", {}))
 	var out: Array = state.get("eliminated", [])
@@ -1236,8 +1238,6 @@ func _apply_zerus(states: Dictionary) -> void:
 
 
 func _on_props(props: Dictionary) -> void:
-	if props.has("zerus_watch"):
-		_apply_zerus(props.zerus_watch)
 	if props.has("samples"):
 		_on_samples(props["samples"])
 	var ruins: Array = props.get("ruins", [])

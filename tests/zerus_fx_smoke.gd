@@ -67,7 +67,7 @@ func _run() -> void:
 
 	AbilityFx.force = true
 	get_tree().node_added.connect(_on_node_added)
-	Game.picked_champion = load("res://data/wane.tres")
+	Game.picked_champion = load("res://data/zerus.tres")
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
@@ -95,14 +95,14 @@ func _run() -> void:
 	_passive(p, "residue_full", enemy, {})
 	await _frames(1)
 	_check(ZerusFx.residue_on(enemy) == 6 and _made > before_full, "residue_full lights all 6 motes with a flash")
-	_passive(p, "residue", enemy, {"n": 9})
+	_passive(p, "residue", enemy, {"n": 8})
 	await _frames(1)
-	_check(ZerusFx.residue_on(enemy) == 6, "Residue caps at 6 (%d)" % ZerusFx.residue_on(enemy))
+	_check(ZerusFx.residue_on(enemy) == 8 and _shown(motes) == 8, "Saturated displays eight motes (%d)" % ZerusFx.residue_on(enemy))
 	await _wait(3.5)
-	_check(ZerusFx.residue_on(enemy) == 6, "Residue holds for 4 s (%d at 3.5 s)" % ZerusFx.residue_on(enemy))
+	_check(ZerusFx.residue_on(enemy) == 8, "Residue holds for 4 s (%d at 3.5 s)" % ZerusFx.residue_on(enemy))
 	await _wait(1.6)
 	var later := ZerusFx.residue_on(enemy)
-	_check(later >= 4 and later <= 5, "then fades one stack a second (%d at 5.1 s)" % later)
+	_check(later >= 6 and later <= 7, "then fades one stack a second (%d at 5.1 s)" % later)
 	ZerusFx.set_residue(enemy, 1)
 	await _frames(1)
 	_check(ZerusFx.residue_on(enemy) == 1 and (enemy.get_node("ZerusResidue").get_child(0).material_override as StandardMaterial3D).albedo_color.a < 0.9,
@@ -137,6 +137,9 @@ func _run() -> void:
 		FxDirector.play(ev)
 		await _frames(2)
 		_check(_made > before, "%s draws its effect (%d)" % [k, _made - before])
+	Game.vision = null
+	p.zerus.cast(p, p.base_abilities.Q.form_variant, enemy.position)
+	p.zerus.present(p)
 	var thread := _find_class(get_tree().root, "WickThread")
 	_check(thread != null, "Wick lays a thread")
 	_place(enemy, Vector3(4, 0, 0))

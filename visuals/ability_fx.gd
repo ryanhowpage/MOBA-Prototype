@@ -388,6 +388,11 @@ static func impact(ev: Dictionary) -> void:
 ## A passive firing on `ev.unit` (and touching `ev.tgt`, if any).
 static func passive(ev: Dictionary) -> void:
 	var u = ev.get("unit")
+	if ZerusFx.is_target_passive(ev):
+		u = ev.get("tgt")
+		var team := Game.viewer_team()
+		if not _ok(u) or (team >= 0 and not Game.can_see(team, u)):
+			return
 	if not _ok(u):
 		return
 	var pe: String = ev.get("pe", "")
