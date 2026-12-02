@@ -233,7 +233,7 @@ func _pick_target():
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_near(team, global_position, acquire_range):
-		if e.is_ward or e.is_monster:
+		if e.is_ward or e.is_monster or e is ShelterDome:
 			continue
 		var d: float = Game.flat_dist(global_position, e.global_position)
 		if d > acquire_range + e.radius:

@@ -1,6 +1,7 @@
 """Voyager backstories, Rivet to Wane, plus Lagrange and Strafe."""
 
 BACK = {
+"bivouac": dict(base="Prime Gate", ties="Builds shelter for both stations.", story=["Home sends Bivouac ahead of the ships whenever a crossing will leave people in need of shelter. At the Prime Gate, the order was to build a camp large enough for the crossing. Bivouac counted the people on both stations before deciding how many beds to lay out."]),
 "rivet": dict(
 	base="Kestrel's docking bay",
 	ties="Same shift as Shear for ten years; Bloom patches Rivet's dents with moss.",

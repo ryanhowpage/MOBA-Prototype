@@ -1,0 +1,205 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Burst Seal"
+kind = "skillshot"
+cooldown = 10
+mana_cost = 45
+damage = 60
+damage_per_rank = 30
+ap_ratio = 0.4
+cast_range = 6
+cooldown_per_rank = -0.5
+damage_type = "energy"
+width = 1.2
+speed = 30
+pierce = true
+slow_pct = 0.3
+slow_duration = 1.5
+bonus_hp_ratio = 0.04
+projectile_windup = 0.25
+strict_shot_range = true
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Patch"
+kind = "ally_shield"
+cooldown = 13
+mana_cost = 50
+damage = 100
+damage_per_rank = 40
+ap_ratio = 0.4
+cast_range = 7
+cooldown_per_rank = -0.5
+damage_type = "energy"
+duration = 2.5
+bonus_hp_ratio = 0.06
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Bounce"
+kind = "engage_dash"
+cooldown = 14
+mana_cost = 50
+damage = 0
+damage_per_rank = 0
+ap_ratio = 0
+cast_range = 5
+cooldown_per_rank = -1
+damage_type = "energy"
+radius = 2
+speed = 11.11111111111111
+stun_duration = 0.5
+knockup = true
+leap_seconds = 0.45
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Inflate"
+kind = "dome"
+cooldown = 110
+mana_cost = 100
+damage = 0
+damage_per_rank = 0
+ap_ratio = 0
+cast_range = 0
+cooldown_per_rank = -15
+damage_type = "energy"
+radius = 5
+duration = 5
+delay = 0.3
+dome_hp = 600
+dome_hp_per_rank = 300
+dome_hp_ratio = 0.25
+dome_dr = 0.3
+dome_push_time = 1
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Pressurized"
+description = "While above 70% health, take 15% less damage."
+trigger = "always"
+effect = "pressurized"
+threshold = 0.7
+amount = 0.15
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Thick Foam"
+description = "Burst Seal slows by 45%."
+ability_mods = {"Q":{"slow_pct":0.15}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Wide Nozzle"
+description = "Burst Seal reaches 8 m and is 1.6 m wide."
+ability_mods = {"Q":{"cast_range":2,"width":0.4}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Double Patch"
+description = "Patch also shields you for half the shield given to another Voyager."
+ability_mods = {"W":{"also_caster":true,"self_shield_share":-0.5}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Fast Patch"
+description = "Patch's cooldown is 3 s shorter."
+ability_mods = {"W":{"cooldown":-3}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "High Bounce"
+description = "Bounce knocks enemies up for 0.85 s."
+ability_mods = {"E":{"stun_duration":0.35}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Long Bounce"
+description = "Bounce reaches 7 m."
+ability_mods = {"E":{"cast_range":2}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Reinforced Canvas"
+description = "Inflate's dome gains 50% more health."
+ability_mods = {"R":{"dome_hp_mult":0.5}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Big Top"
+description = "Inflate's radius reaches 6.5 m and its dome lasts 6 s."
+ability_mods = {"R":{"radius":1.5,"duration":1}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Bivouac"
+champion_class = "Tank"
+color_tint = Color(1, 0.960784, 0.843137, 1)
+color_mark = "stripes"
+title = "The Shelter Specialist"
+backstory = "Home sends Bivouac ahead of the ships whenever a crossing will leave people in need of shelter. At the Prime Gate, the order was to build a camp large enough for the crossing. Bivouac counted the people on both stations before deciding how many beds to lay out."
+faction = "Home"
+lore = "Home sends Bivouac first wherever people will need somewhere to sleep. Bivouac came through the Prime Gate with one order: build a camp at the gate big enough for the crossing. Bivouac built it big enough for both stations."
+description = "Protective tank. Bounce in to break up a dive, Patch the ally being focused, and Inflate a dome the whole team can fight from."
+max_hp = 670
+hp_per_level = 106
+hp_regen = 2
+max_mana = 350
+mana_per_level = 25
+mana_regen = 3.8
+mana_regen_per_level = 0.18
+attack_damage = 55
+ad_per_level = 3
+attack_speed = 0.62
+attack_range = 1.4
+windup_fraction = 0.22
+armor = 34
+armor_per_level = 4.5
+energy_resist = 32
+energy_resist_per_level = 2
+move_speed = 3.6
+projectile_speed = 0
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("W", "Q", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

@@ -66,14 +66,16 @@ static func expected_spell_mult(u) -> float:
 
 ## Rolls an attack crit by `src` on `target`. True on a crit.
 static func roll_attack(src, target) -> bool:
-	if target != null and is_instance_valid(target) and target.is_structure and not rules().attack_crits_hit_structures:
+	if target != null and is_instance_valid(target) and (not target.is_proc_target(true)
+			or (target.is_structure and not rules().attack_crits_hit_structures)):
 		return false
 	return _roll(attack_chance(src))
 
 
 ## Rolls a spell crit by `src`; `target` null for a zone rolled once.
 static func roll_spell(src, target = null) -> bool:
-	if target != null and is_instance_valid(target) and target.is_structure and not rules().spell_crits_hit_structures:
+	if target != null and is_instance_valid(target) and (not target.is_proc_target(true)
+			or (target.is_structure and not rules().spell_crits_hit_structures)):
 		return false
 	return _roll(spell_chance(src))
 

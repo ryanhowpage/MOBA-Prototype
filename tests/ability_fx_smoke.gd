@@ -252,6 +252,8 @@ func _test_champion(d: ChampionData) -> void:
 		await _frames(3)
 		var cast_ev := _event("cast", p)
 		_check(ok and cast_ev.get("st", "") == "%s:%s" % [id, k], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
+		if a.projectile_windup > 0.0:
+			await _wait(a.projectile_windup)
 		var what := _ability_fx(a)
 		_check(_fx_count() > before and what != "", "%s draws its effect (%d effect nodes%s)" % [k, _fx_count() - before, what])
 		await _wait(0.6)
@@ -298,7 +300,7 @@ func _ability_fx(a: AbilityData) -> String:
 					return ", zone %s" % FxCatalog.recipe(n.fx_style).ground
 			return ""
 		"ally_heal", "ally_shield", "haste":
-			return ", buff" if _event("buffed", null).size() > 0 else ""
+			return ", buff" if not _event("buffed", null).is_empty() or not _event("shielded", null).is_empty() else ""
 	return ", %s" % FxCatalog.recipe(_event("cast", null).get("st", "")).form
 
 

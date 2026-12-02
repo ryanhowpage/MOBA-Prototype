@@ -129,26 +129,28 @@ func _process(delta: float) -> void:
 					dmg *= ability.extra_shot_share
 				shared_hits[e] = int(shared_hits.get(e, 0)) + 1
 			AbilityRunner.hit(caster, e, dmg, ability)
-			if ability != null and ability.wall_speedup > 0.0 and e.is_champion and caster != null and is_instance_valid(caster):
-				caster.set("wall_speedup", ability.wall_speedup)
-			if ability != null and ability.kind == "hook" and e.alive:
-				AbilityRunner.pull(caster, e, ability)
-				AbilityRunner.leash(caster, e, ability)
-			if ability != null and ability.kind == "pin_down":
-				StrafeKit.pin(caster, e, ability, dir)
-			if ability != null and ability.kind == "pin_shot":
-				_pinned = e
-				# Measure follow-through from the victim along the shot line.
-				# First contact is at the near edge of their collision radius.
-				_pin_left = ability.pin_distance + (e.global_position - global_position).dot(dir)
-				if _pin_left <= 0.0 or not e.alive:
-					_done()
-				return
-			if ability != null and ability.kind == "grapple" and e.alive:
-				AbilityRunner.grapple_to(caster, e, ability)
-			if not _hit.is_empty() and ability != null and ability.refund_per_extra_hit > 0.0 and is_instance_valid(caster) and caster.has_method("refund_cooldown_share"):
-				caster.refund_cooldown_share(ability, ability.refund_per_extra_hit)
-			_hit[e] = true
+			var can_proc: bool = e.is_proc_target()
+			if can_proc:
+				if ability != null and ability.wall_speedup > 0.0 and e.is_champion and caster != null and is_instance_valid(caster):
+					caster.set("wall_speedup", ability.wall_speedup)
+				if ability != null and ability.kind == "hook" and e.alive:
+					AbilityRunner.pull(caster, e, ability)
+					AbilityRunner.leash(caster, e, ability)
+				if ability != null and ability.kind == "pin_down":
+					StrafeKit.pin(caster, e, ability, dir)
+				if ability != null and ability.kind == "pin_shot":
+					_pinned = e
+					# Measure follow-through from the victim along the shot line.
+					# First contact is at the near edge of their collision radius.
+					_pin_left = ability.pin_distance + (e.global_position - global_position).dot(dir)
+					if _pin_left <= 0.0 or not e.alive:
+						_done()
+					return
+				if ability != null and ability.kind == "grapple" and e.alive:
+					AbilityRunner.grapple_to(caster, e, ability)
+				if ability != null and ability.refund_per_extra_hit > 0.0 and _hit.values().has(true) and is_instance_valid(caster) and caster.has_method("refund_cooldown_share"):
+					caster.refund_cooldown_share(ability, ability.refund_per_extra_hit)
+			_hit[e] = can_proc
 			if ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
 				_done()
 				return
@@ -265,7 +267,7 @@ func _pin_step(before: Vector3, step: float) -> void:
 	for e in Game.enemies_of(team):
 		if e == first or e.is_ward or not e.alive:
 			continue
-		if e.is_structure and not (ability.pin_on_towers and e is Tower):
+		if not e.is_proc_target() and not (ability.pin_on_towers and e is Tower):
 			continue
 		if AbilityRunner._seg_dist(before, global_position, e.global_position) <= width * 0.5 + e.radius:
 			_pin(first, null if e.is_structure else e)

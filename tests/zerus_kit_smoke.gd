@@ -1,8 +1,9 @@
 extends Node3D
 
 class FogFixture extends ClientVision:
+	var ground_visible := true
 	func point_seen(_team: int, _point: Vector2) -> bool:
-		return true
+		return ground_visible
 
 var failures := 0
 
@@ -131,6 +132,13 @@ func _ready() -> void:
 	server._new_fx_events.append(event)
 	var effects := server._collect_effects()
 	check(server._effects_for(1, c.team, effects).is_empty() and server._effects_for(2, enemy.team, effects).size() == 1, "target visibility controls passive events for both teams")
+	enemy.alive = false
+	var ground_events := server._effects_for(1, c.team, effects)
+	check(ground_events.size() == 1 and ground_events[0].t == 0, "a same-tick death anchors the effect at the visible impact point")
+	vision.ground_visible = false
+	check(server._effects_for(1, c.team, effects).is_empty(), "a death in unseen terrain sends no effect")
+	enemy.alive = true
+	vision.ground_visible = true
 	check(server._watch_state().has("zerus_watch") and not server._props_state().has("zerus_watch"), "spectator clocks carry Zerus state on the fast channel")
 	server.free()
 	var seen := func(_team, _p): return true

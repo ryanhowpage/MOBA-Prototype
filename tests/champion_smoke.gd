@@ -525,6 +525,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			await _frames(2)
 	var ok := false
 	match pd.effect:
+		"pressurized":
+			ok = p.passive_active and is_equal_approx(p.take_damage(100.0, null, Unit.DMG_TRUE), 85.0)
 		"mirror_bounce":
 			var e2 = before.get("enemy2")
 			ok = e2 != null and e2.hp < before["enemy2_hp"] - 1.0
@@ -1584,7 +1586,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			p.reflect_time = 0.0
 		"dome":
 			await _wait(0.5)
-			var domes: Array = game.world.get_children().filter(func(n): return n is VisionDome)
+			var domes: Array = game.world.get_children().filter(func(n): return n is ShelterDome if a.dome_hp > 0.0 else n is VisionDome)
 			_check(not domes.is_empty(), label + ": raises the dome")
 			if a.dome_blind:
 				_check(enemy.hp < hp_before, label + ": hurts enemies inside (%d -> %d)" % [int(hp_before), int(enemy.hp)])
@@ -1593,6 +1595,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(ally.hp > ally_hp_before, label + ": heals allies inside (%d -> %d)" % [int(ally_hp_before), int(ally.hp)])
 			for n in domes:
 				n.queue_free()
+			await _frames(2)
 		"decoy":
 			await _frames(2)
 			var decoys: Array = game.world.get_children().filter(func(n): return n is Decoy)
