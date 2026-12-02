@@ -11,7 +11,7 @@ extends Node
 ## Ctrl + Q/W/E/R: spend a skill point on that ability
 ## Ctrl + 1 / Ctrl + 2: take the left or right talent when one is open
 ## Ctrl + 1-4: with a leftover skill point (nothing else to learn), buy a stat
-## Z / X: use the first / second item active, aimed at the cursor
+## 1-6: use the item in that slot, aiming actives at the cursor
 ## D / F: use your first / second utility spell, aimed at the cursor (Revive
 ##        works while you're dead)
 ## 7 (hold): preview the ward's sight at the cursor, cut by walls and
@@ -253,12 +253,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_ward_preview = WardPreview.new()
 			_ward_preview.setup(champ, wi, cam)
 			Game.world.add_child(_ward_preview)
-	elif Keybinds.pressed(event, "item_active_1"):
-		_awaiting_attack_move = false
-		champ.use_active(0, cam.mouse_ground_point())
-	elif Keybinds.pressed(event, "item_active_2"):
-		_awaiting_attack_move = false
-		champ.use_active(1, cam.mouse_ground_point())
 	elif Keybinds.pressed(event, "spell_1"):
 		_awaiting_attack_move = false
 		_use_spell(0)
@@ -339,7 +333,7 @@ func _slot_key(event: InputEvent) -> int:
 
 
 ## Number keys 1-6: use the item in that slot. A consumable is drunk; an
-## item with an active fires it at the cursor (like Z / X). Says why in the
+## item with an active fires it at the cursor. Says why in the
 ## HUD when nothing happens.
 func use_slot(slot: int) -> void:
 	if champ == null or champ.inventory == null:

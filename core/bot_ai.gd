@@ -2233,7 +2233,7 @@ func _lens_spot(target: Vector3) -> Vector3:
 	return Game.clamp_to_map(c + d1 * to.dot(d1))
 
 
-## Uses item actives (Z / X) when their simple trigger is met. Returns true
+## Uses item actives when their simple trigger is met. Returns true
 ## if it used one.
 func _try_item_actives(hp_ratio: float) -> bool:
 	for i in champ.inventory.active_items().size():

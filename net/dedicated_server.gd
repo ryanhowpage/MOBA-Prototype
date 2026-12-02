@@ -2909,7 +2909,7 @@ func rpc_release_charge(key: String, pos: Vector2) -> void:
 		c.release_charge(_ground(pos))
 
 
-## Z / X: the item active on button `index` (0 or 1).
+## Use the held active at `index` in inventory.active_items().
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_use_active(index: int, pos: Vector2) -> void:
 	var c = _order_champ()

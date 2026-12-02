@@ -181,8 +181,7 @@ extends Resource
 ##                  ForgeRules, data/items/forge_rules.tres).
 ##   none:          no passive.
 ##
-## Actives: an item with `active` set has a button (Z for the first active
-## item held, X for the second). Pressing it runs that AbilityData through
+## Actives: pressing the slot key for an item with `active` set runs its AbilityData through
 ## AbilityRunner, like a champion ability, with no mana cost and a fixed
 ## cooldown (ability haste does not shorten it). The cooldown starts ready
 ## when the item is bought. ShopRules.max_active_items caps how many a
