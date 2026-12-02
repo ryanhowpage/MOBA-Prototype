@@ -738,8 +738,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
-			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
-			caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner._engage_land(caster, a))
+			var dist := clampf(Game.flat_dist(origin, point), 0.0 if a.leap_seconds > 0.0 else 1.0, a.cast_range)
+			caster.start_dash(origin + dir * dist, dist / a.leap_seconds if a.leap_seconds > 0.0 else a.speed, func(): AbilityRunner._engage_land(caster, a))
 		"wave":
 			# A flat front that rolls forward; Skillshot handles it (pierces, hits each once).
 			var w := Skillshot.new()

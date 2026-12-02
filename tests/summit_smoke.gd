@@ -1,0 +1,109 @@
+extends Node3D
+## Exercise the real cast, hit, interrupt, snapshot and talent paths.
+var failures := 0
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failures += 1
+
+
+func spawn(file: String, side: int, at: Vector3) -> Champion:
+	var c := Champion.new()
+	c.apply_data(load("res://data/" + file + ".tres"), side)
+	add_child(c)
+	c.position = at
+	c.spawn_point = Vector3(-35, 0, -35)
+	return c
+
+
+func latest(cls):
+	for i in range(get_child_count() - 1, -1, -1):
+		if is_instance_of(get_child(i), cls):
+			return get_child(i)
+	return null
+
+
+func _ready() -> void:
+	Game.reset()
+	Game.world = self
+	Game.presentation = false
+	var s := spawn("summit", 0, Vector3.ZERO)
+	var center := spawn("glass", 1, Vector3(6, 0, 0))
+	var outer := spawn("glass", 1, Vector3(6, 0, 2.0))
+	var beyond := spawn("glass", 1, Vector3(6, 0, 3.7))
+	var q: AbilityData = s.abilities.Q
+	var w: AbilityData = s.abilities.W
+	var e: AbilityData = s.abilities.E
+	var r: AbilityData = s.abilities.R
+	var hp0 := center.hp
+	AbilityRunner.execute(s, q, center.position)
+	var zone: AreaEffect = latest(AreaEffect)
+	zone._process(0.49)
+	check(center.hp == hp0, "Rockfall waits for the telegraph")
+	zone._process(0.02)
+	check(center.hp < hp0 and is_equal_approx(center.stun_time, 0.75) and center.slow_time == 0.0, "center hit stuns without a slow")
+	check(outer.hp < hp0 and outer.stun_time == 0.0 and is_equal_approx(outer.slow_pct, 0.5) and is_equal_approx(outer.slow_time, 1.5), "outer ring damages and slows")
+	check(beyond.hp == hp0, "outside target is untouched")
+	center.position = Vector3(3,0,1.4)
+	outer.position = Vector3(-1,0,0)
+	beyond.position = Vector3(2,0,1.6)
+	var before := [center.hp, outer.hp, beyond.hp]
+	AbilityRunner.execute(s, w, Vector3.RIGHT * 4)
+	var slam: ConeEffect = latest(ConeEffect)
+	slam._process(0.24)
+	check(center.hp == before[0], "Axe Drop winds up")
+	slam._process(0.02)
+	check(center.hp < before[0] and outer.hp == before[1] and beyond.hp == before[2], "Axe Drop hits only its frontal rectangle")
+	center.position = Vector3.RIGHT * 5
+	center.stun_time = 0
+	hp0 = center.hp
+	AbilityRunner.execute(s, e, Vector3.RIGHT * 20)
+	s._tick_dash(0.39)
+	check(s.dashing, "Bound is airborne before 0.4 seconds")
+	s._tick_dash(0.02)
+	latest(AreaEffect)._process(0.01)
+	check(is_equal_approx(s.position.x, 5) and is_equal_approx(center.stun_time, 0.5) and center.hp == hp0, "Bound caps travel at five meters and stuns without damage")
+	s.position = Vector3.ZERO
+	center.position = Vector3.RIGHT * 20
+	center.stun_time = 0
+	AbilityRunner.execute(s, r, Vector3.RIGHT * 40)
+	zone = latest(AreaEffect)
+	check(s.in_stasis() and not s.targetable and is_equal_approx(s.jump_time, 1.5) and zone.show_all and zone.warning_lead == 0.75, "Peak Drop blocks action and exposes its final warning to both teams")
+	zone._process(1.49)
+	check(center.hp == hp0, "Peak Drop waits for the fall")
+	zone._process(0.02)
+	s._tick_long_jump(1.51)
+	check(is_equal_approx(s.position.x,20) and s.targetable and center.hp < hp0 and center.stun_time >= 0.99, "Peak Drop caps at 20 meters and knocks up on impact")
+	s.hp = s.max_hp * 0.41
+	s.take_damage(s.max_hp * 0.03, null, Unit.DMG_TRUE)
+	check(s.second_wind_active and is_equal_approx(s.shield,150 + s.max_hp * 0.08) and s.shield_time == 4.0 and s.haste_time == 3.0 and s.haste_move_pct == 0.2, "Second Wind grants shield and haste at the threshold")
+	check(DedicatedServer._flags_of(s) & DedicatedServer.FLAG_UNIT_MODE != 0, "the snapshot carries Second Wind")
+	hp0 = s.hp
+	s._simulate(1.0)
+	check(is_equal_approx(s.hp - hp0, s.hp_regen * 3.5), "Second Wind multiplies total regeneration by 3.5")
+	s._simulate(4.0)
+	check(not s.second_wind_active and is_equal_approx(s.passive_cooldown_left, 85.0), "five seconds end the buff while its 90-second cooldown continues")
+	s.hp = s.max_hp * 0.41
+	s.shield = 0
+	s.take_damage(s.max_hp * 0.03, null, Unit.DMG_TRUE)
+	check(not s.second_wind_active and s.shield == 0, "a second threshold crossing cannot bypass the cooldown")
+	var expect := [["Q","inner_radius",1.6],["Q","slow_duration",2.5],["W","slow_pct",0.5],["P","cooldown",60.0],["E","cast_range",7.0],["E","stun_duration",0.85],["R","cast_range",28.0],["R","slow_field_duration",2.0]]
+	for i in expect.size():
+		var tier: TalentTier = s.data.talents[i / 2]
+		var opt: TalentOption = tier.options[i % 2]
+		var row: Array = expect[i]
+		if row[0] == "P":
+			check(is_equal_approx(s.data.passive.cooldown + float(opt.passive_mods.cooldown), row[2]), opt.display_name)
+		else:
+			var mods := {}
+			opt.add_mods_for(row[0], mods)
+			var modded: AbilityData = s.abilities[row[0]].at_rank(1,mods)
+			check(is_equal_approx(modded.get(row[1]), row[2]), opt.display_name)
+			if opt.display_name == "Avalanche":
+				AbilityRunner.execute(s, modded, s.position)
+				latest(AreaEffect)._process(1.51)
+				var field: FieldEffect = latest(FieldEffect)
+				check(field != null and field.ability.slow_pct == 0.5 and field.ability.radius == 3.0, "Avalanche creates its slowing field")
+	print("Summit failures: ", failures)
+	get_tree().quit(1 if failures else 0)

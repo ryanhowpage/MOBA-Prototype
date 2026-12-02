@@ -1518,12 +1518,66 @@ func _try_healing_dash() -> bool:
 	return best > 0.0 and champ.cast("E", aim)
 
 
+## Pick a reachable impact before spending an engage. Use visible enemies,
+## including their movement during the windup and allies able to follow.
+func _try_summit(key: String, a: AbilityData) -> bool:
+	var foes := _visible_enemies()
+	var best = null
+	var best_score := -INF
+	for target in foes:
+		if not target.targetable or (key != "W" and not target.is_champion):
+			continue
+		var origin: Vector3 = champ.global_position
+		var offset: Vector3 = target.global_position - origin
+		if Game.flat_dist(origin, target.global_position) > a.cast_range:
+			continue
+		var score: float = 1.0 - target.hp / target.max_hp
+		match key:
+			"W":
+				# Aim through a reachable target, preferring Voyagers.
+				if target.is_champion:
+					score += 1.0
+				if offset.length_squared() <= 0.0001:
+					continue
+			"E", "R":
+				var count := 0
+				for other in foes:
+					if other.is_champion and Game.flat_dist(target.global_position, other.global_position) <= a.radius:
+						count += 1
+				var allies := 0
+				var diver := false
+				for ally in Game.units:
+					if not is_instance_valid(ally) or not ally.alive or not ally.is_champion or ally == champ or ally.team != champ.team:
+						continue
+					var near := Game.flat_dist(target.global_position, ally.global_position)
+					if near <= maxf(8.0, ally.attack_range + 3.0):
+						allies += 1
+					if target.attack_target == ally and ally.attack_range > 3.0 and near <= target.attack_range + 1.5:
+						diver = true
+				if key == "E" and count < 2 and not diver:
+					continue
+				if key == "R" and (allies == 0 or (count < 2 and target.attack_range <= 3.0)):
+					continue
+				score += count
+		if score > best_score:
+			best_score = score
+			best = target
+	if best == null:
+		return false
+	var lead: Vector3 = best.velocity * a.delay
+	return champ.cast(key, Game.clamp_to_map(best.global_position + lead))
+
+
 func _try_abilities(hp_ratio: float) -> bool:
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
 	for k in champ.ability_order:
 		if not champ.can_cast(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
+		if champ.data.passive != null and champ.data.passive.effect == "second_wind":
+			if _try_summit(k, a):
+				return true
+			continue
 		match a.kind:
 			"skillshot":
 				if dist <= a.cast_range:

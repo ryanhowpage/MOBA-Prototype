@@ -387,6 +387,13 @@ extends Resource
 ## skillshot / hook: keeps flying through enemies, hitting each one once.
 @export var pierce := false
 ## cone: the wedge's full width in degrees (60 = 30 to each side).
+## A rectangular slam replaces the wedge when width is positive.
+@export var rectangle_width := 0.0
+## Rockfall's inner stun zone. Outside this zone only the slow applies.
+@export var inner_radius := 0.0
+@export var leap_seconds := 0.0
+@export var warning_lead := 0.0
+@export var land_field_slow := 0.0
 @export var cone_angle := 60.0
 ## cone: shields the caster for this share of its max health for each enemy
 ## Voyager the cone hits, for 2.5 s (Ion's Static Shield talent).

@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "New Voyager: Summit, the Highpoint Surveyor (Engage, Home)", "notes": ["Lead an engagement from high ground. Aim Rockfall's core, bound onto a diver, or drop onto a distant backline.", "When you drop below 40% health, drop your outer pack: gain a shield of 150 (+8% max health) for 4 s, 20% move speed for 3 s and 250% increased health regeneration for 5 s (90 s cooldown).", "Rockfall: A delayed rockfall stuns in its core and slows around it.", "Axe Drop: Slam a rectangle in front of you.", "Bound: Leap and stun enemies where you land.", "Peak Drop: Vanish, then drop onto the marked circle and knock enemies up."]},
 		{
 			"date": "2026-12-02",
 			"title": "Lagrange: Transfer Orbit lands anywhere in a Mooring's sight",

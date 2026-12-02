@@ -582,9 +582,10 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		if u.sight_cap_time > 0.0 and _sight_caps.has(r[0]):
 			u.sight_cap = _sight_caps[r[0]]
 		if u is ScanProbe:
-			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_SCANNING else 0.0
+			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_UNIT_MODE else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
 		if u.is_champion:
+			u.second_wind_active = (flags & DedicatedServer.FLAG_UNIT_MODE) != 0
 			u.level = maxi(1, r[8])
 			# Our own mana comes exactly in the private state.
 			if u != player:
@@ -932,6 +933,10 @@ func _on_effects(effects: Array) -> void:
 			"area":
 				var a := AreaEffect.new()
 				a.radius = fx.r
+				a.team = fx.get("team", 0)
+				a.warning_lead = fx.get("warn", 0.0)
+				if fx.has("ir"):
+					a.set_meta("inner_radius", fx.ir)
 				a.delay = fx.delay
 				a.fx_style = fx.get("st", "")
 				a.visual_only = true

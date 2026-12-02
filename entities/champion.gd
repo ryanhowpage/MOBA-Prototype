@@ -49,6 +49,8 @@ var last_shutdown := 0
 var mana := 0.0
 var max_mana := 0.0
 var mana_regen := 0.0
+var second_wind_active := false
+var second_wind_left := 0.0
 var hp_regen := 0.0
 ## Added to ability damage and shields through AbilityData.ap_ratio.
 var ability_power := 0.0
@@ -1042,7 +1044,12 @@ func _simulate(delta: float) -> void:
 		cooldowns[rk] = maxf(0.0, cooldowns[rk] - delta * passive_value("recharge_bonus"))
 	_tick_charge(delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
-	heal(hp_regen * delta)
+	var regen := hp_regen * delta
+	if second_wind_left > 0.0:
+		regen += hp_regen * data.passive.regen_bonus * minf(delta, second_wind_left)
+		second_wind_left = maxf(0.0, second_wind_left - delta)
+		second_wind_active = second_wind_left > 0.0
+	heal(regen)
 	_tick_jungle_regen(delta)
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	_tick_light(delta)
@@ -2205,6 +2212,12 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"stun_target":
 			if t_ok:
 				target.apply_stun(p.duration)
+		"second_wind":
+			passive_cooldown_left = passive_value("cooldown")
+			grant_shield(amt, p.duration, self)
+			apply_haste(p.move_speed_pct, 0.0, p.haste_seconds)
+			second_wind_left = p.regen_seconds
+			second_wind_active = true
 		"shield_self":
 			grant_shield(amt, p.duration, self)
 			Relics.on_support(self, self, "shield")
@@ -3135,6 +3148,8 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	second_wind_left = 0.0
+	second_wind_active = false
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
 	# Camp buffs (the Overclock Sentinel's) end with the Voyager.
@@ -3174,7 +3189,8 @@ func _on_damaged(_amount: float, _source) -> void:
 	Relics.on_damaged(self, _amount)
 	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
-		_passive_event("low_health", _source)
+		if data.passive.effect != "second_wind" or hp + _amount >= max_hp * data.passive.threshold:
+			_passive_event("low_health", _source)
 	if inventory != null:
 		inventory.on_damaged(_source, _amount)
 

@@ -221,6 +221,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Enemies inside take %s damage per second." % dmg
 		"cone":
 			s = "Blasts a %s-degree cone %s m long in front of you for %s damage to every enemy in it." % [_n(a.cone_angle), rng, dmg]
+			if a.rectangle_width > 0.0:
+				s = "After %s s, slams a rectangle %s m long and %s m wide for %s damage." % [_n(a.delay), rng, _n(a.rectangle_width), dmg]
 			if _field(a, "shield_hp_per_champion_hit", 0.0) > 0.0:
 				s += " Shields you for %s%% of your max health for each enemy Voyager it hits." % _n(a.shield_hp_per_champion_hit * 100.0)
 		"wave":
@@ -229,7 +231,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			else:
 				s = "Sends a %s m wide wave %s m forward at %s m/s. It passes through enemies, catching each one once." % [_n(a.width), _ranked(a, "cast_range", "cast_range_per_rank", rank), _n(a.speed)]
 		"engage_dash":
-			s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
+			if a.deals_damage():
+				s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
+			else:
+				s = "Leaps up to %s m and hits enemies within %s m of the landing." % [rng, rad]
 		"dash":
 			if _field(a, "backward", false):
 				s = "Dashes %s m away from the cursor." % rng
@@ -551,6 +556,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 
 static func _cc_text(a: AbilityData, rank: int) -> String:
 	var parts := PackedStringArray()
+	if a.inner_radius > 0.0:
+		return "The inner %s m stuns for %s s. Other enemies hit are slowed by %s%% for %s s." % [_n(a.inner_radius), _n(a.stun_duration), _n(a.slow_pct * 100.0), _n(a.slow_duration)]
 	if a.stun_duration > 0.0:
 		if _field(a, "knockup", false):
 			parts.append("Knocks up for %s s (they can't move, attack or cast)." % _ranked(a, "stun_duration", "stun_per_rank", rank))

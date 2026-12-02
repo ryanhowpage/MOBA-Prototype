@@ -47,12 +47,13 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not _fired:
+	_time += delta
+	var delay := ability.delay if ability != null and ability.rectangle_width > 0.0 else 0.0
+	if not _fired and _time >= delay:
 		_fired = true
 		if not visual_only:
 			_strike()
-	_time += delta
-	if _time >= LINGER:
+	if _time >= delay + LINGER:
 		queue_free()
 
 
@@ -78,7 +79,13 @@ func _strike() -> void:
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward or not is_instance_valid(e) or not e.alive:
 			continue
-		if not covers(origin, dir, length, angle, e.global_position, e.radius):
+		if ability.rectangle_width > 0.0:
+			var offset: Vector3 = e.global_position - origin
+			var along := offset.dot(dir)
+			var across := absf(offset.dot(Vector3(-dir.z, 0.0, dir.x)))
+			if along < 0.0 or along > length or across > ability.rectangle_width * 0.5:
+				continue
+		elif not covers(origin, dir, length, angle, e.global_position, e.radius):
 			continue
 		AbilityRunner.hit(caster, e, damage, ability)
 		if ability != null and ability.knockback > 0.0 and e.alive:

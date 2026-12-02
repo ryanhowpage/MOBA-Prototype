@@ -548,6 +548,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = enemy.slow_time > 0.0
 		"stun_target":
 			ok = enemy.stun_time > 0.0
+		"second_wind":
+			ok = p.second_wind_active and p.shield > 0.0 and p.haste_time > 0.0
 		"shield_self":
 			ok = p.shield > 0.0
 		"heal_self":
@@ -1113,7 +1115,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				_check(enemy.hp < hp_before, label + ": hits the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.stun_duration > 0.0:
 				_check(was_stunned, label + ": stuns")
-			if a.slow_pct > 0.0:
+			if a.inner_radius > 0.0:
+				_check(enemy.slow_time <= 0.0, label + ": the stun core excludes the outer slow")
+			elif a.slow_pct > 0.0:
 				_check(enemy.slow_time > 0.0, label + ": slows")
 			if a.kind == "engage_dash":
 				_check(_flat(p.global_position, me) > 1.0, label + ": dashes in")
@@ -1381,7 +1385,10 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			await _wait(a.delay + 0.2)
 			_check(p.pet.grow_time > 0.0 and p.pet.size_scale > 1.0, label + ": the pet grows")
 		"cone":
-			await _frames(3)
+			if a.rectangle_width > 0.0:
+				await _wait(a.delay + 0.1)
+			else:
+				await _frames(3)
 			_check(enemy.hp < hp_before, label + ": hits the enemy in front of you (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			if a.knockback > 0.0:
 				await _wait(0.4)

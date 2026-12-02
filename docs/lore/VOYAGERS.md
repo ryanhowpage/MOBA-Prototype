@@ -815,3 +815,13 @@ Wane was a navigator on Halcyon's watch during the Darkening, when the station l
 Wane now sees the dark as light and charts routes no instrument can find. Halcyon quietly keeps her off the reactor deck, because whenever she goes near it the lights flicker. She is one of the Nebula-Touched. Solstice shares her night, and Hush is the only one she talks to about what she sees.
 
 **Ties:** Shares the dark with Solstice; Hush's silence follows Wane's shadow.
+
+## Summit, The Highpoint Surveyor
+
+Home sends Summit up the tallest peak of every new world to plant the beacon the ships land on. At the Prime Gate there was no peak, so Summit made the high ground the only way left: by coming down on it.
+
+Lead an engagement from high ground. Aim Rockfall's core, bound onto a diver, or drop onto a distant backline.
+
+When you drop below 40% health, drop your outer pack: gain a shield of 150 (+8% max health) for 4 s, 20% move speed for 3 s and 250% increased health regeneration for 5 s (90 s cooldown).
+
+Rockfall: A delayed rockfall stuns in its core and slows around it. Axe Drop: Slam a rectangle in front of you. Bound: Leap and stun enemies where you land. Peak Drop: Vanish, then drop onto the marked circle and knock enemies up.

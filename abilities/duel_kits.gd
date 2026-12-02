@@ -191,6 +191,11 @@ static func effect_text(a: AbilityData, dmg: String, rng: String, rad: String, d
 		"even_scales":
 			return "Binds the enemy Voyager nearest the cursor within %s m to you for %s s: your health shares are held within %d%% of each other. Whoever is ahead loses health (true damage, up to %d%% of max health per second) until they're level." % [rng, dur, roundi(a.health_gap * 100.0), roundi(a.scales_rate * 100.0)]
 		"long_jump":
+			if a.warning_lead > 0.0:
+				var line := "Leaps out of sight and lands %s s later, up to %s m away. Enemies see the %s m landing circle during the last %s s and take %s damage on impact." % [AbilityText._n(a.delay), rng, rad, AbilityText._n(a.warning_lead), dmg]
+				if a.slow_field_duration > 0.0:
+					line += " The landing leaves a field that slows by %s%% for %s s." % [AbilityText._n(a.land_field_slow * 100.0), AbilityText._n(a.slow_field_duration)]
+				return line
 			return "Leaps out of sight and lands %s s later on a spot up to %s m away, marked for everyone to see. Enemies within %s m of the landing take %s damage." % [AbilityText._n(a.delay), rng, rad, dmg]
 		"flare_aura":
 			return "For %s s, burns every enemy within %s m of you for %s damage per second." % [dur, rad, dmg]
