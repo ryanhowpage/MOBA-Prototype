@@ -39,7 +39,8 @@ const STAT_FILTERS := [
 	["Mana Regen", "mana_regen"], ["Move Speed", "move_speed"],
 	["Crit Chance", "crit_chance"], ["Crit Damage", "crit_damage"],
 	["Spell Crit Chance", "spell_crit_chance"], ["Spell Crit Damage", "spell_crit_damage"],
-	["Tenacity", "tenacity"],
+	["Tenacity", "tenacity"], ["Heal And Shield Power", "heal_shield_power"],
+	["Spell Drain", "spell_drain"], ["Max Health %", "max_hp_pct"],
 	["Has An Active", "active"], ["Boots", "boots"],
 	["Restores Over Time", "restore"],
 ]
@@ -410,7 +411,9 @@ func _apply_filters() -> void:
 				"restore": ok = it.effect == "restore"
 				_: ok = it.stat(stat) != 0.0
 		if ok and query != "":
-			var hay := ("%s %s %s" % [it.display_name, it.identity, it.description]).to_lower()
+			# Stat text too, so "NRG" or "lifesteal" finds the items that give it
+			# (the in-match shop searches it the same way).
+			var hay := ("%s %s %s %s" % [it.display_name, it.identity, it.description, it.stat_text()]).to_lower()
 			ok = hay.contains(query)
 		(_tiles[it.id] as Button).visible = ok
 		if ok:

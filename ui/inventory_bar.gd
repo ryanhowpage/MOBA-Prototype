@@ -207,13 +207,13 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	if consumable:
 		_show_stack(s, inv, it, slot)
 		if tip_shown:
-			tip += "\n%d / %d   %s: drink one\n%s" % [inv.count_at(slot), it.max_stack, Keybinds.label(_slot_action(slot)), it.restore_text()]
+			tip += "\n%d / %d   %s: %s\n%s" % [inv.count_at(slot), it.max_stack, Keybinds.label(_slot_action(slot)), consumable_verb(it), it.restore_text()]
 			if inv.restore_left(it.id) > 0.0:
 				tip += "\nRestoring: %d s left" % int(ceilf(inv.restore_left(it.id)))
 	elif slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
 		_show_ward_charges(s, inv, it)
 		if tip_shown:
-			tip += "\nCharges %d / %d  (7 %s at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0)), "sweeps" if it.effect == "sweeper" else "places a ward"]
+			tip += "\nCharges %d / %d  (%s %s at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0)), Keybinds.label("place_ward"), "sweeps" if it.effect == "sweeper" else "places a ward"]
 			if inv.ward_charges < int(it.param("charges", 2.0)):
 				tip += "\nNext charge in %d s" % int(ceilf(inv.ward_recharge_left))
 	elif it.effect == "utility_quest":
@@ -323,6 +323,16 @@ func _on_slot_input(event: InputEvent, slot: int) -> void:
 
 
 ## The key for item active `index` (Z / X by default), as shown on the bar.
+## What pressing a consumable's key does, for its tooltip: potions are
+## drunk, a Null Buoy is placed and a Sweep Flare is fired.
+static func consumable_verb(it: ItemData) -> String:
+	match it.effect:
+		"null_ward": return "place one"
+		"sweep": return "fire one"
+		"restore": return "drink one"
+	return "use one"
+
+
 func _active_key(index: int) -> String:
 	return Keybinds.short_label("item_active_%d" % (index + 1), ACTIVE_KEYS[index])
 
