@@ -360,16 +360,25 @@ static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 			leap_second(u, ev, aim, rec)
 			return true
 		"epoch:R":
-			var r := MIDNIGHT_RANGE
-			var ab = u.get("abilities")
-			if ab is Dictionary and ab.has("R") and ab["R"] != null:
-				var a = ab["R"]
-				r = maxf(float(a.radius), float(a.cast_range))
-				if r <= 0.0:
-					r = MIDNIGHT_RANGE
-			midnight(u, r, maxf(float(ev.get("dl", 1.0)), 0.1), rec)
+			midnight(u, midnight_reach(ev, u), maxf(float(ev.get("dl", 1.0)), 0.1), rec)
 			return true
 	return false
+
+
+## How far Midnight's telegraph reaches. The cast event's reach comes first:
+## a remote puppet's abilities lack its talents (Witching Hour's +3 m).
+static func midnight_reach(ev: Dictionary, u) -> float:
+	if ev.has("ar"):
+		var ev_r := maxf(float(ev["ar"]), float(ev.get("rng", 0.0)))
+		if ev_r > 0.0:
+			return ev_r
+	var ab = u.get("abilities") if u != null else null
+	if ab is Dictionary and ab.has("R") and ab["R"] != null:
+		var a = ab["R"]
+		var r := maxf(float(a.radius), float(a.cast_range))
+		if r > 0.0:
+			return r
+	return MIDNIGHT_RANGE
 
 
 ## Leap Second: where she was, one frozen frame (a hard bracket of light
