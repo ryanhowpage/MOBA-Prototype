@@ -533,7 +533,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.champion_id(unit), "pe": pe}):
 				if _heard(info.get("target")):
-					play_at("champions/zerus_passive_" + pe, pos)
+					_play_zerus_target(pe, pos, float(info.get("dur", 0.0)), bool(info.get("decay", false)))
 			else:
 				play_passive(unit, pe, pos, info)
 		"ability_hit":
@@ -822,6 +822,18 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 ## Online: the sound for an effect event from the server (FxDirector.decode).
 ## Puppets never emit Game.fx, so without this an online client heard no
 ## casts or Voyager attacks at all.
+## Zerus's passive cues on an enemy. Residue losing stacks as it decays is
+## silent (the grain tick is for gaining them), and Crystallize's shatter
+## sound waits for the shell to break (`dur` seconds after it forms).
+func _play_zerus_target(pe: String, pos: Vector3, dur: float, decay: bool) -> void:
+	if pe == "residue" and decay:
+		return
+	if pe == "crystallize" and dur > 0.0 and is_inside_tree():
+		get_tree().create_timer(dur, false).timeout.connect(play_at.bind("champions/zerus_passive_crystallize", pos))
+		return
+	play_at("champions/zerus_passive_" + pe, pos)
+
+
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
@@ -833,7 +845,7 @@ func play_net_event(ev: Dictionary) -> void:
 		play_at("champions/bivouac_" + str(ev.st), Vector3(ev.x, 0.0, ev.z))
 		return
 	if ZerusFx.is_target_passive(ev):
-		play_at("champions/zerus_passive_" + str(ev.pe), Vector3(ev.x, 0.0, ev.z))
+		_play_zerus_target(str(ev.pe), Vector3(ev.x, 0.0, ev.z), float(ev.get("dur", 0.0)), bool(ev.get("dc", false)))
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
 		# The server checked visibility at the well. The caster may have no local puppet.

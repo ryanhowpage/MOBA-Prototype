@@ -135,6 +135,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			for k in ["n", "dur", "r", "mult"]:
 				if info.has(k):
 					ev[k] = info[k]
+			# Zerus's Residue losing a stack as it decays (no grain tick).
+			# Additive: an older client ignores it.
+			if info.get("decay", false):
+				ev["dc"] = true
 			# Vigil's charge: how long it lasts, so puppets show it.
 			if pe in ["spellblade", "double_shot"] and unit.get("data") != null and unit.data.passive != null:
 				ev["dur"] = unit.data.passive.duration

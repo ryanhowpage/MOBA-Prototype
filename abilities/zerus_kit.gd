@@ -300,7 +300,7 @@ func tick(c, delta: float) -> void:
 			marks[u].n = count
 			if count == 0:
 				marks.erase(u)
-			Game.emit_fx("passive", c, u.global_position, {"effect": "residue", "target": u, "stacks": count})
+			Game.emit_fx("passive", c, u.global_position, {"effect": "residue", "target": u, "stacks": count, "decay": true})
 	if seeping and not c.dashing:
 		seeping = false
 		if c.alive and not c.in_stasis():
