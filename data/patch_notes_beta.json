@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Bug fixes: off-screen arrows, Spire minimap, ally portraits", "notes": ["Fixed: an off-screen ally arrow for an ally far behind the camera (south of the screen) showed on the top edge pointing the wrong way. It now sits on the bottom edge and points at them.", "Fixed: The Spire's minimap drew Relay Prime's diagonal river across its single lane. Only Relay Prime shows a river now.", "Fixed: holding an ally portrait, then letting go outside the game window or Alt+Tabbing away, left the camera stuck on that ally. The camera now comes back as soon as the button is up or the game loses focus."]},
 		{"date": "2026-12-02", "title": "Bug fix: pair bond HUD", "notes": ["Fix: when you have multiple combo bonds, only the bond that triggered flashes on the HUD."]},
 		{"date": "2026-12-02", "title": "Bug fixes: bonds online and a shop refund exploit", "notes": ["Fixed: pair bonds did nothing in online matches. The server never switched them on, so no bond gave its stats or fired its combo, and the bond bar stayed empty. They now work online the same as offline.", "Fixed: you could use an item's active, then undo the buy at the fountain for a full refund. Using an item's active now makes the purchase final.", "Fixed: using a ward or sweep charge, then undoing the ward item's buy and buying it again, refilled its charges for free. Spending a charge now makes the purchase final."]},
 		{
