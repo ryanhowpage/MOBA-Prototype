@@ -52,6 +52,11 @@ func _ready() -> void:
 		if Game.presentation:
 			_build_minion_shot()
 		return
+	# Epoch's basic attack is a small clock hand (visuals/epoch_fx.gd).
+	if Game.presentation and EpochFx.is_epoch(source):
+		_look = "epoch"
+		_visual = EpochFx.attack_bolt(self)
+		return
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	# A ramping tower bolt swells and heats toward white with each stage.
@@ -178,6 +183,8 @@ func _process(delta: float) -> void:
 	if d <= step + 0.1:
 		if splash_radius > 0.0:
 			_splash_fx()
+		if _look == "epoch":
+			EpochFx.attack_hit(target)
 		if visual_only:
 			queue_free()
 			return
