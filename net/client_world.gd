@@ -111,6 +111,13 @@ func _boot() -> void:
 			n.free()
 		elif n is JungleCamp:
 			n.data = null
+	# The Relay gate arena deck: offline TeamSystems builds it, which a client
+	# doesn't run. It draws the floor, walls and exit portals and sets
+	# Game.arena_rect, which movement orders and the camera clamp to.
+	if Game.map_id != MatchSetup.MAP_SPIRE and Game.mode_rules().relay_gate:
+		var arena := RelayArena.new()
+		arena.setup(TEAM_RULES)
+		add_child(arena)
 	# A spectator is sent every unit, so team vision is worked out here with
 	# the offline rules; a player's comes from what the server sends.
 	var vision = Vision.new() if watching else ClientVision.new()
@@ -395,6 +402,13 @@ func _make_unit(d: Dictionary):
 			u = MooringBuoy.new()
 			u.configure_mooring(team, null, d.max_life, d.sight, d.max_hp)
 			u.life = d.life
+		"beacon":
+			u = SignalBeacon.new()
+			u.configure(team, TEAM_RULES)
+			u.life = d.get("life", u.life)
+			u.sight_radius = d.get("sight", u.sight_radius)
+			u.max_hp = d.get("max_hp", u.max_hp)
+			u.hp = u.max_hp
 		"null_buoy":
 			var nb_item := ItemData.new()
 			nb_item.effect_params = {"sight_radius": d.sight, "hits_to_kill": d.max_hp}
@@ -980,9 +994,10 @@ func _on_effects(effects: Array) -> void:
 				a.delay = fx.delay
 				a.fx_style = fx.get("st", "")
 				a.visual_only = true
-				if fx.stun:
+				var area_rim: int = int(fx.get("rim", 1 if fx.stun else 0))
+				if area_rim != 0:
 					a.ability = AbilityData.new()
-					a.ability.stun_duration = 1.0
+					AbilityFx.apply_rim(a.ability, area_rim)
 				if fx.get("sa", false):
 					a.show_all = true
 					a.caster = _units.get(fx.get("src", 0))
@@ -999,6 +1014,7 @@ func _on_effects(effects: Array) -> void:
 				f.ability.radius = fx.r
 				f.ability.delay = fx.delay
 				f.ability.duration = fx.dur
+				AbilityFx.apply_rim(f.ability, int(fx.get("rim", 0)))
 				f.fx_style = fx.get("st", "")
 				f.visual_only = true
 				add_child(f)
