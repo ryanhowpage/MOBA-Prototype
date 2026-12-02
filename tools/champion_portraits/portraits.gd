@@ -8,6 +8,7 @@ extends Node
 ##   godot --path . res://tools/champion_portraits/portraits.tscn
 ## then `godot --headless --path . --import` so Godot picks up new files.
 ## A champion without a portrait still works: ChampionIcons draws a badge.
+## PORTRAITS_ONLY=bivouac,flashpoint (data file names) redraws just those.
 
 const OUT_DIR := "res://art/portraits/"
 const SIZE := 128
@@ -59,7 +60,10 @@ func _run() -> void:
 	_cam.current = true
 
 	var count := 0
+	var only := OS.get_environment("PORTRAITS_ONLY").split(",", false)
 	for d in ChampionSelect.find_champions():
+		if not only.is_empty() and not d.resource_path.get_file().get_basename() in only:
+			continue
 		var m: ChampionModel = ChampionModel.create(d, RIM)
 		if m == null:
 			print("skip ", d.display_name, " (no model)")
