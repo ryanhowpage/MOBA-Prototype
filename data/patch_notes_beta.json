@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "Tachyon: Causality Loop queue counter",
+			"notes": [
+				"Causality Loop (R) now shows a small counter (×1, ×2, …) above each target with replayed attacks waiting to land on it. It counts up as each looped attack hits, counts down as the replays land and disappears once the last one has landed.",
+				"Online, every player sees the counter, allies and enemies alike. Visual only: Causality Loop's numbers are unchanged."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Wane: longer, faster Lightless Bolt",
 			"notes": [
 				"Lightless Bolt (Q) reaches 13.5 m, up from 10 m, and flies at 22.5 m/s, up from 20 m/s. Damage, cooldown, mana cost and width are unchanged, and the tooltip shows the new range and speed.",
