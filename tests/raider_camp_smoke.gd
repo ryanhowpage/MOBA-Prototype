@@ -141,7 +141,8 @@ func _run() -> void:
 	var snap: Dictionary = server._describe(captain)
 	_check(snap.get("kind") == "monster" and snap.get("model") == "raider" and snap.get("lead") == true, "the snapshot sends model and lead (%s)" % str(snap))
 	server.free()
-	var cw := ClientWorld.new()
+	var cw := preload("res://tests/client_world_fixture.gd").new()
+	add_child(cw)
 	var p = cw._make_unit({"kind": "monster", "team": Game.TEAM_NEUTRAL, "radius": captain.radius, "max_hp": captain.max_hp,
 		"name": "Raider pack", "model": "raider", "lead": true, "x": 0.0, "z": 0.0, "id": 1})
 	_check(p is Monster and p.model_id() == "raider" and p.is_lead(), "a client puppet takes the Raider model")

@@ -3486,6 +3486,11 @@ func kill_credit_for(killer):
 	return last_hit_by
 
 
+## Damage preview with Pressurized's cut, matching take_damage below.
+func preview_damage(amount: float, src: Unit, kind: int) -> float:
+	return super.preview_damage(amount * (1.0 - data.passive.amount) if passive_active else amount, src, kind)
+
+
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	var active := passive_active
 	var dealt := super.take_damage(amount * (1.0 - data.passive.amount) if active else amount, source, kind)

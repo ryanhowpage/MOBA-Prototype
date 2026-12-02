@@ -16,3 +16,4 @@ combo_damage_per_level = 8.0
 combo_damage_type = "kinetic"
 combo_cooldown = 8.0
 combo_any_cc = true
+combo_ability_kind = "pin_down"
