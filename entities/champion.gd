@@ -3491,6 +3491,11 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	return dealt
 
 
+## Matches take_damage: Pressurized cuts the hit before the usual steps.
+func preview_damage(amount: float, src: Unit, kind: int) -> float:
+	return super.preview_damage(amount * (1.0 - data.passive.amount) if passive_active else amount, src, kind)
+
+
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
 	if _amount > 0.0:
