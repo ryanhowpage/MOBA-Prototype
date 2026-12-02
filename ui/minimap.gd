@@ -121,7 +121,6 @@ func from_map(m: Vector2) -> Vector3:
 	return Vector3(m.x / size.x * world_half.x * 2.0 - world_half.x, 0.0, m.y / size.y * world_half.y * 2.0 - world_half.y)
 
 
-## World position on the ground -> minimap pixel.
 ## True when the map in `info` (Game.map_info) has a river to draw: only the
 ## three-lane map (a MapLayout with objective pits). The Spire also marks a pit
 ## for its Beacon but has no layout, and The Delta draws its deck instead.
@@ -130,6 +129,7 @@ static func draws_river(info: Dictionary) -> bool:
 	return layout is MapLayout and not layout is TriangleLayout and not (info.get("pits", {}) as Dictionary).is_empty()
 
 
+## World position on the ground -> minimap pixel.
 func to_map(p: Vector3) -> Vector2:
 	return Vector2(
 		(p.x + world_half.x) / (world_half.x * 2.0) * size.x,
