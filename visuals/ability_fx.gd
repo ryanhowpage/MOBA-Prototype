@@ -922,10 +922,13 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			var width: float = size.y
 			if a != null and a.projectile_windup > 0.0:
 				var dir := AbilityRunner.cast_direction(u, aim)
+				var u_ref: WeakRef = weakref(u)
 				var broken := AbilityRunner.watch_windup(u)
 				u.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
-					if not broken[0] and not AbilityRunner.windup_broken(u):
-						BivouacFx.foam_stream(u, u.global_position + dir, rec, length, width))
+					var caster = u_ref.get_ref()
+					if caster != null and caster.is_inside_tree() and caster.alive \
+							and not broken[0] and not AbilityRunner.windup_broken(caster):
+						BivouacFx.foam_stream(caster, caster.global_position + dir, rec, length, width))
 			else:
 				BivouacFx.foam_stream(u, aim, rec, length, width)
 		"bivouac:E":
@@ -1351,9 +1354,11 @@ static func summit_rockfall_mark(area) -> void:
 	if tree == null:
 		return
 	var fall := 0.3
+	var area_ref: WeakRef = weakref(area)
 	tree.create_timer(maxf(area.delay - fall, 0.0), false).timeout.connect(func() -> void:
-		if is_instance_valid(area) and area.is_inside_tree() and Game.viewer_sees_landing(area.team, area.global_position):
-			_summit_boulders(area.global_position, core, minf(fall, area.delay)))
+		var zone = area_ref.get_ref()
+		if zone != null and zone.is_inside_tree() and Game.viewer_sees_landing(zone.team, zone.global_position):
+			_summit_boulders(zone.global_position, core, minf(fall, zone.delay)))
 
 
 ## Rockfall landing: boulders smash into the core in a gold flash with rock
@@ -2213,19 +2218,21 @@ static func quake(root: Node3D, rec: Dictionary, sc := 1.0, delay := 0.25) -> vo
 	var tree := root.get_tree()
 	if tree == null:
 		return
+	var root_ref: WeakRef = weakref(root)
 	tree.create_timer(maxf(delay, 0.0), false).timeout.connect(func() -> void:
-		if not is_instance_valid(root):
+		var at = root_ref.get_ref()
+		if at == null:
 			return
-		ground_flash(root, rec, 2.5, DAMAGE_EDGE)
-		shock_ring(root, Vector3(0, 0.06, 0), rec.color, 2.6, 0.4, 0.2)
-		shock_ring(root, Vector3(0, 0.06, 0), rec.accent, 1.4, 0.3, 0.1)
-		nova(root, Vector3(0, 0.2, 0), rec.color, 1.2 * sc, 0.25)
+		ground_flash(at, rec, 2.5, DAMAGE_EDGE)
+		shock_ring(at, Vector3(0, 0.06, 0), rec.color, 2.6, 0.4, 0.2)
+		shock_ring(at, Vector3(0, 0.06, 0), rec.accent, 1.4, 0.3, 0.1)
+		nova(at, Vector3(0, 0.2, 0), rec.color, 1.2 * sc, 0.25)
 		var d := motif_spec(rec, "burst", sc)
 		d["pos"] = Vector3(0, 0.1, 0)
 		d["dir"] = Vector3.UP
 		d["spread"] = 60.0
 		d["amount"] = 30
-		particles(root, d))
+		particles(at, d))
 
 
 ## Two fans of motif particles thrown out sideways.

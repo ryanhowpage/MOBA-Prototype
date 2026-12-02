@@ -30,7 +30,7 @@ const SOUND_KINDS := ["attack", "monolith_cue"]
 ## The camp monsters' own moves go the same way: the Raider pack's frenzy,
 ## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
 const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
-	"sentinel_pulse", "scout_scatter", "overclock_granted"]
+	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -131,8 +131,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# grown ring's radius, so puppets' belts follow the server's.
 			if info.has("stacks"):
 				ev["n"] = int(info.stacks)
-			# Epoch's strikes: Midnight's strength multiplier ("mult").
-			for k in ["n", "dur", "r", "mult"]:
+			# Epoch's strikes: Midnight's strength multiplier ("mult"). Zerus's
+			# Residue: "decay" marks a stack fading, which plays no gain sound.
+			for k in ["n", "dur", "r", "mult", "decay"]:
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
@@ -251,7 +252,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["ld"] = bool(info.get("lead", false))
 		ev["r"] = float(info.get("radius", 0.6))
 		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
-	if kind in ["monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted"]:
+	if kind in ["monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam"]:
 		if info.has("r"):
 			ev["r"] = float(info["r"])
 		if info.has("delay"):
@@ -335,6 +336,14 @@ static func play(ev: Dictionary) -> void:
 				var sa := SentinelAnim.of_sentinel(pu)
 				if sa != null:
 					sa.pulse()
+		"beast_slam_windup":
+			# Online: the Relay leviathan's slam ring (offline RelayBeast drew it).
+			if _beast_slam_seen(ev):
+				_beast_slam_ring(ev)
+		"beast_slam":
+			# Online: the slam lands (offline RelayBeast._land_slam drew it).
+			if Game.presentation and Game.world != null and _beast_slam_seen(ev):
+				NpcFx.death(Game.world, Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), "relay_beast", DarkRelay.NEBULA, 1.2)
 		"axe_drop_strike":
 			AbilityFx.summit_axe_strike(ev)
 		"cast":
@@ -426,6 +435,10 @@ static func play(ev: Dictionary) -> void:
 			var ru = ev.get("unit")
 			if ru != null and is_instance_valid(ru) and ru.get("puppet") == true:
 				ru.root_until = maxf(ru.root_until, Game.match_time + float(ev.get("dur", 0.0)))
+		"root_cleansed":
+			var ru = ev.get("unit")
+			if is_instance_valid(ru) and ru.get("puppet") == true:
+				ru.root_until = 0.0
 		"knocked_up":
 			var ku = ev.get("unit")
 			if ku != null and is_instance_valid(ku) and ku.get("puppet") == true:
@@ -499,6 +512,38 @@ static func decode(msg: Dictionary, unit_of: Callable) -> Dictionary:
 			_:
 				ev[key] = msg[key]
 	return ev
+
+
+## Online: the Relay leviathan winds up a slam. The same ground ring as
+## offline (RelayBeast._start_slam), for the wind-up's length.
+static func _beast_slam_ring(ev: Dictionary) -> void:
+	if not Game.presentation or Game.world == null:
+		return
+	var r := float(ev.get("r", 5.0))
+	var ring := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = r
+	disc.bottom_radius = r
+	disc.height = 0.04
+	ring.mesh = disc
+	ring.material_override = Unit.make_ground_mat(Color(DarkRelay.NEBULA.lightened(0.2), 0.35))
+	ring.add_to_group("beast_slam_ring")
+	Game.world.add_child(ring)
+	ring.global_position = Vector3(float(ev.get("x", 0.0)), 0.06, float(ev.get("z", 0.0)))
+	# A weakref, so leaving the match before the timer ends frees cleanly.
+	var ring_ref: WeakRef = weakref(ring)
+	Game.world.get_tree().create_timer(maxf(float(ev.get("dur", 1.4)), 0.1), false).timeout.connect(func() -> void:
+		var n = ring_ref.get_ref()
+		if n != null and is_instance_valid(n):
+			n.queue_free())
+
+
+## A spectator watching one team's fog only sees the slam where that team
+## has sight (players are only sent what their team sees).
+static func _beast_slam_seen(ev: Dictionary) -> bool:
+	if not Game.spectating or Game.spectate_team < 0:
+		return true
+	return RecallFx._seen_point(ev.get("unit"), Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))))
 
 
 ## Online: a lane minion died on the server. Its puppet (if still here)

@@ -18,13 +18,22 @@ var rules: TeamRules
 var time_left := 60.0
 ## The champion carrying it, or null while it lies on the ground.
 var carrier = null
+## Online client copy (ClientWorld._sync_cells): draws what the server says,
+## never expires on its own before the server removes it, and hides with a
+## carrier that drops out of sight.
+var visual_only := false
+## Online: carried by a Voyager of this team we can't see (-1: no). It then
+## sits where the server says the carrier is, drawn only on the minimap.
+var hidden_carrier_team := -1
 var _orb: MeshInstance3D
 var _label: Label3D
 var _t := 0.0
 
 
 func _ready() -> void:
-	time_left = rules.cell_lifetime
+	add_to_group("relay_cells")
+	if not visual_only:
+		time_left = rules.cell_lifetime
 	var col := color()
 	_orb = MeshInstance3D.new()
 	var prism := PrismMesh.new()
@@ -56,14 +65,20 @@ func _process(delta: float) -> void:
 			drop()
 		else:
 			global_position = Vector3(carrier.global_position.x, 0.0, carrier.global_position.z)
-	_orb.position.y = (3.4 if carrier != null else 0.9) + 0.15 * sin(_t * 3.0)
+	if visual_only:
+		# Hide with a carrier that leaves our sight (until the server's next
+		# word moves it to the minimap only).
+		visible = hidden_carrier_team < 0 and (carrier == null or (is_instance_valid(carrier) and carrier.visible))
+	var carried := carrier != null or hidden_carrier_team >= 0
+	_orb.position.y = (3.4 if carried else 0.9) + 0.15 * sin(_t * 3.0)
 	_orb.rotation.y = _t * 1.5
 	_label.position.y = _orb.position.y + 0.8
-	_label.text = "%s  %ds%s" % [display_name().to_upper(), int(ceil(time_left)), "" if carrier != null else "  [G]"]
+	_label.text = "%s  %ds%s" % [display_name().to_upper(), int(ceil(maxf(time_left, 0.0))), "" if carried else "  [G]"]
 	if Game.game_over:
 		return
 	time_left -= delta
-	if time_left <= 0.0:
+	# Online the server removes it; the copy only gives up well after that.
+	if time_left <= (-2.0 if visual_only else 0.0):
 		consume()
 
 

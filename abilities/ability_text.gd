@@ -546,9 +546,11 @@ static func wrap_text(text: String, width := WRAP) -> String:
 
 # ------------------------------------------------------------------ helpers
 
+## Same list as the kit stats (AbilityData.damaging_kind), so every kind that
+## hits enemies names its damage type, and shields like Goobler's Docking
+## Burn never show a damage readout.
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
-		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false) or _field(a, "blink_land_hit", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
+	return a.damaging_kind()
 
 
 ## A crate's heal or shield at every rank ("90 / 115 / 140 / 165"), doubled

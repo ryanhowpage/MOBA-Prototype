@@ -35,8 +35,10 @@ func think(m, _delta: float) -> bool:
 		_set_stacks(m, 0)
 		return false
 	if dead > _known_dead:
+		# Pack-mates that fall on the same frame each add a stack.
+		var fresh := dead - _known_dead
 		_known_dead = dead
-		_set_stacks(m, stacks + 1)
+		_set_stacks(m, stacks + fresh)
 		Game.emit_fx("monster_frenzy", m, m.global_position, {"model": "raider", "lead": m.is_lead(), "radius": m.radius, "stacks": stacks})
 		if Game.presentation and not m.puppet:
 			var a := MonsterAnim.of(m)

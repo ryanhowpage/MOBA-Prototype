@@ -74,6 +74,8 @@ var _correction := Vector3.ZERO
 ## 5v5 props drawn from the server's props message.
 var _ruins: Array = []
 var _drop: SalvageDrop = null
+## Relay cells the server says are on the map (_on_props), drawn only.
+var _cells: Array = []
 ## Our team's field samples (visual copies), see _on_samples.
 var _samples: Array = []
 ## net id -> [[server tick, Vector3], ...], oldest first, for interpolation.
@@ -270,6 +272,17 @@ func _process(delta: float) -> void:
 			# Puppets don't simulate: count their time bars down here (a probe
 			# only once armed, which the server flags; it keeps its life until).
 			u.life = maxf(0.0, u.life - delta)
+		elif u is Champion and not u.alive:
+			# Puppets don't simulate: count a dead Voyager's respawn down here
+			# (the scoreboard and spectator HUD show it).
+			if not Game.is_eliminated(u.team) and not Game.paused:
+				u.respawn_left = maxf(0.0, u.respawn_left - delta)
+				# An enemy respawning in our fog gets no snapshot to say so:
+				# count it alive again (fog still hides it until it's seen).
+				if u.respawn_left <= 0.0 and not Game.spectating and u.team != net.my_team \
+						and not u.get_meta("net_seen", true):
+					u.alive = true
+					u.hp = u.max_hp
 		elif u is Champion and u.recall_left > 0.0:
 			# Puppets don't simulate: count recall down here between updates,
 			# held above 0 until the snapshot clears the recalling flag.
@@ -1362,6 +1375,56 @@ func _on_props(props: Dictionary) -> void:
 			add_child(_drop)
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
+	_sync_cells(props.get("cells", []))
+
+
+## Relay cells (Power and Signal) on the ground or carried, from the server's
+## props: [x, z, kind (0 power, 1 signal), seconds left, carrier net id or 0,
+## carrier team or -1]. A cell carried by a puppet we can see rides on it and
+## sets its carried_cell, so the minimap rings it like offline; one carried
+## by a Voyager we can't see sits where the server says, minimap only.
+func _sync_cells(list: Array) -> void:
+	while _cells.size() > list.size():
+		var gone = _cells.pop_back()
+		if is_instance_valid(gone):
+			gone.drop()
+			gone.queue_free()
+	for i in list.size():
+		var row: Array = list[i]
+		var kind := "power" if int(row[2]) == 0 else "signal"
+		if i < _cells.size() and is_instance_valid(_cells[i]) and _cells[i].kind != kind:
+			_cells[i].drop()
+			_cells[i].queue_free()
+			_cells[i] = null
+		if i >= _cells.size() or not is_instance_valid(_cells[i]):
+			var c := RelayCell.new()
+			c.kind = kind
+			c.rules = TEAM_RULES
+			c.visual_only = true
+			add_child(c)
+			if i >= _cells.size():
+				_cells.append(c)
+			else:
+				_cells[i] = c
+		var cell: RelayCell = _cells[i]
+		cell.time_left = float(row[3])
+		var carrier_id := int(row[4])
+		var carrier = _units.get(carrier_id) if carrier_id != 0 else null
+		var viewer := Game.viewer_team()
+		if carrier != null and (not is_instance_valid(carrier) or not "carried_cell" in carrier \
+				or not carrier.alive or (viewer >= 0 and not Game.can_see(viewer, carrier))):
+			carrier = null
+		if carrier != cell.carrier:
+			cell.drop()
+			if carrier != null:
+				if carrier.carried_cell != null and carrier.carried_cell != cell and is_instance_valid(carrier.carried_cell):
+					carrier.carried_cell.drop()
+				cell.carry(carrier)
+		cell.hidden_carrier_team = -1
+		if carrier_id != 0 and carrier == null:
+			cell.hidden_carrier_team = int(row[5]) if row.size() > 5 and int(row[5]) >= 0 else Game.TEAM_NEUTRAL
+		if cell.carrier == null:
+			cell.global_position = Vector3(row[0], 0.0, row[1])
 
 
 ## Our team's field samples (Astronaut's passive), drawn where the server
@@ -1398,6 +1461,19 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 	if victim.is_champion:
 		victim.last_shutdown = shutdown
 		victim.bounty = 0
+		# The server stops sending dead enemies (they drop out of sight), so
+		# no snapshot would ever clear FLAG_ALIVE on their puppet: mark it dead
+		# here, before the death message reaches the death anim, LastSeen and
+		# the scoreboard. Allies and spectated Voyagers get a respawn timer
+		# from the same rules the server uses; ours comes in the private state.
+		victim.alive = false
+		victim.hp = 0.0
+		# Whether we watched it die: an enemy that dies in our fog keeps its
+		# body hidden (no death animation where we last saw it).
+		victim.set_meta("net_died_seen", victim.team == net.my_team or Game.spectating or victim.get_meta("net_seen", true))
+		if victim != player:
+			var mr := Game.mode_rules()
+			victim.respawn_left = mr.respawn_base + mr.respawn_per_level * victim.level
 	var killer = _units.get(killer_id)
 	if killer != null and not is_instance_valid(killer):
 		killer = null

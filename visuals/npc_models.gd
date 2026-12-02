@@ -166,11 +166,15 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 			m = RaiderModel.build(leader)
 		"sentinel":
 			m = SentinelModel.build()
+		"relay_beast":
+			# The Relay leviathan (online its puppet is a plain Monster).
+			m = relay_beast()
 		_:
 			model_id = "minor_a"
 			m = _shardback(leader)
 	_batch(m)
-	NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)
+	if model_id != "relay_beast":  # relay_beast() adds its own idle glow
+		NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)
 	# Attack and death poses (visuals/monster_anim.gd). A creature with its
 	# own moves adds its MonsterAnim subclass in its builder; the rest get
 	# the generic lunge and slump.

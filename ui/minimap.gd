@@ -212,11 +212,18 @@ func _draw() -> void:
 			pit_spots.append(p)
 	for p in pit_spots:
 		draw_arc(to_map(p), pits["radius"] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
-	# Relay cells on the ground.
-	if Game.team_systems != null:
-		for cell in Game.team_systems.cells:
-			if is_instance_valid(cell) and cell.carrier == null:
-				_diamond(to_map(cell.global_position), 4.0, cell.color())
+	# Relay cells on the ground (offline TeamSystems' cells; online the
+	# client's copies, which only hold ground cells our team can see), and
+	# online, a carrier we can't see where the server says it is.
+	for cell in get_tree().get_nodes_in_group("relay_cells"):
+		if not is_instance_valid(cell):
+			continue
+		if cell.hidden_carrier_team >= 0:
+			var cp := to_map(cell.global_position)
+			draw_arc(cp, 8.5, 0.0, TAU, 16, cell.color(), 2.0)
+			draw_circle(cp, 5.0, _team_color(cell.hidden_carrier_team) if Game.is_team(cell.hidden_carrier_team) else Color(0.6, 0.6, 0.6))
+		elif cell.carrier == null:
+			_diamond(to_map(cell.global_position), 4.0, cell.color())
 	# Jungle camps: a mark per camp kind (ui/camp_icons.gd), filled while up.
 	for camp in Game.map_info.get("camps", []):
 		if not is_instance_valid(camp):

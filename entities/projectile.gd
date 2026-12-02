@@ -21,6 +21,10 @@ var echoes: Array = []
 ## Online clients draw the shot but the server deals the damage.
 var strafe_gun := ""
 var strafe_true_shot := false
+## The empowered attack's ability this shot carries (Beepis E and the like).
+## Handed to the source's on-landing queue only when the shot actually lands,
+## so a shot that fizzles or hits a barrier takes its on-hit with it.
+var empower_ability: AbilityData = null
 var visual_only := false
 ## A tower's ramping shot at a Voyager (data/tower_rules.gd): its stage (-1
 ## for any other shot; higher draws a bigger, hotter bolt), and at the cap
@@ -197,6 +201,8 @@ func _process(delta: float) -> void:
 		var dealt: float = target.take_damage(damage, src, damage_type)
 		Unit.pending_crit = Crits.NONE
 		if src != null and not follow_up:
+			if empower_ability != null and "_empower_landing" in src:
+				src._empower_landing.push_front(empower_ability)
 			src._on_attack_landed(target, dealt)
 			if strafe_gun != "":
 				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
