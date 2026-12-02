@@ -54,6 +54,10 @@ func _process(delta: float) -> void:
 				or caster.in_stasis() or caster.knocked:
 			queue_free()
 			return
+		# The axe is in Summit's hands: the strike lands where Summit stands
+		# when the wind-up ends, not where the cast started (N44).
+		var at: Vector3 = caster.global_position
+		global_position = Vector3(at.x, 0.0, at.z)
 	if not _fired and _time >= delay:
 		_fired = true
 		if not visual_only:

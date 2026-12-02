@@ -111,6 +111,23 @@ func _ready() -> void:
 		s.alive = true
 		s.silence_time = 0.0
 		s.stun_time = 0.0
+	# N44: Summit walks during the wind-up; the axe lands where Summit is now.
+	var side := spawn("glass", 1, Vector3(3, 0, 6))
+	var strike_at := [Vector3.INF]
+	Game.fx.connect(func(kind, _unit, pos, _info):
+		if kind == "axe_drop_strike":
+			strike_at[0] = pos)
+	var left_hp := center.hp
+	var side_hp := side.hp
+	AbilityRunner.execute(s, w, Vector3.RIGHT * 4)
+	slam = latest(ConeEffect)
+	slam._process(0.12)
+	s.position = Vector3(0, 0, 6)
+	slam._process(0.14)
+	check(side.hp < side_hp and center.hp == left_hp, "Axe Drop lands where Summit walked to during the wind-up, not at the cast spot")
+	check(Game.flat_dist(strike_at[0], s.position) < 0.01, "the crack is drawn under Summit's new position")
+	s.position = Vector3.ZERO
+	side.queue_free()
 	center.position = Vector3.RIGHT * 5
 	center.stun_time = 0
 	hp0 = center.hp
