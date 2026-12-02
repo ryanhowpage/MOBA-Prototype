@@ -1632,7 +1632,9 @@ func can_cast(key: String) -> bool:
 	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0:
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
-		return true
+		# Grounded blocks a recast that moves the caster, but leaves the
+		# window open so it can still be used once Grounded ends.
+		return not (is_grounded() and a.recast_moves())
 	if is_grounded() and a.is_mobility():
 		return false
 	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
