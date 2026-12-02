@@ -35,6 +35,9 @@ var cam: CameraRig = null
 ## Set by main.gd; asked whether the mouse is over a HUD panel.
 var hud: Hud = null
 var _awaiting_attack_move := false
+## How far from an attack-move click an enemy can stand and still be taken
+## when no enemy is under the cursor.
+const ATTACK_MOVE_REACH := 4.0
 ## 5v5: T pressed, waiting for a left-click (map or minimap) to pick where to teleport.
 var teleport_picking := false
 var _show_range := false
@@ -234,12 +237,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if level_key != "":
 		champ.order_level_ability(level_key)
 	elif key != "":
+		_awaiting_attack_move = false  # a cast replaces a pending attack-move
 		champ.cast(key, cast_point(key))
 	elif _pick_key(event) >= 0:
 		_pick(_pick_key(event))
 	elif _slot_key(event) >= 0:
+		_awaiting_attack_move = false
 		use_slot(_slot_key(event))
 	elif Keybinds.pressed(event, "place_ward"):
+		_awaiting_attack_move = false
 		var wi = champ.inventory.ward_item() if champ.inventory != null else null
 		if wi == null or champ.inventory.ward_charges <= 0 or Game.world == null:
 			champ.order_place_ward(cam.mouse_ground_point())
@@ -248,20 +254,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			_ward_preview.setup(champ, wi, cam)
 			Game.world.add_child(_ward_preview)
 	elif Keybinds.pressed(event, "item_active_1"):
+		_awaiting_attack_move = false
 		champ.use_active(0, cam.mouse_ground_point())
 	elif Keybinds.pressed(event, "item_active_2"):
+		_awaiting_attack_move = false
 		champ.use_active(1, cam.mouse_ground_point())
 	elif Keybinds.pressed(event, "spell_1"):
+		_awaiting_attack_move = false
 		_use_spell(0)
 	elif Keybinds.pressed(event, "spell_2"):
+		_awaiting_attack_move = false
 		_use_spell(1)
 	elif Keybinds.pressed(event, "attack_move"):
 		_awaiting_attack_move = true
 	elif Keybinds.pressed(event, "stop"):
+		_awaiting_attack_move = false
 		champ.stop()
 	elif Keybinds.pressed(event, "recall"):
+		_awaiting_attack_move = false
 		champ.start_recall()
 	elif Keybinds.pressed(event, "base_teleport"):
+		_awaiting_attack_move = false
 		# 5v5: T, then left-click near a destination on the map or minimap.
 		# Online the server sends why it can't start (NetChampion.teleport_why).
 		if Game.team_systems != null or champ.has_method("order_base_teleport"):
@@ -380,7 +393,7 @@ func _process(_delta: float) -> void:
 		if hud != null and (hud.mouse_over_ui() or hud.minimap_busy()):
 			return
 		var p := cam.mouse_ground_point()
-		if _enemy_at(p) == null:
+		if _enemy_at(p, cam.mouse_ray_lean()) == null:
 			champ.order_move(p)
 
 
@@ -395,7 +408,7 @@ func _update_hover() -> void:
 			or hud.minimap_point(_mouse()) != null)):
 		_hover.update(null)
 	else:
-		_hover.update(cam.mouse_ground_point())
+		_hover.update(cam.mouse_ground_point(), cam.mouse_ray_lean())
 
 
 ## Uses utility spell `index` at the cursor; says why on the HUD if it can't.
@@ -444,7 +457,7 @@ func _pick_teleport(p: Vector3) -> void:
 
 func _right_click() -> void:
 	var p := cam.mouse_ground_point()
-	var target = _enemy_at(p)
+	var target = _enemy_at(p, cam.mouse_ray_lean())
 	if target != null:
 		champ.order_attack(target)
 	else:
@@ -466,29 +479,47 @@ func minimap_move(p: Vector3, fresh: bool) -> void:
 
 func _attack_move() -> void:
 	var p := cam.mouse_ground_point()
+	var target = attack_move_target(p, cam.mouse_ray_lean())
+	if target != null:
+		champ.order_attack(target)
+	else:
+		champ.order_attack_move(p)
+	_spawn_click_marker(p, Color(1.0, 0.45, 0.4))
+
+
+## The enemy an attack-move click goes for: the one under the cursor first
+## (the unit the hover outline shows, the same as a right-click would hit),
+## else the enemy nearest the click within ATTACK_MOVE_REACH. Wards and
+## Shelter Domes are only taken when clicked on directly. Null: no target,
+## so the click attack-moves to the ground point instead.
+func attack_move_target(p: Vector3, lean := Vector3.ZERO):
+	var direct = _enemy_at(p, lean)
+	if direct != null:
+		return direct
 	var best = null
-	var best_d := 4.0
+	var best_d := ATTACK_MOVE_REACH
 	for e in Game.visible_enemies_of(champ.team):
-		if e.is_ward:
+		if e.is_ward or e is ShelterDome:
 			continue
 		var d: float = Game.flat_dist(p, e.global_position)
 		if d < best_d:
 			best_d = d
 			best = e
-	if best != null:
-		champ.order_attack(best)
-	else:
-		champ.order_move(p)
-	_spawn_click_marker(p, Color(1.0, 0.45, 0.4))
+	return best
 
 
-func _enemy_at(p: Vector3):
+## The enemy under the cursor (ground point `p`, ray tilt `lean`), by the
+## same rule as the hover outline, or null.
+func _enemy_at(p: Vector3, lean := Vector3.ZERO):
 	var best = null
-	var best_d := INF
+	var best_score := INF
 	for e in Game.visible_enemies_of(champ.team):
-		var d: float = Game.flat_dist(p, e.global_position)
-		if d < best_d and HoverOutline.within_pick_radius(e, d):
-			best_d = d
+		var d := HoverOutline.pick_distance(e, p, lean)
+		if not HoverOutline.within_pick_radius(e, d):
+			continue
+		var score := HoverOutline.pick_score(e, d)
+		if score < best_score:
+			best_score = score
 			best = e
 	return best
 

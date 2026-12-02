@@ -294,7 +294,7 @@ lobby and the next draft.
 | --- | --- |
 | Right-click ground | Move (hold to keep steering) |
 | Right-click enemy | Attack it |
-| A, then left-click | Attack-move (nearest enemy to the cursor) |
+| A, then left-click | Attack-move: attacks the enemy under the cursor (or the nearest one within 4 m of the click); on open ground, walks there and attacks enemies that come into range on the way |
 | S | Stop |
 | Q / W / E / R | Cast at the cursor (R is your ultimate) |
 | Ctrl + Q / W / E / R | Spend a skill point on that ability (or click its gold +) |

@@ -87,6 +87,9 @@ func _start_server_match(per_team: int, picks: Array = [], spells: Array = [], m
 			var row: Array = spells[team] if team < spells.size() else []
 			give_spells(c, row[i] if i < row.size() and row[i] is Array else [])
 			give_bot(c)
+	# Pair synergies (bonds), as in core/main.gd: without this node no bond
+	# ever switched on or fired online, and players got no bond rows.
+	add_child(Synergies.new())
 	_started = true
 
 

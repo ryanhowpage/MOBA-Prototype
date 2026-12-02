@@ -394,6 +394,7 @@ func _run() -> void:
 
 	await _test_predicted_windup(me)
 	await _test_move_after_dash(me)
+	await _test_attack_move(me)
 
 	if _sound:
 		var is_attack := func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack")
@@ -550,6 +551,59 @@ func _test_move_after_dash(me) -> void:
 	await _wait(1.0)
 	_check(kept and Game.flat_dist(from, me.global_position) > 0.5,
 		"a move clicked during a dash is carried out when the dash ends (%.1f units)" % Game.flat_dist(from, me.global_position))
+	me.stop()
+
+
+## A + left-click on open ground past an enemy minion: the server walks us
+## there and picks the minion (or another enemy) up on the way, and the
+## target it picked reaches our screen (rpc_attack_move, protocol 77).
+func _test_attack_move(me) -> void:
+	if not me.alive:
+		print("SKIP  attack-move online (dead)")
+		return
+	var toward = null
+	for u in Game.units:
+		if is_instance_valid(u) and u is Tower and u.team != me.team:
+			toward = u.global_position
+	var foe = null
+	var looked := 0.0
+	while foe == null and looked < 30.0:
+		for u in Game.units:
+			if is_instance_valid(u) and u is Minion and u.team != me.team and u.alive and u.visible:
+				if foe == null or Game.flat_dist(me.global_position, u.global_position) \
+						< Game.flat_dist(me.global_position, foe.global_position):
+					foe = u
+		if foe == null:
+			if toward != null:
+				me.order_move(toward)
+			await _wait(0.25)
+			looked += 0.25
+	if foe == null or not me.alive:
+		print("SKIP  no enemy minion to test attack-move online")
+		return
+	# Walk past the nearest enemy (re-aimed every few seconds, as it moves);
+	# the check counts only once an enemy has stood in our attack range.
+	var t := 0.0
+	var aimed := -10.0
+	var came_in_range := false
+	while t < 20.0 and me.alive and (me.attack_target == null or me.attack_target.team == me.team):
+		if t - aimed >= 3.0 and is_instance_valid(foe) and foe.alive:
+			var dir: Vector3 = foe.global_position - me.global_position
+			dir.y = 0.0
+			me.order_attack_move(foe.global_position + dir.normalized() * 2.0)
+			aimed = t
+		await _wait(0.1)
+		t += 0.1
+		for u in Game.visible_enemies_of(me.team):
+			if not u.is_ward and not u is ShelterDome and me.in_attack_range(u):
+				came_in_range = true
+			if not (is_instance_valid(foe) and foe.alive) and u is Minion:
+				foe = u
+	if not came_in_range and me.attack_target == null:
+		print("SKIP  attack-move online: no enemy came into range (walk blocked or too far)")
+	else:
+		_check(me.attack_target != null and me.attack_target.team != me.team,
+			"attack-move online: the server picks up an enemy on the way (%s)" % (me.attack_target.unit_name if me.attack_target != null else "none"))
 	me.stop()
 
 
