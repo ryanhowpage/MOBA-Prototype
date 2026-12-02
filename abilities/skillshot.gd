@@ -75,11 +75,14 @@ func _process(delta: float) -> void:
 	var pin_down := ability != null and ability.kind == "pin_down"
 	var candidates: Array = []
 	var strict_range := ability != null and ability.strict_shot_range
-	if dual_hook or pin_down or strict_range:
+	var pin_shot := ability != null and ability.kind == "pin_shot" and _pinned == null
+	if _pinned != null:
+		step = minf(step, _pin_left)
+	elif dual_hook or pin_down or pin_shot or strict_range:
 		step = minf(step, max_range - _traveled)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
-		if dual_hook or pin_down:
+		if dual_hook or pin_down or pin_shot:
 			step = _sweep_contacts(candidates, before, step, dual_hook, pin_down and ability.pierce)
 	global_position += dir * step
 	_traveled += step
@@ -95,7 +98,7 @@ func _process(delta: float) -> void:
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
 		_try_ally_shield()
 	if _pinned != null:
-		_pin_step(step)
+		_pin_step(before, step)
 		return
 	for e in candidates:
 		if e.is_structure or e.is_ward:
@@ -112,7 +115,7 @@ func _process(delta: float) -> void:
 			touched = AbilityRunner._seg_dist(before, global_position, e.global_position) <= width * 0.5 + e.radius
 		else:
 			touched = _touches(e)
-		if dual_hook or pin_down or touched:
+		if dual_hook or pin_down or pin_shot or touched:
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
@@ -135,7 +138,9 @@ func _process(delta: float) -> void:
 				StrafeKit.pin(caster, e, ability, dir)
 			if ability != null and ability.kind == "pin_shot":
 				_pinned = e
-				_pin_left = ability.pin_distance
+				# Measure follow-through from the victim along the shot line.
+				# First contact is at the near edge of their collision radius.
+				_pin_left = ability.pin_distance + (e.global_position - global_position).dot(dir)
 				if _pin_left <= 0.0 or not e.alive:
 					_done()
 				return
@@ -251,7 +256,7 @@ func _touches(e) -> bool:
 
 ## Momentum Shot after its first hit: flies on, and pins the first target
 ## if it reaches a second enemy or a wall within pin_distance.
-func _pin_step(step: float) -> void:
+func _pin_step(before: Vector3, step: float) -> void:
 	_pin_left -= step
 	var first = _pinned
 	if not is_instance_valid(first) or not first.alive:
@@ -262,7 +267,7 @@ func _pin_step(step: float) -> void:
 			continue
 		if e.is_structure and not (ability.pin_on_towers and e is Tower):
 			continue
-		if Game.flat_dist(global_position, e.global_position) <= width * 0.5 + e.radius:
+		if AbilityRunner._seg_dist(before, global_position, e.global_position) <= width * 0.5 + e.radius:
 			_pin(first, null if e.is_structure else e)
 			return
 	if _hits_wall(global_position, width * 0.5):

@@ -67,6 +67,9 @@ func _check_data() -> void:
 	print("\n== Voyager and ability data")
 	for d in ChampionSelect.find_champions():
 		var want: Array = CLASS_RESIST.get(d.champion_class, [])
+		# Strafe has individually specified Energy Resist growth.
+		if d.resource_path == "res://data/strafe.tres":
+			want = [28.0, 1.25]
 		_check(not want.is_empty() and _near(d.energy_resist, want[0]) and _near(d.energy_resist_per_level, want[1]),
 			"%s (%s): %d energy resist +%s per level" % [d.display_name, d.champion_class, int(d.energy_resist), AbilityText._n(d.energy_resist_per_level)])
 		var untagged := PackedStringArray()

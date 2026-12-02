@@ -2626,7 +2626,7 @@ func _setup_projectile(shot) -> void:
 
 
 func _tick_combat(delta: float) -> void:
-	if timed_stats.has("hot_mags") and move_target != null and attack_target == null and _attack_cooldown <= 0.0 and scatter_time <= 0.0:
+	if timed_stats.has("hot_mags") and not strafe_camouflaged and move_target != null and attack_target == null and _attack_cooldown <= 0.0 and scatter_time <= 0.0:
 		var t = StrafeKit.moving_target(self)
 		if t != null:
 			_attack_cooldown = 1.0 / current_attack_speed()

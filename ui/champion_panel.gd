@@ -261,6 +261,7 @@ func _draw_passive(font: Font) -> void:
 		draw_rect(Rect2(origin, Vector2(width, 3)), Color(0.2, 0.2, 0.2))
 		draw_rect(Rect2(origin, Vector2(width * fill, 3)), COL_PASSIVE)
 		draw_rect(Rect2(origin + Vector2(width * p.tally_unlock / p.tally_cap, 0), Vector2(1, 3)), Color.WHITE)
+		draw_rect(Rect2(r.position.x + 1, r.end.y - 19, r.size.x - 2, 14), Color(0, 0, 0, 0.75))
 		_text(font, Vector2(r.position.x, r.end.y - 7), "%d %s" % [champ.strafe_tally, StrafeKit.next_gun(champ).capitalize()], 10, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	elif p.trigger == "attack_count":
 		# Pips fill toward the empowered attack.
@@ -328,7 +329,7 @@ func _draw_ability(font: Font, i: int) -> void:
 	var key: String = champ.ability_order[i]
 	var a: AbilityData = champ.abilities[key]
 	var left: float = champ.cooldowns[key]
-	var full: float = maxf(a.cooldown * 100.0 / (100.0 + champ.ability_haste), 0.01)
+	var full: float = maxf(champ.cooldown_after_haste(a), 0.01)
 	var no_mana: bool = champ.mana < a.mana_cost
 	var empowered: bool = a.kind == "empower" and champ.empower_time > 0.0
 	var rank: int = champ.ability_rank(key)

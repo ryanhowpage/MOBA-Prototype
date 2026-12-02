@@ -112,6 +112,11 @@ func _ready() -> void:
 	c.cast("Q",c.position + Vector3.LEFT)
 	check(is_equal_approx(c.cooldowns.Q,2.5) and c.stealthed and is_equal_approx(c.phase_until-Game.match_time,1.0), "Overclock halves Slide Step cooldown and grants one second of camouflage")
 	c._tick_dash(1.0)
+	t.position = c.position + Vector3.LEFT
+	c.order_move(c.position + Vector3.LEFT * 3.0)
+	c._attack_cooldown = 0.0
+	c._tick_combat(0.1)
+	check(c.strafe_camouflaged and c._attack_cooldown <= 0.0, "Hot Mags preserves Slide Step camouflage while moving")
 	check(shoot(c,t).strafe_gun == "both" and shoot(c,t).strafe_gun == "both" and not c.stealthed,"Overclock fires both guns repeatedly and shooting breaks camouflage")
 	c.talent_picks[25] = 1
 	c._refresh_ability("R")
