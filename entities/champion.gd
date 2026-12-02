@@ -3185,6 +3185,10 @@ func _attack_info(t, info: Dictionary) -> void:
 func _on_attack_landed(target, amount: float) -> void:
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
+	# Read the crit before any attack proc below deals damage of its own:
+	# their hits pass through _on_damage_dealt and would overwrite it.
+	var crit := _last_hit_crit
+	_last_hit_crit = false
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	# Razorwire Plating on the target wounds us before our lifesteal heals.
@@ -3195,7 +3199,6 @@ func _on_attack_landed(target, amount: float) -> void:
 	note_hunt_hit(target, false)
 	note_flock_hit(target)
 	_roadmap_hit(target, false)
-	var crit := _last_hit_crit
 	_last_hit_crit = false
 	var steal := lifesteal + (surge_lifesteal if surge_time > 0.0 else 0.0)
 	if steal > 0.0:
