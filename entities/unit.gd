@@ -484,7 +484,7 @@ func note_assist(src) -> void:
 
 ## Records that `src` just stunned or slowed this unit for `duration`.
 func mark_cc(src, duration: float, was_stun: bool) -> void:
-	if not is_proc_target() or src == null or duration <= 0.0:
+	if not alive or in_stasis() or cc_immune_time > 0.0 or not is_proc_target() or src == null or duration <= 0.0:
 		return
 	if is_instance_valid(src) and src.team != team:
 		note_assist(src)
@@ -1126,6 +1126,7 @@ func apply_leash(src, duration: float, max_dist: float, stun: float) -> void:
 	leash_time = duration
 	leash_range = max_dist
 	leash_stun = stun
+	mark_cc(src, duration, false)
 
 
 func is_leashed() -> bool:
