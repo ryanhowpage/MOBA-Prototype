@@ -1434,8 +1434,14 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 			continue
 		if e.has("visible_target"):
 			var target = e.visible_target
-			if team < 0 or (is_instance_valid(target) and Game.can_see(team, target)):
-				seen_fx.append(e.fx)
+			if is_instance_valid(target) and target.alive:
+				if team < 0 or Game.can_see(team, target):
+					seen_fx.append(e.fx)
+			elif team < 0 or _point_seen(team, Vector3(e.x, 0.0, e.z)):
+				# Gone may arrive first. Render at the authorized event position.
+				var ground_fx: Dictionary = e.fx.duplicate()
+				ground_fx["t"] = 0
+				seen_fx.append(ground_fx)
 			continue
 		var u = e.get("unit")
 		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \

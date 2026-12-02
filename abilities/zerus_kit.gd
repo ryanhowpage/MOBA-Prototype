@@ -249,6 +249,8 @@ func unit_died(c, victim, killer) -> void:
 			c.dashing = false
 			c._dash_arrive = Callable()
 			c.targetable = true
+	if tether.get("target") == victim:
+		tether.clear()
 	var direct: bool = victim.is_champion and victim == shattering and killer == c
 	var assisted: bool = victim.is_champion and is_instance_valid(killer) and killer != c and killer.team == c.team and Game.match_time <= assists.get(victim, -1.0)
 	if direct or assisted:
@@ -478,7 +480,9 @@ func present(c) -> void:
 			_rings.erase(id)
 
 	var target = tether.get("target")
-	if is_instance_valid(target) and team >= 0 and (not Game.can_see(team, c) or not Game.can_see(team, target)):
+	if not is_instance_valid(target) or not c.alive or not target.alive:
+		target = null
+	elif team >= 0 and (not Game.can_see(team, c) or not Game.can_see(team, target)):
 		target = null
 	if is_instance_valid(_tether_line) and _tether_line.target != target:
 		_tether_line.queue_free()

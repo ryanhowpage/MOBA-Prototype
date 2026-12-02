@@ -45,6 +45,24 @@ const WICK_BREAK := 7.0
 
 ## Draws Zerus's passive effect `pe` from fx event `ev`. True when it was one
 ## of his (the caller then skips the generic passive look).
+## One-shot cues at a fallen target's last visible position. Persistent marks
+## and shells have no living target to follow.
+static func ground_passive(ev: Dictionary, pos: Vector3, sc: float) -> void:
+	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.st, ev.pe))
+	if ev.pe == "execute":
+		execute_at(pos, rec, sc)
+		return
+	var root := AbilityFx.spawn_root(pos, 1.2)
+	if root == null:
+		return
+	if ev.pe == "crystallize":
+		shatter(root, Vector3.UP * sc, rec, int(ev.get("n", RESIDUE_GLOW_AT)), sc)
+	else:
+		AbilityFx.flash(root, Vector3.UP * sc, rec.accent, sc, 0.2)
+		if ev.pe == "residue_full":
+			AbilityFx.shock_ring(root, Vector3.UP * sc, rec.color, sc, 0.35, 0.06)
+
+
 static func is_target_passive(ev: Dictionary) -> bool:
 	return ev.get("st") == "passive:zerus" and ev.get("pe") in ["residue", "residue_full", "crystallize", "execute"]
 
@@ -77,7 +95,9 @@ static func passive(ev: Dictionary, u, pe: String, rec: Dictionary, sc: float, r
 		"execute":
 			root.queue_free()
 			if _ok(t):
-				execute(t, rec)
+				set_residue(t, 0)
+				show_lethal(t, false)
+				execute_at(t.global_position, rec, _scale(t))
 			return true
 		"form_condensed":
 			form_condensed(u, rec, sc, root)
@@ -243,13 +263,10 @@ static func shatter(root: Node3D, pos: Vector3, rec: Dictionary, n: int, sc := 1
 
 ## Crystallize executed `t`: a bright violet flash, a column of light and a
 ## heavier shatter than a normal hit.
-static func execute(t, rec: Dictionary) -> void:
-	var sc := _scale(t)
-	var root := AbilityFx.spawn_root(Vector3(t.global_position.x, 0.0, t.global_position.z), 1.4)
+static func execute_at(pos: Vector3, rec: Dictionary, sc: float) -> void:
+	var root := AbilityFx.spawn_root(Vector3(pos.x, 0.0, pos.z), 1.4)
 	if root == null:
 		return
-	set_residue(t, 0)
-	show_lethal(t, false)
 	AbilityFx.pillar(root, Vector3.ZERO, rec.color, 5.0 * sc, 0.55 * sc, 0.5)
 	AbilityFx.flash(root, Vector3(0, 1.0 * sc, 0), rec.color, 2.4 * sc, 0.3)
 	shatter(root, Vector3(0, 1.0 * sc, 0), rec, RESIDUE_MAX + 2, sc)
