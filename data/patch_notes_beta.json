@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "Tachyon: Causality Loop queue counter",
+			"notes": [
+				"Causality Loop (R) now shows a small counter (×1, ×2, …) above each target with replayed attacks waiting to land on it. It counts up as each looped attack hits, counts down as the replays land and disappears once the last one has landed.",
+				"Online, every player sees the counter, allies and enemies alike. Visual only: Causality Loop's numbers are unchanged."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Corvid: move during Scatter",
 			"notes": [
 				"Fix: Corvid can move again while Scatter (W) is up. Move orders were ignored while she was scattered, so she stood still; now the flock follows your clicks at Scatter's bonus move speed. She still can't attack, cast or be targeted while scattered."
