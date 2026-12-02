@@ -107,8 +107,8 @@ func _run() -> void:
 	_check(note.contains("Utility spell 2") and note.contains("D"), "the swap is explained (%s)" % note)
 	note = Keybinds.bind("ability_q", 1, _ev(KEY_K), false)
 	_check(_phys("ability_q", 1) == KEY_K and note == "", "a free key goes to the secondary slot quietly")
-	note = Keybinds.bind("item_active_1", 1, _ev(KEY_K), false)
-	_check(_phys("item_active_1", 1) == KEY_K and Keybinds.binding("ability_q", 1) == null and _phys("ability_q") == KEY_Q,
+	note = Keybinds.bind("item_slot_1", 1, _ev(KEY_K), false)
+	_check(_phys("item_slot_1", 1) == KEY_K and Keybinds.binding("ability_q", 1) == null and _phys("ability_q") == KEY_Q,
 			"taking a key from an empty slot leaves the other slot empty")
 	_check(note.contains("Ability Q"), "and says so (%s)" % note)
 	Keybinds.bind("stop", 0, _ev(KEY_A), false)
@@ -160,12 +160,15 @@ func _run() -> void:
 	Keybinds.reset_all(false)
 	_check(Keybinds.load_saved() and Keybinds.label("ability_q") == "Shift+1" and _phys("toggle_shop") == KEY_O
 			and Keybinds.label("center_camera", 1) == "Mouse 4", "they load back after a reset")
+	cfg.set_value("bindings", "item_active_1", [{"key": KEY_Z}])
+	cfg.set_value("bindings", "item_active_2", [{"key": KEY_X}])
 	cfg.set_value("bindings", "no_such_action", [{"key": KEY_J}])
 	cfg.set_value("bindings", "stop", ["junk", {"nothing": 1}, {"key": KEY_J}])
 	cfg.save(TEST_PATH)
 	Keybinds.reset_all(false)
 	_check(Keybinds.load_saved() and not InputMap.has_action("no_such_action") and _phys("stop") == KEY_J
 			and Keybinds.bindings("stop").size() == 1, "broken entries and unknown actions are skipped")
+	_check(not InputMap.has_action("item_active_1") and not InputMap.has_action("item_active_2"), "loading legacy bindings skips retired active actions")
 	Keybinds.reset_all()
 	cfg = ConfigFile.new()
 	cfg.load(TEST_PATH)

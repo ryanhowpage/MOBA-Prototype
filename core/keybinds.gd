@@ -45,8 +45,6 @@ const ACTIONS := [
 	["item_slot_4", "Item slot 4", "Spells and items", "match"],
 	["item_slot_5", "Item slot 5", "Spells and items", "match"],
 	["item_slot_6", "Item slot 6", "Spells and items", "match"],
-	["item_active_1", "Item active 1", "Spells and items", "match"],
-	["item_active_2", "Item active 2", "Spells and items", "match"],
 	["place_ward", "Place ward", "Spells and items", "match"],
 	["relic_active", "Relic active", "Spells and items", "match"],
 	["attack_move", "Attack-move", "Movement and actions", "match"],

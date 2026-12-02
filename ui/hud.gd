@@ -266,7 +266,7 @@ func _set_help_expanded(on: bool) -> void:
 		"%s: abilities at cursor   %s: learn a rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
 				_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
 		"%s: use the item in that slot (drag items to rearrange)   %s: ward" % [_ks(["item_slot_1", "item_slot_2", "item_slot_3", "item_slot_4", "item_slot_5", "item_slot_6"]), _k("place_ward")],
-		"%s: utility spells   %s: item actives   %s: talent or stat point" % [_ks(["spell_1", "spell_2"]), _ks(["item_active_1", "item_active_2"]),
+		"%s: utility spells   %s: talent or stat point" % [_ks(["spell_1", "spell_2"]),
 				_ks(["talent_1", "talent_2", "talent_3", "talent_4"])],
 		"%s: recall   %s: base teleport" % [_k("recall"), _k("base_teleport")],
 		"%s: recapture / pick up / use cell   %s: last-hit helper" % [_k("interact"), _k("toggle_last_hit_helper")],

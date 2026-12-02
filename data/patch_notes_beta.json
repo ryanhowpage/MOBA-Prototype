@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Item active controls", "notes": ["Use an item slot's key (1-6 by default) to fire its active. Z and X are now free to rebind."]},
 		{"date": "2026-12-02", "title": "Build creator", "notes": ["Add as many items as you like to a build, including consumables. Choose Starting Buy, Core, Flex or Consumable for each item and see those groups in the shop."]},
 		{"date": "2026-12-02", "title": "Bug fixes: online attack-move", "notes": ["Fixed: online, A + left-click on open ground with an enemy already in range made your Voyager walk off on screen for a moment while the server stood and attacked, then snapped back. It now attacks that enemy at once, as the server does.", "Fixed: online, an attack-move given right as an attack was landing could cancel that attack on the server. It now waits for the attack to land, the same as a move or a cast."]},
 		{"date": "2026-12-02", "title": "Bug fix: dead Voyagers online", "notes": ["Fixed: in online matches, enemy Voyagers you killed stayed alive on your screen. Their death animation was cut short, a fog ghost appeared on the body and the scoreboard showed them alive. Dead allies and spectated Voyagers also showed a respawn timer of 0. Deaths now play out fully online and respawn timers count down."]},

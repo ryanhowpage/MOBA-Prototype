@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless --path . res://tests/active_items_smoke.tscn
 ## 1. Ion Lance, Burst Capacitor and Amplifier Array load with actives, and
 ##    the shop allows at most ShopRules.max_active_items (2) of them.
-## 2. The first active item held fires with Z, the second with X; each has
+## 2. Active items fire from their inventory slot keys; each has
 ##    a fixed cooldown that ability haste doesn't shorten and that survives
 ##    selling and rebuying.
 ## 3. Each active does its job: Ion Lance damages and slows the first enemy,
@@ -87,7 +87,7 @@ func _run() -> void:
 		_check(it != null and it.active != null and it.active.cooldown > 0.0 and it.icon != null,
 				"%s loads with an active and an icon" % (it.id if it != null else "?"))
 	_check(Shop.rules().max_active_items == 2, "two active items allowed")
-	_check(InputMap.has_action("item_active_1") and InputMap.has_action("item_active_2"), "Z and X actions registered")
+	_check(not InputMap.has_action("item_active_1") and not InputMap.has_action("item_active_2"), "legacy active actions are absent")
 
 	await _start_match()
 	var me: Champion = Game.player
@@ -106,14 +106,19 @@ func _run() -> void:
 	var why := Shop.why_cannot_buy(me, lance)
 	_check(why.contains("active") and not me.order_buy("ion_lance"), "third active refused (%s)" % why)
 	_check(me.order_buy("blazing_codex"), "a passive item still buys")
-	_check(me.inventory.active_items() == [amp, burst], "Z = Amplifier Array, X = Burst Capacitor")
+	_check(me.inventory.active_items() == [amp, burst], "held actives follow slot order")
+	var hud: Hud = get_tree().current_scene.find_children("*", "Hud", true, false)[0]
+	hud._shop._select(lance, -1)
+	_check(hud._shop._d_desc.text.contains("its slot's key"), "an unowned active describes its slot key")
+	hud._shop._select(burst, -1)
+	_check(hud._shop._d_desc.text.contains("Active (2)"), "an owned active shows its actual slot key")
 	_check(me.can_use_active(0) and me.can_use_active(1), "both start ready")
 	_check(not me.can_use_active(2), "no third button")
 
-	print("\n== Burst Capacitor (X key)")
+	print("\n== Burst Capacitor (slot key)")
 	_put(me, Vector3(0, me.global_position.y, 0))
-	await _key(KEY_X)
-	_check(me.haste_time > 3.5 and is_equal_approx(me.haste_attack_pct, 0.4), "X: +40%% attack speed for 4 s (%.2f for %.1f s)" % [me.haste_attack_pct, me.haste_time])
+	await _key(KEY_2)
+	_check(me.haste_time > 3.5 and is_equal_approx(me.haste_attack_pct, 0.4), "Slot 2: +40%% attack speed for 4 s (%.2f for %.1f s)" % [me.haste_attack_pct, me.haste_time])
 	var cd := me.inventory.active_cooldown(burst)
 	_check(cd > 74.0 and cd <= 75.0, "75 s cooldown starts (%.1f)" % cd)
 	_check(not me.use_active(1, me.global_position), "can't use it again while cooling")
@@ -144,7 +149,7 @@ func _run() -> void:
 	_put(me, me.spawn_point)
 	me.ability_haste = 0.0
 	_check(me.order_buy("ion_lance"), "buy Ion Lance")
-	_check(me.inventory.active_item(0) == lance, "Ion Lance is on Z")
+	_check(me.inventory.active_item(0) == lance, "Ion Lance is the first held active")
 	me.ability_haste = 200.0
 	me.use_active(0, me.global_position + Vector3(5, 0, 0))
 	await _frames(2)

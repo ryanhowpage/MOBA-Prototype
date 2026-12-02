@@ -180,7 +180,7 @@ func ward_item() -> ItemData:
 	return ward if ward != null and (ward.effect == "ward" or ward.effect == "sweeper") else null
 
 
-## Held items with an active, in slot order: index 0 fires with Z, 1 with X.
+## Held items with an active, in inventory slot order.
 ## Never longer than ShopRules.max_active_items.
 func active_items() -> Array:
 	var out := []
@@ -190,7 +190,7 @@ func active_items() -> Array:
 	return out.slice(0, Shop.rules().max_active_items)
 
 
-## The item whose active fires with button `index` (0 = Z, 1 = X), or null.
+## The active item at `index` in the list of held actives, or null.
 func active_item(index: int) -> ItemData:
 	var list := active_items()
 	return list[index] if index >= 0 and index < list.size() else null

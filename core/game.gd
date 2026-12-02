@@ -877,8 +877,6 @@ func _setup_input() -> void:
 	for i in Inventory.ITEM_SLOTS:
 		_add_key("item_slot_%d" % (i + 1), KEY_1 + i)
 	_add_key("place_ward", KEY_7)
-	_add_key("item_active_1", KEY_Z)
-	_add_key("item_active_2", KEY_X)
 	# Utility spells (data/spells/), picked at champion select.
 	_add_key("spell_1", KEY_D)
 	_add_key("spell_2", KEY_F)

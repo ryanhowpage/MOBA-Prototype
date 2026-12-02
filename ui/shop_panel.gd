@@ -668,6 +668,9 @@ func _show_details() -> void:
 	_d_stats.text = selected.stat_text() if not selected.is_consumable() else selected.restore_text()
 	_d_stats.visible = _d_stats.text != ""
 	_d_desc.text = selected.description
+	if selected.active != null and selected_slot >= 0:
+		var key := Hud._k("item_slot_%d" % (selected_slot + 1))
+		_d_desc.text = selected.description.replace("its slot's key", key)
 	_d_desc.visible = selected.description != ""
 
 	# Consumables have no recipe tree.
