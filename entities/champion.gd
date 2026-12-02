@@ -3584,6 +3584,9 @@ func _on_death(killer) -> void:
 	if scatter_time > 0.0:
 		scatter_time = 0.0
 		targetable = true
+	# A Shadow Flock phase queued by Scatter would stealth us in the fountain.
+	_phase_at = -1.0
+	_phase_secs = 0.0
 	mirror_focus_time = 0.0
 	# Timed debuffs and DoTs stop at death: the simulation doesn't tick them
 	# while dead, so they would otherwise resume in the fountain on respawn.

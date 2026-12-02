@@ -98,6 +98,7 @@ func _debuffs() -> void:
 	victim.apply_lifesteal_buff(0.2, 10.0, 0.1)
 	victim.apply_grounded(10.0)
 	victim.start_scatter(10.0)
+	victim.queue_phase(1.0, 3.0)
 	victim.apply_mark(foe, 10.0)
 	victim.apply_brand(10.0)
 	victim.hunted_by = foe
@@ -114,6 +115,7 @@ func _debuffs() -> void:
 	check(victim.surge_time == 0.0 and victim.surge_hp_cost == 0.0 and victim.surge_lifesteal == 0.0, "death clears a lifesteal surge without its health cost")
 	check(victim.grounded_time == 0.0, "death clears Grounded")
 	check(victim.scatter_time == 0.0, "death clears Scatter")
+	check(victim._phase_at < 0.0 and victim._phase_secs == 0.0, "death clears a queued Shadow Flock phase")
 	check(victim.mark_time == 0.0 and victim.marked_by == null, "death clears marks")
 	check(victim.brand_time == 0.0, "death clears brands")
 	check(victim.hunted_time == 0.0 and victim.hunted_by == null, "death clears Hunted")
