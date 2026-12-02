@@ -435,6 +435,20 @@ const RECIPES := {
 	"solstice:R": ["7FB8FF", "FFD060", "solar", "sigil", "crown", ""],
 	"passive:solstice": ["B0D4FF", "FFE6A0", "solar", "", "crown", ""],
 
+	# Strafe (DEV): hot gunmetal orange, twin SMGs. The Right gun's tracers
+	# are hot orange, the Left gun's pale cyan, so the alternation reads at a
+	# glance; "tracers" are short streaks with brass casings dropping out.
+	"strafe:Q": ["F27333", "A8ECFF", "tracers", "chevrons", "wings", ""],
+	"strafe:W": ["FF8A3A", "FFE0A0", "tracers", "", "spiral", ""],
+	"strafe:E": ["FF5A1A", "FFFFFF", "tracers", "cracks", "burst", "bolt"],
+	"strafe:R": ["F27333", "A8ECFF", "tracers", "chevrons", "nova", ""],
+	"passive:strafe": ["F27333", "FFD0A0", "tracers", "", "crown", ""],
+	"passive:strafe/right_shot": ["FF6A1A", "FFC080", "tracers", "", "burst", "bolt"],
+	"passive:strafe/left_shot": ["A8ECFF", "E8FAFF", "tracers", "", "burst", "bolt"],
+	"passive:strafe/both_shot": ["FF6A1A", "A8ECFF", "tracers", "", "burst", "bolt"],
+	"passive:strafe/tally": ["F27333", "FFFFFF", "tracers", "", "ring", ""],
+	"passive:strafe/true_shot": ["FFFFFF", "FF6A1A", "tracers", "", "burst", "bolt"],
+
 	"item:amplifier_array": ["FF5AD8", "FFE070", "hexes", "sigil", "crown", ""],
 	"item:burst_capacitor": ["FFE84A", "FFFFFF", "arcs", "chevrons", "wings", ""],
 	"item:grapnel_launcher": ["B0B8C8", "FFC040", "scrap", "", "burst", "claw"],

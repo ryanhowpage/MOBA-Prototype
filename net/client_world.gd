@@ -1193,6 +1193,9 @@ func _on_effects(effects: Array) -> void:
 				# Our own predicted swing already made its sound.
 				if ev.get("e", "") == "attack" and ev.get("unit") == player and player != null \
 						and player.consume_attack_echo():
+					# Its tracers still come from the server, which knows which gun fired.
+					if ev.has("gun"):
+						BeamFx.gun_burst(player, ev.get("tgt"), str(ev["gun"]))
 					continue
 				if ev.get("e") == "hooked" and ev.get("st") == "monolith:E" and ev.get("src") != null:
 					for child in get_children():

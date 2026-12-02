@@ -102,6 +102,8 @@ const MOTIFS := {
 	# Lagrange: amber marker buoys that stop dead and hold station.
 	"moorings": {"tex": "plus", "tex2": "ring", "g": Vector3.ZERO, "size": 0.2, "life": 1.2, "speed": 1.4, "damping": 3.0, "grow": 0.8},
 	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
+	# Strafe: short muzzle streaks with brass casings tumbling out and down.
+	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
