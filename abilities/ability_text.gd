@@ -120,7 +120,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Each ram heals you for %d%% of its damage." % roundi(a.owner_heal_share * 100.0)
 			s += " If your pet is offline, you gain the move speed instead."
 		"pet_heel":
-			s = "Your pet returns to your side and you both get a shield of %s (+%d%% of your bonus health) for %s s. If your pet is offline, it rebuilds at once with %d%% health, and the cooldown is %sx as long. Each rank cuts your pet's reboot time by %s s." % [dmg, roundi(a.bonus_hp_ratio * 100.0), dur, roundi(a.rebuild_hp_share * 100.0), _n(a.rebuild_cooldown_mult), _n(a.pet_respawn_cut_per_rank)]
+			s = "Your pet returns to your side and you both get a shield of %s for %s s. If your pet is offline, it rebuilds at once with %d%% health, and the cooldown is %sx as long. Each rank cuts your pet's reboot time by %s s." % [dmg, dur, roundi(a.rebuild_hp_share * 100.0), _n(a.rebuild_cooldown_mult), _n(a.pet_respawn_cut_per_rank)]
 			if _field(a, "recast_window", 0.0) > 0.0:
 				s += " Recast within %s s to swap places with your pet." % _n(a.recast_window)
 		"pet_grow":

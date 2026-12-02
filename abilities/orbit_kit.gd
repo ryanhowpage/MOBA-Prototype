@@ -383,7 +383,7 @@ static func effect_text(a: AbilityData, dmg: String, rng: String, rad: String, d
 		"lock_point":
 			return "Throws a gravity buoy up to %s m that stops at the first enemy Voyager. After %s s it collapses: enemies within %s m take %s damage, are pulled %s m inward and slowed." % [rng, AbilityText._n(a.delay), rad, dmg, AbilityText._n(a.center_pull)]
 		"co_orbit":
-			return "Shields the allied Voyager nearest the cursor anywhere on the map (aim on the minimap or an ally portrait), or yourself, for %s (+%d%% bonus health) for %s s. Within %s m you get %d%% of it too. You gain %d%% move speed for %s s, and for %s s Transfer Orbit to that ally winds up faster." % [dmg, roundi(a.bonus_hp_ratio * 100.0), dur, AbilityText._n(a.ally_share_range), roundi(a.ally_self_share * 100.0), roundi(a.move_speed_pct * 100.0), AbilityText._n(a.haste_duration), AbilityText._n(a.coorbit_time)]
+			return "Shields the allied Voyager nearest the cursor anywhere on the map (aim on the minimap or an ally portrait), or yourself, for %s for %s s. Within %s m you get %d%% of it too. You gain %d%% move speed for %s s, and for %s s Transfer Orbit to that ally winds up faster." % [dmg, dur, AbilityText._n(a.ally_share_range), roundi(a.ally_self_share * 100.0), roundi(a.move_speed_pct * 100.0), AbilityText._n(a.haste_duration), AbilityText._n(a.coorbit_time)]
 		"mooring_line":
 			return "Reels you up to %s m toward the cursor. The first enemy Voyager on the way stops you, takes %s damage and is knocked up. You leave a Mooring buoy (%s m sight for %s s, %d at a time) that Transfer Orbit can land on." % [rng, dmg, AbilityText._n(a.mooring_sight), AbilityText._n(a.mooring_life), a.mooring_max]
 		"transfer_orbit":
