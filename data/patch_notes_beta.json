@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Bug fix: Zerus execute and Shimmer", "notes": ["Fixed: Zerus's Crystallize execute killed Voyagers that Mirage's Shimmer had just saved, burning Shimmer's cooldown for nothing. The execute now counts as a lethal hit, so Shimmer can save a Voyager from it and a Voyager it already saved is left alone."]},
 		{"date": "2026-12-02", "title": "Bug fix: pair bond HUD", "notes": ["Fix: when you have multiple combo bonds, only the bond that triggered flashes on the HUD."]},
 		{"date": "2026-12-02", "title": "Bug fixes: bonds online and a shop refund exploit", "notes": ["Fixed: pair bonds did nothing in online matches. The server never switched them on, so no bond gave its stats or fired its combo, and the bond bar stayed empty. They now work online the same as offline.", "Fixed: you could use an item's active, then undo the buy at the fountain for a full refund. Using an item's active now makes the purchase final.", "Fixed: using a ward or sweep charge, then undoing the ward item's buy and buying it again, refilled its charges for free. Spending a charge now makes the purchase final."]},
 		{
