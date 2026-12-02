@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date": "2026-12-02", "title": "New bonds: Zerus, Goobler, Astronauts and Beepis", "notes": ["Dust Wranglers (Zerus + Goobler): Goobler's abilities deal 60 + 8 per level extra energy damage to a target Zerus slowed or rooted, every 8 s.", "Skimmer Run (Zerus + Beepis): +0.15 move speed for both, all match.", "Sample Jar (Zerus + Astronaut): +6 ability haste for both, all match.", "Home Team (Goobler + Astronaut): +8 Kinetic Resist and +8 Energy Resist for both while within 8 m.", "Junk Mail (Goobler + Beepis): +8% attack speed for both, all match."]},
+		{"date": "2026-12-02", "title": "New bonds: Zerus, Goobler, Astronauts and Beepis", "notes": ["Dust Wranglers (Zerus + Goobler): Goobler's abilities deal 60 + 8 per level extra energy damage to a target Zerus slowed or rooted, every 8 s.", "Skimmer Run (Zerus + Beepis): +0.15 move speed for both, all match.", "Sample Jar (Zerus + Astronaut): +6 ability haste for both, all match.", "Home Team (Astronaut + Goobler): Goobler's abilities deal 60 + 8 per level extra energy damage to a target Astronaut stunned or slowed, every 8 s.", "First Contact (Astronaut + Beepis): Beepis's abilities deal 60 + 8 per level extra kinetic damage to a target Astronaut stunned or slowed, every 8 s.", "Junk Mail (Goobler + Beepis): +8% attack speed for both, all match."]},
 		{
 			"date": "2026-12-02",
 			"title": "Zerus bot fix",
