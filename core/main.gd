@@ -372,6 +372,10 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	if Game.game_over or lane_index >= Game.lanes.size():
 		return
 	var lane: Lane = Game.lanes[lane_index]
+	# Staggered minions are queued up front: on The Delta, skip them if this
+	# team or the one down this lane was knocked out since the wave began.
+	if Game.is_eliminated(team) or Game.is_eliminated(lane.enemy_of(team)):
+		return
 	var m := Minion.new()
 	m.configure(kind, team)
 	m.lane_z = randf_range(-1.2, 1.2)
