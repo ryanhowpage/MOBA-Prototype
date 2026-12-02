@@ -3,13 +3,6 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
-			"title": "Bug fix: Zerus's mana regen grows with level",
-			"notes": [
-				"Bug fix: Zerus's mana regen now grows by 0.18 per level, like other Voyagers. It stayed at its level 1 value before."
-			]
-		},
-		{
-			"date": "2026-12-02",
 			"title": "Zerus bot fix",
 			"notes": [
 				"Zerus bots now save Crystallize and the switch to Condensed Form for a lethal marked enemy Voyager in range or two nearby enemy Voyagers with at least four Residue stacks each.",
