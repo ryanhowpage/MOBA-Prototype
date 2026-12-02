@@ -152,7 +152,7 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"channel_beam": "cast_area", "replay": "cast_haste", "dual_stance": "cast_haste",
 	# Sable, Ferrite and Redshift.
 	"mark_step": "cast_blink", "nightfall": "cast_area", "rail_slide": "cast_engage_dash",
-	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "light_delay": "cast_field"}
+	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "midnight": "cast_field", "light_delay": "cast_field"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -530,7 +530,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				if _heard(info.get("target")):
 					play_at("champions/zerus_passive_" + pe, pos)
 			else:
-				play_passive(unit, pe, pos)
+				play_passive(unit, pe, pos, info)
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
@@ -673,7 +673,11 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 ## A passive firing on `unit`: its own sound for effect `pe`
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
-func play_passive(unit, pe: String, pos: Vector3) -> void:
+func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
+	if pe in ["clock", "strike"] and FxCatalog.champion_id(unit) == "epoch":
+		if _heard_at(info.get("target"), pos):
+			_play_epoch_clock(pe, pos, info)
+		return
 	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	if pe == "off" and voice_id(unit) == "bivouac":
@@ -689,6 +693,13 @@ func play_passive(unit, pe: String, pos: Vector3) -> void:
 		own = champion_sound(unit, "passive")
 	if own != "":
 		play_at(own, pos, 0.0, "passive_proc")
+
+
+func _play_epoch_clock(pe: String, pos: Vector3, info: Dictionary) -> void:
+	var slot := "passive_clock"
+	if pe == "strike":
+		slot = "r_strike" if float(info.get("mult", 1.0)) > 1.0 else "passive_strike_%d" % int(info.get("n", 1))
+	play_at("champions/epoch_" + slot, pos, 0.0, "passive_proc")
 
 
 ## A pickup (abilities/pickup.gd) taken by `unit`: the dropping Voyager's own
@@ -802,6 +813,10 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
+	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
+		# The server checks visibility at the clock even when the caster is gone.
+		_play_epoch_clock(ev.pe, Vector3(ev.x, 0.0, ev.z), ev)
+		return
 	if ev.get("e") == "shelter_end":
 		play_at("champions/bivouac_" + str(ev.st), Vector3(ev.x, 0.0, ev.z))
 		return
@@ -832,7 +847,7 @@ func play_net_event(ev: Dictionary) -> void:
 			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
 			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)))
 		"passive":
-			play_passive(u, str(ev.get("pe", "")), pos)
+			play_passive(u, str(ev.get("pe", "")), pos, ev)
 		"monolith_cue":
 			play_monolith_cue(u, str(ev.get("st", "")), pos)
 		"hooked":

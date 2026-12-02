@@ -223,7 +223,8 @@ signal disconnected
 ## 71: Breach Surge stacks ride private and spectator state.
 ## 72: Zerus forms, residue marks and target-only passive cues.
 ## 73: Attackable shelter domes, Pressurized state and Bounce landing markers.
-const PROTOCOL_VERSION := 73
+## 74: Epoch clock and strike events identify their owner and follow target visibility.
+const PROTOCOL_VERSION := 74
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -2171,7 +2172,11 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if ZerusFx.is_target_passive(ev):
+		if ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
+			var marked = ev.get("tgt")
+			e["team"] = marked.team if is_instance_valid(marked) else -1
+			e["unit"] = marked
+		elif ZerusFx.is_target_passive(ev):
 			e["visible_target"] = ev.get("tgt")
 		elif team >= 0 and ev.e != "shelter_end" and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.

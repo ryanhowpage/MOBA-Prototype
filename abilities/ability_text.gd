@@ -208,6 +208,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "For %s s your planets spin fast and hit enemies they pass through for %s damage (each enemy at most every 0.6 s). You and every ally carrying one of your planets get %d%% move speed." % [dur, dmg, roundi(a.move_speed_pct * 100.0)]
 		"grand_orrery":
 			s = "Every allied Voyager, wherever they are, gains %d of your planets for %s s." % [a.planets, dur]
+		"midnight":
+			s = "After %s s, your clocks within %s m strike for %sx their normal damage." % [_n(a.delay), _n(a.radius), _ranked(a, "strike_mult", "strike_mult_per_rank", rank)]
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			if not a.deals_damage():
@@ -453,6 +455,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		if a.trail_dps > 0.0:
 			what.append("burns them for %s a second" % _n(a.trail_dps))
 		s += " Leaves a trail for %s s%s." % [_n(a.trail_duration), (" that " + " and ".join(what)) if not what.is_empty() else ""]
+	if a.clock_extend > 0.0:
+		s += " Sets a clock on each enemy hit, or adds %s s to your existing clock." % _n(a.clock_extend)
+		if a.clock_chimes > 0:
+			s += " Existing clocks also gain a chime."
 	if _field(a, "mirror_bounces", 0) > 0:
 		s += " While it lasts, your attacks bounce off mirrors %d more time%s." % [a.mirror_bounces, "" if a.mirror_bounces == 1 else "s"]
 	if _field(a, "ghost", false):

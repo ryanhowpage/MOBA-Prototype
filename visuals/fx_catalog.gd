@@ -43,6 +43,16 @@ const RECIPES := {
 	"lagrange:E": ["23A89B", "FFB030", "moorings", "", "burst", "spear"],
 	"lagrange:R": ["7AF0E2", "FFC24A", "moorings", "rings", "pillar", ""],
 	"passive:lagrange": ["2EC4B5", "FFD890", "moorings", "", "crown", ""],
+	# Epoch (DEV): clock-face cyan with ivory hands and brass trim
+	# ("clockwork"). Her clock, strike, Second Hand, Wind Up dial, Leap
+	# Second and Midnight looks are her own (visuals/epoch_fx.gd).
+	"epoch:Q": ["4DF2FF", "F4EBD0", "clockwork", "", "spiral", "lance"],
+	"epoch:W": ["3FD8F0", "D9B25A", "clockwork", "spokes", "ring", ""],
+	"epoch:E": ["8AF6FF", "F4EBD0", "clockwork", "", "burst", ""],
+	"epoch:R": ["BFFAFF", "D9B25A", "clockwork", "reticle", "crown", ""],
+	"passive:epoch": ["4DF2FF", "D9B25A", "clockwork", "", "crown", ""],
+	"passive:epoch/clock": ["6FF4FF", "F4EBD0", "clockwork", "", "ring", ""],
+	"passive:epoch/strike": ["E8FDFF", "4DF2FF", "clockwork", "", "nova", ""],
 	# Parsec (roadmap): jump-drive violet, thruster steam.
 	"parsec:Q": ["9A7BFF", "D8CCFF", "steam", "", "burst", ""],
 	"parsec:W": ["7E5CF0", "FFD27A", "steam", "hex", "ring", ""],

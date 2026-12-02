@@ -818,6 +818,12 @@ Wane now sees the dark as light and charts routes no instrument can find. Halcyo
 
 **Ties:** Shares the dark with Solstice; Hush's silence follows Wane's shadow.
 
+## Epoch — The Master Clock
+
+Before Home launched anything, someone had to say what time it was. Epoch kept the master clock: the caesium core that every Home launch, every burn and every Home ship set itself by. In the corridor, time slips. Ships drift out of step, signals arrive late, and every station keeps its own hour. Epoch came out to keep Home on one clock, carrying the core in her chest. She found she could set a clock on anything, and anything running on her time strikes when she says it does.
+
+Burst mage who lets damage build. Second Hand sets a clock on the first enemy hit, Wind Up adds time and a chime to every clock in a zone, Leap Second blinks you clear, and Midnight makes every clock in range strike at double strength.
+
 ## Bivouac, The Shelter Specialist
 
 Home sends Bivouac first wherever people will need somewhere to sleep. Bivouac came through the Prime Gate with one order: build a camp at the gate big enough for the crossing. Bivouac built it big enough for both stations.

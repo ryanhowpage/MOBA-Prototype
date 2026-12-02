@@ -893,7 +893,13 @@ func set_range_ring_visible(v: bool) -> void:
 		_range_ring.visible = v
 
 
+## Strike the Hour keeps one independent set of clocks per caster.
+var clocks: ClockMarks
+
+
 func _process(delta: float) -> void:
+	if clocks != null and not puppet and not Game.game_over:
+		clocks.tick(self, delta)
 	if not Game.presentation:
 		# Dedicated server: only the simulation (no plates, labels or model).
 		super._process(delta)
@@ -964,6 +970,17 @@ func is_dying() -> bool:
 ## run the simulation; for those, the end of a wind-up stands in for the
 ## attack release and the start of a dash for a cast.
 func _update_model(delta: float) -> void:
+	if data.passive != null and data.passive.effect == "clock":
+		var soonest := INF
+		for clock in EpochClock.all_of(self):
+			soonest = minf(soonest, clock.left)
+			if clock.left > 0.0 and (self == Game.player or clock.get_parent() == Game.player):
+				var sec := ceili(clock.left)
+				if sec < int(clock.get_meta("tick_second", sec)):
+					var cue := "epoch_tick_fast" if sec == 1 else "epoch_tick"
+					Audio.play_at("champions/" + cue, clock.global_position, -12.0)
+				clock.set_meta("tick_second", sec)
+		model.halo_point = -1.0 if is_inf(soonest) else clampf(soonest / data.passive.stack_duration, 0, 1)
 	var pos := global_position
 	var moving := Vector2(pos.x - _model_last_pos.x, pos.z - _model_last_pos.z).length() / maxf(delta, 0.0001)
 	_model_last_pos = pos
@@ -2111,7 +2128,8 @@ func on_ability_hit(target) -> void:
 		# beam's ticks don't fill the core at once).
 		if data != null and data.passive != null and data.passive.effect == "feed_core" and Game.match_time < _feed_ready_at:
 			return
-		_passive_event("ability_hit", target)
+		if data == null or data.passive == null or data.passive.effect != "clock":
+			_passive_event("ability_hit", target)
 
 
 ## Called when this champion heals or shields an ally or damages an enemy:
@@ -3149,6 +3167,8 @@ func _tick_item_burn(delta: float) -> void:
 
 
 func _on_any_unit_died(u, killer) -> void:
+	if clocks != null:
+		clocks.active.erase(u)
 	if zerus != null:
 		zerus.unit_died(self, u, killer)
 	if puppet:
@@ -3261,6 +3281,10 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	if alive and clocks == null and data != null and data.passive != null and data.passive.effect == "clock":
+		clocks = ClockMarks.new()
+	if alive and clocks != null:
+		clocks.freeze_damage(self)
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
 	if alive and (timed_stats.has(CAMP_BUFF_KEY) or not breach_surge_ends.is_empty()):
@@ -3401,6 +3425,8 @@ func _shown_when_seen() -> bool:
 
 
 func _respawn() -> void:
+	if clocks != null:
+		clocks.death_damage = -1.0
 	alive = true
 	hp = max_hp
 	mana = max_mana

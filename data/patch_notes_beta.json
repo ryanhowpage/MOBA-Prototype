@@ -5,6 +5,20 @@
 		{"date": "2026-12-02", "title": "New Voyager: Bivouac, the Shelter Specialist (Tank, Home)", "notes": ["Protective tank. Bounce in to break up a dive, Patch the ally being focused, and Inflate a dome the whole team can fight from.", "While above 70% health, take 15% less damage.", "Burst Seal: A piercing line of foam slows enemies.", "Patch: Shield a nearby ally or yourself.", "Bounce: Leap and knock enemies up where you land.", "Inflate: Raise a protective dome. Breaking it pushes enemies to its edge."]},
 		{
 			"date": "2026-12-02",
+			"title": "New Voyager: Epoch, The Master Clock (Mage, Home)",
+			"notes": [
+				"Epoch's first clock uses her NRG at death when the hit that sets it lands afterward.",
+				"Epoch's shots already in flight use his damage at death for their clocks. Midnight skips removed clocks, and each strike plays its impact once.",
+				"Clocks keep their face and sound at visible targets when Epoch leaves sight. Double Tap distinguishes a strike from Second Hand.",
+				"Strike the Hour sets clocks that strike for energy damage per chime.",
+				"Second Hand hits the first enemy and starts or extends a clock.",
+				"Wind Up damages enemies in a zone and adds time and a chime to existing clocks.",
+				"Leap Second blinks Epoch up to 5 m.",
+				"Midnight makes nearby clocks strike after 1 s at increased strength."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "New Voyager: Zerus, Shroud skimmer (Mage / Assassin)",
 			"notes": [
 				"Zerus's execute flash and other hit effects now appear at a visible kill location online. Wick's tether disappears when either end dies.",
