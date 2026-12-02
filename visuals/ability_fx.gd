@@ -1173,6 +1173,10 @@ static func area_land(area) -> void:
 		"summit:R":
 			summit_peak_land(area)
 			return
+		"bivouac:E":
+			# Bounce's own landing shockwave, only when the hop really lands.
+			BivouacFx.landing_shock(area.global_position, FxCatalog.recipe("bivouac:E"), area.radius)
+			return
 	var rec := FxCatalog.recipe(area.fx_style, "area")
 	var r: float = area.radius
 	var root := spawn_root(area.global_position, 1.4)
