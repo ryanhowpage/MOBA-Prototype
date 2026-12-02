@@ -1328,3 +1328,49 @@ GLYPHS.update({
   + L('<path d="M64,18 L64,110"/>', 2.6, "WHT")
   + DOT(30, 40, 2.4, "ACC") + DOT(24, 58, 1.8) + DOT(28, 92, 2, "ACC"),
 })
+
+# Bivouac (Home): shelter specialist; cream canvas, safety-orange seal tape.
+TAPE = "#FF8A3D"
+GAUGE_OK = "#6FE39A"
+GLYPHS.update({
+"bivouac_passive":
+  # Pressure gauge, needle in the green, over a quilted suit pattern.
+  L('<path d="M14,40 Q24,34 34,40 Q44,46 54,40 Q64,34 74,40 Q84,46 94,40 Q104,34 114,40'
+    ' M14,96 Q24,90 34,96 Q44,102 54,96 Q64,90 74,96 Q84,102 94,96" />', 1.6, "ACC")
+  + S('<circle cx="64" cy="64" r="32"/>', 4)
+  + f'<path d="M84.7,48.5 A26,26 0 0,1 90,64" fill="none" stroke="{GAUGE_OK}" stroke-width="6" filter="url(#g1)"/>'
+  + L('<path d="M39,64 A25,25 0 0,1 64,39 A25,25 0 0,1 89,64"/>', 1.6)
+  + L('<path d="M41,58 L46,59 M47,46 L51,49 M58,40 L59,45 M70,40 L69,45 M81,46 L77,49"/>', 2.2)
+  + L('<path d="M64,64 L84,52"/>', 3.4) + DOT(64, 64, 5) + DOT(64, 64, 2.2, "ACC")
+  + S('<rect x="57" y="96" width="14" height="12" rx="2"/>', 2.6),
+"bivouac_q":
+  # Stubby foam gun nozzle spraying a burst of foam.
+  S('<path d="M14,78 L46,70 L52,62 L66,60 L68,78 L54,80 L48,94 L36,96 L38,82 L16,88 Z"/>', 3.4)
+  + S('<rect x="22" y="58" width="22" height="12" rx="5"/>', 2.6)
+  + L('<path d="M68,64 L76,62 M68,74 L76,76"/>', 2.6, "ACC")
+  + HALO(92, 66, 26)
+  + F('<circle cx="88" cy="56" r="9"/><circle cx="100" cy="66" r="10"/><circle cx="86" cy="74" r="8"/><circle cx="104" cy="50" r="6"/><circle cx="112" cy="78" r="5"/>')
+  + F('<circle cx="82" cy="44" r="3"/><circle cx="116" cy="60" r="3"/><circle cx="96" cy="86" r="3"/>', TAPE),
+"bivouac_w":
+  # Hexagonal patch panel with an orange tape cross.
+  HALO(64, 62, 40) + S(hexa(64, 62, 36), 4) + L(hexa(64, 62, 26), 1.8, "ACC")
+  + L('<path d="M42,40 L86,84 M86,40 L42,84"/>', 9, TAPE)
+  + L('<path d="M42,40 L86,84 M86,40 L42,84"/>', 1.6, "WHT"),
+"bivouac_e":
+  # A boot sole bounding over an arc, a dust ring below.
+  L('<path d="M18,96 Q58,8 108,80"/>', 2.4, "ACC")
+  + L('<path d="M18,96 Q58,8 108,80"/>', 1.2) 
+  + S('<path d="M44,22 L68,22 L70,42 L84,48 Q90,52 86,58 L44,58 Z"/>', 3.4)
+  + L('<path d="M46,50 L84,50 M50,58 L50,64 M60,58 L60,64 M70,58 L70,64 M80,58 L80,64"/>', 2.2)
+  + f'<ellipse cx="54" cy="100" rx="34" ry="9" fill="none" stroke="{TAPE}" stroke-width="2.6" stroke-dasharray="6 5" filter="url(#g1)"/>'
+  + F('<circle cx="22" cy="94" r="4"/><circle cx="34" cy="104" r="3.5"/><circle cx="76" cy="104" r="3"/>', "ACC"),
+"bivouac_r":
+  # A red ripcord ring in front of a half-inflated dome.
+  HALO(64, 70, 44)
+  + L('<path d="M14,92 Q14,34 64,32 Q114,34 114,92"/>', 3, "ACC")
+  + L('<path d="M30,92 Q32,52 64,48 M64,32 L64,48 M98,92 Q96,52 64,48"/>', 2, TAPE)
+  + L('<path d="M14,92 L114,92"/>', 2.4, "ACC")
+  + L('<path d="M64,62 L64,74"/>', 3)
+  + f'<circle cx="64" cy="88" r="14" fill="none" stroke="#FF4A3A" stroke-width="6" filter="url(#g1)"/>'
+  + RING(64, 88, 14, 1.6, "WHT"),
+})
