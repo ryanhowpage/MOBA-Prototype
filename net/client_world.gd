@@ -60,7 +60,12 @@ var _targets := {}
 var _hud: Hud = null
 ## The spectator's HUD, when we watch instead of play.
 var _spec_hud: SpectatorHud = null
-var _attack_cleared_at := 0.0
+## When the server first reported no attack target while we still had one
+## (Time.get_ticks_usec), or 0 when we aren't waiting to drop it.
+var _attack_cleared_at := 0
+## How long the server must keep reporting no target before we drop ours,
+## so a click has time to reach the server first.
+const ATTACK_CLEAR_WAIT := 0.4
 ## Our champion's drawn positions: [usec, Vector3], oldest first.
 var _history: Array = []
 ## Server position minus where we were drawn when the server was there,
@@ -850,19 +855,32 @@ func _apply_private(me: Dictionary) -> void:
 	if Game.pool != null:
 		Game.pool.gold[c.team] = me.pool_gold
 		Game.pool.items_unlocked[c.team] = me.pool_unlocked
-	var target: int = me.target
+	_apply_server_target(c, int(me.target))
+
+
+
+## Takes the attack target from the server's private state (`target` is its
+## net id, 0 for none). When the server says none but we still have one, we
+## wait ATTACK_CLEAR_WAIT seconds of real time before dropping it, so a click
+## has time to reach the server. This used to add one frame's delta per
+## private state update (20 a second), which stretched the wait to 1-3 s
+## depending on frame rate, so the target lingered after an attack-move.
+func _apply_server_target(c, target: int, now_usec := -1) -> void:
+	if now_usec < 0:
+		now_usec = Time.get_ticks_usec()
 	if c.has_method("trusts_server_target") and not c.trusts_server_target(target):
-		_attack_cleared_at = 0.0  # our newer order hasn't reached the server yet
+		_attack_cleared_at = 0  # our newer order hasn't reached the server yet
 	elif target != 0:
 		c.attack_target = _units.get(target)
-		_attack_cleared_at = 0.0
+		_attack_cleared_at = 0
 	elif c.attack_target != null:
-		# Give a click time to reach the server before dropping it.
-		_attack_cleared_at += get_process_delta_time()
-		if _attack_cleared_at > 0.4:
+		if _attack_cleared_at == 0:
+			_attack_cleared_at = now_usec
+		elif now_usec - _attack_cleared_at >= int(ATTACK_CLEAR_WAIT * 1000000.0):
 			c.attack_target = null
-			_attack_cleared_at = 0.0
-
+			_attack_cleared_at = 0
+	else:
+		_attack_cleared_at = 0
 
 ## Gives `c` the utility spells with these ids (D then F) if they changed.
 func _set_spells(c, ids: Array) -> void:
