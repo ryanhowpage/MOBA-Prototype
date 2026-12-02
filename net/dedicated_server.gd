@@ -221,8 +221,8 @@ signal disconnected
 ## 70: "dstrike" carries "loop" (a Causality Loop replay) so clients count
 ##     the attacks queued on each target (LoopTally).
 ## 71: Breach Surge stacks ride private and spectator state.
-## 73: Strafe transmits private Tally, alternating gun and combat timers.
-const PROTOCOL_VERSION := 73
+## 72: Strafe transmits private Tally, alternating gun and combat timers.
+const PROTOCOL_VERSION := 72
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
