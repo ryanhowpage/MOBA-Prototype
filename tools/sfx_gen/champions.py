@@ -477,6 +477,14 @@ def m_haze(P, s):  # Mirage: a wavering heat-shimmer pad and a whisper of sand
     return mix(pad, sand)
 
 
+def m_alpine(P, s):  # Summit: an ice-axe pick ringing off rock and a crunch of packed snow
+    d = 0.35
+    n = int(SR * d)
+    ring = fm(np.full(n, 1850.0), 2.41, 1.6 * perc(n, decay=0.05)) * perc(n, decay=0.09) * 0.22
+    snow = lp2(bandpass(noise(0.2), 900, 5000), 4500) * env(int(SR * 0.2), 0.01, 0.06, 0.3, 0.08) * 0.45
+    return mix(ring, at(snow, 0.02)) * min(s, 1.2)
+
+
 # ------------------------------------------------------------------ profiles
 # pitch: multiplies every tone; wave: base timbre; fmr: FM ratio when wave is
 # "fm"; grit: bit depth for digital crunch (0 = clean); band: noise color;
@@ -540,6 +548,7 @@ PROFILES = {
     "mirage":   dict(pitch=1.05, wave="sine", band=(2500, 8000), grit=0, tail=0.45, motif=m_haze, mg=0.9),
     "ansible":  dict(pitch=1.15, wave="fm", fmr=1.5, band=(2000, 8000), grit=2, tail=0.25, motif=m_entangle, mg=0.9),
     "cadence":     dict(pitch=1.2, wave="tri", band=(2500, 9000), grit=0, tail=0.35, motif=m_carrier, mg=0.9),
+    "summit":   dict(pitch=0.85, wave="tri", band=(900, 5000), grit=0, tail=0.35, motif=m_alpine, mg=0.8),
     "orrery":   dict(pitch=0.9, wave="fm", fmr=2.0, band=(1500, 6000), grit=0, tail=0.3, motif=m_orbits, mg=0.9),
 }
 
@@ -1308,6 +1317,123 @@ def k_molten_breach(P, d):
     return mix(drive(motor, 1.8), rush, at(shriek, 0.06), at(grind, 0.06), at(whoomp, 0.18))
 
 
+# ---- Summit (formerly Apogee): a Home mountaineer. Ice axe, blasting charge,
+# crampons, grapple line. Rock and snow, not engines.
+
+def _crunch(d, lo=700, hi=5000):
+    n = int(SR * d)
+    rng_l = np.random.default_rng(int(d * 1000) + lo)
+    grains = np.zeros(n)
+    idx = rng_l.choice(n, max(8, int(d * 160)), replace=False)
+    grains[idx] = rng_l.uniform(-1, 1, len(idx))
+    return mix(bandpass(grains, lo, hi) * 2.5, bandpass(noise(d), lo, hi) * 0.35)
+
+
+def k_rockfall(P, d):
+    """Summit's Rockfall: a lit fuse fizzing through the 0.5 s throw, then a
+    deep blast and rock and snow rumbling down."""
+    f = int(SR * 0.45)
+    fizz = bandpass(noise(0.45), 3500, 9000) * (0.6 + 0.4 * np.sin(phase(np.full(f, 33.0)))) * env(f, 0.02, 0.1, 0.7, 0.05) * 0.3
+    m = int(SR * (d - 0.45))
+    blast = mix(drive(osc(sweep(95, 28, d - 0.45), shape="sine"), 3) * perc(m, decay=0.22) * 0.9,
+                lp2(noise(d - 0.45), sweep(5000, 300, d - 0.45)) * perc(m, decay=0.12) * 0.6)
+    rumble = lp2(noise(d - 0.45), 350) * env(m, 0.05, 0.2, 0.6, 0.35) * 0.7
+    rocks = mix(*[at(drive(osc(sweep(220 + 60 * k, 70, 0.12), shape="sine"), 2) * perc(int(SR * 0.12), decay=0.04) * (0.45 - 0.05 * k), 0.08 + 0.07 * k) for k in range(5)])
+    snow = _crunch(d - 0.45) * env(m, 0.05, 0.2, 0.4, 0.3) * 0.35
+    return mix(fizz, at(mix(blast, rumble, rocks, snow), 0.45))
+
+
+def k_axedrop(P, d):
+    """Summit's Axe Drop: a two-handed wind-up whoosh, a hard axe slam and the
+    ground cracking forward."""
+    w = int(SR * 0.25)
+    whoosh = bandpass(noise(0.25), sweep(300, 1800, 0.25), sweep(1200, 5000, 0.25)) * np.linspace(0, 1, w) ** 2 * 0.5
+    m = int(SR * (d - 0.25))
+    slam = mix(drive(osc(sweep(150, 40, d - 0.25), shape="sine"), 3) * perc(m, decay=0.12) * 0.9,
+               fm(np.full(m, 1300.0), 2.41, 2.0 * perc(m, decay=0.03)) * perc(m, decay=0.07) * 0.2)
+    cracks = mix(*[at(highpass(noise(0.03), 1200) * perc(int(SR * 0.03), decay=0.007) * (0.8 - 0.12 * k), 0.03 + 0.045 * k) for k in range(6)])
+    return mix(whoosh, at(mix(slam, cracks, _crunch(d - 0.25) * perc(m, decay=0.1) * 0.3), 0.25))
+
+
+def k_bound(P, d):
+    """Summit's Bound: a boot scuff on the spring, an airy whoosh, then a
+    crampon crunch and skid on landing."""
+    scuff = bandpass(noise(0.08), 400, 2500) * perc(int(SR * 0.08), decay=0.03) * 0.6
+    a = int(SR * 0.3)
+    air = bandpass(noise(0.3), sweep(500, 2500, 0.3), sweep(2000, 6000, 0.3)) * np.sin(np.linspace(0, np.pi, a)) ** 2 * 0.4
+    m = int(SR * (d - 0.32))
+    land = mix(drive(osc(sweep(120, 50, d - 0.32), shape="sine"), 2.5) * perc(m, decay=0.07) * 0.7,
+               _crunch(d - 0.32, 1500, 8000) * env(m, 0.003, 0.08, 0.4, 0.15) * 0.6)
+    return mix(scuff, at(air, 0.04), at(land, 0.32))
+
+
+def k_peakdrop(P, d):
+    """Summit's Peak Drop rise: the grapple launcher pops, the line zips taut,
+    and a rush of wind carries Summit up out of sight."""
+    pop = mix(drive(osc(sweep(260, 90, 0.08), shape="sine"), 2.5) * perc(int(SR * 0.08), decay=0.02) * 0.8,
+              highpass(noise(0.05), 2000) * perc(int(SR * 0.05), decay=0.01) * 0.5)
+    z = int(SR * 0.35)
+    zip_ = mix(bandpass(noise(0.35), sweep(1500, 6000, 0.35), sweep(3000, 10000, 0.35)) * env(z, 0.01, 0.1, 0.6, 0.1) * 0.35,
+               osc(sweep(400, 1800, 0.35), shape="tri") * env(z, 0.01, 0.1, 0.5, 0.1) * 0.12)
+    twang = fm(np.full(int(SR * 0.4), 196.0), 1.5, 1.2) * perc(int(SR * 0.4), decay=0.12) * 0.3
+    m = int(SR * (d - 0.2))
+    rush = bandpass(noise(d - 0.2), sweep(300, 2500, d - 0.2), sweep(1200, 7000, d - 0.2)) * env(m, 0.08, 0.3, 0.6, 0.4) * 0.6
+    return mix(pop, at(zip_, 0.05), at(twang, 0.38), at(rush, 0.2))
+
+
+def p_peak_land(P):  # Summit, Peak Drop landing: a falling whistle over the 0.75 s warning, then rock, snow and a low boom
+    w = 0.75
+    nw = int(SR * w)
+    whistle = mix(osc(sweep(2400, 700, w), shape="sine") * np.linspace(0.1, 1, nw) ** 1.5 * 0.22,
+                  bandpass(noise(w), sweep(800, 300, w), sweep(4000, 1500, w)) * np.linspace(0, 1, nw) ** 2 * 0.35)
+    d = 1.0
+    n = int(SR * d)
+    boom = drive(osc(sweep(85, 22, d), shape="sine"), 3) * perc(n, decay=0.3)
+    burst = lp2(noise(0.6), sweep(6000, 400, 0.6)) * perc(int(SR * 0.6), decay=0.14) * 0.7
+    rocks = mix(*[at(drive(osc(sweep(200 + 50 * k, 60, 0.14), shape="sine"), 2) * perc(int(SR * 0.14), decay=0.05) * 0.35, 0.05 + 0.06 * k) for k in range(5)])
+    snow = _crunch(0.8) * env(int(SR * 0.8), 0.01, 0.2, 0.3, 0.4) * 0.4
+    return space(mix(whistle, at(mix(boom, burst, rocks, snow, P["motif"](P, 1.0) * 0.3), w)), P["tail"])
+
+
+def p_second_wind(P):  # Summit, Second Wind: buckle clack, pack shell thump, a deep relieved breath in
+    clack = mix(fm(np.full(int(SR * 0.06), 2600.0), 1.41, 1.5) * perc(int(SR * 0.06), decay=0.01) * 0.4,
+                highpass(noise(0.03), 3000) * perc(int(SR * 0.03), decay=0.006) * 0.4)
+    m = int(SR * 0.3)
+    thump = mix(drive(osc(sweep(110, 50, 0.3), shape="sine"), 2) * perc(m, decay=0.07) * 0.7,
+                bandpass(noise(0.3), 200, 1200) * perc(m, decay=0.05) * 0.4)
+    b = 0.75
+    nb = int(SR * b)
+    breath = bandpass(noise(b), sweep(500, 1400, b), sweep(1800, 4200, b)) * env(nb, 0.35, 0.2, 0.6, 0.15) * 0.5
+    glow = osc(sweep(330, 495, b), shape="sine") * env(nb, 0.3, 0.2, 0.4, 0.2) * 0.12
+    return space(mix(clack, at(clack * 0.6, 0.07), at(thump, 0.12), at(mix(breath, glow), 0.3)), P["tail"] * 0.7)
+
+
+def summit_attack(P, ranged):  # Summit: a short ice-axe chop with a metal ring and a snow crunch
+    d = 0.2
+    n = int(SR * d)
+    swish = bandpass(noise(d), 800, sweep(2000, 6000, d)) * np.sin(np.linspace(0, np.pi, n)) ** 2 * 0.5
+    chop = drive(osc(sweep(240, 120, 0.12), shape="sine"), 2) * perc(int(SR * 0.12), decay=0.03) * 0.6
+    return space(mix(swish, at(chop, 0.06), at(P["motif"](P, 0.6), 0.06) * 0.7), P["tail"] * 0.5)
+
+
+def summit_death(P):  # Summit: the axe clatters down, a tired exhale, rope sliding loose
+    clat = mix(*[at(fm(np.full(int(SR * 0.18), f), 2.41, 1.8) * perc(int(SR * 0.18), decay=0.04) * (0.35 - 0.07 * k), t)
+                 for k, (f, t) in enumerate([(1500, 0.0), (1900, 0.13), (1300, 0.22), (1700, 0.28)])])
+    thud = drive(osc(sweep(130, 50, 0.25), shape="sine"), 2) * perc(int(SR * 0.25), decay=0.06) * 0.5
+    e = 0.9
+    ne = int(SR * e)
+    exhale = bandpass(noise(e), sweep(1600, 500, e), sweep(4000, 1500, e)) * env(ne, 0.05, 0.3, 0.5, 0.4) * 0.4
+    r = 0.7
+    nr = int(SR * r)
+    rope = bandpass(noise(r), 1200, 5000) * (0.5 + 0.5 * np.sin(phase(np.full(nr, 17.0))) ** 2) * env(nr, 0.1, 0.2, 0.5, 0.3) * 0.3
+    return space(mix(clat, at(thud, 0.05), at(exhale, 0.35), at(rope, 0.55)), P["tail"] + 0.15, 1.3)
+
+
+# Voyagers whose attack and death are written by hand instead of the shared recipe.
+OWN_ATTACK = {"summit": summit_attack}
+OWN_DEATH = {"summit": summit_death}
+
+
 OWN_ABILITIES = {
     "beepis": {"R": (k_longhaul_lock, 0.8)},
     "lagrange": {"Q": (k_lockpoint, 0.7), "W": (k_coorbit, 0.6), "E": (k_mooring, 0.5), "R": (k_transfer, 1.1)},
@@ -1326,6 +1452,7 @@ OWN_ABILITIES = {
     "redshift": {"E": (k_blink, 0.38), "R": (k_light_delay, 0.9)},
     # Molten Breach: a revved saw ramming through (the rev itself is charge.py).
     "shear": {"R": (k_molten_breach, 0.75)},
+    "summit": {"Q": (k_rockfall, 1.05), "W": (k_axedrop, 0.6), "E": (k_bound, 0.55), "R": (k_peakdrop, 0.85)},
 }
 
 
@@ -1767,6 +1894,8 @@ QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
 PASSIVES = {
     "shear": {"r_trail": p_molten_seam, "passive_molten_heal": p_molten_heal, "e_heal": p_torch_heal, "w_stun": p_cut_stun, "r_breach_surge": p_breach_surge},
     "lagrange": {"land": p_orbit_land},
+    # Second Wind plays through play_passive's champions/<id>_passive fallback.
+    "summit": {"r_land": p_peak_land, "passive": p_second_wind},
     "equinox": {"parry": p_parry},
     "parsec": {"land": p_land, "passive_dash_guard": p_dash_guard},
     "vigil": {"passive_spellblade": p_charge, "passive_spellblade_hit": p_shatter},
@@ -2002,7 +2131,10 @@ BESPOKE = {
 
 def read_kit(root, cid):
     """{Q: kind, W: kind, ...} and whether the attack is ranged, from data/<id>.tres."""
-    s = open(os.path.join(root, "data", cid + ".tres")).read()
+    path = os.path.join(root, "data", cid + ".tres")
+    if not os.path.exists(path):  # a Voyager whose data hasn't landed yet: every ability has its own sound
+        return {}, False
+    s = open(path).read()
     kit = {}
     for block in re.split(r"\n\[", s):
         k = re.search(r'^key = "(\w)"', block, re.M)
@@ -2031,9 +2163,9 @@ def main():
             if want(key.lower()):
                 write(os.path.join(out, f"{cid}_{key.lower()}.wav"), ability(P, kit.get(key, "skillshot"), key == "R", OWN_ABILITIES.get(cid, {}).get(key)))
         if want("attack"):
-            write(os.path.join(out, f"{cid}_attack.wav"), attack(P, ranged))
+            write(os.path.join(out, f"{cid}_attack.wav"), OWN_ATTACK.get(cid, attack)(P, ranged))
         if want("death"):
-            write(os.path.join(out, f"{cid}_death.wav"), death(P))
+            write(os.path.join(out, f"{cid}_death.wav"), OWN_DEATH.get(cid, death)(P))
         if want("passive"):
             for name, fn in PASSIVES.get(cid, {}).items():
                 write(os.path.join(out, f"{cid}_{name}.wav"), fn(P), QUIET.get(f"{cid}_{name}", 0.89))
