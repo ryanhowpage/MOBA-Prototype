@@ -39,20 +39,26 @@ func arrows() -> Array:
 
 
 ## {at, dir} for an arrow toward world point `world` on the edge of `rect`
-## (the viewport), or {} when it is on screen. A point behind the camera
-## unprojects mirrored through the screen center, so its direction is flipped
-## back to point the right way.
+## (the viewport), or {} when it is on screen. A point behind the camera, or
+## closer in front than its near plane, has no usable screen position
+## (unproject_position mirrors or blows up there), so its direction comes
+## from where it sits around the camera instead.
 static func edge_arrow(cam: Camera3D, world: Vector3, rect: Rect2) -> Dictionary:
-	var behind := cam.is_position_behind(world)
-	var p: Vector2 = cam.unproject_position(world)
-	if rect.grow(-8.0).has_point(p) and not behind:
-		return {}
 	var center := rect.size / 2.0
-	var d := p - center
-	if behind:
-		d = -d
-	if d.length() < 1.0:
-		return {}
+	var local: Vector3 = cam.global_transform.affine_inverse() * world
+	var d: Vector2
+	if -local.z <= cam.near:
+		# Camera space: +X right, +Y up; screen Y runs down.
+		d = Vector2(local.x, -local.y)
+		if d.length() < 0.001:
+			d = Vector2.DOWN
+	else:
+		var p: Vector2 = cam.unproject_position(world)
+		if rect.grow(-8.0).has_point(p):
+			return {}
+		d = p - center
+		if d.length() < 1.0:
+			return {}
 	var dir := d.normalized()
 	var half := center - Vector2(MARGIN, MARGIN)
 	var s := minf(half.x / maxf(absf(dir.x), 0.0001), half.y / maxf(absf(dir.y), 0.0001))

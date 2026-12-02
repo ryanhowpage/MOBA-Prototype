@@ -94,6 +94,14 @@ func _arrows() -> void:
 	# Behind and to the east: arrow points down and right.
 	var c := OffscreenArrows.edge_arrow(cam, focus + Vector3(120, 0, 200), rect)
 	_check(not c.is_empty() and c.dir.x > 0.0 and c.dir.y > 0.0, "ally behind and east: arrow points down-right")
+	# In front of the camera but nearer than its near plane, and to the east:
+	# unproject_position isn't usable there, so the arrow still points right.
+	var basis: Basis = cam.global_transform.basis
+	var near_east: Vector3 = cam.global_position - basis.z * (cam.near * 0.5) + basis.x * 2.0
+	var n := OffscreenArrows.edge_arrow(cam, near_east, rect)
+	_check(not n.is_empty() and n.dir.x > 0.9, "ally inside the near plane to the east: arrow points right (%s)" % [n])
+	var on_axis := OffscreenArrows.edge_arrow(cam, cam.global_position - basis.z * (cam.near * 0.5), rect)
+	_check(not on_axis.is_empty() and on_axis.dir.length() > 0.99, "a point on the camera axis inside the near plane still gets an arrow")
 
 
 func _portraits() -> void:
