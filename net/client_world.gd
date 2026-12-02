@@ -994,9 +994,10 @@ func _on_effects(effects: Array) -> void:
 				a.delay = fx.delay
 				a.fx_style = fx.get("st", "")
 				a.visual_only = true
-				if fx.stun:
+				var area_rim: int = int(fx.get("rim", 1 if fx.stun else 0))
+				if area_rim != 0:
 					a.ability = AbilityData.new()
-					a.ability.stun_duration = 1.0
+					AbilityFx.apply_rim(a.ability, area_rim)
 				if fx.get("sa", false):
 					a.show_all = true
 					a.caster = _units.get(fx.get("src", 0))
@@ -1013,6 +1014,7 @@ func _on_effects(effects: Array) -> void:
 				f.ability.radius = fx.r
 				f.ability.delay = fx.delay
 				f.ability.duration = fx.dur
+				AbilityFx.apply_rim(f.ability, int(fx.get("rim", 0)))
 				f.fx_style = fx.get("st", "")
 				f.visual_only = true
 				add_child(f)
