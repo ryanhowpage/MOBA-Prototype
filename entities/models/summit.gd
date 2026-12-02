@@ -261,9 +261,10 @@ func on_cast(kind: String) -> void:
 			_act_t = 0.0
 		"R":
 			_act = ""
-			_r_phase = 1
-			_r_t = 0.0
-			_r_seen_jump = false
+			if _r_phase == 0:
+				_r_phase = 1
+				_r_t = 0.0
+				_r_seen_jump = false
 
 
 func on_attack() -> void:
@@ -466,13 +467,15 @@ func _pose_e(at: float, _c) -> void:
 ## Peak Drop: grapple up out of frame, away while the unit is airborne, then
 ## an axe-first drop and a heavy landing.
 func _pose_r(delta: float, c) -> void:
+	var jumping: bool = c != null and c.get("jump_time") != null and c.jump_time > 0.0
 	if _r_phase == 0:
-		return
+		if not jumping:
+			return
+		# A puppet may receive its airborne snapshot before its cast event.
+		_r_phase = 1
+		_r_t = 0.0
 	_r_t += delta
-	var jumping := false
-	var has_jump := c != null and c.get("jump_time") != null
-	if has_jump and float(c.jump_time) > 0.0:
-		jumping = true
+	if jumping:
 		_r_seen_jump = true
 	match _r_phase:
 		1:
@@ -495,7 +498,7 @@ func _pose_r(delta: float, c) -> void:
 			hips.visible = false
 			_line.visible = false
 			position.y = R_HEIGHT
-			var done := (_r_seen_jump and not jumping) or (not _r_seen_jump and _r_t >= R_AWAY - R_RISE) or _r_t > R_AWAY + 1.5
+			var done := (_r_seen_jump and not jumping) or (not _r_seen_jump and _r_t >= R_AWAY - R_RISE)
 			if done:
 				_r_phase = 3
 				_r_t = 0.0

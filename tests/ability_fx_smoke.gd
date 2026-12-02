@@ -442,6 +442,7 @@ func _test_summit_fx() -> void:
 	# Axe Drop: glint, then the crack.
 	before = _fx_count()
 	AbilityFx.cast({"unit": p, "st": "summit:W", "ak": "cone", "px": me.x + 4.0, "pz": me.z, "dl": 0.25, "rng": 4.0})
+	FxDirector.play({"e": "axe_drop_strike", "unit": p, "x": me.x, "z": me.z, "px": me.x + 1, "pz": me.z, "rng": 4.0, "width": 3.0})
 	await _wait(0.35)
 	var segs := 0
 	for n in get_tree().get_nodes_in_group("ability_fx"):

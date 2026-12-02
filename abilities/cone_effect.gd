@@ -49,6 +49,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	var delay := ability.delay if ability != null and ability.rectangle_width > 0.0 else 0.0
+	if not _fired and not visual_only and delay > 0.0:
+		if not is_instance_valid(caster) or not caster.alive or caster.is_stunned() or caster.is_silenced() \
+				or caster.in_stasis() or caster.knocked:
+			queue_free()
+			return
 	if not _fired and _time >= delay:
 		_fired = true
 		if not visual_only:
@@ -77,6 +82,8 @@ func _strike() -> void:
 	if not is_instance_valid(caster) or not caster.alive:
 		return
 	var origin := global_position
+	if fx_style == "summit:W":
+		Game.emit_fx("axe_drop_strike", caster, origin, {"ability": ability, "source": caster, "point": origin + dir})
 	var champs := 0
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward or not is_instance_valid(e) or not e.alive:

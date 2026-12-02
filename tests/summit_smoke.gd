@@ -1,6 +1,7 @@
 extends Node3D
 ## Exercise the real cast, hit, interrupt, snapshot and talent paths.
 var failures := 0
+var axe_strikes := 0
 
 func check(ok: bool, label: String) -> void:
 	print(("PASS " if ok else "FAIL ") + label)
@@ -24,6 +25,41 @@ func latest(cls):
 	return null
 
 
+func check_peak_snapshot(s: Champion) -> void:
+	Game.presentation = true
+	var puppet := spawn("summit", s.team, Vector3(-40, 0, -40))
+	puppet.puppet = true
+	var client := ClientWorld.new()
+	client.net = DedicatedServer.new()
+	client.net.my_team = s.team
+	client._units[1] = puppet
+	var cache := {}
+	var row := DedicatedServer._quantize_row(1, s)
+	var bytes := DedicatedServer._pack_row(row, DedicatedServer.ROW_ALL)
+	client._on_snapshot(0, DedicatedServer.unpack_rows(bytes, cache), {})
+	puppet._process(0.0)
+	var minimap := Minimap.new()
+	minimap.champ = s
+	check(not puppet._bar_root.visible and not puppet._name_label.visible and not minimap._visible(puppet), "an ally's full airborne snapshot hides HUD and map dot")
+	check(not puppet._stasis_shell.visible and not StatusFx.active(puppet).has("stasis"), "an airborne puppet hides both stasis visuals")
+	puppet.model._pose_r(0.31, puppet)
+	puppet.model._pose_r(4.0, puppet)
+	check(not puppet.model.hips.visible and puppet.model._r_phase == 2, "a mid-jump snapshot drives the model without a cast or fallback timeout")
+	s._tick_long_jump(1.51)
+	var landed := DedicatedServer._quantize_row(1, s)
+	bytes = DedicatedServer._pack_row(landed, DedicatedServer._changed_mask(landed, row))
+	client._on_snapshot(0, DedicatedServer.unpack_rows(bytes, cache), {})
+	puppet.model._pose_r(0.01, puppet)
+	puppet.model._pose_r(0.01, puppet)
+	puppet._process(0.0)
+	check(puppet._bar_root.visible and puppet._name_label.visible and minimap._visible(puppet) and puppet.model.hips.visible, "landing delta restores the puppet and starts its landing pose")
+	minimap.free()
+	Game.presentation = false
+	client.net.free()
+	client.free()
+	puppet.free()
+
+
 func _ready() -> void:
 	Game.reset()
 	Game.world = self
@@ -36,6 +72,9 @@ func _ready() -> void:
 	var w: AbilityData = s.abilities.W
 	var e: AbilityData = s.abilities.E
 	var r: AbilityData = s.abilities.R
+	Game.fx.connect(func(kind, _unit, _pos, _info):
+		if kind == "axe_drop_strike":
+			axe_strikes += 1)
 	var hp0 := center.hp
 	AbilityRunner.execute(s, q, center.position)
 	var zone: AreaEffect = latest(AreaEffect)
@@ -55,6 +94,23 @@ func _ready() -> void:
 	check(center.hp == before[0], "Axe Drop winds up")
 	slam._process(0.02)
 	check(center.hp < before[0] and outer.hp == before[1] and beyond.hp == before[2], "Axe Drop hits only its frontal rectangle")
+	check(axe_strikes == 1, "one completed Axe Drop emits one crack")
+	for interrupt in ["death", "stun", "silence"]:
+		var interrupted_hp := center.hp
+		AbilityRunner.execute(s, w, Vector3.RIGHT * 4)
+		slam = latest(ConeEffect)
+		slam._process(0.12)
+		if interrupt == "death":
+			s.alive = false
+		elif interrupt == "stun":
+			s.apply_stun(0.5)
+		else:
+			s.silence_time = 0.5
+		slam._process(0.14)
+		check(center.hp == interrupted_hp and axe_strikes == 1, "Axe Drop cancels damage and crack on " + interrupt)
+		s.alive = true
+		s.silence_time = 0.0
+		s.stun_time = 0.0
 	center.position = Vector3.RIGHT * 5
 	center.stun_time = 0
 	hp0 = center.hp
@@ -89,7 +145,7 @@ func _ready() -> void:
 	zone._process(1.49)
 	check(center.hp == hp0, "Peak Drop waits for the fall")
 	zone._process(0.02)
-	s._tick_long_jump(1.51)
+	check_peak_snapshot(s)
 	check(is_equal_approx(s.position.x,20) and s.targetable and center.hp < hp0 and center.stun_time >= 0.99, "Peak Drop caps at 20 meters and knocks up on impact")
 	s.hp = s.max_hp * 0.41
 	s.take_damage(s.max_hp * 0.03, null, Unit.DMG_TRUE)

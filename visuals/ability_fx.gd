@@ -986,7 +986,7 @@ static func dress_cone(cone) -> void:
 	if not is_instance_valid(cone) or not cone.is_inside_tree():
 		return
 	if cone.fx_style == "summit:W":
-		# Axe Drop draws its own crack (summit_axe_drop), whatever shape
+		# Axe Drop draws its own crack (summit_axe_strike), whatever shape
 		# the simulation uses for its hit box.
 		return
 	var rec := FxCatalog.recipe(cone.fx_style, "cone")
@@ -1165,7 +1165,7 @@ static var _summit_rock_mat: StandardMaterial3D
 
 
 ## Summit's casts, from the "cast" event (so online clients draw the same):
-## Rockfall's charge lob, Axe Drop's glint and crack, Bound's take-off and
+## Rockfall's charge lob, Axe Drop's glint, Bound's take-off and
 ## landing marker, Peak Drop's grapple and beacon. Zones and landings are
 ## drawn by the AreaEffects the kit makes (summit_rockfall_mark,
 ## summit_bound_land, summit_peak_mark and summit_peak_land).
@@ -1180,7 +1180,7 @@ static func summit_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 		"summit:Q":
 			summit_lob(u, dest, rec, clampf(dl * 0.6, 0.15, 0.4) if dl > 0.0 else 0.3)
 		"summit:W":
-			summit_axe_drop(u, aim, rec, dl if dl > 0.0 else 0.25)
+			summit_axe_glint(u, rec, dl if dl > 0.0 else 0.25)
 		"summit:E":
 			summit_bound_takeoff(u, dest, rec, 0.4)
 		"summit:R":
@@ -1328,21 +1328,11 @@ static func _summit_boulders(pos: Vector3, core: float, secs: float) -> void:
 		tw.tween_callback(rock.queue_free)
 
 
-## Axe Drop: a glint on the raised axe head for the `windup`, then a
-## gold-white crack splitting 4 m forward toward `aim` with branches out to
-## the 3 m width, ice shards kicking up along it and a slam ring at the axe.
-static func summit_axe_drop(u, aim: Vector3, rec: Dictionary, windup := 0.25, length := 4.0, width := 3.0) -> void:
+## The wind-up glint follows the axe head. Only the strike event draws the crack.
+static func summit_axe_glint(u, rec: Dictionary, windup: float) -> void:
 	if not _ok(u):
 		return
 	var sc := _scale(u)
-	var origin := Vector3(u.global_position.x, 0.0, u.global_position.z)
-	var dir := aim - origin
-	dir.y = 0.0
-	if dir.length() < 0.05:
-		dir = -u.global_transform.basis.z
-		dir.y = 0.0
-	dir = dir.normalized()
-	# The glint, on the model's axe head when it has one (entities/models/summit.gd).
 	var axe = u.find_child("AxeHead", true, false)
 	var glint_parent: Node3D = axe if axe is Node3D else attach_root(u, windup + 0.3)
 	if glint_parent != null:
@@ -1358,16 +1348,15 @@ static func summit_axe_drop(u, aim: Vector3, rec: Dictionary, windup := 0.25, le
 		var gt := g.create_tween()
 		gt.tween_property(star, "scale", Vector3.ONE * 4.0, maxf(windup, 0.05)).set_ease(Tween.EASE_OUT)
 		gt.tween_callback(g.queue_free)
-	var root := spawn_root(origin, windup + 1.2)
-	if root == null:
-		return
-	root.basis = Basis.looking_at(dir, Vector3.UP)
-	var tree := root.get_tree()
-	if tree == null:
-		return
-	tree.create_timer(maxf(windup, 0.0), false).timeout.connect(func() -> void:
-		if is_instance_valid(root):
-			_summit_crack(root, rec, length, width, sc))
+
+
+static func summit_axe_strike(ev: Dictionary) -> void:
+	var origin := Vector3(ev.x, 0.0, ev.z)
+	var dir := Vector3(ev.px, 0.0, ev.pz) - origin
+	var root := spawn_root(origin, 1.2)
+	if root != null:
+		root.basis = Basis.looking_at(dir.normalized(), Vector3.UP)
+		_summit_crack(root, FxCatalog.recipe("summit:W", "cone"), ev.rng, ev.width, _scale(ev.get("unit")))
 
 
 ## The Axe Drop crack under `root` (facing -Z): the hit area's faint fill, a
