@@ -505,6 +505,10 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			play_passive(unit, pe, pos)
+		"ability_hit":
+			var ability: AbilityData = info.get("ability")
+			if ability != null and ability.blink_land_hit and FxCatalog.champion_id(info.get("source")) == "hush":
+				play_at("champions/hush_e_hit", pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(kind, unit, pos)
 		"parried", "landed":
@@ -803,6 +807,9 @@ func play_net_event(ev: Dictionary) -> void:
 			play_stun(u, str(ev.get("st", "")), pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
+		"ability_hit":
+			if ev.get("st") == "hush:E_hit":
+				play_at("champions/hush_e_hit", pos)
 		"parried", "landed":
 			play_duel_event(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":

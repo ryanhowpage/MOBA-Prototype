@@ -474,6 +474,11 @@ extends Resource
 @export var dash_punish_window := 2.0
 ## blink: the spot you leave bursts after `delay` seconds, hitting every
 ## enemy within `radius` for the ability's damage.
+## Apply the skillshot range to target centers, even on its final physics step.
+@export var strict_shot_range := false
+@export var blink_land_hit := false
+@export var land_hit_radius := 0.0
+@export var takedown_reset_window := 0.0
 @export var blink_burst := false
 ## haste: also lifesteal_buff_pct lifesteal on your attacks for `duration`;
 ## when it ends you lose end_hp_cost_pct of your current health (never lethal).

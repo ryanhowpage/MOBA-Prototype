@@ -3,6 +3,11 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "Hush: Signal Jump and Long Feedback",
+			"notes": ["Signal Jump strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% Energy. A Voyager kill or assist within 3 seconds restores one use, including one Ghost Signal charge.", "Long Feedback replaces Echo Spike at level 20 and extends Feedback Spike from 8 m to 10 m."]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Wane: longer, faster Lightless Bolt",
 			"notes": [
 				"Lightless Bolt (Q) reaches 13.5 m, up from 10 m, and flies at 22.5 m/s, up from 20 m/s. Damage, cooldown, mana cost and width are unchanged, and the tooltip shows the new range and speed.",

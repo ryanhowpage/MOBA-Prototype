@@ -336,3 +336,60 @@ func _check_match() -> void:
 	hp0 = wane.hp
 	hush.on_ability_hit(wane)
 	_check(is_equal_approx(wane.hp, hp0), "Dead Signal does nothing with Crucible beside Wane")
+	_check_signal_jump(hush, wane, crucible)
+
+
+func _check_signal_jump(hush, near, far) -> void:
+	var origin := Vector3(0, 0, 8)
+	var landing := origin + Vector3.RIGHT * 5.0
+	for u in [hush, near, far]:
+		_reset(u)
+	_place(hush, origin)
+	_place(near, landing + Vector3.RIGHT)
+	_place(far, landing + Vector3.RIGHT * 2.0)
+	var events: Array = []
+	var capture := func(kind, unit, pos, info):
+		if kind in ["ability_hit", "cooldown_reset"] and info.get("source") == hush:
+			var event := FxDirector.describe(kind, unit, pos, info)
+			var packet := FxDirector.encode(event, func(u): return u.get_instance_id())
+			events.append(FxDirector.decode(packet, instance_from_id))
+	Game.fx.connect(capture)
+	_check(hush.cast("E", landing) and near.hp < near.max_hp and far.hp == far.max_hp, "Signal Jump hits only the closest enemy")
+	var mana_after: float = hush.mana
+	var cast_time: float = Game.match_time
+	Game.match_time = cast_time + 2.9
+	hush.on_assist(near)
+	Game.fx.disconnect(capture)
+	_check(events.any(func(ev): return ev.e == "ability_hit" and ev.st == "hush:E_hit" and ev.unit == near), "network hit cue identifies the landing target")
+	_check(events.any(func(ev): return ev.e == "cooldown_reset" and ev.st == "hush:E" and ev.unit == hush), "network reset cue identifies Hush and E")
+	_check(hush.cooldowns.E == 0.0 and hush.mana == mana_after, "assist at 2.9 s resets without refunding mana")
+	_place(near, landing + Vector3.RIGHT * 3.1)
+	_place(far, landing + Vector3.RIGHT * 5.0)
+	var hp_before: float = near.hp
+	_check(hush.cast("E", landing) and near.hp == hp_before and far.hp == far.max_hp, "no landing hit outside 3 m")
+	Game.match_time += 3.1
+	hush.on_takedown(near)
+	_check(hush.cooldowns.E > 0.0, "kill at 3.1 s leaves the cooldown running")
+	_reset(hush)
+	hush.talent_picks[15] = 0
+	hush._refresh_ability("E")
+	hush.cast("E", origin)
+	hush.cast("E", origin)
+	hush.on_takedown(near)
+	hush.on_assist(far)
+	_check(hush.charges_ready("E") == 1 and hush.cooldowns.E > 0.0, "Ghost Signal restores exactly one charge per cast")
+	Game.match_time = cast_time
+	hush.talent_picks[20] = 1
+	hush._refresh_ability("Q")
+	_check(hush.abilities.Q.cast_range == 10.0, "Long Feedback extends the effective Q range to 10 m")
+	_place(far, origin - Vector3.RIGHT * 8.0)
+	for distance in [9.5, 10.5]:
+		_reset(hush)
+		_reset(near)
+		_place(near, origin + Vector3.RIGHT * distance)
+		_check(hush.cast("Q", near.global_position), "Feedback Spike fires")
+		for node in Game.world.get_children():
+			if node is Skillshot and node.caster == hush and not node.is_queued_for_deletion():
+				while not node.is_queued_for_deletion():
+					node._process(0.016)
+		_check((near.hp < near.max_hp) == (distance < 10.0), "Long Feedback %s at %.1f m" % ["hits" if distance < 10.0 else "misses", distance])

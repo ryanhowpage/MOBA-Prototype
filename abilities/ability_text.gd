@@ -244,7 +244,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s = "Teleports you %s m away from the cursor, instantly." % rng
 			else:
 				s = "Teleports you up to %s m toward the cursor, instantly." % rng
-			if a.damage > 0.0 and a.radius > 0.0:
+			if _field(a, "blink_land_hit", false):
+				s += " The nearest enemy within %s m of your landing takes %s damage." % [_n(a.land_hit_radius), dmg]
+				s += " A Voyager kill or assist within %s s restores this cooldown (one charge with Ghost Signal), once per cast." % _n(a.takedown_reset_window)
+			elif a.damage > 0.0 and a.radius > 0.0:
 				s += " The nearest enemy within %s m of where you land (Voyagers first) takes %s damage." % [rad, dmg]
 			if _field(a, "blink_burst", false):
 				s += " The spot you leave bursts after %s s, hitting enemies within %s m for %s damage." % [_n(a.delay), rad, dmg]

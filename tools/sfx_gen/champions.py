@@ -1763,7 +1763,13 @@ QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "shear_r_breach_surge": 0.7}
 
 
+def p_static_crack(P):
+    d = 0.12
+    return crush(bandpass(noise(d), *P["band"]), 4, 4) * perc(int(SR * d), decay=0.022)
+
+
 PASSIVES = {
+    "hush": {"e_hit": p_static_crack},
     "shear": {"r_trail": p_molten_seam, "passive_molten_heal": p_molten_heal, "e_heal": p_torch_heal, "w_stun": p_cut_stun, "r_breach_surge": p_breach_surge},
     "lagrange": {"land": p_orbit_land},
     "equinox": {"parry": p_parry},

@@ -380,6 +380,8 @@ Hush monitored the relay chatter for Halcyon, listening for distress calls and K
 
 Hush hides it from the station and slips away during shifts to follow the voice toward the reactors, and it is getting louder. Hush is one of the Nebula-Touched: able to cut a target off from everyone else and leave them alone in the dark. Sable hunts the gaps between the dock lights with Hush, and suspects. Wane knows, and is the only one Hush talks to about it.
 
+**Kit:** Signal Jump blinks up to 6 m and strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% Energy. A Voyager kill or assist within 3 s restores one use, including one charge with Ghost Signal. Long Feedback at level 20 extends Feedback Spike from 8 m to 10 m.
+
 **Ties:** Hunts the gaps with Sable; Wane's shadow and Hush's silence work together.
 
 ## Ion, Signal pirate
