@@ -3,6 +3,19 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "New Voyager: Strafe, The Double Tap (Marksman, Fighter)",
+			"notes": [
+				"New Voyager: Strafe, a Drifter bounty hunter with two burst-fire SMGs who never fights from the same spot twice. Shortest range and lowest health of any marksman, and the strongest late-game duelist on the roster.",
+				"Passive, Twin Rhythm + Tally: attacks alternate guns. Right shots deal 15% KIN bonus kinetic damage; Left shots crack 6% Kinetic Resist for 4 s, stacking up to 5 times (30%). Tally (kept all match): hitting an enemy Voyager within 1 s after Slide Step gives 1 (once every 4 s), a Voyager takedown gives 3, up to 120. Each Tally gives +0.6 KIN and +0.4% attack speed. At 60 Tally, Right shots also deal 4% of the target's max health as true damage.",
+				"Q, Slide Step: dashes 2.8 m toward the cursor and reloads both guns: the next attack within 3 s fires both at once, with both guns' effects and +30% KIN bonus damage. Resets the attack timer. Cooldown 5 to 3 s.",
+				"W, Hot Mags: 5 s of +30 to 70% attack speed, and Strafe can fire while moving without slowing. Each hit takes 0.5 s off Slide Step's cooldown.",
+				"E, Pin Down: a heavy burst that hits the first enemy for 60 to 200 +50% bonus KIN kinetic damage and knocks them back 2.5 m. If they hit a wall they are stunned for 1.25 s and Strafe gains 1 Tally (once every 8 s).",
+				"R, Overclock: for 10 / 12 / 14 s both guns fire on every attack, Strafe gains 35 / 55 / 75 KIN and 20% move speed, and Slide Step's cooldown is halved and grants 1 s of camouflage.",
+				"Strafe has her own model, animations, portrait, ability icons, sounds and effects (orange Right tracers, cyan Left tracers), talents, a suggested build and bot play, and works online."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Lagrange: Transfer Orbit lands anywhere in a Mooring's sight",
 			"notes": [
 				"Transfer Orbit (R) aimed at one of your Moorings now lands exactly where you aim, anywhere inside that Mooring's 6 m sight radius, instead of always landing beside the buoy. Aiming past the edge lands on the edge. Aiming at an allied Voyager or tower still picks them, even when they stand inside a Mooring's sight.",

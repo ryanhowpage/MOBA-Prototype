@@ -71,8 +71,8 @@ slide_camo = 1
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
-display_name = "Twin Rhythm"
-description = "Right shots deal bonus KIN. Left shots shred Kinetic Resist. Earn Tally from attacks after Slide Step, pinning enemies to walls and Voyager takedowns. Tally permanently grants KIN and attack speed. At 60 Tally Right shots also deal true damage."
+display_name = "Twin Rhythm + Tally"
+description = "Attacks alternate guns, Right then Left. Right shots deal 15% KIN bonus kinetic damage. Left shots crack 6% Kinetic Resist for 4 s, stacking up to 5 times (30%). Tally, kept all match: hitting an enemy Voyager within 1 s after Slide Step gives 1 (once every 4 s), pinning an enemy into a wall with Pin Down gives 1 (once every 8 s) and a Voyager takedown gives 3, up to 120. Each Tally gives +0.6 KIN and +0.4% attack speed. At 60 Tally, Right shots also deal 4% of the target's max health as true damage."
 trigger = "always"
 effect = "twin_rhythm"
 right_kin = 0.15
@@ -173,9 +173,10 @@ title = "The Double Tap"
 champion_class = "Marksman"
 faction = "Drifter"
 color_mark = "chevrons"
-lore = "Strafe"
-backstory = "Strafe"
-description = "Strafe"
+lore = "A Drifter bounty hunter with two burst-fire SMGs who learned on the tugs that the one who stops moving gets shot. She keeps a tally scratched into her left grip for every job she has finished, and has never fought from the same spot twice."
+backstory = "Strafe grew up on Drifter tugs running contracts between the stations, and learned early that the one who stops moving gets shot. She works bounty jobs for whichever station pays on time, keeps a tally scratched into her left grip for every one she has finished, and has never fought from the same spot twice.\n\nKite says she taught Strafe to shoot on the run. Strafe says Kite is welcome to believe that. She is the free agent of the corridor, proof that the Relay rewards whoever keeps moving, and neither Halcyon nor Kestrel has been able to buy her for long."
+story_role = "The free agent"
+description = "Always-moving duelist marksman. Every attack is a three-round burst from one gun, Right then Left; Slide Step reloads both for a double shot, and a permanent Tally makes her the strongest late-game duelist on the roster. Shortest range and lowest health of any marksman: punish her early."
 max_hp = 570
 hp_per_level = 92
 hp_regen = 1.4
