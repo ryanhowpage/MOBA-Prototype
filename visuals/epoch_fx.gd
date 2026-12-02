@@ -140,9 +140,11 @@ static func strike(src, t, n: int, mult := 1.0, uid := 0) -> void:
 		var ring := AbilityFx.shock_ring(root, Vector3(0, 0.55 + 0.05 * i, 0), CYAN if i % 2 == 0 else IVORY,
 			(1.0 + 0.3 * i) * sc, 0.45 + 0.08 * i, 0.07)
 		ring.visible = false
+		var ring_ref: WeakRef = weakref(ring)
 		root.get_tree().create_timer(0.06 * i, false).timeout.connect(func() -> void:
-			if is_instance_valid(ring):
-				ring.visible = true)
+			var ring_now = ring_ref.get_ref()
+			if ring_now != null:
+				ring_now.visible = true)
 	# Shards of dial: ivory clock hands and cyan glass flung out.
 	var s := AbilityFx.motif_spec(rec, "burst", sc)
 	s["pos"] = Vector3(0, 1.1, 0)
@@ -401,9 +403,11 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 		label.position = Vector3(0, 2.3 * sc, 0)
 		a.add_child(label)
 		# A frozen frame: on, hold, gone. No fade, so it reads as a skipped tick.
+		var frame_ref: WeakRef = weakref(frame)
 		a.get_tree().create_timer(0.12, false).timeout.connect(func() -> void:
-			if is_instance_valid(frame):
-				frame.visible = false)
+			var frame_now = frame_ref.get_ref()
+			if frame_now != null:
+				frame_now.visible = false)
 		var lw := label.create_tween()
 		lw.tween_interval(0.18)
 		lw.tween_property(label, "modulate:a", 0.0, 0.25)
