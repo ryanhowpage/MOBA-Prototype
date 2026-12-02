@@ -168,6 +168,14 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		if a.kind == "seep":
 			ev["field_reach"] = a.field_reach
 		ev["rng"] = a.cast_range
+		if kind == "cast":
+			# The caster's own reach and width, talents included (puppets of
+			# other players don't know their talent picks): Wide Nozzle's
+			# foam cone, Witching Hour's Midnight telegraph. Additive keys.
+			if a.radius > 0.0:
+				ev["ar"] = a.radius
+			if a.width > 0.0:
+				ev["aw"] = a.width
 		if kind == "axe_drop_strike":
 			ev["width"] = a.rectangle_width
 		ev["dl"] = a.delay
