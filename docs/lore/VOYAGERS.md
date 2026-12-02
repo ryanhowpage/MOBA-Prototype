@@ -852,6 +852,10 @@ Burst mage who lets damage build. Second Hand sets a clock on the first enemy hi
 
 ## Bivouac, The Shelter Specialist
 
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Tank | Home | The camp at the Prime Gate | Base Camp (with Capcom); Patch Kit (with Drydock); First Night (with Astronaut) |
+
 Home sends Bivouac first wherever people will need somewhere to sleep. Bivouac came through the Prime Gate with one order: build a camp at the gate big enough for the crossing. Bivouac built it big enough for both stations.
 
 Protective tank. Bounce in to break up a dive, Patch the ally being focused, and Inflate a dome the whole team can fight from.
