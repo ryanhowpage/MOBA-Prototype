@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date": "2026-12-02", "title": "New Voyager: Strafe, the Double Tap", "notes": ["Drifter marksman with alternating guns and permanent Tally.", "Slide Step reloads both guns, Hot Mags powers up attacks, Pin Down fires through enemies, and Overclock temporarily fires both guns together."]},
+		{"date": "2026-12-02", "title": "New Voyager: Strafe, the Double Tap", "notes": ["Drifter marksman with alternating guns and permanent Tally.", "Slide Step reloads both guns, Hot Mags powers up attacks, Pin Down can stun enemies against walls, and Overclock temporarily fires both guns together."]},
 		{
 			"date": "2026-12-02",
 			"title": "Shear: Finishing Cut stuns, Breach Surge",
