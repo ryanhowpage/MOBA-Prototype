@@ -587,6 +587,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u.max_hp = r[5]
 		u.hp = r[4]
 		u.shield = r[7]
+		# Puppets never tick shield_time; keep it set while a shield is up so
+		# HUD checks that gate on it (ChampionPanel's health bar) show it.
+		u.shield_time = 1.0 if u.shield > 0.0 else 0.0
 		u.alive = flags & DedicatedServer.FLAG_ALIVE != 0
 		u.targetable = flags & DedicatedServer.FLAG_TARGETABLE != 0
 		u.stun_time = 1.0 if flags & DedicatedServer.FLAG_STUNNED else 0.0
