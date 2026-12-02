@@ -75,7 +75,10 @@ func _voyager(d: ChampionData, id: String) -> void:
 	await _wait(2.0)
 	_check(_heard.has("champions/%s_attack" % id), "%s's basic attack plays its own sound" % d.display_name)
 	_check("attack" in FxDirector.SOUND_KINDS, "the server sends Voyager attacks to clients for their sound")
-	_check(await _online_plays("attack", "champions/%s_attack" % id), "online, %s's basic attack plays its own sound" % d.display_name)
+	var attack_sounds := ["champions/%s_attack" % id]
+	if id == "strafe":
+		attack_sounds.append_array(["champions/strafe_attack_left", "champions/strafe_attack_both"])
+	_check(await _online_plays("attack", attack_sounds), "online, %s's basic attack plays its own sound" % d.display_name)
 	p.stop()
 	await _wait(0.4)
 	for k in p.ability_order:
@@ -109,13 +112,13 @@ func _voyager(d: ChampionData, id: String) -> void:
 		await _frames(3)
 		var want := "champions/%s_%s" % [id, k.to_lower()]
 		_check(ok and _heard.has(want), "%s %s (%s, %s) plays %s %s" % [d.display_name, k, a.display_name, a.kind, want, "" if ok else "(cast refused)"])
-		_check(await _online_plays("cast", want), "online, %s %s plays %s" % [d.display_name, k, want])
+		_check(await _online_plays("cast", [want]), "online, %s %s plays %s" % [d.display_name, k, want])
 		await _wait(0.4)
 
 
 ## Sends the last Game.fx `kind` event the way the server does and checks the
 ## client plays `want` for it.
-func _online_plays(kind: String, want: String) -> bool:
+func _online_plays(kind: String, sounds: Array) -> bool:
 	var found = null
 	for e in _events:
 		if e[0] == kind:
@@ -132,7 +135,7 @@ func _online_plays(kind: String, want: String) -> bool:
 	var back := FxDirector.decode(msg, func(i: int): return found[1] if i == 7 else null)
 	_heard.clear()
 	Audio.play_net_event(back)
-	return _heard.has(want)
+	return sounds.any(func(sound): return _heard.has(sound))
 
 
 func _put(u, at: Vector3) -> void:

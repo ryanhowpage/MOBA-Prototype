@@ -33,6 +33,13 @@ func _ready() -> void:
 	for k in c.ability_order:
 		c.ranks[k] = 1
 		c._refresh_ability(k)
+	var ward := Ward.new()
+	ward.configure(t.team, t, load("res://data/items/scout_ward.tres"))
+	var ward_hp := ward.hp
+	ward.take_damage(c.attack_damage, c)
+	StrafeKit.landed(c, ward, "R", true)
+	check(ward.hp == ward_hp - 1, "a true shot removes one ward hit point")
+	ward.free()
 	var first := shoot(c, t)
 	var second := shoot(c, t)
 	var third := shoot(c, t)
