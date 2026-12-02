@@ -16,6 +16,11 @@ extends Node3D
 ## fired from), so the late hit reads as the shot that was fired earlier.
 ## Online clients get a visual_only copy that only draws (the server deals
 ## the damage); DedicatedServer._collect_effects describes it as "dstrike".
+## Causality Loop replays are flagged `loop`: a LoopTally over each target
+## counts how many are still queued on it (synced as "loop" in "dstrike").
+
+## Group of unit strikes that replay a Causality Loop attack.
+const LOOP_GROUP := "loop_strikes"
 
 ## Seconds the node stays after landing so AbilityFx can draw the hit.
 const LINGER := 0.35
@@ -32,6 +37,8 @@ var delay := 1.0
 var ability: AbilityData = null
 ## Which effect recipe draws it (FxCatalog key); see Skillshot.fx_style.
 var fx_style := ""
+## A Causality Loop replay (ability kind "replay"): counted by LoopTally.
+var loop := false
 var visual_only := false
 var _time := 0.0
 var _landed := false
@@ -63,13 +70,29 @@ func setup_unit(c, t, dmg: float, kind: int, secs: float, a: AbilityData = null)
 	delay = secs
 	radius = 0.6
 	origin = c.global_position
+	loop = a != null and a.kind == "replay"
 
 
 func _ready() -> void:
 	if fx_style == "" and caster != null and ability != null:
 		fx_style = FxCatalog.key_for(caster, ability)
+	if loop and mode == "unit":
+		add_to_group(LOOP_GROUP)
+		if AbilityFx.enabled() and target != null and is_instance_valid(target):
+			LoopTally.track(target, fx_style)
 	if AbilityFx.enabled():
 		BeamFx.dress_delayed.call_deferred(self)
+
+
+## Causality Loop replays still waiting to land on `t`.
+static func queued_on(t) -> int:
+	if t == null or not is_instance_valid(t) or not t.is_inside_tree():
+		return 0
+	var n := 0
+	for s in t.get_tree().get_nodes_in_group(LOOP_GROUP):
+		if s.target == t and not s._landed and not s.is_queued_for_deletion():
+			n += 1
+	return n
 
 
 ## Seconds left before it lands (0 once it has).
@@ -88,6 +111,8 @@ func _process(delta: float) -> void:
 			return
 	if not _landed and _time >= delay:
 		_landed = true
+		if loop:
+			remove_from_group(LOOP_GROUP)
 		if AbilityFx.enabled():
 			BeamFx.delayed_land(self)
 		if not visual_only:

@@ -981,6 +981,7 @@ func _on_effects(effects: Array) -> void:
 				ds.radius = fx.get("r", 1.0)
 				ds.delay = fx.get("dl", 0.5)
 				ds.fx_style = fx.get("st", "")
+				ds.loop = fx.get("loop", false)
 				ds.visual_only = true
 				if ds.mode == "unit" and (ds.target == null or not is_instance_valid(ds.target)):
 					ds.free()
