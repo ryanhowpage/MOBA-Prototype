@@ -2592,6 +2592,15 @@ func _try_support() -> bool:
 					var t = _ally_in_trouble_anywhere(14.0, 0.7)
 					if t != null and _numbers_advantage_at(t.global_position) >= -1:
 						return champ.cast(k, t.global_position)
+					# Or drop right onto a low enemy Voyager inside one of its
+					# Moorings' sight (it lands anywhere in there), when the
+					# fight there isn't lost.
+					for e in _visible_enemies():
+						if e.is_champion and e.hp < e.max_hp * 0.4 \
+								and Game.flat_dist(e.global_position, champ.global_position) >= 14.0 \
+								and OrbitKit.mooring_covering(champ, e.global_position) != null \
+								and _numbers_advantage_at(e.global_position) >= 0:
+							return champ.cast(k, e.global_position)
 			"ally_shield":
 				var t = _shield_target(maxf(a.cast_range, a.ally_radius))
 				if t != null:

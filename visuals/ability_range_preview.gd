@@ -65,11 +65,37 @@ func _build() -> void:
 		var edge := _ring(a.radius, COL_EDGE, 0.04)
 		edge.position = disc.position
 		_shape.add_child(edge)
+	elif a.kind == "transfer_orbit":
+		_mooring_rings()
+		var land := _ring(a.radius, COL_EDGE, 0.04)
+		_shape.add_child(land)
 	elif a.kind in SELF_KINDS or reach <= 0.0:
 		var r := a.ally_radius if a.ally_radius > 0.0 else a.radius
 		if r > 0.0:
 			_shape.add_child(_disc(r))
 			_shape.add_child(_ring(r, COL_EDGE, 0.04))
+
+
+## Transfer Orbit: each of the Voyager's Moorings gets a filled circle of its
+## sight radius, where the ultimate can land anywhere. Drawn in world space
+## (the buoys don't move). Online the client's puppet buoys carry no owner,
+## so a buoy of the Voyager's team with no owner counts as its own.
+func _mooring_rings() -> void:
+	var holder := Node3D.new()
+	holder.top_level = true
+	add_child(holder)
+	for u in Game.units:
+		if not is_instance_valid(u) or not u is MooringBuoy or not u.alive or u.team != champ.team:
+			continue
+		if u.owner_champ != null and u.owner_champ != champ:
+			continue
+		var at := Vector3(u.global_position.x, 0.04, u.global_position.z)
+		var disc := _disc(u.sight_radius)
+		disc.position = at
+		holder.add_child(disc)
+		var edge := _ring(u.sight_radius, COL_EDGE, 0.05)
+		edge.position = at
+		holder.add_child(edge)
 
 
 func _ring(r: float, c: Color, thick: float) -> MeshInstance3D:
