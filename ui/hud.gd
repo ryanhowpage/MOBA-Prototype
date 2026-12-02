@@ -36,7 +36,7 @@ var _scores: Scoreboard
 var _respawn: Label
 ## Pair synergies of the player's champion: lit while active.
 var _bonds: BondBar
-var _combo_flash := 0.0
+var _combo_flashes := {}
 ## Combo hits seen so far per bond name, to call out new ones.
 var _bond_fires := {}
 var _post_game: PostGameScreen
@@ -535,16 +535,19 @@ func _update_bonds(delta: float) -> void:
 		rows = Game.synergies.hud_rows(champ)
 	elif champ != null and is_instance_valid(champ) and champ.get("bond_rows") is Array:
 		rows = champ.bond_rows
-	_combo_flash = maxf(0.0, _combo_flash - delta)
+	for bond_name in _combo_flashes.keys():
+		_combo_flashes[bond_name] -= delta
+		if _combo_flashes[bond_name] <= 0.0:
+			_combo_flashes.erase(bond_name)
 	for r in rows:
 		var fires: int = int(r[3])
 		var seen: int = _bond_fires.get(r[0], -1)
 		_bond_fires[r[0]] = fires
 		if seen >= 0 and fires > seen:
-			_combo_flash = 1.2
+			_combo_flashes[r[0]] = 1.2
 			notice("%s!" % r[0], BondBar.GOLD)
 			Audio.play_ui("ui_confirm", -4.0)
-	_bonds.show_rows(rows, _combo_flash)
+	_bonds.show_rows(rows, _combo_flashes)
 
 
 ## Opens the ping wheel around screen point `at`.
