@@ -437,6 +437,8 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
 
 
+On DEV, Wane’s Lightless Bolt reaches 13.5 m and flies at 22.5 m/s.
+
 On DEV, Monolith’s Event Horizon slows enemies within 2.5 m by 10%, gaining 5 percentage points each second up to 25%. Leaving the aura resets it. Gravity Hook keeps its 30% slow for 1 s and has a 16 s base cooldown. At level 20, Deep Hook extends its range to 8 m, or Tidal Lock stuns the Voyager it catches for 0.5 s.
 
 **Nebula-Touched (update package).** Wane, Vigil, Hush, Spall and Crucible are touched by the nebula itself, and each brings a new kind of effect:
