@@ -808,7 +808,7 @@ func play_net_event(ev: Dictionary) -> void:
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
 		"ability_hit":
-			if ev.get("st") == "hush:E_hit":
+			if ev.get("st") == "hush:E_hit" and _heard(u):
 				play_at("champions/hush_e_hit", pos)
 		"parried", "landed":
 			play_duel_event(ev.get("e", ""), u, pos)
