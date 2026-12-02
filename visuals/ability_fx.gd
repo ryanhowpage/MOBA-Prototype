@@ -161,6 +161,19 @@ static func rim_for(a) -> Array:
 	return [DAMAGE_EDGE, 0]
 
 
+## Online: gives a puppet zone's stand-in ability `a` the fields that make
+## rim_for pick rim style `style` (1 hazard dashes, 2 slow dots, 0 solid).
+## Visual only: puppet zones never apply them.
+static func apply_rim(a, style: int) -> void:
+	if a == null:
+		return
+	match style:
+		1:
+			a.stun_duration = maxf(a.stun_duration, 1.0)
+		2:
+			a.slow_pct = maxf(a.slow_pct, 0.1)
+
+
 ## Marks a ground decal with its caster's team band (pulsing with ticks when
 ## hostile) and the rim for what ability `a` does.
 static func mark_zone(m: ShaderMaterial, team: int, a) -> void:
@@ -862,6 +875,18 @@ static func latch(ev: Dictionary) -> void:
 
 
 
+## Burst Seal's foam cone as (length, width). The cast event's reach and
+## width come first: a remote puppet's abilities lack its talents (Wide Nozzle).
+static func bivouac_q_size(ev: Dictionary, a) -> Vector2:
+	var length := float(ev.get("rng", 0.0))
+	if length <= 0.0:
+		length = a.cast_range if a != null and float(a.cast_range) > 0.0 else BivouacFx.Q_LENGTH
+	var width := float(ev.get("aw", 0.0))
+	if width <= 0.0:
+		width = a.width if a != null and float(a.width) > 0.0 else BivouacFx.Q_WIDTH
+	return Vector2(length, width)
+
+
 ## Bivouac's casts (visuals/bivouac_fx.gd): Burst Seal's foam line, Bounce's
 ## puff, landing marker and landing shockwave, Inflate's ripcord and dome.
 static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
@@ -870,12 +895,14 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 	var a = _ability_of(u, str(ev.get("st", "")).get_slice(":", 1))
 	match ev.get("st", ""):
 		"bivouac:Q":
-			var length: float = a.cast_range if a != null and float(a.cast_range) > 0.0 else BivouacFx.Q_LENGTH
-			var width: float = a.width if a != null and float(a.width) > 0.0 else BivouacFx.Q_WIDTH
+			var size := bivouac_q_size(ev, a)
+			var length: float = size.x
+			var width: float = size.y
 			if a != null and a.projectile_windup > 0.0:
 				var dir := AbilityRunner.cast_direction(u, aim)
+				var broken := AbilityRunner.watch_windup(u)
 				u.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
-					if is_instance_valid(u) and u.is_inside_tree() and u.alive:
+					if not broken[0] and not AbilityRunner.windup_broken(u):
 						BivouacFx.foam_stream(u, u.global_position + dir, rec, length, width))
 			else:
 				BivouacFx.foam_stream(u, aim, rec, length, width)
@@ -1145,6 +1172,10 @@ static func area_land(area) -> void:
 			return
 		"summit:R":
 			summit_peak_land(area)
+			return
+		"bivouac:E":
+			# Bounce's own landing shockwave, only when the hop really lands.
+			BivouacFx.landing_shock(area.global_position, FxCatalog.recipe("bivouac:E"), area.radius)
 			return
 	var rec := FxCatalog.recipe(area.fx_style, "area")
 	var r: float = area.radius
