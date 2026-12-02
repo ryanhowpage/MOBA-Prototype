@@ -93,12 +93,18 @@ func shown_up(team: int) -> bool:
 	var now: float = Game.match_time
 	if _spot_seen(team):
 		var up := _really_up()
-		if data == null and not up and _seen_up[team] and _seen_at[team] >= now - 1.0:
+		if data == null and not up and _seen_up[team] and _seen_at[team] >= 0.0 and _seen_at[team] >= now - 1.0:
 			# Online: we just watched it go down, so we know when it's back.
 			known_spawn_at[team] = now + respawn_s
 		_seen_up[team] = up
 		_seen_at[team] = now
 		return up
+	return _believed_up(team, now)
+
+
+## What `team` believes about the camp while it can't see the spot: empty
+## until a respawn it knows about, then back; otherwise what it last saw.
+func _believed_up(team: int, now: float) -> bool:
 	var at: float = known_spawn_at[team]
 	if at > now:
 		return false
@@ -187,5 +193,11 @@ func _note_cleared(m, killer) -> void:
 	if killer != null and is_instance_valid(killer):
 		killer_team = killer.team
 	for t in Game.teams():
+		var knows: bool = t == killer_team or Game.can_see(t, m)
+		if not knows and t < _seen_up.size():
+			# A team that missed the clear keeps believing what it believed
+			# (shown_up), so its minimap icon doesn't flip and leak the clear.
+			_seen_up[t] = _believed_up(t, Game.match_time)
+			_seen_at[t] = Game.match_time
 		# A team that missed it loses whatever it thought it knew.
-		known_spawn_at[t] = back if t == killer_team or Game.can_see(t, m) else -1.0
+		known_spawn_at[t] = back if knows else -1.0

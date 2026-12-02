@@ -246,8 +246,9 @@ func _process(delta: float) -> void:
 			u.global_position = t
 		else:
 			u.global_position = u.global_position.lerp(t, k)
-		if u is Ward or u is ScanProbe:
-			# Puppets don't simulate: count their time bars down here.
+		if u is Ward or (u is ScanProbe and u.sight_radius > 0.0):
+			# Puppets don't simulate: count their time bars down here (a probe
+			# only once armed, which the server flags; it keeps its life until).
 			u.life = maxf(0.0, u.life - delta)
 		elif u is Champion and u.recall_left > 0.0:
 			# Puppets don't simulate: count recall down here between updates,

@@ -207,6 +207,19 @@ func _run() -> void:
 		Game.vision.rebuild()
 		await _frames(2)
 		_check(not camp.shown_up(Game.TEAM_BLUE), "and stays empty after blue walks away")
+		# Blue knows the respawn time and stays in fog past it: its icon
+		# refills; red clearing the new spawn in fog must not empty it again.
+		camp.known_spawn_at[Game.TEAM_BLUE] = Game.match_time + 1.0
+		Game.match_time += 2.0
+		camp._spawn()
+		await _frames(2)
+		_check(camp.shown_up(Game.TEAM_BLUE), "blue's icon refills at the respawn it knows about")
+		for m in camp.monsters.duplicate():
+			if is_instance_valid(m) and m.alive:
+				m.take_damage(999999.0, foe, Unit.DMG_TRUE)
+		await _frames(2)
+		_check(not camp.is_alive() and camp.shown_up(Game.TEAM_BLUE),
+			"red clearing the respawned camp in fog doesn't empty blue's icon")
 
 	print("\n== Online: a homing hop fired from fog")
 	_put(me, near)
