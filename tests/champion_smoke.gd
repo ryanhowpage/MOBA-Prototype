@@ -420,6 +420,11 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		p.hp = p.max_hp * 0.5
 	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana, "hp": p.hp}
 	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
+	if pd.effect == "residue":
+		p.zerus.make_field(p, p.base_abilities.Q.at_rank(1), enemy.global_position)
+		await _wait(1.2)
+		_check(p.zerus.stacks(enemy) > 0, label + ": staying in dust adds Residue")
+		return
 	match pd.trigger:
 		"attack_count":
 			for i in pd.count:
@@ -1102,6 +1107,16 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		refund = p.data.passive.amount_for(p)
 	_check(p.cooldowns[a.key] > 0.0 and absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": cooldown starts, mana spent")
 	match a.kind:
+		"dust_bank":
+			await _wait(a.delay + 0.1)
+			_check(not p.zerus.fields.is_empty() and enemy.hp < hp_before, label + ": delayed bank hits and persists")
+		"veil_ring":
+			_check(p.zerus.fields.back().a.kind == "veil_ring", label + ": ring persists")
+		"inversion":
+			_check(p.zerus.fields.is_empty(), label + ": nearby fields collapse")
+		"phase_change":
+			await _wait(a.delay + 0.1)
+			_check(p.zerus_form == "condensed" and p.abilities.Q.kind == "wick", label + ": switches the active kit")
 		"skillshot", "area", "engage_dash", "pin_shot", "pin_down":
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false

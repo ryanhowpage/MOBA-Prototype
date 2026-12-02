@@ -110,7 +110,9 @@ func _voyager(d: ChampionData, id: String) -> void:
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
 			p.release_charge(aim)
 		await _frames(3)
-		var want := "champions/%s_%s" % [id, k.to_lower()]
+		if a.kind == "phase_change":
+			await _wait(a.delay + 0.1)
+		var want := "champions/%s_%s" % [id, Audio.form_slot(p, k.to_lower())]
 		_check(ok and _heard.has(want), "%s %s (%s, %s) plays %s %s" % [d.display_name, k, a.display_name, a.kind, want, "" if ok else "(cast refused)"])
 		_check(await _online_plays("cast", [want]), "online, %s %s plays %s" % [d.display_name, k, want])
 		await _wait(0.4)

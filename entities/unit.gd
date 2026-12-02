@@ -715,18 +715,7 @@ func _tick_burn(delta: float) -> void:
 		take_damage(amount, src, burn_damage_type)
 
 
-func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
-	if not alive or in_stasis():
-		return 0.0
-	var crit_kind := Unit.pending_crit
-	var src = source if (source != null and is_instance_valid(source)) else null
-	if parry_time > 0.0 and src != null and src.team != team and (src.is_champion or src.is_pet) and not _taking_redirect:
-		# Parried: the hit is blocked and its source stunned.
-		parry_time = 0.0
-		src.apply_stun(parry_stun)
-		src.mark_cc(self, parry_stun, true)
-		Game.emit_fx("parried", self, src.global_position, {"source": self, "ability": parry_ability})
-		return 0.0
+func _modified_damage(amount: float, src) -> float:
 	if src != null and not _taking_redirect:
 		amount *= src.outgoing_damage_mult(self)
 	# Jammer: a jammed source deals less, a jammed target takes more.
@@ -739,15 +728,55 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		amount *= 1.0 - damage_cut
 	if passive_damage_cut > 0.0:
 		amount *= 1.0 - passive_damage_cut
-	if guard_time > 0.0 and not _taking_redirect and guard_by != null and is_instance_valid(guard_by) \
-			and guard_by != self and guard_by.alive and not guard_by.in_stasis():
+	return amount
+
+
+func can_parry_hit(src) -> bool:
+	return parry_time > 0.0 and src != null and src.team != team and (src.is_champion or src.is_pet) and not _taking_redirect
+
+
+func _guard_active() -> bool:
+	return guard_time > 0.0 and not _taking_redirect and guard_by != null and is_instance_valid(guard_by) \
+			and guard_by != self and guard_by.alive and not guard_by.in_stasis()
+
+
+func _split_active() -> bool:
+	return split_time > 0.0 and not _taking_redirect and split_with != null and is_instance_valid(split_with) \
+			and split_with != self and split_with.alive and not split_with.in_stasis()
+
+
+## Current damage to this unit before shields, without applying combat effects.
+func preview_damage(amount: float, src: Unit, kind: int) -> float:
+	if not alive or in_stasis() or can_parry_hit(src):
+		return 0.0
+	amount = _modified_damage(amount, src)
+	if _guard_active():
+		amount *= 1.0 - guard_share
+	if _split_active():
+		amount *= 1.0 - split_share
+	return src.damage_after_resist(amount, self, kind)
+
+
+func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
+	if not alive or in_stasis():
+		return 0.0
+	var crit_kind := Unit.pending_crit
+	var src = source if (source != null and is_instance_valid(source)) else null
+	if can_parry_hit(src):
+		# Parried: the hit is blocked and its source stunned.
+		parry_time = 0.0
+		src.apply_stun(parry_stun)
+		src.mark_cc(self, parry_stun, true)
+		Game.emit_fx("parried", self, src.global_position, {"source": self, "ability": parry_ability})
+		return 0.0
+	amount = _modified_damage(amount, src)
+	if _guard_active():
 		var moved := amount * guard_share
 		amount -= moved
 		guard_by._taking_redirect = true
 		guard_by.take_damage(moved, source, kind)
 		guard_by._taking_redirect = false
-	if split_time > 0.0 and not _taking_redirect and split_with != null and is_instance_valid(split_with) \
-			and split_with != self and split_with.alive and not split_with.in_stasis():
+	if _split_active():
 		# Quantum Pair: the other end takes its share (after its own resists).
 		var shared := amount * split_share
 		amount -= shared

@@ -369,6 +369,28 @@ func champion_sound(champ, slot: String) -> String:
 	return name if _sfx(name) != null else ""
 
 
+## Form Voyagers (Zerus): the sound slot for `slot` in the unit's current
+## form. Zerus's `zerus_form` is "shroud" or "condensed" (online puppets
+## carry it too). In Condensed Form q/w/e play cq/cw/ce and the basic attack
+## plays attack_condensed; R plays r_condense or r_release by the form Zerus
+## is switching INTO, so the form must be set before the cast fx fires.
+## Shroud Form and every other Voyager keep the plain slot.
+func form_slot(unit, slot: String) -> String:
+	if unit == null or not is_instance_valid(unit) or not ("zerus_form" in unit):
+		return slot
+	if unit.get("zerus") == null and unit is Champion:
+		return slot
+	var condensed := str(unit.get("zerus_form")) == "condensed"
+	match slot:
+		"q", "w", "e":
+			return "c" + slot if condensed else slot
+		"r":
+			return "r_condense" if condensed else "r_release"
+		"attack":
+			return "attack_condensed" if condensed else slot
+	return slot
+
+
 ## A jungle creature's own sound for `slot` ("attack", "hit", "aggro",
 ## "death", "spawn", ...), or "" if it has none (the caller falls back to
 ## the generic sound): the Relay Prime camps' "monsters/<model>_<slot>"
@@ -506,7 +528,11 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_camp_event(kind, unit, pos)
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
-			play_passive(unit, pe, pos)
+			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.champion_id(unit), "pe": pe}):
+				if _heard(info.get("target")):
+					play_at("champions/zerus_passive_" + pe, pos)
+			else:
+				play_passive(unit, pe, pos)
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
@@ -628,7 +654,7 @@ func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
 func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
-	var own := champion_sound(unit, key.to_lower())
+	var own := champion_sound(unit, form_slot(unit, key.to_lower()))
 	if own == "champions/monolith_w":
 		play_at(champion_sound(unit, "w_speed"), pos)
 	if own != "":
@@ -733,7 +759,9 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
 	else:
 		var generic := "attack_ranged" if ranged else "attack_melee"
-		var own := champion_sound(unit, "attack")
+		var own := champion_sound(unit, form_slot(unit, "attack"))
+		if own == "":
+			own = champion_sound(unit, "attack")
 		# Dual-wielders (Strafe): the Left gun and both-guns bursts have their
 		# own files; the Right gun is the plain attack sound.
 		var hand := {"L": "attack_left", "both": "attack_both"}.get(gun, "") as String
@@ -773,6 +801,9 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 ## casts or Voyager attacks at all.
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
+		return
+	if ZerusFx.is_target_passive(ev):
+		play_at("champions/zerus_passive_" + str(ev.pe), Vector3(ev.x, 0.0, ev.z))
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
 		# The server checked visibility at the well. The caster may have no local puppet.

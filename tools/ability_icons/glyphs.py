@@ -1316,6 +1316,62 @@ GLYPHS.update({
   + L('<path d="M29,40 L23,29 M20,23 L15,14"/>', 3, CYAN),
 })
 
+
+# Zerus: Drifter Shroud skimmer. Shroud Form (Q/W/E) is soft dust clouds and
+# rings; Condensed Form (CQ/CW/CE) is black glass with violet light. GLASS is
+# a faceted crystal; PUFF a heavy dust cloud.
+GLASS = "M0,-30 L16,-12 L12,22 L0,32 L-12,22 L-16,-12 Z"
+PUFF = "M34,78 A12,12 0 0 1 38,56 A20,20 0 0 1 72,40 A17,17 0 0 1 96,60 A10,10 0 0 1 94,78 Z"
+GLYPHS.update({
+# Residue: a cluster of six dust motes circling a mark, two of them lit.
+"zerus_passive":
+  HALO(64, 64, 18) + S('<circle cx="64" cy="64" r="9"/>', 3) + RING(64, 64, 32, 1.4, "ACC", "2 6")
+  + "".join(DOT(round(64 + 32 * __import__("math").cos(i * 1.047 - 1.57), 1), round(64 + 32 * __import__("math").sin(i * 1.047 - 1.57), 1),
+                6 if i < 2 else 4.5, "WHT" if i < 2 else "ACC") for i in range(6)),
+# Dust Bank: a heavy cloud settling on the ground, dust falling out of it.
+"zerus_q":
+  S(f'<path d="{PUFF}"/>', 3.4) + ZONE(64, 102, 40, 10)
+  + DOT(48, 90, 2.4, "ACC") + DOT(64, 94, 2.8) + DOT(80, 88, 2.2, "ACC") + DOT(56, 84, 1.8)
+  + L('<path d="M48,52 Q56,44 66,46"/>', 2.2),
+# Veil Ring: a dotted dust ring; an arrow crossing its edge sparks.
+"zerus_w":
+  RING(64, 66, 38, 3, "ACC", "3 6") + RING(64, 66, 30, 1.2, "WHT", "1 7")
+  + arrow(20, 30, 50, 50, 3, "WHT", 8) + F(star(54, 34, 10, 3.4, 4), "ACC")
+  + S('<circle cx="76" cy="76" r="8"/>', 2.6),
+# Inversion: arrows from every side pointing into a collapsing centre.
+"zerus_e":
+  HALO(64, 64, 20) + S('<circle cx="64" cy="64" r="10"/>', 3) + RING(64, 64, 46, 1.6, "ACC", "4 5")
+  + arrow(64, 16, 64, 44, 3, "WHT", 8) + arrow(64, 112, 64, 84, 3, "WHT", 8)
+  + arrow(16, 64, 44, 64, 3, "ACC", 8) + arrow(112, 64, 84, 64, 3, "ACC", 8),
+# Wick: a glowing thread from a glass forearm blade to a target, beads on it.
+"zerus_cq":
+  S(f'<path d="{GLASS}" transform="translate(30,88) rotate(55) scale(0.75)"/>', 3)
+  + L('<path d="M44,80 Q70,58 94,40"/>', 2.4, "ACC")
+  + DOT(58, 70, 3.2) + DOT(72, 60, 3.2, "ACC") + DOT(84, 50, 3.2)
+  + S('<circle cx="100" cy="34" r="11"/>', 3) + RING(100, 34, 18, 1.4, "ACC", "2 4"),
+# Seep: Zerus as a dust streak running between two fields.
+"zerus_cw":
+  RING(26, 92, 14, 2, "ACC", "2 4") + RING(102, 36, 14, 2, "ACC", "2 4")
+  + DOT(26, 92, 5, "ACC") + DOT(102, 36, 5)
+  + L('<path d="M36,82 L92,44"/>', 6, "ACC") + L('<path d="M40,84 L94,48 M34,78 L88,40"/>', 1.6)
+  + DOT(50, 78, 1.8) + DOT(62, 64, 2.2, "ACC") + DOT(80, 60, 1.6),
+# Crystallize: a black-glass crystal cracking open, shards flying off.
+"zerus_ce":
+  HALO(64, 64, 26) + S(f'<path d="{GLASS}" transform="translate(64,64) scale(1.3)"/>', 3.6)
+  + L('<path d="M64,30 L58,52 L70,62 L60,84 M58,52 L46,58 M70,62 L82,58"/>', 2.4)
+  + F(f'<path d="{SHARD}" transform="translate(100,32) rotate(40) scale(0.6)"/>', "ACC")
+  + F(f'<path d="{SHARD}" transform="translate(26,36) rotate(-40) scale(0.55)"/>', "WHT")
+  + F(f'<path d="{SHARD}" transform="translate(104,96) rotate(130) scale(0.5)"/>', "WHT"),
+# Phase Change: half dust cloud, half faceted crystal, split down the middle.
+"zerus_r":
+  HALO(64, 64, 40)
+  + S('<path d="M64,26 A14,14 0 0 0 42,40 A16,16 0 0 0 34,66 A14,14 0 0 0 40,92 A13,13 0 0 0 64,104 Z"/>', 3)
+  + S('<path d="M64,26 L92,52 L86,92 L64,104 Z"/>', 3)
+  + L('<path d="M64,34 L80,56 L76,88 M64,60 L86,56"/>', 1.8)
+  + L('<path d="M64,18 L64,110"/>', 2.6, "WHT")
+  + DOT(30, 40, 2.4, "ACC") + DOT(24, 58, 1.8) + DOT(28, 92, 2, "ACC"),
+})
+
 # Bivouac (Home): shelter specialist; cream canvas, safety-orange seal tape.
 TAPE = "#FF8A3D"
 GAUGE_OK = "#6FE39A"
