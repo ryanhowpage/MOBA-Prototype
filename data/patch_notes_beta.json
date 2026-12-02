@@ -3,6 +3,17 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "New Voyager: Epoch, The Master Clock (Mage, Home)",
+			"notes": [
+				"Strike the Hour sets clocks that strike for energy damage per chime.",
+				"Second Hand hits the first enemy and starts or extends a clock.",
+				"Wind Up damages enemies in a zone and adds time and a chime to existing clocks.",
+				"Leap Second blinks Epoch up to 5 m.",
+				"Midnight makes nearby clocks strike after 1 s at increased strength."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Lagrange: Transfer Orbit lands anywhere in a Mooring's sight",
 			"notes": [
 				"Transfer Orbit (R) aimed at one of your Moorings now lands exactly where you aim, anywhere inside that Mooring's 6 m sight radius, instead of always landing beside the buoy. Aiming past the edge lands on the edge. Aiming at an allied Voyager or tower still picks them, even when they stand inside a Mooring's sight.",

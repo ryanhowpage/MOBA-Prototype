@@ -284,6 +284,7 @@ extends Resource
 ##             `width` of the path once for `damage` (Redshift's Slip).
 ## image_swap: swaps places with the caster's afterimage (entities/
 ##             afterimage.gd); needs one standing (Redshift's Recall Image).
+## midnight: after delay, the caster strikes each of its clocks within radius.
 ## target_shot: a homing shot at the enemy Voyager nearest the cursor within cast_range.
 ## light_delay: marks the enemy Voyager nearest the cursor within cast_range
 ##             for `delay` seconds (a Construct "delay"); then the caster
@@ -339,7 +340,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "midnight") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -884,6 +885,12 @@ extends Resource
 
 @export_group("Ranks")
 ## Added per rank above 1. Leave at 0 for values that don't change.
+## Time and chimes added on repeat hits to a clock owned by this caster.
+@export var clock_extend := 0.0
+@export var clock_chimes := 0
+## Midnight multiplies each clock's normal damage at detonation.
+@export var strike_mult := 1.0
+@export var strike_mult_per_rank := 0.0
 @export var damage_per_rank := 0.0
 ## Negative shortens the cooldown at higher ranks.
 @export var cooldown_per_rank := 0.0
@@ -1004,6 +1011,7 @@ func damage_type_name() -> String:
 func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	var c: AbilityData = duplicate()
 	var n := float(maxi(r, 1) - 1)
+	c.strike_mult = strike_mult + strike_mult_per_rank * n
 	c.damage = damage + damage_per_rank * n
 	c.cooldown = maxf(0.0, cooldown + cooldown_per_rank * n)
 	c.mana_cost = maxf(0.0, mana_cost + mana_cost_per_rank * n)

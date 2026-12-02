@@ -152,7 +152,7 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"channel_beam": "cast_area", "replay": "cast_haste", "dual_stance": "cast_haste",
 	# Sable, Ferrite and Redshift.
 	"mark_step": "cast_blink", "nightfall": "cast_area", "rail_slide": "cast_engage_dash",
-	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "light_delay": "cast_field"}
+	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "midnight": "cast_field", "light_delay": "cast_field"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -504,7 +504,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_camp_event(kind, unit, pos)
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
-			play_passive(unit, pe, pos)
+			play_passive(unit, pe, pos, info)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(kind, unit, pos)
 		"parried", "landed":
@@ -640,11 +640,16 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 ## A passive firing on `unit`: its own sound for effect `pe`
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
-func play_passive(unit, pe: String, pos: Vector3) -> void:
+func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	var own := ""
-	if pe.begins_with("horizon_tick_"):
+	if pe == "strike" and FxCatalog.champion_id(unit) == "epoch":
+		var slot := "r_strike" if float(info.get("mult", 1.0)) > 1.0 else "passive_strike_%d" % int(info.get("n", 1))
+		own = champion_sound(unit, slot)
+		if own == "":
+			own = champion_sound(unit, "passive_strike")
+	elif pe.begins_with("horizon_tick_"):
 		own = champion_sound(unit, pe)
 	elif pe != "":
 		own = champion_sound(unit, "passive_" + pe)
@@ -787,7 +792,7 @@ func play_net_event(ev: Dictionary) -> void:
 			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
 			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)))
 		"passive":
-			play_passive(u, str(ev.get("pe", "")), pos)
+			play_passive(u, str(ev.get("pe", "")), pos, ev)
 		"monolith_cue":
 			play_monolith_cue(u, str(ev.get("st", "")), pos)
 		"hooked":

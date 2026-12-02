@@ -808,6 +808,8 @@ func _is_backline(u) -> bool:
 
 ## A dash or blink it can cast right now, or null.
 func _gap_closer() -> AbilityData:
+	if champ.data.passive != null and champ.data.passive.effect == "clock":
+		return null
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
 		if a.kind in ["dash", "blink"] and not a.backward and champ.can_cast(k):
@@ -1520,6 +1522,9 @@ func _try_healing_dash() -> bool:
 
 func _try_abilities(hp_ratio: float) -> bool:
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
+	var clock_mage: bool = champ.data.passive != null and champ.data.passive.effect == "clock"
+	if clock_mage and champ.can_cast("E") and (hp_ratio < 0.35 or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.5)):
+		return _leap_away(enemy)
 	for k in champ.ability_order:
 		if not champ.can_cast(k):
 			continue
@@ -1529,7 +1534,12 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if dist <= a.cast_range:
 					var lead := dist / maxf(a.speed, 0.1)
 					return champ.cast(k, _predict(lead))
+			"midnight":
+				if champ.clocks != null and champ.clocks.wants_midnight(champ, a):
+					return champ.cast(k, champ.global_position)
 			"area":
+				if a.clock_chimes > 0 and _enemies_near(enemy.global_position, a.radius) < 2 and not (enemy.is_champion and champ.clocks != null and champ.clocks.active.has(enemy)):
+					continue
 				if a.slow_field_duration > 0.0 and a.cast_range <= 0.0:
 					if Game.flat_dist(champ.global_position, _predict(a.delay)) <= a.radius + enemy.radius:
 						return champ.cast(k, champ.global_position)
@@ -2015,6 +2025,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if dist <= a.radius + enemy.radius - 0.3:
 					return champ.cast(k, champ.global_position)
 			"dash", "blink":
+				if clock_mage:
+					continue
 				# Close the gap on an enemy Voyager just out of reach, when healthy
 				# and the fight there looks good (it also escapes with these: _retreat).
 				var reach: float = champ.attack_range + champ.radius + enemy.radius
@@ -3415,11 +3427,31 @@ func _predict(seconds: float) -> Vector3:
 	return Game.clamp_to_map(p)
 
 
+## Leap Second is defensive. Check the actual landing point against visible
+## enemies so escaping one diver cannot blink Epoch into another.
+func _leap_away(threat) -> bool:
+	var origin: Vector3 = champ.global_position
+	var direction: Vector3 = threat.global_position.direction_to(origin)
+	if direction.is_zero_approx():
+		direction = origin.direction_to(champ.spawn_point)
+	var dest := Game.clamp_near(origin, origin + direction * champ.abilities.E.cast_range)
+	if Game.flat_dist(dest, threat.global_position) <= Game.flat_dist(origin, threat.global_position) or _in_enemy_tower_range(dest, 0.0):
+		return false
+	for other in _visible_enemies():
+		if other.is_champion and other != threat and Game.flat_dist(dest, other.global_position) <= other.attack_range and Game.flat_dist(dest, other.global_position) < Game.flat_dist(origin, other.global_position):
+			return false
+	return champ.cast("E", dest)
+
+
 func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
 		if a.kind in ["dash", "blink", "slip"] and champ.can_cast(k):
+			if champ.data.passive != null and champ.data.passive.effect == "clock":
+				if _enemy_valid() and _leap_away(enemy):
+					return
+				continue
 			# A backward dash (Step Back, Recoil) goes away from its aim.
 			champ.cast(k, champ.global_position * 2.0 - home if a.backward else home)
 			return

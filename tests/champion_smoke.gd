@@ -435,7 +435,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				p._release_attack(enemy)
 			await _wait(0.3)
 		"ability_hit":
-			p.on_ability_hit(enemy)
+			if pd.effect == "clock":
+				AbilityRunner.hit(p, enemy, 1.0, p.abilities["Q"])
+			else:
+				p.on_ability_hit(enemy)
 		"ability_cast":
 			p._passive_event("ability_cast", null)
 		"support_or_damage":
@@ -772,6 +775,8 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 				# One charge per gap: an instant second hit adds nothing.
 				p.on_ability_hit(enemy)
 				_check(p.passive_stacks == 1, label + ": a second hit inside the gap adds no charge")
+		"clock":
+			ok = p.clocks != null and p.clocks.active.has(enemy)
 		"season":
 			# Day and Night: some ability has a Night version.
 			ok = p.abilities.values().any(func(ab): return ab.night_variant != null) and p.stance_name() in ["day", "night"]
@@ -1059,6 +1064,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		# Align fires the planets already out: give the ally two to fire.
 		PlanetOrbiter.grant(p, ally, 2, 5.0)
 		await _wait(0.3)
+	if a.kind == "midnight":
+		AbilityRunner.hit(p, enemy, 1.0, p.abilities["Q"])
 	var mana_before: float = p.mana
 	var hp_before: float = enemy.hp
 	var ally_hp_before: float = ally.hp
@@ -1098,6 +1105,9 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		refund = p.data.passive.amount_for(p)
 	_check(p.cooldowns[a.key] > 0.0 and absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": cooldown starts, mana spent")
 	match a.kind:
+		"midnight":
+			await _wait(a.delay + 0.2)
+			_check(enemy.hp < hp_before and not p.clocks.active.has(enemy), label + ": a clock strikes on delay")
 		"skillshot", "area", "engage_dash", "pin_shot":
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false

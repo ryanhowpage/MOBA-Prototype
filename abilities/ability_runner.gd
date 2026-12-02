@@ -72,6 +72,11 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 			target.mark_cc(src, a.slow_duration, false)
 		elif a.root_duration > 0.0 and a.kind != "shield":
 			target.mark_cc(src, a.root_duration, false)
+	if a != null and a.clock_extend > 0.0 and src is Champion and not src.puppet and target.alive and (target.is_champion or target.is_monster or target is Minion):
+		if src.data.passive != null and src.data.passive.effect == "clock":
+			if src.clocks == null:
+				src.clocks = ClockMarks.new()
+			src.clocks.mark(src, target, a)
 	notify_hit(src, target)
 
 
@@ -627,6 +632,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	caster.face_point(origin + dir)
 
 	match a.kind:
+		"midnight":
+			if caster.clocks == null:
+				caster.clocks = ClockMarks.new()
+			caster.clocks.start_midnight(a)
 		"skillshot":
 			var n := maxi(a.shots, 1)
 			var shared = {} if n > 1 else null
