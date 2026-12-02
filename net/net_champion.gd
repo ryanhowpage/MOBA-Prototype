@@ -79,6 +79,8 @@ var _amove_old_id := -1
 ## Counts orders that replace an attack-move, so one held back after a swing
 ## (hold_left) isn't sent after a newer move, attack or stop.
 var _amove_seq := 0
+## True while an attack-move waits out hold_left() before it is sent.
+var _amove_held := false
 var _order_delay_until_usec := 0
 ## When we last turned ourselves (predicted move, chase, swing or cast), so
 ## the server's lagging facing doesn't turn us back (takes_server_facing).
@@ -338,6 +340,7 @@ func order_move(p: Vector3) -> void:
 	attack_target = null
 	_amove_old_id = -1
 	_amove_seq += 1
+	_amove_held = false
 	_after_dash_amove = null
 	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
@@ -368,6 +371,7 @@ func order_attack(t) -> void:
 	_after_dash_amove = null
 	_amove_old_id = -1
 	_amove_seq += 1
+	_amove_held = false
 	if t != attack_target:
 		_cancel_predicted_swing()
 	attack_target = t
@@ -389,6 +393,7 @@ func order_attack_move(p: Vector3) -> void:
 		ours = attack_target.get_meta("net_id")
 	_amove_old_id = ours
 	_amove_seq += 1
+	_amove_held = false
 	_pending_move = null
 	_after_dash_move = null
 	_ordered_usec = Time.get_ticks_usec()
@@ -420,8 +425,10 @@ func order_attack_move(p: Vector3) -> void:
 		_order_delay = held
 		_order_delay_until_usec = Time.get_ticks_usec() + int((held + 0.5) * 1000000.0)
 	var seq := _amove_seq
+	_amove_held = true
 	get_tree().create_timer(held).timeout.connect(func() -> void:
 		if net != null and seq == _amove_seq:
+			_amove_held = false
 			net.send_attack_move(dest))
 
 
@@ -432,6 +439,7 @@ func stop() -> void:
 	_after_dash_amove = null
 	_amove_old_id = -1
 	_amove_seq += 1
+	_amove_held = false
 	attack_target = null
 	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
@@ -439,10 +447,23 @@ func stop() -> void:
 		net.send_stop()
 
 
+## A cast or charge the server will run replaces an attack-move still held
+## after a swing: never send it, and stop the walk we predicted for it.
+func _drop_held_attack_move() -> void:
+	if not _amove_held:
+		return
+	_amove_held = false
+	_amove_seq += 1
+	_amove_held = false
+	_after_dash_amove = null
+	_amove_old_id = -1
+	predict_target = null
+	_order_delay = 0.0
+
+
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
-	_amove_seq += 1  # a cast replaces an attack-move still held after a swing
 	_cancel_predicted_swing()
 	var a: AbilityData = abilities.get(key)
 	if a != null and a.is_charged():
@@ -452,6 +473,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 		# range): send it so it answers with its notice, but draw nothing.
 		net.send_cast(key, target_point)
 		return true
+	_drop_held_attack_move()  # the server takes this cast instead
 	var wait := hold_left()
 	if wait > 0.0:
 		# Right after a swing: let the server land it first (see hold_left).
@@ -491,7 +513,7 @@ var _release_unconfirmed: Array = []
 func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	if charging_key != "" or not abilities.has(key) or not can_cast(key):
 		return false
-	_amove_seq += 1  # the charge replaces an attack-move still held after a swing
+	_drop_held_attack_move()  # the server takes this charge instead
 	charging_key = key
 	charge_held = 0.0
 	charge_point = target_point

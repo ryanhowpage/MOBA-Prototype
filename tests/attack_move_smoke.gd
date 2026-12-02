@@ -270,5 +270,16 @@ func _test_net_attack_move(me) -> void:
 	nc.order_attack_move(nc.global_position + Vector3(0, 0, -12))
 	_check(nc.attack_target == foe2 and nc._order_delay == 0.0, "a held standing attack-move sets no order delay (%s)" % nc._order_delay)
 	foe2.queue_free()
+	await _frames(2)
+	# A cast the server takes during the hold drops the held attack-move and
+	# its predicted walk (cast() and begin_charge() call this once they go ahead).
+	var before: int = spy.attack_moves.size()
+	nc._hold_until_usec = Time.get_ticks_usec() + 300000
+	nc.order_attack_move(nc.global_position + Vector3(0, 0, 10))
+	_check(nc._amove_held and nc.predict_target != null, "a held attack-move walks on screen while it waits")
+	nc._drop_held_attack_move()
+	_check(not nc._amove_held and nc.predict_target == null, "a cast during the hold stops the predicted attack-move walk")
+	await get_tree().create_timer(0.45).timeout
+	_check(spy.attack_moves.size() == before, "and the held attack-move is never sent")
 	nc.queue_free()
 	spy.free()
