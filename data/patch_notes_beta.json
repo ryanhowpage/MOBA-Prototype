@@ -17,6 +17,13 @@
 		},
 		{
 			"date": "2026-12-02",
+			"title": "Zerus: fallback cast sounds and a base R sound",
+			"notes": [
+				"Zerus's seven ability kinds now have generic fallback cast sounds, and his ultimate has a base R sound, so audio checks find a sound for every slot. His own form sounds still play first."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Zerus: execute seen by the victim's team, backstory and shop builds",
 			"notes": [
 				"Online, a Voyager executed by Crystallize while alone in fog now shows the execute flash and sound to their own team, not only to teams that can see the spot.",
@@ -28,6 +35,7 @@
 			"date": "2026-12-02",
 			"title": "Bivouac fixes",
 			"notes": [
+				"Pets now join their owner in attacking Shelter Dome. Pulls skip its shell, and Railcharge no longer pierces into it.",
 				"Pet attacks and rams still damage an enemy Shelter Dome. Hitting its shell no longer triggers pet healing, Railcharge, or crowd-control effects.",
 				"Click the rim to attack an enemy dome or click inside to move. Attacks deal plain damage to the dome and preserve readied bonuses. Bounce, fields and skillshots no longer trigger control or hit effects on its shell.",
 				"Bots use Inflate in small matches and can finish weakened enemy domes from attack range. Bounce now describes its knockup.",
@@ -65,6 +73,7 @@
 			"date": "2026-12-02",
 			"title": "New Voyager: Zerus, Shroud skimmer (Mage / Assassin)",
 			"notes": [
+				"Online, Zerus's active form now shows the cooldown as soon as you cast.",
 				"Zerus's execute flash and other hit effects now appear at a visible kill location online. Wick's tether disappears when either end dies.",
 				"Long Wick and Deep Seep now apply when picked. Wick and Residue visuals reflect talent upgrades, and the other form's cooldowns count down online.",
 				"Seep stops at terrain and restores targeting after death. Its dust trail follows the destination field.",

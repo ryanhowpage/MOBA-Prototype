@@ -571,7 +571,7 @@ static func _blink_strike(caster, a: AbilityData) -> void:
 static func _pull_in(caster, a: AbilityData) -> void:
 	var c: Vector3 = caster.global_position
 	for e in Game.enemies_of(caster.team):
-		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:
+		if not is_instance_valid(e) or not e.is_proc_target() or not e.alive or not e.targetable:
 			continue
 		var to := Vector3(c.x - e.global_position.x, 0.0, c.z - e.global_position.z)
 		if to.length() > a.pull_in_radius + e.radius:

@@ -21,6 +21,18 @@ func check_dome_hits(bivouac: Champion, dome: ShelterDome) -> void:
 	var original_position := dome.position
 	dome.position = Vector3.RIGHT * 35.0
 	var shooter := unit("astronaut", 1 - dome.team, dome.position + Vector3.RIGHT * 3.0)
+	var pull: AbilityData = bivouac.abilities.E.duplicate()
+	pull.pull_in_radius = 12.0
+	shooter.position += Vector3.RIGHT * 6.0
+	var hooked := []
+	var record_hook := func(kind, target, _pos, _info):
+		if kind == "hooked":
+			hooked.append(target)
+	Game.fx.connect(record_hook)
+	AbilityRunner._pull_in(shooter, pull)
+	Game.fx.disconnect(record_hook)
+	check(not hooked.has(dome) and not dome.knocked, "pull-in skips the shell and its hooked effect")
+	shooter.position -= Vector3.RIGHT * 6.0
 	AbilityRunner._engage_land(shooter, bivouac.abilities.E)
 	check(dome.cc_by == null and not dome.is_stunned(), "Bounce landing skips the shell's CC and assist callbacks")
 
@@ -71,6 +83,8 @@ func check_dome_hits(bivouac: Champion, dome: ShelterDome) -> void:
 	add_child(pet)
 	pet.position = shooter.position
 	pet.set_process(false)
+	pet._think(0.0)
+	check(pet.attack_target == dome and shooter.last_attack_at == Game.match_time, "pet assists its owner's basic attack against the shell")
 	var ram: AbilityData = a.duplicate()
 	ram.owner_heal_share = 1.0
 	ram.slow_pct = 0.5
@@ -88,6 +102,12 @@ func check_dome_hits(bivouac: Champion, dome: ShelterDome) -> void:
 	Relics.on_attack(shooter, dome)
 	check(is_equal_approx(before - dome.hp, 4.0) and pet._pending_ram.is_empty(), "pet ram damages the shell once")
 	check(shooter.hp == owner_hp and shooter.relic_counter == 0 and dome.cc_by == null and dome.slow_time == 0.0, "shell hits grant no pet healing, Railcharge stacks or slow")
+	var primary := unit("glass", dome.team, dome.position + Vector3.RIGHT)
+	shooter.relic_counter = 4
+	before = dome.hp
+	Relics.on_attack(shooter, primary)
+	check(shooter.relic_counter == 0 and dome.hp == before, "Railcharge fires through its primary target and skips the shell behind it")
+	primary.free()
 	pet.free()
 	shooter.free()
 	dome.position = original_position

@@ -2727,6 +2727,9 @@ func _tick_combat(delta: float) -> void:
 func _release_attack(t) -> void:
 	if not is_instance_valid(t):
 		return
+	if t.team != team:
+		last_attack_target = t
+		last_attack_at = Game.match_time
 	if not t.is_proc_target(true):
 		_deliver_attack(t, attack_damage, false, [], false, false)
 		if model != null:
@@ -2771,8 +2774,6 @@ func _release_attack(t) -> void:
 		if _charged_landing.size() > 4:
 			_charged_landing.pop_front()
 	if t != null and is_instance_valid(t) and t.team != team:
-		last_attack_target = t
-		last_attack_at = Game.match_time
 		# Binary Lock: the attack on a Hunted target carries the bonus.
 		if p != null and p.trigger == "pack_hunt" and t.hunted_by == self and t.hunted_time > 0.0:
 			bonus_next_attack += p.amount_for(self)

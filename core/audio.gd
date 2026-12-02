@@ -115,7 +115,10 @@ const MONSTER_MIX := {
 	"monster_frenzy": [-6.0, 0.04, 2],
 }
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
-const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",
+const SPELL_SOUNDS := {
+	# Zerus's kinds borrow the nearest generic cast sound (his own sounds play first).
+	"dust_bank": "cast_area", "veil_ring": "cast_field", "inversion": "cast_repulse",
+	"wick": "cast_hook", "seep": "cast_blink", "crystallize": "cast_area", "phase_change": "cast_empower","medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",
 	"burn": "cast_skillshot", "jammer": "cast_hook", "cleanse": "cast_shield", "ally_cleanse": "cast_ally_shield",
 	"salvage_claw": "cast_empower", "transit": "recall_start", "revive": "respawn",
 	# Astronaut's new kinds borrow the nearest generic cast sound.

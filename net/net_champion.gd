@@ -496,14 +496,14 @@ func server_charge_event(ev: Dictionary) -> void:
 ## then corrects the cooldown (a refused cast comes back ready), and its echo
 ## of the effect is skipped (consume_predicted_fx).
 func _show_cast(key: String, target_point: Vector3) -> void:
-	if zerus != null:
-		# The authoritative form transition determines the cast sound and icon.
-		return
 	var a: AbilityData = abilities.get(key)
 	if a == null:
 		return
 	if a.charges <= 1:
 		cooldowns[key] = cooldown_after_haste(a)
+	if zerus != null:
+		# Let the server's form transition select the cast sound and effects.
+		return
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
