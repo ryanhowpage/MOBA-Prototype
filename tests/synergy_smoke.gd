@@ -7,7 +7,7 @@ extends Node
 ## stun. Prints PASS/FAIL lines; exits 1 on any failure.
 
 ## Voyagers that ship before their pair bonds are designed (bonds go to Ryan for approval).
-const BONDS_PENDING := ["strafe", "bivouac", "epoch", "zerus"]
+const BONDS_PENDING := []
 var _failures := 0
 
 
@@ -271,6 +271,59 @@ func _run() -> void:
 	var partners := draft._bond_partners(0, [beepis, flash, cordon]).map(func(c): return c.display_name)
 	partners.sort()
 	_check(partners == ["Beepis", "Cordon"], "draft bots know Lumen's bond partners: %s" % str(partners))
+
+	await _check_strafe_bonds(setup)
+
+
+func _check_strafe_bonds(setup: MatchSetup) -> void:
+	var old_blue := setup.blue_team.duplicate()
+	var old_red := setup.red_team.duplicate()
+	setup.blue_team = [load("res://data/strafe.tres"), load("res://data/keel.tres"), load("res://data/monolith.tres")]
+	setup.red_team = [load("res://data/beepis.tres"), load("res://data/lumen.tres"), load("res://data/cordon.tres")]
+	Game.picked_champion = setup.blue_team[0]
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(5)
+	setup.blue_team = old_blue
+	setup.red_team = old_red
+	var strafe = _champ(Game.TEAM_BLUE, "strafe.tres")
+	var keel = _champ(Game.TEAM_BLUE, "keel.tres")
+	var monolith = _champ(Game.TEAM_BLUE, "monolith.tres")
+	var target = _champ(Game.TEAM_RED, "beepis.tres")
+	var syn = Game.synergies
+	var names: Array = syn.bonds_of(strafe).map(func(b): return b.data.display_name)
+	_check(names.has("Paid Escort") and names.has("Pinned For The Kill"), "both Strafe bonds form")
+
+	strafe.global_position = Vector3(12, 0, 12)
+	keel.global_position = strafe.global_position + Vector3.LEFT * 7.0
+	syn._process(0.0)
+	for champ in [strafe, keel]:
+		_check(champ.synergy_stats.get("Paid Escort") == {"armor": 8.0, "attack_speed_pct": 0.06},
+				"Paid Escort grants both stats at 7 m to %s" % champ.data.display_name)
+	keel.global_position.x -= 0.01
+	syn._process(0.0)
+	_check(not strafe.synergy_stats.has("Paid Escort") and not keel.synergy_stats.has("Paid Escort"),
+			"Paid Escort drops for both partners beyond 7 m")
+
+	target.global_position = strafe.global_position + Vector3.RIGHT * 2.0
+	target.hp = target.max_hp
+	var pin: AbilityData = strafe.abilities.E
+	var fired := []
+	syn.combo_fired.connect(func(b, _who, _target, damage):
+		if b.data.display_name == "Pinned For The Kill":
+			fired.append(damage))
+	var start_time: float = Game.match_time
+	var bonus: float = 60.0 + 8.0 * (strafe.level - 1)
+	for elapsed in [0.0, 7.99, 8.0]:
+		Game.match_time = start_time + elapsed
+		target.mark_cc(monolith, 2.0, false)
+		var shot := Skillshot.new()
+		shot.setup(strafe, Vector3.RIGHT, 1.0, pin.speed, pin.cast_range, pin.width, pin)
+		add_child(shot)
+		shot.global_position = strafe.global_position
+		shot._process(1.0)
+		var expected := [bonus, bonus] if elapsed == 8.0 else [bonus]
+		_check(fired == expected, "Pin Down combo damage after %.2f s: %s" % [elapsed, fired])
+	Game.match_time = start_time
 
 
 func _stat_sum(stats: Dictionary, key: String) -> float:

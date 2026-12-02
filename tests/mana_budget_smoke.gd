@@ -7,8 +7,8 @@ extends Node
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 const MAX_ROTATION_SHARE := 0.55
-## Voyagers whose mana regen growth is waiting on Ryan's decision.
-const REGEN_PENDING := ["zerus"]
+## Voyagers with no mana regen growth by Ryan's decision (Zerus, 2 Dec 2026).
+const REGEN_EXEMPT := ["zerus"]
 
 var _failures := 0
 
@@ -32,7 +32,7 @@ func _ready() -> void:
 			rotation += a.mana_cost
 		var share := rotation / pool6
 		_check(share <= MAX_ROTATION_SHARE, "%s: full rotation %d is %d%% of the level 6 pool %d" % [d.display_name, int(rotation), int(round(share * 100.0)), int(pool6)])
-		if not REGEN_PENDING.has(fn.get_basename()):
+		if not REGEN_EXEMPT.has(fn.get_basename()):
 			_check(d.mana_regen_per_level > 0.0, "%s: mana regen grows with level (+%.2f per level)" % [d.display_name, d.mana_regen_per_level])
 	_check(count >= 24, "checked every Voyager (%d)" % count)
 	# Live stat recompute: a level 11 Monolith regenerates base + 10 levels' worth.
