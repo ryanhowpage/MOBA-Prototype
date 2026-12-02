@@ -265,7 +265,7 @@ static func execute(t, rec: Dictionary) -> void:
 ## ring closing on each centre, and dust shackles flash on the way.
 static func inversion(u, rec: Dictionary, reach := 15.0) -> void:
 	for f in owned_fields(u, reach):
-		var r := 2.5
+		var r := float(f.get_meta("field_radius", 2.5))
 		if f.get("ability") != null and f.ability.radius > 0.0:
 			r = f.ability.radius
 		var g := AbilityFx.spawn_root(Vector3(f.global_position.x, 0.0, f.global_position.z), 0.9)
@@ -294,6 +294,10 @@ static func owned_fields(u, reach := 15.0) -> Array:
 	var w = Game.world
 	if w == null or not is_instance_valid(w) or not _ok(u):
 		return out
+	if u.get("zerus") != null:
+		for ring in u.zerus._rings.values():
+			if is_instance_valid(ring) and Game.flat_dist(u.global_position, ring.global_position) <= reach:
+				out.append(ring)
 	for n in w.get_children():
 		if not (n is FieldEffect or n is AreaEffect) or n.get("caster") != u:
 			continue

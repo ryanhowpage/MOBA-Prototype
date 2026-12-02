@@ -1,5 +1,9 @@
 extends Node3D
 
+class FogFixture extends ClientVision:
+	func point_seen(_team: int, _point: Vector2) -> bool:
+		return true
+
 var failures := 0
 
 func check(ok: bool, description: String) -> void:
@@ -77,5 +81,83 @@ func _ready() -> void:
 	check(is_equal_approx(c.base_abilities.R.at_rank(4).execute_threshold, 0.16), "R rank four raises threshold")
 	var snap := c.zerus.snapshot(c, -1, c, func(u): return u.get_instance_id(), func(_team, _p): return true)
 	check(snap.form == "condensed" and snap.has("fields") and snap.has("wick") and snap.has("shells"), "replay snapshot carries form and active effects")
+	var enemy := Champion.new()
+	enemy.apply_data(load("res://data/glass.tres"), Game.TEAM_RED)
+	add_child(enemy)
+	enemy.energy_resist = 0
+	enemy.hp = 60
+	check(c.zerus.lethal(c, enemy, crystal, 2), "unprotected two-stack target is lethal")
+	enemy.damage_cut_time = 5
+	enemy.damage_cut = 0.9
+	check(not c.zerus.lethal(c, enemy, crystal, 2), "active damage reduction prevents the lethal marker")
+	enemy.damage_cut_time = 0
+	enemy.parry_time = 1
+	enemy.hp = 1
+	check(not c.zerus.lethal(c, enemy, crystal, 6), "parry prevents a lethal marker below execute threshold")
+	shatter_now(c, enemy, 6)
+	check(enemy.alive and enemy.hp == 1 and not c.zerus.assists.has(enemy), "parried Crystallize cannot execute or earn an assist")
+	enemy.hp = enemy.max_hp
+	shatter_now(c, enemy, 2)
+	check(enemy.alive and c.zerus.assists.has(enemy), "nonlethal Crystallize opens the assist window")
+	c.cooldowns.R = 4
+	c.zerus.empowered = c.abilities.W
+	c.zerus.empower_until = Game.match_time + 3
+	enemy.hp = 1
+	c._release_attack(enemy)
+	check(not enemy.alive and c.cooldowns.R == 4, "Zerus's follow-up basic kill does not refund cooldowns")
+	check(c.zerus.empowered == null, "a lethal first attack consumes Seep")
+	var ally := Champion.new()
+	ally.apply_data(load("res://data/glass.tres"), Game.TEAM_BLUE)
+	add_child(ally)
+	enemy._respawn()
+	enemy.energy_resist = 0
+	shatter_now(c, enemy, 2)
+	enemy.take_damage(10000, ally, Unit.DMG_TRUE)
+	check(c.cooldowns.R == 0, "a teammate kill within the Crystallize window refunds cooldowns")
+
+	enemy._respawn()
+	c.zerus.make_field(c, c.base_abilities.Q.at_rank(1), Vector3.ZERO)
+	c.zerus.add_mark(c, enemy, 2)
+	var vision := FogFixture.new()
+	Game.vision = vision
+	c.set_meta("net_seen", false)
+	var server := DedicatedServer.new()
+	c.set_meta("net_id", 42)
+	enemy.set_meta("net_id", 43)
+	var delivered := server._zerus_state(enemy.team, enemy)
+	check(delivered.has(42) and delivered[42].marks.has(43), "dedicated server sends the hidden caster’s visible effects")
+	server.free()
+	var seen := func(_team, _p): return true
+	var id_of := func(u): return u.get_instance_id()
+	var hidden := c.zerus.snapshot(c, enemy.team, enemy, id_of, seen)
+	check(not hidden.has("form") and hidden.fields.size() == 1 and hidden.marks.has(id_of.call(enemy)), "fog hides enemy form while visible fields and marks update")
+	c.zerus.present(c)
+	var rings := c.zerus._rings.values()
+	check(rings.size() == 1 and rings[0].get_parent() == Game.world, "a field remains visible independently of the hidden caster")
+	c.zerus.fields.clear()
+	c.zerus.marks.clear()
+	var cleared := c.zerus.snapshot(c, enemy.team, enemy, id_of, seen)
+	c.zerus.apply_snapshot(c, cleared, {})
+	c.zerus.present(c)
+	check(c.zerus._rings.is_empty() and c.zerus._labels.is_empty(), "hidden caster snapshots clear expired rings and marks")
+	Game.vision = null
+	vision.free()
+	var amounts := []
+	var record := func(kind, caster, pos, info):
+		if kind == "passive" and info.get("effect") == "residue":
+			var ev := FxDirector.describe(kind, caster, pos, info)
+			var wire := FxDirector.encode(ev, func(_u): return 0)
+			amounts.append([info.get("stacks"), wire.get("n")])
+	Game.fx.connect(record)
+	c.zerus.add_mark(c, enemy, 3)
+	Game.match_time += 4.1
+	c.zerus.tick(c, 0)
+	Game.fx.disconnect(record)
+	check(amounts == [[3, 3], [2, 2]], "Residue FX carries the exact gained and faded counts over the wire")
 	print("Zerus failures: ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func shatter_now(c: Champion, target: Champion, n: int) -> void:
+	c.zerus.shells[target] = {"a": c.abilities.E, "n": n, "at": Game.match_time}
+	c.zerus.tick(c, 0)

@@ -1792,15 +1792,14 @@ func _zerus_state(team: int, viewer) -> Dictionary:
 	for c in Game.units:
 		if not is_instance_valid(c) or not c.is_champion or c.zerus == null:
 			continue
-		if team < 0 or Game.can_see(team, c):
-			out[_id_of(c)] = c.zerus.snapshot(c, team, viewer, _id_of, _point_seen)
+		out[_id_of(c)] = c.zerus.snapshot(c, team, viewer, _id_of, _point_seen)
 	return out
 
 
 func _props_state() -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
-		return {}
+		return {"zerus_watch": _zerus_state(-1, null)}
 	var ruins := []
 	for r in ts.ruins:
 		if is_instance_valid(r):

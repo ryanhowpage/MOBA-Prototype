@@ -6,6 +6,7 @@ var fields: Array[Dictionary] = []
 var marks := {}
 var shells := {}
 var assists := {}
+var shattering: Unit
 var pending: Array[Dictionary] = []
 var tether := {}
 var empowered: AbilityData
@@ -28,7 +29,7 @@ func add_mark(c, target, amount: int) -> void:
 	var n := mini(old + amount, int(c.passive_value("count")))
 	marks[target] = {"n": n, "fade": Game.match_time + c.data.passive.stack_duration}
 	if n != old:
-		Game.emit_fx("passive", c, null, {"effect": "residue", "target": target, "n": n})
+		Game.emit_fx("passive", c, null, {"effect": "residue", "target": target, "stacks": n})
 		if old < 6 and n >= 6:
 			Game.emit_fx("passive", c, null, {"effect": "residue_full", "target": target})
 
@@ -198,9 +199,10 @@ func crystal_damage(c, u, a: AbilityData, n: int) -> float:
 	return raw * minf(1.6, 2.0 - u.hp / maxf(1.0, u.max_hp))
 
 func lethal(c, u, a: AbilityData, n: int) -> bool:
-	if n < 2:
+	if n < 2 or not u.targetable or u.in_stasis() or u.can_parry_hit(c):
 		return false
-	var after: float = u.hp - maxf(0.0, c.damage_after_resist(crystal_damage(c, u, a, n), u, Unit.DMG_ENERGY) - u.shield)
+	var damage: float = u.preview_damage(crystal_damage(c, u, a, n) + c.amplify_bonus(), c, Unit.DMG_ENERGY)
+	var after: float = u.hp - maxf(0.0, damage - u.shield)
 	return after <= 0.0 or (u.is_champion and n >= 6 and after <= u.max_hp * c.abilities.R.execute_threshold)
 
 func resolve(c, a: AbilityData, pos: Vector3) -> void:
@@ -230,7 +232,9 @@ func unit_died(c, victim, killer) -> void:
 		tether.clear()
 		empowered = null
 		seeping = false
-	if assists.has(victim) and Game.match_time <= assists[victim] and is_instance_valid(killer) and killer.team == c.team and (killer == c or victim.is_champion):
+	var direct: bool = victim == shattering and killer == c
+	var assisted: bool = victim.is_champion and is_instance_valid(killer) and killer != c and killer.team == c.team and Game.match_time <= assists.get(victim, -1.0)
+	if direct or assisted:
 		var cds: Dictionary = c.cooldowns if c.zerus_form == "condensed" else c.inactive_cooldowns
 		var a := condensed_e(c)
 		cds.E = maxf(0.0, cds.E - c.cooldown_after_haste(a) * 0.6)
@@ -244,13 +248,15 @@ func condensed_e(c) -> AbilityData:
 	return c.abilities.E if c.zerus_form == "condensed" else c.inactive_abilities.E
 
 func attack_landed(c, t) -> void:
-	if not is_instance_valid(t) or not t.alive:
+	if not is_instance_valid(t):
 		return
-	if c.zerus_form == "condensed" and marks.has(t):
+	if t.alive and c.zerus_form == "condensed" and marks.has(t):
 		marks[t].fade = Game.match_time + c.data.passive.stack_duration
 	if empowered != null and Game.match_time < empower_until and not t.is_ward and not t.is_structure:
 		var a := empowered
 		empowered = null
+		if not t.alive:
+			return
 		AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
 		add_mark(c, t, 1)
 
@@ -271,7 +277,7 @@ func tick(c, delta: float) -> void:
 			marks[u].n = count
 			if count == 0:
 				marks.erase(u)
-			Game.emit_fx("passive", c, null, {"effect": "residue", "target": u, "n": count})
+			Game.emit_fx("passive", c, null, {"effect": "residue", "target": u, "stacks": count})
 	if seeping and not c.dashing:
 		seeping = false
 		if c.alive and not c.in_stasis():
@@ -292,17 +298,23 @@ func tick(c, delta: float) -> void:
 				if not t.alive or tether.ticks == 0:
 					tether.clear()
 	for u in shells.keys():
+		if not shells.has(u):
+			continue
 		var shell: Dictionary = shells[u]
 		if Game.match_time < shell.at:
 			continue
 		shells.erase(u)
 		if not is_instance_valid(u) or not u.alive or not u.targetable or u.in_stasis():
 			continue
-		assists[u] = Game.match_time + 1.0
+		var parried: bool = u.can_parry_hit(c)
+		if not parried:
+			assists[u] = Game.match_time + 1.0
+			shattering = u
 		AbilityRunner.hit(c, u, crystal_damage(c, u, shell.a, shell.n), shell.a)
-		if u.alive and u.is_champion and shell.n >= 6 and u.hp <= u.max_hp * c.abilities.R.execute_threshold:
+		if not parried and u.alive and u.is_champion and shell.n >= 6 and u.hp <= u.max_hp * c.abilities.R.execute_threshold:
 			Game.emit_fx("passive", c, null, {"effect": "execute", "target": u})
 			u.die(c)
+		shattering = null
 	for u in assists.keys():
 		if not is_instance_valid(u) or Game.match_time > assists[u]:
 			assists.erase(u)
@@ -347,7 +359,10 @@ func bot_cast(c, enemy) -> bool:
 
 ## Snapshot data is per viewer. The execute indicator belongs to the owner.
 func snapshot(c, team: int, viewer, id_of: Callable, point_seen: Callable) -> Dictionary:
-	var state := {"form": c.zerus_form, "marks": {}, "fields": [], "shells": {}, "wick": 0}
+	var state := {"marks": {}, "fields": [], "shells": {}, "wick": 0}
+	var caster_seen: bool = team < 0 or Game.can_see(team, c)
+	if caster_seen:
+		state.form = c.zerus_form
 	var a := condensed_e(c)
 	for u in marks:
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
@@ -358,12 +373,13 @@ func snapshot(c, team: int, viewer, id_of: Callable, point_seen: Callable) -> Di
 	for u in shells:
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			state.shells[id_of.call(u)] = [shells[u].n, shells[u].at]
-	if not tether.is_empty() and is_instance_valid(tether.target) and (team < 0 or Game.can_see(team, tether.target)):
+	if caster_seen and not tether.is_empty() and is_instance_valid(tether.target) and (team < 0 or Game.can_see(team, tether.target)):
 		state.wick = id_of.call(tether.target)
 	return state
 
 func apply_snapshot(c, state: Dictionary, units: Dictionary) -> void:
-	change_form(c, state.form)
+	if state.has("form"):
+		change_form(c, state.form)
 	marks.clear()
 	lethal_marks.clear()
 	for id in state.marks:
@@ -406,16 +422,23 @@ func present(c) -> void:
 			u.add_child(label)
 			_labels[u] = label
 		var can_execute: bool = lethal_marks.get(u, false) if c.puppet else (c == Game.player and lethal(c, u, condensed_e(c), stacks(u)))
-		label.text = ("Execute  " if can_execute else "") + str(stacks(u))
+		if c == Game.player:
+			ZerusFx.show_lethal(u, can_execute)
+		label.text = str(stacks(u))
 		if shells.has(u):
 			label.text = "Crystallize ×%d" % shells[u].n
 	for u in _labels.keys():
 		if not visible_marks.has(u):
+			if c == Game.player and is_instance_valid(u):
+				ZerusFx.show_lethal(u, false)
 			if is_instance_valid(_labels[u]):
 				_labels[u].queue_free()
 			_labels.erase(u)
 	var active := {}
+	var team := Game.viewer_team()
 	for f in fields:
+		if team >= 0 and team != c.team and Game.vision is Vision and not Game.vision.point_seen(team, Vector2(f.pos.x, f.pos.z)):
+			continue
 		var id := Vector3(f.pos.x, f.end, f.pos.z)
 		active[id] = true
 		if not _rings.has(id):
@@ -424,12 +447,12 @@ func present(c) -> void:
 			mesh.outer_radius = f.a.radius
 			var ring := MeshInstance3D.new()
 			ring.mesh = mesh
+			ring.set_meta("field_radius", f.a.radius)
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = c.data.color_tint
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			ring.material_override = mat
-			c.add_child(ring)
-			ring.top_level = true
+			Game.world.add_child(ring)
 			ring.global_position = f.pos + Vector3.UP * 0.06
 			_rings[id] = ring
 	for id in _rings.keys():
@@ -466,3 +489,7 @@ func clear_labels() -> void:
 		if is_instance_valid(label):
 			label.queue_free()
 	_labels.clear()
+	for ring in _rings.values():
+		if is_instance_valid(ring):
+			ring.queue_free()
+	_rings.clear()
