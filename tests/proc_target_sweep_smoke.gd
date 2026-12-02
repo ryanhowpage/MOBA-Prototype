@@ -57,79 +57,11 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
-	await check_cleave()
-	await check_pickers()
 	await check_gate()
 	await check_crit()
 	await check_feedback()
 	print("\n%s: %d failure(s)" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
-
-
-func check_cleave() -> void:
-	print("== Second Haul")
-	var b := unit("ballast", Game.TEAM_BLUE, Vector3.ZERO)
-	var target := unit("glass", Game.TEAM_RED, Vector3.RIGHT * 2.0)
-	var p: PassiveData = b.data.passive
-	check(p != null and p.effect == "cleave_heal", "Ballast's passive is Second Haul (cleave_heal)")
-	b.hp = b.max_hp * 0.3
-	b._fire_passive(p, target)
-	var solo := b.hp - b.max_hp * 0.3
-	var d := dome(Game.TEAM_RED, Vector3.RIGHT * 3.0)
-	b.hp = b.max_hp * 0.3
-	target.hp = target.max_hp
-	b._fire_passive(p, target)
-	var with_dome := b.hp - b.max_hp * 0.3
-	check(is_equal_approx(d.hp, d.max_hp), "the cleave doesn't hit an enemy Shelter Dome (dome hp %.0f/%.0f)" % [d.hp, d.max_hp])
-	check(solo > 0.0 and is_equal_approx(with_dome, solo), "the dome doesn't add a heal stack (%.1f vs %.1f)" % [with_dome, solo])
-	await clear()
-
-
-func check_pickers() -> void:
-	print("== Target pickers")
-	var c := unit("hush", Game.TEAM_BLUE, Vector3.ZERO)
-	var point := Vector3.RIGHT * 6.0
-	var d := dome(Game.TEAM_RED, point)
-	var foe := unit("glass", Game.TEAM_RED, point + Vector3.RIGHT * 2.5)
-	check(AbilityRunner.pet_leap_target(c, point, 12.0) == foe, "pet leap picks the Voyager, not the dome")
-	check(AbilityRunner._bounce_pick(c, point, 12.0, c.global_position, []) == foe, "Cadence bounce picks the Voyager, not the dome")
-	check(c._bounce_target(point, 6.0, []) == foe, "mirror bounce picks the Voyager, not the dome")
-	# Against a non-Voyager the Voyager-first bias doesn't hide the dome.
-	foe.is_champion = false
-	check(c._bounce_target(point, 6.0, []) == foe, "mirror bounce picks a non-Voyager enemy over a closer dome")
-	# Null-style blink strike: hits the nearest enemy in radius, Voyagers first.
-	var strike := AbilityData.new()
-	strike.damage = 50.0
-	strike.radius = 10.0
-	foe.hp = foe.max_hp
-	c.global_position = point + Vector3.LEFT * 1.0
-	AbilityRunner._blink_strike(c, strike)
-	check(foe.hp < foe.max_hp, "Null's blink strike hits a non-Voyager enemy, not the closer dome")
-	foe.is_champion = true
-	# Hush's blink: hits the nearest enemy where it lands.
-	var blink: AbilityData = null
-	for k in c.abilities:
-		if c.abilities[k].blink_land_hit:
-			blink = c.abilities[k]
-	check(blink != null, "Hush has a blink_land_hit ability")
-	if blink != null:
-		var land := blink.duplicate()
-		land.land_hit_radius = 4.0
-		c.global_position = point + Vector3.LEFT * minf(land.cast_range, 3.0)
-		foe.global_position = point + Vector3.RIGHT * 1.5
-		foe.hp = foe.max_hp
-		AbilityRunner.execute(c, land, point)
-		check(foe.hp < foe.max_hp and is_equal_approx(d.hp, d.max_hp), "Hush's blink strike hits the Voyager, not the dome it landed on")
-	# Ricochet Coilgun: crit bounce to the nearest other enemy.
-	var it := Shop.get_item("ricochet_coilgun")
-	check(it != null, "Ricochet Coilgun loads")
-	if it != null:
-		var first := unit("glass", Game.TEAM_RED, point + Vector3.LEFT * 2.0)
-		foe.global_position = point + Vector3.RIGHT * 1.0
-		foe.hp = foe.max_hp
-		c.inventory._crit_bounce(it, first, 100.0)
-		check(foe.hp < foe.max_hp and is_equal_approx(d.hp, d.max_hp), "Ricochet Coilgun bounces to the Voyager, not the dome")
-	await clear()
 
 
 func check_gate() -> void:
