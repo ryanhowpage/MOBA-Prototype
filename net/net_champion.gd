@@ -407,8 +407,11 @@ func order_attack_move(p: Vector3) -> void:
 	if held <= 0.0:
 		net.send_attack_move(dest)
 		return
-	_order_delay = held
-	_order_delay_until_usec = Time.get_ticks_usec() + int((held + 0.5) * 1000000.0)
+	# Only a predicted walk lags the server by the hold; a standing attack
+	# or a dash leaves no delay for the next order to inherit.
+	if predict_target != null and not dashing:
+		_order_delay = held
+		_order_delay_until_usec = Time.get_ticks_usec() + int((held + 0.5) * 1000000.0)
 	var seq := _amove_seq
 	get_tree().create_timer(held).timeout.connect(func() -> void:
 		if net != null and seq == _amove_seq:
@@ -432,6 +435,7 @@ func stop() -> void:
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
+	_amove_seq += 1  # a cast replaces an attack-move still held after a swing
 	_cancel_predicted_swing()
 	var a: AbilityData = abilities.get(key)
 	if a != null and a.is_charged():
@@ -480,6 +484,7 @@ var _release_unconfirmed: Array = []
 func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	if charging_key != "" or not abilities.has(key) or not can_cast(key):
 		return false
+	_amove_seq += 1  # the charge replaces an attack-move still held after a swing
 	charging_key = key
 	charge_held = 0.0
 	charge_point = target_point

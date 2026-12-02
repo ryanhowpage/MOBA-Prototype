@@ -260,5 +260,15 @@ func _test_net_attack_move(me) -> void:
 	nc.order_move(at + Vector3(3, 0, 0))
 	await get_tree().create_timer(0.45).timeout
 	_check(spy.attack_moves.size() == sent + 1, "a newer move during the hold replaces the held attack-move")
+	# A held attack-move that stands and attacks starts no walk, so it
+	# leaves no order delay for the next move to inherit.
+	nc._order_delay = 0.0
+	var foe2 := _minion(1 - me.team if me.team <= 1 else 0, nc.global_position + Vector3(nc.attack_range * 0.5, 0, 0))
+	foe2.set_meta("net_id", 903)
+	await _frames(6)
+	nc._hold_until_usec = Time.get_ticks_usec() + 300000
+	nc.order_attack_move(nc.global_position + Vector3(0, 0, -12))
+	_check(nc.attack_target == foe2 and nc._order_delay == 0.0, "a held standing attack-move sets no order delay (%s)" % nc._order_delay)
+	foe2.queue_free()
 	nc.queue_free()
 	spy.free()
