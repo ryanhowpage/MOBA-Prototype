@@ -23,7 +23,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.0.6"
+const Version = "1.0.7"
 
 var channelIDs = []string{"main", "beta"}
 
