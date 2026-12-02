@@ -15,9 +15,8 @@ extends RefCounted
 ##
 ## Consumables (tier "consumable") take an item slot as one stack per item,
 ## up to the item's max_stack; buying more adds to the stack. Selling a stack
-## sells one at a time. They are not part of builds: recommended paths, saved
-## builds and Suggested next ignore them (bots buy them from
-## ShopRules.starting_consumables).
+## sells one at a time. Custom builds can suggest them. Bots buy their starting
+## consumables from ShopRules.starting_consumables.
 ##
 ## Items are every ItemData .tres in data/items/; adding an item needs no code.
 
@@ -498,15 +497,20 @@ static func next_build_target(champ) -> ItemData:
 
 ## The next item in `ids` (a build in buy order) that the champion does not
 ## own yet. Starters are skipped once a component or completed item is owned.
-## Consumables are never part of a build and are skipped.
-static func next_in_build(champ, ids: Array) -> ItemData:
+## Custom builds can also suggest consumables and stop at inventory capacity.
+static func next_in_build(champ, ids: Array, custom := false) -> ItemData:
 	var inv: Inventory = champ.inventory
 	for id in ids:
 		var item := get_item(id)
-		if item == null or item.is_consumable() or inv.has_item(item.id):
+		if item == null or (item.is_consumable() and not custom) or inv.has_item(item.id):
 			continue
 		if item.tier == "starter" and inv.has_non_starter():
 			continue
+		if custom and inv.free_slot_count() == 0 and not item.ward_slot and item.effect != "forge_core":
+			var components := []
+			_plan(inv, item, components)
+			if components.is_empty():
+				continue
 		if active_limit_reached(inv, item) or group_conflict(inv, item):
 			continue
 		return item

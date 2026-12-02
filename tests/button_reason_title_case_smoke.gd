@@ -42,11 +42,6 @@ func _run() -> void:
 	_check_label(KeybindMenu.CAPTURE_TEXT, "key bindings: a binding waiting for a key")
 	var screen := ItemsScreen.new()
 	_check_label(screen._why_cannot_add(_item(false, "legendary", "test_unsold")), "Items & Builds: an item the shop doesn't sell")
-	_check_label(screen._why_cannot_add(_item(true, "consumable", "test_gel")), "Items & Builds: a consumable")
 	screen.build_ids = ["test_dupe"]
 	_check_label(screen._why_cannot_add(_item(true, "legendary", "test_dupe")), "Items & Builds: an item already in the build")
-	screen.build_ids = []
-	for i in SavedBuilds.MAX_ITEMS:
-		screen.build_ids.append("test_full_%d" % i)
-	_check_label(screen._why_cannot_add(_item(true, "legendary", "test_extra")), "Items & Builds: a full build")
 	screen.free()

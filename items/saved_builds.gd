@@ -14,8 +14,6 @@ extends RefCounted
 
 const DEFAULT_FILE := "user://item_builds.cfg"
 const SECTION := "builds"
-## Most items a build can list: a starter plus six slot items.
-const MAX_ITEMS := 7
 
 ## Where builds are saved. Tests point this somewhere else.
 static var file_path := DEFAULT_FILE
@@ -55,7 +53,7 @@ static func _write() -> void:
 
 
 ## Forget the cached builds so the next call reads the file again.
-static func reload() -> void:
+static func reload_builds() -> void:
 	_loaded_from = ""
 
 
@@ -97,40 +95,28 @@ static func delete_build(id: String, index: int) -> void:
 	_write()
 
 
-## Puts item ids in the order the shop buys them: the starter first, then
-## boots, then everything else in the order given.
-static func normalize(ids: Array) -> Array:
-	var start := []
-	var boots := []
-	var rest := []
+const ROLE_LABELS := {"start": "Starting Buy", "core": "Core", "flex": "Flex", "consumables": "Consumable"}
+
+
+static func default_role(it: ItemData, core_count: int) -> String:
+	if it.is_consumable():
+		return "consumables"
+	if it.tier == "starter":
+		return "start"
+	return "core" if core_count < 3 else "flex"
+
+
+## Preserve the player's buy order inside each group.
+static func make_path(build_name: String, ids: Array, relic := "", roles: Dictionary = {}) -> Dictionary:
+	var path := {"name": build_name, "tag": "Your build", "start": [], "core": [], "flex": [], "consumables": []}
 	for id in ids:
-		var it := Shop.get_item(str(id))
+		var it := Shop.get_item(id)
 		if it == null:
 			continue
-		if it.tier == "starter":
-			start.append(it.id)
-		elif it.unique_group == "boots":
-			boots.append(it.id)
-		else:
-			rest.append(it.id)
-	return start + boots + rest
-
-
-## A build as a path Dictionary (the ChampionBuilds shape). The starter goes
-## to `start`, boots to `boots`, the first three other items to `core` and the
-## rest to `flex`. `relic` is a relic id from data/relics/, or "" for none.
-static func make_path(build_name: String, ids: Array, relic := "") -> Dictionary:
-	var path := {"name": build_name, "tag": "Your build", "core": [], "flex": []}
-	for id in normalize(ids):
-		var it := Shop.get_item(id)
-		if it.tier == "starter" and not path.has("start"):
-			path["start"] = [id, ""]
-		elif it.unique_group == "boots" and not path.has("boots"):
-			path["boots"] = [id, ""]
-		elif (path["core"] as Array).size() < 3:
-			(path["core"] as Array).append([id, ""])
-		else:
-			(path["flex"] as Array).append([id, ""])
+		var role = roles.get(id)
+		if not ROLE_LABELS.has(role):
+			role = default_role(it, path["core"].size())
+		path[role].append([id, ""])
 	if relic != "":
 		path["relic"] = [relic, ""]
 	return path
@@ -138,8 +124,7 @@ static func make_path(build_name: String, ids: Array, relic := "") -> Dictionary
 
 ## Why a list of item ids can't be saved as a build, one reason per entry.
 ## Empty means it is fine. Uses the shop's rules: one copy of each item, one
-## item per unique group (boots), at most max_active_items actives, and no
-## more items than a starter plus six slots.
+## item per unique group (boots), at most max_active_items actives.
 static func problems(ids: Array) -> PackedStringArray:
 	var out := PackedStringArray()
 	if ids.is_empty():
@@ -148,7 +133,6 @@ static func problems(ids: Array) -> PackedStringArray:
 	var seen := {}
 	var groups := {}
 	var starters := 0
-	var slot_items := 0
 	var actives := 0
 	for id in ids:
 		var it := Shop.get_item(str(id))
@@ -164,17 +148,13 @@ static func problems(ids: Array) -> PackedStringArray:
 			groups[it.unique_group] = int(groups.get(it.unique_group, 0)) + 1
 		if it.tier == "starter":
 			starters += 1
-		elif not it.ward_slot:
-			slot_items += 1
-		if it.active != null:
+		if not it.is_consumable() and it.active != null:
 			actives += 1
 	if starters > 1:
 		out.append("Pick one starter item.")
 	for g in groups:
 		if groups[g] > 1:
 			out.append("Only one item of the %s group fits." % g)
-	if slot_items > Inventory.ITEM_SLOTS:
-		out.append("Six item slots: remove %d item(s)." % (slot_items - Inventory.ITEM_SLOTS))
 	var limit := Shop.rules().max_active_items
 	if actives > limit:
 		out.append("You can carry only %d items with an active." % limit)
