@@ -478,6 +478,12 @@ static func _engage_land(caster, a: AbilityData) -> void:
 			amt += a.bonus_hp_ratio * caster.bonus_health()
 		caster.grant_shield(amt, maxf(a.duration, 1.0), caster)
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
+	if a.leap_seconds > 0.0 and not a.deals_damage():
+		for e in Game.enemies_of(caster.team):
+			if not e.is_structure and not e.is_ward and Game.flat_dist(e.global_position, caster.global_position) <= a.radius + e.radius:
+				apply_on_hit(e, a)
+				e.mark_cc(caster, a.stun_duration, true)
+		return
 	var zone := AreaEffect.new()
 	zone.setup(caster, scaled_damage(caster, a), a.radius, 0.0, a)
 	Game.world.add_child(zone)
@@ -718,7 +724,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					caster.note_buffed(u, a.duration)
 				_ally_extras(u, a)
 				CrewPassives.on_buff(caster, u, a)
-				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
+				Game.emit_fx("shielded" if a.bonus_hp_ratio > 0.0 else "buffed", u, null, {"ability": a, "source": caster})
 			if a.dash_to_ally and main_t != caster and is_instance_valid(main_t):
 				dash_to_unit(caster, main_t, maxf(a.speed, 10.0))
 		"ally_heal":
@@ -737,16 +743,12 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				CrewPassives.on_buff(caster, u, a)
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
-			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
-			var dest := origin + dir * dist
+			var dist := minf(Game.flat_dist(origin, point), a.cast_range)
+			var land := func(): AbilityRunner._engage_land(caster, a)
 			if a.leap_seconds > 0.0:
-				var marker := AreaEffect.new()
-				marker.setup(caster, 0.0, a.radius, a.leap_seconds, a)
-				marker.visual_only = true
-				marker.show_all = true
-				Game.world.add_child(marker)
-				marker.global_position = dest
-			caster.start_dash(dest, dist / a.leap_seconds if a.leap_seconds > 0.0 else a.speed, func(): AbilityRunner._engage_land(caster, a))
+				caster.start_leap(origin + dir * dist, a.leap_seconds, land)
+			else:
+				caster.start_dash(origin + dir * maxf(1.0, dist), a.speed, land)
 		"wave":
 			# A flat front that rolls forward; Skillshot handles it (pierces, hits each once).
 			var w := Skillshot.new()

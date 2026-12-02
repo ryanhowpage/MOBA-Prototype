@@ -1225,11 +1225,11 @@ func cleanse(immunity: float) -> void:
 
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
-func knock_to(dest: Vector3, spd: float) -> void:
+func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0) -> void:
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
 	_knock_target = Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z))
-	_knock_speed = maxf(spd, 1.0)
+	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
 	cancel_attack()
 	_on_knocked()

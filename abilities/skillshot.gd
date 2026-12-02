@@ -73,7 +73,7 @@ func _process(delta: float) -> void:
 	var before := global_position
 	var dual_hook := ability != null and ability.hook_lunge > 0.0
 	var candidates: Array = []
-	if dual_hook:
+	if dual_hook or (ability != null and ability.projectile_windup > 0.0):
 		step = minf(step, max_range - _traveled)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 			continue
 		if _hit.has(e):
 			continue
-		if dual_hook or _touches(e):
+		if dual_hook or _touches(e, before):
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
@@ -225,7 +225,10 @@ func _try_ally_shield() -> void:
 
 ## True if enemy `e` is under the shot: within a circle of the shot's
 ## half-width, or for a wave, along its flat front line.
-func _touches(e) -> bool:
+func _touches(e, before: Vector3) -> bool:
+	if ability != null and ability.projectile_windup > 0.0:
+		var along := clampf((e.global_position - before).dot(dir), 0.0, Game.flat_dist(before, global_position))
+		return Game.flat_dist(before + dir * along, e.global_position) <= width * 0.5 + e.radius
 	if ability != null and ability.kind == "wave":
 		var to := Vector3(e.global_position.x - global_position.x, 0.0, e.global_position.z - global_position.z)
 		var along := to.dot(dir)

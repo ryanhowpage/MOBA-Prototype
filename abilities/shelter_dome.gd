@@ -1,11 +1,15 @@
 class_name ShelterDome
 extends Unit
 ## The attackable shell. Generic attacks, skillshots, and snapshot health use Unit.
+signal popped
+signal deflated
+
 static var active: Array = []
 var ability: AbilityData
 var maker: Champion
 var remaining := 0.0
 var shelter_radius := 5.0
+var canvas: BivouacFx.DomeFx
 
 static func inflate(caster: Champion, a: AbilityData, point: Vector3) -> void:
 	var world = Game.world
@@ -18,8 +22,8 @@ static func inflate(caster: Champion, a: AbilityData, point: Vector3) -> void:
 		shell.configure(side, a.radius, shell_hp, a.duration)
 		shell.ability = a
 		shell.maker = caster if is_instance_valid(caster) else null
-		world.add_child(shell)
-		shell.global_position = point)
+		shell.position = world.to_local(point)
+		world.add_child(shell))
 
 
 func configure(side: int, size: float, health: float, life: float) -> void:
@@ -30,6 +34,8 @@ func configure(side: int, size: float, health: float, life: float) -> void:
 	hp = health
 	armor = 0.0
 	energy_resist = 0.0
+	# Stay in damaging ability hit lists while rejecting control and displacement.
+	cc_immune_time = INF
 	move_speed = 0.0
 	sight_radius = 0.0
 	remaining = life
@@ -44,17 +50,42 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	active.erase(self)
+	if is_instance_valid(canvas) and not canvas.finished:
+		canvas.entity = null
+		# Gone and effect packets can arrive in either order. Retain the binding
+		# briefly for a pop cue, then discard a shell that just left vision.
+		var look := canvas
+		if puppet and look.is_inside_tree():
+			look.get_tree().create_timer(0.35).timeout.connect(func():
+				if is_instance_valid(look) and not look.finished:
+					look.queue_free())
+		else:
+			look.queue_free()
 	super._exit_tree()
 
 
 func _build_visual() -> void:
-	var look := VisionDome.new()
-	look.team = team
-	look.radius = shelter_radius
-	look.duration = INF
-	look.fx_style = "bivouac:R"
-	look.visual_only = true
-	add_child(look)
+	# Puppet position is assigned immediately after it enters the world.
+	call_deferred("_dress")
+
+
+func _dress() -> void:
+	if is_inside_tree() and alive:
+		canvas = BivouacFx.dress_dome(self, shelter_radius)
+		if canvas != null:
+			canvas.set_meta("shelter_id", get_meta("net_id", 0))
+			canvas.visible = is_visible_in_tree()
+			visibility_changed.connect(_sync_visibility)
+
+
+func _sync_visibility() -> void:
+	if is_instance_valid(canvas) and not canvas.finished:
+		canvas.visible = is_visible_in_tree()
+
+
+func _build_bar() -> void:
+	# The dressed canvas has its own damage bar.
+	pass
 
 
 func _simulate(delta: float) -> void:
@@ -78,11 +109,12 @@ func _on_death(_killer) -> void:
 	_finish(true)
 
 
-func _finish(popped: bool) -> void:
+func _finish(broken: bool) -> void:
 	active.erase(self)
-	if popped:
+	if broken:
+		popped.emit()
 		for e in Game.enemies_of(team):
-			if e.is_structure or e.is_ward or e.move_speed <= 0.0:
+			if e.is_structure or e.is_ward or e.move_speed <= 0.0 or e.in_stasis() or e.cc_immune_time > 0.0:
 				continue
 			var away: Vector3 = e.global_position - global_position
 			away.y = 0.0
@@ -90,8 +122,12 @@ func _finish(popped: bool) -> void:
 			if dist > shelter_radius:
 				continue
 			var dir := away / dist if dist > 0.001 else Vector3.RIGHT
-			e.knock_to(global_position + dir * shelter_radius, (shelter_radius - dist) / ability.dome_push_time)
-			e.apply_stun(ability.dome_push_time)
+			if dist < shelter_radius - 0.001:
+				e.knock_to(global_position + dir * shelter_radius, (shelter_radius - dist) / ability.dome_push_time, 0.0)
+			else:
+				e.apply_stun(ability.dome_push_time)
 			e.mark_cc(maker, ability.dome_push_time, true)
-	Game.emit_fx("shelter_end", self, global_position, {"fx_key": "r_pop" if popped else "r_deflate"})
+	else:
+		deflated.emit()
+	Game.emit_fx("shelter_end", self, global_position, {"fx_key": "r_pop" if broken else "r_deflate"})
 	queue_free()

@@ -1439,6 +1439,11 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 			seen_fx.append(e.fx)
 			if tr != null:
 				tr.sent[peer_id] = true
+		elif e.fx.get("e") == "cast" and e.fx.get("st") == "bivouac:E":
+			# Enemies see the landing warning even if its caster is behind fog.
+			var cast: Dictionary = e.fx
+			seen_fx.append({"k": "bounce_marker", "x": cast.px, "z": cast.pz,
+				"team": cast.tm, "air": cast.dur, "r": cast.r})
 	return seen_fx
 
 
@@ -1641,7 +1646,7 @@ static func _flags_of(u) -> int:
 		f |= FLAG_TARGETABLE
 	if u.is_winding_up():
 		f |= FLAG_WINDING_UP
-	if u.is_stunned():
+	if u.is_stunned() or u.knocked:
 		f |= FLAG_STUNNED
 	if u.is_slowed():
 		f |= FLAG_SLOWED

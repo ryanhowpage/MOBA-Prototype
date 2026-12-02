@@ -116,7 +116,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 script = ExtResource("t_opt")
 display_name = "Double Patch"
 description = "Patch also shields you for half the shield given to another Voyager."
-ability_mods = {"W":{"also_caster":true,"self_shield_share":0.5}}
+ability_mods = {"W":{"also_caster":true,"self_shield_share":-0.5}}
 bot_weight = 1
 
 [sub_resource type="Resource" id="talent_15_2"]

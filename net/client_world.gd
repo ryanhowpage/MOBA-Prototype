@@ -909,6 +909,10 @@ func _apply_roster(rows: Array) -> void:
 func _on_effects(effects: Array) -> void:
 	for fx in effects:
 		match fx.k:
+			"bounce_marker":
+				if AbilityFx.enabled():
+					BivouacFx.landing_marker(Vector3(fx.x, 0.0, fx.z), fx.team,
+						FxCatalog.recipe("bivouac:E"), fx.air, fx.r)
 			"proj":
 				var t = _units.get(fx.dst)
 				if t == null or not is_instance_valid(t):
