@@ -1671,6 +1671,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var inv: Inventory = c.inventory
 	return {
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
+		"zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -1786,6 +1787,16 @@ static func _restores_state(inv: Inventory) -> Dictionary:
 
 ## 5v5: where the tower ruins are (and whether a tower stands on each), and
 ## the salvage drop if one is on the ground. Empty on the single lane.
+func _zerus_state(team: int, viewer) -> Dictionary:
+	var out := {}
+	for c in Game.units:
+		if not is_instance_valid(c) or not c.is_champion or c.zerus == null:
+			continue
+		if team < 0 or Game.can_see(team, c):
+			out[_id_of(c)] = c.zerus.snapshot(c, team, viewer, _id_of, _point_seen)
+	return out
+
+
 func _props_state() -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
@@ -1797,7 +1808,7 @@ func _props_state() -> Dictionary:
 	var drop := []
 	if ts.drop != null and is_instance_valid(ts.drop):
 		drop = [ts.drop.global_position.x, ts.drop.global_position.z, ts.drop.time_left]
-	return {"ruins": ruins, "drop": drop}
+	return {"ruins": ruins, "drop": drop, "zerus_watch": _zerus_state(-1, null)}
 
 
 ## A ping was placed on the server (a player's, or a bot's answer): send it
@@ -1820,6 +1831,8 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 	var champ = peer.champ
 	if champ == null or not is_instance_valid(champ):
 		return props
+	props = props.duplicate()
+	props.erase("zerus_watch")
 	var smp := FieldSample.positions_for(champ.team)
 	if smp.is_empty() and not peer.get("had_samples", false):
 		return props

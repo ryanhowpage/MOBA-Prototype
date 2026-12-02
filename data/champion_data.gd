@@ -28,6 +28,7 @@ extends Resource
 ## (Astronaut) or "Main character". Shown on the Voyagers screen.
 @export var story_role := ""
 ## How the champion plays, in a sentence or two, for the pick screen.
+@export var free_ult_rank := false
 @export_multiline var description := ""
 
 @export_group("Health and mana")

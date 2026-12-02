@@ -723,6 +723,10 @@ func _apply_private(me: Dictionary) -> void:
 	Game.match_time = me.match_time
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
+	if me.has("zerus"):
+		_apply_zerus(me.zerus)
+	if c.zerus != null:
+		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
 	for k in me.cooldowns:
 		c.cooldowns[k] = me.cooldowns[k]
 	if c.level != me.level:
@@ -1180,6 +1184,8 @@ func _on_effects(effects: Array) -> void:
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				if ev.has("form") and is_instance_valid(ev.unit) and ev.unit.get("zerus") != null:
+					ev.unit.zerus.change_form(ev.unit, ev.form)
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).
 				if ev.get("e", "") == "cast" and ev.get("unit") == player and player != null \
 						and player.consume_predicted_fx(ev.get("st", "")):
@@ -1209,7 +1215,16 @@ func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -
 	Pings.ensure().show_remote(type, pos, sender, label)
 
 
+func _apply_zerus(states: Dictionary) -> void:
+	for id in states:
+		var c = _units.get(id)
+		if is_instance_valid(c) and c.zerus != null:
+			c.zerus.apply_snapshot(c, states[id], _units)
+
+
 func _on_props(props: Dictionary) -> void:
+	if props.has("zerus_watch"):
+		_apply_zerus(props.zerus_watch)
 	if props.has("samples"):
 		_on_samples(props["samples"])
 	var ruins: Array = props.get("ruins", [])

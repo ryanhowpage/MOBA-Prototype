@@ -47,6 +47,20 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 	var dur := _ranked(a, "duration", "duration_per_rank", rank)
 	var s := ""
 	match a.kind:
+		"dust_bank":
+			s = "Places a dust bank within %s m. After %s s it deals %s damage, then slows enemies and burns them each second for %s s. Up to two banks persist." % [rng, _n(a.delay), dmg, dur]
+		"veil_ring":
+			s = "Places a %s m ring for %s s. Crossing its edge deals %s damage, slows and adds two Residue once per enemy." % [rad, dur, dmg]
+		"inversion":
+			s = "Collapses your fields within %s m. Enemies inside take %s damage, gain one Residue and are pulled and rooted." % [rad, dmg]
+		"wick":
+			s = "Tethers an enemy within %s m for %s s. Every half second it takes %s damage and gains one Residue. Breaks beyond %s m." % [rng, _n(a.leash_duration), dmg, _n(a.leash_range)]
+		"seep":
+			s = "Travels untargetably up to %s m, or between fields within %s m. Your next attack within %s s adds %s damage and one Residue." % [rng, _n(a.field_reach), _n(a.buff_duration), dmg]
+		"crystallize":
+			s = "Shells enemies within %s m carrying at least two Residue. After %s s they take %s damage plus damage per stack, increasing with missing health. Six stacks can execute a Voyager." % [rad, dur, dmg]
+		"phase_change":
+			s = "Switches form after %s s. Entering Condensed grants fading move speed. Returning to Shroud grants a shield for %s s. Crystallize executes at %s%% health." % [_n(a.delay), dur, _n(100.0 * (a.execute_threshold + maxf(rank - 1, 0) * a.execute_threshold_per_rank))]
 		"skillshot" when _field(a, "shots", 1) > 1:
 			s = "Fires %d shots in a fan up to %s m. Each hits the first enemy in its path for %s damage; a target hit by more than one takes %d%% from each extra shot." % [a.shots, rng, dmg, roundi(a.extra_shot_share * 100.0)]
 		"skillshot":
@@ -504,7 +518,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
+	return a.kind in ["dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
 		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
 
 

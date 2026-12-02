@@ -1519,6 +1519,8 @@ func _try_healing_dash() -> bool:
 
 
 func _try_abilities(hp_ratio: float) -> bool:
+	if champ.zerus != null:
+		return champ.zerus.bot_cast(champ, enemy)
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
 	for k in champ.ability_order:
 		if not champ.can_cast(k):

@@ -109,6 +109,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
+	if info.has("form"):
+		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
 	if kind == "passive" or kind.begins_with("recall_") or kind.begins_with("teleport_"):
 		ev["st"] = "passive:" + FxCatalog.champion_id(unit)
@@ -146,6 +148,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["st"] = str(info["fx_key"])
 	elif a != null:
 		ev["st"] = FxCatalog.key_for(caster, a, info)
+		if kind == "cast" and info.get("key", "") in ["CQ", "CW", "CE"]:
+			ev["st"] = FxCatalog.champion_id(caster) + ":" + str(info.key)
 		if kind == "stunned" and ev["st"] == "":
 			# Stuns on hit often name only the ability (AbilityRunner's
 			# on-hit stun): find whose it is, so its own stun cue plays.
