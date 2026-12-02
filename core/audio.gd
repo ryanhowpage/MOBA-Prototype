@@ -464,7 +464,8 @@ func _follow_camera() -> void:
 		_listener.make_current()
 
 
-## True if the local player's team can see `u` (or there is no player yet).
+## True if the team on screen (the player's, or the one a spectator follows)
+## can see `u`; always true with no fog to follow.
 func _heard(u) -> bool:
 	if u == null or not is_instance_valid(u):
 		return true
@@ -530,8 +531,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.champion_id(unit), "pe": pe}):
-				if _heard(info.get("target")):
-					play_at("champions/zerus_passive_" + pe, pos)
+				play_zerus_passive(pe, pos, info.get("target"), float(info.get("dur", ZerusFx.SHELL_DELAY)), bool(info.get("decay", false)), true)
 			else:
 				play_passive(unit, pe, pos, info)
 		"ability_hit":
@@ -819,6 +819,39 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 			play_at("minion_death", pos)
 
 
+## Zerus's passive cue `pe` on enemy `target` at `pos`. Residue only sounds
+## when stacks are gained, never as they fade (`decay`). Crystallize's glass
+## shatter waits for the shell to break, `dur` seconds after it forms, and is
+## skipped if the target died, went untargetable, entered stasis or went
+## out of sight first (the simulation skips the shatter then too). `check_fog`: whether
+## the team on screen must see the target (or the spot, if its puppet is gone).
+func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: bool, check_fog: bool, target_team := -1) -> void:
+	if not enabled or (pe == "residue" and decay):
+		return
+	if pe == "crystallize" and dur > 0.0:
+		# The shatter plays where the shell is when it breaks, so it needs a
+		# live target to check then; without one it would sound at a stale spot.
+		if target == null:
+			return
+		await get_tree().create_timer(dur, false).timeout
+		if not is_instance_valid(target) or not target.alive or not target.targetable or (target.has_method("in_stasis") and target.in_stasis()):
+			return
+		pos = target.global_position
+		# Online too: the server saw the shell form, but the target may have
+		# walked into fog during the wait.
+		if not _heard(target):
+			return
+	if check_fog:
+		# A despawned target puppet: use sight at the event instead.
+		# A target that died on this tick (an execute) arrives without its
+		# puppet but with its team: that team always hears it, as it sees it.
+		var heard := _heard(target) if target != null and is_instance_valid(target) \
+			else (target_team >= 0 and target_team == Game.viewer_team()) or _heard_at(null, pos)
+		if not heard:
+			return
+	play_at("champions/zerus_passive_" + pe, pos)
+
+
 ## Online: the sound for an effect event from the server (FxDirector.decode).
 ## Puppets never emit Game.fx, so without this an online client heard no
 ## casts or Voyager attacks at all.
@@ -835,11 +868,8 @@ func play_net_event(ev: Dictionary) -> void:
 			play_at("champions/bivouac_" + str(ev.st), event_pos)
 		return
 	if ZerusFx.is_target_passive(ev):
-		var target = ev.get("tgt")
-		# If the target puppet has despawned, use sight at the event instead.
-		var heard := _heard(target) if is_instance_valid(target) else _heard_at(null, event_pos)
-		if heard:
-			play_at("champions/zerus_passive_" + str(ev.pe), event_pos)
+		# Fog is checked on clients too: spectators get every Zerus event.
+		play_zerus_passive(str(ev.pe), event_pos, ev.get("tgt"), float(ev.get("dur", ZerusFx.SHELL_DELAY)), bool(ev.get("decay", false)), true, int(ev.get("tt", -1)))
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
 		if _heard_at(ev.get("unit"), event_pos):
