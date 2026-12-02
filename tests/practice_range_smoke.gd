@@ -258,6 +258,34 @@ func _run() -> void:
 	r.clear_bots()
 	await _frames(3)
 	_check(get_tree().root.find_children("*", "BotAI", true, false).is_empty(), "Remove bots clears them")
+	# 7a. Pair bonds form with ally bots, come back after a reload, and go
+	# when the bots are removed.
+	var pair: SynergyData = null
+	for sd in Synergies.load_all():
+		if sd.trigger == "passive" and sd.champion_a != null and sd.champion_b != null:
+			pair = sd
+			break
+	_check(pair != null, "found a passive pair bond to test")
+	if pair != null:
+		r.swap_to(pair.champion_a)
+		await _frames(8)
+		r = _range()
+		_check(r.synergies.bonds.is_empty(), "no bond with no bots")
+		var partner := r.add_bot(Game.TEAM_BLUE, pair.champion_b)
+		await _frames(2)
+		_check(r.synergies.bonds.size() == 1 and r.synergies.bonds[0].data == pair,
+				"adding a bonded ally forms %s" % pair.display_name)
+		_check(r.player.synergy_stats.has(pair.display_name) and partner.synergy_stats.has(pair.display_name),
+				"%s stats apply to both" % pair.display_name)
+		r.restart()
+		await _frames(8)
+		r = _range()
+		_check(r.synergies.bonds.size() == 1 and r.player.synergy_stats.has(pair.display_name),
+				"bond forms again with the carried bot after a reload")
+		r.clear_bots()
+		await _frames(3)
+		_check(r.synergies.bonds.is_empty() and not r.player.synergy_stats.has(pair.display_name),
+				"Remove bots clears the bond and its stats")
 	r.set_dummy_toughness(100.0, 2.0)
 	_check(is_equal_approx(r.dummies[0].armor, 100.0) and is_equal_approx(r.dummies[0].energy_resist, 100.0) \
 		and is_equal_approx(r.dummies[0].max_hp, TrainingDummy.BASE_HP * 2.0), "dummy resist and health sliders apply")
