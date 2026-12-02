@@ -154,6 +154,22 @@ func _ready() -> void:
 	c.zerus.tick(c, 0)
 	Game.fx.disconnect(record)
 	check(amounts == [[3, 3], [2, 2]], "Residue FX carries the exact gained and faded counts over the wire")
+	# Override only this fixture's resources to catch accidental baked-in tuning.
+	c.data = c.data.duplicate()
+	c.data.form_attack_range = 2.3
+	c.data.form_attack_speed_pct = 0.4
+	c.data.form_move_speed = 0.8
+	c.recalculate_stats()
+	check(is_equal_approx(c.attack_range, 2.3) and is_equal_approx(c.attack_speed, c.data.attack_speed * 1.4) and is_equal_approx(c.move_speed, c.data.move_speed + 0.8), "Condensed Form reads its attack and move profile from data")
+	crystal.execute_stacks = 5
+	crystal.refund_on_kill = 0.25
+	enemy.max_hp = 10000
+	enemy.hp = 900
+	enemy.energy_resist = 0
+	check(not c.zerus.lethal(c, enemy, crystal, 4) and c.zerus.lethal(c, enemy, crystal, 5), "lethal marker reads the configured stack requirement")
+	c.cooldowns.E = c.cooldown_after_haste(crystal)
+	shatter_now(c, enemy, 5)
+	check(not enemy.alive and is_equal_approx(c.cooldowns.E, c.cooldown_after_haste(crystal) * 0.75), "shatter applies its configured execute and cooldown refund")
 	print("Zerus failures: ", failures)
 	get_tree().quit(1 if failures else 0)
 

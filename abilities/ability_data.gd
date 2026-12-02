@@ -702,6 +702,14 @@ extends Resource
 @export var night_variant: AbilityData = null
 @export var form_variant: AbilityData
 @export var field_reach := 0.0
+@export var field_limit := 0
+@export var field_tick_ap_ratio := 0.0
+@export var residue_gain := 0
+@export var pull_speed := 0.0
+@export var shell_min_stacks := 0
+@export var execute_stacks := 0
+@export var missing_health_bonus_cap := 0.0
+@export var shatter_assist_window := 0.0
 @export var execute_threshold := 0.0
 @export var execute_threshold_per_rank := 0.0
 @export var per_stack_damage := 0.0

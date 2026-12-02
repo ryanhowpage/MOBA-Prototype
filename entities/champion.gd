@@ -2845,9 +2845,9 @@ func recalculate_stats() -> void:
 	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
 	move_speed = data.move_speed + data.move_speed_per_level * lv + float(b.get("move_speed", 0.0))
 	if zerus_form == "condensed":
-		attack_speed = minf(MAX_ATTACK_SPEED, attack_speed * 1.15)
-		move_speed += 0.15
-		attack_range = 1.6
+		attack_speed = minf(MAX_ATTACK_SPEED, attack_speed * (1.0 + data.form_attack_speed_pct))
+		move_speed += data.form_move_speed
+		attack_range = data.form_attack_range
 		projectile_speed = 0.0
 	elif zerus != null:
 		attack_range = data.attack_range

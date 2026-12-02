@@ -48,17 +48,17 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 	var s := ""
 	match a.kind:
 		"dust_bank":
-			s = "Places a dust bank within %s m. After %s s it deals %s damage, then slows enemies and burns them each second for %s s. Up to two banks persist." % [rng, _n(a.delay), dmg, dur]
+			s = "Places a dust bank within %s m. After %s s it deals %s damage, then slows enemies and burns them each second for %s s. Up to %d banks persist." % [rng, _n(a.delay), dmg, dur, a.field_limit]
 		"veil_ring":
-			s = "Places a %s m ring for %s s. Crossing its edge deals %s damage, slows and adds two Residue once per enemy." % [rad, dur, dmg]
+			s = "Places a %s m ring for %s s. Crossing its edge deals %s damage, slows and adds %d Residue once per enemy." % [rad, dur, dmg, a.residue_gain]
 		"inversion":
-			s = "Collapses your fields within %s m. Enemies inside take %s damage, gain one Residue and are pulled and rooted." % [rad, dmg]
+			s = "Collapses your fields within %s m. Enemies inside take %s damage, gain %d Residue and are pulled and rooted." % [rad, dmg, a.residue_gain]
 		"wick":
-			s = "Tethers an enemy within %s m for %s s. Every half second it takes %s damage and gains one Residue. Breaks beyond %s m." % [rng, _n(a.leash_duration), dmg, _n(a.leash_range)]
+			s = "Tethers an enemy within %s m for %s s. Every half second it takes %s damage and gains %d Residue. Breaks beyond %s m." % [rng, _n(a.leash_duration), dmg, a.residue_gain, _n(a.leash_range)]
 		"seep":
-			s = "Travels untargetably up to %s m, or between fields within %s m. Your next attack within %s s adds %s damage and one Residue." % [rng, _n(a.field_reach), _n(a.buff_duration), dmg]
+			s = "Travels untargetably up to %s m, or between fields within %s m. Your next attack within %s s adds %s damage and %d Residue." % [rng, _n(a.field_reach), _n(a.buff_duration), dmg, a.residue_gain]
 		"crystallize":
-			s = "Shells enemies within %s m carrying at least two Residue. After %s s they take %s damage plus damage per stack, increasing with missing health. Six stacks can execute a Voyager." % [rad, dur, dmg]
+			s = "Shells enemies within %s m carrying at least %d Residue. After %s s they take %s damage plus damage per stack, increasing with missing health. At %d stacks Crystallize can execute a Voyager." % [rad, a.shell_min_stacks, dur, dmg, a.execute_stacks]
 		"phase_change":
 			s = "Switches form after %s s. Entering Condensed grants fading move speed. Returning to Shroud grants a shield for %s s. Crystallize executes at %s%% health." % [_n(a.delay), dur, _n(100.0 * (a.execute_threshold + maxf(rank - 1, 0) * a.execute_threshold_per_rank))]
 		"skillshot" when _field(a, "shots", 1) > 1:

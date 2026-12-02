@@ -30,7 +30,8 @@ func add_mark(c, target, amount: int) -> void:
 	marks[target] = {"n": n, "fade": Game.match_time + c.data.passive.stack_duration}
 	if n != old:
 		Game.emit_fx("passive", c, null, {"effect": "residue", "target": target, "stacks": n})
-		if old < 6 and n >= 6:
+		var threshold := condensed_e(c).execute_stacks
+		if old < threshold and n >= threshold:
 			Game.emit_fx("passive", c, null, {"effect": "residue_full", "target": target})
 
 func targets(c) -> Array:
@@ -102,9 +103,9 @@ func cast(c, a: AbilityData, point: Vector3) -> bool:
 					if hits.has(u) or Game.flat_dist(u.global_position, f.pos) > f.a.radius:
 						continue
 					hits[u] = true
-					u.knock_to(u.global_position.move_toward(f.pos, a.pull_distance), 18.0)
+					u.knock_to(u.global_position.move_toward(f.pos, a.pull_distance), a.pull_speed)
 					AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-					add_mark(c, u, 1)
+					add_mark(c, u, a.residue_gain)
 				fields.erase(f)
 		"wick":
 			var t = nearest(c, point, a.cast_range)
@@ -146,7 +147,7 @@ func make_field(c, a: AbilityData, pos: Vector3) -> void:
 	var f := {"a": a, "pos": pos, "end": Game.match_time + a.duration, "crossed": {}, "previous": {}, "dwell": {}}
 	if a.kind == "dust_bank":
 		var banks := fields.filter(func(other): return other.a.kind == "dust_bank")
-		if banks.size() >= 2:
+		if a.field_limit > 0 and banks.size() >= a.field_limit:
 			fields.erase(banks[0])
 	for u in targets(c):
 		var distance := Game.flat_dist(u.global_position, pos)
@@ -172,15 +173,15 @@ func tick_fields(c, delta: float) -> void:
 				if touched and last.distance_squared_to(u.global_position) > 0.000001 and not f.crossed.has(u):
 					f.crossed[u] = true
 					AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-					add_mark(c, u, 2)
+					add_mark(c, u, a.residue_gain)
 				f.previous[u] = u.global_position
 			elif within:
 				u.apply_slow(a.slow_pct, 0.15)
-				occupied[u] = true
+				occupied[u] = a.residue_gain
 				f.dwell[u] = float(f.dwell.get(u, 0.0)) + delta
 				while f.dwell[u] + 0.0001 >= 1.0 and u.alive:
 					f.dwell[u] -= 1.0
-					AbilityRunner.hit(c, u, a.trail_dps + 0.08 * c.ability_power, a)
+					AbilityRunner.hit(c, u, a.trail_dps + a.field_tick_ap_ratio * c.ability_power, a)
 			else:
 				f.dwell.erase(u)
 		if Game.match_time >= f.end:
@@ -192,18 +193,18 @@ func tick_fields(c, delta: float) -> void:
 		dwell[u] = float(dwell.get(u, 0.0)) + delta
 		while dwell[u] + 0.0001 >= 1.0:
 			dwell[u] -= 1.0
-			add_mark(c, u, 1)
+			add_mark(c, u, occupied[u])
 
 func crystal_damage(c, u, a: AbilityData, n: int) -> float:
 	var raw: float = AbilityRunner.scaled_damage(c, a) + n * (a.per_stack_damage + a.per_stack_ap_ratio * c.ability_power)
-	return raw * minf(1.6, 2.0 - u.hp / maxf(1.0, u.max_hp))
+	return raw * (1.0 + minf(a.missing_health_bonus_cap, 1.0 - u.hp / maxf(1.0, u.max_hp)))
 
 func lethal(c, u, a: AbilityData, n: int) -> bool:
-	if n < 2 or not u.targetable or u.in_stasis() or u.can_parry_hit(c):
+	if n < a.shell_min_stacks or not u.targetable or u.in_stasis() or u.can_parry_hit(c):
 		return false
 	var damage: float = u.preview_damage(crystal_damage(c, u, a, n) + c.amplify_bonus(), c, Unit.DMG_ENERGY)
 	var after: float = u.hp - maxf(0.0, damage - u.shield)
-	return after <= 0.0 or (u.is_champion and n >= 6 and after <= u.max_hp * c.abilities.R.execute_threshold)
+	return after <= 0.0 or (u.is_champion and n >= a.execute_stacks and after <= u.max_hp * c.abilities.R.execute_threshold)
 
 func resolve(c, a: AbilityData, pos: Vector3) -> void:
 	match a.kind:
@@ -221,7 +222,7 @@ func resolve(c, a: AbilityData, pos: Vector3) -> void:
 		"crystallize":
 			for u in targets(c):
 				var n := stacks(u)
-				if n >= 2 and Game.flat_dist(c.global_position, u.global_position) <= a.radius:
+				if n >= a.shell_min_stacks and Game.flat_dist(c.global_position, u.global_position) <= a.radius:
 					shells[u] = {"a": a, "n": n, "at": Game.match_time + a.duration}
 					marks.erase(u)
 					Game.emit_fx("passive", c, null, {"effect": "crystallize", "target": u, "n": n, "dur": a.duration})
@@ -237,7 +238,7 @@ func unit_died(c, victim, killer) -> void:
 	if direct or assisted:
 		var cds: Dictionary = c.cooldowns if c.zerus_form == "condensed" else c.inactive_cooldowns
 		var a := condensed_e(c)
-		cds.E = maxf(0.0, cds.E - c.cooldown_after_haste(a) * 0.6)
+		cds.E = maxf(0.0, cds.E - c.cooldown_after_haste(a) * a.refund_on_kill)
 		c.cooldowns.R = 0.0
 		reset_ready = true
 	assists.erase(victim)
@@ -258,7 +259,7 @@ func attack_landed(c, t) -> void:
 		if not t.alive:
 			return
 		AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
-		add_mark(c, t, 1)
+		add_mark(c, t, a.residue_gain)
 
 func tick(c, delta: float) -> void:
 	for action in pending.duplicate():
@@ -292,7 +293,7 @@ func tick(c, delta: float) -> void:
 				tether.next += 0.5
 				tether.ticks -= 1
 				AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
-				add_mark(c, t, 1)
+				add_mark(c, t, a.residue_gain)
 				if a.slow_pct > 0.0:
 					t.apply_slow(a.slow_pct, 0.5)
 				if not t.alive or tether.ticks == 0:
@@ -308,10 +309,10 @@ func tick(c, delta: float) -> void:
 			continue
 		var parried: bool = u.can_parry_hit(c)
 		if not parried:
-			assists[u] = Game.match_time + 1.0
+			assists[u] = Game.match_time + shell.a.shatter_assist_window
 			shattering = u
 		AbilityRunner.hit(c, u, crystal_damage(c, u, shell.a, shell.n), shell.a)
-		if not parried and u.alive and u.is_champion and shell.n >= 6 and u.hp <= u.max_hp * c.abilities.R.execute_threshold:
+		if not parried and u.alive and u.is_champion and shell.n >= shell.a.execute_stacks and u.hp <= u.max_hp * c.abilities.R.execute_threshold:
 			Game.emit_fx("passive", c, null, {"effect": "execute", "target": u})
 			u.die(c)
 		shattering = null

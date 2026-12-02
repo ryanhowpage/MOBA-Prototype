@@ -44,6 +44,10 @@ extends Resource
 @export_group("Attack")
 @export var attack_damage := 58.0
 @export var ad_per_level := 3.0
+## Basic attack profile and flat speed bonus while in Condensed Form.
+@export var form_attack_range := 0.0
+@export var form_attack_speed_pct := 0.0
+@export var form_move_speed := 0.0
 @export var attack_speed := 0.68
 @export var attack_range := 5.5
 @export var windup_fraction := 0.18
