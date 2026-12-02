@@ -131,8 +131,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# grown ring's radius, so puppets' belts follow the server's.
 			if info.has("stacks"):
 				ev["n"] = int(info.stacks)
-			# Epoch's strikes: Midnight's strength multiplier ("mult").
-			for k in ["n", "dur", "r", "mult"]:
+			# Epoch's strikes: Midnight's strength multiplier ("mult"). Zerus's
+			# Residue: "decay" marks a stack fading, which plays no gain sound.
+			for k in ["n", "dur", "r", "mult", "decay"]:
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.

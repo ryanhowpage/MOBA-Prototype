@@ -532,8 +532,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"passive":
 			var pe: String = "flock_pop" if info.get("flock_pop", false) else str(info.get("effect", ""))
 			if ZerusFx.is_target_passive({"st": "passive:" + FxCatalog.champion_id(unit), "pe": pe}):
-				if _heard(info.get("target")):
-					play_at("champions/zerus_passive_" + pe, pos)
+				play_zerus_passive(pe, pos, info.get("target"), float(info.get("dur", ZerusFx.SHELL_DELAY)), bool(info.get("decay", false)), true)
 			else:
 				play_passive(unit, pe, pos, info)
 		"ability_hit":
@@ -819,6 +818,26 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 			play_at("minion_death", pos)
 
 
+## Zerus's passive cue `pe` on enemy `target` at `pos`. Residue only sounds
+## when stacks are gained, never as they fade (`decay`). Crystallize's glass
+## shatter waits for the shell to break, `dur` seconds after it forms, and is
+## skipped if the target died, went untargetable or entered stasis first
+## (the simulation skips the shatter then too). `check_fog`: offline, whether
+## the player's team must see the target (online the server already checked).
+func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: bool, check_fog: bool) -> void:
+	if not enabled or (pe == "residue" and decay):
+		return
+	if pe == "crystallize" and dur > 0.0:
+		await get_tree().create_timer(dur, false).timeout
+		if target != null:
+			if not is_instance_valid(target) or not target.alive or not target.targetable or (target.has_method("in_stasis") and target.in_stasis()):
+				return
+			pos = target.global_position
+	if check_fog and not _heard(target):
+		return
+	play_at("champions/zerus_passive_" + pe, pos)
+
+
 ## Online: the sound for an effect event from the server (FxDirector.decode).
 ## Puppets never emit Game.fx, so without this an online client heard no
 ## casts or Voyager attacks at all.
@@ -833,7 +852,7 @@ func play_net_event(ev: Dictionary) -> void:
 		play_at("champions/bivouac_" + str(ev.st), Vector3(ev.x, 0.0, ev.z))
 		return
 	if ZerusFx.is_target_passive(ev):
-		play_at("champions/zerus_passive_" + str(ev.pe), Vector3(ev.x, 0.0, ev.z))
+		play_zerus_passive(str(ev.pe), Vector3(ev.x, 0.0, ev.z), ev.get("tgt"), float(ev.get("dur", ZerusFx.SHELL_DELAY)), bool(ev.get("decay", false)), false)
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
 		# The server checked visibility at the well. The caster may have no local puppet.
