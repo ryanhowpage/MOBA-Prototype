@@ -1572,6 +1572,8 @@ func _try_bivouac_combat() -> bool:
 
 
 func _try_abilities(hp_ratio: float) -> bool:
+	if champ.zerus != null:
+		return champ.zerus.bot_cast(champ, enemy)
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
 		return _try_bivouac_combat()
 	var jump: AbilityData = champ.abilities.get("E")

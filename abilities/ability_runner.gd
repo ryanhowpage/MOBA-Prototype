@@ -307,6 +307,10 @@ static func is_area_hit(a: AbilityData) -> bool:
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	if a == null:
 		return "Nothing to use"
+	if caster.get("zerus") != null:
+		var reason: String = caster.zerus.blocked(caster, a, point)
+		if reason != "":
+			return reason
 	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
 		return "%s offline" % caster.pet_name()
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
@@ -639,6 +643,8 @@ static func cast_direction(caster, point: Vector3) -> Vector3:
 
 
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
+	if caster.get("zerus") != null and caster.zerus.cast(caster, a, point):
+		return
 	var origin: Vector3 = caster.global_position
 	var dir := cast_direction(caster, point)
 	caster.face_point(origin + dir)

@@ -5,6 +5,20 @@
 		{"date": "2026-12-02", "title": "New Voyager: Bivouac, the Shelter Specialist (Tank, Home)", "notes": ["Protective tank. Bounce in to break up a dive, Patch the ally being focused, and Inflate a dome the whole team can fight from.", "While above 70% health, take 15% less damage.", "Burst Seal: A piercing line of foam slows enemies.", "Patch: Shield a nearby ally or yourself.", "Bounce: Leap and knock enemies up where you land.", "Inflate: Raise a protective dome. Breaking it pushes enemies to its edge."]},
 		{
 			"date": "2026-12-02",
+			"title": "New Voyager: Zerus, Shroud skimmer (Mage / Assassin)",
+			"notes": [
+				"Long Wick and Deep Seep now apply when picked. Wick and Residue visuals reflect talent upgrades, and the other form's cooldowns count down online.",
+				"Seep stops at terrain and restores targeting after death. Its dust trail follows the destination field.",
+				"Residue and Crystallize effects follow the target's visibility. Dead targets lose the execute indicator, and only Voyager takedowns grant the shatter refund. Spectators receive faster updates, and Wick shows a single tether on Voyagers, minions and monsters.",
+				"Zerus, a Drifter dust skimmer touched by the nebula, joins the DEV roster. He switches between two forms with his ultimate, Phase Change, which he has from level 1 and can rank 4 times.",
+				"Passive, Residue: enemies standing in his fields gain Residue marks over time (up to 6). They fade one at a time after 4 s and never go off on their own.",
+				"Shroud Form (control mage): Dust Bank drops a lingering, slowing cloud; Veil Ring raises a ring that only hurts enemies who cross its edge; Inversion collapses all his fields at once, pulling in and rooting everyone inside.",
+				"Condensed Form (assassin): Wick tethers an enemy and adds Residue; Seep dissolves him into dust to travel, even from one of his fields to another; Crystallize shatters the Residue on every nearby enemy, executing low-health Voyagers that carry 6.",
+				"New for every Voyager: the game now supports a free ultimate rank at level 1 and Voyagers whose whole ability bar swaps between forms, each form keeping its own cooldowns."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Shear: Finishing Cut stuns, Breach Surge",
 			"notes": [
 				"Finishing Cut's empowered attack now stuns its target for 0.5 s.",

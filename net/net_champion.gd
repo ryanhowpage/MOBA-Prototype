@@ -247,6 +247,8 @@ func consume_predicted_fx(st: String) -> bool:
 ## Puppets don't simulate, so count cooldowns down between private updates
 ## (each update sets them to the server's values again).
 func _count_down(delta: float) -> void:
+	for k in inactive_cooldowns:
+		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	for k in cooldowns:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	for i in spell_cooldowns.size():
@@ -493,6 +495,9 @@ func server_charge_event(ev: Dictionary) -> void:
 ## then corrects the cooldown (a refused cast comes back ready), and its echo
 ## of the effect is skipped (consume_predicted_fx).
 func _show_cast(key: String, target_point: Vector3) -> void:
+	if zerus != null:
+		# The authoritative form transition determines the cast sound and icon.
+		return
 	var a: AbilityData = abilities.get(key)
 	if a == null:
 		return
