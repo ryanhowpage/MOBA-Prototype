@@ -77,5 +77,19 @@ func _run() -> void:
 	FxDirector.play({"e": "beast_slam", "x": 12.0, "z": 9.0, "r": 5.0})
 	_check(true, "the landing event plays without errors")
 
+	# A spectator watching one team's fog, with no sight on the slam, sees nothing.
+	var vision := Vision.new()
+	add_child(vision)
+	Game.vision = vision
+	Game.spectating = true
+	Game.spectate_team = 0
+	FxDirector.play(ev)
+	_check(get_tree().get_nodes_in_group("beast_slam_ring").is_empty(),
+		"a team-fog spectator without sight on the slam sees no ring")
+	Game.spectating = false
+	Game.spectate_team = -1
+	Game.vision = null
+	vision.queue_free()
+
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)

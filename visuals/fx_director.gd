@@ -327,10 +327,11 @@ static func play(ev: Dictionary) -> void:
 					sa.pulse()
 		"beast_slam_windup":
 			# Online: the Relay leviathan's slam ring (offline RelayBeast drew it).
-			_beast_slam_ring(ev)
+			if _beast_slam_seen(ev):
+				_beast_slam_ring(ev)
 		"beast_slam":
 			# Online: the slam lands (offline RelayBeast._land_slam drew it).
-			if Game.presentation and Game.world != null:
+			if Game.presentation and Game.world != null and _beast_slam_seen(ev):
 				NpcFx.death(Game.world, Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), "relay_beast", DarkRelay.NEBULA, 1.2)
 		"axe_drop_strike":
 			AbilityFx.summit_axe_strike(ev)
@@ -514,9 +515,20 @@ static func _beast_slam_ring(ev: Dictionary) -> void:
 	ring.add_to_group("beast_slam_ring")
 	Game.world.add_child(ring)
 	ring.global_position = Vector3(float(ev.get("x", 0.0)), 0.06, float(ev.get("z", 0.0)))
-	Game.world.get_tree().create_timer(maxf(float(ev.get("dur", 1.4)), 0.1)).timeout.connect(func() -> void:
-		if is_instance_valid(ring):
-			ring.queue_free())
+	# A weakref, so leaving the match before the timer ends frees cleanly.
+	var ring_ref: WeakRef = weakref(ring)
+	Game.world.get_tree().create_timer(maxf(float(ev.get("dur", 1.4)), 0.1), false).timeout.connect(func() -> void:
+		var n = ring_ref.get_ref()
+		if n != null and is_instance_valid(n):
+			n.queue_free())
+
+
+## A spectator watching one team's fog only sees the slam where that team
+## has sight (players are only sent what their team sees).
+static func _beast_slam_seen(ev: Dictionary) -> bool:
+	if not Game.spectating or Game.spectate_team < 0:
+		return true
+	return RecallFx._seen_point(ev.get("unit"), Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))))
 
 
 ## Online: a lane minion died on the server. Its puppet (if still here)
