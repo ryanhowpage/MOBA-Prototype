@@ -1632,7 +1632,8 @@ func can_cast(key: String) -> bool:
 	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0:
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
-		return true
+		# Grounded blocks a moving recast but keeps its window open.
+		return not (is_grounded() and a.recast_moves_caster())
 	if is_grounded() and a.is_mobility():
 		return false
 	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
@@ -3730,6 +3731,8 @@ func _kill_reset_check(u, killer) -> void:
 	if killer != self or u == self or not u.is_champion or u.team == team:
 		return
 	var src = Unit.pending_source
+	if not (src is AbilityData and src.kill_reset) and Unit.pending_hit_ability is AbilityData:
+		src = Unit.pending_hit_ability
 	if not (src is AbilityData) or not src.kill_reset or not cooldowns.has(src.key):
 		return
 	if cooldowns[src.key] > 0.0:
