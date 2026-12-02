@@ -1306,9 +1306,10 @@ func _on_props(props: Dictionary) -> void:
 
 
 ## Relay cells (Power and Signal) on the ground or carried, from the server's
-## props: [x, z, kind (0 power, 1 signal), seconds left, carrier net id or 0].
-## A carried cell follows its carrier's puppet and sets its carried_cell, so
-## the minimap rings it like offline.
+## props: [x, z, kind (0 power, 1 signal), seconds left, carrier net id or 0,
+## carrier team or -1]. A cell carried by a puppet we can see rides on it and
+## sets its carried_cell, so the minimap rings it like offline; one carried
+## by a Voyager we can't see sits where the server says, minimap only.
 func _sync_cells(list: Array) -> void:
 	while _cells.size() > list.size():
 		var gone = _cells.pop_back()
@@ -1326,26 +1327,31 @@ func _sync_cells(list: Array) -> void:
 			var c := RelayCell.new()
 			c.kind = kind
 			c.rules = TEAM_RULES
+			c.visual_only = true
 			add_child(c)
 			if i >= _cells.size():
 				_cells.append(c)
 			else:
 				_cells[i] = c
 		var cell: RelayCell = _cells[i]
-		cell.time_left = float(row[3]) + 2.0  # the server removes it; never expire first
-		var carrier = _units.get(int(row[4])) if int(row[4]) != 0 else null
-		if carrier != null and not is_instance_valid(carrier):
+		cell.time_left = float(row[3])
+		var carrier_id := int(row[4])
+		var carrier = _units.get(carrier_id) if carrier_id != 0 else null
+		var viewer := Game.viewer_team()
+		if carrier != null and (not is_instance_valid(carrier) or not "carried_cell" in carrier \
+				or not carrier.alive or (viewer >= 0 and not Game.can_see(viewer, carrier))):
 			carrier = null
 		if carrier != cell.carrier:
 			cell.drop()
-			if carrier != null and "carried_cell" in carrier:
+			if carrier != null:
 				if carrier.carried_cell != null and carrier.carried_cell != cell and is_instance_valid(carrier.carried_cell):
 					carrier.carried_cell.drop()
 				cell.carry(carrier)
+		cell.hidden_carrier_team = -1
+		if carrier_id != 0 and carrier == null:
+			cell.hidden_carrier_team = int(row[5]) if row.size() > 5 and int(row[5]) >= 0 else Game.TEAM_NEUTRAL
 		if cell.carrier == null:
 			cell.global_position = Vector3(row[0], 0.0, row[1])
-		# A carrier hidden in fog would leave its cell floating where it was last seen.
-		cell.visible = cell.carrier == null or cell.carrier.visible
 
 
 ## Our team's field samples (Astronaut's passive), drawn where the server

@@ -2,9 +2,14 @@ extends Node
 ## Paired online test for Relay cells (Power and Signal Cells) on Relay Prime:
 ##   godot --headless --path . res://tests/relay_cell_online_server.tscn -- --port=N --quick-draft --map=prime --team-size=5 &
 ##   godot --headless --path . res://tests/relay_cell_online_client.tscn -- --port=N
-## The test server drops a Power Cell 3 m from us, then picks it up for us.
-## Checks the cell shows on the client, and then rides on our puppet
-## (carried_cell, which the minimap rings) once we carry it.
+## The test server drops a Power Cell 3 m from us, has us pick it up, drop
+## it and lose it, drops a Signal Cell by us, then a Power Cell in the enemy
+## base that an enemy far away picks up. Checks the client follows each step:
+## the cell shows (with the server's seconds left), rides on our puppet
+## (carried_cell, for the minimap), lies where we dropped it, goes when it
+## fades, the Signal Cell shows as one, a cell in the fog isn't sent, and a
+## cell an unseen enemy carries is hidden in the world but kept for the
+## minimap at the carrier's team.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 var net: DedicatedServer
 var world: ClientWorld
@@ -52,18 +57,41 @@ func run() -> void:
 		check(false, "our champion never arrived")
 		return finish()
 	check(Game.map_id == MatchSetup.MAP_PRIME, "playing Relay Prime (%s)" % Game.map_id)
-	var near := func():
+	var me = world.player
+	var lifetime: float = load("res://data/team_rules.tres").cell_lifetime
+	var near_ground := func(kind: String):
 		for c in _cells():
-			if c.carrier == null and Game.flat_dist(c.global_position, world.player.global_position) < 8.0:
-				return true
-		return false
-	check(await wait_for(near, 20.0), "a Power Cell dropped next to us shows on the client (%d cells)" % _cells().size())
-	var cells := _cells()
-	if not cells.is_empty():
-		check(cells[0].kind == "power", "it is a Power Cell (%s)" % cells[0].kind)
-	var carried := func(): return world.player.carried_cell != null and is_instance_valid(world.player.carried_cell) \
-		and world.player.carried_cell.carrier == world.player
-	check(await wait_for(carried, 12.0), "once we pick it up our puppet carries it (carried_cell synced)")
+			if c.kind == kind and c.carrier == null and c.hidden_carrier_team < 0 \
+					and Game.flat_dist(c.global_position, me.global_position) < 8.0:
+				return c
+		return null
+	check(await wait_for(func(): return near_ground.call("power") != null, 20.0),
+		"1. a Power Cell dropped next to us shows on the client (%d cells)" % _cells().size())
+	var a = near_ground.call("power")
+	if a != null:
+		check(a.time_left <= lifetime + 0.01 and a.time_left > lifetime - 6.0,
+			"its seconds left are the server's (%.1f of %.0f)" % [a.time_left, lifetime])
+	var carried := func(): return me.carried_cell != null and is_instance_valid(me.carried_cell) and me.carried_cell.carrier == me
+	check(await wait_for(carried, 8.0), "2. once we pick it up our puppet carries it (carried_cell synced)")
+	check(await wait_for(func(): return me.carried_cell == null and near_ground.call("power") != null, 8.0),
+		"3. once we drop it, it lies on the ground by us again")
+	check(await wait_for(func(): return _cells().is_empty(), 8.0), "4. once it fades, it is gone from the client")
+	check(await wait_for(func(): return near_ground.call("signal") != null, 8.0), "5. a Signal Cell dropped next to us shows as a Signal Cell")
+	await get_tree().create_timer(5.0).timeout
+	var powers := _cells().filter(func(c): return c.kind == "power")
+	check(powers.is_empty(), "6. a Power Cell dropped in the fog (enemy base) isn't sent to us (%d power cells)" % powers.size())
+	var hidden := func():
+		for c in _cells():
+			if c.kind == "power" and c.hidden_carrier_team >= 0:
+				return c
+		return null
+	check(await wait_for(func(): return hidden.call() != null, 8.0),
+		"7. a cell an unseen enemy carries is sent (carriers show on the minimap)")
+	var h = hidden.call()
+	if h != null:
+		await get_tree().process_frame
+		check(h.hidden_carrier_team != net.my_team and not h.visible and h.carrier == null,
+			"it is hidden in the world and marked with the carrier's team for the minimap (team %d)" % h.hidden_carrier_team)
 	finish()
 
 

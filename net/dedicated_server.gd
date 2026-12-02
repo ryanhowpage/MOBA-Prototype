@@ -227,7 +227,8 @@ signal disconnected
 ## 75: Strafe transmits private Tally, alternating gun and combat timers.
 ## 76: Rockfall core, Peak Drop warning and window, Second Wind pack state (Summit).
 ## 77: rpc_attack_move: attack-move to a ground point (the server picks targets).
-const PROTOCOL_VERSION := 77
+## 79: Relay cells in props ("cells": position, kind, time left, carrier and its team).
+const PROTOCOL_VERSION := 79
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1858,16 +1859,20 @@ func _props_state() -> Dictionary:
 	var drop := []
 	if ts.drop != null and is_instance_valid(ts.drop):
 		drop = [ts.drop.global_position.x, ts.drop.global_position.z, ts.drop.time_left]
-	# Relay cells: [x, z, kind (0 power, 1 signal), seconds left, carrier net id
-	# or 0]. Everyone sees them, like offline (carriers show to enemies too).
+	# Relay cells: [x, z, kind (0 power, 1 signal), seconds left, carrier net
+	# id or 0, carrier team or -1]. Spectators get all of them; _props_for
+	# keeps a player's to carried cells (carriers show to enemies, as offline)
+	# and ground cells their team can see.
 	var cells := []
 	for c in ts.cells:
 		if not is_instance_valid(c):
 			continue
 		var carrier_id := 0
+		var carrier_team := -1
 		if c.carrier != null and is_instance_valid(c.carrier):
 			carrier_id = _id_of(c.carrier)
-		cells.append([c.global_position.x, c.global_position.z, 0 if c.kind == "power" else 1, c.time_left, carrier_id])
+			carrier_team = c.carrier.team
+		cells.append([c.global_position.x, c.global_position.z, 0 if c.kind == "power" else 1, c.time_left, carrier_id, carrier_team])
 	return {"ruins": ruins, "drop": drop, "cells": cells}
 
 
@@ -1891,13 +1896,24 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 	var champ = peer.champ
 	if champ == null or not is_instance_valid(champ):
 		return props
+	var out := props
+	if props.has("cells"):
+		out = props.duplicate()
+		out["cells"] = _cells_seen(champ.team, props["cells"])
 	var smp := FieldSample.positions_for(champ.team)
 	if smp.is_empty() and not peer.get("had_samples", false):
-		return props
+		return out
 	peer["had_samples"] = not smp.is_empty()
-	var out := props.duplicate()
+	if out == props:
+		out = props.duplicate()
 	out["samples"] = smp
 	return out
+
+
+## The relay cell rows (_props_state) `team` may know about: every carried
+## cell (a carrier shows on the enemy minimap) and ground cells it can see.
+func _cells_seen(team: int, rows: Array) -> Array:
+	return rows.filter(func(r): return int(r[4]) != 0 or _point_seen(team, Vector3(r[0], 0.0, r[1])))
 
 
 func _notice_all(text: String, color: Color) -> void:
