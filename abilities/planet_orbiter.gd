@@ -111,7 +111,7 @@ static func _nearest_enemy(owner, from: Vector3, r: float):
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(owner.team):
-		if e.is_structure or e.is_ward or not e.targetable or not e.alive:
+		if not e.is_proc_target() or not e.targetable or not e.alive:
 			continue
 		var d := Game.flat_dist(from, e.global_position)
 		if d > r + e.radius:

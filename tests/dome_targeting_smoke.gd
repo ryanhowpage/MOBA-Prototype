@@ -109,6 +109,9 @@ func _ready() -> void:
 	# Photon passive bounce.
 	check(caster._bounce_target(dome.position, 4.0, []) == mob, "Photon bounce skips the dome")
 
+	# Orrery W Align: planets pick the nearest real enemy.
+	check(PlanetOrbiter._nearest_enemy(caster, dome.position, 4.0) == mob, "Orrery planets skip the dome")
+
 	# Ricochet Coilgun crit bounce.
 	var primary := unit("glass", red, Vector3.LEFT * 6.0)
 	dome.position = primary.position + Vector3.RIGHT * 0.5
