@@ -40,6 +40,9 @@ var _ammo_l := MAG_SIZE
 var _next_right := true
 ## Which gun fired the last burst (for the recoil snap and flash).
 var _last_right := false
+## True when the last attack fired both guns (Slide Step's reloaded shot,
+## Overclock).
+var _last_both := false
 var _spin := 0.0
 ## Seconds of afterglow on the barrels (Hot Mags) and visor (Overclock).
 var _hot := 0.0
@@ -163,11 +166,23 @@ func _show_ammo() -> void:
 
 func on_attack() -> void:
 	super.on_attack()
-	_last_right = _next_right
-	_next_right = not _next_right
-	if _last_right:
+	# The champion names the gun of this attack ("R", "L" or "both") just
+	# before calling us, so the arms match the kit online too; without it
+	# the model alternates on its own, Right first.
+	var gun = null
+	var unit := get_parent()
+	if unit != null:
+		gun = unit.get("strafe_gun")
+	_last_both = gun == "both"
+	if gun == "R" or gun == "L":
+		_last_right = gun == "R"
+		_next_right = not _last_right
+	elif not _last_both:
+		_last_right = _next_right
+		_next_right = not _next_right
+	if _last_both or _last_right:
 		_ammo_r = MAG_SIZE if _ammo_r <= BURST else _ammo_r - BURST
-	else:
+	if _last_both or not _last_right:
 		_ammo_l = MAG_SIZE if _ammo_l <= BURST else _ammo_l - BURST
 	_show_ammo()
 
@@ -235,13 +250,20 @@ func _pose(delta: float) -> void:
 	var side := 1.0 if _last_right else -1.0
 	if attack_kick > 0.0:
 		var burst := absf(sin(attack_kick * PI * BURST))
-		kick_arm.rotation = Vector3(-1.5 - 0.35 * burst * attack_kick, 0, 0.1 * side)
-		torso.rotation.y -= 0.25 * side * attack_kick
+		if _last_both:
+			# Both arms snap up together, shoulders square.
+			arm_r.rotation = Vector3(-1.5 - 0.35 * burst * attack_kick, 0, -0.05)
+			arm_l.rotation = Vector3(-1.5 - 0.35 * burst * attack_kick, 0, 0.05)
+			torso.rotation.x -= 0.08 * attack_kick
+		else:
+			kick_arm.rotation = Vector3(-1.5 - 0.35 * burst * attack_kick, 0, 0.1 * side)
+			torso.rotation.y -= 0.25 * side * attack_kick
 	_flash_r.visible = false
 	_flash_l.visible = false
 	if attack_kick > 0.3:
 		var on := fmod(attack_kick * BURST * 2.0, 2.0) > 1.0
-		(_flash_r if _last_right else _flash_l).visible = on
+		_flash_r.visible = on and (_last_both or _last_right)
+		_flash_l.visible = on and (_last_both or not _last_right)
 	var visor_glow := 1.3 + 0.8 * windup_blend
 	if cast_pulse > 0.0:
 		visor_glow += _cast_pose()
