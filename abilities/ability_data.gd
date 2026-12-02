@@ -480,6 +480,16 @@ extends Resource
 ## seconds is stunned for dash_punish_stun seconds (instead of only slowed).
 @export var dash_punish_stun := 0.0
 @export var dash_punish_window := 2.0
+## skillshot: apply the range to target centers, even on its final physics
+## step, so a target just past max range is never clipped (Long Feedback).
+@export var strict_shot_range := false
+## blink: the closest enemy within `land_hit_radius` of the landing spot takes
+## the ability's damage (Hush's Signal Jump).
+@export var blink_land_hit := false
+@export var land_hit_radius := 0.0
+## A kill or assist on an enemy Voyager within this many seconds of casting
+## resets the cooldown (one charge for charged abilities), once per cast.
+@export var takedown_reset_window := 0.0
 ## blink: the spot you leave bursts after `delay` seconds, hitting every
 ## enemy within `radius` for the ability's damage.
 @export var blink_burst := false
@@ -601,6 +611,11 @@ extends Resource
 @export var trail_duration := 0.0
 ## Line hazards (trail, route, meridian): how wide the line is.
 @export var trail_width := 1.2
+## Breach Surge bonuses per cast. Each application expires independently.
+@export var cast_buff_ad_pct := 0.0
+@export var cast_buff_lifesteal := 0.0
+@export var cast_buff_move_pct := 0.0
+@export var cast_buff_duration := 0.0
 ## Line hazards: the slow on enemies standing on the line, and how long it
 ## lingers after they step off.
 @export var trail_slow_pct := 0.0
@@ -990,7 +1005,7 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint"] or (kind == "blink" and (blink_burst or arrival_burst)) or (kind == "dome" and dome_blind)) \
+	return (kind in ["skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit)) or (kind == "dome" and dome_blind)) \
 		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
 
 

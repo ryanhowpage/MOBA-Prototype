@@ -192,6 +192,7 @@ const RECIPES := {
 
 	"hush:Q": ["4FC3F7", "B39CFF", "static", "", "burst", "bolt"],
 	"hush:W": ["7AE0FF", "B39CFF", "static", "waves", "nova", ""],
+	"hush:E_hit": ["B39CFF", "4FC3F7", "static", "", "burst", ""],
 	"hush:E": ["B39CFF", "4FC3F7", "static", "", "spiral", ""],
 	"hush:R": ["5B3FD0", "7AE0FF", "static", "reticle", "implode", ""],
 	"passive:hush": ["66D0FF", "D8C8FF", "static", "", "crown", ""],

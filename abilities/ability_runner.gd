@@ -1016,6 +1016,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if a.charge_min_range > 0.0:
 				# Molten Breach: the charge sets the reach, so it runs all of it.
 				dist = maxf(a.cast_range, 1.0)
+			if a.cast_buff_duration > 0.0:
+				caster.add_breach_surge(a)
 			var ram := RamEffect.new()
 			ram.setup(caster, dir, scaled_damage(caster, a), a)
 			Game.world.add_child(ram)
@@ -1181,7 +1183,19 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster._last_pos = caster.global_position
 			caster.move_target = null
 			# A blink with damage and a radius (Null's) hits one enemy where it lands.
-			if a.damage > 0.0 and a.radius > 0.0 and not a.blink_burst and not a.arrival_burst:
+			if a.blink_land_hit:
+				var nearest = null
+				var nearest_dist := a.land_hit_radius
+				for enemy in Game.enemies_of(caster.team):
+					if enemy.is_structure or enemy.is_ward:
+						continue
+					var distance := Game.flat_dist(dest, enemy.global_position)
+					if distance <= nearest_dist:
+						nearest_dist = distance
+						nearest = enemy
+				if nearest != null:
+					hit(caster, nearest, scaled_damage(caster, a), a)
+			elif a.damage > 0.0 and a.radius > 0.0 and not a.blink_burst and not a.arrival_burst:
 				_blink_strike(caster, a)
 			if a.blink_burst:
 				var burst := AreaEffect.new()

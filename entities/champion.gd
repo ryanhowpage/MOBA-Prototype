@@ -276,6 +276,8 @@ var _charged_landing: Array = []
 ## surge_time runs out, then surge_hp_cost of current health is lost.
 var surge_lifesteal := 0.0
 var surge_time := 0.0
+## Absolute match times, oldest cast first. Sent to clients for the HUD and aura.
+var breach_surge_ends := PackedFloat64Array()
 var surge_hp_cost := 0.0
 ## Heal over time from abilities (ally_heal with a duration).
 var hot_rate := 0.0
@@ -354,6 +356,7 @@ var _hunt_ready := {}
 var wall_speedup := 0.0
 var _refund_watch := {}
 var _reset_keys := PackedStringArray()
+var _takedown_reset_until := {}
 var _reset_until := 0.0
 var _phase_at := -1.0
 var _phase_secs := 0.0
@@ -1023,6 +1026,7 @@ func _simulate(delta: float) -> void:
 	for k in cooldowns.keys():
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	_tick_charges()
+	_tick_breach_surge()
 	if not alive:
 		# Last team standing: a knocked-out team never comes back.
 		if Game.is_eliminated(team):
@@ -1646,6 +1650,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 			cooldowns[key] = cooldown_after_haste(a)
 	else:
 		cooldowns[key] = cooldown_after_haste(a)
+	if a.takedown_reset_window > 0.0:
+		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
 	seen_abilities[key] = true
 	Game.emit_fx("cast", self, null, {"ability": a, "key": key, "point": target_point})
@@ -2145,6 +2151,15 @@ func on_assist(victim) -> void:
 func refund_takedown_cooldowns() -> void:
 	for k in abilities:
 		var a: AbilityData = abilities[k]
+		if _takedown_reset_until.has(k):
+			var in_window: bool = Game.match_time <= _takedown_reset_until[k]
+			_takedown_reset_until.erase(k)
+			if in_window:
+				if a.charges > 1:
+					charges[k] = mini(charges_ready(k) + 1, a.charges)
+				if a.charges == 1 or charges[k] == a.charges:
+					cooldowns[k] = 0.0
+				Game.emit_fx("cooldown_reset", self, null, {"ability": a, "source": self, "key": k})
 		if a.takedown_refund > 0.0 and cooldowns.get(k, 0.0) > 0.0:
 			cooldowns[k] = maxf(0.0, cooldowns[k] - cooldown_after_haste(a) * a.takedown_refund)
 
@@ -2505,6 +2520,27 @@ func _afterburn_arrival(inner: Callable) -> Callable:
 			inner.call()
 
 
+func add_breach_surge(a: AbilityData) -> void:
+	breach_surge_ends.append(Game.match_time + a.cast_buff_duration)
+	recalculate_stats()
+	Game.emit_fx("buffed", self, null, {"ability": a, "source": self, "effect": "breach_surge", "stacks": breach_surge_ends.size()})
+
+
+func _tick_breach_surge() -> void:
+	if breach_surge_ends.is_empty() or breach_surge_ends[0] > Game.match_time:
+		return
+	while not breach_surge_ends.is_empty() and breach_surge_ends[0] <= Game.match_time:
+		breach_surge_ends.remove_at(0)
+	recalculate_stats()
+	sync_breach_surge_look()
+
+
+func sync_breach_surge_look() -> void:
+	var count := breach_surge_ends.size()
+	var left := maxf(0.0, breach_surge_ends[count - 1] - Game.match_time) if count > 0 else 0.0
+	AbilityFx.set_surge_aura(self, FxCatalog.recipe("shear:R/breach_surge"), count, left)
+
+
 ## Starts a lifesteal surge: `pct` more lifesteal for `duration` seconds, then
 ## `hp_cost` of current health is lost when it ends.
 func apply_lifesteal_buff(pct: float, duration: float, hp_cost: float) -> void:
@@ -2835,6 +2871,12 @@ func recalculate_stats() -> void:
 	armor *= 1.0 + float(pct.get("armor", 0.0))
 	energy_resist *= 1.0 + float(pct.get("energy_resist", 0.0))
 	move_speed *= 1.0 + float(pct.get("move_speed", 0.0))
+	if not breach_surge_ends.is_empty():
+		var r: AbilityData = abilities["R"]
+		var stacks := breach_surge_ends.size()
+		attack_damage *= 1.0 + stacks * r.cast_buff_ad_pct
+		move_speed *= 1.0 + stacks * r.cast_buff_move_pct
+		lifesteal += stacks * r.cast_buff_lifesteal
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
@@ -3152,8 +3194,10 @@ func die(killer) -> void:
 	second_wind_active = false
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
-	# Camp buffs (the Overclock Sentinel's) end with the Voyager.
-	if alive and timed_stats.has(CAMP_BUFF_KEY):
+	if alive and (timed_stats.has(CAMP_BUFF_KEY) or not breach_surge_ends.is_empty()):
+		if not breach_surge_ends.is_empty():
+			breach_surge_ends.clear()
+			sync_breach_surge_look()
 		timed_stats.erase(CAMP_BUFF_KEY)
 		recalculate_stats()
 	super.die(kill_credit_for(killer))

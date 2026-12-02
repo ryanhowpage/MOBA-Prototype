@@ -22,6 +22,8 @@ const SPELL_X := ABILITY_X + 4 * (ABILITY_SIZE + ABILITY_GAP) + 4
 ## Left edge of the health and mana bars.
 const BARS_X := 98.0
 const BARS_RIGHT := 548.0
+## Reserve the right end of the resource bars while Breach Surge is active.
+const SURGE_RECT := Rect2(SPELL_X, 82, BARS_RIGHT - SPELL_X, 35)
 
 const COL_BG := DarkRelay.UI_BG
 const COL_BORDER := Color(DarkRelay.UI_LINE, 0.7)
@@ -355,6 +357,10 @@ func _draw_ability(font: Font, i: int) -> void:
 	elif no_mana:
 		draw_rect(r, Color(COL_NO_MANA, 0.45))
 		border = COL_NO_MANA
+	if a.blink_land_hit:
+		var flash_left := int(champ.get_meta("signal_jump_flash_until", 0)) - Time.get_ticks_msec()
+		if flash_left > 0:
+			draw_rect(r, Color(Color("#B39CFF"), 0.6 * flash_left / 350.0))
 	if empowered:
 		border = COL_EMPOWER
 	if learnable:
@@ -437,6 +443,11 @@ func _draw_rank_pips(r: Rect2, key: String, rank: int, learnable: bool) -> void:
 func _draw_bars(font: Font) -> void:
 	var x0 := BARS_X
 	var w := BARS_RIGHT - x0
+	if not champ.breach_surge_ends.is_empty():
+		w = SURGE_RECT.position.x - x0 - 4
+		var left := maxf(0.0, champ.breach_surge_ends[0] - Game.match_time)
+		var baseline := SURGE_RECT.get_center().y + (font.get_ascent(11) - font.get_descent(11)) * 0.5
+		_text(font, Vector2(SURGE_RECT.position.x, baseline), "Breach Surge ×%d  %.1f s" % [champ.breach_surge_ends.size(), left], 11, COL_EMPOWER, SURGE_RECT.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# Health, with any shield drawn as a white segment after it.
 	var hp_r := Rect2(x0, 82, w, 18)
 	draw_rect(hp_r, COL_HP_BACK)
