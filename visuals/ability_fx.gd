@@ -900,8 +900,9 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			var width: float = size.y
 			if a != null and a.projectile_windup > 0.0:
 				var dir := AbilityRunner.cast_direction(u, aim)
+				var broken := AbilityRunner.watch_windup(u)
 				u.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
-					if is_instance_valid(u) and u.is_inside_tree() and u.alive:
+					if not broken[0] and not AbilityRunner.windup_broken(u):
 						BivouacFx.foam_stream(u, u.global_position + dir, rec, length, width))
 			else:
 				BivouacFx.foam_stream(u, aim, rec, length, width)
