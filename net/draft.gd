@@ -273,7 +273,7 @@ func lock(team: int, seat: int, champ: ChampionData) -> String:
 	if slot.ban >= 0:
 		# Hidden simultaneous bans may overlap across teams; tournament bans
 		# are seen as they land, so each Voyager can be banned once.
-		if (_banned(champ) if tournament else _banned_by(team, champ)) or _picked(champ):
+		if not _can_ban(team, champ):
 			return "That Voyager is already banned."
 	elif not is_free(champ):
 		return "That Voyager is taken or banned."
@@ -487,11 +487,15 @@ func _bot_act(slot: Dictionary) -> void:
 	_apply(slot, _bot_choice(slot.team))
 
 
+func _can_ban(team: int, champ: ChampionData) -> bool:
+	return _in_pool(champ) and not _picked(champ) and not (_banned(champ) if tournament else _banned_by(team, champ))
+
+
 func _timeout_act(slot: Dictionary) -> void:
 	if slot.ban >= 0:
 		var seat := _ban_seat(slot.team, slot.ban)
 		var h = seats[slot.team][seat].hover if seat >= 0 else null
-		if h != null and not _banned_by(slot.team, h):
+		if h != null and _can_ban(slot.team, h):
 			_apply(slot, h)
 			seats[slot.team][seat].hover = null
 		else:
