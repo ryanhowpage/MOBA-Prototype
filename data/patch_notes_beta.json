@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Bug fixes: patch notes and NEW badges", "notes": ["Fixed: Strafe's patch notes listed Slide Step, Hot Mags and Pin Down values for a fifth rank she doesn't have. They now show her real max-rank values.", "Fixed: one Epoch patch note called her \"his\".", "Fixed: Zerus and Epoch had no gold NEW badge on Voyager Select.", "Fixed: patch notes from the same day showed in a scrambled order. They now keep the order they were written in."]},
 		{"date": "2026-12-02", "title": "Bug fix: pair bond HUD", "notes": ["Fix: when you have multiple combo bonds, only the bond that triggered flashes on the HUD."]},
 		{"date": "2026-12-02", "title": "Bug fixes: bonds online and a shop refund exploit", "notes": ["Fixed: pair bonds did nothing in online matches. The server never switched them on, so no bond gave its stats or fired its combo, and the bond bar stayed empty. They now work online the same as offline.", "Fixed: you could use an item's active, then undo the buy at the fountain for a full refund. Using an item's active now makes the purchase final.", "Fixed: using a ward or sweep charge, then undoing the ward item's buy and buying it again, refilled its charges for free. Spending a charge now makes the purchase final."]},
 		{
@@ -105,7 +106,7 @@
 			"title": "New Voyager: Epoch, The Master Clock (Mage, Home)",
 			"notes": [
 				"Epoch's first clock uses her NRG at death when the hit that sets it lands afterward.",
-				"Epoch's shots already in flight use his damage at death for their clocks. Midnight skips removed clocks, and each strike plays its impact once.",
+				"Epoch's shots already in flight use her damage at death for their clocks. Midnight skips removed clocks, and each strike plays its impact once.",
 				"Clocks keep their face and sound at visible targets when Epoch leaves sight. Double Tap distinguishes a strike from Second Hand.",
 				"Strike the Hour sets clocks that strike for energy damage per chime.",
 				"Second Hand hits the first enemy and starts or extends a clock.",
@@ -147,9 +148,9 @@
 				"Strafe's bonus true damage no longer takes a second hit off a ward. Tally Duelist is available as her second suggested build.",
 				"New Voyager: Strafe, a Drifter bounty hunter with two burst-fire SMGs who never fights from the same spot twice. Shortest range and lowest health of any marksman, and the strongest late-game duelist on the roster.",
 				"Passive, Twin Rhythm + Tally: attacks alternate guns. Right shots deal 15% KIN bonus kinetic damage; Left shots crack 6% Kinetic Resist for 4 s, stacking up to 5 times (30%). Tally (kept all match): hitting an enemy Voyager within 1 s after Slide Step gives 1 (once every 4 s), a Voyager takedown gives 3, up to 120. Each Tally gives +0.6 KIN and +0.4% attack speed. At 60 Tally, Right shots also deal 4% of the target's max health as true damage.",
-				"Q, Slide Step: dashes 2.8 m toward the cursor and reloads both guns: the next attack within 3 s fires both at once, with both guns' effects and +30% KIN bonus damage. Resets the attack timer. Cooldown 5 to 3 s.",
-				"W, Hot Mags: 5 s of +30 to 70% attack speed, and Strafe can fire while moving without slowing. Each hit takes 0.5 s off Slide Step's cooldown.",
-				"E, Pin Down: a heavy burst that hits the first enemy for 60 to 200 +50% bonus KIN kinetic damage and knocks them back 2.5 m. If they hit a wall they are stunned for 1.25 s and Strafe gains 1 Tally (once every 8 s).",
+				"Q, Slide Step: dashes 2.8 m toward the cursor and reloads both guns: the next attack within 3 s fires both at once, with both guns' effects and +30% KIN bonus damage. Resets the attack timer. Cooldown 5 to 3.5 s.",
+				"W, Hot Mags: 5 s of +30 to 60% attack speed, and Strafe can fire while moving without slowing. Each hit takes 0.5 s off Slide Step's cooldown.",
+				"E, Pin Down: a heavy burst that hits the first enemy for 60 to 165 +50% bonus KIN kinetic damage and knocks them back 2.5 m. If they hit a wall they are stunned for 1.25 s and Strafe gains 1 Tally (once every 8 s).",
 				"R, Overclock: for 10 / 12 / 14 s both guns fire on every attack, Strafe gains 35 / 55 / 75 KIN and 20% move speed, and Slide Step's cooldown is halved and grants 1 s of camouflage.",
 				"Strafe has her own model, animations, portrait, ability icons, sounds and effects (orange Right tracers, cyan Left tracers), talents, a suggested build and bot play, and works online."
 			]
