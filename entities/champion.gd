@@ -3197,6 +3197,8 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	if alive and clocks == null and data != null and data.passive != null and data.passive.effect == "clock":
+		clocks = ClockMarks.new()
 	if alive and clocks != null:
 		clocks.freeze_damage(self)
 	if orbit_windup > 0.0:

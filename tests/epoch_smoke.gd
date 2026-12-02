@@ -93,5 +93,13 @@ func _ready() -> void:
 	Game.fx.disconnect(remove_next)
 	check(far.hp == far_before and marks.active.is_empty(), "Midnight skips a clock removed by the preceding strike")
 	check(is_equal_approx(before - far.hp, frozen), "pending clocks survive caster death using frozen damage")
+	var fresh := spawn("res://data/epoch.tres", Game.TEAM_BLUE, Vector3.ZERO)
+	var death_damage := p.amount_for(fresh)
+	fresh.die(null)
+	fresh.ability_power += 500
+	AbilityRunner.hit(fresh, near, q.damage, q)
+	var after_hit := near.hp
+	fresh.clocks.tick(fresh, p.duration)
+	check(is_equal_approx(after_hit - near.hp, death_damage), "a first clock applied after death strikes with death-time NRG")
 	print("Epoch failures: ", failures)
 	get_tree().quit(1 if failures else 0)
