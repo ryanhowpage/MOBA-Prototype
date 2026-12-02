@@ -1564,7 +1564,7 @@ func _try_summit(key: String, a: AbilityData) -> bool:
 			best = target
 	if best == null:
 		return false
-	var lead: Vector3 = best.velocity * a.delay
+	var lead: Vector3 = best.velocity * a.delay if best is Champion else Vector3.ZERO
 	return champ.cast(key, Game.clamp_to_map(best.global_position + lead))
 
 

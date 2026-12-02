@@ -729,14 +729,16 @@ func _build_bar() -> void:
 	_mana_fill.mesh = fq
 	_mana_fill.material_override = make_overlay_mat(DarkRelay.MANA, bar_priority + 1)
 	_mana_root.add_child(_mana_fill)
-	_mana_root.visible = uses_mana()
+	_mana_root.visible = uses_mana() and not hidden_in_peak_drop()
 
 
 func _update_bar() -> void:
 	super._update_bar()
+	if _bar_root != null:
+		_bar_root.visible = not hidden_in_peak_drop()
 	if _mana_root == null:
 		return
-	_mana_root.visible = uses_mana()
+	_mana_root.visible = uses_mana() and not hidden_in_peak_drop()
 	if not _mana_root.visible:
 		return
 	var r := mana_ratio()
@@ -893,8 +895,10 @@ func _process(delta: float) -> void:
 		_apply_xray()
 	super._process(delta)
 	if _name_label != null:
+		_name_label.visible = not hidden_in_peak_drop()
 		_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, _status_text()]
 	if _cd_label != null:
+		_cd_label.visible = not hidden_in_peak_drop()
 		_cd_label.text = _seen_cooldown_text()
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
@@ -2433,6 +2437,10 @@ func start_long_jump(dest: Vector3, seconds: float) -> void:
 	move_target = null
 
 
+func hidden_in_peak_drop() -> bool:
+	return jump_time > 0.0 and abilities.get("R") != null and abilities.R.warning_lead > 0.0
+
+
 func _tick_long_jump(delta: float) -> void:
 	jump_time = maxf(0.0, jump_time - delta)
 	if jump_time > 0.0:
@@ -2442,7 +2450,8 @@ func _tick_long_jump(delta: float) -> void:
 	_last_pos = global_position
 	stasis_time = 0.0
 	targetable = true
-	Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
+	if abilities.get("R") == null or abilities.R.warning_lead <= 0.0:
+		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 	var r: AbilityData = abilities.get("R")
 	if r != null and r.kind == "transfer_orbit":

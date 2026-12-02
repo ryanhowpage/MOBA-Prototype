@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 	if not _warned and warning_lead > 0.0 and delay - _time <= warning_lead:
 		_warned = true
 		if Game.presentation and Audio.enabled:
-			Audio.play_at("champions/summit_r_land", global_position)
+			Audio.play_effect_cue(null, fx_style, "land", global_position)
 	if follow_unit != null:
 		if is_instance_valid(follow_unit) and _time <= follow_time:
 			var p: Vector3 = follow_unit.global_position + follow_offset

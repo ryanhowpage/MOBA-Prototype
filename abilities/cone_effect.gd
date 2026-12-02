@@ -74,12 +74,14 @@ static func covers(origin: Vector3, d: Vector3, len: float, angle_deg: float, p:
 
 
 func _strike() -> void:
+	if not is_instance_valid(caster) or not caster.alive:
+		return
 	var origin := global_position
 	var champs := 0
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward or not is_instance_valid(e) or not e.alive:
 			continue
-		if ability.rectangle_width > 0.0:
+		if ability != null and ability.rectangle_width > 0.0:
 			var offset: Vector3 = e.global_position - origin
 			var along := offset.dot(dir)
 			var across := absf(offset.dot(Vector3(-dir.z, 0.0, dir.x)))

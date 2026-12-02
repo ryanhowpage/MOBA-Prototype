@@ -154,6 +154,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
 		ev["ak"] = a.kind
 		ev["dur"] = a.duration
+		if kind == "ability_hit" and ev["st"] == "summit:Q":
+			ev["dur"] = a.slow_duration if a.slow_pct > 0.0 else 0.0
 		ev["rng"] = a.cast_range
 		ev["dl"] = a.delay
 		if kind == "rooted":

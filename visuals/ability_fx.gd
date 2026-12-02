@@ -369,9 +369,9 @@ static func impact(ev: Dictionary) -> void:
 		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	burst(root, Vector3.ZERO, rec, 0.7 * sc)
-	if ev.get("st", "") == "summit:Q" and float(u.get("stun_time") if u.get("stun_time") != null else 0.0) <= 0.0:
+	if ev.get("st", "") == "summit:Q" and float(ev.get("dur", 0.0)) > 0.0:
 		# Rockfall's rim: snow crusts on the feet of the slowed.
-		summit_snow_crust(u, rec, 1.5)
+		summit_snow_crust(u, rec, ev.dur)
 	if ev.get("st", "") == "bivouac:Q":
 		# Burst Seal: the foam sets on the slowed enemy's feet.
 		BivouacFx.foam_crust(u, float(ev.get("dur", BivouacFx.Q_SLOW)))

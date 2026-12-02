@@ -536,7 +536,9 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"pickup":
 			play_pickup(unit, str(info.get("fx_key", "")), str(info.get("act", "")), pos)
 		"area_land":
-			play_at("area_land", pos)
+			var ability: AbilityData = info.get("ability")
+			if ability == null or ability.warning_lead <= 0.0:
+				play_at("area_land", pos)
 		"ward_place":
 			if _heard(unit):
 				play_at("ward_place", pos)

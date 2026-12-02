@@ -232,6 +232,8 @@ func _build_axe(p: Node3D) -> void:
 	part(cyl(0.028, 0.028, 0.12, 6), _gold, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, p)
 	part(prism(0.03, 0.08, 0.03), _steel, Vector3(0, -0.15, 0), Vector3(180, 0, 0), Vector3.ONE, p)
 	var head_n := pivot(Vector3(0, 0.66, 0), p)
+	if p == _axe:
+		head_n.name = "AxeHead"
 	part(box(0.045, 0.06, 0.12), _steel, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head_n)
 	part(box(0.035, 0.05, 0.22), _axe_glint, Vector3(0, -0.04, 0.15), Vector3(-22, 0, 0), Vector3.ONE, head_n)
 	part(box(0.1, 0.035, 0.1), _axe_glint, Vector3(0, 0.0, -0.11), Vector3.ZERO, Vector3.ONE, head_n)
@@ -493,7 +495,7 @@ func _pose_r(delta: float, c) -> void:
 			hips.visible = false
 			_line.visible = false
 			position.y = R_HEIGHT
-			var done := (_r_seen_jump and not jumping) or (not _r_seen_jump and _r_t >= R_AWAY) or _r_t > R_AWAY + 1.5
+			var done := (_r_seen_jump and not jumping) or (not _r_seen_jump and _r_t >= R_AWAY - R_RISE) or _r_t > R_AWAY + 1.5
 			if done:
 				_r_phase = 3
 				_r_t = 0.0
