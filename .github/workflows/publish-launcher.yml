@@ -173,7 +173,15 @@ jobs:
           set -euo pipefail
           mkdir -p "$OUT"
           ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --path . --import > import.log 2>&1 || true
-          ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --path . --export-release "$PRESET" "$OUT/$EXE" 2>&1 | tail -20
+          # The import can rewrite tracked files on the Windows runner, which made
+          # the menu's version label say "<commit>-dirty". This checkout is exactly
+          # the commit, so bake the clean hash, and list what changed for the log.
+          echo "Files the import changed (not shipped as code changes):"
+          git status --porcelain --untracked-files=no | head -20 || true
+          export RELAY_BUILD_COMMIT="$(git rev-parse --short=7 HEAD)"
+          ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --path . --export-release "$PRESET" "$OUT/$EXE" > export.log 2>&1 || { tail -40 export.log; exit 1; }
+          grep -E "^Build info:" export.log || true
+          tail -5 export.log
           test -s "$OUT/$EXE"
           ls -l "$OUT"
 
