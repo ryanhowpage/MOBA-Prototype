@@ -48,6 +48,8 @@ var _title: Label
 var _class: Label
 var _stats: GridContainer
 var _text_scroll: ScrollContainer
+var _all_bonds: Array
+var _bonds: Label
 var _lore: Label
 var _backstory: Label
 var _blurb: Label
@@ -68,6 +70,7 @@ var _back: Button
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_champions = ChampionSelect.find_champions()
+	_all_bonds = Synergies.load_all()
 	_build()
 	_apply_filter()
 	_layout.call_deferred()
@@ -219,6 +222,9 @@ func _build() -> void:
 	_talents = VBoxContainer.new()
 	_talents.add_theme_constant_override("separation", 6)
 	text.add_child(_talents)
+	text.add_child(_heading("Bonds"))
+	_bonds = _wrapped(15, COL_DIM)
+	text.add_child(_bonds)
 	text.add_child(_heading("Backstory"))
 	_backstory = _wrapped(15, COL_DIM)
 	text.add_child(_backstory)
@@ -329,6 +335,13 @@ func select(i: int) -> void:
 	_lore.text = d.lore if d.lore != "" else "No records on file."
 	_backstory.text = d.backstory if d.backstory != "" else "No records on file."
 	_blurb.text = d.description
+	var lines := PackedStringArray()
+	for bond in _all_bonds:
+		if d == bond.champion_a or d == bond.champion_b:
+			var partner: ChampionData = bond.champion_b if d == bond.champion_a else bond.champion_a
+			lines.append("%s (with %s)" % [bond.display_name, partner.display_name])
+	lines.sort()
+	_bonds.text = "\n".join(lines) if not lines.is_empty() else "None yet"
 	_fill_stats(d)
 	var sb := DarkRelay.panel_style(Color(d.color_tint, 0.9), 2)
 	sb.bg_color = DarkRelay.HULL.darkened(0.3)
