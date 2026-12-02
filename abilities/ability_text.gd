@@ -81,6 +81,16 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " If it hits a wall first, it pulls you to the wall instead."
 			if _field(a, "leash_duration", 0.0) > 0.0:
 				s += " The line holds them for %s s: if they get more than %s m from you, it snaps taut and stuns them for %s s." % [_n(a.leash_duration), _n(a.leash_range), _ranked(a, "leash_stun", "leash_stun_per_rank", rank)]
+		"slide_step":
+			s = "Dash %s m, reset your attack, and load both guns. Within %s s the next attack fires both for an extra %d%% KIN without advancing the gun order." % [rng, dur, roundi(a.reload_ad_ratio * 100.0)]
+		"hot_mags":
+			s = "Fire while moving for %s s with +%s%% attack speed. Each hit refunds %s s of Slide Step." % [dur, _ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), _n(a.slide_refund)]
+		"pin_down":
+			s = "Fire a %s m burst for %s damage and knock the enemy back %s m. A wall hit stuns for %s s." % [rng, dmg, _n(a.pin_distance), _n(a.pin_stun)]
+			if a.pierce:
+				s += " Pierces enemies."
+		"twin_overclock":
+			s = "Fire both guns for %s s with +%s KIN and +%d%% move speed. Slide Step has %d%% cooldown and gives %s s of camouflage." % [dur, _ranked(a, "gun_kin", "gun_kin_per_rank", rank), roundi(100 * a.move_speed_pct), roundi(100 * a.slide_cd_mult), _n(a.slide_camo)]
 		"pin_shot":
 			s = "Fires a shot up to %s m that hits the first enemy for %s damage. It flies on %s m: if it reaches a second enemy or a wall%s, both are stunned for %s s instead." % [rng, dmg, _n(a.pin_distance), " or tower" if _field(a, "pin_on_towers", false) else "", _ranked(a, "pin_stun", "pin_stun_per_rank", rank)]
 		"ally_pull":
@@ -208,6 +218,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "For %s s your planets spin fast and hit enemies they pass through for %s damage (each enemy at most every 0.6 s). You and every ally carrying one of your planets get %d%% move speed." % [dur, dmg, roundi(a.move_speed_pct * 100.0)]
 		"grand_orrery":
 			s = "Every allied Voyager, wherever they are, gains %d of your planets for %s s." % [a.planets, dur]
+		"midnight":
+			s = "After %s s, your clocks within %s m strike for %sx their normal damage." % [_n(a.delay), _n(a.radius), _ranked(a, "strike_mult", "strike_mult_per_rank", rank)]
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			if not a.deals_damage():
@@ -453,6 +465,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		if a.trail_dps > 0.0:
 			what.append("burns them for %s a second" % _n(a.trail_dps))
 		s += " Leaves a trail for %s s%s." % [_n(a.trail_duration), (" that " + " and ".join(what)) if not what.is_empty() else ""]
+	if a.clock_extend > 0.0:
+		s += " Sets a clock on each enemy hit, or adds %s s to your existing clock." % _n(a.clock_extend)
+		if a.clock_chimes > 0:
+			s += " Existing clocks also gain a chime."
 	if _field(a, "mirror_bounces", 0) > 0:
 		s += " While it lasts, your attacks bounce off mirrors %d more time%s." % [a.mirror_bounces, "" if a.mirror_bounces == 1 else "s"]
 	if _field(a, "ghost", false):
@@ -528,7 +544,7 @@ static func wrap_text(text: String, width := WRAP) -> String:
 # ------------------------------------------------------------------ helpers
 
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
+	return a.kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
 		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false) or _field(a, "blink_land_hit", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
 
 

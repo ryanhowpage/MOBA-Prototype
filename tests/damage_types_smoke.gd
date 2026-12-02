@@ -15,7 +15,7 @@ extends Node
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 # Approved Zerus design v2 gives this Mage/Assassin hybrid Assassin resist growth.
-const VOYAGER_RESIST := {"Zerus": [30.0, 1.25]}
+const VOYAGER_RESIST := {"Zerus": [30.0, 1.25], "Strafe": [28.0, 1.25]}
 const CLASS_RESIST := {
 	"Tank": [32.0, 2.0], "Engage": [32.0, 1.75], "Fighter": [32.0, 1.5],
 	"Warden": [30.0, 1.75], "Assassin": [30.0, 1.25], "Mage": [30.0, 1.0],

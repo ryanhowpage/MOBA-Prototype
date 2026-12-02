@@ -152,7 +152,7 @@ func _tick() -> void:
 		elif u.targetable:
 			if burst_damage > 0.0 and not _burst_done and _time >= burst_delay and src != null:
 				AbilityRunner.hit(src, u, burst_damage, ability)
-			if enemy_slow_pct > 0.0:
+			if enemy_slow_pct > 0.0 and u.is_proc_target():
 				u.apply_slow(enemy_slow_pct, slow_linger + TICK)
 				if not _touched.has(u):
 					_touched[u] = true
