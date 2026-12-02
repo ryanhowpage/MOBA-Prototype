@@ -3,6 +3,7 @@ extends RefCounted
 ## Authoritative clocks for one Epoch. Each target has its own expiry and chimes.
 
 var active := {}
+var death_damage := -1.0
 var time := 0.0
 var midnights: Array[Dictionary] = []
 var strike_hit := AbilityData.new()
@@ -19,6 +20,8 @@ func mark(source, target, ability: AbilityData) -> void:
 	var clock: Dictionary = active.get(target, {})
 	if clock.is_empty():
 		clock = {"end": time + passive.duration, "chimes": 1}
+		if not source.alive and death_damage >= 0.0:
+			clock["frozen_damage"] = death_damage
 		active[target] = clock
 	else:
 		clock.end = minf(time + passive.stack_duration, clock.end + ability.clock_extend)
@@ -27,10 +30,10 @@ func mark(source, target, ability: AbilityData) -> void:
 
 
 func freeze_damage(source) -> void:
-	var damage: float = source.data.passive.amount_for(source)
+	death_damage = source.data.passive.amount_for(source)
 	for clock in active.values():
 		if not clock.has("frozen_damage"):
-			clock["frozen_damage"] = damage
+			clock["frozen_damage"] = death_damage
 
 
 func start_midnight(ability: AbilityData) -> void:
@@ -45,7 +48,7 @@ func tick(source, delta: float) -> void:
 		_expire(source)
 		var ability: AbilityData = cast.ability
 		for target in active.keys():
-			if Game.flat_dist(source.global_position, target.global_position) <= ability.radius:
+			if _can_strike(target) and Game.flat_dist(source.global_position, target.global_position) <= ability.radius:
 				_strike(source, target, ability.strike_mult)
 	time = until
 	_expire(source)
@@ -55,11 +58,17 @@ func _expire(source) -> void:
 	for target in active.keys():
 		if not is_instance_valid(target) or not target.alive:
 			active.erase(target)
-		elif active[target].end <= time:
+		elif active.has(target) and active[target].end <= time:
 			_strike(source, target, 1.0)
 
 
+func _can_strike(target) -> bool:
+	return is_instance_valid(target) and target.alive and active.has(target)
+
+
 func _strike(source, target, mult: float) -> void:
+	if not _can_strike(target):
+		return
 	var clock: Dictionary = active[target]
 	active.erase(target)
 	var damage: float = clock.get("frozen_damage", source.data.passive.amount_for(source))

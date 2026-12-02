@@ -5,6 +5,7 @@
 			"date": "2026-12-02",
 			"title": "New Voyager: Epoch, The Master Clock (Mage, Home)",
 			"notes": [
+				"Epoch's shots already in flight use his damage at death for their clocks. Midnight skips removed clocks, and each strike plays its impact once.",
 				"Clocks keep their face and sound at visible targets when Epoch leaves sight. Double Tap distinguishes a strike from Second Hand.",
 				"Strike the Hour sets clocks that strike for energy damage per chime.",
 				"Second Hand hits the first enemy and starts or extends a clock.",

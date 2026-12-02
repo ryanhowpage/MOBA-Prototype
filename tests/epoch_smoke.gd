@@ -74,7 +74,24 @@ func _ready() -> void:
 	var frozen := p.amount_for(epoch)
 	epoch.die(null)
 	epoch.ability_power += 500
+	var late_before := near.hp
+	marks.mark(epoch, near, q)
 	marks.tick(epoch, 3)
+	check(is_equal_approx(late_before - near.hp, frozen), "a post-death projectile uses damage from before the purchase")
+	epoch._respawn()
+	check(marks.death_damage < 0, "respawning clears the death snapshot")
+	marks.mark(epoch, near, q)
+	far.position = near.position
+	marks.mark(epoch, far, q)
+	var remove_next := func(kind, _u, _pos, info):
+		if kind == "passive" and info.get("effect") == "strike":
+			marks.active.erase(far)
+	Game.fx.connect(remove_next)
+	var far_before := far.hp
+	marks.start_midnight(r)
+	marks.tick(epoch, r.delay)
+	Game.fx.disconnect(remove_next)
+	check(far.hp == far_before and marks.active.is_empty(), "Midnight skips a clock removed by the preceding strike")
 	check(is_equal_approx(before - far.hp, frozen), "pending clocks survive caster death using frozen damage")
 	print("Epoch failures: ", failures)
 	get_tree().quit(1 if failures else 0)

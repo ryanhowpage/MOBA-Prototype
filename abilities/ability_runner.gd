@@ -59,7 +59,9 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
-	Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
+	# Strike the Hour already emitted its target-scoped strike visual.
+	if not (src is Champion and src.clocks != null and a == src.clocks.strike_hit):
+		Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
 	accrete_from_hit(src, target)
 	CrewPassives.on_ability_damage(src, target, a, dealt)
 	apply_on_hit(target, a)

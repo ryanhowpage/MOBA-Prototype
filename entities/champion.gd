@@ -3331,6 +3331,8 @@ func _shown_when_seen() -> bool:
 
 
 func _respawn() -> void:
+	if clocks != null:
+		clocks.death_damage = -1.0
 	alive = true
 	hp = max_hp
 	mana = max_mana
