@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Bug fix: button labels", "notes": ["Fixed: the key bindings prompt (\"Press A Key...\") and the Items & Builds add button's reasons (\"Not Sold In The Shop\", \"Already In The Build\", \"Build Is Full\" and the consumables one) now use Title Case like every other button."]},
 		{"date": "2026-12-02", "title": "Bug fix: pair bond HUD", "notes": ["Fix: when you have multiple combo bonds, only the bond that triggered flashes on the HUD."]},
 		{"date": "2026-12-02", "title": "Bug fixes: bonds online and a shop refund exploit", "notes": ["Fixed: pair bonds did nothing in online matches. The server never switched them on, so no bond gave its stats or fired its combo, and the bond bar stayed empty. They now work online the same as offline.", "Fixed: you could use an item's active, then undo the buy at the fountain for a full refund. Using an item's active now makes the purchase final.", "Fixed: using a ward or sweep charge, then undoing the ward item's buy and buying it again, refilled its charges for free. Spending a charge now makes the purchase final."]},
 		{
