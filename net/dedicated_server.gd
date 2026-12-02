@@ -1437,12 +1437,13 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 		if e.has("visible_target"):
 			var target = e.visible_target
 			if is_instance_valid(target) and target.alive:
-				if team < 0 or Game.can_see(team, target):
+				if team < 0 or target.team == team or Game.can_see(team, target):
 					seen_fx.append(e.fx)
-			elif team < 0 or _point_seen(team, Vector3(e.x, 0.0, e.z)):
+			elif team < 0 or e.get("target_team", -1) == team or _point_seen(team, Vector3(e.x, 0.0, e.z)):
 				# Gone may arrive first. Render at the authorized event position.
 				var ground_fx: Dictionary = e.fx.duplicate()
 				ground_fx["t"] = 0
+				ground_fx["tt"] = e.get("target_team", -1)
 				seen_fx.append(ground_fx)
 			continue
 		var u = e.get("unit")
@@ -2173,6 +2174,9 @@ func _collect_effects() -> Array:
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
 		if ZerusFx.is_target_passive(ev):
 			e["visible_target"] = ev.get("tgt")
+			var vt = ev.get("tgt")
+			# The victim's own team always sees what happens to them, even alone in fog.
+			e["target_team"] = vt.team if vt != null and is_instance_valid(vt) else -1
 		elif team >= 0 and ev.e != "shelter_end" and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
 			e["unit"] = u

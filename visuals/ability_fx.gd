@@ -395,11 +395,12 @@ static func passive(ev: Dictionary) -> void:
 			var pos := Vector2(ev.x, ev.z)
 			# Online the server filters ground events for this viewer. Offline
 			# (and when spectating a team), use its vision of the impact point.
-			if team >= 0 and Game.vision != null and Game.vision.has_method("point_seen") and not Game.vision.point_seen(team, pos):
+			var own_team: bool = (_ok(u) and u.team == team) or int(ev.get("tt", -1)) == team
+			if team >= 0 and not own_team and Game.vision != null and Game.vision.has_method("point_seen") and not Game.vision.point_seen(team, pos):
 				return
 			ZerusFx.ground_passive(ev, Vector3(pos.x, 0.0, pos.y), _scale(u))
 			return
-		if team >= 0 and not Game.can_see(team, u):
+		if team >= 0 and u.team != team and not Game.can_see(team, u):
 			return
 	if not _ok(u):
 		return
