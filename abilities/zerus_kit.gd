@@ -189,6 +189,10 @@ func tick_fields(c, delta: float) -> void:
 				f.previous[u] = u.global_position
 			elif within:
 				u.apply_slow(a.slow_pct, 0.15)
+				# Count the field's slow for combo bonds and CC stats, re-marking
+				# only as the last mark runs out so time in the field is counted once.
+				if a.slow_pct > 0.0 and (u.cc_by != c or u.cc_until - Game.match_time < 0.25):
+					u.mark_cc(c, 0.15, false)
 				occupied[u] = a.residue_gain
 				f.dwell[u] = float(f.dwell.get(u, 0.0)) + delta
 				while f.dwell[u] + 0.0001 >= 1.0 and u.alive:
@@ -312,8 +316,9 @@ func tick(c, delta: float) -> void:
 				tether.ticks -= 1
 				AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
 				add_mark(c, t, a.residue_gain)
-				if a.slow_pct > 0.0:
+				if a.slow_pct > 0.0 and t.alive:
 					t.apply_slow(a.slow_pct, 0.5)
+					t.mark_cc(c, 0.5, false)
 				if not t.alive or tether.ticks == 0:
 					tether.clear()
 	for u in shells.keys():
