@@ -137,6 +137,11 @@ func _animate() -> void:
 	if caster == null or target == null or not is_instance_valid(caster) or not is_instance_valid(target):
 		_root.visible = false
 		return
+	# The beam runs between the pair, so it would point at either end the
+	# viewer can't see: draw it only while both are seen.
+	if not (AbilityFx.viewer_sees(caster) and AbilityFx.viewer_sees(target)):
+		_root.visible = false
+		return
 	_root.visible = true
 	var p: Vector3 = caster.global_position + Vector3(0, 1.2, 0)
 	var q: Vector3 = target.global_position + Vector3(0, 1.2, 0)

@@ -141,6 +141,17 @@ static func enabled() -> bool:
 	return force or DisplayServer.get_name() != "headless"
 
 
+## True when whoever is watching can see unit `u`: it is drawn (not hidden
+## by fog or dead) and the viewer's team sees it (fog, static clouds,
+## stealth, Oasis; online, while the server is sending it). Effects that
+## follow or react to a unit check this so they never give it away.
+static func viewer_sees(u) -> bool:
+	if not _ok(u) or not u.is_visible_in_tree():
+		return false
+	var vt := Game.viewer_team()
+	return vt < 0 or Game.can_see(vt, u)
+
+
 ## True when `team`'s effects are an enemy's to whoever is watching.
 static func is_hostile(team: int) -> bool:
 	var v := viewer_team
@@ -3077,6 +3088,10 @@ class EventHorizon extends Node3D:
 		if shown:
 			for e in Game.units:
 				if not AbilityFx._ok(e) or e.team == champ.team or e.get("is_champion") != true or e.get("alive") == false:
+					continue
+				# Only enemies the viewer can see: the ring must not find
+				# one hiding in fog, a cloud or stealth.
+				if not AbilityFx.viewer_sees(e):
 					continue
 				if Game.flat_dist(c, e.global_position) <= radius:
 					still[e] = _inside.get(e, 0.0)
