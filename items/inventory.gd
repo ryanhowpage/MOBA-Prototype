@@ -1225,6 +1225,12 @@ func _tick_momentum(delta: float) -> void:
 	if it == null:
 		_momentum = 0.0
 		_last_pos = null
+		# Sold or undone: take its move speed away with it.
+		if _momentum_shown >= 0.0 or champ.timed_stats.has("item_momentum"):
+			_momentum_shown = -1.0
+			if champ.timed_stats.has("item_momentum"):
+				champ.timed_stats.erase("item_momentum")
+				champ.recalculate_stats()
 		return
 	var pos: Vector3 = champ.global_position
 	var moving: bool = _last_pos != null and Game.flat_dist(pos, _last_pos) > 0.5 * delta
