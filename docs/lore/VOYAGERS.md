@@ -762,6 +762,20 @@ He is coughing violet now and won't stop shooting, because every shard he fires 
 
 **Ties:** Holds the firing line with Tachyon; cuts crystal from the same seams as Ferrite.
 
+## Strafe, The Double Tap
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Drifter | Drifter tugs on the station runs, now any dock that pays on time | None yet |
+
+**In-game lore:** A Drifter bounty hunter with two burst-fire SMGs who learned on the tugs that the one who stops moving gets shot. She keeps a tally scratched into her left grip for every job she has finished, and has never fought from the same spot twice.
+
+Strafe grew up on Drifter tugs running contracts between the stations, and learned early that the one who stops moving gets shot. She works bounty jobs for whichever station pays on time, keeps a tally scratched into her left grip for every one she has finished, and has never fought from the same spot twice.
+
+Kite says she taught Strafe to shoot on the run. Strafe says Kite is welcome to believe that. She is the free agent of the corridor, proof that the Relay rewards whoever keeps moving, and neither Halcyon nor Kestrel has been able to buy her for long.
+
+**Ties:** Kite claims to have taught her to shoot on the run; neither Halcyon nor Kestrel can keep her on contract for long.
+
 ## Tachyon, The Early Shot
 
 | Class | Faction | Base | Bonds |

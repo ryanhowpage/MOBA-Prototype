@@ -19,6 +19,8 @@ var color := Color.WHITE
 ## that hit the target again after it lands.
 var echoes: Array = []
 ## Online clients draw the shot but the server deals the damage.
+var strafe_gun := ""
+var strafe_true_shot := false
 var visual_only := false
 ## A tower's ramping shot at a Voyager (data/tower_rules.gd): its stage (-1
 ## for any other shot; higher draws a bigger, hotter bolt), and at the cap
@@ -196,6 +198,8 @@ func _process(delta: float) -> void:
 		Unit.pending_crit = Crits.NONE
 		if src != null and not follow_up:
 			src._on_attack_landed(target, dealt)
+			if strafe_gun != "":
+				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
 			if not echoes.is_empty():
 				src.spawn_echoes(target, damage, echoes)
 		Unit.pending_source = was_source

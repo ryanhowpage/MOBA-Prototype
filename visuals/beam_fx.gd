@@ -376,6 +376,38 @@ static func prefire(u, t, rec: Dictionary) -> bool:
 	return true
 
 
+## A dual-wielder's basic attack (Strafe's Twin Rhythm): a three-round burst
+## of thin tracers from the gun that fired, `gun` "R" (right hand, the
+## "/right_shot" recipe, hot orange), "L" (left hand, "/left_shot", pale
+## cyan) or "both" (one burst from each hand). The rounds fan a little so
+## the burst reads as three shots. True when it drew.
+static func gun_burst(u, t, gun: String) -> bool:
+	if not AbilityFx._ok(u) or not AbilityFx._ok(t):
+		return false
+	var st := "passive:" + FxCatalog.champion_id(u)
+	var hands: Array = []
+	if gun == "R" or gun == "both":
+		hands.append([1.0, FxCatalog.recipe(FxCatalog.passive_key(st, "right_shot"))])
+	if gun == "L" or gun == "both":
+		hands.append([-1.0, FxCatalog.recipe(FxCatalog.passive_key(st, "left_shot"))])
+	var side: Vector3 = u.global_transform.basis.x.normalized()
+	var b: Vector3 = t.global_position + Vector3(0, 1.0, 0)
+	for h in hands:
+		var rec: Dictionary = h[1]
+		var a: Vector3 = u.global_position + Vector3(0, 1.15, 0) + side * (0.28 * float(h[0]))
+		for k in 3:
+			var off := side * (float(k) - 1.0) * 0.12 + Vector3(0, (float(k) - 1.0) * 0.05, 0)
+			AbilityFx.beam(a, b + off, rec.color, 0.1 + 0.03 * k, 0.03)
+		AbilityFx.beam(a, b, Color.WHITE, 0.08, 0.012)
+		var muzzle := AbilityFx.spawn_root(a, 0.4)
+		if muzzle != null:
+			AbilityFx.flash(muzzle, Vector3.ZERO, rec.accent, 0.45, 0.1)
+			var casings := AbilityFx.motif_spec(rec, "burst", 0.5)
+			casings["pos"] = Vector3.ZERO
+			AbilityFx.particles(muzzle, casings)
+	return true
+
+
 ## Quasar's Feed: a charge flickers into her core; a full core flares and
 ## a spent one bursts out in the cast.
 static func feed(u, pe: String, rec: Dictionary, root: Node3D) -> void:

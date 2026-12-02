@@ -224,7 +224,8 @@ signal disconnected
 ## 72: Zerus forms, residue marks and target-only passive cues.
 ## 73: Attackable shelter domes, Pressurized state and Bounce landing markers.
 ## 74: Epoch clock and strike events identify their owner and follow target visibility.
-const PROTOCOL_VERSION := 74
+## 75: Strafe transmits private Tally, alternating gun and combat timers.
+const PROTOCOL_VERSION := 75
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1694,7 +1695,7 @@ static func _item_ids(c) -> Array:
 ## and quest progress.
 func _private_state(c, caps: Variant = null) -> Dictionary:
 	var inv: Inventory = c.inventory
-	return {
+	var state := {
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
 		"zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
@@ -1735,6 +1736,14 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
 		"caps": _sight_caps(c.team) if caps == null else caps,
 	}
+
+	if StrafeKit.owns(c):
+		state["tally"] = c.strafe_tally
+		state["gun"] = c.strafe_next_gun
+		state["reload"] = c.strafe_reload_until
+		state["mags_end"] = c.timed_stats.get("hot_mags", {}).get("until", 0.0)
+		state["overclock_end"] = c.timed_stats.get("twin_overclock", {}).get("until", 0.0)
+	return state
 
 
 ## Expiry times change only on a cast or expiry, so private deltas stay small.

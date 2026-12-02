@@ -1274,6 +1274,49 @@ GLYPHS.update({
 })
 
 
+# Strafe: Drifter marksman with twin burst-fire SMGs. Right gun = hot orange
+# (ACC) tracers, Left gun = pale cyan tracers (CYAN), so the alternation reads.
+SMG = ("M-22,-8 L18,-8 L18,-4 L32,-4 L32,2 L18,2 L18,6 L6,6 L4,22 L-4,22 L-2,6 "
+       "L-12,6 L-16,18 L-24,18 L-22,6 Z")
+CYAN = "#A8ECFF"
+GLYPHS.update({
+# Twin Rhythm + Tally: two guns stacked, each with its own tracer burst, and a scratched tally.
+"strafe_passive":
+  S(f'<path d="{SMG}" transform="translate(52,36)"/>', 3) + L('<path d="M90,35 L96,35 M100,35 L106,35 M110,35 L116,35"/>', 3, "ACC")
+  + S(f'<path d="{SMG}" transform="translate(52,68)"/>', 3) + L('<path d="M90,67 L96,67 M100,67 L106,67 M110,67 L116,67"/>', 3, CYAN)
+  + L('<path d="M22,98 L22,112 M30,98 L30,112 M38,98 L38,112 M46,98 L46,112 M18,110 L52,100"/>', 2.2),
+# Slide Step: a low dash forward, both mags slapping home.
+"strafe_q":
+  L('<path d="M14,92 L50,92 M20,80 L44,80 M24,104 L46,104"/>', 2.6, "ACC")
+  + arrow(48, 92, 104, 60, 4, "WHT", 10)
+  + S('<rect x="40" y="26" width="14" height="30" rx="2" transform="rotate(-12 47 41)"/>', 3)
+  + S('<rect x="62" y="22" width="14" height="30" rx="2" transform="rotate(-12 69 37)"/>', 3)
+  + L('<path d="M44,34 L52,32 M66,30 L74,28"/>', 2, "ACC"),
+# Hot Mags: a glowing magazine with heat rising off it.
+"strafe_w":
+  HALO(56, 70, 30)
+  + S('<path d="M42,46 L70,46 L76,104 L50,104 Z"/>', 4)
+  + L('<path d="M48,60 L70,60 M50,74 L72,74 M52,88 L74,88"/>', 2.4, "ACC")
+  + F('<path d="M48,46 L64,46 L64,38 L48,38 Z"/>', "ACC")
+  + L('<path d="M84,58 Q92,48 84,38 Q76,28 84,18 M98,64 Q106,54 98,44 Q90,34 98,24"/>', 2.8, "ACC"),
+# Pin Down: a heavy round slamming a target back into a wall.
+"strafe_e":
+  F('<rect x="96" y="14" width="12" height="70"/>', "WHT")
+  + L('<path d="M100,24 L106,30 M100,44 L106,50 M100,64 L106,70"/>', 1.6, "VOID")
+  + L('<path d="M14,50 L42,50"/>', 3, "ACC") + F('<path d="M42,44 L58,44 Q66,50 58,56 L42,56 Z"/>', "ACC")
+  + S('<circle cx="80" cy="50" r="12"/>', 3)
+  + arrow(62, 74, 88, 74, 3, "WHT", 7)
+  + F(star(78, 28, 7, 2.6, 4), "ACC"),
+# Overclock: both guns crossed under a spinning overclock ring, firing at once.
+"strafe_r":
+  HALO(64, 56, 42) + RING(64, 56, 40, 2.4, "ACC", "6 4")
+  + S(f'<path d="{SMG}" transform="translate(80,76) rotate(-60)"/>', 3)
+  + S(f'<path d="{SMG}" transform="translate(48,76) scale(-1,1) rotate(-60)"/>', 3)
+  + L('<path d="M99,40 L105,29 M108,23 L113,14"/>', 3, "ACC")
+  + L('<path d="M29,40 L23,29 M20,23 L15,14"/>', 3, CYAN),
+})
+
+
 # Epoch: Mage master clock (DEV). Clock faces, hands, chimes and a winding key.
 def _ticks(cx, cy, r0, r1, skip=()):
     import math

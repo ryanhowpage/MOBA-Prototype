@@ -104,6 +104,8 @@ const MOTIFS := {
 	# Bivouac: soft cream foam puffs that swell and settle, orange tape specks.
 	"foam": {"tex": "smoke", "tex2": "dot", "g": Vector3(0, -1.6, 0), "size": 0.26, "life": 0.9, "speed": 2.0, "grow": 1.8, "damping": 1.6},
 	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
+	# Strafe: short muzzle streaks with brass casings tumbling out and down.
+	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},
 	# Epoch: ivory clock hands flung out spinning, slowing to a stop, with
 	# small dial rings.
 	"clockwork": {"tex": "hand", "tex2": "ring", "g": Vector3(0, -0.5, 0), "size": 0.2, "life": 0.8, "speed": 2.4, "spin": true, "damping": 3.5},
