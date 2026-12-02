@@ -541,11 +541,7 @@ func _test_move_after_dash(me) -> void:
 	await _wait(0.3)
 	var from: Vector3 = me.global_position
 	me.dashing = true
-	# Walk toward our own base: the steps before this one can leave us next
-	# to a lane wall, and a fixed direction walked into it half a meter on.
-	var home: Vector3 = me.spawn_point - from
-	home.y = 0.0
-	var step := home.normalized() * 3.0 if home.length() > 4.0 else Vector3(0.0, 0.0, -3.0)
+	var step := _clear_step(me, from)
 	me.order_move(from + step)
 	var kept: bool = me._after_dash_move != null and me.predict_target == null
 	# A unit whose row hasn't changed is only resent every FULL_EVERY ticks
@@ -555,6 +551,37 @@ func _test_move_after_dash(me) -> void:
 	_check(kept and Game.flat_dist(from, me.global_position) > 0.5,
 		"a move clicked during a dash is carried out when the dash ends (%.1f units)" % Game.flat_dist(from, me.global_position))
 	me.stop()
+
+
+## A 3 m step from `from` with open ground all the way: no lane wall, rock
+## or map edge on the line and none at its end. The steps before the dash
+## test can leave us anywhere in the lane, and the straight line toward our
+## base (the old pick) often ran into a jungle wall a meter or less ahead, so
+## the Voyager stopped at the wall and the check failed now and then.
+## Directions toward our base are tried first.
+func _clear_step(me, from: Vector3) -> Vector3:
+	var home: Vector3 = me.spawn_point - from
+	home.y = 0.0
+	var base_dir := home.normalized() if home.length() > 0.1 else Vector3(0.0, 0.0, -1.0)
+	for i in 16:
+		# 0, +22.5, -22.5, +45, -45 ... degrees off the way home.
+		var ang := ceili(i / 2.0) * (PI / 8.0) * (1.0 if i % 2 == 1 else -1.0)
+		var step := base_dir.rotated(Vector3.UP, ang) * 3.0
+		if _walk_is_clear(me, from, from + step):
+			return step
+	return base_dir * 3.0
+
+
+func _walk_is_clear(me, from: Vector3, to: Vector3) -> bool:
+	if Game.clamp_to_map(to).distance_to(to) > 0.01:
+		return false
+	if Game.walls != null and Game.walls.aim(from, to).distance_to(to) > 0.01:
+		return false  # a wall in the way, or the end inside one
+	for k in range(1, 7):
+		var p := from.lerp(to, k / 6.0)
+		if Game.push_out_of_rocks(p, me.radius + 0.2).distance_to(p) > 0.01:
+			return false
+	return true
 
 
 func _test_predicted_windup(me) -> void:
@@ -578,8 +605,15 @@ func _test_predicted_windup(me) -> void:
 	if foe != null:
 		me.order_attack(foe)
 		var waited := 0.0
+		var reordered := 0.0
 		while is_instance_valid(foe) and foe.alive and not me.in_attack_range(foe) and waited < 12.0:
-			me.order_attack(foe)
+			# Re-give the order a few times a second, as a player clicking
+			# would. Every frame (thousands a second headless) emptied the
+			# server's order allowance (ORDER_RATE), and the stop and the
+			# dash test's moves that came next were dropped on slow machines.
+			if waited - reordered >= 0.25:
+				me.order_attack(foe)
+				reordered = waited
 			await get_tree().process_frame
 			waited += get_process_delta_time()
 		if is_instance_valid(foe) and foe.alive and me.in_attack_range(foe):

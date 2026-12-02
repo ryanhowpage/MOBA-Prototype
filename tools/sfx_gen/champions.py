@@ -1888,7 +1888,8 @@ QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "monolith_horizon_tick_3": 0.38, "monolith_horizon_tick_4": 0.42,
          "monolith_q_hum": 0.42, "beepis_passive_double_shot": 0.4, "shear_r_trail": 0.5,
          "shear_passive_molten_heal": 0.45, "shear_e_heal": 0.6, "shear_w_stun": 0.75,
-         "shear_r_breach_surge": 0.7, "strafe_passive_tally": 0.5, "strafe_passive_true_shot": 0.7}
+         "shear_r_breach_surge": 0.7, "strafe_passive_tally": 0.5, "strafe_passive_true_shot": 0.7,
+         "bivouac_passive_off": 0.6, "bivouac_r_deflate": 0.7}
 
 
 PASSIVES = {
@@ -1936,6 +1937,200 @@ PASSIVES = {
 }
 
 
+# ------------------------------------------------------------------ Bivouac
+# Bivouac (Home faction): a padded, inflatable field shelter. Warm, rubbery
+# and airy rather than metallic: soft thumps, air hiss, velcro, canvas. Every
+# slot is bespoke (BESPOKE below), so no kit data is read and nothing is
+# layered from the generic recipes.
+
+def _air(d, lo=1500, hi=7000):
+    """Breathy air: band-limited noise."""
+    return bandpass(noise(d), lo, hi)
+
+
+def _thump(f0, f1, d, decay, amt=2.0):
+    """A soft, padded body thump (sine sweep, gently driven)."""
+    return drive(osc(sweep(f0, f1, d), shape="sine"), amt) * perc(int(SR * d), decay=decay)
+
+
+def _creak(d, f=150.0, rate=38.0):
+    """A rubbery suit creak: a slow buzzy stick-slip on a low tone."""
+    n = int(SR * d)
+    wob = f * (1 + 0.12 * np.sin(np.linspace(0, 5 * np.pi, n)))
+    pulses = (0.5 + 0.5 * np.sin(phase(np.full(n, rate)))) ** 4
+    body = bandpass(osc(wob, shape="saw"), 250, 1600) * pulses
+    return body * env(n, 0.03, 0.1, 0.6, 0.06)
+
+
+def _canvas(d, taut=True):
+    """Canvas: a flap of mid noise, ending taut (a tight low pop) or slack."""
+    n = int(SR * d)
+    flap_gate = 0.55 + 0.45 * np.sin(phase(sweep(9, 22, d, "lin") if taut else sweep(14, 5, d, "lin")))
+    flap = bandpass(noise(d), 400, 2500) * flap_gate * env(n, 0.02, 0.2, 0.5, 0.15)
+    return flap
+
+
+def _velcro(d):
+    """A velcro rip: dense random micro-clicks through a bright band."""
+    n = int(SR * d)
+    r = np.random.default_rng(23)
+    clicks = np.zeros(n)
+    k = int(n * 0.12)
+    idx = r.choice(n, k, replace=False)
+    clicks[idx] = r.uniform(-1, 1, k)
+    rasp = bandpass(clicks + noise(d) * 0.25, 1000, 5000)
+    return rasp * env(n, 0.005, 0.05, 0.85, 0.04)
+
+
+def b_attack(P):  # rubber-mallet thump with a suit creak
+    d = 0.3
+    n = int(SR * d)
+    body = _thump(190, 70, d, 0.05, 2.5) * 0.9
+    slap = lp2(noise(0.03), 1800) * perc(int(SR * 0.03), decay=0.006) * 0.6
+    boing = osc(sweep(260, 210, d), shape="sine") * perc(n, decay=0.09) * 0.25
+    creak = _creak(0.18, 170, 44) * 0.35
+    return space(mix(body, slap, boing, at(creak, 0.07)), P["tail"] * 0.4)
+
+
+def b_q(P):  # pressurised spray hiss into a foam crackle, 0.6 s
+    d = 0.6
+    n = int(SR * d)
+    hiss_d = 0.32
+    hn = int(SR * hiss_d)
+    hiss = lp2(noise(hiss_d), sweep(9000, 4000, hiss_d))
+    hiss = highpass(hiss, 1800) * env(hn, 0.004, 0.05, 0.85, 0.08) * 0.7
+    r = np.random.default_rng(31)
+    fn = int(SR * 0.42)
+    foam = np.zeros(fn)
+    k = 220
+    idx = np.sort(r.choice(fn, k, replace=False))
+    foam[idx] = r.uniform(-1, 1, k) * np.linspace(1, 0.3, k)
+    foam = bandpass(foam, 900, 5000) * env(fn, 0.02, 0.1, 0.7, 0.2) * 2.2
+    fizz = bandpass(noise(0.42), 2500, 7000) * env(fn, 0.04, 0.1, 0.3, 0.25) * 0.18
+    out = mix(hiss, at(foam, 0.18), at(fizz, 0.18))
+    return space(out[:n], P["tail"] * 0.4, 0.6)[:n]
+
+
+def b_w(P):  # velcro rip, snap-on click, soft shield hum
+    rip = _velcro(0.22) * 0.8
+    click_d = 0.05
+    click = mix(bandpass(noise(click_d), 1500, 5000) * perc(int(SR * click_d), decay=0.004),
+                osc(np.full(int(SR * click_d), 900.0), shape="sine") * perc(int(SR * click_d), decay=0.01) * 0.5)
+    hd = 0.6
+    hn = int(SR * hd)
+    hum = (osc(np.full(hn, 196.0), shape="sine") + osc(np.full(hn, 294.0), shape="sine") * 0.5
+           + osc(np.full(hn, 197.5), shape="sine") * 0.6)
+    hum = hum * (0.85 + 0.15 * np.sin(phase(np.full(hn, 5.0)))) * env(hn, 0.06, 0.15, 0.6, 0.3) * 0.28
+    air = _air(hd, 2000, 6000) * env(hn, 0.08, 0.1, 0.3, 0.3) * 0.07
+    return space(mix(rip, at(click, 0.23), at(mix(hum, air), 0.25)), P["tail"] * 0.6)
+
+
+def b_e(P):  # inflate puff, whoosh, heavy padded landing thud
+    pd = 0.16
+    pn = int(SR * pd)
+    puff = lp2(noise(pd), sweep(600, 3500, pd)) * env(pn, 0.01, 0.06, 0.5, 0.06) * 0.6
+    puff = mix(puff, osc(sweep(120, 260, pd), shape="sine") * env(pn, 0.01, 0.05, 0.4, 0.06) * 0.3)
+    wd = 0.38
+    wn = int(SR * wd)
+    x = np.linspace(0, 1, wn)
+    whoosh = lp2(highpass(noise(wd), 250), 600 + 2600 * np.sin(np.pi * x))
+    whoosh = whoosh * np.sin(np.pi * x) ** 1.5 * 0.55
+    ld = 0.5
+    ln = int(SR * ld)
+    thud = _thump(130, 38, ld, 0.12, 3.0) * 1.0
+    pad = lp2(noise(ld), 700) * perc(ln, decay=0.05) * 0.6
+    squish = _air(0.25, 800, 3000) * env(int(SR * 0.25), 0.005, 0.1, 0.2, 0.12) * 0.2
+    return space(mix(puff, at(whoosh, 0.1), at(thud, 0.46), at(pad, 0.46), at(squish, 0.48)), P["tail"] * 0.5)
+
+
+def b_r(P):  # ripcord zip, rush of air, canvas going taut, 1 s
+    d = 1.0
+    n = int(SR * d)
+    zd = 0.18
+    zn = int(SR * zd)
+    zip_rate = sweep(80, 260, zd)
+    zgate = (0.5 + 0.5 * np.sin(phase(zip_rate))) ** 6
+    zipper = bandpass(noise(zd), 1500, 7000) * zgate * env(zn, 0.003, 0.02, 0.9, 0.02) * 1.0
+    rd = 0.7
+    rn = int(SR * rd)
+    rush = lp2(noise(rd), sweep(400, 5000, rd)) * env(rn, 0.04, 0.2, 0.75, 0.25) * 0.75
+    rumble = osc(sweep(55, 95, rd), shape="sine") * env(rn, 0.08, 0.2, 0.6, 0.25) * 0.35
+    canvas = _canvas(0.45, True) * 0.55
+    td = 0.25
+    tn = int(SR * td)
+    taut = mix(_thump(210, 120, td, 0.05, 2.0) * 0.7,
+               bandpass(noise(td), 300, 1800) * perc(tn, decay=0.03) * 0.5)
+    out = mix(zipper, at(rush, 0.14), at(rumble, 0.14), at(canvas, 0.4), at(taut, 0.74))
+    out = space(out, P["tail"] + 0.05, 1.1)[:n]
+    return fade_out(out, 0.06)
+
+
+def b_r_pop(P):  # balloon pop with tearing canvas and a low whomp
+    pd = 0.06
+    pop = mix(highpass(noise(pd), 600) * perc(int(SR * pd), decay=0.008) * 1.2,
+              drive(osc(sweep(900, 200, pd), shape="sine"), 3) * perc(int(SR * pd), decay=0.01) * 0.6)
+    td = 0.45
+    tn = int(SR * td)
+    r = np.random.default_rng(41)
+    tear = np.zeros(tn)
+    k = int(tn * 0.06)
+    idx = r.choice(tn, k, replace=False)
+    tear[idx] = r.uniform(-1, 1, k)
+    tear = bandpass(tear + noise(td) * 0.35, 600, 4500) * env(tn, 0.005, 0.1, 0.7, 0.25) * 0.8
+    wd = 0.6
+    whomp = _thump(90, 32, wd, 0.16, 3.5) * 0.9
+    gust = lp2(noise(0.5), sweep(3000, 300, 0.5)) * perc(int(SR * 0.5), decay=0.12) * 0.5
+    return space(mix(pop, at(tear, 0.02), whomp, gust), P["tail"] + 0.1, 1.2)
+
+
+def b_r_deflate(P):  # long soft sigh of air
+    d = 1.6
+    n = int(SR * d)
+    x = np.linspace(0, 1, n)
+    sigh = lp2(noise(d), 600 + 2800 * (1 - x) ** 1.5)
+    sigh = highpass(sigh, 200) * env(n, 0.15, 0.3, 0.7, 0.8) * 0.7
+    flutter = (0.85 + 0.15 * np.sin(phase(sweep(14, 6, d, "lin"))))
+    body = osc(sweep(150, 90, d), shape="sine") * env(n, 0.2, 0.4, 0.4, 0.8) * 0.12
+    return space(mix(sigh * flutter, body), P["tail"] * 0.6)
+
+
+def b_passive_off(P):  # short valve hiss
+    d = 0.28
+    n = int(SR * d)
+    tick = bandpass(noise(0.015), 2000, 6000) * perc(int(SR * 0.015), decay=0.003) * 0.6
+    hiss = highpass(lp2(noise(d), sweep(7000, 3500, d)), 2200) * env(n, 0.006, 0.05, 0.7, 0.12) * 0.7
+    return space(mix(tick, at(hiss, 0.01)), P["tail"] * 0.3)
+
+
+def b_death(P):  # long deflating hiss, canvas flop, tired exhale
+    hd = 1.5
+    hn = int(SR * hd)
+    x = np.linspace(0, 1, hn)
+    hiss = highpass(lp2(noise(hd), 900 + 3600 * (1 - x) ** 2), 300) * env(hn, 0.03, 0.4, 0.6, 0.7) * 0.6
+    sag = osc(sweep(220, 70, hd), shape="sine") * env(hn, 0.05, 0.5, 0.4, 0.6) * 0.2
+    flop_d = 0.45
+    fn = int(SR * flop_d)
+    flop = mix(_canvas(flop_d, False) * 0.6, _thump(110, 45, flop_d, 0.1, 2.5) * 0.8,
+               lp2(noise(flop_d), 900) * perc(fn, decay=0.06) * 0.4)
+    ed = 0.7
+    en = int(SR * ed)
+    exhale = bandpass(noise(ed), 500, 2400) * env(en, 0.08, 0.2, 0.5, 0.35) * 0.35
+    exhale = lp2(exhale, sweep(2400, 700, ed))
+    return space(mix(hiss, sag, at(flop, 1.05), at(exhale, 1.45)), P["tail"] + 0.1, 1.2)
+
+
+# Champions whose every sound is bespoke: {id: {file suffix: fn}}. Written to
+# audio/sfx/champions/<id>_<suffix>.wav without reading data/<id>.tres.
+BESPOKE_PROFILES = {
+    "bivouac": dict(pitch=1.0, wave="sine", band=(500, 4000), grit=0, tail=0.25),
+}
+BESPOKE = {
+    "bivouac": {"attack": b_attack, "q": b_q, "w": b_w, "e": b_e, "r": b_r,
+                "r_pop": b_r_pop, "r_deflate": b_r_deflate,
+                "passive_off": b_passive_off, "death": b_death},
+}
+
+
 # ------------------------------------------------------------------ data
 
 def read_kit(root, cid):
@@ -1979,6 +2174,15 @@ def main():
             for name, fn in PASSIVES.get(cid, {}).items():
                 write(os.path.join(out, f"{cid}_{name}.wav"), fn(P), QUIET.get(f"{cid}_{name}", 0.89))
         print("wrote", cid, kit, "ranged" if ranged else "melee")
+    for cid, sounds in BESPOKE.items():
+        if only and cid not in only:
+            continue
+        P = BESPOKE_PROFILES[cid]
+        for name, fn in sounds.items():
+            # Extra sounds (r_pop, passive_off...) count as "passive" for SLOTS.
+            if want(name) or (name not in SLOTS and want("passive")):
+                write(os.path.join(out, f"{cid}_{name}.wav"), fn(P), QUIET.get(f"{cid}_{name}", 0.89))
+        print("wrote", cid, "(bespoke)", ", ".join(sounds))
 
 
 if __name__ == "__main__":

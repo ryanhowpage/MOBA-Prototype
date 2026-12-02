@@ -101,6 +101,8 @@ const MOTIFS := {
 	"filings": {"tex": "square", "tex2": "ring", "g": Vector3.ZERO, "size": 0.08, "life": 0.7, "speed": 2.0, "radial": -4.0, "spin": true},
 	# Lagrange: amber marker buoys that stop dead and hold station.
 	"moorings": {"tex": "plus", "tex2": "ring", "g": Vector3.ZERO, "size": 0.2, "life": 1.2, "speed": 1.4, "damping": 3.0, "grow": 0.8},
+	# Bivouac: soft cream foam puffs that swell and settle, orange tape specks.
+	"foam": {"tex": "smoke", "tex2": "dot", "g": Vector3(0, -1.6, 0), "size": 0.26, "life": 0.9, "speed": 2.0, "grow": 1.8, "damping": 1.6},
 	"doppler": {"tex": "chevron", "tex2": "spark", "g": Vector3.ZERO, "size": 0.14, "life": 0.35, "speed": 5.5, "damping": 3.0},
 	# Strafe: short muzzle streaks with brass casings tumbling out and down.
 	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},
@@ -189,6 +191,8 @@ static func cast(ev: Dictionary) -> void:
 				gravity_hook_throw(root, rec, _scale(u))
 			else:
 				gravity_hook(root, rec, _ability_radius(u, "E", 4.0))
+		"bivouac:Q", "bivouac:E", "bivouac:R":
+			_bivouac_cast(ev, u, rec)
 		"monolith:W":
 			mass_shell(u, rec, _scale(u), float(ev.get("dur", 3.0)))
 			var sd := _w_speed_duration(u, 2.5)
@@ -293,6 +297,10 @@ static func buff(ev: Dictionary) -> void:
 		# sent as "healed" or "buffed").
 		heal_cue(u, FxCatalog.recipe(str(ev.st) + "/heal"), ev.get("tgt"))
 		return
+	if ev.get("st", "") == "bivouac:W" and ev.get("e", "") in ["shielded", "buffed", ""]:
+		# Patch: the hex panel flies to the ally and a hex shell holds.
+		BivouacFx.patch_throw(ev.get("src"), u, FxCatalog.recipe("bivouac:W"), float(ev.get("dur", BivouacFx.W_SHIELD)))
+		return
 	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
 	var src = ev.get("src")
 	var sc := _scale(u)
@@ -359,6 +367,9 @@ static func impact(ev: Dictionary) -> void:
 		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	burst(root, Vector3.ZERO, rec, 0.7 * sc)
+	if ev.get("st", "") == "bivouac:Q":
+		# Burst Seal: the foam sets on the slowed enemy's feet.
+		BivouacFx.foam_crust(u, float(ev.get("dur", BivouacFx.Q_SLOW)))
 	if ev.get("st", "") == "monolith:E" and ev.get("ak", "") == "hook" and u.get("is_champion") == true:
 		# Gravity Hook caught a Voyager: the pull and Monolith's lunge.
 		gravity_hook_pull(ev.get("src"), u)
@@ -802,6 +813,50 @@ static func latch(ev: Dictionary) -> void:
 	dash_trail(u, rec)
 
 
+
+## Bivouac's casts (visuals/bivouac_fx.gd): Burst Seal's foam line, Bounce's
+## puff, landing marker and landing shockwave, Inflate's ripcord and dome.
+static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
+	var origin: Vector3 = u.global_position
+	var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
+	var a = _ability_of(u, str(ev.get("st", "")).get_slice(":", 1))
+	match ev.get("st", ""):
+		"bivouac:Q":
+			var length: float = a.cast_range if a != null and float(a.cast_range) > 0.0 else BivouacFx.Q_LENGTH
+			var width: float = a.width if a != null and float(a.width) > 0.0 else BivouacFx.Q_WIDTH
+			BivouacFx.foam_stream(u, aim, rec, length, width)
+		"bivouac:E":
+			var hop := float(ev.get("rng", BivouacFx.E_HOP))
+			if hop <= 0.01:
+				hop = BivouacFx.E_HOP
+			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z).limit_length(hop)
+			var air := float(ev.get("dur", 0.0))
+			if air <= 0.01 or air > 1.5:
+				air = BivouacFx.E_AIR
+			var land_r: float = a.radius if a != null and float(a.radius) > 0.0 else BivouacFx.E_LAND
+			BivouacFx.bounce(u, Vector3(origin.x, 0.0, origin.z) + to, rec, air, land_r, a)
+		"bivouac:R":
+			BivouacFx.ripcord(u, rec)
+			var r := _ability_radius(u, "R", BivouacFx.R_RADIUS)
+			var team: int = u.team
+			var at := Vector3(origin.x, 0.0, origin.z)
+			var life := float(ev.get("dur", 0.0))
+			if life <= 0.01:
+				life = BivouacFx.R_LIFE
+			# The kit's dome entity adopts this one through
+			# BivouacFx.dress_dome(); without one it stands its time and deflates.
+			u.get_tree().create_timer(float(ev.get("dl", BivouacFx.R_DELAY)), false).timeout.connect(func() -> void:
+				BivouacFx.dome_at(at, team, r, life))
+
+
+## The champion `u`'s ability in slot `key` ("Q"), or null.
+static func _ability_of(u, key: String):
+	var ab = u.get("abilities") if u != null else null
+	if ab is Dictionary and ab.has(key):
+		return ab[key]
+	return null
+
+
 ## The always-on look of a passive that never "fires" (stat passives such as
 ## Keel's Full Escort): a faint idle shimmer on the champion, kept for life.
 static func passive_idle(champ, key: String) -> Node3D:
@@ -815,6 +870,12 @@ static func passive_idle(champ, key: String) -> Node3D:
 	s["pos"] = Vector3(0, 0.1, 0)
 	s["col"] = Color(rec.color, 0.55)
 	particles(root, s)
+	if key == "passive:bivouac":
+		# Pressurized: seams glowing while it holds, ripples on hits.
+		var sg := BivouacFx.SeamGlow.new()
+		sg.champ = champ
+		sg.rec = rec
+		root.add_child(sg)
 	if key == "passive:monolith" and champ.get("data") != null and champ.data.passive != null \
 			and float(champ.data.passive.slow_aura_radius) > 0.0:
 		# Event Horizon: the stacking slow aura (DEV rework).
