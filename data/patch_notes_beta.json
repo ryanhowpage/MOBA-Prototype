@@ -23,6 +23,7 @@
 			"date": "2026-12-02",
 			"title": "New Voyager: Zerus, Shroud skimmer (Mage / Assassin)",
 			"notes": [
+				"Online, Zerus's active form now shows the cooldown as soon as you cast.",
 				"Zerus's execute flash and other hit effects now appear at a visible kill location online. Wick's tether disappears when either end dies.",
 				"Long Wick and Deep Seep now apply when picked. Wick and Residue visuals reflect talent upgrades, and the other form's cooldowns count down online.",
 				"Seep stops at terrain and restores targeting after death. Its dust trail follows the destination field.",
