@@ -57,6 +57,23 @@ func _run() -> void:
 			if items.has(n):
 				an_item = items[n]
 
+	# Every Voyager the DEV patch notes announce as new, inside the NEW
+	# window, has a NEW badge entry.
+	var badged := {}
+	for e in raw["entries"]:
+		if str(e["kind"]) == "voyager":
+			badged[str(e["name"]).to_lower()] = true
+	var window := float(raw.get("days", 14)) * 86400.0
+	for e in PatchNotesScreen.load_entries(PatchNotesScreen.BETA_FILE):
+		var title := str(e.get("title", ""))
+		if not title.begins_with("New Voyager: "):
+			continue
+		var when := Time.get_unix_time_from_datetime_string(str(e.get("date", "")) + "T00:00:00")
+		if when <= 0 or newest - when >= window:
+			continue
+		var who := title.trim_prefix("New Voyager: ").get_slice(",", 0).get_slice(" ", 0).to_lower()
+		_check(badged.has(who), "new Voyager %s from the patch notes has a NEW badge" % who)
+
 	# Inside the window, then after it.
 	NewContent.reload()
 	NewContent.now_override = newest + 3600.0

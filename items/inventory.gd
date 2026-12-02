@@ -69,6 +69,9 @@ var pet_hit := false
 var resist_stacks := 0
 ## The ward item the charges belong to; a new ward item starts fresh.
 var _charged_ward: ItemData = null
+## The last ward item's charges when it left the ward slot ({charges, left,
+## at}), so swapping ward items doesn't refill them. Empty until then.
+var _ward_saved := {}
 ## Seconds since the champion last dealt or took damage (for "roaming").
 var _out_of_combat := 0.0
 var _roaming_active := false
@@ -481,9 +484,31 @@ func _tick_restores(delta: float) -> void:
 func _tick_ward_charges(delta: float) -> void:
 	var it := ward_item()
 	if it != _charged_ward:
+		if _charged_ward != null:
+			# Remember where the old item's charges stood, so a free swap at
+			# the fountain (sell, buy the other ward item, swap back) can't
+			# hand out fresh charges.
+			_ward_saved = {"charges": ward_charges, "left": ward_recharge_left, "at": Game.match_time}
 		_charged_ward = it
-		ward_charges = int(it.param("start_charges", 1.0)) if it != null else 0
-		ward_recharge_left = it.param("recharge_time", 90.0) if it != null else 0.0
+		if it == null:
+			ward_charges = 0
+			ward_recharge_left = 0.0
+		else:
+			var start := int(it.param("start_charges", 1.0))
+			var recharge: float = it.param("recharge_time", 90.0)
+			ward_charges = start
+			ward_recharge_left = recharge
+			if not _ward_saved.is_empty() and int(_ward_saved.charges) < start:
+				# Charges keep refilling while no ward item is held.
+				var charges := int(_ward_saved.charges)
+				var left := minf(float(_ward_saved.left), recharge)
+				var waited := Game.match_time - float(_ward_saved.at)
+				while waited >= left and charges < start:
+					waited -= left
+					charges += 1
+					left = recharge
+				ward_charges = charges
+				ward_recharge_left = left - waited if charges < start else recharge
 		champ.inventory_changed.emit(champ)
 	if it == null:
 		return
@@ -1225,6 +1250,12 @@ func _tick_momentum(delta: float) -> void:
 	if it == null:
 		_momentum = 0.0
 		_last_pos = null
+		# Sold or undone: drop the speed it gave. The bonus lives in a
+		# one-hour timed stat, so leaving it kept the speed after the sale.
+		if _momentum_shown >= 0.0 or champ.timed_stats.has("item_momentum"):
+			_momentum_shown = -1.0
+			if champ.timed_stats.erase("item_momentum"):
+				champ.recalculate_stats()
 		return
 	var pos: Vector3 = champ.global_position
 	var moving: bool = _last_pos != null and Game.flat_dist(pos, _last_pos) > 0.5 * delta

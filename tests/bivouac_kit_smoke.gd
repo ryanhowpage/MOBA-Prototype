@@ -113,6 +113,32 @@ func check_dome_hits(bivouac: Champion, dome: ShelterDome) -> void:
 	dome.position = original_position
 
 
+## N68: stun, silence, knockback or stasis inside Burst Seal's 0.25 s wind-up
+## cancels the shot, even a short one that ends before the wind-up does.
+func check_burst_seal_interrupts(c: Champion, enemy: Champion) -> void:
+	var cases := {
+		"stun": func(on: bool): c.stun_time = 0.05 if on else 0.0,
+		"silence": func(on: bool): c.silence_time = 0.05 if on else 0.0,
+		"knockback": func(on: bool): c.knocked = on,
+		"stasis": func(on: bool): c.stasis_time = 0.05 if on else 0.0,
+	}
+	for what in cases:
+		var hp_before := enemy.hp
+		AbilityRunner.execute(c, c.abilities.Q, Vector3.RIGHT * 6.0)
+		await get_tree().create_timer(0.08).timeout
+		cases[what].call(true)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		cases[what].call(false)
+		await get_tree().create_timer(0.4).timeout
+		check(enemy.hp == hp_before and get_children().all(func(n): return not n is Skillshot),
+				"%s during Burst Seal's wind-up cancels the shot" % what)
+	var hp_clean := enemy.hp
+	AbilityRunner.execute(c, c.abilities.Q, Vector3.RIGHT * 6.0)
+	await get_tree().create_timer(0.6).timeout
+	check(enemy.hp < hp_clean, "an uninterrupted Burst Seal still fires after those")
+
+
 func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
@@ -141,6 +167,7 @@ func _ready() -> void:
 	await get_tree().create_timer(0.6).timeout
 	check(is_equal_approx(first_hp - enemy.hp, 88.0) and is_equal_approx(far_hp - far.hp, 88.0), "Burst Seal pierces both enemies with NRG and bonus-health scaling")
 	check(is_equal_approx(enemy.slow_pct, 0.3) and is_equal_approx(far.slow_time, 1.5), "both enemies receive the specified slow")
+	await check_burst_seal_interrupts(c, enemy)
 	AbilityRunner.execute(c, c.abilities.W, ally.position)
 	check(is_equal_approx(ally.shield, 132.0) and c.shield == 0.0, "Patch shields the ally nearest the cursor")
 	ally.position = Vector3.BACK * 10.0
