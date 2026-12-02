@@ -51,7 +51,7 @@ func _run() -> void:
 				if not f.deals_damage():
 					_check(not text.contains("Right now"), "%s %s %s (%s): no damage readout on a non-damaging ability" % [d.display_name, f.key, f.display_name, f.kind])
 	print("\n== Spot checks from the bug report")
-	for pair in [["Summit", "R"], ["Parsec", "R"], ["Perihelion", ""], ["Cadence", ""], ["Orrery", ""], ["Lagrange", ""]]:
+	for pair in [["Summit", "R"], ["Parsec", "R"], ["Perihelion", ""], ["Cadence", ""], ["Orrery", ""], ["Lagrange", ""], ["Null", "Q"]]:
 		var d = by_name.get(pair[0])
 		_check(d != null, "%s is on the roster" % pair[0])
 		if d == null:
