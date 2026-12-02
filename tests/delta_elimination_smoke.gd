@@ -92,6 +92,17 @@ func _run() -> void:
 	_check(_team_units(Game.TEAM_RED, func(u): return u.alive and (u.is_structure or u is Minion)).is_empty(), "red's buildings and minions are off the map")
 	_check(Game.enemy_teams(Game.TEAM_BLUE) == [Game.TEAM_GREEN] and Game.alive_teams() == [Game.TEAM_BLUE, Game.TEAM_GREEN], "blue's only enemy team is green")
 	_check(Game.enemies_of(Game.TEAM_BLUE).all(func(u): return u.team != Game.TEAM_RED), "nothing red is left to target")
+	# Minions of a wave queued before the knockout (SPAWN_STAGGER timers)
+	# must not come out for red or toward red.
+	var main := get_tree().current_scene
+	var before := Game.units.filter(func(u): return is_instance_valid(u) and u is Minion).size()
+	for li in Game.lanes.size():
+		if Game.lanes[li].has_team(Game.TEAM_RED):
+			main._spawn_minion("melee", Game.TEAM_RED, li)
+			main._spawn_minion("melee", Game.lanes[li].enemy_of(Game.TEAM_RED), li)
+	await _frames(1)
+	var after := Game.units.filter(func(u): return is_instance_valid(u) and u is Minion).size()
+	_check(after == before, "queued wave minions for or toward red don't spawn (%d new)" % (after - before))
 
 	print("\n== Red stays out")
 	Engine.time_scale = 8.0

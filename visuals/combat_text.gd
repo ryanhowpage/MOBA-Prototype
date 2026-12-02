@@ -106,6 +106,11 @@ static func owner_of(u):
 static func relevant(k: int, target, source, me) -> bool:
 	if me == null or not is_instance_valid(me):
 		return false
+	# Fog of war: a number over a unit your team can't see (fog, a static
+	# cloud, stealth, Oasis) would give away where it stands. Gold is yours.
+	if k != KIND_GOLD and target != me and target != null and is_instance_valid(target) \
+			and target.get("team") != null and not Game.can_see(me.team, target):
+		return false
 	match k:
 		KIND_GOLD:
 			return source == me

@@ -120,7 +120,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Each ram heals you for %d%% of its damage." % roundi(a.owner_heal_share * 100.0)
 			s += " If your pet is offline, you gain the move speed instead."
 		"pet_heel":
-			s = "Your pet returns to your side and you both get a shield of %s (+%d%% of your bonus health) for %s s. If your pet is offline, it rebuilds at once with %d%% health, and the cooldown is %sx as long. Each rank cuts your pet's reboot time by %s s." % [dmg, roundi(a.bonus_hp_ratio * 100.0), dur, roundi(a.rebuild_hp_share * 100.0), _n(a.rebuild_cooldown_mult), _n(a.pet_respawn_cut_per_rank)]
+			s = "Your pet returns to your side and you both get a shield of %s for %s s. If your pet is offline, it rebuilds at once with %d%% health, and the cooldown is %sx as long. Each rank cuts your pet's reboot time by %s s." % [dmg, dur, roundi(a.rebuild_hp_share * 100.0), _n(a.rebuild_cooldown_mult), _n(a.pet_respawn_cut_per_rank)]
 			if _field(a, "recast_window", 0.0) > 0.0:
 				s += " Recast within %s s to swap places with your pet." % _n(a.recast_window)
 		"pet_grow":
@@ -546,9 +546,11 @@ static func wrap_text(text: String, width := WRAP) -> String:
 
 # ------------------------------------------------------------------ helpers
 
+## Same list as the kit stats (AbilityData.damaging_kind), so every kind that
+## hits enemies names its damage type, and shields like Goobler's Docking
+## Burn never show a damage readout.
 static func _deals_damage(a: AbilityData) -> bool:
-	return a.kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "pet_heel", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "waypoint"] \
-		or (a.kind == "blink" and (_field(a, "blink_burst", false) or _field(a, "arrival_burst", false) or _field(a, "blink_land_hit", false))) or (a.kind == "dome" and _field(a, "dome_blind", false))
+	return a.damaging_kind()
 
 
 ## A crate's heal or shield at every rank ("90 / 115 / 140 / 165"), doubled

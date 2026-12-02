@@ -527,7 +527,9 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("main_menu"):
 		get_viewport().set_input_as_handled()
-		if _join_box.visible:
+		if _replay_box.visible:
+			_show_join()
+		elif _join_box.visible:
 			_show_main()
 
 

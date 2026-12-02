@@ -139,6 +139,15 @@ func Label(id string) string {
 	return "Main"
 }
 
+// BuildName names the channel's build in a sentence: "DEV BUILD" already
+// says build, so it isn't doubled ("the DEV BUILD build").
+func BuildName(id string) string {
+	if id == "beta" {
+		return "DEV BUILD"
+	}
+	return "Main build"
+}
+
 func (c *Channel) client() *http.Client {
 	if c.Client != nil {
 		return c.Client
@@ -200,7 +209,7 @@ func (c *Channel) check(progress Progress, trustRecord bool) error {
 		return err
 	}
 	if err := Validate(&m); err != nil {
-		return fmt.Errorf("the %s build on the server is broken (%v)", Label(c.ID), err)
+		return fmt.Errorf("the %s on the server is broken (%v)", BuildName(c.ID), err)
 	}
 	if progress != nil {
 		progress(0, 0, "Checking installed files...")

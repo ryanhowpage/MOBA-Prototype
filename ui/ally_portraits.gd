@@ -54,6 +54,11 @@ func _process(_delta: float) -> void:
 		visible = on
 		if not on:
 			_release()
+	# Let go of a held portrait once the left button is up, even when it was
+	# released outside the window or the game lost focus (Alt+Tab), when this
+	# control never gets the release event (matching Minimap._process).
+	if _held != null and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_release()
 	if visible:
 		queue_redraw()
 
@@ -112,7 +117,8 @@ func _release() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_EXIT_TREE:
+	if what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_APPLICATION_FOCUS_OUT \
+			or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_release()
 
 

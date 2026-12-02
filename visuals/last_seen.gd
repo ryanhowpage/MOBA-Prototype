@@ -16,6 +16,7 @@ static var ghosts: Array = []
 ## position a moment before, so the arrow follows recent movement].
 var _track := {}
 var _marks := {}
+var _view_team := -1
 
 
 func _ready() -> void:
@@ -25,6 +26,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var vt := Game.viewer_team()
+	if vt != _view_team or (vt < 0 and not ghosts.is_empty()):
+		_view_team = vt
+		_track.clear()
+		ghosts.clear()
+		_draw_marks()
 	if vt < 0 or Game.vision == null:
 		return
 	for u in Game.units:

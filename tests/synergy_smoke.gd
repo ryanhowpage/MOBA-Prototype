@@ -81,6 +81,12 @@ func _check_all_bonds() -> void:
 		names[s.display_name] = true
 		if s.description.strip_edges() == "":
 			bad.append("%s has no description" % s.display_name)
+		# Positionless: bonds name classes, never positions.
+		for word in ["support", "jungler", "carry", "carries"]:
+			if (" " + s.description.to_lower() + " ").contains(" " + word):
+				bad.append("%s says \"%s\"" % [s.display_name, word])
+		if s.trigger == "combo" and not s.description.contains(s.combo_damage_type + " damage"):
+			bad.append("%s doesn't say its %s damage" % [s.display_name, s.combo_damage_type])
 		for id in ids:
 			count[id] = count.get(id, 0) + 1
 		match s.trigger:
@@ -104,10 +110,50 @@ func _check_all_bonds() -> void:
 	# New Voyagers whose bonds Ryan hasn't designed yet ship without them for now.
 	var alone := every.filter(func(id): return count.get(id, 0) < 2 and not BONDS_PENDING.has(id))
 	_check(alone.is_empty(), "every Voyager has at least two bonds %s" % str(alone))
+	_check_lore_doc_bonds(all)
 	var load_c := func(id): return load("res://data/%s.tres" % id)
 	var tow := Synergies.bonds_for([load_c.call("salvor"), load_c.call("ballast"), load_c.call("coil")]).map(func(s): return s.display_name)
 	tow.sort()
 	_check(tow == ["Junkyard Crew", "Tow and Haul"], "Salvor, Ballast and Coil form Tow and Haul and Junkyard Crew: %s" % str(tow))
+
+
+## docs/lore/VOYAGERS.md lists every Voyager with a table whose Bonds cell
+## names exactly the bonds in data/synergies.
+func _check_lore_doc_bonds(all: Array) -> void:
+	var doc := FileAccess.get_file_as_string("res://docs/lore/VOYAGERS.md").replace("\r\n", "\n")
+	_check(doc != "", "docs/lore/VOYAGERS.md reads")
+	if doc == "":
+		return
+	var want := {}
+	for s in all:
+		for pair in [[s.champion_a, s.champion_b], [s.champion_b, s.champion_a]]:
+			var who: String = pair[0].display_name
+			if not want.has(who):
+				want[who] = []
+			want[who].append("%s (with %s)" % [s.display_name, pair[1].display_name])
+	var bad := []
+	for sec in doc.split("\n## ").slice(1):
+		var name := sec.get_slice("\n", 0).get_slice(",", 0).strip_edges()
+		var row := ""
+		var lines := sec.split("\n")
+		for i in lines.size():
+			if lines[i].begins_with("| Class |") and i + 2 < lines.size():
+				row = lines[i + 2].strip_edges()
+				break
+		if row == "":
+			bad.append("%s has no Class/Faction/Base/Bonds table" % name)
+			continue
+		var cells := row.trim_prefix("|").trim_suffix("|").split("|")
+		var have := []
+		for b in cells[cells.size() - 1].split(";"):
+			if b.strip_edges() != "" and b.strip_edges() != "None yet":
+				have.append(b.strip_edges())
+		have.sort()
+		var exp: Array = want.get(name, []).duplicate()
+		exp.sort()
+		if have != exp:
+			bad.append("%s bonds: doc %s, data %s" % [name, have, exp])
+	_check(bad.is_empty(), "lore doc bonds match data/synergies %s" % str(bad))
 
 
 func _run() -> void:

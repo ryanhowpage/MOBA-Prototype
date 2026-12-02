@@ -1014,7 +1014,8 @@ func charge_fraction(held: float) -> float:
 
 
 ## A copy of this (ranked) ability as it fires after charging for `held`
-## seconds: damage and its ratios go from charge_min_share at a tap to all of
+## seconds: damage, its ratios and the missing-health bonus go from
+## charge_min_share at a tap to all of
 ## them at full charge, and the stun from charge_min_stun to stun_duration.
 func charged(held: float) -> AbilityData:
 	var c: AbilityData = duplicate()
@@ -1023,6 +1024,7 @@ func charged(held: float) -> AbilityData:
 	c.damage = damage * share
 	c.ad_ratio = ad_ratio * share
 	c.ap_ratio = ap_ratio * share
+	c.missing_hp_ratio = missing_hp_ratio * share
 	if stun_duration > 0.0:
 		c.stun_duration = lerpf(minf(charge_min_stun, stun_duration), stun_duration, f)
 	if charge_min_range > 0.0:
@@ -1044,14 +1046,25 @@ func damage_type_id() -> int:
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
 func deals_damage() -> bool:
-	return (kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit)) or (kind == "dome" and dome_blind)) \
-		and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
+	return damaging_kind() and (damage > 0.0 or ad_ratio > 0.0 or ap_ratio > 0.0)
+
+
+## True when this kind hits enemies at all, whatever its numbers. Kit stats
+## and tooltips (AbilityText) both read this list, so they always agree.
+func damaging_kind() -> bool:
+	return kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
 	return kind in ["slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit"] \
 		or (kind == "ally_shield" and dash_to_ally)
+
+
+## Kinds whose recast moves the caster (Tow Back, Second Pass, Waypoint,
+## Orbital Swap): a grounded caster can't recast them.
+func recast_moves_caster() -> bool:
+	return kind in ["engage_dash", "reform", "waypoint", "pet_heel"]
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.
