@@ -5,7 +5,8 @@
 			"date": "2026-12-02",
 			"title": "Zerus bot fix",
 			"notes": [
-				"Zerus bots now save Crystallize and the switch to Condensed Form for a lethal marked enemy in range or two nearby enemy Voyagers with at least four Residue stacks each."
+				"Zerus bots now save Crystallize and the switch to Condensed Form for a lethal marked enemy Voyager in range or two nearby enemy Voyagers with at least four Residue stacks each.",
+				"Zerus bots only switch forms to set up Crystallize when they have learned it, its cooldown is ready, and they have enough mana to cast it."
 			]
 		},
 		{

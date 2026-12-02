@@ -220,11 +220,39 @@ func check_bot_crystallize(c: Champion, target: Champion) -> void:
 	c.cooldowns.Q = 5
 	c.cooldowns.W = 5
 	check(not c.zerus.bot_cast(c, target), "bot holds Phase Change against an unmarked low-health Voyager")
-	c.zerus.change_form(c, "condensed")
+	var crystal := c.zerus.condensed_e(c)
+	var creep := Minion.new()
+	creep.configure("melee", target.team)
+	add_child(creep)
+	creep.position = target.position
+	creep.hp = 1
+	c.zerus.add_mark(c, creep, crystal.shell_min_stacks)
+	check(not c.zerus.bot_cast(c, creep) and c.cooldowns.R == 0, "bot holds Phase Change for a lethal marked minion")
+	c.zerus.add_mark(c, target, crystal.shell_min_stacks)
+	c.mana = crystal.mana_cost - 1
+	check(not c.zerus.bot_cast(c, target) and c.cooldowns.R == 0, "bot holds Phase Change below the Crystallize mana cost")
+	c.mana = crystal.mana_cost
+	c.inactive_cooldowns.E = 1
+	check(not c.zerus.bot_cast(c, target) and c.cooldowns.R == 0, "bot holds Phase Change while Condensed E is cooling down")
+	c.inactive_cooldowns.E = 0
+	c.ranks.E = 0
+	check(not c.zerus.bot_cast(c, target) and c.cooldowns.R == 0, "bot holds Phase Change with unlearned E")
+	c.ranks.E = 1
+	check(c.zerus.bot_cast(c, target) and c.cooldowns.R > 0, "bot switches for a lethal marked Voyager at the exact Crystallize mana cost")
+	Game.match_time += c.abilities.R.delay
+	c.zerus.tick(c, 0)
+	check(c.zerus_form == "condensed", "Phase Change enters Condensed Form")
+	c.cooldowns.R = 0
+	c.mana = c.max_mana
 	c.cooldowns.Q = 5
 	c.cooldowns.W = 5
+	c.ranks.E = 0
+	check(not c.zerus.bot_cast(c, target) and c.cooldowns.E == 0, "bot holds unlearned Crystallize")
+	c.ranks.E = 1
+	c.zerus.marks.erase(target)
+	check(not c.zerus.bot_cast(c, creep) and c.cooldowns.E == 0, "bot holds Crystallize for a lethal marked minion")
+	c.zerus.marks.clear()
 	check(not c.zerus.bot_cast(c, target) and c.cooldowns.E == 0, "bot holds Crystallize with no Residue nearby")
-	var crystal: AbilityData = c.abilities.E
 	c.zerus.add_mark(c, target, crystal.shell_min_stacks)
 	var original_position := target.position
 	target.position = c.position + Vector3.RIGHT * (crystal.radius + 0.1)
@@ -235,10 +263,7 @@ func check_bot_crystallize(c: Champion, target: Champion) -> void:
 	c.cooldowns.E = 0
 	target.hp = original_hp
 	c.zerus.add_mark(c, target, 4)
-	var creep := Minion.new()
-	creep.configure("melee", target.team)
-	add_child(creep)
-	creep.position = target.position
+	creep.hp = creep.max_hp
 	c.zerus.add_mark(c, creep, 4)
 	check(not c.zerus.bot_cast(c, target), "a marked minion does not count as a second Voyager")
 	var second := Champion.new()

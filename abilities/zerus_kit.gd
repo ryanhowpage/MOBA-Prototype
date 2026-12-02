@@ -342,12 +342,14 @@ func bot_should_crystallize(c) -> bool:
 	var a := condensed_e(c)
 	var heavy_voyagers := 0
 	for t in targets(c):
+		if not t.is_champion:
+			continue
 		var n := stacks(t)
 		if n < a.shell_min_stacks or Game.flat_dist(c.global_position, t.global_position) > a.radius or not Game.can_see(c.team, t):
 			continue
 		if lethal(c, t, a, n):
 			return true
-		if t.is_champion and n >= 4:
+		if n >= 4:
 			heavy_voyagers += 1
 			if heavy_voyagers >= 2:
 				return true
@@ -358,7 +360,7 @@ func bot_cast(c, enemy) -> bool:
 		return false
 	var d := Game.flat_dist(c.global_position, enemy.global_position)
 	if c.zerus_form == "shroud":
-		if c.ranks.E > 0 and c.inactive_cooldowns.E <= 0 and bot_should_crystallize(c) and c.cast("R", enemy.global_position):
+		if c.ranks.E > 0 and c.inactive_cooldowns.E <= 0 and c.mana >= condensed_e(c).mana_cost and bot_should_crystallize(c) and c.cast("R", enemy.global_position):
 			return true
 		for f in fields:
 			if Game.flat_dist(c.global_position, f.pos) <= c.abilities.E.radius:
@@ -369,7 +371,7 @@ func bot_cast(c, enemy) -> bool:
 			if d <= c.abilities[key].cast_range and c.cast(key, enemy.global_position):
 				return true
 	else:
-		if c.cooldowns.E <= 0 and bot_should_crystallize(c) and c.cast("E", c.global_position):
+		if c.ranks.E > 0 and c.cooldowns.E <= 0 and bot_should_crystallize(c) and c.cast("E", c.global_position):
 			return true
 		var most = null
 		for t in targets(c):
