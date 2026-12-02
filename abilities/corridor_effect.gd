@@ -143,7 +143,7 @@ func _tick_landed() -> void:
 func _pulse(at: Vector3) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	for e in Game.enemies_of(team):
-		if e.is_structure or e.is_ward or not e.alive or _frozen.has(e):
+		if not e.is_proc_target() or not e.alive or _frozen.has(e):
 			continue
 		if Game.flat_dist(at, e.global_position) > ability.exit_pulse_radius + e.radius:
 			continue

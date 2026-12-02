@@ -41,6 +41,8 @@ static func damage_type_of(a: AbilityData) -> int:
 
 ## Damages one enemy with an ability hit and applies its stun and slow.
 static func hit(caster, target, base: float, a: AbilityData) -> void:
+	if not is_instance_valid(target):
+		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if Game.synergies != null and target.is_proc_target(true):
 		Game.synergies.on_ability_hit(src, target)
@@ -61,11 +63,11 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
+	if not is_instance_valid(target) or not target.is_proc_target(true):
+		return
 	# Strike the Hour already emitted its target-scoped strike visual.
 	if not (src is Champion and src.clocks != null and a == src.clocks.strike_hit):
 		Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
-	if not target.is_proc_target(true):
-		return
 	accrete_from_hit(src, target)
 	CrewPassives.on_ability_damage(src, target, a, dealt)
 	apply_on_hit(target, a)
@@ -454,7 +456,7 @@ static func _guard_land(caster, t, a: AbilityData) -> void:
 	# Interceptor Harness: slow enemies where you land, resists per enemy near.
 	var near := 0
 	for e in Game.enemies_of(caster.team):
-		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward:
+		if not is_instance_valid(e) or not e.alive or not e.is_proc_target():
 			continue
 		if Game.flat_dist(e.global_position, caster.global_position) > a.radius + e.radius:
 			continue
@@ -510,7 +512,7 @@ static func _engage_land(caster, a: AbilityData) -> void:
 static func _root_around(caster, a: AbilityData) -> void:
 	var caught := 0
 	for e in Game.enemies_of(caster.team):
-		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+		if not is_instance_valid(e) or not e.alive or not e.is_proc_target() or not e.targetable:
 			continue
 		if Game.flat_dist(caster.global_position, e.global_position) > a.radius + e.radius:
 			continue
@@ -1549,7 +1551,7 @@ static func frost_pulse(caster, a: AbilityData) -> void:
 		return
 	var c: Vector3 = caster.global_position
 	for e in Game.enemies_of(caster.team):
-		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:
+		if not is_instance_valid(e) or not e.is_proc_target() or not e.alive or not e.targetable:
 			continue
 		if Game.flat_dist(c, e.global_position) > a.expire_slow_radius + e.radius:
 			continue
@@ -1735,7 +1737,7 @@ static func anchor(caster, a: AbilityData) -> void:
 		if is_instance_valid(ring):
 			ring.global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 		for e in Game.enemies_of(caster.team):
-			if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+			if not is_instance_valid(e) or not e.alive or not e.is_proc_target() or not e.targetable:
 				continue
 			if Game.flat_dist(caster.global_position, e.global_position) > a.radius + e.radius:
 				continue

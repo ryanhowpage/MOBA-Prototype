@@ -484,7 +484,7 @@ func note_assist(src) -> void:
 
 ## Records that `src` just stunned or slowed this unit for `duration`.
 func mark_cc(src, duration: float, was_stun: bool) -> void:
-	if src == null or duration <= 0.0:
+	if not is_proc_target() or src == null or duration <= 0.0:
 		return
 	if is_instance_valid(src) and src.team != team:
 		note_assist(src)

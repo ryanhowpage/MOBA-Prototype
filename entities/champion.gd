@@ -2669,6 +2669,8 @@ func _heal_on_dash_path(before: Vector3) -> void:
 
 
 func _release_attack(t) -> void:
+	if not is_instance_valid(t):
+		return
 	if not t.is_proc_target(true):
 		_deliver_attack(t, attack_damage, false, [], false, false)
 		if model != null:
@@ -3092,7 +3094,7 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
-	if not target.is_proc_target(true):
+	if not is_instance_valid(target) or not target.is_proc_target(true):
 		return
 	if Unit.pending_source is String and Unit.pending_source == "double_shot":
 		return
