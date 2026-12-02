@@ -7,7 +7,11 @@ extends Node
 
 
 func is_visible_to(team: int, u) -> bool:
-	return u.team == team or u.get_meta("net_seen", true)
+	if u.team == team or u.get_meta("net_seen", true):
+		return true
+	# An enemy we watched die: the server stops sending it the same tick,
+	# but its death animation plays out where it fell.
+	return u.get_meta("net_died_seen", false) and u.has_method("is_dying") and u.is_dying()
 
 
 func point_seen(team: int, pos: Vector2) -> bool:
