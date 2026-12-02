@@ -3581,7 +3581,33 @@ func _on_death(killer) -> void:
 	if veil_time > 0.0:
 		targetable = true
 	veil_time = 0.0
+	if scatter_time > 0.0:
+		scatter_time = 0.0
+		targetable = true
 	mirror_focus_time = 0.0
+	# Timed debuffs and DoTs stop at death: the simulation doesn't tick them
+	# while dead, so they would otherwise resume in the fountain on respawn.
+	sight_cap_time = 0.0
+	blind_time = 0.0
+	shred_time = 0.0
+	shred_stacks = 0
+	shred_pct_per = 0.0
+	grounded_time = 0.0
+	mark_time = 0.0
+	marked_by = null
+	brand_time = 0.0
+	hunted_time = 0.0
+	hunted_by = null
+	flock_time = 0.0
+	flock_stacks = 0
+	flock_by = null
+	damage_cut_time = 0.0
+	damage_cut = 0.0
+	item_burn_time = 0.0
+	item_burn_source = null
+	surge_time = 0.0
+	surge_lifesteal = 0.0
+	surge_hp_cost = 0.0
 	stun_time = 0.0
 	slow_time = 0.0
 	root_until = 0.0
