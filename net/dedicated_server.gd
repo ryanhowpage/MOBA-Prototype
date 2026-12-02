@@ -1633,6 +1633,12 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 		d.radius = u.shelter_radius
 		d.life = u.remaining
+	elif u is SignalBeacon:
+		# A planted Signal Cell: its mast, and its team's 16 m fog reveal.
+		d.kind = "beacon"
+		d.life = u.life
+		d.sight = u.sight_radius
+		d.max_hp = u.max_hp
 	elif u is NullBuoy:
 		d.kind = "null_buoy"
 		d.sight = u.sight_radius
@@ -2044,6 +2050,12 @@ func _collect_effects() -> Array:
 			fx = {"k": "area", "x": pos.x, "z": pos.z, "r": n.radius,
 				"delay": maxf(0.0, n.delay - n._time), "stun": stuns, "st": n.fx_style}
 			fx["team"] = team
+			# Its rim (hazard dashes for silences and other hard CC, dots for
+			# slows), so clients draw what it does. Additive: older clients
+			# fall back to "stun".
+			var area_rim: int = AbilityFx.rim_for(n.ability)[1]
+			if area_rim != 0:
+				fx["rim"] = area_rim
 			if n.ability != null and n.ability.inner_radius > 0.0:
 				fx["ir"] = n.ability.inner_radius
 			if n.warning_lead > 0.0:
@@ -2064,6 +2076,9 @@ func _collect_effects() -> Array:
 			fx = {"k": "field", "team": team, "x": pos.x, "z": pos.z, "r": n.ability.radius,
 				"delay": maxf(0.0, n.ability.delay - n._time),
 				"dur": n.ability.duration, "st": n.fx_style}
+			var field_rim: int = AbilityFx.rim_for(n.ability)[1]
+			if field_rim != 0:
+				fx["rim"] = field_rim
 		elif n is Construct:
 			team = n.team
 			fx = {"k": "cons", "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
@@ -2074,6 +2089,9 @@ func _collect_effects() -> Array:
 			if n.kind in ["wall", "ring", "star", "fence"]:
 				# Built things show to both teams (counterplay).
 				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
+				continue
+			if is_instance_valid(n.target):
+				out.append({"team": team, "x": pos.x, "z": pos.z, "unit": n.target, "fx": fx})
 				continue
 		elif n is Pickup:
 			# Crates and debris: drawn by a visual_only Pickup on the client,

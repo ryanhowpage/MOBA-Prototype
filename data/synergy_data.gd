@@ -27,6 +27,8 @@ extends Resource
 @export var combo_cooldown := 8.0
 ## Count slows as well as stuns as champion_a's setup.
 @export var combo_any_cc := false
+## Empty for any hit, otherwise the finishing ability must have this kind.
+@export var combo_ability_kind := ""
 
 
 ## True if `a` and `b` (ChampionData) are this pair, in either order.

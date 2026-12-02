@@ -423,14 +423,7 @@ static func _seen_at(u, pos: Vector3, is_online: bool) -> bool:
 ## Whether the local player's team can see `pos` (always, for `u`'s team).
 ## Online this uses the client's own fog (net/client_vision.gd).
 static func _seen_point(u, pos: Vector3) -> bool:
-	var me = Game.player
-	if me == null or not is_instance_valid(me):
+	var team := Game.viewer_team()
+	if team < 0 or Game.vision == null or (is_instance_valid(u) and u.team == team):
 		return true
-	if u != null and is_instance_valid(u) and u.team == me.team:
-		return true
-	if Game.vision == null:
-		return true
-	for s in Game.vision.sight_sources(me.team):
-		if Game.flat_dist(s.global_position, pos) <= s.sight_radius:
-			return true
-	return false
+	return Game.vision.point_seen(team, Vector2(pos.x, pos.z))
