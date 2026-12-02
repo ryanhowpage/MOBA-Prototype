@@ -374,6 +374,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				if a.trail_dps > 0.0:
 					what.append("burns them for %s a second" % _ranked(a, "trail_dps", "trail_dps_per_rank", rank))
 				s += " Your path burns for %s s%s." % [_n(a.trail_duration), (" and " + " and ".join(what)) if not what.is_empty() else ""]
+			if a.cast_buff_duration > 0.0:
+				s += " Each cast gives you Breach Surge: +%d%% Kinetic, +%d%% lifesteal and +%d%% move speed for %s s. Casts stack." % [roundi(a.cast_buff_ad_pct * 100), roundi(a.cast_buff_lifesteal * 100), roundi(a.cast_buff_move_pct * 100), _n(a.cast_buff_duration)]
 		"anchor":
 			s = "After %s s, drills into the ground: you and every enemy within %s m are rooted for %s s (no walking or dashing; attacks and casts still work), and you take %d%% less damage while anchored." % [_n(a.delay), rad, dur, roundi(a.damage_cut_pct * 100.0)]
 		"gather":
