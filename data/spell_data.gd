@@ -20,7 +20,8 @@ extends AbilityData
 ##               immune to new ones for `immunity` seconds. Usable while stunned.
 ## salvage_claw: damage to the monster, Salvage drone or enemy minion nearest
 ##               the cursor within cast_range (never a champion); heals the
-##               caster `heal_max_hp_pct` of its max health.
+##               caster `heal_max_hp_pct` of its max health. While equipped
+##               it also gives jungle_hp_regen / jungle_mana_regen in the jungle.
 ## transit:      channels `delay` seconds, then moves the caster to the allied
 ##               tower (recaptured ruins included) or allied ward nearest the
 ##               cursor. Damage cancels it. Usable from `usable_from` seconds.
@@ -54,6 +55,10 @@ extends AbilityData
 @export var immunity := 0.0
 ## salvage_claw: heals the caster this share of its max health.
 @export var heal_max_hp_pct := 0.0
+## Passive while equipped: extra health and mana regen per second whenever
+## the holder is in the jungle (Champion.in_jungle). Salvage Claw uses it.
+@export var jungle_hp_regen := 0.0
+@export var jungle_mana_regen := 0.0
 ## Match time (seconds) before which the spell can't be used (Relay Transit).
 @export var usable_from := 0.0
 

@@ -12,10 +12,11 @@
 		},
 		{
 			"date": "2026-12-02",
-			"title": "Salvage Claw: shorter cooldown",
+			"title": "Salvage Claw: shorter cooldown and jungle regen",
 			"notes": [
 				"Salvage Claw's cooldown is now 70 s, down from 90 s (about 22% shorter). Damage, range and the heal are unchanged.",
-				"Its tooltip and the spell picker show the new cooldown."
+				"New passive: while Salvage Claw is equipped, you regenerate an extra 3 health and 2 mana a second whenever you are in the jungle (off the lanes and outside the bases).",
+				"The Salvage Claw tooltip shows the new cooldown and the jungle regen."
 			]
 		},
 		{

@@ -352,6 +352,38 @@ func _run() -> void:
 	if is_instance_valid(m):
 		m.queue_free()
 
+	# Passive: health and mana regen in the jungle while equipped.
+	_check(sc.jungle_hp_regen == 3.0 and sc.jungle_mana_regen == 2.0, "jungle regen +3 health and +2 mana a second")
+	_check(Spells.describe(sc).contains("in the jungle"), "the tooltip names the jungle regen")
+	var jungle_spot := Vector3.INF
+	for x in range(-80, 81, 4):
+		for z in range(-80, 81, 4):
+			_put(me, Vector3(x, 0, z))
+			if me.in_jungle():
+				jungle_spot = me.global_position
+				break
+		if jungle_spot != Vector3.INF:
+			break
+	_check(jungle_spot != Vector3.INF, "found a jungle spot")
+	var lane_pts: PackedVector3Array = Game.lanes[0].points
+	_put(me, lane_pts[lane_pts.size() / 2])
+	_check(not me.in_jungle() and me.jungle_regen() == Vector2.ZERO, "no jungle regen on a lane")
+	_put(me, me.spawn_point)
+	_check(not me.in_jungle() and me.jungle_regen() == Vector2.ZERO, "no jungle regen in the base")
+	if jungle_spot != Vector3.INF:
+		_put(me, jungle_spot)
+		_check(me.jungle_regen() == Vector2(3.0, 2.0), "jungle regen in the jungle (%s)" % str(me.jungle_regen()))
+		me.hp = me.max_hp * 0.5
+		me.mana = 0.0
+		var jhp0 := me.hp
+		me._tick_jungle_regen(1.0)
+		_check(absf(me.hp - jhp0 - 3.0) < 0.01, "heals 3 a second in the jungle (%.2f)" % (me.hp - jhp0))
+		_check(me.max_mana <= 0.0 or is_equal_approx(me.mana, minf(2.0, me.max_mana)), "restores 2 mana a second in the jungle (%.2f)" % me.mana)
+		_equip(me, "jump_drive")
+		_check(me.jungle_regen() == Vector2.ZERO, "no jungle regen without Salvage Claw")
+		_equip(me, "salvage_claw")
+	_put(me, base)
+
 	print("\n== Relay Transit")
 	_fresh(me)
 	_equip(me, "relay_transit")
