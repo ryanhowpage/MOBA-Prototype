@@ -226,7 +226,8 @@ signal disconnected
 ## 74: Epoch clock and strike events identify their owner and follow target visibility.
 ## 75: Strafe transmits private Tally, alternating gun and combat timers.
 ## 76: Rockfall core, Peak Drop warning and window, Second Wind pack state (Summit).
-const PROTOCOL_VERSION := 76
+## 77: rpc_attack_move: attack-move to a ground point (the server picks targets).
+const PROTOCOL_VERSION := 77
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -2771,6 +2772,15 @@ func rpc_attack(target_id: int) -> void:
 	c.order_attack(t)
 
 
+## Attack-move to a ground point: the server walks the champion there and
+## picks up enemies in attack range on the way (Champion.order_attack_move).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_attack_move(pos: Vector2) -> void:
+	var c = _order_champ()
+	if c != null and _ok_pos(pos):
+		c.order_attack_move(_ground(pos))
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_stop() -> void:
 	var c = _order_champ(false)
@@ -3092,6 +3102,7 @@ func send_spells(ids: Array) -> void: rpc_draft_spells.rpc_id(1, ids)
 func send_loaded() -> void: rpc_loaded.rpc_id(1)
 func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
+func send_attack_move(p: Vector3) -> void: rpc_attack_move.rpc_id(1, Vector2(p.x, p.z))
 func send_stop() -> void: rpc_stop.rpc_id(1)
 func send_cast(key: String, p: Vector3) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z))
 func send_release_charge(key: String, p: Vector3) -> void: rpc_release_charge.rpc_id(1, key, Vector2(p.x, p.z))
