@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Halo and Planets"
-description = "Halcyon's two orbiting supports: +8% heal and shield power for both while within 8 m."
+description = "Halcyon's two orbiting enchanters: +8% heal and shield power for both while within 8 m."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "proximity"
