@@ -2119,7 +2119,7 @@ func _collect_effects() -> Array:
 			# Photon's mirrors show to both teams (counterplay); a refresh
 			# re-sends the same id and the client restarts its copy.
 			fx = {"k": "mirror", "team": n.team, "x": pos.x, "z": pos.z, "id": n.mirror_id,
-				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster)}
+				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster), "ev": n.evicted_ids}
 			out.append({"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 			continue
 		elif n is LightBeam:
