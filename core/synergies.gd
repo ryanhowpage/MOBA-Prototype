@@ -130,7 +130,7 @@ func combo_ready_on(caster, target) -> bool:
 
 ## AbilityRunner calls this when `caster`'s ability hits `target`, before the
 ## hit's own stun or slow lands. Fires combo bonds.
-func on_ability_hit(caster, target) -> void:
+func on_ability_hit(caster, target, ability: AbilityData = null) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.is_champion:
 		return
 	if not is_instance_valid(target) or not target.alive or target.in_stasis() or target.can_parry_hit(caster):
@@ -138,6 +138,8 @@ func on_ability_hit(caster, target) -> void:
 	for bond in bonds:
 		var s: SynergyData = bond.data
 		if s.trigger != "combo" or bond.b != caster:
+			continue
+		if s.combo_ability_kind != "" and (ability == null or ability.kind != s.combo_ability_kind):
 			continue
 		if Game.match_time < bond.ready_at:
 			continue
