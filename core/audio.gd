@@ -571,7 +571,9 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_pickup(unit, str(info.get("fx_key", "")), str(info.get("act", "")), pos)
 		"area_land":
 			var ability: AbilityData = info.get("ability")
-			if ability == null or ability.warning_lead <= 0.0:
+			# Heard only where the player's team sees the landing (or it is
+			# their own team's), so a zone landing in the fog stays silent.
+			if (ability == null or ability.warning_lead <= 0.0) and _heard_at(unit, pos):
 				play_at("area_land", pos)
 		"ward_place":
 			if _heard(unit):
