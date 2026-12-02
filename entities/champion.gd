@@ -1322,7 +1322,23 @@ func can_shop() -> bool:
 
 # ---------------------------------------------------------------- orders
 
+## Attack-move: the ground point (Vector3) this champion is walking to while
+## attacking the nearest enemy that comes into attack range on the way, or
+## null. Set by order_attack_move; any other order clears it.
+var attack_move_dest = null
+## The enemy attack-move picked for us (not one the player clicked): it is
+## dropped once it leaves attack range, so the walk carries on.
+var _attack_move_pick = null
+## An attack or attack-move given mid-dash: {"kind": "attack"/"attack_move",
+## "value": target or point}, carried out once the dash ends. Null if none.
+var _order_after_dash = null
+
+
 func order_move(p: Vector3) -> void:
+	if dashing:
+		_order_after_dash = null  # the newest order wins once the dash ends
+	attack_move_dest = null
+	_attack_move_pick = null
 	if not alive or dashing or orbit_windup > 0.0:
 		return
 	if is_beam_channeling():
@@ -1336,8 +1352,13 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
+	if alive and dashing and t != null:
+		_order_after_dash = {"kind": "attack", "value": t}
+		return
 	if not alive or dashing or t == null or orbit_windup > 0.0:
 		return
+	attack_move_dest = null
+	_attack_move_pick = null
 	if is_beam_channeling():
 		beam_aim = t.global_position
 		return
@@ -1353,6 +1374,78 @@ func stop() -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = null
+	attack_move_dest = null
+	_attack_move_pick = null
+	_order_after_dash = null
+
+
+## Attack-move to ground point `p`: walk there, attacking the nearest enemy
+## that comes into attack range on the way (see _tick_attack_move), then
+## walk on once it dies or leaves range. Given mid-dash, it starts when the
+## dash ends.
+func order_attack_move(p: Vector3) -> void:
+	if alive and dashing:
+		_order_after_dash = {"kind": "attack_move", "value": p}
+		return
+	order_move(p)
+	if move_target != null and not is_beam_channeling():
+		attack_move_dest = move_target
+
+
+## The enemy an attack-move picks up right now: the nearest one in attack
+## range that we can see and attack. Wards and Shelter Domes are left alone
+## (they are only attacked when clicked on directly), or null if none.
+func attack_move_candidate():
+	var best = null
+	var best_d := INF
+	for e in Game.visible_enemies_of(team):
+		if e.is_ward or e is ShelterDome or not in_attack_range(e):
+			continue
+		var d: float = Game.flat_dist(global_position, e.global_position)
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
+
+
+## Runs before each combat tick: carries out an order given mid-dash, and
+## keeps an attack-move picking targets until it arrives.
+func _tick_attack_move() -> void:
+	if not alive:
+		attack_move_dest = null
+		_attack_move_pick = null
+		_order_after_dash = null
+		return
+	if dashing:
+		return
+	if _order_after_dash != null:
+		var o: Dictionary = _order_after_dash
+		_order_after_dash = null
+		if o.kind == "attack":
+			if is_instance_valid(o.value) and o.value.alive:
+				order_attack(o.value)
+		else:
+			order_attack_move(o.value)
+	if attack_move_dest == null:
+		return
+	if attack_target != null and attack_target == _attack_move_pick:
+		if is_instance_valid(attack_target) and attack_target.alive and attack_target.targetable \
+				and in_attack_range(attack_target):
+			return
+		if not is_winding_up():
+			attack_target = null
+	if attack_target != null:
+		return
+	if scatter_time > 0.0 or orbit_windup > 0.0:
+		return
+	var t = attack_move_candidate()
+	if t != null:
+		attack_target = t
+		_attack_move_pick = t
+		return
+	_attack_move_pick = null
+	if move_target == null:
+		attack_move_dest = null  # arrived (or the walk was cut short)
 
 
 ## Shop orders. Shop enforces the rules (own fountain or dead, gold, free slots),
@@ -2722,6 +2815,7 @@ func _setup_projectile(shot) -> void:
 
 
 func _tick_combat(delta: float) -> void:
+	_tick_attack_move()
 	if timed_stats.has("hot_mags") and not strafe_camouflaged and move_target != null and attack_target == null and _attack_cooldown <= 0.0 and scatter_time <= 0.0:
 		var t = StrafeKit.moving_target(self)
 		if t != null:

@@ -69,6 +69,13 @@ var _order_delay := 0.0
 ## while it dashes us, so it is sent again the moment the dash ends instead
 ## of leaving us standing until the next click.
 var _after_dash_move = null
+## Attack-move given mid-dash: where to start the predicted walk once the
+## dash ends (the server already has the order and starts it then too).
+var _after_dash_amove = null
+## Attack-move sent and not yet replaced by another order: net id of the
+## target we had when we sent it, so only that stale target is distrusted
+## (any other target the server reports is one the attack-move picked).
+var _amove_old_id := -1
 var _order_delay_until_usec := 0
 ## When we last turned ourselves (predicted move, chase, swing or cast), so
 ## the server's lagging facing doesn't turn us back (takes_server_facing).
@@ -95,6 +102,9 @@ func _process(delta: float) -> void:
 		var p: Vector3 = _after_dash_move
 		_after_dash_move = null
 		order_move(p)
+	if _after_dash_amove != null and not dashing:
+		predict_target = Game.clamp_near(global_position, _after_dash_amove)
+		_after_dash_amove = null
 	# Drop a local attack intent once the target is gone, so holding
 	# right-click steers again.
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive):
@@ -200,6 +210,8 @@ func trusts_server_target(server_id: int) -> bool:
 	if server_id == ours:
 		_ordered_usec = 0  # the server caught up with our order
 		return true
+	if _amove_old_id >= 0 and server_id != _amove_old_id:
+		return true  # a target our attack-move picked up on the server
 	return Time.get_ticks_usec() - _ordered_usec > int(TARGET_PATIENCE * 1000000.0)
 
 
@@ -314,6 +326,8 @@ func order_move(p: Vector3) -> void:
 			_flush_move()
 		return
 	attack_target = null
+	_amove_old_id = -1
+	_after_dash_amove = null
 	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
 	_pending_move = Game.clamp_to_map(p)
@@ -340,6 +354,8 @@ func order_attack(t) -> void:
 	_pending_move = null
 	predict_target = null
 	_after_dash_move = null
+	_after_dash_amove = null
+	_amove_old_id = -1
 	if t != attack_target:
 		_cancel_predicted_swing()
 	attack_target = t
@@ -347,10 +363,36 @@ func order_attack(t) -> void:
 	net.send_attack(t.get_meta("net_id"))
 
 
+## Attack-move: the server walks us to `p` and picks the targets on the way
+## (Champion.order_attack_move). Here we only start the predicted walk; the
+## targets it picks arrive with private state (trusts_server_target).
+func order_attack_move(p: Vector3) -> void:
+	if not alive or orbit_windup > 0.0 or beam_channel_left > 0.0:
+		return
+	var ours := 0
+	if attack_target != null and is_instance_valid(attack_target) and attack_target.has_meta("net_id"):
+		ours = attack_target.get_meta("net_id")
+	_amove_old_id = ours
+	attack_target = null
+	_pending_move = null
+	_after_dash_move = null
+	_ordered_usec = Time.get_ticks_usec()
+	_cancel_predicted_swing()
+	var dest := Game.clamp_to_map(p)
+	if dashing:
+		_after_dash_amove = dest
+	else:
+		predict_target = Game.clamp_near(global_position, dest)
+		recall_left = -1.0  # it cancels recall on the server too
+	net.send_attack_move(dest)
+
+
 func stop() -> void:
 	_pending_move = null
 	predict_target = null
 	_after_dash_move = null
+	_after_dash_amove = null
+	_amove_old_id = -1
 	attack_target = null
 	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
