@@ -494,8 +494,12 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				var lane_noise: bool = src != null and is_instance_valid(src) and not src.is_champion
 				play_at("hit", pos, -6.0 if lane_noise else 0.0)
 		"stunned":
-			if _heard(unit):
-				play_at("stun_hit", pos)
+			var sa = info.get("ability")
+			var sst := ""
+			if sa != null and not (sa is SpellData):
+				var who = info.get("source")
+				sst = FxCatalog.key_for(who if who != null else FxDirector.owner_of(sa), sa)
+			play_stun(unit, sst, pos)
 		"monster_aggro", "monster_frenzy", "sentinel_pulse", "scout_scatter", "overclock_granted":
 			play_camp_event(kind, unit, pos)
 		"passive":
@@ -508,7 +512,9 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"buffed", "healed", "shielded":
 			var ba = info.get("ability")
 			if kind != "shielded" and ba != null and not (ba is SpellData):
-				play_heal(unit, FxCatalog.key_for(info.get("source", unit), ba), pos)
+				var bst := FxCatalog.key_for(info.get("source", unit), ba)
+				if not play_effect_cue(unit, bst, str(info.get("effect", "")), pos):
+					play_heal(unit, bst, pos)
 			if ba != null and ba.get("cleanses") == true and _heard(unit):
 				play_at("cleanse", pos)
 			# A shield a Voyager gives itself from a cast (Null's Blink): a
@@ -672,6 +678,21 @@ func play_shell_burst(unit, pos: Vector3) -> void:
 ## The sting for a status landing: "rooted" (Ballast Plating), "knocked_up"
 ## (Anchor Drop) or "cooldown_reset" (Scatter on a takedown, the Voyager's
 ## own champions/<id>_reset if it has one).
+## A stun landing on `unit` from ability effect `st` ("shear:W"): that
+## ability's own stun sound (champions/<id>_<key>_stun, Finishing Cut's
+## molten clang), else the generic stun hit. Online the server sends every
+## stun, so clients hear them too.
+func play_stun(unit, st: String, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	if st != "" and st.contains(":") and not st.begins_with("passive:"):
+		var own := "champions/%s_stun" % st.replace(":", "_").replace("/", "_").to_lower()
+		if _sfx(own) != null:
+			play_at(own, pos, 0.0, "stun_hit")
+			return
+	play_at("stun_hit", pos)
+
+
 func play_status(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
@@ -778,12 +799,14 @@ func play_net_event(ev: Dictionary) -> void:
 			play_shell_burst(u, pos)
 		"pickup":
 			play_pickup(u, str(ev.get("st", "")), str(ev.get("act", "")), pos)
+		"stunned":
+			play_stun(u, str(ev.get("st", "")), pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
 		"parried", "landed":
 			play_duel_event(ev.get("e", ""), u, pos)
 		"buffed", "healed", "shielded":
-			if ev.get("e", "") != "shielded":
+			if ev.get("e", "") != "shielded" and not play_effect_cue(u, str(ev.get("st", "")), str(ev.get("pe", "")), pos):
 				play_heal(u, str(ev.get("st", "")), pos)
 			if ev.get("cl", false) and _heard(u):
 				play_at("cleanse", pos)
@@ -857,6 +880,20 @@ func play_charge(unit, key: String) -> void:
 ## Molten Breach's seam sizzle), heard by anyone who can see where it is.
 ## Trails without one stay quiet. The online copy of a trail calls this
 ## too, so clients hear it from the same "trail" effect message.
+## A buff or heal that names its effect `pe` (Breach Surge: st "shear:R",
+## pe "breach_surge") plays champions/<id>_<key>_<pe> if it exists
+## (shear_r_breach_surge). True if it played one.
+func play_effect_cue(unit, st: String, pe: String, pos: Vector3) -> bool:
+	if not enabled or pe == "" or st == "" or not st.contains(":") or st.begins_with("passive:"):
+		return false
+	var name := "champions/%s_%s" % [st.replace(":", "_").replace("/", "_").to_lower(), pe]
+	if _sfx(name) == null:
+		return false
+	if _heard(unit):
+		play_at(name, pos)
+	return true
+
+
 ## A heal from ability effect `st` ("shear:E") landing on `unit` (a
 ## "healed" or "buffed" event): the ability's own heal cue,
 ## champions/<id>_<key>_heal (Cutting Torch Dash's pass heal), heard by
