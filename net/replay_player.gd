@@ -88,7 +88,7 @@ func _process(delta: float) -> void:
 		return
 	if not _paused:
 		# delta is already scaled by Engine.time_scale.
-		_time += delta
+		_time = minf(_time + delta, _length)
 		_feed_until(_time)
 	var state := "paused" if _paused else "%sx" % _speed_text()
 	var done := _next >= messages.size()
