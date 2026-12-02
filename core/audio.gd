@@ -376,6 +376,8 @@ func champion_sound(champ, slot: String) -> String:
 func form_slot(unit, slot: String) -> String:
 	if unit == null or not is_instance_valid(unit) or not ("zerus_form" in unit):
 		return slot
+	if unit.get("zerus") == null and unit is Champion:
+		return slot
 	var condensed := str(unit.get("zerus_form")) == "condensed"
 	match slot:
 		"q", "w", "e":

@@ -2072,6 +2072,9 @@ func _refresh_ability(key: String) -> void:
 
 ## Talents picked so far that change ability `key`, lowest tier first.
 func talents_for(key: String) -> Array:
+	var base: AbilityData = base_abilities.get(key)
+	if zerus_form == "condensed" and base != null and base.form_variant != null:
+		key = "C" + key
 	var out := []
 	for opt in picked_talents():
 		if key in opt.ability_keys():
