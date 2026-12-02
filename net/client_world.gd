@@ -69,6 +69,8 @@ var _correction := Vector3.ZERO
 ## 5v5 props drawn from the server's props message.
 var _ruins: Array = []
 var _drop: SalvageDrop = null
+## Relay cells the server says are on the map (_on_props), drawn only.
+var _cells: Array = []
 ## Our team's field samples (visual copies), see _on_samples.
 var _samples: Array = []
 ## net id -> [[server tick, Vector3], ...], oldest first, for interpolation.
@@ -1300,6 +1302,50 @@ func _on_props(props: Dictionary) -> void:
 			add_child(_drop)
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
+	_sync_cells(props.get("cells", []))
+
+
+## Relay cells (Power and Signal) on the ground or carried, from the server's
+## props: [x, z, kind (0 power, 1 signal), seconds left, carrier net id or 0].
+## A carried cell follows its carrier's puppet and sets its carried_cell, so
+## the minimap rings it like offline.
+func _sync_cells(list: Array) -> void:
+	while _cells.size() > list.size():
+		var gone = _cells.pop_back()
+		if is_instance_valid(gone):
+			gone.drop()
+			gone.queue_free()
+	for i in list.size():
+		var row: Array = list[i]
+		var kind := "power" if int(row[2]) == 0 else "signal"
+		if i < _cells.size() and is_instance_valid(_cells[i]) and _cells[i].kind != kind:
+			_cells[i].drop()
+			_cells[i].queue_free()
+			_cells[i] = null
+		if i >= _cells.size() or not is_instance_valid(_cells[i]):
+			var c := RelayCell.new()
+			c.kind = kind
+			c.rules = TEAM_RULES
+			add_child(c)
+			if i >= _cells.size():
+				_cells.append(c)
+			else:
+				_cells[i] = c
+		var cell: RelayCell = _cells[i]
+		cell.time_left = float(row[3]) + 2.0  # the server removes it; never expire first
+		var carrier = _units.get(int(row[4])) if int(row[4]) != 0 else null
+		if carrier != null and not is_instance_valid(carrier):
+			carrier = null
+		if carrier != cell.carrier:
+			cell.drop()
+			if carrier != null and "carried_cell" in carrier:
+				if carrier.carried_cell != null and carrier.carried_cell != cell and is_instance_valid(carrier.carried_cell):
+					carrier.carried_cell.drop()
+				cell.carry(carrier)
+		if cell.carrier == null:
+			cell.global_position = Vector3(row[0], 0.0, row[1])
+		# A carrier hidden in fog would leave its cell floating where it was last seen.
+		cell.visible = cell.carrier == null or cell.carrier.visible
 
 
 ## Our team's field samples (Astronaut's passive), drawn where the server

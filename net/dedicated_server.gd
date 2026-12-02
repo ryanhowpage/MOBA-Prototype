@@ -1858,7 +1858,17 @@ func _props_state() -> Dictionary:
 	var drop := []
 	if ts.drop != null and is_instance_valid(ts.drop):
 		drop = [ts.drop.global_position.x, ts.drop.global_position.z, ts.drop.time_left]
-	return {"ruins": ruins, "drop": drop}
+	# Relay cells: [x, z, kind (0 power, 1 signal), seconds left, carrier net id
+	# or 0]. Everyone sees them, like offline (carriers show to enemies too).
+	var cells := []
+	for c in ts.cells:
+		if not is_instance_valid(c):
+			continue
+		var carrier_id := 0
+		if c.carrier != null and is_instance_valid(c.carrier):
+			carrier_id = _id_of(c.carrier)
+		cells.append([c.global_position.x, c.global_position.z, 0 if c.kind == "power" else 1, c.time_left, carrier_id])
+	return {"ruins": ruins, "drop": drop, "cells": cells}
 
 
 ## A ping was placed on the server (a player's, or a bot's answer): send it
