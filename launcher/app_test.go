@@ -91,3 +91,61 @@ func TestUpdateDoesNotLaunch(t *testing.T) {
 		t.Fatalf("Play did not start the game: %+v", v)
 	}
 }
+
+// While a tester code is being checked the launcher is busy, so Play,
+// Verify, the channel picker and a second code all wait for it.
+func TestEnterCodeHoldsBusyDuringProbe(t *testing.T) {
+	release := make(chan struct{})
+	asked := make(chan struct{}, 1)
+	m := updater.Manifest{Format: 1, Channel: "beta", Version: "b1", Exe: "Game.exe"}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/channels/beta-tester42/manifest.json") {
+			select {
+			case asked <- struct{}{}:
+			default:
+			}
+			<-release
+			json.NewEncoder(w).Encode(m)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	a := NewApp(t.TempDir())
+	done := make(chan struct{})
+	go func() { a.EnterCode("tester42"); close(done) }()
+	<-asked
+	if v := a.View(); !v.Busy {
+		t.Fatalf("not busy while the code is checked: %+v", v)
+	}
+	if a.claim(nil, func(v *View) {}) {
+		t.Fatal("another action claimed the launcher during the code check")
+	}
+	a.Pick("main")
+	go a.EnterCode("tester42") // returns at once: already busy
+	close(release)
+	<-done
+	if v := a.View(); !v.BetaUnlocked || v.Channel != "beta" || v.Busy {
+		t.Fatalf("after the code check: %+v", v)
+	}
+}
+
+// "DEV BUILD" already says build; messages must not say "DEV BUILD build".
+func TestDevBuildCopyNotDoubled(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "games"), 0o755)
+	os.WriteFile(filepath.Join(dir, "games", "launcher-prefs.json"), []byte(`{"channel":"beta","beta_code":"tester42"}`), 0o644)
+	a := NewApp(dir)
+	a.Refresh()
+	v := a.View()
+	if v.Status != "The DEV BUILD has not been published yet." {
+		t.Fatalf("status = %q", v.Status)
+	}
+	if strings.Contains(v.Status, "BUILD build") {
+		t.Fatalf("doubled build: %q", v.Status)
+	}
+}

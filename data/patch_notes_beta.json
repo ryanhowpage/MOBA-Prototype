@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Bug fixes: launcher tester code", "notes": ["Fixed: pressing Play, Update or Verify, or switching channel, while the launcher was still checking a tester code could run both at once. The launcher now shows it is checking the code and waits for it to finish.", "Fixed: launcher messages said \"DEV BUILD build\" when the DEV build was not published yet or was broken on the server."]},
 		{"date": "2026-12-02", "title": "Bug fix: pair bond HUD", "notes": ["Fix: when you have multiple combo bonds, only the bond that triggered flashes on the HUD."]},
 		{"date": "2026-12-02", "title": "Bug fixes: bonds online and a shop refund exploit", "notes": ["Fixed: pair bonds did nothing in online matches. The server never switched them on, so no bond gave its stats or fired its combo, and the bond bar stayed empty. They now work online the same as offline.", "Fixed: you could use an item's active, then undo the buy at the fountain for a full refund. Using an item's active now makes the purchase final.", "Fixed: using a ward or sweep charge, then undoing the ward item's buy and buying it again, refilled its charges for free. Spending a charge now makes the purchase final."]},
 		{
