@@ -3375,6 +3375,8 @@ func _on_rooted() -> void:
 
 
 func _on_stasis() -> void:
+	if clocks != null:
+		clocks.cancel_midnights()
 	_clear_slow_aura()
 	cancel_recall()
 	dashing = false
@@ -3460,6 +3462,7 @@ func die(killer) -> void:
 		clocks = ClockMarks.new()
 	if alive and clocks != null:
 		clocks.freeze_damage(self)
+		clocks.cancel_midnights()
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
 	if alive and (timed_stats.has(CAMP_BUFF_KEY) or not breach_surge_ends.is_empty()):
