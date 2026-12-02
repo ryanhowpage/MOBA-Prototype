@@ -246,7 +246,8 @@ func _process(delta: float) -> void:
 			u.global_position = t
 		else:
 			u.global_position = u.global_position.lerp(t, k)
-		if u is Ward:
+		if u is Ward or u is ScanProbe:
+			# Puppets don't simulate: count their time bars down here.
 			u.life = maxf(0.0, u.life - delta)
 		elif u is Champion and u.recall_left > 0.0:
 			# Puppets don't simulate: count recall down here between updates,
@@ -1310,13 +1311,23 @@ func _on_samples(list: Array) -> void:
 		if is_instance_valid(gone):
 			gone.queue_free()
 	for i in list.size():
+		# A spectator's list carries each sample's team; a player's is all ours.
+		var team: int = int(list[i][2]) if list[i].size() > 2 else net.my_team
+		if i < _samples.size() and (not is_instance_valid(_samples[i]) or _samples[i].team != team):
+			if is_instance_valid(_samples[i]):
+				_samples[i].queue_free()
+			_samples[i] = _new_sample(team)
 		if i >= _samples.size():
-			var s := FieldSample.new()
-			s.team = net.my_team
-			s.visual_only = true
-			add_child(s)
-			_samples.append(s)
+			_samples.append(_new_sample(team))
 		_samples[i].global_position = Vector3(list[i][0], 0.0, list[i][1])
+
+
+func _new_sample(team: int) -> FieldSample:
+	var s := FieldSample.new()
+	s.team = team
+	s.visual_only = true
+	add_child(s)
+	return s
 
 
 func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
