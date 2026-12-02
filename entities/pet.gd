@@ -311,11 +311,13 @@ func ram(t, amount: float, a: AbilityData, first := true) -> void:
 	face_point(t.global_position)
 	# A ram is the owner's ability hit, so it can fire pair synergy combos
 	# (Landing Party), before its own slow lands.
-	if Game.synergies != null and owner_champ != null and is_instance_valid(owner_champ):
+	if t.is_proc_target(true) and Game.synergies != null and owner_champ != null and is_instance_valid(owner_champ):
 		Game.synergies.on_ability_hit(owner_champ, t)
 	Game.emit_fx("attack", self, null, {"target": t, "ranged": false, "empowered": true, "crit": false})
 	var dealt: float = t.take_damage(amount, self, a.damage_type_id() if a != null else DMG_KINETIC)
-	if a != null and a.slow_pct > 0.0 and a.slow_duration > 0.0 and is_instance_valid(t) and t.alive:
+	if not is_instance_valid(t) or not t.is_proc_target(true):
+		return
+	if a != null and a.slow_pct > 0.0 and a.slow_duration > 0.0 and t.alive:
 		t.apply_slow(a.slow_pct, a.slow_duration)
 		t.mark_cc(owner_champ, a.slow_duration, false)
 	_after_ram(t, dealt, false)
@@ -327,7 +329,7 @@ func ram(t, amount: float, a: AbilityData, first := true) -> void:
 ## and Red Giant.
 func _after_ram(t, dealt: float, is_attack: bool) -> void:
 	var o = owner_champ
-	if t == null or not is_instance_valid(t) or o == null or not is_instance_valid(o):
+	if not is_instance_valid(t) or not t.is_proc_target(true) or not is_instance_valid(o):
 		return
 	if o.has_method("note_hunt_hit"):
 		o.note_hunt_hit(t, true)

@@ -1,0 +1,199 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="ability"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="option"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="tier"]
+
+[sub_resource type="Resource" id="Q"]
+script = ExtResource("ability")
+key = "Q"
+display_name = "Second Hand"
+kind = "skillshot"
+cooldown = 7
+cooldown_per_rank = -0.5
+mana_cost = 45
+damage = 70
+damage_per_rank = 35
+ap_ratio = 0.5
+damage_type = "energy"
+cast_range = 9
+speed = 20
+width = 0.6
+mana_cost_per_rank = 5
+clock_extend = 3
+
+[sub_resource type="Resource" id="W"]
+script = ExtResource("ability")
+key = "W"
+display_name = "Wind Up"
+kind = "area"
+cooldown = 12
+cooldown_per_rank = -0.5
+mana_cost = 65
+damage = 55
+damage_per_rank = 30
+ap_ratio = 0.45
+damage_type = "energy"
+cast_range = 8.5
+radius = 2.6
+delay = 0.6
+clock_extend = 1
+clock_chimes = 1
+
+[sub_resource type="Resource" id="E"]
+script = ExtResource("ability")
+key = "E"
+display_name = "Leap Second"
+kind = "blink"
+cooldown = 16
+cooldown_per_rank = -1
+mana_cost = 60
+damage = 0
+damage_per_rank = 0
+ap_ratio = 0
+damage_type = "energy"
+cast_range = 5
+
+[sub_resource type="Resource" id="R"]
+script = ExtResource("ability")
+key = "R"
+display_name = "Midnight"
+kind = "midnight"
+cooldown = 110
+cooldown_per_rank = -15
+mana_cost = 100
+damage = 0
+damage_per_rank = 0
+ap_ratio = 0
+damage_type = "energy"
+radius = 13
+delay = 1
+strike_mult = 2
+strike_mult_per_rank = 0.25
+
+[sub_resource type="Resource" id="pass"]
+script = ExtResource("passive")
+display_name = "Strike the Hour"
+description = "Ability hits set a 3 s clock with one chime. A clock strikes for 20 (+4 per level) + 10% NRG energy damage per chime when its time runs out. Clocks hold up to 4 chimes and 6 s."
+trigger = "ability_hit"
+effect = "clock"
+count = 4
+duration = 3
+stack_duration = 6
+amount = 20
+amount_per_level = 4
+ap_ratio = 0.1
+damage_type = "energy"
+
+[sub_resource type="Resource" id="t100"]
+script = ExtResource("option")
+display_name = "Long Hand"
+description = "Second Hand flies 2 m farther."
+ability_mods = {"Q":{"cast_range":2}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="t101"]
+script = ExtResource("option")
+display_name = "Quick Hand"
+description = "Second Hand's cooldown is 1 s shorter."
+ability_mods = {"Q":{"cooldown":-1}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="tier10"]
+script = ExtResource("tier")
+level = 10
+options = [SubResource("t100"), SubResource("t101")]
+
+[sub_resource type="Resource" id="t150"]
+script = ExtResource("option")
+display_name = "Wide Dial"
+description = "Wind Up's radius grows by 0.5 m."
+ability_mods = {"W":{"radius":0.5}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="t151"]
+script = ExtResource("option")
+display_name = "Tight Spring"
+description = "Wind Up lands 0.2 s sooner."
+ability_mods = {"W":{"delay":-0.2}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="tier15"]
+script = ExtResource("tier")
+level = 15
+options = [SubResource("t150"), SubResource("t151")]
+
+[sub_resource type="Resource" id="t200"]
+script = ExtResource("option")
+display_name = "Long Leap"
+description = "Leap Second blinks 1.5 m farther."
+ability_mods = {"E":{"cast_range":1.5}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="t201"]
+script = ExtResource("option")
+display_name = "Leap Year"
+description = "Leap Second's cooldown is 2 s shorter."
+ability_mods = {"E":{"cooldown":-2}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="tier20"]
+script = ExtResource("tier")
+level = 20
+options = [SubResource("t200"), SubResource("t201")]
+
+[sub_resource type="Resource" id="t250"]
+script = ExtResource("option")
+display_name = "Witching Hour"
+description = "Midnight reaches 3 m farther."
+ability_mods = {"R":{"radius":3}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="t251"]
+script = ExtResource("option")
+display_name = "Thirteenth Chime"
+description = "Midnight's strike multiplier increases by 0.25."
+ability_mods = {"R":{"strike_mult":0.25}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="tier25"]
+script = ExtResource("tier")
+level = 25
+options = [SubResource("t250"), SubResource("t251")]
+
+[resource]
+script = ExtResource("champ")
+display_name = "Epoch"
+title = "The Master Clock"
+champion_class = "Mage"
+faction = "Home"
+color_tint = Color(0.30, 0.95, 1.00, 1)
+color_mark = "dial_ticks"
+lore = "Before Home launched anything, someone had to say what time it was. Epoch kept the master clock: the caesium core that every Home launch, every burn and every Home ship set itself by. In the corridor, time slips. Ships drift out of step, signals arrive late, and every station keeps its own hour. Epoch came out to keep Home on one clock, carrying the core in her chest. She found she could set a clock on anything, and anything running on her time strikes when she says it does."
+backstory = "Before Home launched anything, someone had to say what time it was. Epoch kept the master clock: the caesium core that every Home launch, every burn and every Home ship set itself by. In the corridor, time slips. Ships drift out of step, signals arrive late, and every station keeps its own hour. Epoch came out to keep Home on one clock, carrying the core in her chest. She found she could set a clock on anything, and anything running on her time strikes when she says it does."
+description = "Burst mage who lets damage build. Second Hand sets a clock on the first enemy hit, Wind Up adds time and a chime to every clock in a zone, Leap Second blinks you clear, and Midnight makes every clock in range strike at double strength."
+max_hp = 545
+hp_per_level = 88
+hp_regen = 1.4
+max_mana = 420
+mana_per_level = 30
+mana_regen = 4.4
+mana_regen_per_level = 0.2
+attack_damage = 50
+ad_per_level = 3
+attack_speed = 0.65
+attack_range = 5.3
+windup_fraction = 0.14
+projectile_speed = 22
+armor = 19
+armor_per_level = 4
+energy_resist = 30
+energy_resist_per_level = 1
+move_speed = 3.75
+sight_radius = 10
+skill_priority = PackedStringArray("Q", "W", "E")
+abilities = [SubResource("Q"), SubResource("W"), SubResource("E"), SubResource("R")]
+passive = SubResource("pass")
+talents = [SubResource("tier10"), SubResource("tier15"), SubResource("tier20"), SubResource("tier25")]

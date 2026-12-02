@@ -62,6 +62,33 @@ func check_dome_hits(bivouac: Champion, dome: ShelterDome) -> void:
 	shot._process(0.0)
 	check(is_equal_approx(before - dome.hp, 3.0) and shot._pinned == null, "a pin shot damages the shell without pinning it")
 	shot.free()
+	dome.mark_cc(shooter, 1.0, true)
+	check(dome.cc_by == null, "direct CC attribution ignores the shell")
+
+	var pet := Pet.new()
+	pet.owner_champ = shooter
+	pet.team = shooter.team
+	add_child(pet)
+	pet.position = shooter.position
+	pet.set_process(false)
+	var ram: AbilityData = a.duplicate()
+	ram.owner_heal_share = 1.0
+	ram.slow_pct = 0.5
+	ram.slow_duration = 1.0
+	ram.repeat_share = 0.5
+	pet.frenzy_ability = ram
+	pet.frenzy_time = 1.0
+	shooter.hp = shooter.max_hp * 0.5
+	var owner_hp := shooter.hp
+	shooter.relic = load("res://data/relics/railcharge.tres")
+	shooter.relic_tier = 1
+	before = dome.hp
+	pet.ram(dome, 4.0, ram)
+	pet._on_attack_landed(dome, 4.0)
+	Relics.on_attack(shooter, dome)
+	check(is_equal_approx(before - dome.hp, 4.0) and pet._pending_ram.is_empty(), "pet ram damages the shell once")
+	check(shooter.hp == owner_hp and shooter.relic_counter == 0 and dome.cc_by == null and dome.slow_time == 0.0, "shell hits grant no pet healing, Railcharge stacks or slow")
+	pet.free()
 	shooter.free()
 	dome.position = original_position
 

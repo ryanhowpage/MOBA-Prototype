@@ -2834,6 +2834,7 @@
 	"games": 281,
 	"learn": 4.0,
 	"strength": {
+		"strafe": 0.0,
 		"accretor": -0.14,
 		"albedo": -0.0686,
 		"ansible": -0.15,
@@ -2853,6 +2854,7 @@
 		"comet": -0.087,
 		"cordon": -0.0588,
 		"corona": 0.1301,
+		"epoch": 0.0,
 		"corvid": -0.0208,
 		"crucible": -0.1111,
 		"drydock": -0.0088,

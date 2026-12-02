@@ -194,7 +194,7 @@ static func active(u) -> Dictionary:
 		on["wounds"] = true
 	if u.jam_time > 0.0:
 		on["jammed"] = true
-	if u.haste_time > 0.0:
+	if u.haste_time > 0.0 or (u.is_champion and u.timed_stats.has("hot_mags")):
 		on["haste"] = true
 	if u.revealed_until > Game.match_time:
 		on["revealed"] = true
@@ -257,6 +257,8 @@ static func active(u) -> Dictionary:
 	for id in FLAGS2:
 		if _num(u, FLAGS2[id][1]) > 0.0:
 			on[id] = true
+	if u.is_champion and u.timed_stats.has("twin_overclock"):
+		on["overclocked"] = true
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
 		on.erase("stasis")
@@ -294,6 +296,8 @@ static func extra_flags2(u) -> int:
 	if FLAGS2.is_empty() or u == null or not is_instance_valid(u) or not u.alive:
 		return 0
 	var f := PRESSURIZED_BIT if u.is_champion and u.passive_active else 0
+	if u.is_champion and u.timed_stats.has("twin_overclock"):
+		f |= 1 << int(FLAGS2["overclocked"][0])
 	for id in FLAGS2:
 		if _num(u, FLAGS2[id][1]) > 0.0:
 			f |= 1 << int(FLAGS2[id][0])

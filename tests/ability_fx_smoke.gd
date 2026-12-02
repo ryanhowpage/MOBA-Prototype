@@ -270,7 +270,12 @@ func _test_champion(d: ChampionData) -> void:
 			p.global_position = enemy.global_position + Vector3(1.0, 0, 0)
 			p.hp = p.max_hp * 0.5
 			p._passive_heal_ready.clear()
-		p._fire_passive(d.passive, enemy)
+		if d.passive.effect == "clock":
+			if not enemy.alive:
+				enemy.revive_now()
+			AbilityRunner.hit(p, enemy, 1.0, p.abilities.Q)
+		else:
+			p._fire_passive(d.passive, enemy)
 		if d.passive.effect == "double_shot":
 			_place(enemy, p.global_position + Vector3.RIGHT * 4.0)
 			enemy.hp = enemy.max_hp
@@ -280,7 +285,8 @@ func _test_champion(d: ChampionData) -> void:
 		var ev := _event("passive", p)
 		if d.passive.effect == "double_shot":
 			_check(ev.get("pe") == "double_shot" and _events.any(func(event): return event.get("pe") == "double_shot_fire"), "Courier's Rhythm shows both the charge and the second shot")
-		_check(ev.get("st", "") == "passive:" + id and _fx_count() > before, "passive %s plays with recipe %s" % [d.passive.display_name, ev.get("st", "none")])
+		var shown := EpochClock.find(enemy, p) != null if d.passive.effect == "clock" else _fx_count() > before
+		_check(ev.get("st", "") == "passive:" + id and shown, "passive %s plays with recipe %s" % [d.passive.display_name, ev.get("st", "none")])
 
 
 ## What extra node `a`'s kind should have built, as text ("" if missing).

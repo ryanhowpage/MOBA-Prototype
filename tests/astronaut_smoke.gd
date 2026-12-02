@@ -485,6 +485,15 @@ func _talents() -> void:
 	var e: AbilityData = astro.abilities["E"]
 	var stun := await _max_stun(flashpoint, 0.8)
 	_check(e.pin_on_towers and stun > e.pin_stun - 0.15, "Backstop: pinned against a tower (%.2f s)" % stun)
+	# Force a frame long enough to cross the victim and tower in one step.
+	_place(flashpoint, tp + Vector3(-3.6, 0, 0))
+	var shot := Skillshot.new()
+	shot.setup(astro, Vector3.RIGHT, 0.0, e.speed, e.cast_range, e.width, e)
+	Game.world.add_child(shot)
+	shot.global_position = tp + Vector3(-7.5, 0, 0)
+	shot._process(0.4)
+	shot._process(0.4)
+	_check(is_equal_approx(flashpoint.stun_time, e.pin_stun), "Backstop sweeps the victim and tower at low frame rates")
 	# Sample Survey (the other level 15 option) speeds samples up.
 	var survey: TalentOption = astro.talent_tiers()[1].options[0]
 	var interval: float = astro.data.passive.sample_interval + float(survey.passive_mods.get("sample_interval", 0.0))

@@ -43,6 +43,16 @@ const RECIPES := {
 	"lagrange:E": ["23A89B", "FFB030", "moorings", "", "burst", "spear"],
 	"lagrange:R": ["7AF0E2", "FFC24A", "moorings", "rings", "pillar", ""],
 	"passive:lagrange": ["2EC4B5", "FFD890", "moorings", "", "crown", ""],
+	# Epoch (DEV): clock-face cyan with ivory hands and brass trim
+	# ("clockwork"). Her clock, strike, Second Hand, Wind Up dial, Leap
+	# Second and Midnight looks are her own (visuals/epoch_fx.gd).
+	"epoch:Q": ["4DF2FF", "F4EBD0", "clockwork", "", "spiral", "lance"],
+	"epoch:W": ["3FD8F0", "D9B25A", "clockwork", "spokes", "ring", ""],
+	"epoch:E": ["8AF6FF", "F4EBD0", "clockwork", "", "burst", ""],
+	"epoch:R": ["BFFAFF", "D9B25A", "clockwork", "reticle", "crown", ""],
+	"passive:epoch": ["4DF2FF", "D9B25A", "clockwork", "", "crown", ""],
+	"passive:epoch/clock": ["6FF4FF", "F4EBD0", "clockwork", "", "ring", ""],
+	"passive:epoch/strike": ["E8FDFF", "4DF2FF", "clockwork", "", "nova", ""],
 	# Parsec (roadmap): jump-drive violet, thruster steam.
 	"parsec:Q": ["9A7BFF", "D8CCFF", "steam", "", "burst", ""],
 	"parsec:W": ["7E5CF0", "FFD27A", "steam", "hex", "ring", ""],
@@ -457,6 +467,19 @@ const RECIPES := {
 	"passive:summit/second_wind": ["FFD27A", "C8FFE0", "scree", "hex", "nova", ""],
 	# Avalanche talent: Peak Drop's landing leaves a snowy slow field.
 	"summit:R/well": ["E0B860", "E8F4FF", "scree", "dots", "sigil", ""],
+	# Strafe (DEV): hot gunmetal orange, twin SMGs. The Right gun's tracers
+	# are hot orange, the Left gun's pale cyan, so the alternation reads at a
+	# glance; "tracers" are short streaks with brass casings dropping out.
+	"strafe:Q": ["F27333", "A8ECFF", "tracers", "chevrons", "wings", ""],
+	"strafe:W": ["FF8A3A", "FFE0A0", "tracers", "", "spiral", ""],
+	"strafe:E": ["FF5A1A", "FFFFFF", "tracers", "cracks", "burst", "bolt"],
+	"strafe:R": ["F27333", "A8ECFF", "tracers", "chevrons", "nova", ""],
+	"passive:strafe": ["F27333", "FFD0A0", "tracers", "", "crown", ""],
+	"passive:strafe/right_shot": ["FF6A1A", "FFC080", "tracers", "", "burst", "bolt"],
+	"passive:strafe/left_shot": ["A8ECFF", "E8FAFF", "tracers", "", "burst", "bolt"],
+	"passive:strafe/both_shot": ["FF6A1A", "A8ECFF", "tracers", "", "burst", "bolt"],
+	"passive:strafe/tally": ["F27333", "FFFFFF", "tracers", "", "ring", ""],
+	"passive:strafe/true_shot": ["FFFFFF", "FF6A1A", "tracers", "", "burst", "bolt"],
 	# Zerus: deep Shroud violet on the "shroud" dust motif. Shroud Form
 	# (Q/W/E) is soft violet haze with lilac light; Condensed Form (CQ/CW/CE)
 	# is black glass with hot violet in the cracks. The kit sets zerus_form,

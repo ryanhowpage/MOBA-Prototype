@@ -102,7 +102,7 @@ func _tick() -> void:
 		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	for e in enemies_on():
-		if slow_pct > 0.0:
+		if slow_pct > 0.0 and e.is_proc_target():
 			e.apply_slow(slow_pct, TICK + 0.3)
 			e.mark_cc(src, TICK, false)
 		if dps > 0.0:

@@ -110,6 +110,8 @@ func _enemies_inside(c: Vector3, body: float) -> Array:
 ## Pushes `e` straight away from `c` until it stands `to` meters out (if it
 ## is closer than that).
 func _shove(e, c: Vector3, to: float, src) -> void:
+	if not e.is_proc_target():
+		return
 	var away := Vector3(e.global_position.x - c.x, 0.0, e.global_position.z - c.z)
 	if away.length() >= to - 0.05:
 		return

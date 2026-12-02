@@ -283,8 +283,12 @@ func _pose(delta: float) -> void:
 	var settle := 1.0 - ease01(death_t / 0.5) if dying else 1.0
 	# --- Shroud: floats a hand-width up, legs dangle, coat billows.
 	var hover := (0.13 + 0.035 * sin(time * 1.7)) * settle
-	var drift_l := Vector3(0.12 + 0.4 * run + sin(time * 1.3) * 0.06, 0, 0.05)
-	var drift_r := Vector3(0.2 + 0.4 * run + sin(time * 1.3 + 1.0) * 0.06, 0, -0.05)
+	# Shroud legs pace softly under the coat in the air (each foot keeps
+	# still against the ground while the body glides over it, like a walk)
+	# and hang loose, toes down, when he stops.
+	var dangle := sin(time * 1.3) * 0.03 * still
+	var drift_l := Vector3(leg_l.rotation.x + dangle, 0, 0.05)
+	var drift_r := Vector3(leg_r.rotation.x - dangle, 0, -0.05)
 	# --- Condensed: low wide crouch, weight shifting, or a low run.
 	var splay := 0.2 * still + 0.05
 	var crouch := hip_height * (1.0 - cos(splay))
@@ -294,8 +298,9 @@ func _pose(delta: float) -> void:
 	# pose_humanoid only sets rotation.x, so the sideways splay is set whole.
 	leg_l.rotation = Vector3(lerpf(leg_l.rotation.x, drift_l.x, s), 0, lerpf(splay, drift_l.z, s))
 	leg_r.rotation = Vector3(lerpf(leg_r.rotation.x, drift_r.x, s), 0, lerpf(-splay, drift_r.z, s))
-	leg_l.position.y *= f
-	leg_r.position.y *= f
+	# Softer foot lift while floating.
+	leg_l.position.y *= lerpf(0.6, 1.0, f)
+	leg_r.position.y *= lerpf(0.6, 1.0, f)
 	torso.rotation.x += 0.28 * f - 0.08 * s * run
 	torso.rotation.z += sin(time * 0.9) * 0.04 * s * still
 	head.rotation = Vector3(-torso.rotation.x * 0.7, 0, 0)

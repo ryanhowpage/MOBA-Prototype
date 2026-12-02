@@ -112,7 +112,8 @@ func _explode() -> void:
 			if inner != outer and Game.flat_dist(global_position, e.global_position) <= ability.inner_radius:
 				impact = inner
 			AbilityRunner.hit(caster, e, dmg, impact)
-			caught.append(e)
+			if e.is_proc_target():
+				caught.append(e)
 	if ability != null and ability.land_pull > 0.0:
 		_pull_toward_caster(caught)
 	if ability != null and ability.slow_field_duration > 0.0 and is_instance_valid(caster):
@@ -176,7 +177,7 @@ func _pull_to_center(caught: Array) -> void:
 func _drag(delta: float) -> void:
 	var c := Vector3(global_position.x, 0.0, global_position.z)
 	for e in Game.enemies_of(team):
-		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+		if not is_instance_valid(e) or not e.alive or not e.is_proc_target() or not e.targetable:
 			continue
 		if e.knocked or e.get("dashing") == true or e.in_stasis() or e.cc_immune_time > 0.0 or e.move_speed <= 0.0:
 			continue
@@ -193,7 +194,7 @@ func _drag(delta: float) -> void:
 ## radius and shockwave_radius, and shows its own ring.
 func _shockwave() -> void:
 	for e in Game.enemies_of(team):
-		if e.is_structure or e.is_ward or not is_instance_valid(e) or not e.alive:
+		if not is_instance_valid(e) or not e.alive or not e.is_proc_target():
 			continue
 		var d := Game.flat_dist(global_position, e.global_position)
 		if d <= radius + e.radius or d > ability.shockwave_radius + e.radius:

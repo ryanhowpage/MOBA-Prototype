@@ -19,6 +19,8 @@ var color := Color.WHITE
 ## that hit the target again after it lands.
 var echoes: Array = []
 ## Online clients draw the shot but the server deals the damage.
+var strafe_gun := ""
+var strafe_true_shot := false
 var visual_only := false
 ## A tower's ramping shot at a Voyager (data/tower_rules.gd): its stage (-1
 ## for any other shot; higher draws a bigger, hotter bolt), and at the cap
@@ -51,6 +53,11 @@ func _ready() -> void:
 		_look = source.kind
 		if Game.presentation:
 			_build_minion_shot()
+		return
+	# Epoch's basic attack is a small clock hand (visuals/epoch_fx.gd).
+	if Game.presentation and EpochFx.is_epoch(source):
+		_look = "epoch"
+		_visual = EpochFx.attack_bolt(self)
 		return
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
@@ -178,6 +185,8 @@ func _process(delta: float) -> void:
 	if d <= step + 0.1:
 		if splash_radius > 0.0:
 			_splash_fx()
+		if _look == "epoch":
+			EpochFx.attack_hit(target)
 		if visual_only:
 			queue_free()
 			return
@@ -189,6 +198,8 @@ func _process(delta: float) -> void:
 		Unit.pending_crit = Crits.NONE
 		if src != null and not follow_up:
 			src._on_attack_landed(target, dealt)
+			if strafe_gun != "":
+				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
 			if not echoes.is_empty():
 				src.spawn_echoes(target, damage, echoes)
 		Unit.pending_source = was_source

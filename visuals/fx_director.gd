@@ -85,7 +85,8 @@ static func dress_unit(u, is_online := false) -> void:
 
 
 func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
-	if kind in KINDS or CampFx.wants(kind, unit):
+	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
+	if kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
 		play(describe(kind, unit, pos, info))
 
 
@@ -130,7 +131,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# grown ring's radius, so puppets' belts follow the server's.
 			if info.has("stacks"):
 				ev["n"] = int(info.stacks)
-			for k in ["n", "dur", "r"]:
+			# Epoch's strikes: Midnight's strength multiplier ("mult").
+			for k in ["n", "dur", "r", "mult"]:
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
@@ -224,6 +226,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["spd"] = float(info["spd"])
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
+	if kind == "attack" and info.has("gun"):
+		# Which gun fired (Strafe's Twin Rhythm: "R", "L" or "both"), for
+		# its tracer colors and sound, and who it was fired at. Additive: an
+		# older client ignores it.
+		ev["gun"] = str(info["gun"])
+		ev["tgt"] = info.get("target")
 	if kind == "creep_died":
 		# Enough to draw the wreck even if the puppet is already gone.
 		ev["mk"] = str(info.get("kind", "melee"))
@@ -287,6 +295,8 @@ static func play(ev: Dictionary) -> void:
 			var au = ev.get("unit")
 			if (au is Minion or au is Monster) and au.puppet:
 				au.play_strike()
+			if ev.has("gun"):
+				BeamFx.gun_burst(au, ev.get("tgt"), str(ev["gun"]))
 		"shelter_end":
 			var id := int(ev.get("sid", 0))
 			if id > 0 and Game.world != null:
@@ -469,6 +479,8 @@ static func decode(msg: Dictionary, unit_of: Callable) -> Dictionary:
 			"k":
 				pass
 			"u":
+				if msg.get("e") == "passive" and msg.get("st") == "passive:epoch":
+					ev["uid"] = int(msg[key])
 				ev["unit"] = unit_of.call(msg[key])
 			"s":
 				ev["src"] = unit_of.call(msg[key])
