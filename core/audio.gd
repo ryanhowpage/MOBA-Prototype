@@ -507,7 +507,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_passive(unit, pe, pos)
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
-			if ability != null and ability.blink_land_hit and FxCatalog.champion_id(info.get("source")) == "hush":
+			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
 				play_at("champions/hush_e_hit", pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(kind, unit, pos)

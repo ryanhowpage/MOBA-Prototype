@@ -340,6 +340,8 @@ func _check_match() -> void:
 
 
 func _check_signal_jump(hush, near, far) -> void:
+	var jump: AbilityData = hush.abilities.E
+	_check(jump.deals_damage() and AbilityText._deals_damage(jump), "Signal Jump counts as damage for kit stats and tooltip details")
 	var origin := Vector3(0, 0, 8)
 	var landing := origin + Vector3.RIGHT * 5.0
 	for u in [hush, near, far]:

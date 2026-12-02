@@ -4,7 +4,7 @@
 		{
 			"date": "2026-12-02",
 			"title": "Hush: Signal Jump and Long Feedback",
-			"notes": ["Signal Jump strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% Energy. A Voyager kill or assist within 3 seconds restores one use, including one Ghost Signal charge.", "Long Feedback replaces Echo Spike at level 20 and extends Feedback Spike from 8 m to 10 m."]
+			"notes": ["Signal Jump now shows its energy damage in ability details. Its landing hit is audible only when the target is visible.", "Signal Jump strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% Energy. A Voyager kill or assist within 3 seconds restores one use, including one Ghost Signal charge.", "Long Feedback replaces Echo Spike at level 20 and extends Feedback Spike from 8 m to 10 m."]
 		},
 		{
 			"date": "2026-12-02",
