@@ -1025,6 +1025,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if a.charge_min_range > 0.0:
 				# Molten Breach: the charge sets the reach, so it runs all of it.
 				dist = maxf(a.cast_range, 1.0)
+			if a.cast_buff_duration > 0.0:
+				caster.add_breach_surge(a)
 			var ram := RamEffect.new()
 			ram.setup(caster, dir, scaled_damage(caster, a), a)
 			Game.world.add_child(ram)

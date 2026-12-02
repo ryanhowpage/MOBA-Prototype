@@ -520,6 +520,7 @@ func _build_spectator_view() -> void:
 ## Spectator: the match clock, knocked out teams and pool gold from the server.
 func _on_watch(state: Dictionary) -> void:
 	Game.match_time = state.get("match_time", Game.match_time)
+	_apply_breach_surges(state.get("breach_surges", {}))
 	var out: Array = state.get("eliminated", [])
 	if out.size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(out)
@@ -530,6 +531,17 @@ func _on_watch(state: Dictionary) -> void:
 			Game.pool.gold[t] = float(pool[t])
 		for t in mini(unlocked.size(), Game.pool.items_unlocked.size()):
 			Game.pool.items_unlocked[t] = bool(unlocked[t])
+
+
+func _apply_breach_surges(state: Dictionary) -> void:
+	for id in _units:
+		var u = _units[id]
+		if u is Champion:
+			var ends: PackedFloat64Array = state.get(id, PackedFloat64Array())
+			if ends != u.breach_surge_ends:
+				u.breach_surge_ends = ends.duplicate()
+				u.recalculate_stats()
+				u.sync_breach_surge_look()
 
 
 func _on_gone(ids: PackedInt32Array) -> void:
@@ -724,6 +736,7 @@ func _apply_private(me: Dictionary) -> void:
 	c.server_move_speed = me.get("move_speed", -1.0)
 	c.skill_points = me.skill_points
 	Game.match_time = me.match_time
+	_apply_breach_surges(me.get("breach_surges", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	for k in me.cooldowns:

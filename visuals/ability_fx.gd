@@ -450,15 +450,19 @@ static func surge_aura(u, rec: Dictionary, stacks: int, secs := 5.0) -> void:
 			"life": 0.5, "speed": 5.0, "dir": Vector3.UP, "spread": 12.0, "size": 0.12 * sc, "once": true,
 			"sphere": 0.3 * sc}
 		particles(hit, up)
+	set_surge_aura(u, rec, stacks, secs)
+
+
+static func set_surge_aura(u, rec: Dictionary, stacks: int, secs: float) -> void:
 	var old = u.get_node_or_null("BreachSurge")
 	if old != null:
 		old.name = "BreachSurgeOld"
 		old.queue_free()
-	if not enabled():
+	if not enabled() or stacks <= 0 or secs <= 0.0:
 		return
 	var aura := SurgeAura.new()
 	aura.name = "BreachSurge"
-	aura.setup(rec, maxi(stacks, 1), secs, sc)
+	aura.setup(rec, stacks, secs, _scale(u))
 	u.add_child(aura)
 
 
