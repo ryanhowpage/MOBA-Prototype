@@ -3,6 +3,17 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "New Voyager: Zerus, Shroud skimmer (Mage / Assassin)",
+			"notes": [
+				"Zerus, a Drifter dust skimmer touched by the nebula, joins the DEV roster. He switches between two forms with his ultimate, Phase Change, which he has from level 1 and can rank 4 times.",
+				"Passive, Residue: enemies standing in his fields gain Residue marks over time (up to 6). They fade one at a time after 4 s and never go off on their own.",
+				"Shroud Form (control mage): Dust Bank drops a lingering, slowing cloud; Veil Ring raises a ring that only hurts enemies who cross its edge; Inversion collapses all his fields at once, pulling in and rooting everyone inside.",
+				"Condensed Form (assassin): Wick tethers an enemy and adds Residue; Seep dissolves him into dust to travel, even from one of his fields to another; Crystallize shatters the Residue on every nearby enemy, executing low-health Voyagers that carry 6.",
+				"New for every Voyager: the game now supports a free ultimate rank at level 1 and Voyagers whose whole ability bar swaps between forms, each form keeping its own cooldowns."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Lagrange: Transfer Orbit lands anywhere in a Mooring's sight",
 			"notes": [
 				"Transfer Orbit (R) aimed at one of your Moorings now lands exactly where you aim, anywhere inside that Mooring's 6 m sight radius, instead of always landing beside the buoy. Aiming past the edge lands on the edge. Aiming at an allied Voyager or tower still picks them, even when they stand inside a Mooring's sight.",
