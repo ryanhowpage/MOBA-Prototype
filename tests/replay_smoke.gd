@@ -81,6 +81,9 @@ func _start() -> void:
 	var t: float = player._time
 	await get_tree().create_timer(0.6, true, false, true).timeout
 	_check(is_equal_approx(player._time, t), "K pauses the replay")
+	player.set_paused(false)
+	player._process(player._length - player.time() + 1.0)
+	_check(player.is_done() and is_equal_approx(player.time(), player._length), "the elapsed clock stops at the end of the recording")
 	net.leave()
 	await get_tree().process_frame
 	await get_tree().process_frame
