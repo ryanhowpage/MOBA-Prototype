@@ -16,7 +16,7 @@ extends Node
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
-	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned"]
+	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -199,6 +199,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		var rb = a.get("resist_buff")
 		if kind in ["shielded", "buffed", "guarded"] and rb != null and float(rb) > 0.0:
 			ev["rb"] = true
+	if kind == "shelter_end":
+		ev["sid"] = unit.get_meta("net_id", 0)
 	if kind == "charge_start" or kind == "charge_end":
 		# Hold-to-charge (Reel In): which key, how long a full charge takes,
 		# and whether the charge ended by firing.
@@ -258,6 +260,15 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		var locked = AbilityRunner.strike_target(caster, p, a.cast_range)
 		if locked != null:
 			p = locked.global_position
+	if kind == "cast" and a is AbilityData and a.leap_seconds > 0.0 and p is Vector3:
+		var start: Vector3 = unit.global_position
+		var land: Vector3 = start + (p - start).limit_length(a.cast_range)
+		if not Construct.barriers.is_empty():
+			land = Construct.clip_dash(unit.team, start, land)
+		p = Game.clamp_near(start, land)
+		ev["tm"] = unit.team
+		ev["dur"] = a.leap_seconds
+		ev["r"] = a.radius
 	if p is Vector3:
 		ev["px"] = p.x
 		ev["pz"] = p.z
@@ -276,6 +287,15 @@ static func play(ev: Dictionary) -> void:
 			var au = ev.get("unit")
 			if (au is Minion or au is Monster) and au.puppet:
 				au.play_strike()
+		"shelter_end":
+			var id := int(ev.get("sid", 0))
+			if id > 0 and Game.world != null:
+				for look in Game.world.get_tree().get_nodes_in_group("bivouac_dome_fx"):
+					if look.get_meta("shelter_id", 0) == id:
+						if ev.st == "r_pop":
+							look.pop()
+						else:
+							look.deflate()
 		"creep_died":
 			_creep_died(ev)
 		"monster_died":

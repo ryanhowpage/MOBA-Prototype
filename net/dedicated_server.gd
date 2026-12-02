@@ -221,8 +221,10 @@ signal disconnected
 ## 70: "dstrike" carries "loop" (a Causality Loop replay) so clients count
 ##     the attacks queued on each target (LoopTally).
 ## 71: Breach Surge stacks ride private and spectator state.
-## 73: Rockfall core, Peak Drop warning and window, Second Wind pack state (Summit).
-const PROTOCOL_VERSION := 73
+## 72: Zerus forms, residue marks and target-only passive cues.
+## 73: Attackable shelter domes, Pressurized state and Bounce landing markers.
+## 74: Rockfall core, Peak Drop warning and window, Second Wind pack state (Summit).
+const PROTOCOL_VERSION := 74
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1436,8 +1438,14 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 			continue
 		if e.has("visible_target"):
 			var target = e.visible_target
-			if team < 0 or (is_instance_valid(target) and Game.can_see(team, target)):
-				seen_fx.append(e.fx)
+			if is_instance_valid(target) and target.alive:
+				if team < 0 or Game.can_see(team, target):
+					seen_fx.append(e.fx)
+			elif team < 0 or _point_seen(team, Vector3(e.x, 0.0, e.z)):
+				# Gone may arrive first. Render at the authorized event position.
+				var ground_fx: Dictionary = e.fx.duplicate()
+				ground_fx["t"] = 0
+				seen_fx.append(ground_fx)
 			continue
 		var u = e.get("unit")
 		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
@@ -1446,6 +1454,11 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 			seen_fx.append(e.fx)
 			if tr != null:
 				tr.sent[peer_id] = true
+		elif e.fx.get("e") == "cast" and e.fx.get("st") == "bivouac:E":
+			# Enemies see the landing warning even if its caster is behind fog.
+			var cast: Dictionary = e.fx
+			seen_fx.append({"k": "bounce_marker", "x": cast.px, "z": cast.pz,
+				"team": cast.tm, "air": cast.dur, "r": cast.r})
 	return seen_fx
 
 
@@ -1611,6 +1624,11 @@ func _describe(u) -> Dictionary:
 		d.max_life = u.max_life
 		d.sight = u.sight_radius
 		d.max_hp = u.max_hp
+	elif u is ShelterDome:
+		d.kind = "shelter"
+		d.max_hp = u.max_hp
+		d.radius = u.shelter_radius
+		d.life = u.remaining
 	elif u is NullBuoy:
 		d.kind = "null_buoy"
 		d.sight = u.sight_radius
@@ -1645,7 +1663,7 @@ static func _flags_of(u) -> int:
 		f |= FLAG_TARGETABLE
 	if u.is_winding_up():
 		f |= FLAG_WINDING_UP
-	if u.is_stunned():
+	if u.is_stunned() or u.knocked:
 		f |= FLAG_STUNNED
 	if u.is_slowed():
 		f |= FLAG_SLOWED
@@ -2164,7 +2182,7 @@ func _collect_effects() -> Array:
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
 		if ZerusFx.is_target_passive(ev):
 			e["visible_target"] = ev.get("tgt")
-		elif team >= 0 and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
+		elif team >= 0 and ev.e != "shelter_end" and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
 			e["unit"] = u
 		if ev.e.begins_with("teleport_"):

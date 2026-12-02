@@ -830,6 +830,16 @@ When you drop below 40% health, drop your outer pack: gain a shield of 150 (+8% 
 
 Rockfall: A delayed rockfall stuns in its core and slows around it. Axe Drop: Slam a rectangle in front of you. Bound: Leap and stun enemies where you land. Peak Drop: Vanish, then drop onto the marked circle and knock enemies up.
 
+## Bivouac, The Shelter Specialist
+
+Home sends Bivouac first wherever people will need somewhere to sleep. Bivouac came through the Prime Gate with one order: build a camp at the gate big enough for the crossing. Bivouac built it big enough for both stations.
+
+Protective tank. Bounce in to break up a dive, Patch the ally being focused, and Inflate a dome the whole team can fight from.
+
+While above 70% health, take 15% less damage.
+
+Burst Seal: A piercing line of foam slows enemies. Patch: Shield a nearby ally or yourself. Bounce: Leap and knock enemies up where you land. Inflate: Raise a protective dome. Breaking it pushes enemies to its edge.
+
 ## Zerus, Shroud skimmer
 
 | Class | Faction | Base | Bonds |

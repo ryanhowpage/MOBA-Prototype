@@ -411,6 +411,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Bloom | Enchanter | Kestrel | Graft: heal an ally | Spore Cloud: lingering zone that slows | Bark Weave: shield an ally |
 | Breach | Engage (melee) | Kestrel | Breaching Charge: dash in, hits where you land; stuns | Shockwave: knock nearby enemies away | Assault Plating: shield yourself |
 | Summit | Engage (melee) | Home | Rockfall (stun the core, slow the outer ring) | Axe Drop (frontal slam) | Bound (leap and stun) |
+| Bivouac | Tank (melee) | Home | Burst Seal: foam line that hits every enemy in it; slows | Patch: shield an ally (or yourself) | Bounce: leap in, knocks up enemies where you land |
 | Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Lockdown: lingering zone that slows |
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
 | Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: empowered next attack that resets your attack timer |

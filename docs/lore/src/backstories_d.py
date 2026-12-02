@@ -6,6 +6,7 @@ BACK = {
 	ties="Surveys landing sites for Home.",
 	story=["Before a Home ship can land on a new world, someone has to carry its beacon to the highest point. Summit climbs ahead of the landing party with the beacon strapped to a pack and an axe in hand. At the Prime Gate there was no peak to climb. Summit took the beacon up anyway and marked the landing site on the way down."],
 ),
+"bivouac": dict(base="Prime Gate", ties="Builds shelter for both stations.", story=["Home sends Bivouac ahead of the ships whenever a crossing will leave people in need of shelter. At the Prime Gate, the order was to build a camp large enough for the crossing. Bivouac counted the people on both stations before deciding how many beds to lay out."]),
 "rivet": dict(
 	base="Kestrel's docking bay",
 	ties="Same shift as Shear for ten years; Bloom patches Rivet's dents with moss.",

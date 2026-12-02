@@ -14,16 +14,6 @@ extends Node
 var _failures := 0
 
 
-## Stands in for the kit's dome entity: hp / max_hp / team and the signals.
-class FakeDome extends Node3D:
-	signal popped
-	signal deflated
-	var hp := 1000.0
-	var max_hp := 1000.0
-	var team := 0
-	var alive := true
-
-
 func _ready() -> void:
 	_start.call_deferred()
 
@@ -64,7 +54,7 @@ func _domes() -> Array:
 func _run() -> void:
 	_test_recipes()
 	AbilityFx.force = true
-	Game.picked_champion = ChampionSelect.find_champions()[0]
+	Game.picked_champion = load("res://data/bivouac.tres")
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
@@ -116,6 +106,8 @@ func _test_q(p, enemy) -> void:
 	print("\n== Q Burst Seal")
 	AbilityFx.cast({"unit": p, "st": "bivouac:Q", "ak": "line", "px": enemy.global_position.x, "pz": enemy.global_position.z})
 	await _frames(2)
+	_check(_find(Game.world, "BurstSeal") == null, "foam waits for the cast wind-up")
+	await _wait(0.26)
 	var stream = _find(Game.world, "BurstSeal")
 	_check(stream != null, "the foam stream sprays")
 	if stream != null:
@@ -178,7 +170,7 @@ func _test_r(p) -> void:
 	for d in _domes():
 		d.queue_free()
 	await _frames(1)
-	AbilityFx.cast({"unit": p, "st": "bivouac:R", "ak": "dome", "dur": 5.0, "dl": 0.3})
+	AbilityRunner.execute(p, p.abilities.R, p.global_position)
 	await _frames(2)
 	_check(_domes().is_empty(), "the dome waits for the ripcord delay")
 	await _wait(0.4)
@@ -189,12 +181,10 @@ func _test_r(p) -> void:
 	var dome: BivouacFx.DomeFx = domes[0]
 	_check(dome.get_node_or_null("HealthBar") != null, "a health bar floats over the dome")
 	_check(dome.find_child("Ribs", true, false) != null, "orange tape ribs run over the canvas")
-	var ent := FakeDome.new()
-	ent.team = p.team
-	Game.world.add_child(ent)
-	ent.global_position = Vector3(p.global_position.x, 0, p.global_position.z)
-	var bound := BivouacFx.dress_dome(ent)
-	_check(bound == dome and _domes().size() == 1, "the kit's dome entity adopts the drawn dome")
+	var ent: ShelterDome = ShelterDome.active[0]
+	ent.set_process(false)
+	ent.max_hp = 1000.0
+	_check(dome.entity == ent and _domes().size() == 1, "the real shelter owns exactly one canvas dome")
 	ent.hp = 600.0
 	await _frames(2)
 	_check(dome.tears == 1, "the canvas tears at 66%% (%d tears)" % dome.tears)
@@ -231,8 +221,9 @@ func _test_r(p) -> void:
 func _test_passive(p) -> void:
 	print("\n== Passive Pressurized")
 	p.hp = p.max_hp
-	var idle := AbilityFx.passive_idle(p, "passive:bivouac")
-	var sg = idle.get_node_or_null("SeamGlow")
+	var sg = p.find_child("SeamGlow", true, false)
+	if sg == null:
+		sg = AbilityFx.passive_idle(p, "passive:bivouac").get_node_or_null("SeamGlow")
 	_check(sg != null, "the seam glow is on the suit")
 	if sg == null:
 		return
@@ -249,4 +240,3 @@ func _test_passive(p) -> void:
 	p.hp = p.max_hp
 	await _frames(3)
 	_check(sg.on, "healed above 70% it comes back")
-	idle.queue_free()
