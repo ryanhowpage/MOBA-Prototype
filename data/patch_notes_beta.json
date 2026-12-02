@@ -1,10 +1,23 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "New Voyager: Strafe, the Double Tap", "notes": ["Drifter marksman with alternating guns and permanent Tally.", "Slide Step reloads both guns, Hot Mags powers up attacks, Pin Down fires through enemies, and Overclock temporarily fires both guns together."]},
+		{
+			"date": "2026-12-02",
+			"title": "Shear: Finishing Cut stuns, Breach Surge",
+			"notes": [
+				"Finishing Cut's empowered attack now stuns its target for 0.5 s.",
+				"Each Molten Breach cast gives Shear +10% Kinetic, +5% lifesteal and +20% move speed. Each stack lasts 5 s and clears on death. The stack count and timer appear beside the health and mana bars.",
+				"Molten Breach's seam is now 1.5 m wide, up from 1.2 m."
+			]
+		},
 		{
 			"date": "2026-12-02",
 			"title": "Hush: Signal Jump and Long Feedback",
-			"notes": ["Signal Jump strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% NRG. A Voyager kill or assist within 3 seconds restores one use, including one Ghost Signal charge.", "Long Feedback replaces Echo Spike at level 20 and extends Feedback Spike from 8 m to 10 m."]
+			"notes": [
+				"Signal Jump strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% NRG. A Voyager kill or assist within 3 seconds restores one use, including one Ghost Signal charge.",
+				"Long Feedback replaces Echo Spike at level 20 and extends Feedback Spike from 8 m to 10 m."
+			]
 		},
 		{
 			"date": "2026-12-02",

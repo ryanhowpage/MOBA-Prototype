@@ -611,6 +611,11 @@ extends Resource
 @export var trail_duration := 0.0
 ## Line hazards (trail, route, meridian): how wide the line is.
 @export var trail_width := 1.2
+## Breach Surge bonuses per cast. Each application expires independently.
+@export var cast_buff_ad_pct := 0.0
+@export var cast_buff_lifesteal := 0.0
+@export var cast_buff_move_pct := 0.0
+@export var cast_buff_duration := 0.0
 ## Line hazards: the slow on enemies standing on the line, and how long it
 ## lingers after they step off.
 @export var trail_slow_pct := 0.0
