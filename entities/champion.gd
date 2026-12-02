@@ -215,6 +215,9 @@ var double_shot_time := 0.0
 ## (stun, slow, drain...) land with it; then queued until that attack lands.
 var empower_ability: AbilityData = null
 var _empower_landing: Array = []
+## True between queueing an empowered attack and its shot being made, so a
+## ranged shot takes its empower with it (see _setup_projectile).
+var _empower_shot_pending := false
 ## Amplifier Array and similar: bonus damage on each attack and ability hit
 ## while amplify_time lasts (see AbilityRunner "ally_amplify").
 var amplify_damage := 0.0
@@ -2812,6 +2815,9 @@ func _heal_on_dash_path(before: Vector3) -> void:
 
 
 func _setup_projectile(shot) -> void:
+	if _empower_shot_pending and not _empower_landing.is_empty():
+		_empower_shot_pending = false
+		shot.empower_ability = _empower_landing.pop_back()
 	if strafe_gun != "":
 		shot.strafe_gun = strafe_gun
 		shot.strafe_true_shot = strafe_gun != "L" and strafe_tally >= data.passive.tally_unlock
@@ -2904,6 +2910,7 @@ func _release_attack(t) -> void:
 	if empower_ability != null:
 		# Melee attacks land inside super._release_attack; shots land later.
 		_empower_landing.append(empower_ability)
+		_empower_shot_pending = true
 		empower_ability = null
 	var double_shot: bool = not puppet and p != null and p.effect == "double_shot" and double_shot_time > 0.0 \
 			and is_instance_valid(t) and t.team != team and not t.is_ward
@@ -2913,6 +2920,7 @@ func _release_attack(t) -> void:
 	var instant_gun := strafe_gun if projectile_speed <= 0.0 or instant_attack else ""
 	var true_round := instant_gun != "" and instant_gun != "L" and strafe_tally >= p.tally_unlock
 	super._release_attack(t)
+	_empower_shot_pending = false
 	if instant_gun != "":
 		StrafeKit.landed(self, t, instant_gun, true_round)
 	if double_shot:
@@ -3380,6 +3388,8 @@ func _on_rooted() -> void:
 
 
 func _on_stasis() -> void:
+	if clocks != null:
+		clocks.cancel_midnights()
 	_clear_slow_aura()
 	cancel_recall()
 	dashing = false
@@ -3465,6 +3475,7 @@ func die(killer) -> void:
 		clocks = ClockMarks.new()
 	if alive and clocks != null:
 		clocks.freeze_damage(self)
+		clocks.cancel_midnights()
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
 	if alive and (timed_stats.has(CAMP_BUFF_KEY) or not breach_surge_ends.is_empty()):
@@ -3580,7 +3591,36 @@ func _on_death(killer) -> void:
 	if veil_time > 0.0:
 		targetable = true
 	veil_time = 0.0
+	if scatter_time > 0.0:
+		scatter_time = 0.0
+		targetable = true
+	# A Shadow Flock phase queued by Scatter would stealth us in the fountain.
+	_phase_at = -1.0
+	_phase_secs = 0.0
 	mirror_focus_time = 0.0
+	# Timed debuffs and DoTs stop at death: the simulation doesn't tick them
+	# while dead, so they would otherwise resume in the fountain on respawn.
+	sight_cap_time = 0.0
+	blind_time = 0.0
+	shred_time = 0.0
+	shred_stacks = 0
+	shred_pct_per = 0.0
+	grounded_time = 0.0
+	mark_time = 0.0
+	marked_by = null
+	brand_time = 0.0
+	hunted_time = 0.0
+	hunted_by = null
+	flock_time = 0.0
+	flock_stacks = 0
+	flock_by = null
+	damage_cut_time = 0.0
+	damage_cut = 0.0
+	item_burn_time = 0.0
+	item_burn_source = null
+	surge_time = 0.0
+	surge_lifesteal = 0.0
+	surge_hp_cost = 0.0
 	stun_time = 0.0
 	slow_time = 0.0
 	root_until = 0.0
@@ -3589,6 +3629,10 @@ func _on_death(killer) -> void:
 	shield = 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
+	empower_time = 0.0
+	empower_ability = null
+	_empower_landing.clear()
+	_empower_shot_pending = false
 	spellblade_time = 0.0
 	double_shot_time = 0.0
 	_charged_landing.clear()

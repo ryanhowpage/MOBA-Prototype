@@ -40,6 +40,12 @@ func start_midnight(ability: AbilityData) -> void:
 	midnights.append({"end": time + ability.delay, "ability": ability})
 
 
+## Drops any Midnight still winding up (Epoch died or entered stasis). Clocks
+## already placed keep running.
+func cancel_midnights() -> void:
+	midnights.clear()
+
+
 func tick(source, delta: float) -> void:
 	var until := time + delta
 	while not midnights.is_empty() and midnights[0].end <= until:
