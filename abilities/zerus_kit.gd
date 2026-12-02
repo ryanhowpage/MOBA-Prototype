@@ -335,7 +335,10 @@ func tick(c, delta: float) -> void:
 			assists[u] = Game.match_time + shell.a.shatter_assist_window
 			shattering = u
 		AbilityRunner.hit(c, u, crystal_damage(c, u, shell.a, shell.n), shell.a)
-		if not parried and u.alive and u.is_champion and shell.n >= shell.a.execute_stacks and u.hp <= u.max_hp * c.abilities.R.execute_threshold:
+		# The execute counts as a lethal hit: a target Shimmer just saved (veiled) is
+		# left alone, and Shimmer gets its chance to save the target from the execute.
+		if not parried and u.alive and u.targetable and u.is_champion and shell.n >= shell.a.execute_stacks and u.hp <= u.max_hp * c.abilities.R.execute_threshold \
+				and not u._on_lethal(c):
 			Game.emit_fx("passive", c, u.global_position, {"effect": "execute", "target": u})
 			u.die(c)
 		shattering = null
