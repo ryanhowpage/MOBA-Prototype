@@ -373,7 +373,7 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(caster.team):
-		if e.is_structure or e.is_ward or not e.targetable:
+		if not e.is_proc_target() or not e.targetable:
 			continue
 		if Game.flat_dist(caster.global_position, e.global_position) > max_range + e.radius:
 			continue
@@ -550,7 +550,7 @@ static func _blink_strike(caster, a: AbilityData) -> void:
 	var best = null
 	var best_score := INF
 	for e in Game.enemies_of(caster.team):
-		if e.is_structure or e.is_ward or not e.alive:
+		if not e.is_proc_target() or not e.alive:
 			continue
 		var d := Game.flat_dist(c, e.global_position)
 		if d > a.radius + e.radius:
@@ -1254,7 +1254,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var nearest = null
 				var nearest_dist := a.land_hit_radius
 				for enemy in Game.enemies_of(caster.team):
-					if enemy.is_structure or enemy.is_ward:
+					if not enemy.is_proc_target():
 						continue
 					var distance := Game.flat_dist(dest, enemy.global_position)
 					if distance <= nearest_dist:
@@ -1916,7 +1916,7 @@ static func _bounce_pick(caster, point: Vector3, reach: float, from: Vector3, do
 			pool.append(u)
 	pool.append_array(Game.visible_enemies_of(caster.team))
 	for u in pool:
-		if done.has(u) or u.is_structure or u.is_ward or not u.targetable or not u.alive:
+		if done.has(u) or not u.is_proc_target() or not u.targetable or not u.alive:
 			continue
 		if Game.flat_dist(from, u.global_position) > reach + u.radius:
 			continue
