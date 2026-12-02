@@ -130,6 +130,13 @@ func _run() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	_check(captain.attack_target == null and absf(captain.attack_speed - base_as) < 0.001, "leashing home ends the frenzy (%.2f AS)" % captain.attack_speed)
+	# Both pack-mates falling on the same frame: the brain sees two new dead
+	# at once and must stack twice, not once.
+	var brain: RaiderBrain = captain.brain
+	brain._known_dead = 0
+	brain.think(captain, 0.0)
+	_check(brain.stacks == 2 and captain.attack_speed > base_as * 1.55, "two raiders falling together give two frenzy stacks (%d)" % brain.stacks)
+	brain._set_stacks(captain, 0)
 
 	print("\n== Online")
 	for k in ["monster_died", "monster_spawn", "monster_aggro", "monster_frenzy"]:
