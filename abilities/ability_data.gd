@@ -311,7 +311,8 @@ extends Resource
 ##             (rooted; coorbit_cut s less on a Co-Orbiting ally; a stun,
 ##             silence or knock-up cancels it and refunds windup_refund of the
 ##             cooldown), then flies flight_time s out of sight and lands
-##             beside it. The `radius` landing ring shows to every team the
+##             beside it (on a Mooring: at the cursor, anywhere within the
+##             buoy's sight radius). The `radius` landing ring shows to every team the
 ##             whole time; enemies inside take `damage` and the knock-up,
 ##             allies get landing_cut_pct less damage for landing_cut_duration
 ##             s. With crew_transfer, one ally within 4 m rides along
@@ -472,13 +473,18 @@ extends Resource
 ## seconds is stunned for dash_punish_stun seconds (instead of only slowed).
 @export var dash_punish_stun := 0.0
 @export var dash_punish_window := 2.0
-## blink: the spot you leave bursts after `delay` seconds, hitting every
-## enemy within `radius` for the ability's damage.
-## Apply the skillshot range to target centers, even on its final physics step.
+## skillshot: apply the range to target centers, even on its final physics
+## step, so a target just past max range is never clipped (Long Feedback).
 @export var strict_shot_range := false
+## blink: the closest enemy within `land_hit_radius` of the landing spot takes
+## the ability's damage (Hush's Signal Jump).
 @export var blink_land_hit := false
 @export var land_hit_radius := 0.0
+## A kill or assist on an enemy Voyager within this many seconds of casting
+## resets the cooldown (one charge for charged abilities), once per cast.
 @export var takedown_reset_window := 0.0
+## blink: the spot you leave bursts after `delay` seconds, hitting every
+## enemy within `radius` for the ability's damage.
 @export var blink_burst := false
 ## haste: also lifesteal_buff_pct lifesteal on your attacks for `duration`;
 ## when it ends you lose end_hp_cost_pct of your current health (never lethal).

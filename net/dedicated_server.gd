@@ -218,7 +218,9 @@ signal disconnected
 ##     "monster_spawn" and "monster_aggro" events (animations, effects and
 ##     sounds per creature).
 ## 69: directional charges stream aim while held.
-const PROTOCOL_VERSION := 69
+## 70: "dstrike" carries "loop" (a Causality Loop replay) so clients count
+##     the attacks queued on each target (LoopTally).
+const PROTOCOL_VERSION := 70
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -2076,7 +2078,7 @@ func _collect_effects() -> Array:
 			team = n.team
 			fx = {"k": "dstrike", "team": team, "x": pos.x, "z": pos.z, "ox": n.origin.x, "oz": n.origin.z,
 				"unit": n.mode == "unit", "dst": _id_of(n.target), "r": n.radius, "dl": n.time_left(),
-				"st": n.fx_style, "src": _id_of(n.caster)}
+				"st": n.fx_style, "src": _id_of(n.caster), "loop": n.loop}
 		elif n is BeamEffect:
 			# Quasar's beams: a line (two or three points; three when a lens
 			# bent it) or a channel that follows its caster's facing.
