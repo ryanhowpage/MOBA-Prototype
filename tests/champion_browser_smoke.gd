@@ -125,6 +125,8 @@ func _run() -> void:
 		await get_tree().process_frame
 		var d: ChampionData = all[i]
 		var problems := []
+		if d.resource_path == "res://data/strafe.tres":
+			_check(br._bonds.text.contains("Paid Escort (with Keel)") and br._bonds.text.contains("Pinned For The Kill (with Monolith)"), "Strafe's card lists both bonds and their partners")
 		if br._name.text != d.display_name:
 			problems.append("name")
 		if not br._class.text.contains(d.champion_class) or not br._class.text.contains(d.faction):

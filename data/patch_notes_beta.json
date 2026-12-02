@@ -3,6 +3,14 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "Strafe pair bonds: Paid Escort (with Keel) and Pinned For The Kill (with Monolith)",
+			"notes": [
+				"Keel escorts the corridor's best-paid gun: +8 Kinetic Resist and +6% attack speed for both while within 7 m.",
+				"Strafe's Pin Down on a target Monolith slowed or stunned deals 60 + 8 per level extra kinetic damage, every 8 s."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Zerus bot fix",
 			"notes": [
 				"Zerus bots now save Crystallize and the switch to Condensed Form for a lethal marked enemy Voyager in range or two nearby enemy Voyagers with at least four Residue stacks each.",
