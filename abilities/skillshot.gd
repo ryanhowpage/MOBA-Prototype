@@ -73,7 +73,8 @@ func _process(delta: float) -> void:
 	var before := global_position
 	var dual_hook := ability != null and ability.hook_lunge > 0.0
 	var candidates: Array = []
-	if dual_hook:
+	var strict_range := ability != null and ability.strict_shot_range
+	if dual_hook or strict_range:
 		step = minf(step, max_range - _traveled)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
@@ -102,7 +103,15 @@ func _process(delta: float) -> void:
 			continue
 		if _hit.has(e):
 			continue
-		if dual_hook or _touches(e):
+		var touched: bool
+		if strict_range:
+			var origin := global_position - dir * _traveled
+			if Game.flat_dist(origin, e.global_position) > max_range:
+				continue
+			touched = AbilityRunner._seg_dist(before, global_position, e.global_position) <= width * 0.5 + e.radius
+		else:
+			touched = _touches(e)
+		if dual_hook or touched:
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
