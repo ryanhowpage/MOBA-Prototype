@@ -1,0 +1,210 @@
+extends Node3D
+
+class FogFixture extends ClientVision:
+	func point_seen(_team: int, _point: Vector2) -> bool:
+		return true
+
+var failures := 0
+
+func check(ok: bool, description: String) -> void:
+	print(("PASS " if ok else "FAIL ") + description)
+	if not ok:
+		failures += 1
+
+func _ready() -> void:
+	Game.reset()
+	Game.presentation = false
+	Game.world = self
+	var c := Champion.new()
+	c.apply_data(load("res://data/zerus.tres"), Game.TEAM_BLUE)
+	add_child(c)
+	var t := Champion.new()
+	t.apply_data(load("res://data/glass.tres"), Game.TEAM_RED)
+	add_child(t)
+	t.position = Vector3.RIGHT * 2
+	t.energy_resist = 0
+	check(c.ranks.R == 1 and c.skill_points == 1 and c.max_rank("R") == 4 and not c.can_level_ability("R"), "free R rank, unspent point and four rank pips")
+	for k in ["Q","W","E"]:
+		c.ranks[k] = 1
+		c._refresh_ability(k)
+	c.mana = 900
+	check(c.cast("Q", t.position), "place Dust Bank")
+	Game.match_time += 0.5
+	c.zerus.tick(c, 0)
+	check(c.zerus.fields.size() == 1 and t.hp < t.max_hp, "delayed bank lands")
+	Game.match_time += 1.0
+	c.zerus.tick(c, 1.0)
+	check(c.zerus.stacks(t) == 1, "one second of residence adds a stack")
+	c.cast("W", Vector3.ZERO)
+	t.position = Vector3.RIGHT * 4
+	c.zerus.tick(c, 0.01)
+	check(c.zerus.stacks(t) == 3, "ring crossing adds two stacks")
+	t.position = Vector3.RIGHT * 2
+	c.zerus.tick(c, 0.01)
+	check(c.zerus.stacks(t) == 3, "recross does not reapply")
+	check(c.cast("E", Vector3.ZERO) and c.zerus.fields.is_empty() and t.is_rooted() and t.knocked, "inversion pulls and roots once then clears fields")
+	c.zerus.make_field(c, c.abilities.Q, Vector3.ZERO)
+	c.zerus.make_field(c, c.abilities.W, Vector3.RIGHT * 11)
+	check(c.cast("R", Vector3.ZERO), "phase change accepted")
+	Game.match_time += 0.26
+	c.zerus.tick(c, 0)
+	check(c.zerus_form == "condensed" and c.abilities.Q.kind == "wick" and c.cooldowns.Q == 0 and c.inactive_cooldowns.Q > 0, "swap shares rank and preserves independent cooldowns")
+	check(is_equal_approx(c.attack_range, 1.6) and c.projectile_speed == 0, "melee attack profile")
+	check(c.cast("W", Vector3.RIGHT * 11), "seep into distant owned field")
+	c._tick_dash(0.36)
+	check(c.position.distance_to(Vector3.RIGHT * 11) < 0.1 and c.targetable and c.zerus.empowered != null, "field travel restores targeting and empowers attack")
+	c.zerus.fields.clear()
+	c.zerus.add_mark(c, t, 30)
+	check(c.zerus.stacks(t) == 6, "residue cap")
+	Game.match_time += 4.1
+	c.zerus.tick(c, 0)
+	check(c.zerus.stacks(t) == 5, "four seconds without refresh loses one stack")
+	Game.match_time += 1.0
+	c.zerus.tick(c, 0)
+	check(c.zerus.stacks(t) == 4, "one stack fades per additional second")
+	t.position = c.position + Vector3.RIGHT
+	t.hp = t.max_hp * 0.1
+	var crystal: AbilityData = c.abilities.E
+	var raw: float = AbilityRunner.scaled_damage(c, crystal) + 6 * (crystal.per_stack_damage + c.ability_power * crystal.per_stack_ap_ratio)
+	check(is_equal_approx(c.zerus.crystal_damage(c, t, crystal, 6), raw * 1.6), "missing health multiplier capped at 1.6")
+	t.max_hp = 10000
+	t.hp = 1100
+	c.zerus.add_mark(c, t, 2)
+	c.cooldowns.R = 4.0
+	check(c.cast("E", t.position), "crystallize cast")
+	Game.match_time += 0.26
+	c.zerus.tick(c, 0)
+	check(c.zerus.shells.has(t), "eligible enemy is shelled")
+	Game.match_time += 0.51
+	c.zerus.tick(c, 0)
+	check(not t.alive and c.cooldowns.R == 0.0 and c.cooldowns.E < 7.0, "threshold execution and cooldown refunds")
+	check(is_equal_approx(c.base_abilities.R.at_rank(4).execute_threshold, 0.16), "R rank four raises threshold")
+	var snap := c.zerus.snapshot(c, -1, c, func(u): return u.get_instance_id(), func(_team, _p): return true)
+	check(snap.form == "condensed" and snap.has("fields") and snap.has("wick") and snap.has("shells"), "replay snapshot carries form and active effects")
+	var enemy := Champion.new()
+	enemy.apply_data(load("res://data/glass.tres"), Game.TEAM_RED)
+	add_child(enemy)
+	enemy.energy_resist = 0
+	enemy.hp = 60
+	check(c.zerus.lethal(c, enemy, crystal, 2), "unprotected two-stack target is lethal")
+	enemy.damage_cut_time = 5
+	enemy.damage_cut = 0.9
+	check(not c.zerus.lethal(c, enemy, crystal, 2), "active damage reduction prevents the lethal marker")
+	enemy.damage_cut_time = 0
+	enemy.parry_time = 1
+	enemy.hp = 1
+	check(not c.zerus.lethal(c, enemy, crystal, 6), "parry prevents a lethal marker below execute threshold")
+	shatter_now(c, enemy, 6)
+	check(enemy.alive and enemy.hp == 1 and not c.zerus.assists.has(enemy), "parried Crystallize cannot execute or earn an assist")
+	enemy.hp = enemy.max_hp
+	shatter_now(c, enemy, 2)
+	check(enemy.alive and c.zerus.assists.has(enemy), "nonlethal Crystallize opens the assist window")
+	c.cooldowns.R = 4
+	c.zerus.empowered = c.abilities.W
+	c.zerus.empower_until = Game.match_time + 3
+	enemy.hp = 1
+	c._release_attack(enemy)
+	check(not enemy.alive and c.cooldowns.R == 4, "Zerus's follow-up basic kill does not refund cooldowns")
+	check(c.zerus.empowered == null, "a lethal first attack consumes Seep")
+	var ally := Champion.new()
+	ally.apply_data(load("res://data/glass.tres"), Game.TEAM_BLUE)
+	add_child(ally)
+	enemy._respawn()
+	enemy.energy_resist = 0
+	shatter_now(c, enemy, 2)
+	enemy.take_damage(10000, ally, Unit.DMG_TRUE)
+	check(c.cooldowns.R == 0, "a teammate kill within the Crystallize window refunds cooldowns")
+
+	enemy._respawn()
+	c.zerus.make_field(c, c.base_abilities.Q.at_rank(1), Vector3.ZERO)
+	c.zerus.add_mark(c, enemy, 2)
+	var vision := FogFixture.new()
+	Game.vision = vision
+	c.set_meta("net_seen", false)
+	var server := DedicatedServer.new()
+	c.set_meta("net_id", 42)
+	enemy.set_meta("net_id", 43)
+	var delivered := server._zerus_state(enemy.team, enemy)
+	check(delivered.has(42) and delivered[42].marks.has(43), "dedicated server sends the hidden caster’s visible effects")
+	enemy.set_meta("net_seen", false)
+	var event := FxDirector.describe("passive", c, enemy.position, {"effect": "residue", "target": enemy})
+	server._new_fx_events.append(event)
+	var effects := server._collect_effects()
+	check(server._effects_for(1, c.team, effects).is_empty() and server._effects_for(2, enemy.team, effects).size() == 1, "target visibility controls passive events for both teams")
+	check(server._watch_state().has("zerus_watch") and not server._props_state().has("zerus_watch"), "spectator clocks carry Zerus state on the fast channel")
+	server.free()
+	var seen := func(_team, _p): return true
+	var id_of := func(u): return u.get_instance_id()
+	var hidden := c.zerus.snapshot(c, enemy.team, enemy, id_of, seen)
+	check(not hidden.has("form") and hidden.fields.size() == 1 and hidden.marks.has(id_of.call(enemy)), "fog hides enemy form while visible fields and marks update")
+	c.zerus.present(c)
+	var rings := c.zerus._rings.values()
+	check(rings.size() == 1 and rings[0].get_parent() == Game.world, "a field remains visible independently of the hidden caster")
+	c.zerus.fields.clear()
+	c.zerus.marks.clear()
+	var cleared := c.zerus.snapshot(c, enemy.team, enemy, id_of, seen)
+	c.zerus.apply_snapshot(c, cleared, {})
+	c.zerus.present(c)
+	check(c.zerus._rings.is_empty() and c.zerus._labels.is_empty(), "hidden caster snapshots clear expired rings and marks")
+	Game.vision = null
+	vision.free()
+	var amounts := []
+	var record := func(kind, caster, pos, info):
+		if kind == "passive" and info.get("effect") == "residue":
+			var ev := FxDirector.describe(kind, caster, pos, info)
+			var wire := FxDirector.encode(ev, func(_u): return 0)
+			amounts.append([info.get("stacks"), wire.get("n")])
+	Game.fx.connect(record)
+	c.zerus.add_mark(c, enemy, 3)
+	Game.match_time += 4.1
+	c.zerus.tick(c, 0)
+	Game.fx.disconnect(record)
+	check(amounts == [[3, 3], [2, 2]], "Residue FX carries the exact gained and faded counts over the wire")
+	# Override only this fixture's resources to catch accidental baked-in tuning.
+	c.data = c.data.duplicate()
+	c.data.form_attack_range = 2.3
+	c.data.form_attack_speed_pct = 0.4
+	c.data.form_move_speed = 0.8
+	c.recalculate_stats()
+	check(is_equal_approx(c.attack_range, 2.3) and is_equal_approx(c.attack_speed, c.data.attack_speed * 1.4) and is_equal_approx(c.move_speed, c.data.move_speed + 0.8), "Condensed Form reads its attack and move profile from data")
+	crystal.execute_stacks = 5
+	crystal.refund_on_kill = 0.25
+	enemy.max_hp = 10000
+	enemy.hp = 900
+	enemy.energy_resist = 0
+	check(not c.zerus.lethal(c, enemy, crystal, 4) and c.zerus.lethal(c, enemy, crystal, 5), "lethal marker reads the configured stack requirement")
+	c.cooldowns.E = c.cooldown_after_haste(crystal)
+	shatter_now(c, enemy, 5)
+	check(not enemy.alive and is_equal_approx(c.cooldowns.E, c.cooldown_after_haste(crystal) * 0.75), "shatter applies its configured execute and cooldown refund")
+	c.level = 15
+	c.skill_points = 2
+	var leash: float = c.abilities.Q.leash_range
+	var reach: float = c.abilities.W.field_reach
+	check(c.order_pick_talent(1) and c.abilities.Q.leash_range > leash, "Long Wick applies on pick")
+	check(c.order_pick_talent(1) and c.abilities.W.field_reach > reach, "Deep Seep applies on pick")
+	c.position = Vector3.ZERO
+	Game.obstacles = PackedVector3Array([Vector3(2, 0, 0.5)])
+	c.zerus.cast(c, c.abilities.W, Vector3.RIGHT * 5)
+	c._tick_dash(1)
+	check(c.position.x < 2, "Seep stops on the near side of a rock")
+	Game.obstacles = PackedVector3Array()
+	Game.walls = LaneWalls.new(PackedVector4Array([Vector4(3,-3,3,3)]))
+	c.zerus.cast(c, c.abilities.W, Vector3.RIGHT * 5)
+	check(c._dash_target.x < 3, "Seep stops on the near side of a wall")
+	c.die(enemy)
+	c._respawn()
+	check(c.targetable and not c.dashing, "death during Seep restores targeting and cancels the dash")
+	var creep := Minion.new()
+	c.zerus.shattering = creep
+	c.cooldowns.R = 8
+	c.cooldowns.E = 5
+	c.zerus.unit_died(c, creep, c)
+	check(c.cooldowns.R == 8 and c.cooldowns.E == 5, "direct shatter on a minion gives no refund")
+	creep.free()
+	print("Zerus failures: ", failures)
+	get_tree().quit(1 if failures else 0)
+
+
+func shatter_now(c: Champion, target: Champion, n: int) -> void:
+	c.zerus.shells[target] = {"a": c.abilities.E, "n": n, "at": Game.match_time}
+	c.zerus.tick(c, 0)
