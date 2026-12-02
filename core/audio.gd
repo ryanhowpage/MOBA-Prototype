@@ -472,7 +472,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			var a: AbilityData = info.get("ability")
 			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)
 		"attack":
-			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)))
+			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)), str(info.get("gun", "")))
 		"monster_spawn":
 			play_monster_spawn(unit, pos, bool(info.get("lead", false)))
 		"tower_splash":
@@ -709,7 +709,7 @@ func play_status(kind: String, unit, pos: Vector3) -> void:
 ## A basic attack by `unit` (towers, minions and monsters have their own).
 ## `ramp`: a tower's ramp stage on a Voyager (-1 otherwise): stage 1 and the
 ## cap each have a heavier shot sound (data/tower_rules.gd).
-func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1) -> void:
+func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, gun := "") -> void:
 	if not _heard(unit):
 		return
 	if unit is Tower:
@@ -728,6 +728,11 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1) 
 	else:
 		var generic := "attack_ranged" if ranged else "attack_melee"
 		var own := champion_sound(unit, "attack")
+		# Dual-wielders (Strafe): the Left gun and both-guns bursts have their
+		# own files; the Right gun is the plain attack sound.
+		var hand := {"L": "attack_left", "both": "attack_both"}.get(gun, "") as String
+		if hand != "" and champion_sound(unit, hand) != "":
+			own = champion_sound(unit, hand)
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
 
 
@@ -785,7 +790,7 @@ func play_net_event(ev: Dictionary) -> void:
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
 			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
-			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)))
+			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)), str(ev.get("gun", "")))
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos)
 		"monolith_cue":
