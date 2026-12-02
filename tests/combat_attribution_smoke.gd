@@ -1,0 +1,70 @@
+extends Node3D
+
+var failures := 0
+var crit_events := 0
+
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failures += 1
+
+
+func spawn(id: String, team: int) -> Champion:
+	var c := Champion.new()
+	c.apply_data(load("res://data/" + id + ".tres"), team)
+	add_child(c)
+	return c
+
+
+func _ready() -> void:
+	Game.reset()
+	Game.world = self
+	Game.presentation = false
+	var ion := spawn("ion", 0)
+	var salvor := spawn("salvor", 0)
+	var partner := spawn("null", 0)
+	var foe := spawn("glass", 1)
+	foe.apply_leash(ion, 1.0, 6.0, 0.5)
+	check(foe.cc_by == ion and not foe.cc_was_stun, "intact leash credits its source")
+	salvor._fire_passive(salvor.data.passive, foe)
+	check(foe.cc_by == salvor and foe.slow_time > 0, "Heavy Haul credits its slow")
+	ion._fire_passive(ion.data.passive, foe)
+	check(foe.cc_by == ion and foe.cc_was_stun, "Static Charge credits its stun")
+	var hit := AbilityData.new()
+	hit.stun_duration = 1.0
+	foe.cc_by = null
+	foe.cc_immune_time = 2
+	AbilityRunner.hit(partner, foe, 1, hit)
+	check(foe.cc_by == null, "immune target gives no CC credit")
+	foe.cc_immune_time = 0
+	var syn := Synergies.new()
+	Game.synergies = syn
+	var bond := {"a": ion, "b": partner, "data": load("res://data/synergies/phase_lock.tres"), "ready_at": 0.0}
+	syn.bonds.append(bond)
+	foe.cc_by = ion
+	foe.cc_was_stun = true
+	foe.cc_until = Game.match_time + 2
+	foe.stasis_time = 1.0
+	syn.on_ability_hit(partner, foe)
+	check(bond.ready_at == 0, "stasis preserves combo cooldown")
+	foe.stasis_time = 0
+	bond.ready_at = 0
+	foe.parry_time = 1
+	var before := foe.hp
+	AbilityRunner.hit(partner, foe, 50, AbilityData.new())
+	check(foe.hp == before and foe.parry_time == 0 and bond.ready_at == 0, "Parry blocks the ability and preserves the combo")
+	Game.synergies = null
+	syn.free()
+	Game.fx.connect(func(kind, _unit, _pos, _info):
+		if kind == "crit":
+			crit_events += 1)
+	partner.inventory.add(Shop.get_item("zerus_blade"))
+	Unit.pending_crit = Crits.SPELL
+	foe.take_damage(5, partner, Unit.DMG_ENERGY)
+	Unit.pending_crit = Crits.NONE
+	check(crit_events == 1, "energy burst does not inherit the triggering crit")
+	foe.cc_by = null
+	AbilityRunner.hit(partner, foe, foe.max_hp * 10, hit)
+	check(not foe.alive and foe.cc_by == null, "a lethal hit gives no subsequent CC credit")
+	get_tree().quit(1 if failures else 0)
