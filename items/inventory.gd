@@ -1008,7 +1008,7 @@ func _crit_bounce(it: ItemData, target, amount: float) -> void:
 	var best = null
 	var best_d: float = it.param("radius", 4.0)
 	for e in Game.enemies_of(champ.team):
-		if not is_instance_valid(e) or e == target or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+		if not is_instance_valid(e) or e == target or not e.alive or not e.is_proc_target() or not e.targetable:
 			continue
 		var d := Game.flat_dist(e.global_position, target.global_position)
 		if d <= best_d:
