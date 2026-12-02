@@ -220,7 +220,8 @@ signal disconnected
 ## 69: directional charges stream aim while held.
 ## 70: "dstrike" carries "loop" (a Causality Loop replay) so clients count
 ##     the attacks queued on each target (LoopTally).
-const PROTOCOL_VERSION := 70
+## Attackable shelter domes join the unit stream.
+const PROTOCOL_VERSION := 71
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1603,6 +1604,11 @@ func _describe(u) -> Dictionary:
 		d.max_life = u.max_life
 		d.sight = u.sight_radius
 		d.max_hp = u.max_hp
+	elif u is ShelterDome:
+		d.kind = "shelter"
+		d.max_hp = u.max_hp
+		d.radius = u.shelter_radius
+		d.life = u.remaining
 	elif u is NullBuoy:
 		d.kind = "null_buoy"
 		d.sight = u.sight_radius
@@ -2126,7 +2132,7 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if team >= 0 and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
+		if team >= 0 and ev.e != "shelter_end" and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
 			e["unit"] = u
 		if ev.e.begins_with("teleport_"):

@@ -404,6 +404,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"dome":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			s = "Raises a %s m dome %s for %s s." % [rad, where, dur]
+			if a.dome_hp > 0.0:
+				s += " After %s s it gains %s health plus %s%% of your bonus health. Allies inside take %s%% less damage. Breaking it pushes enemies to its edge over %s s." % [_n(a.delay), _n(a.dome_hp * a.dome_hp_mult), _n(a.dome_hp_ratio * a.dome_hp_mult * 100.0), _n(a.dome_dr * 100.0), _n(a.dome_push_time)]
 			if _field(a, "dome_blind", false):
 				s += " Enemies inside can't see out of it"
 				if a.damage > 0.0 or a.ap_ratio > 0.0 or _field(a, "max_hp_ratio", 0.0) > 0.0:

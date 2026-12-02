@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "New Voyager: Bivouac, the Shelter Specialist (Tank, Home)", "notes": ["Protective tank. Bounce in to break up a dive, Patch the ally being focused, and Inflate a dome the whole team can fight from.", "While above 70% health, take 15% less damage.", "Burst Seal: A piercing line of foam slows enemies.", "Patch: Shield a nearby ally or yourself.", "Bounce: Leap and knock enemies up where you land.", "Inflate: Raise a protective dome. Breaking it pushes enemies to its edge."]},
 		{
 			"date": "2026-12-02",
 			"title": "Lagrange: Transfer Orbit lands anywhere in a Mooring's sight",

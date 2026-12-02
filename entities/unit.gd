@@ -735,6 +735,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		amount *= 1.0 - src.jam_dealt_cut
 	if jam_time > 0.0:
 		amount *= 1.0 + jam_taken_pct
+	if not ShelterDome.active.is_empty():
+		amount *= 1.0 - ShelterDome.protection(self)
 	if damage_cut_time > 0.0:
 		amount *= 1.0 - damage_cut
 	if passive_damage_cut > 0.0:

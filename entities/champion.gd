@@ -49,6 +49,9 @@ var last_shutdown := 0
 var mana := 0.0
 var max_mana := 0.0
 var mana_regen := 0.0
+var passive_active: bool:
+	get:
+		return alive and data != null and data.passive != null and data.passive.effect == "pressurized" and hp > max_hp * data.passive.threshold
 var hp_regen := 0.0
 ## Added to ability damage and shields through AbilityData.ap_ratio.
 var ability_power := 0.0
@@ -3157,6 +3160,14 @@ func kill_credit_for(killer):
 	if last_hit_by.team == team or Game.match_time - last_hit_at > window:
 		return killer
 	return last_hit_by
+
+
+func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
+	var active := passive_active
+	var dealt := super.take_damage(amount * (1.0 - data.passive.amount) if active else amount, source, kind)
+	if active and not passive_active:
+		Game.emit_fx("passive", self, null, {"effect": "off"})
+	return dealt
 
 
 func _on_damaged(_amount: float, _source) -> void:

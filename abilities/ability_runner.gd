@@ -11,6 +11,8 @@ const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pu
 static func scaled_damage(caster, a: AbilityData) -> float:
 	# Abilities grow through ranks (AbilityData.at_rank), not champion level.
 	var dmg: float = a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
+	if a.kind in ["skillshot", "ally_shield"] and a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):
+		dmg += a.bonus_hp_ratio * caster.bonus_health()
 	if a.bonus_ad_ratio > 0.0 and caster.has_method("bonus_attack_damage"):
 		dmg += a.bonus_ad_ratio * caster.bonus_attack_damage()
 	if a.max_hp_ratio > 0.0:
@@ -628,18 +630,13 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 
 	match a.kind:
 		"skillshot":
-			var n := maxi(a.shots, 1)
-			var shared = {} if n > 1 else null
-			for i in n:
-				var d := dir
-				if n > 1:
-					var ang := deg_to_rad(a.spread_deg) * (float(i) / float(n - 1) - 0.5)
-					d = dir.rotated(Vector3.UP, ang)
-				var s := Skillshot.new()
-				s.setup(caster, d, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)
-				s.shared_hits = shared
-				Game.world.add_child(s)
-				s.global_position = origin + Vector3(0, 1.0, 0)
+			if a.projectile_windup > 0.0:
+				var world = Game.world
+				caster.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
+					if is_instance_valid(caster) and caster.alive and is_instance_valid(world) and Game.world == world:
+						_fire_projectiles(caster, a, caster.global_position, dir))
+			else:
+				_fire_projectiles(caster, a, origin, dir)
 		"dash":
 			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
 			dist = maxf(dist, 1.0)
@@ -708,6 +705,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			shielded.append_array(CrewPassives.broadcast_allies(caster, shielded))
 			for u in shielded:
 				var share := 1.0 if (u == main_t or (a.also_caster and u == caster)) else a.splash_share
+				if u == caster and u != main_t and a.also_caster:
+					share = a.self_shield_share
 				_give_shield(u, ally_amount(caster, u, amount) * share, a.duration, caster)
 				if caster.has_method("note_ally_shield"):
 					caster.note_ally_shield(u)
@@ -739,7 +738,15 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
 			var dist := clampf(Game.flat_dist(origin, point), 1.0, a.cast_range)
-			caster.start_dash(origin + dir * dist, a.speed, func(): AbilityRunner._engage_land(caster, a))
+			var dest := origin + dir * dist
+			if a.leap_seconds > 0.0:
+				var marker := AreaEffect.new()
+				marker.setup(caster, 0.0, a.radius, a.leap_seconds, a)
+				marker.visual_only = true
+				marker.show_all = true
+				Game.world.add_child(marker)
+				marker.global_position = dest
+			caster.start_dash(dest, dist / a.leap_seconds if a.leap_seconds > 0.0 else a.speed, func(): AbilityRunner._engage_land(caster, a))
 		"wave":
 			# A flat front that rolls forward; Skillshot handles it (pierces, hits each once).
 			var w := Skillshot.new()
@@ -1109,6 +1116,9 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			elif Game.flat_dist(origin, target) > a.cast_range:
 				target = origin + dir * a.cast_range
 				target.y = 0.0
+			if a.dome_hp > 0.0:
+				ShelterDome.inflate(caster, a, target)
+				return
 			var dome := VisionDome.new()
 			dome.caster = caster
 			dome.team = caster.team
@@ -1981,3 +1991,18 @@ static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int)
 	caster.move_target = null
 	caster.face_point(t.global_position)
 	hit(caster, t, base * (1.0 + a.slip_bonus * float(slips)), a)
+
+
+static func _fire_projectiles(caster, a: AbilityData, origin: Vector3, dir: Vector3) -> void:
+	var n := maxi(a.shots, 1)
+	var shared = {} if n > 1 else null
+	for i in n:
+		var d := dir
+		if n > 1:
+			var ang := deg_to_rad(a.spread_deg) * (float(i) / float(n - 1) - 0.5)
+			d = dir.rotated(Vector3.UP, ang)
+		var s := Skillshot.new()
+		s.setup(caster, d, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)
+		s.shared_hits = shared
+		Game.world.add_child(s)
+		s.global_position = origin + Vector3(0, 1.0, 0)

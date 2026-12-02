@@ -358,6 +358,9 @@ func _make_unit(d: Dictionary):
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
+		"shelter":
+			u = ShelterDome.new()
+			u.configure(team, d.radius, d.max_hp, d.life)
 		"tower":
 			u = Tower.new()
 			u.configure(team)
