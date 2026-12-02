@@ -2454,7 +2454,7 @@ BESPOKE = {
                 "r_pop": b_r_pop, "r_deflate": b_r_deflate,
                 "passive_off": b_passive_off, "death": b_death},
     "zerus": {"q": z_q, "w": z_w, "e": z_e, "cq": z_cq, "cw": z_cw, "ce": z_ce,
-              "r_condense": z_r_condense, "r_release": z_r_release,
+              "r": z_r_condense, "r_condense": z_r_condense, "r_release": z_r_release,
               "attack": z_attack, "attack_condensed": z_attack_condensed, "death": z_death,
               "passive_residue": z_residue, "passive_residue_full": z_residue_full,
               "passive_crystallize": z_crystallize, "passive_execute": z_execute},
