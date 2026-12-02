@@ -227,7 +227,10 @@ func _flat(size: Vector2, mat: StandardMaterial3D, y: float) -> MeshInstance3D:
 func _build_lane() -> void:
 	_lane = true
 	var hostile := AbilityFx.is_hostile(champ.team)
-	var w: float = maxf(_a.radius * 2.0, 1.0)
+	# As wide as what it hits (radius each side), and never narrower than
+	# the seam it leaves (trail_width).
+	var tw = _a.get("trail_width")
+	var w: float = maxf(maxf(_a.radius * 2.0, 1.0), float(tw) if tw != null and float(_a.get("trail_duration")) > 0.0 else 0.0)
 	var edge_col: Color = AbilityFx.STUN_EDGE if hostile else _rec.color
 	_lane_root = Node3D.new()
 	add_child(_lane_root)

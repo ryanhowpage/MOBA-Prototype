@@ -14,6 +14,10 @@ extends Node
 ## 4. Shear's heal cues (they key off events, so they run with or without
 ##    the heal code): Molten Edge's "molten_heal" passive event and a
 ##    Cutting Torch Dash "healed" event each draw their cue and have a sound.
+## 5. Finishing Cut's stun: a "stunned" event naming only W is keyed to
+##    Shear and draws its own cue; other stuns don't.
+## 6. Breach Surge: the "buffed" event with effect breach_surge draws the
+##    aura with one pip per stack, which runs out after 5 s.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -237,5 +241,36 @@ func _check_heals(shear, glass) -> void:
 	FxDirector.play(bv)
 	await _frames()
 	_check(bv.get("st", "") == "shear:E" and _fx_count() > before, "the cue also plays when the heal comes as a buffed event")
+	print("\n== Finishing Cut stun cue")
+	_check(load("res://audio/sfx/champions/shear_w_stun.wav") is AudioStream, "sound shear_w_stun loads")
+	var w = shear.abilities.get("W")
+	var sv := FxDirector.describe("stunned", glass, glass.global_position, {"ability": w})
+	_check(sv.get("st", "") == "shear:W", "a stun naming only Finishing Cut is keyed shear:W (%s)" % sv.get("st", ""))
+	_check("stunned" in FxDirector.KINDS, "stuns are sent to online clients")
+	before = _fx_count()
+	FxDirector.play(sv)
+	await _frames()
+	_check(_fx_count() > before, "Finishing Cut's stun draws its cue")
+	var other := FxDirector.describe("stunned", glass, glass.global_position, {})
+	before = _fx_count()
+	FxDirector.play(other)
+	await _frames()
+	_check(_fx_count() == before, "other stuns keep only the status look")
+	print("\n== Breach Surge")
+	_check(load("res://audio/sfx/champions/shear_r_breach_surge.wav") is AudioStream, "sound shear_r_breach_surge loads")
+	var r = shear.abilities.get("R")
+	var bs := FxDirector.describe("buffed", shear, shear.global_position, {"ability": r, "source": shear, "effect": "breach_surge", "stacks": 1})
+	_check(bs.get("st", "") == "shear:R" and bs.get("pe", "") == "breach_surge" and int(bs.get("n", 0)) == 1, "the buff event names Breach Surge and its stacks")
+	FxDirector.play(bs)
+	await _frames()
+	var aura = shear.get_node_or_null("BreachSurge")
+	_check(aura != null and aura.pip_count() == 1, "one stack shows one ember pip")
+	bs["n"] = 3
+	FxDirector.play(bs)
+	await _frames()
+	aura = shear.get_node_or_null("BreachSurge")
+	_check(aura != null and aura.pip_count() == 3, "three stacks show three pips")
+	await _secs(5.3)
+	_check(shear.get_node_or_null("BreachSurge") == null, "the aura runs out after 5 s")
 	glass.global_position = Vector3(20, 0, -9)
 	glass._last_pos = glass.global_position

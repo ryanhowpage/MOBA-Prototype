@@ -1043,6 +1043,7 @@ func _simulate(delta: float) -> void:
 	_tick_charge(delta)
 	mana = minf(max_mana, mana + mana_regen * delta)
 	heal(hp_regen * delta)
+	_tick_jungle_regen(delta)
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	_tick_light(delta)
 	if data != null and data.passive != null and data.passive.sample_interval > 0.0:
@@ -1195,6 +1196,54 @@ func current_move_speed() -> float:
 
 func at_fountain() -> bool:
 	return Game.flat_dist(global_position, spawn_point) <= FOUNTAIN_RADIUS
+
+
+## How far around each base center counts as base (not jungle) on maps
+## without a base wall.
+const JUNGLE_BASE_RADIUS := 16.0
+
+## True when this champion stands in the jungle: off every lane (more than
+## half the lane's width plus 1 m from its center line, the same test the
+## jungle bot smoke uses), outside every team's base and the Relay gate
+## arena. Always false on a map without lanes.
+func in_jungle() -> bool:
+	if Game.lanes.is_empty():
+		return false
+	var p := global_position
+	if Game.arena_rect.has_area() and Game.arena_rect.has_point(Vector2(p.x, p.z)):
+		return false
+	var l = Game.nearest_lane(p)
+	if l == null or l.distance_to(p) <= l.width * 0.5 + 1.0:
+		return false
+	var layout = Game.map_info.get("layout")
+	if layout != null:
+		var r: float = layout.base_wall_radius if layout.base_wall_radius > 0.0 else JUNGLE_BASE_RADIUS
+		for t in Game.teams():
+			if Game.flat_dist(p, layout.world(layout.base_center(), t)) <= r:
+				return false
+	return true
+
+
+## Extra regen per second from equipped spells while in the jungle, as
+## Vector2(health, mana). Zero when not in the jungle (Salvage Claw's passive).
+func jungle_regen() -> Vector2:
+	var out := Vector2.ZERO
+	for s in spells:
+		if s != null and (s.jungle_hp_regen > 0.0 or s.jungle_mana_regen > 0.0):
+			out += Vector2(s.jungle_hp_regen, s.jungle_mana_regen)
+	if out == Vector2.ZERO or not in_jungle():
+		return Vector2.ZERO
+	return out
+
+
+func _tick_jungle_regen(delta: float) -> void:
+	var r := jungle_regen()
+	if r == Vector2.ZERO:
+		return
+	if r.y > 0.0 and max_mana > 0.0:
+		mana = minf(max_mana, mana + r.y * delta)
+	if r.x > 0.0:
+		heal(r.x * delta)
 
 
 ## True when the shop lets this champion buy, sell and undo: inside their own

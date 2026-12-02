@@ -95,6 +95,9 @@ static func describe(s: SpellData, champion_level := 0, key := "") -> String:
 	var lines := PackedStringArray()
 	lines.append(("[%s] " % key if key != "" else "") + s.display_name)
 	lines.append(AbilityText.wrap_text(effect(s, champion_level)))
+	var passive := jungle_regen_text(s)
+	if passive != "":
+		lines.append(AbilityText.wrap_text(passive))
 	if s.purpose != "":
 		lines.append(AbilityText.wrap_text("For: " + s.purpose))
 	var cd := "Cooldown %s s (fixed)" % _n(s.cooldown)
@@ -102,6 +105,19 @@ static func describe(s: SpellData, champion_level := 0, key := "") -> String:
 		cd += ", usable from %d:%02d" % [int(s.usable_from) / 60, int(s.usable_from) % 60]
 	lines.append(cd)
 	return "\n".join(lines)
+
+
+## The passive line for a spell that gives regen in the jungle while
+## equipped, or "" when it gives none.
+static func jungle_regen_text(s: SpellData) -> String:
+	if s == null or (s.jungle_hp_regen <= 0.0 and s.jungle_mana_regen <= 0.0):
+		return ""
+	var parts := PackedStringArray()
+	if s.jungle_hp_regen > 0.0:
+		parts.append("+%s health" % _n(s.jungle_hp_regen))
+	if s.jungle_mana_regen > 0.0:
+		parts.append("+%s mana" % _n(s.jungle_mana_regen))
+	return "Passive while equipped: %s regen per second while you are in the jungle (off the lanes and outside the bases)." % " and ".join(parts)
 
 
 ## The sentence saying what the spell does.

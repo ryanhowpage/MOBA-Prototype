@@ -16,7 +16,7 @@ extends Node
 const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
-	"shell_burst", "pickup", "parried", "landed"]
+	"shell_burst", "pickup", "parried", "landed", "stunned"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -93,6 +93,18 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 ## (who it came from), tgt (passive target), x/z (where), st (recipe key), ak
 ## (ability kind), px/pz (aim point), dur, rng, dl (duration, range, delay).
 ## Units stay objects here; encode() turns them into net ids.
+## The Voyager whose ability `a` is (one of its ranked copies), or null.
+static func owner_of(a) -> Object:
+	if a == null:
+		return null
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.get("abilities") is Dictionary:
+			for k in u.abilities:
+				if u.abilities[k] == a:
+					return u
+	return null
+
+
 static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dictionary:
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
@@ -134,6 +146,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["st"] = str(info["fx_key"])
 	elif a != null:
 		ev["st"] = FxCatalog.key_for(caster, a, info)
+		if kind == "stunned" and ev["st"] == "":
+			# Stuns on hit often name only the ability (AbilityRunner's
+			# on-hit stun): find whose it is, so its own stun cue plays.
+			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
 		ev["ak"] = a.kind
 		ev["dur"] = a.duration
 		ev["rng"] = a.cast_range
@@ -158,6 +174,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["dash"] = true
 		# A heal that cleanses (Broadcast) and a buff with bonus resists
 		# (Halo Field, Last Line) draw extra layers. Additive keys.
+		# A buff or heal naming its effect (Breach Surge) and stack count, so
+		# it gets its own cue. Additive keys.
+		if kind in ["buffed", "healed"] and info.has("effect"):
+			ev["pe"] = str(info["effect"])
+			if info.has("stacks"):
+				ev["n"] = int(info["stacks"])
 		if kind in ["buffed", "healed", "shielded"] and a.get("cleanses") == true:
 			ev["cl"] = true
 		var rb = a.get("resist_buff")
@@ -335,6 +357,11 @@ static func play(ev: Dictionary) -> void:
 		"parried", "landed":
 			# Equinox's Parry blocking a hit, Parsec landing a jump.
 			AbilityFx.impact(ev)
+		"stunned":
+			# A stun with its own cue (Finishing Cut's empowered hit); others
+			# show only StatusFx's stun look.
+			if FxCatalog.RECIPES.has(str(ev.get("st", "")) + "/stun"):
+				AbilityFx.stun_cue(ev)
 		"rooted":
 			# Offline the unit is already rooted; a puppet learns it here and
 			# StatusFx shows it until the root's match time runs out.
