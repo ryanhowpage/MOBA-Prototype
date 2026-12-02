@@ -15,8 +15,7 @@ extends Node
 ##    active fires with its slot key. Ctrl + 1 doesn't drink.
 ## 5. HUD: slots show their key and a consumable's count; dragging one slot
 ##    onto another swaps them.
-## 6. Builds ignore consumables: no path, the build creator refuses them, and
-##    Suggested next skips them.
+## 6. Custom builds accept consumables. Recommended paths skip them.
 ## 7. Bots buy them with their starter, drink them when hurt, and sell them
 ##    when the build needs the slot.
 ## Exits 1 on any failure.
@@ -292,7 +291,7 @@ func _run() -> void:
 	await _mouse(to, false)
 	_check(me.inventory.slots[5] == gel and me.inventory.slots[0] == vial, "dropping it on slot 6 swaps it with the Plasma Ampoule there")
 
-	print("\n== Builds ignore consumables")
+	print("\n== Consumables in builds")
 	var ballast: ChampionData = load("res://data/ballast.tres")
 	var listed := 0
 	for p in Shop.recommended_paths(ballast):
@@ -302,7 +301,7 @@ func _run() -> void:
 	_check(listed == 0, "no recommended path lists a consumable")
 	var screen := ItemsScreen.new()
 	screen.build_ids = []
-	_check(screen._why_cannot_add(gel) != "", "the build creator refuses them (%s)" % screen._why_cannot_add(gel))
+	_check(screen._why_cannot_add(gel) == "", "the build creator accepts consumables")
 	screen.free()
 	_clear(me)
 	_put(me, me.spawn_point)

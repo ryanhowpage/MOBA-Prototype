@@ -8,8 +8,8 @@ extends Control
 ## to add it to the build on the right.
 ##
 ## Right, the build creator: pick a champion, start empty or from one of the
-## champion's recommended paths or saved builds, add up to a starter plus six
-## items, reorder, pick a relic and save. Saved builds (SavedBuilds) appear in
+## champion's recommended paths or saved builds, add items, choose their groups,
+## reorder, pick a relic and save. Saved builds (SavedBuilds) appear in
 ## the in-game shop for that champion before the recommended paths, with gold
 ## numbers, and "Suggested next" follows them. Pure presentation: nothing here
 ## touches a match.
@@ -85,8 +85,9 @@ var _problems: Label
 var _save: Button
 var _delete: Button
 var _status: Label
-## Item ids of the build being edited, in buy order (SavedBuilds.normalize).
+## Item ids of the build being edited, in buy order.
 var build_ids: Array = []
+var _roles: Dictionary = {}
 ## Index of the saved build being edited, or -1 for a new one.
 var edit_index := -1
 
@@ -346,7 +347,7 @@ func _build_creator() -> Control:
 	form.add_child(_name)
 
 	var hint := _wrapped(12, BUILD_WIDTH - 24)
-	hint.text = "Right-click items on the left to add them. The starter and boots are bought first."
+	hint.text = "Right-click items on the left to add them. Choose a group for each item."
 	hint.add_theme_color_override("font_color", COL_DIM)
 	col.add_child(hint)
 	_rows = VBoxContainer.new()
@@ -387,6 +388,7 @@ func _build_creator() -> Control:
 	clear.custom_minimum_size = Vector2(64, 34)
 	clear.pressed.connect(func() -> void:
 		build_ids.clear()
+		_roles.clear()
 		_refresh_build())
 	buttons.add_child(clear)
 	_status = _wrapped(13, BUILD_WIDTH - 24)
@@ -456,7 +458,7 @@ func _show_details() -> void:
 	if selected.unique:
 		info += "\nLimit one"
 	if selected.is_consumable():
-		info += "\nStacks to %d in one item slot; not part of builds" % selected.max_stack
+		info += "\nStacks to %d in one item slot" % selected.max_stack
 	if selected.unique_group != "":
 		info += "\nOnly one %s item at a time" % selected.unique_group
 	if selected.identity != "":
@@ -502,12 +504,8 @@ func _refresh_add_button() -> void:
 func _why_cannot_add(it: ItemData) -> String:
 	if not it.purchasable:
 		return "Not Sold In The Shop"
-	if it.is_consumable():
-		return "Consumables Aren't Part Of Builds"
 	if build_ids.has(it.id):
 		return "Already In The Build"
-	if build_ids.size() >= SavedBuilds.MAX_ITEMS:
-		return "Build Is Full"
 	return ""
 
 
@@ -569,7 +567,13 @@ func _on_start_picked(index: int) -> void:
 			_name.text = str(path.get("name", ""))
 		_:
 			_name.text = ""
-	build_ids = SavedBuilds.normalize(ChampionBuilds.path_items(path))
+	_roles.clear()
+	for pick in ChampionBuilds.starting_picks(path):
+		_roles[pick[0]] = "start"
+	for role in ["core", "flex", "consumables"]:
+		for pick in path.get(role, []):
+			_roles[pick[0]] = role
+	build_ids = ChampionBuilds.path_items(path, true)
 	var relic: String = path.get("relic", [""])[0]
 	_relic_pick.select(0)
 	for i in _relics.size():
@@ -582,18 +586,19 @@ func _on_start_picked(index: int) -> void:
 func add_item(it: ItemData) -> void:
 	if it == null or _why_cannot_add(it) != "":
 		return
-	build_ids = SavedBuilds.normalize(build_ids + [it.id])
+	_roles[it.id] = SavedBuilds.default_role(it, _roles.values().count("core"))
+	build_ids.append(it.id)
 	_status.text = ""
 	_refresh_build()
 
 
 func _remove(index: int) -> void:
+	_roles.erase(build_ids[index])
 	build_ids.remove_at(index)
 	_refresh_build()
 
 
-## Moves the item at `index` by `step` (-1 up, +1 down). The starter and boots
-## stay first, so only the other items move.
+## Moves an item earlier or later within its group.
 func _move(index: int, step: int) -> void:
 	if not _can_move(index, step):
 		return
@@ -607,32 +612,45 @@ func _can_move(index: int, step: int) -> bool:
 	var to := index + step
 	if to < 0 or to >= build_ids.size():
 		return false
-	var moved: Array = build_ids.duplicate()
-	var tmp = moved[index]
-	moved[index] = moved[to]
-	moved[to] = tmp
-	return SavedBuilds.normalize(moved) == moved
+	var role = _roles.get(build_ids[index])
+	return role != null and role == _roles.get(build_ids[to])
+
+
+## Stable partition so the editor always shows the same buy order as the shop.
+func _group_roles() -> void:
+	var ordered := []
+	var groups := {}
+	var core_count := 0
+	for id in build_ids:
+		var role = _roles.get(id)
+		if not SavedBuilds.ROLE_LABELS.has(role):
+			var item := Shop.get_item(id)
+			if item == null:
+				continue
+			role = SavedBuilds.default_role(item, core_count)
+			_roles[id] = role
+		if role == "core":
+			core_count += 1
+		if not groups.has(role):
+			groups[role] = []
+		groups[role].append(id)
+	for role in SavedBuilds.ROLE_LABELS:
+		ordered.append_array(groups.get(role, []))
+	build_ids = ordered
+
+
+func _on_role_selected(index: int, id: String) -> void:
+	_roles[id] = SavedBuilds.ROLE_LABELS.keys()[index]
+	_refresh_build()
 
 
 func _refresh_build() -> void:
+	_group_roles()
 	for c in _rows.get_children():
+		_rows.remove_child(c)
 		c.queue_free()
-	var path := SavedBuilds.make_path("", build_ids)
-	var core_n := 0
 	for i in build_ids.size():
-		var it := Shop.get_item(build_ids[i])
-		var caption := "Core"
-		var col := COL_DIM
-		if path.has("start") and path["start"][0] == it.id:
-			caption = "Start"
-		elif path.has("boots") and path["boots"][0] == it.id:
-			caption = "Boots"
-		else:
-			core_n += 1
-			caption = "Core %d" % core_n if core_n <= 3 else "Flex"
-			if core_n > 3:
-				col = COL_FLEX
-		_rows.add_child(_make_row(i, it, caption, col))
+		_rows.add_child(_make_row(i, Shop.get_item(build_ids[i])))
 	if build_ids.is_empty():
 		var empty := DarkRelay.label("No items yet.", 13)
 		empty.add_theme_color_override("font_color", COL_DIM)
@@ -660,13 +678,16 @@ func _refresh_build() -> void:
 	_refresh_add_button()
 
 
-func _make_row(index: int, it: ItemData, caption: String, col: Color) -> Control:
+func _make_row(index: int, it: ItemData) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	var cap := DarkRelay.label(caption, 12)
-	cap.custom_minimum_size = Vector2(50, 0)
-	cap.add_theme_color_override("font_color", col)
-	row.add_child(cap)
+	var role := OptionButton.new()
+	role.add_theme_font_size_override("font_size", 12)
+	for label in SavedBuilds.ROLE_LABELS.values():
+		role.add_item(label)
+	role.select(SavedBuilds.ROLE_LABELS.keys().find(_roles[it.id]))
+	role.item_selected.connect(_on_role_selected.bind(it.id))
+	row.add_child(role)
 	var icon := TextureRect.new()
 	icon.texture = it.icon
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -706,7 +727,7 @@ func save_build() -> void:
 	var relic := ""
 	if _relic_pick.selected > 0:
 		relic = _relics[_relic_pick.selected - 1].id
-	edit_index = SavedBuilds.save_build(id, SavedBuilds.make_path(build_name, build_ids, relic), edit_index)
+	edit_index = SavedBuilds.save_build(id, SavedBuilds.make_path(build_name, build_ids, relic, _roles), edit_index)
 	_fill_start_pick()
 	_select_saved(edit_index)
 	_status.text = "Saved. The shop lists it first (gold number) when you play %s." % data.display_name

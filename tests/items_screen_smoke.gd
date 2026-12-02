@@ -37,7 +37,7 @@ func _start() -> void:
 		_finish())
 	_remove_test_file()
 	SavedBuilds.file_path = TEST_FILE
-	SavedBuilds.reload()
+	SavedBuilds.reload_builds()
 	_run()
 
 
@@ -75,6 +75,13 @@ func _visible_tiles(screen: ItemsScreen) -> int:
 func _on_screen(c: Control) -> bool:
 	var view := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
 	return c.is_visible_in_tree() and view.encloses(c.get_global_rect())
+
+
+func _role_button(screen: ItemsScreen, id: String) -> OptionButton:
+	var index := screen.build_ids.find(id)
+	assert(index >= 0, "Missing item: %s" % id)
+	var row := screen._rows.get_child(index)
+	return row.get_child(0) as OptionButton
 
 
 func _run() -> void:
@@ -147,13 +154,12 @@ func _run() -> void:
 	var data: ChampionData = screen._champions[0]
 	screen._on_champion_picked(0)
 	var rec: Array = Shop.recommended_paths(data)
-	_check(screen.build_ids == SavedBuilds.normalize(ChampionBuilds.path_items(rec[0])), "%s starts from the first recommended path" % data.display_name)
+	_check(screen.build_ids == ChampionBuilds.path_items(rec[0]), "%s starts from the first recommended path" % data.display_name)
 	var other_boots: ItemData = null
 	for it in Shop.all_items():
 		if it.unique_group == "boots" and it.purchasable and not screen.build_ids.has(it.id):
 			other_boots = it
-	screen.build_ids = SavedBuilds.normalize(screen.build_ids + [other_boots.id])
-	screen._refresh_build()
+	screen.add_item(other_boots)
 	_check(screen._save.disabled and screen._problems.visible, "a second pair of boots blocks saving: %s" % screen._problems.text.replace("\n", " / "))
 	screen._remove(screen.build_ids.find(other_boots.id))
 	_check(not screen._save.disabled, "removing it allows saving again")
@@ -167,18 +173,20 @@ func _run() -> void:
 	screen.select_item(pick)
 	screen._d_add.pressed.emit()
 	_check(screen.build_ids[-1] == pick.id, "Add to build appends %s (replacing %s)" % [pick.display_name, last])
-	screen._move(screen.build_ids.size() - 1, -1)
-	_check(screen.build_ids[-2] == pick.id, "moving it up swaps it with the item before")
+	var core_index := screen.build_ids.find(rec[0]["core"][1][0])
+	var moved_id: String = screen.build_ids[core_index]
+	screen._move(core_index, -1)
+	_check(screen.build_ids[core_index - 1] == moved_id, "moving a core item up swaps it with the previous core item")
 	var start_id: String = screen.build_ids[0]
 	screen._move(1, -1)
-	_check(screen.build_ids[0] == start_id, "the starter stays first")
+	_check(screen.build_ids[1] == start_id, "starting purchases can be reordered")
 	screen._name.text = "Test build"
 	screen.save_build()
 	var saved := SavedBuilds.paths_for(data)
 	_check(saved.size() == 1 and saved[0].get("name") == "Test build" and saved[0].get("custom", false), "build saved for %s" % data.display_name)
 	var want: Array = screen.build_ids.duplicate()
 	_check(saved.size() == 1 and ChampionBuilds.path_items(saved[0]) == want, "saved items in buy order: %s" % ", ".join(want))
-	SavedBuilds.reload()
+	SavedBuilds.reload_builds()
 	_check(SavedBuilds.paths_for(data).size() == 1, "the build is read back from the save file")
 	_check(screen.edit_index == 0 and not screen._delete.disabled, "editing the saved build; Delete is available")
 
@@ -190,6 +198,49 @@ func _run() -> void:
 			var fits := _on_screen(screen._save) and _on_screen(screen._d_add) and _on_screen(screen._search)
 			_check(fits, "Save, Add to build and search fit at %dx%d" % [size.x, size.y])
 			get_viewport().get_texture().get_image().save_png(_shots.path_join("items_%dx%d.png" % [size.x, size.y]))
+
+	# Load the pre-dropdown file shape directly, then extend it through the editor.
+	var legacy := {"name": "Legacy", "custom": true, "start": ["iron_buckler", ""], "core": [["iron_edge", ""]], "flex": [["ruby_shard", ""]]}
+	var cfg := ConfigFile.new()
+	cfg.set_value(SavedBuilds.SECTION, SavedBuilds.champion_id(data), [legacy])
+	_check(cfg.save(TEST_FILE) == OK, "wrote a legacy save fixture")
+	SavedBuilds.reload_builds()
+	screen._on_champion_picked(0)
+	await _frames(2)
+	_check(screen.build_ids == ["iron_buckler", "iron_edge", "ruby_shard"] and
+			_role_button(screen, "ruby_shard").text == "Flex", "legacy save restores its Flex item")
+
+	screen.add_item(Shop.get_item("nanogel_injector"))
+	screen.add_item(Shop.get_item("nanogel_injector"))
+	screen.add_item(Shop.get_item("plasma_ampoule"))
+	for it in Shop.all_items():
+		if screen.build_ids.size() == 12:
+			break
+		if it.purchasable and it.active == null and it.tier != "starter" and it.unique_group == "" and not it.is_consumable():
+			screen.add_item(it)
+	_check(screen._rows.get_child_count() == screen.build_ids.size(), "build rows update in the same frame")
+	var fallback := SavedBuilds.make_path("Fallback", ["iron_edge"], "", {"iron_edge": "name"})
+	_check(fallback["core"] == [["iron_edge", ""]], "unknown role falls back to the item default")
+	_check(screen.build_ids.size() == 12 and not screen._save.disabled, "can add and save twelve items")
+	_check(screen._roles.values().count("core") == 3, "new items default to Core until three exist")
+	var dropdown := _role_button(screen, "iron_edge")
+	dropdown.select(2)
+	dropdown.item_selected.emit(2)
+	await _frames(2)
+	var potion := _role_button(screen, "plasma_ampoule")
+	potion.select(0)
+	potion.item_selected.emit(0)
+	screen._move(screen.build_ids.find("plasma_ampoule"), -1)
+	want = screen.build_ids.duplicate()
+	screen.save_build()
+	SavedBuilds.reload_builds()
+	screen._on_champion_picked(0)
+	await _frames(2)
+	var loaded: Dictionary = SavedBuilds.paths_for(data)[0]
+	_check(loaded["start"] == [["plasma_ampoule", ""], ["iron_buckler", ""]] and screen.build_ids.slice(0, 2) == ["plasma_ampoule", "iron_buckler"], "two Starting Buy items reload in chosen order")
+	_check(loaded["consumables"] == [["nanogel_injector", ""]] and _role_button(screen, "nanogel_injector").text == "Consumable", "consumable is listed once and reloads in its group")
+	_check(loaded["flex"].has(["iron_edge", ""]) and not loaded["core"].has(["iron_edge", ""]), "changed role saved in Flex")
+	_check(screen.build_ids == want and _role_button(screen, "iron_edge").text == "Flex", "long build reloads in buy order with its selected role")
 
 	var esc := InputEventAction.new()
 	esc.action = "main_menu"
@@ -214,10 +265,27 @@ func _run() -> void:
 		_finish()
 		return
 	var shop: ShopPanel = hud._shop
+	shop.visible = true
+	shop._search.text = "no_matching_item"
+	shop.apply_filters()
+	await _frames(3)
+	var catalog := shop._no_match.get_parent() as Control
+	_check(shop._no_match.visible and catalog.size.x >= ShopPanel.TILE_SIZE.x * 3, "catalog retains its width when search hides all tiles")
+	shop.clear_filters()
 	_check(shop._rec_paths.size() == rec.size() + 1, "shop lists the saved build plus %d recommended paths" % rec.size())
 	var got := []
 	for p in shop._rec_picks:
-		got.append((p["item"] as ItemData).id)
+		var id: String = p["item"].id
+		got.append(id)
+		var caption: String = p["button"].get_parent().get_child(0).text
+		var group := "Starting Buy"
+		if loaded["core"].has([id, ""]):
+			group = "Core"
+		elif loaded["flex"].has([id, ""]):
+			group = "Flex"
+		elif loaded["consumables"].has([id, ""]):
+			group = "Consumables"
+		_check(caption.begins_with(group), "%s is shown under %s" % [id, group])
 	_check(got == want, "shop shows the saved build first: %s" % ", ".join(got))
 	_check(shop._rec_path_buttons[0].has_theme_color_override("font_color"), "its path button is marked in gold")
 	var next := shop._suggested_next()

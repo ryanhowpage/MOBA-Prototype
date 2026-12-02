@@ -103,7 +103,7 @@ var _forge_texts: Array = []
 var _rec_paths: Array = []
 var _rec_index := 0
 var _rec_tag: Label
-var _rec_row: HBoxContainer
+var _rec_row: HFlowContainer
 var _rec_relic: Label
 var _rec_path_buttons: Array = []
 ## [{item, button}] for the picks of the shown path.
@@ -157,6 +157,7 @@ func _ready() -> void:
 	cat_scroll.custom_minimum_size = Vector2(TILE_SIZE.x * 3 + 12 + 12, 0)
 	body.add_child(cat_scroll)
 	var catalog := VBoxContainer.new()
+	catalog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	catalog.add_theme_constant_override("separation", 4)
 	cat_scroll.add_child(catalog)
 	_rec_box = VBoxContainer.new()
@@ -672,7 +673,7 @@ func _show_details() -> void:
 		_d_desc.text = selected.description.replace("its slot's key", key)
 	_d_desc.visible = selected.description != ""
 
-	# Consumables are never part of builds; the tree only adds noise there.
+	# Consumables have no recipe tree.
 	var root: ItemData = build_target if build_target != null else selected
 	var tree_shown := not root.is_consumable() and \
 			(not root.recipe.is_empty() or not Shop.builds_into(root.id).is_empty())
@@ -845,8 +846,8 @@ func _build_recommended(parent: VBoxContainer) -> void:
 	_rec_tag = _wrapped(13)
 	_rec_tag.add_theme_color_override("font_color", COL_DIM)
 	parent.add_child(_rec_tag)
-	_rec_row = HBoxContainer.new()
-	_rec_row.add_theme_constant_override("separation", 6)
+	_rec_row = HFlowContainer.new()
+	_rec_row.add_theme_constant_override("h_separation", 6)
 	parent.add_child(_rec_row)
 	_rec_relic = _wrapped(13)
 	_rec_relic.add_theme_color_override("font_color", COL_DIM)
@@ -863,15 +864,15 @@ func _show_path(index: int) -> void:
 	_rec_picks.clear()
 	var path: Dictionary = _rec_paths[_rec_index]
 	_rec_tag.text = "%s: %s" % [path.get("name", "Path %d" % (_rec_index + 1)), path.get("tag", "")]
-	if path.has("start"):
-		_add_pick("Start", path["start"], COL_DIM)
-	if path.has("boots"):
-		_add_pick("Boots", path["boots"], COL_DIM)
+	for pick in ChampionBuilds.starting_picks(path):
+		_add_pick("Starting Buy", pick, COL_DIM)
 	var core: Array = path.get("core", [])
 	for i in core.size():
 		_add_pick("Core %d" % (i + 1), core[i], COL_DIM)
 	for pick in path.get("flex", []):
 		_add_pick("Flex", pick, COL_FLEX)
+	for pick in path.get("consumables", []):
+		_add_pick("Consumables", pick, COL_DIM)
 	_rec_relic.text = ""
 	if path.has("relic"):
 		var relic_path := "res://data/relics/%s.tres" % path["relic"][0]
@@ -917,5 +918,7 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 ## the champion has no recommended paths.
 func _suggested_next() -> ItemData:
 	if not _rec_paths.is_empty():
-		return Shop.next_in_build(champ, ChampionBuilds.path_items(_rec_paths[_rec_index]))
+		var path: Dictionary = _rec_paths[_rec_index]
+		var custom: bool = path.get("custom", false)
+		return Shop.next_in_build(champ, ChampionBuilds.path_items(path, custom), custom)
 	return Shop.next_build_target(champ)
