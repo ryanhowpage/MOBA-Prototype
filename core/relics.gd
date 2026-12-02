@@ -131,7 +131,7 @@ static func on_attack(champ, target) -> void:
 	var best = null
 	var best_d := r.radius
 	for e in Game.enemies_of(champ.team):
-		if e == target or not e.alive or e.is_structure or e.is_ward:
+		if e == target or not e.alive or not e.is_proc_target():
 			continue
 		var off: Vector3 = e.global_position - target.global_position
 		off.y = 0.0
