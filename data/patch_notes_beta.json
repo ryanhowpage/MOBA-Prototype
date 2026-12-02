@@ -2,6 +2,14 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{
+			"date": "2026-12-02",
+			"title": "Salvage Claw: shorter cooldown",
+			"notes": [
+				"Salvage Claw's cooldown is now 70 s, down from 90 s (about 22% shorter). Damage, range and the heal are unchanged.",
+				"Its tooltip and the spell picker show the new cooldown."
+			]
+		},
+		{
 			"date": "2026-12-01",
 			"title": "Shear's new ultimate: Molten Breach",
 			"notes": [
