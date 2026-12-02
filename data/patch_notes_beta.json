@@ -27,7 +27,7 @@
 				"Strafe's Pin Down on a target Monolith slowed or stunned deals 60 + 8 per level extra kinetic damage, every 8 s."
 			]
 		},
-		{"date": "2026-12-02", "title": "Replay clock", "notes": ["The elapsed time now stops at the end of the recording."]},
+		{"date": "2026-12-02", "title": "Bug fix: replay clock", "notes": ["Fix: the elapsed time now stops at the end of the recording."]},
 		{
 			"date": "2026-12-02",
 			"title": "Bivouac bonds: Base Camp (Capcom), Patch Kit (Drydock), First Night (Astronaut)",
