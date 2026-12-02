@@ -2833,6 +2833,7 @@ func _release_attack(t) -> void:
 		last_attack_target = t
 		last_attack_at = Game.match_time
 	if not t.is_proc_target(true):
+		strafe_gun = ""
 		_deliver_attack(t, attack_damage, false, [], false, false)
 		if model != null:
 			model.on_attack()

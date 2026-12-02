@@ -145,7 +145,9 @@ static func enabled() -> bool:
 static func is_hostile(team: int) -> bool:
 	var v := viewer_team
 	if v < 0:
-		v = Game.player.team if Game.player != null and is_instance_valid(Game.player) else Game.TEAM_BLUE
+		v = Game.viewer_team()
+		if v < 0:
+			v = Game.TEAM_BLUE
 	return team != v
 
 
@@ -271,7 +273,7 @@ static func cast(ev: Dictionary) -> void:
 		"anchor":
 			# The drill bites: a column punching down and a crack ring.
 			pillar(root, Vector3.ZERO, rec.accent, 3.0, 0.5, maxf(float(ev.get("dl", 0.5)), 0.4))
-		"slip", "mark_step", "rail_slide":
+		"slip", "mark_step", "rail_slide", "slide_step":
 			# Slip, Step and Rail Slide: dashes with their Voyager's trail.
 			dash_trail(u, rec)
 		"nightfall":
