@@ -484,7 +484,7 @@ func note_assist(src) -> void:
 
 ## Records that `src` just stunned or slowed this unit for `duration`.
 func mark_cc(src, duration: float, was_stun: bool) -> void:
-	if not is_proc_target() or src == null or duration <= 0.0:
+	if not alive or in_stasis() or cc_immune_time > 0.0 or not is_proc_target() or src == null or duration <= 0.0:
 		return
 	if is_instance_valid(src) and src.team != team:
 		note_assist(src)
@@ -821,6 +821,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:
 			note_assist(source.owner_champ if source.is_pet else source)
+	elif is_champion and dealt > 0.0 and source is Decoy and is_instance_valid(source) and source.team != team \
+			and source.maker != null and is_instance_valid(source.maker):
+		# A Mirage decoy's hits earn Mirage the assist.
+		note_assist(source.maker)
 	_on_damaged(dmg, source)
 	if src != null:
 		src._on_damage_dealt(self, dealt, kind)
@@ -1126,6 +1130,7 @@ func apply_leash(src, duration: float, max_dist: float, stun: float) -> void:
 	leash_time = duration
 	leash_range = max_dist
 	leash_stun = stun
+	mark_cc(src, duration, false)
 
 
 func is_leashed() -> bool:

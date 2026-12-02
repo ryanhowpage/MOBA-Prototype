@@ -45,7 +45,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if Game.synergies != null and target.is_proc_target(true):
-		Game.synergies.on_ability_hit(src, target)
+		Game.synergies.on_ability_hit(src, target, a)
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
 	var control_leap := a != null and a.leap_seconds > 0.0 and not a.deals_damage()
@@ -78,7 +78,10 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a)
 	if a != null and target != null and is_instance_valid(target):
-		if a.stun_duration > 0.0:
+		if a.dash_punish_stun > 0.0 and target.dashed_within(a.dash_punish_window):
+			if target.alive and not target.in_stasis() and target.cc_immune_time <= 0.0:
+				target.mark_cc(src, a.dash_punish_stun, true)
+		elif a.stun_duration > 0.0:
 			target.mark_cc(src, a.stun_duration, true)
 		elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
 			target.mark_cc(src, a.slow_duration, false)
@@ -649,6 +652,31 @@ static func cast_direction(caster, point: Vector3) -> Vector3:
 	return dir.normalized()
 
 
+## True if `u` can't finish a wind-up now: dead, gone, stunned, silenced,
+## knocked or in stasis (the same checks as ConeEffect's wind-up).
+static func windup_broken(u) -> bool:
+	return not is_instance_valid(u) or not u.is_inside_tree() or not u.alive or u.is_stunned() \
+			or u.is_silenced() or u.in_stasis() or u.knocked
+
+
+## Watches `u` every frame until the wind-up ends and returns a one-item
+## array whose value turns true if it was ever interrupted (windup_broken),
+## so a short stun or knock inside the wind-up still cancels it.
+static func watch_windup(u) -> Array:
+	var broken := [false]
+	if not is_instance_valid(u) or not u.is_inside_tree():
+		broken[0] = true
+		return broken
+	var tree: SceneTree = u.get_tree()
+	var check := func() -> void:
+		if windup_broken(u):
+			broken[0] = true
+	tree.process_frame.connect(check)
+	# Long enough for any wind-up; the check is cheap and stops itself.
+	tree.create_timer(2.0, false).timeout.connect(func(): tree.process_frame.disconnect(check))
+	return broken
+
+
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	if caster.get("zerus") != null and caster.zerus.cast(caster, a, point):
 		return
@@ -664,8 +692,9 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"skillshot":
 			if a.projectile_windup > 0.0:
 				var world = Game.world
+				var broken := watch_windup(caster)
 				caster.get_tree().create_timer(a.projectile_windup, false).timeout.connect(func():
-					if is_instance_valid(caster) and caster.alive and is_instance_valid(world) and Game.world == world:
+					if not broken[0] and not windup_broken(caster) and is_instance_valid(world) and Game.world == world:
 						_fire_projectiles(caster, a, caster.global_position, dir))
 			else:
 				_fire_projectiles(caster, a, origin, dir)

@@ -254,7 +254,8 @@ func _check_match() -> void:
 	_place(hush, Vector3(4, 0, -8))
 	hush.last_dash_at = Game.match_time
 	var q: AbilityData = crucible.abilities["E"]
-	AbilityRunner.apply_on_hit(hush, q)
+	AbilityRunner.hit(crucible, hush, 0, q)
+	_check(hush.cc_by == crucible and hush.cc_was_stun, "Quench credits the dash punishment as a stun")
 	_check(hush.stun_time > 0.0, "Quench stuns a target that just dashed (%.2f s)" % hush.stun_time)
 	_reset(hush)
 	AbilityRunner.apply_on_hit(hush, q)

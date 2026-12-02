@@ -12,9 +12,9 @@ const COL_SHAPE := Color(DarkRelay.UI_LINE, 0.22)
 const COL_EDGE := Color(DarkRelay.UI_LINE, 0.9)
 
 ## Kinds drawn as a strip from the Voyager out to cast_range.
-const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink"]
+const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram"]
 ## Kinds that hit around the Voyager (radius, or ally_radius for team buffs).
-const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal"]
+const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal", "midnight"]
 
 var champ = null
 var ability: AbilityData = null
@@ -46,6 +46,8 @@ func _build() -> void:
 	var a := ability
 	if a == null:
 		return
+	if a.kind in ["hot_mags", "twin_overclock", "empower"]:
+		return
 	var reach := a.cast_range
 	if reach > 0.0 and not a.kind in SELF_KINDS:
 		add_child(_ring(reach, COL_RANGE, 0.05))
@@ -55,6 +57,8 @@ func _build() -> void:
 		_shape.add_child(_fan(reach, a.cone_angle))
 	elif a.kind in LINE_KINDS or a.rectangle_width > 0.0:
 		var w := a.rectangle_width if a.rectangle_width > 0.0 else maxf(a.width, 0.4)
+		if a.kind == "ram":
+			w = a.radius * 2.0
 		var strip := _plane(Vector2(w, reach))
 		strip.position = Vector3(0, 0, reach * 0.5)
 		_shape.add_child(strip)

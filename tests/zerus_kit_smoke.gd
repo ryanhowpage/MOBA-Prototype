@@ -18,6 +18,10 @@ func _ready() -> void:
 	Game.world = self
 	var c := Champion.new()
 	c.apply_data(load("res://data/zerus.tres"), Game.TEAM_BLUE)
+	var bank_text := AbilityText.effect(c.data.abilities[0])
+	var crystal_text := AbilityText.effect(c.data.abilities[2].form_variant)
+	check("20%" in bank_text and "Residue" in bank_text, "Dust Bank describes its slow and Residue")
+	check("60%" in crystal_text and "Phase Change" in crystal_text, "Crystallize describes its refund")
 	add_child(c)
 	var t := Champion.new()
 	t.apply_data(load("res://data/glass.tres"), Game.TEAM_RED)

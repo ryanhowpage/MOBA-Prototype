@@ -1603,6 +1603,9 @@ func _describe(u) -> Dictionary:
 		d.kind = "fountain_turret"
 	elif u is Tower:
 		d.kind = "tower"
+		if u.is_recaptured:
+			# Brought back at a ruin: not counted in the top bar's tower pips.
+			d.recaptured = true
 	elif u is CoreStructure:
 		d.kind = "core"
 	elif u is SalvageDrone:
@@ -1633,6 +1636,12 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 		d.radius = u.shelter_radius
 		d.life = u.remaining
+	elif u is SignalBeacon:
+		# A planted Signal Cell: its mast, and its team's 16 m fog reveal.
+		d.kind = "beacon"
+		d.life = u.life
+		d.sight = u.sight_radius
+		d.max_hp = u.max_hp
 	elif u is NullBuoy:
 		d.kind = "null_buoy"
 		d.sight = u.sight_radius
@@ -2044,6 +2053,12 @@ func _collect_effects() -> Array:
 			fx = {"k": "area", "x": pos.x, "z": pos.z, "r": n.radius,
 				"delay": maxf(0.0, n.delay - n._time), "stun": stuns, "st": n.fx_style}
 			fx["team"] = team
+			# Its rim (hazard dashes for silences and other hard CC, dots for
+			# slows), so clients draw what it does. Additive: older clients
+			# fall back to "stun".
+			var area_rim: int = AbilityFx.rim_for(n.ability)[1]
+			if area_rim != 0:
+				fx["rim"] = area_rim
 			if n.ability != null and n.ability.inner_radius > 0.0:
 				fx["ir"] = n.ability.inner_radius
 			if n.warning_lead > 0.0:
@@ -2064,6 +2079,9 @@ func _collect_effects() -> Array:
 			fx = {"k": "field", "team": team, "x": pos.x, "z": pos.z, "r": n.ability.radius,
 				"delay": maxf(0.0, n.ability.delay - n._time),
 				"dur": n.ability.duration, "st": n.fx_style}
+			var field_rim: int = AbilityFx.rim_for(n.ability)[1]
+			if field_rim != 0:
+				fx["rim"] = field_rim
 		elif n is Construct:
 			team = n.team
 			fx = {"k": "cons", "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
@@ -2074,6 +2092,9 @@ func _collect_effects() -> Array:
 			if n.kind in ["wall", "ring", "star", "fence"]:
 				# Built things show to both teams (counterplay).
 				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
+				continue
+			if is_instance_valid(n.target):
+				out.append({"team": team, "x": pos.x, "z": pos.z, "unit": n.target, "fx": fx})
 				continue
 		elif n is Pickup:
 			# Crates and debris: drawn by a visual_only Pickup on the client,
@@ -2098,7 +2119,7 @@ func _collect_effects() -> Array:
 			# Photon's mirrors show to both teams (counterplay); a refresh
 			# re-sends the same id and the client restarts its copy.
 			fx = {"k": "mirror", "team": n.team, "x": pos.x, "z": pos.z, "id": n.mirror_id,
-				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster)}
+				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster), "ev": n.evicted_ids}
 			out.append({"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
 			continue
 		elif n is LightBeam:
@@ -2645,8 +2666,10 @@ func rpc_lobby_settings(map: String, size: int) -> void:
 	if peer_id == 0 or phase != PHASE_LOBBY:
 		return
 	if apply_lobby_settings(map, size):
-		var text := "%s changed the next match to %dv%d on %s" % [_sender_name(peer_id),
-			seats_per_team(), seats_per_team(), MatchSetup.map_title(current_map())]
+		var n := seats_per_team()
+		var size_text := ("%dv%dv%d" % [n, n, n]) if team_count() == 3 else ("%dv%d" % [n, n])
+		var text := "%s changed the next match to %s on %s" % [_sender_name(peer_id),
+			size_text, MatchSetup.map_title(current_map())]
 		for id in _peers:
 			_notice.rpc_id(id, text, DarkRelay.UI_LINE)
 
