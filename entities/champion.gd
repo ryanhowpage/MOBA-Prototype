@@ -2434,7 +2434,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 			var hits := 0
 			var center := global_position
 			if target != null and is_instance_valid(target) and target.team != team:
-				hits = 1
+				# A Shelter Dome only takes damage: it never counts toward the heal.
+				hits = 1 if target.is_proc_target() else 0
 				center = target.global_position
 			for e in Game.enemies_of(team):
 				if e == target or not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
@@ -2442,7 +2443,8 @@ func _fire_passive(p: PassiveData, target) -> void:
 				if Game.flat_dist(center, e.global_position) > p.radius + e.radius:
 					continue
 				e.take_damage(attack_damage, self, attack_damage_type)
-				hits += 1
+				if e.is_proc_target():
+					hits += 1
 			if hits > 0:
 				heal(amt * hits, self)
 		"chain_shock":
@@ -3930,7 +3932,7 @@ func _bounce_target(from: Vector3, r: float, skip: Array):
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(team):
-		if skip.has(e) or not e.alive or not e.targetable or e.is_structure or e.is_ward:
+		if skip.has(e) or not e.alive or not e.targetable or not e.is_proc_target():
 			continue
 		var d := Game.flat_dist(from, e.global_position)
 		if d > r + e.radius:
