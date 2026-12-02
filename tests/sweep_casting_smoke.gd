@@ -82,6 +82,8 @@ func _start_match(blue: Array, red: Array) -> void:
 func _run() -> void:
 	await _start_match([load("res://data/shear.tres")], [load("res://data/glass.tres")])
 	await _check_kill_reset_proc()
+	await _start_match([load("res://data/meridian.tres")], [load("res://data/glass.tres")])
+	await _check_grounded_recast()
 
 
 ## N22: a kill landed by Molten Edge, procced by Molten Breach's own hit,
@@ -111,3 +113,44 @@ func _check_kill_reset_proc() -> void:
 	_check(shear.cooldowns["R"] == 0.0, "Molten Breach's cooldown is refreshed (%.1f s left)" % shear.cooldowns["R"])
 	if not glass.alive:
 		glass.revive_now()
+
+
+## N29: Grounded blocks moving recasts without spending them, and a Grounded
+## Waypoint recast leaves the Waypoint standing.
+func _check_grounded_recast() -> void:
+	print("\n== Grounded blocks moving recasts")
+	var mer = _champ(Game.TEAM_BLUE, "meridian.tres")
+	_check(mer != null, "Meridian spawned")
+	if mer == null:
+		return
+	var spot := Vector3(-4, 0, 9)
+	_place(mer, spot)
+	mer.mana = mer.max_mana
+	mer.cooldowns["W"] = 0.0
+	_check(mer.cast("W", spot + Vector3(3, 0, 0)), "Waypoint placed")
+	await _frames()
+	var wp = mer._waypoint
+	_check(wp != null and is_instance_valid(wp), "the Waypoint exists")
+	_place(mer, spot + Vector3(0, 0, 6))
+	mer.apply_grounded(1.0)
+	_check(not mer.cast("W", spot), "a Grounded Meridian can't recast Waypoint")
+	await _frames()
+	_check(is_instance_valid(wp) and not wp.is_queued_for_deletion() and mer._waypoint == wp, "the Waypoint is still there")
+	_check(mer._recast_until.get("W", 0.0) > Game.match_time, "the recast window stays open")
+	_check(Game.flat_dist(mer.global_position, spot + Vector3(0, 0, 6)) < 0.5, "Meridian did not move")
+	mer.grounded_time = 0.0
+	_check(mer.cast("W", spot), "the recast works once Grounded ends")
+	await _frames()
+	_check(Game.flat_dist(mer.global_position, wp.global_position if is_instance_valid(wp) else spot + Vector3(3, 0, 0)) < 1.0, "Meridian jumps to the Waypoint")
+	for kind in ["engage_dash", "reform", "pet_heel"]:
+		var a: AbilityData = mer.abilities["Q"].duplicate()
+		a.kind = kind
+		var real: AbilityData = mer.abilities["Q"]
+		mer.abilities["Q"] = a
+		mer._recast_until["Q"] = Game.match_time + 3.0
+		mer.apply_grounded(1.0)
+		_check(not mer.can_cast("Q"), "Grounded blocks a %s recast" % kind)
+		mer.grounded_time = 0.0
+		_check(mer.can_cast("Q"), "the %s recast is ready again after Grounded" % kind)
+		mer._recast_until.erase("Q")
+		mer.abilities["Q"] = real

@@ -1585,6 +1585,9 @@ static func line_burst_damage(caster, a: AbilityData) -> float:
 
 ## Waypoint recast: blinks the caster to its marker (once) and takes it down.
 static func jump_to_waypoint(caster, a: AbilityData) -> void:
+	# Grounded: no jump, and the marker stays for a later recast.
+	if caster.has_method("is_grounded") and caster.is_grounded():
+		return
 	var wp = caster.get("_waypoint")
 	caster.set("_waypoint", null)
 	if wp == null or not is_instance_valid(wp) or wp.is_queued_for_deletion():
@@ -1592,8 +1595,6 @@ static func jump_to_waypoint(caster, a: AbilityData) -> void:
 	var origin: Vector3 = caster.global_position
 	var dest: Vector3 = wp.global_position
 	wp.queue_free()
-	if caster.has_method("is_grounded") and caster.is_grounded():
-		return
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	caster.global_position = Vector3(dest.x, origin.y, dest.z)
