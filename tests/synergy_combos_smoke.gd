@@ -176,6 +176,12 @@ func _one(setup: MatchSetup, s: SynergyData) -> void:
 	var fired := []
 	var cb := func(bd, _who, _tg, dmg): if bd == bond: fired.append(dmg)
 	syn.combo_fired.connect(cb)
+	if s.display_name == "Pinned For The Kill":
+		t.mark_cc(a, 4.0, true)
+		var lance := Shop.get_item("ion_lance").active
+		AbilityRunner.hit(b, t, AbilityRunner.scaled_damage(b, lance), lance)
+		_check(fired.is_empty(), "an item hit cannot trigger Pinned For The Kill")
+		fired.clear()
 	var hit_by := ""
 	for k in ["Q", "W", "E", "R"]:
 		if not b.abilities.has(k):
