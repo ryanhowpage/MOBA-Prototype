@@ -28,6 +28,7 @@ func _ready() -> void:
 	for k in ["Q","W","E"]:
 		c.ranks[k] = 1
 		c._refresh_ability(k)
+	check_bot_crystallize(c, t)
 	c.mana = 900
 	check(c.cast("Q", t.position), "place Dust Bank")
 	Game.match_time += 0.5
@@ -211,6 +212,51 @@ func _ready() -> void:
 	creep.free()
 	print("Zerus failures: ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func check_bot_crystallize(c: Champion, target: Champion) -> void:
+	var original_hp := target.hp
+	target.hp = 1
+	c.cooldowns.Q = 5
+	c.cooldowns.W = 5
+	check(not c.zerus.bot_cast(c, target), "bot holds Phase Change against an unmarked low-health Voyager")
+	c.zerus.change_form(c, "condensed")
+	c.cooldowns.Q = 5
+	c.cooldowns.W = 5
+	check(not c.zerus.bot_cast(c, target) and c.cooldowns.E == 0, "bot holds Crystallize with no Residue nearby")
+	var crystal: AbilityData = c.abilities.E
+	c.zerus.add_mark(c, target, crystal.shell_min_stacks)
+	var original_position := target.position
+	target.position = c.position + Vector3.RIGHT * (crystal.radius + 0.1)
+	check(not c.zerus.bot_cast(c, target), "bot holds Crystallize when the lethal target is outside its radius")
+	target.position = original_position
+	check(c.zerus.bot_cast(c, target) and c.cooldowns.E > 0, "bot casts Crystallize on a lethal marked target in range")
+	c.zerus.pending.clear()
+	c.cooldowns.E = 0
+	target.hp = original_hp
+	c.zerus.add_mark(c, target, 4)
+	var creep := Minion.new()
+	creep.configure("melee", target.team)
+	add_child(creep)
+	creep.position = target.position
+	c.zerus.add_mark(c, creep, 4)
+	check(not c.zerus.bot_cast(c, target), "a marked minion does not count as a second Voyager")
+	var second := Champion.new()
+	second.apply_data(target.data, target.team)
+	add_child(second)
+	second.position = target.position
+	c.zerus.add_mark(c, second, 4)
+	check(c.zerus.bot_cast(c, target) and c.cooldowns.E > 0, "bot casts on two heavily marked Voyagers")
+	c.zerus.pending.clear()
+	c.zerus.marks.clear()
+	creep.free()
+	second.free()
+	c.cooldowns.E = 0
+	c.cooldowns.Q = 0
+	c.cooldowns.W = 0
+	c.zerus.change_form(c, "shroud")
+	c.cooldowns.Q = 0
+	c.cooldowns.W = 0
 
 
 func shatter_now(c: Champion, target: Champion, n: int) -> void:
