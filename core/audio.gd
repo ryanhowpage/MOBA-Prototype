@@ -367,6 +367,26 @@ func champion_sound(champ, slot: String) -> String:
 	return name if _sfx(name) != null else ""
 
 
+## Form Voyagers (Zerus): the sound slot for `slot` in the unit's current
+## form. Zerus's `zerus_form` is "shroud" or "condensed" (online puppets
+## carry it too). In Condensed Form q/w/e play cq/cw/ce and the basic attack
+## plays attack_condensed; R plays r_condense or r_release by the form Zerus
+## is switching INTO, so the form must be set before the cast fx fires.
+## Shroud Form and every other Voyager keep the plain slot.
+func form_slot(unit, slot: String) -> String:
+	if unit == null or not is_instance_valid(unit) or not ("zerus_form" in unit):
+		return slot
+	var condensed := str(unit.get("zerus_form")) == "condensed"
+	match slot:
+		"q", "w", "e":
+			return "c" + slot if condensed else slot
+		"r":
+			return "r_condense" if condensed else "r_release"
+		"attack":
+			return "attack_condensed" if condensed else slot
+	return slot
+
+
 ## A jungle creature's own sound for `slot` ("attack", "hit", "aggro",
 ## "death", "spawn", ...), or "" if it has none (the caller falls back to
 ## the generic sound): the Relay Prime camps' "monsters/<model>_<slot>"
@@ -622,7 +642,7 @@ func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
 func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
-	var own := champion_sound(unit, key.to_lower())
+	var own := champion_sound(unit, form_slot(unit, key.to_lower()))
 	if own == "champions/monolith_w":
 		play_at(champion_sound(unit, "w_speed"), pos)
 	if own != "":
@@ -727,7 +747,9 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1) 
 		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
 	else:
 		var generic := "attack_ranged" if ranged else "attack_melee"
-		var own := champion_sound(unit, "attack")
+		var own := champion_sound(unit, form_slot(unit, "attack"))
+		if own == "":
+			own = champion_sound(unit, "attack")
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
 
 
