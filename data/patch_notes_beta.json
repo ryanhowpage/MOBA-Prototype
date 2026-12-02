@@ -11,6 +11,14 @@
 		},
 		{
 			"date": "2026-12-02",
+			"title": "Wane: longer, faster Lightless Bolt",
+			"notes": [
+				"Lightless Bolt (Q) reaches 13.5 m, up from 10 m, and flies at 22.5 m/s, up from 20 m/s. Damage, cooldown, mana cost and width are unchanged, and the tooltip shows the new range and speed.",
+				"Wane bots use the longer range when they aim Lightless Bolt."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Corvid: move during Scatter",
 			"notes": [
 				"Fix: Corvid can move again while Scatter (W) is up. Move orders were ignored while she was scattered, so she stood still; now the flock follows your clicks at Scatter's bonus move speed. She still can't attack, cast or be targeted while scattered."
