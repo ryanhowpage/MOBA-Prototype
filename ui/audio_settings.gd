@@ -35,6 +35,10 @@ var _leave_match: Button
 var _camera_boxes := {}
 ## Settings > Camera "Portrait Position" dropdown (Display.PORTRAIT_PLACES).
 var _portrait_place: OptionButton
+## Holds the whole list so it scrolls in short windows (1280x720).
+var _scroll: ScrollContainer
+## Space kept free above and below the panel, in pixels.
+const SCREEN_MARGIN := 16.0
 
 
 func _ready() -> void:
@@ -45,6 +49,9 @@ func _ready() -> void:
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.custom_minimum_size = Vector2(360, 0)
 	add_child(_panel)
+	get_viewport().size_changed.connect(func() -> void:
+		if _panel.visible:
+			_fit())
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -52,7 +59,11 @@ func _ready() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 16)
 	margin.add_child(box)
-	_panel.add_child(margin)
+	# The list is taller than a 720p window: scroll it when it doesn't fit.
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.add_child(margin)
+	_panel.add_child(_scroll)
 
 	var title := Label.new()
 	title.text = "SETTINGS"
@@ -293,12 +304,24 @@ func set_open(open: bool) -> void:
 		_match_row.visible = scene != null
 		if scene != null:
 			_leave_match.tooltip_text = scene.leave_note()
-		# Center it on the screen (anchors alone keep its top-left corner there).
-		_panel.reset_size()
-		_panel.position = (_panel.get_viewport_rect().size - _panel.size) * 0.5
+		_fit()
 	else:
 		Audio.save_settings()
 	Audio.play_ui("ui_open" if open else "ui_close")
+
+
+## Sizes the scroll box to the list, capped to the window height, and
+## centers the panel on the screen (anchors alone keep its top-left corner there).
+func _fit() -> void:
+	var view := _panel.get_viewport_rect().size
+	var content := _scroll.get_child(0) as Control
+	var want := content.get_combined_minimum_size()
+	var frame := _panel.get_combined_minimum_size() - _scroll.get_combined_minimum_size()
+	var room := maxf(view.y - 2.0 * SCREEN_MARGIN - frame.y, 120.0)
+	var bar := _scroll.get_v_scroll_bar().get_combined_minimum_size().x if want.y > room else 0.0
+	_scroll.custom_minimum_size = Vector2(want.x + bar, minf(want.y, room))
+	_panel.reset_size()
+	_panel.position = (view - _panel.size) * 0.5
 
 
 func _unhandled_input(event: InputEvent) -> void:
