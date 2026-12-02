@@ -109,6 +109,8 @@ func _check_code() -> void:
 				body = line.substr(line.find("set_item_text("))
 			else:
 				var eq := line.find(".text = ")
+				if eq < 0:
+					eq = line.find(".text += ")
 				if eq > 0:
 					var lhs := line.substr(0, eq).lstrip("(")
 					lhs = lhs.get_slice(".", lhs.get_slice_count(".") - 1) if lhs.contains(".") else lhs
