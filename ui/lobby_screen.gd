@@ -525,6 +525,7 @@ func _draw_settings() -> void:
 	var teams: int = net.lobby.get("team_count", 2)
 	for i in _size_pick.item_count:
 		var n: int = _size_pick.get_item_metadata(i)
+		_size_pick.set_item_text(i, MatchSetup.size_label(n, map))
 		if n == size:
 			_size_pick.select(i)
 		# Too small for everyone in the lobby, or too big for the map.
@@ -626,7 +627,8 @@ func _refresh() -> void:
 	var l := net.lobby
 	var drafting := phase == DedicatedServer.PHASE_DRAFT and not net.draft_state.is_empty()
 	var size: int = l.get("team_size", 0)
-	_title.text = ("Voyager draft  ·  %dv%d  ·  %s" if drafting else "Lobby  ·  %dv%d  ·  %s") % [size, size, MatchSetup.map_name(size, str(l.get("map", "")))]
+	var map_id := str(l.get("map", ""))
+	_title.text = ("Voyager draft  ·  %s  ·  %s" if drafting else "Lobby  ·  %s  ·  %s") % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
 	_draw_settings()
 	_draw_comp()
 	_grid.get_parent().get_parent().visible = drafting
