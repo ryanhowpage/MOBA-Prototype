@@ -44,6 +44,25 @@ func _run() -> void:
 		if str(main[i - 1]["date"]) < str(main[i]["date"]):
 			_check(false, "entries are newest first")
 			break
+	# Same-day entries without "pr" or "order" keep the order they were
+	# written in (sort_custom alone isn't stable).
+	var tmp := "user://patch_notes_sort_test.json"
+	var written := []
+	for i in 40:
+		written.append({"date": "2026-12-02", "title": "Entry %d" % i})
+	written.append({"date": "2026-12-03", "title": "Newest"})
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"entries": written}))
+	f.close()
+	var got := PatchNotesScreen.load_entries(tmp)
+	var titles := []
+	for e in got:
+		titles.append(e["title"])
+	var want := ["Newest"]
+	for i in 40:
+		want.append("Entry %d" % i)
+	_check(titles == want, "same-day entries keep their written order")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 	_check(PatchNotesScreen.nice_date("2026-11-29") == "November 29, 2026", "dates read as November 29, 2026")
 
 	get_tree().change_scene_to_file("res://menu.tscn")
