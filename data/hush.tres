@@ -45,7 +45,13 @@ display_name = "Signal Jump"
 kind = "blink"
 cooldown = 18.0
 mana_cost = 40.0
-damage = 0.0
+damage = 50.0
+damage_per_rank = 25.0
+ap_ratio = 0.4
+damage_type = "energy"
+blink_land_hit = true
+land_hit_radius = 3.0
+takedown_reset_window = 3.0
 cast_range = 6.0
 cooldown_per_rank = -2.0
 
@@ -127,9 +133,9 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Echo Spike"
-description = "Hitting a Voyager with Feedback Spike gives back half its cooldown."
-ability_mods = {"Q": {"refund_on_hit": 0.5}}
+display_name = "Long Feedback"
+description = "Feedback Spike flies 2 m farther."
+ability_mods = {"Q": {"cast_range": 2.0, "strict_shot_range": true}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -166,7 +172,7 @@ title = "Static listener"
 faction = "Halcyon"
 lore = "Monitored the relay chatter until the static started whispering back. Hush hides it from the station and slips away during shifts to follow the voice toward the reactors, and it is getting louder."
 backstory = "Hush monitored the relay chatter for Halcyon, listening for distress calls and Kestrel traffic. During the Darkening, every channel went silent for twelve hours except one, and Hush listened to it the whole time. The static was whispering. When the buoys came back on, it did not stop.\n\nHush hides it from the station and slips away during shifts to follow the voice toward the reactors, and it is getting louder. Hush is one of the Nebula-Touched: able to cut a target off from everyone else and leave them alone in the dark. Sable hunts the gaps between the dock lights with Hush, and suspects. Wane knows, and is the only one Hush talks to about it."
-description = "Pick-off assassin. Feedback Spike and Dead Air hit much harder on anyone standing alone; Dead Air silences, Signal Jump repositions, and Dropout dives a target and blinds them."
+description = "Pick-off assassin. Feedback Spike and Dead Air hit much harder on anyone standing alone; Dead Air silences, Signal Jump strikes the nearest enemy on landing and resets on a quick takedown, and Dropout dives a target and blinds them."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.5
