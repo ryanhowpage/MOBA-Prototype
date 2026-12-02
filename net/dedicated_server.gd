@@ -810,7 +810,7 @@ func _server_tick(delta: float) -> void:
 				_send(peer_id, &"_roster", [srd])
 				_tally("roster", srd)
 			if not props.is_empty():
-				_send(peer_id, &"_props", [props])
+				_send(peer_id, &"_props", [_props_for_watcher(sp, props)])
 		if not watch.is_empty():
 			_send(peer_id, &"_watch", [watch])
 	_stats_left -= delta
@@ -1890,6 +1890,18 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 	return out
 
 
+## `props` for a spectator or the recorder: every team's field samples, each
+## with its team (sent while there are any, and once more when the last goes).
+func _props_for_watcher(sp: Dictionary, props: Dictionary) -> Dictionary:
+	var smp := FieldSample.positions_all()
+	if smp.is_empty() and not sp.get("had_samples", false):
+		return props
+	sp["had_samples"] = not smp.is_empty()
+	var out := props.duplicate()
+	out["samples"] = smp
+	return out
+
+
 func _notice_all(text: String, color: Color) -> void:
 	for peer_id in _peers:
 		if _peers[peer_id].champ != null:
@@ -2035,7 +2047,9 @@ func _collect_effects() -> Array:
 		var pos: Vector3 = n.global_position
 		var fx := {}
 		var team := -1
-		if n is Projectile or n is Skillshot:
+		if n is Projectile or n is Skillshot or n is SignalHop:
+			# Re-described each tick until each player has seen it once, so a
+			# shot fired from fog still shows as it flies into sight.
 			_live_shots.append({"node": n, "sent": {}})
 			continue
 		elif n is AreaEffect:
@@ -2120,11 +2134,6 @@ func _collect_effects() -> Array:
 			team = n.team
 			fx = {"k": "tangle", "team": team, "src": _id_of(n.caster), "dst": _id_of(n.target),
 				"dur": n.time_left(), "st": n.fx_style}
-		elif n is SignalHop:
-			# Cadence's Carrier hops and Orrery's planet shots.
-			team = n.team
-			fx = {"k": "hop", "team": team, "x": pos.x, "y": pos.y, "z": pos.z, "dst": _id_of(n.target),
-				"speed": n.speed, "st": n.fx_style, "heal": n.mode == "heal"}
 		elif n is PlanetOrbiter:
 			# Orrery's planets, on whoever carries them.
 			team = n.team
@@ -2239,6 +2248,16 @@ func _shot_effect(n) -> Dictionary:
 		if n.splash_radius > 0.0:
 			proj["spl"] = n.splash_radius
 		return {"team": team, "x": pos.x, "z": pos.z, "fx": proj}
+	if n is SignalHop:
+		# Homing hops (Beepis's Long Haul, Cadence's Carrier, Orrery's planet
+		# shots): seen where the bolt is now or on the unit it flies at, so
+		# a slug fired from fog still warns the team it is about to hit.
+		var hop_dst := _id_of(n.target)
+		if hop_dst == 0:
+			return {}
+		return {"team": n.team, "x": pos.x, "z": pos.z, "unit": n.target,
+			"fx": {"k": "hop", "team": n.team, "x": pos.x, "y": pos.y, "z": pos.z, "dst": hop_dst,
+				"speed": n.speed, "st": n.fx_style, "heal": n.mode == "heal"}}
 	var range_left: float = n.max_range - n._traveled
 	if range_left <= 0.0:
 		return {}
