@@ -285,7 +285,14 @@ func current_move_speed() -> float:
 func can_predict_move() -> bool:
 	return predict_target != null and alive and attack_target == null and not dashing and not Game.paused \
 		and not is_stunned() and not in_stasis() and channel_left <= 0.0 and recall_left < 0.0 \
-		and move_speed > 0.0
+		and move_speed > 0.0 and not _held_in_place()
+
+
+## Roots, taunts and Transfer Orbit's wind-up hold us on the server, so the
+## client must not walk ahead either (it would snap back on reconcile).
+## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
+func _held_in_place() -> bool:
+	return is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -294,7 +301,7 @@ func can_predict_chase() -> bool:
 	return attack_target != null and is_instance_valid(attack_target) and attack_target.alive \
 		and alive and not dashing and not is_stunned() and not in_stasis() and not Game.paused \
 		and channel_left <= 0.0 and recall_left < 0.0 and move_speed > 0.0 \
-		and not in_attack_range(attack_target)
+		and not _held_in_place() and not in_attack_range(attack_target)
 
 
 ## One frame of the predicted chase toward attack_target, so a right-click on

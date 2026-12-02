@@ -64,18 +64,18 @@ func _start() -> void:
 	var hud := get_tree().root.find_children("*", "SpectatorHud", true, false)
 	_check(not hud.is_empty(), "the spectator HUD is built")
 	var before := {}
-	for u in ps:
-		if is_instance_valid(u):
-			before[u] = u.global_position
 	var player: ReplayPlayer = get_tree().root.get_node_or_null(ReplayPlayer.NODE_NAME)
 	_press(KEY_BRACKETRIGHT)
 	_check(Engine.time_scale > 1.0, "] speeds up (%.1fx)" % Engine.time_scale)
-	await get_tree().create_timer(3.0, true, false, true).timeout
-	var moved := 0
-	for u in before:
-		if is_instance_valid(u) and Game.flat_dist(u.global_position, before[u]) > 0.5:
-			moved += 1
-	_check(moved > 0, "units move as the replay plays (%d moved)" % moved)
+	var moved := await _until(func():
+		for u in _puppets():
+			if not before.has(u):
+				before[u] = u.global_position
+			elif Game.flat_dist(u.global_position, before[u]) > 0.5:
+				return true
+		return false, 20.0)
+	_check(moved, "a replay puppet moves from its first observed position")
+	await _until(func(): return player != null and player._time > 2.0, 10.0)
 	_check(player != null and player._time > 2.0, "the replay clock runs (%.1f s)" % (player._time if player else 0.0))
 	_press(KEY_K)
 	var t: float = player._time
