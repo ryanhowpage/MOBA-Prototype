@@ -141,6 +141,17 @@ static func enabled() -> bool:
 	return force or DisplayServer.get_name() != "headless"
 
 
+## True when whoever is watching can see unit `u`: it is drawn (not hidden
+## by fog or dead) and the viewer's team sees it (fog, static clouds,
+## stealth, Oasis; online, while the server is sending it). Effects that
+## follow or react to a unit check this so they never give it away.
+static func viewer_sees(u) -> bool:
+	if not _ok(u) or not u.is_visible_in_tree():
+		return false
+	var vt := Game.viewer_team()
+	return vt < 0 or Game.can_see(vt, u)
+
+
 ## True when `team`'s effects are an enemy's to whoever is watching.
 static func is_hostile(team: int) -> bool:
 	var v := viewer_team
@@ -197,6 +208,15 @@ static func cast(ev: Dictionary) -> void:
 		return
 	var rec := FxCatalog.recipe(ev.get("st", ""), ev.get("ak", ""))
 	var ak: String = ev.get("ak", "")
+	# A hidden leaper can still warn a viewer who sees its destination.
+	var team := Game.viewer_team()
+	if team >= 0 and ev.get("st", "") in ["summit:Q", "summit:E", "summit:R", "bivouac:E"] and not Game.can_see(team, u):
+		match ev.st:
+			"summit:E":
+				summit_cast(ev, u, rec)
+			"bivouac:E":
+				_bivouac_cast(ev, u, rec)
+		return
 	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
 	if EpochFx.cast(ev, u, rec):
 		return
@@ -1165,6 +1185,8 @@ static func dress_area(area) -> void:
 ## shockwave, the ground pattern flashing, the motif bursting up and, for
 ## pillar-form recipes, a column of light.
 static func area_land(area) -> void:
+	if area.fx_style in ["summit:Q", "summit:E", "summit:R", "bivouac:E"] and not Game.viewer_sees_landing(area.team, area.global_position):
+		return
 	match area.fx_style:
 		"summit:Q":
 			summit_rockfall_land(area)
@@ -1264,6 +1286,8 @@ static func summit_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 	var dl := float(ev.get("dl", 0.0))
 	match ev.get("st", ""):
 		"summit:Q":
+			if not Game.viewer_sees_landing(u.team, dest):
+				return
 			summit_lob(u, dest, rec, clampf(dl * 0.6, 0.15, 0.4) if dl > 0.0 else 0.3)
 		"summit:W":
 			summit_axe_glint(u, rec, dl if dl > 0.0 else 0.25)
@@ -1328,7 +1352,7 @@ static func summit_rockfall_mark(area) -> void:
 		return
 	var fall := 0.3
 	tree.create_timer(maxf(area.delay - fall, 0.0), false).timeout.connect(func() -> void:
-		if is_instance_valid(area) and area.is_inside_tree():
+		if is_instance_valid(area) and area.is_inside_tree() and Game.viewer_sees_landing(area.team, area.global_position):
 			_summit_boulders(area.global_position, core, minf(fall, area.delay)))
 
 
@@ -1515,7 +1539,8 @@ static func _crack_seg(root: Node3D, a: Vector3, b: Vector3, col: Color, w: floa
 static func summit_bound_takeoff(u, dest: Vector3, rec: Dictionary, air := 0.4) -> void:
 	var sc := _scale(u)
 	var feet := Vector3(u.global_position.x, 0.0, u.global_position.z)
-	var root := spawn_root(feet, 1.2)
+	var viewer := Game.viewer_team()
+	var root := spawn_root(feet, 1.2) if viewer < 0 or Game.can_see(viewer, u) else null
 	if root != null:
 		shock_ring(root, Vector3.ZERO, rec.color, 1.5 * sc, 0.35, 0.12)
 		particles(root, {"tex": "smoke", "col": Color(SUMMIT_ROCK.lightened(0.35), 0.6), "pos": Vector3(0, 0.15, 0),
@@ -1524,11 +1549,17 @@ static func summit_bound_takeoff(u, dest: Vector3, rec: Dictionary, air := 0.4) 
 	var r := _ability_radius(u, "E", 1.8)
 	if r <= 0.0:
 		r = 1.8
+	summit_bound_marker(dest, u.team, rec, air, r)
+
+
+static func summit_bound_marker(dest: Vector3, team: int, rec: Dictionary, air: float, r: float) -> void:
+	if not Game.viewer_sees_landing(team, dest):
+		return
 	var mark := spawn_root(dest, air + 0.15)
 	if mark == null:
 		return
 	var m := ground_decal(mark, Vector3.ZERO, rec, r, STUN_EDGE, rec.ground if rec.ground != "" else "chevrons")
-	_summit_rim(m, u.team, STUN_EDGE, 1)
+	_summit_rim(m, team, STUN_EDGE, 1)
 	var tw := mark.create_tween()
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("progress", v), 0.0, 1.0, maxf(air, 0.05))
 	_still_ring(mark, Vector3(0, 0.03, 0), rec.accent, r, 0.06)
@@ -3111,6 +3142,10 @@ class EventHorizon extends Node3D:
 			for e in Game.units:
 				if not AbilityFx._ok(e) or e.team == champ.team or e.get("is_champion") != true or e.get("alive") == false:
 					continue
+				# Only enemies the viewer can see: the ring must not find
+				# one hiding in fog, a cloud or stealth.
+				if not AbilityFx.viewer_sees(e):
+					continue
 				if Game.flat_dist(c, e.global_position) <= radius:
 					still[e] = _inside.get(e, 0.0)
 		_inside = still
@@ -3228,8 +3263,8 @@ class SummitMark extends Node3D:
 	func _process(_delta: float) -> void:
 		if area == null or not is_instance_valid(area):
 			return
-		if area._fired:
-			visible = false
+		visible = not area._fired and Game.viewer_sees_landing(area.team, area.global_position)
+		if not visible:
 			return
 		var d: float = maxf(area.delay, 0.01)
 		var left: float = area.delay - area._time

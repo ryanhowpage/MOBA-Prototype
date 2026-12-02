@@ -73,6 +73,15 @@ static func positions_for(t: int) -> Array:
 	return out
 
 
+## Every team's samples as [x, z, team] (for spectators and replays).
+static func positions_all() -> Array:
+	var out := []
+	for s in all():
+		if not s.visual_only:
+			out.append([s.global_position.x, s.global_position.z, s.team])
+	return out
+
+
 func _ready() -> void:
 	add_to_group(GROUP)
 	if AbilityFx.enabled():
@@ -99,7 +108,11 @@ func _process(delta: float) -> void:
 ## Only the owning team sees it (everyone when there is no local player).
 func shown() -> bool:
 	var p = Game.player
-	return p == null or not is_instance_valid(p) or p.team == team
+	if p != null and is_instance_valid(p):
+		return p.team == team
+	# A spectator sees every team's samples, or only the team it watches.
+	var vt := Game.viewer_team()
+	return vt < 0 or vt == team
 
 
 func _build_visual() -> void:

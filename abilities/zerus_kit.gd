@@ -6,7 +6,6 @@ var fields: Array[Dictionary] = []
 var marks := {}
 var shells := {}
 var assists := {}
-var shattering: Unit
 var pending: Array[Dictionary] = []
 var tether := {}
 var empowered: AbilityData
@@ -255,9 +254,7 @@ func unit_died(c, victim, killer) -> void:
 			c.targetable = true
 	if tether.get("target") == victim:
 		tether.clear()
-	var direct: bool = victim.is_champion and victim == shattering and killer == c
-	var assisted: bool = victim.is_champion and is_instance_valid(killer) and killer != c and killer.team == c.team and Game.match_time <= assists.get(victim, -1.0)
-	if direct or assisted:
+	if victim.is_champion and is_instance_valid(killer) and killer.team == c.team and Game.match_time <= assists.get(victim, -1.0):
 		var cds: Dictionary = c.cooldowns if c.zerus_form == "condensed" else c.inactive_cooldowns
 		var a := condensed_e(c)
 		cds.E = maxf(0.0, cds.E - c.cooldown_after_haste(a) * a.refund_on_kill)
@@ -337,7 +334,6 @@ func tick(c, delta: float) -> void:
 		var parried: bool = u.can_parry_hit(c)
 		if not parried:
 			assists[u] = Game.match_time + shell.a.shatter_assist_window
-			shattering = u
 		AbilityRunner.hit(c, u, crystal_damage(c, u, shell.a, shell.n), shell.a)
 		# The execute counts as a lethal hit: a target Shimmer just saved (veiled) is
 		# left alone, and Shimmer gets its chance to save the target from the execute.
@@ -345,7 +341,6 @@ func tick(c, delta: float) -> void:
 				and not u._on_lethal(c):
 			Game.emit_fx("passive", c, u.global_position, {"effect": "execute", "target": u})
 			u.die(c)
-		shattering = null
 	for u in assists.keys():
 		if not is_instance_valid(u) or Game.match_time > assists[u]:
 			assists.erase(u)
