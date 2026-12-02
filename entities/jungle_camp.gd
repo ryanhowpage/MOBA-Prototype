@@ -24,6 +24,17 @@ var side := -1
 ## spawn is on a fixed clock, so every team knows it. Read by
 ## core/objective_timers.gd for fog-honest respawn timers on the HUD.
 var known_spawn_at := [-1.0, -1.0, -1.0]
+## Seconds a cleared camp takes to come back, kept for online clients after
+## `data` is dropped.
+var respawn_s := 0.0
+## Per team, for the minimap (shown_up): whether the camp was up the last
+## time that team saw its spot, and the match second it looked.
+var _seen_up := [true, true, true]
+var _seen_at := [-1.0, -1.0, -1.0]
+## How far from the camp a live monster still counts as the camp being up
+## on an online client (the server owns the monsters; they can be pulled
+## off their spot).
+const CLIENT_CAMP_REACH := 8.0
 var monsters: Array = []
 var _timer := 0.0
 
@@ -33,6 +44,7 @@ func setup(d: CampData, major: bool) -> void:
 	kind_id = d.model_id
 	is_major = major
 	_timer = d.first_spawn_seconds
+	respawn_s = d.respawn_seconds
 	known_spawn_at = [d.first_spawn_seconds, d.first_spawn_seconds, d.first_spawn_seconds]
 
 
@@ -65,6 +77,64 @@ func _process(delta: float) -> void:
 func is_alive() -> bool:
 	for m in monsters:
 		if is_instance_valid(m) and m.alive:
+			return true
+	return false
+
+
+## Whether `team` should see the camp as up on its minimap: the truth while
+## the team sees the camp's spot, otherwise what it last saw, or "back" once
+## a respawn it knows about (known_spawn_at) has come. Before the first
+## spawn every team knows it is empty. A team that can't see the camp is
+## never told an enemy cleared it. A `team` outside the match (spectating
+## everything) sees the truth.
+func shown_up(team: int) -> bool:
+	if team < 0 or team >= known_spawn_at.size():
+		return _really_up()
+	var now: float = Game.match_time
+	if _spot_seen(team):
+		var up := _really_up()
+		if data == null and not up and _seen_up[team] and _seen_at[team] >= now - 1.0:
+			# Online: we just watched it go down, so we know when it's back.
+			known_spawn_at[team] = now + respawn_s
+		_seen_up[team] = up
+		_seen_at[team] = now
+		return up
+	var at: float = known_spawn_at[team]
+	if at > now:
+		return false
+	if at >= 0.0 and _seen_at[team] < at:
+		return true
+	return _seen_up[team]
+
+
+## True while the camp has a live monster. Online clients have no `monsters`
+## (the server owns them), so they look for a monster puppet on the spot;
+## the server only sends ones the team can see.
+func _really_up() -> bool:
+	if data != null:
+		return is_alive()
+	for u in Game.units:
+		if u is Monster and is_instance_valid(u) and u.alive \
+				and Game.flat_dist(u.global_position, global_position) <= CLIENT_CAMP_REACH:
+			return true
+	return false
+
+
+## True if `team` sees the camp's spot now (core/vision.gd point_seen; an
+## online client tests its team's sight sources and the walls itself).
+func _spot_seen(team: int) -> bool:
+	var vision = Game.vision
+	if vision == null:
+		return true
+	var p := Vector2(global_position.x, global_position.z)
+	if vision.has_method("point_seen"):
+		return vision.point_seen(team, p)
+	var blk := SightBlockers.current()
+	for u in vision.sight_sources(team):
+		var o := Vector2(u.global_position.x, u.global_position.z)
+		if o.distance_to(p) > u.effective_sight():
+			continue
+		if blk == null or u.is_structure or blk.can_see_point(o, p, 0.0):
 			return true
 	return false
 
