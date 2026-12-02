@@ -133,6 +133,10 @@ func _passive_tooltip() -> String:
 		lines.append("Now: %d" % int(p.amount_for(champ)))
 	if p.cooldown > 0.0:
 		lines.append("Cooldown %.0fs" % p.cooldown)
+	if p.effect == "twin_rhythm":
+		lines.append("Tally %d/%d (+%.1f KIN, +%.1f%% attack speed). Next gun: %s." % [champ.strafe_tally, p.tally_cap, champ.strafe_tally * p.tally_kin, champ.strafe_tally * p.tally_as * 100.0, StrafeKit.next_gun(champ).capitalize()])
+		lines.append("Right: +%d%% KIN. Left: %d%% shred, up to %d stacks for %s s." % [roundi(champ.passive_value("right_kin") * 100), roundi(p.shred_pct * 100), int(champ.passive_value("shred_max_stacks")), str(p.duration)])
+		lines.append("At %d Tally: Right adds %d%% of target max health as true damage against non-structures." % [p.tally_unlock, roundi(p.tally_true * 100)])
 	if p.sample_interval > 0.0:
 		var next := ""
 		for at in p.milestone_counts():
@@ -248,6 +252,14 @@ func _draw_passive(font: Font) -> void:
 		draw_rect(Rect2(r.position, Vector2(r.size.x, shade_h)), Color(0, 0, 0, 0.65))
 		_text(font, Vector2(r.position.x, r.position.y + 40), str(int(ceilf(left))), 18, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 		border = Color(0.35, 0.37, 0.42)
+	elif p.effect == "twin_rhythm":
+		var fill := float(champ.strafe_tally) / p.tally_cap
+		var width := r.size.x - 6.0
+		var origin := Vector2(r.position.x + 3, r.end.y - 5)
+		draw_rect(Rect2(origin, Vector2(width, 3)), Color(0.2, 0.2, 0.2))
+		draw_rect(Rect2(origin, Vector2(width * fill, 3)), COL_PASSIVE)
+		draw_rect(Rect2(origin + Vector2(width * p.tally_unlock / p.tally_cap, 0), Vector2(1, 3)), Color.WHITE)
+		_text(font, Vector2(r.position.x, r.end.y - 7), "%d %s" % [champ.strafe_tally, StrafeKit.next_gun(champ).capitalize()], 10, COL_TEXT, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	elif p.trigger == "attack_count":
 		# Pips fill toward the empowered attack.
 		var n := maxi(p.count, 1)

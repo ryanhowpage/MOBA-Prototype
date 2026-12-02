@@ -734,6 +734,20 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	if me.has("tally") and StrafeKit.owns(c):
+		restat = restat or c.strafe_tally != int(me.tally)
+		c.strafe_tally = int(me.tally)
+		c.strafe_next_gun = str(me.gun)
+		c.strafe_reload_until = float(me.reload)
+		for key in ["W", "R"]:
+			var a: AbilityData = c.abilities[key]
+			var ends := float(me.mags_end if key == "W" else me.overclock_end)
+			if ends > Game.match_time:
+				var bonus := {"attack_speed_pct": a.attack_speed_pct} if key == "W" else {"attack_damage": a.gun_kin}
+				restat = restat or not c.timed_stats.has(a.kind)
+				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
+			elif c.timed_stats.erase(a.kind):
+				restat = true
 	c.passive_alternate = bool(me.get("chord", false))
 	c.supply_next = int(me.get("crate", 0))
 	var rush: Array = me.get("rush", [0, 0.0])
@@ -1180,6 +1194,11 @@ func _on_effects(effects: Array) -> void:
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				if ev.get("e") == "attack" and ev.has("gun") and is_instance_valid(ev.get("unit")):
+					var shooter = ev.unit
+					shooter.strafe_gun = ev.gun
+					if shooter.model != null:
+						shooter.model.on_attack()
 				# Our own cast was drawn (and heard) when we sent it (NetChampion._show_cast).
 				if ev.get("e", "") == "cast" and ev.get("unit") == player and player != null \
 						and player.consume_predicted_fx(ev.get("st", "")):

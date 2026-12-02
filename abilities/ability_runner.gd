@@ -751,7 +751,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			cone.setup(caster, dir, scaled_damage(caster, a), a)
 			Game.world.add_child(cone)
 			cone.global_position = Vector3(origin.x, 0.0, origin.z)
-		"hook", "grapple", "pin_shot":
+		"hook", "grapple", "pin_shot", "pin_down":
 			var s := Skillshot.new()
 			s.setup(caster, dir, scaled_damage(caster, a), a.speed, a.cast_range, a.width, a)
 			Game.world.add_child(s)
@@ -1270,6 +1270,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		_ when DuelKits.handles(a.kind):
 			DuelKits.execute(caster, a, point, dir)
+		"slide_step", "hot_mags", "twin_overclock":
+			StrafeKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
 	_apply_cast_buffs(caster, a)

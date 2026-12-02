@@ -592,6 +592,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"twin_rhythm":
+			var old_tally: int = p.strafe_tally
+			p.on_assist(enemy)
+			ok = p.strafe_tally == old_tally + pd.takedown_tally
 		"proximity_damage":
 			# Up close it hits harder; far away it doesn't.
 			_place(enemy, p.global_position + Vector3(1.4, 0, 0))
@@ -1098,7 +1102,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		refund = p.data.passive.amount_for(p)
 	_check(p.cooldowns[a.key] > 0.0 and absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": cooldown starts, mana spent")
 	match a.kind:
-		"skillshot", "area", "engage_dash", "pin_shot":
+		"skillshot", "area", "engage_dash", "pin_shot", "pin_down":
 			# Watch every frame, since a stun can wear off before the wait ends.
 			var was_stunned := false
 			var was_airborne := false
@@ -1745,6 +1749,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(_flat(p.global_position, ally.global_position) < 2.5, label + ": lands beside the ally (%.1f m)" % _flat(p.global_position, ally.global_position))
 			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 			_check(ally.damage_cut_time > 0.0, label + ": allies in the ring take less damage")
+		"slide_step":
+			await _wait(0.4)
+			_check(_flat(p.global_position, me) > 0.5 and p.strafe_reload_until > Game.match_time, label + ": dashes and reloads")
+		"twin_overclock", "hot_mags":
+			_check(p.timed_stats.has(a.kind), label + ": grants the gun buff")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

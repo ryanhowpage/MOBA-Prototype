@@ -1525,6 +1525,30 @@ func _try_abilities(hp_ratio: float) -> bool:
 			continue
 		var a: AbilityData = champ.abilities[k]
 		match a.kind:
+			"slide_step":
+				if Game.match_time - champ.strafe_voyager_hit < 1.0:
+					var threat = enemy
+					for other in _visible_enemies():
+						if other.is_champion and Game.flat_dist(champ.global_position, other.global_position) < Game.flat_dist(champ.global_position, threat.global_position):
+							threat = other
+					var away: Vector3 = threat.global_position.direction_to(champ.global_position)
+					var dest: Vector3 = champ.global_position + away * a.cast_range
+					if not _in_enemy_tower_range(dest, 0.0):
+						return champ.cast(k, dest)
+			"hot_mags":
+				if enemy.is_champion and champ.in_attack_range(enemy):
+					return champ.cast(k, champ.global_position)
+			"pin_down":
+				if enemy.is_champion and dist <= a.cast_range and (dist < a.pin_distance or StrafeKit.knock_path(champ, enemy, a, Vector3.FORWARD).wall):
+					return champ.cast(k, _predict(dist / a.speed))
+			"twin_overclock":
+				if enemy.is_champion and champ.in_attack_range(enemy):
+					var nearby := 0
+					for other in _visible_enemies():
+						if other.is_champion and Game.flat_dist(champ.global_position, other.global_position) <= champ.attack_range * 2.0:
+							nearby += 1
+					if nearby >= 2 or enemy.hp < enemy.max_hp * 0.5:
+						return champ.cast(k, champ.global_position)
 			"skillshot":
 				if dist <= a.cast_range:
 					var lead := dist / maxf(a.speed, 0.1)

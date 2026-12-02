@@ -135,7 +135,8 @@ func _predict_windup(delta: float) -> void:
 		if _pred_windup < 0.0:
 			var behind := net.round_trip_ms() / 2000.0 + 1.5 / float(maxi(1, Engine.physics_ticks_per_second))
 			_hold_until_usec = Time.get_ticks_usec() + int(behind * 1000000.0)
-			if attack_target != null and is_instance_valid(attack_target):
+			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self):
+				# Strafe plays the authoritative gun sound with its replicated tracer.
 				# The swing's sound too, now; the server's echo of it is skipped.
 				Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
 				_attack_echoes.append(Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.4) * 1000000.0))

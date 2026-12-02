@@ -220,7 +220,8 @@ signal disconnected
 ## 69: directional charges stream aim while held.
 ## 70: "dstrike" carries "loop" (a Causality Loop replay) so clients count
 ##     the attacks queued on each target (LoopTally).
-const PROTOCOL_VERSION := 70
+## 71: Strafe's private Tally, gun and combat timers.
+const PROTOCOL_VERSION := 71
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1669,7 +1670,7 @@ static func _item_ids(c) -> Array:
 ## and quest progress.
 func _private_state(c, caps: Variant = null) -> Dictionary:
 	var inv: Inventory = c.inventory
-	return {
+	var state := {
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
@@ -1708,6 +1709,14 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
 		"caps": _sight_caps(c.team) if caps == null else caps,
 	}
+
+	if StrafeKit.owns(c):
+		state["tally"] = c.strafe_tally
+		state["gun"] = c.strafe_next_gun
+		state["reload"] = c.strafe_reload_until
+		state["mags_end"] = c.timed_stats.get("hot_mags", {}).get("until", 0.0)
+		state["overclock_end"] = c.timed_stats.get("twin_overclock", {}).get("until", 0.0)
+	return state
 
 
 ## Only snapshot sends share this dictionary. A team with no caps also counts

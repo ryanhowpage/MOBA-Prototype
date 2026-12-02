@@ -72,13 +72,14 @@ func _process(delta: float) -> void:
 	var step := speed * delta
 	var before := global_position
 	var dual_hook := ability != null and ability.hook_lunge > 0.0
+	var pin_down := ability != null and ability.kind == "pin_down"
 	var candidates: Array = []
-	if dual_hook:
+	if dual_hook or pin_down:
 		step = minf(step, max_range - _traveled)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
-		if dual_hook:
-			step = _first_hook_contact(candidates, before, step)
+		if dual_hook or pin_down:
+			step = _sweep_contacts(candidates, before, step, dual_hook, pin_down and ability.pierce)
 	global_position += dir * step
 	_traveled += step
 	# An enemy Scaffold Wall or Dry Dock ring stops it.
@@ -102,7 +103,7 @@ func _process(delta: float) -> void:
 			continue
 		if _hit.has(e):
 			continue
-		if dual_hook or _touches(e):
+		if dual_hook or pin_down or _touches(e):
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
@@ -121,6 +122,8 @@ func _process(delta: float) -> void:
 			if ability != null and ability.kind == "hook" and e.alive:
 				AbilityRunner.pull(caster, e, ability)
 				AbilityRunner.leash(caster, e, ability)
+			if ability != null and ability.kind == "pin_down":
+				StrafeKit.pin(caster, e, ability, dir)
 			if ability != null and ability.kind == "pin_shot":
 				_pinned = e
 				_pin_left = ability.pin_distance
@@ -147,12 +150,14 @@ func _process(delta: float) -> void:
 		_done()
 
 
-## Sweep the full frame's segment and keep the nearest Voyager, even on a long frame.
-func _first_hook_contact(candidates: Array, before: Vector3, step: float) -> float:
-	var first = null
-	var nearest := INF
+## Order contacts by entry along this frame's segment. Hook lunges stop on
+## the first Voyager; Pin Down stops on the first enemy unless it pierces.
+func _sweep_contacts(candidates: Array, before: Vector3, step: float, voyagers_only: bool, pierce: bool) -> float:
+	var contacts := []
 	for e in candidates:
-		if not e.is_champion or (e.get("ghost_time") != null and e.ghost_time > 0.0):
+		if e.is_structure or e.is_ward or _hit.has(e) or (voyagers_only and not e.is_champion):
+			continue
+		if e.get("ghost_time") != null and e.ghost_time > 0.0:
 			continue
 		var offset := Vector3(e.global_position.x - before.x, 0.0, e.global_position.z - before.z)
 		var along := offset.dot(dir)
@@ -162,13 +167,14 @@ func _first_hook_contact(candidates: Array, before: Vector3, step: float) -> flo
 			continue
 		var half_chord := sqrt(chord_squared)
 		var entry := maxf(0.0, along - half_chord)
-		if along + half_chord >= 0.0 and entry <= step and entry < nearest:
-			nearest = entry
-			first = e
+		if along + half_chord >= 0.0 and entry <= step:
+			contacts.append([entry, e])
 	candidates.clear()
-	if first != null:
-		candidates.append(first)
-		return nearest
+	contacts.sort_custom(func(a, b): return a[0] < b[0])
+	for contact in contacts:
+		candidates.append(contact[1])
+		if not pierce:
+			return contact[0]
 	return step
 
 

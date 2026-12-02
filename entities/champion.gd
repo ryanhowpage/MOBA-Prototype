@@ -336,6 +336,16 @@ var _model_was_winding := false
 var pet = null
 ## The last thing this champion's attack was released at, and when (a pet
 ## joins in).
+## The model reads strafe_gun for this attack; strafe_next_gun tracks alternation.
+var strafe_gun := ""
+var strafe_next_gun := "R"
+var strafe_tally := 0
+var strafe_reload_until := 0.0
+var strafe_slide_end := -INF
+var strafe_slide_ready := 0.0
+var strafe_pin_ready := 0.0
+var strafe_voyager_hit := -INF
+var strafe_camouflaged := false
 var last_attack_target = null
 var last_attack_at := -100.0
 ## The last enemy champion that damaged this champion, and when (a pet
@@ -955,7 +965,7 @@ func _update_model(delta: float) -> void:
 		moving = 0.0
 	var winding := is_winding_up()
 	if puppet:
-		if _model_was_winding and not winding:
+		if _model_was_winding and not winding and not StrafeKit.owns(self):
 			model.on_attack()
 		if dashing and not _model_was_dashing:
 			model.on_cast("dash")
@@ -1187,6 +1197,8 @@ func _simulate(delta: float) -> void:
 ## Carrying a relay cell slows you (TeamRules.carrier_slow).
 func current_move_speed() -> float:
 	var s := super.current_move_speed()
+	if timed_stats.has("twin_overclock"):
+		s *= 1.0 + abilities.R.move_speed_pct
 	if s > 0.0 and sample_rush_left > 0.0 and sample_rush_stacks > 0:
 		s *= 1.0 + sample_rush_move_pct()
 	if carried_cell != null and Game.rules != null:
@@ -1479,7 +1491,10 @@ func can_cast(key: String) -> bool:
 
 ## The cooldown `a` starts now, after ability haste.
 func cooldown_after_haste(a: AbilityData) -> float:
-	return a.cooldown * 100.0 / (100.0 + ability_haste)
+	var cd := a.cooldown * 100.0 / (100.0 + ability_haste)
+	if a.kind == "slide_step" and timed_stats.has("twin_overclock"):
+		cd *= abilities.R.slide_cd_mult
+	return cd
 
 
 ## Charges ready for `key` (abilities with one charge: 1 when off cooldown).
@@ -2103,6 +2118,8 @@ func _heal_near_target(p: PassiveData, target) -> void:
 
 ## Called by Game when this champion kills an enemy champion.
 func on_takedown(victim) -> void:
+	if StrafeKit.owns(self):
+		StrafeKit.takedown(self)
 	_passive_event("takedown", victim)
 	if Game.match_time <= _reset_until:
 		for k in _reset_keys:
@@ -2125,6 +2142,8 @@ func on_takedown(victim) -> void:
 ## Called by Game when this champion assists on an enemy champion's death.
 ## Passives on the takedown trigger fire too when they set include_assists.
 func on_assist(victim) -> void:
+	if StrafeKit.owns(self):
+		StrafeKit.takedown(self)
 	var p: PassiveData = data.passive if data != null else null
 	if p != null and p.include_assists:
 		_passive_event("takedown", victim)
@@ -2559,7 +2578,29 @@ func _heal_on_dash_path(before: Vector3) -> void:
 			Game.emit_fx("healed", self, null, {"ability": a, "source": self})
 
 
+func _attack_info(_target, info: Dictionary) -> void:
+	if strafe_gun != "":
+		info["gun"] = strafe_gun
+
+
+func _setup_projectile(shot) -> void:
+	if strafe_gun != "":
+		shot.strafe_gun = strafe_gun
+		shot.strafe_true_shot = strafe_gun != "L" and strafe_tally >= data.passive.tally_unlock
+
+
+func _tick_combat(delta: float) -> void:
+	if timed_stats.has("hot_mags") and move_target != null and attack_target == null and _attack_cooldown <= 0.0 and scatter_time <= 0.0:
+		var t = StrafeKit.moving_target(self)
+		if t != null:
+			_attack_cooldown = 1.0 / current_attack_speed()
+			_release_attack(t)
+	super._tick_combat(delta)
+
+
 func _release_attack(t) -> void:
+	if StrafeKit.owns(self):
+		StrafeKit.prepare_attack(self)
 	var p: PassiveData = data.passive if data != null else null
 	var fire := false
 	if p != null and p.trigger == "attack_count" and t != null and not t.is_structure:
@@ -2631,7 +2672,11 @@ func _release_attack(t) -> void:
 	if double_shot:
 		double_shot_time = 0.0
 		Game.emit_fx("passive", self, null, {"effect": "double_shot_spent"})
+	var instant_gun := strafe_gun if projectile_speed <= 0.0 or instant_attack else ""
+	var true_round := instant_gun != "" and instant_gun != "L" and strafe_tally >= p.tally_unlock
 	super._release_attack(t)
+	if instant_gun != "":
+		StrafeKit.landed(self, t, instant_gun, true_round)
 	if double_shot:
 		get_tree().create_timer(p.second_shot_delay, false).timeout.connect(_fire_second_shot.bind(weakref(t), p))
 	Relics.on_attack(self, t)
@@ -2750,6 +2795,7 @@ func _tick_relic_state() -> void:
 		if expired:
 			recalculate_stats()
 	if phase_until > 0.0 and Game.match_time >= phase_until:
+		strafe_camouflaged = false
 		phase_until = 0.0
 		stealthed = false
 		reveal_radius = 0.0
@@ -2767,6 +2813,8 @@ func _tick_relic_state() -> void:
 func recalculate_stats() -> void:
 	var lv := float(level - 1)
 	var b := _item_bonuses()
+	if strafe_tally > 0 and StrafeKit.owns(self):
+		_add_bonuses(b, {"attack_damage": strafe_tally * data.passive.tally_kin, "attack_speed_pct": strafe_tally * data.passive.tally_as})
 	_add_bonuses(b, data.passive.stats_at(level) if data.passive != null else {})
 	for opt in picked_talents():
 		_add_bonuses(b, opt.stats)
@@ -3180,6 +3228,13 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	if StrafeKit.owns(self):
+		strafe_camouflaged = false
+		strafe_reload_until = 0.0
+		strafe_slide_end = -INF
+		timed_stats.erase("hot_mags")
+		timed_stats.erase("twin_overclock")
+		recalculate_stats()
 	_clear_slow_aura()
 	cancel_charge()
 	lock_time = 0.0
