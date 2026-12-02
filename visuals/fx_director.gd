@@ -30,7 +30,7 @@ const SOUND_KINDS := ["attack", "monolith_cue"]
 ## The camp monsters' own moves go the same way: the Raider pack's frenzy,
 ## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
 const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
-	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam"]
+	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -434,6 +434,10 @@ static func play(ev: Dictionary) -> void:
 			var ru = ev.get("unit")
 			if ru != null and is_instance_valid(ru) and ru.get("puppet") == true:
 				ru.root_until = maxf(ru.root_until, Game.match_time + float(ev.get("dur", 0.0)))
+		"root_cleansed":
+			var ru = ev.get("unit")
+			if is_instance_valid(ru) and ru.get("puppet") == true:
+				ru.root_until = 0.0
 		"knocked_up":
 			var ku = ev.get("unit")
 			if ku != null and is_instance_valid(ku) and ku.get("puppet") == true:
