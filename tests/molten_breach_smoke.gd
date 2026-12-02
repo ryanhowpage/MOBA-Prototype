@@ -86,6 +86,13 @@ func _check_data() -> void:
 	_check(is_equal_approx(tap.cast_range, 3.5) and is_equal_approx(full.cast_range, 9.0), "reach 3.5 m on a tap, 9 m at full (%.2f, %.2f)" % [tap.cast_range, full.cast_range])
 	_check(is_equal_approx(half.cast_range, 6.25), "reach grows evenly (%.2f m at half)" % half.cast_range)
 	_check(is_equal_approx(tap.damage, 80.0) and is_equal_approx(full.damage, 160.0) and is_equal_approx(tap.ad_ratio, 0.45), "damage 80 + 45% on a tap, 160 + 90% at full")
+	_check(is_equal_approx(tap.missing_hp_ratio, 0.075) and is_equal_approx(full.missing_hp_ratio, 0.15), "missing-health bonus is half on a tap like the rest of the damage (%.3f, %.3f)" % [tap.missing_hp_ratio, full.missing_hp_ratio])
+	var hurt := Champion.new()
+	hurt.apply_data(load("res://data/glass.tres"), Game.TEAM_RED)
+	hurt.hp = hurt.max_hp * 0.4
+	var lost := hurt.max_hp - hurt.hp
+	_check(is_equal_approx(AbilityRunner.damage_against(100.0, hurt, tap), 100.0 + 0.075 * lost), "a tap on a damaged Voyager adds 7.5% of missing health")
+	hurt.free()
 	var r3 := r.at_rank(3)
 	_check(is_equal_approx(r3.trail_dps, 65.0) and is_equal_approx(r3.damage, 300.0) and is_equal_approx(r3.cooldown, 70.0), "rank 3: seam burns 65/s, 300 damage, 70 s cooldown")
 	var text := AbilityText.effect(r)

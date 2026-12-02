@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-02", "title": "Bug fix: Molten Breach tap damage", "notes": ["Fixed: a tapped Molten Breach dealt the full +15% of the target's missing health instead of half, as its description says (a tap deals 50% of the damage). A tap now adds 7.5% of missing health, rising to 15% at full charge. This lowers tap damage on damaged targets; full-charge damage is unchanged."]},
 		{"date": "2026-12-02", "title": "Bug fix: HUD key hints follow your key bindings", "notes": ["Fixed: the team buff strip, talent and stat point buttons, the level-up hints on your Voyager panel and the Relay gate notice showed the default keys (F5 to F8, Ctrl+1 to Ctrl+4, Ctrl + Q/W/E/R, G) even after you remapped them. They now show your own keys."]},
 		{"date": "2026-12-02", "title": "Bug fix: Zerus lethal marker on Bivouac", "notes": ["Fixed: Zerus's Crystallize lethal marker could show on a Bivouac who would survive the shatter. The damage preview now counts Pressurized's damage cut, so the marker matches the real hit."]},
 		{"date": "2026-12-02", "title": "Bug fix: Zerus wind-ups and crowd control", "notes": ["Fixed: Zerus's Phase Change and Crystallize still went off if he was stunned, silenced, taunted, knocked up or put in stasis during their short wind-up. Crowd control and stasis now cancel the wind-up."]},
