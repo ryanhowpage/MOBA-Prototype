@@ -246,6 +246,14 @@ func _run() -> void:
 	_check(ally.team == Game.TEAM_BLUE and enemy.team == Game.TEAM_RED, "ally and enemy bots on their teams")
 	_check(get_tree().root.find_children("*", "BotAI", true, false).size() == 2, "both bots run the bot AI")
 	_check(ally.level == r.player.level, "bots join at your level")
+	var scout: BotAI = get_tree().root.find_children("*", "BotAI", true, false)[0]
+	var start: Vector3 = scout.champ.position
+	scout.champ.position = Vector3.ZERO
+	scout.enemy = null
+	scout.champ.inventory.add(Shop.get_item("survey_drone"))
+	_check(Game.vision == null and not scout.champ.at_fountain(), "practice scout is outside its fountain without fog")
+	_check(not scout._try_item_actives(1.0), "Survey Drone skips its scan when the range has no fog")
+	scout.champ.position = start
 	await _seconds(4.0)
 	_check(is_instance_valid(ally) and is_instance_valid(enemy), "bots still fine after 4 s")
 	var other: ChampionData = all[all.size() - 1]
