@@ -144,6 +144,26 @@ func _run() -> void:
 	var fx_hidden := not _brute_seen(blue, behind, blk)
 	var effects := [{"team": Game.TEAM_RED, "x": behind.x, "z": behind.y, "fx": {"k": "test_behind"}},
 		{"team": Game.TEAM_RED, "x": -38.0, "z": 10.5, "fx": {"k": "test_open"}}]
+	_check(not RecallFx._seen_point(null, Vector3(behind.x, 0, behind.y)), "recall effects respect a wall")
+	var dome := VisionDome.new()
+	dome.team = Game.TEAM_RED
+	dome.radius = 0.6
+	add_child(dome)
+	dome.position = Vector3(-38, 0, 10.5)
+	VisionDome.concealing.append(dome)
+	_check(not Game.vision.point_seen(blue, Vector2(-38, 10.5)), "Oasis hides effects from an outside observer")
+	VisionDome.concealing.erase(dome)
+	dome.free()
+	var link := Construct.new()
+	link.kind = "lock"
+	link.team = Game.TEAM_RED
+	link.target = me
+	add_child(link)
+	link.position = Vector3(behind.x, 0, behind.y)
+	srv._new_effects.append(link)
+	var links := srv._effects_for(7, blue, srv._collect_effects())
+	_check(links.any(func(f): return f.k == "cons"), "visible target receives a construct from fog")
+	link.free()
 	var got_fx := srv._effects_for(7, blue, effects).map(func(f): return f.k)
 	_check(fx_hidden and not "test_behind" in got_fx, "an enemy effect behind a wall is not sent (%s)" % [got_fx])
 	_check("test_open" in got_fx, "an enemy effect in plain sight is sent")

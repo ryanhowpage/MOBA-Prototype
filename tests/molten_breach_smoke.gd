@@ -147,8 +147,11 @@ func _check_match() -> void:
 		c.stop()
 	coil.global_position = park + Vector3(0, 0, 3)
 
+	shear.hp = shear.max_hp * 0.5
+	var before_cut: float = shear.hp
 	_check(shear.cast("W", glass.global_position), "Finishing Cut arms")
 	shear._release_attack(glass)
+	_check(shear.hp > before_cut, "Finishing Cut triggers Molten Edge healing")
 	_check(is_equal_approx(glass.stun_time, 0.5), "the empowered hit stuns a Voyager for 0.5 s")
 	var base_ad: float = shear.attack_damage
 	var base_ms: float = shear.move_speed
