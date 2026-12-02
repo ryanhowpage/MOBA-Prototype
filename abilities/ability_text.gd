@@ -243,7 +243,10 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			else:
 				s = "Sends a %s m wide wave %s m forward at %s m/s. It passes through enemies, catching each one once." % [_n(a.width), _ranked(a, "cast_range", "cast_range_per_rank", rank), _n(a.speed)]
 		"engage_dash":
-			s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
+			if a.leap_seconds > 0.0 and a.damage == 0.0:
+				s = "Leaps up to %s m, affecting enemies within %s m of the landing." % [rng, rad]
+			else:
+				s = "Dashes up to %s m, then hits every enemy within %s m of where you land for %s damage." % [rng, rad, dmg]
 		"dash":
 			if _field(a, "backward", false):
 				s = "Dashes %s m away from the cursor." % rng
@@ -423,6 +426,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		"dome":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
 			s = "Raises a %s m dome %s for %s s." % [rad, where, dur]
+			if a.dome_hp > 0.0:
+				s += " After %s s it gains %s health plus %s%% of your bonus health. Allied Voyagers inside take %s%% less damage. Breaking it pushes enemies to its edge over %s s." % [_n(a.delay), _ranked_scaled(a, "dome_hp", "dome_hp_per_rank", rank, a.dome_hp_mult), _n(a.dome_hp_ratio * a.dome_hp_mult * 100.0), _n(a.dome_dr * 100.0), _n(a.dome_push_time)]
 			if _field(a, "dome_blind", false):
 				s += " Enemies inside can't see out of it"
 				if a.damage > 0.0 or a.ap_ratio > 0.0 or _field(a, "max_hp_ratio", 0.0) > 0.0:
@@ -561,6 +566,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%d%% bonus K.Res and E.Res" % roundi(a.resist_ratio * 100.0))
 	if _field(a, "max_hp_ratio", 0.0) > 0.0:
 		ratios.append("%s%% max health" % _n(a.max_hp_ratio * 100.0))
+	if a.bonus_hp_ratio > 0.0:
+		ratios.append("%s%% bonus health" % _n(a.bonus_hp_ratio * 100.0))
 	if _field(a, "pace_ratio", 0.0) > 0.0:
 		ratios.append("%d%% Pace" % roundi(a.pace_ratio * 100.0))
 	if ratios.size() > 0:

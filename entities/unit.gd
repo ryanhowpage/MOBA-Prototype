@@ -637,6 +637,11 @@ var instant_attack := false
 var attack_echoes: Array = []
 
 
+## Some effects explicitly allow wards and structures. A shelter shell only takes damage.
+func is_proc_target(include_wards_and_structures := false) -> bool:
+	return not self is ShelterDome and (include_wards_and_structures or (not is_structure and not is_ward))
+
+
 func _release_attack(t) -> void:
 	var instant := instant_attack
 	instant_attack = false
@@ -650,12 +655,17 @@ func _release_attack(t) -> void:
 	var crit := Crits.roll_attack(self, t)
 	if crit:
 		dmg *= Crits.attack_mult(self)
-	var attack_info := {"target": t, "ranged": projectile_speed > 0.0, "empowered": bonus_next_attack > 0.0, "crit": crit, "instant": instant}
+	var empowered := bonus_next_attack > 0.0
+	bonus_next_attack = 0.0
+	bonus_missing_hp_ratio = 0.0
+	_deliver_attack(t, dmg, instant, echoes, empowered, crit)
+
+
+func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:
+	var attack_info := {"target": t, "ranged": projectile_speed > 0.0, "empowered": empowered, "crit": crit, "instant": instant}
 	_attack_info(t, attack_info)
 	Game.emit_fx("attack", self, null, attack_info)
 	expose_from_cloud()
-	bonus_next_attack = 0.0
-	bonus_missing_hp_ratio = 0.0
 	if projectile_speed <= 0.0 or instant:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
@@ -724,6 +734,8 @@ func _modified_damage(amount: float, src) -> float:
 		amount *= 1.0 - src.jam_dealt_cut
 	if jam_time > 0.0:
 		amount *= 1.0 + jam_taken_pct
+	if not ShelterDome.active.is_empty():
+		amount *= 1.0 - ShelterDome.protection(self)
 	if damage_cut_time > 0.0:
 		amount *= 1.0 - damage_cut
 	if passive_damage_cut > 0.0:
@@ -1252,11 +1264,11 @@ func cleanse(immunity: float) -> void:
 
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
-func knock_to(dest: Vector3, spd: float) -> void:
+func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0) -> void:
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
 	_knock_target = Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z))
-	_knock_speed = maxf(spd, 1.0)
+	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
 	cancel_attack()
 	_on_knocked()

@@ -551,6 +551,9 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			# soft shield hum under the cast's own sound.
 			if kind == "shielded" and info.get("source") == unit and _heard(unit):
 				play_at("cast_shield", pos, -6.0)
+		"shelter_end":
+			if _heard_at(unit, pos):
+				play_at("champions/bivouac_" + str(info.fx_key), pos)
 		"monolith_cue":
 			play_monolith_cue(unit, str(info.get("fx_key", "")), pos)
 		"hooked":
@@ -673,6 +676,10 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 func play_passive(unit, pe: String, pos: Vector3) -> void:
 	if pe == "double_shot_spent" or not _heard(unit):
 		return
+	if pe == "off" and voice_id(unit) == "bivouac":
+		if Game.player == null or (unit.team == Game.player.team and Game.flat_dist(pos, Game.player.global_position) <= 12.0):
+			play_at("champions/bivouac_passive_off", pos, -8.0)
+		return
 	var own := ""
 	if pe.begins_with("horizon_tick_"):
 		own = champion_sound(unit, pe)
@@ -794,6 +801,9 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 ## casts or Voyager attacks at all.
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
+		return
+	if ev.get("e") == "shelter_end":
+		play_at("champions/bivouac_" + str(ev.st), Vector3(ev.x, 0.0, ev.z))
 		return
 	if ZerusFx.is_target_passive(ev):
 		play_at("champions/zerus_passive_" + str(ev.pe), Vector3(ev.x, 0.0, ev.z))

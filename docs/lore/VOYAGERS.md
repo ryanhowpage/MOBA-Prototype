@@ -818,6 +818,16 @@ Wane now sees the dark as light and charts routes no instrument can find. Halcyo
 
 **Ties:** Shares the dark with Solstice; Hush's silence follows Wane's shadow.
 
+## Bivouac, The Shelter Specialist
+
+Home sends Bivouac first wherever people will need somewhere to sleep. Bivouac came through the Prime Gate with one order: build a camp at the gate big enough for the crossing. Bivouac built it big enough for both stations.
+
+Protective tank. Bounce in to break up a dive, Patch the ally being focused, and Inflate a dome the whole team can fight from.
+
+While above 70% health, take 15% less damage.
+
+Burst Seal: A piercing line of foam slows enemies. Patch: Shield a nearby ally or yourself. Bounce: Leap and knock enemies up where you land. Inflate: Raise a protective dome. Breaking it pushes enemies to its edge.
+
 ## Zerus, Shroud skimmer
 
 | Class | Faction | Base | Bonds |
