@@ -44,7 +44,9 @@ var _accent := Color.WHITE
 func _ready() -> void:
 	if fx_style == "" and caster != null and is_instance_valid(caster) and ability != null:
 		fx_style = FxCatalog.key_for(caster, ability)
-	if conceal and not visual_only:
+	# A spectator works out team vision on its own client (core/vision.gd),
+	# so its visual copy of an Oasis has to hide units there too.
+	if conceal and (not visual_only or Game.spectating):
 		concealing.append(self)
 	_build_visual()
 	if not visual_only and blind:

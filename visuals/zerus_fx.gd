@@ -234,12 +234,20 @@ static func crystal_shell(t, rec: Dictionary, n: int, delay := SHELL_DELAY) -> v
 	crawl["pos"] = Vector3(0, 0.2 * sc, 0)
 	crawl["amount"] = 8 + 2 * n
 	var cp := AbilityFx.particles(root, crawl)
+	# Weak refs: a captured node freed before the timer fires logs an error.
+	var cp_ref: WeakRef = weakref(cp)
+	var shell_ref: WeakRef = weakref(shell)
+	var root_ref: WeakRef = weakref(root)
 	root.get_tree().create_timer(delay, false).timeout.connect(func() -> void:
-		if is_instance_valid(cp):
-			cp.emitting = false
-		if is_instance_valid(shell):
-			shatter(root, shell.position, rec, n, sc)
-			shell.queue_free())
+		var crawl_now = cp_ref.get_ref()
+		if crawl_now != null:
+			crawl_now.emitting = false
+		var shell_now = shell_ref.get_ref()
+		var root_now = root_ref.get_ref()
+		if shell_now != null:
+			if root_now != null:
+				shatter(root_now, shell_now.position, rec, n, sc)
+			shell_now.queue_free())
 
 
 ## The shell bursting: a violet flash, a glass ring on the ground, dust and
@@ -296,9 +304,11 @@ static func inversion(u, rec: Dictionary, reach := 15.0) -> void:
 		var p := AbilityFx.particles(g, swirl)
 		p.tangential_accel_min = 6.0
 		p.tangential_accel_max = 8.0
+		var g_ref: WeakRef = weakref(g)
 		g.get_tree().create_timer(0.36, false).timeout.connect(func() -> void:
-			if is_instance_valid(g):
-				AbilityFx.pillar(g, Vector3.ZERO, rec.accent, 2.2, 0.35, 0.3))
+			var g_now = g_ref.get_ref()
+			if g_now != null:
+				AbilityFx.pillar(g_now, Vector3.ZERO, rec.accent, 2.2, 0.35, 0.3))
 
 
 ## Zerus's live fields (FieldEffect / AreaEffect nodes he cast) within

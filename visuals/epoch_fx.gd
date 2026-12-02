@@ -140,9 +140,11 @@ static func strike(src, t, n: int, mult := 1.0, uid := 0) -> void:
 		var ring := AbilityFx.shock_ring(root, Vector3(0, 0.55 + 0.05 * i, 0), CYAN if i % 2 == 0 else IVORY,
 			(1.0 + 0.3 * i) * sc, 0.45 + 0.08 * i, 0.07)
 		ring.visible = false
+		var ring_ref: WeakRef = weakref(ring)
 		root.get_tree().create_timer(0.06 * i, false).timeout.connect(func() -> void:
-			if is_instance_valid(ring):
-				ring.visible = true)
+			var ring_now = ring_ref.get_ref()
+			if ring_now != null:
+				ring_now.visible = true)
 	# Shards of dial: ivory clock hands and cyan glass flung out.
 	var s := AbilityFx.motif_spec(rec, "burst", sc)
 	s["pos"] = Vector3(0, 1.1, 0)
@@ -360,16 +362,25 @@ static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 			leap_second(u, ev, aim, rec)
 			return true
 		"epoch:R":
-			var r := MIDNIGHT_RANGE
-			var ab = u.get("abilities")
-			if ab is Dictionary and ab.has("R") and ab["R"] != null:
-				var a = ab["R"]
-				r = maxf(float(a.radius), float(a.cast_range))
-				if r <= 0.0:
-					r = MIDNIGHT_RANGE
-			midnight(u, r, maxf(float(ev.get("dl", 1.0)), 0.1), rec)
+			midnight(u, midnight_reach(ev, u), maxf(float(ev.get("dl", 1.0)), 0.1), rec)
 			return true
 	return false
+
+
+## How far Midnight's telegraph reaches. The cast event's reach comes first:
+## a remote puppet's abilities lack its talents (Witching Hour's +3 m).
+static func midnight_reach(ev: Dictionary, u) -> float:
+	if ev.has("ar"):
+		var ev_r := maxf(float(ev["ar"]), float(ev.get("rng", 0.0)))
+		if ev_r > 0.0:
+			return ev_r
+	var ab = u.get("abilities") if u != null else null
+	if ab is Dictionary and ab.has("R") and ab["R"] != null:
+		var a = ab["R"]
+		var r := maxf(float(a.radius), float(a.cast_range))
+		if r > 0.0:
+			return r
+	return MIDNIGHT_RANGE
 
 
 ## Leap Second: where she was, one frozen frame (a hard bracket of light
@@ -401,9 +412,11 @@ static func leap_second(u, ev: Dictionary, aim: Vector3, rec: Dictionary) -> voi
 		label.position = Vector3(0, 2.3 * sc, 0)
 		a.add_child(label)
 		# A frozen frame: on, hold, gone. No fade, so it reads as a skipped tick.
+		var frame_ref: WeakRef = weakref(frame)
 		a.get_tree().create_timer(0.12, false).timeout.connect(func() -> void:
-			if is_instance_valid(frame):
-				frame.visible = false)
+			var frame_now = frame_ref.get_ref()
+			if frame_now != null:
+				frame_now.visible = false)
 		var lw := label.create_tween()
 		lw.tween_interval(0.18)
 		lw.tween_property(label, "modulate:a", 0.0, 0.25)

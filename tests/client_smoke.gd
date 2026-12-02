@@ -21,6 +21,8 @@ extends Node
 ## with them, that F reaches the server, and that everyone's spells arrive.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+signal frame_presented
+
 var _sound := false
 var _sounds: Array = []
 var _failures := 0
@@ -39,7 +41,12 @@ var _teleport_markers := 0
 const SPELLS := ["sprint_jets", "barrier_pulse"]
 
 
+func _process(_delta: float) -> void:
+	frame_presented.emit()
+
+
 func _ready() -> void:
+	process_priority = 100
 	_start.call_deferred()
 
 
@@ -343,7 +350,7 @@ func _run() -> void:
 		var last: Vector3 = walker.global_position
 		var last_usec := Time.get_ticks_usec()
 		for i in 90:
-			await get_tree().process_frame
+			await frame_presented
 			if not is_instance_valid(walker):
 				break
 			var now := Time.get_ticks_usec()

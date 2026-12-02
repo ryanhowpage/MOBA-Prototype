@@ -45,6 +45,8 @@ var player: Champion = null
 var dummies: Array = []
 ## [Champion, BotAI] for every bot spawned from the panel.
 var bots: Array = []
+## Pair bonds; rebuilt whenever bots join or leave.
+var synergies: Synergies = null
 var panel = null
 
 
@@ -92,7 +94,8 @@ func _start_match() -> void:
 	controller.cam = cam
 	add_child(controller)
 
-	add_child(Synergies.new())
+	synergies = Synergies.new()
+	add_child(synergies)
 
 	var hud := Hud.new()
 	hud.champ = player
@@ -313,6 +316,8 @@ func add_bot(team: int, d: ChampionData) -> Champion:
 	ai.lane = Game.lanes[0]
 	add_child(ai)
 	bots.append([c, ai])
+	if synergies != null:
+		synergies.rebuild()
 	return c
 
 
@@ -322,6 +327,8 @@ func clear_bots() -> void:
 			if is_instance_valid(n):
 				n.queue_free()
 	bots.clear()
+	if synergies != null:
+		synergies.rebuild()
 
 
 ## Voyagers in play (you and the bots), so the panel can skip them.

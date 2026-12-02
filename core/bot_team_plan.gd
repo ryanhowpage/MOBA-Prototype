@@ -181,6 +181,24 @@ func _pick_defense(tune: BotTuning) -> bool:
 	return true
 
 
+## How many more living champions than the enemy the team needs to call a
+## push: push_numbers_small for teams of 3 or fewer, push_numbers otherwise.
+func push_need(tune: BotTuning) -> int:
+	return tune.push_numbers_small if team_size() <= 3 else tune.push_numbers
+
+
+## Champions per team: the select screen's pick, or, where that is 0 (online
+## matches and the default match), the champions actually on this team.
+func team_size() -> int:
+	if Game.picked_team_size > 0:
+		return Game.picked_team_size
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.team == team:
+			n += 1
+	return n
+
+
 ## True (and sets the lane and target) when the team should group to push.
 ## Two-team matches only: on The Delta, BotAI._group_lane groups the team late on.
 func _pick_push(tune: BotTuning) -> bool:
@@ -188,7 +206,7 @@ func _pick_push(tune: BotTuning) -> bool:
 		return false
 	var adv := _alive_count(team, tune) - _alive_count(1 - team, tune)
 	var late: bool = Game.match_time >= tune.group_push_minute * 60.0
-	var need: int = tune.push_numbers_small if Game.picked_team_size <= 3 else tune.push_numbers
+	var need := push_need(tune)
 	# A push called on numbers carries on for push_hold_seconds after the
 	# enemy is back up, so the wave it built still reaches the tower.
 	var carry: bool = Game.match_time - _push_called_at <= tune.push_hold_seconds

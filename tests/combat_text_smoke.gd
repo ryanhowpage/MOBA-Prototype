@@ -138,6 +138,10 @@ func _check_match() -> void:
 	foe.hp = 100000.0
 	me.max_hp = 100000.0
 	me.hp = 100000.0
+	# Numbers only show over units your team can see: let fog catch up
+	# with the move before hitting.
+	if Game.vision != null:
+		Game.vision.rebuild()
 	_clear(ct)
 
 	foe.take_damage(100.0, me, Unit.DMG_KINETIC)

@@ -210,9 +210,12 @@ func _run() -> void:
 	Display.set_portrait_place("minimap")
 	await _frames(2)
 	_check(not hud._portraits.vertical, "back above the minimap it is a row again")
+	# Hold the left button down for real: the strip lets go once it is up.
+	_left_button(true)
 	hud._portraits._hold(a1)
 	await _frames(3)
 	_check(_near(cam._focus, a1.global_position), "holding a portrait looks at that ally")
+	_left_button(false)
 	hud._portraits._release()
 	await _wait(CameraRig.GLIDE_TIME + 0.2)
 	_check(_near(cam._focus, me.global_position), "letting go comes back")
@@ -265,3 +268,14 @@ func _run() -> void:
 	Display.load_settings()
 	_check(not Display.camera_option("offscreen_arrows") and Display.camera_option("ally_keys"), "options save and load back")
 	_opt("offscreen_arrows", true)
+
+
+## Presses or lets go of the left mouse button off screen, away from the HUD.
+func _left_button(down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = Vector2(-50, -50)
+	e.global_position = e.position
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()

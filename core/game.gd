@@ -250,6 +250,11 @@ func viewer_team() -> int:
 	return spectate_team if spectating else -1
 
 
+func viewer_sees_landing(owner_team: int, point: Vector3) -> bool:
+	var team := viewer_team()
+	return team < 0 or team == owner_team or vision == null or vision.point_seen(team, Vector2(point.x, point.z))
+
+
 func can_see(team: int, u) -> bool:
 	if vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true
@@ -603,8 +608,8 @@ func mode_rules() -> ModeRules:
 
 ## Last team standing (3v3v3): `t` lost its core to `by_team`. Pays the
 ## destroyers ModeRules.elimination_gold each, takes `t`'s champions, minions
-## and buildings off the map (its champions stay dead), opens the other cores
-## once either of their core towers falls, and ends the match once one team
+## and buildings off the map (its champions stay dead), keeps both core tower prerequisites
+## for the remaining teams, and ends the match once one team
 ## is left. Online clients get the list through the snapshot.
 func eliminate_team(t: int, by_team: int) -> void:
 	if game_over or eliminated.has(t) or not is_team(t):
