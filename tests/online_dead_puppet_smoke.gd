@@ -48,12 +48,27 @@ func _ready() -> void:
 	check(enemy.hp == 0.0, "the dead enemy's puppet shows no health")
 	enemy._process(0.016)
 	check(enemy.is_dying(), "its death animation keeps playing after a frame")
+	# Our fog: the server no longer sends the enemy (net_seen false), but we
+	# watched it die, so its body stays drawn while the animation plays.
+	var vision := ClientVision.new()
+	add_child(vision)
+	Game.vision = vision
+	Game.player = ally
+	enemy._process(0.016)
+	check(enemy.is_dying() and enemy.visible, "the dying enemy stays visible in our fog until its animation ends")
+	Game.player = null
+	Game.vision = null
+	vision.free()
 	client._on_died(2, 1, 0)
 	var mr := Game.mode_rules()
 	var expect: float = mr.respawn_base + mr.respawn_per_level * 6
 	check(not ally.alive and is_equal_approx(ally.respawn_left, expect), "a dead ally's respawn timer starts at %.1f s (got %.1f)" % [expect, ally.respawn_left])
 	client._process(1.0)
 	check(is_equal_approx(ally.respawn_left, expect - 1.0), "the ally's respawn timer counts down between updates (%.1f)" % ally.respawn_left)
+	Game.paused = true
+	client._process(1.0)
+	Game.paused = false
+	check(is_equal_approx(ally.respawn_left, expect - 1.0), "the respawn timer holds during a tournament pause (%.1f)" % ally.respawn_left)
 	Game.presentation = false
 	client.net.free()
 	client.free()

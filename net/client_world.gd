@@ -251,7 +251,7 @@ func _process(delta: float) -> void:
 		elif u is Champion and not u.alive:
 			# Puppets don't simulate: count a dead Voyager's respawn down here
 			# (the scoreboard and spectator HUD show it).
-			if not Game.is_eliminated(u.team):
+			if not Game.is_eliminated(u.team) and not Game.paused:
 				u.respawn_left = maxf(0.0, u.respawn_left - delta)
 		elif u is Champion and u.recall_left > 0.0:
 			# Puppets don't simulate: count recall down here between updates,
