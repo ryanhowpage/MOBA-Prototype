@@ -8,6 +8,7 @@ STORY_ROLES = {
 	"beepis": "Main character",
 	"lumen": "Main character",
 	"null": "Main character",
+	"strafe": "The free agent",
 }
 
 LORE = {

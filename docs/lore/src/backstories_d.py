@@ -1,4 +1,4 @@
-"""Voyager backstories, Rivet to Wane, plus Lagrange."""
+"""Voyager backstories, Rivet to Wane, plus Lagrange and Strafe."""
 
 BACK = {
 "rivet": dict(
@@ -84,5 +84,12 @@ BACK = {
 	story=[
 		"Lagrange kept Halcyon's relay buoys parked at the still points of the corridor, out where the two stations' pulls cancel and nothing ever drifts. When the Corridor War began she learned to ride the same balance lines from buoy to buoy, faster than any shuttle.",
 		"Now, when a Halcyon crew calls for help anywhere along the Relay, the dark above them lights up and a hull the size of a cargo pod comes down to hold the line. Clone printing lets her answer either side's call, and she has never asked which side a distress call comes from before she answers it.",
+	]),
+"strafe": dict(
+	base="Drifter tugs on the station runs, now any dock that pays on time",
+	ties="Kite claims to have taught her to shoot on the run; neither Halcyon nor Kestrel can keep her on contract for long.",
+	story=[
+		"Strafe grew up on Drifter tugs running contracts between the stations, and learned early that the one who stops moving gets shot. She works bounty jobs for whichever station pays on time, keeps a tally scratched into her left grip for every one she has finished, and has never fought from the same spot twice.",
+		"Kite says she taught Strafe to shoot on the run. Strafe says Kite is welcome to believe that. She is the free agent of the corridor, proof that the Relay rewards whoever keeps moving, and neither Halcyon nor Kestrel has been able to buy her for long.",
 	]),
 }
