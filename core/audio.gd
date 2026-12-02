@@ -144,6 +144,8 @@ const SPELL_SOUNDS := {"medkit": "cast_ally_heal", "team_shield": "cast_ally_shi
 	"orbit_lock": "cast_hook", "parry": "cast_shield", "even_scales": "cast_field",
 	"long_jump": "cast_engage_dash", "flare_aura": "cast_area",
 	"lock_point": "cast_area", "co_orbit": "cast_ally_shield", "mooring_line": "cast_hook", "transfer_orbit": "cast_engage_dash",
+	# Strafe (her own strafe_q/w/e/r files play first; these are the generic fallbacks).
+	"slide_step": "cast_dash", "hot_mags": "cast_haste", "pin_down": "cast_skillshot", "twin_overclock": "cast_empower",
 	# Photon, Albedo and Mirage.
 	"mirror": "cast_shield", "mirror_step": "cast_blink", "laser": "cast_skillshot",
 	"mirror_plate": "cast_shield", "dome": "cast_field", "decoy": "cast_blink",
