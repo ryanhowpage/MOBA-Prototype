@@ -159,7 +159,7 @@ func (a *App) EnterCode(code string) {
 		a.update(func(v *View) { v.Status, v.Bad = "That tester code isn't recognized.", true })
 		return
 	}
-	if !a.claim(nil, func(v *View) { v.Status = "Checking the tester code..." }) {
+	if !a.claim(nil, func(v *View) { v.Status, v.Bad, v.CanPress = "Checking the tester code...", false, false }) {
 		return
 	}
 	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), BaseURL: a.channels["beta"].BaseURL}
@@ -176,7 +176,9 @@ func (a *App) EnterCode(code string) {
 	a.setBetaCode(code)
 	a.mu.Unlock()
 	a.savePrefs("beta")
-	a.update(func(v *View) { v.Channel, v.Busy = "beta", false })
+	// Stay busy until Refresh has the DEV manifest, so Play can't start a
+	// launch with no manifest in between. Refresh clears Busy.
+	a.update(func(v *View) { v.Channel = "beta" })
 	a.Refresh()
 }
 
@@ -223,11 +225,12 @@ func (a *App) Pick(id string) {
 	if id != "main" && !(id == "beta" && unlocked) {
 		return
 	}
-	if a.View().Busy {
+	// Claimed in one locked step so a code check or Play started at the
+	// same moment can't race it. Refresh clears Busy.
+	if !a.claim(nil, func(v *View) { v.Channel, v.CanPress = id, false }) {
 		return
 	}
 	a.savePrefs(id)
-	a.update(func(v *View) { v.Channel = id })
 	a.Refresh()
 }
 
