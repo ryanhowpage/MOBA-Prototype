@@ -630,12 +630,17 @@ static func shell_burst(caster, a: AbilityData, left: float) -> void:
 	ring.global_position = Vector3(c.x, 0.0, c.z)
 
 
-static func execute(caster, a: AbilityData, point: Vector3) -> void:
+static func cast_direction(caster, point: Vector3) -> Vector3:
 	var origin: Vector3 = caster.global_position
 	var dir := Vector3(point.x - origin.x, 0.0, point.z - origin.z)
 	if dir.length() < 0.01:
 		dir = Vector3(sin(caster.rotation.y), 0.0, cos(caster.rotation.y))
-	dir = dir.normalized()
+	return dir.normalized()
+
+
+static func execute(caster, a: AbilityData, point: Vector3) -> void:
+	var origin: Vector3 = caster.global_position
+	var dir := cast_direction(caster, point)
 	caster.face_point(origin + dir)
 
 	match a.kind:
