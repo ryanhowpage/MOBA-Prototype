@@ -9,6 +9,7 @@ extends Node
 ## then `godot --headless --path . --import` so Godot picks up new files.
 ## Add `-- only=epoch,lagrange` to redraw just those champions.
 ## A champion without a portrait still works: ChampionIcons draws a badge.
+## PORTRAITS_ONLY=bivouac,flashpoint (data file names) redraws just those.
 
 const OUT_DIR := "res://art/portraits/"
 const SIZE := 128
@@ -64,6 +65,7 @@ func _run() -> void:
 		if arg.begins_with("only="):
 			only = arg.substr(5).split(",")
 	var count := 0
+	var only := OS.get_environment("PORTRAITS_ONLY").split(",", false)
 	for d in ChampionSelect.find_champions():
 		if not only.is_empty() and not only.has(d.resource_path.get_file().get_basename()):
 			continue
