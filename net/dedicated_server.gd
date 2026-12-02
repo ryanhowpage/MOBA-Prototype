@@ -3358,7 +3358,9 @@ func _private(me: Dictionary) -> void:
 		if not _private_whole.is_empty() and seq < _private_seq:
 			return
 		_private_whole = me
-	elif _private_whole.is_empty():
+	elif _private_whole.is_empty() or seq <= _private_seq:
+		# No whole state yet, or an update older than one already applied
+		# (a whole one can overtake it on its own channel).
 		return
 	else:
 		_private_whole.merge(me, true)

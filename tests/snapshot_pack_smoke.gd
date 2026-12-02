@@ -112,3 +112,7 @@ func _run() -> void:
 		"a whole private state older than an applied update is ignored")
 	net._private_full({"_whole": true, "_seq": 20, "gold": 900, "items": []})
 	_check(seen.size() == 3 and seen[2].gold == 900 and seen[2].items == [], "a newer whole private state replaces the old one")
+	net._private({"_seq": 19, "gold": 880})
+	_check(seen.size() == 3 and seen[-1].gold == 900, "a changed-keys update older than an applied whole state is ignored")
+	net._private({"_seq": 21, "gold": 910})
+	_check(seen.size() == 4 and seen[3].gold == 910 and seen[3].items == [], "a newer changed-keys update still merges")
