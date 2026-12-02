@@ -2,7 +2,7 @@ class_name TalentPicker
 extends PanelContainer
 ## Shown while a talent tier is open and you have a skill point: two buttons,
 ## one per option, each with what it does to your abilities underneath.
-## Clicking one (or Ctrl+1 / Ctrl+2) takes it through
+## Clicking one (or its talent key, Ctrl+1 / Ctrl+2 by default) takes it through
 ## Champion.order_pick_talent. Hidden otherwise.
 
 const SIZE := Vector2(264, 224)
@@ -66,7 +66,7 @@ func _process(_delta: float) -> void:
 		t.visible = b.visible
 		if b.visible:
 			var opt: TalentOption = tier.options[i]
-			b.text = "Ctrl+%d   %s" % [i + 1, opt.display_name]
+			b.text = _with_key("talent_%d" % (i + 1), opt.display_name)
 			b.tooltip_text = opt.text()
 			t.text = opt.description
 
@@ -75,3 +75,11 @@ func _on_pressed(i: int) -> void:
 	if champ != null and is_instance_valid(champ):
 		champ.order_pick_talent(i)
 	_tier_shown = -1
+
+
+## A picker button's text: the live key for `action`, then `text`
+## ("Ctrl+1   Hull Breaker"). Just `text` when the action is unbound.
+## StatPointPicker uses it too.
+static func _with_key(action: String, text: String) -> String:
+	var key := Keybinds.label(action)
+	return text if key == "" else "%s   %s" % [key, text]
