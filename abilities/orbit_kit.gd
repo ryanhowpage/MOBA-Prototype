@@ -8,7 +8,9 @@ extends RefCounted
 ##   mooring_line   (E): reel in; the first enemy Voyager on the way stops you
 ##                  and is knocked up; leaves a Mooring buoy that gives sight.
 ##   transfer_orbit (R): wind up, then fly to an ally, allied tower or Mooring
-##                  anywhere on the map and land with a knock-up.
+##                  anywhere on the map and land with a knock-up. On a
+##                  Mooring, Lagrange lands where the player aimed, anywhere
+##                  inside the buoy's sight radius.
 ## Passive (PassiveData effect "station_keeping", trigger "always"):
 ##   Held Fast: `amount` less damage taken for each enemy Voyager within
 ##   `radius`, up to `cap`. (Its Distress Call half is presentation: allies in
@@ -20,6 +22,9 @@ extends RefCounted
 
 ## How far the landing ring sits from what Lagrange lands beside.
 const LAND_OFFSET := 1.4
+## Transfer Orbit: aimed this close to an allied Voyager or tower, the cast
+## picks it even inside a Mooring's sight (portrait clicks, bots, minimap).
+const ALLY_SNAP := 2.0
 ## Crew Transfer: allies this close at launch ride along.
 const CREW_RANGE := 4.0
 
@@ -43,7 +48,7 @@ static func execute(caster, a: AbilityData, point: Vector3, dir: Vector3) -> voi
 		"transfer_orbit":
 			var t = orbit_target(caster, point)
 			if t != null:
-				start_windup(caster, a, t)
+				start_windup(caster, a, t, point)
 
 
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
@@ -192,9 +197,12 @@ static func moorings_of(caster) -> Array:
 
 # ------------------------------------------------------------ R Transfer Orbit
 
-## The allied Voyager, allied tower or own Mooring nearest `point`, anywhere
-## on the map; never the caster, dead allies, recalling allies, allies in the
-## fountain or in the Relay gate arena. Null when there is none.
+## What Transfer Orbit flies to for an aim at `point`, anywhere on the map:
+## an allied Voyager or tower within ALLY_SNAP of it, else the own Mooring
+## whose sight radius holds it (Lagrange then lands at `point`), else the
+## allied Voyager, allied tower or own Mooring nearest it. Never the caster,
+## dead allies, recalling allies, allies in the fountain or in the Relay gate
+## arena. Null when there is none.
 static func orbit_target(caster, point: Vector3):
 	var best = null
 	var best_d := INF
@@ -203,6 +211,22 @@ static func orbit_target(caster, point: Vector3):
 		if d < best_d:
 			best_d = d
 			best = u
+	if best != null and not best is MooringBuoy and best_d <= ALLY_SNAP:
+		return best
+	var m = mooring_covering(caster, point)
+	return m if m != null else best
+
+
+## The caster's own Mooring whose sight radius holds `point` (the nearest
+## when several do), or null.
+static func mooring_covering(caster, point: Vector3):
+	var best = null
+	var best_d := INF
+	for m in moorings_of(caster):
+		var d: float = Game.flat_dist(m.global_position, point)
+		if d <= m.sight_radius and d < best_d:
+			best_d = d
+			best = m
 	return best
 
 
@@ -225,8 +249,16 @@ static func orbit_targets(caster) -> Array:
 	return out
 
 
-## Where Lagrange lands beside `t`: a step toward the caster's side.
-static func landing_spot(caster, t) -> Vector3:
+## Where Lagrange lands for target `t`. On a Mooring: at the aimed `point`,
+## pulled in to the buoy's sight radius when it lies outside it. Otherwise
+## (or with no aim): a step from `t` toward the caster's side.
+static func landing_spot(caster, t, point = null) -> Vector3:
+	if t is MooringBuoy and point is Vector3:
+		var c := Vector3(t.global_position.x, 0.0, t.global_position.z)
+		var off: Vector3 = Vector3(point.x, 0.0, point.z) - c
+		if off.length() > t.sight_radius:
+			off = off.normalized() * t.sight_radius
+		return Game.push_out_of_rocks(Game.clamp_to_map(c + off), 0.5, c)
 	var to: Vector3 = Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
 	var off := Vector3.ZERO
 	if to.length() > 0.1:
@@ -235,7 +267,7 @@ static func landing_spot(caster, t) -> Vector3:
 	return Game.push_out_of_rocks(Game.clamp_to_map(p), 0.5, t.global_position)
 
 
-static func start_windup(caster, a: AbilityData, t) -> void:
+static func start_windup(caster, a: AbilityData, t, point = null) -> void:
 	var windup := a.delay
 	if is_co_orbiting(t, caster):
 		windup = maxf(windup - a.coorbit_cut, 0.25)
@@ -244,7 +276,7 @@ static func start_windup(caster, a: AbilityData, t) -> void:
 	caster.orbit_windup = windup
 	caster.orbit_target = t
 	caster.orbit_ability = a
-	var spot := landing_spot(caster, t)
+	var spot := landing_spot(caster, t, point)
 	var zone := AreaEffect.new()
 	zone.setup(caster, AbilityRunner.scaled_damage(caster, a), a.radius, windup + a.flight_time, a)
 	zone.follow_unit = t
@@ -258,15 +290,22 @@ static func start_windup(caster, a: AbilityData, t) -> void:
 
 
 ## Per-frame wind-up (Champion._simulate). True while it holds the caster.
+## Losing the target mid wind-up doesn't cancel it: Lagrange lands where the
+## ring last was.
 static func tick_windup(c, delta: float) -> bool:
 	if c.orbit_windup <= 0.0:
 		return false
 	var a: AbilityData = c.orbit_ability
 	var t = c.orbit_target
-	if not c.alive or c.is_stunned() or c.is_silenced() or c.knocked or a == null \
-			or t == null or not is_instance_valid(t) or not t.alive:
+	if not c.alive or c.is_stunned() or c.is_silenced() or c.knocked or a == null:
 		cancel_windup(c, true)
 		return false
+	if t != null and (not is_instance_valid(t) or not t.alive):
+		# The target died (an ally killed, a Mooring or tower destroyed): the
+		# transfer goes on, and the ring stays where it was to land there.
+		c.orbit_target = null
+		if c.orbit_zone != null and is_instance_valid(c.orbit_zone):
+			c.orbit_zone.follow_unit = null
 	c.orbit_windup -= delta
 	if c.orbit_windup > 0.0:
 		return true
@@ -348,5 +387,5 @@ static func effect_text(a: AbilityData, dmg: String, rng: String, rad: String, d
 		"mooring_line":
 			return "Reels you up to %s m toward the cursor. The first enemy Voyager on the way stops you, takes %s damage and is knocked up. You leave a Mooring buoy (%s m sight for %s s, %d at a time) that Transfer Orbit can land on." % [rng, dmg, AbilityText._n(a.mooring_sight), AbilityText._n(a.mooring_life), a.mooring_max]
 		"transfer_orbit":
-			return "Pick an allied Voyager, allied tower or your Mooring anywhere on the map. Wind up for %s s (a stun, silence or knock-up cancels it and gives back %d%% of the cooldown), then fly %s s out of sight. Every team sees the %s m landing ring. Enemies there take %s damage and are knocked up; allies there take %d%% less damage for %s s." % [AbilityText._n(a.delay), roundi(a.windup_refund * 100.0), AbilityText._n(a.flight_time), rad, dmg, roundi(a.landing_cut_pct * 100.0), AbilityText._n(a.landing_cut_duration)]
+			return "Pick an allied Voyager, allied tower or your Mooring anywhere on the map; on a Mooring you land wherever you aim within its sight. Wind up for %s s (a stun, silence or knock-up cancels it and gives back %d%% of the cooldown), then fly %s s out of sight (you still land if the target is destroyed or dies first). Every team sees the %s m landing ring. Enemies there take %s damage and are knocked up; allies there take %d%% less damage for %s s." % [AbilityText._n(a.delay), roundi(a.windup_refund * 100.0), AbilityText._n(a.flight_time), rad, dmg, roundi(a.landing_cut_pct * 100.0), AbilityText._n(a.landing_cut_duration)]
 	return a.kind

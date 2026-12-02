@@ -12,6 +12,32 @@
 		},
 		{
 			"date": "2026-12-02",
+			"title": "Lagrange: Transfer Orbit lands anywhere in a Mooring's sight",
+			"notes": [
+				"Transfer Orbit (R) aimed at one of your Moorings now lands exactly where you aim, anywhere inside that Mooring's 6 m sight radius, instead of always landing beside the buoy. Aiming past the edge lands on the edge. Aiming at an allied Voyager or tower still picks them, even when they stand inside a Mooring's sight.",
+				"Transfer Orbit is no longer cancelled when its target is lost during the wind-up: if enemies destroy the Mooring, or the ally or tower you picked dies, you still fly out and land where the ring was.",
+				"Hovering the Transfer Orbit icon now shows each of your Moorings' landing areas on the ground, and the tooltip explains both changes.",
+				"Lagrange bots can now drop onto a low-health enemy Voyager standing inside one of their Moorings' sight. Damage, cooldown, wind-up, ring size and the rest of the kit are unchanged."
+			]
+		},
+		{
+			"date": "2026-12-02",
+			"title": "Tachyon: Causality Loop queue counter",
+			"notes": [
+				"Causality Loop (R) now shows a small counter (×1, ×2, …) above each target with replayed attacks waiting to land on it. It counts up as each looped attack hits, counts down as the replays land and disappears once the last one has landed.",
+				"Online, every player sees the counter, allies and enemies alike. Visual only: Causality Loop's numbers are unchanged."
+			]
+		},
+		{
+			"date": "2026-12-02",
+			"title": "Wane: longer, faster Lightless Bolt",
+			"notes": [
+				"Lightless Bolt (Q) reaches 13.5 m, up from 10 m, and flies at 22.5 m/s, up from 20 m/s. Damage, cooldown, mana cost and width are unchanged, and the tooltip shows the new range and speed.",
+				"Wane bots use the longer range when they aim Lightless Bolt."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Corvid: move during Scatter",
 			"notes": [
 				"Fix: Corvid can move again while Scatter (W) is up. Move orders were ignored while she was scattered, so she stood still; now the flock follows your clicks at Scatter's bonus move speed. She still can't attack, cast or be targeted while scattered."

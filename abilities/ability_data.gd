@@ -311,7 +311,8 @@ extends Resource
 ##             (rooted; coorbit_cut s less on a Co-Orbiting ally; a stun,
 ##             silence or knock-up cancels it and refunds windup_refund of the
 ##             cooldown), then flies flight_time s out of sight and lands
-##             beside it. The `radius` landing ring shows to every team the
+##             beside it (on a Mooring: at the cursor, anywhere within the
+##             buoy's sight radius). The `radius` landing ring shows to every team the
 ##             whole time; enemies inside take `damage` and the knock-up,
 ##             allies get landing_cut_pct less damage for landing_cut_duration
 ##             s. With crew_transfer, one ally within 4 m rides along

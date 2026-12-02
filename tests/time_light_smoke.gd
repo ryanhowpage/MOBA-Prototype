@@ -120,6 +120,31 @@ func _tachyon() -> void:
 	_check(enemy.hp < hit_at and enemy.hp < before, "the echo hits again (%.0f -> %.0f)" % [hit_at, enemy.hp])
 	p.stop()
 
+	# Causality Loop: a tally over the target counts the replays queued on it,
+	# rises live and clears once they have all landed.
+	_reset()
+	AbilityFx.force = true
+	_check(await _cast("R", p.global_position), "Causality Loop casts")
+	p.order_attack(enemy)
+	ok = await _until(func(): return DelayedStrike.queued_on(enemy) >= 1, 3.0)
+	_check(ok, "a looped attack queues a replay on the target")
+	var tally = enemy.get_node_or_null(LoopTally.NODE_NAME)
+	await _frames(1)
+	_check(tally is LoopTally and tally.count() == DelayedStrike.queued_on(enemy) and tally.text == "×%d" % tally.count(),
+			"a tally over the target shows the queued count")
+	# Another looped attack landing queues one more: the tally counts up live.
+	var before_n := DelayedStrike.queued_on(enemy)
+	p.spawn_echoes(enemy, 50.0, [[p.replay_ability.replay_share, p.replay_ability.echo_delay, p.replay_ability]])
+	await _frames(1)
+	_check(is_instance_valid(tally) and tally.count() == before_n + 1 and DelayedStrike.queued_on(enemy) == before_n + 1,
+			"the count rises live with another queued attack (%d -> %d)" % [before_n, tally.count() if is_instance_valid(tally) else -1])
+	_check(_nodes(DelayedStrike).all(func(d): return d.loop), "Causality Loop replays are flagged as loop strikes")
+	p.stop()
+	ok = await _until(func(): return DelayedStrike.queued_on(enemy) == 0 and enemy.get_node_or_null(LoopTally.NODE_NAME) == null, 4.0)
+	_check(ok, "the tally clears once the loop resolves")
+	AbilityFx.force = false
+	await _wait(0.6)
+
 	# Lead Shot: lands after its delay, damages and reveals.
 	_reset()
 	enemy.revealed_until = 0.0
@@ -292,6 +317,8 @@ func _online() -> void:
 	var fx := server._collect_effects()
 	var kinds := fx.map(func(e): return e.fx.get("k", ""))
 	_check("dstrike" in kinds, "the server sends delayed strikes")
+	var plain_ds = fx.filter(func(e): return e.fx.get("k", "") == "dstrike")
+	_check(not plain_ds.is_empty() and plain_ds[0].fx.get("loop", true) == false, "Lead Shot is not a loop strike")
 	_check("lens" in kinds, "the server sends lenses")
 	_check("beam" in kinds, "the server sends beams")
 	var beam_msg = fx.filter(func(e): return e.fx.get("k", "") == "beam")
@@ -326,6 +353,32 @@ func _online() -> void:
 	p.dual_time = 0.0
 	StatusFx.apply_extra_flags2(p, f2)
 	_check(p.loop_time > 0.0 and p.fed_full > 0.0 and p.night_stance > 0.0 and p.dual_time > 0.0, "looping, fed, Night and dual reach a puppet")
+	# A Causality Loop replay reaches the client flagged, and its tally
+	# counts the client's visual copies.
+	AbilityFx.force = true
+	var loop_r := _ability("tachyon", "R")
+	var echoes := []
+	for i in 2:
+		var e := DelayedStrike.new()
+		e.setup_unit(p, enemy, 30.0, Unit.DMG_KINETIC, 2.0, loop_r)
+		Game.world.add_child(e)
+		echoes.append(e)
+	_check(echoes[0].loop, "a Causality Loop replay is a loop strike")
+	for e in echoes:
+		server._new_effects.append(e)
+	var lfx := server._collect_effects()
+	_check(lfx.size() == 2 and lfx.all(func(e): return e.fx.get("loop", false)), "the server marks loop strikes")
+	for e in echoes:
+		e.queue_free()
+	await _frames(2)
+	_check(enemy.get_node_or_null(LoopTally.NODE_NAME) == null, "the server copy's tally clears with its strikes")
+	client._on_effects(lfx.map(func(e): return e.fx))
+	await _frames(2)
+	var tl = enemy.get_node_or_null(LoopTally.NODE_NAME)
+	_check(tl is LoopTally and tl.count() == 2 and tl.text == "×2", "the client shows ×2 over the target")
+	await _until(func(): return enemy.get_node_or_null(LoopTally.NODE_NAME) == null, 3.5)
+	_check(enemy.get_node_or_null(LoopTally.NODE_NAME) == null, "the client's tally clears when the replays land")
+	AbilityFx.force = false
 	client.queue_free()
 	server.free()
 
