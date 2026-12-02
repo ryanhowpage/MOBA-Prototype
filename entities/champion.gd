@@ -2409,9 +2409,11 @@ func _fire_passive(p: PassiveData, target) -> void:
 		"slow_target":
 			if t_ok:
 				target.apply_slow(p.slow_pct, p.duration)
+				target.mark_cc(self, p.duration, false)
 		"stun_target":
 			if t_ok:
 				target.apply_stun(p.duration)
+				target.mark_cc(self, p.duration, true)
 		"second_wind":
 			passive_cooldown_left = passive_value("cooldown")
 			grant_shield(amt, p.duration, self)
@@ -3224,6 +3226,7 @@ func _on_attack_landed(target, amount: float) -> void:
 				target.mark_cc(self, a.stun_duration, true)
 			elif a.slow_pct > 0.0 and a.slow_duration > 0.0:
 				target.mark_cc(self, a.slow_duration, false)
+			AbilityRunner.notify_hit(self, target)
 
 
 ## Fixation (passive effect mark_target): an attack on the unit this

@@ -498,13 +498,13 @@ func _refresh_add_button() -> void:
 ## "" if `it` can go in the build, else a short reason for the button.
 func _why_cannot_add(it: ItemData) -> String:
 	if not it.purchasable:
-		return "Not sold in the shop"
+		return "Not Sold In The Shop"
 	if it.is_consumable():
-		return "Consumables aren't part of builds"
+		return "Consumables Aren't Part Of Builds"
 	if build_ids.has(it.id):
-		return "Already in the build"
+		return "Already In The Build"
 	if build_ids.size() >= SavedBuilds.MAX_ITEMS:
-		return "Build is full"
+		return "Build Is Full"
 	return ""
 
 
