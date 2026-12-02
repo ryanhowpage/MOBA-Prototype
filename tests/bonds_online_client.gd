@@ -1,6 +1,7 @@
 extends Node
 ## Paired with tests/bonds_online_server.tscn -- --quick-draft --port=N.
-## Drafts Summit online (the test server seats Capcom beside it) and checks
+## Drafts online; the test server seats us as Summit with Capcom beside us
+## (bots may take Summit in the draft, so it swaps our pick), and checks
 ## the Beacon pair bond is live on the dedicated server: the server sends
 ## it in our private state, switched on, and its +6 ability haste reaches
 ## our champion.

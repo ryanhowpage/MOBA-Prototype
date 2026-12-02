@@ -3,7 +3,7 @@ extends PanelContainer
 ## Shown while you have a skill point with nothing else to spend it on (every
 ## rank you can learn is learned and no talent is open): one button per stat
 ## in data/stat_points.tres, with how many points it already has. Clicking one
-## (or Ctrl+1-4) buys it through Champion.order_stat_point. Hidden otherwise.
+## (or its key, Ctrl+1-4 by default) buys it through Champion.order_stat_point. Hidden otherwise.
 
 const SIZE := Vector2(264, 176)
 
@@ -59,7 +59,7 @@ func _process(_delta: float) -> void:
 		var b: Button = _buttons[i]
 		var opt: StatPointOption = options[i]
 		var have: int = champ.stat_point_picks.get(opt.id, 0)
-		b.text = "Ctrl+%d   %s%s" % [i + 1, opt.display_name, ("   (%d)" % have) if have > 0 else ""]
+		b.text = TalentPicker._with_key("talent_%d" % (i + 1), opt.display_name + (("   (%d)" % have) if have > 0 else ""))
 		b.tooltip_text = opt.display_name
 		b.disabled = not champ.can_buy_stat_point(i)
 

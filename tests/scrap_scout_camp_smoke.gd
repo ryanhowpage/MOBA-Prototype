@@ -162,7 +162,8 @@ func _check_online(lead: Monster) -> void:
 	var snap: Dictionary = server._describe(lead)
 	_check(snap.get("kind") == "monster" and snap.get("model") == "scrap_scout" and snap.get("lead") == true, "the snapshot sends the scout model and lead flag")
 	server.free()
-	var cw := ClientWorld.new()
+	var cw := preload("res://tests/client_world_fixture.gd").new()
+	add_child(cw)
 	var p = cw._make_unit({"kind": "monster", "team": Game.TEAM_NEUTRAL, "radius": lead.radius, "max_hp": lead.max_hp,
 		"name": "Scrap scouts", "model": "scrap_scout", "lead": true, "x": 0.0, "z": 0.0, "id": 1})
 	_check(p is Monster and p.model_id() == "scrap_scout" and p.is_lead(), "a client puppet takes the Scrap scout model")

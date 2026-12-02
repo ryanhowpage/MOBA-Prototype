@@ -2421,6 +2421,8 @@ func _ally_in_danger(max_range: float, below: float, enemy_dist: float):
 ## Where to send a scan: a spot up the lane in the fog, out of combat, with
 ## no allied sight source near it. Null when there is none or it's fighting.
 func _scan_spot(max_range: float):
+	if Game.vision == null:
+		return null
 	if champ.at_fountain() or champ.is_recalling() or champ.is_channeling() or (_enemy_valid() and enemy.is_champion):
 		return null
 	var l = _lane()
