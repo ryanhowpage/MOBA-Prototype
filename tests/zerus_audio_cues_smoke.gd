@@ -139,6 +139,13 @@ func _run() -> void:
 		heard.clear()
 		Audio.play_net_event(FxDirector.decode(gain_ev, func(_id): return t))
 		check(not heard.has(GAIN), "%s: no Residue gain sound from a target in fog (heard %s)" % [who, heard])
+		# An execute arrives with no puppet (the victim died that tick) but with
+		# its team: the victim's own team hears it even with no sight there.
+		var exec_ev := FxDirector.encode(FxDirector.describe("passive", c, t.position, {"effect": "execute", "target": t}), func(_u): return 0)
+		exec_ev["tt"] = c.team
+		heard.clear()
+		Audio.play_net_event(FxDirector.decode(exec_ev, func(_id): return null))
+		check(heard.has("champions/zerus_passive_execute"), "%s: the victim's team hears an execute with no puppet left (heard %s)" % [who, heard])
 		t.position = Vector3.RIGHT * 2
 	Game.player = null
 	Game.spectating = false

@@ -825,7 +825,7 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 ## skipped if the target died, went untargetable, entered stasis or went
 ## out of sight first (the simulation skips the shatter then too). `check_fog`: whether
 ## the team on screen must see the target (or the spot, if its puppet is gone).
-func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: bool, check_fog: bool) -> void:
+func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: bool, check_fog: bool, target_team := -1) -> void:
 	if not enabled or (pe == "residue" and decay):
 		return
 	if pe == "crystallize" and dur > 0.0:
@@ -843,7 +843,10 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 			return
 	if check_fog:
 		# A despawned target puppet: use sight at the event instead.
-		var heard := _heard(target) if target != null and is_instance_valid(target) else _heard_at(null, pos)
+		# A target that died on this tick (an execute) arrives without its
+		# puppet but with its team: that team always hears it, as it sees it.
+		var heard := _heard(target) if target != null and is_instance_valid(target) \
+			else (target_team >= 0 and target_team == Game.viewer_team()) or _heard_at(null, pos)
 		if not heard:
 			return
 	play_at("champions/zerus_passive_" + pe, pos)
@@ -866,7 +869,7 @@ func play_net_event(ev: Dictionary) -> void:
 		return
 	if ZerusFx.is_target_passive(ev):
 		# Fog is checked on clients too: spectators get every Zerus event.
-		play_zerus_passive(str(ev.pe), event_pos, ev.get("tgt"), float(ev.get("dur", ZerusFx.SHELL_DELAY)), bool(ev.get("decay", false)), true)
+		play_zerus_passive(str(ev.pe), event_pos, ev.get("tgt"), float(ev.get("dur", ZerusFx.SHELL_DELAY)), bool(ev.get("decay", false)), true, int(ev.get("tt", -1)))
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
 		if _heard_at(ev.get("unit"), event_pos):
