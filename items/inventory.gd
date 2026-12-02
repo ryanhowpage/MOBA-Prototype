@@ -69,6 +69,8 @@ var pet_hit := false
 var resist_stacks := 0
 ## The ward item the charges belong to; a new ward item starts fresh.
 var _charged_ward: ItemData = null
+## Ward-slot item id -> {charges, left, at}: its charges when it was swapped out.
+var _ward_memory := {}
 ## Seconds since the champion last dealt or took damage (for "roaming").
 var _out_of_combat := 0.0
 var _roaming_active := false
@@ -481,9 +483,25 @@ func _tick_restores(delta: float) -> void:
 func _tick_ward_charges(delta: float) -> void:
 	var it := ward_item()
 	if it != _charged_ward:
+		# Remember the old ward item's charges, so swapping the free ward
+		# items back and forth at the fountain can't refill them.
+		if _charged_ward != null:
+			_ward_memory[_charged_ward.id] = {"charges": ward_charges, "left": ward_recharge_left, "at": Game.match_time}
 		_charged_ward = it
 		ward_charges = int(it.param("start_charges", 1.0)) if it != null else 0
 		ward_recharge_left = it.param("recharge_time", 90.0) if it != null else 0.0
+		if it != null and _ward_memory.has(it.id):
+			# Held before: its charges kept recharging while it was away.
+			var mem: Dictionary = _ward_memory[it.id]
+			var recharge: float = maxf(0.1, it.param("recharge_time", 90.0))
+			var max_held := int(it.param("charges", 2.0))
+			ward_charges = mini(int(mem.charges), max_held)
+			ward_recharge_left = float(mem.left) - (Game.match_time - float(mem.at))
+			while ward_recharge_left <= 0.0 and ward_charges < max_held:
+				ward_charges += 1
+				ward_recharge_left += recharge
+			if ward_charges >= max_held:
+				ward_recharge_left = recharge
 		champ.inventory_changed.emit(champ)
 	if it == null:
 		return
