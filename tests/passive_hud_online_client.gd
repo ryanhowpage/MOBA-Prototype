@@ -114,6 +114,26 @@ func _run() -> void:
 	print("== %s: %s (trigger %s, effect %s, count %d)" % [me.unit_name, p.display_name, p.trigger, p.effect, p.count])
 	_check(_world._hud != null and _world._hud.champ == me, "the HUD draws our own Voyager")
 
+	if p.effect == "clock":
+		AbilityFx.force = true
+		me.order_level_ability("Q")
+		for i in 400:
+			await _wait(0.1)
+			for clock in EpochClock.all_of(me):
+				if clock.chimes >= 1 and clock.left > 0.0:
+					_check(true, "the server sends the target clock, chimes and time to Epoch's client")
+					_finish()
+					return
+			if i % 5 == 0 and me.alive:
+				var target = _nearest_enemy_minion(me)
+				if target != null:
+					if Game.flat_dist(me.global_position, target.global_position) <= me.abilities.Q.cast_range - 1.0:
+						me.cast("Q", target.global_position)
+					else:
+						me.order_move(target.global_position)
+		_check(false, "the online client received and displayed a clock")
+		_finish()
+		return
 	if p.effect == "residue":
 		_check(me.ability_rank("R") == 1 and me.skill_points == 1, "free R rank and the initial point reach the client")
 		me.order_level_ability("Q")

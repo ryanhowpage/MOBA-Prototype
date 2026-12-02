@@ -131,7 +131,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# grown ring's radius, so puppets' belts follow the server's.
 			if info.has("stacks"):
 				ev["n"] = int(info.stacks)
-			for k in ["n", "dur", "r"]:
+			# Epoch's strikes: Midnight's strength multiplier ("mult").
+			for k in ["n", "dur", "r", "mult"]:
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
@@ -472,6 +473,8 @@ static func decode(msg: Dictionary, unit_of: Callable) -> Dictionary:
 			"k":
 				pass
 			"u":
+				if msg.get("e") == "passive" and msg.get("st") == "passive:epoch":
+					ev["uid"] = int(msg[key])
 				ev["unit"] = unit_of.call(msg[key])
 			"s":
 				ev["src"] = unit_of.call(msg[key])

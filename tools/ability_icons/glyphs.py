@@ -1317,6 +1317,64 @@ GLYPHS.update({
 })
 
 
+# Epoch: Mage master clock (DEV). Clock faces, hands, chimes and a winding key.
+def _ticks(cx, cy, r0, r1, skip=()):
+    import math
+    d = ""
+    for i in range(12):
+        if i in skip:
+            continue
+        a = math.radians(i * 30)
+        s, c = math.sin(a), -math.cos(a)
+        d += f"M{cx + s * r0:.1f},{cy + c * r0:.1f} L{cx + s * r1:.1f},{cy + c * r1:.1f} "
+    return d
+
+
+GLYPHS.update({
+"epoch_passive":
+  # A clock face with four chime marks (I to IV) lit around the top of its rim.
+  HALO(62, 60, 30) + S('<circle cx="62" cy="60" r="36"/>', 3.5)
+  + L(f'<path d="{_ticks(62, 60, 29, 33)}"/>', 1.8)
+  + L('<path d="M62,60 L62,34 M62,60 L76,68"/>', 3.2) + DOT(62, 60, 4)
+  + F('<path d="M57,13 L67,13 L66,21 L58,21 Z"/>', "ACC")
+  + F('<path d="M92,22 L99,29 L93,34 L87,28 Z"/>', "ACC")
+  + F('<path d="M106,55 L106,65 L98,64 L98,56 Z"/>', "ACC")
+  + F('<path d="M99,91 L92,98 L87,92 L93,86 Z" opacity="0.35"/>', "ACC"),
+"epoch_q":
+  # A long clock hand flung end over end: motion arcs behind it.
+  L('<path d="M24,82 Q20,50 44,30 M34,96 Q26,72 34,52"/>', 2.4, "ACC")
+  + HALO(70, 56, 26)
+  + S('<path d="M96,26 L101,31 L60,82 L52,86 L56,78 Z"/>', 3)
+  + S('<circle cx="62" cy="76" r="7"/>', 3) + DOT(62, 76, 2.5)
+  + L('<path d="M54,84 L44,94"/>', 3) + DOT(98, 28, 3),
+"epoch_w":
+  # A brass winding key turning over a dial.
+  RING(64, 70, 36, 2, "ACC", "3 6") + L(f'<path d="{_ticks(64, 70, 31, 36)}"/>', 1.6, "ACC")
+  + L('<path d="M30,48 Q38,30 58,26" />', 2.4) + L('<path d="M52,20 L59,26 L51,32"/>', 2.4)
+  + S('<path d="M50,34 Q38,34 38,46 Q38,58 50,58 L56,58 L56,52 Q60,46 68,46 Q76,46 80,52 L80,58 L86,58 Q98,58 98,46 Q98,34 86,34 L80,34 L80,40 Q76,46 68,46 Q60,46 56,40 L56,34 Z" transform="translate(-4,0)"/>', 3)
+  + S('<rect x="58" y="56" width="12" height="30" rx="2"/>', 3)
+  + L('<path d="M64,86 L64,96 M58,92 L64,92"/>', 3) + DOT(64, 70, 3, "ACC"),
+"epoch_e":
+  # A clock face with one tick missing: the rim breaks where the skipped
+  # second should be, and the hand jumps across the gap.
+  HALO(64, 60, 24)
+  + L('<path d="M78.0,24.6 A38,38 0 1 0 98.6,43.0"/>', 3, "ACC")
+  + L(f'<path d="{_ticks(64, 60, 28, 34, skip=(2,))}"/>', 2.6)
+  + RING(93, 43, 6, 2, "WHT", "2 3")
+  + L('<path d="M64,60 L84,48 M64,60 L64,34"/>', 3) + DOT(64, 60, 4)
+  + L('<path d="M74,30 Q90,26 96,34"/>', 2, "ACC"),
+"epoch_r":
+  # Midnight: both hands at twelve, a ring of bell light around the dial.
+  HALO(64, 60, 40) + RING(64, 60, 46, 2, "ACC", "6 4")
+  + S('<circle cx="64" cy="60" r="32"/>', 3.5)
+  + L(f'<path d="{_ticks(64, 60, 25, 29)}"/>', 1.8)
+  + S('<path d="M60,62 L62,22 L66,22 L68,62 Z"/>', 2.6) + S('<path d="M59,62 L62,36 L66,36 L69,62 Z"/>', 2.2)
+  + DOT(64, 60, 5) + DOT(64, 14, 4)
+  + L('<path d="M44,14 L50,22 M84,14 L78,22"/>', 2.4, "ACC"),
+})
+
+
+
 # Zerus: Drifter Shroud skimmer. Shroud Form (Q/W/E) is soft dust clouds and
 # rings; Condensed Form (CQ/CW/CE) is black glass with violet light. GLASS is
 # a faceted crystal; PUFF a heavy dust cloud.

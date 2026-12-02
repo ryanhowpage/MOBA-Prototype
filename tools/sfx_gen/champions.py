@@ -437,6 +437,22 @@ def m_chrono(P, s):  # Tachyon: a fast clock tick that stutters and a reversed s
     return mix(ticks * 0.8, shimmer)
 
 
+def m_clockwork(P, s):  # Epoch: a brass escapement tick-tock with a small glassy ping
+    tick = fm(np.full(int(SR * 0.03), 2200.0), 3.7, 3.0) * perc(int(SR * 0.03), decay=0.006)
+    tock = fm(np.full(int(SR * 0.03), 1500.0), 3.7, 3.0) * perc(int(SR * 0.03), decay=0.007)
+    ping = _epoch_bell(2640, 0.25, 0.08) * 0.25
+    return mix(tick * 0.6, at(tock * 0.5, 0.11), at(ping, 0.02))
+
+
+def _epoch_bell(f, d, decay):
+    """A struck bell at fundamental f: inharmonic partials, the high ones
+    dying first, so it rings rather than beeps."""
+    n = int(SR * d)
+    parts = [(0.5, 0.35, 1.6), (1.0, 1.0, 1.0), (1.19, 0.5, 0.8), (1.56, 0.35, 0.6),
+             (2.0, 0.45, 0.5), (2.66, 0.25, 0.35), (3.01, 0.18, 0.3), (4.1, 0.1, 0.2)]
+    return sum(osc(f * r, d, "sine") * a * perc(n, decay=decay * k) for r, a, k in parts)
+
+
 def m_quasar(P, s):  # Quasar: a deep core throb with twin jets hissing off it
     d = 0.4
     n = int(SR * d)
@@ -550,6 +566,7 @@ PROFILES = {
     "mirage":   dict(pitch=1.05, wave="sine", band=(2500, 8000), grit=0, tail=0.45, motif=m_haze, mg=0.9),
     "ansible":  dict(pitch=1.15, wave="fm", fmr=1.5, band=(2000, 8000), grit=2, tail=0.25, motif=m_entangle, mg=0.9),
     "cadence":     dict(pitch=1.2, wave="tri", band=(2500, 9000), grit=0, tail=0.35, motif=m_carrier, mg=0.9),
+    "epoch":    dict(pitch=1.0, wave="fm", fmr=3.5, band=(2500, 9000), grit=0, tail=0.35, motif=m_clockwork, mg=0.85),
     "orrery":   dict(pitch=0.9, wave="fm", fmr=2.0, band=(1500, 6000), grit=0, tail=0.3, motif=m_orbits, mg=0.9),
     "strafe":   dict(pitch=1.0, wave="square", band=(1500, 7000), grit=3, tail=0.12, motif=m_smg, mg=0.8),
 }
@@ -1432,6 +1449,107 @@ def p_true_shot(P):  # Strafe at 60 Tally: a Right-gun round that rings through 
     return space(mix(_smg_shot(P, GUN_RIGHT), ring), P["tail"] * 0.5)
 
 
+# ------------------------------------------------------------------ Epoch
+# The Master Clock: clockwork and bells, original synthesis. Clocks tick on
+# enemies, Wind Up winds them, Midnight makes them all strike.
+
+def _epoch_tick(f, dur=0.03):
+    n = int(SR * dur)
+    return fm(np.full(n, float(f)), 3.7, 3.0) * perc(n, decay=0.006)
+
+
+def k_second_hand(P, d):
+    """Second Hand (Q): a long metal clock hand spinning end over end, a
+    whirr that pulses with each turn."""
+    n = int(SR * d)
+    spin = 0.5 + 0.5 * np.sin(phase(sweep(14.0, 22.0, d))) ** 2
+    whirr = bandpass(noise(d), 1800, 6000) * spin * env(n, 0.01, d * 0.5, 0.5, d * 0.3) * 0.6
+    tone = fm(sweep(900, 700, d), 3.5, 1.5) * spin * env(n, 0.01, d * 0.5, 0.4, d * 0.3) * 0.25
+    flick = _epoch_tick(2600) * 0.6
+    return mix(flick, whirr, tone)
+
+
+def k_wind_up(P, d):
+    """Wind Up (W): ratchet clicks as the key turns, then the spring
+    'thung' when the zone lands 0.6 s after the cast."""
+    clicks = mix(*[at(_epoch_tick(1700 + 90 * k, 0.025) * (0.5 + 0.06 * k), 0.05 * k) for k in range(11)])
+    return mix(clicks * 0.8, at(p_epoch_wind_land(P), 0.6))
+
+
+def p_epoch_wind_land(P):  # Epoch, Wind Up landing: a spring released, a low 'thung' with a ring
+    d = 0.55
+    n = int(SR * d)
+    f = sweep(240, 150, d) * (1 + 0.04 * np.sin(phase(np.full(n, 18.0))) * np.linspace(1, 0, n))
+    thung = fm(f, 2.01, 2.5 * perc(n, decay=0.12)) * perc(n, decay=0.22)
+    twang = lp2(osc(f * 2, shape="saw"), 2500) * perc(n, decay=0.08) * 0.3
+    return mix(thung * 0.8, twang, _epoch_bell(1320, 0.5, 0.15) * 0.2)
+
+
+def k_leap_second(P, d):
+    """Leap Second (E): tick, a skipped beat of silence, then tock where
+    she lands."""
+    tock = mix(_epoch_tick(1300, 0.05) * 0.9, lp2(noise(0.05), 1500) * perc(int(SR * 0.05), decay=0.01) * 0.4)
+    return mix(_epoch_tick(2200, 0.04), at(tock, 0.28), at(_epoch_bell(2640, 0.2, 0.05) * 0.15, 0.28))
+
+
+def k_midnight(P, d):
+    """Midnight (R): the clock mechanism whirring up over the 1 s delay,
+    gears speeding into a single deep toll as the hands meet at twelve.
+    Each clock's own strike is epoch_r_strike."""
+    w = 1.0
+    n = int(SR * w)
+    times = np.cumsum(np.linspace(0.09, 0.012, 40))
+    gears = mix(*[at(_epoch_tick(1500 + 40 * (k % 4), 0.02) * (0.3 + 0.5 * k / 40), float(t)) for k, t in enumerate(times) if t < w])
+    whirr = fm(sweep(120, 480, w), 3.5, 1.2) * (0.6 + 0.4 * np.sin(phase(sweep(6.0, 40.0, w)))) * np.linspace(0, 1, n) ** 2 * 0.35
+    return mix(gears * 0.7, whirr, at(p_epoch_r_strike(P), w))
+
+
+def p_epoch_r_strike(P):  # Epoch, a clock struck by Midnight: a deep bell toll with a ring of light
+    d = 2.0
+    toll = _epoch_bell(110, d, 0.7)
+    hum = osc(55, d, "sine") * perc(int(SR * d), decay=0.6) * 0.4
+    shimmer = _epoch_bell(1760, 0.8, 0.15) * 0.15
+    return space(mix(toll, hum, at(shimmer, 0.01)), 0.4, 1.4)
+
+
+def p_epoch_q_hit(P):  # Epoch, a clock set or extended on a target: a clean clack as it sets
+    clack = mix(_epoch_tick(1800, 0.04), _epoch_tick(900, 0.05) * 0.6,
+                bandpass(noise(0.03), 2000, 7000) * perc(int(SR * 0.03), decay=0.005) * 0.5)
+    return mix(clack, at(_epoch_bell(2640, 0.3, 0.08) * 0.2, 0.01))
+
+
+def p_epoch_tick(P):  # Epoch, a clock running on a target: one quiet tick-tock per second
+    return mix(_epoch_tick(2000), at(_epoch_tick(1500) * 0.8, 0.5))
+
+
+def p_epoch_tick_fast(P):  # Epoch, a clock's last second: four quick ticks, rising
+    return mix(*[at(_epoch_tick(2000 + 120 * k) * (0.8 + 0.07 * k), 0.25 * k) for k in range(4)])
+
+
+def d_epoch(P):  # Epoch's death: a mainspring unwinding, the ticks slowing, then silence
+    d = 1.0
+    n = int(SR * d)
+    f = sweep(900, 120, d)
+    unwind = fm(f, 2.01, 1.5) * (0.5 + 0.5 * np.sin(phase(sweep(30.0, 4.0, d)))) * env(n, 0.005, 0.2, 0.5, 0.6) * 0.35
+    rattle = bandpass(noise(d), 1500, 6000) * (np.sin(phase(sweep(40.0, 6.0, d))) > 0.6) * np.linspace(0.6, 0.0, n) * 0.4
+    times = np.cumsum([0.0, 0.18, 0.24, 0.32, 0.44, 0.62])
+    ticks = mix(*[at(_epoch_tick(1800 - 120 * k) * (0.9 - 0.13 * k), 0.15 + float(t)) for k, t in enumerate(times)])
+    return space(mix(unwind, rattle, ticks), 0.3, 1.2)
+
+
+def _epoch_strike(chimes):
+    def fn(P):  # Epoch, Strike the Hour: a bright bell with a glass crack; deeper and fuller per chime
+        f = [1320, 990, 784, 587][chimes - 1]
+        d = 0.7 + 0.25 * chimes
+        bells = [at(_epoch_bell(f * (1.0 + 0.002 * k), d, 0.25 + 0.06 * chimes) * (1.0 - 0.15 * k), 0.07 * k) for k in range(chimes)]
+        m = int(SR * 0.18)
+        crack = mix(bandpass(noise(0.18), 2500, 10000) * perc(m, decay=0.03),
+                    fm(np.full(m, 3100.0), 3.17, 2.5) * perc(m, decay=0.04) * 0.4) * (0.5 + 0.1 * chimes)
+        body = osc(f / 4, d, "sine") * perc(int(SR * d), decay=0.15 * chimes) * 0.12 * chimes
+        return space(mix(*bells, crack, body), 0.3, 1.0 + 0.1 * chimes)
+    return fn
+
+
 OWN_ABILITIES = {
     "beepis": {"R": (k_longhaul_lock, 0.8)},
     "lagrange": {"Q": (k_lockpoint, 0.7), "W": (k_coorbit, 0.6), "E": (k_mooring, 0.5), "R": (k_transfer, 1.1)},
@@ -1451,6 +1569,7 @@ OWN_ABILITIES = {
     # Molten Breach: a revved saw ramming through (the rev itself is charge.py).
     "shear": {"R": (k_molten_breach, 0.75)},
     "strafe": {"Q": (k_slide_step, 0.42), "W": (k_hot_mags, 0.55), "E": (k_pin_down, 0.55), "R": (k_overclock, 1.1)},
+    "epoch": {"Q": (k_second_hand, 0.35), "W": (k_wind_up, 0.6), "E": (k_leap_second, 0.35), "R": (k_midnight, 1.0)},
 }
 
 # Voyagers with their own basic attack or death sound in place of the generic one.
@@ -1891,6 +2010,7 @@ QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "shear_passive_molten_heal": 0.45, "shear_e_heal": 0.6, "shear_w_stun": 0.75,
          "shear_r_breach_surge": 0.7, "strafe_passive_tally": 0.5, "strafe_passive_true_shot": 0.7,
          "bivouac_passive_off": 0.6, "bivouac_r_deflate": 0.7,
+         "epoch_tick": 0.3, "epoch_tick_fast": 0.36, "epoch_passive_clock": 0.6, "epoch_w_land": 0.7,
          "zerus_passive_residue": 0.3, "zerus_passive_residue_full": 0.6,
          "zerus_passive_crystallize": 0.75}
 
@@ -1937,6 +2057,14 @@ PASSIVES = {
     "solstice": {"passive_day": p_day, "passive_night": p_night, "passive_dual": p_dual},
     "sable": {"passive_detonate": p_mark_detonate},
     "ferrite": {"passive_repel": p_repel},
+    "epoch": {"tick": p_epoch_tick, "tick_fast": p_epoch_tick_fast,
+              # Played by the generic play_passive hooks ({"effect": "clock"/"strike"}).
+              "passive_clock": p_epoch_q_hit, "passive_strike": _epoch_strike(2),
+              # Optional: per-chime strikes (n = 1..4), Midnight's own toll per clock,
+              # and Wind Up's landing on its own.
+              "passive_strike_1": _epoch_strike(1), "passive_strike_2": _epoch_strike(2),
+              "passive_strike_3": _epoch_strike(3), "passive_strike_4": _epoch_strike(4),
+              "r_strike": p_epoch_r_strike, "w_land": p_epoch_wind_land},
     "redshift": {"passive_afterimage": p_image, "passive_image_swap": p_image_swap, "passive_image_pop": p_image_pop},
     # Strafe's attack alternates guns: <id>_attack is the Right gun (lower),
     # attack_left the Left gun (higher), attack_both both at once (the shot
@@ -2331,6 +2459,8 @@ BESPOKE = {
               "passive_residue": z_residue, "passive_residue_full": z_residue_full,
               "passive_crystallize": z_crystallize, "passive_execute": z_execute},
 }
+# Voyagers whose death has its own recipe instead of the profile's generic fall.
+OWN_DEATHS = {"epoch": d_epoch}
 
 
 # ------------------------------------------------------------------ data
@@ -2338,8 +2468,8 @@ BESPOKE = {
 def read_kit(root, cid):
     """{Q: kind, W: kind, ...} and whether the attack is ranged, from data/<id>.tres."""
     path = os.path.join(root, "data", cid + ".tres")
-    if not os.path.exists(path):  # a Voyager still being built (its OWN_ABILITIES cover the kit)
-        return {}, True
+    if not os.path.exists(path):
+        return {}, True  # not on this branch yet: own abilities, ranged attack
     s = open(path).read()
     kit = {}
     for block in re.split(r"\n\[", s):
@@ -2371,7 +2501,7 @@ def main():
         if want("attack"):
             write(os.path.join(out, f"{cid}_attack.wav"), OWN_ATTACK[cid](P) if cid in OWN_ATTACK else attack(P, ranged))
         if want("death"):
-            write(os.path.join(out, f"{cid}_death.wav"), OWN_DEATH[cid](P) if cid in OWN_DEATH else death(P))
+            write(os.path.join(out, f"{cid}_death.wav"), (OWN_DEATH.get(cid) or OWN_DEATHS.get(cid, death))(P))
         if want("passive"):
             for name, fn in PASSIVES.get(cid, {}).items():
                 write(os.path.join(out, f"{cid}_{name}.wav"), fn(P), QUIET.get(f"{cid}_{name}", 0.89))
