@@ -6,7 +6,7 @@
 			"title": "Shear: Finishing Cut stuns, Breach Surge",
 			"notes": [
 				"Finishing Cut's empowered attack now stuns its target for 0.5 s.",
-				"Each Molten Breach cast gives Shear +10% Kinetic, +5% lifesteal and +20% move speed. Each stack lasts 5 s.",
+				"Each Molten Breach cast gives Shear +10% Kinetic, +5% lifesteal and +20% move speed. Each stack lasts 5 s and clears on death. The stack count and timer appear below the utility spells.",
 				"Molten Breach's seam is now 1.5 m wide, up from 1.2 m."
 			]
 		},

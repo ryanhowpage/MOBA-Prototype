@@ -208,6 +208,21 @@ func _check_match() -> void:
 		await _secs(2.6)
 		_check(shear.breach_surge_ends.is_empty() and is_equal_approx(shear.attack_damage, base_ad) and is_equal_approx(shear.move_speed, base_ms) and is_equal_approx(shear.lifesteal, base_ls), "second expiry restores base stats")
 
+	var strip := ChampionPanel.SURGE_RECT
+	var panel := ChampionPanel.new()
+	var r_box := panel._ability_rect(3)
+	var font := panel.get_theme_default_font()
+	var label_size := font.get_string_size("Breach Surge ×22  5.0 s", HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+	_check(strip.position.x > r_box.end.x and strip.position.y > panel._spell_rect(1).end.y and strip.end.y < 82 and label_size.x + 4 <= strip.size.x and label_size.y + 4 <= strip.size.y, "surge label fits below spells, clear of rank pips and health")
+	panel.free()
+	shear.add_breach_surge(shear.abilities.R)
+	shear.set_meta("net_id", 42)
+	shear.die(null)
+	_check(shear.breach_surge_ends.is_empty() and not DedicatedServer._breach_surges(shear.team).has(42), "death clears Breach Surge from the server snapshot")
+	shear.revive_now()
+	_check(shear.alive and is_equal_approx(shear.attack_damage, base_ad) and is_equal_approx(shear.move_speed, base_ms) and is_equal_approx(shear.lifesteal, base_ls), "immediate revive keeps stats and the cleared buff in sync")
+	shear.remove_meta("net_id")
+
 	print("\n== Hit, knock aside and seam burn")
 	_reset(shear, spot)
 	glass.global_position = spot + Vector3(4, 0, 0.3)

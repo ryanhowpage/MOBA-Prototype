@@ -3167,8 +3167,10 @@ func outgoing_damage_mult(target) -> float:
 func die(killer) -> void:
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
-	# Camp buffs (the Overclock Sentinel's) end with the Voyager.
-	if alive and timed_stats.has(CAMP_BUFF_KEY):
+	if alive and (timed_stats.has(CAMP_BUFF_KEY) or not breach_surge_ends.is_empty()):
+		if not breach_surge_ends.is_empty():
+			breach_surge_ends.clear()
+			sync_breach_surge_look()
 		timed_stats.erase(CAMP_BUFF_KEY)
 		recalculate_stats()
 	super.die(kill_credit_for(killer))
