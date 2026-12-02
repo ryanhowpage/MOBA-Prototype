@@ -520,7 +520,7 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 					# Cooldown first: the burst is energy damage too and lands back here.
 					_energy_burst_cooldown = it.param("cooldown", 8.0)
 					var burst: float = it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power
-					target.take_damage(burst, champ, Unit.DMG_ENERGY)
+					_item_damage(target, burst, Unit.DMG_ENERGY)
 			"starless":
 				_on_starless_hit(it, target, amount, kind)
 			"frost_slow":
@@ -756,7 +756,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 	if it.param_str("starless") == "brand" and target == _brand_target and _brand_time > 0.0 \
 			and _brand_tick <= 0.0 and is_instance_valid(target):
 		_brand_tick = it.param("brand_interval", 0.5)
-		target.take_damage(target.max_hp * it.param("brand_max_hp_ratio", 0.03), champ, kind)
+		_item_damage(target, target.max_hp * it.param("brand_max_hp_ratio", 0.03), kind)
 		if not target.alive:
 			return
 	if not starless_ready():
@@ -768,7 +768,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 	target.apply_sight_cap(it.param("sight_cap_radius", 6.0), it.param("sight_cap_duration", 1.5))
 	match it.param_str("starless"):
 		"bonus_damage":
-			target.take_damage(amount * it.param("bonus_pct", 0.2), champ, kind)
+			_item_damage(target, amount * it.param("bonus_pct", 0.2), kind)
 		"brand":
 			_brand_target = target
 			_brand_time = it.param("brand_duration", 4.0)
@@ -793,7 +793,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 					alone = false
 					break
 			if alone:
-				target.take_damage(amount * it.param("bonus_pct", 0.25), champ, kind)
+				_item_damage(target, amount * it.param("bonus_pct", 0.25), kind)
 
 
 # ------------------------------------------------------- new item passives
