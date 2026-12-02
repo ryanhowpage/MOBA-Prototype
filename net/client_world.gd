@@ -1145,8 +1145,8 @@ func _on_effects(effects: Array) -> void:
 				tr.visual_only = true
 				add_child(tr)
 			"mirror":
-				var known = Mirror.by_id(int(fx.get("id", 0)))
-				if known != null and known.visual_only:
+				var known = Mirror.visual_by_id(int(fx.get("id", 0)))
+				if known != null:
 					known.duration = fx.dur
 					known.refresh()
 					continue
@@ -1156,8 +1156,8 @@ func _on_effects(effects: Array) -> void:
 				m.mirror_id = int(fx.get("id", 0))
 				m.fx_style = fx.get("st", "")
 				m.caster = _units.get(fx.get("src", 0))
-				# The server dropped the caster's oldest mirror to make room.
-				Mirror.evict_visual(m.caster, int(fx.get("max", 0)))
+				# The mirrors the server dropped to make room for this one.
+				Mirror.evict_visual(fx.get("ev", []))
 				m.visual_only = true
 				add_child(m)
 				m.global_position = Vector3(fx.x, 0.0, fx.z)

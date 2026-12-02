@@ -25,10 +25,10 @@ var fx_style := ""
 var visual_only := false
 ## Server-unique id, sent online so a refresh finds the client's copy.
 var mirror_id := 0
-## How many mirrors its caster may keep at once when this one was set (0 =
-## unknown). Sent online so a client drops its oldest copy the way the
-## server's place() drops the real one.
-var max_count := 0
+## Server: ids of the caster's mirrors that place() dropped to make room for
+## this one. Sent online so clients drop exactly those copies (the server's
+## order follows refreshes, so a client can't work it out on its own).
+var evicted_ids: Array = []
 var _time := 0.0
 var _root: Node3D
 var _panel: Node3D
@@ -99,19 +99,13 @@ func ground() -> Vector3:
 	return Vector3(global_position.x, 0.0, global_position.z)
 
 
-## Online client: before adding a visual copy for `c` whose server mirror
-## allows `max_count` at once, frees `c`'s oldest visual copies so the new one
-## fits, as place() does on the server (no removal message is sent).
-static func evict_visual(c, max_count: int) -> void:
-	if c == null or max_count <= 0:
-		return
-	var mine := []
-	for m in all:
-		if is_instance_valid(m) and not m.is_queued_for_deletion() and m.visual_only and m.caster == c:
-			mine.append(m)
-	mine.sort_custom(func(a, b): return a.mirror_id < b.mirror_id)
-	while mine.size() >= max_count:
-		mine.pop_front().queue_free()
+## Online client: frees the visual copies whose server mirrors were dropped
+## (ids from a new mirror's "ev" list).
+static func evict_visual(ids: Array) -> void:
+	for id in ids:
+		for m in all.duplicate():
+			if is_instance_valid(m) and m.visual_only and m.mirror_id == int(id):
+				m.queue_free()
 
 
 # ------------------------------------------------------------ queries
@@ -164,21 +158,31 @@ static func nearest(c, p: Vector3, max_range := INF):
 ## Sets a mirror for `c` at `pos`, removing its oldest past `max_count`.
 static func place(c, pos: Vector3, life: float, max_count: int, style := "") -> Mirror:
 	var mine := of(c)
+	var evicted := []
 	while mine.size() >= maxi(max_count, 1):
 		var old = mine.pop_front()
+		evicted.append(old.mirror_id)
 		old.queue_free()
 	var m := Mirror.new()
 	m.caster = c
 	m.team = c.team
 	m.duration = life
 	m.fx_style = style
-	m.max_count = maxi(max_count, 1)
+	m.evicted_ids = evicted
 	Game.world.add_child(m)
 	m.global_position = Game.clamp_to_map(Vector3(pos.x, 0.0, pos.z))
 	return m
 
 
 ## The client's copy of mirror `id`, or null.
+## The visual copy (online client) with server id `id`, or null.
+static func visual_by_id(id: int):
+	for m in all:
+		if is_instance_valid(m) and m.visual_only and not m.is_queued_for_deletion() and m.mirror_id == id:
+			return m
+	return null
+
+
 static func by_id(id: int):
 	for m in all:
 		if is_instance_valid(m) and m.mirror_id == id:
