@@ -3,6 +3,15 @@
 	"entries": [
 		{
 			"date": "2026-12-02",
+			"title": "Bivouac bonds: Base Camp (Capcom), Patch Kit (Drydock), First Night (Astronaut)",
+			"notes": [
+				"Capcom calls the supply drops into the camp Bivouac pitched: +8% heal and shield power and +1.5 mana regen for both while within 8 m.",
+				"Bivouac and Drydock argue about who patches better, and patch each other anyway: +2 health regen and +8 Kinetic Resist for both while within 7 m.",
+				"Bivouac built the dome Astronaut slept in on his first night through the gate: +6 ability haste for both, all match."
+			]
+		},
+		{
+			"date": "2026-12-02",
 			"title": "Zerus bot fix",
 			"notes": [
 				"Zerus bots now save Crystallize and the switch to Condensed Form for a lethal marked enemy Voyager in range or two nearby enemy Voyagers with at least four Residue stacks each.",
