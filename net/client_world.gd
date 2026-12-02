@@ -248,6 +248,11 @@ func _process(delta: float) -> void:
 			u.global_position = u.global_position.lerp(t, k)
 		if u is Ward:
 			u.life = maxf(0.0, u.life - delta)
+		elif u is Champion and not u.alive:
+			# Puppets don't simulate: count a dead Voyager's respawn down here
+			# (the scoreboard and spectator HUD show it).
+			if not Game.is_eliminated(u.team):
+				u.respawn_left = maxf(0.0, u.respawn_left - delta)
 		elif u is Champion and u.recall_left > 0.0:
 			# Puppets don't simulate: count recall down here between updates,
 			# held above 0 until the snapshot clears the recalling flag.
@@ -1326,6 +1331,16 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 	if victim.is_champion:
 		victim.last_shutdown = shutdown
 		victim.bounty = 0
+		# The server stops sending dead enemies (they drop out of sight), so
+		# no snapshot would ever clear FLAG_ALIVE on their puppet: mark it dead
+		# here, before the death message reaches the death anim, LastSeen and
+		# the scoreboard. Allies and spectated Voyagers get a respawn timer
+		# from the same rules the server uses; ours comes in the private state.
+		victim.alive = false
+		victim.hp = 0.0
+		if victim != player:
+			var mr := Game.mode_rules()
+			victim.respawn_left = mr.respawn_base + mr.respawn_per_level * victim.level
 	var killer = _units.get(killer_id)
 	if killer != null and not is_instance_valid(killer):
 		killer = null
