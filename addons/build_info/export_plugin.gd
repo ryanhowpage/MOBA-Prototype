@@ -1,6 +1,6 @@
 @tool
 extends EditorExportPlugin
-## At export, asks git for the short commit hash and adds it to the pack as
+## At export, takes the short commit hash from RELAY_BUILD_COMMIT or asks git for it, and adds it to the pack as
 ## res://build_info.cfg, so the exported game's main menu can show it.
 ## Also makes sure the Feedback / Report bug form has somewhere to send: if the
 ## project folder has no feedback.cfg (a cloud build from a fresh checkout), it
@@ -13,7 +13,12 @@ func _get_name() -> String:
 
 
 func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
-	var hash := BuildInfo.git_commit(ProjectSettings.globalize_path("res://"))
+	# A release pipeline (the launcher's GitHub build) sets RELAY_BUILD_COMMIT to
+	# the commit it checked out, so files the import step rewrites can't mark
+	# the build "-dirty". Local exports still ask git.
+	var hash := OS.get_environment("RELAY_BUILD_COMMIT").strip_edges()
+	if hash == "":
+		hash = BuildInfo.git_commit(ProjectSettings.globalize_path("res://"))
 	if hash == "":
 		hash = "unknown"
 		push_warning("Build info: git not found, the menu will show commit \"unknown\".")
