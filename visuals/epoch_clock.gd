@@ -24,6 +24,7 @@ const GROUP := "epoch_clocks"
 
 ## The Epoch whose clock this is (any unit; puppets online).
 var source = null
+var source_id := 0
 var left := 3.0
 var chimes := 1
 
@@ -42,24 +43,26 @@ var _fading := false
 
 
 ## The clock `source` keeps on `target`, made if it has none yet.
-static func on(target, src) -> EpochClock:
-	var have := find(target, src)
+static func on(target, src, uid := 0) -> EpochClock:
+	var have := find(target, src, uid)
 	if have != null:
+		have.source = src
 		return have
 	var c := EpochClock.new()
 	c.name = "EpochClock"
 	c.source = src
+	c.source_id = uid
 	c.add_to_group(GROUP)
 	target.add_child(c)
 	return c
 
 
 ## The clock `src` keeps on `target`, or null.
-static func find(target, src) -> EpochClock:
+static func find(target, src, uid := 0) -> EpochClock:
 	if target == null or not is_instance_valid(target):
 		return null
 	for ch in target.get_children():
-		if ch is EpochClock and ch.source == src and not ch._fading:
+		if ch is EpochClock and (ch.source_id == uid if uid > 0 else ch.source == src) and not ch._fading:
 			return ch
 	return null
 
@@ -70,8 +73,9 @@ static func all_of(src) -> Array:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return out
+	var uid := int(src.get_meta("net_id", 0)) if is_instance_valid(src) else 0
 	for c in tree.get_nodes_in_group(GROUP):
-		if c is EpochClock and c.source == src and not c._fading:
+		if c is EpochClock and (c.source_id == uid if uid > 0 else c.source == src) and not c._fading:
 			out.append(c)
 	return out
 

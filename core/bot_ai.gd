@@ -1538,7 +1538,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
 	var clock_mage: bool = champ.data.passive != null and champ.data.passive.effect == "clock"
 	if clock_mage and champ.can_cast("E") and (hp_ratio < 0.35 or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.5)):
-		return _leap_away(enemy)
+		if _leap_away(enemy):
+			return true
 	for k in champ.ability_order:
 		if not champ.can_cast(k):
 			continue

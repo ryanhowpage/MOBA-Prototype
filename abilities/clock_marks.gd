@@ -9,6 +9,7 @@ var strike_hit := AbilityData.new()
 
 
 func _init() -> void:
+	strike_hit.key = "passive"
 	strike_hit.display_name = "Strike the Hour"
 	strike_hit.damage_type = "energy"
 

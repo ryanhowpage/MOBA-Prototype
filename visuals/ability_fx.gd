@@ -386,6 +386,8 @@ static func impact(ev: Dictionary) -> void:
 
 ## A passive firing on `ev.unit` (and touching `ev.tgt`, if any).
 static func passive(ev: Dictionary) -> void:
+	if EpochFx.on_passive(ev, null):
+		return
 	var u = ev.get("unit")
 	if not _ok(u):
 		return
@@ -397,9 +399,6 @@ static func passive(ev: Dictionary) -> void:
 			aura._inside[target] = float(clampi(pe.get_slice("_", 2).to_int() - 1, 0, 3))
 		return
 	var rec := FxCatalog.recipe(FxCatalog.passive_key(ev.get("st", ""), pe))
-	# Epoch's clocks and strikes (visuals/epoch_clock.gd, epoch_fx.gd).
-	if EpochFx.on_passive(ev, null):
-		return
 	var sc := _scale(u)
 	var root := attach_root(u, 1.4)
 	if root == null:

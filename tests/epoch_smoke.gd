@@ -28,6 +28,10 @@ func _ready() -> void:
 	var near := spawn("res://data/glass.tres", Game.TEAM_RED, Vector3.RIGHT * 4)
 	var far := spawn("res://data/glass.tres", Game.TEAM_RED, Vector3.RIGHT * 14)
 	var escaping := spawn("res://data/glass.tres", Game.TEAM_RED, Vector3.RIGHT * 8)
+	var clock := EpochClock.on(near, epoch, 12)
+	check(EpochClock.on(near, null, 12) == clock and EpochClock.find(near, other, 12) == clock, "clock identity survives a hidden or replaced caster")
+	check(EpochClock.find(near, null, 13) == null, "hidden casters keep distinct clock identities")
+	clock.queue_free()
 	var q := epoch.data.abilities[0] as AbilityData
 	var w := epoch.data.abilities[1] as AbilityData
 	var e := epoch.data.abilities[2] as AbilityData
@@ -36,6 +40,7 @@ func _ready() -> void:
 	AbilityRunner.hit(epoch, near, q.damage, q)
 	var marks := epoch.clocks
 	check(marks.active[near].end == 3 and marks.active[near].chimes == 1, "Second Hand sets a three-second, one-chime clock")
+	check(marks.strike_hit.key != q.key, "Double Tap distinguishes Strike the Hour from Second Hand")
 	var before := near.hp
 	marks.tick(epoch, 3.0)
 	check(is_equal_approx(before - near.hp, p.amount_for(epoch)) and marks.active.is_empty(), "expiry strikes once for passive damage without starting another clock")

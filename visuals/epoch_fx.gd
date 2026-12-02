@@ -96,17 +96,17 @@ static func on_passive(ev: Dictionary, root: Node3D) -> bool:
 	if t == null or not is_instance_valid(t):
 		return true
 	if pe == "clock":
-		clock_set(src, t, float(ev.get("dur", 3.0)), int(ev.get("n", 1)))
+		clock_set(src, t, float(ev.get("dur", 3.0)), int(ev.get("n", 1)), int(ev.get("uid", 0)))
 	else:
-		strike(src, t, int(ev.get("n", 1)), float(ev.get("mult", 1.0)))
+		strike(src, t, int(ev.get("n", 1)), float(ev.get("mult", 1.0)), int(ev.get("uid", 0)))
 	return true
 
 
 ## Puts or updates `src`'s clock over `t`. A new clock lands with a clack:
 ## a small flash and a ring of tick marks at the face.
-static func clock_set(src, t, secs: float, n: int) -> void:
-	var fresh := EpochClock.find(t, src) == null
-	var c := EpochClock.on(t, src)
+static func clock_set(src, t, secs: float, n: int, uid := 0) -> void:
+	var fresh := EpochClock.find(t, src, uid) == null
+	var c := EpochClock.on(t, src, uid)
 	c.set_state(secs, n)
 	if fresh and AbilityFx.enabled():
 		var root := AbilityFx.attach_root(t, 0.6)
@@ -121,8 +121,8 @@ static func clock_set(src, t, secs: float, n: int) -> void:
 ## at the target with dial shards flying, bigger with more chimes. A
 ## Midnight strike (`mult` over 1) also raises a tall column of light with
 ## a ring of bell light at its foot.
-static func strike(src, t, n: int, mult := 1.0) -> void:
-	var c := EpochClock.find(t, src)
+static func strike(src, t, n: int, mult := 1.0, uid := 0) -> void:
+	var c := EpochClock.find(t, src, uid)
 	if c != null:
 		c.strike()
 	if not AbilityFx.enabled():

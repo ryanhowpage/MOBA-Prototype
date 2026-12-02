@@ -645,15 +645,14 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
 func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
+	if pe in ["clock", "strike"] and FxCatalog.champion_id(unit) == "epoch":
+		if _heard_at(info.get("target"), pos):
+			_play_epoch_clock(pe, pos, info)
+		return
 	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	var own := ""
-	if pe == "strike" and FxCatalog.champion_id(unit) == "epoch":
-		var slot := "r_strike" if float(info.get("mult", 1.0)) > 1.0 else "passive_strike_%d" % int(info.get("n", 1))
-		own = champion_sound(unit, slot)
-		if own == "":
-			own = champion_sound(unit, "passive_strike")
-	elif pe.begins_with("horizon_tick_"):
+	if pe.begins_with("horizon_tick_"):
 		own = champion_sound(unit, pe)
 	elif pe != "":
 		own = champion_sound(unit, "passive_" + pe)
@@ -661,6 +660,13 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 		own = champion_sound(unit, "passive")
 	if own != "":
 		play_at(own, pos, 0.0, "passive_proc")
+
+
+func _play_epoch_clock(pe: String, pos: Vector3, info: Dictionary) -> void:
+	var slot := "passive_clock"
+	if pe == "strike":
+		slot = "r_strike" if float(info.get("mult", 1.0)) > 1.0 else "passive_strike_%d" % int(info.get("n", 1))
+	play_at("champions/epoch_" + slot, pos, 0.0, "passive_proc")
 
 
 ## A pickup (abilities/pickup.gd) taken by `unit`: the dropping Voyager's own
@@ -771,6 +777,10 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 ## casts or Voyager attacks at all.
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
+		return
+	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
+		# The server checks visibility at the clock even when the caster is gone.
+		_play_epoch_clock(ev.pe, Vector3(ev.x, 0.0, ev.z), ev)
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
 		# The server checked visibility at the well. The caster may have no local puppet.
