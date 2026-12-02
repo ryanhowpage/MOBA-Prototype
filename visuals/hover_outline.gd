@@ -34,29 +34,65 @@ static var _chained := {}
 var _saved := {}
 
 
-## The unit at ground point `p` that should be outlined for a viewer on
-## `team`, or null. `exclude` (the player's own Voyager) is never picked.
-## Enemies win over allies; after that the nearest centre wins.
-static func pick(units: Array, team: int, p: Vector3, exclude = null):
+## The unit under the cursor that should be outlined for a viewer on `team`,
+## or null. `p` is the mouse's ground point and `lean` the cursor ray's tilt
+## (CameraRig.mouse_ray_lean), so a click on a unit's head still counts as
+## on it. `exclude` (the player's own Voyager) is never picked. Enemies win
+## over allies; after that the unit whose body edge is nearest the cursor
+## wins, so a big unit (tower, core) isn't lost to a minion beside it.
+static func pick(units: Array, team: int, p: Vector3, exclude = null, lean := Vector3.ZERO):
 	var best = null
-	var best_d := INF
+	var best_score := INF
 	var best_enemy := false
 	for u in units:
 		if not outlinable(u, team) or u == exclude:
 			continue
-		var d: float = Game.flat_dist(p, u.global_position)
+		var d := pick_distance(u, p, lean)
 		if not within_pick_radius(u, d):
 			continue
 		var enemy: bool = u.team != team
-		if (enemy and not best_enemy) or (enemy == best_enemy and d < best_d):
+		var score := pick_score(u, d)
+		if (enemy and not best_enemy) or (enemy == best_enemy and score < best_score):
 			best = u
-			best_d = d
+			best_score = score
 			best_enemy = enemy
 	return best
 
 
 static func within_pick_radius(u, distance: float) -> bool:
 	return distance <= u.radius + PICK_SLACK and (not u is ShelterDome or distance >= u.radius - 1.0)
+
+
+## Ground distance from `u` to the cursor ray (ground point `p`, tilt `lean`)
+## anywhere between the ground and the top of its body (pick_height), so the
+## whole standing model is clickable, not only its feet.
+static func pick_distance(u, p: Vector3, lean := Vector3.ZERO) -> float:
+	var c: Vector3 = u.global_position
+	var h := pick_height(u)
+	if h <= 0.0 or lean == Vector3.ZERO:
+		return Game.flat_dist(p, c)
+	var a := Vector2(p.x, p.z)
+	var ab := Vector2(lean.x, lean.z) * h
+	var ac := Vector2(c.x, c.z) - a
+	var t := clampf(ac.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	return (a + ab * t).distance_to(Vector2(c.x, c.z))
+
+
+## Height of `u`'s body for picking: three quarters of its health bar height
+## (the bar floats above the model). Shelter Domes pick by their rim only.
+static func pick_height(u) -> float:
+	if u is ShelterDome:
+		return 0.0
+	var bar = u.get("bar_height_offset")
+	return maxf(0.0, float(bar) * 0.75) if bar != null else 0.0
+
+
+## Ranks units within pick reach: how far the cursor is outside the unit's
+## body (negative when on it). Lower is better.
+static func pick_score(u, distance: float) -> float:
+	if u is ShelterDome:
+		return absf(distance - u.radius)  # only its wall is clickable
+	return distance - u.radius
 
 
 ## True if `u` may wear an outline for a viewer on `team`: alive, targetable,
@@ -123,11 +159,11 @@ func _clear() -> void:
 
 ## Called each frame by PlayerController with the mouse's ground point, or
 ## null when the mouse is over the HUD (no outline then).
-func update(p) -> void:
+func update(p, lean := Vector3.ZERO) -> void:
 	if viewer == null or not is_instance_valid(viewer) or p == null or Game.game_over:
 		set_target(null)
 		return
-	set_target(pick(Game.units, viewer.team, p, viewer))
+	set_target(pick(Game.units, viewer.team, p, viewer, lean))
 
 
 func _exit_tree() -> void:

@@ -213,6 +213,18 @@ func end_peek() -> void:
 
 
 ## Point on the ground (y = 0) under the mouse cursor.
+## How far the mouse's ground point shifts per metre of height along the
+## cursor ray (ground plane only): the ray crosses height h at
+## mouse_ground_point() + mouse_ray_lean() * h. A click on a tall unit's head
+## lands on the ground behind it, so picking follows the ray up its body
+## (HoverOutline.pick_distance).
+func mouse_ray_lean() -> Vector3:
+	var dir := project_ray_normal(get_viewport().get_mouse_position())
+	if dir.y > -0.05:
+		return Vector3.ZERO
+	return Vector3(dir.x / dir.y, 0.0, dir.z / dir.y)
+
+
 func mouse_ground_point() -> Vector3:
 	var m := get_viewport().get_mouse_position()
 	var origin := project_ray_origin(m)

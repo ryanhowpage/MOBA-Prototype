@@ -183,6 +183,12 @@ func _ready() -> void:
 	var rim := dome.position + Vector3.FORWARD * dome.radius
 	check(controller._enemy_at(dome.position) != dome and controller._enemy_at(rim) == dome, "right-click picks only the rim")
 	check(HoverOutline.pick([dome], enemy.team, dome.position) == null and HoverOutline.pick([dome], enemy.team, rim) == dome, "hover follows the rim")
+	check(controller.attack_move_target(dome.position + Vector3.FORWARD) != dome, "attack-move inside the dome doesn't pick the shell")
+	check(controller.attack_move_target(rim) == dome, "attack-move on the dome's wall attacks it")
+	var enemy_at: Vector3 = enemy.position
+	enemy.position = dome.position + Vector3.FORWARD * (dome.radius - 0.5)
+	check(enemy.attack_move_candidate() != dome, "an attack-move walk never picks up the shell on its own")
+	enemy.position = enemy_at
 	controller.free()
 	enemy.lifesteal = 1
 	enemy.hp = enemy.max_hp * 0.5
