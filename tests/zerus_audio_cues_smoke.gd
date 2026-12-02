@@ -134,6 +134,11 @@ func _run() -> void:
 		vision.rebuild()
 		await _wait(0.6)
 		check(not heard.has(SHATTER), "%s: no shatter sound if the target went into fog first (heard %s)" % [who, heard])
+		# Every other Zerus cue on a target in fog is silent too (the server
+		# sends spectators all of them).
+		heard.clear()
+		Audio.play_net_event(FxDirector.decode(gain_ev, func(_id): return t))
+		check(not heard.has(GAIN), "%s: no Residue gain sound from a target in fog (heard %s)" % [who, heard])
 		t.position = Vector3.RIGHT * 2
 	Game.player = null
 	Game.spectating = false

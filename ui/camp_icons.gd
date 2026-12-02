@@ -30,9 +30,11 @@ static func id_of(camp) -> String:
 	return ""
 
 
-## Draws `camp`'s mark on `canvas` (a CanvasItem, the minimap) at `c`.
+## Draws `camp`'s mark on `canvas` (a CanvasItem, the minimap) at `c`, as
+## the viewer's team knows it (JungleCamp.shown_up), so an enemy clearing a
+## camp in fog doesn't empty its icon.
 static func draw(canvas: CanvasItem, c: Vector2, camp) -> void:
-	var up: bool = camp.is_alive()
+	var up: bool = camp.shown_up(Game.viewer_team()) if camp.has_method("shown_up") else camp.is_alive()
 	match id_of(camp):
 		"scrap_scout":
 			_scout(canvas, c, up)

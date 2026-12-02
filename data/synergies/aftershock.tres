@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Aftershock"
-description = "Flashpoint's abilities erupt again on a target Regolith has stunned: 60 + 8 per level extra damage, every 8 s."
+description = "Flashpoint's abilities erupt again on a target Regolith has stunned: 60 + 8 per level extra energy damage, every 8 s."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "combo"

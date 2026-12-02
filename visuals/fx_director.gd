@@ -286,7 +286,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["tm"] = unit.team
 		ev["dur"] = a.leap_seconds
 		ev["r"] = a.radius
-	if p is Vector3:
+	# Peak Drop's cast describes its takeoff. Its separately filtered zone
+	# carries the landing coordinates to viewers who can see them.
+	if p is Vector3 and not (kind == "cast" and ev.get("st") == "summit:R"):
 		ev["px"] = p.x
 		ev["pz"] = p.z
 	return ev

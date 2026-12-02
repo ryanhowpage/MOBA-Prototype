@@ -69,6 +69,8 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	_follow()
+	# Presentation only: a storm on someone the viewer can't see stays hidden.
+	visible = _target_ok() and AbilityFx.viewer_sees(target)
 	_animate(delta)
 	if not visual_only:
 		while _time >= _next_tick:

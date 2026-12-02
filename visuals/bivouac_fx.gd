@@ -211,7 +211,8 @@ static func bounce(u, dest: Vector3, rec: Dictionary, air := E_AIR, land_r := E_
 		return
 	var sc := AbilityFx._scale(u)
 	var team: int = u.team
-	var start := AbilityFx.spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.2)
+	var viewer := Game.viewer_team()
+	var start := AbilityFx.spawn_root(Vector3(u.global_position.x, 0.0, u.global_position.z), 1.2) if viewer < 0 or Game.can_see(viewer, u) else null
 	if start != null:
 		AbilityFx.shock_ring(start, Vector3.ZERO, FOAM, 1.6 * sc, 0.35, 0.14)
 		AbilityFx.particles(start, {"tex": "smoke", "col": Color(CREAM, 0.8), "add": false, "amount": 14,
@@ -225,6 +226,8 @@ static func bounce(u, dest: Vector3, rec: Dictionary, air := E_AIR, land_r := E_
 ## The landing marker: a ring and the recipe's ground pattern, banded in
 ## `team`'s color (thick with teeth for enemies), pulling in as the hop lands.
 static func landing_marker(dest: Vector3, team: int, rec: Dictionary, air := E_AIR, land_r := E_LAND, ability = null) -> Node3D:
+	if not Game.viewer_sees_landing(team, dest):
+		return null
 	var root := AbilityFx.spawn_root(Vector3(dest.x, 0.0, dest.z), air + 0.2)
 	if root == null:
 		return null

@@ -469,11 +469,8 @@ func _follow_camera() -> void:
 func _heard(u) -> bool:
 	if u == null or not is_instance_valid(u):
 		return true
-	# The player's team, or the team a spectator watches; -1 sees everything.
 	var team := Game.viewer_team()
-	if team < 0:
-		return true
-	return Game.can_see(team, u)
+	return team < 0 or Game.can_see(team, u)
 
 
 ## True if the player's team sees `pos` (or `u` is on it).
@@ -572,7 +569,10 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_pickup(unit, str(info.get("fx_key", "")), str(info.get("act", "")), pos)
 		"area_land":
 			var ability: AbilityData = info.get("ability")
-			if ability == null or ability.warning_lead <= 0.0:
+			var team: int = info.get("team", unit.team if is_instance_valid(unit) else -1)
+			if team >= 0 and not Game.viewer_sees_landing(team, pos):
+				return
+			if (ability == null or ability.warning_lead <= 0.0) and _heard_at(unit, pos):
 				play_at("area_land", pos)
 		"ward_place":
 			if _heard(unit):
@@ -651,8 +651,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 ## Played at the authoritative landing or lunge position, offline or from a net event.
 func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
 	if cue == "q_hum":
-		var me = Game.player
-		if not is_instance_valid(me) or me.team == unit.team or Game.vision == null or Game.vision.point_seen(me.team, Vector2(pos.x, pos.z)):
+		if _heard_at(unit, pos):
 			play_at("champions/monolith_q_hum", pos)
 	elif cue == "e_lunge" and _heard(unit):
 		var sound := champion_sound(unit, cue)
@@ -689,7 +688,7 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if pe == "double_shot_spent" or not _heard(unit):
 		return
 	if pe == "off" and voice_id(unit) == "bivouac":
-		if Game.player == null or (unit.team == Game.player.team and Game.flat_dist(pos, Game.player.global_position) <= 12.0):
+		if (Game.player == null and (Game.viewer_team() < 0 or unit.team == Game.viewer_team())) or (Game.player != null and unit.team == Game.player.team and Game.flat_dist(pos, Game.player.global_position) <= 12.0):
 			play_at("champions/bivouac_passive_off", pos, -8.0)
 		return
 	var own := ""
@@ -824,8 +823,8 @@ func play_monster(unit, event: String, pos: Vector3, ranged := false) -> void:
 ## when stacks are gained, never as they fade (`decay`). Crystallize's glass
 ## shatter waits for the shell to break, `dur` seconds after it forms, and is
 ## skipped if the target died, went untargetable, entered stasis or went
-## out of sight first (the simulation skips the shatter then too). `check_fog`: offline, whether
-## the player's team must see the target (online the server already checked).
+## out of sight first (the simulation skips the shatter then too). `check_fog`: whether
+## the team on screen must see the target (or the spot, if its puppet is gone).
 func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: bool, check_fog: bool) -> void:
 	if not enabled or (pe == "residue" and decay):
 		return
@@ -842,8 +841,11 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 		# walked into fog during the wait.
 		if not _heard(target):
 			return
-	if check_fog and not _heard(target):
-		return
+	if check_fog:
+		# A despawned target puppet: use sight at the event instead.
+		var heard := _heard(target) if target != null and is_instance_valid(target) else _heard_at(null, pos)
+		if not heard:
+			return
 	play_at("champions/zerus_passive_" + pe, pos)
 
 
@@ -853,24 +855,26 @@ func play_zerus_passive(pe: String, pos: Vector3, target, dur: float, decay: boo
 func play_net_event(ev: Dictionary) -> void:
 	if not enabled:
 		return
+	var event_pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
 	if ev.get("e") == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
-		# The server checks visibility at the clock even when the caster is gone.
-		_play_epoch_clock(ev.pe, Vector3(ev.x, 0.0, ev.z), ev)
+		if _heard_at(ev.get("tgt"), event_pos):
+			_play_epoch_clock(ev.pe, event_pos, ev)
 		return
 	if ev.get("e") == "shelter_end":
-		play_at("champions/bivouac_" + str(ev.st), Vector3(ev.x, 0.0, ev.z))
+		if _heard_at(ev.get("unit"), event_pos):
+			play_at("champions/bivouac_" + str(ev.st), event_pos)
 		return
 	if ZerusFx.is_target_passive(ev):
-		play_zerus_passive(str(ev.pe), Vector3(ev.x, 0.0, ev.z), ev.get("tgt"), float(ev.get("dur", ZerusFx.SHELL_DELAY)), bool(ev.get("decay", false)), false)
+		# Fog is checked on clients too: spectators get every Zerus event.
+		play_zerus_passive(str(ev.pe), event_pos, ev.get("tgt"), float(ev.get("dur", ZerusFx.SHELL_DELAY)), bool(ev.get("decay", false)), true)
 		return
 	if ev.get("e") == "monolith_cue" and ev.get("st") == "q_hum":
-		# The server checked visibility at the well. The caster may have no local puppet.
-		play_at("champions/monolith_q_hum", Vector3(ev.x, 0.0, ev.z))
+		if _heard_at(ev.get("unit"), event_pos):
+			play_at("champions/monolith_q_hum", event_pos)
 		return
-	if ev.get("e", "") == "creep_died":
-		# A lane minion died where we can see (the server only sends it then);
-		# its puppet may already be gone.
-		play_at("minion_death", Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))))
+	if ev.get("e") == "creep_died":
+		if _heard_at(null, event_pos):
+			play_at("minion_death", event_pos)
 		return
 	var u = ev.get("unit")
 	if u == null or not is_instance_valid(u):

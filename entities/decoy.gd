@@ -165,7 +165,15 @@ func take_damage(amount: float, src, kind: int = DMG_KINETIC) -> float:
 		var t = src.owner_champ if (src.is_pet and src.get("owner_champ") != null) else src
 		if Game.match_time >= float(_feedback_due.get(t, -1.0)) and is_instance_valid(t) and t.alive:
 			_feedback_due[t] = Game.match_time + feedback_interval
+			# Feedback is the maker's own hit, not part of the attacker's
+			# attack or ability: don't let it inherit their source or crit.
+			var was_source = Unit.pending_source
+			var was_crit := Unit.pending_crit
+			Unit.pending_source = null
+			Unit.pending_crit = Crits.NONE
 			t.take_damage(feedback, maker, DMG_ENERGY)
+			Unit.pending_source = was_source
+			Unit.pending_crit = was_crit
 			Game.emit_fx("passive", maker, null, {"target": t, "effect": "decoy_feedback"})
 	return dealt
 

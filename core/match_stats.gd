@@ -99,9 +99,11 @@ static func record_damage(src, target, amount: float, mitigated: float, kind: in
 		return
 	if Game.practice != null:
 		Game.practice.meter.note_damage(src, target, amount)
-	# A pet's damage counts for its owner.
+	# A pet's damage counts for its owner, and a Mirage decoy's for Mirage.
 	if src != null and src.is_pet and src.owner_champ != null and is_instance_valid(src.owner_champ):
 		src = src.owner_champ
+	elif src is Decoy and src.maker != null and is_instance_valid(src.maker):
+		src = src.maker
 	var k := clampi(kind, 0, 2)
 	if src != null and src.is_champion and src.stats != null and src.team != target.team:
 		var s: MatchStats = src.stats

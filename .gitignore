@@ -12,3 +12,7 @@ launcher/build/
 .moba-secrets/
 __pycache__/
 *.pyc
+
+# Merge leftovers
+*.orig
+*.rej
