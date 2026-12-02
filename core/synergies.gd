@@ -133,6 +133,8 @@ func combo_ready_on(caster, target) -> bool:
 func on_ability_hit(caster, target) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.is_champion:
 		return
+	if not is_instance_valid(target) or not target.alive or target.in_stasis() or target.can_parry_hit(caster):
+		return
 	for bond in bonds:
 		var s: SynergyData = bond.data
 		if s.trigger != "combo" or bond.b != caster:
