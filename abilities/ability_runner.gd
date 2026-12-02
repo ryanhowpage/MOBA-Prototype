@@ -490,12 +490,6 @@ static func _engage_land(caster, a: AbilityData) -> void:
 			amt += a.bonus_hp_ratio * caster.bonus_health()
 		caster.grant_shield(amt, maxf(a.duration, 1.0), caster)
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
-	if a.leap_seconds > 0.0 and not a.deals_damage():
-		for e in Game.enemies_of(caster.team):
-			if e.is_proc_target() and Game.flat_dist(e.global_position, caster.global_position) <= a.radius + e.radius:
-				apply_on_hit(e, a)
-				e.mark_cc(caster, a.stun_duration, true)
-		return
 	var zone := AreaEffect.new()
 	zone.setup(caster, scaled_damage(caster, a), a.radius, 0.0, a)
 	Game.world.add_child(zone)

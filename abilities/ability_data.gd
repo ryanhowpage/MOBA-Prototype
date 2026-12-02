@@ -391,7 +391,6 @@ extends Resource
 @export var rectangle_width := 0.0
 ## Rockfall's inner stun zone. Outside this zone only the slow applies.
 @export var inner_radius := 0.0
-@export var leap_seconds := 0.0
 @export var warning_lead := 0.0
 @export var land_field_slow := 0.0
 @export var cone_angle := 60.0

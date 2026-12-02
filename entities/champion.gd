@@ -301,7 +301,6 @@ var _dash_speed := 0.0
 var _leap_left := 0.0
 ## Called once when the current dash reaches its destination (engage dashes).
 var _dash_arrive := Callable()
-var _leap_left := 0.0
 ## Runs every step of the current dash (Long Burn looks for a Voyager to hit).
 var dash_step := Callable()
 var _dash_heal: AbilityData
