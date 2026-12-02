@@ -371,6 +371,7 @@ func _make_unit(d: Dictionary):
 		"tower":
 			u = Tower.new()
 			u.configure(team)
+			u.is_recaptured = bool(d.get("recaptured", false))
 		"fountain_turret":
 			u = FountainTurret.new()
 			u.configure(team)

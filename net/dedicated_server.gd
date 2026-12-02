@@ -1603,6 +1603,9 @@ func _describe(u) -> Dictionary:
 		d.kind = "fountain_turret"
 	elif u is Tower:
 		d.kind = "tower"
+		if u.is_recaptured:
+			# Brought back at a ruin: not counted in the top bar's tower pips.
+			d.recaptured = true
 	elif u is CoreStructure:
 		d.kind = "core"
 	elif u is SalvageDrone:
