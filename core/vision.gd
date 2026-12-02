@@ -151,13 +151,18 @@ func _spotted(u, p: Vector2, cloud: int, grid: Dictionary, pos: PackedVector2Arr
 ## source to the target must be clear of walls, blocks and rocks.
 func see_from(from: Vector2, from_radius: float, structure: bool, sees_true: bool, from_cloud: int,
 		to: Vector2, to_radius: float, to_cloud: int) -> bool:
-	if structure or _blk == null:
+	return clear_line(_blk, from, from_radius, structure, sees_true, from_cloud, to, to_radius, to_cloud)
+
+
+static func clear_line(blockers: SightBlockers, from: Vector2, from_radius: float, structure: bool, sees_true: bool,
+		from_cloud: int, to: Vector2, to_radius: float, to_cloud: int) -> bool:
+	if structure or blockers == null:
 		return true
 	if to_cloud >= 0 and to_cloud != from_cloud and not sees_true:
 		var touch := SightBlockers.CLOUD_TOUCH + from_radius + to_radius
 		if from.distance_squared_to(to) > touch * touch:
 			return false
-	return not _blk.has_walls() or _blk.can_see_point(from, to, to_radius)
+	return not blockers.has_walls() or blockers.can_see_point(from, to, to_radius)
 
 
 ## True if `team` sees the ground point `p` (a spot `radius` wide), by the
@@ -168,6 +173,13 @@ func see_from(from: Vector2, from_radius: float, structure: bool, sees_true: boo
 func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 	if team < 0 or team >= _src.size():
 		return true
+	for dome in VisionDome.concealing:
+		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or dome.team == team:
+			continue
+		var center := Vector2(dome.global_position.x, dome.global_position.z)
+		var radius_squared: float = dome.radius * dome.radius
+		if p.distance_squared_to(center) <= radius_squared and not VisionDome._has_source_inside(_src, team, center, radius_squared):
+			return false
 	if Game.match_time < reveal_all_until[team]:
 		return true
 	var src: Dictionary = _src[team]
