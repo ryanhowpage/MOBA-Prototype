@@ -1498,6 +1498,9 @@ func order_place_ward(p: Vector3) -> bool:
 	# Never inside a solid block, wall or rock, where it would see nothing.
 	dest = Game.push_out_of_rocks(dest, 0.3, here)
 	inventory.ward_charges -= 1
+	# A spent charge makes the ward item's purchase final: undoing it (then
+	# buying it again) handed back fresh charges for free.
+	inventory._undo.clear()
 	if it.effect == "sweeper":
 		_launch_sweep(dest, it)
 		inventory_changed.emit(self)
@@ -1879,6 +1882,9 @@ func use_active(index: int, target_point: Vector3) -> bool:
 	var a: AbilityData = it.active
 	cancel_recall()
 	inventory.start_active_cooldown(it)
+	# Once its active has fired, the item's purchase is final: undo used to
+	# refund it in full after the effect had already happened.
+	inventory._undo.clear()
 	Game.emit_fx("cast", self, null, {"ability": a, "key": "item", "item": it, "point": target_point})
 	expose_from_cloud()
 	if model != null:
