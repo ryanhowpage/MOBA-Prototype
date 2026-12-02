@@ -754,6 +754,12 @@ func _start_fight(champ) -> void:
 
 func _on_beast_died(_b, killer) -> void:
 	var winner := -1
+	# A pet's or Mirage decoy's killing blow counts for its owner, the same
+	# as kill credit in Game._on_unit_died. Before, it won the gate for nobody.
+	if killer != null and is_instance_valid(killer) and killer.is_pet:
+		killer = killer.owner_champ
+	if killer is Decoy and killer.maker != null and is_instance_valid(killer.maker):
+		killer = killer.maker
 	if killer != null and is_instance_valid(killer) and killer.is_champion:
 		winner = killer.team
 	beast = null
