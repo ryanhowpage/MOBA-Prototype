@@ -1871,7 +1871,7 @@ static func _buff_state(c) -> Dictionary:
 func _teleport_state(c) -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
-		return {"why": "Base teleport is only on the 5v5 map", "dests": []}
+		return {"why": "Base Teleport is unavailable on this map", "dests": []}
 	var dests := []
 	for d in ts.teleport_destinations(c.team):
 		dests.append([d.pos.x, d.pos.z, d.label])
@@ -3061,7 +3061,7 @@ func rpc_base_teleport(pos: Vector2) -> void:
 	var c = _order_champ()
 	if c == null or not _ok_pos(pos):
 		return
-	var why := "Base teleport is only on the 5v5 map"
+	var why := "Base Teleport is unavailable on this map"
 	if Game.team_systems != null:
 		why = Game.team_systems.start_teleport(c, _ground(pos))
 	if why != "":

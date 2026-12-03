@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 	_orb.position.y = (3.4 if carried else 0.9) + 0.15 * sin(_t * 3.0)
 	_orb.rotation.y = _t * 1.5
 	_label.position.y = _orb.position.y + 0.8
-	_label.text = "%s  %ds%s" % [display_name().to_upper(), int(ceil(maxf(time_left, 0.0))), "" if carried else "  [G]"]
+	_label.text = "%s  %ds%s" % [display_name().to_upper(), int(ceil(maxf(time_left, 0.0))), "" if carried else "  [%s]" % Keybinds.label("interact")]
 	if Game.game_over:
 		return
 	time_left -= delta

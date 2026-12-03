@@ -477,6 +477,7 @@ func _finish_plant(champ, cell) -> void:
 	Game.world.add_child(b)
 	b.global_position = Vector3(champ.global_position.x, 0.0, champ.global_position.z)
 	beacons.append(b)
+	b.tree_exiting.connect(func(): beacons.erase(b), CONNECT_ONE_SHOT)
 	cell.consume()
 
 
