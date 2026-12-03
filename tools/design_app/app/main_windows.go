@@ -110,6 +110,11 @@ func run() error {
 		json.NewEncoder(rw).Encode(map[string]any{"ok": err == nil, "changed": changed, "status": status})
 	})
 	bridge := relay{root: dir}
+	mux.HandleFunc("GET /api/bridge", func(rw http.ResponseWriter, r *http.Request) {
+		_, err := bridge.mailbox()
+		rw.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(rw).Encode(map[string]bool{"send_to_claude": err == nil})
+	})
 	mux.HandleFunc("POST /api/send-to-claude", bridge.send)
 	server := http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Host != host || (r.Method == "POST" && r.Header.Get("Origin") != origin) {

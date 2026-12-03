@@ -52,6 +52,18 @@ jobs:
         with:
           name: RelayDesignTools
           path: tools/design_app/app/RelayDesignTools.exe
+      - name: Publish rolling Windows download
+        if: github.event_name == 'push' && github.ref == 'refs/heads/beta/nebula-touched'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag=design-tools-latest
+          if ! gh release view "$tag" >/dev/null; then
+            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Relay Design Tools" --notes "Rolling Windows x64 build from DEV."
+          fi
+          gh release upload "$tag" tools/design_app/app/RelayDesignTools.exe --clobber
       - name: Publish generated pages
         shell: bash
         run: |
