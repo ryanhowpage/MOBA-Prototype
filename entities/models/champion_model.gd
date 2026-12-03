@@ -399,9 +399,10 @@ func pose_humanoid() -> void:
 	hips.position.y = gait_hip() + breath * 0.012
 	# Weight shifts over the planted foot.
 	hips.position.x = cos(gait_phase) * 0.02 * minf(stride_scale, 1.0)
-	hips.rotation.y = step * 0.06
-	leg_l.rotation.x = l.x
-	leg_r.rotation.x = r.x
+	hips.rotation = Vector3(0.0, step * 0.06, 0.0)
+	head.rotation = Vector3.ZERO
+	leg_l.rotation = Vector3(l.x, 0.0, 0.0)
+	leg_r.rotation = Vector3(r.x, 0.0, 0.0)
 	leg_l.position.y = l.y * foot_lift
 	leg_r.position.y = r.y * foot_lift
 	var sway := sin(time * 1.1) * still

@@ -1009,7 +1009,7 @@ func _update_model(delta: float) -> void:
 	if not _model_primed or moving > 30.0:
 		moving = 0.0
 	_model_primed = true
-	if dashing or knocked or not alive:
+	if dashing or knocked or is_stunned() or in_stasis() or is_recalling() or jump_time > 0.0 or not alive:
 		moving = 0.0
 	var winding := is_winding_up()
 	if puppet:

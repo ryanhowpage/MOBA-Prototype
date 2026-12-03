@@ -97,42 +97,43 @@ func _pose(delta: float) -> void:
 	for pl in _plates:
 		pl.scale = Vector3.ONE
 	_tilt.position = Vector3(0, 1.2, 0)
-	match cast_key:
-		"Q":
-			# Gather: both scoops reach out then haul in to the core; the disk collapses.
-			var reach := sin(minf(_cast_age, 0.5) / 0.5 * PI) * p
-			arm_l.rotation = Vector3(-1.4 * p, 0, 0.6 * reach)
-			arm_r.rotation = Vector3(-1.4 * p, 0, -0.6 * reach)
-			g = 1.0 - 0.45 * p
-			spin = 0.9 + 6.0 * p
-		"W":
-			# Dense: hunch, fists together, shoulder plates flare.
-			torso.rotation.x += 0.3 * p
-			arm_l.rotation = Vector3(-1.2 * p, 0, -0.5 * p)
-			arm_r.rotation = Vector3(-1.2 * p, 0, 0.5 * p)
-			for pl in _plates:
-				pl.scale = Vector3.ONE * (1.0 + 0.35 * p)
-			hips.position.y -= 0.08 * p
-		"E":
-			# Roll: tuck into a ball and tumble forward.
-			var t := clampf(_cast_age / 0.45, 0.0, 1.0)
-			hips.rotation.x = TAU * ease01(t) * (1.0 if p > 0.4 else 0.0)
-			hips.position.y -= 0.35 * sin(t * PI) * minf(p * 2.0, 1.0)
-			arm_l.rotation = Vector3(-2.0 * p, 0, 0.2)
-			arm_r.rotation = Vector3(-2.0 * p, 0, -0.2)
-			leg_l.rotation.x = -1.2 * p
-			leg_r.rotation.x = -1.2 * p
-		"R":
-			# Core Collapse: arms thrown wide, then crushed down; the disk
-			# spins up, rises and contracts hard onto him.
-			var up := clampf(_cast_age / 0.25, 0.0, 1.0)
-			var down := clampf((_cast_age - 0.25) / 0.2, 0.0, 1.0)
-			arm_l.rotation = Vector3(-2.4 * up * (1.0 - down) * p - 0.6 * down * p, 0, (1.0 - down) * 1.0 * p)
-			arm_r.rotation = Vector3(-2.4 * up * (1.0 - down) * p - 0.6 * down * p, 0, -(1.0 - down) * 1.0 * p)
-			torso.rotation.x += 0.35 * down * p
-			g = 1.0 + 0.5 * up * (1.0 - down) * p - 0.5 * down * p
-			spin = 0.9 + 10.0 * p
-			_tilt.position.y = 1.2 + 0.3 * p
+	if p > 0.0:
+		match cast_key:
+			"Q":
+				# Gather: both scoops reach out then haul in to the core; the disk collapses.
+				var reach := sin(minf(_cast_age, 0.5) / 0.5 * PI) * p
+				arm_l.rotation = Vector3(-1.4 * p, 0, 0.6 * reach)
+				arm_r.rotation = Vector3(-1.4 * p, 0, -0.6 * reach)
+				g = 1.0 - 0.45 * p
+				spin = 0.9 + 6.0 * p
+			"W":
+				# Dense: hunch, fists together, shoulder plates flare.
+				torso.rotation.x += 0.3 * p
+				arm_l.rotation = Vector3(-1.2 * p, 0, -0.5 * p)
+				arm_r.rotation = Vector3(-1.2 * p, 0, 0.5 * p)
+				for pl in _plates:
+					pl.scale = Vector3.ONE * (1.0 + 0.35 * p)
+				hips.position.y -= 0.08 * p
+			"E":
+				# Roll: tuck into a ball and tumble forward.
+				var t := clampf(_cast_age / 0.45, 0.0, 1.0)
+				hips.rotation.x = TAU * ease01(t) * (1.0 if p > 0.4 else 0.0)
+				hips.position.y -= 0.35 * sin(t * PI) * minf(p * 2.0, 1.0)
+				arm_l.rotation = Vector3(-2.0 * p, 0, 0.2)
+				arm_r.rotation = Vector3(-2.0 * p, 0, -0.2)
+				leg_l.rotation.x = -1.2 * p
+				leg_r.rotation.x = -1.2 * p
+			"R":
+				# Core Collapse: arms thrown wide, then crushed down; the disk
+				# spins up, rises and contracts hard onto him.
+				var up := clampf(_cast_age / 0.25, 0.0, 1.0)
+				var down := clampf((_cast_age - 0.25) / 0.2, 0.0, 1.0)
+				arm_l.rotation = Vector3(-2.4 * up * (1.0 - down) * p - 0.6 * down * p, 0, (1.0 - down) * 1.0 * p)
+				arm_r.rotation = Vector3(-2.4 * up * (1.0 - down) * p - 0.6 * down * p, 0, -(1.0 - down) * 1.0 * p)
+				torso.rotation.x += 0.35 * down * p
+				g = 1.0 + 0.5 * up * (1.0 - down) * p - 0.5 * down * p
+				spin = 0.9 + 10.0 * p
+				_tilt.position.y = 1.2 + 0.3 * p
 	_disk.rotation.y += delta * spin
 	_disk.scale = Vector3(g, thick, g)
 	for i in _rocks.size():

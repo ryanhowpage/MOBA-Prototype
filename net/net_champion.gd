@@ -144,6 +144,9 @@ func _attack_period() -> float:
 ## Starts or advances the predicted wind-up (see _pred_windup). Swings come
 ## no faster than our attack speed allows, as on the server.
 func _predict_windup(delta: float) -> void:
+	if knocked:
+		_cancel_predicted_swing()
+		return
 	if _pred_windup >= 0.0:
 		# Its end plays the swing (Champion._update_model sees the wind-up end).
 		_pred_windup -= delta
@@ -294,7 +297,7 @@ func can_predict_move() -> bool:
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or beam_channel_left > 0.0
+	return knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -346,7 +349,7 @@ func order_move(p: Vector3) -> void:
 	_cancel_predicted_swing()
 	_pending_move = Game.clamp_to_map(p)
 	if not dashing:
-		predict_target = Game.clamp_near(global_position, _pending_move)
+		predict_target = null if knocked else Game.clamp_near(global_position, _pending_move)
 		recall_left = -1.0  # a move cancels recall on the server too
 		_after_dash_move = null
 	else:
@@ -403,7 +406,7 @@ func order_attack_move(p: Vector3) -> void:
 	_ordered_usec = Time.get_ticks_usec()
 	var dest := Game.clamp_to_map(p)
 	var pick = null
-	if not dashing and scatter_time <= 0.0:
+	if not knocked and not dashing and scatter_time <= 0.0:
 		pick = attack_move_candidate()
 		if pick != null and not pick.has_meta("net_id"):
 			pick = null
@@ -411,7 +414,7 @@ func order_attack_move(p: Vector3) -> void:
 	attack_target = pick
 	if dashing:
 		_after_dash_amove = dest
-	elif pick != null:
+	elif knocked or pick != null:
 		predict_target = null
 		recall_left = -1.0  # it cancels recall on the server too
 	else:

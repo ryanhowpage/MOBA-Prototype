@@ -101,6 +101,7 @@ func _pose(delta: float) -> void:
 	_tablet_glow.emission_energy_multiplier = 1.4 + 0.4 * sin(time * 5.0) + cast_pulse * 2.0
 	_antenna.rotation = Vector3(-move_blend * 0.35 + sin(time * 3.0) * 0.05, 0, sin(time * 2.0) * 0.04)
 	_dish_arm.rotation.y = sin(time * 0.6) * 0.6
+	_boom.rotation.y = 0.0
 	_dish.rotation.x = 0.0
 	# Basic attack: a flick of the tablet and a point with the right hand.
 	arm_r.rotation.x -= windup_blend * 1.2 + attack_kick * 0.9
@@ -110,31 +111,32 @@ func _pose(delta: float) -> void:
 	var crate_home := Vector3(-0.62, 1.55 + sin(time * 2.4) * 0.06, -0.05)
 	_crate_spin.rotation.y += delta * (1.2 + cast_pulse * 9.0)
 	var p := cast_pulse
-	match cast_key:
-		"Q":
-			# Points skyward and the drone shoots off to call the drop, then drifts back.
-			arm_r.rotation = Vector3(-2.7 * p, 0, -0.2 * p)
-			head.rotation.x -= 0.5 * p
-			crate_home += Vector3(0.0, 2.2 * p * p, 0.5 * p)
-		"W":
-			# Leans into the mic and pushes the burst out with an open palm.
-			torso.rotation.x += 0.25 * p
-			arm_r.rotation = Vector3(-1.55 * p, 0, -0.1)
-			_boom.rotation.y = -0.3 * p
-			_dish_arm.rotation.y = 0.0
-			_dish.rotation.x = -0.6 * p
-		"E":
-			# Raises the tablet overhead; the dish sweeps all the way round.
-			arm_l.rotation = Vector3(-1.05 - 1.5 * p, 0, 0.25 - 0.15 * p)
-			_dish_arm.rotation.y = _cast_age * 9.0 if p > 0.05 else _dish_arm.rotation.y
-			head.rotation.x -= 0.35 * p
-		"R":
-			# Both arms up, dish locked skyward, the drone spins up overhead.
-			arm_l.rotation = Vector3(-2.6 * p, 0, 0.5 * p)
-			arm_r.rotation = Vector3(-2.6 * p, 0, -0.5 * p)
-			_dish.rotation.x = 0.9 * p
-			crate_home = crate_home.lerp(Vector3(0, 2.6, 0), p)
-			hips.position.y += 0.06 * sin(minf(_cast_age, 0.4) * PI / 0.4) * p
+	if p > 0.0:
+		match cast_key:
+			"Q":
+				# Points skyward and the drone shoots off to call the drop, then drifts back.
+				arm_r.rotation = Vector3(-2.7 * p, 0, -0.2 * p)
+				head.rotation.x -= 0.5 * p
+				crate_home += Vector3(0.0, 2.2 * p * p, 0.5 * p)
+			"W":
+				# Leans into the mic and pushes the burst out with an open palm.
+				torso.rotation.x += 0.25 * p
+				arm_r.rotation = Vector3(-1.55 * p, 0, -0.1)
+				_boom.rotation.y = -0.3 * p
+				_dish_arm.rotation.y = 0.0
+				_dish.rotation.x = -0.6 * p
+			"E":
+				# Raises the tablet overhead; the dish sweeps all the way round.
+				arm_l.rotation = Vector3(-1.05 - 1.5 * p, 0, 0.25 - 0.15 * p)
+				_dish_arm.rotation.y = _cast_age * 9.0 if p > 0.05 else _dish_arm.rotation.y
+				head.rotation.x -= 0.35 * p
+			"R":
+				# Both arms up, dish locked skyward, the drone spins up overhead.
+				arm_l.rotation = Vector3(-2.6 * p, 0, 0.5 * p)
+				arm_r.rotation = Vector3(-2.6 * p, 0, -0.5 * p)
+				_dish.rotation.x = 0.9 * p
+				crate_home = crate_home.lerp(Vector3(0, 2.6, 0), p)
+				hips.position.y += 0.06 * sin(minf(_cast_age, 0.4) * PI / 0.4) * p
 	_crate.position = _crate.position.lerp(crate_home, clampf(delta * 10.0, 0.0, 1.0))
 	if stunned:
 		head.rotation.z = sin(time * 9.0) * 0.15

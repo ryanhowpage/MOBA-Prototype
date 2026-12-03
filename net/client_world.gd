@@ -309,7 +309,7 @@ func _move_player(delta: float) -> void:
 		me.predict_chase_step(delta)
 	# A dash or knockback is the server's alone: catch up with it quickly so
 	# it doesn't look sluggish on our screen.
-	var rate := CORRECTION_FAST if me.dashing or _correction.length() > 1.5 else CORRECTION
+	var rate := CORRECTION_FAST if me.dashing or me.knocked or _correction.length() > 1.5 else CORRECTION
 	var c := _correction * (1.0 - exp(-rate * delta))
 	_correction -= c
 	me.global_position += c
@@ -632,6 +632,7 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
 		if tick > 0 and u != player:
 			_push_sample(r[0], tick, _targets[r[0]])
+		u.knocked = r.size() > 10 and (int(r[10]) & StatusFx.KNOCKED_BIT) != 0
 		if u == player:
 			_reconcile(_targets[r[0]])
 			if player.takes_server_facing():
