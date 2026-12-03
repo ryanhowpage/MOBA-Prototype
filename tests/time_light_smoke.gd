@@ -285,6 +285,10 @@ func _solstice() -> void:
 	_check(await _cast("R", p.global_position), "Solstice casts")
 	_check(p.stance_name() == "dual" and p.dual_time > 0.0, "she is in Day and Night at once")
 	_check(StatusFx.extra_flags2(p) & (1 << 27) != 0, "dual stance is in the second status word")
+	# Corona: shield, NRG and cooldown reduction for the stance.
+	_check(p.shield >= 120.0, "Corona gives at least a 120 shield (%.0f)" % p.shield)
+	_check(p.timed_stats.has("solstice_corona") and is_equal_approx(p.ability_haste, 100.0 / 9.0) , "Corona adds NRG and 10%% shorter cooldowns (haste %.2f)" % p.ability_haste)
+	_check(is_equal_approx(p.cooldown_after_haste(p.abilities.Q), p.abilities.Q.cooldown * 0.9), "Sunbolt's cooldown is 10% shorter during Corona")
 	_check(await _cast("Q", enemy.global_position), "Sunbolt casts in dual stance")
 	await _until(func(): return enemy.hp < enemy.max_hp, 2.0)
 	var dual_dmg: float = enemy.max_hp - enemy.hp

@@ -303,6 +303,21 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "For %s s, every attack you make is replayed %s s later for %s%% of its damage." % [dur, _n(a.echo_delay), " / ".join(shares)]
 		"dual_stance":
 			s = "For %s s you are in Day and Night at once: your abilities deal Day's damage and carry Night's control." % dur
+			if _field(a, "self_shield", 0.0) > 0.0:
+				var sh := _ranked(a, "self_shield", "self_shield_per_rank", rank)
+				if _field(a, "self_shield_ap_ratio", 0.0) > 0.0:
+					sh += " + %d%% NRG" % roundi(a.self_shield_ap_ratio * 100.0)
+				s += " On cast, gain a %s shield" % sh
+				if _field(a, "move_speed_pct", 0.0) > 0.0 and _field(a, "buff_duration", 0.0) > 0.0:
+					s += " and +%d%% move speed" % roundi(a.move_speed_pct * 100.0)
+				s += " for %s s." % _n(a.self_shield_duration if a.self_shield_duration > 0.0 else a.duration)
+			var extra := PackedStringArray()
+			if _field(a, "stance_ability_power", 0.0) > 0.0:
+				extra.append("+%s NRG" % _n(a.stance_ability_power))
+			if _field(a, "stance_cdr_pct", 0.0) > 0.0:
+				extra.append("%d%% shorter cooldowns on abilities you cast" % roundi(a.stance_cdr_pct * 100.0))
+			if not extra.is_empty():
+				s += " While it lasts: %s." % ", ".join(extra)
 		"global_sight_cap":
 			s = "Every enemy Voyager, anywhere, sees at most %s m for %s s. Wards, towers and minions still see." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)]
 		"empower":

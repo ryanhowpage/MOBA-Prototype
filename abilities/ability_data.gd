@@ -577,6 +577,13 @@ extends Resource
 ## its bonus health) for `duration` seconds when cast (Coil's Polar Slam).
 @export var self_shield := 0.0
 @export var self_shield_per_rank := 0.0
+## dual_stance (Solstice's Corona): the cast shield lasts this long and adds
+## this share of NRG; for the whole stance the caster gains stance_ability_power
+## NRG and stance_cdr_pct less cooldown on abilities cast during it.
+@export var self_shield_duration := 0.0
+@export var self_shield_ap_ratio := 0.0
+@export var stance_ability_power := 0.0
+@export var stance_cdr_pct := 0.0
 ## engage_dash: plus this much more shield for each enemy Voyager within
 ## `radius` of where it lands (Regolith's Ram Boost).
 @export var self_shield_per_target := 0.0
