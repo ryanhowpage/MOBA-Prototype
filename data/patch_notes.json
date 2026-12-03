@@ -3,6 +3,20 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "Passive gold",
+			"notes": [
+				"Voyagers earn passive gold one coin at a time at the same income rate, including income from Salvager's Kit and Relay Beacon."
+			]
+		},
+		{
+			"date": "2026-12-03",
+			"title": "Patch notes",
+			"notes": [
+				"The Patch Notes screen groups each day's changes into a single list in each section."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Delta Reactor",
 			"notes": [
 				"Capturing the Reactor still grants 150 gold to each allied Voyager and 150 to the team pool. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 3 minutes."

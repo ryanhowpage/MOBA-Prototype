@@ -77,20 +77,20 @@ func _run(size: int) -> void:
 	dead.die(null)
 	dead.respawn_left = 999.0
 	_zero(all)
-	Game.match_time = Game._next_passive_gold - 0.001
-	await _frames(1)
-	var ok := true
 	for c in all:
-		if c.gold != int(r.passive_gold):
-			ok = false
-			print("      %s has %d gold" % [c.unit_name, c.gold])
-	_check(ok, "every Voyager (player, bots, the dead one) got %d gold" % int(r.passive_gold))
-	Game.match_time += r.passive_gold_interval * 0.5
-	await _frames(1)
-	_check(Game.player.gold == int(r.passive_gold), "nothing more half an interval later")
-	Game.match_time += r.passive_gold_interval * 0.5
-	await _frames(1)
-	_check(Game.player.gold == int(r.passive_gold) * 2, "another %d at the next interval" % int(r.passive_gold))
+		c._passive_gold_carry = 0.0
+	var earned_before: float = Game.player.stats.gold_earned
+	var step := r.passive_gold_interval / 600.0
+	var first_coin_tick := ceili(r.passive_gold_interval / r.passive_gold / step)
+	for tick in range(1, 601):
+		Game._tick_passive_gold(step)
+		if tick == first_coin_tick:
+			_check(Game.player.gold == 1, "first coin arrives at the configured per-gold time")
+	for c in all:
+		_check(c.gold == int(r.passive_gold), "%s earned the configured interval total" % c.unit_name)
+	_check(is_equal_approx(Game.player.stats.gold_earned - earned_before, r.passive_gold), "earned stats match wallet")
+	Game._tick_passive_gold(r.passive_gold_interval * 50.0)
+	_check(Game.player.gold == int(r.passive_gold * 51), "no drift across a long tick")
 	dead.respawn_left = 0.01
 	await _frames(5)
 
@@ -118,7 +118,8 @@ func _run(size: int) -> void:
 			_zero([stale])
 	victim.take_damage(5.0, killer, Unit.DMG_TRUE)
 	_zero(blue)
-	Game._next_passive_gold = Game.match_time + 999.0
+	var saved_rate := r.passive_gold
+	r.passive_gold = 0.0
 	var assists_before := []
 	for c in blue:
 		assists_before.append(c.assists)
@@ -162,3 +163,4 @@ func _run(size: int) -> void:
 		_check(absf(blue[1].gold - _kept(r.kill_gold * r.assist_gold_share)) <= 1.0,
 			"the only Voyager who stunned them gets the whole assist share (%d)" % blue[1].gold)
 		_check(blue[0].gold == 0, "a Voyager who didn't fight gets nothing")
+	r.passive_gold = saved_rate

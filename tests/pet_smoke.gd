@@ -179,9 +179,9 @@ func _death_and_reboot() -> void:
 	_place(foe, me + Vector3(3, 0, 0))
 	var gold_before: int = foe.gold
 	pet.take_damage(pet.max_hp * 5.0, foe)
+	_check(foe.gold - gold_before == pet.data.gold_value, "its killer earns %d gold (got %d)" % [pet.data.gold_value, foe.gold - gold_before])
 	await _frames(3)
 	_check(not pet.is_up() and not pet.targetable, "The Pickler goes down")
-	_check(foe.gold - gold_before == pet.data.gold_value, "its killer earns %d gold (got %d)" % [pet.data.gold_value, foe.gold - gold_before])
 	goobler.mana = goobler.max_mana
 	goobler.cooldowns["Q"] = 0.0
 	goobler.cooldowns["R"] = 0.0

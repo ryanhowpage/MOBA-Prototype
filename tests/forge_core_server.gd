@@ -25,6 +25,8 @@ func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map :=
 func _fill_players() -> void:
 	if not is_inside_tree() or Game.game_over:
 		return
+	# Keep the fixture's wallet fixed between the fill and the client's purchase.
+	Shop.rules().passive_gold = 0.0
 	var net := DedicatedServer.instance(get_tree())
 	for p in net._peers.values():
 		var c = p.champ

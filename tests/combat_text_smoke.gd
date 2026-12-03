@@ -186,10 +186,10 @@ func _check_match() -> void:
 	_clear(ct)
 
 	print("\n== Last hits")
-	var gold0: int = me.gold
 	var red_m := _minion(Game.TEAM_RED, Vector3(1, 0, 32))
 	await _frames()
 	_heard.clear()
+	var gold0: int = me.gold
 	red_m.take_damage(99999.0, me, Unit.DMG_KINETIC)
 	var texts := ct.texts()
 	var gold_text := ""

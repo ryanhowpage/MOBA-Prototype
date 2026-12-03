@@ -109,8 +109,9 @@ func _run(size: int) -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames(1)
-	Game._next_passive_gold = Game.match_time + 99999.0
 	var r := Shop.rules()
+	var saved_rate := r.passive_gold
+	r.passive_gold = 0.0
 	var b := BountyRules.get_rules()
 	var lv := LevelingRules.get_rules()
 	var blue := _champs(Game.TEAM_BLUE)
@@ -252,3 +253,4 @@ func _run(size: int) -> void:
 	red[0].bounty = b.max_bounty
 	_check(is_equal_approx(bot._bounty_weight(red[0]), 1.0), "largest bounty: full weight")
 	bot.free()
+	r.passive_gold = saved_rate
