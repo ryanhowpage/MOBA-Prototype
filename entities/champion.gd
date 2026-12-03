@@ -3379,8 +3379,8 @@ func _on_any_unit_died(u, killer) -> void:
 	if _refund_watch.has(u):
 		var w: Array = _refund_watch[u]
 		_refund_watch.erase(u)
-		if Game.match_time <= float(w[1]) and cooldowns.has(w[0].key):
-			var a: AbilityData = w[0]
+		var a: AbilityData = w[0]
+		if Game.match_time <= float(w[1]) and cooldowns.has(a.key) and (a.kind != "reform" or killer == self):
 			var before: float = cooldowns[a.key]
 			cooldowns[a.key] = maxf(0.0, before - cooldown_after_haste(a) * a.refund_on_kill)
 			if before > 0.0 and cooldowns[a.key] == 0.0:

@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-03","title":"Corvid","notes":["Corvid now refunds 60% of Reform's cooldown when she kills its target with Reform or within 3 seconds afterward."]},
 		{"date":"2026-12-03","title":"Design tools","notes":["Switching tools keeps drafts and scroll positions and removes the white loading flash.","Sync preserves background tabs when DEV is already up to date.","Drag sidebar tools or press Alt+Up or Alt+Down to save a custom order."]},
 		{"date":"2026-12-03","title":"Patch notes","notes":["The Patch Notes screen groups each day's changes into a single list in each section."]},
 		{"date":"2026-12-03","title":"Passive gold","notes":["Voyagers earn passive gold one coin at a time at the same income rate, including income from Salvager's Kit and Relay Beacon."]},
