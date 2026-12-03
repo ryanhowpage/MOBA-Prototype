@@ -41,6 +41,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if ability.follow_caster and is_instance_valid(caster):
+		global_position = Vector3(caster.global_position.x, 0.0, caster.global_position.z)
 	_time += delta
 	if _time < ability.delay:
 		return

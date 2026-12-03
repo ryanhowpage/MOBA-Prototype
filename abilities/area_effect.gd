@@ -38,6 +38,9 @@ func setup(c, dmg: float, r: float, d: float, ab: AbilityData = null) -> void:
 	warning_lead = ab.warning_lead if ab != null else 0.0
 	caster = c
 	team = c.team
+	if ab != null and ab.follow_caster:
+		follow_unit = c
+		follow_time = d + 0.25
 	damage = dmg
 	radius = r
 	delay = d
@@ -56,7 +59,7 @@ func _process(delta: float) -> void:
 		if Game.presentation and Audio.enabled and Game.viewer_sees_landing(team, global_position):
 			_warned = Audio.play_at("champions/%s_land" % fx_style.replace(":", "_").to_lower(), global_position) != null
 	if follow_unit != null:
-		if is_instance_valid(follow_unit) and _time <= follow_time:
+		if is_instance_valid(follow_unit) and (_time <= follow_time or (ability != null and ability.follow_caster and not _fired)):
 			var p: Vector3 = follow_unit.global_position + follow_offset
 			global_position = Vector3(p.x, 0.0, p.z)
 		else:

@@ -222,6 +222,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "After %s s, your clocks within %s m strike for %sx their normal damage." % [_n(a.delay), _n(a.radius), _ranked(a, "strike_mult", "strike_mult_per_rank", rank)]
 		"area":
 			var where := "around you" if a.cast_range <= 0.0 else "at the cursor (up to %s m away)" % rng
+			if _field(a, "follow_caster", false):
+				where = "around Monolith, moving with him"
 			if not a.deals_damage():
 				s = "After %s s, grabs every enemy in a %s m circle %s." % [_n(a.delay), rad, where]
 			elif a.delay > 0.05:

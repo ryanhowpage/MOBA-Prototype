@@ -514,6 +514,8 @@ A shimmer to hide a friend, a double to draw the fire, a pool of cool shade to w
 
 ## Monolith, Walking station core
 
+Grav Well (Q) forms around Monolith and moves with him through the blast and lingering slow.
+
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
 | Tank | Kestrel | Kestrel's gate, out of the rock of Anvil | Collapsing Field (with Magnetar); Gravity Drill (with Regolith); Pinned For The Kill (with Strafe); Root and Rock (with Bloom); Still Point (with Lagrange) |
