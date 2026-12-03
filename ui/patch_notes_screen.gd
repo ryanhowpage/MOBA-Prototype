@@ -173,18 +173,24 @@ func _section(text: String, col: Color) -> void:
 
 func _add_entries(entries: Array, section: String) -> void:
 	var day := ""
+	var box: VBoxContainer
 	for e in entries:
 		var date := str(e.get("date", ""))
-		if date != day:
+		if box == null or date != day:
 			day = date
 			if date != "":
 				var d := DarkRelay.label(nice_date(date), 16, COL_DIM)
 				_list.add_child(d)
-		_list.add_child(_entry_panel(e, section))
+			box = _add_day_panel(section)
+		var notes: Array = e.get("notes", [])
+		for note in ([e["title"]] if notes.is_empty() else notes):
+			var bullet := DarkRelay.label("•  " + str(note), 15, COL_DIM)
+			bullet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			box.add_child(bullet)
 		shown.append({"section": section, "entry": e})
 
 
-func _entry_panel(e: Dictionary, section: String) -> PanelContainer:
+func _add_day_panel(section: String) -> VBoxContainer:
 	var p := PanelContainer.new()
 	var accent := COL_BETA if section == "beta" else DarkRelay.UI_LINE
 	var style := DarkRelay.panel_style(Color(accent, 0.45), 1, 8)
@@ -194,23 +200,7 @@ func _entry_panel(e: Dictionary, section: String) -> PanelContainer:
 	box.add_theme_constant_override("separation", 4)
 	p.add_child(box)
 
-	var tags: Array = []
 	if section == "beta":
-		tags.append("DEV BUILD")
-	if e.has("build"):
-		tags.append("Build %s" % e["build"])
-	if e.has("pr"):
-		tags.append("#%d" % int(e["pr"]))
-	if e.has("commit") and not e.has("build"):
-		tags.append(str(e["commit"]))
-	if not tags.is_empty():
-		box.add_child(DarkRelay.label(" · ".join(tags), 12, Color(accent, 0.85)))
-
-	var title := DarkRelay.label(str(e["title"]), 18, DarkRelay.SIGNAL)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(title)
-	for note in e.get("notes", []):
-		var n := DarkRelay.label("•  " + str(note), 15, COL_DIM)
-		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(n)
-	return p
+		box.add_child(DarkRelay.label("DEV BUILD", 12, Color(accent, 0.85)))
+	_list.add_child(p)
+	return box

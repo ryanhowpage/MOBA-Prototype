@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-03","title":"Design tools","notes":["Switching tools keeps drafts and scroll positions and removes the white loading flash.","Sync preserves background tabs when DEV is already up to date.","Drag sidebar tools or press Alt+Up or Alt+Down to save a custom order."]},
+		{"date":"2026-12-03","title":"Patch notes","notes":["The Patch Notes screen groups each day's changes into a single list in each section."]},
 		{"date":"2026-12-03","title":"Bot decisions","notes":["Bots retreat when low on health or outnumbered. They recall once clear and break off the recall if threatened.","Bots can finish a counterattack after an interrupted recall and move to safety after a shield absorbs a hit.","Wounded bots carrying a Relay Cell continue delivery once safe.","Bots favor wounded Voyagers in attack range and save their ultimates for Voyager fights or ally support."]},
 		{"date":"2026-12-03","title":"Balance: jungle XP","notes":["Regular jungle camps give about 8% more XP: Scrap mites 55 to 59, Raider pack 58 to 63, Scrap scouts 42 to 45, Drift jellies (The Spire) 60 to 65, and Scrap mites on the 3v3v3 map 55 to 59. Major and sentinel camps are unchanged."]},
 		{"date":"2026-12-03","title":"Monolith","notes":["Monolith: Grav Well (Q) now forms around Monolith and moves with him instead of staying where it was cast. Its warning and lingering particles respect fog of war, including when Monolith moves into view."]},
