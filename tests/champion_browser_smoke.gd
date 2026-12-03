@@ -125,6 +125,10 @@ func _run() -> void:
 		await get_tree().process_frame
 		var d: ChampionData = all[i]
 		var problems := []
+		if d.attack_style() not in ["Melee", "Ranged"] or not br._class.text.contains(d.attack_style()):
+			problems.append("attack style")
+		if d.display_name in ["Shear", "Rivet", "Summit"] and d.attack_style() != "Melee":
+			problems.append("expected Melee")
 		if d.resource_path == "res://data/strafe.tres":
 			_check(br._bonds.text.contains("Paid Escort (with Keel)") and br._bonds.text.contains("Pinned For The Kill (with Monolith)"), "Strafe's card lists both bonds and their partners")
 		if br._name.text != d.display_name:

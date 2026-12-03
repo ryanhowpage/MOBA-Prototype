@@ -158,6 +158,7 @@ func _level_tooltip() -> String:
 		lines.append("Level %d   XP %d / %d" % [champ.level, int(champ.xp), int(champ.xp_to_next())])
 	else:
 		lines.append("Level %d (max)" % champ.level)
+	lines.append(champ.data.display_name + " · " + champ.data.class_and_style())
 	if champ.has_leftover_point():
 		lines.append("%d stat point%s: %s or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"])])
 	elif champ.skill_points > 0:
