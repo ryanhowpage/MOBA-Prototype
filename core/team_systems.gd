@@ -274,12 +274,20 @@ func nearest_ruin(p: Vector3, max_dist: float):
 
 ## G: interact with what's nearest to `champ`. Returns a message for the HUD
 ## ("" when something started).
+func interact_notice(champ) -> String:
+	var power: bool = is_instance_valid(champ.carried_cell) and champ.carried_cell.kind == "power"
+	var result := interact(champ)
+	if result == "" and power and champ.carried_cell == null:
+		return "Power Cell cashed in for team gold" if champ.at_fountain() else "Allied tower overloaded"
+	return result
+
+
 func interact(champ) -> String:
 	if not champ.can_start_interaction():
 		return "Cannot interact right now"
 	if champ.carried_cell != null and is_instance_valid(champ.carried_cell):
 		return use_cell(champ)
-	var cell = nearest_cell(champ.global_position, rules.cell_pickup_range + champ.radius)
+	var cell = nearest_cell(champ.global_position, rules.cell_pickup_range + champ.radius, champ.team)
 	if cell != null:
 		if not champ.start_channel(rules.cell_pickup_channel, "Picking up", _finish_cell_pickup.bind(champ, cell)):
 			return "Can't pick it up right now"
@@ -407,11 +415,13 @@ func spawn_cell(kind: String, p: Vector3) -> RelayCell:
 
 
 ## The cell lying on the ground closest to `p` within `max_dist`, or null.
-func nearest_cell(p: Vector3, max_dist: float):
+func nearest_cell(p: Vector3, max_dist: float, viewer := -1):
 	var best = null
 	var best_d := max_dist
 	for c in cells:
-		if not is_instance_valid(c) or c.carrier != null:
+		if not is_instance_valid(c) or c.is_queued_for_deletion() or c.carrier != null:
+			continue
+		if viewer >= 0 and Game.vision != null and not Game.vision.point_seen(viewer, Vector2(c.global_position.x, c.global_position.z)):
 			continue
 		var d := Game.flat_dist(p, c.global_position)
 		if d <= best_d:

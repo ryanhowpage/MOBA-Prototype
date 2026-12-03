@@ -886,6 +886,8 @@ func play_net_event(ev: Dictionary) -> void:
 		return
 	var pos := Vector3(float(ev.get("x", u.global_position.x)), u.global_position.y, float(ev.get("z", u.global_position.z)))
 	match ev.get("e", ""):
+		"channel_start", "channel_cancel", "ruin_recapture":
+			_on_fx(ev.e, u, pos, {"team": u.team})
 		"cast":
 			var st: String = ev.get("st", "")
 			var key := st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""

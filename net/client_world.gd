@@ -1416,7 +1416,9 @@ func _on_props(props: Dictionary) -> void:
 		var node: TowerRuin = _ruins[i]
 		node.global_position = Vector3(r[0], 0.0, r[1])
 		node.flips = r[2]
-		node.visible = not r[3]
+		node.remote_standing = r[3] and r.size() > 4
+		node.holder = int(r[4]) if r.size() > 4 else -1
+		node.visible = not r[3] or node.remote_standing
 	var drop: Array = props.get("drop", [])
 	if drop.is_empty():
 		if _drop != null and is_instance_valid(_drop):
@@ -1475,7 +1477,7 @@ func _sync_cells(list: Array) -> void:
 					carrier.carried_cell.drop()
 				cell.carry(carrier)
 		cell.hidden_carrier_team = -1
-		if carrier_id != 0 and carrier == null:
+		if carrier == null and (carrier_id != 0 or (row.size() > 5 and int(row[5]) >= 0)):
 			cell.hidden_carrier_team = int(row[5]) if row.size() > 5 and int(row[5]) >= 0 else Game.TEAM_NEUTRAL
 		if cell.carrier == null:
 			cell.global_position = Vector3(row[0], 0.0, row[1])

@@ -100,6 +100,8 @@ func carry(champ) -> void:
 
 ## Used up (or faded): frees it and clears its carrier.
 func consume() -> void:
+	if not visual_only and is_instance_valid(carrier) and carrier.is_channeling() and carrier.channel_label in ["Planting", "Recapturing"]:
+		carrier.cancel_recall()
 	drop()
 	if Game.team_systems != null:
 		Game.team_systems.cells.erase(self)

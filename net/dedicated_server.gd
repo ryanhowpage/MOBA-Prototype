@@ -787,7 +787,8 @@ func _server_tick(delta: float) -> void:
 	if _roster_left <= 0.0:
 		_roster_left = ROSTER_INTERVAL
 		roster = _roster_rows()
-	var props := _props_state() if not roster.is_empty() else {}
+	var send_props := _tick % PRIVATE_EVERY == 0
+	var props := _props_state() if send_props else {}
 	_build_tick_view()
 	for peer_id in _peers:
 		_send_view(peer_id, effects)
@@ -796,6 +797,7 @@ func _server_tick(delta: float) -> void:
 			if not rd.is_empty():
 				_roster.rpc_id(peer_id, rd)
 				_tally("roster", rd)
+		if send_props and _peers[peer_id].champ != null:
 			var pp := _props_for(_peers[peer_id], props)
 			if not pp.is_empty():
 				_props.rpc_id(peer_id, pp)
@@ -823,8 +825,8 @@ func _server_tick(delta: float) -> void:
 			if not srd.is_empty():
 				_send(peer_id, &"_roster", [srd])
 				_tally("roster", srd)
-			if not props.is_empty():
-				_send(peer_id, &"_props", [_props_for_watcher(sp, props)])
+		if not props.is_empty():
+			_send(peer_id, &"_props", [_props_for_watcher(sp, props)])
 		if not watch.is_empty():
 			_send(peer_id, &"_watch", [watch])
 	_stats_left -= delta
@@ -1903,7 +1905,7 @@ func _props_state() -> Dictionary:
 	var ruins := []
 	for r in ts.ruins:
 		if is_instance_valid(r):
-			ruins.append([r.global_position.x, r.global_position.z, r.flips, r.has_tower()])
+			ruins.append([r.global_position.x, r.global_position.z, r.flips, r.has_tower(), r.holder])
 	var drop := []
 	if ts.drop != null and is_instance_valid(ts.drop):
 		drop = [ts.drop.global_position.x, ts.drop.global_position.z, ts.drop.time_left]
@@ -1973,7 +1975,20 @@ func _props_for_watcher(sp: Dictionary, props: Dictionary) -> Dictionary:
 ## The relay cell rows (_props_state) `team` may know about: every carried
 ## cell (a carrier shows on the enemy minimap) and ground cells it can see.
 func _cells_seen(team: int, rows: Array) -> Array:
-	return rows.filter(func(r): return int(r[4]) != 0 or _point_seen(team, Vector3(r[0], 0.0, r[1])))
+	var seen := []
+	for row in rows:
+		if int(row[4]) == 0:
+			if _point_seen(team, Vector3(row[0], 0.0, row[1])):
+				seen.append(row)
+			continue
+		var carrier = _units_by_id.get(row[4])
+		if int(row[5]) == team or (is_instance_valid(carrier) and Game.can_see(team, carrier)):
+			seen.append(row)
+		else:
+			var hidden: Array = row.duplicate()
+			hidden[4] = 0
+			seen.append(hidden)
+	return seen
 
 
 func _notice_all(text: String, color: Color) -> void:
@@ -2983,7 +2998,7 @@ func rpc_interact() -> void:
 		return
 	var why := "Nothing to interact with here"
 	if Game.team_systems != null:
-		why = Game.team_systems.interact(c)
+		why = Game.team_systems.interact_notice(c)
 	if why != "":
 		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
 

@@ -285,7 +285,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif Keybinds.pressed(event, "interact"):
 		# 5v5: recapture a ruin or pick up a drone drop (core/team_systems.gd).
 		if Game.team_systems != null:
-			var why: String = Game.team_systems.interact(champ)
+			var why: String = Game.team_systems.interact_notice(champ)
 			if hud != null:
 				hud.notice(why)
 		elif champ.has_method("order_interact"):

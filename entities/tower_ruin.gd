@@ -28,9 +28,11 @@ var _label: Label3D
 var _ruin_model: Node3D
 var _base_model: Node3D
 var _base_team := -1
+var remote_standing := false
 
 
 func _ready() -> void:
+	add_to_group("tower_ruins")
 	# Broken stump while empty; a rebuilt base under a recaptured tower
 	# (models in visuals/npc_models.gd).
 	_ruin_model = NpcModels.tower_ruin("destroyed")
@@ -156,7 +158,7 @@ func on_tower_destroyed(destroyer_team: int) -> void:
 func _refresh() -> void:
 	if _label == null:
 		return
-	var standing := has_tower()
+	var standing := remote_standing or has_tower()
 	_ruin_model.visible = not standing
 	if standing and _base_team != holder:
 		if _base_model != null:

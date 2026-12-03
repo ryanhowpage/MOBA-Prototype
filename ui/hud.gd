@@ -40,6 +40,7 @@ var _combo_flashes := {}
 ## Combo hits seen so far per bond name, to call out new ones.
 var _bond_fires := {}
 var _post_game: PostGameScreen
+var _objective_status := Label.new()
 var _recall: ProgressBar
 var _help: Label
 var _items: InventoryBar
@@ -126,6 +127,10 @@ func _ready() -> void:
 	_recall.show_percentage = false
 	_recall.visible = false
 	add_child(_recall)
+	add_child(_objective_status)
+	_objective_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objective_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anchor(_objective_status, 0.5, 1.0, 0.5, 1.0, -245, -252, 245, -226)
 	_anchor(_recall, 0.5, 1.0, 0.5, 1.0, -150, -226, 150, -208)
 
 	_minimap = Minimap.new()
@@ -445,6 +450,11 @@ func _process(_delta: float) -> void:
 			_respawn.text = "Your team is out. Watch the last two teams fight it out."
 		else:
 			_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
+	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
+	if is_instance_valid(champ.carried_cell):
+		var cell = champ.carried_cell
+		var action := "plant" if cell.kind == "signal" else "use at a ruin, allied tower or fountain"
+		_objective_status.text += "  %s (%ds)  [%s] %s" % [cell.display_name(), ceili(cell.time_left), Keybinds.label("interact"), action]
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
 		_recall.max_value = Champion.recall_time()
