@@ -3,6 +3,16 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "Balance: Solstice",
+			"notes": [
+				"Sunbolt (Q) base damage raised from 80 to 85 in Day and from 50 to 53 in Night.",
+				"Noon (W) base damage raised from 40 to 43.",
+				"Twilight (E) base damage raised from 50 to 53.",
+				"Solstice (R) now also grants a shield of 120 (+60 per rank) +30% NRG and 15% move speed for 3 s, plus +30 NRG and 10% shorter cooldowns on abilities cast during its 6 s."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Coil",
 			"notes": [
 				"Coil: Charged Fist (E) now dashes up to 4 m toward the cursor before empowering his next attack. Cooldown 8 to 9 s."
