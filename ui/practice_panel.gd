@@ -27,6 +27,7 @@ var practice = null
 var _box: PanelContainer
 var _tab: Button
 var _voyagers: Array = []
+var _filter := preload("res://ui/voyager_filter.gd").new()
 var _pick: OptionButton
 var _bot_pick: OptionButton
 var _level: HSlider
@@ -135,12 +136,13 @@ func _build() -> void:
 
 	# Voyager swap.
 	col.add_child(_caption("Voyager (swaps at once)"))
+	col.add_child(_filter)
+	_filter.changed.connect(_filter_pick)
 	_pick = _voyager_dropdown(false)
-	for i in _voyagers.size():
-		if practice != null and practice.player != null and _voyagers[i].resource_path == practice.player.data.resource_path:
-			_pick.select(i)
-	_pick.item_selected.connect(func(i: int) -> void: practice.swap_to(_voyagers[i]))
+	_pick.allow_reselect = true
+	_pick.item_selected.connect(func(i: int) -> void: practice.swap_to(_voyagers[_pick.get_item_id(i)]))
 	col.add_child(_pick)
+	_filter_pick()
 
 	# Cheats.
 	col.add_child(_caption("Cheats"))
@@ -254,6 +256,18 @@ func _slider(lo: float, hi: float, step: float, value: float, key: String) -> HS
 		_pending[key] = SETTLE
 		_update_labels())
 	return s
+
+
+func _filter_pick() -> void:
+	_pick.clear()
+	for i in _voyagers.size():
+		var d: ChampionData = _voyagers[i]
+		if _filter.matches(d):
+			_pick.add_item("%s (%s)" % [d.display_name, d.champion_class], i)
+			if practice != null and practice.player != null and practice.player.data != null and d.resource_path == practice.player.data.resource_path:
+				_pick.select(_pick.item_count - 1)
+	_pick.disabled = _pick.item_count == 0
+	_filter.empty.visible = _pick.disabled
 
 
 func _voyager_dropdown(with_random: bool) -> OptionButton:

@@ -115,6 +115,33 @@ func _run() -> void:
 		minions += 1 if is_instance_valid(u) and u is Minion else 0
 	_check(minions == 0, "no minion waves after 6 s")
 	_check(r.panel != null and r.panel.is_inside_tree(), "practice panel is up")
+	r.panel.show_panel()
+	var search: LineEdit = r.panel._filter.search
+	_check(r.panel._pick.focus_mode == Control.FOCUS_NONE and r.panel._pick.allow_reselect, "Practice swap preserves gameplay key focus and allows reselection")
+	for tab in r.panel._filter.find_children("*", "Button", true, false):
+		_check(tab.focus_mode == Control.FOCUS_NONE, "%s filter tab leaves gameplay keys available" % tab.text)
+	for key: Key in [KEY_ENTER, KEY_ESCAPE]:
+		search.grab_focus()
+		var press := InputEventKey.new()
+		press.keycode = key
+		press.physical_keycode = key
+		press.pressed = true
+		get_viewport().push_input(press, true)
+		_check(not search.has_focus(), "%s releases Practice search focus" % OS.get_keycode_string(key))
+	search.grab_focus()
+	var outside := InputEventMouseButton.new()
+	outside.pressed = true
+	outside.button_index = MOUSE_BUTTON_LEFT
+	outside.position = search.get_global_transform_with_canvas().origin - Vector2(10, 10)
+	get_viewport().push_input(outside, true)
+	_check(not search.has_focus(), "clicking outside Practice search releases focus")
+	r.panel._filter.search.text = "sHeAr"
+	r.panel._filter._choose("Melee")
+	_check(r.panel._pick.item_count == 1 and r.panel._pick.get_item_text(0).begins_with("Shear"), "Practice filters its swap picker")
+	r.panel._filter._choose("Ranged")
+	_check(r.panel._pick.disabled and r.panel._filter.empty.visible, "Practice shows the empty result")
+	r.panel._filter.search.clear()
+	r.panel._filter._choose("All")
 
 	# 2. Dummies.
 	var still := _dummy(r, TrainingDummy.Kind.STATIONARY)
