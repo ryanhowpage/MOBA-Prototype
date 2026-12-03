@@ -1,6 +1,10 @@
-(() => {
+(async () => {
   try { if (window.parent === window || !window.parent.relayDesignTools) return; }
   catch { return; }
+  try {
+    const response = await fetch('/api/bridge');
+    if (!response.ok || (await response.json()).send_to_claude !== true) return;
+  } catch { return; }
   window.sendDesignRequest = async (kind, subject, body) => {
     const response = await fetch('/api/send-to-claude', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -10,6 +14,8 @@
     if (!response.ok) throw new Error(message);
     return message;
   };
+  window.dispatchEvent(new Event('design-bridge-ready'));
+  if (document.querySelector('#send')) return;
   const copy = document.querySelector('#copy'), out = document.querySelector('#out');
   if (!copy || !out) return;
   const send = document.createElement('button');

@@ -26,7 +26,7 @@ from . import matches as mx
 from .match_board import LobbyView, MatchBoard, MatchView
 from .formatting import (build_announcement, entry_key, format_items, new_entries, patch_notes_text, report_text,
                          scrub_mentions, split_post, with_ping)
-from .mailbox import MAX_ATTACH, Mailbox, scan_ops, scan_outbox
+from .mailbox import MAX_ATTACH, Mailbox, routed_purpose, scan_ops, scan_outbox
 from .store import Store
 
 log = logging.getLogger("relay_bot")
@@ -179,12 +179,26 @@ class RelayKeeper(discord.Client):
     async def process_outbox(self) -> int:
         ch = self.channel_for("updates")
         batch = scan_outbox(self.mailbox.outbox, utcnow())
+        done = 0
+        for post, sidecar in batch.routed:
+            try:
+                purpose = routed_purpose(sidecar)
+                target = self.channel_for(purpose)
+                if target is None:
+                    continue  # wait until this purpose has a channel
+                body = post.read_text(encoding="utf-8-sig")
+                links = await self.send_text(target, body, ping=False)
+                dest, note = "sent", " ".join(links) or "empty"
+            except (OSError, ValueError, discord.HTTPException) as e:
+                dest, note = "failed", f"{type(e).__name__}: {e}"
+            self.mailbox.move(post, dest, note)
+            self.mailbox.move(sidecar, dest)
+            done += 1
         if holds.hold_until(self.store, "main", utcnow()):
             # LIVE news waits in outbox/ until the go-live time (holds.py).
             batch.items = [p for p in batch.items if not holds.has_live_line(p.read_text(encoding="utf-8"))]
         if ch is None:
-            return 0  # wait until Ryan picks the updates channel with /bot channel
-        done = 0
+            return done  # unrouted files wait for the updates channel
         # Text updates go out as a digest at most once per interval (Ryan: every 4 hours).
         # Attachments (like the daily roadmap PDF) still post as soon as they arrive.
         hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))

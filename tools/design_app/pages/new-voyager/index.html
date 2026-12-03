@@ -139,6 +139,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
  <p class="note">Class counts and theme examples come from the 57 Voyagers on the DEV build as of 30 Nov 2026. Each class offers three themes; examples name DEV Voyagers that already lean that way.</p>
 </section>
 </main>
+<script src="../bridge.js"></script>
 <script>
 {
 const CLASSES=[
@@ -178,7 +179,8 @@ const cls=n=>CLASSES.find(c=>c[0]===n);const thm=(c,n)=>(CT[c]||[]).find(t=>t[0]
 function fillTheme(sel,c,ph){const cur=sel.value,list=CT[c]||[];sel.innerHTML=opt("",c?ph:"Choose the class first")+list.map(t=>opt(t[0],t[0])).join("");sel.disabled=!c;if(list.some(t=>t[0]===cur))sel.value=cur}
 const themeDesc=tc=>tc?esc(tc[1])+(tc[2]?`<br><b>Already in DEV:</b> ${esc(tc[2])}`:""):"";
 let proposal=null, sending=false;
-try{$("send").hidden=!(window.parent!==window && window.parent.relayDesignTools)}catch(e){}
+window.addEventListener("design-bridge-ready",()=>{$("send").hidden=false});
+$("send").hidden=!window.sendDesignRequest;
 function summaryActions(){
  for(const id of ["board-name","copy","add-board"])$(id).disabled=!proposal;
  $("send").disabled=!proposal||sending;
@@ -207,10 +209,8 @@ $("send").onclick=async()=>{
  const entry=boardEntry();
  sending=true;summaryActions();
  try{
-  const response=await fetch("/api/send-to-claude",{method:"POST",headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({kind:"new-voyager",subject:document.title,body:$("out").textContent+"\nBoard name: "+entry.name})});
-  const message=await response.text();
-  $("status").textContent=response.ok?message+" "+addToBoard(entry):message;
+  const message=await window.sendDesignRequest("new-voyager",document.title,$("out").textContent+"\nBoard name: "+entry.name);
+  $("status").textContent=message+" "+addToBoard(entry);
  }catch(e){$("status").textContent=e.message}
  finally{sending=false;summaryActions()}
 };

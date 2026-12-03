@@ -37,6 +37,7 @@ class OutboxBatch:
     """What one pass over outbox/ found."""
     items: list[pathlib.Path] = field(default_factory=list)      # LIVE:/DEV: (or BETA:) item files
     statuses: list[pathlib.Path] = field(default_factory=list)   # *-status.txt checklists
+    routed: list[tuple[pathlib.Path, pathlib.Path]] = field(default_factory=list)  # (text, channel sidecar)
     attachments: list[tuple[pathlib.Path, pathlib.Path | None]] = field(default_factory=list)  # (file, caption)
 
 
@@ -57,9 +58,18 @@ def scan_outbox(outbox: pathlib.Path, now: dt.datetime | None = None) -> OutboxB
                 continue
             cap = outbox / (p.name + ".caption")
             batch.attachments.append((p, cap if cap.name in names else None))
+        elif ext == ".txt" and p.name + ".channel" in names:
+            batch.routed.append((p, outbox / (p.name + ".channel")))
         elif ext == ".txt":
             (batch.statuses if p.name.endswith("-status.txt") else batch.items).append(p)
     return batch
+
+
+def routed_purpose(sidecar: pathlib.Path) -> str:
+    purpose = sidecar.read_text(encoding="utf-8-sig").strip()
+    if purpose not in {"updates", "beta_builds"}:
+        raise ValueError("channel sidecar must contain updates or beta_builds")
+    return purpose
 
 
 def scan_ops(folder: pathlib.Path) -> list[tuple[pathlib.Path, dict | Exception]]:
