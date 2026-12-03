@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "Voyager search",
+			"notes": [
+				"Search by Voyager name and filter the pick grid by class, Ranged or Melee in Practice, single-player Voyager select and online drafts. Press Enter or Escape to leave search and resume keyboard controls."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Balance: Solstice",
 			"notes": [
 				"Sunbolt (Q) base damage raised from 80 to 85 in Day and from 50 to 53 in Night.",
