@@ -5,8 +5,11 @@
 aside{padding:22px 14px;display:flex;flex-direction:column;gap:12px;overflow:auto}h1{font-size:19px;margin:0 0 10px}nav{display:grid;gap:4px}
 button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:5px;text-align:left;padding:9px;cursor:pointer}
 button:hover,button:focus-visible{background:#28384c}button[aria-current=page]{background:#23404d;border-color:#568589}#sync{margin-top:auto;border-color:#53677c;text-align:center}#status{font-size:13px;margin:0;color:#bfd0dc}
-aside,main{background:#1b2633}main{position:relative;min-width:0;min-height:0}iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:transparent}iframe[hidden]{display:block;visibility:hidden;pointer-events:none}</style>
-<aside><h1>Relay Design Tools</h1><nav>{{range .}}<button data-path="{{.Path}}">{{.Label}}</button>{{end}}</nav><button id="sync">Sync</button><p id="status" role="status"></p></aside>
+aside,main{background:#1b2633}main{position:relative;min-width:0;min-height:0}iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:transparent}iframe[hidden]{display:block;visibility:hidden;pointer-events:none}nav button{position:relative;touch-action:pan-y}nav button::before,nav button::after{position:absolute;left:0;right:0;height:3px;background:#79d7da;pointer-events:none}
+nav .drop-before::before{content:"";top:-4px}nav .drop-after::after{content:"";bottom:-4px}
+#reset-order{align-self:flex-start;font-size:13px;text-decoration:underline;padding:2px 9px}
+</style>
+<aside><h1>Relay Design Tools</h1><nav aria-label="Design tools" title="Drag to reorder or press Alt+Up or Alt+Down">{{range .}}<button aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-path="{{.Path}}">{{.Label}}</button>{{end}}</nav><button id="reset-order">Reset order</button><button id="sync">Sync</button><p id="status" role="status"></p></aside>
 <main></main>
 <script>
 window.relayDesignTools = true;
@@ -37,7 +40,82 @@ function openTab(button) {
   visible = frame;
 }
 for (const tab of buttons) tab.onclick = () => openTab(tab);
-openTab(buttons[0]);
+const nav = document.querySelector('nav');
+const orderKey = 'shell-tab-order';
+function saveOrder() {
+  try { localStorage.setItem(orderKey, JSON.stringify(Array.from(nav.children, b => b.dataset.path))); } catch {}
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(orderKey));
+  if (Array.isArray(saved)) {
+    const byPath = new Map(buttons.map(b => [b.dataset.path, b]));
+    for (const path of saved) {
+      if (byPath.has(path)) nav.append(byPath.get(path));
+      byPath.delete(path);
+    }
+    nav.append(...byPath.values());
+  }
+} catch {}
+document.querySelector('#reset-order').onclick = () => {
+  nav.append(...buttons);
+  saveOrder();
+};
+nav.onkeydown = e => {
+  const tab = e.target;
+  if (!buttons.includes(tab) || !e.altKey || !['ArrowUp','ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const up = e.key === 'ArrowUp';
+  const other = up ? tab.previousElementSibling : tab.nextElementSibling;
+  if (!other) return;
+  if (up) other.before(tab);
+  else other.after(tab);
+  tab.focus();
+  saveOrder();
+};
+let drag, marker, suppressClick = false;
+function clearMarker() {
+  marker?.classList.remove('drop-before','drop-after');
+  marker = null;
+}
+nav.onpointerdown = e => {
+  if (!e.isPrimary || e.button !== 0 || !buttons.includes(e.target)) return;
+  suppressClick = false;
+  drag = {tab:e.target, id:e.pointerId, y:e.clientY};
+  e.target.setPointerCapture(e.pointerId);
+};
+nav.onpointermove = e => {
+  if (!drag || drag.id !== e.pointerId || (!drag.moved && Math.abs(e.clientY - drag.y) < 5)) return;
+  drag.moved = true;
+  clearMarker();
+  const others = Array.from(nav.children).filter(b => b !== drag.tab);
+  marker = others.find(b => {
+    const rect = b.getBoundingClientRect();
+    return e.clientY < rect.top + rect.height / 2;
+  });
+  if (marker) marker.classList.add('drop-before');
+  else {
+    marker = others.at(-1);
+    marker?.classList.add('drop-after');
+  }
+};
+nav.onpointerup = e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  suppressClick = !!drag.moved;
+  if (marker) {
+    if (marker.classList.contains('drop-before')) marker.before(drag.tab);
+    else marker.after(drag.tab);
+    drag.tab.focus();
+    saveOrder();
+  }
+  clearMarker();
+  drag = null;
+};
+nav.onlostpointercapture = nav.onpointercancel = () => { clearMarker(); drag = null; };
+nav.addEventListener('click', e => {
+  if (suppressClick && e.detail) e.stopImmediatePropagation();
+  suppressClick = false;
+}, true);
+openTab(nav.firstElementChild);
 async function syncPages(manual) {
   const button = document.querySelector('#sync'), status = document.querySelector('#status');
   button.disabled = true;
