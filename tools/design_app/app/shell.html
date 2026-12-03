@@ -5,7 +5,7 @@
 aside{padding:22px 14px;display:flex;flex-direction:column;gap:12px;overflow:auto}h1{font-size:19px;margin:0 0 10px}nav{display:grid;gap:4px}
 button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:5px;text-align:left;padding:9px;cursor:pointer}
 button:hover,button:focus-visible{background:#28384c}button[aria-current=page]{background:#23404d;border-color:#568589}#sync{margin-top:auto;border-color:#53677c;text-align:center}#status{font-size:13px;margin:0;color:#bfd0dc}
-aside,main{background:#1b2633}main{min-width:0;min-height:0}iframe{display:block;width:100%;height:100%;border:0;background:transparent}iframe[hidden]{display:none}</style>
+aside,main{background:#1b2633}main{position:relative;min-width:0;min-height:0}iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:transparent}iframe[hidden]{display:block;visibility:hidden;pointer-events:none}</style>
 <aside><h1>Relay Design Tools</h1><nav>{{range .}}<button data-path="{{.Path}}">{{.Label}}</button>{{end}}</nav><button id="sync">Sync</button><p id="status" role="status"></p></aside>
 <main></main>
 <script>
@@ -13,6 +13,11 @@ window.relayDesignTools = true;
 const pane = document.querySelector('main'), buttons = Array.from(document.querySelectorAll('nav button'));
 const frames = new Map(), stale = new Set();
 let visible;
+function refreshFrame(frame) {
+  const location = frame.contentWindow.location;
+  if (location.href === 'about:blank') frame.src = frame.src;
+  else location.reload();
+}
 function openTab(button) {
   let frame = frames.get(button);
   if (visible && visible === frame) return;
@@ -26,7 +31,7 @@ function openTab(button) {
     frames.set(button, frame);
     pane.append(frame);
   } else if (stale.delete(frame)) {
-    frame.contentWindow.location.reload();
+    refreshFrame(frame);
   }
   frame.hidden = false;
   visible = frame;
@@ -44,8 +49,8 @@ async function syncPages(manual) {
     status.textContent = result.status;
     if (result.changed || (manual && result.ok)) {
       for (const frame of frames.values()) {
-        if (frame === visible) frame.contentWindow.location.reload();
-        else stale.add(frame);
+        if (frame === visible) refreshFrame(frame);
+        else if (result.changed) stale.add(frame);
       }
     }
   } catch (error) { status.textContent = error.message; }
