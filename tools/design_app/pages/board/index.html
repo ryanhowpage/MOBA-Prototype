@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voyager release board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/*
+VOICE: a working planning tool, calm and exact, with a flight-deck feel.
+IDEA: a launch-schedule board in mission control, with crew tags pinned by date and readiness.
+PICTURE: the board itself: months across, readiness bands up the side, draggable Voyager tags.
+COLOUR and TYPE: cobalt band, white board, coral accent, class colours on tags; Chakra Petch titles, IBM Plex Sans body.
+LAYOUT: title band, then the board full width, then a sorted list with Copy and Reset.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f8,#0c0f1a);--card:light-dark(#ffffff,#151a2b);--ink:light-dark(#121624,#e8ebf4);
+--mute:light-dark(#5a6178,#9aa2bb);--line:light-dark(#dfe2ea,#252c47);--band:light-dark(#2340e0,#1a2c9e);
+--acc:light-dark(#e2452b,#ff7a5f);--zone:light-dark(#f7f8fc,#11162a);--zone2:light-dark(#eef1fb,#151b33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Chakra Petch","IBM Plex Sans",sans-serif;line-height:1.05;margin:0}
+header{background:var(--band);color:#fff;padding:clamp(22px,3.5vw,40px) max(4vw,14px) clamp(56px,6vw,80px)}
+header h1{font-size:clamp(30px,4.5vw,44px);text-wrap:balance}
+header p{margin:8px 0 0;max-width:70ch;opacity:.92}
+main{max-width:1280px;margin:calc(-1 * clamp(40px,5vw,60px)) auto 0;padding:0 max(3vw,10px) 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(12px,2vw,22px);box-shadow:0 18px 40px -26px rgba(10,20,80,.45)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-right:auto}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+button{font:600 15px/1 "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--band);background:transparent;color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.tag:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sync{font-size:13px;color:var(--mute);min-height:1.3em}
+.wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px}
+.ylab{display:grid;grid-template-rows:repeat(5,1fr) 104px;font-size:12.5px;color:var(--mute);text-align:right;width:92px}
+.ylab span{display:flex;align-items:center;justify-content:flex-end;line-height:1.2;padding-right:2px}
+.scroll{overflow-x:auto;padding-bottom:4px}
+#board{--tray:104px;position:relative;height:660px;min-width:860px;border:1px solid var(--line);border-radius:10px;overflow:hidden;touch-action:none;user-select:none}
+.zone{position:absolute;left:0;right:0;border-top:1px dashed var(--line)}
+.zone:nth-child(odd){background:var(--zone)}.zone:nth-child(even){background:var(--zone2)}
+.mcol{position:absolute;top:0;bottom:var(--tray);border-left:1px solid var(--line)}
+.mcol b{position:absolute;bottom:4px;left:5px;font:600 12px "IBM Plex Sans",sans-serif;color:var(--mute);white-space:nowrap}
+.now{position:absolute;top:0;bottom:var(--tray);width:2px;background:var(--acc);opacity:.7}
+.now span{position:absolute;top:4px;left:5px;font-size:12px;font-weight:600;color:var(--acc);white-space:nowrap}
+.tag{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border-radius:99px;background:var(--card);border:2px solid var(--c);font-size:13.5px;font-weight:600;white-space:nowrap;cursor:grab;box-shadow:0 4px 10px -6px rgba(0,0,0,.5);z-index:2}
+.tag i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+.tag small{font-weight:500;color:var(--mute)}
+.tag.drag{cursor:grabbing;z-index:5;box-shadow:0 10px 22px -8px rgba(0,0,0,.6)}
+.tray{position:absolute;left:0;right:0;bottom:0;height:var(--tray);border-top:2px solid var(--acc);background:repeating-linear-gradient(135deg,transparent 0 10px,color-mix(in srgb,var(--acc) 9%,transparent) 10px 20px)}
+.tray b{position:absolute;left:10px;top:6px;font:700 14px "Chakra Petch",sans-serif;color:var(--acc)}
+.tray span{position:absolute;right:10px;top:7px;font-size:12px;color:var(--mute)}
+.tag.scrap{opacity:.75;border-style:dashed}
+tr.scrap td{color:var(--mute)}tr.scrap b{text-decoration:line-through}
+.tip{position:absolute;z-index:6;pointer-events:none;background:var(--ink);color:var(--card);font-size:12.5px;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-150%)}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+section.card{margin-top:18px}
+h2{font-size:24px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{text-align:right;white-space:nowrap}
+td input{width:100%;font:15px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--zone);border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.add{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.add input,.add select{font:16px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--zone);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px}
+.add input{flex:1 1 180px}
+.x{min-height:36px;padding:0 10px;font-size:13px;border-color:var(--line)}
+.ov{position:fixed;inset:0;background:rgba(8,12,30,.55);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:20;overflow-y:auto}.ov.on{display:flex}
+.kit{background:var(--card);color:var(--ink);border-radius:14px;border-top:6px solid var(--c);max-width:720px;width:100%;padding:clamp(16px,3vw,28px);box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.kit h3{font:700 clamp(24px,3.5vw,32px)/1.05 "Chakra Petch",sans-serif;margin:0}
+.kit .sub{color:var(--mute);font-size:14px;margin:4px 0 12px}
+.kit table{font-size:14.5px}.kit td:first-child{font-weight:700;width:68px;color:var(--c)}.kit td b{display:block}
+.kit .row2{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.status{font-size:14px;color:var(--mute);min-height:1.4em;margin:8px 0 0}
+@media(max-width:600px){.ylab{width:62px;font-size:11px}#board{height:600px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Voyager release board</h1>
+<p>Drag a Voyager left or right to set its release date, and up or down to set how ready its design is. Changes save automatically. Arrow keys move a selected tag too.</p>
+</header>
+<main>
+<div class="card">
+ <div class="tools">
+  <div class="legend" id="legend"></div>
+  <button type="button" id="undo" disabled>Undo</button>
+ </div>
+ <div class="wrap">
+  <div class="ylab" id="ylab"></div>
+  <div class="scroll"><div id="board" aria-label="Release board"></div></div>
+ </div>
+ <p class="hint">Readiness runs bottom to top: Idea, Kit sketched, Design PDF, Approved, Ready to build. Drop a tag in the striped strip at the bottom to mark it to be scrapped; drag it back up to restore it. Double-click a tag to see its planned kit.</p>
+ <p class="sync" id="sync">Loading saved positions…</p>
+</div>
+
+<section class="card">
+ <h2>Released 1 to 2 Dec</h2>
+ <p class="hint" style="margin:0 0 10px">These five are built and in the game. All five are on DEV and on main (LIVE), protocol 76. Their new bonds are on DEV only; syncing them to main is pending. Checked against the repo on 2 Dec, 6:35 AM ET.</p>
+ <table class="stack"><thead><tr><th>Voyager</th><th>Class</th><th>Came from</th><th>Pair bonds</th><th>Bot sims</th><th>Notes</th></tr></thead><tbody>
+ <tr><td data-l="Voyager"><span class="dot" style="background:#e2452b"></span><b>Strafe</b></td><td data-l="Class">Marksman</td><td data-l="Came from">New (Kit A), PR 408</td><td data-l="Pair bonds">Paid Escort (Keel), Pinned For The Kill (Monolith). On DEV, PR 426</td><td data-l="Bot sims">30% (135 games)</td><td data-l="Notes">Weak in bot games. Ryan chose to leave her as is and watch real players.</td></tr>
+ <tr><td data-l="Voyager"><span class="dot" style="background:#7b4fe0"></span><b>Zerus</b></td><td data-l="Class">Mage</td><td data-l="Came from">New, shapeshifting mage</td><td data-l="Pair bonds">Dust Wranglers (Goobler), Sample Jar (Astronaut), Skimmer Run (Beepis). On DEV, PR 424</td><td data-l="Bot sims">47% (17 decided games)</td><td data-l="Notes">Max mana is 400 on DEV. Main still has 380.</td></tr>
+ <tr><td data-l="Voyager"><span class="dot" style="background:#7b4fe0"></span><b>Epoch</b></td><td data-l="Class">Mage</td><td data-l="Came from">Redesign of T-Minus</td><td data-l="Pair bonds">On The Count (Capcom), Calendar And Clock (Solstice). On DEV, PR 428</td><td data-l="Bot sims">57% (21 games)</td><td data-l="Notes">The Master Clock.</td></tr>
+ <tr><td data-l="Voyager"><span class="dot" style="background:#1f8fbf"></span><b>Summit</b></td><td data-l="Class">Engage</td><td data-l="Came from">Redesign of Apogee, PR 401</td><td data-l="Pair bonds">Beacon (Capcom), First Footprints (Astronaut). On DEV and main</td><td data-l="Bot sims">58%</td><td data-l="Notes">The Highpoint Surveyor.</td></tr>
+ <tr><td data-l="Voyager"><span class="dot" style="background:#2f7d4f"></span><b>Bivouac</b></td><td data-l="Class">Tank</td><td data-l="Came from">Redesign of Hab</td><td data-l="Pair bonds">Base Camp (Capcom), Patch Kit (Drydock), First Night (Astronaut). Being built by Astra</td><td data-l="Bot sims">Not run yet</td><td data-l="Notes">The Shelter Specialist.</td></tr>
+ </tbody></table>
+ <p class="hint">PR 424 also added three bonds between existing Voyagers: Junk Mail (Goobler and Beepis), First Contact (Astronaut and Beepis) and Home Team (Astronaut and Goobler). That makes 80 bonds on DEV and 70 on main.</p>
+</section>
+
+<section class="card">
+ <h2>Release order</h2>
+ <table class="stack"><thead><tr><th>Voyager</th><th>Class</th><th>Release</th><th>Readiness</th><th>Notes</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+ <form class="add" id="addf">
+  <input id="aname" maxlength="24" placeholder="Add a Voyager (name)" aria-label="New Voyager name">
+  <select id="acls" aria-label="Class"></select>
+  <button type="submit">Add</button>
+ </form>
+ <div class="add">
+  <button type="button" class="go" id="copy">Copy schedule</button>
+  <button type="button" id="reset">Reset to starting layout</button>
+ </div>
+ <p class="status" id="status"></p>
+</section>
+</main>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="kname"><div class="kit" id="kit"></div></div>
+<script>
+{
+const CLS={Marksman:"#e2452b",Fighter:"#d98a00",Mage:"#7b4fe0",Assassin:"#c2338a",Tank:"#2f7d4f",Engage:"#1f8fbf",Warden:"#5a6b8c",Enchanter:"#1aa39a"};
+const START=Date.UTC(2026,11,1),END=Date.UTC(2027,11,31),DAY=864e5,SPAN=(END-START)/DAY;
+const BANDS=["Idea","Kit sketched","Design PDF","Approved","Ready to build"];
+const d=(y,m,dd)=>(Date.UTC(y,m-1,dd)-START)/DAY;
+const SEED=[
+ ["roche","Roche","Enchanter",d(2027,2,15),48,"Anti-heal option, shelved 30 Nov"],
+ ["umbra","Umbra","Warden",d(2027,3,1),44,"Anti-heal option, shelved 30 Nov"],
+ ["kessler","Kessler","Mage",d(2027,3,15),46,"Anti-heal option, shelved 30 Nov"],
+ ["payload","Payload","Marksman",d(2027,5,6),32,"Season 2 plan"],
+ ["drogue","Drogue","Assassin",d(2027,5,26),30,"Season 2 plan"],
+ ["gantry","Gantry","Fighter",d(2027,6,6),26,"Season 2 plan"],
+ ["sextant","Sextant","Warden",d(2027,6,26),25,"Season 2 plan"],
+ ["zenith","Zenith","Engage",d(2027,10,15),24,"Season 4 plan"],
+ ["vela","Vela","Marksman",d(2027,11,15),24,"Season 4 plan"]].map(r=>({id:r[0],name:r[1],cls:r[2],x:r[3],y:r[4],note:r[5]}));
+const KITS={"apogee": {"title": "Staging", "summary": "A rocket stage that launches out of sight and comes down hard.", "source": "Planned roster (Season 2, Home, April)", "abilities": [["Passive", "Stage Separation", "At 40% health, shed a stage: a shield of 150 (+8% max health) and 20% move speed (90 s cooldown)."], ["Q", "Exhaust Plume", "6 m cone, 60 / 90 / 120 / 150 (+40% NRG), slows 25%."], ["W", "Hot Fire", "A 3 m ring of fire for 3 s, 25 / 35 / 45 / 55 (+15% NRG) per second."], ["E", "Hop", "Leap 5 m, stunning enemies where you land for 0.5 s."], ["R", "Launch", "Rise out of sight, then land 1.5 s later on a circle up to 20 m away, 180 / 270 / 360 (+60% NRG), knocking up 1 s."]], "notes": "Overlap with Drogue: Apogee is the engage; Drogue keeps an escape."}, "payload": {"title": "Painter", "summary": "Calls orbital strikes on painted targets.", "source": "Planned roster (Season 2, Home, May)", "abilities": [["Passive", "Laser Designator", "Every 3rd attack paints the target. Painted targets take a 40 (+30% KIN) strike after 1 s."], ["Q", "Paint", "Mark up to 3 spots within 10 m. Each is struck after 1.25 s for 70 / 105 / 140 / 175 (+60% KIN)."], ["W", "Overwatch", "+30% attack speed for 4 s. Strikes land 0.25 s faster."], ["E", "Evac", "Dash 5 m and drop a 2 m slow zone behind you."], ["R", "Orbital Lance", "After 1.5 s, a 2 m beam from orbit hits one spot for 350 / 500 / 650 (+120% KIN)."]], "notes": "Draft A everywhere except R, which uses Draft B's single telegraphed lance."}, "tminus": {"title": "Countdown", "summary": "A countdown mage: everything goes off at once.", "source": "Planned roster (Season 2, Home, May)", "abilities": [["Passive", "Sync", "Each ability starts or extends a timer on the target. When a timer reaches zero, it detonates for 30 (+15% NRG) per stack."], ["Q", "Ten", "9 m bolt, 70 / 100 / 130 / 160 (+50% NRG), starts a 3 s timer."], ["W", "Five", "A 3 m zone after 0.6 s, 60 / 90 / 120 / 150 (+40% NRG). Adds 1 s and a stack to every timer inside."], ["E", "Scrub", "Blink 5 m."], ["R", "Liftoff", "After 1 s, every timer on every enemy within 15 m detonates at double strength."]], "notes": ""}, "drogue": {"title": "Orbital Drop", "summary": "A drop pod that lands on one target out of nowhere.", "source": "Planned roster (Season 2, Home, May)", "abilities": [["Passive", "High Orbit", "After 6 s out of combat, your next ability has double range."], ["Q", "Pod Spike", "3 m strike, 70 / 105 / 140 / 175 (+70% KIN). Hits twice from behind the target."], ["W", "Chaff", "Become unseen for 1.5 s. Your next attack slows 40%."], ["E", "Cut Away", "Remove slows and dash 4 m."], ["R", "Drop", "After 1.25 s out of sight, land on an enemy Voyager within 18 m (they see a warning ring) for 200 / 300 / 400 (+100% KIN)."]], "notes": "E from Draft B so Drogue has an escape while Apogee keeps the engage."}, "gantry": {"title": "Crane Arm", "summary": "A launch tower crane that grabs and throws.", "source": "Planned roster (Season 2, Home, June)", "abilities": [["Passive", "Counterweight", "After throwing an enemy, gain 20% armor for 3 s."], ["Q", "Swing", "3 m arc, 70 / 100 / 130 / 160 (+60% KIN)."], ["W", "Hoist", "Lift an enemy within 3 m for 1 s."], ["E", "Trolley Run", "Dash 6 m in a straight line."], ["R", "Overhead Toss", "Grab an enemy Voyager and throw them 8 m behind you, 150 / 225 / 300 (+80% KIN), stunning 1 s on landing."]], "notes": ""}, "hab": {"title": "Dome", "summary": "An inflatable habitat that shelters the team.", "source": "Planned roster (Season 2, Home, June)", "abilities": [["Passive", "Pressurized", "Take 15% less damage while above 70% health."], ["Q", "Burst Seal", "6 m line, 60 / 90 / 120 / 150 (+40% NRG), slows 30%."], ["W", "Patch", "Shield 100 / 140 / 180 / 220 (+40% NRG)."], ["E", "Bounce", "Hop 5 m, knocking up enemies where you land for 0.5 s."], ["R", "Inflate", "A 5 m dome for 5 s. Allies inside take 30% less damage. The dome has 600 / 900 / 1200 health and pops with a 1 s knockback when broken."]], "notes": ""}, "sextant": {"title": "Charted Course", "summary": "A star navigator who charts safe routes for allies.", "source": "Planned roster (Season 2, Home, June)", "abilities": [["Passive", "Bearing", "Allies moving toward Sextant gain 10% move speed."], ["Q", "Starfix", "8 m bolt, 60 / 90 / 120 / 150 (+40% NRG), slows 30%."], ["W", "Chart", "Draw a 10 m route for an ally. They gain 30% move speed on it for 4 s."], ["E", "Guard Post", "Shield an ally for 80 / 115 / 150 / 185 (+40% NRG)."], ["R", "Safe Passage", "A 15 m route for 5 s. Allies on it gain 40% move speed and a shield. The first enemy to cross it is stunned 1.25 / 1.5 / 1.75 s."]], "notes": ""}, "zenith": {"title": "Dive", "summary": "A high-altitude diver who drops from the top of the sky.", "source": "Planned roster (Season 4, Halcyon, October)", "abilities": [["Passive", "Height", "After 6 s out of combat, her next engage ability has 30% more range."], ["Q", "Stoop", "Leap 6 m, slowing enemies where she lands 40%."], ["W", "Wingguard", "Shield 80 / 120 / 160 / 200 (+8% max health)."], ["E", "Crest", "Knock up one target for 0.75 s."], ["R", "Zenith", "Become airborne and untargetable for 1.5 s, then slam a chosen point within 12 m, stunning 1.25 s."]], "notes": ""}, "vela": {"title": "Sails", "summary": "A sail-rigged long-range gunner who rides the solar wind.", "source": "Planned roster (Season 4, Halcyon, November)", "abilities": [["Passive", "Tailwind", "+1% move speed for each 10% bonus attack speed."], ["Q", "Sail Shot", "Piercing line, 70 / 110 / 150 / 190 (+80% KIN)."], ["W", "Unfurl", "+40% move speed, fading over 2 s."], ["E", "Tack", "Dash 3 m."], ["R", "Solar Sail", "For 6 s, attacks gain 2 m range and each hit grants 5% move speed (stacks)."]], "notes": ""}, "roche": {"title": "The Tidal Limit", "summary": "Moon and tide. The Roche limit is where a planet's gravity tears a moon apart into rings.", "source": "Anti-heal / shield-break design PDF v2 (shelved 30 Nov)", "abilities": [["Passive", "Tidal Tithe", "Enemy Voyagers within 6 m lose 20% of the healing (regen included) and shielding they receive. Stolen healing goes to the lowest-health ally near Roche as healing; stolen shielding becomes a shield on that ally (2.5 s). Everything stolen also fills a Tidal Mass bank (max 150, drains 10/s after 4 s out of combat)."], ["Q", "Fracture Line", "Line skillshot (11 m). 70 (+50% NRG) energy damage to the first enemy; double damage against shields. Wounds the target (40% less healing, 3 s). Range 11 m line. Cooldown 8 s. Mana 50."], ["W", "Turn the Tide", "Target ally or self. Removes stuns, roots, slows and silences, then shields for 60 (+40% NRG) plus the full Tidal Mass bank for 2.5 s. Empties the bank. Range 7 m. Cooldown 13 s. Mana 60."], ["E", "Tidal Lock", "Tether an enemy Voyager for 2.5 s (breaks past 8 m). Their shield drains 35% per second and the drained amount becomes a shield on Roche. If it lasts the full time, they are slowed 30% for 1.5 s. Range 6 m cast, 8 m leash. Cooldown 14 s. Mana 55."], ["R", "Roche Limit", "A 7 m zone around Roche for 5 s. On cast, enemy shields inside shatter, up to 250 (+80% NRG). While it lasts, Tidal Tithe steals 50% inside the zone, and each ally is cleansed the first time they enter. Range 7 m radius. Cooldown 100 s. Mana 120."]], "notes": "One of three kit options for the same slot (Roche, Umbra, Kessler)."}, "umbra": {"title": "The Eclipse", "summary": "Solar eclipse. The shadow that blocks the light and the corona that blazes around it.", "source": "Anti-heal / shield-break design PDF v2 (shelved 30 Nov)", "abilities": [["Passive", "Penumbra", "Enemy Voyagers within 5 m lose 15% of the healing (regen included) and shielding they receive; Umbra keeps it as a shield (max 200 + 10% bonus health, decays after 4 s). While that shield holds, allies within 4 m take 10% less damage."], ["Q", "Corona Snap", "Short cone (4 m). 60 (+6% bonus health) kinetic damage; double damage against shields. Wounds everyone hit (40% less healing, 3 s). Range 4 m cone. Cooldown 7 s. Mana 40."], ["W", "Totality", "Spends Umbra's stolen shield: cleanses every ally within 4 m (stuns, roots, slows, silences) and splits the spent shield evenly between them for 3 s. Minimum 50 (+5% bonus health) shared if the shield is empty. Range 4 m radius. Cooldown 15 s. Mana 60."], ["E", "Eclipse Step", "Dash to a unit. Enemy: 0.5 s knock-up and Umbra takes half their current shield. Ally: removes their slows and places Umbra between them and the nearest enemy. Range 7 m. Cooldown 13 s. Mana 50."], ["R", "Full Eclipse", "A 6 m dark dome for 4 s centred on Umbra. Enemies inside receive no healing (regen included) or shielding: Umbra takes 100% of it as Penumbra shield (cap still applies). Allies are cleansed the first time they enter. Range 6 m radius. Cooldown 110 s. Mana 100."]], "notes": "One of three kit options for the same slot (Roche, Umbra, Kessler)."}, "kessler": {"title": "The Cascade", "summary": "Kessler syndrome: one orbital collision sets off a debris chain reaction.", "source": "Anti-heal / shield-break design PDF v2 (shelved 30 Nov)", "abilities": [["Passive", "Cascade", "Kessler's abilities that hit a shielded enemy also shatter 30% of that shield and add a scrap shard (max 4, lasts 8 s). Each shard adds +10 damage to Kessler's next ability hit; E spends them for shields."], ["Q", "Shrapnel Burst", "Ground-targeted circle (2 m) after a 0.4 s delay. 80 (+60% NRG) energy damage; 150% against shields. Wounds everyone hit (40% less healing, 3 s). Range 9 m, 2 m radius. Cooldown 7 s. Mana 55."], ["W", "Debris Field", "A 2.5 m zone for 3 s. 20 (+15% NRG) energy damage per second. Enemies inside lose 40% of the healing (regen included) and shielding they receive; it splashes onto allies inside as healing or shield. Range 8 m, 2.5 m radius. Cooldown 14 s. Mana 70."], ["E", "Clear Orbit", "Send the scrap shards to an ally or self: cleanses stuns, roots, slows and silences, then shields for 40 + 20 per shard spent (+20% NRG) for 2.5 s. Range 7 m. Cooldown 12 s. Mana 60."], ["R", "Kessler Syndrome", "Fires a cascade at an enemy that bounces to up to 5 enemies within 5 m of each hit. 150 (+70% NRG) energy damage per hit, applied to shields first. Each shield it breaks adds one more bounce (max 8). Enemies hit can't gain shields for 3 s. Range 10 m, 5 m bounce. Cooldown 90 s. Mana 120."]], "notes": "One of three kit options for the same slot (Roche, Umbra, Kessler)."}, "strafe": {"title": "The Double Tap", "summary": "Dual burst-fire SMG kiting hyper carry; attacks alternate Right and Left guns.", "source": "Strafe design PDF v2, Kit A (approved 1 Dec)", "abilities": [["Passive", "Twin Rhythm + Tally", "Right shots: +15% AD bonus damage. Left shots: -6% Kinetic Resist for 4 s, up to 5 stacks. Tally (permanent): hit a Voyager within 1 s after Slide Step (once per 4 s), takedowns give 3. Per Tally +0.6 AD, +0.4% AS, cap 120. At 60 Tally, Right shots add 4% max HP true damage."], ["Q", "Slide Step", "Dash 2.8 m; next attack within 3 s fires both guns (+30% AD). CD 5 to 3 s. Mana 25."], ["W", "Hot Mags", "5 s: +30 to 70% AS, no slow while attacking on the move; each hit cuts Slide Step CD by 0.5 s. CD 14 to 10 s. Mana 40."], ["E", "Pin Down", "60 (+35/rank) +50% bonus AD kinetic, knockback 2.5 m; wall hit stuns 1.25 s and gives 1 Tally. CD 13 to 9 s. Mana 50."], ["R", "Overclock", "10/12/14 s: both guns every attack, +35/55/75 AD, +20% MS, Slide Step CD halved and grants 1 s camouflage. CD 90/80/70 s. Mana 100."]], "notes": "Base stats: 570 HP, 53 AD, 0.70 AS, 4.2 range. Build on hold."}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=x=>new Date(START+Math.round(x)*DAY).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+const band=y=>BANDS[Math.min(4,Math.floor(y/20))];
+let list=SEED.map(o=>({...o})),hist=[],db=null,ref=null,saveT=null,lastJson="";
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const RELEASED=new Set(["strafe","apogee","tminus","hab","summit","epoch","bivouac","zerus"]);
+function sanitize(arr){return Array.isArray(arr)?arr.filter(o=>o&&typeof o.id==="string"&&!RELEASED.has(o.id)).map(o=>({id:String(o.id).slice(0,40),name:String(o.name||"").slice(0,24),cls:CLS[o.cls]?o.cls:"Marksman",x:clamp(+o.x||0,0,SPAN),y:clamp(+o.y||0,0,100),scrap:!!o.scrap,note:String(o.note||"").slice(0,120)})):null}
+$("legend").innerHTML=Object.entries(CLS).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join("");
+$("acls").innerHTML=Object.keys(CLS).map(k=>`<option>${k}</option>`).join("");
+$("ylab").innerHTML=BANDS.slice().reverse().map(b=>`<span>${b}</span>`).join("")+`<span style="color:var(--acc);font-weight:600">To be scrapped</span>`;
+const B=$("board");
+function grid(){
+ let h=BANDS.map((b,i)=>`<div class="zone" style="top:calc((100% - var(--tray)) * ${(4-i)*0.2});height:calc((100% - var(--tray)) * .2)"></div>`).join("");
+ for(let m=0;m<13;m++){const t=(Date.UTC(2026,11+m,1)-START)/DAY;const lab=new Date(Date.UTC(2026,11+m,1)).toLocaleDateString("en-US",{month:"short",year:"2-digit",timeZone:"UTC"});h+=`<div class="mcol" style="left:${t/SPAN*100}%"><b>${lab}</b></div>`}
+ const now=clamp((Date.now()-START)/DAY,0,SPAN);h+=`<div class="now" style="left:${now/SPAN*100}%"><span>Today</span></div>`;
+ return h+`<div class="tray"><b>To be scrapped</b><span>Drop here</span></div>`}
+const pos=o=>{if(!o.scrap)return`left:${o.x/SPAN*100}%;top:calc((100% - var(--tray)) * ${(100-o.y)/100})`;const i=list.filter(v=>v.scrap).indexOf(o);return`left:${80+(i%7)*118}px;top:calc(100% - var(--tray) + ${i<7?46:80}px)`};
+function render(){
+ B.innerHTML=grid()+list.map(o=>`<div class="tag${o.scrap?" scrap":""}" tabindex="0" role="slider" aria-label="${esc(o.name)}: ${o.scrap?"to be scrapped":esc(fmt(o.x))+", "+esc(band(o.y))}" data-id="${esc(o.id)}" style="--c:${CLS[o.cls]};${pos(o)}"><i></i>${esc(o.name)} <small>${esc(o.cls)}</small></div>`).join("");
+ const rows=list.slice().sort((a,b)=>(a.scrap-b.scrap)||(a.x-b.x));
+ $("rows").innerHTML=rows.map(o=>`<tr class="${o.scrap?"scrap":""}"><td><span class="dot" style="background:${CLS[o.cls]}"></span><b>${esc(o.name)}</b></td><td>${esc(o.cls)}</td><td class="n">${o.scrap?"To be scrapped":esc(fmt(o.x))}</td><td>${o.scrap?"":esc(band(o.y))+" ("+Math.round(o.y)+"%)"}</td><td><input data-note="${esc(o.id)}" value="${esc(o.note)}" maxlength="120" aria-label="Notes for ${esc(o.name)}"></td><td style="white-space:nowrap"><button type="button" class="x" data-kit="${esc(o.id)}">Kit</button> <button type="button" class="x" data-scrap="${esc(o.id)}">${o.scrap?"Restore":"Scrap"}</button> <button type="button" class="x" data-del="${esc(o.id)}">Remove</button></td></tr>`).join("");
+ $("undo").disabled=!hist.length;
+}
+function snap(){hist.push(JSON.stringify(list));if(hist.length>50)hist.shift()}
+function save(){
+ const json=JSON.stringify(list);if(json===lastJson)return;lastJson=json;
+ try{localStorage.setItem("voyager-board",json)}catch(e){}
+ if(ref){clearTimeout(saveT);saveT=setTimeout(()=>{ref.set({items:list,updated:new Date().toISOString()}).then(()=>{$("sync").textContent="Saved to your board. Claude can read it too."}).catch(()=>{$("sync").textContent="Couldn't save to the board just now; kept on this device."})},400)}
+}
+let drag=null;
+B.addEventListener("pointerdown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(!o)return;snap();drag={o,t};t.classList.add("drag");t.setPointerCapture(e.pointerId);e.preventDefault()});
+B.addEventListener("pointermove",e=>{if(!drag)return;const r=B.getBoundingClientRect(),T=parseFloat(getComputedStyle(B).getPropertyValue("--tray"))||104,ph=r.height-T,py=e.clientY-r.top;
+ drag.o.scrap=py>ph;if(!drag.o.scrap){drag.o.x=Math.round(clamp((e.clientX-r.left)/r.width,0,1)*SPAN);drag.o.y=Math.round(clamp(1-py/ph,0,1)*100)}
+ drag.t.classList.toggle("scrap",drag.o.scrap);drag.t.style.left=clamp(e.clientX-r.left,0,r.width)+"px";drag.t.style.top=clamp(py,0,r.height)+"px";
+ let tip=B.querySelector(".tip");if(!tip){tip=document.createElement("div");tip.className="tip";B.appendChild(tip)}
+ tip.textContent=drag.o.scrap?"To be scrapped":`${fmt(drag.o.x)} · ${band(drag.o.y)}`;tip.style.left=drag.t.style.left;tip.style.top=drag.t.style.top});
+function end(){if(!drag)return;const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true})}
+B.addEventListener("pointerup",end);B.addEventListener("pointercancel",end);
+B.addEventListener("keydown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(o&&o.scrap)return;const k={ArrowLeft:[-7,0],ArrowRight:[7,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!o||!k)return;e.preventDefault();snap();o.x=clamp(o.x+k[0]*(e.shiftKey?4:1),0,SPAN);o.y=clamp(o.y+k[1],0,100);render();save();B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
+let back=null;
+function openKit(id,btn){const o=list.find(v=>v.id===id);if(!o)return;back=btn;const k=KITS[id];
+ $("kit").style.setProperty("--c",CLS[o.cls]);
+ $("kit").innerHTML=`<h3 id="kname">${esc(o.name)}${k&&k.title?", "+esc(k.title):""}</h3><p class="sub">${esc(o.cls)}${k?" · "+esc(k.source):""}</p>`+
+  (k?`<p>${esc(k.summary)}</p><table><tbody>${k.abilities.map(a=>`<tr><td>${esc(a[0])}</td><td><b>${esc(a[1])}</b>${esc(a[2])}</td></tr>`).join("")}</tbody></table>${k.notes?`<p class="sub" style="margin-top:10px">${esc(k.notes)}</p>`:""}`
+    :`<p>No planned kit on file for ${esc(o.name)} yet. Run it through the New Voyager form to get one.</p>`)+
+  `<div class="row2"><button type="button" class="go" id="kcopy">Copy kit</button><button type="button" id="kclose">Close</button></div><p class="status" id="kstat"></p>`;
+ $("ov").classList.add("on");$("kclose").focus();
+ $("kclose").onclick=closeKit;
+ $("kcopy").onclick=async()=>{const t=[`${o.name} (${o.cls})${k&&k.title?" - "+k.title:""}`].concat(k?[k.summary].concat(k.abilities.map(a=>`${a[0]} ${a[1]}: ${a[2]}`)):["No planned kit on file."]).join("\n");try{await navigator.clipboard.writeText(t);$("kstat").textContent="Copied."}catch(e){$("kstat").textContent="Copy was blocked here; select the text above instead."}};
+}
+function closeKit(){$("ov").classList.remove("on");if(back)back.focus()}
+B.addEventListener("dblclick",e=>{const t=e.target.closest(".tag");if(t)openKit(t.dataset.id,t)});
+$("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeKit()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("ov").classList.contains("on"))closeKit()});
+$("undo").addEventListener("click",()=>{const p=hist.pop();if(!p)return;list=JSON.parse(p);render();save()});
+$("rows").addEventListener("change",e=>{const id=e.target.dataset.note;if(!id)return;const o=list.find(v=>v.id===id);if(o){snap();o.note=e.target.value.slice(0,120);render();save()}});
+$("rows").addEventListener("click",e=>{const kid=e.target.dataset.kit;if(kid){openKit(kid,e.target);return}const sid=e.target.dataset.scrap;if(sid){const o=list.find(v=>v.id===sid);if(o){snap();o.scrap=!o.scrap;render();save();$("status").textContent=o.scrap?`${o.name} moved to be scrapped.`:`${o.name} restored to the board.`}return}const id=e.target.dataset.del;if(!id)return;snap();list=list.filter(v=>v.id!==id);render();save();$("status").textContent="Removed. Undo brings it back."});
+$("addf").addEventListener("submit",e=>{e.preventDefault();const n=$("aname").value.trim();if(!n)return;let id=n.toLowerCase().replace(/[^a-z0-9]+/g,"")||"v";while(list.some(v=>v.id===id))id+="x";snap();list.push({id,name:n.slice(0,24),cls:$("acls").value,x:Math.round(SPAN/2),y:10,note:""});$("aname").value="";render();save();$("status").textContent=`Added ${n} in the middle of the board. Drag it into place.`});
+$("reset").addEventListener("click",()=>{snap();list=SEED.map(o=>({...o}));render();save();$("status").textContent="Reset to the starting layout. Undo reverses it."});
+$("copy").addEventListener("click",async()=>{const sc=list.filter(o=>o.scrap);const text=["VOYAGER RELEASE BOARD"].concat(list.filter(o=>!o.scrap).sort((a,b)=>a.x-b.x).map(o=>`${fmt(o.x)} | ${o.name} (${o.cls}) | ${band(o.y)} ${Math.round(o.y)}%${o.note?" | "+o.note:""}`)).concat(sc.length?["","TO BE SCRAPPED"].concat(sc.map(o=>`${o.name} (${o.cls})${o.note?" | "+o.note:""}`)):[]).join("\n");
+ try{await navigator.clipboard.writeText(text);$("status").textContent="Copied. Paste it into the project chat."}catch(e){$("status").textContent="Copy was blocked here; the schedule is below the board in the Release order table."}});
+try{const s=sanitize(JSON.parse(localStorage.getItem("voyager-board")||"null"));if(s&&s.length)list=s}catch(e){}
+render();lastJson=JSON.stringify(list);
+const timer=setTimeout(()=>{$("sync").textContent="Saving on this device only."},10000);
+(async()=>{try{const w=window.claude;db=w&&w.use?await w.use("db"):null}catch(e){db=null}
+ if(!db){clearTimeout(timer);$("sync").textContent="Saving on this device only.";return}
+ ref=db.doc("board/main");
+ ref.onSnapshot(snapD=>{clearTimeout(timer);const v=snapD&&(snapD.data?snapD.data():snapD);const s=v&&sanitize(v.items);
+  if(s&&s.length){const j=JSON.stringify(s);if(!drag&&j!==JSON.stringify(list)){list=s;lastJson=j;render()}$("sync").textContent="Synced with your saved board."}
+  else{$("sync").textContent="Starting layout. Your first move saves it.";}
+ },()=>{clearTimeout(timer);$("sync").textContent="Couldn't reach the saved board; saving on this device."});
+})();
+}
+</script>
+</body>
+</html>
