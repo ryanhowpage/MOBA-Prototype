@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "Corvid",
+			"notes": [
+				"Corvid now refunds 60% of Reform's cooldown when she kills its target with Reform or within 3 seconds afterward."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Passive gold",
 			"notes": [
 				"Voyagers earn passive gold one coin at a time at the same income rate, including income from Salvager's Kit and Relay Beacon."
