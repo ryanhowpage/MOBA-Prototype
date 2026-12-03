@@ -229,7 +229,7 @@ signal disconnected
 ## 77: rpc_attack_move: attack-move to a ground point (the server picks targets).
 ## 78: Whole private states go reliably (_private_full) with a send number, not over the MTU unreliably.
 ## 79: Relay cells in props ("cells": position, kind, time left, carrier and its team).
-const PROTOCOL_VERSION := 79
+const PROTOCOL_VERSION := 80
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -405,10 +405,10 @@ var _new_effects: Array = []
 var _new_fx_events: Array = []
 ## Combat text waiting to be sent: peer id -> PackedInt32Array (CombatText.pack).
 var _combat_text := {}
-## Projectiles and skillshots still in flight: {node, sent: {peer_id: true}}.
+## Moving shots and zones still active: {node, sent: {peer_id: true}}.
 ## One fired from fog is sent to each player the first tick their team sees
 ## it, from where it is then, not dropped because its start was hidden.
-var _live_shots: Array = []
+var _live_effects: Array = []
 
 ## Client state ----------------------------------------------------------
 var my_champ_id := 0
@@ -582,7 +582,7 @@ func world_ready(w) -> void:
 	_units_by_id.clear()
 	_new_effects.clear()
 	_new_fx_events.clear()
-	_live_shots.clear()
+	_live_effects.clear()
 	_restart_left = -1.0
 	if _seats.is_empty():
 		_build_seats()
@@ -625,7 +625,7 @@ func attach_world(w) -> void:
 	world = w
 	_units_by_id.clear()
 	_new_effects.clear()
-	_live_shots.clear()
+	_live_effects.clear()
 	_restart_left = -1.0
 	_roster_left = 0.0
 	if not Game.match_ended.is_connected(_on_match_ended):
@@ -1476,7 +1476,13 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
 				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
 				or (u != null and is_instance_valid(u) and Game.can_see(team, u)):
-			seen_fx.append(e.fx)
+			var payload := cast
+			if team >= 0 and cast.has("fol"):
+				var target = _units_by_id.get(cast.fol)
+				if not is_instance_valid(target) or not Game.can_see(team, target):
+					payload = cast.duplicate()
+					payload.erase("fol")
+			seen_fx.append(payload)
 			if tr != null:
 				tr.sent[peer_id] = true
 		elif cast.get("e") == "cast" and leap:
@@ -2115,43 +2121,14 @@ func _collect_effects() -> Array:
 		if n is Projectile or n is Skillshot or n is SignalHop:
 			# Re-described each tick until each player has seen it once, so a
 			# shot fired from fog still shows as it flies into sight.
-			_live_shots.append({"node": n, "sent": {}})
+			_live_effects.append({"node": n, "sent": {}})
 			continue
-		elif n is AreaEffect:
-			team = n.team
-			var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0
-			fx = {"k": "area", "x": pos.x, "z": pos.z, "r": n.radius,
-				"delay": maxf(0.0, n.delay - n._time), "stun": stuns, "st": n.fx_style}
-			fx["team"] = team
-			# Its rim (hazard dashes for silences and other hard CC, dots for
-			# slows), so clients draw what it does. Additive: older clients
-			# fall back to "stun".
-			var area_rim: int = AbilityFx.rim_for(n.ability)[1]
-			if area_rim != 0:
-				fx["rim"] = area_rim
-			if n.ability != null and n.ability.inner_radius > 0.0:
-				fx["ir"] = n.ability.inner_radius
-			if n.warning_lead > 0.0:
-				fx["warn"] = n.warning_lead
-			if n.follow_unit != null and is_instance_valid(n.follow_unit):
-				# Transfer Orbit's ring rides on its target during the wind-up.
-				fx["fol"] = _id_of(n.follow_unit)
-				fx["fu"] = maxf(0.0, n.follow_time - n._time)
-				fx["fox"] = n.follow_offset.x
-				fx["foz"] = n.follow_offset.z
-			if n.show_all:
-				fx["sa"] = true
-				fx["src"] = _id_of(n.caster)
-				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
-				continue
-		elif n is FieldEffect:
-			team = n.team
-			fx = {"k": "field", "team": team, "x": pos.x, "z": pos.z, "r": n.ability.radius,
-				"delay": maxf(0.0, n.ability.delay - n._time),
-				"dur": n.ability.duration, "st": n.fx_style}
-			var field_rim: int = AbilityFx.rim_for(n.ability)[1]
-			if field_rim != 0:
-				fx["rim"] = field_rim
+		elif n is AreaEffect or n is FieldEffect:
+			if (n is AreaEffect and is_instance_valid(n.follow_unit)) or (n is FieldEffect and n.ability.follow_caster):
+				_live_effects.append({"node": n, "sent": {}})
+			else:
+				out.append(_zone_effect(n))
+			continue
 		elif n is Construct:
 			team = n.team
 			fx = {"k": "cons", "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
@@ -2258,20 +2235,22 @@ func _collect_effects() -> Array:
 			continue
 		out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx})
 	_new_effects.clear()
-	# Shots in flight are re-described from where they are now each tick;
+	# Moving shots and zones are described from their current position each tick;
 	# _send_view sends each to a player once, the first tick it is seen.
 	var live := []
-	for tr in _live_shots:
+	for tr in _live_effects:
 		var n = tr.node
 		if not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion():
 			continue
-		var e := _shot_effect(n)
+		if n is AreaEffect and n._fired:
+			continue
+		var e := _zone_effect(n) if n is AreaEffect or n is FieldEffect else _shot_effect(n)
 		if e.is_empty():
 			continue
 		live.append(tr)
 		e["tracker"] = tr
 		out.append(e)
-	_live_shots = live
+	_live_effects = live
 	for ev in _new_fx_events:
 		var u = ev.get("unit")
 		var team := -1
@@ -2303,8 +2282,49 @@ func _collect_effects() -> Array:
 	return out
 
 
-## The effect message for a projectile or skillshot from where it is now
-## ({} once a projectile has no target left).
+## Describe the zone at its current position and remaining lifetime.
+func _zone_effect(n) -> Dictionary:
+	var team: int = n.team
+	var pos: Vector3 = n.global_position
+	var fx := {}
+	if n is AreaEffect:
+		var stuns: bool = n.ability != null and n.ability.stun_duration > 0.0
+		fx = {"k": "area", "x": pos.x, "z": pos.z, "r": n.radius,
+			"delay": maxf(0.0, n.delay - n._time), "stun": stuns, "st": n.fx_style}
+		fx["team"] = team
+		# Its rim (hazard dashes for silences and other hard CC, dots for
+		# slows), so clients draw what it does. Additive: older clients
+		# fall back to "stun".
+		var area_rim: int = AbilityFx.rim_for(n.ability)[1]
+		if area_rim != 0:
+			fx["rim"] = area_rim
+		if n.ability != null and n.ability.inner_radius > 0.0:
+			fx["ir"] = n.ability.inner_radius
+		if n.warning_lead > 0.0:
+			fx["warn"] = n.warning_lead
+		if n.follow_unit != null and is_instance_valid(n.follow_unit):
+			# Transfer Orbit's ring rides on its target during the wind-up.
+			fx["fol"] = _id_of(n.follow_unit)
+			fx["fu"] = maxf(0.0, n.follow_time - n._time)
+			fx["fox"] = n.follow_offset.x
+			fx["foz"] = n.follow_offset.z
+		if n.show_all:
+			fx["sa"] = true
+			fx["src"] = _id_of(n.caster)
+			return {"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true}
+	elif n is FieldEffect:
+		fx = {"k": "field", "team": team, "x": pos.x, "z": pos.z, "r": n.ability.radius,
+			"delay": maxf(0.0, n.ability.delay - n._time),
+			"dur": maxf(0.0, n.ability.duration - maxf(0.0, n._time - n.ability.delay)), "st": n.fx_style}
+		if n.ability.follow_caster and is_instance_valid(n.caster):
+			fx["fol"] = _id_of(n.caster)
+		var field_rim: int = AbilityFx.rim_for(n.ability)[1]
+		if field_rim != 0:
+			fx["rim"] = field_rim
+	return {"team": team, "x": pos.x, "z": pos.z, "fx": fx}
+
+
+## The effect message for a moving shot, empty once its target is gone.
 func _shot_effect(n) -> Dictionary:
 	var pos: Vector3 = n.global_position
 	if n is Projectile:

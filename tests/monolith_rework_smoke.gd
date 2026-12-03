@@ -108,9 +108,11 @@ func run() -> void:
 	area._process(q.delay)
 	var field := get_child(-1) as FieldEffect
 	var srv := DedicatedServer.new()
+	mon.set_meta("net_id", 23)
+	srv._units_by_id[23] = mon
 	srv._on_world_child(field)
 	var effects := srv._effects_for(2, mon.team, srv._collect_effects())
-	check(effects.size() == 1 and effects[0].k == "field" and effects[0].dur == 1.5 and effects[0].team == mon.team and effects[0].st == "monolith:Q/well", "server sends the well position, team, lifetime and recipe")
+	check(effects.size() == 1 and effects[0].get("fol") == 23 and effects[0].k == "field" and effects[0].dur == 1.5 and effects[0].team == mon.team and effects[0].st == "monolith:Q/well", "server sends the well position, team, lifetime and recipe")
 	srv.free()
 	var hp := near.hp
 	near.slow_time = 0.0

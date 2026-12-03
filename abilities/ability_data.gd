@@ -404,6 +404,7 @@ extends Resource
 @export var pull_distance := 0.0
 ## A dual-ended hook passes through minions and moves its caster on a Voyager hit.
 @export var hook_lunge := 0.0
+@export var follow_caster := false
 @export var slow_field_duration := 0.0
 @export var haste_fades := false
 ## hook: if the hook reaches a wall, rock or the map edge before any enemy,

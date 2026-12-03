@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "Monolith",
+			"notes": [
+				"Monolith: Grav Well (Q) now forms around Monolith and moves with him instead of staying where it was cast. Its warning and lingering particles respect fog of war, including when Monolith moves into view."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Voyager search",
 			"notes": [
 				"Search by Voyager name and filter the pick grid by class, Ranged or Melee in Practice, single-player Voyager select and online drafts. Press Enter or Escape to leave search and resume keyboard controls."

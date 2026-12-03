@@ -1014,6 +1014,13 @@ func _apply_roster(rows: Array) -> void:
 
 # ---------------------------------------------------------------- effects
 
+func _visible_follow_unit(fx: Dictionary) -> Node3D:
+	var u = _units.get(fx.get("fol", 0))
+	if is_instance_valid(u) and (u == player or u.get_meta("net_seen", false) or Game.spectating):
+		return u
+	return null
+
+
 func _on_effects(effects: Array) -> void:
 	for fx in effects:
 		match fx.k:
@@ -1064,8 +1071,8 @@ func _on_effects(effects: Array) -> void:
 				if fx.get("sa", false):
 					a.show_all = true
 					a.caster = _units.get(fx.get("src", 0))
-				if fx.has("fol") and _units.has(fx.fol):
-					a.follow_unit = _units[fx.fol]
+				a.follow_unit = _visible_follow_unit(fx)
+				if a.follow_unit != null:
 					a.follow_time = float(fx.get("fu", 0.0))
 					a.follow_offset = Vector3(float(fx.get("fox", 0.0)), 0.0, float(fx.get("foz", 0.0)))
 				add_child(a)
@@ -1074,6 +1081,8 @@ func _on_effects(effects: Array) -> void:
 				var f := FieldEffect.new()
 				f.team = fx.get("team", 0)
 				f.ability = AbilityData.new()
+				f.caster = _visible_follow_unit(fx)
+				f.ability.follow_caster = f.caster != null
 				f.ability.radius = fx.r
 				f.ability.delay = fx.delay
 				f.ability.duration = fx.dur

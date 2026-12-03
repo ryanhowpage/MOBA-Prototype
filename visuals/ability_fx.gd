@@ -1188,7 +1188,7 @@ static func dress_area(area) -> void:
 ## shockwave, the ground pattern flashing, the motif bursting up and, for
 ## pillar-form recipes, a column of light.
 static func area_land(area) -> void:
-	if area.fx_style in ["summit:Q", "summit:E", "summit:R", "bivouac:E"] and not Game.viewer_sees_landing(area.team, area.global_position):
+	if (area.fx_style in ["summit:Q", "summit:E", "summit:R", "bivouac:E", "monolith:Q"] or (area.follow_unit != null and not area.show_all)) and not Game.viewer_sees_landing(area.team, area.global_position):
 		return
 	match area.fx_style:
 		"summit:Q":
@@ -2130,10 +2130,12 @@ static func event_horizon_tier(slow_pct: float) -> int:
 ## Grav Well's lingering well (Monolith's Q, DEV rework): after the slam, a
 ## vortex stays on the ground for `duration` seconds with a dotted slow rim
 ## (mark_zone), motes spiralling in, then fades. The replicated field owns its timing.
-static func grav_well(pos: Vector3, team: int, ability, radius: float, duration := 1.5) -> Node3D:
+static func grav_well(pos: Vector3, team: int, ability, radius: float, duration := 1.5) -> GravWell:
 	var rec := FxCatalog.recipe("monolith:Q/well", "area")
 	var w := GravWell.new()
 	w.duration = maxf(duration, 0.1)
+	w.team = team
+	w.visible = Game.viewer_sees_landing(team, pos)
 	if not spawn_into_world(w, Vector3(pos.x, 0.0, pos.z)):
 		return null
 	w.mat = ground_decal(w, Vector3.ZERO, rec, radius, SLOW_EDGE, rec.ground)
@@ -2164,7 +2166,9 @@ static func grav_well(pos: Vector3, team: int, ability, radius: float, duration 
 
 static func _dress_grav_well(field) -> void:
 	if is_instance_valid(field) and field.is_inside_tree() and not field.is_queued_for_deletion():
-		grav_well(field.global_position, field.team, field.ability, field.ability.radius, field.ability.duration)
+		var well := grav_well(field.global_position, field.team, field.ability, field.ability.radius, field.ability.duration)
+		if well != null and field.ability.follow_caster:
+			well.follow_unit = field.caster
 
 
 ## Mass Shell's speed burst (Monolith's W, DEV rework): a violet slipstream
@@ -2961,8 +2965,7 @@ class Telegraph extends Node3D:
 		if mat == null or area == null or not is_instance_valid(area):
 			return
 		mat.set_shader_parameter("progress", clampf(area._time / maxf(area.delay, 0.01), 0.0, 1.0))
-		if area._fired:
-			visible = false
+		visible = not area._fired and (area.show_all or Game.viewer_sees_landing(area.team, area.global_position))
 
 
 ## Fades a FieldEffect's zone in over its delay and starts its motes.
@@ -3026,12 +3029,17 @@ class Tether extends MeshInstance3D:
 ## Grav Well's lingering well (grav_well): fades in, spins for its
 ## duration, then fades out and frees itself.
 class GravWell extends Node3D:
+	var team := 0
+	var follow_unit: Node3D
 	var duration := 1.5
 	var mat: ShaderMaterial
 	var _t := 0.0
 	var _stopped := false
 
 	func _process(delta: float) -> void:
+		if _t < duration and is_instance_valid(follow_unit):
+			global_position = Vector3(follow_unit.global_position.x, 0.0, follow_unit.global_position.z)
+		visible = Game.viewer_sees_landing(team, global_position)
 		_t += delta
 		if mat != null:
 			var f := clampf(_t / 0.15, 0.0, 1.0) * clampf((duration - _t) / 0.3, 0.0, 1.0)
