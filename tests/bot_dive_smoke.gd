@@ -105,6 +105,88 @@ func _run() -> void:
 	var went: bool = brains["monolith"]._try_peel(1.0)
 	_check(went and mono.attack_target == coil, "and goes after it")
 
+	print("\n== Combat decisions")
+	var bot: BotAI = brains["monolith"]
+	var tank: Champion = units["ballast_foe"]
+	_put(kite, far)
+	_put(tank, base + Vector3(1.0, 0, 0))
+	_put(coil, base + Vector3(-1.5, 0, 0))
+	coil.attack_target = null
+	coil.hp = coil.max_hp * 0.2
+	await _frames(3)
+	bot.enemy = tank
+	_check(bot._pick_enemy() == coil, "a wounded Voyager in reach wins over the closer healthy target")
+	tank.hp = 1.0
+	coil.hp = 1.0
+	for current in [tank, coil]:
+		bot.enemy = current
+		_check(bot._pick_enemy() == current, "the current target breaks a near tie")
+	_check(bot._try_disengage(1.0) and bot.note == "retreat", "two nearby enemies force a solo bot to retreat")
+	_put(tank, far)
+	_put(coil, far)
+	_check(bot._needs_retreat(1.0), "a brief break in contact does not reverse retreat")
+	bot._outnumbered_until = Game.match_time - 1.0
+	_check(not bot._needs_retreat(1.0), "the bot resumes once numbers stabilize")
+	mono.hp = mono.max_hp * 0.25
+	mono.carried_cell = self
+	_check(not bot._try_disengage(0.25) and not bot._wants_to_shop(), "a clear cell carrier can continue delivery at low health")
+	mono.carried_cell = null
+	_check(bot._try_disengage(0.25) and mono.is_recalling(), "a low bot recalls once clear")
+	coil.hp = coil.max_hp
+	_put(coil, base + Vector3(6.0, 0, 0))
+	await _frames(3)
+	bot._think_common()
+	_check(not mono.is_recalling() and bot.note == "retreat", "an approaching Voyager interrupts recall")
+	_put(coil, far)
+	await _frames(3)
+	bot._recall_when_clear()
+	_check(mono.is_recalling(), "the bot recalls again once the threat leaves")
+	mono.take_damage(1.0, null)
+	bot._think_common()
+	_check(not mono.is_recalling() and bot.note == "retreat", "damage between decisions interrupts recall and prevents an immediate retry")
+	mono.last_hit_taken_at = Game.match_time - 2.0
+	bot._recall_when_clear()
+	_check(mono.is_recalling(), "the shielded-hit test starts during a recall")
+	mono.shield = 10.0
+	var hp_before_hit := mono.hp
+	mono.take_damage(1.0, coil, Unit.DMG_TRUE)
+	bot._think_common()
+	_check(mono.hp == hp_before_hit and not mono.is_recalling() and bot.note == "retreat", "a fully shielded hit prevents an immediate recall retry")
+	mono.shield = 0.0
+	mono.last_hit_taken_at = Game.match_time - 2.0
+	bot._recall_when_clear()
+	_put(coil, base + Vector3(1.0, 0, 0))
+	coil.hp = 1.0
+	await _frames(3)
+	bot._ability_delay = 10.0
+	bot._think_common()
+	_check(not mono.is_recalling() and mono.attack_target == coil, "a bot facing a finishable attacker fights back")
+	bot._think_common()
+	_check(bot.note == "fight" and mono.attack_target == coil, "the next decision preserves the counterattack")
+	_check(bot._needs_retreat(0.32), "small heals do not reverse a low-health retreat")
+	_check(not bot._needs_retreat(0.5), "recovered health releases the retreat")
+	var creep := Minion.new()
+	add_child(creep)
+	creep.team = coil.team
+	creep.global_position = coil.global_position
+	bot.enemy = creep
+	mono.ability_order = ["R"]
+	mono.ranks.R = 1
+	mono.cooldowns.R = 0.0
+	mono.mana = mono.max_mana
+	_check(mono.can_cast("R"), "the ultimate is available for the minion test")
+	_check(not bot._try_abilities(1.0) and mono.cooldowns.R <= 0.0, "a minion target cannot consume the ultimate")
+	bot.enemy = coil
+	_check(bot._try_abilities(1.0), "the same ready ultimate can be cast on a Voyager")
+	creep.queue_free()
+	var towers := Game.enemies_of(mono.team).filter(func(u): return u is Tower)
+	_check(not towers.is_empty(), "the match has an enemy tower for the recall test")
+	if not towers.is_empty():
+		var tower: Tower = towers[0]
+		_put(mono, tower.global_position + Vector3(1.0, 0.0, 0.0))
+		bot._recall_when_clear()
+		_check(not mono.is_recalling() and bot.note == "retreat", "a bot in enemy tower range walks out before recalling")
+
 
 ## A spot with no tower within reach of it or 10 m along X, so tower
 ## penalties stay out of the scores.
