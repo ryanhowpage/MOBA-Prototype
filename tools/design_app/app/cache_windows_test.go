@@ -107,7 +107,11 @@ func TestSendToTemporaryMailbox(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		req := httptest.NewRequest("POST", "/api/send-to-claude", strings.NewReader(`{"kind":"item-rework","body":"ITEM REWORK\nRelease timing: Two Weeks\nReview this item."}`))
+		payload := `{"kind":"item-rework","body":"ITEM REWORK\nRelease timing: Two Weeks\nReview this item."}`
+		if i == 1 {
+			payload = `{"kind":"planned-voyager","subject":"Payload","body":"PLANNED VOYAGER: Payload\nRelease timing: Two Weeks\nQ: Paint."}`
+		}
+		req := httptest.NewRequest("POST", "/api/send-to-claude", strings.NewReader(payload))
 		response := httptest.NewRecorder()
 		b.send(response, req)
 		expected := "Saved"
@@ -128,7 +132,11 @@ func TestSendToTemporaryMailbox(t *testing.T) {
 			t.Fatal(err)
 		}
 		history, err := os.ReadFile(filepath.Join(root, "sent", e.Name()))
-		if err != nil || string(history) != string(data) || !strings.Contains(string(data), "subject: Design request (Two Weeks): Item Rework") {
+		subject := "Item Rework"
+		if strings.Contains(e.Name(), "planned-voyager") {
+			subject = "Planned Voyager Payload"
+		}
+		if err != nil || string(history) != string(data) || !strings.Contains(string(data), "subject: Design request (Two Weeks): "+subject+"\n") {
 			t.Fatal("invalid relay history")
 		}
 	}

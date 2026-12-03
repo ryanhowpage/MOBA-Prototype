@@ -1,7 +1,17 @@
 (() => {
   try { if (window.parent === window || !window.parent.relayDesignTools) return; }
   catch { return; }
+  window.sendDesignRequest = async (kind, subject, body) => {
+    const response = await fetch('/api/send-to-claude', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({kind, subject, body})
+    });
+    const message = await response.text();
+    if (!response.ok) throw new Error(message);
+    return message;
+  };
   const copy = document.querySelector('#copy'), out = document.querySelector('#out');
+  if (!copy || !out) return;
   const send = document.createElement('button');
   send.type = 'button';
   send.textContent = 'Send To Claude';
@@ -17,11 +27,7 @@
     refresh();
     const status = document.querySelector('#status');
     try {
-      const response = await fetch('/api/send-to-claude', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({kind:location.pathname.split('/')[2], subject:document.title, body:out.textContent})
-      });
-      status.textContent = await response.text();
+      status.textContent = await window.sendDesignRequest(location.pathname.split('/')[2], document.title, out.textContent);
     } catch (error) { status.textContent = error.message; }
     finally { pending = false; refresh(); }
   };

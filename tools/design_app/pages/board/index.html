@@ -78,6 +78,10 @@ td input{width:100%;font:15px "IBM Plex Sans",sans-serif;color:var(--ink);backgr
 .kit .row2{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 .status{font-size:14px;color:var(--mute);min-height:1.4em;margin:8px 0 0}
 @media(max-width:600px){.ylab{width:62px;font-size:11px}#board{height:600px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}}
+#plan-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;border:0;padding:12px 0}
+#plan-fields label{display:grid;gap:4px;align-content:start}
+#plan-fields textarea{min-height:5em;resize:vertical;font:inherit}
+#plan-fields input,#plan-fields textarea,#plan-fields select{box-sizing:border-box;width:100%;padding:6px}
 </style>
 </head>
 <body>
@@ -95,7 +99,7 @@ td input{width:100%;font:15px "IBM Plex Sans",sans-serif;color:var(--ink);backgr
   <div class="ylab" id="ylab"></div>
   <div class="scroll"><div id="board" aria-label="Release board"></div></div>
  </div>
- <p class="hint">Readiness runs bottom to top: Idea, Kit sketched, Design PDF, Approved, Ready to build. Drop a tag in the striped strip at the bottom to mark it to be scrapped; drag it back up to restore it. Double-click a tag to see its planned kit.</p>
+ <p class="hint">Readiness runs bottom to top: Idea, Kit sketched, Design PDF, Approved, Ready to build. Drop a tag in the striped strip at the bottom to mark it to be scrapped; drag it back up to restore it. Select a tag to edit its plan.</p>
  <p class="sync" id="sync">Loading saved positions…</p>
 </div>
 
@@ -126,8 +130,16 @@ td input{width:100%;font:15px "IBM Plex Sans",sans-serif;color:var(--ink);backgr
  </div>
  <p class="status" id="status"></p>
 </section>
+<section class="card" id="plan">
+ <h2>Plan sheet</h2>
+ <div class="tools"><label>Voyager <select id="plan-select"></select></label>
+ <button id="prev">Previous</button><button id="next">Next</button></div>
+ <fieldset id="plan-fields"></fieldset>
+ <div class="add"><button id="plan-save" class="go">Save</button><button id="plan-copy">Copy</button><button id="plan-send" hidden>Send To Claude</button></div>
+ <p class="status" id="plan-status" role="status"></p>
+</section>
 </main>
-<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="kname"><div class="kit" id="kit"></div></div>
+<script src="../bridge.js"></script>
 <script>
 {
 const CLS={Marksman:"#e2452b",Fighter:"#d98a00",Mage:"#7b4fe0",Assassin:"#c2338a",Tank:"#2f7d4f",Engage:"#1f8fbf",Warden:"#5a6b8c",Enchanter:"#1aa39a"};
@@ -152,7 +164,7 @@ const band=y=>BANDS[Math.min(4,Math.floor(y/20))];
 let list=SEED.map(o=>({...o})),hist=[],db=null,ref=null,saveT=null,lastJson="";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const RELEASED=new Set(["strafe","apogee","tminus","hab","summit","epoch","bivouac","zerus"]);
-function sanitize(arr){return Array.isArray(arr)?arr.filter(o=>o&&typeof o.id==="string"&&!RELEASED.has(o.id)).map(o=>({id:String(o.id).slice(0,64),name:String(o.name||"").slice(0,24),cls:CLS[o.cls]?o.cls:"Marksman",x:clamp(+o.x||0,0,SPAN),y:clamp(+o.y||0,0,100),scrap:!!o.scrap,prop:!!o.prop,note:String(o.note||"").slice(0,120)})):null}
+function sanitize(arr){return Array.isArray(arr)?arr.filter(o=>o&&typeof o.id==="string"&&!RELEASED.has(o.id)).map(o=>({id:String(o.id).slice(0,64),name:String(o.name||"").slice(0,24),cls:CLS[o.cls]?o.cls:"Marksman",x:clamp(+o.x||0,0,SPAN),y:clamp(+o.y||0,0,100),...(o.plan&&typeof o.plan==="object"?{plan:Object.fromEntries([...fields.map(([key])=>key),"updated"].filter(key=>typeof o.plan[key]==="string").map(key=>[key,o.plan[key]]))}:{}),prop:!!o.prop,cls2:String(o.cls2||""),timing:String(o.timing||""),scrap:!!o.scrap,note:String(o.note||"").slice(0,120)})):null}
 $("legend").innerHTML=Object.entries(CLS).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join("");
 $("acls").innerHTML=Object.keys(CLS).map(k=>`<option>${k}</option>`).join("");
 $("ylab").innerHTML=BANDS.slice().reverse().map(b=>`<span>${b}</span>`).join("")+`<span style="color:var(--acc);font-weight:600">To be scrapped</span>`;
@@ -165,8 +177,9 @@ function grid(){
 const pos=o=>{if(!o.scrap)return`left:${o.x/SPAN*100}%;top:calc((100% - var(--tray)) * ${(100-o.y)/100})`;const i=list.filter(v=>v.scrap).indexOf(o);return`left:${80+(i%7)*118}px;top:calc(100% - var(--tray) + ${i<7?46:80}px)`};
 function render(){
  B.innerHTML=grid()+list.map(o=>`<div class="tag${o.prop?" prop":""}${o.scrap?" scrap":""}" tabindex="0" role="slider" aria-label="${esc(o.name)}: ${o.scrap?"to be scrapped":esc(fmt(o.x))+", "+esc(band(o.y))}" data-id="${esc(o.id)}" style="--c:${CLS[o.cls]};${pos(o)}"><i></i>${esc(o.name)} <small>${esc(o.cls)}</small></div>`).join("");
- const rows=list.slice().sort((a,b)=>(a.scrap-b.scrap)||(a.x-b.x));
+ const rows=list.slice().sort((a,b)=>(Number(!!a.scrap)-Number(!!b.scrap))||(a.x-b.x));
  $("rows").innerHTML=rows.map(o=>`<tr class="${o.scrap?"scrap":""}"><td><span class="dot" style="background:${CLS[o.cls]}"></span><b>${esc(o.name)}</b></td><td>${esc(o.cls)}</td><td class="n">${o.scrap?"To be scrapped":esc(fmt(o.x))}</td><td>${o.scrap?"":esc(band(o.y))+" ("+Math.round(o.y)+"%)"}</td><td><input data-note="${esc(o.id)}" value="${esc(o.note)}" maxlength="120" aria-label="Notes for ${esc(o.name)}"></td><td style="white-space:nowrap"><button type="button" class="x" data-kit="${esc(o.id)}">Kit</button> <button type="button" class="x" data-scrap="${esc(o.id)}">${o.scrap?"Restore":"Scrap"}</button> <button type="button" class="x" data-del="${esc(o.id)}">Remove</button></td></tr>`).join("");
+ renderPlan(rows);
  $("undo").disabled=!hist.length;
 }
 function snap(previous=JSON.stringify(list)){hist.push(previous);if(hist.length>50)hist.shift()}
@@ -177,33 +190,99 @@ function save(requireLocal=false){
  if(ref){clearTimeout(saveT);saveT=setTimeout(()=>{ref.set({items:list,updated:new Date().toISOString()}).then(()=>{$("sync").textContent="Saved to your board. Claude can read it too."}).catch(()=>{$("sync").textContent="Couldn't save to the board just now; kept on this device."})},400)}
 }
 let drag=null;
-B.addEventListener("pointerdown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(!o)return;snap();drag={o,t};t.classList.add("drag");t.setPointerCapture(e.pointerId);e.preventDefault()});
-B.addEventListener("pointermove",e=>{if(!drag)return;const r=B.getBoundingClientRect(),T=parseFloat(getComputedStyle(B).getPropertyValue("--tray"))||104,ph=r.height-T,py=e.clientY-r.top;
- drag.o.prop=false;drag.t.classList.remove("prop");drag.o.scrap=py>ph;if(!drag.o.scrap){drag.o.x=Math.round(clamp((e.clientX-r.left)/r.width,0,1)*SPAN);drag.o.y=Math.round(clamp(1-py/ph,0,1)*100)}
+B.addEventListener("pointerdown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(!o)return;snap();drag={o,t,startX:e.clientX,startY:e.clientY,moved:false};t.classList.add("drag");t.setPointerCapture(e.pointerId);e.preventDefault()});
+B.addEventListener("pointermove",e=>{if(!drag)return;if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;drag.o.prop=false;drag.t.classList.remove("prop");const r=B.getBoundingClientRect(),T=parseFloat(getComputedStyle(B).getPropertyValue("--tray"))||104,ph=r.height-T,py=e.clientY-r.top;
+ drag.o.scrap=py>ph;if(!drag.o.scrap){drag.o.x=Math.round(clamp((e.clientX-r.left)/r.width,0,1)*SPAN);drag.o.y=Math.round(clamp(1-py/ph,0,1)*100)}
  drag.t.classList.toggle("scrap",drag.o.scrap);drag.t.style.left=clamp(e.clientX-r.left,0,r.width)+"px";drag.t.style.top=clamp(py,0,r.height)+"px";
  let tip=B.querySelector(".tip");if(!tip){tip=document.createElement("div");tip.className="tip";B.appendChild(tip)}
  tip.textContent=drag.o.scrap?"To be scrapped":`${fmt(drag.o.x)} · ${band(drag.o.y)}`;tip.style.left=drag.t.style.left;tip.style.top=drag.t.style.top});
-function end(){if(!drag)return;const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox()}
+function end(e){if(!drag)return;const clicked=!drag.moved&&e.type==="pointerup";const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();if(clicked){selectPlan(id,true);drainInbox();return}render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox()}
 B.addEventListener("pointerup",end);B.addEventListener("pointercancel",end);
-B.addEventListener("keydown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(o&&o.scrap)return;const k={ArrowLeft:[-7,0],ArrowRight:[7,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!o||!k)return;e.preventDefault();snap();o.prop=false;o.x=clamp(o.x+k[0]*(e.shiftKey?4:1),0,SPAN);o.y=clamp(o.y+k[1],0,100);render();save();B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
-let back=null;
-function openKit(id,btn){const o=list.find(v=>v.id===id);if(!o)return;back=btn;const k=KITS[id];
- $("kit").style.setProperty("--c",CLS[o.cls]);
- $("kit").innerHTML=`<h3 id="kname">${esc(o.name)}${k&&k.title?", "+esc(k.title):""}</h3><p class="sub">${esc(o.cls)}${k?" · "+esc(k.source):""}</p>`+
-  (k?`<p>${esc(k.summary)}</p><table><tbody>${k.abilities.map(a=>`<tr><td>${esc(a[0])}</td><td><b>${esc(a[1])}</b>${esc(a[2])}</td></tr>`).join("")}</tbody></table>${k.notes?`<p class="sub" style="margin-top:10px">${esc(k.notes)}</p>`:""}`
-    :`<p>No planned kit on file for ${esc(o.name)} yet. Run it through the New Voyager form to get one.</p>`)+
-  `<div class="row2"><button type="button" class="go" id="kcopy">Copy kit</button><button type="button" id="kclose">Close</button></div><p class="status" id="kstat"></p>`;
- $("ov").classList.add("on");$("kclose").focus();
- $("kclose").onclick=closeKit;
- $("kcopy").onclick=async()=>{const t=[`${o.name} (${o.cls})${k&&k.title?" - "+k.title:""}`].concat(k?[k.summary].concat(k.abilities.map(a=>`${a[0]} ${a[1]}: ${a[2]}`)):["No planned kit on file."]).join("\n");try{await navigator.clipboard.writeText(t);$("kstat").textContent="Copied."}catch(e){$("kstat").textContent="Copy was blocked here; select the text above instead."}};
+B.addEventListener("keydown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(o&&e.key==="Enter"){e.preventDefault();selectPlan(o.id,true);return}if(o&&o.scrap)return;const k={ArrowLeft:[-7,0],ArrowRight:[7,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!o||!k)return;e.preventDefault();snap();o.prop=false;o.x=clamp(o.x+k[0]*(e.shiftKey?4:1),0,SPAN);o.y=clamp(o.y+k[1],0,100);render();save();B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
+const slots=["Passive","Q","W","E","R"];
+const fields=[
+ ["name","Name"],["cls","Primary class"],["cls2","Secondary class"],["timing","Release timing"],
+ ["summary","Role summary","long"],
+ ...slots.flatMap(slot=>[[slot+"Name",slot+" name"],[slot+"Text",slot+" text","long"]]),
+ ["stats","Base stats notes","long"],["lore","Lore notes","long"],["questions","Open questions","long"]
+];
+const picker=$("plan-select"), inputs={}, feedback=$("plan-status");
+let selected="", dirty=false, pending=false;
+for(const [key,title,kind] of fields){
+ const label=document.createElement("label");
+ label.textContent=title;
+ const input=document.createElement(key==="timing"?"select":kind==="long"?"textarea":"input");
+ if(key==="timing") for(const t of ["Not set","Within The Week","Two Weeks","More Than Two Weeks"])input.add(new Option(t,t));
+ if(key==="name")input.maxLength=80;
+ label.appendChild(input);
+ $("plan-fields").appendChild(label);
+ inputs[key]=input;
 }
-function closeKit(){$("ov").classList.remove("on");if(back)back.focus()}
-B.addEventListener("dblclick",e=>{const t=e.target.closest(".tag");if(t)openKit(t.dataset.id,t)});
-$("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeKit()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("ov").classList.contains("on"))closeKit()});
-$("undo").addEventListener("click",()=>{const p=hist.pop();if(!p)return;list=JSON.parse(p);render();save()});
+$("plan-fields").oninput=()=>{dirty=true;feedback.textContent=""};
+function renderPlan(rows){
+ const card=rows.find(o=>o.id===selected)||rows[0];
+ const old=selected;
+ selected=card?.id||"";
+ picker.replaceChildren(...rows.map(o=>new Option(o.name+(o.scrap?" (scrapped)":""),o.id)));
+ picker.value=selected;
+ $("prev").disabled=picker.selectedIndex<=0;
+ $("next").disabled=picker.selectedIndex<0||picker.selectedIndex>=rows.length-1;
+ $("plan-fields").disabled=$("plan-save").disabled=$("plan-copy").disabled=!card;
+ $("plan-send").hidden=!window.sendDesignRequest;
+ $("plan-send").disabled=!card||pending;
+ if(dirty&&card&&old===selected)return;
+ dirty=false;
+ const kit=card&&Object.hasOwn(KITS,card.id)?KITS[card.id]:{};
+ const defaults={name:card?.name,cls:card?.cls,cls2:card?.cls2,timing:card?.timing||"Not set",
+  summary:[kit.title,kit.summary].filter(Boolean).join(" — "),questions:kit.notes};
+ for(const [slot,name,description] of kit.abilities||[]){
+  defaults[slot+"Name"]=name;
+  defaults[slot+"Text"]=description;
+ }
+ for(const [key] of fields)inputs[key].value=card?.plan?.[key]??defaults[key]??"";
+}
+function currentPlan(){
+ return Object.fromEntries(fields.map(([key])=>[key,inputs[key].value]));
+}
+function savePlan(){
+ const card=list.find(o=>o.id===selected);
+ if(!card||!dirty)return;
+ snap();
+ card.plan={...currentPlan(),updated:new Date().toISOString()};
+ dirty=false;
+ save();
+ render();
+}
+function selectPlan(id,scroll=false){
+ savePlan();
+ selected=id;
+ render();
+ feedback.textContent="";
+ if(scroll){$("plan").scrollIntoView({block:"start"});picker.focus({preventScroll:true})}
+}
+picker.onchange=()=>selectPlan(picker.value);
+$("prev").onclick=()=>selectPlan(picker.options[picker.selectedIndex-1].value);
+$("next").onclick=()=>selectPlan(picker.options[picker.selectedIndex+1].value);
+$("plan-save").onclick=()=>{savePlan();feedback.textContent="Plan saved."};
+function planText(p){
+ return ["PLANNED VOYAGER: "+p.name,"Release timing: "+p.timing,
+  ...fields.filter(([key])=>key!=="name"&&key!=="timing").map(([key,label])=>label+": "+p[key])].join("\n");
+}
+$("plan-copy").onclick=async()=>{
+ try{await navigator.clipboard.writeText(planText(currentPlan()));feedback.textContent="Plan copied."}
+ catch{feedback.textContent="Clipboard access was blocked."}
+};
+$("plan-send").onclick=async()=>{
+ const p=currentPlan();
+ savePlan();
+ pending=true;$("plan-send").disabled=true;
+ try{feedback.textContent=await window.sendDesignRequest("planned-voyager",p.name,planText(p))}
+ catch(error){feedback.textContent=error.message}
+ finally{pending=false;$("plan-send").disabled=!selected}
+};
+$("undo").addEventListener("click",()=>{const p=hist.pop();if(!p)return;dirty=false;list=JSON.parse(p);render();save()});
 $("rows").addEventListener("change",e=>{const id=e.target.dataset.note;if(!id)return;const o=list.find(v=>v.id===id);if(o){snap();o.note=e.target.value.slice(0,120);render();save()}});
-$("rows").addEventListener("click",e=>{const kid=e.target.dataset.kit;if(kid){openKit(kid,e.target);return}const sid=e.target.dataset.scrap;if(sid){const o=list.find(v=>v.id===sid);if(o){snap();o.scrap=!o.scrap;render();save();$("status").textContent=o.scrap?`${o.name} moved to be scrapped.`:`${o.name} restored to the board.`}return}const id=e.target.dataset.del;if(!id)return;snap();list=list.filter(v=>v.id!==id);render();save();$("status").textContent="Removed. Undo brings it back."});
+$("rows").addEventListener("click",e=>{const kid=e.target.dataset.kit;if(kid){selectPlan(kid,true);return}const sid=e.target.dataset.scrap;if(sid){const o=list.find(v=>v.id===sid);if(o){snap();o.scrap=!o.scrap;render();save();$("status").textContent=o.scrap?`${o.name} moved to be scrapped.`:`${o.name} restored to the board.`}return}const id=e.target.dataset.del;if(!id)return;snap();list=list.filter(v=>v.id!==id);render();save();$("status").textContent="Removed. Undo brings it back."});
 $("addf").addEventListener("submit",e=>{e.preventDefault();const n=$("aname").value.trim();if(!n)return;let id=n.toLowerCase().replace(/[^a-z0-9]+/g,"")||"v";while(list.some(v=>v.id===id))id+="x";snap();list.push({id,name:n.slice(0,24),cls:$("acls").value,x:Math.round(SPAN/2),y:10,note:""});$("aname").value="";render();save();$("status").textContent=`Added ${n} in the middle of the board. Drag it into place.`});
 $("reset").addEventListener("click",()=>{snap();list=SEED.map(o=>({...o}));render();save();$("status").textContent="Reset to the starting layout. Undo reverses it."});
 $("copy").addEventListener("click",async()=>{const sc=list.filter(o=>o.scrap);const text=["VOYAGER RELEASE BOARD"].concat(list.filter(o=>!o.scrap).sort((a,b)=>a.x-b.x).map(o=>`${fmt(o.x)} | ${o.name} (${o.cls}) | ${band(o.y)} ${Math.round(o.y)}%${o.note?" | "+o.note:""}`)).concat(sc.length?["","TO BE SCRAPPED"].concat(sc.map(o=>`${o.name} (${o.cls})${o.note?" | "+o.note:""}`)):[]).join("\n");
@@ -226,9 +305,10 @@ function drainInbox(){
    const existing=list.find(o=>o.name.toLowerCase()===entry.name.toLowerCase());
    if(existing){
     existing.cls=cls;
+    existing.cls2=entry.cls2||"";existing.timing=entry.timing;
     if(!existing.note||existing.note.startsWith("From New Voyager form: "))existing.note=entry.note;
     if(existing.prop)existing.x=x;
-   }else list.push({id:entry.id,name:entry.name,cls,note:entry.note,x,y:4,prop:true});
+   }else list.push({id:entry.id,name:entry.name,cls,cls2:entry.cls2||"",timing:entry.timing,note:entry.note,x,y:4,prop:true});
   }
   if(JSON.stringify(list)!==before){
    try{save(true)}catch(e){list=JSON.parse(before);throw e}
