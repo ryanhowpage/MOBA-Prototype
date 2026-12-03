@@ -1,0 +1,93 @@
+# Relay Design Tools: desktop app spec
+
+One small Windows app that bundles Ryan's design tools as tabs and keeps them in
+sync with DEV (`beta/nebula-touched`). Requested by Ryan on 2026-12-03.
+
+## Tabs (pages are already in `tools/design_app/pages/`)
+
+| Tab label | Folder | Notes |
+| --- | --- | --- |
+| Release Board | `board/` | Drag board. Uses `window.claude.use("db")` when present; in the app that is missing, so it falls back to localStorage (fine). |
+| Main, DEV And Roadmap | `roadmap/` | Static status page. |
+| Item Gold Ledger | `ledger/` | `const ITEMS=[...]` is built from `data/items/*.tres`. |
+| DEV Item Codex | `item-codex/` | Data in `<script id="data" type="application/json">`. |
+| DEV Voyager Codex | `voyager-codex/` | Same pattern. |
+| Build Creator | `build-creator/` | Same pattern. Saves builds in localStorage. |
+| New Item Form | `new-item/` | Needs "Send To Claude" (below). |
+| New Voyager Form | `new-voyager/` | Needs "Send To Claude". |
+| Voyager Rework Sheet | `rework/` | Loads `voyagers.json` next to it with `fetch`. Needs "Send To Claude". |
+
+Do not change page layout or balance numbers. Page edits are limited to the
+Send To Claude button and a tiny bridge script.
+
+## App (Go, same stack as `launcher/`)
+
+- New folder `tools/design_app/app/`, module `relaydesign`, Go 1.26,
+  `github.com/jchv/go-webview2` (copy the launcher's WebView2-missing handling).
+  Build with `GOOS=windows GOARCH=amd64 CGO_ENABLED=0`, `-H windowsgui -s -w`.
+  Output `RelayDesignTools.exe`, portable, no installer, no admin rights.
+- Window 1400x900, resizable. Left column: tab list + **Sync** button + a line
+  "Synced to DEV `<short commit>` at `<local time>`" (or "Offline: showing copy from ...").
+  Right: the selected page in an iframe (or navigate the webview; your call).
+- Serve pages from a local HTTP server bound to `127.0.0.1` on a **fixed port**
+  (47821; if busy, try 47822..47830) so `fetch('voyagers.json')` works and
+  localStorage persists between runs (localStorage is per origin, so the port must be stable).
+- Page cache: `%LOCALAPPDATA%\RelayDesignTools\pages\`. First run seeds it from
+  a copy embedded with `go:embed` (so the app works offline on day one).
+
+## Sync (no GitHub API: Ryan hit the API rate limit today)
+
+- Source: the public repo over raw CDN, branch `design-app-pages` (built by CI, below):
+  `https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/design-app-pages/manifest.json`
+- `manifest.json` = `{"commit": "<DEV sha>", "built_at": "<ISO>", "files": {"ledger/index.html": {"sha256": "...", "size": 123}, ...}}`.
+- Sync = GET manifest (send `If-None-Match` with the saved ETag; 304 means nothing to do),
+  then download only files whose sha256 differs from the local cache, verify size + sha256,
+  write to a temp file and rename into place, delete files no longer listed. Then reload the open tab.
+- Run one Sync automatically at start-up, then only on button press. No background polling.
+- Any failure leaves the old cache untouched and shows the error in the status line.
+
+## Send To Claude (Ryan, 2026-12-03)
+
+Ryan wants the New Item form, New Voyager form and Rework Sheet outputs to go
+straight to Claude for design work.
+
+- Bridge: the app exposes `POST http://127.0.0.1:<port>/api/send-to-claude`
+  with JSON `{"kind": "new-item" | "new-voyager" | "rework", "subject": "...", "body": "<the summary text>"}`.
+  Accept only requests whose `Origin` is the app's own origin.
+- Each of the three pages gets a **Send To Claude** button next to Copy, enabled when the
+  summary text exists. On success show "Sent to Claude. A design thread will pick it up."
+  When the page is not running inside the app (no bridge), hide the button.
+- Delivery = a relay message file, written the git-free way (the PC sync helper pushes it):
+  `<relay-mailbox>/agents/inbox/claude/<UTC yyyyMMdd-HHmmss>-ryan-<kind>.md` in the
+  AGENTS.md message format: `from: ryan`, `to: claude`, `type: task`,
+  `subject: <Design request: ...>`, `sent-at`, `---`, then the body.
+- Find the relay-mailbox folder: setting in `%LOCALAPPDATA%\RelayDesignTools\config.json`
+  (`"relay_mailbox": "C:\\..."`); if unset, try `%USERPROFILE%\relay-mailbox`,
+  `%USERPROFILE%\Documents\relay-mailbox`, `%USERPROFILE%\Desktop\relay-mailbox`, then ask
+  once with a folder picker and save it. If the sync helper is not running, say so in the
+  confirmation ("Saved; it goes out when the relay sync helper is running").
+- The three pages already have a **Release timing** field (Within The Week / Two Weeks /
+  More Than Two Weeks, added 2026-12-03) and it is in the summary text. Put it in the
+  message subject too, e.g. `Design request (Two Weeks): New Item`.
+- Also keep a copy in `%LOCALAPPDATA%\RelayDesignTools\sent\` for history.
+
+## CI: keep the pages current (`.github/workflows/design-app-pages.yml`)
+
+- Trigger: push to `beta/nebula-touched` touching `data/**`, `README.md` or `tools/design_app/**`, plus `workflow_dispatch`.
+- Steps: checkout DEV, run `python3 tools/design_app/gen/build_pages.py out/`, push `out/`
+  as the single commit of orphan branch `design-app-pages` (force push is fine; it only holds generated files).
+- `build_pages.py`:
+  - copies every page folder from `tools/design_app/pages/` to `out/`;
+  - regenerates `rework/voyagers.json` with `gen/rework_build_data.py`;
+  - regenerates the Ledger's `const ITEMS=[...]` from `data/items/*.tres` (fields per item:
+    `id`, `n` display name, `t` tier, `c` cost, `s` stats dict, `b` boots flag, `a` has ability, `x` ability text; match the current page's values for today's data before you switch it on);
+  - Item Codex, Voyager Codex and Build Creator: leave as committed for now (their
+    generators are phase 2); Claude threads refresh those files in the repo when they change;
+  - writes `manifest.json` with the DEV commit sha.
+- Also build `RelayDesignTools.exe` in the same workflow and upload it as a run artifact.
+
+## Done means
+
+PR to `beta/nebula-touched` with the app, the three button edits, `build_pages.py`, the
+workflow, `tools/design_app/README.md` (how to run, where files live) and a Go test for the
+manifest diff + sha check. Neon reviews; Claude does the final check and ships the exe to Ryan's PC.

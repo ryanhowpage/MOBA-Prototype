@@ -1,3 +1,0 @@
-# Public address of the live game server (Vultr, Chicago). Players join
-# IP:7777. Changing it runs the Check servers workflow.
-149.28.122.181

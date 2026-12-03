@@ -1,8 +1,0 @@
-[gd_scene load_steps=2 format=3]
-
-[ext_resource type="Script" path="res://tests/bench_match.gd" id="1_bench"]
-
-[node name="Holder" type="Node"]
-
-[node name="BenchMatch" type="Node" parent="."]
-script = ExtResource("1_bench")
