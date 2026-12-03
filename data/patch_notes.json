@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "Delta Reactor",
+			"notes": [
+				"Capturing the Reactor still grants 150 gold to each allied Voyager and 150 to the team pool. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 3 minutes."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Bot decisions",
 			"notes": [
 				"Bots retreat when low on health or outnumbered. They recall once clear and break off the recall if threatened.",
