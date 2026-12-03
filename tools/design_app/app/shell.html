@@ -1,25 +1,39 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><title>Relay Design Tools</title>
+<html lang="en"><meta charset="utf-8"><meta name="color-scheme" content="dark light"><title>Relay Design Tools</title>
 <style>
 *{box-sizing:border-box}body{margin:0;display:grid;grid-template-columns:225px 1fr;height:100vh;font:15px 'Segoe UI',sans-serif;color:#e5ecf6;background:#101a27}
 aside{padding:22px 14px;display:flex;flex-direction:column;gap:12px;overflow:auto}h1{font-size:19px;margin:0 0 10px}nav{display:grid;gap:4px}
 button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:5px;text-align:left;padding:9px;cursor:pointer}
 button:hover,button:focus-visible{background:#28384c}button[aria-current=page]{background:#23404d;border-color:#568589}#sync{margin-top:auto;border-color:#53677c;text-align:center}#status{font-size:13px;margin:0;color:#bfd0dc}
-iframe{width:100%;height:100%;border:0;background:white}</style>
+aside,main{background:#1b2633}main{min-width:0;min-height:0}iframe{display:block;width:100%;height:100%;border:0;background:transparent}iframe[hidden]{display:none}</style>
 <aside><h1>Relay Design Tools</h1><nav>{{range .}}<button data-path="{{.Path}}">{{.Label}}</button>{{end}}</nav><button id="sync">Sync</button><p id="status" role="status"></p></aside>
-<iframe id="page" title="Design tool"></iframe>
+<main></main>
 <script>
 window.relayDesignTools = true;
-const page = document.querySelector('#page'), buttons = Array.from(document.querySelectorAll('nav button'));
+const pane = document.querySelector('main'), buttons = Array.from(document.querySelectorAll('nav button'));
+const frames = new Map(), stale = new Set();
+let visible;
 function openTab(button) {
+  let frame = frames.get(button);
+  if (visible && visible === frame) return;
+  if (visible) visible.hidden = true;
   for (const tab of buttons) tab.removeAttribute('aria-current');
   button.setAttribute('aria-current','page');
-  page.title = button.textContent;
-  page.src = '/pages/' + button.dataset.path + '/';
+  if (!frame) {
+    frame = document.createElement('iframe');
+    frame.title = button.textContent;
+    frame.src = '/pages/' + button.dataset.path + '/';
+    frames.set(button, frame);
+    pane.append(frame);
+  } else if (stale.delete(frame)) {
+    frame.contentWindow.location.reload();
+  }
+  frame.hidden = false;
+  visible = frame;
 }
 for (const tab of buttons) tab.onclick = () => openTab(tab);
 openTab(buttons[0]);
-async function syncPages() {
+async function syncPages(manual) {
   const button = document.querySelector('#sync'), status = document.querySelector('#status');
   button.disabled = true;
   status.textContent = 'Checking DEV…';
@@ -28,10 +42,15 @@ async function syncPages() {
     if (!response.ok) throw Error(await response.text());
     const result = await response.json();
     status.textContent = result.status;
-    if (result.changed) page.contentWindow.location.reload();
+    if (result.changed || (manual && result.ok)) {
+      for (const frame of frames.values()) {
+        if (frame === visible) frame.contentWindow.location.reload();
+        else stale.add(frame);
+      }
+    }
   } catch (error) { status.textContent = error.message; }
   finally { button.disabled = false; }
 }
-document.querySelector('#sync').onclick = syncPages;
-syncPages();
+document.querySelector('#sync').onclick = () => syncPages(true);
+syncPages(false);
 </script></html>
