@@ -237,10 +237,25 @@ func _test_land_pull(p, enemy, a: AbilityData) -> void:
 	_ready_cast(p, a)
 	var gap := _flat(p.global_position, enemy.global_position)
 	_check(p.cast(a.key, p.global_position), label + ": casts for the pull test")
+	if a.follow_caster:
+		_place(p, me + Vector3(0, 0, 7))
+		_place(enemy, p.global_position + Vector3(gap, 0, 0))
 	await _wait(a.delay + 0.45)
 	var after := _flat(p.global_position, enemy.global_position)
 	_check(after < gap - 0.5, label + ": pulls the enemy it hits in toward you (%.1f -> %.1f m)" % [gap, after])
 	_check(after >= p.radius + enemy.radius, label + ": stops at melee range (%.1f m)" % after)
+
+
+	if a.follow_caster:
+		var old: Vector3 = p.global_position
+		_place(p, me)
+		_place(enemy, old)
+		enemy.slow_time = 0.0
+		await _wait(0.55)
+		_check(enemy.slow_time <= 0.0, label + ": no slow at the former center")
+		_place(enemy, me + Vector3(1.8, 0, 0))
+		await _wait(0.55)
+		_check(enemy.slow_time > 0.0, label + ": slow follows the caster")
 
 
 ## Singularity: an enemy standing inside, trying to walk out, is dragged

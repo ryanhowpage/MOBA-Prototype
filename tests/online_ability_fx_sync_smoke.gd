@@ -3,6 +3,11 @@ extends Node3D
 ## rims on clients, and cast events carry talent-grown reach and width so
 ## remote puppets draw Wide Nozzle and Witching Hour at their real size.
 
+class FxClient extends ClientWorld:
+	func _ready() -> void:
+		pass
+
+
 var failures := 0
 
 
@@ -109,5 +114,18 @@ func _ready() -> void:
 	check(is_equal_approx(EpochFx.midnight_reach({}, ep_puppet), 13.0), "without talents it telegraphs 13 m")
 	check(is_equal_approx(EpochFx.midnight_reach({"rng": r.cast_range}, ep_puppet), 13.0), "a cast event from an older server falls back to the puppet's 13 m")
 
+	var client := FxClient.new()
+	add_child(client)
+	client._units[42] = puppet
+	var packets := [{"k": "area", "fol": 42, "fu": 0.4, "x": 3, "z": 2, "r": 4, "delay": 0.4, "stun": true},
+		{"k": "field", "fol": 42, "x": 3, "z": 2, "r": 4, "delay": 0, "dur": 1.5}]
+	for seen in [false, true]:
+		puppet.set_meta("net_seen", seen)
+		client._on_effects(packets)
+		var ring := client.get_child(-2) as AreaEffect
+		var well := client.get_child(-1) as FieldEffect
+		check(ring.follow_unit == (puppet if seen else null) and well.caster == (puppet if seen else null), "area and field bind only a seen puppet (seen=%s)" % seen)
+		check(well.ability.follow_caster == seen, "unseen field keeps the packet position")
+	client.free()
 	print("online_ability_fx_sync_smoke: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

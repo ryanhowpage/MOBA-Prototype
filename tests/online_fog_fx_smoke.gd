@@ -177,6 +177,32 @@ func _run() -> void:
 			break
 	var visible := Vector3(-38.0, 0.0, 10.5)
 	var hidden_well := Vector3(behind.x, 0.0, behind.y)
+	srv._assign_ids()
+	var aura := FieldEffect.new()
+	aura.ability = AbilityData.new()
+	aura.ability.follow_caster = true
+	aura.ability.duration = 1.5
+	aura.team = foe.team
+	aura.caster = foe
+	aura.visual_only = true
+	add_child(aura)
+	_put(foe, hidden_well)
+	aura.global_position = hidden_well
+	Game.vision.rebuild()
+	srv._on_world_child(aura)
+	var first := srv._collect_effects()
+	_check(srv._effects_for(7, blue, first).is_empty(), "a well cast in fog is initially hidden")
+	aura.global_position = visible
+	aura._time = 0.6
+	var crossing := srv._collect_effects()
+	var ground := srv._effects_for(10, blue, crossing)
+	_check(ground.size() == 1 and not ground[0].has("fol"), "visible well omits its unseen caster")
+	_put(foe, visible)
+	Game.vision.rebuild()
+	var entered := srv._effects_for(7, blue, crossing)
+	_check(entered.size() == 1 and entered[0].get("fol") == srv._id_of(foe) and is_equal_approx(entered[0].dur, 0.9), "a newly seen well carries its caster and remaining lifetime")
+	_check(srv._effects_for(7, blue, srv._collect_effects()).is_empty(), "a visible moving well is delivered once")
+	aura.free()
 	_check_landing_audio(foe.team, visible, hidden_well)
 	for caster_visible in [true, false]:
 		_put(foe, visible if caster_visible else hidden_well)
@@ -292,6 +318,27 @@ func _check_landing_audio(owner_team: int, visible: Vector3, hidden: Vector3) ->
 			Game.player = null
 			Game.spectating = true
 			Game.spectate_team = player.team
+		var warning := AreaEffect.new()
+		warning.team = owner_team
+		warning.fx_style = "monolith:Q"
+		warning.delay = 0.4
+		var previous_force := AbilityFx.force
+		AbilityFx.force = true
+		add_child(warning)
+		AbilityFx.force = previous_force
+		var ring := warning.get_child(0) as AbilityFx.Telegraph
+		var well := AbilityFx.grav_well(hidden, owner_team, null, 3.0)
+		for point: Vector3 in [hidden, visible, hidden]:
+			warning.global_position = point
+			well.global_position = point
+			ring._process(0.0)
+			well._process(0.0)
+			_check(ring.visible == (point == visible) and well.visible == (point == visible), "Grav Well warning and particles follow viewer fog (team spectator %s)" % as_spectator)
+		var count := Game.world.get_child_count()
+		AbilityFx.area_land(warning)
+		_check(Game.world.get_child_count() == count, "hidden Grav Well landing spawns no flash")
+		warning.free()
+		well.free()
 		# A basic area can outlive its caster and has no ability-specific fog fields.
 		var area := AreaEffect.new()
 		area.team = owner_team

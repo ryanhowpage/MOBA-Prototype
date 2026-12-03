@@ -1707,7 +1707,10 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if a.clock_chimes > 0 and _enemies_near(enemy.global_position, a.radius) < 2 and not (enemy.is_champion and champ.clocks != null and champ.clocks.active.has(enemy)):
 					continue
 				if a.slow_field_duration > 0.0 and a.cast_range <= 0.0:
-					if Game.flat_dist(champ.global_position, _predict(a.delay)) <= a.radius + enemy.radius:
+					var center: Vector3 = champ.global_position
+					if a.follow_caster and champ.move_target != null:
+						center = center.move_toward(champ.move_target, champ.current_move_speed() * a.delay)
+					if (a.follow_caster and dist <= a.radius + enemy.radius) or Game.flat_dist(center, _predict(a.delay)) <= a.radius + enemy.radius:
 						return champ.cast(k, champ.global_position)
 					continue
 				if a.magnetized_only:

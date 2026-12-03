@@ -380,6 +380,7 @@ func _test_monolith_rework() -> void:
 	var field := FieldEffect.new()
 	field.visual_only = true
 	field.fx_style = "monolith:Q/well"
+	field.caster = p
 	field.team = p.team
 	field.ability = q.duplicate()
 	field.ability.duration = q.slow_field_duration
@@ -393,10 +394,13 @@ func _test_monolith_rework() -> void:
 			well = child
 			break
 	_check(well != null and int(well.mat.get_shader_parameter("rim_style")) == 2, "Grav Well leaves a well with a slow rim")
-	await _wait(1.2)
-	_check(is_instance_valid(well), "Grav Well's well is still there at 1.2 s")
-	await _wait(1.2)
-	_check(not is_instance_valid(well), "Grav Well's well is gone after 1.5 s")
+	p.global_position += Vector3(2, 0, 0)
+	await _frames(2)
+	_check(well != null and Game.flat_dist(well.global_position, p.global_position) < 0.01, "visual-only Grav Well follows its caster")
+	await _wait(1.7)
+	_check(not is_instance_valid(field) and is_instance_valid(well), "Grav Well particles outlive the gameplay field")
+	await _wait(0.7)
+	_check(not is_instance_valid(well), "Grav Well's well is gone after its particle tail")
 	# Mass Shell's slipstream fades over 2.5 s.
 	var trail := AbilityFx.speed_trail(p, 2.5)
 	await _wait(1.25)
