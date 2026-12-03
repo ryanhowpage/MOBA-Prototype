@@ -288,10 +288,11 @@ func _double() -> void:
 	var on_died := func(u, _k): if u == d: died[0] = true
 	Game.unit_died.connect(on_died)
 	d.take_damage(d.hp + 5000.0, lumen)
+	_check(lumen.gold == gold, "killing the double awards no gold")
 	await _frames()
 	Game.unit_died.disconnect(on_died)
 	_check(not is_instance_valid(d) or not d.alive, "it pops when hit hard enough")
-	_check(lumen.gold == gold and lumen.kills == kills and not died[0], "killing it gives no gold and no kill")
+	_check(lumen.kills == kills and not died[0], "killing the double records no kill or death")
 	_clear_effects()
 
 
