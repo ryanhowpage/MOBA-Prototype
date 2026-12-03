@@ -679,7 +679,7 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Removes slows.")
 	if _field(a, "self_shield_per_target", 0.0) > 0.0:
 		parts.append("Shields you for %s for each enemy Voyager it hits, for %s s." % [_ranked(a, "self_shield_per_target", "self_shield_per_target_per_rank", 0), _n(maxf(a.duration, 1.0))])
-	if _field(a, "self_shield", 0.0) > 0.0:
+	if _field(a, "self_shield", 0.0) > 0.0 and a.kind != "dual_stance":
 		parts.append("Shields you for %s%s for %s s." % [_ranked(a, "self_shield", "self_shield_per_rank", 0), (" (+%d%% of your bonus health)" % roundi(a.bonus_hp_ratio * 100.0)) if a.bonus_hp_ratio > 0.0 else "", _n(maxf(a.duration, 1.0))])
 	if _field(a, "recast_window", 0.0) > 0.0 and a.kind == "engage_dash":
 		parts.append("Recast within %s s to dash back." % _n(a.recast_window))
@@ -695,7 +695,7 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Heals you for %s%% of its damage to Voyagers." % _n(a.drain_pct * 100.0))
 	if _field(a, "cleanses", false):
 		parts.append("Removes stuns, slows and silences.")
-	if _field(a, "buff_duration", 0.0) > 0.0 and not (a.kind in ["haste", "ally_amplify"]):
+	if _field(a, "buff_duration", 0.0) > 0.0 and not (a.kind in ["haste", "ally_amplify", "dual_stance"]):
 		var buff := PackedStringArray()
 		if a.move_speed_pct > 0.0:
 			buff.append("%d%% move speed%s" % [roundi(a.move_speed_pct * 100.0), " (fading)" if _field(a, "haste_fades", false) else ""])

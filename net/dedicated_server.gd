@@ -1779,6 +1779,9 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"caps": _sight_caps(c.team) if caps == null else caps,
 	}
 
+	if c.timed_stats.has("solstice_corona"):
+		# Solstice's Corona: NRG and haste for the stance, so the HUD shows them.
+		state["corona"] = c.timed_stats["solstice_corona"]
 	if StrafeKit.owns(c):
 		state["tally"] = c.strafe_tally
 		state["gun"] = c.strafe_next_gun
