@@ -162,7 +162,7 @@ func _run() -> void:
 	coil.attack_target = vesper
 	vesper.note_assist(coil)
 	bot._support_delay = 0.0
-	var retreat_at: float = bot._retreat_hp(0.3)
+	var retreat_at: float = bot.tune.retreat_hp
 	# (It may have started a base teleport at the fountain before the test took over.)
 	lumen.cancel_recall()
 	bot._think_common()

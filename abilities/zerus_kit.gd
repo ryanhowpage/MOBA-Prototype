@@ -387,7 +387,7 @@ func bot_cast(c, enemy) -> bool:
 				continue
 			if dist <= c.abilities.Q.cast_range and (most == null or stacks(t) > stacks(most)):
 				most = t
-		if (reset_ready or (c.cooldowns.Q > 0 and c.cooldowns.W > 0 and c.cooldowns.E > 0)) and c.cast("R", c.global_position):
+		if enemy.is_champion and d <= c.abilities.Q.cast_range and (reset_ready or (c.cooldowns.Q > 0 and c.cooldowns.W > 0 and c.cooldowns.E > 0)) and c.cast("R", c.global_position):
 			return true
 		if most != null and c.cast("Q", most.global_position):
 			return true

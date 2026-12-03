@@ -122,7 +122,7 @@ func _think() -> void:
 	var wait_instead: bool = hp_ratio >= tune.wait_for_camp_hp and next != null and not next.is_alive() \
 			and next.time_to_spawn() <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)
 	if hp_ratio < heal_before_lane_hp and not champ.at_fountain() and Game.match_time - _hurt_at > 2.0 and _camp_up() and not wait_instead:
-		champ.start_recall()
+		_recall_when_clear()
 		return
 	# Before the first camps spawn it waits at its first one: a level 1 jungle
 	# bot sent to a lane on the big map only gets hurt and comes back late.

@@ -388,6 +388,7 @@ var _dash_origin = null
 var _recast_point = null
 var _recast_exclude = null
 var _last_damaged_at := -100.0
+var last_hit_taken_at := -100.0  ## Includes hits absorbed by shields.
 var _aura_left := 0.0
 ## escort_aura: match time each ally (by instance id) can be escorted again.
 var _escort_ready := {}
@@ -3512,6 +3513,8 @@ func preview_damage(amount: float, src: Unit, kind: int) -> float:
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	var active := passive_active
 	var dealt := super.take_damage(amount * (1.0 - data.passive.amount) if active else amount, source, kind)
+	if dealt > 0.0:
+		last_hit_taken_at = Game.match_time
 	if active and not passive_active:
 		Game.emit_fx("passive", self, null, {"effect": "off"})
 	return dealt
