@@ -49,6 +49,7 @@ button:focus-visible,.tag:focus-visible,input:focus-visible,select:focus-visible
 .tag{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border-radius:99px;background:var(--card);border:2px solid var(--c);font-size:13.5px;font-weight:600;white-space:nowrap;cursor:grab;box-shadow:0 4px 10px -6px rgba(0,0,0,.5);z-index:2}
 .tag i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
 .tag small{font-weight:500;color:var(--mute)}
+.tag.prop{border-style:dashed}
 .tag.drag{cursor:grabbing;z-index:5;box-shadow:0 10px 22px -8px rgba(0,0,0,.6)}
 .tray{position:absolute;left:0;right:0;bottom:0;height:var(--tray);border-top:2px solid var(--acc);background:repeating-linear-gradient(135deg,transparent 0 10px,color-mix(in srgb,var(--acc) 9%,transparent) 10px 20px)}
 .tray b{position:absolute;left:10px;top:6px;font:700 14px "Chakra Petch",sans-serif;color:var(--acc)}
@@ -151,7 +152,7 @@ const band=y=>BANDS[Math.min(4,Math.floor(y/20))];
 let list=SEED.map(o=>({...o})),hist=[],db=null,ref=null,saveT=null,lastJson="";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const RELEASED=new Set(["strafe","apogee","tminus","hab","summit","epoch","bivouac","zerus"]);
-function sanitize(arr){return Array.isArray(arr)?arr.filter(o=>o&&typeof o.id==="string"&&!RELEASED.has(o.id)).map(o=>({id:String(o.id).slice(0,40),name:String(o.name||"").slice(0,24),cls:CLS[o.cls]?o.cls:"Marksman",x:clamp(+o.x||0,0,SPAN),y:clamp(+o.y||0,0,100),scrap:!!o.scrap,note:String(o.note||"").slice(0,120)})):null}
+function sanitize(arr){return Array.isArray(arr)?arr.filter(o=>o&&typeof o.id==="string"&&!RELEASED.has(o.id)).map(o=>({id:String(o.id).slice(0,64),name:String(o.name||"").slice(0,24),cls:CLS[o.cls]?o.cls:"Marksman",x:clamp(+o.x||0,0,SPAN),y:clamp(+o.y||0,0,100),scrap:!!o.scrap,prop:!!o.prop,note:String(o.note||"").slice(0,120)})):null}
 $("legend").innerHTML=Object.entries(CLS).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join("");
 $("acls").innerHTML=Object.keys(CLS).map(k=>`<option>${k}</option>`).join("");
 $("ylab").innerHTML=BANDS.slice().reverse().map(b=>`<span>${b}</span>`).join("")+`<span style="color:var(--acc);font-weight:600">To be scrapped</span>`;
@@ -163,27 +164,28 @@ function grid(){
  return h+`<div class="tray"><b>To be scrapped</b><span>Drop here</span></div>`}
 const pos=o=>{if(!o.scrap)return`left:${o.x/SPAN*100}%;top:calc((100% - var(--tray)) * ${(100-o.y)/100})`;const i=list.filter(v=>v.scrap).indexOf(o);return`left:${80+(i%7)*118}px;top:calc(100% - var(--tray) + ${i<7?46:80}px)`};
 function render(){
- B.innerHTML=grid()+list.map(o=>`<div class="tag${o.scrap?" scrap":""}" tabindex="0" role="slider" aria-label="${esc(o.name)}: ${o.scrap?"to be scrapped":esc(fmt(o.x))+", "+esc(band(o.y))}" data-id="${esc(o.id)}" style="--c:${CLS[o.cls]};${pos(o)}"><i></i>${esc(o.name)} <small>${esc(o.cls)}</small></div>`).join("");
+ B.innerHTML=grid()+list.map(o=>`<div class="tag${o.prop?" prop":""}${o.scrap?" scrap":""}" tabindex="0" role="slider" aria-label="${esc(o.name)}: ${o.scrap?"to be scrapped":esc(fmt(o.x))+", "+esc(band(o.y))}" data-id="${esc(o.id)}" style="--c:${CLS[o.cls]};${pos(o)}"><i></i>${esc(o.name)} <small>${esc(o.cls)}</small></div>`).join("");
  const rows=list.slice().sort((a,b)=>(a.scrap-b.scrap)||(a.x-b.x));
  $("rows").innerHTML=rows.map(o=>`<tr class="${o.scrap?"scrap":""}"><td><span class="dot" style="background:${CLS[o.cls]}"></span><b>${esc(o.name)}</b></td><td>${esc(o.cls)}</td><td class="n">${o.scrap?"To be scrapped":esc(fmt(o.x))}</td><td>${o.scrap?"":esc(band(o.y))+" ("+Math.round(o.y)+"%)"}</td><td><input data-note="${esc(o.id)}" value="${esc(o.note)}" maxlength="120" aria-label="Notes for ${esc(o.name)}"></td><td style="white-space:nowrap"><button type="button" class="x" data-kit="${esc(o.id)}">Kit</button> <button type="button" class="x" data-scrap="${esc(o.id)}">${o.scrap?"Restore":"Scrap"}</button> <button type="button" class="x" data-del="${esc(o.id)}">Remove</button></td></tr>`).join("");
  $("undo").disabled=!hist.length;
 }
-function snap(){hist.push(JSON.stringify(list));if(hist.length>50)hist.shift()}
-function save(){
- const json=JSON.stringify(list);if(json===lastJson)return;lastJson=json;
- try{localStorage.setItem("voyager-board",json)}catch(e){}
+function snap(previous=JSON.stringify(list)){hist.push(previous);if(hist.length>50)hist.shift()}
+function save(requireLocal=false){
+ const json=JSON.stringify(list);if(json===lastJson)return;
+ try{localStorage.setItem("voyager-board",json)}catch(e){if(requireLocal)throw e}
+ lastJson=json;
  if(ref){clearTimeout(saveT);saveT=setTimeout(()=>{ref.set({items:list,updated:new Date().toISOString()}).then(()=>{$("sync").textContent="Saved to your board. Claude can read it too."}).catch(()=>{$("sync").textContent="Couldn't save to the board just now; kept on this device."})},400)}
 }
 let drag=null;
 B.addEventListener("pointerdown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(!o)return;snap();drag={o,t};t.classList.add("drag");t.setPointerCapture(e.pointerId);e.preventDefault()});
 B.addEventListener("pointermove",e=>{if(!drag)return;const r=B.getBoundingClientRect(),T=parseFloat(getComputedStyle(B).getPropertyValue("--tray"))||104,ph=r.height-T,py=e.clientY-r.top;
- drag.o.scrap=py>ph;if(!drag.o.scrap){drag.o.x=Math.round(clamp((e.clientX-r.left)/r.width,0,1)*SPAN);drag.o.y=Math.round(clamp(1-py/ph,0,1)*100)}
+ drag.o.prop=false;drag.t.classList.remove("prop");drag.o.scrap=py>ph;if(!drag.o.scrap){drag.o.x=Math.round(clamp((e.clientX-r.left)/r.width,0,1)*SPAN);drag.o.y=Math.round(clamp(1-py/ph,0,1)*100)}
  drag.t.classList.toggle("scrap",drag.o.scrap);drag.t.style.left=clamp(e.clientX-r.left,0,r.width)+"px";drag.t.style.top=clamp(py,0,r.height)+"px";
  let tip=B.querySelector(".tip");if(!tip){tip=document.createElement("div");tip.className="tip";B.appendChild(tip)}
  tip.textContent=drag.o.scrap?"To be scrapped":`${fmt(drag.o.x)} · ${band(drag.o.y)}`;tip.style.left=drag.t.style.left;tip.style.top=drag.t.style.top});
-function end(){if(!drag)return;const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true})}
+function end(){if(!drag)return;const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox()}
 B.addEventListener("pointerup",end);B.addEventListener("pointercancel",end);
-B.addEventListener("keydown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(o&&o.scrap)return;const k={ArrowLeft:[-7,0],ArrowRight:[7,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!o||!k)return;e.preventDefault();snap();o.x=clamp(o.x+k[0]*(e.shiftKey?4:1),0,SPAN);o.y=clamp(o.y+k[1],0,100);render();save();B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
+B.addEventListener("keydown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(o&&o.scrap)return;const k={ArrowLeft:[-7,0],ArrowRight:[7,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!o||!k)return;e.preventDefault();snap();o.prop=false;o.x=clamp(o.x+k[0]*(e.shiftKey?4:1),0,SPAN);o.y=clamp(o.y+k[1],0,100);render();save();B.querySelector(`[data-id="${CSS.escape(o.id)}"]`).focus()});
 let back=null;
 function openKit(id,btn){const o=list.find(v=>v.id===id);if(!o)return;back=btn;const k=KITS[id];
  $("kit").style.setProperty("--c",CLS[o.cls]);
@@ -206,16 +208,47 @@ $("addf").addEventListener("submit",e=>{e.preventDefault();const n=$("aname").va
 $("reset").addEventListener("click",()=>{snap();list=SEED.map(o=>({...o}));render();save();$("status").textContent="Reset to the starting layout. Undo reverses it."});
 $("copy").addEventListener("click",async()=>{const sc=list.filter(o=>o.scrap);const text=["VOYAGER RELEASE BOARD"].concat(list.filter(o=>!o.scrap).sort((a,b)=>a.x-b.x).map(o=>`${fmt(o.x)} | ${o.name} (${o.cls}) | ${band(o.y)} ${Math.round(o.y)}%${o.note?" | "+o.note:""}`)).concat(sc.length?["","TO BE SCRAPPED"].concat(sc.map(o=>`${o.name} (${o.cls})${o.note?" | "+o.note:""}`)):[]).join("\n");
  try{await navigator.clipboard.writeText(text);$("status").textContent="Copied. Paste it into the project chat."}catch(e){$("status").textContent="Copy was blocked here; the schedule is below the board in the Release order table."}});
-try{const s=sanitize(JSON.parse(localStorage.getItem("voyager-board")||"null"));if(s&&s.length)list=s}catch(e){}
+try{const s=sanitize(JSON.parse(localStorage.getItem("voyager-board")||"null"));if(s)list=s}catch(e){}
 render();lastJson=JSON.stringify(list);
+const inboxKey="voyager-board-inbox";
+let boardReady=false;
+function drainInbox(){
+ if(!boardReady||drag)return;
+ try{
+  const inbox=JSON.parse(localStorage.getItem(inboxKey)||"[]");
+  if(!Array.isArray(inbox)||!inbox.length)return;
+  const before=JSON.stringify(list);
+  const offsets={"Within The Week":7,"Two Weeks":14,"More Than Two Weeks":30};
+  for(const entry of inbox){
+   if(!entry||typeof entry.name!=="string"||typeof entry.id!=="string"||!Object.hasOwn(offsets,entry.timing))continue;
+   const cls=Object.hasOwn(CLS,entry.cls)?entry.cls:"Warden";
+   const x=clamp(Math.floor((Date.now()-START)/DAY)+offsets[entry.timing],0,SPAN);
+   const existing=list.find(o=>o.name.toLowerCase()===entry.name.toLowerCase());
+   if(existing){
+    existing.cls=cls;
+    if(!existing.note||existing.note.startsWith("From New Voyager form: "))existing.note=entry.note;
+    if(existing.prop)existing.x=x;
+   }else list.push({id:entry.id,name:entry.name,cls,note:entry.note,x,y:4,prop:true});
+  }
+  if(JSON.stringify(list)!==before){
+   try{save(true)}catch(e){list=JSON.parse(before);throw e}
+   snap(before);render();
+  }
+  localStorage.removeItem(inboxKey);
+ }catch(e){$("status").textContent="Couldn't import proposals from this device."}
+}
+function ready(){boardReady=true;drainInbox()}
+window.addEventListener("storage",e=>{if(e.key===inboxKey)drainInbox()});
+window.addEventListener("focus",drainInbox);
 const timer=setTimeout(()=>{$("sync").textContent="Saving on this device only."},10000);
 (async()=>{try{const w=window.claude;db=w&&w.use?await w.use("db"):null}catch(e){db=null}
- if(!db){clearTimeout(timer);$("sync").textContent="Saving on this device only.";return}
+ if(!db){ready();clearTimeout(timer);$("sync").textContent="Saving on this device only.";return}
  ref=db.doc("board/main");
  ref.onSnapshot(snapD=>{clearTimeout(timer);const v=snapD&&(snapD.data?snapD.data():snapD);const s=v&&sanitize(v.items);
-  if(s&&s.length){const j=JSON.stringify(s);if(!drag&&j!==JSON.stringify(list)){list=s;lastJson=j;render()}$("sync").textContent="Synced with your saved board."}
+  if(s){const j=JSON.stringify(s);if(!drag&&j!==JSON.stringify(list)){list=s;lastJson=j;render()}$("sync").textContent="Synced with your saved board."}
   else{$("sync").textContent="Starting layout. Your first move saves it.";}
- },()=>{clearTimeout(timer);$("sync").textContent="Couldn't reach the saved board; saving on this device."});
+  ready();
+ },()=>{ready();clearTimeout(timer);$("sync").textContent="Couldn't reach the saved board; saving on this device."});
 })();
 }
 </script>
