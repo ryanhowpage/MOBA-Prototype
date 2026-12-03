@@ -4,6 +4,8 @@
 uses `champion` in file, class and data names (`entities/champion.gd`,
 `ChampionData`), so player-facing text says Voyager while code says champion.
 
+The [gameplay design reference](docs/gameplay.md) covers the latest kit, build and objective changes.
+
 > **Maps and modes.** One client plays every mode. The main menu's **Single
 > Player** button, centered with the others, opens a map dropdown when you
 > click it: **Relay Prime (5v5)**, **The Delta (3v3v3)**, three teams of three
@@ -52,8 +54,8 @@ uses `champion` in file, class and data names (`entities/champion.gd`,
 > center (`entities/capture_reactor.gd`, numbers in `data/reactor_rules.tres`):
 > it opens at 8:00; stand in its ring with no enemy Voyager there for 20 s to
 > capture it (two teams in it freeze the charge, leaving drains yours) for
-> 150 gold each, 150 pool gold and 3 empowered waves; it recharges after 3
-> minutes. Tests: `res://tests/triangle_map_smoke.tscn`,
+> 150 gold each, 150 pool gold and 3 empowered waves. Each allied Voyager also earns
+> 3 gold per second until the Reactor reforms 3 minutes later. Tests: `res://tests/triangle_map_smoke.tscn`,
 > `res://tests/reactor_smoke.tscn`, `res://tests/three_team_objectives_smoke.tscn`.
 
 
@@ -411,7 +413,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Bivouac | Tank (melee) | Home | Burst Seal: foam line that hits every enemy in it; slows | Patch: shield an ally (or yourself) | Bounce: leap in, knocks up enemies where you land |
 | Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Lockdown: lingering zone that slows |
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
-| Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: empowered next attack that resets your attack timer |
+| Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: dash up to 4 m toward the cursor, reset your attack timer and empower your next attack |
 | Epoch | Mage | Home | Second Hand: sets a clock on the first hit | Wind Up: adds time and a chime | Leap Second: blinks clear. Midnight strikes nearby clocks |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
@@ -423,7 +425,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Keel | Warden (melee) | Halcyon | Tow Cable: pull an ally toward you; they take less damage | Brace: shield an ally and yourself | Anchor Drop: delayed knock-up with a slowing shockwave |
 | Kite | Marksman | Drifter | Drone Volley: skillshot that slows | Boost Pack: speed boost | Recoil Blast: knock nearby enemies away |
 | Lumen | Enchanter | Halcyon | Glint: skillshot that slows | Nanite Mend: heal an ally | Halo Field: shield an ally |
-| Monolith | Tank (melee) | Kestrel | Grav Well: pull and slow nearby enemies, then refresh the slow inside the well for 1.5 s | Mass Shell: shield yourself and gain 35% move speed that fades over 2.5 s; the remaining shield bursts | Gravity Hook: fire a 6.5 m line through minions, pulling the first enemy Voyager up to 3 m as you lunge up to 2.5 m toward them |
+| Monolith | Tank (melee) | Kestrel | Grav Well: pull and slow nearby enemies, then refresh the slow inside the well as it follows Monolith for 1.5 s | Mass Shell: shield yourself and gain 35% move speed that fades over 2.5 s; the remaining shield bursts | Gravity Hook: fire a 6.5 m line through minions, pulling the first enemy Voyager up to 3 m as you lunge up to 2.5 m toward them |
 | Null | Assassin (melee) | Drifter | Blink: instant teleport that strikes where you land and shields you | Void Edge: empowered next attack that deals more damage to wounded targets | Fade: speed boost |
 | Rime | Tank (melee) | Drifter | Ice Lance: skillshot that slows | Cryo Field: lingering zone that slows | Frost Shell: shield yourself |
 | Rivet | Fighter (melee) | Kestrel | Rivet Slam: empowered next attack | Shoulder Check: dash in, hits where you land; slows | Second Wind: speed boost |
