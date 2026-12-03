@@ -19,7 +19,11 @@ func _start() -> void:
 	reparent(get_tree().root)
 	# The base teleport's arrival marker is an effect: build effects headless.
 	AbilityFx.force = true
+	# Measure only team-system payments while channels and objectives resolve.
+	var passive_gold := Shop.rules().passive_gold
+	Shop.rules().passive_gold = 0.0
 	await _run()
+	Shop.rules().passive_gold = passive_gold
 	Engine.time_scale = 1.0
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -50,6 +54,14 @@ func _start_match() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames(1)
+	for u in Game.units:
+		if u.is_champion:
+			# Bots can buy income items before their controllers are removed.
+			for slot in Inventory.ITEM_SLOTS:
+				u.inventory.clear_slot(slot)
+			u.inventory.clear_slot(Inventory.WARD_SLOT)
+			u.inventory.notify_changed()
+			u._passive_gold_carry = 0.0
 
 
 func _teleport(c, p: Vector3) -> void:

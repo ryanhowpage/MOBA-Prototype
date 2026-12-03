@@ -70,8 +70,6 @@ var paused := false
 var camera: Camera3D = null
 var world: Node3D = null
 var match_time := 0.0
-## Match time of the next passive gold payout (see _tick_passive_gold).
-var _next_passive_gold := 0.0
 ## Highlights minions your next auto-attack would kill. Off by default (H toggles).
 var last_hit_helper := false
 var game_over := false
@@ -173,7 +171,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not game_over and not paused:
 		match_time += delta
-		_tick_passive_gold()
+		_tick_passive_gold(delta)
 
 
 func reset() -> void:
@@ -187,7 +185,6 @@ func reset() -> void:
 	_visible_cache = [[], [], []]
 	_visible_key = [-1, -1, -1]
 	match_time = 0.0
-	_next_passive_gold = 0.0
 	game_over = false
 	first_blood_taken = false
 	team_count = 2
@@ -470,17 +467,14 @@ func award_last_hit(champ, victim, amount: float, skim := true) -> float:
 ## Passive income: every champion (players and bots, alive or dead) gets
 ## ShopRules.passive_gold each passive_gold_interval seconds. Puppets on an
 ## online client are skipped: the server pays and sends the gold.
-func _tick_passive_gold() -> void:
+func _tick_passive_gold(delta: float) -> void:
 	var r := Shop.rules()
 	if r.passive_gold <= 0.0 or r.passive_gold_interval <= 0.0:
 		return
-	if _next_passive_gold <= 0.0:
-		_next_passive_gold = r.passive_gold_interval
-	while match_time >= _next_passive_gold:
-		_next_passive_gold += r.passive_gold_interval
-		for u in units:
-			if is_instance_valid(u) and u.is_champion and not u.puppet:
-				award_gold(u, r.passive_gold, false)
+	var income := delta * r.passive_gold / r.passive_gold_interval
+	for u in units:
+		if is_instance_valid(u) and u.is_champion and not u.puppet:
+			u.accrue_passive_gold(income)
 
 
 ## Champions who earn an assist on `victim`'s death: enemies of the victim
