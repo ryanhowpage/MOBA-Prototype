@@ -76,7 +76,9 @@ var _team_size := 2
 ## the server's match in progress.
 var _lineup: RichTextLabel
 var _detail: RichTextLabel
+var _start := Button.new()
 var _grid_scroll: ScrollContainer
+var _filter := preload("res://ui/voyager_filter.gd").new()
 var _grid: GridContainer
 var _col: VBoxContainer
 ## Bot pickers stack champion over lane in narrow windows (see _layout()).
@@ -205,6 +207,8 @@ func _build() -> void:
 		sub.add_theme_color_override("font_color", COL_DIM)
 		col.add_child(sub)
 
+	col.add_child(_filter)
+	_filter.changed.connect(_apply_filter)
 	var row := GridContainer.new()
 	row.columns = mini(GRID_COLUMNS, maxi(1, _champions.size()))
 	row.add_theme_constant_override("h_separation", 10)
@@ -301,14 +305,13 @@ func _build() -> void:
 	_lineup.add_theme_font_size_override("bold_font_size", 16)
 	col.add_child(_lineup)
 
-	var start := Button.new()
-	start.text = "Join Match  (Enter)" if online else "Start Match  (Enter)"
-	start.custom_minimum_size = Vector2(260, 48)
-	start.add_theme_font_size_override("font_size", 20)
-	start.focus_mode = Control.FOCUS_NONE
-	start.pressed.connect(_confirm)
+	_start.text = "Join Match  (Enter)" if online else "Start Match  (Enter)"
+	_start.custom_minimum_size = Vector2(260, 48)
+	_start.add_theme_font_size_override("font_size", 20)
+	_start.focus_mode = Control.FOCUS_NONE
+	_start.pressed.connect(_confirm)
 	var start_row := CenterContainer.new()
-	start_row.add_child(start)
+	start_row.add_child(_start)
 	col.add_child(start_row)
 	_hover_card = ChampionHoverCard.new()
 	_hover_card.hint = "Shift + scroll to see each ability"
@@ -427,18 +430,39 @@ func _on_card_input(event: InputEvent, i: int) -> void:
 			_select(i)
 
 
+func _apply_filter() -> void:
+	var first := -1
+	for i in _cards.size():
+		_cards[i].visible = _filter.matches(_champions[i])
+		if first < 0 and _cards[i].visible:
+			first = i
+	_filter.empty.visible = first < 0
+	_start.disabled = first < 0
+	if first >= 0 and not _cards[_selected].visible:
+		_select(first)
+
+
+func _step_visible(step: int) -> void:
+	var shown := []
+	for i in _cards.size():
+		if _cards[i].visible:
+			shown.append(i)
+	if not shown.is_empty():
+		_select(shown[wrapi(shown.find(_selected) + step, 0, shown.size())])
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
 	if k == KEY_LEFT:
-		_select(wrapi(_selected - 1, 0, _champions.size()))
+		_step_visible(-1)
 	elif k == KEY_RIGHT:
-		_select(wrapi(_selected + 1, 0, _champions.size()))
+		_step_visible(1)
 	elif k == KEY_UP:
-		_select(wrapi(_selected - _grid.columns, 0, _champions.size()))
+		_step_visible(-_grid.columns)
 	elif k == KEY_DOWN:
-		_select(wrapi(_selected + _grid.columns, 0, _champions.size()))
+		_step_visible(_grid.columns)
 	elif k == KEY_ENTER or k == KEY_KP_ENTER:
 		_confirm()
 	else:
@@ -649,7 +673,7 @@ func _lane_choices(team: int) -> Dictionary:
 
 
 func _confirm() -> void:
-	if _champions.is_empty():
+	if _champions.is_empty() or not _cards[_selected].visible:
 		return
 	confirmed.emit(_champions[_selected], _team_size)
 

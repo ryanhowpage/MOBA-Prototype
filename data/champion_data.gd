@@ -5,6 +5,7 @@ extends Resource
 
 @export var display_name := "Voyager"
 @export var champion_class := "Marksman"
+@export var secondary_class := ""
 @export var color_tint := Color(1, 1, 1)
 ## The pattern drawn over color_tint on cards and swatches (VoyagerSwatch).
 ## Voyagers whose colors share a hue family must have different marks.
