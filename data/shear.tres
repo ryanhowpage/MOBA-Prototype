@@ -132,7 +132,7 @@ bot_weight = 0.8
 script = ExtResource("t_opt")
 display_name = "Smoldering Cut"
 description = "Finishing Cut also burns its target for 60 damage over 3 s."
-ability_mods = {"W": {"burn_flat": 60.0, "burn_duration": 3.0}}
+ability_mods = {"W": {"burn_flat": 60.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_tier_15"]
