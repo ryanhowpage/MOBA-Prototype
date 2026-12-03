@@ -147,7 +147,7 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			if a.revealed_range > 0.0:
 				s += " Reaches %s m on a revealed enemy Voyager." % _n(a.revealed_range)
 			if a.refund_on_kill > 0.0:
-				s += " Refunds %d%% of the cooldown if it dies within 3 s." % roundi(a.refund_on_kill * 100.0)
+				s += " Refunds %d%% of the cooldown if Corvid kills the target with Reform or within 3 s afterward." % roundi(a.refund_on_kill * 100.0)
 		"flock_strike":
 			s = "After %s s, dashes through the enemy Voyager nearest the cursor within %s m, hitting it for %s damage, then your flock passes through it %d times, %s s apart, for %s damage each." % [_n(a.delay), rng, dmg, a.passes, _n(a.pass_interval), dmg]
 		"mark_step":
