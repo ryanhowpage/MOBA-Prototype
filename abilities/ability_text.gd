@@ -303,6 +303,21 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "For %s s, every attack you make is replayed %s s later for %s%% of its damage." % [dur, _n(a.echo_delay), " / ".join(shares)]
 		"dual_stance":
 			s = "For %s s you are in Day and Night at once: your abilities deal Day's damage and carry Night's control." % dur
+			if _field(a, "self_shield", 0.0) > 0.0:
+				var sh := _ranked(a, "self_shield", "self_shield_per_rank", rank)
+				if _field(a, "self_shield_ap_ratio", 0.0) > 0.0:
+					sh += " + %d%% NRG" % roundi(a.self_shield_ap_ratio * 100.0)
+				s += " On cast, gain a %s shield" % sh
+				if _field(a, "move_speed_pct", 0.0) > 0.0 and _field(a, "buff_duration", 0.0) > 0.0:
+					s += " and +%d%% move speed" % roundi(a.move_speed_pct * 100.0)
+				s += " for %s s." % _n(a.self_shield_duration if a.self_shield_duration > 0.0 else a.duration)
+			var extra := PackedStringArray()
+			if _field(a, "stance_ability_power", 0.0) > 0.0:
+				extra.append("+%s NRG" % _n(a.stance_ability_power))
+			if _field(a, "stance_cdr_pct", 0.0) > 0.0:
+				extra.append("%d%% shorter cooldowns on abilities you cast" % roundi(a.stance_cdr_pct * 100.0))
+			if not extra.is_empty():
+				s += " While it lasts: %s." % ", ".join(extra)
 		"global_sight_cap":
 			s = "Every enemy Voyager, anywhere, sees at most %s m for %s s. Wards, towers and minions still see." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)]
 		"empower":
@@ -666,7 +681,7 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Removes slows.")
 	if _field(a, "self_shield_per_target", 0.0) > 0.0:
 		parts.append("Shields you for %s for each enemy Voyager it hits, for %s s." % [_ranked(a, "self_shield_per_target", "self_shield_per_target_per_rank", 0), _n(maxf(a.duration, 1.0))])
-	if _field(a, "self_shield", 0.0) > 0.0:
+	if _field(a, "self_shield", 0.0) > 0.0 and a.kind != "dual_stance":
 		parts.append("Shields you for %s%s for %s s." % [_ranked(a, "self_shield", "self_shield_per_rank", 0), (" (+%d%% of your bonus health)" % roundi(a.bonus_hp_ratio * 100.0)) if a.bonus_hp_ratio > 0.0 else "", _n(maxf(a.duration, 1.0))])
 	if _field(a, "recast_window", 0.0) > 0.0 and a.kind == "engage_dash":
 		parts.append("Recast within %s s to dash back." % _n(a.recast_window))
@@ -682,7 +697,7 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Heals you for %s%% of its damage to Voyagers." % _n(a.drain_pct * 100.0))
 	if _field(a, "cleanses", false):
 		parts.append("Removes stuns, slows and silences.")
-	if _field(a, "buff_duration", 0.0) > 0.0 and not (a.kind in ["haste", "ally_amplify"]):
+	if _field(a, "buff_duration", 0.0) > 0.0 and not (a.kind in ["haste", "ally_amplify", "dual_stance"]):
 		var buff := PackedStringArray()
 		if a.move_speed_pct > 0.0:
 			buff.append("%d%% move speed%s" % [roundi(a.move_speed_pct * 100.0), " (fading)" if _field(a, "haste_fades", false) else ""])

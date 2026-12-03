@@ -3565,6 +3565,8 @@ func _on_death(killer) -> void:
 	loop_time = 0.0
 	replay_ability = null
 	dual_time = 0.0
+	if timed_stats.erase("solstice_corona"):
+		recalculate_stats()
 	if lens_node != null and is_instance_valid(lens_node):
 		lens_node.consume()
 	lens_node = null
@@ -4151,6 +4153,19 @@ func swap_stance() -> void:
 ## Solstice (kind "dual_stance"): both stances for the ability's duration.
 func start_dual_stance(a: AbilityData) -> void:
 	dual_time = a.duration
+	# Corona: a cast shield, plus NRG and cooldown reduction for the stance.
+	if a.self_shield > 0.0:
+		var amt := a.self_shield + a.self_shield_ap_ratio * ability_power
+		grant_shield(amt, a.self_shield_duration if a.self_shield_duration > 0.0 else a.duration, self)
+		Game.emit_fx("shielded", self, null, {"ability": a, "source": self})
+	var stats := {}
+	if a.stance_ability_power != 0.0:
+		stats["ability_power"] = a.stance_ability_power
+	if a.stance_cdr_pct > 0.0 and a.stance_cdr_pct < 1.0:
+		# Cooldowns divide by (1 + haste/100): this haste cuts them by stance_cdr_pct.
+		stats["ability_haste"] = 100.0 * a.stance_cdr_pct / (1.0 - a.stance_cdr_pct)
+	if not stats.is_empty():
+		add_timed_stats("solstice_corona", stats, a.duration)
 	Game.emit_fx("passive", self, null, {"effect": "dual"})
 
 

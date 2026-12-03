@@ -831,6 +831,12 @@ func _apply_private(me: Dictionary) -> void:
 				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
 			elif c.timed_stats.erase(a.kind):
 				restat = true
+	var corona = me.get("corona", null)
+	if corona is Dictionary and float(corona.get("until", 0.0)) > Game.match_time:
+		restat = restat or not c.timed_stats.has("solstice_corona")
+		c.timed_stats["solstice_corona"] = {"until": float(corona.until), "stats": corona.get("stats", {})}
+	elif c.timed_stats.erase("solstice_corona"):
+		restat = true
 	c.passive_alternate = bool(me.get("chord", false))
 	c.supply_next = int(me.get("crate", 0))
 	var rush: Array = me.get("rush", [0, 0.0])
