@@ -1,0 +1,135 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSyncDiffAndRollback(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]entry{}
+	contents := map[string]string{}
+	for _, tab := range tabs {
+		contents[tab.path+"/index.html"] = tab.label
+	}
+	contents["rework/voyagers.json"] = "new"
+	for name, value := range contents {
+		files[name] = entry{fmt.Sprintf("%x", sha256.Sum256([]byte(value))), int64(len(value))}
+	}
+	m := manifest{strings.Repeat("a", 40), files}
+	corrupt := true
+	var requests []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		if name == "manifest.json" {
+			if r.Header.Get("If-None-Match") == "v2" {
+				w.WriteHeader(304)
+				return
+			}
+			w.Header().Set("ETag", "v2")
+			json.NewEncoder(w).Encode(m)
+			return
+		}
+		requests = append(requests, name)
+		if corrupt {
+			fmt.Fprint(w, "bad")
+		} else {
+			fmt.Fprint(w, contents[name])
+		}
+	}))
+	defer srv.Close()
+	c := cache{root: root, source: srv.URL + "/", client: srv.Client(), current: snapshot{Dir: "copy-initial", ETag: "v1"}}
+	old := filepath.Join(root, c.current.Dir)
+	for name, value := range contents {
+		path := filepath.Join(old, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if name == "rework/voyagers.json" {
+			value = "old"
+		}
+		if err := os.WriteFile(path, []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(old, "obsolete"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := c.syncPages(); changed || err == nil {
+		t.Fatal("accepted incorrect hash")
+	}
+	if c.current.ETag != "v1" {
+		t.Fatal("advanced state after failed sync")
+	}
+	data, err := os.ReadFile(filepath.Join(old, "rework", "voyagers.json"))
+	if err != nil || string(data) != "old" {
+		t.Fatal("lost original copy")
+	}
+	corrupt = false
+	requests = nil
+	if ok, err := c.syncPages(); !ok || err != nil {
+		t.Fatal(err)
+	}
+	if len(requests) != 1 || requests[0] != "rework/voyagers.json" {
+		t.Fatalf("downloads %v", requests)
+	}
+	if _, err = os.Stat(filepath.Join(root, c.current.Dir, "obsolete")); !os.IsNotExist(err) {
+		t.Fatal("retained obsolete page")
+	}
+	if ok, err := c.syncPages(); ok || err != nil {
+		t.Fatal("304", err)
+	}
+}
+
+func TestSendToTemporaryMailbox(t *testing.T) {
+	root := t.TempDir()
+	mailbox := t.TempDir()
+	inbox := filepath.Join(mailbox, "agents", "inbox", "claude")
+	if err := os.MkdirAll(inbox, 0700); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := json.Marshal(config{mailbox})
+	if err := os.WriteFile(filepath.Join(root, "config.json"), cfg, 0600); err != nil {
+		t.Fatal(err)
+	}
+	b := relay{root: root}
+	for i := 0; i < 2; i++ {
+		if i == 1 {
+			if err := os.WriteFile(filepath.Join(mailbox, ".relay-local"), []byte(time.Now().String()), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		req := httptest.NewRequest("POST", "/api/send-to-claude", strings.NewReader(`{"kind":"item-rework","body":"ITEM REWORK\nRelease timing: Two Weeks\nReview this item."}`))
+		response := httptest.NewRecorder()
+		b.send(response, req)
+		expected := "Saved"
+		if i == 1 {
+			expected = "Sent to Claude"
+		}
+		if response.Code != 200 || !strings.HasPrefix(response.Body.String(), expected) {
+			t.Fatal(response.Body.String())
+		}
+	}
+	entries, err := os.ReadDir(inbox)
+	if err != nil || len(entries) != 2 {
+		t.Fatal("missing relay deliveries", err)
+	}
+	for _, e := range entries {
+		data, err := os.ReadFile(filepath.Join(inbox, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		history, err := os.ReadFile(filepath.Join(root, "sent", e.Name()))
+		if err != nil || string(history) != string(data) || !strings.Contains(string(data), "subject: Design request (Two Weeks): Item Rework") {
+			t.Fatal("invalid relay history")
+		}
+	}
+}
