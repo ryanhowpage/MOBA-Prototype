@@ -1,6 +1,7 @@
 """Unit tests for Relay Keeper (no Discord connection). Run from tools/relay_bot:
     python -m unittest discover -s tests
 """
+from contextlib import ExitStack
 import pathlib
 import subprocess
 import sys
@@ -10,7 +11,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 from relay_bot import formatting as fm  # noqa: E402
-from relay_bot.mailbox import Mailbox, scan_ops, scan_outbox  # noqa: E402
+from relay_bot.mailbox import Mailbox, routed_purpose, scan_ops, scan_outbox  # noqa: E402
 from relay_bot.store import Store  # noqa: E402
 
 
@@ -80,6 +81,45 @@ class OutboxTests(unittest.TestCase):
             self.assertEqual([(f.name, c.name if c else None) for f, c in b.attachments],
                              [("20261130-3-x.pdf", "20261130-3-x.pdf.caption"), ("20261130-4-y.png", None)])
 
+    def test_channel_sidecars_bypass_digest_and_status_grouping(self):
+        with tempfile.TemporaryDirectory() as d:
+            outbox = pathlib.Path(d)
+            for name, purpose in [("release.txt", "beta_builds"), ("notice-status.txt", "updates"),
+                                  ("bad.txt", "feedback")]:
+                post = outbox / name
+                post.write_text("DEV: Download")
+                post.with_suffix(".txt.channel").write_text(purpose + "\n")
+            batch = scan_outbox(outbox)
+            self.assertEqual(batch.items, [])
+            self.assertEqual(batch.statuses, [])
+            self.assertEqual([p.name for p, _ in batch.routed], ["bad.txt", "notice-status.txt", "release.txt"])
+            with self.assertRaises(ValueError):
+                routed_purpose(batch.routed[0][1])
+            self.assertEqual([routed_purpose(s) for _, s in batch.routed[1:]], ["updates", "beta_builds"])
+
+    def test_routed_delivery_without_updates_channel(self):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from relay_bot.bot import RelayKeeper
+        with tempfile.TemporaryDirectory() as d:
+            mailbox = Mailbox(d, "")
+            mailbox.outbox.mkdir()
+            body = "DEV: Download the release"
+            for name, purpose in [("release", "beta_builds"), ("bad", "unknown")]:
+                mailbox.write(f"outbox/{name}.txt", body)
+                mailbox.write(f"outbox/{name}.txt.channel", purpose)
+            mailbox.write("outbox/digest.txt", "DEV: Regular update")
+            target = object()
+            bot = SimpleNamespace(mailbox=mailbox, store={}, channel_for={"beta_builds": target}.get,
+                                  send_text=AsyncMock(return_value=["link"]))
+            self.assertEqual(asyncio.run(RelayKeeper.process_outbox(bot)), 2)
+            bot.send_text.assert_awaited_once_with(target, body, ping=False)
+            self.assertEqual([p.name for p in mailbox.outbox.iterdir()], ["digest.txt"])
+            self.assertTrue((mailbox.path / "sent/release.txt.channel").exists())
+            self.assertTrue((mailbox.path / "failed/bad.txt.channel").exists())
+            self.assertIn("channel sidecar", (mailbox.path / "failed/bad.txt.result").read_text())
+
     def test_scheduled_attachment_waits(self):
         import datetime as dt
         with tempfile.TemporaryDirectory() as d:
@@ -133,11 +173,14 @@ class OutboxTests(unittest.TestCase):
 
 class StoreTests(unittest.TestCase):
     def test_round_trip(self):
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, ExitStack() as cleanup:
             s = Store(pathlib.Path(d) / "s.db")
+            cleanup.callback(s._db.close)
             s.set("channel:updates", 42)
             s.set("channel:builds", 7)
-            self.assertEqual(Store(pathlib.Path(d) / "s.db").get("channel:updates"), 42)
+            reopened = Store(pathlib.Path(d) / "s.db")
+            cleanup.callback(reopened._db.close)
+            self.assertEqual(reopened.get("channel:updates"), 42)
             self.assertEqual(s.items("channel:"), {"updates": 42, "builds": 7})
             self.assertIsNone(s.get("missing"))
 
@@ -157,10 +200,11 @@ class ImportTests(unittest.TestCase):
     def test_bot_imports_and_registers_commands(self):
         import os
         os.environ.setdefault("DISCORD_BOT_TOKEN", "x")
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, ExitStack() as cleanup:
             os.environ["RELAY_BOT_DATA"] = d
             from relay_bot import bot as botmod, config
             b = botmod.RelayKeeper(config.load())
+            cleanup.callback(b.store._db.close)
             names = {c.name for c in b.tree.get_commands()}
             self.assertEqual(names, {"download", "patchnotes", "status", "bot", "match"})
 

@@ -7,12 +7,10 @@ import (
 	"golang.org/x/sys/windows"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -62,24 +60,7 @@ func (b *relay) mailbox() (string, error) {
 			return p, nil
 		}
 	}
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-STA", "-Command", `Add-Type -AssemblyName System.Windows.Forms
-$d = New-Object Windows.Forms.FolderBrowserDialog
-$d.Description = 'Choose the relay-mailbox folder'
-if ($d.ShowDialog() -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Write($d.SelectedPath) }`)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	picked, err := cmd.Output()
-	if err != nil {
-		return "", err
-	}
-	dir := strings.TrimSpace(string(picked))
-	if !validMailbox(dir) {
-		return "", fmt.Errorf("choose a relay-mailbox folder containing agents/inbox/claude")
-	}
-	data, err = json.Marshal(config{dir})
-	if err == nil {
-		err = atomicWrite(path, data)
-	}
-	return dir, err
+	return "", errors.New("relay mailbox unavailable")
 }
 
 func publishNew(path string, data []byte) error {
