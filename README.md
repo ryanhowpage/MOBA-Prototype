@@ -428,7 +428,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Rime | Tank (melee) | Drifter | Ice Lance: skillshot that slows | Cryo Field: lingering zone that slows | Frost Shell: shield yourself |
 | Rivet | Fighter (melee) | Kestrel | Rivet Slam: empowered next attack | Shoulder Check: dash in, hits where you land; slows | Second Wind: speed boost |
 | Salvor | Engage (melee) | Drifter | Tow Line: hook that pulls the first enemy hit, or pulls you to a wall it hits first | Hull Patch: shield yourself, reset your attack, and your next attack roots | Magclamp: circle around you that stuns |
-| Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that deals more damage to wounded targets | Cutting Torch Dash: dash |
+| Shear | Fighter (melee) | Kestrel | Spin Cut: circle around you that slows | Finishing Cut: empowered next attack that stuns | Cutting Torch Dash: dash |
 | Vesper | Marksman | Halcyon | Longshot: skillshot | Proximity Mine: delayed circle that slows | Overclock: speed boost |
 | Wane | Mage | Halcyon | Lightless Bolt: skillshot | Umbra Pool: lingering zone that slows | Starfall Step: instant teleport that bursts where you left |
 | Vigil | Fighter (melee) | Halcyon | Close the Gap: dash in, hits where you land; half cooldown back on a hit | Breakwater: empowered next attack | Shard Lash: skillshot that slows |
