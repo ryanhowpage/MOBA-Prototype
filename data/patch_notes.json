@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "Bug fix: talent burns",
+			"notes": [
+				"Fixed: Shear's Molten Spin, Corona's Supernova talent and Flashpoint's Vent Flare talent burned over 6 s instead of the 3 s their tooltips promise. They now deal the same total damage over 3 s."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Balance: Shear",
 			"notes": [
 				"Finishing Cut (W) no longer deals bonus damage based on the target's missing health.",
