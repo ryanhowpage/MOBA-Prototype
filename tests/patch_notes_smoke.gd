@@ -96,6 +96,7 @@ func _run() -> void:
 			sections[row["section"]] = true
 		_check(sections.keys() == ["main"], "the main client shows no DEV notes (%s)" % [sections.keys()])
 		_check(screen.shown[0]["entry"] == main[0], "the newest entry is at the top (#%d)" % int(main[0].get("pr", 0)))
+	_check_day_panels(screen, beta, main)
 	var bar := screen.scroll.get_v_scroll_bar()
 	_check(bar.max_value > screen.scroll.size.y, "the list is longer than the screen and scrolls")
 	screen.scroll.scroll_vertical = 600
@@ -112,6 +113,30 @@ func _run() -> void:
 	_check(not is_instance_valid(screen) or screen.is_queued_for_deletion(), "Esc closes the patch notes")
 	_check(_find_button(menu, "Patch Notes").is_visible_in_tree(), "the menu is back")
 	_finish()
+
+
+func _check_day_panels(screen: PatchNotesScreen, beta: Array, main: Array) -> void:
+	var expected := []
+	for entries in [beta, main]:
+		var days := {}
+		for entry in entries:
+			var date := str(entry.get("date", ""))
+			if not days.has(date):
+				days[date] = ["DEV BUILD"] if is_same(entries, beta) else []
+			var notes: Array = entry.get("notes", [])
+			for note in ([entry["title"]] if notes.is_empty() else notes):
+				days[date].append("•  " + str(note))
+		expected.append_array(days.values())
+	var actual := []
+	for panel in screen.scroll.find_children("*", "PanelContainer", true, false):
+		# Only the day panels in the list (the scroll also holds the _focus highlight).
+		if panel.get_parent().name != "List":
+			continue
+		var rows := []
+		for label in panel.find_children("*", "Label", true, false):
+			rows.append(label.text)
+		actual.append(rows)
+	_check(actual == expected, "one panel per day in each section, with every bullet and tag in order")
 
 
 func _shot(file: String) -> void:
