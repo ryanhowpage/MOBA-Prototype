@@ -119,7 +119,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
  <h2>Summary</h2>
  <p class="empty" id="empty">Fill in the six fields and press Create summary. The text appears here, ready to copy.</p>
  <pre id="out" hidden></pre>
- <div class="row"><button type="button" id="copy" disabled>Copy summary</button></div>
+ <div class="row">
+  <label>Board name <input id="board-name" maxlength="24" disabled></label>
+  <button type="button" id="copy" disabled>Copy summary</button>
+  <button type="button" id="send" hidden disabled>Send To Claude</button>
+  <button type="button" id="add-board" disabled>Add to board</button>
+ </div>
  <p class="status" id="status"></p>
 </section>
 
@@ -172,6 +177,43 @@ const CT={
 const cls=n=>CLASSES.find(c=>c[0]===n);const thm=(c,n)=>(CT[c]||[]).find(t=>t[0]===n);
 function fillTheme(sel,c,ph){const cur=sel.value,list=CT[c]||[];sel.innerHTML=opt("",c?ph:"Choose the class first")+list.map(t=>opt(t[0],t[0])).join("");sel.disabled=!c;if(list.some(t=>t[0]===cur))sel.value=cur}
 const themeDesc=tc=>tc?esc(tc[1])+(tc[2]?`<br><b>Already in DEV:</b> ${esc(tc[2])}`:""):"";
+let proposal=null, sending=false;
+try{$("send").hidden=!(window.parent!==window && window.parent.relayDesignTools)}catch(e){}
+function summaryActions(){
+ for(const id of ["board-name","copy","add-board"])$(id).disabled=!proposal;
+ $("send").disabled=!proposal||sending;
+}
+function boardEntry(){
+ const name=$("board-name").value.trim()||proposal.suggested;
+ return {name,cls:proposal.cls,cls2:proposal.cls2,timing:proposal.timing,
+  note:`From New Voyager form: ${proposal.timing} (${proposal.cls2})`,added:new Date().toISOString()};
+}
+function addToBoard(entry){
+ const key="voyager-board-inbox";
+ try{
+  const inbox=JSON.parse(localStorage.getItem(key)||"[]");
+  const existing=inbox.find(item=>item.name.toLowerCase()===entry.name.toLowerCase());
+  if(existing)Object.assign(existing,entry);
+  else{
+   const slug=entry.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"voyager";
+   inbox.push({...entry,id:`form-${slug}-${Date.now()}`});
+  }
+  localStorage.setItem(key,JSON.stringify(inbox));
+  return "Added to the Release Board.";
+ }catch(e){return "Couldn't add to the Release Board. Check this page's local storage and try again."}
+}
+$("add-board").onclick=()=>{$("status").textContent=addToBoard(boardEntry())};
+$("send").onclick=async()=>{
+ const entry=boardEntry();
+ sending=true;summaryActions();
+ try{
+  const response=await fetch("/api/send-to-claude",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({kind:"new-voyager",subject:document.title,body:$("out").textContent+"\nBoard name: "+entry.name})});
+  const message=await response.text();
+  $("status").textContent=response.ok?message+" "+addToBoard(entry):message;
+ }catch(e){$("status").textContent=e.message}
+ finally{sending=false;summaryActions()}
+};
 const KEY="voyager-form-draft";
 function save(){try{localStorage.setItem(KEY,JSON.stringify({p:$("primary").value,s:$("secondary").value,t:$("theme").value,t2:$("theme2").value,q:$("quirk").value,rt:$("timing").value}))}catch(e){}}
 function sync(){
@@ -208,6 +250,9 @@ $("vf").addEventListener("submit",e=>{
   `Release timing: ${rt}`,
   "",
   "Please start a design thread: turn this into a full kit (name, look, passive, Q/W/E/R with numbers, stats, lore) and send it as a PDF with tables for my approval before anything is built."].join("\n");
+ const suggested=(p+" "+t).slice(0,24).trim();
+ if(!proposal||!$("board-name").value.trim()||$("board-name").value===proposal.suggested)$("board-name").value=suggested;
+ proposal={cls:p,cls2:s,timing:rt,suggested};summaryActions();
  $("out").textContent=text;$("out").hidden=false;$("empty").hidden=true;$("copy").disabled=false;$("status").textContent="";
  const sl=$("slip");sl.classList.remove("fresh");void sl.offsetWidth;sl.classList.add("fresh");
  sl.scrollIntoView({behavior:"smooth",block:"start"});
@@ -218,11 +263,11 @@ $("copy").addEventListener("click",async()=>{
  catch(e){const r=document.createRange();r.selectNodeContents($("out"));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);$("status").textContent="Copy was blocked here, so the text is selected. Press Ctrl+C to copy."}
 });
 $("clear").addEventListener("click",()=>{
- $("vf").reset();$("out").hidden=true;$("out").textContent="";$("empty").hidden=false;$("copy").disabled=true;$("status").textContent="";
+ proposal=null;$("board-name").value="";summaryActions();$("vf").reset();$("out").hidden=true;$("out").textContent="";$("empty").hidden=false;$("copy").disabled=true;$("status").textContent="";
  try{localStorage.removeItem(KEY)}catch(e){}sync();$("primary").focus();
 });
 }
 </script>
-<script src="../bridge.js"></script>
+
 </body>
 </html>

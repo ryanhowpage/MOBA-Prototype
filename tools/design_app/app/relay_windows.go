@@ -24,7 +24,7 @@ type config struct {
 	Mailbox string `json:"relay_mailbox"`
 }
 
-var subjects = map[string]string{"new-item": "New Item", "new-voyager": "New Voyager", "rework": "Voyager Rework", "item-rework": "Item Rework"}
+var subjects = map[string]string{"new-item": "New Item", "new-voyager": "New Voyager", "rework": "Voyager Rework", "item-rework": "Item Rework", "planned-voyager": "Planned Voyager"}
 var timing = regexp.MustCompile(`(?m)^Release timing: (Within The Week|Two Weeks|More Than Two Weeks|Not set)\r?$`)
 var restricted = regexp.MustCompile(`(?i)\b\d{1,3}(\.\d{1,3}){3}\b|gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|\bsk-[a-z0-9_-]{20,}|AIza[0-9a-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+|@(everyone|here)\b|<@!?\d+>`)
 
@@ -117,6 +117,14 @@ func (b *relay) send(w http.ResponseWriter, r *http.Request) {
 	if !ok || len(match) == 0 || restricted.MatchString(req.Body) {
 		http.Error(w, "Check the release timing and remove restricted relay content.", 400)
 		return
+	}
+	if req.Kind == "planned-voyager" {
+		name := strings.TrimSpace(req.Subject)
+		if name == "" || strings.ContainsAny(name, "\r\n") || restricted.MatchString(name) || len([]rune(name)) > 80 {
+			http.Error(w, "Check the planned Voyager name.", 400)
+			return
+		}
+		label += " " + name
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()

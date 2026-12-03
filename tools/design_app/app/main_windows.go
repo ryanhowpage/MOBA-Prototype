@@ -24,7 +24,7 @@ var shell string
 
 type tab struct{ path, label string }
 
-var tabs = []tab{{"board", "Release Board"}, {"roadmap", "Main, DEV And Roadmap"}, {"ledger", "Item Gold Ledger"}, {"item-codex", "DEV Item Codex"}, {"voyager-codex", "DEV Voyager Codex"}, {"build-creator", "Build Creator"}, {"new-item", "New Item Form"}, {"new-voyager", "New Voyager Form"}, {"rework", "Voyager Rework Sheet"}, {"item-rework", "Item Rework Sheet"}}
+var tabs = []tab{{"board", "Release Board"}, {"roadmap", "Main, DEV And Roadmap"}, {"ledger", "Item Gold Ledger"}, {"item-codex", "Item Codex"}, {"voyager-codex", "Voyager Codex"}, {"build-creator", "Build Creator"}, {"new-item", "New Item Form"}, {"new-voyager", "New Voyager Form"}, {"rework", "Voyager Rework Sheet"}, {"item-rework", "Item Rework Sheet"}}
 
 func message(s string, style uint32) int32 {
 	title, _ := windows.UTF16PtrFromString("Relay Design Tools")
@@ -75,6 +75,7 @@ func run() error {
 	defer listener.Close()
 	host := listener.Addr().String()
 	origin := "http://" + host
+	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF1B2633")
 	w := webview.NewWithOptions(webview.WebViewOptions{DataPath: filepath.Join(dir, "webview"), AutoFocus: true, WindowOptions: webview.WindowOptions{Title: "Relay Design Tools", Width: 1400, Height: 900, IconId: 1, Center: true}})
 	if w == nil {
 		if message("Relay Design Tools needs Microsoft Edge WebView2. Open Microsoft’s download page?", windows.MB_YESNO|windows.MB_ICONWARNING) == 6 {
@@ -106,7 +107,7 @@ func run() error {
 		if err != nil {
 			status = "Offline: showing copy from " + copy + ". " + err.Error()
 		}
-		json.NewEncoder(rw).Encode(map[string]any{"changed": changed, "status": status})
+		json.NewEncoder(rw).Encode(map[string]any{"ok": err == nil, "changed": changed, "status": status})
 	})
 	bridge := relay{root: dir}
 	mux.HandleFunc("POST /api/send-to-claude", bridge.send)
