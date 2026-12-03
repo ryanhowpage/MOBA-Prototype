@@ -44,22 +44,33 @@ func _run() -> void:
 	_check(pay > 0.0 and every > 0.0 and reward > 0.0, "it has passive_gold %s, interval %s, completion_gold %s" % [pay, every, reward])
 
 	# Everything below runs without awaiting frames, so nothing else pays gold.
-	Game._next_passive_gold = Game.match_time + 99999.0
 	var me = Game.player
 	var inv: Inventory = me.inventory
 	for i in Inventory.ITEM_SLOTS:
 		inv.slots[i] = null
 	inv.slots[0] = kit
 	inv.quest_gold = 0.0
-	inv._quest_passive_time = 0.0
+	me._passive_gold_carry = 0.0
 	me.gold = 0
 	me.gold_carry = 0.0
 
 	print("\n== Passive gold")
 	_check(is_equal_approx(inv.item_passive_gold(), pay), "item_passive_gold() reports %s" % pay)
-	inv.tick(every - 0.1)
-	_check(me.gold == 0, "nothing before the first interval")
-	inv.tick(0.2)
+	var rules := Shop.rules()
+	var rate := rules.passive_gold / rules.passive_gold_interval + pay / every
+	var first_coin_tick := ceili(60.0 / rate)
+	for tick in range(first_coin_tick - 1):
+		Game._tick_passive_gold(1.0 / 60.0)
+		inv.tick(1.0 / 60.0)
+	_check(me.gold == 0, "the first combined coin is not paid early")
+	Game._tick_passive_gold(1.0 / 60.0)
+	inv.tick(1.0 / 60.0)
+	_check(me.gold == 1, "base and kit accrue at their combined rate")
+	me.gold = 0
+	me._passive_gold_carry = 0.0
+	inv.tick(every / pay)
+	_check(me.gold == 1, "the first item coin arrives before the full interval")
+	inv.tick(every - every / pay)
 	_check(me.gold == int(pay), "%d gold after one interval (has %d)" % [int(pay), me.gold])
 	_check(inv.quest_gold == 0.0, "passive gold doesn't count toward the quest")
 	inv.tick(every * 2.0)
@@ -75,6 +86,7 @@ func _run() -> void:
 	inv.ward = null
 	var goal := kit.param("gold_to_upgrade", 500.0)
 	inv.quest_gold = goal - 1.0
+	me._passive_gold_carry = 0.0
 	me.gold = 0
 	me.gold_carry = 0.0
 	inv._earn_quest_gold(kit, 4.0)
@@ -85,7 +97,6 @@ func _run() -> void:
 	_check(inv.find_effect("utility_quest") == null, "no quest item held afterwards")
 	var keep := inv.ward.param("passive_gold", 0.0) if inv.ward != null else 0.0
 	_check(keep > 0.0 and is_equal_approx(inv.item_passive_gold(), keep), "Relay Beacon keeps paying %s per interval" % keep)
-	inv._quest_passive_time = 0.0
 	var before_beacon: int = me.gold
 	inv.tick(every + 0.1)
 	_check(me.gold == before_beacon + int(keep), "paid %d after an interval with Relay Beacon (got %d)" % [int(keep), me.gold - before_beacon])
