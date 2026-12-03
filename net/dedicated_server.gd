@@ -231,7 +231,8 @@ signal disconnected
 ## 79: Relay cells in props ("cells": position, kind, time left, carrier and its team).
 ## 81: distinguish knockback in the second snapshot status word.
 ## 82: teleport parity lets clients snap even across short blinks.
-const PROTOCOL_VERSION := 82
+## 83: objectives fixes (relay cells and tower ruins state in snapshots).
+const PROTOCOL_VERSION := 83
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1721,7 +1722,7 @@ static func _flags_of(u) -> int:
 		f |= FLAG_BLINDED
 	if u.in_stasis():
 		f |= FLAG_STASIS
-	if u is ScanProbe and u.sight_radius > 0.0:
+	if (u is ScanProbe and u.sight_radius > 0.0) or (u is Tower and u.overload_time > 0.0):
 		f |= FLAG_UNIT_MODE
 	f |= StatusFx.extra_flags(u)
 	if u.is_champion:

@@ -648,10 +648,12 @@ func eliminate_team(t: int, by_team: int) -> void:
 			continue
 		# Its buildings, minions and wards go; so do other teams' minions in the
 		# lanes that lead to it, which have nothing left to push.
-		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward)
+		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon)
 		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
 			gone = true
 		if gone and not u.puppet:
+			if u is Tower and is_instance_valid(u.ruin):
+				u.ruin.on_tower_destroyed(-1)
 			unregister(u)
 			u.queue_free()
 	# Each core still needs both of its core towers down, even the one that

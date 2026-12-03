@@ -275,6 +275,8 @@ func nearest_ruin(p: Vector3, max_dist: float):
 ## G: interact with what's nearest to `champ`. Returns a message for the HUD
 ## ("" when something started).
 func interact(champ) -> String:
+	if not champ.can_start_interaction():
+		return "Cannot interact right now"
 	if champ.carried_cell != null and is_instance_valid(champ.carried_cell):
 		return use_cell(champ)
 	var cell = nearest_cell(champ.global_position, rules.cell_pickup_range + champ.radius)
@@ -322,11 +324,11 @@ func teleport_destinations(team: int) -> Array:
 					best_s = s
 					best = u
 		if best != null:
-			out.append({"pos": _arrival_point(best.global_position, fountain), "label": "%s tower" % l.name})
+			out.append({"pos": _arrival_point(best.global_position, fountain), "target": best, "label": "%s tower" % l.name})
 	for r in held_ruins(team):
-		out.append({"pos": _arrival_point(r.global_position, fountain), "label": "Ruin"})
+		out.append({"pos": _arrival_point(r.global_position, fountain), "target": r.tower, "label": "Ruin"})
 	for b in team_beacons(team):
-		out.append({"pos": _arrival_point(b.global_position, fountain), "label": "Beacon"})
+		out.append({"pos": _arrival_point(b.global_position, fountain), "target": b, "label": "Beacon"})
 	return out
 
 
@@ -371,13 +373,16 @@ func start_teleport(champ, p: Vector3) -> String:
 	if why != "":
 		return why
 	var dest := nearest_destination(champ.team, p)
-	if not champ.start_channel(rules.teleport_channel, "Teleporting", _finish_teleport.bind(champ, dest["pos"]),
+	if not champ.start_channel(rules.teleport_channel, "Teleporting", _finish_teleport.bind(champ, dest["pos"], weakref(dest.target)),
 			"base", dest["pos"]):
 		return "Can't teleport right now"
 	return ""
 
 
-func _finish_teleport(champ, dest: Vector3) -> void:
+func _finish_teleport(champ, dest: Vector3, target: WeakRef) -> void:
+	var anchor = target.get_ref()
+	if not is_instance_valid(anchor) or anchor.is_queued_for_deletion() or not anchor.alive or anchor.team != champ.team:
+		return
 	if not is_instance_valid(champ) or not champ.alive:
 		return
 	Game.emit_fx("recall_depart", champ)
@@ -423,6 +428,8 @@ func _finish_cell_pickup(champ, cell) -> void:
 
 ## G while carrying: use the cell where you stand. Returns "" on success.
 func use_cell(champ) -> String:
+	if not champ.can_start_interaction():
+		return "Cannot use a cell right now"
 	var cell = champ.carried_cell
 	if cell.kind == "signal":
 		if not champ.start_channel(rules.plant_channel, "Planting", _finish_plant.bind(champ, cell)):

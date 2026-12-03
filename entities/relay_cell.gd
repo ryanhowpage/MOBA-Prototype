@@ -69,6 +69,9 @@ func _process(delta: float) -> void:
 		# Hide with a carrier that leaves our sight (until the server's next
 		# word moves it to the minimap only).
 		visible = hidden_carrier_team < 0 and (carrier == null or (is_instance_valid(carrier) and carrier.visible))
+	else:
+		var viewer := Game.viewer_team()
+		visible = Game.viewer_sees_landing(-1, global_position) if carrier == null else (viewer < 0 or Game.can_see(viewer, carrier))
 	var carried := carrier != null or hidden_carrier_team >= 0
 	_orb.position.y = (3.4 if carried else 0.9) + 0.15 * sin(_t * 3.0)
 	_orb.rotation.y = _t * 1.5

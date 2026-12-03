@@ -222,7 +222,7 @@ func _draw() -> void:
 			var cp := to_map(cell.global_position)
 			draw_arc(cp, 8.5, 0.0, TAU, 16, cell.color(), 2.0)
 			draw_circle(cp, 5.0, _team_color(cell.hidden_carrier_team) if Game.is_team(cell.hidden_carrier_team) else Color(0.6, 0.6, 0.6))
-		elif cell.carrier == null:
+		elif cell.carrier == null and Game.viewer_sees_landing(-1, cell.global_position):
 			_diamond(to_map(cell.global_position), 4.0, cell.color())
 	# Jungle camps: a mark per camp kind (ui/camp_icons.gd), filled while up.
 	for camp in Game.map_info.get("camps", []):

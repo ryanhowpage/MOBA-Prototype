@@ -682,6 +682,12 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		StatusFx.apply_extra_flags2(u, flags2)
 		if u.sight_cap_time > 0.0 and _sight_caps.has(r[0]):
 			u.sight_cap = _sight_caps[r[0]]
+		if u is Tower:
+			var overloaded := (flags & DedicatedServer.FLAG_UNIT_MODE) != 0
+			if overloaded and u.overload_time <= 0.0:
+				u.apply_overload(TEAM_RULES.overload_seconds, TEAM_RULES.overload_damage_mult, TEAM_RULES.overload_range_mult)
+			elif not overloaded and u.overload_time > 0.0:
+				u.clear_overload()
 		if u is ScanProbe:
 			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_UNIT_MODE else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0

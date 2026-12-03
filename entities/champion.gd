@@ -1627,8 +1627,13 @@ func cancel_recall() -> void:
 ## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
 ## A teleport passes `teleport` ("base" or "transit") and where it lands
 ## (`dest`), so its animation can play there too.
+func can_start_interaction() -> bool:
+	return alive and not dashing and not knocked and not is_recalling() and not is_channeling() \
+		and not is_stunned() and not in_stasis() and not is_taunted() and not is_silenced()
+
+
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
-	if not alive or dashing or is_recalling() or is_channeling():
+	if not can_start_interaction():
 		return false
 	stop()
 	channel_left = seconds

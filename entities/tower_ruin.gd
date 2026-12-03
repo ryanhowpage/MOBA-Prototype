@@ -77,7 +77,8 @@ func has_tower() -> bool:
 func why_cannot_recapture(champ, free := false) -> String:
 	if has_tower():
 		return "A tower already stands here"
-	if Game.flat_dist(champ.global_position, global_position) > rules.recapture_range + champ.radius:
+	var reach := rules.cell_use_range if free else rules.recapture_range
+	if Game.flat_dist(champ.global_position, global_position) > reach + champ.radius:
 		return "Too far from the ruin"
 	if free:
 		return ""
