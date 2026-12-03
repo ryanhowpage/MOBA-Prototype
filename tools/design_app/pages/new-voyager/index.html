@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Voyager form</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/*
+VOICE: a working tool, calm and exact, with a little flight-deck character.
+IDEA: a boarding manifest for a new crew member, filled in at the dock.
+PICTURE: the form itself, one column, with a live manifest slip that fills as you choose.
+COLOUR and TYPE: cobalt field band, white paper, coral accent; Chakra Petch titles, IBM Plex Sans body.
+LAYOUT: band title, then one column of numbered fields, then the slip with Copy, then the protocol.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f8,#0c0f1a);--card:light-dark(#ffffff,#151a2b);--ink:light-dark(#121624,#e8ebf4);
+--mute:light-dark(#5a6178,#9aa2bb);--line:light-dark(#d9dce6,#2a3150);--band:light-dark(#2340e0,#1a2c9e);
+--bandink:#ffffff;--acc:light-dark(#e2452b,#ff7a5f);--field:light-dark(#fbfbfd,#0f1322);--ok:light-dark(#1d7a4a,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Chakra Petch","IBM Plex Sans",sans-serif}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+header.band{background:var(--band);color:var(--bandink);padding-bottom:clamp(72px,8vw,110px);position:relative;overflow:hidden}
+header svg{position:absolute;right:-40px;top:-30px;width:min(520px,70vw);height:auto;opacity:.22;pointer-events:none}
+header h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05;text-wrap:balance;position:relative}
+header p{margin:10px 0 0;max-width:62ch;opacity:.92;position:relative}
+main{max-width:760px;margin:calc(-1 * clamp(56px,7vw,90px)) auto 0;padding:0 max(4vw,12px) 48px;position:relative}
+form,.slip,.proto{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3.5vw,34px)}
+form{box-shadow:0 18px 40px -24px rgba(10,20,80,.45)}
+.f{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 14px;padding:18px 0;border-top:1px solid var(--line)}
+.f:first-of-type{border-top:0;padding-top:0}
+.num{grid-row:span 3;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--band);color:#fff;font-weight:700;font-size:17px}
+label{font-weight:600;font-size:17px}
+.hint{color:var(--mute);font-size:14px;margin:0}
+select,textarea{width:100%;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
+textarea{resize:vertical;min-height:84px}
+select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.desc{grid-column:2;font-size:14px;color:var(--mute);margin:8px 0 0;min-height:1.5em}
+.desc b{color:var(--ink);font-weight:600}
+.room{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid currentColor;margin-left:6px;white-space:nowrap}
+.room.open{color:var(--ok)}.room.some{color:var(--mute)}.room.busy{color:var(--acc)}
+.count{font-size:13px;color:var(--mute);text-align:right}
+.err{color:var(--acc);font-size:14px;grid-column:2;margin:4px 0 0;display:none}
+.f.bad .err{display:block}.f.bad select,.f.bad textarea{border-color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+button{font:600 16px/1 inherit;font-family:inherit;min-height:46px;padding:0 20px;border-radius:10px;border:1.5px solid var(--band);cursor:pointer;background:transparent;color:var(--ink)}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.slip{margin-top:22px;border-left:6px solid var(--acc)}
+.slip h2,.proto h2{margin:0 0 4px;font-size:24px;line-height:1.1}
+.slip pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 ui-monospace,Consolas,monospace;background:var(--field);border:1px dashed var(--line);border-radius:10px;padding:14px;margin:14px 0 0}
+.slip .empty{color:var(--mute);margin:8px 0 0}
+.status{font-size:14px;color:var(--ok);min-height:1.4em;margin:8px 0 0}
+.proto{margin-top:22px}
+.proto ol{margin:10px 0 0;padding-left:1.3em}.proto li{margin:6px 0}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:600px){.f{grid-template-columns:34px minmax(0,1fr);gap:4px 10px}.num{width:32px;height:32px;font-size:15px}.row button{flex:1 1 auto}}
+@media(prefers-reduced-motion:no-preference){.slip.fresh{animation:pop .45s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:.3}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<header class="band">
+<svg viewBox="0 0 400 400" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2"><circle cx="200" cy="200" r="70"/><circle cx="200" cy="200" r="120" stroke-dasharray="4 10"/><circle cx="200" cy="200" r="175"/><path d="M30 200h340M200 30v340"/></g><circle cx="320" cy="200" r="11" fill="#fff"/><circle cx="200" cy="25" r="8" fill="#fff"/><circle cx="115" cy="115" r="6" fill="#fff"/></svg>
+<h1>New Voyager request</h1>
+<p>Pick two classes, a theme from each class, one quirk and a release timing. Submit to get a summary you can paste into the project chat, where it becomes a full kit proposal.</p>
+</header>
+<main>
+<form id="vf" novalidate>
+ <div class="f" id="f-p"><span class="num">1</span>
+  <label for="primary">Primary class</label>
+  <select id="primary" required></select>
+  <p class="desc" id="d-primary"></p>
+  <p class="err">Choose a primary class.</p>
+ </div>
+ <div class="f" id="f-s"><span class="num">2</span>
+  <label for="secondary">Secondary class</label>
+  <select id="secondary" required></select>
+  <p class="desc" id="d-secondary"></p>
+  <p class="err">Choose a secondary class different from the primary.</p>
+ </div>
+ <div class="f" id="f-t"><span class="num">3</span>
+  <label for="theme">Primary theme</label>
+  <p class="hint">One of three themes for the primary class.</p>
+  <select id="theme" required></select>
+  <p class="desc" id="d-theme"></p>
+  <p class="err">Choose a primary theme.</p>
+ </div>
+ <div class="f" id="f-t2"><span class="num">4</span>
+  <label for="theme2">Secondary theme</label>
+  <p class="hint">One of three themes for the secondary class.</p>
+  <select id="theme2" required></select>
+  <p class="desc" id="d-theme2"></p>
+  <p class="err">Choose a secondary theme.</p>
+ </div>
+ <div class="f" id="f-q"><span class="num">5</span>
+  <label for="quirk">Design quirk</label>
+  <p class="hint">One short sentence: the twist that makes this Voyager unlike anyone else.</p>
+  <textarea id="quirk" maxlength="200" rows="3" placeholder="Example: Every ability costs health instead of mana, and healing refunds cooldowns."></textarea>
+  <p class="count" id="qc">0 / 200</p>
+  <p class="err">Write a short quirk (at least a few words).</p>
+ </div>
+ <div class="f" id="f-rt"><span class="num">6</span>
+  <label for="timing">Release timing</label>
+  <p class="hint">How soon this Voyager should ship.</p>
+  <select id="timing" required><option value="">Choose a release timing</option><option>Within The Week</option><option>Two Weeks</option><option>More Than Two Weeks</option></select>
+  <p class="err">Choose a release timing.</p>
+ </div>
+ <div class="row">
+  <button type="submit" class="go">Create summary</button>
+  <button type="button" id="clear">Clear form</button>
+ </div>
+</form>
+
+<section class="slip" id="slip" aria-live="polite">
+ <h2>Summary</h2>
+ <p class="empty" id="empty">Fill in the six fields and press Create summary. The text appears here, ready to copy.</p>
+ <pre id="out" hidden></pre>
+ <div class="row"><button type="button" id="copy" disabled>Copy summary</button></div>
+ <p class="status" id="status"></p>
+</section>
+
+<section class="proto">
+ <h2>What happens after you paste it</h2>
+ <ol>
+  <li>Paste the summary into the project chat.</li>
+  <li>A design thread turns it into a full kit: name, look, passive, Q/W/E/R with numbers, stats and lore.</li>
+  <li>You get that proposal as a PDF with tables, per the Voyager design rule.</li>
+  <li>Nothing is built until you approve the PDF. Once approved, it follows the new Voyager standard (unique model, abilities, animations, SFX, icons, bot AI, balance pass, online sync) and lands on DEV first.</li>
+ </ol>
+ <p class="note">Class counts and theme examples come from the 57 Voyagers on the DEV build as of 30 Nov 2026. Each class offers three themes; examples name DEV Voyagers that already lean that way.</p>
+</section>
+</main>
+<script>
+{
+const CLASSES=[
+ ["Enchanter",9,"Heals, shields and buffs allies from the back line."],
+ ["Warden",8,"Protects one ally or the backline; peels divers off carries."],
+ ["Tank",7,"Soaks damage, controls the front line, outlasts fights."],
+ ["Mage",7,"Ability damage and area control from range."],
+ ["Fighter",7,"Durable melee damage; wins extended duels."],
+ ["Assassin",7,"Picks off isolated targets with burst and escapes."],
+ ["Marksman",6,"Sustained ranged auto-attack damage that scales late."],
+ ["Engage",6,"Starts fights: dives in and locks down groups."]];
+const THEMES=[
+ ["Zone control","Claims ground with fields, pools and lingering areas the enemy must avoid or pay to cross.","Corona, Bloom, Magnetar, Wane","busy","Crowded"],
+ ["Tether and link","Binds to an ally or enemy; effects flow along the link and snapping it matters.","Ansible, Lodestar, Astronaut, Keel","some","Some room"],
+ ["Summons and pets","Fights through a controlled companion, drones or constructs that act on their own.","Goobler (the Pickler), Corvid's drones","open","Wide open"],
+ ["Terrain shaping","Builds or breaks walls, ramps and cover to change paths and sight lines mid-fight.","Drydock's wall, Meridian's fence","open","Wide open"],
+ ["Mark and execute","Applies marks over time, then cashes them in for a big finisher on low-health targets.","Sable, Corvid, Shear, Null","busy","Crowded"],
+ ["Shield and armor breaking","Hard-counters protection: pops shields, strips resists, punishes defensive buttons.","Spall (resist shred only)","open","Wide open"],
+ ["Stacking scaling","Earns permanent stacks across the match from a skill test, growing into a late threat.","Accretor and Coil (in-fight stacks only)","open","Wide open"],
+ ["Global presence","Affects fights across the map: long-range ults, map-wide sight, teleports or support drops.","Parsec's jump, Astronaut's samples","open","Wide open"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
+const clsOpts=ph=>opt("",ph)+CLASSES.map(c=>opt(c[0],`${c[0]} (${c[1]} in DEV)`)).join("");
+$("primary").innerHTML=clsOpts("Choose a primary class");
+$("secondary").innerHTML=clsOpts("Choose a secondary class");
+const CT={
+ Enchanter:[["Life link","Heals and buffs flow along a tether to one bonded ally; keeping the link alive is the skill test.","Ansible, Lodestar"],["Empowerment","Turns allies into bigger threats: attack speed, ability haste and damage amps instead of raw healing.",""],["Cleanse and ward","Answers crowd control: removes debuffs, grants short immunity windows and punishes the enemy's best combo.",""]],
+ Warden:[["Bodyguard","Redirects or splits damage taken by a protected ally, standing in as a living shield.","Keel"],["Perimeter","Places barriers, fences and repel zones that divers must break through to reach the backline.","Meridian's fence"],["Retaliation","Punishes anyone who hits a protected ally with slows, stuns or reflected damage.",""]],
+ Tank:[["Juggernaut","Builds momentum while moving; becomes unstoppable and hard to peel once rolling.",""],["Damage storage","Banks a share of damage taken and releases it later as a shockwave, heal or shield.",""],["Taunt and provoke","Forces enemies to attack or chase it, pulling focus away from fragile allies.",""]],
+ Mage:[["Zone control","Claims ground with fields, pools and lingering areas the enemy must avoid or pay to cross.","Corona, Bloom, Magnetar, Wane"],["Summons and constructs","Fights through drones, turrets or a companion that act on their own.","Goobler (the Pickler), Corvid's drones"],["Artillery","Very long-range skill shots and siege spells that punish enemies from off-screen.",""]],
+ Fighter:[["Stacking scaling","Earns permanent stacks across the match from a skill test, growing into a late threat.","Accretor and Coil (in-fight stacks only)"],["Drain sustain","Heals off every hit and ability; wins long trades by out-sustaining the opponent.",""],["Stance switching","Swaps between two modes (for example offense and defense) that change every ability.",""]],
+ Assassin:[["Stealth and ambush","Vanishes, repositions unseen and opens fights with a guaranteed first strike.",""],["Mark and execute","Applies marks over time, then cashes them in for a big finisher on low-health targets.","Sable, Corvid, Shear, Null"],["Shield and armor breaking","Hard-counters protection: pops shields, strips resists, punishes defensive buttons.","Spall (resist shred only)"]],
+ Marksman:[["Kiting","Moves while shooting; dashes and speed boosts reward perfect spacing.",""],["Siege pressure","Bonus damage to towers and structures; pushes lanes fast and forces rotations.",""],["Ammo rhythm","Fires from a limited magazine; reload timing and the last shot in the clip matter.",""]],
+ Engage:[["Pull and displace","Hooks, knockbacks and pulls that drag enemies out of position into the team.",""],["Global presence","Joins fights across the map: long-range ults, teleports, map-wide drops.","Parsec's jump, Astronaut's samples"],["Terrain shaping","Builds or breaks walls, ramps and cover to trap groups and change paths mid-fight.","Drydock's wall, Meridian's fence"]]};
+const cls=n=>CLASSES.find(c=>c[0]===n);const thm=(c,n)=>(CT[c]||[]).find(t=>t[0]===n);
+function fillTheme(sel,c,ph){const cur=sel.value,list=CT[c]||[];sel.innerHTML=opt("",c?ph:"Choose the class first")+list.map(t=>opt(t[0],t[0])).join("");sel.disabled=!c;if(list.some(t=>t[0]===cur))sel.value=cur}
+const themeDesc=tc=>tc?esc(tc[1])+(tc[2]?`<br><b>Already in DEV:</b> ${esc(tc[2])}`:""):"";
+const KEY="voyager-form-draft";
+function save(){try{localStorage.setItem(KEY,JSON.stringify({p:$("primary").value,s:$("secondary").value,t:$("theme").value,t2:$("theme2").value,q:$("quirk").value,rt:$("timing").value}))}catch(e){}}
+function sync(){
+ const p=$("primary").value,s=$("secondary").value,t=$("theme").value;
+ for(const o of $("secondary").options)o.disabled=!!o.value&&o.value===p;
+ if(s&&s===p)$("secondary").value="";
+ const s2=$("secondary").value;
+ fillTheme($("theme"),p,"Choose a primary theme");fillTheme($("theme2"),s2,"Choose a secondary theme");
+ const pc=cls(p),sc=cls(s2);
+ $("d-primary").textContent=pc?pc[2]:"";
+ $("d-secondary").textContent=sc?sc[2]:"";
+ $("d-theme").innerHTML=themeDesc(thm(p,$("theme").value));
+ $("d-theme2").innerHTML=themeDesc(thm(s2,$("theme2").value));
+ $("qc").textContent=`${$("quirk").value.length} / 200`;
+ for(const id of["f-p","f-s","f-t","f-t2","f-q","f-rt"])$(id).classList.remove("bad");
+ save();
+}
+try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d){$("primary").value=d.p||"";$("secondary").value=d.s||"";fillTheme($("theme"),$("primary").value,"");fillTheme($("theme2"),$("secondary").value,"");$("theme").value=d.t||"";$("theme2").value=d.t2||"";$("quirk").value=d.q||"";$("timing").value=d.rt||""}}catch(e){}
+sync();
+for(const id of["primary","secondary","theme","theme2","quirk","timing"])$(id).addEventListener("input",sync);
+$("vf").addEventListener("submit",e=>{
+ e.preventDefault();
+ const p=$("primary").value,s=$("secondary").value,t=$("theme").value,t2=$("theme2").value,q=$("quirk").value.trim().replace(/\s+/g," ");
+ const bad=[];if(!p)bad.push("f-p");if(!s||s===p)bad.push("f-s");if(!t)bad.push("f-t");if(!t2)bad.push("f-t2");if(q.split(" ").filter(Boolean).length<3)bad.push("f-q");const rt=$("timing").value;if(!rt)bad.push("f-rt");
+ bad.forEach(id=>$(id).classList.add("bad"));
+ if(bad.length){$(bad[0]).querySelector("select,textarea").focus();return}
+ const tc=thm(p,t),tc2=thm(s,t2);
+ const text=["NEW VOYAGER REQUEST",
+  `Primary class: ${p}`,
+  `Secondary class: ${s}`,
+  `Primary theme (${p}): ${t} (${tc[1]})`,
+  `Secondary theme (${s}): ${t2} (${tc2[1]})`,
+  `Design quirk: ${q}`,
+  `Release timing: ${rt}`,
+  "",
+  "Please start a design thread: turn this into a full kit (name, look, passive, Q/W/E/R with numbers, stats, lore) and send it as a PDF with tables for my approval before anything is built."].join("\n");
+ $("out").textContent=text;$("out").hidden=false;$("empty").hidden=true;$("copy").disabled=false;$("status").textContent="";
+ const sl=$("slip");sl.classList.remove("fresh");void sl.offsetWidth;sl.classList.add("fresh");
+ sl.scrollIntoView({behavior:"smooth",block:"start"});
+});
+$("copy").addEventListener("click",async()=>{
+ const text=$("out").textContent;
+ try{await navigator.clipboard.writeText(text);$("status").textContent="Copied. Paste it into the project chat."}
+ catch(e){const r=document.createRange();r.selectNodeContents($("out"));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);$("status").textContent="Copy was blocked here, so the text is selected. Press Ctrl+C to copy."}
+});
+$("clear").addEventListener("click",()=>{
+ $("vf").reset();$("out").hidden=true;$("out").textContent="";$("empty").hidden=false;$("copy").disabled=true;$("status").textContent="";
+ try{localStorage.removeItem(KEY)}catch(e){}sync();$("primary").focus();
+});
+}
+</script>
+<script src="../bridge.js"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+name: Relay Design Tools
+on:
+  push:
+    branches: [beta/nebula-touched]
+    paths:
+      - 'data/**'
+      - 'items/item_data.gd'
+      - 'README.md'
+      - 'tools/design_app/**'
+      - '.github/workflows/design-app-pages.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: design-app-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/beta/nebula-touched'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: beta/nebula-touched
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/design_app/app/go.mod
+          cache-dependency-path: tools/design_app/app/go.sum
+      - name: Generate pages
+        run: python tools/design_app/gen/build_pages.py tools/design_app/app/seed
+      - name: Test and build Windows app
+        working-directory: tools/design_app/app
+        env:
+          CGO_ENABLED: '0'
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -trimpath -ldflags '-H windowsgui -s -w' -o RelayDesignTools.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RelayDesignTools
+          path: tools/design_app/app/RelayDesignTools.exe
+      - name: Publish generated pages
+        shell: bash
+        run: |
+          set -eu
+          cd tools/design_app/app/seed
+          git init --initial-branch=design-app-pages
+          git config core.autocrlf false
+          git add -f .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Generated DEV design pages"
+          cd "$GITHUB_WORKSPACE"
+          git fetch ./tools/design_app/app/seed refs/heads/design-app-pages
+          git push --force origin FETCH_HEAD:refs/heads/design-app-pages
