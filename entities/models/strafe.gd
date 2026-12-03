@@ -226,9 +226,9 @@ func _pose(delta: float) -> void:
 	_mag_r.position = Vector3(0, -0.08, -0.03)
 	_mag_l.position = Vector3(0, -0.08, -0.03)
 	var run := minf(stride_scale, 1.0)
-	var still := 1.0 - run
-	# Low jog: hips down, knees soft, both guns held out in front.
-	hips.position.y -= 0.07 * run
+	var still := idle_weight()
+	# Lower the upper body while keeping the planted boot grounded.
+	torso.position.y = -0.07 * run
 	var bob := gait_wave() * 0.05
 	arm_r.rotation = Vector3(lerpf(-0.55, -1.25, run) + bob, 0.0, lerpf(-0.12, 0.08, run))
 	arm_l.rotation = Vector3(lerpf(-0.25, -1.25, run) - bob, 0.0, lerpf(0.14, -0.08, run))

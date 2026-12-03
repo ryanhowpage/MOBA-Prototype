@@ -137,7 +137,7 @@ func _pose(delta: float) -> void:
 	_body.position = Vector3(0, 0.58 + sin(time * 17.0) * 0.012 * move_blend, 0)
 	_body.rotation = Vector3(-move_blend * 0.05 + attack_kick * 0.1 - windup_blend * 0.08, 0, 0)
 	_blade.rotation.x = -windup_blend * 0.5 + attack_kick * 0.4
-	head.rotation = Vector3(0, sin(time * 0.9) * 0.5 * (1.0 - move_blend), 0)
+	head.rotation = Vector3(0, sin(time * 0.9) * 0.5 * idle_weight(), 0)
 	_mast.scale.y = 1.0
 	_panel.rotation.x = sin(time * 0.3) * 0.08
 	_winch.rotation.x = 0.0

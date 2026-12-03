@@ -272,7 +272,7 @@ func _pressurized() -> bool:
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
-	var still := 1.0 - minf(stride_scale, 1.0)
+	var still := idle_weight()
 	var breath := sin(time * TAU / BREATH_TIME)
 	_sag = move_toward(_sag, 0.0 if _pressurized() else 1.0, delta * 3.0)
 	if _hop_t >= 0.0:
@@ -286,7 +286,7 @@ func _pose(delta: float) -> void:
 
 	# Springy walk: an extra bounce off each step and a little pad jiggle.
 	var bounce := absf(sin(gait_phase)) * minf(stride_scale, 1.2)
-	hips.position.y += bounce * 0.045 + breath * 0.01 * still
+	torso.position.y = bounce * 0.045 + breath * 0.01 * still
 	hips.scale = Vector3.ONE
 	# Breathing lifts the shoulders and the chest swells.
 	torso.rotation.x += -breath * 0.02 * still + _sag * 0.12

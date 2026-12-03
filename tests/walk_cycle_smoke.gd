@@ -32,6 +32,8 @@ func _ready() -> void:
 		for speed in SPEEDS:
 			_walk(n, data, speed)
 		_stop(n, data)
+		if n in ["accretor", "capcom", "bivouac", "coil"]:
+			_cast_and_revive(n, data)
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -40,6 +42,15 @@ func _spawn(data: ChampionData) -> ChampionModel:
 	var m := ChampionModel.create(data, Color(0.3, 0.55, 1.0))
 	add_child(m)
 	return m
+
+
+func _legs(m: ChampionModel, n: String) -> Array:
+	match n:
+		"bulkhead", "monolith":
+			return m.get("_legs")
+		"beepis", "regolith":
+			return [m.get("_leg_l"), m.get("_leg_r")]
+	return [m.leg_l, m.leg_r] if m.leg_l != null else []
 
 
 ## Slides the model along +Z at `speed` and measures how far the planted
@@ -52,32 +63,50 @@ func _walk(n: String, data: ChampionData, speed: float) -> void:
 	var last_sign := 0.0
 	var prev_foot := Vector3.INF
 	var prev_planted: Node3D = null
+	var legs := _legs(m, n)
+	var max_ground_error := 0.0
+	var roll_start := 0.0
 	var frames := int(3.0 / DT)
 	for i in frames:
 		m.position.z += speed * DT
 		m.update_state(DT, speed, speed, false, false)
-		if i < int(1.0 / DT) or m.leg_l == null:
+		if n == "rover" and i == int(1.0 / DT) - 1:
+			roll_start = m.get("_roll")
+		if i < int(1.0 / DT) or legs.is_empty():
 			continue
 		var s := signf(sin(m.gait_phase))
 		if s != last_sign and last_sign != 0.0:
 			steps += 1
 		last_sign = s
 		# The planted foot is the one not lifted.
-		var planted: Node3D = m.leg_l if m.leg_l.position.y <= m.leg_r.position.y else m.leg_r
+		var planted: Node3D = legs[0] if legs[0].position.y <= legs[1].position.y else legs[1]
 		var foot := planted.global_transform * Vector3(0, -m.hip_height, 0)
+		max_ground_error = maxf(max_ground_error, absf(foot.y))
 		if planted == prev_planted and prev_foot != Vector3.INF:
 			slip += Vector2(foot.x - prev_foot.x, foot.z - prev_foot.z).length()
 			walked += speed * DT
 		prev_foot = foot
 		prev_planted = planted
-	if m.leg_l != null:
+	if not legs.is_empty():
+		if n in ["bulkhead", "monolith", "regolith", "strafe", "bivouac"]:
+			_check(max_ground_error < 0.025, "%s keeps the planted sole at ground height" % n)
 		var ratio := slip / maxf(walked, 0.001)
-		_check(ratio <= MAX_SLIP, "%s at %.1f m/s keeps the planted foot still (slip %.0f%% of distance)" % [n, speed, ratio * 100.0])
+		var allowed_slip := MAX_SLIP if m.leg_l != null else MAX_SLIP + 1.0 - 1.0 / m.step_scale
+		_check(ratio <= allowed_slip, "%s at %.1f m/s keeps the planted foot still (slip %.0f%% of distance)" % [n, speed, ratio * 100.0])
 		if is_equal_approx(speed, 3.8):
 			var cadence := steps / 2.0
 			_check(cadence >= MIN_CADENCE and cadence <= MAX_CADENCE, "%s at a normal walk takes %.1f steps a second" % [n, cadence])
+	elif n == "rover":
+		var wheels: Array = m.get("_wheels")
+		var roll: float = m.get("_roll")
+		_check(absf((roll - roll_start) * 0.25 - speed * 2.0) < 0.02, "Rover rolls the distance traveled")
+		for wheel: Node3D in wheels:
+			_check(wheel.basis.is_equal_approx(Basis(Vector3.RIGHT, roll)), "Rover drives each wheel")
+	elif n in ["chorus", "lumen"]:
+		var body: Node3D = m.get("_mast" if n == "chorus" else "_drone")
+		_check(body.rotation.x > 0.03, "%s leans into hovering movement" % n)
 	else:
-		_check(m.stride_scale > 0.3 and m.gait_phase != 0.0, "%s's legs move at %.1f m/s" % [n, speed])
+		_check(false, "%s needs a walk rig check" % n)
 	m.free()
 
 
@@ -87,16 +116,42 @@ func _stop(n: String, data: ChampionData) -> void:
 	for i in int(1.3 / DT):
 		m.position.z += 3.8 * DT
 		m.update_state(DT, 3.8, 3.8, false, false)
-	for i in int(0.5 / DT):
-		m.update_state(DT, 0.0, 3.8, false, false)
 	var phase := m.gait_phase
-	for i in int(0.3 / DT):
+	for i in int(0.8 / DT):
 		m.update_state(DT, 0.0, 3.8, false, false)
 	_check(is_equal_approx(phase, m.gait_phase), "%s stops stepping when it stops moving" % n)
 	_check(m.stride_scale < 0.05, "%s's stride settles to nothing when standing (%.2f)" % [n, m.stride_scale])
-	if m.leg_l != null:
-		var off := maxf(absf(m.leg_l.rotation.x), absf(m.leg_r.rotation.x))
+	var legs := _legs(m, n)
+	if n in ["chorus", "lumen"]:
+		var body: Node3D = m.get("_mast" if n == "chorus" else "_drone")
+		_check(absf(body.rotation.x) <= 0.021, "%s settles from its hover lean" % n)
+	elif n == "rover":
+		var previous_roll: float = m.get("_roll")
+		m.update_state(DT, 0.0, 3.8, false, false)
+		_check(is_equal_approx(previous_roll, m.get("_roll")), "Rover stops turning its wheels")
+	if not legs.is_empty():
+		var off := maxf(absf(legs[0].rotation.x), absf(legs[1].rotation.x))
 		_check(off < 0.05 or n == "vesper", "%s's legs settle under the body (%.2f rad off)" % [n, off])
+	m.free()
+
+
+func _cast_and_revive(n: String, data: ChampionData) -> void:
+	var m := _spawn(data)
+	m.cast_key = "E" if n == "accretor" else "R"
+	m.on_cast("test")
+	m.update_state(DT, 0.0, 3.8, false, false)
+	m.on_death()
+	m.update_state(ChampionModel.DEATH_TIME, 3.8, 3.8, true, true)
+	m.on_revive()
+	_check(m.cast_key.is_empty() and m.cast_pulse == 0.0 and not m.stunned, "%s revives clear of cast and stun poses" % n)
+	_check(absf(m.leg_l.rotation.z) < 0.01 and absf(m.leg_r.rotation.z) < 0.01, "%s straightens its legs after revival" % n)
+	m.cast_key = "E" if n == "accretor" else "R"
+	m.on_cast("test")
+	for i in 60:
+		m.update_state(DT, 3.8, 3.8, true, false)
+	_check(absf(m.leg_l.rotation.x - m.leg_pose(0.0).x) < 0.01, "%s resumes walking after casting" % n)
+	if n == "capcom":
+		_check(m.arm_r.rotation.x < -0.5, "Capcom can wind up after casting")
 	m.free()
 
 

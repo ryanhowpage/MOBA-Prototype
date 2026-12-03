@@ -222,7 +222,7 @@ func _pose(delta: float) -> void:
 
 	# Idle: every few seconds she lifts the left glove and checks the watch
 	# on its back; between looks the right fingers tap the core on the beat.
-	var still := 1.0 - minf(stride_scale, 1.0)
+	var still := idle_weight()
 	var look_cycle := fposmod(time, 7.0)
 	var look := ease01((look_cycle - 4.6) / 0.35) * (1.0 - ease01((look_cycle - 6.2) / 0.35)) * still
 	_arm(arm_l, Vector3(-1.35, 0.5, -0.45), look)

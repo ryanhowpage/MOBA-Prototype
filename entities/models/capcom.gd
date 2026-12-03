@@ -94,13 +94,13 @@ func on_cast(kind: String) -> void:
 func _pose(delta: float) -> void:
 	_cast_age += delta
 	pose_humanoid()
-	var still := 1.0 - minf(stride_scale, 1.0)
+	var still := idle_weight()
 	# Idle: tablet held up in front, a glance at it now and then, the boom mic adjusted.
 	arm_l.rotation = Vector3(-1.05 + sin(time * 1.3) * 0.04, 0, 0.25)
 	head.rotation = Vector3(0.18 * still * (0.5 + 0.5 * sin(time * 0.7)), sin(time * 0.5) * 0.25 * still, 0)
 	_tablet_glow.emission_energy_multiplier = 1.4 + 0.4 * sin(time * 5.0) + cast_pulse * 2.0
 	_antenna.rotation = Vector3(-move_blend * 0.35 + sin(time * 3.0) * 0.05, 0, sin(time * 2.0) * 0.04)
-	_dish_arm.rotation.y = sin(time * 0.6) * 0.6
+	_dish_arm.rotation.y = sin(time * 0.6) * 0.6 * still
 	_boom.rotation.y = 0.0
 	_dish.rotation.x = 0.0
 	# Basic attack: a flick of the tablet and a point with the right hand.

@@ -200,6 +200,11 @@ func gait_hip(leg_len := -1.0) -> float:
 	return length * cos(planted)
 
 
+## Amount of the standing idle flourish to show.
+func idle_weight() -> float:
+	return 0.0 if stunned else 1.0 - minf(stride_scale, 1.0)
+
+
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
 	time += delta
@@ -225,6 +230,9 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		attack_kick = 0.0
 		windup_blend = 0.0
 	_pose(delta)
+	if stunned and hips != null and head != null:
+		head.rotation.x += 0.24
+		torso.rotation.x += 0.08
 	if not dying and cast_pulse > 0.0 and ability_anims.has(cast_key):
 		_ability_pose(str(ability_anims[cast_key]))
 	if dying:
@@ -409,7 +417,7 @@ func humanoid(o := {}) -> void:
 ## _pose(), then override the joints a champion holds differently.
 func pose_humanoid() -> void:
 	step = gait_wave()
-	var still := 1.0 - minf(stride_scale, 1.0)
+	var still := idle_weight()
 	var breath := sin(time * 2.2) * still
 	var l := leg_pose(0.0)
 	var r := leg_pose(PI)

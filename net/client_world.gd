@@ -736,7 +736,8 @@ func _push_sample(id: int, tick: int, pos: Vector3) -> void:
 			arr.clear()
 		else:
 			var interval := DedicatedServer.RECORD_EVERY if net != null and net.replaying else 1
-			if tick - last[0] > interval:
+			# Short gaps can be continuous sub-quantum movement.
+			if tick - last[0] > 3 * interval:
 				arr.append([tick - interval, last[1]])
 	arr.append([tick, pos])
 	while arr.size() > 24:
