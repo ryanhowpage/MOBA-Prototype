@@ -52,6 +52,7 @@ var _status: Label
 var _bans: RichTextLabel
 var _teams_row: HBoxContainer
 var _team_boxes: Array = []
+var _filter := preload("res://ui/voyager_filter.gd").new()
 var _grid: GridContainer
 var _cards := {}
 var _detail: RichTextLabel
@@ -140,7 +141,7 @@ func _update_hover() -> void:
 	if _scroll.is_visible_in_tree() and _scroll.get_global_rect().has_point(mouse):
 		for path in _cards:
 			var card: PanelContainer = _cards[path]
-			if card.mouse_filter != Control.MOUSE_FILTER_IGNORE and card.get_global_rect().has_point(mouse):
+			if card.visible and card.mouse_filter != Control.MOUSE_FILTER_IGNORE and card.get_global_rect().has_point(mouse):
 				at = path
 				break
 	if at == _hover:
@@ -259,6 +260,8 @@ func _build() -> void:
 		_teams_row.add_child(_team_boxes[i + 1].panel)
 
 	var scroll := ScrollContainer.new()
+	mid.add_child(_filter)
+	_filter.changed.connect(_apply_filter)
 	_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -433,6 +436,7 @@ func _make_card(d: ChampionData) -> PanelContainer:
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.gui_input.connect(_on_card_input.bind(d.resource_path))
+	card.focus_entered.connect(_focus_card.bind(d.resource_path))
 	# No tooltip: the hover card (ChampionHoverCard) shows the description.
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
@@ -459,6 +463,26 @@ func _button(text: String, cb: Callable) -> Button:
 
 
 # ------------------------------------------------------------ actions
+
+func _apply_filter() -> void:
+	var count := 0
+	for d in _champions:
+		var card: Control = _cards[d.resource_path]
+		card.visible = _filter.matches(d)
+		if card.visible:
+			count += 1
+	_filter.empty.visible = count == 0
+	if _selected != "" and not _cards[_selected].visible:
+		_selected = ""
+		_refresh()
+
+
+func _focus_card(path: String) -> void:
+	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path:
+		_selected = path
+		net.send_hover(path)
+		_refresh()
+
 
 func _on_card_input(event: InputEvent, path: String) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
@@ -632,6 +656,7 @@ func _refresh() -> void:
 	_draw_settings()
 	_draw_comp()
 	_grid.get_parent().get_parent().visible = drafting
+	_filter.visible = drafting
 	_detail.visible = drafting
 	var watching := net.spectating
 	_spell_picker.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
@@ -791,6 +816,7 @@ func _draw_cards() -> void:
 		card.add_theme_stylebox_override("panel", sb)
 		card.modulate = Color(1, 1, 1, 0.3) if gone else Color.WHITE
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE if gone else Control.MOUSE_FILTER_STOP
+		card.focus_mode = Control.FOCUS_NONE if gone or net.spectating else Control.FOCUS_ALL
 
 
 func _draw_detail() -> void:
