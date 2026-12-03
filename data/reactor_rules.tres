@@ -11,6 +11,7 @@ capture_seconds = 20.0
 decay_per_second = 1.5
 reform_seconds = 180.0
 gold_each = 150
+gold_per_sec = 3.0
 pool_gold = 150
 waves = 3
 minion_hp_mult = 1.35

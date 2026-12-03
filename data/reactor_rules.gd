@@ -31,6 +31,8 @@ extends Resource
 @export_group("Reward")
 ## Gold paid to every champion of the capturing team (not skimmed into the pool).
 @export var gold_each := 150
+## Personal income per second from capture until reform.
+@export var gold_per_sec := 0.0
 ## Gold added to the capturing team's pool.
 @export var pool_gold := 150
 ## The capturing team's next minion waves (every lane) come out stronger.

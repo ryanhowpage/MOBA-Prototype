@@ -120,10 +120,28 @@ func _run() -> void:
 	_check(r.charge.all(func(c): return c == 0.0), "every team's charge resets")
 
 	print("\n== Reforms")
+	var wallets := {}
+	for team in Game.teams():
+		var roster := _champs(team)
+		_check(roster.size() == 3, "three Voyagers on team %d" % team)
+		for c in roster:
+			wallets[c] = c.gold
+	var pools := Game.pool.gold.duplicate()
+	for step in 1439:
+		Game.match_time += 0.125
+		r.tick(0.125)
+		if step == 7:
+			for c in champs:
+				_check(c.gold == wallets[c] + 3, "captor earns 3 gold in the first second")
+	# The last step straddles reform by half a second.
+	Game.match_time += 0.625
+	r.tick(0.625)
+	Game.match_time += 1.0
 	r.tick(1.0)
-	_check(r.state == "reforming" and r.opens_in() > rules.reform_seconds - 5.0, "it stays down while reforming")
-	Game.match_time = r.opens_at + 0.1
-	r.tick(0.01)
+	for c in wallets:
+		var expected := 540 if c.team == Game.TEAM_BLUE else 0
+		_check(c.gold == wallets[c] + expected, "team %d Voyager earns %d ongoing gold" % [c.team, expected])
+	_check(Game.pool.gold == pools, "ongoing income bypasses all three pools")
 	_check(r.state == "ready", "it opens again %d s after the capture" % int(rules.reform_seconds))
 
 	print("\n== Online state")
@@ -137,4 +155,21 @@ func _run() -> void:
 	var c0: float = copy.charge[0]
 	copy.tick(5.0)
 	_check(copy.charge[0] == c0, "the client copy never simulates")
+	# Mirror a fresh capture while the client ticks independently.
+	_place(ts, [Game.TEAM_GREEN])
+	r.tick(rules.capture_seconds)
+	copy.apply_state(r.state_dict())
+	var green: Champion = _champs(Game.TEAM_GREEN)[0]
+	var balance := green.gold
+	copy.tick(5.0)
+	_check(green.gold == balance, "client never pays capture income")
+	Game.eliminated.append(Game.TEAM_GREEN)
+	Game.match_time += 1.0
+	r.tick(1.0)
+	_check(green.gold == balance, "an eliminated holder stops earning immediately")
+	Game.eliminated.erase(Game.TEAM_GREEN)
+	r.state = "closed"
+	Game.match_time += 1.0
+	r.tick(1.0)
+	_check(green.gold == balance, "resetting the Reactor ends capture income")
 	copy.queue_free()
