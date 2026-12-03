@@ -129,6 +129,9 @@ func _check_day_panels(screen: PatchNotesScreen, beta: Array, main: Array) -> vo
 		expected.append_array(days.values())
 	var actual := []
 	for panel in screen.scroll.find_children("*", "PanelContainer", true, false):
+		# Only the day panels in the list (the scroll also holds the _focus highlight).
+		if panel.get_parent().name != "List":
+			continue
 		var rows := []
 		for label in panel.find_children("*", "Label", true, false):
 			rows.append(label.text)
