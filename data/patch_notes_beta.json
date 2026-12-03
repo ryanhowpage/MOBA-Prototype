@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-03","title":"Coil","notes":["Coil: Charged Fist (E) now dashes up to 4 m toward the cursor before empowering his next attack. Cooldown 8 to 9 s."]},
 		{"date":"2026-12-03","title":"Voyager cards","notes":["Voyager cards, the codex, scoreboard and level tooltip now show Melee or Ranged beside the class."]},
 		{"date": "2026-12-03", "title": "Bug fix: talent burns", "notes": ["Fixed: Shear's Molten Spin, Corona's Supernova talent and Flashpoint's Vent Flare talent burned over 6 s instead of the 3 s their tooltips promise. They now deal the same total damage over 3 s."]},
 		{"date": "2026-12-03", "title": "Balance: Shear", "notes": ["Finishing Cut (W) no longer deals bonus damage based on the target's missing health.", "Base Kinetic lowered from 64 to 59.", "Base health lowered from 640 to 620.", "Spin Cut (Q) base damage lowered from 60 to 55.", "Finishing Cut (W) base damage lowered from 50 to 46.", "Molten Breach (R) base damage lowered from 160 to 147, and its burning seam from 35 to 32 damage per second.", "Level 15 talent Execution is now Smoldering Cut: Finishing Cut burns its target for 60 damage over 3 s instead of dealing missing-health damage."]},

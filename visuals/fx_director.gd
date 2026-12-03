@@ -195,7 +195,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		elif kind == "knocked_up":
 			ev["dur"] = a.stun_duration
 		# A shield that also dashes the caster to its target (Keel's Brace).
-		if kind == "cast" and a.get("dash_to_ally") == true:
+		if kind == "cast" and (a.get("dash_to_ally") == true or (a is AbilityData and a.empower_dash_distance > 0.0)):
 			ev["dash"] = true
 		# A heal that cleanses (Broadcast) and a buff with bonus resists
 		# (Halo Field, Last Line) draw extra layers. Additive keys.

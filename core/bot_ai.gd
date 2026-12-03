@@ -1743,7 +1743,11 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if (hp_ratio < 0.65 and dist < 8.0) or (enemy.is_champion and enemy.attack_target == champ and dist < 6.0):
 					return champ.cast(k, champ.global_position)
 			"empower":
-				if champ.in_attack_range(enemy):
+				if a.empower_dash_distance > 0.0:
+					var landing: Vector3 = champ.global_position.move_toward(enemy.global_position, a.empower_dash_distance)
+					if dist <= a.empower_dash_distance + champ.attack_range + enemy.radius and not _in_enemy_tower_range(landing, 0.0):
+						return champ.cast(k, enemy.global_position)
+				elif champ.in_attack_range(enemy):
 					return champ.cast(k, enemy.global_position)
 			"hook":
 				if a.hook_lunge > 0.0 and not enemy.is_champion:
