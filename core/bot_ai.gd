@@ -82,6 +82,10 @@ var _danger_pos := Vector3.ZERO
 var _careful_until := -1.0
 ## While following a push call: how far along its lane the target structure stands.
 var _push_s := -INF
+var _recovering := false
+var _outnumbered_until := -INF
+var _started_recall := false
+var _recall_opponent: Unit
 ## True once it picked its Voyager's build path (Champion.build_path).
 var _build_picked := false
 ## What its last decision was ("last_hit", "trade", "retreat"...), for the
@@ -98,6 +102,10 @@ func _physics_process(delta: float) -> void:
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		return
 	if not champ.alive:
+		_recovering = false
+		_started_recall = false
+		_outnumbered_until = -INF
+		_recall_opponent = null
 		_try_revive()
 		# Shop while waiting to respawn, like players can.
 		_decide -= delta
@@ -148,12 +156,21 @@ func _think_common() -> bool:
 		enemy = _pick_enemy()
 		_try_item_actives(champ.hp / champ.max_hp)
 		_try_consumables()
-	if champ.is_recalling() and (_recall_threatened() or _minions_on_recall()):
-		# An enemy Voyager is walking up on its recall: damage doesn't stop
-		# the recall, so it would die standing there.
-		note = "retreat"
-		_retreat()
+	# A hit can cancel the channel between two bot decisions.
+	var recalling: bool = champ.is_recalling()
+	if (recalling or _started_recall) and not champ.at_fountain() and _recall_threatened():
+		champ.cancel_recall()
+		_started_recall = false
+		if _can_defend_recall():
+			_recall_opponent = enemy
+			note = "fight"
+			_fight(enemy, champ.hp / champ.max_hp)
+		else:
+			_recall_opponent = null
+			note = "retreat"
+			_retreat()
 		return true
+	_started_recall = recalling
 	if champ.is_recalling() or champ.is_channeling() or champ.dashing:
 		note = "recall" if champ.is_recalling() else "cast"
 		return true
@@ -186,15 +203,12 @@ func _think_common() -> bool:
 		note = "dodge_splash"
 		return true
 
-	# Low health: back off, then recall when no one is close. Winning a
-	# fight against a lower enemy, it stays in a little longer.
-	if hp_ratio < _retreat_hp(hp_ratio) and not _can_finish():
-		if _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) < _recall_clear_dist():
-			note = "retreat"
-			_retreat()
-		elif not champ.at_fountain():
-			note = "recall_low"
-			_recall_when_clear()
+	if is_instance_valid(_recall_opponent) and enemy == _recall_opponent and _can_defend_recall():
+		note = "fight"
+		_fight(enemy, hp_ratio)
+		return true
+	_recall_opponent = null
+	if _try_disengage(hp_ratio):
 		return true
 	if _try_attack_dome():
 		return true
@@ -211,7 +225,10 @@ func _think_common() -> bool:
 	# Go shopping once the next item on the build is affordable and it is safe.
 	if not champ.at_fountain() and _wants_to_shop():
 		note = "recall_shop"
-		_recall_when_clear()
+		if _minions_on_recall():
+			_back_off()
+		else:
+			_recall_when_clear()
 		return true
 
 	# An enemy ward its team can see (a sweep found it): break it when no
@@ -717,6 +734,8 @@ func _try_consumables() -> bool:
 
 
 func _wants_to_shop() -> bool:
+	if champ.carried_cell != null:
+		return false
 	var target := Shop.next_build_target(champ)
 	if target == null:
 		return false
@@ -747,7 +766,12 @@ func _pick_enemy():
 		if d > awareness_range:
 			continue
 		var reach: float = champ.attack_range + champ.radius + e.radius
-		var score: float = tune.target_kill_weight * _time_to_kill(e) + tune.target_distance_weight * maxf(0.0, d - reach)
+		# Effective HP favors squishier targets. In reach, also prioritize
+		# a wounded Voyager without discounting the cost of a tower dive.
+		var kill_time := _time_to_kill(e)
+		if d <= reach:
+			kill_time *= clampf(e.hp / e.max_hp, 0.0, 1.0)
+		var score: float = tune.target_kill_weight * kill_time + tune.target_distance_weight * maxf(0.0, d - reach)
 		for u in allies:
 			if u.attack_target == e:
 				score -= tune.target_focus_bonus
@@ -998,7 +1022,7 @@ func _arena_think(hp_ratio: float) -> void:
 	var ts = Game.team_systems
 	if ts == null:
 		return
-	if hp_ratio < 0.25 or ts.beast == null or not is_instance_valid(ts.beast):
+	if _needs_retreat(hp_ratio) or ts.beast == null or not is_instance_valid(ts.beast):
 		var exit: Vector3 = ts.arena.spawn_point(champ.team)
 		if ts.near_arena_exit(champ):
 			ts.use_gate(champ)
@@ -1392,13 +1416,39 @@ func _tower_hold() -> Vector3:
 	return Game.clamp_to_map(p + l.normal_at(l.progress(p)) * hold_z)
 
 
-## Starts its recall, or first walks back down its lane while enemy minions
-## stand close enough to keep hitting it (tune.recall_minion_clear).
-func _recall_when_clear() -> void:
-	if _minions_on_recall():
-		_back_off()
+## Stay committed across small HP fluctuations and enemies crossing vision range.
+func _needs_retreat(hp_ratio: float) -> bool:
+	if hp_ratio < tune.retreat_hp:
+		_recovering = true
+	elif hp_ratio >= tune.retreat_hp + 0.1:
+		_recovering = false
+	if _numbers_advantage_at(champ.global_position) < 0:
+		_outnumbered_until = Game.match_time + 1.0
+	return _recovering or Game.match_time < _outnumbered_until
+
+
+func _try_disengage(hp_ratio: float) -> bool:
+	if not _needs_retreat(hp_ratio) or champ.at_fountain():
+		return false
+	if champ.carried_cell != null and not _recall_threatened():
+		return false
+	if _recovering:
+		_recall_when_clear()
 	else:
+		note = "retreat"
+		_retreat()
+	return true
+
+
+## Use the same safety check for healing, shopping and objective recalls.
+func _recall_when_clear() -> void:
+	if champ.carried_cell != null or _recall_threatened():
+		note = "retreat"
+		_retreat()
+	else:
+		note = "recall"
 		champ.start_recall()
+		_started_recall = champ.is_recalling()
 
 
 ## True if an enemy minion stands within tune.recall_minion_clear of it.
@@ -1406,13 +1456,24 @@ func _minions_on_recall() -> bool:
 	return tune.recall_minion_clear > 0.0 and _enemy_minions_near(champ.global_position, tune.recall_minion_clear) > 0
 
 
-## True while it recalls with a visible enemy Voyager close enough to hit it
-## soon and no tower of its own covering it.
+func _can_defend_recall() -> bool:
+	return _enemy_valid() and champ.in_attack_range(enemy) and _tower_on_me() == null \
+			and not _in_enemy_tower_range(champ.global_position, champ.radius) \
+			and not _in_enemy_tower_range(enemy.global_position, champ.radius) \
+			and (_can_finish() or _wants_fight(enemy, tune.stay_odds))
+
+
 func _recall_threatened() -> bool:
-	if _recall_clear_dist() <= 9.0:
-		return false
+	if Game.match_time - champ.last_hit_taken_at < 1.0 or _minions_on_recall():
+		return true
+	var clear_dist := _recall_clear_dist()
 	for e in _visible_enemies():
-		if e.is_champion and Game.flat_dist(champ.global_position, e.global_position) <= e.attack_range + e.radius + champ.radius + 3.0:
+		if e.attack_target == champ:
+			return true
+		var d := Game.flat_dist(champ.global_position, e.global_position)
+		if (e.is_champion or e is Tower) and d <= e.attack_range + e.radius + champ.radius:
+			return true
+		if e.is_champion and d <= clear_dist:
 			return true
 	return false
 
@@ -1671,6 +1732,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 			if _try_summit(k, a, hp_ratio):
 				return true
 			continue
+		if a.is_ultimate() and not enemy.is_champion:
+			continue
 		match a.kind:
 			"slide_step":
 				if Game.match_time - champ.strafe_voyager_hit < 1.0:
@@ -1714,15 +1777,9 @@ func _try_abilities(hp_ratio: float) -> bool:
 						return champ.cast(k, champ.global_position)
 					continue
 				if a.magnetized_only:
-					# Ferrite's Slam: only for magnetized enemy Voyagers in reach
-					# (or a crowd of magnetized minions).
-					var champs := 0
-					var caught := Magnetize.magnetized_near(champ, champ.global_position, a.radius - 0.5)
-					for u in caught:
+					for u in Magnetize.magnetized_near(champ, champ.global_position, a.radius - 0.5):
 						if u.is_champion:
-							champs += 1
-					if champs >= 1 or caught.size() >= 4:
-						return champ.cast(k, champ.global_position)
+							return champ.cast(k, champ.global_position)
 					continue
 				if a.cast_range <= 0.0 and a.stun_duration > 0.0 and a.self_shield > 0.0:
 					# A stun slam on itself (Coil's Polar Slam): save it for an
@@ -1739,7 +1796,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 					return champ.cast(k, _predict(a.delay * 0.8))
 			"engage_dash":
 				# Go in only when healthy, not outnumbered, and the target isn't under its tower.
-				if dist <= a.cast_range and dist > 2.0 and hp_ratio > 0.5 and _numbers_advantage() >= 0:
+				if dist <= a.cast_range and dist > 2.0 and hp_ratio > 0.5 and _numbers_advantage() >= 0 \
+						and not _in_enemy_tower_range(enemy.global_position, 0.5):
 					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
 			"shield":
 				# When hurt, or when an enemy Voyager is trading hits with it.
@@ -1816,9 +1874,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if dist <= a.cast_range + enemy.radius - 0.2:
 					return champ.cast(k, enemy.global_position)
 			"wave":
-				# A slow front: lead the target, and save an ultimate for a Voyager
-				# (or two or more enemies it can roll through).
-				if dist <= a.cast_range - 1.0 and (enemy.is_champion or a.key != "R" or _enemies_near(enemy.global_position, a.width * 0.5) >= 3):
+				# Lead the target along the wave's travel time.
+				if dist <= a.cast_range - 1.0:
 					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
 			"corridor":
 				# Chase down a low enemy out of reach when its team is ahead.
@@ -1892,7 +1949,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 					if e.is_champion:
 						best = maxi(best, n)
 						finish = finish or e.hp < e.max_hp * 0.3
-				if best >= 3 or (best >= 1 and finish) or marks >= 5:
+				if best >= 1 and (best >= 3 or finish or marks >= 5):
 					return champ.cast(k, champ.global_position)
 			"rail_slide":
 				# Ferrite's Rail Slide: engage a magnetized enemy when not outnumbered.
@@ -3228,15 +3285,6 @@ func _bounty_weight(e) -> float:
 	return clampf(float(e.bounty) / top, 0.0, 1.0) if top > 0 else 0.0
 
 
-## The health share below which it backs off: lower while it is winning a
-## fight against an enemy who has less health left than it does.
-func _retreat_hp(hp_ratio: float) -> float:
-	if _enemy_valid() and enemy.is_champion and enemy.hp / enemy.max_hp < hp_ratio \
-			and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament >= tune.stay_odds:
-		return tune.retreat_hp_winning
-	return tune.retreat_hp
-
-
 ## About how much damage it deals to `e` in `seconds`: attacks plus every
 ## ready damaging ability once, with crits at their average.
 func _burst(e, seconds: float) -> float:
@@ -3429,7 +3477,7 @@ func _try_objective(hp_ratio: float) -> bool:
 		return false
 	# Too hurt to walk a long way into a fight: heal first.
 	if hp_ratio < tune.squad_min_hp and d > 25.0 and not champ.at_fountain():
-		champ.start_recall()
+		_recall_when_clear()
 		return true
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
 		return false
@@ -3650,6 +3698,8 @@ func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
+		if a.is_ultimate():
+			continue
 		if a.kind in ["dash", "blink", "slip"] and champ.can_cast(k):
 			if champ.data.passive != null and champ.data.passive.effect == "clock":
 				if _enemy_valid() and _leap_away(enemy):
