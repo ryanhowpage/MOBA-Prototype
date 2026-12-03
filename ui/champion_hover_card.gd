@@ -101,8 +101,8 @@ func show_for(data: ChampionData, anchor: Rect2) -> void:
 		preview.show_champion(data)
 		_name.text = data.display_name
 		_new_row.visible = NewContent.is_new_voyager(data)
-		_class.text = "%s · %s" % [data.champion_class, data.faction] if data.title == "" \
-			else "%s · %s · %s" % [data.title.capitalize(), data.champion_class, data.faction]
+		_class.text = "%s · %s" % [data.class_and_style(), data.faction] if data.title == "" \
+			else "%s · %s · %s" % [data.title.capitalize(), data.class_and_style(), data.faction]
 		_blurb.text = data.description
 		var sb := DarkRelay.panel_style(Color(data.color_tint, 0.9), 2)
 		sb.bg_color = DarkRelay.HULL.darkened(0.25)
