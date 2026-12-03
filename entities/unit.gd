@@ -313,6 +313,7 @@ var _route_age := 0.0
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
+var _clear_version := -1
 var _rock_clear_radius := -1.0
 
 
@@ -339,7 +340,7 @@ func _process(delta: float) -> void:
 		_simulate(delta)
 		# Landing from a dash, blink or knockback inside a rock, or past the
 		# map's edge (Game.map_bounds; The Spire has no rocks): step back out.
-		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null or not Game.map_bounds.is_empty()) and get("dashing") != true:
+		if alive and not is_structure and move_speed > 0.0 and not knocked and get("dashing") != true:
 			_push_out_of_rocks()
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither.
@@ -463,12 +464,13 @@ func _simulate(delta: float) -> void:
 ## while they fight.
 func _push_out_of_rocks() -> void:
 	var p := global_position
-	if p == _rock_clear_at and radius == _rock_clear_radius:
+	if p == _rock_clear_at and radius == _rock_clear_radius and _clear_version == Game.walk_obstacle_version:
 		return
 	var out := Game.push_out_of_rocks(p, radius)
 	if out == p:
 		_rock_clear_at = p
 		_rock_clear_radius = radius
+		_clear_version = Game.walk_obstacle_version
 	else:
 		global_position = out
 

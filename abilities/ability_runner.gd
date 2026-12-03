@@ -745,7 +745,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var steps := ceili(dist / 0.1)
 				for i in range(1, steps + 1):
 					var next := Game.clamp_near(origin, origin + dir * (dist * i / steps))
-					if Game.flat_dist(Game.push_out_of_rocks(next, caster.radius, dest), next) > 0.001:
+					if Game.flat_dist(Game.push_out_of_rocks(next, caster.radius, dest, false), next) > 0.001:
 						break
 					dest = next
 				caster.start_dash(dest, a.speed, func(): _apply_empower(caster, a))
@@ -1264,7 +1264,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				# Recoil: always the full distance, away from the cursor.
 				bdir = -dir
 				dist = a.cast_range
-			var dest := Game.clamp_near(origin, origin + bdir * dist)
+			var dest := Game.push_out_of_rocks(Game.clamp_near(origin, origin + bdir * dist), caster.radius, origin)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
 			caster.global_position = Vector3(dest.x, origin.y, dest.z)
@@ -2082,7 +2082,7 @@ static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int)
 	if away.length() < 0.05:
 		away = Vector3(sin(t.rotation.y), 0.0, cos(t.rotation.y)) * -1.0
 	var dest: Vector3 = t.global_position + away.normalized() * (t.radius + caster.radius + 0.3)
-	dest = Game.clamp_near(t.global_position, dest)
+	dest = Game.push_out_of_rocks(Game.clamp_near(t.global_position, dest), caster.radius, caster.global_position)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	caster.dashing = false

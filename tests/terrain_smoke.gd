@@ -48,6 +48,13 @@ func _inside_rock(p: Vector3, radius: float) -> bool:
 	return false
 
 
+func _inside_tower(p: Vector3, radius: float) -> bool:
+	for unit in Game.units:
+		if unit is Tower and unit.alive and Game.flat_dist(p, unit.global_position) < unit.radius + radius - 0.05:
+			return true
+	return false
+
+
 func _inside_wall(p: Vector3, radius: float) -> bool:
 	if Game.walls == null:
 		return false
@@ -90,6 +97,19 @@ func _run() -> void:
 	else:
 		await _rocks(layout, me)
 	await _walls(layout, me)
+	# Cross an allied tower head-on with the same movement routine used by bots.
+	for unit in Game.units:
+		if unit is Tower and unit.team == me.team:
+			var center: Vector3 = unit.global_position
+			var goal := center + Vector3(3, 0, 0)
+			me.global_position = center - Vector3(3, 0, 0)
+			var closest := INF
+			for tick in 300:
+				me._move_toward(goal, 1.0 / 60.0)
+				closest = minf(closest, Game.flat_dist(me.global_position, center))
+			_check(closest >= unit.radius + me.radius - 0.01, "walking never crosses the tower footprint")
+			_check(Game.flat_dist(me.global_position, goal) < 0.2, "the bot movement path reaches the far side of a tower")
+			break
 
 	print("\n== Bot match on the terrain")
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
@@ -109,7 +129,7 @@ func _run() -> void:
 		for u in Game.units:
 			if not is_instance_valid(u) or not u.alive or u.is_structure or u.move_speed <= 0.0:
 				continue
-			if _inside_rock(u.global_position, u.radius) or _inside_wall(u.global_position, u.radius):
+			if _inside_rock(u.global_position, u.radius) or _inside_wall(u.global_position, u.radius) or _inside_tower(u.global_position, u.radius):
 				inside += 1
 				if inside <= 3:
 					print("  %s inside at %s" % [u.unit_name, u.global_position])
@@ -117,7 +137,7 @@ func _run() -> void:
 				continue
 			var id: int = u.get_instance_id()
 			# Stuck: pressed against a rock and not moving for 10 s while not fighting.
-			var near := _inside_rock(u.global_position, u.radius + 0.15) or _inside_wall(u.global_position, u.radius + 0.15)
+			var near := _inside_rock(u.global_position, u.radius + 0.15) or _inside_wall(u.global_position, u.radius + 0.15) or _inside_tower(u.global_position, u.radius + 0.15)
 			if last.has(id) and Game.flat_dist(last[id], u.global_position) < 0.2 and near and u.attack_target == null and u.move_target != null:
 				still[id] = still.get(id, 0) + 1
 				if still[id] >= 5:

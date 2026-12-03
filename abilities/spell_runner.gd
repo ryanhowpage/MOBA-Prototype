@@ -200,6 +200,4 @@ static func arrival_spot(caster, dest) -> Vector3:
 		home = Vector3(1, 0, 0)
 	var spot: Vector3 = dest.global_position + home.normalized() * (dest.radius + caster.radius + 0.8)
 	spot = Game.clamp_to_map(spot)
-	if not Game.obstacles.is_empty():
-		spot = Game.push_out_of_rocks(spot, caster.radius)
-	return spot
+	return Game.push_out_of_rocks(spot, caster.radius)

@@ -286,7 +286,7 @@ static func _hits_wall(p: Vector3, r: float) -> bool:
 	var clamped: Vector3 = Game.clamp_to_map(flat)
 	if Game.flat_dist(clamped, flat) > 0.01 or absf(p.x) >= Game.map_half.x - r or absf(p.z) >= Game.map_half.y - r:
 		return true
-	return Game.flat_dist(Game.push_out_of_rocks(flat, r), flat) > 0.01
+	return Game.flat_dist(Game.push_out_of_rocks(flat, r, null, false), flat) > 0.01
 
 
 func _pin(first, second) -> void:
