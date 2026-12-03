@@ -1,4 +1,5 @@
 """Build the offline seed and the raw-CDN distribution into a new directory."""
+import argparse
 import datetime
 import hashlib
 import html
@@ -37,8 +38,27 @@ def item_rows():
     return rows
 
 
-def build(out):
+def copy_live_codices(out, live_ref):
+    data = re.compile(r'<script id="data" type="application/json">.*?</script>', re.S)
+    for page in ("item-codex", "voyager-codex"):
+        relative = Path(page, "index.html")
+        dev = (out / relative).read_text(encoding="utf-8")
+        source = live_ref / "tools/design_app/pages" / relative if live_ref else None
+        live = source.read_text(encoding="utf-8") if source and source.is_file() else dev
+        # Older LIVE pages have the same data format but predate the channel selector.
+        if 'src="../codex-channel.js"' not in live:
+            payload = data.search(live)
+            if payload is None:
+                raise ValueError(f"Missing codex data in {source}")
+            live = data.sub(lambda _: payload.group(), dev, count=1)
+        destination = out / "live" / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(live.replace('src="../codex-channel.js"', 'src="../../codex-channel.js"'), encoding="utf-8")
+
+
+def build(out, live_ref=None):
     shutil.copytree(APP / "pages", out)
+    copy_live_codices(out, live_ref)
     subprocess.run([sys.executable, APP / "gen/rework_build_data.py", ROOT,
                     out / "rework/voyagers.json"], check=True)
     subprocess.run([sys.executable, APP / "gen/item_rework_data.py", ROOT,
@@ -60,4 +80,8 @@ def build(out):
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--live-ref", type=Path)
+    args = parser.parse_args()
+    build(args.out, args.live_ref)

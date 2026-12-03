@@ -24,7 +24,7 @@ var shell string
 
 type tab struct{ path, label string }
 
-var tabs = []tab{{"board", "Release Board"}, {"roadmap", "Main, DEV And Roadmap"}, {"ledger", "Item Gold Ledger"}, {"item-codex", "DEV Item Codex"}, {"voyager-codex", "DEV Voyager Codex"}, {"build-creator", "Build Creator"}, {"new-item", "New Item Form"}, {"new-voyager", "New Voyager Form"}, {"rework", "Voyager Rework Sheet"}, {"item-rework", "Item Rework Sheet"}}
+var tabs = []tab{{"board", "Release Board"}, {"roadmap", "Main, DEV And Roadmap"}, {"ledger", "Item Gold Ledger"}, {"item-codex", "Item Codex"}, {"voyager-codex", "Voyager Codex"}, {"build-creator", "Build Creator"}, {"new-item", "New Item Form"}, {"new-voyager", "New Voyager Form"}, {"rework", "Voyager Rework Sheet"}, {"item-rework", "Item Rework Sheet"}}
 
 func message(s string, style uint32) int32 {
 	title, _ := windows.UTF16PtrFromString("Relay Design Tools")
