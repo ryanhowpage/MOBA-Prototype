@@ -157,8 +157,8 @@ func walk_stride() -> float:
 ## length hip_height swinging stride * stride_scale either side of straight
 ## down. Models with odd legs can override it.
 func step_length() -> float:
-	var swing := walk_stride() * clampf(stride_scale, 0.35, 1.3)
-	return maxf(2.0 * hip_height * sin(swing) * step_scale, 0.12)
+	var swing := walk_stride() * minf(stride_scale, 1.3)
+	return maxf(2.0 * hip_height * sin(swing) * step_scale, 0.0001)
 
 
 ## -1..1 walk cycle, for arm swings and sways: sin of the gait phase, scaled
@@ -201,22 +201,25 @@ func gait_hip(leg_len := -1.0) -> float:
 
 
 ## Called by the champion every frame with its current state.
-func update_state(delta: float, speed: float, max_speed: float, is_winding: bool, is_stunned: bool) -> void:
+func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
 	time += delta
-	# Smooth the measured speed: online it comes from puppet positions and
-	# jitters frame to frame. Drop to zero fast once really stopped.
-	gait_speed = lerpf(gait_speed, maxf(speed, 0.0), 1.0 - exp(-delta * 12.0))
-	if speed <= 0.01 and gait_speed < 0.2:
-		gait_speed = move_toward(gait_speed, 0.0, delta * 4.0)
-	var target_move := clampf(speed / maxf(max_speed, 0.1), 0.0, 1.0)
-	move_blend = move_toward(move_blend, target_move, delta * 6.0)
-	stride_scale = sqrt(clampf(gait_speed / WALK_REF_SPEED, 0.0, 1.3))
-	gait_phase = fmod(gait_phase + PI * gait_speed * delta / step_length(), TAU)
-	winding_up = is_winding
+	# Smooth pose amplitude online, but advance the feet only by measured travel.
+	if dying or is_stunned:
+		reset_gait()
+	else:
+		var rate := 32.0 if speed <= 0.01 else 12.0
+		gait_speed = lerpf(gait_speed, maxf(speed, 0.0), 1.0 - exp(-delta * rate))
+		if speed <= 0.01 and gait_speed < 0.01:
+			gait_speed = 0.0
+		move_blend = clampf(gait_speed / WALK_REF_SPEED, 0.0, 1.0)
+		stride_scale = sqrt(clampf(gait_speed / WALK_REF_SPEED, 0.0, 1.3))
+		if speed > 0.01:
+			gait_phase = fmod(gait_phase + PI * speed * delta / step_length(), TAU)
+	winding_up = is_winding and not dying
 	windup_blend = move_toward(windup_blend, 1.0 if is_winding else 0.0, delta * (8.0 if is_winding else 5.0))
 	attack_kick = move_toward(attack_kick, 0.0, delta * 4.0)
 	cast_pulse = move_toward(cast_pulse, 0.0, delta * 2.2)
-	stunned = is_stunned
+	stunned = is_stunned and not dying
 	if dying:
 		cast_pulse = 0.0
 		attack_kick = 0.0
@@ -229,6 +232,12 @@ func update_state(delta: float, speed: float, max_speed: float, is_winding: bool
 		_death_pose(death_t)
 		_death_extra(death_t)
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
+
+
+func reset_gait() -> void:
+	gait_speed = 0.0
+	move_blend = 0.0
+	stride_scale = 0.0
 
 
 ## The auto-attack just released (the shot left or the hit landed).
@@ -249,6 +258,7 @@ func on_death() -> void:
 	if dying:
 		return
 	dying = true
+	reset_gait()
 	death_t = 0.0
 	_death_glow.clear()
 	for m in _glow_materials(self) + [mat_core, mat_tint, mat_team]:
@@ -262,6 +272,15 @@ func on_revive() -> void:
 		return
 	_fade_glow(1.0)
 	dying = false
+	reset_gait()
+	gait_phase = 0.0
+	cast_key = ""
+	cast_kind = ""
+	cast_pulse = 0.0
+	attack_kick = 0.0
+	winding_up = false
+	windup_blend = 0.0
+	stunned = false
 	death_t = 0.0
 	position = Vector3.ZERO
 	rotation = Vector3.ZERO
@@ -399,6 +418,7 @@ func pose_humanoid() -> void:
 	hips.position.y = gait_hip() + breath * 0.012
 	# Weight shifts over the planted foot.
 	hips.position.x = cos(gait_phase) * 0.02 * minf(stride_scale, 1.0)
+	hips.position.z = 0.0
 	hips.rotation = Vector3(0.0, step * 0.06, 0.0)
 	head.rotation = Vector3.ZERO
 	leg_l.rotation = Vector3(l.x, 0.0, 0.0)

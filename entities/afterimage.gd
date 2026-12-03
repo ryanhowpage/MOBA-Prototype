@@ -100,7 +100,7 @@ static func swap(owner) -> bool:
 	var there: Vector3 = img.global_position
 	Game.emit_fx("passive", owner, null, {"target": img, "effect": "image_swap"})
 	owner.dashing = false
-	owner.global_position = Vector3(there.x, here.y, there.z)
+	owner.teleport_to(Vector3(there.x, here.y, there.z))
 	owner._last_pos = owner.global_position
 	owner.move_target = null
 	img.global_position = Vector3(here.x, 0.0, here.z)

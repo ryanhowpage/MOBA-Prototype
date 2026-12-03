@@ -342,7 +342,7 @@ func _pose(delta: float) -> void:
 			_hand_panel.visible = t < 0.42
 			_mallet.visible = false
 	# Bounce: crouch, puff up, hop, squash on landing.
-	if _hop_t >= 0.0:
+	if _hop_t >= 0.0 and not dying:
 		var e := _hop_t
 		var crouch := ease01(e / HOP_CROUCH) * (1.0 - ease01((e - HOP_CROUCH) / 0.06))
 		var air_t := clampf((e - HOP_CROUCH) / HOP_AIR, 0.0, 1.0)
