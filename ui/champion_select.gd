@@ -404,7 +404,7 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 
 	var name_label := DarkRelay.label(d.display_name, 19)
 	box.add_child(name_label)
-	var cls := DarkRelay.label("%s · %s" % [d.champion_class, d.faction], 13)
+	var cls := DarkRelay.label("%s · %s" % [d.class_and_style(), d.faction], 13)
 	cls.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(cls)
 

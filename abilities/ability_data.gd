@@ -556,6 +556,7 @@ extends Resource
 ## ally_shield: the caster also dashes to the chosen ally at `speed` (Keel's
 ## Brace), and the target can be an allied minion as well as a Voyager. A
 ## rooted caster can't cast it.
+@export var empower_dash_distance := 0.0
 @export var dash_to_ally := false
 ## area: a shockwave past `radius` out to this many meters slows the enemies
 ## it reaches by shockwave_slow_pct for shockwave_slow_duration (no damage).
@@ -1065,7 +1066,7 @@ func damaging_kind() -> bool:
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
 	return kind in ["slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit"] \
-		or (kind == "ally_shield" and dash_to_ally)
+		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0)
 
 
 ## Kinds whose recast moves the caster (Tow Back, Second Pass, Waypoint,

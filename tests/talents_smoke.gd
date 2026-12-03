@@ -248,6 +248,8 @@ func _check_match() -> void:
 	var hp0: float = coil.hp
 	coil.global_position = beepis.global_position + Vector3(1.2, 0, 0)
 	_check(coil.cast("E", beepis.global_position), "Charged Fist cast")
+	while coil.dashing:
+		await get_tree().process_frame
 	beepis.shield = 0.0
 	coil._release_attack(beepis)
 	await _frames(2)

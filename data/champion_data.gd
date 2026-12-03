@@ -107,3 +107,11 @@ func energy_damage_share() -> float:
 		if a.damage_type_id() == Unit.DMG_ENERGY:
 			energy += 1.0
 	return energy / total
+
+
+func attack_style() -> String:
+	return "Melee" if attack_range < 3.0 else "Ranged"
+
+
+func class_and_style() -> String:
+	return "%s · %s" % [champion_class, attack_style()]

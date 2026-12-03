@@ -257,6 +257,7 @@ const RECIPES := {
 
 	"coil:Q": ["FF3AA8", "5AA0FF", "magnet", "spiral", "spiral", ""],
 	"coil:W": ["5A8CFF", "FF3AA8", "magnet", "cracks", "pillar", ""],
+	## Charged Fist also uses this magnetic motif for its dash trail.
 	"coil:E": ["FF6AD8", "9AE0FF", "magnet", "", "spiral", ""],
 	"coil:R": ["FF2A9A", "5AA0FF", "magnet", "vortex", "implode", ""],
 	"passive:coil": ["E07AF0", "8AB8FF", "magnet", "", "crown", ""],

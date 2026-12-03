@@ -3,6 +3,20 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "Coil",
+			"notes": [
+				"Coil: Charged Fist (E) now dashes up to 4 m toward the cursor before empowering his next attack. Cooldown 8 to 9 s."
+			]
+		},
+		{
+			"date": "2026-12-03",
+			"title": "Voyager cards",
+			"notes": [
+				"Voyager cards, the codex, scoreboard and level tooltip now show Melee or Ranged beside the class."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Bug fix: talent burns",
 			"notes": [
 				"Fixed: Shear's Molten Spin, Corona's Supernova talent and Flashpoint's Vent Flare talent burned over 6 s instead of the 3 s their tooltips promise. They now deal the same total damage over 3 s."

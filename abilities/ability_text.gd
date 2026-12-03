@@ -322,6 +322,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 			s = "Every enemy Voyager, anywhere, sees at most %s m for %s s. Wards, towers and minions still see." % [_n(a.sight_cap_radius), _ranked(a, "sight_cap_duration", "sight_cap_duration_per_rank", rank)]
 		"empower":
 			s = "Your next attack within %s s deals %s bonus damage and resets your attack timer, so it comes out at once." % [dur, dmg]
+			if _field(a, "empower_dash_distance", 0.0) > 0.0:
+				s = "Dash up to %s m toward the cursor. " % _n(a.empower_dash_distance) + s
 			if _field(a, "empower_range_pct", 0.0) > 0.0:
 				s += " It reaches %d%% farther than your normal attacks." % roundi(a.empower_range_pct * 100.0)
 			if _field(a, "echo_share", 0.0) > 0.0:
