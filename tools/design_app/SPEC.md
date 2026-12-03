@@ -16,6 +16,7 @@ sync with DEV (`beta/nebula-touched`). Requested by Ryan on 2026-12-03.
 | New Item Form | `new-item/` | Needs "Send To Claude" (below). |
 | New Voyager Form | `new-voyager/` | Needs "Send To Claude". |
 | Voyager Rework Sheet | `rework/` | Loads `voyagers.json` next to it with `fetch`. Needs "Send To Claude". |
+| Item Rework Sheet | `item-rework/` | Loads `items.json` next to it (built by `gen/item_rework_data.py`). Needs "Send To Claude" (kind `item-rework`). |
 
 Do not change page layout or balance numbers. Page edits are limited to the
 Send To Claude button and a tiny bridge script.
@@ -52,7 +53,7 @@ Ryan wants the New Item form, New Voyager form and Rework Sheet outputs to go
 straight to Claude for design work.
 
 - Bridge: the app exposes `POST http://127.0.0.1:<port>/api/send-to-claude`
-  with JSON `{"kind": "new-item" | "new-voyager" | "rework", "subject": "...", "body": "<the summary text>"}`.
+  with JSON `{"kind": "new-item" | "new-voyager" | "rework" | "item-rework", "subject": "...", "body": "<the summary text>"}`.
   Accept only requests whose `Origin` is the app's own origin.
 - Each of the three pages gets a **Send To Claude** button next to Copy, enabled when the
   summary text exists. On success show "Sent to Claude. A design thread will pick it up."
@@ -79,6 +80,7 @@ straight to Claude for design work.
 - `build_pages.py`:
   - copies every page folder from `tools/design_app/pages/` to `out/`;
   - regenerates `rework/voyagers.json` with `gen/rework_build_data.py`;
+  - regenerates `item-rework/items.json` with `gen/item_rework_data.py` (pass the item-codex page for icons);
   - regenerates the Ledger's `const ITEMS=[...]` from `data/items/*.tres` (fields per item:
     `id`, `n` display name, `t` tier, `c` cost, `s` stats dict, `b` boots flag, `a` has ability, `x` ability text; match the current page's values for today's data before you switch it on);
   - Item Codex, Voyager Codex and Build Creator: leave as committed for now (their
