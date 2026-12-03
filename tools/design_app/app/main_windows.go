@@ -76,7 +76,7 @@ func run() error {
 	host := listener.Addr().String()
 	origin := "http://" + host
 	os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF1B2633")
-	w := webview.NewWithOptions(webview.WebViewOptions{DataPath: filepath.Join(dir, "webview"), AutoFocus: true, WindowOptions: webview.WindowOptions{Title: "Relay Design Tools", Width: 1400, Height: 900, Center: true}})
+	w := webview.NewWithOptions(webview.WebViewOptions{DataPath: filepath.Join(dir, "webview"), AutoFocus: true, WindowOptions: webview.WindowOptions{Title: "Relay Design Tools", Width: 1400, Height: 900, IconId: 1, Center: true}})
 	if w == nil {
 		if message("Relay Design Tools needs Microsoft Edge WebView2. Open Microsoft’s download page?", windows.MB_YESNO|windows.MB_ICONWARNING) == 6 {
 			verb, _ := windows.UTF16PtrFromString("open")
