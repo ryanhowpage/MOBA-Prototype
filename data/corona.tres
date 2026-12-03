@@ -151,7 +151,7 @@ bot_weight = 1.0
 script = ExtResource("t_opt")
 display_name = "Stellar Remnant"
 description = "Supernova also burns everyone it hits for 40% of its damage over 3 s."
-ability_mods = {"R": {"burn_share": 0.4, "burn_duration": 3.0}}
+ability_mods = {"R": {"burn_share": 0.4}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_25"]
