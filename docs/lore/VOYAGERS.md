@@ -188,6 +188,8 @@ She moves in short, bright streaks now, and everywhere she has been stays on fir
 
 ## Coil, Magnetic brawler
 
+Charged Fist (E) dashes up to 4 m toward the cursor, then empowers his next attack.
+
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
 | Fighter | Drifter | Relay buoy docking clamps, then the Scrap Belts | Junkyard Crew (with Salvor); Polarity Charge (with Breach) |

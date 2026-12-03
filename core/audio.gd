@@ -663,6 +663,8 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
 	var own := champion_sound(unit, form_slot(unit, key.to_lower()))
+	if kind == "empower" and unit != null and unit.abilities.has(key) and unit.abilities[key].empower_dash_distance > 0.0:
+		play_at("cast_dash", pos)
 	if own == "champions/monolith_w":
 		play_at(champion_sound(unit, "w_speed"), pos)
 	if own != "":
