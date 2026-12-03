@@ -156,7 +156,7 @@ Zerus or Epoch for the hardest kit), then the rest.
 `items/forge_rules.gd` (forge picks), `items/champion_builds.gd` +
 `saved_builds.gd` (suggested and saved builds), relics, team buffs, bounties
 (`data/bounty_rules.tres`), passive gold and XP (`Game`, `data/leveling*.tres`).
-Nothing persists between matches.
+Base and item income accrue continuously in a shared fractional balance per Voyager. Credit the wallet and earned-gold stats as each whole coin accrues, including while the Voyager is dead. Nothing persists between matches.
 
 ### 4.5 Bot AI
 
@@ -290,7 +290,7 @@ an Unreal server will likely need more than 1 vCPU / 2 GB; benchmark early
 - **Publishing**: `.github/workflows/publish-launcher.yml` (DEV on every DEV
   merge, main on every main update) and `tools/launcher_publish.py`.
 - **Patch notes**: `data/patch_notes*.json`, helper `tools/patch_notes_from_git.py`.
-  Every bug fix, feature and balance change gets a line.
+  Every bug fix, feature and balance change gets a standalone line. Within each channel, the menu combines entries from the same day into one list.
 - **Discord**: Relay Keeper bot (`tools/relay_bot/`, `deploy/relay-bot/`),
   fed by the `relay-mailbox` repo outbox. No change needed for the port.
 - **Tests**: ~246 headless scene tests in `tests/` (`godot --headless --path .
