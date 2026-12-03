@@ -442,7 +442,7 @@ func _make_card(d: ChampionData) -> PanelContainer:
 	swatch.custom_minimum_size = Vector2(0, 8)
 	box.add_child(swatch)
 	box.add_child(DarkRelay.label(d.display_name, 17))
-	var cls := DarkRelay.label(d.champion_class, 13)
+	var cls := DarkRelay.label(d.class_and_style(), 13)
 	cls.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(cls)
 	return card
@@ -804,7 +804,7 @@ func _draw_detail() -> void:
 			abilities.append("%s %s" % [a.key, a.display_name])
 	_detail.text = "[center][b]%s[/b], %s  ·  %s\n%s\n[color=#%s]%s[/color][/center]" % [
 		d.display_name, d.title.to_lower() if d.title != "" else d.champion_class.to_lower(),
-		d.champion_class, d.description, COL_DIM.to_html(false), "   ".join(abilities)]
+		d.class_and_style(), d.description, COL_DIM.to_html(false), "   ".join(abilities)]
 
 
 ## Our spells as the server has them, and the class to suggest for: our pick,

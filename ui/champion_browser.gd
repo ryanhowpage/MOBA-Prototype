@@ -266,7 +266,7 @@ func _make_row(i: int, d: ChampionData) -> PanelContainer:
 		name_row.add_child(pill)
 		row.tooltip_text = NewContent.tag("New Voyager: %s" % d.display_name, true)
 	names.add_child(name_row)
-	names.add_child(_label("%s · %s" % [d.champion_class, d.faction], 12, COL_DIM))
+	names.add_child(_label("%s · %s" % [d.class_and_style(), d.faction], 12, COL_DIM))
 	return row
 
 
@@ -328,7 +328,7 @@ func select(i: int) -> void:
 	_title.text = d.title.capitalize() if d.title != "" else ""
 	_title.visible = d.title != ""
 	var fc: Color = ChampionSelect.FACTION_COLORS.get(d.faction, COL_DIM)
-	_class.text = "%s  ·  %s" % [d.champion_class, d.faction]
+	_class.text = "%s  ·  %s" % [d.class_and_style(), d.faction]
 	if d.story_role != "":
 		_class.text += "  ·  " + d.story_role
 	_class.add_theme_color_override("font_color", fc.lerp(DarkRelay.SIGNAL, 0.35))

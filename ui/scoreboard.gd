@@ -248,7 +248,7 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	draw_circle(Vector2(COLS[0] + 8, y + ROW_H / 2.0), 7.0, col)
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
 	draw_string(font, Vector2(COLS[0] + 24, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
-	var sub: String = c.data.champion_class if c.alive else "respawn %d" % int(ceilf(c.respawn_left))
+	var sub: String = c.data.class_and_style() if c.alive else "respawn %d" % int(ceilf(c.respawn_left))
 	var sub_x: float = COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty

@@ -383,7 +383,24 @@ func _test_attack_reset(p, enemy, k: String) -> void:
 	p.mana = p.max_mana
 	p.stun_time = 0.0
 	p._attack_cooldown = 1.0 / p.current_attack_speed()
-	var ok: bool = p.cast(k, enemy.global_position)
+	var origin: Vector3 = p.global_position
+	var a: AbilityData = p.abilities[k]
+	var point: Vector3 = origin + Vector3(8, 0, 0) if a.empower_dash_distance > 0.0 else enemy.global_position
+	var ok: bool = p.cast(k, point)
+	if a.empower_dash_distance > 0.0:
+		await _wait(0.35)
+		_check(absf(_flat(origin, p.global_position) - 4.0) < 0.15 and p.empower_time > 0.0, "Charged Fist travels 4 m and empowers on arrival")
+		_check(is_equal_approx(p.base_abilities[k].cooldown, 9.0), "Charged Fist base cooldown is 9 s")
+		_place(p, origin)
+		var saved_walls = Game.walls
+		var x := origin.x + 2.5
+		Game.walls = LaneWalls.new(PackedVector4Array([Vector4(x, origin.z - 3, x, origin.z + 3)]))
+		p.cooldowns[k] = 0.0
+		p.mana = p.max_mana
+		ok = ok and p.cast(k, point)
+		await _wait(0.35)
+		Game.walls = saved_walls
+		_check(p.global_position.x > origin.x and p.global_position.x < x - p.radius, "Charged Fist stops before a lane wall")
 	_check(ok and p._attack_cooldown <= 0.0, "%s %s resets the attack timer (%.2f s left)" % [k, p.abilities[k].display_name, p._attack_cooldown])
 
 
@@ -1250,6 +1267,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 				for t in trails:
 					t.queue_free()
 		"empower":
+			if a.empower_dash_distance > 0.0:
+				await _wait(0.35)
 			_check(p.bonus_next_attack > 0.0 and p.empower_time > 0.0, label + ": next attack empowered")
 			if a.empower_range_pct > 0.0:
 				_check(is_equal_approx(p.attack_reach_bonus(), p.attack_range * a.empower_range_pct), label + ": the empowered attack reaches %d%% farther" % roundi(a.empower_range_pct * 100.0))

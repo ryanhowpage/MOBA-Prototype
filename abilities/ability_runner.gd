@@ -738,12 +738,19 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Game.world.add_child(zone)
 			zone.global_position = target
 		"empower":
-			caster.bonus_next_attack = scaled_damage(caster, a)
-			caster.bonus_missing_hp_ratio = a.missing_hp_ratio
-			caster.empower_time = a.duration
-			caster._attack_cooldown = 0.0
-			if "empower_ability" in caster:
-				caster.empower_ability = a
+			if a.empower_dash_distance > 0.0 and Game.flat_dist(origin, point) > 0.001:
+				var dist := minf(a.empower_dash_distance, Game.flat_dist(origin, point))
+				var dest := origin
+				# Sample the whole dash so a narrow wall between two open points still stops it.
+				var steps := ceili(dist / 0.1)
+				for i in range(1, steps + 1):
+					var next := Game.clamp_near(origin, origin + dir * (dist * i / steps))
+					if Game.flat_dist(Game.push_out_of_rocks(next, caster.radius, dest), next) > 0.001:
+						break
+					dest = next
+				caster.start_dash(dest, a.speed, func(): _apply_empower(caster, a))
+			else:
+				_apply_empower(caster, a)
 		"shield":
 			var before: float = caster.shield
 			caster.shield = scaled_damage(caster, a)
@@ -2099,3 +2106,12 @@ static func _fire_projectiles(caster, a: AbilityData, origin: Vector3, dir: Vect
 		s.shared_hits = shared
 		Game.world.add_child(s)
 		s.global_position = origin + Vector3(0, 1.0, 0)
+
+
+static func _apply_empower(caster, a: AbilityData) -> void:
+	caster.bonus_next_attack = scaled_damage(caster, a)
+	caster.bonus_missing_hp_ratio = a.missing_hp_ratio
+	caster.empower_time = a.duration
+	caster._attack_cooldown = 0.0
+	if "empower_ability" in caster:
+		caster.empower_ability = a
