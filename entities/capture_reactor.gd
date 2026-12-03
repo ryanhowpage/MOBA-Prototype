@@ -75,6 +75,12 @@ func tick(delta: float) -> void:
 		return
 	match state:
 		"closed", "reforming":
+			if state == "reforming" and rules.gold_per_sec > 0.0 and Game.is_team(last_captor) and not Game.is_eliminated(last_captor):
+				# Only the portion of this simulation step before the Reactor opens.
+				var held := clampf(opens_at - (Game.match_time - delta), 0.0, delta)
+				for u in Game.units:
+					if is_instance_valid(u) and u.is_champion and u.team == last_captor:
+						Game.award_gold(u, held * rules.gold_per_sec, false)
 			if Game.match_time >= opens_at:
 				state = "ready"
 				charge = [0.0, 0.0, 0.0]
@@ -197,6 +203,8 @@ static func open_notice(r: ReactorRules = null) -> String:
 ## Feed line when `t` captures it.
 static func capture_notice(t: int, r: ReactorRules) -> String:
 	var text := "%s captured the %s: +%d gold each and %d empowered waves" % [Game.team_name(t), r.display_name, r.gold_each, r.waves]
+	if r.gold_per_sec > 0.0:
+		text += ", +%s gold/s each until reform" % str(r.gold_per_sec).trim_suffix(".0")
 	if r.reveal_radius > 0.0:
 		text += ", and it reveals enemies near it"
 	return text
