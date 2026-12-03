@@ -106,7 +106,7 @@ damage_type = "kinetic"
 script = ExtResource("t_opt")
 display_name = "Molten Spin"
 description = "Spin Cut also burns everyone it hits for 50% of its damage over 3 s."
-ability_mods = {"Q": {"burn_share": 0.5, "burn_duration": 3.0}}
+ability_mods = {"Q": {"burn_share": 0.5}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_10_2"]

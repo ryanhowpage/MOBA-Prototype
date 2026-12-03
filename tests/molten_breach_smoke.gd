@@ -72,6 +72,20 @@ func _check_data() -> void:
 	_check(is_equal_approx(r.trail_width, 1.5), "seam width is 1.5 m")
 	_check(AbilityText.effect(d.abilities[1]).contains("Stuns for 0.5 s"), "Finishing Cut shows the stun duration")
 	_check(AbilityText.effect(r).contains("+10% Kinetic, +5% lifesteal and +20% move speed for 5 s"), "Breach Surge tooltip uses the cast bonuses")
+	for path in ["res://data/shear.tres", "res://data/corona.tres", "res://data/flashpoint.tres"]:
+		var cd: ChampionData = load(path)
+		for t in cd.talents:
+			for option in t.options:
+				for key in ["Q", "W", "E", "R"]:
+					var m := {}
+					option.add_mods_for(key, m)
+					if m.has("burn_share") or m.has("burn_flat"):
+						var ab: AbilityData = null
+						for x in cd.abilities:
+							if x.key == key:
+								ab = x
+						if ab != null:
+							_check(is_equal_approx(ab.at_rank(1, m).burn_duration, 3.0), "%s %s burns over 3 s" % [cd.display_name, option.display_name])
 	for tier in d.talents:
 		if tier.level == 15:
 			for option in tier.options:

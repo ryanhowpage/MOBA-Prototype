@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date": "2026-12-03", "title": "Bug fix: talent burns", "notes": ["Fixed: Shear's Molten Spin, Corona's Supernova talent and Flashpoint's Vent Flare talent burned over 6 s instead of the 3 s their tooltips promise. They now deal the same total damage over 3 s."]},
 		{"date": "2026-12-03", "title": "Balance: Shear", "notes": ["Finishing Cut (W) no longer deals bonus damage based on the target's missing health.", "Base Kinetic lowered from 64 to 59.", "Base health lowered from 640 to 620.", "Spin Cut (Q) base damage lowered from 60 to 55.", "Finishing Cut (W) base damage lowered from 50 to 46.", "Molten Breach (R) base damage lowered from 160 to 147, and its burning seam from 35 to 32 damage per second.", "Level 15 talent Execution is now Smoldering Cut: Finishing Cut burns its target for 60 damage over 3 s instead of dealing missing-health damage."]},
 		{"date": "2026-12-02", "title": "Item active controls", "notes": ["Use an item slot's key (1-6 by default) to fire its active. Z and X are now free to rebind."]},
 		{"date": "2026-12-02", "title": "Build creator", "notes": ["Add as many items as you like to a build, including consumables. Choose Starting Buy, Core, Flex or Consumable for each item and see those groups in the shop."]},
