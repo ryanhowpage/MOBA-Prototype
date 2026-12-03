@@ -1474,9 +1474,9 @@ static func reform_onto(caster, t, a: AbilityData) -> void:
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)
-	hit(caster, t, scaled_damage(caster, a), a)
 	if a.refund_on_kill > 0.0 and caster.has_method("watch_refund"):
 		caster.watch_refund(t, a, 3.0)
+	hit(caster, t, scaled_damage(caster, a), a)
 	caster.set("_recast_point", t.global_position)
 	caster.set("_recast_exclude", t)
 
