@@ -31,6 +31,7 @@ var xp := 0.0
 var gold := 0
 ## Fraction of a gold piece earned but not yet paid out (see Game.award_gold).
 var gold_carry := 0.0
+var _passive_gold_carry := 0.0
 var cs := 0
 var kills := 0
 var deaths := 0
@@ -1065,6 +1066,15 @@ func _seen_cooldown_text() -> String:
 		var cd := spell_cooldown(i)
 		parts.append("%s %s" % [spells[i].short_name, ("ready" if cd <= 0.0 else "%.0f" % ceilf(cd))])
 	return "   ".join(parts)
+
+
+## Base and item income share a remainder. Only whole gold enters the wallet and stats.
+func accrue_passive_gold(amount: float) -> void:
+	_passive_gold_carry += amount
+	var whole := floori(_passive_gold_carry + 1e-9)
+	if whole > 0:
+		_passive_gold_carry -= whole
+		Game.award_gold(self, whole, false)
 
 
 func _simulate(delta: float) -> void:

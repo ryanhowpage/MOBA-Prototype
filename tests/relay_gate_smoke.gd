@@ -16,7 +16,10 @@ func _ready() -> void:
 
 func _start() -> void:
 	reparent(get_tree().root)
+	var passive_gold := Shop.rules().passive_gold
+	Shop.rules().passive_gold = 0.0
 	await _run()
+	Shop.rules().passive_gold = passive_gold
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -61,6 +64,12 @@ func _start_match() -> void:
 	for u in Game.units:
 		if u.is_champion:
 			u.cancel_recall()
+			# Bots can buy income items before their controllers are removed.
+			for slot in Inventory.ITEM_SLOTS:
+				u.inventory.clear_slot(slot)
+			u.inventory.clear_slot(Inventory.WARD_SLOT)
+			u.inventory.notify_changed()
+			u._passive_gold_carry = 0.0
 
 
 ## G at the gate (or exit portal), then wait out the channel.

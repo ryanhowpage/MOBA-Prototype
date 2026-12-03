@@ -44,8 +44,6 @@ var pool_paid: Array = []
 var restores: Array = []
 
 var _quest_hit_cooldown := 0.0
-## Seconds the utility quest item has been held toward its next passive payout.
-var _quest_passive_time := 0.0
 var _last_stand_cooldown := 0.0
 ## Seconds until "energy_burst" (Zerus Blade) and "frost_slow" (Sword of Snow)
 ## can fire again.
@@ -319,7 +317,6 @@ func clear_slot(slot: int) -> void:
 		return
 	if it.effect == "utility_quest":
 		quest_gold = 0.0
-		_quest_passive_time = 0.0
 	if slot == WARD_SLOT:
 		ward = null
 	else:
@@ -682,16 +679,12 @@ func _update_roaming() -> void:
 func _tick_quest_passive(delta: float) -> void:
 	var it := _passive_gold_item()
 	if it == null:
-		_quest_passive_time = 0.0
 		return
 	var amount := it.param("passive_gold", 0.0)
 	var interval := it.param("passive_gold_interval", 10.0)
 	if amount <= 0.0 or interval <= 0.0:
 		return
-	_quest_passive_time += delta
-	while _quest_passive_time >= interval:
-		_quest_passive_time -= interval
-		Game.award_gold(champ, amount, false)
+	champ.accrue_passive_gold(delta * amount / interval)
 
 
 ## Gold per `passive_gold_interval` the champion's items add to base passive
@@ -729,7 +722,6 @@ func _complete_quest(it: ItemData) -> void:
 		slots[i] = null
 		pool_paid[i] = 0
 	quest_gold = 0.0
-	_quest_passive_time = 0.0
 	Game.award_gold(champ, it.param("completion_gold", 0.0), false)
 	var upgrade: ItemData = Shop.get_item(it.upgrades_to)
 	if upgrade != null:

@@ -237,7 +237,9 @@ func _run() -> void:
 	PracticeRange.no_cooldowns = false
 	PracticeRange.infinite_mana = false
 
-	# 5. Free items.
+	# 5. Free items. Isolate exact shop amounts from passive income.
+	var passive_gold := Shop.rules().passive_gold
+	Shop.rules().passive_gold = 0.0
 	p.global_position = Vector3(0, 0, 12)
 	p._last_pos = p.global_position
 	_check(not p.can_shop(), "no shop away from the fountain normally")
@@ -251,6 +253,7 @@ func _run() -> void:
 	r.set_free_items(false)
 	await _frames(2)
 	_check(p.gold == 1234 and not p.can_shop(), "free items off: gold slider amount, shop at the fountain only")
+	Shop.rules().passive_gold = passive_gold
 	var held := p.inventory.slots.filter(func(x): return x != null).size()
 	_check(held >= 1, "holding an item before the reload")
 
