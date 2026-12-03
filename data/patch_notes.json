@@ -3,6 +3,13 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "Balance: jungle XP",
+			"notes": [
+				"Regular jungle camps give about 8% more XP: Scrap mites 55 to 59, Raider pack 58 to 63, Scrap scouts 42 to 45, Drift jellies (The Spire) 60 to 65, and Scrap mites on the 3v3v3 map 55 to 59. Major and sentinel camps are unchanged."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Monolith",
 			"notes": [
 				"Monolith: Grav Well (Q) now forms around Monolith and moves with him instead of staying where it was cast. Its warning and lingering particles respect fog of war, including when Monolith moves into view."
