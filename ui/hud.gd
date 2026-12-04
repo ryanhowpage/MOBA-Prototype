@@ -389,6 +389,10 @@ func _place_feed() -> void:
 	if _help.visible:
 		top = maxf(top, _help.offset_top + _help.size.y + 10.0)
 	var bottom := top + FEED_HEIGHT
+	var width := minf(FEED_WIDTH, maxf(screen.x - 32.0, 0.0))
+	var status_rect := _objective_status.get_global_rect()
+	if screen.x - 16.0 - width < status_rect.end.x and screen.x - 16.0 > status_rect.position.x:
+		bottom = minf(bottom, status_rect.position.y - 10.0)
 	if _minimap != null and _minimap.visible:
 		# The minimap's top edge, measured from the top of the window.
 		bottom = minf(bottom, screen.y + _minimap.offset_top - 10.0)
@@ -402,7 +406,6 @@ func _place_feed() -> void:
 	top = minf(top, bottom - FEED_MIN_HEIGHT)
 	top = maxf(top, 8.0)
 	bottom = maxf(bottom, top + FEED_MIN_HEIGHT)
-	var width := minf(FEED_WIDTH, maxf(screen.x - 32.0, 0.0))
 	_feed.max_height = bottom - top
 	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -16 - width, top, -16, bottom)
 

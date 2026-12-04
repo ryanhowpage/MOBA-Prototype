@@ -267,7 +267,7 @@ func enemies_of(team: int) -> Array:
 ## bots-only match).
 func viewer_team() -> int:
 	if player != null and is_instance_valid(player):
-		return player.team
+		return -1 if is_eliminated(player.team) else player.team
 	return spectate_team if spectating else -1
 
 
@@ -277,7 +277,7 @@ func viewer_sees_landing(owner_team: int, point: Vector3) -> bool:
 
 
 func can_see(team: int, u) -> bool:
-	if vision == null or u.team == team or team == TEAM_NEUTRAL:
+	if team < 0 or vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true
 	return vision.is_visible_to(team, u)
 
@@ -648,7 +648,7 @@ func eliminate_team(t: int, by_team: int) -> void:
 			continue
 		# Its buildings, minions and wards go; so do other teams' minions in the
 		# lanes that lead to it, which have nothing left to push.
-		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon)
+		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy)
 		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
 			gone = true
 		if gone and not u.puppet:

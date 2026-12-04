@@ -36,12 +36,8 @@ func _process(_delta: float) -> void:
 
 ## Where the ward would land for a cursor at `p`.
 func landing(p: Vector3) -> Vector2:
-	var reach: float = _item.param("place_range", 6.0)
-	var here := Vector2(_champ.global_position.x, _champ.global_position.z)
-	var dest := Vector2(p.x, p.z)
-	if here.distance_to(dest) > reach:
-		dest = here + (dest - here).normalized() * reach
-	return dest
+	var dest: Vector3 = _champ.ward_landing(p, _item)
+	return Vector2(dest.x, dest.z)
 
 
 func _update() -> void:

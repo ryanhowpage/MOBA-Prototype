@@ -972,7 +972,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var probe := ScanProbe.new()
 			probe.configure(caster.team, a.radius, a.delay, a.duration)
 			Game.world.add_child(probe)
-			probe.global_position = Game.clamp_to_map(target)
+			probe.global_position = Game.push_out_of_rocks(Game.clamp_near(origin, target), probe.radius, origin)
 		"ally_link":
 			link_allies(caster, point, a)
 		"beacon":
@@ -1450,7 +1450,7 @@ static func flock_target(caster, point: Vector3, a: AbilityData, exclude = null)
 		if e.flock_by != caster or e.flock_stacks <= 0:
 			continue
 		var rng := a.cast_range
-		if a.revealed_range > 0.0 and e.is_champion and e.revealed_until > Game.match_time:
+		if a.revealed_range > 0.0 and e.is_champion and e.is_revealed_to(caster.team):
 			rng = maxf(rng, a.revealed_range)
 		if Game.flat_dist(caster.global_position, e.global_position) > rng + e.radius:
 			continue
@@ -2027,7 +2027,7 @@ static func nightfall(caster, a: AbilityData) -> void:
 	if p != null and p.trigger == "stack_marks":
 		share = p.amount_for(caster) / float(maxi(p.count, 1))
 	caster.set("marks_paused", true)
-	for e in StackMarks.marked_enemies(caster, caster.global_position, a.radius):
+	for e in StackMarks.marked_enemies(caster, caster.global_position, a.radius, false):
 		var n := StackMarks.consume(caster, e)
 		if n <= 0:
 			continue

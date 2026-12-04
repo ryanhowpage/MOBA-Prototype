@@ -46,7 +46,7 @@ func _ready() -> void:
 		fx_style = FxCatalog.key_for(caster, ability)
 	# A spectator works out team vision on its own client (core/vision.gd),
 	# so its visual copy of an Oasis has to hide units there too.
-	if conceal and (not visual_only or Game.spectating):
+	if conceal:
 		concealing.append(self)
 	_build_visual()
 	if not visual_only and blind:
@@ -125,6 +125,20 @@ func _tick() -> void:
 ## out of `seen` (per team: instance id -> true) for every enemy team that
 ## has no sight source inside the same dome. `src` is Vision's per-team
 ## packed sight sources ({"pos": PackedVector2Array, ...}).
+static func hidden_discs(team: int) -> PackedVector3Array:
+	var discs := PackedVector3Array()
+	if concealing.is_empty() or Game.vision == null or team < 0:
+		return discs
+	var sources: Array = Game.vision.sight_sources(team)
+	for dome in concealing:
+		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or dome.team == team:
+			continue
+		var p := Vector2(dome.global_position.x, dome.global_position.z)
+		if not sources.any(func(u): return p.distance_squared_to(Vector2(u.global_position.x, u.global_position.z)) <= dome.radius * dome.radius):
+			discs.append(Vector3(p.x, p.y, dome.radius))
+	return discs
+
+
 static func filter_seen(seen: Array, src: Array) -> void:
 	if concealing.is_empty():
 		return

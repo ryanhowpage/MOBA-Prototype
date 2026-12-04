@@ -396,6 +396,16 @@ func bot_cast(c, enemy) -> bool:
 	return false
 
 ## Snapshot data is per viewer. The execute indicator belongs to the owner.
+static func _field_seen(team: int, center: Vector3, radius: float, point_seen: Callable) -> bool:
+	if point_seen.call(team, center):
+		return true
+	for i in 12:
+		var offset := Vector2.RIGHT.rotated(TAU * i / 12.0) * radius
+		if point_seen.call(team, center + Vector3(offset.x, 0.0, offset.y)):
+			return true
+	return false
+
+
 func snapshot(c, team: int, viewer, id_of: Callable, point_seen: Callable) -> Dictionary:
 	var state := {"marks": {}, "fields": [], "shells": {}, "wick": 0}
 	var caster_seen: bool = team < 0 or Game.can_see(team, c)
@@ -406,7 +416,7 @@ func snapshot(c, team: int, viewer, id_of: Callable, point_seen: Callable) -> Di
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			state.marks[id_of.call(u)] = [stacks(u), viewer == c and lethal(c, u, a, stacks(u))]
 	for f in fields:
-		if team < 0 or team == c.team or point_seen.call(team, f.pos):
+		if team < 0 or team == c.team or _field_seen(team, f.pos, f.a.radius, point_seen):
 			state.fields.append([f.a.key, f.pos, f.a.radius, f.end])
 	for u in shells:
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
@@ -475,7 +485,7 @@ func present(c) -> void:
 	var active := {}
 	var team := Game.viewer_team()
 	for f in fields:
-		if team >= 0 and team != c.team and Game.vision is Vision and not Game.vision.point_seen(team, Vector2(f.pos.x, f.pos.z)):
+		if team >= 0 and team != c.team and Game.vision is Vision and not _field_seen(team, f.pos, f.a.radius, func(t, p): return Game.vision.point_seen(t, Vector2(p.x, p.z))):
 			continue
 		var id := Vector3(f.pos.x, f.end, f.pos.z)
 		active[id] = true

@@ -573,6 +573,22 @@ func _build_spectator_view() -> void:
 
 ## Spectator: the match clock, knocked out teams and pool gold from the server.
 func _on_watch(state: Dictionary) -> void:
+	_sight_caps = state.get("caps", {})
+	if Game.vision is Vision and state.get("sweep", []).size() == 3:
+		Game.vision.reveal_all_until = state.sweep
+		Game.vision.reveal_wards_until = state.ward_sweep
+	for id in _units:
+		var u = _units[id]
+		if not is_instance_valid(u):
+			continue
+		if state.has("reveals"):
+			var times: Array = state.reveals.get(id, [0.0, 0.0, 0.0])
+			u.reveal_team_until = times
+			u.revealed_until = times.max()
+		if state.has("caps"):
+			u.sight_cap_time = 1.0 if _sight_caps.has(id) else 0.0
+			if _sight_caps.has(id):
+				u.sight_cap = _sight_caps[id]
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
 	_apply_reactor(state.get("reactor", {}))
@@ -832,6 +848,8 @@ func _apply_private(me: Dictionary) -> void:
 	c.server_move_speed = me.get("move_speed", -1.0)
 	c.skill_points = me.skill_points
 	Game.match_time = me.match_time
+	if Game.vision is ClientVision and Game.is_team(c.team):
+		Game.vision.reveal_all_until[c.team] = float(me.get("sweep_until", 0.0))
 	_apply_breach_surges(me.get("breach_surges", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)

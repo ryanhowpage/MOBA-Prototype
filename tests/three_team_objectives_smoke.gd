@@ -61,6 +61,16 @@ func _run() -> void:
 	print("\n== No Salvage drones or Relay gate on The Delta")
 	_check(not ts.drones_on and ts.drone_timer == INF and not pits.has("pockets"), "drones are off: no pack is scheduled and there are no pockets")
 	_check(ts.gate_state == "off" and ts.arena == null and not pits.has("relay"), "the Relay gate is gone (no gate, no arena)")
+	var pockets := [Vector3.RIGHT, Vector3.LEFT]
+	pits["pockets"] = pockets
+	ts.drone_packs_spawned = 1
+	ts.drone_timer = 5.0
+	_check(ts.drone_ward_pit() == pockets[1], "pre-warding selects the upcoming pack's pocket")
+	ts.drone_timer = -1.0
+	_check(ts.drone_ward_pit() == pockets[0], "active drone warding selects the current pocket")
+	ts.drone_packs_spawned = 0
+	ts.drone_timer = INF
+	pits.erase("pockets")
 	var green := _champ(Game.TEAM_GREEN)
 	var red := _champ(Game.TEAM_RED)
 	green.global_position = Vector3.ZERO

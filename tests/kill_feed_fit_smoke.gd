@@ -76,6 +76,7 @@ func _run(title: String, mode: int, size: int) -> void:
 		var r := feed.get_global_rect()
 		_check(feed._lines.size() >= 1 and feed._lines.size() <= KillFeed.MAX_LINES, "%s: 1 to %d lines show (%d)" % [tag, KillFeed.MAX_LINES, feed._lines.size()])
 		_check(screen.encloses(r), "%s: the feed is inside the window (%s)" % [tag, str(r)])
+		_check(not r.intersects(hud._objective_status.get_global_rect()), "%s: the feed is clear of the objective status" % tag)
 		_check(not r.intersects(hud._minimap.get_global_rect()), "%s: the feed is clear of the minimap (%s vs %s)" % [tag, str(r), str(hud._minimap.get_global_rect())])
 		var lines_h := -float(KillFeed.SEPARATION)
 		var inside := true

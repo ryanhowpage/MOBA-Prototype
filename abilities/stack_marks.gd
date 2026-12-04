@@ -63,9 +63,10 @@ static func consume(src, target) -> int:
 
 ## Every visible, living enemy of `src` within `radius` of `center` that
 ## carries at least one of its marks.
-static func marked_enemies(src, center: Vector3, radius: float) -> Array:
+static func marked_enemies(src, center: Vector3, radius: float, visible_only := true) -> Array:
 	var out := []
-	for e in Game.enemies_of(src.team):
+	var enemies := Game.visible_enemies_of(src.team) if visible_only else Game.enemies_of(src.team)
+	for e in enemies:
 		if not (is_instance_valid(e) and e.alive and e.targetable) or e.is_structure or e.is_ward:
 			continue
 		if Game.flat_dist(e.global_position, center) > radius + e.radius:

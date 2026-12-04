@@ -1525,19 +1525,23 @@ func order_use_consumable(item_id: String) -> bool:
 
 ## Places a ward at `p` (pulled in to the item's place_range) using one charge
 ## of the ward-slot item. Placing more than its max_active removes the oldest.
-func order_place_ward(p: Vector3) -> bool:
-	if not alive or dashing or is_stunned() or inventory == null or Game.world == null:
-		return false
-	var it: ItemData = inventory.ward_item()
-	if it == null or inventory.ward_charges <= 0:
-		return false
-	var dest: Vector3 = Game.clamp_to_map(Vector3(p.x, 0.0, p.z))
+func ward_landing(p: Vector3, it: ItemData) -> Vector3:
+	var dest: Vector3 = Game.clamp_near(global_position, Vector3(p.x, 0.0, p.z))
 	var reach: float = it.param("place_range", 6.0)
 	var here := Vector3(global_position.x, 0.0, global_position.z)
 	if Game.flat_dist(here, dest) > reach:
 		dest = here + (dest - here).normalized() * reach
 	# Never inside a solid block, wall or rock, where it would see nothing.
-	dest = Game.push_out_of_rocks(dest, 0.3, here)
+	return Game.push_out_of_rocks(dest, 0.3, here)
+
+
+func order_place_ward(p: Vector3) -> bool:
+	if not alive or dashing or is_stunned() or in_stasis() or knocked or inventory == null or Game.world == null:
+		return false
+	var it: ItemData = inventory.ward_item()
+	if it == null or inventory.ward_charges <= 0:
+		return false
+	var dest := ward_landing(p, it)
 	inventory.ward_charges -= 1
 	# A spent charge makes the ward item's purchase final: undoing it (then
 	# buying it again) handed back fresh charges for free.
@@ -1565,16 +1569,11 @@ func order_place_ward(p: Vector3) -> bool:
 ## item's place_range). Placing more than its max_active removes the oldest.
 func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 	var it := Shop.get_item(item_id)
-	if Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
+	if in_stasis() or knocked or Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
 			or inventory.why_cannot_use(it) != "":
 		Game.emit_fx("order_failed", self)
 		return false
-	var dest: Vector3 = Game.clamp_to_map(Vector3(p.x, 0.0, p.z))
-	var reach: float = it.param("place_range", 6.0)
-	var here := Vector3(global_position.x, 0.0, global_position.z)
-	if Game.flat_dist(here, dest) > reach:
-		dest = here + (dest - here).normalized() * reach
-	dest = Game.push_out_of_rocks(dest, 0.3, here)
+	var dest := ward_landing(p, it)
 	inventory.take_one(inventory.find_slot_with(it.id, []))
 	inventory._undo.clear()
 	if it.effect == "sweep":
@@ -2713,7 +2712,7 @@ func note_dash() -> void:
 ## has buffed, with from_buffed_allies: Gyre's Pressure Front).
 func on_enemy_dash(enemy) -> void:
 	var p: PassiveData = data.passive if data != null else null
-	if p == null or p.trigger != "enemy_dash":
+	if p == null or p.trigger != "enemy_dash" or not Game.can_see(team, enemy):
 		return
 	if p.from_buffed_allies:
 		var near := false

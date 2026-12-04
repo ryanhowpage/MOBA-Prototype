@@ -152,7 +152,7 @@ func _visible(u) -> bool:
 	if "carried_cell" in u and u.carried_cell != null:
 		return true
 	if Game.has_method("can_see"):
-		return Game.can_see(champ.team, u)
+		return Game.viewer_team() < 0 or Game.can_see(champ.team, u)
 	return true
 
 
@@ -245,7 +245,7 @@ func _draw() -> void:
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
 			continue
-		if u.is_champion:
+		if u.is_champion or u is Decoy:
 			champs.append(u)
 			continue
 		if not _visible(u) or u.is_monster:
@@ -299,12 +299,13 @@ func _draw() -> void:
 
 
 func champ_team() -> int:
-	return champ.team if champ != null and is_instance_valid(champ) else Game.TEAM_BLUE
+	var team := Game.viewer_team()
+	return team if team >= 0 else Game.TEAM_BLUE
 
 
 func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
-	if c.carried_cell != null and is_instance_valid(c.carried_cell):
+	if c is Champion and is_instance_valid(c.carried_cell):
 		draw_arc(p, 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 	draw_circle(p, 5.0, _team_color(c.team))

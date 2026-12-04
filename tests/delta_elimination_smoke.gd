@@ -85,6 +85,10 @@ func _run() -> void:
 	red_core.die(greens[0])
 	await _frames(2)
 	_check(not Game.game_over, "the match goes on")
+	var original_player = Game.player
+	Game.player = reds[0]
+	_check(Game.viewer_team() == -1, "an eliminated player watches all remaining teams")
+	Game.player = original_player
 	_check(Game.is_eliminated(Game.TEAM_RED) and out == [Game.TEAM_RED, Game.TEAM_GREEN], "red is out, credited to green")
 	_check(greens.all(func(c): return c.gold - gold_before[c] >= 250), "every green Voyager got 250 gold")
 	_check(blues.all(func(c): return c.gold == gold_before[c]), "blue got nothing")

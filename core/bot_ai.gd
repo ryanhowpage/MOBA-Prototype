@@ -762,7 +762,7 @@ func _pick_enemy():
 				and Game.flat_dist(u.global_position, champ.global_position) <= awareness_range:
 			allies.append(u)
 	for e in _visible_enemies():
-		if not e.is_champion:
+		if not e.is_champion and not (e is Decoy):
 			continue
 		var d: float = Game.flat_dist(champ.global_position, e.global_position)
 		if d > awareness_range:
@@ -1041,6 +1041,10 @@ func _arena_think(hp_ratio: float) -> void:
 			if d < best_d and _wants_fight(e, tune.contest_odds):
 				best_d = d
 				enemy = e
+	if not Game.can_see(champ.team, enemy):
+		enemy = null
+		champ.order_move(ts.arena.center)
+		return
 	if _support_delay <= 0.0 and _try_support():
 		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
 		return
@@ -1926,7 +1930,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if enemy.is_champion and enemy.flock_by == champ and enemy.hp < enemy.max_hp * 0.5 and dist <= a.cast_range:
 					var alone := true
 					for u in Game.units:
-						if u != enemy and is_instance_valid(u) and u.alive and u.is_champion and u.team == enemy.team \
+						if u != enemy and is_instance_valid(u) and u.alive and u.is_champion and u.team == enemy.team and Game.can_see(champ.team, u) \
 								and Game.flat_dist(u.global_position, enemy.global_position) <= 5.0:
 							alone = false
 							break
@@ -2066,7 +2070,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"flashover":
 				# Light the trails once an enemy stands on one.
 				for tr in TrailZone.of(champ):
-					if not tr.enemies_on().is_empty():
+					if tr.enemies_on().any(func(u): return Game.can_see(champ.team, u)):
 						return champ.cast(k, champ.global_position)
 			"burnout":
 				# Dash through a hurt enemy Voyager in reach when the fight is good.
@@ -2440,6 +2444,10 @@ func _cc_allies_in(r: float) -> int:
 
 
 ## True if an enemy skillshot within `dist` meters is flying toward it.
+func _point_visible(p: Vector3) -> bool:
+	return Game.vision == null or Game.vision.point_seen(champ.team, Vector2(p.x, p.z))
+
+
 func _shot_incoming(dist: float) -> bool:
 	if Game.world == null:
 		return false
@@ -2447,7 +2455,7 @@ func _shot_incoming(dist: float) -> bool:
 		if not (n is Skillshot) or n.team == champ.team or n.visual_only:
 			continue
 		var to := Vector3(champ.global_position.x - n.global_position.x, 0.0, champ.global_position.z - n.global_position.z)
-		if to.length() <= dist and to.length() > 0.1 and to.normalized().dot(n.dir) > 0.85:
+		if _point_visible(n.global_position) and to.length() <= dist and to.length() > 0.1 and to.normalized().dot(n.dir) > 0.85:
 			return true
 	return false
 
@@ -2701,7 +2709,7 @@ func _objective_ward_spot():
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	if not pits.has("salvage"):
 		return null
-	var pit: Vector3 = pits["salvage"]
+	var pit: Vector3 = ts.drone_ward_pit()
 	var d := Game.flat_dist(champ.global_position, pit)
 	if d > 28.0 or _ally_ward_near(pit, WARD_OVERLAP + 2.0):
 		return null
@@ -2796,7 +2804,7 @@ func _try_clear_ward() -> bool:
 		if not (is_instance_valid(u) and u.alive and (u.is_ward or u is SignalBeacon) and u.targetable):
 			continue
 		var d: float = Game.flat_dist(u.global_position, champ.global_position)
-		if d < best_d:
+		if d < best_d and not _in_enemy_tower_range(u.global_position, 0.0):
 			best = u
 			best_d = d
 	if best == null:
@@ -3652,18 +3660,18 @@ func _fight(e, hp_ratio: float) -> void:
 ## enough of its group is there, then picks up the salvage they leave.
 func _do_drones(plan: BotTeamPlan, _hp_ratio: float) -> bool:
 	var ts = Game.team_systems
-	if ts.drop != null and is_instance_valid(ts.drop):
+	if ts.drop != null and is_instance_valid(ts.drop) and _point_visible(ts.drop.global_position):
 		if Game.flat_dist(champ.global_position, ts.drop.global_position) <= Game.rules.drop_pickup_range + champ.radius - 0.3:
 			if not champ.is_channeling():
 				ts.interact(champ)
 		else:
 			champ.order_move(ts.drop.global_position)
 		return true
-	var drones_up: bool = ts.drones_alive() > 0
+	var drones_up: bool = not _point_visible(plan.pos) or ts.drones_alive() > 0
 	var need: int = mini(tune.start_drones_with, maxi(1, plan.alive_members()))
 	var fighting := false
 	for d in ts.drones:
-		if is_instance_valid(d) and d.alive and d.attack_target != null:
+		if is_instance_valid(d) and d.alive and Game.can_see(champ.team, d) and d.attack_target != null:
 			fighting = true
 	if not drones_up or (plan.members_near(14.0) < need and not fighting):
 		var spot := _rally_point(plan.pos, 8.0)
@@ -3672,9 +3680,10 @@ func _do_drones(plan: BotTeamPlan, _hp_ratio: float) -> bool:
 		elif champ.attack_target == null:
 			champ.stop()
 		return true
-	var m = _weakest_alive(ts.drones)
+	var m = _weakest_alive(ts.drones.filter(func(d): return is_instance_valid(d) and Game.can_see(champ.team, d)))
 	if m == null:
-		return false
+		champ.order_move(plan.pos)
+		return true
 	_hit_monster(m)
 	return true
 
@@ -3709,7 +3718,7 @@ func _weakest_alive(list: Array):
 ## can't see yet (fog) it walks up to first.
 func _hit_monster(m) -> void:
 	if not Game.can_see(champ.team, m):
-		champ.order_move(m.global_position)
+		champ.order_move(m.home)
 		return
 	if _ability_delay <= 0.0 and champ.mana >= champ.max_mana * 0.3:
 		var prev = enemy

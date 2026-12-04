@@ -21,6 +21,7 @@ var shot_stage := -1
 var overload_time := 0.0
 var _base_damage := 0.0
 var _base_range := 0.0
+var _base_sight := 0.0
 
 
 ## Power Cell: `mult_dmg` damage and `mult_range` range for `seconds`.
@@ -28,11 +29,13 @@ func apply_overload(seconds: float, mult_dmg: float, mult_range: float) -> void:
 	if overload_time <= 0.0:
 		_base_damage = attack_damage
 		_base_range = attack_range
+		_base_sight = sight_radius
 	if overload_time <= 0.0 and Game.presentation and Game.viewer_sees_landing(team, global_position):
 		Audio.play_at("salvage_pickup", global_position)
 	overload_time = seconds
 	attack_damage = _base_damage * mult_dmg
 	attack_range = _base_range * mult_range
+	sight_radius = maxf(_base_sight, attack_range + radius)
 	_refresh_range_ring()
 
 
@@ -48,6 +51,7 @@ func clear_overload() -> void:
 	overload_time = 0.0
 	attack_damage = _base_damage
 	attack_range = _base_range
+	sight_radius = _base_sight
 	_refresh_range_ring()
 
 

@@ -46,6 +46,7 @@ var enemies_there := 0
 var backoff_until := -INF
 var _next_update := -INF
 var _next_select := -INF
+var _seen_economy := {} # Enemy Voyager id -> last visible level and earned gold.
 
 
 ## The plan for `team` in the current match (a new match makes new plans).
@@ -70,6 +71,7 @@ func update(bots: Array) -> void:
 	if now < _next_update:
 		return
 	_next_update = now + UPDATE_EVERY
+	_remember_visible_economy()
 	var tune := BotTuning.get_rules()
 	var was := objective
 	_pick_objective(tune)
@@ -239,6 +241,12 @@ func _pick_push(tune: BotTuning) -> bool:
 	return true
 
 
+func _remember_visible_economy() -> void:
+	for u in Game.visible_enemies_of(team):
+		if u.is_champion and u.alive:
+			_seen_economy[u.get_instance_id()] = Vector2(u.level, u.stats.gold_earned if u.stats != null else 0.0)
+
+
 ## True from tune.lead_push_minute on while its team is ahead: its Voyagers'
 ## levels add up to tune.lead_push_levels times the enemy's, or the gold
 ## they earned to tune.lead_push_gold times. Ahead enough to push.
@@ -255,8 +263,9 @@ func _level_lead(tune: BotTuning) -> bool:
 				mine += u.level
 				gold_mine += u.stats.gold_earned if u.stats != null else 0.0
 			else:
-				theirs += u.level
-				gold_theirs += u.stats.gold_earned if u.stats != null else 0.0
+				var seen: Vector2 = _seen_economy.get(u.get_instance_id(), Vector2(1, 0))
+				theirs += seen.x
+				gold_theirs += seen.y
 	return theirs > 0.0 and (mine >= theirs * tune.lead_push_levels or gold_mine >= maxf(gold_theirs, 1.0) * tune.lead_push_gold)
 
 
