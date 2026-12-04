@@ -8,7 +8,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	for test in [_orbit_lock, _ansible]:
+	for test in [_orbit_lock, _salvor, _ansible]:
 		Game.reset()
 		Game.presentation = false
 		var world := Node3D.new()
@@ -41,6 +41,21 @@ func _ansible() -> void:
 	ally.start_dash(Vector3.RIGHT * 10, 12, func(): arrivals.append(true))
 	AbilityRunner.swap_places(src, ally, src.abilities.E)
 	_check(not ally.dashing and not ally._dash_arrive.is_valid() and arrivals.is_empty() and ally.position == Vector3.ZERO, "Ansible rescues a dashing ally without its arrival effect")
+
+
+func _salvor() -> void:
+	var src := _champ("salvor", 0, Vector3.ZERO)
+	var wall := Vector3.RIGHT * 5
+	src.apply_root(1.0)
+	AbilityRunner.pull_to_terrain(src, wall, Vector3.RIGHT, src.abilities.Q)
+	_check(not src.dashing, "a root prevents Salvor from pulling himself to terrain")
+	src.root_until = 0.0
+	src.grounded_time = 1.0
+	AbilityRunner.pull_to_terrain(src, wall, Vector3.RIGHT, src.abilities.Q)
+	_check(not src.dashing, "grounding prevents the terrain pull")
+	src.grounded_time = 0.0
+	AbilityRunner.pull_to_terrain(src, wall, Vector3.RIGHT, src.abilities.Q)
+	_check(src.dashing, "a mobile Salvor can still hook terrain")
 
 
 func _orbit_lock() -> void:

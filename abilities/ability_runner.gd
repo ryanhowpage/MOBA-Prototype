@@ -439,6 +439,8 @@ static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void
 static func pull_to_terrain(caster, at: Vector3, dir: Vector3, a: AbilityData) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.alive or not caster.has_method("start_dash"):
 		return
+	if caster.is_grounded() or caster.is_stunned() or caster.in_stasis() or caster.knocked:
+		return
 	var flat_dir := Vector3(dir.x, 0.0, dir.z).normalized()
 	var dest: Vector3 = Vector3(at.x, 0.0, at.z) - flat_dir * (caster.radius + 0.3)
 	dest = Game.push_out_of_rocks(dest, caster.radius) as Vector3
