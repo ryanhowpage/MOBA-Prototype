@@ -347,7 +347,7 @@ func teleport_destinations(team: int) -> Array:
 ## Lands you just behind a tower (on your base's side), not inside it.
 func _arrival_point(p: Vector3, fountain: Vector3) -> Vector3:
 	var back := Vector3(fountain.x - p.x, 0.0, fountain.z - p.z).normalized()
-	return Game.clamp_to_map(p + back * 2.5)
+	return Game.push_out_of_rocks(Game.clamp_to_map(p + back * 2.5), 0.5, fountain)
 
 
 ## The destination for `team` closest to `p`, or {} if there is none.

@@ -469,7 +469,7 @@ func _tick_status(delta: float) -> bool:
 
 ## Instant travel has no intervening walk frames.
 func teleport_to(at: Vector3) -> void:
-	global_position = at
+	global_position = Game.push_out_of_rocks(at, radius, global_position)
 	teleport_parity = not teleport_parity
 
 
@@ -481,7 +481,7 @@ func _push_out_of_rocks() -> void:
 	var p := global_position
 	if p == _rock_clear_at and radius == _rock_clear_radius and _clear_version == Game.walk_obstacle_version:
 		return
-	var out := Game.push_out_of_rocks(p, radius)
+	var out := Game.push_out_of_rocks(p, radius, _rock_clear_at if _rock_clear_at.is_finite() else null)
 	if out == p:
 		_rock_clear_at = p
 		_rock_clear_radius = radius
@@ -1300,7 +1300,7 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
-	_knock_target = Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z))
+	_knock_target = Game.push_out_of_rocks(Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z)), radius, global_position)
 	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
 	hostile_knock = hostile

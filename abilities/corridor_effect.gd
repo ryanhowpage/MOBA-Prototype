@@ -46,7 +46,7 @@ func setup(c, from: Vector3, dir: Vector3, a: AbilityData) -> void:
 	start = Vector3(from.x, 0.0, from.z)
 	var d := Vector3(dir.x, 0.0, dir.z)
 	d = d.normalized() if d.length() > 0.001 else Vector3(1, 0, 0)
-	end = Game.clamp_near(start, start + d * maxf(a.cast_range, 1.0))
+	end = Game.push_out_of_rocks(Game.clamp_near(start, start + d * maxf(a.cast_range, 1.0)), c.radius, start)
 	width = maxf(a.width, 0.5)
 	duration = a.duration
 

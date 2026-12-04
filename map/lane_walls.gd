@@ -103,7 +103,7 @@ func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
 	var rr := half + radius
 	var bi := block_at(q)
 	if bi >= 0:
-		q = _out_of_block(q, blocks[bi], rr)
+		q = _out_of_block(q, blocks[bi], rr, from)
 	for i in range(_first_inside(q, rr, radius), segments.size()):
 		var s := segments[i]
 		var a := Vector2(s.x, s.y)
@@ -146,7 +146,16 @@ func block_at(q: Vector2) -> int:
 
 
 ## `q` (inside `poly`) moved out through the nearest edge, `rr` clear of it.
-func _out_of_block(q: Vector2, poly: PackedVector2Array, rr: float) -> Vector2:
+func _out_of_block(q: Vector2, poly: PackedVector2Array, rr: float, from = null) -> Vector2:
+	if from is Vector3:
+		var origin := Vector2(from.x, from.z)
+		var entry = null
+		for i in poly.size():
+			var hit = Geometry2D.segment_intersects_segment(origin, q, poly[i], poly[(i + 1) % poly.size()])
+			if hit != null and (entry == null or origin.distance_squared_to(hit) < origin.distance_squared_to(entry)):
+				entry = hit
+		if entry != null:
+			return entry + (origin - entry).normalized() * (rr + 0.01)
 	var best := q
 	var best_d := INF
 	for i in poly.size():
