@@ -63,7 +63,13 @@ func _run() -> void:
 	if _failures > 0:
 		return
 	# Everyone away from the lanes and each other, the scene on the mid line.
-	var base := _open_spot(brains["glass"])
+	var radius := 0.0
+	for u in units.values():
+		radius = maxf(radius, u.radius)
+	var base := _open_spot(brains["glass"], radius)
+	_check(base.is_finite(), "the test formation fits on walkable ground")
+	if not base.is_finite():
+		return
 	# Parking spot for everyone not in the scene: 30 m along the lane, inside
 	# The Spire's walls (enemies parked across the lane from allies).
 	var far := Vector3(base.x + 30.0 if base.x < 0.0 else base.x - 30.0, 0, 8)
@@ -190,18 +196,24 @@ func _run() -> void:
 
 ## A spot with no tower within reach of it or 10 m along X, so tower
 ## penalties stay out of the scores.
-func _open_spot(brain) -> Vector3:
+func _open_spot(brain, radius: float) -> Vector3:
 	for x in range(-40, 41, 5):
 		for z in [0, 8, -8, 16, -16]:
 			var p := Vector3(x, 0, z)
 			# On the deck: The Spire's walls push anyone off it back on.
-			var clear := Game.flat_dist(Game.clamp_to_map(p), p) < 0.01
+			var clear := true
+			# Each staged fighting position must stay put after terrain correction.
+			for dx in [-7.2, -6.0, -1.5, 0.0, 1.0, 2.0, 6.0, 6.5]:
+				var at := p + Vector3(dx, 0, 0)
+				if Game.flat_dist(Game.push_out_of_rocks(at, radius), at) > 0.001:
+					clear = false
+					break
 			for dx in [-10.0, 0.0, 10.0]:
 				if brain._in_enemy_tower_range(p + Vector3(dx, 0, 0), 3.0):
 					clear = false
 			if clear:
 				return p
-	return Vector3.ZERO
+	return Vector3.INF
 
 
 func _put(c, p: Vector3) -> void:
