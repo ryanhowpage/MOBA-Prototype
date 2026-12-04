@@ -137,13 +137,17 @@ func invalidate_walk_obstacles() -> void:
 	_rock_grid = null
 
 
+func is_walk_structure(unit) -> bool:
+	return unit is Tower or unit is CoreStructure or unit is LaneGate
+
+
 func _refresh_walk_circles() -> void:
 	if _circle_version == walk_obstacle_version:
 		return
 	_circle_version = walk_obstacle_version
 	_walk_circles = obstacles.duplicate()
 	for unit in units:
-		if is_instance_valid(unit) and unit is Tower and unit.alive:
+		if is_instance_valid(unit) and is_walk_structure(unit) and unit.alive:
 			var at: Vector3 = unit.global_position
 			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
 
@@ -242,14 +246,14 @@ func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
 func register(u) -> void:
 	if not units.has(u):
 		units.append(u)
-		if u is Tower:
+		if is_walk_structure(u):
 			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
 
 
 func unregister(u) -> void:
 	units.erase(u)
-	if u is Tower:
+	if is_walk_structure(u):
 		invalidate_walk_obstacles()
 	_visible_key = [-1, -1, -1]
 

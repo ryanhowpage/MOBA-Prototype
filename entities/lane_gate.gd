@@ -53,6 +53,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 
 
 func _on_death(_killer) -> void:
+	Game.invalidate_walk_obstacles()
 	if lane != null:
 		lane.gate_down[team] = true
 	queue_free()
