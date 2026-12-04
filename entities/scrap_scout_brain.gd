@@ -40,4 +40,4 @@ func damaged(m, _amount: float, source) -> void:
 		dest = m.home + from_home.normalized() * max_r
 	dest.y = m.global_position.y
 	Game.emit_fx("scout_scatter", m, m.global_position, {"point": dest})
-	m.knock_to(dest, SCATTER_SPEED)
+	m.knock_to(dest, SCATTER_SPEED, 1.0, false)

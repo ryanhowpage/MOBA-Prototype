@@ -16,6 +16,7 @@ extends RefCounted
 
 ## Waypoints sit this far out from a wall's end, along it and to each side.
 const NODE_OUT := 1.6
+const WAYPOINT_REACHED := 0.05
 
 ## Each wall as (ax, az, bx, bz).
 var segments := PackedVector4Array()
@@ -103,7 +104,7 @@ func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
 	var rr := half + radius
 	var bi := block_at(q)
 	if bi >= 0:
-		q = _out_of_block(q, blocks[bi], rr)
+		q = _out_of_block(q, blocks[bi], rr, from)
 	for i in range(_first_inside(q, rr, radius), segments.size()):
 		var s := segments[i]
 		var a := Vector2(s.x, s.y)
@@ -114,7 +115,11 @@ func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
 		if dl >= rr:
 			continue
 		var n: Vector2
-		if dl > 0.001:
+		if from is Vector3 and Geometry2D.segment_intersects_segment(Vector2(from.x, from.z), q, a, b) != null:
+			n = (b - a).orthogonal().normalized()
+			if n.dot(Vector2(from.x, from.z) - c) < 0.0:
+				n = -n
+		elif dl > 0.001:
 			n = d / dl
 		else:
 			n = (b - a).orthogonal().normalized()
@@ -146,7 +151,16 @@ func block_at(q: Vector2) -> int:
 
 
 ## `q` (inside `poly`) moved out through the nearest edge, `rr` clear of it.
-func _out_of_block(q: Vector2, poly: PackedVector2Array, rr: float) -> Vector2:
+func _out_of_block(q: Vector2, poly: PackedVector2Array, rr: float, from = null) -> Vector2:
+	if from is Vector3:
+		var origin := Vector2(from.x, from.z)
+		var entry = null
+		for i in poly.size():
+			var hit = Geometry2D.segment_intersects_segment(origin, q, poly[i], poly[(i + 1) % poly.size()])
+			if hit != null and (entry == null or origin.distance_squared_to(hit) < origin.distance_squared_to(entry)):
+				entry = hit
+		if entry != null:
+			return entry + (origin - entry).normalized() * (rr + 0.01)
 	var best := q
 	var best_d := INF
 	for i in poly.size():
@@ -169,11 +183,11 @@ static func _poly_box(poly: PackedVector2Array) -> Rect2:
 
 
 ## True if walking straight from `a` to `b` would cross a wall (ends included).
-func crosses(a: Vector2, b: Vector2) -> bool:
-	var lo_x := minf(a.x, b.x)
-	var lo_y := minf(a.y, b.y)
-	var hi_x := maxf(a.x, b.x)
-	var hi_y := maxf(a.y, b.y)
+func crosses(a: Vector2, b: Vector2, radius := -1.0) -> bool:
+	var lo_x := minf(a.x, b.x) - maxf(0.0, radius + half)
+	var lo_y := minf(a.y, b.y) - maxf(0.0, radius + half)
+	var hi_x := maxf(a.x, b.x) + maxf(0.0, radius + half)
+	var hi_y := maxf(a.y, b.y) + maxf(0.0, radius + half)
 	for k in segments.size():
 		var bx := k * 4
 		if _seg_boxes[bx] > hi_x or _seg_boxes[bx + 2] < lo_x or _seg_boxes[bx + 1] > hi_y or _seg_boxes[bx + 3] < lo_y:
@@ -181,6 +195,11 @@ func crosses(a: Vector2, b: Vector2) -> bool:
 		var s := segments[k]
 		var s0 := Vector2(s.x, s.y)
 		var s1 := Vector2(s.z, s.w)
+		if radius >= 0.0:
+			var nearest := Geometry2D.get_closest_points_between_segments(a, b, s0, s1)
+			if nearest[0].distance_to(nearest[1]) < half + radius - 0.001:
+				return true
+			continue
 		var u := (s1 - s0).normalized() * half
 		if Geometry2D.segment_intersects_segment(a, b, s0 - u, s1 + u) != null:
 			return true
@@ -189,7 +208,7 @@ func crosses(a: Vector2, b: Vector2) -> bool:
 
 ## Where a unit at `from` should head to reach `to`: `to` itself when the way
 ## is clear of walls, otherwise the first waypoint of the shortest way round.
-func aim(from: Vector3, to: Vector3) -> Vector3:
+func aim(from: Vector3, to: Vector3, radius := 0.5) -> Vector3:
 	var a := Vector2(from.x, from.z)
 	var b := Vector2(to.x, to.z)
 	# A goal inside a solid block: head for the nearest point outside it.
@@ -197,14 +216,14 @@ func aim(from: Vector3, to: Vector3) -> Vector3:
 	if bi >= 0:
 		b = _out_of_block(b, blocks[bi], half + 0.6)
 		to = Vector3(b.x, to.y, b.y)
-	if not crosses(a, b):
+	if not crosses(a, b, radius):
 		return to
 	var n := _nodes.size()
 	var to_goal := PackedFloat32Array()
 	to_goal.resize(n)
 	var any_goal := false
 	for j in n:
-		if crosses(_nodes[j], b):
+		if crosses(_nodes[j], b, radius):
 			to_goal[j] = INF
 		else:
 			to_goal[j] = _nodes[j].distance_to(b)
@@ -217,7 +236,7 @@ func aim(from: Vector3, to: Vector3) -> Vector3:
 		var ni := _nodes[i]
 		var d0 := a.distance_to(ni)
 		# Already standing on this waypoint: aim past it.
-		if d0 < 0.5 or crosses(a, ni):
+		if d0 <= WAYPOINT_REACHED or crosses(a, ni, radius):
 			continue
 		var row := i * n
 		for j in n:
@@ -295,7 +314,7 @@ func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
 			elif j < i:
 				_dist[i * n + j] = _dist[j * n + i]
 			else:
-				_dist[i * n + j] = INF if crosses(_nodes[i], _nodes[j]) else _nodes[i].distance_to(_nodes[j])
+				_dist[i * n + j] = INF if crosses(_nodes[i], _nodes[j], 0.6) else _nodes[i].distance_to(_nodes[j])
 	for k in n:
 		var rk := k * n
 		for i in n:

@@ -68,8 +68,13 @@ func _empower() -> void:
 	check(e.kind == "empower", "Beepis E is the empower")
 	AbilityRunner.execute(beepis, e, beepis.position)
 	check(beepis.empower_ability == e and beepis.empower_time > 0.0, "empower is armed")
+	beepis.start_dash(beepis.global_position + Vector3.RIGHT * 3.0, 10.0)
+	beepis.order_attack_move(foe.global_position)
+	check(beepis._order_after_dash != null, "attack-move buffered during dash")
 	beepis.die(null)
 	beepis._respawn()
+	check(beepis._order_after_dash == null and beepis.attack_move_dest == null and beepis._attack_move_pick == null,
+			"respawn discards the old dash order")
 	check(beepis.empower_ability == null and beepis.empower_time <= 0.0 and beepis.bonus_next_attack == 0.0,
 			"death clears an unused empower")
 	check(beepis._empower_landing.is_empty(), "death clears queued empower landings")

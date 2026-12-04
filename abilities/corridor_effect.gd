@@ -46,7 +46,7 @@ func setup(c, from: Vector3, dir: Vector3, a: AbilityData) -> void:
 	start = Vector3(from.x, 0.0, from.z)
 	var d := Vector3(dir.x, 0.0, dir.z)
 	d = d.normalized() if d.length() > 0.001 else Vector3(1, 0, 0)
-	end = Game.clamp_near(start, start + d * maxf(a.cast_range, 1.0))
+	end = Game.push_out_of_rocks(Game.clamp_near(start, start + d * maxf(a.cast_range, 1.0)), c.radius, start)
 	width = maxf(a.width, 0.5)
 	duration = a.duration
 
@@ -87,7 +87,7 @@ func in_mouth(p: Vector3, r := 0.0) -> bool:
 func can_ride(u) -> bool:
 	if not (is_instance_valid(u) and u.alive and u.is_champion) or riders.has(u) or _landed.has(u):
 		return false
-	if ability != null and ability.allies_only and u.team != team:
+	if u.team != team and (u.cc_immune_time > 0.0 or (ability != null and ability.allies_only)):
 		return false
 	if u.knocked or u.get("dashing") == true or u.in_stasis():
 		return false
@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 func _board(u) -> void:
 	riders[u] = true
 	var spd: float = u.current_move_speed() * maxf(ability.ride_speed_mult, 1.0)
-	u.knock_to(end, maxf(spd, 6.0))
+	u.knock_to(end, maxf(spd, 6.0), 1.0, u.team != team)
 	Game.emit_fx("buffed", u, null, {"ability": ability, "source": caster})
 
 

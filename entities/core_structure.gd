@@ -153,6 +153,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 ## last team left wins (Game.eliminate_team). See Game.destroyer_team for kills
 ## with no clear killer.
 func _on_death(killer) -> void:
+	Game.invalidate_walk_obstacles()
 	if Game.team_count > 2:
 		Game.eliminate_team(team, Game.destroyer_team(self, killer))
 	else:

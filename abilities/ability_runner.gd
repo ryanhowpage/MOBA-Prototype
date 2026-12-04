@@ -124,7 +124,7 @@ static func reel_ally(caster, t, a: AbilityData) -> void:
 	var dist := minf(to.length() * clampf(a.pull_share, 0.0, 1.0), gap)
 	Game.emit_fx("hooked", t, null, {"ability": a, "source": caster})
 	if dist > 0.05:
-		t.knock_to(t.global_position + to.normalized() * dist, maxf(dist / maxf(a.delay, 0.05), 6.0))
+		t.knock_to(t.global_position + to.normalized() * dist, maxf(dist / maxf(a.delay, 0.05), 6.0), 1.0, false)
 	var amount := ally_amount(caster, t, scaled_damage(caster, a))
 	if amount > 0.0:
 		_give_shield(t, amount, a.duration, caster)

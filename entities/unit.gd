@@ -117,7 +117,12 @@ var bonus_missing_hp_ratio := 0.0
 # Crowd control. A stunned unit can't move, attack or cast; a slowed unit
 # moves `slow_pct` slower. Apply through apply_stun / apply_slow.
 var stun_time := 0.0
-var slow_time := 0.0
+var _slow_durations := {}
+var slow_time := 0.0:
+	set(value):
+		slow_time = value
+		if value <= 0.0:
+			_slow_durations.clear()
 var slow_pct := 0.0
 ## Continuous proximity slows, keyed by caster so leaving one aura preserves other slows.
 var proximity_slows := {}
@@ -128,7 +133,12 @@ var silence_time := 0.0
 var tenacity := 0.0
 
 # Haste: a timed move and attack speed boost. Apply through apply_haste.
-var haste_time := 0.0
+var _hastes: Array[Dictionary] = []
+var haste_time := 0.0:
+	set(value):
+		haste_time = value
+		if value <= 0.0:
+			_hastes.clear()
 var haste_move_pct := 0.0
 var haste_attack_pct := 0.0
 ## Seconds the current haste lasted when given, if it fades (Sprint Jets);
@@ -169,6 +179,7 @@ var leash_range := 6.0
 var leash_stun := 0.0
 var teleport_parity := false
 var knocked := false
+var hostile_knock := false
 var _knock_target := Vector3.ZERO
 var _knock_speed := 0.0
 
@@ -311,6 +322,7 @@ const ROUTE_RECHECK := 0.75
 var _route_goal := Vector3.INF
 var _route_point = null
 var _route_age := 0.0
+var _route_distance := INF
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
@@ -350,8 +362,26 @@ func _process(delta: float) -> void:
 
 
 func _simulate(delta: float) -> void:
-	if not alive:
+	var stunned := is_stunned()
+	if not _tick_status(delta):
 		return
+	if knocked:
+		_tick_knock(delta)
+		return
+	if stunned or is_stunned():
+		return
+	if taunt_time > 0.0 and taunt_by != null:
+		attack_target = taunt_by
+		move_target = null
+		_tick_combat(delta)
+		return
+	_think(delta)
+	_tick_combat(delta)
+
+
+func _tick_status(delta: float) -> bool:
+	if not alive:
+		return false
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
 	if split_time > 0.0:
@@ -413,12 +443,12 @@ func _simulate(delta: float) -> void:
 	if burn_time > 0.0 and not is_champion:
 		_tick_burn(delta)
 		if not alive:
-			return
+			return false
 	if stasis_time > 0.0:
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
 			targetable = true
-		return
+		return false
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	call_for_help_time = maxf(0.0, call_for_help_time - delta)
 	if shield_time > 0.0:
@@ -428,11 +458,11 @@ func _simulate(delta: float) -> void:
 			shield = 0.0
 			_on_shield_expired(left)
 	if slow_time > 0.0:
-		slow_time = maxf(0.0, slow_time - delta)
+		_tick_slows(delta)
 	if silence_time > 0.0:
 		silence_time = maxf(0.0, silence_time - delta)
 	if haste_time > 0.0:
-		haste_time = maxf(0.0, haste_time - delta)
+		_tick_hastes(delta)
 	if overclock_time > 0.0:
 		overclock_time = maxf(0.0, overclock_time - delta)
 	if jam_time > 0.0:
@@ -443,25 +473,14 @@ func _simulate(delta: float) -> void:
 		_tick_leash(delta)
 	if grounded_time > 0.0:
 		grounded_time = maxf(0.0, grounded_time - delta)
-	if knocked:
-		_tick_knock(delta)
-		return
 	if stun_time > 0.0:
 		stun_time = maxf(0.0, stun_time - delta)
-		return
-	if taunt_time > 0.0 and taunt_by != null:
-		# Taunted: no thinking of its own, just go hit the taunter.
-		attack_target = taunt_by
-		move_target = null
-		_tick_combat(delta)
-		return
-	_think(delta)
-	_tick_combat(delta)
+	return true
 
 
 ## Instant travel has no intervening walk frames.
 func teleport_to(at: Vector3) -> void:
-	global_position = at
+	global_position = Game.push_out_of_rocks(at, radius, global_position)
 	teleport_parity = not teleport_parity
 
 
@@ -1175,8 +1194,24 @@ func _tick_leash(delta: float) -> void:
 func apply_slow(pct: float, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
 		return
-	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.99)
-	slow_time = maxf(slow_time, cc_duration(duration))
+	var strength := clampf(pct, 0.0, 0.99)
+	var seconds := cc_duration(duration)
+	_slow_durations[strength] = maxf(_slow_durations.get(strength, 0.0), seconds)
+	slow_pct = maxf(strength, slow_pct if slow_time > 0.0 else 0.0)
+	slow_time = maxf(slow_time, seconds)
+
+
+func _tick_slows(delta: float) -> void:
+	if not _slow_durations.is_empty():
+		slow_pct = 0.0
+		for strength in _slow_durations.keys():
+			var left := float(_slow_durations[strength]) - delta
+			if left <= 0.0:
+				_slow_durations.erase(strength)
+			else:
+				_slow_durations[strength] = left
+				slow_pct = maxf(slow_pct, strength)
+	slow_time = maxf(0.0, slow_time - delta)
 
 
 ## Stops the unit casting abilities for `duration` seconds. The longer silence wins.
@@ -1232,23 +1267,43 @@ func current_attack_speed() -> float:
 func apply_haste(move_pct: float, attack_pct: float, duration: float, fades := false) -> void:
 	if not alive or is_structure or duration <= 0.0:
 		return
-	var active := haste_time > 0.0
-	if fades:
-		if not active or move_pct >= current_haste_move_pct():
-			haste_move_pct = move_pct
-			haste_attack_pct = maxf(attack_pct, haste_attack_pct if active else 0.0)
-			haste_time = duration
-			haste_fade_total = duration
+	var fade := duration if fades else 0.0
+	for buff in _hastes:
+		if buff.move == move_pct and buff.attack == attack_pct and buff.fade == fade:
+			buff.left = maxf(buff.left, duration)
+			_refresh_haste()
+			return
+	_hastes.append({"move": move_pct, "attack": attack_pct, "fade": fade, "left": duration})
+	_refresh_haste()
+
+
+func _tick_hastes(delta: float) -> void:
+	if _hastes.is_empty():
+		haste_time = maxf(0.0, haste_time - delta)
 		return
-	if haste_fade_total > 0.0 and active:
-		# A flat boost over a fading one: keep the fading one's current strength flat.
-		haste_move_pct = current_haste_move_pct()
-		haste_fade_total = 0.0
-	haste_move_pct = maxf(move_pct, haste_move_pct if active else 0.0)
-	haste_attack_pct = maxf(attack_pct, haste_attack_pct if active else 0.0)
-	haste_time = maxf(haste_time, duration)
-	if not active:
-		haste_fade_total = 0.0
+	for i in range(_hastes.size() - 1, -1, -1):
+		_hastes[i].left -= delta
+		if _hastes[i].left <= 0.0:
+			_hastes.remove_at(i)
+	_refresh_haste()
+
+
+func _refresh_haste() -> void:
+	var duration := 0.0
+	haste_move_pct = 0.0
+	haste_attack_pct = 0.0
+	haste_fade_total = 0.0
+	for buff in _hastes:
+		duration = maxf(duration, buff.left)
+		var strength := float(buff.move)
+		if buff.fade > 0.0:
+			if _hastes.size() == 1:
+				haste_fade_total = buff.fade
+			else:
+				strength *= buff.left / buff.fade
+		haste_move_pct = maxf(haste_move_pct, strength)
+		haste_attack_pct = maxf(haste_attack_pct, buff.attack)
+	haste_time = duration
 
 
 ## Jammer: deals `dealt_cut` less damage and takes `taken_pct` more for
@@ -1270,6 +1325,8 @@ func is_jammed() -> bool:
 func cleanse(immunity: float) -> void:
 	if not alive:
 		return
+	if knocked and hostile_knock:
+		knocked = false
 	stun_time = 0.0
 	slow_time = 0.0
 	silence_time = 0.0
@@ -1287,12 +1344,15 @@ func cleanse(immunity: float) -> void:
 
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
-func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0) -> void:
+func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) -> void:
+	if hostile and cc_immune_time > 0.0:
+		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
-	_knock_target = Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z))
+	_knock_target = Game.push_out_of_rocks(Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z)), radius, global_position)
 	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
+	hostile_knock = hostile
 	cancel_attack()
 	_on_knocked()
 
@@ -1364,6 +1424,10 @@ func _on_death(_killer) -> void:
 
 # -------------------------------------------------------------- movement
 
+func walk_destination(point: Vector3) -> Vector3:
+	return Game.push_out_of_rocks(Game.clamp_near(global_position, point), radius, global_position)
+
+
 func _move_toward(target: Vector3, delta: float) -> void:
 	# A spot inside a rock is reached at the rock's edge.
 	target = Game.push_out_of_rocks(target, radius, global_position)
@@ -1396,15 +1460,24 @@ func _route_aim(target: Vector3, delta: float) -> Vector3:
 	if Game.walls == null:
 		return target
 	_route_age += delta
-	if _route_age < ROUTE_RECHECK and _route_goal.distance_to(target) < 1.0:
+	if _route_goal.distance_to(target) < 1.0:
 		if _route_point == null:
-			return target
-		if Game.flat_dist(global_position, _route_point) > 0.6:
-			return _route_point
+			if _route_age < ROUTE_RECHECK:
+				return target
+		else:
+			var remaining := Game.flat_dist(global_position, _route_point)
+			if remaining > LaneWalls.WAYPOINT_REACHED:
+				if _route_age < ROUTE_RECHECK:
+					return _route_point
+				if remaining < _route_distance - LaneWalls.WAYPOINT_REACHED:
+					_route_distance = remaining
+					_route_age = 0.0
+					return _route_point
 	_route_age = 0.0
 	_route_goal = target
-	var aim: Vector3 = Game.walls.aim(global_position, target)
+	var aim: Vector3 = Game.walls.aim(global_position, target, radius)
 	_route_point = null if aim == target else aim
+	_route_distance = Game.flat_dist(global_position, aim)
 	return aim
 
 

@@ -108,7 +108,7 @@ func _process(delta: float) -> void:
 		_after_dash_move = null
 		order_move(p)
 	if _after_dash_amove != null and not dashing:
-		predict_target = Game.clamp_near(global_position, _after_dash_amove)
+		predict_target = walk_destination(_after_dash_amove)
 		_after_dash_amove = null
 	# Drop a local attack intent once the target is gone, so holding
 	# right-click steers again.
@@ -350,7 +350,7 @@ func order_move(p: Vector3) -> void:
 	_cancel_predicted_swing()
 	_pending_move = Game.clamp_to_map(p)
 	if not dashing:
-		predict_target = null if knocked else Game.clamp_near(global_position, _pending_move)
+		predict_target = null if knocked else walk_destination(_pending_move)
 		recall_left = -1.0  # a move cancels recall on the server too
 		_after_dash_move = null
 	else:
@@ -419,7 +419,7 @@ func order_attack_move(p: Vector3) -> void:
 		predict_target = null
 		recall_left = -1.0  # it cancels recall on the server too
 	else:
-		predict_target = Game.clamp_near(global_position, dest)
+		predict_target = walk_destination(dest)
 		recall_left = -1.0
 	# Right after a swing: let the server land it before the attack-move
 	# (which cancels a wind-up there) reaches it, as moves and casts do.

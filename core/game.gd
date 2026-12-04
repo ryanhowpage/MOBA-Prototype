@@ -137,13 +137,17 @@ func invalidate_walk_obstacles() -> void:
 	_rock_grid = null
 
 
+func is_walk_structure(unit) -> bool:
+	return unit is Tower or unit is CoreStructure or unit is LaneGate
+
+
 func _refresh_walk_circles() -> void:
 	if _circle_version == walk_obstacle_version:
 		return
 	_circle_version = walk_obstacle_version
 	_walk_circles = obstacles.duplicate()
 	for unit in units:
-		if is_instance_valid(unit) and unit is Tower and unit.alive:
+		if is_instance_valid(unit) and is_walk_structure(unit) and unit.alive:
 			var at: Vector3 = unit.global_position
 			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
 
@@ -242,14 +246,14 @@ func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
 func register(u) -> void:
 	if not units.has(u):
 		units.append(u)
-		if u is Tower:
+		if is_walk_structure(u):
 			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
 
 
 func unregister(u) -> void:
 	units.erase(u)
-	if u is Tower:
+	if is_walk_structure(u):
 		invalidate_walk_obstacles()
 	_visible_key = [-1, -1, -1]
 
@@ -394,8 +398,48 @@ func in_arena(p: Vector3) -> bool:
 ## center line goes to.
 func push_out_of_rocks(p: Vector3, radius := 0.0, from = null, include_towers := true) -> Vector3:
 	_refresh_walk_circles()
-	if not map_bounds.is_empty() and not in_arena(p):
-		p = inside_bounds(p, radius)
+	var arena := in_arena(p)
+	for attempt in 4:
+		if _walk_point_clear(p, radius, include_towers, arena):
+			return p
+		var clear := _resolve_walk_constraints(p, radius, from, include_towers, arena)
+		if p.is_equal_approx(clear):
+			break
+		p = clear
+	# A narrow gap may have no solution along the original push direction.
+	if from is Vector3 and flat_dist(p, from) <= radius and in_arena(from) == arena and _walk_point_clear(from, radius, include_towers, arena):
+		return from
+	for ring in range(1, 9):
+		for side in 16:
+			var offset := Vector2.RIGHT.rotated(side * TAU / 16.0) * ring * maxf(radius, 0.25)
+			var candidate := p + Vector3(offset.x, 0, offset.y)
+			if _walk_point_clear(candidate, radius, include_towers, arena):
+				return candidate
+	return _walk_bounds(p, radius, arena)
+
+
+func _walk_bounds(p: Vector3, radius: float, arena: bool) -> Vector3:
+	if arena:
+		var bounds := arena_rect.grow(-radius)
+		return Vector3(clampf(p.x, bounds.position.x, bounds.end.x), p.y, clampf(p.z, bounds.position.y, bounds.end.y))
+	return inside_bounds(p, radius) if not map_bounds.is_empty() else p
+
+
+func _walk_point_clear(p: Vector3, radius: float, include_towers: bool, arena: bool) -> bool:
+	if not _walk_bounds(p, radius, arena).is_equal_approx(p):
+		return false
+	if walls != null and not walls.push_out(p, radius).is_equal_approx(p):
+		return false
+	var count := _walk_circles.size() if include_towers else obstacles.size()
+	for i in range(_first_rock_inside(p, radius), count):
+		var circle := _walk_circles[i]
+		if Vector2(p.x - circle.x, p.z - circle.y).length() < circle.z + radius - 0.0001:
+			return false
+	return true
+
+
+func _resolve_walk_constraints(p: Vector3, radius: float, from, include_towers: bool, arena: bool) -> Vector3:
+	p = _walk_bounds(p, radius, arena)
 	if walls != null:
 		p = walls.push_out(p, radius, from)
 	var count := _walk_circles.size() if include_towers else obstacles.size()
@@ -415,7 +459,7 @@ func push_out_of_rocks(p: Vector3, radius := 0.0, from = null, include_towers :=
 func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 	_refresh_walk_circles()
 	if _walk_circles.is_empty() and walls == null:
-		return to
+		return _walk_bounds(to, radius, in_arena(from))
 	if walls != null:
 		to = walls.push_out(to, radius, from)
 	var mv := Vector2(to.x - from.x, to.z - from.z)
@@ -432,9 +476,12 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 		var q := c + n * rr
 		# Walking straight at the rock's center: step around it instead of stalling.
 		if mv.length() > 0.0001 and n.dot(mv.normalized()) < -0.92:
-			q += Vector2(-n.y, n.x) * mv.length()
+			var tangent := Vector2(-n.y, n.x)
+			if tangent.dot(mv) < 0.0:
+				tangent = -tangent
+			q += tangent * mv.length()
 		p = Vector3(q.x, p.y, q.y)
-	return push_out_of_rocks(p, radius)
+	return push_out_of_rocks(p, radius, from)
 
 
 ## Index of the first rock (in `obstacles` order) that `p` is inside, for a
