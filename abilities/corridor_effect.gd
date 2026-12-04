@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 func _board(u) -> void:
 	riders[u] = true
 	var spd: float = u.current_move_speed() * maxf(ability.ride_speed_mult, 1.0)
-	u.knock_to(end, maxf(spd, 6.0))
+	u.knock_to(end, maxf(spd, 6.0), 1.0, false)
 	Game.emit_fx("buffed", u, null, {"ability": ability, "source": caster})
 
 

@@ -388,7 +388,7 @@ func _launch_leap() -> void:
 	if to.length() < 0.05:
 		to = Vector3(1, 0, 0)
 	var dest: Vector3 = t.global_position + to.normalized() * (radius + t.radius + 0.2)
-	knock_to(dest, LEAP_SPEED)
+	knock_to(dest, LEAP_SPEED, 1.0, false)
 	_leaping = true
 
 
@@ -428,7 +428,7 @@ func heel_to_owner() -> void:
 	attack_target = null
 	_leap_crouch = -1.0
 	_returning = false
-	knock_to(_heel_spot(), HEEL_SPEED)
+	knock_to(_heel_spot(), HEEL_SPEED, 1.0, false)
 
 
 ## pet_grow: grows after the ability's wind-up.

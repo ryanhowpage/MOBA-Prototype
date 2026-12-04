@@ -169,6 +169,7 @@ var leash_range := 6.0
 var leash_stun := 0.0
 var teleport_parity := false
 var knocked := false
+var hostile_knock := false
 var _knock_target := Vector3.ZERO
 var _knock_speed := 0.0
 
@@ -1287,12 +1288,15 @@ func cleanse(immunity: float) -> void:
 
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
-func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0) -> void:
+func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) -> void:
+	if hostile and cc_immune_time > 0.0:
+		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
 	_knock_target = Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z))
 	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
+	hostile_knock = hostile
 	cancel_attack()
 	_on_knocked()
 
