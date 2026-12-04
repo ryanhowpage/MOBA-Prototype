@@ -795,7 +795,7 @@ func _server_tick(delta: float) -> void:
 	for peer_id in _peers:
 		_send_view(peer_id, effects)
 		if not roster.is_empty() and _peers[peer_id].champ != null:
-			var rd := _roster_delta(_peers[peer_id], roster)
+			var rd := _roster_delta(_peers[peer_id], _roster_for(_peers[peer_id], roster))
 			if not rd.is_empty():
 				_roster.rpc_id(peer_id, rd)
 				_tally("roster", rd)
@@ -2068,6 +2068,24 @@ func _roster_rows() -> Array:
 ## changed. The roster is reliable, so each change goes out once; the client
 ## merges it into its copy (_roster). Mostly gold and cs change, so this is a
 ## few bytes a second instead of every row with its file paths.
+func _roster_for(peer: Dictionary, rows: Array) -> Array:
+	var team: int = peer.champ.team
+	if Game.is_eliminated(team):
+		return rows
+	var result := []
+	for row in rows:
+		var unit = _units_by_id.get(row[0])
+		if row[1] == team or (is_instance_valid(unit) and Game.can_see(team, unit)):
+			result.append(row)
+			continue
+		var hidden: Array = row.duplicate()
+		var old = peer.get("roster_last", {}).get(row[0])
+		for field in [3, 6, 7, 8]:
+			hidden[field] = old[field] if old != null else ([] if field == 8 else (1 if field == 3 else 0))
+		result.append(hidden)
+	return result
+
+
 static func _roster_delta(peer: Dictionary, rows: Array) -> Dictionary:
 	var last: Dictionary = peer.get("roster_last", {})
 	var full := []

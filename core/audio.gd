@@ -1059,7 +1059,8 @@ func _on_unit_died(u, killer) -> void:
 	var mine := _is_me(killer)
 	if u.is_champion:
 		var own := champion_sound(u, "death")
-		play_at(own if own != "" else "champion_death", pos, 0.0, "champion_death")
+		if _heard(u):
+			play_at(own if own != "" else "champion_death", pos, 0.0, "champion_death")
 		play_voice_for(u, "death")
 		if killer != null and is_instance_valid(killer) and killer.is_champion:
 			play_voice_for(killer, "kill")

@@ -215,6 +215,30 @@ func _run() -> void:
 	var visible := Vector3(-38.0, 0.0, 10.5)
 	var hidden_well := Vector3(behind.x, 0.0, behind.y)
 	srv._assign_ids()
+	var dummy_peer := {"champ": me}
+	var row := [srv._id_of(foe), foe.team, "", 4, 1, 0, 12, 400, ["old"]]
+	_put(foe, visible)
+	Game.vision.rebuild()
+	var plan := BotTeamPlan.new()
+	plan.team = blue
+	plan._remember_visible_economy()
+	var sampled: Vector2 = plan._seen_economy[foe.get_instance_id()]
+	srv._roster_delta(dummy_peer, srv._roster_for(dummy_peer, [row]))
+	_put(foe, hidden_well)
+	Game.vision.rebuild()
+	foe.level += 1
+	foe.stats.gold_earned += 50
+	plan._remember_visible_economy()
+	_check(plan._seen_economy[foe.get_instance_id()] == sampled, "enemy level and earnings stay at the last sighting")
+	var changed := [row[0], foe.team, "", 5, 2, 0, 14, 500, ["new"]]
+	var masked: Array = srv._roster_for(dummy_peer, [changed])[0]
+	_check(masked[3] == 4 and masked[4] == 2 and masked.slice(6) == row.slice(6), "roster retains last visible purchases, CS, level and gold")
+	_put(foe, visible)
+	Game.vision.rebuild()
+	plan._remember_visible_economy()
+	_check(plan._seen_economy[foe.get_instance_id()] == sampled + Vector2(1, 50) and srv._roster_for(dummy_peer, [changed])[0] == changed, "both economy views refresh at the next sighting")
+	foe.level -= 1
+	foe.stats.gold_earned -= 50
 	var aura := FieldEffect.new()
 	aura.ability = AbilityData.new()
 	aura.ability.follow_caster = true

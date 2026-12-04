@@ -198,6 +198,22 @@ func _run() -> void:
 			preview = n
 	_check(preview != null and preview.mesh != null, "holding the ward key shows the ward's sight at the cursor")
 	_check(me.inventory.ward_charges == before, "and places nothing yet")
+	if preview != null:
+		var rock := Vector3(-34.0, 0.0, 12.5)
+		_put(me, Vector3(-38.0, 0.0, 12.5))
+		var landing := me.ward_landing(rock, ward_item)
+		_check(landing.distance_to(rock) > 0.1 and preview.landing(rock).is_equal_approx(Vector2(landing.x, landing.z)), "preview matches placement at the rock edge")
+		me.stasis_time = 1.0
+		_check(not me.order_place_ward(rock), "stasis blocks ward placement")
+		me.stasis_time = 0.0
+		me.knocked = true
+		_check(not me.order_place_ward(rock), "knockback blocks ward placement")
+		me.knocked = false
+		var arena := Game.arena_rect.get_center()
+		_put(me, Vector3(arena.x, 0.0, arena.y))
+		var aim := me.global_position + Vector3.RIGHT
+		_check(me.ward_landing(aim, ward_item).is_equal_approx(aim), "wards aimed inside the Relay Gate arena stay there")
+		_put(me, Vector3(-36.0, 0.0, 3.0))
 	_key(KEY_7, false)
 	await _frames(3)
 	_check(me.inventory.ward_charges == before - 1 and not is_instance_valid(preview), "letting go places the ward and hides the preview")

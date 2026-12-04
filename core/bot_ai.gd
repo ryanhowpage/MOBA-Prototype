@@ -762,7 +762,7 @@ func _pick_enemy():
 				and Game.flat_dist(u.global_position, champ.global_position) <= awareness_range:
 			allies.append(u)
 	for e in _visible_enemies():
-		if not e.is_champion:
+		if not e.is_champion and not (e is Decoy):
 			continue
 		var d: float = Game.flat_dist(champ.global_position, e.global_position)
 		if d > awareness_range:
@@ -2709,7 +2709,7 @@ func _objective_ward_spot():
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	if not pits.has("salvage"):
 		return null
-	var pit: Vector3 = pits["salvage"]
+	var pit: Vector3 = ts.drone_ward_pit()
 	var d := Game.flat_dist(champ.global_position, pit)
 	if d > 28.0 or _ally_ward_near(pit, WARD_OVERLAP + 2.0):
 		return null

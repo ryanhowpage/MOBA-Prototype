@@ -140,6 +140,10 @@ func drone_pit() -> Vector3:
 	return _pit(maxi(drone_packs_spawned, 1))
 
 
+func drone_ward_pit() -> Vector3:
+	return _pit(drone_packs_spawned + 1) if drone_timer >= 0.0 else drone_pit()
+
+
 func _spawn_drones() -> void:
 	drone_packs_spawned += 1
 	drones.clear()
