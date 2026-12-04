@@ -550,6 +550,7 @@ func _on_three_teams() -> void:
 ## opens at 5v5; The Spire at your last small size (3v3 the first time); the
 ## size buttons on champion select still change it.
 func _open_offline(id: String) -> void:
+	Game.picked_spire_lineup = []
 	var setup: MatchSetup = SETUP
 	setup.mode = MatchSetup.Mode.THREE_TEAMS if id == MatchSetup.MAP_DELTA else MatchSetup.Mode.CLASSIC
 	if id == MatchSetup.MAP_PRIME:

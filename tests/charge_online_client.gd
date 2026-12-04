@@ -2,7 +2,7 @@ extends Node
 ## Online test for hold-to-charge abilities (Salvor's Reel In). Start the
 ## stat points test server first (it levels each player to the cap and
 ## spends every rank a few seconds into the match), then:
-##   godot --headless --path . res://tests/charge_online_server.tscn -- --port=7777 --quick-draft &
+##   godot --headless --path . res://tests/charge_online_server.tscn -- --port=7777 --quick-draft --map=prime &
 ##   godot --headless --path . res://tests/charge_online_client.tscn -- --port=7777
 ## Options: --address=<server>  --port=N  --voyager=shear (play Shear's
 ## Molten Breach instead: also checks the charge moves Shear and leaves its

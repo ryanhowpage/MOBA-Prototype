@@ -93,6 +93,8 @@ var map_id := ""
 ## Bot picks from the select screen, per team ([blue, red]), indexed by team
 ## slot. Champions: a ChampionData or null (the roster's usual champion).
 ## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
+var picked_spire_lineup := []
+var picked_random_bots := false
 var picked_bot_champions: Array = [[], [], []]
 var picked_bot_lanes: Array = [[], [], []]
 ## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty

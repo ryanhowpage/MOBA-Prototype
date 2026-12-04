@@ -4,7 +4,7 @@ extends Node
 ## (entities/afterimage.gd) as an "afterimage" unit for the client to puppet,
 ## send the "afterimage" passive event, and pop the image when it runs out.
 ## Start a server first, then run:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
+##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft --map=prime &
 ##   godot --headless --path . res://tests/roadmap_online_client.tscn -- --port=7777
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
@@ -32,6 +32,7 @@ func _start() -> void:
 	_net.effects_received.connect(func(list: Array) -> void: _effects.append_array(list))
 	var pilot := DraftAutopilot.new()
 	pilot.net = _net
+	pilot.requested_map = MatchSetup.MAP_PRIME
 	pilot.champion = "res://data/redshift.tres"
 	add_child(pilot)
 	_net.welcomed.connect(func(_c, _t): _net.send_loaded())

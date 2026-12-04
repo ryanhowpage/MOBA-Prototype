@@ -42,6 +42,7 @@ var _bond_fires := {}
 var _post_game: PostGameScreen
 var _objective_status := Label.new()
 var _recall: ProgressBar
+var _help_scroll := ScrollContainer.new()
 var _help: Label
 var _items: InventoryBar
 var _shop: ShopPanel
@@ -74,8 +75,6 @@ const HELP_WIDTH := 430.0
 const HUD_CONFIG := "user://hud.cfg"
 const FEED_HEIGHT := 170.0
 const FEED_WIDTH := 404.0
-## Room for two kill feed lines, the least it keeps in a short window.
-const FEED_MIN_HEIGHT := 58.0
 ## Talent and stat pickers sit above the item grid (bottom left).
 const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
 
@@ -147,7 +146,7 @@ func _ready() -> void:
 
 	_feed = KillFeed.new()
 	add_child(_feed)
-	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, 130, -16, 300)
+	_place_feed()
 	_connect_team_systems()
 	# Objective respawn timers, top left (above the 5v5 team buff strip).
 	_objectives = ObjectiveTimersPanel.new()
@@ -165,6 +164,7 @@ func _ready() -> void:
 		_anchor(_relic, 0.0, 0.0, 0.0, 0.0, 18, 150 + TeamBuffBar.SIZE.y + 24, 18 + 400, 150 + TeamBuffBar.SIZE.y + 64)
 		_relic_picker = RelicPicker.new()
 		_relic_picker.champ = champ
+		_relic_picker.visibility_changed.connect(_place_feed)
 		add_child(_relic_picker)
 		_anchor(_relic_picker, 0.5, 0.5, 0.5, 0.5, -RelicPicker.SIZE.x / 2.0, 40, RelicPicker.SIZE.x / 2.0, 40 + RelicPicker.SIZE.y)
 	_bonds = BondBar.new()
@@ -193,9 +193,14 @@ func _ready() -> void:
 	_help = _label(Vector2.ZERO, 13)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_anchor(_help, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 10)
+	add_child(_help_scroll)
+	_help.reparent(_help_scroll)
+	_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_help_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	_anchor(_help_scroll, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 10)
 	_help.modulate = Color(1, 1, 1, 0.75)
+	_help.visibility_changed.connect(func(): _help_scroll.visible = _help.visible)
 	_help.resized.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
 	_set_help_expanded(_load_help_expanded())
@@ -224,6 +229,7 @@ func _ready() -> void:
 	add_child(_note)
 	var nw := PlaytestNote.WIDTH / 2.0
 	_anchor(_note, 0.5, 1.0, 0.5, 1.0, -nw, -330, nw, -230)
+	_note.visibility_changed.connect(_refresh_side_panels)
 	_note.submitted.connect(_on_note_submitted)
 
 	Game.match_ended.connect(_on_match_ended)
@@ -326,6 +332,7 @@ func _refresh_side_panels() -> void:
 	if _help == null:
 		return
 	var help_on := not _overlay_open and not (_shop != null and _shop.visible) and not Game.game_over
+	_feed.visible = help_on and not (_note != null and _note.is_open())
 	if _help.visible != help_on:
 		_help.visible = help_on
 	for c in [_buffs, _relic, _objectives]:
@@ -378,36 +385,29 @@ func _place_portraits() -> void:
 			_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
 
 
-## Keeps the kill feed just under the controls reminder, whatever its height,
-## and inside the window: never wider than the screen, never down into the
-## minimap. In a short window it gets fewer lines (KillFeed drops the oldest).
+## Keep announcements centered, with room for the corner HUD in narrow windows.
 func _place_feed() -> void:
-	if _feed == null or _help == null:
+	if _feed == null:
 		return
 	var screen := get_viewport().get_visible_rect().size
-	var top := 64.0
-	if _help.visible:
-		top = maxf(top, _help.offset_top + _help.size.y + 10.0)
-	var bottom := top + FEED_HEIGHT
-	var width := minf(FEED_WIDTH, maxf(screen.x - 32.0, 0.0))
-	var status_rect := _objective_status.get_global_rect()
-	if screen.x - 16.0 - width < status_rect.end.x and screen.x - 16.0 > status_rect.position.x:
-		bottom = minf(bottom, status_rect.position.y - 10.0)
-	if _minimap != null and _minimap.visible:
-		# The minimap's top edge, measured from the top of the window.
-		bottom = minf(bottom, screen.y + _minimap.offset_top - 10.0)
-	if _portraits != null and Display.portrait_place != "left" \
-			and (Display.camera_option("ally_portraits") or AllyPortraits.distress_call()):
-		# Ally portraits above the minimap or on the right edge: stop above them.
-		bottom = minf(bottom, screen.y * _portraits.anchor_top + _portraits.offset_top - 10.0)
-	bottom = minf(bottom, screen.y - 16.0)
-	# A tall controls reminder in a short window: pull the feed up over it
-	# rather than lose it, keeping room for at least two lines.
-	top = minf(top, bottom - FEED_MIN_HEIGHT)
-	top = maxf(top, 8.0)
-	bottom = maxf(bottom, top + FEED_MIN_HEIGHT)
-	_feed.max_height = bottom - top
-	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -16 - width, top, -16, bottom)
+	var half_width := minf(FEED_WIDTH / 2.0, maxf(1.0, screen.x / 2.0 - 16.0))
+	var half_height := FEED_HEIGHT / 2.0
+	if _relic_picker != null and _relic_picker.visible:
+		half_height = minf(half_height, _relic_picker.offset_top - 8.0)
+	if _recall != null:
+		half_height = minf(half_height, screen.y / 2.0 + _recall.offset_top - 8.0)
+	# Stay above the objective status line (cell and ruin channels) at the bottom centre.
+	half_height = minf(half_height, screen.y / 2.0 + _objective_status.offset_top - 8.0)
+	if _minimap != null and _minimap.visible and screen.x / 2.0 + half_width > screen.x + _minimap.offset_left:
+		half_height = minf(half_height, screen.y / 2.0 + _minimap.offset_top - 8.0)
+	half_height = maxf(1.0, half_height)
+	if _help != null:
+		var bottom := screen.y / 2.0 - half_height - 8.0
+		if _help_scroll.get_rect().position.x >= screen.x / 2.0 + half_width + 8.0:
+			bottom = screen.y
+		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y)
+	_feed.max_height = half_height * 2.0
+	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, -half_height, half_width, half_height)
 
 
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
@@ -607,7 +607,7 @@ func _on_ping_shown(ping: Dictionary) -> void:
 	notice(Pings.feed_text(ping), Pings.type_info(ping.type).color)
 
 
-## Short message in the feed (top right), e.g. why G did nothing.
+## Short message in the centered feed, e.g. why G did nothing.
 ## Announces the utility quest's completion reward in the feed when the quest
 ## item turns into its upgrade. Reads the inventory, so it works online too.
 func _watch_quest() -> void:

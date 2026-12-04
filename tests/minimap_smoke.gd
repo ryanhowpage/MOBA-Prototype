@@ -22,6 +22,7 @@ func _ready() -> void:
 
 func _start() -> void:
 	reparent(get_tree().root)
+	get_tree().root.size = Vector2i(1280, 720)
 	get_tree().create_timer(150.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
@@ -190,7 +191,7 @@ func _exercise(me, hud: Hud, online: bool) -> void:
 	# Right-drag steers; the order follows the mouse.
 	start = Vector3(me.global_position)
 	var a := Game.clamp_to_map(start + Vector3(0, 0, 6.0 if start.z < 0.0 else -6.0))
-	var b := Game.clamp_to_map(start + Vector3(-8.0 if start.x > 0.0 else 8.0, 0, 0))
+	var b := home # Steer back along the path the champion just walked.
 	_mouse(r.position + mm.to_map(a), MOUSE_BUTTON_RIGHT, true)
 	await _frames(2)
 	_motion(r.position + mm.to_map(b), MOUSE_BUTTON_RIGHT)

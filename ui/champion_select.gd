@@ -69,6 +69,9 @@ var _cards: Array = []
 ## Mode dropdown: one item per team size (metadata = the team size), then
 ## The Delta (metadata MODE_DELTA).
 var _mode_pick: OptionButton
+const BOT_SETUP_CONFIG := "user://bot_setup.cfg"
+var random_bots := false
+var _random_box: CheckBox
 var _enemy_cd_box: CheckBox
 var _selected := 0
 var _team_size := 2
@@ -115,6 +118,12 @@ var _spell_picker: SpellPicker
 ## Card under the mouse (-1 for none) and the floating card beside it.
 var _hover := -1
 var _hover_card: ChampionHoverCard
+
+
+const SpireDraft = preload("res://net/spire_draft.gd")
+const SpirePanel = preload("res://ui/spire_select.gd")
+var _spire: SpireDraft
+var _spire_panel: SpirePanel
 
 
 func _ready() -> void:
@@ -266,6 +275,24 @@ func _build() -> void:
 	_enemy_cd_box.button_pressed = show_enemy_cooldowns
 	_enemy_cd_box.toggled.connect(func(on: bool) -> void: show_enemy_cooldowns = on)
 	mode_box.add_child(_enemy_cd_box)
+	if not online:
+		var settings := ConfigFile.new()
+		random_bots = Game.picked_random_bots
+		if DisplayServer.get_name() != "headless":
+			settings.load(BOT_SETUP_CONFIG)
+			random_bots = settings.get_value("bots", "random_voyagers", random_bots) == true
+		_random_box = CheckBox.new()
+		_random_box.focus_mode = Control.FOCUS_NONE
+		_random_box.add_theme_font_size_override("font_size", 14)
+		_random_box.text = "Random Bot Voyagers"
+		_random_box.button_pressed = random_bots
+		_random_box.toggled.connect(func(on: bool) -> void:
+			random_bots = on
+			if DisplayServer.get_name() != "headless":
+				settings.set_value("bots", "random_voyagers", on)
+				settings.save(BOT_SETUP_CONFIG)
+			_refresh())
+		options.add_child(_random_box)
 	# Utility spells: two of the pool, on D and F.
 	_spell_picker = SpellPicker.new()
 	_spell_picker.button_width = 175.0
@@ -452,6 +479,11 @@ func _step_visible(step: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _spire != null:
+		if event.is_action_pressed("ui_cancel"):
+			_close_spire()
+			get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
@@ -470,7 +502,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _spire != null:
+		_spire_panel.show_time(_spire.time_left)
+		_spire.tick(delta)
+		return
 	var at := -1
 	var mouse := get_viewport().get_mouse_position()
 	var in_window := _grid_scroll != null and _grid_scroll.get_global_rect().has_point(mouse)
@@ -673,9 +709,48 @@ func _lane_choices(team: int) -> Dictionary:
 
 
 func _confirm() -> void:
+	if not online and not _three() and MatchSetup.default_map(_team_size) == MatchSetup.MAP_SPIRE:
+		if _spire == null:
+			_open_spire()
+		return
 	if _champions.is_empty() or not _cards[_selected].visible:
 		return
+	Game.picked_spire_lineup = []
 	confirmed.emit(_champions[_selected], _team_size)
+
+
+func _open_spire() -> void:
+	_spire = SpireDraft.new()
+	var solo_rules: DraftRules = preload("res://data/draft_rules.tres").duplicate()
+	solo_rules.final_time = 0.0
+	_spire.setup(solo_rules, 2, _team_size, _champions)
+	_spire.set_human(0, 0, true)
+	_col.hide()
+	_set_hover(-1)
+	_spire_panel = SpirePanel.new()
+	_spire_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_spire_panel)
+	var back := Button.new()
+	back.text = "Back"
+	_spire_panel.add_child(back)
+	back.pressed.connect(_close_spire)
+	_spire_panel.chosen.connect(func(path: String): _spire.lock(0, 0, load(path)))
+	_spire.changed.connect(func(): _spire_panel.display(_spire.state_for_seat(0, 0), 0, 0))
+	_spire.finished.connect(func():
+		var picks := _spire.picks()
+		Game.picked_spire_lineup = picks.duplicate(true)
+		var chosen: ChampionData = picks[0][0]
+		if not _spells_custom:
+			spell_ids = Spells.default_ids(chosen.champion_class)
+		confirmed.emit(chosen, _team_size))
+	_spire.start()
+
+
+func _close_spire() -> void:
+	_spire = null
+	_spire_panel.queue_free()
+	_spire_panel = null
+	_col.show()
 
 
 func _refresh() -> void:
@@ -718,6 +793,14 @@ func _refresh() -> void:
 		_lineup.text = "[center]%dv%d on %s: %d blue, %d red. You join the smaller team.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
 		return
+	var spire_mode := not _three() and MatchSetup.default_map(_team_size) == MatchSetup.MAP_SPIRE
+	_bots_box.visible = not spire_mode
+	_random_box.visible = not spire_mode
+	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
+	if spire_mode:
+		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
+		_lineup.visible = true
+		return
 	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
 	for t in bot_champions.size():
 		for i in bot_champions[t].size():
@@ -736,7 +819,7 @@ func _refresh() -> void:
 	var bonds := PackedStringArray()
 	for syn in Synergies.bonds_for(blue):
 		bonds.append("%s (%s + %s)" % [syn.display_name, syn.champion_a.display_name, syn.champion_b.display_name])
-	_lineup.visible = not bonds.is_empty()
+	_lineup.visible = not random_bots and not bonds.is_empty()
 	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
 
 
@@ -767,6 +850,12 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 		if c == null:
 			continue
 		var b: OptionButton = c["champ"]
+		b.disabled = random_bots
+		if random_bots:
+			b.set_item_text(0, "Random")
+			b.set_item_icon(0, null)
+			b.select(0)
+			continue
 		b.set_item_text(0, "Auto: %s" % list[slot].display_name)
 		b.set_item_icon(0, AbilityIcons.portrait(list[slot]))
 		for j in _champions.size():

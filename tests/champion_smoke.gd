@@ -65,6 +65,7 @@ func _run() -> void:
 
 	# 1. Select screen flow.
 	game.picked_champion = null
+	game.picked_team_size = 5 # Relay Prime uses the full Voyager grid.
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	var select := _find(get_tree().current_scene, "ChampionSelect")

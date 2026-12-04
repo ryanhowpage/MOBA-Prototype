@@ -234,7 +234,8 @@ signal disconnected
 ## 83: objectives fixes (relay cells and tower ruins state in snapshots).
 ## 84: spectator watch state carries team reveals, sweeps and exact sight caps.
 ## 85: team vision for online landing cues and concealed delayed strike origins.
-const PROTOCOL_VERSION := 85
+## 86: Spire drafts send seat-specific offers and shared-pool confirmations.
+const PROTOCOL_VERSION := 86
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -575,6 +576,7 @@ func _read_args() -> void:
 				draft_rules = DRAFT_RULES.duplicate()
 				draft_rules.lobby_countdown = 0.5
 				draft_rules.final_time = 0.5
+				draft_rules.spire_personal_time = 0.5
 				draft_rules.bot_pick_delay = 0.0
 				draft_rules.results_time = minf(draft_rules.results_time, 10.0)
 
@@ -1195,8 +1197,10 @@ func _start_draft() -> void:
 		_first_team = randi() % team_count()
 	_first_team %= team_count()
 	comp.on_draft_start()
-	draft = Draft.new()
-	draft.tournament = comp.draft_format == Competition.FORMAT_TOURNAMENT
+	var tournament: bool = comp.draft_format == Competition.FORMAT_TOURNAMENT
+	var use_spire: bool = current_map() == MatchSetup.MAP_SPIRE and not tournament
+	draft = preload("res://net/spire_draft.gd").new() if use_spire else Draft.new()
+	draft.tournament = tournament
 	draft.setup(draft_rules, team_count(), seats_per_team(), ChampionSelect.find_champions(), _first_team)
 	_first_team = (_first_team + 1) % team_count()
 	for id in _peers:
@@ -1226,10 +1230,10 @@ func _send_draft() -> void:
 	if draft == null:
 		return
 	for id in _peers:
-		_draft.rpc_id(id, draft.state_for(_peers[id].team))
+		_draft.rpc_id(id, draft.state_for_seat(_peers[id].team, _peers[id].seat))
 	# Spectators watch as no team: no hovers, and bans stay hidden until the
 	# ban turn ends, so a stream can't leak them to a team.
-	var neutral := draft.state_for(-1) if not _spectators.is_empty() else {}
+	var neutral := draft.state_for_seat(-1, -1) if not _spectators.is_empty() else {}
 	for id in _spectators:
 		_send(id, &"_draft", [neutral])
 

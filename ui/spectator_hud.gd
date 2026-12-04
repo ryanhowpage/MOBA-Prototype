@@ -86,6 +86,7 @@ func _ready() -> void:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
 
 	_feed = KillFeed.new()
+	_feed.centered = false
 	add_child(_feed)
 	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, 16, -16, 186)
 

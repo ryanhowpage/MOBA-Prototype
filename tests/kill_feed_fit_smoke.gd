@@ -9,7 +9,7 @@ extends Node
 ## minimap, at most KillFeed.MAX_LINES lines show and each fits its box.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
-const SIZES := [Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(1024, 600),
+const SIZES := [Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(1024, 600),
 		Vector2i(800, 600), Vector2i(2560, 1080), Vector2i(720, 1280)]
 const LONG := "Somebody with a really very extremely long name killed someone else entirely"
 
@@ -66,24 +66,29 @@ func _run(title: String, mode: int, size: int) -> void:
 	for sz in SIZES:
 		root.size = sz
 		await _frames(1)
-		for i in 8:
-			feed.add_line("%s %d" % [LONG, i], Color.WHITE)
-		# A champion kill with long names on both sides.
-		feed.add_line("%s killed %s" % [KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz"), KillFeed.short_name("ZyxwvutsrqponmlkjihgfedcbA")], Color.WHITE)
-		await _frames(2)
-		var tag := "%s %dx%d" % [title, sz.x, sz.y]
-		var screen := Rect2(Vector2.ZERO, Vector2(sz))
-		var r := feed.get_global_rect()
-		_check(feed._lines.size() >= 1 and feed._lines.size() <= KillFeed.MAX_LINES, "%s: 1 to %d lines show (%d)" % [tag, KillFeed.MAX_LINES, feed._lines.size()])
-		_check(screen.encloses(r), "%s: the feed is inside the window (%s)" % [tag, str(r)])
-		_check(not r.intersects(hud._objective_status.get_global_rect()), "%s: the feed is clear of the objective status" % tag)
-		_check(not r.intersects(hud._minimap.get_global_rect()), "%s: the feed is clear of the minimap (%s vs %s)" % [tag, str(r), str(hud._minimap.get_global_rect())])
-		var lines_h := -float(KillFeed.SEPARATION)
-		var inside := true
-		for e in feed._lines:
-			var l: Label = e["label"]
-			lines_h += l.get_combined_minimum_size().y + KillFeed.SEPARATION
-			inside = inside and screen.encloses(l.get_global_rect()) and r.encloses(l.get_global_rect())
-		_check(lines_h <= feed.size.y + 1.0, "%s: every line fits in the feed's height" % tag)
-		_check(inside, "%s: every line ends inside the feed and the window" % tag)
+		for expanded in [true, false]:
+			hud._set_help_expanded(expanded)
+			for i in 8:
+				feed.add_line("%s %d" % [LONG, i], Color.WHITE)
+			# A champion kill with long names on both sides.
+			feed.add_line("%s killed %s" % [KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz"), KillFeed.short_name("ZyxwvutsrqponmlkjihgfedcbA")], Color.WHITE)
+			await _frames(2)
+			var tag := "%s %dx%d help=%s" % [title, sz.x, sz.y, expanded]
+			var screen := Rect2(Vector2.ZERO, Vector2(sz))
+			var r := feed.get_global_rect()
+			_check(r.get_center().distance_to(hud.get_viewport().get_visible_rect().get_center()) < 1.0, "%s: announcements are centered" % tag)
+			_check(feed._lines.size() >= 1 and feed._lines.size() <= KillFeed.MAX_LINES, "%s: 1 to %d lines show (%d)" % [tag, KillFeed.MAX_LINES, feed._lines.size()])
+			_check(screen.encloses(r), "%s: the feed is inside the window (%s)" % [tag, str(r)])
+			_check(not r.intersects(hud._objective_status.get_global_rect()), "%s: the feed is clear of the objective status" % tag)
+			_check(not r.intersects(hud._minimap.get_global_rect()), "%s: the feed is clear of the minimap (%s vs %s)" % [tag, str(r), str(hud._minimap.get_global_rect())])
+			_check(not r.intersects(hud._help_scroll.get_global_rect()), "%s: controls clear the feed" % tag)
+			_check(not r.intersects(hud._recall.get_global_rect()), "%s: recall clears the feed" % tag)
+			var lines_h := -float(KillFeed.SEPARATION)
+			var inside := true
+			for e in feed._lines:
+				var l: Label = e["label"]
+				lines_h += l.get_combined_minimum_size().y + KillFeed.SEPARATION
+				inside = inside and screen.encloses(l.get_global_rect()) and r.encloses(l.get_global_rect())
+			_check(lines_h <= feed.size.y + 1.0, "%s: every line fits in the feed's height" % tag)
+			_check(inside, "%s: every line ends inside the feed and the window" % tag)
 	_check((feed._lines[-1]["label"] as Label).text == "Abcdefghijklmno… killed Zyxwvutsrqponml…", "%s: long names are cut to %d letters" % [title, KillFeed.NAME_MAX])

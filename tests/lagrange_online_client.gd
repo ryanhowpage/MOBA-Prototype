@@ -4,7 +4,7 @@ extends Node
 ## Co-Orbit's shield (the client's own shield value in the snapshot) and
 ## Mooring Line's buoy as a "mooring" unit for the client to puppet.
 ## Start a server first, then run:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
+##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft --map=prime &
 ##   godot --headless --path . res://tests/lagrange_online_client.tscn -- --port=7777
 ## and again (on a fresh server) with --only=E for Mooring Line.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
