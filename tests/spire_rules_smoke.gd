@@ -18,6 +18,7 @@ func _ready() -> void:
 
 func _start() -> void:
 	reparent(get_tree().root)
+	get_tree().root.size = Vector2i(1280, 720)
 	await _spire(1)
 	await _spire(4)
 	await _prime()
