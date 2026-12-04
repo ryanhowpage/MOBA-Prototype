@@ -20,7 +20,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
-const SOUND_KINDS := ["attack", "monolith_cue"]
+const SOUND_KINDS := ["attack", "monolith_cue", "ruin_recapture", "channel_start", "channel_cancel"]
 ## Events only the server sends, for things puppets can't show on their own:
 ## a lane minion dying (its puppet just vanishes from the snapshot). Offline
 ## the unit already showed them, so _on_fx ignores these.
@@ -110,6 +110,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
+	if kind == "ruin_recapture":
+		ev["team"] = info.team
+		ev["unit"] = null
 	if info.has("form"):
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src

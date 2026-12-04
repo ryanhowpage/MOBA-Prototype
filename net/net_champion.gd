@@ -25,7 +25,7 @@ var net: DedicatedServer = null
 ## Base teleport (T, 5v5), from the server's private state: why it can't
 ## start now ("" if it can) and the destinations ({"pos", "label"}) to light
 ## on the minimap while picking.
-var teleport_why := "Base teleport is only on the 5v5 map"
+var teleport_why := "Base Teleport is unavailable on this map"
 var teleport_dests: Array = []
 ## Objective respawn timers our team knows (core/objective_timers.gd), from
 ## the server's private state, for the HUD.

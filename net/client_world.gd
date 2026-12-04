@@ -682,6 +682,12 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		StatusFx.apply_extra_flags2(u, flags2)
 		if u.sight_cap_time > 0.0 and _sight_caps.has(r[0]):
 			u.sight_cap = _sight_caps[r[0]]
+		if u is Tower:
+			var overloaded := (flags & DedicatedServer.FLAG_UNIT_MODE) != 0
+			if overloaded and u.overload_time <= 0.0:
+				u.apply_overload(TEAM_RULES.overload_seconds, TEAM_RULES.overload_damage_mult, TEAM_RULES.overload_range_mult)
+			elif not overloaded and u.overload_time > 0.0:
+				u.clear_overload()
 		if u is ScanProbe:
 			u.sight_radius = u.scan_radius if flags & DedicatedServer.FLAG_UNIT_MODE else 0.0
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
@@ -1410,7 +1416,9 @@ func _on_props(props: Dictionary) -> void:
 		var node: TowerRuin = _ruins[i]
 		node.global_position = Vector3(r[0], 0.0, r[1])
 		node.flips = r[2]
-		node.visible = not r[3]
+		node.remote_standing = r[3] and r.size() > 4
+		node.holder = int(r[4]) if r.size() > 4 else -1
+		node.visible = not r[3] or node.remote_standing
 	var drop: Array = props.get("drop", [])
 	if drop.is_empty():
 		if _drop != null and is_instance_valid(_drop):
@@ -1469,7 +1477,7 @@ func _sync_cells(list: Array) -> void:
 					carrier.carried_cell.drop()
 				cell.carry(carrier)
 		cell.hidden_carrier_team = -1
-		if carrier_id != 0 and carrier == null:
+		if carrier == null and (carrier_id != 0 or (row.size() > 5 and int(row[5]) >= 0)):
 			cell.hidden_carrier_team = int(row[5]) if row.size() > 5 and int(row[5]) >= 0 else Game.TEAM_NEUTRAL
 		if cell.carrier == null:
 			cell.global_position = Vector3(row[0], 0.0, row[1])

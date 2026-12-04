@@ -28,9 +28,11 @@ var _label: Label3D
 var _ruin_model: Node3D
 var _base_model: Node3D
 var _base_team := -1
+var remote_standing := false
 
 
 func _ready() -> void:
+	add_to_group("tower_ruins")
 	# Broken stump while empty; a rebuilt base under a recaptured tower
 	# (models in visuals/npc_models.gd).
 	_ruin_model = NpcModels.tower_ruin("destroyed")
@@ -77,7 +79,8 @@ func has_tower() -> bool:
 func why_cannot_recapture(champ, free := false) -> String:
 	if has_tower():
 		return "A tower already stands here"
-	if Game.flat_dist(champ.global_position, global_position) > rules.recapture_range + champ.radius:
+	var reach := rules.cell_use_range if free else rules.recapture_range
+	if Game.flat_dist(champ.global_position, global_position) > reach + champ.radius:
 		return "Too far from the ruin"
 	if free:
 		return ""
@@ -155,7 +158,7 @@ func on_tower_destroyed(destroyer_team: int) -> void:
 func _refresh() -> void:
 	if _label == null:
 		return
-	var standing := has_tower()
+	var standing := remote_standing or has_tower()
 	_ruin_model.visible = not standing
 	if standing and _base_team != holder:
 		if _base_model != null:
@@ -166,5 +169,7 @@ func _refresh() -> void:
 	if _base_model != null:
 		_base_model.visible = standing
 	_label.visible = not standing
-	_label.text = "RUIN  %d g  [G]" % next_cost()
+	var cell = Game.player.carried_cell if is_instance_valid(Game.player) else null
+	var price := "Power Cell" if is_instance_valid(cell) and cell.kind == "power" else "%d g" % next_cost()
+	_label.text = "RUIN  %s  [%s]" % [price, Keybinds.labels("interact")]
 	_label.modulate = Color(0.85, 0.85, 0.9, 0.85)

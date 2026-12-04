@@ -154,7 +154,9 @@ func _think_lane_nearby(hp_ratio: float, stay: bool) -> void:
 ## A relay cell it carries or one lying near it comes before the team's
 ## objective call (BotAI._before_objective).
 func _before_objective() -> bool:
-	return _use_carried_cell() or _try_pick_up()
+	if is_instance_valid(champ.carried_cell):
+		gank_target = null
+	return super._before_objective() or (_objective_foe(champ.global_position) == null and _try_pick_up())
 
 
 ## Walking to a camp never needs a base teleport; lanes bots take care of towers.
@@ -495,40 +497,6 @@ func _cast_on_monster(m) -> bool:
 
 # ------------------------------------------------- relay cells and salvage
 
-## Carrying a relay cell: plants a Signal Cell where it is (a base-teleport
-## beacon in its jungle), and takes a Power Cell to the nearest allied tower
-## to overload it, or to the fountain to cash in if no tower stands.
-func _use_carried_cell() -> bool:
-	var cell = champ.carried_cell
-	var ts = Game.team_systems
-	if cell == null or not is_instance_valid(cell) or ts == null:
-		return false
-	gank_target = null
-	if cell.kind == "signal":
-		ts.interact(champ)
-		return true
-	var tower = _nearest_allied_tower()
-	var dest: Vector3 = tower.global_position if tower != null else champ.spawn_point
-	var reach: float = (Game.rules.cell_use_range + tower.radius + champ.radius - 0.5) if tower != null else 1.0
-	if (tower != null and Game.flat_dist(champ.global_position, dest) <= reach) or (tower == null and champ.at_fountain()):
-		ts.interact(champ)
-	else:
-		champ.order_move(dest)
-	return true
-
-
-func _nearest_allied_tower():
-	var best = null
-	var best_d := INF
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u is Tower and u.team == champ.team:
-			var d: float = Game.flat_dist(u.global_position, champ.global_position)
-			if d < best_d:
-				best_d = d
-				best = u
-	return best
-
-
 ## Walks to a relay cell or the salvage lying near it and picks it up (G).
 func _try_pick_up() -> bool:
 	var ts = Game.team_systems
@@ -536,7 +504,7 @@ func _try_pick_up() -> bool:
 		return false
 	var spot = null
 	var reach := 0.0
-	var cell = ts.nearest_cell(champ.global_position, 18.0)
+	var cell = ts.nearest_cell(champ.global_position, 18.0, champ.team)
 	if cell != null and not _contested(cell.global_position):
 		spot = cell
 		reach = Game.rules.cell_pickup_range

@@ -877,6 +877,9 @@ func play_net_event(ev: Dictionary) -> void:
 		if _heard_at(ev.get("unit"), event_pos):
 			play_at("champions/monolith_q_hum", event_pos)
 		return
+	if ev.get("e") == "ruin_recapture":
+		_on_fx("ruin_recapture", null, event_pos, ev)
+		return
 	if ev.get("e") == "creep_died":
 		if _heard_at(null, event_pos):
 			play_at("minion_death", event_pos)
@@ -886,6 +889,8 @@ func play_net_event(ev: Dictionary) -> void:
 		return
 	var pos := Vector3(float(ev.get("x", u.global_position.x)), u.global_position.y, float(ev.get("z", u.global_position.z)))
 	match ev.get("e", ""):
+		"channel_start", "channel_cancel":
+			_on_fx(ev.e, u, pos, {"team": u.team})
 		"cast":
 			var st: String = ev.get("st", "")
 			var key := st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""

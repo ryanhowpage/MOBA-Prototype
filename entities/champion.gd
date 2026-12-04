@@ -205,6 +205,7 @@ var channel_label := ""
 ## teleport, else "". Effects and the online client use it (visuals/recall_fx.gd).
 var channel_teleport := ""
 var _channel_done := Callable()
+var base_teleport_anchor: WeakRef
 var empower_time := 0.0
 ## Spellblade passive: seconds left on the charged next attack (0 when none).
 var spellblade_time := 0.0
@@ -1241,9 +1242,15 @@ func _simulate(delta: float) -> void:
 		return
 
 	if channel_left >= 0.0:
+		if base_teleport_anchor != null:
+			var anchor = base_teleport_anchor.get_ref()
+			if not is_instance_valid(anchor) or anchor.is_queued_for_deletion() or not anchor.alive or anchor.team != team:
+				cancel_recall()
+				return
 		channel_left -= delta
 		if channel_left <= 0.0:
 			channel_left = -1.0
+			base_teleport_anchor = null
 			channel_teleport = ""
 			var done := _channel_done
 			_channel_done = Callable()
@@ -1620,6 +1627,7 @@ func cancel_recall() -> void:
 	recall_left = -1.0
 	channel_left = -1.0
 	channel_teleport = ""
+	base_teleport_anchor = null
 	_channel_done = Callable()
 
 
@@ -1627,8 +1635,15 @@ func cancel_recall() -> void:
 ## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
 ## A teleport passes `teleport` ("base" or "transit") and where it lands
 ## (`dest`), so its animation can play there too.
+func can_start_interaction() -> bool:
+	return alive and not dashing and not knocked and not is_recalling() and not is_channeling() \
+		and not is_stunned() and not in_stasis() and not is_taunted() and not is_silenced() \
+		and not is_charging() and scatter_time <= 0.0 and beam_channel_left <= 0.0 and orbit_windup <= 0.0 \
+		and jump_time <= 0.0 and (zerus == null or not zerus.winding_up())
+
+
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
-	if not alive or dashing or is_recalling() or is_channeling():
+	if not can_start_interaction():
 		return false
 	stop()
 	channel_left = seconds

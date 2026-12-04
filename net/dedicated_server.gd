@@ -231,7 +231,8 @@ signal disconnected
 ## 79: Relay cells in props ("cells": position, kind, time left, carrier and its team).
 ## 81: distinguish knockback in the second snapshot status word.
 ## 82: teleport parity lets clients snap even across short blinks.
-const PROTOCOL_VERSION := 82
+## 83: objectives fixes (relay cells and tower ruins state in snapshots).
+const PROTOCOL_VERSION := 83
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -786,7 +787,8 @@ func _server_tick(delta: float) -> void:
 	if _roster_left <= 0.0:
 		_roster_left = ROSTER_INTERVAL
 		roster = _roster_rows()
-	var props := _props_state() if not roster.is_empty() else {}
+	var send_props := _tick % PRIVATE_EVERY == 0
+	var props := _props_state() if send_props else {}
 	_build_tick_view()
 	for peer_id in _peers:
 		_send_view(peer_id, effects)
@@ -795,8 +797,9 @@ func _server_tick(delta: float) -> void:
 			if not rd.is_empty():
 				_roster.rpc_id(peer_id, rd)
 				_tally("roster", rd)
+		if send_props and _peers[peer_id].champ != null:
 			var pp := _props_for(_peers[peer_id], props)
-			if not pp.is_empty():
+			if _props_changed(_peers[peer_id], pp):
 				_props.rpc_id(peer_id, pp)
 				_tally("props", pp)
 	var watch := _watch_state() if not _spectators.is_empty() and _tick % PRIVATE_EVERY == 0 else {}
@@ -822,8 +825,10 @@ func _server_tick(delta: float) -> void:
 			if not srd.is_empty():
 				_send(peer_id, &"_roster", [srd])
 				_tally("roster", srd)
-			if not props.is_empty():
-				_send(peer_id, &"_props", [_props_for_watcher(sp, props)])
+		if send_props:
+			var pp := _props_for_watcher(sp, props)
+			if _props_changed(sp, pp):
+				_send(peer_id, &"_props", [pp])
 		if not watch.is_empty():
 			_send(peer_id, &"_watch", [watch])
 	_stats_left -= delta
@@ -1280,6 +1285,7 @@ func _assign_champion(peer_id: int) -> void:
 	p.champ = champ
 	# _welcome clears the client's roster, so the next one goes out whole.
 	p.roster_last = {}
+	p.erase("last_props")
 	_assign_ids()
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
@@ -1721,7 +1727,7 @@ static func _flags_of(u) -> int:
 		f |= FLAG_BLINDED
 	if u.in_stasis():
 		f |= FLAG_STASIS
-	if u is ScanProbe and u.sight_radius > 0.0:
+	if (u is ScanProbe and u.sight_radius > 0.0) or (u is Tower and u.overload_time > 0.0):
 		f |= FLAG_UNIT_MODE
 	f |= StatusFx.extra_flags(u)
 	if u.is_champion:
@@ -1868,7 +1874,7 @@ static func _buff_state(c) -> Dictionary:
 func _teleport_state(c) -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
-		return {"why": "Base teleport is only on the 5v5 map", "dests": []}
+		return {"why": "Base Teleport is unavailable on this map", "dests": []}
 	var dests := []
 	for d in ts.teleport_destinations(c.team):
 		dests.append([d.pos.x, d.pos.z, d.label])
@@ -1895,6 +1901,13 @@ func _zerus_state(team: int, viewer) -> Dictionary:
 	return out
 
 
+static func _props_changed(view: Dictionary, props: Dictionary) -> bool:
+	if props.is_empty() or view.get("last_props") == props:
+		return false
+	view["last_props"] = props
+	return true
+
+
 func _props_state() -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
@@ -1902,7 +1915,7 @@ func _props_state() -> Dictionary:
 	var ruins := []
 	for r in ts.ruins:
 		if is_instance_valid(r):
-			ruins.append([r.global_position.x, r.global_position.z, r.flips, r.has_tower()])
+			ruins.append([r.global_position.x, r.global_position.z, r.flips, r.has_tower(), r.holder])
 	var drop := []
 	if ts.drop != null and is_instance_valid(ts.drop):
 		drop = [ts.drop.global_position.x, ts.drop.global_position.z, ts.drop.time_left]
@@ -1972,7 +1985,20 @@ func _props_for_watcher(sp: Dictionary, props: Dictionary) -> Dictionary:
 ## The relay cell rows (_props_state) `team` may know about: every carried
 ## cell (a carrier shows on the enemy minimap) and ground cells it can see.
 func _cells_seen(team: int, rows: Array) -> Array:
-	return rows.filter(func(r): return int(r[4]) != 0 or _point_seen(team, Vector3(r[0], 0.0, r[1])))
+	var seen := []
+	for row in rows:
+		if int(row[4]) == 0:
+			if _point_seen(team, Vector3(row[0], 0.0, row[1])):
+				seen.append(row)
+			continue
+		var carrier = _units_by_id.get(row[4])
+		if int(row[5]) == team or (is_instance_valid(carrier) and Game.can_see(team, carrier)):
+			seen.append(row)
+		else:
+			var hidden: Array = row.duplicate()
+			hidden[4] = 0
+			seen.append(hidden)
+	return seen
 
 
 func _notice_all(text: String, color: Color) -> void:
@@ -2259,7 +2285,9 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
+		if ev.e == "ruin_recapture":
+			e["all"] = true
+		elif ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 			var marked = ev.get("tgt")
 			e["team"] = marked.team if is_instance_valid(marked) else -1
 			e["unit"] = marked
@@ -2611,6 +2639,7 @@ func _reset_spectator(sp: Dictionary) -> void:
 	sp.last2 = {}
 	# The welcome clears the client's roster, so the next one goes out whole.
 	sp.roster_last = {}
+	sp.erase("last_props")
 	sp.welcomed = false
 
 
@@ -2982,7 +3011,7 @@ func rpc_interact() -> void:
 		return
 	var why := "Nothing to interact with here"
 	if Game.team_systems != null:
-		why = Game.team_systems.interact(c)
+		why = Game.team_systems.interact_notice(c)
 	if why != "":
 		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
 
@@ -3045,7 +3074,7 @@ func rpc_base_teleport(pos: Vector2) -> void:
 	var c = _order_champ()
 	if c == null or not _ok_pos(pos):
 		return
-	var why := "Base teleport is only on the 5v5 map"
+	var why := "Base Teleport is unavailable on this map"
 	if Game.team_systems != null:
 		why = Game.team_systems.start_teleport(c, _ground(pos))
 	if why != "":

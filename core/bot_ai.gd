@@ -245,6 +245,8 @@ func _think_common() -> bool:
 		if _try_team_buff(hp_ratio):
 			_buff_delay = 30.0
 
+	if champ.at_fountain() and is_instance_valid(champ.carried_cell) and champ.carried_cell.kind == "power":
+		_use_carried_cell()
 	# Heal up fully before walking back to lane.
 	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
 		champ.stop()
@@ -2791,7 +2793,7 @@ func _try_clear_ward() -> bool:
 	var best = null
 	var best_d := 9.0
 	for u in Game.visible_enemies_of(champ.team):
-		if not (is_instance_valid(u) and u.alive and u.is_ward and u.targetable):
+		if not (is_instance_valid(u) and u.alive and (u.is_ward or u is SignalBeacon) and u.targetable):
 			continue
 		var d: float = Game.flat_dist(u.global_position, champ.global_position)
 		if d < best_d:
@@ -3441,8 +3443,57 @@ func _enemy_unit_near(p: Vector3, r: float):
 
 ## Work that comes before the team's objective call. A laning bot has
 ## none; JungleAI uses and picks up relay cells and salvage here.
+## Carrying a relay cell: plants a Signal Cell where it is (a base-teleport
+## beacon in its jungle), and takes a Power Cell to the nearest allied tower
+## to overload it, or to the fountain to cash in if no tower stands.
+func _use_carried_cell() -> bool:
+	var cell = champ.carried_cell
+	var ts = Game.team_systems
+	if cell == null or not is_instance_valid(cell) or ts == null:
+		return false
+	if cell.kind == "signal" or champ.at_fountain():
+		ts.interact(champ)
+		return true
+	var ruin = ts.nearest_ruin(champ.global_position, 18.0, true)
+	if is_instance_valid(ruin):
+		if Game.flat_dist(champ.global_position, ruin.global_position) <= ts.rules.cell_use_range + champ.radius:
+			ts.use_cell(champ)
+		else:
+			champ.order_move(ruin.global_position)
+		return true
+	var tower = _nearest_allied_tower()
+	var dest: Vector3 = tower.global_position if tower != null else champ.spawn_point
+	var reach: float = (Game.rules.cell_use_range + tower.radius + champ.radius - 0.5) if tower != null else 1.0
+	if (tower != null and Game.flat_dist(champ.global_position, dest) <= reach) or (tower == null and champ.at_fountain()):
+		ts.interact(champ)
+	else:
+		champ.order_move(dest)
+	return true
+
+
+func _nearest_allied_tower():
+	var best = null
+	var best_d := INF
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u is Tower and u.overload_time <= 0.0 and u.team == champ.team:
+			var d: float = Game.flat_dist(u.global_position, champ.global_position)
+			if d < best_d:
+				best_d = d
+				best = u
+	return best
+
+
 func _before_objective() -> bool:
-	return false
+	if Game.team_systems == null or _objective_foe(champ.global_position) != null:
+		return false
+	if _use_carried_cell():
+		return true
+	var ts = Game.team_systems
+	var cell = ts.nearest_cell(champ.global_position, ts.rules.cell_pickup_range + champ.radius, champ.team)
+	if cell != null:
+		return ts.interact(champ) == ""
+	var ruin = ts.nearest_ruin(champ.global_position, ts.rules.recapture_range + champ.radius)
+	return is_instance_valid(ruin) and ruin.start_recapture(champ)
 
 
 ## Every bot on its team (BotAI nodes beside it in the world).
