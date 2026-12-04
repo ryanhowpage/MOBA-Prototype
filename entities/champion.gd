@@ -1226,7 +1226,8 @@ func _simulate(delta: float) -> void:
 		return
 
 	if dashing:
-		_tick_dash(delta)
+		if _tick_status(delta) and dashing:
+			_tick_dash(delta)
 		return
 
 	if recall_left >= 0.0:

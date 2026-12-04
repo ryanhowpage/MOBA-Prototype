@@ -351,8 +351,26 @@ func _process(delta: float) -> void:
 
 
 func _simulate(delta: float) -> void:
-	if not alive:
+	var stunned := is_stunned()
+	if not _tick_status(delta):
 		return
+	if knocked:
+		_tick_knock(delta)
+		return
+	if stunned or is_stunned():
+		return
+	if taunt_time > 0.0 and taunt_by != null:
+		attack_target = taunt_by
+		move_target = null
+		_tick_combat(delta)
+		return
+	_think(delta)
+	_tick_combat(delta)
+
+
+func _tick_status(delta: float) -> bool:
+	if not alive:
+		return false
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
 	if split_time > 0.0:
@@ -414,12 +432,12 @@ func _simulate(delta: float) -> void:
 	if burn_time > 0.0 and not is_champion:
 		_tick_burn(delta)
 		if not alive:
-			return
+			return false
 	if stasis_time > 0.0:
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
 			targetable = true
-		return
+		return false
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	call_for_help_time = maxf(0.0, call_for_help_time - delta)
 	if shield_time > 0.0:
@@ -444,20 +462,9 @@ func _simulate(delta: float) -> void:
 		_tick_leash(delta)
 	if grounded_time > 0.0:
 		grounded_time = maxf(0.0, grounded_time - delta)
-	if knocked:
-		_tick_knock(delta)
-		return
 	if stun_time > 0.0:
 		stun_time = maxf(0.0, stun_time - delta)
-		return
-	if taunt_time > 0.0 and taunt_by != null:
-		# Taunted: no thinking of its own, just go hit the taunter.
-		attack_target = taunt_by
-		move_target = null
-		_tick_combat(delta)
-		return
-	_think(delta)
-	_tick_combat(delta)
+	return true
 
 
 ## Instant travel has no intervening walk frames.
