@@ -117,7 +117,12 @@ var bonus_missing_hp_ratio := 0.0
 # Crowd control. A stunned unit can't move, attack or cast; a slowed unit
 # moves `slow_pct` slower. Apply through apply_stun / apply_slow.
 var stun_time := 0.0
-var slow_time := 0.0
+var _slow_durations := {}
+var slow_time := 0.0:
+	set(value):
+		slow_time = value
+		if value <= 0.0:
+			_slow_durations.clear()
 var slow_pct := 0.0
 ## Continuous proximity slows, keyed by caster so leaving one aura preserves other slows.
 var proximity_slows := {}
@@ -448,7 +453,7 @@ func _tick_status(delta: float) -> bool:
 			shield = 0.0
 			_on_shield_expired(left)
 	if slow_time > 0.0:
-		slow_time = maxf(0.0, slow_time - delta)
+		_tick_slows(delta)
 	if silence_time > 0.0:
 		silence_time = maxf(0.0, silence_time - delta)
 	if haste_time > 0.0:
@@ -1184,8 +1189,24 @@ func _tick_leash(delta: float) -> void:
 func apply_slow(pct: float, duration: float) -> void:
 	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
 		return
-	slow_pct = clampf(maxf(pct, slow_pct if slow_time > 0.0 else 0.0), 0.0, 0.99)
-	slow_time = maxf(slow_time, cc_duration(duration))
+	var strength := clampf(pct, 0.0, 0.99)
+	var seconds := cc_duration(duration)
+	_slow_durations[strength] = maxf(_slow_durations.get(strength, 0.0), seconds)
+	slow_pct = maxf(strength, slow_pct if slow_time > 0.0 else 0.0)
+	slow_time = maxf(slow_time, seconds)
+
+
+func _tick_slows(delta: float) -> void:
+	if not _slow_durations.is_empty():
+		slow_pct = 0.0
+		for strength in _slow_durations.keys():
+			var left := float(_slow_durations[strength]) - delta
+			if left <= 0.0:
+				_slow_durations.erase(strength)
+			else:
+				_slow_durations[strength] = left
+				slow_pct = maxf(slow_pct, strength)
+	slow_time = maxf(0.0, slow_time - delta)
 
 
 ## Stops the unit casting abilities for `duration` seconds. The longer silence wins.

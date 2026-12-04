@@ -61,6 +61,10 @@ func _ready() -> void:
 	Game.walls = null
 	var wall := LaneWalls.new(PackedVector4Array([Vector4(0, 0, 0, 3)]))
 	check(wall.crosses(Vector2(-2, -0.3), Vector2(2, -0.3), 0.5), "Walk route accounts for wall-end clearance")
+	unit.apply_slow(0.4, 1.0)
+	unit.apply_slow(0.25, 2.0)
+	unit._tick_status(1.25)
+	check(is_equal_approx(unit.slow_pct, 0.25), "Weaker slow resumes after stronger one expires")
 	unit.free()
 	print("Core movement failures: ", failures)
 	get_tree().quit(1 if failures else 0)
