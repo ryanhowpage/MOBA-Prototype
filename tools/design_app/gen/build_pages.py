@@ -38,15 +38,15 @@ def item_rows():
     return rows
 
 
-def copy_live_codices(out, live_ref):
+def copy_live_codices(out, live_ref, refresh_live_items=False):
     data = re.compile(r'<script id="data" type="application/json">.*?</script>', re.S)
     for page in ("item-codex", "voyager-codex"):
         relative = Path(page, "index.html")
         dev = (out / relative).read_text(encoding="utf-8")
         source = live_ref / "tools/design_app/pages" / relative if live_ref else None
         live = source.read_text(encoding="utf-8") if source and source.is_file() else dev
-        # Older LIVE pages have the same data format but predate the channel selector.
-        if 'src="../codex-channel.js"' not in live:
+        # Use the current item footer when rendering snapshot metadata from LIVE.
+        if (page == "item-codex" and refresh_live_items) or 'src="../codex-channel.js"' not in live:
             payload = data.search(live)
             if payload is None:
                 raise ValueError(f"Missing codex data in {source}")
@@ -56,9 +56,84 @@ def copy_live_codices(out, live_ref):
         destination.write_text(live.replace('src="../codex-channel.js"', 'src="../../codex-channel.js"'), encoding="utf-8")
 
 
-def build(out, live_ref=None):
+def merge_voyager(card, row):
+    card.update({key: row[key] for key in ("n", "st", "tal", "title", "desc", "lore", "back",
+                                           "role", "col", "cls", "fac", "prof")})
+    passive = row["pas"]
+    card["pas"] = {**(card.get("pas") or {}), **passive} if passive else None
+    old = {a["key"]: a for a in card.get("ab", [])}
+    card["ab"] = []
+    for ability in row["ab"]:
+        merged = old.get(ability["key"], {}).copy()
+        alt = merged.pop("alt", {})
+        merged.update(ability)
+        if "alt" in ability:
+            merged["alt"] = {**alt, **ability["alt"]}
+        card["ab"].append(merged)
+
+
+def refresh_codex(path, group, dev, live):
+    source = path.read_text(encoding="utf-8")
+    marker = '<script id="data" type="application/json">'
+    start = source.index(marker) + len(marker)
+    end = source.index("</script>", start)
+    page = json.loads(source[start:end])
+    cards = page["v" if group == "voyagers" else "items"]
+    if dev is not None:
+        rows = dev[group]
+        existing = {card["id"]: card for card in cards}
+        cards[:] = [card for card in cards if card["id"] in rows]
+        colors = {label: color for card in cards for _, label, color in card["st"]} if group == "items" else {}
+        for ident, row in rows.items():
+            card = existing.get(ident)
+            if card is None:
+                if group == "voyagers":
+                    card = dict(id=ident, por="", bl=[])
+                else:
+                    card = dict(id=ident, cls=[], voy=[])
+                cards.append(card)
+            if group == "voyagers":
+                merge_voyager(card, row)
+            else:
+                card.update(row)
+                card.setdefault("c", card.pop("category"))
+                card["into"] = []
+                card["st"] = []
+                for value, label in row["st"]:
+                    label = label.replace("heal and shield power", "heal & shield power")
+                    card["st"].append([value, label, colors.get(label, "u")])
+        page["dev"] = dev["commit"]
+        if group == "items":
+            page["dev_count"] = len(rows)
+            by_id = {card["id"]: card for card in cards}
+            for card in cards:
+                for part in dict.fromkeys(card["r"]):
+                    if part in by_id:
+                        by_id[part]["into"].append(card["id"])
+    if live is not None:
+        page["main"] = live["commit"]
+        page["main_count"] = len(live[group])
+        for card in cards:
+            ident = card["id"]
+            card["new"] = ident not in live[group]
+            card["chg"] = None
+            if dev is not None and not card["new"]:
+                before, after = live[group][ident], dev[group][ident]
+                labels = {"n": "name", "st": "stats", "tal": "talents", "ab": "abilities",
+                          "pas": "passive", "desc": "description", "col": "color", "cls": "class",
+                          "fac": "faction", "prof": "damage profile", "back": "backstory",
+                          "r": "recipe", "t": "tier", "idn": "identity", "fl": "flavor text",
+                          "act": "active", "eff": "effect", "u": "unique", "ug": "unique group",
+                          "buy": "purchasable", "up": "upgrade", "body": "description"}
+                card["chg"] = [labels.get(key, key) for key in sorted(after)
+                               if before.get(key) != after[key]] or None
+    data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    path.write_text(source[:start] + data + source[end:], encoding="utf-8")
+
+
+def build(out, live_ref=None, codex_data=None, live_codex_data=None):
     shutil.copytree(APP / "pages", out)
-    copy_live_codices(out, live_ref)
+    copy_live_codices(out, live_ref, refresh_live_items=live_codex_data is not None)
     subprocess.run([sys.executable, APP / "gen/rework_build_data.py", ROOT,
                     out / "rework/voyagers.json"], check=True)
     subprocess.run([sys.executable, APP / "gen/item_rework_data.py", ROOT,
@@ -69,6 +144,14 @@ def build(out, live_ref=None):
     _, end = json.JSONDecoder().raw_decode(source[start:])
     rows = json.dumps(item_rows(), separators=(",", ":")).replace("<", "\\u003c")
     ledger.write_text(source[:start] + rows + source[start+end:], encoding="utf-8")
+    if codex_data or live_codex_data:
+        def read_dump(path):
+            return json.loads(path.read_text(encoding="utf-8")) if path else None
+        dev, live = read_dump(codex_data), read_dump(live_codex_data)
+        for directory, group in (("voyager-codex", "voyagers"), ("item-codex", "items")):
+            refresh_codex(out / directory / "index.html", group, dev, live)
+            if live is not None:
+                refresh_codex(out / "live" / directory / "index.html", group, live, live)
     files = {}
     for path in sorted(out.rglob("*")):
         if path.is_file():
@@ -83,5 +166,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("--live-ref", type=Path)
+    parser.add_argument("--codex-data", type=Path)
+    parser.add_argument("--live-codex-data", type=Path)
     args = parser.parse_args()
-    build(args.out, args.live_ref)
+    build(args.out, args.live_ref, args.codex_data, args.live_codex_data)
