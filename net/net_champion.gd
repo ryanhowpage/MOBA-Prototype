@@ -191,12 +191,12 @@ func hold_left() -> float:
 
 
 ## Seconds the server's walk lags our screen beyond the round trip, because
-## our move was held after a swing (hold_left); 0 when that no longer applies.
+## the send rate or an attack wind-up held our move.
 ## It lasts while that walk goes on, and a moment after it ends.
 func order_delay() -> float:
+	var now := Time.get_ticks_usec()
 	if _order_delay <= 0.0:
 		return 0.0
-	var now := Time.get_ticks_usec()
 	if predict_target != null:
 		var rtt := net.round_trip_ms() / 1000.0 if net != null else 0.0
 		_order_delay_until_usec = now + int((rtt + _order_delay + 0.2) * 1000000.0)
@@ -306,7 +306,7 @@ func can_predict_chase() -> bool:
 	return attack_target != null and is_instance_valid(attack_target) and attack_target.alive \
 		and alive and not dashing and not is_stunned() and not in_stasis() and not Game.paused \
 		and channel_left <= 0.0 and recall_left < 0.0 and move_speed > 0.0 \
-		and not _held_in_place() and not in_attack_range(attack_target)
+		and not _held_in_place() and not is_winding_up() and not in_attack_range(attack_target)
 
 
 ## One frame of the predicted chase toward attack_target, so a right-click on
@@ -333,6 +333,7 @@ func order_move(p: Vector3) -> void:
 	if not alive or orbit_windup > 0.0:
 		return
 	if beam_channel_left > 0.0:
+		_order_delay = 0.0
 		# Channeling a beam roots us: the move steers the beam on the server,
 		# so nothing walks here.
 		_pending_move = Game.clamp_to_map(p)
@@ -356,11 +357,9 @@ func order_move(p: Vector3) -> void:
 		_after_dash_move = _pending_move
 	# Moving right after a swing: walk now on screen, but let the server
 	# land that swing before the move reaches it.
-	var held := hold_left()
-	_move_wait = maxf(_move_wait, held)
-	if held > 0.0:
-		_order_delay = held
-		_order_delay_until_usec = Time.get_ticks_usec() + int((held + 0.5) * 1000000.0)
+	_move_wait = maxf(_move_wait, hold_left())
+	_order_delay = _move_wait if predict_target != null else 0.0
+	_order_delay_until_usec = _ordered_usec + int((_order_delay + 0.5) * 1000000.0)
 	if _move_wait <= 0.0:
 		_flush_move()
 
@@ -368,6 +367,7 @@ func order_move(p: Vector3) -> void:
 func order_attack(t) -> void:
 	if not alive or t == null or not t.has_meta("net_id"):
 		return
+	_order_delay = 0.0
 	_pending_move = null
 	predict_target = null
 	if beam_channel_left > 0.0:
@@ -395,6 +395,7 @@ func order_attack(t) -> void:
 func order_attack_move(p: Vector3) -> void:
 	if not alive or orbit_windup > 0.0 or beam_channel_left > 0.0:
 		return
+	_order_delay = 0.0
 	var ours := 0
 	if attack_target != null and is_instance_valid(attack_target) and attack_target.has_meta("net_id"):
 		ours = attack_target.get_meta("net_id")

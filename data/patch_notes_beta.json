@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-04","title":"Online chase and steering","notes":["Chasing waits for the attack wind-up to finish, and steering prediction accounts for the delay before the next move is sent."]},
 		{"date":"2026-12-04","title":"Orbital Swap","notes":["Goobler’s Pickler now snaps to its destination even when swapping only a few meters online."]},
 		{"date":"2026-12-04","title":"Online Voyager animation","notes":["Remote dash, knockback, jump and channel poses now follow the same timeline as the Voyager’s position."]},
 		{"date":"2026-12-04","title":"Online movement orders","notes":["Recalls and travel channels discard earlier steering clicks, and forced movement clears the previous predicted walk."]},
