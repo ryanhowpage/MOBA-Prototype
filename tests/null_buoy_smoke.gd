@@ -115,6 +115,21 @@ func _run() -> void:
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, ward), "the buoy sees an enemy ward in range")
 	_check(ward.blind_time > 0.0 and not ward.reveals_fog(), "and blinds it")
+	var probe := ScanProbe.new()
+	probe.configure(foe.team, 8.0, 0.0, 3.0)
+	Game.world.add_child(probe)
+	probe.global_position = buoy.global_position
+	probe._arm()
+	var late_ward := Ward.new()
+	late_ward.configure(me.team, me, ward_item)
+	Game.world.add_child(late_ward)
+	late_ward.global_position = buoy.global_position
+	probe._simulate(0.05)
+	_check(late_ward.blind_time > 0.0 and buoy.blind_time <= 0.0, "armed probe jams a new Sensor Buoy and skips a Null Buoy")
+	late_ward.free()
+	Game.world.remove_child(probe)
+	probe._build_scan_ring()
+	probe.free()
 
 	# A ward beyond a jungle block (x -36.6..-31.5 at z 12.5).
 	_put(me, Vector3(-38.5, 0, 12.5))

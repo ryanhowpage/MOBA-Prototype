@@ -848,6 +848,8 @@ func _apply_private(me: Dictionary) -> void:
 	c.server_move_speed = me.get("move_speed", -1.0)
 	c.skill_points = me.skill_points
 	Game.match_time = me.match_time
+	if Game.vision is ClientVision and Game.is_team(c.team):
+		Game.vision.reveal_all_until[c.team] = float(me.get("sweep_until", 0.0))
 	_apply_breach_surges(me.get("breach_surges", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)

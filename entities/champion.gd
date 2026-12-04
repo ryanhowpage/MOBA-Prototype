@@ -2713,7 +2713,7 @@ func note_dash() -> void:
 ## has buffed, with from_buffed_allies: Gyre's Pressure Front).
 func on_enemy_dash(enemy) -> void:
 	var p: PassiveData = data.passive if data != null else null
-	if p == null or p.trigger != "enemy_dash":
+	if p == null or p.trigger != "enemy_dash" or not Game.can_see(team, enemy):
 		return
 	if p.from_buffed_allies:
 		var near := false

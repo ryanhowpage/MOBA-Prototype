@@ -48,6 +48,9 @@ func _simulate(delta: float) -> void:
 		if arm_left <= 0.0:
 			_arm()
 		return
+	if sight_radius <= 0.0:
+		_arm()
+	_blind_wards()
 	life -= delta
 	if life <= 0.0:
 		die(null)
@@ -56,17 +59,21 @@ func _simulate(delta: float) -> void:
 ## Starts revealing, and blinds enemy wards in the circle for as long as it lasts.
 func _arm() -> void:
 	sight_radius = scan_radius
+	_blind_wards()
+	Game.emit_fx("scan", self, null, {"radius": scan_radius})
+	if _ring != null:
+		_ring.visible = true
+
+
+func _blind_wards() -> void:
 	# Walls block the scan like any sight: wards behind one stay unjammed.
 	var blk := SightBlockers.current()
 	var o := Vector2(global_position.x, global_position.z)
 	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_ward and u.team != team \
+		if is_instance_valid(u) and u.alive and u.is_ward and not (u is NullBuoy) and u.team != team \
 				and Game.flat_dist(u.global_position, global_position) <= scan_radius + u.radius \
 				and blk.can_see_point(o, Vector2(u.global_position.x, u.global_position.z), u.radius):
 			u.blind_time = maxf(u.blind_time, life)
-	Game.emit_fx("scan", self, null, {"radius": scan_radius})
-	if _ring != null:
-		_ring.visible = true
 
 
 func _build_visual() -> void:
@@ -91,15 +98,33 @@ func _build_visual() -> void:
 
 	# The scanned circle, shown to both teams once it arms.
 	_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = scan_radius - 0.06
-	ring.outer_radius = scan_radius + 0.06
-	_ring.mesh = ring
+	_build_scan_ring.call_deferred()
 	_ring.position.y = 0.09
 	_ring.scale.y = 0.05
-	_ring.material_override = make_ground_mat(Color(team_color, 0.3))
+	var ring_material := make_ground_mat(Color(team_color, 0.3))
+	ring_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ring.material_override = ring_material
 	_ring.visible = arm_left <= 0.0
 	add_child(_ring)
+
+
+func _build_scan_ring() -> void:
+	if not is_inside_tree() or not is_instance_valid(_ring):
+		return
+	var origin := Vector2(global_position.x, global_position.z)
+	var polygon := SightBlockers.current().visibility_polygon(origin, scan_radius, 64)
+	if polygon.size() < 3:
+		_ring.mesh = null
+		return
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in polygon.size():
+		var a := polygon[i] - origin
+		var b := polygon[(i + 1) % polygon.size()] - origin
+		var edge := [a, b, b.move_toward(Vector2.ZERO, 0.12), a.move_toward(Vector2.ZERO, 0.12)]
+		for index in [0, 1, 2, 0, 2, 3]:
+			surface.add_vertex(Vector3(edge[index].x, 0.0, edge[index].y))
+	_ring.mesh = surface.commit()
 
 
 ## Visual only: the orb pulses while it scans.

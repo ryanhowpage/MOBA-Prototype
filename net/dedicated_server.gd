@@ -233,7 +233,8 @@ signal disconnected
 ## 82: teleport parity lets clients snap even across short blinks.
 ## 83: objectives fixes (relay cells and tower ruins state in snapshots).
 ## 84: spectator watch state carries team reveals, sweeps and exact sight caps.
-const PROTOCOL_VERSION := 84
+## 85: team vision for online landing cues and concealed delayed strike origins.
+const PROTOCOL_VERSION := 85
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1493,10 +1494,15 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
 				or (u != null and is_instance_valid(u) and Game.can_see(team, u)):
 			var payload := cast
+			if team >= 0 and team != e.team and cast.get("k") == "dstrike" and not _point_seen(team, Vector3(cast.ox, 0.0, cast.oz)):
+				payload = cast.duplicate()
+				payload.ox = cast.x
+				payload.oz = cast.z
+				payload.src = 0
 			if team >= 0 and cast.has("fol"):
 				var target = _units_by_id.get(cast.fol)
 				if not is_instance_valid(target) or not Game.can_see(team, target):
-					payload = cast.duplicate()
+					payload = payload.duplicate()
 					payload.erase("fol")
 			seen_fx.append(payload)
 			if tr != null:
@@ -1812,6 +1818,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
+		"sweep_until": Game.vision.reveal_all_until[c.team] if Game.vision is Vision else 0.0,
 		"caps": _sight_caps(c.team) if caps == null else caps,
 	}
 

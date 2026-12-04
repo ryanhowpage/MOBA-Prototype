@@ -196,6 +196,14 @@ func _run() -> void:
 	drop._process(0.0)
 	_check(drop.visible, "Salvage Drop appears when seen")
 	drop.free()
+	for unit_target in [false, true]:
+		var cast := {"k": "dstrike", "unit": unit_target, "x": -38.0, "z": 10.5,
+			"ox": behind.x, "oz": behind.y, "src": 42}
+		var event := {"team": Game.TEAM_RED, "x": cast.x, "z": cast.z, "fx": cast}
+		var sent := srv._effects_for(7, blue, [event])
+		_check(sent.size() == 1 and sent[0].src == 0 and sent[0].ox == cast.x and sent[0].oz == cast.z,
+			"visible strike keeps a hidden caster private (unit target %s)" % unit_target)
+		_check(cast.src == 42 and cast.ox == behind.x, "filtering preserves the caster team's original effect")
 	_check(srv._effects_for(8, Game.TEAM_RED, effects).size() == 2, "the caster's own team gets both")
 
 	# --- A skillshot fired from fog.

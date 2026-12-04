@@ -526,7 +526,7 @@ func _try_pick_up() -> bool:
 	if cell != null and not _contested(cell.global_position):
 		spot = cell
 		reach = Game.rules.cell_pickup_range
-	elif ts.drop != null and is_instance_valid(ts.drop) and Game.flat_dist(champ.global_position, ts.drop.global_position) <= 22.0 and not _contested(ts.drop.global_position):
+	elif ts.drop != null and is_instance_valid(ts.drop) and _point_visible(ts.drop.global_position) and Game.flat_dist(champ.global_position, ts.drop.global_position) <= 22.0 and not _contested(ts.drop.global_position):
 		spot = ts.drop
 		reach = Game.rules.drop_pickup_range
 	if spot == null:
@@ -554,7 +554,8 @@ func _try_gank(hp_ratio: float) -> bool:
 			return true
 		champ.order_attack(gank_target)
 		return true
-	gank_target = null
+	if gank_target != null:
+		_end_gank()
 	if Game.match_time < _next_gank_at or hp_ratio < 0.7 or champ.level < gank_level:
 		return false
 	var best = null

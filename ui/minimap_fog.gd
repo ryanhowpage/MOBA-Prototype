@@ -26,13 +26,17 @@ var _half := Vector2.ZERO
 ## Rebuilds the picture when it is due. `half` is the ground area the minimap
 ## covers (half-extents in x and z). Returns false when there is no fog to
 ## draw (no vision, or a spectator watching with fog off).
+var _viewer := -2
+
+
 func update(delta: float, half: Vector2) -> bool:
 	var vt := Game.viewer_team()
 	if Game.vision == null or vt < 0:
 		return false
 	_left -= delta
-	if texture != null and _left > 0.0 and half == _half:
+	if texture != null and _left > 0.0 and half == _half and vt == _viewer:
 		return true
+	_viewer = vt
 	_left = REFRESH
 	if half != _half or _img == null:
 		_half = half
@@ -77,6 +81,14 @@ func update(delta: float, half: Vector2) -> bool:
 					if walls and blk.blocked(o, p):
 						continue
 				lit[i] = 1
+	if "reveal_all_until" in Game.vision and Game.match_time < Game.vision.reveal_all_until[vt]:
+		lit.fill(1)
+	for dome in VisionDome.hidden_discs(vt):
+		for z in range(maxi(0, floori((dome.y - dome.z + half.y) / ch)), mini(_h, ceili((dome.y + dome.z + half.y) / ch))):
+			for x in range(maxi(0, floori((dome.x - dome.z + half.x) / cw)), mini(_w, ceili((dome.x + dome.z + half.x) / cw))):
+				var p := Vector2(-half.x + (x + 0.5) * cw, -half.y + (z + 0.5) * ch)
+				if p.distance_squared_to(Vector2(dome.x, dome.y)) <= dome.z * dome.z:
+					lit[z * _w + x] = 0
 	var data := PackedByteArray()
 	data.resize(_w * _h * 4)
 	var fog_px := PackedByteArray([FOG.r8, FOG.g8, FOG.b8, FOG.a8])

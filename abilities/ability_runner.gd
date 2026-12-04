@@ -1450,7 +1450,7 @@ static func flock_target(caster, point: Vector3, a: AbilityData, exclude = null)
 		if e.flock_by != caster or e.flock_stacks <= 0:
 			continue
 		var rng := a.cast_range
-		if a.revealed_range > 0.0 and e.is_champion and e.revealed_until > Game.match_time:
+		if a.revealed_range > 0.0 and e.is_champion and e.is_revealed_to(caster.team):
 			rng = maxf(rng, a.revealed_range)
 		if Game.flat_dist(caster.global_position, e.global_position) > rng + e.radius:
 			continue
