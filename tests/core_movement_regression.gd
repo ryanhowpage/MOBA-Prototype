@@ -47,6 +47,14 @@ func _ready() -> void:
 	unit.teleport_to(Vector3(8, 0, 0))
 	check(Game.flat_dist(unit.global_position, Vector3(8, 0, 0)) >= 1.49, "Blink immediately lands clear")
 	Game.obstacles = PackedVector3Array()
+	unit.cc_immune_time = 0.0
+	unit.knock_to(Vector3.RIGHT, 4.0)
+	unit.cleanse(0.0)
+	check(not unit.knocked, "Cleanse ends hostile displacement")
+	unit.knock_to(Vector3.RIGHT, 4.0, 1.0, false)
+	unit.cleanse(0.0)
+	check(unit.knocked, "Cleanse preserves allied displacement")
+	unit.knocked = false
 	unit.free()
 	print("Core movement failures: ", failures)
 	get_tree().quit(1 if failures else 0)

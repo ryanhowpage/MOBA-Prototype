@@ -1278,6 +1278,8 @@ func is_jammed() -> bool:
 func cleanse(immunity: float) -> void:
 	if not alive:
 		return
+	if knocked and hostile_knock:
+		knocked = false
 	stun_time = 0.0
 	slow_time = 0.0
 	silence_time = 0.0

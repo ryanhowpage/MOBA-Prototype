@@ -2014,7 +2014,7 @@ func why_cannot_spell(index: int) -> String:
 		return "" if not alive else "Revive works only while you're dead"
 	if not alive:
 		return "You're dead"
-	if dashing or knocked:
+	if dashing or (knocked and s.kind != "cleanse"):
 		return "Busy"
 	if in_stasis():
 		return "In stasis"
