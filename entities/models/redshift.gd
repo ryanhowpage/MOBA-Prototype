@@ -28,8 +28,7 @@ func _build() -> void:
 	mat_hull = suit
 	humanoid({"hip": 1.0, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.34, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.6})
 	lean = 0.34
-	stride = 0.8
-	step_rate = 14.0
+	stride = 0.75
 	arm_swing = 0.55
 	_stripe_mat = DarkRelay.glow_mat(tint, 1.6)
 	# Suit stripes down the torso and legs.

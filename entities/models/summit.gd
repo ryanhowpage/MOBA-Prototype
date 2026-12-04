@@ -311,7 +311,7 @@ func _pose(delta: float) -> void:
 	pose_humanoid()
 	var c = _unit()
 	var t := time
-	var still := 1.0 - minf(stride_scale, 1.0)
+	var still := idle_weight()
 	var busy := _act != "" or _r_phase != 0
 	_act_t += delta
 

@@ -262,10 +262,14 @@ func _process(delta: float) -> void:
 			# lengths, which interpolation by tick number would copy.
 			if Game.flat_dist(u.global_position, at) > SNAP_DISTANCE:
 				u.global_position = at
+				if u is Champion:
+					u.reset_model_motion()
 			else:
 				u.global_position = u.global_position.lerp(at, k_soft)
 		elif Game.flat_dist(u.global_position, t) > SNAP_DISTANCE:
 			u.global_position = t
+			if u is Champion:
+				u.reset_model_motion()
 		else:
 			u.global_position = u.global_position.lerp(t, k)
 		if u is Ward or (u is ScanProbe and u.sight_radius > 0.0):
@@ -298,6 +302,7 @@ func _move_player(delta: float) -> void:
 	var server: Vector3 = _targets[net.my_champ_id]
 	if not me.alive or Game.flat_dist(me.global_position, server) > SNAP_DISTANCE:
 		me.global_position = server
+		me.reset_model_motion()
 		_history.clear()
 		_correction = Vector3.ZERO
 		if not me.alive:
@@ -309,10 +314,11 @@ func _move_player(delta: float) -> void:
 		me.predict_chase_step(delta)
 	# A dash or knockback is the server's alone: catch up with it quickly so
 	# it doesn't look sluggish on our screen.
-	var rate := CORRECTION_FAST if me.dashing or _correction.length() > 1.5 else CORRECTION
+	var rate := CORRECTION_FAST if me.dashing or me.knocked or _correction.length() > 1.5 else CORRECTION
 	var c := _correction * (1.0 - exp(-rate * delta))
 	_correction -= c
 	me.global_position += c
+	me.exclude_model_displacement(c)
 	for h in _history:
 		h[1] += c
 	var now := Time.get_ticks_usec()
@@ -353,6 +359,9 @@ func _on_spawned(spawns: Array) -> void:
 			u.set_meta("net_seen", true)
 			_targets[id] = Vector3(d.x, 0.0, d.z)
 			u.global_position = _targets[id]
+			_samples_by_id.erase(id)
+			if u is Champion:
+				u.reset_model_motion()
 			_apply_recall(u, d)
 			continue
 		u = _make_unit(d)
@@ -630,15 +639,27 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		if u == null or not is_instance_valid(u):
 			continue
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
+		var flags: int = r[6]
+		var flags2: int = r[10] if r.size() > 10 else 0
+		if u is Champion and (flags & DedicatedServer.FLAG_ALIVE) != 0:
+			var parity := (flags2 & StatusFx.TELEPORT_PARITY_BIT) != 0
+			if parity != u.teleport_parity or not u.alive:
+				u.global_position = _targets[r[0]]
+				u.reset_model_motion()
+				_samples_by_id.erase(r[0])
+				if u == player:
+					_history.clear()
+					_correction = Vector3.ZERO
+			u.teleport_parity = parity
 		if tick > 0 and u != player:
 			_push_sample(r[0], tick, _targets[r[0]])
+		u.knocked = (flags2 & StatusFx.KNOCKED_BIT) != 0
 		if u == player:
 			_reconcile(_targets[r[0]])
 			if player.takes_server_facing():
 				u.rotation.y = r[3]
 		else:
 			u.rotation.y = r[3]
-		var flags: int = r[6]
 		u.max_hp = r[5]
 		u.hp = r[4]
 		u.shield = r[7]
@@ -653,7 +674,7 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u.blind_time = 1.0 if flags & DedicatedServer.FLAG_BLINDED else 0.0
 		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
 		StatusFx.apply_extra_flags(u, flags)
-		StatusFx.apply_extra_flags2(u, r[10] if r.size() > 10 else 0)
+		StatusFx.apply_extra_flags2(u, flags2)
 		if u.sight_cap_time > 0.0 and _sight_caps.has(r[0]):
 			u.sight_cap = _sight_caps[r[0]]
 		if u is ScanProbe:
@@ -715,7 +736,8 @@ func _push_sample(id: int, tick: int, pos: Vector3) -> void:
 			arr.clear()
 		else:
 			var interval := DedicatedServer.RECORD_EVERY if net != null and net.replaying else 1
-			if tick - last[0] > interval:
+			# Short gaps can be continuous sub-quantum movement.
+			if tick - last[0] > 3 * interval:
 				arr.append([tick - interval, last[1]])
 	arr.append([tick, pos])
 	while arr.size() > 24:
@@ -1002,6 +1024,12 @@ func _apply_roster(rows: Array) -> void:
 		if c != player:
 			c.gold = r[7]
 			if _set_items(c, r[8]):
+				# Health is authoritative in snapshots, including private bonuses.
+				var health: float = c.hp
+				var maximum: float = c.max_hp
+				c.recalculate_stats()
+				c.max_hp = maximum
+				c.hp = health
 				c.inventory_changed.emit(c)
 	for id in _units.keys():
 		var u = _units[id]
@@ -1483,6 +1511,13 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 		# from the same rules the server uses; ours comes in the private state.
 		victim.alive = false
 		victim.hp = 0.0
+		victim.knocked = false
+		victim.dashing = false
+		victim.stun_time = 0.0
+		victim._windup_left = -1.0
+		victim.recall_left = -1.0
+		victim.jump_time = 0.0
+		_samples_by_id.erase(victim_id)
 		# Whether we watched it die: an enemy that dies in our fog keeps its
 		# body hidden (no death animation where we last saw it).
 		victim.set_meta("net_died_seen", victim.team == net.my_team or Game.spectating or victim.get_meta("net_seen", true))

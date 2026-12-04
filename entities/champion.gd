@@ -349,6 +349,7 @@ var _nose_mat: StandardMaterial3D
 ## The champion's own model (entities/models/<name>.gd), or null when it has
 ## none yet and uses the plain capsule.
 var model: ChampionModel = null
+var teleport_parity := false
 var _model_last_pos := Vector3.ZERO
 var _model_was_winding := false
 ## This champion's pet (entities/pet.gd), if its data has one.
@@ -986,6 +987,23 @@ func is_dying() -> bool:
 	return _death_anim_left > 0.0 and not alive
 
 
+func teleport_to(at: Vector3) -> void:
+	super.teleport_to(at)
+	teleport_parity = not teleport_parity
+	reset_model_motion()
+
+
+func reset_model_motion() -> void:
+	_model_last_pos = global_position
+	if model != null:
+		model.reset_gait()
+
+
+## Ignore a correction while retaining any actual walking in the same frame.
+func exclude_model_displacement(offset: Vector3) -> void:
+	_model_last_pos += offset
+
+
 ## Feeds the model what it needs to animate. Speed comes from how far the
 ## champion moved on screen, so it also works for online puppets that never
 ## run the simulation; for those, the end of a wind-up stands in for the
@@ -1009,8 +1027,10 @@ func _update_model(delta: float) -> void:
 	if not _model_primed or moving > 30.0:
 		moving = 0.0
 	_model_primed = true
-	if dashing or knocked or not alive:
+	if dashing or knocked or is_stunned() or in_stasis() or is_recalling() or jump_time > 0.0 or not alive:
 		moving = 0.0
+	if alive and in_stasis() and jump_time <= 0.0:
+		return
 	var winding := is_winding_up()
 	if puppet:
 		if _model_was_winding and not winding and not StrafeKit.owns(self):
@@ -1215,7 +1235,7 @@ func _simulate(delta: float) -> void:
 		if recall_left <= 0.0:
 			recall_left = -1.0
 			Game.emit_fx("recall_depart", self)
-			global_position = spawn_point
+			teleport_to(spawn_point)
 			_last_pos = spawn_point
 			Game.emit_fx("recall_done", self)
 		return
@@ -2647,7 +2667,7 @@ func _tick_long_jump(delta: float) -> void:
 	if jump_time > 0.0:
 		return
 	var from := global_position
-	global_position = Vector3(jump_dest.x, global_position.y, jump_dest.z)
+	teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
 	_last_pos = global_position
 	stasis_time = 0.0
 	targetable = true
@@ -3684,7 +3704,7 @@ func _respawn() -> void:
 	alive = true
 	hp = max_hp
 	mana = max_mana
-	global_position = spawn_point
+	teleport_to(spawn_point)
 	_last_pos = spawn_point
 	visible = true
 	Game.emit_fx("respawn", self)

@@ -137,6 +137,12 @@ func _run() -> void:
 	world._push_sample(1, 4, Vector3.ZERO)
 	world._push_sample(1, 8, Vector3.RIGHT * 4)
 	check(world._sample_at(1, 6).is_equal_approx(Vector3.RIGHT * 2), "recorded motion interpolates between recorded ticks")
+	world.net.replaying = false
+	world._push_sample(2, 4, Vector3.ZERO)
+	world._push_sample(2, 7, Vector3.RIGHT / 32.0)
+	check(world._sample_at(2, 5.5).is_equal_approx(Vector3.RIGHT / 64.0), "short quantized gaps interpolate slow walking")
+	world._push_sample(2, 20, Vector3.RIGHT / 16.0)
+	check(world._sample_at(2, 18).is_equal_approx(Vector3.RIGHT / 32.0), "long gaps hold stationary units in place")
 	world.net.free()
 	world.free()
 	get_tree().quit(1 if failures else 0)

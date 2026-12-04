@@ -940,10 +940,6 @@ static func _bivouac_cast(ev: Dictionary, u, rec: Dictionary) -> void:
 			if air <= 0.01 or air > 1.5:
 				air = BivouacFx.E_AIR
 			var land_r: float = a.radius if a != null and float(a.radius) > 0.0 else BivouacFx.E_LAND
-			if u.get("model") != null:
-				var hop_tween: Tween = u.model.create_tween()
-				hop_tween.tween_property(u.model, "position:y", 1.1, air * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-				hop_tween.tween_property(u.model, "position:y", 0.0, air * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 			BivouacFx.bounce(u, Vector3(origin.x, 0.0, origin.z) + to, rec, air, land_r, a)
 		"bivouac:R":
 			BivouacFx.ripcord(u, rec)

@@ -60,6 +60,8 @@ const FLAG_MARKED := 1 << 25
 ##   16-19 Ansible/Cadence/Orrery, 20-23 Oort/Gyre/Cinder,
 ##   24-27 Tachyon/Quasar/Solstice, 28-31 Perihelion/Equinox/Parsec.
 ## Bivouac's Pressurized state uses bit 1 of the second snapshot word.
+const TELEPORT_PARITY_BIT := 1 << 3
+const KNOCKED_BIT := 1 << 2
 const PRESSURIZED_BIT := 1 << 1
 const FLAGS2 := {
 	# Comet's Coma: frost built, his next ability slows more.
@@ -296,6 +298,10 @@ static func extra_flags2(u) -> int:
 	if FLAGS2.is_empty() or u == null or not is_instance_valid(u) or not u.alive:
 		return 0
 	var f := PRESSURIZED_BIT if u.is_champion and u.passive_active else 0
+	if u.is_champion and u.teleport_parity:
+		f |= TELEPORT_PARITY_BIT
+	if u.knocked:
+		f |= KNOCKED_BIT
 	if u.is_champion and u.timed_stats.has("twin_overclock"):
 		f |= 1 << int(FLAGS2["overclocked"][0])
 	for id in FLAGS2:

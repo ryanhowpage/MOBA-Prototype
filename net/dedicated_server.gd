@@ -229,7 +229,9 @@ signal disconnected
 ## 77: rpc_attack_move: attack-move to a ground point (the server picks targets).
 ## 78: Whole private states go reliably (_private_full) with a send number, not over the MTU unreliably.
 ## 79: Relay cells in props ("cells": position, kind, time left, carrier and its team).
-const PROTOCOL_VERSION := 80
+## 81: distinguish knockback in the second snapshot status word.
+## 82: teleport parity lets clients snap even across short blinks.
+const PROTOCOL_VERSION := 82
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
